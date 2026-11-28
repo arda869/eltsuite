@@ -308,7 +308,7 @@
 .rhl-paper-page .rhe-class-layout { display: flex; flex-direction: column; height: 100%; min-height: 0; margin: 0; padding: 0; border: 0; }
 .rhl-paper-page .rhe-class-layout .rhe-preview-head { flex: none; min-height: 60px; padding: 8px 14px; margin: 0; border-bottom: 1px solid var(--hair); }
 .rhl-paper-page .rhe-class-layout .rhe-a4-tools { flex: none; height: 42px; margin: 0; }
-.rhl-paper-page .rhe-class-layout .rhe-preview-scroll { flex: 1; min-height: 0; height: auto; padding: 16px; border: 0; border-radius: 0; background: #eae9e6; }
+.rhl-paper-page .rhe-class-layout .rhe-preview-scroll { flex: 1; min-height: 0; height: auto; padding: 6px; border: 0; border-radius: 0; background: #eae9e6; }
 .rhl-paper-page .rhe-class-layout .rhe-preview-note { display: none; }
 .rhl-paper-page .rhe-class-layout .rhe-a4-status { display: none; }
 .rhl-paper-page .rhe-class-layout .rhe-a4-pages { max-width: none !important; }
