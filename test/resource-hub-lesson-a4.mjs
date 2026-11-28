@@ -37,14 +37,14 @@ try {
   await page.mouse.wheel(0, 500);
   await page.waitForTimeout(350);
   const scrolled = await pdfPane.evaluate(node => node.scrollTop);
-  assert.ok(scrolled > 0, 'wheel scrolls the PDF preview');
-  await page.getByRole('button', { name: 'Zoom in PDF' }).click();
+  assert.ok(scrolled > 0, `wheel scrolls the PDF preview (${JSON.stringify(await pdfPane.evaluate(node => ({ height: node.clientHeight, content: node.scrollHeight, parent: node.parentElement?.clientHeight })))})`);
+  await page.getByRole('button', { name: 'Whole page' }).click();
   await page.getByRole('radio', { name: 'Digital' }).click();
   await page.getByRole('radio', { name: 'Paper' }).click();
   assert.ok(await pdfPane.evaluate(node => node.scrollTop) > 0, 'PDF scroll position survives Digital/Paper switch');
-  await page.getByText('110%', { exact: true }).waitFor();
+  assert.equal(await page.getByRole('button', { name: 'Whole page' }).getAttribute('class'), 'on', 'page size survives Digital/Paper switch');
   if (screenshots) await page.screenshot({ path: `${screenshots}/resource-hub-a4-editor.png` });
-  await page.getByRole('button', { name: 'Expand ↗' }).click();
+  await page.getByRole('button', { name: 'Expand page' }).click();
   await page.getByRole('dialog', { name: 'Large activity preview' }).waitFor();
   await page.waitForFunction(() => {
     const host = document.querySelector('.rhe-preview-overlay .rhe-a4-pages');
