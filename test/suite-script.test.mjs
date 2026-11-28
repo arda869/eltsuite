@@ -32,6 +32,11 @@ const parserFile = new URL('./.suite-script-parser-test-bundle.mjs', import.meta
 await writeFile(parserFile, parserBundle.outputFiles[0].text);
 const { parseSuiteScript, toSuiteScript, suiteScriptMessageSafe, SUITE_SCRIPT_MAX_CHARS } = await import(parserFile.href);
 await unlink(parserFile);
+const formatBuilt = await build({ entryPoints: ['src/lib/suiteScriptFormat.ts'], bundle: true, packages: 'external', platform: 'node', format: 'esm', write: false });
+const formatFile = new URL('./.suite-script-format-test-bundle.mjs', import.meta.url);
+await writeFile(formatFile, formatBuilt.outputFiles[0].text);
+const { formatSuiteScript } = await import(formatFile.href);
+await unlink(formatFile);
 
 const labels = { gap: 'Gap fill', 'choice:radio': 'Multiple choice, as a list', 'choice:dropdown': 'Multiple choice in line' };
 const fixture = `SuiteScript v1
@@ -325,6 +330,35 @@ test('explicit whole-task and whole-activity drafts preserve instructions, priva
   assert.equal(parseSuiteScriptBundle('SuiteScript v1\n@task("A", learnerVersion: "B")\n@endtask()', labels).bundle, null);
   assert.match(parseSuiteScriptBundle('SuiteScript v1\n@task(title: "A", audience: {mode: "groups"})\n@endtask()', labels).errors[0], /Choose a group set/);
   assert.match(parseSuiteScriptBundle('SuiteScript v1\n@task("A")\n@content()\nHello', labels).errors[0], /Missing @endtask/);
+});
+
+test('long native elements open as folded multiline commands and keep nested data', () => {
+  const nested = { type: 'table', attrs: { striped: false, lines: 'all' }, content: [
+    { type: 'tableRow', content: [{ type: 'tableHeader', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Topic and what to ask your partner' }] }] }] },
+    { type: 'tableRow', content: [{ type: 'tableCell', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Where do you live and what do you enjoy doing on weekends?' }] }] }] },
+  ] };
+  const source = toSuiteScript([nested], labels);
+  assert.match(source, /@element\(\n  data: \{\n/);
+  assert.match(source, /"tableRow"/);
+  const parsed = parseSuiteScript(source, labels);
+  assert.deepEqual(parsed.errors, []);
+  assert.deepEqual(parsed.content, [nested]);
+});
+
+test('Format breaks dense native code into lines without changing content or task settings', () => {
+  const dense = 'SuiteScript v1\n@element(data: {"type":"table","attrs":{"striped":false,"lines":"all"},"content":[{"type":"tableRow","content":[{"type":"tableCell","content":[{"type":"paragraph","content":[{"type":"text","text":"A long table cell with a full sentence to help the teacher read the example."}]}]}]}]})';
+  const before = parseSuiteScript(dense, labels);
+  assert.deepEqual(before.errors, []);
+  const formatted = formatSuiteScript(dense, labels);
+  assert.match(formatted, /@element\(\n  data: \{\n/);
+  assert.deepEqual(parseSuiteScript(formatted, labels).content, before.content);
+  const task = 'SuiteScript v1\n@task(title: "Welcome", kind: "task", layout: "two", afterCheck: "retry", showScore: true, audience: {"mode":"all"})\n@content()\nHello.\n@endtask()';
+  const taskBefore = parseSuiteScriptBundle(task, labels);
+  assert.deepEqual(taskBefore.errors, []);
+  const taskFormatted = formatSuiteScript(task, labels, 'task');
+  assert.match(taskFormatted, /@task\(\n  title: "Welcome",\n/);
+  assert.deepEqual(parseSuiteScriptBundle(taskFormatted, labels).bundle, taskBefore.bundle);
+  assert.throws(() => formatSuiteScript('SuiteScript v1\n@element(data: {broken})', labels), /Fix the script first/);
 });
 
 test('whole Hub activity carries metadata and teacher notes; selected A edit preserves B and version metadata', () => {

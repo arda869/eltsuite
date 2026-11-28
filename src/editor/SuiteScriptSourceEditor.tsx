@@ -7,6 +7,7 @@ import { auth } from '../lib/firebase';
 import { libName, useDrive, useMyOrg, type DriveFolder } from '../lib/admin';
 import { useFolderDocs, useMyDocs, type SharedDoc, type SharedFolder } from '../lib/sharedDocs';
 import { parseSuiteScript, SUITE_SCRIPT_HEADER, type SuiteScriptTypes } from '../lib/suiteScript';
+import { formatSuiteScript } from '../lib/suiteScriptFormat';
 import { suiteScriptGuide, type SuiteScriptCatalogEntry } from '../lib/suiteScriptGuide';
 import { ensureSuiteScriptReference, validSuiteScriptReference, type SuiteScriptDestination } from '../lib/suiteScriptReferences';
 import type { ArchiveItem } from '../lib/archive';
@@ -160,6 +161,11 @@ function parseIssue(error: string): Issue {
 }
 function sourceIssues(value: string): Issue[] {
   const issues: Issue[] = [];
+  value.split('\n').forEach((line, index) => {
+    if (index > 0 && /^\s*SuiteScript v1(?:[ \t]+|$)/.test(line)) {
+      issues.push({ line: index + 1, text: 'Extra SuiteScript v1 header. Keep the header on line 1 only; remove it from this line.' });
+    }
+  });
   const placeholder = /‹[^›]+›/g;
   for (const match of value.matchAll(placeholder)) issues.push({ line: lineAt(value, match.index), text: 'Fill this placeholder before the change can appear.' });
   for (const match of value.matchAll(/ELTSUITE-[A-Za-z0-9-]+/g)) {
@@ -219,16 +225,13 @@ function formatNativeStarter(body: string): string {
   if (!match) return body;
   try {
     const data = JSON.parse(match[2]) as Record<string, unknown>;
-    const lines = Object.entries(data).map(([key, value]) => {
-      if (Array.isArray(value) && value.length > 0) return `  ${JSON.stringify(key)}: [\n${value.map(entry => `    ${JSON.stringify(entry)}`).join(',\n')}\n  ]`;
-      return `  ${JSON.stringify(key)}: ${JSON.stringify(value)}`;
-    });
-    return `${match[1]}{\n${lines.join(',\n')}\n}${match[3]}`;
+    const printed = JSON.stringify(data, null, 2);
+    return `${match[1]}${printed}${match[3]}`;
   } catch { return body; }
 }
 function aiInstructions(commands: SuiteScriptCatalogEntry[], textOnly: boolean): string {
-  if (textOnly) return `${SUITE_SCRIPT_HEADER}\nWrite one instruction as ordinary prose with inline @bold, @italic, @underline, @strike, @audio or @video commands. Use exact authorised ELTSUITE references for media. Do not add headings, questions, blocks, another learner version, private notes or activity metadata. Return the SuiteScript v1 line followed by only the instruction, with no Markdown fence.`;
-  const starters = starterCatalog.map(item => `${item.section} — ${item.label} [${item.key}]\n${item.key === 'tt-org' || item.key === 'bankpick' ? 'Choose the actual item in ELT Suite. Do not invent its private ID.' : item.key === 'timeline' ? TIMELINE_STARTER : item.key === 'image' ? '@image("‹Choose an image›", alt: "‹Describe the image›")' : item.key === 'pdf' ? '@pdf("‹Type a PDF reference›")' : item.body ?? ''}`).join('\n\n');
+  if (textOnly) return `${SUITE_SCRIPT_HEADER}\nWrite one instruction as ordinary prose with inline @bold, @italic, @underline, @strike, @audio or @video commands. Use exact authorised ELTSUITE references for media. Keep short commands within prose; break commands with several fields or nested data into indented lines without splitting quoted text. Do not add headings, questions, blocks, another learner version, private notes or activity metadata. Return the SuiteScript v1 line followed by only the instruction, with no Markdown fence.`;
+  const starters = starterCatalog.map(item => `${item.section} — ${item.label} [${item.key}]\n${item.key === 'tt-org' || item.key === 'bankpick' ? 'Choose the actual item in ELT Suite. Do not invent its private ID.' : item.key === 'timeline' ? TIMELINE_STARTER : item.key === 'image' ? '@image("‹Choose an image›", alt: "‹Describe the image›")' : item.key === 'pdf' ? '@pdf("‹Type a PDF reference›")' : item.body ? formatNativeStarter(item.body) : ''}`).join('\n\n');
   return `${suiteScriptGuide(commands)}\n\nCOMPLETE NATIVE STARTERS (${starterCatalog.length} Add entries)\nThese are genuine starting structures from the editor insertion registry. Replace visible sample content, but keep each native data shape. An existing media file needs its exact authorised ELTSUITE reference. A timeline can contain any number of named marks in its marks list.\n\n${starters}`;
 }
 function escaped(text: string): string { return text.replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char] ?? char)); }
@@ -271,6 +274,7 @@ export function SuiteScriptSourceEditor({ editor, labels, commands, loadSource, 
   const [fileError, setFileError] = useState('');
   const [loadError, setLoadError] = useState('');
   const [statusError, setStatusError] = useState('');
+  const [selectedIssue, setSelectedIssue] = useState<number | null>(null);
   const textarea = useRef<HTMLTextAreaElement>(null);
   const mirror = useRef<HTMLPreElement>(null);
   const gutter = useRef<HTMLDivElement>(null);
@@ -334,7 +338,7 @@ export function SuiteScriptSourceEditor({ editor, labels, commands, loadSource, 
     if (loading || !history.current.length) return;
     const generation = ++revision.current;
     const parsed = parseSuiteScript(value, labels);
-    const nextIssues = [...parsed.errors.map(parseIssue), ...sourceIssues(value)];
+    const nextIssues = [...sourceIssues(value), ...parsed.errors.map(parseIssue)];
     setIssues(nextIssues);
     if (nextIssues.length) { setBusy(false); return; }
     if (value === applied.current) { setBusy(false); setStatusError(''); return; }
@@ -393,6 +397,13 @@ export function SuiteScriptSourceEditor({ editor, labels, commands, loadSource, 
     setSuggestions(null);
   }
   function undo() { if (historyIndex.current <= 0) return; revision.current++; historyIndex.current--; valueRef.current = history.current[historyIndex.current]; setValue(valueRef.current); select(Math.min(textarea.current?.selectionStart ?? HEADER_START, valueRef.current.length)); }
+  function formatCode() {
+    try {
+      const formatted = formatSuiteScript(valueRef.current, labels);
+      if (formatted !== valueRef.current) { remember(formatted); setFoldedStart(null); select(Math.min(textarea.current?.selectionStart ?? HEADER_START, formatted.length)); }
+      setStatusError('');
+    } catch (error) { setStatusError(error instanceof Error ? error.message : String(error)); }
+  }
   function redo() { if (historyIndex.current >= history.current.length - 1) return; revision.current++; historyIndex.current++; valueRef.current = history.current[historyIndex.current]; setValue(valueRef.current); select(Math.min(textarea.current?.selectionStart ?? HEADER_START, valueRef.current.length)); }
   function movePlaceholder(reverse = false) {
     const node = textarea.current; if (!node) return false;
@@ -560,16 +571,25 @@ export function SuiteScriptSourceEditor({ editor, labels, commands, loadSource, 
     finally { setFileBusy(false); }
   }
   const errorByLine = new Map(issues.map(issue => [issue.line, issue.text]));
-  const status = loading ? 'Opening SuiteScript…' : loadError ? 'Use rich text here' : statusError ? 'Could not update' : issues.length ? `${issues.length} ${issues.length === 1 ? 'error' : 'errors'}` : busy ? 'Updating…' : warnings.length ? `${warnings.length} ${warnings.length === 1 ? 'warning' : 'warnings'}` : 'No problems';
+  const status = loading ? 'Opening SuiteScript…' : loadError ? 'Use rich text here' : statusError ? `Could not update: ${statusError}` : issues.length ? `${issues.length} ${issues.length === 1 ? 'error' : 'errors'} · Line ${issues[0].line}: ${issues[0].text}` : busy ? 'Updating…' : warnings.length ? `${warnings.length} ${warnings.length === 1 ? 'warning' : 'warnings'}` : 'No problems';
   const allProblems = [...issues.map(issue => `Line ${issue.line}: ${issue.text}`), ...(loadError ? [loadError] : []), ...(statusError ? [statusError] : []), ...warnings];
+  const openIssue = selectedIssue === null ? null : issues.find(issue => issue.line === selectedIssue);
+  const removeExtraHeader = (lineNumber: number) => {
+    const lines = valueRef.current.split('\n');
+    if (!/^\s*SuiteScript v1(?:[ \t]+|$)/.test(lines[lineNumber - 1] ?? '')) return;
+    lines[lineNumber - 1] = lines[lineNumber - 1].replace(/^(\s*)SuiteScript v1[ \t]*/, '$1');
+    remember(lines.join('\n'));
+    setSelectedIssue(null);
+  };
   const body: ReactNode = loading ? <div className="ss-source__loading" role="status">Preparing your editable SuiteScript…</div> : loadError ? <div className="ss-source__loading ss-source__unavailable" role="alert"><p>{loadError}</p><button type="button" onClick={onClose}>Return to rich text editor</button></div> : (
     <div className="ss-source__codebox">
       <div className="ss-source__current" style={{ top: `${currentTop - scrollTop}px` }} aria-hidden="true" />
-      <div className="ss-source__gutter" ref={gutter}>{visibleLines.map((line, index) => { const sourceLine = foldedEnd > foldedStart! && index > foldedStart! ? index + foldedEnd - foldedStart! : index; const canFold = foldEnd(sourceLines, sourceLine) > sourceLine; return <div key={index} className={errorByLine.has(sourceLine + 1) ? 'ss-source__gutter-error' : ''} title={errorByLine.get(sourceLine + 1)}>{canFold && <button type="button" className="ss-source__fold" aria-label={`${foldedStart === sourceLine ? 'Expand' : 'Collapse'} line ${sourceLine + 1}`} onClick={() => setFoldedStart(foldedStart === sourceLine ? null : sourceLine)}>{foldedStart === sourceLine ? '▸' : '▾'}</button>}<span className="ss-source__line-number">{sourceLine + 1}</span><span className="ss-source__line-measure" style={{ width: Math.max(80, codeWidth - 32) }}>{line || '\u00a0'}</span></div>; })}</div>
+      <div className="ss-source__gutter" ref={gutter}>{visibleLines.map((line, index) => { const sourceLine = foldedEnd > foldedStart! && index > foldedStart! ? index + foldedEnd - foldedStart! : index; const canFold = foldEnd(sourceLines, sourceLine) > sourceLine; return <div key={index} className={errorByLine.has(sourceLine + 1) ? 'ss-source__gutter-error' : ''} title={errorByLine.get(sourceLine + 1)}>{errorByLine.has(sourceLine + 1) && <button type="button" className="ss-source__issue-marker" aria-label={`Explain error on line ${sourceLine + 1}`} onClick={() => setSelectedIssue(selectedIssue === sourceLine + 1 ? null : sourceLine + 1)}>!</button>}{canFold && <button type="button" className="ss-source__fold" aria-label={`${foldedStart === sourceLine ? 'Expand' : 'Collapse'} line ${sourceLine + 1}`} onClick={() => setFoldedStart(foldedStart === sourceLine ? null : sourceLine)}>{foldedStart === sourceLine ? '▸' : '▾'}</button>}<span className="ss-source__line-number">{sourceLine + 1}</span><span className="ss-source__line-measure" style={{ width: Math.max(80, codeWidth - 32) }}>{line || '\u00a0'}</span></div>; })}</div>
       <div className="ss-source__codepane" ref={codePane}>
         <pre ref={mirror} className="ss-source__highlight" aria-hidden="true" dangerouslySetInnerHTML={{ __html: highlighted(visibleValue) }} />
         <textarea ref={textarea} className="ss-source__textarea" aria-label="SuiteScript source" aria-multiline="true" aria-autocomplete="list" aria-expanded={!!suggestions} value={visibleValue} readOnly={foldedStart !== null} wrap="soft" spellCheck={spellcheck} onChange={event => changeSource(event.target.value, event.target.selectionStart)} onPaste={event => { if (foldedStart !== null) return; event.preventDefault(); insert(event.clipboardData.getData('text/plain')); }} onClick={syncCaret} onKeyUp={syncCaret} onSelect={syncCaret} onScroll={syncScroll} onKeyDown={onKeyDown} />
       </div>
+      {openIssue && <div className="ss-source__issue-detail" role="alert" style={{ top: Math.max(12, Math.min(260, ((gutter.current?.children[openIssue.line - 1] as HTMLElement | undefined)?.offsetTop ?? 14) - scrollTop)) }}><strong>Line {openIssue.line}</strong><span>{openIssue.text}</span>{openIssue.text.startsWith('Extra SuiteScript v1 header.') && <button type="button" onClick={() => removeExtraHeader(openIssue.line)}>Remove extra header</button>}<button type="button" aria-label="Close error details" onClick={() => setSelectedIssue(null)}>×</button></div>}
       {suggestions && <div className="ss-source__suggestions" role="listbox" aria-label={suggestions.mode === 'question' ? 'Question types' : suggestions.mode === 'file' ? 'File source' : 'SuiteScript commands'} style={{ top: suggestions.top, left: suggestions.left }}>
         <div className="ss-source__suggest-head">{suggestions.mode === 'question' ? 'QUESTION TYPE' : suggestions.mode === 'file' ? 'ADD FILE' : 'SUGGESTED COMMANDS'} <span>↑ ↓ &nbsp; Enter</span></div>
         <div className="ss-source__suggest-list">{suggestions.items.map((item, index) => <button key={`${item.key}-${index}`} type="button" role="option" aria-selected={index === suggestionIndex} className={index === suggestionIndex ? 'on' : ''} onMouseDown={event => event.preventDefault()} onClick={() => void choose(item, suggestions.start, suggestions.end)}>{item.label}</button>)}</div>
@@ -582,6 +602,7 @@ export function SuiteScriptSourceEditor({ editor, labels, commands, loadSource, 
       <button type="button" onClick={undo} disabled={historyIndex.current <= 0} aria-label="Undo" title="Undo (Ctrl or Command Z)">↶ <span>Undo</span></button>
       <button type="button" onClick={() => void paste()} disabled={loading || !!loadError} aria-label="Paste plain text" title="Paste plain text">⎘ <span>Paste</span></button>
       <button type="button" onClick={() => void copy(value)} disabled={loading || !!loadError} aria-label="Copy all SuiteScript" title="Copy all SuiteScript">▧ <span>Copy all</span></button>
+      <button type="button" onClick={formatCode} disabled={loading || !!loadError} aria-label="Format SuiteScript" title="Break long commands into readable lines">≡ <span>Format</span></button>
       <button type="button" onClick={() => setSpellcheck(on => !on)} aria-pressed={spellcheck} aria-label="Spelling" title="Spelling">A<span className="ss-source__spell-mark">✓</span></button>
       <button type="button" onClick={() => setHelpOpen(open => !open)} aria-expanded={helpOpen} aria-label="SuiteScript help" title="SuiteScript help">?</button>
       <button type="button" onClick={() => setFindOpen(open => !open)} aria-expanded={findOpen} aria-label="Find and replace" title="Find and replace (Ctrl or Command F)">⌕</button>
@@ -592,7 +613,7 @@ export function SuiteScriptSourceEditor({ editor, labels, commands, loadSource, 
     <div className={`ss-source__workspace${loadError ? ' is-unavailable' : ''}`}>
       {body}
     </div>
-    <footer className="ss-source__status"><span className={loadError || issues.length || statusError || warnings.length ? 'is-error' : busy ? 'is-busy' : 'is-ready'} tabIndex={0} aria-label={[status, ...allProblems].join('. ')} title={allProblems.join('\n') || status}>● {status}{!!allProblems.length && <span className="ss-source__tooltip">{allProblems.slice(0, 6).map((problem, index) => <span key={index}>{problem}</span>)}</span>}</span><span>Ln {currentLine}, Col {(value.slice(0, caret).split('\n').at(-1) ?? '').length + 1}</span><span className="ss-source__version">SuiteScript v1</span></footer>
+    <footer className="ss-source__status"><span className={loadError || issues.length || statusError || warnings.length ? 'is-error' : busy ? 'is-busy' : 'is-ready'} tabIndex={0} aria-label={[status, ...allProblems].join('. ')} title={allProblems.join('\n') || status}><span className="ss-source__status-label">● {status}</span>{!!allProblems.length && <span className="ss-source__tooltip">{allProblems.slice(0, 6).map((problem, index) => <span key={index}>{problem}</span>)}</span>}</span><span>Ln {currentLine}, Col {(value.slice(0, caret).split('\n').at(-1) ?? '').length + 1}</span><span className="ss-source__version">SuiteScript v1</span></footer>
     {confirmClose && <div className="ss-source__confirm" role="dialog" aria-modal="true" aria-label="Discard unfinished SuiteScript"><div><h3>Return to rich text?</h3><p>The last valid change is already in the task. The unfinished code will be discarded.</p><button type="button" onClick={() => setConfirmClose(false)}>Keep editing</button><button type="button" onClick={() => { setConfirmClose(false); onClose(); }}>Discard unfinished code</button></div></div>}
     {fileChoice && <AddWindow<'my' | 'org'>
       title={`Choose ${fileChoice.kind === 'audio' ? 'a recording' : fileChoice.kind === 'image' ? 'an image' : fileChoice.kind === 'pdf' ? 'a PDF' : 'a video'}`}

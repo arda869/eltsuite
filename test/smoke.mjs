@@ -301,11 +301,17 @@ const J = {
     await source.press(process.platform === 'darwin' ? 'Meta+Z' : 'Control+Z');
     await sheetShows('Second valid sentence.');
     await s.p.waitForFunction(({ classId, itemId, taskId }) => JSON.stringify(JSON.parse(localStorage.getItem('mockfs'))[`classes/${classId}/items/${itemId}/tasks/${taskId}`]?.content ?? {}).includes('Second valid sentence.'), demo);
+    await s.p.getByRole('button', { name: 'Format SuiteScript' }).click();
+    await sheetShows('Second valid sentence.');
     await source.fill('SuiteScript v1\n@timeline(now: -1)');
     await s.p.locator('.ss-source__gutter-error').first().waitFor();
     await sheetShows('Second valid sentence.');
     await s.p.waitForTimeout(450);
     if (!(await stored()).includes('Second valid sentence.')) throw Error('Invalid SuiteScript persisted over the last valid edit.');
+    await source.fill('SuiteScript v1\nSuiteScript v1 @heading("Student B")');
+    await s.p.getByRole('button', { name: 'Explain error on line 2' }).click();
+    await s.p.locator('.ss-source__issue-detail').getByText('Extra SuiteScript v1 header.', { exact: false }).waitFor();
+    await s.p.getByRole('button', { name: 'Remove extra header' }).waitFor();
     await s.p.getByRole('button', { name: 'Return to rich text editor' }).click();
     await s.p.getByRole('button', { name: 'Discard unfinished code' }).click();
     await field.getByText('Second valid sentence.').waitFor();

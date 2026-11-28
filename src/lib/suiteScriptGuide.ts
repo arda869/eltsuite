@@ -17,6 +17,9 @@ export function suiteScriptGuide(commands: SuiteScriptCatalogEntry[]): string {
 FORMAT
 Start with the exact line ${SUITE_SCRIPT_HEADER}. Write ordinary lesson prose normally. Use small @ commands only for formatting or native elements. Return paste-ready SuiteScript only, with no Markdown fences or explanation.
 
+READABLE LINES
+Format generated code for a teacher to read and edit. Keep ordinary prose as prose. Put each field of @task, @activity, @timeline and other multi-field commands on its own indented line. Put nested objects, arrays, question options, timeline events, table rows and other complex native data on separate indented lines. Keep short inline commands such as @bold("word") in the sentence. Do not squeeze a long @element or @question into one line. A command may span lines, but never split a quoted string or change its text. Preserve all fields and values exactly; line breaks are presentation only. Return one ${SUITE_SCRIPT_HEADER} at the top. The teacher can use Format in the editor to arrange an existing valid script in lines.
+
 QUOTING AND ESCAPING
 Put command text in JSON-style double quotes and escape an inner quote as \\". Write @@ to show a literal @. Ordinary **, *, #, pipes, brackets, IPA and correction symbols remain literal. Never invent an asset ID, repair a damaged one or replace an unavailable asset with a similar file. Copy all ELTSUITE references verbatim.
 
@@ -28,7 +31,14 @@ This catalogue comes from the live editor insertion registry. It covers every na
 ${completeCatalog}
 
 Question and activity types that use @question: ${types.join('; ')}.
-For a multiple-choice question: @question(type: "Multiple choice, as a list", prompt: "Which room is ready?", options: ["Room 14", "Room 40"], teacherOnly: { answer: "Room 40" }). The answer belongs only in teacherOnly. For other question types, copy an example from ELT Suite and preserve its data: @question(type: "<exact displayed name>", data: { ... }). Never replace its type with a guess.
+For a multiple-choice question:
+@question(
+  type: "Multiple choice, as a list",
+  prompt: "Which room is ready?",
+  options: ["Room 14", "Room 40"],
+  teacherOnly: { answer: "Room 40" }
+)
+The answer belongs only in teacherOnly. For other question types, copy an example from ELT Suite and preserve its data. Never replace its type with a guess.
 
 COMPLEX NATIVE ELEMENTS
 The editor inserts complete, editable templates for the catalogue entries. For a complex element, use its actual template from the editor; do not improvise Tiptap node types or required fields. A single @element(data: { ... }) or @question(type: "<exact displayed name>", data: { ... }) can span multiple source lines. Keep teacher-only values in their private fields. The editor generates internal element IDs; omit them from teacher-facing timeline code.
@@ -58,10 +68,10 @@ Use a structural draft only in the whole-task or whole-activity action, never as
 
 COMPLETE EXAMPLES
 Inline: ${SUITE_SCRIPT_HEADER}\nListen for the @bold("room number").
-Question: ${SUITE_SCRIPT_HEADER}\n@question(type: "Multiple choice, as a list", prompt: "Which room is ready?", options: ["Room 14", "Room 40"], teacherOnly: { answer: "Room 40" })
+Question: ${SUITE_SCRIPT_HEADER}\n@question(\n  type: "Multiple choice, as a list",\n  prompt: "Which room is ready?",\n  options: ["Room 14", "Room 40"],\n  teacherOnly: { answer: "Room 40" }\n)
 Task text: ${SUITE_SCRIPT_HEADER}\n@heading("At reception")\nListen and compare your answer.\n@numbered("Choose what matters", "Discuss both rooms", "Agree on a room")
-Whole task: ${SUITE_SCRIPT_HEADER}\n@task("Welcome exchange", kind: "task")\n@instructions()\nAsk your partner.\n@content()\nWhere do you live?\n@teacherNotes()\nModel one question first.\n@paperInstructions()\nWrite your partner's answer.\n@endtask()
-Whole activity: ${SUITE_SCRIPT_HEADER}\n@activity("Meeting people", level: "A2", aim: "Ask where people live", minutes: 30, summary: "A pair exchange", focus: "Questions")\n@task("Interview", kind: "task")\n@content()\nAsk your partner where they live.\n@endtask()\n@endactivity()
+Whole task: ${SUITE_SCRIPT_HEADER}\n@task(\n  title: "Welcome exchange",\n  kind: "task"\n)\n@instructions()\nAsk your partner.\n@content()\nWhere do you live?\n@teacherNotes()\nModel one question first.\n@paperInstructions()\nWrite your partner's answer.\n@endtask()
+Whole activity: ${SUITE_SCRIPT_HEADER}\n@activity(\n  title: "Meeting people",\n  level: "A2",\n  aim: "Ask where people live",\n  minutes: 30,\n  summary: "A pair exchange",\n  focus: "Questions"\n)\n@task(\n  title: "Interview",\n  kind: "task"\n)\n@content()\nAsk your partner where they live.\n@endtask()\n@endactivity()
 
 COMMON ERRORS
 If a command has a missing quote, closing parenthesis, unknown question type or invalid stressed index, correct that line before pasting. If an ID is missing, inaccessible or has a wrong checksum, reselect the exact item from My Files. Plain text without the ${SUITE_SCRIPT_HEADER} header pastes normally.
