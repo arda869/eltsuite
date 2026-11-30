@@ -1,5 +1,7 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { TaskEditor } from '../editor/TaskEditor';
+import { NotesEditor, NotesView } from '../editor/NotesEditor';
+import { PresenterNotes, usePresenterNotes } from '../components/PresenterNotes';
 import { InstrEditor, InstrView } from '../editor/InstrEditor';
 import { TaskRenderer } from '../components/TaskRenderer';
 import { IdentityMark } from '../components/Identity';
@@ -23,7 +25,7 @@ type Props = {
   setActive: (id: string) => void;
   patch: (p: Partial<HubResourceDraft>) => void;
   patchSection: (id: string, p: Partial<HubEditorSection>) => void;
-  onIdentity: () => void;
+  onIdentity: (id: string) => void;
   generatedAnswers: string[];
   paper: boolean;
   preview: ReactNode; // kept mounted while switching views so PDF position is retained
@@ -53,6 +55,17 @@ function Insert({ label, open, onOpen, onPick, canVersion }: { label: string; op
   );
 }
 
+const plainText = (node: { text?: string; content?: Array<{ text?: string; content?: unknown[] }> } | null | undefined): string => {
+  if (!node) return '';
+  return [node.text ?? '', ...(node.content ?? []).map(child => plainText(child as typeof node))].filter(Boolean).join(' ');
+};
+
+const simpleNote = (node: { type?: string; content?: unknown[] } | null | undefined): boolean => {
+  if (!node) return true;
+  if (!['doc', 'paragraph', 'text', 'heading', 'bulletList', 'orderedList', 'listItem', 'blockquote', 'hardBreak'].includes(node.type ?? '')) return false;
+  return (node.content ?? []).every(child => simpleNote(child as typeof node));
+};
+
 export function HubLessonEditor({ draft, editable, active, setActive, patch, patchSection, onIdentity, generatedAnswers, paper, preview, publishing, checks }: Props) {
   const sections = draft.sections;
   const section = sections.find((s) => s.id === active) ?? sections[0];
@@ -60,6 +73,8 @@ export function HubLessonEditor({ draft, editable, active, setActive, patch, pat
   const [dragId, setDragId] = useState<string | null>(null);
   const [dropAt, setDropAt] = useState<number | null>(null);
   const [fold, setFold] = useState('who');
+  const [showSettings, setShowSettings] = useState(false);
+  const notesPane = usePresenterNotes('rhl.notesPane', 150);
   const isLesson = draft.resourceType === 'lesson';
 
   const insert = (k: 'learner' | 'teacher' | 'version', before: string | null) => {
@@ -98,27 +113,29 @@ export function HubLessonEditor({ draft, editable, active, setActive, patch, pat
 
   let n = 0;
   const label = (s: HubEditorSection) => (s.versionLabel ? `${s.title} · ${s.versionLabel}` : s.title) || (s.audience === 'teacher' ? 'Teacher notes' : 'Task');
-  const teacher = section?.audience === 'teacher';
-  const learnerSeat = section?.versionGroup ? Math.max(0, draft.sections.filter(item => item.versionGroup === section.versionGroup).findIndex(item => item.id === section.id)) : 0;
-  const frame = section && (
+  const noteSection = section?.kind === 'notes' ? section : sections.find(item => item.kind === 'notes' && item.audience === 'teacher');
+  const frameSection = section?.kind === 'notes' ? sections.find(item => item.audience === 'learner') ?? section : section;
+  const teacher = frameSection?.audience === 'teacher';
+  const learnerSeat = frameSection?.versionGroup ? Math.max(0, draft.sections.filter(item => item.versionGroup === frameSection.versionGroup).findIndex(item => item.id === frameSection.id)) : 0;
+  const frame = frameSection && (
     <div className="frame-inner rhl-frame" data-spelling-editor="true">
       <div className={'frame-head' + (teacher ? ' rhl-teacher-head' : '')}>
         {teacher ? (
-          <span className="rhl-for"><UiIcon name="lock" size={13} /> {section.kind === 'answer-key' ? 'Answer key' : 'Teacher notes'} · only teachers see this</span>
+          <span className="rhl-for"><UiIcon name="lock" size={13} /> {frameSection.kind === 'answer-key' ? 'Answer key' : 'Teacher notes'} · only teachers see this</span>
         ) : (
           <div className="aid-row">
-            {section.identity ? <IdentityMark identity={section.identity} onClick={editable ? onIdentity : undefined} /> : editable && (
-              <button type="button" className="aid-add" onClick={onIdentity}><span aria-hidden="true">+</span> Activity type</button>
+            {frameSection.identity ? <IdentityMark identity={frameSection.identity} onClick={editable ? () => onIdentity(frameSection.id) : undefined} /> : editable && (
+              <button type="button" className="aid-add" onClick={() => onIdentity(frameSection.id)}><span aria-hidden="true">+</span> Activity type</button>
             )}
-            {section.versionLabel && <span className="rhl-version">{section.versionLabel}</span>}
+            {frameSection.versionLabel && <span className="rhl-version">{frameSection.versionLabel}</span>}
           </div>
         )}
-        <input className="task-title input" value={section.title} placeholder={teacher ? 'Title, for example: Before the lesson' : 'Task title'} aria-label="Task title" disabled={!editable} onChange={(e) => patchSection(section.id, { title: e.target.value })} />
+        <input className="task-title input" value={frameSection.title} placeholder={teacher ? 'Title, for example: Before the lesson' : 'Task title'} aria-label="Task title" disabled={!editable} onChange={(e) => patchSection(frameSection.id, { title: e.target.value })} />
         {editable ? (
-          <InstrEditor key={section.id + '-screen'} doc={section.instrDoc} text={section.instructions} suiteScriptAudience="resourceHub" suiteScriptEnabled suiteScriptLearnerSeat={learnerSeat} suiteScriptPreviewAudience={teacher ? 'teacher' : 'learner'} onChange={(instrDoc, instructions) => patchSection(section.id, { instrDoc, instructions })} placeholder={teacher ? 'Introduction, for example: Before the lesson (optional)' : undefined} />
-        ) : <InstrView doc={section.instrDoc} text={section.instructions} />}
+          <InstrEditor key={frameSection.id + '-screen'} doc={frameSection.instrDoc} text={frameSection.instructions} suiteScriptAudience="resourceHub" suiteScriptEnabled suiteScriptLearnerSeat={learnerSeat} suiteScriptPreviewAudience={teacher ? 'teacher' : 'learner'} onChange={(instrDoc, instructions) => patchSection(frameSection.id, { instrDoc, instructions })} placeholder={teacher ? 'Introduction, for example: Before the lesson (optional)' : undefined} />
+        ) : <InstrView doc={frameSection.instrDoc} text={frameSection.instructions} />}
       </div>
-      {section.kind === 'answer-key' && (
+      {frameSection.kind === 'answer-key' && (
         <div className="rhe-answer-preview rhl-key">
           <strong>Answers from the learner tasks</strong>
           {generatedAnswers.length ? <pre>{generatedAnswers.join('\n')}</pre> : <p>Answers you give in the learner tasks appear here by themselves. Add suggested answers to open questions below.</p>}
@@ -126,16 +143,16 @@ export function HubLessonEditor({ draft, editable, active, setActive, patch, pat
       )}
       <div className="frame-body">
         {editable ? (
-          <TaskEditor key={section.id} compact content={section.content} onChange={(content) => patchSection(section.id, { content })} classId="" suiteScriptAudience="resourceHub" suiteScriptEnabled suiteScriptLearnerSeat={learnerSeat} suiteScriptPreviewAudience={teacher ? 'teacher' : 'learner'} textOnly={teacher} label={section.title} taskTitle={section.title} taskContext={section.instructions} />
+          <TaskEditor key={frameSection.id} compact content={frameSection.content} onChange={(content) => patchSection(frameSection.id, { content })} classId="" suiteScriptAudience="resourceHub" suiteScriptEnabled suiteScriptLearnerSeat={learnerSeat} suiteScriptPreviewAudience={teacher ? 'teacher' : 'learner'} textOnly={teacher} label={frameSection.title} taskTitle={frameSection.title} taskContext={frameSection.instructions} />
         ) : (
-          <LocalActivityMode.Provider value={true}><TaskRenderer content={splitKey(section.content, true).content} responses={{}} disabled classId="" /></LocalActivityMode.Provider>
+          <LocalActivityMode.Provider value={true}><TaskRenderer content={splitKey(frameSection.content, true).content} responses={{}} disabled classId="" /></LocalActivityMode.Provider>
         )}
       </div>
     </div>
   );
 
   return (
-    <div className="lesson-layout rhl">
+    <div className={'lesson-layout rhl' + (showSettings ? '' : ' no-right')}>
       <nav className="task-list" aria-label="Tasks">
         <textarea
           className="lesson-title"
@@ -170,12 +187,20 @@ export function HubLessonEditor({ draft, editable, active, setActive, patch, pat
         {editable && <Insert label="Add at the end" open={insertAt === 'end'} onOpen={(o) => setInsertAt(o ? 'end' : null)} onPick={(k) => insert(k, null)} canVersion={sections.some((x) => x.audience === 'learner')} />}
       </nav>
       <div className="center-col">
+        <div className="rhl-panel-actions"><button type="button" className="rhl-settings-tab" aria-label={showSettings ? 'Hide task settings' : 'Show task settings'} title={showSettings ? 'Hide task settings' : 'Show task settings'} aria-expanded={showSettings} onClick={() => setShowSettings(value => !value)}>{showSettings ? '›' : '‹'}</button></div>
         <main className="task-frame rhl-main">
           <div className={'rhl-paper' + (paper ? '' : ' rhl-digital')}>
             <section className="rhl-paper-page" aria-label="The printed page" hidden={!paper}>{preview}</section>
             <section className="rhl-paper-edit" aria-label="Edit the task">{frame}</section>
           </div>
         </main>
+        {noteSection && <PresenterNotes pane={notesPane} hasNotes={!!plainText(noteSection.content).trim()}>
+          {section?.kind === 'notes' && <details className="rhl-note-details"><summary>Page title and introduction</summary><label>Title<input value={noteSection.title} disabled={!editable} onChange={event => patchSection(noteSection.id, { title: event.target.value })} /></label><label>Introduction<textarea value={noteSection.instructions} disabled={!editable} onChange={event => patchSection(noteSection.id, { instructions: event.target.value })} /></label></details>}
+          {editable ? simpleNote(noteSection.content)
+            ? <NotesEditor key={noteSection.id} className="pn-editor" doc={noteSection.content} text={plainText(noteSection.content)} onChange={content => patchSection(noteSection.id, { content })} placeholder="Click to add notes" />
+            : <TaskEditor key={noteSection.id} compact textOnly content={noteSection.content} onChange={content => patchSection(noteSection.id, { content })} classId="" label="Teacher notes" />
+            : simpleNote(noteSection.content) ? <NotesView doc={noteSection.content} text={plainText(noteSection.content)} /> : <LocalActivityMode.Provider value={true}><TaskRenderer content={noteSection.content} responses={{}} disabled classId="" /></LocalActivityMode.Provider>}
+        </PresenterNotes>}
       </div>
       {section && (
         <aside className="task-side folds" aria-label="Task settings">

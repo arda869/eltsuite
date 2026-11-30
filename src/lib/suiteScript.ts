@@ -27,6 +27,16 @@ const questionLabel = (node: JSONContent, labels: SuiteScriptTypes) =>
 const encoded = (value: unknown) => JSON.stringify(value);
 const command = (name: string, value: unknown) => `@${name}(${encoded(value)})`;
 const quoteLiteral = (value: string) => value.replace(/@/g, '@@');
+// Native elements can contain tables, timelines and nested question settings.
+// Keep small commands compact, but show larger structures one field per line so
+// teachers can read and fold them without changing their underlying data.
+function nativeCommand(name: 'element' | 'question', node: JSONContent, label?: string): string {
+  const prefix = label === undefined ? '' : `type: ${encoded(label)}, `;
+  const compact = `@${name}(${prefix}data: ${encoded(node)})`;
+  if (compact.length <= 110) return compact;
+  const data = JSON.stringify(node, null, 2).replace(/\n/g, '\n  ');
+  return `@${name}(\n${label === undefined ? '' : `  type: ${encoded(label)},\n`}  data: ${data}\n)`;
+}
 
 function fileCommand(node: JSONContent): string {
   const name = node.type === 'picture' ? 'image' : node.type === 'pdfBlock' ? 'pdf' : node.type === 'collab' ? 'collab' : node.attrs?.kind === 'video' ? 'video' : 'audio';
@@ -54,13 +64,13 @@ function inline(nodes: JSONContent[], labels: SuiteScriptTypes): string {
     }
     const label = questionLabel(node, labels);
     if (label) {
-      return `@question(type: ${encoded(label)}, data: ${encoded(node)})`;
+      return nativeCommand('question', node, label);
     }
     if (node.type === 'media' || node.type === 'inlineMedia') {
       const kind = node.attrs?.kind === 'video' ? 'video' : 'audio';
       return `@${kind}(data: ${encoded(node)})`;
     }
-    return `@element(data: ${encoded(node)})`;
+    return nativeCommand('element', node);
   }).join('');
 }
 
@@ -86,7 +96,7 @@ function block(node: JSONContent, labels: SuiteScriptTypes): string {
     const children = node.content ?? [];
     // A lone generic @element would otherwise be read as a block, losing its
     // paragraph wrapper (and making an inline node invalid in Tiptap).
-    if (children.length === 1 && inline(children, labels).startsWith('@element(')) return `@element(data: ${encoded(node)})`;
+    if (children.length === 1 && inline(children, labels).startsWith('@element(')) return nativeCommand('element', node);
     return inline(children, labels);
   }
   if (node.type === 'heading' && node.content?.every(child => child.type === 'text' && !child.marks)) return node.attrs?.level === 1 ? command('heading', (node.content ?? []).map(child => child.text ?? '').join('')) : command('heading', { level: node.attrs?.level ?? 1, text: (node.content ?? []).map(child => child.text ?? '').join('') });
@@ -95,9 +105,9 @@ function block(node: JSONContent, labels: SuiteScriptTypes): string {
     return node.content.map(child => `@${name}(data: ${encoded(child)})`).join('\n');
   }
   const label = questionLabel(node, labels);
-  if (label) return `@question(type: ${encoded(label)}, data: ${encoded(node)})`;
+  if (label) return nativeCommand('question', node, label);
   if (['gap', 'choice', 'mcq', 'pack', 'communicativeActivity'].includes(node.type ?? '')) return inline([node], labels);
-  return `@element(data: ${encoded(node)})`;
+  return nativeCommand('element', node);
 }
 
 export function toSuiteScript(content: JSONContent[], labels: SuiteScriptTypes = {}): string {
