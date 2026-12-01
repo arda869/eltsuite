@@ -6909,6 +6909,10 @@ input.dg-cell-label:focus { outline: none; }
 .dg-axis .dg-end-in { text-align: inherit; width: 86px; }
 /* Pyramid */
 .k-pyramid .dg-cells { display: flex; flex-direction: column; gap: 4px; }
+.k-steps .dg-cells { display: flex; flex-direction: column; align-items: center; gap: 30px; padding: 2px 0; }
+.k-steps .dg-cell { position: relative; max-width: 100%; min-width: 160px; padding: 10px 18px; border: 1.5px solid color-mix(in srgb, var(--dg-ink) 45%, var(--hair)); border-radius: 4px; background: var(--paper); text-align: center; font-family: var(--serif); }
+.k-steps .dg-cell p { margin: 0; }
+.dg-lines .dg-down { fill: var(--dg-ink); stroke: none; }
 .k-pyramid .dg-cell { width: 100%; margin: 0 auto; padding: 12px 10px; text-align: center; min-height: 48px; display: grid; align-content: center; }
 .dg-band { stroke: var(--paper); stroke-width: 3; }
 .dg-band.b0 { fill: color-mix(in srgb, var(--dg-ink) 30%, var(--paper)); }

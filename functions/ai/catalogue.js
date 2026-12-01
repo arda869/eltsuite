@@ -73,6 +73,10 @@ export const taskCatalogue = [
     "description": "Steps in order with arrows between them: a process, a story, instructions. Up to eight steps."
   },
   {
+    "key": "dg-steps",
+    "description": "A flow chart down the page, as in reading exams: a sentence in each box and a solid arrow down to the next. Put gaps in the boxes for a summary to complete; they are numbered in order. Up to ten boxes."
+  },
+  {
     "key": "dg-cycle",
     "description": "Three to six steps going round with arrows: life cycles, routines, the water cycle."
   },
