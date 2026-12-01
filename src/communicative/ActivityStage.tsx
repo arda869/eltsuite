@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import { NSelect } from '../components/Select';
+import { DominoTable } from './Dominoes';
 import { useImageSrc } from '../editor/PackNode';
 import { ACTIVITY_LABELS, BOARD_RULE, boardArt, boardLayout, boardMoverOf, boardStyleOf, dominoTiles, plainText, type ActivityConfig, type ActivityPicture, type ActivityItem, type Participant } from './model';
 import { currentPerson, learnerCallVisibility, nextRoller, opinionsShown, surveyCounts, type ActivityAction, type ActivityState } from './state';
@@ -208,22 +209,25 @@ export function ActivityStage({ config: c, state: s, selfId, teacher = false, se
       })}</ol><button type="button" className="btn primary ca-go" disabled={!canAct} onClick={() => send({ type: 'check' })}>Check the order</button>{s.checked && <p role="status">{s.correct ? 'The order is correct.' : 'Not quite. Move the strips and try again.'}</p>}</>;
       break;
     case 'dominoes':
-      if (c.settings.dominoPlay === 'hands' && s.line && s.hands) {
-        // Taking turns: the line on the table, then your own tiles. Drag a tile to an end of the line,
-        // or choose it and then an end. Tiles stand up when the screen is narrow.
+      if ((c.settings.dominoPlay === 'hands' || c.settings.dominoPlay === 'team' || c.settings.dominoPlay === 'solo') && s.line && s.hands) {
+        // Taking turns, as a team or on your own: the line on the table, then your own tiles in a tray.
+        const play = c.settings.dominoPlay;
         const tileOf = (id: string) => { const item = itemById(id); if (!item) return null; const t = item.dominoRight ? { left: item.title, leftPicture: item.picture, right: item.dominoRight.text, rightPicture: item.dominoRight.picture } : dominoTiles(c.items).find((x) => x.id === id); return t ? { item, t } : null; };
-        const face = (id: string) => { const x = tileOf(id); return x ? <><span><Picture item={{ ...x.item, picture: x.t.leftPicture }} />{x.t.left}</span><span><Picture item={{ ...x.item, picture: x.t.rightPicture }} />{x.t.right}</span></> : null; };
-        const mine = teacher ? (s.hands[active?.id ?? ''] ?? []) : (s.hands[selfId] ?? []);
-        const myGo = canAct && myTurn;
-        const place = (end: 'start' | 'end', id = pickedTile) => { if (!id) return; setPickedTile(''); send({ type: 'place', tileId: id, end }); };
-        const endZone = (end: 'start' | 'end') => <button type="button" className={`ca-dz-end ${pickedTile ? 'ready' : ''}`} disabled={!myGo || !pickedTile} aria-label={end === 'start' ? 'Put the tile at the start of the line' : 'Put the tile at the end of the line'} onDragOver={(e) => { if (myGo) e.preventDefault(); }} onDrop={(e) => { e.preventDefault(); place(end, e.dataTransfer.getData('text/plain')); }} onClick={() => place(end)}>{end === 'start' ? '◀' : '▶'}</button>;
-        inner = <div className="ca-dz">
-          <div className="ca-dz-line" aria-label="The line of tiles">{endZone('start')}{s.line.map((id) => <div key={id} data-flip={id} className="ca-domino ca-dz-tile">{face(id)}</div>)}{endZone('end')}</div>
-          <div className="ca-dz-hand-head"><b>{teacher ? `${active?.name ?? 'Learner'}’s tiles` : 'Your tiles'}</b><span className="hint">{mine.length} left{myGo ? ' · your turn' : ''}</span>{myGo && <button type="button" className="btn small-btn" onClick={() => send({ type: 'pass' })}>No tile fits · pass</button>}</div>
-          <div className="ca-dz-hand">{mine.map((id) => <button key={id} type="button" data-flip={id} className={`ca-domino ca-dz-tile ${pickedTile === id ? 'picked' : ''}`} draggable={myGo} disabled={!myGo} onDragStart={(e) => e.dataTransfer.setData('text/plain', id)} onClick={() => setPickedTile(pickedTile === id ? '' : id)} aria-pressed={pickedTile === id}>{face(id)}</button>)}{!mine.length && <p className="hint">{s.finished?.includes(teacher ? active?.id ?? '' : selfId) ? 'All your tiles are down.' : 'No tiles.'}</p>}</div>
-          {teacher && <div className="ca-dz-others">{s.people.map((p, i) => <span key={p.id} className={`ca-dz-who ${active?.id === p.id ? 'now' : ''}`}><span className="avatar c" style={vars({ '--c': colour(i) })}>{initials(p.name)}</span>{p.name} · {s.hands![p.id]?.length ?? 0}</span>)}</div>}
-          {s.correct && <p role="status" className="ca-dz-done">The line is complete.</p>}
-        </div>;
+        const faceOf = (id: string) => { const x = tileOf(id); return x ? { a: <><Picture item={{ ...x.item, picture: x.t.leftPicture }} />{x.t.left}</>, b: <><Picture item={{ ...x.item, picture: x.t.rightPicture }} />{x.t.right}</>, label: `${x.t.left} | ${x.t.right}` } : null; };
+        const viewing = teacher ? (play === 'hands' ? active?.id ?? '' : respondent) : selfId;
+        const mine = s.hands[viewing] ?? [];
+        const line = play === 'solo' ? s.lines?.[viewing] ?? s.line : s.line;
+        const myGo = canAct && !teacher ? (play === 'hands' ? myTurn : true) : canAct && teacher && play === 'hands';
+        const left = mine.length;
+        const title = <b>{play === 'solo' ? (teacher ? `${s.people.find(p => p.id === viewing)?.name ?? 'Learner'}’s line` : 'Build the whole line') : play === 'team' ? 'Build the line together' : 'Take turns'}</b>;
+        const status = <span className="hint">{teacher && play !== 'hands' ? <label className="ca-setting">See<NSelect value={viewing} onChange={e => setInspected(e.target.value)}>{s.people.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</NSelect></label> : `${left} ${left === 1 ? 'tile' : 'tiles'} left${play === 'hands' && myGo ? ' · your turn' : play === 'team' ? ' · place yours whenever they fit' : ''}`}</span>;
+        inner = <>
+          <DominoTable line={line} hand={mine} faceOf={faceOf} canPlace={myGo} onPlace={(id, end) => send({ type: 'place', tileId: id, end })} error={error} title={title} status={status} />
+          {play === 'hands' && myGo && !teacher && <button type="button" className="btn small-btn" onClick={() => send({ type: 'pass' })}>No tile fits · pass</button>}
+          {(teacher || play === 'team') && <div className="dm-team">{s.people.map((p, i) => <span key={p.id} className={active?.id === p.id && play === 'hands' ? 'now' : ''}><span className="avatar c" style={vars({ '--c': colour(i) })}>{initials(p.name)}</span>{p.name} · {(s.hands![p.id]?.length ?? 0) === 0 ? 'done' : `${s.hands![p.id]?.length} left`}</span>)}</div>}
+          {s.correct && <p role="status" className="dm-done">{play === 'solo' ? 'Everyone has finished their line.' : 'The line is complete. Well done, everyone.'}</p>}
+          {play === 'solo' && !teacher && !mine.length && !s.correct && <p role="status" className="dm-done">Your line is complete.</p>}
+        </>;
         break;
       }
       inner = <><div className={c.kind === 'dominoes' ? 'ca-chain' : 'ca-strips'}>{order.map((id, n) => {

@@ -713,13 +713,19 @@ function transition(c, state, a, actor, now, random = Math.random) {
       s.phase = "running";
       s.startedAt = now;
       if (["speaking", "taboo"].includes(c.kind)) s.endsAt = now + (c.settings.seconds ?? 60) * 1e3;
-      if (c.kind === "dominoes" && c.settings.dominoPlay === "hands") {
+      const dominoPlay = c.settings.dominoPlay;
+      if (c.kind === "dominoes" && (dominoPlay === "hands" || dominoPlay === "team" || dominoPlay === "solo")) {
         const ids = c.items.map((i) => i.id), first = ids[Math.floor(random() * ids.length)];
         const rest = shuffled(ids.filter((id) => id !== first), random);
         s.line = [first];
         s.finished = [];
-        s.hands = Object.fromEntries(s.people.map((p) => [p.id, []]));
-        rest.forEach((id, n) => s.hands[s.people[n % s.people.length].id].push(id));
+        if (dominoPlay === "solo") {
+          s.lines = Object.fromEntries(s.people.map((p) => [p.id, [first]]));
+          s.hands = Object.fromEntries(s.people.map((p) => [p.id, shuffled(rest, random)]));
+        } else {
+          s.hands = Object.fromEntries(s.people.map((p) => [p.id, []]));
+          rest.forEach((id, n) => s.hands[s.people[n % s.people.length].id].push(id));
+        }
       }
       if (c.kind === "cue" && !Object.keys(s.assignments).length) {
         const items = shuffled(c.items, random);
@@ -845,26 +851,36 @@ function transition(c, state, a, actor, now, random = Math.random) {
       break;
     case "place": {
       running();
-      ownTurn();
+      const play = c.settings.dominoPlay;
+      if (play !== "team" && play !== "solo") ownTurn();
       if (c.kind !== "dominoes" || !s.hands || !s.line) throw new Error("This activity has no tiles to place.");
-      const who = actor.teacher ? currentPerson(s)?.id ?? "" : actor.id;
+      const who = actor.teacher && play !== "solo" && play !== "team" ? currentPerson(s)?.id ?? "" : actor.teacher ? a.who ?? "" : actor.id;
       const hand = s.hands[who] ?? [];
       if (!hand.includes(a.tileId)) throw new Error("That tile is not in your hand.");
+      const line = play === "solo" ? s.lines?.[who] ?? [] : s.line;
       const n = c.items.findIndex((i) => i.id === a.tileId);
-      const firstN = c.items.findIndex((i) => i.id === s.line[0]), lastN = c.items.findIndex((i) => i.id === s.line[s.line.length - 1]);
+      const firstN = c.items.findIndex((i) => i.id === line[0]), lastN = c.items.findIndex((i) => i.id === line[line.length - 1]);
       const fits = a.end === "end" ? n === (lastN + 1) % c.items.length : (n + 1) % c.items.length === firstN;
       if (!fits) throw new Error("That tile doesn\u2019t fit there. Try the other end, or another tile.");
-      s.line = a.end === "end" ? [...s.line, a.tileId] : [a.tileId, ...s.line];
+      const next = a.end === "end" ? [...line, a.tileId] : [a.tileId, ...line];
+      if (play === "solo") s.lines = { ...s.lines, [who]: next };
+      else s.line = next;
       s.hands = { ...s.hands, [who]: hand.filter((id) => id !== a.tileId) };
       if (!s.hands[who].length && !s.finished?.includes(who)) {
         s.finished = [...s.finished ?? [], who];
         s.scores = { ...s.scores, [who]: (s.scores[who] ?? 0) + Math.max(1, s.people.length - (s.finished.length - 1)) };
       }
-      if (s.line.length === c.items.length) {
+      if (play === "solo") {
+        if (s.people.every((p) => s.finished?.includes(p.id))) {
+          s.checked = true;
+          s.correct = true;
+          s.phase = "revealed";
+        }
+      } else if (s.line.length === c.items.length) {
         s.checked = true;
         s.correct = true;
         s.phase = "revealed";
-      } else if (s.people.length) {
+      } else if (play !== "team" && s.people.length) {
         for (let k = 0; k < s.people.length; k++) {
           s.turn = (s.turn + 1) % s.people.length;
           if ((s.hands[currentPerson(s).id] ?? []).length) break;
