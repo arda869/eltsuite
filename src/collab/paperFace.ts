@@ -1,0 +1,112 @@
+import type { NodeViewRenderer, NodeViewRendererProps } from '@tiptap/core';
+import type { Node as PmNode } from '@tiptap/pm/model';
+import './paper-face.css';
+
+// In a Collab document, an element you are not working on looks as it will print: the timeline,
+// calendar, word bank or matching task drawn in the worksheet house style, not its editing panels.
+// Click it (or move the cursor onto it) and its editor opens in the same place; click away and it
+// goes back to paper. People who can only read the document always see the paper look.
+//
+// The paper look is the print engine's own drawing (flattenTask + inlineWorksheetHtml, with the
+// worksheet house style), inside a shadow root so its styles never leak into the document.
+
+let engine: Promise<{ html: (node: PmNode) => string; css: (accent: string) => string }> | null = null;
+function loadEngine() {
+  engine ??= Promise.all([import('../lib/worksheet'), import('../lib/worksheetHtml')]).then(([ws, wh]) => ({
+    html: (node: PmNode) => wh.inlineWorksheetHtml(ws.flattenTask({ title: '', content: { type: 'doc', content: [node.toJSON()] } } as Parameters<typeof ws.flattenTask>[0])),
+    css: (accent: string) => wh.sheetCss({ header: false, key: false, columns: 1, accent }),
+  }));
+  return engine;
+}
+
+const FACE_CSS = `
+:host { all: initial; display: block; }
+.pf-sheet { --accent: var(--pf-accent, #d98f63); font: 10.2pt/1.5 Fraunces, Georgia, serif; color: #262420; }
+.pf-sheet .cols { columns: 1 !important; column-count: 1 !important; width: auto !important; height: auto !important; padding: 0 !important; margin: 0 !important; }
+.pf-sheet .unit { margin: 0 !important; break-inside: auto; }
+.pf-sheet .ex-body { margin-left: 0 !important; padding-left: 0 !important; }
+.pf-sheet .doc-worksheet { margin: 0; }
+.pf-sheet img, .pf-sheet svg { max-width: 100%; height: auto; }
+`;
+
+function paperFace(view: ReturnType<NodeViewRenderer>, props: NodeViewRendererProps) {
+  const host = document.createElement('div');
+  host.className = 'pf-host';
+  const paper = document.createElement('div');
+  paper.className = 'pf-paper';
+  paper.contentEditable = 'false';
+  paper.setAttribute('role', 'button');
+  paper.setAttribute('aria-label', `${props.node.type.name}: click to edit`);
+  paper.tabIndex = -1;
+  const shadow = paper.attachShadow({ mode: 'open' });
+  const edit = document.createElement('div');
+  edit.className = 'pf-edit';
+  edit.append(view.dom);
+  host.append(paper, edit);
+
+  let node = props.node;
+  let selected = false;
+  let focused = false;
+  let drawn = '';
+  let timer = 0;
+  const editable = () => props.editor.isEditable;
+  const sync = () => host.classList.toggle('pf-active', editable() && (selected || focused));
+  const draw = () => {
+    window.clearTimeout(timer);
+    timer = window.setTimeout(() => {
+      void loadEngine().then(({ html, css }) => {
+        const key = JSON.stringify(node.toJSON());
+        if (key === drawn) return;
+        let body = '';
+        try { body = html(node); } catch { host.classList.remove('pf-ready'); return; }
+        if (!body.replace(/<[^>]+>/g, '').trim() && !/<(svg|img|table)\b/.test(body)) { host.classList.remove('pf-ready'); return; }
+        const accent = getComputedStyle(host).getPropertyValue('--accent').trim() || '#d98f63';
+        shadow.innerHTML = `<style>${css(accent)}${FACE_CSS}</style><div class="pf-sheet" style="--pf-accent:${accent}"><div class="cols"><div class="unit task"><div class="ex-body">${body}</div></div></div></div>`;
+        drawn = key;
+        host.classList.add('pf-ready');
+      }).catch(() => host.classList.remove('pf-ready'));
+    }, drawn ? 250 : 0);
+  };
+  // Click the paper: select the element, which opens its editor.
+  paper.addEventListener('mousedown', (event) => {
+    if (!editable()) return;
+    event.preventDefault();
+    const pos = typeof props.getPos === 'function' ? props.getPos() : undefined;
+    if (typeof pos === 'number') props.editor.chain().focus().setNodeSelection(pos).run();
+  });
+  host.addEventListener('focusin', () => { focused = true; sync(); });
+  host.addEventListener('focusout', (event) => { if (!host.contains(event.relatedTarget as globalThis.Node | null)) { focused = false; sync(); } });
+  draw();
+  sync();
+
+  return {
+    dom: host,
+    contentDOM: view.contentDOM,
+    update(next: PmNode, decorations: readonly unknown[], inner: unknown) {
+      if (next.type !== node.type) return false;
+      const ok = view.update ? (view.update as (n: PmNode, d: readonly unknown[], i: unknown) => boolean)(next, decorations, inner) : true;
+      if (ok) { node = next; draw(); sync(); }
+      return ok;
+    },
+    selectNode() { selected = true; sync(); view.selectNode?.(); },
+    deselectNode() { selected = false; sync(); view.deselectNode?.(); },
+    stopEvent(event: Event) { return paper.contains(event.target as globalThis.Node) ? false : view.stopEvent?.(event) ?? false; },
+    ignoreMutation(mutation: MutationRecord | { type: 'selection'; target: Element }) {
+      if (paper.contains(mutation.target as globalThis.Node) || mutation.target === host) return true;
+      return view.ignoreMutation ? (view.ignoreMutation as (m: unknown) => boolean)(mutation) : true;
+    },
+    destroy() { window.clearTimeout(timer); view.destroy?.(); },
+  };
+}
+
+/** The same element, shown in its paper look whenever you are not editing it. */
+type Extendable<T> = { extend: (config: { addNodeView(this: { parent?: () => unknown }): NodeViewRenderer }) => T };
+export function withPaperFace<T extends Extendable<T>>(ext: T): T {
+  return ext.extend({
+    addNodeView() {
+      const inner = this.parent?.() as NodeViewRenderer | null | undefined;
+      if (!inner) return null as unknown as NodeViewRenderer;
+      return (props: NodeViewRendererProps) => paperFace(inner(props), props);
+    },
+  });
+}

@@ -50,6 +50,7 @@ import { Reflect } from '../editor/Reflect';
 import { RemovedStoryboard } from '../editor/RemovedNode';
 import { imageToData } from '../lib/flash';
 import { EXTRA_NODES } from './docExtras';
+import { withPaperFace } from './paperFace';
 
 // Everything a shared document can hold: the lesson editor's text, language and teaching
 // elements, without learner tasks (gaps, choices and the other questions). Every editor that
@@ -105,10 +106,10 @@ export const DOC_NODES = [
   LinkCard,
   DialogueNode,
   DialogueLine,
-  TimelineNode,
+  withPaperFace(TimelineNode),
   ChartNode,
   MapNode,
-  CalendarNode,
+  withPaperFace(CalendarNode),
   DiagramNode,
   DiagramCell,
   DictCut,
@@ -118,16 +119,16 @@ export const DOC_NODES = [
   Mcq,
   Choice,
   DropGap,
-  WordBank,
-  Match,
-  Order,
-  Writing,
+  withPaperFace(WordBank),
+  withPaperFace(Match),
+  withPaperFace(Order),
+  withPaperFace(Writing),
   PackNode,
-  SurveyNode,
+  withPaperFace(SurveyNode),
   RemovedStoryboard,
   RandomPick,
   PickCard,
-  Reflect,
+  withPaperFace(Reflect),
 ];
 
 // Pictures in a document live in the document itself, made small enough to share live.

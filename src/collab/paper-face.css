@@ -1,0 +1,10 @@
+/* Collab elements in their paper look (paperFace.ts). The paper look shows until you work on the
+   element; a faint frame on hover says it can be opened. */
+.pf-host { position: relative; }
+.pf-host.pf-ready:not(.pf-active) > .pf-edit { display: none; }
+.pf-host:not(.pf-ready) > .pf-paper, .pf-host.pf-active > .pf-paper { display: none; }
+.pf-paper { display: block; margin: 4px 0; padding: 6px 8px; border-radius: 10px; cursor: pointer; transition: box-shadow .15s, background-color .15s; }
+.ProseMirror[contenteditable="true"] .pf-paper:hover { box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--accent, #d98f63) 55%, transparent); background: color-mix(in srgb, var(--accent, #d98f63) 4%, transparent); }
+.ProseMirror[contenteditable="true"] .pf-paper:hover::after { content: 'Click to edit'; position: absolute; top: 6px; right: 8px; padding: 2px 8px; border-radius: 99px; background: var(--paper, #fff); box-shadow: 0 0 0 1px var(--hair, #e4e0da); color: var(--muted, #6b655e); font: 600 11px/1.6 var(--sans, Karla, sans-serif); }
+.ProseMirror[contenteditable="false"] .pf-paper { cursor: default; }
+@media print { .pf-host > .pf-edit { display: none !important; } .pf-host > .pf-paper { display: block !important; } }
