@@ -1,6 +1,6 @@
 // Native, editable figures. The same canvas renderer is used by the editor,
 // image/PDF downloads and the design picker in Classes.
-import { mapSymbolGlyph } from './mapSymbols';
+import { drawMapFigure } from './mapRender';
 export { MAP_ICONS } from './mapSymbols';
 export type ChartKind = 'bars' | 'lines' | 'pie' | 'table';
 export type Series = { name: string; values: number[]; color: string; dashed?: boolean };
@@ -11,13 +11,21 @@ export type ChartFigure = {
   xLabel?: string; yLabel?: string; footnote?: string; showValues?: boolean;
 };
 export type Point = { x: number; y: number };
-export type MapItemKind = 'road' | 'river' | 'footpath' | 'wall' | 'fence' | 'zone' | 'building' | 'room' | 'water' | 'roundabout' | 'tree' | 'gate' | 'bridge' | 'compass' | 'icon' | 'marker' | 'label';
+export type MapItemKind = 'road' | 'river' | 'footpath' | 'wall' | 'fence' | 'zone' | 'building' | 'room' | 'water' | 'roundabout' | 'tree' | 'gate' | 'bridge' | 'compass' | 'icon' | 'marker' | 'label' | 'area' | 'door' | 'tower' | 'key';
 export type MapItem = {
   id: string; kind: MapItemKind; x?: number; y?: number; w?: number; h?: number;
   points?: Point[]; label?: string; icon?: string; fill?: string; dashed?: boolean; rotation?: number; hidden?: boolean; locked?: boolean;
-  groupId?: string; iconStyle?: 'plain' | 'shaded'; iconColor?: string;
+  groupId?: string; iconStyle?: 'plain' | 'shaded' | 'boxed'; iconColor?: string;
+  /** How a line or a letter is drawn: a road's look (outline, main, grey, track), a river's (band, waves, line), a footpath's (single, double), a letter's (circle, square, plain, here), the compass (cross, arrow), a tree (round, conifer), a wall (thick, thin). */
+  style?: string;
+  /** The fill of a building, room or area: none, hatch, cross, dots or grey. */
+  pattern?: string;
+  /** A key's rows: a pattern (hatch, cross, dots, grey), path, tree or icon:<symbol>, with its meaning. */
+  entries?: { sym: string; label: string }[];
+  /** In a before-and-after map, the panel the item belongs to (0 or 1). */
+  panel?: 0 | 1;
 };
-export type MapFigure = { kind: 'map'; title: string; items: MapItem[]; ink?: string; paper?: string; showBorder?: boolean; backgroundImage?: string; backgroundOpacity?: number; backgroundFit?: 'contain'|'cover'; backgroundOffsetX?: number; backgroundOffsetY?: number; backgroundLocked?: boolean };
+export type MapFigure = { kind: 'map'; title: string; items: MapItem[]; /** Two panels side by side: a before-and-after map. */ panels?: { title: string }[]; ink?: string; paper?: string; showBorder?: boolean; backgroundImage?: string; backgroundOpacity?: number; backgroundFit?: 'contain'|'cover'; backgroundOffsetX?: number; backgroundOffsetY?: number; backgroundLocked?: boolean };
 export type Figure = ChartFigure | MapFigure;
 
 export const CHART_PALETTE = ['#443a40', '#9b86b5', '#6e9aa0', '#d69b68', '#b9c0ad', '#c76d6d'];
@@ -186,73 +194,5 @@ export function drawChart(g: CanvasRenderingContext2D, f: ChartFigure) {
   chartFrame(g,f);if(f.chart==='bars')drawBars(g,f);else if(f.chart==='lines')drawLines(g,f);else if(f.chart==='pie')drawPie(g,f);else drawTable(g,f);
 }
 
-function rounded(g:CanvasRenderingContext2D,x:number,y:number,w:number,h:number,r=8){g.beginPath();g.roundRect(x,y,w,h,Math.min(r,w/2,h/2));}
-function icon(g:CanvasRenderingContext2D,key:string,x:number,y:number,s:number,color:string){
-  const glyph=mapSymbolGlyph(key);
-  const viewBox=glyph.viewBox||48;
-  g.save();g.translate(x,y);g.scale(s/viewBox,s/viewBox);
-  g.strokeStyle=color;g.fillStyle=color;g.lineWidth=viewBox===24?2:2.5;g.lineCap='round';g.lineJoin='round';
-  for(const d of glyph.paths)g.stroke(new Path2D(d));
-  if(glyph.text){g.font=`800 ${glyph.text.length>1?11:25}px ${font}`;g.textAlign='center';g.textBaseline='middle';g.fillText(glyph.text,24,25);}
-  g.restore();
-}
-const mapBox={x:40,y:88,w:920,h:570};
-function symbolColor(value:string|undefined,fallback:string){return value&&/^#[\da-f]{6}$/i.test(value)?value:fallback;}
-function symbolTint(hex:string,alpha:number){const n=parseInt(hex.slice(1),16);return `rgba(${(n>>16)&255},${(n>>8)&255},${n&255},${alpha})`;}
-export function drawMap(g:CanvasRenderingContext2D,f:MapFigure,background?:CanvasImageSource){
-  g.fillStyle=f.paper||'#fff';g.fillRect(0,0,1000,720);label(g,f.title||'Map title',500,43,31,'center',700,f.ink||ink);
-  const b=mapBox;const C=f.ink||ink;
-  if(background){
-    g.save();g.globalAlpha=f.backgroundOpacity??1;
-    const source=background as {width?:number;height?:number;naturalWidth?:number;naturalHeight?:number};
-    const sw=source.naturalWidth||source.width||b.w,sh=source.naturalHeight||source.height||b.h;
-    const scale=(f.backgroundFit==='cover'?Math.max:Math.min)(b.w/sw,b.h/sh);
-    const dw=sw*scale,dh=sh*scale;
-    g.beginPath();g.rect(b.x,b.y,b.w,b.h);g.clip();
-    const offsetX=clamp(f.backgroundOffsetX||0,-1,1),offsetY=clamp(f.backgroundOffsetY||0,-1,1);
-    g.drawImage(background,b.x+(b.w-dw)/2+offsetX*Math.abs(b.w-dw)/2,b.y+(b.h-dh)/2+offsetY*Math.abs(b.h-dh)/2,dw,dh);g.restore();
-  }
-  if(f.showBorder!==false){g.strokeStyle='#bbb4bd';g.lineWidth=2;g.strokeRect(b.x,b.y,b.w,b.h);}
-  const pos=(p:Point)=>({x:b.x+clamp(p.x)*b.w,y:b.y+clamp(p.y)*b.h});
-  for(const item of f.items){
-    if(item.hidden)continue;
-    const x=b.x+clamp(item.x??.5)*b.w,y=b.y+clamp(item.y??.5)*b.h,w=clamp(item.w??.1,0,1)*b.w,h=clamp(item.h??.1,0,1)*b.h;
-    if(item.points?.length){const pts=item.points.map(pos);const widths:{[k:string]:number}={road:31,river:39,footpath:8,wall:14,fence:4,bridge:22};const sw=widths[item.kind]||5;
-      if(item.kind==='road'||item.kind==='river'||item.kind==='bridge')line(g,pts,item.kind==='river'?'#a6c6c9':item.kind==='bridge'?'#d5d0d3':'#d5d0d3',sw);
-      line(g,pts,item.kind==='river'?'#5e9198':C,item.kind==='road'||item.kind==='river'?2:item.kind==='wall'?sw:3,item.kind==='footpath'||item.dashed);
-      if(item.kind==='road')line(g,pts,'#fff',1,true);
-      if(item.label){const a=pts[Math.floor((pts.length-1)/2)],c=pts[Math.ceil((pts.length-1)/2)];const q={x:(a.x+c.x)/2,y:(a.y+c.y)/2};g.font=`700 17px ${font}`;const tw=g.measureText(item.label).width;rounded(g,q.x-tw/2-9,q.y-32,tw+18,21,6);g.fillStyle='#ffffffed';g.fill();label(g,item.label,q.x,q.y-21,17,'center',700);}
-      continue;
-    }
-    const symbolSize=Math.max(36,Math.min(140,Math.sqrt(w*h)));
-    g.save();
-    if(item.rotation){g.translate(x,y);g.rotate(item.rotation*Math.PI/180);g.translate(-x,-y);}
-    if(item.kind==='water'){rounded(g,x-w/2,y-h/2,w,h,Math.min(w,h)*.35);g.fillStyle='#e1eff0';g.fill();g.strokeStyle='#5e9198';g.lineWidth=3;g.stroke();}
-    else if(item.kind==='roundabout'){g.beginPath();g.arc(x,y,Math.min(w,h)/2,0,7);g.fillStyle='#f2f0f0';g.fill();g.strokeStyle=C;g.lineWidth=5;g.stroke();g.beginPath();g.arc(x,y,Math.min(w,h)*.27,0,7);g.stroke();}
-    else if(['building','room','zone'].includes(item.kind)){rounded(g,x-w/2,y-h/2,w,h,item.kind==='zone'?12:2);g.fillStyle=item.fill|| (item.kind==='zone'?'#f1f0f3':'#fff');g.fill();g.strokeStyle=C;g.lineWidth=item.kind==='zone'?2:3;g.stroke();}
-    else if(item.kind==='compass'){line(g,[{x,y:y-30},{x,y:y+30}],C,2);line(g,[{x:x-30,y},{x:x+30,y}],C,2);label(g,'N',x,y-42,15,'center',700);label(g,'S',x,y+43,15,'center',700);label(g,'W',x-42,y,15,'center',700);label(g,'E',x+42,y,15,'center',700);}
-    else if(item.kind==='marker'){g.beginPath();g.arc(x,y,17,0,7);g.fillStyle='#fff';g.fill();g.strokeStyle=C;g.lineWidth=2;g.stroke();}
-    else if(item.kind==='tree'){icon(g,'tree',x-symbolSize/2,y-symbolSize/2,symbolSize,'#56806e');}
-    else if(item.kind==='gate'){line(g,[{x:x-22,y:y-14},{x:x-22,y:y+14}],C,3);line(g,[{x:x+22,y:y-14},{x:x+22,y:y+14}],C,3);}
-    else if(item.kind==='icon'){
-      const color=symbolColor(item.iconColor,C);
-      if(item.iconStyle==='plain'){
-        icon(g,item.icon||'information',x-symbolSize*.46,y-symbolSize*.46,symbolSize*.92,color);
-      }else if(item.iconStyle==='shaded'){
-        g.beginPath();g.arc(x,y,symbolSize*.55,0,7);g.fillStyle=symbolTint(color,.2);g.fill();g.strokeStyle=symbolTint(color,.55);g.lineWidth=2;g.stroke();
-        icon(g,item.icon||'information',x-symbolSize*.4,y-symbolSize*.4,symbolSize*.8,color);
-      }else{
-        // Older maps keep their original outlined symbol treatment.
-        g.beginPath();g.arc(x,y,symbolSize*.55,0,7);g.fillStyle='#fff';g.fill();g.strokeStyle='#bcb5be';g.lineWidth=2;g.stroke();
-        icon(g,item.icon||'information',x-symbolSize*.4,y-symbolSize*.4,symbolSize*.8,color);
-      }
-    }
-    g.restore();
-    if(item.label){
-      if(item.kind==='label'&&item.rotation){g.save();g.translate(x,y);g.rotate(item.rotation*Math.PI/180);g.translate(-x,-y);}
-      label(g,item.label,x,item.kind==='marker'?y:y+(item.kind==='icon'?42:item.kind==='tree'?30:0),item.kind==='marker'?18:16,'center',item.kind==='marker'?700:500,C);
-      if(item.kind==='label'&&item.rotation)g.restore();
-    }
-  }
-}
+export function drawMap(g:CanvasRenderingContext2D,f:MapFigure,background?:CanvasImageSource){drawMapFigure(g,f,background);}
 export function drawFigure(g:CanvasRenderingContext2D,f:Figure,w:number,h:number,background?:CanvasImageSource){g.save();g.scale(w/(f.kind==='chart'?800:1000),h/(f.kind==='chart'?560:720));if(f.kind==='chart')drawChart(g,f);else drawMap(g,f,background);g.restore();}

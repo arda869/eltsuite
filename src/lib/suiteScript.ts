@@ -204,9 +204,17 @@ function asText(value: unknown): string {
 // Charts and maps: one named field per line, so a teacher (or an AI) can read and change the figures.
 const CHART_TYPES = new Set(['bars', 'lines', 'pie', 'table']);
 const CHART_OPTIONAL = ['horizontal', 'min', 'max', 'step', 'unit', 'xLabel', 'yLabel', 'footnote', 'showValues', 'palette'] as const;
-const MAP_KINDS = new Set(['road', 'river', 'footpath', 'wall', 'fence', 'zone', 'building', 'room', 'water', 'roundabout', 'tree', 'gate', 'bridge', 'compass', 'icon', 'marker', 'label']);
-const MAP_ITEM_KEYS = new Set(['kind', 'x', 'y', 'w', 'h', 'points', 'label', 'icon', 'fill', 'dashed', 'rotation', 'iconStyle', 'iconColor']);
-const MAP_OPTIONAL = ['ink', 'paper', 'showBorder'] as const;
+const MAP_KINDS = new Set(['road', 'river', 'footpath', 'wall', 'fence', 'zone', 'building', 'room', 'water', 'roundabout', 'tree', 'gate', 'bridge', 'compass', 'icon', 'marker', 'label', 'area', 'door', 'tower', 'key']);
+const MAP_LINES = ['road', 'river', 'footpath', 'wall', 'fence', 'bridge', 'area'];
+const MAP_PATTERNS = new Set(['none', 'hatch', 'cross', 'dots', 'grey']);
+const MAP_ITEM_KEYS = new Set(['kind', 'x', 'y', 'w', 'h', 'points', 'label', 'icon', 'fill', 'dashed', 'rotation', 'iconStyle', 'iconColor', 'style', 'pattern', 'entries', 'panel']);
+const MAP_OPTIONAL = ['ink', 'paper', 'showBorder', 'panels'] as const;
+// Values as a teacher would write them: { x: 0.2, y: 0.5 } rather than {"x":0.2,"y":0.5}.
+function readable(v: unknown): string {
+  if (Array.isArray(v)) return `[${v.map(readable).join(', ')}]`;
+  if (v && typeof v === 'object') { const e = Object.entries(v as Record<string, unknown>).filter(([, x]) => x !== undefined); return e.length ? `{ ${e.map(([k, x]) => `${/^[A-Za-z_$][\w$]*$/.test(k) ? k : JSON.stringify(k)}: ${readable(x)}`).join(', ')} }` : '{}'; }
+  return JSON.stringify(v);
+}
 function figureCommand(node: JSONContent): string {
   const f = (node.attrs?.figure ?? {}) as Record<string, unknown>;
   const caption = String(node.attrs?.caption ?? '');
@@ -218,10 +226,10 @@ function figureCommand(node: JSONContent): string {
   }
   const round = (n: unknown) => typeof n === 'number' ? Math.round(n * 1000) / 1000 : n;
   const items = Array.isArray(f.items) ? (f.items as Record<string, unknown>[]).filter(item => !item.hidden).map(item => {
-    const parts = [...MAP_ITEM_KEYS].filter(key => item[key] !== undefined && item[key] !== '').map(key => `${key}: ${encoded(key === 'points' && Array.isArray(item.points) ? (item.points as { x: number; y: number }[]).map(p => ({ x: round(p.x), y: round(p.y) })) : round(item[key]))}`);
+    const parts = [...MAP_ITEM_KEYS].filter(key => item[key] !== undefined && item[key] !== '').map(key => `${key}: ${readable(key === 'points' && Array.isArray(item.points) ? (item.points as { x: number; y: number }[]).map(p => ({ x: round(p.x), y: round(p.y) })) : round(item[key]))}`);
     return `    { ${parts.join(', ')} }`;
   }) : [];
-  const fields = [`title: ${encoded(f.title ?? '')}`, `items: [\n${items.join(',\n')}\n  ]`, ...MAP_OPTIONAL.filter(key => f[key] !== undefined).map(key => `${key}: ${encoded(f[key])}`), ...(caption ? [`caption: ${encoded(caption)}`] : [])];
+  const fields = [`title: ${encoded(f.title ?? '')}`, `items: [\n${items.join(',\n')}\n  ]`, ...MAP_OPTIONAL.filter(key => f[key] !== undefined).map(key => `${key}: ${readable(f[key])}`), ...(caption ? [`caption: ${encoded(caption)}`] : [])];
   return `@map(\n  ${fields.join(',\n  ')}\n)`;
 }
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
@@ -277,19 +285,25 @@ function mapNode(args: ReturnType<typeof parseArgs>): JSONContent {
     if (typeof item.kind !== 'string' || !MAP_KINDS.has(item.kind)) throw new Error(`${at} needs a valid kind, such as "building", "road" or "marker".`);
     for (const key of ['x', 'y', 'w', 'h'] as const) if (item[key] !== undefined && !unit(item[key])) throw new Error(`${at} ${key} must be a number from 0 to 1.`);
     if (item.points !== undefined && (!Array.isArray(item.points) || item.points.length < 2 || item.points.some(p => !p || typeof p !== 'object' || !unit((p as Record<string, unknown>).x) || !unit((p as Record<string, unknown>).y)))) throw new Error(`${at} points must be a list of at least two { x, y } positions from 0 to 1.`);
-    if (['road', 'river', 'footpath', 'wall', 'fence', 'bridge'].includes(item.kind) && item.points === undefined) throw new Error(`${at} (${item.kind}) needs points.`);
-    if (!['road', 'river', 'footpath', 'wall', 'fence', 'bridge'].includes(item.kind) && (item.x === undefined || item.y === undefined)) throw new Error(`${at} needs x and y.`);
+    if (MAP_LINES.includes(item.kind) && item.points === undefined) throw new Error(`${at} (${item.kind}) needs points.`);
+    if (item.kind === 'area' && Array.isArray(item.points) && item.points.length < 3) throw new Error(`${at} (area) needs at least three points.`);
+    if (!MAP_LINES.includes(item.kind) && (item.x === undefined || item.y === undefined)) throw new Error(`${at} needs x and y.`);
     for (const key of ['label', 'icon'] as const) if (item[key] !== undefined && typeof item[key] !== 'string') throw new Error(`${at} ${key} must be quoted text.`);
     if (item.fill !== undefined && !isColour(item.fill)) throw new Error(`${at} fill must be like "#3d6fb6".`);
     if (item.iconColor !== undefined && !isColour(item.iconColor)) throw new Error(`${at} iconColor must be like "#3d6fb6".`);
     if (item.dashed !== undefined && typeof item.dashed !== 'boolean') throw new Error(`${at} dashed must be true or false.`);
     if (item.rotation !== undefined && !isNum(item.rotation)) throw new Error(`${at} rotation must be a number.`);
-    if (item.iconStyle !== undefined && item.iconStyle !== 'plain' && item.iconStyle !== 'shaded') throw new Error(`${at} iconStyle must be "plain" or "shaded".`);
+    if (item.iconStyle !== undefined && !['plain', 'shaded', 'boxed'].includes(String(item.iconStyle))) throw new Error(`${at} iconStyle must be "plain", "shaded" or "boxed".`);
+    if (item.style !== undefined && (typeof item.style !== 'string' || item.style.length > 20)) throw new Error(`${at} style must be quoted text, such as "main" or "waves".`);
+    if (item.pattern !== undefined && !MAP_PATTERNS.has(String(item.pattern))) throw new Error(`${at} pattern must be "none", "hatch", "cross", "dots" or "grey".`);
+    if (item.panel !== undefined && item.panel !== 0 && item.panel !== 1) throw new Error(`${at} panel must be 0 (first) or 1 (second).`);
+    if (item.entries !== undefined && (!Array.isArray(item.entries) || item.entries.length > 12 || item.entries.some(e => !e || typeof e !== 'object' || typeof (e as Record<string, unknown>).sym !== 'string' || typeof (e as Record<string, unknown>).label !== 'string'))) throw new Error(`${at} entries must be a list of { sym, label }.`);
     return { id: 'suiteScript', ...item };
   });
   for (const key of ['ink', 'paper'] as const) if (n[key] !== undefined && !isColour(n[key])) throw new Error(`@map ${key} must be like "#3d6fb6".`);
   if (n.showBorder !== undefined && typeof n.showBorder !== 'boolean') throw new Error('@map showBorder must be true or false.');
-  const figure = { kind: 'map', title: (n.title as string | undefined) ?? '', items, showBorder: (n.showBorder as boolean | undefined) ?? true, ...(n.ink ? { ink: n.ink } : {}), ...(n.paper ? { paper: n.paper } : {}) };
+  if (n.panels !== undefined && (!Array.isArray(n.panels) || n.panels.length !== 2 || n.panels.some(p => !p || typeof p !== 'object' || typeof (p as Record<string, unknown>).title !== 'string'))) throw new Error('@map panels must be two { title } entries, for a before-and-after map.');
+  const figure = { kind: 'map', title: (n.title as string | undefined) ?? '', items, showBorder: (n.showBorder as boolean | undefined) ?? true, ...(n.ink ? { ink: n.ink } : {}), ...(n.paper ? { paper: n.paper } : {}), ...(n.panels ? { panels: n.panels } : {}) };
   return { type: 'map', attrs: { id: 'suiteScript', figure, caption: (n.caption as string | undefined) ?? '' } };
 }
 

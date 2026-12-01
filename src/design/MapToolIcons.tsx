@@ -20,6 +20,10 @@ const paths:Record<MapItemKind,string[]>={
   icon:['M12 2a10 10 0 1 0 0 20 10 10 0 1 0 0-20','m12 6 1.7 3.8 4.2.4-3.1 2.8.9 4-3.7-2-3.7 2 .9-4-3.1-2.8 4.2-.4L12 6Z'],
   marker:['M12 21s7-7 7-12a7 7 0 0 0-14 0c0 5 7 12 7 12Z','M12 6a3 3 0 1 0 0 6 3 3 0 1 0 0-6'],
   label:['M3 5h18M12 5v14M8 19h8'],
+  area:['M3 7 10 3l11 4-2 13-12 1z','M7 11l3 4m3-6 4 5'],
+  door:['M4 21h4m8 0h4','M8 21V5','M8 5a14 16 0 0 1 12 16'],
+  tower:['M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18','M12 8a4 4 0 1 0 0 8 4 4 0 1 0 0-8'],
+  key:['M3 4h18v16H3z','M6 8h4v3H6zM6 14h4','M13 9.5h5M13 15h5'],
 };
 
 export function MapToolIcon({kind,size=20}:{kind:MapItemKind;size?:number}){

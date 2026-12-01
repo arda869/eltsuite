@@ -118,11 +118,14 @@ export function nativeImportedElements(elements=[],prefix='import',{addBank=true
    nodes=[...paragraphs(e.prompt),{type:'chart',attrs:{id:id+'_chart',figure:{kind:'chart',chart:d.chart,title:d.title,categories:d.categories,series,...(d.unit?{unit:d.unit}:{}),...(d.xLabel?{xLabel:d.xLabel}:{}),...(d.yLabel?{yLabel:d.yLabel}:{})},caption:d.caption||''}}];
   }
   else if(e.kind==='map'){
-   const lines=new Set(['road','river','footpath','wall','fence','bridge']);
-   const items=d.items.filter(item=>lines.has(item.kind)?item.points?.length>=2:true).map((item,k)=>lines.has(item.kind)
-    ?{id:`${id}_m${k}`,kind:item.kind,points:item.points.map(p=>({x:p.x,y:p.y})),...(item.label?{label:item.label}:{})}
-    :{id:`${id}_m${k}`,kind:item.kind,x:item.x,y:item.y,w:item.w||(item.kind==='marker'?.05:.12),h:item.h||(item.kind==='marker'?.05:.1),...(item.label?{label:item.label}:{})});
-   nodes=[...paragraphs(e.prompt),{type:'map',attrs:{id:id+'_map',figure:{kind:'map',title:d.title,items,showBorder:true},caption:d.caption||''}}];
+   // Drawn like an exam plan (src/design/mapRender.ts). Lines and areas keep their points; places their box.
+   const lines=new Set(['road','river','footpath','wall','fence','bridge','area']);
+   const pair=(d.panels??[]).length===2;
+   const extra=item=>({...(item.label?{label:item.label}:{}),...(item.style?{style:item.style}:{}),...(['hatch','cross','dots','grey'].includes(item.pattern)?{pattern:item.pattern}:{}),...(item.icon&&item.kind==='icon'?{icon:item.icon}:{}),...(item.dashed?{dashed:true}:{}),...(item.rotation?{rotation:item.rotation}:{}),...(pair?{panel:item.panel===1?1:0}:{}),...(item.kind==='key'&&item.entries?.length?{entries:item.entries}:{})});
+   const items=d.items.filter(item=>lines.has(item.kind)?item.points?.length>=(item.kind==='area'?3:2):true).map((item,k)=>lines.has(item.kind)
+    ?{id:`${id}_m${k}`,kind:item.kind,points:item.points.map(p=>({x:p.x,y:p.y})),...extra(item)}
+    :{id:`${id}_m${k}`,kind:item.kind,x:item.x,y:item.y,w:item.w||(item.kind==='marker'?.05:item.kind==='key'?.22:.12),h:item.h||(item.kind==='marker'?.05:.1),...extra(item)});
+   nodes=[...paragraphs(e.prompt),{type:'map',attrs:{id:id+'_map',figure:{kind:'map',title:d.title,items,showBorder:true,...(pair?{panels:d.panels.map(x=>({title:x.title}))}:{})},caption:d.caption||''}}];
   }
   else if(e.kind==='calendar'){
    // The calendar element (src/lib/calendar.ts). Blanks make it a question; their answers stay in the node for splitKey.

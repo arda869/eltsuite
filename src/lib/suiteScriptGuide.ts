@@ -70,18 +70,28 @@ Chart example (a chart and a map are separate elements):
   caption: "Source: a class survey"
 )
 Chart type is bars, lines, pie or table. Every series needs one number for each category. Optional fields: horizontal, min, max, step, unit, xLabel, yLabel, footnote, showValues, palette, caption. A series may have color ("#3d6fb6") and dashed (lines only).
-Map example:
+Map example (drawn like an exam plan: black ink, roads as two lines, grey rivers, boxes for buildings):
 @map(
-  title: "Our town centre",
+  title: "Riverside village",
   items: [
-    { kind: "road", points: [{ x: 0.05, y: 0.5 }, { x: 0.95, y: 0.5 }], label: "High Street" },
-    { kind: "building", x: 0.25, y: 0.3, w: 0.16, h: 0.14, label: "Library" },
-    { kind: "marker", x: 0.5, y: 0.68, label: "A" },
-    { kind: "compass", x: 0.92, y: 0.14 }
+    { kind: "river", points: [{ x: 0, y: 0.12 }, { x: 0.5, y: 0.08 }, { x: 1, y: 0.14 }], label: "River", style: "waves" },
+    { kind: "road", points: [{ x: 0, y: 0.6 }, { x: 1, y: 0.6 }], label: "High Street" },
+    { kind: "road", points: [{ x: 0.5, y: 0.6 }, { x: 0.5, y: 0.95 }], label: "Mill Lane", style: "track" },
+    { kind: "roundabout", x: 0.5, y: 0.6, w: 0.1, h: 0.12 },
+    { kind: "building", x: 0.25, y: 0.38, w: 0.16, h: 0.14, label: "Library" },
+    { kind: "building", x: 0.75, y: 0.38, w: 0.16, h: 0.14, label: "", pattern: "hatch" },
+    { kind: "area", points: [{ x: 0.6, y: 0.7 }, { x: 0.95, y: 0.7 }, { x: 0.95, y: 0.95 }, { x: 0.6, y: 0.95 }], label: "Allotments", dashed: true },
+    { kind: "tree", x: 0.12, y: 0.82 },
+    { kind: "icon", x: 0.3, y: 0.82, w: 0.06, h: 0.08, icon: "parking", label: "Car park", iconStyle: "boxed" },
+    { kind: "marker", x: 0.75, y: 0.38, label: "A", style: "circle" },
+    { kind: "key", x: 0.85, y: 0.82, w: 0.24, h: 0.1, label: "Key", entries: [{ sym: "hatch", label: "Factory" }] },
+    { kind: "compass", x: 0.92, y: 0.24 }
   ],
-  caption: "Find the library."
+  caption: "Label the map. Write the correct letter."
 )
-Map positions are fractions of the map from 0 (left or top) to 1 (right or bottom). road, river, footpath, wall, fence and bridge need points; every other kind (building, room, zone, water, roundabout, tree, gate, compass, icon, marker, label) needs x and y, and may have w, h, label, fill and rotation. A marker's label is its letter or number.
+Map positions are fractions of the map from 0 (left or top) to 1 (right or bottom). road, river, footpath, wall, fence, bridge and area need points (an area needs at least three, and closes itself); every other kind (building, room, zone, water, roundabout, tree, gate, tower, door, compass, icon, marker, label, key) needs x and y, and may have w, h, label and rotation. A marker's label is its letter or number.
+Looks (style): road "outline" (two lines, the default), "main" (black with a dashed centre line), "grey" or "track"; a road may add dashed: true for a centre line. river "band" (grey, the default), "waves" or "line". footpath "single" or "double". wall "thick" or "thin" (both hatched). marker "circle", "square", "plain" or "here" (a "You are here" square and arrow). compass "cross" or "arrow". tree "round" or "conifer". building, room, zone and area may have pattern "hatch", "cross", "dots" or "grey", or a fill colour, and dashed: true for a dashed outline. icon takes a symbol name (for example parking, toilets, café, atm, checkin, baggage, train, car, tent, solar, infoboard, tablechairs, longtable, bins, bbq) and iconStyle "boxed", "plain" or "shaded". A key's entries use sym "hatch", "cross", "dots", "grey", "path", "tree" or "icon:<symbol>".
+A before-and-after map has panels: [{ title: "Now" }, { title: "Planned" }] and gives every item panel: 0 (first) or 1 (second); positions are fractions of that panel.
 
 Calendar (a read-only calendar or a calendar question):
 @calendar(

@@ -2,7 +2,8 @@ import { NSelect } from '../components/Select';
 import { useEffect, useLayoutEffect, useRef, useState, type DragEvent, type PointerEvent, type Ref } from 'react';
 import { loadPicture, storePicture, type El } from './model';
 import type { Ctx } from './Editor';
-import { blankMap, cloneFigure, makeMapItem, MAP_PRESETS, mapPointFromCanvas } from './figureTemplates';
+import { blankMap, blankMapPair, cloneFigure, makeMapItem, MAP_PRESETS } from './figureTemplates';
+import { COMPASS_STYLES, MARKER_STYLES, panelBox, PATH_STYLES, PATTERNS, RIVER_STYLES, ROAD_STYLES } from './mapRender';
 import { drawFigure, MAP_ICONS, type MapFigure, type MapItem, type MapItemKind, type Point } from './figures';
 import MapSymbolLibrary from './MapSymbolLibrary';
 import { MapToolIcon } from './MapToolIcons';
@@ -12,10 +13,15 @@ type MapTool = 'select' | MapItemKind;
 type Handle = 'nw' | 'ne' | 'sw' | 'se' | 'rotate';
 type Dragging = { id: string; item: MapItem; start: Point; mode: 'move' | 'vertex' | 'resize' | 'rotate'; vertex?: number; handle?: Handle; groupItems?: MapItem[]; recorded?: boolean };
 
-const pathKinds: MapItemKind[] = ['road', 'river', 'footpath', 'wall', 'fence', 'bridge'];
-const placeKinds: MapItemKind[] = ['building', 'room', 'zone', 'water', 'roundabout', 'tree', 'gate'];
-const resizableKinds: MapItemKind[] = ['building', 'room', 'zone', 'water', 'roundabout', 'icon'];
-const labelOf = (kind: string) => kind.charAt(0).toUpperCase() + kind.slice(1).replace(/([A-Z])/g, ' $1');
+const pathKinds: MapItemKind[] = ['road', 'river', 'footpath', 'wall', 'fence', 'bridge', 'area'];
+const placeKinds: MapItemKind[] = ['building', 'room', 'zone', 'water', 'roundabout', 'tree', 'gate', 'tower', 'door', 'key'];
+const resizableKinds: MapItemKind[] = ['building', 'room', 'zone', 'water', 'roundabout', 'icon', 'tower', 'key'];
+// The plan being edited: the whole map, or one panel of a before-and-after pair. Its size on the
+// 1000 × 720 canvas turns clicks into map positions and keeps shapes true while you drag them.
+const BOX = { x: 40, y: 88, w: 920, h: 570 };
+const STYLE_CHOICES: Partial<Record<MapItemKind, readonly (readonly [string, string])[]>> = { road: ROAD_STYLES, river: RIVER_STYLES, footpath: PATH_STYLES, marker: MARKER_STYLES, compass: COMPASS_STYLES, tree: [['round', 'Round'], ['conifer', 'Conifer']], wall: [['thick', 'Thick, hatched'], ['thin', 'Thin, hatched']] };
+const NAMES: Record<string, string> = { area: 'Area or field', key: 'Key', door: 'Door', tower: 'Tower or circle', zone: 'Zone (dashed)' };
+const labelOf = (kind: string) => NAMES[kind] ?? kind.charAt(0).toUpperCase() + kind.slice(1).replace(/([A-Z])/g, ' $1');
 const clamp = (value: number, low = 0, high = 1) => Math.max(low, Math.min(high, value));
 const copyMap = (figure: MapFigure) => cloneFigure(figure) as MapFigure;
 const isPath = (kind: MapTool) => pathKinds.includes(kind as MapItemKind);
@@ -23,15 +29,15 @@ const near = (a: Point, b: Point, distance = .03) => Math.hypot(a.x - b.x, a.y -
 const pathCentre = (points: Point[]): Point => ({ x: (Math.min(...points.map(point => point.x)) + Math.max(...points.map(point => point.x))) / 2, y: (Math.min(...points.map(point => point.y)) + Math.max(...points.map(point => point.y))) / 2 });
 const rotateAround = (point: Point, centre: Point, degrees: number): Point => {
   const radians = degrees * Math.PI / 180;
-  const dx = (point.x - centre.x) * 920, dy = (point.y - centre.y) * 570;
-  return { x: centre.x + (dx * Math.cos(radians) - dy * Math.sin(radians)) / 920, y: centre.y + (dx * Math.sin(radians) + dy * Math.cos(radians)) / 570 };
+  const dx = (point.x - centre.x) * BOX.w, dy = (point.y - centre.y) * BOX.h;
+  return { x: centre.x + (dx * Math.cos(radians) - dy * Math.sin(radians)) / BOX.w, y: centre.y + (dx * Math.sin(radians) + dy * Math.cos(radians)) / BOX.h };
 };
 const snapValue = (value: number) => clamp(Math.round(value / .05) * .05);
 const straightPoint = (from: Point, to: Point): Point => {
-  const dx = (to.x - from.x) * 920, dy = (to.y - from.y) * 570;
+  const dx = (to.x - from.x) * BOX.w, dy = (to.y - from.y) * BOX.h;
   const angle = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * Math.PI / 4;
   const length = Math.hypot(dx, dy);
-  return { x: clamp(from.x + Math.cos(angle) * length / 920), y: clamp(from.y + Math.sin(angle) * length / 570) };
+  return { x: clamp(from.x + Math.cos(angle) * length / BOX.w), y: clamp(from.y + Math.sin(angle) * length / BOX.h) };
 };
 const distanceToSegment = (point: Point, a: Point, b: Point) => {
   const dx = b.x - a.x, dy = b.y - a.y;
@@ -99,6 +105,12 @@ export default function MapEditor({ cx, e, set, onClose, allowImage = true }: { 
     updateHistory(value => value + 1);
   };
   const [tool, setTool] = useState<MapTool>('select');
+  // Before-and-after maps: which panel you are working in.
+  const [panel, setPanel] = useState<0 | 1>(0);
+  const paired = draft.panels?.length === 2;
+  const BOX_PANEL = useRef<0 | 1>(0);
+  BOX_PANEL.current = paired ? panel : 0;
+  Object.assign(BOX, panelBox(draft, BOX_PANEL.current));
   const [iconKey, setIconKey] = useState('café');
   const [symbolStyle, setSymbolStyle] = useState<'plain' | 'shaded'>('plain');
   const [symbolColor, setSymbolColor] = useState('#73578f');
@@ -167,12 +179,12 @@ export default function MapEditor({ cx, e, set, onClose, allowImage = true }: { 
       context.strokeStyle = '#9584aa36';
       context.lineWidth = 1;
       for (let n = 1; n < 20; n++) {
-        const x = 40 + n * 46;
-        context.beginPath(); context.moveTo(x, 88); context.lineTo(x, 658); context.stroke();
+        const x = BOX.x + n * BOX.w / 20;
+        context.beginPath(); context.moveTo(x, BOX.y); context.lineTo(x, BOX.y + BOX.h); context.stroke();
       }
       for (let n = 1; n < 20; n++) {
-        const y = 88 + n * 28.5;
-        context.beginPath(); context.moveTo(40, y); context.lineTo(960, y); context.stroke();
+        const y = BOX.y + n * BOX.h / 20;
+        context.beginPath(); context.moveTo(BOX.x, y); context.lineTo(BOX.x + BOX.w, y); context.stroke();
       }
       context.restore();
     }
@@ -183,19 +195,19 @@ export default function MapEditor({ cx, e, set, onClose, allowImage = true }: { 
       context.lineWidth = 3;
       if (current.points?.length) {
         current.points.forEach(point => {
-          const x = 40 + point.x * 920, y = 88 + point.y * 570;
+          const x = BOX.x + point.x * BOX.w, y = BOX.y + point.y * BOX.h;
           context.fillRect(x - 7, y - 7, 14, 14);
           context.strokeRect(x - 7, y - 7, 14, 14);
         });
         const centre = pathCentre(current.points);
-        const x = 40 + centre.x * 920, y = 88 + centre.y * 570;
+        const x = BOX.x + centre.x * BOX.w, y = BOX.y + centre.y * BOX.h;
         context.beginPath(); context.moveTo(x, y); context.lineTo(x, y - 44); context.stroke();
         context.beginPath(); context.arc(x, y - 44, 9, 0, Math.PI * 2); context.fill(); context.stroke();
       } else {
-        const x = 40 + (current.x ?? .5) * 920, y = 88 + (current.y ?? .5) * 570;
+        const x = BOX.x + (current.x ?? .5) * BOX.w, y = BOX.y + (current.y ?? .5) * BOX.h;
         context.translate(x, y); context.rotate((current.rotation ?? 0) * Math.PI / 180); context.translate(-x, -y);
         if (resizableKinds.includes(current.kind)) {
-          const w = (current.w ?? .1) * 920, h = (current.h ?? .1) * 570;
+          const w = (current.w ?? .1) * BOX.w, h = (current.h ?? .1) * BOX.h;
           context.setLineDash([7, 5]);
           context.strokeRect(x - w / 2, y - h / 2, w, h);
           context.setLineDash([]);
@@ -219,12 +231,12 @@ export default function MapEditor({ cx, e, set, onClose, allowImage = true }: { 
       context.strokeStyle = '#8d68b6'; context.fillStyle = '#fff'; context.lineWidth = 3;
       context.setLineDash([9, 6]); context.beginPath();
       points.forEach((point, index) => {
-        const x = 40 + point.x * 920, y = 88 + point.y * 570;
+        const x = BOX.x + point.x * BOX.w, y = BOX.y + point.y * BOX.h;
         if (index) context.lineTo(x, y); else context.moveTo(x, y);
       });
       context.stroke(); context.setLineDash([]);
       pendingPath.forEach(point => {
-        const x = 40 + point.x * 920, y = 88 + point.y * 570;
+        const x = BOX.x + point.x * BOX.w, y = BOX.y + point.y * BOX.h;
         context.beginPath(); context.arc(x, y, 6, 0, Math.PI * 2); context.fill(); context.stroke();
       });
       context.restore();
@@ -236,7 +248,9 @@ export default function MapEditor({ cx, e, set, onClose, allowImage = true }: { 
     if (!rect) return { x: .5, y: .5 };
     const x = (clientX - rect.left) * 1000 / rect.width;
     const y = (clientY - rect.top) * 720 / rect.height;
-    const point = mapPointFromCanvas(x, y, 1000, 720);
+    // In a before-and-after map, a click works in the panel it lands in.
+    if (paired && !dragging.current && !pendingPath.length) { const side: 0 | 1 = x < 500 ? 0 : 1; if (side !== BOX_PANEL.current) { setPanel(side); BOX_PANEL.current = side; Object.assign(BOX, panelBox(draft, side)); } }
+    const point = { x: clamp((x - BOX.x) / BOX.w), y: clamp((y - BOX.y) / BOX.h) };
     return snap ? { x: snapValue(point.x), y: snapValue(point.y) } : point;
   };
   const point = (event: PointerEvent<HTMLCanvasElement>) => pointFromClient(event.clientX, event.clientY);
@@ -251,6 +265,7 @@ export default function MapEditor({ cx, e, set, onClose, allowImage = true }: { 
       item.iconColor = symbolColor;
     }
     if (kind === 'marker') item.label = nextLetter(draft.items);
+    if (paired) item.panel = BOX_PANEL.current;
     changeDraft(value => ({ ...value, items: [...value.items, item] }));
     selectIds([item.id]);
     setNamingId(item.id);
@@ -261,18 +276,18 @@ export default function MapEditor({ cx, e, set, onClose, allowImage = true }: { 
     if (item.locked || item.hidden) return undefined;
     if (item.points?.length) {
       const centre = pathCentre(item.points);
-      return near(at, { x: centre.x, y: centre.y - 44 / 570 }, .025) ? 'rotate' : undefined;
+      return near(at, { x: centre.x, y: centre.y - 44 / BOX.h }, .025) ? 'rotate' : undefined;
     }
     const x = item.x ?? .5, y = item.y ?? .5, w = item.w ?? .1, h = item.h ?? .1;
     const centre = { x, y };
-    if (near(at, rotateAround({ x, y: y - (resizableKinds.includes(item.kind) ? h / 2 + 37 / 570 : 59 / 570) }, centre, item.rotation ?? 0), .025)) return 'rotate';
+    if (near(at, rotateAround({ x, y: y - (resizableKinds.includes(item.kind) ? h / 2 + 37 / BOX.h : 59 / BOX.h) }, centre, item.rotation ?? 0), .025)) return 'rotate';
     if (!resizableKinds.includes(item.kind)) return undefined;
     for (const [handle, px, py] of [
       ['nw', x-w/2, y-h/2], ['ne', x+w/2, y-h/2], ['sw', x-w/2, y+h/2], ['se', x+w/2, y+h/2],
     ] as const) if (near(at, rotateAround({ x: px, y: py }, centre, item.rotation ?? 0), .03)) return handle;
     return undefined;
   };
-  const hitAt = (at: Point) => draft.items.slice().reverse().find(item => {
+  const hitAt = (at: Point) => draft.items.slice().reverse().filter(item => !paired || (item.panel ?? 0) === BOX_PANEL.current).find(item => {
     if (item.hidden || item.locked) return false;
     if (item.points?.length) {
       return item.points.some(vertex => near(at, vertex, .035)) || item.points.slice(1).some((end, index) => distanceToSegment(at, item.points![index], end) < .024);
@@ -284,7 +299,7 @@ export default function MapEditor({ cx, e, set, onClose, allowImage = true }: { 
   const finishPath = () => {
     const points = pendingPath.filter((value, index) => index === 0 || !near(value, pendingPath[index - 1], .008));
     if (points.length < 2) { setError('Click at least two points to draw the line.'); return; }
-    const item: MapItem = { id: crypto.randomUUID(), kind: tool as MapItemKind, points };
+    const item: MapItem = { id: crypto.randomUUID(), kind: tool as MapItemKind, points, ...(paired ? { panel: BOX_PANEL.current } : {}) };
     changeDraft(value => ({ ...value, items: [...value.items, item] }));
     setPendingPath([]); setHoverPoint(null); setTool('select'); selectIds([item.id]); setError('');
   };
@@ -338,11 +353,11 @@ export default function MapEditor({ cx, e, set, onClose, allowImage = true }: { 
     if (drag.mode === 'rotate') {
       if (item.points?.length) {
         const centre = pathCentre(item.points);
-        const angle = (point: Point) => Math.atan2((point.y - centre.y) * 570, (point.x - centre.x) * 920);
+        const angle = (point: Point) => Math.atan2((point.y - centre.y) * BOX.h, (point.x - centre.x) * BOX.w);
         const delta = (angle(at) - angle(drag.start)) * 180 / Math.PI;
         modify({ points: item.points.map(point => rotateAround(point, centre, delta)), rotation: Math.round((item.rotation ?? 0) + delta) }, drag.id, false);
       } else {
-        const angle = Math.atan2((at.y - (item.y ?? .5)) * 570, (at.x - (item.x ?? .5)) * 920);
+        const angle = Math.atan2((at.y - (item.y ?? .5)) * BOX.h, (at.x - (item.x ?? .5)) * BOX.w);
         modify({ rotation: Math.round((angle + Math.PI / 2) * 180 / Math.PI) }, drag.id, false);
       }
     } else if (drag.mode === 'resize') {
@@ -429,7 +444,10 @@ export default function MapEditor({ cx, e, set, onClose, allowImage = true }: { 
         <strong>Ready-made layouts</strong><div className="dz-map-start-list">
           <button type="button" onClick={() => choosePreset('Blank map', blankMap())}><MapLayoutThumbnail figure={blankMap()} /><b>Blank map</b><small>Start with an empty plan</small></button>
           {MAP_PRESETS.map(preset => <button type="button" key={preset.id} onClick={() => choosePreset(preset.name, preset.figure as MapFigure)}><MapLayoutThumbnail figure={preset.figure as MapFigure} /><b>{preset.name}</b><small>{preset.about}</small></button>)}
-        </div><p className="dz-map-muted">For a before-and-after pair, add two maps next to each other.</p>
+        </div>
+        <strong>Before and after</strong>
+        <div className="seg dz-map-pair-seg" role="radiogroup" aria-label="Map layout"><button type="button" role="radio" aria-checked={!paired} className={!paired ? 'on' : ''} onClick={() => { if (!paired) return; changeDraft(value => ({ ...value, panels: undefined, items: value.items.filter(item => (item.panel ?? 0) === 0).map(({ panel: _p, ...item }) => item) })); setPanel(0); }}>One map</button><button type="button" role="radio" aria-checked={paired} className={paired ? 'on' : ''} onClick={() => { if (paired) return; changeDraft(value => ({ ...value, panels: [{ title: 'Before' }, { title: 'After' }], items: [...value.items.map(item => ({ ...item, panel: 0 as const })), ...value.items.map(item => ({ ...item, id: crypto.randomUUID(), panel: 1 as const }))] })); }}>Before and after</button></div>
+        {paired ? <><p className="dz-map-muted">Both panels start the same: change the second one to show what is new. Click a panel to work in it.</p>{draft.panels!.map((p, n) => <Field key={n} name={n ? 'Second panel title' : 'First panel title'} value={p.title} onChange={title => changeDraft(value => ({ ...value, panels: value.panels!.map((q, i) => i === n ? { ...q, title } : q) }))} />)}<button type="button" onClick={() => choosePreset('Blank before and after', blankMapPair())}>Start a blank pair</button></> : <p className="dz-map-muted">Two panels side by side, such as a town now and after the planned changes.</p>}
         {allowImage && <><strong>Trace your own plan</strong><input ref={upload} type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden onChange={event => void importImage(event.target.files?.[0])} /><button type="button" onClick={() => upload.current?.click()} disabled={busy}>{busy ? 'Importing…' : 'Import map image'}</button>
         </>}{draft.backgroundImage && <><label>Fit<NSelect value={draft.backgroundFit || 'contain'} onChange={event => changeDraft(value => ({ ...value, backgroundFit: event.target.value as 'contain' | 'cover' }))}><option value="contain">Show the whole image</option><option value="cover">Fill the map</option></NSelect></label><label>Image opacity <input type="range" min="10" max="100" value={Math.round((draft.backgroundOpacity ?? 1) * 100)} onChange={event => changeDraft(value => ({ ...value, backgroundOpacity: Number(event.target.value) / 100 }))} /></label><label className="dz-map-check"><input type="checkbox" checked={draft.backgroundLocked !== false} onChange={event => changeDraft(value => ({ ...value, backgroundLocked: event.target.checked }))} /> Lock the reference image</label>{draft.backgroundLocked === false && <><p className="dz-map-muted">Drag an empty map area to move the reference.</p><label>Move left or right<input type="range" min="-100" max="100" value={Math.round((draft.backgroundOffsetX || 0) * 100)} onChange={event => changeDraft(value => ({ ...value, backgroundOffsetX: Number(event.target.value) / 100 }))} /></label><label>Move up or down<input type="range" min="-100" max="100" value={Math.round((draft.backgroundOffsetY || 0) * 100)} onChange={event => changeDraft(value => ({ ...value, backgroundOffsetY: Number(event.target.value) / 100 }))} /></label></>}<button type="button" onClick={() => { changeDraft(value => ({ ...value, backgroundImage: undefined })); setBackground(undefined); }}>Remove image</button></>}
         <strong>Drawing aids</strong><label className="dz-map-check"><input type="checkbox" checked={showGrid} onChange={event => setShowGrid(event.target.checked)} /> Show grid</label><label className="dz-map-check"><input type="checkbox" checked={snap} onChange={event => setSnap(event.target.checked)} /> Snap to grid</label><label className="dz-map-check"><input type="checkbox" checked={draft.showBorder !== false} onChange={event => changeDraft(value => ({ ...value, showBorder: event.target.checked }))} /> Show map border</label>
@@ -444,7 +462,7 @@ export default function MapEditor({ cx, e, set, onClose, allowImage = true }: { 
       <div className="dz-map-view-switch" role="group" aria-label="Preview map at"><span>Preview</span>{(['class','phone','print'] as const).map(size => <button type="button" key={size} className={previewSize === size ? 'on' : ''} aria-pressed={previewSize === size} onClick={() => setPreviewSize(size)}>{size === 'class' ? 'Class' : size === 'phone' ? 'Phone' : 'Print'}</button>)}</div>
       <div ref={canvasWrap} className="dz-map-canvas-wrap" style={{ width: `${(fitWidth || 600) * zoom}px` }} onDragOver={event => { if (Array.from(event.dataTransfer.types).includes('application/x-elt-map-symbol')) event.preventDefault(); }} onDrop={drop}>
         <canvas ref={canvas} width={1000} height={720} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onDoubleClick={() => { if (isPath(tool)) finishPath(); }} aria-label="Editable map canvas" />
-        {naming && !naming.points && <input ref={nameInput} className="dz-map-inline-name" aria-label="Name this map object" placeholder="Name or letter" value={naming.label || ''} style={{ left: `${4 + (naming.x ?? .5) * 92}%`, top: `${(88 + (naming.y ?? .5) * 570) / 720 * 100}%` }} onChange={event => modify({ label: event.target.value }, naming.id)} onKeyDown={event => { if (event.key === 'Enter' || event.key === 'Escape') { event.preventDefault(); setNamingId(''); } }} />}
+        {naming && !naming.points && <input ref={nameInput} className="dz-map-inline-name" aria-label="Name this map object" placeholder="Name or letter" value={naming.label || ''} style={{ left: `${(BOX.x + (naming.x ?? .5) * BOX.w) / 10}%`, top: `${(BOX.y + (naming.y ?? .5) * BOX.h) / 720 * 100}%` }} onChange={event => modify({ label: event.target.value }, naming.id)} onKeyDown={event => { if (event.key === 'Enter' || event.key === 'Escape') { event.preventDefault(); setNamingId(''); } }} />}
       </div>
     </div>
     <div className="dz-map-inspector"><strong>{current ? `Selected ${labelOf(current.kind)}` : 'Map layers'}</strong>
@@ -462,7 +480,11 @@ export default function MapEditor({ cx, e, set, onClose, allowImage = true }: { 
             modify({ rotation, points: current.points.map(point => rotateAround(point, centre, rotation - (current.rotation ?? 0))) });
           } else modify({ rotation });
         }} />
-        {['building','room','zone'].includes(current.kind) && <label className="dz-field"><span>Fill colour</span><input type="color" value={current.fill || '#ffffff'} onChange={event => modify({ fill: event.target.value })} /></label>}
+        {STYLE_CHOICES[current.kind as MapItemKind] && <label className="dz-field"><span>Look</span><NSelect value={current.style || STYLE_CHOICES[current.kind as MapItemKind]![0][0]} onChange={event => modify({ style: event.target.value })}>{STYLE_CHOICES[current.kind as MapItemKind]!.map(([key, name]) => <option key={key} value={key}>{name}</option>)}</NSelect></label>}
+        {['building','room','zone','area'].includes(current.kind) && <label className="dz-field"><span>Fill</span><NSelect value={current.fill ? 'colour' : current.pattern || 'none'} onChange={event => event.target.value === 'colour' ? modify({ fill: '#e8eef5', pattern: undefined }) : modify({ pattern: event.target.value, fill: undefined })}>{PATTERNS.map(([key, name]) => <option key={key} value={key}>{name}</option>)}<option value="colour">A colour</option></NSelect></label>}
+        {current.fill && ['building','room','zone','area','water'].includes(current.kind) && <label className="dz-field"><span>Fill colour</span><input type="color" value={current.fill || '#ffffff'} onChange={event => modify({ fill: event.target.value })} /></label>}
+        {['building','room','area','road'].includes(current.kind) && <label className="dz-map-check"><input type="checkbox" checked={!!current.dashed} onChange={event => modify({ dashed: event.target.checked || undefined })} /> {current.kind === 'road' ? 'Dashed centre line' : 'Dashed outline'}</label>}
+        {current.kind === 'key' && <div className="dz-map-key-rows"><span>Rows in the key</span>{(current.entries ?? []).map((entry, n) => <div key={n} className="dz-map-key-row"><NSelect value={entry.sym} onChange={event => modify({ entries: (current.entries ?? []).map((e, i) => i === n ? { ...e, sym: event.target.value } : e) })}>{PATTERNS.filter(([k]) => k !== 'none').map(([k, name]) => <option key={k} value={k}>{name}</option>)}<option value="path">Footpath</option><option value="tree">Tree</option>{MAP_ICONS.map(([key, name]) => <option key={key} value={'icon:' + key}>Symbol: {name}</option>)}</NSelect><input aria-label="Meaning" value={entry.label} onChange={event => modify({ entries: (current.entries ?? []).map((e, i) => i === n ? { ...e, label: event.target.value } : e) })} /><button type="button" aria-label="Remove this row" onClick={() => modify({ entries: (current.entries ?? []).filter((_, i) => i !== n) })}>×</button></div>)}<button type="button" onClick={() => modify({ entries: [...(current.entries ?? []), { sym: 'hatch', label: 'Meaning' }] })}>Add a row</button></div>}
         <div className="dz-map-layer-actions"><button type="button" onClick={() => { changeDraft(value => ({ ...value, items: value.items.filter(item => item.id !== selected) })); selectIds([]); }}>Delete</button><button type="button" onClick={() => { const copy = { ...current, id: crypto.randomUUID(), x: clamp((current.x ?? .5) + .04), y: clamp((current.y ?? .5) + .04), points: current.points?.map(point => ({ x: clamp(point.x + .04), y: clamp(point.y + .04) })) }; changeDraft(value => ({ ...value, items: [...value.items, copy] })); selectIds([copy.id]); }}>Duplicate</button></div>
       </> : null}
       <MapLayersPanel items={draft.items} selectedIds={selectedIds} onSelectIds={ids => { chooseTool('select'); selectIds(ids); }} onChangeItems={items => { changeDraft(value => ({ ...value, items })); selectIds(selectedIds.filter(id => items.some(item => item.id === id && !item.hidden && !item.locked))); }} />
