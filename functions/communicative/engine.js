@@ -192,7 +192,7 @@ function boardLayout(count, style = "snake") {
   }
   return { cols, rows, cells: cells.slice(0, count) };
 }
-var boardStyleOf = (style) => style === "spiral" || style === "ladders" ? style : "snake";
+var boardStyleOf = (style) => style === "spiral" || style === "ladders" || style === "track" || style === "circles" || style === "border" ? style : "snake";
 var boardMoverOf = (mover) => mover === "coin" ? "coin" : "die";
 var BOARD_RULE = {
   die: "Roll the die. Move forward the number you roll.",

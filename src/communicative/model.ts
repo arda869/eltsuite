@@ -24,7 +24,7 @@ export const ACTIVITY_COLOURS: { v: ActivityColours; label: string }[] = [
 export type ActivitySettings = {
   randomColours?: boolean; // bingo: each card in its own colour
   dominoPlay?: 'chain' | 'hands' | 'team' | 'solo'; // dominoes: order the whole line, take turns from your own tiles, place your own tiles as a team (no turns), or build the whole line on your own
-  mode: 'class' | 'groups' | 'individual'; teamScoring?: boolean; teamNames?: Record<string,string>; turnOrderIds?: string[]; boardStyle?: 'snake' | 'spiral' | 'ladders'; turnOrder?: 'fixed' | 'random';
+  mode: 'class' | 'groups' | 'individual'; teamScoring?: boolean; teamNames?: Record<string,string>; turnOrderIds?: string[]; boardStyle?: 'snake' | 'spiral' | 'ladders' | 'track' | 'circles' | 'border'; turnOrder?: 'fixed' | 'random';
   gridSize?: 3 | 4 | 5; freeCentre?: boolean; winRule?: 'line' | 'twoLines' | 'full'; showCalls?: boolean;
   learnerCalls?: 'none' | 'current' | 'list';
   seconds?: number; timerDirection?: 'down' | 'up'; timerFor?: 'class' | 'individual' | 'group'; timerSize?: 'large' | 'inline'; pinsVisible?: 'reveal' | 'after' | 'always'; pinMove?: boolean; colours?: ActivityColours; scoring?: boolean; useful?: string; listenerTask?: string;
@@ -32,6 +32,7 @@ export type ActivitySettings = {
   noCorrectAnswer?: boolean; showNames?: boolean; lowLabel?: string; highLabel?: string; askReason?: boolean;
   versions?: { name: string; picture: ActivityPicture }[]; differences?: Difference[]; printCards?: number; printDie?: boolean;
   mover?: 'die' | 'coin'; // board: a six-sided die (move 1 to 6), or a coin (the 1 side moves 1 square, the head 2). Die when not set.
+  boardCentre?: string; // a free board's question in the middle, such as "Do you…?" or "Tell us about…"
 };
 export type ActivityConfig = { id: string; kind: ActivityKind; instruction: string; items: ActivityItem[]; settings: ActivitySettings };
 export type Participant = { id: string; name: string; teamId?: string };
@@ -199,7 +200,7 @@ export function boardLayout(count: number, style: ActivitySettings['boardStyle']
 }
 
 // Board styles. Old boards saved as 'path' (a grid read left to right) now show as the winding path.
-export type BoardStyle = 'snake' | 'spiral' | 'ladders';
+export type BoardStyle = 'snake' | 'spiral' | 'ladders' | 'track' | 'circles' | 'border';
 // How learners move on a board. Games saved before the choice existed use the die.
 export type BoardMover = 'die' | 'coin';
 export const boardMoverOf = (mover?: string): BoardMover => mover === 'coin' ? 'coin' : 'die';
@@ -207,7 +208,58 @@ export const BOARD_RULE: Record<BoardMover, string> = {
   die: 'Roll the die. Move forward the number you roll.',
   coin: 'Flip the coin. The 1 side: move 1 square. The head: move 2 squares.',
 };
-export const boardStyleOf = (style?: string): BoardStyle => style === 'spiral' || style === 'ladders' ? style : 'snake';
+export const boardStyleOf = (style?: string): BoardStyle => style === 'spiral' || style === 'ladders' || style === 'track' || style === 'circles' || style === 'border' ? style : 'snake';
+/** Boards drawn freely rather than on a grid: a race track, a ring of bubbles, or squares round the edge. */
+export const FREE_BOARDS: BoardStyle[] = ['track', 'circles', 'border'];
+export type BoardSpot = { x: number; y: number; w: number; h: number; angle: number; round: boolean };
+export const BOARD_W = 1000, BOARD_H = 680;
+/**
+ * Where each space is on a free board (in a 1000 × 680 board), in order from Start.
+ * track: rounded tiles round a stadium-shaped race track, turned to follow it.
+ * circles: bubbles round an oval, like a speaking game.
+ * border: squares round the edge of the board, as in a classic board game.
+ * The middle stays free for the board's question (boardCentre).
+ */
+export function boardSpots(count: number, style: BoardStyle): BoardSpot[] {
+  const n = Math.max(2, count);
+  if (style === 'border') {
+    let cols = 4, rows = 3;
+    for (cols = 4; cols < 30; cols++) { rows = Math.max(3, Math.round(cols * BOARD_H / BOARD_W)); if (2 * cols + 2 * (rows - 2) >= n) break; }
+    const cw = BOARD_W / cols, ch = BOARD_H / rows, out: BoardSpot[] = [];
+    const push = (c: number, r: number) => out.push({ x: c * cw + cw / 2, y: r * ch + ch / 2, w: cw - 6, h: ch - 6, angle: 0, round: false });
+    for (let c = 0; c < cols; c++) push(c, 0);
+    for (let r = 1; r < rows; r++) push(cols - 1, r);
+    for (let c = cols - 2; c >= 0; c--) push(c, rows - 1);
+    for (let r = rows - 2; r >= 1; r--) push(0, r);
+    return out.slice(0, count);
+  }
+  // A loop: a stadium (track) or an oval (circles), sampled at equal steps along it.
+  const cx = BOARD_W / 2, cy = BOARD_H / 2;
+  const R = style === 'track' ? 230 : 0, straight = style === 'track' ? 400 : 0;
+  const pts: { x: number; y: number; a: number }[] = [];
+  if (style === 'track') {
+    const per = 2 * straight + 2 * Math.PI * R;
+    for (let i = 0; i < n; i++) {
+      let d = (i / n) * per - straight / 2; if (d < 0) d += per;
+      let x: number, y: number, a: number;
+      if (d < straight) { x = cx - straight / 2 + d; y = cy - R; a = 0; }
+      else if (d < straight + Math.PI * R) { const t = (d - straight) / R - Math.PI / 2; x = cx + straight / 2 + R * Math.cos(t); y = cy + R * Math.sin(t); a = t + Math.PI / 2; }
+      else if (d < 2 * straight + Math.PI * R) { x = cx + straight / 2 - (d - straight - Math.PI * R); y = cy + R; a = Math.PI; }
+      else { const t = (d - 2 * straight - Math.PI * R) / R + Math.PI / 2; x = cx - straight / 2 + R * Math.cos(t); y = cy + R * Math.sin(t); a = t + Math.PI / 2; }
+      pts.push({ x, y, a });
+    }
+    const len = per / n;
+    return pts.map((p) => ({ x: p.x, y: p.y, w: Math.max(40, len - 6), h: 118, angle: (p.a * 180) / Math.PI, round: false }));
+  }
+  // circles: an oval, with bubbles as big as the spacing allows.
+  const rx = 400, ry = 250;
+  const perim = Math.PI * (3 * (rx + ry) - Math.sqrt((3 * rx + ry) * (rx + 3 * ry)));
+  const samples = 720, acc: { x: number; y: number; d: number }[] = [];
+  let d = 0, prev = { x: cx, y: cy - ry };
+  for (let k = 0; k <= samples; k++) { const t = -Math.PI / 2 + (k / samples) * Math.PI * 2; const p = { x: cx + rx * Math.cos(t), y: cy + ry * Math.sin(t) }; d += Math.hypot(p.x - prev.x, p.y - prev.y); acc.push({ ...p, d }); prev = p; }
+  const size = Math.min(132, (perim / n) * 0.92);
+  return Array.from({ length: n }, (_, i) => { const target = (i / n) * perim; const p = acc.find((q) => q.d >= target) ?? acc[0]; return { x: p.x, y: p.y, w: size, h: size, angle: 0, round: true }; }).slice(0, count);
+}
 
 // Snakes and ladders: the same fixed jumps for every board of this size, so the board, the print and the
 // server agree. Square numbers are 0-based. Ladders go up about one row and a bit; snakes come down.

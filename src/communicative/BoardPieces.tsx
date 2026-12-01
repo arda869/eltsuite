@@ -1,0 +1,119 @@
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
+import { BOARD_H, BOARD_W, boardSpots, type BoardStyle } from './model';
+import './board.css';
+
+// The pieces of a board game that make it feel real: pawns that hop from square to square, a die that
+// tumbles in 3D and lands on its face, and boards drawn freely (a race track, a ring of bubbles,
+// squares round the edge) with the game's question in the middle.
+
+/** A pawn in the player's colour, with their initials on it. */
+export function Pawn({ colour, initials, now = false, size = 34 }: { colour: string; initials: string; now?: boolean; size?: number }) {
+  return (
+    <span className={`bp-pawn ${now ? 'now' : ''}`} style={{ ['--c' as string]: colour, width: size, height: size * 1.3 } as CSSProperties}>
+      <svg viewBox="0 0 40 52" aria-hidden="true">
+        <ellipse cx="20" cy="47.5" rx="15" ry="4" fill="rgba(20,14,8,.28)" />
+        <path d="M7 46c0-5.5 3.6-7.7 7-9.3-2.6-2.6-3.8-5.6-3.8-8.7a9.8 9.8 0 0 1 19.6 0c0 3.1-1.2 6.1-3.8 8.7 3.4 1.6 7 3.8 7 9.3z" fill="var(--c)" />
+        <circle cx="20" cy="15" r="9" fill="var(--c)" />
+        <path d="M7 46c0-5.5 3.6-7.7 7-9.3-2.6-2.6-3.8-5.6-3.8-8.7a9.8 9.8 0 0 1 19.6 0c0 3.1-1.2 6.1-3.8 8.7 3.4 1.6 7 3.8 7 9.3z" fill="url(#bp-sheen)" />
+        <circle cx="20" cy="15" r="9" fill="url(#bp-sheen-head)" />
+        <defs>
+          <linearGradient id="bp-sheen" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stopColor="#fff" stopOpacity=".28" /><stop offset=".45" stopColor="#fff" stopOpacity=".06" /><stop offset="1" stopColor="#000" stopOpacity=".22" /></linearGradient>
+          <radialGradient id="bp-sheen-head" cx=".35" cy=".3" r=".75"><stop offset="0" stopColor="#fff" stopOpacity=".55" /><stop offset=".5" stopColor="#fff" stopOpacity=".05" /><stop offset="1" stopColor="#000" stopOpacity=".2" /></radialGradient>
+        </defs>
+      </svg>
+      <b>{initials}</b>
+    </span>
+  );
+}
+
+/**
+ * The pawns on the board, above the squares. Each glides to its square with a little hop, step by
+ * step, and pawns on the same square stand side by side.
+ */
+export function Pawns({ stage, people, positions, colourOf, initialsOf, activeId }: {
+  stage: RefObject<HTMLElement | null>; people: { id: string; name: string }[]; positions: Record<string, number>;
+  colourOf: (n: number) => string; initialsOf: (name: string) => string; activeId?: string;
+}) {
+  const [centres, setCentres] = useState<{ x: number; y: number; w: number }[]>([]);
+  useLayoutEffect(() => {
+    const host = stage.current; if (!host) return;
+    const measure = () => {
+      const base = host.getBoundingClientRect();
+      setCentres([...host.querySelectorAll<HTMLElement>('[data-sq]')].sort((a, b) => Number(a.dataset.sq) - Number(b.dataset.sq)).map((el) => { const r = el.getBoundingClientRect(); return { x: r.left - base.left + r.width / 2, y: r.top - base.top + r.height / 2, w: Math.min(r.width, r.height) }; }));
+    };
+    measure();
+    const ro = new ResizeObserver(measure); ro.observe(host);
+    return () => ro.disconnect();
+  }, [stage]);
+  if (!centres.length) return null;
+  const bySquare = new Map<number, string[]>();
+  for (const p of people) { const at = positions[p.id] ?? 0; bySquare.set(at, [...(bySquare.get(at) ?? []), p.id]); }
+  return (
+    <div className="bp-pawns" aria-hidden="true">
+      {people.map((p, i) => {
+        const at = Math.min(centres.length - 1, positions[p.id] ?? 0), c = centres[at];
+        const here = bySquare.get(positions[p.id] ?? 0) ?? [p.id], k = here.indexOf(p.id), spread = Math.min(18, c.w / 4);
+        const size = Math.max(22, Math.min(36, c.w * .42));
+        const dx = (k - (here.length - 1) / 2) * spread;
+        return (
+          <span key={p.id} className="bp-at" style={{ left: c.x + dx, top: c.y - size * .55, zIndex: 2 + Math.round(c.y) + k }}>
+            <span key={at} className="bp-hop"><Pawn colour={colourOf(i)} initials={initialsOf(p.name)} now={p.id === activeId} size={size} /></span>
+          </span>
+        );
+      })}
+    </div>
+  );
+}
+
+const FACE_TURN: Record<number, [number, number]> = { 1: [0, 0], 2: [0, -90], 3: [-90, 0], 4: [90, 0], 5: [0, 90], 6: [0, 180] };
+const PIPS: Record<number, number[]> = { 1: [5], 2: [1, 9], 3: [1, 5, 9], 4: [1, 3, 7, 9], 5: [1, 3, 5, 7, 9], 6: [1, 3, 4, 6, 7, 9] };
+/** A real die: a cube in 3D that tumbles over and over and lands showing the number rolled. */
+export function Die3D({ face, rollKey, onRoll, disabled, label }: { face: number; rollKey: string; onRoll: () => void; disabled: boolean; label: string }) {
+  const turns = useRef(0);
+  const last = useRef(rollKey);
+  if (last.current !== rollKey) { last.current = rollKey; turns.current += 1; }
+  const [x, y] = FACE_TURN[face] ?? [0, 0];
+  const spin = turns.current * 720;
+  return (
+    <button type="button" className="bp-die" disabled={disabled} onClick={onRoll} aria-label={label}>
+      <span className="bp-cube" style={{ transform: `rotateX(${x + spin}deg) rotateY(${y + spin * 1.25}deg)` }}>
+        {[1, 2, 3, 4, 5, 6].map((f) => <span key={f} className={`bp-face f${f}`}>{Array.from({ length: 9 }, (_, n) => <i key={n} className={PIPS[f].includes(n + 1) ? 'on' : ''} />)}</span>)}
+      </span>
+      <span className="bp-die-shadow" />
+    </button>
+  );
+}
+
+// A tile on the far side of the track would read upside down: turn it round.
+const upsideDown = (angle: number) => { const a = ((angle % 360) + 360) % 360; return a > 95 && a < 265; };
+
+/** A board drawn freely: the track or ring under the squares, the squares, and the question in the middle. */
+export function FreeBoard({ style, count, centre, renderSquare, picture }: { style: BoardStyle; count: number; centre?: string; picture?: ReactNode; renderSquare: (n: number, spot: { angle: number; round: boolean }) => ReactNode }) {
+  const spots = boardSpots(count, style);
+  const pct = (v: number, of: number) => `${(v / of) * 100}%`;
+  return (
+    <div className={`bp-free bp-${style}`}>
+      <svg className="bp-under" viewBox={`0 0 ${BOARD_W} ${BOARD_H}`} preserveAspectRatio="none" aria-hidden="true">
+        {style === 'track' && <>
+          <rect x="11" y="51" width="978" height="578" rx="289" className="bp-lane" />
+          <rect x="129" y="169" width="742" height="342" rx="171" className="bp-infield" />
+        </>}
+        {style === 'circles' && <ellipse cx={BOARD_W / 2} cy={BOARD_H / 2} rx="400" ry="250" className="bp-ring" />}
+        {style === 'border' && <rect x="0" y="0" width={BOARD_W} height={BOARD_H} rx="18" className="bp-edge" />}
+      </svg>
+      {(centre || picture) && <div className={`bp-centre ${style === 'circles' ? 'bubble' : ''}`}>{picture}{centre && <span>{centre}</span>}</div>}
+      {spots.map((spot, n) => (
+        <div key={n} className={`bp-spot ${spot.round ? 'round' : ''}`} style={{ left: pct(spot.x - spot.w / 2, BOARD_W), top: pct(spot.y - spot.h / 2, BOARD_H), width: pct(spot.w, BOARD_W), height: pct(spot.h, BOARD_H), transform: spot.angle ? `rotate(${spot.angle}deg)` : undefined }}>
+          <div className="bp-upright" style={upsideDown(spot.angle) ? { transform: 'rotate(180deg)' } : undefined}>{renderSquare(n, spot)}</div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** The square the token lands on rises and glows for a moment. */
+export function useLanded(position: number | undefined) {
+  const [landed, setLanded] = useState(-1);
+  useEffect(() => { if (position === undefined) return; setLanded(position); const t = window.setTimeout(() => setLanded(-1), 1400); return () => window.clearTimeout(t); }, [position]);
+  return landed;
+}

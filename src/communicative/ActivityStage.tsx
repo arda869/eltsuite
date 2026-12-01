@@ -1,8 +1,9 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import { NSelect } from '../components/Select';
 import { DominoTable } from './Dominoes';
+import { Die3D, FreeBoard, Pawns } from './BoardPieces';
 import { useImageSrc } from '../editor/PackNode';
-import { ACTIVITY_LABELS, BOARD_RULE, boardArt, boardLayout, boardMoverOf, boardStyleOf, dominoTiles, plainText, type ActivityConfig, type ActivityPicture, type ActivityItem, type Participant } from './model';
+import { ACTIVITY_LABELS, BOARD_RULE, FREE_BOARDS, boardArt, boardLayout, boardMoverOf, boardStyleOf, dominoTiles, plainText, type ActivityConfig, type ActivityPicture, type ActivityItem, type Participant } from './model';
 import { currentPerson, learnerCallVisibility, nextRoller, opinionsShown, surveyCounts, type ActivityAction, type ActivityState } from './state';
 
 export type ActivityStageProps = {
@@ -104,6 +105,7 @@ export function ActivityStage({ config: c, state: s, selfId, teacher = false, se
   const order = localOrder ?? s.order;
   useEffect(() => setLocalOrder(null), [s.order.join('|')]); // eslint-disable-line react-hooks/exhaustive-deps
   const flipBox = useRef<HTMLElement>(null);
+  const boardStage = useRef<HTMLDivElement>(null);
   const lastRects = useRef(new Map<string, DOMRect>());
   useLayoutEffect(() => {
     const els = [...(flipBox.current?.querySelectorAll<HTMLElement>('[data-flip]') ?? [])];
@@ -139,7 +141,7 @@ export function ActivityStage({ config: c, state: s, selfId, teacher = false, se
       const next=Object.fromEntries(Object.entries(target).map(([id,end])=>{const start=displayedPositions.current[id]??0;return [id,start===end?end:start+Math.sign(end-start)];}));
       displayedPositions.current=next;setPositions(next);
       if (Object.entries(target).every(([id,end])=>next[id]===end)) window.clearInterval(tick);
-    },90);
+    },260);
     return ()=>window.clearInterval(tick);
   }, [c.kind,s.positions,s.phase]);
   // Each roll or flip tumbles, even when it lands on the same face as the last one.
@@ -185,8 +187,17 @@ export function ActivityStage({ config: c, state: s, selfId, teacher = false, se
       const rule = <p className="ca-move-rule"><span className="ca-move-ic" aria-hidden="true">{coinGame ? <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="12" cy="12" r="8.5" /><circle cx="12" cy="12" r="5" /></svg> : <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><rect x="4" y="4" width="16" height="16" rx="3.5" /><path d="M8.6 8.6h.01M12 12h.01M15.4 15.4h.01" strokeWidth="3.2" /></svg>}</span>{BOARD_RULE[coinGame ? 'coin' : 'die']}</p>;
       const result = s.die !== null && !rolling ? <p className="ca-move-result" role="status">{coinGame ? (s.coin === 'tails' ? 'The 1 side: move 1 square.' : 'The head: move 2 squares.') : `You rolled ${s.die}: move ${s.die} ${s.die === 1 ? 'square' : 'squares'}.`}</p> : null;
       // The die is the button: click it (or the button beside it) to roll. It tumbles, then lands.
-      const die = coinGame ? coin : <button type="button" className={`ca-die ${rolling ? 'rolling' : ''} ${canRoll ? 'ready' : ''}`} data-face={rolling ? tumble : s.die ?? 1} disabled={!canRoll} onClick={roll} aria-label={s.die === null ? (canRoll ? 'Roll the die' : 'Die') : `Die: ${s.die}`}>{Array.from({length:9},(_,n)=><i key={n}/>)}</button>;
-      inner = <><div className="ca-board-wrap"><div className="ca-board-stage" style={vars({ '--cols': cols, '--rows': rows })}><div className={`ca-board ca-board-${style}`} style={vars({ '--cols': cols, '--rows': rows })}>{style === 'spiral' && art && <div className="ca-board-art" dangerouslySetInnerHTML={{ __html: art }} />}{c.items.map((item, n) => <div key={item.id} className={`ca-sq ${item.special ?? ''} ${Object.values(positions).includes(n) ? 'here' : ''}`} style={layout(n)}><span className="ca-sq-n">{n + 1}</span><Picture item={item} /><span className="ca-sq-text">{item.special === 'start' ? 'Start' : item.special === 'finish' ? 'Finish' : item.title}</span><span className="ca-pins">{s.people.filter(p => positions[p.id] === n).map(p => <span key={p.id} className="ca-pinname" title={p.name}><span className="ca-pin" style={vars({ '--c': colour(s.people.indexOf(p)) })}><span>{initials(p.name)}</span></span><span className="sr-only">{p.name}</span></span>)}</span></div>)}{style === 'ladders' && art && <div className="ca-board-art" dangerouslySetInnerHTML={{ __html: art }} />}</div></div>
+      const die = coinGame ? coin : <Die3D face={s.die ?? 1} rollKey={rollKey} disabled={!canRoll} onRoll={roll} label={s.die === null ? (canRoll ? 'Roll the die' : 'Die') : `Die: ${s.die}`} />;
+      // Every square, on a grid board or a free one. The pawns stand above them on their own layer.
+      const landedAt = s.die !== null && !rolling && active ? s.positions[active.id] ?? -1 : -1;
+      const squareBody = (item: ActivityItem, n: number) => <><span className="ca-sq-n">{n + 1}</span><Picture item={item} /><span className="ca-sq-text">{item.special === 'start' ? 'Start' : item.special === 'finish' ? 'Finish' : item.title}</span></>;
+      const free = FREE_BOARDS.includes(style);
+      inner = <><div className="ca-board-wrap"><div className="ca-board-stage" ref={boardStage} style={vars({ '--cols': cols, '--rows': rows })}>
+        {free
+          ? <FreeBoard style={style} count={c.items.length} centre={c.settings.boardCentre} renderSquare={(n) => { const item = c.items[n]; return item ? <div data-sq={n} className={`ca-sq ${item.special ?? ''} ${n === landedAt ? 'landed' : ''}`}>{squareBody(item, n)}</div> : null; }} />
+          : <div className={`ca-board ca-board-${style}`} style={vars({ '--cols': cols, '--rows': rows })}>{style === 'spiral' && art && <div className="ca-board-art" dangerouslySetInnerHTML={{ __html: art }} />}{c.items.map((item, n) => <div key={item.id} data-sq={n} className={`ca-sq ${item.special ?? ''} ${n === landedAt ? 'landed' : ''}`} style={layout(n)}>{squareBody(item, n)}</div>)}{style === 'ladders' && art && <div className="ca-board-art" dangerouslySetInnerHTML={{ __html: art }} />}</div>}
+        <Pawns key={`${style}:${c.items.length}`} stage={boardStage} people={s.people} positions={positions} colourOf={colour} initialsOf={initials} activeId={active?.id} />
+      </div>
         <aside className="ca-board-side">{rule}<div className="ca-dice-row">{die}{canRoll ? <button type="button" className="btn primary ca-roll" onClick={roll}>{verb}</button> : result}</div>{s.die !== null && square && !rolling && <div className="ca-prompt ca-paper"><span className="eyebrow">Square {(s.positions[active?.id ?? ''] ?? 0) + 1}</span><div className="ca-prompt-text">{body(square)}</div></div>}{!myTurn && running && (roller === selfId ? <p className="ca-next-roll" role="status">You roll next. Listen to {active?.name.split(/\s+/)[0] ?? 'your partner'} first, then {coinGame ? 'flip the coin' : 'roll the die'}.</p> : <Wait title={`${active?.name ?? 'Your partner'} is playing`}>Watch their token, then listen to their answer.</Wait>)}<div className="ca-players">{s.people.map((p, n) => <span key={p.id} className={`ca-player ${active?.id === p.id ? 'now' : ''}`} style={vars({ '--c': colour(n) })}><span className="ca-pin"><span>{initials(p.name)}</span></span>{p.name.split(/\s+/)[0]}<small>{(positions[p.id] ?? 0) + 1}</small></span>)}</div></aside></div></>;
       break;
     }
