@@ -1241,7 +1241,11 @@ export function SoundEditor({ source, classId, onSaved, onBack, backLabel, folde
         setSongOpen(false);
       }} />
       <div className="sx-bar">
-        <a href="/archive" className="sx-suite" aria-label="ELT Suite" onClick={(e) => e.preventDefault()}>
+        <a href="/recordings" className="sx-suite" aria-label={`Leave the Recording editor: ${backLabel}`} data-tip={backLabel} onClick={(e) => {
+          e.preventDefault();
+          if (hasSound && !window.confirm('Leave the Recording editor? Anything you haven’t saved goes.')) return;
+          onBack();
+        }}>
           <SuiteMark app="Recording editor" color="#e9a77d" dark />
         </a>
         <span className="sx-sep" aria-hidden="true" />

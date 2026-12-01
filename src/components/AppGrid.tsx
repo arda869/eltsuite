@@ -52,8 +52,8 @@ export const HOME_COLOR = '#8b3d6b';
 const APPS: App[] = [
   { k: 'home', group: 'teach', name: 'Home', about: 'Your day at a glance', to: '/', color: HOME_COLOR, glyph: APP_MARKS.home, icon: I(APP_MARKS.home) },
   { k: 'classes', group: 'teach', name: 'Classes', about: 'Classes, lessons and live teaching', to: '/classes', teacher: true, color: '#c8764a', glyph: APP_MARKS.classes, icon: I(APP_MARKS.classes) },
-  { k: 'files', group: 'share', name: 'My Files', about: 'Your library, lessons, documents, flashcards and reading', to: '/archive', teacher: true, color: '#3667a6', glyph: APP_MARKS.files, icon: I(APP_MARKS.files) },
-  { k: 'resourcehub', group: 'share', name: 'Resource Hub', about: 'Curated teaching activities and printable resources', to: '/resource-hub', teacher: true, color: '#74762f', glyph: APP_MARKS.resourcehub, icon: I(APP_MARKS.resourcehub) },
+  { k: 'files', group: 'make', name: 'My Files', about: 'Your library, lessons, documents, flashcards and reading', to: '/archive', teacher: true, color: '#3667a6', glyph: APP_MARKS.files, icon: I(APP_MARKS.files) },
+  { k: 'resourcehub', group: 'develop', name: 'Resource Hub', about: 'Curated teaching activities and printable resources', to: '/resource-hub', teacher: true, color: '#74762f', glyph: APP_MARKS.resourcehub, icon: I(APP_MARKS.resourcehub) },
   { k: 'collab', group: 'make', name: 'Collab', about: 'Documents written together, live', to: '/collab', teacher: true, color: '#2f6f9f', glyph: APP_MARKS.collab, icon: I(APP_MARKS.collab) },
   { k: 'development', group: 'develop', name: 'Teacher’s Companion', about: 'Reflect, plan and talk through your teaching', to: '/coach', teacher: true, color: '#a56748', glyph: APP_MARKS.development, icon: I(APP_MARKS.development) },
   { k: 'pdf', group: 'make', name: 'PDF', about: 'PDFs to write on, alone or together', to: '/pdf', teacher: true, color: '#a6463a', glyph: APP_MARKS.pdf, icon: I(APP_MARKS.pdf) },
@@ -82,15 +82,16 @@ export function AppLogo({ k, size = 30 }: { k: string; size?: number }) {
   );
 }
 
-// Teaching first, then the apps you make things in, then files and people. Help and running ELT Suite
-// sit at the bottom, smaller.
+// Teaching first, then the apps you make and keep materials in, then where ideas come from (Resource
+// Hub's activities, the Companion's thinking), then people. Every group fills whole rows of two, so no
+// app sits on its own. Help and running ELT Suite sit at the bottom, smaller.
 const GROUPS: [App['group'], string][] = [
   ['teach', 'Teach and organise'],
-  ['make', 'Create materials'],
-  ['develop', 'Professional learning'],
-  ['share', 'Files and people'],
+  ['make', 'Create and keep materials'],
+  ['develop', 'Ideas and development'],
+  ['share', 'People'],
 ];
-const ORDER = ['home', 'classes', 'timetable', 'rooms', 'collab', 'design', 'pdf', 'recordings', 'video', 'development', 'resourcehub', 'files', 'messages', 'colleagues', 'guide', 'superadmin', 'orgadmin'];
+const ORDER = ['home', 'classes', 'timetable', 'rooms', 'collab', 'design', 'pdf', 'recordings', 'video', 'files', 'resourcehub', 'development', 'messages', 'colleagues', 'guide', 'superadmin', 'orgadmin'];
 const rank = (k: string) => (ORDER.indexOf(k) + 1 || 99);
 
 // Fetch an app's code as the pointer reaches its tile, before navigation starts.
