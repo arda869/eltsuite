@@ -28,7 +28,7 @@ html:root .live-popout-shell { display: flex; flex-direction: column; height: 10
 html:root .live-popout-head { flex: none; display: block; margin: 0; padding: 14px 18px 12px; border-bottom: 1px solid var(--hair); background: var(--card, #fff); }
 html:root .live-popout-head .win-head h2 { margin: 0; font: 600 19px/1.2 var(--serif); }
 html:root .live-popout-shell .task-side.live-panel { flex: 1; min-height: 0; overflow: auto; padding: 14px 18px 18px; gap: 12px; }
-.live-popout-dock { height: 32px; }
+
 .live-popout-placeholder { gap: 10px; }
 .live-popout-note { color: var(--muted); font: 500 13px/1.5 var(--sans); }
 .live-popout-note b { display: block; color: var(--ink); }

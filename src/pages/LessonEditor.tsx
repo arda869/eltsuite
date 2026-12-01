@@ -1238,7 +1238,7 @@ export function LessonEditor() {
       {projectQr && c && item && <JoinProjector className={c.name} classCode={c.classCode} classId={classId} lesson={{ id: itemId, title: item.title }} onClose={() => setProjectQr(false)} />}
       {popout && livePanel && createPortal(
         <div className="shell wide classes-shell live-popout-shell" style={{ ['--accent' as string]: th.accent, ['--accent-text' as string]: th.text }}>
-          <div className="live-popout-head"><WinHead id="live-popout-title" kicker={<>Live answers · only you see this</>} title={task?.title || 'Live answers'} sub={item?.title} color={th.accent} icon={<UiIcon name="answers" size={18} />} onClose={dock}><button type="button" className="btn small-btn live-popout-dock" onClick={dock}>Dock back</button></WinHead></div>
+          <div className="live-popout-head"><WinHead id="live-popout-title" kicker={<>Live answers · only you see this</>} title={task?.title || 'Live answers'} sub={item?.title} color={th.accent} icon={<UiIcon name="answers" size={18} />} onClose={dock}><button type="button" className="win-btn live-popout-dock" onClick={dock} aria-label="Dock back into the lesson" data-tip="Dock back into the lesson"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h13A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5zM14.5 4v16M11 9.5 8.5 12l2.5 2.5M8.5 12h4" /></svg></button></WinHead></div>
           {livePanel}
         </div>, popout.target)}
 
