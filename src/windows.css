@@ -68,3 +68,11 @@ html:root .dialog.rtt-dialog { width: min(880px, 100%); gap: 20px; }
 html:root .dialog > .dialog-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
 html:root .dialog > .dialog-actions .btn { height: 40px; min-height: 40px; padding: 0 18px; border-radius: 11px; }
 html:root .dialog > .dialog-actions .btn.primary { min-width: 104px; }
+
+/* Recording editor: the Record and Create with AI menus sit in the toolbar like its other buttons,
+   with a small arrow under the label to say they open a menu. */
+.sx-act.sx-menu-btn { position: relative; }
+.sx-act.sx-menu-btn .sx-chev { position: absolute; right: 4px; top: 12px; color: var(--studio-dim, #a6a19b); }
+.sx-act.sx-menu-btn[aria-expanded='true'], .sx-act.sx-menu-btn:focus-visible { background: #2a2825; }
+.sx-act.sx-menu-btn.on { color: #ff6b5e; }
+.sx-act.sx-menu-btn.on span { color: #ffb3ab; }

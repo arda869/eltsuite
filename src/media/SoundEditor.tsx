@@ -10,7 +10,10 @@ import { SongComposer } from './SongComposer';
 import { speechTimeline, type SpeechInsertion } from '../lib/speechTimeline';
 import { NSelect } from '../components/Select';
 import { createPortal } from 'react-dom';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+// Record with others opens the Record together window; it loads only when asked for.
+const RecordTogether = lazy(() => import('../pages/StudioSession').then((m) => ({ default: m.RecordTogether })));
+const MenuChevron = () => <svg className="sx-chev" width="10" height="6" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 import { bufferOf, decodeSound, peakIndex, rangePeak, reduceEcho, toMono, type NoiseLevel, type PeakIndex } from '../lib/sound';
 import { samplesOf, sfxSamples, useMySfx, type MySfx } from '../lib/sfxAudio';
 import { clipEnd, clipLen, mixdown, projectLen, renderClip, SFX, stackRows, VOICE_FX, type Clip, type Line, type Project, type Track, type VoiceFx } from '../lib/mix';
@@ -22,7 +25,7 @@ import { useAuth } from '../lib/auth';
 import { newId } from '../lib/tasks';
 import { askText } from '../lib/ask';
 import { SuiteMark } from '../components/Wordmark';
-import { openMenu, type MenuItem } from '../components/ContextMenu';
+import { openMenu, openMenuAt, type MenuItem } from '../components/ContextMenu';
 import { UiIcon } from '../components/UiIcon';
 import { SuggestionInput } from '../components/SuggestionInput';
 
@@ -65,6 +68,7 @@ export function SoundEditor({ source, classId, onSaved, onBack, backLabel, folde
   const { user } = useAuth();
   const rate = source.buffer.sampleRate;
   const [speechOpen, setSpeechOpen] = useState(false);
+  const [together, setTogether] = useState(false);
   const [songOpen, setSongOpen] = useState(false);
   const [transcriptOpen, setTranscriptOpen] = useState(!!source.timedScript);
 
@@ -1240,6 +1244,7 @@ export function SoundEditor({ source, classId, onSaved, onBack, backLabel, folde
         }
         setSongOpen(false);
       }} />
+      {together && <Suspense fallback={null}><RecordTogether onClose={() => setTogether(false)} /></Suspense>}
       <div className="sx-bar">
         <a href="/recordings" className="sx-suite" aria-label={`Leave the Recording editor: ${backLabel}`} data-tip={backLabel} onClick={(e) => {
           e.preventDefault();
@@ -1256,10 +1261,18 @@ export function SoundEditor({ source, classId, onSaved, onBack, backLabel, folde
         <span className="sx-acts">
           <HelpMenu />
           <button type="button" className="sx-act" onClick={() => setTranscriptOpen(!transcriptOpen)} aria-expanded={transcriptOpen}><UiIcon name="script" size={18} /><span>Script</span></button>
-          <button type="button" className="sx-act" disabled={!!rec} onClick={() => { stop(); setSpeechOpen(true); }}>
-            <AiMark size={18}/><span>Create speech</span>
+          <button type="button" className={'sx-act sx-menu-btn' + (rec ? ' on' : '')} aria-haspopup="menu" onClick={(e) => rec ? stopRec() : openMenuAt(e.currentTarget, [
+            { label: 'Record', icon: 'mic', hint: 'R', onClick: () => void startRec() },
+            { label: 'Record with others', icon: 'groups', onClick: () => { stop(); setTogether(true); } },
+          ])}>
+            <UiIcon name="mic" size={18} /><span>{rec ? 'Stop' : 'Record'}</span>{!rec && <MenuChevron />}
           </button>
-          <button type="button" className="sx-act" disabled={!!rec} onClick={() => { stop(); setSongOpen(true); }}><AiMark size={18}/><span>Create song</span></button>
+          <button type="button" className="sx-act sx-menu-btn" aria-haspopup="menu" disabled={!!rec} onClick={(e) => openMenuAt(e.currentTarget, [
+            { label: 'Create speech', icon: 'discuss', onClick: () => { stop(); setSpeechOpen(true); } },
+            { label: 'Create song', icon: 'music', onClick: () => { stop(); setSongOpen(true); } },
+          ])}>
+            <AiMark size={18}/><span>Create with AI</span><MenuChevron />
+          </button>
           <button type="button" className={'sx-act' + (keysOpen ? ' on' : '')} onClick={() => setKeysOpen((v) => !v)} aria-expanded={keysOpen}>
             <UiIcon name="help" size={18} />
             <span>Shortcuts</span>
