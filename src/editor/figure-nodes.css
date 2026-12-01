@@ -1,0 +1,15 @@
+/* Charts and maps in tasks (FigureNodes.tsx). */
+.fig-canvas { display: block; width: 100%; height: auto; border-radius: 10px; background: #fff; }
+.fig-node { display: grid; gap: 8px; }
+.fig-node .mcq-tools { flex-wrap: wrap; gap: 8px; }
+.fig-node .fig-edit { height: 32px; }
+.fig-preview { display: block; width: 100%; max-width: 760px; margin: 0 auto; padding: 0; border: 1px solid var(--hair); border-radius: 12px; background: #fff; cursor: pointer; overflow: hidden; transition: border-color .12s, box-shadow .12s; }
+.fig-preview:hover { border-color: color-mix(in srgb, var(--accent) 55%, transparent); box-shadow: 0 8px 22px -14px #302e2866; }
+.fig-preview:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.fig-caption-in { width: 100%; max-width: 760px; margin: 0 auto; padding: 6px 10px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--ink); font: italic 400 14px/1.4 var(--serif); text-align: center; box-sizing: border-box; }
+.fig-caption-in:hover, .fig-caption-in:focus { border-color: var(--hair); background: var(--card, #fff); outline: none; }
+.fig-block { margin: 12px auto; max-width: 760px; }
+.fig-block .fig-canvas { border: 1px solid var(--hair); }
+.fig-block figcaption { margin-top: 6px; color: var(--muted); font: italic 400 14px/1.4 var(--serif); text-align: center; }
+/* The Designer chart and map editors, opened from a task, in the app's colours. */
+.fig-modal-host { --dz: var(--accent, #a6463a); --dz-panel: var(--card, #fff); --dz-ink: var(--ink, #262420); --dz-line: var(--hair, #e5e1d8); --dz-muted: var(--muted, #66615b); }

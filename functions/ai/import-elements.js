@@ -111,6 +111,19 @@ export function nativeImportedElements(elements=[],prefix='import',{addBank=true
   else if(e.kind==='phonchart')nodes=[...paragraphs(e.prompt),{type:'paragraph',content:[{type:'phonChart',attrs:{accent:d.accent,part:d.part,by:''}}]}];
   else if(e.kind==='phoncard')nodes=[...paragraphs(e.prompt),{type:'paragraph',content:[{type:'phonCard',attrs:{sound:d.sound.replace(/^\/|\/$/g,''),accent:d.accent,kind:d.show,by:''}}]}];
   else if(e.kind==='dictcut')nodes=[...paragraphs(e.prompt),{type:'dictCut',attrs:{word:d.word,data:Object.fromEntries(Object.entries({pos:d.pos,meaning:d.meaning,example:d.example,ipa:d.ipa}).filter(([,v])=>v))}}];
+  else if(e.kind==='chart'){
+   // The same chart model as Designer and the task editor; colours come from the house chart palette.
+   const palette=['#443a40','#9b86b5','#6e9aa0','#d69b68','#b9c0ad','#c76d6d'];const n=d.categories.length;
+   const series=d.series.map((s,k)=>({name:s.name,values:Array.from({length:n},(_,i)=>Number(s.values[i])||0),color:palette[k%palette.length]}));
+   nodes=[...paragraphs(e.prompt),{type:'chart',attrs:{id:id+'_chart',figure:{kind:'chart',chart:d.chart,title:d.title,categories:d.categories,series,...(d.unit?{unit:d.unit}:{}),...(d.xLabel?{xLabel:d.xLabel}:{}),...(d.yLabel?{yLabel:d.yLabel}:{})},caption:d.caption||''}}];
+  }
+  else if(e.kind==='map'){
+   const lines=new Set(['road','river','footpath','wall','fence','bridge']);
+   const items=d.items.filter(item=>lines.has(item.kind)?item.points?.length>=2:true).map((item,k)=>lines.has(item.kind)
+    ?{id:`${id}_m${k}`,kind:item.kind,points:item.points.map(p=>({x:p.x,y:p.y})),...(item.label?{label:item.label}:{})}
+    :{id:`${id}_m${k}`,kind:item.kind,x:item.x,y:item.y,w:item.w||(item.kind==='marker'?.05:.12),h:item.h||(item.kind==='marker'?.05:.1),...(item.label?{label:item.label}:{})});
+   nodes=[...paragraphs(e.prompt),{type:'map',attrs:{id:id+'_map',figure:{kind:'map',title:d.title,items,showBorder:true},caption:d.caption||''}}];
+  }
   else if(e.kind==='linkcard')nodes=[...paragraphs(e.prompt),{type:'linkCard',attrs:{url:d.url,title:d.title,note:d.note}}];
   else if(e.kind==='investigation')nodes=[...paragraphs(e.prompt),{type:'investigation',attrs:{id,family:d.family,embedId:'',schemaVersion:1}}];
   else throw Error('Unsupported imported inline type: '+e.kind);

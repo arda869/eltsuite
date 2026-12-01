@@ -8,7 +8,7 @@ export const SUITE_SCRIPT_MAX_CHARS = 200_000;
 const MAX_BLOCKS = 2_000;
 const MAX_COMMAND_CHARS = 20_000;
 const MAX_NESTING = 32;
-const KNOWN = new Set(['bold', 'italic', 'underline', 'strike', 'marked', 'break', 'stress', 'element', 'heading', 'numbered', 'bullet', 'question', 'audio', 'video', 'image', 'pdf', 'collab', 'timeline', 'activity', 'endactivity', 'task', 'instructions', 'content', 'teacherNotes', 'paperInstructions', 'endtask']);
+const KNOWN = new Set(['bold', 'italic', 'underline', 'strike', 'marked', 'break', 'stress', 'element', 'heading', 'numbered', 'bullet', 'question', 'audio', 'video', 'image', 'pdf', 'collab', 'timeline', 'chart', 'map', 'activity', 'endactivity', 'task', 'instructions', 'content', 'teacherNotes', 'paperInstructions', 'endtask']);
 export type SuiteScriptTypes = Record<string, string>;
 export type SuiteScriptParse = { content: JSONContent[]; errors: string[] };
 const questionLabel = (node: JSONContent, labels: SuiteScriptTypes) =>
@@ -92,6 +92,7 @@ function block(node: JSONContent, labels: SuiteScriptTypes): string {
     const marksText = markLines.length ? `[\n${markLines.join(',\n')}\n  ]` : '[]';
     return `@timeline(\n  title: ${encoded(attrs.title ?? '')},\n  sentence: ${encoded(attrs.sentence ?? '')},\n  now: ${encoded(attrs.now ?? 600)},\n  showNow: ${encoded(attrs.showNow ?? true)},\n  ends: ${encoded(attrs.ends ?? true)},\n  marks: ${marksText}\n)`;
   }
+  if (node.type === 'chart' || node.type === 'map') return figureCommand(node);
   if (node.type === 'paragraph') {
     const children = node.content ?? [];
     // A lone generic @element would otherwise be read as a block, losing its
@@ -195,6 +196,98 @@ function asNode(value: unknown): JSONContent {
 function asText(value: unknown): string {
   if (typeof value !== 'string') throw new Error('SuiteScript text must be quoted.');
   return value;
+}
+
+// Charts and maps: one named field per line, so a teacher (or an AI) can read and change the figures.
+const CHART_TYPES = new Set(['bars', 'lines', 'pie', 'table']);
+const CHART_OPTIONAL = ['horizontal', 'min', 'max', 'step', 'unit', 'xLabel', 'yLabel', 'footnote', 'showValues', 'palette'] as const;
+const MAP_KINDS = new Set(['road', 'river', 'footpath', 'wall', 'fence', 'zone', 'building', 'room', 'water', 'roundabout', 'tree', 'gate', 'bridge', 'compass', 'icon', 'marker', 'label']);
+const MAP_ITEM_KEYS = new Set(['kind', 'x', 'y', 'w', 'h', 'points', 'label', 'icon', 'fill', 'dashed', 'rotation', 'iconStyle', 'iconColor']);
+const MAP_OPTIONAL = ['ink', 'paper', 'showBorder'] as const;
+function figureCommand(node: JSONContent): string {
+  const f = (node.attrs?.figure ?? {}) as Record<string, unknown>;
+  const caption = String(node.attrs?.caption ?? '');
+  if (node.type === 'chart') {
+    const series = Array.isArray(f.series) ? (f.series as Record<string, unknown>[]).map(item => `    { name: ${encoded(item.name ?? '')}, values: ${encoded(item.values ?? [])}${item.color ? `, color: ${encoded(item.color)}` : ''}${item.dashed ? ', dashed: true' : ''} }`) : [];
+    const fields = [`type: ${encoded(f.chart ?? 'bars')}`, `title: ${encoded(f.title ?? '')}`, `categories: ${encoded(f.categories ?? [])}`, `series: [\n${series.join(',\n')}\n  ]`,
+      ...CHART_OPTIONAL.filter(key => f[key] !== undefined && f[key] !== '').map(key => `${key}: ${encoded(f[key])}`), ...(caption ? [`caption: ${encoded(caption)}`] : [])];
+    return `@chart(\n  ${fields.join(',\n  ')}\n)`;
+  }
+  const round = (n: unknown) => typeof n === 'number' ? Math.round(n * 1000) / 1000 : n;
+  const items = Array.isArray(f.items) ? (f.items as Record<string, unknown>[]).filter(item => !item.hidden).map(item => {
+    const parts = [...MAP_ITEM_KEYS].filter(key => item[key] !== undefined && item[key] !== '').map(key => `${key}: ${encoded(key === 'points' && Array.isArray(item.points) ? (item.points as { x: number; y: number }[]).map(p => ({ x: round(p.x), y: round(p.y) })) : round(item[key]))}`);
+    return `    { ${parts.join(', ')} }`;
+  }) : [];
+  const fields = [`title: ${encoded(f.title ?? '')}`, `items: [\n${items.join(',\n')}\n  ]`, ...MAP_OPTIONAL.filter(key => f[key] !== undefined).map(key => `${key}: ${encoded(f[key])}`), ...(caption ? [`caption: ${encoded(caption)}`] : [])];
+  return `@map(\n  ${fields.join(',\n  ')}\n)`;
+}
+const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+const isColour = (v: unknown) => typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v);
+const CHART_PALETTE_DEFAULT = ['#443a40', '#9b86b5', '#6e9aa0', '#d69b68', '#b9c0ad', '#c76d6d'];
+function chartNode(args: ReturnType<typeof parseArgs>): JSONContent {
+  if (args.positional.length) throw new Error('@chart uses named fields.');
+  const allowed = new Set(['type', 'title', 'categories', 'series', 'caption', ...CHART_OPTIONAL]);
+  const unknown = Object.keys(args.named).find(key => !allowed.has(key));
+  if (unknown) throw new Error(`@chart has an unknown field: ${unknown}.`);
+  const n = args.named;
+  const type = n.type ?? 'bars';
+  if (typeof type !== 'string' || !CHART_TYPES.has(type)) throw new Error('@chart type must be "bars", "lines", "pie" or "table".');
+  if (n.title !== undefined && typeof n.title !== 'string') throw new Error('@chart title must be quoted text.');
+  if (!Array.isArray(n.categories) || !n.categories.length || n.categories.length > 40 || n.categories.some(c => typeof c !== 'string')) throw new Error('@chart categories must be a list of 1 to 40 quoted labels.');
+  if (!Array.isArray(n.series) || !n.series.length || n.series.length > 12) throw new Error('@chart series must be a list of 1 to 12 series.');
+  const categories = n.categories as string[];
+  const series = n.series.map((value, index) => {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error(`Chart series ${index + 1} must be an object.`);
+    const item = value as Record<string, unknown>;
+    const extra = Object.keys(item).find(key => !['name', 'values', 'color', 'dashed'].includes(key));
+    if (extra) throw new Error(`Chart series ${index + 1} has an unknown field: ${extra}.`);
+    if (typeof item.name !== 'string') throw new Error(`Chart series ${index + 1} needs a quoted name.`);
+    if (!Array.isArray(item.values) || item.values.some(v => !isNum(v))) throw new Error(`Chart series ${index + 1} values must be numbers.`);
+    if (item.values.length !== categories.length) throw new Error(`Chart series ${index + 1} needs one value for each of the ${categories.length} categories.`);
+    if (item.color !== undefined && !isColour(item.color)) throw new Error(`Chart series ${index + 1} color must be like "#3d6fb6".`);
+    if (item.dashed !== undefined && typeof item.dashed !== 'boolean') throw new Error(`Chart series ${index + 1} dashed must be true or false.`);
+    return { name: item.name, values: item.values as number[], color: (item.color as string | undefined) ?? CHART_PALETTE_DEFAULT[index % CHART_PALETTE_DEFAULT.length], ...(item.dashed ? { dashed: true } : {}) };
+  });
+  for (const key of ['min', 'max', 'step'] as const) if (n[key] !== undefined && !isNum(n[key])) throw new Error(`@chart ${key} must be a number.`);
+  for (const key of ['horizontal', 'showValues'] as const) if (n[key] !== undefined && typeof n[key] !== 'boolean') throw new Error(`@chart ${key} must be true or false.`);
+  for (const key of ['unit', 'xLabel', 'yLabel', 'footnote', 'caption'] as const) if (n[key] !== undefined && typeof n[key] !== 'string') throw new Error(`@chart ${key} must be quoted text.`);
+  if (n.palette !== undefined && (!Array.isArray(n.palette) || n.palette.some(c => !isColour(c)))) throw new Error('@chart palette must be a list of colours like "#3d6fb6".');
+  const figure = { kind: 'chart', chart: type, title: (n.title as string | undefined) ?? '', categories, series, ...Object.fromEntries(CHART_OPTIONAL.filter(key => n[key] !== undefined).map(key => [key, n[key]])) };
+  return { type: 'chart', attrs: { id: 'suiteScript', figure, caption: (n.caption as string | undefined) ?? '' } };
+}
+function mapNode(args: ReturnType<typeof parseArgs>): JSONContent {
+  if (args.positional.length) throw new Error('@map uses named fields.');
+  const allowed = new Set(['title', 'items', 'caption', ...MAP_OPTIONAL]);
+  const unknown = Object.keys(args.named).find(key => !allowed.has(key));
+  if (unknown) throw new Error(`@map has an unknown field: ${unknown}.`);
+  const n = args.named;
+  if (n.title !== undefined && typeof n.title !== 'string') throw new Error('@map title must be quoted text.');
+  if (n.caption !== undefined && typeof n.caption !== 'string') throw new Error('@map caption must be quoted text.');
+  if (!Array.isArray(n.items) || n.items.length > 400) throw new Error('@map items must be a list (at most 400).');
+  const unit = (v: unknown) => isNum(v) && v >= -0.5 && v <= 1.5;
+  const items = n.items.map((value, index) => {
+    const at = `Map item ${index + 1}`;
+    if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error(`${at} must be an object.`);
+    const item = value as Record<string, unknown>;
+    const extra = Object.keys(item).find(key => !MAP_ITEM_KEYS.has(key));
+    if (extra) throw new Error(`${at} has an unknown field: ${extra}.`);
+    if (typeof item.kind !== 'string' || !MAP_KINDS.has(item.kind)) throw new Error(`${at} needs a valid kind, such as "building", "road" or "marker".`);
+    for (const key of ['x', 'y', 'w', 'h'] as const) if (item[key] !== undefined && !unit(item[key])) throw new Error(`${at} ${key} must be a number from 0 to 1.`);
+    if (item.points !== undefined && (!Array.isArray(item.points) || item.points.length < 2 || item.points.some(p => !p || typeof p !== 'object' || !unit((p as Record<string, unknown>).x) || !unit((p as Record<string, unknown>).y)))) throw new Error(`${at} points must be a list of at least two { x, y } positions from 0 to 1.`);
+    if (['road', 'river', 'footpath', 'wall', 'fence', 'bridge'].includes(item.kind) && item.points === undefined) throw new Error(`${at} (${item.kind}) needs points.`);
+    if (!['road', 'river', 'footpath', 'wall', 'fence', 'bridge'].includes(item.kind) && (item.x === undefined || item.y === undefined)) throw new Error(`${at} needs x and y.`);
+    for (const key of ['label', 'icon'] as const) if (item[key] !== undefined && typeof item[key] !== 'string') throw new Error(`${at} ${key} must be quoted text.`);
+    if (item.fill !== undefined && !isColour(item.fill)) throw new Error(`${at} fill must be like "#3d6fb6".`);
+    if (item.iconColor !== undefined && !isColour(item.iconColor)) throw new Error(`${at} iconColor must be like "#3d6fb6".`);
+    if (item.dashed !== undefined && typeof item.dashed !== 'boolean') throw new Error(`${at} dashed must be true or false.`);
+    if (item.rotation !== undefined && !isNum(item.rotation)) throw new Error(`${at} rotation must be a number.`);
+    if (item.iconStyle !== undefined && item.iconStyle !== 'plain' && item.iconStyle !== 'shaded') throw new Error(`${at} iconStyle must be "plain" or "shaded".`);
+    return { id: 'suiteScript', ...item };
+  });
+  for (const key of ['ink', 'paper'] as const) if (n[key] !== undefined && !isColour(n[key])) throw new Error(`@map ${key} must be like "#3d6fb6".`);
+  if (n.showBorder !== undefined && typeof n.showBorder !== 'boolean') throw new Error('@map showBorder must be true or false.');
+  const figure = { kind: 'map', title: (n.title as string | undefined) ?? '', items, showBorder: (n.showBorder as boolean | undefined) ?? true, ...(n.ink ? { ink: n.ink } : {}), ...(n.paper ? { paper: n.paper } : {}) };
+  return { type: 'map', attrs: { id: 'suiteScript', figure, caption: (n.caption as string | undefined) ?? '' } };
 }
 
 const TIMELINE_KINDS = new Set(['event', 'point', 'wave', 'period', 'repeat', 'arrow', 'question']);
@@ -357,6 +450,8 @@ export function parseSuiteScript(text: string, labels: SuiteScriptTypes = {}): S
         }
         if (start.name === 'element') { content.push(asNode(start.args.named.data ?? start.args.positional[0])); return; }
         if (start.name === 'timeline') { content.push(timelineNode(start.args)); return; }
+        if (start.name === 'chart') { content.push(chartNode(start.args)); return; }
+        if (start.name === 'map') { content.push(mapNode(start.args)); return; }
         if (start.name === 'question') {
           const nodes = valueOf(start, labels);
           const prompt = start.args.named.prompt;
@@ -376,6 +471,10 @@ export function parseSuiteScript(text: string, labels: SuiteScriptTypes = {}): S
   let nextId = 0;
   const assignDraftIds = (node: JSONContent): void => {
     if (node.attrs?.id === 'suiteScript') node.attrs.id = `suiteScript-${++nextId}`;
+    if (node.type === 'map' && Array.isArray((node.attrs?.figure as { items?: unknown[] } | undefined)?.items)) {
+      const figure = node.attrs!.figure as { items: Record<string, unknown>[] };
+      figure.items = figure.items.map(item => item.id === 'suiteScript' ? { ...item, id: `suiteScript-${++nextId}` } : item);
+    }
     if (node.type === 'timeline' && Array.isArray(node.attrs?.items)) {
       node.attrs.items = (node.attrs.items as Record<string, unknown>[]).map(item =>
         item.id === 'suiteScript' ? { ...item, id: `suiteScript-${++nextId}` } : item);

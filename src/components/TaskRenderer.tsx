@@ -16,6 +16,7 @@ import { InkSvg, MARK_COLORS } from '../pdf/PdfNodes';
 import type { PageSize } from '../pdf/pdfData';
 import { createPortal } from 'react-dom';
 import { TimelineFigure, type TlAttrs } from '../editor/Timeline';
+import { FigureBlock } from '../editor/FigureNodes';
 import { DiagramFrame, cellStyle, type DgAttrs, type DgKind } from '../editor/Diagram';
 import { LetterGap } from './LetterGap';
 import { PicFrame } from '../editor/Picture';
@@ -1299,6 +1300,9 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
         return null; // storyboards were removed
       case 'timeline':
         return <TimelineFigure key={key} a={node.attrs as TlAttrs} />;
+      case 'chart':
+      case 'map':
+        return <FigureBlock key={key} figure={node.attrs?.figure} caption={node.attrs?.caption} />;
       case 'diagram': {
         const a = node.attrs as DgAttrs;
         const cells = node.content ?? [];

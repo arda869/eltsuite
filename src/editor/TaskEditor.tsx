@@ -24,6 +24,7 @@ import { suiteScriptCopyNodes } from '../lib/suiteScriptCopy';
 import { keyLabel } from '../lib/keys';
 import { keyFor } from '../lib/shortcuts';
 import { newTimeline, TimelineNode } from './Timeline';
+import { ChartNode, MapNode, newChart, newMap } from './FigureNodes';
 import { DG, DG_KINDS, DiagramCell, DiagramNode, newDiagram } from './Diagram';
 import { TableHandles } from './TableHandles';
 import { BlockHandles } from './BlockMenu';
@@ -164,6 +165,8 @@ export const COMMANDS: Cmd[] = [
   { key: 'dialogue', label: 'Dialogue', hint: 'A and B (or names), one line under the other or side by side; gaps and choices work inside', group: 'Text', run: (e) => insertDialogue(e) },
 ...DG_KINDS.map((k): Cmd => ({ key: 'dg-' + k, label: DG[k].label, hint: DG[k].hint, group: 'Text', run: (e) => e.chain().focus().insertContent([newDiagram(k), { type: 'paragraph' }]).run() })),
     { key: 'timeline', label: 'Timeline', hint: 'A tense timeline: events, actions in progress, periods, arrows and labels', group: 'Text', run: (e) => e.chain().focus().insertContent([newTimeline(), { type: 'paragraph' }]).run() },
+    { key: 'chart', label: 'Chart', hint: 'A bar chart, line graph, pie chart or table from your own figures', group: 'Text', run: (e) => e.chain().focus().insertContent([newChart(), { type: 'paragraph' }]).run() },
+    { key: 'map', label: 'Map', hint: 'A plan of a town, a building or a room, with roads, places, symbols and labels', group: 'Text', run: (e) => e.chain().focus().insertContent([newMap(), { type: 'paragraph' }]).run() },
   { key: 'game', label: 'Game', hint: 'Questions as a game: play live or at their own pace, on cards, moles or balloons', group: 'Blocks', run: (e) => e.chain().focus().insertContent([{ type: 'gameBlock', attrs: { id: Math.random().toString(36).slice(2, 10), title: 'Game', sizes: [], settings: [] }, content: [{ type: 'paragraph' }] }, { type: 'paragraph' }]).run() },
   { key: 'drawboard', label: 'Board', hint: 'A drawing board: draw, write and add pictures, live in class', group: 'Blocks', run: (e) => e.chain().focus().insertContent([newDrawBoard(), { type: 'paragraph' }]).run() },
   { key: 'pq-fix', label: 'Find and fix the mistake', hint: 'Learners tap the wrong word, then correct it', group: 'Questions', run: (e) => e.chain().focus().insertContent([newPack('fix' as PackKind), { type: 'paragraph' }]).run() },
@@ -419,7 +422,7 @@ function ListStart({ editor }: { editor: Editor }) {
 // A block from "+ Add…" goes after the bullet list (or, for big blocks, after the box) the cursor is in,
 // rather than inside a bullet point.
 const INLINE_KEYS = ['subst', 'phonchart', 'phoncard', 'phonhow', 'dialogue', 'gap', 'lettergap', 'wordform', 'dropdown', 'drop', 'stress', 'ipa', 'heading', 'list', 'numbered', 'quote'];
-const TOP_ONLY = ['pdf', 'tt-analysis', 'tt-plan', 'tt-observe', 'tt-loop', 'tt-rehearsal', 'tt-exam', 'tt-reflection', 'tt-org', 'column', 'dictcut', 'drawcard', 'wheel', 'boxes', 'board', 'postits', 'reveal', 'linkcard', 'drawboard', 'media', 'upload', 'collab', 'timeline', 'storyboard', ...DG_KINDS.map((k) => 'dg-' + k)];
+const TOP_ONLY = ['pdf', 'chart', 'map', 'tt-analysis', 'tt-plan', 'tt-observe', 'tt-loop', 'tt-rehearsal', 'tt-exam', 'tt-reflection', 'tt-org', 'column', 'dictcut', 'drawcard', 'wheel', 'boxes', 'board', 'postits', 'reveal', 'linkcard', 'drawboard', 'media', 'upload', 'collab', 'timeline', 'storyboard', ...DG_KINDS.map((k) => 'dg-' + k)];
 export function placeForBlock(e: Editor, c: { key: string; group: string }) {
   if (INLINE_KEYS.includes(c.key)) return;
   const { $from } = e.state.selection;
@@ -612,6 +615,8 @@ export function TaskEditor({ content, onChange, places = [], classmates = [], cl
       BoardNode,
       DrawBoardNode,
       jsonClip(TimelineNode, 'div', 'data-timeline'),
+      jsonClip(ChartNode, 'div', 'data-chart-figure'),
+      jsonClip(MapNode, 'div', 'data-map-figure'),
       DiagramNode,
       DiagramCell,
       DialogueNode,

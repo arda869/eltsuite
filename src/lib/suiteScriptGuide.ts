@@ -57,6 +57,32 @@ Timeline example:
 )
 Timeline mark kinds are event, point, wave, period, repeat, arrow and question. x and x2 are positions from 30 to 970; wave, period, repeat and arrow need both. A repeat mark may use count from 2 to 12. The editor supplies IDs in the background.
 
+Chart example (a chart and a map are separate elements):
+@chart(
+  type: "bars",
+  title: "How we travel to school",
+  categories: ["Walk", "Bus", "Car", "Bike"],
+  series: [
+    { name: "Class A", values: [12, 8, 5, 3] },
+    { name: "Class B", values: [9, 11, 4, 2] }
+  ],
+  unit: "learners",
+  caption: "Source: a class survey"
+)
+Chart type is bars, lines, pie or table. Every series needs one number for each category. Optional fields: horizontal, min, max, step, unit, xLabel, yLabel, footnote, showValues, palette, caption. A series may have color ("#3d6fb6") and dashed (lines only).
+Map example:
+@map(
+  title: "Our town centre",
+  items: [
+    { kind: "road", points: [{ x: 0.05, y: 0.5 }, { x: 0.95, y: 0.5 }], label: "High Street" },
+    { kind: "building", x: 0.25, y: 0.3, w: 0.16, h: 0.14, label: "Library" },
+    { kind: "marker", x: 0.5, y: 0.68, label: "A" },
+    { kind: "compass", x: 0.92, y: 0.14 }
+  ],
+  caption: "Find the library."
+)
+Map positions are fractions of the map from 0 (left or top) to 1 (right or bottom). road, river, footpath, wall, fence and bridge need points; every other kind (building, room, zone, water, roundabout, tree, gate, compass, icon, marker, label) needs x and y, and may have w, h, label, fill and rotation. A marker's label is its letter or number.
+
 MEDIA AND LINKS
 An authorised file uses a permanent typed reference such as @audio("ELTSUITE-6042-9173-8562-3460"). The reference identifies an exact file, not a share link or a filename. Image, video, PDF and Collab references follow the same rule. The receiving teacher and learner audience must already be allowed to use the item. Keep alt text and captions separate from the ID.
 

@@ -34,6 +34,7 @@ import { RevealBox } from '../editor/Reveal';
 import { LinkCard } from '../editor/LinkCard';
 import { DialogueLine, DialogueNode } from '../editor/Dialogue';
 import { TimelineNode } from '../editor/Timeline';
+import { ChartNode, MapNode } from '../editor/FigureNodes';
 import { DiagramCell, DiagramNode, DG_KINDS } from '../editor/Diagram';
 import { DictCut } from '../editor/DictCut';
 import { TTNode } from '../training/Training';
@@ -104,6 +105,8 @@ export const DOC_NODES = [
   DialogueNode,
   DialogueLine,
   TimelineNode,
+  ChartNode,
+  MapNode,
   DiagramNode,
   DiagramCell,
   DictCut,
@@ -208,6 +211,8 @@ const DOC_ALL: (Cmd | null)[] = [
   from('dictcut', 'Language'),
   from('dialogue', 'Language'),
   from('timeline', 'Language'),
+  from('chart', 'Media'),
+  from('map', 'Media'),
   ...DG_KINDS.map((k) => from('dg-' + k, 'Language')),
   ...COMMANDS.filter((c) => c.group === 'Questions' && !['collab', 'upload', 'board', 'postits', 'bankpick'].includes(c.key)).map((c) => ({ ...c })),
   from('tt-analysis', 'Training'),
@@ -233,7 +238,7 @@ let cachedSections:DocSection[]|undefined;
 export function docSections():DocSection[]{return cachedSections??=[
 {title:'Professional forms',blurb:'Editable forms kept in this document and available to Teacher’s Companion.',keys:STUDIO_FORMS.filter(f=>f.kind!=='observation').map(f=>'studio-'+f.kind)},
   { title: 'Basic', blurb: 'Headings, lists, checklists, tables and boxes.', keys: ['h1', 'h2', 'h3', 'text', 'list', 'numbered', 'checklist', 'table', 'quote', 'divider', 'info', 'textbox', 'reveal'] },
-  { title: 'Pictures and media', blurb: 'Pictures from your device, videos and web pages.', keys: ['image', 'inline-video', 'linkcard'] },
+  { title: 'Pictures and media', blurb: 'Pictures from your device, videos, web pages, charts and maps.', keys: ['image', 'inline-video', 'linkcard', 'chart', 'map'] },
   { title: 'Academic writing', blurb: 'Citations from your Reading Journal and a reference list in the document’s style.', keys: ['cite', 'reflist'] },
   { title: 'Language', blurb: 'Pronunciation, dictionary entries, dialogues and timelines.', keys: ['stress', 'ipa', 'subst', 'phonchart', 'phoncard', 'phonhow', 'dictcut', 'dialogue', 'timeline'] },
   { title: 'Diagrams', blurb: 'What you draw on the board: mind maps, Venn diagrams, clines, flow charts and more. Any box can hold a question.', keys: DG_KINDS.map((k) => 'dg-' + k) },

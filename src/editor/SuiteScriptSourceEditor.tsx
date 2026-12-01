@@ -34,6 +34,26 @@ const TIMELINE_STARTER = `@timeline(
     {kind: "event", x: 760, label: "Project complete", side: "above"}
   ]
 )`;
+const CHART_STARTER = `@chart(
+  type: "bars",
+  title: "How we travel to school",
+  categories: ["Walk", "Bus", "Car", "Bike"],
+  series: [
+    { name: "Our class", values: [12, 8, 5, 3] }
+  ],
+  unit: "learners",
+  caption: "Source: a class survey"
+)`;
+const MAP_STARTER = `@map(
+  title: "Our town centre",
+  items: [
+    { kind: "road", points: [{ x: 0.05, y: 0.5 }, { x: 0.95, y: 0.5 }], label: "High Street" },
+    { kind: "building", x: 0.25, y: 0.3, w: 0.16, h: 0.14, label: "Library" },
+    { kind: "building", x: 0.7, y: 0.72, w: 0.16, h: 0.14, label: "Station" },
+    { kind: "marker", x: 0.5, y: 0.68, label: "A" },
+    { kind: "compass", x: 0.92, y: 0.14 }
+  ]
+)`;
 function foldEnd(lines: string[], start: number): number {
   if (!/^\s*@[\w-]+\(/.test(lines[start] ?? '')) return start;
   let depth = 0;
@@ -64,6 +84,8 @@ const basic = [
   { key: 'pdf', label: '@pdf', body: '@pdf("‹Type a PDF reference›")' },
   { key: 'question', label: '@question', body: '@question(type: "‹Question type›")' },
   { key: 'timeline', label: '@timeline', body: TIMELINE_STARTER },
+  { key: 'chart', label: '@chart', body: CHART_STARTER },
+  { key: 'map', label: '@map', body: MAP_STARTER },
 ];
 
 type Prepared = { content: JSONContent[]; warnings?: string[] };
@@ -217,6 +239,8 @@ function remapIds(content: JSONContent[], originals: Set<string>, generated: Map
 }
 function starterFor(item: Starter): string | undefined {
   if (item.key === 'timeline') return TIMELINE_STARTER;
+  if (item.key === 'chart') return CHART_STARTER;
+  if (item.key === 'map') return MAP_STARTER;
   if (item.key === 'image') return '@image("‹Choose an image›", alt: "‹Describe the image›")';
   if (item.key === 'pdf') return '@pdf("‹Type a PDF reference›")';
   return item.body ? formatNativeStarter(freshen(item.body)) : undefined;
@@ -233,7 +257,7 @@ function formatNativeStarter(body: string): string {
 }
 function aiInstructions(commands: SuiteScriptCatalogEntry[], textOnly: boolean): string {
   if (textOnly) return `${SUITE_SCRIPT_HEADER}\nWrite one instruction as ordinary prose with inline @bold, @italic, @underline, @strike, @audio or @video commands. Use exact authorised ELTSUITE references for media. Keep short commands within prose; break commands with several fields or nested data into indented lines without splitting quoted text. Do not add headings, questions, blocks, another learner version, private notes or activity metadata. Return the SuiteScript v1 line followed by only the instruction, with no Markdown fence.`;
-  const starters = starterCatalog.map(item => `${item.section} — ${item.label} [${item.key}]\n${item.key === 'tt-org' || item.key === 'bankpick' ? 'Choose the actual item in ELT Suite. Do not invent its private ID.' : item.key === 'timeline' ? TIMELINE_STARTER : item.key === 'image' ? '@image("‹Choose an image›", alt: "‹Describe the image›")' : item.key === 'pdf' ? '@pdf("‹Type a PDF reference›")' : item.body ? formatNativeStarter(item.body) : ''}`).join('\n\n');
+  const starters = starterCatalog.map(item => `${item.section} — ${item.label} [${item.key}]\n${item.key === 'tt-org' || item.key === 'bankpick' ? 'Choose the actual item in ELT Suite. Do not invent its private ID.' : item.key === 'timeline' ? TIMELINE_STARTER : item.key === 'chart' ? CHART_STARTER : item.key === 'map' ? MAP_STARTER : item.key === 'image' ? '@image("‹Choose an image›", alt: "‹Describe the image›")' : item.key === 'pdf' ? '@pdf("‹Type a PDF reference›")' : item.body ? formatNativeStarter(item.body) : ''}`).join('\n\n');
   return `${suiteScriptGuide(commands)}\n\nCOMPLETE NATIVE STARTERS (${starterCatalog.length} Add entries)\nThese are genuine starting structures from the editor insertion registry. Replace visible sample content, but keep each native data shape. An existing media file needs its exact authorised ELTSUITE reference. A timeline can contain any number of named marks in its marks list.\n\n${starters}`;
 }
 function escaped(text: string): string { return text.replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char] ?? char)); }
@@ -347,7 +371,7 @@ export function SuiteScriptSourceEditor({ editor, labels, commands, loadSource, 
 
   const available = useMemo(() => {
     const keys = new Set(commands.map(command => command.key));
-    return textOnly ? [] : starterCatalog.filter(item => keys.has(item.key) && (item.body || item.key === 'timeline' || item.key === 'image' || item.key === 'pdf' || ((item.key === 'tt-org' || item.key === 'bankpick') && chooseDynamic)));
+    return textOnly ? [] : starterCatalog.filter(item => keys.has(item.key) && (item.body || item.key === 'timeline' || item.key === 'chart' || item.key === 'map' || item.key === 'image' || item.key === 'pdf' || ((item.key === 'tt-org' || item.key === 'bankpick') && chooseDynamic)));
   }, [commands, textOnly, chooseDynamic]);
 
   useEffect(() => {

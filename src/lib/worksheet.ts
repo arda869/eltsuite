@@ -4,6 +4,7 @@ import { CRITERIA, DEVELOPMENT_FORMS, RATINGS, TT_KINDS, type TTKind, type TTFie
 import { studioDefinition } from '../coach/studioForms';
 import { credit } from './brand';
 import type { TlAttrs } from '../editor/Timeline';
+import type { Figure } from '../design/figures';
 import { listLabel } from './listLabel';
 import { dropSourceNumbers, olStarts } from './olNumbers';
 import type { JSONContent } from '@tiptap/react';
@@ -65,6 +66,7 @@ export type Block =
   | { kind: 'form'; title?: string; peer?: boolean; items: FormItem[] }
   | { kind: 'draw'; prompt?: string }
   | { kind: 'timeline'; a: TlAttrs }
+  | { kind: 'figure'; figure: Figure; caption: string }
   | { kind: 'diagram'; dkind: string; title: string; labels: string[]; cells: { label: string; blocks: Block[] }[] }
   | { kind: 'media'; id: string; title: string; video: boolean; mode: string; game?: boolean }
   | { kind: 'subtask'; letter: string; text: string; blocks: Block[] };
@@ -612,6 +614,11 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
       case 'timeline':
         cur.push({ kind: 'timeline', a: a as TlAttrs });
         return;
+      case 'chart':
+      case 'map':
+        // Drawn as a picture on paper, the same drawing learners see on screen.
+        if (a.figure && typeof a.figure === 'object') cur.push({ kind: 'figure', figure: a.figure as Figure, caption: String(a.caption ?? '') });
+        return;
       case 'storyboard':
         return; // storyboards were removed
       case 'diagram': {
@@ -943,7 +950,11 @@ export async function lessonDocx(title: string, items: WsItem[], opts: Options):
         );
       else if (b.kind === 'diagram')
         out.push(shaded(ACC_TINT, [...(b.title ? [new Paragraph({ keepNext: kn, keepLines: true, children: [label(b.title)], spacing: { after: 80 } })] : []), ...b.cells.flatMap((c, i) => [new Paragraph({ keepNext: kn, keepLines: true, children: [label(`${i + 1}${c.label ? '  ' + c.label : ''}`)], spacing: { before: 60 } }), ...(toParas(c.blocks, kn).filter((x) => x instanceof Paragraph) as Paragraph[])])]), new Paragraph({ keepNext: kn, keepLines: true, text: '' }));
-      else if (b.kind === 'timeline') {
+      else if (b.kind === 'figure') {
+        const f = b.figure;
+        const detail = f.kind === 'chart' ? [f.title, f.categories.join(', ')].filter(Boolean).join(' — ') : [f.title, f.items.map((i) => i.label).filter(Boolean).join(' · ')].filter(Boolean).join(' — ');
+        out.push(new Paragraph({ keepNext: kn, keepLines: true, children: [label(f.kind === 'chart' ? 'CHART  ' : 'MAP  '), new TextRun({ text: [detail, b.caption].filter(Boolean).join(' — '), font: SERIF })] }));
+      }       else if (b.kind === 'timeline') {
         const t = b.a;
         out.push(new Paragraph({ keepNext: kn, keepLines: true, children: [label('TIMELINE  '), new TextRun({ text: [t.title, (t.items ?? []).map((i) => i.label).filter(Boolean).join(' · '), t.sentence].filter(Boolean).join(' — '), font: SERIF })], spacing: { after: 100 } }));
       } else if (b.kind === 'note') out.push(new Paragraph({ keepNext: kn, keepLines: true, children: [new TextRun({ text: b.text, italics: true, color: '8A847D', font: SANS, size: S(18) })] }));

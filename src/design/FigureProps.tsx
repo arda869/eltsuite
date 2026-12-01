@@ -33,7 +33,7 @@ export function FigureProps({cx,e,set}:{cx:Ctx;e:El;set:(p:Partial<El>,key?:stri
   </section>;
 }
 
-function ChartEditor({e,set,onClose}:{e:El;set:(p:Partial<El>,key?:string)=>void;onClose:()=>void}){
+export function ChartEditor({e,set,onClose}:{e:El;set:(p:Partial<El>,key?:string)=>void;onClose:()=>void}){
   const f=e.figure as ChartFigure;
   const patch=(v:Partial<ChartFigure>,key='chart-edit')=>set({figure:{...f,...v}},key);
   const cell=(row:number,col:number,v:number)=>{const series=f.series.map((s,i)=>i===col?{...s,values:f.categories.map((_,r)=>r===row?v:s.values[r]||0)}:s);patch({series},'chart-data');};
