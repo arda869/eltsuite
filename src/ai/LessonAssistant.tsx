@@ -1,4 +1,5 @@
 import { NSelect } from '../components/Select';
+import { scrollPageTo } from '../lib/pageScroll';
 import { teacherPanel } from '../ai/teacherPanel';
 import { AiNotice } from './kit';
 import { withReviewRecovery } from './reviewRecovery';
@@ -150,7 +151,7 @@ function LessonAssistantPanel() {
   const pending = useRef<{ fingerprint: string; requestId: string } | null>(null);
   const locked = !!busy || preparingMedia;
   const formFields=briefFields[creationType] ?? briefFields.lesson;
-  useEffect(()=>{window.scrollTo({top:0});},[step]);
+  useEffect(()=>{scrollPageTo(0);},[step]);
   useEffect(() => {
     if (!dirty && !locked) return;
     const message = locked

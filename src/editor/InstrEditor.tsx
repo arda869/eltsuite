@@ -1,3 +1,4 @@
+import { keyLabel } from '../lib/keys';
 import { ActivityRefNode, insertActivityRef, REF_TOOL_FACE } from './ActivityRef';
 import { InlineMedia, newInlineMedia } from './MediaNode';
 import { EditorClassContext, useEditorClass } from './context';
@@ -132,13 +133,13 @@ export function InstrEditor({ doc, text, classId: givenClass, lessonId: givenLes
     if (!suiteScriptEnabled || !teacherRef.current || !field) return;
     const saved = captureFieldSelection(field);
     openMenu(event, [
-      { label: 'Cut', disabled: !saved.text, onClick: () => void editFieldClipboard(field, 'cut', saved) },
-      { label: 'Copy', disabled: !saved.text, onClick: () => void editFieldClipboard(field, 'copy', saved) },
-      { label: 'Paste', onClick: () => { void navigator.clipboard.readText().then(value => { field.focus(); document.execCommand('insertText', false, value); }).catch(() => void tell('Use your normal Paste shortcut here.')); } },
-      { label: 'Select all', onClick: () => editor.chain().focus().selectAll().run() },
+      { label: 'Cut', icon: 'cut', hint: keyLabel('Mod+X'), disabled: !saved.text, onClick: () => void editFieldClipboard(field, 'cut', saved) },
+      { label: 'Copy', icon: 'copyall', hint: keyLabel('Mod+C'), disabled: !saved.text, onClick: () => void editFieldClipboard(field, 'copy', saved) },
+      { label: 'Paste', icon: 'paste', hint: keyLabel('Mod+V'), onClick: () => { void navigator.clipboard.readText().then(value => { field.focus(); document.execCommand('insertText', false, value); }).catch(() => void tell('Use your normal Paste shortcut here.')); } },
+      { label: 'Select all', icon: 'selectAll', hint: keyLabel('Mod+A'), onClick: () => editor.chain().focus().selectAll().run() },
       'sep',
-      ...(onSuiteScriptTask ? [{ label: 'Edit whole task as SuiteScript', onClick: () => { setDefOpen(false); onSuiteScriptTask(); } }] : []),
-      { label: onSuiteScriptTask ? 'Edit this instruction as SuiteScript' : 'Edit as SuiteScript', onClick: () => { setDefOpen(false); setSourceMode(true); } },
+      ...(onSuiteScriptTask ? [{ label: 'Edit whole task as SuiteScript', icon: 'suite', onClick: () => { setDefOpen(false); onSuiteScriptTask(); } }] : []),
+      { label: onSuiteScriptTask ? 'Edit this instruction as SuiteScript' : 'Edit as SuiteScript', icon: 'script', onClick: () => { setDefOpen(false); setSourceMode(true); } },
     ]);
   };
   return (

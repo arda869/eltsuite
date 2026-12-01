@@ -1,4 +1,5 @@
 import { markStep } from '../start/steps';
+import { scrollPageTo } from '../lib/pageScroll';
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { TopBar } from '../components/TopBar';
@@ -137,7 +138,7 @@ export function ResourceHubPage() {
     if (next.collection) value.set('collection', next.collection);
     if (next.activity) value.set('activity', next.activity);
     setParams(value);
-    window.scrollTo({ top: 0, behavior: 'auto' });
+    scrollPageTo(0);
   };
   const matches = useMemo(() => activities.filter(a => {
     const words = `${a.title} ${a.focus} ${a.summary} ${a.tags.join(' ')} ${a.level} ${a.interaction}`.toLowerCase();

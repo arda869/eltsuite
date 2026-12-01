@@ -402,9 +402,7 @@ body:has(.dp.k-doc .pg-on) { background: var(--surface); }
 
 /* On narrow windows the tabs and outline open over the page, under the toolbar, never on it. */
 
-/* A Collab document grows with its pages, so its header and menus stay pinned to the top while you
-   scroll all the way down (a fixed height let them scroll away and showed a grey strip). */
-body:has(.dock-bar) .dp.k-doc { height: auto; min-height: calc(100dvh - var(--proxy-h, 0px) - var(--suite-dock-space)); }
+/* A Collab document scrolls inside its own frame (frame.css), so its header and menus stay pinned. */
 /* Header, menus and toolbar stack while scrolling: none slides under another. */
 .dp.k-doc .document-menubar { top: 64px; height: 35px; box-sizing: border-box; }
 .dp.k-doc .ne-bar.cd-pagebar.single-toolbar { top: var(--cd-menu-bottom, 99px); }

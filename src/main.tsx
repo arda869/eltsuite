@@ -38,6 +38,7 @@ import './visual-system.css';
 import './ui-polish.css';
 import './controls.css';
 import './windows.css';
+import './frame.css';
 import { AiActivityDock } from './components/AiActivity';
 import { RouteTitle } from './components/routeApp';
 

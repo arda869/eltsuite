@@ -49,7 +49,7 @@ html:root :is(.win-x, .win-btn, .speech-x, .song-close, .rll-invite-close):focus
 
 /* 5. The footer: actions bottom right, one height */
 html:root :is(.speech-footer, .song-footer, .rh-dialog-foot, .ps-foot, .aid-foot, .rll-invite-foot) { background: var(--paper); border-top: 1px solid var(--hair); }
-html:root :is(.speech-footer, .song-footer, .rh-dialog-foot, .ps-foot, .aid-foot, .rll-invite-foot, .rh-dialog-actions) .btn { height: 40px; min-height: 40px; padding: 0 18px; border-radius: 11px; }
+html:root :is(.speech-footer, .song-footer, .rh-dialog-foot, .ps-foot, .aid-foot, .rll-invite-foot, .rh-dialog-actions) .btn { height: var(--control-h); min-height: var(--control-h); padding: 0 18px; border-radius: 11px; }
 html:root :is(.speech-dialog, .rh-dialog, .dx-dialog, .ps-dialog, .aid-dialog, .rll-invite-dialog) .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
 
 /* 6. Make a task from this part (PDF) */
@@ -66,7 +66,7 @@ html:root .dialog.rtt-dialog { width: min(880px, 100%); gap: 20px; }
 
 /* Actions at the foot of a .dialog: bottom right, a little apart, one height. */
 html:root .dialog > .dialog-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
-html:root .dialog > .dialog-actions .btn { height: 40px; min-height: 40px; padding: 0 18px; border-radius: 11px; }
+html:root .dialog > .dialog-actions .btn { height: var(--control-h); min-height: var(--control-h); padding: 0 18px; border-radius: 11px; }
 html:root .dialog > .dialog-actions .btn.primary { min-width: 104px; }
 
 /* Recording editor: the Record and Create with AI menus sit in the toolbar like its other buttons,

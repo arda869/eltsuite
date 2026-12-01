@@ -1094,10 +1094,10 @@ export function TaskEditor({ content, onChange, places = [], classmates = [], cl
           onDefinition={() => setDefOpen(true)}
           onLink={() => setLinkOpen(true)}
           extra={teacherRef.current ? [
-            ...(suiteScriptEnabled && onSuiteScriptTask ? [{ label: 'Edit whole task as SuiteScript', run: () => { setDefOpen(false); setLinkOpen(false); onSuiteScriptTask(); } }] : []),
-            ...(suiteScriptEnabled && !classId.startsWith('chat:') ? [{ label: onSuiteScriptTask ? 'Edit this text as SuiteScript' : 'Edit as SuiteScript', run: () => { setDefOpen(false); setLinkOpen(false); setSourceMode(true); } }] : []),
-            { label: 'Copy as SuiteScript', hint: keyLabel(keyFor('copy-suite-script')), run: () => void copySuiteScript() },
-            { label: 'Copy SuiteScript AI instructions', run: () => void copySuiteScript(true) },
+            ...(suiteScriptEnabled && onSuiteScriptTask ? [{ label: 'Edit whole task as SuiteScript', icon: 'suite', run: () => { setDefOpen(false); setLinkOpen(false); onSuiteScriptTask(); } }] : []),
+            ...(suiteScriptEnabled && !classId.startsWith('chat:') ? [{ label: onSuiteScriptTask ? 'Edit this text as SuiteScript' : 'Edit as SuiteScript', icon: 'script', run: () => { setDefOpen(false); setLinkOpen(false); setSourceMode(true); } }] : []),
+            { label: 'Copy as SuiteScript', icon: 'copyall', hint: keyLabel(keyFor('copy-suite-script')), run: () => void copySuiteScript() },
+            { label: 'Copy SuiteScript AI instructions', icon: 'ai', run: () => void copySuiteScript(true) },
           ] : []}
           actions={{
             gap: (t) => editor.chain().focus().insertContent({ ...newGap(), attrs: { ...newGap().attrs, answers: [t] } }).run(),

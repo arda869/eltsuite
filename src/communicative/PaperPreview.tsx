@@ -23,7 +23,7 @@ export function ActivityPaperPreview({ node, classId }: { node: JSONContent; cla
     const f = frame.current, d = f?.contentDocument;
     if (!f || !d?.documentElement) return;
     const pageW = paper === 'Letter' ? 816 : 794;
-    if (!d.getElementById('ca-paper-style')) { const st = d.createElement('style'); st.id = 'ca-paper-style'; st.textContent = '.toolbar { display: none !important; }'; d.head.append(st); }
+    if (!d.getElementById('ca-paper-style')) { const st = d.createElement('style'); st.id = 'ca-paper-style'; st.textContent = '.toolbar { display: none !important; } ::-webkit-scrollbar { width: 10px; height: 10px; } ::-webkit-scrollbar-track { background: transparent; } ::-webkit-scrollbar-thumb { border: 3px solid transparent; border-radius: 99px; background: #c9c3bb padding-box; min-height: 36px; } ::-webkit-scrollbar-thumb:hover { background-color: #a9a39b; } ::-webkit-scrollbar-button { display: none; } @supports (-moz-appearance: none) { html { scrollbar-width: thin; scrollbar-color: #c9c3bb transparent; } }'; d.head.append(st); }
     d.documentElement.style.zoom = String(Math.min(1.25, Math.max(0.3, (f.clientWidth - 28) / (pageW + 40))));
   };
   useEffect(() => {

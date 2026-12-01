@@ -19,6 +19,8 @@ export { MARK_COLORS, INK_COLORS, inkColor } from './colours';
 // Questions that can go on a page, given by the editor that holds the PDF.
 type QCmd = { key: string; label: string; run: (e: Editor) => void };
 let QUESTIONS: QCmd[] = [];
+// Each kind of question has its own picture in the menu.
+const Q_ICON: Record<string, string> = { gap: 'gap', lettergap: 'gap', wordform: 'textSize', radio: 'choice', dropdown: 'choice', truefalse: 'check', notgiven: 'check', match: 'link', drop: 'dragGap', order: 'task', writing: 'pen' };
 export const setPdfQuestions = (list: QCmd[]) => void (QUESTIONS = list);
 const markBg = (k: string) => MARK_COLORS.find((c) => c.k === k)?.bg ?? MARK_COLORS[0].bg;
 
@@ -262,7 +264,7 @@ export function ToolButtons({ editor, options = true, labels = true }: { editor:
         </button>
       ))}
       {QUESTIONS.length > 0 && (
-        <button type="button" className={'pdf-tb q' + (store.pending && store.pending.key !== 'media' ? ' on' : '')} aria-haspopup="menu" aria-label={store.pending ? store.pending.label : 'Question'} data-tip="A question on the page: choose one, then click where it goes" onMouseDown={(e) => e.preventDefault()} onClick={(e) => openMenuAt(e.currentTarget, QUESTIONS.map((q) => ({ label: q.label, icon: '', onClick: () => setPdfTool(editor, 'text', undefined, q) })))}>
+        <button type="button" className={'pdf-tb q' + (store.pending && store.pending.key !== 'media' ? ' on' : '')} aria-haspopup="menu" aria-label={store.pending ? store.pending.label : 'Question'} data-tip="A question on the page: choose one, then click where it goes" onMouseDown={(e) => e.preventDefault()} onClick={(e) => openMenuAt(e.currentTarget, QUESTIONS.map((q) => ({ label: q.label, icon: Q_ICON[q.key] ?? 'quiz', onClick: () => setPdfTool(editor, 'text', undefined, q) })))}>
           <Ic d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5v.01M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z" />
           {labels && store.pending && store.pending.key !== 'media' && <span className="pdf-tb-l">{store.pending.label}</span>}
           <span className="pdf-tb-caret" aria-hidden="true">▾</span>

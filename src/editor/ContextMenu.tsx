@@ -6,10 +6,11 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useMenuKeys } from '../components/menuKeys';
 import { Swatches } from './Highlight';
 import { ColorSwatches } from './TextColor';
+import { UiIcon } from '../components/UiIcon';
 
 // Right-click menu in the task editor. Right-clicking a word selects it first.
 
-type Item = { label: string; hint?: string; run: () => void; show?: boolean; danger?: boolean } | 'sep';
+type Item = { label: string; icon?: string; hint?: string; run: () => void; show?: boolean; danger?: boolean } | 'sep';
 
 function selectWordAt(editor: Editor, pos: number) {
   const $p = editor.state.doc.resolve(pos);
@@ -40,7 +41,7 @@ export function EditorContextMenu({
   extra = [],
   linkLabel = 'Link to another task',
 }: {
-  extra?: { label: string; hint?: string; run: () => void; show?: boolean; danger?: boolean }[];
+  extra?: { label: string; icon?: string; hint?: string; run: () => void; show?: boolean; danger?: boolean }[];
   linkLabel?: string;
   editor: Editor;
   host: HTMLElement | null;
@@ -153,33 +154,71 @@ export function EditorContextMenu({
     setAt(null);
     f();
   };
+  // A whole object (a question, a picture, a table) can be copied in place or moved past its neighbours.
+  const objectPos = isObject ? from : -1;
+  const duplicate = () => {
+    const node = editor.state.doc.nodeAt(objectPos);
+    if (node) editor.chain().focus().insertContentAt(objectPos + node.nodeSize, node.toJSON()).run();
+  };
+  const move = (dir: -1 | 1) => {
+    const { state, view } = editor;
+    const node = state.doc.nodeAt(objectPos);
+    if (!node) return;
+    const $p = state.doc.resolve(objectPos);
+    const index = $p.index();
+    const parent = $p.parent;
+    if (dir < 0 && index === 0) return;
+    if (dir > 0 && index >= parent.childCount - 1) return;
+    const other = parent.child(index + dir);
+    const tr = state.tr.delete(objectPos, objectPos + node.nodeSize);
+    const at = dir < 0 ? objectPos - other.nodeSize : objectPos + other.nodeSize;
+    tr.insert(at, node);
+    view.dispatch(tr.scrollIntoView());
+    try { editor.commands.setNodeSelection(at); } catch { /* the cursor stays where it is */ }
+  };
+  const $obj = isObject ? editor.state.doc.resolve(objectPos) : null;
+  const canUp = !!$obj && $obj.index() > 0;
+  const canDown = !!$obj && $obj.index() < $obj.parent.childCount - 1;
+  const pastePlain = async () => {
+    editor.view.focus();
+    try {
+      const t = await navigator.clipboard.readText();
+      editor.chain().focus().insertContent(t.split(/\r?\n/).flatMap((line, n): { type: string; text?: string }[] => [...(n ? [{ type: 'hardBreak' }] : []), ...(line ? [{ type: 'text', text: line }] : [])])).run();
+    } catch {
+      void tell(`Your browser blocked pasting from this menu. Press ${keyLabel('Mod+Shift+V')} to paste without formatting.`);
+    }
+  };
   const items: Item[] = [
-    { label: 'Cut', hint: keyLabel('Mod+X'), run: run(cut), show: anything },
-    { label: 'Copy', hint: keyLabel('Mod+C'), run: run(copy), show: anything },
-    { label: 'Paste', hint: keyLabel('Mod+V'), run: run(paste) },
-    { label: 'Delete', run: run(() => editor.chain().focus().deleteSelection().run()), show: anything, danger: isObject },
-    { label: 'Select all', hint: keyLabel('Mod+A'), run: run(() => editor.chain().focus().selectAll().run()) },
+    { label: 'Cut', icon: 'cut', hint: keyLabel('Mod+X'), run: run(cut), show: anything },
+    { label: 'Copy', icon: 'copyall', hint: keyLabel('Mod+C'), run: run(copy), show: anything },
+    { label: 'Paste', icon: 'paste', hint: keyLabel('Mod+V'), run: run(paste) },
+    { label: 'Paste without formatting', icon: 'plainPaste', hint: keyLabel('Mod+Shift+V'), run: run(pastePlain), show: !isObject },
+    { label: 'Duplicate', icon: 'duplicate', run: run(duplicate), show: isObject },
+    { label: 'Move up', icon: 'prev', run: run(() => move(-1)), show: isObject && canUp },
+    { label: 'Move down', icon: 'next', run: run(() => move(1)), show: isObject && canDown },
+    { label: 'Delete', icon: 'trash', run: run(() => editor.chain().focus().deleteSelection().run()), show: anything, danger: isObject },
+    { label: 'Select all', icon: 'selectAll', hint: keyLabel('Mod+A'), run: run(() => editor.chain().focus().selectAll().run()) },
     'sep',
-    { label: 'Bold', run: run(() => editor.chain().focus().toggleBold().run()), show: has },
-    { label: 'Italic', run: run(() => editor.chain().focus().toggleItalic().run()), show: has },
-    { label: 'Underline', run: run(() => editor.chain().focus().toggleUnderline().run()), show: has },
-    { label: 'Strikethrough', run: run(() => editor.chain().focus().toggleStrike().run()), show: has },
+    { label: 'Bold', icon: 'bold', hint: keyLabel('Mod+B'), run: run(() => editor.chain().focus().toggleBold().run()), show: has },
+    { label: 'Italic', icon: 'italic', hint: keyLabel('Mod+I'), run: run(() => editor.chain().focus().toggleItalic().run()), show: has },
+    { label: 'Underline', icon: 'underline', hint: keyLabel('Mod+U'), run: run(() => editor.chain().focus().toggleUnderline().run()), show: has },
+    { label: 'Strikethrough', icon: 'strike', run: run(() => editor.chain().focus().toggleStrike().run()), show: has },
     'sep',
-    { label: editor.isActive('definition') ? 'Edit definition' : 'Add a definition', hint: short, run: run(onDefinition), show: has || editor.isActive('definition') },
-    { label: editor.isActive('lessonLink') || editor.isActive('link') ? 'Change link' : linkLabel, run: run(onLink), show: has || editor.isActive('lessonLink') || editor.isActive('link') },
-    { label: 'Add to the class notebook', hint: short, run: run(() => actions.notebook?.(text, editor.state.doc.textBetween(editor.state.selection.$from.start(), editor.state.selection.$from.end(), ' '))), show: has && !!actions.notebook },
-    { label: 'Save to my question bank', hint: 'with its answers', run: run(() => actions.bank?.()), show: anything && !!actions.bank },
-    { label: 'Add IPA after this', run: run(() => (editor.chain().focus().setTextSelection(to).run(), actions.ipa())), show: has },
-    { label: 'Mark word stress', run: run(() => actions.stress(text)), show: has && !/\s/.test(text) },
+    { label: editor.isActive('definition') ? 'Edit definition' : 'Add a definition', icon: 'definition', hint: short, run: run(onDefinition), show: has || editor.isActive('definition') },
+    { label: editor.isActive('lessonLink') || editor.isActive('link') ? 'Change link' : linkLabel, icon: 'link', run: run(onLink), show: has || editor.isActive('lessonLink') || editor.isActive('link') },
+    { label: 'Add to the class notebook', icon: 'notebook', hint: short, run: run(() => actions.notebook?.(text, editor.state.doc.textBetween(editor.state.selection.$from.start(), editor.state.selection.$from.end(), ' '))), show: has && !!actions.notebook },
+    { label: 'Save to my question bank', icon: 'bank', hint: 'with its answers', run: run(() => actions.bank?.()), show: anything && !!actions.bank },
+    { label: 'Add IPA after this', icon: 'ipa', run: run(() => (editor.chain().focus().setTextSelection(to).run(), actions.ipa())), show: has },
+    { label: 'Mark word stress', icon: 'stress', run: run(() => actions.stress(text)), show: has && !/\s/.test(text) },
     'sep',
-    { label: 'Make it a gap', hint: 'answer: ' + short, run: run(() => actions.gap?.(text)), show: has && !!actions.gap },
-    { label: 'Make it a drag-and-drop gap', run: run(() => actions.drop?.(text)), show: has && !!actions.drop },
-    { label: 'Make it multiple choice', run: run(() => actions.choice?.(text)), show: has && !!actions.choice },
+    { label: 'Make it a gap', icon: 'gap', hint: 'answer: ' + short, run: run(() => actions.gap?.(text)), show: has && !!actions.gap },
+    { label: 'Make it a drag-and-drop gap', icon: 'dragGap', run: run(() => actions.drop?.(text)), show: has && !!actions.drop },
+    { label: 'Make it multiple choice', icon: 'choice', run: run(() => actions.choice?.(text)), show: has && !!actions.choice },
     'sep',
     ...extra.map((x) => ({ ...x, run: run(x.run) })),
     'sep',
-    { label: 'Remove definition', run: run(() => editor.chain().focus().extendMarkRange('definition').unsetMark('definition').run()), show: editor.isActive('definition'), danger: true },
-    { label: 'Remove link', run: run(() => editor.chain().focus().extendMarkRange('lessonLink').unsetMark('lessonLink').run()), show: editor.isActive('lessonLink'), danger: true },
+    { label: 'Remove definition', icon: 'trash', run: run(() => editor.chain().focus().extendMarkRange('definition').unsetMark('definition').run()), show: editor.isActive('definition'), danger: true },
+    { label: 'Remove link', icon: 'unlink', run: run(() => { const c = editor.chain().focus(); (editor.isActive('lessonLink') ? c.extendMarkRange('lessonLink').unsetMark('lessonLink') : c.extendMarkRange('link').unsetMark('link')).run(); }), show: editor.isActive('lessonLink') || editor.isActive('link'), danger: true },
   ];
   // Drop separators that end up at the start, the end, or next to each other.
   const visible = items.filter((i) => i === 'sep' || i.show !== false);
@@ -210,7 +249,8 @@ export function EditorContextMenu({
           <span key={k} className="ctx-sep" role="separator" />
         ) : (
           <button key={k} type="button" role="menuitem" className={'ctx-item' + (i.danger ? ' danger' : '')} onClick={i.run}>
-            <span>{i.label}</span>
+            <span className="ctx-ic">{i.icon ? <UiIcon name={i.icon} size={15} /> : null}</span>
+            <span className="ctx-l">{i.label}</span>
             {i.hint && <span className="ctx-hint">{i.hint}</span>}
           </button>
         ),

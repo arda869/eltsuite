@@ -104,7 +104,7 @@ export function FolderPane({ f, uid, me }: { f: DriveFolder; uid: string; me: { 
         </div>
         {canAdd && (
           <span className="ma-add">
-            <button type="button" className="btn primary" aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget, NEW.flatMap((n, i): MenuItem[] => [...(i === LESSON_TYPES.length ? (['sep'] as MenuItem[]) : []), { label: n.label, hint: n.hint, icon: '', onClick: () => void make(n) }]))}>
+            <button type="button" className="btn primary" aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget, NEW.flatMap((n, i): MenuItem[] => [...(i === LESSON_TYPES.length ? (['sep'] as MenuItem[]) : []), { label: n.label, hint: n.hint, icon: n.kind === 'lesson' ? (n.ltype === 'homework' ? 'home' : n.ltype === 'exam' ? 'timer' : n.ltype === 'practice' ? 'pen' : 'classes') : n.kind === 'doc' ? 'discuss' : n.kind === 'flash' ? 'pick' : 'notebook', onClick: () => void make(n) }]))}>
               + New
             </button>
           </span>

@@ -1,4 +1,5 @@
 import { BUILD, NewerGuard, OlderCopyBanner } from '../collab/guard';
+import { pageScroller } from '../lib/pageScroll';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { EditorContent, useEditor } from '@tiptap/react';
 import Document from '@tiptap/extension-document';
@@ -79,10 +80,11 @@ function Inner({ d, canEdit, canComment, me, session }: { d: SharedDoc; canEdit:
       const box = document.querySelector<HTMLElement>('.pdff-page');
       if (box && n !== z) {
         const fx = (box.scrollLeft + box.clientWidth / 2) / Math.max(1, box.scrollWidth);
-        const y = window.scrollY + window.innerHeight / 2;
+        const sc = pageScroller(box);
+        const y = sc.scrollTop + sc.clientHeight / 2;
         requestAnimationFrame(() => {
           box.scrollLeft = fx * box.scrollWidth - box.clientWidth / 2;
-          window.scrollTo({ top: y * (n / z) - window.innerHeight / 2 });
+          sc.scrollTo({ top: y * (n / z) - sc.clientHeight / 2 });
         });
       }
       return n;

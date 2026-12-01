@@ -362,7 +362,7 @@
 .rh-app-shell .rh-discover-home .rh-section-heading h2 { font-size: 21px; }
 /* Recently opened: one quiet row you can scroll, not a wall of cards. */
 .rh-recent h2 { margin: 0 0 10px; font: 600 17px/1.2 var(--serif); color: var(--rh-ink, var(--ink)); }
-.rh-recent-strip { display: flex; gap: 10px; overflow-x: auto; padding: 2px 2px 8px; scroll-snap-type: x proximity; scrollbar-width: thin; }
+.rh-recent-strip { display: flex; gap: 10px; overflow-x: auto; padding: 2px 2px 8px; scroll-snap-type: x proximity; }
 .rh-recent-item { flex: 0 0 auto; display: flex; align-items: center; gap: 11px; width: 270px; padding: 8px 12px 8px 8px; border: 1px solid var(--rh-border, var(--hair)); border-radius: 12px; background: var(--paper, #fff); color: inherit; text-align: left; cursor: pointer; scroll-snap-align: start; transition: border-color .12s, box-shadow .12s; }
 .rh-recent-item:hover { border-color: #b5b897; box-shadow: 0 10px 22px -20px #3b3a24; }
 .rh-recent-item:focus-visible { outline: 2px solid var(--rh-olive, var(--accent)); outline-offset: 2px; }

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { scrollPageTo } from '../../lib/pageScroll';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { TopBar } from '../../components/TopBar';
 import { UiIcon } from '../../components/UiIcon';
@@ -66,7 +67,7 @@ export default function Colleagues() {
   const main = useRef<HTMLElement>(null);
   useEffect(() => {
     main.current?.scrollTo?.({ top: 0 });
-    if (narrow) window.scrollTo({ top: 0 });
+    if (narrow) scrollPageTo(0);
   }, [sel, inviting]); // eslint-disable-line react-hooks/exhaustive-deps
   // "/" goes to the search, as in Files and Messages.
   useEffect(() => {

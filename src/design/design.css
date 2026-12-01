@@ -419,7 +419,7 @@
 .dz-tile-wrap:hover .dz-fav, .dz-fav:focus-visible, .dz-fav.on { opacity: 1; }
 .dz-fav.on { color: #d9a23a; }
 .dz-grid.three { grid-template-columns: repeat(3, 1fr); }
-.dz-chips.scroll { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; scrollbar-width: thin; }
+.dz-chips.scroll { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; }
 .dz-chips.scroll button { flex: 0 0 auto; }
 .dz-sub { display: block; margin: 8px 6px 4px; font: 600 12px var(--sans); color: var(--dz-muted); }
 
@@ -446,7 +446,7 @@
 
 /* The Designer's front page: classroom templates to start from, in one row. */
 .dz-row { margin: 4px 0 18px; min-height: 236px; }
-.dz-row-scroll { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(176px, 1fr); gap: 14px; overflow-x: auto; padding: 2px 2px 10px; scroll-snap-type: x proximity; scrollbar-width: thin; }
+.dz-row-scroll { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(176px, 1fr); gap: 14px; overflow-x: auto; padding: 2px 2px 10px; scroll-snap-type: x proximity; }
 .dz-row-card { scroll-snap-align: start; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 0; border: 0; background: none; text-align: left; color: var(--ink); cursor: pointer; font: inherit; min-width: 0; }
 .dz-row-card:disabled { opacity: .6; cursor: default; }
 .dz-row-f { width: 100%; height: 168px; display: grid; place-items: center; margin-bottom: 8px; border-radius: 16px; background: color-mix(in srgb, var(--app, #6d5bd0) 7%, var(--surface, #f4f4f3)); box-shadow: inset 0 0 0 1px var(--hair); overflow: hidden; transition: box-shadow .15s, transform .15s; }

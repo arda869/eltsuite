@@ -22,7 +22,7 @@
 .dz-symbol-browse-toggle{display:inline-flex;align-items:center;gap:3px;max-width:100%;overflow-wrap:anywhere}
 .dz-symbol-browse-toggle span{font-size:14px;line-height:0}
 .dz-symbol-hint{margin:0;color:var(--dz-muted,#77717a);font:12px/1.4 var(--sans,Arial,sans-serif)}
-.dz-symbol-results{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;min-width:0;max-height:340px;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;padding:2px 3px 3px 1px;scrollbar-width:thin}
+.dz-symbol-results{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;min-width:0;max-height:340px;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;padding:2px 3px 3px 1px;}
 .dz-symbol-tile{position:relative;min-width:0;border:1px solid var(--dz-line,#d8d4da);border-radius:12px;background:var(--dz-panel,#fff);box-shadow:0 1px 4px #0000000a;transition:border-color .16s,box-shadow .16s,transform .16s}
 .dz-symbol-tile:hover{border-color:var(--symbol-accent);box-shadow:0 4px 13px #00000018;transform:translateY(-1px)}
 .dz-symbol-tile:has(.is-selected){border-color:var(--dz,#8c6ca7);box-shadow:0 0 0 2px color-mix(in srgb,var(--dz,#8c6ca7) 20%,transparent)}

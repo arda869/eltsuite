@@ -904,24 +904,24 @@ export function DesignFile({ d, canEdit, toolSlot }: { d: SharedDoc; canEdit: bo
       ...(one?.t === 'image' && one.img ? [{ label: 'Crop', icon: 'edit', onClick: () => setCropOf(one.id) } as MenuItem] : []),
       ...(one?.t === 'image' ? [{ label: one.img ? 'Change the picture…' : 'Add a picture…', icon: 'picture', onClick: () => ((frameFor.current = one.id), frameIn.current?.click()) } as MenuItem] : []),
       ...(person ? [{ label: 'Add a speech bubble', icon: 'discuss', onClick: () => speak(one) } as MenuItem, { label: 'Add a thought bubble', icon: 'message', onClick: () => speak(one, 'thought') } as MenuItem] : []),
-      ...(one && (one.t === 'art' || one.char) ? [{ label: one.ground ? 'Let it float' : 'Stand it on the ground', icon: one.ground ? 'check' : '', hint: 'sized by how far away it is', onClick: () => patch({ [one.id]: { ground: !one.ground, fit: false } }) } as MenuItem] : []),
+      ...(one && (one.t === 'art' || one.char) ? [{ label: one.ground ? 'Let it float' : 'Stand it on the ground', icon: one.ground ? 'check' : 'ground', hint: 'sized by how far away it is', onClick: () => patch({ [one.id]: { ground: !one.ground, fit: false } }) } as MenuItem] : []),
       { label: 'Cut', icon: 'cut', hint: 'Ctrl+X', disabled:!list.some(x=>!x.locked), onClick: () => {const movable=list.filter(x=>!x.locked);copy(movable);remove(movable.map(x=>x.id));} },
       { label: 'Copy', icon: 'copyall', hint: 'Ctrl+C', onClick: () => copy(list) },
       paste,
-      { label: 'Duplicate', icon: 'copyall', hint: 'Ctrl+D', onClick: duplicate },
+      { label: 'Duplicate', icon: 'duplicate', hint: 'Ctrl+D', onClick: duplicate },
       ...(list.length > 1 && !list.every((e) => e.group && e.group === list[0].group) ? [{ label: 'Group', icon: 'groups', hint: 'Ctrl+G', onClick: group } as MenuItem] : []),
-      ...(list.some((e) => e.group) ? [{ label: 'Ungroup', icon: '', hint: 'Ctrl+Shift+G', onClick: ungroup } as MenuItem] : []),
+      ...(list.some((e) => e.group) ? [{ label: 'Ungroup', icon: 'ungroup', hint: 'Ctrl+Shift+G', onClick: ungroup } as MenuItem] : []),
       'sep',
-      { label: 'Bring to front', icon: 'next', hint: 'Ctrl+]', onClick: () => zIndex('top') },
+      { label: 'Bring to front', icon: 'layerUp', hint: 'Ctrl+]', onClick: () => zIndex('top') },
       { label: 'Bring forward', icon: 'next', hint: ']', onClick: () => zIndex('up') },
       { label: 'Send backward', icon: 'prev', hint: '[', onClick: () => zIndex('down') },
-      { label: 'Send to back', icon: 'prev', hint: 'Ctrl+[', onClick: () => zIndex('bottom') },
+      { label: 'Send to back', icon: 'layerDown', hint: 'Ctrl+[', onClick: () => zIndex('bottom') },
       'sep',
       { label: list.every((e) => e.locked) ? 'Unlock' : 'Lock in place', icon: list.every((e) => e.locked) ? 'unlock' : 'lock', onClick: () => all((e) => ({ locked: !list.every((x) => x.locked) || undefined, ...(e.locked ? {} : {}) })) },
-      { label: 'Hide', icon: '', onClick: () => all(() => ({ hidden: true })) },
-      { label: 'Only learner A sees it', icon: list.every((e) => e.ver === 'A') ? 'check' : '', onClick: () => all(() => ({ ver: 'A' })) },
-      { label: 'Only learner B sees it', icon: list.every((e) => e.ver === 'B') ? 'check' : '', onClick: () => all(() => ({ ver: 'B' })) },
-      ...(list.some((e) => e.ver) ? [{ label: 'Both learners see it', icon: '', onClick: () => all(() => ({ ver: undefined })) } as MenuItem] : []),
+      { label: 'Hide', icon: 'hide', onClick: () => all(() => ({ hidden: true })) },
+      { label: 'Only learner A sees it', icon: list.every((e) => e.ver === 'A') ? 'check' : 'learnerA', onClick: () => all(() => ({ ver: 'A' })) },
+      { label: 'Only learner B sees it', icon: list.every((e) => e.ver === 'B') ? 'check' : 'learnerB', onClick: () => all(() => ({ ver: 'B' })) },
+      ...(list.some((e) => e.ver) ? [{ label: 'Both learners see it', icon: 'bothSides', onClick: () => all(() => ({ ver: undefined })) } as MenuItem] : []),
       'sep',
       { label: 'Delete', icon: 'trash', hint: 'Delete', danger: true, onClick: () => remove(list.filter((e) => !e.locked).map((e) => e.id)) },
     ]);
@@ -1272,7 +1272,7 @@ export function DesignFile({ d, canEdit, toolSlot }: { d: SharedDoc; canEdit: bo
               <button type="button" className="dz-zb" onClick={() => setZoom((v) => Math.max(0.08, v / 1.25))} aria-label="Zoom out" data-tip="Zoom out (Ctrl −)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 12h12" /></svg></button>
               <input type="range" className="dz-zr" min={0} max={100} step={1} value={Math.round((Math.log(z / 0.08) / Math.log(5 / 0.08)) * 100)} onChange={(e) => setZoom(+(0.08 * Math.pow(5 / 0.08, +e.target.value / 100)).toFixed(3))} aria-label="Zoom" aria-valuetext={`${Math.round(z * 100)}%`} style={{ ['--zp' as string]: `${(Math.log(z / 0.08) / Math.log(5 / 0.08)) * 100}%` }} />
               <button type="button" className="dz-zb" onClick={() => setZoom((v) => Math.min(5, v * 1.25))} aria-label="Zoom in" data-tip="Zoom in (Ctrl +)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 12h12M12 6v12" /></svg></button>
-              <button type="button" className="dz-zpct" onClick={(e) => openMenuAt(e.currentTarget, [{ label: 'Fit the page', hint: 'Ctrl+0', onClick: fit }, 'sep', ...[0.5, 1, 1.5, 2].map((v) => ({ label: `${v * 100}%`, onClick: () => setZoom(v) }))])} aria-label={`Zoom: ${Math.round(z * 100)}%. Choose a size`}>{Math.round(z * 100)}%</button>
+              <button type="button" className="dz-zpct" onClick={(e) => openMenuAt(e.currentTarget, [{ label: 'Fit the page', icon: 'fitPage', hint: 'Ctrl+0', onClick: fit }, 'sep', ...[0.5, 1, 1.5, 2].map((v) => ({ label: `${v * 100}%`, onClick: () => setZoom(v) }))])} aria-label={`Zoom: ${Math.round(z * 100)}%. Choose a size`}>{Math.round(z * 100)}%</button>
               <span className="dz-zsep" aria-hidden="true" />
               <button type="button" className="dz-zb dz-zfit" onClick={fit} aria-label="Fit the page" data-tip="Fit the page (Ctrl 0)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9M15 4h3.5A1.5 1.5 0 0 1 20 5.5V9M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15M9 20H5.5A1.5 1.5 0 0 1 4 18.5V15" /></svg></button>
             </div>
@@ -1344,7 +1344,7 @@ export function DesignFile({ d, canEdit, toolSlot }: { d: SharedDoc; canEdit: bo
               <button type="button" onClick={() => patch({ [one.id]: { locked: !one.locked } })} data-tip={one.locked ? 'Unlock' : 'Lock in place'} aria-label={one.locked ? 'Unlock' : 'Lock'}>
                 <UiIcon name={one.locked ? 'unlock' : 'lock'} size={15} />
               </button>
-              <button type="button" onClick={(e) => openMenu(e, [{ label: 'Bring forward', icon: 'next', hint: ']', onClick: () => zIndex('up') }, { label: 'Bring to front', icon: 'next', hint: 'Ctrl+]', onClick: () => zIndex('top') }, { label: 'Send backward', icon: 'prev', hint: '[', onClick: () => zIndex('down') }, { label: 'Send to back', icon: 'prev', hint: 'Ctrl+[', onClick: () => zIndex('bottom') }])} data-tip="Order" aria-label="Order">
+              <button type="button" onClick={(e) => openMenu(e, [{ label: 'Bring forward', icon: 'next', hint: ']', onClick: () => zIndex('up') }, { label: 'Bring to front', icon: 'layerUp', hint: 'Ctrl+]', onClick: () => zIndex('top') }, { label: 'Send backward', icon: 'prev', hint: '[', onClick: () => zIndex('down') }, { label: 'Send to back', icon: 'layerDown', hint: 'Ctrl+[', onClick: () => zIndex('bottom') }])} data-tip="Order" aria-label="Order">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"><path d="M12 3 3 8l9 5 9-5zM3 13l9 5 9-5" /></svg>
               </button>
               <button type="button" className="danger" onClick={() => remove([one.id])} data-tip="Delete (Delete)" aria-label="Delete">

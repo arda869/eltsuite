@@ -1,3 +1,4 @@
+import { scrollPageTo } from '../lib/pageScroll';
 import { ShortcutSettings } from '../components/ShortcutSettings';
 import { setStartHidden, STEPS, useStart } from '../start/steps';
 import { TeacherPassword } from '../components/TeacherPassword';
@@ -182,7 +183,7 @@ export function SettingsPage() {
     const t = h ? document.getElementById(h)?.getAttribute('data-title') : null;
     return t ? groupOf(t) : 'you';
   });
-  const setGroup = (g: string) => { setGroupState(g); setSearch(''); window.history.replaceState(null, '', '#set-group-' + g); window.scrollTo({ top: 0 }); };
+  const setGroup = (g: string) => { setGroupState(g); setSearch(''); window.history.replaceState(null, '', '#set-group-' + g); scrollPageTo(0); };
   // A link to one part (#set-keyboard-shortcuts) opens its group and goes to it.
   useEffect(() => {
     const go = () => {

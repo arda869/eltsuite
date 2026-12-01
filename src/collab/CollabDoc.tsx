@@ -1131,18 +1131,18 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
             ipa: () => editor.chain().focus().insertContent([{ type: 'text', text: ' ' }, newIpa('RP')]).run(),
           }}
           extra={[
-            ...(teacher && eff === 'edit' ? [{ label: 'Edit block as SuiteScript', run: editBlockAsSuiteScript }] : []),
-            ...(teacher ? [{ label: 'Copy as SuiteScript', hint: keyLabel(keyFor('copy-suite-script')), run: () => {
+            ...(teacher && eff === 'edit' ? [{ label: 'Edit block as SuiteScript', icon: 'script', run: editBlockAsSuiteScript }] : []),
+            ...(teacher ? [{ label: 'Copy as SuiteScript', icon: 'copyall', hint: keyLabel(keyFor('copy-suite-script')), run: () => {
               const nodes = editor.state.selection.empty ? editor.getJSON().content ?? [] : editor.state.selection.content().content.toJSON() as JSONContent[];
               void suiteScriptCopyNodes(nodes, me.uid, mediaSpace || classId).then(ready => navigator.clipboard.writeText(toSuiteScript(ready, SUITE_TYPES))).then(() => void tell('SuiteScript copied as plain text.'), error => void tell(error instanceof Error ? error.message : 'Your browser could not copy SuiteScript.'));
             } }] : []),
-            { label: 'Comment', hint: 'on the selection', run: startComment, show: !!quote && canComment },
-            { label: 'Turn into Heading 1', run: () => editor.chain().focus().setHeading({ level: 1 }).run(), show: !editor.isActive('heading', { level: 1 }) },
-            { label: 'Turn into Heading 2', run: () => editor.chain().focus().setHeading({ level: 2 }).run(), show: !editor.isActive('heading', { level: 2 }) },
-            { label: 'Turn into text', run: () => editor.chain().focus().setParagraph().run(), show: editor.isActive('heading') },
-            { label: 'Bulleted list', run: () => editor.chain().focus().toggleBulletList().run() },
-            { label: 'Checklist', run: () => editor.chain().focus().toggleTaskList().run() },
-            { label: 'Insert…', hint: '/', run: () => setGallery(true) },
+            { label: 'Comment', icon: 'discuss', hint: 'on the selection', run: startComment, show: !!quote && canComment },
+            { label: 'Turn into Heading 1', icon: 'textSize', run: () => editor.chain().focus().setHeading({ level: 1 }).run(), show: !editor.isActive('heading', { level: 1 }) },
+            { label: 'Turn into Heading 2', icon: 'textSize', run: () => editor.chain().focus().setHeading({ level: 2 }).run(), show: !editor.isActive('heading', { level: 2 }) },
+            { label: 'Turn into text', icon: 'alignLeft', run: () => editor.chain().focus().setParagraph().run(), show: editor.isActive('heading') },
+            { label: 'Bulleted list', icon: 'task', run: () => editor.chain().focus().toggleBulletList().run() },
+            { label: 'Checklist', icon: 'check', run: () => editor.chain().focus().toggleTaskList().run() },
+            { label: 'Insert…', icon: 'plus', hint: '/', run: () => setGallery(true) },
           ]}
         />
       )}
