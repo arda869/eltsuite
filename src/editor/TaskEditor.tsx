@@ -550,7 +550,7 @@ function toolbarKeys(e: React.KeyboardEvent<HTMLDivElement>, editor: Editor) {
   }
 }
 
-export function TaskEditor({ content, onChange, places = [], classmates = [], classId = '', lessonId = '', taskContext = '', taskTitle = '', onNotebook, onBank, onPickBank, placeholder, handles = true, compact = false, textOnly = false, enterHint, label = 'Task', initialDesignId = '', designerReturnTo = '', onDesignHandoffDone, suiteScriptEnabled = false, suiteScriptAudience = 'private', suiteScriptLearnerSeat = 0, suiteScriptPreviewAudience = 'learner', onSchemaReady }: { label?: string; enterHint?: 'send' | 'enter' | 'done'; textOnly?: boolean; compact?: boolean; handles?: boolean; placeholder?: string; content: JSONContent; onChange: (c: JSONContent) => void; places?: LinkPlace[]; classmates?: { id: string; name: string }[]; classId?: string; lessonId?: string; taskContext?: string; taskTitle?: string; onNotebook?: (word: string, sentence: string) => void; onBank?: (nodes: JSONContent[]) => void; onPickBank?: (insert: (nodes: JSONContent[]) => void) => void; initialDesignId?: string; designerReturnTo?: string; onDesignHandoffDone?: () => void; suiteScriptEnabled?: boolean; suiteScriptAudience?: 'private' | 'resourceHub'; suiteScriptLearnerSeat?: number; suiteScriptPreviewAudience?: 'learner' | 'teacher'; onSchemaReady?: (validate: (doc: JSONContent) => void) => void }) {
+export function TaskEditor({ content, onChange, places = [], classmates = [], classId = '', lessonId = '', taskContext = '', taskTitle = '', onNotebook, onBank, onPickBank, placeholder, handles = true, compact = false, textOnly = false, enterHint, label = 'Task', initialDesignId = '', designerReturnTo = '', onDesignHandoffDone, suiteScriptEnabled = false, suiteScriptAudience = 'private', suiteScriptLearnerSeat = 0, suiteScriptPreviewAudience = 'learner', onSchemaReady, onSuiteScriptTask }: { label?: string; enterHint?: 'send' | 'enter' | 'done'; textOnly?: boolean; compact?: boolean; handles?: boolean; placeholder?: string; content: JSONContent; onChange: (c: JSONContent) => void; places?: LinkPlace[]; classmates?: { id: string; name: string }[]; classId?: string; lessonId?: string; taskContext?: string; taskTitle?: string; onNotebook?: (word: string, sentence: string) => void; onBank?: (nodes: JSONContent[]) => void; onPickBank?: (insert: (nodes: JSONContent[]) => void) => void; initialDesignId?: string; designerReturnTo?: string; onDesignHandoffDone?: () => void; suiteScriptEnabled?: boolean; suiteScriptAudience?: 'private' | 'resourceHub'; suiteScriptLearnerSeat?: number; suiteScriptPreviewAudience?: 'learner' | 'teacher'; onSchemaReady?: (validate: (doc: JSONContent) => void) => void; /** Open the whole task (title, type, who sees it, both instructions) as SuiteScript. */ onSuiteScriptTask?: () => void }) {
   const [sourceMode, setSourceMode] = useState(false);
   const teacherRef = useRef(false);
   teacherRef.current = useAuth().profile?.role === 'teacher';
@@ -870,7 +870,7 @@ export function TaskEditor({ content, onChange, places = [], classmates = [], cl
 
   return (
     <EditorClassContext.Provider value={classCtx}>
-    <div className={'task-editor' + (handles ? ' with-handles' : '')}>
+    <div className={'task-editor' + (handles ? ' with-handles' : '') + (sourceMode ? ' is-source' : '')}>
       <div ref={tbRef} style={sourceMode ? { display: 'none' } : undefined} className={'toolbar' + (compact ? ' tb-compact' + (toolsOpen ? ' open' : '') : '')} role="toolbar" aria-label="Formatting" aria-orientation="horizontal" onKeyDown={(e) => toolbarKeys(e, editor)} onClickCapture={(e) => toolbarClick(e)} onFocus={(e) => toolbarFocus(e)}>
         {(() => {
           const tools: [string, React.ReactNode][] = [
@@ -1085,7 +1085,8 @@ export function TaskEditor({ content, onChange, places = [], classmates = [], cl
           onDefinition={() => setDefOpen(true)}
           onLink={() => setLinkOpen(true)}
           extra={teacherRef.current ? [
-            ...(suiteScriptEnabled && !classId.startsWith('chat:') ? [{ label: 'Edit as SuiteScript', run: () => { setDefOpen(false); setLinkOpen(false); setSourceMode(true); } }] : []),
+            ...(suiteScriptEnabled && onSuiteScriptTask ? [{ label: 'Edit whole task as SuiteScript', run: () => { setDefOpen(false); setLinkOpen(false); onSuiteScriptTask(); } }] : []),
+            ...(suiteScriptEnabled && !classId.startsWith('chat:') ? [{ label: onSuiteScriptTask ? 'Edit this text as SuiteScript' : 'Edit as SuiteScript', run: () => { setDefOpen(false); setLinkOpen(false); setSourceMode(true); } }] : []),
             { label: 'Copy as SuiteScript', hint: keyLabel(keyFor('copy-suite-script')), run: () => void copySuiteScript() },
             { label: 'Copy SuiteScript AI instructions', run: () => void copySuiteScript(true) },
           ] : []}
@@ -1143,6 +1144,7 @@ export function TaskEditor({ content, onChange, places = [], classmates = [], cl
         }}
         applyContent={(prepared) => { editor.commands.setContent({ type: 'doc', content: prepared }, true); }}
         onClose={() => { setSourceMode(false); window.requestAnimationFrame(() => editor.commands.focus()); }}
+        onWholeTask={onSuiteScriptTask ? () => { setSourceMode(false); onSuiteScriptTask(); } : undefined}
       />}
     </div>
     </EditorClassContext.Provider>

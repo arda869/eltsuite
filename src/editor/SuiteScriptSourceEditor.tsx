@@ -78,6 +78,8 @@ export type SuiteScriptSourceEditorProps = {
   /** Apply an already validated document to the original field. May reject on an external edit. */
   applyContent: (content: JSONContent[]) => void | Promise<void>;
   onClose: () => void;
+  /** Where the field belongs to a task: switch to the whole task (title, type, who sees it, both instructions). */
+  onWholeTask?: () => void;
   className?: string;
   title?: string;
   textOnly?: boolean;
@@ -249,7 +251,21 @@ function highlighted(text: string): string {
   }).join('\n') + '\n';
 }
 
-export function SuiteScriptSourceEditor({ editor, labels, commands, loadSource, prepareContent, applyContent, onClose, className = '', title = 'SuiteScript', textOnly = false, referenceDestination, chooseDynamic }: SuiteScriptSourceEditorProps) {
+// Toolbar symbols, drawn to match the rest of ELT Suite rather than borrowed characters.
+const TI: Record<string, string> = {
+  undo: 'M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11',
+  paste: 'M9 4.5H6.5A1.5 1.5 0 0 0 5 6v13.5A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V6a1.5 1.5 0 0 0-1.5-1.5H15M9 3h6v3H9z',
+  copy: 'M9 9h10a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 19 21H9a1.5 1.5 0 0 1-1.5-1.5v-9A1.5 1.5 0 0 1 9 9zM16.5 9V5A1.5 1.5 0 0 0 15 3.5H5A1.5 1.5 0 0 0 3.5 5v9A1.5 1.5 0 0 0 5 15.5h2.5',
+  format: 'M4 6h16M8 10h12M8 14h12M4 18h16',
+  spell: 'M4 17 8 7l4 10M5.5 13.5h5M14 14.5l2.5 2.5L21 11',
+  help: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.1-2.4 3.6M12 17h.01',
+  find: 'M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.3 15.3 20 20',
+  close: 'M6 6l12 12M18 6 6 18',
+  task: 'M5 4.5h14A1.5 1.5 0 0 1 20.5 6v12a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 18V6A1.5 1.5 0 0 1 5 4.5zM7 9h6M7 12.5h10M7 16h8',
+};
+const Ti = ({ k }: { k: string }) => <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={TI[k]} /></svg>;
+
+export function SuiteScriptSourceEditor({ editor, labels, commands, loadSource, prepareContent, applyContent, onClose, onWholeTask, className = '', title = 'SuiteScript', textOnly = false, referenceDestination, chooseDynamic }: SuiteScriptSourceEditorProps) {
   const [value, setValue] = useState(`${SUITE_SCRIPT_HEADER}\n`);
   const [loading, setLoading] = useState(true);
   const [issues, setIssues] = useState<Issue[]>([]);
@@ -598,15 +614,20 @@ export function SuiteScriptSourceEditor({ editor, labels, commands, loadSource, 
   );
   return <section className={`ss-source ${className}`} aria-label={title}>
     <header className="ss-source__toolbar" role="toolbar" aria-label="SuiteScript tools">
-      <span className="ss-source__identity">@_ <strong>{title}</strong></span>
-      <button type="button" onClick={undo} disabled={historyIndex.current <= 0} aria-label="Undo" title="Undo (Ctrl or Command Z)">↶ <span>Undo</span></button>
-      <button type="button" onClick={() => void paste()} disabled={loading || !!loadError} aria-label="Paste plain text" title="Paste plain text">⎘ <span>Paste</span></button>
-      <button type="button" onClick={() => void copy(value)} disabled={loading || !!loadError} aria-label="Copy all SuiteScript" title="Copy all SuiteScript">▧ <span>Copy all</span></button>
-      <button type="button" onClick={formatCode} disabled={loading || !!loadError} aria-label="Format SuiteScript" title="Break long commands into readable lines">≡ <span>Format</span></button>
-      <button type="button" onClick={() => setSpellcheck(on => !on)} aria-pressed={spellcheck} aria-label="Spelling" title="Spelling">A<span className="ss-source__spell-mark">✓</span></button>
-      <button type="button" onClick={() => setHelpOpen(open => !open)} aria-expanded={helpOpen} aria-label="SuiteScript help" title="SuiteScript help">?</button>
-      <button type="button" onClick={() => setFindOpen(open => !open)} aria-expanded={findOpen} aria-label="Find and replace" title="Find and replace (Ctrl or Command F)">⌕</button>
-      <button type="button" className="ss-source__close" onClick={close} aria-label="Return to rich text editor" title="Return to rich text editor">×</button>
+      <span className="ss-source__identity"><span className="ss-source__logo" aria-hidden="true">S</span><span><small>SuiteScript</small><strong>{title}</strong></span></span>
+      <span className="ss-source__group">
+        <button type="button" onClick={undo} disabled={historyIndex.current <= 0} aria-label="Undo" data-tip="Undo (Ctrl or Command Z)"><Ti k="undo" /><span>Undo</span></button>
+        <button type="button" onClick={() => void paste()} disabled={loading || !!loadError} aria-label="Paste plain text" data-tip="Paste plain text"><Ti k="paste" /><span>Paste</span></button>
+        <button type="button" onClick={() => void copy(value)} disabled={loading || !!loadError} aria-label="Copy all SuiteScript" data-tip="Copy all SuiteScript"><Ti k="copy" /><span>Copy all</span></button>
+        <button type="button" onClick={formatCode} disabled={loading || !!loadError} aria-label="Format SuiteScript" data-tip="Break long commands into readable lines"><Ti k="format" /><span>Format</span></button>
+      </span>
+      <span className="ss-source__group">
+        <button type="button" onClick={() => setSpellcheck(on => !on)} aria-pressed={spellcheck} aria-label="Spelling" data-tip="Spelling"><Ti k="spell" /></button>
+        <button type="button" onClick={() => setFindOpen(open => !open)} aria-expanded={findOpen} aria-label="Find and replace" data-tip="Find and replace (Ctrl or Command F)"><Ti k="find" /></button>
+        <button type="button" onClick={() => setHelpOpen(open => !open)} aria-expanded={helpOpen} aria-label="SuiteScript help" data-tip="SuiteScript help"><Ti k="help" /></button>
+      </span>
+      {onWholeTask && <button type="button" className="ss-source__whole" onClick={onWholeTask} data-tip="Title, activity type, who sees it, screen and paper instructions, and the task"><Ti k="task" /><span>Whole task</span></button>}
+      <button type="button" className="ss-source__close" onClick={close} aria-label="Return to rich text editor" data-tip="Back to the rich text editor"><Ti k="close" /></button>
     </header>
     {findOpen && <div className="ss-source__find" role="search"><input type="search" aria-label="Find" placeholder="Find" value={findText} onChange={event => setFindText(event.target.value)} /><button type="button" onClick={() => findNext(true)} aria-label="Previous match">↑</button><button type="button" onClick={() => findNext()} aria-label="Next match">↓</button><input className="ss-source__replace" aria-label="Replace with" placeholder="Replace with" value={replaceText} onChange={event => setReplaceText(event.target.value)} /><button type="button" onClick={replaceCurrent}>Replace</button><button type="button" onClick={replaceAll}>All</button><button type="button" onClick={() => setFindOpen(false)} aria-label="Close find">×</button></div>}
     {helpOpen && <div className="ss-source__help"><strong>Write naturally. Add power with @.</strong><p>Type @ to add a command. Use Tab and Shift+Tab between placeholders. A valid edit updates the real lesson preview. Keep answers teacher-only.</p><button type="button" onClick={() => void copy(aiInstructions(commands, textOnly))}>{textOnly ? 'Copy AI instructions for this field' : `Copy AI instructions for all ${starterCatalog.length} Add items`}</button></div>}

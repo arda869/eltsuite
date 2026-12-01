@@ -133,3 +133,53 @@
 .ss-source__confirm button:last-child { border-color: #955d3e; background: #955d3e; color: #fff; }
 @media (max-width: 760px) { .ss-source__workspace { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 650px) { .ss-source__toolbar button span:not(.ss-source__spell-mark) { display: none; } .ss-source__toolbar { padding-inline: 4px; } .ss-source__find input { flex-basis: 40%; } }
+
+/* ---- Monday wishes: a calmer, sharper SuiteScript editor that fills the space it's given ---- */
+.ss-source {
+  --ss-bg: #171c22; --ss-panel: #1e252d; --ss-line: #2c3640; --ss-text: #e3e9ec; --ss-dim: #8fa1ae;
+  --ss-accent: #d08a5f; --ss-accent-soft: #d08a5f26;
+  border: 1px solid #2a333c; border-top: 1px solid #2a333c; border-radius: 14px; background: var(--ss-bg);
+  box-shadow: 0 1px 0 #ffffff0d inset, 0 18px 40px -24px #0f141acc;
+  min-height: clamp(380px, calc(100vh - 320px), 920px);
+}
+.ss-source::before { content: ''; position: absolute; inset: 0 0 auto; height: 2px; background: linear-gradient(90deg, var(--ss-accent), #e0b07a 55%, #7fb2a8); z-index: 3; }
+.ss-source__toolbar { gap: 8px; min-height: 52px; padding: 8px 10px 8px 12px; border-bottom: 1px solid var(--ss-line); background: linear-gradient(180deg, #222a33, var(--ss-panel)); }
+.ss-source__identity { display: flex; align-items: center; gap: 10px; min-width: 0; margin-right: auto; }
+.ss-source__logo { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: linear-gradient(135deg, var(--ss-accent), #b5653f); color: #fff; font: 800 14px/1 var(--serif, Georgia, serif); box-shadow: 0 2px 8px #0005; }
+.ss-source__identity > span:last-child { display: flex; flex-direction: column; min-width: 0; }
+.ss-source__identity small { color: var(--ss-dim); font: 700 10px/1.2 var(--sans, Karla, Arial, sans-serif); letter-spacing: .08em; text-transform: uppercase; }
+.ss-source__identity strong { overflow: hidden; color: var(--ss-text); font: 600 14px/1.25 var(--sans, Karla, Arial, sans-serif); text-overflow: ellipsis; white-space: nowrap; }
+.ss-source__group { display: inline-flex; align-items: center; gap: 2px; padding: 3px; border: 1px solid var(--ss-line); border-radius: 10px; background: #161b21; }
+.ss-source__toolbar button { height: 30px; min-width: 30px; padding: 0 9px; border: 0; border-radius: 7px; color: #c6d2d9; font: 600 12px var(--sans, Karla, Arial, sans-serif); }
+.ss-source__toolbar button:hover, .ss-source__toolbar button:focus-visible { border: 0; background: #2c3742; color: #fff; outline: none; box-shadow: 0 0 0 1px #d08a5f80 inset; }
+.ss-source__toolbar button[aria-pressed="true"], .ss-source__toolbar button[aria-expanded="true"] { background: var(--ss-accent-soft); color: #f3c9ae; }
+.ss-source__toolbar .ss-source__whole { height: 36px; padding: 0 12px; border: 1px solid #d08a5f66; border-radius: 10px; background: var(--ss-accent-soft); color: #f6d4bf; }
+.ss-source__toolbar .ss-source__whole:hover { background: #d08a5f40; }
+.ss-source__toolbar .ss-source__close { width: 36px; height: 36px; margin-left: 0; border: 1px solid var(--ss-line); border-radius: 10px; font-size: 0; }
+.ss-source__toolbar .ss-source__close:hover { background: #7a3e3c; color: #fff; }
+.ss-source__codebox { background: var(--ss-bg); }
+.ss-source__gutter { flex-basis: 52px; border-right: 1px solid #252e37; color: #5d7181; font-size: 12.5px; }
+.ss-source__current { background: #212a33; border-left-color: var(--ss-accent); }
+.ss-source__highlight, .ss-source__textarea { padding: 14px 20px 60px; font-size: 13px; }
+.ss-source__highlight .ss-command { color: #eba57c; }
+.ss-source__highlight .ss-string { color: #b9dcb4; }
+.ss-source__highlight .ss-key { color: #93c9d0; }
+.ss-source__highlight .ss-number { color: #e1c08a; }
+.ss-source__status { gap: 12px; height: 32px; min-height: 32px; padding: 0 12px; border-top: 1px solid var(--ss-line); background: var(--ss-panel); font: 600 11px var(--sans, Karla, Arial, sans-serif); }
+.ss-source__status > span:first-child { padding: 3px 10px; border-radius: 99px; background: #ffffff0d; }
+.ss-source__status .is-ready { color: #a9d3b3; background: #3f8a5c26 !important; }
+.ss-source__status .is-error { color: #f3b3aa; background: #a84f4a2e !important; }
+.ss-source__status .is-busy { color: #e8c891; }
+.ss-source__preview { background: #faf8f4; }
+.ss-source__suggestions { border-color: #3a4652; border-radius: 12px; background: #1f262e; }
+.ss-source__find { gap: 6px; padding: 8px 10px; border-bottom: 1px solid var(--ss-line); background: #1b2229; }
+.ss-source__find input { height: 32px; border: 1px solid #3a4652; border-radius: 8px; background: #11161b; color: var(--ss-text); }
+.ss-source__find button { height: 32px; border-radius: 8px; border-color: #3a4652; background: #26303a; }
+/* Fill the space: in a task the editor takes the whole task area; in an instruction it has room to work. */
+.task-editor.is-source { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.task-editor.is-source > .ss-source { flex: 1; }
+.frame-body:has(> .task-editor.is-source), .frame-body:has(.task-editor.is-source) { display: flex; flex-direction: column; flex: 1; min-height: 0; padding: 12px; }
+.frame-head .ss-source { min-height: clamp(320px, 50vh, 560px); margin: 8px 0; }
+.sss-inline .sss-dialog { min-height: clamp(420px, calc(100vh - 240px), 1000px); }
+@media (max-width: 760px) { .ss-source__identity small { display: none; } .ss-source__group { padding: 2px; } }
+@media (max-width: 650px) { .ss-source__toolbar .ss-source__whole span { display: none; } }

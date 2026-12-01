@@ -45,3 +45,11 @@
 .sss-actions > div { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
 .sss-action-error { max-width: 360px; color: #a84942; font-size: 11px; line-height: 1.3; }
 @media (max-width: 760px) { .sss-overlay { padding: 0; } .sss-overlay .sss-dialog { width: 100%; height: 100dvh; border-radius: 0; } .sss-inline { padding: 6px; } .sss-actions { align-items: flex-start; flex-direction: column; } .sss-scope-row { align-items: flex-start; flex-direction: column; } }
+/* Monday wishes: the whole-task editor shares the refreshed SuiteScript look. */
+.sss-workbench .sss-tab { gap: 7px; height: 32px; margin-right: auto; padding: 0 12px; border-radius: 9px; background: #d08a5f26; color: #f6d4bf; font: 700 12.5px var(--sans, Karla, Arial, sans-serif); }
+.sss-workbench .ss-source__toolbar .ss-source__close, .sss-workbench .ss-source__toolbar .sss-scope-switch { margin-left: 0; }
+.sss-inline { padding: 0; background: transparent; }
+.sss-inline .sss-dialog { border: 0; border-radius: 14px; box-shadow: none; background: transparent; }
+.sss-inline .sss-workbench { border-radius: 14px 14px 0 0; border-top: 0; }
+.sss-inline .sss-actions { border: 1px solid var(--hair); border-top: 0; border-radius: 0 0 14px 14px; background: var(--card, #fffdfa); }
+.sss-inline .sss-actions > p { display: block; color: var(--muted); font: 500 12px var(--sans, Karla, Arial, sans-serif); }

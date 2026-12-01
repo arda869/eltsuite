@@ -40,7 +40,7 @@ const instructionNodes = (nodes: JSONContent[]): JSONContent[] => {
     : node);
 };
 
-export function InstrEditor({ doc, text, classId: givenClass, lessonId: givenLesson, onChange, placeholder = 'Instruction, for example: Complete the sentences.', suiteScriptEnabled = false, suiteScriptAudience = 'private', suiteScriptLearnerSeat = 0, suiteScriptPreviewAudience = 'learner' }: { doc?: JSONContent | null; text: string; classId?:string; lessonId?:string; onChange: (doc: JSONContent | null, text: string) => void; placeholder?: string; suiteScriptEnabled?: boolean; suiteScriptAudience?: 'private' | 'resourceHub'; suiteScriptLearnerSeat?: number; suiteScriptPreviewAudience?: 'learner' | 'teacher' }) {
+export function InstrEditor({ doc, text, classId: givenClass, lessonId: givenLesson, onChange, placeholder = 'Instruction, for example: Complete the sentences.', suiteScriptEnabled = false, suiteScriptAudience = 'private', suiteScriptLearnerSeat = 0, suiteScriptPreviewAudience = 'learner', onSuiteScriptTask }: { onSuiteScriptTask?: () => void; doc?: JSONContent | null; text: string; classId?:string; lessonId?:string; onChange: (doc: JSONContent | null, text: string) => void; placeholder?: string; suiteScriptEnabled?: boolean; suiteScriptAudience?: 'private' | 'resourceHub'; suiteScriptLearnerSeat?: number; suiteScriptPreviewAudience?: 'learner' | 'teacher' }) {
   const ctx=useEditorClass();
   const [sourceMode, setSourceMode] = useState(false);
   const teacherRef = useRef(false);
@@ -137,7 +137,8 @@ export function InstrEditor({ doc, text, classId: givenClass, lessonId: givenLes
       { label: 'Paste', onClick: () => { void navigator.clipboard.readText().then(value => { field.focus(); document.execCommand('insertText', false, value); }).catch(() => void tell('Use your normal Paste shortcut here.')); } },
       { label: 'Select all', onClick: () => editor.chain().focus().selectAll().run() },
       'sep',
-      { label: 'Edit as SuiteScript', onClick: () => { setDefOpen(false); setSourceMode(true); } },
+      ...(onSuiteScriptTask ? [{ label: 'Edit whole task as SuiteScript', onClick: () => { setDefOpen(false); onSuiteScriptTask(); } }] : []),
+      { label: onSuiteScriptTask ? 'Edit this instruction as SuiteScript' : 'Edit as SuiteScript', onClick: () => { setDefOpen(false); setSourceMode(true); } },
     ]);
   };
   return (
@@ -192,6 +193,7 @@ export function InstrEditor({ doc, text, classId: givenClass, lessonId: givenLes
         }}
         applyContent={(prepared) => { editor.commands.setContent({ type: 'doc', content: prepared }, true); }}
         onClose={() => { setSourceMode(false); window.requestAnimationFrame(() => editor.commands.focus()); }}
+        onWholeTask={onSuiteScriptTask ? () => { setSourceMode(false); onSuiteScriptTask(); } : undefined}
       />}
     </div></EditorClassContext.Provider>
   );
