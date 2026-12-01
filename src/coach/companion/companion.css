@@ -291,3 +291,29 @@
 .cp-shell .cp-rail { padding-left: 12px; }
 .jw.with-rail:not(.focus) .jw-body { justify-items: stretch; padding-left: clamp(16px, 2.5vw, 32px); padding-right: clamp(16px, 2.5vw, 32px); }
 .jw.with-rail:not(.focus) .jw-page { width: 100%; }
+
+/* Monday wishes: the Companion fills the window. The header stays put, the menu and the page each
+   scroll on their own (so a long list of lessons always scrolls), and a conversation takes all the
+   height there is, with the box to write in at the bottom. */
+html:root .development-shell.cp-shell { height: calc(100dvh - var(--suite-dock-space, 0px)); display: flex; flex-direction: column; overflow: hidden; }
+html:root .cp-shell > .topbar { flex: none; }
+html:root .cp-shell .cp { flex: 1; min-height: 0; height: auto; }
+html:root .cp-shell .cp-rail { position: static; height: auto; align-self: stretch; overflow-y: auto; }
+html:root .cp-shell .cp-main { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
+html:root .cp-shell .cp-main:has(> .cp-talk) { overflow: hidden; display: flex; flex-direction: column; padding-bottom: 18px; }
+html:root .cp-shell .cp-talk { flex: 1; min-height: 0; height: auto; max-width: 1180px; width: 100%; }
+html:root .cp-shell .cp-chat { display: flex; min-height: 0; }
+html:root .cp-shell .cp-chat .coach-chat { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+html:root .cp-shell .cp-chat :is(.coach-chat-header, .coach-chat-bottom) { flex-shrink: 0; }
+html:root .cp-shell .cp-chat .coach-chat-thread { flex: 1; min-height: 0; height: auto; overflow-y: auto; scrollbar-gutter: stable; }
+html:root .cp-shell .cp-chat .coach-chat-onboarding { flex: 1; min-height: 0; overflow-y: auto; }
+html:root .cp-shell .cp-chat .coach-chat-message { max-width: min(78%, 72ch); }
+@media (max-width: 760px) {
+  html:root .development-shell.cp-shell { height: auto; overflow: visible; display: block; }
+  html:root .cp-shell .cp-main { overflow: visible; }
+  html:root .cp-shell .cp-main:has(> .cp-talk) { height: calc(100dvh - var(--suite-header-height) - 60px - var(--suite-dock-space, 0px)); }
+}
+/* Bring a lesson: the lessons in two columns on a wide screen, the search staying in view. */
+html:root .cp-shell .cl-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 8px; }
+html:root .cp-shell .cl-lesson { min-height: 60px; }
+html:root .cp-shell .jh-search { position: sticky; top: -28px; z-index: 2; box-shadow: 0 8px 14px -12px rgba(38, 36, 32, .25); }
