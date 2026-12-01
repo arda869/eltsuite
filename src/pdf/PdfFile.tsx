@@ -25,7 +25,7 @@ import { keyLabel } from '../lib/keys';
 import { PDF_NODES, ToolButtons, ToolOptions, pdfStore, setPdfTool, toolHint, usePdfTool, TOOLS } from './PdfNodes';
 import type { Editor } from '@tiptap/core';
 import { filePdfInfo, type PageSize } from './pdfData';
-import { PdfThumb, getPdf } from './PdfStack';
+import { PdfThumb, getPdf, setPdfSpread } from './PdfStack';
 import { pageHasText, readScannedPages, stopOcr, useOcr } from './ocr';
 import { findHits, forgetTexts, markHits, pageTexts, type Hit } from './pdfSearch';
 import { changePages, pagesToNewFile, parsePages, type PageOp } from './pageTools';
@@ -42,7 +42,7 @@ const NODES = [...DOC_NODES.slice(1), PdfDocument, ...PDF_NODES, MediaBlock];
 
 export function PdfFile({ d, canEdit, canComment = canEdit, me }: { d: SharedDoc; canEdit: boolean; canComment?: boolean; me: { uid: string; name: string } }) {
   const session = useCollabSession(d.docKey, me.uid);
-  if (!session) return <div className="dp-msg">Opening the PDF…</div>;
+  if (!session) return <PdfSkeleton />;
   return <Inner d={d} canEdit={canEdit} canComment={canComment} me={me} session={session} />;
 }
 
@@ -56,6 +56,13 @@ function Inner({ d, canEdit, canComment, me, session }: { d: SharedDoc; canEdit:
   const [missing, setMissing] = useState(false);
   const [defOpen, setDefOpen] = useState(false);
   const [showKey, setShowKey] = useState(true);
+  // One page under another, or two side by side for reading. Writing on the pages is in the one-page view.
+  const [spread, setSpread] = useState(() => { try { return localStorage.getItem('pdf.view') === 'two'; } catch { return false; } });
+  useEffect(() => {
+    setPdfSpread(spread);
+    try { localStorage.setItem('pdf.view', spread ? 'two' : 'one'); } catch { /* the view still changes */ }
+    return () => setPdfSpread(false);
+  }, [spread]);
   const [exporting, setExporting] = useState<'' | 'download' | 'print'>('');
   // Scanned pages (no text of their own) and reading them with OCR.
   const [scanned, setScanned] = useState<number[] | null>(null);
@@ -118,7 +125,12 @@ function Inner({ d, canEdit, canComment, me, session }: { d: SharedDoc; canEdit:
     },
     [session],
   );
-  useEffect(() => editor?.setEditable(canEdit), [editor, canEdit]);
+  // The two-page view is for reading: writing on the pages comes back in the one-page view.
+  useEffect(() => {
+    if (!editor || editor.isDestroyed) return;
+    editor.setEditable(canEdit && !spread);
+    if (spread) setPdfTool(editor, 'select');
+  }, [editor, canEdit, spread]);
   // Drawing together: everyone but the owner draws in their own colour to begin with.
   useEffect(() => {
     if (editor && d.owner !== me.uid) pdfStore(editor).ink = colorOf(me.uid);
@@ -240,7 +252,8 @@ function Inner({ d, canEdit, canComment, me, session }: { d: SharedDoc; canEdit:
     mo.observe(root, { childList: true, subtree: true });
     return () => { mo.disconnect(); cancelAnimationFrame(raf); };
   }, [findOpen, query, hits, hitAt]);
-  if (!editor) return <div className="dp-msg">Opening the PDF…</div>;
+  if (!editor) return <PdfSkeleton />;
+  // The two-page view is for reading: tools come back in the one-page view.
   const inBox = editor.isActive('pdfBox');
   const block = editor.state.doc.firstChild;
   const pages = ((block?.attrs.pages as PageSize[]) ?? []) as PageSize[];
@@ -347,7 +360,7 @@ function Inner({ d, canEdit, canComment, me, session }: { d: SharedDoc; canEdit:
     </span>
   );
   return (
-    <div className="pdff">
+    <div className={'pdff' + (spread ? ' spread' : '')}>
       <div className="pdff-bar" role="toolbar" aria-label="PDF tools">
         {canEdit && <ToolButtons editor={editor} options={false} />}
         {canEdit && <Context editor={editor} inBox={inBox} fmt={fmt} />}
@@ -443,7 +456,7 @@ function Inner({ d, canEdit, canComment, me, session }: { d: SharedDoc; canEdit:
           )}
         </div>
       )}
-      {!ready && <span className="hint pdff-wait">Opening the pages…</span>}
+      {!ready && <span className="pdff-wait" role="status"><span className="pdff-spin" aria-hidden="true" />Opening the pages…</span>}
       {missing && !pages.length && (
         <div className="dp-msg" role="alert">
           We couldn’t find the pages of this PDF. Its upload may not have finished. Upload the PDF again to My Files.
@@ -521,6 +534,18 @@ function Inner({ d, canEdit, canComment, me, session }: { d: SharedDoc; canEdit:
             {B(<Svg d="m9 6 6 6-6 6" />, false, () => goPage(cur + 1), 'Next page', cur >= pages.length - 1)}
           </span>
         )}
+        {pages.length > 1 && (
+          <span className="pdff-view" role="radiogroup" aria-label="Pages on screen">
+            <button type="button" role="radio" aria-checked={!spread} className={!spread ? 'on' : ''} onClick={() => setSpread(false)} data-tip="One page under another. Write on the pages here.">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" aria-hidden="true"><rect x="7" y="3.5" width="10" height="17" rx="1.5" /></svg>
+              <span>One page</span>
+            </button>
+            <button type="button" role="radio" aria-checked={spread} className={spread ? 'on' : ''} onClick={() => setSpread(true)} data-tip="Two pages side by side, for reading">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" aria-hidden="true"><rect x="2.5" y="4.5" width="8.5" height="15" rx="1.3" /><rect x="13" y="4.5" width="8.5" height="15" rx="1.3" /></svg>
+              <span>Two pages</span>
+            </button>
+          </span>
+        )}
         <span className="pdff-zoom" role="group" aria-label="Zoom">
           {B(<Svg d="M6 12h12" />, false, () => setZoom((z) => Math.max(0.5, +(z - 0.1).toFixed(2))), 'Smaller', zoom <= 0.5)}
           <button type="button" className="ne-btn pdff-zv" onClick={() => setZoom(() => 1)} data-tip={zoom === 1 ? 'The pages fit the width' : 'Fit the width again'}>
@@ -572,3 +597,15 @@ function Hint({ editor }: { editor: Editor }) {
 }
 
 // Print the pages as they are, with the notes on them: canvases become pictures first.
+
+// While the PDF opens: the toolbar and the first pages as quiet shapes, so the page doesn't jump when
+// they arrive.
+function PdfSkeleton() {
+  return (
+    <div className="pdff pdff-skel" role="status" aria-label="Opening the PDF…">
+      <div className="pdff-bar"><span className="sk w1" /><span className="sk w2" /><span className="pdff-grow" /><span className="sk w3" /></div>
+      <span className="pdff-wait"><span className="pdff-spin" aria-hidden="true" />Opening the PDF…</span>
+      <div className="pdff-skel-pages"><span className="sk-page" /><span className="sk-page" /></div>
+    </div>
+  );
+}

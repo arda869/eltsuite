@@ -9217,3 +9217,38 @@ body .dp .cd-main.has-nav.has-nav .dn { padding-left: max(12px, calc(var(--page-
 .hm3 .hm-make-it b { font-size: 12.5px; line-height: 1.2; }
 @media (max-width: 960px) { .hm-grid2, .hm3 .hm-hero { grid-template-columns: 1fr; } }
 @media (max-width: 420px) { .hm3 .hm-make { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+/* PDF: two pages side by side. Each page is its own sheet; the gaps match PdfStack's sums (2% of the
+   width between columns and between rows), so highlights, drawings and boxes stay on their page. */
+.pdf-stack.spread { background: transparent; box-shadow: none; overflow: visible; border-radius: 0; }
+.pdf-stack.spread .pdf-pages { container-type: inline-size; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 2%; row-gap: 2cqw; align-items: start; }
+.pdf-stack.spread :is(.pdf-pagewrap, .pdf-wait) { border-top: 0 !important; background: #fff; border-radius: 3px; overflow: hidden; box-shadow: 0 0 0 1px var(--hair), 0 10px 30px -18px rgba(40, 30, 20, .35); }
+.pdf-stack.spread .pdf-box { transform: scale(var(--pdf-col, .49)); transform-origin: 0 0; }
+
+/* PDF (Monday wishes): the toolbar sits right under the header and stays exactly there while the
+   pages scroll, with no gap above it. */
+.dp.k-pdf .dp-main { padding-top: 0; }
+html:root .dp.k-pdf .pdff-bar { position: sticky; top: var(--suite-header-height); margin: 0; border-radius: 0 0 14px 14px; z-index: 12; }
+@media (max-width: 700px) { html:root .dp.k-pdf .pdff-bar { top: var(--suite-header-height); margin: 0 -12px; border-radius: 0; } }
+.pdff.spread { max-width: min(1480px, 100%); }
+.pdff.spread .pdff-bar .pdf-tool-seg { opacity: .38; pointer-events: none; }
+.pdff-view { display: inline-flex; gap: 2px; padding: 2px; margin-right: 4px; border-radius: 10px; background: var(--surface); }
+.pdff-view button { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border: 0; border-radius: 8px; background: none; color: var(--muted); font: 600 12.5px var(--sans); cursor: pointer; }
+.pdff-view button:hover { color: var(--ink); }
+.pdff-view button.on { background: var(--paper); color: var(--ink); box-shadow: 0 1px 3px rgba(38, 36, 32, .14); }
+.pdff-view button:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 1px; }
+@media (max-width: 700px) { .pdff-view span { display: none; } }
+
+/* While a PDF opens: quiet shapes where the toolbar and pages will be, and a small status. */
+.pdff-wait { align-self: center; display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px 6px 10px; border-radius: 999px; background: var(--paper); box-shadow: 0 0 0 1px var(--hair); font: 600 12.5px var(--sans); color: var(--muted); text-align: left; }
+.pdff-spin { width: 14px; height: 14px; flex: none; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--dp, var(--accent)) 25%, transparent); border-top-color: var(--dp, var(--accent)); animation: pdf-spin .8s linear infinite; }
+@keyframes pdf-spin { to { transform: rotate(360deg); } }
+@keyframes pdf-sk { from { background-position: 100% 0; } to { background-position: 0 0; } }
+.pdff-skel .pdff-bar { min-height: 52px; align-items: center; gap: 10px; }
+.pdff-skel .sk { display: inline-block; height: 28px; border-radius: 8px; background: linear-gradient(90deg, var(--surface) 25%, color-mix(in srgb, var(--surface) 45%, var(--paper)) 37%, var(--surface) 63%); background-size: 400% 100%; animation: pdf-sk 1.4s ease infinite; }
+.pdff-skel .sk.w1 { width: 220px; } .pdff-skel .sk.w2 { width: 140px; } .pdff-skel .sk.w3 { width: 180px; }
+.pdff-skel-pages { display: flex; flex-direction: column; align-items: center; gap: 18px; }
+.sk-page { position: relative; overflow: hidden; width: min(100%, 860px); aspect-ratio: 1 / 1.414; border-radius: 6px; background: #fff; box-shadow: 0 0 0 1px var(--hair), 0 10px 30px -18px rgba(40, 30, 20, .35); }
+.sk-page::after, .pdf-stack .pdf-wait::after { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(38, 36, 32, .06) 50%, transparent 70%); background-size: 250% 100%; animation: pdf-sk 1.4s ease infinite; }
+.pdf-stack .pdf-wait { position: relative; overflow: hidden; background: #fff; }
+@media (prefers-reduced-motion: reduce) { .pdff-spin, .pdff-skel .sk, .sk-page::after, .pdf-stack .pdf-wait::after { animation: none; } }
