@@ -1,10 +1,10 @@
 import type { JSONContent } from '@tiptap/react';
 
-export const ACTIVITY_KINDS = ['board', 'bingo', 'dominoes', 'memory', 'strips', 'cue', 'survey', 'findSomeone', 'ranking', 'opinion', 'spot', 'taboo', 'speaking'] as const;
+export const ACTIVITY_KINDS = ['board', 'bingo', 'dominoes', 'memory', 'strips', 'cue', 'survey', 'findSomeone', 'ranking', 'opinion', 'spot', 'taboo', 'speaking', 'guessChart'] as const;
 export type ActivityKind = typeof ACTIVITY_KINDS[number];
 export const ACTIVITY_LABELS: Record<ActivityKind, string> = {
   board: 'Board game', bingo: 'Bingo', dominoes: 'Dominoes', memory: 'Pelmanism', strips: 'Strip story', cue: 'Cue cards',
-  survey: 'Survey', findSomeone: 'Find someone who', ranking: 'Ranking', opinion: 'Opinion line', spot: 'Spot the difference', taboo: 'Taboo cards', speaking: 'Timer',
+  survey: 'Survey', findSomeone: 'Find someone who', ranking: 'Ranking', opinion: 'Opinion line', spot: 'Spot the difference', taboo: 'Taboo cards', speaking: 'Timer', guessChart: 'Guess my answers',
 };
 export type ActivityPicture = { src: string; alt: string; fit?: 'cover' | 'contain'; position?: string; bw?: string }; // bw: a black-and-white version for black-and-white prints
 export type ActivityItem = {
@@ -69,6 +69,7 @@ export function validateActivity(c: ActivityConfig): ActivityIssue[] {
     if (c.settings.layout === 'diamond' && c.items.length !== 9) issue('layout', 'Diamond 9 needs exactly nine items.');
   }
   if (c.kind === 'findSomeone' && (c.items.length < 6 || c.items.length > 16)) issue('items', 'Use between 6 and 16 prompts.');
+  if (c.kind === 'guessChart' && (c.items.length < 4 || c.items.length > 12)) issue('items', 'Use between 4 and 12 things to write.');
   if (['cue', 'taboo', 'survey', 'opinion'].includes(c.kind) && !c.items.length) issue('items', 'Add at least one item.');
   if (c.kind === 'taboo') c.items.forEach((i, n) => { if ((i.taboo?.length ?? 0) > 5) issue(`items.${n}.taboo`, 'Use up to five taboo words.'); });
   if (c.kind === 'survey') c.items.forEach((i, n) => { if ((i.options?.length ?? 0) < 2 || i.options?.some(x=>!x.trim()) || new Set(i.options?.map(x=>x.trim())).size!==i.options?.length) issue(`items.${n}.options`, `Add at least two different answers to question ${n + 1}, without blank lines.`); });
@@ -320,4 +321,24 @@ export function boardArt(count: number, style?: string): string {
     }
   }
   return `<svg class="board-art board-art-ladders" viewBox="0 0 ${cols} ${rows}" preserveAspectRatio="none" aria-hidden="true">${snakes}${ladders}</svg>`;
+}
+
+// Guess my answers: each learner writes short answers in numbered shapes round a chart, then swaps charts
+// with a partner, who guesses what each answer is about and asks "Why did you write…?".
+export const CHART_SHAPES = ['circle', 'triangle', 'square'] as const;
+export const chartShape = (n: number) => CHART_SHAPES[n % CHART_SHAPES.length];
+/** "In circle 1, write the name of a food you're trying to cut down on." */
+export const chartInstruction = (n: number, prompt: string) => `In ${chartShape(n)} ${n + 1}, write ${prompt.replace(/^\s*(write\s+)?/i, '').replace(/[.]\s*$/, '')}.`;
+/** Where each shape sits on a "Guess my answers" chart (in a 1000 × 640 chart), round a starburst. */
+export function chartSpots(count: number) {
+  return Array.from({ length: count }, (_, n) => {
+    const t = -Math.PI / 2 + (n / count) * Math.PI * 2;
+    return { x: 500 + Math.cos(t) * 360, y: 320 + Math.sin(t) * 230, shape: chartShape(n) };
+  });
+}
+/** The starburst in the middle of the chart, as an SVG path in the same 1000 × 640 box. */
+export function chartBurst(points = 11) {
+  const out: string[] = [];
+  for (let i = 0; i < points * 2; i++) { const t = -Math.PI / 2 + (i / (points * 2)) * Math.PI * 2, r = i % 2 ? 78 : 118; out.push(`${(500 + Math.cos(t) * r * 1.25).toFixed(1)},${(320 + Math.sin(t) * r).toFixed(1)}`); }
+  return `M${out.join('L')}Z`;
 }

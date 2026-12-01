@@ -37,9 +37,10 @@ const defaults: Record<ActivityKind, string> = {
   ranking: 'Discuss the items. Agree an order with your group.', opinion: 'Choose a place on the line. Be ready to give a reason.',
   spot: 'Keep your picture hidden. Describe it to your partner and find the differences.', taboo: 'Describe the word. Do not say any of the words underneath.',
   speaking: 'Talk about the prompt. Your partner listens and asks a question.',
+  guessChart: 'Write your answers in the shapes. Then swap charts with your partner and guess what their answers are about.',
 };
 export function newCommunicativeActivity(kind: ActivityKind) {
-  const count = kind === 'spot' ? 2 : kind === 'board' ? 12 : kind === 'bingo' ? 18 : kind === 'findSomeone' ? 6 : kind === 'ranking' ? 4 : ['opinion', 'speaking', 'cue'].includes(kind) ? 1 : 3;
+  const count = kind === 'spot' ? 2 : kind === 'board' ? 12 : kind === 'bingo' ? 18 : kind === 'findSomeone' || kind === 'guessChart' ? 6 : kind === 'ranking' ? 4 : ['opinion', 'speaking', 'cue'].includes(kind) ? 1 : 3;
   // No ready-made instruction: teachers write their own. The suggestion shows as a placeholder.
   return { type: 'communicativeActivity', attrs: { id: newId(), kind, instruction: '', settings: { mode: 'class', gridSize: 4, boardStyle: 'snake', seconds: 60, scoring: true, showNames: true, showCalls: false, nameOnce: false, layout: 'list', noCorrectAnswer: ['ranking', 'opinion', 'cue', 'survey', 'findSomeone', 'speaking'].includes(kind) } }, content: Array.from({ length: count }, (_, n) => ({ type: 'pickCard', attrs: { title: kind === 'board' && n === 0 ? 'Start' : kind === 'board' && n === count - 1 ? 'Finish' : '', activityItemId: newId(), ...(kind === 'board' && (n === 0 || n === count - 1) ? { special: n === 0 ? 'start' : 'finish' } : {}) }, content: [{ type: 'paragraph' }] })) };
 }

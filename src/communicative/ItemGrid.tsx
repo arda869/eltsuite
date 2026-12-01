@@ -28,6 +28,7 @@ export function gridColumns(kind: ActivityKind): GridColumn[] {
     case 'survey': return [main('Question', 'What learners ask'), { key: 'options', label: 'Answers', width: '1.6fr', placeholder: 'Separated by ;', get: i => (i.options ?? []).join('; ') }];
     case 'findSomeone': return [main('Find someone who…', 'has been to Japan.'), text('question', 'Question', 'Have you ever been to Japan?'), text('followUp', 'Follow-up', 'When did you go?')];
     case 'ranking': return [main('Item', 'Something to rank')];
+    case 'guessChart': return [main('Write…', 'the name of a food you’re trying to cut down on')];
     case 'opinion': return [main('Statement', 'Something to agree or disagree with')];
     case 'taboo': return [main('Word', 'The word to describe'), { key: 'taboo', label: 'Taboo words', width: '1.6fr', placeholder: 'Up to five, separated by ,', get: i => (i.taboo ?? []).join(', ') }];
     default: return [];

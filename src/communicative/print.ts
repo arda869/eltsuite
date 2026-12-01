@@ -1,4 +1,4 @@
-import { ACTIVITY_LABELS, BOARD_RULE, BOARD_H, BOARD_W, FREE_BOARDS, boardSpots, bingoCards, boardArt, boardLayout, boardMoverOf, boardStyleOf, dominoTiles, plainText, shuffled, type ActivityConfig, type ActivityItem, type Participant } from './model';
+import { ACTIVITY_LABELS, BOARD_RULE, BOARD_H, BOARD_W, FREE_BOARDS, chartBurst, chartInstruction, chartSpots, boardSpots, bingoCards, boardArt, boardLayout, boardMoverOf, boardStyleOf, dominoTiles, plainText, shuffled, type ActivityConfig, type ActivityItem, type Participant } from './model';
 
 const esc = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]!);
 export type ActivityPrintPiece = { html: string; cutout: boolean; label: string };
@@ -93,6 +93,13 @@ export function printActivity(c: ActivityConfig, o: ActivityPrintOptions = {}): 
     }
     case 'opinion':
       return [piece(c.items.map(item => `<div class="pa-opinion"><p>${picture(item, o)}${esc(item.title)}</p><div class="pa-opinion-line">${Array.from({ length: 5 }, () => '<i></i>').join('')}</div><div class="pa-opinion-labels"><span>${esc(c.settings.lowLabel || 'Strongly disagree')}</span><span>${esc(c.settings.highLabel || 'Strongly agree')}</span></div><p>Because <span class="pa-answer-line"></span></p></div>`).join(''), 'Opinion line')];
+    case 'guessChart': {
+      // The instructions, then the chart: numbered shapes round a starburst with the question in it.
+      const spots = chartSpots(c.items.length);
+      const shape = (sp: { x: number; y: number; shape: string }, n: number) => sp.shape === 'circle' ? `<circle cx="${sp.x}" cy="${sp.y}" r="62"/>` : sp.shape === 'square' ? `<rect x="${sp.x - 58}" y="${sp.y - 58}" width="116" height="116"/>` : `<path d="M${sp.x} ${sp.y - 70}L${sp.x + 70} ${sp.y + 52}L${sp.x - 70} ${sp.y + 52}Z"/>`;
+      const chart = `<svg class="pa-chart" viewBox="0 0 1000 640" aria-hidden="true"><g class="pa-chart-rays">${spots.map((sp) => `<line x1="500" y1="320" x2="${sp.x}" y2="${sp.y}"/>`).join('')}</g><path class="pa-chart-burst" d="${chartBurst()}"/><text x="500" y="314" class="pa-chart-q">Why did you</text><text x="500" y="346" class="pa-chart-q">write…?</text><g class="pa-chart-shapes">${spots.map(shape).join('')}</g>${spots.map((sp, n) => `<text x="${sp.x + (sp.shape === 'triangle' ? 0 : 44)}" y="${sp.y - (sp.shape === 'triangle' ? 32 : 40)}" class="pa-chart-n">${n + 1}</text>`).join('')}</svg>`;
+      return [piece(`<ol class="pa-chart-steps">${c.items.map((item, n) => `<li>${esc(chartInstruction(n, item.title))}</li>`).join('')}</ol><p class="pa-chart-then">Swap charts with your partner. Guess what each answer is about, then ask: “Why did you write…?”</p>${chart}`, 'Guess my answers')];
+    }
     case 'spot': {
       const versions = c.settings.versions ?? [];
       // Images are measured by the existing worksheet paginator. Each labelled half is indivisible.

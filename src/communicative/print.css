@@ -278,3 +278,14 @@ table.pa-fsw td {height:var(--pa-row-height,15.5mm);}
 .pa-free-centre { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); max-width: 46%; text-align: center; font: 700 20pt/1.1 Fraunces, serif; color: #262420; }
 .pa-free-centre.bubble { padding: 4mm 6mm; border: 1.4pt solid #262420; border-radius: 50%; background: #fff; }
 .pa-free-border .pa-free-sq { border-radius: 0; }
+
+/* Guess my answers on paper (print.ts). */
+.pa-chart-steps { margin: 0 0 2mm; padding-left: 6mm; columns: 2; column-gap: 8mm; font: 9.6pt/1.45 Fraunces, serif; }
+.pa-chart-steps li { break-inside: avoid; margin-bottom: 1mm; }
+.pa-chart-then { margin: 0 0 3mm; font: italic 9.6pt Fraunces, serif; }
+.pa-chart { display: block; width: 100%; height: auto; max-height: 120mm; }
+.pa-chart-rays line { stroke: #d6d3cd; stroke-width: 10; }
+.pa-chart-burst { fill: #fff; stroke: #262420; stroke-width: 2.5; }
+.pa-chart-q { text-anchor: middle; font: 700 26px Karla, sans-serif; fill: #262420; }
+.pa-chart-shapes > * { fill: #fff; stroke: #262420; stroke-width: 2.5; }
+.pa-chart-n { text-anchor: middle; font: 800 20px Karla, sans-serif; fill: var(--accent); }

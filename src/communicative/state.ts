@@ -36,7 +36,8 @@ export type ActivityAction =
   | { type: 'answer'; itemId: string; value: string; detail?: string }
   | { type: 'opinion'; value: number; reason?: string }
   | { type: 'found'; x: number; y: number }
-  | { type: 'summary'; text: string };
+  | { type: 'summary'; text: string }
+  | { type: 'guess'; itemId: string; value: string };
 export type ActivityActor = { id: string; teacher: boolean };
 
 export function initialActivity(c: ActivityConfig, people: Participant[], random: () => number = Math.random): ActivityState {
@@ -100,6 +101,12 @@ export function transition(c: ActivityConfig, state: ActivityState, a: ActivityA
           s.hands = Object.fromEntries(s.people.map((p) => [p.id, [] as string[]]));
           rest.forEach((id, n) => s.hands![s.people[n % s.people.length].id].push(id));
         }
+      }
+      // Guess my answers: everyone gets the shapes in their own order, and the next person's chart to guess.
+      if (c.kind === 'guessChart') {
+        s.cards = Object.fromEntries(s.people.map((p) => [p.id, shuffled(c.items.map((i) => i.id), random)]));
+        s.assignments = Object.fromEntries(s.people.map((p, n) => [p.id, s.people.length > 1 ? [s.people[(n + 1) % s.people.length].id] : []]));
+        s.round = 0;
       }
       if (c.kind === 'cue' && !Object.keys(s.assignments).length) {
         const items = shuffled(c.items, random);
@@ -220,7 +227,12 @@ export function transition(c: ActivityConfig, state: ActivityState, a: ActivityA
     case 'answer': {
       running();
       const item = c.items.find(i => i.id === a.itemId);
-      if (!item || !['findSomeone', 'survey'].includes(c.kind)) throw new Error('Choose an available question.');
+      if (!item || !['findSomeone', 'survey', 'guessChart'].includes(c.kind)) throw new Error('Choose an available question.');
+      if (c.kind === 'guessChart') {
+        if (s.round !== 0) throw new Error('The charts have been swapped. Guess your partner’s answers now.');
+        s.answers[actor.id] = { ...s.answers[actor.id], [a.itemId]: String(a.value ?? '').slice(0, 80) };
+        break;
+      }
       if (c.kind === 'survey' && !item.options?.includes(a.value)) throw new Error('Choose one of the available answers.');
       if (c.kind === 'findSomeone') {
         if (!s.people.some(p => p.id === a.value) || a.value === actor.id) throw new Error('Choose a classmate.');
@@ -256,7 +268,16 @@ export function transition(c: ActivityConfig, state: ActivityState, a: ActivityA
       running();
       if(c.kind!=='speaking'||c.settings.mode!=='groups'||s.people.length!==2||s.endsAt===null||now<s.endsAt)throw new Error('Wait for this speaking turn to finish.');
       advance();s.round++;s.startedAt=now;s.endsAt=now+(c.settings.seconds??60)*1000;break;
+    case 'guess': {
+      // A guess about the partner's chart: which of the prompts this answer is about.
+      running();
+      if (c.kind !== 'guessChart' || s.round !== 1) throw new Error('Wait for your teacher to swap the charts.');
+      if (!itemExists(a.itemId) || (a.value && !itemExists(a.value))) throw new Error('Choose one of the prompts.');
+      s.details[actor.id] = { ...s.details[actor.id], [a.itemId]: a.value };
+      break;
+    }
     case 'swap':
+      if (c.kind === 'guessChart') { teacherOnly(); running(); s.round = 1; break; }
       // A learner can pass the Taboo card on once the turn's time is up, so groups never wait for the teacher.
       if (!actor.teacher && !(c.kind === 'taboo' && state.phase === 'running' && state.endsAt !== null && now >= state.endsAt)) teacherOnly();
       if (!['speaking', 'taboo'].includes(c.kind) || !['running', 'ended'].includes(s.phase)) throw new Error('Start the speaking turns first.');
@@ -282,6 +303,13 @@ export function stateForLearner(c: ActivityConfig, s: ActivityState, learnerId: 
   out.summaries = s.summaries?.[learnerId] ? {[learnerId]: s.summaries[learnerId]} : {};
   out.foundPoints = s.foundPoints?.[learnerId] ? {[learnerId]: s.foundPoints[learnerId]} : {};
   out.found = s.found[learnerId] ? { [learnerId]: s.found[learnerId] } : {};
+  // Guess my answers: your partner's chart (once swapped), and the guesses someone made about yours.
+  if (c.kind === 'guessChart' && s.round >= 1) {
+    const partner = s.assignments[learnerId]?.[0];
+    const guesser = Object.entries(s.assignments).find(([, ids]) => ids?.[0] === learnerId)?.[0];
+    if (partner) { if (s.cards[partner]) out.cards[partner] = s.cards[partner]; if (s.answers[partner]) out.answers[partner] = s.answers[partner]; }
+    if (guesser) { out.assignments[guesser] = s.assignments[guesser]; if (s.details[guesser]) out.details[guesser] = s.details[guesser]; }
+  }
   if (c.kind === 'survey') out.surveyResults = Object.fromEntries(c.items.filter(item => s.answers[learnerId]?.[item.id]).map(item => [item.id, surveyCounts(s, item.id)]));
   // Other learners' pins: after the teacher reveals them (default), once you've saved your own, or all the time.
   if (c.kind === 'opinion' && !opinionsShown(c, s, learnerId)) out.opinions = s.opinions[learnerId] ? { [learnerId]: s.opinions[learnerId] } : {};

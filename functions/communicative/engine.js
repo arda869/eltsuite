@@ -1,6 +1,6 @@
 // Generated from src/communicative. Run node scripts/sync-communicative-engine.mjs.
 // src/communicative/model.ts
-var ACTIVITY_KINDS = ["board", "bingo", "dominoes", "memory", "strips", "cue", "survey", "findSomeone", "ranking", "opinion", "spot", "taboo", "speaking"];
+var ACTIVITY_KINDS = ["board", "bingo", "dominoes", "memory", "strips", "cue", "survey", "findSomeone", "ranking", "opinion", "spot", "taboo", "speaking", "guessChart"];
 var ACTIVITY_LABELS = {
   board: "Board game",
   bingo: "Bingo",
@@ -14,7 +14,8 @@ var ACTIVITY_LABELS = {
   opinion: "Opinion line",
   spot: "Spot the difference",
   taboo: "Taboo cards",
-  speaking: "Timer"
+  speaking: "Timer",
+  guessChart: "Guess my answers"
 };
 var ACTIVITY_COLOURS = [
   { v: "class", label: "Class colour" },
@@ -59,6 +60,7 @@ function validateActivity(c) {
     if (c.settings.layout === "diamond" && c.items.length !== 9) issue("layout", "Diamond 9 needs exactly nine items.");
   }
   if (c.kind === "findSomeone" && (c.items.length < 6 || c.items.length > 16)) issue("items", "Use between 6 and 16 prompts.");
+  if (c.kind === "guessChart" && (c.items.length < 4 || c.items.length > 12)) issue("items", "Use between 4 and 12 things to write.");
   if (["cue", "taboo", "survey", "opinion"].includes(c.kind) && !c.items.length) issue("items", "Add at least one item.");
   if (c.kind === "taboo") c.items.forEach((i, n) => {
     if ((i.taboo?.length ?? 0) > 5) issue(`items.${n}.taboo`, "Use up to five taboo words.");
@@ -727,6 +729,11 @@ function transition(c, state, a, actor, now, random = Math.random) {
           rest.forEach((id, n) => s.hands[s.people[n % s.people.length].id].push(id));
         }
       }
+      if (c.kind === "guessChart") {
+        s.cards = Object.fromEntries(s.people.map((p) => [p.id, shuffled(c.items.map((i) => i.id), random)]));
+        s.assignments = Object.fromEntries(s.people.map((p, n) => [p.id, s.people.length > 1 ? [s.people[(n + 1) % s.people.length].id] : []]));
+        s.round = 0;
+      }
       if (c.kind === "cue" && !Object.keys(s.assignments).length) {
         const items = shuffled(c.items, random);
         s.assignments = Object.fromEntries(s.people.map((p, n) => [p.id, [items[n % items.length].id]]));
@@ -918,7 +925,12 @@ function transition(c, state, a, actor, now, random = Math.random) {
     case "answer": {
       running();
       const item = c.items.find((i) => i.id === a.itemId);
-      if (!item || !["findSomeone", "survey"].includes(c.kind)) throw new Error("Choose an available question.");
+      if (!item || !["findSomeone", "survey", "guessChart"].includes(c.kind)) throw new Error("Choose an available question.");
+      if (c.kind === "guessChart") {
+        if (s.round !== 0) throw new Error("The charts have been swapped. Guess your partner\u2019s answers now.");
+        s.answers[actor.id] = { ...s.answers[actor.id], [a.itemId]: String(a.value ?? "").slice(0, 80) };
+        break;
+      }
       if (c.kind === "survey" && !item.options?.includes(a.value)) throw new Error("Choose one of the available answers.");
       if (c.kind === "findSomeone") {
         if (!s.people.some((p) => p.id === a.value) || a.value === actor.id) throw new Error("Choose a classmate.");
@@ -975,7 +987,20 @@ function transition(c, state, a, actor, now, random = Math.random) {
       s.startedAt = now;
       s.endsAt = now + (c.settings.seconds ?? 60) * 1e3;
       break;
+    case "guess": {
+      running();
+      if (c.kind !== "guessChart" || s.round !== 1) throw new Error("Wait for your teacher to swap the charts.");
+      if (!itemExists(a.itemId) || a.value && !itemExists(a.value)) throw new Error("Choose one of the prompts.");
+      s.details[actor.id] = { ...s.details[actor.id], [a.itemId]: a.value };
+      break;
+    }
     case "swap":
+      if (c.kind === "guessChart") {
+        teacherOnly();
+        running();
+        s.round = 1;
+        break;
+      }
       if (!actor.teacher && !(c.kind === "taboo" && state.phase === "running" && state.endsAt !== null && now >= state.endsAt)) teacherOnly();
       if (!["speaking", "taboo"].includes(c.kind) || !["running", "ended"].includes(s.phase)) throw new Error("Start the speaking turns first.");
       advance();
@@ -1003,6 +1028,18 @@ function stateForLearner(c, s, learnerId) {
   out.summaries = s.summaries?.[learnerId] ? { [learnerId]: s.summaries[learnerId] } : {};
   out.foundPoints = s.foundPoints?.[learnerId] ? { [learnerId]: s.foundPoints[learnerId] } : {};
   out.found = s.found[learnerId] ? { [learnerId]: s.found[learnerId] } : {};
+  if (c.kind === "guessChart" && s.round >= 1) {
+    const partner = s.assignments[learnerId]?.[0];
+    const guesser = Object.entries(s.assignments).find(([, ids]) => ids?.[0] === learnerId)?.[0];
+    if (partner) {
+      if (s.cards[partner]) out.cards[partner] = s.cards[partner];
+      if (s.answers[partner]) out.answers[partner] = s.answers[partner];
+    }
+    if (guesser) {
+      out.assignments[guesser] = s.assignments[guesser];
+      if (s.details[guesser]) out.details[guesser] = s.details[guesser];
+    }
+  }
   if (c.kind === "survey") out.surveyResults = Object.fromEntries(c.items.filter((item) => s.answers[learnerId]?.[item.id]).map((item) => [item.id, surveyCounts(s, item.id)]));
   if (c.kind === "opinion" && !opinionsShown(c, s, learnerId)) out.opinions = s.opinions[learnerId] ? { [learnerId]: s.opinions[learnerId] } : {};
   else if (c.kind === "opinion" && c.settings.showNames === false) out.opinions = Object.fromEntries(Object.values(s.opinions).map((v, n) => [`anonymous-${n}`, v]));
