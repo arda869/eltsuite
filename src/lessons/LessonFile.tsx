@@ -320,7 +320,7 @@ export function LessonFile({ d, canEdit, headerSlot, viewSlot }: { d: SharedDoc;
               <div className="frame-head">
                 {cur.kind === 'task' && (cur.identity || canEdit) && (
                   <div className="aid-row">
-                    {cur.identity ? <IdentityMark identity={cur.identity} onClick={canEdit ? () => setIdOpen(true) : undefined} /> : <button type="button" className="aid-add" onClick={() => setIdOpen(true)}><span aria-hidden="true">+</span> Activity type</button>}
+                    {cur.identity ? <IdentityMark identity={cur.identity} onClick={canEdit ? () => setIdOpen(true) : undefined} /> : <button type="button" className="aid-add" onClick={() => setIdOpen(true)}><span className="aid-add-ic" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg></span> Add an activity type</button>}
                   </div>
                 )}
                 <div className="lf-head">

@@ -129,7 +129,7 @@ export function HubLessonEditor({ draft, editable, active, setActive, patch, pat
         ) : (
           <div className="aid-row">
             {frameSection.identity ? <IdentityMark identity={frameSection.identity} onClick={editable ? () => onIdentity(frameSection.id) : undefined} /> : editable && (
-              <button type="button" className="aid-add" onClick={() => onIdentity(frameSection.id)}><span aria-hidden="true">+</span> Activity type</button>
+              <button type="button" className="aid-add" onClick={() => onIdentity(frameSection.id)}><span className="aid-add-ic" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg></span> Add an activity type</button>
             )}
             {frameSection.versionLabel && <span className="rhl-version">{frameSection.versionLabel}</span>}
           </div>

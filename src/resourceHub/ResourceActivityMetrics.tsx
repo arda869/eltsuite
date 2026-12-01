@@ -3,6 +3,8 @@ import { collection, getDocs, type Timestamp } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { HUB_ACTIVITIES, HUB_COLLECTIONS } from './catalog';
 import type { HubResourceEdition } from './hubEditorData';
+import { openMenuAt } from '../components/ContextMenu';
+import { UiIcon } from '../components/UiIcon';
 import './resource-activity-metrics.css';
 
 // Resource Hub insights, for super admins: what teachers open, print, copy, save, teach live and
@@ -44,6 +46,20 @@ function sumDays(m: Metric, from: string): Counts {
   const c = zero();
   for (const [d, v] of Object.entries(m.days)) if (d >= from) for (const f of FIELDS) c[f] += num(v[f]);
   return c;
+}
+
+function sumRange(m: Metric, from: string, to: string): Counts {
+  const c = zero();
+  for (const [d, v] of Object.entries(m.days)) if (d >= from && d < to) for (const f of FIELDS) c[f] += num(v[f]);
+  return c;
+}
+
+// A small line of the period's shape for a summary tile.
+function Spark({ values }: { values: number[] }) {
+  if (values.length < 2) return null;
+  const top = Math.max(1, ...values);
+  const pts = values.map((v, i) => `${(i / (values.length - 1)) * 100},${22 - (v / top) * 20}`).join(' ');
+  return <svg className="ram-spark" viewBox="0 0 100 24" preserveAspectRatio="none" aria-hidden="true"><polyline points={pts} vectorEffect="non-scaling-stroke" /></svg>;
 }
 
 export function ResourceActivityMetrics({ published }: { published: HubResourceEdition[] | null }) {
@@ -106,6 +122,13 @@ export function ResourceActivityMetrics({ published }: { published: HubResourceE
 
   const rows = useMemo(() => (metrics ?? []).map((m) => ({ m, c: sumDays(m, from), i: info(m.id) })), [metrics, from, resources]); // eslint-disable-line react-hooks/exhaustive-deps
   const totals = useMemo(() => rows.reduce((t, r) => { for (const f of FIELDS) t[f] += r.c[f]; return t; }, zero()), [rows]);
+  // The same length of time just before, to say whether things are going up or down.
+  const previous = useMemo(() => {
+    if (!days) return null;
+    const start = dayKey(new Date(Date.now() - (2 * days - 1) * 86400000));
+    return (metrics ?? []).reduce((t, m) => { const c = sumRange(m, start, from); for (const f of FIELDS) t[f] += c[f]; return t; }, zero());
+  }, [metrics, days, from]);
+  const topResources = useMemo(() => rows.slice().sort((a, b) => b.c.views - a.c.views || used(b.c) - used(a.c)).filter((r) => r.c.views > 0).slice(0, 6), [rows]);
 
   // Opens by day (or by month over a year or more), for the chart.
   const series = useMemo(() => {
@@ -118,8 +141,8 @@ export function ResourceActivityMetrics({ published }: { published: HubResourceE
       const d = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), 1));
       while (d <= new Date()) { keys.push(d.toISOString().slice(0, 7)); d.setUTCMonth(d.getUTCMonth() + 1); }
     } else for (let i = days - 1; i >= 0; i--) keys.push(dayKey(new Date(Date.now() - i * 86400000)));
-    const at = new Map(keys.map((k) => [k, { opens: 0, used: 0 }]));
-    for (const [d, v] of all) { const b = at.get(byMonth ? d.slice(0, 7) : d); if (b) { b.opens += num(v.views); b.used += num(v.downloads) + num(v.copies) + num(v.lives) + num(v.adapts); } }
+    const at = new Map(keys.map((k) => [k, { opens: 0, used: 0, c: zero() }]));
+    for (const [d, v] of all) { const b = at.get(byMonth ? d.slice(0, 7) : d); if (b) { b.opens += num(v.views); b.used += num(v.downloads) + num(v.copies) + num(v.lives) + num(v.adapts); for (const f of FIELDS) b.c[f] += num(v[f]); } }
     return { byMonth, points: keys.map((k) => ({ k, ...at.get(k)! })) };
   }, [metrics, days]);
 
@@ -172,7 +195,10 @@ export function ResourceActivityMetrics({ published }: { published: HubResourceE
   };
   const searchCsv = () => downloadCsv(`Resource Hub searches ${stamp}`, [['Search', `Times (${periodName})`, 'Times (all time)', 'Times with no results', 'Results last time', 'Last searched'], ...searchRows.slice().sort((a, b) => b.n - a.n).map((s) => [s.term, s.n, s.count, s.empty, s.results, s.lastAt ? new Date(s.lastAt).toISOString().slice(0, 10) : ''])]);
 
-  const max = Math.max(1, ...series.points.map((p) => p.opens));
+  const rawMax = Math.max(1, ...series.points.map((p) => p.opens));
+  // A round top for the scale, so the gridlines carry plain numbers.
+  const step = rawMax <= 4 ? 1 : Math.pow(10, Math.floor(Math.log10(rawMax / 2)));
+  const max = Math.max(rawMax <= 4 ? 4 : 0, Math.ceil(rawMax / (step * 2)) * step * 2);
   const barW = 100 / Math.max(1, series.points.length);
   const pointName = (k: string) => series.byMonth ? new Date(k + '-01T00:00:00Z').toLocaleDateString('en-GB', { month: 'short', year: 'numeric' }) : new Date(k + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
   const head = (k: string, label: string, left = false) => (
@@ -202,37 +228,78 @@ export function ResourceActivityMetrics({ published }: { published: HubResourceE
         </div>
         <div className="ram-acts">
           <div className="ram-seg" role="group" aria-label="Period">{PERIODS.map((p) => <button key={p.k} type="button" aria-pressed={period === p.k} onClick={() => setPeriod(p.k)}>{p.label}</button>)}</div>
-          <button type="button" className="rh-primary" disabled={!metrics} onClick={reportCsv}>Download report (CSV)</button>
-          <button type="button" className="rhe-outline" disabled={!metrics} onClick={dailyCsv}>By day (CSV)</button>
-          <button type="button" className="rhe-outline" disabled={!searchRows.length} onClick={searchCsv}>Searches (CSV)</button>
-          <button type="button" className="rhe-outline" onClick={() => setRefresh((v) => v + 1)}>Refresh</button>
+          <button type="button" className="ram-btn" disabled={!metrics} onClick={(e) => openMenuAt(e.currentTarget, [
+            { label: 'Full report', icon: 'download', hint: 'CSV', onClick: reportCsv },
+            { label: 'Figures by day', icon: 'calendar', hint: 'CSV', onClick: dailyCsv },
+            { label: 'Searches', icon: 'search', hint: 'CSV', disabled: !searchRows.length, onClick: searchCsv },
+          ])}><UiIcon name="download" size={15} />Download<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg></button>
+          <button type="button" className="ram-btn ram-icon" aria-label="Refresh the figures" data-tip="Refresh" onClick={() => setRefresh((v) => v + 1)}><UiIcon name="sync" size={16} /></button>
         </div>
       </header>
       {error && <p className="ram-error" role="alert">{error}</p>}
       <div className="ram-summary">
-        {(['views', 'downloads', 'copies', 'saves', 'lives'] as Field[]).map((f) => <div key={f}><span>{LABEL[f]}</span><strong>{metrics ? fmt(totals[f]) : '…'}</strong></div>)}
-        <div><span>Used after opening</span><strong>{metrics ? `${rate(totals)}%` : '…'}</strong></div>
+        {(['views', 'downloads', 'copies', 'saves', 'lives'] as Field[]).map((f) => {
+          const delta = previous ? totals[f] - previous[f] : null;
+          return (
+            <div key={f} className="ram-tile">
+              <span className="ram-tile-label">{LABEL[f]}</span>
+              <strong>{metrics ? fmt(totals[f]) : '…'}</strong>
+              {metrics && <Spark values={series.points.map((p) => p.c[f])} />}
+              {metrics && delta !== null && <small className="ram-delta">{delta === 0 ? 'Same as' : <><b aria-hidden="true">{delta > 0 ? '↑' : '↓'}</b> {fmt(Math.abs(delta))} {delta > 0 ? 'more than' : 'fewer than'}</>} the {periodName} before</small>}
+            </div>
+          );
+        })}
+        <div className="ram-tile ram-tile-ring">
+          <span className="ram-tile-label">Used after opening</span>
+          <div className="ram-ring-row">
+            <svg className="ram-ring" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15" pathLength="100" /><circle cx="18" cy="18" r="15" pathLength="100" className="on" strokeDasharray={`${metrics ? Math.min(100, rate(totals)) : 0} 100`} /></svg>
+            <strong>{metrics ? `${rate(totals)}%` : '…'}</strong>
+          </div>
+          {metrics && previous && <small className="ram-delta">{rate(previous) === rate(totals) ? 'Same as' : <><b aria-hidden="true">{rate(totals) > rate(previous) ? '↑' : '↓'}</b> {Math.abs(rate(totals) - rate(previous))} points on</>} the {periodName} before</small>}
+        </div>
       </div>
       {metrics === null ? <p className="ram-empty">One moment…</p> : !metrics.length ? <p className="ram-empty">No resource activity yet. Figures appear here as teachers open, print and copy resources.</p> : (
         <>
-          <div className="ram-card ram-trend">
-            <h3>Opens {series.byMonth ? 'by month' : 'by day'}, {periodName}</h3>
-            <div className="ram-chart" onMouseLeave={() => setHover(null)}>
-              <svg viewBox="0 0 100 40" preserveAspectRatio="none" role="img" aria-label={`Opens ${series.byMonth ? 'by month' : 'by day'}. The table below has every figure.`}>
-                {[0.5, 1].map((g) => <line key={g} x1="0" x2="100" y1={40 - g * 38} y2={40 - g * 38} className="ram-grid" vectorEffect="non-scaling-stroke" />)}
-                {series.points.map((p, i) => {
-                  const h = (p.opens / max) * 38;
-                  return <rect key={p.k} x={i * barW + barW * 0.12} width={Math.max(0.2, barW * 0.76)} y={40 - h} height={h} rx="0.6" className={hover === i ? 'on' : ''} />;
-                })}
-              </svg>
-              <div className="ram-hit">{series.points.map((p, i) => <span key={p.k} onMouseEnter={() => setHover(i)} />)}</div>
-              {hover !== null && series.points[hover] && (
-                <div className="ram-tip" style={{ left: `${Math.min(85, Math.max(5, (hover + 0.5) * barW))}%` }}>
-                  <b>{pointName(series.points[hover].k)}</b><span>{fmt(series.points[hover].opens)} opens</span><span>{fmt(series.points[hover].used)} used</span>
+          <div className="ram-grid-trend">
+            <div className="ram-card ram-trend">
+              <div className="ram-card-head">
+                <h3>Opens and use {series.byMonth ? 'by month' : 'by day'}, {periodName}</h3>
+                <ul className="ram-legend"><li><i className="k-opens" />Opens</li><li><i className="k-used" />Used</li></ul>
+              </div>
+              <div className="ram-chart" onMouseLeave={() => setHover(null)}>
+                <div className="ram-yaxis" aria-hidden="true"><span>{fmt(max)}</span><span>{fmt(max / 2)}</span><span>0</span></div>
+                <div className="ram-plot">
+                  <svg viewBox="0 0 100 40" preserveAspectRatio="none" role="img" aria-label={`Opens and use ${series.byMonth ? 'by month' : 'by day'}. The table below has every figure.`}>
+                    {[0, 0.5, 1].map((g) => <line key={g} x1="0" x2="100" y1={40 - g * 40} y2={40 - g * 40} className={'ram-gridline' + (g === 0 ? ' base' : '')} vectorEffect="non-scaling-stroke" />)}
+                    {series.points.map((p, i) => {
+                      const w = barW * 0.36, gap = barW * 0.04, x = i * barW + (barW - 2 * w - gap) / 2;
+                      const ho = (p.opens / max) * 40, hu = (p.used / max) * 40;
+                      return <g key={p.k} className={hover === i ? 'on' : hover !== null ? 'dim' : ''}><rect className="b-opens" x={x} width={w} y={40 - ho} height={ho} /><rect className="b-used" x={x + w + gap} width={w} y={40 - hu} height={hu} /></g>;
+                    })}
+                  </svg>
+                  <div className="ram-hit">{series.points.map((p, i) => <span key={p.k} onMouseEnter={() => setHover(i)} />)}</div>
+                  {hover !== null && series.points[hover] && (
+                    <div className="ram-tip" style={{ left: `${Math.min(85, Math.max(8, (hover + 0.5) * barW))}%` }}>
+                      <b>{pointName(series.points[hover].k)}</b><span><i className="k-opens" />{fmt(series.points[hover].opens)} opens</span><span><i className="k-used" />{fmt(series.points[hover].used)} used</span>
+                    </div>
+                  )}
+                  <div className="ram-axis" aria-hidden="true"><span>{pointName(series.points[0].k)}</span>{series.points.length > 2 && <span>{pointName(series.points[Math.floor(series.points.length / 2)].k)}</span>}<span>{pointName(series.points[series.points.length - 1].k)}</span></div>
                 </div>
-              )}
-              <div className="ram-axis"><span>{pointName(series.points[0].k)}</span><span>{fmt(max)} at most</span><span>{pointName(series.points[series.points.length - 1].k)}</span></div>
+              </div>
             </div>
+            <div className="ram-card ram-top">
+              <h3>Most opened, {periodName}</h3>
+              {topResources.length ? <ol className="ram-top-list">{topResources.map((r, i) => (
+                <li key={r.m.id}><span className="ram-rank">{i + 1}</span><span className="ram-top-t"><b>{r.i.title}</b><small>{r.i.collection}{r.i.level ? ` · ${r.i.level}` : ''}</small></span><span className="ram-top-v"><b>{fmt(r.c.views)}</b><small>{rate(r.c)}% used</small></span></li>
+              ))}</ol> : <p className="ram-empty">Nothing opened in this period yet.</p>}
+            </div>
+          </div>
+          <div className="ram-card ram-uses">
+            <h3>What teachers did after opening <small>{fmt(used(totals))} uses in all</small></h3>
+            <ul className="ram-bars">{(['downloads', 'copies', 'lives', 'adapts'] as Field[]).map((f) => {
+              const top = Math.max(1, totals.downloads, totals.copies, totals.lives, totals.adapts);
+              return <li key={f}><span className="ram-bar-name">{f === 'downloads' ? 'Made a PDF' : f === 'copies' ? 'Copied to a Class' : f === 'lives' ? 'Taught it live' : 'Adapted it with AI'}</span><span className="ram-bar-track" aria-hidden="true"><i style={{ width: `${(totals[f] / top) * 100}%` }} /></span><span className="ram-bar-val">{fmt(totals[f])}</span></li>;
+            })}</ul>
           </div>
           <div className="ram-grid3">
             {bars('By collection', byCollection, 'Nothing yet.')}
