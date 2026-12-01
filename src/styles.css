@@ -5050,9 +5050,9 @@ select:not([multiple]) { -webkit-appearance: none; appearance: none; padding-rig
 .file-ic-page { position: absolute; inset: 0; overflow: visible; filter: drop-shadow(0 1px 1.5px rgba(51, 48, 44, .10)); }
 .file-ic-page .fp { fill: color-mix(in srgb, var(--fk) 9%, var(--paper)); stroke: color-mix(in srgb, var(--fk) 50%, var(--paper)); stroke-width: 1.4; }
 .file-ic-page .ff { fill: color-mix(in srgb, var(--fk) 24%, var(--paper)); stroke: color-mix(in srgb, var(--fk) 50%, var(--paper)); stroke-width: 1.4; stroke-linejoin: round; }
-.file-ic-g { position: relative; display: grid; place-items: center; color: var(--fk); margin-top: calc(var(--fs) * .06); }
+.file-ic-g { position: absolute; display: grid; place-items: center; color: var(--fk); margin: 0; }
+.file-ic-g svg { display: block; }
 .file-ic-l { position: absolute; left: 50%; bottom: calc(var(--fs) * .1); transform: translateX(-50%); padding: 1px 4px; border-radius: 3px; background: var(--fk); color: #fff; font: 700 calc(max(7px, var(--fs) * .16)) / 1.2 var(--sans); letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
-.file-ic:has(.file-ic-l) .file-ic-g { margin-top: calc(var(--fs) * -.12); }
 .folder-ic { display: inline-grid; place-items: center; flex: none; }
 .folder-ic .fb { fill: color-mix(in srgb, var(--accent) 34%, var(--paper)); }
 .folder-ic .ft { fill: color-mix(in srgb, var(--accent) 18%, var(--paper)); stroke: color-mix(in srgb, var(--accent) 45%, var(--paper)); stroke-width: 1.2; transition: transform .15s; transform-origin: 50% 100%; }

@@ -196,7 +196,7 @@ var boardStyleOf = (style) => style === "spiral" || style === "ladders" ? style 
 var boardMoverOf = (mover) => mover === "coin" ? "coin" : "die";
 var BOARD_RULE = {
   die: "Roll the die. Move forward the number you roll.",
-  coin: "Flip the coin. Heads: move 1 square. Tails: move 2 squares."
+  coin: "Flip the coin. The 1 side: move 1 square. The head: move 2 squares."
 };
 function boardJumps(count) {
   const { cols, cells } = boardLayout(count, "snake"), jumps = {}, used = /* @__PURE__ */ new Set([0, count - 1]);
@@ -767,7 +767,7 @@ function transition(c, state, a, actor, now, random = Math.random) {
       let steps;
       if (boardMoverOf(c.settings.mover) === "coin") {
         if (a.coin !== "heads" && a.coin !== "tails") throw new Error("Flip the coin.");
-        steps = a.coin === "heads" ? 1 : 2;
+        steps = a.coin === "tails" ? 1 : 2;
         s.coin = a.coin;
       } else {
         if (!Number.isInteger(a.die) || a.die < 1 || a.die > 6) throw new Error("Roll a six-sided die.");
@@ -1045,7 +1045,7 @@ function withRoll(c, a, randomInt) {
   if (a.type !== "roll") return a;
   if (boardMoverOf(c.settings.mover) === "coin") {
     const coin = randomInt(2) === 0 ? "heads" : "tails";
-    return { ...a, coin, die: coin === "heads" ? 1 : 2 };
+    return { ...a, coin, die: coin === "tails" ? 1 : 2 };
   }
   const { coin: _coin, ...rest } = a;
   void _coin;

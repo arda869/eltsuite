@@ -625,15 +625,15 @@ details.ca-validation > summary { cursor: pointer; font-weight: 600; }
 .ca-showing i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #e0534e; margin-right: 6px; }
 .ca-showing .btn { margin-left: auto; }
 
-/* Board games with a coin: heads moves 1 square, tails moves 2. The rule stays on screen. */
+/* Board games with a coin: the 1 side moves 1 square, the head moves 2. The rule stays on screen. */
 .ca-move-rule { display: flex; align-items: center; gap: 9px; margin: 0 0 12px; padding: 9px 12px; border-radius: 12px; background: color-mix(in srgb, var(--accent) 9%, var(--paper)); color: var(--ink); font: 600 14px/1.35 var(--sans); }
 .ca-move-ic { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: var(--paper); color: var(--accent-text); }
 .ca-move-result { margin: 0; color: var(--ink); font: 700 15px/1.3 var(--sans); }
 .ca-coin { position: relative; width: 84px; height: 84px; padding: 0; border-radius: 50%; border: 0; cursor: pointer;
   background: radial-gradient(circle at 35% 30%, #f6e7b4, #d9b45a 58%, #b38a32); box-shadow: inset 0 0 0 5px #c79f45, inset 0 0 0 7px #f3dc98, var(--ca-lift);
   display: grid; place-items: center; color: #5d4413; }
-.ca-coin[data-face='tails'] { background: radial-gradient(circle at 35% 30%, #eef0f2, #c4c9cf 58%, #9aa1a9); box-shadow: inset 0 0 0 5px #aab0b7, inset 0 0 0 7px #eef0f2, var(--ca-lift); color: #3d434a; }
-.ca-coin-face { font: 800 30px/1 var(--serif); }
+.ca-coin[data-face='tails'] { background: radial-gradient(circle at 62% 30%, #f6e7b4, #d9b45a 58%, #b38a32); }
+.ca-coin-face { width: 76px; height: 76px; filter: drop-shadow(0 1px 0 rgba(255,246,214,.7)) drop-shadow(0 -1px 0 rgba(93,68,19,.35)); }
 .ca-coin.ready:hover { transform: translateY(-2px); }
 .ca-coin:disabled { cursor: default; }
 .ca-coin.rolling { animation: ca-flip .9s var(--ca-ease); }

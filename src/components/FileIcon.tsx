@@ -34,14 +34,21 @@ const LESSON_SUB: Record<string, { icon: string; label: string }> = {
 export function FileIcon({ kind, size = 40, label = true, sub }: { kind: FileKind; size?: number; label?: boolean; sub?: string }) {
   const l = (kind === 'lesson' && sub && LESSON_SUB[sub]) || (kind === 'file' && sub ? { icon: 'archive', label: sub.toUpperCase().slice(0, 5) } : null) || LOOK[kind] || LOOK.media;
   const symbol = kind === 'lesson' && sub && FILE_MARKS[sub] ? FILE_MARKS[sub] : FILE_MARKS[kind];
+  // The symbol sits in the middle of the page itself (not the box around it): across the page's width,
+  // and down the space between the top edge and the label (or the bottom edge when there is no label).
+  const shown = label && size >= 32;
+  const unit = size / 40, pageTop = 1.5 * unit, pageBottom = 46.5 * unit;
+  const labelTop = shown ? size * 1.2 - size * 0.1 - (Math.max(7, size * 0.16) * 1.2 + 2) - size * 0.05 : pageBottom;
+  const g = Math.round(size * (shown ? 0.4 : 0.46));
+  const at = { left: 21 * unit - g / 2, top: (pageTop + labelTop) / 2 - g / 2, width: g, height: g };
   return (
     <span className={'file-ic fk-' + kind + (sub && kind === 'lesson' ? ' ls-' + sub : '')} style={{ ['--fs' as string]: size + 'px' }} aria-hidden="true">
       <svg className="file-ic-page" viewBox="0 0 40 48" width={size} height={size * 1.2}>
         <path className="fp" d="M6 1.5h20L38.5 14v30A2.5 2.5 0 0 1 36 46.5H6A2.5 2.5 0 0 1 3.5 44V4A2.5 2.5 0 0 1 6 1.5z" />
         <path className="ff" d="M26 1.5V11a3 3 0 0 0 3 3h9.5" />
       </svg>
-      <span className="file-ic-g">
-        {symbol ? <svg viewBox="0 0 24 24" width={Math.round(size * 0.42)} height={Math.round(size * 0.42)} fill="none" stroke="currentColor" strokeWidth={size < 24 ? 2.8 : size < 32 ? 2.3 : size < 48 ? 2 : 1.75} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" dangerouslySetInnerHTML={{ __html: symbol }} /> : <UiIcon name={l.icon} size={Math.round(size * 0.42)} />}
+      <span className="file-ic-g" style={at}>
+        {symbol ? <svg viewBox="0 0 24 24" width={g} height={g} fill="none" stroke="currentColor" strokeWidth={size < 24 ? 2.8 : size < 32 ? 2.3 : size < 48 ? 2 : 1.75} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" dangerouslySetInnerHTML={{ __html: symbol }} /> : <UiIcon name={l.icon} size={g} />}
       </span>
       {label && size >= 32 && <span className="file-ic-l">{l.label}</span>}
     </span>
@@ -83,7 +90,7 @@ export function setFileFavicon(kind: FileKind) {
       const g = holder.querySelector('svg');
       const inner = (FILE_MARKS[kind] ?? g?.innerHTML ?? '').replace(/currentColor/g, c);
       const vb = g?.getAttribute('viewBox') ?? '0 0 24 24';
-      const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 48"><path d="M6 1.5h20L38.5 14v30A2.5 2.5 0 0 1 36 46.5H6A2.5 2.5 0 0 1 3.5 44V4A2.5 2.5 0 0 1 6 1.5z" fill="${c}1f" stroke="${c}" stroke-width="2.4"/><path d="M26 1.5V11a3 3 0 0 0 3 3h9.5" fill="${c}40" stroke="${c}" stroke-width="2.4" stroke-linejoin="round"/><svg x="7" y="15" width="26" height="26" viewBox="${vb}" fill="none" stroke="${c}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${inner}</svg></svg>`;
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 48"><path d="M6 1.5h20L38.5 14v30A2.5 2.5 0 0 1 36 46.5H6A2.5 2.5 0 0 1 3.5 44V4A2.5 2.5 0 0 1 6 1.5z" fill="${c}1f" stroke="${c}" stroke-width="2.4"/><path d="M26 1.5V11a3 3 0 0 0 3 3h9.5" fill="${c}40" stroke="${c}" stroke-width="2.4" stroke-linejoin="round"/><svg x="9" y="12" width="24" height="24" viewBox="${vb}" fill="none" stroke="${c}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${inner}</svg></svg>`;
       let link = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
       if (!link) {
         link = document.createElement('link');

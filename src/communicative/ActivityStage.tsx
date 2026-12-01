@@ -82,6 +82,16 @@ export function SimpleTimer({ config: c, teacher }: { config: ActivityConfig; te
   </div>;
 }
 
+// A coin like a real one: a head in profile on one side, a large 1 on the other, both inside a beaded rim.
+export function CoinFace({ face }: { face: 'heads' | 'tails' }) {
+  return <svg className="ca-coin-face" viewBox="0 0 64 64" aria-hidden="true">
+    <circle cx="32" cy="32" r="27.5" fill="none" stroke="currentColor" strokeOpacity=".55" strokeWidth="1.4" strokeDasharray="0.1 3.6" strokeLinecap="round" />
+    {face === 'heads'
+      ? <g fill="currentColor" transform="translate(32 33) scale(1.2) translate(-32 -33)"><path d="M27.6 48.5c.6-2.6.2-4.6-1.2-6.4-1.9.2-3.7-.3-4.5-1.6-.6-1 .1-1.9-.3-2.7-.6-.4-1.6-.6-1.4-1.5.2-.8 1.3-1.2 1.2-2-.9-.6-2.4-1-2.1-2.2.5-1.6 2.6-2.6 3.1-4.6.7-5.6 4.5-9.4 10.4-9.7 6.8-.3 11.4 4.4 11.4 10.6 0 3.8-1.6 6.6-4 8.6l.9 4.2c1.4 1.4 3.4 2.4 5.6 2.9v4.4z" /><path d="M31 18.8c2.6-1.4 6.8-1.2 9.4 1.4M33.3 23.2c2.3-1 5-.5 6.9 1.2M35.3 27.9c1.6-.4 3.2 0 4.4 1" fill="none" stroke="var(--coin-hi, #f6e7b4)" strokeWidth="1.3" strokeLinecap="round" /></g>
+      : <g><g transform="translate(32 32)" fill="currentColor" fillOpacity=".6">{[-150, -128, -106, -84, -62, 150, 128, 106, 84, 62].map(a => <ellipse key={a} cx="0" cy="-19.5" rx="3.3" ry="1.45" transform={`rotate(${a}) rotate(${a < 0 ? 20 : -20} 0 -19.5)`} />)}</g><text x="32" y="44" textAnchor="middle" fill="currentColor" style={{ font: '800 32px/1 var(--serif)' }}>1</text></g>}
+  </svg>;
+}
+
 export function ActivityStage({ config: c, state: s, selfId, teacher = false, send, busy = false, error, renderItem, classId = '' }: ActivityStageProps) {
   const [now, setNow] = useState(Date.now());
   const [reason, setReason] = useState(s.opinions[selfId]?.reason ?? '');
@@ -170,9 +180,9 @@ export function ActivityStage({ config: c, state: s, selfId, teacher = false, se
       const verb = coinGame ? 'Flip' : 'Roll';
       // With a coin, the coin is the button: it spins, then lands on heads or tails.
       const face = rolling ? (tumble % 2 ? 'heads' : 'tails') : s.coin ?? 'heads';
-      const coin = <button type="button" className={`ca-coin ${rolling ? 'rolling' : ''} ${canRoll ? 'ready' : ''}`} data-face={face} disabled={!canRoll} onClick={roll} aria-label={s.die === null || !s.coin ? (canRoll ? 'Flip the coin' : 'Coin') : `Coin: ${s.coin}`}><span className="ca-coin-face">{face === 'heads' ? 'H' : 'T'}</span></button>;
+      const coin = <button type="button" className={`ca-coin ${rolling ? 'rolling' : ''} ${canRoll ? 'ready' : ''}`} data-face={face} disabled={!canRoll} onClick={roll} aria-label={s.die === null || !s.coin ? (canRoll ? 'Flip the coin' : 'Coin') : `Coin: ${s.coin === 'tails' ? '1' : 'the head'}`}><CoinFace face={face} /></button>;
       const rule = <p className="ca-move-rule"><span className="ca-move-ic" aria-hidden="true">{coinGame ? <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="12" cy="12" r="8.5" /><circle cx="12" cy="12" r="5" /></svg> : <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><rect x="4" y="4" width="16" height="16" rx="3.5" /><path d="M8.6 8.6h.01M12 12h.01M15.4 15.4h.01" strokeWidth="3.2" /></svg>}</span>{BOARD_RULE[coinGame ? 'coin' : 'die']}</p>;
-      const result = s.die !== null && !rolling ? <p className="ca-move-result" role="status">{coinGame ? (s.coin === 'tails' ? 'Tails: move 2 squares.' : 'Heads: move 1 square.') : `You rolled ${s.die}: move ${s.die} ${s.die === 1 ? 'square' : 'squares'}.`}</p> : null;
+      const result = s.die !== null && !rolling ? <p className="ca-move-result" role="status">{coinGame ? (s.coin === 'tails' ? 'The 1 side: move 1 square.' : 'The head: move 2 squares.') : `You rolled ${s.die}: move ${s.die} ${s.die === 1 ? 'square' : 'squares'}.`}</p> : null;
       // The die is the button: click it (or the button beside it) to roll. It tumbles, then lands.
       const die = coinGame ? coin : <button type="button" className={`ca-die ${rolling ? 'rolling' : ''} ${canRoll ? 'ready' : ''}`} data-face={rolling ? tumble : s.die ?? 1} disabled={!canRoll} onClick={roll} aria-label={s.die === null ? (canRoll ? 'Roll the die' : 'Die') : `Die: ${s.die}`}>{Array.from({length:9},(_,n)=><i key={n}/>)}</button>;
       inner = <><div className="ca-board-wrap"><div className="ca-board-stage" style={vars({ '--cols': cols, '--rows': rows })}><div className={`ca-board ca-board-${style}`} style={vars({ '--cols': cols, '--rows': rows })}>{style === 'spiral' && art && <div className="ca-board-art" dangerouslySetInnerHTML={{ __html: art }} />}{c.items.map((item, n) => <div key={item.id} className={`ca-sq ${item.special ?? ''} ${Object.values(positions).includes(n) ? 'here' : ''}`} style={layout(n)}><span className="ca-sq-n">{n + 1}</span><Picture item={item} /><span className="ca-sq-text">{item.special === 'start' ? 'Start' : item.special === 'finish' ? 'Finish' : item.title}</span><span className="ca-pins">{s.people.filter(p => positions[p.id] === n).map(p => <span key={p.id} className="ca-pinname" title={p.name}><span className="ca-pin" style={vars({ '--c': colour(s.people.indexOf(p)) })}><span>{initials(p.name)}</span></span><span className="sr-only">{p.name}</span></span>)}</span></div>)}{style === 'ladders' && art && <div className="ca-board-art" dangerouslySetInnerHTML={{ __html: art }} />}</div></div>
