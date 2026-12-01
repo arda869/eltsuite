@@ -127,7 +127,8 @@ export function HomePage() {
         <MainNav on="home" />
       </TopBar>
       <main className="hm hm2 hm3">
-        <section className="hm-hero" aria-label="Today">
+        <section className={'hm-hero' + (liveNow.length ? ' is-live' : '')} aria-label="Today">
+          <div className="hm-hero-art" aria-hidden="true"><i /><i /><i /></div>
           <div className="hm-hero-text">
             <span className="hm-date">{date}{org ? ` · ${org.name}` : ''}</span>
             <h1>{greeting()}{name ? `, ${name}` : ''}</h1>
