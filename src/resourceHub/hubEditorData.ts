@@ -159,6 +159,21 @@ export async function publishResource(id: string, expectedRevision: number, uid:
   });
 }
 
+/** Takes a resource out of Resource Hub for good: the working draft, the version teachers see and its
+ * activity number. Earlier editions stay in their own records, and copies teachers already made in
+ * Classes are theirs and stay too. */
+export async function deleteResource(id: string): Promise<void> {
+  await runTransaction(db, async tx => {
+    const draft = await tx.get(draftRef(id));
+    const published = await tx.get(publicRef(id));
+    const source = (published.exists() ? published.data() : draft.exists() ? draft.data() : null) as Pick<HubResourceDraft, 'collectionId' | 'number' | 'resourceType'> | null;
+    const claimRef = source && (source.resourceType ?? 'activity') !== 'lesson' && source.number ? numberRef(source.collectionId, source.number) : null;
+    const claim = claimRef ? await tx.get(claimRef) : null;
+    if (claimRef && claim?.exists() && claim.data().resourceId === id) tx.delete(claimRef);
+    if (published.exists()) tx.delete(publicRef(id));
+    if (draft.exists()) tx.delete(draftRef(id));
+  });
+}
 export async function createCollectionDraft(uid: string, id: HubCollectionId, initial: Pick<HubCollectionDraft, 'title' | 'promise' | 'cover' | 'accent'>): Promise<HubCollectionDraft> {
   const draft: HubCollectionDraft = { id, ...initial, paperAccent: initial.accent, headerImage: '', visible: true, state: 'draft', revision: 1, publishedRevision: null, publishedAt: null, updatedAt: Date.now(), authorUid: uid };
   await setDoc(collectionDraftRef(id), draft);

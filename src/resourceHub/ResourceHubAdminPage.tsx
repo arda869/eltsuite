@@ -12,7 +12,10 @@ import { useAuth } from '../lib/auth';
 import { useSuper } from '../lib/admin';
 import { db } from '../lib/firebase';
 import { HUB_ACTIVITIES, HUB_COLLECTIONS, type HubCollectionId } from './catalog';
-import { createCollectionDraft, createResourceDraft, getCollectionDraft, getResourceDraft, publishCollection, publishResource, returnCollectionToDraft, returnResourceToDraft, saveCollectionDraft, saveResourceDraft, sendCollectionForReview, sendResourceForReview, subscribePublishedResources, subscribeResourceDrafts, validateResource, type HubCollectionDraft, type HubEditorSection, type HubResourceDraft, type HubResourceEdition } from './hubEditorData';
+import { openMenuAt } from '../components/ContextMenu';
+import { UiIcon } from '../components/UiIcon';
+import { ask } from '../lib/ask';
+import { createCollectionDraft, createResourceDraft, deleteResource, getCollectionDraft, getResourceDraft, publishCollection, publishResource, returnCollectionToDraft, returnResourceToDraft, saveCollectionDraft, saveResourceDraft, sendCollectionForReview, sendResourceForReview, subscribePublishedResources, subscribeResourceDrafts, validateResource, type HubCollectionDraft, type HubEditorSection, type HubResourceDraft, type HubResourceEdition } from './hubEditorData';
 import { generatedAnswerLines, withGeneratedAnswerKey } from './hubAnswerKey';
 import { ResourceLivePreview } from './ResourceLivePreview';
 import { HubLessonEditor } from './HubLessonEditor';
@@ -132,6 +135,20 @@ function ResourceEditor({ id, uid }: { id: string; uid: string }) {
     };
   }, [dirty]);
   const validation = useMemo(() => draft ? validateResource(draft) : [], [draft]);
+  const navigate = useNavigate();
+  const removeResource = async () => {
+    if (!draft) return;
+    const kind = draft.resourceType === 'lesson' ? 'lesson' : 'activity';
+    const name = draft.title || `this ${kind}`;
+    const message = draft.publishedAt
+      ? `Delete “${name}”? It goes from Resource Hub for every teacher, with its draft. Copies teachers already made in Classes stay. You can’t undo this.`
+      : `Delete “${name}”? Its draft goes for good. You can’t undo this.`;
+    if (!(await ask(message, { ok: `Delete ${kind}`, danger: true }))) return;
+    setBusy(true); setError('');
+    try { await deleteResource(draft.id); setSaved(draft); navigate('/resource-hub/admin', { replace: true }); }
+    catch { setError(`We couldn’t delete this ${kind} just now. Check your connection and try again.`); setBusy(false); }
+  };
+
   const editable = draft?.state === 'draft';
   const patch = (value: Partial<HubResourceDraft>) => setDraft(current => current ? { ...current, ...value } : current);
   const patchSection = (sectionId: string, value: Partial<HubEditorSection>) => setDraft(current => current ? { ...current, sections: current.sections.map(section => section.id === sectionId ? { ...section, ...value } : section) } : current);
@@ -260,6 +277,7 @@ function ResourceEditor({ id, uid }: { id: string; uid: string }) {
         </span>
         {validation.length > 0 && <span className="rhl-action-issue" role="status">{validation[0]}{validation.length > 1 ? ` +${validation.length - 1} more` : ''}</span>}
         {actions}
+        <button type="button" className="btn small-btn rhl-more" aria-label="More" data-tip="More" disabled={busy} onClick={event => openMenuAt(event.currentTarget, [{ label: `Delete ${isLesson ? 'lesson' : 'activity'}…`, icon: 'trash', danger: true, onClick: () => void removeResource() }])}><UiIcon name="more" size={16} /></button>
       </div>
     </header>
     {error && <p className="rhe-error rhl-error" role="alert">{error}</p>}

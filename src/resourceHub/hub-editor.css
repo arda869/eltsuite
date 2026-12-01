@@ -360,3 +360,4 @@ html:root .rhl.compact-panels .rhl-paper:not(.rhl-digital) { grid-template-rows:
 /* The header actions on the editor's front page line up. */
 html:root .rhe-head-actions { align-items: center; }
 html:root .rhe-head-actions > :is(a, button) { margin: 0; height: 40px; min-height: 40px; box-sizing: border-box; padding: 0 16px; line-height: 1; }
+html:root .rhl-head-r .rhl-more { width: 36px; padding: 0; display: grid; place-items: center; }
