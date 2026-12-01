@@ -11,6 +11,8 @@ import { DOTS } from '../editor/nodes';
 import { UiIcon } from '../components/UiIcon';
 import { Fold } from '../components/Fold';
 import { ask } from '../lib/ask';
+import { PanelToggle, usePanels } from '../components/PanelToggles';
+import { PaneResizer, usePaneWidths } from '../components/PaneResizer';
 import { addLearnerVersion, newSection, reorderSections, type HubEditorSection, type HubResourceDraft } from './hubEditorData';
 
 // The Resource Hub editor, laid out like a lesson in Classes: the tasks down the left (hover between
@@ -73,7 +75,9 @@ export function HubLessonEditor({ draft, editable, active, setActive, patch, pat
   const [dragId, setDragId] = useState<string | null>(null);
   const [dropAt, setDropAt] = useState<number | null>(null);
   const [fold, setFold] = useState('who');
-  const [showSettings, setShowSettings] = useState(false);
+  // The same side panels as a lesson in Classes: arrow tabs to hide them, handles to resize them.
+  const panels = usePanels('rh.editorPanels', 1100);
+  const panes = usePaneWidths();
   const notesPane = usePresenterNotes('rhl.notesPane', 150);
   const isLesson = draft.resourceType === 'lesson';
 
@@ -152,8 +156,9 @@ export function HubLessonEditor({ draft, editable, active, setActive, patch, pat
   );
 
   return (
-    <div className={'lesson-layout rhl' + (showSettings ? '' : ' no-right')}>
+    <div className={'lesson-layout rhl' + panels.cls + (section ? '' : ' no-right')} style={panes.style}>
       <nav className="task-list" aria-label="Tasks">
+        {panels.compact && <button type="button" className="btn small-btn compact-panel-close" onClick={panels.toggleLeft}>Close task list</button>}
         <textarea
           className="lesson-title"
           rows={1}
@@ -186,8 +191,12 @@ export function HubLessonEditor({ draft, editable, active, setActive, patch, pat
         ))}
         {editable && <Insert label="Add at the end" open={insertAt === 'end'} onOpen={(o) => setInsertAt(o ? 'end' : null)} onPick={(k) => insert(k, null)} canVersion={sections.some((x) => x.audience === 'learner')} />}
       </nav>
+      {panels.left && <PaneResizer side="left" width={panes.widths.left} onWidth={(px) => panes.set('left', px)} onReset={() => panes.reset('left')} />}
       <div className="center-col">
-        <div className="rhl-panel-actions"><button type="button" className="rhl-settings-tab" aria-label={showSettings ? 'Hide task settings' : 'Show task settings'} title={showSettings ? 'Hide task settings' : 'Show task settings'} aria-expanded={showSettings} onClick={() => setShowSettings(value => !value)}>{showSettings ? '›' : '‹'}</button></div>
+        <div className="panel-toggles">
+          <PanelToggle side="left" open={panels.left} onClick={panels.toggleLeft} label="the task list" />
+          {section && <PanelToggle side="right" open={panels.right} onClick={panels.toggleRight} label="the task settings" />}
+        </div>
         <main className="task-frame rhl-main">
           <div className={'rhl-paper' + (paper ? '' : ' rhl-digital')}>
             <section className="rhl-paper-page" aria-label="The printed page" hidden={!paper}>{preview}</section>
@@ -202,8 +211,10 @@ export function HubLessonEditor({ draft, editable, active, setActive, patch, pat
             : simpleNote(noteSection.content) ? <NotesView doc={noteSection.content} text={plainText(noteSection.content)} /> : <LocalActivityMode.Provider value={true}><TaskRenderer content={noteSection.content} responses={{}} disabled classId="" /></LocalActivityMode.Provider>}
         </PresenterNotes>}
       </div>
+      {section && panels.right && <PaneResizer side="right" width={panes.widths.right} onWidth={(px) => panes.set('right', px)} onReset={() => panes.reset('right')} />}
       {section && (
         <aside className="task-side folds" aria-label="Task settings">
+          {panels.compact && <button type="button" className="btn small-btn compact-panel-close" onClick={panels.toggleRight}>Close task settings</button>}
           <Fold id="who" title="Who sees this" open={fold} setOpen={setFold}>
             <span className="seg" role="radiogroup" aria-label="Who sees this">
               {(['learner', 'teacher'] as const).map((a) => (

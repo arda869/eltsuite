@@ -58,3 +58,43 @@
 .rhe-a4-pages{display:grid;gap:16px;width:100%;justify-items:center}
 .rhe-a4-page{display:block;width:100%;height:auto;border:1px solid #d8d5cc;background:#fff;box-shadow:0 12px 28px #302e281a}
 .rhe-preview-scroll[hidden]{display:none}
+
+/* ---- Monday wishes: the paper pane in the editor, like a worksheet on a desk ---- */
+.rhe-paper-bar { flex: none; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-height: 52px; padding: 8px 12px; border-bottom: 1px solid var(--hair); background: var(--paper); box-sizing: border-box; }
+.rhe-paper-seg { display: inline-flex; align-items: center; height: 34px; padding: 3px; gap: 2px; border: 1px solid var(--hair); border-radius: 10px; background: var(--surface); box-sizing: border-box; }
+.rhe-paper-seg button { height: 100%; padding: 0 11px; border: 0; border-radius: 7px; background: transparent; color: var(--muted); font: 600 12.5px var(--sans); white-space: nowrap; cursor: pointer; }
+.rhe-paper-seg button:hover { color: var(--ink); }
+.rhe-paper-seg button.on { background: var(--card, #fff); color: var(--ink); box-shadow: 0 1px 4px #302e281f; }
+.rhe-paper-pager { display: inline-flex; align-items: center; gap: 2px; height: 34px; padding: 0 2px; border: 1px solid var(--hair); border-radius: 10px; background: var(--card, #fff); box-sizing: border-box; color: var(--ink); font: 600 12.5px var(--sans); font-variant-numeric: tabular-nums; }
+.rhe-paper-pager > span { min-width: 44px; text-align: center; }
+.rhe-paper-pager button, .rhe-paper-icon { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 7px; background: transparent; color: var(--ink); cursor: pointer; }
+.rhe-paper-pager button:hover:not(:disabled), .rhe-paper-icon:hover { background: var(--tint); color: var(--accent-text); }
+.rhe-paper-pager button:disabled { opacity: .35; cursor: default; }
+.rhe-paper-icon { width: 34px; height: 34px; border: 1px solid var(--hair); border-radius: 10px; background: var(--card, #fff); }
+.rhe-paper-gap { flex: 1; }
+.rhe-paper-busy { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); font: 600 12px var(--sans); }
+.rhe-paper-busy i { width: 12px; height: 12px; border: 2px solid var(--hair-strong); border-top-color: var(--accent); border-radius: 50%; animation: rhe-spin .8s linear infinite; }
+@keyframes rhe-spin { to { transform: rotate(360deg); } }
+.rhe-paper-icon:focus-visible, .rhe-paper-seg button:focus-visible, .rhe-paper-pager button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* The desk: warm grey, pages centred with a soft shadow and room around them. */
+html:root .rhe-class-layout .rhe-preview-scroll[aria-label="Page preview"] { container-type: size; padding: 20px 18px 28px; background: #e9e7e2; scroll-padding-top: 20px; }
+html:root .rhe-class-layout .rhe-a4-pages { gap: 20px; margin: 0 auto; }
+html:root .rhe-class-layout .rhe-a4-page { border: 0; border-radius: 2px; box-shadow: 0 1px 2px #302e2826, 0 10px 30px #302e281f; }
+/* Whole page: each sheet fits the pane's height, so one complete page shows at a time. */
+html:root .rhe-a4-pages.fit-page { width: 100%; max-width: none; }
+html:root .rhe-a4-pages.fit-page .rhe-a4-page { width: auto; max-width: 100%; height: calc(100cqh - 48px); aspect-ratio: 210 / 297; object-fit: contain; }
+@supports not (height: 1cqh) { html:root .rhe-a4-pages.fit-page .rhe-a4-page { height: calc(100vh - 300px); } }
+html:root .rhe-class-layout .rhe-a4-status, html:root .rhe-class-layout .rhe-preview-note { display: none; }
+
+/* While the first pages are drawn: the shape of a worksheet, gently shimmering. */
+.rhe-a4-skeleton { width: min(100%, 210mm); aspect-ratio: 210 / 297; margin: 0 auto; padding: 7% 8%; box-sizing: border-box; background: #fff; border-radius: 2px; box-shadow: 0 10px 30px #302e281f; display: flex; flex-direction: column; gap: 5%; }
+.rhe-a4-skeleton i { display: block; height: 4%; border-radius: 4px; background: linear-gradient(90deg, #efede8 0%, #f8f7f4 50%, #efede8 100%); background-size: 200% 100%; animation: rhe-shimmer 1.4s ease-in-out infinite; }
+.rhe-a4-skeleton i:first-child { height: 11%; }
+.rhe-a4-skeleton i:nth-child(3) { width: 70%; }
+@keyframes rhe-shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+@media (prefers-reduced-motion: reduce) { .rhe-a4-skeleton i, .rhe-paper-busy i { animation: none; } }
+.rhe-paper-seg.icons button { width: 32px; padding: 0; display: grid; place-items: center; }
+.rhe-paper-bar { container-type: inline-size; }
+/* In a narrow pane the word goes and the turning circle stays. */
+@container (max-width: 440px) { .rhe-paper-busy > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); } }

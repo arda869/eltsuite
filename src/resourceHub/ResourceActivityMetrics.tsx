@@ -152,13 +152,13 @@ export function ResourceActivityMetrics({ published }: { published: HubResourceE
     const orgIds = [...new Set((metrics ?? []).flatMap((m) => Object.keys(m.orgs)))];
     const byId = new Map((metrics ?? []).map((m) => [m.id, m]));
     const ids = [...new Set([...resources.keys(), ...byId.keys()])];
-    const head = ['Activity ID', 'Type', 'Collection', 'Collection ID', 'Number', 'Title', 'Language focus', 'Summary', 'Level', 'Minutes', 'Interaction', 'Preparation', 'Works in', 'Energy (1–3)', 'Sections', 'Learner sections', 'Teacher sections', 'A/B version sets', 'Activity types', 'Tags', 'Edition', 'Published',
+    const head = ['Activity ID', 'Type', 'Collection', 'Collection ID', 'Number', 'Title', 'Language focus', 'Summary', 'Level', 'Minutes', 'Interaction', 'Preparation', 'Works in', 'Sections', 'Learner sections', 'Teacher sections', 'A/B version sets', 'Activity types', 'Tags', 'Edition', 'Published',
       ...FIELDS.map((f) => `${LABEL[f]} (all time)`), ...FIELDS.map((f) => `${LABEL[f]}, teachers (all time)`), 'Teachers reached (all time)', 'Used after opening % (all time)',
       ...(from ? [...FIELDS.map((f) => `${LABEL[f]} (${periodName})`), `Used after opening % (${periodName})`] : []), 'Last used',
       ...orgIds.flatMap((o) => [`${o === 'none' ? 'No organisation' : orgNames[o] ?? o}: opens`, `${o === 'none' ? 'No organisation' : orgNames[o] ?? o}: used`])];
     const body = ids.map((id) => {
       const m = byId.get(id); const i = info(id); const all = m?.all ?? zero(); const p = m ? sumDays(m, from) : zero();
-      return [id, i.type, i.collection, i.collectionId, i.number, i.title, i.focus, i.summary, i.level, i.minutes, i.interaction, i.prep, i.mode, i.energy, i.sections, i.learner, i.teacher, i.versions, i.types, i.tags, i.edition, i.publishedAt ? new Date(i.publishedAt).toISOString().slice(0, 10) : '',
+      return [id, i.type, i.collection, i.collectionId, i.number, i.title, i.focus, i.summary, i.level, i.minutes, i.interaction, i.prep, i.mode, i.sections, i.learner, i.teacher, i.versions, i.types, i.tags, i.edition, i.publishedAt ? new Date(i.publishedAt).toISOString().slice(0, 10) : '',
         ...FIELDS.map((f) => all[f]), ...FIELDS.map((f) => m?.unique[f] ?? 0), m?.teachers ?? 0, rate(all),
         ...(from ? [...FIELDS.map((f) => p[f]), rate(p)] : []), m?.lastAt ? new Date(m.lastAt).toISOString().slice(0, 10) : '',
         ...orgIds.flatMap((o) => { const v = m?.orgs[o] ?? {}; return [num(v.views), num(v.downloads) + num(v.copies) + num(v.lives) + num(v.adapts)]; })];
