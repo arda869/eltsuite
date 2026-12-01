@@ -459,3 +459,21 @@
 .dp-dz-slot { display: contents; }
 .dz-top-in { --dz: #6d5bd0; --dz-soft: color-mix(in srgb, var(--dz) 12%, #fff); --dz-panel: #ffffff; --dz-line: rgba(38, 36, 32, 0.1); --dz-ink: #262420; --dz-muted: #625d56; display: flex; align-items: center; gap: 10px; padding: 0; margin: 0 6px 0 0; background: none; border: 0; box-shadow: none; min-height: 0; height: auto; }
 .dz-top-in .dz-grow { display: none; }
+
+/* Monday wishes: the page sits in the middle of the stage at every zoom, and zooming has its own bar,
+   bottom right, with a slider, the size and Fit. */
+.dz-viewport { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.dz-viewport > .dz-scroll { flex: 1; min-height: 0; }
+.dz-board { display: grid; place-items: center; box-sizing: border-box; margin: 0; min-width: max(100%, var(--bw, 100%)); min-height: max(100%, var(--bh, 100%)); width: max-content; }
+.dz-board > .dz-paper { position: relative; left: auto; top: auto; }
+.dz-zoombar { position: absolute; right: 16px; bottom: 16px; z-index: 6; display: flex; align-items: center; gap: 2px; padding: 5px; border-radius: 14px; background: color-mix(in srgb, var(--dz-panel) 92%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); box-shadow: var(--dz-shadow), 0 0 0 1px var(--dz-line); }
+.dz-zb { width: 32px; height: 32px; display: grid; place-items: center; border: 0; border-radius: 9px; background: none; color: var(--dz-ink); cursor: pointer; }
+.dz-zb:hover { background: color-mix(in srgb, var(--dz-ink) 7%, transparent); }
+.dz-zb:focus-visible, .dz-zpct:focus-visible, .dz-zr:focus-visible { outline: 2px solid var(--dz); outline-offset: 1px; }
+.dz-zr { -webkit-appearance: none; appearance: none; width: 120px; height: 4px; margin: 0 6px; border-radius: 4px; cursor: pointer; background: linear-gradient(to right, var(--dz) var(--zp, 50%), color-mix(in srgb, var(--dz-ink) 14%, transparent) var(--zp, 50%)); }
+.dz-zr::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%; background: var(--dz-panel); box-shadow: 0 0 0 1.5px var(--dz), 0 2px 6px rgba(0, 0, 0, .2); }
+.dz-zr::-moz-range-thumb { width: 16px; height: 16px; border: 0; border-radius: 50%; background: var(--dz-panel); box-shadow: 0 0 0 1.5px var(--dz), 0 2px 6px rgba(0, 0, 0, .2); }
+.dz-zpct { min-width: 56px; height: 32px; border: 0; border-radius: 9px; background: none; color: var(--dz-ink); font: 700 12.5px var(--sans); font-variant-numeric: tabular-nums; cursor: pointer; }
+.dz-zpct:hover { background: color-mix(in srgb, var(--dz-ink) 7%, transparent); }
+.dz-zsep { width: 1px; height: 20px; margin: 0 2px; background: var(--dz-line); }
+@media (max-width: 860px) { .dz-zr { display: none; } .dz-zoombar { right: 10px; bottom: 10px; } }
