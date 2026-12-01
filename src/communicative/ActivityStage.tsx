@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import { NSelect } from '../components/Select';
 import { useImageSrc } from '../editor/PackNode';
-import { ACTIVITY_LABELS, boardArt, boardLayout, boardStyleOf, dominoTiles, plainText, type ActivityConfig, type ActivityPicture, type ActivityItem, type Participant } from './model';
+import { ACTIVITY_LABELS, BOARD_RULE, boardArt, boardLayout, boardMoverOf, boardStyleOf, dominoTiles, plainText, type ActivityConfig, type ActivityPicture, type ActivityItem, type Participant } from './model';
 import { currentPerson, learnerCallVisibility, nextRoller, opinionsShown, surveyCounts, type ActivityAction, type ActivityState } from './state';
 
 export type ActivityStageProps = {
@@ -131,10 +131,12 @@ export function ActivityStage({ config: c, state: s, selfId, teacher = false, se
     },90);
     return ()=>window.clearInterval(tick);
   }, [c.kind,s.positions,s.phase]);
+  // Each roll or flip tumbles, even when it lands on the same face as the last one.
+  const rollKey = s.die === null ? '' : `${s.die}:${s.coin ?? ''}:${JSON.stringify(s.positions)}`;
   useEffect(()=>{
-    if(c.kind!=='board'||s.die===null||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
-    setRolling(true);const spin=window.setInterval(()=>setTumble(1+Math.floor(Math.random()*6)),85);const timer=window.setTimeout(()=>{window.clearInterval(spin);setRolling(false);},900);return ()=>{window.clearInterval(spin);window.clearTimeout(timer);};
-  },[c.kind,s.die]);
+    if(c.kind!=='board'||!rollKey||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+    setRolling(true);const spin=window.setInterval(()=>setTumble(t=>boardMoverOf(c.settings.mover)==='coin'?t+1:1+Math.floor(Math.random()*6)),85);const timer=window.setTimeout(()=>{window.clearInterval(spin);setRolling(false);},900);return ()=>{window.clearInterval(spin);window.clearTimeout(timer);};
+  },[c.kind,rollKey,c.settings.mover]);
   const active = currentPerson(s), myTurn = teacher || active?.id === selfId;
   const running = s.phase === 'running', canAct = running && !busy;
   const remaining = s.endsAt === null ? null : Math.max(0, Math.ceil((s.endsAt - now) / 1000));
@@ -164,10 +166,17 @@ export function ActivityStage({ config: c, state: s, selfId, teacher = false, se
       const square = c.items[s.positions[active?.id ?? ''] ?? 0];
       const roller = nextRoller(c, s), canRoll = (teacher || roller === selfId) && running && !busy && !rolling;
       const roll = () => { if (canRoll) send({ type: 'roll', die: 0 }); };
+      const coinGame = boardMoverOf(c.settings.mover) === 'coin';
+      const verb = coinGame ? 'Flip' : 'Roll';
+      // With a coin, the coin is the button: it spins, then lands on heads or tails.
+      const face = rolling ? (tumble % 2 ? 'heads' : 'tails') : s.coin ?? 'heads';
+      const coin = <button type="button" className={`ca-coin ${rolling ? 'rolling' : ''} ${canRoll ? 'ready' : ''}`} data-face={face} disabled={!canRoll} onClick={roll} aria-label={s.die === null || !s.coin ? (canRoll ? 'Flip the coin' : 'Coin') : `Coin: ${s.coin}`}><span className="ca-coin-face">{face === 'heads' ? 'H' : 'T'}</span></button>;
+      const rule = <p className="ca-move-rule"><span className="ca-move-ic" aria-hidden="true">{coinGame ? <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="12" cy="12" r="8.5" /><circle cx="12" cy="12" r="5" /></svg> : <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><rect x="4" y="4" width="16" height="16" rx="3.5" /><path d="M8.6 8.6h.01M12 12h.01M15.4 15.4h.01" strokeWidth="3.2" /></svg>}</span>{BOARD_RULE[coinGame ? 'coin' : 'die']}</p>;
+      const result = s.die !== null && !rolling ? <p className="ca-move-result" role="status">{coinGame ? (s.coin === 'tails' ? 'Tails: move 2 squares.' : 'Heads: move 1 square.') : `You rolled ${s.die}: move ${s.die} ${s.die === 1 ? 'square' : 'squares'}.`}</p> : null;
       // The die is the button: click it (or the button beside it) to roll. It tumbles, then lands.
-      const die = <button type="button" className={`ca-die ${rolling ? 'rolling' : ''} ${canRoll ? 'ready' : ''}`} data-face={rolling ? tumble : s.die ?? 1} disabled={!canRoll} onClick={roll} aria-label={s.die === null ? (canRoll ? 'Roll the die' : 'Die') : `Die: ${s.die}`}>{Array.from({length:9},(_,n)=><i key={n}/>)}</button>;
+      const die = coinGame ? coin : <button type="button" className={`ca-die ${rolling ? 'rolling' : ''} ${canRoll ? 'ready' : ''}`} data-face={rolling ? tumble : s.die ?? 1} disabled={!canRoll} onClick={roll} aria-label={s.die === null ? (canRoll ? 'Roll the die' : 'Die') : `Die: ${s.die}`}>{Array.from({length:9},(_,n)=><i key={n}/>)}</button>;
       inner = <><div className="ca-board-wrap"><div className="ca-board-stage" style={vars({ '--cols': cols, '--rows': rows })}><div className={`ca-board ca-board-${style}`} style={vars({ '--cols': cols, '--rows': rows })}>{style === 'spiral' && art && <div className="ca-board-art" dangerouslySetInnerHTML={{ __html: art }} />}{c.items.map((item, n) => <div key={item.id} className={`ca-sq ${item.special ?? ''} ${Object.values(positions).includes(n) ? 'here' : ''}`} style={layout(n)}><span className="ca-sq-n">{n + 1}</span><Picture item={item} /><span className="ca-sq-text">{item.special === 'start' ? 'Start' : item.special === 'finish' ? 'Finish' : item.title}</span><span className="ca-pins">{s.people.filter(p => positions[p.id] === n).map(p => <span key={p.id} className="ca-pinname" title={p.name}><span className="ca-pin" style={vars({ '--c': colour(s.people.indexOf(p)) })}><span>{initials(p.name)}</span></span><span className="sr-only">{p.name}</span></span>)}</span></div>)}{style === 'ladders' && art && <div className="ca-board-art" dangerouslySetInnerHTML={{ __html: art }} />}</div></div>
-        <aside className="ca-board-side"><div className="ca-dice-row">{die}{canRoll ? <button type="button" className="btn primary ca-roll" onClick={roll}>Roll</button> : null}</div>{s.die !== null && square && !rolling && <div className="ca-prompt ca-paper"><span className="eyebrow">Square {(s.positions[active?.id ?? ''] ?? 0) + 1}</span><div className="ca-prompt-text">{body(square)}</div></div>}{!myTurn && running && (roller === selfId ? <p className="ca-next-roll" role="status">You roll next. Listen to {active?.name.split(/\s+/)[0] ?? 'your partner'} first, then roll the die.</p> : <Wait title={`${active?.name ?? 'Your partner'} is playing`}>Watch their token, then listen to their answer.</Wait>)}<div className="ca-players">{s.people.map((p, n) => <span key={p.id} className={`ca-player ${active?.id === p.id ? 'now' : ''}`} style={vars({ '--c': colour(n) })}><span className="ca-pin"><span>{initials(p.name)}</span></span>{p.name.split(/\s+/)[0]}<small>{(positions[p.id] ?? 0) + 1}</small></span>)}</div></aside></div></>;
+        <aside className="ca-board-side">{rule}<div className="ca-dice-row">{die}{canRoll ? <button type="button" className="btn primary ca-roll" onClick={roll}>{verb}</button> : result}</div>{s.die !== null && square && !rolling && <div className="ca-prompt ca-paper"><span className="eyebrow">Square {(s.positions[active?.id ?? ''] ?? 0) + 1}</span><div className="ca-prompt-text">{body(square)}</div></div>}{!myTurn && running && (roller === selfId ? <p className="ca-next-roll" role="status">You roll next. Listen to {active?.name.split(/\s+/)[0] ?? 'your partner'} first, then {coinGame ? 'flip the coin' : 'roll the die'}.</p> : <Wait title={`${active?.name ?? 'Your partner'} is playing`}>Watch their token, then listen to their answer.</Wait>)}<div className="ca-players">{s.people.map((p, n) => <span key={p.id} className={`ca-player ${active?.id === p.id ? 'now' : ''}`} style={vars({ '--c': colour(n) })}><span className="ca-pin"><span>{initials(p.name)}</span></span>{p.name.split(/\s+/)[0]}<small>{(positions[p.id] ?? 0) + 1}</small></span>)}</div></aside></div></>;
       break;
     }
     case 'bingo': {

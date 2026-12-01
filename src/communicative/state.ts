@@ -1,10 +1,12 @@
 import {splitKey} from '../lib/questions';
-import { bingoCards, bingoClaim, checkDominoes, dominoTiles, shuffled, validateActivity, type ActivityConfig, type Participant, boardJumps, boardStyleOf } from './model';
+import { bingoCards, bingoClaim, checkDominoes, dominoTiles, shuffled, validateActivity, type ActivityConfig, type Participant, boardJumps, boardStyleOf, boardMoverOf } from './model';
 
 export type ActivityState = {
   actorRevisions?: Record<string, number>;
   seq: number; phase: 'ready' | 'running' | 'revealed' | 'ended'; people: Participant[]; turn: number;
   positions: Record<string, number>; skip: Record<string, boolean>; scores: Record<string, number>; die: number | null;
+  // Board with a coin: the last flip. `die` then holds the squares it moved (1 or 2).
+  coin?: 'heads' | 'tails' | null;
   order: string[]; agreed: string[]; submitted: boolean; checked: boolean; correct: boolean | null;
   cards: Record<string, string[]>; marked: Record<string, string[]>; called: string[]; currentCall: string | null;
   claims: Record<string, { valid: boolean; lines: number; uncalled: string[] }>;
@@ -21,7 +23,7 @@ export type ActivityState = {
 };
 export type ActivityAction =
   | { type: 'start' | 'reveal' | 'end' | 'reset' | 'settle' | 'nextTurn' | 'claim' | 'agree' | 'check' | 'skip' | 'gotIt' | 'swap' | 'timerElapsed' }
-  | { type: 'roll'; die: number }
+  | { type: 'roll'; die: number; coin?: 'heads' | 'tails' }
   | { type: 'call'; itemId: string }
   | { type: 'mark'; itemId: string }
   | { type: 'flip'; cardId: string }
@@ -40,7 +42,7 @@ export function initialActivity(c: ActivityConfig, people: Participant[], random
   if(c.kind==='memory')for(const item of c.items)for(const side of ['a','b'] as const){let id='';for(let tries=0;tries<32;tries++){id=Math.floor(random()*4294967295).toString(36)+Math.floor(random()*4294967295).toString(36);if(!deckMap[id])break;}if(deckMap[id])throw new Error('Shuffle the cards again.');deckMap[id]={itemId:item.id,side};}
   return {
     actorRevisions: {}, seq: 0, phase: 'ready', people: c.settings.turnOrder === 'random' ? shuffled(people, random) : [...people], turn: 0,
-    positions: Object.fromEntries(people.map(p => [p.id, 0])), skip: {}, scores: {}, die: null,
+    positions: Object.fromEntries(people.map(p => [p.id, 0])), skip: {}, scores: {}, die: null, coin: null,
     order: ['strips', 'dominoes', 'ranking', 'speaking'].includes(c.kind) ? shuffled(c.items.map(i => i.id), random) : c.items.map(i => i.id),
     agreed: [], submitted: false, checked: false, correct: null,
     cards: c.kind === 'bingo' ? bingoCards(c, people, random) : {}, marked: {}, called: [], currentCall: null, claims: {},
@@ -113,10 +115,18 @@ export function transition(c: ActivityConfig, state: ActivityState, a: ActivityA
       // The next player's roll also ends the last turn, so nobody has to press a "Finish turn" button.
       if (s.die !== null) { const again = c.items[s.positions[currentPerson(s)!.id]]?.special === 'again'; s.die = null; if (!again) advance(); }
       if (!actor.teacher && currentPerson(s)?.id !== actor.id) throw new Error('Wait for your turn.');
-      if (!Number.isInteger(a.die) || a.die < 1 || a.die > 6) throw new Error('Roll a six-sided die.');
+      // A die moves 1 to 6 squares; a coin moves 1 (heads) or 2 (tails).
+      let steps: number;
+      if (boardMoverOf(c.settings.mover) === 'coin') {
+        if (a.coin !== 'heads' && a.coin !== 'tails') throw new Error('Flip the coin.');
+        steps = a.coin === 'heads' ? 1 : 2; s.coin = a.coin;
+      } else {
+        if (!Number.isInteger(a.die) || a.die < 1 || a.die > 6) throw new Error('Roll a six-sided die.');
+        steps = a.die; s.coin = null;
+      }
       const who = currentPerson(s)!.id;
-      const pos = Math.min(c.items.length - 1, (s.positions[who] ?? 0) + a.die);
-      const item = c.items[pos]; s.positions[who] = pos; s.die = a.die;
+      const pos = Math.min(c.items.length - 1, (s.positions[who] ?? 0) + steps);
+      const item = c.items[pos]; s.positions[who] = pos; s.die = steps;
       if (boardStyleOf(c.settings.boardStyle) === 'ladders') { const jump = boardJumps(c.items.length)[pos]; if (jump !== undefined) s.positions[who] = jump; }
       if (item.special === 'back') s.positions[who] = Math.max(0, pos - Math.max(1, item.move ?? 2));
       if (item.special === 'miss') s.skip[who] = true;
@@ -126,7 +136,7 @@ export function transition(c: ActivityConfig, state: ActivityState, a: ActivityA
     case 'nextTurn':
       running(); ownTurn();
       if (c.kind === 'board') {
-        if (s.die === null) throw new Error('Roll the die first.');
+        if (s.die === null) throw new Error(boardMoverOf(c.settings.mover) === 'coin' ? 'Flip the coin first.' : 'Roll the die first.');
         const again = c.items[s.positions[currentPerson(s)!.id]]?.special === 'again';
         s.die = null; if (!again) advance();
       } else throw new Error('Use the controls for this activity.');
@@ -307,6 +317,15 @@ export function configForLearner(c: ActivityConfig, s: ActivityState, learnerId:
 export function surveyCounts(s: ActivityState, itemId: string): Record<string, number> {
   if (s.surveyResults?.[itemId]) return s.surveyResults[itemId];
   return Object.values(s.answers).reduce<Record<string, number>>((out, answers) => { const a = answers[itemId]; if (a) out[a] = (out[a] ?? 0) + 1; return out; }, {});
+}
+
+// A roll with its chance filled in: the server uses a secure random number, practice and previews
+// use Math.random. `randomInt(n)` gives 0 to n - 1.
+export function withRoll<A extends ActivityAction>(c: ActivityConfig, a: A, randomInt: (n: number) => number): A {
+  if (a.type !== 'roll') return a;
+  if (boardMoverOf(c.settings.mover) === 'coin') { const coin = randomInt(2) === 0 ? 'heads' : 'tails'; return { ...a, coin, die: coin === 'heads' ? 1 : 2 }; }
+  const { coin: _coin, ...rest } = a as Extract<ActivityAction, { type: 'roll' }>; void _coin;
+  return { ...rest, die: randomInt(6) + 1 } as A;
 }
 
 // Who rolls next on a board: the current player before they roll, then the next player (or the same one

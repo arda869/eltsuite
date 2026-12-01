@@ -259,3 +259,9 @@ table.pa-fsw td {height:var(--pa-row-height,15.5mm);}
 .pa-rot { position: absolute; top: 50%; left: 50%; width: 214mm; height: 170mm; transform: translate(-50%, -50%) rotate(90deg); display: flex; align-items: center; justify-content: center; }
 .pa-rot .pa-board { max-height: none; width: 100%; height: 100%; box-sizing: border-box; }
 .pa-rot .pa-board-spiral { width: max-content; height: max-content; margin: auto; }
+/* The movement rule under the board (die or coin), in the label face and the accent. */
+.pa-rot { flex-direction: column; gap: 2.5mm; }
+.pa-rot .pa-board:not(.pa-board-spiral) { height: auto; flex: 1 1 0; min-height: 0; }
+.pa-rot .pa-board-spiral { flex: none; }
+.pa-board-rule { flex: none; margin: 0; font: 600 9pt/1.2 Karla, var(--sans, sans-serif); color: var(--ink); text-align: center; }
+.pa-board-rule b { margin-right: 1.5mm; padding: .6mm 2mm; border-radius: 99px; background: var(--accent); color: var(--accent-ink, #fff); font-weight: 800; letter-spacing: .04em; text-transform: uppercase; font-size: 7.4pt; }

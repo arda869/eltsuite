@@ -1,4 +1,4 @@
-import { ACTIVITY_LABELS, bingoCards, boardArt, boardLayout, boardStyleOf, dominoTiles, plainText, shuffled, type ActivityConfig, type ActivityItem, type Participant } from './model';
+import { ACTIVITY_LABELS, BOARD_RULE, bingoCards, boardArt, boardLayout, boardMoverOf, boardStyleOf, dominoTiles, plainText, shuffled, type ActivityConfig, type ActivityItem, type Participant } from './model';
 
 const esc = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]!);
 export type ActivityPrintPiece = { html: string; cutout: boolean; label: string };
@@ -36,7 +36,10 @@ export function printActivity(c: ActivityConfig, o: ActivityPrintOptions = {}): 
       const board = `<div class="pa-board pa-board-${style}" style="${style === 'spiral' ? (() => { const cell = Math.min(150 / rows, 198 / cols).toFixed(1); return `grid-template-columns:repeat(${cols},${cell}mm);grid-template-rows:repeat(${rows},${cell}mm);width:max-content;margin:0 auto`; })() : `grid-template-columns:repeat(${cols},1fr);grid-template-rows:repeat(${rows},1fr);height:100%`};--pa-board-font:${c.items.length > 36 ? '8' : '9.2'}pt">${style === 'spiral' ? `<div class="pa-board-art">${art}</div>` : ''}${c.items.map((item, n) => `<div class="pa-sq ${item.special ? 'special' : ''} ${esc(item.special || '')}" style="${at(n)}"><b class="n">${n + 1}</b>${picture(item, o)}<span>${esc(item.special === 'start' ? 'Start' : item.special === 'finish' ? 'Finish' : item.title || plainText(item.content))}</span></div>`).join('')}${style === 'ladders' ? `<div class="pa-board-art">${art}</div>` : ''}</div>`;
       // No cut-out counters: learners use a coin or a rubber.
       // A board is landscape: it turns on the page to fill it, so the page itself stays portrait.
-      return [piece(`<div class="pa-rot-page"><div class="pa-rot">${board}</div></div>`, 'Board game'), ...(c.settings.printDie ? [piece(dieNet(),'Die net',true)] : [])];
+      // How to move is printed with the board, so the rule travels with the paper.
+      const mover = boardMoverOf(c.settings.mover);
+      const rule = `<p class="pa-board-rule"><b>${mover === 'coin' ? 'Coin' : 'Die'}</b> ${esc(BOARD_RULE[mover])}</p>`;
+      return [piece(`<div class="pa-rot-page"><div class="pa-rot">${board}${rule}</div></div>`, 'Board game'), ...(mover === 'die' && c.settings.printDie ? [piece(dieNet(),'Die net',true)] : [])];
     }
     case 'bingo': {
       const count = Math.max(1, Math.min(100, o.cards ?? c.settings.printCards ?? 12));

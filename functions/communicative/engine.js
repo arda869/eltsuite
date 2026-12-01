@@ -193,6 +193,11 @@ function boardLayout(count, style = "snake") {
   return { cols, rows, cells: cells.slice(0, count) };
 }
 var boardStyleOf = (style) => style === "spiral" || style === "ladders" ? style : "snake";
+var boardMoverOf = (mover) => mover === "coin" ? "coin" : "die";
+var BOARD_RULE = {
+  die: "Roll the die. Move forward the number you roll.",
+  coin: "Flip the coin. Heads: move 1 square. Tails: move 2 squares."
+};
 function boardJumps(count) {
   const { cols, cells } = boardLayout(count, "snake"), jumps = {}, used = /* @__PURE__ */ new Set([0, count - 1]);
   const pairs = count < 20 ? 1 : count < 36 ? 2 : 3;
@@ -646,6 +651,7 @@ function initialActivity(c, people, random = Math.random) {
     skip: {},
     scores: {},
     die: null,
+    coin: null,
     order: ["strips", "dominoes", "ranking", "speaking"].includes(c.kind) ? shuffled(c.items.map((i) => i.id), random) : c.items.map((i) => i.id),
     agreed: [],
     submitted: false,
@@ -758,12 +764,21 @@ function transition(c, state, a, actor, now, random = Math.random) {
         if (!again) advance();
       }
       if (!actor.teacher && currentPerson(s)?.id !== actor.id) throw new Error("Wait for your turn.");
-      if (!Number.isInteger(a.die) || a.die < 1 || a.die > 6) throw new Error("Roll a six-sided die.");
+      let steps;
+      if (boardMoverOf(c.settings.mover) === "coin") {
+        if (a.coin !== "heads" && a.coin !== "tails") throw new Error("Flip the coin.");
+        steps = a.coin === "heads" ? 1 : 2;
+        s.coin = a.coin;
+      } else {
+        if (!Number.isInteger(a.die) || a.die < 1 || a.die > 6) throw new Error("Roll a six-sided die.");
+        steps = a.die;
+        s.coin = null;
+      }
       const who = currentPerson(s).id;
-      const pos = Math.min(c.items.length - 1, (s.positions[who] ?? 0) + a.die);
+      const pos = Math.min(c.items.length - 1, (s.positions[who] ?? 0) + steps);
       const item = c.items[pos];
       s.positions[who] = pos;
-      s.die = a.die;
+      s.die = steps;
       if (boardStyleOf(c.settings.boardStyle) === "ladders") {
         const jump = boardJumps(c.items.length)[pos];
         if (jump !== void 0) s.positions[who] = jump;
@@ -780,7 +795,7 @@ function transition(c, state, a, actor, now, random = Math.random) {
       running();
       ownTurn();
       if (c.kind === "board") {
-        if (s.die === null) throw new Error("Roll the die first.");
+        if (s.die === null) throw new Error(boardMoverOf(c.settings.mover) === "coin" ? "Flip the coin first." : "Roll the die first.");
         const again = c.items[s.positions[currentPerson(s).id]]?.special === "again";
         s.die = null;
         if (!again) advance();
@@ -1026,6 +1041,16 @@ function surveyCounts(s, itemId) {
     return out;
   }, {});
 }
+function withRoll(c, a, randomInt) {
+  if (a.type !== "roll") return a;
+  if (boardMoverOf(c.settings.mover) === "coin") {
+    const coin = randomInt(2) === 0 ? "heads" : "tails";
+    return { ...a, coin, die: coin === "heads" ? 1 : 2 };
+  }
+  const { coin: _coin, ...rest } = a;
+  void _coin;
+  return { ...rest, die: randomInt(6) + 1 };
+}
 function nextRoller(c, state) {
   if (state.die === null) return currentPerson(state)?.id;
   const t = structuredClone(state);
@@ -1046,11 +1071,13 @@ export {
   ACTIVITY_COLOURS,
   ACTIVITY_KINDS,
   ACTIVITY_LABELS,
+  BOARD_RULE,
   bingoCards,
   bingoClaim,
   boardArt,
   boardJumps,
   boardLayout,
+  boardMoverOf,
   boardStyleOf,
   checkDominoes,
   configForLearner,
@@ -1069,5 +1096,6 @@ export {
   stateForLearner,
   surveyCounts,
   transition,
-  validateActivity
+  validateActivity,
+  withRoll
 };

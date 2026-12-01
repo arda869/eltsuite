@@ -31,6 +31,7 @@ export type ActivitySettings = {
   nameOnce?: boolean; showFollowUp?: boolean; layout?: 'list' | 'grid' | 'diamond';
   noCorrectAnswer?: boolean; showNames?: boolean; lowLabel?: string; highLabel?: string; askReason?: boolean;
   versions?: { name: string; picture: ActivityPicture }[]; differences?: Difference[]; printCards?: number; printDie?: boolean;
+  mover?: 'die' | 'coin'; // board: a six-sided die (move 1 to 6), or a coin (heads 1 square, tails 2). Die when not set.
 };
 export type ActivityConfig = { id: string; kind: ActivityKind; instruction: string; items: ActivityItem[]; settings: ActivitySettings };
 export type Participant = { id: string; name: string; teamId?: string };
@@ -199,6 +200,13 @@ export function boardLayout(count: number, style: ActivitySettings['boardStyle']
 
 // Board styles. Old boards saved as 'path' (a grid read left to right) now show as the winding path.
 export type BoardStyle = 'snake' | 'spiral' | 'ladders';
+// How learners move on a board. Games saved before the choice existed use the die.
+export type BoardMover = 'die' | 'coin';
+export const boardMoverOf = (mover?: string): BoardMover => mover === 'coin' ? 'coin' : 'die';
+export const BOARD_RULE: Record<BoardMover, string> = {
+  die: 'Roll the die. Move forward the number you roll.',
+  coin: 'Flip the coin. Heads: move 1 square. Tails: move 2 squares.',
+};
 export const boardStyleOf = (style?: string): BoardStyle => style === 'spiral' || style === 'ladders' ? style : 'snake';
 
 // Snakes and ladders: the same fixed jumps for every board of this size, so the board, the print and the
