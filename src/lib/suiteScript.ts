@@ -1,3 +1,4 @@
+import { prettyCommand } from './suiteScriptPretty';
 import type { JSONContent } from '@tiptap/react';
 import { suiteScriptSafeMeta, suiteScriptValidMeta } from './suiteScriptMeta';
 import { calAttrs, calDays, calTimes, WEEKDAYS, type CalSlot } from './calendar';
@@ -35,8 +36,8 @@ function nativeCommand(name: 'element' | 'question', node: JSONContent, label?: 
   const prefix = label === undefined ? '' : `type: ${encoded(label)}, `;
   const compact = `@${name}(${prefix}data: ${encoded(node)})`;
   if (compact.length <= 110) return compact;
-  const data = JSON.stringify(node, null, 2).replace(/\n/g, '\n  ');
-  return `@${name}(\n${label === undefined ? '' : `  type: ${encoded(label)},\n`}  data: ${data}\n)`;
+  // Long elements open on readable lines, the way Format lays them out.
+  return prettyCommand(compact, true) ?? compact;
 }
 
 function fileCommand(node: JSONContent): string {

@@ -86,3 +86,8 @@ html:root .cd-save-status.error { color: var(--wrong); background: color-mix(in 
 @keyframes cd-save-in { to { opacity: 1; } }
 @keyframes cd-save-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { html:root .cd-save-status:not(.error)::before { animation: none; } }
+
+/* The SuiteScript mark (components/SuiteScriptMark.tsx). */
+.ss-mark { display: inline-flex; align-items: center; gap: 9px; flex: none; }
+.ss-mark svg { display: block; flex: none; filter: drop-shadow(0 2px 5px rgba(21, 27, 43, .22)); }
+.ss-mark-name { font: 500 19px/1 var(--serif); letter-spacing: -.01em; color: var(--ink); }

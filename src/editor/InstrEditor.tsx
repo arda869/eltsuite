@@ -138,8 +138,8 @@ export function InstrEditor({ doc, text, classId: givenClass, lessonId: givenLes
       { label: 'Paste', icon: 'paste', hint: keyLabel('Mod+V'), onClick: () => { void navigator.clipboard.readText().then(value => { field.focus(); document.execCommand('insertText', false, value); }).catch(() => void tell('Use your normal Paste shortcut here.')); } },
       { label: 'Select all', icon: 'selectAll', hint: keyLabel('Mod+A'), onClick: () => editor.chain().focus().selectAll().run() },
       'sep',
-      ...(onSuiteScriptTask ? [{ label: 'Edit whole task as SuiteScript', icon: 'suite', onClick: () => { setDefOpen(false); onSuiteScriptTask(); } }] : []),
-      { label: onSuiteScriptTask ? 'Edit this instruction as SuiteScript' : 'Edit as SuiteScript', icon: 'script', onClick: () => { setDefOpen(false); setSourceMode(true); } },
+      ...(onSuiteScriptTask ? [{ label: 'Edit whole task as SuiteScript', icon: 'suiteScript', onClick: () => { setDefOpen(false); onSuiteScriptTask(); } }] : []),
+      { label: onSuiteScriptTask ? 'Edit this instruction as SuiteScript' : 'Edit as SuiteScript', icon: 'suiteScript', onClick: () => { setDefOpen(false); setSourceMode(true); } },
     ]);
   };
   return (

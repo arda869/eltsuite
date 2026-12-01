@@ -1,5 +1,6 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
 import { AiMark } from './AiMark';
+import { SuiteScriptMark } from './SuiteScriptMark';
 import { Link } from 'react-router-dom';
 
 // Interface icons for the lesson toolbars: thin strokes, rounded ends, in the text colour.
@@ -132,10 +133,22 @@ const P: Record<string, ReactNode> = {
   ground: <><path d="M3.5 19.5h17" /><path d="M5.5 22l2-2.5M10 22l2-2.5M14.5 22l2-2.5" strokeOpacity=".55" /><circle cx="12" cy="7" r="2.5" /><path d="M12 9.5v6M9 12h6M12 15.5l-2.5 4M12 15.5l2.5 4" /></>,
   learnerA: <><circle cx="10" cy="8" r="3.2" /><path d="M3.5 19.5c.7-3.4 3.3-5.3 6.5-5.3" /><path d="M14 20l2.8-7 2.8 7M15 17.6h3.6" strokeLinejoin="round" /></>,
   learnerB: <><circle cx="10" cy="8" r="3.2" /><path d="M3.5 19.5c.7-3.4 3.3-5.3 6.5-5.3" /><path d="M15 13h2.4a1.7 1.7 0 0 1 0 3.4H15zM15 16.4h2.8a1.8 1.8 0 0 1 0 3.6H15z" strokeLinejoin="round" /></>,
+  pageBreak: <><path d="M6 3.5v5h12v-5M6 20.5v-5h12v5" /><path d="M3.5 12h3M9.5 12h5M17.5 12h3" /></>,
+  tabNew: <><path d="M3.5 19.5V8a1.5 1.5 0 0 1 1.5-1.5h4.5L11 9h8a1.5 1.5 0 0 1 1.5 1.5v9" /><path d="M3.5 19.5h17M15 12.5v4M13 14.5h4" /></>,
+  section: <><rect x="4" y="3.5" width="16" height="7" rx="1.2" /><rect x="4" y="13.5" width="16" height="7" rx="1.2" strokeDasharray="2 2" /></>,
+  landscape: <><rect x="3" y="6.5" width="18" height="11" rx="1.5" /><path d="M7 14l3-3 2.5 2.5L15 11l2.5 3" /></>,
+  headerFooter: <><rect x="5" y="3.5" width="14" height="17" rx="1.5" /><path d="M8 7h8M8 17h3M14.5 17h1.5" /><path d="M8 11h8M8 13.5h5" strokeOpacity=".45" /></>,
+  table: <><rect x="3.5" y="5" width="17" height="14" rx="1.5" /><path d="M3.5 10h17M3.5 14.5h17M9.5 5v14M15 5v14" /></>,
+  bookmark: <path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1z" strokeLinejoin="round" />,
+  omega: <path d="M5 19.5h4.5v-2.2C7.2 16 5.5 13.6 5.5 11a6.5 6.5 0 0 1 13 0c0 2.6-1.7 5-4 6.3v2.2H19" strokeLinejoin="round" />,
+  hr: <><path d="M3.5 12h17" strokeWidth="2" /><path d="M6 7h12M6 17h8" strokeOpacity=".4" /></>,
+  lineSpacing: <><path d="M11 6h9.5M11 12h9.5M11 18h9.5" /><path d="M5.5 5v14M3.5 7l2-2 2 2M3.5 17l2 2 2-2" /></>,
+  wordCount: <><path d="M4 7h10M4 12h7M4 17h9" /><path d="M16.5 10.5h4M16 14h4.5M17.5 9l-1 7M20 9l-1 7" /></>,
 };
 
 export function UiIcon({ name, size = 18 }: { name: string; size?: number }) {
   if (name === 'ai' || name === 'videoSparkles') return <AiMark size={size}/>;
+  if (name === 'suiteScript') return <SuiteScriptMark size={size + 1} />;
   return (
     <svg className="ui-icon" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
       {P[name]}
