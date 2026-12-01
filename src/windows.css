@@ -76,3 +76,13 @@ html:root .dialog > .dialog-actions .btn.primary { min-width: 104px; }
 .sx-act.sx-menu-btn[aria-expanded='true'], .sx-act.sx-menu-btn:focus-visible { background: #2a2825; }
 .sx-act.sx-menu-btn.on { color: #ff6b5e; }
 .sx-act.sx-menu-btn.on span { color: #ffb3ab; }
+
+/* Collab: saving never moves the page. While it saves, a small note waits a moment and then shows in
+   the corner; if saving fails it stays there with Retry. */
+html:root .cd-save-status { position: fixed; right: 20px; bottom: calc(20px + var(--suite-dock-space, 0px)); z-index: 90; display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; background: var(--paper); color: var(--muted); box-shadow: 0 0 0 1px var(--hair), 0 10px 26px -14px rgba(38, 36, 32, .45); font: 600 12.5px var(--sans); }
+html:root .cd-save-status:not(.error) { opacity: 0; pointer-events: none; animation: cd-save-in .2s ease 1.5s forwards; }
+html:root .cd-save-status:not(.error)::before { content: ''; width: 12px; height: 12px; flex: none; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--accent) 25%, transparent); border-top-color: var(--accent); animation: cd-save-spin .8s linear infinite; }
+html:root .cd-save-status.error { color: var(--wrong); background: color-mix(in srgb, var(--wrong) 7%, var(--paper)); }
+@keyframes cd-save-in { to { opacity: 1; } }
+@keyframes cd-save-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { html:root .cd-save-status:not(.error)::before { animation: none; } }
