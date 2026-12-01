@@ -83,6 +83,93 @@ Map example:
 )
 Map positions are fractions of the map from 0 (left or top) to 1 (right or bottom). road, river, footpath, wall, fence and bridge need points; every other kind (building, room, zone, water, roundabout, tree, gate, compass, icon, marker, label) needs x and y, and may have w, h, label, fill and rotation. A marker's label is its letter or number.
 
+Calendar (a read-only calendar or a calendar question):
+@calendar(
+  title: "My week",
+  view: "week",
+  start: "",
+  days: 5,
+  from: "09:00",
+  to: "17:00",
+  step: 60,
+  mode: "read",
+  slots: [
+    { day: "Monday", time: "09:00", text: "English class" },
+    { day: "Wednesday", time: "15:00", text: "Football" }
+  ]
+)
+view is "day", "week" or "month". start is "" for an undated practice calendar, or a date like "2026-03-02" for real dates. With real dates, each day is a date ("2026-03-03"); in an undated week or day, a weekday ("Tuesday"); in an undated month, a number from 1 to 35. Times are on the calendar's grid ("09:00", "09:30" with step: 30). A month has no times. days is 5 or 7 (week view); weekday names the day of an undated day view.
+mode "read" shows the calendar. mode "slots" makes blanks learners fill: { ..., blank: true, teacherOnly: { answers: ["Rehearsal", "Rehearse with B"] } } accepts any of the answers; options: ["Free", "Busy"] lets learners choose; example: true shows a blank already answered as a model. mode "create" lets learners add their own events; put the times that count under the calendar's own teacherOnly: { agreed: [ { at: [{ day: "Thursday", time: "14:00" }], answers: ["Rehearsal"] } ] }. List two times in at to accept either. review: true makes it open-ended (reviewed, not marked). shared: true gives the class one group calendar. Answers always go in teacherOnly, never in text.
+Learner A/B: give each version its own @calendar in its own field. A version's script never includes the other version's clues, learners' answers or another version's answers.
+Find a time to rehearse (A2–B1), Learner A field:
+${SUITE_SCRIPT_HEADER}
+Find a time to rehearse with your partner. Ask: "Are you free on Tuesday at ten?" Answer: "I'm busy then. How about Thursday at two?" Write the rehearsal in your calendar.
+@calendar(
+  title: "Learner A: my week",
+  view: "week",
+  start: "",
+  days: 5,
+  from: "09:00",
+  to: "16:00",
+  step: 60,
+  mode: "slots",
+  slots: [
+    { day: "Tuesday", time: "10:00", text: "Free" },
+    { day: "Wednesday", time: "11:00", text: "Busy" },
+    { day: "Thursday", time: "14:00", blank: true, teacherOnly: { answers: ["Rehearsal", "Rehearse"] } }
+  ]
+)
+Find a time to rehearse, Learner B field:
+${SUITE_SCRIPT_HEADER}
+Find a time to rehearse with your partner. Ask: "Are you free on Wednesday at eleven?" Write the rehearsal in your calendar.
+@calendar(
+  title: "Learner B: my week",
+  view: "week",
+  start: "",
+  days: 5,
+  from: "09:00",
+  to: "16:00",
+  step: 60,
+  mode: "slots",
+  slots: [
+    { day: "Tuesday", time: "10:00", text: "Busy" },
+    { day: "Wednesday", time: "11:00", text: "Free" },
+    { day: "Thursday", time: "14:00", blank: true, teacherOnly: { answers: ["Rehearsal", "Rehearse"] } }
+  ]
+)
+Find a time to rehearse, learners add the event (one learner version shown):
+${SUITE_SCRIPT_HEADER}
+@calendar(
+  title: "Learner A: my week",
+  view: "week",
+  start: "",
+  days: 5,
+  from: "09:00",
+  to: "16:00",
+  step: 60,
+  mode: "create",
+  slots: [
+    { day: "Tuesday", time: "10:00", text: "Free" },
+    { day: "Wednesday", time: "11:00", text: "Busy" },
+    { day: "Thursday", time: "14:00", text: "Free" }
+  ],
+  teacherOnly: { agreed: [
+    { at: [{ day: "Thursday", time: "14:00" }], answers: ["Rehearsal"] }
+  ] }
+)
+Open-ended group plan (reviewed, not marked):
+${SUITE_SCRIPT_HEADER}
+@calendar(
+  title: "Our rehearsal schedule",
+  view: "week",
+  start: "",
+  days: 5,
+  mode: "create",
+  shared: true,
+  review: true,
+  slots: []
+)
+
 MEDIA AND LINKS
 An authorised file uses a permanent typed reference such as @audio("ELTSUITE-6042-9173-8562-3460"). The reference identifies an exact file, not a share link or a filename. Image, video, PDF and Collab references follow the same rule. The receiving teacher and learner audience must already be allowed to use the item. Keep alt text and captions separate from the ID.
 

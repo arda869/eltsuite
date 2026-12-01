@@ -17,6 +17,7 @@ import type { PageSize } from '../pdf/pdfData';
 import { createPortal } from 'react-dom';
 import { TimelineFigure, type TlAttrs } from '../editor/Timeline';
 import { FigureBlock } from '../editor/FigureNodes';
+import { CalendarQuestion } from '../editor/CalendarNode';
 import { DiagramFrame, cellStyle, type DgAttrs, type DgKind } from '../editor/Diagram';
 import { LetterGap } from './LetterGap';
 import { PicFrame } from '../editor/Picture';
@@ -1300,6 +1301,25 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
         return null; // storyboards were removed
       case 'timeline':
         return <TimelineFigure key={key} a={node.attrs as TlAttrs} />;
+      case 'calendar': {
+        const id = node.attrs?.id as string;
+        const res = results?.[id];
+        const rev = revealed?.[id];
+        const asQuestion = (node.attrs?.mode ?? 'read') !== 'read';
+        return (
+          <CalendarQuestion
+            key={key + (asQuestion ? pf(id) : '')}
+            attrs={node.attrs ?? {}}
+            value={responses[id]}
+            onChange={asQuestion ? (v) => onChange?.(id, v as never) : undefined}
+            disabled={!asQuestion || lockedId(id)}
+            result={res?.kind === 'calendar' ? res : !inPen(id) && rev?.kind === 'calendar' ? rev : null}
+            hideAnswers={hideAnswers}
+            me={boardMe}
+            num={asQuestion ? num(id) : undefined}
+          />
+        );
+      }
       case 'chart':
       case 'map':
         return <FigureBlock key={key} figure={node.attrs?.figure} caption={node.attrs?.caption} />;

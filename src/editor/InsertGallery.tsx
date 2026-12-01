@@ -15,10 +15,10 @@ const SECTIONS: Section[] = [
   { title: 'Questions checked by the app', blurb: 'Learners answer, press Check, and see what was right. One point each unless you say otherwise.', keys: ['gap', 'lettergap', 'wordform', 'dropdown', 'radio', 'truefalse', 'notgiven', 'match', 'drop', 'bank', 'order', 'pq-fix', 'pq-transform', 'pq-highlight', 'pq-categorise', 'pq-sentences', 'pq-gapped', 'pq-matching', 'pq-label', 'pq-odd'] },
   { title: 'Listening and pronunciation', blurb: 'Your own recordings and videos, with karaoke scripts, and tasks the browser reads aloud.', keys: ['media', 'inline-video', 'pq-dictation', 'pq-pairs', 'ipa', 'stress', 'phonchart', 'phoncard', 'phonhow'] },
   { title: 'Puzzles and games', blurb: 'For warmers, revision and a change of pace.', keys: ['game', 'pq-crossword', 'pq-wordsearch', 'drawcard', 'wheel', 'boxes'] },
-  { title: 'Speaking, writing and reflection', blurb: 'Open answers you read or the class shares. The long answer is the one you mark.', keys: ['speaking', 'writing', 'upload', 'pq-speaking', 'survey', 'reflect', 'peer', 'board', 'postits'] },
+  { title: 'Speaking, writing and reflection', blurb: 'Open answers you read or the class shares. The long answer is the one you mark.', keys: ['speaking', 'writing', 'upload', 'pq-speaking', 'survey', 'reflect', 'peer', 'board', 'postits', 'calendar-q'] },
   { title: 'Collaboration tools', blurb: 'Live, together: a shared document or a drawing board, for the whole class, each group or each learner.', keys: ['collab', 'drawboard'] },
   { title: 'Diagrams', blurb: 'What you draw on the board: mind maps, Venn diagrams, clines, flow charts and more. Any box can hold a gap, a choice or any question.', keys: ['dg-mind', 'dg-venn', 'dg-compare', 'dg-cline', 'dg-flow', 'dg-cycle', 'dg-tree', 'dg-quad', 'dg-pyramid'] },
-  { title: 'Text and layout', blurb: 'Reading texts, boxes, media and structure.', keys: ['subtask', 'dialogue', 'timeline', 'chart', 'map', 'textbox', 'info', 'reveal', 'image', 'pdf', 'linkcard', 'dictcut', 'subst', 'table', 'heading', 'list', 'numbered', 'quote', 'column'] },
+  { title: 'Text and layout', blurb: 'Reading texts, boxes, media and structure.', keys: ['subtask', 'dialogue', 'timeline', 'chart', 'map', 'calendar', 'textbox', 'info', 'reveal', 'image', 'pdf', 'linkcard', 'dictcut', 'subst', 'table', 'heading', 'list', 'numbered', 'quote', 'column'] },
   { title: 'Teacher training', blurb: 'For teacher training courses: language analysis, lesson plans and loop input. Shown in teacher training classes.', keys: ['tt-analysis', 'tt-plan', 'tt-loop', 'tt-rehearsal', 'tt-exam', 'tt-reflection', 'tt-org'] },
   { title: 'Lesson boxes', blurb: 'Ready-made boxes for aims, rules, tips, useful language and more, with sample content to edit.', keys: ['b-aims', 'b-useful', 'b-dialogue', 'b-rule', 'b-notice', 'b-tip', 'b-watch', 'b-wordbox', 'b-glossary', 'b-pron', 'b-discuss', 'b-didyouknow', 'b-note', 'b-cando'] },
   { title: 'Question bank', blurb: 'Questions you saved to use again.', keys: ['bankpick'] },
@@ -30,7 +30,7 @@ export const QUESTION_SECTIONS: Section[] = [
   { title: 'Answer and check', blurb: 'Questions learners answer and check in the task.', keys: ['gap', 'lettergap', 'wordform', 'dropdown', 'radio', 'truefalse', 'notgiven', 'match', 'drop', 'order', 'pq-fix', 'pq-transform', 'pq-highlight', 'pq-categorise', 'pq-sentences', 'pq-gapped', 'pq-matching', 'pq-label', 'pq-odd'] },
   { title: 'Listening and speaking', blurb: 'Questions learners answer by listening or speaking.', keys: ['pq-dictation', 'pq-pairs', 'pq-speaking'] },
   { title: 'Puzzles', blurb: 'Word questions with a puzzle format.', keys: ['pq-crossword', 'pq-wordsearch'] },
-  { title: 'Writing and reflection', blurb: 'Open answers and responses for the teacher to review.', keys: ['writing', 'reflect', 'peer', 'survey'] },
+  { title: 'Writing and reflection', blurb: 'Open answers and responses for the teacher to review.', keys: ['writing', 'reflect', 'peer', 'survey', 'calendar-q'] },
 ];
 
 // Longer explanations than the / menu hints: what learners do and how it is marked.
@@ -133,6 +133,10 @@ const ABOUT: Record<string, string> = {
   'b-note': 'A sticky note for examples or a list.',
   'b-cando': 'An end-of-lesson self-assessment; answers go to you.',
   dialogue: 'A short conversation: A and B, or real names. One line under the other, or the speakers side by side. Put gaps and choices in the lines, and use it inside a numbered list.',
+  chart: 'A bar chart, line graph, pie chart or table from your own figures. Start from a ready-made chart, then change the data. Sharp on screen and on paper.',
+  map: 'A plan of a town, a building or a room: roads, rivers, places, symbols, compass and letter markers. Good for directions and describing places.',
+  calendar: 'A day, a week or a month, with real dates or an undated practice week. Add events for learners to read, compare and talk about.',
+  'calendar-q': 'Learners fill in times on a calendar, choose from a list, or add their own events. Mix locked examples with blanks; accept more than one answer, or review an open plan. A shared group calendar is optional.',
   timeline: 'A timeline for teaching tenses: NOW, single events, actions in progress, periods, repeated actions, arrows and “not sure”, each with a label. Start from a ready-made tense and change it.',
   drawboard: 'A drawing board, live: draw, write and add pictures. One for the whole class, each group or each learner; lock it, show everyone’s cursor, use the pointer.',
   grammarlink: 'A card that opens a grammar page in the class notebook.',

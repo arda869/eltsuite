@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { WinPopOutIcon } from './Window';
+import { calAttrs, calendarResponseText } from '../lib/calendar';
 import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import type { JSONContent } from '@tiptap/react';
 import { db } from '../lib/firebase';
@@ -65,6 +66,8 @@ function label(node: JSONContent | undefined, r: Response): string {
   if (!isAnswered(r)) return '';
   const a = node?.attrs ?? {};
   switch (node?.type) {
+    case 'calendar':
+      return calendarResponseText(calAttrs(a), r);
     case 'choice':
     case 'mcq': {
       const opts: string[] = a.options ?? [];

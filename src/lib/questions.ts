@@ -1,6 +1,7 @@
 import { mergePack, scorePack, splitPack, type PackKey, type PackKind } from './pack';
 // Question types: what is public, what goes into the answer key, and how answers are scored.
 import type { JSONContent } from '@tiptap/react';
+import { calAnswered, scoreCalendar, type CalExpect, type CalKey, type CalSlot } from './calendar';
 
 export type KeyEntry = (
   | { kind: 'gap'; answers: string[]; cs?: boolean }
@@ -12,13 +13,14 @@ export type KeyEntry = (
   | { kind: 'writing'; model: string }
   | { kind: 'activity'; node: JSONContent } // teacher-only, hydrated from private/activities
   | PackKey
+  | CalKey
 ) & { feedback?: string; hint?: string; ungraded?: boolean };
 export type AnswerKey = Record<string, KeyEntry>;
 export type Response = string | number | number[] | JSONContent | null | undefined;
 export type Responses = Record<string, Response>;
 
-export const QUESTION_TYPES = ['gap', 'mcq', 'choice', 'match', 'dropgap', 'order', 'writing', 'reflect', 'upload', 'pq', 'tt'] as const;
-export const isQuestion = (n: JSONContent) => !!n.attrs?.id && !n.attrs?.example && (QUESTION_TYPES as readonly string[]).includes(n.type ?? '') && !(n.type === 'pq' && n.attrs?.kind === 'speaking') && !(n.type === 'tt' && n.attrs?.mode !== 'complete');
+export const QUESTION_TYPES = ['gap', 'mcq', 'choice', 'match', 'dropgap', 'order', 'writing', 'reflect', 'upload', 'pq', 'tt', 'calendar'] as const;
+export const isQuestion = (n: JSONContent) => !!n.attrs?.id && !n.attrs?.example && (QUESTION_TYPES as readonly string[]).includes(n.type ?? '') && !(n.type === 'pq' && n.attrs?.kind === 'speaking') && !(n.type === 'tt' && n.attrs?.mode !== 'complete') && !(n.type === 'calendar' && (n.attrs?.mode ?? 'read') === 'read');
 export function questionAcceptsTypedAnswer(type: string): boolean {
  return ['gap','writing','tt','pq:fix','pq:transform','pq:dictation','pq:crossword'].includes(type);
 }
@@ -115,6 +117,11 @@ export function splitKey(content: JSONContent, keepActivities = false): { conten
         const { pub, key: k } = splitPack(a.kind as PackKind, a.data ?? {}, id);
         if (k) key[id] = { kind: 'pack', t: a.kind, k };
         out.attrs = { id, kind: a.kind, data: pub, ...(a.kind === 'odd' && a.data?.reason ? { reason: true } : {}) };
+      } else if (n.type === 'calendar' && (a.mode ?? 'read') !== 'read') {
+        // Learners see the times, the locked events and the choices; the answers stay in the key.
+        const slots = (a.slots ?? []) as CalSlot[];
+        key[id] = { kind: 'calendar', slots: Object.fromEntries(slots.filter((x) => x.blank && !x.example).map((x) => [x.id, (x.answers ?? []).filter((v) => v.trim())])), expect: (a.expect ?? []) as CalExpect[], review: !!a.review };
+        out.attrs = { ...a, slots: slots.map((x) => (x.blank && !x.example ? (({ answers: _x, ...rest }) => (void _x, rest))(x) : x)), expect: [] };
       } else if (n.type === 'writing') {
         key[id] = { kind: 'writing', model: a.model ?? '' };
         out.attrs = { id, minWords: a.minWords ?? null, maxWords: a.maxWords ?? null, rich: !!a.rich, spellcheck: !!a.spellcheck, points: a.points ?? 5, genre: a.genre ?? '', rubric: a.rubric ?? 'none', criteria: a.criteria ?? [] };
@@ -176,6 +183,7 @@ export function mergeKey(content: JSONContent, key: AnswerKey): JSONContent {
       if (n.type === 'dropgap' && k.kind === 'drop') out.attrs = { ...a, answer: k.answer };
       if (n.type === 'order' && k.kind === 'order') out.attrs = { id: a.id, sentence: k.answer };
       if (n.type === 'writing' && k.kind === 'writing') out.attrs = { ...a, model: k.model };
+      if (n.type === 'calendar' && k.kind === 'calendar') out.attrs = { ...a, slots: ((a.slots ?? []) as CalSlot[]).map((x) => (k.slots[x.id] ? { ...x, answers: k.slots[x.id] } : x)), expect: k.expect, review: k.review };
       if (n.type === 'pq' && k.kind === 'pack') out.attrs = { id: a.id, kind: a.kind, data: mergePack(a.kind as PackKind, a.data ?? {}, k.k) };
       out.attrs = { ...out.attrs, feedback: k.feedback ?? '', hint: k.hint ?? '' };
       if (k.ungraded === true) out.attrs.noCorrectAnswer = true;
@@ -275,6 +283,7 @@ const reflectAnswered = (r: Response) => {
 export const isAnswered = (r: Response): boolean =>
   !!r && typeof r === 'object' && !Array.isArray(r) && 'files' in (r as object) ? ((r as { files: unknown[] }).files?.length ?? 0) > 0 :
   !!r && typeof r === 'object' && !Array.isArray(r) && 'pick' in (r as object) ? (Array.isArray((r as { pick: unknown }).pick) ? ((r as { pick: unknown[] }).pick.length > 0) : typeof (r as { pick: unknown }).pick === 'number') :
+  !!r && typeof r === 'object' && !Array.isArray(r) && 'cal' in (r as object) ? calAnswered(r) :
   !!r && typeof r === 'object' && !Array.isArray(r) && 'ratings' in (r as object) ? reflectAnswered(r) : !!(
   r !== undefined && !(r && typeof r === 'object' && !Array.isArray(r) && !textOf(r)) &&
   r !== undefined && r !== null && r !== '' && !(Array.isArray(r) && (r.length === 0 || r.every((x) => x === -1 || x === null))));
@@ -312,6 +321,8 @@ export function scoreQuestion(entry: KeyEntry | undefined, r: Response): { got: 
       return { got: 0, max: 0 }; // marked by the teacher
     case 'pack':
       return scorePack(entry, r as never);
+    case 'calendar':
+      return scoreCalendar(entry, r);
   }
 }
 

@@ -1,5 +1,6 @@
 import type { JSONContent } from '@tiptap/react';
 import { suiteScriptSafeMeta, suiteScriptValidMeta } from './suiteScriptMeta';
+import { calAttrs, calDays, calTimes, WEEKDAYS, type CalSlot } from './calendar';
 
 // SuiteScript is deliberately plain text. The first line is the opt-in marker;
 // ordinary prose and ordinary clipboard text remain ordinary editor content.
@@ -8,7 +9,7 @@ export const SUITE_SCRIPT_MAX_CHARS = 200_000;
 const MAX_BLOCKS = 2_000;
 const MAX_COMMAND_CHARS = 20_000;
 const MAX_NESTING = 32;
-const KNOWN = new Set(['bold', 'italic', 'underline', 'strike', 'marked', 'break', 'stress', 'element', 'heading', 'numbered', 'bullet', 'question', 'audio', 'video', 'image', 'pdf', 'collab', 'timeline', 'chart', 'map', 'activity', 'endactivity', 'task', 'instructions', 'content', 'teacherNotes', 'paperInstructions', 'endtask']);
+const KNOWN = new Set(['bold', 'italic', 'underline', 'strike', 'marked', 'break', 'stress', 'element', 'heading', 'numbered', 'bullet', 'question', 'audio', 'video', 'image', 'pdf', 'collab', 'timeline', 'chart', 'map', 'calendar', 'activity', 'endactivity', 'task', 'instructions', 'content', 'teacherNotes', 'paperInstructions', 'endtask']);
 export type SuiteScriptTypes = Record<string, string>;
 export type SuiteScriptParse = { content: JSONContent[]; errors: string[] };
 const questionLabel = (node: JSONContent, labels: SuiteScriptTypes) =>
@@ -93,6 +94,7 @@ function block(node: JSONContent, labels: SuiteScriptTypes): string {
     return `@timeline(\n  title: ${encoded(attrs.title ?? '')},\n  sentence: ${encoded(attrs.sentence ?? '')},\n  now: ${encoded(attrs.now ?? 600)},\n  showNow: ${encoded(attrs.showNow ?? true)},\n  ends: ${encoded(attrs.ends ?? true)},\n  marks: ${marksText}\n)`;
   }
   if (node.type === 'chart' || node.type === 'map') return figureCommand(node);
+  if (node.type === 'calendar') return calendarCommand(node);
   if (node.type === 'paragraph') {
     const children = node.content ?? [];
     // A lone generic @element would otherwise be read as a block, losing its
@@ -290,6 +292,109 @@ function mapNode(args: ReturnType<typeof parseArgs>): JSONContent {
   return { type: 'map', attrs: { id: 'suiteScript', figure, caption: (n.caption as string | undefined) ?? '' } };
 }
 
+// Calendars: the view, the dates or an undated week, the times, the events and blanks, and how
+// learners answer. Answers stay under teacherOnly. Days are written as a teacher would say them:
+// a date for a dated calendar, a weekday for an undated week, a number for an undated month.
+const dayName = (a: ReturnType<typeof calAttrs>, day: number): string | number => {
+  const d = calDays(a)[day];
+  if (a.start && d?.date) return d.date.toISOString().slice(0, 10);
+  if (a.view === 'month') return day + 1;
+  return a.view === 'day' ? WEEKDAYS[(a.weekday || 0) % 7] : WEEKDAYS[day % 7];
+};
+function calendarCommand(node: JSONContent): string {
+  const a = calAttrs(node.attrs);
+  const slot = (x: CalSlot) => {
+    const parts = [`day: ${encoded(dayName(a, x.day))}`, ...(a.view !== 'month' ? [`time: ${encoded(x.time)}`] : []), ...(x.end ? [`end: ${encoded(x.end)}`] : []),
+      ...(x.blank ? ['blank: true'] : [`text: ${encoded(x.text)}`]), ...(x.blank && x.example ? ['example: true'] : []), ...(!x.blank && x.locked === false ? ['locked: false'] : []),
+      ...(x.options?.length ? [`options: ${encoded(x.options)}`] : []), ...(x.blank && x.answers?.some(v => v.trim()) ? [`teacherOnly: { answers: ${encoded(x.answers.filter(v => v.trim()))} }`] : [])];
+    return `    { ${parts.join(', ')} }`;
+  };
+  const fields = [`title: ${encoded(a.title)}`, `view: ${encoded(a.view)}`, `start: ${encoded(a.start)}`,
+    ...(a.view === 'week' ? [`days: ${a.days}`] : []), ...(a.view === 'day' && !a.start ? [`weekday: ${encoded(WEEKDAYS[(a.weekday || 0) % 7])}`] : []),
+    ...(a.view !== 'month' ? [`from: ${encoded(`${String(a.from).padStart(2, '0')}:00`)}`, `to: ${encoded(`${String(a.to).padStart(2, '0')}:00`)}`, `step: ${a.step === 30 ? 30 : 60}`] : []),
+    `mode: ${encoded(a.mode)}`, ...(a.shared ? ['shared: true'] : []), ...(a.review ? ['review: true'] : []),
+    `slots: [\n${a.slots.map(slot).join(',\n')}\n  ]`,
+    ...(a.expect.length ? [`teacherOnly: { agreed: [\n${a.expect.map(ex => `    { at: [${ex.at.map(at => `{ day: ${encoded(dayName(a, at.day))}${a.view !== 'month' ? `, time: ${encoded(at.time)}` : ''} }`).join(', ')}]${ex.answers.some(v => v.trim()) ? `, answers: ${encoded(ex.answers.filter(v => v.trim()))}` : ''} }`).join(',\n')}\n  ] }`] : [])];
+  return `@calendar(\n  ${fields.join(',\n  ')}\n)`;
+}
+function calendarNode(args: ReturnType<typeof parseArgs>): JSONContent {
+  if (args.positional.length) throw new Error('@calendar uses named fields.');
+  const allowed = new Set(['title', 'view', 'start', 'days', 'weekday', 'from', 'to', 'step', 'mode', 'shared', 'review', 'slots', 'teacherOnly']);
+  const n = args.named;
+  const unknown = Object.keys(n).find(key => !allowed.has(key));
+  if (unknown) throw new Error(`@calendar has an unknown field: ${unknown}.`);
+  const view = n.view ?? 'week';
+  if (view !== 'day' && view !== 'week' && view !== 'month') throw new Error('@calendar view must be "day", "week" or "month".');
+  const start = n.start ?? '';
+  if (typeof start !== 'string' || (start && !/^\d{4}-\d{2}-\d{2}$/.test(start))) throw new Error('@calendar start must be a date like "2026-03-02", or "" for an undated calendar.');
+  const hour = (v: unknown, field: string, fallback: number) => { if (v === undefined) return fallback; const m = typeof v === 'string' ? /^(\d{1,2}):00$/.exec(v) : null; const h = typeof v === 'number' ? v : m ? Number(m[1]) : NaN; if (!Number.isInteger(h) || h < 0 || h > 24) throw new Error(`@calendar ${field} must be a whole hour like "09:00".`); return h; };
+  const from = hour(n.from, 'from', 9), to = hour(n.to, 'to', 17);
+  if (to <= from) throw new Error('@calendar to must be later than from.');
+  const step = n.step ?? 60;
+  if (step !== 30 && step !== 60) throw new Error('@calendar step must be 30 or 60 minutes.');
+  const days = n.days ?? 5;
+  if (days !== 5 && days !== 7) throw new Error('@calendar days must be 5 or 7.');
+  const weekdayValue = n.weekday ?? 'Monday';
+  const weekday = typeof weekdayValue === 'string' ? WEEKDAYS.findIndex(d => d.toLowerCase() === weekdayValue.toLowerCase()) : -1;
+  if (weekday < 0) throw new Error('@calendar weekday must be a day name like "Tuesday".');
+  const mode = n.mode ?? 'read';
+  if (mode !== 'read' && mode !== 'slots' && mode !== 'create') throw new Error('@calendar mode must be "read", "slots" or "create".');
+  for (const key of ['shared', 'review'] as const) if (n[key] !== undefined && typeof n[key] !== 'boolean') throw new Error(`@calendar ${key} must be true or false.`);
+  if (n.title !== undefined && typeof n.title !== 'string') throw new Error('@calendar title must be quoted text.');
+  const base = calAttrs({ view, start, days, weekday, from, to, step, mode });
+  const grid = calDays(base), times = calTimes(base);
+  const dayIndex = (value: unknown, at: string): number => {
+    if (typeof value === 'number' && Number.isInteger(value)) { const i = value - 1; if (view === 'month' && !start && i >= 0 && i < grid.length) return i; }
+    if (typeof value === 'string') {
+      if (start) { const i = grid.findIndex(d => d.date?.toISOString().slice(0, 10) === value); if (i >= 0) return i; }
+      else if (view === 'day') { if (value.toLowerCase() === WEEKDAYS[weekday].toLowerCase()) return 0; }
+      else if (view === 'week') { const i = WEEKDAYS.findIndex(d => d.toLowerCase() === value.toLowerCase()); if (i >= 0 && i < days) return i; }
+    }
+    throw new Error(`${at} day ${JSON.stringify(value)} is not on this calendar.`);
+  };
+  const timeOf = (value: unknown, at: string): string => {
+    if (view === 'month') { if (value === undefined || value === '') return ''; throw new Error(`${at} has a time, but a month calendar has none.`); }
+    if (typeof value !== 'string' || !times.includes(value)) throw new Error(`${at} time must be one of the calendar's times, like "${times[0] ?? '09:00'}".`);
+    return value;
+  };
+  const words = (v: unknown, at: string) => { if (v === undefined) return undefined; if (!Array.isArray(v) || v.some(x => typeof x !== 'string')) throw new Error(`${at} must be a list of quoted words.`); return v as string[]; };
+  if (!Array.isArray(n.slots) || n.slots.length > 200) throw new Error('@calendar slots must be a list (at most 200).');
+  const slots: CalSlot[] = n.slots.map((value, index) => {
+    const at = `Calendar slot ${index + 1}`;
+    if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error(`${at} must be an object.`);
+    const x = value as Record<string, unknown>;
+    const extra = Object.keys(x).find(key => !['day', 'time', 'end', 'text', 'blank', 'example', 'locked', 'options', 'teacherOnly'].includes(key));
+    if (extra) throw new Error(`${at} has an unknown field: ${extra}.`);
+    const blank = x.blank === true;
+    if (x.blank !== undefined && typeof x.blank !== 'boolean') throw new Error(`${at} blank must be true or false.`);
+    if (!blank && typeof x.text !== 'string') throw new Error(`${at} needs text, or blank: true.`);
+    if (x.end !== undefined && (typeof x.end !== 'string' || !/^\d{2}:\d{2}$/.test(x.end))) throw new Error(`${at} end must be a time like "11:00".`);
+    const teacher = x.teacherOnly as Record<string, unknown> | undefined;
+    if (teacher !== undefined && (!teacher || typeof teacher !== 'object' || Object.keys(teacher).some(key => key !== 'answers'))) throw new Error(`${at} teacherOnly takes answers only.`);
+    if (teacher && !blank) throw new Error(`${at} has answers, so it needs blank: true.`);
+    if (x.example !== undefined && (typeof x.example !== 'boolean' || !blank)) throw new Error(`${at} example is for a blank (true or false).`);
+    if (x.locked !== undefined && typeof x.locked !== 'boolean') throw new Error(`${at} locked must be true or false.`);
+    const options = words(x.options, `${at} options`);
+    const answers = words(teacher?.answers, `${at} answers`);
+    if (blank && mode === 'read') throw new Error(`${at} is a blank, so the calendar needs mode: "slots" or "create".`);
+    return { id: 'suiteScript', day: dayIndex(x.day, at), time: timeOf(x.time, at), text: blank ? '' : String(x.text), ...(x.end ? { end: x.end as string } : {}), ...(blank ? { blank: true } : {}), ...(x.example ? { example: true } : {}), ...(x.locked === false ? { locked: false } : {}), ...(options?.length ? { options } : {}), ...(answers?.length ? { answers } : {}) };
+  });
+  const teacher = n.teacherOnly as Record<string, unknown> | undefined;
+  if (teacher !== undefined && (!teacher || typeof teacher !== 'object' || Object.keys(teacher).some(key => key !== 'agreed'))) throw new Error('@calendar teacherOnly takes agreed only.');
+  if (teacher && mode !== 'create') throw new Error('@calendar agreed times are for mode: "create".');
+  const agreed = teacher?.agreed ?? [];
+  if (!Array.isArray(agreed)) throw new Error('@calendar agreed must be a list.');
+  const expect = agreed.map((value, index) => {
+    const at = `Agreed time ${index + 1}`;
+    if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error(`${at} must be an object.`);
+    const x = value as Record<string, unknown>;
+    if (Object.keys(x).some(key => key !== 'at' && key !== 'answers')) throw new Error(`${at} takes at and answers.`);
+    if (!Array.isArray(x.at) || !x.at.length) throw new Error(`${at} needs at: a list of one or more { day, time }.`);
+    return { id: 'suiteScript', at: x.at.map((p, k) => { const v = p as Record<string, unknown>; return { day: dayIndex(v?.day, `${at}, choice ${k + 1}`), time: timeOf(v?.time, `${at}, choice ${k + 1}`) }; }), answers: words(x.answers, `${at} answers`) ?? [] };
+  });
+  return { type: 'calendar', attrs: { ...base, id: 'suiteScript', title: (n.title as string | undefined) ?? '', shared: !!n.shared, review: !!n.review, slots, expect } };
+}
+
 const TIMELINE_KINDS = new Set(['event', 'point', 'wave', 'period', 'repeat', 'arrow', 'question']);
 const TIMELINE_SPANS = new Set(['wave', 'period', 'repeat', 'arrow']);
 const TIMELINE_MARK_KEYS = new Set(['kind', 'x', 'x2', 'label', 'side', 'color', 'count']);
@@ -452,6 +557,7 @@ export function parseSuiteScript(text: string, labels: SuiteScriptTypes = {}): S
         if (start.name === 'timeline') { content.push(timelineNode(start.args)); return; }
         if (start.name === 'chart') { content.push(chartNode(start.args)); return; }
         if (start.name === 'map') { content.push(mapNode(start.args)); return; }
+        if (start.name === 'calendar') { content.push(calendarNode(start.args)); return; }
         if (start.name === 'question') {
           const nodes = valueOf(start, labels);
           const prompt = start.args.named.prompt;
@@ -471,6 +577,9 @@ export function parseSuiteScript(text: string, labels: SuiteScriptTypes = {}): S
   let nextId = 0;
   const assignDraftIds = (node: JSONContent): void => {
     if (node.attrs?.id === 'suiteScript') node.attrs.id = `suiteScript-${++nextId}`;
+    if (node.type === 'calendar') {
+      for (const key of ['slots', 'expect'] as const) if (Array.isArray(node.attrs?.[key])) node.attrs![key] = (node.attrs![key] as Record<string, unknown>[]).map(item => item.id === 'suiteScript' ? { ...item, id: `suiteScript-${++nextId}` } : item);
+    }
     if (node.type === 'map' && Array.isArray((node.attrs?.figure as { items?: unknown[] } | undefined)?.items)) {
       const figure = node.attrs!.figure as { items: Record<string, unknown>[] };
       figure.items = figure.items.map(item => item.id === 'suiteScript' ? { ...item, id: `suiteScript-${++nextId}` } : item);

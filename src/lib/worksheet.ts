@@ -5,6 +5,7 @@ import { studioDefinition } from '../coach/studioForms';
 import { credit } from './brand';
 import type { TlAttrs } from '../editor/Timeline';
 import type { Figure } from '../design/figures';
+import { calAttrs, calDays, calendarKeyText, scoreCalendar, type CalSlot } from './calendar';
 import { listLabel } from './listLabel';
 import { dropSourceNumbers, olStarts } from './olNumbers';
 import type { JSONContent } from '@tiptap/react';
@@ -67,6 +68,7 @@ export type Block =
   | { kind: 'draw'; prompt?: string }
   | { kind: 'timeline'; a: TlAttrs }
   | { kind: 'figure'; figure: Figure; caption: string }
+  | { kind: 'calendar'; attrs: Record<string, unknown>; n?: number }
   | { kind: 'diagram'; dkind: string; title: string; labels: string[]; cells: { label: string; blocks: Block[] }[] }
   | { kind: 'media'; id: string; title: string; video: boolean; mode: string; game?: boolean }
   | { kind: 'subtask'; letter: string; text: string; blocks: Block[] };
@@ -614,6 +616,19 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
       case 'timeline':
         cur.push({ kind: 'timeline', a: a as TlAttrs });
         return;
+      case 'calendar': {
+        // A calendar question is numbered like any question; its answers go to the answer key.
+        const cal = calAttrs(a);
+        if (cal.mode !== 'read') {
+          n++;
+          const key = { kind: 'calendar' as const, slots: Object.fromEntries(cal.slots.filter((x: CalSlot) => x.blank && !x.example).map((x: CalSlot) => [x.id, x.answers ?? []])), expect: cal.expect, review: cal.review };
+          const text = calendarKeyText(cal, key);
+          if (text) answers.push({ n, text });
+          marks += scoreCalendar(key, undefined).max;
+          cur.push({ kind: 'calendar', attrs: { ...a, slots: cal.slots.map((x: CalSlot) => (x.blank && !x.example ? { ...x, answers: [] } : x)), expect: [] }, n });
+        } else cur.push({ kind: 'calendar', attrs: a });
+        return;
+      }
       case 'chart':
       case 'map':
         // Drawn as a picture on paper, the same drawing learners see on screen.
@@ -950,7 +965,12 @@ export async function lessonDocx(title: string, items: WsItem[], opts: Options):
         );
       else if (b.kind === 'diagram')
         out.push(shaded(ACC_TINT, [...(b.title ? [new Paragraph({ keepNext: kn, keepLines: true, children: [label(b.title)], spacing: { after: 80 } })] : []), ...b.cells.flatMap((c, i) => [new Paragraph({ keepNext: kn, keepLines: true, children: [label(`${i + 1}${c.label ? '  ' + c.label : ''}`)], spacing: { before: 60 } }), ...(toParas(c.blocks, kn).filter((x) => x instanceof Paragraph) as Paragraph[])])]), new Paragraph({ keepNext: kn, keepLines: true, text: '' }));
-      else if (b.kind === 'figure') {
+      else if (b.kind === 'calendar') {
+        const cal = calAttrs(b.attrs);
+        const days = calDays(cal);
+        const lines = cal.slots.map((x) => `${days[x.day]?.label ?? ''} ${x.time}: ${x.blank && !x.example ? '__________' : x.example ? x.answers?.[0] ?? x.text : x.text}`);
+        out.push(new Paragraph({ keepNext: kn, keepLines: true, children: [label('CALENDAR  '), new TextRun({ text: [cal.title, ...lines].filter(Boolean).join(' — '), font: SERIF })] }));
+      }       else if (b.kind === 'figure') {
         const f = b.figure;
         const detail = f.kind === 'chart' ? [f.title, f.categories.join(', ')].filter(Boolean).join(' — ') : [f.title, f.items.map((i) => i.label).filter(Boolean).join(' · ')].filter(Boolean).join(' — ');
         out.push(new Paragraph({ keepNext: kn, keepLines: true, children: [label(f.kind === 'chart' ? 'CHART  ' : 'MAP  '), new TextRun({ text: [detail, b.caption].filter(Boolean).join(' — '), font: SERIF })] }));
