@@ -23,3 +23,30 @@
 .song-lesson-pickers .sel { justify-content: flex-start; text-align: left; }
 .song-lesson-pickers .sel .sel-v { flex: 1; text-align: left; }
 .song-level .sel, .song-level select { height: 42px; }
+
+/* Monday wishes: the ELT Suite window. Neutral paper and ink, the house accent for the one main action,
+   and a stepper you can read at a glance: done steps ticked, the current one filled, joined by a line. */
+html:root .song-dialog { --song-bg: var(--paper); --song-card: var(--paper); --song-text: var(--ink); --song-muted: var(--muted); --song-border: var(--hair-strong); --song-tint: var(--surface); --song-accent: var(--accent); --song-accent-text: #fff; width: min(1040px, calc(100vw - 32px)); }
+.song-dialog > .win-head { padding: 22px 28px 18px; flex: none; }
+html:root .song-dialog .song-steps { display: flex; align-items: center; gap: 0; padding: 0 28px 18px; border-bottom: 1px solid var(--hair); }
+html:root .song-dialog .song-steps > button { flex: 0 1 auto; flex-direction: row; gap: 10px; padding: 6px 12px 6px 6px; border: 0; border-radius: 999px; background: transparent; color: var(--muted); font: 600 13.5px var(--sans); text-align: left; }
+html:root .song-dialog .song-steps > button + button::before { content: ''; width: 36px; height: 1.5px; margin: 0 6px 0 -6px; background: var(--hair-strong); order: -1; }
+html:root .song-dialog .song-steps > button > span { width: 28px; height: 28px; flex: 0 0 28px; border: 1.5px solid var(--hair-strong); font: 700 12.5px var(--sans); color: var(--muted); background: var(--paper); }
+html:root .song-dialog .song-steps > button > b { font-weight: inherit; }
+html:root .song-dialog .song-steps > button[aria-current=step] { background: var(--surface); color: var(--ink); }
+html:root .song-dialog .song-steps > button[aria-current=step] > span { background: var(--accent); border-color: var(--accent); color: #fff; }
+html:root .song-dialog .song-steps > button.done > span { background: color-mix(in srgb, var(--accent) 14%, var(--paper)); border-color: transparent; color: var(--accent-text); }
+html:root .song-dialog .song-steps > button.done { color: var(--ink); }
+html:root .song-dialog .song-content { padding: 24px 28px 28px; }
+html:root .song-dialog .song-step-panel > legend { font: 600 21px/1.25 var(--serif); letter-spacing: -.01em; color: var(--ink); }
+html:root .song-dialog .song-choice { border-color: var(--hair); border-radius: 14px; background: var(--paper); }
+html:root .song-dialog .song-choice:has(input:checked) { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent); }
+html:root .song-dialog .song-lesson { border-color: var(--hair); background: var(--paper-soft); }
+html:root .song-dialog .song-footer { padding: 14px 28px; }
+@media (max-width: 700px) {
+  html:root .song-dialog .song-steps { padding: 0 12px 12px; overflow-x: auto; }
+  html:root .song-dialog .song-steps > button > b { display: none; }
+  html:root .song-dialog .song-steps > button[aria-current=step] > b { display: inline; }
+  html:root .song-dialog .song-steps > button + button::before { width: 16px; }
+  .song-dialog > .win-head { padding: 16px; }
+}
