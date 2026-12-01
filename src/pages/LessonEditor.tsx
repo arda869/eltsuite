@@ -81,6 +81,7 @@ import { withFreshIds } from '../lib/bank';
 import { Avatar } from '../components/avatars';
 import { ClassAvatarsContext, useLearnerAvatars } from '../lib/avatars';
 import { PanelToggle, usePanels } from '../components/PanelToggles';
+import { WinHead } from '../components/Window';
 import { useAuth } from '../lib/auth';
 import { isOnline, usePresence } from '../lib/presence';
 import { TopBar } from '../components/TopBar';
@@ -602,6 +603,8 @@ export function LessonEditor() {
   const [projectQr, setProjectQr] = useState(false);
   const { popout, popOut, dock, blocked: popoutBlocked } = useLivePopout(`${classId}-${itemId}`);
   useEffect(() => { if (!teachingHere) dock(); }, [teachingHere, dock]);
+  // The separate window's own title says what it shows, for the taskbar and window switcher.
+  useEffect(() => { if (popout) popout.window.document.title = `Live answers · ${task?.title || 'Task'} · ELT Suite`; }, [popout, task?.title]);
   const [fullscreen, setFullscreen] = useState(false);
   const presentRef = useRef(present);
   presentRef.current = present;
@@ -1234,7 +1237,7 @@ export function LessonEditor() {
       {projectQr && c && item && <JoinProjector className={c.name} classCode={c.classCode} classId={classId} lesson={{ id: itemId, title: item.title }} onClose={() => setProjectQr(false)} />}
       {popout && livePanel && createPortal(
         <div className="shell wide classes-shell live-popout-shell" style={{ ['--accent' as string]: th.accent, ['--accent-text' as string]: th.text }}>
-          <header className="live-popout-head"><span><strong>{item?.title ?? 'Live lesson'}</strong><small>Teacher controls · {task?.title ?? ''}</small></span><button type="button" className="btn small-btn" onClick={dock}>Dock back</button></header>
+          <div className="live-popout-head"><WinHead id="live-popout-title" kicker={<>Live answers · only you see this</>} title={task?.title || 'Live answers'} sub={item?.title} color={th.accent} icon={<UiIcon name="answers" size={18} />} onClose={dock}><button type="button" className="btn small-btn live-popout-dock" onClick={dock}>Dock back</button></WinHead></div>
           {livePanel}
         </div>, popout.target)}
 
@@ -1430,7 +1433,7 @@ export function LessonEditor() {
               {/* Full screen: the side panels hide and the task fills the screen, for sharing it with the class. */}
               <span className="tb-group hide-phone">
                 {c && <button type="button" className="btn small-btn" onClick={() => setProjectQr(true)}>Project QR</button>}
-                {popout && <button type="button" className="btn small-btn" onClick={dock}>Dock controls</button>}
+                {popout && <button type="button" className="btn small-btn" onClick={dock}>Dock live answers</button>}
                 {present && <IconBtn icon="answers" label="Live answers" active={showGrid} onClick={() => setShowGrid((v) => !v)} />}
                 <IconBtn icon={present ? 'fullscreenOff' : 'fullscreen'} label={present ? 'Leave full screen (Esc)' : 'Full screen (F)'} active={present} onClick={() => changeMode(present ? 'teach' : 'present')} />
               </span>
@@ -1685,7 +1688,7 @@ export function LessonEditor() {
           </div>
 
           {panels.right && suiteStructure !== 'task' && !present && !preview && task && draft && <PaneResizer side="right" width={panes.widths.right} onWidth={(px) => panes.set('right', px)} onReset={() => panes.reset('right')} />}
-          {livePanel && (popout ? <aside className="task-side live-panel live-popout-placeholder"><span>Live controls are in a separate window.</span><button type="button" className="btn small-btn" onClick={dock}>Dock back</button></aside> : livePanel)}
+          {livePanel && (popout ? <aside className="task-side live-panel live-popout-placeholder"><span className="live-popout-note"><b>Live answers are in their own window.</b> Move it to your other screen. Docking brings it back here, at the same place.</span><button type="button" className="btn small-btn" onClick={() => popout?.window.focus()}>Show the window</button><button type="button" className="btn small-btn" onClick={dock}>Dock back</button></aside> : livePanel)}
           {task && draft && viewer && (
             <aside className="task-side" aria-label="Viewing">
               <span className="eyebrow">Viewing</span>
