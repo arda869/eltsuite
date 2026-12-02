@@ -103,6 +103,8 @@ jobs:
         run: npx --yes firebase-tools@14 emulators:exec --config test/firebase-auth.json --only auth --project demo-ai-access "node test/password-link-integration.mjs"
       - name: File retention regression checks
         run: node --test test/file-bin-cleanup.mjs
+      - name: Generated import key splitter matches the editor
+        run: node scripts/sync-import-question-core.mjs --check
       - name: Build and type check
         run: npm run build
       - name: Build The Information Gap
