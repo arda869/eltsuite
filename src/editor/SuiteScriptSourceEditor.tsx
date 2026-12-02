@@ -8,12 +8,14 @@ import { libName, useDrive, useMyOrg, type DriveFolder } from '../lib/admin';
 import { useFolderDocs, useMyDocs, type SharedDoc, type SharedFolder } from '../lib/sharedDocs';
 import { parseSuiteScript, SUITE_SCRIPT_HEADER, type SuiteScriptTypes } from '../lib/suiteScript';
 import { formatSuiteScript } from '../lib/suiteScriptFormat';
+import { prettySuiteScript } from '../lib/suiteScriptPretty';
 import { suiteScriptGuide, type SuiteScriptCatalogEntry } from '../lib/suiteScriptGuide';
 import { ensureSuiteScriptReference, validSuiteScriptReference, type SuiteScriptDestination } from '../lib/suiteScriptReferences';
 import type { ArchiveItem } from '../lib/archive';
 import starterCatalogJson from './suiteScriptStarterCatalog.json';
 import questionCatalogJson from './suiteScriptQuestionCatalog.json';
 import './suite-script-source.css';
+import { SuiteScriptMark } from '../components/SuiteScriptMark';
 
 type Starter = { key: string; label: string; section: string; body?: string };
 type QuestionStarter = { key: string; label: string; group: string; body: string };
@@ -32,6 +34,40 @@ const TIMELINE_STARTER = `@timeline(
     {kind: "event", x: 180, label: "We met", side: "above"},
     {kind: "period", x: 300, x2: 520, label: "Working together", side: "below"},
     {kind: "event", x: 760, label: "Project complete", side: "above"}
+  ]
+)`;
+const CHART_STARTER = `@chart(
+  type: "bars",
+  title: "How we travel to school",
+  categories: ["Walk", "Bus", "Car", "Bike"],
+  series: [
+    { name: "Our class", values: [12, 8, 5, 3] }
+  ],
+  unit: "learners",
+  caption: "Source: a class survey"
+)`;
+const MAP_STARTER = `@map(
+  title: "Our town centre",
+  items: [
+    { kind: "road", points: [{ x: 0.05, y: 0.5 }, { x: 0.95, y: 0.5 }], label: "High Street" },
+    { kind: "building", x: 0.25, y: 0.3, w: 0.16, h: 0.14, label: "Library" },
+    { kind: "building", x: 0.7, y: 0.72, w: 0.16, h: 0.14, label: "Station" },
+    { kind: "marker", x: 0.5, y: 0.68, label: "A" },
+    { kind: "compass", x: 0.92, y: 0.14 }
+  ]
+)`;
+const CALENDAR_STARTER = `@calendar(
+  title: "My week",
+  view: "week",
+  start: "",
+  days: 5,
+  from: "09:00",
+  to: "17:00",
+  step: 60,
+  mode: "slots",
+  slots: [
+    { day: "Tuesday", time: "10:00", text: "Free" },
+    { day: "Thursday", time: "14:00", blank: true, teacherOnly: { answers: ["Rehearsal"] } }
   ]
 )`;
 function foldEnd(lines: string[], start: number): number {
@@ -64,6 +100,9 @@ const basic = [
   { key: 'pdf', label: '@pdf', body: '@pdf("‹Type a PDF reference›")' },
   { key: 'question', label: '@question', body: '@question(type: "‹Question type›")' },
   { key: 'timeline', label: '@timeline', body: TIMELINE_STARTER },
+  { key: 'chart', label: '@chart', body: CHART_STARTER },
+  { key: 'map', label: '@map', body: MAP_STARTER },
+  { key: 'calendar', label: '@calendar', body: CALENDAR_STARTER },
 ];
 
 type Prepared = { content: JSONContent[]; warnings?: string[] };
@@ -78,6 +117,8 @@ export type SuiteScriptSourceEditorProps = {
   /** Apply an already validated document to the original field. May reject on an external edit. */
   applyContent: (content: JSONContent[]) => void | Promise<void>;
   onClose: () => void;
+  /** Where the field belongs to a task: switch to the whole task (title, type, who sees it, both instructions). */
+  onWholeTask?: () => void;
   className?: string;
   title?: string;
   textOnly?: boolean;
@@ -215,6 +256,9 @@ function remapIds(content: JSONContent[], originals: Set<string>, generated: Map
 }
 function starterFor(item: Starter): string | undefined {
   if (item.key === 'timeline') return TIMELINE_STARTER;
+  if (item.key === 'chart') return CHART_STARTER;
+  if (item.key === 'map') return MAP_STARTER;
+  if (item.key === 'calendar' || item.key === 'calendar-q') return CALENDAR_STARTER;
   if (item.key === 'image') return '@image("‹Choose an image›", alt: "‹Describe the image›")';
   if (item.key === 'pdf') return '@pdf("‹Type a PDF reference›")';
   return item.body ? formatNativeStarter(freshen(item.body)) : undefined;
@@ -231,25 +275,96 @@ function formatNativeStarter(body: string): string {
 }
 function aiInstructions(commands: SuiteScriptCatalogEntry[], textOnly: boolean): string {
   if (textOnly) return `${SUITE_SCRIPT_HEADER}\nWrite one instruction as ordinary prose with inline @bold, @italic, @underline, @strike, @audio or @video commands. Use exact authorised ELTSUITE references for media. Keep short commands within prose; break commands with several fields or nested data into indented lines without splitting quoted text. Do not add headings, questions, blocks, another learner version, private notes or activity metadata. Return the SuiteScript v1 line followed by only the instruction, with no Markdown fence.`;
-  const starters = starterCatalog.map(item => `${item.section} — ${item.label} [${item.key}]\n${item.key === 'tt-org' || item.key === 'bankpick' ? 'Choose the actual item in ELT Suite. Do not invent its private ID.' : item.key === 'timeline' ? TIMELINE_STARTER : item.key === 'image' ? '@image("‹Choose an image›", alt: "‹Describe the image›")' : item.key === 'pdf' ? '@pdf("‹Type a PDF reference›")' : item.body ? formatNativeStarter(item.body) : ''}`).join('\n\n');
+  const starters = starterCatalog.map(item => `${item.section} — ${item.label} [${item.key}]\n${item.key === 'tt-org' || item.key === 'bankpick' ? 'Choose the actual item in ELT Suite. Do not invent its private ID.' : item.key === 'timeline' ? TIMELINE_STARTER : item.key === 'chart' ? CHART_STARTER : item.key === 'map' ? MAP_STARTER : item.key === 'calendar' || item.key === 'calendar-q' ? CALENDAR_STARTER : item.key === 'image' ? '@image("‹Choose an image›", alt: "‹Describe the image›")' : item.key === 'pdf' ? '@pdf("‹Type a PDF reference›")' : item.body ? formatNativeStarter(item.body) : ''}`).join('\n\n');
   return `${suiteScriptGuide(commands)}\n\nCOMPLETE NATIVE STARTERS (${starterCatalog.length} Add entries)\nThese are genuine starting structures from the editor insertion registry. Replace visible sample content, but keep each native data shape. An existing media file needs its exact authorised ELTSUITE reference. A timeline can contain any number of named marks in its marks list.\n\n${starters}`;
 }
 function escaped(text: string): string { return text.replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char] ?? char)); }
-function highlighted(text: string): string {
-  return text.split('\n').map((line, index) => {
-    if (index === 0) return `<span class="ss-hdr">${escaped(line)}</span>`;
-    const pattern = /(@[A-Za-z][\w-]*)(?=\()|("(?:\\.|[^"\\])*")|\b(\d+(?:\.\d+)?|true|false)\b|\b(title|sentence|now|showNow|ends|marks|kind|x|x2|label|side|color|count|type|prompt|options|teacherOnly|answer|alt)(?=\s*:)/g;
-    let html = ''; let last = 0; let match: RegExpExecArray | null;
-    while ((match = pattern.exec(line))) {
-      html += escaped(line.slice(last, match.index));
-      html += `<span class="${match[1] ? 'ss-command' : match[2] ? 'ss-string' : match[3] ? 'ss-number' : 'ss-key'}">${escaped(match[0])}</span>`;
-      last = match.index + match[0].length;
+// Colours the code the way a code editor does: commands, keys, text in quotes, numbers and true/false.
+// Prose stays plain. Brackets take one of three colours by how deep they are, the pair around the
+// cursor is marked, and indentation inside a command shows faint guides.
+function bracketPairs(text: string): Map<number, number> {
+  const pairs = new Map<number, number>(); const stack: number[] = []; let quoted = false;
+  for (let i = text.indexOf('\n') + 1; i > 0 && i < text.length; i++) {
+    const c = text[i];
+    if (!stack.length) {
+      if (c === '@' && text[i + 1] === '@') { i++; continue; }
+      if (c === '@') { const m = /^@[A-Za-z][\w-]*\(/.exec(text.slice(i, i + 64)); if (m) { i += m[0].length - 1; stack.push(i); } }
+      continue;
     }
-    return html + escaped(line.slice(last));
-  }).join('\n') + '\n';
+    if (quoted) { if (c === '\\') i++; else if (c === '"') quoted = false; continue; }
+    if (c === '"') { quoted = true; continue; }
+    if (c === '(' || c === '[' || c === '{') stack.push(i);
+    else if (c === ')' || c === ']' || c === '}') { const o = stack.pop(); if (o !== undefined) { pairs.set(o, i); pairs.set(i, o); } }
+  }
+  return pairs;
+}
+function matchAt(pairs: Map<number, number>, text: string, caret: number): [number, number] | null {
+  for (const at of [caret - 1, caret]) {
+    if (at >= 0 && '()[]{}'.includes(text[at] ?? '') && pairs.has(at)) return [at, pairs.get(at)!];
+  }
+  return null;
+}
+function highlighted(text: string, match: [number, number] | null = null): string {
+  const firstBreak = text.indexOf('\n');
+  const head = firstBreak < 0 ? text : text.slice(0, firstBreak);
+  let html = `<span class="ss-hdr">${escaped(head)}</span>`;
+  if (firstBreak < 0) return html + '\n';
+  const marked = new Set(match ?? []);
+  let depth = 0; let lineStart = true;
+  const bracket = (c: string, at: number, d: number) => `<span class="ss-b${d % 3}${marked.has(at) ? ' ss-match' : ''}">${c}</span>`;
+  for (let i = firstBreak; i < text.length; i++) {
+    const c = text[i];
+    if (c === '\n') { html += '\n'; lineStart = true; continue; }
+    if (lineStart && depth > 0 && c === ' ') {
+      let j = i; while (text[j] === ' ') j++;
+      html += `<span class="ss-indent">${text.slice(i, j)}</span>`; i = j - 1; lineStart = false; continue;
+    }
+    lineStart = false;
+    if (depth === 0) {
+      if (c === '@' && text[i + 1] === '@') { html += '@@'; i++; continue; }
+      if (c === '@') {
+        const m = /^@[A-Za-z][\w-]*(?=\()/.exec(text.slice(i, i + 64));
+        if (m) { html += `<span class="ss-command">${escaped(m[0])}</span>`; i += m[0].length; html += bracket('(', i, 0); depth = 1; continue; }
+      }
+      html += escaped(c); continue;
+    }
+    if (c === '"') {
+      let j = i + 1; while (j < text.length && text[j] !== '"' && text[j] !== '\n') j += text[j] === '\\' ? 2 : 1;
+      const str = text.slice(i, Math.min(j + 1, text.length));
+      const isKey = /^\s*:/.test(text.slice(j + 1, j + 8));
+      html += `<span class="${isKey ? 'ss-key' : 'ss-string'}">${escaped(str)}</span>`; i = Math.min(j, text.length - 1); continue;
+    }
+    if ('([{'.includes(c)) { html += bracket(c, i, depth); depth++; continue; }
+    if (')]}'.includes(c)) { depth = Math.max(0, depth - 1); html += bracket(c, i, depth); continue; }
+    if (c === '@') { const m = /^@[A-Za-z][\w-]*(?=\()/.exec(text.slice(i, i + 64)); if (m) { html += `<span class="ss-command">${escaped(m[0])}</span>`; i += m[0].length - 1; continue; } }
+    const word = /^(?:-?\d+(?:\.\d+)?|true|false|null)\b/.exec(text.slice(i, i + 24));
+    if (word && !/[\w$]/.test(text[i - 1] ?? '')) { html += `<span class="ss-number">${word[0]}</span>`; i += word[0].length - 1; continue; }
+    const key = /^[A-Za-z_$][\w$-]*(?=\s*:)/.exec(text.slice(i, i + 64));
+    if (key && !/[\w$]/.test(text[i - 1] ?? '')) { html += `<span class="ss-key">${escaped(key[0])}</span>`; i += key[0].length - 1; continue; }
+    html += c === ',' || c === ':' ? `<span class="ss-punct">${c}</span>` : escaped(c);
+  }
+  return html + '\n';
 }
 
-export function SuiteScriptSourceEditor({ editor, labels, commands, loadSource, prepareContent, applyContent, onClose, className = '', title = 'SuiteScript', textOnly = false, referenceDestination, chooseDynamic }: SuiteScriptSourceEditorProps) {
+// Toolbar symbols, drawn to match the rest of ELT Suite rather than borrowed characters.
+const TI: Record<string, string> = {
+  undo: 'M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11',
+  paste: 'M9 4.5H6.5A1.5 1.5 0 0 0 5 6v13.5A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V6a1.5 1.5 0 0 0-1.5-1.5H15M9 3h6v3H9z',
+  copy: 'M9 9h10a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 19 21H9a1.5 1.5 0 0 1-1.5-1.5v-9A1.5 1.5 0 0 1 9 9zM16.5 9V5A1.5 1.5 0 0 0 15 3.5H5A1.5 1.5 0 0 0 3.5 5v9A1.5 1.5 0 0 0 5 15.5h2.5',
+  format: 'M4 6h16M8 10h12M8 14h12M4 18h16',
+  redo: 'M15 14l5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13',
+  wrap: 'M4 6h16M4 12h13a3 3 0 0 1 0 6h-4M15 16l-2 2 2 2M4 18h5',
+  smaller: 'M3.5 18 8 6l4.5 12M5.2 13.5h5.6M15.5 12h5',
+  larger: 'M3.5 18 8 6l4.5 12M5.2 13.5h5.6M15.5 12h5M18 9.5v5',
+  spell: 'M4 17 8 7l4 10M5.5 13.5h5M14 14.5l2.5 2.5L21 11',
+  help: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.1-2.4 3.6M12 17h.01',
+  find: 'M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.3 15.3 20 20',
+  close: 'M6 6l12 12M18 6 6 18',
+  task: 'M5 4.5h14A1.5 1.5 0 0 1 20.5 6v12a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 18V6A1.5 1.5 0 0 1 5 4.5zM7 9h6M7 12.5h10M7 16h8',
+};
+const Ti = ({ k }: { k: string }) => <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={TI[k]} /></svg>;
+
+export function SuiteScriptSourceEditor({ editor, labels, commands, loadSource, prepareContent, applyContent, onClose, onWholeTask, className = '', title = 'SuiteScript', textOnly = false, referenceDestination, chooseDynamic }: SuiteScriptSourceEditorProps) {
   const [value, setValue] = useState(`${SUITE_SCRIPT_HEADER}\n`);
   const [loading, setLoading] = useState(true);
   const [issues, setIssues] = useState<Issue[]>([]);
@@ -275,6 +390,15 @@ export function SuiteScriptSourceEditor({ editor, labels, commands, loadSource, 
   const [loadError, setLoadError] = useState('');
   const [statusError, setStatusError] = useState('');
   const [selectedIssue, setSelectedIssue] = useState<number | null>(null);
+  // Code editor comforts: text size, wrapping long lines, go to a line, and how much is selected.
+  const [fontSize, setFontSize] = useState(() => { try { return Math.min(16, Math.max(11, Number(localStorage.getItem('ss.fontSize')) || 12)); } catch { return 12; } });
+  const [wrap, setWrap] = useState(() => { try { return localStorage.getItem('ss.wrap') !== 'off'; } catch { return true; } });
+  const [gotoOpen, setGotoOpen] = useState(false);
+  const [gotoText, setGotoText] = useState('');
+  const [selection, setSelection] = useState(0);
+  const [note, setNote] = useState('');
+  useEffect(() => { try { localStorage.setItem('ss.fontSize', String(fontSize)); localStorage.setItem('ss.wrap', wrap ? 'on' : 'off'); } catch { /* private browsing */ } }, [fontSize, wrap]);
+  useEffect(() => { if (!note) return; const t = window.setTimeout(() => setNote(''), 2200); return () => window.clearTimeout(t); }, [note]);
   const textarea = useRef<HTMLTextAreaElement>(null);
   const mirror = useRef<HTMLPreElement>(null);
   const gutter = useRef<HTMLDivElement>(null);
@@ -331,7 +455,7 @@ export function SuiteScriptSourceEditor({ editor, labels, commands, loadSource, 
 
   const available = useMemo(() => {
     const keys = new Set(commands.map(command => command.key));
-    return textOnly ? [] : starterCatalog.filter(item => keys.has(item.key) && (item.body || item.key === 'timeline' || item.key === 'image' || item.key === 'pdf' || ((item.key === 'tt-org' || item.key === 'bankpick') && chooseDynamic)));
+    return textOnly ? [] : starterCatalog.filter(item => keys.has(item.key) && (item.body || item.key === 'timeline' || item.key === 'chart' || item.key === 'map' || item.key === 'calendar' || item.key === 'calendar-q' || item.key === 'image' || item.key === 'pdf' || ((item.key === 'tt-org' || item.key === 'bankpick') && chooseDynamic)));
   }, [commands, textOnly, chooseDynamic]);
 
   useEffect(() => {
@@ -401,7 +525,7 @@ export function SuiteScriptSourceEditor({ editor, labels, commands, loadSource, 
     try {
       const formatted = formatSuiteScript(valueRef.current, labels);
       if (formatted !== valueRef.current) { remember(formatted); setFoldedStart(null); select(Math.min(textarea.current?.selectionStart ?? HEADER_START, formatted.length)); }
-      setStatusError('');
+      setStatusError(''); setNote(formatted !== valueRef.current ? 'Formatted' : 'Already formatted');
     } catch (error) { setStatusError(error instanceof Error ? error.message : String(error)); }
   }
   function redo() { if (historyIndex.current >= history.current.length - 1) return; revision.current++; historyIndex.current++; valueRef.current = history.current[historyIndex.current]; setValue(valueRef.current); select(Math.min(textarea.current?.selectionStart ?? HEADER_START, valueRef.current.length)); }
@@ -417,7 +541,99 @@ export function SuiteScriptSourceEditor({ editor, labels, commands, loadSource, 
     const place = /‹[^›]+›/.exec(body);
     if (place) select(start + place.index, start + place.index + place[0].length);
   }
-  function syncCaret() { const node = textarea.current; if (!node) return; setCaret(node.selectionStart); }
+  // Line-based edits, as in a code editor. Line 1 (the SuiteScript v1 line) never moves.
+  function linesAround(a: number, b: number): [number, number] {
+    const v = valueRef.current;
+    const start = Math.max(HEADER_START, v.lastIndexOf('\n', a - 1) + 1);
+    const lastEnd = b > a && v[b - 1] === '\n' ? b - 1 : b;
+    let end = v.indexOf('\n', lastEnd); if (end < 0) end = v.length;
+    return [start, end];
+  }
+  function indentLines(out: boolean) {
+    const node = textarea.current; if (!node) return;
+    const [start, end] = linesAround(node.selectionStart, node.selectionEnd);
+    const block = valueRef.current.slice(start, end);
+    const next = block.split('\n').map(line => out ? line.replace(/^ {1,2}/, '') : (line ? '  ' + line : line)).join('\n');
+    replaceRange(start, end, next); select(start, start + next.length);
+  }
+  function moveLines(dir: -1 | 1, copy = false) {
+    const node = textarea.current; if (!node) return;
+    const v = valueRef.current;
+    const [start, end] = linesAround(node.selectionStart, node.selectionEnd);
+    const block = v.slice(start, end);
+    const offset = node.selectionStart - start, length = node.selectionEnd - node.selectionStart;
+    if (copy) { replaceRange(end, end, '\n' + block); const at = dir > 0 ? end + 1 + offset : start + offset; select(at, at + length); return; }
+    if (dir < 0) {
+      if (start <= HEADER_START) return;
+      const prevStart = Math.max(HEADER_START, v.lastIndexOf('\n', start - 2) + 1);
+      const prev = v.slice(prevStart, start - 1);
+      replaceRange(prevStart, end, block + '\n' + prev); select(prevStart + offset, prevStart + offset + length);
+    } else {
+      if (end >= v.length) return;
+      let nextEnd = v.indexOf('\n', end + 1); if (nextEnd < 0) nextEnd = v.length;
+      const after = v.slice(end + 1, nextEnd);
+      replaceRange(start, nextEnd, after + '\n' + block); const at = start + after.length + 1 + offset; select(at, at + length);
+    }
+  }
+  function deleteLines() {
+    const node = textarea.current; if (!node) return;
+    const [start, end] = linesAround(node.selectionStart, node.selectionEnd);
+    const v = valueRef.current;
+    replaceRange(start, Math.min(v.length, end + 1), ''); select(Math.min(start, valueRef.current.length));
+  }
+  function goToLine(n: number) {
+    const lines = valueRef.current.split('\n');
+    const line = Math.max(1, Math.min(lines.length, Math.round(n) || 1));
+    const at = lines.slice(0, line - 1).reduce((sum, l) => sum + l.length + 1, 0);
+    setFoldedStart(null); select(Math.max(HEADER_START, at), Math.max(HEADER_START, at) + (lines[line - 1]?.length ?? 0));
+  }
+  function selectNextMatch() {
+    const node = textarea.current; if (!node) return;
+    const word = node.selectionStart === node.selectionEnd
+      ? (/[\w-]+$/.exec(valueRef.current.slice(0, node.selectionStart))?.[0] ?? '') + (/^[\w-]+/.exec(valueRef.current.slice(node.selectionStart))?.[0] ?? '')
+      : valueRef.current.slice(node.selectionStart, node.selectionEnd);
+    if (!word) return;
+    if (node.selectionStart === node.selectionEnd) { const a = node.selectionStart - (/[\w-]+$/.exec(valueRef.current.slice(0, node.selectionStart))?.[0].length ?? 0); select(a, a + word.length); return; }
+    let at = valueRef.current.indexOf(word, node.selectionEnd);
+    if (at < HEADER_START) at = valueRef.current.indexOf(word, HEADER_START);
+    if (at >= HEADER_START) select(at, at + word.length);
+  }
+  // Brackets and quotes come in pairs; Enter keeps the indentation and opens a bracket onto its own lines.
+  const PAIR: Record<string, string> = { '(': ')', '[': ']', '{': '}', '"': '"' };
+  function typePair(key: string, node: HTMLTextAreaElement): boolean {
+    const v = valueRef.current, a = node.selectionStart, b = node.selectionEnd;
+    if (a < HEADER_START) return false;
+    if (a !== b && PAIR[key]) { replaceRange(a, b, key + v.slice(a, b) + PAIR[key]); select(a + 1, b + 1); return true; }
+    const next = v[a] ?? '', prev = v[a - 1] ?? '';
+    if ((key === ')' || key === ']' || key === '}' || key === '"') && next === key) {
+      if (key !== '"' || ((v.slice(v.lastIndexOf('\n', a - 1) + 1, a).replace(/\\./g, '').match(/"/g) ?? []).length % 2 === 1)) { select(a + 1); return true; }
+    }
+    if (!PAIR[key]) return false;
+    if (key === '"') {
+      const before = v.slice(v.lastIndexOf('\n', a - 1) + 1, a).replace(/\\./g, '');
+      const insideString = (before.match(/"/g) ?? []).length % 2 === 1;
+      const insideCommand = /@[A-Za-z][\w-]*\(/.test(v.slice(Math.max(0, v.lastIndexOf('\n@', a)), a)) || /^\s/.test(v.slice(v.lastIndexOf('\n', a - 1) + 1, a + 1));
+      if (insideString || /[\w\\]/.test(prev) || !insideCommand) return false;
+    }
+    if (/[\w]/.test(next)) return false;
+    replaceRange(a, b, key + PAIR[key]); select(a + 1); return true;
+  }
+  function smartEnter(node: HTMLTextAreaElement): boolean {
+    const v = valueRef.current, a = node.selectionStart, b = node.selectionEnd;
+    if (a < HEADER_START) return false;
+    const lineStart = v.lastIndexOf('\n', a - 1) + 1;
+    const indent = /^ */.exec(v.slice(lineStart, a))![0];
+    const prev = v.slice(lineStart, a).trimEnd().slice(-1);
+    const next = v.slice(b).trimStart()[0] ?? '';
+    if ('([{'.includes(prev) && prev) {
+      const inner = indent + '  ';
+      if (next && PAIR[prev] === next && v.slice(b, v.indexOf(next, b)).trim() === '') { const close = v.indexOf(next, b); replaceRange(a, close, '\n' + inner + '\n' + indent); select(a + 1 + inner.length); return true; }
+      replaceRange(a, b, '\n' + inner); return true;
+    }
+    if (!indent) return false;
+    replaceRange(a, b, '\n' + indent); return true;
+  }
+  function syncCaret() { const node = textarea.current; if (!node) return; setCaret(node.selectionStart); setSelection(node.selectionEnd - node.selectionStart); }
   function syncScroll() {
     const node = textarea.current; if (!node) return;
     setScrollTop(node.scrollTop);
@@ -455,8 +671,8 @@ export function SuiteScriptSourceEditor({ editor, labels, commands, loadSource, 
     const col = current.length;
     const width = node?.clientWidth ?? 600, height = node?.clientHeight ?? 420;
     const rows = mode === 'command' && !before.endsWith('@') ? Math.min(items.length, 9) : Math.min(items.length, 8);
-    return { mode, items, start, end, top: Math.max(8, Math.min(16 + line * 24 - (node?.scrollTop ?? 0) + 25, height - 32 - rows * 26)), left: Math.max(10, Math.min(16 + col * 7.8 - (node?.scrollLeft ?? 0), width - 320)) };
-  }, [available, caret, fileChoice, findOpen, loading, textOnly, value]);
+    return { mode, items, start, end, top: Math.max(8, Math.min(16 + line * 24 - (node?.scrollTop ?? 0) + 25, height - 32 - rows * 26)), left: Math.max(10, Math.min(16 + col * fontSize * 0.62 - (node?.scrollLeft ?? 0), width - 320)) };
+  }, [available, caret, fileChoice, findOpen, loading, textOnly, value, fontSize]);
 
   useEffect(() => { setSuggestions(suggestion); setSuggestionIndex(0); }, [suggestion]);
 
@@ -487,6 +703,26 @@ export function SuiteScriptSourceEditor({ editor, labels, commands, loadSource, 
   }
   function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
     const key = event.key.toLowerCase();
+    const mod = event.metaKey || event.ctrlKey;
+    const node = event.currentTarget;
+    const editable = foldedStart === null && !loading && !loadError;
+    if (event.shiftKey && event.altKey && key === 'f') { event.preventDefault(); formatCode(); return; }
+    if (mod && key === 'g') { event.preventDefault(); setGotoOpen(true); window.setTimeout(() => document.querySelector<HTMLInputElement>('.ss-source__goto input')?.focus(), 0); return; }
+    if (mod && (key === '=' || key === '+')) { event.preventDefault(); setFontSize(size => Math.min(16, size + 1)); return; }
+    if (mod && key === '-') { event.preventDefault(); setFontSize(size => Math.max(11, size - 1)); return; }
+    if (mod && key === 'd') { event.preventDefault(); selectNextMatch(); return; }
+    if (editable && !suggestions) {
+      if (event.altKey && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) { event.preventDefault(); moveLines(event.key === 'ArrowUp' ? -1 : 1, event.shiftKey); return; }
+      if (mod && event.shiftKey && key === 'k') { event.preventDefault(); deleteLines(); return; }
+      if (event.key === 'Tab' && node.value.slice(node.selectionStart, node.selectionEnd).includes('\n')) { event.preventDefault(); indentLines(event.shiftKey); return; }
+      if (mod && (event.key === ']' || event.key === '[')) { event.preventDefault(); indentLines(event.key === '['); return; }
+      if (!mod && !event.altKey && event.key.length === 1 && '()[]{}"'.includes(event.key) && typePair(event.key, node)) { event.preventDefault(); return; }
+      if (event.key === 'Backspace' && node.selectionStart === node.selectionEnd && node.selectionStart > HEADER_START) {
+        const v = valueRef.current, a = node.selectionStart;
+        if (PAIR[v[a - 1]] && PAIR[v[a - 1]] === v[a]) { event.preventDefault(); replaceRange(a - 1, a + 1, ''); return; }
+      }
+      if (event.key === 'Enter' && !mod && !event.shiftKey && !event.altKey && smartEnter(node)) { event.preventDefault(); return; }
+    }
     if ((event.metaKey || event.ctrlKey) && key === 'z') { event.preventDefault(); if (event.shiftKey) redo(); else undo(); return; }
     if ((event.metaKey || event.ctrlKey) && key === 'y') { event.preventDefault(); redo(); return; }
     if ((event.metaKey || event.ctrlKey) && key === 'f') { event.preventDefault(); setFindOpen(true); return; }
@@ -533,6 +769,12 @@ export function SuiteScriptSourceEditor({ editor, labels, commands, loadSource, 
     const body = valueRef.current.slice(HEADER_START).replace(new RegExp(findText.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), replaceText.replace(/\$/g, '$$$$'));
     remember(`${SUITE_SCRIPT_HEADER}\n${body}`);
   }
+  // Pasted commands arrive laid out on readable lines (format on paste), the words untouched.
+  function pasteReady(text: string): string {
+    const clean = text.replace(/\r\n?/g, '\n');
+    if (!/^@[A-Za-z][\w-]*\(/m.test(clean) || clean.length < 90) return clean;
+    try { return prettySuiteScript(`${SUITE_SCRIPT_HEADER}\n${stripHeaders(clean)}`).slice(SUITE_SCRIPT_HEADER.length + 1); } catch { return clean; }
+  }
   function close() {
     if (loadError) { onClose(); return; }
     // A valid edit may still be waiting for the short apply delay or an async
@@ -541,7 +783,7 @@ export function SuiteScriptSourceEditor({ editor, labels, commands, loadSource, 
     else onClose();
   }
   async function copy(text: string) { try { await navigator.clipboard.writeText(text); setStatusError(''); } catch { setStatusError('Clipboard access is unavailable. Use your browser’s Copy shortcut.'); } }
-  async function paste() { try { insert(await navigator.clipboard.readText()); } catch { setStatusError('Use your browser’s Paste shortcut in the code area.'); } }
+  async function paste() { try { insert(pasteReady(await navigator.clipboard.readText())); } catch { setStatusError('Use your browser’s Paste shortcut in the code area.'); } }
   async function pickFile(items: ArchiveItem[]) {
     const chosen = items[0]; if (!chosen || !fileChoice) return;
     setFileBusy(true); setFileError('');
@@ -570,6 +812,8 @@ export function SuiteScriptSourceEditor({ editor, labels, commands, loadSource, 
     } catch (error) { setFileError(error instanceof Error ? error.message : String(error)); }
     finally { setFileBusy(false); }
   }
+  const pairs = useMemo(() => foldedStart === null ? bracketPairs(value) : new Map<number, number>(), [value, foldedStart]);
+  const bracketMatch = foldedStart === null && selection === 0 ? matchAt(pairs, value, caret) : null;
   const errorByLine = new Map(issues.map(issue => [issue.line, issue.text]));
   const status = loading ? 'Opening SuiteScript…' : loadError ? 'Use rich text here' : statusError ? `Could not update: ${statusError}` : issues.length ? `${issues.length} ${issues.length === 1 ? 'error' : 'errors'} · Line ${issues[0].line}: ${issues[0].text}` : busy ? 'Updating…' : warnings.length ? `${warnings.length} ${warnings.length === 1 ? 'warning' : 'warnings'}` : 'No problems';
   const allProblems = [...issues.map(issue => `Line ${issue.line}: ${issue.text}`), ...(loadError ? [loadError] : []), ...(statusError ? [statusError] : []), ...warnings];
@@ -582,12 +826,12 @@ export function SuiteScriptSourceEditor({ editor, labels, commands, loadSource, 
     setSelectedIssue(null);
   };
   const body: ReactNode = loading ? <div className="ss-source__loading" role="status">Preparing your editable SuiteScript…</div> : loadError ? <div className="ss-source__loading ss-source__unavailable" role="alert"><p>{loadError}</p><button type="button" onClick={onClose}>Return to rich text editor</button></div> : (
-    <div className="ss-source__codebox">
+    <div className={`ss-source__codebox${wrap ? '' : ' is-nowrap'}`} style={{ ['--ss-font' as string]: `${fontSize}px` }}>
       <div className="ss-source__current" style={{ top: `${currentTop - scrollTop}px` }} aria-hidden="true" />
       <div className="ss-source__gutter" ref={gutter}>{visibleLines.map((line, index) => { const sourceLine = foldedEnd > foldedStart! && index > foldedStart! ? index + foldedEnd - foldedStart! : index; const canFold = foldEnd(sourceLines, sourceLine) > sourceLine; return <div key={index} className={errorByLine.has(sourceLine + 1) ? 'ss-source__gutter-error' : ''} title={errorByLine.get(sourceLine + 1)}>{errorByLine.has(sourceLine + 1) && <button type="button" className="ss-source__issue-marker" aria-label={`Explain error on line ${sourceLine + 1}`} onClick={() => setSelectedIssue(selectedIssue === sourceLine + 1 ? null : sourceLine + 1)}>!</button>}{canFold && <button type="button" className="ss-source__fold" aria-label={`${foldedStart === sourceLine ? 'Expand' : 'Collapse'} line ${sourceLine + 1}`} onClick={() => setFoldedStart(foldedStart === sourceLine ? null : sourceLine)}>{foldedStart === sourceLine ? '▸' : '▾'}</button>}<span className="ss-source__line-number">{sourceLine + 1}</span><span className="ss-source__line-measure" style={{ width: Math.max(80, codeWidth - 32) }}>{line || '\u00a0'}</span></div>; })}</div>
       <div className="ss-source__codepane" ref={codePane}>
-        <pre ref={mirror} className="ss-source__highlight" aria-hidden="true" dangerouslySetInnerHTML={{ __html: highlighted(visibleValue) }} />
-        <textarea ref={textarea} className="ss-source__textarea" aria-label="SuiteScript source" aria-multiline="true" aria-autocomplete="list" aria-expanded={!!suggestions} value={visibleValue} readOnly={foldedStart !== null} wrap="soft" spellCheck={spellcheck} onChange={event => changeSource(event.target.value, event.target.selectionStart)} onPaste={event => { if (foldedStart !== null) return; event.preventDefault(); insert(event.clipboardData.getData('text/plain')); }} onClick={syncCaret} onKeyUp={syncCaret} onSelect={syncCaret} onScroll={syncScroll} onKeyDown={onKeyDown} />
+        <pre ref={mirror} className="ss-source__highlight" aria-hidden="true" dangerouslySetInnerHTML={{ __html: highlighted(visibleValue, bracketMatch) }} />
+        <textarea ref={textarea} className="ss-source__textarea" aria-label="SuiteScript source" aria-multiline="true" aria-autocomplete="list" aria-expanded={!!suggestions} value={visibleValue} readOnly={foldedStart !== null} wrap={wrap ? 'soft' : 'off'} spellCheck={spellcheck} onChange={event => changeSource(event.target.value, event.target.selectionStart)} onPaste={event => { if (foldedStart !== null) return; event.preventDefault(); insert(pasteReady(event.clipboardData.getData('text/plain'))); }} onClick={syncCaret} onKeyUp={syncCaret} onSelect={syncCaret} onScroll={syncScroll} onKeyDown={onKeyDown} />
       </div>
       {openIssue && <div className="ss-source__issue-detail" role="alert" style={{ top: Math.max(12, Math.min(260, ((gutter.current?.children[openIssue.line - 1] as HTMLElement | undefined)?.offsetTop ?? 14) - scrollTop)) }}><strong>Line {openIssue.line}</strong><span>{openIssue.text}</span>{openIssue.text.startsWith('Extra SuiteScript v1 header.') && <button type="button" onClick={() => removeExtraHeader(openIssue.line)}>Remove extra header</button>}<button type="button" aria-label="Close error details" onClick={() => setSelectedIssue(null)}>×</button></div>}
       {suggestions && <div className="ss-source__suggestions" role="listbox" aria-label={suggestions.mode === 'question' ? 'Question types' : suggestions.mode === 'file' ? 'File source' : 'SuiteScript commands'} style={{ top: suggestions.top, left: suggestions.left }}>
@@ -598,22 +842,32 @@ export function SuiteScriptSourceEditor({ editor, labels, commands, loadSource, 
   );
   return <section className={`ss-source ${className}`} aria-label={title}>
     <header className="ss-source__toolbar" role="toolbar" aria-label="SuiteScript tools">
-      <span className="ss-source__identity">@_ <strong>{title}</strong></span>
-      <button type="button" onClick={undo} disabled={historyIndex.current <= 0} aria-label="Undo" title="Undo (Ctrl or Command Z)">↶ <span>Undo</span></button>
-      <button type="button" onClick={() => void paste()} disabled={loading || !!loadError} aria-label="Paste plain text" title="Paste plain text">⎘ <span>Paste</span></button>
-      <button type="button" onClick={() => void copy(value)} disabled={loading || !!loadError} aria-label="Copy all SuiteScript" title="Copy all SuiteScript">▧ <span>Copy all</span></button>
-      <button type="button" onClick={formatCode} disabled={loading || !!loadError} aria-label="Format SuiteScript" title="Break long commands into readable lines">≡ <span>Format</span></button>
-      <button type="button" onClick={() => setSpellcheck(on => !on)} aria-pressed={spellcheck} aria-label="Spelling" title="Spelling">A<span className="ss-source__spell-mark">✓</span></button>
-      <button type="button" onClick={() => setHelpOpen(open => !open)} aria-expanded={helpOpen} aria-label="SuiteScript help" title="SuiteScript help">?</button>
-      <button type="button" onClick={() => setFindOpen(open => !open)} aria-expanded={findOpen} aria-label="Find and replace" title="Find and replace (Ctrl or Command F)">⌕</button>
-      <button type="button" className="ss-source__close" onClick={close} aria-label="Return to rich text editor" title="Return to rich text editor">×</button>
+      <span className="ss-source__identity"><SuiteScriptMark size={30} /><span><small>SuiteScript</small><strong>{title}</strong></span></span>
+      <span className="ss-source__group">
+        <button type="button" onClick={undo} disabled={historyIndex.current <= 0} aria-label="Undo" data-tip="Undo (Ctrl or Command Z)"><Ti k="undo" /><span>Undo</span></button>
+        <button type="button" onClick={redo} disabled={historyIndex.current >= history.current.length - 1} aria-label="Redo" data-tip="Redo (Ctrl or Command Shift Z)"><Ti k="redo" /></button>
+        <button type="button" onClick={() => void paste()} disabled={loading || !!loadError} aria-label="Paste plain text" data-tip="Paste plain text"><Ti k="paste" /><span>Paste</span></button>
+        <button type="button" onClick={() => void copy(value)} disabled={loading || !!loadError} aria-label="Copy all SuiteScript" data-tip="Copy all SuiteScript"><Ti k="copy" /><span>Copy all</span></button>
+        <button type="button" className="ss-source__format" onClick={formatCode} disabled={loading || !!loadError} aria-label="Format SuiteScript" data-tip="Lay out every command on tidy, indented lines (Shift Alt F)"><Ti k="format" /><span>Format</span></button>
+      </span>
+      <span className="ss-source__group">
+        <button type="button" onClick={() => setWrap(on => !on)} aria-pressed={wrap} aria-label="Wrap long lines" data-tip="Wrap long lines"><Ti k="wrap" /></button>
+        <button type="button" onClick={() => setFontSize(size => Math.max(11, size - 1))} disabled={fontSize <= 11} aria-label="Smaller text" data-tip="Smaller text (Ctrl or Command −)"><Ti k="smaller" /></button>
+        <button type="button" onClick={() => setFontSize(size => Math.min(16, size + 1))} disabled={fontSize >= 16} aria-label="Larger text" data-tip="Larger text (Ctrl or Command +)"><Ti k="larger" /></button>
+        <button type="button" onClick={() => setSpellcheck(on => !on)} aria-pressed={spellcheck} aria-label="Spelling" data-tip="Spelling"><Ti k="spell" /></button>
+        <button type="button" onClick={() => setFindOpen(open => !open)} aria-expanded={findOpen} aria-label="Find and replace" data-tip="Find and replace (Ctrl or Command F)"><Ti k="find" /></button>
+        <button type="button" onClick={() => setHelpOpen(open => !open)} aria-expanded={helpOpen} aria-label="SuiteScript help" data-tip="SuiteScript help"><Ti k="help" /></button>
+      </span>
+      {onWholeTask && <button type="button" className="ss-source__whole" onClick={onWholeTask} data-tip="Title, activity type, who sees it, screen and paper instructions, and the task"><Ti k="task" /><span>Whole task</span></button>}
+      <button type="button" className="ss-source__close" onClick={close} aria-label="Return to rich text editor" data-tip="Back to the rich text editor"><Ti k="close" /></button>
     </header>
+    {gotoOpen && <form className="ss-source__find ss-source__goto" role="search" onSubmit={event => { event.preventDefault(); goToLine(Number(gotoText)); setGotoOpen(false); setGotoText(''); }}><label>Go to line<input type="number" min={1} max={sourceLines.length} value={gotoText} onChange={event => setGotoText(event.target.value)} onKeyDown={event => { if (event.key === 'Escape') { setGotoOpen(false); textarea.current?.focus(); } }} placeholder={`1 to ${sourceLines.length}`} /></label><button type="submit">Go</button><button type="button" onClick={() => setGotoOpen(false)}>Close</button></form>}
     {findOpen && <div className="ss-source__find" role="search"><input type="search" aria-label="Find" placeholder="Find" value={findText} onChange={event => setFindText(event.target.value)} /><button type="button" onClick={() => findNext(true)} aria-label="Previous match">↑</button><button type="button" onClick={() => findNext()} aria-label="Next match">↓</button><input className="ss-source__replace" aria-label="Replace with" placeholder="Replace with" value={replaceText} onChange={event => setReplaceText(event.target.value)} /><button type="button" onClick={replaceCurrent}>Replace</button><button type="button" onClick={replaceAll}>All</button><button type="button" onClick={() => setFindOpen(false)} aria-label="Close find">×</button></div>}
-    {helpOpen && <div className="ss-source__help"><strong>Write naturally. Add power with @.</strong><p>Type @ to add a command. Use Tab and Shift+Tab between placeholders. A valid edit updates the real lesson preview. Keep answers teacher-only.</p><button type="button" onClick={() => void copy(aiInstructions(commands, textOnly))}>{textOnly ? 'Copy AI instructions for this field' : `Copy AI instructions for all ${starterCatalog.length} Add items`}</button></div>}
+    {helpOpen && <div className="ss-source__help"><strong>Write naturally. Add power with @.</strong><p>Type @ to add a command. Use Tab and Shift+Tab between placeholders. A valid edit updates the real lesson preview. Keep answers teacher-only.</p><dl className="ss-source__keys"><dt>Shift Alt F</dt><dd>Format</dd><dt>Alt ↑ / ↓</dt><dd>Move lines</dd><dt>Shift Alt ↑ / ↓</dt><dd>Copy lines</dd><dt>Ctrl Shift K</dt><dd>Delete lines</dd><dt>Tab, Shift Tab</dt><dd>Indent selected lines</dd><dt>Ctrl D</dt><dd>Select the word, then the next one</dd><dt>Ctrl G</dt><dd>Go to a line</dd><dt>Ctrl F, Ctrl H</dt><dd>Find, replace</dd><dt>Ctrl + / −</dt><dd>Text size</dd></dl><button type="button" onClick={() => void copy(aiInstructions(commands, textOnly))}>{textOnly ? 'Copy AI instructions for this field' : `Copy AI instructions for all ${starterCatalog.length} Add items`}</button></div>}
     <div className={`ss-source__workspace${loadError ? ' is-unavailable' : ''}`}>
       {body}
     </div>
-    <footer className="ss-source__status"><span className={loadError || issues.length || statusError || warnings.length ? 'is-error' : busy ? 'is-busy' : 'is-ready'} tabIndex={0} aria-label={[status, ...allProblems].join('. ')} title={allProblems.join('\n') || status}><span className="ss-source__status-label">● {status}</span>{!!allProblems.length && <span className="ss-source__tooltip">{allProblems.slice(0, 6).map((problem, index) => <span key={index}>{problem}</span>)}</span>}</span><span>Ln {currentLine}, Col {(value.slice(0, caret).split('\n').at(-1) ?? '').length + 1}</span><span className="ss-source__version">SuiteScript v1</span></footer>
+    <footer className="ss-source__status"><span className={loadError || issues.length || statusError || warnings.length ? 'is-error' : busy ? 'is-busy' : 'is-ready'} tabIndex={0} aria-label={[status, ...allProblems].join('. ')} title={allProblems.join('\n') || status}><span className="ss-source__status-label">● {status}</span>{!!allProblems.length && <span className="ss-source__tooltip">{allProblems.slice(0, 6).map((problem, index) => <span key={index}>{problem}</span>)}</span>}</span>{note && <span className="ss-source__note" role="status">{note}</span>}<span>Ln {currentLine}, Col {(value.slice(0, caret).split('\n').at(-1) ?? '').length + 1}{selection > 0 ? ` (${selection} selected)` : ''}</span><span>Spaces: 2</span><span>{fontSize}px</span><span className="ss-source__version">SuiteScript v1</span></footer>
     {confirmClose && <div className="ss-source__confirm" role="dialog" aria-modal="true" aria-label="Discard unfinished SuiteScript"><div><h3>Return to rich text?</h3><p>The last valid change is already in the task. The unfinished code will be discarded.</p><button type="button" onClick={() => setConfirmClose(false)}>Keep editing</button><button type="button" onClick={() => { setConfirmClose(false); onClose(); }}>Discard unfinished code</button></div></div>}
     {fileChoice && <AddWindow<'my' | 'org'>
       title={`Choose ${fileChoice.kind === 'audio' ? 'a recording' : fileChoice.kind === 'image' ? 'an image' : fileChoice.kind === 'pdf' ? 'a PDF' : 'a video'}`}

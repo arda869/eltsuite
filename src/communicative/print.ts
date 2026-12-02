@@ -1,4 +1,4 @@
-import { ACTIVITY_LABELS, bingoCards, boardArt, boardLayout, boardStyleOf, dominoTiles, plainText, shuffled, type ActivityConfig, type ActivityItem, type Participant } from './model';
+import { ACTIVITY_LABELS, BOARD_RULE, BOARD_H, BOARD_W, FREE_BOARDS, chartBurst, chartInstruction, chartSpots, boardSpots, bingoCards, boardArt, boardLayout, boardMoverOf, boardStyleOf, dominoTiles, plainText, shuffled, type ActivityConfig, type ActivityItem, type Participant } from './model';
 
 const esc = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]!);
 export type ActivityPrintPiece = { html: string; cutout: boolean; label: string };
@@ -33,10 +33,20 @@ export function printActivity(c: ActivityConfig, o: ActivityPrintOptions = {}): 
       const { cols, rows, cells } = boardLayout(c.items.length, style);
       const art = boardArt(c.items.length, style);
       const at = (n: number) => `grid-row:${cells[n].row};grid-column:${cells[n].col}`;
-      const board = `<div class="pa-board pa-board-${style}" style="${style === 'spiral' ? (() => { const cell = Math.min(150 / rows, 198 / cols).toFixed(1); return `grid-template-columns:repeat(${cols},${cell}mm);grid-template-rows:repeat(${rows},${cell}mm);width:max-content;margin:0 auto`; })() : `grid-template-columns:repeat(${cols},1fr);grid-template-rows:repeat(${rows},1fr);height:100%`};--pa-board-font:${c.items.length > 36 ? '8' : '9.2'}pt">${style === 'spiral' ? `<div class="pa-board-art">${art}</div>` : ''}${c.items.map((item, n) => `<div class="pa-sq ${item.special ? 'special' : ''} ${esc(item.special || '')}" style="${at(n)}"><b class="n">${n + 1}</b>${picture(item, o)}<span>${esc(item.special === 'start' ? 'Start' : item.special === 'finish' ? 'Finish' : item.title || plainText(item.content))}</span></div>`).join('')}${style === 'ladders' ? `<div class="pa-board-art">${art}</div>` : ''}</div>`;
+      // A free board (race track, ring of bubbles, squares round the edge): drawn to the same plan as on screen,
+      // with the question in the middle.
+      const free = FREE_BOARDS.includes(style);
+      const spots = free ? boardSpots(c.items.length, style) : [];
+      const pct = (v: number, of: number) => `${((v / of) * 100).toFixed(3)}%`;
+      const under = style === 'track' ? `<svg class="pa-free-under" viewBox="0 0 ${BOARD_W} ${BOARD_H}" preserveAspectRatio="none"><rect class="pa-lane" x="11" y="51" width="978" height="578" rx="289"/><rect class="pa-infield" x="129" y="169" width="742" height="342" rx="171"/></svg>` : style === 'circles' ? `<svg class="pa-free-under" viewBox="0 0 ${BOARD_W} ${BOARD_H}" preserveAspectRatio="none"><ellipse class="pa-ring" cx="500" cy="340" rx="400" ry="250"/></svg>` : '';
+      const freeBoard = `<div class="pa-free pa-free-${style}" style="--pa-board-font:${c.items.length > 30 ? '7.4' : '8.6'}pt">${under}${c.settings.boardCentre ? `<div class="pa-free-centre ${style === 'circles' ? 'bubble' : ''}">${esc(c.settings.boardCentre)}</div>` : ''}${spots.map((sp, n) => { const item = c.items[n]; return item ? `<div class="pa-sq pa-free-sq ${sp.round ? 'round' : ''} ${item.special ? 'special' : ''} ${esc(item.special || '')}" style="left:${pct(sp.x - sp.w / 2, BOARD_W)};top:${pct(sp.y - sp.h / 2, BOARD_H)};width:${pct(sp.w, BOARD_W)};height:${pct(sp.h, BOARD_H)}${sp.angle ? `;transform:rotate(${sp.angle.toFixed(1)}deg)` : ''}"><div class="pa-up"${(((sp.angle % 360) + 360) % 360) > 95 && (((sp.angle % 360) + 360) % 360) < 265 ? ' style="transform:rotate(180deg)"' : ''}><b class="n">${n + 1}</b>${picture(item, o)}<span>${esc(item.special === 'start' ? 'Start' : item.special === 'finish' ? 'Finish' : item.title || plainText(item.content))}</span></div></div>` : ''; }).join('')}</div>`;
+      const board = free ? freeBoard : `<div class="pa-board pa-board-${style}" style="${style === 'spiral' ? (() => { const cell = Math.min(150 / rows, 198 / cols).toFixed(1); return `grid-template-columns:repeat(${cols},${cell}mm);grid-template-rows:repeat(${rows},${cell}mm);width:max-content;margin:0 auto`; })() : `grid-template-columns:repeat(${cols},1fr);grid-template-rows:repeat(${rows},1fr);height:100%`};--pa-board-font:${c.items.length > 36 ? '8' : '9.2'}pt">${style === 'spiral' ? `<div class="pa-board-art">${art}</div>` : ''}${c.items.map((item, n) => `<div class="pa-sq ${item.special ? 'special' : ''} ${esc(item.special || '')}" style="${at(n)}"><b class="n">${n + 1}</b>${picture(item, o)}<span>${esc(item.special === 'start' ? 'Start' : item.special === 'finish' ? 'Finish' : item.title || plainText(item.content))}</span></div>`).join('')}${style === 'ladders' ? `<div class="pa-board-art">${art}</div>` : ''}</div>`;
       // No cut-out counters: learners use a coin or a rubber.
       // A board is landscape: it turns on the page to fill it, so the page itself stays portrait.
-      return [piece(`<div class="pa-rot-page"><div class="pa-rot">${board}</div></div>`, 'Board game'), ...(c.settings.printDie ? [piece(dieNet(),'Die net',true)] : [])];
+      // How to move is printed with the board, so the rule travels with the paper.
+      const mover = boardMoverOf(c.settings.mover);
+      const rule = `<p class="pa-board-rule"><b>${mover === 'coin' ? 'Coin' : 'Die'}</b> ${esc(BOARD_RULE[mover])}</p>`;
+      return [piece(`<div class="pa-rot-page"><div class="pa-rot">${board}${rule}</div></div>`, 'Board game'), ...(mover === 'die' && c.settings.printDie ? [piece(dieNet(),'Die net',true)] : [])];
     }
     case 'bingo': {
       const count = Math.max(1, Math.min(100, o.cards ?? c.settings.printCards ?? 12));
@@ -83,6 +93,13 @@ export function printActivity(c: ActivityConfig, o: ActivityPrintOptions = {}): 
     }
     case 'opinion':
       return [piece(c.items.map(item => `<div class="pa-opinion"><p>${picture(item, o)}${esc(item.title)}</p><div class="pa-opinion-line">${Array.from({ length: 5 }, () => '<i></i>').join('')}</div><div class="pa-opinion-labels"><span>${esc(c.settings.lowLabel || 'Strongly disagree')}</span><span>${esc(c.settings.highLabel || 'Strongly agree')}</span></div><p>Because <span class="pa-answer-line"></span></p></div>`).join(''), 'Opinion line')];
+    case 'guessChart': {
+      // The instructions, then the chart: numbered shapes round a starburst with the question in it.
+      const spots = chartSpots(c.items.length);
+      const shape = (sp: { x: number; y: number; shape: string }) => sp.shape === 'circle' ? `<circle cx="${sp.x}" cy="${sp.y}" r="62"/>` : sp.shape === 'square' ? `<rect x="${sp.x - 58}" y="${sp.y - 58}" width="116" height="116"/>` : `<path d="M${sp.x} ${sp.y - 70}L${sp.x + 70} ${sp.y + 52}L${sp.x - 70} ${sp.y + 52}Z"/>`;
+      const chart = `<svg class="pa-chart" viewBox="0 0 1000 640" aria-hidden="true"><g class="pa-chart-rays">${spots.map((sp) => `<line x1="500" y1="320" x2="${sp.x}" y2="${sp.y}"/>`).join('')}</g><path class="pa-chart-burst" d="${chartBurst()}"/><text x="500" y="314" class="pa-chart-q">Why did you</text><text x="500" y="346" class="pa-chart-q">write…?</text><g class="pa-chart-shapes">${spots.map(shape).join('')}</g>${spots.map((sp, n) => `<text x="${sp.x + (sp.shape === 'triangle' ? 0 : 44)}" y="${sp.y - (sp.shape === 'triangle' ? 32 : 40)}" class="pa-chart-n">${n + 1}</text>`).join('')}</svg>`;
+      return [piece(`<ol class="pa-chart-steps">${c.items.map((item, n) => `<li>${esc(chartInstruction(n, item.title))}</li>`).join('')}</ol><p class="pa-chart-then">Swap charts with your partner. Guess what each answer is about, then ask: “Why did you write…?”</p>${chart}`, 'Guess my answers')];
+    }
     case 'spot': {
       const versions = c.settings.versions ?? [];
       // Images are measured by the existing worksheet paginator. Each labelled half is indivisible.

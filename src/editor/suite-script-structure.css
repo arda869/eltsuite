@@ -12,7 +12,7 @@
 .sss-line-measure { display: block; min-height: 24px; visibility: hidden; white-space: pre-wrap; overflow-wrap: anywhere; font: 12px/24px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 .sss-dialog { display: flex; flex-direction: column; width: min(1480px, 100%); height: min(900px, calc(100vh - 44px)); min-height: 460px; overflow: hidden; border: 1px solid #d6d1ca; border-radius: 16px; background: #fffdfa; box-shadow: 0 28px 80px #0007; color: #302c29; }
 .sss-dialog:has(> .sss-scope) { width: min(760px, 100%); height: auto; min-height: 0; max-height: calc(100vh - 44px); }
-.sss-head { display: flex; justify-content: space-between; align-items: center; gap: 20px; min-height: 95px; padding: 16px 24px; border-bottom: 1px solid #e7e2dc; background: #fffdfa; }
+.sss-head { display: flex; justify-content: space-between; align-items: center; gap: 16px; min-height: 95px; padding: 16px 24px; border-bottom: 1px solid #e7e2dc; background: #fffdfa; }
 .sss-kicker { color: #9a6347; font: 700 10px/1.2 var(--sans, Karla, Arial, sans-serif); letter-spacing: .15em; }
 .sss-head h2 { margin: 2px 0 1px; font: 600 25px/1.1 var(--serif, Georgia, serif); }
 .sss-head p { margin: 0; color: #746c65; font: 12px/1.3 var(--sans, Karla, Arial, sans-serif); }
@@ -45,3 +45,14 @@
 .sss-actions > div { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
 .sss-action-error { max-width: 360px; color: #a84942; font-size: 11px; line-height: 1.3; }
 @media (max-width: 760px) { .sss-overlay { padding: 0; } .sss-overlay .sss-dialog { width: 100%; height: 100dvh; border-radius: 0; } .sss-inline { padding: 6px; } .sss-actions { align-items: flex-start; flex-direction: column; } .sss-scope-row { align-items: flex-start; flex-direction: column; } }
+/* Monday wishes: the whole-task editor shares the refreshed SuiteScript look. */
+.sss-workbench .sss-tab { gap: 7px; height: 32px; margin-right: auto; padding: 0 12px; border-radius: 9px; background: #d08a5f26; color: #f6d4bf; font: 700 12.5px var(--sans, Karla, Arial, sans-serif); }
+.sss-workbench .ss-source__toolbar .ss-source__close, .sss-workbench .ss-source__toolbar .sss-scope-switch { margin-left: 0; }
+.sss-inline { padding: 0; background: transparent; }
+.sss-inline .sss-dialog { border: 0; border-radius: 14px; box-shadow: none; background: transparent; }
+.sss-inline .sss-workbench { border-radius: 14px 14px 0 0; border-top: 0; }
+.sss-inline .sss-actions { border: 1px solid var(--hair); border-top: 0; border-radius: 0 0 14px 14px; background: var(--card, #fffdfa); }
+.sss-inline .sss-actions > p { display: block; color: var(--muted); font: 500 12px var(--sans, Karla, Arial, sans-serif); }
+
+.sss-head > div:not(.sss-actions) { flex: 1; min-width: 0; }
+.sss-head .sss-kicker { letter-spacing: .02em; font-size: 12px; color: #7a5a8a; }

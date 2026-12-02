@@ -4,7 +4,7 @@ import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, type NodeViewP
 import { TextSelection } from '@tiptap/pm/state';
 import { useEditorClass } from '../editor/context';
 import { openMenuAt } from '../components/ContextMenu';
-import { PdfStack, fromStack, toStack } from './PdfStack';
+import { PdfStack, fromStack, toStack, useSpread } from './PdfStack';
 import type { PageSize } from './pdfData';
 import { newMedia } from '../editor/MediaNode';
 
@@ -19,6 +19,8 @@ export { MARK_COLORS, INK_COLORS, inkColor } from './colours';
 // Questions that can go on a page, given by the editor that holds the PDF.
 type QCmd = { key: string; label: string; run: (e: Editor) => void };
 let QUESTIONS: QCmd[] = [];
+// Each kind of question has its own picture in the menu.
+const Q_ICON: Record<string, string> = { gap: 'gap', lettergap: 'gap', wordform: 'textSize', radio: 'choice', dropdown: 'choice', truefalse: 'check', notgiven: 'check', match: 'link', drop: 'dragGap', order: 'task', writing: 'pen' };
 export const setPdfQuestions = (list: QCmd[]) => void (QUESTIONS = list);
 const markBg = (k: string) => MARK_COLORS.find((c) => c.k === k)?.bg ?? MARK_COLORS[0].bg;
 
@@ -262,7 +264,7 @@ export function ToolButtons({ editor, options = true, labels = true }: { editor:
         </button>
       ))}
       {QUESTIONS.length > 0 && (
-        <button type="button" className={'pdf-tb q' + (store.pending && store.pending.key !== 'media' ? ' on' : '')} aria-haspopup="menu" aria-label={store.pending ? store.pending.label : 'Question'} data-tip="A question on the page: choose one, then click where it goes" onMouseDown={(e) => e.preventDefault()} onClick={(e) => openMenuAt(e.currentTarget, QUESTIONS.map((q) => ({ label: q.label, icon: '', onClick: () => setPdfTool(editor, 'text', undefined, q) })))}>
+        <button type="button" className={'pdf-tb q' + (store.pending && store.pending.key !== 'media' ? ' on' : '')} aria-haspopup="menu" aria-label={store.pending ? store.pending.label : 'Question'} data-tip="A question on the page: choose one, then click where it goes" onMouseDown={(e) => e.preventDefault()} onClick={(e) => openMenuAt(e.currentTarget, QUESTIONS.map((q) => ({ label: q.label, icon: Q_ICON[q.key] ?? 'quiz', onClick: () => setPdfTool(editor, 'text', undefined, q) })))}>
           <Ic d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5v.01M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z" />
           {labels && store.pending && store.pending.key !== 'media' && <span className="pdf-tb-l">{store.pending.label}</span>}
           <span className="pdf-tb-caret" aria-hidden="true">▾</span>
@@ -325,6 +327,7 @@ function BoxView({ node, editor, getPos, updateAttributes, deleteNode, selected 
   const ref = useRef<HTMLDivElement>(null);
   const pages = usePagesOf(editor, getPos);
   const a = node.attrs as { page: number; x: number; y: number; w: number; tone: string; key?: boolean };
+  useSpread();
   const at = toStack(pages, a.page, a.x, a.y);
   const editable = editor.isEditable;
   const drag = (mode: 'move' | 'size') => (e: React.PointerEvent) => {
@@ -350,7 +353,7 @@ function BoxView({ node, editor, getPos, updateAttributes, deleteNode, selected 
     window.addEventListener('pointerup', up);
   };
   return (
-    <NodeViewWrapper ref={ref} className={'pdf-box tone-' + (a.tone || 'paper') + (a.key ? ' is-key' : '') + (selected ? ' on' : '')} style={{ left: `${at.left}%`, top: `${at.top}%`, width: `${a.w * 100}%` }}>
+    <NodeViewWrapper ref={ref} className={'pdf-box tone-' + (a.tone || 'paper') + (a.key ? ' is-key' : '') + (selected ? ' on' : '')} style={{ left: `${at.left}%`, top: `${at.top}%`, width: `${a.w * 100}%`, ['--pdf-col' as string]: at.pageW / 100 }}>
       {editable && (
         <span className="pdf-box-bar" contentEditable={false}>
           <span className="pdf-grip" onPointerDown={drag('move')} data-tip="Drag to move" aria-label="Move">
@@ -380,10 +383,11 @@ function BoxView({ node, editor, getPos, updateAttributes, deleteNode, selected 
 
 function MarkView({ node, editor, getPos, deleteNode, selected }: NodeViewProps) {
   const pages = usePagesOf(editor, getPos);
+  useSpread();
   const a = node.attrs as { page: number; x: number; y: number; w: number; h: number; color: string };
   const at = toStack(pages, a.page, a.x, a.y);
   return (
-    <NodeViewWrapper className={'pdf-mark' + (selected ? ' on' : '')} style={{ left: `${at.left}%`, top: `${at.top}%`, width: `${a.w * 100}%`, height: `${a.h * at.pageH}%`, background: markBg(a.color) }}>
+    <NodeViewWrapper className={'pdf-mark' + (selected ? ' on' : '')} style={{ left: `${at.left}%`, top: `${at.top}%`, width: `${a.w * at.pageW}%`, height: `${a.h * at.pageH}%`, background: markBg(a.color) }}>
       {selected && editor.isEditable && (
         <button type="button" className="pdf-x" onClick={() => deleteNode()} aria-label="Remove the highlight">
           ×
@@ -453,13 +457,14 @@ const pathOf = (pts: [number, number][]) => pts.map((p, i) => (i ? 'L' : 'M') + 
 export function InkSvg({ pages, page, pts, color, onErase }: { pages: PageSize[]; page: number; pts: [number, number][]; color: string; onErase?: () => void }) {
   const at = toStack(pages, page, 0, 0);
   return (
-    <svg className={'pdf-ink' + (onErase ? ' erasable' : '')} style={{ top: `${at.top}%`, height: `${at.pageH}%` }} viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true">
+    <svg className={'pdf-ink' + (onErase ? ' erasable' : '')} style={{ top: `${at.top}%`, height: `${at.pageH}%`, left: `${at.pageLeft}%`, width: `${at.pageW}%` }} viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true">
       {onErase && <path d={pathOf(pts)} className="hit" onPointerDown={(e) => (e.preventDefault(), e.stopPropagation(), onErase())} />}
       <path d={pathOf(pts)} stroke={inkColor(color)} />
     </svg>
   );
 }
 function InkView({ node, editor, getPos, deleteNode }: NodeViewProps) {
+  useSpread();
   const store = useTool(editor);
   const pages = usePagesOf(editor, getPos);
   const a = node.attrs as { page: number; pts: [number, number][]; color: string };
@@ -515,9 +520,10 @@ export function shapeInner(a: Pick<ShapeAttrs, 'kind' | 'x1' | 'y1' | 'x2' | 'y2
 export function ShapeSvg({ pages, a }: { pages: PageSize[]; a: ShapeAttrs }) {
   const at = toStack(pages, a.page, 0, 0);
   const ratio = pages[a.page] ? pages[a.page].h / pages[a.page].w : 1.414;
-  return <svg className="pdf-ink pdf-shape" style={{ top: `${at.top}%`, height: `${at.pageH}%` }} viewBox={`0 0 1 ${ratio}`} preserveAspectRatio="none" aria-hidden="true" dangerouslySetInnerHTML={{ __html: shapeInner(a, ratio, inkColor(a.color)) }} />;
+  return <svg className="pdf-ink pdf-shape" style={{ top: `${at.top}%`, height: `${at.pageH}%`, left: `${at.pageLeft}%`, width: `${at.pageW}%` }} viewBox={`0 0 1 ${ratio}`} preserveAspectRatio="none" aria-hidden="true" dangerouslySetInnerHTML={{ __html: shapeInner(a, ratio, inkColor(a.color)) }} />;
 }
 function ShapeView({ node, editor, getPos }: NodeViewProps) {
+  useSpread();
   const pages = usePagesOf(editor, getPos);
   return (
     <NodeViewWrapper as="span" className="pdf-ink-node" contentEditable={false}>

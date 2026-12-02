@@ -2,6 +2,8 @@ import { splitKey } from './import-question-core.js';
 import { IMPORT_TYPE_BY_KIND } from './import-types.js';
 const textNodes=text=>String(text||'').split('\n').flatMap((line,i)=>[...(i?[{type:'hardBreak'}]:[]),...(line?[{type:'text',text:line}]:[])]);
 const p=text=>({type:'paragraph',content:textNodes(text)});
+// A line with [[answer]] or [[answer/other answer]] gaps in it.
+const answerLine=(text,id)=>{const content=[];let k=0;String(text||'').split(/(\[\[[^\]]+\]\])/).forEach(part=>{const m=/^\[\[([^\]]+)\]\]$/.exec(part);if(m)content.push({type:'gap',attrs:{id:`${id}_g${k++}`,answers:m[1].split('/').map(x=>x.trim()).filter(Boolean),caseSensitive:false}});else if(part)content.push({type:'text',text:part});});return {type:'paragraph',content};};
 const paragraphs=text=>String(text||'').split(/\n\s*\n/).filter(Boolean).map(p);
 const communicativePicture=(src,alt)=>src?{src,alt:alt||'Activity picture'}:undefined;
 function communicativeCard(card,id,kind,index){
@@ -77,7 +79,7 @@ export function nativeImportedElements(elements=[],prefix='import',{addBank=true
   else if(e.kind==='speaking')nodes=[...paragraphs(e.prompt),{type:'speakingPractice',attrs:{id,...d,contextSeeded:true,contextApplied:true,feedbackMode:'task',focusOptions:[d.focus],lessonId:''}}];
   else if(e.kind.startsWith('ca-')){
    const kind=e.kind.slice(3),settings={mode:'class'};
-   for(const field of ['boardStyle','learnerCalls','gridSize','layout','lowLabel','highLabel','seconds','timerDirection','timerFor','timerSize','colours','pinsVisible','pinMove'])if(d[field]!==undefined)settings[field]=d[field];
+   for(const field of ['boardStyle','boardCentre','mover','learnerCalls','gridSize','layout','lowLabel','highLabel','seconds','timerDirection','timerFor','timerSize','colours','pinsVisible','pinMove'])if(d[field]!==undefined)settings[field]=d[field];
    if(kind==='spot')settings.differences=(d.differences??[]).map((difference,n)=>({id:id+'_difference'+n,...difference}));
    nodes=[{type:'communicativeActivity',attrs:{id,kind,instruction:d.instruction,settings},content:d.cards.map((card,n)=>communicativeCard(card,id,kind,n))}];
   }
@@ -111,6 +113,30 @@ export function nativeImportedElements(elements=[],prefix='import',{addBank=true
   else if(e.kind==='phonchart')nodes=[...paragraphs(e.prompt),{type:'paragraph',content:[{type:'phonChart',attrs:{accent:d.accent,part:d.part,by:''}}]}];
   else if(e.kind==='phoncard')nodes=[...paragraphs(e.prompt),{type:'paragraph',content:[{type:'phonCard',attrs:{sound:d.sound.replace(/^\/|\/$/g,''),accent:d.accent,kind:d.show,by:''}}]}];
   else if(e.kind==='dictcut')nodes=[...paragraphs(e.prompt),{type:'dictCut',attrs:{word:d.word,data:Object.fromEntries(Object.entries({pos:d.pos,meaning:d.meaning,example:d.example,ipa:d.ipa}).filter(([,v])=>v))}}];
+  else if(e.kind==='chart'){
+   // The same chart model as Designer and the task editor; colours come from the house chart palette.
+   const palette=['#443a40','#9b86b5','#6e9aa0','#d69b68','#b9c0ad','#c76d6d'];const n=d.categories.length;
+   const series=d.series.map((s,k)=>({name:s.name,values:Array.from({length:n},(_,i)=>Number(s.values[i])||0),color:palette[k%palette.length]}));
+   nodes=[...paragraphs(e.prompt),{type:'chart',attrs:{id:id+'_chart',figure:{kind:'chart',chart:d.chart,title:d.title,categories:d.categories,series,...(d.unit?{unit:d.unit}:{}),...(d.xLabel?{xLabel:d.xLabel}:{}),...(d.yLabel?{yLabel:d.yLabel}:{})},caption:d.caption||''}}];
+  }
+  else if(e.kind==='map'){
+   // Drawn like an exam plan (src/design/mapRender.ts). Lines and areas keep their points; places their box.
+   const lines=new Set(['road','river','footpath','wall','fence','bridge','area']);
+   const pair=(d.panels??[]).length===2;
+   const extra=item=>({...(item.label?{label:item.label}:{}),...(item.style?{style:item.style}:{}),...(['hatch','cross','dots','grey'].includes(item.pattern)?{pattern:item.pattern}:{}),...(item.icon&&item.kind==='icon'?{icon:item.icon}:{}),...(item.dashed?{dashed:true}:{}),...(item.rotation?{rotation:item.rotation}:{}),...(pair?{panel:item.panel===1?1:0}:{}),...(item.kind==='key'&&item.entries?.length?{entries:item.entries}:{})});
+   const items=d.items.filter(item=>lines.has(item.kind)?item.points?.length>=(item.kind==='area'?3:2):true).map((item,k)=>lines.has(item.kind)
+    ?{id:`${id}_m${k}`,kind:item.kind,points:item.points.map(p=>({x:p.x,y:p.y})),...extra(item)}
+    :{id:`${id}_m${k}`,kind:item.kind,x:item.x,y:item.y,w:item.w||(item.kind==='marker'?.05:item.kind==='key'?.22:.12),h:item.h||(item.kind==='marker'?.05:.1),...extra(item)});
+   nodes=[...paragraphs(e.prompt),{type:'map',attrs:{id:id+'_map',figure:{kind:'map',title:d.title,items,showBorder:true,...(pair?{panels:d.panels.map(x=>({title:x.title}))}:{})},caption:d.caption||''}}];
+  }
+  else if(e.kind==='calendar'){
+   // The calendar element (src/lib/calendar.ts). Blanks make it a question; their answers stay in the node for splitKey.
+   const step=d.slots.some(x=>/:30$/.test(x.time))?30:60;const pad=n=>String(n).padStart(2,'0');
+   const slots=d.slots.map((x,k)=>({id:`${id}_c${k}`,day:x.day,time:d.view==='month'?'':(/^\d{2}:\d{2}$/.test(x.time)?x.time:`${pad(d.from)}:00`),text:x.blank?'':x.text,...(x.blank?{blank:true,answers:x.answers.filter(a=>a.trim())}:{})}));
+   nodes=[...paragraphs(e.prompt),{type:'calendar',attrs:{id:id+'_cal',title:d.title,view:d.view,start:'',days:d.days,weekday:0,from:d.from,to:Math.max(d.to,d.from+1),step,mode:slots.some(x=>x.blank)?'slots':'read',shared:false,review:false,slots,expect:[]}}];
+  }
+  else if(e.kind==='panels')nodes=[...paragraphs(e.prompt),{type:'picturePanels',attrs:{id:id+'_pp',look:d.look,cols:d.cols||Math.min(4,d.panels.length)},content:d.panels.map((x,k)=>({type:'picturePanel',attrs:{badge:x.badge||'',bubble:x.bubble||'',reply:!!x.reply},content:[...(x.alt?[{type:'paragraph',content:[{type:'text',text:'Picture: '+x.alt}]}]:[]),...(x.lines??[]).map((l,j)=>answerLine(l,`${id}_p${k}_${j}`)),...(!x.alt&&!(x.lines??[]).length?[p('')]:[])]}))}];
+  else if(e.kind==='cuecards')nodes=[...paragraphs(e.prompt),{type:'cueCards',attrs:{id:id+'_cue',layout:'cards',print:'inline',cards:d.cards.map((c,k)=>({id:`${id}_k${k}`,kicker:c.kicker||'',title:c.title||'',text:c.text,points:(c.points??[]).filter(p=>p.trim()),close:c.close||'',note:c.note||''}))}}];
   else if(e.kind==='linkcard')nodes=[...paragraphs(e.prompt),{type:'linkCard',attrs:{url:d.url,title:d.title,note:d.note}}];
   else if(e.kind==='investigation')nodes=[...paragraphs(e.prompt),{type:'investigation',attrs:{id,family:d.family,embedId:'',schemaVersion:1}}];
   else throw Error('Unsupported imported inline type: '+e.kind);

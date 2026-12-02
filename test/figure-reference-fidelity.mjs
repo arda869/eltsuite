@@ -19,11 +19,13 @@ test('castle starter exports a visible bridge and change tables keep their enter
       const ctx = canvas.getContext('2d');
       const castle = Presets.MAP_PRESETS.find(p => p.id === 'castle').figure;
       const bridge = castle.items.find(item => item.kind === 'bridge');
-      const point = bridge?.points?.[0];
+      const point = bridge?.points?.[0], end = bridge?.points?.at(-1);
       let bridgeInk = false;
-      if (point) {
-        const x = Math.round(40 + (point.x + .02) * 920);
-        const y = Math.round(88 + point.y * 570);
+      if (point && end) {
+        // Sample the midpoint of one rail. A fixed horizontal offset misses diagonal bridges.
+        const angle = Math.atan2((end.y - point.y) * 570, (end.x - point.x) * 920);
+        const x = Math.round(40 + (point.x + end.x) * 460 - Math.sin(angle) * 13);
+        const y = Math.round(88 + (point.y + end.y) * 285 + Math.cos(angle) * 13);
         Figures.drawMap(ctx, { ...castle, items: [] });
         const before = [...ctx.getImageData(x, y, 1, 1).data];
         Figures.drawMap(ctx, { ...castle, items: [bridge] });

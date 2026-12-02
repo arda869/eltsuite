@@ -29,7 +29,7 @@ function expectedAnswer(node: JSONContent): string | null {
     case 'matching': return (data.statements ?? []).map((statement: { text: string; answer: number }) => `${statement.text} → ${(data.options ?? [])[statement.answer] ?? statement.answer + 1}`).join('; ') || null;
     case 'dictation': return data.sentence?.trim() || null;
     case 'pairs': return (data.items ?? []).map((item: { say: string }) => item.say).filter(Boolean).join(', ') || null;
-    case 'crossword': case 'wordsearch': return (data.words ?? []).map((word: { word: string }) => word.word).filter(Boolean).join(', ') || null;
+    case 'crossword': case 'wordsearch': case 'snake': return (data.words ?? []).map((word: { word: string }) => word.word).filter(Boolean).join(', ') || null;
     default: return null;
   }
 }

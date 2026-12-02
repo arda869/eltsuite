@@ -1,10 +1,13 @@
 import {splitKey} from '../lib/questions';
-import { bingoCards, bingoClaim, checkDominoes, dominoTiles, shuffled, validateActivity, type ActivityConfig, type Participant, boardJumps, boardStyleOf } from './model';
+import { bingoCards, bingoClaim, checkDominoes, dominoTiles, shuffled, validateActivity, type ActivityConfig, type Participant, boardJumps, boardStyleOf, boardMoverOf } from './model';
 
 export type ActivityState = {
   actorRevisions?: Record<string, number>;
   seq: number; phase: 'ready' | 'running' | 'revealed' | 'ended'; people: Participant[]; turn: number;
   positions: Record<string, number>; skip: Record<string, boolean>; scores: Record<string, number>; die: number | null;
+  // Board with a coin: the last flip. `die` then holds the squares it moved (1 or 2).
+  coin?: 'heads' | 'tails' | null;
+  lastRollSeq?: number;
   order: string[]; agreed: string[]; submitted: boolean; checked: boolean; correct: boolean | null;
   cards: Record<string, string[]>; marked: Record<string, string[]>; called: string[]; currentCall: string | null;
   claims: Record<string, { valid: boolean; lines: number; uncalled: string[] }>;
@@ -18,21 +21,24 @@ export type ActivityState = {
   found: Record<string, string[]>; startedAt: number | null; endsAt: number | null;
   // Dominoes, taking turns: each learner's tiles, and the line of tiles on the table (in order).
   hands?: Record<string, string[]>; line?: string[]; finished?: string[];
+  // Dominoes on your own: each learner's own line.
+  lines?: Record<string, string[]>;
 };
 export type ActivityAction =
   | { type: 'start' | 'reveal' | 'end' | 'reset' | 'settle' | 'nextTurn' | 'claim' | 'agree' | 'check' | 'skip' | 'gotIt' | 'swap' | 'timerElapsed' }
-  | { type: 'roll'; die: number }
+  | { type: 'roll'; die: number; coin?: 'heads' | 'tails' }
   | { type: 'call'; itemId: string }
   | { type: 'mark'; itemId: string }
   | { type: 'flip'; cardId: string }
   | { type: 'order'; ids: string[] }
-  | { type: 'place'; tileId: string; end: 'start' | 'end' }
+  | { type: 'place'; tileId: string; end: 'start' | 'end'; who?: string }
   | { type: 'pass' }
   | { type: 'assign'; assignments: Record<string, string[]> }
   | { type: 'answer'; itemId: string; value: string; detail?: string }
   | { type: 'opinion'; value: number; reason?: string }
   | { type: 'found'; x: number; y: number }
-  | { type: 'summary'; text: string };
+  | { type: 'summary'; text: string }
+  | { type: 'guess'; itemId: string; value: string };
 export type ActivityActor = { id: string; teacher: boolean };
 
 export function initialActivity(c: ActivityConfig, people: Participant[], random: () => number = Math.random): ActivityState {
@@ -40,7 +46,7 @@ export function initialActivity(c: ActivityConfig, people: Participant[], random
   if(c.kind==='memory')for(const item of c.items)for(const side of ['a','b'] as const){let id='';for(let tries=0;tries<32;tries++){id=Math.floor(random()*4294967295).toString(36)+Math.floor(random()*4294967295).toString(36);if(!deckMap[id])break;}if(deckMap[id])throw new Error('Shuffle the cards again.');deckMap[id]={itemId:item.id,side};}
   return {
     actorRevisions: {}, seq: 0, phase: 'ready', people: c.settings.turnOrder === 'random' ? shuffled(people, random) : [...people], turn: 0,
-    positions: Object.fromEntries(people.map(p => [p.id, 0])), skip: {}, scores: {}, die: null,
+    positions: Object.fromEntries(people.map(p => [p.id, 0])), skip: {}, scores: {}, die: null, coin: null,
     order: ['strips', 'dominoes', 'ranking', 'speaking'].includes(c.kind) ? shuffled(c.items.map(i => i.id), random) : c.items.map(i => i.id),
     agreed: [], submitted: false, checked: false, correct: null,
     cards: c.kind === 'bingo' ? bingoCards(c, people, random) : {}, marked: {}, called: [], currentCall: null, claims: {},
@@ -83,12 +89,25 @@ export function transition(c: ActivityConfig, state: ActivityState, a: ActivityA
       s.phase = 'running'; s.startedAt = now;
       if (['speaking', 'taboo'].includes(c.kind)) s.endsAt = now + (c.settings.seconds ?? 60) * 1000;
       // Dominoes in turns: one tile starts the line; the rest are dealt round the group.
-      if (c.kind === 'dominoes' && c.settings.dominoPlay === 'hands') {
+      // Taking turns or as a team: the tiles are dealt round the group. On your own: everyone gets them all.
+      const play = c.settings.dominoPlay;
+      if (c.kind === 'dominoes' && (play === 'hands' || play === 'team' || play === 'solo')) {
         const ids = c.items.map((i) => i.id), first = ids[Math.floor(random() * ids.length)];
         const rest = shuffled(ids.filter((id) => id !== first), random);
         s.line = [first]; s.finished = [];
-        s.hands = Object.fromEntries(s.people.map((p) => [p.id, [] as string[]]));
-        rest.forEach((id, n) => s.hands![s.people[n % s.people.length].id].push(id));
+        if (play === 'solo') {
+          s.lines = Object.fromEntries(s.people.map((p) => [p.id, [first]]));
+          s.hands = Object.fromEntries(s.people.map((p) => [p.id, shuffled(rest, random)]));
+        } else {
+          s.hands = Object.fromEntries(s.people.map((p) => [p.id, [] as string[]]));
+          rest.forEach((id, n) => s.hands![s.people[n % s.people.length].id].push(id));
+        }
+      }
+      // Guess my answers: everyone gets the shapes in their own order, and the next person's chart to guess.
+      if (c.kind === 'guessChart') {
+        s.cards = Object.fromEntries(s.people.map((p) => [p.id, shuffled(c.items.map((i) => i.id), random)]));
+        s.assignments = Object.fromEntries(s.people.map((p, n) => [p.id, s.people.length > 1 ? [s.people[(n + 1) % s.people.length].id] : []]));
+        s.round = 0;
       }
       if (c.kind === 'cue' && !Object.keys(s.assignments).length) {
         const items = shuffled(c.items, random);
@@ -113,10 +132,21 @@ export function transition(c: ActivityConfig, state: ActivityState, a: ActivityA
       // The next player's roll also ends the last turn, so nobody has to press a "Finish turn" button.
       if (s.die !== null) { const again = c.items[s.positions[currentPerson(s)!.id]]?.special === 'again'; s.die = null; if (!again) advance(); }
       if (!actor.teacher && currentPerson(s)?.id !== actor.id) throw new Error('Wait for your turn.');
-      if (!Number.isInteger(a.die) || a.die < 1 || a.die > 6) throw new Error('Roll a six-sided die.');
+      // A die moves 1 to 6 squares. Heads moves 1 and tails moves 2.
+      let steps: number;
+      if (boardMoverOf(c.settings.mover) === 'coin') {
+        if (a.coin !== 'heads' && a.coin !== 'tails') throw new Error('Flip the coin.');
+        steps = a.coin === 'heads' ? 1 : 2;
+        if (a.die !== steps) throw new Error('Flip the coin again.');
+        s.coin = a.coin;
+      } else {
+        if (!Number.isInteger(a.die) || a.die < 1 || a.die > 6) throw new Error('Roll a six-sided die.');
+        steps = a.die; s.coin = null;
+      }
       const who = currentPerson(s)!.id;
-      const pos = Math.min(c.items.length - 1, (s.positions[who] ?? 0) + a.die);
-      const item = c.items[pos]; s.positions[who] = pos; s.die = a.die;
+      const pos = Math.min(c.items.length - 1, (s.positions[who] ?? 0) + steps);
+      const item = c.items[pos]; s.positions[who] = pos; s.die = steps;
+      s.lastRollSeq = state.seq + 1;
       if (boardStyleOf(c.settings.boardStyle) === 'ladders') { const jump = boardJumps(c.items.length)[pos]; if (jump !== undefined) s.positions[who] = jump; }
       if (item.special === 'back') s.positions[who] = Math.max(0, pos - Math.max(1, item.move ?? 2));
       if (item.special === 'miss') s.skip[who] = true;
@@ -126,7 +156,7 @@ export function transition(c: ActivityConfig, state: ActivityState, a: ActivityA
     case 'nextTurn':
       running(); ownTurn();
       if (c.kind === 'board') {
-        if (s.die === null) throw new Error('Roll the die first.');
+        if (s.die === null) throw new Error(boardMoverOf(c.settings.mover) === 'coin' ? 'Flip the coin first.' : 'Roll the die first.');
         const again = c.items[s.positions[currentPerson(s)!.id]]?.special === 'again';
         s.die = null; if (!again) advance();
       } else throw new Error('Use the controls for this activity.');
@@ -159,20 +189,25 @@ export function transition(c: ActivityConfig, state: ActivityState, a: ActivityA
     case 'settle': running(); ownTurn(); if (c.kind !== 'memory' || s.faceUp.length !== 2) throw new Error('Turn over two cards first.'); s.faceUp = []; advance(); break;
     case 'place': {
       // A tile goes at either end of the line, only where it fits: its left half matches the end's right half.
-      running(); ownTurn();
+      running();
+      const play = c.settings.dominoPlay;
+      if (play !== 'team' && play !== 'solo') ownTurn(); // As a team or on your own, there are no turns.
       if (c.kind !== 'dominoes' || !s.hands || !s.line) throw new Error('This activity has no tiles to place.');
-      const who = actor.teacher ? currentPerson(s)?.id ?? '' : actor.id;
+      const who = actor.teacher && play !== 'solo' && play !== 'team' ? currentPerson(s)?.id ?? '' : actor.teacher ? (a.who ?? '') : actor.id;
       const hand = s.hands[who] ?? [];
       if (!hand.includes(a.tileId)) throw new Error('That tile is not in your hand.');
+      const line = play === 'solo' ? s.lines?.[who] ?? [] : s.line;
       const n = c.items.findIndex((i) => i.id === a.tileId);
-      const firstN = c.items.findIndex((i) => i.id === s.line![0]), lastN = c.items.findIndex((i) => i.id === s.line![s.line!.length - 1]);
+      const firstN = c.items.findIndex((i) => i.id === line[0]), lastN = c.items.findIndex((i) => i.id === line[line.length - 1]);
       const fits = a.end === 'end' ? n === (lastN + 1) % c.items.length : (n + 1) % c.items.length === firstN;
       if (!fits) throw new Error('That tile doesn’t fit there. Try the other end, or another tile.');
-      s.line = a.end === 'end' ? [...s.line, a.tileId] : [a.tileId, ...s.line];
+      const next = a.end === 'end' ? [...line, a.tileId] : [a.tileId, ...line];
+      if (play === 'solo') s.lines = { ...s.lines, [who]: next }; else s.line = next;
       s.hands = { ...s.hands, [who]: hand.filter((id) => id !== a.tileId) };
       if (!s.hands[who].length && !s.finished?.includes(who)) { s.finished = [...(s.finished ?? []), who]; s.scores = { ...s.scores, [who]: (s.scores[who] ?? 0) + Math.max(1, s.people.length - (s.finished.length - 1)) }; }
-      if (s.line.length === c.items.length) { s.checked = true; s.correct = true; s.phase = 'revealed'; }
-      else if (s.people.length) { for (let k = 0; k < s.people.length; k++) { s.turn = (s.turn + 1) % s.people.length; if ((s.hands[currentPerson(s)!.id] ?? []).length) break; } }
+      if (play === 'solo') { if (s.people.every((p) => s.finished?.includes(p.id))) { s.checked = true; s.correct = true; s.phase = 'revealed'; } }
+      else if (s.line.length === c.items.length) { s.checked = true; s.correct = true; s.phase = 'revealed'; }
+      else if (play !== 'team' && s.people.length) { for (let k = 0; k < s.people.length; k++) { s.turn = (s.turn + 1) % s.people.length; if ((s.hands[currentPerson(s)!.id] ?? []).length) break; } }
       break;
     }
     case 'pass':
@@ -196,7 +231,12 @@ export function transition(c: ActivityConfig, state: ActivityState, a: ActivityA
     case 'answer': {
       running();
       const item = c.items.find(i => i.id === a.itemId);
-      if (!item || !['findSomeone', 'survey'].includes(c.kind)) throw new Error('Choose an available question.');
+      if (!item || !['findSomeone', 'survey', 'guessChart'].includes(c.kind)) throw new Error('Choose an available question.');
+      if (c.kind === 'guessChart') {
+        if (s.round !== 0) throw new Error('The charts have been swapped. Guess your partner’s answers now.');
+        s.answers[actor.id] = { ...s.answers[actor.id], [a.itemId]: String(a.value ?? '').slice(0, 80) };
+        break;
+      }
       if (c.kind === 'survey' && !item.options?.includes(a.value)) throw new Error('Choose one of the available answers.');
       if (c.kind === 'findSomeone') {
         if (!s.people.some(p => p.id === a.value) || a.value === actor.id) throw new Error('Choose a classmate.');
@@ -232,7 +272,16 @@ export function transition(c: ActivityConfig, state: ActivityState, a: ActivityA
       running();
       if(c.kind!=='speaking'||c.settings.mode!=='groups'||s.people.length!==2||s.endsAt===null||now<s.endsAt)throw new Error('Wait for this speaking turn to finish.');
       advance();s.round++;s.startedAt=now;s.endsAt=now+(c.settings.seconds??60)*1000;break;
+    case 'guess': {
+      // A guess about the partner's chart: which of the prompts this answer is about.
+      running();
+      if (c.kind !== 'guessChart' || s.round !== 1) throw new Error('Wait for your teacher to swap the charts.');
+      if (!itemExists(a.itemId) || (a.value && !itemExists(a.value))) throw new Error('Choose one of the prompts.');
+      s.details[actor.id] = { ...s.details[actor.id], [a.itemId]: a.value };
+      break;
+    }
     case 'swap':
+      if (c.kind === 'guessChart') { teacherOnly(); running(); s.round = 1; break; }
       // A learner can pass the Taboo card on once the turn's time is up, so groups never wait for the teacher.
       if (!actor.teacher && !(c.kind === 'taboo' && state.phase === 'running' && state.endsAt !== null && now >= state.endsAt)) teacherOnly();
       if (!['speaking', 'taboo'].includes(c.kind) || !['running', 'ended'].includes(s.phase)) throw new Error('Start the speaking turns first.');
@@ -258,6 +307,13 @@ export function stateForLearner(c: ActivityConfig, s: ActivityState, learnerId: 
   out.summaries = s.summaries?.[learnerId] ? {[learnerId]: s.summaries[learnerId]} : {};
   out.foundPoints = s.foundPoints?.[learnerId] ? {[learnerId]: s.foundPoints[learnerId]} : {};
   out.found = s.found[learnerId] ? { [learnerId]: s.found[learnerId] } : {};
+  // Guess my answers: your partner's chart (once swapped), and the guesses someone made about yours.
+  if (c.kind === 'guessChart' && s.round >= 1) {
+    const partner = s.assignments[learnerId]?.[0];
+    const guesser = Object.entries(s.assignments).find(([, ids]) => ids?.[0] === learnerId)?.[0];
+    if (partner) { if (s.cards[partner]) out.cards[partner] = s.cards[partner]; if (s.answers[partner]) out.answers[partner] = s.answers[partner]; }
+    if (guesser) { out.assignments[guesser] = s.assignments[guesser]; if (s.details[guesser]) out.details[guesser] = s.details[guesser]; }
+  }
   if (c.kind === 'survey') out.surveyResults = Object.fromEntries(c.items.filter(item => s.answers[learnerId]?.[item.id]).map(item => [item.id, surveyCounts(s, item.id)]));
   // Other learners' pins: after the teacher reveals them (default), once you've saved your own, or all the time.
   if (c.kind === 'opinion' && !opinionsShown(c, s, learnerId)) out.opinions = s.opinions[learnerId] ? { [learnerId]: s.opinions[learnerId] } : {};
@@ -307,6 +363,15 @@ export function configForLearner(c: ActivityConfig, s: ActivityState, learnerId:
 export function surveyCounts(s: ActivityState, itemId: string): Record<string, number> {
   if (s.surveyResults?.[itemId]) return s.surveyResults[itemId];
   return Object.values(s.answers).reduce<Record<string, number>>((out, answers) => { const a = answers[itemId]; if (a) out[a] = (out[a] ?? 0) + 1; return out; }, {});
+}
+
+// A roll with its chance filled in: the server uses a secure random number, practice and previews
+// use Math.random. `randomInt(n)` gives 0 to n - 1.
+export function withRoll<A extends ActivityAction>(c: ActivityConfig, a: A, randomInt: (n: number) => number): A {
+  if (a.type !== 'roll') return a;
+  if (boardMoverOf(c.settings.mover) === 'coin') { const coin = randomInt(2) === 0 ? 'heads' : 'tails'; return { ...a, coin, die: coin === 'heads' ? 1 : 2 }; }
+  const { coin: _coin, ...rest } = a as Extract<ActivityAction, { type: 'roll' }>; void _coin;
+  return { ...rest, die: randomInt(6) + 1 } as A;
 }
 
 // Who rolls next on a board: the current player before they roll, then the next player (or the same one

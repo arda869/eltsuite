@@ -20,3 +20,52 @@
 .live-popout-head strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .live-popout-head small { opacity: .7; }
 .live-popout-shell .task-side.live-panel { display: flex; position: static; width: 100%; max-width: none; height: auto; overflow: visible; border-left: 0; padding: 0; box-shadow: none; flex-basis: auto; }
+
+/* ---- Monday wishes: Live answers in its own window, and easier to scan anywhere ---- */
+.lp-popout-btn { display: inline-flex; align-items: center; gap: 7px; }
+/* The separate window: the same header as every ELT Suite window, then the live answers filling it. */
+html:root .live-popout-shell { display: flex; flex-direction: column; height: 100vh; min-height: 0; padding: 0; overflow: hidden; background: var(--paper); }
+html:root .live-popout-head { flex: none; display: block; margin: 0; padding: 14px 18px 12px; border-bottom: 1px solid var(--hair); background: var(--card, #fff); }
+html:root .live-popout-head .win-head h2 { margin: 0; font: 600 19px/1.2 var(--serif); }
+html:root .live-popout-shell .task-side.live-panel { flex: 1; min-height: 0; overflow: auto; padding: 14px 18px 18px; gap: 12px; }
+
+.live-popout-placeholder { gap: 10px; }
+.live-popout-note { color: var(--muted); font: 500 13px/1.5 var(--sans); }
+.live-popout-note b { display: block; color: var(--ink); }
+/* Who has handed in, who is working, who hasn't started: three counts that also filter. */
+.lp-status { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.lp-stat { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 10px; border: 1px solid var(--hair); border-radius: 10px; background: var(--card, #fff); color: var(--ink); text-align: left; cursor: pointer; }
+.lp-stat b { font: 700 20px/1.1 var(--sans); font-variant-numeric: tabular-nums; }
+.lp-stat span { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font: 600 11.5px var(--sans); white-space: nowrap; }
+.lp-stat i { width: 8px; height: 8px; border-radius: 50%; background: var(--hair-strong); }
+.lp-stat.s-answered i { background: var(--right, #3f8a5c); }
+.lp-stat.s-working i { background: #d39a2c; }
+.lp-stat.s-waiting i { background: transparent; box-shadow: inset 0 0 0 1.5px var(--soft, #9a958d); }
+.lp-stat:hover { border-color: var(--hair-strong); }
+.lp-stat.on { border-color: var(--accent); background: var(--tint); box-shadow: inset 0 0 0 1px var(--accent); }
+.lp-stat:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.lp-status-note { margin-top: -4px; }
+.lg-row.st-waiting .lg-name { opacity: .75; }
+/* Each response opens in place. */
+button.lg-cell { display: block; width: 100%; margin: 0; padding: 6px 4px; border: 0; border-bottom: 1px solid var(--hair); border-radius: 0; background: none; font: inherit; text-align: left; cursor: pointer; }
+button.lg-cell:hover { background: var(--tint); }
+button.lg-cell.open { background: color-mix(in srgb, var(--accent) 14%, transparent); box-shadow: inset 0 -2px 0 var(--accent); }
+button.lg-cell:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.lp-response { display: grid; gap: 10px; padding: 12px 14px; border: 1px solid var(--hair-strong); border-radius: 12px; background: var(--card, #fff); box-shadow: 0 8px 24px #302e2814; }
+.lp-response header { display: flex; align-items: center; gap: 10px; }
+.lp-response header > span { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.lp-response header b { font: 700 14px var(--sans); }
+.lp-response header small { color: var(--muted); font: 500 12px var(--sans); }
+.lp-response-x { width: 28px; height: 28px; }
+.lp-response-text { margin: 0; padding: 10px 12px; border-radius: 9px; background: var(--surface); color: var(--ink); font: 400 16px/1.5 var(--serif); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 40vh; overflow: auto; }
+.lp-response-text.right { box-shadow: inset 3px 0 0 var(--right); }
+.lp-response-text.wrong { box-shadow: inset 3px 0 0 var(--wrong); }
+.lp-response-mark { justify-self: start; padding: 2px 9px; border-radius: 99px; font: 700 11.5px var(--sans); }
+.lp-response-mark.right { background: color-mix(in srgb, var(--right) 14%, transparent); color: var(--right); }
+.lp-response-mark.wrong { background: color-mix(in srgb, var(--wrong) 14%, transparent); color: var(--wrong); }
+.lp-response-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.lp-response-nav { display: inline-flex; gap: 4px; margin-left: auto; }
+.lp-none { margin: 0; }
+html:root .live-popout-head .win-acts { flex-direction: row; gap: 6px; } html:root .live-popout-head .win-icon { display: grid; }
+
+.live-panel > .lgrid { flex-shrink: 0; }

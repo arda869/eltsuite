@@ -1,5 +1,4 @@
 .rh-app-shell { --app:#74762f; --app-ink:#5d6127; --app-tint:#eff1e1; --rh-olive:#74762f; --rh-ink:#302e28; --rh-muted:#706f68; --rh-border:#e5e1d8; --rh-paper:#fffefa; --rh-warm:#f7f5ee; min-height:100dvh; background:var(--rh-warm); color:var(--rh-ink); user-select:text; }
-.rh-app-shell > .topbar.suite-topbar { translate: calc(-1 * var(--suite-gutter)) 0; }
 .rh-app-shell * { box-sizing:border-box; }
 .rh-app-shell button { cursor:pointer; }
 .rh-app-shell button:disabled { cursor:not-allowed; opacity:.43; }
@@ -150,7 +149,6 @@
 :root[data-theme='dark'] .rh-hero-facts span { background:#3d4234; color:#e3e8c8; }
 /* Keep the compact Discover layout after the shared mobile rules above. */
 @media(max-width:650px) {
-  .rh-app-shell .suite-mark > span { display:none; }
   .rh-tabs { padding:3px 12px; }
   .rh-content { padding:14px 16px 70px; }
   .rh-discover-hero { padding:0; }
@@ -351,3 +349,28 @@
 .rh-search input::-webkit-search-cancel-button { display: none; }
 .rh-filter-row .rh-kinds { margin: 0 6px 0 0; height: 36px; box-sizing: border-box; align-items: center; }
 .rh-filter-row .rh-kinds button { height: 30px; }
+
+/* ---- Monday wishes: Discover that's quicker to use and takes less room ---- */
+/* Cards keep their size on the home page: a lone card is a card, not a banner. */
+.rh-app-shell .rh-discover-home .rh-activity-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: var(--space-4, 16px); }
+.rh-app-shell .rh-discover-home .rh-activity-grid > .rh-activity-card:only-child .rh-activity-main { grid-template-columns: 70px minmax(0, 1fr); gap: 12px; padding: 12px; min-height: 0; }
+.rh-app-shell .rh-discover-home .rh-activity-grid > .rh-activity-card:only-child .rh-activity-art { min-height: 0; }
+.rh-app-shell .rh-discover-home .rh-activity-pages { display: none !important; }
+.rh-app-shell .rh-discover-home .rh-activity-main { min-height: 0; }
+.rh-app-shell .rh-discover-home .rh-section { margin-top: 28px; }
+.rh-app-shell .rh-discover-home .rh-section-heading { margin-bottom: 12px; }
+.rh-app-shell .rh-discover-home .rh-section-heading h2 { font-size: 21px; }
+/* Recently opened: one quiet row you can scroll, not a wall of cards. */
+.rh-recent h2 { margin: 0 0 10px; font: 600 17px/1.2 var(--serif); color: var(--rh-ink, var(--ink)); }
+.rh-recent-strip { display: flex; gap: 10px; overflow-x: auto; padding: 2px 2px 8px; scroll-snap-type: x proximity; }
+.rh-recent-item { flex: 0 0 auto; display: flex; align-items: center; gap: 11px; width: 270px; padding: 8px 12px 8px 8px; border: 1px solid var(--rh-border, var(--hair)); border-radius: 12px; background: var(--paper, #fff); color: inherit; text-align: left; cursor: pointer; scroll-snap-align: start; transition: border-color .12s, box-shadow .12s; }
+.rh-recent-item:hover { border-color: #b5b897; box-shadow: 0 10px 22px -20px #3b3a24; }
+.rh-recent-item:focus-visible { outline: 2px solid var(--rh-olive, var(--accent)); outline-offset: 2px; }
+.rh-recent-art { flex: none; display: grid; place-items: center; width: 42px; height: 58px; overflow: hidden; border: 1px solid var(--rh-border, var(--hair)); border-radius: 4px; background: #fff; }
+.rh-recent-art img { width: 100%; height: 100%; object-fit: cover; object-position: top; }
+.rh-recent-art b { color: var(--rh-olive); font: 800 12px var(--sans); }
+.rh-recent-t { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.rh-recent-t strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 14px/1.25 var(--sans); }
+.rh-recent-t small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--rh-muted, var(--muted)); font: 500 12px var(--sans); }
+.rh-app-shell .rh-discover-home .rh-activity-grid > .rh-activity-card .rh-activity-copy strong { font-size: 19px; }
+.rh-app-shell .rh-discover-home .rh-activity-grid > .rh-activity-card .rh-activity-summary { font-size: 13px; max-width: none; }

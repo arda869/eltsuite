@@ -10,15 +10,15 @@ export type GalleryCmd = { key: string; label: string; hint: string };
 export type Section = { title: string; blurb: string; keys: string[] };
 
 const SECTIONS: Section[] = [
-  { title: 'Communicative activities', blurb: 'Discuss, compare and play together, in class or in groups.', keys: ['activity-board','activity-bingo','activity-dominoes','activity-memory','activity-strips','activity-cue','activity-survey','activity-findSomeone','activity-ranking','activity-opinion','activity-spot','activity-taboo','activity-speaking'] },
+  { title: 'Communicative activities', blurb: 'Discuss, compare and play together, in class or in groups.', keys: ['activity-board','activity-bingo','activity-dominoes','activity-memory','activity-strips','activity-cue','activity-survey','activity-findSomeone','activity-ranking','activity-opinion','activity-spot','activity-taboo','activity-speaking','activity-guessChart'] },
   {title:'Applied linguistics',blurb:'Selected evidence, language investigations and teacher-reviewed interpretations.',keys:['corpus','discourse','language-awareness','pragmatics','learner-development','research']},
   { title: 'Questions checked by the app', blurb: 'Learners answer, press Check, and see what was right. One point each unless you say otherwise.', keys: ['gap', 'lettergap', 'wordform', 'dropdown', 'radio', 'truefalse', 'notgiven', 'match', 'drop', 'bank', 'order', 'pq-fix', 'pq-transform', 'pq-highlight', 'pq-categorise', 'pq-sentences', 'pq-gapped', 'pq-matching', 'pq-label', 'pq-odd'] },
   { title: 'Listening and pronunciation', blurb: 'Your own recordings and videos, with karaoke scripts, and tasks the browser reads aloud.', keys: ['media', 'inline-video', 'pq-dictation', 'pq-pairs', 'ipa', 'stress', 'phonchart', 'phoncard', 'phonhow'] },
-  { title: 'Puzzles and games', blurb: 'For warmers, revision and a change of pace.', keys: ['game', 'pq-crossword', 'pq-wordsearch', 'drawcard', 'wheel', 'boxes'] },
-  { title: 'Speaking, writing and reflection', blurb: 'Open answers you read or the class shares. The long answer is the one you mark.', keys: ['speaking', 'writing', 'upload', 'pq-speaking', 'survey', 'reflect', 'peer', 'board', 'postits'] },
+  { title: 'Puzzles and games', blurb: 'For warmers, revision and a change of pace.', keys: ['game', 'pq-crossword', 'pq-wordsearch', 'pq-snake', 'drawcard', 'wheel', 'boxes'] },
+  { title: 'Speaking, writing and reflection', blurb: 'Open answers you read or the class shares. The long answer is the one you mark.', keys: ['speaking', 'writing', 'upload', 'pq-speaking', 'survey', 'reflect', 'peer', 'board', 'postits', 'calendar-q'] },
   { title: 'Collaboration tools', blurb: 'Live, together: a shared document or a drawing board, for the whole class, each group or each learner.', keys: ['collab', 'drawboard'] },
-  { title: 'Diagrams', blurb: 'What you draw on the board: mind maps, Venn diagrams, clines, flow charts and more. Any box can hold a gap, a choice or any question.', keys: ['dg-mind', 'dg-venn', 'dg-compare', 'dg-cline', 'dg-flow', 'dg-cycle', 'dg-tree', 'dg-quad', 'dg-pyramid'] },
-  { title: 'Text and layout', blurb: 'Reading texts, boxes, media and structure.', keys: ['subtask', 'dialogue', 'timeline', 'textbox', 'info', 'reveal', 'image', 'pdf', 'linkcard', 'dictcut', 'subst', 'table', 'heading', 'list', 'numbered', 'quote', 'column'] },
+  { title: 'Diagrams', blurb: 'What you draw on the board: mind maps, Venn diagrams, clines, flow charts and more. Any box can hold a gap, a choice or any question.', keys: ['dg-mind', 'dg-venn', 'dg-compare', 'dg-cline', 'dg-flow', 'dg-steps', 'dg-cycle', 'dg-tree', 'dg-quad', 'dg-pyramid'] },
+  { title: 'Text and layout', blurb: 'Reading texts, boxes, media and structure.', keys: ['subtask', 'dialogue', 'cuecards', 'panels', 'panels-bubbles', 'timeline', 'chart', 'map', 'calendar', 'textbox', 'info', 'reveal', 'image', 'pdf', 'linkcard', 'dictcut', 'subst', 'table', 'heading', 'list', 'numbered', 'quote', 'column'] },
   { title: 'Teacher training', blurb: 'For teacher training courses: language analysis, lesson plans and loop input. Shown in teacher training classes.', keys: ['tt-analysis', 'tt-plan', 'tt-loop', 'tt-rehearsal', 'tt-exam', 'tt-reflection', 'tt-org'] },
   { title: 'Lesson boxes', blurb: 'Ready-made boxes for aims, rules, tips, useful language and more, with sample content to edit.', keys: ['b-aims', 'b-useful', 'b-dialogue', 'b-rule', 'b-notice', 'b-tip', 'b-watch', 'b-wordbox', 'b-glossary', 'b-pron', 'b-discuss', 'b-didyouknow', 'b-note', 'b-cando'] },
   { title: 'Question bank', blurb: 'Questions you saved to use again.', keys: ['bankpick'] },
@@ -29,8 +29,8 @@ const SECTIONS: Section[] = [
 export const QUESTION_SECTIONS: Section[] = [
   { title: 'Answer and check', blurb: 'Questions learners answer and check in the task.', keys: ['gap', 'lettergap', 'wordform', 'dropdown', 'radio', 'truefalse', 'notgiven', 'match', 'drop', 'order', 'pq-fix', 'pq-transform', 'pq-highlight', 'pq-categorise', 'pq-sentences', 'pq-gapped', 'pq-matching', 'pq-label', 'pq-odd'] },
   { title: 'Listening and speaking', blurb: 'Questions learners answer by listening or speaking.', keys: ['pq-dictation', 'pq-pairs', 'pq-speaking'] },
-  { title: 'Puzzles', blurb: 'Word questions with a puzzle format.', keys: ['pq-crossword', 'pq-wordsearch'] },
-  { title: 'Writing and reflection', blurb: 'Open answers and responses for the teacher to review.', keys: ['writing', 'reflect', 'peer', 'survey'] },
+  { title: 'Puzzles', blurb: 'Word questions with a puzzle format.', keys: ['pq-crossword', 'pq-wordsearch', 'pq-snake'] },
+  { title: 'Writing and reflection', blurb: 'Open answers and responses for the teacher to review.', keys: ['writing', 'reflect', 'peer', 'survey', 'calendar-q'] },
 ];
 
 // Longer explanations than the / menu hints: what learners do and how it is marked.
@@ -47,6 +47,7 @@ const ABOUT: Record<string, string> = {
   'activity-opinion': 'Learners choose a position between two views. Keep positions private until you reveal them, then compare reasons or pair opposite views.',
   'activity-spot': 'Give partners different private pictures. They describe what they can see and mark differences before you reveal the answer regions.',
   'activity-taboo': 'Learners describe a word while avoiding the words underneath. Use a timer and optional scoring for each turn.',
+  'activity-guessChart': 'Learners write short answers in the numbered shapes of a chart. Then they swap charts, guess what each answer is about and ask “Why did you write…?”.',
   'activity-speaking': 'Give one learner a timed speaking prompt and their partner a listening task. Swap roles for another turn.',
   'dg-mind': 'A word or topic in the middle with ideas around it. Every box is text, so a branch can be a gap or a choice. Up to eight branches.',
   'dg-venn': 'Two circles: what belongs only to one, and what they share. Name each circle; learners can fill the parts with gaps or drag words.',
@@ -56,6 +57,7 @@ const ABOUT: Record<string, string> = {
   'dg-cycle': 'Three to six steps going round with arrows: life cycles, routines, the water cycle.',
   'dg-tree': 'One word or idea at the top with branches below: word families, categories, family trees.',
   'dg-quad': 'Two lines across each other with a label at each end, and a box in each square: formal or informal, spoken or written.',
+  'dg-steps': 'A flow chart down the page, as in reading exams: sentences in boxes, an arrow between each one. Gaps in the boxes are numbered in order.',
   'dg-pyramid': 'Three to five levels from the top down: from word to paragraph, a ranking, most to least.',
   gap: 'A blank inside a sentence. Learners type the missing word. Accept several answers with |; case can matter if you want.',
   lettergap: 'A gap with one short line for each letter, so learners know how long the word is. Works for a single word or a whole sentence; you can show the first letters.',
@@ -83,6 +85,7 @@ const ABOUT: Record<string, string> = {
   stress: 'A word split into syllables with the stressed one marked.',
   'pq-crossword': 'A crossword built from your words and clues. Learners type the letters; one point per word.',
   'pq-wordsearch': 'A grid of letters. Learners read each clue and drag across the word.',
+  'pq-snake': 'Words hidden in one long line of letters that winds across the page, among other words. Learners circle each word they find. Clues are optional; 1 point per word.',
   drawcard: 'A pile of cards with your content on each. Learners draw one at random. Good for speaking prompts.',
   wheel: 'The same cards on a wheel learners spin.',
   boxes: 'The same cards hidden behind boxes learners open.',
@@ -133,6 +136,13 @@ const ABOUT: Record<string, string> = {
   'b-note': 'A sticky note for examples or a list.',
   'b-cando': 'An end-of-lesson self-assessment; answers go to you.',
   dialogue: 'A short conversation: A and B, or real names. One line under the other, or the speakers side by side. Put gaps and choices in the lines, and use it inside a numbered list.',
+  chart: 'A bar chart, line graph, pie chart or table from your own figures. Start from a ready-made chart, then change the data. Sharp on screen and on paper.',
+  map: 'A plan of a town, a building or a room: roads, rivers, places, symbols, compass and letter markers. Good for directions and describing places.',
+  calendar: 'A day, a week or a month, with real dates or an undated practice week. Add events for learners to read, compare and talk about.',
+  'calendar-q': 'Learners fill in times on a calendar, choose from a list, or add their own events. Mix locked examples with blanks; accept more than one answer, or review an open plan. A shared group calendar is optional.',
+  panels: 'Pictures in a row, each with a clock-style time badge and what is said under it. Put gaps or choices in the words, as in “What time is it?” tasks. Choose how many go across.',
+  'panels-bubbles': 'Pictures with a speech bubble each (“Good morning!”) and a “You” line under them for the learner’s reply.',
+  cuecards: 'Speaking prompts that look like real cards: a topic, a prompt, points to talk about and a last line. Lay them all out or deal them as a deck, one at a time. On paper they print in place or as cut-out cards.',
   timeline: 'A timeline for teaching tenses: NOW, single events, actions in progress, periods, repeated actions, arrows and “not sure”, each with a label. Start from a ready-made tense and change it.',
   drawboard: 'A drawing board, live: draw, write and add pictures. One for the whole class, each group or each learner; lock it, show everyone’s cursor, use the pointer.',
   grammarlink: 'A card that opens a grammar page in the class notebook.',
@@ -197,6 +207,16 @@ const Cards = ({ kind }: { kind: 'cards' | 'wheel' | 'boxes' }) =>
     </span>
   );
 
+function CalendarPreview({ blank = false }: { blank?: boolean }) {
+  return <svg className="gl-tl" viewBox="0 0 200 70" aria-hidden="true">
+    <rect x="12" y="5" width="176" height="59" rx="3" fill="var(--gl-tint)" stroke="currentColor" />
+    <path d="M12 23h176M12 43h176M70 5v59M129 5v59" fill="none" stroke="currentColor" opacity=".45" />
+    {['Mon','Tue','Wed'].map((day, i) => <text key={day} x={40 + 59 * i} y="18" textAnchor="middle" fill="currentColor" fontSize="10">{day}</text>)}
+    <text x="21" y="38" fill="currentColor" fontSize="10">Class</text>
+    {blank ? <path d="M78 38h41" stroke="currentColor" strokeDasharray="3 2" /> : <text x="77" y="38" fill="currentColor" fontSize="10">Lunch</text>}
+  </svg>;
+}
+
 const PREVIEW: Record<string, () => ReactNode> = {
   'activity-board': () => <span className="gl-two"><svg viewBox="0 0 120 62" width="100%" height="62" aria-hidden="true"><path d="M12 15H108V47H12" fill="none" stroke="var(--accent)" strokeWidth="3"/>{[0,1,2,3,4,5,6,7].map(n=><g key={n} transform={`translate(${n<4?12+n*32:108-(n-4)*32} ${n<4?15:47})`}><rect x="-10" y="-10" width="20" height="20" rx="4" fill="var(--paper)" stroke="var(--accent)"/><text textAnchor="middle" y="4" fontSize="10" fill="currentColor">{n+1}</text></g>)}<circle cx="44" cy="15" r="5" fill="var(--accent)"/></svg><span className="gl-col"><Chip on>Die · 3</Chip><Sent>Roll, move, speak.</Sent></span></span>,
   'activity-bingo': () => <span className="gl-two"><Grid cols={3} cells={['✓','.','.','.','✓','.','.','.','✓']}/><span className="gl-col"><Sent>Listen and mark.</Sent><Chip on>Bingo</Chip></span></span>,
@@ -211,11 +231,13 @@ const PREVIEW: Record<string, () => ReactNode> = {
   'activity-spot': () => <span className="gl-two">{[false,true].map(changed=><svg key={String(changed)} viewBox="0 0 90 65" width="100%" height="65" aria-hidden="true"><rect x="1" y="1" width="88" height="63" rx="5" fill="var(--paper)" stroke="var(--accent)"/><path d="M2 48H88V63H2z" fill="var(--gl-tint)"/><circle cx="19" cy="17" r="7" fill="var(--accent)"/><rect x="38" y="29" width="20" height="20" fill={changed?'var(--accent)':'currentColor'}/>{changed&&<circle cx="48" cy="39" r="17" fill="none" stroke="var(--accent)" strokeDasharray="3 2"/>}<text x="75" y="14" fontSize="10" fill="currentColor">{changed?'B':'A'}</text></svg>)}</span>,
   'activity-taboo': () => <Box label="Describe this word" tone="rose"><Sent><b>harbour</b></Sent><Sent><s>boats · water · port</s></Sent></Box>,
   'activity-speaking': () => <Box label="Your speaking turn" tone="sky"><Sent><b>0:45</b> · Describe a place.</Sent><Sent>Partner: ask one question.</Sent></Box>,
+  'activity-guessChart': () => <span className="gl-two"><svg viewBox="0 0 120 64" width="100%" height="64" aria-hidden="true"><path d="M60 22l5 6 8-2-3 8 7 5-8 2 1 8-7-4-6 6-2-8-8 1 4-7-6-6 8-1-1-8z" fill="var(--gl-tint)" stroke="var(--accent)"/><circle cx="16" cy="14" r="11" fill="var(--paper)" stroke="var(--accent)"/><path d="M104 3l12 21H92z" fill="var(--paper)" stroke="var(--accent)"/><rect x="5" y="40" width="22" height="22" rx="2" fill="var(--paper)" stroke="var(--accent)"/><circle cx="104" cy="50" r="11" fill="var(--paper)" stroke="var(--accent)"/><text x="16" y="17" textAnchor="middle" fontSize="8" fill="currentColor">Rome</text><text x="104" y="20" textAnchor="middle" fontSize="8" fill="currentColor">7</text><text x="16" y="54" textAnchor="middle" fontSize="8" fill="currentColor">tea</text><text x="104" y="53" textAnchor="middle" fontSize="8" fill="currentColor">Ana</text></svg><Sent>Why did you write…?</Sent></span>,
   'dg-mind': () => <svg className="gl-tl" viewBox="0 0 200 70" aria-hidden="true" dangerouslySetInnerHTML={{ __html: '<rect x="78" y="25" width="44" height="20" rx="6" fill="var(--gl-tint)" stroke="var(--accent)"/><path d="M78 35H40M122 35h38M100 25V12M100 45v13" stroke="var(--accent)" stroke-width="1.6"/><rect x="8" y="27" width="32" height="16" rx="5" fill="#fff" stroke="var(--accent)"/><rect x="160" y="27" width="32" height="16" rx="5" fill="#fff" stroke="var(--accent)"/><rect x="84" y="0" width="32" height="12" rx="4" fill="#fff" stroke="var(--accent)"/><rect x="84" y="58" width="32" height="12" rx="4" fill="#fff" stroke="var(--accent)"/>' }} />,
   'dg-venn': () => <svg className="gl-tl" viewBox="0 0 200 70" aria-hidden="true" dangerouslySetInnerHTML={{ __html: '<ellipse cx="78" cy="35" rx="58" ry="31" fill="var(--gl-tint)" stroke="var(--accent)" stroke-width="1.6"/><ellipse cx="122" cy="35" rx="58" ry="31" fill="rgba(93,127,168,.1)" stroke="#5d7fa8" stroke-width="1.6"/>' }} />,
   'dg-compare': () => <svg className="gl-tl" viewBox="0 0 200 70" aria-hidden="true" dangerouslySetInnerHTML={{ __html: '<path d="M20 18H180M100 8V64" stroke="var(--accent)" stroke-width="2"/><rect x="30" y="4" width="40" height="6" rx="3" fill="currentColor" opacity=".5"/><rect x="130" y="4" width="40" height="6" rx="3" fill="currentColor" opacity=".5"/><rect x="30" y="30" width="50" height="5" rx="2.5" fill="currentColor" opacity=".25"/><rect x="120" y="30" width="50" height="5" rx="2.5" fill="currentColor" opacity=".25"/>' }} />,
   'dg-cline': () => <svg className="gl-tl" viewBox="0 0 200 70" aria-hidden="true" dangerouslySetInnerHTML={{ __html: '<path d="M14 20H186" stroke="var(--accent)" stroke-width="2"/><path d="M20 14l-7 6 7 6M180 14l7 6-7 6" fill="none" stroke="var(--accent)" stroke-width="2"/><path d="M45 14v12M80 14v12M115 14v12M150 14v12" stroke="var(--accent)" stroke-width="2"/><rect x="31" y="40" width="28" height="14" rx="4" fill="var(--gl-tint)"/><rect x="66" y="40" width="28" height="14" rx="4" fill="var(--gl-tint)"/><rect x="101" y="40" width="28" height="14" rx="4" fill="var(--gl-tint)"/><rect x="136" y="40" width="28" height="14" rx="4" fill="var(--gl-tint)"/>' }} />,
   'dg-flow': () => <svg className="gl-tl" viewBox="0 0 200 70" aria-hidden="true" dangerouslySetInnerHTML={{ __html: '<rect x="6" y="25" width="40" height="20" rx="6" fill="#fff" stroke="var(--accent)"/><rect x="80" y="25" width="40" height="20" rx="6" fill="#fff" stroke="var(--accent)"/><rect x="154" y="25" width="40" height="20" rx="6" fill="#fff" stroke="var(--accent)"/><path d="M50 35h24M124 35h24M70 30l5 5-5 5M144 30l5 5-5 5" fill="none" stroke="var(--accent)" stroke-width="1.8"/>' }} />,
+  'dg-steps': () => <svg className="gl-tl" viewBox="0 0 200 70" aria-hidden="true" dangerouslySetInnerHTML={{ __html: '<rect x="30" y="2" width="140" height="15" rx="2" fill="#fff" stroke="currentColor" opacity=".7"/><rect x="50" y="27" width="100" height="15" rx="2" fill="#fff" stroke="currentColor" opacity=".7"/><rect x="40" y="52" width="120" height="15" rx="2" fill="#fff" stroke="currentColor" opacity=".7"/><path d="M98 18h4v4h4l-6 5-6-5h4zM98 43h4v4h4l-6 5-6-5h4z" fill="var(--accent)"/><path d="M80 9.5h14M60 34.5h8M108 59.5h16" stroke="var(--accent)" stroke-width="1.6"/>' }} />,
   'dg-cycle': () => <svg className="gl-tl" viewBox="0 0 200 70" aria-hidden="true" dangerouslySetInnerHTML={{ __html: '<rect x="80" y="2" width="40" height="16" rx="5" fill="#fff" stroke="var(--accent)"/><rect x="150" y="27" width="40" height="16" rx="5" fill="#fff" stroke="var(--accent)"/><rect x="80" y="52" width="40" height="16" rx="5" fill="#fff" stroke="var(--accent)"/><rect x="10" y="27" width="40" height="16" rx="5" fill="#fff" stroke="var(--accent)"/><path d="M124 10Q160 12 166 24M166 46Q160 58 124 60M76 60Q40 58 34 46M34 24Q40 12 76 10" fill="none" stroke="var(--accent)" stroke-width="1.6"/>' }} />,
   'dg-tree': () => <svg className="gl-tl" viewBox="0 0 200 70" aria-hidden="true" dangerouslySetInnerHTML={{ __html: '<rect x="78" y="2" width="44" height="18" rx="6" fill="var(--gl-tint)" stroke="var(--accent)"/><path d="M100 20v12M36 32H164M36 32v14M100 32v14M164 32v14" fill="none" stroke="var(--accent)" stroke-width="1.6"/><rect x="16" y="46" width="40" height="18" rx="6" fill="#fff" stroke="var(--accent)"/><rect x="80" y="46" width="40" height="18" rx="6" fill="#fff" stroke="var(--accent)"/><rect x="144" y="46" width="40" height="18" rx="6" fill="#fff" stroke="var(--accent)"/>' }} />,
   'dg-quad': () => <svg className="gl-tl" viewBox="0 0 200 70" aria-hidden="true" dangerouslySetInnerHTML={{ __html: '<path d="M40 35H160M100 4V66" stroke="var(--accent)" stroke-width="2"/><rect x="55" y="14" width="30" height="5" rx="2.5" fill="currentColor" opacity=".3"/><rect x="115" y="14" width="30" height="5" rx="2.5" fill="currentColor" opacity=".3"/><rect x="55" y="50" width="30" height="5" rx="2.5" fill="currentColor" opacity=".3"/><rect x="115" y="50" width="30" height="5" rx="2.5" fill="currentColor" opacity=".3"/>' }} />,
@@ -436,6 +458,7 @@ const PREVIEW: Record<string, () => ReactNode> = {
     </Sent>
   ),
   'pq-crossword': () => <Grid cols={5} cells={['#', '1', '.', '.', '#', '2', 'A', 'P', 'P', 'L', '#', 'T', '#', '.', '#', '#', '.', '#', '.', '#']} />,
+  'pq-snake': () => <svg className="gl-tl" viewBox="0 0 200 70" aria-hidden="true" dangerouslySetInnerHTML={{ __html: '<path id="gl-snk-p" d="M8 44C38 16 62 18 92 36S152 60 192 26" fill="none" stroke="var(--gl-tint)" stroke-width="18" stroke-linecap="round"/><path d="M60 26C68 22 77 24 86 30" fill="none" stroke="var(--accent)" stroke-width="15" stroke-linecap="round" opacity=".3"/><text font-size="11" font-weight="700" letter-spacing="1.6" fill="currentColor" dy="4"><textPath href="#gl-snk-p">MYHELLOWHOAREWHENBOOKWHY</textPath></text>' }} />,
   'pq-wordsearch': () => <Grid cols={5} cells={['Q', 'B', 'R', 'E', 'A', 'A', 'P', 'K', 'T', 'U', 'C', 'H', 'E', 'E', 'S', 'J', 'M', 'I', 'L', 'K']} dark />,
   drawcard: () => <Cards kind="cards" />,
   wheel: () => <Cards kind="wheel" />,
@@ -589,6 +612,20 @@ const PREVIEW: Record<string, () => ReactNode> = {
       <span><b>B</b> Yes, I do.</span>
     </span>
   ),
+  panels: () => <svg className="gl-tl" viewBox="0 0 200 70" aria-hidden="true" dangerouslySetInnerHTML={{ __html: [10, 72, 134].map((x) => `<rect x="${x}" y="4" width="56" height="62" rx="6" fill="#fff" stroke="rgba(0,0,0,.14)"/><rect x="${x + 5}" y="9" width="22" height="10" rx="3" fill="#262420"/><rect x="${x + 8}" y="22" width="40" height="22" rx="3" fill="var(--gl-tint)"/><path d="M${x + 6} 52h40M${x + 6} 59h30" stroke="currentColor" stroke-width="2" opacity=".45"/>`).join('') }} />,
+  'panels-bubbles': () => <svg className="gl-tl" viewBox="0 0 200 70" aria-hidden="true" dangerouslySetInnerHTML={{ __html: [10, 72, 134].map((x) => `<rect x="${x}" y="4" width="56" height="62" rx="6" fill="#fff" stroke="rgba(0,0,0,.14)"/><rect x="${x + 8}" y="20" width="40" height="22" rx="3" fill="var(--gl-tint)"/><rect x="${x + 22}" y="8" width="30" height="12" rx="6" fill="#fff" stroke="currentColor" stroke-width="1.2"/><rect x="${x + 6}" y="49" width="16" height="8" rx="4" fill="var(--accent)"/><path d="M${x + 26} 56h24" stroke="currentColor" stroke-width="1.4"/>`).join('') }} />,
+  cuecards: () => <svg className="gl-tl" viewBox="0 0 200 70" aria-hidden="true" dangerouslySetInnerHTML={{ __html: '<g transform="rotate(-5 60 36)"><rect x="18" y="8" width="84" height="56" rx="5" fill="#fffdf7" stroke="rgba(0,0,0,.12)"/><rect x="18" y="8" width="84" height="4" rx="2" fill="var(--accent)"/><rect x="26" y="19" width="26" height="6" rx="3" fill="var(--gl-tint)"/><path d="M26 33h56M30 41h40M30 48h46M30 55h34" stroke="currentColor" stroke-width="2.2" opacity=".45"/></g><g transform="rotate(4 140 36)"><rect x="98" y="8" width="84" height="56" rx="5" fill="#fffdf7" stroke="rgba(0,0,0,.12)"/><rect x="98" y="8" width="84" height="4" rx="2" fill="var(--accent)"/><rect x="106" y="19" width="26" height="6" rx="3" fill="var(--gl-tint)"/><path d="M106 33h60M110 41h44M110 48h38M110 55h48" stroke="currentColor" stroke-width="2.2" opacity=".45"/></g>' }} />,
+  calendar: () => <CalendarPreview />,
+  'calendar-q': () => <CalendarPreview blank />,
+  chart: () => <svg className="gl-tl" viewBox="0 0 200 70" aria-hidden="true">
+    <path d="M18 8v52h170" fill="none" stroke="currentColor" />
+    {[22,37,29,46].map((h,i) => <rect key={i} x={30+i*40} y={59-h} width="24" height={h} fill="var(--gl-tint)" stroke="currentColor" />)}
+  </svg>,
+  map: () => <svg className="gl-tl" viewBox="0 0 200 70" aria-hidden="true">
+    <rect x="12" y="4" width="176" height="61" rx="3" fill="var(--gl-tint)" stroke="currentColor" />
+    <path d="M14 41l56-19 52 22 65-16M76 4l-6 18 13 42" fill="none" stroke="currentColor" strokeWidth="2" />
+    <g fill="currentColor"><rect x="30" y="13" width="17" height="11" /><rect x="97" y="12" width="23" height="15" /><circle cx="151" cy="49" r="8" /></g>
+  </svg>,
   timeline: () => (
     <svg className="gl-tl" viewBox="0 0 200 70" aria-hidden="true">
       <line x1="8" y1="40" x2="192" y2="40" stroke="currentColor" strokeWidth="2" />

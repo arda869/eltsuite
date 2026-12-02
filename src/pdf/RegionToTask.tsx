@@ -1,3 +1,5 @@
+import { UiIcon } from '../components/UiIcon';
+import { WinHead } from '../components/Window';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { collection, getDocs } from 'firebase/firestore';
@@ -135,29 +137,36 @@ export function RegionToTaskDialog({ region, src, rev, first, title, onClose }: 
     }
   };
   return (
-    <div className="rtt-back" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="rtt-dialog" role="dialog" aria-modal="true" aria-labelledby="rtt-h">
-        <h2 id="rtt-h">Make a task from this part</h2>
+    <div className="scrim rtt-back" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="dialog rtt-dialog" role="dialog" aria-modal="true" aria-labelledby="rtt-h">
+        <WinHead id="rtt-h" kicker="From this PDF" title={done ? 'The task is in your lesson' : 'Make a task from this part'} icon={<UiIcon name="task" size={20} />} color="#a6463a" onClose={onClose} />
         <div className="rtt-body">
-          <div className="rtt-pic">{preview ? <img src={preview.url} alt="The part of the page" /> : <span className="hint">One moment…</span>}</div>
+          <figure className="rtt-pic">{preview ? <img src={preview.url} alt="The part of the page" /> : <span className="hint">One moment…</span>}</figure>
           {done ? (
             <div className="rtt-form">
-              <p>The task is at the end of the lesson. Add questions to it there, for example gaps in the text.</p>
-              <a className="btn primary" href={`/class/${done.classId}/lesson/${done.itemId}?task=${done.taskId}`} target="_blank" rel="noopener noreferrer">Open the task</a>
-              <button type="button" className="btn" onClick={onClose}>Close</button>
+              <p className="rtt-done">It’s at the end of the lesson. Add questions to it there, for example gaps in the text.</p>
             </div>
           ) : (
             <div className="rtt-form">
-              <label className="rtt-field"><span>Task title</span><input className="rtt-input" value={name} maxLength={120} onChange={(e) => setName(e.target.value)} /></label>
-              <label className="rtt-field"><span>Class</span><NSelect className="rtt-sel" aria-label="Class" value={classId} onChange={(e) => setClassId(e.target.value)}><option value="">Choose a class</option>{(classes ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</NSelect></label>
-              <label className="rtt-field"><span>Lesson</span><NSelect className="rtt-sel" aria-label="Lesson" value={itemId} disabled={!classId} onChange={(e) => setItemId(e.target.value)}><option value="">{classId ? (lessons.length ? 'Choose a lesson' : 'No lessons yet') : 'Choose a class first'}</option>{lessons.map((l) => <option key={l.id} value={l.id}>{l.title}</option>)}</NSelect></label>
-              {!!preview?.text.length && <label className="rtt-check"><input type="checkbox" checked={withText} onChange={(e) => setWithText(e.target.checked)} />Put its words under the picture, to edit or make into gaps ({preview.text.length} {preview.text.length === 1 ? 'line' : 'lines'})</label>}
-              {error && <p className="rtt-error" role="alert">{error}</p>}
-              <span className="rtt-acts">
-                <button type="button" className="btn" onClick={onClose}>Cancel</button>
-                <button type="button" className="btn primary" disabled={!preview || !classId || !itemId || !!busy} onClick={() => void make()}>{busy || 'Add the task'}</button>
-              </span>
+              <label className="field"><span>Task title</span><input value={name} maxLength={120} onChange={(e) => setName(e.target.value)} /></label>
+              <label className="field"><span>Class</span><NSelect aria-label="Class" value={classId} onChange={(e) => setClassId(e.target.value)}><option value="">Choose a class</option>{(classes ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</NSelect></label>
+              <label className="field"><span>Lesson</span><NSelect aria-label="Lesson" value={itemId} disabled={!classId} onChange={(e) => setItemId(e.target.value)}><option value="">{classId ? (lessons.length ? 'Choose a lesson' : 'No lessons yet') : 'Choose a class first'}</option>{lessons.map((l) => <option key={l.id} value={l.id}>{l.title}</option>)}</NSelect></label>
+              {!!preview?.text.length && <label className="rtt-check"><input type="checkbox" checked={withText} onChange={(e) => setWithText(e.target.checked)} /><span>Put its words under the picture, to edit or make into gaps <small>{preview.text.length} {preview.text.length === 1 ? 'line' : 'lines'} found</small></span></label>}
+              {error && <p className="error" role="alert">{error}</p>}
             </div>
+          )}
+        </div>
+        <div className="dialog-actions">
+          {done ? (
+            <>
+              <button type="button" className="btn" onClick={onClose}>Close</button>
+              <a className="btn primary" href={`/class/${done.classId}/lesson/${done.itemId}?task=${done.taskId}`} target="_blank" rel="noopener noreferrer">Open the task</a>
+            </>
+          ) : (
+            <>
+              <button type="button" className="btn" onClick={onClose}>Cancel</button>
+              <button type="button" className="btn primary" disabled={!preview || !classId || !itemId || !!busy} onClick={() => void make()}>{busy || 'Add the task'}</button>
+            </>
           )}
         </div>
       </div>

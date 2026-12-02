@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { WinPopOutIcon } from './Window';
+import { calAttrs, calendarResponseText } from '../lib/calendar';
 import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import type { JSONContent } from '@tiptap/react';
 import { db } from '../lib/firebase';
@@ -64,6 +66,8 @@ function label(node: JSONContent | undefined, r: Response): string {
   if (!isAnswered(r)) return '';
   const a = node?.attrs ?? {};
   switch (node?.type) {
+    case 'calendar':
+      return calendarResponseText(calAttrs(a), r);
     case 'choice':
     case 'mcq': {
       const opts: string[] = a.options ?? [];
@@ -88,26 +92,45 @@ function label(node: JSONContent | undefined, r: Response): string {
   }
 }
 
+// Where the teacher was in the live answers, kept while the page is open, so docking the
+// separate window back (or opening it) never loses the room, the question, the filter, the
+// response being read or how far down the list they were.
+type Status = 'all' | 'answered' | 'working' | 'waiting';
+type Place = { room: string; focus: string | null; status: Status; open: { learnerId: string; qid: string } | null; scroll: number };
+const PLACES = new Map<string, Place>();
+const blankPlace = (): Place => ({ room: 'all', focus: null, status: 'all', open: null, scroll: 0 });
+
 export function LivePanel({ classId, taskId, content, answerKey, presence, revealedIds = [], onRevealQuestion, tab = 'answers', onTab, notes = '', notesEditor, people, signals = {}, onSpotlight, codes = DEFAULT_CODES, annotations = [], rooms, only, tagOf, onPopOut, popoutBlocked = false }: Props) {
-  const [room, setRoom] = useState<string>('all');
+  const placeKey = `${classId}:${taskId}`;
+  const [place, setPlaceState] = useState<Place>(() => PLACES.get(placeKey) ?? blankPlace());
+  const setPlace = (patch: Partial<Place>) => setPlaceState((current) => { const next = { ...(PLACES.get(placeKey) ?? current), ...patch }; PLACES.set(placeKey, next); return next; });
+  const room = place.room, setRoom = (value: string) => setPlace({ room: value });
   const [detail, setDetail] = useState<Learner | null>(null);
+  const panel = useRef<HTMLElement>(null);
+  const restoredPlace = useRef('');
   const [allRoster, setRoster] = useState<Learner[]>([]);
   const roomNow = rooms?.find((r) => r.id === room);
   const roster = allRoster.filter((l) => (!only || only.includes(l.id)) && (!roomNow || roomNow.members.includes(l.id)));
-  const [allAnswers, setAnswers] = useState<AnswerDoc[]>([]);
-  const [focus, setFocus] = useState<string | null>(null);
+  const [allAnswers, setAnswers] = useState<AnswerDoc[] | null>(null);
+  useLayoutEffect(() => {
+    if (!panel.current || !allRoster.length || allAnswers === null || restoredPlace.current === placeKey) return;
+    // The grid needs both snapshots before its scrollable height is known.
+    restoredPlace.current = placeKey;
+    panel.current.scrollTop = PLACES.get(placeKey)?.scroll ?? 0;
+  }, [placeKey, allRoster, allAnswers]);
+  const focus = place.focus, setFocus = (value: string | null) => setPlace({ focus: value });
   const avatars = useClassAvatars();
 
   useEffect(() => onSnapshot(learnersCol(classId), (s) => setRoster(s.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Learner, 'id'>) })).sort((a, b) => a.displayName.localeCompare(b.displayName))), () => {}), [classId]);
   useEffect(() => {
-    setAnswers([]);
-    setFocus(null);
+    setAnswers(null);
+    setPlaceState(PLACES.get(placeKey) ?? blankPlace());
     setDetail(null);
     return onSnapshot(query(collection(db, 'classes', classId, 'answers'), where('taskId', '==', taskId)), (s) => setAnswers(s.docs.map((d) => d.data() as AnswerDoc)), () => {});
   }, [classId, taskId]);
 
   const ids = new Set(roster.map((l) => l.id));
-  const answers = allAnswers.filter((a) => ids.has(a.learnerId));
+  const answers = (allAnswers ?? []).filter((a) => ids.has(a.learnerId));
   const qs = useMemo(() => questionIds(content), [content]);
   const nodes = useMemo(() => nodesById(content), [content]);
   const byLearner = useMemo(() => Object.fromEntries(answers.map((a) => [a.learnerId, a])), [answers]);
@@ -135,10 +158,28 @@ export function LivePanel({ classId, taskId, content, answerKey, presence, revea
 
   const started = answers.filter((a) => Object.values(a.responses ?? {}).some(isAnswered)).length;
   const done = answers.filter((a) => a.checked).length;
+  // Who has handed in, who is still working, who hasn't started: easy to scan, and a filter.
+  const statusOf = (learnerId: string): Exclude<Status, 'all'> => { const a = byLearner[learnerId]; return a?.checked ? 'answered' : a && Object.values(a.responses ?? {}).some(isAnswered) ? 'working' : 'waiting'; };
+  const counts = roster.reduce((c, l) => { c[statusOf(l.id)]++; return c; }, { answered: 0, working: 0, waiting: 0 } as Record<Exclude<Status, 'all'>, number>);
+  const shown = place.status === 'all' ? roster : roster.filter((l) => statusOf(l.id) === place.status);
+  const open = place.open && roster.some((l) => l.id === place.open!.learnerId) && qs.some((q) => q.id === place.open!.qid) ? place.open : null;
+  const openLearner = open ? roster.find((l) => l.id === open.learnerId)! : null;
+  const openAnswer = open ? byLearner[open.learnerId] : undefined;
+  const openIndex = open ? qs.findIndex((q) => q.id === open.qid) : -1;
+  const openResponse = open ? openAnswer?.responses?.[open.qid] : undefined;
+  const openText = open ? (qs[openIndex]?.type === 'writing' ? textOf(openResponse) : label(nodes[open.qid], openResponse)) : '';
+  const openScore = open && isAnswered(openResponse) && !ungradedQuestion(open.qid, answerKey, nodes) && answerKey[open.qid] && answerKey[open.qid].kind !== 'writing' ? scoreQuestion(answerKey[open.qid], openResponse) : null;
+  useEffect(() => {
+    if (!open) return;
+    const view = panel.current?.ownerDocument.defaultView ?? window;
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') setPlace({ open: null }); };
+    view.addEventListener('keydown', key);
+    return () => view.removeEventListener('keydown', key);
+  }, [open?.learnerId, open?.qid]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <aside className="task-side live-panel" aria-label="Live answers">
-      {onPopOut && <div className="lp-popout-control"><button type="button" className="btn small-btn" onClick={onPopOut}>Pop out controls</button>{popoutBlocked && <span className="hint" role="alert">Your browser blocked the separate window. Allow pop-ups for ELT Suite, then try again. Your controls are still here.</span>}</div>}
+    <aside ref={panel} className="task-side live-panel" aria-label="Live answers" onScroll={(e) => { const top = e.currentTarget.scrollTop; PLACES.set(placeKey, { ...(PLACES.get(placeKey) ?? place), scroll: top }); }}>
+      {onPopOut && <div className="lp-popout-control"><button type="button" className="btn small-btn lp-popout-btn" onClick={onPopOut}><WinPopOutIcon />Open in a separate window</button>{popoutBlocked && <span className="hint" role="alert">Your browser blocked the separate window. Allow pop-ups for ELT Suite, then try again. Your controls are still here.</span>}</div>}
       {detail && <LearnerDetail classId={classId} taskId={taskId} learner={detail} answer={byLearner[detail.id]} content={content} answerKey={answerKey} onClose={() => setDetail(null)} onSpotlight={onSpotlight} codes={codes} annotations={annotations} />}
       {people}
       {notesEditor !== undefined && (
@@ -167,8 +208,15 @@ export function LivePanel({ classId, taskId, content, answerKey, presence, revea
           ))}
         </div>
       )}
-      <span className="hint">
-        {started} of {roster.length} started · {done} checked{only ? ' · learners with this version' : ''}
+      <div className="lp-status" role="group" aria-label="Show learners">
+        {([['answered', 'Handed in'], ['working', 'Working'], ['waiting', 'Not started']] as const).map(([k, l]) => (
+          <button key={k} type="button" className={'lp-stat s-' + k + (place.status === k ? ' on' : '')} aria-pressed={place.status === k} onClick={() => setPlace({ status: place.status === k ? 'all' : k })}>
+            <b>{counts[k]}</b><span><i aria-hidden="true" />{l}</span>
+          </button>
+        ))}
+      </div>
+      <span className="hint lp-status-note">
+        {started} of {roster.length} started · {done} checked{only ? ' · learners with this version' : ''}{place.status !== 'all' && <> · <button type="button" className="btn link small" onClick={() => setPlace({ status: 'all' })}>Show everyone</button></>}
       </span>
 
       {qs.length === 0 ? (
@@ -187,10 +235,10 @@ export function LivePanel({ classId, taskId, content, answerKey, presence, revea
               </button>
             );
           })}
-          {roster.map((l) => {
+          {shown.map((l) => {
             const a = byLearner[l.id];
             return (
-              <div key={l.id} className="lg-row" role="row">
+              <div key={l.id} className={'lg-row st-' + statusOf(l.id)} role="row">
                 <span role="button" tabIndex={0} onClick={() => setDetail(l)} onKeyDown={(e) => e.key === 'Enter' && setDetail(l)} className={'lg-name clickable' + (onlineIds.has(l.id) ? ' online' : '')} title={(onlineIds.has(l.id) ? (here.has(l.id) ? 'On this task' : 'Online') : 'Offline') + ' · click to see all answers'}>
                   <span className="lg-dot" aria-hidden="true" />
                   <Avatar k={avatars.byLearner[l.id]} name={l.displayName} size={20} />
@@ -208,9 +256,9 @@ export function LivePanel({ classId, taskId, content, answerKey, presence, revea
                   const s = !ungradedQuestion(q.id, answerKey, nodes) && isAnswered(r) && k && k.kind !== 'writing' ? scoreQuestion(k, r) : null;
                   const state = !isAnswered(r) ? 'empty' : !s ? 'neutral' : s.got === s.max ? 'right' : 'wrong';
                   return (
-                    <span key={q.id} className={'lg-cell ' + state + (focus === q.id ? ' focus' : '')} title={text || (isAnswered(r) ? 'Answered' : 'No answer yet')}>
+                    <button key={q.id} type="button" className={'lg-cell ' + state + (focus === q.id ? ' focus' : '') + (open?.learnerId === l.id && open?.qid === q.id ? ' open' : '')} title={text || (isAnswered(r) ? 'Answered' : 'No answer yet')} aria-label={`${l.displayName}, question ${qs.indexOf(q) + 1}: ${text || (isAnswered(r) ? 'answered' : 'no answer yet')}. Open the response`} onClick={() => setPlace({ open: open?.learnerId === l.id && open?.qid === q.id ? null : { learnerId: l.id, qid: q.id } })}>
                       {text || (isAnswered(r) ? 'Answered' : '·')}
-                    </span>
+                    </button>
                   );
                 })}
               </div>
@@ -219,6 +267,26 @@ export function LivePanel({ classId, taskId, content, answerKey, presence, revea
         </div>
       )}
 
+      {qs.length > 0 && shown.length === 0 && <p className="hint lp-none">No learners here yet. {place.status === 'answered' ? 'Answers appear as learners hand in.' : place.status === 'working' ? 'Learners appear here as they start.' : 'Everyone has started.'}</p>}
+      {open && openLearner && (
+        <section className="lp-response" aria-label={`${openLearner.displayName}, question ${openIndex + 1}`}>
+          <header>
+            <Avatar k={avatars.byLearner[openLearner.id]} name={openLearner.displayName} size={28} />
+            <span><b>{openLearner.displayName}</b><small>Question {openIndex + 1} · {statusOf(openLearner.id) === 'answered' ? 'handed in' : statusOf(openLearner.id) === 'working' ? 'still working' : 'not started'}</small></span>
+            <button type="button" className="win-x lp-response-x" aria-label="Close the response" onClick={() => setPlace({ open: null })}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button>
+          </header>
+          {isAnswered(openResponse) ? <p className={'lp-response-text' + (openScore ? (openScore.got === openScore.max ? ' right' : ' wrong') : '')}>{openText || 'Answered'}</p> : <p className="hint">No answer yet. It appears here as soon as they write it.</p>}
+          {openScore && <span className={'lp-response-mark ' + (openScore.got === openScore.max ? 'right' : 'wrong')}>{openScore.got === openScore.max ? 'Correct' : openScore.max > 1 ? `${openScore.got} of ${openScore.max} correct` : 'Not correct yet'}</span>}
+          <div className="lp-response-acts">
+            {onSpotlight && isAnswered(openResponse) && !ungradedQuestion(open.qid, answerKey, nodes) && openText && <button type="button" className="btn small-btn" onClick={() => onSpotlight(open.qid, `${openIndex + 1}. ${openText}`)}>Show to the class (name hidden)</button>}
+            <button type="button" className="btn small-btn" onClick={() => setDetail(openLearner)}>All their answers</button>
+            <span className="lp-response-nav">
+              <button type="button" className="btn small-btn" disabled={openIndex <= 0} aria-label="Previous question" onClick={() => setPlace({ open: { learnerId: openLearner.id, qid: qs[openIndex - 1].id } })}>‹</button>
+              <button type="button" className="btn small-btn" disabled={openIndex >= qs.length - 1} aria-label="Next question" onClick={() => setPlace({ open: { learnerId: openLearner.id, qid: qs[openIndex + 1].id } })}>›</button>
+            </span>
+          </div>
+        </section>
+      )}
       {focus && ungradedQuestion(focus, answerKey, nodes) && <div className="lg-open"><span className="eyebrow">Question {qs.findIndex(q => q.id === focus) + 1} · No correct answer</span><p className="hint">Responses are collected without a score.</p></div>}
       {focus && !ungradedQuestion(focus, answerKey, nodes) && (
         <div className="lg-wrongs">

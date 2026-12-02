@@ -27,3 +27,17 @@ await assert.rejects(()=>loadLessonSource(db,'evidence-teacher',{...coachSource,
 await task.update({restricted:true,content:null});await task.collection('private').doc('body').set({content:{type:'doc',content:[{type:'paragraph',content:[{type:'text',text:'Private teaching material'}]}]}});
 assert.match((await loadLessonSource(db,'evidence-teacher',coachSource)).context.tasks[0].material,/Private teaching material/);
 console.log('Coach lesson context: teacher access, private task content, anonymous evidence and cross-lesson report rejection passed.');
+
+const {collectEvidence} = await import('../../functions/ai/context.js');
+const briefClass = db.collection('classes').doc('lesson-brief-evidence');
+const briefItem = briefClass.collection('items').doc('lesson');
+const briefTask = briefItem.collection('tasks').doc('task');
+const privateBriefs = Object.fromEntries(Array.from({length:12}, (_,i) => ['a' + i, {kind:'brief', brief:{scene:'Teacher-only image instructions'}}]));
+await briefItem.set({title:'Evidence lesson',type:'lesson',createdAt:Timestamp.now()});
+await briefTask.set({title:'One scored question',order:0});
+await briefTask.collection('private').doc('key').set({...privateBriefs,z:{kind:'mcq',correct:1}});
+await briefClass.collection('answers').doc('submission').set({itemId:'lesson',taskId:'task',submittedAt:Timestamp.now(),checked:true,responses:{z:1}});
+const briefEvidence = await collectEvidence(db,briefClass.id);
+assert.deepEqual(briefEvidence.recent[0].questionEvidence[0].questions,[{format:'mcq',attempts:1,correct:1}]);
+assert.doesNotMatch(JSON.stringify(briefEvidence),/Teacher-only image instructions|"format":"brief"/);
+console.log('PASS private briefs stay out of AI evidence and leave room for scored questions.');

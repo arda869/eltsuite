@@ -2,7 +2,9 @@ import { HelpMenu } from '../help/HelpMenu';
 import { SearchLauncher } from '../search/SearchLauncher';
 import { isLearnerEmail } from '../lib/learners';
 import { OrgLogo } from './OrgLook';
-import { AppGrid, AppLogo, HOME_COLOR, appAt, setAppFavicon } from './AppGrid';
+import { AppGrid, AppLogo, appAt, setAppFavicon } from './AppGrid';
+import { pathApp } from './routeApp';
+export { pathApp };
 import { ThemeChoice } from '../lib/theme';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
@@ -152,38 +154,11 @@ function AppMark() {
     const a = appAt(pathname);
     setAppFavicon(a ? { color: a.color, glyph: a.glyph } : null);
   }, [pathname]);
-  // Every app shows its name under ELT Suite, in its own colour.
-  const own = pathname.startsWith('/development') || pathname.startsWith('/coach') ? { k: 'development', name: 'Teacher’s Companion', color: '#a56748' } : pathname.startsWith('/collab') ? { k: 'collab', name: 'Collab', color: '#2f6f9f' } : pathname.startsWith('/reading') ? { k: 'files', name: 'My Files', color: '#3667a6' } : pathname.startsWith('/pdf') ? { k: 'pdf', name: 'PDF', color: '#a6463a' } : pathname === '/storyboard' ? { k: 'design', name: 'Designer', color: '#6d5bd0' } : pathname.startsWith('/design') ? { k: 'design', name: 'Designer', color: '#6d5bd0' } : pathname.startsWith('/recordings') ? { k: 'recordings', name: 'Recordings', color: '#a8473a' } : null;
-  // Any other app in the app list (Games, say) shows its own name and logo rather than "Classes".
-  const listed = appAt(pathname);
-  const own2 = own ?? (listed && !['classes', 'home'].includes(listed.k) && !pathname.startsWith('/class') ? { k: listed.k, name: listed.name, color: listed.color } : null);
-  const app = own2 ??
-    (pathname.startsWith('/archive') || pathname.startsWith('/doc') || pathname.startsWith('/library')
-      ? { name: 'My Files', color: '#3667a6' }
-      : pathname.startsWith('/messages')
-        ? { name: 'Messages', color: '#7a4fa3' }
-        : pathname.startsWith('/colleague')
-          ? { name: 'Colleagues', color: '#4f6b7a' }
-          : pathname.startsWith('/admin')
-            ? { name: 'Super Admin', color: '#2f2e2d' }
-          : pathname.startsWith('/org-admin')
-            ? { name: 'Organisation admin', color: '#5d6f80' }
-          : pathname.startsWith('/timetable')
-            ? { name: 'Timetable', color: '#8a6a4a' }
-          : pathname.startsWith('/guide')
-            ? { name: 'Guide', color: '#4a7a4f' }
-          : pathname.startsWith('/rooms')
-            ? { name: 'Rooms', color: '#3b7f7a' }
-          : pathname.startsWith('/settings')
-            ? { name: 'Settings', color: '#6b6560' }
-            : pathname.startsWith('/notebook')
-              ? { name: 'Notebook', color: '#a8701f' }
-              : pathname === '/'
-                ? { name: 'Home', color: HOME_COLOR }
-                : { name: 'Classes', color: '#c8764a' });
+  const app = pathApp(pathname);
+  const own2 = app.k && app.k !== 'files' ? app : null;
   return (
-    <Link to="/" className="suite-mark" style={{ ['--app' as string]: app.color }} aria-label={`ELT Suite ${app.name}: Home`} data-tip="Home">
-      {own2 || pathname.startsWith('/doc') || pathname.startsWith('/library')
+    <Link to={app.to} className="suite-mark" style={{ ['--app' as string]: app.color }} aria-label={app.to === '/' ? 'ELT Suite Home' : `ELT Suite ${app.name}: go to the start of ${app.name}`} data-tip={app.to === '/' ? 'Home' : app.name}>
+      {own2 || app.k === 'files'
         ? <AppLogo k={own2?.k ?? 'files'} size={28} />
         : <Mark size={28} />}
       <span>

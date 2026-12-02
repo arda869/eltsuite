@@ -8,7 +8,7 @@ import { isLearnerEmail } from '../lib/learners';
 import { newId } from '../lib/tasks';
 import { ask, tell } from '../lib/ask';
 import type { SharedDoc } from '../lib/sharedDocs';
-import { openMenu, type MenuItem } from '../components/ContextMenu';
+import { openMenu, openMenuAt, type MenuItem } from '../components/ContextMenu';
 import { UiIcon } from '../components/UiIcon';
 import { clean, elsCol, ensureFont, loadPicture, pagesCol, saveMeta, storePicture, useDesign, VIEWS, type ArtView, type DPage, type El } from './model';
 import { artKey, bounds, corners, drawPage, hit, isLine, labelEnd, sceneKey, textBox, textHeight, type View } from './render';
@@ -111,14 +111,9 @@ export function DesignFile({ d, canEdit, toolSlot }: { d: SharedDoc; canEdit: bo
     m.addEventListener('change', f);
     return () => m.removeEventListener('change', f);
   }, []);
-  const [drawer, setDrawer] = useState<DrawerKey | null>(() => (typeof window !== 'undefined' && window.matchMedia('(max-width: 860px)').matches ? null : meta.type === 'storyboard' ? 'people' : 'templates'));
-  // A storyboard opens on the Scene drawer once we know it is one.
-  const drawerSet = useRef(false);
-  useEffect(() => {
-    if (drawerSet.current || !meta.type) return;
-    drawerSet.current = true;
-    if (meta.type === 'storyboard' && !phone) setDrawer('people');
-  }, [meta.type, phone]);
+  const [drawer, setDrawer] = useState<DrawerKey | null>(() => (typeof window !== 'undefined' && window.matchMedia('(max-width: 860px)').matches ? null : 'templates'));
+  // Scenes, charts and maps are no longer made in Designer (charts and maps are inline elements in lessons
+  // now). Older designs that have them still open and draw them.
   const [propsOpen, setPropsOpen] = useState(false);
   const [hover, setHover] = useState('');
   const frameIn = useRef<HTMLInputElement>(null);
@@ -909,24 +904,24 @@ export function DesignFile({ d, canEdit, toolSlot }: { d: SharedDoc; canEdit: bo
       ...(one?.t === 'image' && one.img ? [{ label: 'Crop', icon: 'edit', onClick: () => setCropOf(one.id) } as MenuItem] : []),
       ...(one?.t === 'image' ? [{ label: one.img ? 'Change the picture…' : 'Add a picture…', icon: 'picture', onClick: () => ((frameFor.current = one.id), frameIn.current?.click()) } as MenuItem] : []),
       ...(person ? [{ label: 'Add a speech bubble', icon: 'discuss', onClick: () => speak(one) } as MenuItem, { label: 'Add a thought bubble', icon: 'message', onClick: () => speak(one, 'thought') } as MenuItem] : []),
-      ...(one && (one.t === 'art' || one.char) ? [{ label: one.ground ? 'Let it float' : 'Stand it on the ground', icon: one.ground ? 'check' : '', hint: 'sized by how far away it is', onClick: () => patch({ [one.id]: { ground: !one.ground, fit: false } }) } as MenuItem] : []),
+      ...(one && (one.t === 'art' || one.char) ? [{ label: one.ground ? 'Let it float' : 'Stand it on the ground', icon: one.ground ? 'check' : 'ground', hint: 'sized by how far away it is', onClick: () => patch({ [one.id]: { ground: !one.ground, fit: false } }) } as MenuItem] : []),
       { label: 'Cut', icon: 'cut', hint: 'Ctrl+X', disabled:!list.some(x=>!x.locked), onClick: () => {const movable=list.filter(x=>!x.locked);copy(movable);remove(movable.map(x=>x.id));} },
       { label: 'Copy', icon: 'copyall', hint: 'Ctrl+C', onClick: () => copy(list) },
       paste,
-      { label: 'Duplicate', icon: 'copyall', hint: 'Ctrl+D', onClick: duplicate },
+      { label: 'Duplicate', icon: 'duplicate', hint: 'Ctrl+D', onClick: duplicate },
       ...(list.length > 1 && !list.every((e) => e.group && e.group === list[0].group) ? [{ label: 'Group', icon: 'groups', hint: 'Ctrl+G', onClick: group } as MenuItem] : []),
-      ...(list.some((e) => e.group) ? [{ label: 'Ungroup', icon: '', hint: 'Ctrl+Shift+G', onClick: ungroup } as MenuItem] : []),
+      ...(list.some((e) => e.group) ? [{ label: 'Ungroup', icon: 'ungroup', hint: 'Ctrl+Shift+G', onClick: ungroup } as MenuItem] : []),
       'sep',
-      { label: 'Bring to front', icon: 'next', hint: 'Ctrl+]', onClick: () => zIndex('top') },
+      { label: 'Bring to front', icon: 'layerUp', hint: 'Ctrl+]', onClick: () => zIndex('top') },
       { label: 'Bring forward', icon: 'next', hint: ']', onClick: () => zIndex('up') },
       { label: 'Send backward', icon: 'prev', hint: '[', onClick: () => zIndex('down') },
-      { label: 'Send to back', icon: 'prev', hint: 'Ctrl+[', onClick: () => zIndex('bottom') },
+      { label: 'Send to back', icon: 'layerDown', hint: 'Ctrl+[', onClick: () => zIndex('bottom') },
       'sep',
       { label: list.every((e) => e.locked) ? 'Unlock' : 'Lock in place', icon: list.every((e) => e.locked) ? 'unlock' : 'lock', onClick: () => all((e) => ({ locked: !list.every((x) => x.locked) || undefined, ...(e.locked ? {} : {}) })) },
-      { label: 'Hide', icon: '', onClick: () => all(() => ({ hidden: true })) },
-      { label: 'Only learner A sees it', icon: list.every((e) => e.ver === 'A') ? 'check' : '', onClick: () => all(() => ({ ver: 'A' })) },
-      { label: 'Only learner B sees it', icon: list.every((e) => e.ver === 'B') ? 'check' : '', onClick: () => all(() => ({ ver: 'B' })) },
-      ...(list.some((e) => e.ver) ? [{ label: 'Both learners see it', icon: '', onClick: () => all(() => ({ ver: undefined })) } as MenuItem] : []),
+      { label: 'Hide', icon: 'hide', onClick: () => all(() => ({ hidden: true })) },
+      { label: 'Only learner A sees it', icon: list.every((e) => e.ver === 'A') ? 'check' : 'learnerA', onClick: () => all(() => ({ ver: 'A' })) },
+      { label: 'Only learner B sees it', icon: list.every((e) => e.ver === 'B') ? 'check' : 'learnerB', onClick: () => all(() => ({ ver: 'B' })) },
+      ...(list.some((e) => e.ver) ? [{ label: 'Both learners see it', icon: 'bothSides', onClick: () => all(() => ({ ver: undefined })) } as MenuItem] : []),
       'sep',
       { label: 'Delete', icon: 'trash', hint: 'Delete', danger: true, onClick: () => remove(list.filter((e) => !e.locked).map((e) => e.id)) },
     ]);
@@ -1143,11 +1138,6 @@ export function DesignFile({ d, canEdit, toolSlot }: { d: SharedDoc; canEdit: bo
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="m15 14 5-5-5-5" /><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13" /></svg>
           </button>
         </div>
-        <div className="dz-group dz-zoom">
-          <button type="button" className="dz-ib" onClick={() => setZoom((v) => Math.max(0.08, v / 1.25))} aria-label="Zoom out">−</button>
-          <button type="button" className="dz-zv" onClick={(e) => openMenu(e, [{ label: 'Fit the page', hint: 'Ctrl+0', onClick: fit }, ...[0.5, 1, 1.5, 2].map((v) => ({ label: `${v * 100}%`, onClick: () => setZoom(v) }))])} data-tip="Zoom" aria-label={`Zoom: ${Math.round(z * 100)}%`}>{Math.round(z * 100)}%</button>
-          <button type="button" className="dz-ib" onClick={() => setZoom((v) => Math.min(5, v * 1.25))} aria-label="Zoom in">+</button>
-        </div>
         <span className="dz-grow" />
         {canEdit ? <span className={'dz-saved' + (edits.failed ? ' bad' : '')} role="status">{edits.failed ? <>Not saved. <button type="button" className="btn small-btn" onClick={() => void edits.retry()}>Retry save</button></> : edits.saving ? 'Saving…' : 'Saved'}</span> : <span className="dz-saved">You can look at this design and download it</span>}
         <DownloadMenu cx={cx} beforeReturn={async () => { edits.flush(); return edits.retry(); }} />
@@ -1160,11 +1150,9 @@ export function DesignFile({ d, canEdit, toolSlot }: { d: SharedDoc; canEdit: bo
             [
               ['templates', 'Templates', <path key="t" d="M4 4h7v7H4zM13 4h7v4h-7zM13 10h7v10h-7zM4 13h7v7H4z" />],
               ['elements', 'Elements', <path key="e" d="M7 3.5 11 10H3zM17 7a3.5 3.5 0 1 1 0 .01M4 14h7v7H4zM17 14l3.5 3.5L17 21l-3.5-3.5z" />],
-              ['figures', 'Charts & maps', <path key="f" d="M4 20V11h4v9M10 20V5h4v15M16 20v-7h4v7M3 20h18" />],
               ['text', 'Text', <path key="x" d="M5 6V4.5h14V6M12 4.5v15M9 19.5h6" />],
               ['ai', 'AI images', <path key="ai" d="M4 5h16v14H4zM4 15l5-5 6 6M16 7v4M14 9h4" />],
               ['pictures', 'Pictures', <path key="p" d="M4 5.5h16v13H4zM4 16l5-5 4 4 2.5-2.5L20 17M15.5 9.5h.01" />],
-              ['people', 'Scene', <path key="pp" d="M12 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 22v-6a6 6 0 0 1 12 0v6M9 22v-5M15 22v-5" />],
               ['draw', 'Draw', <path key="d" d="M4 20l4-1L19 8a2.1 2.1 0 0 0-3-3L5 16zM14 7l3 3" />],
               ['layers', 'Layers', <path key="l" d="M12 3 3 8l9 5 9-5zM3 13l9 5 9-5M3 17.5l9 5 9-5" />],
             ] as [DrawerKey, string, JSX.Element][]
@@ -1234,9 +1222,11 @@ export function DesignFile({ d, canEdit, toolSlot }: { d: SharedDoc; canEdit: bo
             })();
           }}
         >
+          <div className="dz-viewport">
           <div className="dz-scroll" ref={scroller}>
-            <div className="dz-board" style={{ width: page.w * z + PAD * 2, height: page.h * z + PAD * 2 }}>
-              <div className="dz-paper" style={{ left: PAD, top: PAD, width: page.w * z, height: page.h * z }}>
+            {/* The page sits in the middle of the stage at every zoom; scrolling starts once it's bigger than the stage. */}
+            <div className="dz-board" style={{ ['--bw' as string]: `${page.w * z + PAD * 2}px`, ['--bh' as string]: `${page.h * z + PAD * 2}px`, padding: PAD }}>
+              <div className="dz-paper" style={{ width: page.w * z, height: page.h * z }}>
                 <canvas ref={canvas} style={{ width: page.w * z, height: page.h * z }} aria-label={`${mode === 'storyboard' ? 'Panel' : 'Page'} ${pages.indexOf(page) + 1}`} role="img" />
                 <div className="dz-over" style={{ cursor }} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onPointerLeave={() => setHover('')} onContextMenu={onMenu} onDoubleClick={onDouble}>
                   {/* Guides while moving. */}
@@ -1276,6 +1266,15 @@ export function DesignFile({ d, canEdit, toolSlot }: { d: SharedDoc; canEdit: bo
                   {ed && <TextEdit e={ed} z={z} onChange={typed} onDone={() => setEditing('')} accent={accent} />}
                 </div>
               </div>
+            </div>
+          </div>
+            <div className="dz-zoombar" role="group" aria-label="Zoom">
+              <button type="button" className="dz-zb" onClick={() => setZoom((v) => Math.max(0.08, v / 1.25))} aria-label="Zoom out" data-tip="Zoom out (Ctrl −)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 12h12" /></svg></button>
+              <input type="range" className="dz-zr" min={0} max={100} step={1} value={Math.round((Math.log(z / 0.08) / Math.log(5 / 0.08)) * 100)} onChange={(e) => setZoom(+(0.08 * Math.pow(5 / 0.08, +e.target.value / 100)).toFixed(3))} aria-label="Zoom" aria-valuetext={`${Math.round(z * 100)}%`} style={{ ['--zp' as string]: `${(Math.log(z / 0.08) / Math.log(5 / 0.08)) * 100}%` }} />
+              <button type="button" className="dz-zb" onClick={() => setZoom((v) => Math.min(5, v * 1.25))} aria-label="Zoom in" data-tip="Zoom in (Ctrl +)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 12h12M12 6v12" /></svg></button>
+              <button type="button" className="dz-zpct" onClick={(e) => openMenuAt(e.currentTarget, [{ label: 'Fit the page', icon: 'fitPage', hint: 'Ctrl+0', onClick: fit }, 'sep', ...[0.5, 1, 1.5, 2].map((v) => ({ label: `${v * 100}%`, onClick: () => setZoom(v) }))])} aria-label={`Zoom: ${Math.round(z * 100)}%. Choose a size`}>{Math.round(z * 100)}%</button>
+              <span className="dz-zsep" aria-hidden="true" />
+              <button type="button" className="dz-zb dz-zfit" onClick={fit} aria-label="Fit the page" data-tip="Fit the page (Ctrl 0)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9M15 4h3.5A1.5 1.5 0 0 1 20 5.5V9M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15M9 20H5.5A1.5 1.5 0 0 1 4 18.5V15" /></svg></button>
             </div>
           </div>
           {one && !editing && !cropOf && canEdit && (
@@ -1345,7 +1344,7 @@ export function DesignFile({ d, canEdit, toolSlot }: { d: SharedDoc; canEdit: bo
               <button type="button" onClick={() => patch({ [one.id]: { locked: !one.locked } })} data-tip={one.locked ? 'Unlock' : 'Lock in place'} aria-label={one.locked ? 'Unlock' : 'Lock'}>
                 <UiIcon name={one.locked ? 'unlock' : 'lock'} size={15} />
               </button>
-              <button type="button" onClick={(e) => openMenu(e, [{ label: 'Bring forward', icon: 'next', hint: ']', onClick: () => zIndex('up') }, { label: 'Bring to front', icon: 'next', hint: 'Ctrl+]', onClick: () => zIndex('top') }, { label: 'Send backward', icon: 'prev', hint: '[', onClick: () => zIndex('down') }, { label: 'Send to back', icon: 'prev', hint: 'Ctrl+[', onClick: () => zIndex('bottom') }])} data-tip="Order" aria-label="Order">
+              <button type="button" onClick={(e) => openMenu(e, [{ label: 'Bring forward', icon: 'next', hint: ']', onClick: () => zIndex('up') }, { label: 'Bring to front', icon: 'layerUp', hint: 'Ctrl+]', onClick: () => zIndex('top') }, { label: 'Send backward', icon: 'prev', hint: '[', onClick: () => zIndex('down') }, { label: 'Send to back', icon: 'layerDown', hint: 'Ctrl+[', onClick: () => zIndex('bottom') }])} data-tip="Order" aria-label="Order">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"><path d="M12 3 3 8l9 5 9-5zM3 13l9 5 9-5" /></svg>
               </button>
               <button type="button" className="danger" onClick={() => remove([one.id])} data-tip="Delete (Delete)" aria-label="Delete">

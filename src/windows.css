@@ -1,0 +1,94 @@
+/* ELT Suite windows: one look for every pop-out window, whichever part of the suite opens it.
+   A window is paper on a soft, blurred scrim, with 20px corners, a hairline and one shadow. Its header
+   has the app's icon, a small kicker, the title and square window buttons; its footer keeps the
+   actions at the bottom right. `.dialog` (ui-polish.css) is the reference; the selectors below bring
+   the windows that grew their own styles into line. html:root beats the stylesheets that load later
+   with their pages. New windows: use `.scrim > .dialog` and <WinHead> (components/Window.tsx). */
+
+/* 1. The window itself */
+html:root :is(dialog.speech-dialog, dialog.ms-dialog, dialog.dx-dialog, dialog.ps-dialog, dialog.aid-dialog, dialog.coach-journal-review, .rh-dialog, .rll-invite-dialog, .rll-dialog, .dz-figure-dialog) {
+  background: var(--paper); color: var(--ink); border: 0; border-radius: 20px;
+  box-shadow: 0 0 0 1px var(--hair), 0 2px 6px rgba(38, 36, 32, .06), 0 28px 64px -12px rgba(38, 36, 32, .34);
+  font-family: var(--sans);
+}
+
+/* 2. What's behind it */
+html:root :is(.rh-overlay, .cd-overlay, .rll-dialog-backdrop, .rll-invite-scrim, .hq-scrim, .sg-scrim, .dz-figure-modal, .rhe-preview-overlay) {
+  background: rgba(38, 36, 32, .34); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
+}
+html:root :is(dialog.speech-dialog, dialog.ms-dialog, dialog.dx-dialog, dialog.ps-dialog, dialog.aid-dialog, dialog.coach-journal-review)::backdrop {
+  background: rgba(38, 36, 32, .34); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
+}
+
+/* 3. The header */
+.win-head { display: flex; align-items: flex-start; gap: 14px; min-width: 0; }
+.win-icon {
+  flex: none; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; color: #fff;
+  background: linear-gradient(150deg, color-mix(in srgb, var(--app, var(--accent)) 82%, #fff), var(--app, var(--accent)));
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .18), 0 2px 6px -2px color-mix(in srgb, var(--app, var(--accent)) 60%, transparent);
+}
+.win-titles { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; padding-top: 1px; }
+.win-kicker { font: 800 10.5px/1.25 var(--sans); letter-spacing: .14em; text-transform: uppercase; color: color-mix(in srgb, var(--app, var(--accent-text)) 72%, var(--ink)); }
+html:root .win-head h2 { margin: 0; font: 600 21px/1.25 var(--serif); letter-spacing: -.01em; color: var(--ink); text-wrap: balance; }
+.win-sub { font: 14px/1.5 var(--sans); color: var(--muted); max-width: 64ch; }
+.win-acts { flex: none; display: flex; align-items: center; gap: 6px; margin-left: auto; }
+
+/* The same headers, in the windows that have their own markup */
+html:root :is(.speech-head, .song-header, .rh-dialog-head, .dx-dialog-head, .aid-head, .rll-invite-head) h2 { font: 600 21px/1.25 var(--serif); letter-spacing: -.01em; color: var(--ink); margin: 2px 0 0; }
+html:root :is(.speech-head, .song-header) p:not(.song-eyebrow) { font: 14px/1.5 var(--sans); color: var(--muted); margin: 4px 0 0; }
+html:root :is(.speech-eyebrow, .song-eyebrow, .rll-invite-kicker) { font: 800 10.5px/1.25 var(--sans); letter-spacing: .14em; text-transform: uppercase; color: var(--accent-text); margin: 0; }
+html:root .recording-transcript .speech-eyebrow { color: inherit; }
+html:root :is(.speech-head-icon, .song-heading-icon) { width: 42px; height: 42px; border-radius: 12px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--hair); }
+
+/* 4. Window buttons: Close, Minimise, Pop out. Square, quiet, the same everywhere. */
+html:root :is(.win-x, .win-btn, .speech-x, .song-close, .rll-invite-close, .speech-window-actions .btn, .song-header .ai-minimise) {
+  width: 36px; height: 36px; min-width: 36px; min-height: 36px; padding: 0; display: grid; place-items: center;
+  border: 1px solid var(--hair); border-radius: 10px; background: var(--paper); color: var(--muted); cursor: pointer; box-shadow: none;
+}
+html:root :is(.win-x, .win-btn, .speech-x, .song-close, .rll-invite-close, .speech-window-actions .btn, .song-header .ai-minimise):hover:not(:disabled) { background: var(--surface); color: var(--ink); border-color: var(--hair-strong); }
+html:root :is(.win-x, .win-btn, .speech-x, .song-close, .rll-invite-close):focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
+
+/* 5. The footer: actions bottom right, one height */
+html:root :is(.speech-footer, .song-footer, .rh-dialog-foot, .ps-foot, .aid-foot, .rll-invite-foot) { background: var(--paper); border-top: 1px solid var(--hair); }
+html:root :is(.speech-footer, .song-footer, .rh-dialog-foot, .ps-foot, .aid-foot, .rll-invite-foot, .rh-dialog-actions) .btn { height: var(--control-h); min-height: var(--control-h); padding: 0 18px; border-radius: 11px; }
+html:root :is(.speech-dialog, .rh-dialog, .dx-dialog, .ps-dialog, .aid-dialog, .rll-invite-dialog) .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+/* 6. Make a task from this part (PDF) */
+html:root .dialog.rtt-dialog { width: min(880px, 100%); gap: 20px; }
+.rtt-body { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(280px, 1fr); gap: 24px; align-items: start; }
+.rtt-pic { margin: 0; display: grid; place-items: center; min-height: 200px; padding: 14px; border-radius: 14px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--hair); }
+.rtt-pic img { display: block; max-width: 100%; max-height: 52vh; object-fit: contain; background: #fff; border-radius: 4px; box-shadow: 0 6px 18px -10px rgba(0, 0, 0, .4); }
+.rtt-form { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.rtt-check { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border-radius: 12px; background: var(--surface); font: 13.5px/1.45 var(--sans); cursor: pointer; }
+.rtt-check input { margin-top: 2px; flex: none; }
+.rtt-check small { display: block; margin-top: 2px; color: var(--muted); font-size: 12.5px; }
+.rtt-done { margin: 0; font: 15px/1.55 var(--serif); }
+@media (max-width: 700px) { .rtt-body { grid-template-columns: 1fr; } }
+
+/* Actions at the foot of a .dialog: bottom right, a little apart, one height. */
+html:root .dialog > .dialog-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+html:root .dialog > .dialog-actions .btn { height: var(--control-h); min-height: var(--control-h); padding: 0 18px; border-radius: 11px; }
+html:root .dialog > .dialog-actions .btn.primary { min-width: 104px; }
+
+/* Recording editor: the Record and Create with AI menus sit in the toolbar like its other buttons,
+   with a small arrow under the label to say they open a menu. */
+.sx-act.sx-menu-btn { position: relative; }
+.sx-act.sx-menu-btn .sx-chev { position: absolute; right: 4px; top: 12px; color: var(--studio-dim, #a6a19b); }
+.sx-act.sx-menu-btn[aria-expanded='true'], .sx-act.sx-menu-btn:focus-visible { background: #2a2825; }
+.sx-act.sx-menu-btn.on { color: #ff6b5e; }
+.sx-act.sx-menu-btn.on span { color: #ffb3ab; }
+
+/* Collab: saving never moves the page. While it saves, a small note waits a moment and then shows in
+   the corner; if saving fails it stays there with Retry. */
+html:root .cd-save-status { position: fixed; right: 20px; bottom: calc(20px + var(--suite-dock-space, 0px)); z-index: 90; display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; background: var(--paper); color: var(--muted); box-shadow: 0 0 0 1px var(--hair), 0 10px 26px -14px rgba(38, 36, 32, .45); font: 600 12.5px var(--sans); }
+html:root .cd-save-status:not(.error) { opacity: 0; pointer-events: none; animation: cd-save-in .2s ease 1.5s forwards; }
+html:root .cd-save-status:not(.error)::before { content: ''; width: 12px; height: 12px; flex: none; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--accent) 25%, transparent); border-top-color: var(--accent); animation: cd-save-spin .8s linear infinite; }
+html:root .cd-save-status.error { color: var(--wrong); background: color-mix(in srgb, var(--wrong) 7%, var(--paper)); }
+@keyframes cd-save-in { to { opacity: 1; } }
+@keyframes cd-save-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { html:root .cd-save-status:not(.error)::before { animation: none; } }
+
+/* The SuiteScript mark (components/SuiteScriptMark.tsx). */
+.ss-mark { display: inline-flex; align-items: center; gap: 9px; flex: none; }
+.ss-mark svg { display: block; flex: none; filter: drop-shadow(0 2px 5px rgba(21, 27, 43, .22)); }
+.ss-mark-name { font: 500 19px/1 var(--serif); letter-spacing: -.01em; color: var(--ink); }

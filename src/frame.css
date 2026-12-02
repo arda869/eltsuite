@@ -1,0 +1,18 @@
+/* The page never scrolls as a whole (Tuesday wishes). The top bar stays where it is and the content
+   under it scrolls. Apps with their own fixed frame (lessons, Designer, Studio, slides) already work
+   like this; this does the same for every other page in the suite. The public site keeps a normal page. */
+html:has(body .shell, body .dp), html:has(body .shell, body .dp) body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+.shell:not(.wide) {
+  box-sizing: border-box; height: calc(100dvh - var(--proxy-h, 0px) - var(--suite-dock-space, 0px)); min-height: 0 !important;
+  overflow-x: clip; overflow-y: auto; overscroll-behavior: contain; padding-top: 0;
+}
+.shell:not(.wide) > .class-hero, .shell:not(.wide) > .tabs { flex-shrink: 0; }
+.shell:not(.wide) > .topbar { top: 0; margin-top: 0; }
+.dp:not(.k-design, .k-slide, .k-flash) {
+  box-sizing: border-box; height: calc(100dvh - var(--proxy-h, 0px) - var(--suite-dock-space, 0px)); min-height: 0 !important;
+  overflow-x: clip; overflow-y: auto; overscroll-behavior: contain;
+}
+@media print {
+  html:has(body .shell, body .dp), html:has(body .shell, body .dp) body { height: auto; overflow: visible; }
+  .shell:not(.wide), .dp { height: auto !important; overflow: visible !important; }
+}

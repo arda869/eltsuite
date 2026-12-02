@@ -1,7 +1,10 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import { NSelect } from '../components/Select';
+import { DominoTable } from './Dominoes';
+import { Die3D, FreeBoard, Pawns } from './BoardPieces';
+import { GuessChart } from './GuessChart';
 import { useImageSrc } from '../editor/PackNode';
-import { ACTIVITY_LABELS, boardArt, boardLayout, boardStyleOf, dominoTiles, plainText, type ActivityConfig, type ActivityPicture, type ActivityItem, type Participant } from './model';
+import { ACTIVITY_LABELS, BOARD_RULE, FREE_BOARDS, boardArt, boardLayout, boardMoverOf, boardStyleOf, dominoTiles, plainText, type ActivityConfig, type ActivityPicture, type ActivityItem, type Participant } from './model';
 import { currentPerson, learnerCallVisibility, nextRoller, opinionsShown, surveyCounts, type ActivityAction, type ActivityState } from './state';
 
 export type ActivityStageProps = {
@@ -82,17 +85,27 @@ export function SimpleTimer({ config: c, teacher }: { config: ActivityConfig; te
   </div>;
 }
 
+// A coin like a real one: a head in profile on one side, a large 1 on the other, both inside a beaded rim.
+export function CoinFace({ face }: { face: 'heads' | 'tails' }) {
+  return <svg className="ca-coin-face" viewBox="0 0 64 64" aria-hidden="true">
+    <circle cx="32" cy="32" r="27.5" fill="none" stroke="currentColor" strokeOpacity=".55" strokeWidth="1.4" strokeDasharray="0.1 3.6" strokeLinecap="round" />
+    {face === 'heads'
+      ? <g fill="currentColor" transform="translate(32 33) scale(1.2) translate(-32 -33)"><path d="M27.6 48.5c.6-2.6.2-4.6-1.2-6.4-1.9.2-3.7-.3-4.5-1.6-.6-1 .1-1.9-.3-2.7-.6-.4-1.6-.6-1.4-1.5.2-.8 1.3-1.2 1.2-2-.9-.6-2.4-1-2.1-2.2.5-1.6 2.6-2.6 3.1-4.6.7-5.6 4.5-9.4 10.4-9.7 6.8-.3 11.4 4.4 11.4 10.6 0 3.8-1.6 6.6-4 8.6l.9 4.2c1.4 1.4 3.4 2.4 5.6 2.9v4.4z" /><path d="M31 18.8c2.6-1.4 6.8-1.2 9.4 1.4M33.3 23.2c2.3-1 5-.5 6.9 1.2M35.3 27.9c1.6-.4 3.2 0 4.4 1" fill="none" stroke="var(--coin-hi, #f6e7b4)" strokeWidth="1.3" strokeLinecap="round" /></g>
+      : <g><g transform="translate(32 32)" fill="currentColor" fillOpacity=".6">{[-150, -128, -106, -84, -62, 150, 128, 106, 84, 62].map(a => <ellipse key={a} cx="0" cy="-19.5" rx="3.3" ry="1.45" transform={`rotate(${a}) rotate(${a < 0 ? 20 : -20} 0 -19.5)`} />)}</g><text x="32" y="44" textAnchor="middle" fill="currentColor" style={{ font: '800 32px/1 var(--serif)' }}>1</text></g>}
+  </svg>;
+}
+
 export function ActivityStage({ config: c, state: s, selfId, teacher = false, send, busy = false, error, renderItem, classId = '' }: ActivityStageProps) {
   const [now, setNow] = useState(Date.now());
   const [reason, setReason] = useState(s.opinions[selfId]?.reason ?? '');
   const [position, setPosition] = useState(s.opinions[selfId]?.value ?? 50);
   const [dropped, setDropped] = useState(false);
-  const [pickedTile, setPickedTile] = useState('');
   // Ordering (strips, dominoes, ranking): the order changes here straight away, and every move glides.
   const [localOrder, setLocalOrder] = useState<string[] | null>(null);
   const order = localOrder ?? s.order;
   useEffect(() => setLocalOrder(null), [s.order.join('|')]); // eslint-disable-line react-hooks/exhaustive-deps
   const flipBox = useRef<HTMLElement>(null);
+  const boardStage = useRef<HTMLDivElement>(null);
   const lastRects = useRef(new Map<string, DOMRect>());
   useLayoutEffect(() => {
     const els = [...(flipBox.current?.querySelectorAll<HTMLElement>('[data-flip]') ?? [])];
@@ -128,13 +141,15 @@ export function ActivityStage({ config: c, state: s, selfId, teacher = false, se
       const next=Object.fromEntries(Object.entries(target).map(([id,end])=>{const start=displayedPositions.current[id]??0;return [id,start===end?end:start+Math.sign(end-start)];}));
       displayedPositions.current=next;setPositions(next);
       if (Object.entries(target).every(([id,end])=>next[id]===end)) window.clearInterval(tick);
-    },90);
+    },260);
     return ()=>window.clearInterval(tick);
   }, [c.kind,s.positions,s.phase]);
+  // Each roll or flip tumbles, even when it lands on the same face as the last one.
+  const rollKey = s.die === null ? '' : String(s.lastRollSeq ?? `${s.die}:${s.coin ?? ''}:${JSON.stringify(s.positions)}`);
   useEffect(()=>{
-    if(c.kind!=='board'||s.die===null||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
-    setRolling(true);const spin=window.setInterval(()=>setTumble(1+Math.floor(Math.random()*6)),85);const timer=window.setTimeout(()=>{window.clearInterval(spin);setRolling(false);},900);return ()=>{window.clearInterval(spin);window.clearTimeout(timer);};
-  },[c.kind,s.die]);
+    if(c.kind!=='board'||!rollKey||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+    setRolling(true);const spin=window.setInterval(()=>setTumble(t=>boardMoverOf(c.settings.mover)==='coin'?t+1:1+Math.floor(Math.random()*6)),85);const timer=window.setTimeout(()=>{window.clearInterval(spin);setRolling(false);},900);return ()=>{window.clearInterval(spin);window.clearTimeout(timer);};
+  },[c.kind,rollKey,c.settings.mover]);
   const active = currentPerson(s), myTurn = teacher || active?.id === selfId;
   const running = s.phase === 'running', canAct = running && !busy;
   const remaining = s.endsAt === null ? null : Math.max(0, Math.ceil((s.endsAt - now) / 1000));
@@ -164,10 +179,26 @@ export function ActivityStage({ config: c, state: s, selfId, teacher = false, se
       const square = c.items[s.positions[active?.id ?? ''] ?? 0];
       const roller = nextRoller(c, s), canRoll = (teacher || roller === selfId) && running && !busy && !rolling;
       const roll = () => { if (canRoll) send({ type: 'roll', die: 0 }); };
+      const coinGame = boardMoverOf(c.settings.mover) === 'coin';
+      const verb = coinGame ? 'Flip' : 'Roll';
+      // With a coin, the coin is the button: it spins, then lands on heads or tails.
+      const face = rolling ? (tumble % 2 ? 'heads' : 'tails') : s.coin ?? 'heads';
+      const coin = <button type="button" className={`ca-coin ${rolling ? 'rolling' : ''} ${canRoll ? 'ready' : ''}`} data-face={face} disabled={!canRoll} onClick={roll} aria-label={s.die === null || !s.coin ? (canRoll ? 'Flip the coin' : 'Coin') : `Coin: ${s.coin === 'tails' ? '1' : 'the head'}`}><CoinFace face={face} /></button>;
+      const rule = <p className="ca-move-rule"><span className="ca-move-ic" aria-hidden="true">{coinGame ? <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="12" cy="12" r="8.5" /><circle cx="12" cy="12" r="5" /></svg> : <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><rect x="4" y="4" width="16" height="16" rx="3.5" /><path d="M8.6 8.6h.01M12 12h.01M15.4 15.4h.01" strokeWidth="3.2" /></svg>}</span>{BOARD_RULE[coinGame ? 'coin' : 'die']}</p>;
+      const result = s.die !== null && !rolling ? <p className="ca-move-result" role="status">{coinGame ? (s.coin === 'tails' ? 'Tails: move 2 squares.' : 'Heads: move 1 square.') : `You rolled ${s.die}: move ${s.die} ${s.die === 1 ? 'square' : 'squares'}.`}</p> : null;
       // The die is the button: click it (or the button beside it) to roll. It tumbles, then lands.
-      const die = <button type="button" className={`ca-die ${rolling ? 'rolling' : ''} ${canRoll ? 'ready' : ''}`} data-face={rolling ? tumble : s.die ?? 1} disabled={!canRoll} onClick={roll} aria-label={s.die === null ? (canRoll ? 'Roll the die' : 'Die') : `Die: ${s.die}`}>{Array.from({length:9},(_,n)=><i key={n}/>)}</button>;
-      inner = <><div className="ca-board-wrap"><div className="ca-board-stage" style={vars({ '--cols': cols, '--rows': rows })}><div className={`ca-board ca-board-${style}`} style={vars({ '--cols': cols, '--rows': rows })}>{style === 'spiral' && art && <div className="ca-board-art" dangerouslySetInnerHTML={{ __html: art }} />}{c.items.map((item, n) => <div key={item.id} className={`ca-sq ${item.special ?? ''} ${Object.values(positions).includes(n) ? 'here' : ''}`} style={layout(n)}><span className="ca-sq-n">{n + 1}</span><Picture item={item} /><span className="ca-sq-text">{item.special === 'start' ? 'Start' : item.special === 'finish' ? 'Finish' : item.title}</span><span className="ca-pins">{s.people.filter(p => positions[p.id] === n).map(p => <span key={p.id} className="ca-pinname" title={p.name}><span className="ca-pin" style={vars({ '--c': colour(s.people.indexOf(p)) })}><span>{initials(p.name)}</span></span><span className="sr-only">{p.name}</span></span>)}</span></div>)}{style === 'ladders' && art && <div className="ca-board-art" dangerouslySetInnerHTML={{ __html: art }} />}</div></div>
-        <aside className="ca-board-side"><div className="ca-dice-row">{die}{canRoll ? <button type="button" className="btn primary ca-roll" onClick={roll}>Roll</button> : null}</div>{s.die !== null && square && !rolling && <div className="ca-prompt ca-paper"><span className="eyebrow">Square {(s.positions[active?.id ?? ''] ?? 0) + 1}</span><div className="ca-prompt-text">{body(square)}</div></div>}{!myTurn && running && (roller === selfId ? <p className="ca-next-roll" role="status">You roll next. Listen to {active?.name.split(/\s+/)[0] ?? 'your partner'} first, then roll the die.</p> : <Wait title={`${active?.name ?? 'Your partner'} is playing`}>Watch their token, then listen to their answer.</Wait>)}<div className="ca-players">{s.people.map((p, n) => <span key={p.id} className={`ca-player ${active?.id === p.id ? 'now' : ''}`} style={vars({ '--c': colour(n) })}><span className="ca-pin"><span>{initials(p.name)}</span></span>{p.name.split(/\s+/)[0]}<small>{(positions[p.id] ?? 0) + 1}</small></span>)}</div></aside></div></>;
+      const die = coinGame ? coin : <Die3D face={s.die ?? 1} rollKey={rollKey} disabled={!canRoll} onRoll={roll} label={s.die === null ? (canRoll ? 'Roll the die' : 'Die') : `Die: ${s.die}`} />;
+      // Every square, on a grid board or a free one. The pawns stand above them on their own layer.
+      const landedAt = s.die !== null && !rolling && active ? s.positions[active.id] ?? -1 : -1;
+      const squareBody = (item: ActivityItem, n: number) => <><span className="ca-sq-n">{n + 1}</span><Picture item={item} /><span className="ca-sq-text">{item.special === 'start' ? 'Start' : item.special === 'finish' ? 'Finish' : item.title}</span></>;
+      const free = FREE_BOARDS.includes(style);
+      inner = <><div className="ca-board-wrap"><div className="ca-board-stage" ref={boardStage} style={vars({ '--cols': cols, '--rows': rows })}>
+        {free
+          ? <FreeBoard style={style} count={c.items.length} centre={c.settings.boardCentre} renderSquare={(n) => { const item = c.items[n]; return item ? <div data-sq={n} className={`ca-sq ${item.special ?? ''} ${n === landedAt ? 'landed' : ''}`}>{squareBody(item, n)}</div> : null; }} />
+          : <div className={`ca-board ca-board-${style}`} style={vars({ '--cols': cols, '--rows': rows })}>{style === 'spiral' && art && <div className="ca-board-art" dangerouslySetInnerHTML={{ __html: art }} />}{c.items.map((item, n) => <div key={item.id} data-sq={n} className={`ca-sq ${item.special ?? ''} ${n === landedAt ? 'landed' : ''}`} style={layout(n)}>{squareBody(item, n)}</div>)}{style === 'ladders' && art && <div className="ca-board-art" dangerouslySetInnerHTML={{ __html: art }} />}</div>}
+        <Pawns key={`${style}:${c.items.length}`} stage={boardStage} people={s.people} positions={positions} colourOf={colour} initialsOf={initials} activeId={active?.id} />
+      </div>
+        <aside className="ca-board-side">{rule}<div className="ca-dice-row">{die}{canRoll ? <button type="button" className="btn primary ca-roll" onClick={roll}>{verb}</button> : result}</div>{s.die !== null && square && !rolling && <div className="ca-prompt ca-paper"><span className="eyebrow">Square {(s.positions[active?.id ?? ''] ?? 0) + 1}</span><div className="ca-prompt-text">{body(square)}</div></div>}{!myTurn && running && (roller === selfId ? <p className="ca-next-roll" role="status">You roll next. Listen to {active?.name.split(/\s+/)[0] ?? 'your partner'} first, then {coinGame ? 'flip the coin' : 'roll the die'}.</p> : <Wait title={`${active?.name ?? 'Your partner'} is playing`}>Watch their token, then listen to their answer.</Wait>)}<div className="ca-players">{s.people.map((p, n) => <span key={p.id} className={`ca-player ${active?.id === p.id ? 'now' : ''}`} style={vars({ '--c': colour(n) })}><span className="ca-pin"><span>{initials(p.name)}</span></span>{p.name.split(/\s+/)[0]}<small>{(positions[p.id] ?? 0) + 1}</small></span>)}</div></aside></div></>;
       break;
     }
     case 'bingo': {
@@ -189,22 +220,25 @@ export function ActivityStage({ config: c, state: s, selfId, teacher = false, se
       })}</ol><button type="button" className="btn primary ca-go" disabled={!canAct} onClick={() => send({ type: 'check' })}>Check the order</button>{s.checked && <p role="status">{s.correct ? 'The order is correct.' : 'Not quite. Move the strips and try again.'}</p>}</>;
       break;
     case 'dominoes':
-      if (c.settings.dominoPlay === 'hands' && s.line && s.hands) {
-        // Taking turns: the line on the table, then your own tiles. Drag a tile to an end of the line,
-        // or choose it and then an end. Tiles stand up when the screen is narrow.
+      if ((c.settings.dominoPlay === 'hands' || c.settings.dominoPlay === 'team' || c.settings.dominoPlay === 'solo') && s.line && s.hands) {
+        // Taking turns, as a team or on your own: the line on the table, then your own tiles in a tray.
+        const play = c.settings.dominoPlay;
         const tileOf = (id: string) => { const item = itemById(id); if (!item) return null; const t = item.dominoRight ? { left: item.title, leftPicture: item.picture, right: item.dominoRight.text, rightPicture: item.dominoRight.picture } : dominoTiles(c.items).find((x) => x.id === id); return t ? { item, t } : null; };
-        const face = (id: string) => { const x = tileOf(id); return x ? <><span><Picture item={{ ...x.item, picture: x.t.leftPicture }} />{x.t.left}</span><span><Picture item={{ ...x.item, picture: x.t.rightPicture }} />{x.t.right}</span></> : null; };
-        const mine = teacher ? (s.hands[active?.id ?? ''] ?? []) : (s.hands[selfId] ?? []);
-        const myGo = canAct && myTurn;
-        const place = (end: 'start' | 'end', id = pickedTile) => { if (!id) return; setPickedTile(''); send({ type: 'place', tileId: id, end }); };
-        const endZone = (end: 'start' | 'end') => <button type="button" className={`ca-dz-end ${pickedTile ? 'ready' : ''}`} disabled={!myGo || !pickedTile} aria-label={end === 'start' ? 'Put the tile at the start of the line' : 'Put the tile at the end of the line'} onDragOver={(e) => { if (myGo) e.preventDefault(); }} onDrop={(e) => { e.preventDefault(); place(end, e.dataTransfer.getData('text/plain')); }} onClick={() => place(end)}>{end === 'start' ? '◀' : '▶'}</button>;
-        inner = <div className="ca-dz">
-          <div className="ca-dz-line" aria-label="The line of tiles">{endZone('start')}{s.line.map((id) => <div key={id} data-flip={id} className="ca-domino ca-dz-tile">{face(id)}</div>)}{endZone('end')}</div>
-          <div className="ca-dz-hand-head"><b>{teacher ? `${active?.name ?? 'Learner'}’s tiles` : 'Your tiles'}</b><span className="hint">{mine.length} left{myGo ? ' · your turn' : ''}</span>{myGo && <button type="button" className="btn small-btn" onClick={() => send({ type: 'pass' })}>No tile fits · pass</button>}</div>
-          <div className="ca-dz-hand">{mine.map((id) => <button key={id} type="button" data-flip={id} className={`ca-domino ca-dz-tile ${pickedTile === id ? 'picked' : ''}`} draggable={myGo} disabled={!myGo} onDragStart={(e) => e.dataTransfer.setData('text/plain', id)} onClick={() => setPickedTile(pickedTile === id ? '' : id)} aria-pressed={pickedTile === id}>{face(id)}</button>)}{!mine.length && <p className="hint">{s.finished?.includes(teacher ? active?.id ?? '' : selfId) ? 'All your tiles are down.' : 'No tiles.'}</p>}</div>
-          {teacher && <div className="ca-dz-others">{s.people.map((p, i) => <span key={p.id} className={`ca-dz-who ${active?.id === p.id ? 'now' : ''}`}><span className="avatar c" style={vars({ '--c': colour(i) })}>{initials(p.name)}</span>{p.name} · {s.hands![p.id]?.length ?? 0}</span>)}</div>}
-          {s.correct && <p role="status" className="ca-dz-done">The line is complete.</p>}
-        </div>;
+        const faceOf = (id: string) => { const x = tileOf(id); return x ? { a: <><Picture item={{ ...x.item, picture: x.t.leftPicture }} />{x.t.left}</>, b: <><Picture item={{ ...x.item, picture: x.t.rightPicture }} />{x.t.right}</>, label: `${x.t.left} | ${x.t.right}` } : null; };
+        const viewing = teacher ? (play === 'hands' ? active?.id ?? '' : respondent) : selfId;
+        const mine = s.hands[viewing] ?? [];
+        const line = play === 'solo' ? s.lines?.[viewing] ?? s.line : s.line;
+        const myGo = canAct && !teacher ? (play === 'hands' ? myTurn : true) : canAct && teacher && play === 'hands';
+        const left = mine.length;
+        const title = <b>{play === 'solo' ? (teacher ? `${s.people.find(p => p.id === viewing)?.name ?? 'Learner'}’s line` : 'Build the whole line') : play === 'team' ? 'Build the line together' : 'Take turns'}</b>;
+        const status = <span className="hint">{teacher && play !== 'hands' ? <label className="ca-setting">See<NSelect value={viewing} onChange={e => setInspected(e.target.value)}>{s.people.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</NSelect></label> : `${left} ${left === 1 ? 'tile' : 'tiles'} left${play === 'hands' && myGo ? ' · your turn' : play === 'team' ? ' · place yours whenever they fit' : ''}`}</span>;
+        inner = <>
+          <DominoTable line={line} hand={mine} faceOf={faceOf} canPlace={myGo} onPlace={(id, end) => send({ type: 'place', tileId: id, end })} error={error} title={title} status={status} />
+          {play === 'hands' && myGo && !teacher && <button type="button" className="btn small-btn" onClick={() => send({ type: 'pass' })}>No tile fits · pass</button>}
+          {(teacher || play === 'team') && <div className="dm-team">{s.people.map((p, i) => <span key={p.id} className={active?.id === p.id && play === 'hands' ? 'now' : ''}><span className="avatar c" style={vars({ '--c': colour(i) })}>{initials(p.name)}</span>{p.name} · {(s.hands![p.id]?.length ?? 0) === 0 ? 'done' : `${s.hands![p.id]?.length} left`}</span>)}</div>}
+          {s.correct && <p role="status" className="dm-done">{play === 'solo' ? 'Everyone has finished their line.' : 'The line is complete. Well done, everyone.'}</p>}
+          {play === 'solo' && !teacher && !mine.length && !s.correct && <p role="status" className="dm-done">Your line is complete.</p>}
+        </>;
         break;
       }
       inner = <><div className={c.kind === 'dominoes' ? 'ca-chain' : 'ca-strips'}>{order.map((id, n) => {
@@ -251,6 +285,9 @@ export function ActivityStage({ config: c, state: s, selfId, teacher = false, se
       break;
     case 'survey':
       inner = <div>{c.items.map(item => { const counts = surveyCounts(s, item.id); return <section key={item.id}><h4 className="ca-say">{body(item)}</h4>{!teacher && <div className="ca-opts">{item.options?.map(option => <button key={option} type="button" className={`ca-opt ca-radio ${s.answers[selfId]?.[item.id] === option ? 'on' : ''}`} role="radio" aria-checked={s.answers[selfId]?.[item.id] === option} disabled={!canAct} onClick={() => send({ type: 'answer', itemId: item.id, value: option })}><i aria-hidden="true" />{option}</button>)}</div>}{(teacher || s.answers[selfId]?.[item.id]) ? <div className="ca-bars">{item.options?.map(option => <div className="ca-bar" key={option}><span>{option}</span><span className="tq-bar"><span style={vars({ '--v': `${100 * (counts[option] ?? 0) / Math.max(1, s.people.length)}%` })} /></span><b>{counts[option] ?? 0}</b></div>)}</div> : <p className="hint">Choose your answer to see the class results.</p>}</section>; })}<p className="hint">Write two sentences about the most common answers.</p>{!teacher ? <label className="ca-setting">Your summary<textarea key={selfId} rows={3} defaultValue={s.summaries?.[selfId] ?? ''} disabled={!canAct} onBlur={e => send({type:'summary',text:e.target.value})} /></label> : <section aria-label="Learner summaries">{s.people.map(p => <p key={p.id}><b>{p.name}:</b> {s.summaries?.[p.id] || 'No summary yet'}</p>)}</section>}</div>;
+      break;
+    case 'guessChart':
+      inner = <GuessChart c={c} s={s} selfId={selfId} teacher={teacher} canAct={canAct} send={send} respondent={respondent} onInspect={setInspected} />;
       break;
     case 'findSomeone':
       inner = <>{teacher && <label className="ca-setting">View a learner’s grid<NSelect value={respondent} onChange={e => setInspected(e.target.value)}>{s.people.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</NSelect></label>}<div className={`ca-fsw ${c.settings.layout==='grid'?'ca-fsw-grid':''}`}>{c.items.map(item => <div key={item.id} className={`ca-fsw-row ${s.answers[respondent]?.[item.id] ? 'done' : ''}`}><span className="ca-fsw-q">{body(item)}{item.question && <small>{item.question}</small>}</span><button className="ca-fsw-name" type="button" disabled={!canAct || teacher} onClick={() => setChosenName(item.id)}>{s.people.find(p => p.id === s.answers[respondent]?.[item.id])?.name || 'Add a name'}</button>{c.settings.showFollowUp && <label className="ca-fsw-detail">{item.followUp || 'One extra detail'}<input aria-label={`Extra detail for ${item.title}`} key={respondent} maxLength={500} defaultValue={s.details[respondent]?.[item.id] ?? ''} disabled={teacher || !canAct || !s.answers[respondent]?.[item.id]} onBlur={e => send({ type: 'answer', itemId: item.id, value: s.answers[respondent][item.id], detail: e.target.value })} /></label>}</div>)}</div>{chosenName && <div className="ca-sheet" role="dialog" aria-label="Choose a classmate"><button type="button" className="btn" onClick={() => setChosenName(null)}>Close names</button><div className="ca-namegrid">{s.people.filter(p => p.id !== selfId).map(p => { const used = c.settings.nameOnce && Object.entries(s.answers[respondent] ?? {}).some(([id, value]) => id !== chosenName && value === p.id); return <button key={p.id} type="button" className={used ? 'used' : ''} disabled={!!used || busy} onClick={() => { send({ type: 'answer', itemId: chosenName, value: p.id }); setChosenName(null); }}>{p.name}{used && <span className="sr-only"> already used</span>}</button>; })}</div></div>}{teacher && <section className="ca-class-summary"><h4>Class summary</h4>{c.items.map((item,n) => { const ids = [...new Set(Object.values(s.answers).map(answers => answers[item.id]).filter(Boolean))]; return <p key={item.id}><b>{(item.title||item.picture?.alt||`Prompt ${n+1}`).replace(/[.?!]+$/,'')}</b> · {ids.length ? ids.map(id => s.people.find(p => p.id === id)?.name ?? 'Classmate').join(', ') : <span className="hint">No names yet</span>}</p>; })}</section>}</>;

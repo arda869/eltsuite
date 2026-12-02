@@ -13,6 +13,8 @@ export type HubResourceDraft = {
   aim?: string;
   level: string; minutes: number; interaction: string; prep: 'No prep' | 'Print' | 'Print and cut';
   mode: 'Face-to-face and online' | 'Face-to-face only' | 'Online only'; energy: 1 | 2 | 3;
+  /** How the resource looks on screen and on paper: Adult (the default), Exam Prep or Young learner. */
+  lessonStyle?: import('../lib/lessonStyle').LessonStyle;
   state: HubEditorState; revision: number; publishedRevision: number | null; publishedAt: number | null;
   sections: HubEditorSection[]; authorUid: string; updatedAt: number;
   sourceReview?: { fileName: string; importedAt: number; rightsConfirmed: boolean; warnings: string[] };
@@ -150,7 +152,7 @@ export async function publishResource(id: string, expectedRevision: number, uid:
       if (prior.exists() && (prior.data().collectionId !== draft.collectionId || (prior.data().resourceType ?? 'activity') !== (draft.resourceType ?? 'activity') || (draft.resourceType !== 'lesson' && String(prior.data().number).padStart(3, '0') !== draft.number.padStart(3, '0')))) throw new Error('A published resource’s type, collection and number cannot change. Create a new resource instead.');
     }
     const publishedAt = Date.now();
-    const edition: HubResourceEdition = { id: draft.id, resourceType: draft.resourceType ?? 'activity', collectionId: draft.collectionId, number: draft.number, title: draft.title, summary: draft.summary, focus: draft.focus, ...(draft.aim ? { aim: draft.aim } : {}), level: draft.level, minutes: draft.minutes, interaction: draft.interaction, prep: draft.prep, mode: draft.mode, energy: draft.energy, sections: withGeneratedAnswerKey(draft.sections), revision: draft.revision, edition: draft.revision, publishedAt, publishedBy: uid };
+    const edition: HubResourceEdition = { id: draft.id, resourceType: draft.resourceType ?? 'activity', collectionId: draft.collectionId, number: draft.number, title: draft.title, summary: draft.summary, focus: draft.focus, ...(draft.aim ? { aim: draft.aim } : {}), level: draft.level, minutes: draft.minutes, interaction: draft.interaction, prep: draft.prep, mode: draft.mode, energy: draft.energy, ...(draft.lessonStyle && draft.lessonStyle !== 'adult' ? { lessonStyle: draft.lessonStyle } : {}), sections: withGeneratedAnswerKey(draft.sections), revision: draft.revision, edition: draft.revision, publishedAt, publishedBy: uid };
     tx.set(publicRef(id), edition);
     if (claimRef) tx.set(claimRef, { resourceId: draft.id, collectionId: draft.collectionId, number: draft.number });
     tx.set(doc(publicRef(id), 'editions', String(draft.revision)), edition);
@@ -159,6 +161,21 @@ export async function publishResource(id: string, expectedRevision: number, uid:
   });
 }
 
+/** Takes a resource out of Resource Hub for good: the working draft, the version teachers see and its
+ * activity number. Earlier editions stay in their own records, and copies teachers already made in
+ * Classes are theirs and stay too. */
+export async function deleteResource(id: string): Promise<void> {
+  await runTransaction(db, async tx => {
+    const draft = await tx.get(draftRef(id));
+    const published = await tx.get(publicRef(id));
+    const source = (published.exists() ? published.data() : draft.exists() ? draft.data() : null) as Pick<HubResourceDraft, 'collectionId' | 'number' | 'resourceType'> | null;
+    const claimRef = source && (source.resourceType ?? 'activity') !== 'lesson' && source.number ? numberRef(source.collectionId, source.number) : null;
+    const claim = claimRef ? await tx.get(claimRef) : null;
+    if (claimRef && claim?.exists() && claim.data().resourceId === id) tx.delete(claimRef);
+    if (published.exists()) tx.delete(publicRef(id));
+    if (draft.exists()) tx.delete(draftRef(id));
+  });
+}
 export async function createCollectionDraft(uid: string, id: HubCollectionId, initial: Pick<HubCollectionDraft, 'title' | 'promise' | 'cover' | 'accent'>): Promise<HubCollectionDraft> {
   const draft: HubCollectionDraft = { id, ...initial, paperAccent: initial.accent, headerImage: '', visible: true, state: 'draft', revision: 1, publishedRevision: null, publishedAt: null, updatedAt: Date.now(), authorUid: uid };
   await setDoc(collectionDraftRef(id), draft);

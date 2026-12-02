@@ -1,10 +1,11 @@
+import { layoutSnake } from './snake';
 // Question pack 1: block questions that share one editor node ("pq", with a kind).
 // Each kind says how its editor data splits into what learners see plus an answer key,
 // how the two merge back for editing, how an answer is scored and how it is shown in the
 // live grid. Learners never receive the answers before checking.
 
-export type PackKind = 'fix' | 'categorise' | 'transform' | 'highlight' | 'sentences' | 'label' | 'odd' | 'gapped' | 'matching' | 'speaking' | 'dictation' | 'pairs' | 'crossword' | 'wordsearch';
-export const PACK_SCORED: PackKind[] = ['fix', 'categorise', 'transform', 'highlight', 'sentences', 'label', 'odd', 'gapped', 'matching', 'dictation', 'pairs', 'crossword', 'wordsearch'];
+export type PackKind = 'fix' | 'categorise' | 'transform' | 'highlight' | 'sentences' | 'label' | 'odd' | 'gapped' | 'matching' | 'speaking' | 'dictation' | 'pairs' | 'crossword' | 'wordsearch' | 'snake';
+export const PACK_SCORED: PackKind[] = ['fix', 'categorise', 'transform', 'highlight', 'sentences', 'label', 'odd', 'gapped', 'matching', 'dictation', 'pairs', 'crossword', 'wordsearch', 'snake'];
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Data = Record<string, any>;
@@ -76,6 +77,7 @@ export const PACK_LABELS: Record<PackKind, string> = {
   pairs: 'Minimal pairs',
   crossword: 'Crossword',
   wordsearch: 'Word search',
+  snake: 'Word snake',
 };
 
 export const newPackData = (t: PackKind): Data => {
@@ -107,6 +109,8 @@ export const newPackData = (t: PackKind): Data => {
     case 'crossword':
     case 'wordsearch':
       return { words: [{ word: '', clue: '' }, { word: '', clue: '' }, { word: '', clue: '' }], from: '' };
+    case 'snake':
+      return { words: [{ word: 'who', clue: '' }, { word: 'where', clue: '' }, { word: 'what', clue: '' }, { word: 'when', clue: '' }], decoys: '', from: '' };
   }
 };
 
@@ -357,6 +361,11 @@ export function splitPack(t: PackKind, d: Data, id: string): { pub: Data; key: D
       const { grid, size, placed } = layoutWordSearch(d.words ?? [], id);
       return { pub: { grid, size, clues: placed.map((p) => ({ clue: p.clue, len: p.word.length })) }, key: { placed: placed.map((p) => ({ row: p.row, col: p.col, dir: p.dir, word: p.word })) } };
     }
+    case 'snake': {
+      // Learners see the letters and how many words to find (and any clues), never where they are.
+      const { letters, placed } = layoutSnake(d.words ?? [], d.decoys ?? '', id);
+      return { pub: { letters, count: placed.length, clues: placed.some((p) => p.clue.trim()) ? placed.map((p) => ({ clue: p.clue, len: p.word.length })) : [] }, key: { placed: placed.map((p) => ({ start: p.start, word: p.word, clue: p.clue })), decoys: d.decoys ?? '' } };
+    }
   }
 }
 
@@ -407,6 +416,8 @@ export function mergePack(t: PackKind, p: Data, k: Data | undefined): Data {
       return { words: (p.clues ?? []).map((c: Data, i: number) => ({ word: k.words?.[i] ?? '', clue: c.clue })), from: '' };
     case 'wordsearch':
       return { words: (k.placed ?? []).map((pl: Data, i: number) => ({ word: pl.word, clue: p.clues?.[i]?.clue ?? '' })), from: '' };
+    case 'snake':
+      return { words: (k.placed ?? []).map((pl: Data) => ({ word: String(pl.word ?? '').toLowerCase(), clue: pl.clue ?? '' })), decoys: k.decoys ?? '', from: '' };
   }
 }
 
@@ -482,6 +493,12 @@ export function scorePack(e: PackKey, r: any): { got: number; max: number } {
       const pl: Data[] = k.placed ?? [];
       return { got: pl.filter((p) => found.has(`${p.row},${p.col},${p.dir}`)).length, max: pl.length };
     }
+    case 'snake': {
+      // r: rings as "start,length"; a ring scores when it is exactly round one of the words.
+      const rings = new Set<string>(Array.isArray(r) ? r.map(String) : []);
+      const pl: Data[] = k.placed ?? [];
+      return { got: pl.filter((p) => rings.has(`${p.start},${String(p.word).length}`)).length, max: pl.length };
+    }
   }
 }
 
@@ -491,7 +508,7 @@ export function packAnswered(t: PackKind, r: any) {
   if (t === 'odd') return typeof r.pick === 'number';
   if (t === 'transform' || t === 'dictation') return !!String(r).trim();
   if (t === 'crossword') return r && typeof r === 'object' && Object.values(r).some((v) => String(v ?? '').trim());
-  if (t === 'wordsearch') return Array.isArray(r) && r.length > 0;
+  if (t === 'wordsearch' || t === 'snake') return Array.isArray(r) && r.length > 0;
   return Array.isArray(r) && r.some((x) => x !== -1 && x !== null);
 }
 
@@ -517,6 +534,8 @@ export function packLabel(t: PackKind, p: Data, r: any): string {
       return `${Object.values(r ?? {}).filter((v) => String(v ?? '').trim()).length} letters`;
     case 'wordsearch':
       return `${Math.floor((r as string[]).length / 2)} marked`;
+    case 'snake':
+      return (r as string[]).map((x) => { const [a, n] = String(x).split(',').map(Number); return String(p.letters ?? '').slice(a, a + n); }).join(', ');
     default: {
       const a = arr(r);
       return `${a.filter((x) => x !== -1 && x !== null).length} placed`;
@@ -549,6 +568,8 @@ export function answerFromKey(e: PackKey): unknown {
     }
     case 'wordsearch':
       return (k.placed ?? []).map((p: Data) => `${p.row},${p.col},${p.dir},${p.word.length}`);
+    case 'snake':
+      return (k.placed ?? []).map((p: Data) => `${p.start},${String(p.word).length}`);
     default:
       return k.map;
   }
@@ -584,7 +605,8 @@ export function packAnswerText(e: PackKey, p: Data): string {
     case 'crossword':
       return (k.layout ?? k.words ?? []).map((w: Data | string, i: number) => `${p.clues?.[i]?.n ?? i + 1}${p.clues?.[i]?.dir === 'down' ? 'd' : 'a'} ${typeof w === 'string' ? w : w.word}`).join(' · ');
     case 'wordsearch':
-      return (k.placed ?? []).map((w: Data) => w.word).join(', ');
+    case 'snake':
+      return (k.placed ?? []).map((w: Data) => String(w.word).toLowerCase()).join(', ');
     default:
       return '';
   }

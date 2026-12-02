@@ -7,7 +7,7 @@ const { GoogleAuth } = require('google-auth-library');
 
 async function main() {
   const client = await new GoogleAuth({ scopes: ['https://www.googleapis.com/auth/cloud-platform'] }).getClient();
-  const names = ['lessonAssistant', 'buildLearningReport', 'prepareLessonMedia', 'recordingSpeech'];
+  const names = ['lessonAssistant', 'buildLearningReport', 'prepareLessonMedia', 'recordingSpeech', 'briefImage'];
 
   for (const name of names) {
     const { data } = await client.request({ url: `https://cloudfunctions.googleapis.com/v2/projects/lesson-lit/locations/us-central1/functions/${name}` });

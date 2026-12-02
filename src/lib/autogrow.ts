@@ -1,3 +1,4 @@
+import { pageScroller } from './pageScroll';
 // Every multi-line text box in the suite starts one line high and grows as the teacher or learner
 // adds lines, then shrinks again when lines go. A box with a max-height (a chat composer, say)
 // grows to that height and then scrolls.
@@ -17,7 +18,7 @@ function fit(el: HTMLTextAreaElement) {
   if (cs.display === 'none') return;
   const border = parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth);
   // Keep the page from jumping while we measure: hold the scroll position of the nearest scroller.
-  const scroller = document.scrollingElement;
+  const scroller = pageScroller(el);
   const top = scroller?.scrollTop ?? 0;
   el.style.height = 'auto';
   const want = el.scrollHeight + (cs.boxSizing === 'border-box' ? border : 0);

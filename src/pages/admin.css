@@ -17,7 +17,7 @@
 .hq-sr { position: absolute; left: 0; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* ------------------------------------------------------------------ side menu */
-.hq-side { position: sticky; top: 16px; display: flex; flex-direction: column; gap: 12px; max-height: calc(100vh - 32px); overflow-y: auto; scrollbar-width: thin; }
+.hq-side { position: sticky; top: 16px; display: flex; flex-direction: column; gap: 12px; max-height: calc(100vh - 32px); overflow-y: auto; }
 .hq-side-id { display: flex; align-items: center; gap: 12px; padding: 4px 4px 14px; border-bottom: 1px solid var(--hair); }
 .hq-side-id > span:last-child { display: flex; flex-direction: column; min-width: 0; }
 .hq-side-id b { font: 500 18px/1.2 var(--serif); overflow-wrap: anywhere; }

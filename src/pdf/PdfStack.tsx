@@ -6,16 +6,66 @@ import { useOcrWords, type OcrWord } from './ocr';
 // The pages of a PDF, one under the other at the same width, drawn when they come into view.
 // Anything placed on the pages goes in `children`, positioned in % of the whole stack.
 
-export const stackTotal = (pages: PageSize[]) => pages.reduce((n, p) => n + p.h / p.w, 0) || 1.414;
+// Two pages side by side (the "Two pages" view): pages go in pairs, each pair on one row as tall as
+// its taller page, with a small gap between the columns. Everything placed on the pages follows,
+// because it is all positioned through toStack and fromStack.
+let SPREAD = false;
+export const isPdfSpread = () => SPREAD;
+export function setPdfSpread(on: boolean) {
+  if (SPREAD === on) return;
+  SPREAD = on;
+  window.dispatchEvent(new CustomEvent('ll:pdf-spread'));
+}
+// Redraws whatever is positioned on the pages when the view changes.
+export function useSpread() {
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const f = () => tick((n) => n + 1);
+    window.addEventListener('ll:pdf-spread', f);
+    return () => window.removeEventListener('ll:pdf-spread', f);
+  }, []);
+  return SPREAD;
+}
+const GAP = 0.02, COL = (1 - GAP) / 2;
+const ratioOf = (p?: PageSize) => (p ? p.h / p.w : 1.414);
+function spreadRows(pages: PageSize[]) {
+  const rows: { top: number; h: number }[] = [];
+  let top = 0;
+  for (let i = 0; i < pages.length; i += 2) {
+    const h = Math.max(ratioOf(pages[i]), pages[i + 1] ? ratioOf(pages[i + 1]) : 0) * COL;
+    rows.push({ top, h });
+    top += h + (i + 2 < pages.length ? GAP : 0); // the same gap between rows as between columns
+  }
+  return { rows, total: top || 1.414 * COL };
+}
+
+export const stackTotal = (pages: PageSize[]) => (SPREAD ? spreadRows(pages).total : pages.reduce((n, p) => n + p.h / p.w, 0) || 1.414);
 // From a point on a page (fractions of its width and height) to % of the whole stack, and back.
+// pageLeft and pageW say where the page's column is (all of the width, when pages are one under another).
 export function toStack(pages: PageSize[], page: number, x: number, y: number) {
+  if (SPREAD) {
+    const { rows, total } = spreadRows(pages);
+    const row = rows[Math.floor(page / 2)] ?? { top: 0, h: 0 };
+    const left = (page % 2) * (COL + GAP);
+    const ph = ratioOf(pages[page]) * COL;
+    return { left: (left + x * COL) * 100, top: ((row.top + y * ph) / total) * 100, pageH: (ph / total) * 100, pageW: COL * 100, pageLeft: left * 100 };
+  }
   const tot = stackTotal(pages);
   let before = 0;
   for (let i = 0; i < Math.min(page, pages.length); i++) before += pages[i].h / pages[i].w;
   const ph = pages[page] ? pages[page].h / pages[page].w : 1.414;
-  return { left: x * 100, top: ((before + y * ph) / tot) * 100, pageH: (ph / tot) * 100 };
+  return { left: x * 100, top: ((before + y * ph) / tot) * 100, pageH: (ph / tot) * 100, pageW: 100, pageLeft: 0 };
 }
 export function fromStack(pages: PageSize[], fx: number, fy: number) {
+  if (SPREAD) {
+    const { rows, total } = spreadRows(pages);
+    const at = fy * total;
+    const k = Math.max(0, rows.findIndex((r, i) => at < r.top + r.h || i === rows.length - 1));
+    const col = fx > COL + GAP / 2 && pages[k * 2 + 1] ? 1 : 0;
+    const page = Math.min(pages.length - 1, k * 2 + col);
+    const ph = ratioOf(pages[page]) * COL;
+    return { page, x: Math.max(0, Math.min(1, (fx - col * (COL + GAP)) / COL)), y: Math.max(0, Math.min(1, (at - (rows[k]?.top ?? 0)) / ph)) };
+  }
   const tot = stackTotal(pages);
   let at = fy * tot;
   for (let i = 0; i < pages.length; i++) {
@@ -130,10 +180,11 @@ function Page({ pdf, n, size, words, src }: { pdf: PDFDocumentProxy; n: number; 
 
 export function PdfStack({ src, classId = '', pages, children, onDown, tool, first = 0, rev = 0 }: { src: string; classId?: string; pages: PageSize[]; children?: ReactNode; onDown?: (e: React.PointerEvent<HTMLDivElement>) => void; tool?: string; first?: number; rev?: number }) {
   const { pdf, error } = usePdf(src, classId, rev);
+  const spread = useSpread();
   // Keep the text layer for selection and annotation, without opening a dictionary on click.
   const words = !tool || tool === 'select';
   return (
-    <div className={'pdf-stack' + (tool ? ' tool-' + tool : '') + (words ? ' with-words' : '')} onPointerDown={onDown}>
+    <div className={'pdf-stack' + (tool ? ' tool-' + tool : '') + (words ? ' with-words' : '') + (spread ? ' spread' : '')} onPointerDown={onDown}>
       <div className="pdf-pages" contentEditable={false} suppressContentEditableWarning>
         {pages.map((p, i) => (pdf ? <Page key={i} pdf={pdf} n={i + first} size={p} words={words} src={src} /> : <span key={i} className="pdf-page pdf-wait" style={{ aspectRatio: `${p.w} / ${p.h}` }} />))}
         {error && <span className="pdf-err">{error}</span>}

@@ -19,16 +19,16 @@ const EDITOR_TO_IMPORT = {
   drawcard: 'drawcard', wheel: 'wheel', boxes: 'boxes', speaking: 'speaking', dialogue: 'dialogue', textbox: 'boxedText',
   info: 'boxedText', heading: 'heading', list: 'list', numbered: 'list', quote: 'quote', reveal: 'reveal', table: 'table',
   ipa: 'ipa', stress: 'stress', subst: 'subst', phonchart: 'phonchart', phoncard: 'phoncard', phonhow: 'phoncard',
-  dictcut: 'dictcut', linkcard: 'linkcard', image: 'picture',
+  dictcut: 'dictcut', linkcard: 'linkcard', image: 'picture', chart: 'chart', map: 'map', calendar: 'calendar', 'calendar-q': 'calendar', cuecards: 'cuecards', panels: 'panels', 'panels-bubbles': 'panels',
   'pq-fix': 'pq-fix', 'pq-categorise': 'pq-categorise', 'pq-transform': 'pq-transform', 'pq-highlight': 'pq-highlight',
   'pq-sentences': 'pq-sentences', 'pq-label': 'pq-label', 'pq-odd': 'pq-odd', 'pq-gapped': 'pq-gapped',
   'pq-matching': 'pq-matching', 'pq-speaking': 'pq-speaking', 'pq-dictation': 'pq-dictation', 'pq-pairs': 'pq-pairs',
-  'pq-crossword': 'pq-crossword', 'pq-wordsearch': 'pq-wordsearch',
+  'pq-crossword': 'pq-crossword', 'pq-wordsearch': 'pq-wordsearch', 'pq-snake': 'pq-snake',
   corpus: 'investigation', discourse: 'investigation', 'language-awareness': 'investigation', pragmatics: 'investigation',
   'learner-development': 'investigation', research: 'investigation',
   'tt-analysis': 'tt-analysis', 'tt-plan': 'tt-plan', 'tt-loop': 'tt-loop', 'tt-rehearsal': 'tt-rehearsal', 'tt-exam': 'tt-exam',
   'tt-reflection': 'tt-reflection',
-  ...Object.fromEntries(['board','bingo','dominoes','memory','strips','cue','survey','findSomeone','ranking','opinion','spot','taboo','speaking'].map(kind=>['communicative-'+kind,'ca-'+kind])),
+  ...Object.fromEntries(['board','bingo','dominoes','memory','strips','cue','survey','findSomeone','ranking','opinion','spot','taboo','speaking','guessChart'].map(kind=>['communicative-'+kind,'ca-'+kind])),
 };
 
 test('every editor element maps to an import kind that exists', () => {
@@ -37,7 +37,7 @@ test('every editor element maps to an import kind that exists', () => {
 });
 
 test('AI import and Create with AI convert every communicative kind into editable native cards', () => {
-  const kinds=['board','bingo','dominoes','memory','strips','cue','survey','findSomeone','ranking','opinion','spot','taboo','speaking'];
+  const kinds=['board','bingo','dominoes','memory','strips','cue','survey','findSomeone','ranking','opinion','spot','taboo','speaking','guessChart'];
   for(const kind of kinds){
     const element=newImportElement('ca-'+kind,'');
     element.data.instruction='';

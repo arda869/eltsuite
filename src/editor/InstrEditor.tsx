@@ -1,3 +1,4 @@
+import { keyLabel } from '../lib/keys';
 import { ActivityRefNode, insertActivityRef, REF_TOOL_FACE } from './ActivityRef';
 import { InlineMedia, newInlineMedia } from './MediaNode';
 import { EditorClassContext, useEditorClass } from './context';
@@ -40,7 +41,7 @@ const instructionNodes = (nodes: JSONContent[]): JSONContent[] => {
     : node);
 };
 
-export function InstrEditor({ doc, text, classId: givenClass, lessonId: givenLesson, onChange, placeholder = 'Instruction, for example: Complete the sentences.', suiteScriptEnabled = false, suiteScriptAudience = 'private', suiteScriptLearnerSeat = 0, suiteScriptPreviewAudience = 'learner' }: { doc?: JSONContent | null; text: string; classId?:string; lessonId?:string; onChange: (doc: JSONContent | null, text: string) => void; placeholder?: string; suiteScriptEnabled?: boolean; suiteScriptAudience?: 'private' | 'resourceHub'; suiteScriptLearnerSeat?: number; suiteScriptPreviewAudience?: 'learner' | 'teacher' }) {
+export function InstrEditor({ doc, text, classId: givenClass, lessonId: givenLesson, onChange, placeholder = 'Instruction, for example: Complete the sentences.', suiteScriptEnabled = false, suiteScriptAudience = 'private', suiteScriptLearnerSeat = 0, suiteScriptPreviewAudience = 'learner', onSuiteScriptTask }: { onSuiteScriptTask?: () => void; doc?: JSONContent | null; text: string; classId?:string; lessonId?:string; onChange: (doc: JSONContent | null, text: string) => void; placeholder?: string; suiteScriptEnabled?: boolean; suiteScriptAudience?: 'private' | 'resourceHub'; suiteScriptLearnerSeat?: number; suiteScriptPreviewAudience?: 'learner' | 'teacher' }) {
   const ctx=useEditorClass();
   const [sourceMode, setSourceMode] = useState(false);
   const teacherRef = useRef(false);
@@ -132,12 +133,13 @@ export function InstrEditor({ doc, text, classId: givenClass, lessonId: givenLes
     if (!suiteScriptEnabled || !teacherRef.current || !field) return;
     const saved = captureFieldSelection(field);
     openMenu(event, [
-      { label: 'Cut', disabled: !saved.text, onClick: () => void editFieldClipboard(field, 'cut', saved) },
-      { label: 'Copy', disabled: !saved.text, onClick: () => void editFieldClipboard(field, 'copy', saved) },
-      { label: 'Paste', onClick: () => { void navigator.clipboard.readText().then(value => { field.focus(); document.execCommand('insertText', false, value); }).catch(() => void tell('Use your normal Paste shortcut here.')); } },
-      { label: 'Select all', onClick: () => editor.chain().focus().selectAll().run() },
+      { label: 'Cut', icon: 'cut', hint: keyLabel('Mod+X'), disabled: !saved.text, onClick: () => void editFieldClipboard(field, 'cut', saved) },
+      { label: 'Copy', icon: 'copyall', hint: keyLabel('Mod+C'), disabled: !saved.text, onClick: () => void editFieldClipboard(field, 'copy', saved) },
+      { label: 'Paste', icon: 'paste', hint: keyLabel('Mod+V'), onClick: () => { void navigator.clipboard.readText().then(value => { field.focus(); document.execCommand('insertText', false, value); }).catch(() => void tell('Use your normal Paste shortcut here.')); } },
+      { label: 'Select all', icon: 'selectAll', hint: keyLabel('Mod+A'), onClick: () => editor.chain().focus().selectAll().run() },
       'sep',
-      { label: 'Edit as SuiteScript', onClick: () => { setDefOpen(false); setSourceMode(true); } },
+      ...(onSuiteScriptTask ? [{ label: 'Edit whole task as SuiteScript', icon: 'suiteScript', onClick: () => { setDefOpen(false); onSuiteScriptTask(); } }] : []),
+      { label: onSuiteScriptTask ? 'Edit this instruction as SuiteScript' : 'Edit as SuiteScript', icon: 'suiteScript', onClick: () => { setDefOpen(false); setSourceMode(true); } },
     ]);
   };
   return (
@@ -192,6 +194,7 @@ export function InstrEditor({ doc, text, classId: givenClass, lessonId: givenLes
         }}
         applyContent={(prepared) => { editor.commands.setContent({ type: 'doc', content: prepared }, true); }}
         onClose={() => { setSourceMode(false); window.requestAnimationFrame(() => editor.commands.focus()); }}
+        onWholeTask={onSuiteScriptTask ? () => { setSourceMode(false); onSuiteScriptTask(); } : undefined}
       />}
     </div></EditorClassContext.Provider>
   );

@@ -6,7 +6,7 @@ import { KIND_LABEL, rolesFor, moveToFolder, newDocInFolder, newFolder, removeFo
 import { DocIcon, SharePeople } from './DocPage';
 import { useDirectory } from '../lib/directory';
 import { exportLesson } from '../lib/textformat';
-import { openMenu } from '../components/ContextMenu';
+import { openMenu, type MenuItem } from '../components/ContextMenu';
 import { FileIcon, type FileKind } from '../components/FileIcon';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -232,10 +232,13 @@ export function ArchiveTasks({ uid }: { uid: string }) {
 // Documents, slides, flashcards and reading in the teacher's own files, and shared folders.
 // Each file opens in its own tab.
 function DocCard({ d, shared, folders }: { d: SharedDoc; shared: boolean; folders?: SharedFolder[] }) {
-  const menu = [
-    ...(!shared && folders?.length ? folders.filter((f) => f.id !== d.folder).map((f) => ({ label: `Move to ${f.name}`, onClick: () => void moveToFolder(d, f) })) : []),
-    ...(!shared && d.folder ? [{ label: 'Move out of the folder', onClick: () => void moveToFolder(d, null) }] : []),
-    ...(!shared ? [{ label: 'Delete', danger: true, onClick: () => void ask(`Delete “${d.title}” to the recycle bin? It can be restored for 30 days.`).then((ok) => void (ok && removeSharedDoc(d.id))) }] : []),
+  const menu: MenuItem[] = [
+    { label: 'Open in a new tab', icon: 'open', onClick: () => void window.open(`/doc/${d.id}`, '_blank', 'noopener') },
+    { label: 'Copy the link', icon: 'link', onClick: () => void navigator.clipboard?.writeText(`${location.origin}/doc/${d.id}`).catch(() => {}) },
+    'sep',
+    ...(!shared && folders?.length ? folders.filter((f) => f.id !== d.folder).map((f): MenuItem => ({ label: `Move to ${f.name}`, icon: 'move', onClick: () => void moveToFolder(d, f) })) : []),
+    ...(!shared && d.folder ? [{ label: 'Move out of the folder', icon: 'moveOut', onClick: () => void moveToFolder(d, null) } as MenuItem] : []),
+    ...(!shared ? ['sep' as MenuItem, { label: 'Delete', icon: 'trash', danger: true, onClick: () => void ask(`Delete “${d.title}” to the recycle bin? It can be restored for 30 days.`).then((ok) => void (ok && removeSharedDoc(d.id))) } as MenuItem] : []),
   ];
   return (
     <a href={`/doc/${d.id}`} target="_blank" rel="noopener" className={'al-doc fd-doc k-' + d.kind} onContextMenu={(e) => menu.length && openMenu(e, menu)}>

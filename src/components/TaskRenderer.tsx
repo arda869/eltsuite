@@ -16,6 +16,10 @@ import { InkSvg, MARK_COLORS } from '../pdf/PdfNodes';
 import type { PageSize } from '../pdf/pdfData';
 import { createPortal } from 'react-dom';
 import { TimelineFigure, type TlAttrs } from '../editor/Timeline';
+import { CueCardsView } from '../editor/CueCards';
+import { PanelFrame, PanelsGrid } from '../editor/PicturePanels';
+import { FigureBlock } from '../editor/FigureNodes';
+import { CalendarQuestion } from '../editor/CalendarNode';
 import { DiagramFrame, cellStyle, type DgAttrs, type DgKind } from '../editor/Diagram';
 import { LetterGap } from './LetterGap';
 import { PicFrame } from '../editor/Picture';
@@ -1299,6 +1303,42 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
         return null; // storyboards were removed
       case 'timeline':
         return <TimelineFigure key={key} a={node.attrs as TlAttrs} />;
+      case 'picturePanels':
+        return (
+          <div key={key} data-bk={key}>
+            <PanelsGrid attrs={node.attrs ?? {}}>
+              {(node.content ?? []).map((p, i) => (
+                <PanelFrame key={i} badge={String(p.attrs?.badge ?? '')} bubble={String(p.attrs?.bubble ?? '')} reply={!!p.attrs?.reply}>
+                  {(p.content ?? []).map((k, j) => render(k, `${key}-${i}-${j}`))}
+                </PanelFrame>
+              ))}
+            </PanelsGrid>
+          </div>
+        );
+      case 'cueCards':
+        return <CueCardsView key={key} attrs={node.attrs ?? {}} />;
+      case 'calendar': {
+        const id = node.attrs?.id as string;
+        const res = results?.[id];
+        const rev = revealed?.[id];
+        const asQuestion = (node.attrs?.mode ?? 'read') !== 'read';
+        return (
+          <CalendarQuestion
+            key={key + (asQuestion ? pf(id) : '')}
+            attrs={node.attrs ?? {}}
+            value={responses[id]}
+            onChange={asQuestion ? (v) => onChange?.(id, v as never) : undefined}
+            disabled={!asQuestion || lockedId(id)}
+            result={res?.kind === 'calendar' ? res : !inPen(id) && rev?.kind === 'calendar' ? rev : null}
+            hideAnswers={hideAnswers}
+            me={boardMe}
+            num={asQuestion ? num(id) : undefined}
+          />
+        );
+      }
+      case 'chart':
+      case 'map':
+        return <FigureBlock key={key} figure={node.attrs?.figure} caption={node.attrs?.caption} />;
       case 'diagram': {
         const a = node.attrs as DgAttrs;
         const cells = node.content ?? [];
@@ -1339,6 +1379,9 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
             listen={{ mode: (node.attrs?.listen ?? 'off') as 'off' | 'voice' | 'audio', say: node.attrs?.say, audioId: node.attrs?.audioId, classId }}
           />
         );
+      case 'mediaBrief':
+        // An asset the teacher has not made yet: learners see nothing in its place.
+        return null;
       case 'stress':
         return <StressedWord key={key} syllables={(node.attrs?.syllables as string[]) ?? []} stressed={Number(node.attrs?.stressed ?? 0)} style={(node.attrs?.style ?? 'box') as 'box' | 'bold' | 'big'} />;
       case 'plink':

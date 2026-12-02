@@ -1,28 +1,33 @@
-// Shared by the paged editor, print window and PDF capture.
-// A clean exam-paper look inspired by the references, without changing authored questions.
-export function examSheetCss() {
-  return `
-:root { --ink: #17202b; --muted: #4b5563; }
-.unit, .unit * { font-family: Arial, sans-serif !important; }
+import { EXAM_FACE, lessonFonts } from './lessonStyle';
+
+// Exam Prep on paper, shared by the paged editor, print window and PDF capture. Like an exam paper:
+// one column, a plain sans face (Exam Sans), black text, bold numbers, dotted answer lines, boxed notes
+// with a centred title, and the class colour kept for the exercise number, its rule and the page chip.
+// Each exercise heading says which questions it covers (“Questions 1–6”) and the instruction is in italics.
+export function examSheetCss(origin = '') {
+  return `${lessonFonts(origin)}
+:root { --ink: #111; --muted: #4a4a4a; }
+.unit, .unit * { font-family: ${EXAM_FACE} !important; }
 .page { color: var(--ink); }
-.section h2 { color: var(--accent-ink); letter-spacing: .12em; }
-.section h2::after { background: var(--accent); opacity: .42; }
-.ex-head { align-items: baseline; gap: 3mm; margin-bottom: 2.3mm; font-family: Arial, sans-serif; font-weight: 700; }
-.ex-n { min-width: 6mm; color: var(--accent-ink); font: 800 1.08em Arial, sans-serif; }
-.ex-text { font-style: normal; }
-.ex-body { padding-left: 9mm; }
-.ex-body :is(p, .li, .subex-b) { line-height: 1.48; }
-.qn { min-width: 4.2mm; color: var(--accent-ink); font: 800 1em Arial, sans-serif; }
-.ml, .subex-l, .subex-n, .sortcol-h { color: var(--accent-ink); font-weight: 800; }
-.blank { border-bottom: .8pt dotted var(--accent-ink); }
+.section h2 { color: var(--accent-ink); letter-spacing: .14em; }
+.section h2::after { background: var(--accent); opacity: .5; }
+.ex-head { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 3.2mm; row-gap: 1mm; margin-bottom: 2.6mm; padding-bottom: 1.4mm; border-bottom: .7pt solid var(--accent); }
+.ex-n { min-width: 0; color: var(--accent-ink); font-weight: 800 !important; font-size: 1.2em !important; letter-spacing: .02em; }
+.ex-qs { font-weight: 700; font-style: italic; font-size: 1.02em; }
+.ex-text { flex-basis: 100%; font-style: italic; font-weight: 400 !important; line-height: 1.5; }
+.ex-text b, .ex-text strong { font-style: normal; font-weight: 700; }
+.ex-body { padding-left: 0; }
+.ex-body :is(p, .li, .subex-b) { line-height: 1.6; }
+.qn { min-width: 4.2mm; color: var(--ink); font-weight: 700 !important; }
+.ml { color: var(--ink) !important; font-weight: 700 !important; }
+.subex-l, .subex-n, .sortcol-h { color: var(--accent-ink); font-weight: 800; }
+.blank { border-bottom: .8pt dotted #111 !important; }
 .opts { font-style: normal; }
-.callout, .sortcol, .dgw-c, .k-cline .dgw-c { background: var(--tint); border: .7pt solid var(--tint-line); border-radius: 0; }
-.callout { border-left: 2pt solid var(--accent); }
-.unit .ws-box .tbox.s-paper { background: var(--tint); border: .8pt solid var(--tint-line); border-left: 2pt solid var(--accent); border-radius: 0; box-shadow: none; clip-path: none; transform: none; color: var(--ink); }
+.callout, .sortcol, .dgw-c, .k-cline .dgw-c, .unit .ws-box .tbox:is(.s-info, .s-box, .s-email, .s-browser, .s-paper, .s-sticky) { background: #fff !important; border: .8pt solid #111 !important; border-radius: 0 !important; box-shadow: none !important; clip-path: none !important; transform: none !important; color: var(--ink); }
 .unit .ws-box .paper-wrap { filter: none; }
-.unit .tbox.s-sticky { background: var(--tint); border-left: 2pt solid var(--accent); box-shadow: none; }
-.callout .c-label, .dgw-t, .dgw-l { color: var(--accent-ink); }
-.wordbox span, .kw { border-color: var(--accent-ink); border-radius: 0; }
+.callout .c-label, .tbox-title { display: block; text-align: center; color: var(--ink) !important; font-weight: 700 !important; font-size: 1.12em; text-transform: none; letter-spacing: 0; }
+.dgw-t, .dgw-l { color: var(--ink); }
+.wordbox span, .kw { border-color: #111; border-radius: 0; }
 .markbox, .total > span:first-child { border-color: var(--accent-ink); }
 .mb-max, .total .mb-max { background: var(--accent-ink); }
 .pn { background: var(--accent-ink); border-radius: 0; }

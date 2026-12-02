@@ -34,6 +34,10 @@ import { RevealBox } from '../editor/Reveal';
 import { LinkCard } from '../editor/LinkCard';
 import { DialogueLine, DialogueNode } from '../editor/Dialogue';
 import { TimelineNode } from '../editor/Timeline';
+import { ChartNode, MapNode } from '../editor/FigureNodes';
+import { CalendarNode } from '../editor/CalendarNode';
+import { CueCardsNode } from '../editor/CueCards';
+import { PicturePanelNode, PicturePanelsNode } from '../editor/PicturePanels';
 import { DiagramCell, DiagramNode, DG_KINDS } from '../editor/Diagram';
 import { DictCut } from '../editor/DictCut';
 import { TTNode } from '../training/Training';
@@ -48,6 +52,7 @@ import { Reflect } from '../editor/Reflect';
 import { RemovedStoryboard } from '../editor/RemovedNode';
 import { imageToData } from '../lib/flash';
 import { EXTRA_NODES } from './docExtras';
+import { withPaperFace } from './paperFace';
 
 // Everything a shared document can hold: the lesson editor's text, language and teaching
 // elements, without learner tasks (gaps, choices and the other questions). Every editor that
@@ -103,7 +108,13 @@ export const DOC_NODES = [
   LinkCard,
   DialogueNode,
   DialogueLine,
-  TimelineNode,
+  withPaperFace(TimelineNode),
+  ChartNode,
+  MapNode,
+  withPaperFace(CalendarNode),
+  CueCardsNode,
+  PicturePanelsNode,
+  PicturePanelNode,
   DiagramNode,
   DiagramCell,
   DictCut,
@@ -113,16 +124,16 @@ export const DOC_NODES = [
   Mcq,
   Choice,
   DropGap,
-  WordBank,
-  Match,
-  Order,
-  Writing,
+  withPaperFace(WordBank),
+  withPaperFace(Match),
+  withPaperFace(Order),
+  withPaperFace(Writing),
   PackNode,
-  SurveyNode,
+  withPaperFace(SurveyNode),
   RemovedStoryboard,
   RandomPick,
   PickCard,
-  Reflect,
+  withPaperFace(Reflect),
 ];
 
 // Pictures in a document live in the document itself, made small enough to share live.
@@ -208,6 +219,12 @@ const DOC_ALL: (Cmd | null)[] = [
   from('dictcut', 'Language'),
   from('dialogue', 'Language'),
   from('timeline', 'Language'),
+  from('cuecards', 'Language'),
+  from('panels', 'Language'),
+  from('panels-bubbles', 'Language'),
+  from('chart', 'Media'),
+  from('map', 'Media'),
+  from('calendar', 'Media'),
   ...DG_KINDS.map((k) => from('dg-' + k, 'Language')),
   ...COMMANDS.filter((c) => c.group === 'Questions' && !['collab', 'upload', 'board', 'postits', 'bankpick'].includes(c.key)).map((c) => ({ ...c })),
   from('tt-analysis', 'Training'),
@@ -233,9 +250,9 @@ let cachedSections:DocSection[]|undefined;
 export function docSections():DocSection[]{return cachedSections??=[
 {title:'Professional forms',blurb:'Editable forms kept in this document and available to Teacher’s Companion.',keys:STUDIO_FORMS.filter(f=>f.kind!=='observation').map(f=>'studio-'+f.kind)},
   { title: 'Basic', blurb: 'Headings, lists, checklists, tables and boxes.', keys: ['h1', 'h2', 'h3', 'text', 'list', 'numbered', 'checklist', 'table', 'quote', 'divider', 'info', 'textbox', 'reveal'] },
-  { title: 'Pictures and media', blurb: 'Pictures from your device, videos and web pages.', keys: ['image', 'inline-video', 'linkcard'] },
+  { title: 'Pictures and media', blurb: 'Pictures from your device, videos, web pages, charts, maps and calendars.', keys: ['image', 'inline-video', 'linkcard', 'chart', 'map', 'calendar'] },
   { title: 'Academic writing', blurb: 'Citations from your Reading Journal and a reference list in the document’s style.', keys: ['cite', 'reflist'] },
-  { title: 'Language', blurb: 'Pronunciation, dictionary entries, dialogues and timelines.', keys: ['stress', 'ipa', 'subst', 'phonchart', 'phoncard', 'phonhow', 'dictcut', 'dialogue', 'timeline'] },
+  { title: 'Language', blurb: 'Pronunciation, dictionary entries, dialogues and timelines.', keys: ['stress', 'ipa', 'subst', 'phonchart', 'phoncard', 'phonhow', 'dictcut', 'dialogue', 'timeline', 'cuecards', 'panels', 'panels-bubbles'] },
   { title: 'Diagrams', blurb: 'What you draw on the board: mind maps, Venn diagrams, clines, flow charts and more. Any box can hold a question.', keys: DG_KINDS.map((k) => 'dg-' + k) },
   { title: 'Questions', blurb: 'Gaps, choices, matching, word order and every other question a lesson can hold.', keys: COMMANDS.filter((c) => c.group === 'Questions' && !['collab', 'upload', 'board', 'postits', 'bankpick'].includes(c.key)).map((c) => c.key) },
   { title: 'Teacher training', blurb: 'Language analysis, lesson plans and loop input.', keys: ['tt-analysis', 'tt-plan', 'tt-loop', 'tt-org'] },

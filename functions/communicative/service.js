@@ -3,7 +3,7 @@ import { compareVersions } from './comparison.js';
 import { HttpsError } from 'firebase-functions/v2/https';
 import { FieldValue } from 'firebase-admin/firestore';
 const randomInt = (min, max) => { if (max === undefined) { max = min; min = 0; } const range = max - min, limit = Math.floor(4294967296 / range) * range, buffer = new Uint32Array(1); do { globalThis.crypto.getRandomValues(buffer); } while (buffer[0] >= limit); return min + buffer[0] % range; };
-import { configFromNode, configForLearner, initialActivity, stateForLearner, transition, validateActivity, bingoCards, oppositePairs } from './engine.js';
+import { configFromNode, configForLearner, initialActivity, stateForLearner, transition, validateActivity, bingoCards, oppositePairs, withRoll } from './engine.js';
 
 const validId = id => typeof id === 'string' && /^[A-Za-z0-9_-]{1,150}$/.test(id);
 const teacherOf = (c, uid) => c.teacherId === uid || c.coTeachers?.[uid]?.role === 'co';
@@ -211,8 +211,9 @@ export async function runCommunicativeActivity(db, auth, data, now = Date.now())
     // still prevents duplicate toggles/writes, and startedAt identifies this run.
     if (personal && hasPersonalEnvelope && !samePersonalRevision) throw changed();
     if (room.state.seq !== data.expectedSeq && !(samePersonalRevision && data.expectedSeq < room.state.seq)) throw changed();
-    const command = clone(data.command);
-    if (command.type === 'roll') command.die = randomInt(1, 7);
+    let command = clone(data.command);
+    // A die (1 to 6) or a coin (heads or tails), as the game is set up; the browser never chooses.
+    if (command.type === 'roll') command = withRoll(room.config, command, n => randomInt(n));
     if (command.type === 'call' && !command.itemId) {
       const options = room.config.items.filter(i => !room.state.called.includes(i.id));
       if (!options.length) throw new HttpsError('failed-precondition', 'Every item has been called.');

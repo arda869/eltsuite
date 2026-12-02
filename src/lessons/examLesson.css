@@ -1,3 +1,9 @@
+/* Exam Sans: Liberation Sans (SIL Open Font Licence), close to Arial, for Exam Prep tasks only. */
+@font-face { font-family: 'Exam Sans'; src: url('/fonts/liberation/LiberationSans-Regular.ttf') format('truetype'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'Exam Sans'; src: url('/fonts/liberation/LiberationSans-Bold.ttf') format('truetype'); font-weight: 700 900; font-display: swap; }
+@font-face { font-family: 'Exam Sans'; src: url('/fonts/liberation/LiberationSans-Italic.ttf') format('truetype'); font-weight: 400; font-style: italic; font-display: swap; }
+@font-face { font-family: 'Exam Sans'; src: url('/fonts/liberation/LiberationSans-BoldItalic.ttf') format('truetype'); font-weight: 700 900; font-style: italic; font-display: swap; }
+[data-lesson-style='exam'] { --exam-face: 'Exam Sans', 'Liberation Sans', Arimo, sans-serif; }
 /* Exam Prep is a class presentation style. Keep editing controls and answer logic shared. */
 .task-frame[data-lesson-style='exam'] {
   --exam-blue: var(--accent);
@@ -21,9 +27,9 @@
 /* Only authored task content uses the exam typeface. Keep the surrounding editor controls in the suite style. */
 .task-frame[data-lesson-style='exam'] :is(.task-title, .task-instr, .task-body, .frame-body .ProseMirror, .frame-body .task-editor .doc),
 .task-frame[data-lesson-style='exam'] :is(.task-title, .task-instr, .task-body, .frame-body .ProseMirror, .frame-body .task-editor .doc) * {
-  --serif: Arial, sans-serif;
-  --sans: Arial, sans-serif;
-  font-family: Arial, sans-serif !important;
+  --serif: var(--exam-face);
+  --sans: var(--exam-face);
+  font-family: var(--exam-face) !important;
 }
 .task-frame[data-lesson-style='exam'] .frame-head {
   gap: 9px;
@@ -35,13 +41,13 @@
 .task-frame[data-lesson-style='exam'] .task-title,
 .task-frame[data-lesson-style='exam'] .frame-head > input.task-title {
   color: var(--exam-blue);
-  font: 800 clamp(22px, 2vw, 28px)/1.22 Arial, sans-serif;
+  font: 800 clamp(22px, 2vw, 28px)/1.22 var(--exam-face);
   letter-spacing: .025em;
 }
 .task-frame[data-lesson-style='exam'] .task-instr,
 .task-frame[data-lesson-style='exam'] .task-instr.rich .task-body {
   color: var(--exam-ink);
-  font: 500 16px/1.52 Arial, sans-serif;
+  font: 500 16px/1.52 var(--exam-face);
 }
 .task-frame[data-lesson-style='exam'] .frame-body {
   background: #fff;
@@ -49,17 +55,17 @@
   padding: 22px 28px 28px;
 }
 .task-frame[data-lesson-style='exam'] :is(.task-body, .frame-body .ProseMirror, .frame-body .task-editor .doc) {
-  --serif: Arial, sans-serif;
-  --sans: Arial, sans-serif;
+  --serif: var(--exam-face);
+  --sans: var(--exam-face);
   color: var(--exam-ink);
-  font-family: Arial, sans-serif;
+  font-family: var(--exam-face);
   font-size: 16px;
   line-height: 1.58;
 }
 .task-frame[data-lesson-style='exam'] :is(.task-body, .ProseMirror) :is(h1, h2, h3, h4),
 .task-frame[data-lesson-style='exam'] :is(.tbox-title, .subtask .st-l) {
   color: var(--exam-navy);
-  font-family: Arial, sans-serif;
+  font-family: var(--exam-face);
   font-weight: 800;
 }
 .task-frame[data-lesson-style='exam'] :is(.q-num, .c-letter),
@@ -68,7 +74,7 @@
 .task-frame[data-lesson-style='exam'] .choice-node::before,
 .task-frame[data-lesson-style='exam'] .drop-node::before {
   color: var(--exam-blue);
-  font-family: Arial, sans-serif;
+  font-family: var(--exam-face);
   font-weight: 800;
 }
 .task-frame[data-lesson-style='exam'] .mcq-q { margin-block: 14px 22px; }

@@ -31,7 +31,7 @@ export const exportForRole = (options: ExportOpts, teacher: boolean): ExportOpts
 // a task of its own, in order.
 export async function printableTasks(json: JSONContent): Promise<[JSONContent, WsTask][]> {
   const { flattenTask } = await import('../lib/worksheet');
-  const paperBlocks = new Set(['tt','dialogue','timeline','storyboard','diagram','pdfBlock','board','drawBoard','textBox','reveal','revealBox','randomPick','classroomGame','speakingPractice','investigation','bankLink','collab','upload','media','dictCut','linkCard','subTask','reflect','survey','wordbank','writing','match','order','pq','mcq']);
+  const paperBlocks = new Set(['tt','dialogue','timeline','cueCards','picturePanels','chart','map','calendar','storyboard','diagram','pdfBlock','board','drawBoard','textBox','reveal','revealBox','randomPick','classroomGame','speakingPractice','investigation','bankLink','collab','upload','media','dictCut','linkCard','subTask','reflect','survey','wordbank','writing','match','order','pq','mcq']);
   const nativeInline = (n: JSONContent): boolean => ['gap','choice','dropgap','picture','inlineMedia','subst','phonChart','phonCard','icon','plink','mention','lessonLink'].includes(n.type || '') || !!n.content?.some(nativeInline);
   const printable: [JSONContent, WsTask][] = [];
   const walk = (n: JSONContent) => {

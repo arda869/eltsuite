@@ -1,3 +1,4 @@
+import { deleteHubResource, liveAnswerMemory } from './wishes-live.mjs';
 async function openPlanning(p){const details=p.locator('.lesson-support-tools');if(await details.getAttribute('open')===null)await details.locator(':scope > summary').click();}
 async function blankTask(p){const gap=p.locator('.task-insert').last();await gap.locator('summary').click();await gap.getByRole('button',{name:'New task',exact:true}).click();}
 import {documentChrome,highlightJourney} from './tuesday-latest.mjs';
@@ -100,6 +101,39 @@ async function slash(p, words) {
   await p.keyboard.press('Enter');
   await p.waitForTimeout(800);
 }
+// New charts and maps live in lessons. Open persisted figures to exercise legacy Designer files.
+async function seedLegacyFigures(design, blank = false) {
+  await design.getByRole('button', { name: 'Layers', exact: true }).waitFor();
+  await design.evaluate(async blank => {
+    const { doc, setDoc, getDocs, collection } = await import('/test/mock/firestore.ts');
+    const { blankMap, CHART_PRESETS, MAP_PRESETS, MAP_COMPARISONS, CHART_COMBINATIONS } = await import('/src/design/figureTemplates.ts');
+    const root = 'sharedDocs/' + location.pathname.split('/').at(-1);
+    const pages = await getDocs(collection({}, root + '/dpages'));
+    const first = pages.docs[0].id;
+    async function figures(page, parts) {
+      for (const [index, figure] of parts.entries()) {
+        await setDoc(doc({}, root + '/dels/' + page + '-' + index), {
+          page, t: 'figure', name: figure.kind === 'chart' ? 'Chart' : 'Map', figure, z: index + 1,
+          x: 50, y: 45 + (page === first ? 0 : index * 360), w: 500, h: 340,
+        });
+      }
+    }
+    if (blank) return figures(first, [blankMap()]);
+    await figures(first, [CHART_PRESETS.find(p => p.id === 'grouped-bars').figure, MAP_PRESETS.find(p => p.id === 'recreation').figure]);
+    const pair = MAP_COMPARISONS.find(p => p.id.startsWith('airport'));
+    const charts = CHART_COMBINATIONS.find(p => p.name.startsWith('Budget'));
+    for (const [page, order, parts] of [['charts', 2, [charts.top, charts.bottom]], ['maps', 3, [pair.now, pair.after]]]) {
+      await setDoc(doc({}, root + '/dpages/' + page), { order, w: 1123, h: 1587, bg: '#ffffff' });
+      await figures(page, parts);
+    }
+  }, blank);
+  await design.getByRole('button', { name: 'Layers', exact: true }).click();
+}
+
+async function openRecordingComposer(page, name) {
+  await page.getByRole('button', { name: 'Create with AI', exact: true }).click();
+  await page.getByRole('menuitem', { name, exact: true }).click();
+}
 async function axe(p, name, out) {
   if (!A11Y) return;
   await p.addScriptTag({ content: readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8') });
@@ -118,6 +152,12 @@ async function openAssistant(p, section = 'help') {
 // ------------------------------------------------------------------ the journeys
 const A11Y_FOUND = [];
 const J = {
+  'Wishes: deleting a Hub resource preserves its editions and other number claims': async b => {
+    const s = await session(b, {owner:true}); await deleteHubResource(s.p); return s;
+  },
+  'Wishes: live answers keep the teacher’s place across docking': async b => {
+    const s = await session(b); await liveAnswerMemory(s, BASE); return s;
+  },
   'Monday navigation: sidebar hover stays stable and app search works': async b=>{
     const s=await session(b,{owner:true});
     await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
@@ -210,8 +250,6 @@ const J = {
   },
   'Copy as SuiteScript shortcut stays in the focused teacher editor': async b => {
     const s = await session(b);
-    await s.p.goto(BASE + '/dev.html?seed&as=teacher');
-    await s.p.waitForFunction(() => !!localStorage.mockdemo, null, { timeout: 180000 });
     const demo = await s.p.evaluate(async () => {
       const d = JSON.parse(localStorage.mockdemo);
       const { addTask } = await import('/src/lib/tasks.ts');
@@ -284,7 +322,7 @@ const J = {
     const field = s.p.locator('.task-editor .ProseMirror').first();
     await field.waitFor();
     await field.click({ button: 'right' });
-    await s.p.getByText('Edit as SuiteScript', { exact: true }).last().click();
+    await s.p.getByText('Edit this text as SuiteScript', { exact: true }).last().click();
     const source = s.p.getByRole('textbox', { name: 'SuiteScript source' });
     await source.waitFor();
     const sheetShows = text => s.p.waitForFunction(value => [...document.querySelectorAll('.sh-hit > div')].some(element => element.shadowRoot?.textContent?.includes(value)), text);
@@ -329,7 +367,7 @@ const J = {
     await s.p.getByRole('button', { name: 'SuiteScript close check', exact: false }).first().click();
     const field = s.p.locator('.task-editor .ProseMirror').first();
     await field.click({ button: 'right' });
-    await s.p.getByText('Edit as SuiteScript', { exact: true }).last().click();
+    await s.p.getByText('Edit this text as SuiteScript', { exact: true }).last().click();
     const source = s.p.getByRole('textbox', { name: 'SuiteScript source' });
     await source.waitFor();
     await source.fill('SuiteScript v1\nPending close text.');
@@ -363,7 +401,7 @@ const J = {
     await s.p.getByRole('button', { name: 'SuiteScript preview privacy', exact: false }).first().click();
     const field = s.p.locator('.task-editor .ProseMirror').first();
     await field.click({ button: 'right' });
-    await s.p.getByText('Edit as SuiteScript', { exact: true }).last().click();
+    await s.p.getByText('Edit this text as SuiteScript', { exact: true }).last().click();
     await s.p.getByRole('textbox', { name: 'SuiteScript source' }).waitFor();
     if (await s.p.locator('.ss-source__preview').count()) throw Error('Source editor still contains a separate learner preview.');
     return s;
@@ -396,7 +434,7 @@ const J = {
     const field = s.p.locator('.task-editor .ProseMirror').first();
     await field.waitFor();
     await field.click({ button: 'right' });
-    await s.p.getByText('Edit as SuiteScript', { exact: true }).last().click();
+    await s.p.getByText('Edit this text as SuiteScript', { exact: true }).last().click();
     const source = s.p.getByRole('textbox', { name: 'SuiteScript source' });
     await source.fill('SuiteScript v1\n@pdf("');
     await s.p.getByRole('option', { name: 'Browse files' }).click();
@@ -413,7 +451,7 @@ const J = {
     await s.p.reload();
     await s.p.getByRole('button', { name: 'PDF picker check', exact: false }).first().click();
     await s.p.locator('.task-editor .ProseMirror').first().click({ button: 'right' });
-    await s.p.getByText('Edit as SuiteScript', { exact: true }).last().click();
+    await s.p.getByText('Edit this text as SuiteScript', { exact: true }).last().click();
     await s.p.waitForFunction(ref => document.querySelector('textarea[aria-label="SuiteScript source"]')?.value.includes(ref), savedReference);
     if (await s.p.locator('.ss-source__gutter-error').count()) throw Error('Reopening the copied Organisation PDF lost its reference.');
     await s.p.getByRole('button', { name: 'Return to rich text editor' }).click();
@@ -453,7 +491,7 @@ const J = {
     const field = s.p.locator('.task-editor .ProseMirror').first();
     await field.waitFor();
     await field.click({ button: 'right' });
-    await s.p.getByText('Edit as SuiteScript', { exact: true }).last().click();
+    await s.p.getByText('Edit this text as SuiteScript', { exact: true }).last().click();
     const source = s.p.getByRole('textbox', { name: 'SuiteScript source' });
     await source.fill('SuiteScript v1\n@image("');
     await s.p.getByRole('option', { name: 'Browse files' }).click();
@@ -469,7 +507,7 @@ const J = {
     await s.p.reload();
     await s.p.getByRole('button', { name: 'Image picker check', exact: false }).first().click();
     await s.p.locator('.task-editor .ProseMirror').first().click({ button: 'right' });
-    await s.p.getByText('Edit as SuiteScript', { exact: true }).last().click();
+    await s.p.getByText('Edit this text as SuiteScript', { exact: true }).last().click();
     await s.p.waitForFunction(ref => document.querySelector('textarea[aria-label="SuiteScript source"]')?.value.includes(ref), savedReference);
     if (await s.p.locator('.ss-source__gutter-error').count()) throw Error('Reopening the copied Organisation picture lost its reference.');
     await s.p.getByRole('button', { name: 'Return to rich text editor' }).click();
@@ -513,7 +551,7 @@ const J = {
     const field = s.p.locator('.task-editor .ProseMirror').first();
     await field.waitFor();
     await field.click({ button: 'right' });
-    await s.p.getByText('Edit as SuiteScript', { exact: true }).last().click();
+    await s.p.getByText('Edit this text as SuiteScript', { exact: true }).last().click();
     const source = s.p.getByRole('textbox', { name: 'SuiteScript source' });
     await source.fill('SuiteScript v1\n@audio("');
     await s.p.getByRole('option', { name: 'Browse files' }).click();
@@ -526,7 +564,7 @@ const J = {
     await s.p.reload();
     await s.p.getByRole('button', { name: 'Audio picker check', exact: false }).first().click();
     await s.p.locator('.task-editor .ProseMirror').first().click({ button: 'right' });
-    await s.p.getByText('Edit as SuiteScript', { exact: true }).last().click();
+    await s.p.getByText('Edit this text as SuiteScript', { exact: true }).last().click();
     await s.p.waitForFunction(ref => document.querySelector('textarea[aria-label="SuiteScript source"]')?.value.includes(ref), savedReference);
     if (await s.p.locator('.ss-source__gutter-error').count()) throw Error('Reopening the copied Organisation recording lost its reference.');
     await s.p.getByRole('button', { name: 'Return to rich text editor' }).click();
@@ -566,7 +604,7 @@ const J = {
     const field = s.p.locator('.task-editor .ProseMirror').first();
     await field.waitFor();
     await field.click({ button: 'right' });
-    await s.p.getByText('Edit as SuiteScript', { exact: true }).last().click();
+    await s.p.getByText('Edit this text as SuiteScript', { exact: true }).last().click();
     const source = s.p.getByRole('textbox', { name: 'SuiteScript source' });
     await source.fill(`SuiteScript v1\n@audio("${hiddenId}")`);
     await s.p.locator('.ss-source__status > span').first().hover();
@@ -1256,8 +1294,8 @@ const J = {
     const s = await session(b, { owner: true });
     await s.p.goto(BASE + '/design');
     const [design] = await Promise.all([s.ctx.waitForEvent('page'), s.p.getByRole('button', { name: /Make a design/ }).click()]);
-    await design.getByRole('button', { name: 'Charts & maps' }).click();
-    await design.getByRole('button', { name: 'Add Grouped columns' }).click();
+    await seedLegacyFigures(design);
+    await design.locator('.dz-lname').filter({hasText: 'Chart'}).click();
     await design.getByRole('button', { name: 'Edit chart data and style' }).click();
     const chart = design.getByRole('dialog', { name: 'Edit chart' });
     await chart.getByRole('textbox', { name: 'Category 1' }).fill('Hong Kong');
@@ -1287,8 +1325,7 @@ const J = {
     else await type.press('Escape');
     await axe(design, 'Designer chart editor', A11Y_FOUND);
     await chart.getByRole('button', { name: 'Done' }).click();
-    await design.getByRole('tab', { name: 'Maps' }).click();
-    await design.getByRole('button', { name: 'Add Park or recreation ground' }).click();
+    await design.locator('.dz-lname').filter({hasText: 'Map'}).click();
     await design.getByRole('button', { name: 'Edit map and symbols' }).click();
     const map = design.getByRole('dialog', { name: 'Edit map' });
     await map.getByText('Layout and reference image', { exact: true }).click();
@@ -1296,13 +1333,15 @@ const J = {
     await map.getByRole('button', { name: 'Remove image' }).waitFor();
     await chooseSelect(design, map.getByRole('button', { name: 'Fit', exact: true }), 'cover');
     await axe(design, 'Designer map editor', A11Y_FOUND);
+    await map.getByRole('searchbox', { name: 'Search map symbols' }).fill('café');
+    await map.getByRole('button', { name: 'Café, drag onto map or click to select' }).click();
+    const mapCanvas = map.getByLabel('Editable map canvas');
+    await mapCanvas.click({position:{x:80,y:80}});
+    await map.getByRole('textbox', { name: 'Name this map object' }).press('Enter');
+    const symbolPicker = map.getByRole('group', { name: 'Selected symbol appearance', exact: true });
+    if (await symbolPicker.getByRole('button', { name: 'Plain' }).getAttribute('aria-pressed') !== 'true') throw Error('New map symbol should use plain artwork');
+    await symbolPicker.getByLabel('Selected symbol colour').fill('#286c7d');
     await map.getByRole('button', { name: 'Save map' }).click();
-    await design.locator('.dz-saved:not(.bad)').waitFor();
-    await design.getByRole('tab', { name: 'Map symbols' }).click();
-    const symbolPicker = design.getByRole('group', { name: 'Symbol appearance' });
-    if (await symbolPicker.getByRole('button', { name: 'Plain' }).getAttribute('aria-pressed') !== 'true') throw Error('Map symbol drawer did not default to plain artwork');
-    await design.getByLabel('Symbol colour', { exact: true }).fill('#286c7d');
-    await design.getByRole('button', { name: 'Café', exact: true }).click();
     await design.locator('.dz-saved:not(.bad)').waitFor();
     const id = new URL(design.url()).pathname.split('/').at(-1);
     const saved = await design.evaluate(fileId => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).filter(([path]) => path.startsWith(`sharedDocs/${fileId}/dels/`)).map(([, value]) => value), id);
@@ -1317,14 +1356,10 @@ const J = {
     const [pdf] = await Promise.all([design.waitForEvent('download'), design.getByRole('menuitem', { name: /PDF/ }).click()]);
     if (!pdf.suggestedFilename().endsWith('.pdf')) throw Error('Design did not export as PDF');
     const title = await design.evaluate(fileId => JSON.parse(localStorage.getItem('mockfs'))[`sharedDocs/${fileId}`].title, id);
-    await design.getByRole('button', { name: 'Charts & maps' }).click();
-    await design.getByRole('button', { name: /Budget table and pie charts/ }).click();
-    await design.getByRole('button', { name: 'Page 2' }).waitFor();
+    await design.getByRole('button', { name: 'Page 2' }).click();
     const chartPair = await design.evaluate(fileId => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).filter(([path, value]) => path.startsWith(`sharedDocs/${fileId}/dels/`) && value.figure?.kind === 'chart').map(([, value]) => value.page), id);
     if (!chartPair.some(page => chartPair.filter(other => other === page).length >= 2)) throw Error('Related charts were not placed together on one page');
-    await design.getByRole('tab', { name: 'Maps' }).click();
-    await design.getByRole('button', { name: /Airport before & after/ }).click();
-    await design.getByRole('button', { name: 'Page 3' }).waitFor();
+    await design.getByRole('button', { name: 'Page 3' }).click();
     const mapPair = await design.evaluate(fileId => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).filter(([path, value]) => path.startsWith(`sharedDocs/${fileId}/dels/`) && value.figure?.kind === 'map').map(([, value]) => value.page), id);
     if (!mapPair.some(page => mapPair.filter(other => other === page).length >= 2)) throw Error('Related maps were not placed together on one page');
     await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
@@ -1435,15 +1470,14 @@ const J = {
     await s.p.goto(BASE + '/design');
     const [design] = await Promise.all([s.ctx.waitForEvent('page'), s.p.getByRole('button', { name: /Make a design/ }).click()]);
     await design.setViewportSize(process.env.MAP_PHONE_SCREENSHOT ? { width: 390, height: 844 } : { width: 1280, height: 800 });
-    await design.getByRole('button', { name: 'Charts & maps' }).click();
-    await design.getByRole('tab', { name: 'Maps' }).click();
-    await design.getByRole('button', { name: /Start a blank map/ }).click();
+    await seedLegacyFigures(design, true);
+    await design.locator('.dz-lname').filter({hasText: 'Map'}).click();
     if (process.env.MAP_PHONE_SCREENSHOT) await design.getByRole('button', { name: 'Settings', exact: true }).click();
     await design.getByRole('button', { name: 'Edit map and symbols' }).click();
     const map = design.getByRole('dialog', { name: 'Edit map' });
     if (await map.getByRole('button', { name: 'Select and move' }).count() !== 1 || await map.getByRole('button', { name: 'Save map' }).count() !== 1) throw Error('Map tools and Save are not immediately available');
     await map.getByRole('status').filter({ hasText: 'No changes to save' }).waitFor();
-    if (await map.getByRole('group', { name: 'Symbol appearance' }).getByRole('button', { name: 'Plain' }).getAttribute('aria-pressed') !== 'true') throw Error('New map symbols do not start with the plain background');
+    if (await map.getByRole('group', { name: 'Symbol appearance', exact: true }).getByRole('button', { name: 'Plain' }).getAttribute('aria-pressed') !== 'true') throw Error('New map symbols do not start with the plain background');
     const categories = map.locator('.dz-symbol-browse-toggle');
     await categories.click();
     await map.getByRole('group', { name: 'Symbol categories' }).waitFor();
@@ -1466,7 +1500,9 @@ const J = {
     if (process.env.MAP_PHONE_SCREENSHOT) await map.screenshot({ path: process.env.MAP_PHONE_SCREENSHOT.replace(/\.png$/, '-fit.png') });
     await map.getByText('Layout and reference image', { exact: true }).click();
     const starterNames = await map.locator('.dz-map-start-list button b').allTextContents();
-    for (const name of ['Blank map', 'Park or recreation ground', 'Building or factory plan', 'Town plan · now', 'Town before and after', 'Airport plan · now', 'Airport plan', 'Castle or heritage site']) {
+    const presets = await design.evaluate(async () => (await import('/src/design/figureTemplates.ts')).MAP_PRESETS.map(p => p.name));
+    if (presets.length !== 13) throw Error('Expected thirteen ready-made maps');
+    for (const name of ['Blank map', ...presets]) {
       if (!starterNames.includes(name)) throw Error(`Ready-made map layout is missing: ${name}`);
     }
     if (await map.locator('.dz-map-start-list canvas:visible').count() !== starterNames.length) throw Error('A ready-made map layout has no visual preview');
@@ -1543,7 +1579,7 @@ const J = {
     await map.getByRole('searchbox', { name: 'Search map symbols' }).fill('hospital');
     const hospitalSymbol = map.getByRole('button', { name: 'Hospital, drag onto map or click to select' });
     await hospitalSymbol.click();
-    await map.getByRole('group', { name: 'Symbol appearance' }).getByRole('button', { name: 'Shaded' }).click();
+    await map.getByRole('group', { name: 'Symbol appearance', exact: true }).getByRole('button', { name: 'Shaded' }).click();
     await map.getByLabel('Symbol colour', { exact: true }).fill('#9b6a40');
     await clickMap(.25, .17);
     await map.getByRole('textbox', { name: 'Name this map object' }).press('Enter');
@@ -2086,7 +2122,7 @@ const J = {
     const pendingRequests=new Set();s.p.on('request',r=>pendingRequests.add(r.url()));s.p.on('requestfinished',r=>pendingRequests.delete(r.url()));s.p.on('requestfailed',r=>pendingRequests.delete(r.url()));
     const reopened=async()=>{await s.p.getByLabel('Classroom song · Backing volume',{exact:true}).waitFor({timeout:20000}).catch(async()=>{await s.p.screenshot({path:'outputs/song-stems-reopen-failure.png'});throw Error('Reopen failed at '+s.p.url()+'\n'+s.errors.join('\n')+'\nPending: '+[...pendingRequests].join(' ')+'\nDOM: '+(await s.p.locator('#root').innerHTML()).slice(0,1400));});};await s.p.goto(BASE+'/test/speech/fixture.html?as=teacher&savedStudio');
     await s.p.evaluate(()=>sessionStorage.setItem('mockStemDelayMs','1800'));
-    await s.p.getByRole('button',{name:'Create song',exact:true}).click();const d=s.p.getByRole('dialog',{name:'Make a song for your class'});
+    await openRecordingComposer(s.p, 'Create song');const d=s.p.getByRole('dialog',{name:'Make a song for your class'});
     await d.getByRole('radio',{name:'Adults',exact:true}).check();await d.getByRole('button',{name:'Next: music'}).click();await d.getByRole('radio',{name:'Pop',exact:true}).check();await d.getByRole('radio',{name:'30 seconds',exact:true}).check();await d.getByRole('button',{name:'Next: lyrics'}).click();
     await d.getByLabel('Lyrics',{exact:true}).fill('Hello, hello, sing with me.');await d.getByLabel('I’ve reviewed the lyrics. Use these exact words.').check();await d.getByRole('button',{name:'Create song',exact:true}).click();await returnDuringAi(s.p,'Classroom song');
     await d.getByText(/Preparing sing-along tracks/).waitFor();if(await d.getByRole('button',{name:'Add song to timeline'}).isEnabled())throw Error('Add should explain why tracks are not ready');
@@ -2154,7 +2190,7 @@ const J = {
   'Songs: topic-only lyric drafting and non-blocking AI activity': async(b)=>{const s=await session(b);await backgroundSongAudit(s,BASE,A11Y_FOUND,axe);return s;},
   'Songs: lesson-linked brief, music styles, exact lyrics and timeline': async (b) => {
     const s=await session(b);await s.p.goto(BASE+'/test/speech/fixture.html?as=teacher');
-    await s.p.getByRole('button',{name:'Create song',exact:true}).click();
+    await openRecordingComposer(s.p, 'Create song');
     const d=s.p.getByRole('dialog',{name:'Make a song for your class'});
     await d.getByRole('radio',{name:'Young learners',exact:true}).check();
     if(await d.getByRole('textbox',{name:'Language',exact:true}).count())throw Error('Language should be fixed to English');
@@ -2188,7 +2224,7 @@ const J = {
     if(scriptLines.join('\n')!==words.trim())throw Error('Timeline lost the lyric lines');return s;
   },
   'Songs: failures preserve words, completed previews recover and phone layout fits': async (b) => {
-    const s=await session(b);await s.p.goto(BASE+'/test/speech/fixture.html?as=teacher');await s.p.getByRole('button',{name:'Create song',exact:true}).click();let d=s.p.getByRole('dialog',{name:'Make a song for your class'});
+    const s=await session(b);await s.p.goto(BASE+'/test/speech/fixture.html?as=teacher');await openRecordingComposer(s.p, 'Create song');let d=s.p.getByRole('dialog',{name:'Make a song for your class'});
     await d.getByRole('radio',{name:'Adults',exact:true}).check();
     const unavailable=await s.p.evaluate(({classId,itemId})=>{const fs=JSON.parse(localStorage.getItem('mockfs'));sessionStorage.setItem('mockSongLessonFailure','1');return {className:fs['classes/'+classId].name,title:fs['classes/'+classId+'/items/'+itemId].title};},s.demo);
     await d.getByRole('button',{name:'Class',exact:true}).click();await s.p.getByRole('option',{name:new RegExp(unavailable.className)}).click();await d.getByRole('button',{name:'Lesson',exact:true}).click();await s.p.getByRole('option',{name:unavailable.title,exact:true}).click();await d.getByRole('alert').waitFor();
@@ -2199,7 +2235,7 @@ const J = {
     await d.getByRole('button',{name:'Back',exact:true}).click();await d.getByLabel('Custom music style',{exact:true}).fill('Jazz');await d.getByRole('button',{name:'Next: lyrics'}).click();await d.getByLabel('I’ve reviewed the lyrics. Use these exact words.').check();await d.getByRole('button',{name:'Create song',exact:true}).click();await reviewAi(s.p,'Classroom song');await d.locator('audio').waitFor();
     await s.p.waitForFunction(()=>Object.keys(sessionStorage).some(k=>k.startsWith('ll.songDraft:')&&JSON.parse(sessionStorage.getItem(k)).savedSong));
     await d.getByRole('button',{name:'Back',exact:true}).click();await d.getByRole('radio',{name:'Folk',exact:true}).check();await d.getByRole('button',{name:'Next: lyrics'}).click();
-    await s.p.reload();await s.p.getByRole('button',{name:'Create song',exact:true}).click();d=s.p.getByRole('dialog',{name:'Make a song for your class'});await d.getByRole('button',{name:'Recover creation'}).click();await reviewAi(s.p,'Classroom song');await d.locator('audio').waitFor();
+    await s.p.reload();await openRecordingComposer(s.p, 'Create song');d=s.p.getByRole('dialog',{name:'Make a song for your class'});await d.getByRole('button',{name:'Recover creation'}).click();await reviewAi(s.p,'Classroom song');await d.locator('audio').waitFor();
     if(!await d.locator('.song-brief-strip').getByText('Folk',{exact:true}).count())throw Error('Recovery overwrote a newer brief');
     await d.getByRole('button',{name:'Use this song’s settings'}).click();await d.getByRole('button',{name:'Back',exact:true}).click();if(await d.getByLabel('Custom music style',{exact:true}).inputValue()!=='Jazz')throw Error('Preview settings were not restored');
     await s.p.setViewportSize({width:390,height:844});await s.p.evaluate(()=>document.documentElement.dataset.theme='dark');
@@ -2216,7 +2252,7 @@ const J = {
     await s.p.getByLabel('Upload marin preview',{exact:true}).setInputFiles({name:'Marin sample.wav',mimeType:'audio/wav',buffer:wav});
     await see(s.p,'text=marin preview saved.','saved preview',45000).catch(async e=>{throw Error(e.message+' '+(await s.p.locator('body').innerText()).slice(-2000)+' '+s.errors.join(';'));});
     await s.p.goto(BASE+'/test/speech/fixture.html?as=teacher');
-    await s.p.getByRole('button',{name:'Create speech',exact:true}).click();
+    await openRecordingComposer(s.p, 'Create speech');
     await s.p.getByRole('button',{name:'Preview voice for Speaker A',exact:true}).click();
     await see(s.p,'text=■ Stop','saved voice playback');
     await s.p.getByRole('button',{name:'Speaker 1 accent'}).waitFor();
@@ -2226,7 +2262,7 @@ const J = {
     await s.p.getByRole('button',{name:'Move line 2. Use Arrow Up or Arrow Down to reorder.',exact:true}).press('ArrowUp');
     await s.p.waitForFunction(()=>document.querySelector('[aria-label="Dialogue line 1"]')?.value==='(laughs) Second take.',{},{timeout:5000});
     if(await s.p.getByLabel('Dialogue line 2',{exact:true}).inputValue()!=='First take.')throw Error('Keyboard reorder lost the other line');
-    await s.p.locator('.speech-drag').first().dragTo(s.p.locator('.speech-script-row').nth(1));
+    await s.p.locator('.speech-drag').first().dragTo(s.p.locator('.speech-drag').nth(1), { steps: 12 });
     await s.p.waitForFunction(()=>document.querySelector('[aria-label="Dialogue line 1"]')?.value==='First take.',{},{timeout:5000});
     if(await s.p.getByLabel('Dialogue line 2',{exact:true}).inputValue()!=='(laughs) Second take.')throw Error('Drag reorder lost the other line');
     await s.p.getByRole('button',{name:'Regenerate line 1',exact:true}).click();await reviewAi(s.p,'Speech and dialogue');
@@ -2264,7 +2300,7 @@ const J = {
     await see(s.p,'text=AI conversation saved and ready for learners.','saved speaking configuration');
     await axe(s.p,'Speaking teacher setup',A11Y_FOUND);
     await s.p.goto(BASE+'/test/speech/fixture.html?as=teacher');
-    await s.p.getByRole('button',{name:'Create speech',exact:true}).click();
+    await openRecordingComposer(s.p, 'Create speech');
     await s.p.getByRole('button',{name:'+ Add speaker',exact:true}).click();
     await s.p.getByRole('button',{name:'Preview voice for Speaker C',exact:true}).click();
     await s.p.getByLabel('Dialogue line 1',{exact:true}).fill('(hesitates) Is it Friday?');
@@ -2623,7 +2659,7 @@ const J = {
     await text.fill('Clipboard sample');
     await text.press('ControlOrMeta+a');
     await d.getByRole('menuitem', { name: 'Edit', exact: true }).click();
-    await d.getByRole('menuitem', { name: /^Copy/ }).click();
+    await d.getByRole('menuitem', { name: /^Copy(?:\s+Ctrl\+C|\s+⌘C)?$/i }).click();
     await d.waitForFunction(async () => (await navigator.clipboard.readText()) === 'Clipboard sample');
     await d.getByRole('menuitem', { name: 'Edit', exact: true }).click();
     await d.getByRole('menuitem', { name: /^Cut/ }).click();

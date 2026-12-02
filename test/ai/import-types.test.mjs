@@ -44,10 +44,10 @@ test('task picker exposes every editor question command, classroom response and 
  const source=ts.createSourceFile('TaskEditor.tsx',editor,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX),keys=[];
  const visit=n=>{if(ts.isObjectLiteralExpression(n)){const props=Object.fromEntries(n.properties.filter(ts.isPropertyAssignment).filter(p=>ts.isIdentifier(p.name)&&ts.isStringLiteral(p.initializer)).map(p=>[p.name.text,p.initializer.text]));if(props.group==='Questions')keys.push(props.key);}ts.forEachChild(n,visit);};visit(source);
  // bankpick selects an existing saved task; it is not a response type.
- for(const key of keys.filter(k=>k!=='bankpick'))assert.ok(IMPORT_TYPES.some(t=>t.kind===key),key+' is an importable editor question');
+ for(const key of keys.filter(k=>k!=='bankpick'))assert.ok(IMPORT_TYPES.some(t=>t.kind===(key==='calendar-q'?'calendar':key)),key+' is an importable editor question');
  // Explicit list includes commands written over multiple lines and prevents a new type being missed.
  const expected=['gap','lettergap','wordform','radio','dropdown','truefalse','notgiven','match','drop','bank','order','collab','upload','writing','reflect','peer','board','postits',...['fix','categorise','transform','highlight','sentences','label','odd','gapped','matching','speaking','dictation','pairs','crossword','wordsearch'].map(k=>'pq-'+k),'survey','drawcard','wheel','boxes'];
- for(const key of expected){assert.ok(editor.includes("key: '"+key+"'"),key+' exists in editor');assert.ok(IMPORT_TYPES.some(t=>t.kind===key),key+' is importable');}
+ for(const key of expected){assert.ok(editor.includes("key: '"+key+"'"),key+' exists in editor');assert.ok(IMPORT_TYPES.some(t=>t.kind===(key==='calendar-q'?'calendar':key)),key+' is importable');}
  assert.ok(keys.length>20);
 });
 test('advanced answer keys are private while teacher notes and originals remain separate',()=>{

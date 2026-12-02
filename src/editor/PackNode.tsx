@@ -4,8 +4,9 @@ import { NSelect, Select } from '../components/Select';
 import { tell } from '../lib/ask';
 import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { newId } from '../lib/tasks';
+import { layoutSnake } from '../lib/snake';
 import { layoutCrossword, newPackData, PACK_LABELS, tokenise, type PackKind } from '../lib/pack';
 import { audioUrl as mediaUrl, saveImage, speak } from '../lib/media';
 import { useAuth } from '../lib/auth';
@@ -539,7 +540,44 @@ function Editor({ kind, d, set }: { kind: PackKind; d: Data; set: (p: Data) => v
     case 'crossword':
     case 'wordsearch':
       return <WordGridEditor kind={kind} d={d} set={set} classId={classId} />;
+    case 'snake':
+      return <SnakeEditor d={d} set={set} />;
   }
+}
+
+// Word snake: the words to find, an optional clue for each, and other words to hide them among.
+function SnakeEditor({ d, set }: { d: Data; set: (p: Data) => void }) {
+  const words: { word: string; clue: string }[] = d.words ?? [];
+  const { letters, placed } = layoutSnake(words, d.decoys ?? '', 'preview');
+  const at = new Map(placed.map((p) => [p.start, p.word.length]));
+  const shown: ReactNode[] = [];
+  for (let i = 0; i < letters.length; ) {
+    const n = at.get(i);
+    if (n) { shown.push(<b key={i} className="pq-snake-hit">{letters.slice(i, i + n)}</b>); i += n; }
+    else { shown.push(letters[i]); i++; }
+  }
+  return (
+    <>
+      <div className="pq-lines">
+        {words.map((w, i) => (
+          <span key={i} className="pq-line pq-wordclue">
+            <input value={w.word} placeholder="word to find" aria-label="Word to find" onKeyDown={(e) => e.stopPropagation()} onChange={(e) => set({ words: words.map((x, k) => (k === i ? { ...x, word: e.target.value } : x)) })} />
+            <input value={w.clue} placeholder="clue (optional)" aria-label="Clue" onKeyDown={(e) => e.stopPropagation()} onChange={(e) => set({ words: words.map((x, k) => (k === i ? { ...x, clue: e.target.value } : x)) })} />
+            <button type="button" className="icon-btn" aria-label="Remove" disabled={words.length <= 1} onClick={() => set({ words: words.filter((_, k) => k !== i) })}>×</button>
+          </span>
+        ))}
+        <button type="button" className="btn link small" style={{ alignSelf: 'flex-start' }} onClick={() => set({ words: [...words, { word: '', clue: '' }] })}>+ Add a word</button>
+      </div>
+      <label className="inline-field">
+        Other words to hide them among (optional)
+        <input value={d.decoys ?? ''} placeholder="hello, book, name, from" onKeyDown={(e) => e.stopPropagation()} onChange={(e) => set({ decoys: e.target.value })} />
+      </label>
+      <div className="pq-snake-preview" aria-label="Preview of the letters">{shown}</div>
+      <span className="hint">
+        Learners see one long line of letters winding across the page and circle each word. Each word appears once; {placed.length} to find, 1 point each. The preview shows how the letters are mixed; learners see another mix of the same words.
+      </span>
+    </>
+  );
 }
 
 // Words and clues for a crossword or word search, typed or taken from the class notebook.

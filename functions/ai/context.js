@@ -32,7 +32,7 @@ export async function collectEvidence(db, classId) {
       const key=(await t.ref.collection('private').doc('key').get()).data() ?? {};
       const submissions=answers.docs.map(x=>x.data()).filter(a=>a.checked && a.taskId===t.id);
       const norm=v=>String(v??'').trim().toLowerCase().replace(/[.!?]+$/,'');
-      const questions=Object.entries(key).slice(0,12).map(([id,k])=>{
+      const questions=Object.entries(key).filter(([,k])=>k?.kind!=='brief').slice(0,12).map(([id,k])=>{
         const attempts=submissions.filter(a=>Object.hasOwn(a.responses??{},id));
         const scored=attempts.map(a=>{const r=a.responses[id];if(k.kind==='mcq')return r===k.correct;if(k.kind==='gap')return (k.answers??[]).some(x=>norm(x)===norm(r));if(k.kind==='order'||k.kind==='drop')return norm(r)===norm(k.answer);return null;}).filter(x=>x!==null);
         return {format:k.kind,attempts:scored.length,correct:scored.filter(Boolean).length};

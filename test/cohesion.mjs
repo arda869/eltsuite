@@ -17,7 +17,7 @@ export async function returnDuringAi(p,title) {
 }
 export async function backgroundSongAudit(s,base,out,axe) {
   const p=s.p;await p.goto(base+'/test/speech/fixture.html?as=teacher');
-  await p.getByRole('button',{name:'Create song',exact:true}).click();const d=p.getByRole('dialog',{name:'Make a song for your class'});
+  await p.getByRole('button',{name:'Create with AI',exact:true}).click();await p.getByRole('menuitem',{name:'Create song',exact:true}).click();const d=p.getByRole('dialog',{name:'Make a song for your class'});
   await d.getByRole('radio',{name:'Young learners',exact:true}).check();await d.getByRole('button',{name:'Next: music'}).click();await d.getByRole('radio',{name:'Pop',exact:true}).check();await d.getByRole('button',{name:'Next: lyrics'}).click();
   await d.getByText('Help me write the lyrics',{exact:true}).click();assert.equal(await d.getByRole('button',{name:'Draft lyrics',exact:true}).isEnabled(),false);
   await d.getByLabel('Lyric ideas').fill('Parts of the body song');assert.equal(await d.getByLabel('Song title',{exact:true}).inputValue(),'');
@@ -29,7 +29,7 @@ export async function backgroundSongAudit(s,base,out,axe) {
   await d.getByRole('heading',{name:'Writing your lyrics…',exact:true}).waitFor();
   await d.getByRole('button',{name:'Minimise',exact:true}).click();
   await d.waitFor({state:'hidden'});
-  await p.getByRole('link',{name:'ELT Suite',exact:true}).click();
+  await p.getByRole('link',{name:/Leave the Recording editor/}).click();
   assert.equal(await dock.getByRole('link',{name:'Open in a new tab',exact:true}).getAttribute('target'),'_blank');
   assert.ok(p.url().includes('/test/speech/fixture.html'),'In-page navigation must keep active AI work mounted');
   await dock.getByRole('button',{name:'Keep working here',exact:true}).click();

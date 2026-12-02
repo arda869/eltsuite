@@ -51,14 +51,21 @@ export function MenuHost() {
         items.push(
           { label: 'Cut', icon: 'cut', hint: keyLabel('Mod+X'), disabled: !text||!!(field as HTMLInputElement).readOnly||!!(field as HTMLInputElement).disabled, onClick: () => void editFieldClipboard(field,'cut',saved!) },
           { label: 'Copy', icon: 'copyall', hint: keyLabel('Mod+C'), disabled: !text, onClick: () => void editFieldClipboard(field,'copy',saved!) },
-          { label: 'Paste', icon: '', hint: keyLabel('Mod+V'), onClick: () => void (navigator.clipboard?.readText ? navigator.clipboard.readText() : Promise.reject()).then((v) => (field.focus(), document.execCommand('insertText', false, v))).catch(() => (field.focus(), void tell(`Your browser doesn’t let menus paste. Press ${keyLabel('Mod+V')} to paste.`))) },
+          { label: 'Paste', icon: 'paste', hint: keyLabel('Mod+V'), onClick: () => void (navigator.clipboard?.readText ? navigator.clipboard.readText() : Promise.reject()).then((v) => (field.focus(), document.execCommand('insertText', false, v))).catch(() => (field.focus(), void tell(`Your browser doesn’t let menus paste. Press ${keyLabel('Mod+V')} to paste.`))) },
           'sep',
-          { label: 'Select all', icon: '', hint: keyLabel('Mod+A'), onClick: () => (field.focus(), document.execCommand('selectAll')) },
+          { label: 'Select all', icon: 'selectAll', hint: keyLabel('Mod+A'), onClick: () => (field.focus(), document.execCommand('selectAll')) },
         );
       } else if (text) items.push({ label: 'Copy', icon: 'copyall', hint: keyLabel('Mod+C'), onClick: () => copy(text) });
-      if (link) items.push(...(items.length ? (['sep'] as MenuItem[]) : []), { label: 'Open in a new tab', icon: 'fullscreen', onClick: () => window.open(link.href, '_blank', 'noopener') }, { label: 'Copy the link', icon: 'link', onClick: () => copy(link.href) });
+      if (link) items.push(...(items.length ? (['sep'] as MenuItem[]) : []), { label: 'Open in a new tab', icon: 'open', onClick: () => window.open(link.href, '_blank', 'noopener') }, { label: 'Copy the link', icon: 'link', onClick: () => copy(link.href) });
       if (!items.length)
-        items.push({ label: 'Back', icon: 'prev', disabled: window.history.length < 2, onClick: () => window.history.back() }, { label: 'Reload', icon: 'sync', onClick: () => window.location.reload() }, 'sep', { label: 'Copy the link to this page', icon: 'link', onClick: () => copy(window.location.href) });
+        items.push(
+          ...(document.querySelector('.sp-launch') ? [{ label: 'Search everything', icon: 'search', hint: keyLabel('Mod+K'), onClick: () => window.dispatchEvent(new CustomEvent('elt-open-search', { detail: '' })) } as MenuItem, 'sep' as MenuItem] : []),
+          { label: 'Back', icon: 'back', disabled: window.history.length < 2, onClick: () => window.history.back() },
+          { label: 'Reload', icon: 'sync', onClick: () => window.location.reload() },
+          { label: 'Print this page', icon: 'print', hint: keyLabel('Mod+P'), onClick: () => window.print() },
+          'sep',
+          { label: 'Copy the link to this page', icon: 'link', onClick: () => copy(window.location.href) },
+        );
       e.preventDefault();
       setOpen({ x: e.clientX, y: e.clientY, items });
     };

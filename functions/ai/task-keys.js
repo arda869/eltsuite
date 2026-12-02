@@ -25,7 +25,7 @@ export function hasAnswer(k) {
     if(['categorise','label','gapped','matching','pairs'].includes(k.t))return ints(d.map,10000);
     if(k.t==='sentences')return ints(d.order,10000);
     if(k.t==='crossword')return strings(d.words);
-    if(k.t==='wordsearch')return !!d.placed?.length;
+    if(k.t==='wordsearch'||k.t==='snake')return !!d.placed?.length;
   }
   return false;
 }

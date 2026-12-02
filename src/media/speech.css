@@ -106,3 +106,72 @@
 .speech-start-card span { font-size: 12.5px; color: #5c7168; line-height: 1.45; }
 .speech-dialog .speech-script { min-height: 0; }
 @media (max-width: 760px) { .speech-dialog .speech-speakers .speech-cast-card { grid-template-columns: 38px minmax(0, 1fr) minmax(0, 1fr); } .speech-start { grid-template-columns: 1fr; } }
+
+/* Third pass (Monday wishes): the ELT Suite window. The cast sits in a column on the left, the script
+   is the page on the right, and each speaker keeps one colour on their card and on their lines.
+   Shared window parts (header, buttons, footer) come from windows.css. */
+.speech-dialog.speech-dialog:not(.song-dialog) { width: min(1180px, calc(100vw - 32px)); height: min(820px, calc(100dvh - 32px)); background: var(--paper); color: var(--ink); --c0: #a8473a; --c1: #2f6f9f; --c2: #6d5bd0; --c3: #4f7a5a; }
+.speech-dialog > .win-head { padding: 22px 26px 18px; border-bottom: 1px solid var(--hair); flex: none; }
+.speech-dialog.speech-dialog .speech-panes { flex: 1; min-height: 0; display: grid; grid-template-columns: 330px minmax(0, 1fr); padding: 0; overflow: hidden; }
+.speech-panes > .speech-cast { padding: 18px 18px 22px 26px; border-right: 1px solid var(--hair); background: var(--paper-soft); overflow-y: auto; }
+.speech-panes > .speech-sheet { padding: 18px 26px 26px; overflow-y: auto; min-width: 0; }
+.speech-dialog .speech-panes .speech-section { margin: 0 0 12px; align-items: center; }
+.speech-dialog .speech-panes .speech-section h3 { font: 800 11px/1.2 var(--sans); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); margin: 0 auto 0 0; }
+.speech-count { font: 12.5px var(--sans); color: var(--soft); }
+.speech-section-acts { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+.speech-dialog .speech-section-acts .btn { height: 34px; min-height: 34px; padding: 0 12px; border-radius: 10px; font-size: 13px; }
+
+/* Voices: one card per speaker. */
+.speech-dialog .speech-panes .speech-speakers { display: flex; flex-direction: column; gap: 10px; }
+.speech-dialog .speech-panes .speech-speakers .speech-cast-card {
+  display: grid; position: relative; grid-template-columns: 36px minmax(0, 1fr) auto; grid-template-areas: 'av name name' 'voice voice voice' 'accent accent prev';
+  gap: 8px 10px; align-items: end; padding: 12px; margin: 0; border: 1px solid var(--hair); border-radius: 14px; background: var(--paper); box-shadow: inset 3px 0 0 var(--cast, var(--c0));
+}
+.speech-panes .speech-cast-card.cast-1 { --cast: var(--c1); } .speech-panes .speech-cast-card.cast-2 { --cast: var(--c2); } .speech-panes .speech-cast-card.cast-3 { --cast: var(--c3); }
+.speech-dialog .speech-panes .speech-cast-card .speech-avatar { grid-area: av; grid-row: auto; align-self: end; width: 36px; height: 36px; border-radius: 50%; font: 700 15px var(--sans); color: #fff; background: var(--cast, var(--c0)); }
+.speech-dialog .speech-panes .speech-cast-card label { grid-column: auto; font: 600 11.5px var(--sans); color: var(--muted); }
+.speech-dialog .speech-panes .speech-cast-card label:nth-of-type(1) { grid-area: name; padding-right: 30px; }
+.speech-dialog .speech-panes .speech-cast-card label:nth-of-type(2) { grid-area: voice; }
+.speech-dialog .speech-panes .speech-cast-card label:nth-of-type(3) { grid-area: accent; }
+.speech-dialog .speech-panes .speech-cast-card .speech-voice-preview { grid-area: prev; grid-column: auto; grid-row: auto; align-self: end; height: 38px; }
+.speech-dialog .speech-panes .speech-cast-card .speech-remove { position: absolute; top: 8px; right: 8px; width: 30px; height: 30px; min-height: 30px; border-radius: 8px; border-color: transparent; background: transparent; color: var(--soft); }
+.speech-dialog .speech-panes .speech-cast-card :is(input, .sel, select) { height: 38px; min-height: 38px; border: 1px solid var(--hair-strong); border-radius: 10px; background: var(--paper); color: var(--ink); font-size: 13.5px; }
+.speech-add-speaker { width: 100%; margin-top: 10px; height: 42px; border: 1.5px dashed var(--hair-strong); border-radius: 12px; background: transparent; color: var(--muted); font: 600 13.5px var(--sans); cursor: pointer; }
+.speech-add-speaker:hover:not(:disabled) { border-color: var(--accent); color: var(--accent-text); background: color-mix(in srgb, var(--accent) 6%, transparent); }
+.speech-add-speaker:disabled { opacity: .45; cursor: default; }
+.speech-panes .speech-preview-note { font-size: 12px; line-height: 1.5; color: var(--soft); margin: 12px 2px 0; }
+
+/* Script: a conversation, each line tagged in its speaker's colour. */
+.speech-panes .speech-hint { font-size: 12.5px; color: var(--soft); margin: 0 0 12px; }
+.speech-panes .speech-hint kbd { background: var(--surface); box-shadow: inset 0 0 0 1px var(--hair); }
+.speech-dialog .speech-panes .speech-script { min-height: 0; margin: 0 0 12px; border: 1px solid var(--hair); border-radius: 16px; background: var(--paper); box-shadow: none; }
+.speech-dialog .speech-panes .speech-script-row { grid-template-columns: 18px 118px minmax(0, 1fr) 80px 28px; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--hair); }
+.speech-dialog .speech-panes .speech-script-row:focus-within { background: color-mix(in srgb, var(--cast, var(--c0)) 4%, var(--paper)); box-shadow: inset 3px 0 0 var(--cast, var(--c0)); }
+.speech-panes .speech-script-row.cast-1 { --cast: var(--c1); } .speech-panes .speech-script-row.cast-2 { --cast: var(--c2); } .speech-panes .speech-script-row.cast-3 { --cast: var(--c3); }
+.speech-dialog .speech-panes .speech-script-speaker .sel { height: 32px; min-height: 32px; padding: 0 10px 0 12px; border: 0; border-radius: 999px; background: color-mix(in srgb, var(--cast, var(--c0)) 12%, var(--paper)); color: color-mix(in srgb, var(--cast, var(--c0)) 75%, var(--ink)); font: 700 13px var(--sans); }
+.speech-dialog .speech-panes .speech-script-row > textarea { font: 16px/1.6 var(--serif) !important; color: var(--ink); padding: 3px 2px; }
+.speech-dialog .speech-panes .speech-row-actions .btn:hover:not(:disabled) { background: var(--surface); border-color: var(--hair); }
+.speech-dialog .speech-panes .speech-line-settings > summary { color: var(--soft); }
+.speech-dialog .speech-panes .speech-line-settings > div { background: var(--surface); }
+.speech-dialog .speech-panes .speech-paste { background: var(--surface); border-radius: 14px; margin: 0 0 12px; }
+.speech-dialog .speech-panes .speech-start { margin: 0 0 12px; }
+.speech-dialog .speech-panes .speech-start-card { border: 1px solid var(--hair); border-radius: 14px; background: var(--paper); color: var(--ink); }
+.speech-dialog .speech-panes .speech-start-card:hover:not(:disabled) { border-color: var(--accent); box-shadow: 0 8px 22px -16px rgba(38, 36, 32, .5); }
+.speech-dialog .speech-panes .speech-start-card span { color: var(--muted); }
+.speech-dialog .speech-panes > .speech-sheet > .btn { height: 38px; border-radius: 10px; }
+.speech-dialog .speech-footer { flex: none; padding: 14px 26px; }
+.speech-dialog .speech-feedback { font-size: 12.5px; color: var(--muted); }
+.speech-dialog :focus-visible { outline-color: var(--accent-text); }
+@media (max-width: 860px) {
+  .speech-dialog.speech-dialog:not(.song-dialog) { height: calc(100dvh - 16px); }
+  .speech-dialog.speech-dialog .speech-panes { grid-template-columns: 1fr; overflow-y: auto; }
+  .speech-panes > .speech-cast, .speech-panes > .speech-sheet { overflow: visible; border-right: 0; padding-inline: 16px; }
+  .speech-panes > .speech-cast { border-bottom: 1px solid var(--hair); }
+  .speech-dialog > .win-head { padding: 16px; }
+}
+@media (max-width: 650px) { .speech-dialog .speech-panes .speech-script-row { grid-template-columns: 20px minmax(0, 1fr) 80px 24px; padding: 12px 10px; } }
+.speech-dialog.speech-dialog .btn:not(.primary):not(.win-btn):not(.win-x) { color: var(--ink); border-color: var(--hair-strong); background: var(--paper); }
+.speech-dialog.speech-dialog .btn:not(.primary):not(.win-btn):not(.win-x):hover:not(:disabled) { background: var(--surface); }
+.speech-dialog .speech-panes .speech-row-actions .btn { color: var(--muted); border-color: transparent !important; background: transparent !important; }
+.speech-dialog .speech-panes .speech-row-actions .btn:hover:not(:disabled) { color: var(--ink); background: var(--surface) !important; }
+.speech-dialog .speech-panes .speech-cast-card .speech-remove { border-color: transparent !important; background: transparent !important; color: var(--soft) !important; font-size: 18px; }

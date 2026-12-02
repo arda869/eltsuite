@@ -2,7 +2,7 @@
 .dz-layer-heading{display:grid;gap:3px}.dz-layer-heading>div{display:flex;align-items:center;gap:7px}.dz-layer-heading strong,.dz-marker-heading strong,.dz-layer-arrange strong{font:700 13px var(--sans,Arial,sans-serif)}
 .dz-layer-heading span{display:grid;place-items:center;min-width:19px;height:19px;padding:0 3px;border-radius:10px;background:color-mix(in srgb,var(--dz,#8c6ca7) 14%,var(--dz-panel,#fff));color:var(--dz-ink,#302e31);font:700 11px var(--sans,Arial,sans-serif)}
 .dz-layer-heading p,.dz-map-marker-key p{margin:0;color:var(--dz-muted,#77717a);font:11px/1.4 var(--sans,Arial,sans-serif)}
-.dz-layer-list{display:grid;gap:4px;min-width:0;max-height:min(48vh,440px);overflow-y:auto;overscroll-behavior:contain;padding:2px 3px 2px 0;scrollbar-width:thin}
+.dz-layer-list{display:grid;gap:4px;min-width:0;max-height:min(48vh,440px);overflow-y:auto;overscroll-behavior:contain;padding:2px 3px 2px 0;}
 .dz-layer-row{display:grid;grid-template-columns:16px minmax(0,1fr) auto;align-items:center;column-gap:5px;min-height:36px;padding:3px 5px;border:1px solid var(--dz-line,#d8d4da);border-radius:9px;background:var(--dz-panel,#fff);box-shadow:0 1px 3px #0000000b;transition:border-color .14s,box-shadow .14s,opacity .14s}
 .dz-layer-row.is-selected{border-color:var(--dz,#8c6ca7);box-shadow:0 0 0 2px color-mix(in srgb,var(--dz,#8c6ca7) 14%,transparent)}.dz-layer-row.is-hidden{opacity:.57}
 .dz-layer-check{display:grid;place-items:center}.dz-layer-check input{width:15px;height:15px;cursor:pointer}
@@ -19,3 +19,12 @@
 .dz-map-history{display:flex;align-items:center;gap:5px}.dz-map-history button{display:flex;align-items:center;gap:4px;font-size:12px}.dz-map-history button:first-letter{font-size:18px}
 .dz-map-layer-panel button:focus-visible,.dz-map-marker-key button:focus-visible,.dz-map-marker-key input:focus-visible,.dz-map-history button:focus-visible{outline:2px solid var(--dz,#8c6ca7);outline-offset:2px}
 @media(max-width:900px){.dz-layer-list{max-height:270px}.dz-layer-arrange>div{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+/* Before-and-after maps and the key's rows (map revamp). */
+.dz-map-pair-seg{display:flex;margin:4px 0 6px}
+.dz-map-pair-seg button{flex:1;height:30px}
+.dz-map-key-rows{display:grid;gap:6px;margin:8px 0}
+.dz-map-key-rows>span{font:700 12px var(--sans,Karla,sans-serif);color:var(--muted,#6b655e)}
+.dz-map-key-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 30px;gap:6px;align-items:center}
+.dz-map-key-row input{min-width:0}
+.dz-map-key-row>button{height:30px;border:1px solid var(--hair-strong,#d6d3cd);border-radius:8px;background:var(--paper,#fff);cursor:pointer}

@@ -168,6 +168,9 @@ function packExport(kind: string, d: Record<string, any>, out: string[]) {
     case 'wordsearch':
       out.push(`[[${kind}${d.from === 'notebook' ? ' from=notebook' : ''}]]`, ...(d.words ?? []).filter((w: any) => w.word).map((w: any) => `${w.word} = ${w.clue ?? ''}`), `[[/${kind}]]`, '');
       return;
+    case 'snake':
+      out.push(`[[snake${d.decoys ? ` decoys="${String(d.decoys).replace(/"/g, '')}"` : ''}]]`, ...(d.words ?? []).filter((w: any) => w.word).map((w: any) => (w.clue ? `${w.word} = ${w.clue}` : w.word)), '[[/snake]]', '');
+      return;
   }
 }
 
@@ -378,6 +381,12 @@ function packImport(kind: string, a: Record<string, string>, content: string[], 
       });
       if (words.length < 2) errors.push({ line: start + 1, message: `[[${kind}]] needs at least two words` });
       return [node(kind, { words, from: a.from === 'notebook' ? 'notebook' : '' })];
+    }
+    case 'snake': {
+      // One word to find on each line, with an optional “= clue”.
+      const words = lines.map(({ x }) => { const m = /^(.+?)\s*=\s*(.*)$/.exec(x); return { word: (m?.[1] ?? x).trim(), clue: (m?.[2] ?? '').trim() }; });
+      if (words.length < 2) errors.push({ line: start + 1, message: '[[snake]] needs at least two words' });
+      return [node('snake', { words, decoys: a.decoys ?? '', from: '' })];
     }
     case 'speaking': {
       const images = lines.filter((l) => /^image:/i.test(l.x)).map((l) => l.x.replace(/^image:\s*/i, ''));
@@ -592,6 +601,7 @@ export function importLesson(text: string): ImportResult {
         case 'pairs':
         case 'crossword':
         case 'wordsearch':
+        case 'snake':
           packImport(kind, a, content, start, at, errors).forEach((n) => body.push(n));
           break;
         case 'box': {

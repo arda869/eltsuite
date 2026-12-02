@@ -11,8 +11,19 @@ try {
     for (const uid of ['teacher', 'other']) await setDoc(doc(c.firestore(), 'users', uid), { role: 'teacher' });
     await setDoc(doc(c.firestore(), 'sharedFolders', 'library'), { owner: 'teacher', name: 'Library', members: { other: { role: 'edit' } }, memberIds: ['other'] });
   });
+  await env.withSecurityRulesDisabled(async c => {
+    await setDoc(doc(c.firestore(), 'sharedDocs', 'style'), {
+      kind: 'lesson', owner: 'teacher', title: 'Lesson', lessonStyle: 'teen', memberIds: ['other'], members: {other: {role:'edit'}},
+    });
+  });
   const teacher = env.authenticatedContext('teacher', { email: 'teacher@example.com' }).firestore();
   const other = env.authenticatedContext('other', { email: 'other@example.com' }).firestore();
+  const sharedLesson = user => doc(user, 'sharedDocs', 'style');
+  await assertSucceeds(updateDoc(sharedLesson(other), {title:'Renamed legacy lesson'}));
+  for (const user of [teacher, other]) {
+    for (const lessonStyle of ['adult','young','exam']) await assertSucceeds(updateDoc(sharedLesson(user), {lessonStyle}));
+    await assertFails(updateDoc(sharedLesson(user), {lessonStyle:'poster'}));
+  }
   globalThis.fileTestDb = teacher;
   globalThis.fileTestUid = 'teacher';
   await build({ entryPoints: ['src/lib/fileNames.ts'], outfile: output, bundle: true, format: 'esm', platform: 'node', external: ['firebase/firestore'], plugins: [{ name: 'test-session', setup(b) {

@@ -10,7 +10,7 @@ import { Select } from '../components/Select';
 // anything a task can: words, IPA, a gap, a choice. The lines and arrows are drawn around the
 // boxes wherever they end up, in the editor, for learners and on paper.
 
-export type DgKind = 'mind' | 'venn' | 'compare' | 'cline' | 'flow' | 'cycle' | 'tree' | 'quad' | 'pyramid';
+export type DgKind = 'mind' | 'venn' | 'compare' | 'cline' | 'flow' | 'steps' | 'cycle' | 'tree' | 'quad' | 'pyramid';
 export type DgAttrs = { id: string; kind: DgKind; title: string; labels: string[] };
 
 type Spec = { label: string; hint: string; min: number; max: number; add?: string; cellLabel?: (i: number, n: number) => string | null; ends?: string[] };
@@ -20,6 +20,7 @@ export const DG: Record<DgKind, Spec> = {
   compare: { label: 'T-chart', hint: 'Columns side by side: pros and cons, formal and informal, then and now', min: 2, max: 4, add: 'column', cellLabel: () => 'Column title' },
   cline: { label: 'Cline', hint: 'A scale from one end to the other: always … never, certain … impossible, hot … freezing', min: 3, max: 8, add: 'point', ends: ['One end', 'The other end'] },
   flow: { label: 'Flow chart', hint: 'Steps in order with arrows: a process, a story, instructions, a sentence pattern', min: 2, max: 8, add: 'step' },
+  steps: { label: 'Flow chart down the page', hint: 'Boxes of sentences, one under the other, with an arrow between them. Put numbered gaps in the boxes for a summary to complete', min: 2, max: 10, add: 'box' },
   cycle: { label: 'Cycle', hint: 'Steps that come round again: life cycles, daily routines, the water cycle', min: 3, max: 6, add: 'step' },
   tree: { label: 'Tree', hint: 'One word or idea at the top and its branches: word families, categories, a family tree', min: 3, max: 7, add: 'branch' },
   quad: { label: 'Four squares', hint: 'Two lines across each other: formal or informal, spoken or written, likely or unlikely', min: 4, max: 4, ends: ['Top', 'Bottom', 'Left', 'Right'] },
@@ -36,6 +37,7 @@ const EXAMPLES: Record<DgKind, { labels: string[]; cells: [string, string?][] }>
   compare: { labels: [], cells: [['Could you…? I would like…', 'Formal'], ['Can you…? I want…', 'Informal']] },
   cline: { labels: ['100%', '0%'], cells: [['always'], ['usually'], ['often'], ['sometimes'], ['never']] },
   flow: { labels: [], cells: [['Wake up'], ['Have breakfast'], ['Go to school'], ['Start lessons']] },
+  steps: { labels: [], cells: [['Choose a topic you know well.'], ['Make a plan: one idea for each paragraph.'], ['Write your first draft.'], ['Check your grammar and spelling.']] },
   cycle: { labels: [], cells: [['egg'], ['caterpillar'], ['chrysalis'], ['butterfly']] },
   tree: { labels: [], cells: [['act'], ['action'], ['actor'], ['active']] },
   quad: { labels: ['Formal', 'Informal', 'Spoken', 'Written'], cells: [['Good morning, everyone.'], ['Dear Sir or Madam,'], ['Hi! How’s it going?'], ['Hey, see you later x']] },
@@ -116,6 +118,15 @@ function Lines({ kind, id, stage, n }: { kind: DgKind; id: string; stage: React.
           const a = edge(rs[i], mid(rs[i + 1]));
           const b = edge(rs[i + 1], mid(rs[i]), 8);
           out.push(<path key={i} d={`M${a.x} ${a.y} L${b.x} ${b.y}`} {...arrow} />);
+        }
+      } else if (kind === 'steps') {
+        // A solid arrow down from the middle of each box to the next, like a coursebook flow chart.
+        for (let i = 0; i < rs.length - 1; i++) {
+          const x = W / 2;
+          const y1 = rs[i].y + rs[i].h + 3;
+          const y2 = rs[i + 1].y - 3;
+          const head = Math.min(11, Math.max(6, (y2 - y1) * 0.55));
+          out.push(<path key={i} className="dg-down" d={`M${x - 3.5} ${y1} H${x + 3.5} V${y2 - head} H${x + 10} L${x} ${y2} L${x - 10} ${y2 - head} H${x - 3.5} Z`} />);
         }
       } else if (kind === 'cycle' && rs.length > 2) {
         const cx = W / 2;

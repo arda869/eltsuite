@@ -1,0 +1,75 @@
+/* Board games that feel like a real game (BoardPieces.tsx): pawns that hop, a 3D die, free boards. */
+.ca-board-stage { position: relative; }
+
+/* Pawns stand above the squares and glide from one to the next with a hop. */
+.bp-pawns { position: absolute; inset: 0; pointer-events: none; }
+.bp-at { position: absolute; transform: translate(-50%, -100%); transition: left .24s cubic-bezier(.3,.7,.3,1), top .24s cubic-bezier(.3,.7,.3,1); }
+.bp-hop { display: block; transform-origin: 50% 100%; animation: bp-hop .26s cubic-bezier(.3,.7,.3,1); }
+@keyframes bp-hop { 0% { transform: translateY(0) scale(1); } 45% { transform: translateY(-16px) scale(1.06, .96); } 85% { transform: translateY(0) scale(1.05, .92); } 100% { transform: translateY(0) scale(1); } }
+.bp-pawn { position: relative; display: block; filter: drop-shadow(0 3px 3px rgba(20,14,8,.25)); }
+.bp-pawn svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.bp-pawn b { position: absolute; left: 0; right: 0; top: 56%; text-align: center; color: #fff; font: 800 1em/1 var(--sans); letter-spacing: .02em; text-shadow: 0 1px 1px rgba(0,0,0,.35); }
+.bp-pawn.now { animation: bp-bob 1.4s ease-in-out infinite; }
+@keyframes bp-bob { 50% { transform: translateY(-4px); } }
+
+/* The die: a solid cube with rounded edges and dished pips, seen from above as on a table, which
+   tumbles and lands with the rolled face to the front. */
+.bp-die { --d: 54px; position: relative; width: 84px; height: 84px; padding: 0; border: 0; background: none; perspective: 380px; perspective-origin: 50% 50%; cursor: pointer; }
+.bp-die:disabled { cursor: default; }
+.bp-tilt { position: absolute; left: 50%; top: 46%; width: var(--d); height: var(--d); margin: calc(var(--d) / -2) 0 0 calc(var(--d) / -2); transform-style: preserve-3d; transform: rotateX(6deg) rotateY(-5deg) rotateZ(-6deg); }
+.bp-cube { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform 1s cubic-bezier(.2,.75,.25,1.04); }
+.bp-core { position: absolute; inset: 2px; background: #e6dccb; transform: rotateX(90deg); }
+.bp-face { position: absolute; inset: 0; box-sizing: border-box; display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); padding: 15%; border-radius: 18%;
+  background: radial-gradient(120% 120% at 30% 25%, #fffefa, #f1e9db 70%, #e3d7c3); box-shadow: inset 0 0 0 1px rgba(120,96,64,.16), inset 0 0 8px rgba(120,96,64,.12); }
+.bp-face i { width: 78%; aspect-ratio: 1; place-self: center; border-radius: 50%; visibility: hidden; background: radial-gradient(circle at 55% 60%, #3d342d, #17120f 72%); box-shadow: inset 0 1.5px 1.5px rgba(0,0,0,.45), 0 1px 0 rgba(255,255,255,.7); }
+.bp-face i.on { visibility: visible; }
+.bp-face.f1 i.on { width: 100%; background: radial-gradient(circle at 55% 60%, color-mix(in srgb, var(--accent, #c0533a) 80%, #000), var(--accent, #c0533a) 72%); }
+.bp-face.f1 { transform: translateZ(calc(var(--d) / 2)); }
+.bp-face.f6 { transform: rotateY(180deg) translateZ(calc(var(--d) / 2)); }
+.bp-face.f2 { transform: rotateY(90deg) translateZ(calc(var(--d) / 2)); }
+.bp-face.f5 { transform: rotateY(-90deg) translateZ(calc(var(--d) / 2)); }
+.bp-face.f3 { transform: rotateX(90deg) translateZ(calc(var(--d) / 2)); }
+.bp-face.f4 { transform: rotateX(-90deg) translateZ(calc(var(--d) / 2)); }
+.bp-die-shadow { position: absolute; left: 50%; top: 50%; width: 66px; height: 66px; margin: -29px 0 0 -31px; border-radius: 30%; background: radial-gradient(closest-side, rgba(20,14,8,.3), transparent); z-index: -1; }
+.bp-die:not(:disabled):hover .bp-tilt { transform: rotateX(8deg) rotateY(-7deg) rotateZ(-2deg) translateZ(6px); transition: transform .25s; }
+.bp-die:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; border-radius: 16px; }
+
+/* Free boards: a race track, a ring of bubbles, or squares round the edge, with the question in the middle. */
+.bp-free { position: relative; width: 100%; aspect-ratio: 1000 / 680; border-radius: 24px; overflow: hidden;
+  background: radial-gradient(120% 100% at 50% 0%, color-mix(in srgb, var(--accent) 10%, #fffdf8), color-mix(in srgb, var(--accent) 16%, #f3ece0));
+  box-shadow: inset 0 0 0 1px rgba(80,60,40,.12), 0 12px 28px -18px rgba(30,24,18,.55); }
+.bp-under { position: absolute; inset: 0; width: 100%; height: 100%; }
+.bp-lane { fill: color-mix(in srgb, var(--accent) 30%, #8f6b4b); stroke: rgba(255,255,255,.6); stroke-width: 3; }
+.bp-infield { fill: color-mix(in srgb, var(--accent) 8%, #fffaf1); stroke: rgba(80,60,40,.25); stroke-width: 2; }
+.bp-ring { fill: none; stroke: color-mix(in srgb, var(--accent) 45%, #b89a7a); stroke-width: 10; stroke-dasharray: 2 18; stroke-linecap: round; }
+.bp-edge { fill: color-mix(in srgb, var(--accent) 24%, #e8dccb); }
+.bp-centre { position: absolute; left: 50%; top: 50%; translate: -50% -50%; max-width: 44%; display: grid; justify-items: center; gap: 8px; text-align: center; font: 700 clamp(16px, 3.4cqw, 38px)/1.1 var(--serif); color: var(--ink); }
+.bp-free { container-type: inline-size; }
+.bp-centre img { max-height: 30cqw; max-width: 100%; border-radius: 12px; }
+/* A speech bubble: a rounded box with a tail, both drawn with the same ink outline. */
+.bp-centre.bubble span { position: relative; padding: .5em 1em .55em; border: 3px solid var(--ink); border-radius: .9em; background: #fff; box-shadow: 0 6px 0 -1px rgba(30,24,18,.12); }
+.bp-centre.bubble span::before, .bp-centre.bubble span::after { content: ''; position: absolute; left: 24%; top: 100%; border-style: solid; border-color: transparent; }
+.bp-centre.bubble span::before { margin-top: 0; border-width: 18px 16px 0 0; border-top-color: var(--ink); }
+.bp-centre.bubble span::after { margin: -1px 0 0 3px; border-width: 13px 11px 0 0; border-top-color: #fff; }
+.bp-border .bp-centre { max-width: 56%; }
+.bp-spot { position: absolute; display: grid; }
+.bp-upright { display: grid; width: 100%; height: 100%; }
+.bp-spot .ca-sq { width: 100%; height: 100%; min-height: 0; aspect-ratio: auto; box-sizing: border-box; overflow: hidden; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 2px; text-align: center; font: 500 clamp(8px, 1.3cqw, 14px)/1.15 var(--sans); }
+.bp-spot.round .ca-sq { border-radius: 50%; padding: 12%; }
+.bp-track .bp-spot .ca-sq { border-radius: 10px; }
+.bp-spot .ca-sq .ca-sq-n { position: static; font: 800 clamp(7px, 1cqw, 11px) var(--sans); color: var(--soft); }
+.bp-spot .ca-sq .ca-pic { max-height: 45%; max-width: 80%; border-radius: 6px; }
+
+/* Every square looks like a printed square; the one just landed on rises and glows. */
+.ca-board .ca-sq, .bp-spot .ca-sq { box-shadow: inset 0 -3px 0 rgba(80,60,40,.08), 0 1px 2px rgba(30,24,18,.12); transition: transform .25s cubic-bezier(.2,.9,.3,1.3), box-shadow .25s; }
+.ca-sq:nth-child(even of .ca-sq):not(.start, .finish, .special) { background: color-mix(in srgb, var(--accent) 7%, var(--paper)); }
+.ca-sq.landed { transform: translateY(-3px) scale(1.06); box-shadow: 0 0 0 3px var(--accent), 0 10px 22px -6px color-mix(in srgb, var(--accent) 60%, transparent); z-index: 1; }
+.ca-sq.start, .ca-sq.finish { background: repeating-linear-gradient(45deg, #2b2724 0 10px, #36312c 10px 20px); }
+.ca-sq.finish { background: conic-gradient(#2b2724 25%, #f6f2ea 0 50%, #2b2724 0 75%, #f6f2ea 0) 0 0 / 18px 18px; color: #2b2724; }
+.ca-sq.finish .ca-sq-text { padding: 2px 6px; border-radius: 6px; background: #fff; }
+
+/* The question card turns over when a square is landed on. */
+.ca-board-side .ca-prompt { animation: bp-card .5s cubic-bezier(.2,.8,.25,1.1); transform-origin: 50% 100%; }
+@keyframes bp-card { from { transform: perspective(600px) rotateX(70deg) translateY(10px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) { .bp-at, .bp-cube { transition: none; } .bp-hop, .bp-pawn.now, .ca-board-side .ca-prompt { animation: none; } }

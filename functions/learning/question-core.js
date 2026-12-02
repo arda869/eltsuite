@@ -88,12 +88,46 @@ function scorePack(e, r) {
       const pl = k.placed ?? [];
       return { got: pl.filter((p) => found.has(`${p.row},${p.col},${p.dir}`)).length, max: pl.length };
     }
+    case "snake": {
+      const rings = new Set(Array.isArray(r) ? r.map(String) : []);
+      const pl = k.placed ?? [];
+      return { got: pl.filter((p) => rings.has(`${p.start},${String(p.word).length}`)).length, max: pl.length };
+    }
   }
 }
 
+// src/lib/calendar.ts
+var calResponse = (r) => {
+  const v = r && typeof r === "object" && !Array.isArray(r) ? r.cal : void 0;
+  return { s: v?.s && typeof v.s === "object" ? v.s : {}, e: Array.isArray(v?.e) ? v.e : [] };
+};
+var calAnswered = (r) => {
+  const v = calResponse(r);
+  return Object.values(v.s).some((x) => String(x ?? "").trim()) || v.e.some((e) => e.text.trim());
+};
+function scoreCalendar(k, r) {
+  if (k.review) return { got: 0, max: 0 };
+  const v = calResponse(r);
+  let got = 0, max = 0;
+  for (const [id, answers] of Object.entries(k.slots)) {
+    const valid = answers.filter((x) => x.trim());
+    if (!valid.length) continue;
+    max++;
+    const given = normalise(String(v.s[id] ?? ""));
+    if (given && valid.some((x) => normalise(x) === given)) got++;
+  }
+  for (const ex of k.expect) {
+    if (!ex.at.length) continue;
+    max++;
+    const hit = v.e.some((e) => ex.at.some((at) => at.day === e.day && at.time === e.time) && (!ex.answers.some((x) => x.trim()) || ex.answers.some((x) => normalise(x) === normalise(e.text))));
+    if (hit) got++;
+  }
+  return { got, max };
+}
+
 // src/lib/questions.ts
-var QUESTION_TYPES = ["gap", "mcq", "choice", "match", "dropgap", "order", "writing", "reflect", "upload", "pq", "tt"];
-var isQuestion = (n) => !!n.attrs?.id && !n.attrs?.example && QUESTION_TYPES.includes(n.type ?? "") && !(n.type === "pq" && n.attrs?.kind === "speaking") && !(n.type === "tt" && n.attrs?.mode !== "complete");
+var QUESTION_TYPES = ["gap", "mcq", "choice", "match", "dropgap", "order", "writing", "reflect", "upload", "pq", "tt", "calendar"];
+var isQuestion = (n) => !!n.attrs?.id && !n.attrs?.example && QUESTION_TYPES.includes(n.type ?? "") && !(n.type === "pq" && n.attrs?.kind === "speaking") && !(n.type === "tt" && n.attrs?.mode !== "complete") && !(n.type === "calendar" && (n.attrs?.mode ?? "read") === "read");
 function pickState(r) {
   if (Array.isArray(r)) return { h: r.filter((x) => typeof x === "number"), b: [] };
   if (r && typeof r === "object" && Array.isArray(r.h)) return { h: r.h, b: r.b ?? [] };
@@ -143,11 +177,12 @@ var reflectAnswered = (r) => {
   const v = r;
   return !!v.ratings && Object.values(v.ratings).some((x) => typeof x === "number" ? x > 0 || x === 0 : Array.isArray(x) ? x.length > 0 : typeof x === "string" && !!x.trim());
 };
-var isAnswered = (r) => !!r && typeof r === "object" && !Array.isArray(r) && "files" in r ? (r.files?.length ?? 0) > 0 : !!r && typeof r === "object" && !Array.isArray(r) && "pick" in r ? Array.isArray(r.pick) ? r.pick.length > 0 : typeof r.pick === "number" : !!r && typeof r === "object" && !Array.isArray(r) && "ratings" in r ? reflectAnswered(r) : !!(r !== void 0 && !(r && typeof r === "object" && !Array.isArray(r) && !textOf(r)) && r !== void 0 && r !== null && r !== "" && !(Array.isArray(r) && (r.length === 0 || r.every((x) => x === -1 || x === null))));
+var isAnswered = (r) => !!r && typeof r === "object" && !Array.isArray(r) && "files" in r ? (r.files?.length ?? 0) > 0 : !!r && typeof r === "object" && !Array.isArray(r) && "pick" in r ? Array.isArray(r.pick) ? r.pick.length > 0 : typeof r.pick === "number" : !!r && typeof r === "object" && !Array.isArray(r) && "cal" in r ? calAnswered(r) : !!r && typeof r === "object" && !Array.isArray(r) && "ratings" in r ? reflectAnswered(r) : !!(r !== void 0 && !(r && typeof r === "object" && !Array.isArray(r) && !textOf(r)) && r !== void 0 && r !== null && r !== "" && !(Array.isArray(r) && (r.length === 0 || r.every((x) => x === -1 || x === null))));
 function scoreQuestion(entry, r) {
   if (!entry || entry.ungraded) return { got: 0, max: 0 };
   switch (entry.kind) {
     case "activity":
+    case "brief":
       return { got: 0, max: 0 };
     case "gap":
       if (!entry.answers.some((a) => a.trim())) return { got: 0, max: 0 };
@@ -176,6 +211,8 @@ function scoreQuestion(entry, r) {
       return { got: 0, max: 0 };
     case "pack":
       return scorePack(entry, r);
+    case "calendar":
+      return scoreCalendar(entry, r);
   }
 }
 export {

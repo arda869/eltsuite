@@ -40,6 +40,54 @@ For a multiple-choice question:
 )
 The answer belongs only in teacherOnly. For other question types, copy an example from ELT Suite and preserve its data. Never replace its type with a guess.
 
+ASSETS STILL TO BE MADE
+When a task needs a picture, recording, song or sound effect that does not exist yet, mark it with @make where it belongs: on its own line, or inside a sentence for a picture. Never use @image, @audio or @video for something that does not exist; those are only for copied files. Pasting never generates anything or uses the teacher's AI allowance: ELT Suite shows a placeholder, and the teacher opens the brief and chooses Generate or Upload instead. Briefs are never shown to learners. AI video is not available.
+Picture. Required: kind "image", style (one of Suite Photo, Suite Bright, Suite Storybook, Suite Editorial, Suite Ink), size (1:1, 4:3, 3:4, 16:9, 3:2 or 2:3), use ("screen" or "print"), alt, scene. scene gives the viewpoint and composition, who and what is where, what each person is doing, and every clue learners must see. absent lists what must not appear. For Learner A/B pictures, give each version its own @make in its own field with variant ("A" or "B"), same (what is identical in both) and only (details on this side only).
+@make(
+  kind: "image",
+  style: "Suite Ink",
+  size: "4:3",
+  use: "print",
+  alt: "A busy station platform at 8.15 with a clock, a train and four people",
+  scene: "Eye-level view along a station platform. The platform clock on the left shows 8.15. A red train waits on the right with its doors open. A woman in a yellow coat runs towards it with a suitcase. A man reads a timetable on the wall. Two children sit on a bench eating sandwiches.",
+  absent: "No words on signs except the platform number 3. No other clocks."
+)
+Recording. Required: kind "recording", lines, each with role and say (the exact words spoken, and nothing else). Put how a line is said in direction, never in say: "softly" shapes the delivery and is not read aloud. voices gives each role a distinct voice, accent and pace. Optional: title, pronunciation, effects ({ sound, at: "before line 1" | "after line 3" | "end" }), pause (seconds after a line).
+@make(
+  kind: "recording",
+  title: "Booking a table",
+  voices: [
+    { role: "Waiter", voice: "a calm man in his forties", accent: "Scottish", pace: "steady" },
+    { role: "Guest", voice: "a cheerful young woman", accent: "Australian", pace: "quick" }
+  ],
+  lines: [
+    { role: "Waiter", say: "Good evening. Do you have a booking?", direction: "polite, a little tired" },
+    { role: "Guest", say: "Yes, for two, at eight. The name is Ellis.", direction: "friendly", pause: 0.8 },
+    { role: "Waiter", say: "Ah yes, Ellis. Follow me, please." }
+  ],
+  pronunciation: "Ellis: EL-iss",
+  effects: [{ sound: "cafe", at: "before line 1" }]
+)
+Song. Required: kind "song", title, genre, lyrics (parts in order, each { part, lines }). Optional: audience (Young learners, Teenagers or Adults), level (Pre-A1 to C2), tempo, vocals, seconds (30, 60, 90, 120 or 180), keep (words or phrases that must stay exactly as written), notes (production notes, never sung).
+@make(
+  kind: "song",
+  title: "What time is it?",
+  audience: "Young learners",
+  level: "A1",
+  genre: "bright pop with ukulele",
+  tempo: "110 bpm",
+  vocals: "a child-friendly solo voice with the class answering",
+  seconds: 60,
+  keep: ["half past seven", "quarter to nine"],
+  lyrics: [
+    { part: "Verse 1", lines: ["Wake up, wake up, it's half past seven", "Time for breakfast, time to go"] },
+    { part: "Chorus", lines: ["What time is it? What time is it?", "It's quarter to nine, let's go!"] }
+  ],
+  notes: "Clap on the second beat in the chorus."
+)
+Sound effect. Required: kind "sound", sound (one of: ${['bell', 'chime', 'ding', 'beep', 'beeps', 'doorbell', 'knock', 'phone', 'typing', 'clock', 'page', 'cups', 'steps', 'applause', 'cafe', 'dog', 'birds', 'rain', 'wind', 'horn', 'traffic', 'siren', 'shutter'].join(', ')}), seconds, plays (where it plays in the activity). Another sound stays as an editable brief the teacher can upload a file for.
+@make(kind: "sound", sound: "doorbell", seconds: 2, plays: "Before the dialogue starts")
+
 COMPLEX NATIVE ELEMENTS
 The editor inserts complete, editable templates for the catalogue entries. For a complex element, use its actual template from the editor; do not improvise Tiptap node types or required fields. A single @element(data: { ... }) or @question(type: "<exact displayed name>", data: { ... }) can span multiple source lines. Keep teacher-only values in their private fields. The editor generates internal element IDs; omit them from teacher-facing timeline code.
 Timeline example:
@@ -56,6 +104,129 @@ Timeline example:
   ]
 )
 Timeline mark kinds are event, point, wave, period, repeat, arrow and question. x and x2 are positions from 30 to 970; wave, period, repeat and arrow need both. A repeat mark may use count from 2 to 12. The editor supplies IDs in the background.
+
+Chart example (a chart and a map are separate elements):
+@chart(
+  type: "bars",
+  title: "How we travel to school",
+  categories: ["Walk", "Bus", "Car", "Bike"],
+  series: [
+    { name: "Class A", values: [12, 8, 5, 3] },
+    { name: "Class B", values: [9, 11, 4, 2] }
+  ],
+  unit: "learners",
+  caption: "Source: a class survey"
+)
+Chart type is bars, lines, pie or table. Every series needs one number for each category. Optional fields: horizontal, min, max, step, unit, xLabel, yLabel, footnote, showValues, palette, caption. A series may have color ("#3d6fb6") and dashed (lines only).
+Map example (drawn like an exam plan: black ink, roads as two lines, grey rivers, boxes for buildings):
+@map(
+  title: "Riverside village",
+  items: [
+    { kind: "river", points: [{ x: 0, y: 0.12 }, { x: 0.5, y: 0.08 }, { x: 1, y: 0.14 }], label: "River", style: "waves" },
+    { kind: "road", points: [{ x: 0, y: 0.6 }, { x: 1, y: 0.6 }], label: "High Street" },
+    { kind: "road", points: [{ x: 0.5, y: 0.6 }, { x: 0.5, y: 0.95 }], label: "Mill Lane", style: "track" },
+    { kind: "roundabout", x: 0.5, y: 0.6, w: 0.1, h: 0.12 },
+    { kind: "building", x: 0.25, y: 0.38, w: 0.16, h: 0.14, label: "Library" },
+    { kind: "building", x: 0.75, y: 0.38, w: 0.16, h: 0.14, label: "", pattern: "hatch" },
+    { kind: "area", points: [{ x: 0.6, y: 0.7 }, { x: 0.95, y: 0.7 }, { x: 0.95, y: 0.95 }, { x: 0.6, y: 0.95 }], label: "Allotments", dashed: true },
+    { kind: "tree", x: 0.12, y: 0.82 },
+    { kind: "icon", x: 0.3, y: 0.82, w: 0.06, h: 0.08, icon: "parking", label: "Car park", iconStyle: "boxed" },
+    { kind: "marker", x: 0.75, y: 0.38, label: "A", style: "circle" },
+    { kind: "key", x: 0.85, y: 0.82, w: 0.24, h: 0.1, label: "Key", entries: [{ sym: "hatch", label: "Factory" }] },
+    { kind: "compass", x: 0.92, y: 0.24 }
+  ],
+  caption: "Label the map. Write the correct letter."
+)
+Map positions are fractions of the map from 0 (left or top) to 1 (right or bottom). road, river, footpath, wall, fence, bridge and area need points (an area needs at least three, and closes itself); every other kind (building, room, zone, water, roundabout, tree, gate, tower, door, compass, icon, marker, label, key) needs x and y, and may have w, h, label and rotation. A marker's label is its letter or number.
+Looks (style): road "outline" (two lines, the default), "main" (black with a dashed centre line), "grey" or "track"; a road may add dashed: true for a centre line. river "band" (grey, the default), "waves" or "line". footpath "single" or "double". wall "thick" or "thin" (both hatched). marker "circle", "square", "plain" or "here" (a "You are here" square and arrow). compass "cross" or "arrow". tree "round" or "conifer". building, room, zone and area may have pattern "hatch", "cross", "dots" or "grey", or a fill colour, and dashed: true for a dashed outline. icon takes a symbol name (for example parking, toilets, café, atm, checkin, baggage, train, car, tent, solar, infoboard, tablechairs, longtable, bins, bbq) and iconStyle "boxed", "plain" or "shaded". A key's entries use sym "hatch", "cross", "dots", "grey", "path", "tree" or "icon:<symbol>".
+A before-and-after map has panels: [{ title: "Now" }, { title: "Planned" }] and gives every item panel: 0 (first) or 1 (second); positions are fractions of that panel.
+
+Calendar (a read-only calendar or a calendar question):
+@calendar(
+  title: "My week",
+  view: "week",
+  start: "",
+  days: 5,
+  from: "09:00",
+  to: "17:00",
+  step: 60,
+  mode: "read",
+  slots: [
+    { day: "Monday", time: "09:00", text: "English class" },
+    { day: "Wednesday", time: "15:00", text: "Football" }
+  ]
+)
+view is "day", "week" or "month". start is "" for an undated practice calendar, or a date like "2026-03-02" for real dates. With real dates, each day is a date ("2026-03-03"); in an undated week or day, a weekday ("Tuesday"); in an undated month, a number from 1 to 35. Times are on the calendar's grid ("09:00", "09:30" with step: 30). A month has no times. days is 5 or 7 (week view); weekday names the day of an undated day view.
+mode "read" shows the calendar. mode "slots" makes blanks learners fill: { ..., blank: true, teacherOnly: { answers: ["Rehearsal", "Rehearse with B"] } } accepts any of the answers; options: ["Free", "Busy"] lets learners choose; example: true shows a blank already answered as a model. mode "create" lets learners add their own events; put the times that count under the calendar's own teacherOnly: { agreed: [ { at: [{ day: "Thursday", time: "14:00" }], answers: ["Rehearsal"] } ] }. List two times in at to accept either. review: true makes it open-ended (reviewed, not marked). shared: true gives the class one group calendar. Answers always go in teacherOnly, never in text.
+Learner A/B: give each version its own @calendar in its own field. A version's script never includes the other version's clues, learners' answers or another version's answers.
+Find a time to rehearse (A2–B1), Learner A field:
+${SUITE_SCRIPT_HEADER}
+Find a time to rehearse with your partner. Ask: "Are you free on Tuesday at ten?" Answer: "I'm busy then. How about Thursday at two?" Write the rehearsal in your calendar.
+@calendar(
+  title: "Learner A: my week",
+  view: "week",
+  start: "",
+  days: 5,
+  from: "09:00",
+  to: "16:00",
+  step: 60,
+  mode: "slots",
+  slots: [
+    { day: "Tuesday", time: "10:00", text: "Free" },
+    { day: "Wednesday", time: "11:00", text: "Busy" },
+    { day: "Thursday", time: "14:00", blank: true, teacherOnly: { answers: ["Rehearsal", "Rehearse"] } }
+  ]
+)
+Find a time to rehearse, Learner B field:
+${SUITE_SCRIPT_HEADER}
+Find a time to rehearse with your partner. Ask: "Are you free on Wednesday at eleven?" Write the rehearsal in your calendar.
+@calendar(
+  title: "Learner B: my week",
+  view: "week",
+  start: "",
+  days: 5,
+  from: "09:00",
+  to: "16:00",
+  step: 60,
+  mode: "slots",
+  slots: [
+    { day: "Tuesday", time: "10:00", text: "Busy" },
+    { day: "Wednesday", time: "11:00", text: "Free" },
+    { day: "Thursday", time: "14:00", blank: true, teacherOnly: { answers: ["Rehearsal", "Rehearse"] } }
+  ]
+)
+Find a time to rehearse, learners add the event (one learner version shown):
+${SUITE_SCRIPT_HEADER}
+@calendar(
+  title: "Learner A: my week",
+  view: "week",
+  start: "",
+  days: 5,
+  from: "09:00",
+  to: "16:00",
+  step: 60,
+  mode: "create",
+  slots: [
+    { day: "Tuesday", time: "10:00", text: "Free" },
+    { day: "Wednesday", time: "11:00", text: "Busy" },
+    { day: "Thursday", time: "14:00", text: "Free" }
+  ],
+  teacherOnly: { agreed: [
+    { at: [{ day: "Thursday", time: "14:00" }], answers: ["Rehearsal"] }
+  ] }
+)
+Open-ended group plan (reviewed, not marked):
+${SUITE_SCRIPT_HEADER}
+@calendar(
+  title: "Our rehearsal schedule",
+  view: "week",
+  start: "",
+  days: 5,
+  mode: "create",
+  shared: true,
+  review: true,
+  slots: []
+)
 
 MEDIA AND LINKS
 An authorised file uses a permanent typed reference such as @audio("ELTSUITE-6042-9173-8562-3460"). The reference identifies an exact file, not a share link or a filename. Image, video, PDF and Collab references follow the same rule. The receiving teacher and learner audience must already be allowed to use the item. Keep alt text and captions separate from the ID.

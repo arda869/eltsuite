@@ -18,6 +18,36 @@ import { lessonLiveApi } from './lessonLiveApi';
 
 type Zoom = 'fit' | 'width' | '100';
 type PreviewEntry = { id: string; title: string; audience: 'learner' | 'teacher'; image?: string; instructions?: string; instrDoc?: JSONContent | null; content?: JSONContent; versionLabel?: string };
+// The worksheet at a glance: what learners do, then the same six labelled badges on every resource,
+// so a teacher can tell in a moment whether it fits the class.
+const GLANCE_ICONS: Record<string, string> = {
+  level: 'M5 19v-4M10 19v-8M15 19v-11M20 19V5',
+  time: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2',
+  focus: 'M4 18 8.5 6h1L14 18M5.6 14h6.8M16 12.5c.6-.9 1.5-1.4 2.6-1.4 1.6 0 2.4 1 2.4 2.6V18M21 15.2c-3.1-.2-5.2.4-5.2 1.6 0 .9.7 1.4 1.7 1.4 1.8 0 3.5-1.2 3.5-3',
+  setup: 'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3.5 19a5.5 5.5 0 0 1 11 0M16 11a2.5 2.5 0 1 0 0-5M17.5 14.2A4.8 4.8 0 0 1 21 19',
+  materials: 'M7 9V4h10v5M7 17H5.5A1.5 1.5 0 0 1 4 15.5v-5A1.5 1.5 0 0 1 5.5 9h13a1.5 1.5 0 0 1 1.5 1.5v5a1.5 1.5 0 0 1-1.5 1.5H17M7 14h10v6H7z',
+  mode: 'M4 5.5h16v10H4zM9 19.5h6M12 15.5v4',
+};
+const materialsText = (prep: string) => prep === 'No prep' ? 'Nothing to prepare' : prep === 'Print and cut' ? 'Print and cut up' : prep === 'Print' ? 'Print the pages' : prep || '—';
+const modeText = (mode: string) => mode === 'Face-to-face only' ? 'In the classroom' : mode === 'Online only' ? 'Online' : mode ? 'In class or online' : '—';
+export function ResourceGlance({ activity }: { activity: HubActivity }) {
+  const items: [string, string, string][] = [
+    ['level', 'Level', activity.level || '—'],
+    ['time', 'Time', activity.minutes ? `${activity.minutes} min` : '—'],
+    ['focus', 'Language focus', activity.focus || '—'],
+    ['setup', 'Set-up', activity.interaction || '—'],
+    ['materials', 'Materials', materialsText(activity.prep)],
+    ['mode', 'Works', modeText(activity.mode)],
+  ];
+  return <section className="rh-glance" aria-label="At a glance">
+    {activity.summary && <p className="rh-glance-do"><small>What learners do</small>{activity.summary}</p>}
+    <ul className="rh-glance-badges">{items.map(([k, label, value]) => <li key={k} className={'g-' + k}>
+      <span className="rh-glance-ic" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={GLANCE_ICONS[k]} /></svg></span>
+      <span className="rh-glance-t"><small>{label}</small><b title={value}>{value}</b></span>
+    </li>)}</ul>
+  </section>;
+}
+
 const hasCommunicativeActivity = (node?: JSONContent | null): boolean => !!node && (node.type === 'communicativeActivity' || !!node.content?.some(hasCommunicativeActivity));
 const paperContent = (node: JSONContent): JSONContent => ({ ...node,
   ...(node.type === 'subTask' ? { attrs: { ...node.attrs, instr: node.attrs?.paperInstr?.trim() || node.attrs?.instr || '' } } : {}),
@@ -112,7 +142,7 @@ export function ResourceDetail({ activity, collection: collectionOverride, onBac
   return <div className="rh-detail">
     <div className="rh-detail-breadcrumb"><button type="button" onClick={onBack}>← Back to {collection.title}</button><span aria-hidden="true">/</span><span>{activity.kind === 'lesson' ? 'Lesson' : `Activity ${Number(activity.number)}`}</span></div>
     <header className="rh-detail-header">
-      <div className="rh-detail-heading"><span className="rh-eyebrow">{collection.title} · {activity.kind === 'lesson' ? 'Lesson' : `Activity ${Number(activity.number)}`}</span><h1>{activity.title}</h1>{activity.id !== 'otp-002' && <p>{activity.summary}</p>}<div className="rh-detail-pills"><span>{activity.level}</span><span>{activity.focus}</span><span>{activity.interaction}</span></div>{activity.publishedAt && <time className="rh-published-date" dateTime={new Date(activity.publishedAt).toISOString()}>Published {new Date(activity.publishedAt).toLocaleDateString()}</time>}</div>
+      <div className="rh-detail-heading"><span className="rh-eyebrow">{collection.title} · {activity.kind === 'lesson' ? 'Lesson' : `Activity ${Number(activity.number)}`}</span><h1>{activity.title}</h1><ResourceGlance activity={activity} />{activity.publishedAt && <time className="rh-published-date" dateTime={new Date(activity.publishedAt).toISOString()}>Published {new Date(activity.publishedAt).toLocaleDateString()}</time>}</div>
       <div className="rh-detail-header-actions"><span className="rh-ready-pill">{ready ? 'Ready to use' : 'Activity outline'}</span></div>
     </header>
     {!ready ? <section className="rh-outline-panel"><div className="rh-outline-icon" aria-hidden="true">✦</div><h2>Pages are being prepared</h2><p>This activity outline is available to explore. Printable pages and editable Class tasks will appear when the complete resource is ready.</p><button type="button" className="rh-secondary" onClick={onBack}>Explore activities</button></section> : <div className="rh-detail-grid">
@@ -127,7 +157,6 @@ export function ResourceDetail({ activity, collection: collectionOverride, onBac
         </div>
       </section>
       <aside className="rh-detail-aside"><div className="rh-detail-actions"><h2>Use this {activity.kind === 'lesson' ? 'lesson' : 'activity'}</h2>{standaloneLessonId && <><button type="button" className="rh-primary" disabled={liveBusy || liveHasCommunicativeActivity} onClick={() => void startLive()}>{liveBusy ? 'Starting…' : 'Start live with learners →'}</button>{liveHasCommunicativeActivity && <p className="rll-error">Teach communicative activities live from a Class lesson.</p>}<button type="button" className="rh-secondary" onClick={() => navigate(`/resource-hub/lesson/${encodeURIComponent(standaloneLessonId)}/history`)}>Teaching history</button>{liveError && <p role="alert" className="rll-error">{liveError}</p>}</>}<button type="button" className={standaloneLessonId ? 'rh-secondary' : 'rh-primary'} onClick={() => setDialog('print')}>Print {activity.kind === 'lesson' ? 'lesson' : 'activity'} pages <span aria-hidden="true">↗</span></button><button type="button" className="rh-secondary" onClick={() => setDialog('copy')}>Copy tasks to a Class</button>{aiEnabled && activity.id === 'otp-002' && <button type="button" className="rh-secondary" onClick={() => setDialog('adapt')}>✦ Adapt with AI</button>}{onSaveChange && <button type="button" className="rh-secondary rh-detail-save" aria-pressed={saved} onClick={() => { if (!saved) recordResourceMetric(activity.id, 'save'); onSaveChange(); }}>{saved ? '✓ Saved' : '♡ Save'}</button>}<p>Class copies include learner tasks and private teacher guidance.</p></div>
-        <div className="rh-detail-card"><span className="rh-eyebrow">At a glance</span><dl><div><dt>Time</dt><dd>{activity.minutes} minutes</dd></div><div><dt>Level</dt><dd>{activity.level}</dd></div><div><dt>Interaction</dt><dd>{activity.interaction}</dd></div><div><dt>Preparation</dt><dd>{activity.prep}</dd></div><div><dt>Works for</dt><dd>{activity.mode}</dd></div></dl><div className="rh-detail-energy"><span>Energy</span><span role="img" aria-label={`${activity.energy} out of 3`}>{[1, 2, 3].map(value => <i key={value} className={value <= activity.energy ? 'on' : ''} />)}</span></div></div>
       </aside>
     </div>}
     {dialog === 'print' && <ResourcePrint activity={activity} collection={collection} onClose={() => setDialog(null)} />}

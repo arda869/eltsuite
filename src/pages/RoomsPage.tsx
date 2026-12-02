@@ -1,4 +1,5 @@
 import { copyText } from '../lib/copyText';
+import { scrollPageTo } from '../lib/pageScroll';
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
@@ -61,7 +62,7 @@ export function RoomsPage() {
   const view = callId ? 'call' : params.has('history') ? 'history' : 'home';
   const logs = useCallLogs(uid, view === 'home' ? 20 : 100);
   useEffect(() => {
-    window.scrollTo(0, 0);
+    scrollPageTo(0);
   }, [view, callId]);
   const me: Person = dir?.me ?? { key: uid, name: user?.displayName || 'Teacher', role: 'teacher' };
   const meName = user?.displayName || 'Teacher';

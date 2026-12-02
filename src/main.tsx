@@ -37,7 +37,10 @@ import './cohesion.css';
 import './visual-system.css';
 import './ui-polish.css';
 import './controls.css';
+import './windows.css';
+import './frame.css';
 import { AiActivityDock } from './components/AiActivity';
+import { RouteTitle } from './components/routeApp';
 
 const PublicHome=lazy(()=>import('./public/DesignPage').then(m=>({default:m.DesignHome})));
 const PublicError=lazy(()=>import('./public/PublicSite').then(m=>({default:m.PublicError})));
@@ -246,6 +249,7 @@ createRoot(document.getElementById('root')!).render(
         <ProxyGate>
         <PausedGate>
         <RouteErrorBoundary>
+        <RouteTitle />
         <Suspense fallback={<Loader full label="" />}>
         <Routes>
           <Route path="/" element={<Home />} />

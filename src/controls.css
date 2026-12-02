@@ -1,18 +1,37 @@
 /* One height and one look for every one-line text box and drop-down (2026-11 feedback).
    Loaded last so it settles the different heights that grew up across the apps.
    Textareas, checkboxes, radios, ranges and colour pickers keep their own shapes. */
-:root { --control-h: 40px; --control-r: 10px; }
-/* Form fields: inputs inside a label or a field row, and every app drop-down. Answer boxes inside tasks
-   (gaps, inline inputs) are part of the text and are left alone. */
-:is(label,.field,.ca-setting,.rad-fields,.rhe-form-grid,.rhe-wide-field) :is(input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file],[type=hidden],[type=image],[type=submit],[type=button],[type=reset]),select):not(.task-content *),
-.sel:not(.type-pick,.compact) {
-  box-sizing: border-box;
-  height: var(--control-h);
-  min-height: var(--control-h);
-  border-radius: var(--control-r);
+/* One height for every text box, drop-down and button you can see together (Tuesday wishes).
+   --control-h is the standard (40px, 44px on phones). A bar or panel that needs smaller controls sets
+   its own --control-h, and everything in it follows, so a text box and the button beside it always match.
+   These rules have no extra weight (:where), so a part of the app that draws its own box wins. */
+:root { --control-h: 40px; --control-r: 10px; --control-sm: 30px; }
+@media (max-width: 600px) { :root { --control-h: 44px; } }
+:where(.dp-bar, .dp.k-doc .dp-acts, .ps-dialog, .set-card, .ic-form, .teacher-password-actions, .dx-dialog-head, .ps-foot) { --control-h: 36px; }
+:where(.cd-pagebar.single-toolbar.ne-bar, .pg-run-opts, .pg-run-line, .ca-paper-bar, .dx-pop-row, .pdff-ocr, .pcm-acts) { --control-h: 32px; }
+
+/* Text boxes and drop-downs. Answer boxes inside tasks are part of the text and are left alone. */
+:where(input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file],[type=hidden],[type=image],[type=submit],[type=button],[type=reset]), select:not([multiple])):not(:where(.task-content *, .ProseMirror *)),
+:where(.sel:not(.type-pick, .compact)) {
+  box-sizing: border-box; height: var(--control-h); min-height: var(--control-h); border-radius: var(--control-r);
 }
-:is(label,.field,.ca-setting,.rad-fields,.rhe-form-grid,.rhe-wide-field) :is(input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file],[type=hidden],[type=image],[type=submit],[type=button],[type=reset]),select):not(.task-content *) {
-  padding-top: 0; padding-bottom: 0; border: 1px solid var(--hair-strong);
+:where(input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file],[type=hidden],[type=image],[type=submit],[type=button],[type=reset])):not(:where(.task-content *, .ProseMirror *)) { padding-top: 0; padding-bottom: 0; }
+/* Buttons: the same height as the text box beside them. Small buttons are for lists and cards. */
+:where(.btn:not(.link, .small-btn, .icon-only)) { box-sizing: border-box; height: var(--control-h); min-height: var(--control-h); }
+:where(.btn.small-btn) { height: var(--control-sm); }
+:where(.btn.tall) { height: var(--control-h); }
+/* A row of controls side by side: one height, whatever each one asked for. */
+:where(.row, .row-between, .toolbar, .tb-row, .actions, .dialog-actions, .field-row, .inline-actions):has(> :is(input, .nsel, select)) > :is(.btn:not(.link), .nsel > .sel, select, input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file])) { height: var(--control-h); min-height: var(--control-h); max-height: var(--control-h); }
+
+/* Search boxes, tag boxes and composers draw the box themselves: the text box inside is bare, so no
+   second box shows inside the first. */
+:is(.set-search, .hq-search, .clg-search, .dock-find, .fb-search, .jh-search, .rh-search, .gu-slash-in, .dz-symbol-search,
+    .ma-tag-edit, .bd-compose, .coach-chat-composer, .help-searchbox, .box-host, label:has(> svg + input), label:has(> .ui-icon + input))
+  > :is(input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file]), textarea) {
+  border: 0; background: none; box-shadow: none; outline: none; border-radius: 0; min-height: 0; height: 100%; padding-left: 0; padding-right: 0;
+}
+:is(.set-search, .hq-search, .clg-search, .fb-search, .jh-search, .gu-slash-in, .dz-symbol-search, .ma-tag-edit, .box-host, label:has(> svg + input), label:has(> .ui-icon + input)):focus-within {
+  border-color: color-mix(in srgb, var(--accent) 70%, var(--ink)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent);
 }
 .sel-multi .sel-v { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sel-tick.sel-box { display: inline-grid; place-items: center; width: 16px; height: 16px; border: 1.5px solid var(--hair-strong); border-radius: 4px; }

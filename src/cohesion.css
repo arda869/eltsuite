@@ -165,11 +165,7 @@ html { touch-action:manipulation; }
 :root .apps-search:focus-within { border-color:var(--accent); box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 15%,transparent); }
 :root .apps-search input { flex:1; min-width:0; width:100%; height:42px; padding:0; border:0; outline:0; background:transparent; color:var(--ink); font:14px var(--sans); }
 .apps-search input::placeholder { color:var(--muted); opacity:1; }
-.apps-scroll { flex:1 1 auto; min-height:0; min-width:0; overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain; touch-action:pan-y; border-top:16px solid var(--paper); padding:0 12px 18px; scrollbar-width:thin; scrollbar-color:color-mix(in srgb,var(--ink) 30%,var(--paper)) transparent; }
-.apps-scroll::-webkit-scrollbar { width:10px; }
-.apps-scroll::-webkit-scrollbar-track { background:transparent; }
-.apps-scroll::-webkit-scrollbar-thumb { border:3px solid var(--paper); border-radius:10px; background:color-mix(in srgb,var(--ink) 30%,var(--paper)); }
-.apps-scroll::-webkit-scrollbar-thumb:hover { background:color-mix(in srgb,var(--ink) 48%,var(--paper)); }
+.apps-scroll { flex:1 1 auto; min-height:0; min-width:0; overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain; touch-action:pan-y; border-top:16px solid var(--paper); padding:0 12px 18px;  }
 .apps-empty { margin:18px 8px; color:var(--muted); font:14px/1.5 var(--sans); }
 .apps-g { padding:7px 0 10px; }
 :root .apps-g + .apps-g { padding-top:17px; }
@@ -260,3 +256,14 @@ body:has(.dock-bar) .development-shell{height:calc(100dvh - var(--suite-dock-spa
   :root .tabs::-webkit-scrollbar { display:none; }
   :root .tabs > * { flex:none; white-space:nowrap; }
 }
+
+/* One place for the ELT Suite mark. Every page's header, and every editor's own bar, puts the mark the
+   same distance from the left edge and the same size, so it doesn't move when you go from app to app.
+   html:root beats the page stylesheets that load later. */
+html:root .shell > .topbar.suite-topbar { width:calc(100% + 2 * var(--suite-gutter)); max-width:none; margin-inline:calc(-1 * var(--suite-gutter)); padding-inline:var(--suite-gutter); translate:none; }
+html:root :is(.topbar.suite-topbar, .sx-bar, .dp-bar, .dz-top, .studio-bar, .rhe-top) > .suite-mark,
+html:root :is(.topbar.suite-topbar, .sx-bar, .dp-bar, .dz-top, .studio-bar, .rhe-top) > a > .suite-mark { margin:0; padding:0; border:0; gap:10px; flex:none; }
+html:root .suite-mark :is(.app-logo, svg:first-child) { width:28px !important; height:28px !important; flex:none; }
+html:root .suite-mark .suite-k { font:800 9.5px/1 var(--sans); letter-spacing:.14em; }
+html:root .suite-mark b, html:root .suite-mark b[style], html:root .suite-mark.dark b { font:500 20px/1.05 var(--serif); letter-spacing:-.01em; }
+@media (max-width:700px) { html:root .suite-mark b, html:root .suite-mark b[style], html:root .suite-mark.dark b { font-size:17px; } }

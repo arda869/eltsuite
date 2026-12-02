@@ -59,7 +59,7 @@
 .ss-source__gutter { position: relative; z-index: 1; flex: 0 0 47px; padding: 14px 0; overflow: hidden; border-right: 1px solid #2e3943; color: #73899b; text-align: right; font: 12px/24px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; user-select: none; }
 .ss-source__gutter > div { position: relative; min-height: 24px; padding-right: 11px; }
 .ss-source__line-number { position: absolute; top: 0; right: 11px; }
-.ss-source__line-measure { display: block; min-height: 24px; visibility: hidden; white-space: pre-wrap; overflow-wrap: anywhere; font: 12px/24px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.ss-source__line-measure { display: block; min-height: 24px; visibility: hidden; white-space: pre-wrap; overflow-wrap: anywhere; font: var(--ss-font, 12px)/24px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 .ss-source__fold { position: absolute; left: 2px; top: 2px; width: 18px; height: 20px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: #b5c9d4; font: 12px/20px ui-monospace, monospace; cursor: pointer; }
 .ss-source__fold:hover, .ss-source__fold:focus-visible { background: #3c4d5d; color: white; }
 .ss-source__gutter-error { color: #f4b0a8; }
@@ -84,7 +84,7 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   tab-size: 2;
-  font: 12px/24px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font: var(--ss-font, 12px)/24px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   letter-spacing: 0;
 }
 .ss-source__highlight { overflow: hidden; pointer-events: none; color: #dce6e8; }
@@ -133,3 +133,71 @@
 .ss-source__confirm button:last-child { border-color: #955d3e; background: #955d3e; color: #fff; }
 @media (max-width: 760px) { .ss-source__workspace { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 650px) { .ss-source__toolbar button span:not(.ss-source__spell-mark) { display: none; } .ss-source__toolbar { padding-inline: 4px; } .ss-source__find input { flex-basis: 40%; } }
+
+/* ---- Monday wishes: a calmer, sharper SuiteScript editor that fills the space it's given ---- */
+.ss-source {
+  --ss-bg: #171c22; --ss-panel: #1e252d; --ss-line: #2c3640; --ss-text: #e3e9ec; --ss-dim: #8fa1ae;
+  --ss-accent: #d08a5f; --ss-accent-soft: #d08a5f26;
+  border: 1px solid #2a333c; border-top: 1px solid #2a333c; border-radius: 14px; background: var(--ss-bg);
+  box-shadow: 0 1px 0 #ffffff0d inset, 0 18px 40px -24px #0f141acc;
+  min-height: clamp(380px, calc(100vh - 320px), 920px);
+}
+.ss-source::before { content: ''; position: absolute; inset: 0 0 auto; height: 2px; background: linear-gradient(90deg, var(--ss-accent), #e0b07a 55%, #7fb2a8); z-index: 3; }
+.ss-source__toolbar { gap: 8px; min-height: 52px; padding: 8px 10px 8px 12px; border-bottom: 1px solid var(--ss-line); background: linear-gradient(180deg, #222a33, var(--ss-panel)); }
+.ss-source__identity { display: flex; align-items: center; gap: 10px; min-width: 0; margin-right: auto; }
+.ss-source__identity > span:last-child { display: flex; flex-direction: column; min-width: 0; }
+.ss-source__identity small { color: var(--ss-dim); font: 700 10px/1.2 var(--sans, Karla, Arial, sans-serif); letter-spacing: .08em; text-transform: uppercase; }
+.ss-source__identity strong { overflow: hidden; color: var(--ss-text); font: 600 14px/1.25 var(--sans, Karla, Arial, sans-serif); text-overflow: ellipsis; white-space: nowrap; }
+.ss-source__group { display: inline-flex; align-items: center; gap: 2px; padding: 3px; border: 1px solid var(--ss-line); border-radius: 10px; background: #161b21; }
+.ss-source__toolbar button { height: 30px; min-width: 30px; padding: 0 9px; border: 0; border-radius: 7px; color: #c6d2d9; font: 600 12px var(--sans, Karla, Arial, sans-serif); }
+.ss-source__toolbar button:hover, .ss-source__toolbar button:focus-visible { border: 0; background: #2c3742; color: #fff; outline: none; box-shadow: 0 0 0 1px #d08a5f80 inset; }
+.ss-source__toolbar button[aria-pressed="true"], .ss-source__toolbar button[aria-expanded="true"] { background: var(--ss-accent-soft); color: #f3c9ae; }
+.ss-source__toolbar .ss-source__whole { height: 36px; padding: 0 12px; border: 1px solid #d08a5f66; border-radius: 10px; background: var(--ss-accent-soft); color: #f6d4bf; }
+.ss-source__toolbar .ss-source__whole:hover { background: #d08a5f40; }
+.ss-source__toolbar .ss-source__close { width: 36px; height: 36px; margin-left: 0; border: 1px solid var(--ss-line); border-radius: 10px; font-size: 0; }
+.ss-source__toolbar .ss-source__close:hover { background: #7a3e3c; color: #fff; }
+.ss-source__codebox { background: var(--ss-bg); }
+.ss-source__gutter { flex-basis: 52px; border-right: 1px solid #252e37; color: #5d7181; font-size: 12.5px; }
+.ss-source__current { background: #212a33; border-left-color: var(--ss-accent); }
+.ss-source__highlight, .ss-source__textarea { padding: 14px 20px 60px; font-size: 13px; }
+.ss-source__highlight .ss-command { color: #eba57c; }
+.ss-source__highlight .ss-string { color: #b9dcb4; }
+.ss-source__highlight .ss-key { color: #93c9d0; }
+.ss-source__highlight .ss-number { color: #e1c08a; }
+.ss-source__status { gap: 12px; height: 32px; min-height: 32px; padding: 0 12px; border-top: 1px solid var(--ss-line); background: var(--ss-panel); font: 600 11px var(--sans, Karla, Arial, sans-serif); }
+.ss-source__status > span:first-child { padding: 3px 10px; border-radius: 99px; background: #ffffff0d; }
+.ss-source__status .is-ready { color: #a9d3b3; background: #3f8a5c26 !important; }
+.ss-source__status .is-error { color: #f3b3aa; background: #a84f4a2e !important; }
+.ss-source__status .is-busy { color: #e8c891; }
+.ss-source__preview { background: #faf8f4; }
+.ss-source__suggestions { border-color: #3a4652; border-radius: 12px; background: #1f262e; }
+.ss-source__find { gap: 6px; padding: 8px 10px; border-bottom: 1px solid var(--ss-line); background: #1b2229; }
+.ss-source__find input { height: 32px; border: 1px solid #3a4652; border-radius: 8px; background: #11161b; color: var(--ss-text); }
+.ss-source__find button { height: 32px; border-radius: 8px; border-color: #3a4652; background: #26303a; }
+/* Fill the space: in a task the editor takes the whole task area; in an instruction it has room to work. */
+.task-editor.is-source { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.task-editor.is-source > .ss-source { flex: 1; }
+.frame-body:has(> .task-editor.is-source), .frame-body:has(.task-editor.is-source) { display: flex; flex-direction: column; flex: 1; min-height: 0; padding: 12px; }
+.frame-head .ss-source { min-height: clamp(320px, 50vh, 560px); margin: 8px 0; }
+.sss-inline .sss-dialog { min-height: clamp(420px, calc(100vh - 240px), 1000px); }
+@media (max-width: 760px) { .ss-source__identity small { display: none; } .ss-source__group { padding: 2px; } }
+@media (max-width: 650px) { .ss-source__toolbar .ss-source__whole span { display: none; } }
+
+/* Code editor comforts (Tuesday wishes): bracket colours by depth, the matching pair, indentation
+   guides, quiet punctuation, no wrapping when asked, a Format button that stands out, and shortcuts. */
+.ss-source__highlight .ss-b0 { color: #e8c37a; }
+.ss-source__highlight .ss-b1 { color: #c79ee8; }
+.ss-source__highlight .ss-b2 { color: #7fc4e8; }
+.ss-source__highlight .ss-match { border-radius: 3px; background: #ffffff26; box-shadow: 0 0 0 1px #ffffff55; }
+.ss-source__highlight .ss-punct { color: #8d9ca6; }
+.ss-source__highlight .ss-indent { background-image: linear-gradient(90deg, #ffffff1a 1px, transparent 1px); background-size: 2ch 100%; }
+.ss-source__codebox.is-nowrap :is(.ss-source__highlight, .ss-source__textarea, .ss-source__line-measure) { white-space: pre; overflow-wrap: normal; }
+.ss-source__codebox.is-nowrap .ss-source__textarea { overflow-x: auto; }
+.ss-source__toolbar .ss-source__format { background: linear-gradient(135deg, #ffd27a, #ff8f6b 60%, #e0559a); border-color: transparent; color: #26161f; font-weight: 700; }
+.ss-source__toolbar .ss-source__format:hover:not(:disabled) { filter: brightness(1.05); }
+.ss-source__note { padding: 1px 8px; border-radius: 99px; background: #3e5a48; color: #d9f2df; font-weight: 700; }
+.ss-source__goto label { display: flex; align-items: center; gap: 8px; color: #dfe6ea; font: 600 12px var(--sans, Karla, Arial, sans-serif); }
+.ss-source__goto input { max-width: 120px; }
+.ss-source__keys { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 10px 0 12px; font: 12px/1.4 var(--sans, Karla, Arial, sans-serif); }
+.ss-source__keys dt { color: #5b524b; font-weight: 700; white-space: nowrap; }
+.ss-source__keys dd { margin: 0; color: #4a433d; }

@@ -124,3 +124,19 @@ button.aid-mark:focus-visible { outline: 2px solid var(--aid); outline-offset: 1
 .aref-pop .link-list { max-height: 240px; overflow: auto; }
 .aref-pop .link-item .aref { pointer-events: none; }
 .aref-warn { margin: 0; color: var(--danger, #b3261e); font-size: 12.5px; }
+
+/* Monday wishes: the activity type above a task reads as a clear, friendly tag, and the empty
+   state invites a choice instead of whispering a tiny capitalised label. */
+html:root .aid-row { min-height: 28px; margin: 0 0 10px; }
+html:root .aid-add {
+  height: 28px; margin: 0; padding: 0 12px 0 5px; gap: 7px;
+  border: 1px dashed var(--hair-strong); border-radius: 999px; background: var(--card, #fff);
+  color: var(--muted); font: 600 12.5px/1 var(--sans); letter-spacing: 0; text-transform: none; cursor: pointer;
+  transition: color .12s, border-color .12s, background .12s;
+}
+html:root .aid-add-ic { display: grid; place-items: center; width: 19px; height: 19px; border-radius: 50%; background: var(--surface); color: var(--muted); }
+html:root .aid-add:hover { border-style: solid; border-color: color-mix(in srgb, var(--accent) 55%, transparent); background: var(--tint); color: var(--accent-text); }
+html:root .aid-add:hover .aid-add-ic { background: var(--accent); color: var(--accent-on, #fff); }
+html:root .aid-mark { gap: 7px; padding: 5px 11px 5px 8px; margin: 0; border-radius: 999px; background: color-mix(in srgb, var(--aid) 11%, var(--card, #fff)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--aid) 22%, transparent); font: 800 11px/1.1 var(--sans); letter-spacing: .1em; }
+html:root button.aid-mark { padding: 5px 11px 5px 8px; margin: 0; }
+html:root button.aid-mark:hover { background: color-mix(in srgb, var(--aid) 17%, var(--card, #fff)); }

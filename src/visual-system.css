@@ -27,7 +27,6 @@
 :root .suite-mark.dark .suite-k { color: var(--studio-dim, #a6a19b); }
 .app-logo { background: linear-gradient(150deg, color-mix(in srgb, var(--app) 82%, #fff), var(--app)); }
 .fk-game { --fk: #996525; }
-.shell:not(.wide) .btn:not(.small-btn):not(.link):not(.icon-only) { min-height: 36px; }
 .shell:not(.wide) .field { gap: var(--space-2); }
 .learner-entry { max-width: 1200px; margin-inline: auto; padding-inline: var(--page-gutter); }
 .learner-entry .intro { max-width: 520px; }
@@ -43,5 +42,4 @@
   :root .suite-mark b, :root .suite-mark b[style] { font-size: 17px; }
   :root .suite-mark .suite-k { font-size: 8.5px; }
   .suite-mark .app-logo { width: 26px !important; height: 26px !important; }
-  .shell:not(.wide) .btn:not(.small-btn):not(.link):not(.icon-only) { min-height: 44px; }
 }

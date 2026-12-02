@@ -1,5 +1,6 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
 import { AiMark } from './AiMark';
+import { SuiteScriptMark } from './SuiteScriptMark';
 import { Link } from 'react-router-dom';
 
 // Interface icons for the lesson toolbars: thin strokes, rounded ends, in the text colour.
@@ -97,10 +98,57 @@ const P: Record<string, ReactNode> = {
   person: <><circle cx="12" cy="8.5" r="3.5" /><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5" /></>,
   lock: <><rect x="5" y="10.5" width="14" height="10" rx="2" /><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3" /></>,
   unlock: <><rect x="5" y="10.5" width="14" height="10" rx="2" /><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 6.8-1.2" /></>,
+  // Menu icons (Tuesday wishes: every important action in a right-click menu has its own picture).
+  selectAll: <><path d="M4 7V5.5A1.5 1.5 0 0 1 5.5 4H7M17 4h1.5A1.5 1.5 0 0 1 20 5.5V7M20 17v1.5a1.5 1.5 0 0 1-1.5 1.5H17M7 20H5.5A1.5 1.5 0 0 1 4 18.5V17M10.5 4h3M10.5 20h3M4 10.5v3M20 10.5v3" /><rect x="8" y="8" width="8" height="8" rx="1" /></>,
+  bold: <path d="M7.5 5h5.2a3.4 3.4 0 0 1 0 6.8H7.5zM7.5 11.8h6a3.6 3.6 0 0 1 0 7.2h-6z" strokeWidth="2" strokeLinejoin="round" />,
+  italic: <path d="M14 5h5M5 19h5M15.5 5l-7 14" />,
+  underline: <><path d="M7 4.5v6a5 5 0 0 0 10 0v-6" /><path d="M5.5 20h13" /></>,
+  strike: <><path d="M16.5 7.2C15.8 5.8 14.2 5 12.2 5 9.6 5 7.8 6.4 7.8 8.4c0 1.3.7 2.2 2.2 2.8M8 16.2c.7 1.7 2.4 2.8 4.6 2.8 2.7 0 4.6-1.4 4.6-3.6 0-.6-.1-1.1-.4-1.6" /><path d="M4.5 12h15" /></>,
+  definition: <><path d="M5 4.5h10.5A1.5 1.5 0 0 1 17 6v13.5H6.5A1.5 1.5 0 0 1 5 18z" /><path d="M5 18a1.5 1.5 0 0 1 1.5-1.5H17M8.5 8.5h5M8.5 11.5h3.5" /><path d="M19.5 9v8" /></>,
+  ipa: <><path d="M4 18c0-6 2-10 4-10s2 4 0 6M12 8v10M12 5.5v.01" strokeWidth="1.8" /><path d="M15 18V9.5c0-1.4 1.1-2.5 2.5-2.5S20 8.1 20 9.5s-1.1 2.5-2.5 2.5" /></>,
+  stress: <><path d="M12 3.5v4" strokeWidth="2.2" /><path d="M4 19c1.5-4 3-6 4.5-6s2 3 3.5 3 2.5-6 4-6 2.5 4 4 9" /></>,
+  gap: <><path d="M3.5 15.5h3M17.5 15.5h3" /><path d="M9 15.5h6" strokeWidth="2.2" /><path d="M4.5 9.5h4M15.5 9.5h4" /></>,
+  dragGap: <><rect x="4" y="5" width="9" height="6" rx="2" /><path d="M8 18h11M16 14l-2-3M15.5 8.5 19 12" /></>,
+  choice: <><circle cx="6" cy="7" r="2" /><circle cx="6" cy="17" r="2" /><circle cx="6" cy="17" r=".6" fill="currentColor" /><path d="M10.5 7h9M10.5 17h9" /></>,
+  unlink: <><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-.6.6M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l.6-.6" /><path d="M4 4l16 16" /></>,
+  open: <><path d="M13.5 4.5h6v6M19.5 4.5 11 13" /><path d="M17.5 13.5v4.5a1.5 1.5 0 0 1-1.5 1.5H6a1.5 1.5 0 0 1-1.5-1.5V8A1.5 1.5 0 0 1 6 6.5h4.5" /></>,
+  star: <path d="M12 4.2l2.3 4.8 5.2.7-3.8 3.6.9 5.2-4.6-2.5-4.6 2.5.9-5.2-3.8-3.6 5.2-.7z" strokeLinejoin="round" />,
+  move: <><path d="M3.5 8A1.5 1.5 0 0 1 5 6.5h4l2 2h8A1.5 1.5 0 0 1 20.5 10v7.5A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5z" /><path d="M9.5 13.8h6M13 11.3l2.5 2.5-2.5 2.5" /></>,
+  moveOut: <><path d="M3.5 8A1.5 1.5 0 0 1 5 6.5h4l2 2h8A1.5 1.5 0 0 1 20.5 10v7.5A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5z" /><path d="M15 13.8H9M11.5 11.3 9 13.8l2.5 2.5" /></>,
+  ungroup: <><rect x="3.5" y="3.5" width="8" height="8" rx="1.2" /><rect x="12.5" y="12.5" width="8" height="8" rx="1.2" /><path d="M14.5 6.5h3a1 1 0 0 1 1 1v3M9.5 17.5h-3a1 1 0 0 1-1-1v-3" strokeDasharray="1.6 2" /></>,
+  hide: <><path d="M3.5 12s3-6 8.5-6c1.4 0 2.6.4 3.7 1M20.5 12s-3 6-8.5 6c-1.4 0-2.6-.4-3.7-1" /><path d="M4.5 19.5l15-15" /></>,
+  fitPage: <><rect x="6.5" y="6.5" width="11" height="11" rx="1" /><path d="M3.5 7.5v-4h4M16.5 3.5h4v4M20.5 16.5v4h-4M7.5 20.5h-4v-4" /></>,
+  bothSides: <><circle cx="8" cy="9" r="2.6" /><circle cx="16" cy="9" r="2.6" /><path d="M3.5 18.5c.6-2.6 2.3-4 4.5-4s3.9 1.4 4.5 4M11.5 18.5c.6-2.6 2.3-4 4.5-4s3.9 1.4 4.5 4" /></>,
+  duplicate: <><rect x="8.5" y="8.5" width="11" height="11" rx="1.8" /><path d="M15.5 8.5V6a1.5 1.5 0 0 0-1.5-1.5H6A1.5 1.5 0 0 0 4.5 6v8A1.5 1.5 0 0 0 6 15.5h2.5M14 11.5v5M11.5 14h5" /></>,
+  rename: <><path d="M4.5 18.5h5M14.5 5.5l3.5 3.5L9 18H5.5v-3.5z" strokeLinejoin="round" /></>,
+  info: <><circle cx="12" cy="12" r="8.5" /><path d="M12 11v5.5M12 7.8v.01" strokeWidth="2" /></>,
+  back: <path d="M10 6 4 12l6 6M4.5 12H20" strokeLinejoin="round" />,
+  keyboard: <><rect x="3" y="6.5" width="18" height="11" rx="2" /><path d="M7 10h.01M10 10h.01M13 10h.01M16 10h.01M8 14h8" strokeWidth="1.9" /></>,
+  print: <><path d="M7 9V4.5h10V9" /><rect x="4" y="9" width="16" height="7.5" rx="1.5" /><path d="M7.5 14h9v5.5h-9z" /></>,
+  bank: <><path d="M4 9.5 12 5l8 4.5M5 10v7M9.5 10v7M14.5 10v7M19 10v7M3.5 19.5h17" /></>,
+  plainPaste: <><path d="M8.5 4.5h7v3h-7z" /><path d="M15.5 6h2A1.5 1.5 0 0 1 19 7.5v11.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 19V7.5A1.5 1.5 0 0 1 6.5 6h2M9 12h6M12 12v5" /></>,
+  suite: <><path d="M8.5 7 4 12l4.5 5M15.5 7l4.5 5-4.5 5" /><path d="M13.5 5.5l-3 13" /></>,
+  layerUp: <><path d="M12 4 3.5 8.5 12 13l8.5-4.5z" strokeLinejoin="round" /><path d="M3.5 12.5 12 17l8.5-4.5" strokeOpacity=".45" /><path d="M3.5 16 12 20.5l8.5-4.5" strokeOpacity=".45" /></>,
+  layerDown: <><path d="M12 4 3.5 8.5 12 13l8.5-4.5z" strokeOpacity=".45" strokeLinejoin="round" /><path d="M3.5 12.5 12 17l8.5-4.5" strokeOpacity=".45" /><path d="M3.5 16 12 20.5l8.5-4.5" /></>,
+  ground: <><path d="M3.5 19.5h17" /><path d="M5.5 22l2-2.5M10 22l2-2.5M14.5 22l2-2.5" strokeOpacity=".55" /><circle cx="12" cy="7" r="2.5" /><path d="M12 9.5v6M9 12h6M12 15.5l-2.5 4M12 15.5l2.5 4" /></>,
+  learnerA: <><circle cx="10" cy="8" r="3.2" /><path d="M3.5 19.5c.7-3.4 3.3-5.3 6.5-5.3" /><path d="M14 20l2.8-7 2.8 7M15 17.6h3.6" strokeLinejoin="round" /></>,
+  learnerB: <><circle cx="10" cy="8" r="3.2" /><path d="M3.5 19.5c.7-3.4 3.3-5.3 6.5-5.3" /><path d="M15 13h2.4a1.7 1.7 0 0 1 0 3.4H15zM15 16.4h2.8a1.8 1.8 0 0 1 0 3.6H15z" strokeLinejoin="round" /></>,
+  pageBreak: <><path d="M6 3.5v5h12v-5M6 20.5v-5h12v5" /><path d="M3.5 12h3M9.5 12h5M17.5 12h3" /></>,
+  tabNew: <><path d="M3.5 19.5V8a1.5 1.5 0 0 1 1.5-1.5h4.5L11 9h8a1.5 1.5 0 0 1 1.5 1.5v9" /><path d="M3.5 19.5h17M15 12.5v4M13 14.5h4" /></>,
+  section: <><rect x="4" y="3.5" width="16" height="7" rx="1.2" /><rect x="4" y="13.5" width="16" height="7" rx="1.2" strokeDasharray="2 2" /></>,
+  landscape: <><rect x="3" y="6.5" width="18" height="11" rx="1.5" /><path d="M7 14l3-3 2.5 2.5L15 11l2.5 3" /></>,
+  headerFooter: <><rect x="5" y="3.5" width="14" height="17" rx="1.5" /><path d="M8 7h8M8 17h3M14.5 17h1.5" /><path d="M8 11h8M8 13.5h5" strokeOpacity=".45" /></>,
+  table: <><rect x="3.5" y="5" width="17" height="14" rx="1.5" /><path d="M3.5 10h17M3.5 14.5h17M9.5 5v14M15 5v14" /></>,
+  bookmark: <path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1z" strokeLinejoin="round" />,
+  omega: <path d="M5 19.5h4.5v-2.2C7.2 16 5.5 13.6 5.5 11a6.5 6.5 0 0 1 13 0c0 2.6-1.7 5-4 6.3v2.2H19" strokeLinejoin="round" />,
+  hr: <><path d="M3.5 12h17" strokeWidth="2" /><path d="M6 7h12M6 17h8" strokeOpacity=".4" /></>,
+  lineSpacing: <><path d="M11 6h9.5M11 12h9.5M11 18h9.5" /><path d="M5.5 5v14M3.5 7l2-2 2 2M3.5 17l2 2 2-2" /></>,
+  wordCount: <><path d="M4 7h10M4 12h7M4 17h9" /><path d="M16.5 10.5h4M16 14h4.5M17.5 9l-1 7M20 9l-1 7" /></>,
 };
 
 export function UiIcon({ name, size = 18 }: { name: string; size?: number }) {
   if (name === 'ai' || name === 'videoSparkles') return <AiMark size={size}/>;
+  if (name === 'suiteScript') return <SuiteScriptMark size={size + 1} />;
   return (
     <svg className="ui-icon" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
       {P[name]}

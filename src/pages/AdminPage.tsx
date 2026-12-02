@@ -1,4 +1,5 @@
 import { NSelect } from '../components/Select';
+import { scrollPageTo } from '../lib/pageScroll';
 import { lazy, Suspense, useCallback, useEffect, useRef, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
@@ -79,7 +80,7 @@ export function AdminPage({ mode = 'super' }: { mode?: 'super' | 'org' }) {
   );
   const mainRef = useRef<HTMLElement>(null);
   // A new page starts at its top.
-  useEffect(() => void window.scrollTo({ top: 0 }), [tab, orgId, params.get('c')]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => void scrollPageTo(0), [tab, orgId, params.get('c')]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (user && isSuper === null) return <Loader full label={mode === 'super' ? 'Opening Super Admin' : 'Opening Organisation admin'} />;
   if (user && mode === 'super' && !isOwner)

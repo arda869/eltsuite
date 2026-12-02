@@ -1,6 +1,6 @@
 // Generated from src/communicative. Run node scripts/sync-communicative-engine.mjs.
 // src/communicative/model.ts
-var ACTIVITY_KINDS = ["board", "bingo", "dominoes", "memory", "strips", "cue", "survey", "findSomeone", "ranking", "opinion", "spot", "taboo", "speaking"];
+var ACTIVITY_KINDS = ["board", "bingo", "dominoes", "memory", "strips", "cue", "survey", "findSomeone", "ranking", "opinion", "spot", "taboo", "speaking", "guessChart"];
 var ACTIVITY_LABELS = {
   board: "Board game",
   bingo: "Bingo",
@@ -14,7 +14,8 @@ var ACTIVITY_LABELS = {
   opinion: "Opinion line",
   spot: "Spot the difference",
   taboo: "Taboo cards",
-  speaking: "Timer"
+  speaking: "Timer",
+  guessChart: "Guess my answers"
 };
 var ACTIVITY_COLOURS = [
   { v: "class", label: "Class colour" },
@@ -59,6 +60,12 @@ function validateActivity(c) {
     if (c.settings.layout === "diamond" && c.items.length !== 9) issue("layout", "Diamond 9 needs exactly nine items.");
   }
   if (c.kind === "findSomeone" && (c.items.length < 6 || c.items.length > 16)) issue("items", "Use between 6 and 16 prompts.");
+  if (c.kind === "guessChart") {
+    if (c.items.length < 4 || c.items.length > 12) issue("items", "Use between 4 and 12 things to write.");
+    c.items.forEach((item, n) => {
+      if (!item.title.trim()) issue(`items.${n}.title`, `Write a prompt for thing ${n + 1}.`);
+    });
+  }
   if (["cue", "taboo", "survey", "opinion"].includes(c.kind) && !c.items.length) issue("items", "Add at least one item.");
   if (c.kind === "taboo") c.items.forEach((i, n) => {
     if ((i.taboo?.length ?? 0) > 5) issue(`items.${n}.taboo`, "Use up to five taboo words.");
@@ -192,7 +199,82 @@ function boardLayout(count, style = "snake") {
   }
   return { cols, rows, cells: cells.slice(0, count) };
 }
-var boardStyleOf = (style) => style === "spiral" || style === "ladders" ? style : "snake";
+var boardMoverOf = (mover) => mover === "coin" ? "coin" : "die";
+var BOARD_RULE = {
+  die: "Roll the die. Move forward the number you roll.",
+  coin: "Flip the coin. Heads moves 1 square. Tails moves 2 squares."
+};
+var boardStyleOf = (style) => style === "spiral" || style === "ladders" || style === "track" || style === "circles" || style === "border" ? style : "snake";
+var FREE_BOARDS = ["track", "circles", "border"];
+var BOARD_W = 1e3;
+var BOARD_H = 680;
+function boardSpots(count, style) {
+  const n = Math.max(2, count);
+  if (style === "border") {
+    let cols = 4, rows = 3;
+    for (cols = 4; cols < 30; cols++) {
+      rows = Math.max(3, Math.round(cols * BOARD_H / BOARD_W));
+      if (2 * cols + 2 * (rows - 2) >= n) break;
+    }
+    const cw = BOARD_W / cols, ch = BOARD_H / rows, out = [];
+    const push = (c, r) => out.push({ x: c * cw + cw / 2, y: r * ch + ch / 2, w: cw - 6, h: ch - 6, angle: 0, round: false });
+    for (let c = 0; c < cols; c++) push(c, 0);
+    for (let r = 1; r < rows; r++) push(cols - 1, r);
+    for (let c = cols - 2; c >= 0; c--) push(c, rows - 1);
+    for (let r = rows - 2; r >= 1; r--) push(0, r);
+    return out.slice(0, count);
+  }
+  const cx = BOARD_W / 2, cy = BOARD_H / 2;
+  const R = style === "track" ? 230 : 0, straight = style === "track" ? 400 : 0;
+  const pts = [];
+  if (style === "track") {
+    const per = 2 * straight + 2 * Math.PI * R;
+    for (let i = 0; i < n; i++) {
+      let d2 = i / n * per - straight / 2;
+      if (d2 < 0) d2 += per;
+      let x, y, a;
+      if (d2 < straight) {
+        x = cx - straight / 2 + d2;
+        y = cy - R;
+        a = 0;
+      } else if (d2 < straight + Math.PI * R) {
+        const t = (d2 - straight) / R - Math.PI / 2;
+        x = cx + straight / 2 + R * Math.cos(t);
+        y = cy + R * Math.sin(t);
+        a = t + Math.PI / 2;
+      } else if (d2 < 2 * straight + Math.PI * R) {
+        x = cx + straight / 2 - (d2 - straight - Math.PI * R);
+        y = cy + R;
+        a = Math.PI;
+      } else {
+        const t = (d2 - 2 * straight - Math.PI * R) / R + Math.PI / 2;
+        x = cx - straight / 2 + R * Math.cos(t);
+        y = cy + R * Math.sin(t);
+        a = t + Math.PI / 2;
+      }
+      pts.push({ x, y, a });
+    }
+    const len = per / n;
+    return pts.map((p) => ({ x: p.x, y: p.y, w: Math.max(40, len - 6), h: 118, angle: p.a * 180 / Math.PI, round: false }));
+  }
+  const rx = 400, ry = 250;
+  const perim = Math.PI * (3 * (rx + ry) - Math.sqrt((3 * rx + ry) * (rx + 3 * ry)));
+  const samples = 720, acc = [];
+  let d = 0, prev = { x: cx, y: cy - ry };
+  for (let k = 0; k <= samples; k++) {
+    const t = -Math.PI / 2 + k / samples * Math.PI * 2;
+    const p = { x: cx + rx * Math.cos(t), y: cy + ry * Math.sin(t) };
+    d += Math.hypot(p.x - prev.x, p.y - prev.y);
+    acc.push({ ...p, d });
+    prev = p;
+  }
+  const size = Math.min(132, perim / n * 0.92);
+  return Array.from({ length: n }, (_, i) => {
+    const target = i / n * perim;
+    const p = acc.find((q) => q.d >= target) ?? acc[0];
+    return { x: p.x, y: p.y, w: size, h: size, angle: 0, round: true };
+  }).slice(0, count);
+}
 function boardJumps(count) {
   const { cols, cells } = boardLayout(count, "snake"), jumps = {}, used = /* @__PURE__ */ new Set([0, count - 1]);
   const pairs = count < 20 ? 1 : count < 36 ? 2 : 3;
@@ -270,6 +352,81 @@ function boardArt(count, style) {
   }
   return `<svg class="board-art board-art-ladders" viewBox="0 0 ${cols} ${rows}" preserveAspectRatio="none" aria-hidden="true">${snakes}${ladders}</svg>`;
 }
+var CHART_SHAPES = ["circle", "triangle", "square"];
+var chartShape = (n) => CHART_SHAPES[n % CHART_SHAPES.length];
+var chartInstruction = (n, prompt) => `In ${chartShape(n)} ${n + 1}, write ${prompt.replace(/^\s*(write\s+)?/i, "").replace(/[.]\s*$/, "")}.`;
+function chartSpots(count) {
+  return Array.from({ length: count }, (_, n) => {
+    const t = -Math.PI / 2 + n / count * Math.PI * 2;
+    return { x: 500 + Math.cos(t) * 360, y: 320 + Math.sin(t) * 230, shape: chartShape(n) };
+  });
+}
+function chartBurst(points = 11) {
+  const out = [];
+  for (let i = 0; i < points * 2; i++) {
+    const t = -Math.PI / 2 + i / (points * 2) * Math.PI * 2, r = i % 2 ? 78 : 118;
+    out.push(`${(500 + Math.cos(t) * r * 1.25).toFixed(1)},${(320 + Math.sin(t) * r).toFixed(1)}`);
+  }
+  return `M${out.join("L")}Z`;
+}
+
+// src/lib/snake.ts
+var clean = (w) => String(w ?? "").toUpperCase().replace(/[^A-ZÀ-ÖØ-Þ]/g, "");
+function seeded(seed) {
+  let h = 2166136261;
+  for (const ch of seed) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  return () => {
+    h += 1831565813;
+    let t = h;
+    t = Math.imul(t ^ t >>> 15, t | 1);
+    t ^= t + Math.imul(t ^ t >>> 7, t | 61);
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+var DECOYS = ["MY", "HELLO", "ARE", "THE", "BOOK", "NAME", "FROM", "AND", "HER", "YOU", "RED", "SUN", "BIG", "PEN", "CUP", "TOP", "DOG", "BUS", "MILK", "BLUE", "DESK", "TREE", "FISH", "LAMP"];
+var ODD = "BCDFGJKLMPQVXZ";
+function layoutSnake(items, decoys, seed) {
+  const words2 = items.map((x) => ({ word: clean(x.word), clue: String(x.clue ?? "") })).filter((x) => x.word.length > 1);
+  const uniq = words2.filter((w, i) => words2.findIndex((x) => x.word === w.word) === i);
+  const own = String(decoys ?? "").split(/[\s,;/|]+/).map(clean).filter((w) => w.length > 1);
+  const safe = (d) => !uniq.some((w) => d.includes(w.word) || w.word.includes(d));
+  const pool = (own.length ? own : DECOYS).filter(safe);
+  for (let attempt = 0; attempt < 60; attempt++) {
+    const rand = seeded(seed + ":" + attempt);
+    const pick = (list) => list[Math.floor(rand() * list.length)];
+    const order = uniq.map((w) => ({ w, r: rand() })).sort((a, b) => a.r - b.r).map((x) => x.w);
+    const deck = pool.map((w) => ({ w, r: rand() })).sort((x, y) => x.r - y.r).map((x) => x.w);
+    let used = -1;
+    let letters2 = "";
+    const placed2 = [];
+    const filler = () => {
+      if (attempt > 40 || !pool.length) return Array.from({ length: 1 + Math.floor(rand() * 3) }, () => pick(ODD.split(""))).join("");
+      const tease = rand() < 0.22 ? pick(uniq).word : "";
+      if (tease.length > 3) return tease.slice(0, Math.max(2, tease.length - 1 - Math.floor(rand() * 2)));
+      used = (used + 1) % deck.length;
+      return deck[used];
+    };
+    letters2 += filler();
+    for (const w of order) {
+      placed2.push({ start: letters2.length, word: w.word, clue: w.clue });
+      letters2 += w.word;
+      letters2 += filler();
+      if (rand() < 0.35) letters2 += filler();
+    }
+    if (placed2.every((p) => letters2.indexOf(p.word) === p.start && letters2.lastIndexOf(p.word) === p.start)) {
+      const back = items.map((x) => clean(x.word));
+      placed2.sort((a, b) => back.indexOf(a.word) - back.indexOf(b.word));
+      return { letters: letters2, placed: placed2 };
+    }
+  }
+  let letters = "Q";
+  const placed = uniq.map((w) => {
+    const p = { start: letters.length, word: w.word, clue: w.clue };
+    letters += w.word + "Z";
+    return p;
+  });
+  return { letters, placed };
+}
 
 // src/lib/pack.ts
 function shuffle(list, seed) {
@@ -292,7 +449,7 @@ function shuffle(list, seed) {
 }
 var norm = (s) => String(s ?? "").normalize("NFKC").replace(/[‘’‚‛′`´ʼʹ＇]/g, "'").replace(/[“”„‟″«»＂]/g, '"').toLowerCase().replace(/\s+/g, " ").trim().replace(/[.!?,;:]+$/, "").trim();
 var words = (s) => String(s ?? "").trim().split(/\s+/).filter(Boolean);
-var clean = (l) => Array.isArray(l) ? l.map((x) => String(x ?? "").trim()).filter(Boolean) : [];
+var clean2 = (l) => Array.isArray(l) ? l.map((x) => String(x ?? "").trim()).filter(Boolean) : [];
 function tokenise(text) {
   const toks = [];
   const groups = [];
@@ -453,29 +610,29 @@ function splitPack(t, d, id) {
       let at = -1;
       for (let i = 0; i + wrong.length <= toks.length && wrong.length; i++) if (wrong.every((w, k) => norm(w) === norm(toks[i + k]))) at = i, i = toks.length;
       const range = at < 0 ? [] : wrong.map((_, k) => at + k);
-      return { pub: { toks }, key: { range, fixes: clean(d.fixes) } };
+      return { pub: { toks }, key: { range, fixes: clean2(d.fixes) } };
     }
     case "categorise": {
-      const cats = (d.cats ?? []).map((c) => ({ name: String(c.name ?? ""), items: clean(c.items).sort() }));
+      const cats = (d.cats ?? []).map((c) => ({ name: String(c.name ?? ""), items: clean2(c.items).sort() }));
       const all = cats.flatMap((c, ci) => c.items.map((w) => ({ w, ci })));
       const mixed = shuffle(all, id);
       return { pub: { cats: cats.map((c) => c.name), items: mixed.map((x) => x.w) }, key: { map: mixed.map((x) => x.ci) } };
     }
     case "transform":
-      return { pub: { first: d.first ?? "", keyWord: String(d.keyWord ?? "").toUpperCase(), before: d.before ?? "", after: d.after ?? "", min: d.min ?? null, max: d.max ?? null }, key: { answers: clean(d.answers) } };
+      return { pub: { first: d.first ?? "", keyWord: String(d.keyWord ?? "").toUpperCase(), before: d.before ?? "", after: d.after ?? "", min: d.min ?? null, max: d.max ?? null }, key: { answers: clean2(d.answers) } };
     case "highlight": {
       const script = d.format === "dialogue" || d.format !== "text" && String(d.text ?? "").split(/\r?\n/).filter((line) => /^\s*[^:{}\n]{1,60}:\s*\S/.test(line)).length >= 2 ? highlightScript(d.text ?? "") : null;
       const { toks, groups } = script ?? tokenise(d.text ?? "");
       return { pub: { instruction: d.instruction ?? "", toks, penalty: !!d.penalty, ...script ? { format: "dialogue", turns: script.turns } : {} }, key: { groups: groups.map((tokens) => ({ tokens })), penalty: !!d.penalty } };
     }
     case "sentences": {
-      const items = clean(d.items);
+      const items = clean2(d.items);
       const order = shuffle(items.map((_, i) => i), id);
       return { pub: { items: order.map((i) => items[i]) }, key: { order: items.map((_, i) => order.indexOf(i)) } };
     }
     case "label": {
       const pts = (d.points ?? []).filter((p) => String(p.label ?? "").trim());
-      const labels = shuffle([...pts.map((p) => p.label.trim()), ...clean(d.extras).sort()], id);
+      const labels = shuffle([...pts.map((p) => p.label.trim()), ...clean2(d.extras).sort()], id);
       const used = /* @__PURE__ */ new Set();
       const map = pts.map((p) => {
         const i = labels.findIndex((l, k) => l === p.label.trim() && !used.has(k));
@@ -492,7 +649,7 @@ function splitPack(t, d, id) {
     }
     case "gapped": {
       const removed = (d.removed ?? []).map((x) => String(x ?? "").trim());
-      const extras = clean(d.extras).sort();
+      const extras = clean2(d.extras).sort();
       const opts = shuffle([...removed.map((r, i) => ({ r, i })), ...extras.map((r) => ({ r, i: -1 }))].filter((x) => x.r), id);
       return { pub: { text: d.text ?? "", options: opts.map((x) => x.r), gaps: removed.length }, key: { map: removed.map((_, i) => opts.findIndex((x) => x.i === i)) } };
     }
@@ -505,7 +662,7 @@ function splitPack(t, d, id) {
     case "dictation":
       return { pub: { say: d.sentence ?? "", replays: Number(d.replays) || 2, accent: d.accent ?? "RP", count: words(d.sentence ?? "").length }, key: { sentence: d.sentence ?? "" } };
     case "pairs": {
-      const items = (d.items ?? []).map((it) => ({ say: String(it.say ?? "").trim(), options: clean(it.options).sort() })).filter((it) => it.say && it.options.length > 1);
+      const items = (d.items ?? []).map((it) => ({ say: String(it.say ?? "").trim(), options: clean2(it.options).sort() })).filter((it) => it.say && it.options.length > 1);
       return { pub: { items: items.map((it, i) => ({ say: it.say, options: shuffle(it.options, id + i) })), accent: d.accent ?? "RP" }, key: { map: items.map((it, i) => shuffle(it.options, id + i).findIndex((o) => norm(o) === norm(it.say))) } };
     }
     case "crossword": {
@@ -515,6 +672,10 @@ function splitPack(t, d, id) {
     case "wordsearch": {
       const { grid, size, placed } = layoutWordSearch(d.words ?? [], id);
       return { pub: { grid, size, clues: placed.map((p) => ({ clue: p.clue, len: p.word.length })) }, key: { placed: placed.map((p) => ({ row: p.row, col: p.col, dir: p.dir, word: p.word })) } };
+    }
+    case "snake": {
+      const { letters, placed } = layoutSnake(d.words ?? [], d.decoys ?? "", id);
+      return { pub: { letters, count: placed.length, clues: placed.some((p) => p.clue.trim()) ? placed.map((p) => ({ clue: p.clue, len: p.word.length })) : [] }, key: { placed: placed.map((p) => ({ start: p.start, word: p.word, clue: p.clue })), decoys: d.decoys ?? "" } };
     }
   }
 }
@@ -549,6 +710,10 @@ function splitKey(content, keepActivities = false) {
     if (n.type === "communicativeActivity" && id && !keepActivities) {
       activities[id] = structuredClone(n);
       return { type: n.type, attrs: { id, kind: a.kind, instruction: a.instruction ?? "", sealed: true }, content: [] };
+    }
+    if (n.type === "mediaBrief" && id) {
+      key[id] = { kind: "brief", brief: structuredClone(a.brief ?? {}) };
+      return { type: n.type, attrs: { id } };
     }
     if (id && !a.example) {
       if (n.type === "gap") {
@@ -590,6 +755,20 @@ function splitKey(content, keepActivities = false) {
         const { pub: pub2, key: k } = splitPack(a.kind, a.data ?? {}, id);
         if (k) key[id] = { kind: "pack", t: a.kind, k };
         out.attrs = { id, kind: a.kind, data: pub2, ...a.kind === "odd" && a.data?.reason ? { reason: true } : {} };
+      } else if (n.type === "calendar" && (a.mode ?? "read") !== "read") {
+        const slots = a.slots ?? [];
+        key[id] = { kind: "calendar", slots: Object.fromEntries(slots.filter((x) => x.blank && !x.example).map((x) => [x.id, (x.answers ?? []).filter((v) => v.trim())])), expect: a.expect ?? [], review: !!a.review };
+        const examples = slots.filter((slot) => slot.blank && slot.example && slot.answers);
+        if (examples.length) {
+          const entry = key[id];
+          entry.examples = Object.fromEntries(examples.map((slot) => [slot.id, { text: slot.text, answers: slot.answers }]));
+        }
+        out.attrs = { ...a, slots: slots.map((slot) => {
+          if (!slot.blank) return slot;
+          const { answers, ...visible } = slot;
+          if (slot.example && answers?.length) visible.text = answers[0];
+          return visible;
+        }), expect: [] };
       } else if (n.type === "writing") {
         key[id] = { kind: "writing", model: a.model ?? "" };
         out.attrs = { id, minWords: a.minWords ?? null, maxWords: a.maxWords ?? null, rich: !!a.rich, spellcheck: !!a.spellcheck, points: a.points ?? 5, genre: a.genre ?? "", rubric: a.rubric ?? "none", criteria: a.criteria ?? [] };
@@ -646,6 +825,7 @@ function initialActivity(c, people, random = Math.random) {
     skip: {},
     scores: {},
     die: null,
+    coin: null,
     order: ["strips", "dominoes", "ranking", "speaking"].includes(c.kind) ? shuffled(c.items.map((i) => i.id), random) : c.items.map((i) => i.id),
     agreed: [],
     submitted: false,
@@ -707,13 +887,24 @@ function transition(c, state, a, actor, now, random = Math.random) {
       s.phase = "running";
       s.startedAt = now;
       if (["speaking", "taboo"].includes(c.kind)) s.endsAt = now + (c.settings.seconds ?? 60) * 1e3;
-      if (c.kind === "dominoes" && c.settings.dominoPlay === "hands") {
+      const play = c.settings.dominoPlay;
+      if (c.kind === "dominoes" && (play === "hands" || play === "team" || play === "solo")) {
         const ids = c.items.map((i) => i.id), first = ids[Math.floor(random() * ids.length)];
         const rest = shuffled(ids.filter((id) => id !== first), random);
         s.line = [first];
         s.finished = [];
-        s.hands = Object.fromEntries(s.people.map((p) => [p.id, []]));
-        rest.forEach((id, n) => s.hands[s.people[n % s.people.length].id].push(id));
+        if (play === "solo") {
+          s.lines = Object.fromEntries(s.people.map((p) => [p.id, [first]]));
+          s.hands = Object.fromEntries(s.people.map((p) => [p.id, shuffled(rest, random)]));
+        } else {
+          s.hands = Object.fromEntries(s.people.map((p) => [p.id, []]));
+          rest.forEach((id, n) => s.hands[s.people[n % s.people.length].id].push(id));
+        }
+      }
+      if (c.kind === "guessChart") {
+        s.cards = Object.fromEntries(s.people.map((p) => [p.id, shuffled(c.items.map((i) => i.id), random)]));
+        s.assignments = Object.fromEntries(s.people.map((p, n) => [p.id, s.people.length > 1 ? [s.people[(n + 1) % s.people.length].id] : []]));
+        s.round = 0;
       }
       if (c.kind === "cue" && !Object.keys(s.assignments).length) {
         const items = shuffled(c.items, random);
@@ -758,12 +949,23 @@ function transition(c, state, a, actor, now, random = Math.random) {
         if (!again) advance();
       }
       if (!actor.teacher && currentPerson(s)?.id !== actor.id) throw new Error("Wait for your turn.");
-      if (!Number.isInteger(a.die) || a.die < 1 || a.die > 6) throw new Error("Roll a six-sided die.");
+      let steps;
+      if (boardMoverOf(c.settings.mover) === "coin") {
+        if (a.coin !== "heads" && a.coin !== "tails") throw new Error("Flip the coin.");
+        steps = a.coin === "heads" ? 1 : 2;
+        if (a.die !== steps) throw new Error("Flip the coin again.");
+        s.coin = a.coin;
+      } else {
+        if (!Number.isInteger(a.die) || a.die < 1 || a.die > 6) throw new Error("Roll a six-sided die.");
+        steps = a.die;
+        s.coin = null;
+      }
       const who = currentPerson(s).id;
-      const pos = Math.min(c.items.length - 1, (s.positions[who] ?? 0) + a.die);
+      const pos = Math.min(c.items.length - 1, (s.positions[who] ?? 0) + steps);
       const item = c.items[pos];
       s.positions[who] = pos;
-      s.die = a.die;
+      s.die = steps;
+      s.lastRollSeq = state.seq + 1;
       if (boardStyleOf(c.settings.boardStyle) === "ladders") {
         const jump = boardJumps(c.items.length)[pos];
         if (jump !== void 0) s.positions[who] = jump;
@@ -780,7 +982,7 @@ function transition(c, state, a, actor, now, random = Math.random) {
       running();
       ownTurn();
       if (c.kind === "board") {
-        if (s.die === null) throw new Error("Roll the die first.");
+        if (s.die === null) throw new Error(boardMoverOf(c.settings.mover) === "coin" ? "Flip the coin first." : "Roll the die first.");
         const again = c.items[s.positions[currentPerson(s).id]]?.special === "again";
         s.die = null;
         if (!again) advance();
@@ -830,26 +1032,36 @@ function transition(c, state, a, actor, now, random = Math.random) {
       break;
     case "place": {
       running();
-      ownTurn();
+      const play2 = c.settings.dominoPlay;
+      if (play2 !== "team" && play2 !== "solo") ownTurn();
       if (c.kind !== "dominoes" || !s.hands || !s.line) throw new Error("This activity has no tiles to place.");
-      const who = actor.teacher ? currentPerson(s)?.id ?? "" : actor.id;
+      const who = actor.teacher && play2 !== "solo" && play2 !== "team" ? currentPerson(s)?.id ?? "" : actor.teacher ? a.who ?? "" : actor.id;
       const hand = s.hands[who] ?? [];
       if (!hand.includes(a.tileId)) throw new Error("That tile is not in your hand.");
+      const line = play2 === "solo" ? s.lines?.[who] ?? [] : s.line;
       const n = c.items.findIndex((i) => i.id === a.tileId);
-      const firstN = c.items.findIndex((i) => i.id === s.line[0]), lastN = c.items.findIndex((i) => i.id === s.line[s.line.length - 1]);
+      const firstN = c.items.findIndex((i) => i.id === line[0]), lastN = c.items.findIndex((i) => i.id === line[line.length - 1]);
       const fits = a.end === "end" ? n === (lastN + 1) % c.items.length : (n + 1) % c.items.length === firstN;
       if (!fits) throw new Error("That tile doesn\u2019t fit there. Try the other end, or another tile.");
-      s.line = a.end === "end" ? [...s.line, a.tileId] : [a.tileId, ...s.line];
+      const next = a.end === "end" ? [...line, a.tileId] : [a.tileId, ...line];
+      if (play2 === "solo") s.lines = { ...s.lines, [who]: next };
+      else s.line = next;
       s.hands = { ...s.hands, [who]: hand.filter((id) => id !== a.tileId) };
       if (!s.hands[who].length && !s.finished?.includes(who)) {
         s.finished = [...s.finished ?? [], who];
         s.scores = { ...s.scores, [who]: (s.scores[who] ?? 0) + Math.max(1, s.people.length - (s.finished.length - 1)) };
       }
-      if (s.line.length === c.items.length) {
+      if (play2 === "solo") {
+        if (s.people.every((p) => s.finished?.includes(p.id))) {
+          s.checked = true;
+          s.correct = true;
+          s.phase = "revealed";
+        }
+      } else if (s.line.length === c.items.length) {
         s.checked = true;
         s.correct = true;
         s.phase = "revealed";
-      } else if (s.people.length) {
+      } else if (play2 !== "team" && s.people.length) {
         for (let k = 0; k < s.people.length; k++) {
           s.turn = (s.turn + 1) % s.people.length;
           if ((s.hands[currentPerson(s).id] ?? []).length) break;
@@ -887,7 +1099,12 @@ function transition(c, state, a, actor, now, random = Math.random) {
     case "answer": {
       running();
       const item = c.items.find((i) => i.id === a.itemId);
-      if (!item || !["findSomeone", "survey"].includes(c.kind)) throw new Error("Choose an available question.");
+      if (!item || !["findSomeone", "survey", "guessChart"].includes(c.kind)) throw new Error("Choose an available question.");
+      if (c.kind === "guessChart") {
+        if (s.round !== 0) throw new Error("The charts have been swapped. Guess your partner\u2019s answers now.");
+        s.answers[actor.id] = { ...s.answers[actor.id], [a.itemId]: String(a.value ?? "").slice(0, 80) };
+        break;
+      }
       if (c.kind === "survey" && !item.options?.includes(a.value)) throw new Error("Choose one of the available answers.");
       if (c.kind === "findSomeone") {
         if (!s.people.some((p) => p.id === a.value) || a.value === actor.id) throw new Error("Choose a classmate.");
@@ -944,7 +1161,20 @@ function transition(c, state, a, actor, now, random = Math.random) {
       s.startedAt = now;
       s.endsAt = now + (c.settings.seconds ?? 60) * 1e3;
       break;
+    case "guess": {
+      running();
+      if (c.kind !== "guessChart" || s.round !== 1) throw new Error("Wait for your teacher to swap the charts.");
+      if (!itemExists(a.itemId) || a.value && !itemExists(a.value)) throw new Error("Choose one of the prompts.");
+      s.details[actor.id] = { ...s.details[actor.id], [a.itemId]: a.value };
+      break;
+    }
     case "swap":
+      if (c.kind === "guessChart") {
+        teacherOnly();
+        running();
+        s.round = 1;
+        break;
+      }
       if (!actor.teacher && !(c.kind === "taboo" && state.phase === "running" && state.endsAt !== null && now >= state.endsAt)) teacherOnly();
       if (!["speaking", "taboo"].includes(c.kind) || !["running", "ended"].includes(s.phase)) throw new Error("Start the speaking turns first.");
       advance();
@@ -972,6 +1202,18 @@ function stateForLearner(c, s, learnerId) {
   out.summaries = s.summaries?.[learnerId] ? { [learnerId]: s.summaries[learnerId] } : {};
   out.foundPoints = s.foundPoints?.[learnerId] ? { [learnerId]: s.foundPoints[learnerId] } : {};
   out.found = s.found[learnerId] ? { [learnerId]: s.found[learnerId] } : {};
+  if (c.kind === "guessChart" && s.round >= 1) {
+    const partner = s.assignments[learnerId]?.[0];
+    const guesser = Object.entries(s.assignments).find(([, ids]) => ids?.[0] === learnerId)?.[0];
+    if (partner) {
+      if (s.cards[partner]) out.cards[partner] = s.cards[partner];
+      if (s.answers[partner]) out.answers[partner] = s.answers[partner];
+    }
+    if (guesser) {
+      out.assignments[guesser] = s.assignments[guesser];
+      if (s.details[guesser]) out.details[guesser] = s.details[guesser];
+    }
+  }
   if (c.kind === "survey") out.surveyResults = Object.fromEntries(c.items.filter((item) => s.answers[learnerId]?.[item.id]).map((item) => [item.id, surveyCounts(s, item.id)]));
   if (c.kind === "opinion" && !opinionsShown(c, s, learnerId)) out.opinions = s.opinions[learnerId] ? { [learnerId]: s.opinions[learnerId] } : {};
   else if (c.kind === "opinion" && c.settings.showNames === false) out.opinions = Object.fromEntries(Object.values(s.opinions).map((v, n) => [`anonymous-${n}`, v]));
@@ -1026,6 +1268,15 @@ function surveyCounts(s, itemId) {
     return out;
   }, {});
 }
+function withRoll(c, a, randomInt) {
+  if (a.type !== "roll") return a;
+  if (boardMoverOf(c.settings.mover) === "coin") {
+    const coin = randomInt(2) === 0 ? "heads" : "tails";
+    return { ...a, coin, die: coin === "heads" ? 1 : 2 };
+  }
+  const { coin: _coin, ...rest } = a;
+  return { ...rest, die: randomInt(6) + 1 };
+}
 function nextRoller(c, state) {
   if (state.die === null) return currentPerson(state)?.id;
   const t = structuredClone(state);
@@ -1046,12 +1297,23 @@ export {
   ACTIVITY_COLOURS,
   ACTIVITY_KINDS,
   ACTIVITY_LABELS,
+  BOARD_H,
+  BOARD_RULE,
+  BOARD_W,
+  CHART_SHAPES,
+  FREE_BOARDS,
   bingoCards,
   bingoClaim,
   boardArt,
   boardJumps,
   boardLayout,
+  boardMoverOf,
+  boardSpots,
   boardStyleOf,
+  chartBurst,
+  chartInstruction,
+  chartShape,
+  chartSpots,
   checkDominoes,
   configForLearner,
   configFromNode,
@@ -1069,5 +1331,6 @@ export {
   stateForLearner,
   surveyCounts,
   transition,
-  validateActivity
+  validateActivity,
+  withRoll
 };

@@ -1,0 +1,26 @@
+/* Picture panels (PicturePanels.tsx): pictures with a time badge, a speech bubble and what is said. */
+.pp { display: grid; grid-template-columns: repeat(var(--pp-cols, 3), minmax(0, 1fr)); gap: 14px; margin: 8px 0 12px; }
+@media (max-width: 640px) { .pp { grid-template-columns: repeat(min(var(--pp-cols, 3), 2), minmax(0, 1fr)); } }
+.pp-panel { position: relative; display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 10px; border-radius: 14px; background: var(--paper); box-shadow: inset 0 0 0 1px var(--hair), 0 1px 2px rgba(0, 0, 0, .04); }
+.pp-top { display: flex; align-items: flex-start; gap: 8px; min-height: 0; }
+.pp-badge { display: inline-flex; align-items: center; padding: 3px 9px; border-radius: 7px; background: #262420; color: #fff; font: 800 15px/1.2 var(--sans); font-variant-numeric: tabular-nums; letter-spacing: .06em; }
+.pp-bubble { position: relative; margin-left: auto; max-width: 80%; padding: 7px 12px; border-radius: 16px; background: #fff; box-shadow: 0 0 0 1.5px var(--ink); font: 600 15px/1.3 var(--serif); }
+.pp-bubble::after { content: ''; position: absolute; left: 18px; bottom: -6px; width: 10px; height: 10px; background: #fff; box-shadow: 1.5px 1.5px 0 0 var(--ink); transform: rotate(45deg); }
+.pp-bubbles .pp-top { position: absolute; top: 12px; right: 12px; left: 12px; z-index: 1; pointer-events: none; }
+.pp-bubbles .pp-panel.has-bubble .pp-body { padding-top: 22px; }
+.pp-bubbles .pp-bubble { box-shadow: 0 0 0 1.5px var(--ink), 0 3px 8px rgba(0, 0, 0, .12); }
+.pp-body { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.pp-body p { margin: 0; font-family: var(--serif); }
+.pp-body .pic-rendered, .pp-body .ws-picture { margin: 0 auto; }
+.pp-body img { max-width: 100%; border-radius: 10px; }
+.pp-panel.has-reply .pp-body > :last-child:not(.pp-you) { order: 2; }
+.pp-you { order: 1; align-self: flex-start; padding: 2px 10px; border-radius: 99px; background: var(--accent); color: #fff; font: 800 12px/1.5 var(--sans); letter-spacing: .04em; }
+.pp-has-reply .pp-body { gap: 4px; }
+/* Editing */
+.pp-node .pp-panel { padding-top: 6px; }
+.pp-edit { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-bottom: 6px; border-bottom: 1px dashed var(--hair); }
+.pp-edit input:not([type=checkbox]) { height: 28px; min-height: 28px; padding: 0 8px; font-size: 12.5px; }
+.pp-badge-in { width: 70px; } .pp-bubble-in { flex: 1; min-width: 110px; }
+.pp-edit .check-row { font-size: 12px; }
+.pp-x { margin-left: auto; border: 0; background: none; color: var(--muted); font-size: 18px; cursor: pointer; }
+.pp-content > p.is-empty:first-child::before { content: 'Picture, then the words'; color: var(--muted); float: left; height: 0; pointer-events: none; }

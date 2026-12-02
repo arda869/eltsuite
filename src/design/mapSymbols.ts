@@ -23,6 +23,17 @@ export const MAP_SYMBOL_CATEGORIES:{key:MapSymbolCategory;name:string;colour:str
 // Glyphs use recognisable map pictograms rather than platform-dependent emoji.
 export type MapSymbolGlyph = {paths:readonly string[]; text?:string; viewBox?:24|48; source?:string};
 const GLYPHS:Record<string,MapSymbolGlyph> = {
+  solar:{paths:['M8 30 16 12h24l-8 18z','M12 21h24M11.5 25.5h24','M20 12l-4 18M28 12l-4 18M36 12l-4 18','M22 30v9M16 39h12']},
+  infoboard:{paths:['M8 12h32v18H8z','M8 12l32 18M40 12 8 30','M13 30v10M35 30v10']},
+  tablechairs:{paths:['M24 32a8 8 0 1 0 0-16 8 8 0 0 0 0 16z','M20 6h8v5h-8zM20 37h8v5h-8zM6 20h5v8H6zM37 20h5v8h-5z']},
+  longtable:{paths:['M8 19h32v10H8z','M11 11h6v5h-6zM21 11h6v5h-6zM31 11h6v5h-6zM11 32h6v5h-6zM21 32h6v5h-6zM31 32h6v5h-6z']},
+  tent:{paths:['M6 38 24 10l18 28z','M24 10v28','M18 38l6-10 6 10','M4 38h40']},
+  sheep:{paths:['M14 22c-2-5 4-9 8-6 2-4 9-4 11 0 5-1 8 4 6 8 3 3 0 9-5 8-2 4-9 4-11 1-5 2-10-1-9-6-4-1-4-6 0-5z','M10 21c-3 0-5 2-4 5 1 2 3 2 5 1','M17 33v7M31 33v7']},
+  conifer:{paths:['M24 6 13 22h6l-8 11h26l-8-11h6z','M24 33v8M18 41h12']},
+  treegroup:{paths:['M10 26a7 7 0 1 1 9-8 7 7 0 0 1 10 0 7 7 0 1 1 9 8','M8 26c-3 3 0 9 5 8 2 3 7 3 9 0 3 3 8 2 9-1 4 1 8-2 7-6','M15 34v7M24 33v8M33 33v8']},
+  bins:{paths:['M8 16h14l-2 24H10z','M26 16h14l-2 24H28z','M7 12h16M25 12h16','M13 22v12M17 22v12M31 22v12M35 22v12']},
+  bbq:{paths:['M10 22h28a14 12 0 0 1-28 0z','M10 22h28','M18 33l-5 9M30 33l5 9M24 34v8','M18 16c0-3 3-3 3-6M27 16c0-3 3-3 3-6']},
+  door:{paths:['M10 40h4M38 40h-4','M14 40V12','M14 12a26 28 0 0 1 24 28']},
   tree:{paths:['M24 39v-13','M16 40h16','M16 26c-4-2-6-6-4-10 2-4 5-5 8-4 2-5 9-6 12-1 5-1 9 3 8 8 3 5-1 10-6 10H17z']},
   café:{paths:['M10 17h25l-3 16H13z','M35 20h4c6 0 5 8-2 8h-4','M13 39h23','M18 11c0-3 3-3 3-6','M27 11c0-3 3-3 3-6']},
   toilets:{paths:['M15 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6z','M33 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6z','M10 36V18h10v18','M28 36V18h10v18','M7 26h16','M25 26h16']},
