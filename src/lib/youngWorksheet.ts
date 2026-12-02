@@ -38,12 +38,19 @@ export function youngSheetCss(origin = '') {
 .section h2::after { display: none; }
 .ex-text { font-size: 1.08em; padding-bottom: 1.2mm; background: linear-gradient(var(--accent), var(--accent)) left bottom / 22mm 1.1pt no-repeat; }
 .ex-n { box-shadow: 0 .6mm 0 color-mix(in srgb, var(--accent-ink) 60%, #000); }
-.tbox.s-speech .bubble { background: #fff; border: 1.3pt solid var(--accent); border-radius: 5mm; font-weight: 700; }
-.tbox.s-speech .bubble::after { background: #fff; border-right: 1.3pt solid var(--accent); border-bottom: 1.3pt solid var(--accent); }
+.tbox.s-speech .bubble { background: #fff; border: 1.3pt solid var(--accent); border-radius: 4mm; font-weight: 700; }
+.tbox.s-speech .bubble::after { background: #fff; }
 .tbox.s-speech.side-right .bubble { border-color: var(--ink); }
 .tbox.s-speech.side-right .bubble::after { border-color: var(--ink); }
-.tbox.s-speech .tbox-who, .tbox.s-speech .who { display: inline-grid; place-items: center; min-width: 6mm; height: 5.4mm; border-radius: 50%; background: var(--accent); color: #fff; font: 800 9pt Karla, sans-serif; }
-.tbox.s-speech.side-right :is(.tbox-who, .who) { background: var(--ink); }
+.ws-box:has(> .tbox.s-speech) { margin: 0 0 1.6mm; }
+.tbox.s-speech { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; column-gap: 2.6mm; padding-bottom: 0; }
+.tbox.s-speech .speaker { display: inline-grid; place-items: center; min-width: 7mm; height: 6.4mm; margin-top: .8mm; padding: 0 1.4mm; border-radius: 50%; background: var(--accent); color: #fff; font: 800 9pt/1 Karla, sans-serif; }
+.tbox.s-speech.side-right .speaker { background: var(--ink); }
+.tbox.s-speech .bubble { margin: 0; padding: 1.4mm 3.4mm; }
+.tbox.s-speech .bubble p { margin: 0; }
+.tbox.s-speech .bubble::after, .tbox.s-speech.side-right .bubble::after { left: -1.7mm; right: auto; top: 2.2mm; bottom: auto; width: 2.6mm; height: 2.6mm; border: 0; border-left: 1.3pt solid var(--accent); border-bottom: 1.3pt solid var(--accent); transform: rotate(45deg); }
+.tbox.s-speech.side-right .bubble::after { border-color: var(--ink); }
+.tbox.s-speech:not(:has(.speaker)) { display: block; }
 .wordbox { background: #fff; border: 0; padding: 0; gap: 1.6mm 2mm; }
 .wordbox span { display: inline-flex; align-items: stretch; padding: 0 2.6mm 0 0 !important; border: 1pt solid var(--accent) !important; border-radius: 1.6mm !important; background: #fff; overflow: hidden; font-weight: 700; }
 .wordbox span::before { content: ''; width: 2mm; margin-right: 2mm; background: var(--accent); }

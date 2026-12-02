@@ -276,7 +276,10 @@ table.pa-fsw td {height:var(--pa-row-height,15.5mm);}
 .pa-free-sq .n { font: 800 6.5pt Karla, sans-serif; color: var(--accent); }
 .pa-free-sq.start, .pa-free-sq.finish { background: #262420; color: #fff; }
 .pa-free-centre { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); max-width: 46%; text-align: center; font: 700 20pt/1.1 Fraunces, serif; color: #262420; }
-.pa-free-centre.bubble { padding: 4mm 6mm; border: 1.4pt solid #262420; border-radius: 50%; background: #fff; }
+.pa-free-centre.bubble { position: relative; padding: 3mm 6mm; border: 1.4pt solid #262420; border-radius: 4mm; background: #fff; overflow: visible; }
+.pa-free-centre.bubble::before, .pa-free-centre.bubble::after { content: ''; position: absolute; left: 24%; top: 100%; border-style: solid; border-color: transparent; }
+.pa-free-centre.bubble::before { border-width: 5mm 4.4mm 0 0; border-top-color: #262420; }
+.pa-free-centre.bubble::after { margin: -.6mm 0 0 .9mm; border-width: 3.4mm 3mm 0 0; border-top-color: #fff; }
 .pa-free-border .pa-free-sq { border-radius: 0; }
 
 /* Guess my answers on paper (print.ts). */

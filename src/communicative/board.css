@@ -12,11 +12,11 @@
 .bp-pawn.now { animation: bp-bob 1.4s ease-in-out infinite; }
 @keyframes bp-bob { 50% { transform: translateY(-4px); } }
 
-/* The die: a solid cube with rounded edges and dished pips, seen a little from above, which
+/* The die: a solid cube with rounded edges and dished pips, seen from above as on a table, which
    tumbles and lands with the rolled face to the front. */
-.bp-die { --d: 54px; position: relative; width: 84px; height: 84px; padding: 0; border: 0; background: none; perspective: 600px; perspective-origin: 50% 30%; cursor: pointer; }
+.bp-die { --d: 54px; position: relative; width: 84px; height: 84px; padding: 0; border: 0; background: none; perspective: 380px; perspective-origin: 50% 50%; cursor: pointer; }
 .bp-die:disabled { cursor: default; }
-.bp-tilt { position: absolute; left: 50%; top: 46%; width: var(--d); height: var(--d); margin: calc(var(--d) / -2) 0 0 calc(var(--d) / -2); transform-style: preserve-3d; transform: rotateX(-16deg) rotateY(-20deg); }
+.bp-tilt { position: absolute; left: 50%; top: 46%; width: var(--d); height: var(--d); margin: calc(var(--d) / -2) 0 0 calc(var(--d) / -2); transform-style: preserve-3d; transform: rotateX(6deg) rotateY(-5deg) rotateZ(-6deg); }
 .bp-cube { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform 1s cubic-bezier(.2,.75,.25,1.04); }
 .bp-core { position: absolute; inset: 2px; background: #e6dccb; transform: rotateX(90deg); }
 .bp-face { position: absolute; inset: 0; box-sizing: border-box; display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); padding: 15%; border-radius: 18%;
@@ -30,11 +30,8 @@
 .bp-face.f5 { transform: rotateY(-90deg) translateZ(calc(var(--d) / 2)); }
 .bp-face.f3 { transform: rotateX(90deg) translateZ(calc(var(--d) / 2)); }
 .bp-face.f4 { transform: rotateX(-90deg) translateZ(calc(var(--d) / 2)); }
-/* Side faces a little darker, as in real light from above. */
-.bp-face.f2, .bp-face.f5 { filter: brightness(.93); }
-.bp-face.f4 { filter: brightness(.86); }
-.bp-die-shadow { position: absolute; left: 50%; bottom: 4px; width: 62px; height: 12px; margin-left: -31px; border-radius: 50%; background: radial-gradient(closest-side, rgba(20,14,8,.34), transparent); }
-.bp-die:not(:disabled):hover .bp-tilt { transform: rotateX(-20deg) rotateY(-26deg) translateY(-2px); transition: transform .25s; }
+.bp-die-shadow { position: absolute; left: 50%; top: 50%; width: 66px; height: 66px; margin: -29px 0 0 -31px; border-radius: 30%; background: radial-gradient(closest-side, rgba(20,14,8,.3), transparent); z-index: -1; }
+.bp-die:not(:disabled):hover .bp-tilt { transform: rotateX(8deg) rotateY(-7deg) rotateZ(-2deg) translateZ(6px); transition: transform .25s; }
 .bp-die:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; border-radius: 16px; }
 
 /* Free boards: a race track, a ring of bubbles, or squares round the edge, with the question in the middle. */
@@ -49,8 +46,11 @@
 .bp-centre { position: absolute; left: 50%; top: 50%; translate: -50% -50%; max-width: 44%; display: grid; justify-items: center; gap: 8px; text-align: center; font: 700 clamp(16px, 3.4cqw, 38px)/1.1 var(--serif); color: var(--ink); }
 .bp-free { container-type: inline-size; }
 .bp-centre img { max-height: 30cqw; max-width: 100%; border-radius: 12px; }
-.bp-centre.bubble span { position: relative; padding: .6em .9em; border-radius: 50%; background: #fff; box-shadow: 0 0 0 3px var(--ink); }
-.bp-centre.bubble span::after { content: ''; position: absolute; left: 22%; bottom: -14px; width: 22px; height: 22px; background: #fff; box-shadow: 3px 3px 0 0 var(--ink); transform: rotate(45deg) skew(10deg, 10deg); }
+/* A speech bubble: a rounded box with a tail, both drawn with the same ink outline. */
+.bp-centre.bubble span { position: relative; padding: .5em 1em .55em; border: 3px solid var(--ink); border-radius: .9em; background: #fff; box-shadow: 0 6px 0 -1px rgba(30,24,18,.12); }
+.bp-centre.bubble span::before, .bp-centre.bubble span::after { content: ''; position: absolute; left: 24%; top: 100%; border-style: solid; border-color: transparent; }
+.bp-centre.bubble span::before { margin-top: 0; border-width: 18px 16px 0 0; border-top-color: var(--ink); }
+.bp-centre.bubble span::after { margin: -1px 0 0 3px; border-width: 13px 11px 0 0; border-top-color: #fff; }
 .bp-border .bp-centre { max-width: 56%; }
 .bp-spot { position: absolute; display: grid; }
 .bp-upright { display: grid; width: 100%; height: 100%; }
