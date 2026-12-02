@@ -21,6 +21,8 @@ import { splitKey } from '../lib/questions';
 import type { Responses } from '../lib/questions';
 import { PaperBar, SheetView, type Paper, type Zoom } from './SheetView';
 import { useSheet } from './useSheet';
+import { LessonStylePicker } from '../components/LessonStylePicker';
+import { lessonStyleOf, type LessonStyle } from '../lib/lessonStyle';
 import { useAuth } from '../lib/auth';
 import { ask, tell } from '../lib/ask';
 import { theme } from '../lib/themes';
@@ -213,7 +215,7 @@ export function LessonFile({ d, canEdit, headerSlot, viewSlot }: { d: SharedDoc;
       return false;
     }
   });
-  const sheetData = useSheet(d.title, rows ?? [], { classId: 'user:' + d.owner, accent: '#d98f63' }, sheet);
+  const sheetData = useSheet(d.title, rows ?? [], { classId: 'user:' + d.owner, accent: '#d98f63', lessonStyle: lessonStyleOf(d) }, sheet);
   const [zoom, setZoomState] = useState<Zoom>(() => {
     try {
       return localStorage.getItem('ll.sheetZoom') === 'page' ? 'page' : 'width';
@@ -238,6 +240,8 @@ export function LessonFile({ d, canEdit, headerSlot, viewSlot }: { d: SharedDoc;
     }
   };
   const [adding, setAdding] = useState(false);
+  const [styling, setStyling] = useState(false);
+  const style = lessonStyleOf(d);
   const [learnerPreview, setLearnerPreview] = useState(false);
   const [previewResponses, setPreviewResponses] = useState<Responses>({});
   const chooseView = (next: 'digital' | 'paper' | 'learner') => {
@@ -315,7 +319,7 @@ export function LessonFile({ d, canEdit, headerSlot, viewSlot }: { d: SharedDoc;
     await b.commit();
   };
   const taskBlock = cur ? (
-          <div className="lf-task task-frame" key={cur.id}>
+          <div className="lf-task task-frame" key={cur.id} data-lesson-style={style}>
             <div className="frame-inner" data-spelling-editor="true">
               <div className="frame-head">
                 {cur.kind === 'task' && (cur.identity || canEdit) && (
@@ -354,6 +358,7 @@ export function LessonFile({ d, canEdit, headerSlot, viewSlot }: { d: SharedDoc;
       <button type="button" className="btn small-btn lf-lesson-menu" aria-haspopup="menu" onClick={event => openMenuAt(event.currentTarget, [
         ...(standaloneLive ? [{ label: liveBusy ? 'Starting…' : 'Invite learners', icon: 'groups', hint: liveHasCommunicativeActivity && !liveInvite ? 'Teach communicative activities live from a Class lesson' : 'live, with a code or QR code', disabled: liveBusy || !rows.some(row => row.kind === 'task') || (liveHasCommunicativeActivity && !liveInvite), onClick: () => void startLive() }, { label: 'Teaching history', icon: 'history', onClick: () => navigate(`/lesson-file/${encodeURIComponent(d.id)}/history`) }, 'sep' as const] : []),
         { label: 'Add to a class…', icon: 'classes', disabled: !rows.length, onClick: () => setAdding(true) },
+        { label: 'Visual style…', icon: 'design', hint: { adult: 'Adult', exam: 'Exam Prep', young: 'Young learner' }[style], disabled: !canEdit, onClick: () => setStyling(true) },
         'sep' as const,
         ...LESSON_TYPES.map(t => ({ label: `${(d.ltype ?? 'lesson') === t.v ? '✓ ' : ''}In a class, it becomes ${t.label.toLowerCase()}`, icon: 'task', disabled: !canEdit, onClick: () => void updateDoc(doc(db, 'sharedDocs', d.id), { ltype: t.v }) })),
       ])}>Lesson <span aria-hidden="true">▾</span></button>
@@ -366,7 +371,7 @@ export function LessonFile({ d, canEdit, headerSlot, viewSlot }: { d: SharedDoc;
         <button type="button" role="radio" aria-checked={learnerPreview} className={learnerPreview ? 'on' : ''} onClick={() => chooseView('learner')}>Learner <span className="lf-preview-word">preview</span></button>
       </span>, viewSlot)}
     <RefsContext.Provider value={refsValue}>
-    <div className={'lf' + panels.cls + (!showSettings ? ' no-right' : '')}>
+    <div className={'lf' + panels.cls + (!showSettings ? ' no-right' : '')} data-lesson-style={style}>
       <aside className="lf-side task-list">
         <div className="lf-side-title" title={d.title}>{d.title}{panels.compact && <button type="button" className="btn link small" onClick={panels.toggleLeft} aria-label="Close task list">Close</button>}</div>
         <nav className="lf-list" aria-label="Tasks">
@@ -481,12 +486,32 @@ export function LessonFile({ d, canEdit, headerSlot, viewSlot }: { d: SharedDoc;
           <p className="hint">Type <strong>/</strong> in the task to add questions, media or a second column. Use Paper to see exactly how the A4 worksheet fits.</p>
         </LessonSettingsFold>
       </aside>}
+      {styling && <StyleDialog value={style} onClose={() => setStyling(false)} onSave={(v) => void updateDoc(doc(db, 'sharedDocs', d.id), { lessonStyle: v }).then(() => setStyling(false))} />}
       {adding && <AddToClass rows={rows} title={d.title} type={d.ltype} onClose={() => setAdding(false)} />}
       {idOpen && cur && <IdentityDialog value={cur.identity} used={lessonIdentities(rows)} onSave={(v, scope) => { const was = cur.identity; for (const r of rows) if (r.id === cur.id || (scope === 'all' && was && v && r.identity?.id === was.id)) patch(r.id, { identity: v }, 0); setIdOpen(false); }} onClose={() => setIdOpen(false)} />}
       {liveInviteOpen && liveInvite && <StandaloneLessonInvite code={liveInvite.code} runId={liveInvite.runId} onClose={() => setLiveInviteOpen(false)} onViewRoom={() => navigate(`/resource-hub/lesson/live/${encodeURIComponent(liveInvite.runId)}`)} />}
     </div>
     </RefsContext.Provider>
     </>
+  );
+}
+
+// The lesson's look: Adult, Exam Prep or Young learner, on screen and on paper. In a class, the class's
+// own style is used instead.
+function StyleDialog({ value, onClose, onSave }: { value: LessonStyle; onClose: () => void; onSave: (v: LessonStyle) => void }) {
+  const [v, setV] = useState(value);
+  return (
+    <div className="scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="dialog" role="dialog" aria-label="Visual style">
+        <h2>Visual style</h2>
+        <LessonStylePicker value={v} onChange={setV} />
+        <span className="hint">When you add this lesson to a class, it takes the class’s style.</span>
+        <div className="dialog-actions">
+          <button type="button" className="btn ghost" onClick={onClose}>Cancel</button>
+          <button type="button" className="btn primary" onClick={() => onSave(v)}>Save</button>
+        </div>
+      </div>
+    </div>
   );
 }
 

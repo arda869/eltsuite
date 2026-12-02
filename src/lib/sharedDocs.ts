@@ -44,6 +44,7 @@ export type SharedDoc = {
   size?: number; // bytes the document takes, counted towards the owner's space
   folder?: string; // a shared folder it is in
   ltype?: 'lesson' | 'homework' | 'exam' | 'practice'; // a lesson file: what kind of lesson it becomes in a class
+  lessonStyle?: import('./lessonStyle').LessonStyle; // a lesson file: how it looks on screen and on paper (a class uses its own)
   originClassId?: string; // file saved from a Class lesson; keep that Class's roster/live flow
   originItemId?: string;
   standaloneLesson?: boolean; // set when a Lesson file is created outside Classes

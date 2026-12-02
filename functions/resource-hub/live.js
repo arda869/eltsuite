@@ -25,7 +25,9 @@ const codeRef = (db, code) => db.doc(`resourceLessonCodes/${code}`);
 const taskRef = (run, id) => run.collection('privateTasks').doc(id);
 const seatRef = (run, pid) => run.collection('participants').doc(pid);
 const answerRef = (run, taskId, pid) => run.collection('answers').doc(`${taskId}_${pid}`);
-const visibleRun = (run, runId, now) => ({ runId, sourceKind: run.sourceKind, resourceId: run.resourceId ?? null, fileId: run.fileId ?? null, title: run.title, edition: run.edition ?? null, status: run.status, currentTaskId: run.currentTaskId, taskIds: run.taskIds, taskTitles: run.taskTitles, startedAt: run.startedAt, endedAt: run.endedAt ?? null, codeExpiresAt: run.codeExpiresAt, expiresAt: run.expiresAt, expired: run.expiresAt <= now, joinOpen: run.status !== 'ended' && run.codeExpiresAt > now && run.expiresAt > now, participantCount: run.participantCount ?? 0 });
+const STYLES = ['adult', 'young', 'exam'];
+const styleOf = value => STYLES.includes(value) ? value : 'adult';
+const visibleRun = (run, runId, now) => ({ runId, sourceKind: run.sourceKind, lessonStyle: styleOf(run.lessonStyle), resourceId: run.resourceId ?? null, fileId: run.fileId ?? null, title: run.title, edition: run.edition ?? null, status: run.status, currentTaskId: run.currentTaskId, taskIds: run.taskIds, taskTitles: run.taskTitles, startedAt: run.startedAt, endedAt: run.endedAt ?? null, codeExpiresAt: run.codeExpiresAt, expiresAt: run.expiresAt, expired: run.expiresAt <= now, joinOpen: run.status !== 'ended' && run.codeExpiresAt > now && run.expiresAt > now, participantCount: run.participantCount ?? 0 });
 const visibleSeat = (snap) => ({ pid: snap.id, name: snap.data().name, joinedAt: snap.data().joinedAt, summaries: snap.data().summaries ?? {}, signal: snap.data().signal ?? {} });
 const visibleAnswer = (snap) => ({ id: snap.id, ...snap.data() });
 
@@ -116,7 +118,7 @@ async function loadSource(db, uid, selected) {
     if (!file || file.kind !== 'lesson' || file.standaloneLesson !== true || file.deletedAt || file.purgeRequestedAt || file.purgingAt || file.sourceClassId || file.originClassId || file.classId) fail('not-found', 'This standalone lesson file is unavailable.');
     if (file.owner !== uid && file.members?.[uid]?.role !== 'edit') fail('permission-denied', 'You need editing access to teach this lesson file.');
     const rows = await db.collection(`sharedDocs/${selected.id}/tasks`).orderBy('order').get();
-    return { sourceKind: 'file', resourceId: null, fileId: selected.id, edition: null, title: file.title, sections: rows.docs.filter(row => row.get('kind') === 'task').map(row => ({ ...row.data(), id: row.id, audience: 'learner', kind: 'task' })) };
+    return { sourceKind: 'file', resourceId: null, fileId: selected.id, edition: null, title: file.title, lessonStyle: styleOf(file.lessonStyle), sections: rows.docs.filter(row => row.get('kind') === 'task').map(row => ({ ...row.data(), id: row.id, audience: 'learner', kind: 'task' })) };
   }
   const published = await db.doc(`resourceHubPublished/${selected.id}`).get();
   if (!published.exists || published.get('resourceType') !== 'lesson') fail('not-found', 'Publish this standalone lesson before starting it.');
@@ -125,7 +127,7 @@ async function loadSource(db, uid, selected) {
   const immutable = await db.doc(`resourceHubPublished/${selected.id}/editions/${edition}`).get();
   if (!immutable.exists || immutable.get('resourceType') !== 'lesson') fail('failed-precondition', 'The published lesson edition is unavailable.');
   const source = immutable.data();
-  return { sourceKind: 'resource', resourceId: selected.id, fileId: null, edition, title: source.title, sections: source.sections ?? [] };
+  return { sourceKind: 'resource', resourceId: selected.id, fileId: null, edition, title: source.title, lessonStyle: styleOf(source.lessonStyle), sections: source.sections ?? [] };
 }
 
 /** Exported separately so tests can exercise permissions and persistence without Firebase emulators. */
@@ -152,7 +154,7 @@ export async function resourceLessonLiveService(db, auth, data, now = Date.now()
           const claim = codeRef(db, candidate);
           const prior = await tx.get(claim);
           if (prior.exists && (prior.get('expiresAt') ?? 0) > now) fail('already-exists', 'Code already in use.');
-          const run = { owner: uid, sourceKind: source.sourceKind, resourceId: source.resourceId, fileId: source.fileId, edition: source.edition, title: String(source.title ?? 'Lesson').slice(0, 160), status: 'lobby', code: candidate, codeExpiresAt: now + CODE_MS, expiresAt: now + RUN_MS, currentTaskId: null, taskIds: tasks.map(t => t.id), taskTitles: Object.fromEntries(tasks.map(t => [t.id, t.title])), participantCount: 0, startedAt: now, ownerSource: `${uid}:${selected.kind}:${selected.id}` };
+          const run = { owner: uid, sourceKind: source.sourceKind, resourceId: source.resourceId, fileId: source.fileId, edition: source.edition, title: String(source.title ?? 'Lesson').slice(0, 160), lessonStyle: styleOf(source.lessonStyle), status: 'lobby', code: candidate, codeExpiresAt: now + CODE_MS, expiresAt: now + RUN_MS, currentTaskId: null, taskIds: tasks.map(t => t.id), taskTitles: Object.fromEntries(tasks.map(t => [t.id, t.title])), participantCount: 0, startedAt: now, ownerSource: `${uid}:${selected.kind}:${selected.id}` };
           tx.set(ref, run);
           tx.set(claim, { runId: ref.id, expiresAt: now + CODE_MS, deleteAt: new Date(now + CODE_MS + 24 * 60 * 60 * 1000) });
           for (const task of tasks) tx.set(taskRef(ref, task.id), task);

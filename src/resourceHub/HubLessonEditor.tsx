@@ -7,6 +7,7 @@ import { TaskRenderer } from '../components/TaskRenderer';
 import { IdentityMark } from '../components/Identity';
 import { LocalActivityMode } from '../communicative/LocalActivity';
 import { splitKey } from '../lib/questions';
+import { lessonStyleOf } from '../lib/lessonStyle';
 import { DOTS } from '../editor/nodes';
 import { UiIcon } from '../components/UiIcon';
 import { Fold } from '../components/Fold';
@@ -201,7 +202,7 @@ export function HubLessonEditor({ draft, editable, active, setActive, patch, pat
           <PanelToggle side="left" open={panels.left} onClick={panels.toggleLeft} label="the task list" />
           {section && !suiteTask && <PanelToggle side="right" open={panels.right} onClick={panels.toggleRight} label="the task settings" />}
         </div>
-        <main className="task-frame rhl-main">
+        <main className="task-frame rhl-main" data-lesson-style={lessonStyleOf(draft)}>
           <div className={'rhl-paper' + (paper && !suiteTask ? '' : ' rhl-digital')}>
             <section className="rhl-paper-page" aria-label="The printed page" hidden={!paper || !!suiteTask}>{preview}</section>
             <section className="rhl-paper-edit" aria-label="Edit the task">{suiteTask ?? frame}</section>

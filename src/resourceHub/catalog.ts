@@ -39,6 +39,7 @@ export interface HubActivity {
   worksheet: string[];
   tags: string[];
   editorSections?: import('./hubEditorData').HubEditorSection[];
+  lessonStyle?: import('../lib/lessonStyle').LessonStyle;
   authoredParts?: { id: string; title: string; audience: 'learner' | 'teacher'; lines: string[] }[];
 }
 

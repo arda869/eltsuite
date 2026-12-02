@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { lessonStyleOf } from '../lib/lessonStyle';
 import type { JSONContent } from '@tiptap/react';
 import { collection, onSnapshot } from 'firebase/firestore';
 import { useAuth } from '../lib/auth';
@@ -35,6 +36,7 @@ export function publishedResourceToActivity(edition: HubResourceEdition): HubAct
     mode: edition.mode, status: 'ready', publishedAt: edition.publishedAt, pages: [], tags: [edition.focus.toLowerCase(), edition.title.toLowerCase()],
     notes: [...teacherNotes, ...(answerKey.length ? ['Key and suggested answers', ...answerKey] : [])], worksheet,
     editorSections: edition.sections.map(section => ({ ...section })),
+    lessonStyle: lessonStyleOf(edition),
     authoredParts,
   } as HubActivity;
 }

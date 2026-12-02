@@ -1,4 +1,5 @@
 import type { HubActivity, HubCollection } from './catalog';
+import { lessonStyleOf } from '../lib/lessonStyle';
 import { publishedTasks } from './resourceTasks';
 import { flattenWithSections, type Paper } from '../lib/worksheet';
 import { worksheetHtml } from '../lib/worksheetHtml';
@@ -18,7 +19,8 @@ export async function makeResourceLessonPdf({ activity, collection, learnerIds, 
   const learnerOnly = learnerIds.length > 0;
   const keyIds = learnerOnly ? learnerIds : (activity.editorSections ?? []).filter(section => section.audience === 'learner').map(section => section.id);
   const tasks = publishedTasks(activity, new Set(keyIds)).filter(task => !task.hidden);
-  const rows = flattenWithSections(tasks, new Set(tasks.map((_, index) => index)), 'adult');
+  const style = lessonStyleOf(activity);
+  const rows = flattenWithSections(tasks, new Set(tasks.map((_, index) => index)), style);
   const accent = collection?.paperAccent || collection?.accent || '#a06b50';
   const [media, sounds] = await Promise.all([
     sheetPictures('', rows),
@@ -26,7 +28,7 @@ export async function makeResourceLessonPdf({ activity, collection, learnerIds, 
   ]);
   const size = (paper === 'a4' ? 'A4' : 'Letter') as Paper;
   const base = {
-    lessonStyle: 'adult' as const, header: true, mono: colour === 'mono', key: false, notes: false, qr: false,
+    lessonStyle: style, header: true, mono: colour === 'mono', key: false, notes: false, qr: false,
     paper: size, columns: 1 as const, size: 'standard' as const, clear: false, exam: false, marks: false,
     accent, className: 'Resource Hub', level: activity.level, origin: location.origin, media, sounds,
   };

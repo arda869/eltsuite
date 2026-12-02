@@ -1027,7 +1027,8 @@ service cloud.firestore {
         && request.resource.data.get('suiteScriptRef', null) == resource.data.get('suiteScriptRef', null)
         && (!('purgeRequestedAt' in request.resource.data) || resource.data.get('deletedAt', 0) > 0)
         && (resource.data.owner == request.auth.uid
-        || (resource.data.get('deletedAt', 0) == 0 && resource.data.members[request.auth.uid].role == 'edit' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'updatedAt', 'flash', 'pd', 'size', 'citeStyle', 'ltype', 'designType', 'coachIndex', 'searchAt'])
+        || (resource.data.get('deletedAt', 0) == 0 && resource.data.members[request.auth.uid].role == 'edit' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'updatedAt', 'flash', 'pd', 'size', 'citeStyle', 'ltype', 'lessonStyle', 'designType', 'coachIndex', 'searchAt'])
+            && request.resource.data.get('lessonStyle', 'adult') in ['adult', 'young', 'exam']
             && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['coachIndex'])
               || (request.resource.data.coachIndex is map
                 && request.resource.data.coachIndex.keys().hasOnly(['version', 'preview', 'forms'])
