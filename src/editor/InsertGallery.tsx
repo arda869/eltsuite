@@ -207,6 +207,16 @@ const Cards = ({ kind }: { kind: 'cards' | 'wheel' | 'boxes' }) =>
     </span>
   );
 
+function CalendarPreview({ blank = false }: { blank?: boolean }) {
+  return <svg className="gl-tl" viewBox="0 0 200 70" aria-hidden="true">
+    <rect x="12" y="5" width="176" height="59" rx="3" fill="var(--gl-tint)" stroke="currentColor" />
+    <path d="M12 23h176M12 43h176M70 5v59M129 5v59" fill="none" stroke="currentColor" opacity=".45" />
+    {['Mon','Tue','Wed'].map((day, i) => <text key={day} x={40 + 59 * i} y="18" textAnchor="middle" fill="currentColor" fontSize="10">{day}</text>)}
+    <text x="21" y="38" fill="currentColor" fontSize="10">Class</text>
+    {blank ? <path d="M78 38h41" stroke="currentColor" strokeDasharray="3 2" /> : <text x="77" y="38" fill="currentColor" fontSize="10">Lunch</text>}
+  </svg>;
+}
+
 const PREVIEW: Record<string, () => ReactNode> = {
   'activity-board': () => <span className="gl-two"><svg viewBox="0 0 120 62" width="100%" height="62" aria-hidden="true"><path d="M12 15H108V47H12" fill="none" stroke="var(--accent)" strokeWidth="3"/>{[0,1,2,3,4,5,6,7].map(n=><g key={n} transform={`translate(${n<4?12+n*32:108-(n-4)*32} ${n<4?15:47})`}><rect x="-10" y="-10" width="20" height="20" rx="4" fill="var(--paper)" stroke="var(--accent)"/><text textAnchor="middle" y="4" fontSize="10" fill="currentColor">{n+1}</text></g>)}<circle cx="44" cy="15" r="5" fill="var(--accent)"/></svg><span className="gl-col"><Chip on>Die · 3</Chip><Sent>Roll, move, speak.</Sent></span></span>,
   'activity-bingo': () => <span className="gl-two"><Grid cols={3} cells={['✓','.','.','.','✓','.','.','.','✓']}/><span className="gl-col"><Sent>Listen and mark.</Sent><Chip on>Bingo</Chip></span></span>,
@@ -605,6 +615,17 @@ const PREVIEW: Record<string, () => ReactNode> = {
   panels: () => <svg className="gl-tl" viewBox="0 0 200 70" aria-hidden="true" dangerouslySetInnerHTML={{ __html: [10, 72, 134].map((x) => `<rect x="${x}" y="4" width="56" height="62" rx="6" fill="#fff" stroke="rgba(0,0,0,.14)"/><rect x="${x + 5}" y="9" width="22" height="10" rx="3" fill="#262420"/><rect x="${x + 8}" y="22" width="40" height="22" rx="3" fill="var(--gl-tint)"/><path d="M${x + 6} 52h40M${x + 6} 59h30" stroke="currentColor" stroke-width="2" opacity=".45"/>`).join('') }} />,
   'panels-bubbles': () => <svg className="gl-tl" viewBox="0 0 200 70" aria-hidden="true" dangerouslySetInnerHTML={{ __html: [10, 72, 134].map((x) => `<rect x="${x}" y="4" width="56" height="62" rx="6" fill="#fff" stroke="rgba(0,0,0,.14)"/><rect x="${x + 8}" y="20" width="40" height="22" rx="3" fill="var(--gl-tint)"/><rect x="${x + 22}" y="8" width="30" height="12" rx="6" fill="#fff" stroke="currentColor" stroke-width="1.2"/><rect x="${x + 6}" y="49" width="16" height="8" rx="4" fill="var(--accent)"/><path d="M${x + 26} 56h24" stroke="currentColor" stroke-width="1.4"/>`).join('') }} />,
   cuecards: () => <svg className="gl-tl" viewBox="0 0 200 70" aria-hidden="true" dangerouslySetInnerHTML={{ __html: '<g transform="rotate(-5 60 36)"><rect x="18" y="8" width="84" height="56" rx="5" fill="#fffdf7" stroke="rgba(0,0,0,.12)"/><rect x="18" y="8" width="84" height="4" rx="2" fill="var(--accent)"/><rect x="26" y="19" width="26" height="6" rx="3" fill="var(--gl-tint)"/><path d="M26 33h56M30 41h40M30 48h46M30 55h34" stroke="currentColor" stroke-width="2.2" opacity=".45"/></g><g transform="rotate(4 140 36)"><rect x="98" y="8" width="84" height="56" rx="5" fill="#fffdf7" stroke="rgba(0,0,0,.12)"/><rect x="98" y="8" width="84" height="4" rx="2" fill="var(--accent)"/><rect x="106" y="19" width="26" height="6" rx="3" fill="var(--gl-tint)"/><path d="M106 33h60M110 41h44M110 48h38M110 55h48" stroke="currentColor" stroke-width="2.2" opacity=".45"/></g>' }} />,
+  calendar: () => <CalendarPreview />,
+  'calendar-q': () => <CalendarPreview blank />,
+  chart: () => <svg className="gl-tl" viewBox="0 0 200 70" aria-hidden="true">
+    <path d="M18 8v52h170" fill="none" stroke="currentColor" />
+    {[22,37,29,46].map((h,i) => <rect key={i} x={30+i*40} y={59-h} width="24" height={h} fill="var(--gl-tint)" stroke="currentColor" />)}
+  </svg>,
+  map: () => <svg className="gl-tl" viewBox="0 0 200 70" aria-hidden="true">
+    <rect x="12" y="4" width="176" height="61" rx="3" fill="var(--gl-tint)" stroke="currentColor" />
+    <path d="M14 41l56-19 52 22 65-16M76 4l-6 18 13 42" fill="none" stroke="currentColor" strokeWidth="2" />
+    <g fill="currentColor"><rect x="30" y="13" width="17" height="11" /><rect x="97" y="12" width="23" height="15" /><circle cx="151" cy="49" r="8" /></g>
+  </svg>,
   timeline: () => (
     <svg className="gl-tl" viewBox="0 0 200 70" aria-hidden="true">
       <line x1="8" y1="40" x2="192" y2="40" stroke="currentColor" strokeWidth="2" />
