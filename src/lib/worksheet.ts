@@ -4,6 +4,7 @@ import { CRITERIA, DEVELOPMENT_FORMS, RATINGS, TT_KINDS, type TTKind, type TTFie
 import { studioDefinition } from '../coach/studioForms';
 import { credit } from './brand';
 import type { TlAttrs } from '../editor/Timeline';
+import { cueAttrs, cueCardText } from './cueCards';
 import type { Figure } from '../design/figures';
 import { calAttrs, calDays, calendarKeyText, scoreCalendar, type CalSlot } from './calendar';
 import { listLabel } from './listLabel';
@@ -70,6 +71,7 @@ export type Block =
   | { kind: 'figure'; figure: Figure; caption: string }
   | { kind: 'calendar'; attrs: Record<string, unknown>; n?: number }
   | { kind: 'snake'; letters: string }
+  | { kind: 'cue'; attrs: Record<string, unknown> }
   | { kind: 'diagram'; dkind: string; title: string; labels: string[]; cells: { label: string; blocks: Block[] }[] }
   | { kind: 'media'; id: string; title: string; video: boolean; mode: string; game?: boolean }
   | { kind: 'subtask'; letter: string; text: string; blocks: Block[] };
@@ -624,6 +626,15 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
       case 'timeline':
         cur.push({ kind: 'timeline', a: a as TlAttrs });
         return;
+      case 'cueCards': {
+        // In place as calm boxes, or as cut-out cards on their own sheet.
+        const cue = cueAttrs(a);
+        if (cue.print === 'cutout') {
+          cutouts.push({ mode: 'cards', symbol: '', cards: cue.cards.map((c) => ({ title: [c.kicker, c.title].filter(Boolean).join(': '), blocks: cueCardText({ ...c, kicker: '', title: '' }).map((t): Block => (t.startsWith('• ') ? { kind: 'p', runs: [{ t: t.slice(2) }], list: 'bullet' } : { kind: 'p', runs: [{ t }] })) })) });
+          cur.push({ kind: 'p', runs: [{ t: cue.cards.length === 1 ? 'Cut out the card.' : `Cut out the ${cue.cards.length} cards.`, italic: true }] });
+        } else cur.push({ kind: 'cue', attrs: a as Record<string, unknown> });
+        return;
+      }
       case 'calendar': {
         // A calendar question is numbered like any question; its answers go to the answer key.
         const cal = calAttrs(a);
@@ -983,6 +994,8 @@ export async function lessonDocx(title: string, items: WsItem[], opts: Options):
         const f = b.figure;
         const detail = f.kind === 'chart' ? [f.title, f.categories.join(', ')].filter(Boolean).join(' — ') : [f.title, f.items.map((i) => i.label).filter(Boolean).join(' · ')].filter(Boolean).join(' — ');
         out.push(new Paragraph({ keepNext: kn, keepLines: true, children: [label(f.kind === 'chart' ? 'CHART  ' : 'MAP  '), new TextRun({ text: [detail, b.caption].filter(Boolean).join(' — '), font: SERIF })] }));
+      } else if (b.kind === 'cue') {
+        for (const c of cueAttrs(b.attrs).cards) out.push(new Paragraph({ keepNext: kn, keepLines: true, border: { top: { style: BorderStyle.SINGLE, size: 6, color: 'A9A49D', space: 4 }, bottom: { style: BorderStyle.SINGLE, size: 6, color: 'A9A49D', space: 4 }, left: { style: BorderStyle.SINGLE, size: 6, color: 'A9A49D', space: 6 }, right: { style: BorderStyle.SINGLE, size: 6, color: 'A9A49D', space: 6 } }, spacing: { before: 120, after: 120 }, children: cueCardText(c).flatMap((t, i) => [...(i ? [new TextRun({ text: '', break: 1 })] : []), new TextRun({ text: t, bold: i === 0 && !!(c.kicker || c.title), font: i === 0 && (c.kicker || c.title) ? SANS : SERIF })]) }));
       }       else if (b.kind === 'timeline') {
         const t = b.a;
         out.push(new Paragraph({ keepNext: kn, keepLines: true, children: [label('TIMELINE  '), new TextRun({ text: [t.title, (t.items ?? []).map((i) => i.label).filter(Boolean).join(' · '), t.sentence].filter(Boolean).join(' — '), font: SERIF })], spacing: { after: 100 } }));

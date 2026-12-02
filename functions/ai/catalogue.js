@@ -401,6 +401,10 @@ export const taskCatalogue = [
     "description": "A short conversation: A and B, or real names. One line under the other, or the speakers side by side. Put gaps and choices in the lines, and use it inside a numbered list."
   },
   {
+    "key": "cuecards",
+    "description": "Speaking prompts that look like real cards: a label (Card A), a topic, the prompt, points to talk about, a last line (and explain…) and a small note such as thinking time. Lay them all out or deal them as a deck; print in place or as cut-out cards."
+  },
+  {
     "key": "timeline",
     "description": "A timeline for teaching tenses: NOW, single events, actions in progress, periods, repeated actions, arrows and “not sure”, each with a label. Start from a ready-made tense and change it."
   },

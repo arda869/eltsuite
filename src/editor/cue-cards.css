@@ -1,0 +1,51 @@
+/* Cue cards (CueCards.tsx): speaking prompts that look like real cards on the table. */
+.cue-spread { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: 26px 22px; padding: 14px 6px 18px; }
+.cue-spread.one { grid-template-columns: minmax(0, 460px); }
+.cue-card {
+  position: relative; box-sizing: border-box; padding: 18px 20px 16px; border-radius: 10px;
+  background:
+    radial-gradient(120% 80% at 0% 0%, rgba(255, 255, 255, .9), transparent 60%),
+    repeating-linear-gradient(0deg, rgba(120, 100, 70, .018) 0 1px, transparent 1px 3px),
+    #fffdf7;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .9) inset, 0 0 0 1px rgba(60, 50, 35, .07), 0 2px 3px rgba(40, 30, 20, .08), 0 10px 22px -8px rgba(40, 30, 20, .22);
+  color: var(--ink);
+}
+.cue-spread .cue-card { transform: rotate(var(--tilt, 0deg)); transition: transform .25s cubic-bezier(.2, .8, .3, 1), box-shadow .25s; }
+.cue-spread .cue-card:hover { transform: rotate(0deg) translateY(-3px); box-shadow: 0 0 0 1px rgba(60, 50, 35, .08), 0 4px 6px rgba(40, 30, 20, .08), 0 18px 30px -10px rgba(40, 30, 20, .28); }
+.cue-card::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 5px; border-radius: 10px 10px 0 0; background: var(--accent); opacity: .85; }
+.cue-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 2px 0 10px; padding-bottom: 9px; border-bottom: 1px dashed color-mix(in srgb, var(--ink) 18%, transparent); }
+.cue-kicker { padding: 2px 8px; border-radius: 99px; background: color-mix(in srgb, var(--accent) 14%, #fff); color: var(--accent); font: 800 11px/1.5 var(--sans); letter-spacing: .06em; text-transform: uppercase; }
+.cue-title { font: 700 18px/1.25 var(--serif); }
+.cue-face p { margin: 0 0 6px; font: 400 15.5px/1.5 var(--serif); }
+.cue-face .cue-lead { font-weight: 600; }
+.cue-points { margin: 2px 0 8px; padding: 0; list-style: none; }
+.cue-points li { position: relative; padding-left: 18px; font: 400 15.5px/1.55 var(--serif); }
+.cue-points li::before { content: ''; position: absolute; left: 3px; top: .62em; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+.cue-face .cue-close { font-style: italic; }
+.cue-face .cue-note { margin: 12px 0 0; padding-top: 8px; border-top: 1px solid color-mix(in srgb, var(--ink) 9%, transparent); font: 500 12.5px/1.45 var(--sans); color: var(--muted); }
+.cue-n { position: absolute; right: 12px; bottom: 8px; font: 800 11px var(--sans); color: color-mix(in srgb, var(--ink) 22%, transparent); }
+
+/* A deck: the top card, two more peeking out under it. */
+.cue-deck { display: grid; justify-items: center; gap: 12px; padding: 14px 0 6px; }
+.cue-pile { position: relative; width: min(100%, 470px); display: grid; }
+.cue-pile > * { grid-area: 1 / 1; }
+.cue-under { min-height: 100%; }
+.cue-under.u1 { transform: rotate(2.2deg) translate(6px, 5px); }
+.cue-under.u2 { transform: rotate(-2.6deg) translate(-7px, 9px); }
+.cue-under::before { opacity: .45; }
+.cue-pile .cue-face { animation: cue-up .38s cubic-bezier(.2, .8, .3, 1); }
+.cue-pile .cue-face.leaving { animation: cue-away .38s cubic-bezier(.5, 0, .7, .4) forwards; }
+@keyframes cue-up { from { transform: translateY(8px) scale(.97); opacity: .6; } }
+@keyframes cue-away { to { transform: translate(115%, -14px) rotate(14deg); opacity: 0; } }
+.cue-deck-bar { display: flex; align-items: center; gap: 8px; }
+.cue-deck-bar .hint { margin-right: 6px; }
+@media (prefers-reduced-motion: reduce) { .cue-pile .cue-face, .cue-pile .cue-face.leaving { animation: none; } .cue-spread .cue-card { transition: none; } }
+
+/* Editing */
+.cue-settings { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 10px; }
+.cue-edit-list { display: grid; gap: 12px; }
+.cue-edit { display: grid; gap: 8px; margin: 0; padding: 10px 12px 12px; border: 1px solid var(--hair); border-radius: 12px; background: var(--paper); }
+.cue-edit legend { padding: 0 6px; font: 700 12px var(--sans); color: var(--muted); }
+.cue-edit label { display: grid; gap: 4px; font: 600 12px var(--sans); color: var(--muted); }
+.cue-edit-row { display: grid; grid-template-columns: 140px 1fr; gap: 8px; }
+.cue-edit-tools { display: flex; flex-wrap: wrap; gap: 4px 10px; }

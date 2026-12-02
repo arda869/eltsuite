@@ -16,6 +16,7 @@ import { InkSvg, MARK_COLORS } from '../pdf/PdfNodes';
 import type { PageSize } from '../pdf/pdfData';
 import { createPortal } from 'react-dom';
 import { TimelineFigure, type TlAttrs } from '../editor/Timeline';
+import { CueCardsView } from '../editor/CueCards';
 import { FigureBlock } from '../editor/FigureNodes';
 import { CalendarQuestion } from '../editor/CalendarNode';
 import { DiagramFrame, cellStyle, type DgAttrs, type DgKind } from '../editor/Diagram';
@@ -1301,6 +1302,8 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
         return null; // storyboards were removed
       case 'timeline':
         return <TimelineFigure key={key} a={node.attrs as TlAttrs} />;
+      case 'cueCards':
+        return <CueCardsView key={key} attrs={node.attrs ?? {}} />;
       case 'calendar': {
         const id = node.attrs?.id as string;
         const res = results?.[id];
