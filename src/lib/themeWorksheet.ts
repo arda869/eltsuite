@@ -8,7 +8,7 @@ export function themeWorksheetCss(style: LessonStyle | undefined) {
   if (style === 'exam') return `
     .unit { font-family: ${EXAM_FACE}; }
     .ex-head .ex-text { font-size: 10.2pt; line-height: 1.45; }
-    .qn, .ex-n, .ml { color: #111 !important; }
+    .qn, .ml { color: #111 !important; }
     .blank { border-bottom: .8pt dotted #111 !important; min-width: 22mm; }
     .ex-body p { line-height: 2; }
     .m-ans { display: inline-block; flex: none; width: 9mm; height: 6.5mm; border: .7pt solid #111; border-bottom-width: .7pt; vertical-align: middle; margin-left: 2.4mm; }
