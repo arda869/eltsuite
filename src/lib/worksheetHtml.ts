@@ -248,13 +248,22 @@ function taskUnit(t: WsTask, num: number, marks: boolean) {
     return `<div class="unit task">${identityHtml(t.identity)}<div class="ex-head"><b class="ex-n">${num}</b><b class="subex-l">${esc(first.letter)}</b><span class="ex-text">${exIcons(t)}${esc(first.text)}</span></div><div class="ex-body">${t.blocks.slice(0,firstIndex).map(block).join('')}<div class="subex-b">${first.blocks.map(block).join('')}</div>${rest.map(block).join('')}</div>${marks && t.marks ? `<div class="ex-mark">${markBox(t.marks)}</div>` : ''}</div>`;
   }
   const vl = versionLetter(t.variant);
-  return `<div class="unit task">${identityHtml(t.identity)}<div class="ex-head"><b class="ex-n">${num}</b><span class="ex-text">${exIcons(t)}${t.instrRuns ? runs(t.instrRuns) : esc(head)}${t.variant ? (vl ? ` <span class="ws-vsign">${versionSignHtml(vl)}</span>` : ' · '+esc(t.variant)) : ''}</span></div><div class="ex-body">${t.blocks.map(block).join('')}</div>${marks && t.marks ? `<div class="ex-mark">${markBox(t.marks)}</div>` : ''}</div>`;
+  return `<div class="unit task">${identityHtml(t.identity)}<div class="ex-head"><b class="ex-n">${num}</b>${STYLE === 'exam' ? examRange(t) : ''}<span class="ex-text">${exIcons(t)}${t.instrRuns ? runs(t.instrRuns) : esc(head)}${t.variant ? (vl ? ` <span class="ws-vsign">${versionSignHtml(vl)}</span>` : ' · '+esc(t.variant)) : ''}</span></div><div class="ex-body">${t.blocks.map(block).join('')}</div>${marks && t.marks ? `<div class="ex-mark">${markBox(t.marks)}</div>` : ''}</div>`;
+}
+
+// Exam Prep: the questions an exercise covers, as on an exam paper (“Questions 1–6”).
+function examRange(t: WsTask): string {
+  const ns = [...new Set(t.answers.flatMap((a) => [a.n, Number(/–(\d+)$/.exec(a.label ?? '')?.[1] ?? 0)]).filter((n) => n > 0))].sort((a, b) => a - b);
+  if (!ns.length) return '';
+  return `<span class="ex-qs">${ns.length === 1 ? `Question ${ns[0]}` : `Questions ${ns[0]}–${ns[ns.length - 1]}`}</span>`;
 }
 
 // Pictures for this print, set at the start of worksheetHtml.
 let MEDIA: NonNullable<Options['media']> = {};
 let SOUNDS: NonNullable<Options['sounds']> = {};
 let QR_ON = true;
+// The lesson style of this print (Exam Prep adds “Questions 1–6” to each exercise).
+let STYLE: Options['lessonStyle'] = 'adult';
 // Printing in black and white: pictures with a black-and-white version use it.
 let MONO = false;
 // Recordings and videos are numbered in the order they first come in the worksheet. One used again
@@ -285,7 +294,7 @@ export function sheetCss(opts: Options) {
   const accent = (opts.lessonStyle === 'exam' || opts.lessonStyle === 'young' ? opts.accent || org?.brand?.color : org?.brand?.color || opts.accent) || '#d98f63';
   const [pw, ph] = SIZES[opts.paper ?? 'A4'] ?? SIZES.A4;
   const small = opts.paper === 'A5';
-  const cols = opts.columns ?? 2;
+  const cols = opts.lessonStyle === 'exam' ? 1 : opts.columns ?? 2;
   return `${BOX_CSS}
 ${extrasCss}
 ${identityCss}
@@ -502,7 +511,7 @@ h1 { color: var(--ink); }
 /* Answer key */
 .key .ex-body p { margin-bottom: .6mm; }
 ${opts.lessonStyle === 'young' ? youngSheetCss(opts.origin) : ''}
-${opts.lessonStyle === 'exam' ? examSheetCss() : ''}
+${opts.lessonStyle === 'exam' ? examSheetCss(opts.origin) : ''}
 ${themeWorksheetCss(opts.lessonStyle)}
 ${numberingCss(opts.lessonStyle)}
 ${activityPrintCss}
@@ -556,6 +565,7 @@ export function sheetParts(title: string, items: WsItem[], opts: Options) {
   MONO = !!opts.mono;
   SOUNDS = opts.sounds ?? {};
   QR_ON = opts.qr !== false;
+  STYLE = opts.lessonStyle ?? 'adult';
   const marks = !!opts.marks;
   numberMedia(items);
   let num = 0;
@@ -570,12 +580,13 @@ export function worksheetHtml(title: string, items: WsItem[], opts: Options) {
   MONO = !!opts.mono;
   SOUNDS = opts.sounds ?? {};
   QR_ON = opts.qr !== false;
+  STYLE = opts.lessonStyle ?? 'adult';
   // An organisation's teachers print with its logo and colour.
   const org = currentOrg();
   const brandLogo = org?.brand?.wide || org?.brand?.logo || '';
   const accent = (opts.lessonStyle === 'exam' || opts.lessonStyle === 'young' ? opts.accent || org?.brand?.color : org?.brand?.color || opts.accent) || '#d98f63';
   const brandName = org?.name ?? '';
-  const cols = opts.columns ?? 2;
+  const cols = opts.lessonStyle === 'exam' ? 1 : opts.columns ?? 2;
   const marks = !!opts.marks;
   const tasks = items.filter((i): i is { kind: 'task'; task: WsTask } => i.kind === 'task').map((i) => i.task);
 
