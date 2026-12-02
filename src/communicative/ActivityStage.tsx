@@ -100,7 +100,6 @@ export function ActivityStage({ config: c, state: s, selfId, teacher = false, se
   const [reason, setReason] = useState(s.opinions[selfId]?.reason ?? '');
   const [position, setPosition] = useState(s.opinions[selfId]?.value ?? 50);
   const [dropped, setDropped] = useState(false);
-  const [pickedTile, setPickedTile] = useState('');
   // Ordering (strips, dominoes, ranking): the order changes here straight away, and every move glides.
   const [localOrder, setLocalOrder] = useState<string[] | null>(null);
   const order = localOrder ?? s.order;
@@ -186,7 +185,7 @@ export function ActivityStage({ config: c, state: s, selfId, teacher = false, se
       const face = rolling ? (tumble % 2 ? 'heads' : 'tails') : s.coin ?? 'heads';
       const coin = <button type="button" className={`ca-coin ${rolling ? 'rolling' : ''} ${canRoll ? 'ready' : ''}`} data-face={face} disabled={!canRoll} onClick={roll} aria-label={s.die === null || !s.coin ? (canRoll ? 'Flip the coin' : 'Coin') : `Coin: ${s.coin === 'tails' ? '1' : 'the head'}`}><CoinFace face={face} /></button>;
       const rule = <p className="ca-move-rule"><span className="ca-move-ic" aria-hidden="true">{coinGame ? <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="12" cy="12" r="8.5" /><circle cx="12" cy="12" r="5" /></svg> : <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><rect x="4" y="4" width="16" height="16" rx="3.5" /><path d="M8.6 8.6h.01M12 12h.01M15.4 15.4h.01" strokeWidth="3.2" /></svg>}</span>{BOARD_RULE[coinGame ? 'coin' : 'die']}</p>;
-      const result = s.die !== null && !rolling ? <p className="ca-move-result" role="status">{coinGame ? (s.coin === 'tails' ? 'The 1 side: move 1 square.' : 'The head: move 2 squares.') : `You rolled ${s.die}: move ${s.die} ${s.die === 1 ? 'square' : 'squares'}.`}</p> : null;
+      const result = s.die !== null && !rolling ? <p className="ca-move-result" role="status">{coinGame ? (s.coin === 'tails' ? 'Tails: move 2 squares.' : 'Heads: move 1 square.') : `You rolled ${s.die}: move ${s.die} ${s.die === 1 ? 'square' : 'squares'}.`}</p> : null;
       // The die is the button: click it (or the button beside it) to roll. It tumbles, then lands.
       const die = coinGame ? coin : <Die3D face={s.die ?? 1} rollKey={rollKey} disabled={!canRoll} onRoll={roll} label={s.die === null ? (canRoll ? 'Roll the die' : 'Die') : `Die: ${s.die}`} />;
       // Every square, on a grid board or a free one. The pawns stand above them on their own layer.

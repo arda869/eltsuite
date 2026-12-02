@@ -6,6 +6,9 @@ import { chromium } from 'playwright';
 
 const base = process.env.STYLE_BASE || 'http://localhost:5184';
 const catalog = JSON.parse(await readFile(new URL('../src/editor/suiteScriptStarterCatalog.json', import.meta.url), 'utf8'));
+for (const key of ['pq-snake', 'activity-guessChart', 'dg-steps', 'cuecards', 'panels', 'panels-bubbles']) {
+  assert.ok(catalog.some(entry => entry.key === key), 'Missing starter: ' + key);
+}
 const questionCatalog = JSON.parse(await readFile(new URL('../src/editor/suiteScriptQuestionCatalog.json', import.meta.url), 'utf8'));
 const browser = await chromium.launch({ executablePath: process.env.SMOKE_BROWSER_PATH || undefined });
 const page = await browser.newPage();

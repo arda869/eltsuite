@@ -290,7 +290,7 @@ function ResourceEditor({ id, uid }: { id: string; uid: string }) {
     </div>}
     {printPreview && <PdfPreview bytes={printPreview} name={`${draft.title || "Resource Hub"} preview`} onClose={() => setPrintPreview(null)} />}
     {idOpen && section && <IdentityDialog value={section.identity} used={lessonIdentities(draft.sections)} onSave={saveIdentity} onClose={() => setIdOpen(false)} />}
-    {suiteStructure === 'activity' && <SuiteScriptStructureEditor kind={suiteStructure} title={suiteStructure === 'task' ? section?.title || 'Selected task' : draft.title || 'Activity'} rows={suiteStructure === 'task' ? suiteRows.filter(row => row.id === section?.id) : suiteRows} sharedMetadata={suiteStructure === 'activity' && hasVersionScope} loadSource={ids => loadSuiteStructure(suiteStructure, ids)} applyBundle={applySuiteStructure} onClose={() => setSuiteStructure(null)} />}
+    {suiteStructure === 'activity' && <SuiteScriptStructureEditor kind={suiteStructure} title={draft.title || 'Activity'} rows={suiteRows} sharedMetadata={hasVersionScope} loadSource={ids => loadSuiteStructure(suiteStructure, ids)} applyBundle={applySuiteStructure} onClose={() => setSuiteStructure(null)} />}
   </div></RefsContext.Provider>;
 }
 

@@ -1,4 +1,62 @@
 // Generated from src/lib/questions.ts and src/lib/pack.ts. Run node scripts/sync-import-question-core.mjs.
+// src/lib/snake.ts
+var clean = (w) => String(w ?? "").toUpperCase().replace(/[^A-ZÀ-ÖØ-Þ]/g, "");
+function seeded(seed) {
+  let h = 2166136261;
+  for (const ch of seed) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  return () => {
+    h += 1831565813;
+    let t = h;
+    t = Math.imul(t ^ t >>> 15, t | 1);
+    t ^= t + Math.imul(t ^ t >>> 7, t | 61);
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+var DECOYS = ["MY", "HELLO", "ARE", "THE", "BOOK", "NAME", "FROM", "AND", "HER", "YOU", "RED", "SUN", "BIG", "PEN", "CUP", "TOP", "DOG", "BUS", "MILK", "BLUE", "DESK", "TREE", "FISH", "LAMP"];
+var ODD = "BCDFGJKLMPQVXZ";
+function layoutSnake(items, decoys, seed) {
+  const words2 = items.map((x) => ({ word: clean(x.word), clue: String(x.clue ?? "") })).filter((x) => x.word.length > 1);
+  const uniq = words2.filter((w, i) => words2.findIndex((x) => x.word === w.word) === i);
+  const own = String(decoys ?? "").split(/[\s,;/|]+/).map(clean).filter((w) => w.length > 1);
+  const safe = (d) => !uniq.some((w) => d.includes(w.word) || w.word.includes(d));
+  const pool = (own.length ? own : DECOYS).filter(safe);
+  for (let attempt = 0; attempt < 60; attempt++) {
+    const rand = seeded(seed + ":" + attempt);
+    const pick = (list) => list[Math.floor(rand() * list.length)];
+    const order = uniq.map((w) => ({ w, r: rand() })).sort((a, b) => a.r - b.r).map((x) => x.w);
+    const deck = pool.map((w) => ({ w, r: rand() })).sort((x, y) => x.r - y.r).map((x) => x.w);
+    let used = -1;
+    let letters2 = "";
+    const placed2 = [];
+    const filler = () => {
+      if (attempt > 40 || !pool.length) return Array.from({ length: 1 + Math.floor(rand() * 3) }, () => pick(ODD.split(""))).join("");
+      const tease = rand() < 0.22 ? pick(uniq).word : "";
+      if (tease.length > 3) return tease.slice(0, Math.max(2, tease.length - 1 - Math.floor(rand() * 2)));
+      used = (used + 1) % deck.length;
+      return deck[used];
+    };
+    letters2 += filler();
+    for (const w of order) {
+      placed2.push({ start: letters2.length, word: w.word, clue: w.clue });
+      letters2 += w.word;
+      letters2 += filler();
+      if (rand() < 0.35) letters2 += filler();
+    }
+    if (placed2.every((p) => letters2.indexOf(p.word) === p.start && letters2.lastIndexOf(p.word) === p.start)) {
+      const back = items.map((x) => clean(x.word));
+      placed2.sort((a, b) => back.indexOf(a.word) - back.indexOf(b.word));
+      return { letters: letters2, placed: placed2 };
+    }
+  }
+  let letters = "Q";
+  const placed = uniq.map((w) => {
+    const p = { start: letters.length, word: w.word, clue: w.clue };
+    letters += w.word + "Z";
+    return p;
+  });
+  return { letters, placed };
+}
+
 // src/lib/pack.ts
 function shuffle(list, seed) {
   let h = 2166136261;
@@ -20,7 +78,7 @@ function shuffle(list, seed) {
 }
 var norm = (s) => String(s ?? "").normalize("NFKC").replace(/[‘’‚‛′`´ʼʹ＇]/g, "'").replace(/[“”„‟″«»＂]/g, '"').toLowerCase().replace(/\s+/g, " ").trim().replace(/[.!?,;:]+$/, "").trim();
 var words = (s) => String(s ?? "").trim().split(/\s+/).filter(Boolean);
-var clean = (l) => Array.isArray(l) ? l.map((x) => String(x ?? "").trim()).filter(Boolean) : [];
+var clean2 = (l) => Array.isArray(l) ? l.map((x) => String(x ?? "").trim()).filter(Boolean) : [];
 function tokenise(text) {
   const toks = [];
   const groups = [];
@@ -176,69 +234,6 @@ function highlightScript(text) {
   }
   return { toks, groups, turns };
 }
-// src/lib/snake.ts
-const cleanSnake = (w) => String(w ?? '').toUpperCase().replace(/[^A-ZÀ-ÖØ-Þ]/g, '');
-function seededSnake(seed) {
-    let h = 2166136261;
-    for (const ch of seed)
-        h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
-    return () => {
-        h += 0x6d2b79f5;
-        let t = h;
-        t = Math.imul(t ^ (t >>> 15), t | 1);
-        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
-}
-// Everyday words to hide the answers among when the teacher gives none.
-const SNAKE_DECOYS = ['MY', 'HELLO', 'ARE', 'THE', 'BOOK', 'NAME', 'FROM', 'AND', 'HER', 'YOU', 'RED', 'SUN', 'BIG', 'PEN', 'CUP', 'TOP', 'DOG', 'BUS', 'MILK', 'BLUE', 'DESK', 'TREE', 'FISH', 'LAMP'];
-const SNAKE_ODD = 'BCDFGJKLMPQVXZ';
-/** The letters of a word snake and where each word starts. Each word appears exactly once. */
-function layoutSnake(items, decoys, seed) {
-    const words = items.map((x) => ({ word: cleanSnake(x.word), clue: String(x.clue ?? '') })).filter((x) => x.word.length > 1);
-    const uniq = words.filter((w, i) => words.findIndex((x) => x.word === w.word) === i);
-    const own = String(decoys ?? '').split(/[\s,;/|]+/).map(clean).filter((w) => w.length > 1);
-    const safe = (d) => !uniq.some((w) => d.includes(w.word) || w.word.includes(d));
-    const pool = (own.length ? own : SNAKE_DECOYS).filter(safe);
-    for (let attempt = 0; attempt < 60; attempt++) {
-        const rand = seededSnake(seed + ':' + attempt);
-        const pick = (list) => list[Math.floor(rand() * list.length)];
-        const order = uniq.map((w) => ({ w, r: rand() })).sort((a, b) => a.r - b.r).map((x) => x.w);
-        // The other words in a shuffled order, so the same one does not keep coming back.
-        const deck = pool.map((w) => ({ w, r: rand() })).sort((x, y) => x.r - y.r).map((x) => x.w);
-        let used = -1;
-        let letters = '';
-        const placed = [];
-        // A filler piece: one of the other words, sometimes the start of a word to find (a near miss).
-        const filler = () => {
-            if (attempt > 40 || !pool.length)
-                return Array.from({ length: 1 + Math.floor(rand() * 3) }, () => pick(SNAKE_ODD.split(''))).join('');
-            const tease = rand() < 0.22 ? pick(uniq).word : '';
-            if (tease.length > 3)
-                return tease.slice(0, Math.max(2, tease.length - 1 - Math.floor(rand() * 2)));
-            used = (used + 1) % deck.length;
-            return deck[used];
-        };
-        letters += filler();
-        for (const w of order) {
-            placed.push({ start: letters.length, word: w.word, clue: w.clue });
-            letters += w.word;
-            letters += filler();
-            if (rand() < 0.35)
-                letters += filler();
-        }
-        // Every word exactly once, so a ring in the wrong place is never right by chance.
-        if (placed.every((p) => letters.indexOf(p.word) === p.start && letters.lastIndexOf(p.word) === p.start)) {
-            const back = items.map((x) => cleanSnake(x.word));
-            placed.sort((a, b) => back.indexOf(a.word) - back.indexOf(b.word));
-            return { letters, placed };
-        }
-    }
-    // Fall back to the words with single odd letters between them.
-    let letters = 'Q';
-    const placed = uniq.map((w) => { const p = { start: letters.length, word: w.word, clue: w.clue }; letters += w.word + 'Z'; return p; });
-    return { letters, placed };
-}
 function splitPack(t, d, id) {
   switch (t) {
     case "fix": {
@@ -247,29 +242,29 @@ function splitPack(t, d, id) {
       let at = -1;
       for (let i = 0; i + wrong.length <= toks.length && wrong.length; i++) if (wrong.every((w, k) => norm(w) === norm(toks[i + k]))) at = i, i = toks.length;
       const range = at < 0 ? [] : wrong.map((_, k) => at + k);
-      return { pub: { toks }, key: { range, fixes: clean(d.fixes) } };
+      return { pub: { toks }, key: { range, fixes: clean2(d.fixes) } };
     }
     case "categorise": {
-      const cats = (d.cats ?? []).map((c) => ({ name: String(c.name ?? ""), items: clean(c.items).sort() }));
+      const cats = (d.cats ?? []).map((c) => ({ name: String(c.name ?? ""), items: clean2(c.items).sort() }));
       const all = cats.flatMap((c, ci) => c.items.map((w) => ({ w, ci })));
       const mixed = shuffle(all, id);
       return { pub: { cats: cats.map((c) => c.name), items: mixed.map((x) => x.w) }, key: { map: mixed.map((x) => x.ci) } };
     }
     case "transform":
-      return { pub: { first: d.first ?? "", keyWord: String(d.keyWord ?? "").toUpperCase(), before: d.before ?? "", after: d.after ?? "", min: d.min ?? null, max: d.max ?? null }, key: { answers: clean(d.answers) } };
+      return { pub: { first: d.first ?? "", keyWord: String(d.keyWord ?? "").toUpperCase(), before: d.before ?? "", after: d.after ?? "", min: d.min ?? null, max: d.max ?? null }, key: { answers: clean2(d.answers) } };
     case "highlight": {
       const script = d.format === "dialogue" || d.format !== "text" && String(d.text ?? "").split(/\r?\n/).filter((line) => /^\s*[^:{}\n]{1,60}:\s*\S/.test(line)).length >= 2 ? highlightScript(d.text ?? "") : null;
       const { toks, groups } = script ?? tokenise(d.text ?? "");
       return { pub: { instruction: d.instruction ?? "", toks, penalty: !!d.penalty, ...script ? { format: "dialogue", turns: script.turns } : {} }, key: { groups: groups.map((tokens) => ({ tokens })), penalty: !!d.penalty } };
     }
     case "sentences": {
-      const items = clean(d.items);
+      const items = clean2(d.items);
       const order = shuffle(items.map((_, i) => i), id);
       return { pub: { items: order.map((i) => items[i]) }, key: { order: items.map((_, i) => order.indexOf(i)) } };
     }
     case "label": {
       const pts = (d.points ?? []).filter((p) => String(p.label ?? "").trim());
-      const labels = shuffle([...pts.map((p) => p.label.trim()), ...clean(d.extras).sort()], id);
+      const labels = shuffle([...pts.map((p) => p.label.trim()), ...clean2(d.extras).sort()], id);
       const used = /* @__PURE__ */ new Set();
       const map = pts.map((p) => {
         const i = labels.findIndex((l, k) => l === p.label.trim() && !used.has(k));
@@ -286,7 +281,7 @@ function splitPack(t, d, id) {
     }
     case "gapped": {
       const removed = (d.removed ?? []).map((x) => String(x ?? "").trim());
-      const extras = clean(d.extras).sort();
+      const extras = clean2(d.extras).sort();
       const opts = shuffle([...removed.map((r, i) => ({ r, i })), ...extras.map((r) => ({ r, i: -1 }))].filter((x) => x.r), id);
       return { pub: { text: d.text ?? "", options: opts.map((x) => x.r), gaps: removed.length }, key: { map: removed.map((_, i) => opts.findIndex((x) => x.i === i)) } };
     }
@@ -299,7 +294,7 @@ function splitPack(t, d, id) {
     case "dictation":
       return { pub: { say: d.sentence ?? "", replays: Number(d.replays) || 2, accent: d.accent ?? "RP", count: words(d.sentence ?? "").length }, key: { sentence: d.sentence ?? "" } };
     case "pairs": {
-      const items = (d.items ?? []).map((it) => ({ say: String(it.say ?? "").trim(), options: clean(it.options).sort() })).filter((it) => it.say && it.options.length > 1);
+      const items = (d.items ?? []).map((it) => ({ say: String(it.say ?? "").trim(), options: clean2(it.options).sort() })).filter((it) => it.say && it.options.length > 1);
       return { pub: { items: items.map((it, i) => ({ say: it.say, options: shuffle(it.options, id + i) })), accent: d.accent ?? "RP" }, key: { map: items.map((it, i) => shuffle(it.options, id + i).findIndex((o) => norm(o) === norm(it.say))) } };
     }
     case "crossword": {
@@ -398,6 +393,10 @@ function splitKey(content, keepActivities = false) {
       activities[id] = structuredClone(n);
       return { type: n.type, attrs: { id, kind: a.kind, instruction: a.instruction ?? "", sealed: true }, content: [] };
     }
+    if (n.type === "mediaBrief" && id) {
+      key[id] = { kind: "brief", brief: structuredClone(a.brief ?? {}) };
+      return { type: n.type, attrs: { id } };
+    }
     if (id && !a.example) {
       if (n.type === "gap") {
         key[id] = { kind: "gap", answers: (a.answers ?? []).filter((x) => x.trim()), ...a.caseSensitive ? { cs: true } : {} };
@@ -438,6 +437,20 @@ function splitKey(content, keepActivities = false) {
         const { pub: pub2, key: k } = splitPack(a.kind, a.data ?? {}, id);
         if (k) key[id] = { kind: "pack", t: a.kind, k };
         out.attrs = { id, kind: a.kind, data: pub2, ...a.kind === "odd" && a.data?.reason ? { reason: true } : {} };
+      } else if (n.type === "calendar" && (a.mode ?? "read") !== "read") {
+        const slots = a.slots ?? [];
+        key[id] = { kind: "calendar", slots: Object.fromEntries(slots.filter((x) => x.blank && !x.example).map((x) => [x.id, (x.answers ?? []).filter((v) => v.trim())])), expect: a.expect ?? [], review: !!a.review };
+        const examples = slots.filter((slot) => slot.blank && slot.example && slot.answers);
+        if (examples.length) {
+          const entry = key[id];
+          entry.examples = Object.fromEntries(examples.map((slot) => [slot.id, { text: slot.text, answers: slot.answers }]));
+        }
+        out.attrs = { ...a, slots: slots.map((slot) => {
+          if (!slot.blank) return slot;
+          const { answers, ...visible } = slot;
+          if (slot.example && answers?.length) visible.text = answers[0];
+          return visible;
+        }), expect: [] };
       } else if (n.type === "writing") {
         key[id] = { kind: "writing", model: a.model ?? "" };
         out.attrs = { id, minWords: a.minWords ?? null, maxWords: a.maxWords ?? null, rich: !!a.rich, spellcheck: !!a.spellcheck, points: a.points ?? 5, genre: a.genre ?? "", rubric: a.rubric ?? "none", criteria: a.criteria ?? [] };
@@ -477,6 +490,7 @@ function mergeKey(content, key) {
     const a = n.attrs ?? {};
     const k = a.id ? key[a.id] : void 0;
     if (n.type === "communicativeActivity" && k?.kind === "activity") return structuredClone(k.node);
+    if (n.type === "mediaBrief") return k?.kind === "brief" ? { type: n.type, attrs: { id: a.id, brief: structuredClone(k.brief) } } : out;
     if (k) {
       if (n.type === "gap" && k.kind === "gap") out.attrs = { ...a, answers: k.answers, caseSensitive: !!k.cs };
       if ((n.type === "mcq" || n.type === "choice") && (k.kind === "mcq" || k.kind === "multi")) out.attrs = { ...a, correct: k.correct, optFeedback: k.optFb ?? [] };
@@ -492,6 +506,7 @@ function mergeKey(content, key) {
       if (n.type === "dropgap" && k.kind === "drop") out.attrs = { ...a, answer: k.answer };
       if (n.type === "order" && k.kind === "order") out.attrs = { id: a.id, sentence: k.answer };
       if (n.type === "writing" && k.kind === "writing") out.attrs = { ...a, model: k.model };
+      if (n.type === "calendar" && k.kind === "calendar") out.attrs = { ...a, slots: (a.slots ?? []).map((x) => k.examples?.[x.id] ? { ...x, ...k.examples[x.id] } : k.slots[x.id] ? { ...x, answers: k.slots[x.id] } : x), expect: k.expect, review: k.review };
       if (n.type === "pq" && k.kind === "pack") out.attrs = { id: a.id, kind: a.kind, data: mergePack(a.kind, a.data ?? {}, k.k) };
       out.attrs = { ...out.attrs, feedback: k.feedback ?? "", hint: k.hint ?? "" };
       if (k.ungraded === true) out.attrs.noCorrectAnswer = true;

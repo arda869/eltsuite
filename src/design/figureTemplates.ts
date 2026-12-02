@@ -4,13 +4,6 @@ export type FigurePreset = { id:string; name:string; about:string; figure:Figure
 const s=(name:string,values:number[],i:number,dashed=false)=>({name,values,color:CHART_PALETTE[i],dashed});
 const chart=(chart:ChartFigure['chart'],title:string,categories:string[],series:ChartFigure['series'],rest:Partial<ChartFigure>={}):ChartFigure=>({kind:'chart',chart,title,categories,series,...rest});
 let counter=0;
-const p=(kind:MapItemKind,x:number,y:number,w=.1,h=.1,label?:string,icon?:string):MapItem=>({id:`m${++counter}`,kind,x,y,w,h,label,icon});
-const route=(kind:MapItemKind,points:[number,number][],label?:string):MapItem=>({id:`m${++counter}`,kind,points:points.map(([x,y])=>({x,y})),label});
-const compass=(x=.91,y=.15)=>p('compass',x,y);
-const tree=(x:number,y:number)=>p('tree',x,y);
-const building=(x:number,y:number,w:number,h:number,label:string)=>p('building',x,y,w,h,label);
-const marker=(x:number,y:number,label:string)=>p('marker',x,y,.05,.05,label);
-const icon=(x:number,y:number,label:string,key:string)=>p('icon',x,y,.08,.08,label,key);
 const map=(title:string,items:MapItem[]):MapFigure=>({kind:'map',title,items,showBorder:true});
 
 export const CHART_PRESETS:FigurePreset[]=[

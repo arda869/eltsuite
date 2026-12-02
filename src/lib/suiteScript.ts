@@ -226,9 +226,8 @@ function figureCommand(node: JSONContent): string {
       ...CHART_OPTIONAL.filter(key => f[key] !== undefined && f[key] !== '').map(key => `${key}: ${encoded(f[key])}`), ...(caption ? [`caption: ${encoded(caption)}`] : [])];
     return `@chart(\n  ${fields.join(',\n  ')}\n)`;
   }
-  const round = (n: unknown) => typeof n === 'number' ? Math.round(n * 1000) / 1000 : n;
   const items = Array.isArray(f.items) ? (f.items as Record<string, unknown>[]).filter(item => !item.hidden).map(item => {
-    const parts = [...MAP_ITEM_KEYS].filter(key => item[key] !== undefined && item[key] !== '').map(key => `${key}: ${readable(key === 'points' && Array.isArray(item.points) ? (item.points as { x: number; y: number }[]).map(p => ({ x: round(p.x), y: round(p.y) })) : round(item[key]))}`);
+    const parts = [...MAP_ITEM_KEYS].filter(key => item[key] !== undefined).map(key => `${key}: ${readable(item[key])}`);
     return `    { ${parts.join(', ')} }`;
   }) : [];
   const fields = [`title: ${encoded(f.title ?? '')}`, `items: [\n${items.join(',\n')}\n  ]`, ...MAP_OPTIONAL.filter(key => f[key] !== undefined).map(key => `${key}: ${readable(f[key])}`), ...(caption ? [`caption: ${encoded(caption)}`] : [])];

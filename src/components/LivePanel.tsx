@@ -103,7 +103,7 @@ const blankPlace = (): Place => ({ room: 'all', focus: null, status: 'all', open
 export function LivePanel({ classId, taskId, content, answerKey, presence, revealedIds = [], onRevealQuestion, tab = 'answers', onTab, notes = '', notesEditor, people, signals = {}, onSpotlight, codes = DEFAULT_CODES, annotations = [], rooms, only, tagOf, onPopOut, popoutBlocked = false }: Props) {
   const placeKey = `${classId}:${taskId}`;
   const [place, setPlaceState] = useState<Place>(() => PLACES.get(placeKey) ?? blankPlace());
-  const setPlace = (patch: Partial<Place>) => setPlaceState((current) => { const next = { ...current, ...patch }; PLACES.set(placeKey, next); return next; });
+  const setPlace = (patch: Partial<Place>) => setPlaceState((current) => { const next = { ...(PLACES.get(placeKey) ?? current), ...patch }; PLACES.set(placeKey, next); return next; });
   const room = place.room, setRoom = (value: string) => setPlace({ room: value });
   const [detail, setDetail] = useState<Learner | null>(null);
   const panel = useRef<HTMLElement>(null);

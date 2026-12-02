@@ -131,11 +131,13 @@ export function transition(c: ActivityConfig, state: ActivityState, a: ActivityA
       // The next player's roll also ends the last turn, so nobody has to press a "Finish turn" button.
       if (s.die !== null) { const again = c.items[s.positions[currentPerson(s)!.id]]?.special === 'again'; s.die = null; if (!again) advance(); }
       if (!actor.teacher && currentPerson(s)?.id !== actor.id) throw new Error('Wait for your turn.');
-      // A die moves 1 to 6 squares; a coin moves 1 (the 1 side, tails) or 2 (the head, heads).
+      // A die moves 1 to 6 squares. Heads moves 1 and tails moves 2.
       let steps: number;
       if (boardMoverOf(c.settings.mover) === 'coin') {
         if (a.coin !== 'heads' && a.coin !== 'tails') throw new Error('Flip the coin.');
-        steps = a.coin === 'tails' ? 1 : 2; s.coin = a.coin;
+        steps = a.coin === 'heads' ? 1 : 2;
+        if (a.die !== steps) throw new Error('Flip the coin again.');
+        s.coin = a.coin;
       } else {
         if (!Number.isInteger(a.die) || a.die < 1 || a.die > 6) throw new Error('Roll a six-sided die.');
         steps = a.die; s.coin = null;
@@ -365,7 +367,7 @@ export function surveyCounts(s: ActivityState, itemId: string): Record<string, n
 // use Math.random. `randomInt(n)` gives 0 to n - 1.
 export function withRoll<A extends ActivityAction>(c: ActivityConfig, a: A, randomInt: (n: number) => number): A {
   if (a.type !== 'roll') return a;
-  if (boardMoverOf(c.settings.mover) === 'coin') { const coin = randomInt(2) === 0 ? 'heads' : 'tails'; return { ...a, coin, die: coin === 'tails' ? 1 : 2 }; }
+  if (boardMoverOf(c.settings.mover) === 'coin') { const coin = randomInt(2) === 0 ? 'heads' : 'tails'; return { ...a, coin, die: coin === 'heads' ? 1 : 2 }; }
   const { coin: _coin, ...rest } = a as Extract<ActivityAction, { type: 'roll' }>; void _coin;
   return { ...rest, die: randomInt(6) + 1 } as A;
 }

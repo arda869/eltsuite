@@ -127,7 +127,17 @@ export function splitKey(content: JSONContent, keepActivities = false): { conten
         // Learners see the times, the locked events and the choices; the answers stay in the key.
         const slots = (a.slots ?? []) as CalSlot[];
         key[id] = { kind: 'calendar', slots: Object.fromEntries(slots.filter((x) => x.blank && !x.example).map((x) => [x.id, (x.answers ?? []).filter((v) => v.trim())])), expect: (a.expect ?? []) as CalExpect[], review: !!a.review };
-        out.attrs = { ...a, slots: slots.map((x) => (x.blank && !x.example ? (({ answers: _x, ...rest }) => (void _x, rest))(x) : x)), expect: [] };
+        const examples = slots.filter(slot => slot.blank && slot.example && slot.answers);
+        if (examples.length) {
+          const entry = key[id] as CalKey;
+          entry.examples = Object.fromEntries(examples.map(slot => [slot.id, { text: slot.text, answers: slot.answers! }]));
+        }
+        out.attrs = { ...a, slots: slots.map(slot => {
+          if (!slot.blank) return slot;
+          const { answers, ...visible } = slot;
+          if (slot.example && answers?.length) visible.text = answers[0];
+          return visible;
+        }), expect: [] };
       } else if (n.type === 'writing') {
         key[id] = { kind: 'writing', model: a.model ?? '' };
         out.attrs = { id, minWords: a.minWords ?? null, maxWords: a.maxWords ?? null, rich: !!a.rich, spellcheck: !!a.spellcheck, points: a.points ?? 5, genre: a.genre ?? '', rubric: a.rubric ?? 'none', criteria: a.criteria ?? [] };
@@ -190,7 +200,7 @@ export function mergeKey(content: JSONContent, key: AnswerKey): JSONContent {
       if (n.type === 'dropgap' && k.kind === 'drop') out.attrs = { ...a, answer: k.answer };
       if (n.type === 'order' && k.kind === 'order') out.attrs = { id: a.id, sentence: k.answer };
       if (n.type === 'writing' && k.kind === 'writing') out.attrs = { ...a, model: k.model };
-      if (n.type === 'calendar' && k.kind === 'calendar') out.attrs = { ...a, slots: ((a.slots ?? []) as CalSlot[]).map((x) => (k.slots[x.id] ? { ...x, answers: k.slots[x.id] } : x)), expect: k.expect, review: k.review };
+      if (n.type === 'calendar' && k.kind === 'calendar') out.attrs = { ...a, slots: ((a.slots ?? []) as CalSlot[]).map((x) => (k.examples?.[x.id] ? { ...x, ...k.examples[x.id] } : k.slots[x.id] ? { ...x, answers: k.slots[x.id] } : x)), expect: k.expect, review: k.review };
       if (n.type === 'pq' && k.kind === 'pack') out.attrs = { id: a.id, kind: a.kind, data: mergePack(a.kind as PackKind, a.data ?? {}, k.k) };
       out.attrs = { ...out.attrs, feedback: k.feedback ?? '', hint: k.hint ?? '' };
       if (k.ungraded === true) out.attrs.noCorrectAnswer = true;

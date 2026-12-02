@@ -207,7 +207,7 @@ export type BoardMover = 'die' | 'coin';
 export const boardMoverOf = (mover?: string): BoardMover => mover === 'coin' ? 'coin' : 'die';
 export const BOARD_RULE: Record<BoardMover, string> = {
   die: 'Roll the die. Move forward the number you roll.',
-  coin: 'Flip the coin. The 1 side: move 1 square. The head: move 2 squares.',
+  coin: 'Flip the coin. Heads moves 1 square. Tails moves 2 squares.',
 };
 export const boardStyleOf = (style?: string): BoardStyle => style === 'spiral' || style === 'ladders' || style === 'track' || style === 'circles' || style === 'border' ? style : 'snake';
 /** Boards drawn freely rather than on a grid: a race track, a ring of bubbles, or squares round the edge. */

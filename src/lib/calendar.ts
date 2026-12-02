@@ -23,7 +23,7 @@ export type CalAttrs = {
 };
 export type CalEvent = { id: string; day: number; time: string; text: string };
 export type CalResponse = { cal: { s: Record<string, string>; e: CalEvent[] } };
-export type CalKey = { kind: 'calendar'; slots: Record<string, string[]>; expect: CalExpect[]; review: boolean };
+export type CalKey = { kind: 'calendar'; slots: Record<string, string[]>; expect: CalExpect[]; review: boolean; examples?: Record<string, { text: string; answers: string[] }> };
 
 export const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 export const SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];

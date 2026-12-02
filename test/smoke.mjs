@@ -210,8 +210,6 @@ const J = {
   },
   'Copy as SuiteScript shortcut stays in the focused teacher editor': async b => {
     const s = await session(b);
-    await s.p.goto(BASE + '/dev.html?seed&as=teacher');
-    await s.p.waitForFunction(() => !!localStorage.mockdemo, null, { timeout: 180000 });
     const demo = await s.p.evaluate(async () => {
       const d = JSON.parse(localStorage.mockdemo);
       const { addTask } = await import('/src/lib/tasks.ts');
@@ -284,7 +282,7 @@ const J = {
     const field = s.p.locator('.task-editor .ProseMirror').first();
     await field.waitFor();
     await field.click({ button: 'right' });
-    await s.p.getByText('Edit as SuiteScript', { exact: true }).last().click();
+    await s.p.getByText('Edit this text as SuiteScript', { exact: true }).last().click();
     const source = s.p.getByRole('textbox', { name: 'SuiteScript source' });
     await source.waitFor();
     const sheetShows = text => s.p.waitForFunction(value => [...document.querySelectorAll('.sh-hit > div')].some(element => element.shadowRoot?.textContent?.includes(value)), text);
@@ -329,7 +327,7 @@ const J = {
     await s.p.getByRole('button', { name: 'SuiteScript close check', exact: false }).first().click();
     const field = s.p.locator('.task-editor .ProseMirror').first();
     await field.click({ button: 'right' });
-    await s.p.getByText('Edit as SuiteScript', { exact: true }).last().click();
+    await s.p.getByText('Edit this text as SuiteScript', { exact: true }).last().click();
     const source = s.p.getByRole('textbox', { name: 'SuiteScript source' });
     await source.waitFor();
     await source.fill('SuiteScript v1\nPending close text.');
@@ -363,7 +361,7 @@ const J = {
     await s.p.getByRole('button', { name: 'SuiteScript preview privacy', exact: false }).first().click();
     const field = s.p.locator('.task-editor .ProseMirror').first();
     await field.click({ button: 'right' });
-    await s.p.getByText('Edit as SuiteScript', { exact: true }).last().click();
+    await s.p.getByText('Edit this text as SuiteScript', { exact: true }).last().click();
     await s.p.getByRole('textbox', { name: 'SuiteScript source' }).waitFor();
     if (await s.p.locator('.ss-source__preview').count()) throw Error('Source editor still contains a separate learner preview.');
     return s;
@@ -396,7 +394,7 @@ const J = {
     const field = s.p.locator('.task-editor .ProseMirror').first();
     await field.waitFor();
     await field.click({ button: 'right' });
-    await s.p.getByText('Edit as SuiteScript', { exact: true }).last().click();
+    await s.p.getByText('Edit this text as SuiteScript', { exact: true }).last().click();
     const source = s.p.getByRole('textbox', { name: 'SuiteScript source' });
     await source.fill('SuiteScript v1\n@pdf("');
     await s.p.getByRole('option', { name: 'Browse files' }).click();
@@ -413,7 +411,7 @@ const J = {
     await s.p.reload();
     await s.p.getByRole('button', { name: 'PDF picker check', exact: false }).first().click();
     await s.p.locator('.task-editor .ProseMirror').first().click({ button: 'right' });
-    await s.p.getByText('Edit as SuiteScript', { exact: true }).last().click();
+    await s.p.getByText('Edit this text as SuiteScript', { exact: true }).last().click();
     await s.p.waitForFunction(ref => document.querySelector('textarea[aria-label="SuiteScript source"]')?.value.includes(ref), savedReference);
     if (await s.p.locator('.ss-source__gutter-error').count()) throw Error('Reopening the copied Organisation PDF lost its reference.');
     await s.p.getByRole('button', { name: 'Return to rich text editor' }).click();
@@ -453,7 +451,7 @@ const J = {
     const field = s.p.locator('.task-editor .ProseMirror').first();
     await field.waitFor();
     await field.click({ button: 'right' });
-    await s.p.getByText('Edit as SuiteScript', { exact: true }).last().click();
+    await s.p.getByText('Edit this text as SuiteScript', { exact: true }).last().click();
     const source = s.p.getByRole('textbox', { name: 'SuiteScript source' });
     await source.fill('SuiteScript v1\n@image("');
     await s.p.getByRole('option', { name: 'Browse files' }).click();
@@ -469,7 +467,7 @@ const J = {
     await s.p.reload();
     await s.p.getByRole('button', { name: 'Image picker check', exact: false }).first().click();
     await s.p.locator('.task-editor .ProseMirror').first().click({ button: 'right' });
-    await s.p.getByText('Edit as SuiteScript', { exact: true }).last().click();
+    await s.p.getByText('Edit this text as SuiteScript', { exact: true }).last().click();
     await s.p.waitForFunction(ref => document.querySelector('textarea[aria-label="SuiteScript source"]')?.value.includes(ref), savedReference);
     if (await s.p.locator('.ss-source__gutter-error').count()) throw Error('Reopening the copied Organisation picture lost its reference.');
     await s.p.getByRole('button', { name: 'Return to rich text editor' }).click();
@@ -513,7 +511,7 @@ const J = {
     const field = s.p.locator('.task-editor .ProseMirror').first();
     await field.waitFor();
     await field.click({ button: 'right' });
-    await s.p.getByText('Edit as SuiteScript', { exact: true }).last().click();
+    await s.p.getByText('Edit this text as SuiteScript', { exact: true }).last().click();
     const source = s.p.getByRole('textbox', { name: 'SuiteScript source' });
     await source.fill('SuiteScript v1\n@audio("');
     await s.p.getByRole('option', { name: 'Browse files' }).click();
@@ -526,7 +524,7 @@ const J = {
     await s.p.reload();
     await s.p.getByRole('button', { name: 'Audio picker check', exact: false }).first().click();
     await s.p.locator('.task-editor .ProseMirror').first().click({ button: 'right' });
-    await s.p.getByText('Edit as SuiteScript', { exact: true }).last().click();
+    await s.p.getByText('Edit this text as SuiteScript', { exact: true }).last().click();
     await s.p.waitForFunction(ref => document.querySelector('textarea[aria-label="SuiteScript source"]')?.value.includes(ref), savedReference);
     if (await s.p.locator('.ss-source__gutter-error').count()) throw Error('Reopening the copied Organisation recording lost its reference.');
     await s.p.getByRole('button', { name: 'Return to rich text editor' }).click();
@@ -566,7 +564,7 @@ const J = {
     const field = s.p.locator('.task-editor .ProseMirror').first();
     await field.waitFor();
     await field.click({ button: 'right' });
-    await s.p.getByText('Edit as SuiteScript', { exact: true }).last().click();
+    await s.p.getByText('Edit this text as SuiteScript', { exact: true }).last().click();
     const source = s.p.getByRole('textbox', { name: 'SuiteScript source' });
     await source.fill(`SuiteScript v1\n@audio("${hiddenId}")`);
     await s.p.locator('.ss-source__status > span').first().hover();

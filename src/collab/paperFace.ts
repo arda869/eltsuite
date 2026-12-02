@@ -1,4 +1,4 @@
-import type { NodeViewRenderer, NodeViewRendererProps } from '@tiptap/core';
+import type { Node as TiptapNode, NodeViewRenderer, NodeViewRendererProps } from '@tiptap/core';
 import type { Node as PmNode } from '@tiptap/pm/model';
 import './paper-face.css';
 
@@ -29,7 +29,7 @@ const FACE_CSS = `
 .pf-sheet img, .pf-sheet svg { max-width: 100%; height: auto; }
 `;
 
-function paperFace(view: ReturnType<NodeViewRenderer>, props: NodeViewRendererProps) {
+function paperFace(view: ReturnType<NodeViewRenderer>, props: NodeViewRendererProps): ReturnType<NodeViewRenderer> {
   const host = document.createElement('div');
   host.className = 'pf-host';
   const paper = document.createElement('div');
@@ -82,31 +82,30 @@ function paperFace(view: ReturnType<NodeViewRenderer>, props: NodeViewRendererPr
   return {
     dom: host,
     contentDOM: view.contentDOM,
-    update(next: PmNode, decorations: readonly unknown[], inner: unknown) {
+    update(next, decorations, inner) {
       if (next.type !== node.type) return false;
-      const ok = view.update ? (view.update as (n: PmNode, d: readonly unknown[], i: unknown) => boolean)(next, decorations, inner) : true;
+      const ok = view.update ? view.update(next, decorations, inner) : true;
       if (ok) { node = next; draw(); sync(); }
       return ok;
     },
     selectNode() { selected = true; sync(); view.selectNode?.(); },
     deselectNode() { selected = false; sync(); view.deselectNode?.(); },
     stopEvent(event: Event) { return paper.contains(event.target as globalThis.Node) ? false : view.stopEvent?.(event) ?? false; },
-    ignoreMutation(mutation: MutationRecord | { type: 'selection'; target: Element }) {
+    ignoreMutation(mutation) {
       if (paper.contains(mutation.target as globalThis.Node) || mutation.target === host) return true;
-      return view.ignoreMutation ? (view.ignoreMutation as (m: unknown) => boolean)(mutation) : true;
+      return view.ignoreMutation ? view.ignoreMutation(mutation) : true;
     },
     destroy() { window.clearTimeout(timer); view.destroy?.(); },
   };
 }
 
 /** The same element, shown in its paper look whenever you are not editing it. */
-type Extendable<T> = { extend: (config: { addNodeView(this: { parent?: () => unknown }): NodeViewRenderer }) => T };
-export function withPaperFace<T extends Extendable<T>>(ext: T): T {
+export function withPaperFace(ext: TiptapNode): TiptapNode {
+  if (!ext.config.addNodeView) return ext;
   return ext.extend({
     addNodeView() {
-      const inner = this.parent?.() as NodeViewRenderer | null | undefined;
-      if (!inner) return null as unknown as NodeViewRenderer;
-      return (props: NodeViewRendererProps) => paperFace(inner(props), props);
+      const inner = this.parent!();
+      return props => paperFace(inner(props), props);
     },
   });
 }

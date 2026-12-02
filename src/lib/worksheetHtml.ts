@@ -966,7 +966,7 @@ ${sheetCss(opts)}
     })).then(function () { return document.fonts ? document.fonts.ready : null; }).then(function () { layout(); }, function () { layout(); });
   } };
   if (document.fonts && document.fonts.load) {
-    Promise.all(['400 10pt Fraunces', '600 10pt Fraunces', 'italic 400 10pt Fraunces', '400 10pt Karla', '700 10pt Karla', '800 10pt Karla'${opts.lessonStyle === 'young' ? ", '400 10pt Atkinson Hyperlegible', '700 10pt Atkinson Hyperlegible', '400 10pt Kalam', '400 10pt Lesson IPA'" : ''}].map(function (f) { return document.fonts.load(f); }))
+    Promise.all(['400 10pt Fraunces', '600 10pt Fraunces', 'italic 400 10pt Fraunces', '400 10pt Karla', '700 10pt Karla', '800 10pt Karla'${opts.lessonStyle === 'exam' ? ", '400 10pt Exam Sans', '700 10pt Exam Sans', 'italic 400 10pt Exam Sans', 'italic 700 10pt Exam Sans'" : ''}${opts.lessonStyle === 'young' ? ", '400 10pt Atkinson Hyperlegible', '700 10pt Atkinson Hyperlegible', '400 10pt Kalam', '400 10pt Lesson IPA'" : ''}].map(function (f) { return document.fonts.load(f); }))
       .then(function () { return document.fonts.ready; })
       .then(go, go);
     setTimeout(go, 4000); // never wait for ever
