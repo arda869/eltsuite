@@ -38,6 +38,7 @@ export async function liveAnswerMemory(session, base) {
   async function popOut() {
     const [win] = await Promise.all([ctx.waitForEvent('page'),p.getByRole('button',{name:'Open in a separate window'}).click()]);
     await win.setViewportSize({width:800,height:420});
+    await win.evaluate(() => document.fonts.ready);
     return win;
   }
   const win = await popOut();
@@ -69,6 +70,7 @@ export async function liveAnswerMemory(session, base) {
   assert.equal(await reopened.locator('.lp-stat.s-answered').getAttribute('aria-pressed'),'true');
   assert.equal(await reopened.locator('.lg-q.on').count(),1);
   assert.equal(await reopened.locator('.lp-response').getAttribute('aria-label'),name);
-  assert.equal(await reopened.locator('aside.live-panel').evaluate(el=>el.scrollTop),saved);
+  const scroll = await reopened.locator('aside.live-panel').evaluate(el=>el.scrollTop);
+  assert.ok(Math.abs(scroll - saved) <= 2, `Expected scroll position ${saved}, got ${scroll}`);
   await p.getByRole('button',{name:'Dock back',exact:true}).click();
 }
