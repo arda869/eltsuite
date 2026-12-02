@@ -49,6 +49,10 @@ export const taskCatalogue = [
     "description": "Learners describe a word while avoiding the words underneath. Use a timer and optional scoring for each turn."
   },
   {
+    "key": "activity-guessChart",
+    "description": "Learners write short answers in the numbered shapes of a chart. Then they swap charts, guess what each answer is about and ask “Why did you write…?”."
+  },
+  {
     "key": "activity-speaking",
     "description": "Give one learner a timed speaking prompt and their partner a listening task. Swap roles for another turn."
   },
@@ -73,10 +77,6 @@ export const taskCatalogue = [
     "description": "Steps in order with arrows between them: a process, a story, instructions. Up to eight steps."
   },
   {
-    "key": "dg-steps",
-    "description": "A flow chart down the page, as in reading exams: a sentence in each box and a solid arrow down to the next. Put gaps in the boxes for a summary to complete; they are numbered in order. Up to ten boxes."
-  },
-  {
     "key": "dg-cycle",
     "description": "Three to six steps going round with arrows: life cycles, routines, the water cycle."
   },
@@ -87,6 +87,10 @@ export const taskCatalogue = [
   {
     "key": "dg-quad",
     "description": "Two lines across each other with a label at each end, and a box in each square: formal or informal, spoken or written."
+  },
+  {
+    "key": "dg-steps",
+    "description": "A flow chart down the page, as in reading exams: sentences in boxes, an arrow between each one. Gaps in the boxes are numbered in order."
   },
   {
     "key": "dg-pyramid",
@@ -146,7 +150,7 @@ export const taskCatalogue = [
   },
   {
     "key": "pq-highlight",
-    "description": "A text where learners tap every word or phrase that matches your instruction, for example every past participle."
+    "description": "A passage or dialogue script where learners highlight the words or phrases that match your instruction."
   },
   {
     "key": "pq-categorise",
@@ -198,7 +202,7 @@ export const taskCatalogue = [
   },
   {
     "key": "pq-snake",
-    "description": "A word snake: the words to find hidden in one long line of letters that winds across the page, among other words. Learners circle each word; one point per word. Clues are optional."
+    "description": "Words hidden in one long line of letters that winds across the page, among other words. Learners circle each word they find. Clues are optional; 1 point per word."
   },
   {
     "key": "drawcard",
@@ -306,7 +310,7 @@ export const taskCatalogue = [
   },
   {
     "key": "dictcut",
-    "description": "A word’s dictionary entry, as if cut out of a printed dictionary page: meaning, examples, pronunciation, collocations, only the fields you fill in."
+    "description": "A standalone word or phrase with a teaching meaning, examples and useful language details. Draft with AI using the lesson context, then review and edit. Only filled fields are shown."
   },
   {
     "key": "subst",
@@ -401,16 +405,32 @@ export const taskCatalogue = [
     "description": "A short conversation: A and B, or real names. One line under the other, or the speakers side by side. Put gaps and choices in the lines, and use it inside a numbered list."
   },
   {
-    "key": "cuecards",
-    "description": "Speaking prompts that look like real cards: a label (Card A), a topic, the prompt, points to talk about, a last line (and explain…) and a small note such as thinking time. Lay them all out or deal them as a deck; print in place or as cut-out cards."
+    "key": "chart",
+    "description": "A bar chart, line graph, pie chart or table from your own figures. Start from a ready-made chart, then change the data. Sharp on screen and on paper."
+  },
+  {
+    "key": "map",
+    "description": "A plan of a town, a building or a room: roads, rivers, places, symbols, compass and letter markers. Good for directions and describing places."
+  },
+  {
+    "key": "calendar",
+    "description": "A day, a week or a month, with real dates or an undated practice week. Add events for learners to read, compare and talk about."
+  },
+  {
+    "key": "calendar-q",
+    "description": "Learners fill in times on a calendar, choose from a list, or add their own events. Mix locked examples with blanks; accept more than one answer, or review an open plan. A shared group calendar is optional."
   },
   {
     "key": "panels",
-    "description": "Pictures in a row, each with a clock-style time badge and what is said under it. Put gaps or choices in the words (What time is it? It’s …). One to four across."
+    "description": "Pictures in a row, each with a clock-style time badge and what is said under it. Put gaps or choices in the words, as in “What time is it?” tasks. Choose how many go across."
   },
   {
     "key": "panels-bubbles",
-    "description": "Pictures with a speech bubble each (Good morning!) and a You line under them for the learner’s reply, often a gap."
+    "description": "Pictures with a speech bubble each (“Good morning!”) and a “You” line under them for the learner’s reply."
+  },
+  {
+    "key": "cuecards",
+    "description": "Speaking prompts that look like real cards: a topic, a prompt, points to talk about and a last line. Lay them all out or deal them as a deck, one at a time. On paper they print in place or as cut-out cards."
   },
   {
     "key": "timeline",
