@@ -10,8 +10,12 @@ try {
  const d=await t.evaluate(async()=>{
   const d=JSON.parse(localStorage.getItem('mockdemo')),fs=await import('/test/mock/firestore.ts'),{addTask}=await import('/src/lib/tasks.ts'),{communicativeFixture,ACTIVITY_KINDS}=await import('/test/communicative-fixtures.ts'),{configFromNode,validateActivity}=await import('/src/communicative/model.ts'),{printActivity}=await import('/src/communicative/print.ts');
   const prefix=`classes/${d.classId}/items/${d.itemId}/tasks/`;for(const k of Object.keys(JSON.parse(localStorage.getItem('mockfs'))))if(k.startsWith(prefix))await fs.deleteDoc(fs.doc({},k));
-  d.kinds=ACTIVITY_KINDS;
-  for(const [n,kind]of ACTIVITY_KINDS.entries()){
+  const chart=communicativeFixture('guessChart');
+  chart.content[0].attrs.title='';
+  chart.content[0].attrs.picture={src:'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="120" height="90"/>'),alt:'Synthetic picture'};
+  if(!validateActivity(configFromNode(chart)).some(issue=>issue.field==='items.0.title'))throw Error('Guess my answers must reject a picture without a written prompt');
+  d.kinds=ACTIVITY_KINDS.filter(kind=>kind!=='guessChart');
+  for(const [n,kind]of d.kinds.entries()){
    const node=communicativeFixture(kind);node.content.forEach((item,i)=>{
     const src='data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="120" height="90"><rect width="120" height="90" fill="hsl(${i*57},40%,50%)"/><circle cx="60" cy="45" r="20" fill="white"/></svg>`);
     item.attrs.picture={src,alt:`Synthetic ${kind} picture ${i+1}`,fit:'contain'};item.content=[{type:'paragraph'}];if(!item.attrs.special)item.attrs.title='';if(['memory','dominoes'].includes(kind)){item.attrs.match='';item.attrs.matchPicture={src,alt:`Synthetic matching picture ${i+1}`,fit:'contain'};}

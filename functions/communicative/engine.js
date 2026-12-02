@@ -60,7 +60,12 @@ function validateActivity(c) {
     if (c.settings.layout === "diamond" && c.items.length !== 9) issue("layout", "Diamond 9 needs exactly nine items.");
   }
   if (c.kind === "findSomeone" && (c.items.length < 6 || c.items.length > 16)) issue("items", "Use between 6 and 16 prompts.");
-  if (c.kind === "guessChart" && (c.items.length < 4 || c.items.length > 12)) issue("items", "Use between 4 and 12 things to write.");
+  if (c.kind === "guessChart") {
+    if (c.items.length < 4 || c.items.length > 12) issue("items", "Use between 4 and 12 things to write.");
+    c.items.forEach((item, n) => {
+      if (!item.title.trim()) issue(`items.${n}.title`, `Write a prompt for thing ${n + 1}.`);
+    });
+  }
   if (["cue", "taboo", "survey", "opinion"].includes(c.kind) && !c.items.length) issue("items", "Add at least one item.");
   if (c.kind === "taboo") c.items.forEach((i, n) => {
     if ((i.taboo?.length ?? 0) > 5) issue(`items.${n}.taboo`, "Use up to five taboo words.");
