@@ -69,6 +69,7 @@ export type Block =
   | { kind: 'timeline'; a: TlAttrs }
   | { kind: 'figure'; figure: Figure; caption: string }
   | { kind: 'calendar'; attrs: Record<string, unknown>; n?: number }
+  | { kind: 'snake'; letters: string }
   | { kind: 'diagram'; dkind: string; title: string; labels: string[]; cells: { label: string; blocks: Block[] }[] }
   | { kind: 'media'; id: string; title: string; video: boolean; mode: string; game?: boolean }
   | { kind: 'subtask'; letter: string; text: string; blocks: Block[] };
@@ -560,6 +561,13 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
             cur.push({ kind: 'p', runs: [{ t: 'Find: ', bold: true }, { t: pub.clues.map((c: { clue: string; len: number }) => `${c.clue} (${c.len})`).join('  ·  ') }] });
             break;
           }
+          case 'snake': {
+            // The letters wind across the page; learners circle the words.
+            cur.push({ kind: 'p', runs: [pre, { t: `Find ${pub.count} ${pub.count === 1 ? 'word' : 'words'} in the snake and circle them.` }] });
+            cur.push({ kind: 'snake', letters: String(pub.letters ?? '') });
+            if (pub.clues?.length) pub.clues.forEach((c: { clue: string; len: number }, i: number) => cur.push({ kind: 'p', runs: [{ t: `${i + 1}  `, bold: true }, { t: `${c.clue} (${c.len})` }] }));
+            break;
+          }
         }
         return;
       }
@@ -965,6 +973,7 @@ export async function lessonDocx(title: string, items: WsItem[], opts: Options):
         );
       else if (b.kind === 'diagram')
         out.push(shaded(ACC_TINT, [...(b.title ? [new Paragraph({ keepNext: kn, keepLines: true, children: [label(b.title)], spacing: { after: 80 } })] : []), ...b.cells.flatMap((c, i) => [new Paragraph({ keepNext: kn, keepLines: true, children: [label(`${i + 1}${c.label ? '  ' + c.label : ''}`)], spacing: { before: 60 } }), ...(toParas(c.blocks, kn).filter((x) => x instanceof Paragraph) as Paragraph[])])]), new Paragraph({ keepNext: kn, keepLines: true, text: '' }));
+      else if (b.kind === 'snake') out.push(new Paragraph({ keepNext: kn, keepLines: true, spacing: { before: 120, after: 120 }, alignment: AlignmentType.CENTER, children: [new TextRun({ text: b.letters.split('').join(' '), font: SERIF, size: S(24), characterSpacing: 20 })] }));
       else if (b.kind === 'calendar') {
         const cal = calAttrs(b.attrs);
         const days = calDays(cal);

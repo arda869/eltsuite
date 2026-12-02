@@ -2707,6 +2707,29 @@ a.lc:hover { transform: translateY(-2px); box-shadow: 0 14px 28px -16px rgba(0,0
 .pq-cw-list button { background: none; border: 0; padding: 3px 6px; border-radius: 6px; font: inherit; color: inherit; cursor: pointer; text-align: left; }
 .pq-cw-list b { color: var(--accent-text); margin-right: 4px; }
 .pq-ws-grid { --cw-cell: 30px; touch-action: none; user-select: none; }
+/* Word snake (PackRender Snake): letters along a winding body; rings drawn round the words learners find. */
+.pq-snk { display: grid; gap: 8px; }
+.pq-snk .snk { width: 100%; height: auto; max-width: 980px; touch-action: none; user-select: none; overflow: visible; }
+.snk-body { fill: none; stroke: color-mix(in srgb, var(--accent) 12%, var(--paper)); stroke-width: calc(var(--s, 30) * 1.25px); stroke-linecap: round; stroke-linejoin: round; }
+.snk-head ellipse { fill: color-mix(in srgb, var(--accent) 22%, var(--paper)); stroke: var(--accent); stroke-width: 2; }
+.snk-head .snk-eye { fill: var(--ink); }
+.snk-head .snk-tongue { fill: none; stroke: #c0504d; stroke-width: 2; stroke-linecap: round; }
+.snk-ch { cursor: pointer; outline: none; }
+.snk-ch text { font: 600 calc(var(--s, 30) * .74px) var(--serif); fill: var(--ink); text-anchor: middle; pointer-events: none; transition: fill .15s; }
+.snk-hit { fill: transparent; }
+.snk-ch:hover text, .snk-ch:focus-visible text, .snk-ch.lit text, .snk-ch.start text { fill: var(--accent); }
+.snk-ch:focus-visible .snk-hit { fill: color-mix(in srgb, var(--accent) 16%, transparent); }
+.snk-ring { fill: none; stroke-width: calc(var(--s, 30) * 1.02px); stroke-linecap: round; stroke-linejoin: round; stroke-opacity: .9; }
+.snk-ring.on, .snk-ring.drawing { stroke: color-mix(in srgb, var(--accent) 30%, transparent); cursor: pointer; }
+.snk-ring.on { animation: snk-ring .25s ease-out; }
+.snk-ring.drawing { stroke: color-mix(in srgb, var(--accent) 22%, transparent); }
+.snk-ring.right { stroke: color-mix(in srgb, var(--right) 30%, transparent); }
+.snk-ring.wrong { stroke: color-mix(in srgb, var(--wrong) 26%, transparent); }
+.snk-ring.missed { stroke: color-mix(in srgb, var(--right) 30%, transparent); stroke-dasharray: 3 4; }
+@keyframes snk-ring { from { stroke-width: 6; stroke-opacity: .2; } }
+.pq-snake-preview { padding: 8px 10px; border-radius: 10px; background: var(--surface); font: 600 15px/1.5 var(--serif); letter-spacing: .12em; overflow-wrap: anywhere; color: var(--muted); }
+.pq-snake-hit { color: var(--accent); font-weight: 800; }
+@media (prefers-reduced-motion: reduce) { .snk-ring.on { animation: none; } }
 .pq-ws-cell { width: var(--cw-cell); height: var(--cw-cell); border: 1px solid var(--hair); background: var(--paper); font: 15px var(--sans); color: var(--ink); padding: 0; cursor: pointer; border-radius: 4px; }
 .pq-ws-cell.lit { background: #fbf4ee; border-color: var(--accent); }
 .pq-ws-cell.marked { background: #f3e6dc; border-color: var(--pen); color: var(--pen); font-family: var(--hand); font-size: 17px; }

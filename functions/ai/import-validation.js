@@ -40,7 +40,7 @@ export function checkImportElements(elements,training){
   if(e.kind==='pq-matching'&&(new Set(d.options).size!==d.options.length||d.statements.some(s=>s.answer>=d.options.length)||(d.names.length&&d.names.length!==d.options.length)))throw Error('Multiple-matching keys and names must match their options.');
   if(e.kind==='pq-speaking'&&d.images.some(s=>!validImage(s)||!s))throw Error('Speaking pictures need public HTTPS URLs; use an empty list for missing pictures.');
   if(e.kind==='pq-pairs'&&d.items.some(v=>!v.options.includes(v.say)||new Set(v.options).size!==v.options.length))throw Error('Minimal-pair targets must occur among distinct options.');
-  if(['pq-crossword','pq-wordsearch'].includes(e.kind)){
+  if(['pq-crossword','pq-wordsearch','pq-snake'].includes(e.kind)){
    const words=d.words.map(x=>x.word.toUpperCase().replace(/[^A-ZÀ-ÿ]/g,''));
    if(words.some(w=>w.length<2||w.length>16)||new Set(words).size!==words.length)throw Error('Puzzle answers need distinct words, 2–16 letters long.');
   }

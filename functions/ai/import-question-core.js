@@ -176,6 +176,69 @@ function highlightScript(text) {
   }
   return { toks, groups, turns };
 }
+// src/lib/snake.ts
+const cleanSnake = (w) => String(w ?? '').toUpperCase().replace(/[^A-ZÀ-ÖØ-Þ]/g, '');
+function seededSnake(seed) {
+    let h = 2166136261;
+    for (const ch of seed)
+        h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+    return () => {
+        h += 0x6d2b79f5;
+        let t = h;
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+}
+// Everyday words to hide the answers among when the teacher gives none.
+const SNAKE_DECOYS = ['MY', 'HELLO', 'ARE', 'THE', 'BOOK', 'NAME', 'FROM', 'AND', 'HER', 'YOU', 'RED', 'SUN', 'BIG', 'PEN', 'CUP', 'TOP', 'DOG', 'BUS', 'MILK', 'BLUE', 'DESK', 'TREE', 'FISH', 'LAMP'];
+const SNAKE_ODD = 'BCDFGJKLMPQVXZ';
+/** The letters of a word snake and where each word starts. Each word appears exactly once. */
+function layoutSnake(items, decoys, seed) {
+    const words = items.map((x) => ({ word: cleanSnake(x.word), clue: String(x.clue ?? '') })).filter((x) => x.word.length > 1);
+    const uniq = words.filter((w, i) => words.findIndex((x) => x.word === w.word) === i);
+    const own = String(decoys ?? '').split(/[\s,;/|]+/).map(clean).filter((w) => w.length > 1);
+    const safe = (d) => !uniq.some((w) => d.includes(w.word) || w.word.includes(d));
+    const pool = (own.length ? own : SNAKE_DECOYS).filter(safe);
+    for (let attempt = 0; attempt < 60; attempt++) {
+        const rand = seededSnake(seed + ':' + attempt);
+        const pick = (list) => list[Math.floor(rand() * list.length)];
+        const order = uniq.map((w) => ({ w, r: rand() })).sort((a, b) => a.r - b.r).map((x) => x.w);
+        // The other words in a shuffled order, so the same one does not keep coming back.
+        const deck = pool.map((w) => ({ w, r: rand() })).sort((x, y) => x.r - y.r).map((x) => x.w);
+        let used = -1;
+        let letters = '';
+        const placed = [];
+        // A filler piece: one of the other words, sometimes the start of a word to find (a near miss).
+        const filler = () => {
+            if (attempt > 40 || !pool.length)
+                return Array.from({ length: 1 + Math.floor(rand() * 3) }, () => pick(SNAKE_ODD.split(''))).join('');
+            const tease = rand() < 0.22 ? pick(uniq).word : '';
+            if (tease.length > 3)
+                return tease.slice(0, Math.max(2, tease.length - 1 - Math.floor(rand() * 2)));
+            used = (used + 1) % deck.length;
+            return deck[used];
+        };
+        letters += filler();
+        for (const w of order) {
+            placed.push({ start: letters.length, word: w.word, clue: w.clue });
+            letters += w.word;
+            letters += filler();
+            if (rand() < 0.35)
+                letters += filler();
+        }
+        // Every word exactly once, so a ring in the wrong place is never right by chance.
+        if (placed.every((p) => letters.indexOf(p.word) === p.start && letters.lastIndexOf(p.word) === p.start)) {
+            const back = items.map((x) => cleanSnake(x.word));
+            placed.sort((a, b) => back.indexOf(a.word) - back.indexOf(b.word));
+            return { letters, placed };
+        }
+    }
+    // Fall back to the words with single odd letters between them.
+    let letters = 'Q';
+    const placed = uniq.map((w) => { const p = { start: letters.length, word: w.word, clue: w.clue }; letters += w.word + 'Z'; return p; });
+    return { letters, placed };
+}
 function splitPack(t, d, id) {
   switch (t) {
     case "fix": {
@@ -247,6 +310,10 @@ function splitPack(t, d, id) {
       const { grid, size, placed } = layoutWordSearch(d.words ?? [], id);
       return { pub: { grid, size, clues: placed.map((p) => ({ clue: p.clue, len: p.word.length })) }, key: { placed: placed.map((p) => ({ row: p.row, col: p.col, dir: p.dir, word: p.word })) } };
     }
+    case "snake": {
+      const { letters, placed } = layoutSnake(d.words ?? [], d.decoys ?? "", id);
+      return { pub: { letters, count: placed.length, clues: placed.some((p) => p.clue.trim()) ? placed.map((p) => ({ clue: p.clue, len: p.word.length })) : [] }, key: { placed: placed.map((p) => ({ start: p.start, word: p.word, clue: p.clue })), decoys: d.decoys ?? "" } };
+    }
   }
 }
 function mergePack(t, p, k) {
@@ -295,6 +362,8 @@ function mergePack(t, p, k) {
       return { words: (p.clues ?? []).map((c, i) => ({ word: k.words?.[i] ?? "", clue: c.clue })), from: "" };
     case "wordsearch":
       return { words: (k.placed ?? []).map((pl, i) => ({ word: pl.word, clue: p.clues?.[i]?.clue ?? "" })), from: "" };
+    case "snake":
+      return { words: (k.placed ?? []).map((pl) => ({ word: String(pl.word ?? "").toLowerCase(), clue: pl.clue ?? "" })), decoys: k.decoys ?? "", from: "" };
   }
 }
 

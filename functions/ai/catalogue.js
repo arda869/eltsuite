@@ -197,6 +197,10 @@ export const taskCatalogue = [
     "description": "A grid of letters. Learners read each clue and drag across the word."
   },
   {
+    "key": "pq-snake",
+    "description": "A word snake: the words to find hidden in one long line of letters that winds across the page, among other words. Learners circle each word; one point per word. Clues are optional."
+  },
+  {
     "key": "drawcard",
     "description": "A pile of cards with your content on each. Learners draw one at random. Good for speaking prompts."
   },

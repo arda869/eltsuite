@@ -34,7 +34,7 @@ export function applyTaskTextEdits(task,result) {
  if(changedContent)for(const [id,node] of questions){
   if(!['gap','choice','mcq','match','dropgap','order','writing','pq'].includes(node.type))continue;
   // Puzzle geometry and its key are inseparable; do not rewrite those via text edits.
-  if(node.type==='pq'&&['crossword','wordsearch'].includes(node.attrs.kind)){
+  if(node.type==='pq'&&['crossword','wordsearch','snake'].includes(node.attrs.kind)){
    if(JSON.stringify(node)!==JSON.stringify(taskQuestions(task.content).get(id)))throw Error('Keep puzzle content intact; use its puzzle editor to rebuild it.');
    continue;
   }

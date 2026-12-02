@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { diffWords, highlightGroups, packAnswerText, scorePack, type PackKey, type PackKind, type Placed } from '../lib/pack';
 import { speak } from '../lib/media';
+import { snakeBody, snakePoints, snakeRing, SNAKE_W } from '../lib/snake';
 import { useImageSrc } from '../editor/PackNode';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -66,6 +67,8 @@ export function PackQuestion(p: Props) {
         return <Crossword {...p} />;
       case 'wordsearch':
         return <WordSearch {...p} />;
+      case 'snake':
+        return <Snake {...p} />;
     }
   })();
   return (
@@ -831,6 +834,87 @@ function WordSearch({ id, data, value, onChange, result, locked, num, hideAnswer
           Clear marks
         </button>
       )}
+    </div>
+  );
+}
+
+// Word snake: tap the first letter of a word, then the last (or drag along it), to draw a ring.
+// Tap a ring to take it away.
+function Snake({ id, data, value, onChange, result, locked, num, hideAnswers }: Props) {
+  const letters: string = data.letters ?? '';
+  const clues: { clue: string; len: number }[] = data.clues ?? [];
+  const count: number = data.count ?? clues.length;
+  const rings: string[] = Array.isArray(value) ? value.map(String) : [];
+  const { pts, h, step, rows } = snakePoints(letters.length);
+  const [start, setStart] = useState<number | null>(null);
+  const [hover, setHover] = useState<number | null>(null);
+  const tapped = useRef(false);
+  const done = !!result || !!locked;
+  const placed: { start: number; word: string }[] = result?.k.placed ?? [];
+  const right = new Set(placed.map((p) => `${p.start},${String(p.word).length}`));
+  const finish = (end: number) => {
+    if (start === null) return;
+    const a = Math.min(start, end);
+    const n = Math.abs(end - start) + 1;
+    setStart(null);
+    setHover(null);
+    tapped.current = false;
+    if (n < 2) return;
+    const key = `${a},${n}`;
+    onChange?.(rings.includes(key) ? rings.filter((r) => r !== key) : [...rings.filter((r) => { const [s2, n2] = r.split(',').map(Number); return s2 + n2 <= a || s2 >= a + n; }), key]);
+  };
+  const down = (i: number) => {
+    if (done) return;
+    if (start !== null && tapped.current) return finish(i);
+    setStart(i);
+    setHover(i);
+    tapped.current = false;
+  };
+  const up = (i: number) => {
+    if (start === null) return;
+    if (i === start) tapped.current = true;
+    else finish(i);
+  };
+  const drawing = start !== null && hover !== null ? { s: Math.min(start, hover), n: Math.abs(hover - start) + 1 } : null;
+  const ringOf = (s0: number, n: number, cls: string, key: string, remove?: () => void) =>
+    snakeRing(pts, s0, n, step).map((d, j) => <path key={key + j} d={d} className={'snk-ring ' + cls} onClick={remove} />);
+  const found = rings.filter((r) => right.has(r)).length;
+  return (
+    <div className="pq-snk" data-snake={id}>
+      <span className="pq-cw-head">
+        {num(id)}
+        <span className="hint">{result ? `${found} of ${count} found` : `${rings.length} circled · ${count} to find`}</span>
+      </span>
+      <svg className="snk" viewBox={`0 0 ${SNAKE_W} ${h}`} style={{ ['--s' as string]: step }} role="group" aria-label={`Word snake: ${letters}`} onPointerLeave={() => !tapped.current && start !== null && (setStart(null), setHover(null))}>
+        {snakeBody(pts, rows, step).map((d, j) => <path key={j} className="snk-body" d={d} />)}
+        {rings.map((r) => { const [s0, n] = r.split(',').map(Number); return ringOf(s0, n, result ? (right.has(r) || hideAnswers ? 'right' : 'wrong') : 'on', r, done ? undefined : () => onChange?.(rings.filter((x) => x !== r))); })}
+        {result && !hideAnswers && placed.filter((p) => !rings.includes(`${p.start},${String(p.word).length}`)).map((p) => ringOf(p.start, String(p.word).length, 'missed', 'm' + p.start))}
+        {drawing && ringOf(drawing.s, drawing.n, 'drawing', 'd')}
+        {pts[0] && <g className="snk-head" transform={`translate(${pts[0].x - step * 1.3} ${pts[0].y}) rotate(${pts[0].a})`} aria-hidden="true"><ellipse rx={step * 0.62} ry={step * 0.44} /><circle cx={-step * 0.1} cy={-step * 0.18} r={step * 0.08} className="snk-eye" /><path d={`M${-step * 0.62} 0 l${-step * 0.32} 0 m0 0 l${-step * 0.14} ${-step * 0.1} m${step * 0.14} ${step * 0.1} l${-step * 0.14} ${step * 0.1}`} className="snk-tongue" /></g>}
+        <g className="snk-l">
+          {letters.split('').map((ch, i) => {
+            const p = pts[i];
+            const lit = drawing && i >= drawing.s && i < drawing.s + drawing.n;
+            return (
+              <g key={i} className={'snk-ch' + (lit ? ' lit' : '') + (start === i ? ' start' : '')} transform={`translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) rotate(${p.a.toFixed(1)})`}
+                onPointerDown={(e) => { e.preventDefault(); (e.target as Element).releasePointerCapture?.(e.pointerId); down(i); }}
+                onPointerEnter={() => start !== null && setHover(i)}
+                onPointerUp={() => up(i)}
+                role="button" tabIndex={done ? -1 : 0} aria-label={`Letter ${i + 1}: ${ch}`}
+                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (start === null) { setStart(i); setHover(i); tapped.current = true; } else finish(i); } }}>
+                <circle r={step * 0.5} className="snk-hit" />
+                <text y={step * 0.27}>{ch}</text>
+              </g>
+            );
+          })}
+        </g>
+      </svg>
+      {clues.length > 0 && (
+        <ol className="pq-cw-list pq-snk-clues">
+          {clues.map((c, i) => <li key={i}>{c.clue || '…'} <span className="hint">({c.len})</span></li>)}
+        </ol>
+      )}
+      {!done && start !== null && <span className="hint" role="status">Now tap the last letter of the word.</span>}
     </div>
   );
 }
