@@ -5,7 +5,6 @@ const styles: { value: LessonStyle; label: string }[] = [
   { value: 'adult', label: 'Adult' },
   { value: 'exam', label: 'Exam Prep' },
   { value: 'young', label: 'Young learner' },
-  { value: 'teen', label: 'Teenagers' },
 ];
 
 function StylePreview({ style }: { style: LessonStyle }) {
@@ -27,12 +26,6 @@ function StylePreview({ style }: { style: LessonStyle }) {
       <span className="lesson-style-preview__young-head"><b>1</b> Look and choose</span>
       <span className="lesson-style-preview__pictures"><i>★</i><i>●</i><i>◆</i></span>
       <span className="lesson-style-preview__body">Which one is right?</span>
-    </>}
-    {style === 'teen' && <>
-      <span className="lesson-style-preview__heading">What would you do?</span>
-      <span className="lesson-style-preview__rule" />
-      <span className="lesson-style-preview__body">1&nbsp; Talk it through. Then choose.</span>
-      <span className="lesson-style-preview__choices"><i>A</i><i>B</i><i>C</i></span>
     </>}
   </span>;
 }
