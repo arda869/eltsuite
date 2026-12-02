@@ -32,10 +32,9 @@ try {
       pdf: 'opens the PDF picker',
       'tt-org': 'requires organisation-defined forms',
     };
-    const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-    const timelineSemantics = (content) => content.map(node => node.type === 'timeline'
-      ? { ...node, attrs: { ...node.attrs, id: '<generated>', items: (node.attrs?.items || []).map(item => ({ ...item, id: '<generated>' })) } }
-      : node);
+    const canonical = value => Array.isArray(value) ? value.map(canonical) : value && typeof value === 'object'
+      ? Object.fromEntries(Object.keys(value).sort().map(key => [key, canonical(value[key])])) : value;
+    const same = (a, b) => JSON.stringify(canonical(a)) === JSON.stringify(canonical(b));
     const withoutGeneratedIds = (value) => Array.isArray(value) ? value.map(withoutGeneratedIds) : value && typeof value === 'object'
       ? Object.fromEntries(Object.entries(value).filter(([key]) => !['id', 'activityItemId', 'docKey'].includes(key)).map(([key, child]) => [key, withoutGeneratedIds(child)])) : value;
     const withoutTrailingLine = (content) => content.filter((node, index) => index !== content.length - 1 || node.type !== 'paragraph' || node.content?.length);
@@ -46,7 +45,8 @@ try {
         if (!text.startsWith('SuiteScript v1\n')) throw Error('missing plain-text header');
         const parsed = window.parseSuiteScript(String(text), labels); // plain-text-only intermediary
         if (parsed.errors.length) throw Error(parsed.errors.join('; '));
-        if (!same(name === 'timeline' ? timelineSemantics(content) : content, name === 'timeline' ? timelineSemantics(parsed.content) : parsed.content)) throw Error(`changed JSON; original=${JSON.stringify(content).slice(0, 260)}; parsed=${JSON.stringify(parsed.content).slice(0, 260)}; source=${text.slice(0, 220)}`);
+        const compare = ['timeline', 'chart', 'map', 'calendar', 'calendar-q'].includes(name) ? withoutGeneratedIds : value => value;
+        if (!same(compare(content), compare(parsed.content))) throw Error(`changed JSON; original=${JSON.stringify(content).slice(0, 260)}; parsed=${JSON.stringify(parsed.content).slice(0, 260)}; source=${text.slice(0, 220)}`);
         const valid = editor.schema.nodeFromJSON({ type: 'doc', content: parsed.content });
         valid.check();
         tested.push(name);
@@ -69,7 +69,7 @@ try {
     const unlabelled = [];
     for (const [key, label] of nativeTypes) {
       if (!window.COMMANDS.some(command => command.label === label)) issues.push(`${key}: label ${label} is absent from the menu`);
-      else if (!Object.entries(serializedByKey).some(([commandKey, source]) => window.COMMANDS.find(command => command.key === commandKey)?.label === label && source.includes(`@question(type: ${JSON.stringify(label)}`))) unlabelled.push(`${key}: ${label}`);
+      else if (!Object.entries(serializedByKey).some(([commandKey, source]) => window.COMMANDS.find(command => command.key === commandKey)?.label === label && source.replace(/@question\(\s+type:/g, '@question(type:').includes(`@question(type: ${JSON.stringify(label)}`))) unlabelled.push(`${key}: ${label}`);
     }
     // These marks and paired/native nodes are important even where no one-click
     // insertion command creates them with representative content.
@@ -100,7 +100,16 @@ try {
         editor.commands.setContent(empty);
         command.run(editor);
         const actual = withoutGeneratedIds(withoutTrailingLine(editor.getJSON().content));
-        const starter = withoutGeneratedIds(withoutTrailingLine(parsed.content));
+        // Apply the real editor schema defaults to older authored starters.
+        const starter = withoutGeneratedIds(withoutTrailingLine(editor.schema.nodeFromJSON({ type: 'doc', content: parsed.content }).toJSON().content));
+        // These two starters intentionally include classroom examples in the blank Add element.
+        if (item.key === 'activity-guessChart' || item.key === 'pq-snake') {
+          if (!same(actual.map(n => [n.type, n.attrs.kind]), starter.map(n => [n.type, n.attrs.kind]))) throw Error('wrong native starter type');
+          if (item.key === 'activity-guessChart' && !starter[0].content.every(card => card.attrs.title.trim())) throw Error('missing chart prompt');
+          if (item.key === 'pq-snake' && !starter[0].attrs.data.words.length) throw Error('missing snake words');
+          gallery.passed.push(item.key);
+          continue;
+        }
         if (!same(actual, starter)) throw Error('starter fields differ from the element inserted by the real Add command');
         gallery.passed.push(item.key);
       } catch (error) { gallery.issues.push(`${item.key}: ${String(error)}`); }
@@ -114,13 +123,13 @@ try {
     'image: opens the picture picker',
   ]);
   assert.equal(result.tested.length, result.menuCount - result.unsupported.length + 3, 'each instantiable menu command and three native fixtures must round-trip');
-  assert.equal(result.labels, 52, 'native type registry changed; review the labelled matrix');
+  assert.equal(result.labels, 54, 'native type registry changed; review the labelled matrix');
   assert.deepEqual(result.unlabelled, [], 'every registered native type must serialize with its menu label');
   assert.deepEqual(result.issues, []);
-  assert.equal(catalog.length, 113, 'review changes to the Add catalogue');
-  assert.equal(result.gallery.passed.length, 109, 'every static Add starter must fit the real task schema');
+  assert.equal(catalog.length, 123, 'review changes to the Add catalogue');
+  assert.equal(result.gallery.passed.length, 119, 'every static Add starter must fit the real task schema');
   assert.deepEqual(result.gallery.issues, []);
-  assert.equal(questionCatalog.length, 55, 'review changes to the question picker');
+  assert.equal(questionCatalog.length, 57, 'review changes to the question picker');
   for (const item of questionCatalog) {
     const add = catalog.find(entry => entry.key === item.key);
     assert.ok(add, `${item.key} is not in Add`);

@@ -221,9 +221,9 @@ function figureCommand(node: JSONContent): string {
   const f = (node.attrs?.figure ?? {}) as Record<string, unknown>;
   const caption = String(node.attrs?.caption ?? '');
   if (node.type === 'chart') {
-    const series = Array.isArray(f.series) ? (f.series as Record<string, unknown>[]).map(item => `    { name: ${encoded(item.name ?? '')}, values: ${encoded(item.values ?? [])}${item.color ? `, color: ${encoded(item.color)}` : ''}${item.dashed ? ', dashed: true' : ''} }`) : [];
+    const series = Array.isArray(f.series) ? (f.series as Record<string, unknown>[]).map(item => `    { name: ${encoded(item.name ?? '')}, values: ${encoded(item.values ?? [])}${item.color ? `, color: ${encoded(item.color)}` : ''}${item.dashed !== undefined ? `, dashed: ${encoded(item.dashed)}` : ''} }`) : [];
     const fields = [`type: ${encoded(f.chart ?? 'bars')}`, `title: ${encoded(f.title ?? '')}`, `categories: ${encoded(f.categories ?? [])}`, `series: [\n${series.join(',\n')}\n  ]`,
-      ...CHART_OPTIONAL.filter(key => f[key] !== undefined && f[key] !== '').map(key => `${key}: ${encoded(f[key])}`), ...(caption ? [`caption: ${encoded(caption)}`] : [])];
+      ...CHART_OPTIONAL.filter(key => f[key] !== undefined).map(key => `${key}: ${encoded(f[key])}`), ...(caption ? [`caption: ${encoded(caption)}`] : [])];
     return `@chart(\n  ${fields.join(',\n  ')}\n)`;
   }
   const items = Array.isArray(f.items) ? (f.items as Record<string, unknown>[]).filter(item => !item.hidden).map(item => {
@@ -258,7 +258,7 @@ function chartNode(args: ReturnType<typeof parseArgs>): JSONContent {
     if (item.values.length !== categories.length) throw new Error(`Chart series ${index + 1} needs one value for each of the ${categories.length} categories.`);
     if (item.color !== undefined && !isColour(item.color)) throw new Error(`Chart series ${index + 1} color must be like "#3d6fb6".`);
     if (item.dashed !== undefined && typeof item.dashed !== 'boolean') throw new Error(`Chart series ${index + 1} dashed must be true or false.`);
-    return { name: item.name, values: item.values as number[], color: (item.color as string | undefined) ?? CHART_PALETTE_DEFAULT[index % CHART_PALETTE_DEFAULT.length], ...(item.dashed ? { dashed: true } : {}) };
+    return { name: item.name, values: item.values as number[], color: (item.color as string | undefined) ?? CHART_PALETTE_DEFAULT[index % CHART_PALETTE_DEFAULT.length], ...(item.dashed !== undefined ? { dashed: item.dashed } : {}) };
   });
   for (const key of ['min', 'max', 'step'] as const) if (n[key] !== undefined && !isNum(n[key])) throw new Error(`@chart ${key} must be a number.`);
   for (const key of ['horizontal', 'showValues'] as const) if (n[key] !== undefined && typeof n[key] !== 'boolean') throw new Error(`@chart ${key} must be true or false.`);
@@ -329,13 +329,14 @@ function calendarCommand(node: JSONContent): string {
     ...(a.view === 'week' ? [`days: ${a.days}`] : []), ...(a.view === 'day' && !a.start ? [`weekday: ${encoded(WEEKDAYS[(a.weekday || 0) % 7])}`] : []),
     ...(a.view !== 'month' ? [`from: ${encoded(`${String(a.from).padStart(2, '0')}:00`)}`, `to: ${encoded(`${String(a.to).padStart(2, '0')}:00`)}`, `step: ${a.step === 30 ? 30 : 60}`] : []),
     `mode: ${encoded(a.mode)}`, ...(a.shared ? ['shared: true'] : []), ...(a.review ? ['review: true'] : []),
+    ...(node.attrs?.spellingOverride ? ['spellingOverride: true'] : []), ...(node.attrs?.noCorrectAnswer ? ['noCorrectAnswer: true'] : []),
     `slots: [\n${a.slots.map(slot).join(',\n')}\n  ]`,
     ...(a.expect.length ? [`teacherOnly: { agreed: [\n${a.expect.map(ex => `    { at: [${ex.at.map(at => `{ day: ${encoded(dayName(a, at.day))}${a.view !== 'month' ? `, time: ${encoded(at.time)}` : ''} }`).join(', ')}]${ex.answers.some(v => v.trim()) ? `, answers: ${encoded(ex.answers.filter(v => v.trim()))}` : ''} }`).join(',\n')}\n  ] }`] : [])];
   return `@calendar(\n  ${fields.join(',\n  ')}\n)`;
 }
 function calendarNode(args: ReturnType<typeof parseArgs>): JSONContent {
   if (args.positional.length) throw new Error('@calendar uses named fields.');
-  const allowed = new Set(['title', 'view', 'start', 'days', 'weekday', 'from', 'to', 'step', 'mode', 'shared', 'review', 'slots', 'teacherOnly']);
+  const allowed = new Set(['title', 'view', 'start', 'days', 'weekday', 'from', 'to', 'step', 'mode', 'shared', 'review', 'spellingOverride', 'noCorrectAnswer', 'slots', 'teacherOnly']);
   const n = args.named;
   const unknown = Object.keys(n).find(key => !allowed.has(key));
   if (unknown) throw new Error(`@calendar has an unknown field: ${unknown}.`);
@@ -355,7 +356,7 @@ function calendarNode(args: ReturnType<typeof parseArgs>): JSONContent {
   if (weekday < 0) throw new Error('@calendar weekday must be a day name like "Tuesday".');
   const mode = n.mode ?? 'read';
   if (mode !== 'read' && mode !== 'slots' && mode !== 'create') throw new Error('@calendar mode must be "read", "slots" or "create".');
-  for (const key of ['shared', 'review'] as const) if (n[key] !== undefined && typeof n[key] !== 'boolean') throw new Error(`@calendar ${key} must be true or false.`);
+  for (const key of ['shared', 'review', 'spellingOverride', 'noCorrectAnswer'] as const) if (n[key] !== undefined && typeof n[key] !== 'boolean') throw new Error(`@calendar ${key} must be true or false.`);
   if (n.title !== undefined && typeof n.title !== 'string') throw new Error('@calendar title must be quoted text.');
   const base = calAttrs({ view, start, days, weekday, from, to, step, mode });
   const grid = calDays(base), times = calTimes(base);
@@ -408,7 +409,7 @@ function calendarNode(args: ReturnType<typeof parseArgs>): JSONContent {
     if (!Array.isArray(x.at) || !x.at.length) throw new Error(`${at} needs at: a list of one or more { day, time }.`);
     return { id: 'suiteScript', at: x.at.map((p, k) => { const v = p as Record<string, unknown>; return { day: dayIndex(v?.day, `${at}, choice ${k + 1}`), time: timeOf(v?.time, `${at}, choice ${k + 1}`) }; }), answers: words(x.answers, `${at} answers`) ?? [] };
   });
-  return { type: 'calendar', attrs: { ...base, id: 'suiteScript', title: (n.title as string | undefined) ?? '', shared: !!n.shared, review: !!n.review, slots, expect } };
+  return { type: 'calendar', attrs: { ...base, spellingOverride: !!n.spellingOverride, noCorrectAnswer: !!n.noCorrectAnswer, id: 'suiteScript', title: (n.title as string | undefined) ?? '', shared: !!n.shared, review: !!n.review, slots, expect } };
 }
 
 const TIMELINE_KINDS = new Set(['event', 'point', 'wave', 'period', 'repeat', 'arrow', 'question']);

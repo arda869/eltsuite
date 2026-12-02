@@ -32,7 +32,8 @@ test('whole class task stores answers and teacher notes privately while carrying
 test('selected learner A task patch keeps routing and identity; learner B is untouched', () => {
   const originalA = { title: 'A', family: 'pair', variant: 'A', audience: { mode: 'assigned' }, allowed: ['learner-a'], identity: { id: 'keep' } };
   const originalB = { title: 'B', family: 'pair', variant: 'B', content: { type: 'doc', content: [{ type: 'paragraph' }] } };
-  const patch = selectedSuiteScriptTaskPatch(originalA, { title: 'Revised A', content: { type: 'doc', content: [{ type: 'paragraph' }] }, identity: { id: 'other' }, family: 'wrong', variant: 'B' });
+  assert.throws(() => selectedSuiteScriptTaskPatch(originalA, { identity: { id: 'other' } }), /shared activity type/);
+  const patch = selectedSuiteScriptTaskPatch(originalA, { title: 'Revised A', content: { type: 'doc', content: [{ type: 'paragraph' }] }, identity: { id: 'keep' }, family: 'wrong', variant: 'B' });
   const revisedA = { ...originalA, ...patch };
   assert.equal(revisedA.title, 'Revised A');
   assert.equal(revisedA.family, 'pair');

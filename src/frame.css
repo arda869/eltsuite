@@ -6,6 +6,7 @@ html:has(body .shell, body .dp), html:has(body .shell, body .dp) body { height: 
   box-sizing: border-box; height: calc(100dvh - var(--proxy-h, 0px) - var(--suite-dock-space, 0px)); min-height: 0 !important;
   overflow-x: clip; overflow-y: auto; overscroll-behavior: contain; padding-top: 0;
 }
+.shell:not(.wide) > .class-hero, .shell:not(.wide) > .tabs { flex-shrink: 0; }
 .shell:not(.wide) > .topbar { top: 0; margin-top: 0; }
 .dp:not(.k-design, .k-slide, .k-flash) {
   box-sizing: border-box; height: calc(100dvh - var(--proxy-h, 0px) - var(--suite-dock-space, 0px)); min-height: 0 !important;
