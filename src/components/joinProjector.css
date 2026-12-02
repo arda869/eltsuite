@@ -67,3 +67,5 @@ button.lg-cell:focus-visible { outline: 2px solid var(--accent); outline-offset:
 .lp-response-nav { display: inline-flex; gap: 4px; margin-left: auto; }
 .lp-none { margin: 0; }
 html:root .live-popout-head .win-acts { flex-direction: row; gap: 6px; } html:root .live-popout-head .win-icon { display: grid; }
+
+.live-panel > .lgrid { flex-shrink: 0; }

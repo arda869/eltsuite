@@ -1,3 +1,4 @@
+import { deleteHubResource, liveAnswerMemory } from './wishes-live.mjs';
 async function openPlanning(p){const details=p.locator('.lesson-support-tools');if(await details.getAttribute('open')===null)await details.locator(':scope > summary').click();}
 async function blankTask(p){const gap=p.locator('.task-insert').last();await gap.locator('summary').click();await gap.getByRole('button',{name:'New task',exact:true}).click();}
 import {documentChrome,highlightJourney} from './tuesday-latest.mjs';
@@ -151,6 +152,12 @@ async function openAssistant(p, section = 'help') {
 // ------------------------------------------------------------------ the journeys
 const A11Y_FOUND = [];
 const J = {
+  'Wishes: deleting a Hub resource preserves its editions and other number claims': async b => {
+    const s = await session(b, {owner:true}); await deleteHubResource(s.p); return s;
+  },
+  'Wishes: live answers keep the teacher’s place across docking': async b => {
+    const s = await session(b); await liveAnswerMemory(s, BASE); return s;
+  },
   'Monday navigation: sidebar hover stays stable and app search works': async b=>{
     const s=await session(b,{owner:true});
     await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);

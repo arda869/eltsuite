@@ -107,25 +107,30 @@ export function LivePanel({ classId, taskId, content, answerKey, presence, revea
   const room = place.room, setRoom = (value: string) => setPlace({ room: value });
   const [detail, setDetail] = useState<Learner | null>(null);
   const panel = useRef<HTMLElement>(null);
-  // Back to the same spot in the list after docking or popping out.
-  useLayoutEffect(() => { const saved = PLACES.get(placeKey)?.scroll ?? 0; if (panel.current && saved) panel.current.scrollTop = saved; }, [placeKey]);
+  const restoredPlace = useRef('');
   const [allRoster, setRoster] = useState<Learner[]>([]);
   const roomNow = rooms?.find((r) => r.id === room);
   const roster = allRoster.filter((l) => (!only || only.includes(l.id)) && (!roomNow || roomNow.members.includes(l.id)));
-  const [allAnswers, setAnswers] = useState<AnswerDoc[]>([]);
+  const [allAnswers, setAnswers] = useState<AnswerDoc[] | null>(null);
+  useLayoutEffect(() => {
+    if (!panel.current || !allRoster.length || allAnswers === null || restoredPlace.current === placeKey) return;
+    // The grid needs both snapshots before its scrollable height is known.
+    restoredPlace.current = placeKey;
+    panel.current.scrollTop = PLACES.get(placeKey)?.scroll ?? 0;
+  }, [placeKey, allRoster, allAnswers]);
   const focus = place.focus, setFocus = (value: string | null) => setPlace({ focus: value });
   const avatars = useClassAvatars();
 
   useEffect(() => onSnapshot(learnersCol(classId), (s) => setRoster(s.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Learner, 'id'>) })).sort((a, b) => a.displayName.localeCompare(b.displayName))), () => {}), [classId]);
   useEffect(() => {
-    setAnswers([]);
+    setAnswers(null);
     setPlaceState(PLACES.get(placeKey) ?? blankPlace());
     setDetail(null);
     return onSnapshot(query(collection(db, 'classes', classId, 'answers'), where('taskId', '==', taskId)), (s) => setAnswers(s.docs.map((d) => d.data() as AnswerDoc)), () => {});
   }, [classId, taskId]);
 
   const ids = new Set(roster.map((l) => l.id));
-  const answers = allAnswers.filter((a) => ids.has(a.learnerId));
+  const answers = (allAnswers ?? []).filter((a) => ids.has(a.learnerId));
   const qs = useMemo(() => questionIds(content), [content]);
   const nodes = useMemo(() => nodesById(content), [content]);
   const byLearner = useMemo(() => Object.fromEntries(answers.map((a) => [a.learnerId, a])), [answers]);
