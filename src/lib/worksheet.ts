@@ -5,6 +5,7 @@ import { studioDefinition } from '../coach/studioForms';
 import { credit } from './brand';
 import type { TlAttrs } from '../editor/Timeline';
 import { cueAttrs, cueCardText } from './cueCards';
+import { panelsAttrs } from './picturePanels';
 import type { Figure } from '../design/figures';
 import { calAttrs, calDays, calendarKeyText, scoreCalendar, type CalSlot } from './calendar';
 import { listLabel } from './listLabel';
@@ -72,6 +73,7 @@ export type Block =
   | { kind: 'calendar'; attrs: Record<string, unknown>; n?: number }
   | { kind: 'snake'; letters: string }
   | { kind: 'cue'; attrs: Record<string, unknown> }
+  | { kind: 'panels'; look: 'panels' | 'bubbles'; cols: number; panels: { badge: string; bubble: string; reply: boolean; blocks: Block[] }[] }
   | { kind: 'diagram'; dkind: string; title: string; labels: string[]; cells: { label: string; blocks: Block[] }[] }
   | { kind: 'media'; id: string; title: string; video: boolean; mode: string; game?: boolean }
   | { kind: 'subtask'; letter: string; text: string; blocks: Block[] };
@@ -573,6 +575,20 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
         }
         return;
       }
+      case 'picturePanels': {
+        // Each panel's picture and words, with its badge, bubble and “You” line.
+        const pa = panelsAttrs(a);
+        const prev = cur;
+        const panels = (node.content ?? []).map((panel) => {
+          const inner: Block[] = [];
+          cur = inner;
+          panel.content?.forEach((c) => walk(c));
+          return { badge: String(panel.attrs?.badge ?? ''), bubble: String(panel.attrs?.bubble ?? ''), reply: !!panel.attrs?.reply, blocks: inner };
+        });
+        cur = prev;
+        cur.push({ kind: 'panels', look: pa.look, cols: pa.cols, panels });
+        return;
+      }
       case 'textBox':
       case 'reveal':
       case 'revealBox': {
@@ -749,7 +765,7 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
   if (answers.length === 1 && answers[0].label === undefined && n === answers[0].n) {
     const only = answers[0];
     const all: Block[] = [];
-    const gather = (bs: Block[]) => bs.forEach((b) => (all.push(b), (b.kind === 'callout' || b.kind === 'subtask') && gather(b.blocks)));
+    const gather = (bs: Block[]) => bs.forEach((b) => (all.push(b), (b.kind === 'callout' || b.kind === 'subtask') && gather(b.blocks), b.kind === 'panels' && b.panels.forEach((p) => gather(p.blocks))));
     gather(blocks);
     const example = all.some((b) => b.kind === 'p' && b.runs.some((r) => r.num === 0));
     const holders = all.filter((b): b is Extract<Block, { kind: 'p' }> => b.kind === 'p' && b.runs.some((r) => r.num === only.n));
@@ -1005,6 +1021,7 @@ export async function lessonDocx(title: string, items: WsItem[], opts: Options):
         out.push(new Paragraph({ keepNext: true, keepLines: true, spacing: { before: 120, after: 60 }, children: [new TextRun({ text: b.letter + '  ', bold: true, font: SANS, color: ACC_INK }), new TextRun({ text: b.text, font: SERIF })] }));
         out.push(...toParas(b.blocks, kn));
       }
+      else if (b.kind === 'panels') b.panels.forEach((p) => { if (p.badge || p.bubble || p.reply) out.push(new Paragraph({ keepNext: true, keepLines: true, children: [...(p.badge ? [label(p.badge + '   ')] : []), ...(p.bubble ? [new TextRun({ text: `“${p.bubble}”`, font: SERIF, bold: true })] : []), ...(p.reply ? [label('   YOU')] : [])] })); out.push(...(toParas(p.blocks, kn).filter((x) => x instanceof Paragraph) as Paragraph[])); });
       else if (b.kind === 'callout') out.push(shaded(ACC_TINT, [...(b.label ? [new Paragraph({ keepNext: kn, keepLines: true, children: [label((b.symbol ? b.symbol + '  ' : '') + b.label)], spacing: { after: 80 } })] : []), ...(toParas(b.blocks, kn).filter((x) => x instanceof Paragraph) as Paragraph[])]), new Paragraph({ keepNext: kn, keepLines: true, text: '' }));
       else if (b.kind === 'lines') {
         if (b.prompt) out.push(new Paragraph({ keepNext: kn, keepLines: true, children: [new TextRun({ text: b.prompt, font: SANS, size: S(16), color: '8A847D' })] }));
@@ -1150,6 +1167,7 @@ export function collectMedia(items: WsItem[]): { id: string; mode: string; taskI
     bs.forEach((b) => {
       if (b.kind === 'media' && (!out.has(b.id)||rank(b.mode)<rank(out.get(b.id)!.mode))) out.set(b.id, {mode:b.mode,taskId});
       if (b.kind === 'callout' || b.kind === 'subtask') walk(b.blocks,taskId);
+      if (b.kind === 'panels') b.panels.forEach((p) => walk(p.blocks, taskId));
       if (b.kind === 'diagram') b.cells.forEach(cell => walk(cell.blocks,taskId));
     });
   items.forEach(it => {
@@ -1178,6 +1196,7 @@ export function collectPictures(items: WsItem[]): { key: string; src: string; cr
       if (b.kind === 'table') b.cells?.forEach(row => row.forEach(pictures));
       if (b.kind === 'diagram') b.cells.forEach(cell => blocks(cell.blocks));
       if (b.kind === 'callout' || b.kind === 'subtask') blocks(b.blocks);
+      if (b.kind === 'panels') b.panels.forEach((p) => blocks(p.blocks));
     });
   items.forEach((it) => {
     if (it.kind !== 'task') return;

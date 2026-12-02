@@ -405,6 +405,14 @@ export const taskCatalogue = [
     "description": "Speaking prompts that look like real cards: a label (Card A), a topic, the prompt, points to talk about, a last line (and explain…) and a small note such as thinking time. Lay them all out or deal them as a deck; print in place or as cut-out cards."
   },
   {
+    "key": "panels",
+    "description": "Pictures in a row, each with a clock-style time badge and what is said under it. Put gaps or choices in the words (What time is it? It’s …). One to four across."
+  },
+  {
+    "key": "panels-bubbles",
+    "description": "Pictures with a speech bubble each (Good morning!) and a You line under them for the learner’s reply, often a gap."
+  },
+  {
     "key": "timeline",
     "description": "A timeline for teaching tenses: NOW, single events, actions in progress, periods, repeated actions, arrows and “not sure”, each with a label. Start from a ready-made tense and change it."
   },

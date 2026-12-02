@@ -2,6 +2,8 @@ import { splitKey } from './import-question-core.js';
 import { IMPORT_TYPE_BY_KIND } from './import-types.js';
 const textNodes=text=>String(text||'').split('\n').flatMap((line,i)=>[...(i?[{type:'hardBreak'}]:[]),...(line?[{type:'text',text:line}]:[])]);
 const p=text=>({type:'paragraph',content:textNodes(text)});
+// A line with [[answer]] or [[answer/other answer]] gaps in it.
+const answerLine=(text,id)=>{const content=[];let k=0;String(text||'').split(/(\[\[[^\]]+\]\])/).forEach(part=>{const m=/^\[\[([^\]]+)\]\]$/.exec(part);if(m)content.push({type:'gap',attrs:{id:`${id}_g${k++}`,answers:m[1].split('/').map(x=>x.trim()).filter(Boolean),caseSensitive:false}});else if(part)content.push({type:'text',text:part});});return {type:'paragraph',content};};
 const paragraphs=text=>String(text||'').split(/\n\s*\n/).filter(Boolean).map(p);
 const communicativePicture=(src,alt)=>src?{src,alt:alt||'Activity picture'}:undefined;
 function communicativeCard(card,id,kind,index){
@@ -133,6 +135,7 @@ export function nativeImportedElements(elements=[],prefix='import',{addBank=true
    const slots=d.slots.map((x,k)=>({id:`${id}_c${k}`,day:x.day,time:d.view==='month'?'':(/^\d{2}:\d{2}$/.test(x.time)?x.time:`${pad(d.from)}:00`),text:x.blank?'':x.text,...(x.blank?{blank:true,answers:x.answers.filter(a=>a.trim())}:{})}));
    nodes=[...paragraphs(e.prompt),{type:'calendar',attrs:{id:id+'_cal',title:d.title,view:d.view,start:'',days:d.days,weekday:0,from:d.from,to:Math.max(d.to,d.from+1),step,mode:slots.some(x=>x.blank)?'slots':'read',shared:false,review:false,slots,expect:[]}}];
   }
+  else if(e.kind==='panels')nodes=[...paragraphs(e.prompt),{type:'picturePanels',attrs:{id:id+'_pp',look:d.look,cols:d.cols||Math.min(4,d.panels.length)},content:d.panels.map((x,k)=>({type:'picturePanel',attrs:{badge:x.badge||'',bubble:x.bubble||'',reply:!!x.reply},content:[...(x.alt?[{type:'paragraph',content:[{type:'text',text:'Picture: '+x.alt}]}]:[]),...(x.lines??[]).map((l,j)=>answerLine(l,`${id}_p${k}_${j}`)),...(!x.alt&&!(x.lines??[]).length?[p('')]:[])]}))}];
   else if(e.kind==='cuecards')nodes=[...paragraphs(e.prompt),{type:'cueCards',attrs:{id:id+'_cue',layout:'cards',print:'inline',cards:d.cards.map((c,k)=>({id:`${id}_k${k}`,kicker:c.kicker||'',title:c.title||'',text:c.text,points:(c.points??[]).filter(p=>p.trim()),close:c.close||'',note:c.note||''}))}}];
   else if(e.kind==='linkcard')nodes=[...paragraphs(e.prompt),{type:'linkCard',attrs:{url:d.url,title:d.title,note:d.note}}];
   else if(e.kind==='investigation')nodes=[...paragraphs(e.prompt),{type:'investigation',attrs:{id,family:d.family,embedId:'',schemaVersion:1}}];

@@ -17,6 +17,7 @@ import type { PageSize } from '../pdf/pdfData';
 import { createPortal } from 'react-dom';
 import { TimelineFigure, type TlAttrs } from '../editor/Timeline';
 import { CueCardsView } from '../editor/CueCards';
+import { PanelFrame, PanelsGrid } from '../editor/PicturePanels';
 import { FigureBlock } from '../editor/FigureNodes';
 import { CalendarQuestion } from '../editor/CalendarNode';
 import { DiagramFrame, cellStyle, type DgAttrs, type DgKind } from '../editor/Diagram';
@@ -1302,6 +1303,18 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
         return null; // storyboards were removed
       case 'timeline':
         return <TimelineFigure key={key} a={node.attrs as TlAttrs} />;
+      case 'picturePanels':
+        return (
+          <div key={key} data-bk={key}>
+            <PanelsGrid attrs={node.attrs ?? {}}>
+              {(node.content ?? []).map((p, i) => (
+                <PanelFrame key={i} badge={String(p.attrs?.badge ?? '')} bubble={String(p.attrs?.bubble ?? '')} reply={!!p.attrs?.reply}>
+                  {(p.content ?? []).map((k, j) => render(k, `${key}-${i}-${j}`))}
+                </PanelFrame>
+              ))}
+            </PanelsGrid>
+          </div>
+        );
       case 'cueCards':
         return <CueCardsView key={key} attrs={node.attrs ?? {}} />;
       case 'calendar': {

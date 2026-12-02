@@ -37,6 +37,7 @@ import { TimelineNode } from '../editor/Timeline';
 import { ChartNode, MapNode } from '../editor/FigureNodes';
 import { CalendarNode } from '../editor/CalendarNode';
 import { CueCardsNode } from '../editor/CueCards';
+import { PicturePanelNode, PicturePanelsNode } from '../editor/PicturePanels';
 import { DiagramCell, DiagramNode, DG_KINDS } from '../editor/Diagram';
 import { DictCut } from '../editor/DictCut';
 import { TTNode } from '../training/Training';
@@ -112,6 +113,8 @@ export const DOC_NODES = [
   MapNode,
   withPaperFace(CalendarNode),
   CueCardsNode,
+  PicturePanelsNode,
+  PicturePanelNode,
   DiagramNode,
   DiagramCell,
   DictCut,
@@ -217,6 +220,8 @@ const DOC_ALL: (Cmd | null)[] = [
   from('dialogue', 'Language'),
   from('timeline', 'Language'),
   from('cuecards', 'Language'),
+  from('panels', 'Language'),
+  from('panels-bubbles', 'Language'),
   from('chart', 'Media'),
   from('map', 'Media'),
   from('calendar', 'Media'),
@@ -247,7 +252,7 @@ export function docSections():DocSection[]{return cachedSections??=[
   { title: 'Basic', blurb: 'Headings, lists, checklists, tables and boxes.', keys: ['h1', 'h2', 'h3', 'text', 'list', 'numbered', 'checklist', 'table', 'quote', 'divider', 'info', 'textbox', 'reveal'] },
   { title: 'Pictures and media', blurb: 'Pictures from your device, videos, web pages, charts, maps and calendars.', keys: ['image', 'inline-video', 'linkcard', 'chart', 'map', 'calendar'] },
   { title: 'Academic writing', blurb: 'Citations from your Reading Journal and a reference list in the document’s style.', keys: ['cite', 'reflist'] },
-  { title: 'Language', blurb: 'Pronunciation, dictionary entries, dialogues and timelines.', keys: ['stress', 'ipa', 'subst', 'phonchart', 'phoncard', 'phonhow', 'dictcut', 'dialogue', 'timeline', 'cuecards'] },
+  { title: 'Language', blurb: 'Pronunciation, dictionary entries, dialogues and timelines.', keys: ['stress', 'ipa', 'subst', 'phonchart', 'phoncard', 'phonhow', 'dictcut', 'dialogue', 'timeline', 'cuecards', 'panels', 'panels-bubbles'] },
   { title: 'Diagrams', blurb: 'What you draw on the board: mind maps, Venn diagrams, clines, flow charts and more. Any box can hold a question.', keys: DG_KINDS.map((k) => 'dg-' + k) },
   { title: 'Questions', blurb: 'Gaps, choices, matching, word order and every other question a lesson can hold.', keys: COMMANDS.filter((c) => c.group === 'Questions' && !['collab', 'upload', 'board', 'postits', 'bankpick'].includes(c.key)).map((c) => c.key) },
   { title: 'Teacher training', blurb: 'Language analysis, lesson plans and loop input.', keys: ['tt-analysis', 'tt-plan', 'tt-loop', 'tt-org'] },
