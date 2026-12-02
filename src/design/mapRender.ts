@@ -330,7 +330,15 @@ export function drawPlan(g: G, f: MapFigure, box = MAP_BOX, background?: CanvasI
     if (item.kind === 'tree') tree(g, x, y, Math.max(34, Math.min(90, size)), ink, item.style === 'conifer');
     else if (item.kind === 'icon') {
       const color = item.iconColor && /^#[\da-f]{6}$/i.test(item.iconColor) ? item.iconColor : ink;
-      if (item.iconStyle === 'shaded') { g.beginPath(); g.arc(x, y, size * .55, 0, 7); g.fillStyle = '#f0efed'; g.fill(); g.strokeStyle = ink; g.lineWidth = 1.4; g.stroke(); glyph(g, item.icon || 'information', x - size * .4, y - size * .4, size * .8, color); }
+      if (item.iconStyle === 'shaded') {
+        g.beginPath(); g.arc(x, y, size * .55, 0, Math.PI * 2);
+        g.fillStyle = item.iconColor ? '#ffffff' : '#f0efed'; g.fill();
+        if (item.iconColor) {
+          g.save(); g.globalAlpha *= .22; g.fillStyle = color; g.fill(); g.restore();
+        }
+        g.strokeStyle = ink; g.lineWidth = 1.4; g.stroke();
+        glyph(g, item.icon || 'information', x - size * .4, y - size * .4, size * .8, color);
+      }
       else if (item.iconStyle === 'plain') glyph(g, item.icon || 'information', x - size * .46, y - size * .46, size * .92, color);
       else { g.fillStyle = '#fff'; g.strokeStyle = ink; g.lineWidth = 1.4; g.fillRect(x - size * .5, y - size * .5, size, size); g.strokeRect(x - size * .5, y - size * .5, size, size); glyph(g, item.icon || 'information', x - size * .38, y - size * .38, size * .76, color); }
     }
