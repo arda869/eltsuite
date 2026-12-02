@@ -107,6 +107,16 @@ test('server coin and legacy die produce exactly the moves in the rules',()=>{
   }
 });
 
+test('consecutive identical rolls get distinct animation keys even when both tokens land back at the start', () => {
+  const c = config('board', {});
+  c.items[1] = {...c.items[1], special:'back', move:1};
+  const first = transition(c, start(c), {type:'roll',die:1}, teacher, 2);
+  const second = transition(c, first, {type:'roll',die:1}, teacher, 3);
+  assert.equal(second.die, first.die);
+  assert.deepEqual(second.positions, first.positions);
+  assert.ok(second.lastRollSeq > first.lastRollSeq);
+});
+
 test('Guess my answers shows the assigned chart and incoming guesses after swapping',()=>{
   const c=config('guessChart',{});let s=start(c);
   assert.equal(s.round,0);

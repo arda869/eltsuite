@@ -7,6 +7,7 @@ export type ActivityState = {
   positions: Record<string, number>; skip: Record<string, boolean>; scores: Record<string, number>; die: number | null;
   // Board with a coin: the last flip. `die` then holds the squares it moved (1 or 2).
   coin?: 'heads' | 'tails' | null;
+  lastRollSeq?: number;
   order: string[]; agreed: string[]; submitted: boolean; checked: boolean; correct: boolean | null;
   cards: Record<string, string[]>; marked: Record<string, string[]>; called: string[]; currentCall: string | null;
   claims: Record<string, { valid: boolean; lines: number; uncalled: string[] }>;
@@ -145,6 +146,7 @@ export function transition(c: ActivityConfig, state: ActivityState, a: ActivityA
       const who = currentPerson(s)!.id;
       const pos = Math.min(c.items.length - 1, (s.positions[who] ?? 0) + steps);
       const item = c.items[pos]; s.positions[who] = pos; s.die = steps;
+      s.lastRollSeq = state.seq + 1;
       if (boardStyleOf(c.settings.boardStyle) === 'ladders') { const jump = boardJumps(c.items.length)[pos]; if (jump !== undefined) s.positions[who] = jump; }
       if (item.special === 'back') s.positions[who] = Math.max(0, pos - Math.max(1, item.move ?? 2));
       if (item.special === 'miss') s.skip[who] = true;

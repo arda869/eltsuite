@@ -965,6 +965,7 @@ function transition(c, state, a, actor, now, random = Math.random) {
       const item = c.items[pos];
       s.positions[who] = pos;
       s.die = steps;
+      s.lastRollSeq = state.seq + 1;
       if (boardStyleOf(c.settings.boardStyle) === "ladders") {
         const jump = boardJumps(c.items.length)[pos];
         if (jump !== void 0) s.positions[who] = jump;

@@ -145,7 +145,7 @@ export function ActivityStage({ config: c, state: s, selfId, teacher = false, se
     return ()=>window.clearInterval(tick);
   }, [c.kind,s.positions,s.phase]);
   // Each roll or flip tumbles, even when it lands on the same face as the last one.
-  const rollKey = s.die === null ? '' : `${s.die}:${s.coin ?? ''}:${JSON.stringify(s.positions)}`;
+  const rollKey = s.die === null ? '' : String(s.lastRollSeq ?? `${s.die}:${s.coin ?? ''}:${JSON.stringify(s.positions)}`);
   useEffect(()=>{
     if(c.kind!=='board'||!rollKey||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
     setRolling(true);const spin=window.setInterval(()=>setTumble(t=>boardMoverOf(c.settings.mover)==='coin'?t+1:1+Math.floor(Math.random()*6)),85);const timer=window.setTimeout(()=>{window.clearInterval(spin);setRolling(false);},900);return ()=>{window.clearInterval(spin);window.clearTimeout(timer);};

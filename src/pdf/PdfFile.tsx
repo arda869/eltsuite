@@ -517,6 +517,7 @@ function Inner({ d, canEdit, canComment, me, session }: { d: SharedDoc; canEdit:
         )}
         <div className={'pdff-page' + (showKey && teacher ? '' : ' no-key')} style={{ ['--pdf-zoom' as string]: zoom }}>
           <EditorClassContext.Provider value={{ classId: 'doc:' + d.id, classmates: [] }}>
+            {!pages.length && !missing && <div className="pdff-skel-pages" aria-hidden="true"><span className="sk-page" /></div>}
             <EditorContent editor={editor} />
             {pages.length > 0 && <RegionPicker pages={pages} active={picking} onPick={(r) => { setPicking(false); setRegion(r); }} />}
             {pages.length > 0 && <PdfCommentPins fileId={d.id} pages={pages} me={me} canWrite={canComment} canResolve={canEdit} owner={d.owner === me.uid} placing={placingComment} onPlaced={() => setPlacingComment(false)} showDone={false} />}
