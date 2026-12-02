@@ -269,6 +269,11 @@ table.pa-fsw td {height:var(--pa-row-height,15.5mm);}
 /* Free boards on paper: a race track, a ring of bubbles, or squares round the edge (print.ts). */
 .pa-free { position: relative; width: 100%; aspect-ratio: 1000 / 680; max-height: 174mm; margin: 0 auto; border: 1.2pt solid #262420; border-radius: 3mm; background: #fff; overflow: hidden; }
 .pa-free-under { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* In colour the track and ring take the class colour; in black and white they are outlines (MONO_CSS). */
+.pa-lane { fill: color-mix(in srgb, var(--accent) 22%, #fff); stroke: #262420; stroke-width: 2; }
+.pa-infield { fill: #fff; stroke: #262420; stroke-width: 2; }
+.pa-ring { fill: none; stroke: color-mix(in srgb, var(--accent) 60%, #a9a49d); stroke-width: 6; stroke-dasharray: 2 16; stroke-linecap: round; }
+.pa-free-border { background: color-mix(in srgb, var(--accent) 12%, #fff); }
 .pa-free-sq { position: absolute; box-sizing: border-box; aspect-ratio: auto !important; min-height: 0; padding: 0; border: .8pt solid #262420; border-radius: 1.6mm; background: #fff; font-size: var(--pa-board-font, 8.6pt); }
 .pa-free-sq.round { border-radius: 50%; }
 .pa-free-sq .pa-up { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .6mm; width: 100%; height: 100%; padding: 1.2mm; box-sizing: border-box; text-align: center; overflow: hidden; }
@@ -276,7 +281,7 @@ table.pa-fsw td {height:var(--pa-row-height,15.5mm);}
 .pa-free-sq .n { font: 800 6.5pt Karla, sans-serif; color: var(--accent); }
 .pa-free-sq.start, .pa-free-sq.finish { background: #262420; color: #fff; }
 .pa-free-centre { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); max-width: 46%; text-align: center; font: 700 20pt/1.1 Fraunces, serif; color: #262420; }
-.pa-free-centre.bubble { position: relative; padding: 3mm 6mm; border: 1.4pt solid #262420; border-radius: 4mm; background: #fff; overflow: visible; }
+.pa-free-centre.bubble { padding: 3mm 6mm; border: 1.4pt solid #262420; border-radius: 4mm; background: #fff; overflow: visible; }
 .pa-free-centre.bubble::before, .pa-free-centre.bubble::after { content: ''; position: absolute; left: 24%; top: 100%; border-style: solid; border-color: transparent; }
 .pa-free-centre.bubble::before { border-width: 5mm 4.4mm 0 0; border-top-color: #262420; }
 .pa-free-centre.bubble::after { margin: -.6mm 0 0 .9mm; border-width: 3.4mm 3mm 0 0; border-top-color: #fff; }
@@ -291,4 +296,6 @@ table.pa-fsw td {height:var(--pa-row-height,15.5mm);}
 .pa-chart-burst { fill: #fff; stroke: #262420; stroke-width: 2.5; }
 .pa-chart-q { text-anchor: middle; font: 700 26px Karla, sans-serif; fill: #262420; }
 .pa-chart-shapes > * { fill: #fff; stroke: #262420; stroke-width: 2.5; }
+.pa-chart-burst { fill: color-mix(in srgb, var(--accent) 12%, #fff); }
+.pa-chart-rays line { stroke: color-mix(in srgb, var(--accent) 30%, #d6d3cd); }
 .pa-chart-n { text-anchor: middle; font: 800 20px Karla, sans-serif; fill: var(--accent); }

@@ -516,6 +516,7 @@ ${themeWorksheetCss(opts.lessonStyle)}
 ${numberingCss(opts.lessonStyle)}
 ${activityPrintCss}
 ${opts.mono ? MONO_CSS : ''}
+${opts.mono && opts.lessonStyle === 'young' ? YOUNG_MONO_CSS : ''}
 `;
 }
 
@@ -549,6 +550,30 @@ img.bw-version { filter: grayscale(1); }
 .pa-board-art .sn-tongue { stroke: #1d1b18 !important; }
 .pa-board-spiral .pa-sq { background: transparent !important; border: 0 !important; }
 :is(.pill, .wb-pill, .chip, .kw) { background: #fff !important; border: .8pt solid #1d1b18 !important; color: #1d1b18 !important; }
+/* Newer elements in black and white: fills white, shapes outlined, the accent as ink. */
+.pa-lane, .pa-free-border, .pa-chart-burst { fill: #fff !important; background: #fff !important; }
+.pa-ring, .pa-chart-rays line { stroke: #1d1b18 !important; }
+.pa-free-sq.start, .pa-free-sq.finish { background: #fff !important; color: #1d1b18 !important; border-width: 1.6pt !important; }
+.ws-snk path:not(.snk-ring) { stroke: #fff !important; }
+.ws-snk .snk-ring { stroke: #1d1b18 !important; stroke-opacity: 1 !important; fill: none; stroke-width: 1.4px !important; }
+.ppw-badge { background: #fff !important; color: #1d1b18 !important; border: .9pt solid #1d1b18; }
+.cuew-card ul li::marker { color: #1d1b18; }
+.dgw-down { fill: #1d1b18 !important; }
+.section h2:has(+ *), .section h2 { color: #1d1b18 !important; }
+.section h2::before { background: #fff !important; border: 1.2pt solid #1d1b18; }
+.ex-n { box-shadow: none !important; }
+.tbox.s-speech .speaker, .callout .c-label, .tbox.s-info .tbox-title { background: #fff !important; color: #1d1b18 !important; border: .9pt solid #1d1b18; }
+.wordbox span::before { background: #fff !important; border-right: .9pt solid #1d1b18; }
+.unit table th, .unit table tr:first-child > td { background: #fff !important; }
+`;
+
+// Young learner pages in black and white: the solid number circles and badges become outlined.
+const YOUNG_MONO_CSS = `
+.ex-n { background: #fff !important; color: #1d1b18 !important; border: 1.2pt solid #1d1b18; box-sizing: border-box; }
+.tbox.s-speech .bubble { border-color: #1d1b18 !important; }
+.tbox.s-speech .bubble::after { border-color: #1d1b18 !important; }
+.tbox.s-speech.side-right .bubble { border-width: 2pt; }
+.callout, .tbox.s-info { border: 1pt solid #1d1b18 !important; }
 `;
 
 // The pieces of a worksheet for the worksheet view in the lesson editor: its styles, the header band,

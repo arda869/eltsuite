@@ -20,5 +20,6 @@ export const PANELS_PAPER_CSS = `.ppw { display: grid; gap: 3mm; margin: 2mm 0 4
 .ppw-badge { padding: .4mm 2mm; border-radius: 1.2mm; background: var(--accent); color: #fff; font: 800 9pt/1.4 Karla, sans-serif; letter-spacing: .04em; }
 .ppw-bubble { position: relative; margin-left: auto; padding: 1.2mm 2.6mm; border: .9pt solid #262420; border-radius: 3mm; background: #fff; font: 600 9.4pt/1.3 var(--serif, Fraunces), serif; }
 .ppw-bubble::after { content: ''; position: absolute; left: 3mm; bottom: -1.6mm; width: 2.4mm; height: 2.4mm; background: #fff; border: solid #262420; border-width: 0 .9pt .9pt 0; transform: rotate(45deg); }
-.ppw-body { display: flex; flex-direction: column; gap: 1mm; } .ppw-body p { margin: 0; } .ppw-body .ws-picture { margin: 0 auto; }
+.ppw-body { display: flex; flex-direction: column; gap: 1mm; }
+.ppw-p:has(.ppw-you) .ppw-body > :last-child:not(.ppw-you) { order: 2; } .ppw-you { order: 1; } .ppw-body p { margin: 0; } .ppw-body .ws-picture { margin: 0 auto; }
 .ppw-you { align-self: flex-start; padding: .3mm 2.2mm; border-radius: 99px; border: .9pt solid var(--accent); color: var(--accent); font: 800 7.5pt/1.4 Karla, sans-serif; text-transform: uppercase; letter-spacing: .06em; }`;
