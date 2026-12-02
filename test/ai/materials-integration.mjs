@@ -42,7 +42,7 @@ try{
  const allTasks=await db.collection('classes/'+classId+'/items/'+allSaved.createdItemId+'/tasks').get(),allTask=allTasks.docs[0],nodes=[];
  const walk=n=>{nodes.push(n);for(const child of n.content??[])walk(child);};walk(allTask.get('content'));
  for(const type of ['gap','choice','match','dropgap','order','writing','reflect','upload','board','drawBoard','collab','pq','survey','randomPick','speakingPractice','tt'])assert.ok(nodes.some(n=>n.type===type),type+' saved as a real native node');
- assert.equal(new Set(nodes.filter(n=>n.type==='pq').map(n=>n.attrs.kind)).size,14);
+ assert.deepEqual(new Set(nodes.filter(n=>n.type==='pq').map(n=>n.attrs.kind)), new Set(Object.keys(importElements).filter(kind=>kind.startsWith('pq-')).map(kind=>kind.slice(3))));
  assert.ok(!JSON.stringify(allTask.get('content')).includes('successful'));
  const allKeys=(await allTask.ref.collection('private').doc('key').get()).data();assert.ok(Object.keys(allKeys).length>=25);assert.ok(JSON.stringify(allKeys).includes('successful'));
  assert.equal(allTask.get('hidden'),true,'required Classroom setup is never silently published');
