@@ -2,6 +2,7 @@ import { prettyCommand } from './suiteScriptPretty';
 import type { JSONContent } from '@tiptap/react';
 import { suiteScriptSafeMeta, suiteScriptValidMeta } from './suiteScriptMeta';
 import { calAttrs, calDays, calTimes, WEEKDAYS, type CalSlot } from './calendar';
+import { BRIEF_KINDS, briefNode, briefOf, makeCommand } from './mediaBrief';
 
 // SuiteScript is deliberately plain text. The first line is the opt-in marker;
 // ordinary prose and ordinary clipboard text remain ordinary editor content.
@@ -10,7 +11,7 @@ export const SUITE_SCRIPT_MAX_CHARS = 200_000;
 const MAX_BLOCKS = 2_000;
 const MAX_COMMAND_CHARS = 20_000;
 const MAX_NESTING = 32;
-const KNOWN = new Set(['bold', 'italic', 'underline', 'strike', 'marked', 'break', 'stress', 'element', 'heading', 'numbered', 'bullet', 'question', 'audio', 'video', 'image', 'pdf', 'collab', 'timeline', 'chart', 'map', 'calendar', 'activity', 'endactivity', 'task', 'instructions', 'content', 'teacherNotes', 'paperInstructions', 'endtask']);
+const KNOWN = new Set(['bold', 'italic', 'underline', 'strike', 'marked', 'break', 'stress', 'element', 'heading', 'numbered', 'bullet', 'question', 'audio', 'video', 'image', 'pdf', 'collab', 'timeline', 'chart', 'map', 'calendar', 'activity', 'endactivity', 'task', 'instructions', 'content', 'teacherNotes', 'paperInstructions', 'endtask', 'make']);
 export type SuiteScriptTypes = Record<string, string>;
 export type SuiteScriptParse = { content: JSONContent[]; errors: string[] };
 const questionLabel = (node: JSONContent, labels: SuiteScriptTypes) =>
@@ -60,6 +61,7 @@ function inline(nodes: JSONContent[], labels: SuiteScriptTypes): string {
       return `@marked(text: ${encoded(text)}, marks: ${encoded(marks)})`;
     }
     if (node.type === 'hardBreak') return '@break()';
+    if (node.type === 'mediaBrief') return makeCommand(briefOf(node.attrs?.brief as Record<string, unknown>));
     if (node.type === 'stress' && Array.isArray(node.attrs?.syllables) && node.attrs.syllables.length > 0 && (node.attrs.style ?? 'box') === 'box') return `@stress(${node.attrs.syllables.map(encoded).join(', ')}, stressed: ${Number(node.attrs.stressed ?? 0) + 1})`;
     if (node.attrs?.suiteRef && ['media', 'inlineMedia', 'picture', 'pdfBlock', 'collab'].includes(node.type ?? '')) {
       return fileCommand(node);
@@ -465,6 +467,11 @@ function valueOf(cmd: ReturnType<typeof readCommand> & object, labels: SuiteScri
     return [{ type: 'text', text: asText(args.named.text), marks: args.named.marks as NonNullable<JSONContent['marks']> }];
   }
   if (name === 'element') return [asNode(args.named.data ?? first)];
+  if (name === 'make') {
+    // An asset still to be made: only a placeholder and its brief. Nothing is generated on paste.
+    if (!BRIEF_KINDS.includes(args.named.kind as never)) throw new Error('@make needs kind: "image", "recording", "song" or "sound". AI video isn’t available.');
+    return [briefNode(briefOf(args.named as Record<string, unknown>), 'suiteScript')];
+  }
   if (['audio', 'video', 'image', 'pdf', 'collab'].includes(name) && typeof first === 'string' && !args.named.data) {
     if (args.named.inline !== undefined && (typeof args.named.inline !== 'boolean' || !['audio', 'video'].includes(name))) throw new Error('inline is only true or false for audio and video.');
     const nodeType = name === 'image' ? 'picture' : name === 'pdf' ? 'pdfBlock' : name === 'collab' ? 'collab' : args.named.inline ? 'inlineMedia' : 'media';

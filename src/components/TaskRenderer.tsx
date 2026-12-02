@@ -1379,6 +1379,9 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
             listen={{ mode: (node.attrs?.listen ?? 'off') as 'off' | 'voice' | 'audio', say: node.attrs?.say, audioId: node.attrs?.audioId, classId }}
           />
         );
+      case 'mediaBrief':
+        // An asset the teacher has not made yet: learners see nothing in its place.
+        return null;
       case 'stress':
         return <StressedWord key={key} syllables={(node.attrs?.syllables as string[]) ?? []} stressed={Number(node.attrs?.stressed ?? 0)} style={(node.attrs?.style ?? 'box') as 'box' | 'bold' | 'big'} />;
       case 'plink':

@@ -40,6 +40,54 @@ For a multiple-choice question:
 )
 The answer belongs only in teacherOnly. For other question types, copy an example from ELT Suite and preserve its data. Never replace its type with a guess.
 
+ASSETS STILL TO BE MADE
+When a task needs a picture, recording, song or sound effect that does not exist yet, mark it with @make where it belongs: on its own line, or inside a sentence for a picture. Never use @image, @audio or @video for something that does not exist; those are only for copied files. Pasting never generates anything or uses the teacher's AI allowance: ELT Suite shows a placeholder, and the teacher opens the brief and chooses Generate or Upload instead. Briefs are never shown to learners. AI video is not available.
+Picture. Required: kind "image", style (one of Suite Photo, Suite Bright, Suite Storybook, Suite Editorial, Suite Ink), size (1:1, 4:3, 3:4, 16:9, 3:2 or 2:3), use ("screen" or "print"), alt, scene. scene gives the viewpoint and composition, who and what is where, what each person is doing, and every clue learners must see. absent lists what must not appear. For Learner A/B pictures, give each version its own @make in its own field with variant ("A" or "B"), same (what is identical in both) and only (details on this side only).
+@make(
+  kind: "image",
+  style: "Suite Ink",
+  size: "4:3",
+  use: "print",
+  alt: "A busy station platform at 8.15 with a clock, a train and four people",
+  scene: "Eye-level view along a station platform. The platform clock on the left shows 8.15. A red train waits on the right with its doors open. A woman in a yellow coat runs towards it with a suitcase. A man reads a timetable on the wall. Two children sit on a bench eating sandwiches.",
+  absent: "No words on signs except the platform number 3. No other clocks."
+)
+Recording. Required: kind "recording", lines, each with role and say (the exact words spoken, and nothing else). Put how a line is said in direction, never in say: "softly" shapes the delivery and is not read aloud. voices gives each role a distinct voice, accent and pace. Optional: title, pronunciation, effects ({ sound, at: "before line 1" | "after line 3" | "end" }), pause (seconds after a line).
+@make(
+  kind: "recording",
+  title: "Booking a table",
+  voices: [
+    { role: "Waiter", voice: "a calm man in his forties", accent: "Scottish", pace: "steady" },
+    { role: "Guest", voice: "a cheerful young woman", accent: "Australian", pace: "quick" }
+  ],
+  lines: [
+    { role: "Waiter", say: "Good evening. Do you have a booking?", direction: "polite, a little tired" },
+    { role: "Guest", say: "Yes, for two, at eight. The name is Ellis.", direction: "friendly", pause: 0.8 },
+    { role: "Waiter", say: "Ah yes, Ellis. Follow me, please." }
+  ],
+  pronunciation: "Ellis: EL-iss",
+  effects: [{ sound: "cafe", at: "before line 1" }]
+)
+Song. Required: kind "song", title, genre, lyrics (parts in order, each { part, lines }). Optional: audience (Young learners, Teenagers or Adults), level (Pre-A1 to C2), tempo, vocals, seconds (30, 60, 90, 120 or 180), keep (words or phrases that must stay exactly as written), notes (production notes, never sung).
+@make(
+  kind: "song",
+  title: "What time is it?",
+  audience: "Young learners",
+  level: "A1",
+  genre: "bright pop with ukulele",
+  tempo: "110 bpm",
+  vocals: "a child-friendly solo voice with the class answering",
+  seconds: 60,
+  keep: ["half past seven", "quarter to nine"],
+  lyrics: [
+    { part: "Verse 1", lines: ["Wake up, wake up, it's half past seven", "Time for breakfast, time to go"] },
+    { part: "Chorus", lines: ["What time is it? What time is it?", "It's quarter to nine, let's go!"] }
+  ],
+  notes: "Clap on the second beat in the chorus."
+)
+Sound effect. Required: kind "sound", sound (one of: ${['bell', 'chime', 'ding', 'beep', 'beeps', 'doorbell', 'knock', 'phone', 'typing', 'clock', 'page', 'cups', 'steps', 'applause', 'cafe', 'dog', 'birds', 'rain', 'wind', 'horn', 'traffic', 'siren', 'shutter'].join(', ')}), seconds, plays (where it plays in the activity). Another sound stays as an editable brief the teacher can upload a file for.
+@make(kind: "sound", sound: "doorbell", seconds: 2, plays: "Before the dialogue starts")
+
 COMPLEX NATIVE ELEMENTS
 The editor inserts complete, editable templates for the catalogue entries. For a complex element, use its actual template from the editor; do not improvise Tiptap node types or required fields. A single @element(data: { ... }) or @question(type: "<exact displayed name>", data: { ... }) can span multiple source lines. Keep teacher-only values in their private fields. The editor generates internal element IDs; omit them from teacher-facing timeline code.
 Timeline example:

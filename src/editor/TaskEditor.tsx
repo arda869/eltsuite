@@ -27,6 +27,7 @@ import { newTimeline, TimelineNode } from './Timeline';
 import { ChartNode, MapNode, newChart, newMap } from './FigureNodes';
 import { CalendarNode, newCalendar } from './CalendarNode';
 import { CueCardsNode, newCueCards } from './CueCards';
+import { MediaBriefNode } from './MediaBrief';
 import { newPicturePanels, PicturePanelNode, PicturePanelsNode } from './PicturePanels';
 import { DG, DG_KINDS, DiagramCell, DiagramNode, newDiagram } from './Diagram';
 import { TableHandles } from './TableHandles';
@@ -628,6 +629,7 @@ export function TaskEditor({ content, onChange, places = [], classmates = [], cl
       jsonClip(MapNode, 'div', 'data-map-figure'),
       jsonClip(CalendarNode, 'div', 'data-calendar'),
       jsonClip(CueCardsNode, 'div', 'data-cue-cards'),
+      jsonClip(MediaBriefNode, 'span', 'data-media-brief'),
       PicturePanelsNode,
       PicturePanelNode,
       DiagramNode,

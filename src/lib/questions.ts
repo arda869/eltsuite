@@ -12,6 +12,7 @@ export type KeyEntry = (
   | { kind: 'order'; answer: string }
   | { kind: 'writing'; model: string }
   | { kind: 'activity'; node: JSONContent } // teacher-only, hydrated from private/activities
+  | { kind: 'brief'; brief: Record<string, unknown> } // an asset still to be made: its brief stays teacher-only
   | PackKey
   | CalKey
 ) & { feedback?: string; hint?: string; ungraded?: boolean };
@@ -73,6 +74,11 @@ export function splitKey(content: JSONContent, keepActivities = false): { conten
       // All cards and picture versions remain in a teacher-only document. The live
       // service distributes only the version each learner is allowed to receive.
       return { type: n.type, attrs: { id, kind: a.kind, instruction: a.instruction ?? '', sealed: true }, content: [] };
+    }
+    // An asset still to be made: learners get nothing of the brief (the placeholder shows nothing to them).
+    if (n.type === 'mediaBrief' && id) {
+      key[id] = { kind: 'brief', brief: structuredClone((a.brief ?? {}) as Record<string, unknown>) };
+      return { type: n.type, attrs: { id } };
     }
     // An example keeps its answer in the task: learners see it straight away.
     if (id && !a.example) {
@@ -168,6 +174,7 @@ export function mergeKey(content: JSONContent, key: AnswerKey): JSONContent {
     const a = n.attrs ?? {};
     const k = a.id ? key[a.id] : undefined;
     if (n.type === 'communicativeActivity' && k?.kind === 'activity') return structuredClone(k.node);
+    if (n.type === 'mediaBrief') return k?.kind === 'brief' ? { type: n.type, attrs: { id: a.id, brief: structuredClone(k.brief) } } : out;
     if (k) {
       if (n.type === 'gap' && k.kind === 'gap') out.attrs = { ...a, answers: k.answers, caseSensitive: !!k.cs };
       if ((n.type === 'mcq' || n.type === 'choice') && (k.kind === 'mcq' || k.kind === 'multi')) out.attrs = { ...a, correct: k.correct, optFeedback: k.optFb ?? [] };
@@ -292,6 +299,7 @@ export function scoreQuestion(entry: KeyEntry | undefined, r: Response): { got: 
   if (!entry || entry.ungraded) return { got: 0, max: 0 };
   switch (entry.kind) {
     case 'activity':
+    case 'brief':
       return { got: 0, max: 0 };
     case 'gap':
       if (!entry.answers.some((a) => a.trim())) return { got: 0, max: 0 };
