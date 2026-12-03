@@ -10,7 +10,7 @@ export type GalleryCmd = { key: string; label: string; hint: string };
 export type Section = { title: string; blurb: string; keys: string[] };
 
 const SECTIONS: Section[] = [
-  { title: 'Communicative activities', blurb: 'Discuss, compare and play together, in class or in groups.', keys: ['activity-board','activity-bingo','activity-dominoes','activity-memory','activity-strips','activity-cue','activity-survey','activity-findSomeone','activity-ranking','activity-opinion','activity-spot','activity-taboo','activity-speaking','activity-guessChart'] },
+  { title: 'Communicative activities', blurb: 'Discuss, compare and play together, in class or in groups.', keys: ['activity-board','activity-bingo','activity-dominoes','activity-memory','activity-strips','activity-cue','activity-survey','activity-findSomeone','activity-opinion','activity-spot','activity-taboo','activity-speaking','activity-guessChart'] },
   {title:'Applied linguistics',blurb:'Selected evidence, language investigations and teacher-reviewed interpretations.',keys:['corpus','discourse','language-awareness','pragmatics','learner-development','research']},
   { title: 'Questions checked by the app', blurb: 'Learners answer, press Check, and see what was right. One point each unless you say otherwise.', keys: ['gap', 'lettergap', 'wordform', 'dropdown', 'radio', 'truefalse', 'notgiven', 'match', 'drop', 'bank', 'order', 'pq-fix', 'pq-transform', 'pq-highlight', 'pq-categorise', 'pq-sentences', 'pq-gapped', 'pq-matching', 'pq-label', 'pq-odd'] },
   { title: 'Listening and pronunciation', blurb: 'Your own recordings and videos, with karaoke scripts, and tasks the browser reads aloud.', keys: ['media', 'inline-video', 'pq-dictation', 'pq-pairs', 'ipa', 'stress', 'phonchart', 'phoncard', 'phonhow'] },
@@ -39,7 +39,7 @@ const ABOUT: Record<string, string> = {
   'activity-bingo': 'Each learner gets a different card from your shared set of items. Draw calls, let learners mark their squares and check a winning claim.',
   'activity-dominoes': 'Learners arrange tiles into a chain by matching each word or picture to the next tile’s matching half.',
   'activity-memory': 'Learners take turns turning over two hidden cards to find matching pairs. Each half can use text, a picture or both.',
-  'activity-strips': 'Add a story in its correct order. Learners see shuffled strips and move them into a sequence before checking.',
+  'activity-strips': 'Move strips into story order, or rank them together and agree a list or Diamond 9.',
   'activity-cue': 'Give learners private roles, information or goals. They talk to their partners while keeping their own cards hidden until you reveal them.',
   'activity-survey': 'Learners choose answers to your questions, see the class results and write a short summary.',
   'activity-findSomeone': 'Learners ask classmates questions and record a name beside each prompt. You can ask for an extra detail and limit each name to one use.',

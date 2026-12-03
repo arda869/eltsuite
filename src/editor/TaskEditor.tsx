@@ -289,6 +289,7 @@ export const SUITE_TYPES: SuiteScriptTypes = Object.fromEntries([
   ['match', 'match'], ['dropgap', 'drop'], ['wordbank', 'bank'], ['order', 'order'],
   ['writing', 'writing'], ['collab', 'collab'], ['upload', 'upload'], ['survey', 'survey'],
   ['reflect:self', 'reflect'], ['reflect:peer', 'peer'], ['board:board', 'board'], ['board:postits', 'postits'],
+  ['communicativeActivity:ranking','activity-strips'],
   ...COMMUNICATIVE_INSERTS.map(command => [`communicativeActivity:${command.key.slice('activity-'.length)}`, command.key]),
   ...FAMILIES.map(family => [`investigation:${family.id}`, family.id]),
   ...COMMANDS.filter(command => command.key.startsWith('pq-')).map(command => [`pq:${command.key.slice(3)}`, command.key]),

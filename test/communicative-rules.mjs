@@ -12,6 +12,12 @@ try{
 
  await env.withSecurityRulesDisabled(async c=>{const db=c.firestore();await setDoc(doc(db,root+'/activityMedia/secret'),{type:'image/jpeg',size:9,chunks:1});await setDoc(doc(db,root+'/activityMedia/secret/chunks/0'),{data:'data:image/jpeg;base64,c3ludGhldGlj'});});
 
+ const observation={room:'class',person:'a',startedAt:1,at:2,prompt:'Weekend',answer:'I took the ferry.',verdict:'Correct'};
+ const spoken=run+'/observations/spoken';
+ await pass('Teacher can record a spoken answer',setDoc(doc(teacher,spoken),observation));
+ await pass('Teacher can read a spoken answer',getDoc(doc(teacher,spoken)));
+ await deny('Learner cannot read private teacher assessment',getDoc(doc(a,spoken)));
+ await deny('Learner cannot mark their own answer correct',setDoc(doc(a,spoken),observation));
  await pass('Teacher can upload an isolated image manifest',setDoc(doc(teacher,root+'/activityMedia/uploaded'),{type:'image/jpeg',size:9,chunks:1}));
  await pass('Teacher can upload isolated image bytes',setDoc(doc(teacher,root+'/activityMedia/uploaded/chunks/0'),{data:'data:image/jpeg;base64,c3ludGhldGlj',bytes:'data:image/jpeg;base64,c3ludGhldGlj'.length}));
  await deny('A teacher cannot understate private image storage bytes',setDoc(doc(teacher,root+'/activityMedia/uploaded/chunks/1'),{data:'actual image bytes',bytes:1}));

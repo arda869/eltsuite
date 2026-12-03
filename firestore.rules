@@ -388,6 +388,16 @@ service cloud.firestore {
           allow read: if viewsClass(classId);
           allow write: if false;
         }
+        match /observations/{entryId} {
+          allow read: if viewsClass(classId);
+          allow create, update: if teachesClass(classId)
+            && request.resource.data.keys().hasOnly(['room','person','startedAt','at','prompt','answer','verdict'])
+            && request.resource.data.room is string && request.resource.data.person is string
+            && request.resource.data.startedAt is number && request.resource.data.at is number
+            && request.resource.data.prompt is string && request.resource.data.prompt.size() <= 200
+            && request.resource.data.answer is string && request.resource.data.answer.size() > 0 && request.resource.data.answer.size() <= 1000
+            && request.resource.data.verdict in ['Open answer','Correct','Incorrect'];
+        }
         match /views/{uid} {
           function canOpenActivity() {
             let run = get(/databases/$(database)/documents/classes/$(classId)/activities/$(runId)).data;
