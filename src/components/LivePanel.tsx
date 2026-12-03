@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { ActivityProgress } from '../communicative/ActivityProgress';
 import { WinPopOutIcon } from './Window';
 import { calAttrs, calendarResponseText } from '../lib/calendar';
 import { collection, onSnapshot, query, where } from 'firebase/firestore';
@@ -133,6 +134,7 @@ export function LivePanel({ classId, taskId, content, answerKey, presence, revea
   const answers = (allAnswers ?? []).filter((a) => ids.has(a.learnerId));
   const qs = useMemo(() => questionIds(content), [content]);
   const nodes = useMemo(() => nodesById(content), [content]);
+  const activities = Object.values(nodes).filter(node => node.type === 'communicativeActivity');
   const byLearner = useMemo(() => Object.fromEntries(answers.map((a) => [a.learnerId, a])), [answers]);
   const onlineIds = new Set(presence.filter(isOnline).map((p) => p.learnerId));
   const here = new Set(presence.filter((p) => isOnline(p) && p.taskId === taskId).map((p) => p.learnerId));
@@ -208,7 +210,8 @@ export function LivePanel({ classId, taskId, content, answerKey, presence, revea
           ))}
         </div>
       )}
-      <div className="lp-status" role="group" aria-label="Show learners">
+      {activities.map(node => <ActivityProgress key={taskId + ':' + node.attrs!.id} classId={classId} taskId={taskId} activityId={node.attrs!.id} allowed={roomNow || only ? roster.map(l => l.authUid) : undefined} />)}
+      {(qs.length > 0 || !activities.length) && <><div className="lp-status" role="group" aria-label="Show learners">
         {([['answered', 'Handed in'], ['working', 'Working'], ['waiting', 'Not started']] as const).map(([k, l]) => (
           <button key={k} type="button" className={'lp-stat s-' + k + (place.status === k ? ' on' : '')} aria-pressed={place.status === k} onClick={() => setPlace({ status: place.status === k ? 'all' : k })}>
             <b>{counts[k]}</b><span><i aria-hidden="true" />{l}</span>
@@ -217,12 +220,10 @@ export function LivePanel({ classId, taskId, content, answerKey, presence, revea
       </div>
       <span className="hint lp-status-note">
         {started} of {roster.length} started · {done} checked{only ? ' · learners with this version' : ''}{place.status !== 'all' && <> · <button type="button" className="btn link small" onClick={() => setPlace({ status: 'all' })}>Show everyone</button></>}
-      </span>
+      </span></>}
 
       {qs.length === 0 ? (
-        <p className="hint" style={{ margin: 0 }}>
-          This task has no questions.
-        </p>
+        activities.length ? null : <p className="hint" style={{ margin: 0 }}>This task has no questions.</p>
       ) : (
         <div className="lgrid" style={{ ['--cols' as string]: qs.length }}>
           <span className="lg-name lg-head" />

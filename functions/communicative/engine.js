@@ -6,11 +6,11 @@ var ACTIVITY_LABELS = {
   bingo: "Bingo",
   dominoes: "Dominoes",
   memory: "Pelmanism",
-  strips: "Strip story",
+  strips: "Strip story and ranking",
   cue: "Cue cards",
   survey: "Survey",
   findSomeone: "Find someone who",
-  ranking: "Ranking",
+  ranking: "Strip story and ranking",
   opinion: "Opinion line",
   spot: "Spot the difference",
   taboo: "Taboo cards",
@@ -878,6 +878,10 @@ function transition(c, state, a, actor, now, random = Math.random) {
       delete s.skip[id];
     }
   };
+  if (s.startedAt != null && s.runStartedAt == null) s.runStartedAt = s.startedAt;
+  const remember = (uid, prompt, answer, correct) => {
+    s.lastAttempt = { ...s.lastAttempt, [uid]: { prompt, answer, ...correct !== void 0 ? { correct } : {} } };
+  };
   switch (a.type) {
     case "start":
       teacherOnly();
@@ -886,6 +890,7 @@ function transition(c, state, a, actor, now, random = Math.random) {
       if (!s.people.length) throw new Error("Add learners before starting.");
       s.phase = "running";
       s.startedAt = now;
+      s.runStartedAt = now;
       if (["speaking", "taboo"].includes(c.kind)) s.endsAt = now + (c.settings.seconds ?? 60) * 1e3;
       const play = c.settings.dominoPlay;
       if (c.kind === "dominoes" && (play === "hands" || play === "team" || play === "solo")) {
@@ -1012,6 +1017,16 @@ function transition(c, state, a, actor, now, random = Math.random) {
       running();
       ownTurn();
       if (c.kind !== "memory" || !s.deck.includes(a.cardId) || s.won[cardPair(s, a.cardId)] || s.faceUp.includes(a.cardId) || s.faceUp.length === 2) throw new Error("Choose a face-down card.");
+      const faceOf = (id) => s.deckMap?.[id] ?? { itemId: cardPair(s, id), side: id.endsWith(":b") ? "b" : "a" };
+      const first = s.faceUp[0];
+      if (first && c.settings.separateHalves && faceOf(first).side === faceOf(a.cardId).side) throw new Error("Choose a card from the other group.");
+      if (first) {
+        const faces = [first, a.cardId].map((id) => {
+          const face = faceOf(id), item = c.items.find((i) => i.id === face.itemId);
+          return face.side === "a" ? item?.title || item?.picture?.alt : item?.match || item?.matchPicture?.alt;
+        });
+        remember(currentPerson(s).id, "Last pair", faces.filter(Boolean).join(" \xB7 "), cardPair(s, first) === cardPair(s, a.cardId));
+      }
       s.faceUp.push(a.cardId);
       if (s.faceUp.length === 2 && cardPair(s, s.faceUp[0]) === cardPair(s, s.faceUp[1])) {
         const who = currentPerson(s);
@@ -1129,6 +1144,7 @@ function transition(c, state, a, actor, now, random = Math.random) {
       running();
       if (c.kind !== "spot" || !Number.isFinite(a.x) || !Number.isFinite(a.y) || a.x < 0 || a.x > 100 || a.y < 0 || a.y > 100) throw new Error("Choose a point inside your picture.");
       const hit = c.settings.differences?.find((d) => Math.hypot(d.x - a.x, d.y - a.y) <= d.radius);
+      if (!hit || !s.found[actor.id]?.includes(hit.id)) remember(actor.id, "Last picture mark", hit?.label || "Outside a marked difference", !!hit);
       if (hit) {
         const own = s.found[actor.id] ?? [];
         const points = { ...s.foundPoints?.[actor.id] };
@@ -1149,6 +1165,7 @@ function transition(c, state, a, actor, now, random = Math.random) {
         const key = who.teamId ?? who.id;
         s.scores[key] = (s.scores[key] ?? 0) + 1;
       }
+      remember(currentPerson(s).id, a.type === "gotIt" ? "Guessed word" : "Skipped word", c.items[s.cardIndex]?.title ?? "");
       s.cardIndex++;
       if (s.cardIndex >= c.items.length) s.phase = "ended";
       break;
@@ -1191,7 +1208,11 @@ function transition(c, state, a, actor, now, random = Math.random) {
 }
 function stateForLearner(c, s, learnerId) {
   const out = structuredClone(s);
+  delete out.lastAttempt;
   out.actorRevisions = s.actorRevisions?.[learnerId] !== void 0 ? { [learnerId]: s.actorRevisions[learnerId] } : {};
+  if (c.kind === "memory" && c.settings.separateHalves) {
+    out.deckSides = Object.fromEntries(Object.entries(s.deckMap ?? {}).map(([id, card]) => [id, card.side]));
+  }
   out.deckMap = Object.fromEntries(Object.entries(s.deckMap ?? {}).filter(([id, entry]) => s.faceUp.includes(id) || s.won[entry.itemId]));
   out.cards = s.cards[learnerId] ? { [learnerId]: s.cards[learnerId] } : {};
   out.marked = s.marked[learnerId] ? { [learnerId]: s.marked[learnerId] } : {};

@@ -71,8 +71,9 @@ export function printActivity(c: ActivityConfig, o: ActivityPrintOptions = {}): 
       const halves = shuffled(c.items.flatMap(item => [{ item, side: 'a' }, { item, side: 'b' }]), random);
       return chunks(halves, 16).map(group => piece(grid(group.map(({ item, side }) => card(side === 'a' ? picture(item, o) + esc(item.title) : picture({...item,picture:item.matchPicture},o) + esc(item.match), 'pa-memory')), 4), 'Pelmanism cards', true));
     }
+    case 'ranking':
     case 'strips':
-      return chunks(shuffled(c.items, random), 10).map(group => piece(grid(group.map(item => card(`${picture(item, o)}<span>${text(item, o)}</span>`, 'pa-strip')), 1), 'Story strips', true));
+      return chunks(shuffled(c.items, random), 10).map(group => piece(grid(group.map(item => card(`${picture(item, o)}<span>${text(item, o)}</span>`, 'pa-strip')), 1), c.kind === 'ranking' ? 'Ranking strips' : 'Story strips', true));
     case 'cue':
       return itemCards(c.items, 'pa-cue', 4, 2, item => `<span class="pa-role">${esc(item.cardType === 'secret' ? 'Secret objective' : item.cardType || 'Character')}</span><h3>${esc(item.title)}</h3>${picture(item, o)}<div>${text(item, o)}</div>${useful(item.useful || c.settings.useful)}`);
     case 'taboo':
@@ -84,20 +85,17 @@ export function printActivity(c: ActivityConfig, o: ActivityPrintOptions = {}): 
       return [piece(`<p class="pa-timer-line"><span class="pa-label">Timer</span> ${esc(long)}</p>`, 'Timer')];
     }
     case 'findSomeone':
-      return [piece(`<table class="pa-fsw" style="--pa-row-height:${c.items.length > 10 ? '9' : '15.5'}mm"><thead><tr><th>Find someone who…</th><th>Name</th>${c.settings.showFollowUp ? '<th>One extra detail</th>' : ''}</tr></thead><tbody>${c.items.map(item => `<tr><td>${picture(item, o)}${esc(item.title)}${item.question ? `<small>${esc(item.question)}</small>` : ''}</td><td><span class="pa-answer-line"></span></td>${c.settings.showFollowUp ? '<td><span class="pa-answer-line"></span></td>' : ''}</tr>`).join('')}</tbody></table>${c.settings.nameOnce ? '<p class="pa-soft">Use each name once.</p>' : ''}${useful(c.settings.useful)}`, 'Find someone who')];
+      return [piece(`<table class="pa-fsw" style="--pa-row-height:${c.items.length > 10 ? '9' : '15.5'}mm"><thead><tr><th>Find someone who…</th><th>Name</th>${c.settings.showFollowUp ? '<th>One extra detail</th>' : ''}</tr></thead><tbody>${c.items.map(item => `<tr><td>${picture(item, o)}${esc(item.title)}${item.question ? `<small>${esc(item.question)}</small>` : ''}</td><td class="write"></td>${c.settings.showFollowUp ? '<td class="write"></td>' : ''}</tr>`).join('')}</tbody></table>${c.settings.nameOnce ? '<p class="pa-soft">Use each name once.</p>' : ''}${useful(c.settings.useful)}`, 'Find someone who')];
     case 'survey':
-      return c.items.map(item => piece(`<h3>${picture(item,o)}${esc(item.title)}</h3><div class="pa-row"><div class="pa-grow"><table class="pa-tally"><thead><tr><th>Answer</th><th>Tally</th><th>Total</th></tr></thead><tbody>${(item.options ?? []).map(option => `<tr><td>${esc(option)}</td><td></td><td></td></tr>`).join('')}</tbody></table></div><div class="pa-grow"><div class="pa-chart" style="--pa-bars:${item.options?.length ?? 2}">${(item.options ?? []).map(option => `<div><span class="pa-blank-bar"></span><small>${esc(option)}</small></div>`).join('')}</div></div></div><p>Describe your results.</p><div class="pa-summary-lines"><span></span><span></span><span></span></div>`, 'Survey chart'));
-    case 'ranking': {
-      const template = c.settings.layout === 'diamond' ? `<div class="pa-diamond">${[1, 2, 3, 2, 1].map((length, row) => `<div>${Array.from({ length }, (_, n) => `<span>${[0, 1, 3, 6, 8][row] + n + 1}</span>`).join('')}</div>`).join('')}</div>` : `<ol class="pa-ranking-list">${c.items.map(() => '<li><span></span></li>').join('')}</ol>`;
-      return [piece(template + useful(c.settings.useful), 'Ranking template'), ...itemCards(shuffled(c.items, random), 'pa-ranking-card', 12, 3, item => picture(item, o) + esc(item.title))];
-    }
+      return c.items.map(item => piece(`<h3>${picture(item, o)}${esc(item.title)}</h3><ul class="pa-survey-options">${(item.options ?? []).map(option => `<li><span class="pa-checkbox"></span>${esc(option)}</li>`).join('')}</ul>`, 'Survey'));
+
     case 'opinion':
       return [piece(c.items.map(item => `<div class="pa-opinion"><p>${picture(item, o)}${esc(item.title)}</p><div class="pa-opinion-line">${Array.from({ length: 5 }, () => '<i></i>').join('')}</div><div class="pa-opinion-labels"><span>${esc(c.settings.lowLabel || 'Strongly disagree')}</span><span>${esc(c.settings.highLabel || 'Strongly agree')}</span></div><p>Because <span class="pa-answer-line"></span></p></div>`).join(''), 'Opinion line')];
     case 'guessChart': {
       // The instructions, then the chart: numbered shapes round a starburst with the question in it.
       const spots = chartSpots(c.items.length);
       const shape = (sp: { x: number; y: number; shape: string }) => sp.shape === 'circle' ? `<circle cx="${sp.x}" cy="${sp.y}" r="62"/>` : sp.shape === 'square' ? `<rect x="${sp.x - 58}" y="${sp.y - 58}" width="116" height="116"/>` : `<path d="M${sp.x} ${sp.y - 70}L${sp.x + 70} ${sp.y + 52}L${sp.x - 70} ${sp.y + 52}Z"/>`;
-      const chart = `<svg class="pa-chart" viewBox="0 0 1000 640" aria-hidden="true"><g class="pa-chart-rays">${spots.map((sp) => `<line x1="500" y1="320" x2="${sp.x}" y2="${sp.y}"/>`).join('')}</g><path class="pa-chart-burst" d="${chartBurst()}"/><text x="500" y="314" class="pa-chart-q">Why did you</text><text x="500" y="346" class="pa-chart-q">write…?</text><g class="pa-chart-shapes">${spots.map(shape).join('')}</g>${spots.map((sp, n) => `<text x="${sp.x + (sp.shape === 'triangle' ? 0 : 44)}" y="${sp.y - (sp.shape === 'triangle' ? 32 : 40)}" class="pa-chart-n">${n + 1}</text>`).join('')}</svg>`;
+      const chart = `<svg class="pa-guess-chart" viewBox="0 0 1000 640" aria-hidden="true"><path class="pa-chart-burst" d="${chartBurst()}"/><text x="500" y="314" class="pa-chart-q">Why did you</text><text x="500" y="346" class="pa-chart-q">write…?</text><g class="pa-chart-shapes">${spots.map(shape).join('')}</g>${spots.map((sp, n) => `<text x="${sp.x + (sp.shape === 'triangle' ? 0 : 44)}" y="${sp.y - (sp.shape === 'triangle' ? 32 : 40)}" class="pa-chart-n">${n + 1}</text>`).join('')}</svg>`;
       return [piece(`<ol class="pa-chart-steps">${c.items.map((item, n) => `<li>${esc(chartInstruction(n, item.title))}</li>`).join('')}</ol><p class="pa-chart-then">Swap charts with your partner. Guess what each answer is about, then ask: “Why did you write…?”</p>${chart}`, 'Guess my answers')];
     }
     case 'spot': {

@@ -489,7 +489,9 @@ function valueOf(cmd: ReturnType<typeof readCommand> & object, labels: SuiteScri
     const label = asText(args.named.type);
     if (args.named.data) {
       const node = asNode(args.named.data);
-      if (questionLabel(node, labels) !== label) throw new Error(`Unknown or mismatched question type: ${label}.`);
+      const oldActivityLabel = node.type === 'communicativeActivity' && (
+        (node.attrs?.kind === 'ranking' && label === 'Ranking') || (node.attrs?.kind === 'strips' && label === 'Strip story'));
+      if (!oldActivityLabel && questionLabel(node, labels) !== label) throw new Error(`Unknown or mismatched question type: ${label}.`);
       return [node];
     }
     if (label !== labels['choice:letters'] && label !== labels['choice:radio']) throw new Error(`Unsupported question type: ${label}.`);

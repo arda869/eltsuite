@@ -1,39 +1,23 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { BOARD_H, BOARD_W, boardSpots, type BoardStyle } from './model';
 import './board.css';
+import { Avatar } from '../components/avatars';
+import { useClassAvatars } from '../lib/avatars';
+import type { Participant } from './model';
 
 // The pieces of a board game that make it feel real: pawns that hop from square to square, a die that
 // tumbles in 3D and lands on its face, and boards drawn freely (a race track, a ring of bubbles,
 // squares round the edge) with the game's question in the middle.
 
-/** A pawn in the player's colour, with their initials on it. */
-export function Pawn({ colour, initials, now = false, size = 34 }: { colour: string; initials: string; now?: boolean; size?: number }) {
-  return (
-    <span className={`bp-pawn ${now ? 'now' : ''}`} style={{ ['--c' as string]: colour, width: size, height: size * 1.3, fontSize: Math.max(8, size * .3) } as CSSProperties}>
-      <svg viewBox="0 0 40 52" aria-hidden="true">
-        <ellipse cx="20" cy="47.5" rx="15" ry="4" fill="rgba(20,14,8,.28)" />
-        <path d="M7 46c0-5.5 3.6-7.7 7-9.3-2.6-2.6-3.8-5.6-3.8-8.7a9.8 9.8 0 0 1 19.6 0c0 3.1-1.2 6.1-3.8 8.7 3.4 1.6 7 3.8 7 9.3z" fill="var(--c)" />
-        <circle cx="20" cy="15" r="9" fill="var(--c)" />
-        <path d="M7 46c0-5.5 3.6-7.7 7-9.3-2.6-2.6-3.8-5.6-3.8-8.7a9.8 9.8 0 0 1 19.6 0c0 3.1-1.2 6.1-3.8 8.7 3.4 1.6 7 3.8 7 9.3z" fill="url(#bp-sheen)" />
-        <circle cx="20" cy="15" r="9" fill="url(#bp-sheen-head)" />
-        <defs>
-          <linearGradient id="bp-sheen" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stopColor="#fff" stopOpacity=".28" /><stop offset=".45" stopColor="#fff" stopOpacity=".06" /><stop offset="1" stopColor="#000" stopOpacity=".22" /></linearGradient>
-          <radialGradient id="bp-sheen-head" cx=".35" cy=".3" r=".75"><stop offset="0" stopColor="#fff" stopOpacity=".55" /><stop offset=".5" stopColor="#fff" stopOpacity=".05" /><stop offset="1" stopColor="#000" stopOpacity=".2" /></radialGradient>
-        </defs>
-      </svg>
-      <b>{initials}</b>
-    </span>
-  );
-}
-
 /**
  * The pawns on the board, above the squares. Each glides to its square with a little hop, step by
  * step, and pawns on the same square stand side by side.
  */
-export function Pawns({ stage, people, positions, colourOf, initialsOf, activeId }: {
-  stage: RefObject<HTMLElement | null>; people: { id: string; name: string }[]; positions: Record<string, number>;
-  colourOf: (n: number) => string; initialsOf: (name: string) => string; activeId?: string;
+export function Pawns({ stage, people, positions, colourOf, activeId }: {
+  stage: RefObject<HTMLElement | null>; people: Participant[]; positions: Record<string, number>;
+  colourOf: (n: number) => string; activeId?: string;
 }) {
+  const avatars = useClassAvatars();
   const [centres, setCentres] = useState<{ x: number; y: number; w: number; h: number }[]>([]);
   useLayoutEffect(() => {
     const host = stage.current; if (!host) return;
@@ -41,10 +25,9 @@ export function Pawns({ stage, people, positions, colourOf, initialsOf, activeId
       const base = host.getBoundingClientRect();
       // Each square's size without the lift of a square just landed on (offset sizes ignore transforms).
       setCentres([...host.querySelectorAll<HTMLElement>('[data-sq]')].sort((a, b) => Number(a.dataset.sq) - Number(b.dataset.sq)).map((el) => {
-        const r = el.getBoundingClientRect();
-        const w = el.offsetWidth || r.width;
-        const h = el.offsetHeight || r.height;
-        return { x: r.left - base.left + r.width / 2, y: r.top - base.top + r.height / 2, w, h };
+        const lane = el.querySelector('.bp-token-lane') ?? el;
+        const r = lane.getBoundingClientRect();
+        return { x: r.left - base.left + r.width / 2, y: r.top - base.top + r.height / 2, w: r.width, h: r.height };
       }));
     };
     measure();
@@ -66,13 +49,12 @@ export function Pawns({ stage, people, positions, colourOf, initialsOf, activeId
         const at = Math.min(centres.length - 1, positions[p.id] ?? 0), c = centres[at];
         const here = bySquare.get(positions[p.id] ?? 0) ?? [p.id], k = here.indexOf(p.id);
         // The pawn stands at the foot of its square, so the words on the square stay readable.
-        const side = Math.min(c.w, c.h);
-        const size = Math.max(24, Math.min(38, side * .58));
-        const spread = here.length > 1 ? Math.min(size * .72, (c.w * .8) / here.length) : 0;
+        const size = Math.max(8, Math.min(24, c.h - 3, c.w - 4));
+        const spread = here.length > 1 ? Math.min(size + 2, (c.w - size) / (here.length - 1)) : 0;
         const dx = (k - (here.length - 1) / 2) * spread;
         return (
-          <span key={p.id} className="bp-at" style={{ left: c.x + dx, top: c.y + c.h * .5 + size * .12, zIndex: 2 + Math.round(c.y) + k }}>
-            <span key={at} className="bp-hop"><Pawn colour={colourOf(i)} initials={initialsOf(p.name)} now={p.id === activeId} size={size} /></span>
+          <span key={p.id} className="bp-at" style={{ left: c.x + dx, top: c.y + size / 2, zIndex: p.id === activeId ? 10000 : 2 + Math.round(c.y) + k }}>
+            <span key={at} className="bp-hop"><span className="bp-profile" style={{borderColor: colourOf(i)}} title={p.name}><Avatar k={avatars.byLearner[p.learnerId ?? p.id]} name={p.name} size={size} /></span></span>
           </span>
         );
       })}
