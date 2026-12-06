@@ -1,6 +1,7 @@
 // Only these fixed messages cross the callable boundary. Never expose provider
 // response bodies, keys, prompts, generated content, or arbitrary exception text.
 const messages = {
+  guidance_privacy: 'This AI request contains unsupported internal guidance data. No request was sent. Please ask an administrator to check the guidance configuration.',
   research: 'The source search did not return usable evidence. No unsupported real-world story has been substituted. Please retry when the source service is available.',
   editorial_patch: 'The proposed editorial edit did not match the draft structure.',
   editorial: 'Automatic editorial repair did not reach the required standard in this run. No unfinished lesson has been created. Your brief and approved plan are safe.',
