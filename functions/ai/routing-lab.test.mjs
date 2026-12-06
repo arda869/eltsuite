@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { EventEmitter } from 'node:events';
 import { routingLab as actualRoutingLab, adminAiRoutingLab, checkCredential, destroySecret } from './routing-lab.js';
 import { AI_ACTIONS, TEXT_MODELS, MEDIA_MODELS } from './models.js';
 import { LIVE_ROUTING_DOCUMENT } from './live-routing.js';
@@ -407,6 +408,43 @@ test('production media checks use real adapters and settle every billed sample',
     const generations = [...db.documents.entries()].filter(([path]) => path.startsWith('aiCostGenerations/')).map(([, value]) => value);
     assert.ok(generations.every(record => record.status === 'success' && record.finishedAt));
     assert.equal(JSON.stringify([...db.documents.values()]).includes(fixtureKey), false);
+  } finally { if (previous === undefined) delete process.env.K_SERVICE; else process.env.K_SERVICE = previous; }
+});
+
+test('live Realtime model checks report quota and access failures with only safe ledger reasons', async () => {
+  const previous = process.env.K_SERVICE;
+  process.env.K_SERVICE = 'routing-realtime-failure-test';
+  try {
+    for (const [code, reason, message] of [
+      ['insufficient_quota', 'billing', /quota or spending safeguard/],
+      ['model_not_found', 'model_access', /Enable this model/],
+      ['permission_denied', 'access', /Enable this model/],
+    ]) {
+      const db = fakeDb(), model = 'gpt-realtime-2.1';
+      class Socket extends EventEmitter {
+        constructor(_url, options) {
+          super(); assert.equal(options.headers.Authorization, 'Bearer openai-test-fixture');
+          queueMicrotask(() => this.emit('message', Buffer.from('{"type":"session.created"}')));
+        }
+        send(raw) {
+          const event = JSON.parse(raw);
+          if (event.type === 'session.update') queueMicrotask(() => this.emit('message', Buffer.from('{"type":"session.updated"}')));
+          if (event.type === 'response.create') queueMicrotask(() => this.emit('message', Buffer.from(JSON.stringify({
+            type: 'response.done', response: { id: 'test-realtime-response', status: 'failed',
+              status_details: { error: { code, message: 'PRIVATE_PROVIDER_ACCOUNT_DETAILS' } } },
+          }))));
+        }
+        close() { this.emit('close'); }
+      }
+      const result = await routingLab(db, admin, { action: 'checkModel', model }, { Socket });
+      assert.equal(result.models[model].ready, false); assert.match(result.models[model].message, message);
+      assert.equal(db.documents.get('aiRoutingModelChecks/' + model).status, 'unavailable');
+      const attempts = [...db.documents.entries()].filter(([path]) => path.startsWith('aiCostAttempts/')).map(([, value]) => value);
+      assert.equal(attempts.length, 1); assert.equal(attempts[0].status, 'failed'); assert.equal(attempts[0].failureCode, reason);
+      assert.ok(attempts[0].settledAt); assert.equal(attempts[0].costMicroUsd, null);
+      const persisted = JSON.stringify([...db.documents.values()]);
+      assert.equal(persisted.includes('PRIVATE_PROVIDER_ACCOUNT_DETAILS'), false); assert.equal(persisted.includes('openai-test-fixture'), false);
+    }
   } finally { if (previous === undefined) delete process.env.K_SERVICE; else process.env.K_SERVICE = previous; }
 });
 

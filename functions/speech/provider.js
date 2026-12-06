@@ -4,9 +4,28 @@ import WebSocket from 'ws';
 import { prepareSpeechScript, speechInstructions, VOICES } from './contract.js';
 import { liveMediaModelFor } from '../ai/live-routing.js';
 import { readProviderSecret, resolveProviderKey } from '../ai/provider-secrets.js';
+import { GenerationError } from '../ai/errors.js';
 import { ELEVEN_SPEECH_MODELS, generateElevenSpeech, checkElevenSpeechModel } from './elevenlabs.js';
 
 export const SPEECH_MODELS = ['gpt-realtime-2.1-mini', 'gpt-realtime-2.1'];
+
+// Realtime failures can arrive as an error event or inside response.done.
+// Use fixed categories only; provider messages may contain account details.
+function speechProviderFailure(details) {
+  const values = [details?.code, details?.type];
+  const has = codes => values.some(value => codes.includes(value));
+  const reason = has(['credit_balance_exhausted', 'insufficient_quota', 'billing_hard_limit_reached', 'billing_not_active']) ? 'billing'
+    : has(['invalid_api_key', 'authentication_error']) ? 'credentials'
+    : has(['model_not_found', 'model_not_available']) ? 'model_access'
+    : has(['permission_denied', 'permission_error', 'unsupported_country_region_territory']) ? 'access'
+    : has(['rate_limit_exceeded', 'rate_limit_error']) ? 'rate_limit'
+    : has(['invalid_request_error', 'invalid_request', 'invalid_value', 'invalid_parameter', 'unknown_parameter', 'missing_required_parameter']) ? 'request'
+    : 'provider';
+  const error = new GenerationError(reason);
+  // Preserve the recording editor's existing recovery message.
+  if (reason === 'billing') error.code = 'voice-credit-exhausted';
+  return error;
+}
 
 export function transcriptReadsDirection(transcript, spoken, cues) {
   const tokens = value => (value.toLowerCase().match(/[\p{L}]+/gu) || []);
@@ -51,7 +70,7 @@ export async function generateSpeech(key, request, { Socket = WebSocket, timeout
       finished = true;
       clearTimeout(timer);
       socket.close();
-      try {await settleAttempt(attempt,{usage:normaliseUsage(model,billingResponse),status:error?'failed':'success',providerRequestId:billingResponse?.id??null});error ? reject(error) : resolve(result);} catch {reject(Error('The take could not be saved in AI cost tracking.'));}
+      try {await settleAttempt(attempt,{usage:normaliseUsage(model,billingResponse),status:error?'failed':'success',providerRequestId:billingResponse?.id??null,failureCode:error instanceof GenerationError?error.reason:null});error ? reject(error) : resolve(result);} catch {reject(Error('The take could not be saved in AI cost tracking.'));}
     };
     const timer = setTimeout(() => finish(Error('Speech generation timed out. Try a shorter line.')), timeout);
     socket.on('error', () => finish(Error('The voice service could not connect. Please try again.')));
@@ -76,15 +95,15 @@ export async function generateSpeech(key, request, { Socket = WebSocket, timeout
         }
         if (event.type === 'response.output_audio_transcript.done') transcript = event.transcript ?? '';
         if (event.type === 'error') {
-          if (event.error?.code === 'credit_balance_exhausted' || event.error?.type === 'insufficient_quota') {
-            const failure = Error('The voice service has run out of credit.');
-            failure.code = 'voice-credit-exhausted';
-            return finish(failure);
-          }
-          return finish(Error('The voice service rejected this take. Please try again later.'));
+          return finish(speechProviderFailure(event.error));
         }
         if (event.type === 'response.done') {
           billingResponse=event.response;
+          // A failed response is terminal even when no separate error event was sent.
+          // https://developers.openai.com/api/reference/resources/realtime/server-events
+          if (event.response?.status === 'failed' && event.response?.status_details?.error) return finish(speechProviderFailure(event.response.status_details.error));
+          if (event.response?.status === 'incomplete' && event.response?.status_details?.reason === 'max_output_tokens') return finish(new GenerationError('output_limit'));
+          if (event.response?.status === 'incomplete' && event.response?.status_details?.reason === 'content_filter') return finish(new GenerationError('refusal'));
           if (event.response?.status !== 'completed' || bytes < 4800 || bytes % 2) return finish(Error('The voice service did not finish this take. Try a shorter line.'));
           // Audio-only responses should include a transcript. Without it, we cannot
           // check whether a delivery cue was spoken or whether the take matches the script.

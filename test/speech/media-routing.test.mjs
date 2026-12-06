@@ -7,6 +7,7 @@ import { elevenVoiceOptions, generateElevenSpeech } from '../../functions/speech
 import { transcribeAudio, elevenTranscriptSegments, checkTranscriptionModel } from '../../functions/speech/transcribe.js';
 import { generateSong, checkMusicModel } from '../../functions/songs/provider.js';
 import { elevenMusicPlan } from '../../functions/songs/elevenlabs.js';
+import { GenerationError } from '../../functions/ai/errors.js';
 
 const json = body => ({ ok: true, json: async () => body });
 const voice = { voice_id: 'TestVoice123456789012', name: 'Actual provider voice', labels: { accent: 'British' }, preview_url: 'https://example.com/voice.mp3' };
@@ -32,6 +33,49 @@ test('speech uses the selected realtime model and rejects a stale composer befor
   assert.equal(new URL(selectedUrl).searchParams.get('model'), 'gpt-realtime-2.1');
   await assert.rejects(generateSpeech('test', { ...request, expectedModel: 'gpt-realtime-2.1-mini' }, { Socket, modelResolver: async () => 'gpt-realtime-2.1' }), e => e.code === 'speech-route-changed');
   assert.equal(created, 1);
+});
+
+test('terminal Realtime provider errors retain safe billing and access reasons without partial audio', async () => {
+  const cases = [
+    [{ code: 'insufficient_quota' }, 'billing'], [{ type: 'insufficient_quota' }, 'billing'],
+    [{ code: 'credit_balance_exhausted' }, 'billing'], [{ code: 'invalid_api_key' }, 'credentials'],
+    [{ code: 'model_not_found' }, 'model_access'], [{ type: 'permission_error' }, 'access'],
+    [{ code: 'rate_limit_exceeded' }, 'rate_limit'], [{ type: 'invalid_request_error' }, 'request'],
+    [{ code: 'PRIVATE_ACCOUNT_VALUE', type: 'PRIVATE_ACCOUNT_VALUE' }, 'provider'],
+  ];
+  for (const [details, reason] of cases) for (const terminalEvent of ['error', 'response.done']) {
+    let socket;
+    class Socket extends EventEmitter {
+      constructor() { super(); socket = this; queueMicrotask(() => this.emit('message', Buffer.from('{"type":"session.created"}'))); }
+      send(raw) {
+        const event = JSON.parse(raw);
+        if (event.type === 'session.update') queueMicrotask(() => this.emit('message', Buffer.from('{"type":"session.updated"}')));
+        if (event.type === 'response.create') queueMicrotask(() => {
+          this.emit('message', Buffer.from(JSON.stringify({ type: 'response.output_audio.delta', delta: Buffer.alloc(4800).toString('base64') })));
+          const error = { ...details, message: 'PRIVATE_ACCOUNT_VALUE' };
+          this.emit('message', Buffer.from(JSON.stringify(terminalEvent === 'error' ? { type: 'error', error } : { type: 'response.done', response: { status: 'failed', status_details: { error } } })));
+        });
+      }
+      close() { this.closed = true; this.emit('close'); }
+    }
+    await assert.rejects(checkSpeechModel('gpt-realtime-2.1', { key: 'test-key', Socket }), error => {
+      assert.ok(error instanceof GenerationError); assert.equal(error.reason, reason);
+      assert.equal(JSON.stringify(error).includes('PRIVATE_ACCOUNT_VALUE'), false); assert.equal(error.message.includes('PRIVATE_ACCOUNT_VALUE'), false);
+      if (reason === 'billing') assert.equal(error.code, 'voice-credit-exhausted');
+      return true;
+    });
+    assert.equal(socket.closed, true);
+  }
+});
+
+test('terminal Realtime output limits and filtering remain distinct from account access', async () => {
+  for (const [cause, reason] of [['max_output_tokens', 'output_limit'], ['content_filter', 'refusal']]) {
+    class Socket extends EventEmitter {
+      constructor() { super(); queueMicrotask(() => this.emit('message', Buffer.from(JSON.stringify({ type: 'response.done', response: { status: 'incomplete', status_details: { reason: cause } } })))); }
+      close() { this.emit('close'); }
+    }
+    await assert.rejects(checkSpeechModel('gpt-realtime-2.1', { key: 'test-key', Socket }), error => error instanceof GenerationError && error.reason === reason);
+  }
 });
 
 test('voice catalogue uses actual provider default voices and only returns public casting fields', async () => {

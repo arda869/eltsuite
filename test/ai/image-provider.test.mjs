@@ -31,8 +31,8 @@ test('native image requests retain reference order, teaching prompt, MIME and bo
   const body = googleImageRequest({ ...request, images: refs, size: '1024x1536' });
   assert.deepEqual(body.contents[0].parts.slice(0, 2), [{ inlineData: { mimeType: 'image/png', data: encoded } }, { inlineData: { mimeType: 'image/jpeg', data: '/9j/AA==' } }]);
   assert.equal(body.contents[0].parts[2].text, request.prompt + '\nReturn exactly one finished image.');
-  assert.deepEqual(body.generationConfig, { responseModalities: ['TEXT', 'IMAGE'], candidateCount: 1, maxOutputTokens: 4096, imageConfig: { aspectRatio: '2:3', imageSize: '1K', outputMimeType: 'image/jpeg', outputCompressionQuality: 65 } });
-  assert.deepEqual(googleImageRequest({ ...request, output_format: 'png', size: '1536x1024' }).generationConfig.imageConfig, { aspectRatio: '3:2', imageSize: '1K', outputMimeType: 'image/png' });
+  assert.deepEqual(body.generationConfig, { responseModalities: ['TEXT', 'IMAGE'], candidateCount: 1, maxOutputTokens: 4096, imageConfig: { aspectRatio: '2:3', imageSize: '1K', imageOutputOptions: { mimeType: 'image/jpeg', compressionQuality: 65 } } });
+  assert.deepEqual(googleImageRequest({ ...request, output_format: 'png', size: '1536x1024' }).generationConfig.imageConfig, { aspectRatio: '3:2', imageSize: '1K', imageOutputOptions: { mimeType: 'image/png' } });
   for (const change of [{ mask: '' }, { mask: 'mask' }, { n: 2 }, { size: 'auto' }, { output_format: 'webp' }, { images: [{ image_url: 'https://private.example/image' }] }, { images: Array(15).fill(refs[0]) }, { prompt: 'x'.repeat(30001) }]) assert.throws(() => googleImageRequest({ ...request, ...change }), fails('request'));
 });
 
@@ -53,6 +53,22 @@ test('a saved image choice changes the real endpoint, body and credential, inclu
   routes.lesson_image = 'gpt-realtime-2.1';
   await assert.rejects(routedImageResponse('lesson_image', { request, db, fetchImpl, ...options }), fails('provider'));
   assert.equal(calls.length, 2);
+});
+
+test('Google image transport uses native REST output options for both image models and storage formats', async () => {
+  for (const selected of ['gemini-3.1-flash-image', 'gemini-3-pro-image']) for (const format of ['jpeg', 'png']) {
+    let calls = 0;
+    const result = await generateGoogleImage(selected, { ...request, output_format: format }, { ...options, fetchImpl: async (url, init) => {
+      calls++; assert.match(url, new RegExp('/models/' + selected.replaceAll('.', '\\.') + ':generateContent$'));
+      const config = JSON.parse(init.body).generationConfig.imageConfig;
+      // The native ImageConfig schema accepts imageOutputOptions. The SDK-only
+      // convenience fields would be rejected by the REST service as HTTP 400.
+      assert.deepEqual(Object.keys(config).sort(), ['aspectRatio', 'imageOutputOptions', 'imageSize']);
+      assert.deepEqual(config.imageOutputOptions, { mimeType: 'image/' + format, ...(format === 'jpeg' ? { compressionQuality: 65 } : {}) });
+      return { ok: true, status: 200, json: async () => complete };
+    } });
+    assert.equal(calls, 1); assert.ok(result.bytes.equals(png));
+  }
 });
 
 test('a worker uses the exact image model it reserved, with strict action compatibility', async () => {
@@ -101,7 +117,7 @@ test('Designer edit references use the configured image model and keep PNG stora
   const bytes = await characterImage('unused-openai-key', 'Keep the same person; change the background.', [image], async (url, init) => {
     assert.match(url, /gemini-3-pro-image:generateContent$/);
     const body = JSON.parse(init.body); assert.deepEqual(body.contents[0].parts[0], { inlineData: { mimeType: 'image/png', data: encoded } });
-    assert.equal(body.generationConfig.imageConfig.outputMimeType, 'image/png');
+    assert.equal(body.generationConfig.imageConfig.imageOutputOptions.mimeType, 'image/png');
     return { ok: true, json: async () => complete };
   }, { action: 'designer_image_edit', db: dbFor({ designer_image_edit: 'gemini-3-pro-image' }), project: 'test-project', tokenProvider: options.tokenProvider });
   assert.deepEqual(bytes, png);

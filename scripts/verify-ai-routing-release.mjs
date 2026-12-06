@@ -6,7 +6,9 @@ import { fileURLToPath } from 'node:url';
 
 // This release deliberately starts at the last published application, not an open review PR.
 export const BASE_SHA = 'c27978d541d348719a5bca7de714df6f6f004aaa';
-export const BASE_BUILD = '1796209585964';
+// The follow-up is applied to the verified AI routing release; the source scope
+// remains anchored above so unrelated review branches cannot enter this release.
+export const BASE_BUILD = '1796550084341';
 export const RELEASE_BRANCH = 'release/ai-routing-google-cloud-20261206';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const SITE = 'https://eltsuite.com';

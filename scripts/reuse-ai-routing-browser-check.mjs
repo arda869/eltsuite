@@ -1,8 +1,10 @@
 import { appendFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 
 // The full suite already passed for this exact release. Reuse that result only
-// for the subsequent declarative fix which explicitly removes old key bindings.
+// for explicit removal of old key bindings and the exact reviewed backend-only
+// provider corrections below. Browser fixtures do not import these adapters.
 // Every application, model, asset, dependency and browser-test change reruns it.
 const VERIFIED_SHA = '941aa388eb20dcc8762efd890ca6cd2b8f0152ac';
 const VERIFIED_RUN = 47632190000;
@@ -13,6 +15,12 @@ const releaseFiles = new Set([
   'scripts/verify-ai-routing-release.mjs',
   'scripts/reuse-ai-routing-browser-check.mjs',
 ]);
+// Pin reviewed contents, not just paths. Any further adapter change reruns the
+// browser suite. Fresh backend regression checks and builds always run.
+const reviewedBackendHashes = new Map([
+  ['functions/ai/image-provider.js', '67b6869338add40636fe1c6da16675b7f897bdfb2dc50c6fe4c5531d763b4ece'],
+  ['functions/speech/provider.js', '4440a994543d2b504cfe721336ac0a91f4f119c4b0933eb24ee0e21689b124e0'],
+]);
 
 async function reusable() {
   if (process.env.GITHUB_REPOSITORY !== 'arda869/eltsuite' || !process.env.GH_TOKEN) return false;
@@ -21,6 +29,11 @@ async function reusable() {
   if (!changed.length || git('diff', '--name-only', '--diff-filter=D', VERIFIED_SHA, 'HEAD')) return false;
   for (const file of changed) {
     if (releaseFiles.has(file) || /^(?:functions|test)\/.+\.test\.mjs$/.test(file)) continue;
+    if (reviewedBackendHashes.has(file)) {
+      const source = execFileSync('git', ['show', 'HEAD:' + file]);
+      if (createHash('sha256').update(source).digest('hex') !== reviewedBackendHashes.get(file)) return false;
+      continue;
+    }
     if (!/^functions\/.+\.js$/.test(file)) return false;
     const before = git('show', VERIFIED_SHA + ':' + file), after = git('show', 'HEAD:' + file);
     const withoutEmptyBinding = source => source.replace(/secrets:\s*\[\s*\],?\s*/g, '');
@@ -40,5 +53,5 @@ let reuse = false;
 try { reuse = await reusable(); } catch { /* Missing evidence means run the suite. */ }
 if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `reuse=${reuse}\n`);
 console.log(reuse
-  ? `Reusing successful browser/accessibility verification from run ${VERIFIED_RUN}: all browser inputs are unchanged; only explicit empty secret bindings and release checks differ. Backend, manifest, build and deployment checks still run.`
+  ? `Reusing successful browser/accessibility verification from run ${VERIFIED_RUN}: browser inputs are unchanged; differences are empty secret bindings, exact reviewed backend adapters and release checks. Backend, manifest, build and deployment checks still run.`
   : 'Browser verification cannot be reused. The complete browser/accessibility suite will run.');

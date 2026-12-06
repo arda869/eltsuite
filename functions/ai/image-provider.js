@@ -14,7 +14,8 @@ import { resolveProviderKey } from './provider-secrets.js';
 
 // Native Google Cloud GenerateContent, not the text-only compatibility endpoint.
 // https://docs.cloud.google.com/vertex-ai/generative-ai/docs/multimodal/image-generation
-// https://googleapis.github.io/js-genai/release_docs/interfaces/types.ImageConfig.html
+// REST uses nested imageOutputOptions, unlike the SDK's convenience fields.
+// https://docs.cloud.google.com/gemini-enterprise-agent-platform/reference/rest/Shared.Types/GeminiExample#ImageConfig
 const sizes = { '1024x1024': [1024, 1024, '1:1'], '1536x1024': [1536, 1024, '3:2'], '1024x1536': [1024, 1536, '2:3'] };
 const MAX_PROVIDER_BYTES = 20 * 1024 * 1024;
 const exec = promisify(execFile);
@@ -39,8 +40,8 @@ export function googleImageRequest(request) {
     contents: [{ role: 'user', parts }],
     generationConfig: {
       responseModalities: ['TEXT', 'IMAGE'], candidateCount: 1, maxOutputTokens: 4096,
-      imageConfig: { aspectRatio: sizes[request.size][2], imageSize: '1K', outputMimeType: 'image/' + request.output_format,
-        ...(request.output_format === 'jpeg' ? { outputCompressionQuality: request.output_compression ?? 65 } : {}) },
+      imageConfig: { aspectRatio: sizes[request.size][2], imageSize: '1K', imageOutputOptions: { mimeType: 'image/' + request.output_format,
+        ...(request.output_format === 'jpeg' ? { compressionQuality: request.output_compression ?? 65 } : {}) } },
     },
   };
 }
