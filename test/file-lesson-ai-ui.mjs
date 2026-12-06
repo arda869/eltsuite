@@ -68,8 +68,9 @@ try {
         part('review-gist', 'Read quickly. Choose the main point.', [p('What is the passage mainly about?')]),
         part('review-evidence', 'Decide whether the claim is True, False or Not Given.', [{ type: 'paragraph', content: [{ type: 'text', text: 'The position of a green space is irrelevant. ' }, { type: 'choice', attrs: { id: 'review-tfng', options: ['True', 'False', 'Not Given'], correct: -1, multi: false, display: 'dropdown' } }] }]),
         part('review-discussion', 'Discuss. Which change would you recommend for your neighbourhood?', [p('Support your decision with evidence from the passage.')]),
+        part('review-exit', 'Explain which information is missing.', [{ type: 'paragraph', content: [{ type: 'text', text: 'Give the missing comparison. ' }, { type: 'gap', attrs: { id: 'review-exit-answer', answers: [] } }] }]),
       ] },
-      key: { 'review-tfng': { kind: 'mcq', correct: 1, feedback: 'The passage states that position matters as much as contents.' } },
+      key: { 'review-tfng': { kind: 'mcq', correct: 1, feedback: 'The passage states that position matters as much as contents.' }, 'review-exit-answer': { kind: 'gap', answers: ['visitor totals before and during the trial'] } },
       notes: 'After checking the evidence, invite learners to compare their recommendations.',
     } }));
   });
@@ -94,7 +95,8 @@ try {
   assert.notEqual(retriedRequest.requestId, firstRequest.requestId, 'retry generates a fresh draft instead of resuming the previous one');
   assert.equal(retriedRequest.direction, request);
   assert.equal(retriedRequest.minutes, 60);
-  assert.equal(await reviewDialog.locator('.subtask').count(), 3, 'author review shows all parts, including questions and final discussion');
+  assert.equal(await reviewDialog.locator('.subtask').count(), 4, 'author review shows all parts, including questions, discussion and exit check');
+  assert.equal(await reviewDialog.locator('[data-qid="review-exit-answer"] input').inputValue(), 'visitor totals before and during the trial', 'teacher review deliberately displays the private model answer');
   assert.equal(await reviewDialog.getByRole('button', { name: /^Next: part/ }).count(), 0, 'author review does not conceal later parts behind learner progression');
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 850 });
@@ -116,6 +118,10 @@ try {
   assert.equal(await page.locator('.lf-learner-preview .subtask').count(), 1, 'normal task keeps its existing staged learner progression');
   await page.getByRole('button', { name: 'Next: part b' }).click();
   assert.equal(await page.locator('.lf-learner-preview .subtask').count(), 2, 'normal next-part control still works');
+  await page.getByRole('button', { name: 'Next: part c' }).click();
+  await page.getByRole('button', { name: 'Next: part d' }).click();
+  assert.equal(await page.locator('.lf-learner-preview [data-qid="review-exit-answer"] input').inputValue(), '', 'saved learner exit field does not inherit the teacher review answer');
+  assert.ok(!(await page.locator('.lf-learner-preview').innerText()).includes('visitor totals before and during the trial'), 'private exit model is absent from the learner page');
   await page.getByRole('radio', { name: 'Digital', exact: true }).click();
   await page.locator('.lf-ai-tools > summary').click();
   await page.getByRole('button', { name: 'Create a task with AI' }).click();

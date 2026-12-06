@@ -53,19 +53,27 @@ export function fileTaskDraftResult(mode, value, scope, minutes) {
   return { title: activity.title, instructions: activity.subTasks.length ? '' : activity.instructions, content: native.content, key: native.key, notes: native.notes };
 }
 
+const speakingTimerGuidance = 'SPEAKING TIMERS: With pairs=true, a pq-speaking timer is seconds per speaker, not the duration of the whole stage. The partner receives the same timer again: two turns must fit within the stage, together with any planning, joint decision and feedback. For shared pair discussion or negotiation without separate timed turns, pairs=false provides one shared countdown for the whole activity; make the joint task clear in the prompt and keep that countdown within the whole-stage allowance. Alternatively use ordinary discussion questions or editable text without a speaking timer. Do not use timer=0 to omit a timer: it disables Start. Flag a full-stage allowance assigned to each speaker as a timing defect; a single shared timer with pairs=false is valid. INDEPENDENT PRACTICE: Unless the teacher explicitly requests repetition, avoid giving away assessed independent answers in earlier guided or worked examples. Practise the same strategy with a different claim and evidence; paraphrasing the identical answer-bearing fact is not a fresh assessment item.';
+
 // The same contract is used by generation and provider-payload regression checks.
 export function fileTaskCreationContract(minutes = null) {
   const schema = taskCreationSchema(false);
   schema.properties.tasks.maxItems = 1;
   const task = schema.properties.tasks.items;
   schema.$defs.importElement.anyOf = schema.$defs.importElement.anyOf.filter(branch => !branch.properties.kind.enum[0].startsWith('ca-'));
+  const speakingIndex = schema.$defs.importElement.anyOf.findIndex(branch => branch.properties.kind.enum[0] === 'pq-speaking');
+  if (speakingIndex >= 0) {
+    const speaking = structuredClone(schema.$defs.importElement.anyOf[speakingIndex]);
+    speaking.properties.data.properties.timer.description = 'With pairs=true: seconds PER SPEAKER for two turns. Both turns plus preparation and feedback must fit the stage. With pairs=false: one shared countdown, also valid for collaborative pair/group discussion within the whole-stage allowance.';
+    schema.$defs.importElement.anyOf[speakingIndex] = speaking;
+  }
   task.properties.stageId = { type: 'string', enum: ['tool'] };
   task.properties.minutes = { type: 'integer', minimum: minutes ?? 1, maximum: minutes ?? 60 };
   task.properties.mediaPlan.maxItems = 0;
   task.properties.roles.maxItems = 0;
   task.properties.versions.maxItems = 0;
   const instructions = activityInstructions + '\nCreate exactly one complete task at stageId tool. This Lesson is a standalone file, without a Class profile or learner data. Never claim to know learners or previous results. Do not request any image or audio: mediaPlan must be []. Use editable native text and question elements; include complete answers. For differentiation preserve the selected task’s aim but change scaffolding or demand, not add unrelated work. Keep the draft original. One task may contain a complete sequence of connected subTasks: include every learner-facing part requested, not just the reading passage or a description in teacher notes. Put each learner action and response in its own subTask. Shared reading input may stay at task level, but when the request needs a lead-in before seeing the passage, put the passage in the first reading subTask so it is revealed at that point. Do not shorten or omit requested materials to make the task brief. When input.minutes is null, follow any duration in teacherDirection, otherwise choose a realistic duration between 1 and 60 minutes; an explicitly selected input.minutes is authoritative. For closed judgement practice, avoid predictable answer cycles: redesign statements while keeping their order of evidence in the passage, never change a correct key merely to vary the pattern. For True/False/Not Given, distinguish explicit counterevidence from genuinely missing information. A statement that a trial has already happened is not Not Given when the passage clearly says that same trial is only proposed for the future; revise any ambiguous statement. Native question elements supply their own numbering: omit manual question-number prefixes, and refer to keys by part title plus distinctive claim text or actual native IDs rather than invented numbers. Native example=true reveals its answer immediately: ask learners to explain the supplied answer, or use an ordinary question when they must decide before feedback.';
-  return { schema, instructions };
+  return { schema, instructions: instructions + '\n' + speakingTimerGuidance };
 }
 
 const completionSchema = object({ complete: { type: 'boolean' }, issues: { type: 'array', minItems: 0, maxItems: 8, items: { type: 'string', minLength: 1, maxLength: 600 } } });
@@ -83,7 +91,7 @@ export async function checkFileTaskCompletion({ value, args, generate, reserve, 
     remaining = deadline - Date.now();
     if (remaining < 15000) throw new GenerationError('timeout');
     const reviewed = await generate({ ...args, name: 'review', schema: completionSchema, maxOutputTokens: 8000,
-      timeoutMs: Math.min(120000, remaining), instructions: completionInstructions,
+      timeoutMs: Math.min(120000, remaining), instructions: completionInstructions + '\n' + speakingTimerGuidance,
       input: { teacherDirection: args.input.teacherDirection, mode: args.input.mode, minutes,
         selectedTask: args.input.selectedTask, draft: fileTaskDraftResult(args.input.mode, current, scope, minutes) } });
     if (Date.now() >= deadline) throw new GenerationError('timeout');

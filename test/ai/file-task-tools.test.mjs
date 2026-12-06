@@ -19,6 +19,19 @@ test('a new standalone task is native, reviewable, and keeps the key separate', 
   assert.throws(() => fileTaskDraftResult('next', { ...generated, tasks: [{ ...activity, mediaPlan: [{ kind: 'image' }] }] }, [], 10), /media|Invalid/i);
 });
 
+test('an exit explanation stays in the private key through save and learner conversion', async () => {
+  const { mergeKey, splitKey } = await import('../../functions/ai/import-question-core.js');
+  const answer = 'D: some lighting remains on all night. D–E: no comparative costs are given.';
+  const result = fileTaskDraftResult('next', { ...generated, tasks: [{ ...activity, questions: [], inlineElements: [{
+    kind: 'shortAnswer', prompt: 'Give the counterevidence or missing information.', reason: 'Check the reasoning.',
+    feedback: 'Teacher review accepts equivalent explanations.', example: false, needs: [], data: { answers: [answer] },
+  }] }] }, [], 10);
+  assert.doesNotMatch(JSON.stringify(result.content), /some lighting remains on all night/);
+  assert.ok(Object.values(result.key).some(entry => entry.answers?.includes(answer)));
+  const learner = splitKey(mergeKey(result.content, result.key), true).content;
+  assert.doesNotMatch(JSON.stringify(learner), /some lighting remains on all night/);
+});
+
 test('editing can revise text while preserving the existing question structure', () => {
   const result = fileTaskDraftResult('edit', { summary: 'Clearer title', changes: [{ path: 'title', before: source.title, after: 'Past-tense gap' }], answers: [] }, [source], 10);
   assert.equal(result.title, 'Past-tense gap');
@@ -225,7 +238,7 @@ test('duplicate draft requests resume their own status but cannot change the ope
 test('standalone review checks the specific trial defects and carries concrete repairs forward', async () => {
   const { fileTaskCreationContract } = await import('../../functions/ai/file-task-tools.js');
   const contract = fileTaskCreationContract(60);
-  const defects = ['The 12 judgement keys repeat an obvious three-answer cycle.', 'The claimed completed trial contradicts the proposed future trial.', 'Example answers are visible before the requested attempt.', 'Manual prompt numbers duplicate native numbering and misidentify the key.'];
+  const defects = ['The 12 judgement keys repeat an obvious three-answer cycle.', 'The claimed completed trial contradicts the proposed future trial.', 'Example answers are visible before the requested attempt.', 'Manual prompt numbers duplicate native numbering and misidentify the key.', 'A paired speaking timer gives each speaker ten minutes inside a ten-minute stage.', 'A guided example gives away an independent assessment answer by using the identical garden fact.'];
   const calls = [];
   await completionCall({ args: { ...completionArgs, ...contract }, generate: async args => {
     calls.push(args);
@@ -238,12 +251,20 @@ test('standalone review checks the specific trial defects and carries concrete r
     assert.match(args.instructions, /predictable repeated answer cycles/);
     assert.match(args.instructions, /example=true answers being visible immediately/);
     assert.match(args.instructions, /manual numeric prefixes/);
+    assert.match(args.instructions, /seconds per speaker, not the duration of the whole stage/);
+    assert.match(args.instructions, /full-stage allowance assigned to each speaker as a timing defect/);
+    assert.match(args.instructions, /a single shared timer with pairs=false is valid/);
+    assert.match(args.instructions, /paraphrasing the identical answer-bearing fact is not a fresh assessment item/);
     assert.match(args.instructions, /concrete blocking defects, not optional improvements/);
     return { value: calls.length === 1 ? { complete: false, issues: defects } : { complete: true, issues: [] } };
   } });
   assert.match(contract.instructions, /redesign statements while keeping their order of evidence/);
   assert.match(contract.instructions, /ordinary question when they must decide before feedback/);
   assert.match(contract.instructions, /omit manual question-number prefixes/);
+  assert.match(contract.instructions, /For shared pair discussion or negotiation without separate timed turns, pairs=false provides one shared countdown/);
+  const speakingSchema = schema => schema.$defs.importElement.anyOf.find(branch => branch.properties.kind.enum[0] === 'pq-speaking').properties.data.properties.timer;
+  assert.match(speakingSchema(contract.schema).description, /seconds PER SPEAKER/i);
+  assert.equal(speakingSchema(taskCreationSchema(false)).description, undefined, 'standalone advice does not mutate the shared/manual speaking schema');
   assert.deepEqual(calls.map(args => args.name), ['review', 'editorial_repair', 'review']);
 });
 
