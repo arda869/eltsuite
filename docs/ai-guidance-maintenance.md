@@ -22,11 +22,19 @@ This document is for maintainers. Do not append repository documentation to prov
 | Answer keys | Use the narrow answer-validity and evidence checks; do not redesign the lesson. |
 | Teaching Coach | Use concise, conversational, evidence-focused checks without producing an unsolicited full lesson or assessing the teacher globally. |
 | Teacher training | Use the trainer-specific subset. Do not treat teaching expertise as English proficiency. |
+| Dialogue creation | Use concise checks for responsive turns, appropriate register, natural follow-ups and a listening purpose within the dialogue request. Do not add full lesson stages. |
+| Contextual definitions | Match the intended sense, learner level and surrounding sentence. Keep the definition, example and optional model consistent; do not add a lesson or unsupported claims. |
+| Classroom games | Preserve the selected game rules, item format and answer contract. Check useful target practice, plausible distractors, clear answers and shortcuts that would allow winning without the intended language. |
+| Lyrics | Preserve the requested song format and constraints. Use meaningful, original chunks and natural language rather than an unrelated word list; do not add lesson-generation requirements. |
+| Speaking feedback | Match the teacher's focus and the evidence available. Transcript-based feedback cannot judge unheard pronunciation, accent, pace or audio quality. |
+| Realtime speaking partner | Respond to the learner's actual contribution with relevant follow-ups, clarification or repair. Preserve the existing role, time, turn and correction contract. |
 | Faithful import or rebuild | Preserve the dedicated import contract. Do not add the material-generation guidance to a task whose purpose is faithful reconstruction. |
 
 The provider rejects reserved internal research containers before request capture, token counting or provider transmission. `functions/ai/guidance-boundary.js` is a fail-closed structural check, not a universal text redactor or a detector of every possible source title. The primary protection is that production never loads private research records. Do not bypass the boundary by embedding those records in ordinary text fields.
 
 Teacher-provided lesson content and legitimate public factual sources remain separate. Preserve required public-source attribution and existing lesson references. Do not indiscriminately remove every title, URL, citation or source ID from a teacher's material.
+
+The coverage record in [AI guidance coverage](ai-guidance-coverage.md) separates integrated principles, narrow-feature work and deliberately excluded material. It is not a claim that every useful finding has been incorporated.
 
 ## Adding a new finding
 
@@ -52,5 +60,9 @@ Teacher-provided lesson content and legitimate public factual sources remain sep
 | Feedback | Corrections match the teacher's chosen focus and task purpose. Normal informal language is not automatically treated as wrong. |
 | Media-dependent task | Required assets are present and usable, or an honest executable alternative is supplied. A script does not prove a recording's accent, pace or sound quality. |
 | Completion and keys | Solve fixed answers independently; check alternatives, role balance, contradictions, rules, output space and final rendered legibility. |
+| Contextual definition and model | The definition fits the sense in the supplied sentence. Examples and models demonstrate that same sense at the requested level without circular wording or invented facts. |
+| Classroom quiz | The correct answer is defensible and distractors are plausible. Option length, repeated wording, answer order or game mechanics must not let learners bypass the intended knowledge or language. |
+| Lyrics | Useful chunks carry a coherent meaning and fit the requested context. Repetition supports purposeful recall; it does not turn the output into a disconnected word list. |
+| Speaking feedback from text | Ground observations in the transcript. Do not infer mispronunciation, accent, delivery speed or sound quality from text alone. |
 
 Deterministic tests establish software behaviour and guidance delivery, not pedagogical quality. Simulations can expose functional defects but cannot establish enjoyment, classroom timing, learning gains or user approval. Turn counts are participation estimates, not duration or quality scores. Keep the existing editorial repair gate and teacher review; this update adds no new paid evaluation call.

@@ -45,7 +45,7 @@ test('training, answer checking and coaching have narrower guidance',async()=>{
 });
 
 test('faithful import, public research and unrelated jobs keep their own contracts',async()=>{
- for(const name of ['rebuild','importKinds','importSenseCheck','importRepair','importPictureCheck','research','research_review','help_selection','speaking_feedback']) {
+ for(const name of ['rebuild','importKinds','importSenseCheck','importRepair','importPictureCheck','research','research_review','help_selection']) {
   const sent=await request(name);
   assert.equal(materialGuidanceFor(name,{}),'');
   assert.equal(sent.instructions,'Keep this action and output contract.');
