@@ -29,7 +29,7 @@ test('selected Google image models reserve enough for output before the teacher 
 test('new lesson voice models reserve their larger allowance while the default stays unchanged',()=>{
  const asset={kind:'audio',lines:[{},{}]},now=Date.parse('2026-12-06');
  assert.equal(mediaReservation(asset,0,now).amount,120000);
- for(const model of ['gpt-realtime-2.1','eleven_v4','eleven_v3','eleven_multilingual_v2','eleven_flash_v2_5']) {
+ for(const model of ['gpt-realtime-2.1','gpt-audio-1.5','eleven_v4','eleven_v3','eleven_multilingual_v2','eleven_flash_v2_5','eleven_flash_v2']) {
   assert.equal(mediaReservation({...asset,model},0,now).amount,1000000);
   assert.throws(()=>mediaReservation({...asset,model},19500000,now));
   assert.equal(mediaReservation({...asset,model},19500000,now,true).balance,20500000);

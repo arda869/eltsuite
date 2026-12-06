@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 export const BASE_SHA = 'c27978d541d348719a5bca7de714df6f6f004aaa';
 // The follow-up is applied to the verified AI routing release; the source scope
 // remains anchored above so unrelated review branches cannot enter this release.
-export const BASE_BUILD = '1796550084341';
+export const BASE_BUILD = '1796551178836';
 export const RELEASE_BRANCH = 'release/ai-routing-google-cloud-20261206';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const SITE = 'https://eltsuite.com';
@@ -40,9 +40,13 @@ export const ALLOWED_PATHS = new Set([
   'functions/ai/routing-lab.test.mjs',
   'functions/ai/token-count.js',
   'functions/costs/admin.js',
+  'functions/costs/context.js',
+  'functions/costs/export.js',
   'functions/costs/fetch.js',
+  'functions/costs/ledger.js',
   'functions/costs/pricing.js',
   'functions/costs/realtime.js',
+  'functions/costs/report.js',
   'functions/definitions/pictures.js',
   'functions/definitions/index.js',
   'functions/designer/index.js',
@@ -59,6 +63,10 @@ export const ALLOWED_PATHS = new Set([
   'functions/songs/provider.js',
   'functions/speaking/index.js',
   'functions/speech/contract.js',
+  'functions/speech/audio.js',
+  'functions/speech/google.js',
+  'functions/speech/google-voices.js',
+  'functions/speech/openai-tts.js',
   'functions/speech/dialogue.js',
   'functions/speech/elevenlabs.js',
   'functions/speech/index.js',
@@ -73,6 +81,7 @@ export const ALLOWED_PATHS = new Set([
   'scripts/verify-ai-routing-release.mjs',
   'src/editor/MediaBrief.tsx',
   'src/lib/speech.ts',
+  'src/lib/aiCostExport.ts',
   'src/lib/voicePreviews.ts',
   'src/media/SpeechComposer.tsx',
   'src/pages/admin/AiCosts.tsx',
@@ -81,6 +90,10 @@ export const ALLOWED_PATHS = new Set([
   'src/video/AIVideo.tsx',
   'src/video/VideoBrief.tsx',
   'test/ai/costs.test.mjs',
+  'test/ai-costs-ui.mjs',
+  'test/ai/cost-export.test.mjs',
+  'test/ai/cost-metadata.test.mjs',
+  'test/ai/cost-workbook.test.mjs',
   'test/ai/anthropic-provider.test.mjs',
   'test/ai/deepseek-provider.test.mjs',
   'test/ai/google-costs.test.mjs',
@@ -94,8 +107,12 @@ export const ALLOWED_PATHS = new Set([
   'test/ai/provider-keys.test.mjs',
   'test/ai/speaking-routing.test.mjs',
   'test/mock/functions.ts',
+  'test/mock/ai-costs.ts',
   'test/smoke.mjs',
   'test/speech/media-routing.test.mjs',
+  'test/speech/google.test.mjs',
+  'test/speech/lesson-speech.test.mjs',
+  'test/speech/openai-tts.test.mjs',
   'test/speech/songs.test.mjs',
   'test/video-provider.test.mjs',
   'test/video-secret-binding.test.mjs',

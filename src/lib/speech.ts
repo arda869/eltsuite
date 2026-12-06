@@ -4,10 +4,10 @@ export const SPEECH_VOICES = ['marin', 'cedar', 'coral', 'ash', 'sage', 'verse',
 export type SpeechRequest = { text: string; voice: string; accent: string; direction: string; expectedModel?: string };
 export type SpeechTake = { samples: Float32Array; rate: number; transcript: string };
 export type SpeechVoice = { id: string; label: string; previewURL?: string; nativeAccent?: string };
-export type SpeechVoiceOptions = { provider: 'OpenAI' | 'ElevenLabs'; model: string; voices: SpeechVoice[]; supportsAccent: boolean; supportsDirections: boolean };
+export type SpeechVoiceOptions = { provider: 'OpenAI' | 'ElevenLabs' | 'Google Cloud'; model: string; voices: SpeechVoice[]; supportsAccent: boolean; supportsDirections: boolean };
 export async function recordingVoiceOptions(): Promise<SpeechVoiceOptions> {
   const result = (await httpsCallable<unknown, SpeechVoiceOptions>(getFunctions(app, 'us-central1'), 'recordingVoiceOptions')({})).data;
-  if (!['OpenAI', 'ElevenLabs'].includes(result.provider) || !result.model || !Array.isArray(result.voices) || !result.voices.length || result.voices.some(voice => !voice.id || !voice.label)) throw Error('No voices are available from the selected provider. Try again or ask a Super Admin to check the voice connection.');
+  if (!['OpenAI', 'ElevenLabs', 'Google Cloud'].includes(result.provider) || !result.model || !Array.isArray(result.voices) || !result.voices.length || result.voices.some(voice => !voice.id || !voice.label)) throw Error('No voices are available from the selected provider. Try again or ask a Super Admin to check the voice connection.');
   return result;
 }
 export async function createSpeech(request: SpeechRequest): Promise<SpeechTake> {

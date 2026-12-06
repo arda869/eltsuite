@@ -1,7 +1,11 @@
 import {beginAttempt,settleAttempt} from '../costs/ledger.js';
 import {normaliseUsage} from '../costs/pricing.js';
 import WebSocket from 'ws';
-import { prepareSpeechScript, speechInstructions, VOICES } from './contract.js';
+import { markCostFailure } from '../costs/context.js';
+import { GOOGLE_SPEECH_MODELS, generateGoogleSpeech } from './google.js';
+import { OPENAI_AUDIO_MODELS, generateOpenAISpeech, checkOpenAISpeechModel } from './openai-tts.js';
+import { prepareSpeechScript, speechInstructions, transcriptReadsDirection, VOICES } from './contract.js';
+import { MEDIA_ACTIONS } from '../ai/models.js';
 import { liveMediaModelFor } from '../ai/live-routing.js';
 import { readProviderSecret, resolveProviderKey } from '../ai/provider-secrets.js';
 import { GenerationError } from '../ai/errors.js';
@@ -27,39 +31,29 @@ function speechProviderFailure(details) {
   return error;
 }
 
-export function transcriptReadsDirection(transcript, spoken, cues) {
-  const tokens = value => (value.toLowerCase().match(/[\p{L}]+/gu) || []);
-  const heard = tokens(transcript), expected = tokens(spoken);
-  const occurrences = (source, phrase) => source.reduce((count, word, index) =>
-    count + (word === phrase[0] && phrase.every((part, offset) => source[index + offset] === part) ? 1 : 0), 0);
-  const wordCount = (source, word) => source.filter(part => part === word).length;
-  return cues.some(({ direction }) => {
-    const cue = tokens(direction);
-    if (!cue.length) return false;
-    if (occurrences(heard, cue) > occurrences(expected, cue)) return true;
-    // The voice can read only part of a multi-word direction. Compare cue words
-    // with the script so a legitimate use of the same word is still accepted.
-    return cue.some(word => word.length >= 4 && wordCount(heard, word) > wordCount(expected, word));
-  });
-}
+export { transcriptReadsDirection } from './contract.js';
 
 // One session per utterance keeps speakers' voices independent. PCM is returned without
 // lossy encoding; the editor resamples to its project rate and encodes only when saving.
-export async function generateSpeech(key, request, { Socket = WebSocket, timeout = 85000, modelResolver = liveMediaModelFor, fetchImpl, readSecret = readProviderSecret, openaiSecretProvider } = {}) {
+async function generateSpeechTake(key, request, { Socket = WebSocket, timeout = 85000, modelResolver = liveMediaModelFor, fetchImpl, readSecret = readProviderSecret, openaiSecretProvider, googleTokenProvider, googleProjectId, action = 'recording_speech' } = {}) {
   const prepared = prepareSpeechScript(request.text);
   if (!prepared.spoken) throw Error('Add words to speak as well as delivery directions.');
-  const model = await modelResolver('recording_speech', 'gpt-realtime-2.1-mini');
+  if (!['recording_speech', 'lesson_speech'].includes(action)) throw new GenerationError('request');
+  const model = await modelResolver(action, 'gpt-realtime-2.1-mini');
+  if (!MEDIA_ACTIONS.find(entry => entry.id === action)?.models.includes(model)) throw new GenerationError('model_access');
   if (request.expectedModel && request.expectedModel !== model) {
     const error = Error('The voice model has changed. Reload the voice choices before creating this take.');
     error.code = 'speech-route-changed'; throw error;
   }
   // Leave room for the voice-catalogue lookup and settlement inside the
   // callable's 100-second deadline.
-  if (ELEVEN_SPEECH_MODELS.includes(model)) return generateElevenSpeech(await readSecret('elevenlabs'), request, { model, fetchImpl, timeout: Math.min(timeout, 70000) });
+  if (ELEVEN_SPEECH_MODELS.includes(model)) return generateElevenSpeech(await readSecret('elevenlabs'), request, { model, fetchImpl, action, timeout: Math.min(timeout, 70000) });
+  if (GOOGLE_SPEECH_MODELS.includes(model)) return generateGoogleSpeech(request, { model, fetchImpl, tokenProvider: googleTokenProvider, project: googleProjectId, timeout: Math.min(timeout, 70000) });
+  if (OPENAI_AUDIO_MODELS.includes(model)) return generateOpenAISpeech(key, request, { model, fetchImpl, openaiSecretProvider, action, timeout: Math.min(timeout, 70000) });
   if (!SPEECH_MODELS.includes(model)) throw Error('The selected voice model is not supported by this recording editor.');
   if (!VOICES.includes(request.voice)) throw Error('The voice provider has changed. Choose an OpenAI voice before creating this take.');
   const currentKey = await resolveProviderKey('openai', key, { secretProvider: openaiSecretProvider });
-  const attempt=await beginAttempt({provider:'openai',model,ceilingMicroUsd:model === 'gpt-realtime-2.1' ? 500000 : 100000});
+  const attempt=await beginAttempt({provider:'openai',model,ceilingMicroUsd:model === 'gpt-realtime-2.1' ? 500000 : 100000,metadata:{action}});
   let billingResponse;
   return new Promise((resolve, reject) => {
     const socket = new Socket(`wss://api.openai.com/v1/realtime?model=${encodeURIComponent(model)}`, { headers: { Authorization: `Bearer ${currentKey}` } });
@@ -116,9 +110,15 @@ export async function generateSpeech(key, request, { Socket = WebSocket, timeout
   });
 }
 
+export async function generateSpeech(key, request, options) {
+  try { return await generateSpeechTake(key, request, options); }
+  catch (error) { markCostFailure(); throw error; }
+}
+
 // An explicit administrator check uses one short, non-private utterance.
 export async function checkSpeechModel(model, { key, Socket, fetchImpl, timeout = 45000 } = {}) {
   if (!key) throw Error('The voice service key is not configured.');
+  if (OPENAI_AUDIO_MODELS.includes(model)) return checkOpenAISpeechModel(model, { key, fetchImpl, timeout });
   if (ELEVEN_SPEECH_MODELS.includes(model)) return checkElevenSpeechModel(model, { key, fetchImpl, timeout });
   const result = await generateSpeech(key, { text: 'Hello.', voice: 'marin', accent: '', direction: '' }, {
     ...(Socket ? { Socket } : {}), timeout, modelResolver: async () => model, openaiSecretProvider: async () => key,

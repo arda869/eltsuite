@@ -51,7 +51,7 @@ export const httpsCallable = (_app: unknown, name: string) => async (d: any) => 
       const requiredKey = model.requiredKey || ({ OpenAI: 'openai', 'Google AI Studio': 'googleAIStudio' } as Record<string,string>)[model.provider];
       const keyReady = !requiredKey || state.credentials[requiredKey]?.stored === true;
       const ready = keyReady && (!model.requiresCheck || !!state.checkedModels?.[id] || (model.provider === 'Google Cloud' && model.modality === 'text' && state.cloudReady));
-      return [id, { ...model, requiredKey, ready, status: !keyReady ? 'key_required' : ready ? 'verified' : 'not_checked' }];
+      return [id, { ...model, requiredKey, ready, canCheck: true, checkStatus: state.failedModels?.[id] ? 'unavailable' : state.checkedModels?.[id] ? 'verified' : 'not_checked', message: state.failedModels?.[id] ? 'The provider could not complete this sample request.' : undefined, status: !keyReady ? 'key_required' : ready ? 'verified' : 'not_checked' }];
     }));
     const googleCloud = { project: 'lesson-lit', region: 'global', authentication: 'service_account', status: state.cloudReady ? 'verified' : 'not_checked', checkedAt: state.checkedAt || null, models: {} };
     const routes = { ...Object.fromEntries(AI_ACTIONS.map(action => [action.id, action.defaultModel])), ...state.routes };
@@ -90,10 +90,16 @@ export const httpsCallable = (_app: unknown, name: string) => async (d: any) => 
       return { data: { models: Object.fromEntries(Object.entries(models).map(([id, model]) => [id, model.provider === 'Google Cloud' && model.modality === 'text' ? { ...model, ready: true, status: 'verified' } : model])), googleCloud: { ...googleCloud, status: 'verified', checkedAt: state.checkedAt } } };
     }
     if (d.action === 'checkModel') {
-      if (!models[d.model]?.requiresCheck) throw Error('Choose a model that needs checking.');
+      if (!models[d.model]?.canCheck && !models[d.model]?.requiresCheck) throw Error('Choose a model that supports checking.');
       if (models[d.model].requiredKey && !state.credentials[models[d.model].requiredKey]?.stored) throw Error('Save the provider API key first.');
-      state.checkedModels = { ...state.checkedModels, [d.model]: true }; persist();
-      return { data: { models: { ...models, [d.model]: { ...models[d.model], ready: true, status: 'verified' } }, googleCloud } };
+      if (localStorage.getItem('mockModelCheckFailure') === d.model) {
+        state.failedModels = { ...state.failedModels, [d.model]: true }; persist();
+        return { data: { models: { ...models, [d.model]: { ...models[d.model], checkStatus: 'unavailable', message: 'The provider could not complete this sample request.' } }, googleCloud } };
+      }
+      state.checkedModels = { ...state.checkedModels, [d.model]: true };
+      if (state.failedModels) delete state.failedModels[d.model];
+      persist();
+      return { data: { models: { ...models, [d.model]: { ...models[d.model], ready: true, status: 'verified', checkStatus: 'verified', message: undefined } }, googleCloud } };
     }
     if (!['openai', 'googleAIStudio', 'runway', 'elevenlabs', 'deepseek', 'anthropic'].includes(d.provider)) throw Error('Choose a provider.');
     if (d.action === 'connect' && d.key === 'invalid-fixture-key') throw Object.assign(Error('ElevenLabs rejected this API key. Your previously saved key is unchanged.'), { details: { credentialStatus: 'invalid' } });
@@ -418,22 +424,22 @@ export const httpsCallable = (_app: unknown, name: string) => async (d: any) => 
   if (name === 'recordingVoiceOptions') {
     if (localStorage.getItem('mockVoiceOptionsError')) throw Error('Voice catalogue temporarily unavailable.');
     const model = localStorage.getItem('mockSpeechModel') || 'gpt-realtime-2.1-mini';
-    const eleven = model.startsWith('eleven_');
-    return { data: { provider: eleven ? 'ElevenLabs' : 'OpenAI', model, supportsAccent: !eleven, supportsDirections: !eleven,
-      voices: eleven ? [{ id: 'elevenlabs:fixture-voice-a', label: 'Alex', nativeAccent: 'British', previewURL: 'https://voices.example.test/alex.mp3' }, { id: 'elevenlabs:fixture-voice-b', label: 'Sam', nativeAccent: 'American' }] : ['marin','cedar','coral','ash','sage','verse','alloy','ballad','echo','shimmer'].map(id => ({ id, label: id[0].toUpperCase() + id.slice(1) })),
+    const eleven = model.startsWith('eleven_'), google = model.startsWith('gemini-');
+    return { data: { provider: eleven ? 'ElevenLabs' : google ? 'Google Cloud' : 'OpenAI', model, supportsAccent: !eleven, supportsDirections: !eleven,
+      voices: eleven ? [{ id: 'elevenlabs:fixture-voice-a', label: 'Alex', nativeAccent: 'British', previewURL: 'https://voices.example.test/alex.mp3' }, { id: 'elevenlabs:fixture-voice-b', label: 'Sam', nativeAccent: 'American' }] : google ? [{ id: 'google:Kore', label: 'Kore' }, { id: 'google:Puck', label: 'Puck' }] : ['marin','cedar','coral','ash','sage','verse','alloy','ballad','echo','shimmer'].map(id => ({ id, label: id[0].toUpperCase() + id.slice(1) })),
     } };
   }
   if (name === 'recordingSpeech') {
     const model = localStorage.getItem('mockSpeechModel') || 'gpt-realtime-2.1-mini';
     if (d.expectedModel && d.expectedModel !== model) throw Object.assign(Error('The voice model changed. Reload the available voices.'), { code: 'functions/failed-precondition' });
-    if (model.startsWith('eleven_') !== d.voice.startsWith('elevenlabs:')) throw Error('Choose a voice from the current provider.');
+    if (model.startsWith('eleven_') !== d.voice.startsWith('elevenlabs:') || model.startsWith('gemini-') !== d.voice.startsWith('google:')) throw Error('Choose a voice from the current provider.');
     localStorage.setItem('mockSpeechRequest', JSON.stringify(d));
     localStorage.setItem('mockVoiceCallCount',String(Number(localStorage.getItem('mockVoiceCallCount')||0)+1));
     if (d.text.includes('FAIL_TEST')) throw Error('Test voice unavailable.');
     const bytes=new Uint8Array(48000), view=new DataView(bytes.buffer);
     for(let i=0;i<24000;i++)view.setInt16(i*2,Math.sin(i/24000*Math.PI*440)*8000,true);
     let binary='';for(const byte of bytes)binary+=String.fromCharCode(byte);
-    return {data:{pcm:btoa(binary),rate:24000,transcript:d.text}};
+    return {data:{pcm:btoa(binary),rate:24000,transcript:model.startsWith('gemini-')?'':d.text}};
   }
   if (name === 'recordingDialogue') return {data:{lines:Array.from({length:d.turns},(_,i)=>({speaker:d.speakers[i%d.speakers.length].id,text:i%2?'Of course. I meant this Friday, not Thursday.':'Sorry, could you clarify which day you mean?',direction:'Natural conversational English'}))}};
   if (name === 'videoStudio') {

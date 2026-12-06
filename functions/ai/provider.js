@@ -20,6 +20,9 @@ export const teachingInstructions = `You help an experienced English language te
 export async function generate({ apiKey, model: requestedModel, schema, name, input, sourceImages = [], instructions = teachingInstructions, fetchImpl = trackedFetch, timeoutMs = 180000, maxOutputTokens, routingDb, googleTokenProvider, googleProject, deepseekSecretProvider, openaiSecretProvider, anthropicSecretProvider, forceTokenCount = false }) {
   // Each job's model comes from one table (models.js), so jobs can move models without code changes here.
   const { model, effort } = await liveRoutingFor(name, requestedModel, { db: routingDb });
+  // Operational metadata stays outside the provider body. The tracking adapter
+  // removes it before transport and records each call independently.
+  const providerFetch = (url, options = {}) => fetchImpl(url, { ...options, costMetadata: { action: name, thinkingLevel: effort } });
   checkModel(model);
   if (['outline','plan','activities','review','editorial_repair','lesson_revision'].includes(name)) {
     instructions += '\n' + (['review','editorial_repair','lesson_revision'].includes(name)?catalogueReviewInstructions:catalogueInstructions) + '\n' + (input?.trainingProfile||instructions.includes(editorialStandard)?'':editorialStandard) + '\n' + memoryInstructions + '\n' + originalityStandard + '\n' + (input?.trainingProfile ? trainerSessionStandard : referenceLessonStandard + '\n' + receptiveInputStandard + '\n' + audienceStandards(input?.classProfile));
@@ -49,20 +52,20 @@ export async function generate({ apiKey, model: requestedModel, schema, name, in
   if (!TEXT_MODELS[model].api || TEXT_MODELS[model].api === 'openai') requestBody.prompt_cache_options = { mode: 'explicit' };
   if (captureOn()) void captureRequest(name, requestBody, sourceImages);
   if (TEXT_MODELS[model].api === 'google-cloud') {
-    return generateGoogle({ request: requestBody, schema, fetchImpl, timeoutMs, tokenProvider: googleTokenProvider, project: googleProject });
+    return generateGoogle({ request: requestBody, schema, fetchImpl: providerFetch, timeoutMs, tokenProvider: googleTokenProvider, project: googleProject });
   }
   if (TEXT_MODELS[model].api === 'deepseek') {
-    return generateDeepSeek({ request: requestBody, schema, fetchImpl, timeoutMs, secretProvider: deepseekSecretProvider });
+    return generateDeepSeek({ request: requestBody, schema, fetchImpl: providerFetch, timeoutMs, secretProvider: deepseekSecretProvider });
   }
   if (TEXT_MODELS[model].api === 'anthropic') {
-    return generateAnthropic({ request: requestBody, schema, fetchImpl, timeoutMs, secretProvider: anthropicSecretProvider });
+    return generateAnthropic({ request: requestBody, schema, fetchImpl: providerFetch, timeoutMs, secretProvider: anthropicSecretProvider });
   }
   const countStarted=Date.now();
   if(forceTokenCount || needsTokenCount || sourceImages.length || modelInputLimit(model)<MAX_INPUT_TOKENS || Buffer.byteLength(JSON.stringify(requestBody),'utf8')>modelInputLimit(model)-1000)await countWithinBudget(requestBody,{apiKey,fetchImpl,timeoutMs:Math.min(20000,timeoutMs),secretProvider:openaiSecretProvider});
   const currentApiKey=await resolveProviderKey('openai',apiKey,{secretProvider:openaiSecretProvider});
   const generationTimeout=Math.max(1,timeoutMs-(Date.now()-countStarted));
   let response;
-  try { response = await fetchImpl('https://api.openai.com/v1/responses', {
+  try { response = await providerFetch('https://api.openai.com/v1/responses', {
     method: 'POST', signal: AbortSignal.timeout(generationTimeout),
     headers: { Authorization: `Bearer ${currentApiKey}`, 'Content-Type': 'application/json' },
     body: JSON.stringify(requestBody),

@@ -7,11 +7,13 @@ import { HttpsError } from 'firebase-functions/v2/https';
 export class SongCreationError extends Error {}
 export async function generateSong(apiKey, brief, fetchImpl = trackedFetch, { modelResolver = liveMediaModelFor, readSecret = readProviderSecret, secretProvider, runtime, timeout = 420000 } = {}) {
   const defaultModel = brief.duration === 30 ? 'lyria-3-clip-preview' : 'lyria-3.5';
-  const model = await modelResolver(brief.duration === 30 ? 'song_music_clip' : 'song_music_full', defaultModel);
-  if (ELEVEN_MUSIC_MODELS.includes(model)) return generateElevenSong(await readSecret('elevenlabs'), brief, { model, fetchImpl, timeout });
+  const action = brief.duration === 30 ? 'song_music_clip' : 'song_music_full';
+  const model = await modelResolver(action, defaultModel);
+  const providerFetch = (url, options = {}) => fetchImpl(url, { ...options, costMetadata: { action } });
+  if (ELEVEN_MUSIC_MODELS.includes(model)) return generateElevenSong(await readSecret('elevenlabs'), brief, { model, fetchImpl: providerFetch, timeout });
   if (model !== defaultModel) throw new SongCreationError('The selected music model does not support this song length.');
   apiKey = await resolveProviderKey('googleAIStudio', apiKey, { secretProvider, runtime });
-  const response = await fetchImpl('https://generativelanguage.googleapis.com/v1beta/interactions', {
+  const response = await providerFetch('https://generativelanguage.googleapis.com/v1beta/interactions', {
     method: 'POST', headers: {'x-goog-api-key': apiKey, 'Content-Type': 'application/json', 'Api-Revision': '2026-05-20'}, signal: AbortSignal.timeout(timeout),
     body: JSON.stringify({model, input: songPrompt(brief), store: false}),
   }).catch(error => {

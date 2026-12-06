@@ -2304,6 +2304,21 @@ const J = {
     if (await s.p.getByLabel('Dialogue line 1', { exact: true }).inputValue() !== '(whispers) Hello there.') throw Error('Changing provider lost the script');
     if (!await s.p.getByRole('button', { name: 'Listen to line 1', exact: true }).isDisabled()) throw Error('An old provider take must not be marked ready for the new model');
     await s.p.getByRole('button', { name: 'Speaker 1 accent', exact: true }).waitFor();
+    await s.p.evaluate(() => { localStorage.setItem('mockSpeechModel', 'gemini-3.8-flash-tts'); window.dispatchEvent(new Event('focus')); });
+    await see(s.p, 'text=Voice provider: Google Cloud', 'native Google Cloud voices');
+    if (!(await s.p.getByRole('button', { name: 'Speaker 1 voice', exact: true }).innerText()).includes('Kore')) throw Error('Google must expose its actual voice names');
+    if (!await s.p.getByRole('button', { name: 'Preview voice for Speaker A', exact: true }).isDisabled()) throw Error('A Google voice without a real sample must not play an OpenAI preview');
+    if (await s.p.getByRole('button', { name: 'Line 1 delivery', exact: true }).isDisabled() || await s.p.getByRole('button', { name: 'Speaker 1 accent', exact: true }).isDisabled()) throw Error('Google voices must retain their supported performance controls');
+    if (await s.p.getByLabel('Dialogue line 1', { exact: true }).inputValue() !== '(whispers) Hello there.') throw Error('Changing to Google lost the script');
+    if (await s.p.evaluate(() => Number(localStorage.getItem('mockVoiceCallCount') || 0)) !== 1) throw Error('Provider changes must not generate paid speech');
+    await chooseSelect(s.p, s.p.getByRole('button', { name: 'Line 1 delivery', exact: true }), 'Whisper');
+    await chooseSelect(s.p, s.p.getByRole('button', { name: 'Speaker 1 accent', exact: true }), 'British (southern England)');
+    await s.p.getByRole('button', { name: 'Regenerate line 1', exact: true }).click();
+    await reviewAi(s.p, 'Speech and dialogue');
+    await s.p.getByRole('button', { name: 'Listen to line 1', exact: true }).waitFor();
+    const googleRequest = await s.p.evaluate(() => JSON.parse(localStorage.getItem('mockSpeechRequest')));
+    if (googleRequest.voice !== 'google:Kore' || googleRequest.expectedModel !== 'gemini-3.8-flash-tts' || !googleRequest.accent || !googleRequest.direction) throw Error('Google speech lost its native voice or supported performance controls');
+    if (await s.p.getByText('What was spoken', { exact: false }).count()) throw Error('Google audio without independent transcription must not invent a transcript');
     await axe(s.p, 'Routed speech voices', A11Y_FOUND);
     return s;
   },
@@ -3704,7 +3719,7 @@ const J = {
         if ((await p.locator('#routing-thinking-' + action.id).innerText()).trim() !== effortLabel(initialEffort)) throw Error('Initial thinking effort is not the actual default: ' + action.id);
       }
     }
-    for (const [id, name] of [['openai','OpenAI'],['googleAIStudio','Google AI Studio'],['runway','Runway']]) {
+    for (const [id, name] of [['openai','OpenAI'],['googleAIStudio','Google AI Studio / Gemini API'],['runway','Runway']]) {
       const card = p.locator('.routing-key-card').filter({ has: p.getByRole('heading', { name, exact: true }) });
       await card.getByText('Key saved', { exact: true }).waitFor();
       if (await card.locator('input[type="password"]').count()) throw Error(name + ' must recognize its existing saved key without displaying it');
@@ -3714,6 +3729,17 @@ const J = {
       await card.getByRole('button', { name: 'Cancel', exact: true }).click();
     }
     if (await p.locator('.routing-cloud-card input[type="password"]').count()) throw Error('Google Cloud must use its service account rather than an API key field');
+    const openaiChecks = p.locator('.routing-key-card').filter({ has: p.getByRole('heading', { name: 'OpenAI', exact: true }) });
+    await openaiChecks.locator('.routing-provider-models summary').click();
+    await p.evaluate(() => localStorage.setItem('mockModelCheckFailure', 'gpt-6.1-sol'));
+    await openaiChecks.getByRole('button', { name: 'Check GPT 6.1 Sol', exact: true }).click();
+    await see(p, '.routing-notice:has-text("could not complete this sample")', 'an optional baseline check failure reported honestly');
+    if ((await p.locator('.routing-notice').innerText()).includes('verified')) throw Error('Legacy readiness must not turn a failed check into a success message');
+    if (!await showsModel(p.locator('#routing-model-outline'), 'gpt-6.1-sol')) throw Error('Checking a baseline model must preserve the live choice');
+    await p.evaluate(() => localStorage.removeItem('mockModelCheckFailure'));
+    await openaiChecks.getByRole('button', { name: 'Check GPT 6.1 Sol', exact: true }).click();
+    await see(p, '.routing-notice:has-text("verified and ready to save")', 'a successful baseline model check');
+    await openaiChecks.locator('.routing-provider-models summary').click();
     await see(p, '#routing-model-lesson_image', 'image generation routing');
     await see(p, '#routing-model-recording_speech', 'voice generation routing');
     await p.getByRole('button', { name: 'Music and songs' }).click();
@@ -3725,12 +3751,38 @@ const J = {
     if (await p.locator('#routing-key-deepseek').inputValue()) throw Error('New key fields must be blank');
     const outline = p.locator('#routing-model-outline');
     const outlineProvider = p.locator('#routing-provider-select-outline');
-    if ((await routingOptions(outlineProvider)).includes('Google Cloud')) throw Error('Unchecked cloud providers must not be selectable');
+    if (!(await routingOptions(outlineProvider)).includes('Google Cloud')) throw Error('Compatible cloud providers must be visible before checks');
+    await chooseSelect(p, outlineProvider, 'Google Cloud');
+    if (!await p.getByRole('button', { name: 'Save changes', exact: true }).isDisabled() || await p.getByRole('button', { name: 'Discard', exact: true }).count()) throw Error('Browsing a provider must not create a route change');
+    await see(p, '#routing-state-outline:has-text("Live: GPT 6.1 Sol")', 'the unchanged live route while browsing');
+    const cloudModels = AI_ACTIONS.find(action => action.id === 'outline').models.filter(id => ALL_MODELS[id].provider === 'Google Cloud');
+    const visibleCloudModels = await routingOptions(outline);
+    if (cloudModels.some(id => !visibleCloudModels.includes(id))) throw Error('Unchecked compatible models must remain visible');
+    await chooseSelect(p, outline, 'gemini-3-flash-preview');
+    if (!await p.getByRole('button', { name: 'Save changes', exact: true }).isDisabled()) throw Error('Unchecked model draft must not be saved');
+    await see(p, '#routing-state-outline:has-text("Check model first")', 'the model check requirement');
+    await p.getByRole('button', { name: 'Discard', exact: true }).click();
+    if (!await showsModel(outline, 'gpt-6.1-sol')) throw Error('Discard after provider browsing must retain the live model');
+    await chooseSelect(p, outlineProvider, 'Anthropic');
+    const claudeModels = AI_ACTIONS.find(action => action.id === 'outline').models.filter(id => ALL_MODELS[id].provider === 'Anthropic');
+    const visibleClaudeModels = await routingOptions(outline);
+    if (!claudeModels.length || claudeModels.some(id => !visibleClaudeModels.includes(id))) throw Error('A provider without a key must still show its compatible models');
+    await chooseSelect(p, outline, claudeModels[0]);
+    await see(p, '#routing-state-outline:has-text("Add key first")', 'the key requirement on an unavailable draft');
+    if (!await p.getByRole('button', { name: 'Save changes', exact: true }).isDisabled()) throw Error('A model without a key must not be saved');
+    await p.getByRole('button', { name: 'Discard', exact: true }).click();
     await see(p, 'h3:has-text("Claude / Anthropic")', 'the direct Anthropic key connection');
     if (await p.locator('#routing-key-anthropic').inputValue()) throw Error('An unsaved Anthropic key must not be prefilled');
     await p.getByRole('button', { name: 'Lesson tools' }).click();
     if (await p.locator('button[id^="routing-model-"]').count() !== AI_ACTIONS.filter(action => action.group === 'tools').length) throw Error('Category filters must show their actions');
     await p.getByRole('button', { name: 'All actions' }).click();
+    if ((await p.locator('.routing-search').boundingBox()).height > 40) throw Error('Action search must stay compact');
+    for (const query of ['ElevenLabs', 'Gemini']) {
+      await p.getByRole('searchbox', { name: 'Search AI actions' }).fill(query);
+      const expected = AI_ACTIONS.filter(action => action.models.some(id => [id, ALL_MODELS[id].label, ALL_MODELS[id].provider === 'Google AI Studio' ? 'Google AI Studio / Gemini API' : ALL_MODELS[id].provider].join(' ').toLowerCase().includes(query.toLowerCase())));
+      if (await p.locator('button[id^="routing-model-"]').count() !== expected.length) throw Error('Search must find every action compatible with ' + query);
+      for (const action of expected) if (!await p.locator('#routing-model-' + action.id).count()) throw Error('Search omitted compatible action ' + action.id);
+    }
     await p.getByRole('searchbox', { name: 'Search AI actions' }).fill('Lesson outline');
     if (await p.locator('button[id^="routing-model-"]').count() !== 1) throw Error('Search did not narrow the actions');
     await chooseSelect(p, outline, 'gpt-6.1-terra');
@@ -3743,6 +3795,7 @@ const J = {
     await chooseSelect(p, outline, 'gpt-6.1-terra');
     await p.getByRole('button', { name: 'Save changes', exact: true }).click();
     await see(p, '.routing-notice:has-text("Model choices saved")', 'the saved route confirmation');
+    await see(p, '.routing-notice:has-text("next new request")', 'when saved settings take effect');
     await p.reload();
     await see(p, '#routing-model-outline', 'settings after reload');
     if (!await showsModel(outline, 'gpt-6.1-terra')) throw Error('The saved model did not persist');
@@ -3797,13 +3850,24 @@ const J = {
     await eleven.getByRole('button', { name: 'Edit', exact: true }).waitFor();
     if (await p.locator('#routing-key-elevenlabs').count()) throw Error('Saved credentials must hide the key input');
     if (await p.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }).includes('fixture-only-not-a-real-key'))) throw Error('A key was stored in the browser');
-    // Audio choices only become selectable after the intended model succeeds.
-    if ((await routingOptions(p.locator('#routing-provider-select-recording_speech'))).includes('ElevenLabs')) throw Error('Unchecked audio provider must stay unavailable');
+    // Every compatible voice provider can be inspected without changing the saved route.
+    const voiceProvider = p.locator('#routing-provider-select-recording_speech');
+    const voiceModel = p.locator('#routing-model-recording_speech');
+    const voiceAction = AI_ACTIONS.find(action => action.id === 'recording_speech');
+    const voiceProviders = [...new Set(voiceAction.models.map(id => ALL_MODELS[id].provider))];
+    const visibleVoiceProviders = await routingOptions(voiceProvider);
+    if (voiceProviders.some(provider => !visibleVoiceProviders.includes(provider))) throw Error('A compatible voice provider is hidden before setup');
+    await chooseSelect(p, voiceProvider, 'ElevenLabs');
+    if (await p.getByRole('button', { name: 'Discard', exact: true }).count()) throw Error('Browsing a voice provider must not change the saved route');
+    await see(p, '#routing-state-recording_speech:has-text("Live: GPT Realtime")', 'the original voice route while browsing ElevenLabs');
+    const availableVoices = await routingOptions(voiceModel);
+    if (voiceAction.models.filter(id => ALL_MODELS[id].provider === 'ElevenLabs').some(id => !availableVoices.includes(id))) throw Error('Unchecked ElevenLabs versions must remain visible');
+    await chooseSelect(p, voiceModel, 'eleven_multilingual_v2');
+    if (!await p.getByRole('button', { name: 'Save changes', exact: true }).isDisabled()) throw Error('An unchecked voice draft must not be saved');
     await eleven.locator('.routing-provider-models summary').click();
     await eleven.getByRole('button', { name: 'Check Eleven Multilingual v2', exact: true }).click();
-    await see(p, '.routing-notice:has-text("ready to select")', 'the audio model check');
-    await chooseSelect(p, p.locator('#routing-provider-select-recording_speech'), 'ElevenLabs');
-    if (!await showsModel(p.locator('#routing-model-recording_speech'), 'eleven_multilingual_v2')) throw Error('Provider selection must choose a verified compatible model');
+    await see(p, '.routing-notice:has-text("ready to save")', 'the audio model check');
+    if (!await showsModel(voiceModel, 'eleven_multilingual_v2') || await p.getByRole('button', { name: 'Save changes', exact: true }).isDisabled()) throw Error('A successful check must preserve the draft and enable saving');
     await p.getByRole('button', { name: 'Discard', exact: true }).click();
     await eleven.getByRole('button', { name: 'Delete', exact: true }).click();
     await eleven.getByRole('button', { name: 'Cancel', exact: true }).click();
@@ -3811,7 +3875,7 @@ const J = {
     await eleven.getByRole('button', { name: 'Remove key', exact: true }).click();
     await see(p, '#routing-key-elevenlabs', 'a deleted credential can be replaced');
     if (await p.locator('#routing-key-elevenlabs').inputValue()) throw Error('Deleting a key must not recover old input');
-    for (const [id, name] of [['openai','OpenAI'],['googleAIStudio','Google AI Studio'],['runway','Runway'],['deepseek','DeepSeek'],['anthropic','Claude / Anthropic']]) {
+    for (const [id, name] of [['openai','OpenAI'],['googleAIStudio','Google AI Studio / Gemini API'],['runway','Runway'],['deepseek','DeepSeek'],['anthropic','Claude / Anthropic']]) {
       const card = p.locator('.routing-key-card').filter({ has: p.getByRole('heading', { name, exact: true }) });
       if (await card.locator('input[type="password"]').count()) {
         await p.locator('#routing-key-' + id).fill('fixture-provider-' + id);

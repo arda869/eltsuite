@@ -1,7 +1,8 @@
 import { trackedFetch } from '../costs/fetch.js';
+import { markCostFailure } from '../costs/context.js';
 import { prepareSpeechScript } from './contract.js';
 
-export const ELEVEN_SPEECH_MODELS = ['eleven_v4', 'eleven_v3', 'eleven_multilingual_v2', 'eleven_flash_v2_5'];
+export const ELEVEN_SPEECH_MODELS = ['eleven_v4', 'eleven_v3', 'eleven_multilingual_v2', 'eleven_flash_v2_5', 'eleven_flash_v2'];
 const voiceId = value => typeof value === 'string' && /^[A-Za-z0-9_-]{10,80}$/.test(value);
 const serviceError = () => Error('ElevenLabs could not complete this request. Ask a super admin to check the selected model, key permissions and allowance.');
 
@@ -25,7 +26,7 @@ export async function elevenVoiceOptions(key, { fetchImpl = trackedFetch, model 
     });
 }
 
-export async function generateElevenSpeech(key, request, { model, fetchImpl = trackedFetch, timeout = 85000, verifyVoice = true } = {}) {
+async function generateElevenTake(key, request, { model, fetchImpl = trackedFetch, timeout = 85000, verifyVoice = true, action = 'recording_speech' } = {}) {
   if (!key || !ELEVEN_SPEECH_MODELS.includes(model)) throw serviceError();
   const id = typeof request.voice === 'string' && request.voice.startsWith('elevenlabs:') ? request.voice.slice(11) : '';
   if (!voiceId(id)) throw Error('The voice provider has changed. Choose an ElevenLabs voice before creating this take.');
@@ -40,6 +41,7 @@ export async function generateElevenSpeech(key, request, { model, fetchImpl = tr
   const response = await fetchImpl(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(id)}/with-timestamps?output_format=pcm_24000`, {
     method: 'POST', headers: { 'xi-api-key': key, 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(timeout),
     body: JSON.stringify({ text: prepared.spoken, model_id: model }),
+    costMetadata: { action },
   });
   if (!response.ok) throw serviceError();
   const data = await response.json();
@@ -55,6 +57,11 @@ export async function generateElevenSpeech(key, request, { model, fetchImpl = tr
   const transcript = chars.join('').trim();
   if (!transcript) throw Error('ElevenLabs returned an empty take.');
   return { pcm: pcm.toString('base64'), rate: 24000, transcript };
+}
+
+export async function generateElevenSpeech(key, request, options) {
+  try { return await generateElevenTake(key, request, options); }
+  catch (error) { markCostFailure(); throw error; }
 }
 
 export async function checkElevenSpeechModel(model, { key, fetchImpl = trackedFetch, timeout = 45000 } = {}) {

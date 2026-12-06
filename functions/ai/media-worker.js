@@ -12,12 +12,24 @@ import { usageContext, chargeFeature } from './feature-usage.js';
 import { onDocumentWritten } from 'firebase-functions/v2/firestore';
 import { getFirestore, Timestamp } from 'firebase-admin/firestore';
 import { createHash } from 'node:crypto';
+import { MEDIA_ACTIONS } from './models.js';
 import { generateSpeech } from '../speech/provider.js';
 import { getVoiceConfiguration } from '../speech/voices.js';
 import { canPlan } from './contract.js';
 import { mediaReservation, sameWords, wav } from './media-contract.js';
 import { mediaFailureMessage } from './media-error.js';
 const PART=450*1024;
+// Automatic listenings require a transcript and fixed-rate audio before any
+// checkpoint is written. Pin the model selected before the budget reservation.
+export async function generateLessonSpeechTake(line, speech, voice, { generate = generateSpeech } = {}) {
+ if(!MEDIA_ACTIONS.find(action=>action.id==='lesson_speech')?.models.includes(speech.model))throw Error('The selected model cannot verify automatic lesson speech.');
+ const result=await generate(undefined,{text:line.text,voice,expectedModel:speech.model,accent:'',direction:speech.supportsDirections?'Natural conversational English for a classroom listening recording. Read only the supplied words.':''},{action:'lesson_speech',modelResolver:async()=>speech.model});
+ if(result.rate!==24000||typeof result.transcript!=='string'||!sameWords(line.text,result.transcript))throw Error('The recording did not match its script.');
+ const pcm=Buffer.from(result.pcm,'base64');
+ if(pcm.length<4800||pcm.length>2880000||pcm.length%2)throw Error('The recording returned invalid audio.');
+ return pcm;
+}
+
 export async function savePrepared(db,classId,mediaId,bytes,meta){
  const col=db.collection(`classes/${classId}/media`);
  if(meta.kind==='image'){
@@ -43,7 +55,7 @@ export const prepareLessonMedia=onDocumentWritten({document:'aiPrivate/{uid}/job
   const usagePolicy=await usageContext(db,{uid,token:{email:user.email,email_verified:user.emailVerified}});
   const queued=event.data.after.data();
   const imageModel=queued.kind==='image'&&queued.source!=='commons'?await liveMediaModelFor('lesson_image','gpt-image-2.5-flare',{db}):undefined;
-  const speech=queued.kind==='audio'?await getVoiceConfiguration():undefined;
+  const speech=queued.kind==='audio'?await getVoiceConfiguration({action:'lesson_speech'}):undefined;
   asset=await db.runTransaction(async tx=>{
    const snapshot=await tx.get(ref);if(snapshot.get('status')!=='queued')return null;
    const a=snapshot.data(),month=new Date().toISOString().slice(0,7),budget=db.doc(`${usagePolicy.isAdmin ? 'aiAdminBudgets' : 'aiBudgets'}/${month}`);
@@ -80,9 +92,7 @@ export const prepareLessonMedia=onDocumentWritten({document:'aiPrivate/{uid}/job
    for(const [i,line] of asset.lines.entries()){
     const take=ref.collection('takes').doc(String(i)),old=await take.get();let pcm;
     if(!old.exists){
-     const result=await generateSpeech(undefined,{text:line.text,voice:voices[speakers.indexOf(line.speaker)%voices.length],expectedModel:speech.model,accent:'',direction:speech.supportsDirections?'Natural conversational English for a classroom listening recording. Read only the supplied words.':''});
-     if(!sameWords(line.text,result.transcript))throw Error('The recording did not match its script.');
-     pcm=Buffer.from(result.pcm,'base64');
+     pcm=await generateLessonSpeechTake(line,speech,voices[speakers.indexOf(line.speaker)%voices.length]);
      // Store large PCM in bounded documents; avoid a Firestore size failure after a paid take.
      const parts=Math.ceil(pcm.length/PART);
      for(let k=0;k<parts;k++)await take.collection('parts').doc(String(k)).set({data:pcm.subarray(k*PART,(k+1)*PART).toString('base64')});

@@ -125,14 +125,15 @@ export async function routedImageResponse(action, { apiKey, request, fetchImpl =
   const model = resolvedModel ?? await liveMediaModelFor(action, request.model, { db });
   if (!MEDIA_ACTIONS.find(item => item.id === action)?.models.includes(model) || MEDIA_MODELS[model]?.modality !== 'image') throw new GenerationError('model_access');
   if (Date.now() >= PRICE_REVIEW_AFTER) throw new GenerationError('model_access');
+  const providerFetch = (url, options = {}) => fetchImpl(url, { ...options, costMetadata: { action } });
   if (MEDIA_MODELS[model]?.api === 'google-image') {
-    const result = await generateGoogleImage(model, request, { fetchImpl, tokenProvider, project, timeoutMs, maxBytes, normalise });
+    const result = await generateGoogleImage(model, request, { fetchImpl: providerFetch, tokenProvider, project, timeoutMs, maxBytes, normalise });
     const body = { data: [{ b64_json: result.bytes.toString('base64') }], model, usageMetadata: result.usage };
     return { ok: true, status: 200, json: async () => body };
   }
   if (MEDIA_MODELS[model]?.provider !== 'OpenAI') throw new GenerationError('model_access');
   const currentKey = await resolveProviderKey('openai', apiKey, { secretProvider: openaiSecretProvider });
-  return fetchImpl(`https://api.openai.com/v1/images/${request.images?.length ? 'edits' : 'generations'}`, {
+  return providerFetch(`https://api.openai.com/v1/images/${request.images?.length ? 'edits' : 'generations'}`, {
     method: 'POST', headers: { Authorization: `Bearer ${currentKey}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ ...request, model }), signal: AbortSignal.timeout(timeoutMs),
   });
@@ -142,6 +143,20 @@ export async function checkGoogleImageModel(model, options = {}) {
   const result = await generateGoogleImage(model, { prompt: 'Create one simple blue circle centred on a plain white background. No text.',
     n: 1, size: '1024x1024', output_format: 'jpeg', output_compression: 65 }, { ...options, timeoutMs: 60000 });
   return { model, provider: 'Google Cloud', region: 'global', usage: result.usage };
+}
+
+export async function checkOpenAIImageModel(model, { key, fetchImpl = trackedFetch } = {}) {
+  if (MEDIA_MODELS[model]?.provider !== 'OpenAI' || MEDIA_MODELS[model]?.modality !== 'image') throw new GenerationError('model_access');
+  const response = await routedImageResponse('lesson_image', { apiKey: key, openaiSecretProvider: async () => key, resolvedModel: model, fetchImpl, timeoutMs: 60000,
+    request: { model, prompt: 'Create one simple blue circle centred on a plain white background. No text.', n: 1,
+      size: '1024x1024', quality: 'low', output_format: 'jpeg', output_compression: 65 } });
+  if (!response.ok) throw httpFailure(response.status);
+  const body = await response.json(), data = body.data?.[0]?.b64_json;
+  if (body.data?.length !== 1 || typeof data !== 'string' || data.length > 820000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(data)) throw new GenerationError('output_validation');
+  const bytes = Buffer.from(data, 'base64');
+  if (bytes.length < 100 || bytes.length > 600 * 1024) throw new GenerationError('output_validation');
+  imageDimensions(bytes, 'image/jpeg');
+  return { model, provider: 'OpenAI', usage: body.usage };
 }
 
 // Teacher-facing readiness must describe the chosen route without a billable probe.

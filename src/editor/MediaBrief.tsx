@@ -137,8 +137,8 @@ function BriefForm({ b, set, voices }: { b: MediaBrief; set: (b: MediaBrief) => 
   const p = (x: Partial<MediaBrief>) => set({ ...b, ...x } as MediaBrief);
   const area = (v: string, on: (v: string) => void, rows = 3, ph = '') => <textarea rows={rows} value={v} placeholder={ph} onKeyDown={stop} onChange={(e) => on(e.target.value)} />;
   const line = (v: string, on: (v: string) => void, ph = '', disabled = false) => <input value={v} placeholder={ph} disabled={disabled} onKeyDown={stop} onChange={(e) => on(e.target.value)} />;
-  const native = voices?.provider === 'ElevenLabs';
-  const voiceRows = b.kind === 'recording' && native ? [...b.voices, ...[...new Set(b.lines.map(l => l.role.trim() || 'Speaker'))].filter(role => !b.voices.some(v => v.role.trim().toLowerCase() === role.toLowerCase())).map(role => ({ role, voice: '', accent: '', pace: '', about: '' }))] : b.kind === 'recording' ? b.voices : [];
+  const catalogue = voices && voices.provider !== 'OpenAI' ? voices : null;
+  const voiceRows = b.kind === 'recording' && catalogue ? [...b.voices, ...[...new Set(b.lines.map(l => l.role.trim() || 'Speaker'))].filter(role => !b.voices.some(v => v.role.trim().toLowerCase() === role.toLowerCase())).map(role => ({ role, voice: '', accent: '', pace: '', about: '' }))] : b.kind === 'recording' ? b.voices : [];
   if (b.kind === 'image') return (
     <div className="mb-form">
       <Field label="Style"><NSelect value={IMAGE_STYLES.find((s) => s.name.toLowerCase() === b.style.toLowerCase())?.name ?? ''} onChange={(e) => p({ style: e.target.value })}><option value="">Choose a style…</option>{IMAGE_STYLES.map((s) => <option key={s.key} value={s.name} title={s.about}>{s.name}</option>)}</NSelect></Field>
@@ -155,13 +155,13 @@ function BriefForm({ b, set, voices }: { b: MediaBrief; set: (b: MediaBrief) => 
     <div className="mb-form">
       <Field label="Title" wide>{line(b.title, (v) => p({ title: v }))}</Field>
       <div className="mb-wide mb-sub">Voices</div>
-      {native && <p className="mb-wide hint">Choose a voice for each speaker. ElevenLabs uses each voice’s own accent and delivery; pace, direction and pronunciation notes are kept in the brief but are not applied.</p>}
+      {catalogue && <p className="mb-wide hint">Choose a {catalogue.provider} voice for each speaker.{!catalogue.supportsDirections && ' Each voice uses its own delivery; pace, direction and pronunciation notes are kept in the brief but are not applied.'}</p>}
       {voiceRows.map((v, i) => (
         <div key={i} className="mb-row wide">
           {line(v.role, (x) => p({ voices: voiceRows.map((y, k) => (k === i ? { ...y, role: x } : y)) }), 'Role')}
-          {native ? <NSelect aria-label={`Voice for ${v.role || 'speaker ' + (i + 1)}`} value={voices.voices.some(x => x.id === v.voice) ? v.voice : ''} onChange={e => p({ voices: voiceRows.map((y, k) => k === i ? { ...y, voice: e.target.value } : y) })}><option value="">Choose a voice…</option>{voices.voices.map(x => <option key={x.id} value={x.id}>{x.label}{x.nativeAccent ? ` · ${x.nativeAccent}` : ''}</option>)}</NSelect> : line(v.voice, (x) => p({ voices: voiceRows.map((y, k) => (k === i ? { ...y, voice: x } : y)) }), 'Voice')}
-          {line(v.accent, (x) => p({ voices: voiceRows.map((y, k) => (k === i ? { ...y, accent: x } : y)) }), 'Accent', native)}
-          {line(v.pace, (x) => p({ voices: voiceRows.map((y, k) => (k === i ? { ...y, pace: x } : y)) }), 'Pace', native)}
+          {catalogue ? <NSelect aria-label={`Voice for ${v.role || 'speaker ' + (i + 1)}`} value={catalogue.voices.some(x => x.id === v.voice) ? v.voice : ''} onChange={e => p({ voices: voiceRows.map((y, k) => k === i ? { ...y, voice: e.target.value } : y) })}><option value="">Choose a voice…</option>{catalogue.voices.map(x => <option key={x.id} value={x.id}>{x.label}{x.nativeAccent ? ` · ${x.nativeAccent}` : ''}</option>)}</NSelect> : line(v.voice, (x) => p({ voices: voiceRows.map((y, k) => (k === i ? { ...y, voice: x } : y)) }), 'Voice')}
+          {line(v.accent, (x) => p({ voices: voiceRows.map((y, k) => (k === i ? { ...y, accent: x } : y)) }), 'Accent', !voices?.supportsAccent)}
+          {line(v.pace, (x) => p({ voices: voiceRows.map((y, k) => (k === i ? { ...y, pace: x } : y)) }), 'Pace', !voices?.supportsDirections)}
         </div>
       ))}
       <button type="button" className="btn link small mb-wide" onClick={() => p({ voices: [...b.voices, { role: '', voice: '', accent: '', pace: '', about: '' }] })}>Add a voice</button>
@@ -170,7 +170,7 @@ function BriefForm({ b, set, voices }: { b: MediaBrief; set: (b: MediaBrief) => 
         <div key={i} className="mb-row mb-line wide">
           {line(l.role, (x) => p({ lines: b.lines.map((y, k) => (k === i ? { ...y, role: x } : y)) }), 'Role')}
           {line(l.say, (x) => p({ lines: b.lines.map((y, k) => (k === i ? { ...y, say: x } : y)) }), 'Words to be spoken')}
-          {line(l.direction, (x) => p({ lines: b.lines.map((y, k) => (k === i ? { ...y, direction: x } : y)) }), 'Direction', native)}
+          {line(l.direction, (x) => p({ lines: b.lines.map((y, k) => (k === i ? { ...y, direction: x } : y)) }), 'Direction', !voices?.supportsDirections)}
           <button type="button" className="icon-btn" aria-label="Remove this line" onClick={() => p({ lines: b.lines.filter((_, k) => k !== i) })}>×</button>
         </div>
       ))}

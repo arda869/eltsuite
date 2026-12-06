@@ -124,6 +124,21 @@ test('speech readiness checks the actual model with a short non-private utteranc
   assert.equal(result.available, true); assert.deepEqual(posts, [{ text: 'Hello.', model_id: 'eleven_v4' }]);
 });
 
+test('English Flash v2 reaches the timed PCM adapter with native voices and action attribution', async () => {
+  let body, metadata;
+  const result = await generateSpeech(undefined, { ...request, voice: `elevenlabs:${voice.voice_id}` }, {
+    modelResolver: async () => 'eleven_flash_v2', readSecret: async () => 'synthetic-key',
+    fetchImpl: async (url, init) => {
+      if (url.includes('/v2/voices')) return json({ voices: [voice] });
+      assert.match(url, /\/with-timestamps\?output_format=pcm_24000$/);
+      body = JSON.parse(init.body); metadata = init.costMetadata;
+      return json(aligned());
+    },
+  });
+  assert.equal(body.model_id, 'eleven_flash_v2'); assert.equal(result.transcript, 'Hello.');
+  assert.deepEqual(metadata, { action: 'recording_speech' });
+});
+
 test('Scribe preserves speaker turns and finite recording timestamps', async () => {
   const words = [{ type: 'word', text: 'Hello,', start: -0.1, end: .3, speaker_id: 'speaker_1' }, { type: 'word', text: 'Arda.', start: .3, end: .6, speaker_id: 'speaker_1' }, { type: 'word', text: 'Hi.', start: .7, end: 2, speaker_id: 'speaker_2' }, { type: 'audio_event', text: '[laughter]', start: .7, end: 1 }, { type: 'word', text: 'bad', start: NaN, end: 1 }];
   assert.deepEqual(elevenTranscriptSegments({ words }, 1), [{ text: 'Hello, Arda.', speaker: 'speaker_1', start: 0, end: .6 }, { text: 'Hi.', speaker: 'speaker_2', start: .7, end: 1 }]);

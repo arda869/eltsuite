@@ -2,10 +2,11 @@ import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { getFirestore } from 'firebase-admin/firestore';
 import { isGenerationAdmin } from './allowance.js';
 import { randomUUID } from 'node:crypto';
-import { AI_ACTIONS, AI_ACTION_GROUPS, TEXT_MODELS, ALL_MODELS, JOB_MODEL, reasoningFor } from './models.js';
+import { AI_ACTIONS, AI_ACTION_GROUPS, TEXT_MODELS, ALL_MODELS, JOB_MODEL, reasoningFor, mediaModelFor } from './models.js';
 import { LIVE_ROUTING_DOCUMENT } from './live-routing.js';
 import { checkGoogleModel } from './google-provider.js';
 import { withCosts } from '../costs/callable.js';
+import { trackedFetch } from '../costs/fetch.js';
 import { storeProviderSecret as storeSecret, readProviderSecret as readSecret, destroyProviderSecret as destroySecret, providerSecretMetadata } from './provider-secrets.js';
 export { destroyProviderSecret as destroySecret } from './provider-secrets.js';
 const PROVIDERS = {
@@ -56,6 +57,14 @@ async function withCredentialLock(db, provider, work) {
 
 const requiredKeyFor = model => model.requiredKey || ({ OpenAI: 'openai', 'Google AI Studio': 'googleAIStudio', DeepSeek: 'deepseek', ElevenLabs: 'elevenlabs', Anthropic: 'anthropic' })[model.provider];
 const requiresModelCheck = model => model.requiresCheck === true || ['google-cloud', 'google-image', 'deepseek', 'elevenlabs', 'anthropic'].includes(model.api);
+// Optional checks use the same real adapters without making the existing
+// defaults depend on a first check. This is separate from readiness gating.
+const canCheckModel = (id, model) => Object.hasOwn(TEXT_MODELS, id)
+  ? model.provider === 'OpenAI' || ['google-cloud', 'deepseek', 'anthropic'].includes(model.api)
+  : model.modality === 'image' ? model.provider === 'OpenAI' || model.api === 'google-image'
+    : model.modality === 'voice' ? ['openai', 'elevenlabs', 'google-speech'].includes(model.api)
+      : model.modality === 'transcription' ? ['openai', 'elevenlabs'].includes(model.api)
+        : model.modality === 'music' && ['google-music', 'elevenlabs'].includes(model.api);
 const keyRevision = snap => snap.get('keyRevision') || 'legacy';
 const credentialUsable = snap => credentialMetadata(snap).stored && !['missing', 'invalid', 'storage_error'].includes(snap.get('status')) && !(snap.get('operation')?.expiresAt > Date.now());
 
@@ -95,7 +104,8 @@ async function modelAvailability(db) {
     const sameKey = !requiredKey || (credential && check?.keyRevision === keyRevision(credential));
     const ready = keyReady && (!needsCheck || (check?.status === 'verified' && sameKey));
     const status = !keyReady ? 'key_required' : !needsCheck ? 'configured' : !sameKey ? 'not_checked' : check?.status || 'not_checked';
-    return [id, { ...model, ...(requiredKey ? { requiredKey } : {}), id, label: model.label || id, provider: model.provider || 'OpenAI', ready: !!ready, status, checkedAt: check?.checkedAt || null,
+    return [id, { ...model, ...(requiredKey ? { requiredKey } : {}), id, label: model.label || id, provider: model.provider || 'OpenAI', ready: !!ready, status,
+      canCheck: canCheckModel(id, model), checkStatus: sameKey ? check?.status || 'not_checked' : 'not_checked', checkedAt: check?.checkedAt || null,
       message: !keyReady ? 'Save a provider key before checking this model.' : !sameKey ? 'Check this model with the current saved key.' : check?.message || '' }];
   }));
   const cloudIds = Object.keys(models).filter(id => models[id].provider === 'Google Cloud');
@@ -116,6 +126,8 @@ async function probeModel(model, key, deps) {
   if (spec.provider === 'OpenAI' && Object.hasOwn(TEXT_MODELS, model)) return (deps.checkOpenAIModel || (await import('./provider.js')).checkOpenAIModel)(model, { key, fetchImpl: deps.providerFetchImpl });
   if (spec.api === 'google-cloud' && Object.hasOwn(TEXT_MODELS, model)) return (deps.checkGoogleModel || checkGoogleModel)(model, cloudOptions);
   if (spec.api === 'google-image') return (deps.checkGoogleImageModel || (await import('./image-provider.js')).checkGoogleImageModel)(model, cloudOptions);
+  if (spec.provider === 'OpenAI' && spec.modality === 'image') return (deps.checkOpenAIImageModel || (await import('./image-provider.js')).checkOpenAIImageModel)(model, { key, fetchImpl: deps.providerFetchImpl });
+  if (spec.api === 'google-speech') return (deps.checkGoogleSpeechModel || (await import('../speech/google.js')).checkGoogleSpeechModel)(model, cloudOptions);
   if (spec.api === 'anthropic') return (deps.checkAnthropicModel || (await import('./anthropic-provider.js')).checkAnthropicModel)(model, { key, fetchImpl: deps.providerFetchImpl });
   if (spec.api === 'deepseek') return (deps.checkDeepSeekModel || (await import('./deepseek-provider.js')).checkDeepSeekModel)(model, { key, fetchImpl: deps.providerFetchImpl });
   if (spec.modality === 'transcription') return (deps.checkTranscriptionModel || (await import('../speech/transcribe.js')).checkTranscriptionModel)(model, { key, fetchImpl: deps.providerFetchImpl });
@@ -135,7 +147,7 @@ function checkFailureMessage(error) {
 }
 
 async function runModelChecks(db, auth, ids, deps) {
-  if (!ids.length || ids.length > 8 || new Set(ids).size !== ids.length || ids.some(id => typeof id !== 'string' || !Object.hasOwn(ALL_MODELS, id) || !requiresModelCheck(ALL_MODELS[id])))
+  if (!ids.length || ids.length > 8 || new Set(ids).size !== ids.length || ids.some(id => typeof id !== 'string' || !Object.hasOwn(ALL_MODELS, id) || !canCheckModel(id, ALL_MODELS[id])))
     throw new HttpsError('invalid-argument', 'Choose up to eight supported models to check.');
   const now = Date.now(), day = new Date(now).toISOString().slice(0, 10), limitRef = db.doc(`aiRoutingModelCheckLimits/${auth.uid}_${day}`);
   const operations = ids.map(model => ({ model, id: randomUUID(), ref: db.doc('aiRoutingModelChecks/' + model) }));
@@ -214,12 +226,12 @@ const trialSchema = {
 const trialPrompt = 'Create one original A2 English information-gap task about two people planning a weekend trip. It must work in pairs and have exactly four questions. Include self-contained learner instructions, the information each learner needs in the question text, a complete answer key and brief teacher notes. Use British English. Do not include real learner data.';
 async function trialTaskModel(route, key, fetchImpl = fetch) {
   const [provider, model] = route.split(':');
-  const response = await fetchImpl(provider === 'deepseek' ? 'https://api.deepseek.com/responses' : 'https://api.openai.com/v1/responses', {
+  const response = await trackedFetch(provider === 'deepseek' ? 'https://api.deepseek.com/responses' : 'https://api.openai.com/v1/responses', {
     method: 'POST', signal: AbortSignal.timeout(90000),
     headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ model, store: false, instructions: 'You design original, usable English language activities. Return JSON only. Follow the requested schema.', input: trialPrompt,
       max_output_tokens: 1600, text: { format: { type: 'json_schema', name: 'activity_trial', ...(provider === 'openai' ? { strict: true } : {}), schema: trialSchema } } }),
-  });
+  }, fetchImpl);
   if (!response.ok) throw new Error('The provider rejected this trial.');
   const body = await response.json();
   if (body.status !== 'completed') throw new Error('The provider did not finish this trial.');
@@ -236,7 +248,8 @@ async function trialTaskModel(route, key, fetchImpl = fetch) {
 }
 
 function effectiveRoutes(saved = {}) {
-  return Object.fromEntries(AI_ACTIONS.map(action => [action.id, typeof saved[action.id] === 'string' ? saved[action.id] : action.defaultModel || JOB_MODEL[action.id]]));
+  return Object.fromEntries(AI_ACTIONS.map(action => [action.id, action.id === 'lesson_speech' ? mediaModelFor(action.id, undefined, saved)
+    : typeof saved[action.id] === 'string' ? saved[action.id] : action.defaultModel || JOB_MODEL[action.id]]));
 }
 function effectiveThinking(routes, saved = {}) {
   return Object.fromEntries(AI_ACTIONS.filter(action => action.modality === 'text').map(action => {
@@ -283,7 +296,15 @@ export async function routingLab(db, auth, data = {}, deps = {}) {
     return db.runTransaction(async transaction => {
       const snap = await transaction.get(ref), version = snap.get('version') || 0;
       if (version !== data.version) throw new HttpsError('aborted', 'The AI settings changed in another session. Reload the current settings before saving.', { conflict: true, version });
-      const routes = { ...(snap.get('routes') || {}), ...routePatch }, thinking = { ...(snap.get('thinking') || {}) };
+      const previousRoutes = snap.get('routes') || {};
+      // Before these actions were separated, lesson recordings inherited the
+      // recording voice. Preserve that effective choice atomically when the
+      // teacher-reviewed voice changes, unless the admin also changes lessons.
+      const preservedRoutes = Object.hasOwn(routePatch, 'recording_speech')
+        && routePatch.recording_speech !== mediaModelFor('recording_speech', undefined, previousRoutes)
+        && !Object.hasOwn(previousRoutes, 'lesson_speech') && !Object.hasOwn(routePatch, 'lesson_speech')
+        ? { lesson_speech: mediaModelFor('lesson_speech', undefined, previousRoutes) } : {};
+      const routes = { ...previousRoutes, ...preservedRoutes, ...routePatch }, thinking = { ...(snap.get('thinking') || {}) };
       for (const [id, effort] of Object.entries(thinkingPatch)) { if (effort === null) delete thinking[id]; else thinking[id] = effort; }
       const effective = effectiveRoutes(routes), changed = [...new Set([...Object.keys(routePatch), ...Object.keys(thinkingPatch)])];
       for (const id of changed) {
@@ -304,7 +325,7 @@ export async function routingLab(db, auth, data = {}, deps = {}) {
       }
       const next = { routes, thinking, version: version + 1, updatedAt, updatedBy: auth.uid };
       transaction.set(ref, next);
-      transaction.set(db.doc('aiRoutingLabAudit/' + randomUUID()), { action: 'saveRoutes', routes: routePatch, thinking: thinkingPatch, version: next.version, at: updatedAt, by: auth.uid });
+      transaction.set(db.doc('aiRoutingLabAudit/' + randomUUID()), { action: 'saveRoutes', routes: routePatch, ...(Object.keys(preservedRoutes).length ? { preservedRoutes } : {}), thinking: thinkingPatch, version: next.version, at: updatedAt, by: auth.uid });
       return { routes: effective, thinking: effectiveThinking(effective, thinking), version: next.version, updatedAt };
     });
   }
@@ -390,7 +411,8 @@ export async function routingLab(db, auth, data = {}, deps = {}) {
     if (!current) throw new HttpsError('failed-precondition', 'The current OpenAI key is not bound to this function.');
     const routes = ['openai:gpt-6.1-sol', 'deepseek:deepseek-v4-pro', 'deepseek:deepseek-flash'];
     const results = await Promise.all(routes.map(async route => {
-      try { return await trialTaskModel(route, route.startsWith('openai:') ? current : deepseek, deps.fetchImpl); }
+      try { return await withCosts({ uid: auth.uid, feature: 'aiRoutingCheck', db }, () =>
+        trialTaskModel(route, route.startsWith('openai:') ? current : deepseek, deps.fetchImpl)); }
       catch { return { route, error: 'This model did not return a complete valid task. The other results are still available.' }; }
     }));
     const at = Date.now();

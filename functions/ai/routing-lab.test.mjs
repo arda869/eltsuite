@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { EventEmitter } from 'node:events';
+import { readFileSync } from 'node:fs';
 import { routingLab as actualRoutingLab, adminAiRoutingLab, checkCredential, destroySecret } from './routing-lab.js';
 import { AI_ACTIONS, TEXT_MODELS, MEDIA_MODELS } from './models.js';
-import { LIVE_ROUTING_DOCUMENT } from './live-routing.js';
+import { LIVE_ROUTING_DOCUMENT, liveMediaModelFor } from './live-routing.js';
 import { GenerationError } from './errors.js';
 import { trackedFetch } from '../costs/fetch.js';
 import { AI_FEATURES as USAGE_FEATURES, validateLimits } from './feature-usage.js';
@@ -31,7 +32,7 @@ function routingLab(db, auth, data, deps = {}) {
 function fakeDb() {
   const documents = new Map();
   const ref = path => ({
-    async get() { const value = documents.get(path); return { exists: !!value, get: key => key.split('.').reduce((v, part) => v?.[part], value) }; },
+    async get() { const value = documents.get(path); return { exists: !!value, data: () => value, get: key => key.split('.').reduce((v, part) => v?.[part], value) }; },
     async set(value, options) {
       const old = documents.get(path) || {};
       const merged = options?.merge ? { ...old, ...value, ...(value.draft ? { draft: { ...old.draft, ...value.draft } } : {}) } : value;
@@ -124,7 +125,7 @@ test('one task comparison runs three fixed, structured trials and returns estima
     openaiKey: 'openai-test-key', readSecret: async () => 'deepseek-test-key',
     fetchImpl: async (url, init) => {
       const body = JSON.parse(init.body); calls.push({ url, model: body.model, key: init.headers.Authorization, prompt: body.input });
-      return { ok: true, json: async () => ({ status: 'completed', output: [{ content: [{ type: 'output_text', text: JSON.stringify(fixture) }] }], usage: { input_tokens: 500, output_tokens: 300 } }) };
+      return { ok: true, json: async () => ({ status: 'completed', output: [{ content: [{ type: 'output_text', text: JSON.stringify(fixture) }] }], usage: { input_tokens: 500, input_tokens_details: { cached_tokens: 0 }, output_tokens: 300, total_tokens: 800 } }) };
     },
   };
   const result = await routingLab(db, admin, { action: 'trialTasks' }, deps);
@@ -134,6 +135,116 @@ test('one task comparison runs three fixed, structured trials and returns estima
   assert.equal(result.results[0].maximumListCostUsd, 0.004);
   assert.equal(result.results[1].maximumListCostUsd, 0.00185);
   assert.equal(JSON.stringify([...db.documents.values()]).includes('deepseek-test-key'), false);
+  const attempts = [...db.documents.entries()].filter(([path]) => path.startsWith('aiCostAttempts/')).map(([, value]) => value);
+  assert.equal(attempts.length, 3);
+  assert.deepEqual(attempts.map(record => record.model), calls.map(call => call.model));
+  assert.ok(attempts.every(record => record.feature === 'aiRoutingCheck' && record.actorUid === admin.uid && record.status === 'success' && record.settledAt && record.costMicroUsd > 0));
+  assert.deepEqual(attempts.map(record => record.provider), ['openai', 'deepseek', 'deepseek']);
+  const generations = [...db.documents.entries()].filter(([path]) => path.startsWith('aiCostGenerations/')).map(([, value]) => value);
+  assert.equal(generations.length, 3);
+  assert.ok(generations.every(record => record.status === 'success' && record.finishedAt));
+  assert.equal(result.trialOnly, true);
+  assert.equal(db.documents.has(LIVE_ROUTING_DOCUMENT), false);
+});
+
+test('legacy task trials obey the global pause and spending safeguards before contacting providers', async () => {
+  for (const settings of [{ paused: true }, { dailyGlobalMicroUsd: 1 }, { dailyTeacherMicroUsd: 1 }]) {
+    const db = fakeDb();
+    await db.doc('aiRoutingLabCredentials/deepseek').set({ connected: true });
+    await db.doc('aiCostSettings/control').set(settings);
+    let requests = 0;
+    const result = await routingLab(db, admin, { action: 'trialTasks' }, { fetchImpl: async () => { requests++; throw Error('must not contact provider'); } });
+    assert.equal(requests, 0);
+    assert.ok(result.results.every(record => typeof record.error === 'string'));
+    assert.equal([...db.documents.keys()].some(path => path.startsWith('aiCostAttempts/')), false);
+  }
+});
+
+test('failed task trials retain billable attempts, unknown usage and safe errors', async () => {
+  const db = fakeDb();
+  await db.doc('aiRoutingLabCredentials/deepseek').set({ connected: true });
+  const result = await routingLab(db, admin, { action: 'trialTasks' }, { fetchImpl: async (_url, options) => {
+    const model = JSON.parse(options.body).model;
+    if (model === 'deepseek-flash') throw Error('PRIVATE_PROVIDER_TOKEN');
+    if (model === 'deepseek-v4-pro') return { ok: false, status: 429, json: async () => ({ error: { message: 'PRIVATE_PROVIDER_TOKEN' } }) };
+    return { ok: true, status: 200, json: async () => ({ status: 'completed', output: [{ content: [{ type: 'output_text', text: '{}' }] }], usage: { input_tokens: 10, output_tokens: 5 } }) };
+  } });
+  assert.ok(result.results.every(record => typeof record.error === 'string'));
+  const attempts = [...db.documents.entries()].filter(([path]) => path.startsWith('aiCostAttempts/')).map(([, value]) => value);
+  assert.equal(attempts.length, 3);
+  assert.ok(attempts.every(record => record.settledAt));
+  assert.ok(attempts.find(record => record.model === 'gpt-6.1-sol').costMicroUsd > 0);
+  assert.ok(attempts.filter(record => record.provider === 'deepseek').every(record => record.status === 'failed' && record.costMicroUsd === null));
+  const generations = [...db.documents.entries()].filter(([path]) => path.startsWith('aiCostGenerations/')).map(([, value]) => value);
+  assert.equal(generations.length, 3);
+  assert.ok(generations.every(record => record.status === 'failed' && record.finishedAt));
+  assert.doesNotMatch(JSON.stringify([...db.documents.values()]), /PRIVATE_PROVIDER_TOKEN|test-provider-fixture|openai-test-fixture/);
+});
+
+test('baseline models support optional real metered checks without requiring an initial check', async () => {
+  const db = fakeDb(), requests = [], jpeg = readFileSync(new URL('../../test/fixtures/import-shapes.jpg', import.meta.url)).toString('base64');
+  const baseline = ['gpt-6.1-sol', 'gpt-6.1-terra', 'gpt-image-2.5-flare', 'gpt-image-2.5-sunburst', 'gpt-realtime-2.1-mini', 'gpt-4o-transcribe-diarize', 'gpt-4o-mini-transcribe', 'lyria-3-clip-preview', 'lyria-3.5'];
+  const before = await routingLab(db, admin, {});
+  for (const model of baseline) {
+    assert.equal(before.models[model].ready, true, model);
+    assert.equal(before.models[model].canCheck, true, model);
+    assert.equal(before.models[model].checkStatus, 'not_checked', model);
+  }
+  class Socket extends EventEmitter {
+    constructor(url, options) {
+      super(); assert.match(url, /model=gpt-realtime-2.1-mini/); assert.equal(options.headers.Authorization, 'Bearer openai-test-fixture');
+      queueMicrotask(() => this.emit('message', Buffer.from('{"type":"session.created"}')));
+    }
+    send(raw) {
+      const event = JSON.parse(raw);
+      if (event.type === 'session.update') queueMicrotask(() => this.emit('message', Buffer.from('{"type":"session.updated"}')));
+      if (event.type === 'response.create') queueMicrotask(() => {
+        for (const message of [{ type: 'response.output_audio.delta', delta: Buffer.alloc(4800).toString('base64') }, { type: 'response.output_audio_transcript.done', transcript: 'Hello.' }, { type: 'response.done', response: { status: 'completed', usage: { input_token_details: { text_tokens: 10, audio_tokens: 0 }, output_token_details: { text_tokens: 2, audio_tokens: 5 } } } }]) this.emit('message', Buffer.from(JSON.stringify(message)));
+      });
+    }
+    close() { this.emit('close'); }
+  }
+  const deps = { Socket, providerFetchImpl: (url, init) => trackedFetch(url, init, async (actual, options) => {
+    requests.push(actual);
+    if (actual.includes('generativelanguage')) {
+      assert.equal(options.headers['x-goog-api-key'], 'test-provider-fixture');
+      const body = JSON.parse(options.body); assert.ok(['lyria-3-clip-preview', 'lyria-3.5'].includes(body.model));
+      return response(200, { steps: [{ type: 'model_output', content: [{ type: 'audio', data: Buffer.alloc(100).toString('base64'), mime_type: 'audio/mpeg' }] }] });
+    }
+    assert.equal(options.headers.Authorization, 'Bearer openai-test-fixture');
+    if (actual.endsWith('/input_tokens')) return response(200, { object: 'response.input_tokens', input_tokens: 12 });
+    if (actual.endsWith('/images/generations')) {
+      const body = JSON.parse(options.body); assert.equal(body.quality, 'low'); assert.equal(body.n, 1); assert.equal(body.size, '1024x1024');
+      return response(200, { data: [{ b64_json: jpeg }], usage: { input_tokens_details: { text_tokens: 12, image_tokens: 0 }, output_tokens: 10 } });
+    }
+    if (actual.endsWith('/audio/transcriptions')) return response(200, { text: '', segments: [], usage: { type: 'duration', seconds: 1.5 } });
+    assert.equal(actual, 'https://api.openai.com/v1/responses');
+    return response(200, { status: 'completed', output: [{ content: [{ type: 'output_text', text: '{"ok":true}' }] }], usage: { input_tokens: 12, output_tokens: 4 } });
+  }) };
+  for (const model of baseline) {
+    const result = await routingLab(db, admin, { action: 'checkModel', model }, deps);
+    assert.equal(result.models[model].checkStatus, 'verified', model + ': ' + result.models[model].message);
+    assert.equal(result.models[model].ready, true, model);
+    assert.equal(result.models[model].status, 'configured', model);
+  }
+  const attempts = [...db.documents.entries()].filter(([path]) => path.startsWith('aiCostAttempts/')).map(([, value]) => value);
+  assert.equal(attempts.length, baseline.length);
+  assert.ok(attempts.every(record => record.feature === 'aiRoutingCheck' && record.status === 'success' && record.settledAt && record.costMicroUsd > 0));
+  assert.equal(requests.filter(url => url.endsWith('/input_tokens')).length, 2);
+  assert.equal(db.documents.has(LIVE_ROUTING_DOCUMENT), false);
+  assert.doesNotMatch(JSON.stringify([...db.documents.values()]), /openai-test-fixture|test-provider-fixture/);
+});
+
+test('optional baseline failures are visible separately from legacy readiness and use the same quota', async () => {
+  const db = fakeDb(), model = 'lyria-3.5', day = new Date().toISOString().slice(0, 10);
+  const result = await routingLab(db, admin, { action: 'checkModel', model }, { checkMusicModel: async () => { throw Error('PRIVATE_PROVIDER_FAILURE'); } });
+  assert.equal(result.models[model].checkStatus, 'unavailable');
+  assert.equal(result.models[model].ready, true);
+  assert.equal(result.models[model].status, 'configured');
+  assert.match(result.models[model].message, /did not return a complete valid sample/);
+  await db.doc(`aiRoutingModelCheckLimits/${admin.uid}_${day}`).set({ checks: 20 });
+  await assert.rejects(routingLab(db, admin, { action: 'checkModel', model }, { checkMusicModel: () => assert.fail('quota must prevent a paid check') }), { code: 'resource-exhausted' });
+  assert.doesNotMatch(JSON.stringify([...db.documents.values()]), /PRIVATE_PROVIDER_FAILURE/);
 });
 
 test('live routes validate known actions, compatible models and expected versions', async () => {
@@ -154,6 +265,46 @@ test('live routes validate known actions, compatible models and expected version
   await assert.rejects(routingLab(db, admin, { action: 'saveRoutes', routes: { outline: 'gpt-6.1-sol' }, version: 0 }), error => error.code === 'aborted' && error.details.conflict === true);
   assert.equal(db.documents.get(LIVE_ROUTING_DOCUMENT).routes.outline, 'gpt-6.1-terra');
   assert.equal([...db.documents.values()].filter(value => value.action === 'saveRoutes').length, 1);
+});
+
+test('manual voice changes atomically preserve the previous automatic lesson voice', async () => {
+  const db = fakeDb(), googleVoice = 'gemini-3.8-flash-tts';
+  await db.doc(LIVE_ROUTING_DOCUMENT).set({ routes: { recording_speech: 'eleven_v4' }, version: 4 });
+  await db.doc('aiRoutingLabCredentials/elevenlabs').set({ stored: true, connected: true, secretVersion: '1', keyRevision: 'secret:1' });
+  await db.doc('aiRoutingModelChecks/' + googleVoice).set({ status: 'verified' });
+  const before = await routingLab(db, admin, {});
+  assert.equal(before.routes.lesson_speech, 'eleven_v4');
+  const inFlightModel = await liveMediaModelFor('lesson_speech', undefined, { db });
+  await assert.rejects(routingLab(db, admin, { action: 'saveRoutes', routes: { recording_speech: googleVoice }, version: 3 }), { code: 'aborted' });
+  assert.equal(db.documents.get(LIVE_ROUTING_DOCUMENT).routes.lesson_speech, undefined);
+  const saved = await routingLab(db, admin, { action: 'saveRoutes', routes: { recording_speech: googleVoice }, version: 4 });
+  assert.equal(saved.routes.recording_speech, googleVoice);
+  assert.equal(saved.routes.lesson_speech, 'eleven_v4');
+  assert.equal(db.documents.get(LIVE_ROUTING_DOCUMENT).routes.lesson_speech, 'eleven_v4');
+  assert.equal((await routingLab(db, admin, {})).routes.lesson_speech, 'eleven_v4');
+  assert.equal(await liveMediaModelFor('lesson_speech', undefined, { db }), inFlightModel);
+  const audit = [...db.documents.entries()].find(([path, value]) => path.startsWith('aiRoutingLabAudit/') && value.action === 'saveRoutes')[1];
+  assert.deepEqual(audit.preservedRoutes, { lesson_speech: 'eleven_v4' });
+});
+
+test('automatic lesson voice defaults and explicit choices remain independent of manual voice saves', async () => {
+  const googleVoice = 'gemini-3.8-flash-tts';
+  for (const existing of [{}, { recording_speech: googleVoice }, { recording_speech: 'gpt-realtime-2.1', lesson_speech: 'gpt-realtime-2.1-mini' }]) {
+    const db = fakeDb();
+    await db.doc(LIVE_ROUTING_DOCUMENT).set({ routes: existing, version: 0 });
+    await db.doc('aiRoutingModelChecks/' + googleVoice).set({ status: 'verified' });
+    assert.equal((await routingLab(db, admin, {})).routes.lesson_speech, 'gpt-realtime-2.1-mini');
+    const saved = await routingLab(db, admin, { action: 'saveRoutes', routes: { recording_speech: googleVoice }, version: 0 });
+    assert.equal(saved.routes.lesson_speech, 'gpt-realtime-2.1-mini');
+  }
+  const db = fakeDb();
+  await db.doc(LIVE_ROUTING_DOCUMENT).set({ routes: { recording_speech: 'eleven_v4' }, version: 0 });
+  await db.doc('aiRoutingModelChecks/' + googleVoice).set({ status: 'verified' });
+  const explicit = await routingLab(db, admin, { action: 'saveRoutes', routes: { recording_speech: googleVoice, lesson_speech: 'gpt-realtime-2.1-mini' }, version: 0 });
+  assert.equal(explicit.routes.lesson_speech, 'gpt-realtime-2.1-mini');
+  const audit = [...db.documents.entries()].find(([path, value]) => path.startsWith('aiRoutingLabAudit/') && value.action === 'saveRoutes')[1];
+  assert.equal(audit.preservedRoutes, undefined);
+  await assert.rejects(routingLab(db, admin, { action: 'saveRoutes', routes: { lesson_speech: googleVoice }, version: 1 }), { code: 'invalid-argument' });
 });
 
 test('concurrent route saves cannot silently overwrite a newer version', async () => {
@@ -409,6 +560,50 @@ test('production media checks use real adapters and settle every billed sample',
     assert.ok(generations.every(record => record.status === 'success' && record.finishedAt));
     assert.equal(JSON.stringify([...db.documents.values()]).includes(fixtureKey), false);
   } finally { if (previous === undefined) delete process.env.K_SERVICE; else process.env.K_SERVICE = previous; }
+});
+
+test('new recorded voice checks dispatch all Google and OpenAI adapters with actual usage accounting', async () => {
+  const db = fakeDb(), pcm = Buffer.alloc(4800), wav = Buffer.alloc(4844), requests = [];
+  wav.write('RIFF'); wav.writeUInt32LE(wav.length - 8, 4); wav.write('WAVEfmt ', 8); wav.writeUInt32LE(16, 16);
+  wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22); wav.writeUInt32LE(24000, 24); wav.writeUInt32LE(48000, 28);
+  wav.writeUInt16LE(2, 32); wav.writeUInt16LE(16, 34); wav.write('data', 36); wav.writeUInt32LE(pcm.length, 40); pcm.copy(wav, 44);
+  const googleIds = Object.keys(MEDIA_MODELS).filter(id => MEDIA_MODELS[id].api === 'google-speech');
+  assert.equal(googleIds.length, 6);
+  const deps = {
+    googleTokenProvider: async () => 'managed-cloud-token',
+    googleFetchImpl: (url, init) => trackedFetch(url, init, async (actual, options) => {
+      const model = /\/models\/([^:]+):generateContent$/.exec(actual)?.[1];
+      assert.ok(googleIds.includes(model)); assert.equal(options.headers.Authorization, 'Bearer managed-cloud-token');
+      const payload = JSON.parse(options.body); assert.equal(payload.generationConfig.maxOutputTokens, 2048);
+      requests.push(model);
+      return response(200, { candidates: [{ finishReason: 'STOP', content: { parts: [{ inlineData: {
+        mimeType: model.startsWith('gemini-3.8') ? 'audio/wav' : 'audio/L16;codec=pcm;rate=24000',
+        data: (model.startsWith('gemini-3.8') ? wav : pcm).toString('base64'),
+      } }] } }], usageMetadata: { promptTokenCount: 20, candidatesTokenCount: 25, totalTokenCount: 45,
+        promptTokensDetails: [{ modality: 'TEXT', tokenCount: 20 }], candidatesTokensDetails: [{ modality: 'AUDIO', tokenCount: 25 }] } });
+    }),
+    providerFetchImpl: (url, init) => trackedFetch(url, init, async (actual, options) => {
+      assert.equal(actual, 'https://api.openai.com/v1/chat/completions');
+      assert.equal(options.headers.Authorization, 'Bearer openai-test-fixture');
+      const payload = JSON.parse(options.body); assert.equal(payload.model, 'gpt-audio-1.5');
+      assert.equal(payload.messages[1].content, 'Perform only this script:\nHello.'); requests.push(payload.model);
+      return response(200, { choices: [{ finish_reason: 'stop', message: { audio: { data: wav.toString('base64'), transcript: 'Hello.' } } }],
+        usage: { prompt_tokens: 20, completion_tokens: 25, total_tokens: 45, prompt_tokens_details: { audio_tokens: 0, cached_tokens: 0 }, completion_tokens_details: { audio_tokens: 23 } } });
+    }),
+  };
+  const before = await routingLab(db, admin, {});
+  for (const model of [...googleIds, 'gpt-audio-1.5']) {
+    assert.equal(before.models[model].canCheck, true); assert.equal(before.models[model].ready, false);
+    const after = await routingLab(db, admin, { action: 'checkModel', model }, deps);
+    assert.equal(after.models[model].checkStatus, 'verified', model + ': ' + after.models[model].message);
+    assert.equal(after.models[model].ready, true);
+  }
+  assert.deepEqual(requests, [...googleIds, 'gpt-audio-1.5']);
+  const attempts = [...db.documents.entries()].filter(([path]) => path.startsWith('aiCostAttempts/')).map(([, value]) => value);
+  assert.equal(attempts.length, 7);
+  assert.ok(attempts.every(record => record.feature === 'aiRoutingCheck' && record.status === 'success' && record.settledAt && record.costMicroUsd > 0));
+  for (const attempt of attempts.filter(record => record.provider === 'google')) assert.deepEqual(attempt.usage, { textInput: 20, audioOutput: 25 });
+  assert.doesNotMatch(JSON.stringify([...db.documents.values()]), /managed-cloud-token|openai-test-fixture/);
 });
 
 test('live Realtime model checks report quota and access failures with only safe ledger reasons', async () => {

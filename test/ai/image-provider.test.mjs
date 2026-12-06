@@ -50,6 +50,10 @@ test('a saved image choice changes the real endpoint, body and credential, inclu
   assert.ok(!JSON.stringify(calls[1]).includes('openai-test-secret'));
   assert.equal((await response.json()).data[0].b64_json, encoded);
   assert.equal(calls.length, 2);
+  for (const call of calls) {
+    assert.deepEqual(call.init.costMetadata, { action: 'lesson_image' });
+    assert.equal(Object.hasOwn(call.body, 'costMetadata'), false);
+  }
   routes.lesson_image = 'gpt-realtime-2.1';
   await assert.rejects(routedImageResponse('lesson_image', { request, db, fetchImpl, ...options }), fails('provider'));
   assert.equal(calls.length, 2);

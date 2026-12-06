@@ -13,8 +13,8 @@ function dbWith(getData) { return { doc(path) { assert.equal(path, LIVE_ROUTING_
 
 test('every registered action has an explicit default and compatible model choices', () => {
   assert.equal(TEXT_ACTIONS.length, 29);
-  assert.equal(MEDIA_ACTIONS.length, 13);
-  assert.equal(AI_ACTIONS.length, 42);
+  assert.equal(MEDIA_ACTIONS.length, 14);
+  assert.equal(AI_ACTIONS.length, 43);
   assert.deepEqual(TEXT_ACTIONS.map(action => action.id).sort(), Object.keys(JOB_MODEL).sort());
   for (const action of TEXT_ACTIONS) {
     assert.equal(action.defaultModel, JOB_MODEL[action.id]);
@@ -59,6 +59,8 @@ test('generate consumes each saved provider choice and preserves schema, prompts
     assert.deepEqual(result, { value: { ok: true }, usage: { inputTokens: 100, outputTokens: 20, ...(model === 'gemini-3.1-pro-preview' ? { model } : {}) } });
     assert.equal(calls.length, 1);
     const { url, body, options } = calls[0];
+    assert.deepEqual(options.costMetadata, { action: 'plan', thinkingLevel: TEXT_MODELS[model].defaultReasoningEffort });
+    assert.equal(Object.hasOwn(body, 'costMetadata'), false);
     if (model === 'gpt-6.1-terra') {
       assert.equal(body.model, model); assert.equal(body.max_output_tokens, MAX_OUTPUT_TOKENS);
       assert.equal(options.headers.Authorization, 'Bearer openai-key-test');

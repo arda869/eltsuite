@@ -1,11 +1,12 @@
 // Added model prices reviewed 2026-12-06; existing prices unchanged from 2026-11-12.
 // Calculations are NEVER invoice confirmation.
-export const PRICING_VERSION = '2026-12-06.3';
+export const PRICING_VERSION = '2026-12-06.4';
 export const SOURCES = {
  openai: 'https://developers.openai.com/api/docs/pricing',
  google: 'https://ai.google.dev/gemini-api/docs/pricing',
  googleCloud: 'https://cloud.google.com/model-garden/pricing',
  googleCloudPartner: 'https://cloud.google.com/model-garden/partner-models/pricing',
+ googleSpeech: 'https://cloud.google.com/text-to-speech/pricing',
  deepseek: 'https://api-docs.deepseek.com/quick_start/pricing/',
  elevenlabs: 'https://elevenlabs.io/pricing/api',
  anthropic: 'https://platform.claude.com/docs/en/about-claude/pricing',
@@ -25,6 +26,7 @@ export const RATE_CARD = {
  'gpt-image-2.5-sunburst': {provider:'openai',textInput:5,textCached:1.25,imageInput:8,imageCached:2,imageOutput:30},
  'gpt-realtime-2.1-mini': {provider:'openai',textInput:0.6,textCached:0.06,textOutput:2.4,audioInput:10,audioCached:0.3,audioOutput:20,imageInput:0.8,imageCached:0.08},
  'gpt-realtime-2.1': {provider:'openai',textInput:4,textCached:0.4,textOutput:24,audioInput:32,audioCached:0.4,audioOutput:64,imageInput:5,imageCached:0.5},
+ 'gpt-audio-1.5': {provider:'openai',textInput:2.5,textOutput:10,audioInput:32,audioOutput:64},
  'gpt-4o-transcribe-diarize': {provider:'openai',audioInput:2.5,textInput:2.5,textOutput:10,estimatedMinute:0.006},
  'gpt-4o-transcribe': {provider:'openai',audioInput:2.5,textInput:2.5,textOutput:10,estimatedMinute:0.006},
  'gpt-4o-mini-transcribe': {provider:'openai',audioInput:1.25,textInput:1.25,textOutput:5,estimatedMinute:0.003},
@@ -32,6 +34,12 @@ export const RATE_CARD = {
  'gemini-3.1-pro-preview': {provider:'google',textInput:2,textCached:0.2,textOutput:12,source:SOURCES.googleCloud},
  'gemini-3.1-flash-image': {provider:'google',textInput:0.5,textCached:0.05,textOutput:3,imageOutput:60,source:SOURCES.googleCloud},
  'gemini-3-pro-image': {provider:'google',textInput:2,textCached:0.2,textOutput:12,imageOutput:120,source:SOURCES.googleCloud},
+ 'gemini-3.8-flash-tts': {provider:'google',textInput:1,audioOutput:18,source:SOURCES.googleCloud,estimateReason:'Standard list rates before promotional credits. Credits back are not treated as received.'},
+ 'gemini-3.8-flash-lite-tts': {provider:'google',textInput:1,audioOutput:12,source:SOURCES.googleCloud,estimateReason:'Standard list rates before promotional credits. Credits back are not treated as received.'},
+ 'gemini-3.1-flash-tts-preview': {provider:'google',textInput:1,audioOutput:20,source:SOURCES.googleSpeech},
+ 'gemini-2.5-flash-tts': {provider:'google',textInput:0.5,audioOutput:10,source:SOURCES.googleSpeech},
+ 'gemini-2.5-flash-lite-preview-tts': {provider:'google',textInput:0.5,audioOutput:10,source:SOURCES.googleSpeech},
+ 'gemini-2.5-pro-tts': {provider:'google',textInput:1,audioOutput:20,source:SOURCES.googleSpeech},
  'deepseek-v4.1-flash-1017-maas': {provider:'google',textInput:0.3,textCached:0.006,textOutput:1.2,source:SOURCES.googleCloudPartner},
  'deepseek-v4.1-flash-maas': {provider:'google',textInput:0.3,textCached:0.03,textOutput:1.2,source:SOURCES.googleCloudPartner},
  'deepseek-flash': {provider:'deepseek',textInput:0.3,textCached:0.006,textOutput:1.2,estimateReason:'Peak list rates; off-peak and Chinese public-holiday discounts are not reconciled.'},
@@ -53,6 +61,7 @@ export const RATE_CARD = {
 };
 const number = n => Number.isFinite(n) && n >= 0;
 const tokens = n => Number.isSafeInteger(n) && n >= 0;
+export const GOOGLE_SPEECH_MODELS=['gemini-3.8-flash-tts','gemini-3.8-flash-lite-tts','gemini-3.1-flash-tts-preview','gemini-2.5-flash-tts','gemini-2.5-flash-lite-preview-tts','gemini-2.5-pro-tts'];
 export function normaliseGoogleModel(model) {
  if(model==='google/gemini-3-flash-preview')return 'gemini-3-flash-preview';
  if(model==='google/gemini-3.1-pro-preview')return 'gemini-3.1-pro-preview';
@@ -94,6 +103,24 @@ function googleImageUsage(body) {
  }
  if(text+image!==output||!tokens(text+thoughts))return {};
  return {textInput:input-cached,textCached:cached,textOutput:text+thoughts,imageOutput:image};
+}
+function googleSpeechUsage(body) {
+ const m=body?.usageMetadata;
+ if(!m)return {};
+ const input=m.promptTokenCount,output=m.candidatesTokenCount,cached=m.cachedContentTokenCount??0,thoughts=m.thoughtsTokenCount??0;
+ if(![input,output,cached,thoughts].every(tokens)||cached!==0||thoughts!==0||(m.totalTokenCount!=null&&m.totalTokenCount!==input+output))return {};
+ // Speech prices differ from text/image output. Require the provider's explicit
+ // modality split; audio duration and request max_tokens are not billing usage.
+ const split=(details,modality,total)=>Array.isArray(details)&&details.length>0&&details.every(d=>d.modality===modality&&tokens(d.tokenCount))&&details.reduce((sum,d)=>sum+d.tokenCount,0)===total;
+ if(!split(m.promptTokensDetails,'TEXT',input)||!split(m.candidatesTokensDetails,'AUDIO',output))return {};
+ return {textInput:input,audioOutput:output};
+}
+function openaiAudioUsage(body) {
+ const u=body?.usage;
+ if(!u)return {};
+ const input=u.prompt_tokens,output=u.completion_tokens,ia=u.prompt_tokens_details?.audio_tokens??0,oa=u.completion_tokens_details?.audio_tokens,cached=u.prompt_tokens_details?.cached_tokens??0;
+ if(![input,output,ia,oa,cached].every(tokens)||ia>input||oa>output||cached!==0||(u.total_tokens!=null&&u.total_tokens!==input+output))return {};
+ return {textInput:input-ia,audioInput:ia,textOutput:output-oa,audioOutput:oa};
 }
 function googleTextUsage(body) {
  const u=body?.usage;
@@ -137,6 +164,8 @@ export function normaliseAnthropicUsage(body) {
 // Flatten only billing fields; no prompts, transcripts, images, names or credentials.
 export function normaliseUsage(model, body) {
  model=normaliseGoogleModel(model);
+ if(GOOGLE_SPEECH_MODELS.includes(model))return googleSpeechUsage(body);
+ if(model==='gpt-audio-1.5')return openaiAudioUsage(body);
  if(['claude-fable-5-2','claude-opus-5-5','claude-sonnet-5-5','claude-haiku-5-5'].includes(model)) {
   const usage=normaliseAnthropicUsage(body);
   if(model==='claude-haiku-5-5'&&usage.textInput+usage.textCached>100000)return {};
@@ -180,5 +209,15 @@ export function normaliseUsage(model, body) {
   return {textInput:i.text_tokens-(c.text_tokens??0),textCached:c.text_tokens??0,audioInput:i.audio_tokens-(c.audio_tokens??0),audioCached:c.audio_tokens??0,imageInput:(i.image_tokens??0)-(c.image_tokens??0),imageCached:c.image_tokens??0,textOutput:o.text_tokens,audioOutput:o.audio_tokens};
  }
  return {};
+}
+// Observations are deliberately separate from billable usage. In particular,
+// reasoning is already inside output tokens and must never be charged twice.
+export function usageObservations(model,body) {
+ const u=body?.usage,m=body?.usageMetadata;
+ const values=[u?.output_tokens_details?.reasoning_tokens,u?.output_tokens_details?.thinking_tokens,u?.completion_tokens_details?.reasoning_tokens,u?.reasoning_tokens,m?.thoughtsTokenCount].filter(value=>value!==undefined&&value!==null);
+ if(!values.length)return {reasoningTokens:null,usageFlags:[]};
+ const usage=normaliseUsage(model,body),output=usage.textOutput;
+ if(!values.every(tokens)||new Set(values).size!==1||(tokens(output)&&values[0]>output))return {reasoningTokens:null,usageFlags:['reasoning_invalid']};
+ return {reasoningTokens:values[0],usageFlags:['reasoning_observed']};
 }
 export const recommendedCredits = micro => Number.isSafeInteger(micro)&&micro>=0 ? Math.ceil(micro/2500) : null;
