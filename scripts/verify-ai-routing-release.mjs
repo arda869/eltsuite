@@ -118,6 +118,7 @@ export const ALLOWED_PATHS = new Set([
   'test/ai/media.test.mjs',
   'test/ai/media-provider-keys.test.mjs',
   'test/ai/materials.test.mjs',
+  'test/ai/materials-integration.mjs',
   'test/ai/model-reasoning.test.mjs',
   'test/ai/provider-keys.test.mjs',
   'test/ai/speaking-routing.test.mjs',
