@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
 import { zipSync, strToU8 } from 'fflate';
-import { deployedSourceLocator, verifySourceArchive } from '../../scripts/verify-ai-routing-release.mjs';
+import { deployedSourceLocator, verifySourceArchive, verifyLessonRuntime } from '../../scripts/verify-ai-routing-release.mjs';
 
 const code = new Map([
   ['ai/provider.js', 'provider-code'],
@@ -14,6 +14,12 @@ const code = new Map([
 ]);
 const expected = new Map([...code].map(([name, text]) => [name, createHash('sha256').update(text).digest('hex')]));
 const entries = Object.fromEntries([...code].map(([name, text]) => [name, strToU8(text)]));
+
+test('live lesson runtime verification rejects stale or unconfirmed timeouts', () => {
+  assert.doesNotThrow(() => verifyLessonRuntime({ state: 'ACTIVE', serviceConfig: { timeoutSeconds: 960 } }));
+  for (const fn of [undefined, { state: 'ACTIVE' }, { state: 'ACTIVE', serviceConfig: { timeoutSeconds: 540 } }, { state: 'DEPLOYING', serviceConfig: { timeoutSeconds: 960 } }])
+    assert.throws(() => verifyLessonRuntime(fn), /960-second callable runtime/);
+});
 
 // Construct tiny USTAR fixtures in memory; the verifier never writes files.
 function tarGzip(files) {

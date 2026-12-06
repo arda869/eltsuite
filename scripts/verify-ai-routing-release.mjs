@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 export const BASE_SHA = 'c27978d541d348719a5bca7de714df6f6f004aaa';
 // The follow-up is applied to the verified AI routing release; the source scope
 // remains anchored above so unrelated review branches cannot enter this release.
-export const BASE_BUILD = '1796566752023';
+export const BASE_BUILD = '1796569088315';
 export const RELEASE_BRANCH = 'release/ai-routing-google-cloud-20261206';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const SITE = 'https://eltsuite.com';
@@ -431,7 +431,7 @@ async function cloudMetadataReader() {
   };
 }
 
-const GUIDANCE_SOURCE_FILES = ['ai/provider.js', 'ai/material-guidance.js', 'ai/guidance-boundary.js', 'ai/pedagogy.js', 'ai/activities.js', 'ai/file-task-tools.js', 'ai/compact-schema.js', 'ai/budget.js', 'ai/deepseek-provider.js', 'ai/contract.js', 'ai/errors.js', 'ai/recovery.js', 'costs/fetch.js', 'speaking/contract.js'];
+const GUIDANCE_SOURCE_FILES = ['ai/provider.js', 'ai/material-guidance.js', 'ai/guidance-boundary.js', 'ai/pedagogy.js', 'ai/activities.js', 'ai/file-task-tools.js', 'ai/assistant.js', 'ai/compact-schema.js', 'ai/budget.js', 'ai/deepseek-provider.js', 'ai/contract.js', 'ai/errors.js', 'ai/recovery.js', 'costs/fetch.js', 'speaking/contract.js'];
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 
 export function deployedSourceLocator(fn) {
@@ -567,6 +567,11 @@ export async function verifyPublishedEnvironment() {
   console.log('All deployed AI functions retain the reviewed application flags. No environment values were printed.');
 }
 
+export function verifyLessonRuntime(fn) {
+  if (fn?.state !== 'ACTIVE' || fn?.serviceConfig?.timeoutSeconds !== 960)
+    throw new Error('lessonAssistant: the active 960-second callable runtime is not confirmed.');
+}
+
 export async function verifyCloudAccess({ requireKeyManagement = true, allowNewFunctions = true } = {}) {
   const read = await cloudMetadataReader(), blockers = [];
   const project = await read('https://cloudresourcemanager.googleapis.com/v1/projects/lesson-lit?fields=projectId,projectNumber');
@@ -581,12 +586,16 @@ export async function verifyCloudAccess({ requireKeyManagement = true, allowNewF
   const functions = new Map();
   let pageToken = '';
   do {
-    const fields = 'functions(name,state,serviceConfig(serviceAccountEmail,secretEnvironmentVariables(key,secret,version))),nextPageToken';
+    const fields = 'functions(name,state,serviceConfig(timeoutSeconds,serviceAccountEmail,secretEnvironmentVariables(key,secret,version))),nextPageToken';
     const response = await read(`https://cloudfunctions.googleapis.com/v2/projects/lesson-lit/locations/us-central1/functions?pageSize=100&fields=${encodeURIComponent(fields)}${pageToken ? '&pageToken=' + encodeURIComponent(pageToken) : ''}`);
     if (!response.ok) throw new Error(`Could not inspect function runtime identities (HTTP ${response.status}).`);
     for (const item of response.data.functions ?? []) functions.set(item.name.split('/').at(-1), item);
     pageToken = response.data.nextPageToken ?? '';
   } while (pageToken);
+  if (!allowNewFunctions) {
+    verifyLessonRuntime(functions.get('lessonAssistant'));
+    console.log('Confirmed active lessonAssistant callable timeout: 960 seconds.');
+  }
   const runtimes = new Map(), accounts = new Map();
   for (const name of FUNCTION_NAMES.filter((item) => item !== 'adminAiCosts')) {
     const account = plannedRuntime(name, functions, project.data.projectNumber, { allowNewFunctions });

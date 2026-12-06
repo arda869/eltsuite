@@ -139,10 +139,10 @@ const automatic = await fileTaskTools({ auth: { uid, token: {} }, data: { action
   generateFn: async args => {
     assert.equal(args.input.minutes, null, 'an omitted duration does not silently force ten minutes');
     if (args.name === 'review') {
-      assert.ok(args.timeoutMs > 0 && args.timeoutMs <= 60000);
+      assert.ok(args.timeoutMs > 0 && args.timeoutMs <= 120000);
       return { value: { complete: true, issues: [] }, usage: { inputTokens: 100, outputTokens: 100 } };
     }
-    assert.equal(args.timeoutMs, 300000, 'long standalone creation has the same initial allowance as Class activities');
+    assert.equal(args.timeoutMs, 600000, 'slow standalone creation has a bounded ten-minute initial allowance');
     assert.deepEqual(args.schema.properties.tasks.items.properties.minutes, { type: 'integer', minimum: 1, maximum: 60 });
     return { value: { title: 'Sixty minutes', rationale: 'Practice.', differentiation: 'None.', recycling: 'None.', tasks: [{ ...activity, minutes: 60 }] }, usage: { inputTokens: 100, outputTokens: 100 } };
   }
@@ -246,5 +246,95 @@ assert.equal(retryCalls, 2);
 assert.equal((await dailyUsage.get()).get('counts.lessonActivities'), countBeforeRetry + 1);
 assert.equal((await budget.get()).get('committedMicroUsd') - budgetBeforeRetry, 2400);
 assert.equal((await db.doc(`aiPrivate/${uid}/jobs/lost-commit-ack`).get()).get('status'), 'completed');
+
+const savedEditWindow = (await db.doc(`aiPrivate/${uid}/jobs/edit`).get()).data();
+assert.equal(savedEditWindow.executionExpiresAtMs - savedEditWindow.executionDeadlineMs, 540000, 'edit retains480s rather than taking the900s creation budget');
+
+// Persisted and legacy execution expiry never erases an unknown reservation.
+const { Timestamp } = require('firebase-admin/firestore');
+const { RESERVATION_PER_CALL } = await import('../../functions/ai/budget.js');
+const legacyJob = db.doc(`aiPrivate/${uid}/jobs/expired-legacy`);
+await legacyJob.set({ action: 'fileTaskAiDraft', fileId, status: 'running', reserved: RESERVATION_PER_CALL, createdAt: Timestamp.fromMillis(Date.now() - 1020001) });
+await budget.update({ committedMicroUsd: (await budget.get()).get('committedMicroUsd') + RESERVATION_PER_CALL });
+const beforeExpiry = (await budget.get()).get('committedMicroUsd');
+const expiredStatus = await call({ action: 'fileTaskAiStatus', requestId: 'expired-legacy' });
+assert.equal(expiredStatus.status, 'failed'); assert.equal(expiredStatus.failureCode, 'timeout');
+assert.equal((await budget.get()).get('committedMicroUsd'), beforeExpiry);
+assert.equal((await legacyJob.get()).get('reservationReleased'), false);
+assert.equal((await legacyJob.get()).get('retainedReservationMicroUsd'), RESERVATION_PER_CALL);
+await db.doc(`aiPrivate/${uid}/jobs/undated-legacy`).set({ action: 'fileTaskAiDraft', fileId, status: 'running', reserved: 0 });
+assert.equal((await call({ action: 'fileTaskAiStatus', requestId: 'undated-legacy' })).status, 'running');
+await db.doc(`aiPrivate/${uid}/jobs/duplicate-delivery`).update({ executionExpiresAtMs: 1 });
+assert.equal((await call({ action: 'fileTaskAiStatus', requestId: 'duplicate-delivery' })).status, 'completed', 'execution expiry never expires a completed draft');
+
+// A polling invocation expires a live worker during its review. A late successful
+// reply cannot publish, and an unknown reply retains only that call's reserve.
+for (const lateOutcome of ['known', 'unknown']) {
+  const before = (await budget.get()).get('committedMicroUsd');
+  const requestId = 'expiry-race-' + lateOutcome;
+  const jobRef = db.doc(`aiPrivate/${uid}/jobs/${requestId}`);
+  let started, release;
+  const pending = new Promise(resolve => { release = resolve; });
+  const reviewing = new Promise(resolve => { started = resolve; });
+  const request = { auth: { uid, token: {} }, data: { action: 'fileTaskAiDraft', fileId, requestId, mode: 'next', direction: 'Create a task.' } };
+  const worker = fileTaskTools(request, { ...duplicateDeps, generateFn: async args => {
+    if (args.name === 'review') {
+      started(); await pending;
+      if (lateOutcome === 'unknown') throw new GenerationError('timeout');
+    }
+    return generateFn(args);
+  } });
+  await reviewing;
+  const running = (await jobRef.get()).data();
+  assert.ok(Number.isSafeInteger(running.executionDeadlineMs));
+  assert.equal(running.executionExpiresAtMs - running.executionDeadlineMs, 120000, 'creation expires only after its900s budget and120s safety margin');
+  await jobRef.update({ executionExpiresAtMs: Date.now() - 1 });
+  const reservedBalance = (await budget.get()).get('committedMicroUsd');
+  const expired = await call({ action: 'fileTaskAiStatus', requestId });
+  assert.equal(expired.status, 'failed'); assert.equal(expired.failureCode, 'timeout');
+  assert.equal((await budget.get()).get('committedMicroUsd'), reservedBalance);
+  const duplicateExpired = await fileTaskTools(request, { ...duplicateDeps, generateFn: async () => { throw Error('Must not restart an expired job'); } });
+  assert.equal(duplicateExpired.status, 'failed'); assert.equal(duplicateExpired.failureCode, 'timeout');
+  assert.equal((await budget.get()).get('committedMicroUsd'), reservedBalance);
+  release();
+  const late = await worker;
+  assert.equal(late.status, 'failed'); assert.equal(late.failureCode, 'timeout');
+  const finished = (await jobRef.get()).data();
+  assert.equal(finished.status, 'failed'); assert.equal(finished.resultJson, undefined);
+  assert.equal(finished.lateUsageSettled, true);
+  const retained = lateOutcome === 'known' ? 0 : RESERVATION_PER_CALL;
+  assert.equal(finished.retainedReservationMicroUsd, retained);
+  assert.equal(finished.reservationReleased, retained === 0);
+  assert.equal((await budget.get()).get('committedMicroUsd') - before, retained + (lateOutcome === 'known' ? 2400 : 1200));
+  const settledBalance = (await budget.get()).get('committedMicroUsd');
+  await call({ action: 'fileTaskAiStatus', requestId });
+  assert.equal((await budget.get()).get('committedMicroUsd'), settledBalance, 'repeated expiry polling does not settle twice');
+}
+
+// A completed transaction can commit and then throw instead of retrying its
+// callback. Recover its saved result without double settlement or a failed cost.
+const beforeLostAck = (await budget.get()).get('committedMicroUsd');
+const ackJob = db.doc(`aiPrivate/${uid}/jobs/completed-lost-ack`);
+let completionAckLost = false, ackAttempt;
+const ackDb = { doc: path => db.doc(path), runTransaction: async work => {
+  const result = await db.runTransaction(work);
+  if (!completionAckLost && (await ackJob.get()).get('status') === 'completed') {
+    completionAckLost = true;
+    throw Error('PRIVATE-CANARY lost completed commit acknowledgement');
+  }
+  return result;
+} };
+const ackResult = await withCosts({ db, uid, operationId: 'completed-lost-ack-costs' }, () => fileTaskTools({ auth: { uid, token: {} }, data: { action: 'fileTaskAiDraft', fileId, requestId: 'completed-lost-ack', mode: 'next', direction: 'Create a task.' } }, {
+  ...duplicateDeps, db: ackDb, generateFn: async args => {
+    ackAttempt = await beginAttempt({ provider: 'openai', model: 'gpt-6.1-sol', metadata: { action: args.name } });
+    await settleAttempt(ackAttempt, { usage: { textInput: 100, textOutput: 100 } });
+    return generateFn(args);
+  },
+}));
+assert.equal(completionAckLost, true); assert.equal(ackResult.status, 'completed');
+assert.equal((await ackJob.get()).get('status'), 'completed');
+assert.equal((await budget.get()).get('committedMicroUsd') - beforeLostAck, 2400);
+assert.equal((await db.doc('aiCostGenerations/' + ackAttempt.generationId).get()).get('status'), 'success');
+assert.doesNotMatch(JSON.stringify((await ackJob.get()).data()), /PRIVATE-CANARY/);
 
 console.log('PASS standalone AI: owner gate, optional blank direction, review before apply, reloadable inline key, answers, edit, differentiation, stale draft and idempotency (fake provider).');

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fileTaskDraftResult, fileTaskFailure, generateFileTaskWithinDeadline, fileTaskRequestFingerprint, existingFileTaskReply, checkFileTaskStructure } from '../../functions/ai/file-task-tools.js';
+import { fileTaskDraftResult, fileTaskFailure, generateFileTaskWithinDeadline, fileTaskRequestFingerprint, existingFileTaskReply, checkFileTaskStructure, fileTaskHasExpired, fileTaskFailureSettlement } from '../../functions/ai/file-task-tools.js';
 
 const { GenerationError } = await import('../../functions/ai/errors.js');
 
@@ -77,7 +77,7 @@ test('completeness review checks rendered materials, then repairs and reviews on
   assert.deepEqual(calls[0].input.draft, fileTaskDraftResult('next', generated, [], 10));
   assert.equal(calls[0].input.teacherDirection, completionArgs.input.teacherDirection);
   assert.match(calls[1].input.repair.issues[0], /missing/);
-  assert.ok(calls.every(call => call.timeoutMs > 0 && call.timeoutMs <= 120000));
+  assert.ok(calls.every(call => call.timeoutMs > 0 && call.timeoutMs <= 180000));
 });
 
 test('an incomplete or contradictory review cannot be accepted after one repair', async () => {
@@ -170,18 +170,18 @@ test('standalone calls respect remaining time and retain usage from replies too 
   assert.equal(calls, 2, 'an expired call starts no new provider attempt');
 });
 
-test('completeness repair preserves sixty seconds for the final review', async t => {
-  let clock = 300000;
+test('completeness repair preserves two minutes for the final review', async t => {
+  let clock = 600000;
   t.mock.method(Date, 'now', () => clock);
   const calls = [];
-  const result = await completionCall({ deadline: 480000, generate: async args => {
+  const result = await completionCall({ deadline: 900000, generate: async args => {
     calls.push(args);
-    if (calls.length === 1) { clock += 60000; return { value: { complete: false, issues: ['Discussion is missing.'] } }; }
+    if (calls.length === 1) { clock += 120000; return { value: { complete: false, issues: ['Discussion is missing.'] } }; }
     if (args.name === 'editorial_repair') { clock += 59000; return { value: generated }; }
-    clock += 59000; return { value: { complete: true, issues: [] } };
+    clock += 119000; return { value: { complete: true, issues: [] } };
   } });
   assert.equal(result, generated);
-  assert.deepEqual(calls.map(args => args.timeoutMs), [60000, 60000, 60000]);
+  assert.deepEqual(calls.map(args => args.timeoutMs), [120000, 60000, 120000]);
 });
 
 test('an expired completeness check cannot accept a draft or begin another repair', async t => {
@@ -289,36 +289,60 @@ test('generic errors and invalid usage cannot inject budget charges or private d
 });
 
 
-test('a full structural repair can exceed ninety seconds and still leave its final review minute', async t => {
+test('a full structural repair can exceed ninety seconds and still leave its final two-minute review window', async t => {
   let clock = 0;
   t.mock.method(Date, 'now', () => clock);
   const calls = [], usages = [];
   const provider = async args => {
     calls.push(args);
-    if (calls.length === 1) { clock = 300000; return { value: { ...generated, tasks: [] }, usage: { inputTokens: 100, outputTokens: 100 } }; }
+    if (calls.length === 1) { clock = 600000; return { value: { ...generated, tasks: [] }, usage: { inputTokens: 100, outputTokens: 100 } }; }
     if (args.name === 'activities') { clock += 110000; return { value: generated, usage: { inputTokens: 100, outputTokens: 100 } }; }
-    clock += 50000; return { value: { complete: true, issues: [] }, usage: { inputTokens: 100, outputTokens: 100 } };
+    clock += 100000; return { value: { complete: true, issues: [] }, usage: { inputTokens: 100, outputTokens: 100 } };
   };
-  const tracked = args => generateFileTaskWithinDeadline({ generate: provider, args, deadline: 480000, usages });
-  const checked = await checkFileTaskStructure({ generate: tracked, args: { ...completionArgs, timeoutMs: 300000 }, mode: 'next', scope: [], minutes: 10, reserve: async () => {}, deadline: 480000 });
-  const accepted = await completionCall({ value: checked.value, generate: tracked, deadline: 480000 });
+  const tracked = args => generateFileTaskWithinDeadline({ generate: provider, args, deadline: 900000, usages });
+  const checked = await checkFileTaskStructure({ generate: tracked, args: { ...completionArgs, timeoutMs: 600000 }, mode: 'next', scope: [], minutes: 10, reserve: async () => {}, deadline: 900000 });
+  const accepted = await completionCall({ value: checked.value, generate: tracked, deadline: 900000 });
   assert.equal(accepted, generated);
-  assert.deepEqual(calls.map(args => args.timeoutMs), [300000, 120000, 60000]);
-  assert.equal(clock, 460000);
+  assert.deepEqual(calls.map(args => args.timeoutMs), [600000, 180000, 120000]);
+  assert.equal(clock, 810000);
   assert.equal(usages.length, 3);
 });
 
-test('a structural repair arriving in the reserved review minute cannot be accepted', async t => {
+test('a structural repair arriving in the reserved review window cannot be accepted', async t => {
   let clock = 0, calls = 0;
   t.mock.method(Date, 'now', () => clock);
   const usages = [];
   const provider = async () => {
-    calls++; clock = calls === 1 ? 300000 : 421000;
+    calls++; clock = calls === 1 ? 600000 : 781000;
     return { value: calls === 1 ? { ...generated, tasks: [] } : generated, usage: { inputTokens: 100, outputTokens: 100 } };
   };
   await assert.rejects(checkFileTaskStructure({
-    generate: args => generateFileTaskWithinDeadline({ generate: provider, args, deadline: 480000, usages }),
-    args: { ...completionArgs, timeoutMs: 300000 }, mode: 'next', scope: [], minutes: 10, reserve: async () => {}, deadline: 480000,
+    generate: args => generateFileTaskWithinDeadline({ generate: provider, args, deadline: 900000, usages }),
+    args: { ...completionArgs, timeoutMs: 600000 }, mode: 'next', scope: [], minutes: 10, reserve: async () => {}, deadline: 900000,
   }), error => error.reason === 'timeout');
   assert.equal(calls, 2); assert.equal(usages.length, 2, 'late responses retain their observed cost');
+});
+
+
+test('running-job expiry respects persisted deadlines, conservative legacy fallback and finished results', () => {
+  const createdAt = { toMillis: () => 1000 };
+  assert.equal(fileTaskHasExpired({ status: 'running', executionExpiresAtMs: 1021000, createdAt }, 1020999), false);
+  assert.equal(fileTaskHasExpired({ status: 'running', executionExpiresAtMs: 1021000, createdAt }, 1021000), true);
+  assert.equal(fileTaskHasExpired({ status: 'running', createdAt }, 1021000), true);
+  for (const record of [{ status: 'completed', executionExpiresAtMs: 1 }, { status: 'failed', executionExpiresAtMs: 1 }, { status: 'running' }, { status: 'running', createdAt: { toMillis: () => NaN } }]) assert.equal(fileTaskHasExpired(record, 2000000), false);
+});
+
+test('expired jobs settle only known reservations once and retain unknown usage protection', async () => {
+  const { RESERVATION_PER_CALL, usageCost } = await import('../../functions/ai/budget.js');
+  const usage = { inputTokens: 100, outputTokens: 100 };
+  const reserved = RESERVATION_PER_CALL * 2, balance = reserved + 1000;
+  const expired = { reserved, expiredAt: {} };
+  const partial = fileTaskFailureSettlement(expired, balance, [usage]);
+  assert.deepEqual(partial, { balance: 1000 + RESERVATION_PER_CALL + usageCost(usage), reservationReleased: false, retainedReservationMicroUsd: RESERVATION_PER_CALL, lateUsageSettled: true });
+  assert.equal(fileTaskFailureSettlement({ ...expired, ...partial }, partial.balance, [usage]), null);
+  const all = fileTaskFailureSettlement(expired, balance, [usage, usage]);
+  assert.equal(all.balance, 1000 + 2 * usageCost(usage)); assert.equal(all.reservationReleased, true);
+  const unknown = fileTaskFailureSettlement(expired, balance, []);
+  assert.equal(unknown.balance, balance); assert.equal(unknown.retainedReservationMicroUsd, reserved);
+  assert.deepEqual(fileTaskFailureSettlement({ reserved }, balance, []), { balance: 1000, reservationReleased: true }, 'normal failure settlement remains unchanged');
 });
