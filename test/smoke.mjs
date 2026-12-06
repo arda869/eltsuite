@@ -3698,6 +3698,15 @@ const J = {
       return values;
     };
     const showsModel = async (trigger, id) => (await trigger.innerText()).includes(ALL_MODELS[id].label);
+    const inlineCheck = async (id, heading, message) => {
+      const result = p.locator('.routing-check-result[data-check-id="' + id + '"]');
+      await result.locator('strong').filter({ hasText: new RegExp('^' + heading + '$') }).waitFor();
+      if (message) await result.getByText(message, { exact: false }).waitFor();
+      const timestamp = result.locator('time');
+      await timestamp.waitFor();
+      if (!Number.isFinite(Date.parse(await timestamp.getAttribute('datetime'))) || !(await timestamp.innerText()).trim()) throw Error(id + ' check result must show a meaningful timestamp');
+      return result;
+    };
     const effortLabel = value => ({ none:'Off', minimal:'Minimal', low:'Low', medium:'Medium', high:'High', xhigh:'Extra high', max:'Maximum' }[value] || value);
     await p.evaluate(() => {
       const fs = JSON.parse(localStorage.getItem('mockfs'));
@@ -3729,17 +3738,50 @@ const J = {
       await card.getByRole('button', { name: 'Cancel', exact: true }).click();
     }
     if (await p.locator('.routing-cloud-card input[type="password"]').count()) throw Error('Google Cloud must use its service account rather than an API key field');
+    await inlineCheck('provider:elevenlabs', 'Check incomplete', 'Permission needed');
     const openaiChecks = p.locator('.routing-key-card').filter({ has: p.getByRole('heading', { name: 'OpenAI', exact: true }) });
     await openaiChecks.locator('.routing-provider-models summary').click();
     await p.evaluate(() => localStorage.setItem('mockModelCheckFailure', 'gpt-6.1-sol'));
     await openaiChecks.getByRole('button', { name: 'Check GPT 6.1 Sol', exact: true }).click();
     await see(p, '.routing-notice:has-text("could not complete this sample")', 'an optional baseline check failure reported honestly');
+    await inlineCheck('model:gpt-6.1-sol', 'Check failed', 'could not complete this sample');
     if ((await p.locator('.routing-notice').innerText()).includes('verified')) throw Error('Legacy readiness must not turn a failed check into a success message');
     if (!await showsModel(p.locator('#routing-model-outline'), 'gpt-6.1-sol')) throw Error('Checking a baseline model must preserve the live choice');
+    await openaiChecks.getByRole('button', { name: 'Check connection', exact: true }).click();
+    await inlineCheck('provider:openai', 'Check passed');
+    await inlineCheck('model:gpt-6.1-sol', 'Check failed', 'could not complete this sample');
+    await p.reload();
+    await see(p, '#routing-model-outline', 'check results after reload');
+    await openaiChecks.locator('.routing-provider-models summary').click();
+    await inlineCheck('model:gpt-6.1-sol', 'Check failed', 'could not complete this sample');
+    await inlineCheck('provider:openai', 'Check passed');
     await p.evaluate(() => localStorage.removeItem('mockModelCheckFailure'));
     await openaiChecks.getByRole('button', { name: 'Check GPT 6.1 Sol', exact: true }).click();
     await see(p, '.routing-notice:has-text("verified and ready to save")', 'a successful baseline model check');
+    await inlineCheck('model:gpt-6.1-sol', 'Check passed');
+    await p.evaluate(() => localStorage.setItem('mockModelCheckError', 'gpt-6.1-sol'));
+    await openaiChecks.getByRole('button', { name: 'Check GPT 6.1 Sol', exact: true }).click();
+    await inlineCheck('model:gpt-6.1-sol', 'Check failed', 'Another check is already running');
+    await p.evaluate(() => localStorage.removeItem('mockModelCheckError'));
+    await openaiChecks.getByRole('button', { name: 'Check GPT 6.1 Sol', exact: true }).click();
+    await inlineCheck('model:gpt-6.1-sol', 'Check passed');
+    const checkedState = await p.evaluate(() => localStorage.getItem('mockAiRouting'));
+    await p.evaluate(() => { const state = JSON.parse(localStorage.getItem('mockAiRouting')); state.credentials.openai = { stored: false, connected: false, status: 'missing' }; localStorage.setItem('mockAiRouting', JSON.stringify(state)); });
+    const musicChecks = p.locator('.routing-key-card').filter({ has: p.getByRole('heading', { name: 'Google AI Studio / Gemini API', exact: true }) });
+    const musicModel = AI_ACTIONS.find(action => action.id === 'song_music_clip').defaultModel;
+    await musicChecks.locator('.routing-provider-models summary').click();
+    await musicChecks.getByRole('button', { name: 'Check ' + ALL_MODELS[musicModel].label, exact: true }).click();
+    await inlineCheck('model:' + musicModel, 'Check passed');
+    await see(p, '#routing-key-openai', 'an externally removed key reflected by another model check');
+    if (await p.locator('.routing-check-result[data-check-id="model:gpt-6.1-sol"].is-success, .routing-check-result[data-check-id="provider:openai"].is-success').count()) throw Error('A removed provider key must invalidate cached success results');
+    await p.evaluate(saved => { const state = JSON.parse(saved); state.modelCheckedAt['gpt-6.1-sol'] = 'not-a-date'; state.credentials.openai.checkedAt = 1e30; localStorage.setItem('mockAiRouting', JSON.stringify(state)); }, checkedState);
+    await p.reload();
+    await see(p, '#routing-model-outline', 'invalid check timestamps handled without a page crash');
     await openaiChecks.locator('.routing-provider-models summary').click();
+    if (await p.locator('button[id^="routing-model-"]').count() !== AI_ACTIONS.length || await p.locator('.routing-check-result[data-check-id="model:gpt-6.1-sol"] time, .routing-check-result[data-check-id="provider:openai"] time').count()) throw Error('Malformed check timestamps must not crash routing or render invalid time values');
+    await p.evaluate(saved => localStorage.setItem('mockAiRouting', saved), checkedState);
+    await p.reload();
+    await see(p, '#routing-model-outline', 'valid check metadata restored');
     await see(p, '#routing-model-lesson_image', 'image generation routing');
     await see(p, '#routing-model-recording_speech', 'voice generation routing');
     await p.getByRole('button', { name: 'Music and songs' }).click();
@@ -3812,12 +3854,14 @@ const J = {
     if ((await p.locator('#routing-thinking-outline').innerText()).trim() !== 'High') throw Error('Discard must restore the saved thinking effort');
     await p.getByRole('button', { name: 'Check text models', exact: true }).click();
     await see(p, '.routing-notice:has-text("verified and ready")', 'verified cloud models');
+    await inlineCheck('google', 'Check passed');
     if (!(await routingOptions(outlineProvider)).includes('Google Cloud')) throw Error('Verified cloud models must become selectable');
     await chooseSelect(p, outlineProvider, 'Google Cloud');
     if ((await routingOptions(outline)).filter(id => id.endsWith('-maas')).length < 2) throw Error('Google Cloud should expose multiple DeepSeek versions');
     await chooseSelect(p, outline, 'gemini-3-flash-preview');
     await p.getByRole('button', { name: 'Save changes', exact: true }).click();
     await see(p, '.routing-notice:has-text("Model choices saved")', 'saved Google model route');
+    await inlineCheck('google', 'Check passed');
     // A later failed cloud check must not block an unrelated OpenAI change.
     await p.evaluate(() => { const state = JSON.parse(localStorage.getItem('mockAiRouting')); state.cloudReady = false; localStorage.setItem('mockAiRouting', JSON.stringify(state)); });
     await p.reload();
@@ -3837,6 +3881,7 @@ const J = {
     const eleven = p.locator('.routing-key-card').filter({ has: p.getByRole('heading', { name: 'ElevenLabs', exact: true }) });
     await eleven.getByRole('button', { name: 'Check connection' }).click();
     await see(p, '.routing-provider-error:has-text("permission to access voices")', 'precise ElevenLabs permission error');
+    await inlineCheck('provider:elevenlabs', 'Check failed', 'permission to access voices');
     await eleven.getByRole('button', { name: 'Edit', exact: true }).click();
     if (await p.locator('#routing-key-elevenlabs').inputValue()) throw Error('Editing must never reveal the old key');
     await p.locator('#routing-key-elevenlabs').fill('invalid-fixture-key');
@@ -3867,6 +3912,7 @@ const J = {
     await eleven.locator('.routing-provider-models summary').click();
     await eleven.getByRole('button', { name: 'Check Eleven Multilingual v2', exact: true }).click();
     await see(p, '.routing-notice:has-text("ready to save")', 'the audio model check');
+    await inlineCheck('model:eleven_multilingual_v2', 'Check passed');
     if (!await showsModel(voiceModel, 'eleven_multilingual_v2') || await p.getByRole('button', { name: 'Save changes', exact: true }).isDisabled()) throw Error('A successful check must preserve the draft and enable saving');
     await p.getByRole('button', { name: 'Discard', exact: true }).click();
     await eleven.getByRole('button', { name: 'Delete', exact: true }).click();
@@ -3884,6 +3930,7 @@ const J = {
       }
       await card.getByRole('button', { name: 'Check connection' }).click();
       await see(p, '.routing-notice:has-text("connection verified")', name + ' connection checked');
+      await inlineCheck('provider:' + id, 'Check passed');
       await card.getByRole('button', { name: 'Edit', exact: true }).click();
       await p.locator('#routing-key-' + id).fill('fixture-provider-' + id);
       await card.getByRole('button', { name: 'Save replacement' }).click();

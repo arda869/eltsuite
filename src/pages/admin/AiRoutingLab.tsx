@@ -23,9 +23,10 @@ type RoutingSettings = {
 };
 type SaveResult = Pick<RoutingSettings, 'routes' | 'thinking' | 'version' | 'updatedAt'>;
 type ProviderError = { code?: string; details?: { credentialStatus?: string } };
+type CheckResult = { kind: 'success' | 'error' | 'warning'; message: string; at: number };
 
 const invoke = async <T,>(data: unknown): Promise<T> =>
-  (await httpsCallable<unknown, T>(getFunctions(app, 'us-central1'), 'adminAiRoutingLab')(data)).data;
+  (await httpsCallable<unknown, T>(getFunctions(app, 'us-central1'), 'adminAiRoutingLab', { timeout: 160000 })(data)).data;
 const errorText = (error: unknown) => error instanceof Error ? error.message : 'The request could not be completed. Please try again.';
 const hasKey = (credential?: Credential) => credential?.stored === true || (credential?.stored !== false && credential?.connected === true);
 const dateText = (date?: number | null) => date ? new Date(date).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : '';
@@ -68,6 +69,8 @@ export function AiRoutingLab() {
   const [keys, setKeys] = useState<Record<ProviderId, string>>({ openai: '', googleAIStudio: '', runway: '', deepseek: '', elevenlabs: '', anthropic: '' });
   const [editing, setEditing] = useState<Partial<Record<ProviderId, boolean>>>({});
   const [credentialErrors, setCredentialErrors] = useState<Partial<Record<ProviderId, string>>>({});
+  const [checkResults, setCheckResults] = useState<Record<string, CheckResult | undefined>>({});
+  const [pendingCheck, setPendingCheck] = useState('');
   const [deleteProvider, setDeleteProvider] = useState<ProviderId | null>(null);
   const changes = settings?.actions.filter(action => draft[action.id] !== settings.routes[action.id] ||
     effortFor(action, settings.models[draft[action.id]], draftThinking[action.id]) !== effortFor(action, settings.models[settings.routes[action.id]], settings.thinking?.[action.id])) || [];
@@ -80,6 +83,7 @@ export function AiRoutingLab() {
       const next = await invoke<RoutingSettings>({ action: 'status' });
       if (!Array.isArray(next.actions) || !next.models || !next.routes) throw Error('AI routing is being updated. Please reload this page in a moment.');
       setSettings(next); setDraft({ ...next.routes }); setDraftThinking({ ...next.thinking }); setBrowsedProviders({}); setConflict(false);
+      setCheckResults({});
     } catch (cause) { setError(errorText(cause)); }
     finally { setBusy(''); }
   }
@@ -140,46 +144,103 @@ export function AiRoutingLab() {
     if (action === 'connect' && !keys[provider].trim()) return;
     setBusy(provider); setNotice(''); setError('');
     setCredentialErrors(previous => ({ ...previous, [provider]: '' }));
+    const checkId = 'provider:' + provider;
+    setCheckResults(previous => ({ ...previous, [checkId]: undefined }));
+    if (action !== 'deleteCredential') setPendingCheck(checkId);
     try {
       const result = await invoke<Credential>({ action, provider, ...(action === 'connect' ? { key: keys[provider].trim() } : {}) });
-      setSettings(previous => previous && { ...previous, credentials: { ...previous.credentials, [provider]: result } });
+      setSettings(previous => previous && {
+        ...previous,
+        credentials: { ...previous.credentials, [provider]: result },
+        // Never retain old-key readiness while refreshed metadata is in flight.
+        models: action === 'check' ? previous.models : Object.fromEntries(Object.entries(previous.models).map(([id, model]) => [id, model.requiredKey === provider ? {
+          ...model, ready: false, checkStatus: 'not_checked', checkedAt: null,
+          status: action === 'deleteCredential' ? 'key_required' : 'not_checked',
+          message: action === 'deleteCredential' ? 'Save an API key first.' : 'Refresh model availability before selecting this model.',
+        } : model])),
+      });
       setKeys(previous => ({ ...previous, [provider]: '' }));
       setEditing(previous => ({ ...previous, [provider]: false }));
       setDeleteProvider(null);
       const name = keyProviders.find(item => item.id === provider)!.name;
-      setNotice(action === 'deleteCredential' ? name + ' key removed from ELT Suite.' : result.status === 'permissions' ? name + ' key saved. Check the models you intend to use to verify their permissions.' : action === 'connect' ? name + ' key checked and saved securely.' : name + ' connection verified.');
+      const message = action === 'deleteCredential' ? name + ' key removed from ELT Suite.' : result.status === 'permissions' ? name + ' key saved. Check the models you intend to use to verify their permissions.' : action === 'connect' ? name + ' key checked and saved securely.' : name + ' connection verified.';
+      setNotice(message);
+      setCheckResults(previous => {
+        // A replacement or removal invalidates results tied to the old key.
+        const next = action === 'check' ? { ...previous } : Object.fromEntries(Object.entries(previous).filter(([id]) => id !== checkId && !(id.startsWith('model:') && settings?.models[id.slice(6)]?.requiredKey === provider)));
+        if (action !== 'deleteCredential') next[checkId] = { kind: result.status === 'permissions' ? 'warning' : 'success', message, at: result.checkedAt || Date.now() };
+        return next;
+      });
       try {
         const next = await invoke<RoutingSettings>({ action: 'status' });
         setSettings(previous => previous && { ...previous, models: next.models, credentials: next.credentials, googleCloud: next.googleCloud });
       } catch { setError('The key update completed, but model availability could not be refreshed. Reload the page before changing providers.'); }
     } catch (cause) {
       setCredentialErrors(previous => ({ ...previous, [provider]: errorText(cause) }));
+      if (action !== 'deleteCredential') setCheckResults(previous => ({ ...previous, [checkId]: { kind: 'error', message: errorText(cause), at: Date.now() } }));
       const status = (cause as ProviderError)?.details?.credentialStatus;
       // A rejected replacement leaves the previously saved credential untouched.
       if (action === 'check' && status) setSettings(previous => previous && { ...previous, credentials: {
         ...previous.credentials, [provider]: { ...previous.credentials[provider], status, connected: false, ...(status === 'missing' ? { stored: false } : {}) },
       } });
-    } finally { setBusy(''); }
+    } finally { setBusy(''); setPendingCheck(''); }
   }
   async function checkGoogleCloud() {
-    setBusy('google'); setError(''); setNotice('');
+    setBusy('google'); setError(''); setNotice(''); setPendingCheck('google');
     try {
       const result = await invoke<Pick<RoutingSettings, 'googleCloud' | 'models' | 'credentials'>>({ action: 'checkGoogleCloud' });
       setSettings(previous => previous && { ...previous, ...result });
       const textModels = Object.values(result.models).filter(model => model.provider === 'Google Cloud' && (!model.modality || model.modality === 'text'));
-      setNotice(textModels.length && textModels.every(model => model.ready) ? 'Google Cloud text models verified and ready to save.' : result.googleCloud?.message || 'Google Cloud checks finished. Review the model statuses below.');
-    } catch (cause) { setError(errorText(cause)); }
-    finally { setBusy(''); }
+      const passed = textModels.filter(model => model.checkStatus === 'verified' || (!model.checkStatus && model.ready)).length;
+      const message = passed === textModels.length && passed > 0 ? 'Google Cloud text models verified and ready to save.' : `${passed} of ${textModels.length} text models passed. ${result.googleCloud?.message || 'Expand the models below to see each result.'}`;
+      setNotice(message);
+      setCheckResults(previous => ({
+        ...Object.fromEntries(Object.entries(previous).filter(([id]) => {
+          const model = id.startsWith('model:') ? result.models[id.slice(6)] : undefined;
+          return !(model?.provider === 'Google Cloud' && (!model.modality || model.modality === 'text'));
+        })),
+        google: { kind: passed === textModels.length && passed > 0 ? 'success' : passed > 0 ? 'warning' : 'error', message, at: result.googleCloud?.checkedAt || Date.now() },
+      }));
+    } catch (cause) { setError(errorText(cause)); setCheckResults(previous => ({ ...previous, google: { kind: 'error', message: errorText(cause), at: Date.now() } })); }
+    finally { setBusy(''); setPendingCheck(''); }
   }
   async function checkModel(id: string) {
-    setBusy('model:' + id); setError(''); setNotice('');
+    const checkId = 'model:' + id;
+    setBusy(checkId); setError(''); setNotice(''); setPendingCheck(checkId);
     try {
       const result = await invoke<Pick<RoutingSettings, 'googleCloud' | 'models' | 'credentials'>>({ action: 'checkModel', model: id });
       setSettings(previous => previous && { ...previous, ...result });
       const checked = result.models[id];
-      setNotice(checked?.checkStatus === 'verified' || (!checked?.checkStatus && checked?.ready) ? modelLabel(id, result.models) + ' is verified and ready to save.' : checked?.message || modelLabel(id, result.models) + ' did not pass its latest check. Review its connection status below.');
-    } catch (cause) { setError(errorText(cause)); }
-    finally { setBusy(''); }
+      const passed = checked?.checkStatus === 'verified' || (!checked?.checkStatus && checked?.ready);
+      const message = passed ? modelLabel(id, result.models) + ' is verified and ready to save.' : checked?.message || modelLabel(id, result.models) + ' did not pass its latest check. Review its connection status below.';
+      setNotice(message);
+      setCheckResults(previous => ({ ...previous, [checkId]: { kind: passed ? 'success' : 'error', message, at: checked?.checkedAt || Date.now() } }));
+    } catch (cause) { setError(errorText(cause)); setCheckResults(previous => ({ ...previous, [checkId]: { kind: 'error', message: errorText(cause), at: Date.now() } })); }
+    finally { setBusy(''); setPendingCheck(''); }
+  }
+  function checkFeedback(id: string, fallback?: CheckResult) {
+    const pending = pendingCheck === id;
+    let result = checkResults[id] || fallback;
+    if (id.startsWith('model:')) {
+      const model = settings?.models[id.slice(6)];
+      const keyMissing = model?.requiredKey && !hasKey(settings?.credentials[model.requiredKey]);
+      // Another admin may have replaced a key or checked this model since our last click.
+      if (keyMissing || (result?.kind === 'success' && (model?.ready === false || model?.checkStatus === 'not_checked' || model?.checkStatus === 'unavailable'))) result = fallback;
+      if (fallback && result && fallback.at > result.at) result = fallback;
+    }
+    if (id.startsWith('provider:')) {
+      const credential = settings?.credentials[id.slice(9) as ProviderId];
+      if (result?.kind === 'success' && (!hasKey(credential) || credential?.status !== 'verified')) result = fallback;
+      if (fallback && result && fallback.at > result.at) result = fallback;
+    }
+    if (!pending && !result) return null;
+    const checkedDate = result && typeof result.at === 'number' ? new Date(result.at) : null;
+    const validDate = checkedDate && Number.isFinite(checkedDate.getTime()) ? checkedDate : null;
+    return <div className={'routing-check-result is-' + (pending ? 'pending' : result!.kind)} data-check-id={id} role={!pending && result?.kind === 'error' ? 'alert' : 'status'} aria-busy={pending}>
+      <strong>{pending ? 'Checking connection…' : result!.kind === 'success' ? 'Check passed' : result!.kind === 'warning' ? 'Check incomplete' : 'Check failed'}</strong>
+      <p>{pending ? id.startsWith('provider:') ? 'Contacting the provider. The result will appear here.' : 'Running a small sample request. Audio and music checks can take up to two minutes. The result will appear here.' : result!.message}</p>
+      {!pending && validDate && <time dateTime={validDate.toISOString()}>Checked {validDate.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'medium' })}</time>}
+    </div>;
   }
   function modelChecks(provider: string, key?: ProviderId) {
     if (!settings) return null;
@@ -187,7 +248,16 @@ export function AiRoutingLab() {
     if (!models.length) return null;
     return <details className="routing-provider-models"><summary><span>{models.length} models</span><span>{models.filter(([, model]) => model.ready !== false).length} ready</span></summary>
       <p>{models.some(([, model]) => model.canCheck || model.requiresCheck) ? 'A check makes a small paid request with sample content. It does not change your saved choices.' : 'These models use the saved provider connection above.'}</p>
-      <div>{models.map(([id, model]) => <div className="routing-model-check" key={id}><div><strong>{modelLabel(id, settings.models)}</strong><span>{capabilityLabels[model.modality || 'text'] || model.modality}{model.preview ? ' · Preview' : ''} · {model.requiredKey && !hasKey(settings.credentials[model.requiredKey]) ? 'Save an API key first' : model.checkStatus === 'unavailable' ? model.message || 'Latest check failed' : model.ready !== false ? model.checkStatus === 'verified' ? 'Verified' : 'Ready' : model.message || settings.googleCloud?.models?.[id]?.message || 'Check connection first'}</span>{model.note && <p className="routing-model-note">{model.note}</p>}</div>{(model.canCheck || model.requiresCheck) && <button type="button" className="routing-link" disabled={!!busy || !!(model.requiredKey && !hasKey(settings.credentials[model.requiredKey]))} onClick={() => void checkModel(id)} aria-label={'Check ' + modelLabel(id, settings.models)}>{busy === 'model:' + id ? 'Checking…' : 'Check'}</button>}</div>)}</div>
+      <div>{models.map(([id, model]) => {
+        const keyMissing = !!(model.requiredKey && !hasKey(settings.credentials[model.requiredKey]));
+        const checkedAt = model.checkedAt || settings.googleCloud?.models?.[id]?.checkedAt;
+        const failed = model.checkStatus === 'unavailable';
+        return <div className="routing-model-check" key={id}>
+          <div className="routing-model-description"><strong>{modelLabel(id, settings.models)}</strong><span>{capabilityLabels[model.modality || 'text'] || model.modality}{model.preview ? ' · Preview' : ''} · {keyMissing ? 'Save an API key first' : failed ? 'Latest check failed' : model.ready !== false ? model.checkStatus === 'verified' ? 'Verified' : 'Ready' : model.message || 'Check connection first'}</span>{model.note && <p className="routing-model-note">{model.note}</p>}</div>
+          {(model.canCheck || model.requiresCheck) && <button type="button" className="routing-link" disabled={!!busy || keyMissing} onClick={() => void checkModel(id)} aria-label={'Check ' + modelLabel(id, settings.models)}>{busy === 'model:' + id ? 'Checking…' : 'Check'}</button>}
+          {checkFeedback('model:' + id, !keyMissing && checkedAt && (failed || model.checkStatus === 'verified') ? { kind: failed ? 'error' : 'success', message: failed ? model.message || 'The model did not pass its latest check.' : modelLabel(id, settings.models) + ' is verified and ready to save.', at: checkedAt } : undefined)}
+        </div>;
+      })}</div>
     </details>;
   }
 
@@ -255,6 +325,7 @@ export function AiRoutingLab() {
         <article className="routing-cloud-card">
           <div className="routing-provider-head"><span className="routing-provider-mark is-cloud" aria-hidden="true">G</span><div><h3>Google Cloud</h3><p>Managed models through your ELT Suite project</p></div><span className="routing-state-pill">{settings.googleCloud?.status === 'verified' ? 'Verified' : settings.googleCloud?.status === 'partial' ? 'Some models ready' : settings.googleCloud?.status === 'unavailable' ? 'Needs attention' : 'Not checked'}</span></div>
           <div className="routing-cloud-body"><div><strong>Uses your Google Cloud project</strong><p>No API key is needed here. Browse models above, then check your choice before saving. Image and audio models have individual checks below.</p></div><button type="button" className="btn" disabled={!!busy} onClick={() => void checkGoogleCloud()}>{busy === 'google' ? 'Checking text models…' : 'Check text models'}</button></div>
+          {checkFeedback('google')}
           {(settings.googleCloud?.project || settings.googleCloud?.authentication) && <dl className="routing-cloud-details">{settings.googleCloud.project && <div><dt>Project</dt><dd>{settings.googleCloud.project}</dd></div>}{settings.googleCloud.region && <div><dt>Region</dt><dd>{settings.googleCloud.region}</dd></div>}{settings.googleCloud.authentication === 'service_account' && <div><dt>Authentication</dt><dd>Attached service account</dd></div>}</dl>}
           {modelChecks('Google Cloud')}
           <footer><span>Text checks use short sample requests. Your saved routes stay unchanged.</span>{settings.googleCloud?.checkedAt && <span>Last checked {dateText(settings.googleCloud.checkedAt)}</span>}</footer>
@@ -274,6 +345,7 @@ export function AiRoutingLab() {
             </form> : <div className="routing-saved-key"><span className="routing-lock" aria-hidden="true">••••</span><div><strong>API key stored securely</strong><span>{credentialLabels[credential?.status || ''] || (credential?.connected ? 'Connection verified' : 'Not checked')}{credential?.checkedAt ? ' · ' + dateText(credential.checkedAt) : ''}</span></div><div className="routing-key-buttons"><button type="button" className="routing-link" disabled={!!busy} onClick={() => { setEditing(previous => ({ ...previous, [provider]: true })); setKeys(previous => ({ ...previous, [provider]: '' })); }}>Edit</button><button type="button" className="routing-link" disabled={!!busy} onClick={() => { setDeleteProvider(provider); setCredentialErrors(previous => ({ ...previous, [provider]: '' })); }}>Delete</button></div></div>}
             <p className="routing-provider-scope">{scope}</p>
             {saved && !form && deleteProvider !== provider && <button type="button" className="routing-link routing-check" disabled={!!busy} onClick={() => void updateCredential(provider, 'check')}>{busy === provider ? 'Checking…' : 'Check connection'}<span aria-hidden="true">↗</span></button>}
+            {checkFeedback('provider:' + provider, saved && credential?.checkedAt ? { kind: credential.status === 'verified' ? 'success' : credential.status === 'permissions' ? 'warning' : 'error', message: credentialLabels[credential.status || ''] || 'Review this provider connection.', at: credential.checkedAt } : undefined)}
             {modelChecks(modelProvider || name, provider)}
           </article>;
         })}</div>

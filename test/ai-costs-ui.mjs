@@ -6,6 +6,7 @@ import {spawn} from 'node:child_process';
 import {createRequire} from 'node:module';
 import {mkdir} from 'node:fs/promises';
 import ExcelJS from 'exceljs';
+import {AI_FEATURES} from '../functions/ai/features.js';
 const require=createRequire(import.meta.url),base='http://localhost:5317';
 const server=spawn(process.execPath,['node_modules/vite/bin/vite.js','--config','test/vite.config.ts','--port','5317'],{stdio:'inherit',detached:true});
 let browser,p;
@@ -30,7 +31,7 @@ try{
   catch(e){if(attempt===3||!String(e).includes('net::ERR_ABORTED'))throw e;await p.waitForLoadState('domcontentloaded').catch(()=>{});}
  }
  await p.getByRole('heading',{name:'AI Cost Intelligence',exact:true}).waitFor();
- await p.getByLabel('Proposed credits: Songs',{exact:true}).waitFor();assert.equal(await p.locator('tbody').first().locator('tr').count(),21);
+ await p.getByLabel('Proposed credits: Songs',{exact:true}).waitFor();assert.equal(await p.locator('tbody').first().locator('tr').count(),AI_FEATURES.length);
  // All proposals optional and blank: save, refresh, reload remains valid.
  await p.getByRole('button',{name:'Save proposals and safeguards'}).click();await p.getByText(/Proposals and safeguards saved/).waitFor();await p.reload();await p.getByLabel('Proposed credits: Songs',{exact:true}).waitFor();assert.equal(await p.getByLabel('Proposed credits: Songs',{exact:true}).inputValue(),'');
  const field=p.getByLabel('Proposed credits: Songs',{exact:true});await field.fill('1.5');await p.getByText('Enter whole credits from 0 to 1,000,000, or leave blank for no proposal.',{exact:true}).waitFor();assert.equal(await p.getByRole('button',{name:'Save proposals and safeguards'}).isDisabled(),true);
@@ -57,5 +58,5 @@ try{
  await chooseSelect(p, p.getByRole('button',{name:'Admin section',exact:true}), 'ai-costs');assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await p.evaluate(()=>window.scrollTo(0,0));await p.screenshot({path:'outputs/ai-costs/mobile.png'});
  await p.evaluate(()=>localStorage.setItem('mockCostEmpty','1'));await p.getByRole('button',{name:'Refresh report'}).click();await p.getByText(/No AI costs recorded in this range/).waitFor();
  await p.evaluate(()=>localStorage.setItem('mockCostFailure','1'));await p.getByRole('button',{name:'Refresh report'}).click();await p.getByRole('alert').filter({hasText:'Could not load costs'}).waitFor();
- assert.deepEqual(crashes,[]);console.log('PASS: 21 features, optional proposals blank, save/reload, inline invalid price, 75% margin, learner attribution, model/action summaries, complete XLSX download and readback, empty/error states, desktop/mobile and accessibility. Firebase/provider data simulated.');
+ assert.deepEqual(crashes,[]);console.log('PASS: all features and admin checks, optional proposals blank, save/reload, inline invalid price, 75% margin, learner attribution, model/action summaries, complete XLSX download and readback, empty/error states, desktop/mobile and accessibility. Firebase/provider data simulated.');
 }catch(e){console.error((await p?.locator('body').innerText())?.slice(-2000));throw e;}finally{await browser?.close();try{process.kill(-server.pid,'SIGTERM');}catch{}}

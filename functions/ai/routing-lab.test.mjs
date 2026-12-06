@@ -611,7 +611,7 @@ test('live Realtime model checks report quota and access failures with only safe
   process.env.K_SERVICE = 'routing-realtime-failure-test';
   try {
     for (const [code, reason, message] of [
-      ['insufficient_quota', 'billing', /quota or spending safeguard/],
+      ['insufficient_quota', 'billing', /provider reports.*credits or billing quota/],
       ['model_not_found', 'model_access', /Enable this model/],
       ['permission_denied', 'access', /Enable this model/],
     ]) {
@@ -737,8 +737,73 @@ test('model check leases prevent duplicate paid samples and quotas count individ
   release(); await first;
   assert.equal(db.documents.get('aiRoutingModelChecks/' + model).operation, null);
   await db.doc(`aiRoutingModelCheckLimits/admin_${day}`).set({ checks: 19 });
-  await assert.rejects(routingLab(db, admin, { action: 'checkGoogleCloud' }, { checkGoogleModel: () => { throw Error('cap must prevent all samples'); } }), { code: 'resource-exhausted' });
+  await assert.rejects(routingLab(db, admin, { action: 'checkGoogleCloud' }, { checkGoogleModel: () => { throw Error('cap must prevent all samples'); } }), {
+    code: 'resource-exhausted', message: 'The daily limit of twenty model samples has been reached. Try again tomorrow.',
+  });
   assert.equal(db.documents.get(`aiRoutingModelCheckLimits/admin_${day}`).checks, 19);
+});
+
+test('model checks distinguish provider billing from rate limits at preflight and generation', async () => {
+  const model = 'gpt-6.2-sol';
+  for (const stage of ['preflight', 'generation']) for (const [providerCode, failureCode, message] of [
+    ['insufficient_quota', 'provider_billing', /provider reports.*credits or billing quota/],
+    ['rate_limit_exceeded', 'provider_rate_limit', /provider is temporarily limiting requests/],
+  ]) {
+    const db = fakeDb();
+    const result = await routingLab(db, admin, { action: 'checkModel', model }, {
+      providerFetchImpl: (url, options) => trackedFetch(url, options, async actual => {
+        if (String(actual).endsWith('/input_tokens') && stage === 'generation') return response(200, { object: 'response.input_tokens', input_tokens: 40 });
+        return response(429, { error: { code: providerCode, message: 'PRIVATE_PROVIDER_DETAILS' } });
+      }),
+    });
+    assert.equal(result.models[model].checkStatus, 'unavailable');
+    assert.equal(result.models[model].checkFailureCode, failureCode);
+    assert.match(result.models[model].message, message);
+    assert.doesNotMatch(result.models[model].message, /ELT Suite|AI Cost Intelligence|twenty/);
+    assert.equal(db.documents.get('aiRoutingModelChecks/' + model).failureCode, failureCode);
+    const attempts = [...db.documents.entries()].filter(([path]) => path.startsWith('aiCostAttempts/')).map(([, value]) => value);
+    assert.equal(attempts.length, stage === 'generation' ? 1 : 0);
+    if (attempts.length) assert.equal(attempts[0].failureCode, 'http_429');
+    assert.doesNotMatch(JSON.stringify([...db.documents.values()]), /PRIVATE_PROVIDER_DETAILS|openai-test-fixture/);
+    const retried = await routingLab(db, admin, { action: 'checkModel', model }, { checkOpenAIModel: async () => ({ available: true, model }) });
+    assert.equal(retried.models[model].checkStatus, 'verified');
+    assert.equal(retried.models[model].checkFailureCode, null);
+    assert.equal(db.documents.get('aiRoutingModelChecks/' + model).failureCode, null);
+  }
+});
+
+test('model checks identify ELT Suite pause and spending safeguards without claiming provider rejection', async () => {
+  for (const settings of [{ paused: true }, { dailyGlobalMicroUsd: 1 }, { dailyTeacherMicroUsd: 1 }]) {
+    const db = fakeDb(), model = 'gpt-6.2-sol', requests = [];
+    await db.doc('aiCostSettings/control').set(settings);
+    const result = await routingLab(db, admin, { action: 'checkModel', model }, {
+      providerFetchImpl: (url, options) => trackedFetch(url, options, async actual => {
+        requests.push(String(actual));
+        assert.ok(String(actual).endsWith('/input_tokens'), 'Spending guard must block paid generation');
+        return response(200, { object: 'response.input_tokens', input_tokens: 40 });
+      }),
+    });
+    assert.equal(result.models[model].checkStatus, 'unavailable');
+    assert.equal(result.models[model].checkFailureCode, 'spending_guard');
+    assert.match(result.models[model].message, /ELT Suite spending safeguard.*AI Cost Intelligence/);
+    assert.doesNotMatch(result.models[model].message, /provider reports|temporarily limiting|twenty/);
+    assert.equal(requests.length, 1);
+    assert.equal([...db.documents.keys()].some(path => path.startsWith('aiCostAttempts/')), false);
+    assert.deepEqual(db.documents.get('aiCostSettings/control'), settings);
+  }
+});
+
+test('model check failure codes never persist arbitrary provider details or survive a key replacement', async () => {
+  const db = fakeDb(), model = 'gpt-6.2-sol';
+  const result = await routingLab(db, admin, { action: 'checkModel', model }, {
+    checkOpenAIModel: async () => { throw { reason: 'PRIVATE_PROVIDER_DETAILS', message: 'PRIVATE_PROVIDER_DETAILS' }; },
+  });
+  assert.equal(result.models[model].checkFailureCode, 'invalid_sample');
+  assert.doesNotMatch(JSON.stringify([...db.documents.values()]), /PRIVATE_PROVIDER_DETAILS/);
+  await db.doc('aiRoutingLabCredentials/openai').set({ stored: true, connected: true, secretVersion: '2', keyRevision: 'secret:2' });
+  const changed = await routingLab(db, admin, { action: 'status' });
+  assert.equal(changed.models[model].checkStatus, 'not_checked');
+  assert.equal(changed.models[model].checkFailureCode, null);
 });
 
 test('thinking changes save atomically with routes and clear incompatible overrides explicitly', async () => {

@@ -50,8 +50,10 @@ export const httpsCallable = (_app: unknown, name: string) => async (d: any) => 
     const models = Object.fromEntries(Object.entries(ALL_MODELS).map(([id, model]) => {
       const requiredKey = model.requiredKey || ({ OpenAI: 'openai', 'Google AI Studio': 'googleAIStudio' } as Record<string,string>)[model.provider];
       const keyReady = !requiredKey || state.credentials[requiredKey]?.stored === true;
-      const ready = keyReady && (!model.requiresCheck || !!state.checkedModels?.[id] || (model.provider === 'Google Cloud' && model.modality === 'text' && state.cloudReady));
-      return [id, { ...model, requiredKey, ready, canCheck: true, checkStatus: state.failedModels?.[id] ? 'unavailable' : state.checkedModels?.[id] ? 'verified' : 'not_checked', message: state.failedModels?.[id] ? 'The provider could not complete this sample request.' : undefined, status: !keyReady ? 'key_required' : ready ? 'verified' : 'not_checked' }];
+      const cloudChecked = model.provider === 'Google Cloud' && model.modality === 'text' && state.cloudReady;
+      const verified = !state.failedModels?.[id] && (!!state.checkedModels?.[id] || cloudChecked);
+      const ready = keyReady && (!model.requiresCheck || verified);
+      return [id, { ...model, requiredKey, ready, canCheck: true, checkedAt: state.modelCheckedAt?.[id] || (cloudChecked ? state.checkedAt : null), checkStatus: state.failedModels?.[id] ? 'unavailable' : verified ? 'verified' : 'not_checked', message: state.failedModels?.[id] ? 'The provider could not complete this sample request.' : undefined, status: !keyReady ? 'key_required' : ready ? 'verified' : 'not_checked' }];
     }));
     const googleCloud = { project: 'lesson-lit', region: 'global', authentication: 'service_account', status: state.cloudReady ? 'verified' : 'not_checked', checkedAt: state.checkedAt || null, models: {} };
     const routes = { ...Object.fromEntries(AI_ACTIONS.map(action => [action.id, action.defaultModel])), ...state.routes };
@@ -87,19 +89,22 @@ export const httpsCallable = (_app: unknown, name: string) => async (d: any) => 
     }
     if (d.action === 'checkGoogleCloud') {
       state.cloudReady = true; state.checkedAt = Date.now(); persist();
-      return { data: { models: Object.fromEntries(Object.entries(models).map(([id, model]) => [id, model.provider === 'Google Cloud' && model.modality === 'text' ? { ...model, ready: true, status: 'verified' } : model])), googleCloud: { ...googleCloud, status: 'verified', checkedAt: state.checkedAt } } };
+      return { data: { models: Object.fromEntries(Object.entries(models).map(([id, model]) => [id, model.provider === 'Google Cloud' && model.modality === 'text' ? { ...model, ready: true, status: 'verified', checkStatus: 'verified', checkedAt: state.checkedAt } : model])), credentials: state.credentials, googleCloud: { ...googleCloud, status: 'verified', checkedAt: state.checkedAt } } };
     }
     if (d.action === 'checkModel') {
       if (!models[d.model]?.canCheck && !models[d.model]?.requiresCheck) throw Error('Choose a model that supports checking.');
       if (models[d.model].requiredKey && !state.credentials[models[d.model].requiredKey]?.stored) throw Error('Save the provider API key first.');
+      if (localStorage.getItem('mockModelCheckError') === d.model) throw Object.assign(Error('Another check is already running. Please try again shortly.'), { code: 'functions/failed-precondition' });
+      const checkedAt = Date.now();
+      state.modelCheckedAt = { ...state.modelCheckedAt, [d.model]: checkedAt };
       if (localStorage.getItem('mockModelCheckFailure') === d.model) {
         state.failedModels = { ...state.failedModels, [d.model]: true }; persist();
-        return { data: { models: { ...models, [d.model]: { ...models[d.model], checkStatus: 'unavailable', message: 'The provider could not complete this sample request.' } }, googleCloud } };
+        return { data: { models: { ...models, [d.model]: { ...models[d.model], ready: !models[d.model].requiresCheck, checkedAt, checkStatus: 'unavailable', message: 'The provider could not complete this sample request.' } }, credentials: state.credentials, googleCloud } };
       }
       state.checkedModels = { ...state.checkedModels, [d.model]: true };
       if (state.failedModels) delete state.failedModels[d.model];
       persist();
-      return { data: { models: { ...models, [d.model]: { ...models[d.model], ready: true, status: 'verified', checkStatus: 'verified', message: undefined } }, googleCloud } };
+      return { data: { models: { ...models, [d.model]: { ...models[d.model], ready: true, checkedAt, status: 'verified', checkStatus: 'verified', message: undefined } }, credentials: state.credentials, googleCloud } };
     }
     if (!['openai', 'googleAIStudio', 'runway', 'elevenlabs', 'deepseek', 'anthropic'].includes(d.provider)) throw Error('Choose a provider.');
     if (d.action === 'connect' && d.key === 'invalid-fixture-key') throw Object.assign(Error('ElevenLabs rejected this API key. Your previously saved key is unchanged.'), { details: { credentialStatus: 'invalid' } });

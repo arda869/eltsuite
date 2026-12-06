@@ -95,6 +95,7 @@ async function modelAvailability(db) {
     status: doc.get('status') === 'verified' ? 'verified' : doc.get('status') === 'unavailable' ? 'unavailable' : 'not_checked',
     checkedAt: doc.get('checkedAt') || null,
     message: typeof doc.get('message') === 'string' ? doc.get('message') : '',
+    failureCode: Object.hasOwn(CHECK_FAILURE_MESSAGES, doc.get('failureCode')) ? doc.get('failureCode') : null,
     keyRevision: doc.get('keyRevision') || null,
   }]));
   const models = Object.fromEntries(Object.entries(ALL_MODELS).map(([id, model]) => {
@@ -106,6 +107,7 @@ async function modelAvailability(db) {
     const status = !keyReady ? 'key_required' : !needsCheck ? 'configured' : !sameKey ? 'not_checked' : check?.status || 'not_checked';
     return [id, { ...model, ...(requiredKey ? { requiredKey } : {}), id, label: model.label || id, provider: model.provider || 'OpenAI', ready: !!ready, status,
       canCheck: canCheckModel(id, model), checkStatus: sameKey ? check?.status || 'not_checked' : 'not_checked', checkedAt: check?.checkedAt || null,
+      checkFailureCode: sameKey ? check?.failureCode || null : null,
       message: !keyReady ? 'Save a provider key before checking this model.' : !sameKey ? 'Check this model with the current saved key.' : check?.message || '' }];
   }));
   const cloudIds = Object.keys(models).filter(id => models[id].provider === 'Google Cloud');
@@ -136,14 +138,26 @@ async function probeModel(model, key, deps) {
   throw new HttpsError('failed-precondition', 'This model does not have a connection check in this release.');
 }
 
-function checkFailureMessage(error) {
+const CHECK_FAILURE_MESSAGES = Object.freeze({
+  credentials: 'Save a valid provider key before checking this model.',
+  model_access: 'Enable this model and give the provider key or backend service account access to it.',
+  provider_billing: 'The provider reports that its API account has no available credits or billing quota. Review the billing balance and project linked to this key in the provider account.',
+  provider_rate_limit: 'The provider is temporarily limiting requests for this model. Wait before trying again, or review its rate limits in the provider account.',
+  spending_guard: 'The ELT Suite spending safeguard blocked this check. Review the pause setting and daily spending limits in AI Cost Intelligence.',
+  provider_connection: 'The provider could not complete the request. Try again shortly.',
+  key_update: 'Another provider key update is in progress. Try the model check again shortly.',
+  invalid_sample: 'The model did not return a complete valid sample. Review its availability and access.',
+});
+function checkFailure(error) {
   const reason = error?.details?.credentialStatus || error?.reason || error?.code;
-  if (['missing', 'invalid'].includes(reason)) return 'Save a valid provider key before checking this model.';
-  if (['access', 'permissions', 'permission-denied', 'model_access'].includes(reason)) return 'Enable this model and give the provider key or backend service account access to it.';
-  if (['quota', 'billing', 'rate_limit', 'rate_limited', 'spending_limit', 'resource-exhausted'].includes(reason)) return 'A quota or spending safeguard blocked the check. Review provider usage and AI Cost Intelligence.';
-  if (['timeout', 'connection', 'connection_error'].includes(reason)) return 'The provider could not complete the request. Try again shortly.';
-  if (reason === 'aborted') return 'Another provider key update is in progress. Try the model check again shortly.';
-  return 'The model did not return a complete valid sample. Review its availability and access.';
+  const code = ['missing', 'invalid', 'credentials'].includes(reason) ? 'credentials'
+    : ['access', 'permissions', 'permission-denied', 'model_access'].includes(reason) ? 'model_access'
+    : ['quota', 'billing'].includes(reason) ? 'provider_billing'
+    : ['rate_limit', 'rate_limited'].includes(reason) ? 'provider_rate_limit'
+    : ['spending_limit', 'resource-exhausted'].includes(reason) ? 'spending_guard'
+    : ['timeout', 'connection', 'connection_error'].includes(reason) ? 'provider_connection'
+    : reason === 'aborted' ? 'key_update' : 'invalid_sample';
+  return { code, message: CHECK_FAILURE_MESSAGES[code] };
 }
 
 async function runModelChecks(db, auth, ids, deps) {
@@ -160,7 +174,7 @@ async function runModelChecks(db, auth, ids, deps) {
     for (const op of operations) tx.set(op.ref, { operation: { id: op.id, expiresAt: now + 180000 } }, { merge: true });
   });
   await Promise.all(operations.map(async op => {
-    let status = 'verified', message = 'Passed a sample generation request.', revision = null;
+    let status = 'verified', message = 'Passed a sample generation request.', failureCode = null, revision = null;
     try {
       const work = async credentialRef => {
         let key;
@@ -175,11 +189,11 @@ async function runModelChecks(db, auth, ids, deps) {
       };
       const provider = requiredKeyFor(ALL_MODELS[op.model]);
       if (provider) await withCredentialLock(db, provider, work); else await work();
-    } catch (error) { status = 'unavailable'; message = checkFailureMessage(error); }
+    } catch (error) { const failure = checkFailure(error); status = 'unavailable'; message = failure.message; failureCode = failure.code; }
     await db.runTransaction(async tx => {
       const snap = await tx.get(op.ref);
       if (snap.get('operation')?.id !== op.id) return;
-      tx.set(op.ref, { status, checkedAt: Date.now(), message, keyRevision: revision, operation: null, updatedBy: auth.uid }, { merge: true });
+      tx.set(op.ref, { status, checkedAt: Date.now(), message, failureCode, keyRevision: revision, operation: null, updatedBy: auth.uid }, { merge: true });
     });
   }));
   return modelAvailability(db);
