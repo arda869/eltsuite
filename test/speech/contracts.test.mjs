@@ -51,3 +51,13 @@ test('feedback choices stay within the teacher-approved options',()=>{const a=va
 test('lesson focus comes from the shared lesson; activity focus remains specific',()=>{const a=validateActivity({...config,feedbackMode:'lesson',lessonId:'lesson-1'});assert.equal(selectFocus(a,null,'Give reasons'),'Give reasons');assert.throws(()=>selectFocus(a,null,''));assert.equal(selectFocus(validateActivity(config),null,'Different lesson focus'),config.focus);assert.throws(()=>validateActivity({...a,lessonId:'../other'}));});
 
 test('AI conversation opens inside the supplied context without a topic interview',()=>{const instructions=roleplayInstructions({...config,scenario:'Return a damaged suitcase at the airport.'});assert.match(instructions,/Return a damaged suitcase at the airport/);assert.match(instructions,/never ask what the learner wants to talk about/);assert.match(instructions,/context-specific opening/);});
+
+// The realtime partner has its own prompt and does not use the text provider.
+test('realtime partner responds contingently while preserving the teaching contract',()=>{
+ const instructions=roleplayInstructions(config);
+ assert.match(instructions,/Respond to the learner’s actual contribution/);
+ assert.match(instructions,/avoid disconnected questions or supplying the learner’s target response/);
+ assert.match(instructions,/ask only one question at a time/);
+ assert.match(instructions,/Do not correct every error or give feedback during the role-play/);
+ assert.match(instructions,/WITHOUT a new question/);
+});

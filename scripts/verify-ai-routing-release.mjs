@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, relative, resolve } from 'node:path';
@@ -8,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 export const BASE_SHA = 'c27978d541d348719a5bca7de714df6f6f004aaa';
 // The follow-up is applied to the verified AI routing release; the source scope
 // remains anchored above so unrelated review branches cannot enter this release.
-export const BASE_BUILD = '1796551178836';
+export const BASE_BUILD = '1796555574240';
 export const RELEASE_BRANCH = 'release/ai-routing-google-cloud-20261206';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const SITE = 'https://eltsuite.com';
@@ -18,11 +19,19 @@ const FUNCTION_ORIGIN = 'https://us-central1-lesson-lit.cloudfunctions.net';
 export const ALLOWED_PATHS = new Set([
   '.github/workflows/deploy-ai-routing.yml',
   'docs/ai-routing-inventory.md',
+  'docs/ai-guidance-coverage.md',
+  'docs/ai-guidance-maintenance.md',
+  'docs/ai-materials-standard.md',
+  'docs/ai-reference-guidance.md',
   'functions/ai/brief-image.js',
   'functions/ai/anthropic-provider.js',
   'functions/ai/assistant.js',
   'functions/ai/budget.js',
   'functions/ai/deepseek-provider.js',
+  'functions/ai/errors.js',
+  'functions/ai/guidance-boundary.js',
+  'functions/ai/material-guidance.js',
+  'functions/ai/pedagogy.js',
   'functions/ai/feature-release.js',
   'functions/ai/feature-usage.js',
   'functions/ai/features.js',
@@ -62,6 +71,7 @@ export const ALLOWED_PATHS = new Set([
   'functions/songs/check-connection.mjs',
   'functions/songs/provider.js',
   'functions/speaking/index.js',
+  'functions/speaking/contract.js',
   'functions/speech/contract.js',
   'functions/speech/audio.js',
   'functions/speech/google.js',
@@ -90,6 +100,11 @@ export const ALLOWED_PATHS = new Set([
   'src/video/AIVideo.tsx',
   'src/video/VideoBrief.tsx',
   'test/ai/costs.test.mjs',
+  'test/ai/content-standard.test.mjs',
+  'test/ai/guidance-boundary.test.mjs',
+  'test/ai/guidance-deployment.test.mjs',
+  'test/ai/material-guidance-features.test.mjs',
+  'test/ai/material-guidance.test.mjs',
   'test/ai-costs-ui.mjs',
   'test/ai/cost-export.test.mjs',
   'test/ai/cost-metadata.test.mjs',
@@ -110,6 +125,7 @@ export const ALLOWED_PATHS = new Set([
   'test/mock/ai-costs.ts',
   'test/smoke.mjs',
   'test/speech/media-routing.test.mjs',
+  'test/speech/contracts.test.mjs',
   'test/speech/google.test.mjs',
   'test/speech/lesson-speech.test.mjs',
   'test/speech/openai-tts.test.mjs',
@@ -385,14 +401,108 @@ export function releaseEnvironment(functions) {
   return environment;
 }
 
-async function cloudMetadataReader() {
+async function cloudClient() {
   const require = createRequire(new URL('../functions/package.json', import.meta.url));
   const { GoogleAuth } = require('google-auth-library');
-  const client = await new GoogleAuth({ scopes: ['https://www.googleapis.com/auth/cloud-platform'] }).getClient();
+  return new GoogleAuth({ scopes: ['https://www.googleapis.com/auth/cloud-platform'] }).getClient();
+}
+
+async function cloudMetadataReader() {
+  const client = await cloudClient();
   return async function read(url, method = 'GET', data) {
     try { return { ok: true, data: (await client.request({ url, method, data, timeout: 30000 })).data }; }
     catch (error) { return { ok: false, status: Number(error.response?.status) || 'unavailable' }; }
   };
+}
+
+const GUIDANCE_SOURCE_FILES = ['ai/provider.js', 'ai/material-guidance.js', 'ai/guidance-boundary.js', 'ai/pedagogy.js', 'speaking/contract.js'];
+const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
+
+export function deployedSourceLocator(fn) {
+  const name = fn?.name?.split('/').at(-1);
+  const source = fn?.buildConfig?.sourceProvenance?.resolvedStorageSource;
+  if (fn?.state !== 'ACTIVE' || fn?.serviceConfig?.allTrafficOnLatestRevision !== true || !fn?.serviceConfig?.revision) throw new Error(`${name ?? 'Function'}: the active latest revision is not confirmed.`);
+  if (fn.buildConfig.entryPoint !== name || !fn.buildConfig.build?.includes('/builds/')) throw new Error(`${name}: successful build provenance is unavailable.`);
+  if (!source || typeof source.bucket !== 'string' || !/^[a-z0-9][a-z0-9._-]{1,220}[a-z0-9]$/.test(source.bucket) || typeof source.object !== 'string' || !source.object || source.object.length > 4096 || !/^[1-9][0-9]{0,30}$/.test(String(source.generation))) throw new Error(`${name}: immutable deployed source generation is unavailable.`);
+  return { bucket: source.bucket, object: source.object, generation: String(source.generation), revision: fn.serviceConfig.revision, build: fn.buildConfig.build };
+}
+
+export async function verifySourceArchive(bytes, expected = new Map(GUIDANCE_SOURCE_FILES.map(file => [file, sha256(readFileSync(resolve(ROOT, 'functions', file)))]))) {
+  if (!(bytes instanceof Uint8Array) || bytes.byteLength > 150 * 1024 * 1024) throw new Error('The deployed source archive has an unsupported size or format.');
+  const candidates = new Map([...expected.keys()].map(file => [file, [file, `functions/${file}`, `./${file}`, `./functions/${file}`]]));
+  const wanted = new Set([...candidates.values()].flat());
+  const gzip = bytes[0] === 0x1f && bytes[1] === 0x8b;
+  const tarOptions = { input: bytes, maxBuffer: 2 * 1024 * 1024, timeout: 10000, stdio: ['pipe', 'pipe', 'pipe'] };
+  let archive, tarNames;
+  try {
+    if (gzip) {
+      // List in memory, then extract only fixed reviewed paths to stdout. Never
+      // extract an archive to the filesystem or print its filenames/contents.
+      tarNames = execFileSync('tar', ['-tzf', '-'], tarOptions).toString('utf8').split('\n').filter(Boolean);
+    } else {
+      const { unzipSync } = await import('fflate');
+      archive = unzipSync(bytes, { filter: file => {
+        if (!wanted.has(file.name)) return false;
+        if (file.originalSize > 2 * 1024 * 1024) throw new Error('Oversized code file');
+        return true;
+      } });
+    }
+  } catch { throw new Error('The deployed source archive could not be verified safely. No source content was printed.'); }
+  for (const [file, digest] of expected) {
+    const matches = gzip ? tarNames.filter(name => candidates.get(file).includes(name)) : candidates.get(file).filter(candidate => Object.hasOwn(archive, candidate));
+    if (matches.length !== 1) throw new Error(`Deployed source must contain exactly one reviewed copy of ${file}.`);
+    let contents;
+    try { contents = gzip ? execFileSync('tar', ['-xOzf', '-', '--', matches[0]], tarOptions) : archive[matches[0]]; }
+    catch { throw new Error(`The deployed source file ${file} could not be verified within the read-only extraction limits.`); }
+    if (sha256(contents) !== digest) throw new Error(`Deployed source differs from the tested file ${file}.`);
+  }
+  return expected.size;
+}
+
+export async function verifyDeployedGuidance({ hashes = true } = {}) {
+  const names = functionConsumers(GUIDANCE_SOURCE_FILES);
+  if (!names.length || names.some(name => !FUNCTION_NAMES.includes(name))) throw new Error('Guidance consumers are outside the reviewed deployment targets.');
+  const read = await cloudMetadataReader();
+  const fields = 'functions(name,state,buildConfig(build,entryPoint,sourceProvenance(resolvedStorageSource(bucket,object,generation))),serviceConfig(revision,allTrafficOnLatestRevision)),nextPageToken';
+  async function snapshot() {
+    const result = new Map();
+    let pageToken = '';
+    do {
+      const page = await read(`https://cloudfunctions.googleapis.com/v2/projects/lesson-lit/locations/us-central1/functions?pageSize=100&fields=${encodeURIComponent(fields)}${pageToken ? '&pageToken=' + encodeURIComponent(pageToken) : ''}`);
+      if (!page.ok) throw new Error(`Could not read deployed source provenance (HTTP ${page.status}).`);
+      for (const fn of page.data.functions ?? []) {
+        const name = fn.name.split('/').at(-1);
+        if (names.includes(name)) result.set(name, deployedSourceLocator(fn));
+      }
+      pageToken = page.data.nextPageToken ?? '';
+    } while (pageToken);
+    const missing = names.filter(name => !result.has(name));
+    if (missing.length) throw new Error(`Deployed guidance source is unavailable for: ${missing.join(', ')}`);
+    return result;
+  }
+  const before = await snapshot(), verified = new Set();
+  const client = hashes ? await cloudClient() : null;
+  for (const [name, source] of before) {
+    const identity = JSON.stringify([source.bucket, source.object, source.generation]);
+    if (verified.has(identity)) continue;
+    const path = `b/${encodeURIComponent(source.bucket)}/o/${encodeURIComponent(source.object)}`;
+    if (!hashes) {
+      const metadata = await read(`https://storage.googleapis.com/storage/v1/${path}?generation=${source.generation}&fields=generation,size`);
+      if (!metadata.ok || String(metadata.data.generation) !== source.generation) throw new Error(`${name}: immutable source object cannot be read with the existing deployment identity (HTTP ${metadata.status ?? 'invalid metadata'}). No permissions were changed.`);
+      if (!Number.isSafeInteger(Number(metadata.data.size)) || Number(metadata.data.size) > 150 * 1024 * 1024) throw new Error(`${name}: source archive exceeds the reviewed verification size.`);
+    } else {
+      let bytes;
+      try {
+        const response = await client.request({ url: `https://storage.googleapis.com/download/storage/v1/${path}?alt=media&generation=${source.generation}`, responseType: 'arraybuffer', timeout: 60000, maxContentLength: 150 * 1024 * 1024 });
+        bytes = new Uint8Array(response.data);
+      } catch (error) { throw new Error(`${name}: deployed source download failed (HTTP ${Number(error.response?.status) || 'unavailable'}). No source, credentials or request headers were printed.`); }
+      await verifySourceArchive(bytes);
+    }
+    verified.add(identity);
+  }
+  const after = await snapshot();
+  for (const [name, source] of before) if (JSON.stringify(source) !== JSON.stringify(after.get(name))) throw new Error(`${name}: deployed revision or source changed during verification.`);
+  console.log(hashes ? `Verified SHA-256 matches for all ${GUIDANCE_SOURCE_FILES.length} reviewed guidance files across ${names.length} ACTIVE functions on their latest revisions (${verified.size} immutable source archives). No source contents or secrets were logged.` : `Verified existing read access to ${verified.size} immutable source archives for ${names.length} active guidance consumers. No permissions were changed.`);
 }
 
 async function functionEnvironmentMetadata() {
@@ -544,8 +654,10 @@ if (process.argv[1] && relative(ROOT, resolve(process.argv[1])) === 'scripts/ver
   else if (mode === 'unauthenticated') await verifyUnauthenticated();
   else if (mode === 'environment') await prepareReleaseEnvironment();
   else if (mode === 'environment-deployed') await verifyPublishedEnvironment();
+  else if (mode === 'source-access') await verifyDeployedGuidance({ hashes: false });
+  else if (mode === 'guidance-deployed') await verifyDeployedGuidance();
   else if (mode === 'cloud') await verifyCloudAccess();
   else if (mode === 'cloud-deployed') await verifyCloudAccess({ allowNewFunctions: false });
   else if (mode === 'cloud-before-key-setup') await verifyCloudAccess({ requireKeyManagement: false });
-  else throw new Error('Choose source, scope, baseline, targets, manifests, published, unauthenticated, environment, environment-deployed, cloud-before-key-setup, cloud, or cloud-deployed.');
+  else throw new Error('Choose source, scope, baseline, targets, manifests, published, unauthenticated, environment, environment-deployed, source-access, guidance-deployed, cloud-before-key-setup, cloud, or cloud-deployed.');
 }
