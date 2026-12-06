@@ -3,8 +3,8 @@ import { trackedFetch } from '../costs/fetch.js';
 import { readProviderSecret } from './provider-secrets.js';
 import { TEXT_MODELS } from './models.js';
 import { checkModel, modelInputLimit, modelOutputLimit, usageCost } from './budget.js';
-import { validate } from './contract.js';
-import { GenerationError, httpFailure } from './errors.js';
+import { validate, ContractValidationError } from './contract.js';
+import { GenerationError, OutputValidationError, httpFailure } from './errors.js';
 
 // DeepSeek's Responses API supports JSON Schema; its Chat Completions endpoint
 // currently guarantees only JSON syntax. Preserve the suite's full schema.
@@ -75,7 +75,13 @@ export async function generateDeepSeek({ request, schema, fetchImpl = trackedFet
   const text = content.filter(item => item.type === 'output_text').map(item => item.text).join('');
   const usage = deepSeekUsage(data, request.model);
   let value;
-  try { value = validate(schema, JSON.parse(text)); } catch { throw new GenerationError('output_validation'); }
+  try { value = JSON.parse(text); } catch {
+    throw new OutputValidationError({ usage, diagnostic: { kind: 'json' } });
+  }
+  try { validate(schema, value); } catch (error) {
+    if (!(error instanceof ContractValidationError)) throw new GenerationError('output_validation');
+    throw new OutputValidationError({ usage, diagnostic: { kind: 'schema', path: error.path, rule: error.rule }, candidate: value });
+  }
   return { value, usage };
 }
 

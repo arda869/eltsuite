@@ -33,33 +33,38 @@ export function generationSchema(schema) {
 }
 export const reviewSchema = object({ checks: list(object({ criterion: string, score: { type: 'integer', minimum: 1, maximum: 5 }, evidence: string }), 11, 11),
   criticalErrors: list(string, 0), suggestions: list(string, 0) });
+// Paths contain only trusted schema fields and array indices, never unexpected
+// keys or supplied values. Keep the existing human-readable validation messages.
+export class ContractValidationError extends Error {
+  constructor(path, rule, message) { super(message); this.path = path; this.rule = rule; }
+}
 export function validate(schema, value, path = 'output', root = schema) {
   if(schema.anyOf) {
     const tagged=schema.anyOf.find(b=>b.properties?.kind?.enum?.includes(value?.kind));
     if(tagged)return validate(tagged,value,path,root);
     for(const branch of schema.anyOf){try{return validate(branch,value,path,root);}catch{}}
-    throw Error(`${path} must use a supported inline task type.`);
+    throw new ContractValidationError(path, 'supported_type', `${path} must use a supported inline task type.`);
   }
   if(schema.$ref) {
     const name=schema.$ref.startsWith('#/$defs/')?schema.$ref.slice(8):'';
-    if(!name || !root.$defs?.[name]) throw Error('Unknown schema reference.');
+    if(!name || !root.$defs?.[name]) throw new ContractValidationError(path, 'reference', 'Unknown schema reference.');
     return validate(root.$defs[name],value,path,root);
   }
-  if (schema.enum && !schema.enum.includes(value)) throw Error(`${path} has an invalid choice.`);
+  if (schema.enum && !schema.enum.includes(value)) throw new ContractValidationError(path, 'enum', `${path} has an invalid choice.`);
   if (schema.type === 'object') {
-    if (!value || typeof value !== 'object' || Array.isArray(value)) throw Error(`${path} must be an object.`);
-    if (Object.keys(value).some(k => !Object.hasOwn(schema.properties, k))) throw Error(`${path} has unknown fields.`);
+    if (!value || typeof value !== 'object' || Array.isArray(value)) throw new ContractValidationError(path, 'object', `${path} must be an object.`);
+    if (Object.keys(value).some(k => !Object.hasOwn(schema.properties, k))) throw new ContractValidationError(path, 'unknown_fields', `${path} has unknown fields.`);
     for (const key of Object.keys(schema.properties)) if(schema.required.includes(key) || Object.hasOwn(value,key)) validate(schema.properties[key], value[key], `${path}.${key}`, root);
   } else if (schema.type === 'array') {
-    if (!Array.isArray(value) || value.length < schema.minItems || value.length > schema.maxItems) throw Error(`${path} has an invalid number of entries.`);
+    if (!Array.isArray(value) || value.length < schema.minItems || value.length > schema.maxItems) throw new ContractValidationError(path, 'array', `${path} has an invalid number of entries.`);
     value.forEach((v, i) => validate(schema.items, v, `${path}[${i}]`, root));
   } else if (schema.type === 'string') {
-    if (typeof value !== 'string' || value.trim().length < schema.minLength || value.length > schema.maxLength) throw Error(`${path} needs text within the length limit.`);
+    if (typeof value !== 'string' || value.trim().length < schema.minLength || value.length > schema.maxLength) throw new ContractValidationError(path, 'text', `${path} needs text within the length limit.`);
   } else if (schema.type === 'boolean') {
-    if(typeof value!=='boolean')throw Error(`${path} must be true or false.`);
+    if(typeof value!=='boolean')throw new ContractValidationError(path, 'boolean', `${path} must be true or false.`);
   } else if (schema.type === 'number') {
-    if(typeof value!=='number'||!Number.isFinite(value)||value<schema.minimum||value>schema.maximum)throw Error(`${path} needs a number within the limit.`);
-  } else if (!Number.isInteger(value) || value < schema.minimum || value > schema.maximum) throw Error(`${path} needs a whole number within the limit.`);
+    if(typeof value!=='number'||!Number.isFinite(value)||value<schema.minimum||value>schema.maximum)throw new ContractValidationError(path, 'number', `${path} needs a number within the limit.`);
+  } else if (!Number.isInteger(value) || value < schema.minimum || value > schema.maximum) throw new ContractValidationError(path, 'integer', `${path} needs a whole number within the limit.`);
   return value;
 }
 export function validateBrief(b, training = false) {

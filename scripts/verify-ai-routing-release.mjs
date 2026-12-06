@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 export const BASE_SHA = 'c27978d541d348719a5bca7de714df6f6f004aaa';
 // The follow-up is applied to the verified AI routing release; the source scope
 // remains anchored above so unrelated review branches cannot enter this release.
-export const BASE_BUILD = '1796564071071';
+export const BASE_BUILD = '1796566752023';
 export const RELEASE_BRANCH = 'release/ai-routing-google-cloud-20261206';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const SITE = 'https://eltsuite.com';
@@ -28,6 +28,7 @@ export const ALLOWED_PATHS = new Set([
   'functions/ai/assistant.js',
   'functions/ai/activities.js',
   'functions/ai/compact-schema.js',
+  'functions/ai/contract.js',
   'functions/ai/file-task-tools.js',
   'functions/ai/budget.js',
   'functions/ai/deepseek-provider.js',
@@ -47,6 +48,7 @@ export const ALLOWED_PATHS = new Set([
   'functions/ai/media-worker.js',
   'functions/ai/models.js',
   'functions/ai/provider.js',
+  'functions/ai/recovery.js',
   'functions/ai/provider-secrets.js',
   'functions/ai/routing-lab.js',
   'functions/ai/routing-lab.test.mjs',
@@ -131,6 +133,7 @@ export const ALLOWED_PATHS = new Set([
   'test/ai/materials.test.mjs',
   'test/ai/materials-integration.mjs',
   'test/ai/model-reasoning.test.mjs',
+  'test/ai/sequence.test.mjs',
   'test/ai/provider-keys.test.mjs',
   'test/ai/speaking-routing.test.mjs',
   'test/designer/integration.mjs',
@@ -428,7 +431,7 @@ async function cloudMetadataReader() {
   };
 }
 
-const GUIDANCE_SOURCE_FILES = ['ai/provider.js', 'ai/material-guidance.js', 'ai/guidance-boundary.js', 'ai/pedagogy.js', 'ai/activities.js', 'ai/file-task-tools.js', 'ai/compact-schema.js', 'ai/budget.js', 'ai/deepseek-provider.js', 'costs/fetch.js', 'speaking/contract.js'];
+const GUIDANCE_SOURCE_FILES = ['ai/provider.js', 'ai/material-guidance.js', 'ai/guidance-boundary.js', 'ai/pedagogy.js', 'ai/activities.js', 'ai/file-task-tools.js', 'ai/compact-schema.js', 'ai/budget.js', 'ai/deepseek-provider.js', 'ai/contract.js', 'ai/errors.js', 'ai/recovery.js', 'costs/fetch.js', 'speaking/contract.js'];
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 
 export function deployedSourceLocator(fn) {

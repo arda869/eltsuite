@@ -11,7 +11,7 @@ import { usageContext, chargeFeature } from './feature-usage.js';
 import { checkModel, reserveBudget, settleBudget } from './budget.js';
 import { encodeGenerationResult, readGenerationResult } from './storage.js';
 import { validate } from './contract.js';
-import { GenerationError } from './errors.js';
+import { GenerationError, outputValidationUsage, outputValidationDiagnostic } from './errors.js';
 import { markCostFailure } from '../costs/context.js';
 
 const validId = value => typeof value === 'string' && /^[\w-]{1,100}$/.test(value);
@@ -105,13 +105,33 @@ export async function checkFileTaskCompletion({ value, args, generate, reserve, 
 
 // Each provider call is capped after any reservation work. Keep observed usage
 // even when a reply arrives too late to be safely reviewed and accepted.
-export async function generateFileTaskWithinDeadline({ generate, args, deadline, usages, now = Date.now }) {
+export async function generateFileTaskWithinDeadline({ generate, args, deadline, usages, diagnostics, now = Date.now }) {
   const remaining = deadline - now();
   if (remaining < 1000) throw new GenerationError('timeout');
-  const reply = await generate({ ...args, timeoutMs: Math.min(args.timeoutMs ?? 180000, remaining) });
+  let reply;
+  try { reply = await generate({ ...args, timeoutMs: Math.min(args.timeoutMs ?? 180000, remaining) }); } catch (error) {
+    // A rejected complete response may still have verified billable usage. Read
+    // only the branded error's private, validated metadata, never arbitrary fields.
+    const usage = outputValidationUsage(error), diagnostic = outputValidationDiagnostic(error);
+    if (usage) usages.push(usage);
+    if (diagnostic && diagnostics) diagnostics.push(diagnostic);
+    throw error;
+  }
   usages.push(reply.usage);
   if (now() >= deadline) throw new GenerationError('timeout');
   return reply;
+}
+
+export async function checkFileTaskStructure({ generate, args, mode, scope, minutes, reserve, deadline }) {
+  // Keep the final completeness review's minute outside structural generation.
+  const structuralDeadline = ['next', 'differentiate'].includes(mode) ? deadline - 60000 : deadline;
+  const remaining = structuralDeadline - Date.now();
+  if (remaining < 1000) throw new GenerationError('timeout');
+  const checked = await generateChecked({ generate, args: { ...args, timeoutMs: Math.min(args.timeoutMs ?? 180000, remaining) },
+    deadline: structuralDeadline, repairTimeoutMs: 180000, decode: value => value,
+    check: value => fileTaskDraftResult(mode, value, scope, minutes), reserveRepair: reserve });
+  if (Date.now() >= structuralDeadline) throw new GenerationError('timeout');
+  return checked;
 }
 
 // Reconstruct known errors from the fixed allowlist; never return exception text,
@@ -221,8 +241,8 @@ export async function fileTaskTools(req, { db, uid, apiKey, model, enabled, gene
     return null;
   });
   if (existingReply) return existingReply;
-  const usages = [];
-  const trackedGenerate = args => generateFileTaskWithinDeadline({ generate: generateFn, args, deadline, usages });
+  const usages = [], diagnostics = [];
+  const trackedGenerate = args => generateFileTaskWithinDeadline({ generate: generateFn, args, deadline, usages, diagnostics });
   const reserve = async () => db.runTransaction(async tx => {
     const [b, j] = await Promise.all([tx.get(budget), tx.get(job)]);
     const reservation = reserveBudget(b.get('committedMicroUsd') ?? 0, 1, context.isAdmin);
@@ -237,17 +257,16 @@ export async function fileTaskTools(req, { db, uid, apiKey, model, enabled, gene
     }
     const input = { lessonTitle: saved.get('title') ?? 'Lesson', sourceTasks: scope, selectedTask: selected ?? null, teacherDirection: d.direction, mode: d.mode, minutes, isFirstActivity: all.length === 0, editableFields: d.mode === 'edit' ? editableTaskFields(selected) : [], missingAnswers: d.mode === 'answers' ? scope.flatMap(row => [...taskQuestions(row.content)].filter(([id, node]) => !hasAnswer(row.key[id])).map(([id, node]) => ({ taskId: row.id, questionId: id, type: node.type, attrs: node.attrs }))) : [] };
     if (Buffer.byteLength(JSON.stringify(input)) > 48000) throw new GenerationError('input_limit');
-    const args = { apiKey, model, schema, name, input, instructions, timeoutMs: name === 'activities' ? 300000 : 180000 };
-    const checked = await generateChecked({ generate: trackedGenerate, args, deadline,
-      decode: value => value, check: value => fileTaskDraftResult(d.mode, value, scope, minutes), reserveRepair: reserve });
     const needsCompletion = ['next', 'differentiate'].includes(d.mode);
+    const args = { apiKey, model, schema, name, input, instructions, timeoutMs: name === 'activities' ? 300000 : 180000 };
+    const checked = await checkFileTaskStructure({ generate: trackedGenerate, args, mode: d.mode, scope, minutes, reserve, deadline });
     const value = needsCompletion ? await checkFileTaskCompletion({ value: checked.value, args, generate: trackedGenerate, reserve, scope, minutes, deadline }) : checked.value;
     const result = fileTaskDraftResult(d.mode, value, scope, minutes);
     await db.runTransaction(async tx => {
       const [b, j] = await Promise.all([tx.get(budget), tx.get(job)]);
       const settled = settleBudget(b.get('committedMicroUsd') ?? 0, j.get('reserved'), usages);
       tx.update(budget, { committedMicroUsd: settled.balance });
-      tx.update(job, { status: 'completed', completionChecked: needsCompletion, ...encodeGenerationResult(result), completedAt: Timestamp.now() });
+      tx.update(job, { status: 'completed', completionChecked: needsCompletion, ...encodeGenerationResult(result), ...(diagnostics.length ? { validationDiagnostic: diagnostics.at(-1) } : {}), completedAt: Timestamp.now() });
     });
     return { status: 'completed', result, requestId: d.requestId };
   } catch (error) {
@@ -259,7 +278,7 @@ export async function fileTaskTools(req, { db, uid, apiKey, model, enabled, gene
       const reserved = j.get('reserved') ?? 0;
       const settled = settleBudget(b.get('committedMicroUsd') ?? 0, reserved, usages);
       tx.update(budget, { committedMicroUsd: settled.balance });
-      tx.update(job, { status: 'failed', ...failure, reservationReleased: true });
+      tx.update(job, { status: 'failed', ...failure, ...(diagnostics.length ? { validationDiagnostic: diagnostics.at(-1) } : {}), reservationReleased: true });
     });
     return { status: 'failed', ...failure };
   }

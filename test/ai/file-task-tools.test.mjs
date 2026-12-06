@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fileTaskDraftResult, fileTaskFailure, generateFileTaskWithinDeadline, fileTaskRequestFingerprint, existingFileTaskReply } from '../../functions/ai/file-task-tools.js';
+import { fileTaskDraftResult, fileTaskFailure, generateFileTaskWithinDeadline, fileTaskRequestFingerprint, existingFileTaskReply, checkFileTaskStructure } from '../../functions/ai/file-task-tools.js';
 
 const { GenerationError } = await import('../../functions/ai/errors.js');
 
@@ -245,4 +245,80 @@ test('standalone review checks the specific trial defects and carries concrete r
   assert.match(contract.instructions, /ordinary question when they must decide before feedback/);
   assert.match(contract.instructions, /omit manual question-number prefixes/);
   assert.deepEqual(calls.map(args => args.name), ['review', 'editorial_repair', 'review']);
+});
+
+
+test('rejected provider output retains verified usage once per call without exposing its candidate', async () => {
+  const { OutputValidationError } = await import('../../functions/ai/errors.js');
+  const { generateChecked } = await import('../../functions/ai/recovery.js');
+  const usage = { inputTokens: 100, outputTokens: 200, model: 'deepseek-v4-pro' };
+  const diagnostic = { kind: 'schema', path: 'output.tasks', rule: 'array' };
+  const usages = [], diagnostics = [];
+  let calls = 0, reserves = 0;
+  const provider = async () => {
+    calls++;
+    throw new OutputValidationError({ usage, diagnostic, candidate: { tasks: [], privateText: 'PRIVATE-CANARY' } });
+  };
+  await assert.rejects(generateChecked({
+    generate: args => generateFileTaskWithinDeadline({ generate: provider, args, deadline: Date.now() + 60000, usages, diagnostics }),
+    args: completionArgs, decode: value => value, check: () => { throw Error('No accepted output'); }, reserveRepair: async () => { reserves++; }, deadline: Date.now() + 60000,
+  }), error => {
+    assert.equal(error.reason, 'output_validation');
+    assert.doesNotMatch(JSON.stringify(fileTaskFailure(error)), /PRIVATE-CANARY|privateText|tasks/);
+    return true;
+  });
+  assert.equal(calls, 2); assert.equal(reserves, 1);
+  assert.deepEqual(usages, [usage, usage], 'initial rejected response and one failed repair each count exactly once');
+  assert.deepEqual(diagnostics, [diagnostic, diagnostic]);
+});
+
+test('generic errors and invalid usage cannot inject budget charges or private diagnostics', async () => {
+  const { OutputValidationError } = await import('../../functions/ai/errors.js');
+  for (const error of [
+    Object.assign(new Error('PRIVATE-CANARY'), { usage: { inputTokens: 100, outputTokens: 100 }, validation: { path: 'PRIVATE-CANARY' } }),
+    Object.assign(Object.create(OutputValidationError.prototype), { usage: { inputTokens: 100, outputTokens: 100 }, validation: { path: 'PRIVATE-CANARY' } }),
+    new OutputValidationError({ usage: { inputTokens: -1, outputTokens: 100 }, diagnostic: { kind: 'schema', path: 'PRIVATE-CANARY', rule: 'unknown_fields' }, candidate: { privateText: 'PRIVATE-CANARY' } }),
+  ]) {
+    const usages = [], diagnostics = [];
+    await assert.rejects(generateFileTaskWithinDeadline({ generate: async () => { throw error; }, args: {}, deadline: Date.now() + 60000, usages, diagnostics }));
+    assert.deepEqual(usages, []);
+    assert.doesNotMatch(JSON.stringify(diagnostics), /PRIVATE-CANARY/);
+    assert.ok(diagnostics.length <= 1);
+    if (diagnostics.length) assert.deepEqual(diagnostics[0], { kind: 'schema', path: 'output', rule: 'unknown_fields' });
+  }
+});
+
+
+test('a full structural repair can exceed ninety seconds and still leave its final review minute', async t => {
+  let clock = 0;
+  t.mock.method(Date, 'now', () => clock);
+  const calls = [], usages = [];
+  const provider = async args => {
+    calls.push(args);
+    if (calls.length === 1) { clock = 300000; return { value: { ...generated, tasks: [] }, usage: { inputTokens: 100, outputTokens: 100 } }; }
+    if (args.name === 'activities') { clock += 110000; return { value: generated, usage: { inputTokens: 100, outputTokens: 100 } }; }
+    clock += 50000; return { value: { complete: true, issues: [] }, usage: { inputTokens: 100, outputTokens: 100 } };
+  };
+  const tracked = args => generateFileTaskWithinDeadline({ generate: provider, args, deadline: 480000, usages });
+  const checked = await checkFileTaskStructure({ generate: tracked, args: { ...completionArgs, timeoutMs: 300000 }, mode: 'next', scope: [], minutes: 10, reserve: async () => {}, deadline: 480000 });
+  const accepted = await completionCall({ value: checked.value, generate: tracked, deadline: 480000 });
+  assert.equal(accepted, generated);
+  assert.deepEqual(calls.map(args => args.timeoutMs), [300000, 120000, 60000]);
+  assert.equal(clock, 460000);
+  assert.equal(usages.length, 3);
+});
+
+test('a structural repair arriving in the reserved review minute cannot be accepted', async t => {
+  let clock = 0, calls = 0;
+  t.mock.method(Date, 'now', () => clock);
+  const usages = [];
+  const provider = async () => {
+    calls++; clock = calls === 1 ? 300000 : 421000;
+    return { value: calls === 1 ? { ...generated, tasks: [] } : generated, usage: { inputTokens: 100, outputTokens: 100 } };
+  };
+  await assert.rejects(checkFileTaskStructure({
+    generate: args => generateFileTaskWithinDeadline({ generate: provider, args, deadline: 480000, usages }),
+    args: { ...completionArgs, timeoutMs: 300000 }, mode: 'next', scope: [], minutes: 10, reserve: async () => {}, deadline: 480000,
+  }), error => error.reason === 'timeout');
+  assert.equal(calls, 2); assert.equal(usages.length, 2, 'late responses retain their observed cost');
 });

@@ -134,3 +134,35 @@ test('DeepSeek identifies body timeouts, malformed responses and provider failed
   await assert.rejects(generateDeepSeek({...options,fetchImpl:response(body)}),fails(reason));
  await assert.rejects(generateDeepSeek({...options,fetchImpl:async()=>{throw new SyntaxError('SECRET_BODY');}}),fails('provider'));
 });
+
+test('output validation preserves verified usage and only safe schema-owned diagnostics',async()=>{
+ const {OutputValidationError,outputValidationUsage,outputValidationDiagnostic}=await import('../../functions/ai/errors.js');
+ const nested={type:'object',additionalProperties:false,required:['items'],properties:{items:{type:'array',minItems:1,maxItems:2,items:{type:'object',additionalProperties:false,required:['title'],properties:{title:{type:'string',minLength:1,maxLength:10}}}}}};
+ const cases=[
+  [{items:[{title:''}]},{kind:'schema',path:'output.items[0].title',rule:'text'}],
+  [{items:[{title:'fine',PRIVATE_FIELD:'PRIVATE_VALUE'}]},{kind:'schema',path:'output.items[0]',rule:'unknown_fields'}],
+ ];
+ for(const [value,diagnostic]of cases) {
+  await assert.rejects(generateDeepSeek({...options,schema:nested,fetchImpl:response({...complete,output:[{type:'message',content:[{type:'output_text',text:JSON.stringify(value)}]}]})}),error=>{
+   assert.ok(error instanceof OutputValidationError);
+   assert.deepEqual(outputValidationUsage(error),{model:'deepseek-v4-pro',inputTokens:100,outputTokens:60});
+   assert.deepEqual(outputValidationDiagnostic(error),diagnostic);
+   assert.deepEqual(error.candidate,value);
+   assert.equal(Object.keys(error).includes('candidate'),false);
+   assert.equal(JSON.stringify(error).includes('PRIVATE_'),false);
+   const copy=outputValidationDiagnostic(error);copy.path='PRIVATE_MUTATION';assert.deepEqual(outputValidationDiagnostic(error),diagnostic);
+   assert.throws(()=>{error.validation.path='PRIVATE_MUTATION';},TypeError);
+   return true;
+  });
+ }
+ await assert.rejects(generateDeepSeek({...options,fetchImpl:response({...complete,output:[{type:'message',content:[{type:'output_text',text:'PRIVATE_INVALID_JSON'}]}]})}),error=>{
+  assert.deepEqual(outputValidationDiagnostic(error),{kind:'json',path:'output',rule:'syntax'});
+  assert.ok(outputValidationUsage(error));assert.equal(Object.hasOwn(error,'candidate'),false);assert.equal(JSON.stringify(error).includes('PRIVATE_'),false);return true;
+ });
+ const forged=Object.assign(new Error('PRIVATE'),{usage:{model:'deepseek-v4-pro',inputTokens:100,outputTokens:60},validation:{kind:'schema',path:'PRIVATE_FIELD',rule:'text'}});
+ assert.equal(outputValidationUsage(forged),null);assert.equal(outputValidationDiagnostic(forged),null);
+ const invalidUsage=new OutputValidationError({usage:{inputTokens:-1,outputTokens:60},diagnostic:{kind:'schema',path:'output',rule:'object'},candidate:{}});
+ assert.equal(outputValidationUsage(invalidUsage),null);assert.equal(Object.hasOwn(invalidUsage,'candidate'),false);
+ const oversized=new OutputValidationError({usage:{model:'deepseek-v4-pro',inputTokens:100,outputTokens:60},diagnostic:{kind:'schema',path:'output',rule:'object'},candidate:{text:'x'.repeat(200001)}});
+ assert.equal(Object.hasOwn(oversized,'candidate'),false);
+});

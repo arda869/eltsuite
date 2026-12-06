@@ -151,6 +151,44 @@ assert.equal(automatic.status, 'completed');
 assert.match(automatic.result.notes, /60 minutes/);
 await assert.rejects(call({ action: 'fileTaskAiDraft', mode: 'next', requestId: 'invalid-duration', minutes: 0 }), /duration/);
 
+// A schema-rejected complete response still costs money. Capture its verified
+// usage exactly once whether the one permitted repair succeeds or also fails.
+const { OutputValidationError } = await import('../../functions/ai/errors.js');
+const { usageCost } = await import('../../functions/ai/budget.js');
+const observedUsage = { inputTokens: 100, outputTokens: 200, model: 'deepseek-v4-pro' };
+const validationDiagnostic = { kind: 'schema', path: 'output.tasks', rule: 'array' };
+for (const outcome of ['schema', 'timeout', 'success']) {
+  const before = (await budget.get()).get('committedMicroUsd');
+  const requestId = 'schema-repair-' + outcome;
+  let calls = 0;
+  const response = await fileTaskTools({ auth: { uid, token: {} }, data: { action: 'fileTaskAiDraft', fileId, requestId, mode: 'next', direction: 'Create a task.' } }, {
+    db, uid, apiKey: 'test-only', model: 'gpt-6.1-sol', enabled: 'true',
+    generateFn: async args => {
+      calls++;
+      if (calls === 1 || outcome === 'schema') throw new OutputValidationError({ usage: observedUsage, diagnostic: validationDiagnostic, candidate: { tasks: [], privateText: 'PRIVATE-CANARY' } });
+      if (calls === 2) {
+        assert.ok(args.timeoutMs > 90000 && args.timeoutMs <= 180000, 'full native structural repair may use up to three minutes');
+        assert.ok(args.input.repair.output, 'the existing one repair receives the internal candidate');
+      }
+      if (outcome === 'timeout') throw new GenerationError('timeout');
+      if (args.name === 'review') return { value: { complete: true, issues: [] }, usage: observedUsage };
+      return { value: { title: 'Yesterday', rationale: 'Practice.', differentiation: 'None.', recycling: 'None.', tasks: [activity] }, usage: observedUsage };
+    },
+  });
+  assert.equal(response.status, outcome === 'success' ? 'completed' : 'failed');
+  assert.equal(calls, outcome === 'success' ? 3 : 2, 'only one structural repair; complete drafts also receive one final review');
+  const paidCalls = outcome === 'success' ? 3 : outcome === 'schema' ? 2 : 1;
+  assert.equal((await budget.get()).get('committedMicroUsd') - before, usageCost(observedUsage) * paidCalls);
+  const stored = (await db.doc(`aiPrivate/${uid}/jobs/${requestId}`).get()).data();
+  assert.deepEqual(stored.validationDiagnostic, validationDiagnostic);
+  assert.equal(stored.candidate, undefined);
+  assert.doesNotMatch(JSON.stringify(stored), /PRIVATE-CANARY|privateText/);
+  assert.equal(response.validationDiagnostic, undefined, 'diagnostics stay in the private job');
+  const status = await call({ action: 'fileTaskAiStatus', requestId });
+  assert.equal(status.validationDiagnostic, undefined);
+  assert.doesNotMatch(JSON.stringify(status), /PRIVATE-CANARY|privateText/);
+}
+
 // Duplicate HTTP delivery must reuse a bound job, without a second reservation,
 // allowance charge or provider call while the first worker is still running.
 const dailyUsage = db.doc(`aiFeatureUsage/${uid}/days/${new Date().toISOString().slice(0, 10)}`);

@@ -1,3 +1,4 @@
+import { usageCost } from './budget.js';
 // Only these fixed messages cross the callable boundary. Never expose provider
 // response bodies, keys, prompts, generated content, or arbitrary exception text.
 const messages = {
@@ -28,6 +29,33 @@ const messages = {
 export class GenerationError extends Error {
   constructor(reason) { super(messages[reason] ?? messages.unknown); this.reason = Object.hasOwn(messages, reason) ? reason : 'unknown'; }
 }
+const validationRules = new Set(['supported_type', 'reference', 'enum', 'object', 'unknown_fields', 'array', 'text', 'boolean', 'number', 'integer']);
+const outputValidationDetails = new WeakMap();
+// Only complete parsed JSON with verified usage is eligible for the existing
+// structural repair. Candidate material stays non-enumerable and server-only.
+export class OutputValidationError extends GenerationError {
+  constructor({ usage, diagnostic, candidate }) {
+    super('output_validation');
+    let knownUsage = null;
+    try { usageCost(usage); knownUsage = Object.freeze({ inputTokens: usage.inputTokens, outputTokens: usage.outputTokens, ...(usage.model ? { model: usage.model } : {}) }); } catch { /* Unknown usage cannot authorise a repair or a refund. */ }
+    const validation = Object.freeze(diagnostic?.kind === 'schema' && validationRules.has(diagnostic.rule)
+      ? { kind: 'schema', path: typeof diagnostic.path === 'string' && diagnostic.path.length <= 200 && /^output(?:\.[A-Za-z_][\w-]*|\[\d+\])*$/.test(diagnostic.path) ? diagnostic.path : 'output', rule: diagnostic.rule }
+      : { kind: 'json', path: 'output', rule: 'syntax' });
+    Object.defineProperties(this, { usage: { value: knownUsage, enumerable: true }, validation: { value: validation, enumerable: true } });
+    if (knownUsage && validation.kind === 'schema' && candidate && typeof candidate === 'object' && Buffer.byteLength(JSON.stringify(candidate), 'utf8') <= 200000)
+      Object.defineProperty(this, 'candidate', { value: candidate, enumerable: false });
+    outputValidationDetails.set(this, { usage: knownUsage, validation });
+  }
+}
+export function outputValidationDiagnostic(error) {
+  const details = outputValidationDetails.get(error);
+  return details ? { ...details.validation } : null;
+}
+export function outputValidationUsage(error) {
+  const details = outputValidationDetails.get(error);
+  return details?.usage ? { ...details.usage } : null;
+}
+
 export function describeFailure(error, phase) {
   const reason = error instanceof GenerationError ? error.reason : 'unknown';
   const step = ['outline', 'plan', 'activities', 'review', 'storage'].includes(phase) ? phase : 'unknown';
