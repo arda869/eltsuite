@@ -12,6 +12,7 @@ import { checkModel, reserveBudget, settleBudget } from './budget.js';
 import { encodeGenerationResult, readGenerationResult } from './storage.js';
 import { validate } from './contract.js';
 import { GenerationError } from './errors.js';
+import { markCostFailure } from '../costs/context.js';
 
 const validId = value => typeof value === 'string' && /^[\w-]{1,100}$/.test(value);
 const fail = message => { throw new HttpsError('failed-precondition', message); };
@@ -79,22 +80,38 @@ export async function checkFileTaskCompletion({ value, args, generate, reserve, 
     let remaining = deadline - Date.now();
     if (remaining < 15000) throw new GenerationError('editorial');
     await reserve();
+    remaining = deadline - Date.now();
+    if (remaining < 15000) throw new GenerationError('timeout');
     const reviewed = await generate({ ...args, name: 'review', schema: completionSchema, maxOutputTokens: 8000,
       timeoutMs: Math.min(60000, remaining), instructions: completionInstructions,
       input: { teacherDirection: args.input.teacherDirection, mode: args.input.mode, minutes,
         selectedTask: args.input.selectedTask, draft: fileTaskDraftResult(args.input.mode, current, scope, minutes) } });
+    if (Date.now() >= deadline) throw new GenerationError('timeout');
     validate(completionSchema, reviewed.value);
     if (reviewed.value.complete && reviewed.value.issues.length === 0) return current;
     remaining = deadline - Date.now();
-    if (pass === 1 || remaining < 45000) throw new GenerationError('editorial');
+    if (pass === 1 || remaining < 75000) throw new GenerationError('editorial');
     await reserve();
-    const repaired = await generate({ ...args, name: 'editorial_repair', timeoutMs: Math.min(120000, remaining - 15000),
+    remaining = deadline - Date.now();
+    if (remaining < 75000) throw new GenerationError('timeout');
+    const repaired = await generate({ ...args, name: 'editorial_repair', timeoutMs: Math.min(120000, remaining - 60000),
       input: { ...args.input, repair: { issues: reviewed.value.issues.length ? reviewed.value.issues : ['The finished learner materials do not fulfil the teacher request.'], output: current } },
       instructions: args.instructions + '\nRepair the reported completeness defects in the actual learner materials and dependent answers. Preserve correct material. Return the complete corrected task, never a description of changes or unfinished placeholder.' });
     fileTaskDraftResult(args.input.mode, repaired.value, scope, minutes);
     current = repaired.value;
   }
   throw new GenerationError('editorial');
+}
+
+// Each provider call is capped after any reservation work. Keep observed usage
+// even when a reply arrives too late to be safely reviewed and accepted.
+export async function generateFileTaskWithinDeadline({ generate, args, deadline, usages, now = Date.now }) {
+  const remaining = deadline - now();
+  if (remaining < 1000) throw new GenerationError('timeout');
+  const reply = await generate({ ...args, timeoutMs: Math.min(args.timeoutMs ?? 180000, remaining) });
+  usages.push(reply.usage);
+  if (now() >= deadline) throw new GenerationError('timeout');
+  return reply;
 }
 
 // Reconstruct known errors from the fixed allowlist; never return exception text,
@@ -112,6 +129,8 @@ export function fileTaskFailure(error) {
 // A Lesson file has public task rows rather than the Class lesson's private key
 // subcollections. Keep its drafts and apply transaction separate from Class tools.
 export async function fileTaskTools(req, { db, uid, apiKey, model, enabled, generateFn = generate }) {
+  // Leave a full minute for settlement before the callable's 540-second limit.
+  const deadline = Date.now() + 480000;
   const d = req.data ?? {};
   if (!validId(d.fileId)) fail('Open a Lesson file first.');
   const file = db.doc(`sharedDocs/${d.fileId}`), saved = await file.get();
@@ -179,8 +198,8 @@ export async function fileTaskTools(req, { db, uid, apiKey, model, enabled, gene
     tx.set(budget, { committedMicroUsd: reserved.balance, month }, { merge: true });
     tx.create(job, { action: 'fileTaskAiDraft', fileId: d.fileId, mode: d.mode, taskId: selected?.id ?? '', variantLabel: d.variantLabel === 'Stretch' ? 'Stretch' : 'Supported', sourceHash: sourceHash(scope), status: 'running', reserved: reserved.reserved, createdAt: Timestamp.now() });
   });
-  const usages = [], deadline = Date.now() + 390000;
-  const trackedGenerate = async args => { const reply = await generateFn(args); usages.push(reply.usage); return reply; };
+  const usages = [];
+  const trackedGenerate = args => generateFileTaskWithinDeadline({ generate: generateFn, args, deadline, usages });
   const reserve = async () => db.runTransaction(async tx => {
     const [b, j] = await Promise.all([tx.get(budget), tx.get(job)]);
     const reservation = reserveBudget(b.get('committedMicroUsd') ?? 0, 1, context.isAdmin);
@@ -195,7 +214,7 @@ export async function fileTaskTools(req, { db, uid, apiKey, model, enabled, gene
     }
     const input = { lessonTitle: saved.get('title') ?? 'Lesson', sourceTasks: scope, selectedTask: selected ?? null, teacherDirection: d.direction, mode: d.mode, minutes, isFirstActivity: all.length === 0, editableFields: d.mode === 'edit' ? editableTaskFields(selected) : [], missingAnswers: d.mode === 'answers' ? scope.flatMap(row => [...taskQuestions(row.content)].filter(([id, node]) => !hasAnswer(row.key[id])).map(([id, node]) => ({ taskId: row.id, questionId: id, type: node.type, attrs: node.attrs }))) : [] };
     if (Buffer.byteLength(JSON.stringify(input)) > 48000) throw new GenerationError('input_limit');
-    const args = { apiKey, model, schema, name, input, instructions };
+    const args = { apiKey, model, schema, name, input, instructions, timeoutMs: name === 'activities' ? 300000 : 180000 };
     const checked = await generateChecked({ generate: trackedGenerate, args, deadline,
       decode: value => value, check: value => fileTaskDraftResult(d.mode, value, scope, minutes), reserveRepair: reserve });
     const needsCompletion = ['next', 'differentiate'].includes(d.mode);
@@ -209,6 +228,8 @@ export async function fileTaskTools(req, { db, uid, apiKey, model, enabled, gene
     });
     return { status: 'completed', result, requestId: d.requestId };
   } catch (error) {
+    // A failed draft is a normal callable response, but a failed AI generation.
+    markCostFailure();
     const failure = fileTaskFailure(error);
     await db.runTransaction(async tx => {
       const [b, j] = await Promise.all([tx.get(budget), tx.get(job)]);

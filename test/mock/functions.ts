@@ -517,12 +517,19 @@ export const httpsCallable = (_app: unknown, name: string) => async (d: any) => 
     const jobKey = `fileAi.job:${d.requestId}`;
     if (d.action === 'fileTaskAiDraft') {
       localStorage.setItem('fileAi.request', JSON.stringify(d));
-      localStorage.setItem(jobKey, JSON.stringify({ result: fixture.result, applied: false }));
+      localStorage.setItem(jobKey, JSON.stringify({ result: fixture.result, error: fixture.error, applied: false }));
+      if (fixture.error) {
+        if (fixture.throwDraft) throw Error(fixture.error);
+        return { data: { status: 'failed', error: fixture.error, requestId: d.requestId } };
+      }
       return { data: { status: 'completed', result: fixture.result, requestId: d.requestId } };
     }
     const job = JSON.parse(localStorage.getItem(jobKey) || 'null');
     if (!job) throw Error('Draft not found');
-    if (d.action === 'fileTaskAiStatus') return { data: { status: 'completed', result: job.result } };
+    if (d.action === 'fileTaskAiStatus') {
+      localStorage.setItem('fileAi.statusChecks', String(Number(localStorage.getItem('fileAi.statusChecks') || '0') + 1));
+      return { data: job.error ? { status: 'failed', error: job.error } : { status: 'completed', result: job.result } };
+    }
     if (!job.applied) {
       const { mergeKey } = await import('../../src/lib/questions');
       await setDoc(doc(db, 'sharedDocs', d.fileId, 'tasks', 'ai_' + d.requestId), { kind: 'task', order: 1, title: job.result.title, instructions: job.result.instructions, content: mergeKey(job.result.content, job.result.key) });

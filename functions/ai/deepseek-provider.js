@@ -59,11 +59,15 @@ export async function generateDeepSeek({ request, schema, fetchImpl = trackedFet
     });
   } catch (error) {
     if (error instanceof HttpsError && error.code === 'resource-exhausted') throw error;
-    throw new GenerationError(['TimeoutError', 'AbortError'].includes(error?.name) ? 'timeout' : 'connection');
+    throw new GenerationError(['TimeoutError', 'AbortError'].includes(error?.name) ? 'timeout' : error instanceof SyntaxError ? 'provider' : 'connection');
   }
   let data;
-  try { data = await response.json(); } catch { throw new GenerationError('provider'); }
+  try { data = await response.json(); } catch (error) {
+    throw new GenerationError(['TimeoutError', 'AbortError'].includes(error?.name) ? 'timeout' : 'provider');
+  }
   if (!response.ok) throw response.status === 402 ? new GenerationError('billing') : httpFailure(response.status, response.status === 404 ? 'model_not_found' : data?.error?.code);
+  if (!data || !['completed','incomplete','failed','in_progress','queued','cancelled'].includes(data.status)) throw new GenerationError('provider');
+  if (data.status === 'failed') throw httpFailure(500, data?.error?.code);
   if (data?.incomplete_details?.reason === 'content_filter') throw new GenerationError('refusal');
   if (data?.status !== 'completed') throw new GenerationError(data?.incomplete_details?.reason === 'max_output_tokens' ? 'output_limit' : 'incomplete');
   const content = (Array.isArray(data.output) ? data.output : []).filter(item => item.type === 'message').flatMap(item => item.content ?? []);

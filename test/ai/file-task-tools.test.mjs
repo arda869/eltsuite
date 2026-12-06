@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fileTaskDraftResult, fileTaskFailure } from '../../functions/ai/file-task-tools.js';
+import { fileTaskDraftResult, fileTaskFailure, generateFileTaskWithinDeadline } from '../../functions/ai/file-task-tools.js';
 
 const { GenerationError } = await import('../../functions/ai/errors.js');
 
@@ -155,4 +155,46 @@ test('a full standalone request reaches direct DeepSeek within its unchanged all
   assert.equal(calls, 1);
   await assert.rejects(generate({ ...request, input: { ...request.input, sourceTasks: [{ input: 'x'.repeat(100000) }] } }), error => error.reason === 'input_limit');
   assert.equal(calls, 1, 'oversized input must still fail before a provider call');
+});
+
+
+test('standalone calls respect remaining time and retain usage from replies too late to accept', async () => {
+  let clock = 1000, calls = 0;
+  const usages = [], usage = { inputTokens: 100, outputTokens: 200 };
+  const invoke = (deadline, fn) => generateFileTaskWithinDeadline({ args: { timeoutMs: 300000 }, deadline, usages, now: () => clock, generate: async args => { calls++; return fn(args); } });
+  await invoke(5000, args => { assert.equal(args.timeoutMs, 4000); return { value: 'ready', usage }; });
+  assert.deepEqual(usages, [usage]);
+  await assert.rejects(invoke(5000, args => { assert.equal(args.timeoutMs, 4000); clock = 5000; return { value: 'late', usage }; }), error => error.reason === 'timeout');
+  assert.deepEqual(usages, [usage, usage], 'late replies still count their observed usage');
+  await assert.rejects(invoke(5500, () => { throw Error('Must not call provider'); }), error => error.reason === 'timeout');
+  assert.equal(calls, 2, 'an expired call starts no new provider attempt');
+});
+
+test('completeness repair preserves sixty seconds for the final review', async t => {
+  let clock = 300000;
+  t.mock.method(Date, 'now', () => clock);
+  const calls = [];
+  const result = await completionCall({ deadline: 480000, generate: async args => {
+    calls.push(args);
+    if (calls.length === 1) { clock += 60000; return { value: { complete: false, issues: ['Discussion is missing.'] } }; }
+    if (args.name === 'editorial_repair') { clock += 59000; return { value: generated }; }
+    clock += 59000; return { value: { complete: true, issues: [] } };
+  } });
+  assert.equal(result, generated);
+  assert.deepEqual(calls.map(args => args.timeoutMs), [60000, 60000, 60000]);
+});
+
+test('an expired completeness check cannot accept a draft or begin another repair', async t => {
+  let clock = 1000;
+  t.mock.method(Date, 'now', () => clock);
+  let calls = 0;
+  await assert.rejects(completionCall({ deadline: 61000, generate: async () => {
+    calls++; clock = 61000; return { value: { complete: true, issues: [] } };
+  } }), error => error.reason === 'timeout');
+  assert.equal(calls, 1);
+  clock = 1000;
+  await assert.rejects(completionCall({ deadline: 61000, generate: async () => {
+    calls++; return { value: { complete: false, issues: ['Missing questions.'] } };
+  } }), error => error.reason === 'editorial');
+  assert.equal(calls, 2, 'insufficient repair plus final-review budget never starts a repair');
 });

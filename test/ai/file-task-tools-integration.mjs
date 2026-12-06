@@ -92,6 +92,27 @@ assert.equal((await file.collection('tasks').get()).size, beforeTasks);
 assert.equal((await call({ action: 'fileTaskAiApply', requestId: 'incomplete' })).status, 'failed');
 assert.equal((await budget.get()).get('committedMicroUsd') - beforeBudget, 4800, 'failed drafts still settle every completed provider call');
 
+// Provider success does not make an application-level rejected draft successful.
+const { withCosts } = await import('../../functions/costs/callable.js');
+const { beginAttempt, settleAttempt } = await import('../../functions/costs/ledger.js');
+let chargedAttempt;
+const rejectedWithCosts = await withCosts({ db, uid, operationId: 'standalone-failed-draft-costs' }, () => fileTaskTools({ auth: { uid, token: {} }, data: { action: 'fileTaskAiDraft', fileId, requestId: 'cost-failed', mode: 'next', direction: '' } }, {
+  db, uid, apiKey: 'test-only', model: 'gpt-6.1-sol', enabled: 'true',
+  generateFn: async () => {
+    chargedAttempt = await beginAttempt({ provider: 'openai', model: 'gpt-6.1-sol', metadata: { action: 'activities' } });
+    await settleAttempt(chargedAttempt, { usage: { textInput: 100, textOutput: 100 }, status: 'success' });
+    throw new Error('PRIVATE-CANARY invalid provider result');
+  },
+}));
+assert.equal(rejectedWithCosts.status, 'failed');
+assert.equal(rejectedWithCosts.failureCode, 'unknown');
+const charged = await chargedAttempt.ref.get();
+assert.equal(charged.get('status'), 'success', 'successful transport remains distinct from rejected application result');
+assert.ok(charged.get('costMicroUsd') > 0, 'failed draft does not erase actual usage charges');
+assert.equal((await db.doc('aiCostGenerations/' + chargedAttempt.generationId).get()).get('status'), 'failed');
+assert.equal((await file.collection('tasks').get()).size, beforeTasks);
+assert.doesNotMatch(JSON.stringify(rejectedWithCosts), /PRIVATE-CANARY/);
+
 // A size/account failure remains visible after refresh and releases the reserve.
 const { GenerationError } = await import('../../functions/ai/errors.js');
 for (const reason of ['input_limit', 'credentials']) {
@@ -117,7 +138,11 @@ const automatic = await fileTaskTools({ auth: { uid, token: {} }, data: { action
   db, uid, apiKey: 'test-only', model: 'gpt-6.1-sol', enabled: 'true',
   generateFn: async args => {
     assert.equal(args.input.minutes, null, 'an omitted duration does not silently force ten minutes');
-    if (args.name === 'review') return { value: { complete: true, issues: [] }, usage: { inputTokens: 100, outputTokens: 100 } };
+    if (args.name === 'review') {
+      assert.ok(args.timeoutMs > 0 && args.timeoutMs <= 60000);
+      return { value: { complete: true, issues: [] }, usage: { inputTokens: 100, outputTokens: 100 } };
+    }
+    assert.equal(args.timeoutMs, 300000, 'long standalone creation has the same initial allowance as Class activities');
     assert.deepEqual(args.schema.properties.tasks.items.properties.minutes, { type: 'integer', minimum: 1, maximum: 60 });
     return { value: { title: 'Sixty minutes', rationale: 'Practice.', differentiation: 'None.', recycling: 'None.', tasks: [{ ...activity, minutes: 60 }] }, usage: { inputTokens: 100, outputTokens: 100 } };
   }

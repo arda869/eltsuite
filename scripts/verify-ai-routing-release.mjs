@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 export const BASE_SHA = 'c27978d541d348719a5bca7de714df6f6f004aaa';
 // The follow-up is applied to the verified AI routing release; the source scope
 // remains anchored above so unrelated review branches cannot enter this release.
-export const BASE_BUILD = '1796562199613';
+export const BASE_BUILD = '1796564071071';
 export const RELEASE_BRANCH = 'release/ai-routing-google-cloud-20261206';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const SITE = 'https://eltsuite.com';
@@ -428,7 +428,7 @@ async function cloudMetadataReader() {
   };
 }
 
-const GUIDANCE_SOURCE_FILES = ['ai/provider.js', 'ai/material-guidance.js', 'ai/guidance-boundary.js', 'ai/pedagogy.js', 'ai/activities.js', 'ai/file-task-tools.js', 'ai/compact-schema.js', 'ai/budget.js', 'ai/deepseek-provider.js', 'speaking/contract.js'];
+const GUIDANCE_SOURCE_FILES = ['ai/provider.js', 'ai/material-guidance.js', 'ai/guidance-boundary.js', 'ai/pedagogy.js', 'ai/activities.js', 'ai/file-task-tools.js', 'ai/compact-schema.js', 'ai/budget.js', 'ai/deepseek-provider.js', 'costs/fetch.js', 'speaking/contract.js'];
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 
 export function deployedSourceLocator(fn) {

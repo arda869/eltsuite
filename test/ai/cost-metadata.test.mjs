@@ -105,3 +105,54 @@ test('free token counting remains unbilled and custom metadata is never forwarde
  await costContext.run(context,()=>trackedFetch(openai+'/input_tokens',{method:'POST',costMetadata:{action:'plan'}},async(_url,options)=>{assert.equal(Object.hasOwn(options,'costMetadata'),false);return new Response('{}');}));
  assert.equal(attempts(db).length,0);
 });
+
+test('a timed-out JSON body remains a failed attempt instead of HTTP 200 success without usage',async()=>{
+ for(const name of ['AbortError','TimeoutError']) {
+  const db=memoryDb(),context=newContext({uid:'teacher',feature:'lessonActivities',db});
+  const error=Object.assign(new Error('PRIVATE_BODY_FAILURE'),{name});
+  await assert.rejects(costContext.run(context,()=>trackedFetch('https://api.deepseek.com/responses',{method:'POST',body:JSON.stringify({model:'deepseek-v4-pro'})},async()=>({ok:true,status:200,json:async()=>{throw error;}}))),caught=>caught===error);
+  const [attempt]=attempts(db);
+  assert.equal(attempt.status,'failed');assert.equal(attempt.failureCode,'timeout');
+  assert.equal(attempt.costMicroUsd,null);assert.ok(attempt.usageFlags.includes('usage_unavailable'));
+  for(const path of attempt.guardPaths)assert.equal(db.data.get(path).committedMicroUsd,attempt.ceilingMicroUsd,'unknown billable usage retains the spend reservation');
+  assert.equal(JSON.stringify([...db.data.values()]).includes('PRIVATE_BODY_FAILURE'),false);
+ }
+});
+
+test('malformed JSON is propagated and recorded as failed without exposing response content',async()=>{
+ const db=memoryDb(),context=newContext({uid:'teacher',feature:'lessonActivities',db});
+ await assert.rejects(costContext.run(context,()=>trackedFetch(openai,{method:'POST',body:JSON.stringify({model:'gpt-6.1-sol'})},async()=>new Response('PRIVATE_NOT_JSON',{status:200}))),SyntaxError);
+ assert.equal(attempts(db)[0].status,'failed');assert.equal(attempts(db)[0].failureCode,'invalid_json');
+ assert.equal(JSON.stringify([...db.data.values()]).includes('PRIVATE_NOT_JSON'),false);
+});
+
+test('HTTP 200 incomplete provider responses preserve billed usage but are not successful attempts',async()=>{
+ const {record:a,response}=await record({url:'https://api.deepseek.com/responses',request:{model:'deepseek-v4-pro'},body:{model:'deepseek-v4-pro',status:'incomplete',incomplete_details:{reason:'max_output_tokens'},usage:{input_tokens:100,input_tokens_details:{cached_tokens:0},output_tokens:30,output_tokens_details:{reasoning_tokens:0},total_tokens:130}}});
+ assert.equal(a.status,'failed');assert.equal(a.failureCode,'response_incomplete');
+ assert.ok(a.costMicroUsd>0);assert.equal((await response.json()).status,'incomplete');
+});
+
+test('the DeepSeek adapter receives a body timeout through cost tracking as timeout, not incomplete',async()=>{
+ const {generateDeepSeek}=await import('../../functions/ai/deepseek-provider.js');
+ const db=memoryDb(),context=newContext({uid:'teacher',feature:'lessonActivities',db});
+ const schema={type:'object',properties:{ok:{type:'boolean'}},required:['ok'],additionalProperties:false};
+ const request={model:'deepseek-v4-pro',instructions:'Return JSON.',input:'{}',max_output_tokens:1000,text:{format:{name:'activities',schema}}};
+ await assert.rejects(costContext.run(context,()=>generateDeepSeek({request,schema,key:'synthetic-only',fetchImpl:(url,options)=>trackedFetch(url,options,async()=>({ok:true,status:200,json:async()=>{throw Object.assign(new Error('PRIVATE_TIMEOUT'),{name:'AbortError'});}}))})),error=>error.reason==='timeout');
+ const [attempt]=attempts(db);assert.equal(attempt.status,'failed');assert.equal(attempt.failureCode,'timeout');
+ assert.equal(JSON.stringify([...db.data.values()]).includes('PRIVATE_TIMEOUT'),false);
+});
+
+test('non-JSON HTTP error pages retain status classification without hiding body timeouts',async()=>{
+ const {generateDeepSeek}=await import('../../functions/ai/deepseek-provider.js');
+ const schema={type:'object',properties:{ok:{type:'boolean'}},required:['ok'],additionalProperties:false};
+ const request={model:'deepseek-v4-pro',instructions:'Return JSON.',input:'{}',max_output_tokens:1000,text:{format:{name:'activities',schema}}};
+ for(const [status,reason] of [[401,'credentials'],[429,'rate_limit'],[500,'provider']]) {
+  const db=memoryDb(),context=newContext({uid:'teacher',feature:'lessonActivities',db});
+  await assert.rejects(costContext.run(context,()=>generateDeepSeek({request,schema,key:'synthetic-only',fetchImpl:(url,options)=>trackedFetch(url,options,async()=>new Response('PRIVATE_HTML',{status}))})),error=>error.reason===reason);
+  const [attempt]=attempts(db);assert.equal(attempt.status,'failed');assert.equal(attempt.failureCode,'http_'+status);
+  assert.equal(JSON.stringify([...db.data.values()]).includes('PRIVATE_HTML'),false);
+ }
+ const db=memoryDb(),context=newContext({uid:'teacher',feature:'lessonActivities',db});
+ await assert.rejects(costContext.run(context,()=>generateDeepSeek({request,schema,key:'synthetic-only',fetchImpl:(url,options)=>trackedFetch(url,options,async()=>({ok:false,status:401,json:async()=>{throw Object.assign(new Error('PRIVATE_BODY'),{name:'AbortError'});}}))})),error=>error.reason==='timeout');
+ assert.equal(attempts(db)[0].failureCode,'timeout');
+});

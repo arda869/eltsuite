@@ -47,7 +47,7 @@ test('direct usage includes reasoning once, validates cache totals and fails clo
 
 test('direct DeepSeek preserves refusal, truncation, validation and safe error behavior', async () => {
   for (const [status, reason] of [[401, 'credentials'], [402, 'billing'], [403, 'access'], [404, 'model_access'], [429, 'rate_limit'], [500, 'provider']]) await assert.rejects(generateDeepSeek({ ...options, fetchImpl: async () => ({ ok: false, status, json: async () => ({ error: { message: 'SECRET' } }) }) }), fails(reason));
-  for (const [body, reason] of [[null, 'incomplete'], [{ status: 'incomplete', incomplete_details: { reason: 'max_output_tokens' } }, 'output_limit'], [{ status: 'incomplete', incomplete_details: { reason: 'content_filter' } }, 'refusal'], [{ ...complete, output: [{ type: 'message', content: [{ type: 'output_text', text: '{"wrong":true}' }] }] }, 'output_validation']]) await assert.rejects(generateDeepSeek({ ...options, fetchImpl: response(body) }), fails(reason));
+  for (const [body, reason] of [[null, 'provider'], [{ status: 'incomplete', incomplete_details: { reason: 'max_output_tokens' } }, 'output_limit'], [{ status: 'incomplete', incomplete_details: { reason: 'content_filter' } }, 'refusal'], [{ ...complete, output: [{ type: 'message', content: [{ type: 'output_text', text: '{"wrong":true}' }] }] }, 'output_validation']]) await assert.rejects(generateDeepSeek({ ...options, fetchImpl: response(body) }), fails(reason));
   const guard = new HttpsError('resource-exhausted', 'AI spending safeguard reached.');
   await assert.rejects(generateDeepSeek({ ...options, fetchImpl: async () => { throw guard; } }), error => error === guard);
 });
@@ -122,4 +122,15 @@ test('the real Class planner stage contract fits direct DeepSeek with its approv
     },
   }), fails('rate_limit'));
   assert.equal(calls, 1);
+});
+
+test('DeepSeek identifies body timeouts, malformed responses and provider failed states safely',async()=>{
+ for(const name of ['TimeoutError','AbortError']) {
+  const error=Object.assign(new Error('SECRET_BODY'),{name});
+  await assert.rejects(generateDeepSeek({...options,fetchImpl:async()=>({ok:true,json:async()=>{throw error;}})}),fails('timeout'));
+  await assert.rejects(generateDeepSeek({...options,fetchImpl:async()=>{throw error;}}),fails('timeout'));
+ }
+ for(const [body,reason] of [[{},'provider'],[{status:'failed',error:{code:'insufficient_quota',message:'SECRET'}},'billing'],[{status:'failed',error:{message:'SECRET'}},'provider'],[{status:'in_progress'},'incomplete']])
+  await assert.rejects(generateDeepSeek({...options,fetchImpl:response(body)}),fails(reason));
+ await assert.rejects(generateDeepSeek({...options,fetchImpl:async()=>{throw new SyntaxError('SECRET_BODY');}}),fails('provider'));
 });

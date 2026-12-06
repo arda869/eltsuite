@@ -116,6 +116,30 @@ try {
   assert.equal(await page.locator('.lf-learner-preview .subtask').count(), 1, 'normal task keeps its existing staged learner progression');
   await page.getByRole('button', { name: 'Next: part b' }).click();
   assert.equal(await page.locator('.lf-learner-preview .subtask').count(), 2, 'normal next-part control still works');
+  await page.getByRole('radio', { name: 'Digital', exact: true }).click();
+  await page.locator('.lf-ai-tools > summary').click();
+  await page.getByRole('button', { name: 'Create a task with AI' }).click();
+  await reviewDialog.getByRole('textbox', { name: /What would you like/ }).fill(request);
+  await reviewDialog.getByRole('button', { name: 'Duration' }).click();
+  await page.getByRole('option', { name: '60 minutes', exact: true }).click();
+  for (const throwDraft of [false, true]) {
+    await page.evaluate(throwDraft => {
+      localStorage.setItem('fileAi.fixture', JSON.stringify({ error: 'The model returned an incomplete draft.', throwDraft }));
+      localStorage.setItem('fileAi.statusChecks', '0');
+    }, throwDraft);
+    await reviewDialog.getByRole('button', { name: 'Generate draft' }).click();
+    await reviewDialog.getByRole('status').filter({ hasText: 'This draft did not finish.' }).waitFor();
+    assert.equal(await reviewDialog.getByText(/Your draft is being prepared/).count(), 0, 'a failed draft never says it is still being prepared');
+    assert.equal(await reviewDialog.getByRole('alert').innerText(), 'The model returned an incomplete draft.');
+    assert.equal(await reviewDialog.getByRole('button', { name: 'Add task to lesson' }).count(), 0, 'failed generation cannot be applied');
+    const statusChecks = await page.evaluate(() => localStorage.getItem('fileAi.statusChecks'));
+    await page.waitForTimeout(4200);
+    assert.equal(await page.evaluate(() => localStorage.getItem('fileAi.statusChecks')), statusChecks, 'terminal failures stop polling');
+    await reviewDialog.getByRole('button', { name: 'Start a new draft' }).click();
+    assert.equal(await reviewDialog.getByRole('textbox', { name: /What would you like/ }).inputValue(), request, 'failed retry retains the teacher brief');
+    assert.equal(await reviewDialog.getByRole('button', { name: 'Duration' }).innerText(), '60 minutes', 'failed retry retains duration');
+    assert.equal(await reviewDialog.getByRole('alert').count(), 0, 'retry clears the previous failure');
+  }
   console.log('PASS standalone file AI menu, blank optional direction, reviewed draft, explicit Apply, and reloaded task/key (mock callable).');
 } finally {
   await browser.close();

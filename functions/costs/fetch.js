@@ -56,7 +56,17 @@ export async function trackedFetch(url,options={},fetchImpl=globalThis.fetch) {
   }
   // Parse once before application validation: invalid output can still be billable.
   // Reuse the parsed body to avoid duplicating large base64 images in memory.
-  const body=await response.json().catch(()=>({}));
+  // A response body can still time out after HTTP headers arrive. Do not turn
+  // a failed read into an empty successful response with unpriced usage.
+  let body;
+  try{body=await response.json();}catch(error){
+   // Error pages may be HTML. Keep their HTTP status available to the adapter,
+   // but never swallow a timeout or connection failure while reading the body.
+   if(!response.ok&&error instanceof SyntaxError)body={};else throw error;
+  }
+  if(!body||typeof body!=='object'||Array.isArray(body)){
+   if(!response.ok)body={};else throw new SyntaxError('The AI response must contain a JSON object.');
+  }
   response.json=async()=>body;
   const returnedModel=googleText?normaliseGoogleModel(body.model):googleNative?body.modelVersion??body.model:body.model;
   const responseModel=returnedModel==null?model:safeModelId(returnedModel);
@@ -69,8 +79,10 @@ export async function trackedFetch(url,options={},fetchImpl=globalThis.fetch) {
   if(model==='gpt-4o-transcribe-diarize'&&!Object.keys(usage).length&&Number.isFinite(body.duration)){usage={audioSeconds:body.duration};basis='estimated_usage';}
   const observations=usageObservations(responseModel,body);
   if((googleSpeech||model==='gpt-audio-1.5')&&!Object.keys(usage).length)observations.usageFlags.push('usage_incomplete_split');
-  await settleAttempt(attempt,{usage,basis,status:response.ok?(runway?'pending':'success'):'failed',providerRequestId:body.id??body.responseId??response.headers?.get?.('request-id')??response.headers?.get?.('x-request-id'),failureCode:response.ok?null:'http_'+response.status,observations});
+  const responseFailure=(openai||deepseek)&&['incomplete','failed','in_progress','queued','cancelled'].includes(body.status)
+    ? 'response_'+body.status : null;
+  await settleAttempt(attempt,{usage,basis,status:!response.ok||responseFailure?'failed':runway?'pending':'success',providerRequestId:body.id??body.responseId??response.headers?.get?.('request-id')??response.headers?.get?.('x-request-id'),failureCode:!response.ok?'http_'+response.status:responseFailure,observations});
   if(runway&&response.ok&&attempt){costContext.getStore().deferred.add(attempt.generationId);Object.defineProperty(response,'costAttemptId',{value:attempt.id});}
   return response;
- } catch(e){await settleAttempt(attempt,{status:'failed',failureCode:'connection_or_accounting'}).catch(()=>console.error('ai_cost_settlement_failed'));throw e;}
+ } catch(e){const failureCode=['TimeoutError','AbortError'].includes(e?.name)?'timeout':e instanceof SyntaxError?'invalid_json':'connection_or_accounting';await settleAttempt(attempt,{status:'failed',failureCode}).catch(()=>console.error('ai_cost_settlement_failed'));throw e;}
 }
