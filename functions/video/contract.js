@@ -1,4 +1,5 @@
 import {trackedFetch} from '../costs/fetch.js';
+import {routedImageResponse} from '../ai/image-provider.js';
 import { videoBrief } from "./planner.js";
 import { styleOf } from "./styles.js";
 export function videoRequest(data) {
@@ -109,16 +110,11 @@ export async function characterImage(
   prompt,
   images = [],
   fetchImpl = trackedFetch,
+  { action = 'video_character_image', ...options } = {},
 ) {
-  const response = await fetchImpl(
-    `https://api.openai.com/v1/images/${images.length ? "edits" : "generations"}`,
-    {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${key}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
+  const response = await routedImageResponse(action, {
+      ...options, apiKey: key, fetchImpl, timeoutMs: 240000, maxBytes: 20 * 1024 * 1024,
+      request: {
         model: "gpt-image-2.5-sunburst",
         prompt,
         size: "1536x1024",
@@ -128,10 +124,8 @@ export async function characterImage(
         ...(images.length
           ? { images: images.map((image_url) => ({ image_url })) }
           : {}),
-      }),
-      signal: AbortSignal.timeout(240000),
-    },
-  );
+      },
+  });
   if (!response.ok)
     throw Error(
       response.status === 429

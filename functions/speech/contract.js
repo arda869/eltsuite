@@ -1,10 +1,11 @@
 export const VOICES = ['marin', 'cedar', 'coral', 'ash', 'sage', 'verse', 'alloy', 'ballad', 'echo', 'shimmer'];
 export function validateSpeech(data) {
   if (!data || typeof data.text !== 'string' || !data.text.trim() || data.text.length > 1200) throw Error('Write an utterance of 1–1,200 characters.');
-  if (!VOICES.includes(data.voice)) throw Error('Choose a voice.');
+  if (!VOICES.includes(data.voice) && !(typeof data.voice === 'string' && /^elevenlabs:[A-Za-z0-9_-]{10,80}$/.test(data.voice))) throw Error('Choose a voice.');
+  if (data.expectedModel !== undefined && (typeof data.expectedModel !== 'string' || !/^[a-z0-9_.-]{1,100}$/.test(data.expectedModel))) throw Error('Reload the voice choices and try again.');
   for (const field of ['direction', 'accent']) if (typeof data[field] !== 'string' || data[field].length > (field === 'accent' ? 100 : 600)) throw Error('Shorten the delivery directions.');
   if (!prepareSpeechScript(data.text).spoken) throw Error('Add words to speak as well as delivery directions.');
-  return { text: data.text.trim(), voice: data.voice, direction: data.direction.trim(), accent: data.accent.trim() };
+  return { text: data.text.trim(), voice: data.voice, direction: data.direction.trim(), accent: data.accent.trim(), ...(data.expectedModel ? { expectedModel: data.expectedModel } : {}) };
 }
 export function prepareSpeechScript(text) {
   const cues = [];

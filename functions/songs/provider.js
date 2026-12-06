@@ -1,11 +1,18 @@
 import {trackedFetch} from '../costs/fetch.js';
 import { songPrompt } from './contract.js';
+import { liveMediaModelFor } from '../ai/live-routing.js';
+import { readProviderSecret } from '../ai/provider-secrets.js';
+import { ELEVEN_MUSIC_MODELS, generateElevenSong, checkElevenMusicModel } from './elevenlabs.js';
 export class SongCreationError extends Error {}
-export async function generateSong(apiKey, brief, fetchImpl = trackedFetch) {
+export async function generateSong(apiKey, brief, fetchImpl = trackedFetch, { modelResolver = liveMediaModelFor, readSecret = readProviderSecret, timeout = 420000 } = {}) {
+  const defaultModel = brief.duration === 30 ? 'lyria-3-clip-preview' : 'lyria-3.5';
+  const model = await modelResolver(brief.duration === 30 ? 'song_music_clip' : 'song_music_full', defaultModel);
+  if (ELEVEN_MUSIC_MODELS.includes(model)) return generateElevenSong(await readSecret('elevenlabs'), brief, { model, fetchImpl, timeout });
+  if (model !== defaultModel) throw new SongCreationError('The selected music model does not support this song length.');
   if (!apiKey) throw new SongCreationError('Song creation is not configured yet.');
   const response = await fetchImpl('https://generativelanguage.googleapis.com/v1beta/interactions', {
-    method: 'POST', headers: {'x-goog-api-key': apiKey, 'Content-Type': 'application/json'}, signal: AbortSignal.timeout(420000),
-    body: JSON.stringify({model: brief.duration === 30 ? 'lyria-3-clip-preview' : 'lyria-3.5', input: songPrompt(brief), store: false}),
+    method: 'POST', headers: {'x-goog-api-key': apiKey, 'Content-Type': 'application/json', 'Api-Revision': '2026-05-20'}, signal: AbortSignal.timeout(timeout),
+    body: JSON.stringify({model, input: songPrompt(brief), store: false}),
   });
   if (!response.ok) {
     // Never forward provider bodies: they can contain prompt content or credentials.
@@ -30,4 +37,12 @@ export async function generateSong(apiKey, brief, fetchImpl = trackedFetch) {
   const mime = audio[0].mime_type ?? audio[0].mimeType ?? 'audio/mpeg';
   if (!['audio/mpeg','audio/mp3','audio/wav','audio/x-wav'].includes(mime)) throw Error('The music service returned an unsupported audio format.');
   return {bytes, mime, providerLyrics: blocks.filter(b=>b.type==='text').map(b=>b.text??'').join('\n').slice(0,12000)};
+}
+
+export async function checkMusicModel(model, { key, fetchImpl = trackedFetch, timeout = 90000 } = {}) {
+  if (ELEVEN_MUSIC_MODELS.includes(model)) return checkElevenMusicModel(model, { key, fetchImpl, timeout });
+  if (!['lyria-3-clip-preview', 'lyria-3.5'].includes(model)) throw new SongCreationError('The selected music model is not supported.');
+  const brief = { duration: model === 'lyria-3-clip-preview' ? 30 : 60, lyrics: 'Hello.', style: 'Soft acoustic', delivery: 'Solo singer', audience: 'Adults', level: 'A1', focus: '' };
+  await generateSong(key, brief, fetchImpl, { modelResolver: async () => model, timeout });
+  return { available: true, model };
 }

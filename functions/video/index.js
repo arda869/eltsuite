@@ -1,5 +1,6 @@
 import {finishAsyncAttempt} from '../costs/ledger.js';
 import { usageContext, chargeFeature } from '../ai/feature-usage.js';
+import { liveMediaModelFor } from '../ai/live-routing.js';
 import { planVideo } from "./planner.js";
 import { onSchedule } from "firebase-functions/v2/scheduler";
 import { styleOf } from "./styles.js";
@@ -155,7 +156,7 @@ export const videoStudio = onCall(
         model: "gen4.5",
         usdPerSecond: 0.12,
         maxSeconds: 10,
-        imageModel: "gpt-image-2.5-sunburst",
+        imageModel: await liveMediaModelFor('video_character_image', 'gpt-image-2.5-sunburst', { db: DB() }),
       };
     if (d.action === "share") {
       const ref = DB().doc(`videoAssets/${d.assetId}`),

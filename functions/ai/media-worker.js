@@ -1,6 +1,7 @@
 import {withCosts} from '../costs/callable.js';
 import {markCostFailure} from '../costs/context.js';
-import {trackedFetch} from '../costs/fetch.js';
+import {routedImageResponse} from './image-provider.js';
+import {liveMediaModelFor} from './live-routing.js';
 import {preparedScript} from './prepared-script.js';
 import { prepareEditorialIllustration } from './illustration.js';
 import { prepareCommonsImage } from './commons.js';
@@ -13,6 +14,7 @@ import { defineSecret } from 'firebase-functions/params';
 import { getFirestore, Timestamp } from 'firebase-admin/firestore';
 import { createHash } from 'node:crypto';
 import { generateSpeech } from '../speech/provider.js';
+import { getVoiceConfiguration } from '../speech/voices.js';
 import { canPlan } from './contract.js';
 import { mediaReservation, sameWords, wav } from './media-contract.js';
 import { mediaFailureMessage } from './media-error.js';
@@ -41,13 +43,16 @@ export const prepareLessonMedia=onDocumentWritten({document:'aiPrivate/{uid}/job
  try{
   const user=await getAuth().getUser(uid);
   const usagePolicy=await usageContext(db,{uid,token:{email:user.email,email_verified:user.emailVerified}});
+  const queued=event.data.after.data();
+  const imageModel=queued.kind==='image'&&queued.source!=='commons'?await liveMediaModelFor('lesson_image','gpt-image-2.5-flare',{db}):undefined;
+  const speech=queued.kind==='audio'?await getVoiceConfiguration():undefined;
   asset=await db.runTransaction(async tx=>{
    const snapshot=await tx.get(ref);if(snapshot.get('status')!=='queued')return null;
    const a=snapshot.data(),month=new Date().toISOString().slice(0,7),budget=db.doc(`${usagePolicy.isAdmin ? 'aiAdminBudgets' : 'aiBudgets'}/${month}`);
    const [b,p,account,cls,pilot]=await Promise.all([tx.get(budget),tx.get(db.doc(`users/${uid}`)),tx.get(db.doc(`accounts/${uid}`)),tx.get(db.doc(`classes/${a.classId}`)),tx.get(db.doc(`aiPilot/${uid}`))]);
    if(!canPlan(uid,p.data(),account.data(),cls.data())||pilot.get('enabled')!==true)throw Error('Teaching access changed.');
    await chargeFeature(tx,db,usagePolicy,a.kind==='image'?'lessonImage':'lessonAudio');
-   const reservation=mediaReservation(a,b.get('committedMicroUsd')??0,Date.now(),usagePolicy.isAdmin);
+   const reservation=mediaReservation({...a,model:a.kind==='image'?imageModel:speech?.model},b.get('committedMicroUsd')??0,Date.now(),usagePolicy.isAdmin);
    tx.set(budget,{committedMicroUsd:reservation.balance,limitMicroUsd:20000000,month},{merge:true});
    tx.update(ref,{status:'running',startedAt:Timestamp.now(),reservedMicroUsd:reservation.amount});return a;
   });
@@ -60,24 +65,24 @@ export const prepareLessonMedia=onDocumentWritten({document:'aiPrivate/{uid}/job
    bytes=photo.bytes;asset.credit=photo.credit;asset.alt=photo.alt;
    await ref.update({credit:photo.credit,alt:photo.alt,visualReview:photo.review});
    } else if(asset.source==='editorial') {
-    const illustration=await prepareEditorialIllustration(asset,{generate,apiKey:key.value(),model:PILOT_MODEL});
+    const illustration=await prepareEditorialIllustration(asset,{generate,apiKey:key.value(),model:PILOT_MODEL,imageModel});
     bytes=illustration.bytes;asset.alt=illustration.alt;
     await ref.update({alt:illustration.alt,visualReview:illustration.review,imageStyle:'editorial'});
    } else {
-    const response=await trackedFetch('https://api.openai.com/v1/images/generations',{method:'POST',signal:AbortSignal.timeout(180000),headers:{Authorization:`Bearer ${key.value()}`,'Content-Type':'application/json'},body:JSON.stringify({model:'gpt-image-2.5-flare',prompt:'Create one original classroom learning image. No text, labels, logos or watermarks. '+asset.prompt,n:1,size:'1024x1024',quality:'low',output_format:'jpeg',output_compression:65})});
+    const response=await routedImageResponse('lesson_image',{apiKey:key.value(),resolvedModel:imageModel,timeoutMs:180000,maxBytes:600*1024,request:{model:'gpt-image-2.5-flare',prompt:'Create one original classroom learning image. No text, labels, logos or watermarks. '+asset.prompt,n:1,size:'1024x1024',quality:'low',output_format:'jpeg',output_compression:65}});
     if(!response.ok)throw Error('Image generation failed.');
     const result=await response.json();if(!result.data?.[0]?.b64_json)throw Error('Missing image.');
     bytes=Buffer.from(result.data[0].b64_json,'base64');
     if(bytes.length<100||bytes[0]!==255||bytes[1]!==216)throw Error('Invalid image.');
    }
   }else{
-   const speakers=[...new Set(asset.lines.map(x=>x.speaker))],voices=['marin','cedar','coral','ash'];
+   const speakers=[...new Set(asset.lines.map(x=>x.speaker))],voices=speech.provider==='OpenAI'?['marin','cedar','coral','ash']:speech.voices.map(voice=>voice.id);
    const chunks=[],durations=[];
    // A line is checkpointed before the next provider call, so a retry retains completed takes.
    for(const [i,line] of asset.lines.entries()){
     const take=ref.collection('takes').doc(String(i)),old=await take.get();let pcm;
     if(!old.exists){
-     const result=await generateSpeech(key.value(),{text:line.text,voice:voices[speakers.indexOf(line.speaker)%voices.length],accent:'',direction:'Natural conversational English for a classroom listening recording. Read only the supplied words.'});
+     const result=await generateSpeech(key.value(),{text:line.text,voice:voices[speakers.indexOf(line.speaker)%voices.length],expectedModel:speech.model,accent:'',direction:speech.supportsDirections?'Natural conversational English for a classroom listening recording. Read only the supplied words.':''});
      if(!sameWords(line.text,result.transcript))throw Error('The recording did not match its script.');
      pcm=Buffer.from(result.pcm,'base64');
      // Store large PCM in bounded documents; avoid a Firestore size failure after a paid take.

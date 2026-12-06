@@ -1,142 +1,258 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { app } from '../../lib/firebase';
+import { NSelect } from '../../components/Select';
 import './ai-routing-lab.css';
 
-type JobId = 'tasks' | 'narration' | 'transcription' | 'music' | 'images';
 type ProviderId = 'deepseek' | 'elevenlabs';
-type Lab = {
-  jobs: Record<JobId, { live: string; candidates: string[] }>;
-  draft: Partial<Record<JobId, string>>;
-  credentials: Partial<Record<ProviderId, { connected: boolean; checkedAt: number | null }>>;
+type Credential = { stored?: boolean; connected?: boolean; status?: string; checkedAt?: number | null };
+type Model = { label?: string; provider?: string; family?: string; modality?: string; preview?: boolean; ready?: boolean; requiresCheck?: boolean; requiredKey?: ProviderId; status?: string; checkedAt?: number | null; note?: string; message?: string };
+type Action = { id: string; label: string; detail: string; group: string; modality?: string; defaultModel: string; models: string[] };
+type CloudConnection = { status: string; checkedAt?: number | null; message?: string; models?: Record<string, { status: string; checkedAt?: number | null; message?: string }> };
+type RoutingSettings = {
+  groups: { id: string; label: string }[];
+  actions: Action[];
+  models: Record<string, Model>;
+  routes: Record<string, string>;
+  version: number;
+  updatedAt?: number | null;
+  credentials: Partial<Record<ProviderId, Credential>>;
+  nonRoutable?: { id: string; label: string; model: string; detail: string }[];
+  googleCloud?: CloudConnection;
 };
-type TrialResult = { route: string; value?: { title: string; learnerInstructions: string; questions: string[]; answerKey: string[]; teacherNotes: string }; usage?: { inputTokens: number; outputTokens: number }; maximumListCostUsd?: number | null; error?: string };
-const JOBS: { id: JobId; name: string; detail: string; glyph: string }[] = [
-  { id: 'tasks', name: 'Task creation', detail: 'Compare two DeepSeek creators against today’s task route.', glyph: '✦' },
-  { id: 'narration', name: 'Narration', detail: 'Compare voices for lesson recordings.', glyph: '◉' },
-  { id: 'transcription', name: 'Transcription', detail: 'Compare spoken-word accuracy and speaker labels.', glyph: '≋' },
-  { id: 'music', name: 'Music', detail: 'Compare full-song output and licensing.', glyph: '♫' },
-  { id: 'images', name: 'Pictures', detail: 'Compare classroom image quality and visual style.', glyph: '▧' },
-];
-const names: Record<string, string> = {
-  'openai:gpt-6.1-sol': 'OpenAI · GPT 6.1 Sol',
-  'openai:gpt-realtime-2.1-mini': 'OpenAI · Realtime 2.1 mini',
-  'openai:gpt-4o-transcribe-diarize': 'OpenAI · Transcribe diarize',
-  'openai:gpt-image-2.5-flare': 'OpenAI · GPT Image 2.5 Flare',
-  'google:lyria-3.5': 'Google · Lyria 3.5',
-  'deepseek:deepseek-v4-pro': 'DeepSeek Creator A · V4 Pro',
-  'deepseek:deepseek-flash': 'DeepSeek Creator B · V4.1 Flash',
-  'elevenlabs:eleven_v4': 'ElevenLabs · v4',
-  'elevenlabs:eleven_v4_turbo': 'ElevenLabs · v4 Turbo',
-  'elevenlabs:scribe_v3': 'ElevenLabs · Scribe v3',
-  'elevenlabs:music': 'ElevenLabs · Music',
-  'google:gemini-3.1-flash-image': 'Google · Gemini 3.1 Flash Image',
-};
+type SaveResult = Pick<RoutingSettings, 'routes' | 'version' | 'updatedAt'>;
+type ProviderError = { code?: string; details?: { credentialStatus?: string } };
+
 const invoke = async <T,>(data: unknown): Promise<T> =>
   (await httpsCallable<unknown, T>(getFunctions(app, 'us-central1'), 'adminAiRoutingLab')(data)).data;
-const errorText = (error: unknown) => error instanceof Error ? error.message : 'That did not work. Please try again.';
+const errorText = (error: unknown) => error instanceof Error ? error.message : 'The request could not be completed. Please try again.';
+const hasKey = (credential?: Credential) => credential?.stored === true || (credential?.stored !== false && credential?.connected === true);
+const dateText = (date?: number | null) => date ? new Date(date).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : '';
+const modelLabel = (id: string, models: Record<string, Model>) => models[id]?.label || id;
+const optionLabel = (id: string, models: Record<string, Model>) => {
+  const model = models[id];
+  return modelLabel(id, models) + (model?.preview ? ' (Preview)' : '') + (model?.ready === false ? ' · Check first' : '');
+};
+const capabilityLabels: Record<string, string> = { text: 'Text', image: 'Images', voice: 'Voice', transcription: 'Transcription', music: 'Music', realtime: 'Live conversation', asr: 'Speech recognition' };
+const providerLabel = (provider: string) => provider === 'DeepSeek' ? 'DeepSeek · Direct' : provider;
+const credentialLabels: Record<string, string> = {
+  verified: 'Connection verified', invalid: 'Key rejected', permissions: 'Permission needed', quota: 'Provider balance needed',
+  rate_limited: 'Temporarily rate limited', server_error: 'Provider unavailable', connection_error: 'Could not connect', storage_error: 'Key storage unavailable', missing: 'No key saved',
+};
 
 export function AiRoutingLab() {
-  const [lab, setLab] = useState<Lab | null>(null);
-  const [job, setJob] = useState<JobId>('tasks');
-  const [candidate, setCandidate] = useState('');
-  const [keys, setKeys] = useState<Record<ProviderId, string>>({ deepseek: '', elevenlabs: '' });
-  const [busy, setBusy] = useState('');
+  const [settings, setSettings] = useState<RoutingSettings | null>(null);
+  const [draft, setDraft] = useState<Record<string, string>>({});
+  const [category, setCategory] = useState('all');
+  const [search, setSearch] = useState('');
+  const [busy, setBusy] = useState('load');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const [trial, setTrial] = useState<TrialResult[] | null>(null);
-  async function refresh() {
-    setBusy('load'); setError('');
-    try { const next = await invoke<Lab>({ action: 'status' }); setLab(next); }
-    catch (cause) { setError(errorText(cause)); }
+  const [conflict, setConflict] = useState(false);
+  const [keys, setKeys] = useState<Record<ProviderId, string>>({ deepseek: '', elevenlabs: '' });
+  const [editing, setEditing] = useState<Record<ProviderId, boolean>>({ deepseek: false, elevenlabs: false });
+  const [credentialErrors, setCredentialErrors] = useState<Partial<Record<ProviderId, string>>>({});
+  const [deleteProvider, setDeleteProvider] = useState<ProviderId | null>(null);
+  const changes = settings?.actions.filter(action => draft[action.id] !== settings.routes[action.id]) || [];
+  const dirty = changes.length > 0;
+  const needsCheck = changes.some(action => settings?.models[draft[action.id]]?.ready === false);
+
+  async function load() {
+    setBusy('load'); setError(''); setNotice('');
+    try {
+      const next = await invoke<RoutingSettings>({ action: 'status' });
+      if (!Array.isArray(next.actions) || !next.models || !next.routes) throw Error('AI routing is being updated. Please reload this page in a moment.');
+      setSettings(next); setDraft({ ...next.routes }); setConflict(false);
+    } catch (cause) { setError(errorText(cause)); }
     finally { setBusy(''); }
   }
-  useEffect(() => { void refresh(); }, []);
-  useEffect(() => { if (lab) setCandidate(lab.draft[job] || lab.jobs[job].candidates[0]); }, [job, lab]);
-  async function connect(provider: ProviderId) {
-    if (!keys[provider].trim()) return;
-    setBusy(provider); setError(''); setNotice('');
+  useEffect(() => { void load(); }, []);
+  useEffect(() => {
+    if (!dirty) return;
+    const beforeUnload = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ''; };
+    const beforeNavigate = (event: MouseEvent) => {
+      if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      const anchor = (event.target as Element | null)?.closest('a[href]');
+      if (!(anchor instanceof HTMLAnchorElement) || anchor.target === '_blank' || anchor.hasAttribute('download')) return;
+      const target = new URL(anchor.href, window.location.href);
+      if (target.origin !== window.location.origin || (target.pathname === window.location.pathname && target.search === window.location.search)) return;
+      if (!window.confirm('Leave AI routing and discard your unsaved model choices?')) { event.preventDefault(); event.stopPropagation(); }
+    };
+    window.addEventListener('beforeunload', beforeUnload);
+    document.addEventListener('click', beforeNavigate, true);
+    return () => { window.removeEventListener('beforeunload', beforeUnload); document.removeEventListener('click', beforeNavigate, true); };
+  }, [dirty]);
+
+  const visibleActions = useMemo(() => {
+    const query = search.trim().toLocaleLowerCase();
+    return (settings?.actions || []).filter(action => (category === 'all' || action.group === category) &&
+      (!query || [action.label, action.detail, capabilityLabels[action.modality || 'text'], settings?.models[draft[action.id]]?.provider, modelLabel(draft[action.id], settings?.models || {})].join(' ').toLocaleLowerCase().includes(query)));
+  }, [settings, draft, category, search]);
+
+  async function save() {
+    if (!settings || !dirty || needsCheck) return;
+    setBusy('save'); setError(''); setNotice('');
     try {
-      await invoke({ action: 'connect', provider, key: keys[provider].trim() });
+      const routes = Object.fromEntries(changes.map(action => [action.id, draft[action.id]]));
+      const result = await invoke<SaveResult>({ action: 'saveRoutes', routes, version: settings.version });
+      const savedRoutes = { ...settings.routes, ...result.routes };
+      setSettings(previous => previous && { ...previous, ...result, routes: savedRoutes });
+      setDraft(savedRoutes); setConflict(false);
+      setNotice('Model choices saved. New AI requests will use these settings.');
+    } catch (cause) {
+      setError(errorText(cause));
+      if ((cause as ProviderError)?.code?.endsWith('aborted')) setConflict(true);
+    } finally { setBusy(''); }
+  }
+  function discard() {
+    if (!settings) return;
+    if (conflict) { void load(); return; }
+    setDraft({ ...settings.routes }); setError(''); setNotice('Unsaved choices discarded.');
+  }
+  async function updateCredential(provider: ProviderId, action: 'connect' | 'check' | 'deleteCredential') {
+    if (action === 'connect' && !keys[provider].trim()) return;
+    setBusy(provider); setNotice(''); setError('');
+    setCredentialErrors(previous => ({ ...previous, [provider]: '' }));
+    try {
+      const result = await invoke<Credential>({ action, provider, ...(action === 'connect' ? { key: keys[provider].trim() } : {}) });
+      setSettings(previous => previous && { ...previous, credentials: { ...previous.credentials, [provider]: result } });
       setKeys(previous => ({ ...previous, [provider]: '' }));
-      setNotice(`${provider === 'deepseek' ? 'DeepSeek' : 'ElevenLabs'} passed a free account check and its key was saved securely.`);
-      await refresh();
-    } catch (cause) { setError(errorText(cause)); }
-    finally { setBusy(''); }
+      setEditing(previous => ({ ...previous, [provider]: false }));
+      setDeleteProvider(null);
+      const name = provider === 'elevenlabs' ? 'ElevenLabs' : 'DeepSeek';
+      setNotice(action === 'deleteCredential' ? name + ' key removed from ELT Suite.' : result.status === 'permissions' ? name + ' key saved. Check the models you intend to use to verify their permissions.' : action === 'connect' ? name + ' key checked and saved securely.' : name + ' connection verified.');
+      try {
+        const next = await invoke<RoutingSettings>({ action: 'status' });
+        setSettings(previous => previous && { ...previous, models: next.models, credentials: next.credentials, googleCloud: next.googleCloud });
+      } catch { setError('The key update completed, but model availability could not be refreshed. Reload the page before changing providers.'); }
+    } catch (cause) {
+      setCredentialErrors(previous => ({ ...previous, [provider]: errorText(cause) }));
+      const status = (cause as ProviderError)?.details?.credentialStatus;
+      // A rejected replacement leaves the previously saved credential untouched.
+      if (action === 'check' && status) setSettings(previous => previous && { ...previous, credentials: {
+        ...previous.credentials, [provider]: { ...previous.credentials[provider], status, connected: false, ...(status === 'missing' ? { stored: false } : {}) },
+      } });
+    } finally { setBusy(''); }
   }
-  async function check(provider: ProviderId) {
-    setBusy(provider); setError(''); setNotice('');
+  async function checkGoogleCloud() {
+    setBusy('google'); setError(''); setNotice('');
     try {
-      await invoke({ action: 'check', provider });
-      setNotice(`${provider === 'deepseek' ? 'DeepSeek' : 'ElevenLabs'} answered the free account check.`);
-      await refresh();
+      const result = await invoke<Pick<RoutingSettings, 'googleCloud' | 'models' | 'credentials'>>({ action: 'checkGoogleCloud' });
+      setSettings(previous => previous && { ...previous, ...result });
+      const textModels = Object.values(result.models).filter(model => model.provider === 'Google Cloud' && (!model.modality || model.modality === 'text'));
+      setNotice(textModels.length && textModels.every(model => model.ready) ? 'Google Cloud text models verified and ready to select.' : result.googleCloud?.message || 'Google Cloud checks finished. Review the model statuses below.');
     } catch (cause) { setError(errorText(cause)); }
     finally { setBusy(''); }
   }
-  async function saveDraft() {
-    if (!candidate) return;
-    setBusy('draft'); setError(''); setNotice('');
+  async function checkModel(id: string) {
+    setBusy('model:' + id); setError(''); setNotice('');
     try {
-      await invoke({ action: 'saveDraft', job, candidate });
-      setNotice('Saved as a private trial choice. Teacher requests still use the live route shown above.');
-      await refresh();
+      const result = await invoke<Pick<RoutingSettings, 'googleCloud' | 'models' | 'credentials'>>({ action: 'checkModel', model: id });
+      setSettings(previous => previous && { ...previous, ...result });
+      setNotice(result.models[id]?.ready ? modelLabel(id, result.models) + ' is verified and ready to select.' : result.models[id]?.message || modelLabel(id, result.models) + ' is not available yet. Review its connection status below.');
     } catch (cause) { setError(errorText(cause)); }
     finally { setBusy(''); }
   }
-  async function compareTasks() {
-    setBusy('trial'); setError(''); setNotice(''); setTrial(null);
-    try {
-      const result = await invoke<{ results: TrialResult[] }>({ action: 'trialTasks' });
-      setTrial(result.results);
-      setNotice('Three private task trials finished. Review the learner task, answer key and teacher notes before choosing a route.');
-    } catch (cause) { setError(errorText(cause)); }
-    finally { setBusy(''); }
+  function modelChecks(provider: string) {
+    if (!settings) return null;
+    const models = Object.entries(settings.models).filter(([, model]) => model.provider === provider);
+    if (!models.length) return null;
+    return <details className="routing-provider-models"><summary><span>{models.length} models</span><span>{models.filter(([, model]) => model.ready !== false).length} ready</span></summary>
+      <p>A check makes a small paid request with sample content. It does not change your saved choices.</p>
+      <div>{models.map(([id, model]) => <div className="routing-model-check" key={id}><div><strong>{modelLabel(id, settings.models)}</strong><span>{capabilityLabels[model.modality || 'text'] || model.modality}{model.preview ? ' · Preview' : ''} · {model.requiredKey && !hasKey(settings.credentials[model.requiredKey]) ? 'Save an API key first' : model.ready !== false ? 'Ready' : model.message || settings.googleCloud?.models?.[id]?.message || 'Check connection first'}</span></div>{model.requiresCheck && <button type="button" className="routing-link" disabled={!!busy || !!(model.requiredKey && !hasKey(settings.credentials[model.requiredKey]))} onClick={() => void checkModel(id)} aria-label={'Check ' + modelLabel(id, settings.models)}>{busy === 'model:' + id ? 'Checking…' : 'Check'}</button>}</div>)}</div>
+    </details>;
   }
-  const selected = JOBS.find(entry => entry.id === job)!;
-  const provider = candidate.split(':')[0];
-  const ready = provider === 'google' || lab?.credentials[provider as ProviderId]?.connected === true;
-  return <section className="routing-lab">
+
+  return <section className="routing-lab" aria-label="AI routing settings">
     <header className="routing-hero">
-      <span className="routing-eyebrow">SUPER ADMIN · EXPERIMENTS</span>
-      <h1>AI routing lab</h1>
-      <p>Choose a provider for each job, connect its key, and prepare comparisons before changing what teachers use.</p>
-      <div className="routing-hero-status"><span className="routing-pulse"/>Current routes are unchanged while you prepare the lab.</div>
+      <div><span className="routing-eyebrow">SUPER ADMIN / AI SETTINGS</span><h1>AI routing</h1><p>The right model for every teaching task.</p></div>
+      <span className="routing-hero-mark" aria-hidden="true">✦</span>
     </header>
-    {error && <p role="alert" className="routing-message routing-error">{error}</p>}
-    {notice && <p role="status" className="routing-message routing-success">{notice}</p>}
-    {!lab ? <p role="status">{busy === 'load' ? 'Loading routing choices…' : 'Routing choices are unavailable.'}</p> : <>
-      <div className="routing-grid">
-        <nav className="routing-jobs" aria-label="AI jobs">
-          <h2>Jobs</h2>
-          {JOBS.map(entry => <button key={entry.id} type="button" className={'routing-job ' + (entry.id === job ? 'is-active' : '')} aria-current={entry.id === job ? 'page' : undefined} onClick={() => setJob(entry.id)}>
-            <span className="routing-job-glyph" aria-hidden="true">{entry.glyph}</span><span><b>{entry.name}</b><small>{entry.detail}</small></span><span className="routing-job-arrow" aria-hidden="true">›</span>
-          </button>)}
-        </nav>
-        <div className="routing-detail">
-          <div className="routing-section-title"><div><span className="routing-eyebrow">JOB ROUTING</span><h2>{selected.name}</h2></div><span className="routing-draft-pill">Private lab</span></div>
-          <div className="routing-live"><span>Teachers use now</span><strong>{names[lab.jobs[job].live] || lab.jobs[job].live}</strong><small>Current production route</small></div>
-          <fieldset className="routing-candidates"><legend>Choose a candidate to compare</legend>
-            {lab.jobs[job].candidates.map(route => <label key={route} className={'routing-candidate ' + (candidate === route ? 'is-selected' : '')}>
-              <input type="radio" name="routing-candidate" value={route} checked={candidate === route} onChange={() => setCandidate(route)}/>
-              <span className="routing-radio" aria-hidden="true"/><span><b>{names[route] || route}</b><small>{route.startsWith('deepseek:') ? 'Task creator · structured output' : route.startsWith('elevenlabs:') ? 'Alternative provider' : 'Alternative image model'}</small></span>
-            </label>)}
-          </fieldset>
-          {!ready && <p className="routing-need">Connect {provider === 'deepseek' ? 'DeepSeek' : 'ElevenLabs'} below before saving this trial choice.</p>}
-          <div className="routing-actions"><button type="button" className="btn primary" disabled={!!busy || !ready || candidate === lab.draft[job]} onClick={() => void saveDraft()}>{busy === 'draft' ? 'Saving…' : 'Save trial choice'}</button><span>{lab.draft[job] ? `Saved: ${names[lab.draft[job]] || lab.draft[job]}` : 'No trial choice saved'}</span></div>
-          <p className="routing-boundary">A trial choice does not switch live teacher requests. The task comparison below uses a fixed example. Publishing a candidate to teacher requests requires the full adapter, cost measurement and real task checks.</p>
-        </div>
+    {(error || conflict) && <div role="alert" className="routing-message routing-error"><span>{error || 'The AI settings changed in another session. Reload the current settings before saving.'}</span>{conflict && <button type="button" className="routing-link" disabled={!!busy} onClick={() => { if (window.confirm('Reload the latest settings? Your unsaved model choices will be discarded.')) void load(); }}>Reload latest settings</button>}</div>}
+    {notice && <p role="status" className="routing-message routing-notice">{notice}</p>}
+    {!settings ? <div className="routing-loading"><span aria-hidden="true">✦</span><p role="status">{busy === 'load' ? 'Loading your AI settings…' : 'AI settings are unavailable.'}</p>{!busy && <button type="button" className="btn" onClick={() => void load()}>Try again</button>}</div> : <>
+      <div className="routing-summary">
+        <span className="routing-summary-icon" aria-hidden="true">↗</span>
+        <div><strong>Live model choices</strong><p>Choose a provider, then a model for each action. Save to apply.</p></div>
+        <div className="routing-summary-count"><b>{settings.actions.length}</b><span>AI actions</span></div>
       </div>
-      {job === 'tasks' && <section className="routing-trials"><div className="routing-section-title"><div><span className="routing-eyebrow">SIDE BY SIDE</span><h2>Compare task creators</h2><p>The same synthetic A2 brief goes to the current model and both DeepSeek models. No teacher or learner content is sent.</p></div></div>
-        <div className="routing-trial-actions"><button type="button" className="btn primary" disabled={!!busy || !lab.credentials.deepseek?.connected} onClick={() => void compareTasks()}>{busy === 'trial' ? 'Comparing…' : 'Run three paid task trials'}</button><span>{lab.credentials.deepseek?.connected ? 'Up to five comparisons a day. Results and available cost estimates are recorded. Providers may bill incomplete calls.' : 'Connect DeepSeek below to enable this comparison. No calls run until you press this button.'}</span></div>
-        {trial && <div className="routing-trial-grid">{trial.map(result => <article className="routing-trial-card" key={result.route}><span className="routing-eyebrow">{result.route.startsWith('openai:') ? 'CURRENT ROUTE' : 'CANDIDATE'}</span><h3>{names[result.route] || result.route}</h3>{result.error ? <p role="status" className="routing-trial-error">{result.error}</p> : result.value && <><strong className="routing-trial-title">{result.value.title}</strong><p>{result.value.learnerInstructions}</p><ol>{result.value.questions.map((question, index) => <li key={index}>{question}</li>)}</ol><details><summary>Answer key and teacher notes</summary><ol>{result.value.answerKey.map((answer, index) => <li key={index}>{answer}</li>)}</ol><p>{result.value.teacherNotes}</p></details><span className="routing-trial-cost">List price ceiling estimate: {result.maximumListCostUsd === null || result.maximumListCostUsd === undefined ? 'Usage unavailable' : `$${result.maximumListCostUsd.toFixed(5)}`}</span></>}</article>)}</div>}
-      </section>}
-      <section className="routing-keys"><div className="routing-section-title"><div><span className="routing-eyebrow">SECURE CONNECTIONS</span><h2>Provider keys</h2><p>Paste a key here when you are ready. Fields stay empty after saving, and keys never appear in this page again.</p></div></div>
-        <div className="routing-key-grid">{(['deepseek', 'elevenlabs'] as const).map(id => <article className="routing-key-card" key={id}>
-          <div className="routing-key-head"><div><strong>{id === 'deepseek' ? 'DeepSeek' : 'ElevenLabs'}</strong><span>{id === 'deepseek' ? 'Task creators A and B' : 'Narration, transcription and music'}</span></div><span className={'routing-key-state ' + (lab.credentials[id]?.connected ? 'is-connected' : '')}>{lab.credentials[id]?.connected ? 'Connected' : 'Not connected'}</span></div>
-          <label htmlFor={'routing-key-' + id}>API key</label><div className="routing-key-row"><input id={'routing-key-' + id} type="password" value={keys[id]} autoComplete="off" spellCheck={false} placeholder="Paste API key" onChange={event => setKeys(previous => ({ ...previous, [id]: event.target.value }))}/><button className="btn primary" type="button" disabled={!!busy || !keys[id].trim()} onClick={() => void connect(id)}>{busy === id ? 'Checking…' : 'Connect'}</button></div>
-          <div className="routing-key-foot"><span>{lab.credentials[id]?.checkedAt ? `Last checked ${new Date(lab.credentials[id]!.checkedAt!).toLocaleString()}` : 'Connection check is free; no media is generated.'}</span>{lab.credentials[id]?.connected && <button type="button" className="routing-link" disabled={!!busy} onClick={() => void check(id)}>Check again</button>}</div>
-        </article>)}</div>
+      <nav className="routing-categories" aria-label="Action categories">
+        {[{ id: 'all', label: 'All actions' }, ...settings.groups].map(group => <button type="button" key={group.id} aria-pressed={category === group.id} className={category === group.id ? 'is-active' : ''} onClick={() => setCategory(group.id)}>
+          {group.label}<span>{group.id === 'all' ? settings.actions.length : settings.actions.filter(action => action.group === group.id).length}</span>
+        </button>)}
+      </nav>
+      <div className="routing-models">
+        <div className="routing-models-head"><div><h2>{category === 'all' ? 'Model choices' : settings.groups.find(group => group.id === category)?.label}</h2></div>
+          <label className="routing-search"><span className="routing-sr">Search AI actions</span><span aria-hidden="true">⌕</span><input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Find an action…" /></label>
+        </div>
+        <div className="routing-columns" aria-hidden="true"><span>AI ACTION</span><span>PROVIDER</span><span>MODEL</span></div>
+        {settings.groups.map(group => {
+          const actions = visibleActions.filter(action => action.group === group.id);
+          return actions.length > 0 && <section className="routing-action-group" aria-labelledby={'routing-group-' + group.id} key={group.id}>
+            <h3 id={'routing-group-' + group.id}>{group.label}<span>{actions.length}</span></h3>
+            {actions.map(action => {
+              const changed = draft[action.id] !== settings.routes[action.id];
+              const selected = settings.models[draft[action.id]];
+              const available = action.models.includes(draft[action.id]);
+              const provider = selected?.provider || '';
+              const providers = [...new Set(action.models.map(id => settings.models[id]?.provider || ''))].filter(Boolean);
+              const models = action.models.filter(id => settings.models[id]?.provider === provider);
+              const families = [...new Set(models.map(id => settings.models[id]?.family || 'Models'))];
+              const renderOption = (id: string) => <option key={id} value={id} disabled={settings.models[id]?.ready === false}>{optionLabel(id, settings.models)}</option>;
+              return <div className={'routing-action-row' + (changed ? ' is-changed' : '')} key={action.id}>
+                <div className="routing-action-copy"><label htmlFor={'routing-model-' + action.id}>{action.label}</label><span className="routing-capability">{capabilityLabels[action.modality || 'text'] || action.modality}</span><p id={'routing-detail-' + action.id}>{action.detail}</p></div>
+                <div className="routing-provider-field"><label className="routing-field-label" htmlFor={'routing-provider-select-' + action.id}>Provider</label><NSelect id={'routing-provider-select-' + action.id} value={provider} disabled={!!busy} aria-label={action.label + ' provider'} aria-describedby={'routing-detail-' + action.id} onChange={event => {
+                  const candidates = action.models.filter(id => settings.models[id]?.provider === event.target.value && settings.models[id]?.ready !== false);
+                  const saved = settings.routes[action.id];
+                  const next = candidates.includes(saved) ? saved : candidates[0];
+                  if (next) { setDraft(previous => ({ ...previous, [action.id]: next })); setNotice(''); }
+                }}>
+                  {!providers.includes(provider) && <option value={provider} disabled>{provider || 'Unavailable'}</option>}
+                  {providers.map(name => { const ready = action.models.some(id => settings.models[id]?.provider === name && settings.models[id]?.ready !== false); return <option key={name} value={name} disabled={!ready}>{providerLabel(name)}{ready ? '' : ' · Check first'}</option>; })}
+                </NSelect></div>
+                <div className="routing-model-field"><label className="routing-field-label" htmlFor={'routing-model-' + action.id}>Model</label><NSelect id={'routing-model-' + action.id} value={draft[action.id] || ''} disabled={!!busy} aria-label={action.label + ' model'} aria-describedby={'routing-detail-' + action.id + ' routing-state-' + action.id} onChange={event => { setDraft(previous => ({ ...previous, [action.id]: event.target.value })); setNotice(''); }}>
+                  {!available && <option value={draft[action.id] || ''} disabled>{modelLabel(draft[action.id], settings.models) || 'Choose a model'}</option>}
+                  {families.length > 1 ? families.map(family => <optgroup key={family} label={family}>{models.filter(id => (settings.models[id]?.family || 'Models') === family).map(renderOption)}</optgroup>) : models.map(renderOption)}
+                </NSelect><span id={'routing-state-' + action.id} className={'routing-choice-state' + (selected?.ready === false ? ' needs-check' : '')}>{changed ? 'Unsaved choice' : selected?.ready === false ? 'Saved choice · connection needs checking' : 'Saved choice'}{changed && <span className="routing-current-model">Currently {modelLabel(settings.routes[action.id], settings.models)}</span>}</span></div>
+              </div>;
+            })}
+          </section>;
+        })}
+        {!visibleActions.length && <div className="routing-empty"><strong>No matching actions</strong><p>Try another search or choose a different category.</p><button type="button" className="routing-link" onClick={() => { setSearch(''); setCategory('all'); }}>Show all actions</button></div>}
+      </div>
+      <div className={'routing-savebar' + (dirty ? ' has-changes' : '')}>
+        <div aria-live="polite"><strong>{dirty ? changes.length + (changes.length === 1 ? ' unsaved change' : ' unsaved changes') : 'All changes saved'}</strong><span>{needsCheck ? 'Check the selected models before saving.' : dirty ? 'Your saved choices stay active until you save.' : settings.updatedAt ? 'Last saved ' + dateText(settings.updatedAt) : 'Current models are ready for new requests.'}</span></div>
+        <div className="routing-save-actions">{dirty && <button type="button" className="btn" disabled={!!busy} onClick={discard}>Discard</button>}<button type="button" className="btn primary" disabled={!!busy || !dirty || conflict || needsCheck} onClick={() => void save()}>{busy === 'save' ? 'Saving…' : 'Save changes'}</button></div>
+      </div>
+      <section className="routing-connections" aria-labelledby="routing-connections-title">
+        <header className="routing-section-head"><span className="routing-eyebrow">CONNECTIONS</span><h2 id="routing-connections-title">AI providers</h2><p>Manage connections and saved keys.</p></header>
+        <article className="routing-cloud-card">
+          <div className="routing-provider-head"><span className="routing-provider-mark is-cloud" aria-hidden="true">G</span><div><h3>Google Cloud</h3><p>Managed models through your ELT Suite project</p></div><span className="routing-state-pill">{settings.googleCloud?.status === 'verified' ? 'Verified' : settings.googleCloud?.status === 'partial' ? 'Some models ready' : settings.googleCloud?.status === 'unavailable' ? 'Needs attention' : 'Not checked'}</span></div>
+          <div className="routing-cloud-body"><div><strong>Uses your Google Cloud project</strong><p>No API key is needed here. Check a model before selecting it. Image and audio models have individual checks below.</p></div><button type="button" className="btn" disabled={!!busy} onClick={() => void checkGoogleCloud()}>{busy === 'google' ? 'Checking text models…' : 'Check text models'}</button></div>
+          {modelChecks('Google Cloud')}
+          <footer><span>Text checks use short sample requests. Your saved routes stay unchanged.</span>{settings.googleCloud?.checkedAt && <span>Last checked {dateText(settings.googleCloud.checkedAt)}</span>}</footer>
+        </article>
+        <div className="routing-key-grid">{['OpenAI', 'Google AI Studio'].filter(provider => Object.values(settings.models).some(model => model.provider === provider)).map(provider => <article className="routing-key-card" key={provider}><div className="routing-provider-head"><span className="routing-provider-mark" aria-hidden="true">{provider === 'OpenAI' ? 'O' : 'G'}</span><div><h3>{provider}</h3><p>{provider === 'OpenAI' ? 'Existing ELT Suite connection' : 'Existing music connection'}</p></div><span className="routing-state-pill">Configured</span></div>{modelChecks(provider)}</article>)}{(['elevenlabs', 'deepseek'] as const).map(provider => {
+          const name = provider === 'elevenlabs' ? 'ElevenLabs' : 'DeepSeek';
+          const credential = settings.credentials[provider];
+          const saved = hasKey(credential);
+          const form = !saved || editing[provider];
+          return <article className="routing-key-card" aria-labelledby={'routing-provider-' + provider} key={provider}>
+            <div className="routing-provider-head"><span className="routing-provider-mark" aria-hidden="true">{provider === 'elevenlabs' ? 'Ⅱ' : 'D'}</span><div><h3 id={'routing-provider-' + provider}>{name}</h3><p>{provider === 'elevenlabs' ? 'Voice, transcription and music' : 'Saved direct API connection'}</p></div><span className="routing-state-pill">{saved ? 'Key saved' : 'No key'}</span></div>
+            {credentialErrors[provider] && <p role="alert" className="routing-provider-error">{credentialErrors[provider]}</p>}
+            {deleteProvider === provider ? <div className="routing-delete-confirm"><strong>Remove the saved {name} key?</strong><p>This removes the key from ELT Suite. You can add it again later. It does not revoke the key in your {name} account.</p><div><button type="button" className="btn routing-danger" disabled={!!busy} onClick={() => void updateCredential(provider, 'deleteCredential')}>{busy === provider ? 'Removing…' : 'Remove key'}</button><button type="button" className="btn" disabled={!!busy} onClick={() => setDeleteProvider(null)}>Cancel</button></div></div> : form ? <form onSubmit={event => { event.preventDefault(); void updateCredential(provider, 'connect'); }}>
+              <label htmlFor={'routing-key-' + provider}>{saved ? 'Replacement API key' : 'API key'}</label>
+              <input id={'routing-key-' + provider} type="password" autoComplete="new-password" spellCheck={false} value={keys[provider]} placeholder={saved ? 'Paste a new key' : 'Paste API key'} disabled={!!busy} onChange={event => setKeys(previous => ({ ...previous, [provider]: event.target.value }))}/>
+              <div className="routing-key-form-actions"><button type="submit" className="btn primary" disabled={!!busy || !keys[provider].trim()}>{busy === provider ? 'Checking…' : saved ? 'Save replacement' : 'Save key'}</button>{saved && <button type="button" className="btn" disabled={!!busy} onClick={() => { setKeys(previous => ({ ...previous, [provider]: '' })); setEditing(previous => ({ ...previous, [provider]: false })); setCredentialErrors(previous => ({ ...previous, [provider]: '' })); }}>Cancel</button>}</div>
+              <p className="routing-key-help">{saved ? 'Your current key stays in place until the replacement passes its check.' : 'Checked before saving. Never displayed again.'}</p>
+            </form> : <div className="routing-saved-key"><span className="routing-lock" aria-hidden="true">••••</span><div><strong>API key stored securely</strong><span>{credentialLabels[credential?.status || ''] || (credential?.connected ? 'Connection verified' : 'Not checked')}{credential?.checkedAt ? ' · ' + dateText(credential.checkedAt) : ''}</span></div><div className="routing-key-buttons"><button type="button" className="routing-link" disabled={!!busy} onClick={() => { setEditing(previous => ({ ...previous, [provider]: true })); setKeys(previous => ({ ...previous, [provider]: '' })); }}>Edit</button><button type="button" className="routing-link" disabled={!!busy} onClick={() => { setDeleteProvider(provider); setCredentialErrors(previous => ({ ...previous, [provider]: '' })); }}>Delete</button></div></div>}
+            <p className="routing-provider-scope">{provider === 'elevenlabs' ? 'Choose ElevenLabs for compatible audio actions above. Each model needs a successful check.' : 'Use your saved key for direct DeepSeek models, including V4 Pro. Google Cloud models use the connection above.'}</p>
+            {saved && !form && deleteProvider !== provider && <button type="button" className="routing-link routing-check" disabled={!!busy} onClick={() => void updateCredential(provider, 'check')}>{busy === provider ? 'Checking…' : 'Check connection'}<span aria-hidden="true">↗</span></button>}
+            {modelChecks(provider === 'elevenlabs' ? 'ElevenLabs' : 'DeepSeek')}
+          </article>;
+        })}</div>
       </section>
+      {!!settings.nonRoutable?.length && <details className="routing-fixed"><summary><span>Other AI services</span><span>{settings.nonRoutable.length} services</span></summary><p>These existing services use fixed integrations. Model selection is not available.</p><div>{settings.nonRoutable.map(service => <article key={service.id}><h3>{service.label}</h3><strong>{service.model}</strong><p>{service.detail}</p></article>)}</div></details>}
     </>}
   </section>;
 }

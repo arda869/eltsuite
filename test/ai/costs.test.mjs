@@ -33,7 +33,8 @@ test('full catalogue, nearest-rank p95, retries, failures and margin alerts',()=
  const gens=Array.from({length:20},(_,i)=>({id:String(i),feature:'song',status:i===19?'failed':'success'}));
  const attempts=gens.map((g,i)=>({generationId:g.id,feature:'song',provider:'google',day:'2026-11-03',basis:'calculated_units',costMicroUsd:(i+1)*1000}));
  attempts.push({...attempts[0],costMicroUsd:500});
- const r=costReport(gens,attempts,{song:1}),f=r.features.find(f=>f.id==='song');assert.equal(r.features.length,21);assert.equal(AI_FEATURES.length,21);
+ const r=costReport(gens,attempts,{song:1}),f=r.features.find(f=>f.id==='song');assert.equal(r.features.length,22);assert.equal(AI_FEATURES.length,22);
+ assert.ok(r.features.some(f=>f.id==='aiRoutingCheck'&&f.label==='AI model connection checks'));
  assert.equal(f.success,19);assert.equal(f.failed,1);assert.equal(f.p95MicroUsd,19000);assert.equal(f.maxMicroUsd,20000);assert.equal(f.recommendedCredits,8);assert.equal(f.alert,'below-cost');assert.equal(r.invoiceConfirmedMicroUsd,null);
  attempts.push({...attempts[0],costMicroUsd:null,basis:'unknown'});const bad=costReport(gens,attempts,{song:99}).features.find(f=>f.id==='song');assert.equal(bad.recommendedCredits,null);assert.equal(bad.alert,'incomplete');assert.equal(bad.margin,null);assert.equal(bad.profitMicroUsd,null);
 });
@@ -43,7 +44,7 @@ test('no samples or no successes cannot claim a sustainable price',()=>{
 });
 test('settings reject unknown features, fractional credits, unsafe caps and stale version formats',()=>{
  const good={proposed:{song:32},dailyGlobalMicroUsd:1000000000,dailyTeacherMicroUsd:250000000,paused:false,version:0};assert.equal(validateSettings(good).version,1);
- for(const patch of [{proposed:{song:1.2}},{proposed:{x:1}},{dailyGlobalMicroUsd:0},{paused:'false'},{version:-1}])assert.throws(()=>validateSettings({...good,...patch}));
+ for(const patch of [{proposed:{song:1.2}},{proposed:{x:1}},{proposed:{aiRoutingCheck:1}},{dailyGlobalMicroUsd:0},{paused:'false'},{version:-1}])assert.throws(()=>validateSettings({...good,...patch}));
 });
 
 test('cross-midnight spend is scoped to calls while generation pricing retains the whole lifecycle',()=>{const g=[{id:'resume',feature:'lessonPlan',status:'success'}],old={generationId:'resume',provider:'openai',day:'2026-11-02',costMicroUsd:5000},today={...old,day:'2026-11-03',costMicroUsd:10000};const r=costReport(g,[old,today],{},[today]);assert.equal(r.calculatedMicroUsd,10000);assert.equal(r.features.find(f=>f.id==='lessonPlan').totalMicroUsd,15000);assert.equal(r.features.find(f=>f.id==='lessonPlan').recommendedCredits,6);assert.deepEqual(Object.keys(r.date),['2026-11-03']);});

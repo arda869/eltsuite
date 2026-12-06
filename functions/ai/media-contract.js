@@ -17,7 +17,11 @@ export function mediaRequests(activities){
 // Verified 8 Nov 2026: image output $30/M, text $5/M; realtime mini audio output $20/M.
 export function mediaReservation(asset,balance,now=Date.now(),isAdmin=false){
  if(now>=PRICE_REVIEW_AFTER)throw Error('Media prices need review.');
- const amount=asset.kind==='image'?(asset.source==='commons'?3*RESERVATION_PER_CALL:asset.source==='editorial'?2*(100000+RESERVATION_PER_CALL):100000):asset.lines.length*60000;
+ // Native Google image calls cap output at 4096 tokens, with image output up to
+ // $120/M plus bounded prompt/reference input. Reserve before using this model.
+ const imageAmount=['gemini-3.1-flash-image','gemini-3-pro-image'].includes(asset.model)?1000000:100000;
+ const audioAmount=asset.model==='gpt-realtime-2.1'||['eleven_v4','eleven_v3','eleven_multilingual_v2','eleven_flash_v2_5'].includes(asset.model)?500000:60000;
+ const amount=asset.kind==='image'?(asset.source==='commons'?3*RESERVATION_PER_CALL:asset.source==='editorial'?2*(imageAmount+RESERVATION_PER_CALL):imageAmount):asset.lines.length*audioAmount;
  if(!Number.isSafeInteger(balance)||balance<0||(!isAdmin&&balance+amount>MONTHLY_LIMIT_MICRO_USD))throw Error('The US$20 monthly AI allowance cannot cover this media.');
  return {amount,balance:balance+amount};
 }

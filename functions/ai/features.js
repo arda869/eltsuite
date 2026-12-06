@@ -3,5 +3,6 @@ export const AI_FEATURES = [
  ['coach','Teacher’s Companion',12],['help','AI help',30],['speech','Voice generation',100],['transcription','Transcription',100],['dialogue','Dialogue drafts',30],
  ['lyrics','Lyric drafts',10],['song','Songs',3],['videoPlan','Video plans',10],['videoScene','Video scenes',24],['videoImage','Video reference images',10],
  ['designerImage','Designer images and edits',10],['definitions','Teaching definitions',30],['linguistics','Applied linguistics analysis',12],
- ['lessonImage','Lesson images',12],['lessonAudio','Lesson recordings',12],['speakingPractice','Speaking conversations',10],['speakingFeedback','Speaking feedback',10]
-].map(([id,label,defaultLimit])=>({id,label,defaultLimit}));
+ ['lessonImage','Lesson images',12],['lessonAudio','Lesson recordings',12],['speakingPractice','Speaking conversations',10],['speakingFeedback','Speaking feedback',10],
+ ['aiRoutingCheck','AI model connection checks',20,true]
+].map(([id,label,defaultLimit,internal])=>({id,label,defaultLimit,...(internal?{internal:true}:{})}));

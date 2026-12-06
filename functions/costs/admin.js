@@ -5,7 +5,7 @@ import {AI_FEATURES} from '../ai/features.js';
 import {costReport} from './report.js';
 import {RATE_CARD,PRICING_VERSION,SOURCES} from './pricing.js';
 export function validateSettings(data) {
- if(!data.proposed||typeof data.proposed!=='object'||Array.isArray(data.proposed)||Object.entries(data.proposed).some(([k,v])=>!AI_FEATURES.some(f=>f.id===k)||!Number.isSafeInteger(v)||v<0||v>1000000))throw new HttpsError('invalid-argument','Proposed prices must be whole credits between 0 and 1,000,000.');
+ if(!data.proposed||typeof data.proposed!=='object'||Array.isArray(data.proposed)||Object.entries(data.proposed).some(([k,v])=>!AI_FEATURES.some(f=>f.id===k&&!f.internal)||!Number.isSafeInteger(v)||v<0||v>1000000))throw new HttpsError('invalid-argument','Proposed prices must be whole credits between 0 and 1,000,000 for teacher features.');
  for(const k of ['dailyGlobalMicroUsd','dailyTeacherMicroUsd'])if(!Number.isSafeInteger(data[k])||data[k]<1000000||data[k]>1000000000000)throw new HttpsError('invalid-argument','Use daily spending safeguards between $1 and $1,000,000.');
  if(typeof data.paused!=='boolean'||!Number.isSafeInteger(data.version)||data.version<0)throw new HttpsError('invalid-argument','Reload settings before saving.');
  return {proposed:data.proposed,dailyGlobalMicroUsd:data.dailyGlobalMicroUsd,dailyTeacherMicroUsd:data.dailyTeacherMicroUsd,paused:data.paused,version:data.version+1};

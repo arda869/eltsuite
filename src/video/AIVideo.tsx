@@ -7,7 +7,8 @@ import { VIDEO_STYLES } from "../../functions/video/styles.js";
 import { useEffect, useRef, useState } from "react";
 import { mediaInfo, saveAsset, videoCall } from "./library";
 import { encodeMp3 } from "../lib/audioEncode";
-import { createSpeech } from "../lib/speech";
+import { createSpeech, recordingVoiceOptions } from "../lib/speech";
+import { spokenText } from "../lib/performanceText";
 import type { VideoAsset } from "./model";
 import { AssetPreview } from "./CharacterLibrary";
 type Scene = {
@@ -160,11 +161,14 @@ export function AIVideo({
   const voice = async (s: Scene) => {
     setFailure('');setBusy(s.id);
     try {
+      const options = await recordingVoiceOptions();
+      const narrator = options.voices.find(v => v.id === 'marin') ?? options.voices[0];
       const take = await createSpeech({
-        text: s.dialogue,
-        voice: "marin",
-        accent: "British English",
-        direction: "Speak clearly at a comfortable pace for young learners.",
+        text: options.supportsDirections ? s.dialogue : spokenText(s.dialogue),
+        voice: narrator.id,
+        accent: options.supportsAccent ? "British English" : "",
+        direction: options.supportsDirections ? "Speak clearly at a comfortable pace for young learners." : "",
+        expectedModel: options.model,
       });
       const blob = await encodeMp3(take.samples, take.rate, "standard");
       const { duration } = await mediaInfo(blob);
@@ -175,7 +179,7 @@ export function AIVideo({
         kind: "audio",
         duration,
         description: s.dialogue,
-        voice: "marin",
+        voice: narrator.id,
         org: "",
         readers: [],
       });
@@ -190,7 +194,7 @@ export function AIVideo({
         size: blob.size,
         parts: 1,
         description: s.dialogue,
-        voice: "marin",
+        voice: narrator.id,
         org: "",
         readers: [],
         createdAt: Date.now(),

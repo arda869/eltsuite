@@ -1,7 +1,9 @@
 import { TEXT_MODELS } from './models.js';
 // USD accounting uses integer millionths of a dollar; no floating-point balance.
-// Standard short-context prices verified 8 November 2026:
+// Existing OpenAI short-context rates retained; Google Cloud rates checked 6 December 2026:
 // https://developers.openai.com/api/docs/pricing
+// https://cloud.google.com/model-garden/pricing
+// https://cloud.google.com/model-garden/partner-models/pricing
 export const PILOT_MODEL = 'gpt-6.1-sol';
 export const MONTHLY_LIMIT_MICRO_USD = 20_000_000;
 export const MAX_INPUT_TOKENS = 100_000;
@@ -9,12 +11,20 @@ export const MAX_OUTPUT_TOKENS = 24_000;
 // The native import schema and instructions now occupy about 82 KB before source text.
 // Allow its full 30 KB source while keeping a bounded request for the pilot.
 export const MAX_REQUEST_BYTES = 120_000;
-export const RESERVATION_PER_CALL = 2 * MAX_INPUT_TOKENS + 10 * MAX_OUTPUT_TOKENS;
+const MAX_INPUT_PRICE = 2;
+const MAX_OUTPUT_PRICE = 10;
+export const RESERVATION_PER_CALL = MAX_INPUT_PRICE * MAX_INPUT_TOKENS + MAX_OUTPUT_PRICE * MAX_OUTPUT_TOKENS;
 // Recheck provider prices before this date; all generation paths fail closed afterward.
 export const PRICE_REVIEW_AFTER = Date.parse('2027-02-01T00:00:00Z');
 
 export function checkModel(model, now = Date.now()) {
-  if (!TEXT_MODELS[model] || now >= PRICE_REVIEW_AFTER) throw Error('The pilot model prices need review before generation can continue.');
+  if (!Object.hasOwn(TEXT_MODELS, model) || now >= PRICE_REVIEW_AFTER || modelOutputLimit(model) < 1) throw Error('The pilot model prices need review before generation can continue.');
+}
+// A dearer model gets fewer output tokens, never a larger per-call reservation.
+export function modelOutputLimit(model) {
+  if (!Object.hasOwn(TEXT_MODELS, model)) throw Error('The AI model is not supported.');
+  const rates = TEXT_MODELS[model];
+  return Math.min(MAX_OUTPUT_TOKENS, rates.maxOutputTokens, Math.floor((RESERVATION_PER_CALL - MAX_INPUT_TOKENS * Math.max(MAX_INPUT_PRICE, rates.input)) / Math.max(MAX_OUTPUT_PRICE, rates.output)));
 }
 export function reserveBudget(balance, calls, isAdmin = false) {
   if (!Number.isSafeInteger(balance) || balance < 0 || ![1, 2].includes(calls)) throw Error('Invalid budget record.');
@@ -24,10 +34,12 @@ export function reserveBudget(balance, calls, isAdmin = false) {
 }
 export function usageCost(usage) {
   const { inputTokens, outputTokens } = usage ?? {};
+  const model = usage?.model ?? PILOT_MODEL;
+  if (!Object.hasOwn(TEXT_MODELS, model)) throw Error('The provider returned an unsupported billing model.');
   if (!Number.isSafeInteger(inputTokens) || inputTokens < 0 || inputTokens > MAX_INPUT_TOKENS ||
-      !Number.isSafeInteger(outputTokens) || outputTokens < 0 || outputTokens > MAX_OUTPUT_TOKENS) throw Error('The provider returned unexpected usage.');
+      !Number.isSafeInteger(outputTokens) || outputTokens < 0 || outputTokens > modelOutputLimit(model)) throw Error('The provider returned unexpected usage.');
   // Charge full input price even for cached tokens, to err on the conservative side.
-  return inputTokens * 2 + outputTokens * 10;
+  return Math.ceil(inputTokens * Math.max(MAX_INPUT_PRICE, TEXT_MODELS[model].input) + outputTokens * Math.max(MAX_OUTPUT_PRICE, TEXT_MODELS[model].output));
 }
 export function settleBudget(balance, reserved, usages) {
   const cost = usages.reduce((sum, usage) => sum + usageCost(usage), 0);
