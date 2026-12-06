@@ -121,6 +121,7 @@ export const ALLOWED_PATHS = new Set([
   'test/ai/model-reasoning.test.mjs',
   'test/ai/provider-keys.test.mjs',
   'test/ai/speaking-routing.test.mjs',
+  'test/designer/integration.mjs',
   'test/mock/functions.ts',
   'test/mock/ai-costs.ts',
   'test/smoke.mjs',

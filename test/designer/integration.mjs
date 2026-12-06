@@ -9,9 +9,9 @@ const {designerImage}=await import('../../functions/designer/index.js');
 const db=getFirestore(),fileId='designer-test';
 for(const uid of ['designer-owner','designer-editor','designer-viewer','designer-stranger']){await db.doc('users/'+uid).set({role:'teacher'});await db.doc('accounts/'+uid).set({});}
 await db.doc('sharedDocs/'+fileId).set({kind:'design',owner:'designer-owner',members:{'designer-editor':{role:'edit'},'designer-viewer':{role:'view'}},memberIds:['designer-editor','designer-viewer']});
-let generations=0,probes=0,lastBody;const fetchOriginal=globalThis.fetch;
+let generations=0,probes=0,lastBody;const modelProbes=[],fetchOriginal=globalThis.fetch;
 globalThis.fetch=async(url,options)=>{
- if(String(url).includes('/models/')){probes++;return {ok:true};}
+ if(String(url).startsWith('https://api.openai.com/v1/models/')){assert.equal(options.method??'GET','GET');probes++;modelProbes.push(String(url));return {ok:true};}
  generations++;const body=JSON.parse(options.body);assert.ok(body.prompt);lastBody=body;
  if(String(url).endsWith('/edits'))assert.match(body.images[0].image_url,/^data:image\/png;base64,/);
  return {ok:true,json:async()=>({data:[{b64_json:'aW1hZ2U='}]})};
@@ -21,7 +21,9 @@ try {
  for(const uid of ['designer-viewer','designer-stranger'])await assert.rejects(run(uid,{action:'connection'}));
  await assert.rejects(run('designer-owner',{action:'connection'},{proxyBy:'x'}));
  assert.equal(probes,0);
- assert.equal((await run('designer-owner',{action:'connection'})).ready,true);assert.equal(probes,1);assert.equal(generations,0);
+ // Creation and editing are independently routable and each needs a free readiness check.
+ assert.equal((await run('designer-owner',{action:'connection'})).ready,true);assert.equal(probes,2);assert.equal(generations,0);
+ assert.deepEqual(modelProbes,['https://api.openai.com/v1/models/gpt-image-2.5-sunburst','https://api.openai.com/v1/models/gpt-image-2.5-sunburst']);
  await assert.rejects(run('designer-owner',{action:'create',requestId:'empty',prompt:''}));assert.equal(generations,0);
  const data={action:'create',requestId:'original',prompt:'A blue chair'};
  const result=await run('designer-owner',data);assert.equal(result.status,'completed');
