@@ -14,33 +14,59 @@ export const MAX_REQUEST_BYTES = 120_000;
 const MAX_INPUT_PRICE = 2;
 const MAX_OUTPUT_PRICE = 10;
 export const RESERVATION_PER_CALL = MAX_INPUT_PRICE * MAX_INPUT_TOKENS + MAX_OUTPUT_PRICE * MAX_OUTPUT_TOKENS;
+// Verified peak, uncached direct API prices, 6 December 2026:
+// https://api-docs.deepseek.com/quick_start/pricing/
+// Keep this policy explicit: a new model or changed price needs review before
+// it can use the larger input allowance. Google-hosted models do not use it.
+const DIRECT_DEEPSEEK_PRICES = Object.freeze({
+  'deepseek-v4-pro': Object.freeze({ input: 1.32, output: 3.96 }),
+  'deepseek-flash': Object.freeze({ input: 0.3, output: 1.2 }),
+});
+function directDeepSeekPrices(model) {
+  const rates = TEXT_MODELS[model];
+  if (rates?.api !== 'deepseek') return null;
+  const verified = DIRECT_DEEPSEEK_PRICES[model];
+  if (!verified || rates.input !== verified.input || rates.output !== verified.output)
+    throw Error('The direct DeepSeek model prices need review.');
+  return verified;
+}
 // Recheck provider prices before this date; all generation paths fail closed afterward.
 export const PRICE_REVIEW_AFTER = Date.parse('2027-02-01T00:00:00Z');
 
 export function checkModel(model, now = Date.now()) {
   if (!Object.hasOwn(TEXT_MODELS, model) || now >= PRICE_REVIEW_AFTER || modelOutputLimit(model) < 1) throw Error('The pilot model prices need review before generation can continue.');
 }
-// Retain the existing $0.20 input and $0.24 output allocations per call.
-// Direct DeepSeek uses its verified peak input rate, including uncached input.
-// This permits a conservative byte-bound for its larger schema requests while
-// retaining the same dollar reservation and output allowance.
+// Direct DeepSeek uses verified peak rates against the same $0.44 reservation.
+// Other providers retain the existing conservative input and output floors.
 export function inputBudgetRate(model) {
   if (!Object.hasOwn(TEXT_MODELS, model)) throw Error('The AI model is not supported.');
   const rate = TEXT_MODELS[model].input;
   if (!Number.isFinite(rate) || rate <= 0) throw Error('The AI model input price needs review.');
-  return TEXT_MODELS[model].api === 'deepseek' ? rate : Math.max(MAX_INPUT_PRICE, rate);
+  return directDeepSeekPrices(model)?.input ?? Math.max(MAX_INPUT_PRICE, rate);
+}
+export function outputBudgetRate(model) {
+  if (!Object.hasOwn(TEXT_MODELS, model)) throw Error('The AI model is not supported.');
+  const rate = TEXT_MODELS[model].output;
+  if (!Number.isFinite(rate) || rate <= 0) throw Error('The AI model output price needs review.');
+  return directDeepSeekPrices(model)?.output ?? Math.max(MAX_OUTPUT_PRICE, rate);
 }
 // Higher-priced models receive smaller limits before content is sent to them.
 export function modelInputLimit(model) {
   if (!Object.hasOwn(TEXT_MODELS, model)) throw Error('The AI model is not supported.');
-  const ceiling = TEXT_MODELS[model].api === 'deepseek' ? 150000 : MAX_INPUT_TOKENS;
-  return Math.min(ceiling, Math.floor(MAX_INPUT_PRICE * MAX_INPUT_TOKENS / inputBudgetRate(model)));
+  if (directDeepSeekPrices(model)) {
+    // At most 250K conservative input bytes/tokens plus 24K output tokens:
+    // Pro $0.42504, Flash $0.10380. This includes reasoning output and leaves
+    // room for the complete original context plus one structural repair.
+    return Math.min(250000, Math.floor((RESERVATION_PER_CALL - MAX_OUTPUT_TOKENS * outputBudgetRate(model)) / inputBudgetRate(model)));
+  }
+  return Math.min(MAX_INPUT_TOKENS, Math.floor(MAX_INPUT_PRICE * MAX_INPUT_TOKENS / inputBudgetRate(model)));
 }
 // A dearer model gets fewer output tokens, never a larger per-call reservation.
 export function modelOutputLimit(model) {
   if (!Object.hasOwn(TEXT_MODELS, model)) throw Error('The AI model is not supported.');
   const rates = TEXT_MODELS[model];
-  return Math.min(MAX_OUTPUT_TOKENS, rates.maxOutputTokens, Math.floor((RESERVATION_PER_CALL - modelInputLimit(model) * inputBudgetRate(model)) / Math.max(MAX_OUTPUT_PRICE, rates.output)));
+  if (!Number.isSafeInteger(rates.maxOutputTokens) || rates.maxOutputTokens < 1) throw Error('The AI model output limit needs review.');
+  return Math.min(MAX_OUTPUT_TOKENS, rates.maxOutputTokens, Math.floor((RESERVATION_PER_CALL - modelInputLimit(model) * inputBudgetRate(model)) / outputBudgetRate(model)));
 }
 export function reserveBudget(balance, calls, isAdmin = false) {
   if (!Number.isSafeInteger(balance) || balance < 0 || ![1, 2].includes(calls)) throw Error('Invalid budget record.');
@@ -55,7 +81,7 @@ export function usageCost(usage) {
   if (!Number.isSafeInteger(inputTokens) || inputTokens < 0 || inputTokens > modelInputLimit(model) ||
       !Number.isSafeInteger(outputTokens) || outputTokens < 0 || outputTokens > modelOutputLimit(model)) throw Error('The provider returned unexpected usage.');
   // Charge full input price even for cached tokens, to err on the conservative side.
-  return Math.ceil(inputTokens * inputBudgetRate(model) + outputTokens * Math.max(MAX_OUTPUT_PRICE, TEXT_MODELS[model].output));
+  return Math.ceil(inputTokens * inputBudgetRate(model) + outputTokens * outputBudgetRate(model));
 }
 export function settleBudget(balance, reserved, usages) {
   const cost = usages.reduce((sum, usage) => sum + usageCost(usage), 0);

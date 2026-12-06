@@ -166,8 +166,62 @@ test('a full standalone request reaches direct DeepSeek within its unchanged all
   } };
   await assert.rejects(generate(request), error => error.reason === 'rate_limit');
   assert.equal(calls, 1);
-  await assert.rejects(generate({ ...request, input: { ...request.input, sourceTasks: [{ input: 'x'.repeat(100000) }] } }), error => error.reason === 'input_limit');
+  await assert.rejects(generate({ ...request, input: { ...request.input, sourceTasks: [{ input: 'x'.repeat(250000) }] } }), error => error.reason === 'input_limit');
   assert.equal(calls, 1, 'oversized input must still fail before a provider call');
+});
+
+test('existing lesson context and a complete candidate survive structural and editorial repairs within the direct reservation', async t => {
+  const { fileTaskCreationContract } = await import('../../functions/ai/file-task-tools.js');
+  const { generate } = await import('../../functions/ai/provider.js');
+  const { modelInputLimit, usageCost, RESERVATION_PER_CALL } = await import('../../functions/ai/budget.js');
+  const { subTasks, ...part } = body;
+  const full = { ...generated, tasks: [{ ...activity, format: 'reading', minutes: 60, input: '', questions: [],
+    blocks: [{ kind: 'reading', title: 'Urban wildlife', text: 'A city habitat needs evidence and careful interpretation. '.repeat(200), items: [] }],
+    subTasks: Array.from({ length: 7 }, (_, i) => ({ ...part, input: '', instructions: `Part ${i + 1}: read and explain the evidence.`, inlineElements: [],
+      questions: i === 3 ? Array.from({ length: 12 }, (_, j) => ({ ...body.questions[0], prompt: `Claim ${j + 1}: the recorded city trial confirms this prediction.`, options: ['True', 'False', 'Not Given'], answer: 'True' })) : [body.questions[0]] })),
+    teacherNotes: 'Compare the precise claim with the supplied passage; explain the supporting or conflicting evidence. '.repeat(120).slice(0, 12000) }] };
+  const prior = { id: 'existing-task', ...fileTaskDraftResult('next', full, [], null), order: 0 };
+  const input = { lessonTitle: 'Existing IELTS lesson', sourceTasks: [prior], selectedTask: null,
+    teacherDirection: 'Create a complete sixty-minute IELTS reading task with lead-in, guided practice, twelve judgements and discussion. '.repeat(23).slice(0, 2500),
+    mode: 'next', minutes: null, isFirstActivity: false, editableFields: [], missingAnswers: [] };
+  assert.ok(Buffer.byteLength(JSON.stringify(input)) <= 48000, 'the original input fits the standalone context guard');
+  for (const model of ['deepseek-v4-pro', 'deepseek-flash']) {
+    const calls = [], usages = []; let reserves = 0, reviews = 0;
+    const args = { ...fileTaskCreationContract(), name: 'activities', input, timeoutMs: 600000,
+      routingDb: { doc: () => ({ get: async () => ({ exists: true, data: () => ({ routes: { activities: model, review: model, editorial_repair: model } }) }) }) },
+      deepseekSecretProvider: async () => 'synthetic-test-only',
+      fetchImpl: async (url, init) => {
+        assert.equal(url, 'https://api.deepseek.com/responses');
+        const request = JSON.parse(init.body), data = JSON.parse(request.input), name = request.text.format.name;
+        const bytes = Buffer.byteLength(init.body) + 1000;
+        calls.push({ name, bytes });
+        assert.ok(bytes <= modelInputLimit(model));
+        assert.equal(request.max_output_tokens, name === 'review' ? 8000 : 24000);
+        assert.equal(data.teacherDirection, input.teacherDirection);
+        if (name !== 'review') assert.deepEqual(data.sourceTasks, input.sourceTasks, 'all existing material, keys and notes remain intact');
+        if (data.repair) {
+          assert.deepEqual(data.repair.output.tasks, full.tasks, 'the complete candidate is not truncated or reduced');
+          assert.ok(bytes > 150000, 'this reproduces the old post-generation byte-limit failure');
+        }
+        const value = name === 'review' ? (++reviews === 1 ? { complete: false, issues: ['Clarify the final discussion instructions.'] } : { complete: true, issues: [] })
+          : calls.length === 1 ? { ...full, extraUnsupportedField: true } : full;
+        const outputTokens = name === 'review' ? 1000 : 18000;
+        return { ok: true, json: async () => ({ status: 'completed', output: [{ type: 'message', content: [{ type: 'output_text', text: JSON.stringify(value) }] }],
+          usage: { input_tokens: 40000, output_tokens: outputTokens, total_tokens: 40000 + outputTokens } }) };
+      },
+    };
+    const deadline = Date.now() + 900000;
+    const tracked = request => generateFileTaskWithinDeadline({ generate, args: request, deadline, usages });
+    const reserve = async () => { reserves++; };
+    const checked = await checkFileTaskStructure({ generate: tracked, args, mode: 'next', scope: [prior], minutes: null, reserve, deadline });
+    const final = await checkFileTaskCompletion({ value: checked.value, args, generate: tracked, reserve, scope: [prior], minutes: null, deadline });
+    assert.deepEqual(final, full);
+    assert.deepEqual(calls.map(call => call.name), ['activities', 'activities', 'review', 'editorial_repair', 'review']);
+    assert.equal(reserves, 4); assert.equal(usages.length, 5);
+    assert.ok(calls[0].bytes <= 150000, 'the original generation fitted the old input policy');
+    assert.ok(usages.reduce((sum, usage) => sum + usageCost(usage), 0) <= (reserves + 1) * RESERVATION_PER_CALL);
+    t.diagnostic(`${model}: initial ${calls[0].bytes} bytes; structural repair ${calls[1].bytes}; editorial repair ${calls[3].bytes}`);
+  }
 });
 
 

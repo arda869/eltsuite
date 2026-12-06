@@ -54,7 +54,7 @@ test('direct DeepSeek preserves refusal, truncation, validation and safe error b
 
 test('oversized direct requests never read a key or call a token-count endpoint', async () => {
   let calls = 0;
-  await assert.rejects(generateDeepSeek({ ...options, request: { ...request, input: 'x'.repeat(150000) }, secretProvider: async () => { calls++; }, fetchImpl: async () => { calls++; } }), fails('input_limit'));
+  await assert.rejects(generateDeepSeek({ ...options, request: { ...request, input: 'x'.repeat(250000) }, secretProvider: async () => { calls++; }, fetchImpl: async () => { calls++; } }), fails('input_limit'));
   assert.equal(calls, 0);
 });
 
@@ -102,6 +102,10 @@ test('direct byte limits include multibyte text and reject exactly one byte beyo
     assert.equal(Buffer.byteLength(JSON.stringify(deepSeekRequestBody(exact))) + 1000, modelInputLimit(model));
     assert.throws(() => deepSeekRequestBody({ ...exact, input: exact.input + 'x' }), fails('input_limit'));
     assert.deepEqual(deepSeekUsage({ ...complete, model: 'untrusted-alias' }, model), { model, inputTokens: 100, outputTokens: 60 });
+    const atLimit = { usage: { input_tokens: 250000, output_tokens: 24000, total_tokens: 274000 } };
+    assert.deepEqual(deepSeekUsage(atLimit, model), { model, inputTokens: 250000, outputTokens: 24000 });
+    assert.throws(() => deepSeekUsage({ usage: { ...atLimit.usage, input_tokens: 250001, total_tokens: 274001 } }, model), fails('usage'));
+    assert.throws(() => deepSeekUsage({ usage: { ...atLimit.usage, output_tokens: 24001, total_tokens: 274001 } }, model), fails('usage'));
   }
   assert.throws(() => deepSeekUsage(complete, 'unknown-provider-model'), fails('usage'));
 });

@@ -40,16 +40,51 @@ test('long activity output is fully reserved and unused allowance is returned',(
 
 test('every model maximum fits the existing reservation, including large direct DeepSeek schemas', async () => {
   const { TEXT_MODELS } = await import('../../functions/ai/models.js');
-  const { modelInputLimit, modelOutputLimit, usageCost, inputBudgetRate } = await import('../../functions/ai/budget.js');
+  const { modelInputLimit, modelOutputLimit, usageCost, inputBudgetRate, outputBudgetRate } = await import('../../functions/ai/budget.js');
   for (const model of Object.keys(TEXT_MODELS)) {
     const inputTokens = modelInputLimit(model), outputTokens = modelOutputLimit(model);
     assert.ok(usageCost({ model, inputTokens, outputTokens }) <= RESERVATION_PER_CALL, model);
     if (TEXT_MODELS[model].api === 'deepseek') {
-      assert.equal(inputTokens, 150000);
+      assert.equal(inputTokens, 250000);
       assert.equal(outputTokens, 24000);
-      assert.ok(inputTokens * inputBudgetRate(model) <= 200000);
       assert.equal(inputBudgetRate(model), TEXT_MODELS[model].input);
+      assert.equal(outputBudgetRate(model), TEXT_MODELS[model].output);
+      assert.equal(usageCost({ model, inputTokens, outputTokens }), model === 'deepseek-v4-pro' ? 425040 : 103800);
+    } else {
+      const expectedInput = Math.min(100000, Math.floor(200000 / Math.max(2, TEXT_MODELS[model].input)));
+      const expectedOutput = Math.min(24000, TEXT_MODELS[model].maxOutputTokens, Math.floor((440000 - expectedInput * Math.max(2, TEXT_MODELS[model].input)) / Math.max(10, TEXT_MODELS[model].output)));
+      assert.equal(inputTokens, expectedInput, model + ' input policy unchanged');
+      assert.equal(outputTokens, expectedOutput, model + ' output policy unchanged');
+      assert.equal(usageCost({ model, inputTokens, outputTokens }), Math.ceil(inputTokens * Math.max(2, TEXT_MODELS[model].input) + outputTokens * Math.max(10, TEXT_MODELS[model].output)));
     }
+  }
+});
+
+test('the larger direct allowance requires the reviewed model identity and both exact peak prices', async () => {
+  const { TEXT_MODELS } = await import('../../functions/ai/models.js');
+  const { modelInputLimit, modelOutputLimit, outputBudgetRate } = await import('../../functions/ai/budget.js');
+  const model = TEXT_MODELS['deepseek-v4-pro'], original = { ...model };
+  try {
+    for (const field of ['input', 'output']) for (const invalid of [0, -1, NaN, Infinity, undefined, original[field] + 0.01, original[field] / 2]) {
+      Object.assign(model, original, { [field]: invalid });
+      assert.throws(() => modelInputLimit('deepseek-v4-pro'), /prices?/);
+      assert.throws(() => modelOutputLimit('deepseek-v4-pro'), /prices?/);
+      assert.throws(() => checkModel('deepseek-v4-pro', PRICE_REVIEW_AFTER - 1), /prices?/);
+    }
+    Object.assign(model, original, { api: 'google-cloud' });
+    assert.equal(modelInputLimit('deepseek-v4-pro'), 100000, 'wrong API cannot inherit the direct allowance');
+    assert.equal(outputBudgetRate('deepseek-v4-pro'), 10);
+    TEXT_MODELS['unreviewed-direct-deepseek'] = { ...original };
+    assert.throws(() => modelInputLimit('unreviewed-direct-deepseek'), /prices?/);
+    assert.throws(() => modelOutputLimit('unreviewed-direct-deepseek'), /prices?/);
+    for (const invalid of [0, -1, NaN, Infinity, undefined, 1.5]) {
+      Object.assign(model, original, { maxOutputTokens: invalid });
+      assert.throws(() => modelOutputLimit('deepseek-v4-pro'), /output limit/);
+      assert.throws(() => checkModel('deepseek-v4-pro', PRICE_REVIEW_AFTER - 1), /output limit/);
+    }
+  } finally {
+    Object.assign(model, original);
+    delete TEXT_MODELS['unreviewed-direct-deepseek'];
   }
 });
 
