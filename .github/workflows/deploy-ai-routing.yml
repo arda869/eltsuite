@@ -46,7 +46,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: node scripts/reuse-ai-routing-browser-check.mjs
       - name: Install the test browser
-        if: steps.browser-verification.outputs.reuse != 'true'
         run: npx playwright install --with-deps chromium
       - name: Admin, teacher and learner smoke and accessibility checks
         if: steps.browser-verification.outputs.reuse != 'true'
