@@ -1,0 +1,68 @@
+# Maintaining AI material guidance
+
+## Production boundary
+
+Private research supports editorial decisions; it is not a production retrieval corpus. Keep research records and their provenance outside this repository, deployed files and provider requests. The application uses only reviewed, source-free principles written directly into static runtime modules. This is prompt guidance, not model training or fine-tuning.
+
+Never copy a research authoring prompt, source dossier or retrieval instruction into production. In particular, a research workflow that asks for source IDs or evidence citations must not become an application prompt. Do not copy source titles, author names, publishers, editions, ISBNs, source IDs, URLs, file paths, page locators, excerpts or distinctive exercises into runtime guidance, schemas, examples, attachments or request metadata. Telling a model to hide provenance after receiving it does not satisfy this boundary.
+
+This document is for maintainers. Do not append repository documentation to provider instructions. Runtime guidance is imported explicitly from code; there is no live Knowledge Hub retrieval.
+
+## Runtime responsibilities
+
+`functions/ai/material-guidance.js` contains the current source-free quality principles and selects guidance by job. Existing pedagogy, task schemas, supported native components and action-specific constraints remain authoritative within their scope.
+
+| Request | Guidance scope |
+| --- | --- |
+| Outline and task ideas | Apply quality principles to a concise proposal. Do not generate full materials prematurely. |
+| Plan and activities | Apply the complete material-quality guidance within the approved sequence, audience, aim and output contract. |
+| Review, editorial repair and lesson revision | Inspect actual learner material and repair identified defects while preserving correct content and approved constraints. |
+| Task text edit | Apply relevant quality checks only to the requested, permitted text changes. Preserve structure, media and unrelated material. |
+| Resource adaptation | Preserve the activity's required mechanics and teacher request while applying relevant quality checks. |
+| Answer keys | Use the narrow answer-validity and evidence checks; do not redesign the lesson. |
+| Teaching Coach | Use concise, conversational, evidence-focused checks without producing an unsolicited full lesson or assessing the teacher globally. |
+| Teacher training | Use the trainer-specific subset. Do not treat teaching expertise as English proficiency. |
+| Dialogue creation | Use concise checks for responsive turns, appropriate register, natural follow-ups and a listening purpose within the dialogue request. Do not add full lesson stages. |
+| Contextual definitions | Match the intended sense, learner level and surrounding sentence. Keep the definition, example and optional model consistent; do not add a lesson or unsupported claims. |
+| Classroom games | Preserve the selected game rules, item format and answer contract. Check useful target practice, plausible distractors, clear answers and shortcuts that would allow winning without the intended language. |
+| Lyrics | Preserve the requested song format and constraints. Use meaningful, original chunks and natural language rather than an unrelated word list; do not add lesson-generation requirements. |
+| Speaking feedback | Match the teacher's focus and the evidence available. Transcript-based feedback cannot judge unheard pronunciation, accent, pace or audio quality. |
+| Realtime speaking partner | Respond to the learner's actual contribution with relevant follow-ups, clarification or repair. Preserve the existing role, time, turn and correction contract. |
+| Faithful import or rebuild | Preserve the dedicated import contract. Do not add the material-generation guidance to a task whose purpose is faithful reconstruction. |
+
+The provider rejects reserved internal research containers before request capture, token counting or provider transmission. `functions/ai/guidance-boundary.js` is a fail-closed structural check, not a universal text redactor or a detector of every possible source title. The primary protection is that production never loads private research records. Do not bypass the boundary by embedding those records in ordinary text fields.
+
+Teacher-provided lesson content and legitimate public factual sources remain separate. Preserve required public-source attribution and existing lesson references. Do not indiscriminately remove every title, URL, citation or source ID from a teacher's material.
+
+The coverage record in [AI guidance coverage](ai-guidance-coverage.md) separates integrated principles, narrow-feature work and deliberately excluded material. It is not a claim that every useful finding has been incorporated.
+
+## Adding a new finding
+
+1. Read the current private evidence and identify its scope, limitations and whether it is observation, interpretation or an editorial proposal. Keep that audit in the private research workspace.
+2. Write an original, general teaching principle without provenance or distinctive example content. Include when it applies and avoid turning a useful option into a compulsory method.
+3. Add it to the appropriate static runtime guidance subset. Keep narrower action instructions, teacher choices, native schemas and available capabilities intact.
+4. Review every new string and fixture for source identities, locators, excerpts and research retrieval instructions. Do not place private source names in test fixtures; use synthetic sentinel data for boundary tests.
+5. Run the affected request-level tests, including `node --test test/ai/*.test.mjs`. Verify that permitted public attribution survives and prohibited private metadata stops before transmission.
+6. Review representative generated materials against the cases below when conducting an authorised model evaluation. Record model/version, brief, concrete defects and teacher corrections without claiming broader effectiveness.
+7. Update the guidance version and these maintainer notes when behaviour changes. Keep private provenance outside code, release notes and production telemetry.
+
+## Behavioural evaluation cases
+
+| Case | What to inspect |
+| --- | --- |
+| Pairwork with a chart | The listener needs the information and uses it to decide, compare, reconstruct or respond. Filling cells alone is not sufficient evidence of communication. |
+| Target-language activity | Try the shortest natural reply, pointing, copying and reading the model unchanged. Check both questioner and responder demands; do not claim spontaneous production when the form is supplied. |
+| Grammar in context | Meaning, time relationships, roles, register and valid alternatives support the target. A command to use a tense cannot repair a context that makes it unnecessary. |
+| Vocabulary retrieval | Distinguish recognition from recall. Useful phrases and collocations receive another purposeful use when durable learning is the aim. |
+| Reading or listening | Answers depend on the actual input. Text difficulty and task demands are assessed separately; outside knowledge or matching identical words must not accidentally replace the intended skill. |
+| Dialogue | Turns respond to each other with meaningful follow-ups, clarification or repair. Avoid disconnected speeches and artificial errors. |
+| Private-role visual task | Each role sees only its own information, including in accessible text. Shared anchors agree, essential facts exist and the listener has an observable response. |
+| Feedback | Corrections match the teacher's chosen focus and task purpose. Normal informal language is not automatically treated as wrong. |
+| Media-dependent task | Required assets are present and usable, or an honest executable alternative is supplied. A script does not prove a recording's accent, pace or sound quality. |
+| Completion and keys | Solve fixed answers independently; check alternatives, role balance, contradictions, rules, output space and final rendered legibility. |
+| Contextual definition and model | The definition fits the sense in the supplied sentence. Examples and models demonstrate that same sense at the requested level without circular wording or invented facts. |
+| Classroom quiz | The correct answer is defensible and distractors are plausible. Option length, repeated wording, answer order or game mechanics must not let learners bypass the intended knowledge or language. |
+| Lyrics | Useful chunks carry a coherent meaning and fit the requested context. Repetition supports purposeful recall; it does not turn the output into a disconnected word list. |
+| Speaking feedback from text | Ground observations in the transcript. Do not infer mispronunciation, accent, delivery speed or sound quality from text alone. |
+
+Deterministic tests establish software behaviour and guidance delivery, not pedagogical quality. Simulations can expose functional defects but cannot establish enjoyment, classroom timing, learning gains or user approval. Turn counts are participation estimates, not duration or quality scores. Keep the existing editorial repair gate and teacher review; this update adds no new paid evaluation call.
