@@ -12,7 +12,7 @@ import { generate } from '../ai/provider.js';
 import { liveMediaModelFor } from '../ai/live-routing.js';
 import { resolveProviderKey } from '../ai/provider-secrets.js';
 const valid = x => typeof x === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(x);
-const options={region:'us-central1',maxInstances:5,concurrency:20,timeoutSeconds:240,memory:'512MiB'};
+const options={region:'us-central1',secrets:[],maxInstances:5,concurrency:20,timeoutSeconds:240,memory:'512MiB'};
 async function context(req) {
   if (!req.auth || req.auth.token.proxyBy) throw new HttpsError('unauthenticated','Sign in with your own account.');
   const d=req.data ?? {}, uid=req.auth.uid;
@@ -129,7 +129,7 @@ export const speakingTask = onCall(options,async req=>{
   throw new HttpsError('invalid-argument','Unknown speaking action.');
 });
 // Enforce the deadline independently of a phone tab, including backgrounded/offline clients.
-export const closeSpeakingAtDeadline = onDocumentCreated({document:'speakingCalls/{id}',region:'us-central1',maxInstances:5,concurrency:80,timeoutSeconds:360,memory:'256MiB',retry:true},async event=>{
+export const closeSpeakingAtDeadline = onDocumentCreated({document:'speakingCalls/{id}',region:'us-central1',secrets:[],maxInstances:5,concurrency:80,timeoutSeconds:360,memory:'256MiB',retry:true},async event=>{
   const data=event.data?.data();if(!data)return;
   if(data.costAttemptId)try{await monitorSpeakingCosts({db:getFirestore(),ref:event.data.ref,data,key:undefined,hangup});}catch{console.error('speaking_cost_monitor_incomplete');}
   // Metering failures must never disarm the independent call deadline.

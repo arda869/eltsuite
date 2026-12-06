@@ -130,6 +130,7 @@ async function reserve(uid, d, auth) {
 // One credentialed server boundary. No provider keys or arbitrary download URLs from clients.
 export const videoStudio = onCall(
   {
+    secrets: [],
     region: "us-central1",
     maxInstances: 3,
     concurrency: 1,
@@ -384,6 +385,7 @@ export const videoStudio = onCall(
 // Persist finished outputs even when the teacher closes the editor.
 export const refreshVideoJobs = onSchedule(
   {
+    secrets: [],
     schedule: "every 5 minutes",
     region: "us-central1",
     maxInstances: 1,

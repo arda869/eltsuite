@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: firebase-production
@@ -31,15 +32,24 @@ jobs:
         run: node scripts/verify-ai-routing-release.mjs baseline
       - name: Install existing locked dependencies
         run: npm ci && npm --prefix functions ci --no-audit --no-fund
+      - name: Verify explicit provider key binding removal in SDK manifests
+        run: node scripts/verify-ai-routing-release.mjs manifests
       - name: Text, images, audio, songs, realtime and routing regression checks
         run: node --test functions/ai/*.test.mjs functions/linguistics/deployment.test.mjs test/ai/*.test.mjs test/speech/*.test.mjs test/video*.test.mjs
       - name: Build and type check the release
         env:
           VITE_ELT_AI_PILOT: 'true'
         run: npm run build
+      - name: Verify whether the unchanged browser checks can be reused
+        id: browser-verification
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/reuse-ai-routing-browser-check.mjs
       - name: Install the test browser
+        if: steps.browser-verification.outputs.reuse != 'true'
         run: npx playwright install --with-deps chromium
       - name: Admin, teacher and learner smoke and accessibility checks
+        if: steps.browser-verification.outputs.reuse != 'true'
         timeout-minutes: 20
         run: npm run a11y
       - name: Verify Hosting route and cache headers

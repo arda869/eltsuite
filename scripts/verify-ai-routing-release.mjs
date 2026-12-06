@@ -67,6 +67,7 @@ export const ALLOWED_PATHS = new Set([
   'functions/video/check-connection.mjs',
   'functions/video/index.js',
   'scripts/setup-ai-routing-lab.mjs',
+  'scripts/reuse-ai-routing-browser-check.mjs',
   'scripts/verify-ai-routing-release.mjs',
   'src/editor/MediaBrief.tsx',
   'src/lib/speech.ts',
@@ -209,6 +210,24 @@ export function verifyCredentialBindings() {
     return /defineSecret\(\s*['"](?:OPENAI_API_KEY|GEMINI_API_KEY|RUNWAYML_API_SECRET)['"]\s*\)/.test(source);
   });
   if (bound.length) throw new Error(`Managed API keys must be read at request time so deletion cannot break function startup. Remove old secret bindings from: ${bound.join(', ')}`);
+}
+
+export async function verifyEndpointManifests() {
+  // Run after npm ci. Inspect the SDK's actual deployment description; omission
+  // differs from [] because Firebase PATCH leaves omitted settings unchanged.
+  const endpoints = await import('../functions/index.js');
+  const required = [...new Set([...providerSecretConsumers()].filter(([secret]) => LEGACY_PROVIDER_SECRETS.has(secret)).flatMap(([, names]) => names))].sort();
+  const managed = new Set(providerSecretConsumers().keys());
+  const incomplete = [];
+  for (const name of FUNCTION_NAMES) {
+    const endpoint = endpoints[name]?.__endpoint;
+    if (!endpoint) throw new Error(`${name}: Firebase endpoint manifest is unavailable.`);
+    const secrets = endpoint.secretEnvironmentVariables;
+    if (required.includes(name) && (!Object.hasOwn(endpoint, 'secretEnvironmentVariables') || !Array.isArray(secrets) || secrets.length !== 0)) incomplete.push(name);
+    if ((secrets ?? []).some(secret => managed.has(secret.key) || managed.has(secret.secret))) throw new Error(`${name}: its Firebase manifest still binds a managed provider key.`);
+  }
+  if (incomplete.length) throw new Error(`Firebase will preserve omitted secret bindings. These endpoint manifests must contain an explicit empty secretEnvironmentVariables array via secrets: []: ${incomplete.join(', ')}`);
+  console.log(`Verified explicit empty secret-binding manifests for ${required.length} existing provider endpoints and no managed key bindings across all ${FUNCTION_NAMES.length} deployment targets.`);
 }
 
 export function verifyScope({ workingTree = false } = {}) {
@@ -501,6 +520,7 @@ if (process.argv[1] && relative(ROOT, resolve(process.argv[1])) === 'scripts/ver
   else if (mode === 'source') verifyScope({ workingTree: true });
   else if (mode === 'baseline') await verifyBaseline();
   else if (mode === 'targets') console.log(verifyTargets());
+  else if (mode === 'manifests') await verifyEndpointManifests();
   else if (mode === 'published') await verifyPublished();
   else if (mode === 'unauthenticated') await verifyUnauthenticated();
   else if (mode === 'environment') await prepareReleaseEnvironment();
@@ -508,5 +528,5 @@ if (process.argv[1] && relative(ROOT, resolve(process.argv[1])) === 'scripts/ver
   else if (mode === 'cloud') await verifyCloudAccess();
   else if (mode === 'cloud-deployed') await verifyCloudAccess({ allowNewFunctions: false });
   else if (mode === 'cloud-before-key-setup') await verifyCloudAccess({ requireKeyManagement: false });
-  else throw new Error('Choose source, scope, baseline, targets, published, unauthenticated, environment, environment-deployed, cloud-before-key-setup, cloud, or cloud-deployed.');
+  else throw new Error('Choose source, scope, baseline, targets, manifests, published, unauthenticated, environment, environment-deployed, cloud-before-key-setup, cloud, or cloud-deployed.');
 }

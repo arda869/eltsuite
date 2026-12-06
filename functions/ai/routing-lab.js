@@ -401,5 +401,5 @@ export async function routingLab(db, auth, data = {}, deps = {}) {
   throw new HttpsError('invalid-argument', 'Choose an AI routing lab action.');
 }
 
-export const adminAiRoutingLab = onCall({ region: 'us-central1', maxInstances: 2, concurrency: 2, memory: '512MiB', timeoutSeconds: 150 }, req =>
+export const adminAiRoutingLab = onCall({ region: 'us-central1', secrets: [], maxInstances: 2, concurrency: 2, memory: '512MiB', timeoutSeconds: 150 }, req =>
   routingLab(getFirestore(), req.auth, req.data));

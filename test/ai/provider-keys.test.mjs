@@ -21,6 +21,33 @@ function keyState() {
   return { set(value) { current = value; }, read: async provider => { assert.equal(provider, 'openai'); return current; } };
 }
 
+test('OpenAI consumers explicitly clear secret bindings in the Firebase SDK deployment manifest', async () => {
+  // Omitting secrets preserves deployed bindings. The manifest must carry []
+  // so replacement and deletion remain safe when a function starts cold.
+  const modules = {
+    '../../functions/ai/assistant.js': ['lessonAssistant'],
+    '../../functions/ai/brief-image.js': ['briefImage'],
+    '../../functions/ai/media-worker.js': ['prepareLessonMedia'],
+    '../../functions/definitions/index.js': ['teachingDefinition'],
+    '../../functions/designer/index.js': ['designerImage'],
+    '../../functions/games/index.js': ['classroomGameDraft'],
+    '../../functions/help/index.js': ['helpAssistant'],
+    '../../functions/learning/reports.js': ['buildLearningReport'],
+    '../../functions/linguistics/index.js': ['appliedLinguisticsAnalysis'],
+    '../../functions/songs/index.js': ['recordingLyrics'],
+    '../../functions/speaking/index.js': ['speakingTask', 'closeSpeakingAtDeadline'],
+    '../../functions/speech/dialogue.js': ['recordingDialogue'],
+    '../../functions/speech/index.js': ['recordingSpeech', 'recordingTranscript', 'recordingVoiceOptions'],
+  };
+  for (const [path, names] of Object.entries(modules)) {
+    const exports = await import(path);
+    for (const name of names) {
+      assert.ok(Object.hasOwn(exports[name].__endpoint, 'secretEnvironmentVariables'), `${name} must explicitly clear deployed bindings`);
+      assert.deepEqual(exports[name].__endpoint.secretEnvironmentVariables, [], name);
+    }
+  }
+});
+
 test('production secret resolution reads each latest version and never falls back to a supplied key after deletion', async t => {
   let stored = 'synthetic-first-key', reads = 0;
   t.mock.method(globalThis, 'fetch', async (url, options) => {

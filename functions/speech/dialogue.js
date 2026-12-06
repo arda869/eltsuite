@@ -2,7 +2,7 @@ import {HttpsError } from 'firebase-functions/v2/https';
 import {onCall} from '../costs/callable.js';
 import { authorizeTeacher, reserveSpeech } from './access.js';
 import { generate } from '../ai/provider.js';
-export const recordingDialogue=onCall({region:'us-central1',maxInstances:3,concurrency:4,timeoutSeconds:240},async req=>{
+export const recordingDialogue=onCall({region:'us-central1',secrets:[],maxInstances:3,concurrency:4,timeoutSeconds:240},async req=>{
   const uid=await authorizeTeacher(req),d=req.data??{};
   if(typeof d.situation!=='string'||!d.situation.trim()||d.situation.length>2000||typeof d.focus!=='string'||d.focus.length>1000||!['A1','A2','B1','B2','C1','C2'].includes(d.level)||![6,12,20].includes(d.turns)||!Array.isArray(d.speakers)||d.speakers.length<1||d.speakers.length>8||d.speakers.some(s=>typeof s.id!=='string'||!/^[\w-]{1,100}$/.test(s.id)||typeof s.name!=='string'||s.name.length>40||!s.name.trim()))throw new HttpsError('invalid-argument','Describe the situation, choose a level and name the speakers.');
   // Who the dialogue is for: a class (and lesson) the teacher picked, or an audience.

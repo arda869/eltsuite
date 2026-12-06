@@ -70,7 +70,7 @@ async function variant(db,uid,auth,d) {
  }catch{await Promise.all([job.update({status:'failed'}),lock.update({status:'failed'})]);throw new HttpsError('unavailable','That view of the character couldn’t be made. Nothing in your file has changed.');}
 }
 
-export const designerImage=onCall({region:'us-central1',timeoutSeconds:300,maxInstances:2,concurrency:4},async req=>{
+export const designerImage=onCall({region:'us-central1',secrets:[],timeoutSeconds:300,maxInstances:2,concurrency:4},async req=>{
  const uid=await authorizeTeacher(req),db=getFirestore(),d=req.data??{};
  if(!validId(d.fileId))throw new HttpsError('invalid-argument','Choose a Designer file.');
  const file=await db.doc(`sharedDocs/${d.fileId}`).get(),f=file.data();

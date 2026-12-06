@@ -34,7 +34,7 @@ export async function savePrepared(db,classId,mediaId,bytes,meta){
   await batch.commit();
  }
 }
-export const prepareLessonMedia=onDocumentWritten({document:'aiPrivate/{uid}/jobs/{jobId}/media/{assetId}',region:'us-central1',timeoutSeconds:540,memory:'512MiB',maxInstances:3,concurrency:1,retry:false},event=>withCosts({uid:event.params.uid,classId:event.data?.after.get('classId')},async()=>{
+export const prepareLessonMedia=onDocumentWritten({document:'aiPrivate/{uid}/jobs/{jobId}/media/{assetId}',region:'us-central1',secrets:[],timeoutSeconds:540,memory:'512MiB',maxInstances:3,concurrency:1,retry:false},event=>withCosts({uid:event.params.uid,classId:event.data?.after.get('classId')},async()=>{
  if(event.data?.after.get('status')!=='queued')return;
  const db=getFirestore(),ref=event.data.after.ref,{uid,jobId,assetId}=event.params;
  let asset;

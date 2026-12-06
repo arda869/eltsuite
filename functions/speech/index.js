@@ -6,13 +6,13 @@ import { authorizeTeacher, reserveSpeech } from './access.js';
 import { getVoiceConfiguration } from './voices.js';
 import { liveMediaModelFor } from '../ai/live-routing.js';
 export { recordingTranscript } from './transcribe.js';
-export const recordingVoiceOptions = onCall({ region: 'us-central1', maxInstances: 3, concurrency: 4, timeoutSeconds: 30, memory: '256MiB' }, async req => {
+export const recordingVoiceOptions = onCall({ region: 'us-central1', secrets: [], maxInstances: 3, concurrency: 4, timeoutSeconds: 30, memory: '256MiB' }, async req => {
   await authorizeTeacher(req);
   try {
     return await getVoiceConfiguration();
   } catch (e) { throw new HttpsError('unavailable', e.message); }
 });
-export const recordingSpeech = onCall({ region: 'us-central1', maxInstances: 3, concurrency: 4, timeoutSeconds: 100, memory: '256MiB' }, async req => {
+export const recordingSpeech = onCall({ region: 'us-central1', secrets: [], maxInstances: 3, concurrency: 4, timeoutSeconds: 100, memory: '256MiB' }, async req => {
   const uid = await authorizeTeacher(req);
   let request;
   try { request = validateSpeech(req.data); } catch (e) { throw new HttpsError('invalid-argument', e.message); }

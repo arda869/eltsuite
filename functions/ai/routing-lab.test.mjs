@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { routingLab as actualRoutingLab, checkCredential, destroySecret } from './routing-lab.js';
+import { routingLab as actualRoutingLab, adminAiRoutingLab, checkCredential, destroySecret } from './routing-lab.js';
 import { AI_ACTIONS, TEXT_MODELS, MEDIA_MODELS } from './models.js';
 import { LIVE_ROUTING_DOCUMENT } from './live-routing.js';
 import { GenerationError } from './errors.js';
@@ -10,6 +10,10 @@ import { validateReleases, validateTestingAccess } from './feature-release.js';
 import { PROVIDER_SECRETS, providerSecretMetadata, readProviderSecret, resolveProviderKey } from './provider-secrets.js';
 
 const legacyProviders = ['openai', 'googleAIStudio', 'runway'];
+test('admin deployment explicitly clears legacy secret bindings', () => {
+  assert.equal(Object.hasOwn(adminAiRoutingLab.__endpoint, 'secretEnvironmentVariables'), true);
+  assert.deepEqual(adminAiRoutingLab.__endpoint.secretEnvironmentVariables, []);
+});
 function routingLab(db, auth, data, deps = {}) {
   return actualRoutingLab(db, auth, data, {
     providerSecretMetadata: async provider => {

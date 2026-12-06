@@ -45,4 +45,4 @@ export async function draftDefinition(req,{db=getFirestore(),apiKey,generateImpl
   return await prepareDefinitionPicture({db,job,policy,apiKey,result,generateImage});
  }catch(e){await job.update({status:'failed'}).catch(()=>{});throw new HttpsError('unavailable','We couldn’t draft this definition. Your fields are kept. Check the context and try again, or contact support.');}
 }
-export const teachingDefinition=onCall({region:'us-central1',maxInstances:2,concurrency:4,timeoutSeconds:540},req=>draftDefinition(req,{apiKey:undefined}));
+export const teachingDefinition=onCall({region:'us-central1',secrets:[],maxInstances:2,concurrency:4,timeoutSeconds:540},req=>draftDefinition(req,{apiKey:undefined}));

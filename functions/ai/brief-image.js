@@ -31,7 +31,7 @@ export function imagePrompt(b) {
   ].filter(Boolean).join('\n');
 }
 
-export const briefImage = onCall({ region: 'us-central1', maxInstances: 3, concurrency: 4, timeoutSeconds: 240, memory: '512MiB' }, async (req) => {
+export const briefImage = onCall({ region: 'us-central1', secrets: [], maxInstances: 3, concurrency: 4, timeoutSeconds: 240, memory: '512MiB' }, async (req) => {
   await authorizeTeacher(req);
   const brief = checkImageBrief(req.data);
   await reserveSpeech(req.auth, 'lessonImage');

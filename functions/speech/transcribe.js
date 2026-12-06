@@ -80,7 +80,7 @@ export async function checkTranscriptionModel(model, { key, fetchImpl = trackedF
   return { available: true, model };
 }
 
-export const recordingTranscript = onCall({ region: 'us-central1', maxInstances: 3, concurrency: 2, timeoutSeconds: 300, memory: '512MiB' }, async req => {
+export const recordingTranscript = onCall({ region: 'us-central1', secrets: [], maxInstances: 3, concurrency: 2, timeoutSeconds: 300, memory: '512MiB' }, async req => {
   const uid = await authorizeTeacher(req);
   let bytes;
   try { bytes = validateAudio(req.data); } catch (e) { throw new HttpsError('invalid-argument', e.message); }

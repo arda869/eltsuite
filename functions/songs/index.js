@@ -37,7 +37,7 @@ async function finish(uid, ref, patch) {
   const db=getFirestore(),lock=db.doc(`songPrivate/${uid}`);
   await db.runTransaction(async tx=>{const s=await tx.get(lock);tx.update(ref,patch);if(s.get('jobId')===ref.id)tx.set(lock,{busyUntil:0},{merge:true});});
 }
-export const recordingLyrics=onCall({...options,timeoutSeconds:240},async req=>{
+export const recordingLyrics=onCall({...options,secrets:[],timeoutSeconds:240},async req=>{
   const uid=await authorizeTeacher(req);let brief;
   try{brief=validateBrief(req.data?.brief);}catch(e){throw new HttpsError('invalid-argument',e.message);}
   const id=req.data?.id;
@@ -59,7 +59,7 @@ export const recordingLyrics=onCall({...options,timeoutSeconds:240},async req=>{
     throw new HttpsError(reason==='billing'?'failed-precondition':'unavailable',error,{reason});
   }
 });
-export const recordingSong=onCall({...options,timeoutSeconds:540},async req=>{
+export const recordingSong=onCall({...options,secrets:[],timeoutSeconds:540},async req=>{
   const uid=await authorizeTeacher(req);let brief;
   try{brief=validateBrief(req.data?.brief,true);}catch(e){throw new HttpsError('invalid-argument',e.message);}
   if(req.data?.approved!==true)throw new HttpsError('failed-precondition','Review and approve the lyrics before creating a song.');

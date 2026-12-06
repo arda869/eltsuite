@@ -10,7 +10,7 @@ import { exactArticles } from './search.js';
 const model = defineString('ELT_AI_MODEL', { default: '' });
 
 // Help uses the shared per-user policy, with separate service cost accounting. It never reads class data.
-export const helpAssistant = onCall({ region: 'us-central1', maxInstances: 2, concurrency: 4, timeoutSeconds: 210 }, async req => {
+export const helpAssistant = onCall({ region: 'us-central1', secrets: [], maxInstances: 2, concurrency: 4, timeoutSeconds: 210 }, async req => {
   if (!req.auth || req.auth.token.proxyBy) throw new HttpsError('unauthenticated', 'Sign in with your own teacher account.');
   const db = getFirestore(), uid = req.auth.uid, d = req.data ?? {};
   const [p, a] = await Promise.all([db.doc(`users/${uid}`).get(), db.doc(`accounts/${uid}`).get()]);
