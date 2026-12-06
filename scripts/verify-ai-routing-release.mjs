@@ -439,6 +439,7 @@ export async function verifySourceArchive(bytes, expected = new Map(GUIDANCE_SOU
       // List in memory, then extract only fixed reviewed paths to stdout. Never
       // extract an archive to the filesystem or print its filenames/contents.
       tarNames = execFileSync('tar', ['-tzf', '-'], tarOptions).toString('utf8').split('\n').filter(Boolean);
+      if (!tarNames.length) throw new Error('Source archive contains no files.');
     } else {
       const { unzipSync } = await import('fflate');
       archive = unzipSync(bytes, { filter: file => {
