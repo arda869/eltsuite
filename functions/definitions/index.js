@@ -1,6 +1,5 @@
 import {HttpsError} from 'firebase-functions/v2/https';
 import {onCall} from '../costs/callable.js';
-import {defineSecret} from 'firebase-functions/params';
 import {getFirestore,Timestamp} from 'firebase-admin/firestore';
 import {createHash} from 'node:crypto';
 import {generate} from '../ai/provider.js';
@@ -9,7 +8,6 @@ import {usageContext,chargeFeature} from '../ai/feature-usage.js';
 import {checkModel,reserveBudget,settleBudget} from '../ai/budget.js';
 import {definitionInput,definitionSchema,definitionInstructions,checkDefinition,plainText,levels,illustrationInstructions} from './contract.js';
 import {definitionStyle,prepareDefinitionPicture} from './pictures.js';
-const key=defineSecret('OPENAI_API_KEY');
 export async function draftDefinition(req,{db=getFirestore(),apiKey,generateImpl=generate,generateImage}={}) {
  if(!req.auth||req.auth.token.proxyBy)throw new HttpsError('unauthenticated','Sign in with your own teacher account.');
  if(req.data?.action!==undefined&&req.data.action!=='picture')throw new HttpsError('invalid-argument','Choose a valid definition action.');
@@ -47,4 +45,4 @@ export async function draftDefinition(req,{db=getFirestore(),apiKey,generateImpl
   return await prepareDefinitionPicture({db,job,policy,apiKey,result,generateImage});
  }catch(e){await job.update({status:'failed'}).catch(()=>{});throw new HttpsError('unavailable','We couldn’t draft this definition. Your fields are kept. Check the context and try again, or contact support.');}
 }
-export const teachingDefinition=onCall({region:'us-central1',secrets:[key],maxInstances:2,concurrency:4,timeoutSeconds:540},req=>draftDefinition(req,{apiKey:key.value()}));
+export const teachingDefinition=onCall({region:'us-central1',maxInstances:2,concurrency:4,timeoutSeconds:540},req=>draftDefinition(req,{apiKey:undefined}));

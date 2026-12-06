@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { AI_ACTIONS, AI_ACTION_GROUPS, TEXT_ACTIONS, MEDIA_ACTIONS, ALL_MODELS, JOB_MODEL, TEXT_MODELS, modelFor, mediaModelFor } from '../../functions/ai/models.js';
 import { liveModelFor, liveMediaModelFor, LIVE_ROUTING_DOCUMENT } from '../../functions/ai/live-routing.js';
 import { generate } from '../../functions/ai/provider.js';
-import { MAX_INPUT_TOKENS, MAX_OUTPUT_TOKENS, RESERVATION_PER_CALL, modelOutputLimit, usageCost } from '../../functions/ai/budget.js';
+import { MAX_INPUT_TOKENS, MAX_OUTPUT_TOKENS, RESERVATION_PER_CALL, modelInputLimit, modelOutputLimit, usageCost } from '../../functions/ai/budget.js';
 
 const gemini = 'gemini-3-flash-preview', deepseek = 'deepseek-v4.1-flash-1017-maas';
 const schema = { type: 'object', additionalProperties: false, required: ['ok'], properties: { ok: { type: 'boolean' } } };
@@ -77,7 +77,7 @@ test('generate consumes each saved provider choice and preserves schema, prompts
 test('all registered rates remain covered by the existing conservative allowance', () => {
   assert.equal(RESERVATION_PER_CALL, 440000);
   for (const [id, model] of Object.entries(TEXT_MODELS)) {
-    assert.ok(model.input * MAX_INPUT_TOKENS + model.output * modelOutputLimit(id) <= RESERVATION_PER_CALL);
+    assert.ok(model.input * modelInputLimit(id) + model.output * modelOutputLimit(id) <= RESERVATION_PER_CALL);
     assert.ok(model.cachedInput <= model.input);
   }
   assert.equal(usageCost({ inputTokens: MAX_INPUT_TOKENS, outputTokens: MAX_OUTPUT_TOKENS }), RESERVATION_PER_CALL);

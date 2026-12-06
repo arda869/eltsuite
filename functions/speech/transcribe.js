@@ -1,11 +1,9 @@
 import {trackedFetch} from '../costs/fetch.js';
 import {HttpsError } from 'firebase-functions/v2/https';
 import {onCall} from '../costs/callable.js';
-import { defineSecret } from 'firebase-functions/params';
 import { authorizeTeacher, reserveSpeech } from './access.js';
 import { liveMediaModelFor } from '../ai/live-routing.js';
-import { readProviderSecret } from '../ai/provider-secrets.js';
-const key = defineSecret('OPENAI_API_KEY');
+import { readProviderSecret, resolveProviderKey } from '../ai/provider-secrets.js';
 export const TRANSCRIPTION_MODELS = ['gpt-4o-transcribe-diarize', 'scribe_v2', 'scribe_v3'];
 export function validateAudio(data) {
   if (typeof data?.audio !== 'string' || data.audio.length < 100 || data.audio.length > 8_000_000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(data.audio)) throw Error('Choose a recording of up to 20 minutes.');
@@ -39,10 +37,11 @@ export function elevenTranscriptSegments(body, duration) {
   return segments.slice(0, 2000);
 }
 
-export async function transcribeAudio(apiKey, bytes, duration, { model = 'gpt-4o-transcribe-diarize', fetchImpl = trackedFetch, timeout = 270000, allowEmpty = false, mime = 'audio/mpeg' } = {}) {
+export async function transcribeAudio(apiKey, bytes, duration, { model = 'gpt-4o-transcribe-diarize', fetchImpl = trackedFetch, timeout = 270000, allowEmpty = false, mime = 'audio/mpeg', openaiSecretProvider } = {}) {
   if (!TRANSCRIPTION_MODELS.includes(model)) throw Error('The selected transcription model is not supported.');
-  if (!apiKey) throw Error('The transcription service is not configured.');
   const eleven = model.startsWith('scribe_'), body = new FormData();
+  const currentKey = eleven ? apiKey : await resolveProviderKey('openai', apiKey, { secretProvider: openaiSecretProvider });
+  if (!currentKey) throw Error('The transcription service is not configured.');
   body.set('file', new Blob([bytes], { type: mime }), mime === 'audio/wav' ? 'recording.wav' : 'recording.mp3');
   if (eleven) {
     body.set('model_id', model); body.set('diarize', 'true'); body.set('timestamps_granularity', 'word');
@@ -51,7 +50,7 @@ export async function transcribeAudio(apiKey, bytes, duration, { model = 'gpt-4o
     body.set('model', model); body.set('response_format', 'diarized_json'); body.set('chunking_strategy', 'auto');
   }
   const response = await fetchImpl(eleven ? 'https://api.elevenlabs.io/v1/speech-to-text' : 'https://api.openai.com/v1/audio/transcriptions', {
-    method: 'POST', headers: eleven ? { 'xi-api-key': apiKey } : { Authorization: `Bearer ${apiKey}` }, body, signal: AbortSignal.timeout(timeout),
+    method: 'POST', headers: eleven ? { 'xi-api-key': currentKey } : { Authorization: `Bearer ${currentKey}` }, body, signal: AbortSignal.timeout(timeout),
   });
   if (!response.ok) throw Error('The transcription service is unavailable. Your recording is safe; ask a super admin to check the model, key permissions and allowance.');
   const data = await response.json(), segments = eleven ? elevenTranscriptSegments(data, duration) : transcriptSegments(data, duration);
@@ -77,18 +76,18 @@ export async function checkTranscriptionModel(model, { key, fetchImpl = trackedF
     if (!response.ok || typeof (await response.json()).text !== 'string') throw Error('The transcription model check failed. Check model access and allowance.');
     return { available: true, model };
   }
-  await transcribeAudio(key, wav, duration, { model, fetchImpl, timeout, allowEmpty: true, mime: 'audio/wav' });
+  await transcribeAudio(key, wav, duration, { model, fetchImpl, timeout, allowEmpty: true, mime: 'audio/wav', openaiSecretProvider: async () => key });
   return { available: true, model };
 }
 
-export const recordingTranscript = onCall({ region: 'us-central1', secrets: [key], maxInstances: 3, concurrency: 2, timeoutSeconds: 300, memory: '512MiB' }, async req => {
+export const recordingTranscript = onCall({ region: 'us-central1', maxInstances: 3, concurrency: 2, timeoutSeconds: 300, memory: '512MiB' }, async req => {
   const uid = await authorizeTeacher(req);
   let bytes;
   try { bytes = validateAudio(req.data); } catch (e) { throw new HttpsError('invalid-argument', e.message); }
   await reserveSpeech(req.auth, 'transcription');
   try {
     const model = await liveMediaModelFor('recording_transcription', 'gpt-4o-transcribe-diarize');
-    const apiKey = model.startsWith('scribe_') ? await readProviderSecret('elevenlabs') : key.value();
+    const apiKey = model.startsWith('scribe_') ? await readProviderSecret('elevenlabs') : undefined;
     return await transcribeAudio(apiKey, bytes, req.data.duration, { model });
   } catch (e) { throw new HttpsError('unavailable', e.name === 'TimeoutError' ? 'Transcription timed out. Try a shorter clip. Your audio is safe.' : e.message); }
 });

@@ -32,7 +32,7 @@ jobs:
       - name: Install existing locked dependencies
         run: npm ci && npm --prefix functions ci --no-audit --no-fund
       - name: Text, images, audio, songs, realtime and routing regression checks
-        run: node --test functions/ai/*.test.mjs test/ai/*.test.mjs test/speech/*.test.mjs
+        run: node --test functions/ai/*.test.mjs functions/linguistics/deployment.test.mjs test/ai/*.test.mjs test/speech/*.test.mjs test/video*.test.mjs
       - name: Build and type check the release
         env:
           VITE_ELT_AI_PILOT: 'true'
@@ -55,9 +55,13 @@ jobs:
         env:
           GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/ai-routing-deploy.json
         run: node scripts/verify-ai-routing-release.mjs cloud-before-key-setup
+      - name: Preserve existing application feature flags
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/ai-routing-deploy.json
+        run: node scripts/verify-ai-routing-release.mjs environment
       - name: Recheck production before making changes
         run: node scripts/verify-ai-routing-release.mjs baseline
-      - name: Grant key management only on the two existing provider key slots
+      - name: Grant scoped access on the six provider key slots
         env:
           GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/ai-routing-deploy.json
         run: node scripts/setup-ai-routing-lab.mjs
@@ -71,10 +75,6 @@ jobs:
           ELT_AI_ENABLED: 'true'
           ELT_AI_MODEL: gpt-6.1-sol
         run: |
-          node --input-type=module - <<'JS'
-          import fs from 'node:fs';
-          fs.writeFileSync('functions/.env.lesson-lit', 'ELT_AI_ENABLED=true\nELT_AI_MODEL=gpt-6.1-sol\n');
-          JS
           AI_ROUTING_TARGETS=$(node scripts/verify-ai-routing-release.mjs targets)
           set -o pipefail
           npx --yes firebase-tools@14 deploy --only "$AI_ROUTING_TARGETS" --project lesson-lit --non-interactive 2>&1 | tee "$RUNNER_TEMP/ai-routing-functions.log"
@@ -83,6 +83,10 @@ jobs:
         env:
           GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/ai-routing-deploy.json
         run: node scripts/verify-ai-routing-release.mjs cloud-deployed
+      - name: Verify deployed feature flags remain unchanged
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/ai-routing-deploy.json
+        run: node scripts/verify-ai-routing-release.mjs environment-deployed
       - name: Verify deployed authentication boundaries
         run: node scripts/verify-ai-routing-release.mjs unauthenticated
       - name: Deploy the matching tested application

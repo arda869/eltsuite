@@ -1,19 +1,20 @@
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { getFirestore } from 'firebase-admin/firestore';
 import { isGenerationAdmin } from './allowance.js';
-import { defineSecret } from 'firebase-functions/params';
 import { randomUUID } from 'node:crypto';
-import { AI_ACTIONS, AI_ACTION_GROUPS, TEXT_MODELS, ALL_MODELS, JOB_MODEL } from './models.js';
+import { AI_ACTIONS, AI_ACTION_GROUPS, TEXT_MODELS, ALL_MODELS, JOB_MODEL, reasoningFor } from './models.js';
 import { LIVE_ROUTING_DOCUMENT } from './live-routing.js';
 import { checkGoogleModel } from './google-provider.js';
 import { withCosts } from '../costs/callable.js';
-import { storeProviderSecret as storeSecret, readProviderSecret as readSecret, destroyProviderSecret as destroySecret } from './provider-secrets.js';
+import { storeProviderSecret as storeSecret, readProviderSecret as readSecret, destroyProviderSecret as destroySecret, providerSecretMetadata } from './provider-secrets.js';
 export { destroyProviderSecret as destroySecret } from './provider-secrets.js';
-const openaiKey = defineSecret('OPENAI_API_KEY');
-
 const PROVIDERS = {
-  deepseek: { secret: 'ELT_LAB_DEEPSEEK_API_KEY', url: 'https://api.deepseek.com/models', header: 'Authorization', prefix: 'Bearer ' },
-  elevenlabs: { secret: 'ELT_LAB_ELEVENLABS_API_KEY', url: 'https://api.elevenlabs.io/v1/user', header: 'xi-api-key', prefix: '' },
+  openai: { url: 'https://api.openai.com/v1/models', header: 'Authorization', prefix: 'Bearer ' },
+  googleAIStudio: { url: 'https://generativelanguage.googleapis.com/v1beta/models?pageSize=1', header: 'x-goog-api-key', prefix: '' },
+  runway: { url: 'https://api.dev.runwayml.com/v1/organization', header: 'Authorization', prefix: 'Bearer ', headers: { 'X-Runway-Version': '2024-11-06' } },
+  deepseek: { url: 'https://api.deepseek.com/models', header: 'Authorization', prefix: 'Bearer ' },
+  elevenlabs: { url: 'https://api.elevenlabs.io/v1/user', header: 'xi-api-key', prefix: '' },
+  anthropic: { url: 'https://api.anthropic.com/v1/models?limit=1', header: 'x-api-key', prefix: '', headers: { 'anthropic-version': '2026-10-21' } },
 };
 const JOBS = {
   tasks: { live: 'openai:gpt-6.1-sol', candidates: ['deepseek:deepseek-v4-pro', 'deepseek:deepseek-flash'] },
@@ -53,9 +54,30 @@ async function withCredentialLock(db, provider, work) {
   }
 }
 
-const requiresModelCheck = model => model.requiresCheck === true || ['google-cloud', 'google-image', 'deepseek', 'elevenlabs'].includes(model.api);
+const requiredKeyFor = model => model.requiredKey || ({ OpenAI: 'openai', 'Google AI Studio': 'googleAIStudio', DeepSeek: 'deepseek', ElevenLabs: 'elevenlabs', Anthropic: 'anthropic' })[model.provider];
+const requiresModelCheck = model => model.requiresCheck === true || ['google-cloud', 'google-image', 'deepseek', 'elevenlabs', 'anthropic'].includes(model.api);
 const keyRevision = snap => snap.get('keyRevision') || 'legacy';
-const credentialUsable = snap => credentialMetadata(snap).stored && !['missing', 'invalid'].includes(snap.get('status')) && !(snap.get('operation')?.expiresAt > Date.now());
+const credentialUsable = snap => credentialMetadata(snap).stored && !['missing', 'invalid', 'storage_error'].includes(snap.get('status')) && !(snap.get('operation')?.expiresAt > Date.now());
+
+async function reconcileCredentials(db, deps) {
+  await Promise.all(Object.keys(PROVIDERS).map(async provider => {
+    const ref = db.doc('aiRoutingLabCredentials/' + provider), original = await ref.get();
+    if (original.get('operation')?.expiresAt > Date.now()) return;
+    let actual;
+    try { actual = await (deps.providerSecretMetadata || providerSecretMetadata)(provider, deps.secretFetchImpl); }
+    catch { actual = { stored: credentialMetadata(original).stored, status: 'storage_error', version: original.get('secretVersion') || null }; }
+    await db.runTransaction(async tx => {
+      const current = await tx.get(ref);
+      if (current.get('operation')?.expiresAt > Date.now() || current.get('keyRevision') !== original.get('keyRevision')) return;
+      const changed = current.get('secretVersion') != null && actual.version !== current.get('secretVersion');
+      const blocked = !actual.stored || actual.status === 'storage_error';
+      const next = { stored: actual.stored, connected: !blocked && !changed && current.get('connected') === true,
+        status: blocked ? actual.status : changed ? 'not_checked' : current.get('status') || 'not_checked',
+        secretVersion: actual.version, keyRevision: actual.version ? 'secret:' + actual.version : current.get('keyRevision') || 'legacy' };
+      if (Object.entries(next).some(([field, value]) => current.get(field) !== value)) tx.set(ref, next, { merge: true });
+    });
+  }));
+}
 
 async function modelAvailability(db) {
   const [checks, credentials] = await Promise.all([db.collection('aiRoutingModelChecks').get(), db.collection('aiRoutingLabCredentials').get()]);
@@ -68,12 +90,12 @@ async function modelAvailability(db) {
   }]));
   const models = Object.fromEntries(Object.entries(ALL_MODELS).map(([id, model]) => {
     const needsCheck = requiresModelCheck(model), check = checkMap[id];
-    const credential = model.requiredKey && credentialMap.get(model.requiredKey);
-    const keyReady = !model.requiredKey || (credential && credentialUsable(credential));
-    const sameKey = !model.requiredKey || (credential && check?.keyRevision === keyRevision(credential));
-    const ready = !needsCheck || (check?.status === 'verified' && keyReady && sameKey);
-    const status = !needsCheck ? 'configured' : !keyReady ? 'key_required' : !sameKey ? 'not_checked' : check?.status || 'not_checked';
-    return [id, { ...model, id, label: model.label || id, provider: model.provider || 'OpenAI', ready: !!ready, status, checkedAt: check?.checkedAt || null,
+    const requiredKey = requiredKeyFor(model), credential = requiredKey && credentialMap.get(requiredKey);
+    const keyReady = !requiredKey || (credential && credentialUsable(credential));
+    const sameKey = !requiredKey || (credential && check?.keyRevision === keyRevision(credential));
+    const ready = keyReady && (!needsCheck || (check?.status === 'verified' && sameKey));
+    const status = !keyReady ? 'key_required' : !needsCheck ? 'configured' : !sameKey ? 'not_checked' : check?.status || 'not_checked';
+    return [id, { ...model, ...(requiredKey ? { requiredKey } : {}), id, label: model.label || id, provider: model.provider || 'OpenAI', ready: !!ready, status, checkedAt: check?.checkedAt || null,
       message: !keyReady ? 'Save a provider key before checking this model.' : !sameKey ? 'Check this model with the current saved key.' : check?.message || '' }];
   }));
   const cloudIds = Object.keys(models).filter(id => models[id].provider === 'Google Cloud');
@@ -81,7 +103,7 @@ async function modelAvailability(db) {
   const attempted = cloudIds.filter(id => checkMap[id]?.checkedAt).length;
   const status = cloudIds.length && verified === cloudIds.length ? 'verified' : verified ? 'partial' : attempted ? 'unavailable' : 'not_checked';
   return { models, credentials: Object.fromEntries(credentials.docs.filter(doc => Object.hasOwn(PROVIDERS, doc.id)).map(doc => [doc.id, credentialMetadata(doc)])), googleCloud: {
-    status,
+    status, project: projectId(), region: 'global', authentication: 'service_account',
     checkedAt: Math.max(0, ...cloudIds.map(id => checkMap[id]?.checkedAt || 0)) || null,
     message: status === 'verified' ? 'The configured Google Cloud models passed sample requests.' : status === 'partial' ? 'Some models are ready. Check each remaining model before selecting it.' : status === 'unavailable' ? 'The models did not pass their checks. Review model access and permissions.' : 'Check model access before selecting a Google Cloud model.',
     models: Object.fromEntries(cloudIds.map(id => [id, { status: models[id].status, checkedAt: models[id].checkedAt, message: models[id].message }])),
@@ -91,11 +113,13 @@ async function modelAvailability(db) {
 async function probeModel(model, key, deps) {
   const spec = ALL_MODELS[model];
   const cloudOptions = { fetchImpl: deps.googleFetchImpl, tokenProvider: deps.googleTokenProvider, project: projectId() };
+  if (spec.provider === 'OpenAI' && Object.hasOwn(TEXT_MODELS, model)) return (deps.checkOpenAIModel || (await import('./provider.js')).checkOpenAIModel)(model, { key, fetchImpl: deps.providerFetchImpl });
   if (spec.api === 'google-cloud' && Object.hasOwn(TEXT_MODELS, model)) return (deps.checkGoogleModel || checkGoogleModel)(model, cloudOptions);
   if (spec.api === 'google-image') return (deps.checkGoogleImageModel || (await import('./image-provider.js')).checkGoogleImageModel)(model, cloudOptions);
+  if (spec.api === 'anthropic') return (deps.checkAnthropicModel || (await import('./anthropic-provider.js')).checkAnthropicModel)(model, { key, fetchImpl: deps.providerFetchImpl });
   if (spec.api === 'deepseek') return (deps.checkDeepSeekModel || (await import('./deepseek-provider.js')).checkDeepSeekModel)(model, { key, fetchImpl: deps.providerFetchImpl });
-  if (spec.modality === 'transcription') return (deps.checkTranscriptionModel || (await import('../speech/transcribe.js')).checkTranscriptionModel)(model, { key: key || deps.openaiKey || openaiKey.value(), fetchImpl: deps.providerFetchImpl });
-  if (spec.modality === 'voice') return (deps.checkSpeechModel || (await import('../speech/provider.js')).checkSpeechModel)(model, { key: key || deps.openaiKey || openaiKey.value(), fetchImpl: deps.providerFetchImpl, Socket: deps.Socket });
+  if (spec.modality === 'transcription') return (deps.checkTranscriptionModel || (await import('../speech/transcribe.js')).checkTranscriptionModel)(model, { key, fetchImpl: deps.providerFetchImpl });
+  if (spec.modality === 'voice') return (deps.checkSpeechModel || (await import('../speech/provider.js')).checkSpeechModel)(model, { key, fetchImpl: deps.providerFetchImpl, Socket: deps.Socket });
   if (spec.modality === 'music') return (deps.checkMusicModel || (await import('../songs/provider.js')).checkMusicModel)(model, { key, fetchImpl: deps.providerFetchImpl });
   throw new HttpsError('failed-precondition', 'This model does not have a connection check in this release.');
 }
@@ -132,12 +156,12 @@ async function runModelChecks(db, auth, ids, deps) {
           const credential = await credentialRef.get();
           if (!credentialMetadata(credential).stored) throw credentialError('failed-precondition', 'Save a provider key before checking this model.', 'missing');
           revision = keyRevision(credential);
-          key = await (deps.readSecret || readSecret)(ALL_MODELS[op.model].requiredKey, deps.fetchImpl);
+          key = await (deps.readSecret || readSecret)(requiredKeyFor(ALL_MODELS[op.model]), deps.secretFetchImpl);
         }
         await withCosts({ uid: auth.uid, feature: 'aiRoutingCheck', db }, () => probeModel(op.model, key, deps));
         if (credentialRef) await credentialRef.set({ stored: true, connected: true, status: 'verified', checkedAt: Date.now(), updatedBy: auth.uid }, { merge: true });
       };
-      const provider = ALL_MODELS[op.model].requiredKey;
+      const provider = requiredKeyFor(ALL_MODELS[op.model]);
       if (provider) await withCredentialLock(db, provider, work); else await work();
     } catch (error) { status = 'unavailable'; message = checkFailureMessage(error); }
     await db.runTransaction(async tx => {
@@ -155,16 +179,17 @@ export async function checkCredential(provider, key, fetchImpl = fetch) {
   const config = PROVIDERS[provider];
   let response;
   try {
-    response = await fetchImpl(config.url, { headers: { [config.header]: config.prefix + key }, signal: AbortSignal.timeout(12000) });
+    response = await fetchImpl(config.url, { headers: { ...config.headers, [config.header]: config.prefix + key }, signal: AbortSignal.timeout(12000) });
   } catch { throw credentialError('unavailable', 'The provider could not be reached. Try again shortly.', 'connection_error'); }
   if (response.ok) return true;
   const body = await Promise.resolve().then(() => response.json()).catch(() => ({}));
   const detail = isObject(body.detail) ? body.detail : isObject(body.error) ? body.error : {};
   const code = String(detail.code || detail.status || ''), type = String(detail.type || '');
-  if (type === 'authentication_error' || ['invalid_api_key', 'invalid_key', 'missing_api_key'].includes(code))
+  const googleReasons = Array.isArray(detail.details) ? detail.details.map(item => item.reason) : [];
+  if (type === 'authentication_error' || ['invalid_api_key', 'invalid_key', 'missing_api_key'].includes(code) || googleReasons.includes('API_KEY_INVALID'))
     throw credentialError('failed-precondition', 'The provider rejected this key. Check that it is complete and enabled.', 'invalid');
   // ElevenLabs can return HTTP 401 for an authenticated key lacking user_read.
-  if (['missing_permissions', 'missing_permission', 'insufficient_permissions', 'workspace_access_denied', 'ip_not_allowed'].includes(code) || type === 'authorization_error' || response.status === 403) {
+  if (['missing_permissions', 'missing_permission', 'insufficient_permissions', 'workspace_access_denied', 'ip_not_allowed'].includes(code) || type === 'authorization_error' || response.status === 403 || googleReasons.some(reason => ['API_KEY_SERVICE_BLOCKED', 'API_KEY_HTTP_REFERRER_BLOCKED', 'API_KEY_IP_ADDRESS_BLOCKED'].includes(reason))) {
     const authenticated = provider === 'elevenlabs' && [401, 403].includes(response.status) && (type === 'authorization_error' || ['missing_permissions', 'missing_permission', 'insufficient_permissions'].includes(code));
     throw new HttpsError('failed-precondition', provider === 'elevenlabs' ? 'This key cannot complete the account check. Check its user_read permission, workspace access and IP restrictions in ElevenLabs.' : 'This key does not have permission to complete the provider check. Review its permissions and IP restrictions.', { credentialStatus: 'permissions', credentialAuthenticated: authenticated });
   }
@@ -210,19 +235,30 @@ async function trialTaskModel(route, key, fetchImpl = fetch) {
   return { route, value, usage: { inputTokens, outputTokens }, maximumListCostUsd };
 }
 
+function effectiveRoutes(saved = {}) {
+  return Object.fromEntries(AI_ACTIONS.map(action => [action.id, typeof saved[action.id] === 'string' ? saved[action.id] : action.defaultModel || JOB_MODEL[action.id]]));
+}
+function effectiveThinking(routes, saved = {}) {
+  return Object.fromEntries(AI_ACTIONS.filter(action => action.modality === 'text').map(action => {
+    try { return [action.id, reasoningFor(action.id, routes[action.id], saved)]; }
+    catch { return [action.id, null]; }
+  }));
+}
+
 export async function routingLab(db, auth, data = {}, deps = {}) {
   if (!auth) throw new HttpsError('unauthenticated', 'Sign in to use the AI routing lab.');
   if (!await isGenerationAdmin(db, auth)) throw new HttpsError('permission-denied', 'Only verified super admins can use the AI routing lab.');
   if (!isObject(data)) throw new HttpsError('invalid-argument', 'Choose an AI routing action.');
   const action = data.action || 'status';
   if (action === 'status') {
+    await reconcileCredentials(db, deps);
     const [routeSnap, liveSnap, availability] = await Promise.all([
       db.doc('aiRoutingLab/control').get(),
       db.doc(LIVE_ROUTING_DOCUMENT).get(), modelAvailability(db),
     ]);
     const saved = liveSnap.get('routes') || {};
-    const routes = Object.fromEntries(AI_ACTIONS.map(item => [item.id, typeof saved[item.id] === 'string' ? saved[item.id] : item.defaultModel || JOB_MODEL[item.id]]));
-    return { groups: AI_ACTION_GROUPS, actions: AI_ACTIONS, ...availability, routes,
+    const routes = effectiveRoutes(saved);
+    return { groups: AI_ACTION_GROUPS, actions: AI_ACTIONS, ...availability, routes, thinking: effectiveThinking(routes, liveSnap.get('thinking') || {}),
       version: liveSnap.get('version') || 0, updatedAt: liveSnap.get('updatedAt') || null,
       nonRoutable: NON_ROUTABLE,
       // Keep the original private trial API available without confusing it with production routing.
@@ -230,35 +266,50 @@ export async function routingLab(db, auth, data = {}, deps = {}) {
     };
   }
   if (action === 'saveRoutes') {
-    if (!isObject(data.routes) || !Object.keys(data.routes).length || !Number.isSafeInteger(data.version) || data.version < 0)
-      throw new HttpsError('invalid-argument', 'Send the model choices and the version you loaded.');
+    const routePatch = data.routes ?? {}, thinkingPatch = data.thinking ?? {};
+    if (!isObject(routePatch) || !isObject(thinkingPatch) || !Object.keys(routePatch).length && !Object.keys(thinkingPatch).length || !Number.isSafeInteger(data.version) || data.version < 0)
+      throw new HttpsError('invalid-argument', 'Send the model or thinking choices and the version you loaded.');
     const inventory = new Map(AI_ACTIONS.map(item => [item.id, item]));
-    for (const [id, model] of Object.entries(data.routes)) {
+    for (const [id, model] of Object.entries(routePatch)) {
       if (!inventory.has(id) || typeof model !== 'string' || !Object.hasOwn(ALL_MODELS, model) || !inventory.get(id).models.includes(model))
         throw new HttpsError('invalid-argument', 'Choose a supported model for every AI action.');
     }
+    for (const [id, effort] of Object.entries(thinkingPatch)) {
+      if (inventory.get(id)?.modality !== 'text' || effort !== null && typeof effort !== 'string')
+        throw new HttpsError('invalid-argument', 'Choose a supported thinking level for a text action.');
+    }
+    await reconcileCredentials(db, deps);
     const ref = db.doc(LIVE_ROUTING_DOCUMENT), updatedAt = Date.now();
     return db.runTransaction(async transaction => {
       const snap = await transaction.get(ref), version = snap.get('version') || 0;
       if (version !== data.version) throw new HttpsError('aborted', 'The AI settings changed in another session. Reload the current settings before saving.', { conflict: true, version });
-      const selected = [...new Set(Object.values(data.routes))].filter(id => requiresModelCheck(ALL_MODELS[id]));
-      for (const model of selected) {
+      const routes = { ...(snap.get('routes') || {}), ...routePatch }, thinking = { ...(snap.get('thinking') || {}) };
+      for (const [id, effort] of Object.entries(thinkingPatch)) { if (effort === null) delete thinking[id]; else thinking[id] = effort; }
+      const effective = effectiveRoutes(routes), changed = [...new Set([...Object.keys(routePatch), ...Object.keys(thinkingPatch)])];
+      for (const id of changed) {
+        if (inventory.get(id).modality === 'text') {
+          try { reasoningFor(id, effective[id], thinking); }
+          catch { throw new HttpsError('invalid-argument', 'Choose a thinking level supported by the selected model.', { action: id }); }
+        }
+      }
+      for (const model of new Set(changed.map(id => effective[id]))) {
         const spec = ALL_MODELS[model], check = await transaction.get(db.doc('aiRoutingModelChecks/' + model));
-        if (check.get('status') !== 'verified') throw new HttpsError('failed-precondition', 'Check this model connection before selecting it.', { model });
-        if (spec.requiredKey) {
-          const credential = await transaction.get(db.doc('aiRoutingLabCredentials/' + spec.requiredKey));
-          if (!credentialUsable(credential) || check.get('keyRevision') !== keyRevision(credential))
+        if (!spec || requiresModelCheck(spec) && check.get('status') !== 'verified') throw new HttpsError('failed-precondition', 'Check this model connection before selecting it.', { model });
+        const provider = requiredKeyFor(spec);
+        if (provider) {
+          const credential = await transaction.get(db.doc('aiRoutingLabCredentials/' + provider));
+          if (!credentialUsable(credential) || requiresModelCheck(spec) && check.get('keyRevision') !== keyRevision(credential))
             throw new HttpsError('failed-precondition', 'Check this model with the current saved provider key before selecting it.', { model });
         }
       }
-      const routes = { ...(snap.get('routes') || {}), ...data.routes };
-      const next = { routes, version: version + 1, updatedAt, updatedBy: auth.uid };
+      const next = { routes, thinking, version: version + 1, updatedAt, updatedBy: auth.uid };
       transaction.set(ref, next);
-      transaction.set(db.doc('aiRoutingLabAudit/' + randomUUID()), { action: 'saveRoutes', routes: data.routes, version: next.version, at: updatedAt, by: auth.uid });
-      return { routes, version: next.version, updatedAt };
+      transaction.set(db.doc('aiRoutingLabAudit/' + randomUUID()), { action: 'saveRoutes', routes: routePatch, thinking: thinkingPatch, version: next.version, at: updatedAt, by: auth.uid });
+      return { routes: effective, thinking: effectiveThinking(effective, thinking), version: next.version, updatedAt };
     });
   }
   if (action === 'checkGoogleCloud' || action === 'checkModel') {
+    await reconcileCredentials(db, deps);
     const models = action === 'checkModel' ? [data.model] : Object.keys(TEXT_MODELS).filter(id => TEXT_MODELS[id].api === 'google-cloud');
     return runModelChecks(db, auth, models, deps);
   }
@@ -275,9 +326,9 @@ export async function routingLab(db, auth, data = {}, deps = {}) {
         if (provider !== 'elevenlabs' || error?.details?.credentialAuthenticated !== true) throw error;
         connected = false;
       }
-      await (deps.storeSecret || storeSecret)(provider, key, deps.fetchImpl);
+      const saved = await (deps.storeSecret || storeSecret)(provider, key, deps.secretFetchImpl);
       const checkedAt = Date.now(), result = { stored: true, connected, status: connected ? 'verified' : 'permissions', checkedAt };
-      await ref.set({ ...result, keyRevision: randomUUID(), updatedBy: auth.uid }, { merge: true });
+      await ref.set({ ...result, secretVersion: saved?.version || null, keyRevision: saved?.version ? 'secret:' + saved.version : randomUUID(), updatedBy: auth.uid }, { merge: true });
       await db.collection('aiRoutingLabAudit').add({ action: 'connect', provider, at: checkedAt, by: auth.uid });
       return result;
     });
@@ -289,7 +340,7 @@ export async function routingLab(db, auth, data = {}, deps = {}) {
       const checkedAt = Date.now(), existing = credentialMetadata(await ref.get());
       let keyFound = false;
       try {
-        const key = await (deps.readSecret || readSecret)(provider, deps.fetchImpl); keyFound = true;
+        const key = await (deps.readSecret || readSecret)(provider, deps.secretFetchImpl); keyFound = true;
         await checkCredential(provider, key, deps.fetchImpl);
         const result = { stored: true, connected: true, status: 'verified', checkedAt };
         await ref.set({ ...result, updatedBy: auth.uid }, { merge: true });
@@ -305,7 +356,7 @@ export async function routingLab(db, auth, data = {}, deps = {}) {
     const provider = data.provider;
     if (!Object.hasOwn(PROVIDERS, provider)) throw new HttpsError('invalid-argument', 'Choose a supported provider.');
     return withCredentialLock(db, provider, async ref => {
-      await (deps.destroySecret || destroySecret)(provider, deps.fetchImpl);
+      await (deps.destroySecret || destroySecret)(provider, deps.secretFetchImpl);
       const result = { stored: false, connected: false, status: 'missing', checkedAt: null }, at = Date.now();
       await ref.set({ ...result, keyRevision: randomUUID(), updatedAt: at, updatedBy: auth.uid }, { merge: true });
       await db.collection('aiRoutingLabAudit').add({ action: 'deleteCredential', provider, at, by: auth.uid });
@@ -335,7 +386,7 @@ export async function routingLab(db, auth, data = {}, deps = {}) {
       transaction.set(limitRef, { comparisons: count + 1, day, uid: auth.uid });
     });
     const deepseek = await (deps.readSecret || readSecret)('deepseek', deps.fetchImpl);
-    const current = deps.openaiKey || openaiKey.value();
+    const current = deps.openaiKey || await (deps.readSecret || readSecret)('openai', deps.secretFetchImpl);
     if (!current) throw new HttpsError('failed-precondition', 'The current OpenAI key is not bound to this function.');
     const routes = ['openai:gpt-6.1-sol', 'deepseek:deepseek-v4-pro', 'deepseek:deepseek-flash'];
     const results = await Promise.all(routes.map(async route => {
@@ -350,5 +401,5 @@ export async function routingLab(db, auth, data = {}, deps = {}) {
   throw new HttpsError('invalid-argument', 'Choose an AI routing lab action.');
 }
 
-export const adminAiRoutingLab = onCall({ region: 'us-central1', secrets: [openaiKey], maxInstances: 2, concurrency: 2, memory: '512MiB', timeoutSeconds: 150 }, req =>
+export const adminAiRoutingLab = onCall({ region: 'us-central1', maxInstances: 2, concurrency: 2, memory: '512MiB', timeoutSeconds: 150 }, req =>
   routingLab(getFirestore(), req.auth, req.data));

@@ -1,18 +1,24 @@
 import {trackedFetch} from '../costs/fetch.js';
 import { songPrompt } from './contract.js';
 import { liveMediaModelFor } from '../ai/live-routing.js';
-import { readProviderSecret } from '../ai/provider-secrets.js';
+import { readProviderSecret, resolveProviderKey } from '../ai/provider-secrets.js';
 import { ELEVEN_MUSIC_MODELS, generateElevenSong, checkElevenMusicModel } from './elevenlabs.js';
+import { HttpsError } from 'firebase-functions/v2/https';
 export class SongCreationError extends Error {}
-export async function generateSong(apiKey, brief, fetchImpl = trackedFetch, { modelResolver = liveMediaModelFor, readSecret = readProviderSecret, timeout = 420000 } = {}) {
+export async function generateSong(apiKey, brief, fetchImpl = trackedFetch, { modelResolver = liveMediaModelFor, readSecret = readProviderSecret, secretProvider, runtime, timeout = 420000 } = {}) {
   const defaultModel = brief.duration === 30 ? 'lyria-3-clip-preview' : 'lyria-3.5';
   const model = await modelResolver(brief.duration === 30 ? 'song_music_clip' : 'song_music_full', defaultModel);
   if (ELEVEN_MUSIC_MODELS.includes(model)) return generateElevenSong(await readSecret('elevenlabs'), brief, { model, fetchImpl, timeout });
   if (model !== defaultModel) throw new SongCreationError('The selected music model does not support this song length.');
-  if (!apiKey) throw new SongCreationError('Song creation is not configured yet.');
+  apiKey = await resolveProviderKey('googleAIStudio', apiKey, { secretProvider, runtime });
   const response = await fetchImpl('https://generativelanguage.googleapis.com/v1beta/interactions', {
     method: 'POST', headers: {'x-goog-api-key': apiKey, 'Content-Type': 'application/json', 'Api-Revision': '2026-05-20'}, signal: AbortSignal.timeout(timeout),
     body: JSON.stringify({model, input: songPrompt(brief), store: false}),
+  }).catch(error => {
+    if (error instanceof HttpsError) throw error;
+    throw new SongCreationError(['TimeoutError', 'AbortError'].includes(error.name)
+      ? 'The music service took too long. Your lyrics are kept.'
+      : 'The music service could not be reached. Your lyrics are kept.');
   });
   if (!response.ok) {
     // Never forward provider bodies: they can contain prompt content or credentials.
@@ -27,7 +33,7 @@ export async function generateSong(apiKey, brief, fetchImpl = trackedFetch, { mo
           ? 'Song creation needs an administrator to check the service connection and billing.'
           : 'The music service could not create this song. Your lyrics are kept.');
   }
-  const data = await response.json();
+  const data = await response.json().catch(() => { throw new SongCreationError('The music service returned an incomplete song. Your lyrics are kept.'); });
   const blocks = (data.steps ?? []).filter(s => s.type === 'model_output').flatMap(s => s.content ?? []);
   const audio = blocks.filter(b => b.type === 'audio');
   // Lyria returns the complete generated track as one audio block. Do not silently drop chunks.
@@ -43,6 +49,7 @@ export async function checkMusicModel(model, { key, fetchImpl = trackedFetch, ti
   if (ELEVEN_MUSIC_MODELS.includes(model)) return checkElevenMusicModel(model, { key, fetchImpl, timeout });
   if (!['lyria-3-clip-preview', 'lyria-3.5'].includes(model)) throw new SongCreationError('The selected music model is not supported.');
   const brief = { duration: model === 'lyria-3-clip-preview' ? 30 : 60, lyrics: 'Hello.', style: 'Soft acoustic', delivery: 'Solo singer', audience: 'Adults', level: 'A1', focus: '' };
-  await generateSong(key, brief, fetchImpl, { modelResolver: async () => model, timeout });
+  // A connection check tests exactly the candidate key, even in a live runtime.
+  await generateSong(key, brief, fetchImpl, { modelResolver: async () => model, secretProvider: async () => key, timeout });
   return { available: true, model };
 }

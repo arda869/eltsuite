@@ -19,6 +19,8 @@ test('direct DeepSeek sends the verified Responses JSON schema format without Op
   assert.equal(body.max_output_tokens, 24000); assert.equal(body.service_tier, undefined); assert.equal(body.prompt_cache_key, undefined);
   assert.throws(() => deepSeekRequestBody({ ...request, input: [] }), fails('request'));
   assert.throws(() => deepSeekRequestBody({ ...request, model: 'gemini-3-flash-preview' }), fails('model_access'));
+  for (const effort of ['none', 'low', 'medium', 'high', 'max']) assert.equal(deepSeekRequestBody({ ...request, reasoning: { effort } }).reasoning.effort, effort === 'medium' ? 'high' : effort);
+  assert.throws(() => deepSeekRequestBody({ ...request, reasoning: { effort: 'invented' } }), fails('request'));
 });
 
 test('both direct DeepSeek routes consume the saved secret and validate actual output', async () => {

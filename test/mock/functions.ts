@@ -40,14 +40,29 @@ export const httpsCallable = (_app: unknown, name: string) => async (d: any) => 
       routes: {}, version: 0, updatedAt: null, cloudReady: false,
       credentials: { elevenlabs: { stored: true, connected: false, status: 'permissions', checkedAt: Date.now() } },
     };
+    state.credentials = {
+      openai: { stored: true, connected: false, status: 'not_checked', checkedAt: null },
+      googleAIStudio: { stored: true, connected: false, status: 'not_checked', checkedAt: null },
+      runway: { stored: true, connected: true, status: 'verified', checkedAt: Date.now() },
+      ...state.credentials,
+    };
     const persist = () => localStorage.setItem('mockAiRouting', JSON.stringify(state));
     const models = Object.fromEntries(Object.entries(ALL_MODELS).map(([id, model]) => {
-      const ready = !model.requiresCheck || !!state.checkedModels?.[id] || (model.provider === 'Google Cloud' && model.modality === 'text' && state.cloudReady);
-      return [id, { ...model, ready, status: ready ? 'verified' : 'not_checked' }];
+      const requiredKey = model.requiredKey || ({ OpenAI: 'openai', 'Google AI Studio': 'googleAIStudio' } as Record<string,string>)[model.provider];
+      const keyReady = !requiredKey || state.credentials[requiredKey]?.stored === true;
+      const ready = keyReady && (!model.requiresCheck || !!state.checkedModels?.[id] || (model.provider === 'Google Cloud' && model.modality === 'text' && state.cloudReady));
+      return [id, { ...model, requiredKey, ready, status: !keyReady ? 'key_required' : ready ? 'verified' : 'not_checked' }];
     }));
-    const googleCloud = { status: state.cloudReady ? 'verified' : 'not_checked', checkedAt: state.checkedAt || null, models: {} };
+    const googleCloud = { project: 'lesson-lit', region: 'global', authentication: 'service_account', status: state.cloudReady ? 'verified' : 'not_checked', checkedAt: state.checkedAt || null, models: {} };
+    const routes = { ...Object.fromEntries(AI_ACTIONS.map(action => [action.id, action.defaultModel])), ...state.routes };
+    const effectiveThinking = (selectedRoutes: Record<string,string>, overrides: Record<string,string> = {}) => Object.fromEntries(AI_ACTIONS.flatMap(action => {
+      const model = models[selectedRoutes[action.id]], allowed = model?.reasoningEfforts || [];
+      if (!allowed.length) return [];
+      const effort = [overrides[action.id], action.defaultReasoningEffort, model.defaultReasoningEffort].find(value => allowed.includes(value)) || allowed[0];
+      return [[action.id, effort]];
+    }));
     if (d.action === 'status') return { data: {
-      groups: AI_ACTION_GROUPS, actions: AI_ACTIONS, models, routes: { ...Object.fromEntries(AI_ACTIONS.map(action => [action.id, action.defaultModel])), ...state.routes },
+      groups: AI_ACTION_GROUPS, actions: AI_ACTIONS, models, routes, thinking: effectiveThinking(routes, state.thinking),
       version: state.version, updatedAt: state.updatedAt, credentials: state.credentials, googleCloud,
       nonRoutable: [
         { id: 'video_render', label: 'Video rendering', model: 'Runway Gen 4.5', detail: 'The existing video integration uses a fixed rendering model.' },
@@ -57,12 +72,18 @@ export const httpsCallable = (_app: unknown, name: string) => async (d: any) => 
     } };
     if (d.action === 'saveRoutes') {
       if (d.version !== state.version) throw Object.assign(Error('The AI settings changed in another session. Reload the current settings before saving.'), { code: 'functions/aborted' });
-      for (const [id, model] of Object.entries(d.routes)) {
+      for (const [id, model] of Object.entries(d.routes || {})) {
         if (!AI_ACTIONS.find(item => item.id === id)?.models.includes(model as string)) throw Error('Choose a supported model for every AI action.');
         if ((models as any)[model as string].ready === false) throw Error('Check the Google Cloud model connection before selecting it.');
       }
-      state.routes = { ...state.routes, ...d.routes }; state.version++; state.updatedAt = Date.now(); persist();
-      return { data: { routes: state.routes, version: state.version, updatedAt: state.updatedAt } };
+      const nextRoutes = { ...routes, ...d.routes }, nextThinking = { ...state.thinking };
+      for (const [id, effort] of Object.entries(d.thinking || {})) {
+        if (effort === null) delete nextThinking[id];
+        else if (models[nextRoutes[id]]?.reasoningEfforts?.includes(effort)) nextThinking[id] = effort;
+        else throw Error('Choose a thinking effort supported by the selected model.');
+      }
+      state.routes = { ...state.routes, ...d.routes }; state.thinking = nextThinking; state.version++; state.updatedAt = Date.now(); persist();
+      return { data: { routes: nextRoutes, thinking: effectiveThinking(nextRoutes, nextThinking), version: state.version, updatedAt: state.updatedAt } };
     }
     if (d.action === 'checkGoogleCloud') {
       state.cloudReady = true; state.checkedAt = Date.now(); persist();
@@ -74,7 +95,7 @@ export const httpsCallable = (_app: unknown, name: string) => async (d: any) => 
       state.checkedModels = { ...state.checkedModels, [d.model]: true }; persist();
       return { data: { models: { ...models, [d.model]: { ...models[d.model], ready: true, status: 'verified' } }, googleCloud } };
     }
-    if (!['elevenlabs', 'deepseek'].includes(d.provider)) throw Error('Choose a provider.');
+    if (!['openai', 'googleAIStudio', 'runway', 'elevenlabs', 'deepseek', 'anthropic'].includes(d.provider)) throw Error('Choose a provider.');
     if (d.action === 'connect' && d.key === 'invalid-fixture-key') throw Object.assign(Error('ElevenLabs rejected this API key. Your previously saved key is unchanged.'), { details: { credentialStatus: 'invalid' } });
     if (d.action === 'check' && state.credentials[d.provider]?.status === 'permissions') throw Object.assign(Error('ElevenLabs accepted this key but it needs permission to access voices. Update the key permissions in ElevenLabs.'), { details: { credentialStatus: 'permissions' } });
     if (!['connect', 'check', 'deleteCredential'].includes(d.action)) throw Error('Choose an AI settings action.');

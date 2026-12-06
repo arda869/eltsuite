@@ -1,12 +1,20 @@
 // Server-owned allowlist. Prices are USD per million tokens. Google Cloud prices
-// verified 6 December 2026; existing OpenAI rates are unchanged.
+// verified 6 December 2026; existing default model rates are unchanged.
 // https://developers.openai.com/api/docs/pricing
 // https://cloud.google.com/model-garden/pricing
 // https://cloud.google.com/model-garden/partner-models/pricing
+// https://platform.claude.com/docs/en/about-claude/pricing
 // Saved routes never change the default or permit an arbitrary provider/model/endpoint.
 export const TEXT_MODELS = {
   'gpt-6.1-sol': { label: 'GPT 6.1 Sol', provider: 'OpenAI', family: 'GPT', input: 2, cachedInput: 0.1, output: 10, maxOutputTokens: 24000, supportsImages: true, note: 'Current default for planning and checking teaching materials.' },
   'gpt-6.1-terra': { label: 'GPT 6.1 Terra', provider: 'OpenAI', family: 'GPT', input: 1, cachedInput: 0.05, output: 5, maxOutputTokens: 24000, supportsImages: true, note: 'A faster option for short, well-defined jobs.' },
+  'gpt-6.2-astra': { label: 'GPT 6.2 Astra', provider: 'OpenAI', family: 'GPT', api: 'openai', requiredKey: 'openai', requiresCheck: true, input: 8, cachedInput: 0.4, output: 40, maxOutputTokens: 128000, supportsImages: true, note: 'OpenAI’s most capable model. ELT Suite allows 25,000 input and 6,000 output tokens per call to preserve the spending allowance.' },
+  'gpt-6.2-sol': { label: 'GPT 6.2 Sol', provider: 'OpenAI', family: 'GPT', api: 'openai', requiredKey: 'openai', requiresCheck: true, input: 2, cachedInput: 0.1, output: 10, maxOutputTokens: 128000, supportsImages: true, note: 'Current general-purpose model with the existing ELT Suite spending allowance.' },
+  'gpt-6-luna': { label: 'GPT 6 Luna', provider: 'OpenAI', family: 'GPT', api: 'openai', requiredKey: 'openai', requiresCheck: true, input: 0.1, cachedInput: 0.01, output: 0.5, maxOutputTokens: 128000, supportsImages: true, note: 'Fast, inexpensive option for focused tasks.' },
+  'claude-fable-5-2': { label: 'Claude Fable 5.2', provider: 'Anthropic', family: 'Claude', api: 'anthropic', requiredKey: 'anthropic', requiresCheck: true, input: 8, cachedInput: 0.2, output: 40, maxOutputTokens: 128000, supportsImages: true, note: 'Demanding reasoning. ELT Suite caps input at 25,000 and output at 6,000 tokens. Anthropic requires 30-day data retention for this model.' },
+  'claude-opus-5-5': { label: 'Claude Opus 5.5', provider: 'Anthropic', family: 'Claude', api: 'anthropic', requiredKey: 'anthropic', requiresCheck: true, input: 4, cachedInput: 0.2, output: 20, maxOutputTokens: 128000, supportsImages: true, note: 'Advanced reasoning. ELT Suite caps input at 50,000 and output at 12,000 tokens to preserve the spending allowance.' },
+  'claude-sonnet-5-5': { label: 'Claude Sonnet 5.5', provider: 'Anthropic', family: 'Claude', api: 'anthropic', requiredKey: 'anthropic', requiresCheck: true, input: 2, cachedInput: 0.1, output: 10, maxOutputTokens: 128000, supportsImages: true, note: 'Balances reasoning quality and speed using your saved Anthropic key.' },
+  'claude-haiku-5-5': { label: 'Claude Haiku 5.5', provider: 'Anthropic', family: 'Claude', api: 'anthropic', requiredKey: 'anthropic', requiresCheck: true, input: 0.1, cachedInput: 0.01, output: 0.5, maxOutputTokens: 128000, supportsImages: true, note: 'Fast, inexpensive option. Requests stay below the 100,000-input-token higher-price threshold.' },
   'gemini-3-flash-preview': { label: 'Gemini 3 Flash', provider: 'Google Cloud', family: 'Gemini', api: 'google-cloud', region: 'global', requestModel: 'google/gemini-3-flash-preview', input: 0.5, cachedInput: 0.05, output: 3, maxOutputTokens: 65536, supportsImages: true, preview: true, note: 'Google Cloud managed model. Preview; verify access before selecting.' },
   'deepseek-v4.1-flash-1017-maas': { label: 'DeepSeek V4.1 Flash 1017', provider: 'Google Cloud', family: 'DeepSeek', api: 'google-cloud', region: 'global', requestModel: 'deepseek-ai/deepseek-v4.1-flash-1017-maas', input: 0.3, cachedInput: 0.006, output: 1.2, maxOutputTokens: 1048576, supportsImages: true, preview: true, note: 'Google Cloud managed model. Preview availability confirmed through at least 31 December 2026.' },
   'gemini-3.1-pro-preview': { label: 'Gemini 3.1 Pro', provider: 'Google Cloud', family: 'Gemini', api: 'google-cloud', region: 'global', requestModel: 'google/gemini-3.1-pro-preview', input: 2, cachedInput: 0.2, output: 12, maxOutputTokens: 65536, supportsImages: true, preview: true, note: 'Advanced reasoning. ELT Suite caps output at 20,000 tokens to preserve the spending allowance.' },
@@ -14,9 +22,14 @@ export const TEXT_MODELS = {
   'deepseek-flash': { label: 'DeepSeek V4.1 Flash 1017', provider: 'DeepSeek', family: 'DeepSeek', api: 'deepseek', requiredKey: 'deepseek', requiresCheck: true, input: 0.3, cachedInput: 0.006, output: 1.2, maxOutputTokens: 393216, supportsImages: true, note: 'Direct API using your saved DeepSeek key. Peak list prices shown; off-peak usage costs less.' },
   'deepseek-v4-pro': { label: 'DeepSeek V4 Pro 0813', provider: 'DeepSeek', family: 'DeepSeek', api: 'deepseek', requiredKey: 'deepseek', requiresCheck: true, input: 1.32, cachedInput: 0.044, output: 3.96, maxOutputTokens: 393216, supportsImages: false, note: 'Direct reasoning model using your saved DeepSeek key. Peak list prices shown.' },
 };
-for (const model of Object.values(TEXT_MODELS)) {
+for (const [id, model] of Object.entries(TEXT_MODELS)) {
   model.modality = 'text';
   if (model.api === 'google-cloud') model.requiresCheck = true;
+  model.reasoningEfforts = model.provider === 'OpenAI' || model.api === 'anthropic' ? [...(['gpt-6.1-terra', 'gpt-6-luna'].includes(id) ? ['none'] : []), 'low', 'medium', 'high', 'xhigh', 'max']
+    : model.family === 'Gemini' ? [...(id === 'gemini-3-flash-preview' ? ['minimal'] : []), 'low', 'medium', 'high']
+    : model.api === 'deepseek' ? ['none', 'low', 'medium', 'high', 'max'] : [];
+  model.defaultReasoningEffort = model.reasoningEfforts.includes('low') ? 'low' : null;
+  if (model.api === 'deepseek') model.reasoningNote = 'DeepSeek maps Medium to High; other listed levels are sent directly.';
 }
 export const DEFAULT_TEXT_MODEL = 'gpt-6.1-sol';
 
@@ -128,8 +141,10 @@ const actions = [
   ['linguistics_analysis', 'Linguistics analysis', 'Analyse language for teaching and learning.', 'suite'],
 ];
 const imageActions = new Set(['rebuild', 'importRepair', 'importSenseCheck', 'importKinds', 'importPictureCheck', 'image_review']);
+const reviewActions = new Set(['review', 'editorial_repair', 'lesson_revision', 'research_review', 'importSenseCheck', 'importPictureCheck']);
 export const TEXT_ACTIONS = actions.map(([id, label, detail, group]) => ({
   id, label, detail, group, modality: 'text', defaultModel: JOB_MODEL[id],
+  defaultReasoningEffort: reviewActions.has(id) ? 'medium' : 'low',
   // DeepSeek image token accounting has not been verified for this integration.
   // Keep visual jobs on adapters with a preflight token budget for pictures.
   models: Object.keys(TEXT_MODELS).filter(model => !imageActions.has(id) || (TEXT_MODELS[model].supportsImages && TEXT_MODELS[model].family !== 'DeepSeek')),
@@ -161,6 +176,19 @@ export function modelFor(name, requested, routes = {}) {
   const chosen = saved ?? action?.defaultModel ?? requested ?? DEFAULT_TEXT_MODEL;
   if (!Object.hasOwn(TEXT_MODELS, chosen)) throw Error('The AI model is not supported.');
   return chosen;
+}
+
+export function reasoningFor(name, model, thinking = {}) {
+  const entry = Object.hasOwn(TEXT_MODELS, model) ? TEXT_MODELS[model] : null;
+  if (!entry) throw Error('The AI model is not supported.');
+  const action = TEXT_ACTIONS.find(action => action.id === name);
+  const saved = action && Object.hasOwn(thinking ?? {}, name) ? thinking[name] : undefined;
+  if (saved !== undefined) {
+    if (typeof saved !== 'string' || !entry.reasoningEfforts.includes(saved)) throw Error('The saved thinking level is not supported by this model.');
+    return saved;
+  }
+  const preferred = action?.defaultReasoningEffort ?? 'low';
+  return entry.reasoningEfforts.includes(preferred) ? preferred : entry.defaultReasoningEffort;
 }
 
 export function mediaModelFor(name, requested, routes = {}) {

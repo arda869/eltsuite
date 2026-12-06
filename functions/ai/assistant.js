@@ -27,7 +27,7 @@ import { warn } from 'firebase-functions/logger';
 import { GenerationError, describeFailure } from './errors.js';
 import {HttpsError } from 'firebase-functions/v2/https';
 import {onCall} from '../costs/callable.js';
-import { defineSecret, defineString } from 'firebase-functions/params';
+import { defineString } from 'firebase-functions/params';
 import { getFirestore, Timestamp, FieldValue } from 'firebase-admin/firestore';
 import { createHash } from 'node:crypto';
 import { canPlan, validateBrief, validate, checkSequence, outlineSchema, planSchema, reviewSchema, generationSchema } from './contract.js';
@@ -37,21 +37,20 @@ import { checkModel, isPilotTeacher, reserveBudget, settleBudget } from './budge
 import { requestReadiness } from '../learning/reports.js';
 import { taskTools } from './task-tools.js';
 import { fileTaskTools } from './file-task-tools.js';
-const key = defineSecret('OPENAI_API_KEY');
 const model = defineString('ELT_AI_MODEL', { default: '' });
 const enabled = defineString('ELT_AI_ENABLED', { default: 'false' });
 const id = v => typeof v === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(v);
 const fail = message => { throw new HttpsError('invalid-argument', message); };
 const criteria = 'objectives and evidence; coherence; level and context; linguistic accuracy; meaningful communication; scaffolding and differentiation; timing and feasibility; instructions and interaction; assessment and feedback; accessibility and inclusion; teacher notes and keys';
 
-export const lessonAssistant = onCall({ region: 'us-central1', secrets: [key], memory: '1GiB', maxInstances: 2, concurrency: 4, timeoutSeconds: 540 }, async req => {
+export const lessonAssistant = onCall({ region: 'us-central1', memory: '1GiB', maxInstances: 2, concurrency: 4, timeoutSeconds: 540 }, async req => {
   if (!req.auth || req.auth.token.proxyBy) throw new HttpsError('unauthenticated', 'Sign in with your own teacher account.');
-  if (req.data?.action === 'coach') return teachingCoach(req, { apiKey: key.value(), model: model.value(), enabled: enabled.value() });
+  if (req.data?.action === 'coach') return teachingCoach(req, { apiKey: undefined, model: model.value(), enabled: enabled.value() });
   const db = getFirestore(), uid = req.auth.uid, d = req.data ?? {};
-  if (d.action === 'resourceHubImportDraft') return resourceHubImportDraft(req, { db, uid, apiKey: key.value(), model: model.value(), enabled: enabled.value() });
+  if (d.action === 'resourceHubImportDraft') return resourceHubImportDraft(req, { db, uid, apiKey: undefined, model: model.value(), enabled: enabled.value() });
   if (d.action === 'resourceHubImportStatus') return resourceHubImportStatus(req, { db, uid });
   if (['fileTaskAiDraft', 'fileTaskAiStatus', 'fileTaskAiApply'].includes(d.action))
-    return fileTaskTools(req, { db, uid, apiKey: key.value(), model: model.value(), enabled: enabled.value() });
+    return fileTaskTools(req, { db, uid, apiKey: undefined, model: model.value(), enabled: enabled.value() });
   if (!id(d.classId)) fail('Choose a class.');
   const [profile, account, cls, pilot] = await Promise.all([
     db.doc(`users/${uid}`).get(), db.doc(`accounts/${uid}`).get(), db.doc(`classes/${d.classId}`).get(), db.doc(`aiPilot/${uid}`).get(),
@@ -59,11 +58,11 @@ export const lessonAssistant = onCall({ region: 'us-central1', secrets: [key], m
   if (!canPlan(uid, profile.data(), account.data(), cls.data())) throw new HttpsError('permission-denied', 'You need teaching access to this class.');
   if (d.action === 'restoreAudioScript') return restorePreparedScript(db,uid,d.classId,d.mediaId);
   if (enabled.value() !== 'true' || !isPilotTeacher(pilot.get('enabled'))) throw new HttpsError('failed-precondition', 'The lesson assistant is not enabled for this account yet.');
-  if (['rebuildPicture','rebuildPictureStatus'].includes(d.action)) return rebuildPicture(req,{db,uid,cls,apiKey:key.value(),model:model.value()});
+  if (['rebuildPicture','rebuildPictureStatus'].includes(d.action)) return rebuildPicture(req,{db,uid,cls,apiKey:undefined,model:model.value()});
   if (d.action === 'readiness') return requestReadiness(req,{db,uid,cls});
-  if (['taskTools','taskToolsIdeas','taskToolsStatus','taskToolsApply','taskToolsRetryMedia'].includes(d.action)) return taskTools(req,{db,uid,cls,apiKey:key.value(),model:model.value()});
-  if (['rebuild','rebuildStatus','importCreate'].includes(d.action)) return rebuildMaterials(req,{db,uid,cls,apiKey:key.value(),model:model.value()});
-  if (d.action === 'resourceAdapt') return resourceAdapt(req,{db,uid,cls,apiKey:key.value(),model:model.value()});
+  if (['taskTools','taskToolsIdeas','taskToolsStatus','taskToolsApply','taskToolsRetryMedia'].includes(d.action)) return taskTools(req,{db,uid,cls,apiKey:undefined,model:model.value()});
+  if (['rebuild','rebuildStatus','importCreate'].includes(d.action)) return rebuildMaterials(req,{db,uid,cls,apiKey:undefined,model:model.value()});
+  if (d.action === 'resourceAdapt') return resourceAdapt(req,{db,uid,cls,apiKey:undefined,model:model.value()});
   if (d.action === 'memories') return {memories: await collectMemories(db,d.classId)};
   if (d.action === 'context') return { classContext: { name: cls.get('name'), level: cls.get('level'), kind: cls.get('kind') ?? 'language', trainingProfile:cls.get('trainingProfile') ?? null, profile: cls.get('learningProfile') ?? null }, evidence: await collectEvidence(db,d.classId) };
   if (d.action === 'profile') {
@@ -230,14 +229,14 @@ export const lessonAssistant = onCall({ region: 'us-central1', secrets: [key], m
     if(approved){const {sourceEvidence:unused,...content}=approved;const text=JSON.stringify(content);const cited=sources.filter(s=>text.includes(s.url));if(cited.length)sources=cited;}
     const researchUsage=[];
     if(!resumed && adultEditorial && (d.action==='outline'||(d.action==='plan'&&!sources.length))) {
-      const research=await researchLesson({...brief,...(revision?{requestedChanges:revision.instructions,currentTitle:revision.current.title}:{})},{reserve:reserveExtra,generate:args=>generate({apiKey:key.value(),model:model.value(),...args})});
+      const research=await researchLesson({...brief,...(revision?{requestedChanges:revision.instructions,currentTitle:revision.current.title}:{})},{reserve:reserveExtra,generate:args=>generate({apiKey:undefined,model:model.value(),...args})});
       researchUsage.push(...research.usage);sources=revision?[...new Map([...sources,...research.sources].map(s=>[s.url,s])).values()].slice(0,3):research.sources;
     }
     payload.sourceEvidence=sources;
     if(payload.approvedOutline){payload.approvedOutline={...payload.approvedOutline};delete payload.approvedOutline.sourceEvidence;}
     if(payload.approvedPlan){payload.approvedPlan={...payload.approvedPlan};delete payload.approvedPlan.sourceEvidence;}
     let revisionSummary=resumed?.revisionSummary??'';
-    const first = resumed?{value:resumed[d.action],usage:resumed.usage??[]}:await generateChecked({generate,deadline:generationDeadline,repairTimeoutMs:d.action==='activities'?300000:90000, args: { apiKey: key.value(), model: model.value(), schema: revision?revisionSchema:contract.schema, timeoutMs:Math.min(d.action==='activities'?300000:180000,generationDeadline-Date.now()), name: revision?'lesson_revision':d.action, input: revision?{brief,creationType,classMedia:payload.classMedia,currentDraft:payload.currentDraft,requestedChanges:revision.instructions,classProfile:payload.classProfile,trainingProfile:payload.trainingProfile,sourceEvidence:sources}:{...(d.action==='activities'?conversionInput(payload,contract.input.approvedStageSlots):payload),...contract.input}, instructions: taskMediaGuidance+'\n'+(revision?editorialStandard+'\n'+mediaInstructions+'\n'+revisionInstructions:(d.action === 'activities' ? activityInstructions + (cls.get('kind')==='training'?trainingInstructions+trainingActivityInstructions:'') : (cls.get('kind')==='training'?trainingInstructions:teachingInstructions) + '\n' + mediaInstructions + '\nUse the main and additional learning objectives as priorities. Choose a suitable situation from the context; a topic is optional.\nCreation type is authoritative: for exams use assessment stages and marking criteria, for homework/practice use independent instructions. Use class profile and evidence when supplied; never invent evidence. Keep outlines concise.') + (revision?'\n'+revisionInstructions:contract.instructions)+(d.action==='activities'?'\nConvert the approved material faithfully. Do not add new factual claims or replace supplied texts. sourceAttributions are references for the already reviewed material; the full evidence is checked in the subsequent editorial pass.':'')) },
+    const first = resumed?{value:resumed[d.action],usage:resumed.usage??[]}:await generateChecked({generate,deadline:generationDeadline,repairTimeoutMs:d.action==='activities'?300000:90000, args: { apiKey: undefined, model: model.value(), schema: revision?revisionSchema:contract.schema, timeoutMs:Math.min(d.action==='activities'?300000:180000,generationDeadline-Date.now()), name: revision?'lesson_revision':d.action, input: revision?{brief,creationType,classMedia:payload.classMedia,currentDraft:payload.currentDraft,requestedChanges:revision.instructions,classProfile:payload.classProfile,trainingProfile:payload.trainingProfile,sourceEvidence:sources}:{...(d.action==='activities'?conversionInput(payload,contract.input.approvedStageSlots):payload),...contract.input}, instructions: taskMediaGuidance+'\n'+(revision?editorialStandard+'\n'+mediaInstructions+'\n'+revisionInstructions:(d.action === 'activities' ? activityInstructions + (cls.get('kind')==='training'?trainingInstructions+trainingActivityInstructions:'') : (cls.get('kind')==='training'?trainingInstructions:teachingInstructions) + '\n' + mediaInstructions + '\nUse the main and additional learning objectives as priorities. Choose a suitable situation from the context; a topic is optional.\nCreation type is authoritative: for exams use assessment stages and marking criteria, for homework/practice use independent instructions. Use class profile and evidence when supplied; never invent evidence. Keep outlines concise.') + (revision?'\n'+revisionInstructions:contract.instructions)+(d.action==='activities'?'\nConvert the approved material faithfully. Do not add new factual claims or replace supplied texts. sourceAttributions are references for the already reviewed material; the full evidence is checked in the subsequent editorial pass.':'')) },
       decode: value => {
         const revised=revision?applyRevision(revision.current,value,revision.schema):null;
         if(revision)revisionSummary=value.summary;
@@ -267,11 +266,11 @@ export const lessonAssistant = onCall({ region: 'us-central1', secrets: [key], m
     if ((d.action === 'plan' || d.action === 'activities') && cls.get('kind')!=='training') {
       phase='review';
       const checked=await editUntilReady({value:first.value,deadline:generationDeadline,reserve:reserveExtra,pendingReview:resumed?.pendingReview??null,checkpoint:({value,usage,pendingReview})=>saveReviewCheckpoint(value,usage,pendingReview),
-        review: (value,remaining) => generate({apiKey:key.value(),model:model.value(),schema:reviewSchema,name:'review',timeoutMs:Math.min(120000,remaining),
+        review: (value,remaining) => generate({apiKey:undefined,model:model.value(),schema:reviewSchema,name:'review',timeoutMs:Math.min(120000,remaining),
           input:{brief,creationType,classMedia:payload.classMedia,sourceEvidence:sources,classProfile: payload.classProfile,trainingProfile:payload.trainingProfile,...(revision?{requestedChanges:revision.instructions}:{}),[d.action]:value},
           instructions:`${editorialStandard}\n${contentReviewStandard}\nReturn exactly one evidence-based check for each of these 11 criteria: ${criteria}. This is a pre-media review: planned assets must have complete specifications/scripts, but do not claim to have inspected generated files.`}),
         repair: async (value,review,remaining) => {
-          const revised=await generate({apiKey:key.value(),model:model.value(),schema:revisionSchema,name:'editorial_repair',timeoutMs:Math.min(180000,remaining),
+          const revised=await generate({apiKey:undefined,model:model.value(),schema:revisionSchema,name:'editorial_repair',timeoutMs:Math.min(180000,remaining),
           input:{brief,creationType,classMedia:payload.classMedia,sourceEvidence:sources,classProfile:payload.classProfile,requestedChanges:revision?.instructions??'Repair every reported editorial defect while keeping all correct content.',currentDraft:value,editorialReview:review},
           instructions:editorialStandard+'\n'+mediaInstructions+'\n'+revisionInstructions+'\nRepair all reported defects and criteria below 4. Use targeted replacements. Preserve approved stage IDs, order, titles, aims, participation patterns and minutes. Preserve all correct content and source attributions. Fix dependent answer keys and scripts together. Do not merely claim a fix in notes.'});
           try {const patched=applyRevision(value,revised.value,schema);return {...revised,value:d.action==='plan'?preserveStageContract(patched,revision?revision.current:d.outline,revision?['id','minutes']:undefined):patched};} catch(cause) {const error=new GenerationError('editorial_patch');error.detail=String(cause.message||'Invalid replacement').slice(0,500);error.usage=revised.usage;throw error;}
@@ -293,7 +292,7 @@ export const lessonAssistant = onCall({ region: 'us-central1', secrets: [key], m
     }
     if(d.action==='plan' && cls.get('kind')==='training') {
       phase='review';await reserveExtra();
-      const review=await generate({apiKey:key.value(),model:model.value(),schema:reviewSchema,name:'review',timeoutMs:Math.max(1000,Math.min(120000,generationDeadline-Date.now())),input:{brief,trainingProfile:payload.trainingProfile,plan:result.plan},instructions:trainingInstructions+'\nReview the training plan against these 11 criteria: '+criteria+'. Cite evidence, flag critical errors and provide actionable suggestions. '+contentReviewStandard});
+      const review=await generate({apiKey:undefined,model:model.value(),schema:reviewSchema,name:'review',timeoutMs:Math.max(1000,Math.min(120000,generationDeadline-Date.now())),input:{brief,trainingProfile:payload.trainingProfile,plan:result.plan},instructions:trainingInstructions+'\nReview the training plan against these 11 criteria: '+criteria+'. Cite evidence, flag critical errors and provide actionable suggestions. '+contentReviewStandard});
       result={...result,review:review.value,usage:[...result.usage,review.usage]};
     }
     if(d.action!=='activities' && sources.length) result[d.action].sourceEvidence=sources;

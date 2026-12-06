@@ -1,13 +1,11 @@
 import { HttpsError } from 'firebase-functions/v2/https';
 import { onCall } from '../costs/callable.js';
-import { defineSecret } from 'firebase-functions/params';
 import { routedImageResponse } from './image-provider.js';
 import { styleDirection } from '../designer/styles.js';
 import { authorizeTeacher, reserveSpeech } from '../speech/access.js';
 
 // A picture from a SuiteScript brief (@make kind "image"), made only when the teacher clicks Generate
 // in the placeholder's brief. The brief's style name picks the same art direction Designer uses.
-const key = defineSecret('OPENAI_API_KEY');
 const STYLES = { 'suite photo': 'photo', 'suite bright': 'bright', 'suite storybook': 'storybook', 'suite editorial': 'editorial', 'suite ink': 'ink' };
 const SIZES = { '1:1': '1024x1024', '4:3': '1536x1024', '3:2': '1536x1024', '16:9': '1536x1024', '3:4': '1024x1536', '2:3': '1024x1536' };
 const text = (v, max) => typeof v === 'string' ? v.trim().slice(0, max) : '';
@@ -33,14 +31,14 @@ export function imagePrompt(b) {
   ].filter(Boolean).join('\n');
 }
 
-export const briefImage = onCall({ region: 'us-central1', secrets: [key], maxInstances: 3, concurrency: 4, timeoutSeconds: 240, memory: '512MiB' }, async (req) => {
+export const briefImage = onCall({ region: 'us-central1', maxInstances: 3, concurrency: 4, timeoutSeconds: 240, memory: '512MiB' }, async (req) => {
   await authorizeTeacher(req);
   const brief = checkImageBrief(req.data);
   await reserveSpeech(req.auth, 'lessonImage');
   let response;
   try {
     response = await routedImageResponse('brief_image', {
-      apiKey: key.value(), timeoutMs: 220000, maxBytes: 3_000_000,
+      apiKey: undefined, timeoutMs: 220000, maxBytes: 3_000_000,
       request: { model: 'gpt-image-2.5-sunburst', prompt: imagePrompt(brief), size: brief.size, quality: 'medium', output_format: 'jpeg', output_compression: 72, n: 1 },
     });
   } catch { throw new HttpsError('unavailable', 'The picture service did not answer. Your brief is kept; try again.'); }

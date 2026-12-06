@@ -3,7 +3,7 @@ import {normaliseUsage} from '../costs/pricing.js';
 import WebSocket from 'ws';
 import { prepareSpeechScript, speechInstructions, VOICES } from './contract.js';
 import { liveMediaModelFor } from '../ai/live-routing.js';
-import { readProviderSecret } from '../ai/provider-secrets.js';
+import { readProviderSecret, resolveProviderKey } from '../ai/provider-secrets.js';
 import { ELEVEN_SPEECH_MODELS, generateElevenSpeech, checkElevenSpeechModel } from './elevenlabs.js';
 
 export const SPEECH_MODELS = ['gpt-realtime-2.1-mini', 'gpt-realtime-2.1'];
@@ -26,7 +26,7 @@ export function transcriptReadsDirection(transcript, spoken, cues) {
 
 // One session per utterance keeps speakers' voices independent. PCM is returned without
 // lossy encoding; the editor resamples to its project rate and encodes only when saving.
-export async function generateSpeech(key, request, { Socket = WebSocket, timeout = 85000, modelResolver = liveMediaModelFor, fetchImpl, readSecret = readProviderSecret } = {}) {
+export async function generateSpeech(key, request, { Socket = WebSocket, timeout = 85000, modelResolver = liveMediaModelFor, fetchImpl, readSecret = readProviderSecret, openaiSecretProvider } = {}) {
   const prepared = prepareSpeechScript(request.text);
   if (!prepared.spoken) throw Error('Add words to speak as well as delivery directions.');
   const model = await modelResolver('recording_speech', 'gpt-realtime-2.1-mini');
@@ -39,10 +39,11 @@ export async function generateSpeech(key, request, { Socket = WebSocket, timeout
   if (ELEVEN_SPEECH_MODELS.includes(model)) return generateElevenSpeech(await readSecret('elevenlabs'), request, { model, fetchImpl, timeout: Math.min(timeout, 70000) });
   if (!SPEECH_MODELS.includes(model)) throw Error('The selected voice model is not supported by this recording editor.');
   if (!VOICES.includes(request.voice)) throw Error('The voice provider has changed. Choose an OpenAI voice before creating this take.');
+  const currentKey = await resolveProviderKey('openai', key, { secretProvider: openaiSecretProvider });
   const attempt=await beginAttempt({provider:'openai',model,ceilingMicroUsd:model === 'gpt-realtime-2.1' ? 500000 : 100000});
   let billingResponse;
   return new Promise((resolve, reject) => {
-    const socket = new Socket(`wss://api.openai.com/v1/realtime?model=${encodeURIComponent(model)}`, { headers: { Authorization: `Bearer ${key}` } });
+    const socket = new Socket(`wss://api.openai.com/v1/realtime?model=${encodeURIComponent(model)}`, { headers: { Authorization: `Bearer ${currentKey}` } });
     let finished = false, requested = false, bytes = 0, transcript = '';
     const chunks = [];
     const finish = async (error, result) => {
@@ -101,7 +102,7 @@ export async function checkSpeechModel(model, { key, Socket, fetchImpl, timeout 
   if (!key) throw Error('The voice service key is not configured.');
   if (ELEVEN_SPEECH_MODELS.includes(model)) return checkElevenSpeechModel(model, { key, fetchImpl, timeout });
   const result = await generateSpeech(key, { text: 'Hello.', voice: 'marin', accent: '', direction: '' }, {
-    ...(Socket ? { Socket } : {}), timeout, modelResolver: async () => model,
+    ...(Socket ? { Socket } : {}), timeout, modelResolver: async () => model, openaiSecretProvider: async () => key,
   });
   return { available: true, model, rate: result.rate };
 }

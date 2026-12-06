@@ -5,15 +5,14 @@ import { usageContext, chargeFeature } from '../ai/feature-usage.js';
 import {HttpsError } from 'firebase-functions/v2/https';
 import {onCall} from '../costs/callable.js';
 import { onDocumentCreated } from 'firebase-functions/v2/firestore';
-import { defineSecret } from 'firebase-functions/params';
 import { getFirestore } from 'firebase-admin/firestore';
 import { createHash } from 'node:crypto';
 import { validateActivity, selectFocus, roleplayInstructions, feedbackSchema, feedbackInstructions, validateTurns } from './contract.js';
 import { generate } from '../ai/provider.js';
 import { liveMediaModelFor } from '../ai/live-routing.js';
-const key=defineSecret('OPENAI_API_KEY');
+import { resolveProviderKey } from '../ai/provider-secrets.js';
 const valid = x => typeof x === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(x);
-const options={region:'us-central1',secrets:[key],maxInstances:5,concurrency:20,timeoutSeconds:240,memory:'512MiB'};
+const options={region:'us-central1',maxInstances:5,concurrency:20,timeoutSeconds:240,memory:'512MiB'};
 async function context(req) {
   if (!req.auth || req.auth.token.proxyBy) throw new HttpsError('unauthenticated','Sign in with your own account.');
   const d=req.data ?? {}, uid=req.auth.uid;
@@ -26,10 +25,21 @@ async function context(req) {
   if (account.get('suspended')===true || account.get('over')===true) throw new HttpsError('permission-denied','This class cannot start AI speaking tasks right now.');
   return {db,uid,d,teacher,owner:c.get('teacherId'),name:profile.get('displayName') || 'Learner', activity:cls.collection('speakingActivities').doc(d.activityId)};
 }
-async function hangup(callId) {
+export async function hangupSpeakingCall(callId, { apiKey, fetchImpl = fetch, openaiSecretProvider } = {}) {
   if (!callId) return;
-  const r=await fetch(`https://api.openai.com/v1/realtime/calls/${encodeURIComponent(callId)}/hangup`,{method:'POST',headers:{Authorization:`Bearer ${key.value()}`},signal:AbortSignal.timeout(15000)});
+  const currentKey = await resolveProviderKey('openai', apiKey, { secretProvider: openaiSecretProvider });
+  const r=await fetchImpl(`https://api.openai.com/v1/realtime/calls/${encodeURIComponent(callId)}/hangup`,{method:'POST',headers:{Authorization:`Bearer ${currentKey}`},signal:AbortSignal.timeout(15000)});
   if (!r.ok && r.status!==404 && r.status!==409) throw Error('Could not close the voice session.');
+}
+const hangup = hangupSpeakingCall;
+
+export async function openSpeakingConnection(sdp, session, uid, { apiKey, fetchImpl = fetch, openaiSecretProvider } = {}) {
+  const currentKey = await resolveProviderKey('openai', apiKey, { secretProvider: openaiSecretProvider });
+  const form = new FormData(); form.set('sdp', sdp); form.set('session', JSON.stringify(session));
+  return fetchImpl('https://api.openai.com/v1/realtime/calls', {
+    method: 'POST', headers: { Authorization: `Bearer ${currentKey}`, 'OpenAI-Safety-Identifier': createHash('sha256').update(uid).digest('hex') },
+    body: form, signal: AbortSignal.timeout(30000),
+  });
 }
 export async function prepareSpeakingSession(config, { db } = {}) {
   const [model, transcriptionModel] = await Promise.all([
@@ -73,9 +83,8 @@ export const speakingTask = onCall(options,async req=>{
     const limit=db.doc(`speakingAttempts/${day}/users/${uid}`);
     const session=activity.collection('sessions').doc();
     await db.runTransaction(async tx=>{const a=await tx.get(limit);await chargeFeature(tx,db,usagePolicy,'speakingPractice');tx.set(limit,{count:(a.get('count')??0)+1});});
-    const form=new FormData();form.set('sdp',d.sdp);form.set('session',JSON.stringify(routed.session));
     const costAttempt=await beginAttempt({provider:'openai',model:routed.model,ceilingMicroUsd:routed.ceilingMicroUsd});
-    let result;try{result=await fetch('https://api.openai.com/v1/realtime/calls',{method:'POST',headers:{Authorization:`Bearer ${key.value()}`,'OpenAI-Safety-Identifier':createHash('sha256').update(uid).digest('hex')},body:form,signal:AbortSignal.timeout(30000)});}catch(e){await settleAttempt(costAttempt,{status:'failed',failureCode:'connection'});throw e;}
+    let result;try{result=await openSpeakingConnection(d.sdp,routed.session,uid);}catch(e){await settleAttempt(costAttempt,{status:'failed',failureCode:'connection'});throw e;}
     if(!result.ok){await settleAttempt(costAttempt,{status:'failed',failureCode:'http_'+result.status});throw new HttpsError('unavailable','The conversation could not connect. Please try again.');}
     const sdp=await result.text(), callId=result.headers.get('location')?.split('/').pop();
     if(!callId)throw new HttpsError('unavailable','The voice service did not return a session identifier.');
@@ -113,16 +122,16 @@ export const speakingTask = onCall(options,async req=>{
     const reserved=await db.runTransaction(async tx=>{const s=await tx.get(ref);if((s.get('feedbackState')==='pending'&&Date.now()-(s.get('feedbackStartedAt')??0)<240000)||s.get('feedback'))return false;await chargeFeature(tx,db,usagePolicy,'speakingFeedback');tx.update(ref,{status:'ended',endedAt:Date.now(),turns,feedbackState:'pending',feedbackStartedAt:Date.now(),updatedAt:Date.now()});return true;});
     if(!reserved)return {pending:true};
     try {
-      const {value}=await generate({apiKey:key.value(),model:'gpt-6.1-sol',schema:feedbackSchema,name:'speaking_feedback',instructions:feedbackInstructions,input:{lesson:session.get('config'),turns}});
+      const {value}=await generate({apiKey:undefined,model:'gpt-6.1-sol',schema:feedbackSchema,name:'speaking_feedback',instructions:feedbackInstructions,input:{lesson:session.get('config'),turns}});
       await ref.update({feedback:value,feedbackState:'complete',status:'complete',updatedAt:Date.now()});return {feedback:value};
     } catch {await ref.update({feedbackState:'error'});throw new HttpsError('unavailable','Your conversation is saved. Feedback is temporarily unavailable; try again.');}
   }
   throw new HttpsError('invalid-argument','Unknown speaking action.');
 });
 // Enforce the deadline independently of a phone tab, including backgrounded/offline clients.
-export const closeSpeakingAtDeadline = onDocumentCreated({document:'speakingCalls/{id}',region:'us-central1',secrets:[key],maxInstances:5,concurrency:80,timeoutSeconds:360,memory:'256MiB',retry:true},async event=>{
+export const closeSpeakingAtDeadline = onDocumentCreated({document:'speakingCalls/{id}',region:'us-central1',maxInstances:5,concurrency:80,timeoutSeconds:360,memory:'256MiB',retry:true},async event=>{
   const data=event.data?.data();if(!data)return;
-  if(data.costAttemptId)try{await monitorSpeakingCosts({db:getFirestore(),ref:event.data.ref,data,key:key.value(),hangup});}catch{console.error('speaking_cost_monitor_incomplete');}
+  if(data.costAttemptId)try{await monitorSpeakingCosts({db:getFirestore(),ref:event.data.ref,data,key:undefined,hangup});}catch{console.error('speaking_cost_monitor_incomplete');}
   // Metering failures must never disarm the independent call deadline.
   await new Promise(resolve=>setTimeout(resolve,Math.max(0,Math.min(320000,data.deadline-Date.now()))));
   const fresh=await event.data.ref.get();if(fresh.get('status')==='closed')return;

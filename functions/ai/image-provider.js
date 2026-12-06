@@ -10,6 +10,7 @@ import { googleAccessToken, googleProject } from './google-provider.js';
 import { GenerationError, httpFailure } from './errors.js';
 import { PRICE_REVIEW_AFTER } from './budget.js';
 import { jpegSize } from './material-contract.js';
+import { resolveProviderKey } from './provider-secrets.js';
 
 // Native Google Cloud GenerateContent, not the text-only compatibility endpoint.
 // https://docs.cloud.google.com/vertex-ai/generative-ai/docs/multimodal/image-generation
@@ -118,7 +119,7 @@ export async function generateGoogleImage(model, request, { fetchImpl = trackedF
 
 // Existing callers retain their response/storage contracts and OpenAI request bodies.
 // The action id is fixed by server code. No client can supply a model or endpoint.
-export async function routedImageResponse(action, { apiKey, request, fetchImpl = trackedFetch, timeoutMs = 180000, db, tokenProvider, project, maxBytes = 600000, normalise, resolvedModel } = {}) {
+export async function routedImageResponse(action, { apiKey, request, fetchImpl = trackedFetch, timeoutMs = 180000, db, tokenProvider, project, maxBytes = 600000, normalise, resolvedModel, openaiSecretProvider } = {}) {
   // A worker may pin the server-resolved model before its spending reservation.
   const model = resolvedModel ?? await liveMediaModelFor(action, request.model, { db });
   if (!MEDIA_ACTIONS.find(item => item.id === action)?.models.includes(model) || MEDIA_MODELS[model]?.modality !== 'image') throw new GenerationError('model_access');
@@ -129,8 +130,9 @@ export async function routedImageResponse(action, { apiKey, request, fetchImpl =
     return { ok: true, status: 200, json: async () => body };
   }
   if (MEDIA_MODELS[model]?.provider !== 'OpenAI') throw new GenerationError('model_access');
+  const currentKey = await resolveProviderKey('openai', apiKey, { secretProvider: openaiSecretProvider });
   return fetchImpl(`https://api.openai.com/v1/images/${request.images?.length ? 'edits' : 'generations'}`, {
-    method: 'POST', headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+    method: 'POST', headers: { Authorization: `Bearer ${currentKey}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ ...request, model }), signal: AbortSignal.timeout(timeoutMs),
   });
 }
@@ -143,7 +145,7 @@ export async function checkGoogleImageModel(model, options = {}) {
 
 // Teacher-facing readiness must describe the chosen route without a billable probe.
 // Google readiness comes only from the authenticated administrator's real model check.
-export async function imageRouteStatus(action, { db, apiKey, fetchImpl = fetch } = {}) {
+export async function imageRouteStatus(action, { db, apiKey, fetchImpl = fetch, openaiSecretProvider } = {}) {
   try {
     const model = await liveMediaModelFor(action, undefined, { db });
     if (MEDIA_MODELS[model]?.api === 'google-image') {
@@ -151,7 +153,8 @@ export async function imageRouteStatus(action, { db, apiKey, fetchImpl = fetch }
       return { model, ready: check.get('status') === 'verified' };
     }
     if (MEDIA_MODELS[model]?.provider !== 'OpenAI') return { model, ready: false };
-    const response = await fetchImpl('https://api.openai.com/v1/models/' + encodeURIComponent(model), { headers: { Authorization: `Bearer ${apiKey}` }, signal: AbortSignal.timeout(15000) });
+    const currentKey = await resolveProviderKey('openai', apiKey, { secretProvider: openaiSecretProvider });
+    const response = await fetchImpl('https://api.openai.com/v1/models/' + encodeURIComponent(model), { headers: { Authorization: `Bearer ${currentKey}` }, signal: AbortSignal.timeout(15000) });
     return { model, ready: response.ok };
   } catch { return { ready: false }; }
 }

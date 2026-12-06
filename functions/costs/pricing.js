@@ -1,6 +1,6 @@
 // Added model prices reviewed 2026-12-06; existing prices unchanged from 2026-11-12.
 // Calculations are NEVER invoice confirmation.
-export const PRICING_VERSION = '2026-12-06.2';
+export const PRICING_VERSION = '2026-12-06.3';
 export const SOURCES = {
  openai: 'https://developers.openai.com/api/docs/pricing',
  google: 'https://ai.google.dev/gemini-api/docs/pricing',
@@ -8,11 +8,19 @@ export const SOURCES = {
  googleCloudPartner: 'https://cloud.google.com/model-garden/partner-models/pricing',
  deepseek: 'https://api-docs.deepseek.com/quick_start/pricing/',
  elevenlabs: 'https://elevenlabs.io/pricing/api',
+ anthropic: 'https://platform.claude.com/docs/en/about-claude/pricing',
  runway: 'https://docs.dev.runwayml.com/guides/pricing/',
 };
 export const RATE_CARD = {
- 'gpt-6.1-sol': {provider:'openai',textInput:2,textCached:0.1,textOutput:10},
- 'gpt-6.1-terra': {provider:'openai',textInput:1,textCached:0.05,textOutput:5},
+ 'gpt-6.1-sol': {provider:'openai',textInput:2,textCached:0.1,textOutput:10,textCacheWrite30m:2.5,textCacheWrite12h:5},
+ 'gpt-6.1-terra': {provider:'openai',textInput:1,textCached:0.05,textOutput:5,textCacheWrite30m:1.25,textCacheWrite12h:2.5},
+ 'gpt-6.2-astra': {provider:'openai',textInput:8,textCached:0.4,textOutput:40,textCacheWrite30m:10,textCacheWrite12h:20},
+ 'gpt-6.2-sol': {provider:'openai',textInput:2,textCached:0.1,textOutput:10,textCacheWrite30m:2.5,textCacheWrite12h:5},
+ 'gpt-6-luna': {provider:'openai',textInput:0.1,textCached:0.01,textOutput:0.5,textCacheWrite30m:0.125,textCacheWrite12h:0.25},
+ 'claude-fable-5-2': {provider:'anthropic',textInput:8,textCached:0.2,textOutput:40},
+ 'claude-opus-5-5': {provider:'anthropic',textInput:4,textCached:0.2,textOutput:20},
+ 'claude-sonnet-5-5': {provider:'anthropic',textInput:2,textCached:0.1,textOutput:10},
+ 'claude-haiku-5-5': {provider:'anthropic',textInput:0.1,textCached:0.01,textOutput:0.5},
  'gpt-image-2.5-flare': {provider:'openai',textInput:5,textCached:1.25,imageInput:8,imageCached:2,imageOutput:30},
  'gpt-image-2.5-sunburst': {provider:'openai',textInput:5,textCached:1.25,imageInput:8,imageCached:2,imageOutput:30},
  'gpt-realtime-2.1-mini': {provider:'openai',textInput:0.6,textCached:0.06,textOutput:2.4,audioInput:10,audioCached:0.3,audioOutput:20,imageInput:0.8,imageCached:0.08},
@@ -117,9 +125,23 @@ function deepseekUsage(body) {
  if(![input,output,cached,reasoning,u.total_tokens].every(tokens)||cached>input||reasoning>output||u.total_tokens!==input+output)return {};
  return {textInput:input-cached,textCached:cached,textOutput:output};
 }
+export function normaliseAnthropicUsage(body) {
+ const u=body?.usage;
+ if(!u)return {};
+ const input=u.input_tokens,cached=u.cache_read_input_tokens??0,written=u.cache_creation_input_tokens??0,output=u.output_tokens,thinking=u.output_tokens_details?.thinking_tokens??0;
+ if(![input,cached,written,output,thinking,input+cached].every(tokens)||written!==0||thinking>output)return {};
+ // Anthropic input_tokens excludes cache reads; output_tokens includes thinking.
+ // The adapter does not enable cache writes. Unexpected writes remain unpriced.
+ return {textInput:input,textCached:cached,textOutput:output};
+}
 // Flatten only billing fields; no prompts, transcripts, images, names or credentials.
 export function normaliseUsage(model, body) {
  model=normaliseGoogleModel(model);
+ if(['claude-fable-5-2','claude-opus-5-5','claude-sonnet-5-5','claude-haiku-5-5'].includes(model)) {
+  const usage=normaliseAnthropicUsage(body);
+  if(model==='claude-haiku-5-5'&&usage.textInput+usage.textCached>100000)return {};
+  return usage;
+ }
  if(model==='gemini-3.1-flash-image'||model==='gemini-3-pro-image')return googleImageUsage(body);
  if(model==='gemini-3-flash-preview'||model==='gemini-3.1-pro-preview'||model==='deepseek-v4.1-flash-1017-maas'||model==='deepseek-v4.1-flash-maas')return googleTextUsage(body);
  if(model==='deepseek-flash'||model==='deepseek-v4-pro')return deepseekUsage(body);
@@ -131,11 +153,17 @@ export function normaliseUsage(model, body) {
   if(d&&number(d.audio_tokens)&&number(d.text_tokens)&&number(u.output_tokens))return {audioInput:d.audio_tokens,textInput:d.text_tokens,textOutput:u.output_tokens};
   return {};
  }
- if(model==='gpt-6.1-sol'||model==='gpt-6.1-terra') {
-  if(!number(u.input_tokens)||!number(u.output_tokens))return {};
-  const cached=u.input_tokens_details?.cached_tokens??0;
-  if(!number(cached)||cached>u.input_tokens)return {};
-  return {textInput:u.input_tokens-cached,textCached:cached,textOutput:u.output_tokens};
+ if(['gpt-6.1-sol','gpt-6.1-terra','gpt-6.2-astra','gpt-6.2-sol','gpt-6-luna'].includes(model)) {
+  if(!tokens(u.input_tokens)||!tokens(u.output_tokens))return {};
+  const reasoning=u.output_tokens_details?.reasoning_tokens??0;
+  if(!tokens(reasoning)||reasoning>u.output_tokens||(u.total_tokens!=null&&u.total_tokens!==u.input_tokens+u.output_tokens))return {};
+  const cached=u.input_tokens_details?.cached_tokens??0,written=u.input_tokens_details?.cache_write_tokens??0;
+  if(![cached,written].every(tokens)||cached+written>u.input_tokens)return {};
+  const split=u.input_tokens_details?.cache_write_tokens_details;
+  if(written||split) {
+   if(!split||![split.ttl_30m_tokens,split.ttl_12h_tokens].every(tokens)||split.ttl_30m_tokens+split.ttl_12h_tokens!==written)return {};
+  }
+  return {textInput:u.input_tokens-cached-written,textCached:cached,textOutput:u.output_tokens,...(written?{textCacheWrite30m:split.ttl_30m_tokens,textCacheWrite12h:split.ttl_12h_tokens}:{})};
  }
  if(model.startsWith('gpt-image-')) {
   const d=u.input_tokens_details;

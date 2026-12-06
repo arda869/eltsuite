@@ -3683,6 +3683,7 @@ const J = {
       return values;
     };
     const showsModel = async (trigger, id) => (await trigger.innerText()).includes(ALL_MODELS[id].label);
+    const effortLabel = value => ({ none:'Off', minimal:'Minimal', low:'Low', medium:'Medium', high:'High', xhigh:'Extra high', max:'Maximum' }[value] || value);
     await p.evaluate(() => {
       const fs = JSON.parse(localStorage.getItem('mockfs'));
       fs['superAdmins/teacher@example.com'] = { name: 'Arda', by: 'x', byName: 'The owner', at: Date.now() };
@@ -3692,8 +3693,27 @@ const J = {
     await p.locator('.hq-nav-i:has-text("AI routing lab")').click();
     await see(p, '#routing-model-outline', 'the live model selectors');
     await see(p, '.hq-nav-i:has-text("Super admins")', 'the preserved Super Admin navigation');
-    if (await p.locator('.routing-model-field button.sel').count() !== AI_ACTIONS.length || await p.locator('.routing-provider-field button.sel').count() !== AI_ACTIONS.length) throw Error('Every live action needs provider and model selectors');
+    if (await p.locator('button[id^="routing-model-"]').count() !== AI_ACTIONS.length || await p.locator('.routing-provider-field button.sel').count() !== AI_ACTIONS.length) throw Error('Every live action needs provider and model selectors');
     if (await p.locator('.routing-lab select').count()) throw Error('Routing controls must use the suite’s styled dropdowns');
+    for (const action of AI_ACTIONS) {
+      if (!await showsModel(p.locator('#routing-model-' + action.id), action.defaultModel)) throw Error('Initial model is not the actual default: ' + action.id);
+      if (!(await p.locator('#routing-provider-select-' + action.id).innerText()).includes(ALL_MODELS[action.defaultModel].provider)) throw Error('Initial provider is not the actual default: ' + action.id);
+      const model = ALL_MODELS[action.defaultModel], allowed = model.reasoningEfforts || [];
+      if (allowed.length) {
+        const initialEffort = allowed.includes(action.defaultReasoningEffort) ? action.defaultReasoningEffort : model.defaultReasoningEffort;
+        if ((await p.locator('#routing-thinking-' + action.id).innerText()).trim() !== effortLabel(initialEffort)) throw Error('Initial thinking effort is not the actual default: ' + action.id);
+      }
+    }
+    for (const [id, name] of [['openai','OpenAI'],['googleAIStudio','Google AI Studio'],['runway','Runway']]) {
+      const card = p.locator('.routing-key-card').filter({ has: p.getByRole('heading', { name, exact: true }) });
+      await card.getByText('Key saved', { exact: true }).waitFor();
+      if (await card.locator('input[type="password"]').count()) throw Error(name + ' must recognize its existing saved key without displaying it');
+      if ((await card.innerText()).includes('Configured')) throw Error(name + ' must use real credential metadata rather than an assumed status');
+      await card.getByRole('button', { name: 'Edit', exact: true }).click();
+      if (await p.locator('#routing-key-' + id).inputValue()) throw Error(name + ' replacement key must be blank');
+      await card.getByRole('button', { name: 'Cancel', exact: true }).click();
+    }
+    if (await p.locator('.routing-cloud-card input[type="password"]').count()) throw Error('Google Cloud must use its service account rather than an API key field');
     await see(p, '#routing-model-lesson_image', 'image generation routing');
     await see(p, '#routing-model-recording_speech', 'voice generation routing');
     await p.getByRole('button', { name: 'Music and songs' }).click();
@@ -3706,12 +3726,13 @@ const J = {
     const outline = p.locator('#routing-model-outline');
     const outlineProvider = p.locator('#routing-provider-select-outline');
     if ((await routingOptions(outlineProvider)).includes('Google Cloud')) throw Error('Unchecked cloud providers must not be selectable');
-    if ((await p.locator('.routing-lab').innerText()).includes('Claude')) throw Error('Removed Claude catalogue is still visible');
+    await see(p, 'h3:has-text("Claude / Anthropic")', 'the direct Anthropic key connection');
+    if (await p.locator('#routing-key-anthropic').inputValue()) throw Error('An unsaved Anthropic key must not be prefilled');
     await p.getByRole('button', { name: 'Lesson tools' }).click();
-    if (await p.locator('.routing-model-field button.sel').count() !== AI_ACTIONS.filter(action => action.group === 'tools').length) throw Error('Category filters must show their actions');
+    if (await p.locator('button[id^="routing-model-"]').count() !== AI_ACTIONS.filter(action => action.group === 'tools').length) throw Error('Category filters must show their actions');
     await p.getByRole('button', { name: 'All actions' }).click();
     await p.getByRole('searchbox', { name: 'Search AI actions' }).fill('Lesson outline');
-    if (await p.locator('.routing-model-field button.sel').count() !== 1) throw Error('Search did not narrow the actions');
+    if (await p.locator('button[id^="routing-model-"]').count() !== 1) throw Error('Search did not narrow the actions');
     await chooseSelect(p, outline, 'gpt-6.1-terra');
     await see(p, '.routing-savebar:has-text("1 unsaved change")', 'the pending choice');
     p.once('dialog', dialog => dialog.dismiss());
@@ -3726,6 +3747,16 @@ const J = {
     await see(p, '#routing-model-outline', 'settings after reload');
     if (!await showsModel(outline, 'gpt-6.1-terra')) throw Error('The saved model did not persist');
     if (!await showsModel(p.locator('#routing-model-plan'), 'gpt-6.1-sol')) throw Error('Partial saves lost unchanged defaults');
+    await chooseSelect(p, p.locator('#routing-thinking-outline'), 'high');
+    await see(p, '.routing-savebar:has-text("1 unsaved change")', 'an effort-only change');
+    await p.getByRole('button', { name: 'Save changes', exact: true }).click();
+    await see(p, '.routing-notice:has-text("Model choices saved")', 'the saved thinking effort');
+    await p.reload();
+    await see(p, '#routing-thinking-outline', 'thinking effort after reload');
+    if ((await p.locator('#routing-thinking-outline').innerText()).trim() !== 'High' || !await showsModel(outline, 'gpt-6.1-terra')) throw Error('Saving thinking effort must persist it without changing the model');
+    await chooseSelect(p, p.locator('#routing-thinking-outline'), 'low');
+    await p.getByRole('button', { name: 'Discard', exact: true }).click();
+    if ((await p.locator('#routing-thinking-outline').innerText()).trim() !== 'High') throw Error('Discard must restore the saved thinking effort');
     await p.getByRole('button', { name: 'Check text models', exact: true }).click();
     await see(p, '.routing-notice:has-text("verified and ready")', 'verified cloud models');
     if (!(await routingOptions(outlineProvider)).includes('Google Cloud')) throw Error('Verified cloud models must become selectable');
@@ -3780,6 +3811,30 @@ const J = {
     await eleven.getByRole('button', { name: 'Remove key', exact: true }).click();
     await see(p, '#routing-key-elevenlabs', 'a deleted credential can be replaced');
     if (await p.locator('#routing-key-elevenlabs').inputValue()) throw Error('Deleting a key must not recover old input');
+    for (const [id, name] of [['openai','OpenAI'],['googleAIStudio','Google AI Studio'],['runway','Runway'],['deepseek','DeepSeek'],['anthropic','Claude / Anthropic']]) {
+      const card = p.locator('.routing-key-card').filter({ has: p.getByRole('heading', { name, exact: true }) });
+      if (await card.locator('input[type="password"]').count()) {
+        await p.locator('#routing-key-' + id).fill('fixture-provider-' + id);
+        await card.getByRole('button', { name: 'Save key', exact: true }).click();
+        await card.getByRole('button', { name: 'Edit', exact: true }).waitFor();
+      }
+      await card.getByRole('button', { name: 'Check connection' }).click();
+      await see(p, '.routing-notice:has-text("connection verified")', name + ' connection checked');
+      await card.getByRole('button', { name: 'Edit', exact: true }).click();
+      await p.locator('#routing-key-' + id).fill('fixture-provider-' + id);
+      await card.getByRole('button', { name: 'Save replacement' }).click();
+      await card.getByRole('button', { name: 'Edit', exact: true }).waitFor();
+      await card.getByRole('button', { name: 'Delete', exact: true }).click();
+      await card.getByRole('button', { name: 'Remove key', exact: true }).click();
+      await see(p, '#routing-key-' + id, name + ' removed key');
+      if (await p.locator('#routing-key-' + id).inputValue()) throw Error(name + ' deleted key field must be blank');
+      if (id === 'openai' && !await showsModel(p.locator('#routing-model-plan'), 'gpt-6.1-terra')) throw Error('Removing an API key must not silently change a saved model choice');
+      await p.locator('#routing-key-' + id).fill('fixture-provider-' + id);
+      await card.getByRole('button', { name: 'Save key', exact: true }).click();
+      await card.getByRole('button', { name: 'Edit', exact: true }).waitFor();
+      if (await card.locator('input[type="password"]').count()) throw Error(name + ' must hide the key after saving');
+    }
+    if (await p.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }).includes('fixture-provider-'))) throw Error('An API key was persisted in browser storage');
     await p.getByRole('button', { name: 'Lesson tools' }).click();
     await p.evaluate(() => window.scrollTo(0, 0));
     mkdirSync('outputs/ai-routing-lab', { recursive: true });

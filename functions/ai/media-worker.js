@@ -10,7 +10,6 @@ import { PILOT_MODEL } from './budget.js';
 import { getAuth } from 'firebase-admin/auth';
 import { usageContext, chargeFeature } from './feature-usage.js';
 import { onDocumentWritten } from 'firebase-functions/v2/firestore';
-import { defineSecret } from 'firebase-functions/params';
 import { getFirestore, Timestamp } from 'firebase-admin/firestore';
 import { createHash } from 'node:crypto';
 import { generateSpeech } from '../speech/provider.js';
@@ -18,7 +17,6 @@ import { getVoiceConfiguration } from '../speech/voices.js';
 import { canPlan } from './contract.js';
 import { mediaReservation, sameWords, wav } from './media-contract.js';
 import { mediaFailureMessage } from './media-error.js';
-const key=defineSecret('OPENAI_API_KEY');
 const PART=450*1024;
 export async function savePrepared(db,classId,mediaId,bytes,meta){
  const col=db.collection(`classes/${classId}/media`);
@@ -36,7 +34,7 @@ export async function savePrepared(db,classId,mediaId,bytes,meta){
   await batch.commit();
  }
 }
-export const prepareLessonMedia=onDocumentWritten({document:'aiPrivate/{uid}/jobs/{jobId}/media/{assetId}',region:'us-central1',secrets:[key],timeoutSeconds:540,memory:'512MiB',maxInstances:3,concurrency:1,retry:false},event=>withCosts({uid:event.params.uid,classId:event.data?.after.get('classId')},async()=>{
+export const prepareLessonMedia=onDocumentWritten({document:'aiPrivate/{uid}/jobs/{jobId}/media/{assetId}',region:'us-central1',timeoutSeconds:540,memory:'512MiB',maxInstances:3,concurrency:1,retry:false},event=>withCosts({uid:event.params.uid,classId:event.data?.after.get('classId')},async()=>{
  if(event.data?.after.get('status')!=='queued')return;
  const db=getFirestore(),ref=event.data.after.ref,{uid,jobId,assetId}=event.params;
  let asset;
@@ -61,15 +59,15 @@ export const prepareLessonMedia=onDocumentWritten({document:'aiPrivate/{uid}/job
   let bytes;
   if(asset.kind==='image'){
    if(asset.source==='commons') {
-   const photo=await prepareCommonsImage(asset,{generate,apiKey:key.value(),model:PILOT_MODEL});
+   const photo=await prepareCommonsImage(asset,{generate,apiKey:undefined,model:PILOT_MODEL});
    bytes=photo.bytes;asset.credit=photo.credit;asset.alt=photo.alt;
    await ref.update({credit:photo.credit,alt:photo.alt,visualReview:photo.review});
    } else if(asset.source==='editorial') {
-    const illustration=await prepareEditorialIllustration(asset,{generate,apiKey:key.value(),model:PILOT_MODEL,imageModel});
+    const illustration=await prepareEditorialIllustration(asset,{generate,apiKey:undefined,model:PILOT_MODEL,imageModel});
     bytes=illustration.bytes;asset.alt=illustration.alt;
     await ref.update({alt:illustration.alt,visualReview:illustration.review,imageStyle:'editorial'});
    } else {
-    const response=await routedImageResponse('lesson_image',{apiKey:key.value(),resolvedModel:imageModel,timeoutMs:180000,maxBytes:600*1024,request:{model:'gpt-image-2.5-flare',prompt:'Create one original classroom learning image. No text, labels, logos or watermarks. '+asset.prompt,n:1,size:'1024x1024',quality:'low',output_format:'jpeg',output_compression:65}});
+    const response=await routedImageResponse('lesson_image',{apiKey:undefined,resolvedModel:imageModel,timeoutMs:180000,maxBytes:600*1024,request:{model:'gpt-image-2.5-flare',prompt:'Create one original classroom learning image. No text, labels, logos or watermarks. '+asset.prompt,n:1,size:'1024x1024',quality:'low',output_format:'jpeg',output_compression:65}});
     if(!response.ok)throw Error('Image generation failed.');
     const result=await response.json();if(!result.data?.[0]?.b64_json)throw Error('Missing image.');
     bytes=Buffer.from(result.data[0].b64_json,'base64');
@@ -82,7 +80,7 @@ export const prepareLessonMedia=onDocumentWritten({document:'aiPrivate/{uid}/job
    for(const [i,line] of asset.lines.entries()){
     const take=ref.collection('takes').doc(String(i)),old=await take.get();let pcm;
     if(!old.exists){
-     const result=await generateSpeech(key.value(),{text:line.text,voice:voices[speakers.indexOf(line.speaker)%voices.length],expectedModel:speech.model,accent:'',direction:speech.supportsDirections?'Natural conversational English for a classroom listening recording. Read only the supplied words.':''});
+     const result=await generateSpeech(undefined,{text:line.text,voice:voices[speakers.indexOf(line.speaker)%voices.length],expectedModel:speech.model,accent:'',direction:speech.supportsDirections?'Natural conversational English for a classroom listening recording. Read only the supplied words.':''});
      if(!sameWords(line.text,result.transcript))throw Error('The recording did not match its script.');
      pcm=Buffer.from(result.pcm,'base64');
      // Store large PCM in bounded documents; avoid a Firestore size failure after a paid take.

@@ -15,10 +15,12 @@ export function deepSeekRequestBody(request) {
   // remain on the OpenAI and Gemini routes in the server-owned registry.
   if (typeof request.input !== 'string') throw new GenerationError('request');
   if (!Number.isSafeInteger(request.max_output_tokens) || request.max_output_tokens < 1) throw new GenerationError('request');
+  const effort = request.reasoning?.effort ?? 'low';
+  if (!['none', 'low', 'medium', 'high', 'max'].includes(effort)) throw new GenerationError('request');
   const body = {
     model: request.model, input: request.input, instructions: request.instructions,
     store: false, stream: false,
-    reasoning: { effort: request.reasoning?.effort === 'none' ? 'none' : request.reasoning?.effort === 'medium' ? 'high' : 'low' },
+    reasoning: { effort: effort === 'medium' ? 'high' : effort },
     max_output_tokens: Math.min(request.max_output_tokens, modelOutputLimit(request.model)),
     text: { format: { type: 'json_schema', name: request.text.format.name, schema: request.text.format.schema } },
   };

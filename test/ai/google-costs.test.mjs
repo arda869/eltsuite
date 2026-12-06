@@ -258,3 +258,36 @@ test('realtime watchdog bills persisted ASR selection separately and deduplicate
   assert.equal(JSON.stringify([...db.data.values()]).includes('private'),false);
  }
 });
+
+test('direct Claude usage preserves cache reads and thinking totals at each verified model rate',async()=>{
+ const usage={input_tokens:400,cache_read_input_tokens:600,cache_creation_input_tokens:0,output_tokens:200,output_tokens_details:{thinking_tokens:150}};
+ for(const [model,cost] of [['claude-fable-5-2',11320],['claude-opus-5-5',5720],['claude-sonnet-5-5',2860],['claude-haiku-5-5',146]]) {
+  const body={model,usage,content:[{type:'thinking',thinking:'private hidden reasoning'},{type:'text',text:'private generated content'}]};
+  const {attempts,response,db}=await record({url:'https://api.anthropic.com/v1/messages',requestBody:{model,system:'private system prompt',messages:[{role:'user',content:'private classroom prompt'}]},body,headers:{'request-id':'anthropic-request'}});
+  assert.equal(attempts.length,1);
+  const attempt=attempts[0];
+  assert.equal(attempt.model,model);assert.equal(attempt.provider,'anthropic');
+  assert.equal(attempt.actorUid,'learner');assert.equal(attempt.teacherUid,'teacher');assert.equal(attempt.feature,'lessonPlan');
+  assert.deepEqual(attempt.usage,{textInput:400,textCached:600,textOutput:200});
+  assert.equal(attempt.costMicroUsd,cost);assert.equal(attempt.basis,'provider_usage');
+  assert.equal(attempt.providerRequestId,'anthropic-request');assert.equal(attempt.source,SOURCES.anthropic);
+  assert.deepEqual(await response.json(),body);
+  for(const path of attempt.guardPaths)assert.equal(db.data.get(path).committedMicroUsd,cost);
+  const stored=JSON.stringify([...db.data.values()]);
+  for(const sensitive of ['private hidden reasoning','private generated content','private system prompt','private classroom prompt'])assert.equal(stored.includes(sensitive),false);
+ }
+});
+
+test('unexpected Claude cache writes, invalid usage or higher Haiku tariff retain unknown spend',async()=>{
+ for(const usage of [
+  {},{input_tokens:1,output_tokens:2,cache_creation_input_tokens:3},
+  {input_tokens:-1,output_tokens:2},{input_tokens:1,output_tokens:2.5},
+  {input_tokens:1,output_tokens:2,output_tokens_details:{thinking_tokens:3}},
+  {input_tokens:100000,cache_read_input_tokens:1,output_tokens:2},
+ ]) {
+  const {attempts,db}=await record({url:'https://api.anthropic.com/v1/messages',requestBody:{model:'claude-haiku-5-5'},body:{usage}});
+  assert.equal(attempts[0].costMicroUsd,null);assert.equal(attempts[0].basis,'unknown');
+  for(const path of attempts[0].guardPaths)assert.equal(db.data.get(path).committedMicroUsd,attempts[0].ceilingMicroUsd);
+ }
+ for(const url of ['https://api.anthropic.com/v1/messages/count_tokens','https://api.anthropic.com.example.org/v1/messages'])assert.equal((await record({url,requestBody:{model:'claude-sonnet-5-5'},body:{usage:{input_tokens:1,output_tokens:2}}})).attempts.length,0);
+});

@@ -6,14 +6,10 @@ import { onSchedule } from "firebase-functions/v2/scheduler";
 import { styleOf } from "./styles.js";
 import {HttpsError } from 'firebase-functions/v2/https';
 import {onCall} from '../costs/callable.js';
-import { defineSecret } from "firebase-functions/params";
 import { getFirestore } from "firebase-admin/firestore";
 import { authorizeTeacher } from "../speech/access.js";
 import { videoRequest, videoBody, runway, characterImage } from "./contract.js";
-// Bind configured secrets independently of discovery-time feature flags.
-// A runtime flag can enable video after discovery, but cannot inject an omitted secret.
-const runwayKey = defineSecret("RUNWAYML_API_SECRET"),
-  imageKey = defineSecret("OPENAI_API_KEY");
+// Provider adapters read the latest saved keys for each request and scheduled poll.
 const DB = () => getFirestore();
 const enabled = () => process.env.VIDEO_AI_ENABLED === "true";
 const error = (code, message) => new HttpsError(code, message);
@@ -135,7 +131,6 @@ async function reserve(uid, d, auth) {
 export const videoStudio = onCall(
   {
     region: "us-central1",
-    secrets: [runwayKey, imageKey],
     maxInstances: 3,
     concurrency: 1,
     timeoutSeconds: 300,
@@ -208,7 +203,7 @@ export const videoStudio = onCall(
       if (!j.providerId) return { status: "starting" };
       if (d.action === "cancel") {
         await runway(
-          runwayKey.value(),
+          undefined,
           `tasks/${encodeURIComponent(j.providerId)}`,
           undefined,
           "DELETE",
@@ -220,7 +215,7 @@ export const videoStudio = onCall(
       let result;
       try {
         result = await runway(
-          runwayKey.value(),
+          undefined,
           `tasks/${encodeURIComponent(j.providerId)}`,
         );
       } catch (e) {
@@ -308,7 +303,7 @@ export const videoStudio = onCall(
       const reservation=await reserve(uid,d,req.auth);
       if(reservation.existing)return {jobId:d.requestId,status:reservation.existing.status,plan:reservation.existing.plan||null};
       try {
-        const plan=await planVideo(imageKey.value(),d.brief,styleOf(d.visualStyle).prompt,characters);
+        const plan=await planVideo(undefined,d.brief,styleOf(d.visualStyle).prompt,characters);
         await reservation.ref.update({status:"complete",plan});
         return {jobId:d.requestId,status:"complete",plan};
       } catch {
@@ -341,7 +336,7 @@ export const videoStudio = onCall(
     try {
       if (d.action === "generate") {
         const result = await runway(
-          runwayKey.value(),
+          undefined,
           references.length ? "image_to_video" : "text_to_video",
           videoBody({
             ...d,
@@ -361,7 +356,7 @@ export const videoStudio = onCall(
         d.action === "character"
           ? `Original educational character reference. ${styleOf(d.visualStyle).prompt} ${d.prompt}. Full body, clean simple background. Keep distinctive design details. No text or logos.`
           : `Create a single wide scene for animation: ${styleOf(d.visualStyle).prompt} ${d.prompt}. Preserve the exact character designs from the reference images. No extra text or logos.`;
-      const bytes = await characterImage(imageKey.value(), prompt, references);
+      const bytes = await characterImage(undefined, prompt, references);
       const assetId = await store(
         uid,
         d.name || "Character",
@@ -391,7 +386,6 @@ export const refreshVideoJobs = onSchedule(
   {
     schedule: "every 5 minutes",
     region: "us-central1",
-    secrets: [runwayKey],
     maxInstances: 1,
     timeoutSeconds: 300,
     memory: "512MiB",

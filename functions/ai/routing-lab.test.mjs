@@ -1,12 +1,27 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { routingLab, checkCredential, destroySecret } from './routing-lab.js';
+import { routingLab as actualRoutingLab, checkCredential, destroySecret } from './routing-lab.js';
 import { AI_ACTIONS, TEXT_MODELS, MEDIA_MODELS } from './models.js';
 import { LIVE_ROUTING_DOCUMENT } from './live-routing.js';
 import { GenerationError } from './errors.js';
 import { trackedFetch } from '../costs/fetch.js';
 import { AI_FEATURES as USAGE_FEATURES, validateLimits } from './feature-usage.js';
 import { validateReleases, validateTestingAccess } from './feature-release.js';
+import { PROVIDER_SECRETS, providerSecretMetadata, readProviderSecret, resolveProviderKey } from './provider-secrets.js';
+
+const legacyProviders = ['openai', 'googleAIStudio', 'runway'];
+function routingLab(db, auth, data, deps = {}) {
+  return actualRoutingLab(db, auth, data, {
+    providerSecretMetadata: async provider => {
+      const saved = db.documents.get('aiRoutingLabCredentials/' + provider);
+      const stored = saved?.stored ?? saved?.connected ?? legacyProviders.includes(provider);
+      return { stored, status: stored ? 'not_checked' : 'missing', version: stored ? saved?.secretVersion || '1' : saved?.secretVersion || null };
+    },
+    readSecret: async provider => provider === 'openai' ? deps.openaiKey || 'openai-test-fixture' : 'test-provider-fixture',
+    ...deps,
+    ...(deps.storeSecret ? { storeSecret: async (...args) => (await deps.storeSecret(...args)) || { version: String(Number(db.documents.get('aiRoutingLabCredentials/' + args[0])?.secretVersion || 0) + 1) } } : {}),
+  });
+}
 
 function fakeDb() {
   const documents = new Map();
@@ -48,7 +63,9 @@ test('admin model probes never become teacher allowances or release controls', (
 test('keys start absent, are checked without generation, and never enter Firestore', async () => {
   const db = fakeDb();
   const status = await routingLab(db, admin, { action: 'status' });
-  assert.deepEqual(status.credentials, {});
+  assert.equal(Object.keys(status.credentials).length, 6);
+  assert.equal(status.credentials.openai.stored, true);
+  assert.equal(status.credentials.elevenlabs.stored, false);
   assert.equal(status.jobs.tasks.live, 'openai:gpt-6.1-sol');
   assert.equal(status.actions.length, AI_ACTIONS.length);
   assert.equal(status.version, 0);
@@ -405,7 +422,7 @@ test('direct DeepSeek checks reuse a legacy saved key and record production usag
       }),
     });
     assert.equal(reads, 1); assert.equal(result.models['deepseek-v4-pro'].ready, true);
-    assert.equal(db.documents.get('aiRoutingModelChecks/deepseek-v4-pro').keyRevision, 'legacy');
+    assert.equal(db.documents.get('aiRoutingModelChecks/deepseek-v4-pro').keyRevision, 'secret:1');
     const attempts = [...db.documents.entries()].filter(([path]) => path.startsWith('aiCostAttempts/')).map(([, value]) => value);
     assert.equal(attempts.length, 1); assert.equal(attempts[0].provider, 'deepseek'); assert.equal(attempts[0].status, 'success'); assert.ok(attempts[0].costMicroUsd > 0);
     await routingLab(db, admin, { action: 'saveRoutes', routes: { outline: 'deepseek-v4-pro' }, version: 0 });
@@ -429,6 +446,49 @@ test('learner ASR checks use the current OpenAI key and stay separate from timed
   assert.equal(JSON.stringify([...db.documents.values()]).includes('openai-asr-fixture'), false);
 });
 
+test('Anthropic capability checks use the locked saved key and native counted production path', async () => {
+  const db = fakeDb(), previous = process.env.K_SERVICE, calls = [];
+  process.env.K_SERVICE = 'routing-anthropic-test';
+  await db.doc('aiRoutingLabCredentials/anthropic').set({ stored: true, connected: true, secretVersion: '3', keyRevision: 'secret:3' });
+  try {
+    const result = await routingLab(db, admin, { action: 'checkModel', model: 'claude-sonnet-5-5' }, { readSecret: async provider => { assert.equal(provider, 'anthropic'); return 'anthropic-locked-fixture'; },
+      providerFetchImpl: (url, init) => trackedFetch(url, init, async (actual, options) => {
+        calls.push(actual); assert.equal(options.headers['x-api-key'], 'anthropic-locked-fixture');
+        assert.equal(options.headers['anthropic-version'], '2026-10-21');
+        if (actual.endsWith('/count_tokens')) return response(200, { input_tokens: 12 });
+        assert.equal(JSON.parse(options.body).max_tokens, 2048);
+        return response(200, { model: 'claude-sonnet-5-5', stop_reason: 'end_turn', content: [{ type: 'text', text: '{"ok":true}' }], usage: { input_tokens: 12, output_tokens: 4, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 } });
+      }),
+    });
+    assert.equal(result.models['claude-sonnet-5-5'].ready, true);
+    assert.deepEqual(calls, ['https://api.anthropic.com/v1/messages/count_tokens', 'https://api.anthropic.com/v1/messages']);
+    const attempts = [...db.documents.entries()].filter(([path]) => path.startsWith('aiCostAttempts/')).map(([, value]) => value);
+    assert.equal(attempts.length, 1); assert.equal(attempts[0].status, 'success'); assert.ok(attempts[0].costMicroUsd > 0);
+    assert.equal(db.documents.get('aiRoutingModelChecks/claude-sonnet-5-5').keyRevision, 'secret:3');
+    assert.doesNotMatch(JSON.stringify([...db.documents.values()]), /anthropic-locked-fixture/);
+  } finally { if (previous === undefined) delete process.env.K_SERVICE; else process.env.K_SERVICE = previous; }
+});
+
+test('new OpenAI model checks count input and use the exact saved key with production accounting', async () => {
+  const db = fakeDb(), previous = process.env.K_SERVICE, calls = [];
+  process.env.K_SERVICE = 'routing-openai-test';
+  try {
+    const result = await routingLab(db, admin, { action: 'checkModel', model: 'gpt-6.2-astra' }, { openaiKey: 'locked-openai-fixture',
+      providerFetchImpl: (url, init) => trackedFetch(url, init, async (actual, options) => {
+        calls.push(actual); assert.equal(options.headers.Authorization, 'Bearer locked-openai-fixture');
+        if (actual.endsWith('/input_tokens')) return response(200, { object: 'response.input_tokens', input_tokens: 12 });
+        assert.equal(JSON.parse(options.body).max_output_tokens, 1024);
+        return response(200, { model: 'gpt-6.2-astra', status: 'completed', output: [{ content: [{ type: 'output_text', text: '{"ok":true}' }] }], usage: { input_tokens: 12, output_tokens: 4, input_tokens_details: { cached_tokens: 0 } } });
+      }),
+    });
+    assert.equal(result.models['gpt-6.2-astra'].ready, true);
+    assert.deepEqual(calls, ['https://api.openai.com/v1/responses/input_tokens', 'https://api.openai.com/v1/responses']);
+    const attempts = [...db.documents.entries()].filter(([path]) => path.startsWith('aiCostAttempts/')).map(([, value]) => value);
+    assert.equal(attempts.length, 1); assert.equal(attempts[0].status, 'success'); assert.ok(attempts[0].costMicroUsd > 0);
+    assert.doesNotMatch(JSON.stringify([...db.documents.values()]), /locked-openai-fixture/);
+  } finally { if (previous === undefined) delete process.env.K_SERVICE; else process.env.K_SERVICE = previous; }
+});
+
 test('model check leases prevent duplicate paid samples and quotas count individual models', async () => {
   const db = fakeDb(), model = 'gemini-3-flash-preview', day = new Date().toISOString().slice(0, 10);
   let release, entered;
@@ -442,6 +502,95 @@ test('model check leases prevent duplicate paid samples and quotas count individ
   await db.doc(`aiRoutingModelCheckLimits/admin_${day}`).set({ checks: 19 });
   await assert.rejects(routingLab(db, admin, { action: 'checkGoogleCloud' }, { checkGoogleModel: () => { throw Error('cap must prevent all samples'); } }), { code: 'resource-exhausted' });
   assert.equal(db.documents.get(`aiRoutingModelCheckLimits/admin_${day}`).checks, 19);
+});
+
+test('thinking changes save atomically with routes and clear incompatible overrides explicitly', async () => {
+  const db = fakeDb(), initial = await routingLab(db, admin, {});
+  assert.equal(initial.thinking.outline, 'low'); assert.equal(initial.thinking.review, 'medium');
+  const saved = await routingLab(db, admin, { action: 'saveRoutes', thinking: { outline: 'high' }, version: 0 });
+  assert.equal(saved.thinking.outline, 'high'); assert.equal(saved.routes.outline, initial.routes.outline);
+  assert.deepEqual(db.documents.get(LIVE_ROUTING_DOCUMENT).routes, {});
+  const model = 'deepseek-v4.1-flash-1017-maas';
+  await db.doc('aiRoutingModelChecks/' + model).set({ status: 'verified' });
+  await assert.rejects(routingLab(db, admin, { action: 'saveRoutes', routes: { outline: model }, version: 1 }), { code: 'invalid-argument' });
+  const changed = await routingLab(db, admin, { action: 'saveRoutes', routes: { outline: model }, thinking: { outline: null }, version: 1 });
+  assert.equal(changed.thinking.outline, null); assert.equal(changed.routes.outline, model);
+  assert.equal(Object.hasOwn(db.documents.get(LIVE_ROUTING_DOCUMENT).thinking, 'outline'), false);
+  await assert.rejects(routingLab(db, admin, { action: 'saveRoutes', thinking: { outline: 'high' }, version: 1 }), { code: 'aborted' });
+  for (const thinking of [{ invented: 'high' }, { recording_speech: 'low' }, { outline: true }])
+    await assert.rejects(routingLab(db, admin, { action: 'saveRoutes', thinking, version: 2 }), { code: 'invalid-argument' });
+});
+
+test('all added provider key checks authenticate without generation and never expose account data', async () => {
+  const cases = [
+    ['openai', 'https://api.openai.com/v1/models', 'Authorization', 'Bearer '],
+    ['googleAIStudio', 'https://generativelanguage.googleapis.com/v1beta/models?pageSize=1', 'x-goog-api-key', ''],
+    ['runway', 'https://api.dev.runwayml.com/v1/organization', 'Authorization', 'Bearer '],
+    ['anthropic', 'https://api.anthropic.com/v1/models?limit=1', 'x-api-key', ''],
+  ];
+  for (const [provider, url, header, prefix] of cases) {
+    const db = fakeDb(); let writes = 0;
+    const result = await routingLab(db, admin, { action: 'connect', provider, key: 'provider-fixture-key' }, {
+      fetchImpl: async (actual, init) => {
+        assert.equal(actual, url); assert.equal(init.method, undefined); assert.equal(init.body, undefined);
+        assert.equal(init.headers[header], prefix + 'provider-fixture-key');
+        if (provider === 'runway') assert.equal(init.headers['X-Runway-Version'], '2024-11-06');
+        if (provider === 'anthropic') assert.equal(init.headers['anthropic-version'], '2026-10-21');
+        return response(200, { account: 'private-account-fixture' });
+      }, storeSecret: async () => { writes++; return { version: '7' }; },
+    });
+    assert.equal(result.stored, true); assert.equal(result.connected, true); assert.equal(writes, 1);
+    assert.equal(db.documents.get('aiRoutingLabCredentials/' + provider).secretVersion, '7');
+    assert.doesNotMatch(JSON.stringify([...db.documents.values()]), /provider-fixture-key|private-account-fixture/);
+    await assert.rejects(routingLab(db, admin, { action: 'connect', provider, key: 'rejected-fixture-key' }, { fetchImpl: async () => response(401), storeSecret: async () => { throw Error('must preserve prior version'); } }));
+    assert.equal(db.documents.get('aiRoutingLabCredentials/' + provider).secretVersion, '7');
+  }
+});
+
+test('existing key discovery never reads payloads and deletion disables established baseline models', async () => {
+  const db = fakeDb(), inspected = [];
+  const status = await routingLab(db, admin, {}, { providerSecretMetadata: async provider => { inspected.push(provider); return { stored: legacyProviders.includes(provider), status: legacyProviders.includes(provider) ? 'not_checked' : 'missing', version: legacyProviders.includes(provider) ? '4' : null }; } });
+  assert.deepEqual(inspected.sort(), Object.keys(PROVIDER_SECRETS).sort());
+  assert.equal(status.credentials.openai.stored, true); assert.equal(status.credentials.openai.connected, false);
+  assert.equal(status.models['gpt-6.1-sol'].ready, true); assert.equal(status.models['lyria-3.5'].ready, true);
+  await routingLab(db, admin, { action: 'deleteCredential', provider: 'openai' }, { destroySecret: async () => {} });
+  const after = await routingLab(db, admin, {});
+  assert.equal(after.credentials.openai.stored, false); assert.equal(after.models['gpt-6.1-sol'].ready, false);
+  await assert.rejects(routingLab(db, admin, { action: 'saveRoutes', routes: { outline: 'gpt-6.1-sol' }, version: 0 }), { code: 'failed-precondition' });
+});
+
+test('provider presence uses only version metadata and resolves every canonical secret slot', async () => {
+  for (const [provider, name] of Object.entries(PROVIDER_SECRETS)) {
+    const calls = [];
+    const metadata = await providerSecretMetadata(provider, secretFetch(async (url, init) => {
+      calls.push(url); assert.equal(init.method, 'GET'); assert.equal(url.endsWith(':access'), false);
+      assert.ok(url.endsWith('/secrets/' + name + '/versions/latest'));
+      return response(200, { name: 'projects/123/secrets/' + name + '/versions/9', state: 'ENABLED' });
+    }));
+    assert.deepEqual(metadata, { stored: true, status: 'not_checked', version: '9' }); assert.equal(calls.length, 1);
+  }
+  const destroyed = await providerSecretMetadata('openai', secretFetch(async () => response(200, { name: 'projects/123/secrets/OPENAI_API_KEY/versions/9', state: 'DESTROYED' })));
+  assert.equal(destroyed.stored, false);
+});
+
+test('production key resolution rotates immediately and never falls back after deletion', async () => {
+  const previous = globalThis.fetch, previousEnv = process.env.OPENAI_API_KEY; let value = 'current-test-value', reads = 0;
+  process.env.OPENAI_API_KEY = 'local-env-fixture';
+  globalThis.fetch = secretFetch(async url => {
+    assert.match(url, /\/secrets\/OPENAI_API_KEY\/versions\/latest:access$/); reads++;
+    return value ? response(200, { payload: { data: Buffer.from(value).toString('base64') } }) : response(404);
+  });
+  try {
+    assert.equal(await resolveProviderKey('openai', 'stale-bound-value', { runtime: true }), 'current-test-value');
+    value = 'rotated-test-value';
+    assert.equal(await resolveProviderKey('openai', 'stale-bound-value', { runtime: true }), 'rotated-test-value');
+    value = '';
+    await assert.rejects(resolveProviderKey('openai', 'stale-bound-value', { runtime: true }), error => error.details.credentialStatus === 'missing');
+    assert.equal(reads, 3);
+    await assert.rejects(resolveProviderKey('openai', 'stale-bound-value', { secretProvider: async () => '' }), error => error.details.credentialStatus === 'missing');
+    assert.equal(await resolveProviderKey('openai', 'local-fixture', { runtime: false }), 'local-fixture');
+    assert.equal(await resolveProviderKey('openai', undefined, { runtime: false }), 'local-env-fixture');
+  } finally { globalThis.fetch = previous; if (previousEnv === undefined) delete process.env.OPENAI_API_KEY; else process.env.OPENAI_API_KEY = previousEnv; }
 });
 
 function secretFetch(handler) {

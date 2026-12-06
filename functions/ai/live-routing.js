@@ -1,5 +1,5 @@
 import { getFirestore } from 'firebase-admin/firestore';
-import { modelFor, mediaModelFor, TEXT_ACTIONS } from './models.js';
+import { modelFor, reasoningFor, mediaModelFor, TEXT_ACTIONS } from './models.js';
 import { GenerationError } from './errors.js';
 
 export const LIVE_ROUTING_DOCUMENT = 'aiRouting/settings';
@@ -7,8 +7,23 @@ export const LIVE_ROUTING_DOCUMENT = 'aiRouting/settings';
 // No process cache: an administrator's saved choice is used by the next request,
 // including requests handled by an already warm function instance.
 export async function liveModelFor(name, requested, { db } = {}) {
-  if (!TEXT_ACTIONS.some(action => action.id === name)) return modelFor(name, requested);
-  return readLiveRoute(modelFor, name, requested, db);
+  return (await liveRoutingFor(name, requested, { db })).model;
+}
+
+// Model and reasoning come from the same snapshot, so an admin save cannot mix
+// a new model with the previous model's thinking level in a running request.
+export async function liveRoutingFor(name, requested, { db } = {}) {
+  const resolve = settings => {
+    const model = modelFor(name, requested, settings?.routes);
+    return { model, effort: reasoningFor(name, model, settings?.thinking) };
+  };
+  if (!TEXT_ACTIONS.some(action => action.id === name) || (!db && !process.env.K_SERVICE && !process.env.FIRESTORE_EMULATOR_HOST)) return resolve({});
+  try {
+    const snapshot = await (db ?? getFirestore()).doc(LIVE_ROUTING_DOCUMENT).get();
+    return resolve(snapshot.exists ? snapshot.data() : {});
+  } catch {
+    throw new GenerationError('provider');
+  }
 }
 
 export async function liveMediaModelFor(name, requested, { db } = {}) {

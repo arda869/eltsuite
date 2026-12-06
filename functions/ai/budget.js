@@ -20,11 +20,17 @@ export const PRICE_REVIEW_AFTER = Date.parse('2027-02-01T00:00:00Z');
 export function checkModel(model, now = Date.now()) {
   if (!Object.hasOwn(TEXT_MODELS, model) || now >= PRICE_REVIEW_AFTER || modelOutputLimit(model) < 1) throw Error('The pilot model prices need review before generation can continue.');
 }
+// Retain the existing $0.20 input and $0.24 output allocations per call.
+// Higher-priced models receive smaller limits before content is sent to them.
+export function modelInputLimit(model) {
+  if (!Object.hasOwn(TEXT_MODELS, model)) throw Error('The AI model is not supported.');
+  return Math.min(MAX_INPUT_TOKENS, Math.floor(MAX_INPUT_PRICE * MAX_INPUT_TOKENS / Math.max(MAX_INPUT_PRICE, TEXT_MODELS[model].input)));
+}
 // A dearer model gets fewer output tokens, never a larger per-call reservation.
 export function modelOutputLimit(model) {
   if (!Object.hasOwn(TEXT_MODELS, model)) throw Error('The AI model is not supported.');
   const rates = TEXT_MODELS[model];
-  return Math.min(MAX_OUTPUT_TOKENS, rates.maxOutputTokens, Math.floor((RESERVATION_PER_CALL - MAX_INPUT_TOKENS * Math.max(MAX_INPUT_PRICE, rates.input)) / Math.max(MAX_OUTPUT_PRICE, rates.output)));
+  return Math.min(MAX_OUTPUT_TOKENS, rates.maxOutputTokens, Math.floor((RESERVATION_PER_CALL - modelInputLimit(model) * Math.max(MAX_INPUT_PRICE, rates.input)) / Math.max(MAX_OUTPUT_PRICE, rates.output)));
 }
 export function reserveBudget(balance, calls, isAdmin = false) {
   if (!Number.isSafeInteger(balance) || balance < 0 || ![1, 2].includes(calls)) throw Error('Invalid budget record.');
@@ -36,7 +42,7 @@ export function usageCost(usage) {
   const { inputTokens, outputTokens } = usage ?? {};
   const model = usage?.model ?? PILOT_MODEL;
   if (!Object.hasOwn(TEXT_MODELS, model)) throw Error('The provider returned an unsupported billing model.');
-  if (!Number.isSafeInteger(inputTokens) || inputTokens < 0 || inputTokens > MAX_INPUT_TOKENS ||
+  if (!Number.isSafeInteger(inputTokens) || inputTokens < 0 || inputTokens > modelInputLimit(model) ||
       !Number.isSafeInteger(outputTokens) || outputTokens < 0 || outputTokens > modelOutputLimit(model)) throw Error('The provider returned unexpected usage.');
   // Charge full input price even for cached tokens, to err on the conservative side.
   return Math.ceil(inputTokens * Math.max(MAX_INPUT_PRICE, TEXT_MODELS[model].input) + outputTokens * Math.max(MAX_OUTPUT_PRICE, TEXT_MODELS[model].output));

@@ -2,15 +2,17 @@ import WebSocket from 'ws';
 import {createHash} from 'node:crypto';
 import {normaliseUsage} from './pricing.js';
 import {settleAttempt} from './ledger.js';
+import {resolveProviderKey} from '../ai/provider-secrets.js';
 // Runs inside the existing deadline watchdog, not a detached background promise.
 // Client-reported tokens and transcripts are never used for billing.
-export async function monitorSpeakingCosts({db,ref,data,key,hangup,Socket=WebSocket}) {
+export async function monitorSpeakingCosts({db,ref,data,key,hangup,Socket=WebSocket,openaiSecretProvider}) {
  const attemptRef=db.doc('aiCostAttempts/'+data.costAttemptId),snapshot=await attemptRef.get();
  if(snapshot.get('settledAt'))return;
  const attempt={db,ref:attemptRef,id:attemptRef.id,generationId:snapshot.get('generationId'),model:snapshot.get('model')};
  // Old calls predate selectable ASR. New calls persist the server-selected model.
  const transcriptionModel=data.transcriptionModel===undefined?'gpt-4o-mini-transcribe':['gpt-4o-mini-transcribe','gpt-4o-transcribe'].includes(data.transcriptionModel)?data.transcriptionModel:'unknown-transcription';
- const socket=new Socket('wss://api.openai.com/v1/realtime?call_id='+encodeURIComponent(data.callId),{headers:{Authorization:'Bearer '+key}});
+ const currentKey=await resolveProviderKey('openai',key,{secretProvider:openaiSecretProvider});
+ const socket=new Socket('wss://api.openai.com/v1/realtime?call_id='+encodeURIComponent(data.callId),{headers:{Authorization:'Bearer '+currentKey}});
  let queue=Promise.resolve(),broken=transcriptionModel==='unknown-transcription',opened=false,done=false,timer;
  await new Promise(resolve=>{
   const finish=()=>{if(done)return;done=true;clearTimeout(timer);socket.close();resolve();};

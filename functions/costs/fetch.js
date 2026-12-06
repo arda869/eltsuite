@@ -19,14 +19,15 @@ export async function trackedFetch(url,options={},fetchImpl=globalThis.fetch) {
  const googleText=/^(?:[a-z0-9-]+-)?aiplatform\.googleapis\.com$/.test(u.hostname)&&/^\/v1\/projects\/[^/]+\/locations\/[^/]+\/endpoints\/openapi\/chat\/completions$/.test(u.pathname);
  const googleImage=u.hostname==='aiplatform.googleapis.com'&&u.pathname.match(/^\/v1\/projects\/[^/]+\/locations\/global\/publishers\/google\/models\/([^/:]+):generateContent$/);
  const deepseek=u.hostname==='api.deepseek.com'&&/^\/(?:v1\/)?responses$/.test(u.pathname);
+ const anthropic=u.hostname==='api.anthropic.com'&&u.pathname==='/v1/messages';
  const eleven=u.hostname==='api.elevenlabs.io';
  const elevenSpeech=eleven&&/^\/v1\/text-to-speech\/[^/]+(?:\/(?:stream|with-timestamps))?$/.test(u.pathname);
  const elevenTranscription=eleven&&u.pathname==='/v1/speech-to-text';
  const elevenMusic=eleven&&u.pathname==='/v1/music';
  const runway=u.hostname==='api.dev.runwayml.com'&&/\/v1\/(text_to_video|image_to_video)$/.test(u.pathname);
- if(method!=='POST'||!openai&&!googleMusic&&!googleText&&!googleImage&&!deepseek&&!elevenSpeech&&!elevenTranscription&&!elevenMusic&&!runway)return fetchImpl(url,options);
+ if(method!=='POST'||!openai&&!googleMusic&&!googleText&&!googleImage&&!deepseek&&!anthropic&&!elevenSpeech&&!elevenTranscription&&!elevenMusic&&!runway)return fetchImpl(url,options);
  let request={};try{request=typeof options.body==='string'?JSON.parse(options.body):Object.fromEntries(['model','model_id'].map(k=>[k,options.body?.get?.(k)]));}catch{}
- const provider=openai?'openai':googleMusic||googleText||googleImage?'google':deepseek?'deepseek':eleven?'elevenlabs':'runway';
+ const provider=openai?'openai':googleMusic||googleText||googleImage?'google':deepseek?'deepseek':anthropic?'anthropic':eleven?'elevenlabs':'runway';
  const model=googleImage?googleImage[1]:googleText?normaliseGoogleModel(request.model??'unknown'):request.model??request.model_id??'unknown';
  const attempt=await beginAttempt({provider,model,ceilingMicroUsd:runway?Math.ceil(request.duration*120000):googleMusic?80000:5000000});
  try {

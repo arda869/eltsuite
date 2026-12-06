@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -17,6 +17,8 @@ export const ALLOWED_PATHS = new Set([
   '.github/workflows/deploy-ai-routing.yml',
   'docs/ai-routing-inventory.md',
   'functions/ai/brief-image.js',
+  'functions/ai/anthropic-provider.js',
+  'functions/ai/assistant.js',
   'functions/ai/budget.js',
   'functions/ai/deepseek-provider.js',
   'functions/ai/feature-release.js',
@@ -34,23 +36,35 @@ export const ALLOWED_PATHS = new Set([
   'functions/ai/provider-secrets.js',
   'functions/ai/routing-lab.js',
   'functions/ai/routing-lab.test.mjs',
+  'functions/ai/token-count.js',
   'functions/costs/admin.js',
   'functions/costs/fetch.js',
   'functions/costs/pricing.js',
   'functions/costs/realtime.js',
   'functions/definitions/pictures.js',
+  'functions/definitions/index.js',
   'functions/designer/index.js',
+  'functions/games/index.js',
+  'functions/games/check-connection.mjs',
+  'functions/help/index.js',
   'functions/index.js',
+  'functions/learning/reports.js',
+  'functions/linguistics/index.js',
+  'functions/linguistics/deployment.test.mjs',
   'functions/songs/elevenlabs.js',
+  'functions/songs/index.js',
+  'functions/songs/check-connection.mjs',
   'functions/songs/provider.js',
   'functions/speaking/index.js',
   'functions/speech/contract.js',
+  'functions/speech/dialogue.js',
   'functions/speech/elevenlabs.js',
   'functions/speech/index.js',
   'functions/speech/provider.js',
   'functions/speech/transcribe.js',
   'functions/speech/voices.js',
   'functions/video/contract.js',
+  'functions/video/check-connection.mjs',
   'functions/video/index.js',
   'scripts/setup-ai-routing-lab.mjs',
   'scripts/verify-ai-routing-release.mjs',
@@ -64,16 +78,24 @@ export const ALLOWED_PATHS = new Set([
   'src/video/AIVideo.tsx',
   'src/video/VideoBrief.tsx',
   'test/ai/costs.test.mjs',
+  'test/ai/anthropic-provider.test.mjs',
   'test/ai/deepseek-provider.test.mjs',
   'test/ai/google-costs.test.mjs',
   'test/ai/google-provider.test.mjs',
   'test/ai/image-provider.test.mjs',
   'test/ai/live-routing.test.mjs',
   'test/ai/media.test.mjs',
+  'test/ai/media-provider-keys.test.mjs',
+  'test/ai/materials.test.mjs',
+  'test/ai/model-reasoning.test.mjs',
+  'test/ai/provider-keys.test.mjs',
   'test/ai/speaking-routing.test.mjs',
   'test/mock/functions.ts',
   'test/smoke.mjs',
   'test/speech/media-routing.test.mjs',
+  'test/speech/songs.test.mjs',
+  'test/video-provider.test.mjs',
+  'test/video-secret-binding.test.mjs',
 ]);
 
 // Every export whose module imports a changed text/media provider, route resolver,
@@ -113,7 +135,7 @@ function git(...args) {
 }
 
 const PROVIDER_MODULES = [
-  'ai/provider.js', 'ai/image-provider.js', 'speech/provider.js',
+  'ai/provider.js', 'ai/anthropic-provider.js', 'ai/image-provider.js', 'speech/provider.js',
   'speech/transcribe.js', 'speech/voices.js', 'songs/provider.js',
   'songs/elevenlabs.js', 'ai/live-routing.js', 'costs/realtime.js',
   'ai/provider-secrets.js',
@@ -138,13 +160,55 @@ export function functionConsumers(modulePaths) {
   return [...names].sort();
 }
 
+// Some modules export data-only handlers alongside generation handlers. Those
+// siblings are redeployed with their module, but do not need its provider keys.
+const NON_GENERATING_SIBLINGS = new Set([
+  'appliedLinguistics', 'reportEndedLesson', 'reportInactiveLessons',
+  'recordingSongLesson', 'recordingSongResult', 'refreshVideoJobs',
+]);
+export const NEW_PROVIDER_SECRETS = new Set([
+  'ELT_LAB_DEEPSEEK_API_KEY', 'ELT_LAB_ELEVENLABS_API_KEY', 'ELT_LAB_ANTHROPIC_API_KEY',
+]);
+const LEGACY_PROVIDER_SECRETS = new Set(['OPENAI_API_KEY', 'GEMINI_API_KEY', 'RUNWAYML_API_SECRET']);
+
+export function providerSecretConsumers() {
+  const selected = (roots, exclusions = []) => [...new Set([
+    'adminAiRoutingLab',
+    ...functionConsumers(roots).filter(name => !NON_GENERATING_SIBLINGS.has(name) && !exclusions.includes(name)),
+  ])].sort();
+  return new Map([
+    ['OPENAI_API_KEY', selected(['ai/provider.js', 'ai/image-provider.js', 'speech/provider.js', 'speech/transcribe.js', 'speaking/index.js', 'costs/realtime.js'], ['recordingSong', 'recordingVoiceOptions'])],
+    ['GEMINI_API_KEY', ['adminAiRoutingLab', 'recordingSong']],
+    ['RUNWAYML_API_SECRET', ['adminAiRoutingLab', 'refreshVideoJobs', 'videoStudio']],
+    ['ELT_LAB_DEEPSEEK_API_KEY', selected(['ai/deepseek-provider.js'], ['recordingSong', 'closeSpeakingAtDeadline'])],
+    ['ELT_LAB_ELEVENLABS_API_KEY', selected(['speech/provider.js', 'speech/transcribe.js', 'speech/voices.js', 'songs/provider.js'], ['recordingLyrics'])],
+    ['ELT_LAB_ANTHROPIC_API_KEY', selected(['ai/anthropic-provider.js'], ['recordingSong', 'closeSpeakingAtDeadline'])],
+  ]);
+}
+
 export function verifyTargets() {
   const actual = [...new Set(['adminAiCosts', ...functionConsumers(PROVIDER_MODULES)])].sort();
   const expected = [...FUNCTION_NAMES].sort();
   if (JSON.stringify(actual) !== JSON.stringify(expected)) {
     throw new Error(`AI deployment scope changed. Expected ${expected.join(', ')}; found ${actual.join(', ')}.`);
   }
+  for (const [secret, consumers] of providerSecretConsumers()) {
+    const missing = consumers.filter(name => !expected.includes(name));
+    if (missing.length) throw new Error(`${secret}: provider consumers are missing from deployment: ${missing.join(', ')}`);
+  }
   return expected.map((name) => `functions:${name}`).join(',');
+}
+
+export function verifyCredentialBindings() {
+  const registry = readFileSync(resolve(ROOT, 'functions/ai/provider-secrets.js'), 'utf8').match(/export const PROVIDER_SECRETS\s*=\s*Object\.freeze\(\{([\s\S]*?)\}\)/)?.[1];
+  const configured = registry ? [...registry.matchAll(/:\s*['"]([^'"]+)['"]/g)].map(match => match[1]).sort() : [];
+  const expected = [...providerSecretConsumers().keys()].sort();
+  if (JSON.stringify(configured) !== JSON.stringify(expected)) throw new Error('The runtime provider key registry and release IAM scope differ. Review the exact secret slots before deployment.');
+  const bound = [...ALLOWED_PATHS].filter(file => file.startsWith('functions/') && file.endsWith('.js') && existsSync(resolve(ROOT, file))).filter(file => {
+    const source = readFileSync(resolve(ROOT, file), 'utf8');
+    return /defineSecret\(\s*['"](?:OPENAI_API_KEY|GEMINI_API_KEY|RUNWAYML_API_SECRET)['"]\s*\)/.test(source);
+  });
+  if (bound.length) throw new Error(`Managed API keys must be read at request time so deletion cannot break function startup. Remove old secret bindings from: ${bound.join(', ')}`);
 }
 
 export function verifyScope({ workingTree = false } = {}) {
@@ -162,6 +226,7 @@ export function verifyScope({ workingTree = false } = {}) {
   const removed = git('diff', '--name-only', '--diff-filter=D', '--no-renames', BASE_SHA, ...(workingTree ? [] : ['HEAD']));
   if (removed) throw new Error(`This release must not delete repository files: ${removed.replaceAll('\n', ', ')}`);
   verifyTargets();
+  verifyCredentialBindings();
   console.log(`Verified ${changed.length} explicitly allowed files against published source ${BASE_SHA}.`);
   console.log(`Only ${FUNCTION_NAMES.length} AI function exports and main Hosting may be deployed.`);
 }
@@ -241,18 +306,107 @@ export function plannedRuntime(name, functions, projectNumber, { allowNewFunctio
   return defaultRuntime;
 }
 
-export async function verifyCloudAccess({ requireKeyManagement = true, allowNewFunctions = true } = {}) {
+// These are the only application environment settings read by the targeted AI
+// modules. Google-injected identity values, emulator settings and keys are excluded.
+const ENVIRONMENT_FLAGS = {
+  ELT_AI_ENABLED: { value: 'true', modules: ['ai/assistant.js'], valid: value => /^(true|false)$/.test(value) },
+  ELT_AI_MODEL: { value: 'gpt-6.1-sol', modules: ['ai/assistant.js', 'help/index.js', 'learning/reports.js'], valid: value => /^[a-zA-Z0-9._-]{1,100}$/.test(value) },
+  VIDEO_AI_ENABLED: { fallback: 'false', modules: ['video/index.js'], valid: value => /^(true|false)$/.test(value) },
+  VIDEO_PLANNING_ENABLED: { fallback: 'true', modules: ['video/index.js'], valid: value => /^(true|false)$/.test(value) },
+  ELT_CORPUS_CONNECTED: { fallback: 'false', modules: ['linguistics/index.js'], valid: value => /^(true|false)$/.test(value) },
+  ELT_AI_CAPTURE: { fallback: 'off', modules: ['ai/capture.js'], valid: value => /^(on|off)$/.test(value) },
+  ELT_AI_CAPTURE_RATE: { fallback: '0.25', modules: ['ai/capture.js'], valid: value => /^(?:0(?:\.\d+)?|1(?:\.0+)?)$/.test(value) },
+};
+
+export function releaseEnvironment(functions) {
+  const environment = {};
+  for (const [key, spec] of Object.entries(ENVIRONMENT_FLAGS)) {
+    const explicit = new Set(FUNCTION_NAMES.flatMap(name => {
+      const values = functions.get(name)?.serviceConfig?.environmentVariables;
+      return values && Object.hasOwn(values, key) ? [values[key]] : [];
+    }));
+    if ([...explicit].some(value => typeof value !== 'string' || !spec.valid(value))) throw new Error(`${key}: an existing flag value is outside its reviewed format; no value was printed.`);
+    if (explicit.size > 1) throw new Error(`${key}: targeted function settings conflict; no values were printed. Reconcile the existing configuration before deployment.`);
+    const value = [...explicit][0];
+    if (spec.value !== undefined) {
+      if (value !== undefined && value !== spec.value) throw new Error(`${key}: the production setting differs from the approved release baseline; no value was printed.`);
+      environment[key] = spec.value;
+      continue;
+    }
+    // Setting a globally shared .env value must not turn on a flag for an
+    // existing consumer which currently relies on the opposite default.
+    if (value !== undefined) {
+      for (const name of functionConsumers(spec.modules)) {
+        if (!functions.has(name)) continue;
+        const values = functions.get(name)?.serviceConfig?.environmentVariables ?? {};
+        if (!Object.hasOwn(values, key) && value !== spec.fallback) throw new Error(`${key}: configured and defaulted consumers differ; no values were printed. Preserve the per-function behavior before deployment.`);
+      }
+      environment[key] = value;
+    }
+  }
+  return environment;
+}
+
+async function cloudMetadataReader() {
   const require = createRequire(new URL('../functions/package.json', import.meta.url));
   const { GoogleAuth } = require('google-auth-library');
   const client = await new GoogleAuth({ scopes: ['https://www.googleapis.com/auth/cloud-platform'] }).getClient();
-  const blockers = [];
-  async function read(url, method = 'GET', data) {
+  return async function read(url, method = 'GET', data) {
     try { return { ok: true, data: (await client.request({ url, method, data, timeout: 30000 })).data }; }
     catch (error) { return { ok: false, status: Number(error.response?.status) || 'unavailable' }; }
+  };
+}
+
+async function functionEnvironmentMetadata() {
+  const read = await cloudMetadataReader(), functions = new Map();
+  let pageToken = '';
+  do {
+    const fields = 'functions(name,serviceConfig(environmentVariables)),nextPageToken';
+    const response = await read(`https://cloudfunctions.googleapis.com/v2/projects/lesson-lit/locations/us-central1/functions?pageSize=100&fields=${encodeURIComponent(fields)}${pageToken ? '&pageToken=' + encodeURIComponent(pageToken) : ''}`);
+    if (!response.ok) throw new Error(`Could not inspect existing application flags (HTTP ${response.status}). No environment values were printed.`);
+    for (const item of response.data.functions ?? []) {
+      const name = item.name.split('/').at(-1);
+      if (!FUNCTION_NAMES.includes(name)) continue;
+      // Drop all unreviewed fields immediately, before comparison or persistence.
+      const environmentVariables = Object.fromEntries(Object.entries(item.serviceConfig?.environmentVariables ?? {}).filter(([key]) => Object.hasOwn(ENVIRONMENT_FLAGS, key)));
+      functions.set(name, { serviceConfig: { environmentVariables } });
+    }
+    pageToken = response.data.nextPageToken ?? '';
+  } while (pageToken);
+  return functions;
+}
+
+export async function prepareReleaseEnvironment() {
+  const functions = await functionEnvironmentMetadata();
+  const missing = FUNCTION_NAMES.filter(name => name !== 'recordingVoiceOptions' && !functions.has(name));
+  if (missing.length) throw new Error(`Application flags could not be verified for: ${missing.join(', ')}`);
+  const environment = releaseEnvironment(functions);
+  // Firebase's manifest discovery process does not receive these dotenv flags.
+  // Do not risk removing a live conditional Sketch Engine secret binding.
+  if (environment.ELT_CORPUS_CONNECTED === 'true') throw new Error('The existing corpus connection needs its conditional Sketch Engine binding preserved. This release must be reviewed before deployment; no Cloud settings were changed.');
+  writeFileSync(resolve(ROOT, 'functions/.env.lesson-lit'), Object.entries(environment).map(([key, value]) => `${key}=${value}\n`).join(''), { mode: 0o600 });
+  console.log(`Prepared ${Object.keys(environment).length} reviewed application settings from existing production metadata. Values and unreviewed environment data were not printed or copied.`);
+}
+
+export async function verifyPublishedEnvironment() {
+  const expected = Object.fromEntries(readFileSync(resolve(ROOT, 'functions/.env.lesson-lit'), 'utf8').trim().split('\n').filter(Boolean).map(line => line.split('=')));
+  if (Object.keys(expected).some(key => !Object.hasOwn(ENVIRONMENT_FLAGS, key))) throw new Error('The release environment contains an unreviewed setting.');
+  const functions = await functionEnvironmentMetadata();
+  for (const name of FUNCTION_NAMES) {
+    if (!functions.has(name)) throw new Error(`${name}: deployed application flags are unavailable.`);
+    const actual = functions.get(name).serviceConfig.environmentVariables;
+    for (const key of Object.keys(ENVIRONMENT_FLAGS)) {
+      if (actual[key] !== expected[key]) throw new Error(`${name}: ${key} differs from the prepared production settings; no values were printed.`);
+    }
   }
+  console.log('All deployed AI functions retain the reviewed application flags. No environment values were printed.');
+}
+
+export async function verifyCloudAccess({ requireKeyManagement = true, allowNewFunctions = true } = {}) {
+  const read = await cloudMetadataReader(), blockers = [];
   const project = await read('https://cloudresourcemanager.googleapis.com/v1/projects/lesson-lit?fields=projectId,projectNumber');
   if (!project.ok || !project.data.projectNumber) throw new Error(`Could not inspect the release project (HTTP ${project.status ?? 'invalid response'}).`);
-  for (const api of ['aiplatform.googleapis.com', 'cloudcommerceconsumerprocurement.googleapis.com']) {
+  for (const api of ['aiplatform.googleapis.com', 'cloudcommerceconsumerprocurement.googleapis.com', 'secretmanager.googleapis.com']) {
     const service = await read(`https://serviceusage.googleapis.com/v1/projects/${project.data.projectNumber}/services/${api}?fields=state`);
     const state = service.ok ? service.data.state : `unverified (HTTP ${service.status})`;
     console.log(`${api}: ${state}`);
@@ -262,7 +416,7 @@ export async function verifyCloudAccess({ requireKeyManagement = true, allowNewF
   const functions = new Map();
   let pageToken = '';
   do {
-    const fields = 'functions(name,state,serviceConfig(serviceAccountEmail)),nextPageToken';
+    const fields = 'functions(name,state,serviceConfig(serviceAccountEmail,secretEnvironmentVariables(key,secret,version))),nextPageToken';
     const response = await read(`https://cloudfunctions.googleapis.com/v2/projects/lesson-lit/locations/us-central1/functions?pageSize=100&fields=${encodeURIComponent(fields)}${pageToken ? '&pageToken=' + encodeURIComponent(pageToken) : ''}`);
     if (!response.ok) throw new Error(`Could not inspect function runtime identities (HTTP ${response.status}).`);
     for (const item of response.data.functions ?? []) functions.set(item.name.split('/').at(-1), item);
@@ -276,6 +430,10 @@ export async function verifyCloudAccess({ requireKeyManagement = true, allowNewF
       continue;
     }
     if (!functions.has(name)) console.log(`${name}: new callable; reviewed default runtime ${account} will be verified after deployment.`);
+    if (!allowNewFunctions) {
+      const bound = functions.get(name)?.serviceConfig?.secretEnvironmentVariables?.filter(binding => LEGACY_PROVIDER_SECRETS.has(binding.secret) || LEGACY_PROVIDER_SECRETS.has(binding.key)) ?? [];
+      if (bound.length) blockers.push(`${name}: old provider key environment bindings remain: ${bound.map(binding => binding.key).join(', ')}`);
+    }
     accounts.set(name, account);
     const names = runtimes.get(account) ?? [];
     names.push(name);
@@ -301,13 +459,13 @@ export async function verifyCloudAccess({ requireKeyManagement = true, allowNewF
   }
   const routingAccount = accounts.get('adminAiRoutingLab');
   if (routingAccount) {
-    const keyConsumers = [
-      ['ELT_LAB_DEEPSEEK_API_KEY', functionConsumers(['ai/deepseek-provider.js'])],
-      ['ELT_LAB_ELEVENLABS_API_KEY', functionConsumers(['speech/provider.js', 'speech/transcribe.js', 'speech/voices.js', 'songs/provider.js'])],
-    ];
-    for (const [name, consumers] of keyConsumers) {
+    for (const [name, consumers] of providerSecretConsumers()) {
       const secretPolicy = await read(`https://secretmanager.googleapis.com/v1/projects/lesson-lit/secrets/${name}:getIamPolicy?options.requestedPolicyVersion=3`);
       if (!secretPolicy.ok) {
+        if (!requireKeyManagement && secretPolicy.status === 404 && NEW_PROVIDER_SECRETS.has(name)) {
+          console.log(`${name}: optional provider slot is absent; scoped setup may create this empty slot without a key payload.`);
+          continue;
+        }
         blockers.push(`${name}: cannot inspect key-slot permissions (HTTP ${secretPolicy.status})`);
         continue;
       }
@@ -323,11 +481,11 @@ export async function verifyCloudAccess({ requireKeyManagement = true, allowNewF
         const member = `serviceAccount:${account}`;
         const secretRoles = rolesFor(secretPolicy.data.bindings, member);
         const roles = [...rolesFor(policy.data.bindings, member), ...secretRoles];
-        const needed = ['secretmanager.versions.access', 'secretmanager.versions.get', ...(account === routingAccount ? ['secretmanager.versions.add', 'secretmanager.versions.list', 'secretmanager.versions.destroy'] : [])];
+        const needed = ['secretmanager.versions.access', ...(account === routingAccount ? ['secretmanager.versions.get', 'secretmanager.versions.add', 'secretmanager.versions.list', 'secretmanager.versions.destroy'] : [])];
         const missing = [];
         for (const permission of needed) if (!await permits(roles, permission)) missing.push(permission);
         console.log(`${name}: runtime ${account}; consumers ${names.join(', ')}; secret roles ${secretRoles.join(', ') || 'none found'}; ${missing.length ? 'unverified permissions: ' + missing.join(', ') : 'required grants present'}.`);
-        if (missing.length && (requireKeyManagement || account !== routingAccount)) blockers.push(`${name}: ${account} permissions not established: ${missing.join(', ')}`);
+        if (missing.length && requireKeyManagement) blockers.push(`${name}: ${account} permissions not established: ${missing.join(', ')}`);
         else if (missing.length) console.log(`${name}: the scoped key-slot setup must establish these permissions before deployment.`);
       }
     }
@@ -345,8 +503,10 @@ if (process.argv[1] && relative(ROOT, resolve(process.argv[1])) === 'scripts/ver
   else if (mode === 'targets') console.log(verifyTargets());
   else if (mode === 'published') await verifyPublished();
   else if (mode === 'unauthenticated') await verifyUnauthenticated();
+  else if (mode === 'environment') await prepareReleaseEnvironment();
+  else if (mode === 'environment-deployed') await verifyPublishedEnvironment();
   else if (mode === 'cloud') await verifyCloudAccess();
   else if (mode === 'cloud-deployed') await verifyCloudAccess({ allowNewFunctions: false });
   else if (mode === 'cloud-before-key-setup') await verifyCloudAccess({ requireKeyManagement: false });
-  else throw new Error('Choose source, scope, baseline, targets, published, unauthenticated, cloud-before-key-setup, cloud, or cloud-deployed.');
+  else throw new Error('Choose source, scope, baseline, targets, published, unauthenticated, environment, environment-deployed, cloud-before-key-setup, cloud, or cloud-deployed.');
 }

@@ -1,11 +1,19 @@
 import { HttpsError } from 'firebase-functions/v2/https';
 
 // Only the runtime service account can read these keys. Never return them to a client.
-const SECRETS = Object.freeze({ deepseek: 'ELT_LAB_DEEPSEEK_API_KEY', elevenlabs: 'ELT_LAB_ELEVENLABS_API_KEY' });
+export const PROVIDER_SECRETS = Object.freeze({
+  openai: 'OPENAI_API_KEY', googleAIStudio: 'GEMINI_API_KEY', runway: 'RUNWAYML_API_SECRET',
+  deepseek: 'ELT_LAB_DEEPSEEK_API_KEY', elevenlabs: 'ELT_LAB_ELEVENLABS_API_KEY',
+  anthropic: 'ELT_LAB_ANTHROPIC_API_KEY',
+});
 const credentialError = (code, message, status) => new HttpsError(code, message, { credentialStatus: status });
 function secretName(provider) {
-  if (!Object.hasOwn(SECRETS, provider)) throw credentialError('invalid-argument', 'Choose a supported provider.', 'missing');
-  return SECRETS[provider];
+  if (!Object.hasOwn(PROVIDER_SECRETS, provider)) throw credentialError('invalid-argument', 'Choose a supported provider.', 'missing');
+  return PROVIDER_SECRETS[provider];
+}
+function versionNumber(provider, name) {
+  const match = typeof name === 'string' && new RegExp('^projects/[a-zA-Z0-9-]+/secrets/' + secretName(provider) + '/versions/([0-9]+)$').exec(name);
+  return match ? match[1] : null;
 }
 const projectId = () => process.env.GCLOUD_PROJECT || process.env.GCP_PROJECT || 'lesson-lit';
 async function googleToken(fetchImpl = fetch) {
@@ -33,6 +41,10 @@ export async function storeProviderSecret(provider, value, fetchImpl = fetch) {
     method: 'POST', body: { payload: { data: Buffer.from(value, 'utf8').toString('base64') } }, fetchImpl,
   });
   if (!response.ok) throw credentialError('failed-precondition', 'The server cannot save the key securely. Check its Secret Manager permissions.', 'storage_error');
+  const created = await response.json();
+  const version = versionNumber(provider, created.name);
+  if (!version) throw credentialError('failed-precondition', 'The saved key version could not be confirmed.', 'storage_error');
+  return { version };
 }
 
 export async function readProviderSecret(provider, fetchImpl = fetch) {
@@ -53,6 +65,31 @@ export async function readProviderSecret(provider, fetchImpl = fetch) {
   const encoded = body.payload?.data;
   if (typeof encoded !== 'string') throw credentialError('failed-precondition', 'The saved key could not be read securely.', 'storage_error');
   return Buffer.from(encoded, 'base64').toString('utf8');
+}
+
+// Production always resolves the current saved version, so edits take effect
+// without redeployment and deletion cannot fall back to an old bound value.
+// Local scripts and tests may supply synthetic keys or an explicit resolver.
+export async function resolveProviderKey(provider, suppliedKey, { secretProvider, runtime = !!process.env.K_SERVICE } = {}) {
+  const name = secretName(provider);
+  const localKey = !runtime && (suppliedKey || process.env[name]);
+  const value = secretProvider ? await secretProvider(provider) : runtime || !localKey ? await readProviderSecret(provider) : localKey;
+  if (typeof value !== 'string' || !value.trim()) throw credentialError('failed-precondition', 'No saved key is available. Add a key to connect this provider.', 'missing');
+  return value;
+}
+
+// Presence checks use version metadata only. They never retrieve key payloads.
+export async function providerSecretMetadata(provider, fetchImpl = fetch) {
+  const response = await secretRequest(`projects/${projectId()}/secrets/${secretName(provider)}/versions/latest`, { fetchImpl });
+  if (response.status === 404) return { stored: false, status: 'missing', version: null };
+  if (!response.ok) throw credentialError('failed-precondition', 'The saved key status could not be checked. Review Secret Manager permissions.', 'storage_error');
+  const body = await response.json();
+  const version = versionNumber(provider, body.name);
+  if (!version) throw credentialError('failed-precondition', 'The saved key status could not be checked securely.', 'storage_error');
+  if (['DESTROYED', 'DESTROY_SCHEDULED'].includes(body.state)) return { stored: false, status: 'missing', version };
+  if (body.state === 'ENABLED') return { stored: true, status: 'not_checked', version };
+  if (body.state === 'DISABLED') return { stored: true, status: 'storage_error', version };
+  throw credentialError('failed-precondition', 'The saved key version has an unsupported state.', 'storage_error');
 }
 
 export async function destroyProviderSecret(provider, fetchImpl = fetch) {
