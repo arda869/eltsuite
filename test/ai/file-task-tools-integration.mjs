@@ -151,4 +151,62 @@ assert.equal(automatic.status, 'completed');
 assert.match(automatic.result.notes, /60 minutes/);
 await assert.rejects(call({ action: 'fileTaskAiDraft', mode: 'next', requestId: 'invalid-duration', minutes: 0 }), /duration/);
 
+// Duplicate HTTP delivery must reuse a bound job, without a second reservation,
+// allowance charge or provider call while the first worker is still running.
+const dailyUsage = db.doc(`aiFeatureUsage/${uid}/days/${new Date().toISOString().slice(0, 10)}`);
+const countBeforeDuplicate = (await dailyUsage.get()).get('counts.lessonActivities');
+let releaseProvider, reportStarted, duplicateCalls = 0;
+const holdProvider = new Promise(resolve => { releaseProvider = resolve; });
+const providerStarted = new Promise(resolve => { reportStarted = resolve; });
+const duplicateRequest = { auth: { uid, token: {} }, data: { action: 'fileTaskAiDraft', fileId, requestId: 'duplicate-delivery', mode: 'next', direction: 'Create a reading task.' } };
+const duplicateDeps = { db, uid, apiKey: 'test-only', model: 'gpt-6.1-sol', enabled: 'true' };
+const firstDelivery = fileTaskTools(duplicateRequest, { ...duplicateDeps, generateFn: async args => {
+  duplicateCalls++;
+  if (args.name === 'activities') { reportStarted(); await holdProvider; }
+  return generateFn(args);
+} });
+await providerStarted;
+const reservedForFirst = (await budget.get()).get('committedMicroUsd');
+const duplicateDelivery = await fileTaskTools(duplicateRequest, { ...duplicateDeps, generateFn: async () => { throw Error('Duplicate provider call'); } });
+assert.deepEqual(duplicateDelivery, { status: 'running', requestId: 'duplicate-delivery' });
+assert.equal((await budget.get()).get('committedMicroUsd'), reservedForFirst);
+assert.equal((await dailyUsage.get()).get('counts.lessonActivities'), countBeforeDuplicate + 1);
+releaseProvider();
+const firstResult = await firstDelivery;
+assert.equal(firstResult.status, 'completed');
+assert.equal(duplicateCalls, 2, 'one generation and one review run for both deliveries');
+const budgetAfterFirst = (await budget.get()).get('committedMicroUsd');
+assert.deepEqual(await fileTaskTools(duplicateRequest, { ...duplicateDeps, generateFn: async () => { throw Error('Cached result must not call provider'); } }), firstResult);
+assert.equal((await budget.get()).get('committedMicroUsd'), budgetAfterFirst);
+assert.equal((await dailyUsage.get()).get('counts.lessonActivities'), countBeforeDuplicate + 1);
+await assert.rejects(fileTaskTools({ ...duplicateRequest, data: { ...duplicateRequest.data, direction: 'A different task.' } }, duplicateDeps), /changed brief/);
+await db.doc('sharedDocs/another-owned-file').set({ owner: uid, kind: 'lesson', title: 'Other file' });
+await assert.rejects(fileTaskTools({ ...duplicateRequest, data: { ...duplicateRequest.data, fileId: 'another-owned-file' } }, duplicateDeps), /changed brief/);
+
+// Simulate Firestore losing the commit acknowledgement and rerunning the same
+// reservation callback after it has already committed. The owning invocation
+// must continue, without double charging or leaving its own job stuck running.
+const countBeforeRetry = (await dailyUsage.get()).get('counts.lessonActivities');
+const budgetBeforeRetry = (await budget.get()).get('committedMicroUsd');
+let lostAcknowledgement = false, retryCalls = 0;
+const retryDb = {
+  doc: path => db.doc(path),
+  runTransaction: async work => {
+    if (!lostAcknowledgement) {
+      lostAcknowledgement = true;
+      await db.runTransaction(work);
+      return db.runTransaction(work);
+    }
+    return db.runTransaction(work);
+  },
+};
+const retried = await fileTaskTools({ ...duplicateRequest, data: { ...duplicateRequest.data, requestId: 'lost-commit-ack' } }, {
+  ...duplicateDeps, db: retryDb, generateFn: async args => { retryCalls++; return generateFn(args); },
+});
+assert.equal(retried.status, 'completed');
+assert.equal(retryCalls, 2);
+assert.equal((await dailyUsage.get()).get('counts.lessonActivities'), countBeforeRetry + 1);
+assert.equal((await budget.get()).get('committedMicroUsd') - budgetBeforeRetry, 2400);
+assert.equal((await db.doc(`aiPrivate/${uid}/jobs/lost-commit-ack`).get()).get('status'), 'completed');
+
 console.log('PASS standalone AI: owner gate, optional blank direction, review before apply, reloadable inline key, answers, edit, differentiation, stale draft and idempotency (fake provider).');

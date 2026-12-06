@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fileTaskDraftResult, fileTaskFailure, generateFileTaskWithinDeadline } from '../../functions/ai/file-task-tools.js';
+import { fileTaskDraftResult, fileTaskFailure, generateFileTaskWithinDeadline, fileTaskRequestFingerprint, existingFileTaskReply } from '../../functions/ai/file-task-tools.js';
 
 const { GenerationError } = await import('../../functions/ai/errors.js');
 
@@ -197,4 +197,52 @@ test('an expired completeness check cannot accept a draft or begin another repai
     calls++; return { value: { complete: false, issues: ['Missing questions.'] } };
   } }), error => error.reason === 'editorial');
   assert.equal(calls, 2, 'insufficient repair plus final-review budget never starts a repair');
+});
+
+
+test('duplicate draft requests resume their own status but cannot change the operation', async () => {
+  const request = { fileId: 'lesson1', mode: 'next', direction: 'Create a reading task.', minutes: 60 };
+  const fingerprint = fileTaskRequestFingerprint(request);
+  const binding = { fileId: request.fileId, fingerprint, executionToken: 'first-invocation', requestId: 'request1' };
+  const record = { action: 'fileTaskAiDraft', fileId: request.fileId, fingerprint, executionToken: binding.executionToken, status: 'running' };
+  assert.equal(existingFileTaskReply(record, binding), null, 'a committed transaction retry continues its own worker');
+  assert.deepEqual(existingFileTaskReply(record, { ...binding, executionToken: 'second-invocation' }), { status: 'running', requestId: 'request1' }, 'a duplicate delivery does not start another worker');
+  const { encodeGenerationResult } = await import('../../functions/ai/storage.js');
+  const result = fileTaskDraftResult('next', generated, [], 10);
+  assert.deepEqual(existingFileTaskReply({ ...record, status: 'completed', ...encodeGenerationResult(result) }, binding), { status: 'completed', result, requestId: 'request1' });
+  assert.deepEqual(existingFileTaskReply({ ...record, status: 'failed', error: 'Safe failure', failureCode: 'timeout' }, binding), { status: 'failed', error: 'Safe failure', failureCode: 'timeout' });
+  for (const change of [{ direction: 'A different brief.' }, { minutes: 30 }, { mode: 'edit', taskId: 'task2' }, { fileId: 'another-lesson' }]) {
+    assert.throws(() => existingFileTaskReply(record, { ...binding, fingerprint: fileTaskRequestFingerprint({ ...request, ...change }) }), /changed brief/);
+  }
+  assert.throws(() => existingFileTaskReply({ ...record, action: 'activities' }, binding), /changed brief/);
+  assert.throws(() => existingFileTaskReply({ ...record, fileId: 'another-lesson' }, binding), /changed brief/);
+  assert.throws(() => existingFileTaskReply({ ...record, fingerprint: undefined }, binding), /changed brief/, 'unbound legacy jobs use status instead of accepting changed data');
+  const version = { ...request, mode: 'differentiate', taskId: 'task1', variantLabel: 'Supported' };
+  for (const change of [{ taskId: 'task2' }, { variantLabel: 'Stretch' }]) assert.notEqual(fileTaskRequestFingerprint(version), fileTaskRequestFingerprint({ ...version, ...change }));
+  assert.equal(fileTaskRequestFingerprint(request), fileTaskRequestFingerprint({ ...request, requestId: 'another-id', variantLabel: 'Stretch' }), 'irrelevant UI fields do not change a creation request');
+});
+
+test('standalone review checks the specific trial defects and carries concrete repairs forward', async () => {
+  const { fileTaskCreationContract } = await import('../../functions/ai/file-task-tools.js');
+  const contract = fileTaskCreationContract(60);
+  const defects = ['The 12 judgement keys repeat an obvious three-answer cycle.', 'The claimed completed trial contradicts the proposed future trial.', 'Example answers are visible before the requested attempt.', 'Manual prompt numbers duplicate native numbering and misidentify the key.'];
+  const calls = [];
+  await completionCall({ args: { ...completionArgs, ...contract }, generate: async args => {
+    calls.push(args);
+    if (args.name === 'editorial_repair') {
+      assert.deepEqual(args.input.repair.issues, defects);
+      assert.ok(args.instructions.startsWith(contract.instructions), 'repair preserves the standalone generation contract');
+      return { value: generated };
+    }
+    assert.match(args.instructions, /counterevidence from absence/);
+    assert.match(args.instructions, /predictable repeated answer cycles/);
+    assert.match(args.instructions, /example=true answers being visible immediately/);
+    assert.match(args.instructions, /manual numeric prefixes/);
+    assert.match(args.instructions, /concrete blocking defects, not optional improvements/);
+    return { value: calls.length === 1 ? { complete: false, issues: defects } : { complete: true, issues: [] } };
+  } });
+  assert.match(contract.instructions, /redesign statements while keeping their order of evidence/);
+  assert.match(contract.instructions, /ordinary question when they must decide before feedback/);
+  assert.match(contract.instructions, /omit manual question-number prefixes/);
+  assert.deepEqual(calls.map(args => args.name), ['review', 'editorial_repair', 'review']);
 });

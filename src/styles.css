@@ -1579,7 +1579,7 @@ body.is-dragging-inline, body.is-dragging-inline * { cursor: grabbing !important
 .av-opt.on { background: var(--surface); box-shadow: 0 0 0 2px var(--ink); }
 .av-opt.taken { cursor: not-allowed; }
 .av-opt.taken :is(.avatar-pic, .avatar-fallback) { opacity: 0.4; filter: grayscale(0.6); }
-.av-label { font: 11px var(--sans); color: var(--muted); }
+.av-label { font: 11px var(--sans); color: var(--ink); }
 .av-dialog .hint { color: var(--ink); }
 .person .avatar-pic, .person .avatar-fallback { margin-right: 2px; }
 .lg-name .avatar-pic, .lg-name .avatar-fallback { margin-right: 2px; }
