@@ -36,13 +36,13 @@ test('both direct DeepSeek routes consume the saved secret and validate actual o
       },
     });
     assert.equal(secretReads, 1); assert.equal(calls, 1);
-    assert.deepEqual(result, { value: { ok: true }, usage: { inputTokens: 100, outputTokens: 60 } });
+    assert.deepEqual(result, { value: { ok: true }, usage: { inputTokens: 100, outputTokens: 60, model } });
   }
 });
 
 test('direct usage includes reasoning once, validates cache totals and fails closed on limits', () => {
-  assert.deepEqual(deepSeekUsage(complete), { inputTokens: 100, outputTokens: 60 });
-  for (const patch of [{ total_tokens: 159 }, { output_tokens: 24001, total_tokens: 24101 }, { input_tokens: -1 }, { input_tokens_details: { cached_tokens: 101 } }, { output_tokens_details: { reasoning_tokens: 61 } }, { total_tokens: undefined }]) assert.throws(() => deepSeekUsage({ usage: { ...complete.usage, ...patch } }), fails('usage'));
+  assert.deepEqual(deepSeekUsage(complete, 'deepseek-v4-pro'), { inputTokens: 100, outputTokens: 60, model: 'deepseek-v4-pro' });
+  for (const patch of [{ total_tokens: 159 }, { output_tokens: 24001, total_tokens: 24101 }, { input_tokens: -1 }, { input_tokens_details: { cached_tokens: 101 } }, { output_tokens_details: { reasoning_tokens: 61 } }, { total_tokens: undefined }]) assert.throws(() => deepSeekUsage({ usage: { ...complete.usage, ...patch } }, 'deepseek-v4-pro'), fails('usage'));
 });
 
 test('direct DeepSeek preserves refusal, truncation, validation and safe error behavior', async () => {
@@ -54,7 +54,7 @@ test('direct DeepSeek preserves refusal, truncation, validation and safe error b
 
 test('oversized direct requests never read a key or call a token-count endpoint', async () => {
   let calls = 0;
-  await assert.rejects(generateDeepSeek({ ...options, request: { ...request, input: 'x'.repeat(100000) }, secretProvider: async () => { calls++; }, fetchImpl: async () => { calls++; } }), fails('input_limit'));
+  await assert.rejects(generateDeepSeek({ ...options, request: { ...request, input: 'x'.repeat(150000) }, secretProvider: async () => { calls++; }, fetchImpl: async () => { calls++; } }), fails('input_limit'));
   assert.equal(calls, 0);
 });
 
@@ -66,4 +66,60 @@ test('direct connection probe uses the locked key and requires ok:true', async (
   } });
   assert.equal(result.model, 'deepseek-v4-pro');
   await assert.rejects(checkDeepSeekModel('deepseek-v4-pro', { key: 'locked-test-key', fetchImpl: response({ ...complete, output: [{ type: 'message', content: [{ type: 'output_text', text: '{"ok":false}' }] }] }) }), fails('output_validation'));
+});
+
+test('Class Create a task requests retain all native tools and fit the same dollar reservation', async () => {
+  const { taskCreationSchema, activityInstructions } = await import('../../functions/ai/activities.js');
+  const { modelInputLimit } = await import('../../functions/ai/budget.js');
+  const fullSchema = taskCreationSchema(false);
+  let calls = 0;
+  for (const model of ['deepseek-v4-pro', 'deepseek-flash']) {
+    await assert.rejects(generate({ name: 'activities', schema: fullSchema, instructions: activityInstructions,
+      input: { brief: { objectives: 'Create a complete reading lesson.', duration: 60 }, approvedPlan: { learnerMaterials: [{ task: 'Original lesson material. '.repeat(1200) }] } },
+      routingDb: { doc: () => ({ get: async () => ({ exists: true, data: () => ({ routes: { activities: model } }) }) }) },
+      deepseekSecretProvider: async () => 'synthetic-test-only',
+      fetchImpl: async (url, init) => {
+        calls++;
+        assert.equal(url, 'https://api.deepseek.com/responses');
+        const body = JSON.parse(init.body);
+        assert.equal(body.model, model);
+        assert.ok(body.text.format.schema.$defs.importElement.anyOf.some(branch => branch.properties.kind.enum[0] === 'ca-board'));
+        assert.ok(Buffer.byteLength(init.body) + 1000 < modelInputLimit(model));
+        assert.match(body.instructions, /AVAILABLE EDITOR CATALOGUE/);
+        return { ok: false, status: 429, json: async () => ({}) };
+      },
+    }), fails('rate_limit'));
+  }
+  assert.equal(calls, 2);
+});
+
+test('direct byte limits include multibyte text and reject exactly one byte beyond the bound', async () => {
+  const { modelInputLimit } = await import('../../functions/ai/budget.js');
+  for (const model of ['deepseek-v4-pro', 'deepseek-flash']) {
+    const base = { ...request, model, input: '漢字' };
+    const overhead = Buffer.byteLength(JSON.stringify(deepSeekRequestBody(base))) + 1000;
+    const exact = { ...base, input: base.input + 'x'.repeat(modelInputLimit(model) - overhead) };
+    assert.equal(Buffer.byteLength(JSON.stringify(deepSeekRequestBody(exact))) + 1000, modelInputLimit(model));
+    assert.throws(() => deepSeekRequestBody({ ...exact, input: exact.input + 'x' }), fails('input_limit'));
+    assert.deepEqual(deepSeekUsage({ ...complete, model: 'untrusted-alias' }, model), { model, inputTokens: 100, outputTokens: 60 });
+  }
+  assert.throws(() => deepSeekUsage(complete, 'unknown-provider-model'), fails('usage'));
+});
+
+test('the real Class planner stage contract fits direct DeepSeek with its approved seven-stage plan', async () => {
+  const { activitySchema, activityInstructions } = await import('../../functions/ai/activities.js');
+  const { generationSchema } = await import('../../functions/ai/contract.js');
+  const { stageContract } = await import('../../functions/ai/sequence.js');
+  const contract = stageContract('activities', generationSchema(activitySchema), { stages: Array.from({ length: 7 }, (_, i) => ({ id: `s${i}`, minutes: 10, title: `Stage ${i + 1}`, aim: 'Read accurately.', interaction: 'pairs' })) });
+  let calls = 0;
+  await assert.rejects(generate({ name: 'activities', schema: contract.schema, instructions: activityInstructions + contract.instructions,
+    input: { ...contract.input, approvedPlan: { learnerMaterials: [{ task: 'Original reading and task material. '.repeat(1000) }] } },
+    routingDb: { doc: () => ({ get: async () => ({ exists: true, data: () => ({ routes: { activities: 'deepseek-v4-pro' } }) }) }) },
+    deepseekSecretProvider: async () => 'synthetic-test-only', fetchImpl: async (_url, init) => {
+      calls++; const body = JSON.parse(init.body);
+      assert.equal(Object.keys(body.text.format.schema.properties.tasks.properties).length, 7);
+      return { ok: false, status: 429, json: async () => ({}) };
+    },
+  }), fails('rate_limit'));
+  assert.equal(calls, 1);
 });

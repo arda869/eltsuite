@@ -92,6 +92,27 @@ assert.equal((await file.collection('tasks').get()).size, beforeTasks);
 assert.equal((await call({ action: 'fileTaskAiApply', requestId: 'incomplete' })).status, 'failed');
 assert.equal((await budget.get()).get('committedMicroUsd') - beforeBudget, 4800, 'failed drafts still settle every completed provider call');
 
+// A size/account failure remains visible after refresh and releases the reserve.
+const { GenerationError } = await import('../../functions/ai/errors.js');
+for (const reason of ['input_limit', 'credentials']) {
+  const beforeFailureBudget = (await budget.get()).get('committedMicroUsd');
+  const requestId = 'failure-' + reason;
+  const response = await fileTaskTools({ auth: { uid, token: {} }, data: { action: 'fileTaskAiDraft', fileId, requestId, mode: 'next', direction: '' } }, {
+    db, uid, apiKey: 'test-only', model: 'gpt-6.1-sol', enabled: 'true',
+    generateFn: async () => { const error = new GenerationError(reason); error.message = 'PRIVATE-CANARY'; throw error; }
+  });
+  assert.equal(response.status, 'failed');
+  assert.equal(response.failureCode, reason);
+  assert.ok(response.error.includes(new GenerationError(reason).message));
+  assert.doesNotMatch(response.error, /PRIVATE-CANARY/);
+  assert.deepEqual(await call({ action: 'fileTaskAiStatus', requestId }), response);
+  const stored = await db.doc(`aiPrivate/${uid}/jobs/${requestId}`).get();
+  assert.equal(stored.get('failureCode'), reason);
+  assert.equal(stored.get('reservationReleased'), true);
+  assert.equal((await budget.get()).get('committedMicroUsd'), beforeFailureBudget);
+  assert.equal((await file.collection('tasks').get()).size, beforeTasks);
+}
+
 const automatic = await fileTaskTools({ auth: { uid, token: {} }, data: { action: 'fileTaskAiDraft', fileId, requestId: 'duration', mode: 'next', direction: 'Create a 60 minute task.' } }, {
   db, uid, apiKey: 'test-only', model: 'gpt-6.1-sol', enabled: 'true',
   generateFn: async args => {

@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fileTaskDraftResult } from '../../functions/ai/file-task-tools.js';
+import { fileTaskDraftResult, fileTaskFailure } from '../../functions/ai/file-task-tools.js';
+
+const { GenerationError } = await import('../../functions/ai/errors.js');
 
 const content = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'I ' }, { type: 'gap', attrs: { id: 'g1', answers: [] } }, { type: 'text', text: ' yesterday.' }] }] };
 const source = { id: 'task1', title: 'Complete the sentence', instructions: 'Use the past tense.', content, key: {}, notes: '', order: 0 };
@@ -104,4 +106,53 @@ test('completion deadline and malformed reviews fail closed without an unbounded
   await assert.rejects(completionCall({ deadline: Date.now() + 1000, generate: async () => { calls++; } }), error => error.reason === 'editorial');
   assert.equal(calls, 0);
   await assert.rejects(completionCall({ generate: async () => ({ value: { complete: true } }) }), /number of entries/);
+});
+
+
+test('standalone failures show actionable safe reasons rather than hiding every error', () => {
+  for (const reason of ['input_limit', 'credentials', 'billing', 'model_access', 'access', 'rate_limit', 'timeout', 'connection', 'output_limit', 'guidance_privacy', 'editorial']) {
+    const original = new GenerationError(reason);
+    const expected = original.message;
+    original.message = 'PRIVATE-CANARY provider response with key and prompt';
+    const failed = fileTaskFailure(original);
+    assert.equal(failed.failureCode, reason);
+    assert.ok(failed.error.endsWith(`[${reason}]`));
+    if (reason !== 'editorial') assert.ok(failed.error.includes(expected));
+    assert.match(failed.error, /lesson is unchanged/);
+    assert.doesNotMatch(failed.error, /PRIVATE-CANARY/);
+  }
+});
+
+test('unknown and forged failure reasons never disclose arbitrary exception text', () => {
+  const tampered = new GenerationError('provider'); tampered.reason = 'PRIVATE-CANARY';
+  for (const original of [new Error('PRIVATE-CANARY'), { reason: 'credentials', message: 'PRIVATE-CANARY' }, tampered, null]) {
+    assert.deepEqual(fileTaskFailure(original), {
+      failureCode: 'unknown',
+      error: 'This draft could not finish. Your lesson is unchanged. Please try again. [unknown]',
+    });
+  }
+});
+
+test('a full standalone request reaches direct DeepSeek within its unchanged allowance', async () => {
+  const { fileTaskCreationContract } = await import('../../functions/ai/file-task-tools.js');
+  const { generate } = await import('../../functions/ai/provider.js');
+  const { modelInputLimit } = await import('../../functions/ai/budget.js');
+  let calls = 0;
+  const request = { ...fileTaskCreationContract(), name: 'activities', input: {
+    lessonTitle: 'An IELTS reading lesson', teacherDirection: 'Create the requested IELTS task. '.repeat(90).slice(0, 2500),
+    sourceTasks: [{ title: 'Existing context', input: 'An earlier vocabulary activity. '.repeat(60) }], selectedTask: null,
+    mode: 'next', minutes: null, isFirstActivity: false, editableFields: [], missingAnswers: [],
+  }, routingDb: { doc: () => ({ get: async () => ({ exists: true, data: () => ({ routes: { activities: 'deepseek-v4-pro' }, thinking: { activities: 'medium' } }) }) }) },
+  deepseekSecretProvider: async () => 'synthetic-test-only', fetchImpl: async (url, init) => {
+    calls++;
+    assert.equal(url, 'https://api.deepseek.com/responses');
+    assert.ok(Buffer.byteLength(init.body) + 1000 < modelInputLimit('deepseek-v4-pro'));
+    assert.equal(JSON.parse(init.body).reasoning.effort, 'high');
+    // Deliberately stop at the network boundary: no actual provider or key is used.
+    return { ok: false, status: 429, json: async () => ({ error: { code: 'test' } }) };
+  } };
+  await assert.rejects(generate(request), error => error.reason === 'rate_limit');
+  assert.equal(calls, 1);
+  await assert.rejects(generate({ ...request, input: { ...request.input, sourceTasks: [{ input: 'x'.repeat(100000) }] } }), error => error.reason === 'input_limit');
+  assert.equal(calls, 1, 'oversized input must still fail before a provider call');
 });

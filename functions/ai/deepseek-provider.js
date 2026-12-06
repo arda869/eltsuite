@@ -2,7 +2,7 @@ import { HttpsError } from 'firebase-functions/v2/https';
 import { trackedFetch } from '../costs/fetch.js';
 import { readProviderSecret } from './provider-secrets.js';
 import { TEXT_MODELS } from './models.js';
-import { checkModel, MAX_INPUT_TOKENS, modelOutputLimit, usageCost } from './budget.js';
+import { checkModel, modelInputLimit, modelOutputLimit, usageCost } from './budget.js';
 import { validate } from './contract.js';
 import { GenerationError, httpFailure } from './errors.js';
 
@@ -26,17 +26,18 @@ export function deepSeekRequestBody(request) {
   };
   // Include the entire schema and system instructions. No request is sent to
   // OpenAI to count text intended for DeepSeek.
-  if (Buffer.byteLength(JSON.stringify(body), 'utf8') + 1000 > MAX_INPUT_TOKENS) throw new GenerationError('input_limit');
+  if (Buffer.byteLength(JSON.stringify(body), 'utf8') + 1000 > modelInputLimit(request.model)) throw new GenerationError('input_limit');
   return body;
 }
 
-export function deepSeekUsage(body) {
+export function deepSeekUsage(body, model) {
+  if (TEXT_MODELS[model]?.api !== 'deepseek') throw new GenerationError('usage');
   const u = body?.usage;
   const valid = value => Number.isSafeInteger(value) && value >= 0;
   const inputTokens = u?.input_tokens, outputTokens = u?.output_tokens;
   const cached = u?.input_tokens_details?.cached_tokens ?? 0, reasoning = u?.output_tokens_details?.reasoning_tokens ?? 0;
   if (![inputTokens, outputTokens, u?.total_tokens, cached, reasoning].every(valid) || u.total_tokens !== inputTokens + outputTokens || cached > inputTokens || reasoning > outputTokens) throw new GenerationError('usage');
-  const usage = { inputTokens, outputTokens };
+  const usage = { inputTokens, outputTokens, model };
   try { usageCost(usage); } catch { throw new GenerationError('usage'); }
   return usage;
 }
@@ -68,7 +69,7 @@ export async function generateDeepSeek({ request, schema, fetchImpl = trackedFet
   const content = (Array.isArray(data.output) ? data.output : []).filter(item => item.type === 'message').flatMap(item => item.content ?? []);
   if (content.some(item => item.type === 'refusal')) throw new GenerationError('refusal');
   const text = content.filter(item => item.type === 'output_text').map(item => item.text).join('');
-  const usage = deepSeekUsage(data);
+  const usage = deepSeekUsage(data, request.model);
   let value;
   try { value = validate(schema, JSON.parse(text)); } catch { throw new GenerationError('output_validation'); }
   return { value, usage };

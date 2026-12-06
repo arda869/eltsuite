@@ -37,3 +37,31 @@ test('long activity output is fully reserved and unused allowance is returned',(
  assert.equal(used,240000);assert.ok(reserved.reserved>=used);
  assert.equal(settleBudget(reserved.balance,reserved.reserved,[{inputTokens:30000,outputTokens:18000}]).balance,used);
 });
+
+test('every model maximum fits the existing reservation, including large direct DeepSeek schemas', async () => {
+  const { TEXT_MODELS } = await import('../../functions/ai/models.js');
+  const { modelInputLimit, modelOutputLimit, usageCost, inputBudgetRate } = await import('../../functions/ai/budget.js');
+  for (const model of Object.keys(TEXT_MODELS)) {
+    const inputTokens = modelInputLimit(model), outputTokens = modelOutputLimit(model);
+    assert.ok(usageCost({ model, inputTokens, outputTokens }) <= RESERVATION_PER_CALL, model);
+    if (TEXT_MODELS[model].api === 'deepseek') {
+      assert.equal(inputTokens, 150000);
+      assert.equal(outputTokens, 24000);
+      assert.ok(inputTokens * inputBudgetRate(model) <= 200000);
+      assert.equal(inputBudgetRate(model), TEXT_MODELS[model].input);
+    }
+  }
+});
+
+test('invalid price entries fail closed instead of creating unbounded input allowance', async () => {
+  const { TEXT_MODELS } = await import('../../functions/ai/models.js');
+  const { modelInputLimit, inputBudgetRate } = await import('../../functions/ai/budget.js');
+  const model = TEXT_MODELS['deepseek-v4-pro'], original = model.input;
+  try {
+    for (const invalid of [0, -1, NaN, Infinity, undefined]) {
+      model.input = invalid;
+      assert.throws(() => inputBudgetRate('deepseek-v4-pro'), /price/);
+      assert.throws(() => modelInputLimit('deepseek-v4-pro'), /price/);
+    }
+  } finally { model.input = original; }
+});
