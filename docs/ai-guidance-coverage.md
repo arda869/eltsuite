@@ -1,16 +1,22 @@
 # AI guidance coverage
 
-## Scope and verification status
+## Current restoration status
+
+The broad material and trainer additions described below were withdrawn from generation, editing and review on 6 December 2026 after Arda reported weaker task design. The application again uses its established pedagogy and action contracts from the 2 December release, retaining source-neutral wording, the private-metadata boundary and the narrower feature additions. The 2,614-word material block is no longer appended to these requests. This is a behavioural restoration, not evidence that prompt length alone caused the reported regression.
+
+The historical baseline is `c27978d541d348719a5bca7de714df6f6f004aaa`, the last release ancestor before 5 December Hong Kong time. `pedagogy.js` and the standalone task contract were unchanged from that revision to the pre-refresh `558559d` release. The original pedagogical standard last changed on 1 November before the 6 December refresh.
+
+## Original refresh scope and verification status
 
 This record tracks the source-free guidance refresh dated 6 December 2026. The current reviewed synthesis and operational guides were distilled into original runtime principles. The underlying books were not all reread for this implementation. Coverage means the transferable principles identified in the reviewed guidance and syntheses, not an exhaustive claim about every raw source page.
 
-The core and narrow-feature guidance is integrated into the scoped request routes. The affected AI, coaching, speech and task-creation suites passed 264 tests on 6 December 2026. Provider responses are simulated in these checks; no live model evaluation or production deployment is established by this record. A principle's inclusion in a prompt is different from reliable model application or demonstrated classroom benefit.
+At the time of the refresh, the core and narrow-feature guidance was integrated into the scoped request routes. The broad core addition has since been withdrawn as described above. The affected AI, coaching, speech and task-creation suites passed 264 tests on 6 December 2026. Provider responses are simulated in these checks; no live model evaluation or production deployment is established by this record. A principle's inclusion in a prompt is different from reliable model application or demonstrated classroom benefit.
 
 Private source identities, document titles, evidence locators and source text are excluded from this record. The maintenance boundary is described in [AI guidance maintenance](ai-guidance-maintenance.md).
 
-## Core principles integrated
+## Historical broad principles (withdrawn addition)
 
-The following principles are incorporated in `functions/ai/material-guidance.js`, alongside the existing pedagogy and action contracts. They are applied selectively within the teacher's brief, output schema, supported tools and requested operation.
+The following list records the withdrawn broad addition for review. Some principles already exist in the established pedagogy. Their presence here must not be read as a claim that this whole list is sent to models.
 
 | Area | Runtime application |
 | --- | --- |

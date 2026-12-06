@@ -10,18 +10,20 @@ This document is for maintainers. Do not append repository documentation to prov
 
 ## Runtime responsibilities
 
-`functions/ai/material-guidance.js` contains the current source-free quality principles and selects guidance by job. Existing pedagogy, task schemas, supported native components and action-specific constraints remain authoritative within their scope.
+Material creation, editing and review use the established pedagogy and action contracts from `c27978d541d348719a5bca7de714df6f6f004aaa` (2 December 2026), the last release ancestor before 5 December in Hong Kong. Those contracts were unchanged between that baseline and the pre-refresh release on 6 December. The broad 2,614-word addition introduced by PR #407 has been removed from these requests following a reported task-design regression. The original listening sequence has also been restored. Source-neutral wording and the independent privacy boundary remain.
+
+`functions/ai/material-guidance.js` now selects only the narrow feature guidance below. Do not reintroduce the broad material or trainer block merely to increase coverage. Compare real output against the established behaviour first.
 
 | Request | Guidance scope |
 | --- | --- |
-| Outline and task ideas | Apply quality principles to a concise proposal. Do not generate full materials prematurely. |
-| Plan and activities | Apply the complete material-quality guidance within the approved sequence, audience, aim and output contract. |
-| Review, editorial repair and lesson revision | Inspect actual learner material and repair identified defects while preserving correct content and approved constraints. |
-| Task text edit | Apply relevant quality checks only to the requested, permitted text changes. Preserve structure, media and unrelated material. |
-| Resource adaptation | Preserve the activity's required mechanics and teacher request while applying relevant quality checks. |
+| Outline and task ideas | Established concise outline or idea contracts. No new general material-guidance block. |
+| Plan and activities | Established pedagogy, supported components and the approved sequence, audience and aim. |
+| Review, editorial repair and lesson revision | Established editorial checks and repair boundaries. No new general material-guidance block. |
+| Task text edit | Established permitted-field editing contract, preserving structure and unrelated material. |
+| Resource adaptation | Established adaptation contract and teacher request. |
 | Answer keys | Use the narrow answer-validity and evidence checks; do not redesign the lesson. |
 | Teaching Coach | Use concise, conversational, evidence-focused checks without producing an unsolicited full lesson or assessing the teacher globally. |
-| Teacher training | Use the trainer-specific subset. Do not treat teaching expertise as English proficiency. |
+| Teacher training | Established trainer-session standard. No new broad trainer block; do not treat teaching expertise as English proficiency. |
 | Dialogue creation | Use concise checks for responsive turns, appropriate register, natural follow-ups and a listening purpose within the dialogue request. Do not add full lesson stages. |
 | Contextual definitions | Match the intended sense, learner level and surrounding sentence. Keep the definition, example and optional model consistent; do not add a lesson or unsupported claims. |
 | Classroom games | Preserve the selected game rules, item format and answer contract. Check useful target practice, plausible distractors, clear answers and shortcuts that would allow winning without the intended language. |
@@ -34,7 +36,7 @@ The provider rejects reserved internal research containers before request captur
 
 Teacher-provided lesson content and legitimate public factual sources remain separate. Preserve required public-source attribution and existing lesson references. Do not indiscriminately remove every title, URL, citation or source ID from a teacher's material.
 
-The coverage record in [AI guidance coverage](ai-guidance-coverage.md) separates integrated principles, narrow-feature work and deliberately excluded material. It is not a claim that every useful finding has been incorporated.
+The historical coverage record in [AI guidance coverage](ai-guidance-coverage.md) identifies the withdrawn broad addition and the retained narrow features. It is not a claim that all listed principles currently reach every material request.
 
 ## Adding a new finding
 
@@ -43,7 +45,7 @@ The coverage record in [AI guidance coverage](ai-guidance-coverage.md) separates
 3. Add it to the appropriate static runtime guidance subset. Keep narrower action instructions, teacher choices, native schemas and available capabilities intact.
 4. Review every new string and fixture for source identities, locators, excerpts and research retrieval instructions. Do not place private source names in test fixtures; use synthetic sentinel data for boundary tests.
 5. Run the affected request-level tests, including `node --test test/ai/*.test.mjs`. Verify that permitted public attribution survives and prohibited private metadata stops before transmission.
-6. Review representative generated materials against the cases below when conducting an authorised model evaluation. Record model/version, brief, concrete defects and teacher corrections without claiming broader effectiveness.
+6. Before changing production guidance, compare representative generated materials against the established baseline using the same model/version, reasoning level, brief and output contract. Inspect task design and rendered learner materials, not only valid JSON. Record concrete defects and teacher corrections without claiming broader effectiveness. Include a requested multistage reading lesson, a standalone task, a targeted edit and a role-based communicative activity. Software tests alone cannot approve a pedagogical change.
 7. Update the guidance version and these maintainer notes when behaviour changes. Keep private provenance outside code, release notes and production telemetry.
 
 ## Behavioural evaluation cases

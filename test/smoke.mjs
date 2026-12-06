@@ -3699,7 +3699,7 @@ const J = {
     };
     const showsModel = async (trigger, id) => (await trigger.innerText()).includes(ALL_MODELS[id].label);
     const inlineCheck = async (id, heading, message) => {
-      const result = p.locator('.routing-check-result[data-check-id="' + id + '"]');
+      const result = p.locator('.routing-check-result[data-check-id="' + id + '"]:visible').first();
       await result.locator('strong').filter({ hasText: new RegExp('^' + heading + '$') }).waitFor();
       if (message) await result.getByText(message, { exact: false }).waitFor();
       const timestamp = result.locator('time');
@@ -3803,6 +3803,17 @@ const J = {
     await chooseSelect(p, outline, 'gemini-3-flash-preview');
     if (!await p.getByRole('button', { name: 'Save changes', exact: true }).isDisabled()) throw Error('Unchecked model draft must not be saved');
     await see(p, '#routing-state-outline:has-text("Check model first")', 'the model check requirement');
+    const saveChecks = p.getByRole('region', { name: 'Before you can save' });
+    await saveChecks.getByText(ALL_MODELS['gemini-3-flash-preview'].label, { exact: true }).waitFor();
+    await saveChecks.getByText('Lesson outline', { exact: true }).waitFor();
+    await p.evaluate(() => localStorage.setItem('mockModelCheckFailure', 'gemini-3-flash-preview'));
+    await saveChecks.getByRole('button', { name: 'Check selected ' + ALL_MODELS['gemini-3-flash-preview'].label, exact: true }).click();
+    await inlineCheck('model:gemini-3-flash-preview', 'Check failed');
+    if (!await p.getByRole('button', { name: 'Save changes', exact: true }).isDisabled()) throw Error('A failed selected-model check must keep saving blocked');
+    await p.evaluate(() => localStorage.removeItem('mockModelCheckFailure'));
+    await saveChecks.getByRole('button', { name: 'Check selected ' + ALL_MODELS['gemini-3-flash-preview'].label, exact: true }).click();
+    await inlineCheck('model:gemini-3-flash-preview', 'Check passed');
+    if (!await showsModel(outline, 'gemini-3-flash-preview') || await p.getByRole('button', { name: 'Save changes', exact: true }).isDisabled()) throw Error('Checking from the save area must preserve the draft and enable saving');
     await p.getByRole('button', { name: 'Discard', exact: true }).click();
     if (!await showsModel(outline, 'gpt-6.1-sol')) throw Error('Discard after provider browsing must retain the live model');
     await chooseSelect(p, outlineProvider, 'Anthropic');
@@ -3812,6 +3823,9 @@ const J = {
     await chooseSelect(p, outline, claudeModels[0]);
     await see(p, '#routing-state-outline:has-text("Add key first")', 'the key requirement on an unavailable draft');
     if (!await p.getByRole('button', { name: 'Save changes', exact: true }).isDisabled()) throw Error('A model without a key must not be saved');
+    await saveChecks.getByRole('button', { name: 'Add Claude / Anthropic key', exact: true }).click();
+    if (!await p.locator('#routing-key-anthropic').evaluate(node => node === document.activeElement)) throw Error('The missing-key shortcut must focus the correct provider field');
+    if (!await showsModel(outline, claudeModels[0])) throw Error('Adding a key must not discard a draft route');
     await p.getByRole('button', { name: 'Discard', exact: true }).click();
     await see(p, 'h3:has-text("Claude / Anthropic")', 'the direct Anthropic key connection');
     if (await p.locator('#routing-key-anthropic').inputValue()) throw Error('An unsaved Anthropic key must not be prefilled');

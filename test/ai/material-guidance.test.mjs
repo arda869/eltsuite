@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import * as pedagogy from '../../functions/ai/pedagogy.js';
 import { generate } from '../../functions/ai/provider.js';
-import { materialGuidanceFor, materialQualityGuidance } from '../../functions/ai/material-guidance.js';
+import { materialGuidanceFor } from '../../functions/ai/material-guidance.js';
 
 const schema={type:'object',properties:{ok:{type:'string',maxLength:10}},required:['ok'],additionalProperties:false};
 const materialJobs=['outline','plan','activities','review','editorial_repair','lesson_revision','task_ideas','task_edit','resource_adapt'];
@@ -16,31 +18,41 @@ async function request(name,input={}) {
  return calls[0].body;
 }
 
-test('updated guidance reaches every material job in the actual provider body',async()=>{
- for(const name of materialJobs) {
-  const input={brief:{level:'B1',objectives:'Make a shared decision.'}};
+// Snapshots taken from c27978d (2 December), before the reported changes.
+// The unchanged pedagogical contracts must survive removal of the new overlay.
+// Other exports deliberately retain the source-neutral privacy wording.
+test('established teaching, review, sequencing and age contracts match the historical baseline',()=>{
+ const baseline={
+  materialsPrinciples:'b33d595171588f32dfb8a07bc73188bf7a6597d8569bf784957af96e82bbc7dc',
+  contentReviewStandard:'1a7ee334fa42e135b85a0d8a57e2845fd4d249d8c35dfb8102fb40713f8451c3',
+  referenceLessonStandard:'63a6ee77a6ce1deee197800719bb62e255fcbd754e3beb1f96b5f444278131a5',
+  schoolAgeAssessmentStandard:'c58260ce16918895d0a09084bc039bab2a542986a19222b23f8f622986f77bed',
+  teenLearnerStandard:'c6d4cff11a4865048c250e474b071630731a0006793eb6b2eb17ec2a209a718d',
+  youngLearnerStandards:'d184b123c729b161a24670cb7dd01fc0488831ee16311bbc1b7fc4091a24f1ae',
+ };
+ for(const [name,hash] of Object.entries(baseline)) assert.equal(createHash('sha256').update(pedagogy[name]).digest('hex'),hash,name);
+ for(const value of Object.values(pedagogy)) if(typeof value==='string') assert.doesNotMatch(value,/reference books inform|publisher samples|reference-book text/i);
+});
+
+test('material jobs preserve their established action instructions without the broad guidance addition',async()=>{
+ for(const name of materialJobs) for(const training of [false,true]) {
+  const input={brief:{level:'B1',objectives:'Make a shared decision.'},...(training?{trainingProfile:{programme:'Teacher development'}}:{})};
   const sent=await request(name,input);
-  assert.ok(sent.instructions.includes(materialQualityGuidance),name);
+  assert.equal(materialGuidanceFor(name,input),'',name);
+  assert.doesNotMatch(sent.instructions,/MATERIAL QUALITY GUIDANCE|PROFESSIONAL TRAINING QUALITY|Shortcut check|Information and role integrity/);
   assert.ok(sent.instructions.startsWith('Keep this action and output contract.'),name);
   assert.deepEqual(JSON.parse(sent.input),input,'guidance is not serialized as research input');
-  if(name==='outline') assert.ok(sent.instructions.indexOf('OUTLINE ONLY')>sent.instructions.indexOf(materialQualityGuidance));
+  if(name==='outline') assert.match(sent.instructions,/OUTLINE ONLY/);
   assert.equal(sent.store,false);
  }
 });
 
-test('training, answer checking and coaching have narrower guidance',async()=>{
- for(const name of materialJobs) {
-  const input={trainingProfile:{programme:'Teacher development'}};
-  const sent=await request(name,input);
-  assert.ok(materialGuidanceFor(name,input));
-  assert.ok(sent.instructions.includes(materialGuidanceFor(name,input)));
-  assert.ok(!sent.instructions.includes(materialQualityGuidance));
- }
+test('answer checking and coaching retain only their narrow guidance',async()=>{
  for(const name of ['task_keys','teaching_coach']) {
   const sent=await request(name);
   assert.ok(materialGuidanceFor(name,{}));
-  assert.ok(sent.instructions.includes(materialGuidanceFor(name,{})));
-  assert.ok(!sent.instructions.includes(materialQualityGuidance));
+  assert.equal(sent.instructions,'Keep this action and output contract.\n'+materialGuidanceFor(name,{}));
+  assert.doesNotMatch(sent.instructions,/MATERIAL QUALITY GUIDANCE/);
  }
 });
 

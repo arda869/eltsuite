@@ -54,6 +54,14 @@ jobs:
       - name: AI Cost Intelligence and Excel download browser checks
         timeout-minutes: 5
         run: node test/ai-costs-ui.mjs
+      - name: Standalone AI draft preview and duration checks
+        run: node test/file-lesson-ai-ui.mjs
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Standalone draft completion, billing and apply boundaries
+        run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-file-task-ai "node test/ai/file-task-tools-integration.mjs && node test/ai/file-task-notes-rules.mjs"
       - name: Verify Hosting route and cache headers
         run: npx --yes firebase-tools@14 emulators:exec --only hosting --project demo-hosting-cache "node test/hosting-cache.mjs"
       - name: Prepare existing deployment credentials

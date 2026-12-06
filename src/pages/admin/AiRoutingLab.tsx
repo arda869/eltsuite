@@ -75,7 +75,9 @@ export function AiRoutingLab() {
   const changes = settings?.actions.filter(action => draft[action.id] !== settings.routes[action.id] ||
     effortFor(action, settings.models[draft[action.id]], draftThinking[action.id]) !== effortFor(action, settings.models[settings.routes[action.id]], settings.thinking?.[action.id])) || [];
   const dirty = changes.length > 0;
-  const needsCheck = changes.some(action => settings?.models[draft[action.id]]?.ready === false);
+  const uncheckedModels = [...new Set(changes.filter(action => settings?.models[draft[action.id]]?.ready === false).map(action => draft[action.id]))];
+  const needsCheck = uncheckedModels.length > 0;
+  const selectedChecks = [...new Set(changes.filter(action => settings?.models[draft[action.id]]?.ready === false || checkResults['model:' + draft[action.id]]).map(action => draft[action.id]))];
 
   async function load() {
     setBusy('load'); setError(''); setNotice('');
@@ -316,8 +318,22 @@ export function AiRoutingLab() {
         })}
         {!visibleActions.length && <div className="routing-empty"><strong>No matching actions</strong><p>Try another search or choose a different category.</p><button type="button" className="routing-link" onClick={() => { setSearch(''); setCategory('all'); }}>Show all actions</button></div>}
       </div>
+      {!!selectedChecks.length && <section className="routing-save-checks" aria-labelledby="routing-save-checks-title">
+        <h2 id="routing-save-checks-title">{needsCheck ? 'Before you can save' : 'Selected models checked'}</h2>
+        <p>A saved API key and a model check are separate. Check each selected model once; the result applies to every action using it. Each check makes a small paid sample request.</p>
+        {selectedChecks.map(id => {
+          const model = settings.models[id];
+          const keyMissing = model.requiredKey && !hasKey(settings.credentials[model.requiredKey]);
+          const actions = changes.filter(action => draft[action.id] === id);
+          return <div className="routing-save-check" key={id}>
+            <div><strong>{modelLabel(id, settings.models)}</strong><p>{actions.map(action => action.label).join(', ')}</p><span>{keyMissing ? 'Save an API key first.' : model.ready === false ? model.requiredKey ? 'Your key is saved. This model still needs a successful check.' : 'This model needs a successful check using your Google Cloud connection.' : 'Ready to save.'}</span></div>
+            {keyMissing ? <button type="button" className="btn" disabled={!!busy} onClick={() => { const input = document.getElementById('routing-key-' + model.requiredKey); input?.scrollIntoView({ block: 'center', behavior: 'smooth' }); input?.focus({ preventScroll: true }); }}>Add {keyProviders.find(provider => provider.id === model.requiredKey)?.name} key</button> : model.ready === false && <button type="button" className="btn" disabled={!!busy} aria-label={'Check selected ' + modelLabel(id, settings.models)} onClick={() => void checkModel(id)}>{busy === 'model:' + id ? 'Checking…' : 'Check model'}</button>}
+            {checkFeedback('model:' + id)}
+          </div>;
+        })}
+      </section>}
       <div className={'routing-savebar' + (dirty ? ' has-changes' : '')}>
-        <div aria-live="polite"><strong>{dirty ? changes.length + (changes.length === 1 ? ' unsaved change' : ' unsaved changes') : 'All changes saved'}</strong><span>{needsCheck ? 'Add any required keys and check the selected models before saving.' : dirty ? 'Save applies these choices to the next new request.' : settings.updatedAt ? 'Last saved ' + dateText(settings.updatedAt) : 'Saved choices apply to the next new request.'}</span></div>
+        <div aria-live="polite"><strong>{dirty ? changes.length + (changes.length === 1 ? ' unsaved change' : ' unsaved changes') : 'All changes saved'}</strong><span>{needsCheck ? uncheckedModels.length + (uncheckedModels.length === 1 ? ' selected model needs attention: ' : ' selected models need attention: ') + uncheckedModels.map(id => modelLabel(id, settings.models)).join(', ') + '. See the checks above.' : dirty ? 'Ready to save. Save applies these choices to the next new request.' : settings.updatedAt ? 'Last saved ' + dateText(settings.updatedAt) : 'Saved choices apply to the next new request.'}</span></div>
         <div className="routing-save-actions">{dirty && <button type="button" className="btn" disabled={!!busy} onClick={discard}>Discard</button>}<button type="button" className="btn primary" disabled={!!busy || !dirty || conflict || needsCheck} onClick={() => void save()}>{busy === 'save' ? 'Saving…' : 'Save changes'}</button></div>
       </div>
       <section className="routing-connections" aria-labelledby="routing-connections-title">

@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 export const BASE_SHA = 'c27978d541d348719a5bca7de714df6f6f004aaa';
 // The follow-up is applied to the verified AI routing release; the source scope
 // remains anchored above so unrelated review branches cannot enter this release.
-export const BASE_BUILD = '1796556769432';
+export const BASE_BUILD = '1796557952294';
 export const RELEASE_BRANCH = 'release/ai-routing-google-cloud-20261206';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const SITE = 'https://eltsuite.com';
@@ -26,6 +26,8 @@ export const ALLOWED_PATHS = new Set([
   'functions/ai/brief-image.js',
   'functions/ai/anthropic-provider.js',
   'functions/ai/assistant.js',
+  'functions/ai/activities.js',
+  'functions/ai/file-task-tools.js',
   'functions/ai/budget.js',
   'functions/ai/deepseek-provider.js',
   'functions/ai/errors.js',
@@ -90,6 +92,9 @@ export const ALLOWED_PATHS = new Set([
   'scripts/reuse-ai-routing-browser-check.mjs',
   'scripts/verify-ai-routing-release.mjs',
   'src/editor/MediaBrief.tsx',
+  'src/components/TaskRenderer.tsx',
+  'src/lessons/FileLessonAi.tsx',
+  'src/styles.css',
   'src/lib/speech.ts',
   'src/lib/aiCostExport.ts',
   'src/lib/voicePreviews.ts',
@@ -100,6 +105,9 @@ export const ALLOWED_PATHS = new Set([
   'src/video/AIVideo.tsx',
   'src/video/VideoBrief.tsx',
   'test/ai/costs.test.mjs',
+  'test/ai/file-task-tools.test.mjs',
+  'test/ai/file-task-tools-integration.mjs',
+  'test/file-lesson-ai-ui.mjs',
   'test/ai/content-standard.test.mjs',
   'test/ai/guidance-boundary.test.mjs',
   'test/ai/guidance-deployment.test.mjs',
@@ -417,7 +425,7 @@ async function cloudMetadataReader() {
   };
 }
 
-const GUIDANCE_SOURCE_FILES = ['ai/provider.js', 'ai/material-guidance.js', 'ai/guidance-boundary.js', 'ai/pedagogy.js', 'speaking/contract.js'];
+const GUIDANCE_SOURCE_FILES = ['ai/provider.js', 'ai/material-guidance.js', 'ai/guidance-boundary.js', 'ai/pedagogy.js', 'ai/activities.js', 'ai/file-task-tools.js', 'speaking/contract.js'];
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 
 export function deployedSourceLocator(fn) {

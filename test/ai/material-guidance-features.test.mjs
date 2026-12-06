@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { generate } from '../../functions/ai/provider.js';
-import { materialGuidanceFor, materialQualityGuidance } from '../../functions/ai/material-guidance.js';
+import { materialGuidanceFor } from '../../functions/ai/material-guidance.js';
 
 const jobs = {
  teaching_dialogue: ['DIALOGUE QUALITY', 'Keep supplied speaker IDs and directions separate.', { speakers: [{id:'A'},{id:'B'}],turns:4,focus:'Clarification' }],
@@ -23,7 +23,7 @@ test('narrow feature requests receive only relevant guidance and preserve their 
   const {body}=calls[0];
   assert.equal(body.instructions,instructions+'\n'+materialGuidanceFor(name,input));
   assert.ok(body.instructions.includes(heading));
-  assert.ok(!body.instructions.includes(materialQualityGuidance));
+  assert.doesNotMatch(body.instructions,/MATERIAL QUALITY GUIDANCE/);
   assert.deepEqual(JSON.parse(body.input),input);
   assert.equal(body.text.format.name,name);
   assert.equal(body.text.format.strict,true);

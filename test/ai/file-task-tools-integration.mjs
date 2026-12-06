@@ -24,7 +24,10 @@ let generations = 0;
 const generateFn = async args => {
   generations++;
   let value;
-  if (args.name === 'task_edit') value = { summary: 'Clearer title.', changes: [{ path: 'title', before: args.input.sourceTasks[0].title, after: 'A memorable day' }], answers: [] };
+  if (args.name === 'review') {
+    assert.ok(args.input.draft.content, 'review sees the rendered native task');
+    value = { complete: true, issues: [] };
+  } else if (args.name === 'task_edit') value = { summary: 'Clearer title.', changes: [{ path: 'title', before: args.input.sourceTasks[0].title, after: 'A memorable day' }], answers: [] };
   else if (args.name === 'task_keys') value = { entries: [{ taskId: 'first', questionId: 'missing', answerJson: '{"answers":["went"]}', reason: 'Past time.' }], issues: [] };
   else value = { title: 'Yesterday', rationale: 'Past tense practice.', differentiation: 'No class data.', recycling: 'No class data.', tasks: [activity] };
   return { value, usage: { inputTokens: 100, outputTokens: 100 } };
@@ -63,5 +66,43 @@ await call({ action: 'fileTaskAiDraft', mode: 'edit', taskId: added.taskId, requ
 await file.collection('tasks').doc(added.taskId).update({ title: 'Manually changed' });
 await assert.rejects(call({ action: 'fileTaskAiApply', requestId: 'stale' }), /changed/);
 await assert.rejects(call({ action: 'fileTaskAiDraft', mode: 'next', requestId: 'intruder' }, 'someone-else'), /own this Lesson/);
-assert.equal(generations, 5);
+assert.equal(generations, 7, 'creation and differentiation each include one independent review');
+
+const old = await call({ action: 'fileTaskAiDraft', mode: 'next', requestId: 'legacy' });
+assert.equal(old.status, 'completed');
+await db.doc(`aiPrivate/${uid}/jobs/legacy`).update({ completionChecked: false });
+await assert.rejects(call({ action: 'fileTaskAiApply', requestId: 'legacy' }), /older draft/);
+
+const budget = db.doc('aiBudgets/' + new Date().toISOString().slice(0, 7));
+const beforeBudget = (await budget.get()).get('committedMicroUsd');
+const beforeTasks = (await file.collection('tasks').get()).size;
+const incomplete = { ...activity, format: 'reading', questions: [], teacherNotes: 'The questions have not been supplied.' };
+const seen = [];
+const failed = await fileTaskTools({ auth: { uid, token: {} }, data: { action: 'fileTaskAiDraft', fileId, requestId: 'incomplete', mode: 'next', direction: 'A reading task with questions.', minutes: 10 } }, {
+  db, uid, apiKey: 'test-only', model: 'gpt-6.1-sol', enabled: 'true',
+  generateFn: async args => {
+    seen.push(args.name);
+    return { value: args.name === 'review' ? { complete: false, issues: ['All requested questions are absent.'] } : { title: 'Reading', rationale: 'Practice.', differentiation: 'None.', recycling: 'None.', tasks: [incomplete] }, usage: { inputTokens: 100, outputTokens: 100 } };
+  }
+});
+assert.equal(failed.status, 'failed');
+assert.match(failed.error, /completeness/);
+assert.deepEqual(seen, ['activities', 'review', 'editorial_repair', 'review']);
+assert.equal((await file.collection('tasks').get()).size, beforeTasks);
+assert.equal((await call({ action: 'fileTaskAiApply', requestId: 'incomplete' })).status, 'failed');
+assert.equal((await budget.get()).get('committedMicroUsd') - beforeBudget, 4800, 'failed drafts still settle every completed provider call');
+
+const automatic = await fileTaskTools({ auth: { uid, token: {} }, data: { action: 'fileTaskAiDraft', fileId, requestId: 'duration', mode: 'next', direction: 'Create a 60 minute task.' } }, {
+  db, uid, apiKey: 'test-only', model: 'gpt-6.1-sol', enabled: 'true',
+  generateFn: async args => {
+    assert.equal(args.input.minutes, null, 'an omitted duration does not silently force ten minutes');
+    if (args.name === 'review') return { value: { complete: true, issues: [] }, usage: { inputTokens: 100, outputTokens: 100 } };
+    assert.deepEqual(args.schema.properties.tasks.items.properties.minutes, { type: 'integer', minimum: 1, maximum: 60 });
+    return { value: { title: 'Sixty minutes', rationale: 'Practice.', differentiation: 'None.', recycling: 'None.', tasks: [{ ...activity, minutes: 60 }] }, usage: { inputTokens: 100, outputTokens: 100 } };
+  }
+});
+assert.equal(automatic.status, 'completed');
+assert.match(automatic.result.notes, /60 minutes/);
+await assert.rejects(call({ action: 'fileTaskAiDraft', mode: 'next', requestId: 'invalid-duration', minutes: 0 }), /duration/);
+
 console.log('PASS standalone AI: owner gate, optional blank direction, review before apply, reloadable inline key, answers, edit, differentiation, stale draft and idempotency (fake provider).');

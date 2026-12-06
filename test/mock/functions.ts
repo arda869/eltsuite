@@ -516,6 +516,7 @@ export const httpsCallable = (_app: unknown, name: string) => async (d: any) => 
     if (!fixture) throw Error('No file AI fixture');
     const jobKey = `fileAi.job:${d.requestId}`;
     if (d.action === 'fileTaskAiDraft') {
+      localStorage.setItem('fileAi.request', JSON.stringify(d));
       localStorage.setItem(jobKey, JSON.stringify({ result: fixture.result, applied: false }));
       return { data: { status: 'completed', result: fixture.result, requestId: d.requestId } };
     }

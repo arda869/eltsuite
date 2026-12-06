@@ -19,6 +19,7 @@ export function FileLessonAi({ fileId, selectedTaskId, beforeOpen, onApplied }: 
   const [mode, setMode] = useState<Mode | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [direction, setDirection] = useState('');
+  const [minutes, setMinutes] = useState('0');
   const [variantLabel, setVariantLabel] = useState<'Supported' | 'Stretch'>('Supported');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -47,7 +48,7 @@ export function FileLessonAi({ fileId, selectedTaskId, beforeOpen, onApplied }: 
   const close = () => setDialogOpen(false);
   const open = (next: Mode) => {
     if (!enabled || busy) return;
-    setMode(next); setDialogOpen(true); setDirection(''); setResult(null); setError(''); setRequestId('');
+    setMode(next); setDialogOpen(true); setDirection(''); setMinutes('0'); setResult(null); setError(''); setRequestId('');
     try { localStorage.removeItem(storageKey); } catch { /* fine */ }
   };
   const draft = async () => {
@@ -59,7 +60,7 @@ export function FileLessonAi({ fileId, selectedTaskId, beforeOpen, onApplied }: 
       await beforeOpen();
       setRequestId(id);
       localStorage.setItem(storageKey, JSON.stringify({ requestId: id, mode }));
-      const reply = (await call({ action: 'fileTaskAiDraft', fileId, requestId: id, mode, taskId: mode === 'next' ? '' : selectedTaskId ?? '', direction, minutes: 10, variantLabel })).data;
+      const reply = (await call({ action: 'fileTaskAiDraft', fileId, requestId: id, mode, taskId: mode === 'next' ? '' : selectedTaskId ?? '', direction, ...(minutes !== '0' ? { minutes: Number(minutes) } : {}), variantLabel })).data;
       if (reply.status === 'completed' && reply.result) setResult(reply.result);
       else setError(reply.error || 'The draft is still being prepared. Check progress shortly.');
     } catch (cause) { setError((cause as Error).message); }
@@ -94,6 +95,8 @@ export function FileLessonAi({ fileId, selectedTaskId, beforeOpen, onApplied }: 
           <label className="lf-ai-direction">What would you like? <span className="hint">{mode === 'edit' ? 'Required for editing' : 'Optional'}</span>
             <textarea value={direction} onChange={event => setDirection(event.target.value)} maxLength={2500} disabled={busy || !!requestId} placeholder={mode === 'edit' ? 'Make the instructions shorter and clearer.' : mode === 'next' ? 'A pair task using today’s vocabulary.' : mode === 'differentiate' ? 'Add a word bank and an example.' : 'Accept both British and American spelling.'} />
           </label>
+          {(mode === 'next' || mode === 'differentiate') && <Select label="Duration" value={minutes} options={[{ v: '0', label: 'Follow my request' }, ...[5, 10, 15, 20, 30, 45, 60].map(value => ({ v: String(value), label: `${value} minutes` }))]} search={false} disabled={busy || !!requestId} onChange={setMinutes} />}
+          {mode === 'next' && <p className="hint">Describe one activity or a sequence of parts. Include the level, learning aim and duration you want.</p>}
           {mode === 'differentiate' && <Select label="Version" value={variantLabel} options={[{v:'Supported',label:'Supported'},{v:'Stretch',label:'Stretch'}]} onChange={value => setVariantLabel(value as 'Supported' | 'Stretch')} />}
           <p className="hint">You will review the draft before it changes your lesson.</p>
           {!requestId && <div className="lf-ai-generate-row"><button type="button" className="btn primary" disabled={busy || mode === 'edit' && !direction.trim()} onClick={() => void draft()}>{busy ? 'Preparing…' : 'Generate draft'}</button>{mode === 'edit' && !direction.trim() && <span className="hint">Describe the changes you want to enable this.</span>}</div>}
@@ -105,11 +108,12 @@ export function FileLessonAi({ fileId, selectedTaskId, beforeOpen, onApplied }: 
           {result.title && <h3>{result.title}</h3>}
           {result.instructions && <p>{result.instructions}</p>}
           {result.summary && <p>{result.summary}</p>}
-          {result.content && <TaskRenderer content={result.content} responses={{}} disabled teacher revealed={result.key} classId={'user:' + fileId} />}
+          {result.content && <TaskRenderer content={result.content} responses={{}} disabled teacher reviewAllParts revealed={result.key} classId={'user:' + fileId} />}
           {result.entries && <ul>{result.entries.map((entry, index) => <li key={index}>Task {entry.taskId}, question {entry.questionId}: {JSON.stringify(entry.key)}{entry.reason && ` — ${entry.reason}`}</li>)}</ul>}
           {result.issues?.map((issue, index) => <p className="hint" key={index}>{issue}</p>)}
           {result.notes && <details><summary>Teacher notes</summary><p style={{ whiteSpace: 'pre-wrap' }}>{result.notes}</p></details>}
           <button type="button" className="btn primary" disabled={busy || mode === 'answers' && !result.entries?.length} onClick={() => void apply()}>{busy ? 'Saving…' : mode === 'answers' ? 'Apply answer key' : mode === 'edit' ? 'Apply changes' : 'Add task to lesson'}</button>
+          <button type="button" className="btn" disabled={busy} onClick={() => { setResult(null); setRequestId(''); setError(''); localStorage.removeItem(storageKey); }}>Revise request or try again</button>
         </section>}
         {error && <p role="alert" className="lf-copy-error">{error}</p>}
       </div>
