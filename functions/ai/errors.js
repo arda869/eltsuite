@@ -31,6 +31,15 @@ export class GenerationError extends Error {
 }
 const validationRules = new Set(['supported_type', 'reference', 'enum', 'object', 'unknown_fields', 'array', 'text', 'boolean', 'number', 'integer']);
 const outputValidationDetails = new WeakMap();
+function expectedTextConstraint(diagnostic) {
+  const source = diagnostic?.expected;
+  if (diagnostic?.rule !== 'text' || source?.type !== 'string') return undefined;
+  const expected = { type: 'string' };
+  for (const field of ['minLength', 'maxLength'])
+    if (Number.isSafeInteger(source[field]) && source[field] >= 0 && source[field] <= 1000000) expected[field] = source[field];
+  if (source.minimumAfterTrim === true) expected.minimumAfterTrim = true;
+  return Object.freeze(expected);
+}
 // Only complete parsed JSON with verified usage is eligible for the existing
 // structural repair. Candidate material stays non-enumerable and server-only.
 export class OutputValidationError extends GenerationError {
@@ -38,8 +47,9 @@ export class OutputValidationError extends GenerationError {
     super('output_validation');
     let knownUsage = null;
     try { usageCost(usage); knownUsage = Object.freeze({ inputTokens: usage.inputTokens, outputTokens: usage.outputTokens, ...(usage.model ? { model: usage.model } : {}) }); } catch { /* Unknown usage cannot authorise a repair or a refund. */ }
+    const expected = expectedTextConstraint(diagnostic);
     const validation = Object.freeze(diagnostic?.kind === 'schema' && validationRules.has(diagnostic.rule)
-      ? { kind: 'schema', path: typeof diagnostic.path === 'string' && diagnostic.path.length <= 200 && /^output(?:\.[A-Za-z_][\w-]*|\[\d+\])*$/.test(diagnostic.path) ? diagnostic.path : 'output', rule: diagnostic.rule }
+      ? { kind: 'schema', path: typeof diagnostic.path === 'string' && diagnostic.path.length <= 200 && /^output(?:\.[A-Za-z_][\w-]*|\[\d+\])*$/.test(diagnostic.path) ? diagnostic.path : 'output', rule: diagnostic.rule, ...(expected ? { expected } : {}) }
       : { kind: 'json', path: 'output', rule: 'syntax' });
     Object.defineProperties(this, { usage: { value: knownUsage, enumerable: true }, validation: { value: validation, enumerable: true } });
     if (knownUsage && validation.kind === 'schema' && candidate && typeof candidate === 'object' && Buffer.byteLength(JSON.stringify(candidate), 'utf8') <= 200000)
@@ -49,7 +59,7 @@ export class OutputValidationError extends GenerationError {
 }
 export function outputValidationDiagnostic(error) {
   const details = outputValidationDetails.get(error);
-  return details ? { ...details.validation } : null;
+  return details ? { ...details.validation, ...(details.validation.expected ? { expected: { ...details.validation.expected } } : {}) } : null;
 }
 export function outputValidationUsage(error) {
   const details = outputValidationDetails.get(error);

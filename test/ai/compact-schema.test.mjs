@@ -46,3 +46,19 @@ test('short repeated constraints do not replace existing definition names',()=>{
  assert.deepEqual(expand(compact),expand(schema));
  assert.ok(JSON.stringify(compact).length<JSON.stringify(schema).length);
 });
+
+test('standalone question answer and explanation bounds survive generation and compaction unchanged', async () => {
+ const {fileTaskCreationContract}=await import('../../functions/ai/file-task-tools.js');
+ const {validate}=await import('../../functions/ai/contract.js');
+ const original=fileTaskCreationContract().schema;
+ const source=generationSchema(original),compact=compactSchema(source),expanded=expand(compact);
+ assert.deepEqual(expanded,expand(source));
+ for(const task of [expanded.properties.tasks.items, expanded.properties.tasks.items.properties.subTasks.items]) {
+  for(const field of ['answer','explanation']) {
+   const constraint=task.properties.questions.items.properties[field];
+   assert.deepEqual(constraint,{type:'string',minLength:1,maxLength:12000});
+   for(const invalid of ['', '   ', null, [], 'x'.repeat(12001)]) assert.throws(()=>validate(constraint,invalid));
+   assert.equal(validate(constraint,'A relevant response with supporting reasons.'),'A relevant response with supporting reasons.');
+  }
+ }
+});

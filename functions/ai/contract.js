@@ -36,7 +36,10 @@ export const reviewSchema = object({ checks: list(object({ criterion: string, sc
 // Paths contain only trusted schema fields and array indices, never unexpected
 // keys or supplied values. Keep the existing human-readable validation messages.
 export class ContractValidationError extends Error {
-  constructor(path, rule, message) { super(message); this.path = path; this.rule = rule; }
+  constructor(path, rule, message, expected) {
+    super(message); this.path = path; this.rule = rule;
+    if (expected) this.expected = Object.freeze(expected);
+  }
 }
 export function validate(schema, value, path = 'output', root = schema) {
   if(schema.anyOf) {
@@ -59,7 +62,9 @@ export function validate(schema, value, path = 'output', root = schema) {
     if (!Array.isArray(value) || value.length < schema.minItems || value.length > schema.maxItems) throw new ContractValidationError(path, 'array', `${path} has an invalid number of entries.`);
     value.forEach((v, i) => validate(schema.items, v, `${path}[${i}]`, root));
   } else if (schema.type === 'string') {
-    if (typeof value !== 'string' || value.trim().length < schema.minLength || value.length > schema.maxLength) throw new ContractValidationError(path, 'text', `${path} needs text within the length limit.`);
+    if (typeof value !== 'string' || value.trim().length < schema.minLength || value.length > schema.maxLength) throw new ContractValidationError(path, 'text', `${path} needs text within the length limit.`, {
+      type: 'string', minLength: schema.minLength, maxLength: schema.maxLength, minimumAfterTrim: true,
+    });
   } else if (schema.type === 'boolean') {
     if(typeof value!=='boolean')throw new ContractValidationError(path, 'boolean', `${path} must be true or false.`);
   } else if (schema.type === 'number') {

@@ -143,7 +143,7 @@ test('output validation preserves verified usage and only safe schema-owned diag
  const {OutputValidationError,outputValidationUsage,outputValidationDiagnostic}=await import('../../functions/ai/errors.js');
  const nested={type:'object',additionalProperties:false,required:['items'],properties:{items:{type:'array',minItems:1,maxItems:2,items:{type:'object',additionalProperties:false,required:['title'],properties:{title:{type:'string',minLength:1,maxLength:10}}}}}};
  const cases=[
-  [{items:[{title:''}]},{kind:'schema',path:'output.items[0].title',rule:'text'}],
+  [{items:[{title:''}]},{kind:'schema',path:'output.items[0].title',rule:'text',expected:{type:'string',minLength:1,maxLength:10,minimumAfterTrim:true}}],
   [{items:[{title:'fine',PRIVATE_FIELD:'PRIVATE_VALUE'}]},{kind:'schema',path:'output.items[0]',rule:'unknown_fields'}],
  ];
  for(const [value,diagnostic]of cases) {
@@ -155,6 +155,7 @@ test('output validation preserves verified usage and only safe schema-owned diag
    assert.equal(Object.keys(error).includes('candidate'),false);
    assert.equal(JSON.stringify(error).includes('PRIVATE_'),false);
    const copy=outputValidationDiagnostic(error);copy.path='PRIVATE_MUTATION';assert.deepEqual(outputValidationDiagnostic(error),diagnostic);
+   if(copy.expected){copy.expected.minLength=999;assert.deepEqual(outputValidationDiagnostic(error),diagnostic);assert.throws(()=>{error.validation.expected.minLength=999;},TypeError);}
    assert.throws(()=>{error.validation.path='PRIVATE_MUTATION';},TypeError);
    return true;
   });
@@ -169,4 +170,7 @@ test('output validation preserves verified usage and only safe schema-owned diag
  assert.equal(outputValidationUsage(invalidUsage),null);assert.equal(Object.hasOwn(invalidUsage,'candidate'),false);
  const oversized=new OutputValidationError({usage:{model:'deepseek-v4-pro',inputTokens:100,outputTokens:60},diagnostic:{kind:'schema',path:'output',rule:'object'},candidate:{text:'x'.repeat(200001)}});
  assert.equal(Object.hasOwn(oversized,'candidate'),false);
+ const withPrivateConstraint=new OutputValidationError({usage:{model:'deepseek-v4-pro',inputTokens:100,outputTokens:60},diagnostic:{kind:'schema',path:'output.title',rule:'text',expected:{type:'string',minLength:1,maxLength:5000,minimumAfterTrim:true,description:'PRIVATE_VALUE',enum:['PRIVATE_VALUE'],actual:'PRIVATE_VALUE'}},candidate:{}});
+ assert.deepEqual(outputValidationDiagnostic(withPrivateConstraint).expected,{type:'string',minLength:1,maxLength:5000,minimumAfterTrim:true});
+ assert.equal(JSON.stringify(withPrivateConstraint).includes('PRIVATE_VALUE'),false);
 });

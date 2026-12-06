@@ -363,6 +363,60 @@ test('generic errors and invalid usage cannot inject budget charges or private d
   }
 });
 
+test('one structural repair fixes all required open-question answers and explanations using the actual schema bounds', async () => {
+  const { fileTaskCreationContract } = await import('../../functions/ai/file-task-tools.js');
+  const { generate } = await import('../../functions/ai/provider.js');
+  const { outputValidationDiagnostic } = await import('../../functions/ai/errors.js');
+  const { subTasks, ...part } = body;
+  const valid = { ...generated, tasks: [{ ...activity, questions: [], subTasks: [
+    { ...part, instructions: 'Discuss and justify your view.', inlineElements: [], questions: ['discussion', 'writing'].map(format => ({
+      format, acceptedAnswers: [], prompt: 'Which habitat would you prioritise and why?', options: [],
+      answer: 'Accept a clear choice supported by relevant reasons and consideration of another view.',
+      explanation: 'Assess the relevance of the reasons and the clarity of the justification; opinions may differ.',
+    })) },
+  ] }] };
+  for (const invalid of ['', '   ', null, [], 'x'.repeat(12001)]) {
+    for (const finish of invalid === '' ? ['all-fields', 'answer-only'] : ['all-fields']) {
+      const broken = structuredClone(valid);
+      for (const question of broken.tasks[0].subTasks[0].questions) { question.answer = invalid; question.explanation = invalid; }
+      const partial = structuredClone(valid);
+      for (const question of partial.tasks[0].subTasks[0].questions) question.explanation = '';
+      let calls = 0, reserves = 0;
+      const usages = [], diagnostics = [], deadline = Date.now() + 900000;
+      const args = { ...fileTaskCreationContract(10), name: 'activities', timeoutMs: 600000,
+        input: { mode: 'next', minutes: 10, teacherDirection: 'Include open discussion and writing tasks.', sourceTasks: [], selectedTask: null },
+        routingDb: { doc: () => ({ get: async () => ({ exists: true, data: () => ({ routes: { activities: 'deepseek-v4-pro' } }) }) }) },
+        deepseekSecretProvider: async () => 'synthetic-test-only', fetchImpl: async (_url, init) => {
+          calls++;
+          const request = JSON.parse(init.body), input = JSON.parse(request.input);
+          assert.match(request.instructions, /requires BOTH answer and explanation/);
+          assert.match(request.instructions, /sample response or assessment criteria/);
+          if (calls === 2) {
+            assert.match(input.repair.issue, /output\.tasks\[0\]\.subTasks\[0\]\.questions\[0\]\.answer/);
+            assert.match(input.repair.issue, /JSON string with at least 1 characters after trimming whitespace and at most 12000 characters in total/);
+            assert.match(request.instructions, /Check the whole candidate for other violations/);
+          }
+          const value = calls === 1 ? broken : finish === 'all-fields' ? valid : partial;
+          return { ok: true, json: async () => ({ status: 'completed', output: [{ type: 'message', content: [{ type: 'output_text', text: JSON.stringify(value) }] }],
+            usage: { input_tokens: 10000, output_tokens: 2000, total_tokens: 12000 } }) };
+        },
+      };
+      const run = () => checkFileTaskStructure({ generate: request => generateFileTaskWithinDeadline({ generate, args: request, deadline, usages, diagnostics }), args,
+        mode: 'next', scope: [], minutes: 10, reserve: async () => { reserves++; }, deadline });
+      if (finish === 'all-fields') assert.deepEqual((await run()).value, valid);
+      else await assert.rejects(run(), error => {
+        assert.deepEqual(outputValidationDiagnostic(error), { kind: 'schema', path: 'output.tasks[0].subTasks[0].questions[0].explanation', rule: 'text',
+          expected: { type: 'string', minLength: 1, maxLength: 12000, minimumAfterTrim: true } });
+        return error.reason === 'output_validation';
+      });
+      assert.equal(calls, 2); assert.equal(reserves, 1); assert.equal(usages.length, 2);
+      assert.deepEqual(diagnostics[0], { kind: 'schema', path: 'output.tasks[0].subTasks[0].questions[0].answer', rule: 'text',
+        expected: { type: 'string', minLength: 1, maxLength: 12000, minimumAfterTrim: true } });
+      assert.doesNotMatch(JSON.stringify(diagnostics), /habitat|prioritise/);
+    }
+  }
+});
+
 
 test('a full structural repair can exceed ninety seconds and still leave its final two-minute review window', async t => {
   let clock = 0;

@@ -80,7 +80,7 @@ export async function generateDeepSeek({ request, schema, fetchImpl = trackedFet
   }
   try { validate(schema, value); } catch (error) {
     if (!(error instanceof ContractValidationError)) throw new GenerationError('output_validation');
-    throw new OutputValidationError({ usage, diagnostic: { kind: 'schema', path: error.path, rule: error.rule }, candidate: value });
+    throw new OutputValidationError({ usage, diagnostic: { kind: 'schema', path: error.path, rule: error.rule, expected: error.expected }, candidate: value });
   }
   return { value, usage };
 }
