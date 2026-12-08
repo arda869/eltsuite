@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en-GB"><head><meta charset="utf-8"><title>14 The public home page: Workspace</title>
+<link rel="stylesheet" href="../assets/base.css">
+<script src="../assets/icons.js"></script><script src="../assets/appmarks.js"></script>
+<style>
+/* Spacing only from the scale: 4, 8, 12, 16, 24, 32, 48, 64 (and 96/128 for page sections, as the live public site). */
+:root { --cream: #fbf8f3; --sand: #f3eee6; --line: #e6dfd4; --acc: #c8764a; --acc-ink: #8f4f2c; }
+.lay { display: grid; grid-template-columns: 1fr 392px; gap: 32px; align-items: start; }
+.page { width: 984px; background: var(--cream); border-radius: 16px; overflow: hidden; box-shadow: 0 30px 70px -30px rgba(30,24,18,.45), 0 0 0 1px rgba(0,0,0,.05); }
+/* The page is drawn at 1440 and scaled to the board. */
+.page > .in { width: 1440px; zoom: .68334; }
+.pg-h { height: var(--h); }
+.nav { height: 72px; display: flex; align-items: center; gap: 32px; padding: 0 64px; font: 600 15px var(--sans); color: #55514b; }
+.nav .brand { display: flex; align-items: center; gap: 12px; font: 800 17px var(--sans); color: var(--ink); margin-right: auto; }
+.nav .on { color: var(--ink); }
+.nav .btn { height: 40px; border-radius: 99px; padding: 0 20px; }
+.hero { text-align: center; padding: 64px 64px 0; position: relative; }
+.hero .kick { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px 0 8px; border-radius: 99px; background: #fff; box-shadow: 0 0 0 1px var(--line); font: 700 13px var(--sans); color: var(--acc-ink); }
+.hero .kick i { width: 8px; height: 8px; border-radius: 50%; background: var(--acc); }
+.hero h1 { margin: 24px auto 16px; font: 500 84px/1.02 var(--serif); letter-spacing: -.025em; max-width: 1000px; color: #2b2824; }
+.hero h1 em { font-style: italic; color: var(--acc-ink); }
+.hero p { margin: 0 auto; max-width: 640px; font: 21px/1.5 var(--sans); color: #5a554e; }
+.hero .cta { display: flex; justify-content: center; gap: 12px; margin-top: 32px; }
+.hero .cta .btn { height: 52px; padding: 0 24px; border-radius: 99px; font-size: 17px; }
+.hero .cta .btn.primary { background: var(--ink); border-color: var(--ink); }
+.hero .three { display: flex; justify-content: center; gap: 24px; margin-top: 24px; font: 600 14px var(--sans); color: #7a746c; }
+.hero .three span { display: flex; align-items: center; gap: 8px; }
+.hero .three svg { width: 16px; height: 16px; color: var(--acc); }
+/* The desk: three real screens, one composition */
+.desk { position: relative; height: 700px; margin-top: 48px; }
+.desk::before { content: ''; position: absolute; left: 50%; top: 80px; width: 1300px; height: 640px; transform: translateX(-50%); border-radius: 50%; background: radial-gradient(closest-side, rgba(217,143,99,.28), rgba(217,143,99,0)); filter: blur(8px); }
+.desk::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 160px; background: linear-gradient(to bottom, rgba(251,248,243,0), var(--cream)); z-index: 4; }
+.screen { position: absolute; left: 50%; top: 0; width: 1040px; transform: translateX(-50%); border-radius: 16px; overflow: hidden; background: #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.06), 0 40px 80px -30px rgba(60,40,20,.45); z-index: 2; }
+.screen .bar { height: 32px; background: #f2efea; display: flex; align-items: center; gap: 8px; padding: 0 16px; }
+.screen .bar i { width: 10px; height: 10px; border-radius: 50%; background: #ddd7ce; }
+.screen .bar span { margin: 0 auto; height: 20px; width: 280px; border-radius: 99px; background: #fff; font: 600 11px/20px var(--sans); color: #9b958c; text-align: center; }
+.screen img { display: block; width: 100%; }
+.sheet { position: absolute; left: 40px; top: 150px; width: 300px; transform: rotate(-6deg); box-shadow: 0 30px 50px -20px rgba(60,40,20,.5), 0 0 0 1px rgba(0,0,0,.05); z-index: 3; background: #fff; }
+.sheet img { display: block; width: 100%; }
+.phone { position: absolute; right: 80px; top: 200px; width: 230px; border-radius: 36px; padding: 8px; background: #1f1d1a; box-shadow: 0 30px 60px -20px rgba(30,24,18,.6); z-index: 3; transform: rotate(4deg); }
+.phone img { display: block; width: 100%; border-radius: 28px; }
+.tag { position: absolute; z-index: 5; display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 16px 0 12px; border-radius: 99px; background: #fff; box-shadow: 0 12px 30px -10px rgba(30,24,18,.35), 0 0 0 1px var(--line); font: 700 14px var(--sans); color: var(--ink); }
+.tag b { width: 20px; height: 20px; border-radius: 50%; background: var(--acc); color: #fff; font: 800 11px/20px var(--sans); text-align: center; }
+/* Sections */
+.sx { padding: 96px 64px; }
+.sx.sand { background: var(--sand); }
+.sx .eyebrow { font: 800 12px var(--sans); letter-spacing: .16em; text-transform: uppercase; color: var(--acc-ink); text-align: center; }
+.sx h2 { margin: 12px auto 16px; text-align: center; font: 500 52px/1.08 var(--serif); letter-spacing: -.02em; color: #2b2824; max-width: 880px; }
+.sx .lede { margin: 0 auto; text-align: center; max-width: 620px; font: 19px/1.5 var(--sans); color: #5a554e; }
+/* A teaching day: five steps above one large picture */
+.steps { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin: 48px auto 24px; max-width: 1180px; position: relative; }
+.steps::before { content: ''; position: absolute; left: 10%; right: 10%; top: 24px; height: 2px; background: repeating-linear-gradient(90deg, #d8cfc3 0 6px, transparent 6px 12px); }
+.step { text-align: center; position: relative; padding: 0 8px; }
+.step .n { width: 48px; height: 48px; border-radius: 50%; margin: 0 auto 16px; display: grid; place-items: center; background: #fff; box-shadow: 0 0 0 1px var(--line); font: 600 19px var(--serif); color: #8a847b; position: relative; z-index: 1; }
+.step b { display: block; font: 700 17px var(--sans); color: #6f6a62; }
+.step span { font: 15px/1.4 var(--sans); color: #8a847b; }
+.step.on .n { background: var(--acc); color: #fff; box-shadow: 0 0 0 8px rgba(200,118,74,.16); }
+.step.on b { color: var(--ink); }
+.step.on span { color: #5a554e; }
+.stage { max-width: 1180px; margin: 0 auto; display: grid; grid-template-columns: 1fr 360px; gap: 24px; align-items: stretch; }
+.stage .big { border-radius: 16px; overflow: hidden; background: #fff; box-shadow: 0 0 0 1px var(--line), 0 30px 60px -30px rgba(60,40,20,.35); }
+.stage .big img { display: block; width: 100%; }
+.stage .side { border-radius: 16px; overflow: hidden; background: #fff; box-shadow: 0 0 0 1px var(--line); display: flex; flex-direction: column; }
+.stage .side img { display: block; width: 100%; height: 360px; object-fit: cover; object-position: top; }
+.stage .side .cap { padding: 16px 24px; text-align: left; font: 15px/1.45 var(--sans); color: #5a554e; text-transform: none; letter-spacing: 0; margin: 0; border-top: 1px solid var(--line); }
+.stage .side .cap b { display: block; color: var(--ink); font-size: 16px; margin-bottom: 4px; }
+/* The workspace: apps */
+.apps { display: grid; grid-template-columns: repeat(5, 1fr); gap: 16px; max-width: 1180px; margin: 48px auto 0; }
+.app { background: #fff; border-radius: 16px; box-shadow: 0 0 0 1px var(--line); padding: 24px 16px; text-align: center; }
+.app .t { width: 56px; height: 56px; border-radius: 28%; margin: 0 auto 16px; display: grid; place-items: center; color: #fff;
+  background: linear-gradient(150deg, color-mix(in srgb, var(--app) 82%, #fff), color-mix(in srgb, var(--app) 88%, #000)); box-shadow: inset 0 0 0 1px rgba(255,255,255,.18), 0 8px 16px -8px color-mix(in srgb, var(--app) 70%, transparent); }
+.app .t svg { width: 30px; height: 30px; }
+.app b { display: block; font: 700 16px var(--sans); color: var(--ink); }
+.app span { display: block; margin-top: 4px; font: 14px/1.4 var(--sans); color: #7a746c; }
+.groups { display: flex; justify-content: center; gap: 8px; margin-top: 32px; }
+.groups span { height: 36px; padding: 0 16px; border-radius: 99px; display: inline-flex; align-items: center; font: 700 14px var(--sans); color: #5a554e; background: #fff; box-shadow: 0 0 0 1px var(--line); }
+.groups span.on { background: var(--ink); color: #fff; box-shadow: none; }
+/* On paper too */
+.paper2 { display: grid; grid-template-columns: 1fr 1fr; gap: 64px; align-items: center; max-width: 1180px; margin: 0 auto; }
+.paper2 h2, .paper2 .eyebrow, .paper2 .lede { text-align: left; margin-left: 0; }
+.paper2 ul { list-style: none; margin: 32px 0 0; padding: 0; display: flex; flex-direction: column; gap: 16px; }
+.paper2 li { display: grid; grid-template-columns: 32px 1fr; gap: 12px; font: 17px/1.45 var(--sans); color: #5a554e; }
+.paper2 li i { width: 32px; height: 32px; border-radius: 10px; background: #fff; box-shadow: 0 0 0 1px var(--line); display: grid; place-items: center; color: var(--acc); }
+.paper2 li i svg { width: 17px; height: 17px; }
+.paper2 li b { color: var(--ink); }
+.sheets { position: relative; height: 620px; }
+.sheets img { position: absolute; width: 380px; box-shadow: 0 30px 50px -24px rgba(60,40,20,.5), 0 0 0 1px rgba(0,0,0,.05); background: #fff; }
+/* Promises */
+.prom { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; max-width: 1180px; margin: 0 auto; }
+.prom div { padding: 32px; border-radius: 16px; background: #fff; box-shadow: 0 0 0 1px var(--line); }
+.prom b { display: block; font: 500 26px/1.2 var(--serif); color: var(--ink); margin-bottom: 8px; }
+.prom span { font: 16px/1.5 var(--sans); color: #6a645c; }
+/* Last call */
+.last { margin: 0 64px 64px; border-radius: 24px; background: #2b2824; color: #fff; text-align: center; padding: 96px 64px; position: relative; overflow: hidden; }
+.last::before { content: ''; position: absolute; left: 50%; bottom: -260px; width: 900px; height: 420px; transform: translateX(-50%); border-radius: 50%; background: radial-gradient(closest-side, rgba(217,143,99,.5), rgba(217,143,99,0)); }
+.last h2 { position: relative; margin: 0 0 16px; font: 500 60px/1.05 var(--serif); letter-spacing: -.02em; }
+.last p { position: relative; margin: 0 auto 32px; max-width: 520px; font: 19px/1.5 var(--sans); color: #d8d2c9; }
+.last .btn { position: relative; height: 52px; padding: 0 24px; border-radius: 99px; font-size: 17px; background: #fff; color: var(--ink); border: 0; }
+.foot { display: grid; grid-template-columns: 2fr repeat(3, 1fr); gap: 32px; padding: 48px 64px 64px; border-top: 1px solid var(--line); font: 14px/1.9 var(--sans); color: #7a746c; }
+.foot b { display: block; font: 800 11px var(--sans); letter-spacing: .14em; text-transform: uppercase; color: var(--ink); margin-bottom: 8px; }
+.foot .brand { display: flex; align-items: center; gap: 12px; font: 800 17px var(--sans); color: var(--ink); }
+/* Phone */
+.ph { width: 392px; background: var(--cream); border-radius: 40px; box-shadow: 0 0 0 10px #1f1d1a, 0 40px 60px -20px rgba(30,24,18,.5); overflow: hidden; }
+.ph .in { padding: 0 24px 32px; }
+.ph .nav { padding: 0 24px; height: 64px; }
+.ph .hero { padding: 24px 0 0; }
+.ph .hero h1 { font-size: 46px; margin: 16px 0 12px; }
+.ph .hero p { font-size: 17px; }
+.ph .hero .cta { flex-direction: column; }
+.ph .hero .three { flex-wrap: wrap; gap: 8px 16px; font-size: 13px; }
+.ph .pd { position: relative; height: 300px; margin-top: 32px; }
+.ph .pd .s { position: absolute; left: 0; right: 32px; top: 0; border-radius: 12px; overflow: hidden; box-shadow: 0 20px 40px -20px rgba(60,40,20,.5), 0 0 0 1px rgba(0,0,0,.05); }
+.ph .pd .s img { display: block; width: 100%; }
+.ph .pd .p { position: absolute; right: 0; top: 70px; width: 120px; border-radius: 20px; padding: 4px; background: #1f1d1a; transform: rotate(4deg); }
+.ph .pd .p img { display: block; width: 100%; border-radius: 16px; }
+.ph .tl { margin-top: 16px; display: flex; flex-direction: column; gap: 12px; }
+.ph .tl div { display: grid; grid-template-columns: 36px 1fr; gap: 12px; align-items: center; font: 15px/1.35 var(--sans); color: #6a645c; }
+.ph .tl div b { color: var(--ink); display: block; }
+.ph .tl div i { width: 36px; height: 36px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1px var(--line); display: grid; place-items: center; font: 600 15px var(--serif); font-style: normal; color: #8a847b; }
+.ph .tl div.on i { background: var(--acc); color: #fff; box-shadow: none; }
+.ph h3 { font: 500 30px/1.1 var(--serif); margin: 48px 0 8px; }
+.ph .mapps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px 8px; margin-top: 16px; }
+.ph .mapps div { text-align: center; font: 600 11.5px/1.25 var(--sans); color: #5a554e; }
+.ph .mapps .t { width: 52px; height: 52px; margin: 0 auto 8px; border-radius: 28%; display: grid; place-items: center; color: #fff; background: linear-gradient(150deg, color-mix(in srgb, var(--app) 82%, #fff), color-mix(in srgb, var(--app) 88%, #000)); }
+.ph .mapps .t svg { width: 28px; height: 28px; }
+.fig { margin: 0; }
+.fig img.before { width: 100%; display: block; border-radius: 12px; box-shadow: 0 0 0 1px #e2e0dc; }
+figcaption { font: 700 12px var(--sans); color: var(--muted); margin-top: 8px; letter-spacing: .02em; }
+figcaption b { color: var(--ink); }
+.cmp { display: grid; grid-template-columns: 300px 1fr; gap: 32px; align-items: start; }
+.tbl2 { width: 100%; border-collapse: collapse; font-size: 14px; }
+.tbl2 th { text-align: left; font: 800 11px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); padding: 8px 12px; border-bottom: 2px solid var(--hair-strong); }
+.tbl2 td { padding: 8px 12px; border-bottom: 1px solid var(--hair); vertical-align: top; line-height: 1.45; }
+.tbl2 td:first-child { font-weight: 700; white-space: nowrap; }
+code { font: 12.5px var(--mono); background: #f1f0ed; padding: 0 4px; border-radius: 4px; }
+</style></head><body>
+<div class="board">
+  <div class="board-head"><div>
+    <div class="board-kicker">Board 14 · The public home page</div>
+    <h1 class="board-title">Workspace: one calm page that shows the whole teaching day</h1>
+    <p class="board-lede">Your plan, kept in its order (the day, the apps, the last call), made more striking with fewer words. One big headline. The real product on a warm desk: the lesson on screen, its printed worksheet and the learner’s phone. The teaching day becomes five numbered steps above one large picture, the apps become a tidy launcher, and paper gets its own short section, because printing well is one of ELT Suite’s strengths.</p>
+  </div><span class="tag-proposed">Proposed · public site</span></div>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">A · The page</span><h2 class="sec-title">Desktop at 1440 and phone at 390, side by side</h2><span class="sec-note">Every picture is a real screen from <code>public/landing</code></span></div>
+    <div class="lay">
+      <div class="page"><div class="in" id="desk">
+        <div class="nav"><span class="brand"><span data-eltmark="30"></span>ELT Suite</span><span class="on">Workspace</span><span>Explore</span><span>For schools</span><span>Pricing</span><span>About</span><span class="btn">Sign in</span></div>
+        <div class="hero">
+          <span class="kick"><i></i>The ELT Suite workspace</span>
+          <h1>Your whole teaching day, <em>in one workspace.</em></h1>
+          <p>Plan a lesson, teach it live or print it, and see how it went. Made by English teachers, for English teachers.</p>
+          <div class="cta"><span class="btn primary">Ask for an invitation</span><span class="btn">See it working</span></div>
+          <div class="three"><span><i data-i="screen"></i>Online</span><span><i data-i="users"></i>In class</span><span><i data-i="paper"></i>On paper</span></div>
+          <div class="desk">
+            <div class="screen"><div class="bar"><i></i><i></i><i></i><span>eltsuite.com</span></div><img src="../../../../public/landing/editor.webp" alt="The lesson editor"></div>
+            <div class="sheet"><img src="../../../../public/landing/paper.webp" alt="The same lesson as a printed worksheet"></div>
+            <div class="phone"><img src="../../../../public/landing/learner-phone.webp" alt="The same lesson on a learner’s phone"></div>
+            <span class="tag" style="left:150px;top:96px"><b>1</b>One lesson</span>
+            <span class="tag" style="left:60px;top:560px"><b>2</b>Printed in house style</span>
+            <span class="tag" style="right:70px;top:150px"><b>3</b>On every learner’s phone</span>
+          </div>
+        </div>
+        <div class="sx sand">
+          <div class="eyebrow">From planning to progress</div>
+          <h2>One connected teaching day.</h2>
+          <p class="lede">Each step uses what you did in the one before. Nothing to copy across, nothing to set up twice.</p>
+          <div class="steps">
+            <div class="step"><span class="n">1</span><b>Find</b><span>Lessons in the Resource Hub</span></div>
+            <div class="step"><span class="n">2</span><b>Adapt</b><span>Make it fit your learners</span></div>
+            <div class="step on"><span class="n">3</span><b>Teach</b><span>Live, or print it</span></div>
+            <div class="step"><span class="n">4</span><b>Reflect</b><span>What worked and why</span></div>
+            <div class="step"><span class="n">5</span><b>Track</b><span>See learners grow</span></div>
+          </div>
+          <div class="stage">
+            <div class="big"><img src="../../../../public/landing/teach.webp" alt="Teaching live: every answer as it arrives"></div>
+            <div class="side"><img src="../../../../public/landing/paper.webp" alt="The same lesson printed"><p class="cap"><b>Teach live, or print it</b>See every answer as it arrives. Or print the same lesson as a clean worksheet with an answer key.</p></div>
+          </div>
+        </div>
+        <div class="sx">
+          <div class="eyebrow">Made for English teaching</div>
+          <h2>Everything you teach with, in one workspace.</h2>
+          <p class="lede">Fifteen tools that know about each other. Open any of them from the same place.</p>
+          <div class="groups"><span class="on">All</span><span>Plan</span><span>Teach</span><span>Make</span><span>Together</span></div>
+          <div class="apps" id="apps"></div>
+        </div>
+        <div class="sx sand">
+          <div class="paper2">
+            <div><div class="eyebrow">On paper too</div><h2>Print it like a coursebook page.</h2><p class="lede">Every lesson prints as a calm, clear worksheet. No fiddling with margins.</p>
+              <ul><li><i><i data-i="paper"></i></i><span><b>Nothing split across pages.</b> A task and its heading always stay together.</span></li>
+                <li><i><i data-i="volume"></i></i><span><b>Sound and video as QR codes.</b> Learners scan and listen.</span></li>
+                <li><i><i data-i="check"></i></i><span><b>An answer key, numbered apart.</b> Ready when you are.</span></li></ul></div>
+            <div class="sheets"><img src="../../../../public/landing/paper.webp" alt="" style="left:40px;top:40px;transform:rotate(-5deg)"><img src="../../../../public/landing/paper.webp" alt="A printed worksheet" style="left:180px;top:16px;transform:rotate(3deg)"></div>
+          </div>
+        </div>
+        <div class="sx">
+          <div class="prom">
+            <div><b>Made by teachers.</b><span>Every screen was planned in a staffroom, not a boardroom.</span></div>
+            <div><b>Your learners’ work stays yours.</b><span>We don’t sell data or show adverts. Your lessons and learners stay yours.</span></div>
+            <div><b>Works on what you have.</b><span>Laptop, tablet, phone or a printer. Learners need only a link.</span></div>
+          </div>
+        </div>
+        <div class="last"><h2>Your next lesson starts here.</h2><p>ELT Suite is open to invited teachers for now. Tell us about your teaching and we’ll be in touch.</p><span class="btn">Ask for an invitation</span></div>
+        <div class="foot"><div><span class="brand"><span data-eltmark="26"></span>ELT Suite</span>Made for teachers. Built for teaching.</div><div><b>Explore</b>Workspace<br>Professional learning<br>For schools</div><div><b>ELT Suite</b>Pricing<br>About<br>Help<br>Contact</div><div><b>Trust</b>AI and your teaching<br>Privacy<br>Terms<br>Accessibility</div></div>
+      </div></div>
+
+      <div class="ph"><div class="nav"><span class="brand"><span data-eltmark="26"></span>ELT Suite</span><span class="ibtn"><i data-i="more"></i></span></div><div class="in">
+        <div class="hero" style="text-align:left">
+          <span class="kick"><i></i>The ELT Suite workspace</span>
+          <h1>Your whole teaching day, <em>in one workspace.</em></h1>
+          <p style="margin:0">Plan a lesson, teach it live or print it, and see how it went.</p>
+          <div class="cta"><span class="btn primary">Ask for an invitation</span><span class="btn">See it working</span></div>
+          <div class="three" style="justify-content:flex-start"><span><i data-i="screen"></i>Online</span><span><i data-i="users"></i>In class</span><span><i data-i="paper"></i>On paper</span></div>
+        </div>
+        <div class="pd"><div class="s"><img src="../../../../public/landing/editor.webp" alt=""></div><div class="p"><img src="../../../../public/landing/learner-phone.webp" alt=""></div></div>
+        <h3>One connected teaching day.</h3>
+        <div class="tl"><div><i>1</i><span><b>Find</b>Lessons in the Resource Hub</span></div><div><i>2</i><span><b>Adapt</b>Make it fit your learners</span></div><div class="on"><i>3</i><span><b>Teach</b>Live, or print it</span></div><div><i>4</i><span><b>Reflect</b>What worked and why</span></div><div><i>5</i><span><b>Track</b>See learners grow</span></div></div>
+        <h3>Everything in one workspace.</h3>
+        <div class="mapps" id="mapps"></div>
+      </div></div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">B · From your plan</span><h2 class="sec-title">What changed, and why it is simpler</h2><span class="sec-note">Your draft, as sent</span></div>
+    <div class="cmp">
+      <figure class="fig"><img class="before" src="../before/home-plan-owner.jpg" alt="The owner’s planned home page"><figcaption><b>Your plan</b> · hero, a teaching day, 15 apps, a last call, footer.</figcaption></figure>
+      <table class="tbl2">
+        <tr><th>Part</th><th>Your plan</th><th>Workspace</th></tr>
+        <tr><td>Name</td><td>“The complete teaching workplace.”</td><td>“Workspace” in the menu and the kicker; the headline says what it is for: “Your whole teaching day, in one workspace.”</td></tr>
+        <tr><td>Hero</td><td>Headline left, a tilted screen collage right, small type.</td><td>Centred, 84 px Fraunces, one line of text, two buttons. The collage becomes a warm desk: the lesson, its printed page and a learner’s phone, each with a numbered label, so the first glance already explains “one lesson, every setting”.</td></tr>
+        <tr><td>Button</td><td>“Start free trial”.</td><td>“Ask for an invitation”: teachers join by invitation for now. Change the words when the trial opens.</td></tr>
+        <tr><td>Teaching day</td><td>Five rows, each with a small card, a long scroll.</td><td>Five numbered steps on one line above one large real screen. On the site the steps are tabs: the picture changes, the page doesn’t grow. Half the height.</td></tr>
+        <tr><td>Apps</td><td>15 cards, three columns.</td><td>The same 15, five columns, real app logos with the new lighter symbols (board 12), and filters: Plan, Teach, Make, Together.</td></tr>
+        <tr><td>New</td><td>—</td><td>“On paper too”: print is one of the things ELT Suite does best, so it gets one short section. And three plain promises: made by teachers, your learners’ work stays yours, works on what you have.</td></tr>
+        <tr><td>Last call</td><td>A sand band.</td><td>A dark band with a warm glow, the one dark moment on the page, so the end is clear.</td></tr>
+        <tr><td>Phone</td><td>—</td><td>One column; the steps become a numbered list; the apps a four-across launcher grid, like a phone home screen.</td></tr>
+      </table>
+    </div>
+    <div class="notes">
+      <div class="note"><h4>Where it goes</h4><p>Replaces the sections of <code>src/public/Home.tsx</code> (<code>home.css</code>). Navigation, footer and pages in <code>PublicSite.tsx</code> stay; the first menu item is renamed Workspace.</p></div>
+      <div class="note"><h4>Pictures</h4><p>Only <code>public/landing</code> screens, made by <code>test/landing-shots.mjs</code> from the fictional class, with the existing small copies for phones. No stock photos.</p></div>
+      <div class="note"><h4>Motion, lightly</h4><p>The three desk pieces rise into place once, 400 ms, and not at all with reduced motion. Step tabs crossfade. Nothing loops.</p></div>
+      <div class="note"><h4>Check before publishing</h4><p>The second promise uses the Privacy page’s own words (“We don’t sell data or show adverts”). Any stronger promise goes on the Privacy page first.</p></div>
+    </div>
+  </section>
+</div>
+<script>
+const M = window.APP_MARKS, C = Object.fromEntries(window.APP_LIST.map(a => [a.k, a.color]));
+C.home = '#8b3d6b';
+const A = [['resourcehub','Resource Hub','Find activities for your lessons'],['classes','Classes','Plan lessons and teach live'],['design','Designer','Make visuals for your lessons'],['recordings','Recordings','Make audio for your lessons'],['video','Video editor','Edit videos for your lessons'],
+ ['pdf','PDF','Mark up PDFs alone or together'],['collab','Collab','Write together in shared documents'],['rooms','Rooms','Audio and video calls'],['timetable','Timetable','Your classes and meetings'],['files','My Files','All your materials together'],
+ ['messages','Messages','Talk with learners and colleagues'],['colleagues','Colleagues','Share with fellow teachers'],['development','Teacher’s Companion','Reflect and grow as a teacher'],['home','Home','Your day at a glance'],['guide','Guide','Find your way around']];
+const svg = (k, sw) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${M[k] || ''}</svg>`;
+document.getElementById('apps').innerHTML = A.map(([k, n, d]) => `<div class="app"><span class="t" style="--app:${C[k]}">${svg(k, 1.55)}</span><b>${n}</b><span>${d}</span></div>`).join('');
+document.getElementById('mapps').innerHTML = A.slice(0, 12).map(([k, n]) => `<div><span class="t" style="--app:${C[k]}">${svg(k, 1.55)}</span>${n}</div>`).join('');
+</script>
+</body></html>
