@@ -111,12 +111,30 @@ function snakes(o = {}) {
     for (let t = 4; t < L - 2; t += 5.2) art += `<line x1="${x1 + ux * t + px}" y1="${y1 + uy * t + py}" x2="${x1 + ux * t - px}" y2="${y1 + uy * t - py}" stroke-width=".8"/>`;
     art += '</g>';
   }
-  for (const [a, b] of snakesL) {
-    const [x1, y1] = foot(a), [x2, y2] = foot(b), mx = (x1 + x2) / 2, my = (y1 + y2) / 2, dx = x2 - x1, dy = y2 - y1;
-    const p = `M${x1} ${y1} C${mx + 9} ${y1 + dy * .2} ${mx - 9} ${y2 - dy * .2} ${x2} ${y2}`;
-    art += `<path d="${p}" fill="none" stroke="var(--acc)" stroke-width="3.6" stroke-linecap="round"/><path d="${p}" fill="none" stroke="#fff" stroke-width="1" stroke-dasharray="1.2 2.6" stroke-linecap="round" opacity=".9"/>
-      <circle cx="${x1}" cy="${y1}" r="3.1" fill="var(--acc)"/><circle cx="${x1 - 1}" cy="${y1 - .7}" r=".55" fill="#fff"/><circle cx="${x1 + 1}" cy="${y1 - .7}" r=".55" fill="#fff"/>`;
-  }
+  // Snakes: a tapered body that winds from head to tail, a wide head with eyes and a forked tongue,
+  // diamond markings down the back. Accent and accent ink only, so it prints in black and white too.
+  snakesL.forEach(([a, b], k) => {
+    const [x1, y1] = foot(a), [x2, y2] = foot(b), L = Math.hypot(x2 - x1, y2 - y1), dx = (x2 - x1) / L, dy = (y2 - y1) / L, nx = -dy, ny = dx;
+    const amp = Math.min(7.5, L * .14) * (k % 2 ? -1 : 1), waves = L > 60 ? 2 : 1.5, N = 60;
+    const P = [];
+    for (let i = 0; i <= N; i++) {
+      const t = i / N, env = Math.sin(Math.PI * Math.min(1, t * 1.15)) ** .6, off = amp * env * Math.sin(2 * Math.PI * waves * t);
+      const wd = t < .08 ? 2.8 + t * 10 : 4.4 * (1 - t) ** .7 + .3;   // neck, then a body that tapers to a fine tail
+      P.push([x1 + dx * t * L + nx * off, y1 + dy * t * L + ny * off, wd]);
+    }
+    const side = sgn => P.map((q, i) => { const r = P[Math.min(N, i + 1)], l = P[Math.max(0, i - 1)], tx = r[0] - l[0], ty = r[1] - l[1], tl = Math.hypot(tx, ty) || 1; return [q[0] - ty / tl * q[2] / 2 * sgn, q[1] + tx / tl * q[2] / 2 * sgn]; });
+    const A = side(1), B = side(-1).reverse();
+    const body = 'M' + A.map(q => q[0].toFixed(2) + ' ' + q[1].toFixed(2)).join(' L') + ' L' + B.map(q => q[0].toFixed(2) + ' ' + q[1].toFixed(2)).join(' L') + 'Z';
+    let marks = '';
+    for (let i = 7; i < N - 8; i += 4) { const [cx, cy, wd] = P[i], r = P[i + 1], l = P[i - 1], ang = Math.atan2(r[1] - l[1], r[0] - l[0]) * 180 / Math.PI, m = wd * .28;
+      marks += `<rect x="${(cx - m).toFixed(2)}" y="${(cy - m).toFixed(2)}" width="${(2 * m).toFixed(2)}" height="${(2 * m).toFixed(2)}" transform="rotate(${(ang + 45).toFixed(1)} ${cx.toFixed(2)} ${cy.toFixed(2)})" fill="var(--acc-ink)" opacity=".55"/>`; }
+    const hx = x1 - dx * 1.6, hy = y1 - dy * 1.6, ha = Math.atan2(-dy, -dx) * 180 / Math.PI;   // head points away from the body
+    const tip = [hx - dx * 5.4, hy - dy * 5.4];
+    art += `<g class="snake"><path d="${body}" fill="var(--acc)" stroke="var(--acc-ink)" stroke-width=".35" stroke-linejoin="round"/>${marks}
+      <path d="M${tip[0].toFixed(2)} ${tip[1].toFixed(2)} l${(-dx * 2.2).toFixed(2)} ${(-dy * 2.2).toFixed(2)} m0 0 l${(-dx * 1.1 + nx * .9).toFixed(2)} ${(-dy * 1.1 + ny * .9).toFixed(2)} m${(dx * 1.1 - nx * .9).toFixed(2)} ${(dy * 1.1 - ny * .9).toFixed(2)} l${(-dx * 1.1 - nx * .9).toFixed(2)} ${(-dy * 1.1 - ny * .9).toFixed(2)}" fill="none" stroke="var(--acc-ink)" stroke-width=".45" stroke-linecap="round"/>
+      <g transform="translate(${hx.toFixed(2)} ${hy.toFixed(2)}) rotate(${ha.toFixed(1)}) scale(1.2)"><path d="M-2.2 -2.1 C1 -3.6 4.6 -2.4 4.8 0 C4.6 2.4 1 3.6 -2.2 2.1 C-1.4 1 -1.4 -1 -2.2 -2.1Z" fill="var(--acc)" stroke="var(--acc-ink)" stroke-width=".35"/>
+      <circle cx="1.9" cy="-1.35" r=".85" fill="#fff"/><circle cx="1.9" cy="1.35" r=".85" fill="#fff"/><circle cx="2.15" cy="-1.35" r=".42" fill="var(--acc-ink)"/><circle cx="2.15" cy="1.35" r=".42" fill="var(--acc-ink)"/></g></g>`;
+  });
   return `<div class="gboard sl" style="width:${MM(W)};height:${MM(H)}">
     ${SQ.map((t, i) => { const [x, y] = pos[i], r = Math.floor(i / cols), c = Math.round(x / w); return `<div class="cell ${(r + c) % 2 ? 'alt' : ''}" style="left:${MM(x)};top:${MM(y)};width:${MM(w)};height:${MM(h)}"></div>`; }).join('')}
     <svg class="track" viewBox="0 0 ${W} ${H}" style="width:${MM(W)};height:${MM(H)};z-index:2">${art}</svg>
