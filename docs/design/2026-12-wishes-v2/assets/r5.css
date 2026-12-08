@@ -1,0 +1,88 @@
+/* Shared parts for boards 16–22 (December 2026, round five). Spacing only from the scale:
+   4, 8, 12, 16, 24, 32, 48, 64. Controls 36 high, small controls 30. */
+/* Any icon without its own size is 18 px (lowest specificity, so every other rule wins). */
+:where(svg[viewBox="0 0 24 24"]) { width: 18px; height: 18px; flex: none; }
+code { font: 12.5px var(--mono); background: #f1f0ed; padding: 0 4px; border-radius: 4px; }
+
+/* A product window: top bar + body, drawn at the app's real sizes */
+.win { background: #f7f7f6; border-radius: 12px; overflow: hidden; box-shadow: 0 0 0 1px rgba(0,0,0,.08), 0 24px 48px -24px rgba(40,30,20,.45); }
+.win-body { padding: 24px; }
+.cap2 { font: 700 12px var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin: 12px 0 0; }
+.cap2 b { color: var(--ink); }
+
+/* Top bar, with the proposed top-left cluster (board 21) */
+.tb { height: 64px; display: flex; align-items: center; gap: 12px; padding: 0 16px; background: #f7f7f6; border-bottom: 1px solid rgba(51,48,44,.1); }
+.tb .sp { flex: 1; }
+.tl { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.tile { display: inline-grid; place-items: center; border-radius: 8px; flex: none; color: #fff; }
+.tile svg { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
+.tl-txt { display: flex; flex-direction: column; min-width: 0; }
+.tl-kick { font: 800 9px/1 var(--sans); letter-spacing: .16em; text-transform: uppercase; color: #8a857e; margin-bottom: 4px; }
+.tl-app { font: 600 19px/1 var(--serif); letter-spacing: -.01em; }
+.tl-sep { width: 1px; height: 24px; background: rgba(51,48,44,.16); margin: 0 4px; flex: none; }
+.crumbs { display: flex; align-items: center; gap: 8px; font: 500 14px var(--sans); color: #77726b; white-space: nowrap; min-width: 0; }
+.crumbs b { color: var(--ink); font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+.crumbs i { font-style: normal; color: #b4afa8; }
+.tl-file { display: flex; flex-direction: column; min-width: 0; }
+.tl-file-name { font: 600 18px/1.1 var(--serif); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 8px; }
+.ftype { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 99px; font: 800 9px var(--sans); letter-spacing: .12em; text-transform: uppercase; background: #ecebe8; color: #66615b; }
+.tl-file-meta { font: 500 12px var(--sans); color: #8a857e; margin-top: 4px; }
+.tb-search { height: 36px; display: inline-flex; align-items: center; gap: 8px; padding: 0 12px; border-radius: 99px; background: #ecebe8; font: 600 14px var(--sans); }
+.tb-ic { width: 36px; height: 36px; display: inline-grid; place-items: center; border-radius: 50%; color: #5a5650; }
+.tb-ic svg { width: 20px; height: 20px; }
+.ava { width: 32px; height: 32px; border-radius: 50%; display: inline-grid; place-items: center; background: #e7e4df; font: 700 13px var(--sans); position: relative; flex: none; }
+.ava.on::after { content: ''; position: absolute; right: -1px; bottom: -1px; width: 10px; height: 10px; border-radius: 50%; background: #3f8a57; box-shadow: 0 0 0 2px #f7f7f6; }
+
+/* Chips, pills, tabs */
+.chip { display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 12px; border-radius: 99px; border: 1px solid var(--hair-strong); background: #fff; font: 600 13px var(--sans); white-space: nowrap; }
+.chip.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+.chip.soft { background: #f1efeb; border-color: transparent; }
+.chip.x::after { content: '×'; font-size: 15px; opacity: .6; margin-left: 4px; }
+.chip svg { width: 14px; height: 14px; }
+.tag { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 6px; background: #f1efeb; font: 600 12px var(--sans); color: #5a5650; white-space: nowrap; }
+.tag.ok { background: #e8f0e9; color: #3f5f46; }
+.tag.warn { background: #fbeee6; color: #8c4a2a; }
+.tag.q { background: #f1f0ed; color: #77726b; font-style: italic; }
+.tabs { display: flex; gap: 24px; border-bottom: 1px solid rgba(51,48,44,.12); }
+.tabs span { padding: 12px 0; font: 600 14px var(--sans); color: #77726b; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.tabs span.on { color: var(--ink); border-color: var(--ink); }
+.seg2 { display: inline-flex; padding: 4px; gap: 4px; border-radius: 12px; background: #ecebe8; }
+.seg2 span { height: 28px; padding: 0 12px; display: inline-flex; align-items: center; gap: 8px; border-radius: 8px; font: 600 13px var(--sans); color: #66615b; }
+.seg2 span.on { background: #fff; color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+.ico { width: 16px; height: 16px; display: inline-block; flex: none; }
+.ico svg { width: 100%; height: 100%; }
+
+/* Cards and panels */
+.card { background: #fff; border-radius: 16px; box-shadow: 0 0 0 1px #e6e4e0; }
+.panel { background: #fff; border-radius: 16px; box-shadow: 0 0 0 1px #e6e4e0; padding: 24px; }
+.h-serif { font: 600 22px/1.2 var(--serif); margin: 0; }
+.kick { font: 800 11px var(--sans); letter-spacing: .14em; text-transform: uppercase; color: var(--accent-text); }
+.muted { color: #77726b; }
+.small { font-size: 13px; }
+
+/* A real phone: titanium frame, side buttons, dynamic island, status bar, home bar */
+.phone { position: relative; width: 392px; padding: 12px; border-radius: 60px; background: linear-gradient(145deg, #5b5a58, #2b2a29 40%, #474644 70%, #1f1e1d); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.18), inset 0 0 0 4px #161514, 0 40px 80px -32px rgba(20,15,10,.6), 0 8px 24px -8px rgba(20,15,10,.4); }
+.phone::before, .phone::after { content: ''; position: absolute; width: 4px; border-radius: 2px; background: linear-gradient(90deg, #2d2c2b, #6a6967); }
+.phone::before { left: -3px; top: 132px; height: 64px; box-shadow: 0 80px 0 #3a3938; }
+.phone::after { right: -3px; top: 172px; height: 96px; }
+.phone-screen { position: relative; border-radius: 48px; overflow: hidden; background: #f7f7f6; height: 820px; display: flex; flex-direction: column; }
+.phone-status { height: 52px; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 32px 0 36px; font: 700 16px var(--sans); position: relative; }
+.phone-status .isl { position: absolute; left: 50%; top: 12px; width: 120px; height: 36px; margin-left: -60px; border-radius: 20px; background: #0b0b0b; }
+.phone-status .sig { display: flex; gap: 4px; align-items: center; }
+.phone-status .sig i { display: block; width: 4px; border-radius: 1px; background: currentColor; }
+.phone-status .bat { width: 26px; height: 12px; border-radius: 4px; border: 1.5px solid currentColor; position: relative; padding: 1.5px; }
+.phone-status .bat::after { content: ''; display: block; height: 100%; width: 70%; background: currentColor; border-radius: 1.5px; }
+.phone-home { position: absolute; left: 50%; bottom: 8px; width: 136px; height: 5px; margin-left: -68px; border-radius: 3px; background: #1d1c1b; opacity: .9; }
+.phone-body { flex: 1; overflow: hidden; display: flex; flex-direction: column; }
+
+/* Before captures */
+.before-img { display: block; width: 100%; border-radius: 12px; box-shadow: 0 0 0 1px rgba(0,0,0,.1); }
+.ba { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; align-items: start; }
+.lbl { display: inline-flex; align-items: center; height: 24px; padding: 0 8px; border-radius: 6px; font: 800 10px var(--sans); letter-spacing: .14em; text-transform: uppercase; color: #fff; background: #8a857e; margin-bottom: 12px; }
+.lbl.after { background: var(--ink); }
+
+/* Decision list */
+.why { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.why div { background: #fff; border-radius: 12px; box-shadow: 0 0 0 1px #e6e4e0; padding: 16px; font-size: 13.5px; line-height: 1.5; color: #5a5650; }
+.why b { display: block; color: var(--ink); font-size: 14px; margin-bottom: 4px; }
+.why small { display: block; margin-top: 8px; font: 700 11px var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--accent-text); }

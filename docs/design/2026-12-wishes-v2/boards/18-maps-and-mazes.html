@@ -1,0 +1,595 @@
+<!doctype html>
+<html lang="en-GB"><head><meta charset="utf-8"><title>18 Maps and mazes</title>
+<link rel="stylesheet" href="../assets/base.css">
+<link rel="stylesheet" href="../assets/r5.css">
+<script src="../assets/icons.js"></script>
+<script src="../assets/appmarks.js"></script>
+<script src="../assets/r5.js"></script>
+<style>
+.mp { --sel: #2f6fde; --guide: #d9467c; --acc: #c8764a; }
+/* The editor window: fills the screen (16 px from each edge) */
+.edwrap { width: 1408px; }
+.ed { width: 1408px; border-radius: 16px; overflow: hidden; background: #f3f2ef; box-shadow: 0 0 0 1px rgba(0,0,0,.1), 0 32px 64px -24px rgba(40,30,20,.5); display: grid; grid-template-rows: 52px 1fr 32px; height: 868px; }
+.ed-top { display: flex; align-items: center; gap: 12px; padding: 0 12px 0 16px; background: #fff; border-bottom: 1px solid #e6e3de; }
+.ed-top .ttl { display: flex; flex-direction: column; }
+.ed-top .ttl small { font: 800 9px/1 var(--sans); letter-spacing: .16em; text-transform: uppercase; color: #8a857e; margin-bottom: 4px; }
+.ed-top .ttl b { font: 600 17px/1 var(--serif); }
+.ed-top .sp { flex: 1; }
+.ed-top .vs { width: 1px; height: 24px; background: #e6e3de; }
+.ib { width: 30px; height: 30px; border-radius: 8px; display: inline-grid; place-items: center; color: #4a4640; }
+.ib svg { width: 17px; height: 17px; }
+.ib.off { color: #bdb8b0; }
+.pen-now { display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 12px 0 4px; border-radius: 99px; background: #f3f2ef; font: 600 13px var(--sans); }
+.pen-now svg { width: 44px; height: 22px; background: #fff; border-radius: 99px; box-shadow: 0 0 0 1px #e6e3de; }
+.zm { font: 700 12px var(--sans); color: #5a5650; display: inline-flex; align-items: center; gap: 4px; height: 30px; padding: 0 8px; border-radius: 8px; background: #f3f2ef; }
+.ed-body { display: grid; grid-template-columns: 56px 232px 1fr 264px; min-height: 0; }
+.rail { background: #fff; border-right: 1px solid #e6e3de; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 0; }
+.rail .t { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; color: #4a4640; position: relative; }
+.rail .t svg { width: 20px; height: 20px; }
+.rail .t.on { background: #26241f; color: #fff; }
+.rail .t .k { position: absolute; right: 2px; bottom: 1px; font: 700 8px var(--sans); color: #a49f97; }
+.rail .t.on .k { color: #bdb8b0; }
+.rail .gap { height: 1px; width: 24px; background: #ebe8e3; margin: 4px 0; }
+.fly { background: #fbfaf8; border-right: 1px solid #e6e3de; padding: 16px 12px; display: flex; flex-direction: column; gap: 12px; overflow: hidden; }
+.fly h5 { margin: 0; font: 800 10px var(--sans); letter-spacing: .14em; text-transform: uppercase; color: #8a857e; }
+.pens { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.pen { border-radius: 10px; background: #fff; box-shadow: 0 0 0 1px #e8e5e0; padding: 8px; display: flex; flex-direction: column; gap: 4px; font: 600 11.5px var(--sans); color: #4a4640; }
+.pen svg { width: 100%; height: 32px; display: block; border-radius: 6px; background: #f7f6f3; }
+.pen.on { box-shadow: 0 0 0 2px var(--ink); }
+.fly .hint { font-size: 12px; line-height: 1.45; color: #77726b; }
+.canvas { position: relative; overflow: hidden; background: #e9e7e3; display: grid; place-items: center; }
+.canvas .paper { position: relative; width: 820px; height: 521px; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.08), 0 16px 32px -16px rgba(40,30,20,.35); }
+.canvas .paper > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.canvas .mini { position: absolute; right: 16px; bottom: 16px; width: 160px; height: 102px; border-radius: 8px; background: #fff; box-shadow: 0 0 0 1px #d9d5cf; overflow: hidden; }
+.canvas .mini svg { width: 100%; height: 100%; }
+.canvas .mini i { position: absolute; left: 32px; top: 20px; width: 84px; height: 56px; border: 1.5px solid var(--sel); border-radius: 3px; }
+.canvas .ctx { position: absolute; display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: #26241f; color: #fff; box-shadow: 0 8px 24px -8px rgba(0,0,0,.4); }
+.canvas .ctx span { height: 28px; display: inline-flex; align-items: center; gap: 4px; padding: 0 8px; border-radius: 8px; font: 600 12px var(--sans); }
+.canvas .ctx svg { width: 14px; height: 14px; }
+.insp { background: #fff; border-left: 1px solid #e6e3de; display: flex; flex-direction: column; min-height: 0; }
+.insp .tabs { padding: 0 16px; gap: 16px; }
+.insp .tabs span { padding: 12px 0; font-size: 13px; }
+.insp .bd { padding: 16px; display: flex; flex-direction: column; gap: 16px; }
+.fld { display: flex; flex-direction: column; gap: 8px; }
+.fld > span { font: 700 11px var(--sans); letter-spacing: .08em; text-transform: uppercase; color: #8a857e; }
+.in { height: 30px; border-radius: 8px; box-shadow: inset 0 0 0 1px #dcd8d2; display: flex; align-items: center; padding: 0 8px; font: 600 13px var(--sans); gap: 8px; }
+.in small { margin-left: auto; color: #8a857e; font-weight: 600; }
+.sl { height: 4px; border-radius: 2px; background: #e6e3de; position: relative; margin: 8px 0; }
+.sl i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 2px; background: var(--ink); }
+.sl b { position: absolute; top: -6px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1.5px var(--ink); }
+.sws { display: flex; gap: 8px; }
+.sws i { width: 24px; height: 24px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0,0,0,.12); }
+.sws i.on { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--ink); }
+.tg { display: flex; align-items: center; justify-content: space-between; font: 600 13px var(--sans); }
+.tg i { width: 28px; height: 16px; border-radius: 99px; background: #d6d3cd; position: relative; }
+.tg i::after { content: ''; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: #fff; }
+.tg i.on { background: var(--ink); } .tg i.on::after { left: 14px; }
+.lay { display: flex; flex-direction: column; gap: 4px; }
+.lay div { display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 8px; border-radius: 8px; font: 600 13px var(--sans); }
+.lay div.g { font-weight: 700; }
+.lay div.c { padding-left: 32px; font-weight: 500; color: #5a5650; }
+.lay div.on { background: #eef3fd; color: #1f4fa6; }
+.lay div small { margin-left: auto; color: #a49f97; font-weight: 600; }
+.lay svg { width: 14px; height: 14px; }
+.ed-foot { display: flex; align-items: center; gap: 16px; padding: 0 16px; background: #fff; border-top: 1px solid #e6e3de; font: 500 12px var(--sans); color: #66615b; }
+.ed-foot b { color: var(--ink); font-weight: 700; }
+.ed-foot kbd, .kb { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 4px; border-radius: 4px; background: #f1efeb; box-shadow: inset 0 -1px 0 #dcd8d2; font: 700 11px var(--sans); color: #4a4640; }
+.ed-foot .sp { flex: 1; }
+/* Close-ups */
+.cu { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+.cu .card { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.cu .card h4 { margin: 0; font: 600 17px/1.2 var(--serif); }
+.cu .card p { margin: 0; font-size: 13px; line-height: 1.5; color: #5a5650; }
+.cu .card .stage { border-radius: 12px; background: #f3f2ef; height: 200px; position: relative; overflow: hidden; }
+.cu .card .stage svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.tip { position: absolute; left: 16px; top: 16px; width: 200px; border-radius: 12px; background: #26241f; color: #fff; padding: 12px; box-shadow: 0 12px 24px -8px rgba(0,0,0,.4); }
+.tip b { display: block; font: 700 13px var(--sans); }
+.tip small { display: block; font-size: 11.5px; color: #c9c4bc; margin: 4px 0 8px; }
+.tip svg { position: static !important; width: 100% !important; height: 48px !important; background: #fff; border-radius: 8px; }
+.pro { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+.pro .card { padding: 16px; display: flex; flex-direction: column; gap: 8px; }
+.pro .card b { font: 600 15px/1.25 var(--serif); }
+.pro .card p { margin: 0; font-size: 12.5px; line-height: 1.5; color: #5a5650; }
+.pro .card .keys { display: flex; gap: 4px; flex-wrap: wrap; margin-top: auto; }
+.pro .card .now { font: 700 10px var(--sans); letter-spacing: .1em; text-transform: uppercase; color: #8a857e; }
+.pro .card .now.n { color: var(--accent-text); }
+/* Maze */
+.mz { display: grid; grid-template-columns: 1fr 392px; gap: 32px; align-items: start; }
+.mzwin { border-radius: 20px; background: #fff; box-shadow: 0 0 0 1px #e6e4e0, 0 24px 48px -24px rgba(40,30,20,.4); overflow: hidden; }
+.mzwin .top { display: flex; align-items: center; gap: 12px; padding: 16px 24px; border-bottom: 1px solid #efece7; }
+.mzwin .top b { font: 600 15px var(--sans); }
+.mzwin .top .sp { flex: 1; }
+.mzwin .stage { position: relative; background: #fbfaf8; }
+.mzwin .stage svg { display: block; width: 100%; }
+.mzwin .bot { display: flex; align-items: center; gap: 12px; padding: 16px 24px; border-top: 1px solid #efece7; }
+.say { display: inline-flex; align-items: center; gap: 12px; font: 600 22px var(--serif); }
+.say .pl { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: #f3efe9; color: var(--acc); }
+.say .pl svg { width: 18px; height: 18px; }
+.legend { display: flex; gap: 8px; }
+.legend span { display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 12px; border-radius: 99px; background: #f6f1ea; font: 600 13px var(--sans); }
+.legend span b { font: 700 13px var(--sans); color: var(--acc); }
+@keyframes pulse { 0% { r: 30; opacity: .45 } 100% { r: 44; opacity: 0 } }
+.ph-maze { flex: 1; display: flex; flex-direction: column; }
+.ph-maze .hd { padding: 8px 16px 12px; }
+.ph-maze .hd small { font: 800 10px var(--sans); letter-spacing: .14em; text-transform: uppercase; color: #8a857e; }
+.ph-maze .hd b { display: block; font: 600 18px/1.25 var(--serif); margin-top: 4px; }
+.ph-maze .st { background: #fbfaf8; border-top: 1px solid #efece7; border-bottom: 1px solid #efece7; }
+.ph-maze .st svg { display: block; width: 100%; }
+.ph-maze .ch { padding: 16px; display: flex; flex-direction: column; gap: 8px; }
+.ph-maze .ch .say { font-size: 20px; }
+.bigdir { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.bigdir span { height: 64px; border-radius: 16px; background: #fff; box-shadow: 0 0 0 1.5px #e2d6ca; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font: 700 12px var(--sans); color: #5a5650; }
+.bigdir span svg { width: 22px; height: 22px; color: var(--acc); }
+.bigdir span.on { background: var(--acc); color: #fff; box-shadow: none; }
+.bigdir span.on svg { color: #fff; }
+.states { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 24px; }
+.states .card { padding: 16px; display: flex; flex-direction: column; gap: 8px; }
+.states .card svg { width: 100%; height: 140px; border-radius: 12px; background: #fbfaf8; }
+.states .card b { font: 600 15px var(--serif); }
+.states .card p { margin: 0; font-size: 12.5px; line-height: 1.5; color: #5a5650; }
+/* Teacher setup */
+.dlg { border-radius: 20px; background: #fff; box-shadow: 0 0 0 1px #e6e4e0, 0 32px 64px -24px rgba(40,30,20,.45); overflow: hidden; }
+.dlg .hd { display: flex; align-items: center; gap: 16px; padding: 16px 24px; border-bottom: 1px solid #efece7; }
+.dlg .hd h3 { margin: 0; font: 600 22px var(--serif); }
+.dlg .hd .sp { flex: 1; }
+.dlg .bd { display: grid; grid-template-columns: 420px 1fr; }
+.dlg .lf { padding: 24px; display: flex; flex-direction: column; gap: 24px; border-right: 1px solid #efece7; }
+.dlg .rt { padding: 24px; background: #fbfaf8; display: flex; flex-direction: column; gap: 16px; }
+.step { display: flex; flex-direction: column; gap: 12px; }
+.step > b { display: flex; align-items: center; gap: 8px; font: 700 14px var(--sans); }
+.step > b i { width: 22px; height: 22px; border-radius: 50%; background: var(--ink); color: #fff; display: grid; place-items: center; font: 800 11px var(--sans); font-style: normal; }
+.step p { margin: 0; font-size: 12.5px; color: #77726b; line-height: 1.45; }
+.kinds { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.kinds span { border-radius: 12px; box-shadow: 0 0 0 1px #e2ded8; padding: 8px; display: flex; flex-direction: column; gap: 4px; font: 700 12.5px var(--sans); }
+.kinds span small { font: 500 11.5px/1.35 var(--sans); color: #77726b; }
+.kinds span svg { width: 100%; height: 40px; border-radius: 6px; background: #f6f3ee; }
+.kinds span.on { box-shadow: 0 0 0 2px var(--ink); }
+.wbox { border-radius: 12px; box-shadow: inset 0 0 0 1px #dcd8d2; padding: 8px; display: flex; flex-wrap: wrap; gap: 8px; min-height: 48px; align-content: flex-start; }
+.wbox span { height: 28px; display: inline-flex; align-items: center; gap: 4px; padding: 0 12px; border-radius: 99px; font: 600 13px var(--serif); background: #e8f0e9; color: #2f4a35; }
+.wbox span.w { background: #fbeee6; color: #7a3f22; }
+.wbox span.add { background: none; color: #a49f97; font-family: var(--sans); font-weight: 500; }
+.wbox span em { font: 800 10px var(--sans); font-style: normal; color: #6d8a72; }
+.dlg .ft { display: flex; align-items: center; gap: 8px; padding: 16px 24px; border-top: 1px solid #efece7; }
+.dlg .ft .sp { flex: 1; }
+.prev-maze { border-radius: 16px; background: #fff; box-shadow: 0 0 0 1px #e6e4e0; padding: 16px; }
+.prev-maze svg { width: 100%; display: block; }
+.chk { display: flex; flex-direction: column; gap: 8px; font-size: 13px; color: #4a4640; }
+.chk div { display: flex; gap: 8px; align-items: center; }
+.chk svg { width: 16px; height: 16px; color: #3f8a57; }
+.code2 { border-radius: 16px; background: #1f1e1c; color: #e8e4dd; font: 11px/1.7 var(--mono); padding: 16px 24px; white-space: pre; overflow: hidden; }
+.code2 .k { color: #f0a46c; } .code2 .s { color: #a9d49a; } .code2 .n { color: #9cc4f2; } .code2 .c { color: #8a857e; }
+.ss { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: start; }
+.ss .card { padding: 16px; }
+.ss .card svg { width: 100%; display: block; }
+.yes { display: flex; gap: 12px; align-items: center; padding: 12px 16px; border-radius: 12px; background: #e8f0e9; color: #2f4a35; font: 600 14px var(--sans); margin-bottom: 16px; }
+.yes svg { width: 18px; height: 18px; }
+</style></head><body>
+<div class="board mp">
+  <div class="board-head"><div>
+    <div class="board-kicker">Board 18 · Maps and mazes</div>
+    <h1 class="board-title">A map editor you’d pay for, and mazes that show the way</h1>
+    <p class="board-lede">Edit map opens almost full screen, with a slim tool rail and a large page. Every pen shows what it draws before you use it. Learners in an online maze choose the way with big arrows at each junction. Teachers make a maze by typing the way out and the wrong turns, and ELT Suite builds the rest. SuiteScript can already make a map.</p>
+  </div><span class="tag-proposed">Proposed · illustrative data</span></div>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">A · Today</span><h2 class="sec-title">Edit map now</h2><span class="sec-note">Captured from the current build, 1440 × 900 and 1280 × 800</span></div>
+    <div class="ba">
+      <div><span class="lbl">Before · 1440 × 900</span><img class="before-img" src="../before/map-editor.png" alt="The Edit map window today at 1440 by 900"></div>
+      <div><span class="lbl">Before · 1280 × 800</span><img class="before-img" src="../before/map-editor-1280.png" alt="The Edit map window today at 1280 by 800"></div>
+    </div>
+    <div class="notes">
+      <div class="note"><h4>The map gets half the window</h4><p>Three columns and a header leave the page about 740 × 550 at 1440 wide, and 630 × 460 at 1280. Small buildings are hard to click.</p></div>
+      <div class="note"><h4>Pens are words</h4><p>“Road”, “River”, “Footpath”: the style (two lines, main road, waves, dashed) is chosen after drawing, in the right panel. You can’t see what you’ll draw until you draw it.</p></div>
+      <div class="note"><h4>One long scroll of tools</h4><p>Symbols, places, letters and layout are folds in one column. The symbol grid pushes everything else out of sight.</p></div>
+      <div class="note"><h4>26 layers in one flat list</h4><p>Each row has hide, lock, up and down. Four “Footpath” rows look the same. Line up and grouping sit under the list, out of view.</p></div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">B · Teacher · Edit map</span><h2 class="sec-title">Almost full screen, a slim rail and a big page</h2><span class="sec-note">The window is the screen less 16 px on each side. Drawn at 1440 × 900</span></div>
+    <div class="edwrap"><div class="ed">
+      <div class="ed-top">
+        <span class="ttl"><small>Edit map</small><b>Our town centre</b></span>
+        <span class="vs"></span>
+        <span class="ib"><i data-i="undo"></i></span><span class="ib off"><i data-i="redo"></i></span>
+        <span class="vs"></span>
+        <span class="pen-now" id="penNow">Main road</span>
+        <span class="sp"></span>
+        <span class="seg2"><span class="on">Class</span><span>Phone</span><span>Print</span></span>
+        <span class="zm">−&nbsp; 125% &nbsp;+</span>
+        <span class="vs"></span>
+        <span class="btn">Cancel</span><span class="btn primary">Save map</span>
+      </div>
+      <div class="ed-body">
+        <div class="rail">
+          <span class="t"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M6 3v16l4.5-4.5 3 6 2.5-1.2-3-6H19L6 3Z"/></svg><span class="k">V</span></span>
+          <span class="t"><i data-i="hand"></i><span class="k">H</span></span>
+          <span class="gap"></span>
+          <span class="t on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 19c4-1 5-8 9-9s6 3 9-4"/><circle cx="3" cy="19" r="1.6" fill="currentColor"/><circle cx="21" cy="6" r="1.6" fill="currentColor"/></svg><span class="k">L</span></span>
+          <span class="t"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="4" y="7" width="16" height="12" rx="1"/><path d="M8 7V4h8v3"/></svg><span class="k">B</span></span>
+          <span class="t"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="3 2.5"><path d="M4 6l7-2 9 4-2 11-12 1z"/></svg><span class="k">A</span></span>
+          <span class="t"><i data-i="pin"></i><span class="k">S</span></span>
+          <span class="t"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="8"/><text x="12" y="16" text-anchor="middle" font-size="10" font-weight="700" fill="currentColor" stroke="none" font-family="Karla, sans-serif">A</text></svg><span class="k">M</span></span>
+          <span class="t"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M5 6h14M12 6v13"/></svg><span class="k">T</span></span>
+          <span class="gap"></span>
+          <span class="t"><i data-i="ruler"></i><span class="k">R</span></span>
+          <span class="t"><i data-i="image"></i></span>
+        </div>
+        <div class="fly">
+          <h5>Lines · choose a pen</h5>
+          <div class="pens" id="pens"></div>
+          <div class="fly hint" style="padding:0;border:0;background:none">Each pen shows what it draws. Hover for a larger preview. Change a line’s pen later from the right panel.</div>
+        </div>
+        <div class="canvas">
+          <div class="paper"><svg id="bigmap" viewBox="0 0 1000 635"></svg></div>
+                    <div class="mini"><svg id="minimap" viewBox="0 0 1000 635"></svg><i></i></div>
+        </div>
+        <div class="insp">
+          <div class="tabs"><span class="on">Look</span><span>Layers</span><span>Page</span></div>
+          <div class="bd">
+            <div class="fld"><span>Pen</span><div class="in" id="penField">Main road<small>L</small></div></div>
+            <div class="fld"><span>Width</span><div class="sl"><i style="width:46%"></i><b style="left:42%"></b></div><div class="in" style="width:96px">6 mm</div></div>
+            <div class="fld"><span>Line colour</span><div class="sws"><i class="on" style="background:#26241f"></i><i style="background:#8a857e"></i><i style="background:#cfcac3"></i><i style="background:var(--acc)"></i><i style="background:#fff"></i></div></div>
+            <div class="tg">Dashed centre line<i class="on"></i></div>
+            <div class="tg">Name along the road<i class="on"></i></div>
+            <div class="fld"><span>Name</span><div class="in">High Street</div></div>
+            <div class="fld"><span>Layers</span>
+              <div class="lay">
+                <div class="g"><i data-i="chevd"></i>Roads<small>4</small></div>
+                <div class="c on">High Street<small><i data-i="eye"></i></small></div>
+                <div class="c">Station Road<small><i data-i="eye"></i></small></div>
+                <div class="g"><i data-i="chevd"></i>Buildings<small>6</small></div>
+                <div class="g"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg>Letters<small>5</small></div>
+                <div class="g"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg>River and park<small>7</small></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="ed-foot"><span><b>Main road</b> · click to add a point · drag to curve</span><span><kbd>Enter</kbd> finish</span><span><kbd>Shift</kbd> straight</span><span><kbd>Esc</kbd> cancel</span><span class="sp"></span><span>Snap to roads and grid</span><span>Grid 5 mm</span><span>Saved to this lesson when you press Save map</span></div>
+    </div></div>
+    <div class="notes">
+      <div class="note"><h4>Size</h4><p>The window is the screen less 16 px a side (at 1440 × 900 the page is 1.6 times today’s). The tools fold to a rail, so the page grows. On a phone or tablet it is full screen, with the rail at the bottom.</p></div>
+      <div class="note"><h4>Rail, then pens</h4><p>Select, Hand, Lines, Places, Areas, Symbols, Letters, Text, Measure and Trace an image. Each has a key. Choosing one opens its pens or symbols next to it, so only one set shows.</p></div>
+      <div class="note"><h4>The pen you hold</h4><p>The top bar and the status line show the pen in hand, drawn as a tiny stroke. The status line says the next step in words and keys.</p></div>
+      <div class="note"><h4>Right panel: Look, Layers, Page</h4><p>Look changes the selected thing. Layers are grouped by kind, named by their label (High Street, not “Road”). Page has the title, the key, before and after, and border.</p></div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">C · Pens with a preview</span><h2 class="sec-title">See the line before you draw it</h2></div>
+    <div class="cu">
+      <div class="card"><div class="stage"><svg id="cu1" viewBox="0 0 340 200"></svg><div class="tip"><b>River · waves</b><small>A soft band with wave marks. Good for a town plan.</small><svg id="tipSvg" viewBox="0 0 200 48"></svg></div></div><h4>1 · Hover a pen</h4><p>A larger sample, with a line that says when to use it. Every pen tile is drawn by the same code that draws the map (<code>mapRender.ts</code>), so the sample is exact.</p></div>
+      <div class="card"><div class="stage"><svg id="cu2" viewBox="0 0 340 200"></svg></div><h4>2 · Draw with a ghost</h4><p>Between clicks, the next piece of road follows the pointer in the real style at half strength. The length shows in mm on paper. A ring appears when the end will join another road.</p></div>
+      <div class="card"><div class="stage"><svg id="cu3" viewBox="0 0 340 200"></svg></div><h4>3 · Roads join themselves</h4><p>Ending on a road makes a clean junction, with no overlapping lines. The name runs along the road. Double-click a line to move, add or curve its points.</p></div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">D · On a par with professional tools</span><h2 class="sec-title">What makes it feel like a paid drawing app</h2><span class="sec-note">“Now” means it exists today; the rest is new</span></div>
+    <div class="pro" id="pro"></div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">E · Learner · Maze online</span><h2 class="sec-title">At every junction, arrows show the ways you can go</h2><span class="sec-note">The rule maze from board 06, row 17, now on screen</span></div>
+    <div class="mz">
+      <div class="mzwin">
+        <div class="top"><b>Say each phrase. Listen for the sound that links the words. Then choose a way.</b><span class="sp"></span><span class="chip soft">Junction 3 of 6</span></div>
+        <div class="stage"><svg id="maze" viewBox="0 0 700 470"></svg></div>
+        <div class="bot"><span class="say"><span class="pl"><i data-i="volume"></i></span>“I am”</span><span class="sp"></span><span class="legend"><span><b>/j/</b> turn left</span><span><b>/w/</b> straight on</span><span><b>/r/</b> turn right</span></span></div>
+      </div>
+      <div data-phone>
+        <div class="ph-maze">
+          <div class="hd"><small>Linking maze · junction 3 of 6</small><b>Say it. Which sound links the words?</b></div>
+          <div class="st"><svg id="mazePh" viewBox="300 70 310 320"></svg></div>
+          <div class="ch">
+            <span class="say"><span class="pl"><i data-i="volume"></i></span>“I am”</span>
+            <div class="bigdir" id="bigdir"></div>
+            <span class="muted small">Tap an arrow on the map or a button here.</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="states">
+      <div class="card"><svg id="st1" viewBox="0 0 300 140"></svg><b>The right way</b><p>The road fills in the accent colour and the marker slides to the next phrase. A soft tick. The next arrows appear.</p></div>
+      <div class="card"><svg id="st2" viewBox="0 0 300 140"></svg><b>Not that way</b><p>The arrow shakes and greys out. “Not that way. Listen again.” The sound plays once more. No score is lost on the first try.</p></div>
+      <div class="card"><svg id="st3" viewBox="0 0 300 140"></svg><b>Word maze too</b><p>In the wall maze, arrows sit only on open sides of the square you’re on. Learners can also use the arrow keys.</p></div>
+    </div>
+    <div class="notes">
+      <div class="note"><h4>Arrows on the map</h4><p>Round, 52 px, white with an accent ring and a slow pulse. Each points along its road. The way back is a small grey arrow. Hover lifts the arrow and shows where the road goes.</p></div>
+      <div class="note"><h4>Turn words, not compass</h4><p>Labels follow the learner’s direction: “turn left”, “straight on”, “turn right”, so the rule cards and the arrows match.</p></div>
+      <div class="note"><h4>Phone</h4><p>The map zooms to the junction. Three large buttons under it do the same as the arrows. Every target is at least 48 px.</p></div>
+      <div class="note"><h4>Keyboard and screen readers</h4><p>Arrow keys choose a way, Enter goes. Each arrow is a button, for example: “Turn left, to ‘you are’”.</p></div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">F · Teacher · Make a maze</span><h2 class="sec-title">Type the way out and the wrong turns. ELT Suite builds the maze</h2></div>
+    <div class="dlg">
+      <div class="hd"><h3>Make a maze</h3><span class="muted small">In “Past simple practice”</span><span class="sp"></span><span class="ib"><i data-i="close"></i></span></div>
+      <div class="bd">
+        <div class="lf">
+          <div class="step"><b><i>1</i>What kind of maze?</b><div class="kinds" id="kinds"></div></div>
+          <div class="step"><b><i>2</i>The way out, in order</b><p>One word or phrase in each box. Learners step on these.</p>
+            <div class="wbox"><span><em>1</em>went</span><span><em>2</em>bought</span><span><em>3</em>saw</span><span><em>4</em>ate</span><span><em>5</em>made</span><span><em>6</em>drank</span><span><em>7</em>ran</span><span class="add">Type and press Enter…</span></div></div>
+          <div class="step"><b><i>3</i>Wrong turns</b><p>Things that look right but aren’t. Add your own, or let AI suggest some (1 credit).</p>
+            <div class="wbox"><span class="w">go</span><span class="w">eated</span><span class="w">writed</span><span class="w">swim</span><span class="w">buyed</span><span class="w">runned</span><span class="w">see</span><span class="add">Type and press Enter…</span></div>
+            <div style="display:flex;gap:8px"><span class="btn small"><i data-i="sparkle"></i>Suggest wrong turns</span><span class="btn small">Paste a list</span></div></div>
+          <div class="step"><b><i>4</i>Size</b><div class="seg2"><span>Small · 4 × 5</span><span class="on">Medium · 4 × 6</span><span>Large · 6 × 8</span></div></div>
+        </div>
+        <div class="rt">
+          <div style="display:flex;align-items:center;gap:8px"><b style="font:700 14px var(--sans)">Your maze</b><span class="sp" style="flex:1"></span><span class="btn small"><i data-i="dice"></i>Another layout</span><span class="btn small"><i data-i="play"></i>Try it as a learner</span></div>
+          <div class="prev-maze"><svg id="wall" viewBox="0 -4 640 300"></svg></div>
+          <div class="chk"><div><i data-i="checkc"></i>One way out, through all 7 words in order</div><div><i data-i="checkc"></i>Every wrong turn is used, and leads to a dead end</div><div><i data-i="checkc"></i>Fits on one A4 page with the instruction</div></div>
+          <div class="muted small">Want to change a square? Click it to swap the word or open a wall. The maze is checked again as you edit.</div>
+        </div>
+      </div>
+      <div class="ft"><span class="muted small">Online, learners tap the arrows. On paper, they draw the way out.</span><span class="sp"></span><span class="btn">Cancel</span><span class="btn primary">Add the maze</span></div>
+    </div>
+    <div class="ss" style="margin-top:24px">
+      <div class="card"><div style="display:flex;gap:8px;align-items:center;margin-bottom:12px"><b style="font:600 17px var(--serif)">Map maze: directions on a town plan</b></div><svg id="mapmaze" viewBox="0 0 520 330"></svg>
+        <div class="chk" style="margin-top:12px"><div><span class="tag">1</span>Turn right at the café.</div><div><span class="tag">2</span>Turn left at the cinema.</div><div><span class="tag">3</span>Turn right. It’s next to the bank.</div></div>
+        <p class="muted small" style="margin:12px 0 0">Choose “Map maze” and the map editor opens with a Maze pen. Click the start, then the roads in order. Every junction on the way gets arrows and a step (“Turn left at the library”). Learners hear or read each step and choose.</p></div>
+      <div class="card"><div style="display:flex;gap:8px;align-items:center;margin-bottom:12px"><b style="font:600 17px var(--serif)">Three ways to start, all quick</b></div>
+        <div class="chk" style="font-size:14px;gap:12px">
+          <div><span class="tag">1</span>Type the way out and the wrong turns, as above. About a minute.</div>
+          <div><span class="tag">2</span>Paste a word list from your lesson. ELT Suite splits it into right and wrong.</div>
+          <div><span class="tag">3</span>Ask AI: “A past simple maze for B1, 7 steps.” You check it before it’s added.</div>
+          <div><span class="tag">4</span>In SuiteScript: <code>@maze(kind: "words", path: [...], wrong: [...])</code>, same as any other task.</div>
+        </div>
+        <p class="muted small" style="margin:16px 0 0">The sound maze works the same way: phrases for the way out, a rule for each turn (/j/ left, /w/ straight on, /r/ right). The editor checks that every phrase on the way matches its turn.</p></div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">G · SuiteScript</span><h2 class="sec-title">Yes, a map can be made with SuiteScript</h2><span class="sec-note">Starter “@map” in the SuiteScript editor today</span></div>
+    <div class="yes"><i data-i="checkc"></i><span>Confirmed in the code: SuiteScript has a <code>@map</code> starter (<code>MAP_STARTER</code> in <code>SuiteScriptSourceEditor.tsx</code>). Roads, buildings, letters and a north arrow, placed from 0 to 1 across and down. It opens in this editor to keep drawing.</span></div>
+    <div class="ss">
+      <div class="code2"><span class="k">@map</span>(
+  title: <span class="s">"Our town centre"</span>,
+  items: [
+    { kind: <span class="s">"road"</span>, points: [{ x: <span class="n">0.05</span>, y: <span class="n">0.5</span> }, { x: <span class="n">0.95</span>, y: <span class="n">0.5</span> }], label: <span class="s">"High Street"</span> },
+    { kind: <span class="s">"building"</span>, x: <span class="n">0.25</span>, y: <span class="n">0.3</span>, w: <span class="n">0.16</span>, h: <span class="n">0.14</span>, label: <span class="s">"Library"</span> },
+    { kind: <span class="s">"building"</span>, x: <span class="n">0.7</span>, y: <span class="n">0.72</span>, w: <span class="n">0.16</span>, h: <span class="n">0.14</span>, label: <span class="s">"Station"</span> },
+    { kind: <span class="s">"marker"</span>, x: <span class="n">0.5</span>, y: <span class="n">0.68</span>, label: <span class="s">"A"</span> },
+    { kind: <span class="s">"compass"</span>, x: <span class="n">0.92</span>, y: <span class="n">0.14</span> }
+  ]
+)
+<span class="c">// The starter, exactly as it is today. Rivers, footpaths, trees,
+// symbols and keys use the same kinds as the editor.</span></div>
+      <div class="card"><svg id="ssmap" viewBox="0 0 1000 600"></svg><p class="muted small" style="margin:12px 0 0">What the starter makes. “Open in the map editor” is the next step, so a teacher can write a rough map, then finish it by hand.</p></div>
+    </div>
+  </section>
+</div>
+<script>
+const ACC = '#c8764a', INK = '#26241f';
+const $ = id => document.getElementById(id);
+// ---- Pen samples (same styles as mapRender.ts)
+const pen = (k, w = 200, h = 40, path) => {
+  const d = path || `M8 ${h*0.7} C ${w*0.3} ${h*0.7}, ${w*0.45} ${h*0.25}, ${w-8} ${h*0.3}`;
+  const s = {
+    road:  `<path d="${d}" stroke="${INK}" stroke-width="12" fill="none"/><path d="${d}" stroke="#fff" stroke-width="9" fill="none"/>`,
+    main:  `<path d="${d}" stroke="${INK}" stroke-width="12" fill="none"/><path d="${d}" stroke="#fff" stroke-width="1.4" stroke-dasharray="5 4" fill="none"/>`,
+    grey:  `<path d="${d}" stroke="#b7b2aa" stroke-width="11" fill="none"/>`,
+    track: `<path d="${d}" stroke="${INK}" stroke-width="5" fill="none"/><path d="${d}" stroke="#fff" stroke-width="2.6" fill="none"/>`,
+    band:  `<path d="${d}" stroke="#d7dde0" stroke-width="12" fill="none" stroke-linecap="round"/>`,
+    waves: `<path d="${d}" stroke="#d7dde0" stroke-width="12" fill="none" stroke-linecap="round"/><path d="${d}" stroke="#7d8c94" stroke-width="1.2" stroke-dasharray="3 3" fill="none"/>`,
+    line:  `<path d="${d}" stroke="#6f8792" stroke-width="2.4" fill="none"/>`,
+    foot:  `<path d="${d}" stroke="${INK}" stroke-width="1.6" stroke-dasharray="4 3" fill="none"/>`,
+    foot2: `<path d="${d}" stroke="${INK}" stroke-width="1.4" stroke-dasharray="4 3" fill="none" transform="translate(0,-2.5)"/><path d="${d}" stroke="${INK}" stroke-width="1.4" stroke-dasharray="4 3" fill="none" transform="translate(0,2.5)"/>`,
+    wall:  `<path d="${d}" stroke="${INK}" stroke-width="6" fill="none"/><path d="${d}" stroke="#fff" stroke-width="3" stroke-dasharray="1.2 2.4" fill="none"/>`,
+    fence: `<path d="${d}" stroke="${INK}" stroke-width="1.4" fill="none"/><path d="${d}" stroke="${INK}" stroke-width="6" stroke-dasharray="1.4 7" fill="none"/>`,
+    bridge:`<path d="${d}" stroke="#d7dde0" stroke-width="14" fill="none" opacity=".6"/><path d="M${w*0.35} ${h*0.15} v${h*0.7} M${w*0.6} ${h*0.15} v${h*0.7}" stroke="${INK}" stroke-width="1.6"/>`,
+  }[k];
+  return s;
+};
+const PENS = [['road','Road · two lines'],['main','Main road'],['grey','Grey road'],['track','Narrow track'],['band','River · band'],['waves','River · waves'],['line','Stream'],['foot','Footpath'],['foot2','Path · two lines'],['wall','Wall'],['fence','Fence'],['bridge','Bridge']];
+$('pens').innerHTML = PENS.map(([k, n]) => `<div class="pen${k==='main'?' on':''}"><svg viewBox="0 0 100 32">${pen(k,100,32)}</svg>${n}</div>`).join('');
+$('penNow').insertAdjacentHTML('afterbegin', `<svg viewBox="0 0 44 22">${pen('main',44,22,'M6 15 C 16 15, 24 7, 38 7')}</svg>`);
+$('tipSvg').innerHTML = pen('waves', 200, 48);
+
+// ---- The town map
+function town({ draw = true, sel = true, mini = false } = {}) {
+  const road = (d, k = 'road', w = 30) => k === 'main'
+    ? `<path d="${d}" stroke="${INK}" stroke-width="${w+4}" fill="none" stroke-linejoin="round"/><path d="${d}" stroke="#fff" stroke-width="${w}" fill="none" stroke-linejoin="round"/><path d="${d}" stroke="${INK}" stroke-width="1.6" stroke-dasharray="10 8" fill="none"/>`
+    : `<path d="${d}" stroke="${INK}" stroke-width="${w+4}" fill="none" stroke-linejoin="round"/><path d="${d}" stroke="#fff" stroke-width="${w}" fill="none" stroke-linejoin="round"/>`;
+  const bld = (x, y, w, h, t, fs = 18) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#fff" stroke="${INK}" stroke-width="2"/>${t ? `<text x="${x+w/2}" y="${y+h/2+6}" text-anchor="middle" font-family="Karla, sans-serif" font-size="${fs}" fill="${INK}">${t}</text>` : ''}`;
+  const mk = (x, y, l) => `<circle cx="${x}" cy="${y}" r="15" fill="#fff" stroke="${INK}" stroke-width="2"/><text x="${x}" y="${y+6}" text-anchor="middle" font-family="Karla, sans-serif" font-weight="700" font-size="16">${l}</text>`;
+  const tree = (x, y) => `<circle cx="${x}" cy="${y}" r="13" fill="#fff" stroke="${INK}" stroke-width="1.6"/><circle cx="${x}" cy="${y}" r="5" fill="none" stroke="${INK}" stroke-width="1.2"/>`;
+  let s = `<defs><pattern id="hat${mini?'m':''}" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0v10" stroke="#cfcac3" stroke-width="1.4"/></pattern>
+    <pattern id="grid" width="25" height="25" patternUnits="userSpaceOnUse"><circle cx="0" cy="0" r="1.1" fill="#d9d5cf"/></pattern></defs>`;
+  if (!mini) s += `<rect width="1000" height="635" fill="url(#grid)"/>`;
+  s += `<text x="500" y="52" text-anchor="middle" font-family="Karla, sans-serif" font-weight="700" font-size="26" fill="${INK}">Our town centre</text>`;
+  s += `<rect x="40" y="76" width="920" height="530" fill="none" stroke="${INK}" stroke-width="2"/>`;
+  // park
+  s += `<path d="M64 100 H330 V290 H64 Z" fill="url(#hat${mini?'m':''})" stroke="${INK}" stroke-width="1.6" stroke-dasharray="8 6"/>`;
+  s += [[110,140],[160,130],[250,150],[290,220],[110,250]].map(([x,y]) => tree(x,y)).join('');
+  s += `<rect x="186" y="176" width="74" height="26" rx="4" fill="#fff"/><text x="223" y="195" text-anchor="middle" font-family="Karla, sans-serif" font-size="17">Park</text>`;
+  // river
+  const rv = 'M40 540 C 220 500, 360 580, 560 530 S 860 480, 960 510';
+  s += `<path d="${rv}" stroke="#d7dde0" stroke-width="40" fill="none"/><path d="${rv}" stroke="#7d8c94" stroke-width="1.4" stroke-dasharray="6 6" fill="none"/>`;
+  // footpath
+  s += `<path d="M150 330 C 170 290, 150 250, 200 205" stroke="${INK}" stroke-width="2" stroke-dasharray="7 5" fill="none"/>`;
+  // roads
+  s += road('M40 345 H960', 'main', 34);
+  s += road('M450 76 V606');
+  s += road('M450 210 C 600 190, 760 150, 960 120');
+  // bridge
+  s += `<path d="M430 520 V575 M470 520 V575" stroke="${INK}" stroke-width="2.4"/>`;
+  // labels along roads
+  s += `<rect x="168" y="336" width="124" height="20" fill="#fff"/><text x="230" y="351" text-anchor="middle" font-family="Karla, sans-serif" font-size="15" font-weight="700" letter-spacing="1.5" fill="${INK}">HIGH STREET</text>`;
+  s += `<text font-family="Karla, sans-serif" font-size="14" font-weight="700" letter-spacing="1.4" fill="${INK}" transform="translate(456 470) rotate(-90)" text-anchor="middle">STATION ROAD</text>`;
+  s += `<text font-family="Karla, sans-serif" font-size="14" font-weight="700" letter-spacing="1.4" fill="${INK}" transform="translate(820 150) rotate(-9)" text-anchor="middle">CHURCH LANE</text>`;
+  // buildings
+  s += bld(500, 236, 150, 80, 'Library');
+  s += bld(520, 100, 120, 70, 'School');
+  s += bld(720, 380, 180, 90, 'Station');
+  s += bld(250, 380, 140, 70, 'Café');
+  s += bld(80, 380, 120, 100, '');
+  s += bld(800, 200, 120, 100, '');
+  s += mk(140, 430, 'A') + mk(860, 250, 'B') + mk(600, 430, 'C');
+  // compass
+  s += `<g transform="translate(905 150)" font-family="Karla, sans-serif" font-size="14" font-weight="700" text-anchor="middle"><path d="M0 -26 V26 M-26 0 H26" stroke="${INK}" stroke-width="1.8"/><path d="M0 -30 l-6 10 h12 z" fill="${INK}"/><text y="-36">N</text></g>`;
+  if (sel) {
+    // selection on Library, with handles and a smart guide
+    s += `<rect x="494" y="230" width="162" height="92" fill="none" stroke="var(--sel)" stroke-width="2"/>`;
+    s += [[494,230],[575,230],[656,230],[494,276],[656,276],[494,322],[575,322],[656,322]].map(([x,y]) => `<rect x="${x-5}" y="${y-5}" width="10" height="10" fill="#fff" stroke="var(--sel)" stroke-width="2"/>`).join('');
+    s += `<path d="M500 316 H900" stroke="var(--guide)" stroke-width="1.4" stroke-dasharray="4 3"/><path d="M650 276 H720" stroke="var(--guide)" stroke-width="1.4"/><path d="M650 270 v12 M720 270 v12" stroke="var(--guide)" stroke-width="1.4"/>`;
+    s += `<g transform="translate(470 176)" font-family="Karla, sans-serif" font-size="14" font-weight="700" fill="#fff"><rect width="212" height="40" rx="12" fill="${INK}"/><text x="16" y="25">Duplicate</text><text x="100" y="25">Align</text><path d="M152 14 h10 v12 h-10z M154 14 v-3 a3 3 0 0 1 6 0 v3" stroke="#fff" stroke-width="1.6" fill="none"/><path d="M182 14 h14 M185 14 v12 h8 v-12 M187 11 h4" stroke="#fff" stroke-width="1.6" fill="none"/></g>`;
+    s += `<rect x="660" y="254" width="50" height="18" rx="4" fill="var(--guide)"/><text x="685" y="267" text-anchor="middle" font-family="Karla, sans-serif" font-size="12" font-weight="700" fill="#fff">14 mm</text>`;
+  }
+  if (draw) {
+    // a road being drawn: two points placed, ghost to the pointer
+    const done = 'M600 606 C 600 560, 640 520, 680 500';
+    s += `<path d="${done}" stroke="${INK}" stroke-width="34" fill="none"/><path d="${done}" stroke="#fff" stroke-width="30" fill="none"/>`;
+    const gh = 'M680 500 L 720 476';
+    s += `<g opacity=".45"><path d="${gh}" stroke="${INK}" stroke-width="34" fill="none"/><path d="${gh}" stroke="#fff" stroke-width="30" fill="none"/></g><path d="M600 606 C 600 560, 640 520, 680 500 L 720 476" stroke="var(--sel)" stroke-width="1.6" fill="none"/>`;
+    s += [[600,606],[680,500]].map(([x,y]) => `<circle cx="${x}" cy="${y}" r="6" fill="#fff" stroke="var(--sel)" stroke-width="2"/>`).join('');
+    s += `<circle cx="720" cy="476" r="14" fill="none" stroke="var(--sel)" stroke-width="2" stroke-dasharray="3 3"/>`;
+    s += `<g transform="translate(734 486)"><path d="M0 0 v20 l5 -5 l4 8 l3 -1.5 l-4 -8 h7 z" fill="#fff" stroke="${INK}" stroke-width="1.4" stroke-linejoin="round"/><rect x="18" y="16" width="92" height="22" rx="11" fill="${INK}"/><text x="64" y="31" text-anchor="middle" font-family="Karla, sans-serif" font-size="12" font-weight="700" fill="#fff">Road · 24 mm</text></g>`;
+  }
+  return s;
+}
+$('bigmap').innerHTML = town();
+$('minimap').innerHTML = town({ draw: false, sel: false, mini: true });
+
+// ---- Close-ups
+$('cu1').innerHTML = `<rect width="340" height="200" fill="#f3f2ef"/>` + [['road',0],['main',1],['band',2],['waves',3]].map(([k,i]) => `<g transform="translate(${236},${24+i*42})"><rect width="88" height="34" rx="8" fill="#fff" stroke="${k==='waves'?INK:'#e2ded8'}" stroke-width="${k==='waves'?2:1}"/><g transform="translate(4,3)">${pen(k,80,28)}</g></g>`).join('');
+$('cu2').innerHTML = `<rect width="340" height="200" fill="#fff"/><g opacity=".9"><path d="M20 170 C 60 170, 90 120, 150 110" stroke="${INK}" stroke-width="22" fill="none"/><path d="M20 170 C 60 170, 90 120, 150 110" stroke="#fff" stroke-width="18" fill="none"/></g>
+  <g opacity=".45"><path d="M150 110 L 250 70" stroke="${INK}" stroke-width="22" fill="none"/><path d="M150 110 L 250 70" stroke="#fff" stroke-width="18" fill="none"/></g>
+  <path d="M290 0 V200" stroke="${INK}" stroke-width="22"/><path d="M290 0 V200" stroke="#fff" stroke-width="18"/>
+  <circle cx="20" cy="170" r="5" fill="#fff" stroke="#2f6fde" stroke-width="2"/><circle cx="150" cy="110" r="5" fill="#fff" stroke="#2f6fde" stroke-width="2"/>
+  <circle cx="250" cy="70" r="13" fill="none" stroke="#2f6fde" stroke-width="2" stroke-dasharray="3 3"/>
+  <rect x="166" y="98" width="62" height="20" rx="10" fill="${INK}"/><text x="197" y="112" text-anchor="middle" font-family="Karla, sans-serif" font-size="11" font-weight="700" fill="#fff">18 mm</text>`;
+$('cu3').innerHTML = `<rect width="340" height="200" fill="#fff"/><path d="M0 120 H340 M170 0 V120" stroke="${INK}" stroke-width="26" fill="none"/><path d="M0 120 H340 M170 0 V120" stroke="#fff" stroke-width="22" fill="none" stroke-linejoin="miter"/>
+  <text x="70" y="125" text-anchor="middle" font-family="Karla, sans-serif" font-size="11" font-weight="700" letter-spacing="1.2">HIGH STREET</text><text transform="translate(174 52) rotate(-90)" text-anchor="middle" font-family="Karla, sans-serif" font-size="11" font-weight="700" letter-spacing="1.2">MILL ROAD</text>
+  <circle cx="170" cy="120" r="20" fill="none" stroke="#3f8a57" stroke-width="2"/><rect x="198" y="150" width="112" height="24" rx="12" fill="#e8f0e9"/><text x="254" y="166" text-anchor="middle" font-family="Karla, sans-serif" font-size="12" font-weight="700" fill="#2f4a35">Junction made</text>
+  ${[[60,170],[120,170],[230,60]].map(([x,y],i)=>'').join('')}`;
+
+// ---- Professional features
+const PRO = [
+  ['Curves as you draw', 'Drag while you place a point to bend the road. Double-click any line to move, add or remove points.', ['Drag','Double-click'], 0],
+  ['Smart guides and distances', 'Pink guides when edges and centres line up, with the gap in mm. Hold Alt to measure to anything.', ['Alt'], 0],
+  ['Snap to roads, grid and angle', 'Ends snap to roads and junctions; Shift keeps 45° steps. Grid in mm, matching the printed page.', ['Shift'], 1],
+  ['Roads join and name themselves', 'Clean junctions and roundabouts, and names that run along the road and turn with it.', [], 0],
+  ['Layers by kind', 'Grouped, named by their label, with hide and lock. Drag to reorder. Select a layer to find it on the map.', [], 1],
+  ['Align, spread and match size', 'In the floating bar over a selection: Align, Spread evenly, Same size. Today it is under the layer list.', [], 1],
+  ['Copy look, paste look', 'Give six buildings the same outline and fill in one step.', ['Ctrl Alt C','Ctrl Alt V'], 0],
+  ['Duplicate in a row', 'Alt-drag to copy; Ctrl D repeats the same step, for a row of houses or trees.', ['Alt','Ctrl D'], 0],
+  ['Zoom, pan and a mini map', 'Space and drag to pan, pinch or Ctrl and scroll to zoom, 25–800%. The mini map shows where you are.', ['Space','Ctrl +'], 0],
+  ['Trace a picture', 'Put a photo of a coursebook map behind the page, lower its opacity and draw over it.', [], 1],
+  ['Every key, one sheet', 'Press ? for every shortcut. Each tool in the rail shows its key.', ['?'], 0],
+  ['Undo for everything', 'Every step, including layer changes and imports. The history stays until you close the window.', ['Ctrl Z','Ctrl Shift Z'], 1],
+];
+$('pro').innerHTML = PRO.map(([t, p, k, now]) => `<div class="card"><span class="now${now ? '' : ' n'}">${now ? 'Now, made easier' : 'New'}</span><b>${t}</b><p>${p}</p>${k.length ? `<div class="keys">${k.map(x => `<span class="kb">${x}</span>`).join('')}</div>` : ''}</div>`).join('');
+
+// ---- Maze (rule maze, 4 × 3 junctions)
+const cols = [130, 290, 450, 610], rows = [110, 230, 350];
+const P = [['the end','blue eyes','you are','car alarm'],['my uncle','far away','I am','do it'],['here it is','go on','see it','four apples']];
+const arrow = (x, y, ang, lab, opts = {}) => {
+  const hot = opts.hot, small = opts.small;
+  if (small) return `<g transform="translate(${x} ${y}) rotate(${ang})"><circle r="14" fill="#fff" stroke="#cfcac3" stroke-width="1.5"/><path d="M-5 0 H5 M1 -4 L5 0 L1 4" stroke="#a49f97" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>`;
+  return `<g transform="translate(${x} ${y})">
+    <circle r="30" fill="${ACC}" opacity=".25"><animate attributeName="r" values="30;44" dur="1.8s" repeatCount="indefinite"/><animate attributeName="opacity" values=".35;0" dur="1.8s" repeatCount="indefinite"/></circle>
+    <circle r="34" fill="${ACC}" opacity=".12"/>
+    <circle r="26" fill="${hot ? ACC : '#fff'}" stroke="${ACC}" stroke-width="3" style="filter:drop-shadow(0 6px 8px rgba(120,60,20,.25))"/>
+    <g transform="rotate(${ang})"><path d="M-10 0 H9 M1 -9 L10 0 L1 9" stroke="${hot ? '#fff' : ACC}" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>
+    <g transform="translate(${opts.lx ?? 0} ${opts.ly ?? 46})"><rect x="-52" y="-13" width="104" height="26" rx="13" fill="${hot ? ACC : INK}"/><text text-anchor="middle" y="5" font-family="Karla, sans-serif" font-weight="700" font-size="13" fill="#fff">${lab}</text></g></g>`;
+};
+function maze(phone = false) {
+  let s = '';
+  // road bands
+  rows.forEach(y => s += `<path d="M${cols[0]-90} ${y} H${cols[3]+90}" stroke="#ebe8e3" stroke-width="20" stroke-linecap="round"/>`);
+  cols.forEach(x => s += `<path d="M${x} ${rows[0]-70} V${rows[2]+80}" stroke="#ebe8e3" stroke-width="20" stroke-linecap="round"/>`);
+  // exits
+  [['A',cols[0],rows[0]-72],['B',cols[1],rows[0]-72],['C',cols[2],rows[0]-72],['D',cols[3],rows[0]-72],['E',cols[0]-92,rows[1]],['F',cols[3]+92,rows[1]]].forEach(([l,x,y]) => s += `<circle cx="${x}" cy="${y}" r="16" fill="#fff" stroke="${ACC}" stroke-width="2"/><text x="${x}" y="${y+5}" text-anchor="middle" font-family="Karla, sans-serif" font-weight="800" font-size="14" fill="${ACC}">${l}</text>`);
+  // route so far: start → go on → far away → I am
+  s += `<path d="M${cols[1]} ${rows[2]+80} V${rows[1]} H${cols[2]}" stroke="${ACC}" stroke-width="8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
+  s += `<rect x="${cols[1]-40}" y="${rows[2]+68}" width="80" height="26" rx="13" fill="${ACC}"/><text x="${cols[1]}" y="${rows[2]+86}" text-anchor="middle" font-family="Karla, sans-serif" font-weight="800" font-size="12" letter-spacing="1" fill="#fff">START</text>`;
+  // phrase pills
+  P.forEach((r, j) => r.forEach((t, i) => {
+    const x = cols[i], y = rows[j], cur = j === 1 && i === 2, seen = (j === 2 && i === 1) || (j === 1 && i === 1);
+    const w = t.length * 9.5 + 28;
+    s += `<rect x="${x-w/2}" y="${y-18}" width="${w}" height="36" rx="18" fill="${cur ? '#fff' : seen ? '#f8ece2' : '#fff'}" stroke="${cur ? ACC : '#d6d3cd'}" stroke-width="${cur ? 3 : 1.4}"/><text x="${x}" y="${y+6}" text-anchor="middle" font-family="Fraunces, serif" font-size="18" fill="${INK}">${t}</text>`;
+  }));
+  // arrows at the current junction (I am): travelling right
+  const x = cols[2], y = rows[1];
+  s += arrow(x, y - 72, -90, '/j/ turn left', { lx: -70, ly: 0 });
+  s += arrow(x + 80, y, 0, '/w/ straight on', { lx: 20, ly: -50 });
+  s += arrow(x, y + 72, 90, '/r/ turn right', { hot: true, lx: 68, ly: 0 });
+  s += arrow(x - 66, y + 0, 180, '', { small: true });
+  return s;
+}
+$('maze').innerHTML = maze();
+$('mazePh').innerHTML = maze(true);
+$('bigdir').innerHTML = [['M15 18 9 12l6-6','/j/ Turn left'],['M12 19V5M6 11l6-6 6 6','/w/ Straight on'],['M9 18l6-6-6-6','/r/ Turn right']].map(([d,l],i) => `<span class="${i===2?'on':''}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>${l}</span>`).join('');
+
+// states
+const mini = (inner) => `<path d="M20 90 H280 M150 10 V130" stroke="#ebe8e3" stroke-width="16" stroke-linecap="round"/>` + inner;
+const pill = (x, y, t, st) => { const w = t.length * 8 + 22; return `<rect x="${x-w/2}" y="${y-14}" width="${w}" height="28" rx="14" fill="${st==='cur'?'#fff':st==='seen'?'#f8ece2':'#fff'}" stroke="${st==='cur'?ACC:'#d6d3cd'}" stroke-width="${st==='cur'?2.5:1.2}"/><text x="${x}" y="${y+5}" text-anchor="middle" font-family="Fraunces, serif" font-size="14">${t}</text>`; };
+$('st1').innerHTML = mini(`<path d="M20 90 H150 V30" stroke="${ACC}" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>` + pill(60,90,'I am','seen') + pill(150,90,'go on','seen') + pill(150,30,'see it','cur') + `<circle cx="250" cy="30" r="14" fill="#e8f0e9"/><path d="M243 30l5 5 9-10" stroke="#3f8a57" stroke-width="2.4" fill="none" stroke-linecap="round"/>`);
+$('st2').innerHTML = mini(pill(150,90,'I am','cur') + `<g transform="translate(222 90)"><circle r="20" fill="#f1efeb" stroke="#cfcac3" stroke-width="2"/><path d="M-7 0 H6 M0 -6 L6 0 L0 6" stroke="#a49f97" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M-30 -6 h-8 M-30 6 h-8" stroke="#cfcac3" stroke-width="2" stroke-linecap="round"/></g><rect x="40" y="110" width="220" height="24" rx="8" fill="#f6e3df"/><text x="150" y="126" text-anchor="middle" font-family="Karla, sans-serif" font-size="12" font-weight="700" fill="#8c3a2e">Not that way. Listen again.</text>`);
+(() => {
+  const W = ['went','go','made','drank','bought','saw','ate','eated'];
+  let s = ''; const cw = 66, ch = 40, ox = 18, oy = 20;
+  W.forEach((w, i) => { const c = i % 4, r = Math.floor(i / 4); const on = i === 5, seen = [0,4].includes(i);
+    s += `<rect x="${ox+c*cw}" y="${oy+r*ch}" width="${cw}" height="${ch}" fill="${on?'#fff':seen?'#f8ece2':'#fff'}" stroke="#e2ded8"/><text x="${ox+c*cw+cw/2}" y="${oy+r*ch+25}" text-anchor="middle" font-family="Fraunces, serif" font-size="14">${w}</text>`; });
+  s += `<rect x="${ox+cw+3}" y="${oy+ch+3}" width="${cw-6}" height="${ch-6}" rx="6" fill="none" stroke="${ACC}" stroke-width="2.5"/>`;
+  s += `<path d="M${ox} ${oy} H${ox+4*cw} V${oy+2*ch} H${ox} Z" fill="none" stroke="${INK}" stroke-width="3"/><path d="M${ox+cw} ${oy} V${oy+ch}" stroke="${INK}" stroke-width="3"/><path d="M${ox+3*cw} ${oy+ch} H${ox+4*cw}" stroke="${INK}" stroke-width="3"/>`;
+  const a = (x, y, ang) => `<g transform="translate(${x} ${y}) rotate(${ang})"><circle r="12" fill="#fff" stroke="${ACC}" stroke-width="2"/><path d="M-5 0 H4 M0 -4 L4 0 L0 4" stroke="${ACC}" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>`;
+  s += a(ox+2*cw-2, oy+ch+ch/2, 0) + a(ox+cw+cw/2, oy+ch+2, -90);
+  $('st3').innerHTML = s;
+})();
+
+// ---- Teacher setup: kinds
+$('kinds').innerHTML = [
+  ['Word maze','Step only on the right words', `<g font-family="Fraunces, serif" font-size="9">${[0,1,2,3].map(i=>`<rect x="${8+i*30}" y="8" width="30" height="24" fill="${i<2?'#f8ece2':'#fff'}" stroke="#d6d3cd"/>`).join('')}</g><path d="M8 8 H128 V32 H8 Z M38 8 V20" stroke="${INK}" stroke-width="2" fill="none"/>`, 1],
+  ['Sound maze','Turn by the sound you hear', `<path d="M20 30 H120 M50 6 V36 M90 6 V36" stroke="#e2ded8" stroke-width="6"/><path d="M50 36 V30 H90" stroke="${ACC}" stroke-width="3" fill="none"/><circle cx="90" cy="30" r="6" fill="#fff" stroke="${ACC}" stroke-width="2"/>`, 0],
+  ['Map maze','Follow directions on a map', `<path d="M10 28 H130 M70 4 V40" stroke="${INK}" stroke-width="7"/><path d="M10 28 H130 M70 4 V40" stroke="#fff" stroke-width="5"/><rect x="84" y="8" width="20" height="12" fill="#fff" stroke="${INK}" stroke-width="1.2"/><path d="M20 28 H70 V10" stroke="${ACC}" stroke-width="2.4" fill="none" stroke-dasharray="4 3"/>`, 0],
+].map(([n, d, svg, on]) => `<span class="${on?'on':''}"><svg viewBox="0 0 136 40">${svg}</svg>${n}<small>${d}</small></span>`).join('');
+
+// ---- Teacher setup: the generated wall maze (4 × 6), the way out highlighted
+(() => {
+  const G = [['went','go','made','drank','ran','swim'],['bought','saw','ate','eated','wrote','eat'],['see','writed','think','thought','sang','buyed'],['take','runned','give','found','gave','took']];
+  const way = ['0,0','1,0','1,1','1,2','0,2','0,3','0,4'];
+  const cw = 96, ch = 64, ox = 30, oy = 22; let s = '';
+  G.forEach((r, j) => r.forEach((w, i) => { const on = way.includes(j+','+i); s += `<rect x="${ox+i*cw}" y="${oy+j*ch}" width="${cw}" height="${ch}" fill="${on?'#eef4ef':'#fff'}" stroke="#ebe8e3"/><text x="${ox+i*cw+cw/2}" y="${oy+j*ch+38}" text-anchor="middle" font-family="Fraunces, serif" font-size="19" fill="${INK}">${w}</text>`; }));
+  const L = (x1,y1,x2,y2) => `<path d="M${ox+x1*cw} ${oy+y1*ch} L${ox+x2*cw} ${oy+y2*ch}" stroke="${INK}" stroke-width="4" stroke-linecap="square"/>`;
+  s += L(0,0,4,0)+L(5,0,6,0)+L(0,0,0,4)+L(0,4,6,4)+L(6,0,6,4);
+  s += L(1,0,1,1)+L(2,3,2,4)+L(3,1,6,1)+L(1,2,3,2)+L(4,2,6,2)+L(3,2,3,3)+L(1,3,1,4)+L(2,3,5,3)+L(5,1,5,2);
+  // path dots
+  const c = k => { const [j,i] = k.split(',').map(Number); return [ox+i*cw+cw/2, oy+j*ch+ch/2]; };
+  s += `<path d="M${way.map(k=>c(k).join(' ')).join(' L')}" stroke="#3f8a57" stroke-width="2.4" stroke-dasharray="2 6" stroke-linecap="round" fill="none"/>`;
+  s += `<path d="M${ox+cw/2} 2 V${oy-4}" stroke="${ACC}" stroke-width="3"/><path d="M${ox+cw/2-6} ${oy-10} L${ox+cw/2} ${oy-3} L${ox+cw/2+6} ${oy-10}" stroke="${ACC}" stroke-width="3" fill="none"/>`;
+  s += `<path d="M${ox+4.5*cw} ${oy-4} V2 M${ox+4.5*cw-6} 9 L${ox+4.5*cw} 2 L${ox+4.5*cw+6} 9" stroke="${ACC}" stroke-width="3" fill="none"/>`;
+  $('wall').innerHTML = s;
+})();
+
+// ---- Map maze (teacher view inside the map editor)
+(() => {
+  let s = `<rect width="520" height="330" fill="#fff"/>`;
+  const rd = d => `<path d="${d}" stroke="${INK}" stroke-width="22" fill="none"/><path d="${d}" stroke="#fff" stroke-width="18" fill="none"/>`;
+  s += rd('M0 170 H520') + rd('M150 0 V330') + rd('M370 0 V330') + rd('M150 70 H520');
+  const b = (x,y,w,h,t) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#fff" stroke="${INK}" stroke-width="1.6"/><text x="${x+w/2}" y="${y+h/2+5}" text-anchor="middle" font-family="Karla, sans-serif" font-size="13">${t}</text>`;
+  s += b(180,92,100,56,'Library') + b(400,96,96,52,'Bank') + b(30,200,96,56,'Café') + b(190,200,140,60,'Cinema') + b(400,200,96,60,'Museum');
+  s += `<path d="M150 320 V170 H370 V70 H500" stroke="${ACC}" stroke-width="5" fill="none" stroke-linejoin="round" stroke-dasharray="1 0"/>`;
+  s += `<g><circle cx="150" cy="316" r="12" fill="${ACC}"/><text x="150" y="320" text-anchor="middle" font-family="Karla, sans-serif" font-size="10" font-weight="800" fill="#fff">GO</text></g>`;
+  s += `<g transform="translate(500 70)"><path d="M0 -16 V12 M0 -16 h14 l-4 5 4 5 h-14" stroke="${INK}" stroke-width="2" fill="${ACC}"/></g>`;
+  const st = (x,y,n) => `<circle cx="${x}" cy="${y}" r="13" fill="#fff" stroke="${ACC}" stroke-width="2.5"/><text x="${x}" y="${y+4.5}" text-anchor="middle" font-family="Karla, sans-serif" font-size="12" font-weight="800" fill="${ACC}">${n}</text>`;
+  s += st(150,170,'1') + st(370,170,'2') + st(370,70,'3');
+  $('mapmaze').innerHTML = s;
+})();
+
+// ---- SuiteScript result (the starter, drawn)
+(() => {
+  let s = `<rect width="1000" height="600" fill="#fff"/><text x="500" y="44" text-anchor="middle" font-family="Karla, sans-serif" font-weight="700" font-size="28">Our town centre</text><rect x="20" y="64" width="960" height="516" fill="none" stroke="${INK}" stroke-width="2"/>`;
+  const Y = v => 64 + v * 516, X = v => 20 + v * 960;
+  s += `<path d="M${X(.05)} ${Y(.5)} H${X(.95)}" stroke="${INK}" stroke-width="40"/><path d="M${X(.05)} ${Y(.5)} H${X(.95)}" stroke="#fff" stroke-width="36"/><text x="${X(.5)}" y="${Y(.5)+6}" text-anchor="middle" font-family="Karla, sans-serif" font-size="17" font-weight="700" letter-spacing="2">HIGH STREET</text>`;
+  const b = (x,y,w,h,t) => `<rect x="${X(x-w/2)}" y="${Y(y-h/2)}" width="${w*960}" height="${h*516}" fill="#fff" stroke="${INK}" stroke-width="2"/><text x="${X(x)}" y="${Y(y)+7}" text-anchor="middle" font-family="Karla, sans-serif" font-size="20">${t}</text>`;
+  s += b(.25,.3,.16,.14,'Library') + b(.7,.72,.16,.14,'Station');
+  s += `<circle cx="${X(.5)}" cy="${Y(.68)}" r="18" fill="#fff" stroke="${INK}" stroke-width="2"/><text x="${X(.5)}" y="${Y(.68)+7}" text-anchor="middle" font-family="Karla, sans-serif" font-weight="700" font-size="19">A</text>`;
+  s += `<g transform="translate(${X(.92)} ${Y(.14)})" font-family="Karla, sans-serif" font-size="15" font-weight="700" text-anchor="middle"><path d="M0 -28 V28 M-28 0 H28" stroke="${INK}" stroke-width="2"/><path d="M0 -32 l-6 10 h12 z" fill="${INK}"/><text y="-38">N</text></g>`;
+  $('ssmap').innerHTML = s;
+})();
+</script>
+</body></html>

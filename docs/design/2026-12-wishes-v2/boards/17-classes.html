@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="en-GB"><head><meta charset="utf-8"><title>17 Classes</title>
+<link rel="stylesheet" href="../assets/base.css">
+<link rel="stylesheet" href="../assets/r5.css">
+<script src="../assets/icons.js"></script>
+<script src="../assets/appmarks.js"></script>
+<script src="../assets/r5.js"></script>
+<style>
+.cl { --cl: #c8764a; }
+.greet { display: flex; align-items: flex-end; gap: 16px; margin-bottom: 24px; }
+.greet h2 { font: 600 32px/1.1 var(--serif); margin: 0; }
+.greet .sp { flex: 1; }
+.today { display: grid; grid-template-columns: 1.3fr 1fr; gap: 16px; margin-bottom: 32px; }
+.now { border-radius: 20px; padding: 24px; background: #fff; box-shadow: 0 0 0 1px #e8e3dc; display: grid; grid-template-columns: 1fr auto; gap: 16px; position: relative; overflow: hidden; }
+.now::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--cl); }
+.now .when { font: 800 11px var(--sans); letter-spacing: .14em; text-transform: uppercase; color: var(--accent-text); display: flex; gap: 8px; align-items: center; }
+.now .when i.dot { width: 8px; height: 8px; border-radius: 50%; background: #3f8a57; display: inline-block; }
+.now h3 { font: 600 24px/1.15 var(--serif); margin: 8px 0 4px; }
+.now .acts { display: flex; flex-direction: column; gap: 8px; align-self: center; }
+.now .acts .btn { justify-content: flex-start; min-width: 200px; }
+.now .acts .btn.pri { background: var(--ink); color: #fff; border-color: var(--ink); }
+.later { border-radius: 20px; padding: 16px; background: #fbfaf8; box-shadow: 0 0 0 1px #ebe7e1; display: flex; flex-direction: column; gap: 8px; }
+.later .lr { display: grid; grid-template-columns: 56px 1fr auto; gap: 12px; align-items: center; padding: 8px; border-radius: 12px; background: #fff; box-shadow: 0 0 0 1px #efebe6; }
+.later .lr .t { font: 800 13px var(--sans); color: #5a5650; }
+.later .lr b { font: 600 15px var(--serif); display: block; }
+.later .lr span.s { font-size: 12.5px; color: #77726b; }
+.cgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.ccard { border-radius: 20px; background: #fff; box-shadow: 0 0 0 1px #e8e3dc; overflow: hidden; display: flex; flex-direction: column; }
+.ccard .art { height: 96px; position: relative; }
+.ccard .art svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ccard .lv { position: absolute; top: 12px; right: 12px; font: 800 12px var(--sans); background: rgba(255,255,255,.94); border-radius: 99px; padding: 4px 8px; }
+.ccard .bd { padding: 16px; display: flex; flex-direction: column; gap: 12px; flex: 1; }
+.ccard .nm { font: 600 20px/1.15 var(--serif); }
+.ccard .ln { font-size: 13px; color: #77726b; display: flex; gap: 12px; }
+.faces { display: flex; }
+.faces span { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font: 700 10px var(--sans); color: #fff; box-shadow: 0 0 0 2px #fff; margin-left: -6px; }
+.faces span:first-child { margin-left: 0; }
+.need { display: flex; gap: 8px; flex-wrap: wrap; }
+.need .tag { gap: 4px; }
+.need .tag b { color: var(--ink); }
+.ccard .ft { margin-top: auto; display: flex; gap: 8px; padding-top: 12px; border-top: 1px solid #f0ece7; }
+.meter { height: 6px; border-radius: 99px; background: #efebe6; overflow: hidden; }
+.meter i { display: block; height: 100%; background: var(--c, var(--cl)); border-radius: 99px; }
+.mrow { display: flex; justify-content: space-between; font: 600 12px var(--sans); color: #66615b; margin-bottom: 4px; }
+/* class page */
+.chead { display: grid; grid-template-columns: 1fr 420px; min-height: 168px; background: #fff; border-radius: 20px; box-shadow: 0 0 0 1px #e8e3dc; overflow: hidden; margin-bottom: 24px; }
+.chead .l { padding: 24px; display: flex; flex-direction: column; gap: 12px; justify-content: flex-end; }
+.chead h2 { font: 600 34px/1.05 var(--serif); margin: 0; }
+.chead .meta { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; font: 600 13px var(--sans); color: #66615b; }
+.chead .r { position: relative; background: #ecebe7; }
+.chead .r svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.chead .r::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 120px; background: linear-gradient(90deg, #fff, transparent); z-index: 1; }
+.code { display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 4px 0 12px; border-radius: 99px; background: #f4f1ec; font: 700 13px var(--sans); }
+.code b { letter-spacing: .08em; }
+.code .btn { height: 24px; border-radius: 99px; font-size: 12px; padding: 0 8px; }
+.cmain { display: grid; grid-template-columns: 1fr 340px; gap: 24px; }
+.upnext { border-radius: 20px; background: linear-gradient(135deg, #fff, #fbf3ec); box-shadow: 0 0 0 1px #eadccf; padding: 24px; display: grid; grid-template-columns: 1fr auto; gap: 16px; margin-bottom: 24px; }
+.upnext h3 { font: 600 24px/1.15 var(--serif); margin: 8px 0 8px; }
+.tasks-mini { display: flex; gap: 4px; margin-top: 8px; }
+.tasks-mini span { height: 28px; padding: 0 8px; border-radius: 8px; background: #fff; box-shadow: 0 0 0 1px #eadccf; display: inline-flex; align-items: center; font: 600 12px var(--sans); gap: 4px; }
+.tasks-mini span b { color: var(--accent-text); }
+.topic { margin-bottom: 16px; }
+.topic-h { display: flex; align-items: center; gap: 12px; padding: 8px 0; font: 600 17px var(--serif); }
+.topic-h .sp { flex: 1; }
+.topic-h small { font: 600 12px var(--sans); color: #8a857e; }
+.li { display: grid; grid-template-columns: 40px 1fr auto auto; gap: 16px; align-items: center; padding: 12px 16px; background: #fff; border-radius: 14px; box-shadow: 0 0 0 1px #ece8e2; margin-bottom: 8px; }
+.li .ki { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: #fbefe6; color: var(--accent-text); }
+.li .ki.hw { background: #e9f0f6; color: #2f5d86; }
+.li .ki.ex { background: #f1eaf6; color: #6a4590; }
+.li .ki svg { width: 20px; height: 20px; }
+.li b { font: 600 16px var(--serif); display: block; }
+.li .s { font-size: 12.5px; color: #77726b; }
+.li .st2 { display: flex; gap: 8px; align-items: center; }
+.li .prog { width: 120px; }
+.li .ac { display: flex; gap: 4px; color: #8a857e; }
+.li .ac span { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 8px; }
+.add { display: flex; gap: 8px; align-items: center; padding: 8px; border-radius: 14px; border: 1.5px dashed #d9d2c9; color: var(--accent-text); font: 700 14px var(--sans); justify-content: center; height: 48px; }
+.rail { display: flex; flex-direction: column; gap: 16px; }
+.rail .panel { padding: 16px; }
+.rail h4 { margin: 0 0 12px; font: 800 11px var(--sans); letter-spacing: .14em; text-transform: uppercase; color: #77726b; display: flex; }
+.rail h4 span { margin-left: auto; color: var(--accent-text); letter-spacing: 0; text-transform: none; font-size: 12px; }
+.ndl { display: flex; flex-direction: column; gap: 8px; }
+.ndl div { display: flex; gap: 12px; align-items: center; font-size: 13.5px; }
+.ndl div .n { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; font: 800 13px var(--sans); background: #fbefe6; color: var(--accent-text); flex: none; }
+.ndl div .go { margin-left: auto; color: #8a857e; }
+.lrn { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+.lrn span { display: flex; flex-direction: column; align-items: center; gap: 4px; font: 600 11px var(--sans); color: #66615b; }
+.lrn span i { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font: 700 13px var(--sans); color: #fff; font-style: normal; position: relative; }
+.lrn span i.on::after { content: ''; position: absolute; right: -1px; bottom: -1px; width: 10px; height: 10px; border-radius: 50%; background: #3f8a57; box-shadow: 0 0 0 2px #fff; }
+.stat { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.stat div { padding: 12px; border-radius: 12px; background: #f8f6f2; }
+.stat b { display: block; font: 600 22px var(--serif); }
+.stat span { font-size: 12px; color: #77726b; }
+/* learner */
+.lh { padding: 16px; }
+.lh h3 { font: 600 24px var(--serif); margin: 4px 0 0; }
+.lcard { margin: 0 16px 12px; border-radius: 20px; padding: 16px; background: #fff; box-shadow: 0 0 0 1px #ece8e2; }
+.lcard.big { background: var(--cl); color: #fff; box-shadow: none; }
+.lcard.big .kick { color: rgba(255,255,255,.85); }
+.lcard.big h4 { font: 600 22px/1.15 var(--serif); margin: 4px 0 12px; }
+.lcard.big .btn { background: #fff; color: var(--ink); border-color: #fff; width: 100%; height: 44px; font-size: 15px; }
+.lcard h5 { margin: 0 0 8px; font: 800 11px var(--sans); letter-spacing: .14em; text-transform: uppercase; color: #77726b; }
+.todo { display: flex; flex-direction: column; gap: 8px; }
+.todo div { display: flex; gap: 12px; align-items: center; font: 600 14px var(--sans); }
+.todo div .ck2 { width: 22px; height: 22px; border-radius: 50%; box-shadow: inset 0 0 0 2px #cfc8bf; flex: none; }
+.todo div .ck2.on { background: #4e6b55; box-shadow: none; }
+.todo div small { margin-left: auto; font-weight: 600; color: #8a857e; font-size: 12px; }
+.todo div small.due { color: #9a5148; }
+.ann { margin: 0 16px 12px; border-radius: 16px; padding: 12px 16px; background: #f4efe6; font-size: 14px; display: flex; gap: 12px; }
+.ann b { display: block; }
+.ltabs { margin-top: auto; display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid #ebe8e3; background: #fff; padding: 8px 0 24px; }
+.ltabs span { display: flex; flex-direction: column; align-items: center; gap: 4px; font: 700 11px var(--sans); color: #8a857e; }
+.ltabs span.on { color: var(--accent-text); }
+.ltabs svg { width: 22px; height: 22px; }
+</style></head><body>
+<div class="board cl">
+  <div class="board-head"><div>
+    <div class="board-kicker">Board 17 · Classes</div>
+    <h1 class="board-title">Classes that tell you what’s next, for you and your learners</h1>
+    <p class="board-lede">Not the lesson editor: the Classes list and each class’s own page. Teachers get today’s lesson with “Open class”, “Continue editing” and “Teach live” as three separate actions, what needs them, and their lessons as clear rows with what learners have done. Learners get today’s lesson, their to-do list and their words, in short, simple words.</p>
+  </div><span class="tag-proposed">Proposed · illustrative data</span></div>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">A · Today</span><h2 class="sec-title">The Classes list and a class page now</h2><span class="sec-note">Captured from the current build</span></div>
+    <div class="ba">
+      <div><span class="lbl">Before · Classes</span><img class="before-img" src="../before/classes-list.png" alt="The Classes list today"></div>
+      <div><span class="lbl">Before · a class</span><img class="before-img" src="../before/class-teacher.png" alt="A class page today"></div>
+    </div>
+    <div class="notes">
+      <div class="note"><h4>One latest lesson, no plan for today</h4><p>“Latest lesson” is the last one changed, not the one you teach next. Start teaching is the main button, so opening a class to print or project can start a session by mistake (study, teacher home).</p></div>
+      <div class="note"><h4>Class cards say little</h4><p>Learners, lessons and the code. Nothing about what needs you: answers to mark, corrections, questions.</p></div>
+      <div class="note"><h4>A tall header</h4><p>The class page spends 210 px on the name, the code and three buttons, then a Resource Hub banner, before the first lesson.</p></div>
+      <div class="note"><h4>Every row looks the same</h4><p>A big LESSON dropdown on each row and three faint icons. You can’t see what’s shown, what’s due, or how many learners have finished.</p></div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">B · Teacher · Classes</span><h2 class="sec-title">Today first, then your classes and what needs you</h2></div>
+    <div class="win">
+      <div data-tb='{"app":"classes"}'></div>
+      <div class="win-body">
+        <div class="greet"><div><h2>Good afternoon, Arda</h2><span class="muted small">Tuesday 8 December · 3 classes · 42 learners</span></div><span class="sp"></span><span class="btn"><i data-i="calendar"></i>Timetable</span><span class="btn primary"><i data-i="plus"></i>Make a class</span></div>
+        <div class="today">
+          <div class="now">
+            <div><span class="when"><i class="dot"></i>Starts at 14:00 · in 25 minutes</span><h3>B1 Tuesday · Travel stories</h3><span class="muted small">5 tasks · shown to learners · you changed it this morning</span>
+              <div class="tasks-mini"><span><b>1</b>Warm-up</span><span><b>2</b>Two Holidays</span><span><b>3</b>Past simple</span><span>+2</span></div></div>
+            <div class="acts"><span class="btn"><i data-i="class"></i>Open class</span><span class="btn"><i data-i="lesson"></i>Continue editing</span><span class="btn pri"><i data-i="play"></i>Teach live</span></div>
+          </div>
+          <div class="later">
+            <span class="kick" style="color:#77726b;padding:4px 8px">Later today</span>
+            <div class="lr"><span class="t">16:30</span><span><b>A2 Teens · Food and drink</b><span class="s">Not started: no tasks yet</span></span><span class="btn sm">Plan it</span></div>
+            <div class="lr"><span class="t">18:00</span><span><b>Marta · Job interview practice</b><span class="s">One-to-one · online</span></span><span class="btn sm">Open</span></div>
+          </div>
+        </div>
+        <div class="cgrid" id="cards"></div>
+      </div>
+    </div>
+    <div class="notes n3">
+      <div class="note"><h4>Three actions, three words</h4><p><b>Open class</b> goes to the class page. <b>Continue editing</b> opens the lesson you edited for this class. <b>Teach live</b> is the only one that starts a session. The study found teachers often just want to project or print.</p></div>
+      <div class="note"><h4>Today comes from the timetable</h4><p>With the timetable on, the card is the next lesson by time. Without it, it is the lesson last edited in each class, named with its class. With no classes: Make a class, Try a ready activity, Make a lesson.</p></div>
+      <div class="note"><h4>“Needs you” on each card</h4><p>Counts that open the right place: answers to mark, corrections waiting, learners’ questions, join requests. Nothing shows when nothing needs you.</p></div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">C · Teacher · A class</span><h2 class="sec-title">A slim header, then up next, then the lessons as clear rows</h2></div>
+    <div class="win">
+      <div data-tb='{"app":"classes","crumbs":["Classes","B1 Tuesday"]}'></div>
+      <div class="win-body">
+        <div class="chead">
+          <div class="l">
+            <h2>B1 Tuesday</h2>
+            <div class="meta"><span>B1</span><span>·</span><span class="faces" id="f1"></span><span>12 learners</span><span class="code">Class code <b>DEM-767</b><span class="btn">Copy link</span><span class="btn">Show QR</span></span><span class="btn sm"><i data-i="mic"></i>Class room</span><span class="btn sm" style="width:30px;padding:0"><i data-i="more"></i></span></div>
+            <div class="tabs" style="border:0;margin-top:8px"><span class="on">Lessons and work</span><span>Learners 12</span><span>Discussion</span><span>Reports</span><span>Portfolio</span></div>
+          </div>
+          <div class="r"><svg viewBox="0 0 420 168" preserveAspectRatio="none"><rect width="420" height="168" fill="#ecebe7"/><circle cx="340" cy="44" r="18" fill="#d98f63"/><path d="M0 110 Q 120 70 240 100 T 420 88 V168 H0z" fill="#e3d6c8"/><path d="M0 128 Q 140 100 260 122 T 420 112 V168 H0z" fill="#ecc4a8"/><path d="M0 146 Q 120 128 240 142 T 420 134 V168 H0z" fill="#d98f63"/></svg></div>
+        </div>
+        <div class="cmain">
+          <div>
+            <div class="upnext">
+              <div><span class="kick">Up next · Tuesday 8 December, 14:00</span><h3>Travel stories</h3><span class="muted small">5 tasks · shown to learners · homework after: postcard, due Monday</span></div>
+              <div style="display:flex;flex-direction:column;gap:8px;align-self:center"><span class="btn"><i data-i="lesson"></i>Continue editing</span><span class="btn ink"><i data-i="play"></i>Teach live</span></div>
+            </div>
+            <div class="topic"><div class="topic-h">Unit 5 · Travel<span class="sp"></span><small>3 items</small></div>
+              <div class="li"><span class="ki"><i data-i="lesson"></i></span><span><b>Travel stories</b><span class="s">Lesson · Tue 8 Dec · 5 tasks</span></span><span class="st2"><span class="tag ok">Shown</span></span><span class="ac"><span><i data-i="eye"></i></span><span><i data-i="more"></i></span></span></div>
+              <div class="li"><span class="ki hw"><i data-i="task"></i></span><span><b>Postcard from a trip</b><span class="s">Homework · due Mon 14 Dec</span></span><span class="st2"><span class="prog"><span class="mrow"><span>Done</span><span>3 of 12</span></span><span class="meter" style="--c:#2f5d86"><i style="width:25%"></i></span></span></span><span class="ac"><span><i data-i="eye"></i></span><span><i data-i="more"></i></span></span></div>
+              <div class="li"><span class="ki"><i data-i="lesson"></i></span><span><b>Airport English</b><span class="s">Lesson · draft · 2 tasks</span></span><span class="st2"><span class="tag">Hidden from learners</span></span><span class="ac"><span><i data-i="eyeoff"></i></span><span><i data-i="more"></i></span></span></div>
+            </div>
+            <div class="topic"><div class="topic-h">Unit 4 · Present perfect<span class="sp"></span><small>3 items · finished</small></div>
+              <div class="li"><span class="ki"><i data-i="lesson"></i></span><span><b>Present perfect: experiences</b><span class="s">Lesson · Tue 1 Dec · 6 tasks</span></span><span class="st2"><span class="prog"><span class="mrow"><span>Done</span><span>11 of 12</span></span><span class="meter"><i style="width:92%"></i></span></span></span><span class="ac"><span><i data-i="eye"></i></span><span><i data-i="more"></i></span></span></div>
+              <div class="li"><span class="ki ex"><i data-i="checkc"></i></span><span><b>Unit 4 test</b><span class="s">Exam · marked · average 7.6 / 10</span></span><span class="st2"><span class="tag warn">2 to mark</span></span><span class="ac"><span><i data-i="lock"></i></span><span><i data-i="more"></i></span></span></div>
+            </div>
+            <div class="add"><i data-i="plus"></i>Add a lesson, homework, an exam or practice <span class="muted" style="font-weight:600">· or bring one from the Resource Hub</span></div>
+          </div>
+          <div class="rail">
+            <div class="panel"><h4>Needs you</h4>
+              <div class="ndl"><div><span class="n">2</span>Unit 4 test answers to mark<span class="go">›</span></div><div><span class="n">3</span>Corrections waiting<span class="go">›</span></div><div><span class="n">1</span>Question from Ana in Discussion<span class="go">›</span></div></div></div>
+            <div class="panel"><h4>Learners <span>See all</span></h4><div class="lrn" id="lrn"></div></div>
+            <div class="panel"><h4>This month</h4><div class="stat"><div><b>86%</b><span>homework done</span></div><div><b>7.6</b><span>average on tests</span></div><div><b>9 of 12</b><span>practised their words</span></div><div><b>4</b><span>lessons taught</span></div></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="notes">
+      <div class="note"><h4>Header: 168 px, everything on one line</h4><p>Name, level, faces, the class code with Copy link and Show QR, the class room and •••. The tabs sit inside the header. The cover fades in on the right, as now.</p></div>
+      <div class="note"><h4>Up next</h4><p>The next lesson by date, with Continue editing and Teach live. The Resource Hub banner goes: “bring one from the Resource Hub” is part of the Add row.</p></div>
+      <div class="note"><h4>A row says its state</h4><p>Kind as an icon (lesson, homework, exam), date and tasks, then one state: Shown, Hidden from learners, a progress bar for work, or “2 to mark”. The kind is changed from ••• instead of a dropdown on every row.</p></div>
+      <div class="note"><h4>The side panel</h4><p>Needs you, the learners (a dot when online now) and four numbers from Reports. Everything opens the page it describes.</p></div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">D · Learner</span><h2 class="sec-title">For learners: today, my work, my words</h2><span class="sec-note">Short words and short sentences for B1 learners</span></div>
+    <div class="row" style="gap:48px;align-items:flex-start">
+      <div data-phone>
+        <div style="display:flex;flex-direction:column;height:100%">
+          <div class="lh"><span class="tl-txt"><span class="tl-kick">B1 Tuesday · with Arda</span></span><h3>Hi, Ana</h3></div>
+          <div class="lcard big"><span class="kick">Today · 14:00</span><h4>Travel stories</h4><span class="btn">Join the lesson</span></div>
+          <div class="ann"><i data-i="megaphone"></i><span><b>From Arda</b>Bring a photo from a trip on Thursday.</span></div>
+          <div class="lcard"><h5>To do</h5><div class="todo"><div><span class="ck2"></span>Postcard from a trip<small class="due">Due Monday</small></div><div><span class="ck2"></span>Fix 2 answers in Unit 4 test<small>Your teacher wrote notes</small></div><div><span class="ck2 on"></span>Present perfect: experiences<small>Done · 9/10</small></div></div></div>
+          <div class="lcard"><h5>My words</h5><div style="display:flex;align-items:center;gap:12px"><span style="font:600 28px var(--serif)">12</span><span class="small muted" style="flex:1">words to practise today</span><span class="btn sm">Practise</span></div></div>
+          <div class="ltabs"><span class="on"><i data-i="class"></i>Class</span><span><i data-i="task"></i>My work</span><span><i data-i="book"></i>Notebook</span><span><i data-i="users"></i>Discussion</span></div>
+        </div>
+      </div>
+      <div style="flex:1;display:flex;flex-direction:column;gap:24px">
+        <div class="win">
+          <div data-tb='{"app":"classes","crumbs":["B1 Tuesday"],"right":"<span class=\"ava on\">A</span>"}'></div>
+          <div class="win-body" style="display:grid;grid-template-columns:1.2fr 1fr;gap:16px">
+            <div class="lcard big" style="margin:0"><span class="kick">Today · 14:00</span><h4 style="font-size:26px">Travel stories</h4><p style="margin:0 0 16px;opacity:.9;font-size:14px">Your teacher is ready. You will talk about holidays.</p><span class="btn" style="width:auto">Join the lesson</span></div>
+            <div class="lcard" style="margin:0"><h5>To do</h5><div class="todo"><div><span class="ck2"></span>Postcard from a trip<small class="due">Due Monday</small></div><div><span class="ck2"></span>Fix 2 answers<small>Unit 4 test</small></div><div><span class="ck2 on"></span>Present perfect<small>Done · 9/10</small></div></div></div>
+            <div class="lcard" style="margin:0"><h5>Lessons</h5><div class="todo"><div><span class="ck2 on"></span>Present perfect: experiences<small>Tue 1 Dec</small></div><div><span class="ck2 on"></span>Unit 4 test<small>Mon 7 Dec</small></div><div><span class="ck2 on"></span>Life events<small>Thu 26 Nov</small></div></div></div>
+            <div class="lcard" style="margin:0"><h5>My words</h5><div style="display:flex;align-items:center;gap:12px"><span style="font:600 28px var(--serif)">12</span><span class="small muted" style="flex:1">words to practise today</span><span class="btn sm">Practise</span></div><div class="mrow" style="margin-top:12px"><span>This week</span><span>4 of 5 days</span></div><div class="meter"><i style="width:80%"></i></div></div>
+          </div>
+        </div>
+        <div class="why" style="grid-template-columns:1fr 1fr">
+          <div><b>One big button</b>“Join the lesson” when the teacher is live; “Open the lesson” before. Nothing else competes with it.</div>
+          <div><b>To do, in order of the date</b>Homework, corrections with the teacher’s notes, then what’s done with its score. A learner can always see what to do next.</div>
+          <div><b>My words</b>The notebook practice (Leitner boxes, <code>Practise.tsx</code>) moves to the class page, so learners see it every day.</div>
+          <div><b>Simple words</b>“Join the lesson”, “To do”, “Due Monday”, “Fix 2 answers”. Nothing a B1 learner would stumble on.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+<script>
+const P = ['#c8764a','#487d87','#6d5bd0','#a8473a','#4e6b55','#2f6f9f','#8a6a4a','#7a4fa3'];
+const N = ['A','B','C','D','E','F','G','H','I','J','K','L'];
+document.getElementById('f1').innerHTML = N.slice(0, 5).map((n, i) => `<span style="background:${P[i % 8]}">${n}</span>`).join('');
+document.getElementById('lrn').innerHTML = ['Ana','Ben','Chen','Dina','Eli','Femi','Gus','Hana','Ivo','Jo','Kai','Lea'].map((n, i) => `<span><i class="${i % 4 === 0 ? 'on' : ''}" style="background:${P[i % 8]}">${n[0]}</i>${n}</span>`).join('');
+const C = [
+  { n: 'B1 Tuesday', lv: 'B1', c: '#c8764a', l: 12, next: 'Today 14:00 · Travel stories', need: [['2','to mark'],['3','corrections'],['1','question']], hw: 86 },
+  { n: 'A2 Teens', lv: 'A2', c: '#487d87', l: 18, next: 'Today 16:30 · no tasks yet', need: [['4','join requests']], hw: 64 },
+  { n: 'Marta', lv: 'B2', c: '#6d5bd0', l: 1, next: 'Today 18:00 · online', need: [], hw: 100 },
+];
+document.getElementById('cards').innerHTML = C.map(c => `<div class="ccard"><div class="art"><svg viewBox="0 0 400 96" preserveAspectRatio="none"><rect width="400" height="96" fill="${c.c}22"/><circle cx="330" cy="30" r="12" fill="${c.c}"/><path d="M0 60 Q 100 36 200 56 T 400 48 V96 H0z" fill="${c.c}55"/><path d="M0 78 Q 120 60 240 74 T 400 68 V96 H0z" fill="${c.c}"/></svg><span class="lv">${c.lv}</span></div><div class="bd"><div><div class="nm">${c.n}</div><div class="ln"><span>${c.l} ${c.l === 1 ? 'learner' : 'learners'}</span><span>${c.next}</span></div></div><div><div class="mrow"><span>Homework done this month</span><span>${c.hw}%</span></div><div class="meter" style="--c:${c.c}"><i style="width:${c.hw}%"></i></div></div><div class="need">${c.need.length ? c.need.map(([n, t]) => `<span class="tag warn"><b>${n}</b>${t}</span>`).join('') : '<span class="tag ok">Nothing needs you</span>'}</div><div class="ft"><span class="btn sm">Open class</span><span class="btn sm ghost">Copy the code</span></div></div></div>`).join('');
+</script>
+</body></html>
