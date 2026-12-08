@@ -126,10 +126,10 @@ try {
   assert.equal(result.labels, 54, 'native type registry changed; review the labelled matrix');
   assert.deepEqual(result.unlabelled, [], 'every registered native type must serialize with its menu label');
   assert.deepEqual(result.issues, []);
-  assert.equal(catalog.length, 123, 'review changes to the Add catalogue');
-  assert.equal(result.gallery.passed.length, 119, 'every static Add starter must fit the real task schema');
+  assert.equal(catalog.length, 122, 'review changes to the Add catalogue');
+  assert.equal(result.gallery.passed.length, 118, 'every static Add starter must fit the real task schema');
   assert.deepEqual(result.gallery.issues, []);
-  assert.equal(questionCatalog.length, 57, 'review changes to the question picker');
+  assert.equal(questionCatalog.length, 56, 'review changes to the question picker');
   for (const item of questionCatalog) {
     const add = catalog.find(entry => entry.key === item.key);
     assert.ok(add, `${item.key} is not in Add`);

@@ -2,6 +2,8 @@ import {splitKey} from '../lib/questions';
 import { bingoCards, bingoClaim, checkDominoes, dominoTiles, shuffled, validateActivity, type ActivityConfig, type Participant, boardJumps, boardStyleOf, boardMoverOf } from './model';
 
 export type ActivityState = {
+  runStartedAt?: number;
+  lastAttempt?: Record<string, {prompt: string; answer: string; correct?: boolean}>;
   actorRevisions?: Record<string, number>;
   seq: number; phase: 'ready' | 'running' | 'revealed' | 'ended'; people: Participant[]; turn: number;
   positions: Record<string, number>; skip: Record<string, boolean>; scores: Record<string, number>; die: number | null;
@@ -11,6 +13,7 @@ export type ActivityState = {
   order: string[]; agreed: string[]; submitted: boolean; checked: boolean; correct: boolean | null;
   cards: Record<string, string[]>; marked: Record<string, string[]>; called: string[]; currentCall: string | null;
   claims: Record<string, { valid: boolean; lines: number; uncalled: string[] }>;
+  deckSides?: Record<string, 'a' | 'b'>;
   deckMap?: Record<string,{itemId:string;side:'a'|'b'}>; faceUp: string[]; won: Record<string, string>; deck: string[];
   assignments: Record<string, string[]>; cardIndex: number; round: number;
   answers: Record<string, Record<string, string>>; details: Record<string, Record<string, string>>;
@@ -80,13 +83,17 @@ export function transition(c: ActivityConfig, state: ActivityState, a: ActivityA
       delete s.skip[id];
     }
   };
+  if (s.startedAt != null && s.runStartedAt == null) s.runStartedAt = s.startedAt;
+  const remember = (uid: string, prompt: string, answer: string, correct?: boolean) => {
+    s.lastAttempt = {...s.lastAttempt, [uid]: {prompt, answer, ...(correct !== undefined ? {correct} : {})}};
+  };
   switch (a.type) {
     case 'start':
       teacherOnly();
       if (validateActivity(c).length) throw new Error(validateActivity(c)[0].message);
       if (state.phase !== 'ready') throw new Error('Reset the activity before starting again.');
       if (!s.people.length) throw new Error('Add learners before starting.');
-      s.phase = 'running'; s.startedAt = now;
+      s.phase = 'running'; s.startedAt = now; s.runStartedAt = now;
       if (['speaking', 'taboo'].includes(c.kind)) s.endsAt = now + (c.settings.seconds ?? 60) * 1000;
       // Dominoes in turns: one tile starts the line; the rest are dealt round the group.
       // Taking turns or as a team: the tiles are dealt round the group. On your own: everyone gets them all.
@@ -178,6 +185,16 @@ export function transition(c: ActivityConfig, state: ActivityState, a: ActivityA
     case 'flip': {
       running(); ownTurn();
       if (c.kind !== 'memory' || !s.deck.includes(a.cardId) || s.won[cardPair(s,a.cardId)] || s.faceUp.includes(a.cardId) || s.faceUp.length === 2) throw new Error('Choose a face-down card.');
+      const faceOf = (id: string) => s.deckMap?.[id] ?? {itemId: cardPair(s,id), side: id.endsWith(':b') ? 'b' : 'a'};
+      const first = s.faceUp[0];
+      if (first && c.settings.separateHalves && faceOf(first).side === faceOf(a.cardId).side) throw new Error('Choose a card from the other group.');
+      if (first) {
+        const faces = [first,a.cardId].map(id => {
+          const face = faceOf(id), item = c.items.find(i => i.id === face.itemId);
+          return face.side === 'a' ? item?.title || item?.picture?.alt : item?.match || item?.matchPicture?.alt;
+        });
+        remember(currentPerson(s)!.id,'Last pair',faces.filter(Boolean).join(' · '),cardPair(s,first) === cardPair(s,a.cardId));
+      }
       s.faceUp.push(a.cardId);
       if (s.faceUp.length === 2 && cardPair(s,s.faceUp[0]) === cardPair(s,s.faceUp[1])) {
         const who = currentPerson(s)!; s.won[cardPair(s,a.cardId)] = who.id;
@@ -259,6 +276,7 @@ export function transition(c: ActivityConfig, state: ActivityState, a: ActivityA
       running();
       if (c.kind !== 'spot' || !Number.isFinite(a.x) || !Number.isFinite(a.y) || a.x < 0 || a.x > 100 || a.y < 0 || a.y > 100) throw new Error('Choose a point inside your picture.');
       const hit = c.settings.differences?.find(d => Math.hypot(d.x - a.x, d.y - a.y) <= d.radius);
+      if (!hit || !s.found[actor.id]?.includes(hit.id)) remember(actor.id,'Last picture mark',hit?.label || 'Outside a marked difference',!!hit);
       if (hit) { const own = s.found[actor.id] ?? []; const points = {...s.foundPoints?.[actor.id]}; if (own.includes(hit.id)) delete points[hit.id]; else points[hit.id] = {x: a.x, y: a.y}; s.found[actor.id] = own.includes(hit.id) ? own.filter(id => id !== hit.id) : [...own, hit.id]; s.foundPoints = {...s.foundPoints, [actor.id]: points}; }
       break;
     }
@@ -266,6 +284,7 @@ export function transition(c: ActivityConfig, state: ActivityState, a: ActivityA
       running(); ownTurn();
       if (c.kind !== 'taboo' || (s.endsAt !== null && now >= s.endsAt)) throw new Error('This turn has finished.');
       if (a.type === 'gotIt' && c.settings.scoring !== false) { const who = currentPerson(s)!; const key = who.teamId ?? who.id; s.scores[key] = (s.scores[key] ?? 0) + 1; }
+      remember(currentPerson(s)!.id, a.type === 'gotIt' ? 'Guessed word' : 'Skipped word', c.items[s.cardIndex]?.title ?? '');
       s.cardIndex++; if (s.cardIndex >= c.items.length) s.phase = 'ended'; break;
     }
     case 'timerElapsed':
@@ -296,7 +315,11 @@ export function transition(c: ActivityConfig, state: ActivityState, a: ActivityA
 // Server-side projection: never send another learner's card or an unrevealed opinion.
 export function stateForLearner(c: ActivityConfig, s: ActivityState, learnerId: string): ActivityState {
   const out = structuredClone(s);
+  delete out.lastAttempt;
   out.actorRevisions = s.actorRevisions?.[learnerId] !== undefined ? {[learnerId]: s.actorRevisions[learnerId]} : {};
+  if (c.kind === 'memory' && c.settings.separateHalves) {
+    out.deckSides = Object.fromEntries(Object.entries(s.deckMap ?? {}).map(([id, card]) => [id, card.side]));
+  }
   out.deckMap = Object.fromEntries(Object.entries(s.deckMap??{}).filter(([id,entry])=>s.faceUp.includes(id)||s.won[entry.itemId]));
   out.cards = s.cards[learnerId] ? { [learnerId]: s.cards[learnerId] } : {};
   out.marked = s.marked[learnerId] ? { [learnerId]: s.marked[learnerId] } : {};

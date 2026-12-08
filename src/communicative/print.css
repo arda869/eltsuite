@@ -291,7 +291,7 @@ table.pa-fsw td {height:var(--pa-row-height,15.5mm);}
 .pa-chart-steps { margin: 0 0 2mm; padding-left: 6mm; columns: 2; column-gap: 8mm; font: 9.6pt/1.45 Fraunces, serif; }
 .pa-chart-steps li { break-inside: avoid; margin-bottom: 1mm; }
 .pa-chart-then { margin: 0 0 3mm; font: italic 9.6pt Fraunces, serif; }
-.pa-chart { display: block; width: 100%; height: auto; max-height: 120mm; }
+.pa-guess-chart { display: block; width: 100%; height: auto; max-height: 120mm; }
 .pa-chart-rays line { stroke: #d6d3cd; stroke-width: 10; }
 .pa-chart-burst { fill: #fff; stroke: #262420; stroke-width: 2.5; }
 .pa-chart-q { text-anchor: middle; font: 700 26px Karla, sans-serif; fill: #262420; }
@@ -299,3 +299,9 @@ table.pa-fsw td {height:var(--pa-row-height,15.5mm);}
 .pa-chart-burst { fill: color-mix(in srgb, var(--accent) 12%, #fff); }
 .pa-chart-rays line { stroke: color-mix(in srgb, var(--accent) 30%, #d6d3cd); }
 .pa-chart-n { text-anchor: middle; font: 800 20px Karla, sans-serif; fill: var(--accent); }
+
+.pa-survey-options { list-style: none; padding: 0; margin: 2mm 0 4mm; display: flex; flex-wrap: wrap; gap: 3mm 7mm; }
+.pa-survey-options li { display: flex; align-items: center; gap: 2mm; }
+.pa-checkbox { display: inline-block; width: 4mm; height: 4mm; box-sizing: border-box; border: .8pt solid currentColor; }
+table.pa-fsw th, table.pa-fsw td { border: .65pt solid #89847c; }
+table.pa-fsw th { background: #f1efeb; }

@@ -3,8 +3,8 @@ import type { JSONContent } from '@tiptap/react';
 export const ACTIVITY_KINDS = ['board', 'bingo', 'dominoes', 'memory', 'strips', 'cue', 'survey', 'findSomeone', 'ranking', 'opinion', 'spot', 'taboo', 'speaking', 'guessChart'] as const;
 export type ActivityKind = typeof ACTIVITY_KINDS[number];
 export const ACTIVITY_LABELS: Record<ActivityKind, string> = {
-  board: 'Board game', bingo: 'Bingo', dominoes: 'Dominoes', memory: 'Pelmanism', strips: 'Strip story', cue: 'Cue cards',
-  survey: 'Survey', findSomeone: 'Find someone who', ranking: 'Ranking', opinion: 'Opinion line', spot: 'Spot the difference', taboo: 'Taboo cards', speaking: 'Timer', guessChart: 'Guess my answers',
+  board: 'Board game', bingo: 'Bingo', dominoes: 'Dominoes', memory: 'Pelmanism', strips: 'Strip story and ranking', cue: 'Cue cards',
+  survey: 'Survey', findSomeone: 'Find someone who', ranking: 'Strip story and ranking', opinion: 'Opinion line', spot: 'Spot the difference', taboo: 'Taboo cards', speaking: 'Timer', guessChart: 'Guess my answers',
 };
 export type ActivityPicture = { src: string; alt: string; fit?: 'cover' | 'contain'; position?: string; bw?: string }; // bw: a black-and-white version for black-and-white prints
 export type ActivityItem = {
@@ -22,6 +22,7 @@ export const ACTIVITY_COLOURS: { v: ActivityColours; label: string }[] = [
   { v: 'plum', label: 'Plum' }, { v: 'sunshine', label: 'Sunshine' }, { v: 'slate', label: 'Slate' },
 ];
 export type ActivitySettings = {
+  separateHalves?: boolean;
   randomColours?: boolean; // bingo: each card in its own colour
   dominoPlay?: 'chain' | 'hands' | 'team' | 'solo'; // dominoes: order the whole line, take turns from your own tiles, place your own tiles as a team (no turns), or build the whole line on your own
   mode: 'class' | 'groups' | 'individual'; teamScoring?: boolean; teamNames?: Record<string,string>; turnOrderIds?: string[]; boardStyle?: 'snake' | 'spiral' | 'ladders' | 'track' | 'circles' | 'border'; turnOrder?: 'fixed' | 'random';
@@ -35,7 +36,7 @@ export type ActivitySettings = {
   boardCentre?: string; // a free board's question in the middle, such as "Do you…?" or "Tell us about…"
 };
 export type ActivityConfig = { id: string; kind: ActivityKind; instruction: string; items: ActivityItem[]; settings: ActivitySettings };
-export type Participant = { id: string; name: string; teamId?: string };
+export type Participant = { id: string; name: string; learnerId?: string; teamId?: string };
 export type ActivityIssue = { field: string; message: string };
 
 export function validateActivity(c: ActivityConfig): ActivityIssue[] {

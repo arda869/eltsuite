@@ -169,4 +169,27 @@ test('Pair speaking roles swap once the server clock reaches the end',()=>{
  assert.throws(()=>transition(c,s,{type:'timerElapsed'},learner,30000),/Wait/);
  s=transition(c,s,{type:'timerElapsed'},learner,31000);assert.equal(s.turn,1);assert.equal(s.round,1);assert.equal(s.endsAt,61000);
 });
+test('Separate Pelmanism decks show the side without exposing hidden pairs', () => {
+ const c=config('memory',3,{separateHalves:true});
+ let state=transition(c,initialActivity(c,people,random),{type:'start'},teacher,10,random);
+ const view=stateForLearner(c,state,learner.id);
+ assert.deepEqual(view.deckMap,{});
+ assert.deepEqual(Object.values(view.deckSides).sort(),['a','a','a','b','b','b']);
+ const ids=state.deck.filter(id=>state.deckMap[id].side==='a');
+ state=transition(c,state,{type:'flip',cardId:ids[0]},learner,20,random);
+ assert.throws(()=>transition(c,state,{type:'flip',cardId:ids[1]},learner,21,random),/other group/);
+ const wrong=state.deck.find(id=>state.deckMap[id].side==='b'&&state.deckMap[id].itemId!==state.deckMap[ids[0]].itemId);
+ state=transition(c,state,{type:'flip',cardId:wrong},learner,22,random);
+ assert.equal(state.lastAttempt[learner.id].correct,false);
+ assert.equal(stateForLearner(c,state,learner.id).lastAttempt,undefined);
+});
+
+test('Changing speaking turns preserves the run used for teacher observations', () => {
+ const c=config('taboo',2,{seconds:60});
+ let s=transition(c,initialActivity(c,people,random),{type:'start'},teacher,10,random);
+ s=transition(c,s,{type:'swap'},teacher,30,random);
+ assert.equal(s.startedAt,30); assert.equal(s.runStartedAt,10);
+ s=transition(c,s,{type:'reset'},teacher,50,random);
+ assert.equal(s.runStartedAt,undefined);
+});
 console.log(`${checks} communicative activity checks passed.`);

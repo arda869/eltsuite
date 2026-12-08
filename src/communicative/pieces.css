@@ -437,3 +437,41 @@ label.ca-switch input:focus-visible { outline: 2px solid var(--accent); outline-
 .ca-dz-who.now { box-shadow: 0 0 0 2px var(--accent); }
 .ca-dz-done { font-weight: 600; color: var(--right, #4e6b55); }
 @container (max-width: 520px) { .ca-dz-tile { grid-template-columns: 1fr; min-width: 88px; } .ca-dz-tile > span + span { border-left: 0; border-top: 1.5px dashed var(--hair-strong); } .ca-dz-end { width: 100%; min-height: 36px; } }
+
+.ca .ca-preview-open { padding: 14px 2px 8px; display: flex; flex-wrap: wrap; gap: 10px; }
+.ca .ca-preview-open > .btn { min-height: 40px; padding: 9px 16px; }
+.ca .ca-agree, .ca .ca-room .ca-faces { padding-block: 10px 5px; }
+.ca-board-stage .bp-token-lane { display: block; flex: none; width: 76%; height: clamp(12px, 2.4cqw, 25px); margin-inline: auto; }
+.bp-profile { display: grid; place-items: center; overflow: hidden; border-radius: 50%; border: 2px solid; box-sizing: content-box; background: var(--paper); box-shadow: 0 1px 3px #342a2433; }
+.ca-kind-bingo button.ca-cell { display: flex; text-align: center; align-items: center; justify-content: center; flex-direction: column; }
+.ca-kind-bingo button.ca-cell p { margin: 0; text-align: center; }
+.ca-kind-bingo .ca-call { display: grid; grid-template-columns: 1fr auto; gap: 8px 15px; align-items: center; text-align: left; padding: clamp(16px,3vw,30px); background: linear-gradient(120deg,var(--tint),var(--paper)); border: 1px solid var(--hair); border-left: 5px solid var(--accent); border-radius: 14px; }
+.ca-kind-bingo .ca-call-now { grid-column: 1/-1; font: 600 clamp(25px,4vw,44px)/1.14 var(--serif); }
+.ca-call-count { color: var(--muted); font: 600 12px var(--sans); }
+.ca-kind-bingo .ca-call > .btn { justify-self: start; padding-inline: 16px; }
+.ca-fsw-progress { margin: 10px 0; color: var(--muted); font: 14px var(--sans); }
+.ca-fsw-progress b { color: var(--ink); }
+.ca .ca-fsw-row { padding: 14px 16px; border-inline-start: 4px solid var(--hair-strong); align-items: center; }
+.ca .ca-fsw-row.done { border-inline-start-color: var(--right); }
+.ca .ca-fsw-q { font-size: 18px; }
+.ca .ca-fsw-q small { margin-top: 4px; }
+.ca .ca-fsw-name { min-height: 36px; padding-inline: 14px; }
+.ca .ca-fsw-detail input { margin-top: 5px; border: 1px solid var(--hair-strong); border-radius: 6px; padding: 6px 10px; background: var(--paper); color: var(--ink); }
+.ca-memory-halves { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+.ca-memory-halves section { min-width: 0; padding: 10px; border: 1px solid var(--hair); border-radius: 12px; background: var(--paper); }
+.ca-memory-halves h4 { margin: 0 0 10px; }
+.ca-memory-halves .ca-memory { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(72px,100%),1fr)); }
+.ca-spot[role=button] { cursor: crosshair; }
+.ca-aim { display: none; position: absolute; left: var(--x); top: var(--y); transform: translate(-50%,-50%); width: 15px; height: 15px; border: 2px solid #fff; outline: 2px solid #222; border-radius: 50%; pointer-events: none; }
+.ca-spot:focus-visible .ca-aim { display: block; }
+
+.ca-progress { border: 1px solid var(--hair); border-radius: 12px; background: var(--paper); padding: 14px; min-width: 0; }
+.ca-progress h3 { font: 600 19px var(--serif); margin: 0 0 12px; }
+.ca-progress label { display: grid; gap: 4px; font: 600 12px var(--sans); color: var(--muted); margin-bottom: 8px; }
+.ca-progress :is(select,input,textarea) { width:100%; box-sizing:border-box; min-height:34px; padding:6px 8px; border:1px solid var(--hair-strong); border-radius:6px; color:var(--ink); background:var(--paper); font:14px var(--sans); }
+.ca-progress ul { padding:0; margin:8px 0; list-style:none; }
+.ca-progress li { display:grid; justify-items:start; gap:4px; padding:8px 0; border-block-start:1px solid var(--hair); overflow-wrap:anywhere; }
+.ca-progress li small { font:600 11px var(--sans); color:var(--muted); }
+.ca-progress li b { font:600 11px var(--sans); padding:3px 6px; border-radius:5px; background:var(--tint); }
+.ca-progress [data-verdict=Correct] { color:#285438; background:#e7f3e8; }
+.ca-progress [data-verdict=Incorrect] { color:#8a352e; background:#f8e8e6; }
