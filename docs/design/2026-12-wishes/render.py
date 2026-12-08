@@ -22,6 +22,8 @@ def main(names):
         except Exception:
             browser = p.chromium.launch()
         page = browser.new_page(viewport={'width': 1600, 'height': 1000}, device_scale_factor=1)
+        errors = []
+        page.on('pageerror', lambda e: errors.append(str(e)))
         for f in files:
             page.goto(f.as_uri())
             page.evaluate('document.fonts.ready')
@@ -29,7 +31,8 @@ def main(names):
             page.screenshot(path=str(OUT / f'board-{f.stem}.png'), full_page=True)
             for el in page.query_selector_all('[data-shot]'):
                 el.screenshot(path=str(OUT / f"{el.get_attribute('data-shot')}.png"))
-            print('rendered', f.name)
+            print('rendered', f.name, *(['ERRORS:'] + errors if errors else []))
+            errors.clear()
         browser.close()
 
 
