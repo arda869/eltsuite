@@ -26,6 +26,13 @@ Everything marked **Proposed design** is a proposal. Numbers marked **Illustrati
 | [06 Activities](boards/06-activities.html) | Rows 1–19 | `row-01` … `row-19` |
 | [07 Resource Hub](boards/07-resource-hub.html) | Rows 20–25 | `row-20` … `row-25` |
 | [08 Windows and flows](boards/08-windows.html) | Rows 26–55 and the six shared patterns | `patterns`, `row-26` … `row-55` |
+| [09 Top bars](boards/09-top-bars.html) | Every screen’s top bar rearranged: one height, the same order (app, crumbs, tools, view, mode, search, help, apps, you) | `bar-*` |
+| [10 Communicative activities in line](boards/10-communicative-inline.html) | Find someone who, surveys and cue cards as calm blocks inside the task: at rest, editing, teaching, learner | `comm-*` |
+| [11 Your own AI](boards/11-own-ai.html) | SuiteScript AI guidance you copy into any chatbot, and the copy window | `own-ai-*` |
+| [12 App icons, logo, breadcrumbs](boards/12-icons-and-way-home.html) | **Built.** Lighter app symbols, Make something icons centred, one top-left logo rule, My Files at `/my-files` | board image |
+| [13 Editor details](boards/13-editor-details.html) | One instruction by default with a quiet “Different on paper” control and “Write it for paper” (AI that knows how each element prints); right-click menu on two icon rows; a blank lesson with ways to start; Messages in the top bar (the 40 px strip goes); SuiteScript paste-anything and versions (**built**) | board image |
+| [14 Workspace](boards/14-workspace-home.html) | The public home page as “Workspace”: desktop and phone, from the owner’s plan | board image |
+| [15 Consistency audit](boards/15-consistency-audit.html) | 16 actions done in different ways, with evidence from the code and one rule each; nine rules to keep | board image |
 | [mapping.md](mapping.md) | All 55 rows: request, Before links, proposed design, interaction, pattern, Codex dependency | |
 
 ## What changed from v1 (PR #408)
@@ -91,6 +98,19 @@ Current code this builds on:
 | Menu hover | Row 53 | 12% accent tint, ink text |
 | Asset placeholder | Board 05 | Picture, recording, song, sound effect; never video |
 
+## Built in this pull request (real code)
+
+These are small, safe changes, each checked in the mock app and by `npx tsc -b`:
+
+- **Resource Hub alignment:** the Hub no longer sits shifted to the right (`hub.css`, `hub-editor.css`: one 12 px gutter).
+- **My Files address:** `/my-files`, with `/archive` links redirected (`main.tsx`, 21 links); breadcrumbs say My Files.
+- **Space after “Start activity”:** live communicative activities have 24 px above and 32 px below, clear of the card shadow (`pieces.css`, `activities.css`).
+- **Map labels:** road and place labels move along their line to avoid numbered markers (`mapRender.ts`, `pathLabel`).
+- **SuiteScript versions:** `Version: Learner A–D` or `Easier / Standard / Challenge` makes one task with versions, sharing its place (`suiteScriptBundle.ts`, `suiteScriptApply.ts`, `suiteScriptHubApply.ts`, `suiteScriptExport.ts`, guide). Tests: `test/suite-script-versions.test.mjs`.
+- **SuiteScript paste-anything:** paste a whole AI chat answer; fenced blocks with the header are joined and chat text is dropped (`unfenceSuiteScript` in `suiteScript.ts`). Tests: `test/suite-script-paste-anything.test.mjs`.
+- **App icons:** symbols drawn lighter (`appLogoStroke` in `AppGrid.tsx`) and centred in Make something (`styles.css`).
+- **Top-left logo:** files show the My Files (or Designer) logo with a tooltip (`DocPage.tsx`); the Video editor’s has a tooltip.
+
 ## Codex handover: order and acceptance criteria
 
 Build in this order. Each step should land on its own and pass `npm run build` and `npm run smoke`.
@@ -151,6 +171,20 @@ Build in this order. Each step should land on its own and pass `npm run build` a
    - The new kinds (maze, logic grid, form) also need import kinds (`functions/ai/import-types.js`, `import-elements.js`) and paper renderers.
 10. **Windows rows 26–55** (board 08). Accept when each is built on its pattern and matches its preview.
 
+11. **Screen and paper instructions** (board 13 A).
+   - Accept when:
+     - every task editor (class lessons, lesson files, the Hub, sub-tasks, young learners) shows one instruction by default;
+     - a 30 px paper icon at the end of the line (on hover or focus) opens the paper line under it, in the same style, labelled Screen / Paper;
+     - the old checkbox, the Hub’s “On paper” fold and the sub-task button are gone, and saved paper instructions still show and print;
+     - “Write it for paper” is one AI job (`paperInstruction` in `JOB_MODEL`), sends only the screen instruction, element kinds, level and young-learner flag, and follows a rule list kept next to `import-types.js` and checked by a test.
+12. **Right-click menu** (board 13 B).
+   - Accept when edit and format commands are two icon rows with tooltips and shortcuts, Highlight and Colour open as flyouts, SuiteScript commands sit in one submenu, and the menu fits in 900 px with every item still there.
+13. **A blank lesson** (board 13 C). Accept when class lessons and lesson files both open task 1 with the “Or start with” options, each opening an existing tool, hidden once anything is added.
+14. **Messages** (board 13 D).
+   - Accept when `--suite-dock-space` and the bottom tab are gone, every page gets its full height, Messages is an icon with a count in the top bar, chats float, and minimised chats are faces on the right edge.
+15. **Workspace** (board 14). Accept when `Home.tsx` follows the board with only `public/landing` pictures, and respects reduced motion.
+16. **Consistency** (board 15). Work through the 12 proposed findings; each is small. Accept when a search finds no `▾`/`▴`, no confirmation without its consequence and no button labelled “OK”.
+
 ## Don’t break anything
 
 These designs change only what a row asks for. For every step:
@@ -171,3 +205,6 @@ Copy: do not rewrite website copy. Use only the short new labels shown on the bo
 5. **Outside the gap:** is it the same collection as Uncontrolled Practice (one header, two names) or a separate one with its own art?
 6. **Tabs everywhere:** row 20 asks for tabs in the Hub editor. Should Classes and standalone lessons get the same tabs for consistency, each keeping its own folds? SuiteScript stays where it is today in each place.
 7. **PR #409:** split it as described above, or close it and start again from v2.
+8. **Messages in the top bar** (board 13 D): agree to move Messages from the bottom tab to the top bar.
+9. **Workspace button:** “Ask for an invitation” while joining is by invitation, or “Start free trial” as in your plan once trials open.
+10. **The nine rules** (board 15 D): add them to `CLAUDE.md`?

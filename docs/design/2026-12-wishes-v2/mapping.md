@@ -73,3 +73,25 @@ Every row from the brief, in order. **Before** links go to the comment captures 
 | 53 | **Recordings creation menu**. Fix the hover state so the text remains readable when hovering over an option. | [1](https://docs.google.com/document/d/1sIUJV7cmsHLfa0A4jmGz458j38RWeYF5xYNdc2VrRzQ/edit?usp=drivesdk) [2](https://docs.google.com/document/d/1sIUJV7cmsHLfa0A4jmGz458j38RWeYF5xYNdc2VrRzQ/edit?usp=drivesdk) | Recordings menu hover keeps the text readable: light tint, ink text. [Preview](previews/row-53.png) · [Board](boards/08-windows.html) | Unchanged. | menu | Menu hover CSS. |
 | 54 | **Share material**. Substantially improve the material sharing interface and interaction design. | [1](https://docs.google.com/document/d/1sIUJV7cmsHLfa0A4jmGz458j38RWeYF5xYNdc2VrRzQ/edit?usp=drivesdk) [2](https://docs.google.com/document/d/1sIUJV7cmsHLfa0A4jmGz458j38RWeYF5xYNdc2VrRzQ/edit?usp=drivesdk) [3](https://docs.google.com/document/d/1sIUJV7cmsHLfa0A4jmGz458j38RWeYF5xYNdc2VrRzQ/edit?usp=drivesdk) [4](https://docs.google.com/document/d/1sIUJV7cmsHLfa0A4jmGz458j38RWeYF5xYNdc2VrRzQ/edit?usp=drivesdk) [5](https://docs.google.com/document/d/1sIUJV7cmsHLfa0A4jmGz458j38RWeYF5xYNdc2VrRzQ/edit?usp=drivesdk) | Share material: people and classes, the link with its audience, and what they can do, in one window. [Preview](previews/row-54.png) · [Board](boards/08-windows.html) | Add people, choose view/edit, copy link. | people | People picker plus link settings. |
 | 55 | **Suggest next activity**. Substantially improve the activity suggestion interface and interaction design. | [1](https://docs.google.com/document/d/1sIUJV7cmsHLfa0A4jmGz458j38RWeYF5xYNdc2VrRzQ/edit?usp=drivesdk) [2](https://docs.google.com/document/d/1sIUJV7cmsHLfa0A4jmGz458j38RWeYF5xYNdc2VrRzQ/edit?usp=drivesdk) [3](https://docs.google.com/document/d/1sIUJV7cmsHLfa0A4jmGz458j38RWeYF5xYNdc2VrRzQ/edit?usp=drivesdk) [4](https://docs.google.com/document/d/1sIUJV7cmsHLfa0A4jmGz458j38RWeYF5xYNdc2VrRzQ/edit?usp=drivesdk) [5](https://docs.google.com/document/d/1sIUJV7cmsHLfa0A4jmGz458j38RWeYF5xYNdc2VrRzQ/edit?usp=drivesdk) | Suggest next activity: three suggestions with why, level and time, each with a preview. [Preview](previews/row-55.png) · [Board](boards/08-windows.html) | Add one, or ask for others. | assist | AI assistant window; existing suggest job. |
+
+## Latest requests and where each is answered
+
+| # | Request | Where | Status |
+|---|---|---|---|
+| 1 | Snakes should look like snakes | [Board 02](boards/02-board-games.html): tapered bodies, diamond marks, heads with eyes and a forked tongue | Design |
+| 2 | More padding after “Start activity” | `pieces.css`, `activities.css`; [board 10](boards/10-communicative-inline.html) | Built |
+| 3 | Resource Hub shifted to the right | `hub.css`, `hub-editor.css` | Built |
+| 4 | App logo symbols too bold | `AppGrid.tsx`; [board 12](boards/12-icons-and-way-home.html) A | Built |
+| 5 | Two “ELT Suite”s in the Uncontrolled Practice header | [Board 03](boards/03-collection-header.html): “Uncontrolled Practice by” above the logo | Design |
+| 6 | SuiteScript versions (A/B, easier…) | `suiteScriptBundle.ts`, `suiteScriptApply.ts`; [board 13](boards/13-editor-details.html) E | Built |
+| 7 | Right-click menu as icons on one or two lines | [Board 13](boards/13-editor-details.html) B | Design |
+| 8 | Public home page called Workspace | [Board 14](boards/14-workspace-home.html) | Design |
+| 9 | Onboarding in a blank lesson | [Board 13](boards/13-editor-details.html) C | Design |
+| 10 | Make something icons not centred | `styles.css`; [board 12](boards/12-icons-and-way-home.html) B | Built |
+| 11 | Consistent top-left logo | `DocPage.tsx`, `VideoEditor.tsx`; [board 12](boards/12-icons-and-way-home.html) C | Built |
+| 12 | Breadcrumbs: My Files said archive | `/my-files` in `main.tsx`; [board 12](boards/12-icons-and-way-home.html) D | Built |
+| 13 | Screen and paper instructions, one by default, quick AI | [Board 13](boards/13-editor-details.html) A | Design |
+| 14 | Audit of inconsistencies | [Board 15](boards/15-consistency-audit.html) | Audit |
+| 15 | SuiteScript: paste everything from an AI chat | `unfenceSuiteScript` in `suiteScript.ts`; [board 13](boards/13-editor-details.html) E | Built |
+| 16 | Much better maps, from the reference images | [Board 06](boards/06-activities.html) row 17 (walled maze and rule maze); [board 08](boards/08-windows.html) row 36 (Edit map); `mapRender.ts` labels | Design + built |
+| 17 | Messages bar takes vertical space | [Board 13](boards/13-editor-details.html) D | Design |

@@ -60,15 +60,15 @@
 .mapx { width: 1000px; }
 .mx-h { --control-h: 30px; display: flex; align-items: center; gap: 8px; height: 56px; padding: 0 16px; border-bottom: 1px solid var(--hair); }
 .mx-h b { font: 600 18px var(--serif); }
-.mx-title { margin-left: 8px; height: 30px; display: inline-flex; align-items: center; padding: 0 10px; border-radius: 8px; background: #f4f3f0; font: 500 13px var(--sans); color: var(--muted); }
-.mx-zoom { height: 30px; display: inline-flex; align-items: center; gap: 8px; padding: 0 10px; border: 1px solid var(--hair-strong); border-radius: 8px; font: 600 12px var(--sans); }
+.mx-title { margin-left: 8px; height: 30px; display: inline-flex; align-items: center; padding: 0 12px; border-radius: 8px; background: #f4f3f0; font: 500 13px var(--sans); color: var(--muted); }
+.mx-zoom { height: 30px; display: inline-flex; align-items: center; gap: 8px; padding: 0 12px; border: 1px solid var(--hair-strong); border-radius: 8px; font: 600 12px var(--sans); }
 .mx-bd { display: grid; grid-template-columns: 72px 200px 1fr 200px; height: 470px; }
 .mx-rail { border-right: 1px solid var(--hair); padding: 8px; display: flex; flex-direction: column; gap: 4px; }
 .mx-rail span { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 0; border-radius: 10px; font: 600 11px var(--sans); color: var(--muted); }
 .mx-rail span.on { background: color-mix(in srgb, var(--accent) 14%, white); color: var(--accent-text); }
 .mx-fly { border-right: 1px solid var(--hair); padding: 16px 12px; }
 .mx-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 8px; }
-.mx-grid span { height: 30px; display: flex; align-items: center; padding: 0 10px; border-radius: 8px; border: 1px solid var(--hair-strong); font: 600 12px var(--sans); white-space: nowrap; }
+.mx-grid span { height: 30px; display: flex; align-items: center; padding: 0 12px; border-radius: 8px; border: 1px solid var(--hair-strong); font: 600 12px var(--sans); white-space: nowrap; }
 .mx-grid span.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, white); }
 .mx-hint { font-size: 12px; color: var(--muted); margin: 8px 0 0; line-height: 1.5; }
 .mx-can { background: #f4f3f0; padding: 12px; position: relative; display: grid; place-items: center; }
@@ -76,7 +76,7 @@
 .mx-path { --control-h: 30px; position: absolute; top: 12px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 12px; background: #fff; border-radius: 12px; box-shadow: 0 4px 16px -6px rgba(0,0,0,.25); font: 600 12px var(--sans); white-space: nowrap; }
 .mx-insp { border-left: 1px solid var(--hair); padding: 16px 12px; font-size: 13px; }
 .mx-f { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; font: 600 12px var(--sans); color: #4b4741; }
-.mx-f i { font-style: normal; height: 30px; display: flex; align-items: center; padding: 0 10px; border: 1px solid var(--hair-strong); border-radius: 8px; font-weight: 500; color: var(--ink); }
+.mx-f i { font-style: normal; height: 30px; display: flex; align-items: center; padding: 0 12px; border: 1px solid var(--hair-strong); border-radius: 8px; font-weight: 500; color: var(--ink); }
 .mx-l { display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 8px; border-radius: 8px; font: 500 12px var(--sans); }
 .mx-l.on { background: #f4f3f0; }
 .mx-rail svg { width: 20px; height: 20px; }
@@ -142,7 +142,7 @@ window.MOCK = {
   34: picker('Copy to the organisation library', 'Copy “Talk about last weekend”', [['folder', 'Speaking', '24 lessons', 1], ['folder', 'Grammar', '51 lessons'], ['folder', 'Exams', '12 lessons'], ['plus', 'New folder', '']],
     `<div class="ctxbox" style="border-radius:12px;background:var(--surface);padding:12px;font-size:13.5px"><b>What is copied</b><br>4 tasks, 3 pictures and the answer key. Learners’ answers stay in your class.</div><div class="ctxbox" style="border-radius:12px;background:var(--surface);padding:12px;font-size:13.5px"><b>Who will see it</b><br>All 38 teachers in Lingua Centre. Admins can edit it.</div>`, foot('Speaking › Talk about last weekend', '<span class="btn">Cancel</span><span class="btn primary">Copy to library</span>')),
   35: assist('Differentiate', 'Make versions of this task', `<div class="label">Versions</div>${[['Easier', 'Word bank, first letters given', 1], ['As it is', 'No change', 0], ['Harder', 'No word bank, two extra items', 1]].map(([t, s, on]) => `<div class="vcard" style="border:1px solid ${on ? 'var(--accent)' : 'var(--hair-strong)'};border-radius:12px;padding:8px 12px;display:flex;gap:12px;align-items:center;font-size:14px"><b>${t}</b><span style="color:var(--muted);font-size:12.5px">${s}</span><span style="margin-left:auto" class="btn sm ghost"><i data-i="history"></i></span></div>`).join('')}<div class="field ph">Anything else? For example: Learner 7 has dyslexia</div>`,
-    `<div class="label">Easier version</div><div class="dif">Last weekend I <span style="border-bottom:1.5px solid var(--ink);padding:0 14px">w____</span> to the cinema.<br><span style="font:12px var(--sans);color:var(--muted)">Word bank: went · saw · ate</span></div><div class="label">Harder version</div><div class="dif">Last weekend I ______ (go) to the cinema and ______ (see) a film I’d never heard of.</div>`, 'Add 2 versions', '3 credits'),
+    `<div class="label">Easier version</div><div class="dif">Last weekend I <span style="border-bottom:1.5px solid var(--ink);padding:0 16px">w____</span> to the cinema.<br><span style="font:12px var(--sans);color:var(--muted)">Word bank: went · saw · ate</span></div><div class="label">Harder version</div><div class="dif">Last weekend I ______ (go) to the cinema and ______ (see) a film I’d never heard of.</div>`, 'Add 2 versions', '3 credits'),
   36: `<div class="win mapx"><div class="mx-h"><b>Edit map</b><span class="mx-title">Proposed traffic changes in Hadley</span><span class="sp"></span>
       <span class="seg"><span>Class</span><span>Phone</span><span class="on">Print</span></span><span class="btn ic sm"><i data-i="undo"></i></span><span class="btn ic sm"><i data-i="redo"></i></span><span class="mx-zoom"><span>−</span>100%<span>+</span></span><span class="btn sm">Cancel</span><span class="btn primary sm">Save map</span></div>
     <div class="mx-bd"><div class="mx-rail">${[['hand','Select'],['ruler','Lines'],['image','Symbols'],['pin','Places'],['flag','Letters'],['layers','Layout']].map(([ic,t],k)=>`<span class="${k===1?'on':''}"><i data-i="${ic}"></i>${t}</span>`).join('')}</div>
