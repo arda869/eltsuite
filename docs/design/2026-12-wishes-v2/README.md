@@ -1,6 +1,6 @@
 # December wishes, second design round (v2)
 
-Designs only. No production code changes in this folder or this PR. Codex implements afterwards, from the handover below.
+Mostly designs. Codex implements afterwards, from the handover below. A few changes the owner asked for are built in this PR; they are listed under “Built in this PR”.
 
 This round replaces the design in `docs/design/2026-12-wishes/` (PR #408, merged). The owner was not happy with that round, so every area has been redone from the brief (“Wishes from Claude”) and checked against the current code. Where v1 and v2 disagree, **v2 wins**.
 
@@ -31,8 +31,15 @@ Everything marked **Proposed design** is a proposal. Numbers marked **Illustrati
 | [11 Your own AI](boards/11-own-ai.html) | SuiteScript AI guidance you copy into any chatbot, and the copy window | `own-ai-*` |
 | [12 App icons, logo, breadcrumbs](boards/12-icons-and-way-home.html) | **Built.** Lighter app symbols, Make something icons centred, one top-left logo rule, My Files at `/my-files` | board image |
 | [13 Editor details](boards/13-editor-details.html) | One instruction by default with a quiet “Different on paper” control and “Write it for paper” (AI that knows how each element prints); right-click menu on two icon rows; a blank lesson with ways to start; Messages in the top bar (the 40 px strip goes); SuiteScript paste-anything and versions (**built**) | board image |
-| [14 Workspace](boards/14-workspace-home.html) | The public home page as “Workspace”: desktop and phone, from the owner’s plan | board image |
+| [14 Workspace](boards/14-workspace-home.html) | The public home page: the ELT Suite logo and “The complete teaching workspace”, real phone frames, “Print lessons that look well designed”; desktop and phone, from the owner’s plan | board image |
 | [15 Consistency audit](boards/15-consistency-audit.html) | 16 actions done in different ways, with evidence from the code and one rule each; nine rules to keep | board image |
+| [16 Resource Hub](boards/16-resource-hub.html) | Adapt for my class (into a new lesson or this one), a Hub task into an empty lesson; the question bank removed (**built**) | board image |
+| [17 Classes](boards/17-classes.html) | Classes reimagined for teachers and learners: today, the class page, the learner’s side | board image |
+| [18 Maps and mazes](boards/18-maps-and-mazes.html) | Edit map almost full screen with pen previews and pro tools; arrows at maze junctions; Make a maze in three steps; SuiteScript `@map` confirmed | board image |
+| [19 Flashcards](boards/19-flashcards.html) | Flashcards against Quizlet (16 features), the set page, sharing with a class, the teacher’s view of learners, learner phones, four ways to make cards | board image |
+| [20 Files](boards/20-files.html) | My Files like Google Drive: desktop, selection and undo, phones. Deleting files and folders and the phone layout are **built** | board image |
+| [21 Small things](boards/21-identity-and-headers.html) | The top-left order; “Add an activity type” in the title line; “Ideas from the Resource Hub” on communicative activities; published headers for Uncontrolled Practice and Outside the gap (no class name, “by ELT Suite”, the level) | board image |
+| [22 Activities, removals, fixes](boards/22-activities-removals-fixes.html) | The 13 approved activities from “Any other changes”; a shared appointment in Calendar question; the removals plan (games scope, saved content kept); nine small fixes | board image |
 | [mapping.md](mapping.md) | All 55 rows: request, Before links, proposed design, interaction, pattern, Codex dependency | |
 
 ## What changed from v1 (PR #408)
@@ -185,6 +192,23 @@ Build in this order. Each step should land on its own and pass `npm run build` a
 15. **Workspace** (board 14). Accept when `Home.tsx` follows the board with only `public/landing` pictures, and respects reduced motion.
 16. **Consistency** (board 15). Work through the 12 proposed findings; each is small. Accept when a search finds no `▾`/`▴`, no confirmation without its consequence and no button labelled “OK”.
 
+17. **Resource Hub** (board 16). Accept when Adapt for my class can make a new lesson or change the open one, shows the cost first, and a Hub task drops into an empty lesson in one step.
+18. **Classes** (board 17). Accept when the class page and the learner’s side match the board and every current control is still reachable.
+19. **Maps and mazes** (board 18). Accept when Edit map opens almost full screen, each pen shows its preview, junctions in rule mazes show their arrows, Make a maze builds a solvable maze, and SuiteScript `@map` still round-trips.
+20. **Flashcards** (board 19). Accept when a set can be shared with a class with a date and a “done” rule, and the teacher sees each learner’s progress and hardest words.
+21. **Files** (board 20). Accept when My Files has Home, Shared with me, Recent, Starred and Recycle bin, every delete offers Undo, and phones get the list, the + button and the action sheet.
+22. **Small things** (board 21). Accept when the top left follows the spec, the activity type sits in the title line in all three editors, the Ideas button appears only when the Hub has activities of that kind, and published packs print the chip agreed in decision 11.
+23. **Activities and removals** (board 22). Build each activity with an import kind, a SuiteScript line and a paper version. Remove the ways in listed on the board; never delete saved content, show it read-only with “Turn into text”. Migrate standalone tasks before retiring them.
+
+## Built in this PR
+
+- **Question bank removed:** My question bank, Save to my question bank and From my question bank are gone, with their dialogs, insert entry, right-click item, SuiteScript starter, AI catalogue entry and Guide demo. Saved items are left in Firestore; the rules no longer give access to them.
+- **Deleting a task:** standalone lessons get a bin button in the task list and the Delete key; Class lessons show delete on the selected row on phones. Confirmations name the task and say it can’t be undone.
+- **Deleting in My Files:** files, folders and mixed selections go through one path (`removeAll` in `src/pages/MediaArchive.tsx`). Files and documents in a deleted folder go to the recycle bin with their paths, so restoring one brings its folder back. The folder goes only when nothing failed (`removeFolderMarks` in `src/lib/archive.ts`).
+- **My Files on phones:** the list no longer overlaps the folders (`src/styles.css`, the 960 px rule at the end).
+- **Consistency rules:** the nine rules from board 15 D are in `CLAUDE.md` (“How ELT Suite screens stay consistent”).
+- Checks: `npx tsc -b` passes; the smoke journeys “File names, recycle”, “Files: every kind” and “Organisation library” pass. “Friday wishes” fails at the offline lesson download with or without these changes, so it was already broken.
+
 ## Don’t break anything
 
 These designs change only what a row asks for. For every step:
@@ -205,6 +229,9 @@ Copy: do not rewrite website copy. Use only the short new labels shown on the bo
 5. **Outside the gap:** is it the same collection as Uncontrolled Practice (one header, two names) or a separate one with its own art?
 6. **Tabs everywhere:** row 20 asks for tabs in the Hub editor. Should Classes and standalone lessons get the same tabs for consistency, each keeping its own folds? SuiteScript stays where it is today in each place.
 7. **PR #409:** split it as described above, or close it and start again from v2.
-8. **Messages in the top bar** (board 13 D): agree to move Messages from the bottom tab to the top bar.
-9. **Workspace button:** “Ask for an invitation” while joining is by invitation, or “Start free trial” as in your plan once trials open.
-10. **The nine rules** (board 15 D): add them to `CLAUDE.md`?
+8. **Messages in the top bar** (board 13 D): **approved.** Messages moves from the bottom tab to the top bar.
+9. **Workspace button:** **approved:** “Ask for an invitation” while joining is by invitation.
+10. **The nine rules** (board 15 D): **approved and added** to `CLAUDE.md`.
+11. **Published pack chip** (board 21 D): A, level tab on the left (proposed); B, on the right; or C, the level in words.
+12. **Outside the gap artwork** (board 21 D): “Leap” (a line that dips into a gap and leaps to a speech bubble). Final only after approval.
+13. **Standalone tasks** (board 22 D): move each into a lesson called “My tasks” in the same folder before the task kind is retired?

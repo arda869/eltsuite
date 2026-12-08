@@ -34,6 +34,27 @@ Every word on the site, in emails and in notifications follows this. Read it bef
   stumble on.
 - Use the ellipsis character (…) and curly quotes (“ ” ’) in visible text.
 
+## How ELT Suite screens stay consistent
+
+Every new or changed screen follows these. Change them only when the owner asks.
+
+- **One control per job.** If two screens do the same thing, they use the same component, not a copy
+  that looks alike.
+- **Same words for the same thing.** Screen and Paper (not Digital, Online or Worksheet). As a learner
+  (not Learner preview or Learner view).
+- **One chevron.** Menus that open use the drawn chevron, turned when open. No ▾ ▴ ▸ characters.
+- **Make, not create.** “Make a task with AI”, “Make a new version”. “Create” stays only in “Create my
+  account”.
+- **Confirmations say what goes:** the thing, the consequence, “You can’t undo this.” The button names
+  the action.
+- **Empty states say how to fill them**, and offer the same ways to start wherever the thing is the
+  same (a blank lesson in Classes, standalone lessons and the Resource Hub editor).
+- **The logo goes to the app’s start.** Breadcrumbs name real places.
+- **Same height in a row:** 36 px in bars and panels, 30 px when small. Icons are centred in their tiles.
+  Spacing comes from 4, 8, 12, 16, 24, 32, 48 and 64 px.
+- **Paper settings live with the task.** The instruction pair, gaps and writing space are set in the
+  task, not in a separate bar or fold.
+
 ## How printed worksheets look
 
 Every printed or PDF worksheet, test, answer key and set of cut-out cards follows this. It is the

@@ -95,3 +95,25 @@ Every row from the brief, in order. **Before** links go to the comment captures 
 | 15 | SuiteScript: paste everything from an AI chat | `unfenceSuiteScript` in `suiteScript.ts`; [board 13](boards/13-editor-details.html) E | Built |
 | 16 | Much better maps, from the reference images | [Board 06](boards/06-activities.html) row 17 (walled maze and rule maze); [board 08](boards/08-windows.html) row 36 (Edit map); `mapRender.ts` labels | Design + built |
 | 17 | Messages bar takes vertical space | [Board 13](boards/13-editor-details.html) D | Design |
+| 18 | Complete the wishes doc | Boards 16–22; this file; the Google Doc section for this round | Design |
+| 19 | Adapt for my class, with a new-lesson option | [Board 16](boards/16-resource-hub.html) | Design |
+| 20 | Resource Hub, from the teacher study | [Board 16](boards/16-resource-hub.html) | Design |
+| 21 | A Hub task into an empty lesson | [Board 16](boards/16-resource-hub.html) | Design |
+| 22 | Remove the question bank | `QuestionBank` and its entries removed; [board 22](boards/22-activities-removals-fixes.html) D | Built |
+| 23 | Deleting a task | Task list bin button and the Delete key | Built |
+| 24 | Classes reimagined | [Board 17](boards/17-classes.html) | Design |
+| 25 | Maze arrows at junctions, easy maze setup, a big Edit map window, pen previews, SuiteScript maps | [Board 18](boards/18-maps-and-mazes.html) | Design (SuiteScript `@map` confirmed) |
+| 26 | Flashcards compared with Quizlet; sharing with learners; the teacher’s view | [Board 19](boards/19-flashcards.html) | Design |
+| 27 | Files like Google Drive, also on small screens | [Board 20](boards/20-files.html); phone layout in `styles.css` | Design + built |
+| 28 | File and folder deleting in My Files | `removeAll` in `MediaArchive.tsx`, `removeFolderMarks` in `archive.ts` | Built |
+| 29 | The top-left cluster | [Board 21](boards/21-identity-and-headers.html) A | Design |
+| 30 | A compact “Add an activity type” | [Board 21](boards/21-identity-and-headers.html) B | Design |
+| 31 | Resource Hub activities of the same kind, from a communicative task | [Board 21](boards/21-identity-and-headers.html) C | Design |
+| 32 | Published headers: Uncontrolled Practice, by ELT Suite, the level; Outside the gap | [Board 21](boards/21-identity-and-headers.html) D | Design |
+| 33 | The 13 approved activities from “Any other changes” | [Board 22](boards/22-activities-removals-fixes.html) A, B | Design |
+| 34 | Find a shared appointment with the calendar we have | [Board 22](boards/22-activities-removals-fixes.html) C | Design |
+| 35 | Remove Game, the Games menu and host, Team quiz, standalone tasks and six inline elements | [Board 22](boards/22-activities-removals-fixes.html) D | Plan |
+| 36 | Small fixes (selection on right-click, menu position, speech bubbles, view mode, branches, editing in place, print, Hub print editor, Hub shift) | [Board 22](boards/22-activities-removals-fixes.html) E | Design |
+| 37 | Home page: the logo with “The complete teaching workspace”, “Print lessons that look well designed”, a real phone frame, no “in-house style” | [Board 14](boards/14-workspace-home.html) | Design |
+| 38 | Messages in the top bar; “Ask for an invitation” | Decisions 8 and 9, approved | Approved |
+| 39 | Consistency rules in `CLAUDE.md` | “How ELT Suite screens stay consistent” | Built |
