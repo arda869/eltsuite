@@ -6,6 +6,7 @@ import { tell } from '../lib/ask';
 import { OrgLogo } from '../components/OrgLook';
 import { PdfFile } from '../pdf/PdfFile';
 import { Mark } from '../components/Wordmark';
+import { AppLogo } from '../components/AppGrid';
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
@@ -156,8 +157,9 @@ export function DocPage() {
         </TopBar>
       ) : (
       <header className="dp-bar">
-<Link to={profile?.role === 'learner' ? '/' : inDesigner ? '/design' : '/my-files?s=docs'} className="dp-home" aria-label={inDesigner ? 'Back to Designer' : 'Back to My Files'}>
-          <Mark size={30} />
+{/* The top-left logo is the app this file belongs to, and goes to that app's start, as in every top bar. */}
+<Link to={profile?.role === 'learner' ? '/' : inDesigner ? '/design' : '/my-files?s=docs'} className="dp-home" aria-label={profile?.role === 'learner' ? 'Back to ELT Suite Home' : inDesigner ? 'Back to Designer' : 'Back to My Files'} data-tip={profile?.role === 'learner' ? 'Home' : inDesigner ? 'Designer' : 'My Files'}>
+          {profile?.role === 'learner' ? <Mark size={30} /> : <AppLogo k={inDesigner ? 'design' : 'files'} size={30} />}
         </Link>
         <OrgLogo />
         <span className="dp-kind" aria-hidden="true"><DocIcon kind={kind} /></span>

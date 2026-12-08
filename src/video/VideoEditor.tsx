@@ -766,6 +766,8 @@ export function VideoEditor({ initialFile, classId, onSaved, onBack }: Props) {
         <Link
           to="/my-files"
           className="sx-suite"
+          aria-label="Leave the Video editor"
+          data-tip="Leave the Video editor"
           onClick={(e) => {
             e.preventDefault();
             finish();
