@@ -1,0 +1,93 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Board games</title>
+<link rel="stylesheet" href="../assets/base.css"><script src="../assets/boards.js"></script>
+<style>
+.trip { display: grid; grid-template-columns: 1fr 1fr; gap: 30px 26px; align-items: start; }
+.trip > .on { grid-column: 1 / -1; }
+.trip > .pr { justify-self: center; }
+/* Learner stage: the structure of ActivityStage's board (ca-turn, ca-board-wrap, ca-board-side) */
+.stage-l { background: var(--surface); border-radius: 18px; padding: 18px; }
+.ca-turn { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 14px; background: #fff; box-shadow: 0 0 0 2px #3f68a8; margin-bottom: 14px; }
+.ca-turn b { font: 500 20px/1.2 var(--serif); }
+.ca-turn .next { margin-left: auto; font-size: 12.5px; color: var(--muted); }
+.ca-body { display: grid; grid-template-columns: 1fr 290px; gap: 16px; align-items: start; }
+.ca-board-wrap { background: #fff; border-radius: 20px; padding: 14px; box-shadow: var(--sh-1); }
+.ca-board-wrap svg { width: 100%; height: auto; display: block; }
+.ca-board-side { display: flex; flex-direction: column; gap: 12px; }
+.ca-move-rule { display: flex; gap: 10px; align-items: flex-start; margin: 0; padding: 12px 14px; border-radius: 12px; background: var(--tint); color: var(--accent-text); font: 600 13.5px/1.45 var(--sans); }
+.ca-dice-row { display: flex; align-items: center; gap: 14px; }
+.die3 { width: 68px; height: 68px; border-radius: 16px; background: radial-gradient(120% 120% at 30% 25%, #fffefa, #f1e9db 70%, #e3d7c3); box-shadow: inset 0 0 0 1px rgba(120,96,64,.16), 0 8px 14px -8px rgba(40,28,16,.5); position: relative; transform: rotate(-6deg); flex: none; }
+.die3 i { position: absolute; width: 12px; height: 12px; border-radius: 50%; background: radial-gradient(circle at 55% 60%, #b8693f, #d98f63 72%); box-shadow: inset 0 1.5px 1.5px rgba(0,0,0,.3); }
+.ca-prompt { background: #fff; border-radius: 16px; box-shadow: var(--sh-1); padding: 18px 18px 16px; text-align: center; }
+.ca-prompt small { font: 800 10.5px var(--sans); letter-spacing: .14em; color: var(--soft); }
+.ca-prompt div { font: 400 23px/1.3 var(--serif); margin-top: 8px; }
+.ca-next { margin: 0; padding: 10px 12px; border-radius: 12px; background: #fff; font-size: 13px; color: var(--muted); box-shadow: var(--sh-1); }
+.ca-players { display: flex; flex-wrap: wrap; gap: 6px; }
+.ca-player { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 3px; border-radius: 999px; background: #fff; box-shadow: var(--sh-1); font: 650 12.5px var(--sans); }
+.ca-player.now { box-shadow: 0 0 0 2px #3f68a8; }
+.ca-player em { font-style: normal; color: var(--muted); font-weight: 700; }
+/* Printed page: the worksheet band, the task line, then the board turned to fill the page (pa-rot-page) */
+.sheet .rot-page { position: relative; margin: calc(4 * var(--mm)) calc(12 * var(--mm)) 0; height: calc(214 * var(--mm)); }
+.sheet .rot { position: absolute; top: 50%; left: 50%; width: calc(214 * var(--mm)); height: calc(170 * var(--mm)); transform: translate(-50%, -50%) rotate(90deg); display: flex; flex-direction: column; gap: calc(2.5 * var(--mm)); align-items: center; justify-content: center; }
+.sheet .rot svg { width: 100%; height: auto; max-height: calc(158 * var(--mm)); display: block; }
+.sheet .rule { margin: 0; font: 600 calc(3.2 * var(--mm))/1.2 var(--sans); color: var(--sheet-ink); }
+.sheet .rule b { margin-right: calc(1.5 * var(--mm)); padding: calc(.6 * var(--mm)) calc(2 * var(--mm)); border-radius: 99px; background: var(--acc, var(--accent)); color: #fff; font: 800 calc(2.6 * var(--mm)) var(--sans); letter-spacing: .04em; text-transform: uppercase; }
+.sheet.mono { --acc: #262420; }
+.sheet.mono .band { filter: grayscale(1); }
+.cap2 { font: 700 12px var(--sans); color: var(--muted); margin: 10px 0 0; text-align: center; }
+.mapping { width: 100%; border-collapse: collapse; margin-top: 4px; }
+.mapping td, .mapping th { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--hair); font-size: 13px; vertical-align: top; }
+.mapping th { font: 800 10.5px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--soft); }
+</style></head><body><script src="../assets/icons.js"></script>
+<header class="board-head"><div><div class="k">Board 04 · Board game redesign (Wishes 003) and row 7</div><h1>Three board games: regular, circular, and snakes and ladders</h1>
+<p>Built on the board that already exists: the same squares and order (<code>boardLayout</code>, <code>boardSpots</code>), the same fixed snakes and ladders (<code>boardJumps</code>), the same specials (start, finish, go back, miss a turn, roll again), the board's question in the middle (<code>boardCentre</code>), the die or coin, and the printed board turned to fill the page with the rule under it. What changes is how it looks: bolder, page-filling boards like the published examples, but original and in ELT Suite's own style.</p></div><span class="stamp">Proposed design</span></header>
+
+<section class="frame"><div class="frame-head"><span class="n">Where each design comes from</span><h2>Mapped to the existing board styles</h2></div>
+<table class="mapping">
+<tr><th>Design</th><th>Built on</th><th>What stays</th><th>What changes</th></tr>
+<tr><td><b>A · Regular</b></td><td><code>border</code>: squares round the edge (<code>boardSpots</code>, 1000 × 680)</td><td>Square order, 10 × 7 frame for 30 squares, <code>boardCentre</code> in the middle</td><td>Rounded paper squares with number, words at the foot and a counter slot; arrows on the joins; specials filled in the deep accent with an icon; the centre becomes a panel with the title, the question in a speech bubble, the rule and a die</td></tr>
+<tr><td><b>B · Circular</b></td><td><code>circles</code>: a ring round an oval</td><td>Order from Start clockwise, centre question</td><td>Bubbles become one continuous ring of sectors with words turned to read from outside; a direction arrow; Start and Finish meet at the top. Proposed as a new <code>ring</code> layout so boards saved as <code>circles</code> keep working</td></tr>
+<tr><td><b>C · Snakes and ladders</b></td><td><code>ladders</code>: snake grid + <code>boardArt</code></td><td>Grid, jumps, outlined ladder bars, friendly snakes with eyes, words on paper chips above the drawing</td><td>Bigger squares, alternating tints, a thicker drawing that reads at a glance, specials and counters as in A and B</td></tr>
+<tr><td><b>Row 7</b></td><td><code>Pawns</code> in BoardPieces.tsx</td><td>Glide square by square with a hop</td><td>Pawns become learners' profile pictures (<code>useClassAvatars</code>, initials if none), 22 px, in each square's top-right slot, side by side when they share a square, so the words are never covered</td></tr>
+</table></section>
+
+<div id="out"></div>
+<script>
+const I = n => `<svg class="i s"><use href="#i-${n}"/></svg>`;
+const MARK = c => `<svg viewBox="0 0 48 48"><rect width="48" height="48" rx="12" fill="${c}"/><rect x="14" y="12" width="5.5" height="24" rx="2.75" fill="#fff"/><rect x="14" y="12" width="21" height="5.5" rx="2.75" fill="#fff"/><rect x="14" y="21.25" width="15" height="5.5" rx="2.75" fill="#fff"/><rect x="14" y="30.5" width="21" height="5.5" rx="2.75" fill="#fff"/></svg>`;
+const COVER = '<svg class="cover" viewBox="0 0 600 200" preserveAspectRatio="xMidYMid slice"><rect width="600" height="200" fill="#ecebe7"/><path d="M0 120 C100 90 200 150 300 120 S500 90 600 120 V200 H0z" fill="#dedbd5"/><path d="M0 150 C120 125 220 175 330 148 S520 125 600 150 V200 H0z" fill="#ecc6ad"/><path d="M0 175 C110 160 240 195 360 172 S530 160 600 178 V200 H0z" fill="#d98f63"/></svg>';
+const DIE = '<div class="die3"><i style="left:13px;top:13px"></i><i style="right:13px;top:13px"></i><i style="left:28px;top:28px"></i><i style="left:13px;bottom:13px"></i><i style="right:13px;bottom:13px"></i></div>';
+const G = [
+  { k: 'regular', n: 'A', t: 'Regular board game', title: 'Weekend talk', sq: 7, txt: 'a person you met' },
+  { k: 'circular', n: 'B', t: 'Circular board game', title: 'Round the weekend', sq: 7, txt: 'a person you met' },
+  { k: 'snakes', n: 'C', t: 'Snakes and ladders', title: 'Up and down the weekend', sq: 9, txt: 'a time you were late' },
+];
+document.getElementById('out').innerHTML = G.map(g => `
+<section class="frame"><div class="frame-head"><span class="n">${g.n} · ${g.t}</span><h2>${g.title}</h2><span class="grow"></span><span class="chip">Online</span><span class="chip">A4 colour</span><span class="chip">A4 black and white</span></div>
+<div class="trip">
+ <div class="on" data-shot="board-${g.k}-online"><div class="stage-l">
+   <div class="ca-turn">${FACE(0, 16)}<b>Leo Wong’s turn</b><span class="next">Mia rolls next</span></div>
+   <div class="ca-body">
+     <div class="ca-board-wrap">${drawBoard(g.k, 'online')}</div>
+     <aside class="ca-board-side">
+       <p class="ca-move-rule">${I('dice')}<span>Roll the die. Move forward the number you roll.</span></p>
+       <div class="ca-dice-row">${DIE}<span class="btn primary" style="flex:1;height:46px;font-size:15px">Roll</span></div>
+       <div class="ca-prompt"><small>SQUARE ${g.sq}</small><div>Tell us about ${g.txt}.</div></div>
+       <p class="ca-next">You roll next. Listen to Leo first, then roll the die.</p>
+       <div class="ca-players"><span class="ca-player now">${FACE(0, 11)}Leo <em>${g.sq}</em></span><span class="ca-player">${FACE(1, 11)}Mia <em>${g.sq}</em></span><span class="ca-player">${FACE(2, 11)}Aiko <em>${g.k === 'snakes' ? 15 : 12}</em></span><span class="ca-player">${FACE(3, 11)}Sam <em>Start</em></span></div>
+     </aside></div></div>
+   <p class="cap2">Online · learner’s screen · profile pictures as counters (row 7)</p></div>
+ ${['color', 'bw'].map(m => `<div class="pr" data-shot="board-${g.k}-${m}"><div class="sheet ${m === 'bw' ? 'mono' : ''}" style="--mm:2.75px">
+   <div class="band"><div class="band-l"><div class="namebox">Name</div><h4>${g.title}</h4></div><div class="band-r">${COVER}<div class="brand"><span class="logo">${MARK('#d98f63')}ELT Suite</span><span class="kick">B1 Evening · B1</span></div></div></div>
+   <div class="sbody" style="padding-top:calc(5*var(--mm));padding-bottom:0"><div class="ex" style="margin:0"><span class="no">1</span><div><div class="ins" style="margin:0">Play in groups of three or four. Use the past simple.</div></div></div></div>
+   <div class="rot-page"><div class="rot">${drawBoard(g.k, m)}<p class="rule"><b>Die</b> Roll the die. Move forward the number you roll.</p></div></div>
+   <div class="foot"><span>B1 Evening · ${g.title}</span><span class="pn">1</span></div>
+ </div><p class="cap2">A4 ${m === 'bw' ? 'black and white · header as in colour' : 'colour'}</p></div>`).join('')}
+</div>
+<div class="notes">
+<div><b>Squares</b>Number top left in the accent, words in Fraunces at the foot, a counter slot top right. Go back, Miss a turn and Roll again are filled in the deep accent with an icon and Karla words, like the inverse squares in published boards.</div>
+<div><b>Route</b>${g.k === 'regular' ? 'Round the edge from Start in the top left, with small arrows on every join. The centre panel carries the title, the question (boardCentre), the rule and a die.' : g.k === 'circular' ? 'One ring, clockwise from Start at the top, with an arrow outside the ring. Words turn so they read from outside the board; the lower half turns the other way so nothing is upside down.' : 'Bottom left to the top, row by row, as boardLayout already orders it. Ladders and snakes come from boardJumps, so the screen, the print and the server agree.'}</div>
+<div><b>Online</b>The ActivityStage layout stays: whose turn, the board, then the rule, the die (ivory with accent pips, never black), Roll, the square card and the players. Counters are profile pictures.</div>
+<div><b>Print</b>The board turns landscape to fill the page, with the rule underneath, as pa-rot-page does today. Black and white keeps the header exactly as in colour and draws the board as white fills with ink outlines.</div>
+</div></section>`).join('');
+</script>
+</body></html>

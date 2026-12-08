@@ -1,0 +1,170 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>A4 page fit and asset placeholders</title>
+<link rel="stylesheet" href="../assets/base.css"><link rel="stylesheet" href="../assets/ss.css">
+<style>
+.fit { display: grid; grid-template-columns: 330px 1fr 330px; height: 760px; background: #f4f3f0; border-radius: 0 0 14px 14px; overflow: hidden; font-family: var(--sans); color: var(--ink); }
+.fit .codecol { background: var(--ss-bg); color: var(--ss-text); padding: 10px 0; font: 12px/21px var(--mono); overflow: hidden; }
+.fit .codecol .ln { display: grid; grid-template-columns: 34px 1fr; white-space: pre; }
+.fit .codecol .ln b { color: #4f6272; font-weight: 400; text-align: right; padding-right: 10px; }
+.fit .codecol .ln.hot { background: rgba(224,114,106,.14); box-shadow: inset 2px 0 0 var(--ss-err); }
+.fit .pages { padding: 16px 18px; overflow: hidden; display: flex; flex-direction: column; gap: 12px; }
+.fit .ptools { display: flex; align-items: center; gap: 8px; }
+.fit .ptools .grow { flex: 1; }
+.fit .row3 { display: flex; gap: 18px; align-items: flex-start; }
+.pg { --mm: 1.16px; position: relative; flex: none; }
+.pg .lab { display: flex; align-items: center; gap: 6px; font: 800 10.5px var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+.pg .lab .ok { color: var(--right); } .pg .lab .bad { color: var(--wrong); }
+.pg .paper { width: calc(210 * var(--mm)); height: calc(297 * var(--mm)); background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.1), 0 10px 24px -14px rgba(0,0,0,.3); position: relative; overflow: visible; }
+.pg .margin { position: absolute; left: calc(12 * var(--mm)); right: calc(12 * var(--mm)); top: calc(12 * var(--mm)); bottom: calc(12 * var(--mm)); outline: 1px dashed rgba(63,104,168,.45); pointer-events: none; }
+.pg .blk { position: absolute; left: calc(12 * var(--mm)); right: calc(12 * var(--mm)); border-radius: 2px; }
+.pg .blk.t { background: repeating-linear-gradient(#d9d5ce 0 1.5px, transparent 1.5px 5px); }
+.pg .blk.h { background: #ecebe7; left: 0; right: 0; }
+.pg .blk.img { background: #e7e3dc; display: grid; place-items: center; color: #9a948c; outline: 1px solid #cfc9bf; }
+.pg .blk.sel { outline: 2px solid #3f68a8; outline-offset: 1px; }
+.pg .blk.over { outline: 2px solid var(--wrong); background: repeating-linear-gradient(-45deg, rgba(154,81,72,.16) 0 4px, transparent 4px 8px), #fff; }
+.pg .spill { position: absolute; left: 0; right: 0; top: 100%; background: repeating-linear-gradient(-45deg, rgba(154,81,72,.22) 0 5px, rgba(154,81,72,.06) 5px 10px); border: 1.5px dashed var(--wrong); border-top: 0; color: var(--wrong); font: 800 10px var(--sans); display: grid; place-items: center; }
+.pg .ph { background: repeating-linear-gradient(45deg, rgba(217,143,99,.12) 0 6px, rgba(217,143,99,.04) 6px 12px), #fff; outline: 1.5px dashed var(--accent); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: var(--accent-text); font: 700 9px var(--sans); text-align: center; }
+.fit .insp { background: #fff; border-left: 1px solid var(--hair); padding: 16px; overflow: hidden; display: flex; flex-direction: column; gap: 12px; }
+.fit .insp h4 { font: 600 17px var(--serif); }
+.warn { border-radius: 12px; box-shadow: var(--sh-1); padding: 11px 12px; font-size: 12.5px; display: grid; gap: 6px; }
+.warn.err { box-shadow: inset 3px 0 0 var(--wrong), var(--sh-1); }
+.warn.w { box-shadow: inset 3px 0 0 var(--warn), var(--sh-1); }
+.warn.ok { box-shadow: inset 3px 0 0 var(--right), var(--sh-1); }
+.warn .top { display: flex; gap: 6px; align-items: center; }
+.warn code { font: 700 10.5px var(--mono); background: var(--surface); padding: 1px 5px; border-radius: 4px; color: var(--ink); }
+.warn .fixes { display: flex; gap: 6px; flex-wrap: wrap; }
+.mmgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.mm { display: flex; align-items: center; height: 34px; border-radius: 9px; border: 1px solid var(--hair-strong); padding: 0 10px; font: 600 13px var(--sans); }
+.mm small { color: var(--soft); font-weight: 700; margin-right: 8px; width: 14px; }
+.mm em { margin-left: auto; font-style: normal; color: var(--soft); font-size: 11.5px; }
+.kv { display: grid; grid-template-columns: 110px 1fr; gap: 6px 10px; font-size: 12.5px; }
+.kv span:nth-child(odd) { color: var(--muted); }
+.illus { font: 800 10px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: #4f6077; background: #e8edf5; padding: 4px 8px; border-radius: 6px; }
+.ruler-x { position: absolute; left: 0; right: 0; top: -14px; height: 12px; background: repeating-linear-gradient(90deg, #b9b4ac 0 1px, transparent 1px calc(10 * var(--mm))); }
+.ruler-y { position: absolute; top: 0; bottom: 0; left: -14px; width: 12px; background: repeating-linear-gradient(#b9b4ac 0 1px, transparent 1px calc(10 * var(--mm))); }
+.dim { position: absolute; font: 800 9.5px var(--mono); color: #3f68a8; background: #fff; padding: 0 3px; border-radius: 3px; white-space: nowrap; }
+.mb { width: 100%; background: #fff; border-radius: 18px; box-shadow: var(--sh-2); overflow: hidden; }
+.mb .hd { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--hair); }
+.mb .hd b { font: 700 14px var(--sans); }
+.mb .bd { padding: 14px 16px; display: grid; gap: 10px; font-size: 13px; }
+.mb .ft { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--hair); background: var(--paper-soft); }
+.mb .ft .cost { margin-right: auto; font: 650 12px var(--sans); color: var(--muted); display: inline-flex; gap: 6px; align-items: center; }
+.states { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+.statecap { font: 800 10.5px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--soft); margin: 0 0 8px; }
+</style></head><body><script src="../assets/icons.js"></script>
+<header class="board-head"><div><div class="k">Board 06 · A4 SuiteScript layout (Wishes 008, architecture brief) and AI asset placeholders</div><h1>See how a worksheet fits A4 before you paste it</h1>
+<p>A third preview in the SuiteScript window, A4 fit, next to Live preview. It shows Learner A, Learner B and the teacher key on real A4 pages, names the component that doesn't fit and why, offers allowed corrections, and lets the author place every image in millimetres. Codex builds the renderer, measurement and validation; the numbers on this board are illustrative.</p></div><span class="stamp">Proposed design</span></header>
+
+<template id="pcode">SuiteScript v1
+@page(size: "A4", profile: "ws-a4-v1")
+@task(title: "Lost property", activity: "Information gap")
+@version(role: "A")
+Ask your partner about the two bags.
+@image(id: "learner-a-scene-01", src: "doc:q81bz",
+  x_mm: 12, y_mm: 64, width_mm: 90, height_mm: 55,
+  fit: "contain", visibility: "learner_a")
+@question(type: "Table", data: { "rows": 6 })
+@version(role: "B")
+@dialogue(id: "b-dialogue-2", lines: 14)
+@make(kind: "image", style: "Suite Ink", size: "4:3",
+  alt: "Two bags on a counter", variant: "B")
+@answers(teacherOnly: true) { … }</template>
+
+<section class="frame"><div class="frame-head"><span class="n">A · Fit check</span><h2>A/B worksheet: Learner B runs over by 9 mm</h2><span class="grow"></span><span class="illus">Illustrative validation data</span></div>
+<div class="ssw" data-shot="a4-fit-overview" style="grid-template-rows:40px 1fr 24px">
+  <div class="tabs"><span class="tab on" style="padding-left:14px"><span class="dot" style="background:#e7c27d"></span>Lost property · whole lesson</span><span class="tools"><span class="seg" style="background:#24303a;transform:scale(.86)"><span style="color:#9fb0bd">Live preview</span><span class="on">A4 fit</span><span style="color:#9fb0bd">Revisions</span></span><span class="sep"></span><span class="wbtn"><svg class="i s"><use href="#i-popout"/></svg></span><span class="wbtn x"><svg class="i s"><use href="#i-close"/></svg></span></span></div>
+  <div class="fit">
+    <div class="codecol" id="cc"></div>
+    <div class="pages">
+      <div class="ptools"><span class="seg"><span class="on">All pages</span><span>Learner A</span><span>Learner B</span><span>Key</span></span><span class="grow"></span><span class="chip"><svg class="i s"><use href="#i-ruler"/></svg>Rulers and margins</span><span class="chip">Profile ws-a4-v1 · Fraunces 10.2pt</span></div>
+      <div class="row3">
+        <div class="pg"><div class="lab"><span class="vsign a" style="display:inline-grid;place-items:center;width:18px;height:18px;border-radius:5px;background:#3f68a8;color:#fff;font:800 10px var(--sans)">A</span>Learner A · page 1 <span class="ok">· fits, 22 mm free</span></div><div class="paper"><div class="margin"></div>
+          <div class="blk h" style="top:0;height:calc(30*var(--mm))"></div>
+          <div class="blk t" style="top:calc(38*var(--mm));height:calc(14*var(--mm))"></div>
+          <div class="blk img sel" style="top:calc(64*var(--mm));height:calc(55*var(--mm));right:auto;width:calc(90*var(--mm))"><svg class="i"><use href="#i-image"/></svg></div>
+          <div class="blk t" style="top:calc(126*var(--mm));height:calc(96*var(--mm))"></div>
+          <div class="blk t" style="top:calc(228*var(--mm));height:calc(40*var(--mm))"></div></div></div>
+        <div class="pg"><div class="lab"><span style="display:inline-grid;place-items:center;width:18px;height:18px;border-radius:5px;background:#6c9a7a;color:#fff;font:800 10px var(--sans)">B</span>Learner B · page 1 <span class="bad">· 9 mm over</span></div><div class="paper"><div class="margin"></div>
+          <div class="blk h" style="top:0;height:calc(30*var(--mm))"></div>
+          <div class="blk t" style="top:calc(38*var(--mm));height:calc(14*var(--mm))"></div>
+          <div class="blk ph" style="top:calc(60*var(--mm));height:calc(62*var(--mm));right:auto;width:calc(84*var(--mm))"><svg class="i"><use href="#i-sparkle"/></svg>Picture to make<br>84 × 62 mm</div>
+          <div class="blk over" style="top:calc(130*var(--mm));height:calc(176*var(--mm))"></div>
+          <div class="spill" style="height:calc(9*var(--mm))">+9 mm</div></div></div>
+        <div class="pg"><div class="lab"><svg class="i s"><use href="#i-lock"/></svg>Teacher key · page 1 <span class="ok">· fits</span></div><div class="paper"><div class="margin"></div>
+          <div class="blk h" style="top:0;height:calc(24*var(--mm))"></div>
+          <div class="blk t" style="top:calc(32*var(--mm));height:calc(70*var(--mm))"></div>
+          <div class="blk t" style="top:calc(110*var(--mm));height:calc(40*var(--mm))"></div></div></div>
+      </div>
+      <div style="display:flex;gap:10px;align-items:center;margin-top:20px;font-size:12.5px;color:var(--muted)"><span class="chip wrong">1 to fix</span><span class="chip warn">1 to check</span><span class="chip right">6 fine</span><span>Measured by the print renderer · 4 s ago · Revision 4</span></div>
+    </div>
+    <div class="insp"><h4>What needs attention</h4>
+      <div class="warn err"><div class="top"><svg class="i s" style="color:var(--wrong)"><use href="#i-warn"/></svg><b>Learner B runs onto a second page</b></div><span>The dialogue <code>b-dialogue-2</code> is 176 mm tall; 167 mm is free under the picture. Uncontrolled Practice allows one A4 page per learner.</span><div class="fixes"><span class="btn sm">Shorten the dialogue by 3 lines</span><span class="btn sm">Picture to 70 × 50 mm</span><span class="btn sm ghost">Show line 11</span></div></div>
+      <div class="warn w"><div class="top"><svg class="i s" style="color:var(--warn)"><use href="#i-eye"/></svg><b>Small detail in the picture</b></div><span><code>learner-a-scene-01</code>: the bag labels print at 2.1 mm. Essential details need at least 3 mm to be read.</span><div class="fixes"><span class="btn sm">Widen to 104 mm</span><span class="btn sm ghost">Ignore</span></div></div>
+      <div class="warn ok"><div class="top"><svg class="i s" style="color:var(--right)"><use href="#i-check"/></svg><b>A and B are kept apart</b></div><span>No B-only detail appears on A's page. Answers stay in the key.</span></div>
+      <div class="muted" style="font-size:12px">Text is never made smaller than 10.2 pt and learning content is never removed to make it fit. When nothing allowed works, we say so and suggest a redesign.</div>
+      <span class="btn primary" style="margin-top:auto"><svg class="i s"><use href="#i-check"/></svg>Paste when it fits</span>
+    </div>
+  </div>
+  <div class="status"><span class="bad"><svg class="i s"><use href="#i-warn"/></svg>1 page over · 1 to check</span><span class="grow"></span><span>A4 · 210 × 297 mm · margins 12 mm</span><span class="ver">SuiteScript v1</span></div>
+</div>
+<div class="notes">
+<div><b>Where</b>A4 fit is a tab of the SuiteScript window's preview (Live preview, A4 fit, Revisions). The code stays on the left; a warning highlights its lines.</div>
+<div><b>Pages</b>Real A4 pages per learner version and the teacher key, with margins and optional rulers. Anything past the bottom is drawn as a hatched spill with its height.</div>
+<div><b>Warnings</b>Each names the component ID, what is wrong in millimetres, and only allowed corrections. Applying one edits the SuiteScript and re-measures.</div>
+<div><b>Syntax</b>@page, @image x_mm and the other placement keys shown are proposals from the architecture brief, not SuiteScript v1. They need parser support, validation and tests first; until then the same values live in the placement record.</div>
+<div><b>Contract</b>Needs from Codex: page geometry, a component geometry list (page, x, y, w, h, lines, overflow), warnings with IDs and severity, allowed corrections, and export status.</div>
+</div></section>
+
+<section class="frame"><div class="frame-head"><span class="n">B · Image placement</span><h2>Place every picture in millimetres, per learner version</h2><span class="grow"></span><span class="illus">Illustrative values</span></div>
+<div class="row" style="gap:40px;align-items:flex-start" data-shot="a4-image-placement">
+<div style="padding:18px 0 0 18px"><div class="pg" style="--mm:2.2px"><div class="paper"><div class="ruler-x"></div><div class="ruler-y"></div><div class="margin"></div>
+  <div class="blk h" style="top:0;height:calc(30*var(--mm))"></div>
+  <div class="blk t" style="top:calc(38*var(--mm));height:calc(14*var(--mm))"></div>
+  <div class="blk img sel" style="top:calc(64*var(--mm));height:calc(55*var(--mm));right:auto;width:calc(90*var(--mm))"><svg viewBox="0 0 90 55" style="width:100%;height:100%"><rect width="90" height="55" fill="#f3f0ea"/><rect x="14" y="20" width="24" height="20" rx="3" fill="none" stroke="#262420" stroke-width="1"/><path d="M20 20v-5h12v5" fill="none" stroke="#262420"/><rect x="50" y="16" width="26" height="24" rx="4" fill="none" stroke="#262420"/><path d="M57 16v-6h12v6" fill="none" stroke="#262420"/><path d="M0 40h90" stroke="#262420"/></svg></div>
+  <span class="dim" style="left:calc(12*var(--mm));top:calc(58*var(--mm))">x 12 · y 64</span>
+  <span class="dim" style="left:calc(40*var(--mm));top:calc(121*var(--mm))">90 mm</span>
+  <span class="dim" style="left:calc(104*var(--mm));top:calc(88*var(--mm))">55 mm</span>
+  <div class="blk t" style="top:calc(126*var(--mm));left:calc(108*var(--mm));top:calc(64*var(--mm));height:calc(55*var(--mm))"></div>
+  <div class="blk t" style="top:calc(130*var(--mm));height:calc(96*var(--mm))"></div></div></div></div>
+<div style="width:420px;display:grid;gap:14px">
+  <div style="display:flex;align-items:center;gap:8px"><b class="serif" style="font-size:19px;font-weight:600">learner-a-scene-01</b><span class="chip" style="background:#e6edf7;color:#3f68a8">Learner A only</span></div>
+  <div class="mmgrid"><div class="mm"><small>P</small>Page 1<em>of 1</em></div><div class="mm"><small>V</small>Learner A<em>▾</em></div><div class="mm"><small>X</small>12<em>mm</em></div><div class="mm"><small>Y</small>64<em>mm</em></div><div class="mm"><small>W</small>90<em>mm</em></div><div class="mm"><small>H</small>55<em>mm</em></div></div>
+  <div style="display:flex;gap:8px"><span class="seg"><span class="on">Contain</span><span>Cover</span><span>Crop</span></span><span class="chip">Aspect 18:11 · locked</span></div>
+  <div class="kv"><span>Anchor</span><span>task-1-instructions</span><span>Keep with</span><span>task-1-response</span><span>Clearance</span><span>3 mm below · 4 mm right</span><span>Resolution</span><span>412 dpi at this size · min 300</span><span>Text</span><span>Labels drawn by the page in Karla, not in the picture</span><span>Resize</span><span>Within 70–110 mm wide</span></div>
+  <div class="warn"><b style="font-size:12.5px">Essential details</b><span>Two bags that look different (shape, handle). The left bag has a luggage tag. Only Learner A sees the tag's number.</span><span class="muted">Decorative: the counter and the background.</span></div>
+  <div class="muted" style="font-size:12px">Drag on the page to move, drag corners to resize; values snap to 1 mm and stay inside the margins. The renderer's measured box replaces these numbers after each check.</div>
+</div></div></section>
+
+<section class="frame"><div class="frame-head"><span class="n">C · Readability and revisions</span><h2>Compare revision 3 with revision 4</h2><span class="grow"></span><span class="illus">Illustrative data</span></div>
+<div class="row" style="gap:28px;align-items:flex-start" data-shot="a4-revisions">
+<div class="pg"><div class="lab">Revision 3 · Learner B <span class="bad">· 9 mm over</span></div><div class="paper"><div class="margin"></div><div class="blk h" style="top:0;height:calc(30*var(--mm))"></div><div class="blk t" style="top:calc(38*var(--mm));height:calc(14*var(--mm))"></div><div class="blk ph" style="top:calc(60*var(--mm));height:calc(62*var(--mm));right:auto;width:calc(84*var(--mm))">84 × 62 mm</div><div class="blk over" style="top:calc(130*var(--mm));height:calc(176*var(--mm))"></div><div class="spill" style="height:calc(9*var(--mm))">+9 mm</div></div></div>
+<div class="pg"><div class="lab">Revision 4 · Learner B <span class="ok">· fits, 6 mm free</span></div><div class="paper"><div class="margin"></div><div class="blk h" style="top:0;height:calc(30*var(--mm))"></div><div class="blk t" style="top:calc(38*var(--mm));height:calc(14*var(--mm))"></div><div class="blk ph" style="top:calc(60*var(--mm));height:calc(50*var(--mm));right:auto;width:calc(70*var(--mm));outline-color:#3f68a8">70 × 50 mm</div><div class="blk t" style="top:calc(118*var(--mm));height:calc(167*var(--mm));outline:2px solid #6c9a7a"></div></div></div>
+<div style="width:420px;display:grid;gap:10px">
+  <b class="serif" style="font-size:19px;font-weight:600">What changed</b>
+  <div class="warn ok"><span><b>Picture</b> 84 × 62 → 70 × 50 mm, still 340 dpi.</span></div>
+  <div class="warn ok"><span><b>Dialogue</b> <code>b-dialogue-2</code> 14 → 12 lines. The two removed lines repeated line 5.</span></div>
+  <b class="serif" style="font-size:19px;font-weight:600;margin-top:8px">Readability</b>
+  <div class="kv"><span>Body text</span><span>10.2 pt Fraunces · fine</span><span>Smallest text</span><span>7.5 pt kicker · fine</span><span>Writing space</span><span>Lines 7.4 mm apart · fine</span><span>Picture detail</span><span>Labels 3.1 mm · fine</span><span>Line length</span><span>Up to 92 characters · fine</span></div>
+  <span class="btn primary" style="justify-self:start">Keep revision 4</span>
+</div></div></section>
+
+<section class="frame"><div class="frame-head"><span class="n">D · AI asset placeholders</span><h2>Pasting makes a placeholder; generating waits for the teacher</h2><span class="grow"></span><span class="chip">Extends MediaBrief.tsx</span></div>
+<div data-shot="a4-placeholders">
+<div class="states">
+<div><p class="statecap">1 · After pasting: a placeholder at its real size</p><div class="card" style="padding:16px"><div class="pg" style="--mm:1.5px"><div class="paper" style="height:calc(150*var(--mm))"><div class="blk h" style="top:0;height:calc(30*var(--mm))"></div><div class="blk t" style="top:calc(38*var(--mm));height:calc(12*var(--mm))"></div><div class="blk ph" style="top:calc(58*var(--mm));height:calc(62*var(--mm));right:auto;width:calc(84*var(--mm))"><svg class="i"><use href="#i-sparkle"/></svg>Picture to make<br><span style="font-weight:600">Learner B · 4:3 · Suite Ink</span><span style="margin-top:3px;padding:2px 7px;border-radius:99px;background:#fff;box-shadow:var(--sh-1)">Open the brief</span></div></div></div><p class="muted" style="font-size:12px;margin:10px 0 0">Nothing is generated and no credits are used on paste. Only teachers see the placeholder and its brief.</p></div></div>
+<div><p class="statecap">2 · Open: the brief, the cost, two choices</p><div class="mb"><div class="hd"><svg class="i"><use href="#i-image"/></svg><b>Picture to make</b><span class="chip" style="background:#e6edf7;color:#3f68a8;margin-left:6px">Learner B</span><span class="chip"><svg class="i s"><use href="#i-lock"/></svg>Teachers only</span><span style="flex:1"></span><svg class="i s"><use href="#i-close"/></svg></div>
+  <div class="bd"><div class="kv"><span>Style</span><span>Suite Ink</span><span>Size</span><span>4:3 · 84 × 62 mm on paper</span><span>Scene</span><span>Two bags on a counter: a round sports bag and a square briefcase.</span><span>Only B sees</span><span>The briefcase has a red tag.</span><span>Same on A and B</span><span>Bag shapes and the counter.</span><span>Alt text</span><span>Two bags on a counter</span></div><span class="btn sm ghost" style="justify-self:start"><svg class="i s"><use href="#i-edit"/></svg>Edit the brief</span></div>
+  <div class="ft"><span class="cost"><svg class="i s"><use href="#i-sparkle"/></svg>Uses 4 of your 60 credits today</span><span class="btn sm"><svg class="i s"><use href="#i-upload"/></svg>Upload instead</span><span class="btn sm primary">Generate</span></div></div></div>
+<div><p class="statecap">3 · Generating</p><div class="mb"><div class="hd"><svg class="i"><use href="#i-image"/></svg><b>Picture to make</b><span style="flex:1"></span></div><div class="bd"><div style="height:150px;border-radius:12px;background:linear-gradient(110deg,#f1eee8 30%,#faf8f4 50%,#f1eee8 70%);display:grid;place-items:center;color:var(--muted)">Making the picture…</div><div style="height:6px;border-radius:3px;background:var(--track)"><i style="display:block;width:55%;height:100%;border-radius:3px;background:var(--accent)"></i></div></div><div class="ft"><span class="cost">You can keep working. We'll put it in place when it's ready.</span></div></div></div>
+<div><p class="statecap">4 · Preview: check it, then use it</p><div class="mb"><div class="hd"><svg class="i"><use href="#i-image"/></svg><b>Picture to make</b><span class="chip right" style="margin-left:6px">Ready</span><span style="flex:1"></span></div><div class="bd"><svg viewBox="0 0 90 55" style="width:100%;height:160px;border-radius:10px;background:#fff;box-shadow:var(--sh-1)"><rect x="14" y="20" width="24" height="20" rx="8" fill="none" stroke="#262420" stroke-width=".9"/><path d="M20 20c0-6 12-6 12 0" fill="none" stroke="#262420" stroke-width=".9"/><rect x="50" y="16" width="26" height="24" rx="2" fill="none" stroke="#262420" stroke-width=".9"/><path d="M58 16v-5h10v5" fill="none" stroke="#262420" stroke-width=".9"/><rect x="70" y="24" width="6" height="8" fill="#c8352a"/><path d="M0 40h90" stroke="#262420" stroke-width=".9"/></svg><span class="muted" style="font-size:12px">Check it carefully. You can try again or upload your own instead.</span></div><div class="ft"><span class="btn sm ghost">Edit the brief</span><span class="btn sm ghost">Upload instead</span><span class="btn sm ghost">Try again</span><span style="flex:1"></span><span class="btn sm primary">Use this</span></div></div></div>
+<div><p class="statecap">5 · In place: replace any time</p><div class="card" style="padding:16px"><div class="pg" style="--mm:1.5px"><div class="paper" style="height:calc(150*var(--mm))"><div class="blk h" style="top:0;height:calc(30*var(--mm))"></div><div class="blk t" style="top:calc(38*var(--mm));height:calc(12*var(--mm))"></div><div class="blk img" style="top:calc(58*var(--mm));height:calc(62*var(--mm));right:auto;width:calc(84*var(--mm));background:#fff"><svg viewBox="0 0 90 55" style="width:100%;height:100%"><rect x="14" y="20" width="24" height="20" rx="8" fill="none" stroke="#262420" stroke-width=".9"/><rect x="50" y="16" width="26" height="24" rx="2" fill="none" stroke="#262420" stroke-width=".9"/><rect x="70" y="24" width="6" height="8" fill="#c8352a"/><path d="M0 40h90" stroke="#262420" stroke-width=".9"/></svg></div><span style="position:absolute;left:calc(70*var(--mm));top:calc(60*var(--mm));display:flex;gap:4px"><span class="btn sm" style="height:24px;padding:0 8px;font-size:11px">Replace</span><span class="btn sm" style="height:24px;padding:0 8px;font-size:11px">Brief</span></span></div></div><p class="muted" style="font-size:12px;margin:10px 0 0">The brief stays with the picture (teachers only), so it can be made again or replaced.</p></div></div>
+<div><p class="statecap">6 · Couldn't make it</p><div class="mb"><div class="hd"><svg class="i"><use href="#i-image"/></svg><b>Picture to make</b><span style="flex:1"></span></div><div class="bd"><div style="display:flex;gap:10px;align-items:flex-start;padding:12px;border-radius:12px;background:var(--wrong-tint);color:var(--wrong);font-size:13px"><svg class="i s"><use href="#i-warn"/></svg><span>We couldn't make this picture just now. No credits were used. Try again, or upload your own.</span></div></div><div class="ft"><span class="btn sm ghost">Edit the brief</span><span style="flex:1"></span><span class="btn sm">Upload instead</span><span class="btn sm primary">Try again</span></div></div></div>
+</div></div>
+<div class="notes">
+<div><b>What exists</b>@make, the placeholder chip, the brief form, the cost line, Generate, Upload instead, Try again and Use this are already in MediaBrief.tsx. This design adds the placeholder at its real size on the A4 page, the learner-version and teachers-only chips, the in-place Replace and Brief buttons, and a clear failure state.</div>
+<div><b>Preserved</b>The asset keeps its field, its learner version and its teacher-only brief. Generating starts only when the teacher chooses Generate. AI video stays out of scope.</div>
+</div></section>
+<script>
+const src = document.getElementById('pcode').content.textContent.trim().split('\n');
+document.getElementById('cc').innerHTML = src.map((l, i) => `<div class="ln ${i === 10 ? 'hot' : ''}"><b>${i + 1}</b><span>${l.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/("[^"]*")|(@[a-zA-Z]+)/g,(m,q,a)=>q?`<span class="tk-s">${q}</span>`:`<span class="tk-at">${a}</span>`)}</span></div>`).join('');
+</script>
+</body></html>
