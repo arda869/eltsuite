@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en-GB"><head><meta charset="utf-8"><title>12 App icons, the logo and breadcrumbs</title>
+<link rel="stylesheet" href="../assets/base.css">
+<script src="../assets/icons.js"></script><script src="../assets/appmarks.js"></script>
+<style>
+/* Spacing only from the scale: 2, 4, 8, 12, 16, 24, 32, 48, 64. */
+.duo { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; align-items: start; }
+.duo figure { margin: 0; }
+.duo img { width: 100%; display: block; border-radius: 12px; box-shadow: 0 0 0 1px #e2e0dc; background: #fff; }
+.duo figcaption { font: 700 12px var(--sans); color: var(--muted); margin-top: 8px; letter-spacing: .02em; }
+.duo figcaption b { color: var(--ink); }
+.marks { display: grid; grid-template-columns: 160px repeat(11, 1fr); gap: 12px 8px; align-items: center; }
+.marks .rl { font: 800 11px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.marks .rl small { display: block; font: 500 12px var(--sans); letter-spacing: 0; text-transform: none; margin-top: 4px; }
+.tile { width: 48px; height: 48px; border-radius: 28%; display: grid; place-items: center; color: #fff; justify-self: center;
+  background: linear-gradient(150deg, color-mix(in srgb, var(--app) 82%, #fff), color-mix(in srgb, var(--app) 88%, #000));
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.18), 0 2px 6px -2px color-mix(in srgb, var(--app) 60%, transparent); }
+.tile.sm { width: 28px; height: 28px; }
+.mk-name { font: 600 11px var(--sans); color: var(--muted); text-align: center; }
+.guide-x { position: relative; }
+.guide-x::before, .guide-x::after { content: ''; position: absolute; background: rgba(47,90,168,.55); }
+.guide-x::before { left: 50%; top: -4px; bottom: -4px; width: 1px; }
+.guide-x::after { top: 50%; left: -4px; right: -4px; height: 1px; }
+.rule { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+.ctx { background: #fff; border-radius: 16px; box-shadow: 0 0 0 1px #e6e4e0; overflow: hidden; }
+.ctx .bar { display: flex; align-items: center; gap: 12px; height: 56px; padding: 0 16px; border-bottom: 1px solid #ecebe8; position: relative; }
+.ctx .bar .nm { display: flex; flex-direction: column; line-height: 1.1; }
+.ctx .bar .nm small { font: 800 9px var(--sans); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.ctx .bar .nm b { font: 600 17px var(--serif); }
+.ctx .bar .crumb { font: 500 14px var(--sans); color: var(--muted); }
+.ctx .bar .crumb b { color: var(--ink); font-weight: 600; }
+.ctx .tip { position: absolute; left: 12px; top: 52px; z-index: 2; background: var(--ink); color: #fff; font: 600 12px var(--sans); padding: 4px 8px; border-radius: 8px; white-space: nowrap; }
+.ctx .tip::before { content: ''; position: absolute; left: 14px; top: -4px; border: 4px solid transparent; border-top: 0; border-bottom-color: var(--ink); }
+.ctx .body { padding: 32px 16px 16px; font-size: 13.5px; line-height: 1.5; color: #5a5650; }
+.ctx .body b { color: var(--ink); }
+.ctx .go { display: flex; align-items: center; gap: 4px; margin-top: 8px; font: 700 12px var(--sans); color: var(--accent-text); }
+.tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
+.tbl th { text-align: left; font: 800 11px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); padding: 8px 12px; border-bottom: 2px solid var(--hair-strong); }
+.tbl td { padding: 8px 12px; border-bottom: 1px solid var(--hair); vertical-align: top; }
+.tbl td:first-child { font-weight: 700; white-space: nowrap; }
+.st { display: inline-flex; height: 24px; align-items: center; padding: 0 8px; border-radius: 99px; font: 700 12px var(--sans); white-space: nowrap; }
+.st.ok { background: #e8f0e9; color: #3f5f46; } .st.fix { background: #e6eefb; color: #2f5aa8; } .st.prop { background: #f1f0ed; color: #5a5650; }
+.addr { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border-radius: 99px; background: #f1f0ed; font: 500 14px var(--sans); color: #4b4741; }
+.addr s { color: #b5442f; }
+.addr b { color: var(--ink); }
+.crumbrow { display: flex; flex-direction: column; gap: 12px; }
+</style></head><body>
+<div class="board">
+  <div class="board-head"><div>
+    <div class="board-kicker">Board 12 · App icons, the logo and breadcrumbs</div>
+    <h1 class="board-title">Lighter icons, centred tiles and one way home</h1>
+    <p class="board-lede">Four things you asked for, all built in the app in this pull request and shown here before and after: the symbols inside app logos were drawn too heavy; the icons in Make something sat above the middle of their tiles; the top-left logo behaved differently from page to page; and My Files lived at an address that said “archive”.</p>
+  </div><span class="tag-proposed">Built · real code</span></div>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">A · App logos</span><h2 class="sec-title">The same symbols, drawn with a lighter line</h2><span class="sec-note"><code>appLogoStroke()</code> in <code>AppGrid.tsx</code></span></div>
+    <div class="marks" id="marks"></div>
+    <div class="notes">
+      <div class="note"><h4>Why they looked bold</h4><p>Symbols were drawn at 2–2.3 units on a 24-unit grid: up to 1.9 px of white on a coloured tile. White on colour always reads heavier than ink on paper.</p></div>
+      <div class="note"><h4>Now</h4><p>About 1.1 px at every size: 1.55 units on tiles over 30 px, 1.7 up to 30 px, 2 only on tiny 22 px tiles, where a thinner line would break up. The launcher’s large symbols use 1.5.</p></div>
+      <div class="note"><h4>A little larger</h4><p>With lighter lines the symbol fills 54% of its tile instead of 50%, so it keeps the same presence and reads as quickly.</p></div>
+      <div class="note"><h4>Everywhere</h4><p>Top bar, app launcher, Home, the Guide and the sign-in orbit use the same weights, so an app looks the same wherever you meet it.</p></div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">B · Make something</span><h2 class="sec-title">Every icon in the middle of its tile</h2><span class="sec-note">Live app, Home, 1440 × 900 · blue lines mark the tile’s centre</span></div>
+    <div class="duo">
+      <figure><img src="../before/home-make.png" alt=""><figcaption><b>Before.</b> Each symbol sat 9.5 px above the centre of its tile.</figcaption></figure>
+      <figure><img src="../before/home-make-after.png" alt=""><figcaption><b>After.</b> Measured in the app: 0 px off centre, across and down, on every tile.</figcaption></figure>
+    </div>
+    <div class="notes n3">
+      <div class="note"><h4>The cause</h4><p>A rule meant for the tile’s label, <code>.hm-make-it &gt; span { display: flex; flex-direction: column }</code>, also caught the coloured icon tile, which is a span too. The column pushed the symbol to the top.</p></div>
+      <div class="note"><h4>The fix</h4><p>The rule now skips <code>.app-logo</code>, which centres its symbol itself. Nothing else on Home changes.</p></div>
+      <div class="note"><h4>Same in the launcher</h4><p>The app launcher already centred its tiles. It now has the lighter line too, so Home and the launcher match.</p></div>
+    </div>
+    <div class="duo" style="margin-top:24px"><figure><img src="../before/home-apps-after.png" alt=""><figcaption><b>After.</b> The app launcher with the lighter symbols.</figcaption></figure>
+      <div class="notes" style="grid-template-columns:1fr;margin-top:0">
+        <div class="note"><h4>Check by eye</h4><p>Compare Classes, Timetable and Rooms: same tile, lighter symbol, same colours. Nothing has moved in the launcher’s layout.</p></div>
+      </div></div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">C · The top-left logo</span><h2 class="sec-title">One rule: the logo is the app you’re in, and takes you to its start</h2><span class="sec-note">Hover shows where it goes</span></div>
+    <div class="rule" id="rule"></div>
+    <h3 class="label" style="margin:32px 0 12px">Every top-left logo in the app</h3>
+    <table class="tbl" id="logos"></table>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">D · Breadcrumbs</span><h2 class="sec-title">Breadcrumbs say where you are, in the words you use</h2><span class="sec-note"><code>main.tsx</code>, <code>routeApp.tsx</code> and 21 links</span></div>
+    <div class="duo">
+      <div class="crumbrow">
+        <span class="label">My Files’ address</span>
+        <span class="addr"><i data-i="globe" data-s="14"></i><span>eltsuite.com/<s>archive</s>?show=shared</span></span>
+        <span class="addr"><i data-i="globe" data-s="14"></i><span>eltsuite.com/<b>my-files</b>?show=shared</span></span>
+        <p style="margin:0;font-size:14px;color:#5a5650">My Files now lives at <code>/my-files</code>. The address, the back button’s history and anything that reads the address say “my files”, not “archive”. Old links, bookmarks and emails to <code>/archive</code> still open My Files, with their options. Checked in the app: <code>/archive?show=shared</code> opens <code>/my-files?show=shared</code>.</p>
+      </div>
+      <div class="crumbrow">
+        <span class="label">The breadcrumb rule</span>
+        <div class="ctx"><div class="bar"><span class="tile sm" style="--app:#c8764a" data-app="classes"></span><span class="crumb">Classes / B1 Evening / <b>Present perfect: experiences</b></span></div></div>
+        <div class="ctx"><div class="bar"><span class="tile sm" style="--app:#3667a6" data-app="files"></span><span class="crumb">My Files / <b>Untitled flashcards</b></span></div></div>
+        <ul style="margin:0;padding-left:16px;font-size:14px;line-height:1.6;color:#5a5650">
+          <li>The first crumb is always the app the logo names.</li>
+          <li>Then the places you went through, by their names: the class, the folder, the lesson.</li>
+          <li>The last crumb is where you are, in ink, and you can rename it there if you own it.</li>
+          <li>Never a technical word: no “archive”, “items”, “doc” or ids.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+</div>
+<script>
+const M = window.APP_MARKS;
+const apps = [{ k: 'home', name: 'Home', color: '#8b3d6b' }, ...window.APP_LIST].filter(a => M[a.k]).slice(0, 11);
+const glyph = (k, w, size) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${M[k]}</svg>`;
+const row = (label, sub, w, scale, guide) => `<div class="rl">${label}<small>${sub}</small></div>` + apps.map(a => `<span class="tile ${guide ? 'guide-x' : ''}" style="--app:${a.color}">${glyph(a.k, w, 48 * scale)}</span>`).join('');
+document.getElementById('marks').innerHTML =
+  `<div></div>${apps.map(a => `<div class="mk-name">${a.name}</div>`).join('')}` +
+  row('Before', '2 units · 50% of the tile', 2, .5) +
+  row('After', '1.55 units · 54% of the tile', 1.55, .54) +
+  row('After, centred', 'with the tile’s centre lines', 1.55, .54, true);
+for (const el of document.querySelectorAll('[data-app]')) el.innerHTML = glyph(el.dataset.app, 1.7, 15);
+const ctx = (k, colour, small, name, crumb, tip, body, go) => `<div class="ctx"><div class="bar"><span class="tile sm" style="--app:${colour}">${k ? glyph(k, 1.7, 15) : '<b style="font:800 13px var(--sans)">E</b>'}</span><span class="nm"><small>${small}</small><b>${name}</b></span>${crumb ? `<span class="crumb">${crumb}</span>` : ''}<span class="tip">${tip}</span></div><div class="body">${body}<div class="go">${go}</div></div></div>`;
+document.getElementById('rule').innerHTML = [
+  ctx('classes', '#c8764a', 'ELT Suite', 'Classes', '/ B1 Evening / <b>Lesson 4</b>', 'Classes', '<b>In any app.</b> The logo shows the app’s symbol and name. Click it to go to the start of that app, wherever you are inside it.', 'Goes to Classes'),
+  ctx('files', '#3667a6', 'ELT Suite', 'My Files', '/ <b>Untitled flashcards</b>', 'My Files', '<b>In a file.</b> A file opened from My Files shows the My Files logo (Designer files show Designer). Before, a file showed the plain ELT Suite mark and said nothing on hover.', 'Goes to My Files · fixed'),
+  ctx('', '#d98f63', 'ELT Suite', 'Home', '', 'Home', '<b>For learners.</b> Learners have one place: their home. Their logo is the ELT Suite mark and always goes there.', 'Goes to the learner’s home'),
+  ctx('recordings', '#a8473a', 'ELT Suite', 'Recording editor', '', 'Leave the Recording editor', '<b>In a full-screen editor.</b> Recording and Video editors open from a lesson, a file or their app. The logo leaves the editor and returns to where you opened it, and asks first if anything isn’t saved.', 'Back to where you came from'),
+  ctx('rooms', '#3b7f7a', 'ELT Suite', 'Record together', '', 'Not a link during a call', '<b>During a live call or live lesson.</b> The logo is not a link, so no one leaves a call by accident. Leave does that, and says so.', 'Use Leave'),
+  ctx('', '#d98f63', 'ELT Suite', 'Public site', '', 'ELT Suite home', '<b>On the public site.</b> The ELT Suite logo goes to the public home page, Workspace (board 14).', 'Goes to the public home'),
+].join('');
+const L = [
+  ['Every app’s top bar', 'App logo and name; goes to the app’s start; tooltip with the app’s name. Checked in the app on 19 pages: Home, Classes, a class, a lesson, My Files, Collab, Designer, PDF, Recordings, Resource Hub, Messages, Colleagues, Timetable, Rooms, Guide, Settings, Teacher’s Companion.', 'ok', 'Consistent'],
+  ['A file (flashcards, worksheet, reading journal…)', 'Was the plain ELT Suite mark with no tooltip, going to My Files. Now the My Files logo (Designer logo for design files) with a tooltip. <code>DocPage.tsx</code>.', 'fix', 'Fixed'],
+  ['Video editor', 'Goes back to where it was opened (or My Files), asking first if unsaved. Had no tooltip; now says “Leave the Video editor”. <code>VideoEditor.tsx</code>.', 'fix', 'Fixed'],
+  ['Recording editor', 'Goes back to where it was opened, asking first if unsaved. Tooltip names the place. Already follows the editor rule.', 'ok', 'Consistent'],
+  ['Learner pages (home, notebook, a lesson)', 'ELT Suite mark, goes to the learner’s home.', 'ok', 'Consistent'],
+  ['Record together, learner live lesson', 'Not a link during the call or lesson. Leave is a separate button.', 'ok', 'Consistent'],
+  ['Public site', 'ELT Suite wordmark, goes to the public home page.', 'ok', 'Consistent'],
+];
+document.getElementById('logos').innerHTML = '<tr><th>Where</th><th>What the logo does</th><th>Status</th></tr>' + L.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td><td><span class="st ${r[2]}">${r[3]}</span></td></tr>`).join('');
+</script>
+</body></html>
