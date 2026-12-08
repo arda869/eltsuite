@@ -14,7 +14,7 @@
 }
 
 /* ---------- Element shell (inside a task, like .pk) ---------- */
-.ca { margin: 16px 0 22px; font-family: var(--sans); color: var(--ink); }
+.ca { margin: 24px 0 32px; font-family: var(--sans); color: var(--ink); }
 .ca-head { display: flex; flex-direction: column; gap: 4px; margin-bottom: 14px; }
 .ca-head .eyebrow.accent { display: inline-flex; align-items: center; gap: 6px; }
 .ca-say { font: 400 18px/1.45 var(--serif); color: var(--ink); max-width: 60ch; }   /* the one-line learner instruction */
@@ -618,7 +618,7 @@ details.ca-validation > summary { cursor: pointer; font-weight: 600; }
 @media (max-width: 700px) { .ca-spot-pair { grid-template-columns: 1fr; } }
 .ca-faces { padding-left: 3px; }
 .ca-room { overflow: visible; }
-.ca-live-host .ca-paper { padding: 18px 20px; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+.ca-live-host .ca-paper { padding: 16px 24px 24px; display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
 .ca-live-host .ca-paper h3 { margin: 0; }
 .ca-live-host .ca-paper p { margin: 0; }
 .ca-showing { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 12px; background: var(--ink); color: var(--paper); font: 600 13.5px var(--sans); margin: 8px 0; }
