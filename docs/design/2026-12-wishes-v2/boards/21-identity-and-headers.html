@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en-GB"><head><meta charset="utf-8"><title>21 Top left, activity types and published headers</title>
+<link rel="stylesheet" href="../assets/base.css">
+<link rel="stylesheet" href="../assets/sheet.css">
+<link rel="stylesheet" href="../assets/r5.css">
+<script src="../assets/icons.js"></script>
+<script src="../assets/appmarks.js"></script>
+<script src="../assets/games.js"></script>
+<script src="../assets/header.js"></script>
+<script src="../assets/r5.js"></script>
+<style>
+/* Top-left */
+.tlrow { display: grid; grid-template-columns: 300px 1fr; gap: 24px; align-items: center; padding: 16px 0; border-bottom: 1px solid #ebe8e3; }
+.tlrow:last-child { border-bottom: 0; }
+.tlrow > b { font: 700 13px var(--sans); }
+.tlrow > b small { display: block; font-weight: 500; color: #8a857e; margin-top: 4px; font-size: 12.5px; line-height: 1.45; }
+.tlbox { background: #f7f7f6; border-radius: 12px; box-shadow: 0 0 0 1px #e6e4e0; overflow: hidden; }
+.tlbox .tb { border-bottom: 0; }
+.tlbox img { display: block; }
+.spec { display: grid; grid-template-columns: repeat(5, 1fr); gap: 16px; margin-top: 24px; }
+.spec div { background: #fff; border-radius: 12px; box-shadow: 0 0 0 1px #e6e4e0; padding: 12px 16px; font-size: 12.5px; color: #5a5650; line-height: 1.45; }
+.spec b { display: block; font: 600 15px var(--serif); color: var(--ink); margin-bottom: 4px; }
+.meas { position: relative; display: inline-block; }
+/* Activity type */
+.fh { background: #fff; border-radius: 16px; box-shadow: 0 0 0 1px #e6e4e0; overflow: hidden; }
+.fh .head { padding: 16px 16px 12px; background: linear-gradient(180deg, #fbf3ee, #fff); }
+.fh .trow { display: flex; align-items: center; gap: 8px; }
+.fh .trow .t { font: 600 20px/1.2 var(--serif); }
+.fh .ins { font: 600 15px var(--sans); color: #9a5a35; margin-top: 8px; }
+.aidg { width: 30px; height: 30px; border-radius: 8px; display: inline-grid; place-items: center; color: #a49f97; box-shadow: inset 0 0 0 1px #e2ded8; border: 0; flex: none; }
+.aidg svg { width: 16px; height: 16px; }
+.aidg.hov { color: #9a5a35; box-shadow: inset 0 0 0 1px #e0b89f; background: #fff; }
+.aidc { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px; border-radius: 6px; font: 800 10px var(--sans); letter-spacing: .1em; text-transform: uppercase; color: #fff; flex: none; }
+.aidc svg { width: 13px; height: 13px; }
+.fh .tbar { display: flex; gap: 12px; padding: 8px 16px; border-top: 1px solid #efece7; color: #5a5650; font: 700 13px var(--sans); }
+.cmpA { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 24px; align-items: start; }
+.cap3 { font: 700 11px var(--sans); letter-spacing: .1em; text-transform: uppercase; color: #8a857e; margin: 12px 0 0; }
+.pop { margin-top: 8px; width: 300px; border-radius: 12px; background: #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.06), 0 16px 32px -12px rgba(40,30,20,.35); padding: 8px; }
+.pop .s { height: 32px; border-radius: 8px; background: #f3f2ef; display: flex; align-items: center; gap: 8px; padding: 0 8px; font: 500 13px var(--sans); color: #8a857e; margin-bottom: 8px; }
+.pop .s svg { width: 14px; height: 14px; }
+.pop .o { display: flex; align-items: center; gap: 12px; height: 32px; padding: 0 8px; border-radius: 8px; font: 600 13px var(--sans); }
+.pop .o.on { background: #f6efe9; }
+.pop .o i.sw { width: 14px; height: 14px; border-radius: 4px; flex: none; }
+.pop hr { border: 0; height: 1px; background: #ebe8e3; margin: 8px 0; }
+/* Hub ideas */
+.blk { background: #fff; border-radius: 16px; box-shadow: 0 0 0 1px #e6e4e0; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.blk .bh { display: flex; align-items: center; gap: 12px; font: 800 11px var(--sans); letter-spacing: .14em; text-transform: uppercase; color: #77726b; }
+.blk .bh .sp { flex: 1; }
+.ideas { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px; border-radius: 6px; font: 600 12px var(--sans); letter-spacing: 0; text-transform: none; color: #77726b; }
+.ideas svg { width: 14px; height: 14px; }
+.ideas b { font-weight: 700; color: #74762f; }
+.ideas.hov { background: #f1f1e4; color: #4a4c1f; }
+.fsw { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.fsw span { border-radius: 10px; box-shadow: 0 0 0 1px #e8e3dc; padding: 12px; font: 500 14px/1.35 var(--serif); min-height: 56px; }
+.hubdr { display: grid; grid-template-columns: 1fr 440px; gap: 0; background: #f7f7f6; border-radius: 16px; overflow: hidden; box-shadow: 0 0 0 1px #e6e4e0, 0 24px 48px -24px rgba(40,30,20,.4); }
+.hubdr .left { padding: 24px; opacity: .55; }
+.hubdr .dr { background: #fff; border-left: 1px solid #e6e4e0; display: flex; flex-direction: column; }
+.hubdr .dr .hd { display: flex; align-items: center; gap: 12px; padding: 16px 16px 12px; }
+.hubdr .dr .hd h4 { margin: 0; font: 600 18px var(--serif); flex: 1; }
+.hubdr .dr .fl { display: flex; gap: 8px; padding: 0 16px 12px; border-bottom: 1px solid #efece7; }
+.hubdr .it { padding: 12px 16px; border-bottom: 1px solid #f3f1ee; display: flex; flex-direction: column; gap: 8px; }
+.hubdr .it.on { background: #fafaf3; }
+.hubdr .it .t { display: flex; align-items: center; gap: 8px; font: 600 15px var(--serif); }
+.hubdr .it .t .sp { flex: 1; }
+.hubdr .it .m { display: flex; gap: 8px; flex-wrap: wrap; }
+.hubdr .it .pv { font: 13px/1.45 var(--serif); color: #5a5650; }
+.hubdr .it .ac { display: flex; gap: 8px; }
+.btn.hubp { background: #74762f; border-color: #74762f; color: #fff; }
+/* Published headers */
+.ph-grid { display: grid; grid-template-columns: 210mm 1fr; gap: 32px; align-items: start; }
+.strip { --band: #ecebe7; width: 210mm; background: #fff; box-shadow: 0 10px 30px -16px rgba(40,30,20,.45); --side: 13mm; color: #262420; flex: none; padding-bottom: 6mm; }
+.strip.mono { --acc: #3b3833; }
+.strip .band .bl > div:last-child { padding-bottom: 4.6mm; }
+.strip .band .tt { padding-bottom: 0; }
+.pchip { position: absolute; right: var(--side); bottom: 3.2mm; display: flex; align-items: stretch; background: rgba(255,255,255,.94); border-radius: 1.6mm; overflow: hidden; }
+.pchip .lvl { display: grid; place-items: center; min-width: 10mm; padding: 0 2mm; font: 800 10.5pt Karla, sans-serif; color: #fff; }
+.pchip .nm { display: flex; flex-direction: column; justify-content: center; gap: .9mm; padding: 1.6mm 3mm 1.5mm 2.6mm; }
+.pchip .pk { font: 800 9.6pt/1 Karla, sans-serif; color: #262420; letter-spacing: -.005em; white-space: nowrap; }
+.pchip .by { display: flex; align-items: center; gap: 1.1mm; font: 500 6.8pt/1 Karla, sans-serif; color: #66615b; white-space: nowrap; }
+.pchip .by svg { width: 2.9mm; height: 2.9mm; }
+.pchip .by b { font: 800 7pt/1 Karla, sans-serif; color: #3d3a36; letter-spacing: .01em; }
+.pchip.right .lvl { order: 2; }
+.pchip.line .nm { flex-direction: column; }
+.strip .ex { padding-top: 5mm; }
+.vars { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.vars > div { display: flex; flex-direction: column; gap: 8px; }
+.vars .mini { position: relative; height: 22mm; background: #ecebe7; border-radius: 8px; overflow: hidden; --side: 4mm; }
+.vars .rec { align-self: flex-start; font: 800 10px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: #fff; background: var(--ink); border-radius: 6px; padding: 4px 8px; }
+.vars b { font: 600 16px var(--serif); }
+.vars p { margin: 0; font-size: 12.5px; line-height: 1.5; color: #5a5650; }
+.lv6 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+.lv6 .mini2 { position: relative; height: 26mm; background: #ecebe7; border-radius: 8px; overflow: hidden; --side: 3mm; }
+.lv6 .mini2 svg.art { position: absolute; right: 0; top: 0; height: 100%; width: 70%; }
+.lv6 .mini2 svg.art + i { position: absolute; inset: 0; background: linear-gradient(90deg, #ecebe7 30%, rgba(236,235,231,0) 55%); }
+.pack-name { font: 600 22px var(--serif); margin: 0 0 8px; }
+.side-notes { display: flex; flex-direction: column; gap: 16px; }
+.online { border-radius: 12px; overflow: hidden; box-shadow: 0 0 0 1px #e6e4e0; background: #fff; }
+.online .ob { position: relative; height: 104px; background: #ecebe7; }
+.online .ob svg.art { position: absolute; right: 0; top: 0; height: 100%; width: 62%; }
+.online .ob i.f { position: absolute; inset: 0; background: linear-gradient(90deg, #ecebe7 34%, rgba(236,235,231,0) 62%); }
+.online .ob .t { position: absolute; left: 24px; bottom: 20px; font: 800 22px Karla, sans-serif; }
+.online .ob .pchip { right: 16px; bottom: 16px; font-size: 13px; }
+</style></head><body>
+<div class="board">
+  <div class="board-head"><div>
+    <div class="board-kicker">Board 21 · Small things, done well</div>
+    <h1 class="board-title">The top left, a slimmer activity type, ideas from the Hub, and the published headers</h1>
+    <p class="board-lede">Four requests from chat. The top-left cluster gets one clear order of size and weight. “Add an activity type” moves into the title line. Communicative activities get a quiet “Ideas from the Resource Hub” button. Uncontrolled Practice and Outside the gap get headers with no class name: the pack, “by ELT Suite”, and the level.</p>
+  </div><span class="tag-proposed">Proposed</span></div>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">A · The top left</span><h2 class="sec-title">One order: the file or app first, ELT Suite quietly above</h2><span class="sec-note">Not a redesign: sizes, gaps and weight only. Drawn at real size</span></div>
+    <div class="tlrow"><b>Before · an app<small>Logo, “ELT SUITE / Classes” and the breadcrumbs are near the same weight; the path runs into “Video room on its way”.</small></b><div class="tlbox"><img src="../before/topleft-lesson.png" width="560" alt="The top left of a Classes lesson today"></div></div>
+    <div class="tlrow"><b>After · an app<small>Tile 32 px, then 12 px, the kicker 9 px caps over the app name in Fraunces 19 px. A hairline, then the path in 14 px with the last step in bold.</small></b><div class="tlbox"><div data-tb='{"app":"classes","crumbs":["Demo class","Present perfect: experiences"],"right":""}'></div></div></div>
+    <div class="tlrow"><b>Before · a file<small>Two icons side by side (My Files, then the file type), the name, and “Only you” under it.</small></b><div class="tlbox"><img src="../before/topleft-file.png" width="360" alt="The top left of a flashcard file today"></div></div>
+    <div class="tlrow"><b>After · a file<small>The file’s name is the largest thing (Fraunces 18 px), with a type pill. The app and folder move into the kicker. One tile, not two.</small></b><div class="tlbox"><div data-tb='{"app":"files","file":"Travel words","type":"Flashcards","path":"Unit 5","right":""}'></div></div></div>
+    <div class="spec">
+      <div><b>One tile</b>The app’s colour and symbol, 32 px, radius 9. In a file it’s the app that owns the file (My Files, Design). Hover: “Go to My Files”.</div>
+      <div><b>Kicker</b>Karla 800, 9 px, 0.16 em, #8a857e. “ELT Suite”, or the app and folder in a file. Never bigger than what it sits over.</div>
+      <div><b>The name</b>Fraunces 600: 19 px for an app, 18 px for a file, ellipsis after 40 characters with the full name on hover.</div>
+      <div><b>Gaps</b>12 px tile to text, 4 px kicker to name, 4 px either side of the hairline, 8 px between path steps.</div>
+      <div><b>What it isn’t</b>No new controls. “Video room on its way” and save status move to the right group (board 09).</div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">B · Activity type</span><h2 class="sec-title">“Add an activity type” moves into the title line</h2><span class="sec-note">Saves a 44 px row above every task</span></div>
+    <div class="ba" style="grid-template-columns:1fr"><div><span class="lbl">Before</span><img class="before-img" src="../before/activity-type-row.png" alt="The Add an activity type pill on its own row above the task title" style="width:894px"></div></div>
+    <div class="cmpA" style="margin-top:24px">
+      <div><div class="fh"><div class="head"><div class="trow"><span class="aidg"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l8-8 8 8-8 8z"/><path d="M12 9v6M9 12h6"/></svg></span><span class="t">Talk about it</span></div><div class="ins">Work in pairs. Ask and answer.</div></div><div class="tbar">B&nbsp; I&nbsp; U&nbsp; …</div></div><p class="cap3">At rest: a 30 px outlined icon before the title</p></div>
+      <div><div class="fh"><div class="head"><div class="trow"><span class="aidg hov"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l8-8 8 8-8 8z"/><path d="M12 9v6M9 12h6"/></svg></span><span class="t">Talk about it</span></div><div class="ins">Work in pairs. Ask and answer.</div></div><div class="tbar">B&nbsp; I&nbsp; U&nbsp; …</div></div>
+        <div class="pop"><div class="s"><i data-i="search"></i>Find or make a type</div><div class="o on"><i class="sw" style="background:#c8764a"></i>Warm-up</div><div class="o"><i class="sw" style="background:#529c9b"></i>Speaking</div><div class="o"><i class="sw" style="background:#738dc0"></i>Grammar</div><div class="o"><i class="sw" style="background:#a07bac"></i>Vocabulary</div><hr><div class="o"><i data-i="plus" style="width:14px;height:14px"></i>Make a new type…</div></div>
+        <p class="cap3">Hover says “Add an activity type”; click opens today’s picker</p></div>
+      <div><div class="fh"><div class="head"><div class="trow"><span class="aidc" style="background:#c8764a"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M17 3l4 4-4 4M3 11V9a2 2 0 0 1 2-2h16M7 21l-4-4 4-4M21 13v2a2 2 0 0 1-2 2H3"/></svg>Warm-up</span><span class="t">Talk about it</span></div><div class="ins">Work in pairs. Ask and answer.</div></div><div class="tbar">B&nbsp; I&nbsp; U&nbsp; …</div></div><p class="cap3">Set: the type sits in the same line, before the title</p></div>
+    </div>
+    <div class="notes">
+      <div class="note"><h4>Same control, new place</h4><p>The button and the type chip (<code>aid-add</code>, <code>IdentityMark</code>) move from <code>.aid-row</code> into the title row, in Classes, standalone lessons and the Hub editor.</p></div>
+      <div class="note"><h4>Paper and learners</h4><p>Unchanged. Learners see the type above the heading as today; only the editor changes.</p></div>
+      <div class="note"><h4>Narrow screens</h4><p>The icon stays 30 px; a long type name shortens with an ellipsis so the title keeps at least 60% of the line.</p></div>
+      <div class="note"><h4>Keyboard</h4><p>Tab from the title to the icon; Enter opens the picker. The icon has the label “Add an activity type”.</p></div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">C · Communicative activities</span><h2 class="sec-title">A quiet button: ideas from the Resource Hub, for this kind of activity</h2></div>
+    <div class="blk" style="margin-bottom:24px">
+      <div class="bh"><span>Find someone who</span><span class="sp"></span><span class="ideas hov"><i data-i="book"></i>Ideas from the Resource Hub <b>18</b></span><span>Remove</span></div>
+      <div class="fsw"><span>… has been to another country this year.</span><span>… can cook a meal for six people.</span><span style="color:#a49f97">Write a prompt…</span></div>
+    </div>
+    <div class="hubdr">
+      <div class="left"><div class="blk"><div class="bh"><span>Find someone who</span><span class="sp"></span><span class="ideas"><i data-i="book"></i>Ideas from the Resource Hub <b>18</b></span></div><div class="fsw"><span>… has been to another country this year.</span><span>… can cook a meal for six people.</span><span></span></div></div></div>
+      <div class="dr">
+        <div class="hd"><h4>Find someone who · from the Hub</h4><span class="tb-ic"><i data-i="close"></i></span></div>
+        <div class="fl"><span class="chip on">B1</span><span class="chip">Any time</span><span class="chip">Topic<i data-i="chevd" style="width:12px;height:12px"></i></span></div>
+        <div class="it on"><div class="t">Holiday experiences<span class="sp"></span><span class="tag">B1</span><span class="tag">15 min</span></div><div class="pv">… has slept in a tent. … has lost a suitcase. … has missed a flight. +9 more</div><div class="ac"><span class="btn small hubp">Use this</span><span class="btn small"><i data-i="sparkle"></i>Adapt for my class</span><span class="btn small">Preview</span></div></div>
+        <div class="it"><div class="t">First week at a new school<span class="sp"></span><span class="tag">A2</span><span class="tag">10 min</span></div><div class="pv">… walks to school. … has a brother or sister here. +10 more</div></div>
+        <div class="it"><div class="t">Present perfect: ever and never<span class="sp"></span><span class="tag">B1</span><span class="tag">15 min</span></div><div class="pv">… has ever met someone famous. … has never eaten sushi. +10 more</div></div>
+        <div class="it"><div class="t">Food and habits<span class="sp"></span><span class="tag">A2</span><span class="tag">10 min</span></div><div class="pv">… drinks coffee every day. … can’t cook. +8 more</div></div>
+      </div>
+    </div>
+    <div class="notes">
+      <div class="note"><h4>Unintrusive</h4><p>A 24 px text button in the activity’s own header, grey until hovered, with the number of Hub activities of this kind. It’s hidden when there are none.</p></div>
+      <div class="note"><h4>Only this kind</h4><p>The drawer lists Hub activities that use the same element (Find someone who, survey, cue cards, role cards…), filtered to the class’s level first.</p></div>
+      <div class="note"><h4>Use, then edit</h4><p>“Use this” fills this activity with the Hub prompts, keeping the teacher’s own prompts after them. Everything stays editable. Undo puts it back.</p></div>
+      <div class="note"><h4>Or adapt</h4><p>“Adapt for my class” is the board 16 flow, limited to this one activity: the class, then what to change. About 1 credit.</p></div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">D · Published packs</span><h2 class="sec-title">No class name: the pack, “by ELT Suite”, and the level</h2><span class="sec-note">A4, 30 mm band, the house style of worksheetHtml.ts</span></div>
+    <div class="vars" style="margin-bottom:32px">
+      <div><span class="rec">Proposed</span><div class="mini" id="v1"></div><b>A · Level tab on the left</b><p>The level is the first thing on the chip, in its colour. The pack name is the biggest text; “by ELT Suite” sits under it with the small mark.</p></div>
+      <div><span class="rec" style="background:#8a857e">Alternative</span><div class="mini" id="v2"></div><b>B · Level tab on the right</b><p>Reads name first, level last, at the page’s right edge, like a coursebook’s level flag.</p></div>
+      <div><span class="rec" style="background:#8a857e">Alternative</span><div class="mini" id="v3"></div><b>C · Level in words</b><p>No tab: “Uncontrolled Practice · B1” in one line. Quietest, but the level colour shows only in the artwork.</p></div>
+    </div>
+    <h3 class="pack-name">Uncontrolled Practice</h3>
+    <div class="ph-grid" style="margin-bottom:32px">
+      <div style="display:flex;flex-direction:column;gap:24px"><div class="strip" id="up-c"></div><div class="strip mono" id="up-bw"></div></div>
+      <div class="side-notes">
+        <div class="online"><div class="ob" id="up-on"></div><div style="padding:12px 16px" class="muted small">Online: the same band at the top of the lesson, chip at the right</div></div>
+        <div class="panel"><span class="kick">What changed from board 03</span><p class="muted small" style="margin:8px 0 0">The class line (“Evening group · B1”) is gone: these pages are published, not made for a class. “Uncontrolled Practice” is now the largest text on the chip, not a kicker. “by ELT Suite” has its own line, with the mark at the same height as the words. The level stays in its coloured tab, and in text.</p></div>
+        <div class="lv6" id="lv6"></div>
+      </div>
+    </div>
+    <h3 class="pack-name">Outside the gap</h3>
+    <div class="ph-grid">
+      <div style="display:flex;flex-direction:column;gap:24px"><div class="strip" id="og-c"></div><div class="strip mono" id="og-bw"></div></div>
+      <div class="side-notes">
+        <div class="online"><div class="ob" id="og-on"></div><div style="padding:12px 16px" class="muted small">Online band, B2 Cornflower</div></div>
+        <div class="panel"><span class="kick">The artwork: “Leap”</span><p class="muted small" style="margin:8px 0 0">A grey line with a gap in it. The coloured line runs along, dips into the gap, then jumps out of it and up into a speech bubble: the language leaves the exercise and goes into real talk. Same greys, one colour, kept to the upper band so the chip never covers it, like Tangle.</p></div>
+        <div class="lv6" id="lv6b"></div>
+      </div>
+    </div>
+  </section>
+</div>
+<script>
+// Outside the gap: "Leap". Upper band only (x 140–600, y 0–96), same greys as Tangle.
+ART.leap = c => `<rect width="600" height="200" fill="${G1}"/>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M120 66 H326" stroke="${G3}" stroke-width="9"/><path d="M402 66 H600" stroke="${G3}" stroke-width="9"/>
+    <path d="M120 84 H600" stroke="${G2}" stroke-width="5"/>
+    <path d="M120 44 H300 C 326 44, 336 82, 364 82 C 392 82, 384 24, 428 18 C 452 15, 470 30, 486 30" stroke="${c}" stroke-width="6.5"/>
+  </g>
+  <g fill="${G4}"><circle cx="344" cy="66" r="2.6"/><circle cx="364" cy="66" r="2.6"/><circle cx="384" cy="66" r="2.6"/></g>
+  <path d="M500 8 h66 a12 12 0 0 1 12 12 v18 a12 12 0 0 1 -12 12 h-44 l-12 10 v-10 h-10 a12 12 0 0 1 -12 -12 v-18 a12 12 0 0 1 12 -12 z" fill="#fff" stroke="${c}" stroke-width="4.5" stroke-linejoin="round"/>
+  <g fill="${c}"><circle cx="518" cy="29" r="3.6"/><circle cx="533" cy="29" r="3.6"/><circle cx="548" cy="29" r="3.6"/></g>`;
+const LV = { A1: '#D77869', A2: '#D6A04B', 'A2/B1': '#83A47D', B1: '#529C9B', B2: '#738DC0', C1: '#A07BAC' };
+const chip = (pack, level, col, kind = '') => kind === 'line'
+  ? `<div class="pchip line"><span class="nm"><span class="pk">${pack} <span style="color:${col}">· ${level}</span></span><span class="by">by ${MARK('#d98f63')}<b>ELT Suite</b></span></span></div>`
+  : `<div class="pchip ${kind}"><span class="lvl" style="background:${col}">${level}</span><span class="nm"><span class="pk">${pack}</span><span class="by">by ${MARK(col === '#3b3833' ? '#3b3833' : '#d98f63')}<b>ELT Suite</b></span></span></div>`;
+const pband = (art, pack, level, mono, title) => {
+  const col = mono ? '#3b3833' : LV[level], ac = mono ? '#6e6a64' : LV[level];
+  return `<header class="band" style="position:relative"><div class="bl"><div class="nb">Name</div><div><div class="tt">${title}</div></div></div><div class="br"><div class="cov"><svg viewBox="0 0 600 200" preserveAspectRatio="xMidYMid slice">${ART[art](ac)}</svg></div></div>${chip(pack, level, col)}</header>`;
+};
+const body = (acc, sec, n, h, a, b) => `<div style="padding:5mm var(--side) 0;display:flex;align-items:center;gap:3mm;font:800 7.6pt Karla,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:${acc}">${sec}<span style="flex:1;height:.3mm;background:linear-gradient(90deg,${acc},transparent)"></span></div>
+  <div class="ex"><span class="n" style="color:${acc}">${n}</span><span class="h">${h}</span></div>
+  <div style="padding:3mm var(--side) 0 calc(var(--side) + 7mm);display:grid;grid-template-columns:1fr 1fr;gap:3mm"><div style="border:.3mm solid #d6d3cd;border-radius:2mm;padding:2mm 3mm"><div style="font:800 6.6pt Karla,sans-serif;letter-spacing:.12em;color:${acc}">ASK</div><div style="font:400 10.2pt/1.5 Fraunces,serif">${a}</div></div><div style="border:.3mm solid #d6d3cd;border-radius:2mm;padding:2mm 3mm"><div style="font:800 6.6pt Karla,sans-serif;letter-spacing:.12em;color:${acc}">ANSWER</div><div style="font:400 10.2pt/1.5 Fraunces,serif">${b}</div></div></div>`;
+const put = (id, art, pack, level, mono, title, sec, h, a, b) => { document.getElementById(id).innerHTML = pband(art, pack, level, mono, title) + body(mono ? '#3b3833' : LV[level], sec, '1', h, a, b); };
+put('up-c', 'tangle', 'Uncontrolled Practice', 'B1', false, 'Plans for the weekend', 'Speaking', 'Find a weekend partner. Ask three classmates about their plans.', 'What are you doing on Saturday?', 'I’m going to … / I’m meeting …');
+put('up-bw', 'tangle', 'Uncontrolled Practice', 'B1', true, 'Plans for the weekend', 'Speaking', 'Find a weekend partner. Ask three classmates about their plans.', 'What are you doing on Saturday?', 'I’m going to … / I’m meeting …');
+put('og-c', 'leap', 'Outside the gap', 'B2', false, 'Out of office', 'Speaking', 'You’re back from a work trip. Tell your partner what went wrong.', 'How was the trip?', 'It was a nightmare. First, …');
+put('og-bw', 'leap', 'Outside the gap', 'B2', true, 'Out of office', 'Speaking', 'You’re back from a work trip. Tell your partner what went wrong.', 'How was the trip?', 'It was a nightmare. First, …');
+const onl = (id, art, pack, level, title) => { document.getElementById(id).innerHTML = `<svg class="art" viewBox="0 0 600 200" preserveAspectRatio="xMidYMid slice">${ART[art](LV[level])}</svg><i class="f"></i><span class="t">${title}</span>${chip(pack, level, LV[level])}`; };
+onl('up-on', 'tangle', 'Uncontrolled Practice', 'B1', 'Plans for the weekend');
+onl('og-on', 'leap', 'Outside the gap', 'B2', 'Out of office');
+const mini = (art, pack, level, kind) => `<svg class="art" viewBox="0 0 600 200" preserveAspectRatio="xMidYMid slice" style="position:absolute;right:0;top:0;height:100%;width:70%">${ART[art](LV[level])}</svg><i style="position:absolute;inset:0;background:linear-gradient(90deg,#ecebe7 30%,rgba(236,235,231,0) 55%)"></i>${chip(pack, level, LV[level], kind)}`;
+document.getElementById('v1').innerHTML = mini('tangle', 'Uncontrolled Practice', 'B1', '');
+document.getElementById('v2').innerHTML = mini('tangle', 'Uncontrolled Practice', 'B1', 'right');
+document.getElementById('v3').innerHTML = mini('tangle', 'Uncontrolled Practice', 'B1', 'line');
+const six = (art, pack) => Object.keys(LV).map(l => `<div class="mini2"><svg class="art" viewBox="0 0 600 200" preserveAspectRatio="xMidYMid slice">${ART[art](LV[l])}</svg><i></i>${chip(pack, l, LV[l])}</div>`).join('');
+document.getElementById('lv6').innerHTML = six('tangle', 'Uncontrolled Practice');
+document.getElementById('lv6b').innerHTML = six('leap', 'Outside the gap');
+</script>
+</body></html>
