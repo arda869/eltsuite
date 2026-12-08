@@ -37,25 +37,28 @@
     <div class="appbar"><span class="app-id">${MARK(c.col)}<span><small>ELT SUITE</small><b style="color:${c.col === '#6f6a2e' ? '#5c5a27' : '#975f40'}">${c.app}</b></span></span>
       <span class="crumb">${c.crumb.map(x => `<span>${x}</span><span class="sl">/</span>`).join('')}<b>Talk about last weekend</b></span>
       <span class="save ${save}"><i></i>${saveTxt}</span><span class="grow"></span>
-      ${c.main}<span class="btn sm">${I('sparkle')}AI tools ${I('chevd')}</span><span class="btn sm">${I('at')}SuiteScript ${I('chevd')}</span>
-      <span class="seg-mini big"><span class="${view === 'digital' ? 'on' : ''}">Digital</span><span class="${view === 'paper' ? 'on' : ''}">Paper</span><span class="${view === 'learner' ? 'on' : ''}">Learner preview</span></span>${c.extra}
-      ${c.primary}<span class="btn icon sm">${I('dots')}</span></div>
+      ${c.main}<span class="btn sm">${I('sparkle')}AI tools ${I('chevd')}</span><span class="btn sm">${I('at')}SuiteScript ${I('chevd')}</span><span class="btn icon sm">${I('dots')}</span>
+      <span class="seg-mini big" title="Digital, Paper, Learner preview"><span class="${view === 'digital' ? 'on' : ''}">${I('preview')}</span><span class="${view === 'paper' ? 'on' : ''}">${I('pdf')}</span><span class="${view === 'learner' ? 'on' : ''}">${I('person')}</span></span>${c.extra}
+      <span class="btn sm">${I('edit')}Editing ${I('chevd')}</span>${c.primary}<span class="btn icon sm ghost">${I('search')}</span><span class="av a2" style="width:28px;height:28px">A</span></div>
     <div class="body">
       <div class="rail"><h3 class="serif">Talk about last weekend</h3>
         <div class="ti lock">${I('lock')}Teacher notes</div>
-        <div class="ti"><span class="no">1</span>Warm-up</div>
+        <div class="sec-h">WARM-UP</div>
+        <div class="ti"><span class="no">1</span>Talk about it</div>
+        <div class="sec-h">GRAMMAR</div>
         <div class="ti parent"><span class="no">2</span>Past simple questions</div>
         <div class="ti sub ${ver === 'A' ? 'on' : ''}"><span class="vsign a">A</span>Learner A</div>
         <div class="ti sub ${ver === 'B' ? 'on' : ''}"><span class="vsign b">B</span>Learner B</div>
+        <div class="sec-h">SPEAKING</div>
         <div class="ti"><span class="no">3</span>Find someone who</div>
         <div class="ti"><span class="no">4</span>Report back</div>
         <div class="ti lock">${I('lock')}Answer key</div>
         <div class="ti add">${I('plus')}Add a task</div></div>
       ${view === 'paper' ? `<div class="work">${paper}<div class="handle" title="Drag to change the paper and task sizes"><i></i></div>${taskCard}</div>` : `<div class="work single">${taskCard}</div>`}
-      <div class="insp"><div class="insp-tabs"><span class="on">Task</span><span>Versions</span><span>On paper</span><span>Readiness${m.dataset.ctx === 'hub' ? ' <em class="badge-n">2</em>' : ''}</span></div>
+      <div class="insp"><div class="insp-tabs"><span class="on">Task</span><span>Layout</span><span>On paper</span><span>Readiness${m.dataset.ctx === 'hub' ? ' <em class="badge-n">2</em>' : ''}</span></div>
         <div class="insp-b">
-          <div class="grp"><b>Who sees this</b><span class="seg" style="display:flex"><span class="on" style="flex:1;text-align:center">Learners</span><span style="flex:1;text-align:center">Teachers only</span></span></div>
-          <div class="grp"><b>Learner versions</b><div style="display:grid;gap:6px;font-size:13px"><span><span class="vsign a">A</span>&nbsp; Where, who, what</span><span><span class="vsign b">B</span>&nbsp; What, where, when</span></div><span class="lnk">${I('plus')}Add a version</span></div>
+          <div class="grp"><b>Who sees this</b><span class="seg" style="display:flex"><span class="on" style="flex:1;text-align:center">Everyone</span><span style="flex:1;text-align:center">Groups</span><span style="flex:1;text-align:center">Learners</span></span></div>
+          <div class="grp"><b>Versions</b><div style="display:grid;gap:6px;font-size:13px"><span><span class="vsign a">A</span>&nbsp; Where, who, what</span><span><span class="vsign b">B</span>&nbsp; What, where, when</span></div><span style="display:flex;gap:6px;margin-top:9px"><span class="btn sm" style="height:28px">Make level versions</span></span></div>
           <div class="grp"><b>Timing</b><div class="field" style="color:var(--ink);height:36px">${I('timer')}8 minutes</div></div>
           <div class="grp"><b>${c.last}</b><div class="muted" style="font-size:12.5px">${c.lastTxt}</div></div>
         </div></div>
