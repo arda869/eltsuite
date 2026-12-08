@@ -61,6 +61,8 @@
     crop: 'M6 2v16h16M2 6h16v16',
     ruler: 'M3 17L17 3l4 4L7 21zM7 13l2 2M10 10l2 2M13 7l2 2',
     compare: 'M12 3v18M5 7h4M5 12h4M5 17h4M15 7h4M15 12h4M15 17h4',
+    message: 'M4 5h16v11H9l-5 4z',
+    settings: 'M12 15a3 3 0 1 0 0-6a3 3 0 0 0 0 6zM19 12l2 1-1 3-2 0-1 2 1 2-3 1-1-2h-2l-1 2-3-1 1-2-1-2-2 0-1-3 2-1v-2l-2-1 1-3 2 0 1-2-1-2 3-1 1 2h2l1-2 3 1-1 2 1 2 2 0 1 3-2 1z',
     zoom: 'M11 4a7 7 0 1 1 0 14a7 7 0 0 1 0-14zM16.5 16.5L20 20M8 11h6M11 8v6',
   };
   const s = Object.entries(P).map(([k, d]) => `<symbol id="i-${k}" viewBox="0 0 24 24"><path d="${d}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>`).join('');
