@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en-GB"><head><meta charset="utf-8"><title>03 Uncontrolled Practice header</title>
+<link rel="stylesheet" href="../assets/base.css"><link rel="stylesheet" href="../assets/sheet.css">
+<script src="../assets/icons.js"></script><script src="../assets/games.js"></script><script src="../assets/header.js"></script>
+<style>
+.strip { width: 210mm; background: #fff; box-shadow: 0 10px 30px -16px rgba(40,30,20,.45); --side: 13mm; color: #262420; flex: none; }
+.upb .bl > div:last-child { padding-bottom: 4.4mm; }
+.upb .tt { padding-bottom: 0; }
+.up-kick { display: flex; align-items: center; gap: 1.6mm; font: 800 6.6pt Karla, sans-serif; letter-spacing: .16em; text-transform: uppercase; color: #3d3a36; margin-bottom: 1.1mm; }
+.up-mark { width: 3.2mm; height: 3.2mm; border-radius: .8mm; display: inline-block; position: relative; }
+.up-mark::after { content: ''; position: absolute; left: .9mm; top: .7mm; width: 1.4mm; height: 1.8mm; border: .35mm solid #fff; border-left: 0; border-radius: 0 .3mm .3mm 0; }
+.upchip { flex-direction: row !important; align-items: stretch !important; padding: 0 !important; overflow: hidden; gap: 0 !important; }
+.upchip .chip-in { display: flex; flex-direction: column; align-items: flex-end; gap: .6mm; padding: 1.6mm 2.6mm 1.4mm; }
+.upchip .lvl { display: grid; place-items: center; min-width: 9.5mm; padding: 0 2mm; font: 800 10pt Karla, sans-serif; color: #fff; letter-spacing: .02em; }
+.orglogo { font: 800 11pt Karla, sans-serif; letter-spacing: -.01em; }
+.today-bw .band { background: #fff !important; border-bottom: 1.2pt solid #1d1b18; }
+.today-bw .band .cov { display: none; }
+.row-h { display: grid; grid-template-columns: 150px auto; gap: 20px; align-items: center; margin-bottom: 14px; }
+.row-h .lab { font: 800 12px var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.row-h .lab b { display: block; font: 600 20px var(--serif); letter-spacing: 0; text-transform: none; color: var(--ink); margin-top: 2px; }
+.sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; margin-right: 6px; }
+.lvgrid { display: grid; grid-template-columns: auto; gap: 14px; justify-content: center; }
+.lvgrid .lv-l { font: 800 11px var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin: 0 0 6px; }
+.concept { display: grid; grid-template-columns: 210mm 1fr; gap: 34px; align-items: center; margin-bottom: 26px; }
+.concept h3 { font: 600 24px var(--serif); margin: 0 0 6px; }
+.concept p { margin: 0; color: #5a5650; font-size: 14.5px; }
+.rec { display: inline-block; font: 800 10.5px var(--sans); letter-spacing: .12em; text-transform: uppercase; background: var(--right); color: #fff; padding: 4px 8px; border-radius: 6px; margin-bottom: 8px; }
+.page-top { width: 210mm; height: 150mm; overflow: hidden; background: #fff; box-shadow: 0 20px 50px -20px rgba(40,30,20,.45); position: relative; --side: 13mm; color: #262420; font: 10.2pt/1.5 Fraunces, serif; }
+.page-top::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 22mm; background: linear-gradient(rgba(255,255,255,0), #fff); }
+.wsec { padding: 6mm var(--side) 0; display: flex; align-items: center; gap: 3mm; font: 800 8pt Karla, sans-serif; letter-spacing: .14em; text-transform: uppercase; color: var(--acc); }
+.wsec::after { content: ''; flex: 1; height: .3mm; background: linear-gradient(90deg, var(--acc), transparent); }
+.wex { display: grid; grid-template-columns: 7mm 1fr; padding: 3mm var(--side) 0; }
+.wex .n { font: 800 11pt Karla, sans-serif; color: var(--acc); }
+.wex .h { font: 700 10.5pt/1.35 Karla, sans-serif; }
+.wex .b { grid-column: 2; margin-top: 2mm; }
+.cue { display: grid; grid-template-columns: 1fr 1fr; gap: 3mm; margin-top: 2mm; }
+.cue div { border: .3mm solid #d6d3cd; border-radius: 2mm; padding: 2.4mm 3mm; font-size: 9.6pt; }
+.cue b { font: 800 7pt Karla, sans-serif; letter-spacing: .1em; text-transform: uppercase; color: var(--acc); display: block; }
+.lines { margin-top: 3mm; } .lines i { display: block; height: 7.4mm; border-bottom: .3mm solid #a9a49d; }
+.mono-page { --acc: #3b3833 !important; }
+.mono-page .band { background: #ecebe7; }
+.screen { width: 1100px; background: #f4f4f3; border-radius: 16px; overflow: hidden; box-shadow: 0 30px 60px -25px rgba(30,24,18,.5); }
+.screen .top { height: 54px; background: #fff; display: flex; align-items: center; gap: 12px; padding: 0 18px; border-bottom: 1px solid var(--hair); font-size: 14px; color: var(--muted); }
+.screen .sheet { margin: 22px auto; width: 820px; background: #fff; border-radius: 16px; overflow: hidden; box-shadow: 0 1px 0 rgba(0,0,0,.04); }
+.screen .sheet .strip { width: 820px; box-shadow: none; zoom: 1; }
+.hub { width: 1260px; background: #fff; border-radius: 16px; overflow: hidden; box-shadow: 0 30px 60px -25px rgba(30,24,18,.5); display: grid; grid-template-columns: 860px 1fr; }
+.hub .pv { background: #eeece8; padding: 26px; display: flex; justify-content: center; }
+.hub .side { padding: 24px; display: flex; flex-direction: column; gap: 14px; }
+.specs { width: 100%; border-collapse: collapse; font-size: 14px; }
+.specs td { padding: 9px 10px; border-bottom: 1px solid var(--hair); vertical-align: top; }
+.specs td:first-child { font-weight: 700; width: 220px; }
+</style></head><body>
+<div class="board">
+  <div class="board-head"><div>
+    <div class="board-kicker">Board 03 · Collection header</div>
+    <h1 class="board-title">Uncontrolled Practice: a header you know at a glance</h1>
+    <p class="board-lede">Fresh concepts for the 4 December brief. The band keeps everything teachers know: grey band, 30 mm, Name box, title, a picture on the right that fades into the band, and the white chip with ELT Suite (or the organisation) and class · level. Only the picture, a small collection label and a level tab change. Everything below the header stays standard ELT Suite.</p>
+  </div><span class="tag-proposed">Proposed design · artwork for approval</span></div>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">A · Today</span><h2 class="sec-title">The band as it prints now</h2><span class="sec-note">Drawn from <code>worksheetHtml.ts</code>: band, band-cover, brand, namebox, kicker</span></div>
+    <div class="row-h"><span class="lab">Colour<b>Class cover</b></span><div class="strip" id="today-c"></div></div>
+    <div class="row-h"><span class="lab">Black and white<b>Today</b></span><div class="strip today-bw" id="today-bw"></div></div>
+    <div class="notes n3"><div class="note"><h4>What stays</h4><p>30 mm band in #ecebe7. Name box. Title in Karla 800 15.5 pt. Cover on the right third with the 28% fade. White chip, bottom right, with the logo and “class · level”.</p></div><div class="note"><h4>What’s wrong in black and white</h4><p><code>MONO_CSS</code> makes the band white, hides the cover and adds a black rule. The black and white page no longer looks like the colour page. You asked for them to match, for every header type.</p></div><div class="note"><h4>What the collection needs</h4><p>A picture that is its own, not a class cover. The collection’s name. The level as text and colour, from the six approved colours.</p></div></div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">B · Concepts</span><h2 class="sec-title">Three new ideas of “uncontrolled”</h2><span class="sec-note">Not lines into curves, not a breaking grid, not speech bubbles</span></div>
+    <div class="concept"><div class="strip" id="c-door" data-shot="header-concept-door"></div><div><span class="rec">Recommended</span><h3>Step outside</h3><p>A door left open. Light falls out across the floor and a few steps lead away from it. The task leaves the room: learners take the language somewhere of their own. It also suits the sister collection’s name, Outside the Gap.</p></div></div>
+    <div class="concept"><div class="strip" id="c-plane" data-shot="header-concept-plane"></div><div><h3>Take off</h3><p>A sheet lifts off the pile and becomes a paper plane, with its own loop of a flight. The worksheet stops being the point; what learners do with it is.</p></div></div>
+    <div class="concept"><div class="strip" id="c-mic" data-shot="header-concept-mic"></div><div><h3>Open mic</h3><p>A microphone on a stand in a pool of light. The floor is open to the learners. Clear and warm, but it leans towards speaking, so it fits less well for writing tasks.</p></div></div>
+    <div class="notes"><div class="note"><h4>Same parts every time</h4><p>Collection label above the title (Karla 800, 6.6 pt, spaced capitals, with a small door mark). Level tab on the chip. Picture in greys plus one level colour.</p></div><div class="note"><h4>Different from covers</h4><p>Class covers are scenes in greys with a class colour. These are drawn the same way so they sit in the same band, but they are objects with a meaning, used only by this collection.</p></div><div class="note"><h4>Readable small</h4><p>Each idea reads at 71 × 30 mm: one big shape, one light shape, nothing fine that disappears when printed.</p></div><div class="note"><h4>Earlier concepts</h4><p>None of the rejected mock-ups is used. Ideas come from the brief’s “freer communication, more learner autonomy”.</p></div></div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">C · Six levels</span><h2 class="sec-title">Step outside, in all six approved colours, in colour and black and white</h2></div>
+    <div class="lvgrid" id="levels" data-shot="header-levels"></div>
+    <div class="notes n3"><div class="note"><h4>Level in text, always</h4><p>The level tab says the level (A1 … C1) in white Karla 800 on the level colour, and the kicker repeats it. Colour is never the only sign.</p></div><div class="note"><h4>Black and white = colour</h4><p>The same band, the same picture, in greys. The level colour becomes a mid grey (#6e6a64) that holds white text at 4.9:1. No white band, no black rule.</p></div><div class="note"><h4>Contrast</h4><p>White on Coral, Amber and Sage is under 4.5:1 at small sizes, so the tab text is 10 pt bold (large-text rule, 3:1). All six pass.</p></div></div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">D · In use</span><h2 class="sec-title">A4 colour, A4 black and white, and online</h2><span class="sec-note">Body below the header is standard ELT Suite</span></div>
+    <div style="display:flex;gap:40px;justify-content:center">
+      <div><div class="page-top" id="p-c" data-shot="header-a4-colour" style="--acc:#529C9B"></div><p class="cap">A4 colour · B1 Lagoon</p></div>
+      <div><div class="page-top mono-page" id="p-bw" data-shot="header-a4-bw"></div><p class="cap">A4 black and white</p></div>
+    </div>
+    <div style="display:flex;justify-content:center;margin-top:34px"><div class="screen" data-shot="header-online"><div class="top"><span data-eltmark="26"></span>Resources / Uncontrolled Practice / <b style="color:var(--ink)">Plans for the weekend</b></div><div class="sheet"><div class="strip" id="online" style="--side:30px"></div><div style="padding:22px 30px 30px"><div class="label" style="color:#3d7f7e">1 · Find a weekend partner</div><div class="serif" style="font-size:22px;margin:6px 0 12px">Ask three classmates about their plans. Find someone to spend Saturday with.</div><div class="field serif" style="height:46px">I’m going to …</div></div></div></div></div>
+    <p class="cap">Online · the same header at the top of the worksheet view</p>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">E · Every header type</span><h2 class="sec-title">In black and white, every header looks like its colour version</h2><span class="sec-note">Class cover band · collection band · organisation band</span></div>
+    <div class="grid2" style="justify-content:center;grid-template-columns:auto auto">
+      <div><p class="lv-l label">Class band · colour</p><div class="strip" id="t1c"></div></div><div><p class="lv-l label">Class band · black and white (proposed)</p><div class="strip" id="t1b"></div></div>
+      <div><p class="lv-l label">Organisation band · colour</p><div class="strip" id="t2c"></div></div><div><p class="lv-l label">Organisation band · black and white (proposed)</p><div class="strip" id="t2b"></div></div>
+      <div><p class="lv-l label">Collection band · colour</p><div class="strip" id="t3c"></div></div><div><p class="lv-l label">Collection band · black and white (proposed)</p><div class="strip" id="t3b"></div></div>
+    </div>
+    <div class="notes n3"><div class="note"><h4>Rule</h4><p>Black and white changes colour only: band stays #ecebe7, the cover is drawn in greys (accent → #6e6a64, light accent → #c9c5be), the fade stays, the chip stays. Applies to the main band, “Cards to cut out”, “Answer key” and Teacher’s notes bands, and to Exam and Young learner styles.</p></div><div class="note"><h4>Uploaded pictures</h4><p>A photo cover or organisation picture is shown in greyscale with a little extra contrast (today’s filter), still with the fade.</p></div><div class="note"><h4>For Codex</h4><p>In <code>MONO_CSS</code>, remove the white band, the black rule and the hidden cover. Pass a grey accent to <code>plainColours()</code> for the cover instead.</p></div></div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">F · Resource Hub</span><h2 class="sec-title">Collection worksheets show the same header in the Hub</h2></div>
+    <div style="display:flex;justify-content:center"><div class="hub" data-shot="header-hub">
+      <div class="pv"><div class="page-top" id="hubpage" style="--acc:#738DC0;height:140mm"></div></div>
+      <div class="side"><span class="chip" style="align-self:flex-start;background:#e6ebf4;color:#4a5f8a">Uncontrolled Practice · B2</span><h3 class="serif" style="font-size:26px;margin:0;font-weight:600;line-height:1.15">Plans for the weekend</h3><p style="margin:0;color:var(--muted);font-size:14px">Practise <b style="color:var(--ink)">going to</b> and the present continuous for plans. Pairs, 20 minutes, A/B.</p><div style="display:flex;gap:8px"><span class="btn primary" style="flex:1">Use in a class</span><span class="btn">Download PDF</span></div><div class="label" style="margin-top:8px">Header</div><p style="margin:0;font-size:13.5px;color:#5a5650">The preview, the class copy and the PDF all use the collection band at exactly 30 mm on A4 (24 mm on A5), the same height as every other band.</p></div>
+    </div></div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">G · Spec</span><h2 class="sec-title">Header specification for Codex</h2></div>
+    <table class="specs">
+      <tr><td>Band</td><td>Unchanged: 30 mm (A4, Letter), 24 mm (A5); #ecebe7; grid 1fr / 34%; Name box 78% × 10 mm. The collection never changes the height.</td></tr>
+      <tr><td>Collection label</td><td>Above the title: 3.2 mm mark in the level colour, “Uncontrolled Practice”, Karla 800 6.6 pt, letter-spacing .16em, #3d3a36. Title moves up 1.1 mm; bottom padding 4.4 mm.</td></tr>
+      <tr><td>Picture</td><td>New cover presets <code>up-door</code> (recommended), <code>up-plane</code>, <code>up-mic</code> in <code>Covers.tsx</code> style: 600 × 200 SVG, greys #ecebe7 / #dedbd5 / #c9c5be / #a9a49d plus the level colour and its 30–62% tints. Same 28% fade.</td></tr>
+      <tr><td>Chip</td><td>Level tab on the left of the white chip: min 9.5 mm wide, level colour, white Karla 800 10 pt. Then the logo (ELT Suite or organisation) and “class · level”.</td></tr>
+      <tr><td>Level colours</td><td>A1 Coral #D77869 · A2 Amber #D6A04B · A2/B1 Sage #83A47D · B1 Lagoon #529C9B · B2 Cornflower #738DC0 · C1 Orchid #A07BAC. Used in the header only; the body uses the normal accent rules.</td></tr>
+      <tr><td>Black and white</td><td>Same band; level colour → #6e6a64; tints → greys; logo tile → #3b3833. See section E for all header types.</td></tr>
+      <tr><td>Where it shows</td><td>Collection worksheets: print, PDF, worksheet view, learners’ online view, Resource Hub preview and Class copies made from them.</td></tr>
+      <tr><td>Status</td><td>Proposal. Artwork needs your approval. Outside the Gap: same band with its own label and picture if you want it, or this one shared.</td></tr>
+    </table>
+  </section>
+</div>
+<script>
+const set = (id, html) => { const e = document.getElementById(id); if (e) e.innerHTML = html; };
+set('today-c', band('Plans for the weekend', 'Evening group · B1', '#d98f63', false));
+set('today-bw', band('Plans for the weekend', 'Evening group · B1', '#d98f63', false));
+set('c-door', upBand({ art: 'door' }));
+set('c-plane', upBand({ art: 'plane' }));
+set('c-mic', upBand({ art: 'mic' }));
+document.getElementById('levels').innerHTML = LEVELS.map(([l, n, c]) => `<div><p class="lv-l"><span class="sw" style="background:${c}"></span>${l} · ${n} ${c} · colour</p><div class="strip">${upBand({ level: l, colour: c })}</div></div><div><p class="lv-l"><span class="sw" style="background:#6e6a64"></span>${l} · black and white</p><div class="strip">${upBand({ level: l, colour: c, mono: true })}</div></div>`).join('');
+const body = acc => `<div class="wsec" style="--acc:${acc}">Speaking</div><div class="wex" style="--acc:${acc}"><span class="n">1</span><span class="h">Find a weekend partner. Ask three classmates about their plans.</span><div class="b"><div class="cue"><div><b>Ask</b>What are you doing on Saturday?</div><div><b>Answer</b>I’m going to … / I’m meeting …</div></div><div class="lines"><i></i><i></i><i></i></div></div></div>`;
+set('p-c', upBand({}) + body('#529C9B'));
+set('p-bw', upBand({ mono: true }) + body('#3b3833'));
+set('online', upBand({}));
+set('t1c', band('Plans for the weekend', 'Evening group · B1', '#d98f63', false));
+set('t1b', band('Plans for the weekend', 'Evening group · B1', '#d98f63', true));
+set('t2c', upBand({ collection: false, colour: '#3f6aa1', org: true }).replace('ELT Suite', ''));
+set('t2b', upBand({ collection: false, colour: '#3f6aa1', org: true, mono: true }));
+set('t3c', upBand({}));
+set('t3b', upBand({ mono: true }));
+set('hubpage', upBand({ level: 'B2', colour: '#738DC0' }) + body('#738DC0'));
+document.querySelectorAll('.strip, .page-top').forEach(s => s.style.setProperty('--band', '#ecebe7'));
+</script>
+</body></html>

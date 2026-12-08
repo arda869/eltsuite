@@ -1,0 +1,154 @@
+# December wishes, second design round (v2)
+
+Designs only. No production code changes in this folder or this PR. Codex implements afterwards, from the handover below.
+
+This round replaces the design in `docs/design/2026-12-wishes/` (PR #408, merged). The owner was not happy with that round, so every area has been redone from the brief (“Wishes from Claude”) and checked against the current code. Where v1 and v2 disagree, **v2 wins**.
+
+Everything marked **Proposed design** is a proposal. Numbers marked **Illustrative** (A4 fit measurements) are examples, not measurements.
+
+## How to look at it
+
+- Open any file in `boards/` in a browser. Fonts and icons load from this folder and `public/fonts`.
+- `previews/` holds every board as one image (`board-*.jpg`) and each frame on its own (`*.png`), at 1.5×.
+- `before/` holds real captures of the current build (prints and screens), made from the running app with the test stand-ins.
+- To re-render after a change: `node docs/design/2026-12-wishes-v2/tools/rows.mjs` (row data and `mapping.md`), then `node docs/design/2026-12-wishes-v2/render.mjs [board]` from the repository root.
+- Every board is plain HTML and CSS. The shared parts are in `assets/` and are meant to be edited: `base.css` (tokens, buttons, windows), `icons.js` (one icon family), `ss.css`/`ss.js` (SuiteScript window and highlighter), `sheet.css`/`games.js` (A4 pages and boards), `header.js` (collection header), `editor.css`/`editor.js` (lesson editor shell), `rows.css`/`rows.js`/`rows-data.js` (row cards).
+
+## Index
+
+| Board | What it covers | Key previews |
+|---|---|---|
+| [01 SuiteScript](boards/01-suitescript.html) | Chromeless window with only close and pop out at the top right; autosave (no Apply); code-editor parity (find in place, command palette, completion, folding, minimap, problems); error window with Fix with AI; mini-player pop-out in three sizes; live teaching pane popped out in the ELT Suite theme; icon set and keyboard map | `ss-window`, `ss-find`, `ss-palette`, `ss-error`, `ss-fix`, `ss-popout`, `ss-popout-wide`, `live-popout`, `ss-icons` |
+| [02 Board games](boards/02-board-games.html) | Regular, circular and snakes and ladders, each online, A4 colour and A4 black and white (9 previews). Counters sit in a slot and never cover square text (row 7) | `board-{regular,circular,snakes}-{online,colour,bw}` |
+| [03 Collection header](boards/03-collection-header.html) | Uncontrolled Practice / Outside the gap header: three fresh concepts, six level colours with the level in text, online, A4 colour and A4 black and white, Resource Hub at the original 30 mm height; black and white equals colour for every header type | `header-concept-{door,plane,mic}`, `header-levels`, `header-a4-colour`, `header-a4-bw`, `header-online`, `header-hub` |
+| [04 Shared lesson editor](boards/04-shared-editor.html) | One editor shell for Classes, standalone lessons and Resource Hub, same sample and viewport; differences table; versions, saving and errors; paper split (row 23); tablet and phone | `editor-anatomy`, `editor-classes`, `editor-lesson`, `editor-hub`, `editor-state-version`, `editor-state-error`, `editor-paper-split`, `editor-tablet`, `editor-phone` |
+| [05 A4 fit and AI placeholders](boards/05-a4-fit.html) | A4 fit tab in SuiteScript: A/B worksheet with pages per version and the key, overflow named by component, corrections, image placement in mm, readability, revision compare (illustrative data). AI asset placeholders: paste, brief and cost, Generate or Upload instead, making, result, failure, replace | `a4-fit-overview`, `a4-revisions`, `a4-placeholders` |
+| [06 Activities](boards/06-activities.html) | Rows 1–19 | `row-01` … `row-19` |
+| [07 Resource Hub](boards/07-resource-hub.html) | Rows 20–25 | `row-20` … `row-25` |
+| [08 Windows and flows](boards/08-windows.html) | Rows 26–55 and the six shared patterns | `patterns`, `row-26` … `row-55` |
+| [mapping.md](mapping.md) | All 55 rows: request, Before links, proposed design, interaction, pattern, Codex dependency | |
+
+## What changed from v1 (PR #408)
+
+| Area | v1 | v2 |
+|---|---|---|
+| SuiteScript | Kept an ELT Suite frame; autosave on valid parse | No ELT Suite header or footer at all: SuiteScript top bar with only pop out and close at the top right. Errors open a dedicated error window with a Fix with AI diff. Pop-out behaves like a music mini player (compact, standard, wide). The live teaching right pane pops out the same way in the ELT Suite theme. Full code-editor toolset and icon family |
+| Collection header | “Open floor” artwork; grey, white-band mono header | Three fresh concepts (none of the rejected ones); “Step outside” recommended. Black and white is the colour header in greys for every header type: same band, cover, fade and chip |
+| Board games | Ring layout and avatar slots | Three named boards (regular, circular, snakes and ladders) in all nine views. Counters in a slot under the prompt; snakes and ladders start and end in the lower part of a square, with prompts on white plates |
+| Shared editor | Shell described | Same sample at the same viewport in all three places, with an explicit list of what differs, plus states, paper split and responsive layouts |
+| A4 fit | Measuring and placement records | A visible fit view inside SuiteScript: pages per learner version and key, problems named by component ID, allowed corrections only, placement in mm, revision compare |
+| AI placeholders | Brief stored in the private key | Full state set (placeholder, brief and cost, Generate / Upload instead side by side, making, result, failure, in place). Nothing runs until the teacher chooses. No AI video |
+| 55 rows | One coverage table | A proposed After for every row, each built on one of the shared patterns |
+
+## Reconciliation with the current code and PR #409
+
+PR #409 (`release/pr408-implementation-20261208`, open, 24 commits, 258 files) implements v1. It is **not merged**, and it also carries unrelated AI routing, provider, cost export and guidance work from PRs #406 and #407 (most of `functions/ai`, `functions/costs`, `functions/speech`, workflows and docs).
+
+Recommended path for Codex:
+
+1. Do not merge #409 as it is. Split it: the AI routing, provider and cost work goes through #406 on its own; the design implementation is re-planned against v2.
+2. Keep from #409 what v2 agrees with. These parts can stay if they pass the v2 acceptance criteria below:
+   - `LessonEditorShell` and pane resizing;
+   - valid-parse autosave and recovery in SuiteScript;
+   - stable component IDs and real A4 measurement from the PDF renderer;
+   - reserved avatar slots on boards;
+   - six level colours;
+   - Order and rank as one gallery entry that keeps both native kinds;
+   - teacher-only asset briefs;
+   - server-checked maze, logic grid and form.
+3. Redo the parts where v2 differs:
+   - the SuiteScript frame, error window, Fix with AI and pop-out;
+   - the live pane pop-out;
+   - the collection header artwork and the black and white rule;
+   - board geometry and the plates over art;
+   - the A4 fit view;
+   - placeholder states;
+   - the 30 windows in rows 26–55, rebuilt on the six patterns.
+4. The proposed SuiteScript placement syntax on board 05 (`@image(id, page, x, y, width, height, fit, version)`) is a proposal. #409 notes that it does not exist yet. Either add it to the parser or keep placement in records and show those records in the same inspector.
+
+Current code this builds on:
+- `src/lib/worksheetHtml.ts` (band, `MONO_CSS`);
+- `src/components/Covers.tsx`;
+- `src/communicative/model.ts` (`boardLayout`, `boardSpots`, `boardJumps`);
+- `SuiteScriptStructureEditor.tsx`, `SuiteScriptSourceEditor.tsx`, `src/components/LivePopout.ts`;
+- `LessonEditor`, `LessonFile`, `HubLessonEditor`;
+- `src/components/AddWindow.tsx`;
+- `MediaBrief.tsx` and `@make`.
+
+## Shared components (build once)
+
+| Component | Used by | Notes |
+|---|---|---|
+| `SuiteScriptWindow` | SuiteScript, A4 fit | Dark theme vars `--ss-*` in `assets/base.css`; no ELT Suite chrome |
+| `MiniPlayerWindow` | SuiteScript pop-out, live pane pop-out | Document Picture-in-Picture with a small-window fallback; breakpoints by height (140 px) and width (640 px) |
+| `LessonEditorShell` | Classes, lessons, Hub | Only the context slots change (`assets/editor.js`, `CTX`) |
+| Picker window | Rows 26, 28, 34, 41, 46–49 | `AddWindow` layout |
+| Steady dialog | Rows 29, 30, 32, 36, 38, 39, 50, 51 | Height fixed by tallest page |
+| AI assistant window | Rows 24, 35, 37, 43, 45, 55 | Credits shown first; apply, try again, undo |
+| People picker | Rows 27, 31, 40, 52, 54 | Chips; role and class beside names |
+| Progress panel | Rows 4, 42 | Right/wrong only where checkable |
+| Toast | Row 33 | 2.5 s, polite live region |
+| Menu hover | Row 53 | 12% accent tint, ink text |
+| Asset placeholder | Board 05 | Picture, recording, song, sound effect; never video |
+
+## Codex handover: order and acceptance criteria
+
+Build in this order. Each step should land on its own and pass `npm run build` and `npm run smoke`.
+
+1. **Patterns first.** Picker window, steady dialog, AI assistant window, people picker, toast and menu hover.
+   - Accept when: moving between tabs or sources never changes a window’s height; each main button names the action and the count.
+2. **Lesson editor shell.** One shell for Classes, lessons and Hub (board 04).
+   - Accept when: the same lesson renders identically in all three at 1440 × 900 except the documented context slots;
+   - the right panel is tabs and fits at 900 px high without scrolling;
+   - the paper split handle and presets work in the Hub and are remembered per teacher;
+   - in-line elements return to the learner view when you click away.
+3. **SuiteScript window** (board 01).
+   - Accept when:
+     - there is no ELT Suite header or footer, only pop out and close at the top right;
+     - there is no Cancel or Apply, and every readable change is saved within 600 ms;
+     - Ctrl F, Ctrl Shift P, completion, folding, minimap and the Problems panel work;
+     - closing with a problem keeps the last working version and a draft;
+     - Fix with AI sends only the broken lines and nothing changes until “Use the fix”.
+4. **Pop-outs** (board 01).
+   - Accept when:
+     - the SuiteScript pop-out and the live teaching pane open as Picture-in-Picture with the small-window fallback;
+     - the compact, standard and wide layouts switch at 140 px high and 640 px wide;
+     - the live pop-out is never part of a screen share.
+5. **Collection header** (board 03).
+   - Accept when:
+     - the band stays 30 mm (24 mm on A5);
+     - the level shows as text and colour, using the six approved colours;
+     - in black and white every header type keeps its band, cover, fade and chip in greys;
+     - the Resource Hub detail shows the header at the original height.
+   - Artwork needs owner approval first (see decisions).
+6. **Board games** (board 02).
+   - Accept when:
+     - all nine views match the previews;
+     - no counter, snake or ladder covers prompt text, on screen or in print;
+     - the boards are upright on A4 with no rotation.
+7. **A4 fit and placeholders** (board 05).
+   - Accept when:
+     - each learner version and the key are measured as separate pages by the PDF renderer;
+     - every problem names a component ID and an amount in mm or pt;
+     - corrections never shrink text below 10.2 pt or remove content;
+     - placement edits round-trip in mm;
+     - pasting a placeholder never spends credits;
+     - Generate and Upload instead sit side by side;
+     - the brief never reaches learners, PDFs or Class copies.
+8. **Activities and Hub rows** (boards 06 and 07).
+   - Accept when each row matches its preview and its interaction line in `mapping.md`.
+   - Paper follows the worksheet house style in `CLAUDE.md`.
+   - The new kinds (maze, logic grid, form) also need import kinds (`functions/ai/import-types.js`, `import-elements.js`) and paper renderers.
+9. **Windows rows 26–55** (board 08). Accept when each is built on its pattern and matches its preview.
+
+Copy: do not rewrite website copy. Use only the short new labels shown on the boards for new controls, in the house style (`CLAUDE.md`).
+
+## Decisions for the owner
+
+1. **Header artwork:** “Step outside” (door, recommended), “Take off” (plane) or “Open mic”. Artwork is final only after approval.
+2. **Circular board:** should the new circular board replace the old `circles` style for new boards, with saved boards kept as they are?
+3. **Regular board track:** should the new winding track (`track`) become the default layout for regular boards?
+4. **“Order and rank”:** the working name for the merged Strip Story and Ranking gallery entry.
+5. **Outside the gap:** is it the same collection as Uncontrolled Practice (one header, two names) or a separate one with its own art?
+6. **SuiteScript button:** should SuiteScript be its own named toolbar button in the task card (proposed), rather than under More?
+7. **PR #409:** split it as described above, or close it and start again from v2.

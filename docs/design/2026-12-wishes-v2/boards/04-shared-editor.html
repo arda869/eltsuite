@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en-GB"><head><meta charset="utf-8"><title>04 Shared lesson editor</title>
+<link rel="stylesheet" href="../assets/base.css"><link rel="stylesheet" href="../assets/editor.css">
+<script src="../assets/icons.js"></script><script src="../assets/editor.js"></script>
+<style>
+.stack { display: flex; flex-direction: column; gap: 30px; align-items: center; }
+.ctxlab { font: 800 12px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); align-self: flex-start; margin: 0 0 -18px 0; }
+.diff { width: 100%; border-collapse: collapse; font-size: 14px; }
+.diff th { text-align: left; font: 800 11px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); padding: 8px 10px; border-bottom: 2px solid var(--hair-strong); }
+.diff td { padding: 10px; border-bottom: 1px solid var(--hair); vertical-align: top; }
+.diff td:first-child { font-weight: 700; }
+.phone { width: 390px; height: 800px; border-radius: 36px; background: #f4f4f3; box-shadow: 0 30px 60px -25px rgba(30,24,18,.5), 0 0 0 10px #222; overflow: hidden; display: flex; flex-direction: column; font-family: var(--sans); }
+.phone .pt { height: 54px; background: #fff; display: flex; align-items: center; gap: 8px; padding: 0 12px; border-bottom: 1px solid var(--hair); }
+.phone .pc { padding: 12px; display: flex; flex-direction: column; gap: 10px; flex: 1; }
+.phone .pb { height: 64px; background: #fff; border-top: 1px solid var(--hair); display: grid; grid-template-columns: repeat(4, 1fr); }
+.phone .pb span { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font: 700 11px var(--sans); color: var(--muted); }
+.phone .pb span.on { color: var(--accent-text); }
+.phone .pb svg { width: 20px; height: 20px; }
+.before img { width: 100%; border-radius: 10px; display: block; box-shadow: 0 10px 30px -14px rgba(0,0,0,.4); }
+</style></head><body>
+<div class="board">
+  <div class="board-head"><div>
+    <div class="board-kicker">Board 04 · Shared lesson editor</div>
+    <h1 class="board-title">One lesson editor for Classes, standalone lessons and Resource Hub</h1>
+    <p class="board-lede">The same editing action looks and behaves the same in all three places, because it is the same component. Only four slots change with the context: the product name and breadcrumbs, the save destination, the main action, and one tab in the right-hand panel. Everything else, including SuiteScript, AI, menus and dialogs, is built once.</p>
+  </div><span class="tag-proposed">Proposed design</span></div>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">A · Today</span><h2 class="sec-title">Three editors that look alike but are built apart</h2><span class="sec-note">Real capture, Classes editor, test data</span></div>
+    <div class="grid2" style="grid-template-columns:1.3fr 1fr;align-items:center">
+      <div class="before"><img src="../before/editor-classes.png"></div>
+      <div class="notes" style="grid-template-columns:1fr">
+        <div class="note"><h4>Three copies</h4><p><code>LessonEditor</code> (Classes), <code>LessonFile</code> (standalone) and <code>HubLessonEditor</code> share a look but not code. PRs #396, #400, #401 and #403 each re-aligned one with Classes; they drift again with every fix.</p></div>
+        <div class="note"><h4>Right panel</h4><p>Who sees this, Versions, Layout, Checking and History are stacked folds. In the Hub, Readiness and Usage add more, which is the “too much scrolling” in row 20.</p></div>
+        <div class="note"><h4>Toolbar</h4><p>21 icon buttons with no labels or groups. SuiteScript sits under More. In-line elements stay in edit view after you click away (Small fixes).</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">B · Anatomy</span><h2 class="sec-title">The shell</h2><span class="sec-note">1440 × 900 · Classes</span></div>
+    <div style="position:relative;display:flex;justify-content:center" id="anat"></div>
+    <div class="notes n5">
+      <div class="note"><h4>1 · Top bar</h4><p>Product and breadcrumbs (context), save state, Screen / Paper, <b>Preview as</b> (learner version), the context’s main action, More. One row, every control 36 px.</p></div>
+      <div class="note"><h4>2 · Outline</h4><p>Tasks in order with A · B badges for versioned tasks. Drag to reorder. Add a task at the end and between tasks.</p></div>
+      <div class="note"><h4>3 · Task card</h4><p>Activity type, title, instruction, then one toolbar in labelled groups: history, text, add (Add, Question, picture, sound, link), then SuiteScript and AI as named buttons.</p></div>
+      <div class="note"><h4>4 · Content</h4><p>In-line elements show as learners see them, with answers, until you click into one. Click away and it returns to that view.</p></div>
+      <div class="note"><h4>5 · Right panel</h4><p>Tabs, not folds: Versions, Layout, Checking, and the context tab. Each fits without scrolling at 900 px high.</p></div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">C · Three contexts</span><h2 class="sec-title">Same sample, same viewport, three places</h2><span class="sec-note">“Talk about last weekend”, task 2, Learner A</span></div>
+    <div class="stack" id="ctx"></div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">D · Differences</span><h2 class="sec-title">The only things that differ, and why</h2></div>
+    <table class="diff">
+      <tr><th>Slot</th><th>Classes</th><th>Standalone lesson</th><th>Resource Hub</th><th>Why it differs</th></tr>
+      <tr><td>Product and breadcrumbs</td><td>Classes › class › lesson</td><td>Lessons › folder › lesson</td><td>Resource Hub › collection › resource</td><td>Where the lesson lives</td></tr>
+      <tr><td>Save destination</td><td>The class lesson</td><td>The teacher’s lesson file</td><td>The draft of the resource</td><td>Storage and permissions</td></tr>
+      <tr><td>Main action</td><td>Teach live</td><td>Teach live</td><td>Save draft · Send for review (status chip)</td><td>The Hub has editorial review</td></tr>
+      <tr><td>Context tab</td><td>Who sees this (everyone, groups, learners)</td><td>Sharing (join code, link)</td><td>Resource (readiness, level, skill, collection, usage)</td><td>Audience is set differently</td></tr>
+      <tr><td>Permissions</td><td>Class teachers</td><td>Owner and people shared with</td><td>Hub editors; others see “Make my own copy”</td><td>Rules in <code>firestore.rules</code></td></tr>
+      <tr><td>Everything else</td><td colspan="3">Identical: outline, task card, toolbar, SuiteScript, AI, menus, dialogs, Paper split, versions, notes, keys, states</td><td>One component</td></tr>
+    </table>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">E · States</span><h2 class="sec-title">Learner versions, editing, saving and errors</h2></div>
+    <div class="stack" id="states"></div>
+    <div class="notes">
+      <div class="note"><h4>Preview as</h4><p>Choose Learner A, Learner B or Teacher (with key). The page shows exactly that view. The chip in the top bar always says which one you are editing.</p></div>
+      <div class="note"><h4>Click away = view</h4><p>An in-line element you are not editing shows as learners see it, answers filled in (gap answers in the accent). Click it to edit; Esc or a click outside returns it. Same in all three editors.</p></div>
+      <div class="note"><h4>Saving</h4><p>“Saving…” with a small spinner, then “Saved”. No toast. If it fails, “Not saved” turns red and a banner explains and retries by itself.</p></div>
+      <div class="note"><h4>Errors</h4><p>“We couldn’t save that just now. Check your connection. Your work is still here and we’ll keep trying.” With Try now. Never blocks typing.</p></div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">F · Paper split (row 23)</span><h2 class="sec-title">Task and paper side by side, with a ratio you choose</h2></div>
+    <div class="stack" id="split"></div>
+    <div class="notes n3"><div class="note"><h4>As in Classes</h4><p>Drag the handle between the task and the paper, or pick Task, 50 : 50 or Paper. The choice is remembered per teacher, not per lesson.</p></div><div class="note"><h4>Zoom</h4><p>Fit page by default; − / + and a percentage. The paper preview uses the real print renderer, so it matches the PDF.</p></div><div class="note"><h4>Same in the Hub</h4><p>Resource Hub had a fixed split. It now gets the same handle and presets, because it is the same shell.</p></div></div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">G · Narrow widths</span><h2 class="sec-title">Tablet and phone</h2></div>
+    <div style="display:flex;gap:40px;justify-content:center;align-items:flex-start">
+      <div id="tablet"></div>
+      <div class="phone" data-shot="editor-phone">
+        <div class="pt"><span data-eltmark="26"></span><b style="font-size:14px;flex:1">Find someone who</b><span class="save" style="padding:0"><span class="d"></span></span><span class="ctl ic" style="width:32px;height:32px"><i data-i="eye"></i></span><span class="ctl ic" style="width:32px;height:32px"><i data-i="more"></i></span></div>
+        <div class="pc"><div style="display:flex;gap:8px;overflow:hidden"><span class="chip">1 Warm up</span><span class="chip acc">2 Find someone who</span><span class="chip">3 Past simple</span></div>
+          <div class="tcard" style="flex:none"><div class="thead"><span class="atype">Find someone who</span><div class="ttitle" style="font-size:19px">Find someone who</div><div class="tinstr" style="font-size:14px">Walk around the class.</div></div>
+          <div class="tbar" style="overflow:hidden"><span class="tb"><i data-i="undo"></i></span><span class="tb" style="font:800 15px var(--serif)">B</span><span class="tb" style="font:italic 600 16px var(--serif)">I</span><span class="tb w"><i data-i="plus"></i>Add</span><span class="tb w"><span data-ssmark="16"></span></span><span class="tb w"><i data-i="ai"></i></span></div>
+          <div class="tbody" style="padding:14px 16px;font-size:15px">Walk around the class. Ask your classmates. Write a name for each one.<div class="inline-el" style="font-size:14px">… <span class="gap" style="min-width:50px">went</span> to the cinema<br>… cooked something new</div></div></div></div>
+        <div class="pb"><span class="on"><i data-i="task"></i>Task</span><span><i data-i="paper"></i>Paper</span><span><i data-i="users"></i>Versions</span><span><i data-i="gear"></i>Settings</span></div>
+      </div>
+    </div>
+    <div class="notes n3"><div class="note"><h4>Below 1180 px</h4><p>The right panel becomes a drawer opened from its tab icons; the task card takes the width. Outline stays.</p></div><div class="note"><h4>Below 820 px</h4><p>Outline collapses to a task strip above the card. Toolbar keeps undo, bold, italic, Add, SuiteScript and AI; the rest is under More.</p></div><div class="note"><h4>Phone</h4><p>Bottom tabs: Task, Paper, Versions, Settings. Every tab is the same component the desktop panel uses.</p></div></div>
+  </section>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+$('anat').innerHTML = shell({ ctx: 'classes', shot: 'editor-anatomy', extra: `
+  <div class="ann" style="left:430px;top:4px"><b>1</b><span>Top bar</span></div>
+  <div class="ann" style="left:60px;top:104px"><b>2</b><span>Outline</span></div>
+  <div class="ann" style="left:640px;top:64px"><b>3</b><span>Task card and toolbar</span></div>
+  <div class="ann" style="left:700px;top:396px"><b>4</b><span>Learner view until you click in</span></div>
+  <div class="ann" style="left:1170px;top:64px"><b>5</b><span>Right panel tabs</span></div>` });
+$('ctx').innerHTML = ['classes', 'lesson', 'hub'].map(c => `<p class="ctxlab">${{ classes: 'Classes', lesson: 'Standalone lesson', hub: 'Resource Hub' }[c]}</p>` + shell({ ctx: c, tab: 'ctx', shot: 'editor-' + c })).join('');
+$('states').innerHTML = `<p class="ctxlab">Preview as: choosing a learner version · editing an in-line element · saving</p>` + shell({ ctx: 'classes', save: 'ing', editing: true, version: 'B', shot: 'editor-state-version', extra: `<div class="menu" style="right:240px;top:52px;width:260px"><div class="mh">Preview and edit as</div><div class="mi"><span class="ctl" style="height:24px;padding:0 6px;border:0;background:#e6ebf4;color:#3f5682;font-size:11px">A</span>Learner A<small>6 learners</small></div><div class="mi on"><span class="ctl" style="height:24px;padding:0 6px;border:0;background:#efe6f4;color:#6b4a80;font-size:11px">B</span>Learner B<small>6 learners</small></div><div class="mi"><i data-i="key"></i>Teacher, with answers</div></div>` })
+ + `<p class="ctxlab">Couldn’t save</p>` + shell({ ctx: 'hub', save: 'err', shot: 'editor-state-error', banner: `<div class="banner err"><i data-i="err"></i><span>We couldn’t save that just now. Check your connection. Your work is still here and we’ll keep trying.</span><span class="ctl" style="margin-left:auto;height:30px">Try now</span></div>` });
+$('split').innerHTML = shell({ ctx: 'hub', split: true, hideInsp: true, shot: 'editor-paper-split' });
+$('tablet').innerHTML = shell({ ctx: 'lesson', narrow: true, hideInsp: true, shot: 'editor-tablet' });
+</script>
+</body></html>
