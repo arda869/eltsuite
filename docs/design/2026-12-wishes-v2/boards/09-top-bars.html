@@ -62,7 +62,7 @@
   <section class="sec">
     <div class="sec-head"><span class="sec-num">D · Menus</span><h2 class="sec-title">What the grouped buttons open</h2></div>
     <div class="stage-wrap" id="m1" style="height:360px"></div>
-    <div class="stage-wrap" id="m4" style="height:424px;margin-top:24px"></div>
+    <div class="stage-wrap" id="m4" style="height:488px;margin-top:24px"></div>
     <div class="stage-wrap" id="m2" style="margin-top:24px;height:240px"></div>
     <div class="stage-wrap" id="m3" style="margin-top:24px;height:240px"></div>
   </section>
@@ -135,14 +135,14 @@ $('m1').innerHTML = `<div style="position:absolute;top:0">${tb2({ ...LESSON, sho
   + A('Editing', bmenu([{ t: 'Editing', ic: 'pen', on: true }, { t: 'Teaching', ic: 'teach' }, { t: 'Learner view', ic: 'eye' }], 'width:216px'))
   + A('avatar', bmenu([{ nt: 'Signed in as a teacher' }, { t: 'Your profile', ic: 'user' }, { t: 'Settings', ic: 'gear' }, { t: 'Text size and reading', ic: 'textsize' }, '-', { t: 'Help and the Guide', ic: 'help', k: '?' }, { t: 'Keyboard shortcuts', ic: 'keys', k: 'Ctrl /' }, '-', { t: 'Sign out', ic: 'out' }], ''), true);
 $('m4').innerHTML = `<div style="position:absolute;top:0">${tb2(LESSON)}</div>`
-  + A('AI tools', bmenu([{ h: 'Make' }, { t: 'Create a task with AI', ic: 'ai' }, { t: 'Suggest next activity', ic: 'ai' }, '-', { h: 'This activity' }, { t: 'Edit with AI', ic: 'pen' }, { t: 'Fill in the answer key', ic: 'check' }, { t: 'Differentiate activity', ic: 'ai' }, '-', { t: 'How learners are doing', ic: 'people' }, { nt: 'The same tools as today, grouped. Nothing new.' }], ''), true)
+  + A('AI tools', bmenu([{ h: 'Make' }, { t: 'Create a task with AI', ic: 'ai' }, { t: 'Suggest next activity', ic: 'ai' }, '-', { h: 'This activity' }, { t: 'Edit with AI', ic: 'pen' }, { t: 'Fill in the answer key', ic: 'check' }, { t: 'Differentiate activity', ic: 'ai' }, '-', { t: 'How learners are doing', ic: 'people' }, '-', { t: 'Use your own AI…', ic: 'ai' }, { nt: 'Today’s tools, grouped, and the way into your own AI chat (board 11).' }], ''), true)
   + A('more', bmenu([{ t: 'Groups and breakout rooms', ic: 'people' }, '-', { t: 'Edit selected task as SuiteScript…', ic: 'code' }, { t: 'Edit lesson as SuiteScript…', ic: 'code' }, { t: 'Keyboard shortcuts', ic: 'keys' }, '-', { h: 'Export' }, { t: 'Lesson recap…', ic: 'export' }, { t: 'Worksheet…', ic: 'paper' }, { t: 'Offline lesson', ic: 'export' }], 'width:304px'), true);
 $('m2').innerHTML = `<div style="position:absolute;top:0">${tb2(TEACH)}</div>`
   + A('Activities', bmenu([{ h: 'Activities in this lesson' }, { t: 'Find someone who', ic: 'act', k: 'Task 1' }, { t: 'Class survey', ic: 'act', k: 'Task 2' }, { t: 'Cue cards', ic: 'act', k: 'Task 3' }], ''), true)
   + A('Show', bmenu([{ t: 'Project QR', ic: 'qr' }, { t: 'Full screen', ic: 'full', k: 'F' }, { t: 'Open in a separate window', ic: 'screen' }], ''));
 $('m3').innerHTML = `<div style="position:absolute;top:0">${tb2(HUBE)}</div>`
   + A('Draft', bmenu([{ h: 'Draft' }, { nt: 'Not published yet. Only Hub editors can see it.' }, { t: 'Details', ic: 'info' }, { t: 'History', ic: 'history' }], ''), true)
-  + A('SuiteScript', bmenu([{ t: 'Edit this task as SuiteScript', ic: 'code' }, { t: 'Edit the whole activity as SuiteScript', ic: 'code' }, '-', { t: 'Copy AI instructions…', ic: 'ai' }], 'width:328px'));
+  + A('SuiteScript', bmenu([{ t: 'Edit this task as SuiteScript', ic: 'code' }, { t: 'Edit the whole activity as SuiteScript', ic: 'code' }, '-', { t: 'Use your own AI…', ic: 'ai' }], 'width:328px'));
 
 const narrow = (w, items, crumbs) => tb2({ app: 'classes', crumbs, status: S, items }).replace('class="tb2 "', `class="tb2 " style="width:${w}px"`).replace(/<span class="search">.*?<\/span>/, `<span class="c ic ghost">${bi('search')}</span>`);
 $('narrow').innerHTML = `<div class="barpair"><span class="lab">1024 px</span>${narrow(1024, [{ k: 'c', ic: 'video', dot: '' }, { k: 'c', ic: 'ai', menu: true }, 'dv', { k: 'seg', items: ['#screen', '#paper'], on: 0 }, { k: 'c', label: 'Editing', ic: 'pen', menu: true }, { k: 'c', ic: 'more' }], ['B1 Evening', 'Talk about last weekend'])}</div>
@@ -152,7 +152,8 @@ const rows = [
   ['Help (?)', 'Every screen', 'Your menu → Help and the Guide. The ? key and Search still find it.'],
   ['Text size (Tт)', 'Lessons', 'Your menu → Text size and reading, now on every screen.'],
   ['Video room on its way', 'Classes lesson', 'Video room ▾, with a dot for its status and the status in the menu.'],
-  ['AI tools ▾', 'Lessons', 'Stays. While teaching it moves into •••.'],
+  ['AI tools ▾', 'Lessons', 'Stays, grouped, with Use your own AI… at the end (board 11). While teaching it moves into •••.'],
+  ['Copy SuiteScript AI instructions', 'Right-click menu, last item', 'Use your own AI… in AI tools, SuiteScript ▾ and the right-click menu (board 11).'],
   ['••• menu', 'Classes lesson', 'Stays, with the same items in the same order.'],
   ['Screen / Paper', 'Classes lesson', 'Stays. Standalone lessons and the Hub editor use the same switch.'],
   ['Print or PDF', 'Classes lesson, Paper', 'Stays beside the switch.'],
