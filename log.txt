@@ -1,0 +1,35 @@
+shot preview-out/01-classes-editor.png
+shot preview-out/02-menu-ai-tools.png
+ai-tools items: Create a task with AI | Edit with AI | Fill in the answer key | Differentiate activity | Suggest next activity | How learners are doing | Discuss with Teacher’s Companion
+shot preview-out/03-ai-tools-edit-with-ai.png
+shot preview-out/04-ai-tools-fill-in-the-answer-key.png
+shot preview-out/05-ai-tools-differentiate-activity.png
+shot preview-out/06-ai-tools-suggest-next-activity.png
+shot preview-out/07-ai-tools-how-learners-are-doing.png
+shot preview-out/08-ai-tools-discuss-with-teacher-s-companion.png
+shot preview-out/09-menu-more.png
+more items: Groups and breakout rooms | Edit selected task as SuiteScript… | Edit lesson as SuiteScript… | Keyboard shortcuts | Lesson recap…One page per learner to share after class | Worksheet…Print, PDF or Word, with an answer key | Offline lessonDownload an HTML lesson to present without internet
+shot preview-out/10-more-groups-and-breakout-rooms.png
+shot preview-out/11-more-edit-lesson-as-suitescript.png
+shot preview-out/12-more-keyboard-shortcuts.png
+toolbar titles: Text colour | Symbols and grammar labels | Text colour | Link the selected words to another task or a web page | Refer to another activity or to Learner A or B, inside the sentence | Everything you can add, with pictures | Insert a table | Add a definition to the selected word | Add an emoji | Symbols and grammar labels | Text colour | Link
+shot preview-out/13-toolbar-link-the-selected-words-to-another-task-.png
+CONSOLE Warning: flushSync was called from inside a lifecycle method. React cannot flush when React is already rendering. Consider moving this call to a scheduler task or micro task.%s 
+    at ActivityRefView (http://localhost:5184/src/editor/ActivityRef.tsx:8:28)
+    at ReactNodeView
+    at Portals (http:/
+shot preview-out/14-toolbar-refer-to-another-activity-or-to-learner-.png
+shot preview-out/15-toolbar-everything-you-can-add-with-pictures.png
+shot preview-out/16-toolbar-insert-a-table-popover.png
+shot preview-out/17-toolbar-add-a-definition-to-the-selected-word.png
+shot preview-out/18-toolbar-add-an-emoji-popover.png
+shot preview-out/19-toolbar-link.png
+shot preview-out/20-class-page.png
+STEP class settings failed: locator.click: Timeout 4000ms exceeded.
+shot preview-out/21-new-class.png
+shot preview-out/22-hub-discover.png
+STEP hub failed: locator.click: Timeout 5000ms exceeded.
+shot preview-out/23-hub-admin.png
+shot preview-out/24-phone-classes-editor.png
+shot preview-out/25-phone-hub-discover.png
+done in 130 s
