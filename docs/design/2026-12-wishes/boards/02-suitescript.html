@@ -1,0 +1,307 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>SuiteScript: window, editor and pop-outs</title>
+<link rel="stylesheet" href="../assets/base.css"><link rel="stylesheet" href="../assets/ss.css">
+<script src="../assets/ss.js"></script>
+<style>
+.backdrop { position: relative; border-radius: 18px; padding: 34px; background: #e7e5e1; overflow: hidden; }
+.backdrop::before { content: ''; position: absolute; inset: 0; background:
+  linear-gradient(#fff, #fff) 34px 26px / 240px 560px no-repeat,
+  linear-gradient(#fff, #fff) 300px 26px / 760px 64px no-repeat,
+  linear-gradient(#fff, #fff) 300px 108px / 760px 480px no-repeat,
+  linear-gradient(#fff, #fff) 1086px 26px / 330px 560px no-repeat; filter: blur(2px); opacity: .9; }
+.backdrop::after { content: ''; position: absolute; inset: 0; background: rgba(38,36,32,.34); backdrop-filter: blur(3px); }
+.backdrop > * { position: relative; z-index: 2; }
+.desk { position: relative; border-radius: 18px; overflow: hidden; background: linear-gradient(160deg, #3d4a5c, #1f2733 70%); padding: 28px; }
+.desk .app { position: absolute; border-radius: 10px; background: #f1f1ef; box-shadow: 0 20px 50px -20px #000; }
+.desk .app .bar { height: 30px; background: #e2e2df; border-radius: 10px 10px 0 0; display: flex; gap: 6px; align-items: center; padding-left: 12px; }
+.desk .app .bar i { width: 10px; height: 10px; border-radius: 50%; background: #c9c7c2; }
+.pip-label { position: absolute; z-index: 3; font: 800 10px var(--sans); letter-spacing: .14em; text-transform: uppercase; color: #fff; background: rgba(0,0,0,.4); padding: 5px 9px; border-radius: 999px; }
+.icon-grid { display: grid; grid-template-columns: repeat(9, 1fr); gap: 10px; }
+.icon-grid div { background: var(--ss-bg); color: #c8d4db; border-radius: 10px; padding: 14px 6px 10px; display: flex; flex-direction: column; align-items: center; gap: 8px; font: 600 11px var(--sans); text-align: center; }
+.icon-grid div small { color: #7d8f9d; font: 700 10px var(--mono); }
+</style></head><body><script src="../assets/icons.js"></script>
+
+<header class="board-head"><div><div class="k">Board 02 · SuiteScript</div><h1>SuiteScript: a calm code window, a real code editor, and pop-outs that stay out of the way</h1>
+<p>The SuiteScript window drops the ELT Suite window header and footer. It keeps two controls at the top right: pop out and close. Every valid change is saved to the task as you type, so there is no Save, Cancel or discard step. When something can't be read, an error window explains it and offers Fix with AI.</p></div><span class="stamp">Proposed design</span></header>
+
+<template id="code-a">
+SuiteScript v1
+@task(title: "Talk about last weekend", activity: "Find someone who")
+Walk around the class. Ask questions and find someone who…
+@question(type: "Find someone who", data: {
+  "prompts": [
+    "went to the cinema",
+    "cooked something new",
+    "met an old friend",
+    "stayed at home all weekend"
+  ],
+  "followUp": "When? Who with? Did you enjoy it?",
+  "names": true
+})
+@image(src: "doc:k29fq", fit: "contain", for: "both")
+@answers(teacherOnly: true) {
+  "model": "Did you go to the cinema last weekend?"
+}
+</template>
+<template id="code-err">
+SuiteScript v1
+@task(title: "Talk about last weekend", activity: "Find someone who")
+Walk around the class. Ask questions and find someone who…
+@question(type: "Find someone who", data: {
+  "prompts": [
+    "went to the cinema",
+    "cooked something new"
+    "met an old friend",
+    "stayed at home all weekend"
+  ],
+  "followUp": "When? Who with? Did you enjoy it?",
+  "names": tru
+})
+@image(src: "doc:k29fq", fit: "contain", for: "both")
+@answers(teacherOnly: true) {
+  "model": "Did you go to the cinema last weekend?"
+}
+</template>
+<template id="code-fix">
+SuiteScript v1
+@task(title: "Talk about last weekend", activity: "Find someone who")
+Walk around the class. Ask questions and find someone who…
+@question(type: "Find someone who", data: {
+  "prompts": [
+    "went to the cinema",
+-    "cooked something new"
++    "cooked something new",
+    "met an old friend",
+    "stayed at home all weekend"
+  ],
+  "followUp": "When? Who with? Did you enjoy it?",
+-  "names": tru
++  "names": true
+})
+@image(src: "doc:k29fq", fit: "contain", for: "both")
+</template>
+<template id="code-mini">
+@question(type: "Find someone who", data: {
+  "prompts": [
+    "went to the cinema",
+    "cooked something new",
+    "met an old friend",
+</template>
+
+<!-- A: the window -->
+<section class="frame"><div class="frame-head"><span class="n">A · Window</span><h2>Edit lesson as SuiteScript: chromeless, over the lesson editor</h2><span class="grow"></span><span class="chip">Replaces .sss-head and .sss-actions</span></div>
+<div class="backdrop" data-shot="ss-window">
+<div class="ssw" style="height:640px">
+  <div class="tabs">
+    <span class="mark"><svg width="20" height="20" viewBox="0 0 32 32"><defs><linearGradient id="t1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2b3550"/><stop offset="1" stop-color="#151b2b"/></linearGradient><linearGradient id="s1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd27a"/><stop offset=".55" stop-color="#ff8f6b"/><stop offset="1" stop-color="#e0559a"/></linearGradient></defs><rect width="32" height="32" rx="9" fill="url(#t1)"/><path d="M21 10.2c-1-1.6-2.9-2.6-5.1-2.6-3 0-5.2 1.7-5.2 4 0 5.3 10.9 3.1 10.9 8.5 0 2.4-2.3 4.1-5.4 4.1-2.5 0-4.6-1.1-5.5-2.9" fill="none" stroke="url(#s1)" stroke-width="2.9" stroke-linecap="round"/></svg></span>
+    <span class="tab on"><span class="dot"></span>Talk about last weekend · whole lesson</span>
+    <span class="tab" style="gap:6px;color:#c9d5dc">A/B sets: edit <span style="display:inline-grid;place-items:center;width:16px;height:16px;border-radius:5px;background:#3f68a8;color:#fff;font:800 9px var(--sans)">A</span> Learner A<svg class="i s"><use href="#i-chevd"/></svg></span>
+    <span class="tools">
+      <span class="tb" title="Undo"><svg class="i s"><use href="#i-undo"/></svg></span>
+      <span class="tb" title="Redo"><svg class="i s"><use href="#i-redo"/></svg></span>
+      <span class="tb" title="Format"><svg class="i s"><use href="#i-format"/></svg></span>
+      <span class="tb" title="Wrap lines"><svg class="i s"><use href="#i-wrap"/></svg></span>
+      <span class="tb on" title="Preview"><svg class="i s"><use href="#i-split"/></svg></span>
+      <span class="sep"></span>
+      <span class="wbtn" title="Pop out"><svg class="i s"><use href="#i-popout"/></svg></span>
+      <span class="wbtn x" title="Close"><svg class="i s"><use href="#i-close"/></svg></span>
+    </span>
+  </div>
+  <div class="main">
+    <div class="act"><span class="on"><svg class="i"><use href="#i-outline"/></svg></span><span><svg class="i"><use href="#i-search"/></svg></span><span><svg class="i"><use href="#i-at"/></svg></span><span><svg class="i"><use href="#i-problems"/></svg></span><span><svg class="i"><use href="#i-image"/></svg></span><span class="bot"><svg class="i"><use href="#i-help"/></svg></span></div>
+    <div class="side"><h5>LESSON</h5>
+      <div class="it"><span class="at">@task</span> 1 Warm-up</div>
+      <div class="it"><span class="at">@task</span> 2 Past simple · A</div>
+      <div class="it on"><svg class="i s"><use href="#i-chevd"/></svg><span class="at">@task</span> 3 Find someone who</div>
+      <div class="it l2 on"><svg class="i s"><use href="#i-chevd"/></svg><span class="at">@question</span> Find someone who</div>
+      <div class="it l3">prompts · 4</div><div class="it l3">followUp</div>
+      <div class="it l2"><span class="at">@image</span> doc:k29fq</div>
+      <div class="it l2"><svg class="i s" style="color:#c99a6e"><use href="#i-lock"/></svg><span class="at">@answers</span> teacher only</div>
+      <div class="it"><span class="at">@task</span> 4 Report back</div>
+      <h5 style="margin-top:18px">CHANGES GO TO</h5>
+      <div class="it">Learner A of each A/B set</div><div class="it">Other versions stay as they are</div>
+    </div>
+    <div class="ed">
+      <div class="crumbs">Whole lesson <svg class="i s"><use href="#i-chevr"/></svg> <span class="tk-at">@task</span> 3 <svg class="i s"><use href="#i-chevr"/></svg> <span class="tk-at">@question</span> <svg class="i s"><use href="#i-chevr"/></svg> <b>prompts</b></div>
+      <div class="code" data-src="code-a" data-cur="7" data-fold="4,5,15">
+        <div class="mini"><div class="vp"></div><i style="width:60%"></i><i style="width:90%"></i><i style="width:80%"></i><i style="width:70%"></i><i style="width:50%;margin-left:6px"></i><i style="width:55%;margin-left:12px"></i><i style="width:60%;margin-left:12px"></i><i style="width:50%;margin-left:12px"></i><i style="width:70%;margin-left:12px"></i><i style="width:20%;margin-left:6px"></i><i style="width:80%;margin-left:6px"></i><i style="width:40%;margin-left:6px"></i><i style="width:10%"></i><i style="width:85%"></i><i style="width:60%"></i><i style="width:75%;margin-left:6px"></i><i style="width:10%"></i></div>
+        <div class="ss-pop" style="left:262px;top:186px;width:318px">
+          <div class="r on"><span class="kd q">"</span>"cooked something new"<small>prompt 2</small></div>
+          <div class="doc"><code>prompts</code> · Each line becomes one row learners ask about. Keep them short: one past-tense phrase each. Learners see them in a table on screen and on paper.</div>
+        </div>
+      </div>
+    </div>
+    <div class="pv"><div class="pv-h">LIVE PREVIEW<span class="grow"></span><span style="letter-spacing:0;font-weight:700;color:#a16645">Screen</span></div>
+      <div class="pv-v"><span class="seg" style="transform:scale(.88);transform-origin:left"><span class="on">Learner A</span><span>Learner B</span><span>Teacher</span></span></div>
+      <div class="pv-b">
+        <div class="k" style="margin-bottom:6px">Find someone who</div>
+        <div class="serif" style="font-size:15px;margin-bottom:10px">Walk around the class. Ask questions and find someone who…</div>
+        <div style="border-radius:10px;box-shadow:var(--sh-1);overflow:hidden;font-size:12.5px">
+          <div style="display:grid;grid-template-columns:1fr 70px;padding:7px 10px;background:var(--surface);font:800 10px var(--sans);letter-spacing:.1em;color:var(--soft)"><span>FIND SOMEONE WHO…</span><span>NAME</span></div>
+          <div style="display:grid;grid-template-columns:1fr 70px;padding:8px 10px;border-top:1px solid var(--hair)" class="serif"><span>went to the cinema</span><span style="border-bottom:1px solid #bbb"></span></div>
+          <div style="display:grid;grid-template-columns:1fr 70px;padding:8px 10px;border-top:1px solid var(--hair);background:#fdf6f1" class="serif"><span>cooked something new</span><span style="border-bottom:1px solid #bbb"></span></div>
+          <div style="display:grid;grid-template-columns:1fr 70px;padding:8px 10px;border-top:1px solid var(--hair)" class="serif"><span>met an old friend</span><span style="border-bottom:1px solid #bbb"></span></div>
+          <div style="display:grid;grid-template-columns:1fr 70px;padding:8px 10px;border-top:1px solid var(--hair)" class="serif"><span>stayed at home all weekend</span><span style="border-bottom:1px solid #bbb"></span></div>
+        </div>
+        <div class="muted" style="font-size:12px;margin-top:10px">When? Who with? Did you enjoy it?</div>
+      </div>
+    </div>
+  </div>
+  <div class="status"><span class="ok"><svg class="i s"><use href="#i-check"/></svg>Saved to the lesson</span><span>0 problems</span><span class="grow"></span><span>Ln 7, Col 27</span><span>Spaces: 2</span><span class="ver">SuiteScript v1</span></div>
+</div></div>
+<div class="notes">
+<div><b>Today → proposed</b>The lesson and activity window (SuiteScriptStructureEditor, .sss-overlay) loses its header (mark, kicker, “Edit whole activity”, title) and its footer (scope message, Cancel, Apply to activity). The scope step becomes the “A/B sets” menu in the tab strip. The inline whole-task editor and the field editor (SuiteScriptSourceEditor) get the same tab strip, status bar and buttons.</div>
+<div><b>Top right only</b>Pop out and close, 30×28, SuiteScript dark. No kicker, no title block, no footer buttons. In the field editor, the task's fields become tabs (task, screen and paper instructions, Answer key with a lock).</div>
+<div><b>Saving</b>Each change that parses is applied at once (what Apply does today) and the status bar says “Saved to the lesson”. Close never asks: the “Return to rich text?” and discard dialogs go. Undo and redo cover the whole session, including after a close and reopen.</div>
+<div><b>Not intrusive</b>Opens docked over the editor at 92% of its width, not full screen; drag the tab strip to move it; drag any edge to resize. Esc closes. The lesson stays visible behind a light scrim.</div>
+<div><b>Editor parity</b>Outline, search, commands (@), problems and media in an activity bar; breadcrumbs; minimap; fold markers; indent guides; bracket-pair colours; hover help; current-line highlight.</div>
+</div></section>
+
+<!-- B: error window -->
+<section class="frame"><div class="frame-head"><span class="n">B · Error window</span><h2>When SuiteScript can't be read: explain, reassure, offer Fix with AI</h2></div>
+<div class="row">
+<div class="backdrop" data-shot="ss-error" style="flex:1">
+<div class="ssw nopanel" style="height:560px">
+  <div class="tabs"><span class="tab on" style="padding-left:14px"><span class="dot" style="background:#e0726a"></span>Learner task</span><span class="tab">Answer key</span><span class="tools"><span class="tb"><svg class="i s"><use href="#i-format"/></svg></span><span class="tb on"><svg class="i s"><use href="#i-split"/></svg></span><span class="sep"></span><span class="wbtn"><svg class="i s"><use href="#i-popout"/></svg></span><span class="wbtn x"><svg class="i s"><use href="#i-close"/></svg></span></span></div>
+  <div class="main" style="grid-template-columns:46px 1fr">
+    <div class="act"><span><svg class="i"><use href="#i-outline"/></svg></span><span><svg class="i"><use href="#i-search"/></svg></span><span><svg class="i"><use href="#i-at"/></svg></span><span class="on"><svg class="i"><use href="#i-problems"/></svg><em class="badge">2</em></span></div>
+    <div class="ed" style="grid-template-rows:1fr"><div class="code" data-src="code-err" data-err="7,12" data-squig=""></div>
+      <div class="ss-modal" style="left:50%;top:52%;transform:translate(-50%,-50%);width:500px">
+        <div class="mh"><span class="ic"><svg class="i"><use href="#i-warn"/></svg></span><div><h4>We couldn't read 2 lines</h4><p>The last version that worked is still in the task, so nothing is lost. Fix these and the task updates again.</p></div></div>
+        <div class="list">
+          <div class="pr"><span class="lnc">Line 7</span><div>A comma is missing after “cooked something new”.<small>Each prompt in the list needs a comma after it, except the last one.</small></div></div>
+          <div class="pr"><span class="lnc">Line 12</span><div>“tru” isn't a value SuiteScript knows.<small>Use true or false here.</small></div></div>
+        </div>
+        <div class="safe"><svg class="i s"><use href="#i-check"/></svg>Saved 2 minutes ago · last working version</div>
+        <div class="mf"><span class="ssbtn ai"><svg class="i s"><use href="#i-sparkle"/></svg>Fix with AI</span><span class="ssbtn go"><svg class="i s"><use href="#i-goto"/></svg>Go to line 7</span><span style="flex:1"></span><span class="ssbtn">Keep editing</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="status"><span class="bad"><svg class="i s"><use href="#i-warn"/></svg>2 problems · not saved yet</span><span class="grow"></span><span>Ln 12, Col 13</span><span class="ver">SuiteScript v1</span></div>
+</div></div>
+<div class="backdrop" data-shot="ss-fix" style="flex:1">
+<div class="ssw nopanel" style="height:560px">
+  <div class="tabs"><span class="tab on" style="padding-left:14px"><span class="dot" style="background:#e7c27d"></span>Learner task</span><span class="tab">Answer key</span><span class="tools"><span class="tb"><svg class="i s"><use href="#i-format"/></svg></span><span class="tb on"><svg class="i s"><use href="#i-split"/></svg></span><span class="sep"></span><span class="wbtn"><svg class="i s"><use href="#i-popout"/></svg></span><span class="wbtn x"><svg class="i s"><use href="#i-close"/></svg></span></span></div>
+  <div class="main" style="grid-template-columns:46px 1fr">
+    <div class="act"><span><svg class="i"><use href="#i-outline"/></svg></span><span><svg class="i"><use href="#i-search"/></svg></span><span><svg class="i"><use href="#i-at"/></svg></span><span class="on"><svg class="i"><use href="#i-problems"/></svg><em class="badge">2</em></span></div>
+    <div class="ed" style="grid-template-rows:1fr"><div class="code" data-src="code-fix"></div>
+      <div class="ss-aibar" style="bottom:16px"><span class="spark"><svg class="i s"><use href="#i-sparkle"/></svg></span><span><b style="color:#fff">2 changes suggested.</b> Only these lines change. Uses 1 AI credit.</span><span class="grow"></span><span class="ssbtn">Try again</span><span class="ssbtn">Dismiss</span><span class="ssbtn ok"><svg class="i s"><use href="#i-check"/></svg>Use the fix</span></div>
+    </div>
+  </div>
+  <div class="status"><span style="color:#e7c27d">Reviewing an AI fix</span><span class="grow"></span><span class="ver">SuiteScript v1</span></div>
+</div></div>
+</div>
+<div class="notes">
+<div><b>When it appears</b>Only when an edit has stopped parsing for 1.5 seconds and the author pauses, or on close. While typing, problems show as squiggles and gutter dots; the window doesn't jump in mid-word.</div>
+<div><b>Messages</b>Say what's wrong in plain words, then how to fix it. Line chips jump to the line. “Saved … · last working version” reassures that the task is safe.</div>
+<div><b>Fix with AI</b>Sends only the broken script and the problems. The result is a review diff in place: removed lines struck through in red, added lines in green. Use the fix, try again, or dismiss. Nothing changes until “Use the fix”.</div>
+<div><b>Closing with problems</b>Close shows the same window with “Close and keep the last working version” as the last button. No separate discard dialog.</div>
+</div></section>
+
+<!-- C: pop-out -->
+<section class="frame"><div class="frame-head"><span class="n">C · Pop out</span><h2>Pop out: the same full SuiteScript editor, in its own window that stays on top</h2><span class="grow"></span><span class="chip">Document Picture-in-Picture</span></div>
+<div class="desk" data-shot="ss-popout" style="height:760px">
+  <div class="app" style="left:28px;top:28px;width:760px;height:600px;background:#fbfbfa"><div class="bar"><i></i><i></i><i></i><span style="font:600 11px var(--sans);color:#777;margin-left:10px">AI chat · writing the worksheet</span></div>
+    <div style="padding:24px 28px;display:grid;gap:12px"><div style="height:14px;width:60%;background:#e4e2de;border-radius:7px"></div><div style="height:14px;width:80%;background:#e4e2de;border-radius:7px"></div><div style="height:120px;background:#22282f;border-radius:10px"></div><div style="height:14px;width:50%;background:#e4e2de;border-radius:7px"></div></div></div>
+  <div class="app" style="left:60px;top:470px;width:420px;height:250px;background:#fff"><div class="bar"><i></i><i></i><i></i><span style="font:600 11px var(--sans);color:#777;margin-left:10px">ELT Suite · lesson editor</span></div>
+    <div style="margin:60px auto 0;width:340px;display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:12px;background:var(--surface);font-size:13px"><svg class="i s"><use href="#i-popout"/></svg><span style="flex:1">Editing this task in a pop-out</span><span class="btn sm">Bring back</span></div></div>
+  <div class="ssw" style="position:absolute;right:28px;top:46px;width:1010px;height:640px">
+    <div class="tabs">
+      <span class="mark"><svg width="20" height="20" viewBox="0 0 32 32"><rect width="32" height="32" rx="9" fill="#1d2436"/><path d="M21 10.2c-1-1.6-2.9-2.6-5.1-2.6-3 0-5.2 1.7-5.2 4 0 5.3 10.9 3.1 10.9 8.5 0 2.4-2.3 4.1-5.4 4.1-2.5 0-4.6-1.1-5.5-2.9" fill="none" stroke="#ff8f6b" stroke-width="2.9" stroke-linecap="round"/></svg></span>
+      <span class="tab on"><span class="dot"></span>Learner task</span><span class="tab">Screen instructions</span><span class="tab"><svg class="i s lk"><use href="#i-lock"/></svg>Answer key</span>
+      <span class="tools"><span class="tb"><svg class="i s"><use href="#i-undo"/></svg></span><span class="tb"><svg class="i s"><use href="#i-redo"/></svg></span><span class="tb"><svg class="i s"><use href="#i-format"/></svg></span><span class="tb on"><svg class="i s"><use href="#i-split"/></svg></span><span class="sep"></span>
+      <span class="wbtn" title="Bring back"><svg class="i s"><use href="#i-popin"/></svg></span><span class="wbtn x" title="Close"><svg class="i s"><use href="#i-close"/></svg></span></span>
+    </div>
+    <div class="main" style="grid-template-columns:46px 180px 1fr 280px">
+      <div class="act"><span class="on"><svg class="i"><use href="#i-outline"/></svg></span><span><svg class="i"><use href="#i-search"/></svg></span><span><svg class="i"><use href="#i-at"/></svg></span><span><svg class="i"><use href="#i-problems"/></svg></span><span><svg class="i"><use href="#i-image"/></svg></span><span class="bot"><svg class="i"><use href="#i-help"/></svg></span></div>
+      <div class="side"><h5>OUTLINE</h5><div class="it"><span class="at">@task</span> Talk about…</div><div class="it l2 on"><span class="at">@question</span> Find…</div><div class="it l3">prompts · 4</div><div class="it l3">followUp</div><div class="it l2"><span class="at">@image</span> doc:k29fq</div><div class="it l2"><span class="at">@answers</span></div></div>
+      <div class="ed"><div class="crumbs">Learner task <svg class="i s"><use href="#i-chevr"/></svg> <span class="tk-at">@question</span> <svg class="i s"><use href="#i-chevr"/></svg> <b>prompts</b></div><div class="code" data-src="code-a" data-cur="7" data-fold="4,5,15"></div></div>
+      <div class="pv"><div class="pv-h">LIVE PREVIEW<span class="grow"></span></div><div class="pv-v"><span class="seg" style="transform:scale(.85);transform-origin:left"><span class="on">Learner A</span><span>Learner B</span></span></div>
+        <div class="pv-b"><div class="k" style="margin-bottom:6px">Find someone who</div><div class="serif" style="font-size:14px;margin-bottom:8px">Walk around the class. Ask questions and find someone who…</div><div class="serif" style="font-size:12.5px;display:grid;gap:7px"><span>went to the cinema</span><span style="background:#fdf1ea">cooked something new</span><span>met an old friend</span><span>stayed at home all weekend</span></div></div></div>
+    </div>
+    <div class="status"><span class="ok"><svg class="i s"><use href="#i-check"/></svg>Saved to the task</span><span>0 problems</span><span class="grow"></span><span>Ln 7, Col 27</span><span>Spaces: 2</span><span class="ver">SuiteScript v1</span></div>
+  </div>
+</div>
+<div class="notes">
+<div><b>Same editor</b>The pop-out is the docked window moved into its own window: tabs, outline, code, preview, problems and status bar are all there. Only one control changes: pop out becomes bring back.</div>
+<div><b>Stays on top</b>Opens with Document Picture-in-Picture, so it floats above other apps and teachers can paste from an AI chat without switching tabs. Browsers without it get a normal small window.</div>
+<div><b>The tab it left</b>Shows a quiet bar, “Editing this task in a pop-out”, with Bring back. Closing the pop-out brings the editor back; every valid change is already in the task.</div>
+<div><b>Narrow windows</b>Under 900px the preview folds into the activity bar; under 640px the outline does too. The code area never gets less than 60 columns.</div>
+</div></section>
+
+<!-- D: Live teaching pane -->
+<section class="frame"><div class="frame-head"><span class="n">D · Teach live</span><h2>The live teaching right-hand pane, popped out in the ELT Suite theme</h2></div>
+<div class="desk" data-shot="live-popout" style="height:700px;background:linear-gradient(160deg,#2b3a35,#141b19)">
+  <div class="app" style="left:28px;top:28px;width:800px;height:620px;background:#fff"><div class="bar" style="background:#efeeeb"><i></i><i></i><i></i><span style="font:600 11px var(--sans);color:#777;margin-left:10px">Shared screen · learners see this</span></div>
+    <div style="padding:30px 36px"><div class="k">Task 3 · Find someone who</div><div class="serif" style="font-size:28px;margin:8px 0 20px">Walk around the class. Ask questions and find someone who…</div><div style="display:grid;gap:10px">
+      <div class="card serif" style="padding:14px 16px;font-size:18px">went to the cinema</div><div class="card serif" style="padding:14px 16px;font-size:18px">cooked something new</div><div class="card serif" style="padding:14px 16px;font-size:18px">met an old friend</div><div class="card serif" style="padding:14px 16px;font-size:18px">stayed at home all weekend</div></div></div></div>
+  <div class="win" style="position:absolute;right:28px;top:46px;width:460px;height:610px;border-radius:16px">
+    <div style="display:flex;align-items:center;gap:8px;padding:12px 12px 0 18px"><span style="display:inline-flex;align-items:center;gap:7px;font:700 12.5px var(--sans);color:var(--muted)"><i style="width:8px;height:8px;border-radius:50%;background:#d0574c;box-shadow:0 0 0 3px #f5e4e1"></i>11 of 12 in this lesson</span><span style="flex:1"></span><span class="win-x" style="width:30px;height:30px" title="Dock back into the lesson"><svg class="i s"><use href="#i-popin"/></svg></span><span class="win-x" style="width:30px;height:30px" title="Close"><svg class="i s"><use href="#i-close"/></svg></span></div>
+    <div style="display:flex;gap:-4px;padding:10px 18px 0"><span class="av a1" style="width:26px;height:26px;font-size:9px;margin-right:-5px">MC</span><span class="av a2" style="width:26px;height:26px;font-size:9px;margin-right:-5px">LW</span><span class="av a3" style="width:26px;height:26px;font-size:9px;margin-right:-5px">AK</span><span class="av a4" style="width:26px;height:26px;font-size:9px;margin-right:-5px">SR</span><span class="av a5" style="width:26px;height:26px;font-size:9px;margin-right:-5px">KH</span><span class="av a6" style="width:26px;height:26px;font-size:9px;margin-right:-5px">YT</span><span style="margin-left:12px;font:600 12px var(--sans);color:var(--muted);align-self:center">Sam has a hand up · <u>Lower all</u></span></div>
+    <div style="padding:12px 18px 0"><span class="seg"><span class="on">Live answers</span><span>Teacher notes</span></span></div>
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:12px 18px 0">
+      <div style="border-radius:12px;background:#e5ede6;padding:9px 11px"><b style="font:800 20px var(--sans);color:#4e6b55">4</b><div style="font:700 11.5px var(--sans);color:#4e6b55">Handed in</div></div>
+      <div style="border-radius:12px;background:var(--tint);padding:9px 11px"><b style="font:800 20px var(--sans);color:var(--accent-text)">5</b><div style="font:700 11.5px var(--sans);color:var(--accent-text)">Working</div></div>
+      <div style="border-radius:12px;background:var(--surface);padding:9px 11px"><b style="font:800 20px var(--sans);color:var(--muted)">3</b><div style="font:700 11.5px var(--sans);color:var(--muted)">Not started</div></div></div>
+    <div style="padding:8px 18px 0;font-size:12px;color:var(--muted)">9 of 12 started · 1 checked</div>
+    <div style="padding:10px 18px 0;display:grid;gap:5px">
+      <div style="display:grid;grid-template-columns:118px repeat(4,1fr);gap:4px;font:800 10.5px var(--sans);color:var(--soft);text-align:center"><span></span><span>1 · 83%</span><span>2 · 80%</span><span>3 · 100%</span><span>4 · 100%</span></div>
+      <div style="display:grid;grid-template-columns:118px repeat(4,1fr);gap:4px;align-items:center"><span style="display:flex;align-items:center;gap:6px;font:650 12.5px var(--sans)"><i style="width:6px;height:6px;border-radius:50%;background:#6c9a7a"></i><span class="av a1" style="width:20px;height:20px;font-size:8px;box-shadow:none">MC</span>Mia</span><span style="height:28px;border-radius:7px;display:grid;place-items:center;font:600 12.5px var(--serif);background:#e5ede6;color:#4e6b55">did</span><span style="height:28px;border-radius:7px;display:grid;place-items:center;font:600 12.5px var(--serif);background:#e5ede6;color:#4e6b55">did</span><span style="height:28px;border-radius:7px;display:grid;place-items:center;font:600 12.5px var(--serif);background:#e5ede6;color:#4e6b55">did</span><span style="height:28px;border-radius:7px;display:grid;place-items:center;font:600 12.5px var(--serif);background:#e5ede6;color:#4e6b55">did</span></div><div style="display:grid;grid-template-columns:118px repeat(4,1fr);gap:4px;align-items:center"><span style="display:flex;align-items:center;gap:6px;font:650 12.5px var(--sans)"><i style="width:6px;height:6px;border-radius:50%;background:#6c9a7a"></i><span class="av a2" style="width:20px;height:20px;font-size:8px;box-shadow:none">LW</span>Leo</span><span style="height:28px;border-radius:7px;display:grid;place-items:center;font:600 12.5px var(--serif);background:#e5ede6;color:#4e6b55">did</span><span style="height:28px;border-radius:7px;display:grid;place-items:center;font:600 12.5px var(--serif);background:#f5e4e1;color:#9a5148">do</span><span style="height:28px;border-radius:7px;display:grid;place-items:center;font:600 12.5px var(--serif);background:#e5ede6;color:#4e6b55">did</span><span style="height:28px;border-radius:7px;display:grid;place-items:center;font:600 12.5px var(--serif);background:#e5ede6;color:#4e6b55">did</span></div><div style="display:grid;grid-template-columns:118px repeat(4,1fr);gap:4px;align-items:center"><span style="display:flex;align-items:center;gap:6px;font:650 12.5px var(--sans)"><i style="width:6px;height:6px;border-radius:50%;background:#6c9a7a"></i><span class="av a3" style="width:20px;height:20px;font-size:8px;box-shadow:none">AK</span>Aiko</span><span style="height:28px;border-radius:7px;display:grid;place-items:center;font:600 12.5px var(--serif);background:#e5ede6;color:#4e6b55">did</span><span style="height:28px;border-radius:7px;display:grid;place-items:center;font:600 12.5px var(--serif);background:#e5ede6;color:#4e6b55">did</span><span style="height:28px;border-radius:7px;display:grid;place-items:center;font:600 12.5px var(--serif);background:#f4f4f3;color:#b9b6b0">·</span><span style="height:28px;border-radius:7px;display:grid;place-items:center;font:600 12.5px var(--serif);background:#f4f4f3;color:#b9b6b0">·</span></div><div style="display:grid;grid-template-columns:118px repeat(4,1fr);gap:4px;align-items:center"><span style="display:flex;align-items:center;gap:6px;font:650 12.5px var(--sans)"><i style="width:6px;height:6px;border-radius:50%;background:#c9c6c0"></i><span class="av a4" style="width:20px;height:20px;font-size:8px;box-shadow:none">SR</span>Sam <svg class='i s' style='color:#c9a04b'><use href='#i-flag'/></svg></span><span style="height:28px;border-radius:7px;display:grid;place-items:center;font:600 12.5px var(--serif);background:#f4f4f3;color:#b9b6b0">·</span><span style="height:28px;border-radius:7px;display:grid;place-items:center;font:600 12.5px var(--serif);background:#f4f4f3;color:#b9b6b0">·</span><span style="height:28px;border-radius:7px;display:grid;place-items:center;font:600 12.5px var(--serif);background:#f4f4f3;color:#b9b6b0">·</span><span style="height:28px;border-radius:7px;display:grid;place-items:center;font:600 12.5px var(--serif);background:#f4f4f3;color:#b9b6b0">·</span></div><div style="display:grid;grid-template-columns:118px repeat(4,1fr);gap:4px;align-items:center"><span style="display:flex;align-items:center;gap:6px;font:650 12.5px var(--sans)"><i style="width:6px;height:6px;border-radius:50%;background:#6c9a7a"></i><span class="av a5" style="width:20px;height:20px;font-size:8px;box-shadow:none">KH</span>Ken</span><span style="height:28px;border-radius:7px;display:grid;place-items:center;font:600 12.5px var(--serif);background:#e5ede6;color:#4e6b55">did</span><span style="height:28px;border-radius:7px;display:grid;place-items:center;font:600 12.5px var(--serif);background:#e5ede6;color:#4e6b55">did</span><span style="height:28px;border-radius:7px;display:grid;place-items:center;font:600 12.5px var(--serif);background:#e5ede6;color:#4e6b55">did</span><span style="height:28px;border-radius:7px;display:grid;place-items:center;font:600 12.5px var(--serif);background:#f4f4f3;color:#b9b6b0">·</span></div><div style="display:grid;grid-template-columns:118px repeat(4,1fr);gap:4px;align-items:center"><span style="display:flex;align-items:center;gap:6px;font:650 12.5px var(--sans)"><i style="width:6px;height:6px;border-radius:50%;background:#6c9a7a"></i><span class="av a6" style="width:20px;height:20px;font-size:8px;box-shadow:none">YT</span>Yuki <span style='font:700 10px var(--sans);color:#a2742a'>?</span></span><span style="height:28px;border-radius:7px;display:grid;place-items:center;font:600 12.5px var(--serif);background:#f5e4e1;color:#9a5148">does</span><span style="height:28px;border-radius:7px;display:grid;place-items:center;font:600 12.5px var(--serif);background:#e5ede6;color:#4e6b55">did</span><span style="height:28px;border-radius:7px;display:grid;place-items:center;font:600 12.5px var(--serif);background:#f4f4f3;color:#b9b6b0">·</span><span style="height:28px;border-radius:7px;display:grid;place-items:center;font:600 12.5px var(--serif);background:#f4f4f3;color:#b9b6b0">·</span></div>
+    </div>
+    <div style="margin:12px 18px 0;border-radius:12px;background:var(--surface);padding:10px 12px;font-size:12.5px"><b>Question 2:</b> two learners wrote “do” for “did”.</div>
+  </div>
+</div>
+<div class="notes">
+<div><b>Today → proposed</b>The live answers window (useLivePopout, LivePanel) loses its WinHead (icon, “Live answers · only you see this” kicker, title, sub-title). Like SuiteScript, it keeps only two buttons at the top right: dock back and close.</div>
+<div><b>Same content</b>Everything in the docked pane stays: who is in the lesson and hands up, Live answers and Teacher notes, Handed in, Working and Not started, the learner-by-question grid with percentages, and one line worth raising.</div>
+<div><b>ELT Suite theme</b>White paper, the class accent, the usual right and wrong tints. The window title (for the taskbar) stays “Live answers · task · ELT Suite”.</div>
+<div><b>Privacy</b>The window is the teacher's own and is never part of the shared tab, so names and answers stay private. The docked place shows “Live answers are in their own window” as today.</div>
+</div></section>
+
+<!-- E: editor parity -->
+<section class="frame"><div class="frame-head"><span class="n">E · Editor parity</span><h2>Icons, command palette and keyboard: on a par with mainstream code editors</h2></div>
+<div class="row" style="flex-wrap:nowrap;align-items:stretch">
+<div style="flex:1" data-shot="ss-icons">
+<p class="cap">One icon family, 24px grid, 1.7 stroke (replaces mixed glyphs such as ▸ ▾ × ↑ ↓)</p>
+<div class="icon-grid">
+<div><svg class="i l"><use href="#i-outline"/></svg>Outline<small>Ctrl Shift O</small></div>
+<div><svg class="i l"><use href="#i-search"/></svg>Find<small>Ctrl F</small></div>
+<div><svg class="i l"><use href="#i-replace"/></svg>Replace<small>Ctrl H</small></div>
+<div><svg class="i l"><use href="#i-at"/></svg>Commands<small>@</small></div>
+<div><svg class="i l"><use href="#i-command"/></svg>Palette<small>Ctrl Shift P</small></div>
+<div><svg class="i l"><use href="#i-problems"/></svg>Problems<small>Ctrl Shift M</small></div>
+<div><svg class="i l"><use href="#i-format"/></svg>Format<small>Shift Alt F</small></div>
+<div><svg class="i l"><use href="#i-wrap"/></svg>Wrap<small>Alt Z</small></div>
+<div><svg class="i l"><use href="#i-goto"/></svg>Go to line<small>Ctrl G</small></div>
+<div><svg class="i l"><use href="#i-undo"/></svg>Undo<small>Ctrl Z</small></div>
+<div><svg class="i l"><use href="#i-redo"/></svg>Redo<small>Ctrl Y</small></div>
+<div><svg class="i l"><use href="#i-split"/></svg>Preview<small>Ctrl K V</small></div>
+<div><svg class="i l"><use href="#i-minimap"/></svg>Minimap<small>toggle</small></div>
+<div><svg class="i l"><use href="#i-fold"/></svg>Fold<small>Ctrl Shift [</small></div>
+<div><svg class="i l"><use href="#i-sparkle"/></svg>Fix with AI<small>Ctrl .</small></div>
+<div><svg class="i l"><use href="#i-image"/></svg>Media<small>@image</small></div>
+<div><svg class="i l"><use href="#i-popout"/></svg>Pop out<small>Ctrl Shift W</small></div>
+<div><svg class="i l"><use href="#i-close"/></svg>Close<small>Esc</small></div>
+</div></div>
+<div class="stage" data-shot="ss-palette" style="flex:.9;background:#0f141a;border-radius:14px">
+<div class="ss-pop" style="position:relative;width:100%">
+  <div style="padding:10px;border-bottom:1px solid #33404c"><div style="height:34px;border-radius:7px;background:#141a20;border:1px solid #c98a62;display:flex;align-items:center;padding:0 10px;font:13px var(--mono);color:#fff">&gt; for<span style="border-left:1.5px solid #fff;height:16px;margin-left:1px"></span></div></div>
+  <div class="hd"><span>COMMANDS</span><span>Recently used</span></div>
+  <div class="r on"><svg class="i s"><use href="#i-format"/></svg>Format document<small><span class="kbd">Shift</span> <span class="kbd">Alt</span> <span class="kbd">F</span></small></div>
+  <div class="r"><svg class="i s"><use href="#i-sparkle"/></svg>Fix problems with AI<small><span class="kbd">Ctrl</span> <span class="kbd">.</span></small></div>
+  <div class="r"><svg class="i s"><use href="#i-split"/></svg>Preview for Learner B</div>
+  <div class="r"><svg class="i s"><use href="#i-fold"/></svg>Fold all commands<small><span class="kbd">Ctrl</span> <span class="kbd">K</span> <span class="kbd">0</span></small></div>
+  <div class="r"><svg class="i s"><use href="#i-copy"/></svg>Copy AI instructions for this field</div>
+  <div class="hd"><span>INSERT</span><span></span></div>
+  <div class="r"><span class="kd">@</span>@question · Find someone who<small>question type</small></div>
+  <div class="r"><span class="kd">@</span>@image · from your files<small>media</small></div>
+  <div class="r"><span class="kd q">#</span>Go to line…<small><span class="kbd">Ctrl</span> <span class="kbd">G</span></small></div>
+</div>
+<div style="margin-top:16px;color:#9fb0bd;font-size:12.5px;line-height:1.7"><b style="color:#fff">Keyboard parity.</b> Multi-cursor (Alt Click, Ctrl Alt ↓), Ctrl D next match, Ctrl L select line, Alt ↑↓ move line, Shift Alt ↑↓ copy line, Ctrl Shift K delete line, Ctrl / comment, Ctrl ] indent, auto-close brackets and quotes, sticky scroll for the open command, Ctrl + / − text size.</div>
+</div>
+</div>
+<div class="notes">
+<div><b>Icons</b>All editor controls use the shared 24px line icons, drawn once for SuiteScript (#c8d4db on dark) and ELT Suite (ink on light). No text glyphs as icons; every icon button has a tooltip with its shortcut.</div>
+<div><b>Command palette</b>Ctrl Shift P lists commands and inserts; typing “&gt;” filters commands, “@” inserts, “#” goes to a line. Recently used first.</div>
+<div><b>Autocomplete and help</b>Suggestions show a kind badge (@ command, " value), a short description and the shortcut. Hover over any command or key for its help card.</div>
+</div></section>
+</body></html>
