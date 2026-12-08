@@ -120,7 +120,7 @@ export function MediaArchive() {
   });
   const pick = (k: Section) => {
     setSection(k);
-    window.history.replaceState(null, '', k === 'media' ? '/archive' : `/archive?show=${k}`);
+    window.history.replaceState(null, '', k === 'media' ? '/my-files' : `/my-files?show=${k}`);
   };
   const allItems = useArchive(uid, true);
   const items = useMemo(() => allItems?.filter((i) => !i.deletedAt) ?? null, [allItems]);
@@ -213,7 +213,7 @@ export function MediaArchive() {
   const orgAdmin = !!myOrg && !!user?.email && myOrg.adminEmails.some((e) => e.toLowerCase() === user.email!.toLowerCase());
   const libraries = (drive || []).filter((f) => orgAdmin || f.owner === uid || f.memberIds.includes(uid || ''));
   const openLibrary = libraries.find((f) => f.id === libraryId) || (section === 'library' ? libraries[0] : null);
-  const chooseLibrary = (id: string) => { setLibraryId(id); setSection('library'); window.history.replaceState(null, '', '/archive?library=' + encodeURIComponent(id)); };
+  const chooseLibrary = (id: string) => { setLibraryId(id); setSection('library'); window.history.replaceState(null, '', '/my-files?library=' + encodeURIComponent(id)); };
   const orgFolders = useMemo(() => (drive ?? []).filter((f) => f.owner === uid || (f as { members?: Record<string, { role: string }> }).members?.[uid ?? '']?.role === 'edit'), [drive, uid]);
   const [toOrg, setToOrg] = useState<SharedDoc | null>(null);
   const classLessons = useClassLessons(uid);

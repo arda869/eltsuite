@@ -111,7 +111,7 @@ export function TopBar({ children }: { children?: ReactNode }) {
                 Messages
               </Link>
               {profile?.role === 'teacher' && (
-                <Link role="menuitem" className="menu-link" to="/archive" onClick={() => setOpen(false)}>
+                <Link role="menuitem" className="menu-link" to="/my-files" onClick={() => setOpen(false)}>
                   <UiIcon name="archive" size={15} />
                   My Files
                 </Link>

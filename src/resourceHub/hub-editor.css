@@ -362,3 +362,6 @@ html:root .rhe-head-actions { align-items: center; }
 html:root .rhe-head-actions > :is(a, button) { margin: 0; height: 40px; min-height: 40px; box-sizing: border-box; padding: 0 16px; line-height: 1; }
 html:root .rhl-head-r .rhl-more { width: 36px; padding: 0; display: grid; place-items: center; }
 .rhe-style-field { margin: 20px 0 0; padding: 0; border: 0; min-width: 0; }
+
+/* The Hub editor lines up with the Hub and every other page: 12px at each side, like styles.css .shell. */
+html:root .shell.rhe-shell { padding-inline:12px; }

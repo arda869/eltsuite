@@ -219,7 +219,7 @@ const J = {
     await s.p.getByRole('button',{name:'Apps',exact:true}).click();
     await s.p.getByRole('searchbox',{name:'Find an app',exact:true}).fill('My Files');
     await s.p.getByRole('menuitem',{name:'My Files',exact:true}).click();
-    await s.p.waitForURL('**/archive');
+    await s.p.waitForURL('**/my-files');
     if(await s.p.locator('.apps-pop').count())throw Error('Apps menu stayed open after navigation');
     return s;
   },

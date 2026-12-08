@@ -33,7 +33,7 @@ function StudioBar({ app, where, status, children }: { app: string; where: React
   }, [app]);
   return (
     <header className="studio-bar">
-      <Link to="/archive" className="studio-brand" aria-label="ELT Suite">
+      <Link to="/my-files" className="studio-brand" aria-label="ELT Suite">
         <Wordmark />
       </Link>
       <span className="studio-app">{app}</span>
@@ -42,7 +42,7 @@ function StudioBar({ app, where, status, children }: { app: string; where: React
       {status}
       {children}
       <HelpMenu />
-      <button type="button" className="btn small-btn" onClick={() => (window.opener ? window.close() : (window.location.href = '/archive'))}>
+      <button type="button" className="btn small-btn" onClick={() => (window.opener ? window.close() : (window.location.href = '/my-files'))}>
         Done
       </button>
     </header>

@@ -24,7 +24,7 @@ const NEW: { label: string; kind: DocKind; ltype?: LType; hint: string }[] = [
 
 export function LibraryPage() {
   const [qs] = useSearchParams();
-  return <Navigate to={'/archive?library=' + encodeURIComponent(qs.get('f') || '')} replace />;
+  return <Navigate to={'/my-files?library=' + encodeURIComponent(qs.get('f') || '')} replace />;
 }
 
 

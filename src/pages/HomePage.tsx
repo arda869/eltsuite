@@ -215,7 +215,7 @@ export function HomePage() {
             <section className="hm-card" aria-labelledby="hm-files">
               <header>
                 <h2 id="hm-files">Jump back in</h2>
-                <Link to="/archive" className="hm-more">My Files</Link>
+                <Link to="/my-files" className="hm-more">My Files</Link>
               </header>
               {docs.mine === null || docs.withMe === null ? <p className="hm-empty" role="status">One moment…</p> : recent.length ? (
                 <div className="hm-files">

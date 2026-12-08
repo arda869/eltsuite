@@ -94,7 +94,7 @@ export function SharedPage() {
           <UiIcon name="lock" size={26} />
           <h1 className="page-title">{sh === null ? 'This is no longer shared' : 'This isn’t shared with you'}</h1>
           <p className="hint">{sh === null ? 'The teacher who shared it has stopped sharing it.' : 'Ask the teacher who sent the link to share it with you, or to share it with anyone who has the link.'}</p>
-          <Link className="btn" to="/archive?show=shared">
+          <Link className="btn" to="/my-files?show=shared">
             Shared with me
           </Link>
         </div>
@@ -318,7 +318,7 @@ function CopyOut({ sh, tasks, onClose }: { sh: Share; tasks: SharedTask[]; onClo
     try {
       if (sh.kind === 'media') {
         await copyMediaToArchive(sh, user.uid);
-        navigate('/archive');
+        navigate('/my-files');
       } else if (sh.kind === 'lesson') {
         const id = await copyLessonInto(sh, tasks, toClass);
         navigate(`/class/${toClass}/lesson/${id}`);

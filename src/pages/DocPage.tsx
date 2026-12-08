@@ -118,7 +118,7 @@ export function DocPage() {
   if (shareToken && linkState === 'error' && !role) return <div className="dp-msg">{linkError}<Link to="/">Back to ELT Suite</Link></div>;
   if (!lesson && d === undefined) return <div className="dp-msg">Opening…</div>;
   if (!lesson && d && startN && start === undefined) return <div className="dp-msg">Opening…</div>;
-  if (!lesson && d?.deletedAt) return <div className="dp-msg">This file is in the recycle bin.<Link to="/archive?show=bin">Open My Files</Link></div>;
+  if (!lesson && d?.deletedAt) return <div className="dp-msg">This file is in the recycle bin.<Link to="/my-files?show=bin">Open My Files</Link></div>;
   if (!lesson && (d === null || !role)) return <div className="dp-msg">This document isn’t shared with you, or it’s been deleted.<Link to="/">Back to ELT Suite</Link></div>;
   const docKey = lesson ? key : d!.docKey;
   const cite = ((d as { citeStyle?: CiteStyle } | null | undefined)?.citeStyle ?? 'apa') as CiteStyle;
@@ -138,7 +138,7 @@ export function DocPage() {
       {kind === 'lesson' ? (
         <TopBar>
           <nav aria-label="Breadcrumb" className="crumbs lf-crumbs">
-            <Link to="/archive?s=docs">My Files</Link>
+            <Link to="/my-files?s=docs">My Files</Link>
             <span aria-hidden="true">/</span>
             {canRename ? (
               <input className="lf-crumb-title" value={title} onChange={(e) => setTitle(e.target.value)} onBlur={() => title.trim() !== d!.title && void renameDoc(d!.id, title)} onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} aria-label="Title" />
@@ -156,7 +156,7 @@ export function DocPage() {
         </TopBar>
       ) : (
       <header className="dp-bar">
-<Link to={profile?.role === 'learner' ? '/' : inDesigner ? '/design' : '/archive?s=docs'} className="dp-home" aria-label={inDesigner ? 'Back to Designer' : 'Back to My Files'}>
+<Link to={profile?.role === 'learner' ? '/' : inDesigner ? '/design' : '/my-files?s=docs'} className="dp-home" aria-label={inDesigner ? 'Back to Designer' : 'Back to My Files'}>
           <Mark size={30} />
         </Link>
         <OrgLogo />

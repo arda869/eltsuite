@@ -156,7 +156,7 @@ export function ResourceHubPage() {
   const activityCards = (items: HubActivity[]) => <div className="rh-activity-grid">{items.map(a => <ActivityCard key={a.id} activity={a} saved={hub.savedIds.includes(a.id)} onOpen={() => openActivity(a.id)} onSave={() => hub.toggleSaved(a.id)} />)}</div>;
   const collectionCards = (collections: HubCollection[]) => <div className="rh-collection-grid">{collections.map(c => <CollectionCard key={c.id} collection={c} readyCount={activities.filter(a => a.collectionId === c.id && a.status === 'ready').length} onClick={() => setRoute({ tab: 'collections', collection: c.id })} followed={hub.followedIds.includes(c.id)} onFollow={() => hub.toggleFollowed(c.id)} />)}</div>;
   const clearDetail = () => setRoute({ tab, collection: selectedCollection?.id });
-  return <div className="shell rh-app-shell"><TopBar><nav className="rh-top-links" aria-label="Resource Hub"><Link to="/archive">My files</Link></nav></TopBar>
+  return <div className="shell rh-app-shell"><TopBar><nav className="rh-top-links" aria-label="Resource Hub"><Link to="/my-files">My files</Link></nav></TopBar>
     <main className="rh-main">
       {/* One bar: Discover and My shelves on the home pages, the Hub's actions on every page. */}
       {/* Only when it has something in it: no empty bar on an activity page. */}

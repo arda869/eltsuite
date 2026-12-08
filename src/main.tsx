@@ -110,6 +110,12 @@ const ShortcutRunner = lazy(() => import('./components/ShortcutRunner').then(m =
 const StartGuide = lazy(() => import('./start/GetStarted').then(m => ({ default: m.StartGuide })));
 const FeatureDiscovery = lazy(() => import('./discovery/FeatureDiscovery').then(m => ({ default: m.FeatureDiscovery })));
 
+// My Files used to live at /archive. Old links, bookmarks and emails still open it, with their options.
+function OldFilesAddress() {
+  const { search, hash } = useLocation();
+  return <Navigate to={'/my-files' + search + hash} replace />;
+}
+
 function ClassAssistantRedirect() {
   const { classId } = useParams();
   return <Navigate to={`/class/${classId}`} replace />;
@@ -289,7 +295,8 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/r/:token" element={<SharedRecap />} />
           <Route path="/play/:classId/:mediaId" element={<PlayPage />} />
           <Route path="/library" element={<TeacherOnly><LibraryPage /></TeacherOnly>} />
-          <Route path="/archive" element={<TeacherOnly><MediaArchive /></TeacherOnly>} />
+          <Route path="/my-files" element={<TeacherOnly><MediaArchive /></TeacherOnly>} />
+          <Route path="/archive" element={<OldFilesAddress />} />
           <Route path="/resource-hub" element={<TeacherOnly><ResourceHubPage /></TeacherOnly>} />
           <Route path="/resource-hub/admin" element={<TeacherOnly><ResourceHubAdminPage /></TeacherOnly>} />
           <Route path="/resource-hub/admin/:id" element={<TeacherOnly><ResourceHubAdminPage /></TeacherOnly>} />
