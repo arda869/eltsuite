@@ -9273,3 +9273,15 @@ html:root .dp.k-pdf .pdff-bar { position: sticky; top: var(--suite-header-height
 .sk-page::after, .pdf-stack .pdf-wait::after { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(38, 36, 32, .06) 50%, transparent 70%); background-size: 250% 100%; animation: pdf-sk 1.4s ease infinite; }
 .pdf-stack .pdf-wait { position: relative; overflow: hidden; background: #fff; }
 @media (prefers-reduced-motion: reduce) { .pdff-spin, .pdff-skel .sk, .sk-page::after, .pdf-stack .pdf-wait::after { animation: none; } }
+/* My Files on a phone or narrow window: one column, each part as tall as it needs.
+   (The single minmax(0, 1fr) row above is for the wide layout; stacked, it squeezed
+   the places to nothing and laid the files over the info pane.) */
+@media (max-width: 960px) {
+  .lib-shell > .ma, .ma { grid-template-rows: none; grid-auto-rows: auto; min-height: 0; align-items: start; }
+  .ma > .ma-side { max-height: none; }
+  .ma > .ma-main > .ma-files { min-height: 240px; }
+  /* The page scrolls as a whole here, also when Messages is docked (that rule fixes
+     the height for the wide layout; :not(#_) only lifts this rule above it). */
+  body:has(.dock-bar) .lib-shell:not(#_) { height: auto; }
+  .lib-shell > .ma { flex: none; }
+}
