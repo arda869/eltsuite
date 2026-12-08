@@ -23,7 +23,7 @@ import { MainNav } from './ColleaguesPage';
 import { UiIcon } from '../components/UiIcon';
 import { Loader } from '../components/Loader';
 import { useAuth } from '../lib/auth';
-import { addFolder, archiveRemove, archiveUpdate, downloadItem, downloadZip, findUses, formatBytes, inTree, leafOf, moveItems, parentOf, removeFolder, renameFolder, useArchive, useFolders, type ArchiveItem } from '../lib/archive';
+import { addFolder, archiveRemove, archiveUpdate, downloadItem, downloadZip, findUses, formatBytes, inTree, leafOf, moveItems, parentOf, removeFolderMarks, renameFolder, useArchive, useFolders, type ArchiveItem } from '../lib/archive';
 import { useMyShares } from '../lib/sharing';
 import { openMenu, type MenuItem } from '../components/ContextMenu';
 import { useImageSrc } from '../editor/PackNode';
@@ -377,46 +377,63 @@ export function MediaArchive() {
     else if (e.task) await renameLibTask(uid, e.task.id, n).catch(() => void tell('We couldn’t rename this task. Try again.'));
     else if (e.doc) await renameDoc(e.doc.id, n).catch((e) => void tell(e.message));
   };
-  const deleteF = async (f: string) => {
-    const n = countIn(f);
-    if (!(await ask(`Delete the folder “${leafOf(f)}”? ${n ? `The ${n === 1 ? 'item' : `${n} items`} in it move up to ${parentOf(f) ? `“${leafOf(parentOf(f))}”` : 'the library'}.` : 'It’s empty.'}`, { ok: 'Delete the folder' }))) return;
+  // Deleting works like a drive: files and documents go to the recycle bin (a folder's
+  // contents too, keeping their place, so a restore brings the folder back); library
+  // tasks in a deleted folder move up, because taking a task out of the library can't
+  // be undone; the folder is forgotten only once everything inside has gone.
+  const removeAll = async (picked: Entry[], pickedFolders: string[]) => {
     if (!uid) return;
-    let folderDeleted = false;
-    try {
-      await removeFolder(uid, f, all, allFolders);
-      folderDeleted = true;
-      const results = await Promise.allSettled([
-        moveLibTasks(uid, tasks.filter((t) => inTree(t.folder, f)).map((t) => t.id), parentOf(f)),
-        ...ownDocs.filter((d) => inTree(d.path || '', f)).map((d) => setDocPath(d.id, parentOf(f))),
-      ]);
-      if (results.some((result) => result.status === 'rejected')) throw new Error('Some contents could not be moved.');
-    } catch {
-      await tell('We couldn’t finish deleting this folder and moving everything inside it. Check the folder and its parent for items that need moving.');
-      if (folderDeleted && inTree(folder, f)) setFolder(parentOf(f));
-      setSel(folderDeleted ? new Set() : new Set(['f:' + f]));
+    const lockedOut = pickedFolders.filter(inClasses);
+    const folders = pickedFolders.filter((f) => f && !inClasses(f)).filter((f, _, a) => !a.some((g) => g !== f && inTree(f, g)));
+    const inside = entries.filter((e) => folders.some((f) => inTree(e.folder, f)) && !picked.some((p) => p.key === e.key));
+    const list = picked.filter((e) => !e.cls && !e.hand);
+    const binned = [...list.filter((e) => e.item || e.doc), ...inside.filter((e) => e.item || e.doc)];
+    const moving = inside.filter((e) => e.task);
+    const stuck = inside.filter((e) => e.cls || e.hand);
+    if (!list.length && !folders.length) {
+      if (lockedOut.length || picked.length) await tell('Class folders, class lessons and hand-ins can’t be deleted here. Delete them in the class.');
       return;
     }
-    if (inTree(folder, f)) setFolder(parentOf(f));
-    setSel(new Set());
-  };
-  const removeE = async (list: Entry[]) => {
-    if (!list.length || !uid) return;
-    const lessons = list.reduce((s, e) => s + (e.task?.uses.length ?? 0), 0);
-    
-    if (!(await ask(`${list.length === 1 ? `Remove “${list[0].name}”?` : `Remove ${list.length} items?`} Files go to the recycle bin for 30 days and still count towards storage. Existing lessons keep their media until permanent deletion.${lessons ? ' Tasks already in lessons stay there, no longer linked.' : ''}`.trim(), { ok: 'Remove' }))) return;
-    list = list.filter((e) => !e.cls && !e.hand);
-    if (!list.length) return;
+    const lessons = list.reduce((n, e) => n + (e.task?.uses.length ?? 0), 0);
+    const what = folders.length === 1 && !list.length
+      ? `Delete the folder “${leafOf(folders[0])}”${inside.length ? ` and the ${inside.length === 1 ? 'item' : `${inside.length} items`} in it` : ''}?`
+      : list.length === 1 && !folders.length ? `Delete “${list[0].name}”?`
+      : `Delete ${[folders.length ? `${folders.length} ${folders.length === 1 ? 'folder' : 'folders'}` : '', list.length ? `${list.length} ${list.length === 1 ? 'item' : 'items'}` : ''].filter(Boolean).join(' and ')}?`;
+    const notes = [
+      binned.length ? 'Files go to the recycle bin for 30 days. You can restore them there, and they still count towards your space.' : '',
+      moving.length ? `${moving.length === 1 ? 'A task' : `${moving.length} tasks`} in ${folders.length === 1 ? 'it' : 'them'} ${moving.length === 1 ? 'moves' : 'move'} up a folder.` : '',
+      list.some((e) => e.task) ? `Tasks leave the library.${lessons ? ' Lessons keep their copies.' : ''}` : '',
+    ].filter(Boolean).join(' ');
+    if (!(await ask(`${what} ${notes}`.trim(), { ok: 'Delete' }))) return;
     const failed: Entry[] = [];
-    for (const e of list) {
+    for (const e of binned) {
       try {
         if (e.item) await archiveRemove(uid, e.item.id, e.item);
-        else if (e.task) await removeLibTask(uid, e.task);
         else if (e.doc) await removeSharedDoc(e.doc.id);
       } catch { failed.push(e); }
     }
+    for (const e of list.filter((x) => x.task)) {
+      try { await removeLibTask(uid, e.task!); } catch { failed.push(e); }
+    }
+    let foldersLeft = 0;
+    for (const f of folders) {
+      const tasksHere = moving.filter((e) => inTree(e.folder, f)).map((e) => e.task!.id);
+      try { if (tasksHere.length) await moveLibTasks(uid, tasksHere, parentOf(f)); } catch { failed.push(...moving.filter((e) => inTree(e.folder, f))); }
+      // Keep the folder while anything in it is still there, so nothing is left without a place.
+      if (failed.some((e) => inTree(e.folder, f)) || stuck.some((e) => inTree(e.folder, f))) { foldersLeft++; continue; }
+      try { await removeFolderMarks(uid, f, allFolders); } catch { foldersLeft++; }
+    }
+    if (folders.some((f) => inTree(folder, f)) && !foldersLeft) setFolder(parentOf(folders.find((f) => inTree(folder, f))!));
     setSel(new Set(failed.map((e) => e.key)));
-    if (failed.length) await tell(`${failed.length} ${failed.length === 1 ? 'item was' : 'items were'} not removed: ${failed.map((e) => e.name).join(', ')}. The remaining selection is ready to retry.`);
+    const problems = [
+      failed.length ? `We couldn’t delete ${failed.length === 1 ? '1 item' : `${failed.length} items`}: ${failed.map((e) => e.name).join(', ')}. They’re still selected, so you can try again.` : '',
+      stuck.length ? `${stuck.length === 1 ? 'A class lesson or hand-in' : `${stuck.length} class lessons or hand-ins`} can’t be deleted here, so ${foldersLeft === 1 ? 'its folder stays' : 'their folders stay'}.` : '',
+      lockedOut.length ? 'Class folders can’t be deleted here. Delete them in the class.' : '',
+    ].filter(Boolean);
+    if (problems.length) await tell(problems.join(' '));
   };
+  const deleteF = (f: string) => removeAll([], [f]);
+  const removeE = (list: Entry[]) => removeAll(list, []);
   const downloadOffline = async (entry: Entry) => {
     setBusy('Preparing offline HTML and embedding media…');
     try {
@@ -540,7 +557,7 @@ export function MediaArchive() {
       return [
         ...(selEntries.length ? [{ label:'Cut',icon:'cut',hint:'Ctrl/⌘ X',onClick:()=>beginCut([...selEntries.map(e=>e.key),...selFolders.map(f=>'f:'+f)]) } as MenuItem,{ label: `Move ${selEntries.length} items to…`, icon: 'folder', onClick: () => setMoving(selEntries) } as MenuItem] : []),
         { label: `Download ${sel.size} items`, icon: 'import', onClick: () => void download(selEntries, selFolders) },
-        ...(selEntries.length ? ['sep' as const, { label: `Remove ${selEntries.length} from the library`, icon: 'trash', danger: true, onClick: () => void removeE(selEntries) } as MenuItem] : []),
+        ...(selEntries.length || selFolders.length ? ['sep' as const, { label: `Delete ${selEntries.length + selFolders.length} ${selEntries.length + selFolders.length === 1 ? 'item' : 'items'}`, icon: 'trash', danger: true, onClick: () => void removeAll(selEntries, selFolders) } as MenuItem] : []),
       ];
     if (en.hand)
       return [{ label: 'Open', icon: 'fullscreen', onClick: () => openE(en) }];
@@ -732,7 +749,7 @@ export function MediaArchive() {
         e.preventDefault();
         if (e.key === 'Enter' && one.startsWith('f:')) setFolder(one.slice(2));
         else setRenaming(one);
-      } else if ((e.key === 'Delete' || e.key === 'Backspace') && selEntries.length) e.preventDefault(), void removeE(selEntries);
+      } else if ((e.key === 'Delete' || e.key === 'Backspace') && (selEntries.length || selFolders.length)) e.preventDefault(), void removeAll(selEntries, selFolders);
     };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);

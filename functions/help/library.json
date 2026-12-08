@@ -1248,7 +1248,7 @@
       "requiresAi": false,
       "related": [
         "material-import",
-        "question-bank"
+        "reuse-task"
       ],
       "benefit": "",
       "reviewedAt": "2026-11-01",
@@ -1923,22 +1923,22 @@
       "verification": "Source reviewed; availability depends on account and device."
     },
     {
-      "id": "question-bank",
+      "id": "reuse-task",
       "category": "Questions and activities",
-      "title": "Save and reuse a question or task",
+      "title": "Use a task again in another lesson",
       "questions": [
-        "How do I save a task to my question bank?",
         "Can I reuse questions in another lesson?",
-        "How do I find saved questions by level?"
+        "How do I copy a task into another lesson?",
+        "Where did the question bank go?"
       ],
-      "keywords": "save and reuse a question or task how do i save a task to my question bank? can i reuse questions in another lesson? how do i find saved questions by level?",
-      "summary": "The question bank stores reusable questions and tasks with searchable details.",
+      "keywords": "reuse a question or task in another lesson copy tasks from another lesson question bank removed resource hub",
+      "summary": "Copy tasks from any of your lessons, or bring one in from the Resource Hub. The question bank has been retired.",
       "steps": [
-        "Use the relevant Save to the library or question-bank control on the task/question.",
-        "Give it a useful name and add the available tags, level or skill details.",
-        "Open My question bank or the resources task picker when building another lesson, filter the saved material and insert a copy. Check its answers and context in the new lesson."
+        "Open the lesson you want the task in.",
+        "Choose Copy tasks from another lesson…, pick the lesson and tick the tasks you want. They arrive with their answers.",
+        "Or open the Resource Hub, find an activity and choose Copy to a Class. Check the answers and the instructions in the new lesson."
       ],
-      "source": "src/components/QuestionBank.tsx; src/pages/ArchiveLibrary.tsx; src/pages/LessonEditor.tsx",
+      "source": "src/pages/LessonEditor.tsx; src/resourceHub/ResourceDetail.tsx",
       "href": "/classes",
       "action": "Open Classes",
       "app": "classes",
@@ -1948,7 +1948,7 @@
         "task-add"
       ],
       "benefit": "",
-      "reviewedAt": "2026-11-01",
+      "reviewedAt": "2026-12-08",
       "verification": "Source reviewed; availability depends on account and device."
     },
     {

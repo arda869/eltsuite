@@ -49,6 +49,11 @@ export const LESSON_TYPES: { v: Item['type']; label: string; hint: string }[] = 
 ];
 export type LessonRow = { id: string; order: number; kind: 'task' | 'section'; title: string; instructions: string; instrDoc?: JSONContent | null; content: JSONContent; print?: Paper | null; layout?: 'single' | 'two' | 'two-wide' | 'media'; colScroll?: 'separate' | 'together'; teacherNotes?: string; teacherNotesDoc?: JSONContent | null; anchor?: string; identity?: ActivityIdentity | null };
 const rowsCol = (id: string) => collection(db, 'sharedDocs', id, 'tasks');
+const TRASH = (
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
+  </svg>
+);
 const notesCol = (id: string) => collection(db, 'sharedDocs', id, 'taskNotes');
 const EMPTY: JSONContent = { type: 'doc', content: [{ type: 'paragraph' }] };
 const hasCommunicativeActivity = (node?: JSONContent | null): boolean => !!node && (node.type === 'communicativeActivity' || !!node.content?.some(hasCommunicativeActivity));
@@ -308,6 +313,19 @@ export function LessonFile({ d, canEdit, headerSlot, viewSlot }: { d: SharedDoc;
     list.forEach((r, k) => b.update(doc(rowsCol(d.id), r.id), { order: k }));
     await b.commit();
   };
+  // Deleting asks first, drops any change still waiting to be saved, and the next task is chosen.
+  const removeRow = async (r: LessonRow) => {
+    const name = r.title || (r.kind === 'section' ? 'Section' : 'Untitled task');
+    const ok = await ask(r.kind === 'section' ? `Delete the section “${name}”? Its tasks stay.` : `Delete the task “${name}”? You can’t undo this.`);
+    if (!ok) return;
+    window.clearTimeout(saveT.current[r.id]);
+    delete pendingChanges.current[r.id];
+    try {
+      await deleteDoc(doc(rowsCol(d.id), r.id));
+    } catch {
+      void tell('We couldn’t delete that just now. Check your connection and try again.');
+    }
+  };
   const move = async (id: string, by: number) => {
     const list = [...rows];
     const i = list.findIndex((r) => r.id === id);
@@ -333,7 +351,7 @@ export function LessonFile({ d, canEdit, headerSlot, viewSlot }: { d: SharedDoc;
                     <span className="lf-acts">
                       <button type="button" className="icon-btn" aria-label="Move up" onClick={() => void move(cur.id, -1)}>↑</button>
                       <button type="button" className="icon-btn" aria-label="Move down" onClick={() => void move(cur.id, 1)}>↓</button>
-                      <button type="button" className="btn link small" onClick={() => void ask(`Delete “${cur.title}”?`).then((ok) => ok && void deleteDoc(doc(rowsCol(d.id), cur.id)))}>Delete</button>
+                      <button type="button" className="btn link small" onClick={() => void removeRow(cur)}>Delete</button>
                     </span>
                   )}
                 </div>
@@ -386,10 +404,17 @@ export function LessonFile({ d, canEdit, headerSlot, viewSlot }: { d: SharedDoc;
                 onDrop={e => { e.preventDefault(); if (dragId && dropAt !== null) void reorder(dragId, dropAt); setDragId(null); setDropAt(null); }}
                 onDragEnd={() => { setDragId(null); setDropAt(null); }}>
                 {canEdit && <span className="drag-handle" aria-hidden="true" title="Drag to move">⋮⋮</span>}
-                <button type="button" className="task-pick" onClick={() => setSel(r.id)}>
+                <button type="button" className="task-pick" onClick={() => setSel(r.id)} onKeyDown={e => { if (canEdit && e.key === 'Delete') { e.preventDefault(); void removeRow(r); } }} aria-keyshortcuts={canEdit ? 'Delete' : undefined}>
                   {r.kind === 'task' && <span className="n">{++n}</span>}
                   <span className={r.kind === 'section' ? 'section-row' : ''}>{r.title || (r.kind === 'section' ? 'Section' : 'Task')}</span>
                 </button>
+                {canEdit && (
+                  <span className="row-actions">
+                    <button type="button" className="row-act" title={r.kind === 'section' ? 'Delete section' : 'Delete task'} aria-label={r.kind === 'section' ? 'Delete section' : 'Delete task'} onClick={() => void removeRow(r)}>
+                      {TRASH}
+                    </button>
+                  </span>
+                )}
               </div>
             </Fragment>
           ))}
@@ -421,7 +446,7 @@ export function LessonFile({ d, canEdit, headerSlot, viewSlot }: { d: SharedDoc;
                 focus={sel}
                 blocks={rows.map((r) => {
                   const p = sheetData.byId[r.id];
-                  return { id: r.id, on: r.id === sel && r.kind === 'task', html: p?.html ?? '', heading: r.kind === 'section', onClick: r.kind === 'section' ? undefined : () => setSel(r.id), label: `Edit ${r.title}` };
+                  return { id: r.id, on: r.id === sel && r.kind === 'task', html: p?.html ?? '', heading: r.kind === 'section', onClick: r.kind === 'section' ? undefined : () => setSel(r.id), label: `Edit ${r.title}`, ...(canEdit ? { onDelete: () => void removeRow(r), deleteLabel: r.kind === 'section' ? `Delete the section “${r.title || 'Section'}”` : `Delete the task “${r.title || 'Untitled task'}”` } : {}) };
                 })}
                 after={
                   canEdit ? (

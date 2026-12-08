@@ -76,8 +76,6 @@ import { NotesEditor, NotesView } from '../editor/NotesEditor';
 import { ModeMenu, type Mode } from '../components/ModeMenu';
 import { PaneResizer, usePaneWidths } from '../components/PaneResizer';
 import { ViewAsLearner } from '../components/ViewAsLearner';
-import { BankPicker, SaveToBankDialog } from '../components/QuestionBank';
-import { withFreshIds } from '../lib/bank';
 import { Avatar } from '../components/avatars';
 import { ClassAvatarsContext, useLearnerAvatars } from '../lib/avatars';
 import { PanelToggle, usePanels } from '../components/PanelToggles';
@@ -569,8 +567,6 @@ export function LessonEditor() {
     }
   };
   const [recapOpen, setRecapOpen] = useState(false);
-  const [bankSave, setBankSave] = useState<{ kind: 'question' | 'task'; content: JSONContent[]; title?: string; instructions?: string } | null>(null);
-  const [bankPick, setBankPick] = useState<((nodes: JSONContent[]) => void) | null>(null);
   const exportRef = useRef<HTMLDivElement>(null);
   // The AI tools menu closes when a tool is picked, on a click elsewhere and on Escape.
   const aiMenuRef = useRef<HTMLDetailsElement>(null);
@@ -912,12 +908,6 @@ export function LessonEditor() {
     await finishInserted([id]);
   }
 
-  async function newTaskFrom(init: { title: string; instructions: string; content: JSONContent }) {
-    if (!(await flush())) return;
-    const id = await addTask(classId, itemId, tasks.length ? Math.max(...tasks.map((t) => t.order)) + 1 : 0, 'task', init);
-    setSelected(id);
-  }
-
   async function newSection() {
     const id=await addTask(classId, itemId, tasks.length ? Math.max(...tasks.map((t) => t.order)) + 1 : 0, 'section');await finishInserted([id],false);
   }
@@ -946,13 +936,13 @@ export function LessonEditor() {
   async function remove(t: Task) {
     const fam = familyOf(tasks, t);
     if (isVariant(t)) {
-      if (!(await ask(`Delete version ${t.variant ?? ''} of “${t.title}”?`))) return;
+      if (!(await ask(`Delete version ${t.variant ?? ''} of “${t.title || 'Untitled task'}”? You can’t undo this.`))) return;
       pending.current = null;
       await unlinkVariant(classId, itemId, tasks, t);
       await deleteTask(classId, itemId, t.id);
       return;
     }
-    if (!(await ask(fam.length > 1 ? `Delete the task “${t.title}” and its ${fam.length - 1} other ${fam.length === 2 ? 'version' : 'versions'}?` : `Delete the task “${t.title}”?`))) return;
+    if (!(await ask(fam.length > 1 ? `Delete the task “${t.title || 'Untitled task'}” and its ${fam.length - 1} other ${fam.length === 2 ? 'version' : 'versions'}? You can’t undo this.` : `Delete the task “${t.title || 'Untitled task'}”? You can’t undo this.`))) return;
     pending.current = null;
     for (const f of fam) await deleteTask(classId, itemId, f.id);
   }
@@ -1080,8 +1070,6 @@ export function LessonEditor() {
                     taskContext={draft.instructions}
                     taskTitle={draft.title}
                     onNotebook={NOTEBOOK ? (word, sentence) => toNotebook({ type: 'vocab', word, example: sentence }) : undefined}
-                    onBank={(nodes) => nodes.length && setBankSave({ kind: 'question', content: nodes })}
-                    onPickBank={(insert) => setBankPick(() => insert)}
                     places={tasks.filter((t) => t.kind !== 'section' && t.id !== task.id).map((t) => ({ id: t.id, title: t.title, n: tasks.filter((x) => x.kind !== 'section').findIndex((x) => x.id === t.id) + 1 }))}
                   />
                 </div>
@@ -1325,7 +1313,7 @@ export function LessonEditor() {
                     )}
                   </span>
                 ) : (
-                <button type="button" className="task-pick" onClick={() => select(t.id)}>
+                <button type="button" className="task-pick" onClick={() => select(t.id)} onKeyDown={(e) => { if (e.key === 'Delete' && !preview && !teachingHere) { e.preventDefault(); void remove(t); } }} aria-keyshortcuts={!preview && !teachingHere ? 'Delete' : undefined}>
                   {isVariant(t) ? (
                     <span className="n variant-n" aria-hidden="true">↳</span>
                   ) : (
@@ -1793,9 +1781,6 @@ export function LessonEditor() {
                 <button type="button" className="btn small-btn" style={{ alignSelf: 'flex-start' }} onClick={() => void flush().then(ok => { if (ok) setVersionsOpen(true); })}>
                   Version history
                 </button>
-                <button type="button" className="btn small-btn" style={{ alignSelf: 'flex-start' }} onClick={() => setBankSave({ kind: 'task', content: (draft.content.content ?? []) as JSONContent[], title: draft.title, instructions: draft.instructions })} title="Keep this task in your personal bank to reuse in any class">
-                  Save task to my bank
-                </button>
                 <p className="hint" style={{ margin: 0 }}>
                   Type <strong>/</strong> in the text for a gap or a multiple-choice question. In a gap, separate other accepted answers with |, for example
                   “have been | ’ve been”. Capitals, curly apostrophes and a final full stop are ignored when checking.
@@ -1854,21 +1839,6 @@ export function LessonEditor() {
       )}
       {announcing && <AnnounceDialog classId={classId} roster={classmates} onClose={() => setAnnouncing(false)} />}
       {worksheet && <WorksheetDialog classId={classId} itemId={itemId} onClose={() => setWorksheet(false)} />}
-      {bankSave && user && <SaveToBankDialog uid={user.uid} kind={bankSave.kind} content={bankSave.content} title={bankSave.title} instructions={bankSave.instructions} onClose={() => setBankSave(null)} />}
-      {bankPick && user && (
-        <BankPicker
-          uid={user.uid}
-          onClose={() => setBankPick(null)}
-          onPick={(b) => {
-            const nodes = withFreshIds(b.content);
-            if (b.kind === 'task') {
-              // a whole task becomes a new task after this one
-              newTaskFrom({ title: b.title, instructions: b.instructions ?? '', content: { type: 'doc', content: nodes } });
-            } else bankPick([...nodes, { type: 'paragraph' }]);
-            setBankPick(null);
-          }}
-        />
-      )}
       {recapOpen && c && item && <RecapDialog c={c} item={item} items={nbItems} onClose={() => setRecapOpen(false)} />}
       {idOpen && task && <IdentityDialog value={task.identity} used={lessonIdentities(tasks)} onSave={(v, scope) => void saveIdentity(v, scope)} onClose={() => setIdOpen(false)} />}
     </div>

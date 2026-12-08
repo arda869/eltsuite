@@ -2345,7 +2345,7 @@ const J = {
     await s.p.getByRole('button', { name: 'Apps', exact: true }).click();
     await see(s.p, '.apps-pop a[role="menuitem"]:has-text("My Files")', 'My Files in the app launcher');
     if (await s.p.locator('.apps-pop a[href="/library"]').count()) throw new Error('Organisation library still appears as a separate app.');
-    if (await s.p.locator('.apps-pop a[href="/archive"]').innerText().then((text) => !text.includes('My Files'))) throw new Error('The My Files app still has its old name.');
+    if (await s.p.locator('.apps-pop a[href="/my-files"]').innerText().then((text) => !text.includes('My Files'))) throw new Error('The My Files app still has its old name.');
     await s.p.keyboard.press('Escape');
     await see(s.p, 'nav[aria-label="My Files"] button:has-text("Personal Files")', 'personal files in the sidebar').catch(async (e) => { throw new Error(e.message + ' ' + s.errors.join(';') + ' ' + (await s.p.locator('body').innerText()).slice(0, 1000)); });
     await s.p.getByRole('button', { name: 'Recycle bin', exact: true }).click();

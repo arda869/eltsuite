@@ -306,12 +306,12 @@ export function useFolders(uid?: string | null) {
   }, [uid]);
   return folders;
 }
-// Deleting a folder keeps what is in it: everything moves up to the folder it was in.
-export async function removeFolder(uid: string, name: string, items: ArchiveItem[], folders: string[] = [], places: Record<string, string> = {}) {
+// Forgets a folder and the folders under it, once what was inside has gone to the
+// recycle bin or moved. Files in the bin keep their path, so restoring one brings its
+// folder back. The parent folder is kept, even if it is now empty.
+export async function removeFolderMarks(uid: string, name: string, folders: string[] = []) {
   const up = parentOf(name);
   const b = writeBatch(db);
-  Object.entries(places).filter(([, f]) => inTree(f, name)).forEach(([k]) => b.set(doc(db, 'users', uid, 'libPlaces', k), { folder: up, at: Date.now() }));
-  for (const i of items.filter((i) => inTree(i.folder, name))) await archiveUpdate(uid, i, { folder: up });
   [name, ...folders.filter((f) => f.startsWith(name + '/'))].forEach((f) => b.delete(doc(db, 'users', uid, 'archiveFolders', folderId(f))));
   if (up) b.set(doc(db, 'users', uid, 'archiveFolders', folderId(up)), { name: up, at: Date.now() });
   await b.commit();

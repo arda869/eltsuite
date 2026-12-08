@@ -21,7 +21,6 @@ const SECTIONS: Section[] = [
   { title: 'Text and layout', blurb: 'Reading texts, boxes, media and structure.', keys: ['subtask', 'dialogue', 'cuecards', 'panels', 'panels-bubbles', 'timeline', 'chart', 'map', 'calendar', 'textbox', 'info', 'reveal', 'image', 'pdf', 'linkcard', 'dictcut', 'subst', 'table', 'heading', 'list', 'numbered', 'quote', 'column'] },
   { title: 'Teacher training', blurb: 'For teacher training courses: language analysis, lesson plans and loop input. Shown in teacher training classes.', keys: ['tt-analysis', 'tt-plan', 'tt-loop', 'tt-rehearsal', 'tt-exam', 'tt-reflection', 'tt-org'] },
   { title: 'Lesson boxes', blurb: 'Ready-made boxes for aims, rules, tips, useful language and more, with sample content to edit.', keys: ['b-aims', 'b-useful', 'b-dialogue', 'b-rule', 'b-notice', 'b-tip', 'b-watch', 'b-wordbox', 'b-glossary', 'b-pron', 'b-discuss', 'b-didyouknow', 'b-note', 'b-cando'] },
-  { title: 'Question bank', blurb: 'Questions you saved to use again.', keys: ['bankpick'] },
 ];
 
 // The toolbar's Questions shortcut uses the same cards and previews as Add to the task,
@@ -147,7 +146,6 @@ const ABOUT: Record<string, string> = {
   drawboard: 'A drawing board, live: draw, write and add pictures. One for the whole class, each group or each learner; lock it, show everyone’s cursor, use the pointer.',
   grammarlink: 'A card that opens a grammar page in the class notebook.',
   vocablink: 'A card that opens a vocabulary page in the class notebook.',
-  bankpick: 'Insert a question or a task you saved to your personal bank.',
 };
 
 // Small schematic pictures. They use the same colours as the real elements.
@@ -822,16 +820,6 @@ const PREVIEW: Record<string, () => ReactNode> = {
       <span className="gl-col">
         <Sent>Travel words</Sent>
         <span className="gl-hint">Vocabulary bank →</span>
-      </span>
-    </span>
-  ),
-  bankpick: () => (
-    <span className="gl-col">
-      <span className="gl-post">
-        <b>Question</b> have / has + past participle
-      </span>
-      <span className="gl-post">
-        <b>Task</b> Talk about it · B1 · speaking
       </span>
     </span>
   ),

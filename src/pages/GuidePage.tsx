@@ -821,50 +821,6 @@ function SlashDemo() {
   );
 }
 
-// The question bank: questions saved once and used again.
-function BankDemo() {
-  const QS = [
-    { t: 'She ___ (live) here since 2019.', tag: 'Present perfect · gap fill' },
-    { t: 'go / goes / going to work by bike', tag: 'Present simple · choice' },
-    { t: 'make / do / take + a photo, homework…', tag: 'Collocations · matching' },
-  ];
-  const [saved, setSaved] = useState<number[]>([1, 2]);
-  const [used, setUsed] = useState<number[]>([]);
-  return (
-    <div className="gu-bank">
-      <div className="gu-bank-col">
-        <span className="gu-el-task">B1 Evening · Present perfect</span>
-        <div className="gu-bank-q">
-          <span>{QS[0].t}</span>
-          <button type="button" className="btn small" disabled={saved.includes(0)} onClick={() => setSaved([0, ...saved])}>
-            {saved.includes(0) ? 'Saved ✓' : 'Save to my bank'}
-          </button>
-        </div>
-      </div>
-      <svg className="gu-bank-arrow" width="34" height="22" viewBox="0 0 34 22" aria-hidden="true"><path d="M2 11h28M22 4l8 7-8 7" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>
-      <div className="gu-bank-col gu-bank-list">
-        <span className="gu-el-task">My question bank · {saved.length}</span>
-        {saved.map((k) => (
-          <div key={k} className="gu-bank-item gu-slide">
-            <span>
-              <b>{QS[k].t}</b>
-              <i>{QS[k].tag}</i>
-            </span>
-            <button type="button" className="btn small" disabled={used.includes(k)} onClick={() => setUsed([...used, k])}>
-              {used.includes(k) ? 'Added ✓' : 'Use'}
-            </button>
-          </div>
-        ))}
-      </div>
-      <svg className="gu-bank-arrow" width="34" height="22" viewBox="0 0 34 22" aria-hidden="true"><path d="M2 11h28M22 4l8 7-8 7" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>
-      <div className="gu-bank-col">
-        <span className="gu-el-task">IELTS Prep · Revision</span>
-        {used.length ? used.map((k) => <div key={k} className="gu-bank-q gu-slide"><span>{QS[k].t}</span></div>) : <span className="hint">Press Use on a saved question.</span>}
-      </div>
-    </div>
-  );
-}
-
 // ------------------------------------------------------------------ 3. question types
 
 function Questions() {
@@ -881,9 +837,6 @@ function Questions() {
         <Matching />
         <FindFix />
       </div>
-      <Try title="Your question bank: save a question once, use it in any lesson" note="In a lesson: right-click a question → Save to my question bank. To use one: press / → From my question bank….">
-        <BankDemo />
-      </Try>
     </>
   );
 }

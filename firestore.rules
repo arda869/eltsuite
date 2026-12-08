@@ -171,10 +171,8 @@ service cloud.firestore {
           && request.resource.data.project is map && request.resource.data.project.version == 1
           && request.resource.data.project.tracks is list && request.resource.data.project.tracks.size() <= 30;
       }
-      // A teacher's personal question bank
-      match /bank/{bankId} {
-        allow read, write: if isSelf(uid) && !learnerAccount();
-      }
+      // The question bank was retired in December 2026. Items saved before then stay in
+      // users/{uid}/bank untouched, but no screen reads or writes them any more.
       // Colleagues: two teachers connected through an invitation link. The invited teacher adds
       // themselves to the inviter's list, which the rules allow only with the inviter's link.
       match /colleagues/{other} {
