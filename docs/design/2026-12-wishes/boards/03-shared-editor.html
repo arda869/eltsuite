@@ -1,0 +1,90 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>One shared lesson editor</title>
+<link rel="stylesheet" href="../assets/base.css"><link rel="stylesheet" href="../assets/editor.css">
+<script src="../assets/editor.js"></script>
+<style>
+.trio { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+.trio .cell { height: calc(900px * .31); overflow: hidden; border-radius: 12px; }
+.trio .cell > .le-mount { transform: scale(.31); transform-origin: top left; width: 1440px; }
+.diff th, .diff td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--hair); font-size: 13px; vertical-align: top; }
+.diff th { font: 800 10.5px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--soft); }
+.diff td:first-child { font-weight: 700; }
+.state { width: 690px; height: 430px; overflow: hidden; border-radius: 12px; position: relative; }
+.state > .le-mount { transform: scale(.48); transform-origin: top left; width: 1440px; }
+.phone { width: 390px; height: 800px; border-radius: 38px; background: #fff; box-shadow: 0 0 0 10px #1d1c1a, 0 30px 60px -20px #000; overflow: hidden; display: flex; flex-direction: column; font-family: var(--sans); }
+.tablet { width: 820px; height: 800px; border-radius: 26px; background: #fff; box-shadow: 0 0 0 10px #1d1c1a, 0 30px 60px -20px #000; overflow: hidden; display: flex; flex-direction: column; }
+</style></head><body><script src="../assets/icons.js"></script>
+<header class="board-head"><div><div class="k">Board 03 · Shared lesson editor</div><h1>One lesson editor for Classes, standalone lessons and Resource Hub</h1>
+<p>Today the three editors share a layout but each has its own markup, so fixes land in one and not the others. This makes them one component with the same top bar, outline, task card, notes, settings, SuiteScript entry, paper view and states. Only breadcrumbs, context actions and permissions change. Same sample lesson, same 1440 × 900 viewport.</p></div><span class="stamp">Proposed design</span></header>
+
+<section class="frame"><div class="frame-head"><span class="n">A · Anatomy</span><h2>The shared shell, shown in Classes with the paper view</h2><span class="grow"></span><span class="chip">Built from LessonEditor, LessonFile and HubLessonEditor as they are today</span></div>
+<div style="position:relative" data-shot="editor-anatomy">
+<div class="le-mount" data-ctx="classes" data-ver="A" data-edit="1"></div>
+<span class="callout" style="left:-6px;top:-8px">1</span><span class="callout" style="left:272px;top:-8px">2</span><span class="callout" style="left:610px;top:-8px">3</span><span class="callout" style="left:1000px;top:-8px">4</span><span class="callout" style="left:-6px;top:76px">5</span><span class="callout" style="left:226px;top:72px">6</span><span class="callout" style="left:722px;top:440px">7</span><span class="callout" style="left:750px;top:72px">8</span><span class="callout" style="left:750px;top:770px">9</span><span class="callout" style="left:1150px;top:72px">10</span>
+</div>
+<div class="notes">
+<div><b>1 App and breadcrumbs</b>The app's name (Classes, My Files, Resource Hub) and where the lesson lives. The only part whose wording changes.</div>
+<div><b>2 Save state</b>“Saved”, “Saving…” or “Not saved yet”, always next to the breadcrumbs. Resource Hub says “Draft saved”.</div>
+<div><b>3 Same tools, same order</b>Start teaching live, AI tools, SuiteScript (selected task or whole lesson, now a menu of its own instead of hidden in More), then Digital, Paper, Learner preview.</div>
+<div><b>4 Context actions</b>The only buttons that differ: nothing extra in Classes; Comments and Share for standalone lessons; Details, History, Save draft and Send for review in Resource Hub. Then More.</div>
+<div><b>5 Lesson outline</b>Teacher notes, tasks and the answer key, as in Resource Hub today. A/B versions sit under their task with their signs, so choosing Learner B is choosing its row.</div>
+<div><b>6 Paper</b>Page or Learner, then A, B or the key. The page follows the selected version. Zoom and page count on the right.</div>
+<div><b>7 Split handle</b>Drag to change the paper and task sizes, as in Classes (row 23). Double-click resets. Remembered per teacher.</div>
+<div><b>8 Task card</b>Activity type, version sign, title, instruction, one toolbar and the content. Inline elements show a ring and a small toolbar only while editing; clicking out shows the view with answers.</div>
+<div><b>9 Notes</b>“Only you see these”, under every task, in all three editors.</div>
+<div><b>10 Settings as tabs</b>Task, Versions, On paper, Readiness. The folds become tabs so nothing needs long scrolling (row 20). Readiness shows a count in Resource Hub.</div>
+</div></section>
+
+<section class="frame"><div class="frame-head"><span class="n">B · Three contexts</span><h2>Same sample lesson, same viewport</h2></div>
+<div class="trio" data-shot="editor-three-contexts">
+<div><p class="cap">Classes</p><div class="cell"><div class="le-mount" data-ctx="classes"></div></div></div>
+<div><p class="cap">Standalone lesson (My Files)</p><div class="cell"><div class="le-mount" data-ctx="standalone"></div></div></div>
+<div><p class="cap">Resource Hub</p><div class="cell"><div class="le-mount" data-ctx="hub"></div></div></div>
+</div>
+<table class="diff" style="width:100%;border-collapse:collapse;margin-top:22px">
+<tr><th>Only these differ</th><th>Classes</th><th>Standalone lesson</th><th>Resource Hub</th></tr>
+<tr><td>App and breadcrumbs</td><td>Classes / class / lesson</td><td>My Files / lesson</td><td>Resource Hub / Editor / resource</td></tr>
+<tr><td>Save wording</td><td>Saved</td><td>Saved</td><td>Draft saved; Published items open as a draft copy</td></tr>
+<tr><td>Context actions</td><td>None extra</td><td>Comments, Share</td><td>Details, History, Save draft, Send for review</td></tr>
+<tr><td>Settings, last group</td><td>Class: who sees it</td><td>Who joins: everyone with the code</td><td>Hub details: mode, language aim, level</td></tr>
+<tr><td>Readiness</td><td>Print and version checks</td><td>Print and version checks</td><td>Publishing checklist with a count</td></tr>
+<tr><td>Permissions</td><td>Class teachers edit</td><td>Owner and people it's shared with</td><td>Hub editors edit; super admins publish</td></tr>
+<tr><td>Paper header</td><td>Class cover and kicker</td><td>Lesson cover</td><td>Collection header where the collection has one (board 05)</td></tr>
+</table></section>
+
+<section class="frame"><div class="frame-head"><span class="n">C · States</span><h2>Editing, versions, preview, saving and errors</h2></div>
+<div class="row" data-shot="editor-states">
+<div><p class="cap">Inline element being edited · Resource Hub</p><div class="state"><div class="le-mount" data-ctx="hub" data-edit="1"></div></div></div>
+<div><p class="cap">Learner B row chosen · paper and task follow</p><div class="state"><div class="le-mount" data-ctx="classes" data-ver="B"></div></div></div>
+<div><p class="cap">Digital view · standalone lesson</p><div class="state"><div class="le-mount" data-ctx="standalone" data-view="digital"></div></div></div>
+<div><p class="cap">Couldn't save · Classes</p><div class="state"><div class="le-mount" data-ctx="classes" data-save="err" data-view="digital"></div></div></div>
+</div>
+<div class="notes">
+<div><b>Click out</b>Clicking outside an inline element ends editing and shows it as learners see it, with answers visible to the teacher (Small fixes).</div>
+<div><b>Versions</b>A and B keep their signs on the outline, the task card and the paper's A / B / Key switch, so a teacher always knows which version is open.</div>
+<div><b>Saving</b>Saving… after a change, then Saved. A failure keeps the work, retries quietly and shows one message with Try again.</div>
+</div></section>
+
+<section class="frame"><div class="frame-head"><span class="n">D · Narrow widths</span><h2>Tablet and phone: the same parts, stacked</h2></div>
+<div class="row" style="align-items:flex-start;gap:50px;padding:10px" data-shot="editor-narrow">
+<div class="tablet">
+  <div style="display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--hair)"><svg class="i"><use href="#i-chevl"/></svg><b class="serif" style="font-size:18px;font-weight:600">Talk about last weekend</b><span class="chip right">Saved</span><span style="flex:1"></span><span class="btn sm"><svg class="i s"><use href="#i-at"/></svg></span><span class="btn sm">Start teaching live</span></div>
+  <div style="display:flex;gap:8px;padding:10px 18px;border-bottom:1px solid var(--hair);align-items:center"><span class="btn sm"><svg class="i s"><use href="#i-outline"/></svg>Task 2 · Learner A</span><span style="flex:1"></span><span class="seg"><span class="on">Digital</span><span>Paper</span><span>Learner preview</span></span><span class="btn sm"><svg class="i s"><use href="#i-sliders"/></svg>Settings</span></div>
+  <div style="padding:18px;background:var(--surface);flex:1"><div class="card" style="padding:18px"><div style="display:flex;gap:10px;align-items:center"><span class="av a2" style="border-radius:7px;width:22px;height:22px;font-size:11px;box-shadow:none">A</span><b class="serif" style="font-size:19px;font-weight:600">Past simple questions</b></div><div class="serif muted" style="margin:6px 0 12px">Complete the questions. Then ask your partner.</div>
+  <div style="display:flex;gap:2px;border-top:1px solid var(--hair);border-bottom:1px solid var(--hair);padding:6px 0;margin-bottom:12px"><span class="btn icon sm ghost"><b>B</b></span><span class="btn icon sm ghost"><i>I</i></span><span class="btn icon sm ghost"><u>U</u></span><span class="btn icon sm ghost"><svg class="i s"><use href="#i-image"/></svg></span><span style="flex:1"></span><span class="btn sm ghost"><svg class="i s"><use href="#i-sparkle"/></svg>Edit with AI</span><span class="btn sm ghost"><svg class="i s"><use href="#i-plus"/></svg>Add</span></div>
+  <div class="serif" style="font-size:16px;line-height:2">1 Where <span class="gap-line">did</span> you go?<br>2 Who <span class="gap-line">did</span> you meet?<br>3 What <span class="gap-line">did</span> you eat?<br>4 How <span class="gap-line">did</span> you get there?</div></div></div>
+</div>
+<div class="phone">
+  <div style="height:44px"></div>
+  <div style="display:flex;align-items:center;gap:8px;padding:8px 14px"><svg class="i"><use href="#i-chevl"/></svg><b class="serif" style="font-size:16px;font-weight:600;flex:1">Talk about last weekend</b><span class="chip right" style="height:22px">Saved</span><svg class="i"><use href="#i-dots"/></svg></div>
+  <div style="display:flex;gap:6px;padding:4px 14px 10px;overflow:hidden"><span class="chip on">2 · Past simple · A</span><span class="chip">B</span><span class="chip">3 · Find someone who</span></div>
+  <div style="padding:14px;background:var(--surface);flex:1"><div class="card" style="padding:14px"><b class="serif" style="font-size:17px;font-weight:600">Past simple questions</b><div class="serif muted" style="font-size:14px;margin:4px 0 10px">Complete the questions. Then ask your partner.</div><div class="serif" style="font-size:15px;line-height:2">1 Where <span class="gap-line" style="min-width:60px">did</span> you go?<br>2 Who <span class="gap-line" style="min-width:60px">did</span> you meet?<br>3 What <span class="gap-line" style="min-width:60px">did</span> you eat?</div></div></div>
+  <div style="display:flex;justify-content:space-around;padding:10px 0 26px;border-top:1px solid var(--hair);font:700 11px var(--sans);color:var(--muted)"><span style="display:grid;justify-items:center;gap:3px;color:var(--accent-text)"><svg class="i"><use href="#i-edit"/></svg>Task</span><span style="display:grid;justify-items:center;gap:3px"><svg class="i"><use href="#i-print"/></svg>Paper</span><span style="display:grid;justify-items:center;gap:3px"><svg class="i"><use href="#i-plus"/></svg>Add</span><span style="display:grid;justify-items:center;gap:3px"><svg class="i"><use href="#i-sliders"/></svg>Settings</span></div>
+</div>
+</div>
+<div class="notes">
+<div><b>1440 and up</b>Outline, paper, task and inspector side by side.</div>
+<div><b>1024 to 1439</b>The inspector becomes a slide-over from the right; the split handle stays.</div>
+<div><b>640 to 1023</b>Outline becomes a “Task 2 of 4” menu; Task, Paper and Settings become tabs.</div>
+<div><b>Under 640</b>Task chips at the top, the four views in a bottom bar. The A4 measurements never change: paper is scaled, not reflowed.</div>
+</div></section>
+</body></html>
