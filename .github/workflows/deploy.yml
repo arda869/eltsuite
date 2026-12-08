@@ -116,6 +116,13 @@ jobs:
       - name: Designer and Classes visual regression checks
         run: node --test --test-concurrency=1 test/classes-picture-width.mjs test/classes-picture-zoom.mjs test/designer-chart-legend.mjs test/map-symbol-semantics.mjs test/messages-settings-menu-phone.mjs test/designer-download-menu-keys.mjs
 
+      - name: December editor, activity and A4 regression checks
+        run: |
+          node --test test/a4-fit-model.test.mjs test/suite-script.test.mjs test/suite-script-apply.test.mjs test/suite-script-export.test.mjs test/suite-script-copy.test.mjs test/suite-script-resolve.test.mjs
+          node test/communicative-december.mjs
+          node test/a4-fit-ui.mjs
+          node test/suite-script-structure-ui.mjs
+
       - name: Multi-page worksheet PDF and Designer figure exports
         run: node test/worksheet-multipage.mjs && node test/worksheet-picture-width.mjs
 

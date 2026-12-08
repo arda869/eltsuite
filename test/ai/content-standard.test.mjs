@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { generate } from '../../functions/ai/provider.js';
 import { activityInstructions } from '../../functions/ai/activities.js';
 import { contentStandards, youngLearnerStandards } from '../../functions/ai/pedagogy.js';
+import { materialGuidanceFor } from '../../functions/ai/material-guidance.js';
 import { readFileSync } from 'node:fs';
 const schema={type:'object',properties:{ok:{type:'string',minLength:1,maxLength:10}},required:['ok'],additionalProperties:false};
 test('editorial standard reaches actual outline, plan and native-activity API requests',async()=>{
@@ -47,11 +48,12 @@ test('originality and distinct language/trainer standards reach every provider r
  }
 });
 
-test('lesson standards do not change the separate teaching-coach instructions',async()=>{
+test('coach keeps its conversational instructions and receives only scoped guidance',async()=>{
  let sent;
  await generate({apiKey:'test',model:'gpt-6.1-sol',name:'teaching_coach',schema,input:{},instructions:'Reflective coaching only.',
  fetchImpl:async(_url,options)=>{sent=JSON.parse(options.body);return {ok:true,json:async()=>({status:'completed',output:[{content:[{type:'output_text',text:'{"ok":"yes"}'}]}],usage:{input_tokens:10,output_tokens:10}})};}});
- assert.equal(sent.instructions.trim(),'Reflective coaching only.');
+ assert.equal(sent.instructions,'Reflective coaching only.\n'+materialGuidanceFor('teaching_coach',{}));
+ assert.ok(!sent.instructions.includes(contentStandards));
 });
 
 test('receptive and age guidance is scoped to language generation, including review',async()=>{
@@ -66,6 +68,6 @@ test('receptive and age guidance is scoped to language generation, including rev
   assert.equal(sent.instructions.includes(schoolAgeAssessmentStandard),language && ageGroup!=='Adults');
   assert.equal(sent.instructions.includes(youngLearnerStandards),language && ageGroup==='Young learners');
   if(name==='outline') assert.ok(sent.instructions.indexOf('OUTLINE ONLY')>sent.instructions.indexOf(receptiveInputStandard));
-  if(name==='teaching_coach') assert.equal(sent.instructions,'Task-specific instructions');
+  if(name==='teaching_coach') assert.equal(sent.instructions,'Task-specific instructions\n'+materialGuidanceFor(name,{trainingProfile:training?{programme:'CELTA'}:null}));
  }
 });

@@ -1,3 +1,4 @@
+import { CopyToast } from '../components/WorkWindows';
 import { DocumentMenuBar } from '../components/DocumentMenuBar';
 import { useDocumentTools } from './DocumentEditingTools';
 import { PageBreak, DocumentSection, DocumentIndent, DocTab, changeIndent, insertDocumentSection, sectionColumns, sectionOrientation, currentSectionOrientation } from './DocumentStructure';
@@ -104,7 +105,7 @@ function withoutSuggestions(n: JSONContent): JSONContent {
 // Collab content is shared with learners. Source editing must not introduce a
 // private answer or teacher note into the shared document JSON.
 function assertSharedSuiteScriptSafe(nodes: JSONContent[]) {
-  const privateField = /^(correct|answer|answers|teacherOnly|answerKey|solution|private)$/i;
+  const privateField = /^(correct|answer|answers|teacherOnly|answerKey|solution|private|generatedBrief|brief)$/i;
   const populated = (value: unknown): boolean => value !== undefined && value !== null && value !== '' && value !== false && value !== -1 && (!Array.isArray(value) || value.length > 0) && (typeof value !== 'object' || Array.isArray(value) || Object.keys(value).length > 0);
   const scan = (value: unknown): void => {
     if (!value || typeof value !== 'object') return;
@@ -115,7 +116,7 @@ function assertSharedSuiteScriptSafe(nodes: JSONContent[]) {
     }
   };
   for (const node of nodes) {
-    if (['teacherNote', 'answerKey'].includes(node.type ?? '')) throw new Error('Teacher-only content cannot be added to a shared document.');
+    if (['teacherNote', 'answerKey', 'mediaBrief'].includes(node.type ?? '')) throw new Error('Teacher-only content cannot be added to a shared document.');
     scan(node);
   }
 }
@@ -209,6 +210,9 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   const [linkOpen, setLinkOpen] = useState(false);
   const [charsOpen, setCharsOpen] = useState(false);
   const [personOpen, setPersonOpen] = useState(false);
+  const [personAnchor, setPersonAnchor] = useState<{ left: number; top: number; bottom?: number } | undefined>();
+  const personTrigger = useRef<number | null>(null);
+  const [copyToast, setCopyToast] = useState('');
   const [host, setHost] = useState<HTMLDivElement | null>(null);
   const citeStyle = useCiteStyle();
   const profileTeacher = useAuth().profile?.role === 'teacher';
@@ -271,6 +275,14 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
         attributes: { class: 'cd-text', spellcheck: 'true', role: 'textbox', 'aria-multiline': 'true', 'aria-label': 'Document text' },
         // Word and Outlook: real lists and paragraphs, without Office markup or empty lines.
         transformPastedHTML: cleanPastedHTML,
+        handleTextInput: (view, from, _to, text) => {
+          if (text !== '@' || !edRef.current?.isEditable || edRef.current.isActive('codeBlock')) return false;
+          const previous = from > 1 ? view.state.doc.textBetween(from - 1, from) : '';
+          if (previous && !/\s/.test(previous)) return false;
+          personTrigger.current = from;
+          const at = view.coordsAtPos(from); setPersonAnchor({ left: at.left, top: at.top, bottom: at.bottom }); setPersonOpen(true);
+          return false;
+        },
         handlePaste: (_v, e) => {
           const plain = e.clipboardData?.getData('text/plain') ?? '';
           if (suitePasteRef.current.teacher && ['edit', 'suggest'].includes(suitePasteRef.current.eff) && isSuiteScript(plain)) {
@@ -345,7 +357,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
     const copy = () => {
       if (!teacher || !editor.isFocused || !['edit', 'suggest'].includes(eff)) return;
       const nodes = editor.state.selection.empty ? editor.getJSON().content ?? [] : editor.state.selection.content().content.toJSON() as JSONContent[];
-      void suiteScriptCopyNodes(nodes, me.uid, mediaSpace || classId).then(ready => navigator.clipboard.writeText(toSuiteScript(ready, SUITE_TYPES))).then(() => void tell('SuiteScript copied as plain text.'), error => void tell(error instanceof Error ? error.message : 'Your browser could not copy SuiteScript.'));
+      void suiteScriptCopyNodes(nodes, me.uid, mediaSpace || classId).then(ready => navigator.clipboard.writeText(toSuiteScript(ready, SUITE_TYPES))).then(() => setCopyToast('SuiteScript copied'), error => void tell(error instanceof Error ? error.message : 'Your browser could not copy SuiteScript.'));
     };
     window.addEventListener('ll:copy-suitescript', copy);
     return () => window.removeEventListener('ll:copy-suitescript', copy);
@@ -768,7 +780,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
           { label: 'Link…', icon: 'link', disabled: !writing || editor.state.selection.empty, run: () => setLinkOpen(true) },
           'sep',
           { label: 'Date', icon: 'calendar', disabled: !writing, run: () => { editor.chain().focus().insertContent({ type: 'dateChip', attrs: { date: today() } }).run(); } },
-          { label: 'Person…', icon: 'person', disabled: !writing, run: () => setPersonOpen(true) },
+          { label: 'Person…', icon: 'person', disabled: !writing, run: () => { personTrigger.current = null; const at = editor.view.coordsAtPos(editor.state.selection.from); setPersonAnchor({ left: at.left, top: at.top, bottom: at.bottom }); setPersonOpen(true); } },
           { label: 'Bookmark', icon: 'bookmark', disabled: !writing, run: () => { editor.chain().focus().insertContent({ type: 'bookmark', attrs: { id: newBookmarkId(), label: editor.state.doc.textBetween(editor.state.selection.from, editor.state.selection.to).slice(0, 80) } }).run(); } },
           { label: 'Special characters…', icon: 'omega', disabled: !writing, run: () => setCharsOpen(true) },
           { label: 'Horizontal line', icon: 'hr', disabled: !writing, run: () => { editor.chain().focus().setHorizontalRule().run(); } },
@@ -803,7 +815,8 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
       ]} />}
       {layout.styles && <style>{stylesCss(layout.styles, `[data-doc-styles="${docKey.replace(/[^\w-]/g, '')}"] .ProseMirror`, (c) => textColor(c) ?? c, true)}</style>}
       {charsOpen && <SpecialChars onPick={(c) => { editor.chain().focus().insertContent(c).run(); }} onClose={() => setCharsOpen(false)} />}
-      {personOpen && <PersonPicker people={Object.entries(who).map(([uid, w]) => ({ uid, name: w.name, color: w.color }))} onPick={(x) => { setPersonOpen(false); editor.chain().focus().insertContent([{ type: 'personChip', attrs: x }, { type: 'text', text: ' ' }]).run(); }} onClose={() => setPersonOpen(false)} />}
+      {copyToast && createPortal(<CopyToast message={copyToast} onDismiss={() => setCopyToast('')} />, document.body)}
+      {personOpen && <PersonPicker anchor={personAnchor} people={Object.entries({ ...who, ...Object.fromEntries(people.filter(person => person.uid).map(person => [person.uid!, person])) }).map(([uid, person]) => ({ uid, name: person.name, color: person.color, online: people.some(current => current.uid === uid) }))} onPick={(person) => { setPersonOpen(false); const at = personTrigger.current; const insert = [{ type: 'personChip', attrs: { uid: person.uid, name: person.name, color: person.color } }, { type: 'text', text: ' ' }]; if (at !== null && at < editor.state.doc.content.size && editor.state.doc.textBetween(at, at + 1) === '@') editor.chain().focus().insertContentAt({ from: at, to: at + 1 }, insert).run(); else editor.chain().focus().insertContent(insert).run(); personTrigger.current = null; }} onClose={() => { setPersonOpen(false); personTrigger.current = null; editor.commands.focus(); }} />}
       {page && documentTools.panel}
       {page && history.panel}
       {writing && page && PageBar()}
@@ -1144,7 +1157,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
             ...(teacher && eff === 'edit' ? [{ label: tabs.length > 1 ? 'Edit this tab as SuiteScript' : 'Edit the document as SuiteScript', icon: 'suiteScript', run: editDocumentAsSuiteScript }, { label: 'Edit this block as SuiteScript', icon: 'suiteScript', run: editBlockAsSuiteScript }] : []),
             ...(teacher ? [{ label: 'Copy as SuiteScript', icon: 'copyall', hint: keyLabel(keyFor('copy-suite-script')), run: () => {
               const nodes = editor.state.selection.empty ? editor.getJSON().content ?? [] : editor.state.selection.content().content.toJSON() as JSONContent[];
-              void suiteScriptCopyNodes(nodes, me.uid, mediaSpace || classId).then(ready => navigator.clipboard.writeText(toSuiteScript(ready, SUITE_TYPES))).then(() => void tell('SuiteScript copied as plain text.'), error => void tell(error instanceof Error ? error.message : 'Your browser could not copy SuiteScript.'));
+              void suiteScriptCopyNodes(nodes, me.uid, mediaSpace || classId).then(ready => navigator.clipboard.writeText(toSuiteScript(ready, SUITE_TYPES))).then(() => setCopyToast('SuiteScript copied'), error => void tell(error instanceof Error ? error.message : 'Your browser could not copy SuiteScript.'));
             } }] : []),
             { label: 'Comment', icon: 'discuss', hint: 'on the selection', run: startComment, show: !!quote && canComment },
             { label: 'Turn into Heading 1', icon: 'textSize', run: () => editor.chain().focus().setHeading({ level: 1 }).run(), show: !editor.isActive('heading', { level: 1 }) },

@@ -11,7 +11,26 @@ initializeApp({projectId:'demo-material-import'});process.env.ELT_AI_ENABLED='tr
 const db=getFirestore(),uid='import-teacher',classId='import-class';
 await Promise.all([db.doc(`users/${uid}`).set({role:'teacher'}),db.doc(`accounts/${uid}`).set({}),db.doc(`classes/${classId}`).set({teacherId:uid}),db.doc(`aiPilot/${uid}`).set({enabled:true})]);
 const {lessonAssistant}=await import('../../functions/ai/assistant.js');
-const jpeg='data:image/jpeg;base64,'+readFileSync('test/fixtures/import-shapes.jpg').toString('base64');let imageCalls=0,imageChecks=0;let calls=0,generations=0,modelOutput=rebuilt;const oldFetch=globalThis.fetch;globalThis.fetch=async(url,options)=>{if(String(url)==='https://api.openai.com/v1/images/edits'){imageCalls++;const b=JSON.parse(options.body);assert.equal(b.images[0].image_url,jpeg);assert.ok(b.prompt.includes('x=10%'));assert.equal(b.output_format,'jpeg');return {ok:true,json:async()=>({data:[{b64_json:jpeg.split(',')[1]}]})};}if(String(url)!=='https://api.openai.com/v1/responses')return oldFetch(url,options);calls++;const body=JSON.parse(options.body);assert.equal(body.store,false);if(body.text.format.name==='rebuild')assert.ok(body.instructions.includes('Do not guess unreadable content'));if(body.text.format.name==='rebuild')generations++;const input=typeof body.input==='string'?JSON.parse(body.input):JSON.parse(body.input[0].content[0].text);if(body.text.format.name==='importPictureCheck')imageChecks++;const value=body.text.format.name==='importPictureCheck'?{passed:imageChecks>1,summary:imageChecks>1?'Object counts and positions match.':'The blue square moved.',issues:imageChecks>1?[]:['Restore the blue square on the right.']}:body.text.format.name==='importSenseCheck'?{tasks:input.tasks.map(t=>({stageId:t.stageId,summary:'Instructions, interactions and keys compared against original.',issues:[]}))}:asImportModel(modelOutput);return {ok:true,json:async()=>({status:'completed',usage:{input_tokens:1000,output_tokens:1000},output:[{content:[{type:'output_text',text:JSON.stringify(value)}]}]})};};
+const jpeg='data:image/jpeg;base64,'+readFileSync('test/fixtures/import-shapes.jpg').toString('base64');let imageCalls=0,imageChecks=0,tokenCounts=0;let calls=0,generations=0,modelOutput=rebuilt;const oldFetch=globalThis.fetch;
+globalThis.fetch=async(url,options)=>{
+ const endpoint=String(url);
+ assert.ok(['https://api.openai.com/v1/responses','https://api.openai.com/v1/responses/input_tokens','https://api.openai.com/v1/images/edits'].includes(endpoint),'Unexpected external request: '+endpoint);
+ assert.equal(options.method,'POST');
+ const body=JSON.parse(options.body);
+ if(endpoint.endsWith('/input_tokens')){
+  tokenCounts++;assert.equal(body.truncation,'disabled');assert.equal(body.model,'gpt-6.1-sol');
+  if(Array.isArray(body.input))assert.deepEqual(body.input[0].content.filter(part=>part.type==='input_image').map(part=>part.image_url),body.text.format.name==='importPictureCheck'?[jpeg,jpeg]:[jpeg]);
+  return {ok:true,json:async()=>({object:'response.input_tokens',input_tokens:1000})};
+ }
+ if(endpoint.endsWith('/images/edits')){
+  imageCalls++;assert.equal(body.images[0].image_url,jpeg);assert.ok(body.prompt.includes('x=10%'));assert.equal(body.output_format,'jpeg');
+  return {ok:true,json:async()=>({data:[{b64_json:jpeg.split(',')[1]}]})};
+ }
+ calls++;assert.equal(body.store,false);if(body.text.format.name==='rebuild')assert.ok(body.instructions.includes('Do not guess unreadable content'));if(body.text.format.name==='rebuild')generations++;
+ const input=typeof body.input==='string'?JSON.parse(body.input):JSON.parse(body.input[0].content[0].text);if(body.text.format.name==='importPictureCheck')imageChecks++;
+ const value=body.text.format.name==='importPictureCheck'?{passed:imageChecks>1,summary:imageChecks>1?'Object counts and positions match.':'The blue square moved.',issues:imageChecks>1?[]:['Restore the blue square on the right.']}:body.text.format.name==='importSenseCheck'?{tasks:input.tasks.map(t=>({stageId:t.stageId,summary:'Instructions, interactions and keys compared against original.',issues:[]}))}:asImportModel(modelOutput);
+ return {ok:true,json:async()=>({status:'completed',usage:{input_tokens:1000,output_tokens:1000},output:[{content:[{type:'output_text',text:JSON.stringify(value)}]}]})};
+};
 const call=d=>lessonAssistant.run({auth:{uid,token:{}},data:{classId,...d}});
 const source={name:'Original worksheet.txt',text:'Would you like to come on Saturday? Which day?',images:[],warnings:['No recording included.']};
 const base={action:'rebuild',requestId:'one',scope:'item',creationType:'lesson',rightsAccepted:true,rightsVersion:'materials-2026-11-01',source};
@@ -55,7 +74,9 @@ try{
  assert.equal((await target.collection('tasks').doc(imageTask.taskId).get()).get('hidden'),true);
  assert.equal((await target.collection('tasks').doc('original').get()).get('title'),'Keep me');
  modelOutput=importLesson([importElements.picture,importElements.gap]);
+ const countsBeforePicture=tokenCounts;
  const pictureImport=await call({...base,requestId:'source_picture',source:{...source,images:[jpeg]}});assert.equal(pictureImport.checks[0].status,'needsReview');
+ assert.ok(tokenCounts>countsBeforePicture,'source-image imports must run the non-billable input-token preflight');
  const picture=await call({action:'rebuildPicture',requestId:'source_picture',picture:importElements.picture.data});assert.equal(picture.status,'ready');assert.equal(picture.qualityPassed,true);assert.equal(imageCalls,2,'one bounded correction after source comparison');assert.equal(imageChecks,2);
  const pictureAgain=await call({action:'rebuildPicture',requestId:'source_picture',picture:importElements.picture.data});assert.deepEqual(pictureAgain,picture);assert.equal(imageCalls,2,'cached picture is not generated or billed again');
  pictureImport.rebuilt.tasks[0].inlineElements[0].data.asset=picture.pictureId;

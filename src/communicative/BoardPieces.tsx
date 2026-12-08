@@ -1,6 +1,8 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
-import { BOARD_H, BOARD_W, boardSpots, type BoardStyle } from './model';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
+import { BOARD_H, BOARD_W, boardSpots, ringSector, type ActivityItem, type BoardStyle } from './model';
 import './board.css';
+import { Avatar } from '../components/avatars';
+import { useClassAvatars } from '../lib/avatars';
 
 // The pieces of a board game that make it feel real: pawns that hop from square to square, a die that
 // tumbles in 3D and lands on its face, and boards drawn freely (a race track, a ring of bubbles,
@@ -31,19 +33,21 @@ export function Pawn({ colour, initials, now = false, size = 34 }: { colour: str
  * step, and pawns on the same square stand side by side.
  */
 export function Pawns({ stage, people, positions, colourOf, initialsOf, activeId }: {
-  stage: RefObject<HTMLElement | null>; people: { id: string; name: string }[]; positions: Record<string, number>;
+  stage: RefObject<HTMLElement | null>; people: { id: string; name: string; learnerId?: string }[]; positions: Record<string, number>;
   colourOf: (n: number) => string; initialsOf: (name: string) => string; activeId?: string;
 }) {
+  const avatars = useClassAvatars();
   const [centres, setCentres] = useState<{ x: number; y: number; w: number; h: number }[]>([]);
-  useLayoutEffect(() => {
+  useEffect(() => {
     const host = stage.current; if (!host) return;
     const measure = () => {
       const base = host.getBoundingClientRect();
       // Each square's size without the lift of a square just landed on (offset sizes ignore transforms).
       setCentres([...host.querySelectorAll<HTMLElement>('[data-sq]')].sort((a, b) => Number(a.dataset.sq) - Number(b.dataset.sq)).map((el) => {
-        const r = el.getBoundingClientRect();
-        const w = el.offsetWidth || r.width;
-        const h = el.offsetHeight || r.height;
+        const slot = el.querySelector<HTMLElement>('[data-counter-slot]') ?? el;
+        const r = slot.getBoundingClientRect();
+        const w = r.width;
+        const h = r.height;
         return { x: r.left - base.left + r.width / 2, y: r.top - base.top + r.height / 2, w, h };
       }));
     };
@@ -66,13 +70,12 @@ export function Pawns({ stage, people, positions, colourOf, initialsOf, activeId
         const at = Math.min(centres.length - 1, positions[p.id] ?? 0), c = centres[at];
         const here = bySquare.get(positions[p.id] ?? 0) ?? [p.id], k = here.indexOf(p.id);
         // The pawn stands at the foot of its square, so the words on the square stay readable.
-        const side = Math.min(c.w, c.h);
-        const size = Math.max(24, Math.min(38, side * .58));
-        const spread = here.length > 1 ? Math.min(size * .72, (c.w * .8) / here.length) : 0;
-        const dx = (k - (here.length - 1) / 2) * spread;
+        if (k > 2) return null;
+        const size = 22, shown = Math.min(3, here.length), spread = Math.min(18, Math.max(8, (c.w - size) / Math.max(1, shown - 1)));
+        const dx = (k - (shown - 1) / 2) * spread;
         return (
-          <span key={p.id} className="bp-at" style={{ left: c.x + dx, top: c.y + c.h * .5 + size * .12, zIndex: 2 + Math.round(c.y) + k }}>
-            <span key={at} className="bp-hop"><Pawn colour={colourOf(i)} initials={initialsOf(p.name)} now={p.id === activeId} size={size} /></span>
+          <span key={p.id} className="bp-at" style={{ left: c.x + dx, top: c.y + size / 2, zIndex: 2 + Math.round(c.y) + k }}>
+            <span key={at} className={`bp-hop bp-avatar ${p.id === activeId ? 'now' : ''}`} style={{ borderColor: colourOf(i) }} title={`${p.name}: square ${at + 1}`}><Avatar k={avatars.byLearner[p.learnerId ?? p.id]} name={p.name || initialsOf(p.name)} size={size} />{k === 2 && here.length > 3 && <small>+{here.length - 3}</small>}</span>
           </span>
         );
       })}
@@ -108,7 +111,7 @@ export function Die3D({ face, rollKey, onRoll, disabled, label }: { face: number
 const upsideDown = (angle: number) => { const a = ((angle % 360) + 360) % 360; return a > 95 && a < 265; };
 
 /** A board drawn freely: the track or ring under the squares, the squares, and the question in the middle. */
-export function FreeBoard({ style, count, centre, renderSquare, picture }: { style: BoardStyle; count: number; centre?: string; picture?: ReactNode; renderSquare: (n: number, spot: { angle: number; round: boolean }) => ReactNode }) {
+export function FreeBoard({ style, count, centre, renderSquare, picture, items }: { items?: ActivityItem[]; style: BoardStyle; count: number; centre?: string; picture?: ReactNode; renderSquare: (n: number, spot: { angle: number; round: boolean }) => ReactNode }) {
   const spots = boardSpots(count, style);
   const pct = (v: number, of: number) => `${(v / of) * 100}%`;
   return (
@@ -118,13 +121,16 @@ export function FreeBoard({ style, count, centre, renderSquare, picture }: { sty
           <rect x="11" y="51" width="978" height="578" rx="289" className="bp-lane" />
           <rect x="129" y="169" width="742" height="342" rx="171" className="bp-infield" />
         </>}
+        {style === 'ring' && spots.map((_, n) => <path key={n} d={ringSector(n, count)} className={`bp-sector ${items?.[n]?.special ?? ''}`} />)}
+        {style === 'ring' && <path className="bp-direction" d="M415 12Q480 -2 550 12m-13-10 13 10-16 5" />}
         {style === 'circles' && <ellipse cx={BOARD_W / 2} cy={BOARD_H / 2} rx="400" ry="250" className="bp-ring" />}
         {style === 'border' && <rect x="0" y="0" width={BOARD_W} height={BOARD_H} rx="18" className="bp-edge" />}
       </svg>
+      {style === 'border' && <svg className="bp-arrows" viewBox={`0 0 ${BOARD_W} ${BOARD_H}`} aria-hidden="true">{spots.slice(0, -1).map((spot, n) => { const next = spots[n + 1], angle = Math.atan2(next.y - spot.y, next.x - spot.x) * 180 / Math.PI; return <path key={n} d="M-6-4 1 0-6 4M-10 0H1" transform={`translate(${(spot.x + next.x) / 2} ${(spot.y + next.y) / 2}) rotate(${angle})`} />; })}</svg>}
       {(centre || picture) && <div className={`bp-centre ${style === 'circles' ? 'bubble' : ''}`}>{picture}{centre && <span>{centre}</span>}</div>}
       {spots.map((spot, n) => (
         <div key={n} className={`bp-spot ${spot.round ? 'round' : ''}`} style={{ left: pct(spot.x - spot.w / 2, BOARD_W), top: pct(spot.y - spot.h / 2, BOARD_H), width: pct(spot.w, BOARD_W), height: pct(spot.h, BOARD_H), transform: spot.angle ? `rotate(${spot.angle}deg)` : undefined }}>
-          <div className="bp-upright" style={upsideDown(spot.angle) ? { transform: 'rotate(180deg)' } : undefined}>{renderSquare(n, spot)}</div>
+          <div className={`bp-upright ${upsideDown(spot.angle) ? 'flipped' : ''}`} style={upsideDown(spot.angle) ? { transform: 'rotate(180deg)' } : undefined}>{renderSquare(n, spot)}</div>
         </div>
       ))}
     </div>

@@ -1,3 +1,4 @@
+import { CopyToast } from '../components/WorkWindows';
 import {insideCommunicativeActivity} from '../communicative/pictureContext';
 import { PageBreak } from '../collab/DocumentStructure';
 import { dropSourceNumbers } from '../lib/olNumbers';
@@ -565,6 +566,7 @@ function toolbarKeys(e: React.KeyboardEvent<HTMLDivElement>, editor: Editor) {
 
 export function TaskEditor({ content, onChange, places = [], classmates = [], classId = '', lessonId = '', taskContext = '', taskTitle = '', onNotebook, onBank, onPickBank, placeholder, handles = true, compact = false, textOnly = false, enterHint, label = 'Task', initialDesignId = '', designerReturnTo = '', onDesignHandoffDone, suiteScriptEnabled = false, suiteScriptAudience = 'private', suiteScriptLearnerSeat = 0, suiteScriptPreviewAudience = 'learner', onSchemaReady, onSuiteScriptTask }: { label?: string; enterHint?: 'send' | 'enter' | 'done'; textOnly?: boolean; compact?: boolean; handles?: boolean; placeholder?: string; content: JSONContent; onChange: (c: JSONContent) => void; places?: LinkPlace[]; classmates?: { id: string; name: string }[]; classId?: string; lessonId?: string; taskContext?: string; taskTitle?: string; onNotebook?: (word: string, sentence: string) => void; onBank?: (nodes: JSONContent[]) => void; onPickBank?: (insert: (nodes: JSONContent[]) => void) => void; initialDesignId?: string; designerReturnTo?: string; onDesignHandoffDone?: () => void; suiteScriptEnabled?: boolean; suiteScriptAudience?: 'private' | 'resourceHub'; suiteScriptLearnerSeat?: number; suiteScriptPreviewAudience?: 'learner' | 'teacher'; onSchemaReady?: (validate: (doc: JSONContent) => void) => void; /** Open the whole task (title, type, who sees it, both instructions) as SuiteScript. */ onSuiteScriptTask?: () => void }) {
   const [sourceMode, setSourceMode] = useState(false);
+  const [copyToast, setCopyToast] = useState('');
   const teacherRef = useRef(false);
   teacherRef.current = useAuth().profile?.role === 'teacher';
   const changeRef = useRef(onChange);
@@ -782,7 +784,7 @@ export function TaskEditor({ content, onChange, places = [], classmates = [], cl
       const nodes = guide || !auth.currentUser ? slice : await suiteScriptCopyNodes(slice, auth.currentUser.uid, classRef.current);
       const value = guide ? suiteScriptGuide(COMMANDS) : toSuiteScript(nodes, SUITE_TYPES);
       await navigator.clipboard.writeText(value);
-      void tell(guide ? 'AI instructions copied.' : 'SuiteScript copied as plain text.');
+      setCopyToast(guide ? 'AI instructions copied' : 'SuiteScript copied');
     } catch (error) { void tell(error instanceof Error ? error.message : 'Your browser could not copy SuiteScript. Try again or allow clipboard access.'); }
   }
   useEffect(() => {
@@ -1139,6 +1141,7 @@ export function TaskEditor({ content, onChange, places = [], classmates = [], cl
         />}
         {!sourceMode && !editor.view.dom.closest('.text-only') && <SlashMenu editor={editor} slash={slash} />}
       </div>
+      {copyToast && createPortal(<CopyToast message={copyToast} onDismiss={() => setCopyToast('')} />, document.body)}
       {sourceMode && <SuiteScriptSourceEditor
         editor={editor}
         previewLearnerSeat={suiteScriptLearnerSeat}

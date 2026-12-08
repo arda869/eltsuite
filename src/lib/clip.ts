@@ -26,8 +26,19 @@ export function readClip(html?: string | null): Clip | null {
 }
 // A pasted question is a new question: new ids.
 export function freshIds(n: JSONContent): JSONContent {
-  const attrs = n.attrs && (n.attrs.id || n.attrs.activityItemId) ? { ...n.attrs, ...(n.attrs.id?{id:newId()}:{}),...(n.attrs.activityItemId?{activityItemId:newId()}:{}) } : n.attrs;
-  return { ...n, ...(attrs ? { attrs } : {}), ...(n.content ? { content: n.content.map(freshIds) } : {}) };
+  const attrs = n.attrs ? { ...n.attrs, ...(n.attrs.id?{id:newId()}:{}),...(n.attrs.activityItemId?{activityItemId:newId()}:{}) } : undefined;
+  const content = n.content?.map(freshIds);
+  // A maze key refers to its cells. Copying the cells must copy those references too.
+  if (attrs?.kind === 'languageMaze' && attrs.settings && n.type === 'communicativeActivity') {
+    const ids = new Map(n.content?.map((cell, index) => [cell.attrs?.activityItemId, content?.[index]?.attrs?.activityItemId]));
+    const remap = (id: string) => ids.get(id) ?? id;
+    attrs.settings = { ...attrs.settings,
+      ...(Array.isArray(attrs.settings.mazePath) ? { mazePath: attrs.settings.mazePath.map(remap) } : {}),
+      ...(attrs.settings.mazeStart ? { mazeStart: remap(attrs.settings.mazeStart) } : {}),
+      ...(attrs.settings.mazeFinish ? { mazeFinish: remap(attrs.settings.mazeFinish) } : {}),
+    };
+  }
+  return { ...n, ...(attrs ? { attrs } : {}), ...(content ? { content } : {}) };
 }
 // Copy outside an editor (a message): on the copy event, or from a button.
 export function setClip(e: ClipboardEvent | React.ClipboardEvent, clip: Clip, text: string) {

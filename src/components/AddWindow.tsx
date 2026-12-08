@@ -29,7 +29,11 @@ export function AddWindow<K extends string>({ title, sources, source, onSource, 
     window.addEventListener('keydown', key, true);
     return () => window.removeEventListener('keydown', key, true);
   }, [onClose]);
-  useEffect(() => { box.current?.querySelector<HTMLElement>('.aw-src.on')?.focus(); }, []);
+  useEffect(() => {
+    const previous = document.activeElement as HTMLElement | null;
+    box.current?.querySelector<HTMLElement>('.aw-src.on')?.focus();
+    return () => { if (previous?.isConnected) previous.focus(); };
+  }, []);
   const here = sources.find((s) => s.k === source);
   return createPortal(
     <div className="aw-back" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
@@ -42,7 +46,15 @@ export function AddWindow<K extends string>({ title, sources, source, onSource, 
         onDragOver={onDropFiles ? (e) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setOver(true); } } : undefined}
         onDragLeave={(e) => { if (!box.current?.contains(e.relatedTarget as Node)) setOver(false); }}
         onDrop={onDropFiles ? (e) => { if (!e.dataTransfer.files.length) return; e.preventDefault(); setOver(false); onDropFiles(Array.from(e.dataTransfer.files)); } : undefined}
-        onKeyDown={(e) => e.stopPropagation()}
+        onPaste={onDropFiles ? (e) => { if (e.clipboardData.files.length) { e.preventDefault(); onDropFiles(Array.from(e.clipboardData.files)); } } : undefined}
+        onKeyDown={(e) => {
+          e.stopPropagation();
+          if (e.key !== 'Tab') return;
+          const items = Array.from(box.current?.querySelectorAll<HTMLElement>('button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled),a[href],[tabindex="0"]') ?? []).filter(el => el.getClientRects().length && el.tabIndex >= 0);
+          const first = items[0], last = items.at(-1);
+          if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last?.focus(); }
+          else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first?.focus(); }
+        }}
       >
         <aside className="aw-rail">
           <h2>{title}</h2>
@@ -61,7 +73,7 @@ export function AddWindow<K extends string>({ title, sources, source, onSource, 
               </button>
             ))}
           </nav>
-          {onDropFiles && <p className="aw-hint">You can drop files anywhere on this window, or paste a picture you copied.</p>}
+          {onDropFiles && <p className="aw-hint">You can drop or paste files anywhere on this window.</p>}
         </aside>
         <section className="aw-main" role="tabpanel" aria-label={here?.label}>
           <header className="aw-head">

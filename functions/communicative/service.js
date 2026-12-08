@@ -9,7 +9,7 @@ const validId = id => typeof id === 'string' && /^[A-Za-z0-9_-]{1,150}$/.test(id
 const teacherOf = (c, uid) => c.teacherId === uid || c.coTeachers?.[uid]?.role === 'co';
 const deny = () => new HttpsError('permission-denied', 'This activity is not available to you.');
 const clone = value => JSON.parse(JSON.stringify(value));
-const personalCommands = new Set(['answer','opinion','summary','found','mark','claim','agree']);
+const personalCommands = new Set(['answer','opinion','summary','found','mark','claim','agree','mazeStep','mazeRestart','logicMark','clue','checkResponse','finishResponse','submitForm']);
 const changed = () => new HttpsError('aborted', 'The activity changed. Wait for the update, then try again.');
 
 

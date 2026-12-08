@@ -1,3 +1,4 @@
+import { LessonTaskSurface, LessonEditorShell, LessonSettingsTabs, LessonSetting as Fold, useLessonPaperSplit, LessonPaperDivider, LessonSuiteScriptMenu } from '../editor/LessonEditorShell';
 import { hasUnresolvedActivities } from '../lib/questions';
 import { LocalActivityMode } from '../communicative/LocalActivity';
 import { TeacherVersionComparison } from '../communicative/VersionComparison';
@@ -74,14 +75,12 @@ import { RecapDialog } from '../components/Recap';
 import { IconBtn, UiIcon } from '../components/UiIcon';
 import { NotesEditor, NotesView } from '../editor/NotesEditor';
 import { ModeMenu, type Mode } from '../components/ModeMenu';
-import { PaneResizer, usePaneWidths } from '../components/PaneResizer';
 import { ViewAsLearner } from '../components/ViewAsLearner';
 import { BankPicker, SaveToBankDialog } from '../components/QuestionBank';
 import { withFreshIds } from '../lib/bank';
 import { Avatar } from '../components/avatars';
 import { ClassAvatarsContext, useLearnerAvatars } from '../lib/avatars';
 import { PanelToggle, usePanels } from '../components/PanelToggles';
-import { WinHead } from '../components/Window';
 import { useAuth } from '../lib/auth';
 import { isOnline, usePresence } from '../lib/presence';
 import { TopBar } from '../components/TopBar';
@@ -285,9 +284,12 @@ export function LessonEditor() {
       if (!stamp) throw new Error('The destination changed. Reopen SuiteScript before applying.');
       return { taskId: id, expectedTaskUpdatedAt: stamp.task, expectedNotesUpdatedAt: stamp.notes, prepared: prepared[index] };
     });
-    if (bundle.kind === 'task' && targets.length === 1) await replaceSelectedSuiteScriptTask(classId, itemId, targets[0].taskId, targets[0].expectedTaskUpdatedAt, targets[0].expectedNotesUpdatedAt, targets[0].prepared);
-    else if (bundle.kind === 'activity') await replaceSelectedSuiteScriptActivityTasks(classId, itemId, targets, { expectedItemUpdatedAt: suiteItemStamp.current, draft: bundle.activity });
+    let receipt;
+    if (bundle.kind === 'task' && targets.length === 1) receipt = await replaceSelectedSuiteScriptTask(classId, itemId, targets[0].taskId, targets[0].expectedTaskUpdatedAt, targets[0].expectedNotesUpdatedAt, targets[0].prepared);
+    else if (bundle.kind === 'activity') receipt = await replaceSelectedSuiteScriptActivityTasks(classId, itemId, targets, { expectedItemUpdatedAt: suiteItemStamp.current, draft: bundle.activity });
     else throw new Error('This SuiteScript has the wrong scope.');
+    receipt.tasks.forEach(stamp => suiteStamps.current.set(stamp.taskId, { task: stamp.task, notes: stamp.notes }));
+    if (receipt.item !== undefined) suiteItemStamp.current = receipt.item;
     setTaskTry(n => n + 1);
   };
   // Live grid with versions: only the learners on this version, each with their room, role or level.
@@ -535,21 +537,7 @@ export function LessonEditor() {
       /* fine */
     }
   };
-  const [sheetW, setSheetWState] = useState(() => {
-    try {
-      return Number(localStorage.getItem('ll.sheetW')) || 52;
-    } catch {
-      return 52;
-    }
-  });
-  const setSheetW = (w: number) => {
-    setSheetWState(w);
-    try {
-      localStorage.setItem('ll.sheetW', String(w));
-    } catch {
-      /* fine */
-    }
-  };
+  const paperSplit = useLessonPaperSplit();
   // Worksheet view: the lesson as A4 pages, remembered on this device.
   const [sheet, setSheetState] = useState(() => {
     try {
@@ -598,7 +586,6 @@ export function LessonEditor() {
   const [openTaskInsert,setOpenTaskInsert]=useState<string|null>(null);
   const [fromLib, setFromLib] = useState(false);
   const panels = usePanels('ll.teacherPanels', 1100);
-  const panes = usePaneWidths();
   const [present, setPresent] = useState(false);
   const [projectQr, setProjectQr] = useState(false);
   const { popout, popOut, dock, blocked: popoutBlocked } = useLivePopout(`${classId}-${itemId}`);
@@ -1062,7 +1049,7 @@ export function LessonEditor() {
                   )}
                 </div>
                 <div className="frame-body">
-                  <TaskEditor
+                  <LessonTaskSurface content={draft.content} classId={classId} layout={task.layout} colScroll={task.colScroll} onExit={flush}><TaskEditor
                     onSuiteScriptTask={task.kind !== 'section' ? () => openSuiteStructure('task') : undefined}
                     key={editorKey}
                     compact
@@ -1083,7 +1070,7 @@ export function LessonEditor() {
                     onBank={(nodes) => nodes.length && setBankSave({ kind: 'question', content: nodes })}
                     onPickBank={(insert) => setBankPick(() => insert)}
                     places={tasks.filter((t) => t.kind !== 'section' && t.id !== task.id).map((t) => ({ id: t.id, title: t.title, n: tasks.filter((x) => x.kind !== 'section').findIndex((x) => x.id === t.id) + 1 }))}
-                  />
+                  /></LessonTaskSurface>
                 </div>
               </div>
   ) : null;
@@ -1150,6 +1137,7 @@ export function LessonEditor() {
         {c && !viewer && <TeacherLiveVideo c={c} live={live} teachingHere={teachingHere} groupSets={groupSets} itemId={itemId} />}
         {!preview && <details className="lesson-support-tools" ref={aiMenuRef}><summary><AiMark /> AI tools</summary><div className="lesson-support-actions" onClick={(e) => { if ((e.target as Element).closest('button') && aiMenuRef.current) aiMenuRef.current.open = false; }}>{mode === 'edit' && !boardView && <><AiButton className="btn small-btn" disabled={!aiPilot || viewer || teachingHere} data-tip="Describe a task and we’ll make it, ready for you to check. It goes at the end of the lesson." onClick={() => void insertAt(null, 'ai')}>Create a task with AI</AiButton><LessonTools classId={classId} itemId={itemId} taskId={task?.id} enabled={aiPilot} contextKey={JSON.stringify([rawTasks,c?.level,c?.learningProfile,item?.title])} beforeOpen={async()=>{if(await flush()===false)throw Error('Save failed');}} onApplied={id=>{if(id&&id!==selected)setSelected(id);else setTaskTry(n=>n+1);}}/><LearnerInsights classId={classId} itemId={itemId} taskId={task?.id} beforeOpen={async()=>{if(await flush()===false)throw Error("Save your activity before reviewing learner readiness.");}} /></>}
           <AiButton className="btn small-btn" data-tip="Talk through this lesson with your teaching companion in a small chat window." onClick={()=>dockOpen('teaching-coach',false,{lessonContext:{classId,itemId,taskId:task?.id||''}})}>Discuss with Teacher’s Companion</AiButton></div></details>}
+        {!viewer && mode === 'edit' && !teachingHere && item?.type === 'lesson' && <LessonSuiteScriptMenu onTask={() => openSuiteStructure('task')} onLesson={() => openSuiteStructure('activity')} disabledTask={!task} disabledLesson={!tasks.length} />}
         {NOTEBOOK && <IconBtn icon="notebook" label="Class notebook" active={nbOpen} onClick={() => setNbOpen(true)} />}
         <div className="menu-anchor" ref={exportRef}>
           <IconBtn icon="more" label="More: groups, export, shortcuts" aria-expanded={exportOpen} aria-haspopup="menu" active={exportOpen} onClick={() => setExportOpen((v) => !v)} />
@@ -1160,10 +1148,6 @@ export function LessonEditor() {
                   Groups and breakout rooms
                 </button>
               )}
-              {!viewer && !phone && mode === 'edit' && !teachingHere && item?.type === 'lesson' && <>
-                <button role="menuitem" onClick={() => openSuiteStructure('task')}>Edit selected task as SuiteScript…</button>
-                <button role="menuitem" onClick={() => openSuiteStructure('activity')}>Edit lesson as SuiteScript…</button>
-              </>}
               <button role="menuitem" className="hide-phone" onClick={() => (setExportOpen(false), openShortcuts(teachingHere ? 'teaching' : 'writing'))}>
                 Keyboard shortcuts
               </button>
@@ -1238,7 +1222,7 @@ export function LessonEditor() {
       {projectQr && c && item && <JoinProjector className={c.name} classCode={c.classCode} classId={classId} lesson={{ id: itemId, title: item.title }} onClose={() => setProjectQr(false)} />}
       {popout && livePanel && createPortal(
         <div className="shell wide classes-shell live-popout-shell" style={{ ['--accent' as string]: th.accent, ['--accent-text' as string]: th.text }}>
-          <div className="live-popout-head"><WinHead id="live-popout-title" kicker={<>Live answers · only you see this</>} title={task?.title || 'Live answers'} sub={item?.title} color={th.accent} icon={<UiIcon name="answers" size={18} />} onClose={dock}><button type="button" className="win-btn live-popout-dock" onClick={dock} aria-label="Dock back into the lesson" data-tip="Dock back into the lesson"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h13A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5zM14.5 4v16M11 9.5 8.5 12l2.5 2.5M8.5 12h4" /></svg></button></WinHead></div>
+          <div className="live-popout-head live-popout-controls"><button type="button" onClick={dock} aria-label="Dock live answers" title="Dock live answers"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M14 4v16M11 9l-3 3 3 3M8 12h6"/></svg></button><button type="button" onClick={dock} aria-label="Close live answers window" title="Close window"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div>
           {livePanel}
         </div>, popout.target)}
 
@@ -1262,8 +1246,7 @@ export function LessonEditor() {
       {item === null && <p className="placeholder">We couldn’t find this lesson.</p>}
 
       {item && (
-        <div className={'lesson-layout' + (present ? ' present' : '') + (fullscreen && present ? ' fullscreen' : '') + panels.cls + (suiteStructure === 'task' ? ' suite-task-mode no-right' : '')} style={panes.style}>
-          <nav className="task-list" aria-label="Tasks">
+        <LessonEditorShell context="class" panels={panels} resizeLeft={!present} resizeRight={suiteStructure !== 'task' && !present && !preview && !!task && !!draft} className={'lesson-layout' + (present ? ' present' : '') + (fullscreen && present ? ' fullscreen' : '') + panels.cls + (suiteStructure === 'task' ? ' suite-task-mode no-right' : '')} outline={<nav className="task-list" aria-label="Tasks">
             {panels.compact && <button className="btn small-btn compact-panel-close" onClick={panels.toggleLeft}>Close task list</button>}
             <textarea
               className="lesson-title"
@@ -1279,7 +1262,7 @@ export function LessonEditor() {
               onBlur={(e) => e.target.value.trim() && e.target.value.trim() !== item.title && updateItem(classId, itemId, { title: e.target.value.replace(/\s+/g, ' ').trim() })}
             />
             {tasks.map((t, i) => (<Fragment key={t.id}>
-              {!viewer&&!teachingHere&&!preview&&!isVariant(t)&&<TaskInsert label={'Insert before '+t.title} ai={aiPilot} open={openTaskInsert===t.id} onOpenChange={open=>setOpenTaskInsert(open?t.id:null)} onChoose={kind=>kind==='quiz'?setQuizOpen(true):void insertAt(t.id,kind)}/>}
+              {!viewer&&!teachingHere&&!preview&&!isVariant(t)&&<TaskInsert label={'Insert before '+t.title} ai={aiPilot} open={openTaskInsert===t.id} onOpenChange={open=>setOpenTaskInsert(open?t.id:null)} onChoose={(kind, placement)=>kind==='quiz'?setQuizOpen(true):void insertAt(placement === 'end' ? null : t.id,kind)}/>}
               <div
                 className={'task-row' + (isVariant(t) ? ' variant-row' : '') + (t.id === selected ? ' on' : '') + (dragId === t.id ? ' dragging' : '') + (dropAt === i ? ' drop-before' : '') + (dropAt === tasks.length && i === tasks.length - 1 ? ' drop-after' : '')}
                 draggable={!isVariant(t)}
@@ -1372,10 +1355,124 @@ export function LessonEditor() {
               </div>
             </Fragment>))}
             {!viewer&&!teachingHere&&!preview&&<TaskInsert label="Add at the end" ai={aiPilot} open={openTaskInsert==='end'} onOpenChange={open=>setOpenTaskInsert(open?'end':null)} onChoose={kind=>kind==='quiz'?setQuizOpen(true):void insertAt(null,kind)}/>}
-          </nav>
-          {panels.left && !present && <PaneResizer side="left" width={panes.widths.left} onWidth={(px) => panes.set('left', px)} onReset={() => panes.reset('left')} />}
-
-          <div className="center-col">
+          </nav>} settings={<>{livePanel && (popout ? <aside className="task-side live-panel live-popout-placeholder"><span className="live-popout-note"><b>Live answers are in their own window.</b> Move it to your other screen. Docking brings it back here, at the same place.</span><button type="button" className="btn small-btn" onClick={() => popout?.window.focus()}>Show the window</button><button type="button" className="btn small-btn" onClick={dock}>Dock back</button></aside> : livePanel)}
+{task && draft && viewer && (
+            <aside className="task-side" aria-label="Viewing">
+              <span className="eyebrow">Viewing</span>
+              <span className="hint">{tr('You have view-only access to this class, so you see the lesson as learners do. Nothing here is saved.')}</span>
+            </aside>
+          )}
+{task && draft && suiteStructure !== 'task' && !viewer && !preview && !(teachingHere && !editWhileTeaching) && (
+            <aside className="task-side folds" aria-label="Task settings"><LessonSettingsTabs>
+              {panels.compact && <button className="btn small-btn compact-panel-close" onClick={panels.toggleRight}>Close task settings</button>}
+              {questionIds(draft.content).some(q=>questionAcceptsTypedAnswer(q.type))&&<Fold id="spelling" title="Question spelling" open={fold} setOpen={setFold}>
+                <p className="hint">The class spelling rule applies by default. Tick a question to reverse that rule for its answer.</p>
+                {questionIds(draft.content).map((q,i)=>questionAcceptsTypedAnswer(q.type)&&<label className="question-spelling-toggle" key={q.id}><input type="checkbox" aria-label={`Override class spelling for question ${i+1}`} checked={questionSpellingOverride(draft.content,q.id)} onChange={e=>{const content=withQuestionSpellingOverride(draft.content,q.id,e.target.checked);change({content});setEditorKey(task.id+':'+Date.now()+':spelling');}}/><span>Question {i+1} <small>{q.type.replace('pq:','')}</small></span></label>)}
+              </Fold>}
+              <Fold id="who" title="Who sees this" open={fold} setOpen={setFold}>
+              <TaskAudience classId={classId} itemId={itemId} task={task} tasks={tasks} sets={groupSets} roster={classmates} choices={choices} onMakeVersion={newVersion} onOpen={select} onOpenGroups={() => setGroupsOpen(true)} />
+              </Fold>
+              <Fold id="layout" title="Layout" open={fold} setOpen={setFold}>
+              {(() => {
+                const hasCols = JSON.stringify(draft.content).includes('"columnBreak"');
+                return (
+                  <div className="field" style={{ gap: 6 }}>
+                    <span>Columns</span>
+                    {!hasCols ? (
+                      <>
+                        <button
+                          type="button"
+                          className="btn small-btn"
+                          style={{ alignSelf: 'flex-start' }}
+                          onClick={() => {
+                            const c = draft.content;
+                            const n = Math.max(1, Math.floor((c.content?.length ?? 1) / 2));
+                            const next = { ...c, content: [...(c.content ?? []).slice(0, n), { type: 'columnBreak' }, ...(c.content ?? []).slice(n)] };
+                            change({ content: next });
+                            setEditorKey(task.id + ':' + Date.now());
+                          }}
+                        >
+                          Split into two columns
+                        </button>
+                        <span className="hint">Or type / and choose “Next column” where the second column should start.</span>
+                      </>
+                    ) : (
+                      <>
+                        <span className="seg" role="radiogroup" aria-label="Column widths">
+                          {([
+                            ['two', 'Equal'],
+                            ['two-wide', 'Wide left'],
+                            ['media', 'Media + questions'],
+                          ] as const).map(([k, label]) => (
+                            <button key={k} type="button" role="radio" aria-checked={(task.layout === 'two-wide' || task.layout === 'media' ? task.layout : 'two') === k} className={(task.layout === 'two-wide' || task.layout === 'media' ? task.layout : 'two') === k ? 'on' : ''} onClick={() => setTaskFlags(classId, itemId, task.id, { layout: k })}>
+                              {label}
+                            </button>
+                          ))}
+                        </span>
+                        <span className="seg" role="radiogroup" aria-label="Scrolling">
+                          {([
+                            ['separate', 'Scroll separately'],
+                            ['together', 'Scroll together'],
+                          ] as const).map(([k, label]) => (
+                            <button key={k} type="button" role="radio" aria-checked={(task.colScroll ?? 'separate') === k} className={(task.colScroll ?? 'separate') === k ? 'on' : ''} onClick={() => setTaskFlags(classId, itemId, task.id, { colScroll: k })}>
+                              {label}
+                            </button>
+                          ))}
+                        </span>
+                        <span className="hint">Remove the “Next column” line in the text to go back to one column.</span>
+                      </>
+                    )}
+                  </div>
+                );
+              })()}
+              </Fold>
+              <Fold id="check" title="Checking" open={fold} setOpen={setFold}>
+              <div className="field" style={{ gap: 6 }}>
+                <span>After checking</span>
+                <span className="seg" role="radiogroup" aria-label="After checking">
+                  <button type="button" role="radio" aria-checked={task.afterCheck !== 'retry'} className={task.afterCheck !== 'retry' ? 'on' : ''} onClick={() => setTaskFlags(classId, itemId, task.id, { afterCheck: 'reveal' })}>
+                    Show answers
+                  </button>
+                  <button type="button" role="radio" aria-checked={task.afterCheck === 'retry'} className={task.afterCheck === 'retry' ? 'on' : ''} onClick={() => setTaskFlags(classId, itemId, task.id, { afterCheck: 'retry' })}>
+                    Try again
+                  </button>
+                </span>
+                <span className="hint">
+                  {task.afterCheck === 'retry' ? tr('Learners only see which answers are right or wrong, then try the wrong ones again.') : tr('Learners see the correct answers after they check.')}
+                </span>
+              </div>
+              <label className="switch-row">
+                <span>
+                  Show the score after checking
+                  <span className="hint">{tr('Learners see how many they got right')}</span>
+                </span>
+                <input type="checkbox" checked={task.showScore !== false} onChange={() => setTaskFlags(classId, itemId, task.id, { showScore: task.showScore === false })} />
+              </label>
+              </Fold>
+              {/* Only in an exam. A task already in exam mode elsewhere keeps it, so it can be turned off. */}
+              {item && (item.type === 'exam' || !!task.exam) && (
+                <Fold id="exam" title="Exam" open={fold} setOpen={setFold}>
+                  <ExamSettings classId={classId} item={item} task={task} />
+                </Fold>
+              )}
+              <Fold id="paper" title="On paper" open={fold} setOpen={setFold}>
+                <PaperBar key={task.id} look={task.print ?? {}} onChange={print => void setTaskFlags(classId, itemId, task.id, { print })} gaps={JSON.stringify(draft.content).includes('"type":"gap"') || JSON.stringify(draft.content).includes('"type":"dropgap"')} writing={JSON.stringify(draft.content).includes('"type":"writing"')} online={sheetData?.byId[task.id]?.online ?? []} young={lessonStyleOf(c) === 'young'} />
+              </Fold>
+              <Fold id="more" title="History and tips" open={fold} setOpen={setFold}>
+                <button type="button" className="btn small-btn" style={{ alignSelf: 'flex-start' }} onClick={() => void flush().then(ok => { if (ok) setVersionsOpen(true); })}>
+                  Version history
+                </button>
+                <button type="button" className="btn small-btn" style={{ alignSelf: 'flex-start' }} onClick={() => setBankSave({ kind: 'task', content: (draft.content.content ?? []) as JSONContent[], title: draft.title, instructions: draft.instructions })} title="Keep this task in your personal bank to reuse in any class">
+                  Save task to my bank
+                </button>
+                <p className="hint" style={{ margin: 0 }}>
+                  Type <strong>/</strong> in the text for a gap or a multiple-choice question. In a gap, separate other accepted answers with |, for example
+                  “have been | ’ve been”. Capitals, curly apostrophes and a final full stop are ignored when checking.
+                </p>
+              </Fold>
+            </LessonSettingsTabs></aside>
+          )}</>}><LessonSettingsTabs>
+<div className="center-col">
           <div className="panel-toggles">
             <PanelToggle side="left" open={panels.left} onClick={panels.toggleLeft} label="the task list" />
             {!preview && suiteStructure !== 'task' && <PanelToggle side="right" open={panels.right} onClick={panels.toggleRight} label={teachingHere ? 'the live answers' : 'the task settings'} />}
@@ -1594,7 +1691,7 @@ export function LessonEditor() {
                 </div>
               </div>
             ) : sheet && sheetData ? (
-              <div className={'sh-split' + (sheetEdit ? '' : ' solo')} style={{ ['--sh-w' as string]: `${sheetW}%`, ['--sh-r' as string]: (100 - sheetW) / 100 }}>
+              <div className={'sh-split' + (sheetEdit ? '' : ' solo')} style={paperSplit.style}>
                 <section className="sh-left" aria-label="The worksheet">
                   <div className="sh-left-bar">
                     <span className="sh-switch" role="radiogroup" aria-label="Size of the page">
@@ -1628,27 +1725,7 @@ export function LessonEditor() {
                     }
                   />
                 </section>
-                <div
-                  className="sh-divider"
-                  role="separator"
-                  aria-orientation="vertical"
-                  aria-label="Drag to change the size of the worksheet"
-                  aria-valuemin={25}
-                  aria-valuemax={70}
-                  aria-valuenow={sheetW}
-                  tabIndex={0}
-                  onPointerDown={(e) => {
-                    const split = e.currentTarget.parentElement as HTMLElement;
-                    const box = split.getBoundingClientRect();
-                    e.currentTarget.setPointerCapture(e.pointerId);
-                    split.classList.add('dragging'); // no sliding while you drag
-                    const move = (ev: PointerEvent) => setSheetW(Math.round(Math.min(70, Math.max(25, ((ev.clientX - box.left) / box.width) * 100))));
-                    const up = () => (split.classList.remove('dragging'), window.removeEventListener('pointermove', move), window.removeEventListener('pointerup', up));
-                    window.addEventListener('pointermove', move);
-                    window.addEventListener('pointerup', up);
-                  }}
-                  onKeyDown={(e) => (e.key === 'ArrowLeft' ? setSheetW(Math.max(25, sheetW - 5)) : e.key === 'ArrowRight' ? setSheetW(Math.min(70, sheetW + 5)) : null)}
-                />
+                <LessonPaperDivider split={paperSplit} />
                 <section className="sh-right" aria-label="Edit the task">
                   {suiteStructure !== 'task' && task.kind !== 'section' && (
                     <PaperBar
@@ -1687,123 +1764,7 @@ export function LessonEditor() {
             </PresenterNotes>
           )}
           </div>
-
-          {panels.right && suiteStructure !== 'task' && !present && !preview && task && draft && <PaneResizer side="right" width={panes.widths.right} onWidth={(px) => panes.set('right', px)} onReset={() => panes.reset('right')} />}
-          {livePanel && (popout ? <aside className="task-side live-panel live-popout-placeholder"><span className="live-popout-note"><b>Live answers are in their own window.</b> Move it to your other screen. Docking brings it back here, at the same place.</span><button type="button" className="btn small-btn" onClick={() => popout?.window.focus()}>Show the window</button><button type="button" className="btn small-btn" onClick={dock}>Dock back</button></aside> : livePanel)}
-          {task && draft && viewer && (
-            <aside className="task-side" aria-label="Viewing">
-              <span className="eyebrow">Viewing</span>
-              <span className="hint">{tr('You have view-only access to this class, so you see the lesson as learners do. Nothing here is saved.')}</span>
-            </aside>
-          )}
-          {task && draft && suiteStructure !== 'task' && !viewer && !preview && !(teachingHere && !editWhileTeaching) && (
-            <aside className="task-side folds" aria-label="Task settings">
-              {panels.compact && <button className="btn small-btn compact-panel-close" onClick={panels.toggleRight}>Close task settings</button>}
-              {questionIds(draft.content).some(q=>questionAcceptsTypedAnswer(q.type))&&<Fold id="spelling" title="Question spelling" open={fold} setOpen={setFold}>
-                <p className="hint">The class spelling rule applies by default. Tick a question to reverse that rule for its answer.</p>
-                {questionIds(draft.content).map((q,i)=>questionAcceptsTypedAnswer(q.type)&&<label className="question-spelling-toggle" key={q.id}><input type="checkbox" aria-label={`Override class spelling for question ${i+1}`} checked={questionSpellingOverride(draft.content,q.id)} onChange={e=>{const content=withQuestionSpellingOverride(draft.content,q.id,e.target.checked);change({content});setEditorKey(task.id+':'+Date.now()+':spelling');}}/><span>Question {i+1} <small>{q.type.replace('pq:','')}</small></span></label>)}
-              </Fold>}
-              <Fold id="who" title="Who sees this" open={fold} setOpen={setFold}>
-              <TaskAudience classId={classId} itemId={itemId} task={task} tasks={tasks} sets={groupSets} roster={classmates} choices={choices} onMakeVersion={newVersion} onOpen={select} onOpenGroups={() => setGroupsOpen(true)} />
-              </Fold>
-              <Fold id="layout" title="Layout" open={fold} setOpen={setFold}>
-              {(() => {
-                const hasCols = JSON.stringify(draft.content).includes('"columnBreak"');
-                return (
-                  <div className="field" style={{ gap: 6 }}>
-                    <span>Columns</span>
-                    {!hasCols ? (
-                      <>
-                        <button
-                          type="button"
-                          className="btn small-btn"
-                          style={{ alignSelf: 'flex-start' }}
-                          onClick={() => {
-                            const c = draft.content;
-                            const n = Math.max(1, Math.floor((c.content?.length ?? 1) / 2));
-                            const next = { ...c, content: [...(c.content ?? []).slice(0, n), { type: 'columnBreak' }, ...(c.content ?? []).slice(n)] };
-                            change({ content: next });
-                            setEditorKey(task.id + ':' + Date.now());
-                          }}
-                        >
-                          Split into two columns
-                        </button>
-                        <span className="hint">Or type / and choose “Next column” where the second column should start.</span>
-                      </>
-                    ) : (
-                      <>
-                        <span className="seg" role="radiogroup" aria-label="Column widths">
-                          {([
-                            ['two', 'Equal'],
-                            ['two-wide', 'Wide left'],
-                            ['media', 'Media + questions'],
-                          ] as const).map(([k, label]) => (
-                            <button key={k} type="button" role="radio" aria-checked={(task.layout === 'two-wide' || task.layout === 'media' ? task.layout : 'two') === k} className={(task.layout === 'two-wide' || task.layout === 'media' ? task.layout : 'two') === k ? 'on' : ''} onClick={() => setTaskFlags(classId, itemId, task.id, { layout: k })}>
-                              {label}
-                            </button>
-                          ))}
-                        </span>
-                        <span className="seg" role="radiogroup" aria-label="Scrolling">
-                          {([
-                            ['separate', 'Scroll separately'],
-                            ['together', 'Scroll together'],
-                          ] as const).map(([k, label]) => (
-                            <button key={k} type="button" role="radio" aria-checked={(task.colScroll ?? 'separate') === k} className={(task.colScroll ?? 'separate') === k ? 'on' : ''} onClick={() => setTaskFlags(classId, itemId, task.id, { colScroll: k })}>
-                              {label}
-                            </button>
-                          ))}
-                        </span>
-                        <span className="hint">Remove the “Next column” line in the text to go back to one column.</span>
-                      </>
-                    )}
-                  </div>
-                );
-              })()}
-              </Fold>
-              <Fold id="check" title="Checking" open={fold} setOpen={setFold}>
-              <div className="field" style={{ gap: 6 }}>
-                <span>After checking</span>
-                <span className="seg" role="radiogroup" aria-label="After checking">
-                  <button type="button" role="radio" aria-checked={task.afterCheck !== 'retry'} className={task.afterCheck !== 'retry' ? 'on' : ''} onClick={() => setTaskFlags(classId, itemId, task.id, { afterCheck: 'reveal' })}>
-                    Show answers
-                  </button>
-                  <button type="button" role="radio" aria-checked={task.afterCheck === 'retry'} className={task.afterCheck === 'retry' ? 'on' : ''} onClick={() => setTaskFlags(classId, itemId, task.id, { afterCheck: 'retry' })}>
-                    Try again
-                  </button>
-                </span>
-                <span className="hint">
-                  {task.afterCheck === 'retry' ? tr('Learners only see which answers are right or wrong, then try the wrong ones again.') : tr('Learners see the correct answers after they check.')}
-                </span>
-              </div>
-              <label className="switch-row">
-                <span>
-                  Show the score after checking
-                  <span className="hint">{tr('Learners see how many they got right')}</span>
-                </span>
-                <input type="checkbox" checked={task.showScore !== false} onChange={() => setTaskFlags(classId, itemId, task.id, { showScore: task.showScore === false })} />
-              </label>
-              </Fold>
-              {/* Only in an exam. A task already in exam mode elsewhere keeps it, so it can be turned off. */}
-              {item && (item.type === 'exam' || !!task.exam) && (
-                <Fold id="exam" title="Exam" open={fold} setOpen={setFold}>
-                  <ExamSettings classId={classId} item={item} task={task} />
-                </Fold>
-              )}
-              <Fold id="more" title="History and tips" open={fold} setOpen={setFold}>
-                <button type="button" className="btn small-btn" style={{ alignSelf: 'flex-start' }} onClick={() => void flush().then(ok => { if (ok) setVersionsOpen(true); })}>
-                  Version history
-                </button>
-                <button type="button" className="btn small-btn" style={{ alignSelf: 'flex-start' }} onClick={() => setBankSave({ kind: 'task', content: (draft.content.content ?? []) as JSONContent[], title: draft.title, instructions: draft.instructions })} title="Keep this task in your personal bank to reuse in any class">
-                  Save task to my bank
-                </button>
-                <p className="hint" style={{ margin: 0 }}>
-                  Type <strong>/</strong> in the text for a gap or a multiple-choice question. In a gap, separate other accepted answers with |, for example
-                  “have been | ’ve been”. Capitals, curly apostrophes and a final full stop are ignored when checking.
-                </p>
-              </Fold>
-            </aside>
-          )}
-        </div>
+</LessonSettingsTabs></LessonEditorShell>
       )}
       {versionsOpen && task && draft && (
         <VersionsDialog
@@ -1827,11 +1788,13 @@ export function LessonEditor() {
         <LibraryPicker
           uid={user.uid}
           onClose={() => setFromLib(false)}
-          onPick={async (lt) => {
+          onPickMany={async selected => {
+            if (!(await flush())) throw new Error('Save the current task before adding activities.');
+            let order = tasks.length ? Math.max(...tasks.map(task => task.order)) + 1 : 0;
+            const inserted: string[] = [];
+            for (const activity of selected) inserted.push(await addToLesson(user.uid, activity, classId, itemId, order++));
+            if (inserted[0]) setSelected(inserted[0]);
             setFromLib(false);
-            if (!(await flush())) return;
-            const id = await addToLesson(user.uid, lt, classId, itemId, tasks.length ? Math.max(...tasks.map((t) => t.order)) + 1 : 0);
-            setSelected(id);
           }}
         />
       )}
@@ -1928,15 +1891,3 @@ function LibLink({ task, uid, classId, itemId, flush }: { task: Task; uid: strin
 }
 
 // One part of the task settings; one opens at a time.
-function Fold({ id, title, open, setOpen, children }: { id: string; title: string; open: string; setOpen: (v: string) => void; children: React.ReactNode }) {
-  const on = open === id;
-  return (
-    <section className={'fold' + (on ? ' on' : '')}>
-      <button type="button" className="fold-h" aria-expanded={on} onClick={() => setOpen(on ? '' : id)}>
-        {title}
-        <span className="fold-chev" aria-hidden="true">›</span>
-      </button>
-      {on && <div className="fold-b">{children}</div>}
-    </section>
-  );
-}

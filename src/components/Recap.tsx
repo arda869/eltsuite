@@ -1,3 +1,5 @@
+import './work-windows.css';
+import '../ai/review-windows.css';
 import { copyText } from '../lib/copyText';
 import { useEffect, useMemo, useState } from 'react';
 import { getDocs, orderBy, query } from 'firebase/firestore';
@@ -97,6 +99,8 @@ export function RecapDialog({ c, item, items, onClose }: { c: ClassDoc; item: It
   const [comment, setComment] = useState('');
   const [msg, setMsg] = useState('');
   const [link, setLink] = useState('');
+  const [checkedAttendance,setCheckedAttendance] = useState(false);
+  const [saving,setSaving] = useState(false);
   useEffect(() => {
     getDocs(query(tasksCol(c.id, item.id), orderBy('order'))).then((s) => setTasks(s.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Task, 'id'>) }))));
     rosterWithUids(c.id).then(setRoster);
@@ -153,6 +157,8 @@ export function RecapDialog({ c, item, items, onClose }: { c: ClassDoc; item: It
             {shared} of {list.length} shared
           </span>
         </div>
+        {drafts && list.length > 0 && <div className="recap-overview"><span><strong>{list.filter(recap => recap.minutes !== null).length}</strong> with recorded attendance</span><span><strong>{list.filter(recap => recap.minutes === null).length}</strong> to check</span><span><strong>{list.length}</strong> recaps</span></div>}
+        {list.some(recap => recap.minutes === null) && <div className="recap-attendance-check"><p>No attendance was recorded for {list.filter(recap => recap.minutes === null).map(recap => recap.name).join(', ')}. They may have worked offline. Check before sharing.</p><label><input type="checkbox" checked={checkedAttendance} onChange={event => setCheckedAttendance(event.target.checked)}/>I’ve checked who attended</label></div>}
         {!drafts ? (
           <span className="hint">Putting the recaps together…</span>
         ) : !list.length ? (
@@ -164,13 +170,15 @@ export function RecapDialog({ c, item, items, onClose }: { c: ClassDoc; item: It
                 <li key={r.id}>
                   <button type="button" role="tab" aria-selected={cur?.id === r.id} className={cur?.id === r.id ? 'on' : ''} onClick={() => setSel(r.id)}>
                     <span>{r.name}</span>
-                    <span className="hint">{saved(r)?.status === 'shared' ? 'Shared' : saved(r)?.comment ? 'Draft' : r.tasks.some((t) => t.done) ? '' : 'Absent?'}</span>
+                    <span className="hint">{saved(r)?.status === 'shared' ? 'Shared' : saved(r)?.comment ? 'Draft' : r.minutes !== null ? `In class ${r.minutes} min` : 'Check attendance'}</span>
                   </button>
                 </li>
               ))}
             </ul>
             {cur && (
               <div className="recap-edit">
+                <div className="destination-summary"><strong>{cur.name}</strong><br/>{cur.minutes === null ? 'No attendance recorded' : `${cur.minutes} minutes recorded in class`} · {cur.tasks.filter(task => task.done).length} of {cur.tasks.length} tasks with work recorded</div>
+                <details className="recap-coverage"><summary>Covered and not yet completed</summary><ul>{cur.tasks.map(task => <li key={task.id}><span>{task.title}</span><strong>{task.done ? 'Work recorded' : 'No work recorded'}</strong></li>)}</ul></details>
                 <label className="field">
                   <span>Your comment for {cur.name.split(' ')[0]}</span>
                   <textarea value={comment} rows={3} placeholder="For example: Great work on the past simple today. Watch the -ed endings in your writing." onChange={(e) => setComment(e.target.value)} onBlur={keepComment} />
@@ -182,7 +190,7 @@ export function RecapDialog({ c, item, items, onClose }: { c: ClassDoc; item: It
             )}
           </div>
         )}
-        {msg && <span className="hint">{msg}</span>}
+        {msg && <span className="hint" role="status">{msg}</span>}
         {link && (
           <input readOnly value={link} onFocus={(e) => e.target.select()} aria-label="Parent link" />
         )}
@@ -192,6 +200,7 @@ export function RecapDialog({ c, item, items, onClose }: { c: ClassDoc; item: It
           </button>
           {cur && (
             <>
+              <button type="button" className="btn" disabled={saving} onClick={async () => {setSaving(true);try {await keepComment();setMsg('Draft saved.');}catch {setMsg('Could not save the draft. Try again.');}finally {setSaving(false);}}}>{saving ? 'Saving…' : 'Save draft'}</button>
               <button type="button" className="btn" onClick={parent} title="A private read-only link for a parent. No sign-in needed.">
                 Parent link
               </button>

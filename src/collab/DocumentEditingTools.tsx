@@ -5,6 +5,7 @@ import { yUndoPluginKey } from 'y-prosemirror';
 import { UiIcon } from '../components/UiIcon';
 import { NSelect } from '../components/Select';
 import { PAGE_FONTS } from './pages';
+import './document-windows.css';
 
 const FORMATTING = ['bold', 'italic', 'underline', 'strike', 'textColor', 'highlight', 'fontStyle', 'superscript', 'subscript'];
 type SavedMark = { type: string; attrs: Record<string, unknown> };
@@ -133,12 +134,14 @@ function FindReplace({ editor, canReplace, onClose, defaultFont }: { editor: Edi
     <label>Find<input ref={input} value={query} onChange={(e) => { setQuery(e.target.value); setActive(0); setMessage(''); }} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); move(e.shiftKey ? -1 : 1); } }} /></label>
     <div className="document-find-navigation"><span role="status">{query || font ? matches.length ? `${current + 1} of ${matches.length} matches` : 'No matches' : 'Enter text to search'}</span><button type="button" aria-label="Previous match" disabled={!matches.length} onClick={() => move(-1)}>↑</button><button type="button" aria-label="Next match" disabled={!matches.length} onClick={() => move(1)}>↓</button></div>
     <label className="document-find-case"><input type="checkbox" checked={matchCase} onChange={(e) => { setMatchCase(e.target.checked); setActive(0); }} />Match case</label>
-    <label>Find font<NSelect aria-label="Find font" value={font} onChange={(e) => { setFont(e.target.value); setActive(0); }}><option value="">Any font</option>{PAGE_FONTS.map((f) => <option key={f} value={f}>{f}</option>)}</NSelect></label>
+
     <label>Replace with<input value={replacement} disabled={!canReplace} onChange={(e) => setReplacement(e.target.value)} /></label>
     {!canReplace && <p className="hint">Switch to Editing to replace text.</p>}
     <div className="document-find-actions"><button type="button" disabled={!canReplace || !matches.length || !query} onClick={() => replace(false)}>Replace</button><button type="button" disabled={!canReplace || !matches.length || !query} onClick={() => replace(true)}>Replace all</button></div>
-    <label>Change matching text to<NSelect aria-label="Replacement font" value={newFont} onChange={(e) => setNewFont(e.target.value)}><option value="">Choose a font</option>{PAGE_FONTS.map((f) => <option key={f} value={f}>{f}</option>)}</NSelect></label>
+    <details className="document-find-more"><summary>Formatting options</summary>
+    <label>Find font<NSelect aria-label="Find font" value={font} onChange={(e) => { setFont(e.target.value); setActive(0); }}><option value="">Any font</option>{PAGE_FONTS.map((f) => <option key={f} value={f}>{f}</option>)}</NSelect></label>    <label>Change matching text to<NSelect aria-label="Replacement font" value={newFont} onChange={(e) => setNewFont(e.target.value)}><option value="">Choose a font</option>{PAGE_FONTS.map((f) => <option key={f} value={f}>{f}</option>)}</NSelect></label>
     <button type="button" disabled={!canReplace || !newFont || !matches.length} onClick={replaceFont}>Change font for all matches</button>
+    </details>
     {message && <p role="status">{message}</p>}
   </section>;
 }

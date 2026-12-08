@@ -1,3 +1,4 @@
+import { paperPlacement, type PaperPlacement } from './paperPlacement';
 // Assets still to be made. An AI author can mark a picture, a recording, a song or a sound effect that a
 // task needs but that does not exist yet, with a full brief. Pasting the SuiteScript never makes
 // anything or uses any AI allowance: the teacher sees a placeholder in the right spot, opens the brief,
@@ -15,7 +16,7 @@ export const BRIEF_KINDS: BriefKind[] = ['image', 'recording', 'song', 'sound'];
 export type ImageBrief = {
   kind: 'image'; style: string; size: string; use: 'screen' | 'print'; alt: string; scene: string; absent: string;
   /** Learner A/B versions: which side this picture is for, what stays the same and what only this side shows. */
-  variant: string; same: string; only: string;
+  variant: string; same: string; only: string; placement?: PaperPlacement;
 };
 export type VoiceRole = { role: string; voice: string; accent: string; pace: string; about: string };
 export type SpokenLine = { role: string; say: string; direction: string; pause: number };
@@ -62,6 +63,7 @@ export function briefOf(raw: Record<string, unknown> | undefined): MediaBrief {
   if (kind === 'sound') return { kind, sound: str(r.sound, 80), seconds: Math.max(0.2, Math.min(30, Number(r.seconds) || 2)), plays: str(r.plays, 300) };
   return {
     kind: 'image', style: str(r.style, 40), size: IMAGE_SIZES.includes(str(r.size)) ? str(r.size) : '4:3', use: r.use === 'print' ? 'print' : 'screen',
+    ...(r.placement == null ? {} : { placement: paperPlacement(r.placement) }),
     alt: str(r.alt, 300), scene: str(r.scene, 4000), absent: str(r.absent, 1000), variant: str(r.variant, 20), same: str(r.same, 1500), only: str(r.only, 1500),
   };
 }

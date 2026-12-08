@@ -1,4 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { useLivePopout } from '../components/LivePopout';
+import { SuiteScriptRepair, useSuiteScriptRepairDestination } from './SuiteScriptRepair';
+import { SuiteScriptIcon, SuiteScriptPalette, SuiteScriptRecovery, type SuiteScriptAction } from './SuiteScriptTools';
 import type { Editor, JSONContent } from '@tiptap/react';
 import { AddWindow } from '../components/AddWindow';
 import { FileBrowser } from '../components/FileBrowser';
@@ -15,7 +19,6 @@ import type { ArchiveItem } from '../lib/archive';
 import starterCatalogJson from './suiteScriptStarterCatalog.json';
 import questionCatalogJson from './suiteScriptQuestionCatalog.json';
 import './suite-script-source.css';
-import { SuiteScriptMark } from '../components/SuiteScriptMark';
 
 type Starter = { key: string; label: string; section: string; body?: string };
 type QuestionStarter = { key: string; label: string; group: string; body: string };
@@ -347,24 +350,14 @@ function highlighted(text: string, match: [number, number] | null = null): strin
 }
 
 // Toolbar symbols, drawn to match the rest of ELT Suite rather than borrowed characters.
-const TI: Record<string, string> = {
-  undo: 'M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11',
-  paste: 'M9 4.5H6.5A1.5 1.5 0 0 0 5 6v13.5A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V6a1.5 1.5 0 0 0-1.5-1.5H15M9 3h6v3H9z',
-  copy: 'M9 9h10a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 19 21H9a1.5 1.5 0 0 1-1.5-1.5v-9A1.5 1.5 0 0 1 9 9zM16.5 9V5A1.5 1.5 0 0 0 15 3.5H5A1.5 1.5 0 0 0 3.5 5v9A1.5 1.5 0 0 0 5 15.5h2.5',
-  format: 'M4 6h16M8 10h12M8 14h12M4 18h16',
-  redo: 'M15 14l5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13',
-  wrap: 'M4 6h16M4 12h13a3 3 0 0 1 0 6h-4M15 16l-2 2 2 2M4 18h5',
-  smaller: 'M3.5 18 8 6l4.5 12M5.2 13.5h5.6M15.5 12h5',
-  larger: 'M3.5 18 8 6l4.5 12M5.2 13.5h5.6M15.5 12h5M18 9.5v5',
-  spell: 'M4 17 8 7l4 10M5.5 13.5h5M14 14.5l2.5 2.5L21 11',
-  help: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.1-2.4 3.6M12 17h.01',
-  find: 'M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.3 15.3 20 20',
-  close: 'M6 6l12 12M18 6 6 18',
-  task: 'M5 4.5h14A1.5 1.5 0 0 1 20.5 6v12a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 18V6A1.5 1.5 0 0 1 5 4.5zM7 9h6M7 12.5h10M7 16h8',
-};
-const Ti = ({ k }: { k: string }) => <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={TI[k]} /></svg>;
+const Ti = ({ k }: { k: string }) => <SuiteScriptIcon name={k} />;
+type FieldSession = { source: string; applied: string; history: string[]; index: number; host: string };
+const fieldSessions = new WeakMap<Editor, FieldSession>();
 
 export function SuiteScriptSourceEditor({ editor, labels, commands, loadSource, prepareContent, applyContent, onClose, onWholeTask, className = '', title = 'SuiteScript', textOnly = false, referenceDestination, chooseDynamic }: SuiteScriptSourceEditorProps) {
+  const inheritedRepairDestination = useSuiteScriptRepairDestination();
+  const repairDestination = referenceDestination.mode === 'class' ? { kind: 'class' as const, classId: referenceDestination.classId } : referenceDestination.mode === 'resourceHub' ? { kind: 'resourceHub' as const } : inheritedRepairDestination;
+  const [repairOpen, setRepairOpen] = useState(false);
   const [value, setValue] = useState(`${SUITE_SCRIPT_HEADER}\n`);
   const [loading, setLoading] = useState(true);
   const [issues, setIssues] = useState<Issue[]>([]);
@@ -383,6 +376,11 @@ export function SuiteScriptSourceEditor({ editor, labels, commands, loadSource, 
   const [spellcheck, setSpellcheck] = useState(true);
   const [helpOpen, setHelpOpen] = useState(false);
   const [confirmClose, setConfirmClose] = useState(false);
+  const [recoveryClosing, setRecoveryClosing] = useState(false);
+  const [dismissedIssue, setDismissedIssue] = useState('');
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [inspector, setInspector] = useState<'outline' | 'problems' | null>(null);
+  const { popout, popOut, dock, blocked } = useLivePopout(`suite-field-${title}`, { title: `${title} · SuiteScript`, width: 1000, height: 760, className: 'ss-popout-body' });
   const [fileChoice, setFileChoice] = useState<FileChoice | null>(null);
   const [fileSource, setFileSource] = useState<'my' | 'org'>('my');
   const [fileBusy, setFileBusy] = useState(false);
@@ -409,9 +407,12 @@ export function SuiteScriptSourceEditor({ editor, labels, commands, loadSource, 
   const valueRef = useRef(value);
   const revision = useRef(0);
   const applyQueue = useRef<Promise<void>>(Promise.resolve());
+  const saveTimer = useRef<number>();
+  const alive = useRef(true);
   const applied = useRef('');
   const history = useRef<string[]>([]);
   const historyIndex = useRef(-1);
+  const lastHost = useRef(JSON.stringify(editor.getJSON()));
   const originalIds = useRef(collectInternalIds(editor.getJSON().content ?? []));
   const generatedIds = useRef(new Map<string, string>());
   const sourceLines = value.split('\n');
@@ -426,7 +427,7 @@ export function SuiteScriptSourceEditor({ editor, labels, commands, loadSource, 
     observer.observe(pane);
     setCodeWidth(pane.clientWidth);
     return () => observer.disconnect();
-  }, [loading]);
+  }, [loading, popout]);
   useLayoutEffect(() => {
     const row = gutter.current?.children[currentLine - 1] as HTMLElement | undefined;
     setCurrentTop(row ? row.offsetTop : 14 + (currentLine - 1) * 24);
@@ -435,12 +436,18 @@ export function SuiteScriptSourceEditor({ editor, labels, commands, loadSource, 
   applyRef.current = applyContent;
 
   useEffect(() => {
-    let active = true;
+    let active = true; alive.current = true;
     void loadRef.current().then(source => {
       if (!active) return;
       const next = protectedSource(source);
-      valueRef.current = next; applied.current = next; history.current = [next]; historyIndex.current = 0;
-      setValue(next); setLoading(false);
+      lastHost.current = JSON.stringify(editor.getJSON());
+      const cached = fieldSessions.get(editor);
+      const sameHost = cached?.host === JSON.stringify(editor.getJSON());
+      const recovered = sameHost ? cached!.source : next;
+      history.current = cached ? [...cached.history.slice(0, cached.index + 1), ...(cached.history[cached.index] === recovered ? [] : [recovered])].slice(-MAX_HISTORY) : [recovered];
+      historyIndex.current = history.current.length - 1;
+      valueRef.current = recovered; applied.current = sameHost ? cached!.applied : next;
+      setValue(recovered); setLoading(false);
       window.setTimeout(() => textarea.current?.focus(), 0);
     }).catch(error => {
       if (!active) return;
@@ -450,7 +457,7 @@ export function SuiteScriptSourceEditor({ editor, labels, commands, loadSource, 
         : message);
       setLoading(false);
     });
-    return () => { active = false; revision.current++; };
+    return () => { active = false; alive.current = false; revision.current++; window.clearTimeout(saveTimer.current); rememberSession(); };
   }, []);
 
   const available = useMemo(() => {
@@ -458,48 +465,60 @@ export function SuiteScriptSourceEditor({ editor, labels, commands, loadSource, 
     return textOnly ? [] : starterCatalog.filter(item => keys.has(item.key) && (item.body || item.key === 'timeline' || item.key === 'chart' || item.key === 'map' || item.key === 'calendar' || item.key === 'calendar-q' || item.key === 'image' || item.key === 'pdf' || ((item.key === 'tt-org' || item.key === 'bankpick') && chooseDynamic)));
   }, [commands, textOnly, chooseDynamic]);
 
+  function rememberSession() {
+    if (!history.current.length) return;
+    fieldSessions.set(editor, { source: valueRef.current, applied: applied.current, history: [...history.current], index: historyIndex.current, host: lastHost.current });
+  }
+  async function saveCurrent(next: string, generation = revision.current): Promise<boolean> {
+    const parsed = parseSuiteScript(next, labels);
+    const nextIssues = [...sourceIssues(next), ...parsed.errors.map(parseIssue)];
+    setIssues(nextIssues);
+    if (nextIssues.length) { setBusy(false); return false; }
+    if (next === applied.current) { setBusy(false); setStatusError(''); return true; }
+    setBusy(true);
+    try {
+      const prepared = await prepareRef.current(remapIds(parsed.content, originalIds.current, generatedIds.current));
+      if (generation !== revision.current || next !== valueRef.current) return false;
+      if (prepared.warnings?.length) { setWarnings(prepared.warnings); setStatusError(''); setBusy(false); return false; }
+      editor.schema.nodeFromJSON({ type: 'doc', content: prepared.content.length ? prepared.content : [{ type: 'paragraph' }] }).check();
+      let didApply = false;
+      const applyCurrent = async () => {
+        if (generation !== revision.current || next !== valueRef.current || next === applied.current) return;
+        if (JSON.stringify(editor.getJSON()) !== lastHost.current) throw new Error('This field changed outside SuiteScript. Keep your draft and reopen the field to review the latest version.');
+        await applyRef.current(prepared.content);
+        lastHost.current = JSON.stringify(editor.getJSON());
+        // A later invalid edit must not erase knowledge of the last completed save.
+        applied.current = next; didApply = true; rememberSession();
+      };
+      const queued = applyQueue.current.then(applyCurrent, applyCurrent);
+      applyQueue.current = queued.then(() => {}, () => {});
+      await queued;
+      if (!alive.current || generation !== revision.current || next !== valueRef.current) return false;
+      setWarnings([]); setStatusError(''); setBusy(false);
+      return didApply || next === applied.current;
+    } catch (error) {
+      if (alive.current && generation === revision.current && next === valueRef.current) { setStatusError(error instanceof Error ? error.message : String(error)); setBusy(false); }
+      return false;
+    }
+  }
   useEffect(() => {
     if (loading || !history.current.length) return;
     const generation = ++revision.current;
     const parsed = parseSuiteScript(value, labels);
     const nextIssues = [...sourceIssues(value), ...parsed.errors.map(parseIssue)];
-    setIssues(nextIssues);
+    setIssues(nextIssues); setWarnings([]);
+    rememberSession();
     if (nextIssues.length) { setBusy(false); return; }
     if (value === applied.current) { setBusy(false); setStatusError(''); return; }
     setBusy(true);
-    const timer = window.setTimeout(() => {
-      void (async () => {
-        try {
-          const prepared = await prepareRef.current(remapIds(parsed.content, originalIds.current, generatedIds.current));
-          if (generation !== revision.current || value !== valueRef.current) return;
-          // A missing or inaccessible file yields a safe placeholder for
-          // diagnostics, but must not overwrite the last valid task.
-          if (prepared.warnings?.length) {
-            setWarnings(prepared.warnings);
-            setStatusError('');
-            setBusy(false);
-            return;
-          }
-          editor.schema.nodeFromJSON({ type: 'doc', content: prepared.content.length ? prepared.content : [{ type: 'paragraph' }] }).check();
-          // Apply calls may be asynchronous in a host editor. Keep their order
-          // so an older save cannot finish after a newer valid edit or Undo.
-          const applyCurrent = async () => {
-            if (generation !== revision.current || value !== valueRef.current) return;
-            await applyRef.current(prepared.content);
-          };
-          const queued = applyQueue.current.then(applyCurrent, applyCurrent);
-          applyQueue.current = queued.then(() => {}, () => {});
-          await queued;
-          if (generation !== revision.current || value !== valueRef.current) return;
-          applied.current = value; setWarnings(prepared.warnings ?? []); setStatusError(''); setBusy(false);
-        } catch (error) {
-          if (generation !== revision.current || value !== valueRef.current) return;
-          setStatusError(error instanceof Error ? error.message : String(error)); setBusy(false);
-        }
-      })();
-    }, 180);
-    return () => window.clearTimeout(timer);
+    saveTimer.current = window.setTimeout(() => { void saveCurrent(value, generation); }, 180);
+    return () => window.clearTimeout(saveTimer.current);
   }, [value, labels, loading, editor]);
+  useEffect(() => {
+    if (loading || loadError || (!issues.length && !statusError && !warnings.length) || dismissedIssue === value || confirmClose) return;
+    const timer = window.setTimeout(() => { setRecoveryClosing(false); setConfirmClose(true); }, 1500);
+    return () => window.clearTimeout(timer);
+  }, [value, loading, loadError, issues, statusError, warnings, dismissedIssue, confirmClose]);
 
   function remember(next: string) {
     if (history.current[historyIndex.current] !== next) {
@@ -507,7 +526,7 @@ export function SuiteScriptSourceEditor({ editor, labels, commands, loadSource, 
       history.current = [...history.current.slice(0, historyIndex.current + 1), next].slice(-MAX_HISTORY);
       historyIndex.current = history.current.length - 1;
     }
-    valueRef.current = next; setValue(next);
+    valueRef.current = next; setValue(next); setConfirmClose(false); rememberSession();
   }
   function select(start: number, end = start) { window.requestAnimationFrame(() => { textarea.current?.focus(); textarea.current?.setSelectionRange(start, end); setCaret(start); }); }
   function replaceRange(start: number, end: number, text: string) {
@@ -775,13 +794,14 @@ export function SuiteScriptSourceEditor({ editor, labels, commands, loadSource, 
     if (!/^@[A-Za-z][\w-]*\(/m.test(clean) || clean.length < 90) return clean;
     try { return prettySuiteScript(`${SUITE_SCRIPT_HEADER}\n${stripHeaders(clean)}`).slice(SUITE_SCRIPT_HEADER.length + 1); } catch { return clean; }
   }
-  function close() {
-    if (loadError) { onClose(); return; }
-    // A valid edit may still be waiting for the short apply delay or an async
-    // host save. Require an explicit decision instead of dropping that source.
-    if (valueRef.current !== applied.current || busy || issues.length || statusError) setConfirmClose(true);
-    else onClose();
+  async function close(after = onClose) {
+    window.clearTimeout(saveTimer.current);
+    if (loadError) { after(); return; }
+    revision.current++;
+    if (await saveCurrent(valueRef.current)) { rememberSession(); after(); }
+    else { setRecoveryClosing(true); setConfirmClose(true); }
   }
+
   async function copy(text: string) { try { await navigator.clipboard.writeText(text); setStatusError(''); } catch { setStatusError('Clipboard access is unavailable. Use your browser’s Copy shortcut.'); } }
   async function paste() { try { insert(pasteReady(await navigator.clipboard.readText())); } catch { setStatusError('Use your browser’s Paste shortcut in the code area.'); } }
   async function pickFile(items: ArchiveItem[]) {
@@ -825,10 +845,21 @@ export function SuiteScriptSourceEditor({ editor, labels, commands, loadSource, 
     remember(lines.join('\n'));
     setSelectedIssue(null);
   };
+  const outline = sourceLines.flatMap((line, index) => /^\s*@[A-Za-z][\w-]*\(/.test(line) ? [{ line: index + 1, label: line.trim().slice(0, 100) }] : []);
+  const actions: SuiteScriptAction[] = [
+    { id: 'format', label: 'Format SuiteScript', shortcut: 'Shift Alt F', run: formatCode },
+    { id: 'find', label: 'Find and replace', shortcut: 'Ctrl F', run: () => setFindOpen(true) },
+    { id: 'outline', label: 'Show outline', shortcut: 'Ctrl Shift O', run: () => setInspector('outline') },
+    { id: 'problems', label: 'Show problems', shortcut: 'Ctrl Shift M', run: () => setInspector('problems') },
+    { id: 'wrap', label: 'Toggle line wrap', shortcut: 'Alt Z', run: () => setWrap(current => !current) },
+    { id: 'undo', label: 'Undo', shortcut: 'Ctrl Z', run: undo, disabled: historyIndex.current <= 0 },
+    { id: 'redo', label: 'Redo', shortcut: 'Ctrl Shift Z', run: redo, disabled: historyIndex.current >= history.current.length - 1 },
+    { id: 'popout', label: popout ? 'Dock SuiteScript' : 'Pop out SuiteScript', shortcut: 'Ctrl Shift W', run: () => { if (popout) dock(); else void popOut(); } },
+  ];
   const body: ReactNode = loading ? <div className="ss-source__loading" role="status">Preparing your editable SuiteScript…</div> : loadError ? <div className="ss-source__loading ss-source__unavailable" role="alert"><p>{loadError}</p><button type="button" onClick={onClose}>Return to rich text editor</button></div> : (
     <div className={`ss-source__codebox${wrap ? '' : ' is-nowrap'}`} style={{ ['--ss-font' as string]: `${fontSize}px` }}>
       <div className="ss-source__current" style={{ top: `${currentTop - scrollTop}px` }} aria-hidden="true" />
-      <div className="ss-source__gutter" ref={gutter}>{visibleLines.map((line, index) => { const sourceLine = foldedEnd > foldedStart! && index > foldedStart! ? index + foldedEnd - foldedStart! : index; const canFold = foldEnd(sourceLines, sourceLine) > sourceLine; return <div key={index} className={errorByLine.has(sourceLine + 1) ? 'ss-source__gutter-error' : ''} title={errorByLine.get(sourceLine + 1)}>{errorByLine.has(sourceLine + 1) && <button type="button" className="ss-source__issue-marker" aria-label={`Explain error on line ${sourceLine + 1}`} onClick={() => setSelectedIssue(selectedIssue === sourceLine + 1 ? null : sourceLine + 1)}>!</button>}{canFold && <button type="button" className="ss-source__fold" aria-label={`${foldedStart === sourceLine ? 'Expand' : 'Collapse'} line ${sourceLine + 1}`} onClick={() => setFoldedStart(foldedStart === sourceLine ? null : sourceLine)}>{foldedStart === sourceLine ? '▸' : '▾'}</button>}<span className="ss-source__line-number">{sourceLine + 1}</span><span className="ss-source__line-measure" style={{ width: Math.max(80, codeWidth - 32) }}>{line || '\u00a0'}</span></div>; })}</div>
+      <div className="ss-source__gutter" ref={gutter}>{visibleLines.map((line, index) => { const sourceLine = foldedEnd > foldedStart! && index > foldedStart! ? index + foldedEnd - foldedStart! : index; const canFold = foldEnd(sourceLines, sourceLine) > sourceLine; return <div key={index} className={errorByLine.has(sourceLine + 1) ? 'ss-source__gutter-error' : ''} title={errorByLine.get(sourceLine + 1)}>{errorByLine.has(sourceLine + 1) && <button type="button" className="ss-source__issue-marker" aria-label={`Explain error on line ${sourceLine + 1}`} onClick={() => setSelectedIssue(selectedIssue === sourceLine + 1 ? null : sourceLine + 1)}>!</button>}{canFold && <button type="button" className="ss-source__fold" aria-label={`${foldedStart === sourceLine ? 'Expand' : 'Collapse'} line ${sourceLine + 1}`} onClick={() => setFoldedStart(foldedStart === sourceLine ? null : sourceLine)}><Ti k={foldedStart === sourceLine ? 'right' : 'down'} /></button>}<span className="ss-source__line-number">{sourceLine + 1}</span><span className="ss-source__line-measure" style={{ width: Math.max(80, codeWidth - 32) }}>{line || '\u00a0'}</span></div>; })}</div>
       <div className="ss-source__codepane" ref={codePane}>
         <pre ref={mirror} className="ss-source__highlight" aria-hidden="true" dangerouslySetInnerHTML={{ __html: highlighted(visibleValue, bracketMatch) }} />
         <textarea ref={textarea} className="ss-source__textarea" aria-label="SuiteScript source" aria-multiline="true" aria-autocomplete="list" aria-expanded={!!suggestions} value={visibleValue} readOnly={foldedStart !== null} wrap={wrap ? 'soft' : 'off'} spellCheck={spellcheck} onChange={event => changeSource(event.target.value, event.target.selectionStart)} onPaste={event => { if (foldedStart !== null) return; event.preventDefault(); insert(pasteReady(event.clipboardData.getData('text/plain'))); }} onClick={syncCaret} onKeyUp={syncCaret} onSelect={syncCaret} onScroll={syncScroll} onKeyDown={onKeyDown} />
@@ -840,9 +871,20 @@ export function SuiteScriptSourceEditor({ editor, labels, commands, loadSource, 
       </div>}
     </div>
   );
-  return <section className={`ss-source ${className}`} aria-label={title}>
+  const view = <section className={`ss-source ${className}`} aria-label={title} onKeyDown={event => {
+    if (event.defaultPrevented) return;
+    const key = event.key.toLowerCase(), modifier = event.ctrlKey || event.metaKey;
+    if (modifier && event.shiftKey && ['p', 'o', 'm', 'w'].includes(key)) {
+      event.preventDefault();
+      if (key === 'p') setPaletteOpen(true);
+      else if (key === 'o') setInspector(current => current === 'outline' ? null : 'outline');
+      else if (key === 'm') setInspector(current => current === 'problems' ? null : 'problems');
+      else if (popout) dock(); else void popOut();
+    } else if (event.altKey && key === 'z') { event.preventDefault(); setWrap(current => !current); }
+    else if (event.key === 'Escape' && !confirmClose && !paletteOpen) { event.preventDefault(); if (findOpen) setFindOpen(false); else if (inspector) setInspector(null); else void close(); }
+  }}>
     <header className="ss-source__toolbar" role="toolbar" aria-label="SuiteScript tools">
-      <span className="ss-source__identity"><SuiteScriptMark size={30} /><span><small>SuiteScript</small><strong>{title}</strong></span></span>
+      <span className="ss-source__identity ss-source__tab"><Ti k="task" /><strong>{title === 'SuiteScript' ? 'Field' : title}</strong></span>
       <span className="ss-source__group">
         <button type="button" onClick={undo} disabled={historyIndex.current <= 0} aria-label="Undo" data-tip="Undo (Ctrl or Command Z)"><Ti k="undo" /><span>Undo</span></button>
         <button type="button" onClick={redo} disabled={historyIndex.current >= history.current.length - 1} aria-label="Redo" data-tip="Redo (Ctrl or Command Shift Z)"><Ti k="redo" /></button>
@@ -858,17 +900,24 @@ export function SuiteScriptSourceEditor({ editor, labels, commands, loadSource, 
         <button type="button" onClick={() => setFindOpen(open => !open)} aria-expanded={findOpen} aria-label="Find and replace" data-tip="Find and replace (Ctrl or Command F)"><Ti k="find" /></button>
         <button type="button" onClick={() => setHelpOpen(open => !open)} aria-expanded={helpOpen} aria-label="SuiteScript help" data-tip="SuiteScript help"><Ti k="help" /></button>
       </span>
-      {onWholeTask && <button type="button" className="ss-source__whole" onClick={onWholeTask} data-tip="Title, activity type, who sees it, screen and paper instructions, and the task"><Ti k="task" /><span>Whole task</span></button>}
-      <button type="button" className="ss-source__close" onClick={close} aria-label="Return to rich text editor" data-tip="Back to the rich text editor"><Ti k="close" /></button>
+      {onWholeTask && <button type="button" className="ss-source__whole" onClick={() => void close(onWholeTask)} data-tip="Title, activity type, who sees it, screen and paper instructions, and the task"><Ti k="task" /><span>Whole task</span></button>}
+      <button type="button" onClick={() => setPaletteOpen(true)} aria-label="Command palette" title="Command palette (Ctrl Shift P)"><Ti k="palette" /></button>
+      <button type="button" onClick={() => { if (popout) dock(); else void popOut(); }} aria-label={popout ? 'Dock SuiteScript' : 'Pop out SuiteScript'} title={popout?.alwaysOnTop ? 'Always on top. Dock SuiteScript.' : 'Open in a floating window'}><Ti k={popout ? 'dock' : 'popout'} /></button>
+      <button type="button" className="ss-source__close" onClick={() => void close()} aria-label="Return to rich text editor" data-tip="Back to the rich text editor"><Ti k="close" /></button>
     </header>
+    {blocked && <div className="ss-source__inspector" role="status">Your browser blocked the window. Allow popups for this site, then try again.</div>}
+    {inspector && <div className="ss-source__inspector" aria-label={inspector === 'outline' ? 'SuiteScript outline' : 'SuiteScript problems'}>{inspector === 'outline' ? outline.map(row => <button type="button" key={row.line} onClick={() => goToLine(row.line)}><span>{row.line}</span>{row.label}</button>) : allProblems.length ? allProblems.map((problem, index) => <button type="button" key={index} onClick={() => goToLine(issues[index]?.line ?? 1)}>{problem}</button>) : <p>No problems</p>}</div>}
     {gotoOpen && <form className="ss-source__find ss-source__goto" role="search" onSubmit={event => { event.preventDefault(); goToLine(Number(gotoText)); setGotoOpen(false); setGotoText(''); }}><label>Go to line<input type="number" min={1} max={sourceLines.length} value={gotoText} onChange={event => setGotoText(event.target.value)} onKeyDown={event => { if (event.key === 'Escape') { setGotoOpen(false); textarea.current?.focus(); } }} placeholder={`1 to ${sourceLines.length}`} /></label><button type="submit">Go</button><button type="button" onClick={() => setGotoOpen(false)}>Close</button></form>}
-    {findOpen && <div className="ss-source__find" role="search"><input type="search" aria-label="Find" placeholder="Find" value={findText} onChange={event => setFindText(event.target.value)} /><button type="button" onClick={() => findNext(true)} aria-label="Previous match">↑</button><button type="button" onClick={() => findNext()} aria-label="Next match">↓</button><input className="ss-source__replace" aria-label="Replace with" placeholder="Replace with" value={replaceText} onChange={event => setReplaceText(event.target.value)} /><button type="button" onClick={replaceCurrent}>Replace</button><button type="button" onClick={replaceAll}>All</button><button type="button" onClick={() => setFindOpen(false)} aria-label="Close find">×</button></div>}
+    {findOpen && <div className="ss-source__find" role="search"><input type="search" aria-label="Find" placeholder="Find" value={findText} onChange={event => setFindText(event.target.value)} /><button type="button" onClick={() => findNext(true)} aria-label="Previous match"><Ti k="up" /></button><button type="button" onClick={() => findNext()} aria-label="Next match"><Ti k="down" /></button><input className="ss-source__replace" aria-label="Replace with" placeholder="Replace with" value={replaceText} onChange={event => setReplaceText(event.target.value)} /><button type="button" onClick={replaceCurrent}>Replace</button><button type="button" onClick={replaceAll}>All</button><button type="button" onClick={() => setFindOpen(false)} aria-label="Close find"><Ti k="close" /></button></div>}
     {helpOpen && <div className="ss-source__help"><strong>Write naturally. Add power with @.</strong><p>Type @ to add a command. Use Tab and Shift+Tab between placeholders. A valid edit updates the real lesson preview. Keep answers teacher-only.</p><dl className="ss-source__keys"><dt>Shift Alt F</dt><dd>Format</dd><dt>Alt ↑ / ↓</dt><dd>Move lines</dd><dt>Shift Alt ↑ / ↓</dt><dd>Copy lines</dd><dt>Ctrl Shift K</dt><dd>Delete lines</dd><dt>Tab, Shift Tab</dt><dd>Indent selected lines</dd><dt>Ctrl D</dt><dd>Select the word, then the next one</dd><dt>Ctrl G</dt><dd>Go to a line</dd><dt>Ctrl F, Ctrl H</dt><dd>Find, replace</dd><dt>Ctrl + / −</dt><dd>Text size</dd></dl><button type="button" onClick={() => void copy(aiInstructions(commands, textOnly))}>{textOnly ? 'Copy AI instructions for this field' : `Copy AI instructions for all ${starterCatalog.length} Add items`}</button></div>}
     <div className={`ss-source__workspace${loadError ? ' is-unavailable' : ''}`}>
       {body}
     </div>
     <footer className="ss-source__status"><span className={loadError || issues.length || statusError || warnings.length ? 'is-error' : busy ? 'is-busy' : 'is-ready'} tabIndex={0} aria-label={[status, ...allProblems].join('. ')} title={allProblems.join('\n') || status}><span className="ss-source__status-label">● {status}</span>{!!allProblems.length && <span className="ss-source__tooltip">{allProblems.slice(0, 6).map((problem, index) => <span key={index}>{problem}</span>)}</span>}</span>{note && <span className="ss-source__note" role="status">{note}</span>}<span>Ln {currentLine}, Col {(value.slice(0, caret).split('\n').at(-1) ?? '').length + 1}{selection > 0 ? ` (${selection} selected)` : ''}</span><span>Spaces: 2</span><span>{fontSize}px</span><span className="ss-source__version">SuiteScript v1</span></footer>
-    {confirmClose && <div className="ss-source__confirm" role="dialog" aria-modal="true" aria-label="Discard unfinished SuiteScript"><div><h3>Return to rich text?</h3><p>The last valid change is already in the task. The unfinished code will be discarded.</p><button type="button" onClick={() => setConfirmClose(false)}>Keep editing</button><button type="button" onClick={() => { setConfirmClose(false); onClose(); }}>Discard unfinished code</button></div></div>}
+    {paletteOpen && <SuiteScriptPalette actions={actions} onClose={() => setPaletteOpen(false)} />}
+    {confirmClose && <SuiteScriptRecovery problems={allProblems} closing={recoveryClosing} onRepair={repairDestination && issues.length ? () => { setConfirmClose(false); setRepairOpen(true); } : undefined} onContinue={() => { setDismissedIssue(value); setConfirmClose(false); textarea.current?.focus(); }} onRestore={() => { remember(applied.current); setConfirmClose(false); }} onClose={() => { rememberSession(); onClose(); }} />}
+
+    {repairOpen && repairDestination && <SuiteScriptRepair source={value} problems={allProblems} scope="field" destination={repairDestination} validate={candidate => { const checked = parseSuiteScript(candidate, labels); const errors = [...sourceIssues(candidate).map(issue => issue.text), ...checked.errors]; if (errors.length) throw new Error(`The proposed repair still has problems: ${errors.join(' ')}`); editor.schema.nodeFromJSON({ type: 'doc', content: checked.content.length ? checked.content : [{ type: 'paragraph' }] }).check(); }} onApply={remember} onClose={() => setRepairOpen(false)} />}
     {fileChoice && <AddWindow<'my' | 'org'>
       title={`Choose ${fileChoice.kind === 'audio' ? 'a recording' : fileChoice.kind === 'image' ? 'an image' : fileChoice.kind === 'pdf' ? 'a PDF' : 'a video'}`}
       sources={[{ k: 'my', label: 'My Files', icon: 'folder' }, { k: 'org', label: 'Organisation Files', icon: 'folder' }]}
@@ -889,4 +938,5 @@ export function SuiteScriptSourceEditor({ editor, labels, commands, loadSource, 
             : <FileBrowser uid={auth.currentUser?.uid} kind={fileChoice.kind} busy={fileBusy} onPick={items => void pickFile(items)} />}
     </AddWindow>}
   </section>;
+  return popout ? <><div className="ss-popout-placeholder"><span>SuiteScript is open in its own window.</span><button type="button" onClick={() => popout.window.focus()}>Show window</button><button type="button" onClick={dock}>Dock back</button></div>{createPortal(view, popout.target)}</> : view;
 }

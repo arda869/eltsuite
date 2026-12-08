@@ -19,8 +19,11 @@ test('rebuilt output has valid native tasks and private keys; validates review e
  const two={...rebuilt,tasks:[rebuilt.tasks[0],{...rebuilt.tasks[0],stageId:'source2'}]};checkRebuild(two,'item');assert.throws(()=>checkRebuild(two,'task'));
  for(const change of [{questions:[{...rebuilt.tasks[0].questions[0],format:'choice',options:['A','B'],answer:'C'}]},{visuals:[{title:'Bad table',headers:['A','B'],rows:[['Only one']]}]},{roles:[{label:'A',input:'Hidden'}]},{format:'listening'}])assert.throws(()=>checkRebuild({...rebuilt,tasks:[{...rebuilt.tasks[0],...change}]},'item'));
 });
-test('multimodal rebuild uses non-stored structured Responses input without changing text-only generation',async()=>{
- let body;const result=await generate({apiKey:'test',model:'gpt-6.1-sol',schema:rebuildSchema,name:'rebuild',input:{text:'Read the page'},sourceImages:['data:image/jpeg;base64,/9j/'],fetchImpl:async(_,o)=>{body=JSON.parse(o.body);return {ok:true,json:async()=>({status:'completed',usage:{input_tokens:100,output_tokens:100},output:[{content:[{type:'output_text',text:JSON.stringify(rebuilt)}]}]})};}});
+test('multimodal rebuild counts the same source images before non-stored structured generation',async()=>{
+ const calls=[];const result=await generate({apiKey:'test',model:'gpt-6.1-sol',schema:rebuildSchema,name:'rebuild',input:{text:'Read the page'},sourceImages:['data:image/jpeg;base64,/9j/'],fetchImpl:async(url,o)=>{const body=JSON.parse(o.body);calls.push({url,body});return {ok:true,json:async()=>url.endsWith('/input_tokens')?{object:'response.input_tokens',input_tokens:100}:({status:'completed',usage:{input_tokens:100,output_tokens:100},output:[{content:[{type:'output_text',text:JSON.stringify(rebuilt)}]}]})};}});
+ assert.equal(calls.length,2);assert.match(calls[0].url,/responses\/input_tokens$/);assert.match(calls[1].url,/responses$/);
+ for(const key of ['model','input','instructions','reasoning','text'])assert.deepEqual(calls[0].body[key],calls[1].body[key]);
+ const body=calls[1].body;
  assert.equal(body.store,false);assert.equal(body.max_output_tokens,24000);assert.equal(body.input[0].content[1].type,'input_image');assert.equal(body.input[0].content[0].type,'input_text');assert.equal(result.value.title,rebuilt.title);
 });
 test('import type selection can choose every native kind and narrows the generation schema',async()=>{

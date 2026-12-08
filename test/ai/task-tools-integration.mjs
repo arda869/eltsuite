@@ -84,6 +84,9 @@ try {
  assert.equal((await source.get()).get('title'),'A memorable day');assert.deepEqual((await source.get()).get('content'),original.content);
  assert.equal((await item.collection('tasks').get()).size,countBefore,'edit does not append a task');
  assert.equal((await source.collection('versions').doc('before_edit-title').get()).get('title'),original.title);
+ const undone=await call({action:'taskToolsUndo',requestId:'edit-title'});assert.equal(undone.undone,true);assert.equal((await source.get()).get('title'),original.title);assert.deepEqual((await source.get()).get('content'),original.content);
+ await call({action:'taskToolsUndo',requestId:'edit-title'});assert.equal((await source.get()).get('title'),original.title,'undo is idempotent');
+ await call({action:'taskTools',mode:'edit',direction:'Change the title.',requestId:'edit-undo-conflict'});await call({action:'taskToolsApply',requestId:'edit-undo-conflict'});await source.update({instructions:'A teacher edit after AI'});await assert.rejects(call({action:'taskToolsUndo',requestId:'edit-undo-conflict'}),/changed since/);assert.equal((await source.get()).get('instructions'),'A teacher edit after AI');
  await call({action:'taskTools',mode:'edit',direction:'Change the title.',requestId:'edit-conflict'});
  await source.update({title:'My manual title'});
  await assert.rejects(call({action:'taskToolsApply',requestId:'edit-conflict'}),/changed/);

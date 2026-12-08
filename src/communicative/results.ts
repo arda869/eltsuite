@@ -1,0 +1,71 @@
+import { hasActivityKey, plainText, type ActivityConfig } from './model';
+import type { ActivityState } from './state';
+
+export type ActivityResult = { status: 'finished' | 'playing' | 'notStarted'; done: number; total: number; correct: boolean | null; details: { label: string; value: string; correct?: boolean }[] };
+
+// Teacher progress comes from saved activity state, never from a simulated percentage.
+export function activityResult(c: ActivityConfig, s: ActivityState, person: string): ActivityResult {
+  let done = 0, total = c.items.length || 1, finished = !!s.completed?.includes(person), correct: boolean | null = null;
+  const details: ActivityResult['details'] = [], answers = s.answers[person] ?? {}, check = s.responseChecks?.[person];
+  const title = (id: string | undefined) => { const item = c.items.find(i => i.id === id); return item?.title || plainText(item?.content) || item?.picture?.alt || 'Item'; };
+  switch (c.kind) {
+    case 'board':
+      total = Math.max(1, c.items.length - 1); done = s.positions[person] ?? 0; finished = done === total;
+      details.push({ label: 'Position', value: `Square ${done + 1}: ${title(c.items[done]?.id)}` }); break;
+    case 'bingo':
+      total = (s.cards[person] ?? []).filter(id => id !== '__free__').length || (c.settings.gridSize ?? 4) ** 2; done = s.marked[person]?.length ?? 0;
+      finished = !!s.claims[person]?.valid; correct = s.claims[person] ? s.claims[person].valid : null;
+      (s.marked[person] ?? []).forEach(id => details.push({ label: title(id), value: s.called.includes(id) ? 'Marked and called' : 'Marked, not called', correct: s.called.includes(id) })); break;
+    case 'memory':
+      done = Object.values(s.won).filter(id => id === person).length; finished = Object.keys(s.won).length === c.items.length;
+      Object.entries(s.won).filter(([, id]) => id === person).forEach(([id]) => details.push({ label: title(id), value: c.items.find(i => i.id === id)?.match || 'Matching picture', correct: true })); break;
+    case 'strips': case 'ranking':
+      total = 1; done = c.kind === 'ranking' ? Number(s.agreed.includes(person)) : Number(s.checked); finished = c.kind === 'ranking' ? s.agreed.includes(person) : s.correct === true;
+      correct = c.kind === 'strips' && s.checked ? s.correct : null; s.order.forEach((id, n) => details.push({ label: String(n + 1), value: title(id) })); break;
+    case 'dominoes': {
+      const own = s.lines?.[person] ?? s.line ?? s.order; done = s.hands ? c.items.length - (s.hands[person]?.length ?? c.items.length) : s.checked ? c.items.length : 0;
+      finished = !!s.finished?.includes(person) || s.correct === true; correct = s.checked ? s.correct : null;
+      own.forEach((id, n) => details.push({ label: String(n + 1), value: title(id) })); break;
+    }
+    case 'cue':
+      total = 1; done = Number(finished); (s.assignments[person] ?? []).forEach(id => details.push({ label: 'Assigned card', value: title(id) })); break;
+    case 'survey': case 'findSomeone': case 'formFill':
+      done = c.items.filter(item => !!answers[item.id]?.trim() && answers[item.id] !== '[]').length;
+      if (c.kind !== 'formFill') finished = done === total;
+      for (const item of c.items) {
+        const value = answers[item.id]; if (!value) continue;
+        let shown = c.kind === 'findSomeone' ? s.people.find(p => p.id === value)?.name ?? 'Classmate' : value;
+        if (c.kind === 'formFill' && item.fieldKind === 'tick') try { shown = JSON.parse(value).join(', '); } catch { /* Keep saved text readable. */ }
+        details.push({ label: title(item.id), value: shown + (s.details[person]?.[item.id] ? ` · ${s.details[person][item.id]}` : ''), ...(check?.fields[item.id] !== undefined ? { correct: check.fields[item.id] } : {}) });
+      }
+      if (s.summaries?.[person]) details.push({ label: 'Summary', value: s.summaries[person] }); break;
+    case 'opinion':
+      total = 1; done = Number(!!s.opinions[person]); finished = !!done;
+      if (s.opinions[person]) details.push({ label: 'Position', value: `${s.opinions[person].value}%${s.opinions[person].reason ? ` · ${s.opinions[person].reason}` : ''}` }); break;
+    case 'spot':
+      total = c.settings.differences?.length || 1; done = s.found[person]?.length ?? 0; finished = done === total;
+      Object.entries(s.foundPoints?.[person] ?? {}).forEach(([id, point], n) => details.push({ label: `Mark ${n + 1}`, value: `${Math.round(point.x)}% across, ${Math.round(point.y)}% down`, correct: !!s.found[person]?.includes(id) })); break;
+    case 'guessChart':
+      total = c.items.length * 2; done = Object.values(answers).filter(Boolean).length + Object.values(s.details[person] ?? {}).filter(Boolean).length; finished = done === total;
+      for (const item of c.items) { if (answers[item.id]) details.push({ label: title(item.id), value: answers[item.id] }); const guess = s.details[person]?.[item.id]; if (guess) details.push({ label: `Guess: ${title(item.id)}`, value: title(guess), correct: guess === item.id }); } break;
+    case 'languageMaze':
+      total = c.settings.mazePath?.length || c.items.length; done = s.paths?.[person]?.length ?? 0;
+      (s.paths?.[person] ?? []).forEach((id, n) => details.push({ label: `Step ${n + 1}`, value: title(id), correct: true })); break;
+    case 'logicGrid':
+      total = (c.settings.logicRows?.length ?? 0) * (c.settings.logicColumns?.length ?? 0) || 1; done = Object.keys(s.logicMarks?.[person] ?? {}).length;
+      Object.entries(s.logicMarks?.[person] ?? {}).forEach(([id, mark]) => { const [r, k] = id.split(':').map(Number); details.push({ label: `${c.settings.logicRows?.[r]} · ${c.settings.logicColumns?.[k]}`, value: mark === 'yes' ? 'Yes' : 'No', ...(check?.fields[id] !== undefined ? { correct: check.fields[id] } : {}) }); }); break;
+    case 'taboo':
+      total = c.items.length; done = s.cardIndex; finished = s.phase === 'ended'; details.push({ label: 'Score', value: String(s.scores[s.people.find(p => p.id === person)?.teamId ?? person] ?? 0) }); break;
+    case 'speaking':
+      total = 1; done = Number(finished); details.push({ label: 'Timer', value: 'Each device runs its own timer.' }); break;
+  }
+  if (check) correct = check.correct;
+  if (!hasActivityKey(c)) correct = null;
+  const started = done > 0 || (s.actorRevisions?.[person] ?? 0) > 0 || ['memory', 'taboo', 'board'].includes(c.kind) && s.phase === 'running' && s.people[s.turn]?.id === person;
+  return { status: finished ? 'finished' : started ? 'playing' : 'notStarted', done: Math.min(total, done), total, correct, details };
+}
+
+export function activityProgress(c: ActivityConfig, s: ActivityState): number {
+  const results = s.people.map(p => activityResult(c, s, p.id));
+  return Math.round(100 * results.reduce((sum, r) => sum + (r.status === 'finished' ? 1 : r.done / Math.max(1, r.total)), 0) / Math.max(1, results.length));
+}

@@ -1,10 +1,11 @@
+import { DestinationPicker } from '../components/WorkWindows';
 import {useResourceColumns} from '../components/ResizableColumns';
 import { isImageFile } from '../design/files';
 import { FileBin } from './FileBin';
 import { createPortal } from 'react-dom';
 import { useAccount, useSpaceLimit, noteSpace, useMyOrg, useDrive, useAppOn, libName, type DriveFolder } from '../lib/admin';
 import { copyFile } from '../lib/copyFile';
-import { Select, NSelect } from '../components/Select';
+import { NSelect } from '../components/Select';
 import { newSharedDoc, removeSharedDoc, renameDoc, setDocPath, useMyDocs, type DocKind, type SharedDoc } from '../lib/sharedDocs';
 import { ShareDialog as DocShareDialog, SharePeople as DocSharePeople } from './DocPage';
 import { shareLesson, unshareLesson, useClassLessons, useHandIns, type ClassLesson, type HandIn } from '../lib/classFiles';
@@ -1352,7 +1353,7 @@ export function MediaArchive() {
         {exporting && <WorksheetDialog classId={exporting.classId} itemId={exporting.itemId} onClose={() => setExporting(null)} />}
         {dialog && space && <MediaDialog classId={space} tab={dialog.tab} file={dialog.file} folder={folder} noArchive onPictures={(f) => void addPictures(f)} onClose={() => setDialog(null)} onPick={() => setDialog(null)} />}
         {toOrg && <ToOrgDialog d={toOrg} folders={orgFolders} me={{ uid: uid ?? '', name: user?.displayName || 'Teacher' }} onClose={() => setToOrg(null)} />}
-        {moving && <MoveDialog folders={allFolders.filter((f) => !inClasses(f))} count={moving.length} from={moving.length === 1 ? moving[0].folder : null} onClose={() => setMoving(null)} onMove={(to) => (void moveTo(moving, to), setMoving(null))} />}
+        {moving && <MoveDialog uid={uid!} folders={allFolders.filter((f) => !inClasses(f))} names={moving.map(entry => entry.name)} count={moving.length} from={moving.length === 1 ? moving[0].folder : null} onClose={() => setMoving(null)} onMove={(to) => (void moveTo(moving, to), setMoving(null))} />}
         {sharingLesson && !lessonWarned && (
         <div className="scrim" onMouseDown={(e) => e.target === e.currentTarget && setSharingLesson(null)}>
           <div className="dialog" role="alertdialog" aria-label="Share the lesson">
@@ -1399,31 +1400,24 @@ function SharedMark() {
   );
 }
 
-function MoveDialog({ folders, count, from, onClose, onMove }: { folders: string[]; count: number; from: string | null; onClose: () => void; onMove: (to: string) => void }) {
-  const [to, setTo] = useState(from ?? '');
-  return (
-    <div className="scrim ask-scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="dialog ask ma-move" role="dialog" aria-label="Move">
-        <h2 className="ask-head">{count === 1 ? 'Move to a folder' : `Move ${count} items to a folder`}</h2>
-        <div className="ma-move-list" role="radiogroup">
-          {['', ...folders].map((f) => (
-            <button key={f || 'root'} type="button" role="radio" aria-checked={to === f} className={to === f ? 'on' : ''} style={{ ['--d' as string]: f ? f.split('/').length : 0 }} onClick={() => setTo(f)} onDoubleClick={() => onMove(f)}>
-              {f ? <FolderIcon size={15} open={to === f} /> : <UiIcon name="archive" size={15} />}
-              {f ? leafOf(f) : 'Personal files'}
-            </button>
-          ))}
-        </div>
-        <span className="ask-acts">
-          <button type="button" className="btn" onClick={onClose}>
-            Cancel
-          </button>
-          <button type="button" className="btn primary" disabled={from !== null && to === from} onClick={() => onMove(to)}>
-            Move here
-          </button>
-        </span>
-      </div>
-    </div>
-  );
+function MoveDialog({ uid, folders, names, count, from, onClose, onMove }: { uid: string; folders: string[]; names: string[]; count: number; from: string | null; onClose: () => void; onMove: (to: string) => void }) {
+  const [to,setTo] = useState(from ?? ''), [creating,setCreating] = useState(false), [name,setName] = useState(''), [busy,setBusy] = useState(false), [error,setError] = useState('');
+  const [made,setMade] = useState<string[]>([]);
+  const all = [...new Set([...folders,...made])].sort();
+  const create = async () => {
+    const clean = name.trim();
+    if (!clean || clean.includes('/') || clean === '.' || clean === '..') return setError('Use a folder name without a slash.');
+    const path = to ? `${to}/${clean}` : clean;
+    if (all.includes(path)) return setError('That folder already exists.');
+    setBusy(true);setError('');
+    try {await addFolder(uid,path);setMade(current => [...current,path]);setTo(path);setCreating(false);setName('');} catch {setError('Could not create the folder. Try again.');} finally {setBusy(false);}
+  };
+  return <div className="scrim ask-scrim" onMouseDown={event => event.target === event.currentTarget && !busy && onClose()}><div className="dialog ask ma-move" role="dialog" aria-modal="true" aria-label="Move"><h2 className="ask-head">{count === 1 ? 'Move to a folder' : `Move ${count} items to a folder`}</h2>
+    <DestinationPicker label="Folders" items={[{id:'',label:'Personal files',detail:'My Files',icon:'archive'},...all.map(folder => ({id:folder,label:leafOf(folder),detail:'My Files / ' + folder,icon:'folder'}))]} selected={to} onSelect={setTo} breadcrumbs={<>My Files{to ? ' / ' + to : ''}</>} onNewFolder={() => {setCreating(true);setError('');}}/>
+    {creating && <div className="field"><span>New folder in {to || 'My Files'}</span><div className="row-between" style={{gap:8}}><input autoFocus aria-label="New folder name" value={name} maxLength={80} disabled={busy} onChange={event => setName(event.target.value)} onKeyDown={event => {if(event.key === 'Enter'){event.preventDefault();void create();}}}/><button type="button" className="btn" disabled={busy || !name.trim()} onClick={() => void create()}>{busy ? 'Creating…' : 'Create'}</button></div></div>}
+    <div className="destination-summary"><strong>{names.slice(0,3).join(', ')}{names.length > 3 ? ` and ${names.length - 3} more` : ''}</strong><br/>Move to My Files{to ? ` / ${to}` : ''}</div>{error && <p className="error" role="alert">{error}</p>}
+    <span className="ask-acts"><button type="button" className="btn" disabled={busy} onClick={onClose}>Cancel</button><button type="button" className="btn primary" disabled={busy || (from !== null && to === from)} onClick={() => onMove(to)}>Move here</button></span>
+  </div></div>;
 }
 
 function Card({ entry, chosen, shared, name, onClick, onDoubleClick, onDragStart, onMenu }: { entry: Entry; chosen: boolean; shared: boolean; name: ReactNode; onClick: (e: React.MouseEvent) => void; onDoubleClick: () => void; onDragStart: (e: React.DragEvent) => void; onMenu: (e: React.MouseEvent) => void }) {
@@ -1728,19 +1722,23 @@ export function stepFrom(order: string[], from: string, key: string): string {
 
 // A copy of a file into a folder of the organisation library.
 function ToOrgDialog({ d, folders, me, onClose }: { d: SharedDoc; folders: DriveFolder[]; me: { uid: string; name: string }; onClose: () => void }) {
-  const [to, setTo] = useState(folders[0]?.id ?? '');
+  const recentKey = 'recent-org-folders:' + me.uid;
+  const [recent] = useState<string[]>(() => {try{return JSON.parse(localStorage.getItem(recentKey) || '[]');}catch{return [];}});
+  const [to, setTo] = useState(folders.find(folder => folder.id === recent[0])?.id ?? folders[0]?.id ?? '');
+  const [error,setError] = useState('');
   const [busy, setBusy] = useState('');
   const go = async () => {
     const f = folders.find((x) => x.id === to);
     if (!f) return;
-    setBusy('Copying…');
+    setBusy('Copying…');setError('');
     try {
       await copyFile(d, me, f as unknown as Parameters<typeof copyFile>[2]);
+      try {localStorage.setItem(recentKey,JSON.stringify([f.id,...recent.filter(id => id !== f.id)].slice(0,6)));}catch {/* local history is optional */}
       onClose();
       void tell(`${d.title} is in ${f.name} now. Your own copy stays in My Files.`);
     } catch (e) {
       console.error(e);
-      setBusy('We couldn’t make the copy. Try again.');
+      setBusy('');setError('We couldn’t make the copy. Try again.');
     }
   };
   return (
@@ -1748,7 +1746,9 @@ function ToOrgDialog({ d, folders, me, onClose }: { d: SharedDoc; folders: Drive
       <div className="dialog" role="dialog" aria-label="Copy to the organisation library">
         <h2>Copy to the organisation library</h2>
         <span className="hint">A copy of “{d.title}” goes into the folder. Teachers who can see the folder can use it, and your own file stays as it is.</span>
-        <Select value={to} options={folders.map((f) => ({ v: f.id, label: f.name }))} onChange={setTo} label="Folder" />
+        <DestinationPicker label="Organisation folders" items={[...folders].sort((a,b) => {const ai = recent.indexOf(a.id),bi = recent.indexOf(b.id);return (ai < 0 ? 100 : ai) - (bi < 0 ? 100 : bi) || a.name.localeCompare(b.name);}).map(folder => ({id:folder.id,label:folder.name,detail:recent.includes(folder.id) ? 'Recently used' : 'Organisation library'}))} selected={to} onSelect={setTo} breadcrumbs="Organisation library"/>
+        {to && <div className="destination-summary"><strong>{folders.find(folder => folder.id === to)?.name}</strong><br/>{folders.find(folder => folder.id === to)?.access.all !== 'none' ? 'Visible to everyone with access to this organisation’s library, subject to the folder’s existing permissions.' : 'Visible to the people and groups already granted access to this folder.'} Your original stays in My Files.</div>}
+        {error && <p className="error" role="alert">{error}</p>}
         {busy && <span className="hint">{busy}</span>}
         <span style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
           <button type="button" className="btn" onClick={onClose}>

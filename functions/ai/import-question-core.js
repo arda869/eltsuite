@@ -397,6 +397,12 @@ function splitKey(content, keepActivities = false) {
       key[id] = { kind: "brief", brief: structuredClone(a.brief ?? {}) };
       return { type: n.type, attrs: { id } };
     }
+    if (n.type === "picture" && a.generatedBrief) {
+      const assetId = id || "brief-" + Math.random().toString(36).slice(2, 12);
+      key[assetId] = { kind: "brief", brief: structuredClone(a.generatedBrief) };
+      out.attrs = { ...a, id: assetId };
+      delete out.attrs.generatedBrief;
+    }
     if (id && !a.example) {
       if (n.type === "gap") {
         key[id] = { kind: "gap", answers: (a.answers ?? []).filter((x) => x.trim()), ...a.caseSensitive ? { cs: true } : {} };
@@ -491,6 +497,7 @@ function mergeKey(content, key) {
     const k = a.id ? key[a.id] : void 0;
     if (n.type === "communicativeActivity" && k?.kind === "activity") return structuredClone(k.node);
     if (n.type === "mediaBrief") return k?.kind === "brief" ? { type: n.type, attrs: { id: a.id, brief: structuredClone(k.brief) } } : out;
+    if (n.type === "picture" && k?.kind === "brief") out.attrs = { ...a, generatedBrief: structuredClone(k.brief) };
     if (k) {
       if (n.type === "gap" && k.kind === "gap") out.attrs = { ...a, answers: k.answers, caseSensitive: !!k.cs };
       if ((n.type === "mcq" || n.type === "choice") && (k.kind === "mcq" || k.kind === "multi")) out.attrs = { ...a, correct: k.correct, optFeedback: k.optFb ?? [] };

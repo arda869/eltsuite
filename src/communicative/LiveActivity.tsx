@@ -7,6 +7,7 @@ import { useGroupSets } from '../lib/groups';
 import { setLive } from '../lib/live';
 import { app, db } from '../lib/firebase';
 import { useAuth } from '../lib/auth';
+import { activityProgress } from './results';
 import { ActivityStage, RoomOverview } from './ActivityStage';
 import { ACTIVITY_LABELS, configFromNode, type ActivityConfig, type ActivityItem } from './model';
 import type { ActivityAction, ActivityState } from './state';
@@ -14,17 +15,7 @@ import type { ActivityAction, ActivityState } from './state';
 type Room = { id: string; name: string; config: ActivityConfig; state: ActivityState };
 type LearnerView = { pending?: boolean; message?: string; roomId?: string; config?: ActivityConfig; state?: ActivityState };
 const call = httpsCallable<Record<string, unknown>, { seq?: number }>(getFunctions(app, 'us-central1'), 'communicativeActivity');
-function progress(room: Room) {
-  const s = room.state;
-  if (s.phase === 'ended' || s.submitted || s.correct) return 100;
-  if (room.config.kind === 'board') return Math.round(100 * Math.max(0, ...Object.values(s.positions)) / Math.max(1, room.config.items.length - 1));
-  if (room.config.kind === 'memory') return Math.round(100 * Object.keys(s.won).length / Math.max(1, room.config.items.length));
-  if (room.config.kind === 'bingo') return Math.round(100 * s.called.length / Math.max(1, room.config.items.length));
-  if (room.config.kind === 'ranking') return Math.round(100*s.agreed.length/Math.max(1,s.people.length));
-  if (room.config.kind === 'opinion') return Math.round(100*Object.keys(s.opinions).length/Math.max(1,s.people.length));
-  if (room.config.kind === 'spot') return Math.round(100*Object.values(s.found).reduce((n,ids)=>n+ids.length,0)/Math.max(1,s.people.length*(room.config.settings.differences?.length??1)));
-  return Math.round(100 * Object.values(s.answers).reduce((n,answers)=>n+Object.keys(answers).length,0) / Math.max(1, s.people.length*room.config.items.length));
-}
+const progress = (room: Room) => activityProgress(room.config, room.state);
 export function LiveActivity({ node, classId, itemId, taskId, teacher, renderItem }: { node: JSONContent; classId?: string; itemId?: string; taskId?: string; teacher?: boolean; renderItem?: (item: ActivityItem) => ReactNode }) {
   const { user } = useAuth();
   const [meta, setMeta] = useState<{ unassigned?: { id: string; name: string }[] } | null>(null);
@@ -73,7 +64,7 @@ export function LiveActivity({ node, classId, itemId, taskId, teacher, renderIte
   const send = (action: ActivityAction) => {
     const state = teacher ? room?.state : view?.state, roomId = teacher ? room?.id : view?.roomId;
     if (state && roomId) {
-      const personal = !teacher && ['answer','opinion','summary','found','mark','claim','agree'].includes(action.type);
+      const personal = !teacher && ['answer','opinion','summary','found','mark','claim','agree','mazeStep','mazeRestart','logicMark','clue','checkResponse','finishResponse','submitForm'].includes(action.type);
       void request({ op: 'command', roomId, expectedSeq: state.seq, command: action,
         ...(personal ? {expectedStartedAt: state.startedAt, expectedActorRevision: state.actorRevisions?.[user?.uid ?? ''] ?? 0, ...(action.type==='agree' ? {expectedOrder: [...state.order]} : {})} : {}) });
     }

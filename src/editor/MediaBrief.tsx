@@ -13,7 +13,8 @@ import { useAuth } from '../lib/auth';
 import { archiveAdd, resourceFolderForClass, saveSound, type ScriptLine } from '../lib/archive';
 import { uploadPicture } from './PackNode';
 import { encodeMp3 } from '../lib/audioEncode';
-import { createSpeech, SPEECH_VOICES } from '../lib/speech';
+import { createSpeech, recordingVoiceOptions, type SpeechVoiceOptions } from '../lib/speech';
+import { spokenText } from '../lib/performanceText';
 import { songBlob, songResult, startSong } from '../lib/songs';
 import { sfxSamples } from '../lib/sfxAudio';
 import { SFX } from '../lib/mix';
@@ -27,7 +28,7 @@ const RATE = 24000;
 const ICON: Record<BriefKind, string> = { image: 'picture', recording: 'mic', song: 'music', sound: 'bell' };
 const stop = (e: React.KeyboardEvent) => e.stopPropagation();
 
-type Made = { kind: 'image'; blob: Blob; url: string; alt: string; ai: boolean } | { kind: 'audio'; blob: Blob; url: string; title: string; script: ScriptLine[]; duration: number; ai: boolean };
+export type Made = { kind: 'image'; blob: Blob; url: string; alt: string; ai: boolean } | { kind: 'audio'; blob: Blob; url: string; title: string; script: ScriptLine[]; duration: number; ai: boolean };
 
 // ---- Making the asset ----------------------------------------------------------------------------
 
@@ -53,13 +54,15 @@ async function resample(x: Float32Array, from: number) {
 }
 
 /** Each line spoken by its own voice, the directions shaping the delivery and never read aloud. */
-async function makeRecording(b: RecordingBrief, progress: (p: number) => void): Promise<Made> {
+async function makeRecording(b: RecordingBrief, progress: (p: number) => void, options: SpeechVoiceOptions): Promise<Made> {
   const roles = [...new Set(b.lines.map((l) => l.role.trim() || 'Speaker'))];
   const voiceOf = (role: string) => {
     const v = b.voices.find((x) => x.role.trim().toLowerCase() === role.toLowerCase());
-    const named = SPEECH_VOICES.find((n) => v?.voice.toLowerCase().includes(n));
-    return { voice: named ?? SPEECH_VOICES[roles.indexOf(role) % SPEECH_VOICES.length], accent: v?.accent ?? '', about: [v?.voice && !named ? v.voice : '', v?.pace ? `Pace: ${v.pace}` : '', v?.about ?? ''].filter(Boolean).join('. ') };
+    const named = options.voices.find(n => n.id === v?.voice || options.provider === 'OpenAI' && v?.voice.toLowerCase().includes(n.id));
+    if (!named && options.provider !== 'OpenAI') throw Error(`Choose an available voice for ${role} before generating.`);
+    return { voice: (named ?? options.voices[roles.indexOf(role) % options.voices.length]).id, accent: options.supportsAccent ? v?.accent ?? '' : '', about: options.supportsDirections ? [v?.voice && !named ? v.voice : '', v?.pace ? `Pace: ${v.pace}` : '', v?.about ?? ''].filter(Boolean).join('. ') : '' };
   };
+  roles.forEach(voiceOf);
   const effectAt = (where: string) => b.effects.filter((e) => e.at.toLowerCase().includes(where));
   const sfx = async (name: string) => { const k = sfxKey(name); if (!k) return null; const d = SFX.find((x) => x.k === k)?.dur ?? 1.5; return (await sfxSamples(k, RATE, Math.min(d, 4))).data; };
   const parts: Float32Array[] = [];
@@ -69,12 +72,13 @@ async function makeRecording(b: RecordingBrief, progress: (p: number) => void): 
   for (let i = 0; i < lines.length; i++) {
     const l = lines[i];
     const v = voiceOf(l.role.trim() || 'Speaker');
-    const direction = [v.about, l.direction, b.pronunciation ? `Pronunciation: ${b.pronunciation}` : ''].filter(Boolean).join('. ');
-    const take = await createSpeech({ text: l.say, voice: v.voice, accent: v.accent, direction });
+    const direction = options.supportsDirections ? [v.about, l.direction, b.pronunciation ? `Pronunciation: ${b.pronunciation}` : ''].filter(Boolean).join('. ') : '';
+    const text = options.supportsDirections ? l.say : spokenText(l.say);
+    const take = await createSpeech({ text, voice: v.voice, accent: v.accent, direction, expectedModel: options.model });
     const at = parts.reduce((n, p) => n + p.length, 0) / RATE;
     const samples = await resample(take.samples, take.rate);
     parts.push(samples);
-    script.push({ t: at, e: at + samples.length / RATE, text: l.say, ...(roles.length > 1 ? { who: l.role } : {}) });
+    script.push({ t: at, e: at + samples.length / RATE, text: spokenText(l.say), ...(roles.length > 1 ? { who: l.role } : {}) });
     for (const e of b.effects.filter((x) => new RegExp(`\\b(after )?line ${i + 1}\\b`, 'i').test(x.at))) { const s = await sfx(e.sound); if (s) parts.push(silence(0.2), s); }
     parts.push(silence(l.pause || 0.45));
     progress((i + 1) / lines.length);
@@ -129,10 +133,12 @@ function Field({ label, children, wide }: { label: string; children: React.React
   return <label className={'mb-field' + (wide ? ' wide' : '')}><span>{label}</span>{children}</label>;
 }
 
-function BriefForm({ b, set }: { b: MediaBrief; set: (b: MediaBrief) => void }) {
+function BriefForm({ b, set, voices }: { b: MediaBrief; set: (b: MediaBrief) => void; voices: SpeechVoiceOptions | null }) {
   const p = (x: Partial<MediaBrief>) => set({ ...b, ...x } as MediaBrief);
   const area = (v: string, on: (v: string) => void, rows = 3, ph = '') => <textarea rows={rows} value={v} placeholder={ph} onKeyDown={stop} onChange={(e) => on(e.target.value)} />;
-  const line = (v: string, on: (v: string) => void, ph = '') => <input value={v} placeholder={ph} onKeyDown={stop} onChange={(e) => on(e.target.value)} />;
+  const line = (v: string, on: (v: string) => void, ph = '', disabled = false) => <input value={v} placeholder={ph} disabled={disabled} onKeyDown={stop} onChange={(e) => on(e.target.value)} />;
+  const catalogue = voices && voices.provider !== 'OpenAI' ? voices : null;
+  const voiceRows = b.kind === 'recording' && catalogue ? [...b.voices, ...[...new Set(b.lines.map(l => l.role.trim() || 'Speaker'))].filter(role => !b.voices.some(v => v.role.trim().toLowerCase() === role.toLowerCase())).map(role => ({ role, voice: '', accent: '', pace: '', about: '' }))] : b.kind === 'recording' ? b.voices : [];
   if (b.kind === 'image') return (
     <div className="mb-form">
       <Field label="Style"><NSelect value={IMAGE_STYLES.find((s) => s.name.toLowerCase() === b.style.toLowerCase())?.name ?? ''} onChange={(e) => p({ style: e.target.value })}><option value="">Choose a style…</option>{IMAGE_STYLES.map((s) => <option key={s.key} value={s.name} title={s.about}>{s.name}</option>)}</NSelect></Field>
@@ -149,12 +155,13 @@ function BriefForm({ b, set }: { b: MediaBrief; set: (b: MediaBrief) => void }) 
     <div className="mb-form">
       <Field label="Title" wide>{line(b.title, (v) => p({ title: v }))}</Field>
       <div className="mb-wide mb-sub">Voices</div>
-      {b.voices.map((v, i) => (
+      {catalogue && <p className="mb-wide hint">Choose a {catalogue.provider} voice for each speaker.{!catalogue.supportsDirections && ' Each voice uses its own delivery; pace, direction and pronunciation notes are kept in the brief but are not applied.'}</p>}
+      {voiceRows.map((v, i) => (
         <div key={i} className="mb-row wide">
-          {line(v.role, (x) => p({ voices: b.voices.map((y, k) => (k === i ? { ...y, role: x } : y)) }), 'Role')}
-          {line(v.voice, (x) => p({ voices: b.voices.map((y, k) => (k === i ? { ...y, voice: x } : y)) }), 'Voice')}
-          {line(v.accent, (x) => p({ voices: b.voices.map((y, k) => (k === i ? { ...y, accent: x } : y)) }), 'Accent')}
-          {line(v.pace, (x) => p({ voices: b.voices.map((y, k) => (k === i ? { ...y, pace: x } : y)) }), 'Pace')}
+          {line(v.role, (x) => p({ voices: voiceRows.map((y, k) => (k === i ? { ...y, role: x } : y)) }), 'Role')}
+          {catalogue ? <NSelect aria-label={`Voice for ${v.role || 'speaker ' + (i + 1)}`} value={catalogue.voices.some(x => x.id === v.voice) ? v.voice : ''} onChange={e => p({ voices: voiceRows.map((y, k) => k === i ? { ...y, voice: e.target.value } : y) })}><option value="">Choose a voice…</option>{catalogue.voices.map(x => <option key={x.id} value={x.id}>{x.label}{x.nativeAccent ? ` · ${x.nativeAccent}` : ''}</option>)}</NSelect> : line(v.voice, (x) => p({ voices: voiceRows.map((y, k) => (k === i ? { ...y, voice: x } : y)) }), 'Voice')}
+          {line(v.accent, (x) => p({ voices: voiceRows.map((y, k) => (k === i ? { ...y, accent: x } : y)) }), 'Accent', !voices?.supportsAccent)}
+          {line(v.pace, (x) => p({ voices: voiceRows.map((y, k) => (k === i ? { ...y, pace: x } : y)) }), 'Pace', !voices?.supportsDirections)}
         </div>
       ))}
       <button type="button" className="btn link small mb-wide" onClick={() => p({ voices: [...b.voices, { role: '', voice: '', accent: '', pace: '', about: '' }] })}>Add a voice</button>
@@ -163,7 +170,7 @@ function BriefForm({ b, set }: { b: MediaBrief; set: (b: MediaBrief) => void }) 
         <div key={i} className="mb-row mb-line wide">
           {line(l.role, (x) => p({ lines: b.lines.map((y, k) => (k === i ? { ...y, role: x } : y)) }), 'Role')}
           {line(l.say, (x) => p({ lines: b.lines.map((y, k) => (k === i ? { ...y, say: x } : y)) }), 'Words to be spoken')}
-          {line(l.direction, (x) => p({ lines: b.lines.map((y, k) => (k === i ? { ...y, direction: x } : y)) }), 'Direction')}
+          {line(l.direction, (x) => p({ lines: b.lines.map((y, k) => (k === i ? { ...y, direction: x } : y)) }), 'Direction', !voices?.supportsDirections)}
           <button type="button" className="icon-btn" aria-label="Remove this line" onClick={() => p({ lines: b.lines.filter((_, k) => k !== i) })}>×</button>
         </div>
       ))}
@@ -197,22 +204,30 @@ function BriefForm({ b, set }: { b: MediaBrief; set: (b: MediaBrief) => void }) 
 
 // ---- The dialog -----------------------------------------------------------------------------------
 
-function BriefDialog({ brief, onBrief, onUse, onClose }: { brief: MediaBrief; onBrief: (b: MediaBrief) => void; onUse: (m: Made) => Promise<void>; onClose: () => void }) {
+export function BriefDialog({ brief, onBrief, onUse, onClose }: { brief: MediaBrief; onBrief: (b: MediaBrief) => void; onUse: (m: Made) => Promise<void>; onClose: () => void }) {
   const [b, setB] = useState(brief);
   const [busy, setBusy] = useState('');
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState('');
   const [made, setMade] = useState<Made | null>(null);
+  const [voices, setVoices] = useState<SpeechVoiceOptions | null>(null);
   const file = useRef<HTMLInputElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => { dialog.current?.showModal(); }, []);
+  useEffect(() => {
+    if (brief.kind !== 'recording') return;
+    let alive = true;
+    recordingVoiceOptions().then(value => { if (alive) setVoices(value); }).catch(e => { if (alive) setError((e as Error).message); });
+    return () => { alive = false; };
+  }, [brief.kind]);
   useEffect(() => () => { if (made) URL.revokeObjectURL(made.url); }, [made]);
   const missing = briefMissing(b);
   const set = (x: MediaBrief) => { setB(x); onBrief(x); };
   const generate = async () => {
     setError(''); setBusy('Generating…'); setProgress(0);
     try {
-      const m = b.kind === 'image' ? await makeImage(b) : b.kind === 'recording' ? await makeRecording(b, setProgress) : b.kind === 'song' ? await makeSong(b, setProgress) : await makeSound(b);
+      if (b.kind === 'recording' && !voices) throw Error('The available voices could not be loaded. Reopen this brief to try again.');
+      const m = b.kind === 'image' ? await makeImage(b) : b.kind === 'recording' ? await makeRecording(b, setProgress, voices!) : b.kind === 'song' ? await makeSong(b, setProgress) : await makeSound(b);
       setMade(m);
     } catch (e) {
       setError(((e as Error).message || 'We couldn’t make it just now.') + ' The placeholder and its brief are kept.');
@@ -237,16 +252,17 @@ function BriefDialog({ brief, onBrief, onUse, onClose }: { brief: MediaBrief; on
   return (
     <dialog ref={dialog} className="mb-dialog" onCancel={(e) => { e.preventDefault(); if (!busy) onClose(); }} aria-label={`${KIND_NAME[b.kind as BriefKind]} to make`}>
       <header className="mb-head">
-        <span className="mb-kind"><UiIcon name={ICON[b.kind as BriefKind]} />{KIND_NAME[b.kind as BriefKind]} to make</span>
+        <span className="mb-kind"><UiIcon name={ICON[b.kind as BriefKind]} />{KIND_NAME[b.kind as BriefKind]} to make</span><span className="mb-private">Teachers only</span>{b.kind === 'image' && b.variant && <span className="mb-version">{b.variant}</span>}
         <button type="button" className="icon-btn" aria-label="Close" disabled={!!busy} onClick={onClose}>×</button>
       </header>
-      <div className="mb-body">
+      <div className="mb-body">{b.kind === 'image' && b.placement && <p className="mb-placement">{b.size} · {b.placement.widthMm} × {b.placement.heightMm} mm on paper · {b.style || 'Choose a style'}</p>}
         {made ? (
           <div className="mb-result">
             {made.kind === 'image' ? <img src={made.url} alt={made.alt} /> : <audio src={made.url} controls />}
             <p className="hint">{made.ai ? 'Check it carefully. You can try again or upload your own instead.' : 'This is your file. Nothing was generated.'}</p>
           </div>
-        ) : <BriefForm b={b} set={set} />}
+        ) : <BriefForm b={b} set={set} voices={voices} />}
+        {!made && b.kind === 'recording' && !voices && !error && <p role="status">Loading available voices…</p>}
         {!made && missing.length > 0 && <p className="mb-missing">Before generating, add {missing.join(', ')}.</p>}
         {busy && <div className="mb-busy" role="status"><span>{busy}</span>{progress > 0 && <progress value={progress} max={1} />}</div>}
         {error && <p className="error" role="alert">{error}</p>}
@@ -261,7 +277,7 @@ function BriefDialog({ brief, onBrief, onUse, onClose }: { brief: MediaBrief; on
           <button type="button" className="btn primary" disabled={!!busy} onClick={() => void use()}>Use this</button>
         </> : <>
           <button type="button" className="btn ghost" disabled={!!busy} onClick={() => file.current?.click()}>Upload instead</button>
-          <button type="button" className="btn primary" disabled={!!busy || missing.length > 0} onClick={() => void generate()}>Generate</button>
+          <button type="button" className="btn primary" disabled={!!busy || missing.length > 0 || b.kind === 'recording' && !voices} onClick={() => void generate()}>Generate</button>
         </>}
       </footer>
     </dialog>
@@ -284,7 +300,7 @@ function BriefView({ node, updateAttributes, editor, getPos, selected }: NodeVie
     let replacement: Record<string, unknown>;
     if (m.kind === 'image') {
       const src = await uploadPicture(classId, m.blob, 'standard', briefLabel(b), folder);
-      replacement = { type: 'picture', attrs: { src, alt: m.alt || b.kind === 'image' && b.alt || '' } };
+      replacement = { type: 'picture', attrs: { id: node.attrs.id || crypto.randomUUID(), src, alt: m.alt || b.kind === 'image' && b.alt || '', generatedBrief: b, ...(b.kind === 'image' && b.placement ? { placement: b.placement, w: Math.round(b.placement.widthMm * 300 / 46) } : {}) } };
     } else {
       const { mediaId, bytes } = await saveSound(classId, m.blob, { title: m.title, script: m.script, duration: m.duration });
       const archiveId = await archiveAdd(user.uid, { kind: 'audio', name: m.title, folder, tags: [], size: Math.round((bytes * 4) / 3), home: { classId, mediaId }, script: m.script, duration: m.duration });
@@ -303,7 +319,7 @@ function BriefView({ node, updateAttributes, editor, getPos, selected }: NodeVie
       <button type="button" className="mb-chip-btn" onClick={() => setOpen(true)} title="Open the brief">
         <UiIcon name={ICON[b.kind as BriefKind]} />
         <span className="mb-chip-l">{briefLabel(b)}</span>
-        <span className="mb-chip-tag">To make</span>
+        <span className="mb-chip-tag">To make{b.kind === 'image' && b.variant ? ` · ${b.variant}` : ''}</span>
       </button>
       {open && <BriefDialog brief={b} onBrief={(x) => updateAttributes({ brief: x })} onUse={place} onClose={() => setOpen(false)} />}
     </NodeViewWrapper>

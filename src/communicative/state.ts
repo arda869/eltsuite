@@ -1,8 +1,15 @@
 import {splitKey} from '../lib/questions';
-import { bingoCards, bingoClaim, checkDominoes, dominoTiles, shuffled, validateActivity, type ActivityConfig, type Participant, boardJumps, boardStyleOf, boardMoverOf } from './model';
+import { bingoCards, bingoClaim, checkDominoes, dominoTiles, shuffled, validateActivity, type ActivityConfig, type Participant, boardJumps, boardStyleOf, boardMoverOf, mazeStart, mazeFinish, mazeAdjacent, hasActivityKey } from './model';
 
 export type ActivityState = {
   actorRevisions?: Record<string, number>;
+  deckSides?: Record<string, 'a' | 'b'>;
+  paths?: Record<string, string[]>;
+  logicMarks?: Record<string, Record<string, 'x' | 'yes'>>;
+  usedClues?: Record<string, string[]>;
+  completed?: string[];
+  responseChecks?: Record<string, { correct: boolean | null; fields: Record<string, boolean>; message?: string }>;
+
   seq: number; phase: 'ready' | 'running' | 'revealed' | 'ended'; people: Participant[]; turn: number;
   positions: Record<string, number>; skip: Record<string, boolean>; scores: Record<string, number>; die: number | null;
   // Board with a coin: the last flip. `die` then holds the squares it moved (1 or 2).
@@ -38,13 +45,19 @@ export type ActivityAction =
   | { type: 'opinion'; value: number; reason?: string }
   | { type: 'found'; x: number; y: number }
   | { type: 'summary'; text: string }
-  | { type: 'guess'; itemId: string; value: string };
+  | { type: 'guess'; itemId: string; value: string }
+  | { type: 'mazeStep'; itemId: string }
+  | { type: 'mazeRestart' | 'checkResponse' | 'finishResponse' }
+  | { type: 'logicMark'; row: number; col: number }
+  | { type: 'clue'; itemId: string }
+  | { type: 'submitForm'; values: Record<string, string> };
 export type ActivityActor = { id: string; teacher: boolean };
 
 export function initialActivity(c: ActivityConfig, people: Participant[], random: () => number = Math.random): ActivityState {
   const deckMap: NonNullable<ActivityState['deckMap']> = {};
   if(c.kind==='memory')for(const item of c.items)for(const side of ['a','b'] as const){let id='';for(let tries=0;tries<32;tries++){id=Math.floor(random()*4294967295).toString(36)+Math.floor(random()*4294967295).toString(36);if(!deckMap[id])break;}if(deckMap[id])throw new Error('Shuffle the cards again.');deckMap[id]={itemId:item.id,side};}
   return {
+    paths: {}, logicMarks: {}, usedClues: {}, completed: [], responseChecks: {}, deckSides: Object.fromEntries(Object.entries(deckMap).map(([id, face]) => [id, face.side])),
     actorRevisions: {}, seq: 0, phase: 'ready', people: c.settings.turnOrder === 'random' ? shuffled(people, random) : [...people], turn: 0,
     positions: Object.fromEntries(people.map(p => [p.id, 0])), skip: {}, scores: {}, die: null, coin: null,
     order: ['strips', 'dominoes', 'ranking', 'speaking'].includes(c.kind) ? shuffled(c.items.map(i => i.id), random) : c.items.map(i => i.id),
@@ -178,6 +191,7 @@ export function transition(c: ActivityConfig, state: ActivityState, a: ActivityA
     case 'flip': {
       running(); ownTurn();
       if (c.kind !== 'memory' || !s.deck.includes(a.cardId) || s.won[cardPair(s,a.cardId)] || s.faceUp.includes(a.cardId) || s.faceUp.length === 2) throw new Error('Choose a face-down card.');
+      if (c.settings.memoryLayout === 'two' && s.faceUp.length && s.deckMap?.[s.faceUp[0]]?.side === s.deckMap?.[a.cardId]?.side) throw new Error('Choose a card from the other group.');
       s.faceUp.push(a.cardId);
       if (s.faceUp.length === 2 && cardPair(s,s.faceUp[0]) === cardPair(s,s.faceUp[1])) {
         const who = currentPerson(s)!; s.won[cardPair(s,a.cardId)] = who.id;
@@ -221,7 +235,7 @@ export function transition(c: ActivityConfig, state: ActivityState, a: ActivityA
       s.order = [...a.ids]; s.agreed = []; s.submitted = false; s.checked = false; s.correct = null; break;
     case 'agree':
       running();
-      if (c.kind !== 'ranking' || !member) throw new Error('Only this group can agree its ranking.');
+      if (!['ranking', 'strips'].includes(c.kind) || !member) throw new Error('Only this group can agree its ranking.');
       if (!s.agreed.includes(actor.id)) s.agreed.push(actor.id);
       s.submitted = s.people.every(p => s.agreed.includes(p.id)); break;
     case 'check':
@@ -231,7 +245,16 @@ export function transition(c: ActivityConfig, state: ActivityState, a: ActivityA
     case 'answer': {
       running();
       const item = c.items.find(i => i.id === a.itemId);
-      if (!item || !['findSomeone', 'survey', 'guessChart'].includes(c.kind)) throw new Error('Choose an available question.');
+      if (!item || !['findSomeone', 'survey', 'guessChart', 'formFill'].includes(c.kind)) throw new Error('Choose an available question.');
+      if (c.kind === 'formFill') {
+        if (!member || typeof a.value !== 'string' || a.value.length > 5000) throw new Error('Write an answer of up to 5,000 characters.');
+        if (item.fieldKind === 'choice' && a.value && !item.options?.includes(a.value)) throw new Error('Choose an available option.');
+        if (item.fieldKind === 'rating' && a.value && !['1', '2', '3', '4', '5'].includes(a.value)) throw new Error('Choose a rating from 1 to 5.');
+        if (item.fieldKind === 'date' && a.value && (!/^\d{4}-\d{2}-\d{2}$/.test(a.value) || !Number.isFinite(Date.parse(a.value)) || new Date(a.value).toISOString().slice(0,10) !== a.value)) throw new Error('Choose a valid date.');
+        if (item.fieldKind === 'tick') { let values: unknown; try { values = JSON.parse(a.value || '[]'); } catch { throw new Error('Choose available tick boxes.'); } if (!Array.isArray(values) || values.some(v => typeof v !== 'string' || !item.options?.includes(v)) || new Set(values).size !== values.length) throw new Error('Choose available tick boxes.'); }
+        s.answers[actor.id] = { ...s.answers[actor.id], [a.itemId]: a.value };
+        s.completed = (s.completed ?? []).filter(id => id !== actor.id); if (s.responseChecks) delete s.responseChecks[actor.id]; break;
+      }
       if (c.kind === 'guessChart') {
         if (s.round !== 0) throw new Error('The charts have been swapped. Guess your partner’s answers now.');
         s.answers[actor.id] = { ...s.answers[actor.id], [a.itemId]: String(a.value ?? '').slice(0, 80) };
@@ -257,10 +280,66 @@ export function transition(c: ActivityConfig, state: ActivityState, a: ActivityA
       s.opinions[actor.id] = { value: a.value, reason: (a.reason ?? '').slice(0, 1000) }; break;
     case 'found': {
       running();
-      if (c.kind !== 'spot' || !Number.isFinite(a.x) || !Number.isFinite(a.y) || a.x < 0 || a.x > 100 || a.y < 0 || a.y > 100) throw new Error('Choose a point inside your picture.');
-      const hit = c.settings.differences?.find(d => Math.hypot(d.x - a.x, d.y - a.y) <= d.radius);
-      if (hit) { const own = s.found[actor.id] ?? []; const points = {...s.foundPoints?.[actor.id]}; if (own.includes(hit.id)) delete points[hit.id]; else points[hit.id] = {x: a.x, y: a.y}; s.found[actor.id] = own.includes(hit.id) ? own.filter(id => id !== hit.id) : [...own, hit.id]; s.foundPoints = {...s.foundPoints, [actor.id]: points}; }
+      if (c.kind !== 'spot' || !member || !Number.isFinite(a.x) || !Number.isFinite(a.y) || a.x < 0 || a.x > 100 || a.y < 0 || a.y > 100) throw new Error('Choose a point inside your picture.');
+      const points = { ...s.foundPoints?.[actor.id] }, own = s.found[actor.id] ?? [];
+      const existing = Object.entries(points).find(([, point]) => Math.hypot(point.x - a.x, point.y - a.y) <= 3);
+      if (existing) { delete points[existing[0]]; s.found[actor.id] = own.filter(id => id !== existing[0]); }
+      else {
+        const hit = c.settings.differences?.find(d => Math.hypot(d.x - a.x, d.y - a.y) <= d.radius);
+        const id = hit?.id ?? `mark-${state.seq + 1}`;
+        if (points[id]) { delete points[id]; s.found[actor.id] = own.filter(v => v !== id); }
+        else { points[id] = { x: a.x, y: a.y }; if (hit && !own.includes(id)) s.found[actor.id] = [...own, id]; }
+      }
+      s.foundPoints = { ...s.foundPoints, [actor.id]: points }; break;
+    }
+    case 'mazeRestart':
+      running(); if (c.kind !== 'languageMaze' || !member) throw new Error('Open your language maze first.');
+      s.paths = { ...s.paths, [actor.id]: [] }; if (s.responseChecks) delete s.responseChecks[actor.id]; s.completed = (s.completed ?? []).filter(id => id !== actor.id); break;
+    case 'mazeStep': {
+      running(); if (c.kind !== 'languageMaze' || !member || !itemExists(a.itemId)) throw new Error('Choose a cell in your maze.');
+      const path = s.paths?.[actor.id] ?? [], key = c.settings.mazePath ?? [];
+      if (path.includes(a.itemId)) { s.paths = { ...s.paths, [actor.id]: path.slice(0, path.indexOf(a.itemId) + 1) }; s.completed = (s.completed ?? []).filter(id => id !== actor.id); if (s.responseChecks) delete s.responseChecks[actor.id]; break; }
+      const correct = a.itemId === key[path.length] && (!path.length ? a.itemId === mazeStart(c) : mazeAdjacent(c, path.at(-1)!, a.itemId));
+      s.responseChecks = { ...s.responseChecks, [actor.id]: { correct: null, fields: { [a.itemId]: correct }, message: correct ? '' : 'Try another touching cell.' } };
+      if (correct) { s.paths = { ...s.paths, [actor.id]: [...path, a.itemId] }; if (a.itemId === mazeFinish(c)) { s.completed = [...new Set([...(s.completed ?? []), actor.id])]; s.responseChecks[actor.id] = { correct: true, fields: {}, message: 'You reached Finish.' }; } }
       break;
+    }
+    case 'logicMark': {
+      running(); const rows = c.settings.logicRows ?? [], cols = c.settings.logicColumns ?? [];
+      if (c.kind !== 'logicGrid' || !member || !Number.isInteger(a.row) || !Number.isInteger(a.col) || a.row < 0 || a.row >= rows.length || a.col < 0 || a.col >= cols.length) throw new Error('Choose a cell in your logic grid.');
+      const key = `${a.row}:${a.col}`, marks = { ...s.logicMarks?.[actor.id] };
+      if (!marks[key]) marks[key] = 'x'; else if (marks[key] === 'x') marks[key] = 'yes'; else delete marks[key];
+      s.logicMarks = { ...s.logicMarks, [actor.id]: marks }; if (s.responseChecks) delete s.responseChecks[actor.id]; s.completed = (s.completed ?? []).filter(id => id !== actor.id); break;
+    }
+    case 'clue': {
+      running(); if (c.kind !== 'logicGrid' || !member || !itemExists(a.itemId)) throw new Error('Choose a clue.');
+      const used = s.usedClues?.[actor.id] ?? []; s.usedClues = { ...s.usedClues, [actor.id]: used.includes(a.itemId) ? used.filter(id => id !== a.itemId) : [...used, a.itemId] }; break;
+    }
+    case 'submitForm': {
+      running(); if (c.kind !== 'formFill' || !member || !a.values || typeof a.values !== 'object' || Object.keys(a.values).length > c.items.length) throw new Error('Complete your form first.');
+      for (const item of c.items) s = transition(c, s, { type: 'answer', itemId: item.id, value: a.values[item.id] ?? (item.fieldKind === 'tick' ? '[]' : '') }, actor, now, random);
+      s = transition(c, s, { type: 'checkResponse' }, actor, now, random); break;
+    }
+    case 'checkResponse': case 'finishResponse': {
+      running(); if (!member || !['logicGrid', 'formFill', 'cue', 'speaking'].includes(c.kind)) throw new Error('Use the controls for this activity.');
+      const fields: Record<string, boolean> = {};
+      if (c.kind === 'logicGrid' && !c.settings.logicSolution?.length && (c.settings.logicRows ?? []).some((_, row) => (c.settings.logicColumns ?? []).filter((_, col) => s.logicMarks?.[actor.id]?.[`${row}:${col}`] === 'yes').length !== 1)) throw new Error('Mark one yes in every row before finishing.');
+      if (c.kind === 'logicGrid' && c.settings.logicSolution?.length) {
+        const marks = s.logicMarks?.[actor.id] ?? {};
+        (c.settings.logicRows ?? []).forEach((_, row) => (c.settings.logicColumns ?? []).forEach((_, col) => { const cell = `${row}:${col}`; fields[cell] = marks[cell] === (c.settings.logicSolution![row] === col ? 'yes' : 'x'); }));
+      }
+      if (c.kind === 'formFill') {
+        const own = s.answers[actor.id] ?? {}, filled = (item: typeof c.items[number]) => item.fieldKind === 'tick' ? (own[item.id] ?? '[]') !== '[]' : !!own[item.id]?.trim();
+        if (c.items.some(item => item.required !== false && !filled(item))) throw new Error('Complete the required fields first.');
+        for (const item of c.items) if (item.accepted?.some(v => v.trim())) {
+          const normalise = (v: string) => v.trim().toLocaleLowerCase().replace(/\s+/g, ' ');
+          const normalTick = (v: string) => { let selected: string[]; try { selected = JSON.parse(v); } catch { selected = v.split(';').map(x => x.trim()); } return Array.isArray(selected) ? selected.map(x => normalise(String(x))).sort().join('\0') : ''; };
+          fields[item.id] = item.accepted.some(value => item.fieldKind === 'tick' ? normalTick(own[item.id] ?? '[]') === normalTick(value) : normalise(own[item.id] ?? '') === normalise(value));
+        }
+      }
+      const keyed = Object.keys(fields).length > 0, correct = keyed ? Object.values(fields).every(Boolean) : null;
+      s.responseChecks = { ...s.responseChecks, [actor.id]: { correct, fields, message: correct === true ? 'All keyed answers are correct.' : correct === false ? 'Check the marked answers and try again.' : 'Your response is saved for your teacher.' } };
+      if (correct !== false) s.completed = [...new Set([...(s.completed ?? []), actor.id])]; break;
     }
     case 'gotIt': case 'skip': {
       running(); ownTurn();
@@ -289,6 +368,7 @@ export function transition(c: ActivityConfig, state: ActivityState, a: ActivityA
     default:
       throw new Error('Choose an available action.');
   }
+  if (!actor.teacher) s.actorRevisions = { ...s.actorRevisions, [actor.id]: (state.actorRevisions?.[actor.id] ?? 0) + 1 };
   s.seq = state.seq + 1;
   return s;
 }
@@ -296,7 +376,13 @@ export function transition(c: ActivityConfig, state: ActivityState, a: ActivityA
 // Server-side projection: never send another learner's card or an unrevealed opinion.
 export function stateForLearner(c: ActivityConfig, s: ActivityState, learnerId: string): ActivityState {
   const out = structuredClone(s);
+  out.paths = s.paths?.[learnerId] ? { [learnerId]: s.paths[learnerId] } : {};
+  out.logicMarks = s.logicMarks?.[learnerId] ? { [learnerId]: s.logicMarks[learnerId] } : {};
+  out.usedClues = s.usedClues?.[learnerId] ? { [learnerId]: s.usedClues[learnerId] } : {};
+  out.responseChecks = s.responseChecks?.[learnerId] ? { [learnerId]: s.responseChecks[learnerId] } : {};
+  out.completed = (s.completed ?? []).filter(id => id === learnerId);
   out.actorRevisions = s.actorRevisions?.[learnerId] !== undefined ? {[learnerId]: s.actorRevisions[learnerId]} : {};
+  if (c.settings.memoryLayout !== 'two') delete out.deckSides;
   out.deckMap = Object.fromEntries(Object.entries(s.deckMap??{}).filter(([id,entry])=>s.faceUp.includes(id)||s.won[entry.itemId]));
   out.cards = s.cards[learnerId] ? { [learnerId]: s.cards[learnerId] } : {};
   out.marked = s.marked[learnerId] ? { [learnerId]: s.marked[learnerId] } : {};
@@ -328,6 +414,8 @@ export function stateForLearner(c: ActivityConfig, s: ActivityState, learnerId: 
 
 export function configForLearner(c: ActivityConfig, s: ActivityState, learnerId: string): ActivityConfig {
   const out = structuredClone(c);
+  out.settings.hasAnswerKey = hasActivityKey(c);
+  if (s.phase !== 'revealed') { delete out.settings.mazePath; delete out.settings.logicSolution; out.items = out.items.map(({ accepted: _key, ...item }) => { void _key; return item; }); }
   out.items=out.items.map(item=>({...item,...(item.content?{content:splitKey({type:'doc',content:item.content}).content.content}:{})}));
   if (c.kind === 'bingo') {
     const visibility = learnerCallVisibility(c);

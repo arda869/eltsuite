@@ -1,0 +1,16 @@
+.dz-map-editor.dz-map-editor { width: min(1560px,98vw); height: min(920px,94dvh); }
+.dz-map-editor.dz-map-editor .dz-figure-work { grid-template-columns: 160px minmax(0,1fr) 280px; }
+.dz-map-editor > header { padding: 10px 16px; }
+.dz-map-editor > header strong { font: 600 18px var(--sans); }
+.dz-map-editor .dz-map-tools { padding: 12px 9px; gap: 8px; }
+.dz-map-editor .dz-map-tools .dz-map-tool-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.dz-map-editor .dz-map-tools .dz-map-tool-grid button { padding: 6px 4px; font-size: 11px; min-height: 48px; }
+.dz-map-editor .dz-map-inspector { padding: 12px; gap: 10px; }
+.dz-map-editor .dz-map-center { padding: 8px; gap: 8px; }
+.dz-map-canvas-toolbar { width: 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; flex: none; }
+.dz-map-canvas-toolbar .dz-map-view-switch { margin-left: auto; }
+.dz-map-canvas-toolbar .dz-map-path-actions { order: 3; width: 100%; }
+.dz-map-canvas-toolbar > * { margin-top: 0; margin-bottom: 0; }
+.dz-map-editor .dz-map-symbol-section { border-bottom: 1px solid var(--dz-line); padding-bottom: 12px; }
+@media (max-width: 1000px) and (min-width: 901px) { .dz-map-editor.dz-map-editor .dz-figure-work { grid-template-columns: 130px minmax(0,1fr) 230px; } }
+@media (max-width: 900px) { .dz-map-editor.dz-map-editor { width: 100%; height: 100dvh; } .dz-map-editor.dz-map-editor .dz-figure-work { display: flex; } .dz-map-editor.dz-map-editor .dz-map-center { min-height: 46dvh; height: 52dvh; } .dz-map-editor .dz-map-tools .dz-map-tool-grid { grid-template-columns: repeat(auto-fit,minmax(90px,1fr)); } }

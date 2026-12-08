@@ -35,10 +35,18 @@ export function taskCreationSchema(training = false) {
     return !excluded.has(kind) && (training || !kind.startsWith('tt-'));
   });
   schema.$defs = { importElement: { anyOf: kinds } };
-  for (const body of [schema.properties.tasks.items, schema.properties.tasks.items.properties.subTasks.items]) {
+  // A complete reading lesson can have a substantial passage, more than ten
+  // questions and several linked parts. Do not force the model to truncate it
+  // to the legacy compact-activity field limits.
+  const task = schema.properties.tasks.items;
+  task.properties.subTasks.maxItems = 12;
+  task.properties.teacherNotes.maxLength = 12000;
+  for (const body of [task, task.properties.subTasks.items]) {
     body.properties.inlineElements = { type: 'array', items: { $ref: '#/$defs/importElement' }, minItems: 0, maxItems: 30 };
     body.required.push('inlineElements');
-    body.properties.input = { type: 'string', minLength: 0, maxLength: 5000 };
+    body.properties.input = { type: 'string', minLength: 0, maxLength: 12000 };
+    body.properties.blocks.items.properties.text.maxLength = 12000;
+    body.properties.questions.maxItems = 30;
   }
   if (training) {
     schema.properties.tasks.items.properties.trainingTool = { type: 'string', enum: ['', 'analysis', 'plan', 'observe', 'rehearsal', 'exam', 'reflection'] };

@@ -118,7 +118,7 @@ export function ResourceLivePreview({ draft, activeSectionId, collection, classL
         .finally(() => { if (!cancelled) setA4Busy(false); });
     }, 650);
     return () => { cancelled = true; window.clearTimeout(timer); };
-  }, [visibleIds, draft, collection?.accent, collection?.paperAccent, collection?.headerImage]);
+  }, [visibleIds, draft, collection?.accent, collection?.paperAccent, collection?.headerImage, collection?.title]);
   // Keep the authored activity locally, then project only the selected learner
   // seat in LocalActivity. The published Class path seals private cards.
   const learnerDocuments = useMemo(() => new Map(learnerSections.map(section => [section.id, splitKey(section.content, true).content])), [learnerSections]);

@@ -1,0 +1,13 @@
+.rll-compact-live-bar { min-height: 40px; height: 40px; box-sizing: border-box; display: flex; align-items: center; gap: 14px; padding: 0 14px; background: var(--paper); border-bottom: 1px solid var(--hair); color: var(--ink); font: 13px var(--sans); flex: none; }
+.rll-compact-live-bar > strong { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 600; }
+.rll-live-state { display: flex; align-items: center; gap: 6px; color: #276a45; font-size: 12px; font-weight: 600; flex: none; }
+.rll-live-state i { width: 7px; height: 7px; background: #2d8858; border-radius: 50%; }
+.rll-live-state.ended { color: var(--muted); }
+.rll-live-state.ended i { background: var(--muted); }
+.rll-task-count { color: var(--muted); white-space: nowrap; font-size: 12px; }
+.rll-compact-live-bar .rll-session-user { margin-left: auto; display: flex; align-items: center; gap: 7px; white-space: nowrap; }
+.rll-compact-live-bar .btn { min-height: 28px; height: 28px; padding: 3px 8px; font-size: 12px; }
+.rll-session .rll-session-layout { flex: 1; min-height: 0; padding-top: 10px; }
+.rll-session .center-col { min-height: 0; }
+.rll-session .task-frame { flex: 1; min-height: 0; }
+@media (max-width: 650px) { .rll-compact-live-bar { gap: 8px; padding: 0 8px; } .rll-compact-live-bar .rll-session-user > span:not(:first-child) { display: none; } .rll-task-count { font-size: 10px; } }
