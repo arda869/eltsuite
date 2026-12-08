@@ -52,7 +52,7 @@ const ART = {
 };
 
 // The band: today’s architecture (Name, title, cover with 28% fade, brand chip with class · level),
-// with the collection’s kicker above the title and the level as a coloured tab with its name in text.
+// with the collection’s name in the brand chip (“Uncontrolled Practice by ELT Suite”, the name said once) and the level as a coloured tab with its name in text.
 // The small mark beside the collection name: the same idea, three lines running straight, then one loop.
 function TANGLEMARK(c) {
   return `<svg class="up-mark" viewBox="0 0 24 16" aria-hidden="true"><g fill="none" stroke-linecap="round" stroke-width="2.2"><path d="M1 4h8c4 0 5 8 9 8 3 0 3-5 0-5-3 0-2 6 5 7" stroke="${c}"/><path d="M1 8h7" stroke="#a9a49d"/><path d="M1 12h6" stroke="#c9c5be"/></g></svg>`;
@@ -62,9 +62,9 @@ function upBand({ art = 'tangle', level = 'B1', colour = '#529C9B', mono = false
   const cover = (collection ? ART[art](c) : coverWaves(c));
   return `<header class="band upb ${mono ? 'bw' : ''}">
     <div class="bl"><div class="nb">Name</div>
-      <div>${collection ? `<div class="up-kick"><b>Uncontrolled Practice</b><span>by ELT Suite</span></div>` : ''}<div class="tt">${title}</div></div></div>
+      <div><div class="tt">${title}</div></div></div>
     <div class="br"><div class="cov"><svg viewBox="0 0 600 200" preserveAspectRatio="xMidYMid slice">${cover}</svg></div>
-      <div class="chip upchip">${collection ? `<span class="lvl" style="background:${c}">${level}</span>` : ''}<span class="chip-in"><span class="logo">${org ? '<span class="orglogo">Lingua House</span>' : MARK(mono ? '#3b3833' : '#d98f63') + 'ELT Suite'}</span><span class="kicker">${cls} · ${level}</span></span></div></div>
+      <div class="chip upchip">${collection ? `<span class="lvl" style="background:${c}">${level}</span>` : ''}<span class="chip-in">${collection ? '<span class="up-line"><b class="up-name">Uncontrolled Practice</b><span class="up-by">by</span></span>' : ''}<span class="logo">${org ? '<span class="orglogo">Lingua House</span>' : MARK(mono ? '#3b3833' : '#d98f63') + 'ELT Suite'}</span><span class="kicker">${cls} · ${level}</span></span></div></div>
   </header>`;
 }
 function coverWaves(c) {
