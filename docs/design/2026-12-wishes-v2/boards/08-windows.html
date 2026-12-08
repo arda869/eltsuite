@@ -57,6 +57,31 @@
 .cc .ci { padding: 12px 16px; font-size: 13px; color: var(--muted); }
 .cc .ci b { display: block; font: 600 19px var(--serif); color: var(--ink); }
 .toast { white-space: nowrap; } .toast svg { width: 18px; height: 18px; }
+.mapx { width: 1000px; }
+.mx-h { --control-h: 30px; display: flex; align-items: center; gap: 8px; height: 56px; padding: 0 16px; border-bottom: 1px solid var(--hair); }
+.mx-h b { font: 600 18px var(--serif); }
+.mx-title { margin-left: 8px; height: 30px; display: inline-flex; align-items: center; padding: 0 10px; border-radius: 8px; background: #f4f3f0; font: 500 13px var(--sans); color: var(--muted); }
+.mx-zoom { height: 30px; display: inline-flex; align-items: center; gap: 8px; padding: 0 10px; border: 1px solid var(--hair-strong); border-radius: 8px; font: 600 12px var(--sans); }
+.mx-bd { display: grid; grid-template-columns: 72px 200px 1fr 200px; height: 470px; }
+.mx-rail { border-right: 1px solid var(--hair); padding: 8px; display: flex; flex-direction: column; gap: 4px; }
+.mx-rail span { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 0; border-radius: 10px; font: 600 11px var(--sans); color: var(--muted); }
+.mx-rail span.on { background: color-mix(in srgb, var(--accent) 14%, white); color: var(--accent-text); }
+.mx-fly { border-right: 1px solid var(--hair); padding: 16px 12px; }
+.mx-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 8px; }
+.mx-grid span { height: 30px; display: flex; align-items: center; padding: 0 10px; border-radius: 8px; border: 1px solid var(--hair-strong); font: 600 12px var(--sans); white-space: nowrap; }
+.mx-grid span.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, white); }
+.mx-hint { font-size: 12px; color: var(--muted); margin: 8px 0 0; line-height: 1.5; }
+.mx-can { background: #f4f3f0; padding: 12px; position: relative; display: grid; place-items: center; }
+.mx-can img { width: 100%; background: #fff; border-radius: 4px; box-shadow: 0 0 0 1px var(--hair); }
+.mx-path { --control-h: 30px; position: absolute; top: 12px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 12px; background: #fff; border-radius: 12px; box-shadow: 0 4px 16px -6px rgba(0,0,0,.25); font: 600 12px var(--sans); white-space: nowrap; }
+.mx-insp { border-left: 1px solid var(--hair); padding: 16px 12px; font-size: 13px; }
+.mx-f { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; font: 600 12px var(--sans); color: #4b4741; }
+.mx-f i { font-style: normal; height: 30px; display: flex; align-items: center; padding: 0 10px; border: 1px solid var(--hair-strong); border-radius: 8px; font-weight: 500; color: var(--ink); }
+.mx-l { display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 8px; border-radius: 8px; font: 500 12px var(--sans); }
+.mx-l.on { background: #f4f3f0; }
+.mx-rail svg { width: 20px; height: 20px; }
+.mx-l .sp, .mx-h .sp { flex: 1; }
+.mx-l svg { width: 14px; height: 14px; opacity: .6; }
 </style></head><body>
 <div class="board">
   <div class="board-head"><div>
@@ -118,7 +143,14 @@ window.MOCK = {
     `<div class="ctxbox" style="border-radius:12px;background:var(--surface);padding:12px;font-size:13.5px"><b>What is copied</b><br>4 tasks, 3 pictures and the answer key. Learners’ answers stay in your class.</div><div class="ctxbox" style="border-radius:12px;background:var(--surface);padding:12px;font-size:13.5px"><b>Who will see it</b><br>All 38 teachers in Lingua Centre. Admins can edit it.</div>`, foot('Speaking › Talk about last weekend', '<span class="btn">Cancel</span><span class="btn primary">Copy to library</span>')),
   35: assist('Differentiate', 'Make versions of this task', `<div class="label">Versions</div>${[['Easier', 'Word bank, first letters given', 1], ['As it is', 'No change', 0], ['Harder', 'No word bank, two extra items', 1]].map(([t, s, on]) => `<div class="vcard" style="border:1px solid ${on ? 'var(--accent)' : 'var(--hair-strong)'};border-radius:12px;padding:8px 12px;display:flex;gap:12px;align-items:center;font-size:14px"><b>${t}</b><span style="color:var(--muted);font-size:12.5px">${s}</span><span style="margin-left:auto" class="btn sm ghost"><i data-i="history"></i></span></div>`).join('')}<div class="field ph">Anything else? For example: Learner 7 has dyslexia</div>`,
     `<div class="label">Easier version</div><div class="dif">Last weekend I <span style="border-bottom:1.5px solid var(--ink);padding:0 14px">w____</span> to the cinema.<br><span style="font:12px var(--sans);color:var(--muted)">Word bank: went · saw · ate</span></div><div class="label">Harder version</div><div class="dif">Last weekend I ______ (go) to the cinema and ______ (see) a film I’d never heard of.</div>`, 'Add 2 versions', '3 credits'),
-  36: `<div class="win mapw"><div class="win-head" style="padding:12px 16px"><h3 style="font-size:18px">Edit map</h3><span class="chip" style="margin-left:12px">5 places</span><span class="x btn primary sm">Done</span></div><div class="bd"><div class="tools"><span class="on"><i data-i="hand"></i></span><span><i data-i="pin"></i></span><span><i data-i="format"></i></span><span><i data-i="ruler"></i></span><span><i data-i="layers"></i></span></div><div style="background:#eef0ea;position:relative"><svg viewBox="0 0 600 340" style="width:100%;height:100%"><path d="M0 170h600M300 0v340M0 60l600 200" stroke="#fff" stroke-width="18"/><rect x="60" y="210" width="120" height="80" fill="#dfe3d8"/><rect x="380" y="40" width="150" height="90" fill="#dfe3d8"/></svg>${[[120, 240, 'Station'], [450, 80, 'Museum'], [330, 200, 'Bus stop']].map(([x, y, t], i) => `<span style="position:absolute;left:${x * 0.97}px;top:${y}px;display:flex;align-items:center;gap:4px;font:700 12px var(--sans);background:#fff;border-radius:99px;padding:4px 8px 4px 4px;box-shadow:0 2px 6px rgba(0,0,0,.15)"><b class="av" style="width:20px;height:20px;background:var(--accent);font-size:10px">${i + 1}</b>${t}</span>`).join('')}</div><div style="border-left:1px solid var(--hair);padding:12px"><div class="label" style="margin-bottom:8px">Places</div><div class="lst">${['Station', 'Museum', 'Bus stop', 'Café', 'Park'].map((t, i) => `<div style="padding:8px 4px"><b class="mk op">${i + 1}</b>${t}</div>`).join('')}</div></div></div></div>`,
+  36: `<div class="win mapx"><div class="mx-h"><b>Edit map</b><span class="mx-title">Proposed traffic changes in Hadley</span><span class="sp"></span>
+      <span class="seg"><span>Class</span><span>Phone</span><span class="on">Print</span></span><span class="btn ic sm"><i data-i="undo"></i></span><span class="btn ic sm"><i data-i="redo"></i></span><span class="mx-zoom"><span>−</span>100%<span>+</span></span><span class="btn sm">Cancel</span><span class="btn primary sm">Save map</span></div>
+    <div class="mx-bd"><div class="mx-rail">${[['hand','Select'],['ruler','Lines'],['image','Symbols'],['pin','Places'],['flag','Letters'],['layers','Layout']].map(([ic,t],k)=>`<span class="${k===1?'on':''}"><i data-i="${ic}"></i>${t}</span>`).join('')}</div>
+      <div class="mx-fly"><div class="label">Draw lines</div><div class="mx-grid">${['Road','River','Footpath','Wall','Fence','Bridge','Area or field'].map((t,k)=>`<span class="${k===0?'on':''}">${t}</span>`).join('')}</div><p class="mx-hint">Click to place points. Double-click or Finish line to end. Hold Shift for straight lines.</p>
+        <div class="label" style="margin-top:12px">Road style</div><div class="mx-grid">${['Two lines','Main road','Grey road','Narrow track'].map((t,k)=>`<span class="${k===0?'on':''}">${t}</span>`).join('')}</div></div>
+      <div class="mx-can"><div class="mx-path"><span>3 points placed</span><span class="btn sm">Finish line</span><span class="btn sm ghost">Cancel line</span></div><img src="../before/map-traffic-fixed.png" alt=""></div>
+      <div class="mx-insp"><div class="label">Selected road</div><div class="mx-f"><span>Name or letter</span><i>High Street</i></div><div class="mx-f"><span>Style</span><i>Two lines</i></div>
+        <div class="label" style="margin-top:16px">Layers</div>${['Compass','Letters A–I','Library','Supermarket','High Street','Church Road','Station Road'].map((t,k)=>`<div class="mx-l ${k===4?'on':''}"><i data-i="eye"></i>${t}<span class="sp"></span><i data-i="lock"></i></div>`).join('')}</div></div></div>`,
   37: assist('Edit with AI', 'Change this task', `<div class="qk"><span class="chip">Make it shorter</span><span class="chip">Easier words</span><span class="chip">Add an example</span><span class="chip">More speaking</span><span class="chip">British spelling</span></div><div class="field" style="height:90px;align-items:flex-start;padding-top:12px">Change the places to things people do in winter.</div><div style="font-size:12.5px;color:var(--muted)">Uses this task only. Your other tasks stay as they are.</div>`,
     `<div class="label" style="display:flex;justify-content:space-between">3 changes<span style="color:var(--accent-text)">Accept one by one</span></div><div class="dif">… went <del>to the beach</del> <ins>ice skating</ins></div><div class="dif">… <del>had a picnic</del> <ins>made hot chocolate</ins></div><div class="dif">… <del>went swimming</del> <ins>built a snowman</ins></div>`, 'Apply 3 changes'),
   38: dlg('Answer key', 'Fill in the answer key', [['task', '1 · Gap fill', '6 of 6', 0], ['task', '2 · Matching', '2 of 5', 1], ['task', '3 · Questions', 'Open answers']],

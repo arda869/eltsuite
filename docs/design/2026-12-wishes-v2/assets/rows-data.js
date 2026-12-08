@@ -242,9 +242,9 @@ window.ROWS = [
   "board": "06",
   "shot": "row-17",
   "pattern": "activity",
-  "after": "New Language maze: a grid of words; learners find the path by choosing the correct form at each step. Online and paper.",
-  "ix": "Tap the next square; wrong choices shake and stay closed. Paper: draw the path.",
-  "dep": "New activity kind maze; editor for grid and path; paper renderer; import kind."
+  "after": "Two Language mazes, drawn after the references. A · Wall maze (Navigate): words in a walled grid, an arrow in and an arrow out; learners step only on the right form (here, past forms). B · Rule maze (Pronunciation Games): roads and junctions; at each one learners say the phrase, hear the linking sound and turn (/j/ left, /w/ straight on, /r/ right) to reach an exit. Online and paper.",
+  "ix": "Wall maze: tap the next square; a wrong square turns red, says why and stays closed; the route is drawn as you go. Rule maze: say or play the phrase, then choose Turn left, Straight on or Turn right; the route grows on the map. Paper: draw the way out; write the exit.",
+  "dep": "New activity kind maze with two layouts (walls, rules); editor for the grid, walls and route, or junction phrases and rules; paper renderer; import kind."
  },
  {
   "n": 18,
@@ -548,7 +548,7 @@ window.ROWS = [
   "board": "08",
   "shot": "row-36",
   "pattern": "stepper",
-  "after": "Edit map: the map fills the window, tools in a slim left bar, place list on the right; no empty space above.",
+  "after": "Edit map keeps every tool it has today in less space: a one-line header (title, Class/Phone/Print preview, undo, redo, zoom, Save), a slim rail (Select, Lines, Symbols, Places, Letters, Layout) whose section opens beside it, the map in the middle and the selected thing and layers on the right. No tall stacked sections. Road and river names now slide clear of letters (real code change in mapRender.ts).",
   "ix": "Click to add a place, drag to move, label inline.",
   "dep": "Map editor layout."
  },

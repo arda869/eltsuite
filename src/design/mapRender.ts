@@ -153,15 +153,28 @@ function waves(g: G, pts: Pt[], ink: string) {
   g.restore();
 }
 // A label along a line: halfway along its longest stretch, turned to follow it and never upside down.
-function pathLabel(g: G, pts: Pt[], s: string, size: number, color: string, italic: boolean, halo: string | null, offset = 0) {
+// When a letter or marker sits there, the label slides along the line (then to the next longest stretch)
+// to the first place where nothing covers it, so a road's name is never hidden under a letter.
+type Spot = { x: number; y: number; r: number };
+function pathLabel(g: G, pts: Pt[], s: string, size: number, color: string, italic: boolean, halo: string | null, offset = 0, avoid: Spot[] = []) {
   if (pts.length < 2 || !s) return;
-  let best = 0, len = -1;
-  for (let i = 0; i < pts.length - 1; i++) { const l = Math.hypot(pts[i + 1].x - pts[i].x, pts[i + 1].y - pts[i].y); if (l > len) { len = l; best = i; } }
-  const a = pts[best], b = pts[best + 1];
-  let angle = Math.atan2(b.y - a.y, b.x - a.x);
-  if (angle > Math.PI / 2) angle -= Math.PI; if (angle < -Math.PI / 2) angle += Math.PI;
-  const mx = (a.x + b.x) / 2 - Math.sin(angle) * offset, my = (a.y + b.y) / 2 + Math.cos(angle) * offset;
-  g.save(); g.translate(mx, my); g.rotate(angle);
+  g.save(); g.font = `${italic ? 'italic ' : ''}600 ${size}px ${FONT}`; const half = g.measureText(s).width / 2 + 4; g.restore();
+  const stretches = pts.slice(0, -1).map((a, i) => ({ a, b: pts[i + 1], l: Math.hypot(pts[i + 1].x - a.x, pts[i + 1].y - a.y) })).sort((p, q) => q.l - p.l);
+  const place = (a: Pt, b: Pt, t: number) => {
+    let angle = Math.atan2(b.y - a.y, b.x - a.x);
+    if (angle > Math.PI / 2) angle -= Math.PI; if (angle < -Math.PI / 2) angle += Math.PI;
+    return { angle, x: a.x + (b.x - a.x) * t - Math.sin(angle) * offset, y: a.y + (b.y - a.y) * t + Math.cos(angle) * offset };
+  };
+  const clear = (c: { angle: number; x: number; y: number }) => avoid.every(m => {
+    const dx = m.x - c.x, dy = m.y - c.y, along = Math.max(-half, Math.min(half, dx * Math.cos(c.angle) + dy * Math.sin(c.angle)));
+    return Math.hypot(dx - along * Math.cos(c.angle), dy - along * Math.sin(c.angle)) > m.r + size / 2 + 2;
+  });
+  let spot = place(stretches[0].a, stretches[0].b, .5);
+  search: for (const st of stretches) for (const t of [.5, .35, .65, .22, .78]) {
+    if (st.l < half * 2 + 8 && st !== stretches[0]) continue;
+    const c = place(st.a, st.b, t); if (clear(c)) { spot = c; break search; }
+  }
+  g.save(); g.translate(spot.x, spot.y); g.rotate(spot.angle);
   g.font = `${italic ? 'italic ' : ''}600 ${size}px ${FONT}`;
   if (halo) { const w = g.measureText(s).width; g.fillStyle = halo; g.fillRect(-w / 2 - 4, -size / 2 - 2, w + 8, size + 4); }
   text(g, s, 0, 0, size, 600, color, 'center', italic);
@@ -317,12 +330,13 @@ export function drawPlan(g: G, f: MapFigure, box = MAP_BOX, background?: CanvasI
     g.restore();
   }
   // 7. Names along lines, then trees, symbols, letters, the compass and the key on top.
+  const letters: Spot[] = items.filter(item => item.kind === 'marker').map(item => ({ x: b.x + clamp(item.x ?? .5) * b.w, y: b.y + clamp(item.y ?? .5) * b.h, r: (item.label ?? '').length > 2 ? 21 : 15 }));
   for (const item of lines) {
     if (!item.label) continue;
     const pts = item.points!.map(pos);
-    if (item.kind === 'road') pathLabel(g, pts, item.label, item.style === 'track' ? 12 : 14, item.style === 'main' ? '#fff' : ink, false, item.style === 'main' ? null : (item.style === 'grey' ? null : '#fff'));
-    else if (item.kind === 'river') pathLabel(g, pts, item.label, 14, ink, true, item.style === 'band' || !item.style ? null : '#fff', item.style === 'line' ? -12 : 0);
-    else pathLabel(g, pts, item.label, 13, ink, false, '#fff', -12);
+    if (item.kind === 'road') pathLabel(g, pts, item.label, item.style === 'track' ? 12 : 14, item.style === 'main' ? '#fff' : ink, false, item.style === 'main' ? null : (item.style === 'grey' ? null : '#fff'), 0, letters);
+    else if (item.kind === 'river') pathLabel(g, pts, item.label, 14, ink, true, item.style === 'band' || !item.style ? null : '#fff', item.style === 'line' ? -12 : 0, letters);
+    else pathLabel(g, pts, item.label, 13, ink, false, '#fff', -12, letters);
   }
   for (const item of items) {
     const x = b.x + clamp(item.x ?? .5) * b.w, y = b.y + clamp(item.y ?? .5) * b.h, w = clamp(item.w ?? .1, 0, 1) * b.w, h = clamp(item.h ?? .1, 0, 1) * b.h;

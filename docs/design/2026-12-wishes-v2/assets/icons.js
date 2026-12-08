@@ -87,6 +87,7 @@ const I = {
   resize: 'M15 4h5v5M9 20H4v-5M20 4l-7 7M4 20l7-7',
   minus: 'M5 12h14',
   coin: 'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zM12 7v10M9.5 9.5c0-1 1-1.5 2.5-1.5s2.5.6 2.5 1.6-1 1.4-2.5 1.4-2.5.5-2.5 1.5 1 1.5 2.5 1.5 2.5-.5 2.5-1.5',
+  volume: 'M4 9.5h3.5L12 5.5v13l-4.5-4H4zM15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11',
 };
 function iconSvg(n, extra='') { const d = I[n]; if (!d) return '';
   return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" ${extra}><path d="${d}"/></svg>`; }
