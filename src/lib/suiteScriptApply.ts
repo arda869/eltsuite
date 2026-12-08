@@ -7,7 +7,7 @@ import { freshIds } from './clip';
 import { splitKey } from './questions';
 import { activityContentRef, keyRef, notesRef, taskRef, tasksCol } from './tasks';
 import { resolveSuiteScriptContent } from './suiteScriptResolve';
-import type { SuiteScriptActivityDraft, SuiteScriptBundle, SuiteScriptTaskDraft } from './suiteScriptBundle';
+import { suiteScriptVersionSets, type SuiteScriptActivityDraft, type SuiteScriptBundle, type SuiteScriptTaskDraft } from './suiteScriptBundle';
 
 const docOf = (nodes: JSONContent[]): JSONContent => ({ type: 'doc', content: nodes.length ? nodes : [{ type: 'paragraph' }] });
 const textOf = (nodes: JSONContent[]): string => nodes.map(node => {
@@ -28,6 +28,7 @@ export type PreparedSuiteScriptTask = {
   anchor?: string;
   identity?: SuiteScriptTaskDraft['identity'];
   audience?: SuiteScriptTaskDraft['audience'];
+  version?: SuiteScriptTaskDraft['version'];
   instructions: JSONContent;
   content: JSONContent;
   notes: JSONContent;
@@ -49,7 +50,7 @@ export async function prepareSuiteScriptBundleForClass(bundle: SuiteScriptBundle
       validate(normalized);
       return normalized;
     }));
-    prepared.push({ title: task.title, kind: task.kind, layout: task.layout, afterCheck: task.afterCheck, showScore: task.showScore, hidden: task.hidden, locked: task.locked, colScroll: task.colScroll, paper: task.paper, anchor: task.anchor, identity: task.identity, audience: task.audience, instructions: sections[0], content: sections[1], notes: sections[2], paperInstructions: sections[3] });
+    prepared.push({ title: task.title, ...(task.version ? { version: task.version } : {}), kind: task.kind, layout: task.layout, afterCheck: task.afterCheck, showScore: task.showScore, hidden: task.hidden, locked: task.locked, colScroll: task.colScroll, paper: task.paper, anchor: task.anchor, identity: task.identity, audience: task.audience, instructions: sections[0], content: sections[1], notes: sections[2], paperInstructions: sections[3] });
   }
   return prepared;
 }
@@ -99,6 +100,39 @@ export function selectedSuiteScriptTaskPatch(current: Record<string, unknown>, i
   return { ...patch, updatedAt: serverTimestamp() };
 }
 
+// Versions written one after another in a script become one linked set, as Add a version makes
+// them (lib/groups.ts makeVariant): every version shares the main task's place, the main task
+// lists the others in order and each one names its family and label. Who sees which version is
+// chosen afterwards in the task's version settings, as for any new version.
+type Placement = { order: number; main?: number; set?: number[] };
+export function placeSuiteScriptVersions(tasks: PreparedSuiteScriptTask[], start: number): Placement[] {
+  const sets = suiteScriptVersionSets(tasks);
+  const mainOf = new Map<number, number[]>();
+  for (const set of sets) if (set.length > 1) set.forEach(index => mainOf.set(index, set));
+  const out: Placement[] = [];
+  let order = start;
+  tasks.forEach((_, index) => {
+    const set = mainOf.get(index);
+    if (set && set[0] !== index) { out.push({ order: out[set[0]].order, main: set[0] }); return; }
+    out.push({ order: order++, ...(set ? { main: index, set } : {}) });
+  });
+  return out;
+}
+function versionFields(tasks: PreparedSuiteScriptTask[], placed: Placement[], ids: string[], index: number): Record<string, unknown> {
+  const p = placed[index];
+  if (p.main === undefined) return {};
+  const main = ids[p.main];
+  return p.set
+    ? { family: main, variant: tasks[index].version, variants: p.set.slice(1).map(i => ids[i]) }
+    : { family: main, variant: tasks[index].version };
+}
+// A script's version label must match the version it replaces: editing Learner B never turns it into A.
+function sameVersion(current: Record<string, unknown>, prepared: PreparedSuiteScriptTask, which = 'This task'): void {
+  if (!prepared.version) return;
+  const label = typeof current.variant === 'string' ? current.variant : '';
+  if (label !== prepared.version) throw new Error(`${which} is ${label ? `version ${label}` : 'not a version'}, but the script says version ${prepared.version}. Open that version, or remove version from the script. Your script is still here.`);
+}
+
 // Explicit structural insertion: one Firestore batch creates every task and
 // its separate private key, private activity definitions and teacher notes.
 // A cursor inside a smaller rich-text block cannot turn this into field paste.
@@ -106,11 +140,12 @@ export async function insertSuiteScriptTasksInClass(classId: string, itemId: str
   if (!classId || !itemId || !Number.isFinite(order) || tasks.length < 1 || tasks.length > 100) throw new Error('Choose a lesson and 1–100 tasks.');
   const rows = await Promise.all(tasks.map(task => projectSuiteScriptClassTask(task, classId)));
   const batch = writeBatch(db);
-  const ids: string[] = [];
+  const refs = rows.map(() => doc(tasksCol(classId, itemId)));
+  const ids = refs.map(ref => ref.id);
+  const placed = placeSuiteScriptVersions(tasks, order);
   rows.forEach((row, index) => {
-    const ref = doc(tasksCol(classId, itemId));
-    ids.push(ref.id);
-    batch.set(ref, { ...row.publicTask, order: order + index, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+    const ref = refs[index];
+    batch.set(ref, { ...row.publicTask, ...versionFields(tasks, placed, ids, index), order: placed[index].order, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
     batch.set(keyRef(classId, itemId, ref.id), row.key);
     batch.set(activityContentRef(classId, itemId, ref.id), row.activities);
     batch.set(notesRef(classId, itemId, ref.id), row.notes);
@@ -130,11 +165,12 @@ export async function createSuiteScriptActivityLessonInClass(classId: string, to
   batch.set(item, { topicId, type: 'lesson', title: activity.title, order, hidden: false, locked: false,
     suiteScriptMeta: { level: activity.level ?? '', aim: activity.aim ?? '', minutes: activity.minutes ?? null, summary: activity.summary ?? '', focus: activity.focus ?? '' },
     createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
-  const taskIds: string[] = [];
+  const refs = rows.map(() => doc(tasksCol(classId, item.id)));
+  const taskIds = refs.map(ref => ref.id);
+  const placed = placeSuiteScriptVersions(tasks, 0);
   rows.forEach((row, index) => {
-    const ref = doc(tasksCol(classId, item.id));
-    taskIds.push(ref.id);
-    batch.set(ref, { ...row.publicTask, order: index, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+    const ref = refs[index];
+    batch.set(ref, { ...row.publicTask, ...versionFields(tasks, placed, taskIds, index), order: placed[index].order, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
     batch.set(keyRef(classId, item.id, ref.id), row.key);
     batch.set(activityContentRef(classId, item.id, ref.id), row.activities);
     batch.set(notesRef(classId, item.id, ref.id), row.notes);
@@ -156,6 +192,7 @@ export async function replaceSelectedSuiteScriptTask(classId: string, itemId: st
     const stamp = current.get('updatedAt')?.toMillis?.() ?? 0;
     const noteStamp = currentNotes.exists() ? currentNotes.get('updatedAt')?.toMillis?.() ?? 0 : 0;
     if (stamp !== expectedTaskUpdatedAt || noteStamp !== expectedNotesUpdatedAt) throw new Error('This task changed while SuiteScript was open. Keep your draft and reopen the task.');
+    sameVersion(current.data() as Record<string, unknown>, prepared);
     const restricted = current.get('restricted') === true;
     tx.update(ref, selectedSuiteScriptTaskPatch(current.data() as Record<string, unknown>, restricted ? { ...row.publicTask, content: null } : row.publicTask) as DocumentData);
     if (restricted) tx.set(bodyRef(classId, itemId, taskId), { content: row.publicTask.content });
@@ -190,6 +227,7 @@ export async function replaceSelectedSuiteScriptActivityTasks(classId: string, i
       const notesAt = snapshotsForTask.notes.exists() ? snapshotsForTask.notes.get('updatedAt')?.toMillis?.() ?? 0 : 0;
       if (taskAt !== targets[index].expectedTaskUpdatedAt || notesAt !== targets[index].expectedNotesUpdatedAt)
         throw new Error(`Destination task ${index + 1} changed while SuiteScript was open. Keep your draft and reopen it.`);
+      sameVersion(snapshotsForTask.task.data() as Record<string, unknown>, targets[index].prepared, `Destination task ${index + 1}`);
     }
     refs.forEach((ref, index) => {
       const row = rows[index];

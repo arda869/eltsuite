@@ -2,7 +2,7 @@ import type { JSONContent } from '@tiptap/react';
 import type { PaperLook } from './tasks';
 import type { ActivityIdentity } from './identity';
 import type { Audience } from './groups';
-import { isSuiteScript, parseSuiteScript, readSuiteScriptDirective, toSuiteScript, type SuiteScriptTypes, SUITE_SCRIPT_MAX_CHARS } from './suiteScript';
+import { isSuiteScript, parseSuiteScript, unfenceSuiteScript, readSuiteScriptDirective, toSuiteScript, type SuiteScriptTypes, SUITE_SCRIPT_MAX_CHARS } from './suiteScript';
 
 // Whole-task/activity drafts are an explicit, structural workflow. Rich-text
 // paste never calls this parser, so a field paste cannot change metadata or
@@ -20,6 +20,8 @@ export type SuiteScriptTaskDraft = {
   anchor?: string;
   identity?: ActivityIdentity;
   audience?: Audience;
+  /** A linked version: A, B, C, D or Easier, Standard, Challenge. Consecutive versioned tasks form one set. */
+  version?: SuiteScriptVersion;
   instructions: JSONContent[];
   content: JSONContent[];
   teacherNotes: JSONContent[];
@@ -39,7 +41,48 @@ export type BundleResult = { bundle: SuiteScriptBundle | null; errors: string[] 
 type Directive = NonNullable<ReturnType<typeof readSuiteScriptDirective>>;
 const SECTION = new Set(['instructions', 'content', 'teacherNotes', 'paperInstructions']);
 const ACTIVITY_FIELDS = new Set(['title', 'level', 'aim', 'minutes', 'summary', 'focus']);
-const TASK_FIELDS = new Set(['title', 'kind', 'layout', 'afterCheck', 'showScore', 'hidden', 'locked', 'colScroll', 'paper', 'anchor', 'identity', 'audience']);
+const TASK_FIELDS = new Set(['title', 'kind', 'layout', 'afterCheck', 'showScore', 'hidden', 'locked', 'colScroll', 'paper', 'anchor', 'identity', 'audience', 'version']);
+
+// Versions. A task's linked versions are A, B, C, D (learner roles) or Easier, Standard, Challenge
+// (levels), as in Classes (lib/groups.ts). In a script, versions of one task are written one after
+// another, each as its own @task with version: "…". A new set starts when a label comes round again.
+export const SUITE_SCRIPT_ROLE_VERSIONS = ['A', 'B', 'C', 'D'] as const;
+export const SUITE_SCRIPT_LEVEL_VERSIONS = ['Easier', 'Standard', 'Challenge'] as const;
+export type SuiteScriptVersion = typeof SUITE_SCRIPT_ROLE_VERSIONS[number] | typeof SUITE_SCRIPT_LEVEL_VERSIONS[number];
+export function readSuiteScriptVersion(value: unknown): SuiteScriptVersion {
+  if (typeof value !== 'string') throw new Error('version must be quoted, for example version: "A".');
+  const plain = value.trim().replace(/^(learner|version)\s+/i, '');
+  const role = SUITE_SCRIPT_ROLE_VERSIONS.find(label => label === plain.toUpperCase() && plain.length === 1);
+  if (role) return role;
+  const level = SUITE_SCRIPT_LEVEL_VERSIONS.find(label => label.toLowerCase() === plain.toLowerCase());
+  if (level) return level;
+  throw new Error(`Unknown version "${value}". Use A, B, C, D or Easier, Standard, Challenge.`);
+}
+const isLevel = (label: SuiteScriptVersion) => (SUITE_SCRIPT_LEVEL_VERSIONS as readonly string[]).includes(label);
+/** The task indexes of each version set, in order. Tasks without a version are left out. */
+export function suiteScriptVersionSets(tasks: Pick<SuiteScriptTaskDraft, 'version'>[]): number[][] {
+  const sets: number[][] = [];
+  let current: number[] = [];
+  tasks.forEach((task, index) => {
+    const label = task.version;
+    if (!label) { if (current.length) sets.push(current); current = []; return; }
+    const first = current.length ? tasks[current[0]].version! : null;
+    if (current.length && (current.some(i => tasks[i].version === label) || isLevel(first!) !== isLevel(label))) { sets.push(current); current = []; }
+    current.push(index);
+  });
+  if (current.length) sets.push(current);
+  return sets;
+}
+function checkVersionSets(tasks: SuiteScriptTaskDraft[]): void {
+  for (const set of suiteScriptVersionSets(tasks)) {
+    const names = set.map(index => `task ${index + 1}`).join(', ');
+    // One labelled task on its own is a copied version (Copy as SuiteScript names the version it came
+    // from). It replaces that version, or is added as a plain task.
+    if (set.length < 2) continue;
+    if (set.length > 4) throw new Error(`A task can have at most four versions (${names}).`);
+    if (set.some(index => tasks[index].kind !== 'task')) throw new Error(`Only learner tasks can have versions (${names}).`);
+  }
+}
 
 function asString(value: unknown, field: string, required = false): string {
   if (value === undefined && !required) return '';
@@ -79,6 +122,7 @@ function parseSection(lines: string[], start: number, labels: SuiteScriptTypes):
 }
 
 export function parseSuiteScriptBundle(source: string, labels: SuiteScriptTypes = {}): BundleResult {
+  source = unfenceSuiteScript(source);
   if (!isSuiteScript(source)) return { bundle: null, errors: ['Missing SuiteScript v1 header.'] };
   if (source.length > SUITE_SCRIPT_MAX_CHARS) return { bundle: null, errors: [`SuiteScript is too long (maximum ${SUITE_SCRIPT_MAX_CHARS} characters).`] };
   const lines = source.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').split('\n');
@@ -108,6 +152,7 @@ export function parseSuiteScriptBundle(source: string, labels: SuiteScriptTypes 
         if (!activity || marker.positional.length || Object.keys(marker.named).length) throw new Error(`Line ${at + 1}: Unexpected @endactivity().`);
         if (!tasks.length) throw new Error(`Line ${at + 1}: An activity needs at least one task.`);
         if (lines.slice(at + 1).some(rest => rest.trim())) throw new Error(`Line ${at + 2}: Content after @endactivity() is not allowed.`);
+        checkVersionSets(tasks);
         return { bundle: { kind: 'activity', activity: { ...activity, tasks } }, errors: [] };
       }
       if (marker?.name !== 'task') throw new Error(`Line ${at + 1}: Expected @task(...).`);
@@ -141,6 +186,11 @@ export function parseSuiteScriptBundle(source: string, labels: SuiteScriptTypes 
       if (anchor !== undefined && (typeof anchor !== 'string' || !/^[a-zA-Z0-9_-]{1,80}$/.test(anchor))) throw new Error(`Line ${at + 1}: Invalid activity anchor.`);
       const identity = marker.named.identity;
       if (identity !== undefined && (typeof identity !== 'object' || identity === null || Array.isArray(identity) || !['id', 'name', 'colour', 'icon'].every(key => typeof (identity as Record<string, unknown>)[key] === 'string') || Object.keys(identity).some(key => !['id', 'name', 'colour', 'icon'].includes(key)))) throw new Error(`Line ${at + 1}: Invalid activity identity.`);
+      let version: SuiteScriptVersion | undefined;
+      if (marker.named.version !== undefined) {
+        try { version = readSuiteScriptVersion(marker.named.version); }
+        catch (error) { throw new Error(`Line ${at + 1}: ${error instanceof Error ? error.message : String(error)}`); }
+      }
       const audience = marker.named.audience;
       if (audience !== undefined) {
         if (!audience || typeof audience !== 'object' || Array.isArray(audience)) throw new Error(`Line ${at + 1}: Invalid audience setting.`);
@@ -174,7 +224,7 @@ export function parseSuiteScriptBundle(source: string, labels: SuiteScriptTypes 
       }
       if (!ended) throw new Error(`Line ${at + 1}: Missing @endtask().`);
       const parsed = Object.fromEntries([...SECTION].map(name => [name, parseSection(parts[name]?.lines ?? [], parts[name]?.start ?? at + 1, labels)])) as Record<string, JSONContent[]>;
-      tasks.push({ title, kind, ...(layout === undefined ? {} : { layout: layout as SuiteScriptTaskDraft['layout'] }), ...(afterCheck === undefined ? {} : { afterCheck: afterCheck as SuiteScriptTaskDraft['afterCheck'] }), ...(showScore === undefined ? {} : { showScore }), ...(hidden === undefined ? {} : { hidden }), ...(locked === undefined ? {} : { locked }), ...(colScroll === undefined ? {} : { colScroll: colScroll as SuiteScriptTaskDraft['colScroll'] }), ...(paper === undefined ? {} : { paper: paper as SuiteScriptTaskDraft['paper'] }), ...(anchor === undefined ? {} : { anchor: anchor as string }), ...(identity === undefined ? {} : { identity: identity as ActivityIdentity }), ...(audience === undefined ? {} : { audience: audience as Audience }), instructions: parsed.instructions, content: parsed.content, teacherNotes: parsed.teacherNotes, paperInstructions: parsed.paperInstructions });
+      tasks.push({ title, kind, ...(layout === undefined ? {} : { layout: layout as SuiteScriptTaskDraft['layout'] }), ...(afterCheck === undefined ? {} : { afterCheck: afterCheck as SuiteScriptTaskDraft['afterCheck'] }), ...(showScore === undefined ? {} : { showScore }), ...(hidden === undefined ? {} : { hidden }), ...(locked === undefined ? {} : { locked }), ...(colScroll === undefined ? {} : { colScroll: colScroll as SuiteScriptTaskDraft['colScroll'] }), ...(paper === undefined ? {} : { paper: paper as SuiteScriptTaskDraft['paper'] }), ...(anchor === undefined ? {} : { anchor: anchor as string }), ...(identity === undefined ? {} : { identity: identity as ActivityIdentity }), ...(audience === undefined ? {} : { audience: audience as Audience }), ...(version === undefined ? {} : { version }), instructions: parsed.instructions, content: parsed.content, teacherNotes: parsed.teacherNotes, paperInstructions: parsed.paperInstructions });
       if (!activity && lines.slice(at).every(rest => !rest.trim())) return { bundle: { kind: 'task', task: tasks[0] }, errors: [] };
       if (!activity) throw new Error(`Line ${at + 1}: A single-task draft cannot include another task.`);
     }
@@ -186,7 +236,7 @@ export function parseSuiteScriptBundle(source: string, labels: SuiteScriptTypes 
 
 const body = (nodes: JSONContent[], labels: SuiteScriptTypes) => toSuiteScript(nodes, labels).split('\n').slice(1).join('\n');
 function taskSource(task: SuiteScriptTaskDraft, labels: SuiteScriptTypes): string {
-  const fields = [`title: ${JSON.stringify(task.title)}`, `kind: ${JSON.stringify(task.kind)}`, ...(['audience', 'layout', 'afterCheck', 'showScore', 'hidden', 'locked', 'colScroll', 'paper', 'anchor', 'identity'] as const).filter(key => task[key] !== undefined).map(key => `${key}: ${JSON.stringify(task[key])}`)];
+  const fields = [`title: ${JSON.stringify(task.title)}`, `kind: ${JSON.stringify(task.kind)}`, ...(task.version ? [`version: ${JSON.stringify(task.version)}`] : []), ...(['audience', 'layout', 'afterCheck', 'showScore', 'hidden', 'locked', 'colScroll', 'paper', 'anchor', 'identity'] as const).filter(key => task[key] !== undefined).map(key => `${key}: ${JSON.stringify(task[key])}`)];
   const lines = ['@task(', ...fields.map((field, index) => `  ${field}${index < fields.length - 1 ? ',' : ''}`), ')'];
   for (const [name, nodes] of [['instructions', task.instructions], ['content', task.content], ['teacherNotes', task.teacherNotes], ['paperInstructions', task.paperInstructions]] as const) {
     if (!nodes.length && name !== 'content') continue;

@@ -4,7 +4,7 @@ import { db } from './firebase';
 import { bodyRef } from './privateBodyRef';
 import { mergeKey, type AnswerKey } from './questions';
 import { suiteScriptCopyNodes } from './suiteScriptCopy';
-import type { SuiteScriptActivityDraft, SuiteScriptTaskDraft } from './suiteScriptBundle';
+import { readSuiteScriptVersion, type SuiteScriptActivityDraft, type SuiteScriptTaskDraft } from './suiteScriptBundle';
 import { loadKey, loadNoteDoc, taskRef, type Task } from './tasks';
 
 const para = (text: string): JSONContent[] => text ? [{ type: 'paragraph', content: [{ type: 'text', text }] }] : [];
@@ -16,6 +16,7 @@ export function classTaskToSuiteScriptDraft(task: Task, key: AnswerKey, noteDoc:
   if (!task.content) throw new Error('The selected task has no readable content.');
   return {
     title: task.title, kind: task.kind ?? 'task',
+    ...(() => { try { return task.variant && (task.family || task.variants?.length) ? { version: readSuiteScriptVersion(task.variant) } : {}; } catch { return {}; } })(),
     ...(task.layout === undefined ? {} : { layout: task.layout }),
     ...(task.afterCheck === undefined ? {} : { afterCheck: task.afterCheck }),
     ...(task.showScore === undefined ? {} : { showScore: task.showScore }),
