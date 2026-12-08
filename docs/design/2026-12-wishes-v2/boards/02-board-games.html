@@ -3,10 +3,10 @@
 <link rel="stylesheet" href="../assets/base.css"><link rel="stylesheet" href="../assets/sheet.css"><link rel="stylesheet" href="../assets/games.css">
 <script src="../assets/icons.js"></script><script src="../assets/games.js"></script>
 <style>
-.trio { display: grid; grid-template-columns: repeat(2, auto); gap: 34px; justify-content: center; align-items: start; }
-.col { display: flex; flex-direction: column; align-items: center; }
+.trio { display: grid; grid-template-columns: repeat(2, auto); gap: 32px; justify-content: center; align-items: start; }
+.col { display: flex; flex-direction: column; align-items: center; zoom: .85; }
 .bshot img { width: 100%; border-radius: 8px; display: block; box-shadow: 0 10px 30px -14px rgba(0,0,0,.4); }
-.design-h { display: flex; align-items: baseline; gap: 14px; }
+.design-h { display: flex; align-items: baseline; gap: 16px; }
 .design-h .num { font: 600 54px/1 var(--serif); color: var(--accent); }
 </style></head><body>
 <div class="board">
@@ -55,14 +55,14 @@ function online(kind, acc, title) {
     <div class="app-top"><span data-eltmark="28" data-c="${acc}"></span><span class="crumb">Classes / B1 Evening / <b>Weekend talk</b></span><span style="flex:1"></span><span class="chip" style="background:#fdeceb;color:#9a3a2e">● Live</span></div>
     <div class="app-body"><div class="app-board"><div class="gwrap"><div class="a4" style="--acc:${acc};width:auto;height:auto;box-shadow:none;background:transparent;overflow:visible">${b}</div></div></div>
     <div class="rail">
-      <div class="turn"><div class="who">${face(PEOPLE4[2], 9.5)} Aiko’s turn · square ${kind==='circular'?8:9}</div><div class="label" style="margin-top:14px;color:color-mix(in srgb, ${acc} 72%, black)">Tell us about…</div><div class="q">${q}</div><div class="sub">Talk for 30 seconds. Then the others ask one more question.</div><div class="timer" style="margin-top:12px"><i style="background:${acc}"></i></div>
+      <div class="turn"><div class="who">${face(PEOPLE4[2], 9.5)} Aiko’s turn · square ${kind==='circular'?8:9}</div><div class="label" style="margin-top:16px;color:color-mix(in srgb, ${acc} 72%, black)">Tell us about…</div><div class="q">${q}</div><div class="sub">Talk for 30 seconds. Then the others ask one more question.</div><div class="timer" style="margin-top:12px"><i style="background:${acc}"></i></div>
       <div class="dieb"><span class="btn" style="background:${acc};border-color:${acc};color:#fff">Done · next player</span></div></div>
-      <div><div class="label" style="margin-bottom:6px">Players</div><div class="players">
+      <div><div class="label" style="margin-bottom:8px">Players</div><div class="players">
         <div>${face(PEOPLE4[2], 8.5)}<span><b>Aiko</b> · speaking</span><span class="pos">${kind==='circular'?8:9}</span></div>
         <div>${face(PEOPLE4[0], 8.5)}<span>Mia</span><span class="pos">${kind==='circular'?4:kind==='snakes'?12:7}</span></div>
         <div>${face(PEOPLE4[1], 8.5)}<span>Leo</span><span class="pos">${kind==='circular'?7:kind==='snakes'?6:7}</span></div>
         <div>${face(PEOPLE4[3], 8.5)}<span>Sam · next</span><span class="pos">${kind==='circular'?7:kind==='snakes'?6:13}</span></div></div></div>
-      <div style="margin-top:auto;display:flex;gap:10px;align-items:center"><span class="btn" style="flex:1"><i data-i="dice"></i>Roll for Sam</span></div>
+      <div style="margin-top:auto;display:flex;gap:12px;align-items:center"><span class="btn" style="flex:1"><i data-i="dice"></i>Roll for Sam</span></div>
     </div></div></div>`;
 }
 function section(id, n, name, lede, acc, notes) {
@@ -73,7 +73,7 @@ function section(id, n, name, lede, acc, notes) {
     <div class="sec-head"><span class="sec-num">Design ${n}</span><h2 class="sec-title">${name}</h2><span class="sec-note">${lede}</span></div>
     <div style="display:flex;justify-content:center">${online(id, acc, name)}</div>
     <p class="cap">Online · learner and teacher view, 1440 × 1000</p>
-    <div style="display:flex;gap:40px;justify-content:center;margin-top:34px">
+    <div style="display:flex;gap:48px;justify-content:center;margin-top:32px">
       <div class="col"><div data-shot="board-${id}-colour">${page(make(false) + rules, { acc, instr })}</div><p class="cap">A4 colour</p></div>
       <div class="col"><div data-shot="board-${id}-bw">${page(make(true) + rules, { acc, mono: true, instr })}</div><p class="cap">A4 black and white</p></div>
     </div>

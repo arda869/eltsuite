@@ -41,20 +41,20 @@
 .a4.mono .sq-sp { background: #fff; border: .45mm solid #262420; color: #262420; background-image: repeating-linear-gradient(135deg, transparent 0 1.4mm, rgba(0,0,0,.07) 1.4mm 1.8mm); }
 /* online */
 .app { width: 1440px; height: 1000px; background: #f4f4f3; border-radius: 16px; overflow: hidden; display: grid; grid-template-rows: 60px 1fr; font-family: var(--sans); box-shadow: 0 30px 60px -25px rgba(30,24,18,.5); }
-.app-top { background: #fff; border-bottom: 1px solid var(--hair); display: flex; align-items: center; gap: 14px; padding: 0 20px; }
+.app-top { background: #fff; border-bottom: 1px solid var(--hair); display: flex; align-items: center; gap: 16px; padding: 0 24px; }
 .app-top .crumb { font-size: 14px; color: var(--muted); }
 .app-top .crumb b { color: var(--ink); }
 .app-body { display: grid; grid-template-columns: 1fr 340px; min-height: 0; }
-.app-board { display: grid; place-items: center; padding: 20px; position: relative; }
-.app-board .gwrap { background: #fff; border-radius: 22px; padding: 22px; box-shadow: 0 1px 0 rgba(0,0,0,.04), 0 14px 34px -22px rgba(40,30,20,.4); }
-.rail { background: #fff; border-left: 1px solid var(--hair); padding: 20px; display: flex; flex-direction: column; gap: 16px; }
+.app-board { display: grid; place-items: center; padding: 24px; position: relative; }
+.app-board .gwrap { background: #fff; border-radius: 22px; padding: 24px; box-shadow: 0 1px 0 rgba(0,0,0,.04), 0 14px 34px -22px rgba(40,30,20,.4); }
+.rail { background: #fff; border-left: 1px solid var(--hair); padding: 24px; display: flex; flex-direction: column; gap: 16px; }
 .turn { border-radius: 16px; padding: 16px; background: color-mix(in srgb, var(--acc) 12%, white); }
-.turn .who { display: flex; align-items: center; gap: 10px; font: 700 15px var(--sans); }
-.turn .q { font: 400 23px/1.25 var(--serif); margin: 14px 0 6px; }
+.turn .who { display: flex; align-items: center; gap: 12px; font: 700 15px var(--sans); }
+.turn .q { font: 400 23px/1.25 var(--serif); margin: 16px 0 8px; }
 .turn .sub { font-size: 13px; color: var(--muted); }
-.dieb { display: flex; gap: 10px; margin-top: 14px; }
+.dieb { display: flex; gap: 12px; margin-top: 16px; }
 .dieb .btn { flex: 1; height: 44px; font-size: 15px; }
-.players div { display: grid; grid-template-columns: 34px 1fr auto; align-items: center; gap: 10px; padding: 8px 4px; border-bottom: 1px solid var(--hair); font-size: 14px; }
+.players div { display: grid; grid-template-columns: 34px 1fr auto; align-items: center; gap: 12px; padding: 8px 4px; border-bottom: 1px solid var(--hair); font-size: 14px; }
 .players .pos { font: 800 12px var(--sans); color: var(--muted); }
 .timer { height: 6px; border-radius: 3px; background: var(--track); overflow: hidden; }
 .timer i { display: block; height: 100%; width: 62%; background: var(--acc); }

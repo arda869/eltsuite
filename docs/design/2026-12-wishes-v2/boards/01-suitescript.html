@@ -7,44 +7,44 @@
 .shot-before img { width: 100%; border-radius: 10px; display: block; }
 .pin { position: absolute; display: flex; align-items: center; gap: 8px; font: 700 13px var(--sans); color: #fff; }
 .pin b { width: 26px; height: 26px; border-radius: 50%; background: #c2412d; display: grid; place-items: center; font-size: 13px; box-shadow: 0 0 0 4px rgba(194,65,45,.25); }
-.pin span { background: rgba(20,20,20,.82); padding: 5px 9px; border-radius: 7px; }
+.pin span { background: rgba(20,20,20,.82); padding: 4px 8px; border-radius: 7px; }
 .desk-shot { position: relative; height: 900px; border-radius: 16px; overflow: hidden; background: #f4f3f0; }
-.desk-shot .ghost { position: absolute; inset: 0; padding: 18px; filter: saturate(.7); }
-.ghost-top { height: 46px; display: flex; align-items: center; gap: 12px; padding: 0 10px; border-bottom: 1px solid var(--hair); }
-.ghost-l { display: grid; grid-template-columns: 230px 1fr 270px; gap: 18px; padding-top: 16px; }
+.desk-shot .ghost { position: absolute; inset: 0; padding: 16px; filter: saturate(.7); }
+.ghost-top { height: 48px; display: flex; align-items: center; gap: 12px; padding: 0 12px; border-bottom: 1px solid var(--hair); }
+.ghost-l { display: grid; grid-template-columns: 230px 1fr 270px; gap: 16px; padding-top: 16px; }
 .gbar { height: 12px; border-radius: 6px; background: #e3e0da; margin-bottom: 12px; }
 .ssw.dock { position: absolute; inset: 22px 22px 22px 22px; }
 .scrim { position: absolute; inset: 0; background: rgba(28,26,22,.42); }
 .paperprev { padding: 16px; overflow: hidden; }
-.pp-page { background: #fff; border-radius: 4px; box-shadow: 0 6px 18px -6px rgba(0,0,0,.25); padding: 0 0 18px; font-family: var(--serif); }
+.pp-page { background: #fff; border-radius: 4px; box-shadow: 0 6px 18px -6px rgba(0,0,0,.25); padding: 0 0 16px; font-family: var(--serif); }
 .pp-band { height: 62px; background: #ecebe7; display: grid; grid-template-columns: 1fr 38%; }
 .pp-band .l { padding: 0 0 0 16px; display: flex; flex-direction: column; justify-content: space-between; }
-.pp-band .nb { width: 80%; height: 20px; background: #fff; font: 700 7px var(--sans); letter-spacing: .1em; padding: 4px 6px; color: #555; }
+.pp-band .nb { width: 80%; height: 20px; background: #fff; font: 700 7px var(--sans); letter-spacing: .1em; padding: 4px 8px; color: #555; }
 .pp-band .tt { font: 800 15px var(--sans); color: #262420; padding-bottom: 8px; }
 .pp-band .r { background: linear-gradient(90deg, #ecebe7, #f3d7c4 40%, #e9a983); position: relative; }
-.pp-ex { padding: 14px 16px 0; font-size: 12px; color: #262420; }
+.pp-ex { padding: 16px 16px 0; font-size: 12px; color: #262420; }
 .pp-ex .h { display: flex; gap: 8px; font: 700 12px var(--sans); }
 .pp-ex .h b { color: #d98f63; }
-.fsw { margin: 10px 0 0 18px; border-top: 1px solid #d6d3cd; }
-.fsw div { display: grid; grid-template-columns: 1fr 70px; border-bottom: 1px solid #d6d3cd; padding: 5px 0; font-size: 11.5px; }
+.fsw { margin: 12px 0 0 16px; border-top: 1px solid #d6d3cd; }
+.fsw div { display: grid; grid-template-columns: 1fr 70px; border-bottom: 1px solid #d6d3cd; padding: 4px 0; font-size: 11.5px; }
 .fsw div span:last-child { border-left: 1px solid #d6d3cd; }
 .fsw .hh { font: 800 8px var(--sans); letter-spacing: .1em; text-transform: uppercase; color: #66615b; }
-.live-flag { display: inline-flex; align-items: center; gap: 6px; font: 700 11px var(--sans); color: var(--ss-muted); }
+.live-flag { display: inline-flex; align-items: center; gap: 8px; font: 700 11px var(--sans); color: var(--ss-muted); }
 /* error window */
 .errwin { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); width: 560px; background: #1f2531; border: 1px solid #3b4558; border-radius: 14px; box-shadow: 0 40px 80px -20px rgba(0,0,0,.8); color: var(--ss-text); overflow: hidden; z-index: 6; }
-.errwin .eh { display: flex; gap: 14px; padding: 20px 20px 6px 22px; align-items: flex-start; }
+.errwin .eh { display: flex; gap: 16px; padding: 24px 24px 8px 24px; align-items: flex-start; }
 .errwin .eh .ic { width: 38px; height: 38px; border-radius: 10px; background: rgba(240,123,123,.14); color: var(--ss-red); display: grid; place-items: center; flex: none; }
 .errwin .eh .ic svg { width: 21px; height: 21px; }
 .errwin h3 { margin: 2px 0 4px; font: 700 17px var(--sans); color: #fff; }
 .errwin p { margin: 0; font-size: 13.5px; color: #aab2c2; }
-.errwin .list { margin: 14px 22px 0 74px; border: 1px solid #333c4e; border-radius: 10px; overflow: hidden; }
-.errwin .it { display: grid; grid-template-columns: 64px 1fr; gap: 10px; padding: 10px 12px; border-bottom: 1px solid #333c4e; font-size: 13px; }
+.errwin .list { margin: 16px 24px 0 74px; border: 1px solid #333c4e; border-radius: 10px; overflow: hidden; }
+.errwin .it { display: grid; grid-template-columns: 64px 1fr; gap: 12px; padding: 12px 12px; border-bottom: 1px solid #333c4e; font-size: 13px; }
 .errwin .it:last-child { border: 0; }
 .errwin .it .lnk { font: 700 12px var(--mono); color: var(--ss-gold); }
 .errwin .it small { display: block; color: var(--ss-muted); font-size: 12px; margin-top: 2px; }
-.errwin .safe { margin: 14px 22px 0 74px; display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--ss-green); }
+.errwin .safe { margin: 16px 24px 0 74px; display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--ss-green); }
 .errwin .safe svg { width: 15px; height: 15px; }
-.errwin .ef { display: flex; gap: 8px; padding: 18px 20px 18px 74px; align-items: center; }
+.errwin .ef { display: flex; gap: 8px; padding: 16px 24px 16px 74px; align-items: center; }
 .sbtn { height: 34px; padding: 0 14px; border-radius: 9px; display: inline-flex; align-items: center; gap: 8px; font: 700 13px var(--sans); color: var(--ss-text); background: #2a3242; border: 1px solid #3a4457; white-space: nowrap; }
 .sbtn svg { width: 16px; height: 16px; }
 .sbtn.ai { background: linear-gradient(135deg, #ffb27a, #e0559a); color: #1a1014; border: 0; }
@@ -53,59 +53,59 @@
 .diffbar { position: absolute; left: 0; right: 0; bottom: 0; background: #1f2531; border-top: 1px solid #3b4558; display: flex; align-items: center; gap: 12px; padding: 12px 16px; z-index: 5; }
 .diffbar .msg { flex: 1; font-size: 13px; color: #c3cad8; }
 .diffbar .msg b { color: #fff; }
-.aihead { display: flex; align-items: center; gap: 8px; padding: 8px 14px; background: linear-gradient(90deg, rgba(255,178,122,.14), rgba(224,85,154,.1)); border-bottom: 1px solid #3b4558; font: 700 12.5px var(--sans); color: #ffd7bd; }
+.aihead { display: flex; align-items: center; gap: 8px; padding: 8px 16px; background: linear-gradient(90deg, rgba(255,178,122,.14), rgba(224,85,154,.1)); border-bottom: 1px solid #3b4558; font: 700 12.5px var(--sans); color: #ffd7bd; }
 .aihead svg { width: 16px; height: 16px; }
 /* pop out mini player */
 .desktop { position: relative; height: 760px; border-radius: 16px; overflow: hidden; background: radial-gradient(ellipse at 20% 10%, #8fa3b8, #55657a 60%, #3d4757); }
 .browser { position: absolute; background: #fff; border-radius: 10px; overflow: hidden; box-shadow: 0 30px 60px -20px rgba(0,0,0,.5); }
-.browser .bt { height: 34px; background: #e8e6e2; display: flex; align-items: center; gap: 7px; padding: 0 12px; }
+.browser .bt { height: 34px; background: #e8e6e2; display: flex; align-items: center; gap: 8px; padding: 0 12px; }
 .browser .bt i { width: 11px; height: 11px; border-radius: 50%; background: #d3cfc9; display: block; }
-.browser .bt .url { margin-left: 14px; flex: 1; height: 22px; border-radius: 6px; background: #fff; font-size: 11px; color: #8a857e; display: flex; align-items: center; padding: 0 10px; }
+.browser .bt .url { margin-left: 16px; flex: 1; height: 22px; border-radius: 6px; background: #fff; font-size: 11px; color: #8a857e; display: flex; align-items: center; padding: 0 10px; }
 .mp { position: absolute; border-radius: 12px; overflow: hidden; box-shadow: 0 30px 60px -15px rgba(0,0,0,.65), 0 0 0 1px rgba(255,255,255,.08); }
-.mp-hover { position: absolute; top: 0; left: 0; right: 0; height: 40px; display: flex; align-items: center; justify-content: flex-end; gap: 4px; padding: 0 6px; background: linear-gradient(180deg, rgba(0,0,0,.55), rgba(0,0,0,0)); z-index: 3; }
+.mp-hover { position: absolute; top: 0; left: 0; right: 0; height: 40px; display: flex; align-items: center; justify-content: flex-end; gap: 4px; padding: 0 8px; background: linear-gradient(180deg, rgba(0,0,0,.55), rgba(0,0,0,0)); z-index: 3; }
 .mp-hover .ssw-ib { background: rgba(30,35,45,.75); color: #fff; backdrop-filter: blur(6px); }
-.mp-hover .lab { margin-right: auto; padding-left: 6px; font: 700 11px var(--sans); color: rgba(255,255,255,.85); display: flex; align-items: center; gap: 6px; }
-.sizes { position: absolute; left: 24px; bottom: 22px; display: flex; gap: 10px; }
-.sizes span { font: 800 11px var(--sans); letter-spacing: .1em; text-transform: uppercase; color: #fff; background: rgba(0,0,0,.35); padding: 6px 10px; border-radius: 6px; }
+.mp-hover .lab { margin-right: auto; padding-left: 8px; font: 700 11px var(--sans); color: rgba(255,255,255,.85); display: flex; align-items: center; gap: 8px; }
+.sizes { position: absolute; left: 24px; bottom: 22px; display: flex; gap: 12px; }
+.sizes span { font: 800 11px var(--sans); letter-spacing: .1em; text-transform: uppercase; color: #fff; background: rgba(0,0,0,.35); padding: 8px 12px; border-radius: 6px; }
 .held { position: absolute; inset: 34px 0 0 0; display: grid; place-items: center; background: #f6f4f0; }
 .held .card { text-align: center; }
 .held .card h4 { font: 600 20px var(--serif); margin: 12px 0 4px; }
-.held .card p { margin: 0 0 14px; color: var(--muted); font-size: 14px; }
+.held .card p { margin: 0 0 16px; color: var(--muted); font-size: 14px; }
 /* live mini */
 .lv { background: #fff; color: var(--ink); height: 100%; display: flex; flex-direction: column; font-family: var(--sans); }
-.lv-h { display: flex; align-items: center; gap: 8px; padding: 12px 14px 10px; }
+.lv-h { display: flex; align-items: center; gap: 8px; padding: 12px 16px 12px; }
 .lv-h .dot { width: 8px; height: 8px; border-radius: 50%; background: #c2412d; box-shadow: 0 0 0 4px rgba(194,65,45,.15); }
 .lv-h b { font-size: 13px; }
 .lv-h span { font-size: 12px; color: var(--muted); }
-.counts { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; padding: 0 14px 12px; }
-.counts div { border-radius: 10px; padding: 8px 10px; background: var(--surface); }
+.counts { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; padding: 0 16px 12px; }
+.counts div { border-radius: 10px; padding: 8px 12px; background: var(--surface); }
 .counts b { display: block; font: 600 22px/1 var(--serif); }
 .counts span { font-size: 11.5px; color: var(--muted); font-weight: 700; }
 .counts .g { background: #e7efe8; } .counts .g b { color: var(--right); }
 .counts .a { background: #f8ebe2; } .counts .a b { color: var(--accent-text); }
-.ans { padding: 0 14px; display: flex; flex-direction: column; gap: 6px; overflow: hidden; }
-.ans div { display: grid; grid-template-columns: 26px 1fr auto; gap: 8px; align-items: center; padding: 7px 8px; border-radius: 10px; border: 1px solid var(--hair); font-size: 13px; }
+.ans { padding: 0 14px; display: flex; flex-direction: column; gap: 8px; overflow: hidden; }
+.ans div { display: grid; grid-template-columns: 26px 1fr auto; gap: 8px; align-items: center; padding: 8px 8px; border-radius: 10px; border: 1px solid var(--hair); font-size: 13px; }
 .ans div em { font-style: normal; font-family: var(--serif); font-size: 13.5px; }
 .ans .chip { height: 22px; font-size: 11px; }
-.hands { display: flex; align-items: center; gap: 8px; margin: 0 14px 10px; padding: 8px 10px; border-radius: 10px; background: #fff6e8; border: 1px solid #f0d9b0; font: 700 12.5px var(--sans); color: #7a5418; }
+.hands { display: flex; align-items: center; gap: 8px; margin: 0 16px 12px; padding: 8px 12px; border-radius: 10px; background: #fff6e8; border: 1px solid #f0d9b0; font: 700 12.5px var(--sans); color: #7a5418; }
 .hands svg { width: 16px; height: 16px; }
-.icongrid { display: grid; grid-template-columns: repeat(10, 1fr); gap: 10px; }
-.icongrid div { background: var(--ss-bg); border-radius: 12px; padding: 14px 6px 10px; text-align: center; color: var(--ss-text); }
+.icongrid { display: grid; grid-template-columns: repeat(10, 1fr); gap: 12px; }
+.icongrid div { background: var(--ss-bg); border-radius: 12px; padding: 16px 8px 12px; text-align: center; color: var(--ss-text); }
 .icongrid svg { width: 24px; height: 24px; display: block; margin: 0 auto 8px; }
 .icongrid span { font: 700 11.5px var(--sans); display: block; }
 .icongrid small { font: 600 10.5px var(--mono); color: var(--ss-muted); }
 .kmap { width: 100%; border-collapse: collapse; font-size: 13.5px; }
-.kmap td { padding: 7px 10px; border-bottom: 1px solid var(--hair); }
+.kmap td { padding: 8px 12px; border-bottom: 1px solid var(--hair); }
 .kmap td:first-child { width: 46%; }
 .kmap td:last-child { text-align: right; }
 .palette { position: absolute; left: 50%; top: 56px; transform: translateX(-50%); width: 600px; }
-.palette .q { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid #343d4f; font: 14px var(--mono); }
+.palette .q { display: flex; align-items: center; gap: 8px; padding: 12px 12px; border-bottom: 1px solid #343d4f; font: 14px var(--mono); }
 .palette .grp { padding: 8px 12px 4px; font: 800 10px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--ss-muted); }
-.palette .r { display: flex; align-items: center; gap: 10px; padding: 7px 12px; font-size: 13.5px; }
+.palette .r { display: flex; align-items: center; gap: 12px; padding: 8px 12px; font-size: 13.5px; }
 .palette .r.on { background: #2c3a55; }
 .palette .r svg { width: 16px; height: 16px; color: var(--ss-muted); }
 .palette .r .kb { margin-left: auto; display: flex; gap: 4px; }
-.palette .r .kb span { font: 600 11px var(--mono); padding: 1px 6px; border-radius: 4px; background: #12161e; border: 1px solid #343d4f; color: #b9c0ce; }
+.palette .r .kb span { font: 600 11px var(--mono); padding: 1px 8px; border-radius: 4px; background: #12161e; border: 1px solid #343d4f; color: #b9c0ce; }
 </style></head><body>
 <div class="board">
   <div class="board-head"><div>
@@ -167,14 +167,14 @@
             <div class="tree">
               <div><i data-i="chevd"></i><span class="k">@task</span> Warm up</div>
               <div class="on"><i data-i="chevd"></i><span class="k">@task</span> Find someone who <span class="ab">A·B</span></div>
-              <div style="padding-left:34px"><span class="k">@question</span> prompts · 4</div>
-              <div style="padding-left:34px"><span class="k">@image</span> doc:k29fq</div>
-              <div style="padding-left:34px"><span class="k">@answers</span> <i data-i="lock"></i></div>
+              <div style="padding-left:32px"><span class="k">@question</span> prompts · 4</div>
+              <div style="padding-left:32px"><span class="k">@image</span> doc:k29fq</div>
+              <div style="padding-left:32px"><span class="k">@answers</span> <i data-i="lock"></i></div>
               <div><i data-i="chevr"></i><span class="k">@task</span> Past simple</div>
               <div><i data-i="chevr"></i><span class="k">@task</span> Report back <span class="tw">1</span></div>
             </div>
-            <h5 style="margin-top:18px">Learner versions</h5>
-            <div class="tree"><div><span class="ver" style="font:800 10px var(--sans);padding:2px 6px;border-radius:5px;background:#2b3346;color:#c9d2e6">A</span> Learner A · editing</div><div><span style="font:800 10px var(--sans);padding:2px 6px;border-radius:5px;background:#3a2d4a;color:#d9c8f5">B</span> Learner B</div><div style="color:var(--ss-muted)"><i data-i="lock"></i> Notes and key: teachers only</div></div>
+            <h5 style="margin-top:16px">Learner versions</h5>
+            <div class="tree"><div><span class="ver" style="font:800 10px var(--sans);padding:2px 8px;border-radius:5px;background:#2b3346;color:#c9d2e6">A</span> Learner A · editing</div><div><span style="font:800 10px var(--sans);padding:2px 8px;border-radius:5px;background:#3a2d4a;color:#d9c8f5">B</span> Learner B</div><div style="color:var(--ss-muted)"><i data-i="lock"></i> Notes and key: teachers only</div></div>
           </div>
           <div class="ssw-ed">
             <div class="ssw-bc"><span>lesson.suite</span><i data-i="chevr"></i><span class="k">@task</span> Find someone who <i data-i="chevr"></i><span class="k">@question</span> prompts</div>
@@ -213,10 +213,10 @@ Walk around the class. Ask questions and find someone who…
           <div class="ssw-pane">
             <div class="ssw-pane-h"><span class="label" style="color:var(--ss-muted)">Preview</span><div class="seg"><span class="on">Screen</span><span>Paper</span></div><div class="seg"><span class="on">A</span><span>B</span><span><i data-i="lock" data-s="11"></i> Key</span></div></div>
             <div class="paperprev">
-              <div style="background:#fff;border-radius:14px;padding:18px;box-shadow:0 1px 0 rgba(0,0,0,.05)">
+              <div style="background:#fff;border-radius:14px;padding:16px;box-shadow:0 1px 0 rgba(0,0,0,.05)">
                 <div class="label" style="color:var(--accent-text)">Task 2 · Find someone who</div>
-                <div class="serif" style="font-size:19px;margin:6px 0 4px;line-height:1.3">Walk around the class. Ask questions and find someone who…</div>
-                <div style="display:flex;flex-direction:column;gap:8px;margin-top:14px">
+                <div class="serif" style="font-size:19px;margin:8px 0 4px;line-height:1.3">Walk around the class. Ask questions and find someone who…</div>
+                <div style="display:flex;flex-direction:column;gap:8px;margin-top:16px">
                   <div class="field" style="justify-content:space-between"><span class="serif">went to the cinema</span><span class="chip">Add a name</span></div>
                   <div class="field" style="justify-content:space-between;border-color:#f0c674;box-shadow:0 0 0 3px rgba(240,198,116,.3)"><span class="serif">cooked something new</span><span class="chip">Add a name</span></div>
                   <div class="field" style="justify-content:space-between"><span class="serif">met an old friend</span><span class="chip">Add a name</span></div>
@@ -368,13 +368,13 @@ Walk around the class.
       <!-- compact -->
       <div class="mp" style="left:880px;top:40px;width:330px;height:92px">
         <div class="ssw" style="height:100%;grid-template-rows:1fr;border-radius:0;box-shadow:none">
-          <div style="display:flex;align-items:center;gap:12px;padding:0 14px"><span data-ssmark="40"></span><div style="flex:1;min-width:0"><div style="font:700 13.5px var(--sans);color:#fff">Find someone who</div><div style="font-size:12px;color:var(--ss-muted);display:flex;gap:10px"><span style="color:var(--ss-green)">● Saved</span><span>Ln 9 · Learner A</span></div></div><div class="ssw-ib"><i data-i="resize"></i></div></div>
+          <div style="display:flex;align-items:center;gap:12px;padding:0 14px"><span data-ssmark="40"></span><div style="flex:1;min-width:0"><div style="font:700 13.5px var(--sans);color:#fff">Find someone who</div><div style="font-size:12px;color:var(--ss-muted);display:flex;gap:12px"><span style="color:var(--ss-green)">● Saved</span><span>Ln 9 · Learner A</span></div></div><div class="ssw-ib"><i data-i="resize"></i></div></div>
         </div>
       </div>
       <!-- standard with hover -->
       <div class="mp" style="left:880px;top:160px;width:430px;height:560px">
         <div class="ssw" style="height:100%;grid-template-rows:1fr 26px;border-radius:0;box-shadow:none">
-          <div style="position:relative;padding-top:40px">
+          <div style="position:relative;padding-top:48px">
 <script type="text/ss" data-o='{"start":6,"cur":9}'>
 @question(type: "findSomeone", data: {
   "prompts": [
@@ -401,7 +401,7 @@ Walk around the class.
       <div class="mp" style="left:1336px;top:160px;width:150px;height:240px;opacity:.0"></div>
       <div class="sizes"><span>Tab keeps a “Bring it back” card</span><span>Compact · 330 × 92</span><span>Standard · 430 × 560 · controls on hover</span></div>
     </div>
-    <div class="grid2" style="margin-top:28px;grid-template-columns:1fr 1fr">
+    <div class="grid2" style="margin-top:32px;grid-template-columns:1fr 1fr">
       <div class="desktop" style="height:470px" data-shot="ss-popout-wide">
         <div class="mp" style="left:28px;top:28px;width:760px;height:410px">
           <div class="ssw" style="height:100%;border-radius:0;box-shadow:none;grid-template-rows:1fr 26px">
@@ -417,7 +417,7 @@ Walk around the class.
   "followUp": "When? Who with?",
 </script>
               </div>
-              <div style="background:#f6f4f0;padding:14px;color:var(--ink)"><div class="label" style="color:var(--accent-text)">Preview · Learner A</div><div class="serif" style="font-size:16px;margin:6px 0 10px">Walk around the class. Ask questions and find someone who…</div><div class="field" style="height:30px;font-size:13px;margin-bottom:6px">went to the cinema</div><div class="field" style="height:30px;font-size:13px;margin-bottom:6px;border-color:#f0c674">cooked something new</div><div class="field" style="height:30px;font-size:13px">met an old friend</div></div>
+              <div style="background:#f6f4f0;padding:16px;color:var(--ink)"><div class="label" style="color:var(--accent-text)">Preview · Learner A</div><div class="serif" style="font-size:16px;margin:8px 0 12px">Walk around the class. Ask questions and find someone who…</div><div class="field" style="height:30px;font-size:13px;margin-bottom:8px">went to the cinema</div><div class="field" style="height:30px;font-size:13px;margin-bottom:8px;border-color:#f0c674">cooked something new</div><div class="field" style="height:30px;font-size:13px">met an old friend</div></div>
             </div>
             <div class="ssw-status"><span class="s okc"><i data-i="checkc"></i>Saved</span></div>
           </div>
@@ -438,13 +438,13 @@ Walk around the class.
     <div class="sec-head"><span class="sec-num">F · Teach live</span><h2 class="sec-title">The live teaching right-hand pane, popped out the same way, in the ELT Suite theme</h2></div>
     <div class="desktop" style="height:640px;background:radial-gradient(ellipse at 70% 20%,#c9b9a6,#8c7b69 60%,#6b5c4d)" data-shot="live-popout">
       <div class="browser" style="left:28px;top:28px;width:860px;height:580px"><div class="bt"><i></i><i></i><i></i><span class="url">Shared screen · learners see this</span></div>
-        <div style="padding:30px 34px;background:#f6f4f0;height:100%"><div class="label" style="color:var(--accent-text)">Task 2 · Find someone who</div><div class="serif" style="font-size:30px;line-height:1.2;margin:8px 0 18px;max-width:640px">Walk around the class. Ask questions and find someone who…</div><div style="display:grid;gap:10px;max-width:560px"><div class="field serif" style="height:48px;font-size:18px">went to the cinema</div><div class="field serif" style="height:48px;font-size:18px">cooked something new</div><div class="field serif" style="height:48px;font-size:18px">met an old friend</div></div></div></div>
+        <div style="padding:32px 32px;background:#f6f4f0;height:100%"><div class="label" style="color:var(--accent-text)">Task 2 · Find someone who</div><div class="serif" style="font-size:30px;line-height:1.2;margin:8px 0 16px;max-width:640px">Walk around the class. Ask questions and find someone who…</div><div style="display:grid;gap:12px;max-width:560px"><div class="field serif" style="height:48px;font-size:18px">went to the cinema</div><div class="field serif" style="height:48px;font-size:18px">cooked something new</div><div class="field serif" style="height:48px;font-size:18px">met an old friend</div></div></div></div>
       <div class="mp" style="left:916px;top:28px;width:300px;height:86px"><div class="lv" style="flex-direction:row;align-items:center;gap:12px;padding:0 14px"><span class="lv-h" style="padding:0"><span class="dot"></span></span><div style="flex:1"><b style="font-size:13px">9 of 12 handed in</b><div style="font-size:12px;color:var(--muted)">Sam has a hand up</div></div><span class="chip acc"><i data-i="hand" data-s="13"></i>1</span></div></div>
       <div class="mp" style="left:916px;top:138px;width:360px;height:470px"><div class="lv">
         <div class="lv-h" style="padding-right:96px"><span class="dot"></span><b>Task 2 of 4</b><span>· Find someone who</span></div>
         <div class="hands"><i data-i="hand"></i>Sam has a hand up · Lower all</div>
         <div class="counts"><div class="g"><b>9</b><span>Handed in</span></div><div class="a"><b>2</b><span>Working</span></div><div><b>1</b><span>Not started</span></div></div>
-        <div class="label" style="padding:0 14px 8px">Answers as they come</div>
+        <div class="label" style="padding:0 16px 8px">Answers as they come</div>
         <div class="ans">
           <div><span class="avatar" style="background:#7a9e86">MI</span><em>went to the cinema · Leo</em><span class="chip ok">Name added</span></div>
           <div><span class="avatar" style="background:#8d7ab0">LE</span><em>cooked something new · Aiko</em><span class="chip ok">Name added</span></div>

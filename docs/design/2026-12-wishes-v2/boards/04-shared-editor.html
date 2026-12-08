@@ -3,22 +3,22 @@
 <link rel="stylesheet" href="../assets/base.css"><link rel="stylesheet" href="../assets/editor.css">
 <script src="../assets/icons.js"></script><script src="../assets/editor.js"></script>
 <style>
-.stack { display: flex; flex-direction: column; gap: 30px; align-items: center; }
-.ctxlab { font: 800 12px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); align-self: flex-start; margin: 0 0 -18px 0; }
+.stack { display: flex; flex-direction: column; gap: 32px; align-items: center; }
+.ctxlab { font: 800 12px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); align-self: flex-start; margin: 0 0 -16px 0; }
 .diff { width: 100%; border-collapse: collapse; font-size: 14px; }
-.diff th { text-align: left; font: 800 11px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); padding: 8px 10px; border-bottom: 2px solid var(--hair-strong); }
-.diff td { padding: 10px; border-bottom: 1px solid var(--hair); vertical-align: top; }
+.diff th { text-align: left; font: 800 11px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); padding: 8px 12px; border-bottom: 2px solid var(--hair-strong); }
+.diff td { padding: 12px; border-bottom: 1px solid var(--hair); vertical-align: top; }
 .diff td:first-child { font-weight: 700; }
 .diff .nw { color: #2f5aa8; font-weight: 700; }
 .before img { width: 100%; border-radius: 10px; display: block; box-shadow: 0 10px 30px -14px rgba(0,0,0,.4); }
 .before figcaption { font: 700 12px var(--sans); color: var(--muted); margin-top: 8px; }
-.grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; }
-.keep { columns: 3; column-gap: 34px; font-size: 14px; line-height: 1.5; margin: 0; padding-left: 18px; }
-.keep li { break-inside: avoid; margin-bottom: 6px; }
-.legend { display: flex; gap: 18px; align-items: center; font-size: 13px; color: var(--muted); margin-bottom: 18px; }
+.grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+.keep { columns: 3; column-gap: 32px; font-size: 14px; line-height: 1.5; margin: 0; padding-left: 16px; }
+.keep li { break-inside: avoid; margin-bottom: 8px; }
+.legend { display: flex; gap: 16px; align-items: center; font-size: 13px; color: var(--muted); margin-bottom: 16px; }
 .legend .sw { width: 34px; height: 18px; outline: 2px dashed #2f5aa8; outline-offset: -2px; border-radius: 5px; }
-.data { font: 12.5px/1.55 var(--mono); background: #f6f5f2; border-radius: 10px; padding: 14px 16px; white-space: pre; margin: 0; }
-.picwrap { position: relative; width: 420px; height: 280px; margin: 10px 0 0; }
+.data { font: 12.5px/1.55 var(--mono); background: #f6f5f2; border-radius: 10px; padding: 16px 16px; white-space: pre; margin: 0; }
+.picwrap { position: relative; width: 420px; height: 280px; margin: 12px 0 0; }
 </style></head><body>
 <div class="board">
   <div class="board-head"><div>
@@ -76,7 +76,7 @@
   <section class="sec">
     <div class="sec-head"><span class="sec-num">D · Three places</span><h2 class="sec-title">Same lesson, same viewport, three places</h2><span class="sec-note">“Talk about last weekend”, task “Find someone who”</span></div>
     <div class="stack" id="ctx"></div>
-    <table class="diff" style="margin-top:30px">
+    <table class="diff" style="margin-top:32px">
       <tr><th>Part</th><th>Classes</th><th>Standalone lesson</th><th>Resource Hub</th></tr>
       <tr><td>Product</td><td>Classes, ELT Suite mark</td><td>My Files, blue folder mark</td><td>Resource Hub, olive mark</td></tr>
       <tr><td>Breadcrumbs</td><td>Classes / class / lesson</td><td>My Files / lesson</td><td>Resource Hub / Editor, then a second bar with ← and the kicker</td></tr>
@@ -101,8 +101,8 @@
 
   <section class="sec">
     <div class="sec-head"><span class="sec-num">F · Paper split (row 23)</span><h2 class="sec-title">The Resource Hub gets the Classes split</h2></div>
-    <div class="grid2" style="grid-template-columns:1fr 1.25fr;align-items:start">
-      <figure class="before" style="margin:0"><img src="../before/editor-classes-paper.png"><figcaption>Classes today: paper on the left, task on the right, a grip between them</figcaption></figure>
+    <div class="stack">
+      <figure class="before" style="margin:0;width:720px;align-self:flex-start"><img src="../before/editor-classes-paper.png"><figcaption>Classes today: paper on the left, task on the right, a grip between them</figcaption></figure>
       <div id="split"></div>
     </div>
     <div class="notes n3"><div class="note"><h4>Same control</h4><p>The Hub uses the Classes split component as it is: the same grip, Fit width | Whole page and Expand page. No presets are added.</p></div><div class="note"><h4>Remembered</h4><p>The position is kept per teacher, as in Classes.</p></div><div class="note"><h4>Hub bar unchanged</h4><p>Digital | Paper | Details | History stays in the second bar. Paper opens this split.</p></div></div>
@@ -119,8 +119,8 @@
         <div class="note"><h4>Corner drag</h4><p>Changes the size of the view you are in. On paper the tooltip shows mm and snaps to 5 mm. Dragging on paper turns “Same as screen” off.</p></div>
       </div>
     </div>
-    <div class="stack" style="margin-top:30px" id="pics"></div>
-    <div class="grid2" style="margin-top:28px;align-items:start">
+    <div class="stack" style="margin-top:32px" id="pics"></div>
+    <div class="grid2" style="margin-top:32px;align-items:start">
       <div><h3 style="font:800 12px var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:0 0 8px">Data on the picture node</h3>
 <pre class="data">size, w        screen size, as today (unchanged)
 h              optional screen height, px (new)
@@ -161,12 +161,12 @@ const seg = (a, on, st = '') => `<div class="seg4" style="${st}">${a.map((x, i) 
 const sizeHead = on => `<div class="rl">Size ${seg(['Screen', 'Paper'], on, 'width:140px')}</div>`;
 const lock = `<span class="lockc">${sv('link', 14)}</span>`;
 const screenSize = `<div class="new">${sizeHead(0)}${seg(['Small', 'Medium', 'Large', 'Full width', 'Custom'], 4)}
-  <div class="mm" style="margin-top:6px"><span class="in">420<small>px</small></span>${lock}<span class="in">280<small>px</small></span></div>
-  <div class="sw" style="margin-top:6px"><span class="tg"></span>Keep shape</div>
+  <div class="mm" style="margin-top:8px"><span class="in">420<small>px</small></span>${lock}<span class="in">280<small>px</small></span></div>
+  <div class="sw" style="margin-top:8px"><span class="tg"></span>Keep shape</div>
   <div class="rl">Fit</div>${seg(['Whole picture', 'Fill and crop'], 0)}</div>`;
 const paperSize = `<div class="new">${sizeHead(1)}<div class="sw"><span class="tg off"></span>Same as screen</div>
   ${seg(['Small', 'Medium', 'Large', 'Full width', 'Custom'], 4)}
-  <div class="mm" style="margin-top:6px"><span class="in">80<small>mm</small></span>${lock}<span class="in">55<small>mm</small></span></div>
+  <div class="mm" style="margin-top:8px"><span class="in">80<small>mm</small></span>${lock}<span class="in">55<small>mm</small></span></div>
   <div class="rl">Fit</div>${seg(['Whole picture', 'Fill and crop'], 0)}
   <div class="rl">On the page</div>${seg(['In the text', 'Fixed on the page'], 0)}
   <div class="hint">Prints at 80 × 55 mm. The page is 170 mm wide inside the margins.</div></div>`;
@@ -174,7 +174,7 @@ const picBody = (w, h, sel, dim) => `What can you see?<div class="picwrap" style
 $('pics').innerHTML = `<p class="ctxlab">Screen view · Custom size</p>` + shell({ ctx: 'classes', title: 'Describe the picture', instr: 'Look and talk.', body: picBody(420, 280, true, '420 × 280 px'), markTabs: true, shot: 'editor-picture-screen',
     extra: picPop({ size: screenSize, short: 3, style: 'left:700px;top:150px' }) })
   + `<p class="ctxlab">Paper view · its own size, with the corner drag in mm</p>` + shell({ ctx: 'classes', paper: true, title: 'Describe the picture', instr: 'Look and talk.', body: picBody(300, 200, false),
-    page: `<div style="margin:14px 30px 0;border:2.5px solid var(--accent);border-radius:6px;padding:8px 10px;font:10px var(--serif)"><div style="font:700 10px var(--sans)"><span style="color:var(--accent-text)">1</span> Look and talk.</div><div style="margin:6px 0">What can you see?</div>${picBody(150, 103, true, '80 × 55 mm').replace('What can you see?', '').replace('margin:10px 0 0', 'margin:0')}<div style="height:34px"></div></div>`,
+    page: `<div style="margin:16px 32px 0;border:2.5px solid var(--accent);border-radius:6px;padding:8px 12px;font:10px var(--serif)"><div style="font:700 10px var(--sans)"><span style="color:var(--accent-text)">1</span> Look and talk.</div><div style="margin:8px 0">What can you see?</div>${picBody(150, 103, true, '80 × 55 mm').replace('What can you see?', '').replace('margin:12px 0 0', 'margin:0')}<div style="height:34px"></div></div>`,
     shot: 'editor-picture-paper', extra: picPop({ size: paperSize, short: 1, style: 'left:900px;top:350px' }) });
 </script>
 </body></html>

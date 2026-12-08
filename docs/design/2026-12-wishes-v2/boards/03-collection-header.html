@@ -15,14 +15,14 @@
 .orglogo { font: 800 11pt Karla, sans-serif; letter-spacing: -.01em; }
 .today-bw .band { background: #fff !important; border-bottom: 1.2pt solid #1d1b18; }
 .today-bw .band .cov { display: none; }
-.row-h { display: grid; grid-template-columns: 150px auto; gap: 20px; align-items: center; margin-bottom: 14px; }
+.row-h { display: grid; grid-template-columns: 150px auto; gap: 24px; align-items: center; margin-bottom: 16px; }
 .row-h .lab { font: 800 12px var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
 .row-h .lab b { display: block; font: 600 20px var(--serif); letter-spacing: 0; text-transform: none; color: var(--ink); margin-top: 2px; }
-.sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; margin-right: 6px; }
-.lvgrid { display: grid; grid-template-columns: auto; gap: 14px; justify-content: center; }
-.lvgrid .lv-l { font: 800 11px var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin: 0 0 6px; }
-.concept { display: grid; grid-template-columns: 210mm 1fr; gap: 34px; align-items: center; margin-bottom: 26px; }
-.concept h3 { font: 600 24px var(--serif); margin: 0 0 6px; }
+.sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; margin-right: 8px; }
+.lvgrid { display: grid; grid-template-columns: auto; gap: 16px; justify-content: center; }
+.lv-l, .lvgrid .lv-l { font: 800 11px var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px; }
+.concept { display: grid; grid-template-columns: 210mm 1fr; gap: 32px; align-items: center; margin-bottom: 24px; }
+.concept h3 { font: 600 24px var(--serif); margin: 0 0 8px; }
 .concept p { margin: 0; color: #5a5650; font-size: 14.5px; }
 .rec { display: inline-block; font: 800 10.5px var(--sans); letter-spacing: .12em; text-transform: uppercase; background: var(--right); color: #fff; padding: 4px 8px; border-radius: 6px; margin-bottom: 8px; }
 .page-top { width: 210mm; height: 150mm; overflow: hidden; background: #fff; box-shadow: 0 20px 50px -20px rgba(40,30,20,.45); position: relative; --side: 13mm; color: #262420; font: 10.2pt/1.5 Fraunces, serif; }
@@ -40,14 +40,14 @@
 .mono-page { --acc: #3b3833 !important; }
 .mono-page .band { background: #ecebe7; }
 .screen { width: 1100px; background: #f4f4f3; border-radius: 16px; overflow: hidden; box-shadow: 0 30px 60px -25px rgba(30,24,18,.5); }
-.screen .top { height: 54px; background: #fff; display: flex; align-items: center; gap: 12px; padding: 0 18px; border-bottom: 1px solid var(--hair); font-size: 14px; color: var(--muted); }
-.screen .sheet { margin: 22px auto; width: 820px; background: #fff; border-radius: 16px; overflow: hidden; box-shadow: 0 1px 0 rgba(0,0,0,.04); }
+.screen .top { height: 54px; background: #fff; display: flex; align-items: center; gap: 12px; padding: 0 16px; border-bottom: 1px solid var(--hair); font-size: 14px; color: var(--muted); }
+.screen .sheet { margin: 24px auto; width: 820px; background: #fff; border-radius: 16px; overflow: hidden; box-shadow: 0 1px 0 rgba(0,0,0,.04); }
 .screen .sheet .strip { width: 820px; box-shadow: none; zoom: 1; }
 .hub { width: 1260px; background: #fff; border-radius: 16px; overflow: hidden; box-shadow: 0 30px 60px -25px rgba(30,24,18,.5); display: grid; grid-template-columns: 860px 1fr; }
-.hub .pv { background: #eeece8; padding: 26px; display: flex; justify-content: center; }
-.hub .side { padding: 24px; display: flex; flex-direction: column; gap: 14px; }
+.hub .pv { background: #eeece8; padding: 24px; display: flex; justify-content: center; }
+.hub .side { padding: 24px; display: flex; flex-direction: column; gap: 16px; }
 .specs { width: 100%; border-collapse: collapse; font-size: 14px; }
-.specs td { padding: 9px 10px; border-bottom: 1px solid var(--hair); vertical-align: top; }
+.specs td { padding: 8px 12px; border-bottom: 1px solid var(--hair); vertical-align: top; }
 .specs td:first-child { font-weight: 700; width: 220px; }
 </style></head><body>
 <div class="board">
@@ -81,11 +81,11 @@
 
   <section class="sec">
     <div class="sec-head"><span class="sec-num">D · In use</span><h2 class="sec-title">A4 colour, A4 black and white, and online</h2><span class="sec-note">Body below the header is standard ELT Suite</span></div>
-    <div style="display:flex;gap:40px;justify-content:center">
+    <div style="display:flex;gap:32px;justify-content:center;zoom:.85">
       <div><div class="page-top" id="p-c" data-shot="header-a4-colour" style="--acc:#529C9B"></div><p class="cap">A4 colour · B1 Lagoon</p></div>
       <div><div class="page-top mono-page" id="p-bw" data-shot="header-a4-bw"></div><p class="cap">A4 black and white</p></div>
     </div>
-    <div style="display:flex;justify-content:center;margin-top:34px"><div class="screen" data-shot="header-online"><div class="top"><span data-eltmark="26"></span>Resources / Uncontrolled Practice / <b style="color:var(--ink)">Plans for the weekend</b></div><div class="sheet"><div class="strip" id="online" style="--side:30px"></div><div style="padding:22px 30px 30px"><div class="label" style="color:#3d7f7e">1 · Find a weekend partner</div><div class="serif" style="font-size:22px;margin:6px 0 12px">Ask three classmates about their plans. Find someone to spend Saturday with.</div><div class="field serif" style="height:46px">I’m going to …</div></div></div></div></div>
+    <div style="display:flex;justify-content:center;margin-top:32px"><div class="screen" data-shot="header-online"><div class="top"><span data-eltmark="26"></span>Resources / Uncontrolled Practice / <b style="color:var(--ink)">Plans for the weekend</b></div><div class="sheet"><div class="strip" id="online" style="--side:30px"></div><div style="padding:24px 32px 32px"><div class="label" style="color:#3d7f7e">1 · Find a weekend partner</div><div class="serif" style="font-size:22px;margin:8px 0 12px">Ask three classmates about their plans. Find someone to spend Saturday with.</div><div class="field serif" style="height:46px">I’m going to …</div></div></div></div></div>
     <p class="cap">Online · the same header at the top of the worksheet view</p>
   </section>
 
