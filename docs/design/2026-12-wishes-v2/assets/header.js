@@ -8,6 +8,16 @@ const grey = c => '#6e6a64';
 // The white chip covers the lower half of the picture (x > 170, y > 98 in cover units) and the fade
 // washes out x < 195, so each idea lives in the upper band: x 200–540, y 0–96.
 const ART = {
+  // Tangle: three lines run straight and evenly spaced (controlled practice), then break free and
+  // knot together (learners using the language their own way). Lines keep to the upper band.
+  tangle(c) {
+    return `<rect width="600" height="200" fill="${G1}"/>
+    <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M140 26 H312 C 344 26, 360 40, 372 62 C 386 88, 420 92, 428 64 C 436 36, 400 22, 392 46 C 384 72, 430 96, 462 70 C 486 50, 470 14, 500 12 C 530 10, 534 52, 512 58 C 494 62, 498 30, 540 26 C 566 24, 572 46, 600 40" stroke="${G4}" stroke-width="5.5"/>
+      <path d="M140 72 H300 C 334 72, 346 52, 360 34 C 378 10, 414 6, 420 30 C 426 54, 392 62, 396 40 C 400 14, 446 18, 452 44 C 458 72, 488 86, 504 66 C 520 46, 494 32, 486 52 C 476 78, 528 94, 560 70 C 580 56, 590 76, 600 84" stroke="${G3}" stroke-width="5.5"/>
+      <path d="M140 49 H322 C 352 49, 360 70, 382 76 C 410 84, 418 42, 398 30 C 376 16, 360 50, 390 58 C 424 68, 446 22, 476 28 C 506 34, 488 78, 462 74 C 438 70, 462 40, 500 44 C 536 48, 520 92, 548 90 C 572 88, 566 56, 590 50" stroke="${c}" stroke-width="6.5"/>
+    </g>`;
+  },
   // Step outside: a door left open at the top right; its light and a line of steps lead out to the left.
   door(c) {
     return `<rect width="600" height="200" fill="${G1}"/>
@@ -43,12 +53,16 @@ const ART = {
 
 // The band: today’s architecture (Name, title, cover with 28% fade, brand chip with class · level),
 // with the collection’s kicker above the title and the level as a coloured tab with its name in text.
-function upBand({ art = 'door', level = 'B1', colour = '#529C9B', mono = false, title = 'Plans for the weekend', cls = 'Evening group', collection = true, org = false } = {}) {
+// The small mark beside the collection name: the same idea, three lines running straight, then one loop.
+function TANGLEMARK(c) {
+  return `<svg class="up-mark" viewBox="0 0 24 16" aria-hidden="true"><g fill="none" stroke-linecap="round" stroke-width="2.2"><path d="M1 4h8c4 0 5 8 9 8 3 0 3-5 0-5-3 0-2 6 5 7" stroke="${c}"/><path d="M1 8h7" stroke="#a9a49d"/><path d="M1 12h6" stroke="#c9c5be"/></g></svg>`;
+}
+function upBand({ art = 'tangle', level = 'B1', colour = '#529C9B', mono = false, title = 'Plans for the weekend', cls = 'Evening group', collection = true, org = false } = {}) {
   const c = mono ? grey(colour) : colour;
   const cover = (collection ? ART[art](c) : coverWaves(c));
   return `<header class="band upb ${mono ? 'bw' : ''}">
     <div class="bl"><div class="nb">Name</div>
-      <div>${collection ? `<div class="up-kick"><span class="up-mark" style="background:${c}"></span>Uncontrolled Practice</div>` : ''}<div class="tt">${title}</div></div></div>
+      <div>${collection ? `<div class="up-kick">${TANGLEMARK(c)}Uncontrolled Practice</div>` : ''}<div class="tt">${title}</div></div></div>
     <div class="br"><div class="cov"><svg viewBox="0 0 600 200" preserveAspectRatio="xMidYMid slice">${cover}</svg></div>
       <div class="chip upchip">${collection ? `<span class="lvl" style="background:${c}">${level}</span>` : ''}<span class="chip-in"><span class="logo">${org ? '<span class="orglogo">Lingua House</span>' : MARK(mono ? '#3b3833' : '#d98f63') + 'ELT Suite'}</span><span class="kicker">${cls} · ${level}</span></span></div></div>
   </header>`;

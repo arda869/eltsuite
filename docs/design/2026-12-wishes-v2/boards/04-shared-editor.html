@@ -9,109 +9,172 @@
 .diff th { text-align: left; font: 800 11px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); padding: 8px 10px; border-bottom: 2px solid var(--hair-strong); }
 .diff td { padding: 10px; border-bottom: 1px solid var(--hair); vertical-align: top; }
 .diff td:first-child { font-weight: 700; }
-.phone { width: 390px; height: 800px; border-radius: 36px; background: #f4f4f3; box-shadow: 0 30px 60px -25px rgba(30,24,18,.5), 0 0 0 10px #222; overflow: hidden; display: flex; flex-direction: column; font-family: var(--sans); }
-.phone .pt { height: 54px; background: #fff; display: flex; align-items: center; gap: 8px; padding: 0 12px; border-bottom: 1px solid var(--hair); }
-.phone .pc { padding: 12px; display: flex; flex-direction: column; gap: 10px; flex: 1; }
-.phone .pb { height: 64px; background: #fff; border-top: 1px solid var(--hair); display: grid; grid-template-columns: repeat(4, 1fr); }
-.phone .pb span { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font: 700 11px var(--sans); color: var(--muted); }
-.phone .pb span.on { color: var(--accent-text); }
-.phone .pb svg { width: 20px; height: 20px; }
+.diff .nw { color: #2f5aa8; font-weight: 700; }
 .before img { width: 100%; border-radius: 10px; display: block; box-shadow: 0 10px 30px -14px rgba(0,0,0,.4); }
+.before figcaption { font: 700 12px var(--sans); color: var(--muted); margin-top: 8px; }
+.grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; }
+.keep { columns: 3; column-gap: 34px; font-size: 14px; line-height: 1.5; margin: 0; padding-left: 18px; }
+.keep li { break-inside: avoid; margin-bottom: 6px; }
+.legend { display: flex; gap: 18px; align-items: center; font-size: 13px; color: var(--muted); margin-bottom: 18px; }
+.legend .sw { width: 34px; height: 18px; outline: 2px dashed #2f5aa8; outline-offset: -2px; border-radius: 5px; }
+.data { font: 12.5px/1.55 var(--mono); background: #f6f5f2; border-radius: 10px; padding: 14px 16px; white-space: pre; margin: 0; }
+.picwrap { position: relative; width: 420px; height: 280px; margin: 10px 0 0; }
 </style></head><body>
 <div class="board">
   <div class="board-head"><div>
     <div class="board-kicker">Board 04 · Shared lesson editor</div>
     <h1 class="board-title">One lesson editor for Classes, standalone lessons and Resource Hub</h1>
-    <p class="board-lede">The same editing action looks and behaves the same in all three places, because it is the same component. Only four slots change with the context: the product name and breadcrumbs, the save destination, the main action, and one tab in the right-hand panel. Everything else, including SuiteScript, AI, menus and dialogs, is built once.</p>
+    <p class="board-lede">Drawn from captures of the live app. Every control you see exists today, in the same place, with the same label. Only three things change, and each is outlined in dashed blue: the right panel’s folds become tabs (row 20), the Resource Hub gets the Classes paper split (row 23), and pictures get their own sizes for screen and paper.</p>
   </div><span class="tag-proposed">Proposed design</span></div>
+  <div class="legend"><span class="sw"></span>Dashed blue: a proposed change. Everything else is the live app, unchanged.</div>
 
   <section class="sec">
-    <div class="sec-head"><span class="sec-num">A · Today</span><h2 class="sec-title">Three editors that look alike but are built apart</h2><span class="sec-note">Real capture, Classes editor, test data</span></div>
-    <div class="grid2" style="grid-template-columns:1.3fr 1fr;align-items:center">
-      <div class="before"><img src="../before/editor-classes.png"></div>
-      <div class="notes" style="grid-template-columns:1fr">
-        <div class="note"><h4>Three copies</h4><p><code>LessonEditor</code> (Classes), <code>LessonFile</code> (standalone) and <code>HubLessonEditor</code> share a look but not code. PRs #396, #400, #401 and #403 each re-aligned one with Classes; they drift again with every fix.</p></div>
-        <div class="note"><h4>Right panel</h4><p>Who sees this, Versions, Layout, Checking and History are stacked folds. In the Hub, Readiness and Usage add more, which is the “too much scrolling” in row 20.</p></div>
-        <div class="note"><h4>Toolbar</h4><p>21 icon buttons with no labels or groups. SuiteScript sits under More. In-line elements stay in edit view after you click away (Small fixes).</p></div>
-      </div>
+    <div class="sec-head"><span class="sec-num">A · Today</span><h2 class="sec-title">The three editors as they are live</h2><span class="sec-note">Real captures, test data, 1440 × 900</span></div>
+    <div class="grid3">
+      <figure class="before" style="margin:0"><img src="../before/editor-classes-picture.png"><figcaption>Classes · picture selected</figcaption></figure>
+      <figure class="before" style="margin:0"><img src="../before/editor-lesson.png"><figcaption>Standalone lesson (My Files)</figcaption></figure>
+      <figure class="before" style="margin:0"><img src="../before/editor-hub.png"><figcaption>Resource Hub editor</figcaption></figure>
+    </div>
+    <div class="notes n3">
+      <div class="note"><h4>Already shared</h4><p>The task card, its toolbar, the notes panel, the picture popover and the global bar are the same in all three. <code>LessonEditor</code>, <code>LessonFile</code> and <code>HubLessonEditor</code> each wrap them in their own top bar and right panel.</p></div>
+      <div class="note"><h4>What differs</h4><p>Each place has its own top bar and its own set of folds on the right (section D). These differences are deliberate and stay.</p></div>
+      <div class="note"><h4>The problem (row 20)</h4><p>In the Hub, Who sees this, Versions, On paper and Readiness are stacked folds, so you scroll to reach them. The Hub paper view has no split handle (row 23).</p></div>
     </div>
   </section>
 
   <section class="sec">
-    <div class="sec-head"><span class="sec-num">B · Anatomy</span><h2 class="sec-title">The shell</h2><span class="sec-note">1440 × 900 · Classes</span></div>
+    <div class="sec-head"><span class="sec-num">B · Don’t break anything</span><h2 class="sec-title">What stays exactly as it is</h2></div>
+    <ul class="keep">
+      <li>Global bar: product mark and name, breadcrumbs, Search (Ctrl+K), help, apps grid, avatar</li>
+      <li>Classes: Video room, AI tools ▾, the ••• menu (Groups and breakout rooms, SuiteScript for the task and the lesson, Keyboard shortcuts, Export)</li>
+      <li>Classes: the Screen / Paper switch, Print or PDF, Saved, Editing ▾ (Editing, Teaching, Learner view), text size</li>
+      <li>Standalone lesson: AI tools ▾, Lesson ▾, Digital | Paper | Learner preview, text size, Comments, Share</li>
+      <li>Hub: the second bar with Draft, Saved, Not published yet, SuiteScript task, SuiteScript activity, Digital | Paper | Details | History, readiness, Send for review, Save draft, •••</li>
+      <li>Outline: tasks in order, A · B badges; in the Hub, Teacher notes and Answer key with their lock</li>
+      <li>Task card: Add an activity type, title, instruction, “On paper” bar in Paper view</li>
+      <li>The toolbar in its order, and each teacher’s own toolbar settings (show, More, hide)</li>
+      <li>Notes: “Only you see these”, its own toolbar, collapse</li>
+      <li>Every fold’s content, by its live name, in every place</li>
+      <li>The edge handles that hide the outline and the right panel</li>
+      <li>Classes paper split, its grip, Fit width | Whole page, Expand page, + Add a task</li>
+      <li>Picture popover: Label, Words on it, Cover, Black-and-white print, Description, Crop and colour, Remove; corner drag</li>
+      <li>Messages dock; keyboard shortcuts; autosave</li>
+    </ul>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">C · Anatomy</span><h2 class="sec-title">The shell, with the one panel change</h2><span class="sec-note">1440 × 900 · Classes</span></div>
     <div style="position:relative;display:flex;justify-content:center" id="anat"></div>
-    <div class="notes n5">
-      <div class="note"><h4>1 · Top bar</h4><p>Product and breadcrumbs (context), save state, Screen / Paper, <b>Preview as</b> (learner version), the context’s main action, More. One row, every control 36 px.</p></div>
-      <div class="note"><h4>2 · Outline</h4><p>Tasks in order with A · B badges for versioned tasks. Drag to reorder. Add a task at the end and between tasks.</p></div>
-      <div class="note"><h4>3 · Task card</h4><p>Activity type, title, instruction, then one toolbar in labelled groups: history, text, add (Add, Question, picture, sound, link), then SuiteScript and AI as named buttons.</p></div>
-      <div class="note"><h4>4 · Content</h4><p>In-line elements show as learners see them, with answers, until you click into one. Click away and it returns to that view.</p></div>
-      <div class="note"><h4>5 · Right panel</h4><p>Tabs, not folds: Versions, Layout, Checking, and the context tab. Each fits without scrolling at 900 px high.</p></div>
+    <div class="notes n4" style="grid-template-columns:repeat(4,1fr)">
+      <div class="note"><h4>1 · Global bar</h4><p>As today. The middle and right of the bar belong to the place (section D).</p></div>
+      <div class="note"><h4>2 · Outline and 3 · task card</h4><p>As today, including the toolbar and each teacher’s toolbar settings.</p></div>
+      <div class="note"><h4>4 · Notes</h4><p>As today.</p></div>
+      <div class="note"><h4>5 · Right panel tabs</h4><p class="nw" style="color:#2f5aa8"><b>Proposed.</b> The same folds, with the same names and contents, as tabs with an icon. Nothing scrolls out of reach. The open tab is remembered per teacher.</p></div>
     </div>
   </section>
 
   <section class="sec">
-    <div class="sec-head"><span class="sec-num">C · Three contexts</span><h2 class="sec-title">Same sample, same viewport, three places</h2><span class="sec-note">“Talk about last weekend”, task 2, Learner A</span></div>
+    <div class="sec-head"><span class="sec-num">D · Three places</span><h2 class="sec-title">Same lesson, same viewport, three places</h2><span class="sec-note">“Talk about last weekend”, task “Find someone who”</span></div>
     <div class="stack" id="ctx"></div>
-  </section>
-
-  <section class="sec">
-    <div class="sec-head"><span class="sec-num">D · Differences</span><h2 class="sec-title">The only things that differ, and why</h2></div>
-    <table class="diff">
-      <tr><th>Slot</th><th>Classes</th><th>Standalone lesson</th><th>Resource Hub</th><th>Why it differs</th></tr>
-      <tr><td>Product and breadcrumbs</td><td>Classes › class › lesson</td><td>Lessons › folder › lesson</td><td>Resource Hub › collection › resource</td><td>Where the lesson lives</td></tr>
-      <tr><td>Save destination</td><td>The class lesson</td><td>The teacher’s lesson file</td><td>The draft of the resource</td><td>Storage and permissions</td></tr>
-      <tr><td>Main action</td><td>Teach live</td><td>Teach live</td><td>Save draft · Send for review (status chip)</td><td>The Hub has editorial review</td></tr>
-      <tr><td>Context tab</td><td>Who sees this (everyone, groups, learners)</td><td>Sharing (join code, link)</td><td>Resource (readiness, level, skill, collection, usage)</td><td>Audience is set differently</td></tr>
-      <tr><td>Permissions</td><td>Class teachers</td><td>Owner and people shared with</td><td>Hub editors; others see “Make my own copy”</td><td>Rules in <code>firestore.rules</code></td></tr>
-      <tr><td>Everything else</td><td colspan="3">Identical: outline, task card, toolbar, SuiteScript, AI, menus, dialogs, Paper split, versions, notes, keys, states</td><td>One component</td></tr>
+    <table class="diff" style="margin-top:30px">
+      <tr><th>Part</th><th>Classes</th><th>Standalone lesson</th><th>Resource Hub</th></tr>
+      <tr><td>Product</td><td>Classes, ELT Suite mark</td><td>My Files, blue folder mark</td><td>Resource Hub, olive mark</td></tr>
+      <tr><td>Breadcrumbs</td><td>Classes / class / lesson</td><td>My Files / lesson</td><td>Resource Hub / Editor, then a second bar with ← and the kicker</td></tr>
+      <tr><td>Top bar</td><td>Video room, AI tools ▾, •••, Screen / Paper icons, Print or PDF, Saved, Editing ▾, text size</td><td>AI tools ▾, Lesson ▾, Digital | Paper | Learner preview, text size, Comments, Share</td><td>Draft, Saved, Not published yet, SuiteScript task, SuiteScript activity, Digital | Paper | Details | History, readiness, Send for review, Save draft, •••</td></tr>
+      <tr><td>Outline</td><td>Tasks</td><td>Tasks</td><td>Teacher notes, tasks, Answer key</td></tr>
+      <tr><td>Right panel</td><td>Who sees this (with Versions), Layout, Checking, History and tips</td><td>Who sees this, Layout, On paper, History and tips</td><td>Who sees this, Versions, On paper, Readiness</td></tr>
+      <tr><td>Panel shape</td><td class="nw">Folds → tabs (optional, for consistency)</td><td class="nw">Folds → tabs (optional, for consistency)</td><td class="nw">Folds → tabs (row 20)</td></tr>
+      <tr><td>Paper view</td><td>Split with a grip</td><td>As today</td><td class="nw">Gets the Classes split and grip (row 23)</td></tr>
+      <tr><td>Same everywhere</td><td colspan="3">Task card, toolbar and toolbar settings, notes, picture popover, handles, Messages, global bar</td></tr>
     </table>
   </section>
 
   <section class="sec">
-    <div class="sec-head"><span class="sec-num">E · States</span><h2 class="sec-title">Learner versions, editing, saving and errors</h2></div>
+    <div class="sec-head"><span class="sec-num">E · States</span><h2 class="sec-title">Editing ▾ open, a task with versions</h2><span class="sec-note">Live menu, proposed panel</span></div>
     <div class="stack" id="states"></div>
-    <div class="notes">
-      <div class="note"><h4>Preview as</h4><p>Choose Learner A, Learner B or Teacher (with key). The page shows exactly that view. The chip in the top bar always says which one you are editing.</p></div>
-      <div class="note"><h4>Click away = view</h4><p>An in-line element you are not editing shows as learners see it, answers filled in (gap answers in the accent). Click it to edit; Esc or a click outside returns it. Same in all three editors.</p></div>
-      <div class="note"><h4>Saving</h4><p>“Saving…” with a small spinner, then “Saved”. No toast. If it fails, “Not saved” turns red and a banner explains and retries by itself.</p></div>
-      <div class="note"><h4>Errors</h4><p>“We couldn’t save that just now. Check your connection. Your work is still here and we’ll keep trying.” With Try now. Never blocks typing.</p></div>
+    <div class="notes n3">
+      <div class="note"><h4>Editing ▾</h4><p>As today: Editing, Teaching and Learner view. No new preview button is added; Learner view already does this.</p></div>
+      <div class="note"><h4>Versions</h4><p>In Classes, Versions stays inside Who sees this, as today. In the Hub it is its own tab, as it is its own fold today.</p></div>
+      <div class="note"><h4>Saving</h4><p>Saved, Saving… and the existing error behaviour are unchanged.</p></div>
     </div>
   </section>
 
   <section class="sec">
-    <div class="sec-head"><span class="sec-num">F · Paper split (row 23)</span><h2 class="sec-title">Task and paper side by side, with a ratio you choose</h2></div>
-    <div class="stack" id="split"></div>
-    <div class="notes n3"><div class="note"><h4>As in Classes</h4><p>Drag the handle between the task and the paper, or pick Task, 50 : 50 or Paper. The choice is remembered per teacher, not per lesson.</p></div><div class="note"><h4>Zoom</h4><p>Fit page by default; − / + and a percentage. The paper preview uses the real print renderer, so it matches the PDF.</p></div><div class="note"><h4>Same in the Hub</h4><p>Resource Hub had a fixed split. It now gets the same handle and presets, because it is the same shell.</p></div></div>
+    <div class="sec-head"><span class="sec-num">F · Paper split (row 23)</span><h2 class="sec-title">The Resource Hub gets the Classes split</h2></div>
+    <div class="grid2" style="grid-template-columns:1fr 1.25fr;align-items:start">
+      <figure class="before" style="margin:0"><img src="../before/editor-classes-paper.png"><figcaption>Classes today: paper on the left, task on the right, a grip between them</figcaption></figure>
+      <div id="split"></div>
+    </div>
+    <div class="notes n3"><div class="note"><h4>Same control</h4><p>The Hub uses the Classes split component as it is: the same grip, Fit width | Whole page and Expand page. No presets are added.</p></div><div class="note"><h4>Remembered</h4><p>The position is kept per teacher, as in Classes.</p></div><div class="note"><h4>Hub bar unchanged</h4><p>Digital | Paper | Details | History stays in the second bar. Paper opens this split.</p></div></div>
   </section>
 
   <section class="sec">
-    <div class="sec-head"><span class="sec-num">G · Narrow widths</span><h2 class="sec-title">Tablet and phone</h2></div>
-    <div style="display:flex;gap:40px;justify-content:center;align-items:flex-start">
-      <div id="tablet"></div>
-      <div class="phone" data-shot="editor-phone">
-        <div class="pt"><span data-eltmark="26"></span><b style="font-size:14px;flex:1">Find someone who</b><span class="save" style="padding:0"><span class="d"></span></span><span class="ctl ic" style="width:32px;height:32px"><i data-i="eye"></i></span><span class="ctl ic" style="width:32px;height:32px"><i data-i="more"></i></span></div>
-        <div class="pc"><div style="display:flex;gap:8px;overflow:hidden"><span class="chip">1 Warm up</span><span class="chip acc">2 Find someone who</span><span class="chip">3 Past simple</span></div>
-          <div class="tcard" style="flex:none"><div class="thead"><span class="atype">Find someone who</span><div class="ttitle" style="font-size:19px">Find someone who</div><div class="tinstr" style="font-size:14px">Walk around the class.</div></div>
-          <div class="tbar" style="overflow:hidden"><span class="tb"><i data-i="undo"></i></span><span class="tb" style="font:800 15px var(--serif)">B</span><span class="tb" style="font:italic 600 16px var(--serif)">I</span><span class="tb w"><i data-i="plus"></i>Add</span><span class="tb w"><span data-ssmark="16"></span></span><span class="tb w"><i data-i="ai"></i></span></div>
-          <div class="tbody" style="padding:14px 16px;font-size:15px">Walk around the class. Ask your classmates. Write a name for each one.<div class="inline-el" style="font-size:14px">… <span class="gap" style="min-width:50px">went</span> to the cinema<br>… cooked something new</div></div></div></div>
-        <div class="pb"><span class="on"><i data-i="task"></i>Task</span><span><i data-i="paper"></i>Paper</span><span><i data-i="users"></i>Versions</span><span><i data-i="gear"></i>Settings</span></div>
+    <div class="sec-head"><span class="sec-num">G · Picture sizes</span><h2 class="sec-title">A size for the screen and a size for paper</h2><span class="sec-note">Classes, standalone lessons, Resource Hub, and SuiteScript’s A4 fit (board 05)</span></div>
+    <div class="grid2" style="grid-template-columns:1fr 1fr;align-items:start">
+      <figure class="before" style="margin:0"><img src="../before/editor-classes-picture.png" style="clip-path:inset(0 0 0 0)"><figcaption>Today: one Size row (Small, Medium, Large, Full width) and a corner drag, used for screen and paper alike</figcaption></figure>
+      <div class="notes" style="grid-template-columns:1fr;margin-top:0">
+        <div class="note"><h4>Only the Size row changes</h4><p>It gains a small Screen | Paper switch. The switch opens on the view you are in. Every other row of the popover stays as it is.</p></div>
+        <div class="note"><h4>Screen</h4><p>Small, Medium, Large, Full width, as today, plus Custom: width and height in px, with Keep shape on by default. Fit: Whole picture or Fill and crop (the frame crops; Crop and colour still works as today).</p></div>
+        <div class="note"><h4>Paper</h4><p>“Same as screen” is on by default, so every existing picture prints exactly as it does now. Turn it off to choose Small, Medium, Large, Full width or Custom in mm, Fit, and where it sits: in the text, or fixed on the page. The popover says what it prints at.</p></div>
+        <div class="note"><h4>Corner drag</h4><p>Changes the size of the view you are in. On paper the tooltip shows mm and snaps to 5 mm. Dragging on paper turns “Same as screen” off.</p></div>
       </div>
     </div>
-    <div class="notes n3"><div class="note"><h4>Below 1180 px</h4><p>The right panel becomes a drawer opened from its tab icons; the task card takes the width. Outline stays.</p></div><div class="note"><h4>Below 820 px</h4><p>Outline collapses to a task strip above the card. Toolbar keeps undo, bold, italic, Add, SuiteScript and AI; the rest is under More.</p></div><div class="note"><h4>Phone</h4><p>Bottom tabs: Task, Paper, Versions, Settings. Every tab is the same component the desktop panel uses.</p></div></div>
+    <div class="stack" style="margin-top:30px" id="pics"></div>
+    <div class="grid2" style="margin-top:28px;align-items:start">
+      <div><h3 style="font:800 12px var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:0 0 8px">Data on the picture node</h3>
+<pre class="data">size, w        screen size, as today (unchanged)
+h              optional screen height, px (new)
+fit            'contain' | 'cover' (new, screen)
+print?         absent = paper uses the screen size
+  size         's' | 'm' | 'l' | 'full' | 'custom'
+  w, h         mm, for custom
+  fit          'contain' | 'cover'
+  at?          { page, x, y } mm, fixed on the page</pre></div>
+      <div class="notes" style="grid-template-columns:1fr;margin-top:0">
+        <div class="note"><h4>Nothing old changes</h4><p>Pictures saved before this have no <code>h</code>, <code>fit</code> or <code>print</code>, so they look and print exactly as today.</p></div>
+        <div class="note"><h4>One source for paper</h4><p><code>worksheetHtml.ts</code> reads <code>print</code> first, then the screen size. SuiteScript’s A4 fit (board 05) writes the same <code>print</code>, so a size set in either place shows in both.</p></div>
+        <div class="note"><h4>Limits</h4><p>Paper sizes are clamped to the printable width of the page size (A4, Letter, A5). A fixed picture stays inside the margins, and the fit check flags overlaps.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">H · Narrow widths</span><h2 class="sec-title">Unchanged</h2></div>
+    <p style="font-size:15px;max-width:900px;margin:0">The editor keeps today’s behaviour on smaller screens: the edge handles hide the outline and the right panel. The tabs fit the same 286 px panel, so nothing new is needed for tablets. No phone layout is proposed in this round.</p>
   </section>
 </div>
 <script>
 const $ = id => document.getElementById(id);
-$('anat').innerHTML = shell({ ctx: 'classes', shot: 'editor-anatomy', extra: `
-  <div class="ann" style="left:430px;top:4px"><b>1</b><span>Top bar</span></div>
-  <div class="ann" style="left:60px;top:104px"><b>2</b><span>Outline</span></div>
-  <div class="ann" style="left:640px;top:64px"><b>3</b><span>Task card and toolbar</span></div>
-  <div class="ann" style="left:700px;top:396px"><b>4</b><span>Learner view until you click in</span></div>
-  <div class="ann" style="left:1170px;top:64px"><b>5</b><span>Right panel tabs</span></div>` });
-$('ctx').innerHTML = ['classes', 'lesson', 'hub'].map(c => `<p class="ctxlab">${{ classes: 'Classes', lesson: 'Standalone lesson', hub: 'Resource Hub' }[c]}</p>` + shell({ ctx: c, tab: 'ctx', shot: 'editor-' + c })).join('');
-$('states').innerHTML = `<p class="ctxlab">Preview as: choosing a learner version · editing an in-line element · saving</p>` + shell({ ctx: 'classes', save: 'ing', editing: true, version: 'B', shot: 'editor-state-version', extra: `<div class="menu" style="right:240px;top:52px;width:260px"><div class="mh">Preview and edit as</div><div class="mi"><span class="ctl" style="height:24px;padding:0 6px;border:0;background:#e6ebf4;color:#3f5682;font-size:11px">A</span>Learner A<small>6 learners</small></div><div class="mi on"><span class="ctl" style="height:24px;padding:0 6px;border:0;background:#efe6f4;color:#6b4a80;font-size:11px">B</span>Learner B<small>6 learners</small></div><div class="mi"><i data-i="key"></i>Teacher, with answers</div></div>` })
- + `<p class="ctxlab">Couldn’t save</p>` + shell({ ctx: 'hub', save: 'err', shot: 'editor-state-error', banner: `<div class="banner err"><i data-i="err"></i><span>We couldn’t save that just now. Check your connection. Your work is still here and we’ll keep trying.</span><span class="ctl" style="margin-left:auto;height:30px">Try now</span></div>` });
-$('split').innerHTML = shell({ ctx: 'hub', split: true, hideInsp: true, shot: 'editor-paper-split' });
-$('tablet').innerHTML = shell({ ctx: 'lesson', narrow: true, hideInsp: true, shot: 'editor-tablet' });
+const nm = (t, x, y) => `<span class="newmark" style="left:${x}px;top:${y}px">${t}</span>`;
+$('anat').innerHTML = shell({ ctx: 'classes', markTabs: true, shot: 'editor-anatomy', extra: `
+  <div class="ann" style="left:250px;top:68px"><b>1</b><span>Global bar</span></div>
+  <div class="ann" style="left:60px;top:250px"><b>2</b><span>Outline</span></div>
+  <div class="ann" style="left:640px;top:480px"><b>3</b><span>Task card and toolbar</span></div>
+  <div class="ann" style="left:900px;top:745px"><b>4</b><span>Notes</span></div>
+  <div class="ann" style="left:1180px;top:440px"><b>5</b><span>Right panel: tabs</span></div>` + nm('Proposed', 1215, 480) });
+$('ctx').innerHTML = ['classes', 'lesson', 'hub'].map(c => `<p class="ctxlab">${{ classes: 'Classes', lesson: 'Standalone lesson', hub: 'Resource Hub' }[c]}</p>` + shell({ ctx: c, markTabs: true, shot: 'editor-' + c, extra: nm(c === 'hub' ? 'Row 20' : 'Optional', 1180, c === 'hub' ? 330 : 400) })).join('');
+$('states').innerHTML = shell({ ctx: 'classes', ab: true, tab: 0, markTabs: true, shot: 'editor-state-version', extra: `<div class="menu" style="left:1030px;top:56px;width:210px"><div class="mi on">${sv('pen')}Editing</div><div class="mi"><i data-i="board"></i>Teaching</div><div class="mi"><i data-i="eye"></i>Learner view</div></div>` });
+$('split').innerHTML = shell({ ctx: 'hub', paper: true, markGrip: true, shot: 'editor-paper-split', extra: nm('Row 23', 790, 420) });
+
+// Picture: screen view and paper view
+const seg = (a, on, st = '') => `<div class="seg4" style="${st}">${a.map((x, i) => `<span class="${i === on ? 'on' : ''}">${x}</span>`).join('')}</div>`;
+const sizeHead = on => `<div class="rl">Size ${seg(['Screen', 'Paper'], on, 'width:140px')}</div>`;
+const lock = `<span class="lockc">${sv('link', 14)}</span>`;
+const screenSize = `<div class="new">${sizeHead(0)}${seg(['Small', 'Medium', 'Large', 'Full width', 'Custom'], 4)}
+  <div class="mm" style="margin-top:6px"><span class="in">420<small>px</small></span>${lock}<span class="in">280<small>px</small></span></div>
+  <div class="sw" style="margin-top:6px"><span class="tg"></span>Keep shape</div>
+  <div class="rl">Fit</div>${seg(['Whole picture', 'Fill and crop'], 0)}</div>`;
+const paperSize = `<div class="new">${sizeHead(1)}<div class="sw"><span class="tg off"></span>Same as screen</div>
+  ${seg(['Small', 'Medium', 'Large', 'Full width', 'Custom'], 4)}
+  <div class="mm" style="margin-top:6px"><span class="in">80<small>mm</small></span>${lock}<span class="in">55<small>mm</small></span></div>
+  <div class="rl">Fit</div>${seg(['Whole picture', 'Fill and crop'], 0)}
+  <div class="rl">On the page</div>${seg(['In the text', 'Fixed on the page'], 0)}
+  <div class="hint">Prints at 80 × 55 mm. The page is 170 mm wide inside the margins.</div></div>`;
+const picBody = (w, h, sel, dim) => `What can you see?<div class="picwrap" style="width:${w}px;height:${h}px"><span class="pic ${sel ? 'sel' : ''}" style="width:100%;height:100%">${sel ? ['left:-7px;top:-7px', 'right:-7px;top:-7px', 'left:-7px;bottom:-7px', 'right:-7px;bottom:-7px'].map(p => `<i class="cn" style="${p}"></i>`).join('') : ''}<svg viewBox="0 0 300 200" style="position:absolute;inset:0;width:100%;height:100%"><circle cx="100" cy="90" r="35" fill="#dbb49c"/><rect x="165" y="60" width="90" height="80" fill="#c9c5be"/></svg>${dim ? `<span class="dim">${dim}</span>` : ''}</span></div>`;
+$('pics').innerHTML = `<p class="ctxlab">Screen view · Custom size</p>` + shell({ ctx: 'classes', title: 'Describe the picture', instr: 'Look and talk.', body: picBody(420, 280, true, '420 × 280 px'), markTabs: true, shot: 'editor-picture-screen',
+    extra: picPop({ size: screenSize, short: 3, style: 'left:700px;top:150px' }) })
+  + `<p class="ctxlab">Paper view · its own size, with the corner drag in mm</p>` + shell({ ctx: 'classes', paper: true, title: 'Describe the picture', instr: 'Look and talk.', body: picBody(300, 200, false),
+    page: `<div style="margin:14px 30px 0;border:2.5px solid var(--accent);border-radius:6px;padding:8px 10px;font:10px var(--serif)"><div style="font:700 10px var(--sans)"><span style="color:var(--accent-text)">1</span> Look and talk.</div><div style="margin:6px 0">What can you see?</div>${picBody(150, 103, true, '80 × 55 mm').replace('What can you see?', '').replace('margin:10px 0 0', 'margin:0')}<div style="height:34px"></div></div>`,
+    shot: 'editor-picture-paper', extra: picPop({ size: paperSize, short: 1, style: 'left:900px;top:350px' }) });
 </script>
 </body></html>

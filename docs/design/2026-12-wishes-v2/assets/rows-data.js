@@ -288,8 +288,8 @@ window.ROWS = [
   "shot": "row-20",
   "full": "04",
   "pattern": "editor",
-  "after": "The Resource Hub editor is the shared lesson editor with an inspector in tabs (Versions, Layout, Checking, Resource) instead of one long scroll.",
-  "ix": "Tabs keep their scroll position; the Resource tab shows readiness.",
+  "after": "The Hub editor’s right panel keeps its four folds, with the same names and contents (Who sees this, Versions, On paper, Readiness), as tabs with an icon. Nothing else in the editor changes.",
+  "ix": "Click a tab to open it; the Readiness badge still counts what is missing. The open tab is remembered per teacher.",
   "dep": "LessonEditorShell (board 04)."
  },
  {
@@ -336,8 +336,8 @@ window.ROWS = [
   "shot": "row-23",
   "full": "04",
   "pattern": "editor",
-  "after": "The Classes paper/task split with a draggable handle and presets (Task, 50 : 50, Paper), now shared by the Resource Hub editor.",
-  "ix": "Drag the handle or pick a preset; remembered per person.",
+  "after": "The Hub’s Paper view uses the Classes split as it is: paper on the left, the task on the right, a grip between them, Fit width | Whole page and Expand page.",
+  "ix": "Drag the grip; the position is remembered per teacher, as in Classes. No presets are added.",
   "dep": "LessonEditorShell split (board 04)."
  },
  {

@@ -20,8 +20,8 @@ Everything marked **Proposed design** is a proposal. Numbers marked **Illustrati
 |---|---|---|
 | [01 SuiteScript](boards/01-suitescript.html) | Chromeless window with only close and pop out at the top right; autosave (no Apply); code-editor parity (find in place, command palette, completion, folding, minimap, problems); error window with Fix with AI; mini-player pop-out in three sizes; live teaching pane popped out in the ELT Suite theme; icon set and keyboard map | `ss-window`, `ss-find`, `ss-palette`, `ss-error`, `ss-fix`, `ss-popout`, `ss-popout-wide`, `live-popout`, `ss-icons` |
 | [02 Board games](boards/02-board-games.html) | Regular, circular and snakes and ladders, each online, A4 colour and A4 black and white (9 previews). Counters sit in a slot and never cover square text (row 7) | `board-{regular,circular,snakes}-{online,colour,bw}` |
-| [03 Collection header](boards/03-collection-header.html) | Uncontrolled Practice / Outside the gap header: three fresh concepts, six level colours with the level in text, online, A4 colour and A4 black and white, Resource Hub at the original 30 mm height; black and white equals colour for every header type | `header-concept-{door,plane,mic}`, `header-levels`, `header-a4-colour`, `header-a4-bw`, `header-online`, `header-hub` |
-| [04 Shared lesson editor](boards/04-shared-editor.html) | One editor shell for Classes, standalone lessons and Resource Hub, same sample and viewport; differences table; versions, saving and errors; paper split (row 23); tablet and phone | `editor-anatomy`, `editor-classes`, `editor-lesson`, `editor-hub`, `editor-state-version`, `editor-state-error`, `editor-paper-split`, `editor-tablet`, `editor-phone` |
+| [03 Collection header](boards/03-collection-header.html) | Uncontrolled Practice / Outside the gap header: Tangle (proposed) and three alternatives, six level colours with the level in text, online, A4 colour and A4 black and white, Resource Hub at the original 30 mm height; black and white equals colour for every header type | `header-concept-{tangle,door,plane,mic}`, `header-levels`, `header-a4-colour`, `header-a4-bw`, `header-online`, `header-hub` |
+| [04 Shared lesson editor](boards/04-shared-editor.html) | Drawn from live captures: the three editors as they are, what stays exactly as it is, right panel folds as tabs (row 20), the Classes paper split in the Hub (row 23), and picture sizes for screen and paper | `editor-anatomy`, `editor-classes`, `editor-lesson`, `editor-hub`, `editor-state-version`, `editor-paper-split`, `editor-picture-screen`, `editor-picture-paper` |
 | [05 A4 fit and AI placeholders](boards/05-a4-fit.html) | A4 fit tab in SuiteScript: A/B worksheet with pages per version and the key, overflow named by component, corrections, image placement in mm, readability, revision compare (illustrative data). AI asset placeholders: paste, brief and cost, Generate or Upload instead, making, result, failure, replace | `a4-fit-overview`, `a4-revisions`, `a4-placeholders` |
 | [06 Activities](boards/06-activities.html) | Rows 1–19 | `row-01` … `row-19` |
 | [07 Resource Hub](boards/07-resource-hub.html) | Rows 20–25 | `row-20` … `row-25` |
@@ -33,9 +33,9 @@ Everything marked **Proposed design** is a proposal. Numbers marked **Illustrati
 | Area | v1 | v2 |
 |---|---|---|
 | SuiteScript | Kept an ELT Suite frame; autosave on valid parse | No ELT Suite header or footer at all: SuiteScript top bar with only pop out and close at the top right. Errors open a dedicated error window with a Fix with AI diff. Pop-out behaves like a music mini player (compact, standard, wide). The live teaching right pane pops out the same way in the ELT Suite theme. Full code-editor toolset and icon family |
-| Collection header | “Open floor” artwork; grey, white-band mono header | Three fresh concepts (none of the rejected ones); “Step outside” recommended. Black and white is the colour header in greys for every header type: same band, cover, fade and chip |
+| Collection header | “Open floor” artwork; grey, white-band mono header | Three fresh concepts (none of the rejected ones); “Tangle” proposed (straight lines that tangle), with three alternatives. Black and white is the colour header in greys for every header type: same band, cover, fade and chip |
 | Board games | Ring layout and avatar slots | Three named boards (regular, circular, snakes and ladders) in all nine views. Counters in a slot under the prompt; snakes and ladders start and end in the lower part of a square, with prompts on white plates |
-| Shared editor | Shell described | Same sample at the same viewport in all three places, with an explicit list of what differs, plus states, paper split and responsive layouts |
+| Shared editor | Shell described | Rebuilt from captures of the live app: every live control in its place, only three changes outlined (tabs, Hub split, picture sizes) |
 | A4 fit | Measuring and placement records | A visible fit view inside SuiteScript: pages per learner version and key, problems named by component ID, allowed corrections only, placement in mm, revision compare |
 | AI placeholders | Brief stored in the private key | Full state set (placeholder, brief and cost, Generate / Upload instead side by side, making, result, failure, in place). Nothing runs until the teacher chooses. No AI video |
 | 55 rows | One coverage table | A proposed After for every row, each built on one of the shared patterns |
@@ -81,7 +81,7 @@ Current code this builds on:
 |---|---|---|
 | `SuiteScriptWindow` | SuiteScript, A4 fit | Dark theme vars `--ss-*` in `assets/base.css`; no ELT Suite chrome |
 | `MiniPlayerWindow` | SuiteScript pop-out, live pane pop-out | Document Picture-in-Picture with a small-window fallback; breakpoints by height (140 px) and width (640 px) |
-| `LessonEditorShell` | Classes, lessons, Hub | Only the context slots change (`assets/editor.js`, `CTX`) |
+| `LessonEditorShell` | Classes, lessons, Hub | Wraps the existing task card, toolbar, notes and picture popover. Each place keeps its own top bar and folds (`assets/editor.js`, `PROD`, `PANES`) |
 | Picker window | Rows 26, 28, 34, 41, 46–49 | `AddWindow` layout |
 | Steady dialog | Rows 29, 30, 32, 36, 38, 39, 50, 51 | Height fixed by tallest page |
 | AI assistant window | Rows 24, 35, 37, 43, 45, 55 | Credits shown first; apply, try again, undo |
@@ -97,36 +97,46 @@ Build in this order. Each step should land on its own and pass `npm run build` a
 
 1. **Patterns first.** Picker window, steady dialog, AI assistant window, people picker, toast and menu hover.
    - Accept when: moving between tabs or sources never changes a window’s height; each main button names the action and the count.
-2. **Lesson editor shell.** One shell for Classes, lessons and Hub (board 04).
-   - Accept when: the same lesson renders identically in all three at 1440 × 900 except the documented context slots;
-   - the right panel is tabs and fits at 900 px high without scrolling;
-   - the paper split handle and presets work in the Hub and are remembered per teacher;
-   - in-line elements return to the learner view when you click away.
-3. **SuiteScript window** (board 01).
+2. **Lesson editor** (board 04). Change only what is outlined in dashed blue.
+   - Accept when:
+     - every control in section B of board 04 is still there, in the same place, with the same label, shortcut and behaviour;
+     - each teacher’s toolbar settings (`toolbarPrefs.ts`) still apply;
+     - the Hub right panel shows its four folds as tabs, with the same contents, and nothing needs scrolling at 900 px high;
+     - Classes and standalone lessons get tabs only if the owner agrees (decision 6);
+     - the Hub Paper view uses the Classes split component and grip, remembered per teacher.
+3. **Picture sizes for screen and paper** (board 04, section G).
+   - Accept when:
+     - pictures saved before the change look and print exactly as today;
+     - the Size row has a Screen | Paper switch and every other popover row is unchanged;
+     - Paper “Same as screen” is on by default; turned off, the paper size, fit and placement print in mm;
+     - the corner drag changes the size of the view you are in and shows mm on paper;
+     - `worksheetHtml.ts` reads `print` first, then the screen size; SuiteScript’s A4 fit writes the same `print`;
+     - paper sizes are clamped to the printable width of A4, Letter and A5.
+4. **SuiteScript window** (board 01).
    - Accept when:
      - there is no ELT Suite header or footer, only pop out and close at the top right;
      - there is no Cancel or Apply, and every readable change is saved within 600 ms;
      - Ctrl F, Ctrl Shift P, completion, folding, minimap and the Problems panel work;
      - closing with a problem keeps the last working version and a draft;
      - Fix with AI sends only the broken lines and nothing changes until “Use the fix”.
-4. **Pop-outs** (board 01).
+5. **Pop-outs** (board 01).
    - Accept when:
      - the SuiteScript pop-out and the live teaching pane open as Picture-in-Picture with the small-window fallback;
      - the compact, standard and wide layouts switch at 140 px high and 640 px wide;
      - the live pop-out is never part of a screen share.
-5. **Collection header** (board 03).
+6. **Collection header** (board 03).
    - Accept when:
      - the band stays 30 mm (24 mm on A5);
      - the level shows as text and colour, using the six approved colours;
      - in black and white every header type keeps its band, cover, fade and chip in greys;
      - the Resource Hub detail shows the header at the original height.
    - Artwork needs owner approval first (see decisions).
-6. **Board games** (board 02).
+7. **Board games** (board 02).
    - Accept when:
      - all nine views match the previews;
      - no counter, snake or ladder covers prompt text, on screen or in print;
      - the boards are upright on A4 with no rotation.
-7. **A4 fit and placeholders** (board 05).
+8. **A4 fit and placeholders** (board 05).
    - Accept when:
      - each learner version and the key are measured as separate pages by the PDF renderer;
      - every problem names a component ID and an amount in mm or pt;
@@ -135,20 +145,29 @@ Build in this order. Each step should land on its own and pass `npm run build` a
      - pasting a placeholder never spends credits;
      - Generate and Upload instead sit side by side;
      - the brief never reaches learners, PDFs or Class copies.
-8. **Activities and Hub rows** (boards 06 and 07).
+9. **Activities and Hub rows** (boards 06 and 07).
    - Accept when each row matches its preview and its interaction line in `mapping.md`.
    - Paper follows the worksheet house style in `CLAUDE.md`.
    - The new kinds (maze, logic grid, form) also need import kinds (`functions/ai/import-types.js`, `import-elements.js`) and paper renderers.
-9. **Windows rows 26–55** (board 08). Accept when each is built on its pattern and matches its preview.
+10. **Windows rows 26–55** (board 08). Accept when each is built on its pattern and matches its preview.
+
+## Don’t break anything
+
+These designs change only what a row asks for. For every step:
+
+- Keep every existing control in its place, with its label, shortcut and behaviour, unless a row changes it. Board 04 section B lists the editor’s.
+- Keep each teacher’s toolbar settings, saved views and remembered panel sizes.
+- Keep existing data readable: new fields are optional, and an old record looks and prints as it did.
+- Run `npm run build` and `npm run smoke`, and compare screenshots of Classes, a standalone lesson and the Hub editor before and after. Any difference outside the outlined changes is a bug.
 
 Copy: do not rewrite website copy. Use only the short new labels shown on the boards for new controls, in the house style (`CLAUDE.md`).
 
 ## Decisions for the owner
 
-1. **Header artwork:** “Step outside” (door, recommended), “Take off” (plane) or “Open mic”. Artwork is final only after approval.
+1. **Header artwork:** “Tangle” (proposed: lines that run straight, then tangle), or the alternatives “Step outside” (door), “Take off” (plane) or “Open mic”. Artwork is final only after approval.
 2. **Circular board:** should the new circular board replace the old `circles` style for new boards, with saved boards kept as they are?
 3. **Regular board track:** should the new winding track (`track`) become the default layout for regular boards?
 4. **“Order and rank”:** the working name for the merged Strip Story and Ranking gallery entry.
 5. **Outside the gap:** is it the same collection as Uncontrolled Practice (one header, two names) or a separate one with its own art?
-6. **SuiteScript button:** should SuiteScript be its own named toolbar button in the task card (proposed), rather than under More?
+6. **Tabs everywhere:** row 20 asks for tabs in the Hub editor. Should Classes and standalone lessons get the same tabs for consistency, each keeping its own folds? SuiteScript stays where it is today in each place.
 7. **PR #409:** split it as described above, or close it and start again from v2.
