@@ -1,7 +1,7 @@
 """Render the design boards to PNG previews.
 
 Every element with data-shot="name" becomes previews/name.png, and each board also gets a
-full-page image, previews/board-<file>.png. Run from anywhere:
+full-page image, previews/board-<file>.jpg. Run from anywhere:
     python3 docs/design/2026-12-wishes/render.py [board.html ...]
 Needs Python Playwright and a local Chrome or Chromium.
 """
@@ -28,7 +28,7 @@ def main(names):
             page.goto(f.as_uri())
             page.evaluate('document.fonts.ready')
             page.wait_for_timeout(250)
-            page.screenshot(path=str(OUT / f'board-{f.stem}.png'), full_page=True)
+            page.screenshot(path=str(OUT / f'board-{f.stem}.jpg'), full_page=True, type='jpeg', quality=82)
             for el in page.query_selector_all('[data-shot]'):
                 el.screenshot(path=str(OUT / f"{el.get_attribute('data-shot')}.png"))
             print('rendered', f.name, *(['ERRORS:'] + errors if errors else []))
