@@ -1,0 +1,114 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Uncontrolled Practice header</title>
+<link rel="stylesheet" href="../assets/base.css">
+<style>
+/* The existing band (worksheetHtml.ts): 30mm, grid 1fr 34%, Name box, title Karla 800 15.5pt, cover fading
+   into #ecebe7 over 28%, brand chip bottom right. The collection adds three things only: the collection name
+   above the title, its own graphic in place of the class cover, and a level badge on the chip. */
+.h { --mm: 3.4px; --lv: #529c9b; width: calc(210 * var(--mm)); height: calc(30 * var(--mm)); background: #ecebe7; display: grid; grid-template-columns: 1fr 34%; position: relative; overflow: hidden; }
+.h.bw { filter: grayscale(1); }
+.h .l { padding-left: calc(12 * var(--mm)); display: flex; flex-direction: column; justify-content: space-between; }
+.h .nb { width: 78%; height: calc(10 * var(--mm)); background: #fff; padding: calc(1.2 * var(--mm)) calc(3 * var(--mm)) 0; font: 600 calc(2.47 * var(--mm)) var(--sans); letter-spacing: .08em; text-transform: uppercase; color: #3d3a36; }
+.h .cname { font: 800 calc(2.3 * var(--mm)) var(--sans); letter-spacing: .2em; text-transform: uppercase; color: color-mix(in srgb, var(--lv) 78%, #262420); margin-bottom: calc(1.2 * var(--mm)); display: flex; align-items: center; gap: calc(1.4 * var(--mm)); }
+.h .cname::before { content: ''; width: calc(5 * var(--mm)); height: calc(.7 * var(--mm)); border-radius: 9px; background: var(--lv); }
+.h h4 { font: 800 calc(5.47 * var(--mm))/1.1 var(--sans); color: #4b4843; margin: 0 0 calc(3.2 * var(--mm)); }
+.h .r { position: relative; overflow: hidden; }
+.h .r > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.h .r::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, #ecebe7 0%, rgba(236,235,231,0) 28%); }
+.h .bchip { position: absolute; z-index: 2; right: calc(12 * var(--mm)); bottom: calc(3.2 * var(--mm)); display: flex; align-items: stretch; border-radius: calc(1.6 * var(--mm)); overflow: hidden; background: rgba(255,255,255,.9); }
+.h .bchip .lvl { display: grid; place-items: center; min-width: calc(8.6 * var(--mm)); padding: 0 calc(1.6 * var(--mm)); background: var(--lv); color: #fff; font: 800 calc(3.9 * var(--mm)) var(--sans); letter-spacing: .02em; }
+.h .bchip .br { padding: calc(1.6 * var(--mm)) calc(2.6 * var(--mm)) calc(1.4 * var(--mm)); display: flex; flex-direction: column; align-items: flex-end; gap: calc(.6 * var(--mm)); }
+.h .logo { display: flex; align-items: center; gap: calc(1 * var(--mm)); font: 800 calc(3.6 * var(--mm)) var(--sans); color: #2f2c28; }
+.h .logo svg { width: calc(3.8 * var(--mm)); height: calc(3.8 * var(--mm)); }
+.h .kick { font: 700 calc(2.65 * var(--mm)) var(--sans); letter-spacing: .04em; color: #3d3a36; }
+.grid6 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 22px; }
+.lab { font: 800 10.5px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--soft); margin: 0 0 6px; display: flex; gap: 8px; align-items: center; }
+.lab i { width: 12px; height: 12px; border-radius: 4px; }
+.concepts { display: grid; gap: 22px; }
+.concept { display: grid; grid-template-columns: 714px 1fr; gap: 24px; align-items: center; }
+.concept h3 { font: 600 19px var(--serif); margin-bottom: 6px; }
+.concept p { margin: 0; color: var(--muted); font-size: 13.5px; }
+.spec { width: 100%; border-collapse: collapse; }
+.spec td, .spec th { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--hair); font-size: 13px; vertical-align: top; }
+.spec th { font: 800 10.5px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--soft); }
+.hub { width: 1180px; background: #fff; border-radius: 16px; box-shadow: var(--sh-1); overflow: hidden; display: grid; grid-template-columns: 1fr 340px; }
+.hub .pv { background: #e6e4df; padding: 22px; display: grid; place-items: start center; }
+.hub .side { padding: 22px; display: flex; flex-direction: column; gap: 14px; }
+</style></head><body><script src="../assets/icons.js"></script>
+<header class="board-head"><div><div class="k">Board 05 · Uncontrolled Practice header (Wishes 007)</div><h1>A header that says “your turn to talk”</h1>
+<p>Same architecture and the same 30 mm as today's worksheet band. The collection adds only three things: its name above the title, its own graphic in place of the class cover, and the level on the brand chip in the level colour. The worksheet body stays standard ELT Suite. Black and white prints the header exactly as in colour, in greys.</p></div><span class="stamp">Proposed design · artwork for review</span></header>
+<div id="out"></div>
+<script>
+const LEVELS = [['A1', 'Coral', '#d77869'], ['A2', 'Amber', '#d6a04b'], ['A2/B1', 'Sage', '#83a47d'], ['B1', 'Lagoon', '#529c9b'], ['B2', 'Cornflower', '#738dc0'], ['C1', 'Orchid', '#a07bac']];
+const G1 = '#ecebe7', G2 = '#dedbd5', G3 = '#c9c5be';
+const AL = c => `color-mix(in srgb, ${c} 42%, white)`;
+// Three original graphics in the class-cover language (600 × 200, greys plus one colour), none of them the rejected
+// lines-to-curves, grid-to-paths or bubbles-to-paths ideas.
+const ART = {
+  // 1 Open floor: three voices start at once and their circles overlap. Nobody holds the script.
+  floor: c => `<rect width="600" height="200" fill="${G1}"/>
+    ${[[318, 82, c], [470, 44, G3], [190, 158, G3]].map(([x, y, f], k) => [64, 46, 28, 12].map((r, i) => `<circle cx="${x}" cy="${y}" r="${r * (k ? .9 : 1.15)}" fill="none" stroke="${k ? f : (i % 2 ? AL(c) : c)}" stroke-width="${i === 3 ? 0 : 7}" ${i === 3 ? `fill="${k ? G3 : c}"` : ''} opacity="${k ? .9 : 1}"/>`).join('')).join('')}
+    <circle cx="470" cy="44" r="9" fill="#fff"/><circle cx="190" cy="158" r="9" fill="#fff"/>`,
+  // 2 Off the page: a strip of worksheet lines ends and the last word leaves as a paper plane… rejected? no: a microphone passed on
+  mic: c => `<rect width="600" height="200" fill="${G1}"/>
+    <path d="M250 200 C300 150 360 150 420 120 S520 60 600 70" fill="none" stroke="${G2}" stroke-width="26" stroke-linecap="round"/>
+    <g transform="translate(470 92) rotate(-28)"><rect x="-17" y="-40" width="34" height="58" rx="17" fill="${c}"/><rect x="-17" y="-40" width="34" height="58" rx="17" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="2 7" opacity=".7"/><rect x="-5" y="18" width="10" height="44" rx="4" fill="${G3}"/></g>
+    <path d="M512 50a40 40 0 0 1 22 26M526 34a62 62 0 0 1 32 40" fill="none" stroke="${c}" stroke-width="6" stroke-linecap="round"/>
+    <circle cx="350" cy="150" r="22" fill="#fff"/><circle cx="350" cy="150" r="10" fill="${G3}"/>
+    <circle cx="560" cy="160" r="16" fill="${AL(c)}"/>`,
+  // 3 Stepping out: a row of identical tiles, then learners take their own steps beyond them.
+  steps: c => `<rect width="600" height="200" fill="${G1}"/>
+    <rect x="200" y="148" width="400" height="52" fill="${G2}"/>
+    ${[230, 280, 330].map(x => `<rect x="${x}" y="124" width="36" height="24" rx="5" fill="${G3}"/>`).join('')}
+    ${[[392, 104, 40, 30, AL(c), -8], [450, 70, 46, 34, c, 10], [520, 42, 40, 30, AL(c), -14], [548, 120, 34, 26, G3, 18]].map(([x, y, w, h, f, a]) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="8" fill="${f}" transform="rotate(${a} ${x + w / 2} ${y + h / 2})"/>`).join('')}
+    <circle cx="473" cy="87" r="6" fill="#fff"/>`,
+};
+const MARK = '<svg viewBox="0 0 48 48"><rect width="48" height="48" rx="12" fill="#d98f63"/><rect x="14" y="12" width="5.5" height="24" rx="2.75" fill="#fff"/><rect x="14" y="12" width="21" height="5.5" rx="2.75" fill="#fff"/><rect x="14" y="21.25" width="15" height="5.5" rx="2.75" fill="#fff"/><rect x="14" y="30.5" width="21" height="5.5" rx="2.75" fill="#fff"/></svg>';
+const header = (art, lv, bw = false, mm = 3.4, title = 'Plans for the weekend', klass = 'Evening group') => `<div class="h ${bw ? 'bw' : ''}" style="--lv:${lv[2]};--mm:${mm}px"><div class="l"><div class="nb">Name</div><div><div class="cname">Uncontrolled Practice</div><h4>${title}</h4></div></div><div class="r"><svg viewBox="0 0 600 200" preserveAspectRatio="xMidYMid slice">${ART[art](lv[2])}</svg><div class="bchip"><span class="lvl">${lv[0]}</span><span class="br"><span class="logo">${MARK}ELT Suite</span><span class="kick">${klass} · ${lv[0]}</span></span></div></div></div>`;
+const B1 = LEVELS[3];
+const today = `<div class="h" style="--mm:3.4px"><div class="l"><div class="nb">Name</div><h4 style="margin-bottom:calc(3.2*var(--mm))">Plans for the weekend</h4></div><div class="r"><svg viewBox="0 0 600 200" preserveAspectRatio="xMidYMid slice"><rect width="600" height="200" fill="#ecebe7"/><path d="M0 120 C100 90 200 150 300 120 S500 90 600 120 V200 H0z" fill="#dedbd5"/><path d="M0 150 C120 125 220 175 330 148 S520 125 600 150 V200 H0z" fill="#ecc6ad"/><path d="M0 175 C110 160 240 195 360 172 S530 160 600 178 V200 H0z" fill="#d98f63"/><circle cx="500" cy="55" r="24" fill="#d98f63" opacity=".85"/></svg><div class="bchip"><span class="br"><span class="logo">${MARK}ELT Suite</span><span class="kick">Evening group · B1</span></span></div></div></div>`;
+const sheet = (bw) => `<div class="sheet ${bw ? '' : ''}" style="--mm:2.6px;--acc:${bw ? '#262420' : '#d98f63'}">${header('floor', B1, bw, 2.6)}
+  <div class="sbody"><div class="sec">Speaking</div>
+  <div class="ex"><span class="no">1</span><div><div class="ins">Work in pairs. Make plans for Saturday. Use <i>going to</i> and <i>might</i>.</div><div style="font-size:calc(3.4*var(--mm));line-height:1.5">Agree on two things to do. One of you has a problem with each idea. Find a solution together.</div></div></div>
+  <div class="ex"><span class="no">2</span><div><div class="ins">Useful language</div><div style="display:flex;flex-wrap:wrap;gap:calc(1.6*var(--mm))">${['I’m going to…', 'We might…', 'What about…?', 'I can’t, because…', 'How about instead…?'].map(x => `<span style="border:1px solid #a9a49d;border-radius:99px;padding:calc(.8*var(--mm)) calc(2.6*var(--mm));font-size:calc(3.2*var(--mm))">${x}</span>`).join('')}</div></div></div>
+  <div class="ex"><span class="no">3</span><div><div class="ins">Write your final plan.</div>${[0, 1, 2, 3, 4].map(() => '<div class="wl"></div>').join('')}</div></div></div>
+  <div class="foot"><span>Uncontrolled Practice · Plans for the weekend</span><span class="pn">1</span></div></div>`;
+document.getElementById('out').innerHTML = `
+<section class="frame"><div class="frame-head"><span class="n">A · Today</span><h2>The current band, from worksheetHtml.ts</h2></div>
+<div data-shot="header-today">${today}</div>
+<div class="notes"><div><b>Keep</b>Grey band #ecebe7, 30 mm; white Name box; title Karla 800 15.5pt; graphic on the right fading in over 28%; white chip with the ELT Suite (or organisation) logo and the kicker, class · level.</div><div><b>Add</b>“Uncontrolled Practice” in Karla 800 6.5pt, letter-spaced, in the level colour, above the title. The collection graphic replaces the class cover. A level badge joins the chip on its left: white Karla 800 in the level colour, so the level is always in text.</div><div><b>Height</b>Exactly 30 mm, like every other band. Title, Name box and chip stay in their places.</div></div></section>
+
+<section class="frame"><div class="frame-head"><span class="n">B · Three concepts</span><h2>Fresh ideas for “uncontrolled”, shown at B1</h2></div>
+<div class="concepts" data-shot="header-concepts">
+<div class="concept">${header('floor', B1)}<div><h3>1 · Open floor <span class="chip accent" style="vertical-align:3px;margin-left:6px">Recommended</span></h3><p>Three voices start at once and their circles overlap. One is in the level colour; the others are classmates in grey. Nobody holds the script: talk spreads and meets.</p></div></div>
+<div class="concept">${header('mic', B1)}<div><h3>2 · Pass the mic</h3><p>The microphone has been handed over to the learner, with sound coming out of it. The teacher's role steps back.</p></div></div>
+<div class="concept">${header('steps', B1)}<div><h3>3 · Stepping out</h3><p>A neat row of identical tiles (controlled practice), then larger stones set at angles that learners choose for themselves.</p></div></div>
+</div></section>
+
+<section class="frame"><div class="frame-head"><span class="n">C · Six levels</span><h2>Open floor in A1, A2, A2/B1, B1, B2 and C1 · colour and black and white</h2></div>
+<div class="grid6" data-shot="header-levels">
+${LEVELS.map(lv => `<div><p class="lab"><i style="background:${lv[2]}"></i>${lv[0]} · ${lv[1]} ${lv[2]} · colour</p>${header('floor', lv, false, 3.3)}</div><div><p class="lab"><i style="background:#999"></i>${lv[0]} · black and white</p>${header('floor', lv, true, 3.3)}</div>`).join('')}
+</div>
+<div class="notes"><div><b>Colour</b>The level colour is used in the header only: the graphic's main voice, the small rule before the collection name, and the level badge. The worksheet body keeps the class accent as now.</div><div><b>Black and white</b>The same header in greys, as you asked: same band, same graphic, same chip. The level stays readable because it is printed as text on the badge and in the kicker.</div><div><b>Body</b>Nothing below the band changes. Exercises, sections, Useful language, ruled lines and the footer follow the house style.</div></div></section>
+
+<section class="frame"><div class="frame-head"><span class="n">D · On screen and on paper</span><h2>Online worksheet view, A4 colour and A4 black and white</h2></div>
+<div class="row" style="gap:30px;align-items:flex-start">
+<div data-shot="header-online"><p class="cap">Online · Resource Hub worksheet preview</p><div class="hub"><div class="pv">${sheet(false)}</div><div class="side"><span class="k">Uncontrolled Practice · B1</span><div class="serif" style="font-size:24px">Plans for the weekend</div><div class="muted" style="font-size:13.5px">Make and change plans with going to and might. Face-to-face and online.</div><div style="display:flex;gap:6px;flex-wrap:wrap"><span class="chip">Pairs</span><span class="chip">20 minutes</span><span class="chip">Future forms</span></div><span class="btn primary">Copy to a class</span><span class="btn">Download PDF</span><div class="muted" style="font-size:12.5px">The header shows on screen and in the PDF at the same 30 mm height as other worksheets.</div></div></div></div>
+</div>
+<div class="row" style="gap:30px;margin-top:28px">
+<div data-shot="header-a4-colour"><p class="cap">A4 colour</p>${sheet(false)}</div>
+<div data-shot="header-a4-bw"><p class="cap">A4 black and white</p><div style="filter:grayscale(1)">${sheet(true)}</div></div>
+</div></section>
+
+<section class="frame"><div class="frame-head"><span class="n">E · Specification</span><h2>For Codex</h2></div>
+<table class="spec">
+<tr><th>Part</th><th>Specification</th></tr>
+<tr><td>Band</td><td>Unchanged: 30 mm (24 mm on A5), #ecebe7, grid 1fr 34%, side padding var(--side). The collection band is the normal band with a collection option, not a new header.</td></tr>
+<tr><td>Collection name</td><td>“Uncontrolled Practice” above the title, Karla 800 6.5pt, letter-spacing .2em, uppercase, colour = level colour mixed 78% with ink #262420 (contrast 4.5:1 on #ecebe7 for all six), with a 5 × .7 mm rule in the level colour before it. Title moves up by the line's height; the title's bottom margin stays 3.2 mm.</td></tr>
+<tr><td>Graphic</td><td>The “Open floor” SVG (600 × 200, greys #ecebe7, #dedbd5, #c9c5be plus the level colour and its 42% tint) in place of the class cover, with the same 28% fade. Kept as a preset key such as collection:uncontrolled.</td></tr>
+<tr><td>Level badge</td><td>Joined to the left of the brand chip, same height, min 8.6 mm wide, level colour, white Karla 800 11pt. The kicker still reads class · level.</td></tr>
+<tr><td>Level colours</td><td>A1 #D77869 · A2 #D6A04B · A2/B1 #83A47D · B1 #529C9B · B2 #738DC0 · C1 #A07BAC. From the activity's level; no C2.</td></tr>
+<tr><td>Black and white</td><td>For every header type (class, organisation, collection), the mono print keeps the colour band and graphic and turns them grey (filter: grayscale(1)) instead of the current white band with a black rule (MONO_CSS .band, .band-cover rules).</td></tr>
+<tr><td>Resource Hub</td><td>Worksheets in this collection show this header in the Hub preview and in Hub PDFs. Replace the 25 mm headerImage drawing in ResourceRichPdf with the same 30 mm band so the height matches the original header exactly.</td></tr>
+</table></section>`;
+</script>
+</body></html>
