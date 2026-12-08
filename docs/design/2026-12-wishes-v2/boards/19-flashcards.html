@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="en-GB"><head><meta charset="utf-8"><title>19 Flashcards</title>
+<link rel="stylesheet" href="../assets/base.css">
+<link rel="stylesheet" href="../assets/r5.css">
+<script src="../assets/icons.js"></script>
+<script src="../assets/appmarks.js"></script>
+<script src="../assets/r5.js"></script>
+<style>
+.fc { --fc: #7a4fa3; --fc-soft: #f3eef8; }
+.gap { width: 100%; border-collapse: separate; border-spacing: 0; background: #fff; border-radius: 16px; box-shadow: 0 0 0 1px #e6e4e0; overflow: hidden; font-size: 13.5px; }
+.gap th { text-align: left; font: 800 10px var(--sans); letter-spacing: .14em; text-transform: uppercase; color: #8a857e; padding: 12px 16px; background: #fbfaf8; border-bottom: 1px solid #ebe8e3; }
+.gap td { padding: 12px 16px; border-bottom: 1px solid #f1efeb; vertical-align: top; line-height: 1.45; color: #4a4640; }
+.gap tr:last-child td { border-bottom: 0; }
+.gap td:first-child { font-weight: 700; color: var(--ink); width: 180px; }
+.gap td:nth-child(2) { width: 290px; }
+.st { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 6px; font: 700 11px var(--sans); white-space: nowrap; }
+.st.have { background: #e8f0e9; color: #2f4a35; }
+.st.part { background: #f6efd9; color: #6d5413; }
+.st.miss { background: #fbeee6; color: #8c4a2a; }
+.st.skip { background: #f1efeb; color: #77726b; }
+.gap td b.pr { display: inline-block; font: 800 10px var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--fc); margin-right: 8px; }
+/* Set page */
+.modes { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; }
+.mode { border-radius: 16px; background: #fff; box-shadow: 0 0 0 1px #e8e3ee; padding: 16px; display: flex; flex-direction: column; gap: 8px; }
+.mode .ic { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; background: var(--fc-soft); color: var(--fc); }
+.mode .ic svg { width: 20px; height: 20px; }
+.mode b { font: 600 16px var(--serif); }
+.mode span { font-size: 12.5px; color: #77726b; line-height: 1.4; }
+.mode.new { box-shadow: 0 0 0 1.5px var(--fc); }
+.mode .n { align-self: flex-start; font: 800 9px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--fc); }
+.sethead { display: flex; align-items: flex-end; gap: 16px; margin-bottom: 24px; }
+.sethead h2 { font: 600 32px/1.1 var(--serif); margin: 0 0 8px; }
+.sethead .sp { flex: 1; }
+.meta { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.btn.fcp { background: var(--fc); border-color: var(--fc); color: #fff; }
+.rows { margin-top: 24px; background: #fff; border-radius: 16px; box-shadow: 0 0 0 1px #e6e4e0; overflow: hidden; }
+.rows .hd, .rows .r { display: grid; grid-template-columns: 40px 1.1fr 1.6fr 96px 120px 96px; gap: 16px; align-items: center; padding: 0 16px; }
+.rows .hd { height: 40px; font: 800 10px var(--sans); letter-spacing: .14em; text-transform: uppercase; color: #8a857e; background: #fbfaf8; border-bottom: 1px solid #ebe8e3; }
+.rows .r { height: 56px; border-bottom: 1px solid #f1efeb; font-size: 14px; }
+.rows .r:last-child { border-bottom: 0; }
+.rows .r .w { font: 600 16px var(--serif); }
+.rows .r .m { color: #5a5650; }
+.rows .r .pic { width: 40px; height: 40px; border-radius: 8px; background: linear-gradient(135deg, #e9e2f1, #d9cfe6); }
+.rows .r .au { display: inline-flex; gap: 4px; align-items: center; font: 600 12px var(--sans); color: #66615b; }
+.rows .r .au svg { width: 16px; height: 16px; color: var(--fc); }
+.star { color: #c9c4bc; } .star.on { color: #c58a1d; }
+.star svg { width: 18px; height: 18px; }
+.mast { height: 6px; border-radius: 3px; background: #ece9e4; position: relative; overflow: hidden; }
+.mast i { position: absolute; inset: 0 auto 0 0; background: var(--fc); border-radius: 3px; }
+/* Share dialog */
+.dlg { border-radius: 20px; background: #fff; box-shadow: 0 0 0 1px #e6e4e0, 0 32px 64px -24px rgba(40,30,20,.45); overflow: hidden; }
+.dlg .hd { display: flex; align-items: center; gap: 16px; padding: 16px 24px; border-bottom: 1px solid #efece7; }
+.dlg .hd h3 { margin: 0; font: 600 22px var(--serif); }
+.dlg .hd .sp { flex: 1; }
+.dlg .bd { padding: 24px; display: flex; flex-direction: column; gap: 24px; }
+.dlg .ft { display: flex; align-items: center; gap: 8px; padding: 16px 24px; border-top: 1px solid #efece7; }
+.dlg .ft .sp { flex: 1; }
+.q { display: flex; flex-direction: column; gap: 12px; }
+.q > b { font: 700 14px var(--sans); }
+.q p { margin: 0; font-size: 12.5px; color: #77726b; }
+.pickc { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.pickc > span { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 12px; box-shadow: 0 0 0 1px #e2ded8; font: 600 14px var(--sans); }
+.pickc > span small { display: block; font-weight: 500; font-size: 12px; color: #8a857e; }
+.pickc > span.on { box-shadow: 0 0 0 2px var(--ink); }
+.pickc .cb { width: 20px; height: 20px; border-radius: 6px; box-shadow: inset 0 0 0 1.5px #b9b3ab; flex: none; display: grid; place-items: center; }
+.pickc .on .cb { background: var(--ink); box-shadow: none; color: #fff; }
+.pickc .cb svg { width: 14px; height: 14px; }
+.ckl { display: flex; flex-wrap: wrap; gap: 8px; }
+.two { display: grid; grid-template-columns: 560px 1fr; gap: 32px; align-items: start; }
+/* Teacher progress */
+.prog { background: #fff; border-radius: 16px; box-shadow: 0 0 0 1px #e6e4e0; overflow: hidden; }
+.prog .top { display: grid; grid-template-columns: repeat(4, 1fr); border-bottom: 1px solid #ebe8e3; }
+.prog .top div { padding: 16px 24px; border-right: 1px solid #f1efeb; }
+.prog .top div:last-child { border-right: 0; }
+.prog .top b { display: block; font: 600 28px/1 var(--serif); margin-bottom: 4px; }
+.prog .top span { font-size: 12.5px; color: #77726b; }
+.pt { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.pt th { text-align: left; font: 800 10px var(--sans); letter-spacing: .14em; text-transform: uppercase; color: #8a857e; padding: 12px 16px; background: #fbfaf8; }
+.pt td { padding: 0 16px; height: 48px; border-top: 1px solid #f1efeb; color: #4a4640; }
+.pt td.nm { font-weight: 700; color: var(--ink); }
+.pt .fa { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; color: #fff; font: 700 11px var(--sans); margin-right: 12px; vertical-align: middle; }
+.pt .mast { width: 120px; display: inline-block; vertical-align: middle; margin-right: 8px; }
+.pt .never { color: #9a5148; font-weight: 600; }
+.side { display: flex; flex-direction: column; gap: 16px; }
+.hardw { display: flex; flex-direction: column; gap: 8px; }
+.hardw div { display: flex; align-items: center; gap: 12px; font-size: 14px; }
+.hardw div b { font: 600 15px var(--serif); flex: 1; }
+.hardw div small { color: #8a857e; font-weight: 600; }
+/* Learner */
+.lrow { display: grid; grid-template-columns: 392px 392px 1fr; gap: 32px; align-items: start; }
+.lp { padding: 8px 16px 16px; display: flex; flex-direction: column; gap: 16px; flex: 1; }
+.lp small.k { font: 800 10px var(--sans); letter-spacing: .14em; text-transform: uppercase; color: #8a857e; }
+.lp h4 { margin: 4px 0 0; font: 600 24px/1.15 var(--serif); }
+.lmodes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.lmodes > span { height: 64px; border-radius: 16px; background: #fff; box-shadow: 0 0 0 1px #e8e3ee; display: flex; align-items: center; gap: 12px; padding: 0 16px; font: 700 15px var(--sans); }
+.lmodes > span svg { width: 22px; height: 22px; color: var(--fc); }
+.lmodes > span.big { grid-column: span 2; background: var(--fc); color: #fff; box-shadow: none; }
+.lmodes > span.big svg { color: #fff; }
+.qcard { border-radius: 20px; background: #fff; box-shadow: 0 0 0 1px #e8e3ee, 0 12px 24px -16px rgba(60,40,90,.4); padding: 24px; text-align: center; }
+.qcard small { font: 800 10px var(--sans); letter-spacing: .14em; text-transform: uppercase; color: #8a857e; }
+.qcard p { font: 600 20px/1.35 var(--serif); margin: 12px 0 0; }
+.opts { display: flex; flex-direction: column; gap: 8px; }
+.opts span { height: 52px; border-radius: 14px; background: #fff; box-shadow: 0 0 0 1.5px #e2ded8; display: flex; align-items: center; padding: 0 16px; gap: 12px; font: 600 17px var(--serif); }
+.opts span i { width: 24px; height: 24px; border-radius: 50%; background: #f1efeb; display: grid; place-items: center; font: 800 11px var(--sans); font-style: normal; color: #77726b; }
+.opts span.ok { box-shadow: 0 0 0 2px #3f8a57; background: #eef5ef; }
+.opts span.ok i { background: #3f8a57; color: #fff; }
+.match { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.match span { height: 84px; border-radius: 14px; background: #fff; box-shadow: 0 0 0 1.5px #e2ded8; display: grid; place-items: center; text-align: center; padding: 8px; font: 600 14px/1.25 var(--serif); }
+.match span.sel { box-shadow: 0 0 0 2.5px var(--fc); background: var(--fc-soft); }
+.match span.gone { opacity: 0; }
+.timer { display: flex; justify-content: space-between; align-items: center; font: 700 14px var(--sans); }
+.pbar { height: 6px; border-radius: 3px; background: #ece9e4; overflow: hidden; }
+.pbar i { display: block; height: 100%; background: var(--fc); }
+.imp { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+.imp .card { padding: 16px; display: flex; flex-direction: column; gap: 8px; }
+.imp .card b { font: 600 16px var(--serif); }
+.imp .card p { margin: 0; font-size: 12.5px; line-height: 1.5; color: #5a5650; }
+.imp .card .st { align-self: flex-start; margin-top: auto; }
+.imp .card .ic { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; background: var(--fc-soft); color: var(--fc); }
+</style></head><body>
+<div class="board fc">
+  <div class="board-head"><div>
+    <div class="board-kicker">Board 19 · Flashcards</div>
+    <h1 class="board-title">Flashcards that learners practise, and that teachers can follow</h1>
+    <p class="board-lede">What Quizlet does that we don’t yet, and what we add. Sets get study modes (Learn, Match, Write, Spell, Test, Live), stars for hard words and spaced practice. Teachers share a set with a class in one step and see who has opened it, how far each learner is, and which words are hardest.</p>
+  </div><span class="tag-proposed">Proposed · illustrative data</span></div>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">A · Today</span><h2 class="sec-title">A set today: cards, a table and one way to study</h2><span class="sec-note">Captured from the current build</span></div>
+    <div class="ba">
+      <div><span class="lbl">Before · Cards</span><img class="before-img" src="../before/flash-cards.png" alt="A flashcard set in the Cards view today"></div>
+      <div><span class="lbl">Before · Study</span><img class="before-img" src="../before/flash-study.png" alt="A flashcard set in the Study view today"></div>
+    </div>
+    <div class="notes">
+      <div class="note"><h4>One way to study</h4><p>Study flips cards. There is no Learn, Match, Write or Test, and nothing is remembered between visits.</p></div>
+      <div class="note"><h4>Not part of a class</h4><p>Share works person by person. A teacher can’t give a set to a class, and learners can’t find it on their class page.</p></div>
+      <div class="note"><h4>No picture of progress</h4><p>Teachers can’t see who opened a set, how far learners got, or which words are hard. Class notebook practice (Leitner boxes) exists but only for notebook words.</p></div>
+      <div class="note"><h4>Cards carry little</h4><p>Pictures and sound are added by hand. No read-aloud, no star for hard words, no example sentence by default.</p></div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">B · Compared with Quizlet</span><h2 class="sec-title">What Quizlet has, what we have, what we add</h2><span class="sec-note">Quizlet features as publicly listed in 2026. “Partly” means something close exists</span></div>
+    <table class="gap" id="gap"><thead><tr><th>Feature</th><th>ELT Suite today</th><th>Proposal</th></tr></thead><tbody></tbody></table>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">C · Teacher · A set</span><h2 class="sec-title">One page: the modes, the class it’s shared with, the cards</h2></div>
+    <div class="win">
+      <div data-tb='{"app":"files","file":"Travel words","type":"Flashcards","path":"Unit 5","right":"<span class=\"btn\"><i data-i=\"compare\"></i>Comments</span><span class=\"btn fcp\"><i data-i=\"users\"></i>Share with a class</span><span class=\"ava on\">A</span>"}'></div>
+      <div class="win-body">
+        <div class="sethead"><div><h2>Travel words</h2><div class="meta"><span class="tag">24 cards</span><span class="tag">B1</span><span class="tag ok">Shared with B1 Tuesday · due Friday</span><span class="tag">3 stars</span></div></div><span class="sp"></span><span class="btn"><i data-i="sparkle"></i>Fill with AI</span><span class="btn"><i data-i="paper"></i>Print cards</span><span class="btn"><i data-i="plus"></i>Add a card</span></div>
+        <div class="modes" id="modes"></div>
+        <div class="rows" id="rows"></div>
+      </div>
+    </div>
+    <div class="notes">
+      <div class="note"><h4>Modes first</h4><p>Six modes as tiles at the top: the teacher can try each one as a learner. Cards, Table and Design the cards stay as they are, under the ••• menu and the card list.</p></div>
+      <div class="note"><h4>Sound on every card</h4><p>Read-aloud (British or American voice) for every word, unless the teacher records their own. The speaker icon shows which.</p></div>
+      <div class="note"><h4>Fill with AI</h4><p>Type the words; AI adds meanings, an example sentence and a picture from Wikimedia Commons. Every suggestion is shown for checking before it’s added.</p></div>
+      <div class="note"><h4>How well it’s known</h4><p>The bar on each card is the class’s average once the set is shared. Stars mark words the teacher wants practised more.</p></div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">D · Teacher · Share with a class</span><h2 class="sec-title">Give the set to a class, then follow it</h2></div>
+    <div class="two">
+      <div class="dlg">
+        <div class="hd"><h3>Share “Travel words” with a class</h3><span class="sp"></span><span class="tb-ic"><i data-i="close"></i></span></div>
+        <div class="bd">
+          <div class="q"><b>Which classes?</b><div class="pickc"><span class="on"><i class="cb"><i data-i="check"></i></i><span>B1 Tuesday<small>12 learners</small></span></span><span><i class="cb"></i><span>A2 Teens<small>18 learners</small></span></span></div></div>
+          <div class="q"><b>Practise by (optional)</b><div class="ckl"><span class="chip">No date</span><span class="chip on">Friday 11 December</span></div><p>Learners see it in their To do list. You get a note on Saturday about who hasn’t finished.</p></div>
+          <div class="q"><b>Done means</b><div class="seg2"><span>Opened it</span><span class="on">Every card right twice</span><span>A Test score of 80%</span></div></div>
+          <div class="q"><b>Modes learners can use</b><div class="ckl"><span class="chip on">Flashcards</span><span class="chip on">Learn</span><span class="chip on">Match</span><span class="chip on">Write</span><span class="chip on">Spell</span><span class="chip">Test</span></div></div>
+        </div>
+        <div class="ft"><span class="muted small">The set stays yours. Learners can practise it, not change it.</span><span class="sp"></span><span class="btn">Cancel</span><span class="btn fcp">Share with the class</span></div>
+      </div>
+      <div class="side">
+        <div class="panel"><span class="kick">Where it goes</span><h3 class="h-serif" style="margin:8px 0">In the class, under Words</h3><p class="muted small" style="margin:0 0 12px">The set appears on the learner’s class page (board 17, “My words”), in To do while it’s due, and in the class’s lesson list as a row with its own state: “7 of 12 done”.</p><p class="muted small" style="margin:0">It can also go into a lesson as a task: Insert → Flashcards set. The task shows the set and its modes, so it works in Teach live too.</p></div>
+        <div class="panel"><span class="kick">Kept safe</span><p class="muted small" style="margin:8px 0 0">Sharing uses the class’s learner list, so learners who join later get it too and those who leave lose it. Unsharing takes it off the class page; learners’ practice is kept in case it comes back.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">E · Teacher · Who has practised</span><h2 class="sec-title">See every learner’s access and progress, and the hardest words</h2></div>
+    <div class="win">
+      <div data-tb='{"app":"files","file":"Travel words","type":"Flashcards","path":"Unit 5","mid":"<span class=\"seg2\" style=\"margin-left:16px\"><span>Cards</span><span class=\"on\">Learners</span></span>","right":"<span class=\"btn\"><i data-i=\"bell\"></i>Remind who hasn’t started</span><span class=\"btn\"><i data-i=\"download\"></i>Download as CSV</span><span class=\"ava on\">A</span>"}'></div>
+      <div class="win-body" style="display:grid;grid-template-columns:1fr 300px;gap:24px">
+        <div class="prog">
+          <div class="top"><div><b>10 of 12</b><span>have opened it</span></div><div><b>7 of 12</b><span>are done (every card right twice)</span></div><div><b>18 min</b><span>average practice</span></div><div><b>Fri</b><span>practise by, 3 days left</span></div></div>
+          <table class="pt" id="pt"><thead><tr><th>Learner</th><th>Last opened</th><th>Cards known</th><th>Modes used</th><th>Hardest for them</th></tr></thead><tbody></tbody></table>
+        </div>
+        <div class="side">
+          <div class="panel"><span class="kick">Hardest in this class</span><div class="hardw" style="margin-top:12px"><div><b>itinerary</b><small>58% wrong</small></div><div><b>boarding pass</b><small>41%</small></div><div><b>customs</b><small>37%</small></div><div><b>delay</b><small>22%</small></div></div><span class="btn small" style="margin-top:16px"><i data-i="plus"></i>Make a quick quiz from these</span></div>
+          <div class="panel"><span class="kick">Not started</span><p class="muted small" style="margin:8px 0 12px">Gus and Lea haven’t opened the set yet.</p><span class="btn small"><i data-i="send"></i>Send them a reminder</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="notes">
+      <div class="note"><h4>What “opened” means</h4><p>The first and last time the learner opened the set, from any mode. Recorded per learner in the class, not per device.</p></div>
+      <div class="note"><h4>Cards known</h4><p>A card counts as known when it has been answered right twice in Learn, Write, Spell or Test. Flashcards flips alone don’t count.</p></div>
+      <div class="note"><h4>From words to teaching</h4><p>The hardest words become a quiz, a starred set, or a warm-up task in the next lesson in one step.</p></div>
+      <div class="note"><h4>Privacy</h4><p>Only the class’s teachers see this. Learners see their own progress, never a ranking.</p></div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">F · Learner</span><h2 class="sec-title">Learn, Match and the rest, on a phone</h2><span class="sec-note">Short words for B1 learners</span></div>
+    <div class="lrow">
+      <div data-phone><div class="lp">
+        <div><small class="k">B1 Tuesday · from Arda</small><h4>Travel words</h4><span class="muted small">Practise by Friday</span></div>
+        <div><div class="timer"><span>14 of 24 known</span><span class="muted small">2 more times right to finish</span></div><div class="pbar" style="margin-top:8px"><i style="width:58%"></i></div></div>
+        <div class="lmodes" id="lmodes"></div>
+        <div class="panel" style="padding:16px"><span class="kick">Your hard words</span><div class="hardw" style="margin-top:8px"><div><b>itinerary</b><small>★</small></div><div><b>customs</b><small>★</small></div></div></div>
+      </div></div>
+      <div data-phone><div class="lp">
+        <div class="timer"><span>Learn</span><span class="muted small">8 of 24</span></div><div class="pbar"><i style="width:33%"></i></div>
+        <div class="qcard"><small>What’s the word?</small><p>A plan of your journey, with times and places.</p></div>
+        <div class="opts"><span><i>a</i>luggage</span><span class="ok"><i>b</i>itinerary</span><span><i>c</i>customs</span><span><i>d</i>boarding pass</span></div>
+        <div class="panel" style="padding:12px 16px;background:#eef5ef;box-shadow:none"><b style="font:700 14px var(--sans);color:#2f4a35">Right. Next time, you’ll write it.</b></div>
+      </div></div>
+      <div class="side">
+        <div class="panel"><div class="timer" style="margin-bottom:12px"><span>Match</span><span>0:21</span></div><div class="match"><span>delay</span><span class="sel">a bag for clothes when you travel</span><span class="gone">x</span><span>check in</span><span class="sel">suitcase</span><span>when the plane is late</span><span>you show it at the border</span><span class="gone">x</span><span>passport</span></div><p class="muted small" style="margin:12px 0 0">Tap a word, then its meaning. Pairs disappear. Beat your own time: no class ranking.</p></div>
+        <div class="panel"><span class="kick">Live, in class</span><h3 class="h-serif" style="margin:8px 0">Teach live → Flashcards race</h3><p class="muted small" style="margin:0">Teams on the projector, questions on learners’ phones, the same as Quizlet Live. It uses the existing Teach live session, not a new game host (see board 22, removals).</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">G · Getting cards in</span><h2 class="sec-title">Four quick ways to make a set</h2></div>
+    <div class="imp">
+      <div class="card"><span class="ic"><i data-i="paste"></i></span><b>Paste a list</b><p>Today’s Table paste, now also from the Add a card button. Word, tab or dash, meaning, one per line.</p><span class="st have">Have</span></div>
+      <div class="card"><span class="ic"><i data-i="upload"></i></span><b>Bring a Quizlet set</b><p>Quizlet’s Export gives text. Paste it here and the cards come in with their terms and meanings.</p><span class="st miss">Add</span></div>
+      <div class="card"><span class="ic"><i data-i="lesson"></i></span><b>From a lesson</b><p>“Make flashcards” on a lesson collects its word bank, gap answers and glossary into a new set.</p><span class="st miss">Add</span></div>
+      <div class="card"><span class="ic"><i data-i="sparkle"></i></span><b>Ask AI</b><p>“24 travel words for B1 with examples.” Shown for checking, then added. About 1 credit.</p><span class="st miss">Add</span></div>
+    </div>
+  </section>
+</div>
+<script>
+const ic = n => `<i data-i="${n}"></i>`;
+const GAP = [
+  ['Flashcards (flip)', ['have','Study: flip, shuffle, front or back first, keys'], 'Keep. Add “Starred only” and read-aloud.'],
+  ['Learn (adaptive)', ['miss','—'], 'Add. Choice first, then writing; wrong cards come back sooner; stops when each card is right twice.'],
+  ['Write', ['miss','—'], 'Add. Type the word for the meaning; forgives case and accents, says what was different.'],
+  ['Spell (listen and type)', ['miss','—'], 'Add. Hear the word, type it. Uses read-aloud or the teacher’s recording.'],
+  ['Test', ['part','Quiz from a flashcard set (in Quizzes)'], 'Add as a mode, built on the same quiz maker: choose question types and number, marked at once.'],
+  ['Match game', ['miss','—'], 'Add. Timed pairs; personal best only, no class ranking.'],
+  ['Live team game', ['part','Teach live; the separate game host is to be removed'], 'Add “Flashcards race” inside Teach live.'],
+  ['Spaced repetition', ['part','Notebook practice in classes (Leitner boxes, 0/1/3/7/21 days)'], 'Use the same boxes for shared sets, so one “words to practise today” list covers both.'],
+  ['Star hard terms', ['miss','—'], 'Add, for teacher (for the class) and learner (for themselves).'],
+  ['Read-aloud (text to speech)', ['part','Recorded sound per card, IPA field'], 'Add read-aloud on every card; recording still wins.'],
+  ['Suggested definitions and pictures', ['part','Pictures by hand or by address'], 'Fill with AI and Wikimedia Commons pictures with credits.'],
+  ['Classes and folders', ['part','Sets live in My Files folders; share is person by person'], 'Share with a class (section D); sets show on the class page.'],
+  ['Teacher progress', ['miss','—'], 'Add the Learners view (section E).'],
+  ['Print', ['have','Design the cards: cut-out cards'], 'Keep. Add a word list with a fold line (word | meaning).'],
+  ['Combine or copy sets', ['part','Copy a file'], 'Add “Add cards from another set”.'],
+  ['Diagrams, AI tutor chat', ['skip','—'], 'Not now. Labelled pictures already exist in Design; no AI chat for learners.'],
+];
+document.querySelector('#gap tbody').innerHTML = GAP.map(([f, [s, t], p]) => `<tr><td>${f}</td><td><span class="st ${s}">${{have:'Have',part:'Partly',miss:'Missing',skip:'Not planned'}[s]}</span>${t !== '—' ? ' ' + t : ''}</td><td>${p}</td></tr>`).join('');
+
+const MODES = [['copy','Flashcards','Flip and listen',0],['bolt','Learn','Until each card is right twice',1],['format','Write','Type the word',1],['volume','Spell','Hear it, type it',1],['checkc','Test','A quick marked test',1],['grip','Match','Pairs against the clock',1]];
+document.getElementById('modes').innerHTML = MODES.map(([i, n, d, nw]) => `<div class="mode${nw ? ' new' : ''}">${nw ? '<span class="n">New</span>' : '<span class="n" style="color:#8a857e">Now: Study</span>'}<span class="ic">${ic(i)}</span><b>${n}</b><span>${d}</span></div>`).join('');
+
+const CARDS = [['suitcase','a bag for clothes when you travel',1,0,82,'Read-aloud'],['passport','you show it at the border',1,0,91,'Read-aloud'],['boarding pass','you need it to get on the plane',1,1,59,'Your recording'],['itinerary','a plan of your journey, with times and places',0,1,42,'Read-aloud'],['customs','where they check your bags at the border',1,1,63,'Read-aloud']];
+const STAR = on => `<span class="star${on ? ' on' : ''}"><svg viewBox="0 0 24 24" fill="${on ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.6"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg></span>`;
+document.getElementById('rows').innerHTML = `<div class="hd"><span></span><span>Word</span><span>Meaning</span><span>Picture</span><span>Sound</span><span>Known</span></div>` + CARDS.map(([w, m, p, s, k, a]) => `<div class="r">${STAR(s)}<span class="w">${w}</span><span class="m">${m}</span><span>${p ? '<span class="pic" style="display:block"></span>' : '<span class="muted small">Add</span>'}</span><span class="au">${ic('volume')}${a}</span><span><div class="mast"><i style="width:${k}%"></i></div></span></div>`).join('');
+
+const L = [['Ana','#c8764a','Today, 08:10','24 of 24','Learn, Match','—'],['Ben','#4f7f8a','Yesterday','24 of 24','Learn, Write','—'],['Chen','#6d5bd0','Yesterday','19 of 24','Learn','itinerary'],['Dina','#a04a43','Mon','12 of 24','Flashcards','customs, delay'],['Eli','#4e6b55','Mon','9 of 24','Match','boarding pass'],['Gus','#7a6f5d','Never','0 of 24','—','—'],['Lea','#9a3f3f','Never','0 of 24','—','—']];
+document.querySelector('#pt tbody').innerHTML = L.map(([n, c, o, k, m, h]) => { const v = parseInt(k); return `<tr><td class="nm"><span class="fa" style="background:${c}">${n[0]}</span>${n}</td><td class="${o === 'Never' ? 'never' : ''}">${o === 'Never' ? 'Not opened yet' : o}</td><td><span class="mast"><i style="width:${v / 24 * 100}%"></i></span>${k}</td><td>${m}</td><td>${h}</td></tr>`; }).join('');
+
+document.getElementById('lmodes').innerHTML = [['bolt','Learn',1],['copy','Flashcards'],['grip','Match'],['format','Write'],['volume','Spell']].map(([i, n, b]) => `<span class="${b ? 'big' : ''}">${ic(i)}${n}${b ? '<span style="margin-left:auto;font:600 13px var(--sans);opacity:.85">10 words left</span>' : ''}</span>`).join('');
+</script>
+</body></html>
