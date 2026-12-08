@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en-GB"><head><meta charset="utf-8"><title>15 Consistency audit</title>
+<link rel="stylesheet" href="../assets/base.css">
+<script src="../assets/icons.js"></script>
+<style>
+/* Spacing only from the scale: 4, 8, 12, 16, 24, 32, 48, 64. Controls 36, small 30. */
+code { font: 12.5px var(--mono); background: #f1f0ed; padding: 0 4px; border-radius: 4px; }
+.sum { display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px; }
+.sum div { background: #fff; border-radius: 16px; box-shadow: 0 0 0 1px #e6e4e0; padding: 24px; }
+.sum b { display: block; font: 600 40px/1 var(--serif); margin-bottom: 8px; }
+.sum span { font-size: 14px; color: #5a5650; line-height: 1.45; }
+.au { width: 100%; border-collapse: collapse; font-size: 14px; }
+.au th { text-align: left; font: 800 11px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); padding: 8px 12px; border-bottom: 2px solid var(--hair-strong); }
+.au td { padding: 12px; border-bottom: 1px solid var(--hair); vertical-align: top; line-height: 1.45; }
+.au td:first-child { font: 800 12px var(--sans); color: var(--accent-text); width: 32px; }
+.au td:nth-child(2) { font-weight: 700; width: 180px; }
+.au td:nth-child(5) { width: 120px; }
+.au .ab { display: flex; flex-direction: column; gap: 8px; }
+.au .ab span { display: flex; gap: 8px; align-items: baseline; }
+.au .ab i { font-style: normal; font: 800 10px var(--sans); color: #fff; background: #8a857e; border-radius: 4px; padding: 0 4px; flex: none; }
+.au small { display: block; color: var(--muted); font-size: 12px; margin-top: 4px; }
+.st { display: inline-flex; height: 24px; align-items: center; padding: 0 8px; border-radius: 99px; font: 700 12px var(--sans); white-space: nowrap; }
+.st.ok { background: #e8f0e9; color: #3f5f46; } .st.fix { background: #e6eefb; color: #2f5aa8; } .st.prop { background: #f1f0ed; color: #5a5650; } .st.b { background: #fbeee6; color: #8c4a2a; }
+.vis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+.vc { background: #fff; border-radius: 16px; box-shadow: 0 0 0 1px #e6e4e0; padding: 24px; }
+.vc h4 { margin: 0 0 16px; font: 800 11px var(--sans); letter-spacing: .12em; text-transform: uppercase; }
+.vc .row2 { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
+.vc .lab { font: 700 11px var(--sans); color: var(--muted); width: 72px; flex: none; }
+.vc .lab.new { color: #3f5f46; }
+.seg { display: inline-flex; padding: 4px; gap: 4px; border-radius: 12px; background: #efeeec; }
+.seg span { height: 28px; padding: 0 12px; display: inline-flex; align-items: center; gap: 4px; border-radius: 8px; font: 600 13px var(--sans); color: var(--muted); }
+.seg span.on { background: #fff; color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+.seg span svg { width: 16px; height: 16px; }
+.dd { height: 36px; display: inline-flex; align-items: center; gap: 8px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--hair-strong); background: #fff; font: 600 14px var(--sans); }
+.dd svg { width: 14px; height: 14px; opacity: .6; }
+.cf { background: #fbfaf8; border-radius: 12px; box-shadow: 0 0 0 1px #ebe8e3; padding: 16px; font-size: 14px; line-height: 1.5; }
+.cf b { display: block; font: 600 16px var(--serif); margin-bottom: 4px; }
+.cf .bt { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }
+.cf .bt .btn.danger { background: #9a5148; border-color: #9a5148; color: #fff; }
+.rules { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; counter-reset: r; }
+.rules div { background: #fff; border-radius: 12px; box-shadow: 0 0 0 1px #e6e4e0; padding: 16px 16px 16px 56px; position: relative; font-size: 14px; line-height: 1.5; color: #5a5650; }
+.rules div::before { counter-increment: r; content: counter(r); position: absolute; left: 16px; top: 16px; width: 28px; height: 28px; border-radius: 50%; background: var(--ink); color: #fff; font: 800 13px/28px var(--sans); text-align: center; }
+.rules b { color: var(--ink); display: block; }
+</style></head><body>
+<div class="board">
+  <div class="board-head"><div>
+    <div class="board-kicker">Board 15 · Consistency audit</div>
+    <h1 class="board-title">The same action, done the same way everywhere</h1>
+    <p class="board-lede">An audit of the app’s code and screens for things that do the same job in different ways. Each finding names the places, the evidence in the code and one rule for all of them. Some are fixed in this pull request; the rest are ready for Codex.</p>
+  </div><span class="tag-proposed">Audit · from the code</span></div>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">A · At a glance</span><h2 class="sec-title">What the audit found</h2><span class="sec-note">Counted in <code>src/**/*.tsx</code>, December 2026</span></div>
+    <div class="sum">
+      <div><b>16</b><span>pairs or groups of the same action done differently</span></div>
+      <div><b>4</b><span>already fixed in this pull request: the logo, breadcrumbs, app symbols and the Hub’s edge</span></div>
+      <div><b>34 / 45</b><span>“Delete…?” and “Remove…?” questions that don’t say what happens or that it can’t be undone</span></div>
+      <div><b>3</b><span>ways to name the same three views of a lesson: icons, “Digital · Paper · Learner preview”, “Editing ▾ → View as”</span></div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">B · Side by side</span><h2 class="sec-title">Three that teachers meet every day</h2></div>
+    <div class="vis">
+      <div class="vc"><h4>Switching between screen and paper</h4>
+        <div class="row2"><span class="lab">Class lesson</span><span class="seg"><span class="on"><i data-i="screen"></i></span><span><i data-i="paper"></i></span></span><span class="dd">Editing <i data-i="chevd"></i></span></div>
+        <div class="row2"><span class="lab">Lesson file</span><span class="seg"><span class="on">Digital</span><span>Paper</span><span>Learner preview</span></span></div>
+        <div class="row2"><span class="lab">Hub admin</span><span class="seg"><span class="on">Digital</span><span>Paper</span><span>Details</span></span></div>
+        <div class="row2"><span class="lab new">One way</span><span class="seg"><span class="on"><i data-i="screen"></i>Screen</span><span><i data-i="paper"></i>Paper</span><span><i data-i="eye"></i>As a learner</span></span></div>
+        <p style="font-size:13px;color:#5a5650;margin:0">Icon and word, the same three everywhere. “Digital” goes: the product says “screen” in every other place (Paper bar, “Only on screen”).</p>
+      </div>
+      <div class="vc"><h4>Menus that open</h4>
+        <div class="row2"><span class="lab">Class lesson</span><span class="dd">AI tools <i data-i="chevd"></i></span><span class="dd">Editing ▾</span></div>
+        <div class="row2"><span class="lab">Lesson file</span><span class="dd">AI tools ▾</span><span class="dd">Lesson ▾</span></div>
+        <div class="row2"><span class="lab">Elsewhere</span><span class="dd">Reference ▴</span><span class="dd">View as ▾</span></div>
+        <div class="row2"><span class="lab new">One way</span><span class="dd">AI tools <i data-i="chevd"></i></span><span class="dd">Editing <i data-i="chevd"></i></span></div>
+        <p style="font-size:13px;color:#5a5650;margin:0">15 files draw a text ▾ or ▴; the rest use the drawn chevron. One chevron icon, turned when open. The mode menu says “Editing” in class lessons and “Lesson” in files: use “Editing” in both.</p>
+      </div>
+      <div class="vc"><h4>Asking before deleting</h4>
+        <div class="cf" style="margin-bottom:12px"><b>Delete “Unit 2”?</b><div class="bt"><span class="btn sm">Cancel</span><span class="btn sm primary">OK</span></div></div>
+        <div class="cf"><b>Delete “Unit 2”?</b>Its 4 lessons and your learners’ answers to them go too. You can’t undo this.<div class="bt"><span class="btn sm">Keep it</span><span class="btn sm danger">Delete unit</span></div></div>
+        <p style="font-size:13px;color:#5a5650;margin:12px 0 0">The house rule: name the thing and the consequence. 11 of 45 do today. The button names the action (“Delete unit”); “OK” is used once, in Page setup.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">C · Every finding</span><h2 class="sec-title">Sixteen things, one rule each</h2><span class="sec-note">A and B are the two (or more) ways it’s done today</span></div>
+    <table class="au" id="au"></table>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">D · The rules</span><h2 class="sec-title">Nine rules to keep it consistent from now on</h2><span class="sec-note">Worth adding to <code>CLAUDE.md</code> next to “How ELT Suite writes”</span></div>
+    <div class="rules">
+      <div><b>One control per job.</b>If two screens do the same thing, they use the same component, not a copy that looks alike.</div>
+      <div><b>Same words for the same thing.</b>Screen and Paper (not Digital, Online, Worksheet). As a learner (not Learner preview, Learner view).</div>
+      <div><b>One chevron.</b>Menus that open use the drawn chevron, turned when open. No ▾ ▴ ▸ characters.</div>
+      <div><b>Make, not create.</b>“Make a task with AI”, “Make a new version”. “Create” stays only in “Create my account”.</div>
+      <div><b>Confirmations say what goes.</b>Thing, consequence, “You can’t undo this.” The button names the action.</div>
+      <div><b>Empty states say how to fill them.</b>And offer the same ways to start wherever the thing is the same (a blank lesson, board 13).</div>
+      <div><b>The logo goes to the app’s start.</b>The crumbs name real places (board 12).</div>
+      <div><b>Same height in a row.</b>36 in bars and panels, 30 when small. Icons centred in their tiles.</div>
+      <div><b>Paper settings live with the task.</b>The instruction pair, gaps and writing space are set in the task, not in a separate bar or fold (board 13).</div>
+    </div>
+  </section>
+</div>
+<script>
+const R = [
+  ['Instruction for paper', '<span><i>A</i>Class lesson: a checkbox in Paper view only</span><span><i>B</i>Lesson files: the same checkbox in a side fold</span><span><i>C</i>Hub: a second editor always open in a fold</span><span><i>D</i>Sub-tasks: an “On paper” text button and a plain box</span>', '<code>SheetView.tsx</code> <code>LessonFile.tsx</code> <code>HubLessonEditor.tsx</code> <code>SubTask.tsx</code>', 'The instruction pair with the quiet paper icon, in all four (board 13 A).', 'prop', 'Board 13'],
+  ['A blank lesson', '<span><i>A</i>Class: “Add the first task”, two buttons</span><span><i>B</i>File: “Start the lesson”, no buttons; side panel says “Use +”, with no + in sight</span>', '<code>LessonEditor.tsx</code> 1489, <code>LessonFile.tsx</code> 454', 'Task 1 open, with the same “Or start with” options in both (board 13 C).', 'prop', 'Board 13'],
+  ['Screen, paper, learner views', '<span><i>A</i>Class: two icons; learner view inside “Editing ▾ → View as”</span><span><i>B</i>File and Hub: “Digital · Paper · Learner preview / Details”</span>', '<code>LessonEditor.tsx</code> 1208, <code>LessonFile.tsx</code> 369, <code>ResourceHubAdminPage.tsx</code> 275', 'One switch: Screen · Paper · As a learner, icon and word.', 'prop', ''],
+  ['Mode menu', '<span><i>A</i>Class: “Editing ▾” (Editing, Teaching…)</span><span><i>B</i>File: “Lesson ▾”</span>', '<code>ModeMenu.tsx</code>, <code>LessonFile.tsx</code> 364', '“Editing” with the drawn chevron in both.', 'prop', ''],
+  ['Menu carets', '<span><i>A</i>Drawn chevron (AI tools in classes)</span><span><i>B</i>Text ▾ ▴ ▸ in 15 files</span>', '<code>ModeMenu</code>, <code>ViewAsLearner</code>, <code>PresenterNotes</code>, <code>LessonsTab</code>, <code>PdReading</code>…', 'One <code>chevd</code> icon in <code>UiIcon</code>, turned 180° when open.', 'prop', ''],
+  ['Delete and remove questions', '<span><i>A</i>“Delete “Unit 2”?” and nothing else (34)</span><span><i>B</i>Thing + consequence + “You can’t undo this.” (11)</span>', '45 <code>ask()</code>/<code>confirm()</code> calls', 'Always B; the button names the action (“Delete unit”), the other is “Keep it” or “Cancel”.', 'prop', ''],
+  ['Create or make', '<span><i>A</i>“Make…” on 37 buttons</span><span><i>B</i>“Create…” on 17 (Create a task with AI, Create an image, Create song…)</span>', 'string search', '“Make” everywhere, as the house style says. Keep “Create my account”.', 'prop', ''],
+  ['Copying tasks from another lesson', '<span><i>A</i>“Copy tasks from another lesson…”</span><span><i>B</i>“From another lesson” (the + menu)</span>', '<code>LessonEditor.tsx</code> 1498, <code>TaskInsert.tsx</code>', 'One name: “From another lesson”, same icon, same dialog.', 'prop', ''],
+  ['Making a task with AI', '<span><i>A</i>“Create a task with AI” (AI tools)</span><span><i>B</i>“Create with AI” (elsewhere)</span><span><i>C</i>“Import a task”</span>', '<code>LessonEditor.tsx</code> 1151', '“Make a task with AI” in every menu, with the same sparkle icon; import stays “Import a task”.', 'prop', ''],
+  ['Renaming', '<span><i>A</i>“Rename”</span><span><i>B</i>“Change name”</span><span><i>C</i>Click the title and type (lessons, files)</span>', '12 files', 'Click the title to rename wherever a title is shown; menus say “Rename”.', 'prop', ''],
+  ['A dialog’s main button', '<span><i>A</i>A verb: “Save”, “Send invitation”</span><span><i>B</i>“OK” in Page setup</span>', '<code>collab/PageSetup.tsx</code> 120', '“Apply page setup”.', 'prop', ''],
+  ['Messages', '<span><i>A</i>A tab that reserves 40 px at the bottom of every page</span><span><i>B</i>A link on phones</span>', '<code>styles.css</code> 8721, <code>ChatDock.tsx</code>', 'An icon in the top bar on every size; chats float (board 13 D).', 'prop', 'Board 13'],
+  ['The top-left logo', '<span><i>A</i>App logo, tooltip, goes to the app’s start</span><span><i>B</i>Files: plain mark, no tooltip; Video editor: no tooltip</span>', '<code>DocPage.tsx</code>, <code>VideoEditor.tsx</code>', 'A everywhere.', 'fix', 'Fixed'],
+  ['Breadcrumbs', '<span><i>A</i>Real place names</span><span><i>B</i>My Files lived at /archive</span>', '<code>main.tsx</code>', 'My Files at /my-files; the old address still works.', 'fix', 'Fixed'],
+  ['App symbols', '<span><i>A</i>Centred, 1.55 line</span><span><i>B</i>Make something: symbols high in their tiles, 2–2.3 line</span>', '<code>styles.css</code>, <code>AppGrid.tsx</code>', 'Centred and the same weight in every place.', 'fix', 'Fixed'],
+  ['Page edges', '<span><i>A</i>12 px gutter (most apps)</span><span><i>B</i>Resource Hub shifted right</span>', '<code>hub.css</code>, <code>hub-editor.css</code>', 'One gutter.', 'fix', 'Fixed'],
+];
+document.getElementById('au').innerHTML = '<tr><th></th><th>Action</th><th>Today</th><th>Evidence</th><th>Status</th><th>One way</th></tr>' +
+  R.map((r, i) => `<tr><td>${String(i + 1).padStart(2, '0')}</td><td>${r[0]}</td><td><div class="ab">${r[1]}</div></td><td style="width:220px;font-size:13px">${r[2]}</td><td><span class="st ${r[4]}">${r[5] || 'Proposed'}</span></td><td>${r[3]}</td></tr>`).join('');
+</script>
+</body></html>
