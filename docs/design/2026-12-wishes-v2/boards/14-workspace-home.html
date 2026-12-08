@@ -19,6 +19,20 @@
 .hero .kick i { width: 8px; height: 8px; border-radius: 50%; background: var(--acc); }
 .hero h1 { margin: 24px auto 16px; font: 500 84px/1.02 var(--serif); letter-spacing: -.025em; max-width: 1000px; color: #2b2824; }
 .hero h1 em { font-style: italic; color: var(--acc-ink); }
+.lockup { display: inline-flex; align-items: center; gap: 24px; font: 800 76px/1 var(--sans); letter-spacing: -.02em; color: #2b2824; }
+.lockup [data-eltmark] { display: inline-flex; }
+.hero h1.tagline { margin: 24px auto 16px; font: 500 56px/1.08 var(--serif); }
+.ph .lockup { font-size: 40px; gap: 12px; }
+.ph .hero h1.tagline { font-size: 34px; margin: 16px 0 12px; }
+/* A real phone: metal bezel, side buttons, the island */
+.rphone { position: relative; border-radius: 40px; padding: 7px; background: linear-gradient(145deg, #5b5a58, #2b2a29 40%, #474644 70%, #1f1e1d); box-shadow: inset 0 0 0 1px rgba(255,255,255,.18), inset 0 0 0 3px #161514, 0 30px 60px -20px rgba(30,24,18,.6); }
+.rphone::before, .rphone::after { content: ''; position: absolute; width: 3px; border-radius: 2px; background: linear-gradient(90deg, #2d2c2b, #6a6967); }
+.rphone::before { left: -2px; top: 22%; height: 9%; box-shadow: 0 calc(var(--pw, 230px) * .2) 0 #3a3938; }
+.rphone::after { right: -2px; top: 26%; height: 13%; }
+.rphone .scr { position: relative; border-radius: 33px; overflow: hidden; background: #fff; }
+.rphone .scr img { display: block; width: 100%; }
+.rphone .scr::before { content: ''; position: absolute; left: 50%; top: 2.6%; width: 32%; height: 4.2%; transform: translateX(-50%); border-radius: 99px; background: #0b0b0b; z-index: 1; }
+.rphone .scr::after { content: ''; position: absolute; left: 50%; bottom: 1.2%; width: 36%; height: .6%; min-height: 3px; transform: translateX(-50%); border-radius: 3px; background: #1d1c1b; opacity: .85; }
 .hero p { margin: 0 auto; max-width: 640px; font: 21px/1.5 var(--sans); color: #5a554e; }
 .hero .cta { display: flex; justify-content: center; gap: 12px; margin-top: 32px; }
 .hero .cta .btn { height: 52px; padding: 0 24px; border-radius: 99px; font-size: 17px; }
@@ -37,8 +51,7 @@
 .screen img { display: block; width: 100%; }
 .sheet { position: absolute; left: 40px; top: 150px; width: 300px; transform: rotate(-6deg); box-shadow: 0 30px 50px -20px rgba(60,40,20,.5), 0 0 0 1px rgba(0,0,0,.05); z-index: 3; background: #fff; }
 .sheet img { display: block; width: 100%; }
-.phone { position: absolute; right: 80px; top: 200px; width: 230px; border-radius: 36px; padding: 8px; background: #1f1d1a; box-shadow: 0 30px 60px -20px rgba(30,24,18,.6); z-index: 3; transform: rotate(4deg); }
-.phone img { display: block; width: 100%; border-radius: 28px; }
+.dphone { position: absolute; right: 80px; top: 200px; width: 230px; z-index: 3; transform: rotate(4deg); }
 .tag { position: absolute; z-index: 5; display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 16px 0 12px; border-radius: 99px; background: #fff; box-shadow: 0 12px 30px -10px rgba(30,24,18,.35), 0 0 0 1px var(--line); font: 700 14px var(--sans); color: var(--ink); }
 .tag b { width: 20px; height: 20px; border-radius: 50%; background: var(--acc); color: #fff; font: 800 11px/20px var(--sans); text-align: center; }
 /* Sections */
@@ -100,7 +113,10 @@
 .foot b { display: block; font: 800 11px var(--sans); letter-spacing: .14em; text-transform: uppercase; color: var(--ink); margin-bottom: 8px; }
 .foot .brand { display: flex; align-items: center; gap: 12px; font: 800 17px var(--sans); color: var(--ink); }
 /* Phone */
-.ph { width: 392px; background: var(--cream); border-radius: 40px; box-shadow: 0 0 0 10px #1f1d1a, 0 40px 60px -20px rgba(30,24,18,.5); overflow: hidden; }
+.phw { width: 392px; --pw: 392px; border-radius: 60px; padding: 12px; }
+.phw > .scr { border-radius: 48px; background: var(--cream); }
+.phw > .scr::before { top: 12px; width: 120px; height: 34px; }
+.ph { background: var(--cream); padding-top: 40px; }
 .ph .in { padding: 0 24px 32px; }
 .ph .nav { padding: 0 24px; height: 64px; }
 .ph .hero { padding: 24px 0 0; }
@@ -111,8 +127,8 @@
 .ph .pd { position: relative; height: 300px; margin-top: 32px; }
 .ph .pd .s { position: absolute; left: 0; right: 32px; top: 0; border-radius: 12px; overflow: hidden; box-shadow: 0 20px 40px -20px rgba(60,40,20,.5), 0 0 0 1px rgba(0,0,0,.05); }
 .ph .pd .s img { display: block; width: 100%; }
-.ph .pd .p { position: absolute; right: 0; top: 70px; width: 120px; border-radius: 20px; padding: 4px; background: #1f1d1a; transform: rotate(4deg); }
-.ph .pd .p img { display: block; width: 100%; border-radius: 16px; }
+.ph .pd .p { position: absolute; right: 0; top: 70px; width: 120px; transform: rotate(4deg); --pw: 120px; border-radius: 22px; padding: 4px; }
+.ph .pd .p .scr { border-radius: 18px; }
 .ph .tl { margin-top: 16px; display: flex; flex-direction: column; gap: 12px; }
 .ph .tl div { display: grid; grid-template-columns: 36px 1fr; gap: 12px; align-items: center; font: 15px/1.35 var(--sans); color: #6a645c; }
 .ph .tl div b { color: var(--ink); display: block; }
@@ -147,17 +163,17 @@ code { font: 12.5px var(--mono); background: #f1f0ed; padding: 0 4px; border-rad
       <div class="page"><div class="in" id="desk">
         <div class="nav"><span class="brand"><span data-eltmark="30"></span>ELT Suite</span><span class="on">Workspace</span><span>Explore</span><span>For schools</span><span>Pricing</span><span>About</span><span class="btn">Sign in</span></div>
         <div class="hero">
-          <span class="kick"><i></i>The ELT Suite workspace</span>
-          <h1>Your whole teaching day, <em>in one workspace.</em></h1>
+          <span class="lockup"><span data-eltmark="88"></span>ELT Suite</span>
+          <h1 class="tagline">The complete teaching <em>workspace.</em></h1>
           <p>Plan a lesson, teach it live or print it, and see how it went. Made by English teachers, for English teachers.</p>
           <div class="cta"><span class="btn primary">Ask for an invitation</span><span class="btn">See it working</span></div>
           <div class="three"><span><i data-i="screen"></i>Online</span><span><i data-i="users"></i>In class</span><span><i data-i="paper"></i>On paper</span></div>
           <div class="desk">
             <div class="screen"><div class="bar"><i></i><i></i><i></i><span>eltsuite.com</span></div><img src="../../../../public/landing/editor.webp" alt="The lesson editor"></div>
             <div class="sheet"><img src="../../../../public/landing/paper.webp" alt="The same lesson as a printed worksheet"></div>
-            <div class="phone"><img src="../../../../public/landing/learner-phone.webp" alt="The same lesson on a learner’s phone"></div>
+            <div class="dphone rphone"><div class="scr"><img src="../../../../public/landing/learner-phone.webp" alt="The same lesson on a learner’s phone"></div></div>
             <span class="tag" style="left:150px;top:96px"><b>1</b>One lesson</span>
-            <span class="tag" style="left:60px;top:560px"><b>2</b>Printed in house style</span>
+            <span class="tag" style="left:60px;top:560px"><b>2</b>Printed, ready to teach</span>
             <span class="tag" style="right:70px;top:150px"><b>3</b>On every learner’s phone</span>
           </div>
         </div>
@@ -186,7 +202,7 @@ code { font: 12.5px var(--mono); background: #f1f0ed; padding: 0 4px; border-rad
         </div>
         <div class="sx sand">
           <div class="paper2">
-            <div><div class="eyebrow">On paper too</div><h2>Print it like a coursebook page.</h2><p class="lede">Every lesson prints as a calm, clear worksheet. No fiddling with margins.</p>
+            <div><div class="eyebrow">On paper too</div><h2>Print lessons that look well designed.</h2><p class="lede">Every lesson prints as a calm, clear worksheet. No fiddling with margins.</p>
               <ul><li><i><i data-i="paper"></i></i><span><b>Nothing split across pages.</b> A task and its heading always stay together.</span></li>
                 <li><i><i data-i="volume"></i></i><span><b>Sound and video as QR codes.</b> Learners scan and listen.</span></li>
                 <li><i><i data-i="check"></i></i><span><b>An answer key, numbered apart.</b> Ready when you are.</span></li></ul></div>
@@ -204,20 +220,20 @@ code { font: 12.5px var(--mono); background: #f1f0ed; padding: 0 4px; border-rad
         <div class="foot"><div><span class="brand"><span data-eltmark="26"></span>ELT Suite</span>Made for teachers. Built for teaching.</div><div><b>Explore</b>Workspace<br>Professional learning<br>For schools</div><div><b>ELT Suite</b>Pricing<br>About<br>Help<br>Contact</div><div><b>Trust</b>AI and your teaching<br>Privacy<br>Terms<br>Accessibility</div></div>
       </div></div>
 
-      <div class="ph"><div class="nav"><span class="brand"><span data-eltmark="26"></span>ELT Suite</span><span class="ibtn"><i data-i="more"></i></span></div><div class="in">
+      <div class="phw rphone"><div class="scr"><div class="ph"><div class="nav"><span class="brand"><span data-eltmark="26"></span>ELT Suite</span><span class="ibtn"><i data-i="more"></i></span></div><div class="in">
         <div class="hero" style="text-align:left">
-          <span class="kick"><i></i>The ELT Suite workspace</span>
-          <h1>Your whole teaching day, <em>in one workspace.</em></h1>
+          <span class="lockup"><span data-eltmark="48"></span>ELT Suite</span>
+          <h1 class="tagline">The complete teaching <em>workspace.</em></h1>
           <p style="margin:0">Plan a lesson, teach it live or print it, and see how it went.</p>
           <div class="cta"><span class="btn primary">Ask for an invitation</span><span class="btn">See it working</span></div>
           <div class="three" style="justify-content:flex-start"><span><i data-i="screen"></i>Online</span><span><i data-i="users"></i>In class</span><span><i data-i="paper"></i>On paper</span></div>
         </div>
-        <div class="pd"><div class="s"><img src="../../../../public/landing/editor.webp" alt=""></div><div class="p"><img src="../../../../public/landing/learner-phone.webp" alt=""></div></div>
+        <div class="pd"><div class="s"><img src="../../../../public/landing/editor.webp" alt=""></div><div class="p rphone"><div class="scr"><img src="../../../../public/landing/learner-phone.webp" alt=""></div></div></div>
         <h3>One connected teaching day.</h3>
         <div class="tl"><div><i>1</i><span><b>Find</b>Lessons in the Resource Hub</span></div><div><i>2</i><span><b>Adapt</b>Make it fit your learners</span></div><div class="on"><i>3</i><span><b>Teach</b>Live, or print it</span></div><div><i>4</i><span><b>Reflect</b>What worked and why</span></div><div><i>5</i><span><b>Track</b>See learners grow</span></div></div>
         <h3>Everything in one workspace.</h3>
         <div class="mapps" id="mapps"></div>
-      </div></div>
+      </div></div></div></div>
     </div>
   </section>
 
@@ -227,8 +243,8 @@ code { font: 12.5px var(--mono); background: #f1f0ed; padding: 0 4px; border-rad
       <figure class="fig"><img class="before" src="../before/home-plan-owner.jpg" alt="The owner’s planned home page"><figcaption><b>Your plan</b> · hero, a teaching day, 15 apps, a last call, footer.</figcaption></figure>
       <table class="tbl2">
         <tr><th>Part</th><th>Your plan</th><th>Workspace</th></tr>
-        <tr><td>Name</td><td>“The complete teaching workplace.”</td><td>“Workspace” in the menu and the kicker; the headline says what it is for: “Your whole teaching day, in one workspace.”</td></tr>
-        <tr><td>Hero</td><td>Headline left, a tilted screen collage right, small type.</td><td>Centred, 84 px Fraunces, one line of text, two buttons. The collage becomes a warm desk: the lesson, its printed page and a learner’s phone, each with a numbered label, so the first glance already explains “one lesson, every setting”.</td></tr>
+        <tr><td>Name</td><td>“The complete teaching workplace.”</td><td>Your words, as the hero: the ELT Suite logo, then “The complete teaching workspace.” “Workspace” is also the first menu item.</td></tr>
+        <tr><td>Hero</td><td>Headline left, a tilted screen collage right, small type.</td><td>Centred: the logo at 88 px with the name in Karla 800, the tagline in Fraunces 56 px, one line of text, two buttons. The collage becomes a warm desk: the lesson, its printed page and a learner’s phone, each with a numbered label, so the first glance already explains “one lesson, every setting”.</td></tr>
         <tr><td>Button</td><td>“Start free trial”.</td><td>“Ask for an invitation”: teachers join by invitation for now. Change the words when the trial opens.</td></tr>
         <tr><td>Teaching day</td><td>Five rows, each with a small card, a long scroll.</td><td>Five numbered steps on one line above one large real screen. On the site the steps are tabs: the picture changes, the page doesn’t grow. Half the height.</td></tr>
         <tr><td>Apps</td><td>15 cards, three columns.</td><td>The same 15, five columns, real app logos with the new lighter symbols (board 12), and filters: Plan, Teach, Make, Together.</td></tr>
