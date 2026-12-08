@@ -120,7 +120,14 @@ export function toSuiteScript(content: JSONContent[], labels: SuiteScriptTypes =
   return `${SUITE_SCRIPT_HEADER}\n${content.map(node => block(node, labels)).join('\n')}`;
 }
 
+// An AI chat often returns the script in a Markdown code block. Its fence lines are not part of the script.
+export function unfenceSuiteScript(text: string): string {
+  const match = /^\uFEFF?[ \t]*\r?\n?[ \t]*```[\w-]*[ \t]*\r?\n([\s\S]*?)\r?\n[ \t]*```[ \t]*\s*$/.exec(text);
+  return match && /^\uFEFF?SuiteScript v1(\r?\n|$)/.test(match[1]) ? match[1] : text;
+}
+
 export function isSuiteScript(text: string): boolean {
+  text = unfenceSuiteScript(text);
   return text.replace(/^\uFEFF/, '').replace(/^SuiteScript v1\r\n?/, `${SUITE_SCRIPT_HEADER}\n`).startsWith(`${SUITE_SCRIPT_HEADER}\n`);
 }
 
@@ -545,6 +552,7 @@ function statements(body: string): { text: string; line: number }[] {
 }
 
 export function parseSuiteScript(text: string, labels: SuiteScriptTypes = {}): SuiteScriptParse {
+  text = unfenceSuiteScript(text);
   if (!isSuiteScript(text)) return { content: [], errors: ['Missing SuiteScript v1 header.'] };
   if (text.length > SUITE_SCRIPT_MAX_CHARS) return { content: [], errors: [`SuiteScript is too long (maximum ${SUITE_SCRIPT_MAX_CHARS} characters).`] };
   const body = text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').split('\n').slice(1).join('\n');

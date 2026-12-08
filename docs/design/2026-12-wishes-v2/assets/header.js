@@ -62,7 +62,7 @@ function upBand({ art = 'tangle', level = 'B1', colour = '#529C9B', mono = false
   const cover = (collection ? ART[art](c) : coverWaves(c));
   return `<header class="band upb ${mono ? 'bw' : ''}">
     <div class="bl"><div class="nb">Name</div>
-      <div>${collection ? `<div class="up-kick">${TANGLEMARK(c)}Uncontrolled Practice</div>` : ''}<div class="tt">${title}</div></div></div>
+      <div>${collection ? `<div class="up-kick"><b>Uncontrolled Practice</b><span>by ELT Suite</span></div>` : ''}<div class="tt">${title}</div></div></div>
     <div class="br"><div class="cov"><svg viewBox="0 0 600 200" preserveAspectRatio="xMidYMid slice">${cover}</svg></div>
       <div class="chip upchip">${collection ? `<span class="lvl" style="background:${c}">${level}</span>` : ''}<span class="chip-in"><span class="logo">${org ? '<span class="orglogo">Lingua House</span>' : MARK(mono ? '#3b3833' : '#d98f63') + 'ELT Suite'}</span><span class="kicker">${cls} · ${level}</span></span></div></div>
   </header>`;

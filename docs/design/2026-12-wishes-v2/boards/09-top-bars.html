@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en-GB"><head><meta charset="utf-8"><title>09 Top bars</title>
+<link rel="stylesheet" href="../assets/base.css"><link rel="stylesheet" href="../assets/bars.css">
+<script src="../assets/icons.js"></script><script src="../assets/bars.js"></script>
+<style>
+.pairs { display: flex; flex-direction: column; gap: 32px; }
+.rules { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin-top: 24px; }
+.rules .note p { margin: 0; }
+.tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
+.tbl th { text-align: left; font: 800 11px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); padding: 8px 12px; border-bottom: 2px solid var(--hair-strong); }
+.tbl td { padding: 8px 12px; border-bottom: 1px solid var(--hair); vertical-align: top; }
+.tbl td:first-child { font-weight: 700; white-space: nowrap; }
+.heights { display: flex; gap: 8px; flex-wrap: wrap; align-items: flex-end; margin-top: 16px; }
+.heights span { width: 48px; background: #f0d9cc; border-radius: 4px 4px 0 0; display: flex; align-items: flex-end; justify-content: center; font: 700 12px var(--sans); color: var(--accent-text); padding-bottom: 4px; }
+.heights span.ok { background: #d9e6db; color: var(--right); }
+.stage-wrap { position: relative; width: 1400px; height: 420px; }
+</style></head><body>
+<div class="board">
+  <div class="board-head"><div>
+    <div class="board-kicker">Board 09 · Top bars</div>
+    <h1 class="board-title">One top bar, arranged the same way on every screen</h1>
+    <p class="board-lede">Where you are on the left, what you can do here in the middle, your own things on the right. Every control is 36 px high. Related actions share a menu, so each bar shows the few things teachers use most. Nothing is removed: the table at the end says where each control went.</p>
+  </div><span class="tag-proposed">Proposed design</span></div>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">A · Today</span><h2 class="sec-title">Eight heights in one bar, and five different bars</h2><span class="sec-note">Measured in the live app at 1440 × 900</span></div>
+    <div class="pairs">
+      <div class="barpair"><span class="lab">Classes lesson, Editing</span><img src="../before/bar-lesson-edit.png"></div>
+      <div class="barpair"><span class="lab">Collab document</span><img src="../before/bar-collab-doc.png"></div>
+      <div class="barpair"><span class="lab">Video editor</span><img src="../before/bar-video.png"></div>
+    </div>
+    <div class="grid2" style="margin-top:24px;align-items:start">
+      <div><h3 style="font:800 12px var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:0">Control heights found in top bars (px)</h3>
+        <div class="heights"><span style="height:52px">26</span><span style="height:56px">28</span><span style="height:60px">30</span><span style="height:62px">31</span><span style="height:68px">34</span><span class="ok" style="height:72px">36</span><span style="height:80px">40</span><span style="height:92px">46</span></div></div>
+      <div class="notes" style="grid-template-columns:1fr 1fr;margin-top:0">
+        <div class="note"><h4>Heights</h4><p>Search is 30 px, help and apps 31, the avatar 34, Editing 36, Share 36, the Video editor 46. Side by side, they don’t line up.</p></div>
+        <div class="note"><h4>Different bars</h4><p>Collab documents, Recordings and the Video editor each have their own bar. Teaching adds a second row. The Resource Hub editor has two rows.</p></div>
+        <div class="note"><h4>Crowded lessons</h4><p>A Classes lesson shows ten controls, a two-line status and three global icons. Text size and Help sit beside Share and Editing.</p></div>
+        <div class="note"><h4>Same job, different control</h4><p>Classes switches Screen and Paper with icons; standalone lessons use Digital | Paper | Learner preview words.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">B · The rules</span><h2 class="sec-title">Three zones, one height, one spacing scale</h2><span class="sec-note">All values from <code>src/visual-system.css</code> and <code>src/controls.css</code></span></div>
+    <div class="stage tb-stage" id="anat" style="height:150px"></div>
+    <div class="rules">
+      <div class="note"><h4>1 · One height</h4><p>Every control is 36 px high (<code>--control-h: 36px</code> for bars), with 10 px corners, 14 px side padding and 18 px icons. Icon-only buttons are 36 × 36. The avatar is 36 px. The bar is 64 px.</p></div>
+      <div class="note"><h4>2 · Spacing scale</h4><p>8 px between controls. 8 px, a 24 px hairline and 8 px between groups. 16 px at both ends. 12 px between the product mark and its name. Nothing else.</p></div>
+      <div class="note"><h4>3 · Three zones</h4><p>Where you are: product, breadcrumbs, save state. What you can do here: up to five controls, then menus and •••. Your things: Search, Apps and your menu.</p></div>
+      <div class="note"><h4>4 · One filled button</h4><p>Only the main action is filled in the accent: Share, Send for review or Done. Everything else is outlined. The mode menu is ink while you are not editing.</p></div>
+      <div class="note"><h4>5 · Menus group</h4><p>A menu holds actions of one kind and says so in its name: AI tools, Show, SuiteScript, Draft. It opens below its button and lists keyboard shortcuts.</p></div>
+      <div class="note"><h4>6 · Your menu</h4><p>Help, Text size and reading, Settings and Sign out move into your menu on every screen. The ? key still opens Help, and Search finds the Guide.</p></div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">C · Every screen</span><h2 class="sec-title">Before and after</h2><span class="sec-note">Blue chips say what moved</span></div>
+    <div class="pairs" id="screens"></div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">D · Menus</span><h2 class="sec-title">What the grouped buttons open</h2></div>
+    <div class="stage-wrap" id="m1" style="height:360px"></div>
+    <div class="stage-wrap" id="m4" style="height:424px;margin-top:24px"></div>
+    <div class="stage-wrap" id="m2" style="margin-top:24px;height:240px"></div>
+    <div class="stage-wrap" id="m3" style="margin-top:24px;height:240px"></div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">E · Narrow widths</span><h2 class="sec-title">Labels shorten, then move into •••</h2></div>
+    <div class="pairs" id="narrow"></div>
+    <div class="notes n3"><div class="note"><h4>Below 1180 px</h4><p>Breadcrumbs keep the last two parts. AI tools, Video room and Comments show only their icons, with the name as a tooltip.</p></div><div class="note"><h4>Below 820 px</h4><p>Only the lesson name, the mode menu, the main action, ••• and your menu stay. Everything else is in •••, in the same order as on a wide screen.</p></div><div class="note"><h4>Same height</h4><p>On phones controls are 44 px (<code>controls.css</code>), the bar 56 px. Gaps stay 8 px.</p></div></div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">F · Don’t break anything</span><h2 class="sec-title">Where every control went</h2></div>
+    <table class="tbl" id="moved"></table>
+  </section>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const S = { k: 'status', label: 'Saved' };
+const EDIT = [{ k: 'c', label: 'Video room', dot: '', menu: true, ic: 'video' }, { k: 'c', label: 'AI tools', ic: 'ai', menu: true }, 'dv', { k: 'seg', items: ['#screen', '#paper'], on: 0 }, { k: 'c', label: 'Editing', ic: 'pen', menu: true }, { k: 'c', ic: 'more' }];
+const anatBar = tb2({ app: 'classes', crumbs: ['B1 Evening', 'Talk about last weekend'], status: S, items: EDIT });
+const m = (cls, st, t) => `<div class="meas ${cls}" style="${st}"><span>${t}</span></div>`;
+$('anat').innerHTML = `<div style="position:absolute;top:40px" id="anatbar">${anatBar}</div>`;
+function measure() {
+  const st = $('anat').getBoundingClientRect(), bar = $('anatbar').querySelector('.tb2');
+  const r = el => { const b = el.getBoundingClientRect(); return { l: b.left - st.left, r: b.right - st.left, t: b.top - st.top, b: b.bottom - st.top }; };
+  const kids = [...bar.children].filter(e => !e.classList.contains('sp'));
+  const prod = r(bar.querySelector('.prod')), status = r(bar.querySelector('.status')), dvs = [...bar.querySelectorAll('.dv')].map(r);
+  const first = r(bar.querySelector('.c')), search = r(bar.querySelector('.search')), av = r(bar.querySelector('.av'));
+  const cs = [...bar.querySelectorAll('.c')].map(r), ed = cs[2] ? cs[cs.length - 2] : cs[0];
+  let html = m('v', `left:${r(bar).r + 4}px;top:40px;height:64px`, '64') + m('v', `left:${ed.r + 4}px;top:${ed.t}px;height:36px`, '36')
+    + m('h', `left:0;top:24px;width:16px`, '16') + m('h', `left:${cs[0].r}px;top:24px;width:${cs[1].l - cs[0].r}px`, '8')
+    + m('h', `left:${dvs[0].l - 8}px;top:24px;width:${dvs[0].r - dvs[0].l + 16}px`, '8 · 1 · 8')
+    + m('h', `left:${prod.l}px;top:124px;width:${status.r - prod.l}px;border-color:#7a8fb8`, 'Where you are')
+    + m('h', `left:${first.l}px;top:124px;width:${dvs[1].l - first.l}px;border-color:#7a8fb8`, 'What you can do here')
+    + m('h', `left:${search.l}px;top:124px;width:${av.r - search.l}px;border-color:#7a8fb8`, 'Your things');
+  $('anat').insertAdjacentHTML('beforeend', html);
+  // Menus sit under the button that opens them.
+  document.querySelectorAll('[data-anchor]').forEach(menu => {
+    const stage = menu.parentElement, sr = stage.getBoundingClientRect();
+    const btn = [...stage.querySelectorAll('.tb2 .c, .tb2 .chipd, .tb2 .av')].find(b => b.textContent.trim().startsWith(menu.dataset.anchor) || (menu.dataset.anchor === 'avatar' && b.classList.contains('av')) || (menu.dataset.anchor === 'more' && b.classList.contains('ic') && b.innerHTML.includes('circle cx="5.5"')));
+    const b = btn.getBoundingClientRect();
+    const left = menu.dataset.align === 'right' ? b.right - sr.left - menu.offsetWidth : b.left - sr.left;
+    menu.style.left = left + 'px'; menu.style.top = (b.bottom - sr.top + 4) + 'px';
+  });
+}
+window.addEventListener('load', () => document.fonts.ready.then(measure));
+
+const P = (title, before, after, moved) => `<div class="barpair"><span class="lab">${title}</span>${before ? `<img src="../before/${before}.png" style="${before === 'bar-lesson-teach' || before === 'bar-hub-editor' ? '' : ''}">` : ''}${after}${moved.length ? `<div class="moved">${moved.map(x => `<span>${x}</span>`).join('')}</div>` : ''}</div>`;
+$('screens').innerHTML = [
+  P('Home and every simple page <b>Classes, My Files, Collab, Designer, Recordings, Messages, PDF, Rooms, Settings, Timetable, Guide, admin</b>', 'bar-home', tb2({ app: 'home', shot: 'bar-home' }), ['Help → your menu', 'Search, Apps and your menu are all 36 px']),
+  P('Class page', 'bar-class', tb2({ app: 'classes', crumbs: ['B1 Evening'] }), []),
+  P('Resource Hub', 'bar-hub', tb2({ app: 'hub', items: [{ k: 'seg', items: ['Discover', 'My files'], on: 0 }], shot: 'bar-hub' }), ['“My files” link → a Discover | My files switch', 'Same 16 px edge as every other bar']),
+  P('Classes lesson · Editing', 'bar-lesson-edit', tb2({ app: 'classes', crumbs: ['B1 Evening', 'Talk about last weekend'], status: S, items: EDIT, shot: 'bar-lesson-edit' }), ['Breadcrumbs start after the product name, which already links to Classes', '“Video room on its way” → Video room ▾ with a status dot', 'Saved → beside the lesson name', 'Text size → your menu', 'Help → your menu']),
+  P('Classes lesson · Paper', '', tb2({ app: 'classes', crumbs: ['B1 Evening', 'Talk about last weekend'], status: S, items: [EDIT[0], EDIT[1], 'dv', { k: 'seg', items: ['#screen', '#paper'], on: 1 }, { k: 'c', label: 'Print or PDF', ic: 'print' }, EDIT[4], EDIT[5]] }), ['Print or PDF stays beside the switch, only in Paper']),
+  P('Classes lesson · Teaching', 'bar-lesson-teach', tb2({ app: 'classes', crumbs: ['B1 Evening', 'Talk about last weekend'], status: { k: 'status', dot: 'live', label: '0 of 6 online' }, items: [{ k: 'c', label: 'Sync class', ic: 'sync', on: true }, { k: 'c', ic: 'timer' }, { k: 'c', label: 'Activities', ic: 'act', menu: true }, { k: 'c', label: 'Show', ic: 'full', menu: true }, 'dv', { k: 'c', label: 'Teaching', ic: 'teach', ink: true, menu: true }, { k: 'c', ic: 'more' }], shot: 'bar-lesson-teach' }), ['The second row joins the bar', 'Project QR, Full screen, Open in a separate window → Show ▾', 'AI tools → ••• while teaching']),
+  P('Classes lesson · Learner view', 'bar-lesson-learner', tb2({ app: 'classes', crumbs: ['B1 Evening', 'Talk about last weekend'], status: S, items: [{ k: 'c', label: 'As Learner A', ic: 'user', menu: true }, 'dv', { k: 'c', label: 'Learner view', ic: 'eye', ink: true, menu: true }, { k: 'c', ic: 'more' }] }), ['Who you see the lesson as → As Learner A ▾ in the bar', 'Teacher view, As Learner A and As Learner B stay in the activity too']),
+  P('Standalone lesson (My Files)', 'bar-lesson-file', tb2({ app: 'files', crumbs: ['Talk about last weekend'], status: S, items: [{ k: 'c', label: 'AI tools', ic: 'ai', menu: true }, { k: 'c', label: 'Lesson', menu: true }, 'dv', { k: 'seg', items: ['#screen', '#paper'], on: 0 }, { k: 'c', label: 'Editing', ic: 'pen', menu: true }, { k: 'c', label: 'Comments', ic: 'comment' }, { k: 'c', label: 'Share', ic: 'lock', pri: true }], shot: 'bar-lesson-file' }), ['Digital | Paper → the Screen | Paper switch, as in Classes', 'Learner preview → Editing ▾, as in Classes', 'Text size, Help → your menu']),
+  P('Collab document', 'bar-collab-doc', tb2({ app: 'collab', crumbs: ['My Files', 'Planning notes'], status: { k: 'status', label: 'Only you · Saved' }, items: [{ k: 'presence', people: [['R', '#3c6f9e'], ['M', '#74762f']] }, { k: 'c', label: 'Comments', ic: 'comment' }, { k: 'c', label: 'Editing', ic: 'pen', menu: true }, { k: 'c', label: 'Share', ic: 'lock', pri: true }], shot: 'bar-collab-doc' }), ['Product name, breadcrumbs and Search added, as on every screen', 'Help → your menu']),
+  P('Resource Hub editor', 'bar-hub-editor', tb2({ app: 'hub', crumbs: ['OTP · B1'], status: { k: 'chip', label: 'Draft', menu: true }, items: [S, 'dv', { k: 'c', label: 'SuiteScript', ic: 'code', menu: true }, { k: 'seg', items: ['#screen', '#paper'], on: 0 }, { k: 'c', label: 'Ready check', ic: 'check', bdg: 3 }, 'dv', { k: 'c', label: 'Save draft' }, { k: 'c', label: 'Send for review', dis: true }, { k: 'c', ic: 'more' }], shot: 'bar-hub-editor' }), ['Two rows become one', 'SuiteScript task + SuiteScript activity → SuiteScript ▾', 'Details, History, Not published yet → Draft ▾', '“Add a level. +2 more” → Ready check 3, which opens Readiness']),
+  P('Recordings editor', 'bar-sound', tb2({ app: 'rec', crumbs: ['New recording'], status: S, items: [{ k: 'c', label: 'Upload', ic: 'upload' }, { k: 'c', label: 'Done', pri: true }], shot: 'bar-sound' }), ['ELT Suite wordmark → the Recordings product name and breadcrumbs', 'Done → the filled main action', 'Help → your menu']),
+  P('Video editor', 'bar-video', tb2({ app: 'video', dark: true, crumbs: ['New video'], status: { k: 'chip', label: 'Test preview' }, items: [{ k: 'c', ic: 'keys' }, { k: 'c', label: 'Save', ic: 'save' }, { k: 'c', label: 'Export', ic: 'export', menu: true }, { k: 'c', label: 'Done', pri: true }], shot: 'bar-video' }), ['46 px icon-over-label buttons → 36 px, label beside the icon', 'Export and Add to library → Export ▾', 'Shortcuts → an icon button with a tooltip']),
+].join('');
+
+const A = (anchor, html, align) => html.replace('<div class="bmenu"', `<div class="bmenu" data-anchor="${anchor}" ${align ? 'data-align="right"' : ''}`);
+const TEACH = { app: 'classes', crumbs: ['B1 Evening', 'Talk about last weekend'], status: { k: 'status', dot: 'live', label: '4 of 6 online' }, items: [{ k: 'c', label: 'Sync class', ic: 'sync', on: true }, { k: 'c', ic: 'timer' }, { k: 'c', label: 'Activities', ic: 'act', menu: true }, { k: 'c', label: 'Show', ic: 'full', menu: true }, 'dv', { k: 'c', label: 'Teaching', ic: 'teach', ink: true, menu: true }, { k: 'c', ic: 'more' }] };
+const HUBE = { app: 'hub', crumbs: ['OTP · B1'], status: { k: 'chip', label: 'Draft', menu: true }, items: [S, 'dv', { k: 'c', label: 'SuiteScript', ic: 'code', menu: true }, { k: 'seg', items: ['#screen', '#paper'], on: 0 }, { k: 'c', label: 'Ready check', ic: 'check', bdg: 3 }, 'dv', { k: 'c', label: 'Save draft' }, { k: 'c', label: 'Send for review', dis: true }, { k: 'c', ic: 'more' }] };
+const LESSON = { app: 'classes', crumbs: ['B1 Evening', 'Talk about last weekend'], status: S, items: EDIT };
+$('m1').innerHTML = `<div style="position:absolute;top:0">${tb2({ ...LESSON, shot: 'bar-menus-edit' })}</div>`
+  + A('Video room', bmenu([{ h: 'Video room' }, { nt: 'On its way. It opens when the first person joins.' }, { t: 'Join the video room', ic: 'video' }, { t: 'Copy the room link', ic: 'lock' }, { t: 'Room settings', ic: 'gear' }], ''))
+  + A('Editing', bmenu([{ t: 'Editing', ic: 'pen', on: true }, { t: 'Teaching', ic: 'teach' }, { t: 'Learner view', ic: 'eye' }], 'width:216px'))
+  + A('avatar', bmenu([{ nt: 'Signed in as a teacher' }, { t: 'Your profile', ic: 'user' }, { t: 'Settings', ic: 'gear' }, { t: 'Text size and reading', ic: 'textsize' }, '-', { t: 'Help and the Guide', ic: 'help', k: '?' }, { t: 'Keyboard shortcuts', ic: 'keys', k: 'Ctrl /' }, '-', { t: 'Sign out', ic: 'out' }], ''), true);
+$('m4').innerHTML = `<div style="position:absolute;top:0">${tb2(LESSON)}</div>`
+  + A('AI tools', bmenu([{ h: 'Make' }, { t: 'Create a task with AI', ic: 'ai' }, { t: 'Suggest next activity', ic: 'ai' }, '-', { h: 'This activity' }, { t: 'Edit with AI', ic: 'pen' }, { t: 'Fill in the answer key', ic: 'check' }, { t: 'Differentiate activity', ic: 'ai' }, '-', { t: 'How learners are doing', ic: 'people' }, { nt: 'The same tools as today, grouped. Nothing new.' }], ''), true)
+  + A('more', bmenu([{ t: 'Groups and breakout rooms', ic: 'people' }, '-', { t: 'Edit selected task as SuiteScript…', ic: 'code' }, { t: 'Edit lesson as SuiteScript…', ic: 'code' }, { t: 'Keyboard shortcuts', ic: 'keys' }, '-', { h: 'Export' }, { t: 'Lesson recap…', ic: 'export' }, { t: 'Worksheet…', ic: 'paper' }, { t: 'Offline lesson', ic: 'export' }], 'width:304px'), true);
+$('m2').innerHTML = `<div style="position:absolute;top:0">${tb2(TEACH)}</div>`
+  + A('Activities', bmenu([{ h: 'Activities in this lesson' }, { t: 'Find someone who', ic: 'act', k: 'Task 1' }, { t: 'Class survey', ic: 'act', k: 'Task 2' }, { t: 'Cue cards', ic: 'act', k: 'Task 3' }], ''), true)
+  + A('Show', bmenu([{ t: 'Project QR', ic: 'qr' }, { t: 'Full screen', ic: 'full', k: 'F' }, { t: 'Open in a separate window', ic: 'screen' }], ''));
+$('m3').innerHTML = `<div style="position:absolute;top:0">${tb2(HUBE)}</div>`
+  + A('Draft', bmenu([{ h: 'Draft' }, { nt: 'Not published yet. Only Hub editors can see it.' }, { t: 'Details', ic: 'info' }, { t: 'History', ic: 'history' }], ''), true)
+  + A('SuiteScript', bmenu([{ t: 'Edit this task as SuiteScript', ic: 'code' }, { t: 'Edit the whole activity as SuiteScript', ic: 'code' }, '-', { t: 'Copy AI instructions…', ic: 'ai' }], 'width:328px'));
+
+const narrow = (w, items, crumbs) => tb2({ app: 'classes', crumbs, status: S, items }).replace('class="tb2 "', `class="tb2 " style="width:${w}px"`).replace(/<span class="search">.*?<\/span>/, `<span class="c ic ghost">${bi('search')}</span>`);
+$('narrow').innerHTML = `<div class="barpair"><span class="lab">1024 px</span>${narrow(1024, [{ k: 'c', ic: 'video', dot: '' }, { k: 'c', ic: 'ai', menu: true }, 'dv', { k: 'seg', items: ['#screen', '#paper'], on: 0 }, { k: 'c', label: 'Editing', ic: 'pen', menu: true }, { k: 'c', ic: 'more' }], ['B1 Evening', 'Talk about last weekend'])}</div>
+  <div class="barpair"><span class="lab">768 px</span>${narrow(768, [{ k: 'c', label: 'Editing', ic: 'pen', menu: true }, { k: 'c', ic: 'more' }], ['Talk about last weekend']).replace(/<span class="dv"><\/span><span class="c ic ghost">.*?<\/span>/, '<span class="dv"></span>')}</div>`;
+
+const rows = [
+  ['Help (?)', 'Every screen', 'Your menu → Help and the Guide. The ? key and Search still find it.'],
+  ['Text size (Tт)', 'Lessons', 'Your menu → Text size and reading, now on every screen.'],
+  ['Video room on its way', 'Classes lesson', 'Video room ▾, with a dot for its status and the status in the menu.'],
+  ['AI tools ▾', 'Lessons', 'Stays. While teaching it moves into •••.'],
+  ['••• menu', 'Classes lesson', 'Stays, with the same items in the same order.'],
+  ['Screen / Paper', 'Classes lesson', 'Stays. Standalone lessons and the Hub editor use the same switch.'],
+  ['Print or PDF', 'Classes lesson, Paper', 'Stays beside the switch.'],
+  ['Saved', 'Lessons, Hub editor', 'Beside the name, as status text.'],
+  ['Editing ▾ (Editing, Teaching, Learner view)', 'Classes lesson', 'Stays. Ink when you are not editing.'],
+  ['Sync class, timer, Activities ▾, Project QR, full screen', 'Teaching, second row', 'In the top bar: Sync class, Timer (icon), Activities ▾, Show ▾ (Project QR, Full screen, Open in a separate window).'],
+  ['Digital | Paper | Learner preview', 'Standalone lesson', 'Screen | Paper switch; Learner preview in Editing ▾.'],
+  ['Lesson ▾, Comments, Share', 'Standalone lesson', 'Stay, in the same order. Share is the filled button.'],
+  ['Comments, Editing ▾, Share, presence', 'Collab document', 'Stay. The bar gains the product name, breadcrumbs, Search and Apps.'],
+  ['SuiteScript task, SuiteScript activity', 'Hub editor', 'SuiteScript ▾ (this task, the whole activity).'],
+  ['Digital | Paper | Details | History', 'Hub editor', 'Screen | Paper switch; Details and History in Draft ▾.'],
+  ['Draft, Not published yet', 'Hub editor', 'Draft ▾, with “Not published yet” in the menu.'],
+  ['Readiness line (Add a level. +2 more)', 'Hub editor', 'Ready check with the count. It opens the Readiness tab.'],
+  ['Send for review, Save draft, •••', 'Hub editor', 'Stay, in the same order.'],
+  ['Upload, Done, Help', 'Recordings editor', 'Upload and Done stay; Help → your menu.'],
+  ['Shortcuts, Save, Export, Add to library, Done', 'Video editor', 'Shortcuts icon, Save, Export ▾ (Export, Add to library), Done.'],
+];
+$('moved').innerHTML = `<tr><th>Control</th><th>Where today</th><th>Where it goes</th></tr>` + rows.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('');
+</script>
+</body></html>
