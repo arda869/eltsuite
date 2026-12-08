@@ -218,7 +218,7 @@ export function Start({ tour = false }: { tour?: boolean }) {
           {APPS.map((p, i) => (
             <button key={p.k} type="button" role="radio" aria-checked={i === pick} className={'gu-app' + (i === pick ? ' on' : '')} style={{ ['--c' as string]: p.color }} onClick={() => setPick(i)}>
               <span className="gu-app-ico">
-                <AppGlyph glyph={p.glyph} size={20} strokeWidth={1.7} />
+                <AppGlyph glyph={p.glyph} size={20} strokeWidth={1.6} />
               </span>
               {p.name}
               {p.soon && <span className="gu-soon">Soon</span>}
@@ -1585,7 +1585,7 @@ function FilesTopic() {
             return (
               <Link key={x.k} to={ap.to} target="_blank" rel="noopener" className="gu-fapp" style={{ ['--c' as string]: ap.color }}>
                 <span className="gu-logo" aria-hidden="true">
-                  <AppGlyph glyph={ap.glyph} size={20} strokeWidth={1.9} />
+                  <AppGlyph glyph={ap.glyph} size={20} strokeWidth={1.6} />
                 </span>
                 <span>
                   <b>{ap.name}</b>

@@ -37,7 +37,7 @@ function Ring({ items, r, cls }: { items: [Orb, number][]; r: number; cls: strin
         <span key={a.k} className="so-item" style={{ ['--a' as string]: `${(360 / items.length) * i}deg`, ['--r' as string]: `${r}px` }}>
           <span className="so-up">
             <button type="button" className="so-btn" style={{ ['--c' as string]: a.color, ['--s' as string]: `${s}px` }} aria-label={`${a.name}: ${a.about}`}>
-              <AppGlyph glyph={a.glyph} size={s * 0.48} strokeWidth={1.8} />
+              <AppGlyph glyph={a.glyph} size={s * 0.48} strokeWidth={1.6} />
             </button>
             <span className="so-tip" role="tooltip" style={{ ['--s' as string]: `${s}px` }}>
               <b>{a.name}</b>

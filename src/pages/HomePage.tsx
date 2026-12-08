@@ -16,7 +16,7 @@ import { useMyDocs, newSharedDoc, KIND_LABEL, type DocKind } from '../lib/shared
 import { useChats, unreadIn } from '../lib/chat';
 import { useHandIns } from '../lib/classFiles';
 import { useMyOrg } from '../lib/admin';
-import { APP_MARKS, AppGlyph } from '../components/AppGrid';
+import { APP_MARKS, AppGlyph, appLogoStroke } from '../components/AppGrid';
 import { FILE_MARKS } from '../components/FileMarks';
 import { GetStarted } from '../start/GetStarted';
 import { HUB_ACTIVITIES, collectionFor } from '../resourceHub/catalog';
@@ -262,7 +262,7 @@ export function HomePage() {
               <header><h2 id="hm-new">Make something</h2></header>
               <div className="hm-make">
                 {MAKE.map((m) => {
-                  const inner = <><span className="app-logo" style={{ width: 34, height: 34, ['--app' as string]: m.colour }} aria-hidden="true"><AppGlyph glyph={m.glyph} size={17} strokeWidth={2} /></span><b>{m.label}</b></>;
+                  const inner = <><span className="app-logo" style={{ width: 34, height: 34, ['--app' as string]: m.colour }} aria-hidden="true"><AppGlyph glyph={m.glyph} size={19} strokeWidth={appLogoStroke(36)} /></span><b>{m.label}</b></>;
                   return m.make ? <button key={m.label} type="button" className="hm-make-it" onClick={() => void make(m.make!)}>{inner}</button> : <Link key={m.label} to={m.to!} className="hm-make-it">{inner}</Link>;
                 })}
               </div>

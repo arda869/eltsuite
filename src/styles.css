@@ -7189,7 +7189,8 @@ input.dg-cell-label:focus { outline: none; }
 .hm-files { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
 .hm-file, .hm-make-it { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; color: var(--ink); text-decoration: none; border: 0; background: none; text-align: left; cursor: pointer; min-width: 0; }
 .hm-file:hover, .hm-make-it:hover { background: var(--surface); }
-.hm-file > span, .hm-make-it > span { display: flex; flex-direction: column; min-width: 0; }
+/* Not the app tile: it centres its symbol with inline-grid (.app-logo), and a column flex pushed it to the top. */
+.hm-file > span:not(.app-logo), .hm-make-it > span:not(.app-logo) { display: flex; flex-direction: column; min-width: 0; }
 .hm-file b, .hm-make-it b { font: 500 14px var(--sans); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hm-make { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin: -4px -6px; }
 .hm-chats, .hm-hand { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }

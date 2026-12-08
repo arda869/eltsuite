@@ -14,7 +14,7 @@ export function AppGlyph({ glyph, size = 26, strokeWidth = 1.75 }: { glyph: stri
   );
 }
 
-const I = (glyph: string) => <AppGlyph glyph={glyph} size={26} />;
+const I = (glyph: string) => <AppGlyph glyph={glyph} size={26} strokeWidth={1.5} />;
 
 // Shared app symbols from the app icon design reference.
 export const APP_MARKS = {
@@ -72,12 +72,16 @@ const APPS: App[] = [
 export const SUITE_APPS: readonly Pick<App, 'k' | 'name' | 'about' | 'color' | 'glyph' | 'to' | 'teacher'>[] = APPS;
 
 // An app's own logo: its symbol, white, on a square of its colour. Shown top left in the app.
+// White symbols on a coloured tile look heavier than the same line on paper, so the tile's lines
+// are light: about 1.1 px at every size, a little more only where the tile is tiny.
+export const appLogoStroke = (size: number) => size <= 22 ? 2 : size <= 30 ? 1.7 : 1.55;
+
 export function AppLogo({ k, size = 30 }: { k: string; size?: number }) {
   const a = APPS.find((x) => x.k === (k === 'storyboard' ? 'design' : k));
   if (!a) return null;
   return (
     <span className="app-logo" style={{ width: size, height: size, ['--app' as string]: a.color }} aria-hidden="true">
-      <AppGlyph glyph={a.glyph} size={size * 0.5} strokeWidth={size <= 22 ? 2.3 : size <= 30 ? 2 : 1.75} />
+      <AppGlyph glyph={a.glyph} size={size * 0.54} strokeWidth={appLogoStroke(size)} />
     </span>
   );
 }
