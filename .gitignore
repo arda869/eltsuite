@@ -17,3 +17,4 @@ public/offline-player/
 
 # Screenshots written by the browser tests.
 /outputs/
+/test-artifacts/
