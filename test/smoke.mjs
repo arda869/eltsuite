@@ -1279,7 +1279,7 @@ const J = {
     await dialog.getByRole('button',{name:'Suggest two options',exact:true}).click();
     await dialog.getByRole('button',{name:/Option 1 Plan a weekend/}).click();
     await dialog.getByRole('button',{name:'Make the activity'}).click();await reviewAi(s.p,'Suggest next activity');
-    await dialog.getByRole('button',{name:'Add activity to lesson'}).click();
+    await dialog.getByRole('button',{name:/^(Add activity to lesson|Add after this task)$/}).click();
     await dialog.waitFor({state:'hidden'});
     await s.p.waitForFunction(({classId,itemId})=>Object.entries(JSON.parse(localStorage.getItem('mockfs'))).some(([k,v])=>k.startsWith('classes/'+classId+'/items/'+itemId+'/tasks/')&&v.title==='Our next plan'&&v.order===1),s.demo);
     await s.p.reload();await openPlanning(s.p);await s.p.getByRole('button',{name:'Suggest next activity',exact:true}).waitFor();

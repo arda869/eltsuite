@@ -265,7 +265,7 @@ export function AiRoutingLab() {
   }
 
   return <section className="routing-lab" aria-label="AI routing settings">
-    <PageHead title="AI routing" lede="The right model for every teaching task." />
+    <PageHead title="AI routing lab" lede="The right model for every teaching task." />
     {(error || conflict) && <div role="alert" className="routing-message routing-error"><span>{error || 'The AI settings changed in another session. Reload the current settings before saving.'}</span>{conflict && <button type="button" className="routing-link" disabled={!!busy} onClick={() => { if (window.confirm('Reload the latest settings? Your unsaved model choices will be discarded.')) void load(); }}>Reload latest settings</button>}</div>}
     {notice && <p role="status" className="routing-message routing-notice">{notice}</p>}
     {!settings ? <div className="routing-loading"><span aria-hidden="true">✦</span><p role="status">{busy === 'load' ? 'Loading your AI settings…' : 'AI settings are unavailable.'}</p>{!busy && <button type="button" className="btn" onClick={() => void load()}>Try again</button>}</div> : <>
