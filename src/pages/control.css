@@ -47,7 +47,7 @@
 .hq-nav-b { color: var(--hq-on-accent, #fff); }
 
 /* ------------------------------------------------------------------ the top of every page: a calm hero */
-.hq-page { gap: 24px; }
+.hq-page { gap: 24px; padding-top: 0; }
 .hq-head { position: relative; isolation: isolate; align-items: center; padding: 32px; border: 1px solid var(--hair); border-radius: 24px; background: var(--cc-wash); overflow: hidden; box-shadow: var(--cc-lift); }
 .hq-head::before, .hq-head::after { content: ''; position: absolute; z-index: -1; border-radius: 50%; pointer-events: none; }
 .hq-head::before { width: 320px; height: 320px; right: -96px; top: -160px; background: radial-gradient(circle, color-mix(in srgb, var(--accent) 22%, transparent), transparent 70%); }
@@ -122,8 +122,8 @@
 }
 
 /* ================================================================== Settings */
-.shell .set-layout { grid-template-columns: 300px minmax(0, 760px); gap: 32px; width: min(1124px, 100% - 32px); padding-top: 24px; }
-.set-layout .set-page { margin: 0 0 80px; gap: 32px; width: 100%; }
+.shell .set-layout { grid-template-columns: 264px minmax(0, 1fr); gap: 32px; justify-content: stretch; width: auto; margin: 0; padding: 8px 0 56px; }
+.shell .set-layout .set-page { margin: 0; gap: 32px; width: 100%; max-width: none; }
 .set-rail { position: sticky; top: 16px; align-self: start; display: flex; flex-direction: column; gap: 12px; padding: 12px; border: 1px solid var(--hair); border-radius: var(--cc-radius); background: var(--paper); box-shadow: var(--cc-lift); max-height: calc(100vh - 32px); overflow-y: auto; scrollbar-width: thin; }
 .set-rail-me { display: flex; align-items: center; gap: 12px; margin: -12px -12px 0; padding: 20px 16px 16px; border-bottom: 1px solid var(--hair); border-radius: var(--cc-radius) var(--cc-radius) 0 0; background: var(--cc-wash); }
 .set-rail-me > span:last-child { display: flex; flex-direction: column; min-width: 0; }
@@ -170,12 +170,12 @@
 .set-layout .set-toggle.on { background: var(--accent); box-shadow: 0 4px 10px -4px color-mix(in srgb, var(--accent) 80%, transparent); }
 .set-none { padding: 24px; border: 1.5px dashed var(--hair-strong); border-radius: var(--cc-radius); text-align: center; }
 
-@media (max-width: 960px) {
-  .shell .set-layout { grid-template-columns: 248px minmax(0, 1fr); gap: 24px; }
+@media (max-width: 1180px) {
+  .shell .set-layout { grid-template-columns: 232px minmax(0, 1fr); gap: 24px; }
   .set-group-t span { display: none; }
 }
 @media (max-width: 860px) {
-  .shell .set-layout { display: block; width: min(760px, 100% - 24px); padding-top: 12px; }
+  .shell .set-layout { display: block; width: auto; padding-top: 0; }
   .set-rail { position: static; max-height: none; margin-bottom: 16px; }
   .set-rail .set-nav { display: none; }
   .set-rail-me { display: none; }
@@ -194,3 +194,5 @@
 }
 .hq-lede .routing-hero-status { display: flex; width: fit-content; margin-top: 12px; }
 .ai-costs > .hq-head, .routing-lab > .hq-head { margin-bottom: 24px; }
+.set-layout .teacher-password .set-row { padding-left: 0; padding-right: 0; }
+.set-layout .teacher-password .set-row:hover { background: none; }

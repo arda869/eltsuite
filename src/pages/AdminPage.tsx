@@ -220,22 +220,13 @@ function SuperArea({ orgs, tab, params, go, mainRef }: { orgs: Org[] | null; tab
           go={go}
           top={
             <>
-              <div className="hq-side-id">
-                <span className="hq-side-mark" aria-hidden="true">
-                  <UiIcon name="lock" size={18} />
-                </span>
-                <span>
-                  <b>Super Admin</b>
-                  <span>All of ELT Suite</span>
-                </span>
-              </div>
               {orgs && orgs.length > 0 && <div className="hq-side-switch"><label className="hq-nav-h">Open an organisation</label><Select value="" options={[{v:'',label:'Choose organisation…'},...orgs.map(o=>({v:o.id,label:o.name}))]} onChange={v=>v&&go({org:v,tab:'overview'})} label="Open an organisation" search /></div>}
 
             </>
           }
         />
         <main className="hq-main" ref={mainRef}>
-          <HqKicker.Provider value={known === 'overview' ? 'Super Admin' : 'Super Admin · ' + (groupKeys.find(([, k]) => k.includes(known))?.[0] ?? 'All of ELT Suite')}>
+          <HqKicker.Provider value={known === 'overview' ? '' : groupKeys.find(([, k]) => k.includes(known))?.[0] ?? ''}>
           <Suspense fallback={<Loader label="Opening this section" />}>
           {orgs === null ? <div className="hq-page"><h1>Your admin workspace</h1><p role="status">Loading organisations and activity…</p></div> : known === 'overview' && <SuperOverview d={d} go={go} />}
           {orgs !== null && <>
@@ -345,7 +336,7 @@ function OrgArea({ org, orgs, owner, tab, params, go, mainRef }: { org: Org; org
           }
         />
         <main className="hq-main" ref={mainRef}>
-          <HqKicker.Provider value={known === 'overview' ? 'Organisation admin' : org.name + ' · ' + (groups.find(([, l]) => l.some((i) => i.k === known))?.[0] || 'Organisation admin')}>
+          <HqKicker.Provider value={known === 'overview' ? '' : groups.find(([, l]) => l.some((i) => i.k === known))?.[0] ?? ''}>
           <Suspense fallback={<Loader label="Opening this section" />}>
           {known === 'overview' && <OrgOverview d={d} go={go} />}
           {known === 'activity' && <OrgActivity d={d} params={params} go={go} />}

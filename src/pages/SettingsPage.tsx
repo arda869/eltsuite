@@ -248,7 +248,6 @@ export function SettingsPage() {
         <header className="set-group-head">
           <span className="set-group-head-ic" aria-hidden="true"><UiIcon name={q.trim() ? 'search' : GROUPS.find((g) => g.k === group)?.icon ?? 'settings'} size={22} /></span>
           <span>
-            <span className="set-kicker">Settings</span>
             <h2>{q.trim() ? `Results for “${q.trim()}”` : GROUPS.find((g) => g.k === group)?.label}</h2>
             <p className="hint">{q.trim() ? 'Settings from every group that mention these words.' : GROUPS.find((g) => g.k === group)?.about}</p>
           </span>
