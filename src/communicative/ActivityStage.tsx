@@ -23,6 +23,7 @@ const MediaClass = createContext('');
 const vars = (v: Record<string, string | number>) => v as CSSProperties;
 const initials = (name: string) => name.split(/\s+/).map(w => w[0]).slice(0, 2).join('');
 const colour = (n: number) => `var(--team-${n % 6 + 1})`;
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 function Picture({ item }: { item: ActivityItem }) {
   const src = useImageSrc(useContext(MediaClass), item.picture?.src ?? '');
@@ -305,7 +306,7 @@ export function ActivityStage({ config: c, state: s, selfId, teacher = false, se
       const versions = c.settings.versions ?? [], version = versions[pictureTab] ?? versions[0];
       const comparing = s.phase === 'revealed';
       const showPicture = (v: NonNullable<typeof version>, n: number) => <Private key={n} label={teacher || comparing ? v.name : 'Only you can see this'}>{comparing ? <div className="ca-spot"><SpotPicture picture={v.picture} />{c.settings.differences?.map(d => <span key={d.id} className="ca-ring answer" style={{ left: `${d.x}%`, top: `${d.y}%` }}><span className="sr-only">{d.label}</span></span>)}</div> : <SpotSurface label={v.picture.alt || v.name} enabled={canAct && !teacher} points={s.foundPoints?.[respondent] ?? {}} onMark={(x, y) => send({ type: 'found', x, y })}><SpotPicture picture={v.picture} /></SpotSurface>}</Private>;
-      inner = <>{!comparing && versions.length > 1 && <div className="seg" aria-label="Picture version">{versions.map((v, n) => <button type="button" key={n} className={pictureTab === n ? 'on' : ''} onClick={() => setPictureTab(n)}>{v.name}</button>)}</div>}{comparing ? <div className="ca-picture-comparison">{versions.map(showPicture)}</div> : version ? showPicture(version, pictureTab) : <Wait title="Your picture is on its way">Your teacher will give you a version.</Wait>}<p className="ca-found" role="status">{Object.keys(s.foundPoints?.[respondent] ?? {}).length} marks · {s.found[respondent]?.length ?? 0} differences found</p>{!teacher && !comparing && <p className="hint">Tap the picture to mark a difference. Tap a circle to remove it. With a keyboard, use the arrow keys and Enter. Hold Shift for smaller steps.</p>}</>;
+      inner = <>{!comparing && versions.length > 1 && <div className="seg" aria-label="Picture version">{versions.map((v, n) => <button type="button" key={n} className={pictureTab === n ? 'on' : ''} onClick={() => setPictureTab(n)}>{v.name}</button>)}</div>}{comparing ? <div className="ca-picture-comparison">{versions.map(showPicture)}</div> : version ? showPicture(version, pictureTab) : <Wait title="Your picture is on its way">Your teacher will give you a version.</Wait>}<p className="ca-found" role="status">{plural(Object.keys(s.foundPoints?.[respondent] ?? {}).length, 'mark')} · {plural(s.found[respondent]?.length ?? 0, 'difference')} found</p>{!teacher && !comparing && <p className="hint">Tap the picture to mark a difference. Tap a circle to remove it. With a keyboard, use the arrow keys and Enter. Hold Shift for smaller steps.</p>}</>;
       break;
     }
     case 'taboo': {

@@ -28,7 +28,7 @@ export function LogicGrid({ c, s, person, teacher, canAct, send, body }: Props) 
   })}</tr>)}</tbody></table></div><section className="ca-logic-clues"><h4>Clues</h4><ol>{c.items.map(item => <li key={item.id}><button className={s.usedClues?.[person]?.includes(item.id) ? 'used' : ''} type="button" disabled={!canAct || teacher} aria-pressed={!!s.usedClues?.[person]?.includes(item.id)} onClick={() => send({ type: 'clue', itemId: item.id })}>{body(item)}</button></li>)}</ol></section></div><div className="ca-response-footer">{!teacher && <button type="button" className="btn primary small-btn" disabled={!canAct} onClick={() => send({ type: 'checkResponse' })}>{hasActivityKey(c) ? 'Check the grid' : 'Finish'}</button>}<span role="status">{result?.message}</span></div></>;
 }
 
-export function FormCompletion({ c, s, person, teacher, canAct, send }: Props) {
+export function FormCompletion({ c, s, person, teacher, canAct, send, body }: Props) {
   const [values, setValues] = useState<Record<string, string>>(s.answers[person] ?? {});
   useEffect(() => setValues(s.answers[person] ?? {}), [person, c.id, s.phase]); // A new seat or a reset starts with that saved response.
   const result = s.responseChecks?.[person];
@@ -39,7 +39,7 @@ export function FormCompletion({ c, s, person, teacher, canAct, send }: Props) {
       const kind = item.fieldKind ?? 'short', value = display[item.id] ?? '', inputId = `${c.id}-${person}-${item.id}`, wrong = result?.fields[item.id] === false;
       let selected: string[] = []; if (kind === 'tick') try { selected = JSON.parse(value || '[]'); } catch { selected = []; }
       const locked = !canAct || teacher;
-      return <fieldset key={`${person}:${item.id}`} className={`${item.fullWidth || kind === 'long' ? 'full' : ''} ${wrong ? 'wrong' : ''}`}><legend>{item.title}{item.required === false && <small>Optional</small>}</legend>
+      return <fieldset key={`${person}:${item.id}`} className={`${item.fullWidth || kind === 'long' ? 'full' : ''} ${wrong ? 'wrong' : ''}`}><legend>{item.title}{item.required === false && <small>Optional</small>}</legend>{item.picture && <div className="ca-form-picture">{body({ ...item, title: '', content: [] })}</div>}
         {kind === 'long' ? <textarea aria-label={item.title} id={inputId} rows={4} maxLength={5000} value={value} disabled={locked} onChange={e => change(item, e.target.value, false)} onBlur={() => !teacher && send({ type: 'answer', itemId: item.id, value })} />
           : ['choice', 'tick', 'rating'].includes(kind) ? <div className={`ca-form-options ${kind === 'rating' ? 'rating' : ''}`}>{(kind === 'rating' ? ['1', '2', '3', '4', '5'] : item.options ?? []).map(option => <label key={option}><input type={kind === 'tick' ? 'checkbox' : 'radio'} name={inputId} value={option} checked={kind === 'tick' ? selected.includes(option) : value === option} disabled={locked} onChange={e => change(item, kind === 'tick' ? JSON.stringify(e.target.checked ? [...selected, option] : selected.filter(x => x !== option)) : option)} /><span>{option}</span></label>)}</div>
           : <input aria-label={item.title} id={inputId} type={kind === 'date' ? 'date' : 'text'} maxLength={1000} value={value} disabled={locked} onChange={e => change(item, e.target.value, false)} onBlur={() => !teacher && send({ type: 'answer', itemId: item.id, value })} />}

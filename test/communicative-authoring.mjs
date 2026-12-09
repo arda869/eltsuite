@@ -30,14 +30,16 @@ try {
  const boardPreview=await preview(ca);await boardPreview.getByRole('button',{name:'Roll the die',exact:true}).waitFor();await boardPreview.getByRole('button',{name:'Close',exact:true}).click();console.log('PASS board insertion, grid paste, resize and learner preview');
  await p.waitForTimeout(1600);await open();assert.equal(await cards(p.locator('.ca-editor-node').first()).count(),12);assert.equal(await gridCell(p.locator('.ca-editor-node').first(),1).inputValue(),'Question 1');console.log('PASS board saved and reopened');
 
- const cases=[['bingo','Bingo',18],['dominoes','Dominoes',3],['memory','Pelmanism',3],['strips','Strip story',3],['cue','Cue cards',1],['survey','Survey',1],['findSomeone','Find someone who',6],['ranking','Ranking',4],['opinion','Opinion line',1],['spot','Spot the difference',2],['taboo','Taboo cards',3],['speaking','Timer',1]];
+ const cases=[['bingo','Bingo',18],['dominoes','Dominoes',3],['memory','Pelmanism',3],['strips','Order and rank',4],['cue','Cue cards',1],['survey','Survey',1],['findSomeone','Find someone who',6],['ranking','Ranking',4],['opinion','Opinion line',1],['spot','Spot the difference',2],['taboo','Taboo cards',3],['speaking','Timer',1]];
  for(const [kind,label,count] of cases){
   console.log('CHECK',kind);
   await insert(label);const node=p.locator('.ca-editor-node').last();await node.waitFor();
+  // A strip story is the “Right order” choice of Order and rank.
+  if(kind==='strips'){await node.getByLabel('Order and rank').click();await p.getByRole('option',{name:'Right order'}).click();await node.getByText('Strips, in the correct order',{exact:true}).waitFor();}
   if(kind!=='spot'&&kind!=='speaking'){
    const first=gridCell(node,0),lines=Array.from({length:kind==='survey'?3:count},(_,n)=>['dominoes','memory'].includes(kind)?`Word ${n+1}\tMeaning ${n+1}`:kind==='survey'?`Prompt ${n+1}\tBus; Tram`:`Prompt ${n+1}`);
    if(lines.length===1 && !lines[0].includes('\t'))await first.fill(lines[0]);else await pasteGrid(first,lines.join('\n'));
-   assert.equal(await cards(node).count(),Math.max(count,kind==='bingo'?18:kind==='findSomeone'?6:kind==='ranking'?4:['cue','opinion'].includes(kind)?1:3),kind+' keeps or extends starter cards');
+   assert.equal(await cards(node).count(),Math.max(count,kind==='bingo'?18:kind==='findSomeone'?6:kind==='ranking'||kind==='strips'?4:['cue','opinion'].includes(kind)?1:3),kind+' keeps or extends starter cards');
   }
   if(kind==='strips')await gridCell(node,0).fill('Edited opening strip');
   if(kind==='spot'){

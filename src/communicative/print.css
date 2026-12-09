@@ -360,3 +360,4 @@ table.pa-fsw td {height:var(--pa-row-height,15.5mm);}
 .pa-form-options { display: flex; flex-wrap: wrap; gap: 2.5mm 4mm; font: 400 10.2pt/1.5 Fraunces, serif; }
 .pa-form-options > span { display: inline-flex; align-items: center; gap: 1.8mm; }
 .pa-form-options > .pa-rating { width: 6mm; height: 6mm; border: .7pt solid var(--ink); border-radius: 50%; justify-content: center; font: 600 9pt Karla, sans-serif; }
+.pa-logic li .pa-picture, .pa-form-field .pa-picture { display: block; width: 24mm; height: 16mm; margin: 0 0 1.5mm; }

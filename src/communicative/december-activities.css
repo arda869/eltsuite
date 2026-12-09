@@ -115,3 +115,4 @@
 .ca-form-options.rating label { padding: 8px; border: 1px solid var(--hair); border-radius: 8px; }
 @media (max-width: 580px) { .ca-form-fields { grid-template-columns: 1fr; } .ca-form { padding: 14px; } .ca-memory-groups { gap: 8px; } .ca-memory-groups > section { padding: 7px; } .ca-maze > button { min-height: 54px; padding: 10px 4px; font-size: 13px; } }
 @media (prefers-reduced-motion: reduce) { .ca-maze > button.wrong { animation: none; } }
+.ca-form-picture img { display: block; max-width: 160px; max-height: 96px; margin: 0 0 8px; border-radius: 8px; }
