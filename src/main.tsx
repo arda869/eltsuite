@@ -40,6 +40,7 @@ import './controls.css';
 import './windows.css';
 import './frame.css';
 import './identity.css';
+import './dark.css';
 import { AiActivityDock } from './components/AiActivity';
 import { RouteTitle } from './components/routeApp';
 

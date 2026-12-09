@@ -3474,6 +3474,23 @@ const J = {
     await tc.getByRole('radio', { name: 'Teal' }).click();
     return s;
   },
+  'Dark mode: no light patches, readable text and dark hover states': async (b) => {
+    const s = await session(b, { owner: true });
+    const { scan, sweep } = await import('./dark.mjs');
+    await s.p.evaluate(() => localStorage.setItem('ll.theme', 'dark'));
+    const found = [];
+    for (const r of ['/', '/classes', '/resource-hub', '/settings', '/admin', '/timetable', '/collab', '/coach']) {
+      await s.p.goto(BASE + r); await s.p.waitForTimeout(1200);
+      found.push(...await scan(s.p, r), ...await sweep(s.p, r + ' hover', 'main button:visible, nav a:visible, nav button:visible', 20));
+    }
+    const d = await newFile(s, 'Collab document');
+    await d.getByRole('menuitem', { name: 'Format', exact: true }).click();
+    found.push(...await scan(d, 'Collab'), ...await sweep(d, 'Collab menu hover', '.document-menu-popup [role^=menuitem]', 12));
+    // Pictures, covers and the today chip are meant to keep their colours.
+    const real = found.filter(f => !/rh-cover|rh-activity-art|today|SVG|svg|CANVAS|IMG/.test(f.el));
+    if (real.length) throw new Error('Dark mode problems: ' + real.slice(0, 6).map(f => `${f.where} ${f.kind} ${f.el.slice(-60)} “${f.text ?? ''}”`).join(' · '));
+    return s;
+  },
   'Settings': async (b) => {
     const s = await session(b);
     await s.p.goto(`${BASE}/settings`);
