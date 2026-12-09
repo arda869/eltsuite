@@ -4,10 +4,15 @@ import { keyLabel } from '../lib/keys';
 import type { Editor } from '@tiptap/react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useMenuKeys } from '../components/menuKeys';
-import { Swatches } from './Highlight';
-import { ColorSwatches } from './TextColor';
+import { HIGHLIGHTS, Swatches } from './Highlight';
+import { ColorSwatches, TEXT_COLORS } from './TextColor';
 import { MenuRows, Flyout, type DocumentMenuItem, type SubAt } from '../components/DocumentMenuBar';
 import { changeCase } from '../collab/wordFeatures';
+import { UiIcon } from '../components/UiIcon';
+
+// The colour each button shows under its icon: what the selection has now, or the usual one.
+const HL_SHOWN = (e: Editor) => { const c = e.isActive('highlight') ? String(e.getAttributes('highlight').color ?? '') : ''; return HIGHLIGHTS.find((h) => h.key === c)?.bg ?? (/^#/.test(c) ? c : '#fbefa0'); };
+const TC_SHOWN = (e: Editor) => { const c = e.isActive('textColor') ? String(e.getAttributes('textColor').color ?? '') : ''; return TEXT_COLORS.find((t) => t.key === c)?.c ?? (/^#/.test(c) ? c : 'var(--ink)'); };
 
 // Right-click menu in the task editor. Right-clicking a word selects it first.
 
@@ -69,6 +74,9 @@ export function EditorContextMenu({
   const ref = useRef<HTMLDivElement>(null);
   const wrap = useRef<HTMLDivElement>(null);
   const [sub, setSub] = useState<SubAt | null>(null);
+  // Highlight and colour share one row; each opens its colours under it.
+  const [pal, setPal] = useState<'' | 'hl' | 'tc'>('');
+  useEffect(() => setPal(''), [at]);
   useEffect(() => setSub(null), [at]);
 
   useEffect(() => {
@@ -261,16 +269,22 @@ export function EditorContextMenu({
       <div ref={ref} className="ctx-menu document-menu-popup editor-ctx" style={{ position: 'fixed', ...(pos ?? { left: at.x, top: at.y, visibility: 'hidden' }), maxHeight: 'calc(100vh - 16px)', overflow: 'auto' }} role="menu" onMouseDown={(e) => e.preventDefault()}
         onPointerMove={(e) => { const item = (e.target as Element).closest<HTMLButtonElement>('.ctx-item'); if (item && !item.disabled) item.focus({ preventScroll: true }); if (item && sub && item !== sub.from && !item.dataset.sub) setSub(null); }}>
         {has && (
-          <span className="ctx-hl">
-            <span className="ctx-hl-label">Highlight</span>
-            <Swatches editor={editor} onDone={() => setAt(null)} />
-          </span>
-        )}
-        {has && (
-          <span className="ctx-hl">
-            <span className="ctx-hl-label">Colour</span>
-            <ColorSwatches editor={editor} onDone={() => setAt(null)} />
-          </span>
+          <div className="ctx-fmt">
+            <span className="ctx-fmt-row" role="group" aria-label="Highlight and colour">
+              <button type="button" className={'ctx-fmt-b' + (pal === 'hl' ? ' on' : '')} aria-expanded={pal === 'hl'} onClick={() => setPal((v) => (v === 'hl' ? '' : 'hl'))}>
+                <span className="ctx-fmt-ic hl" style={{ ['--sw' as string]: HL_SHOWN(editor) }} aria-hidden="true"><UiIcon name="highlight" size={15} /></span>
+                Highlight
+                <svg className="ctx-fmt-chev" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+              </button>
+              <button type="button" className={'ctx-fmt-b' + (pal === 'tc' ? ' on' : '')} aria-expanded={pal === 'tc'} onClick={() => setPal((v) => (v === 'tc' ? '' : 'tc'))}>
+                <span className="ctx-fmt-ic tc" style={{ ['--sw' as string]: TC_SHOWN(editor) }} aria-hidden="true">A</span>
+                Colour
+                <svg className="ctx-fmt-chev" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+              </button>
+            </span>
+            {pal === 'hl' && <span className="ctx-hl"><Swatches editor={editor} onDone={() => setAt(null)} /></span>}
+            {pal === 'tc' && <span className="ctx-hl"><ColorSwatches editor={editor} onDone={() => setAt(null)} /></span>}
+          </div>
         )}
         <MenuRows items={clean} close={() => setAt(null)} sub={sub} setSub={setSub} />
       </div>

@@ -165,7 +165,7 @@ function AppMark() {
   const listed = !!app.k && SUITE_APPS.some((a) => a.k === app.k);
   return (
     <Link to={app.to} className="suite-mark" style={{ ['--app' as string]: app.color }} aria-label={app.to === '/' ? 'ELT Suite Home' : `ELT Suite ${app.name}: go to the start of ${app.name}`} data-tip={app.to === '/' ? 'Home' : app.name}>
-      {learner || !app.k ? <Mark size={28} /> : listed ? <AppLogo k={app.k} size={28} /> : <span className="app-logo" style={{ width: 28, height: 28 }} aria-hidden="true"><UiIcon name={TILE_ICON[app.k] ?? 'suite'} size={16} /></span>}
+      {learner || !app.k ? <Mark size={28} /> : listed ? <AppLogo k={app.k} size={28} /> : <span className="app-logo" style={{ width: 28, height: 28 }} aria-hidden="true"><UiIcon name={TILE_ICON[app.k] ?? 'suite'} size={14} /></span>}
       <span>
         <span className="suite-k">ELT Suite</span>
         <b>{app.name}</b>

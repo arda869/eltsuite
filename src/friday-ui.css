@@ -614,3 +614,17 @@ body .dp .cd-main.has-nav.has-nav .dn, body .dp .cd-main.has-nav.has-nav.has-nav
 .doc-toc-list button { border: 0; background: none; padding: 0; font: 14px/1.4 var(--sans); color: var(--ink); cursor: pointer; text-align: left; }
 .doc-toc-list button:hover, .doc-toc-list button:focus-visible { color: var(--accent-text, var(--accent)); text-decoration: underline; outline: none; }
 .doc-toc-empty { margin: 0; font-size: 13px; color: var(--muted); }
+
+/* Right-click menu: highlight and colour on one row, each opening its colours under it. */
+.editor-ctx .ctx-fmt { display: flex; flex-direction: column; gap: 4px; padding: 4px 4px 8px; margin-bottom: 4px; border-bottom: 1px solid var(--hair); }
+.editor-ctx .ctx-fmt-row { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.editor-ctx .ctx-fmt-b { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 8px; border: 0; border-radius: 8px; background: none; color: var(--ink); font: 13.5px var(--sans); cursor: pointer; }
+.editor-ctx .ctx-fmt-b:hover, .editor-ctx .ctx-fmt-b:focus-visible, .editor-ctx .ctx-fmt-b.on { background: var(--surface); outline: none; }
+.editor-ctx .ctx-fmt-chev { margin-left: auto; color: var(--muted); transition: transform .15s; }
+.editor-ctx .ctx-fmt-b.on .ctx-fmt-chev { transform: rotate(180deg); }
+.editor-ctx .ctx-fmt-ic { position: relative; display: grid; place-items: center; width: 20px; height: 20px; color: var(--ink); }
+.editor-ctx .ctx-fmt-ic::after { content: ''; position: absolute; left: 2px; right: 2px; bottom: -2px; height: 3px; border-radius: 2px; background: var(--sw); }
+.editor-ctx .ctx-fmt-ic.tc { font: 700 14px/1 var(--serif); color: var(--sw); }
+.editor-ctx .ctx-fmt-ic.tc::after { background: var(--sw); }
+.editor-ctx .ctx-fmt .ctx-hl { display: block; padding: 4px 4px 0; margin: 0; border: 0; }
+.editor-ctx .ctx-fmt .hl-swatches { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }

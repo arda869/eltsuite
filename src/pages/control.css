@@ -197,3 +197,8 @@
 .ai-costs > .hq-head, .routing-lab > .hq-head { margin-bottom: 24px; }
 .set-layout .teacher-password .set-row { padding-left: 0; padding-right: 0; }
 .set-layout .teacher-password .set-row:hover { background: none; }
+
+/* Icons inside tiles: half the tile, with a lighter line. */
+.hq-nav-ic .ui-icon, .hq-figs-ic .ui-icon, .set-h-ic .ui-icon { width: 14px; height: 14px; stroke-width: 1.5; }
+.hq-ledger-ic .ui-icon, .hq-start-ic .ui-icon, .set-group-ic .ui-icon { width: 18px; height: 18px; stroke-width: 1.5; }
+.set-group-head-ic .ui-icon { width: 22px; height: 22px; stroke-width: 1.5; }

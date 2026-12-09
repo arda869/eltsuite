@@ -3454,6 +3454,23 @@ const J = {
     if (await s.p.locator('.hq-nav-i').count() < 10) throw new Error('The whole menu should come back after jumping.');
     return s;
   },
+  'Document right-click: highlight and colour in one row': async (b) => {
+    const s = await session(b, { owner: true });
+    const d = await newFile(s, 'Collab document');
+    const text = d.getByRole('textbox', { name: 'Document text', exact: true });
+    await text.click(); await d.keyboard.type('learners compare two cafés and choose one');
+    await d.keyboard.press('ControlOrMeta+a');
+    await d.locator('.ProseMirror p').first().click({ button: 'right' });
+    const menu = d.locator('.editor-ctx'); await menu.waitFor();
+    const hl = menu.getByRole('button', { name: 'Highlight' }), tc = menu.getByRole('button', { name: 'Colour' });
+    const [h, c] = [await hl.boundingBox(), await tc.boundingBox()];
+    if (!h || !c || Math.abs(h.y - c.y) > 1) throw new Error('Highlight and Colour should sit in one row.');
+    await hl.click();
+    if (await hl.getAttribute('aria-expanded') !== 'true') throw new Error('Highlight should open its colours.');
+    await menu.locator('.hl-sw').nth(2).click();
+    if (!await d.locator('.ProseMirror mark').count()) throw new Error('Picking a highlight should mark the text.');
+    return s;
+  },
   'Settings': async (b) => {
     const s = await session(b);
     await s.p.goto(`${BASE}/settings`);
