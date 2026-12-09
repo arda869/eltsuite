@@ -1,0 +1,33 @@
+import { readFileSync } from 'node:fs';
+import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
+import { doc, getDoc, setDoc } from 'firebase/firestore';
+
+// Flashcard progress in a class: each learner writes only their own record for a deck; the teacher
+// reads every learner's; other learners read none.
+if (!process.env.FIRESTORE_EMULATOR_HOST) throw Error('A disposable Firestore emulator is required.');
+const env = await initializeTestEnvironment({ projectId: 'demo-deck-access', firestore: { rules: readFileSync('firestore.rules', 'utf8') } });
+try {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.firestore();
+    await setDoc(doc(db, 'classes', 'class1'), { teacherId: 'teacher' });
+    await setDoc(doc(db, 'classes', 'class1', 'members', 'learner'), { learnerId: 'L1' });
+    await setDoc(doc(db, 'classes', 'class1', 'members', 'other'), { learnerId: 'L2' });
+  });
+  const learner = env.authenticatedContext('learner').firestore();
+  const other = env.authenticatedContext('other').firestore();
+  const teacher = env.authenticatedContext('teacher').firestore();
+  const mine = doc(learner, 'classes', 'class1', 'deckProgress', 'i_item1_learner');
+  const record = { uid: 'learner', learnerId: 'L1', deckKey: 'i_item1', cards: { c1: { box: 2, due: 0, right: 1, wrong: 0, seen: 1 } }, name: 'Ana', updatedAt: 1 };
+  await assertSucceeds(getDoc(mine));
+  await assertSucceeds(setDoc(mine, record));
+  await assertSucceeds(setDoc(mine, { cards: { c2: { box: 0, due: 0, right: 0, wrong: 1, seen: 1 } }, updatedAt: 2, uid: 'learner', deckKey: 'i_item1' }, { merge: true }));
+  await assertFails(setDoc(doc(learner, 'classes', 'class1', 'deckProgress', 'i_item1_other'), { ...record, uid: 'other' }));
+  await assertFails(setDoc(doc(learner, 'classes', 'class1', 'deckProgress', 'i_item2_learner'), record));
+  await assertFails(setDoc(doc(learner, 'classes', 'class1', 'deckProgress', 'i_item1_learner'), { ...record, score: 100 }));
+  await assertSucceeds(getDoc(doc(teacher, 'classes', 'class1', 'deckProgress', 'i_item1_learner')));
+  await assertFails(getDoc(doc(other, 'classes', 'class1', 'deckProgress', 'i_item1_learner')));
+  await assertFails(setDoc(doc(other, 'classes', 'class1', 'deckProgress', 'i_item1_learner'), { ...record, uid: 'other' }));
+  console.log('Flashcard progress in a class is each learner’s own, and the teacher reads it.');
+} finally {
+  await env.cleanup();
+}

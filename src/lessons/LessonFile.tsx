@@ -41,7 +41,7 @@ import { PanelToggle, usePanels } from '../components/PanelToggles';
 // A small QR mark for "Invite learners".
 export const QrGlyph = () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true" style={{ verticalAlign: '-2px', marginRight: 4 }}><rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1" /><rect x="14" y="3.5" width="6.5" height="6.5" rx="1" /><rect x="3.5" y="14" width="6.5" height="6.5" rx="1" /><path d="M14 14h2.5v2.5H14zM18 18h2.5v2.5H18zM14 20.5h2M20.5 14v2" /></svg>;
 
-export const LESSON_TYPES: { v: Item['type']; label: string; hint: string }[] = [
+export const LESSON_TYPES: { v: Exclude<Item['type'], 'flashcards'>; label: string; hint: string }[] = [
   { v: 'lesson', label: 'Lesson', hint: 'Taught in class' },
   { v: 'practice', label: 'Practice', hint: 'Learners work through it on their own' },
   { v: 'homework', label: 'Homework', hint: 'With a due date' },

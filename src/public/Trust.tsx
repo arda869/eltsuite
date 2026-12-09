@@ -32,7 +32,7 @@ export const TRUST: TrustDoc[] = [
         <h3>About teachers and admins</h3>
         <ul><li>Your name, email address and profile picture, and how you sign in.</li><li>Your settings, such as the apps you use, your language and your appearance choices.</li><li>What you make and share: classes, lessons, documents, flashcards, designs, recordings, videos, PDFs, messages and comments.</li><li>Your organisation, your role in it and the invitation you joined with.</li><li>How much space, AI allowance and call time you use, so we can show it to you and keep within limits.</li></ul>
         <h3>About learners</h3>
-        <ul><li>The name the teacher enters, and a profile picture if the learner chooses one.</li><li>A PIN or password for signing in to the class.</li><li>Answers, recordings, board posts, messages, feedback and marks.</li><li>Where they are in a live lesson, so the teacher can follow along.</li></ul>
+        <ul><li>The name the teacher enters, and a profile picture if the learner chooses one.</li><li>A PIN or password for signing in to the class.</li><li>Answers, recordings, board posts, messages, feedback and marks.</li><li>Which flashcards they know and which they’re still learning, when a teacher gives them a set.</li><li>Where they are in a live lesson, so the teacher can follow along.</li></ul>
         <h3>About visitors</h3>
         <p>When you visit eltsuite.com, our hosting keeps short technical records (such as your IP address and browser) to deliver the page and keep the service safe. We don’t use analytics or advertising tools.</p>
       </> },
@@ -143,6 +143,7 @@ export const TRUST: TrustDoc[] = [
         <tr><td>Your choices</td><td>Appearance, paper size, sound volume, toolbar layout, your organisation’s colour and similar settings</td><td>Until you change them or clear site data</td></tr>
         <tr><td>Drafts and recovery</td><td>Keeps unsaved work safe if your connection drops</td><td>Until the work is saved</td></tr>
         <tr><td>Search</td><td>Words from your messages and documents, so search is quick. Kept on this device only.</td><td>Updated as you work</td></tr>
+        <tr><td>Flashcard progress</td><td>Which cards you know and which you’re still learning, so you can carry on where you stopped. In a class, it’s also kept with the class so the teacher can see it.</td><td>Until you start the set again or clear site data</td></tr>
         <tr><td>Notifications</td><td>A small background script that shows message and call notifications, if you allow them</td><td>Until you turn them off</td></tr>
       </tbody></table> },
       { id: 'third', h: 'Other services', body: <p>Typefaces load from Google Fonts, which receives your IP address to send them. GIF search in Messages uses GIPHY, and video calls use Daily. These services only see what they need to do their job. We don’t allow any of them to set advertising cookies through ELT Suite.</p> },

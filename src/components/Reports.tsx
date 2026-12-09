@@ -13,7 +13,7 @@ import type { Report } from '../lib/reportFiles';
 // one item across the class, attendance, and the mistake areas. Scores are percentages so
 // versions and tasks of different lengths compare.
 
-const TYPE_LABEL: Record<Item['type'], string> = { lesson: 'Lesson', homework: 'Homework', exam: 'Exam', practice: 'Practice' };
+const TYPE_LABEL: Record<Item['type'], string> = { lesson: 'Lesson', homework: 'Homework', exam: 'Exam', practice: 'Practice', flashcards: 'Flashcards' };
 const when = (ms?: number) => (ms ? new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '');
 
 function StatusTag({ s, late }: { s: Status; late?: boolean }) {

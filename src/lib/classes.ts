@@ -73,7 +73,7 @@ export function shownName(name: string, id: string, c?: Pick<ClassDoc, 'profile'
 
 export type Topic = { id: string; name: string; order: number; hidden?: boolean; locked?: boolean };
 export type BoardPage = { id: string; title?: string; from?: string }; // from: the lesson a borrowed page belongs to
-export type Item = { spelling?: import('../spelling/model').Spelling; id: string; topicId: string | null; type: 'lesson' | 'homework' | 'exam' | 'practice'; title: string; order: number; hidden: boolean; locked: boolean; suiteScriptMeta?: { level: string; aim: string; minutes: number | null; summary: string; focus: string }; boardPages?: BoardPage[]; exam?: { minutes: number | null } | null; examReleased?: boolean; due?: number | null; taskCount?: number; lockedTaskOutlines?: { id: string; title: string; order: number; kind: 'task' | 'section' }[]; schedule?: { at: number; url?: string } | null; recapShared?: Record<string, boolean> };
+export type Item = { spelling?: import('../spelling/model').Spelling; id: string; topicId: string | null; type: 'lesson' | 'homework' | 'exam' | 'practice' | 'flashcards'; title: string; deck?: import('../flash/deck').Deck; deckUse?: import('../flash/deck').DeckUse; order: number; hidden: boolean; locked: boolean; suiteScriptMeta?: { level: string; aim: string; minutes: number | null; summary: string; focus: string }; boardPages?: BoardPage[]; exam?: { minutes: number | null } | null; examReleased?: boolean; due?: number | null; taskCount?: number; lockedTaskOutlines?: { id: string; title: string; order: number; kind: 'task' | 'section' }[]; schedule?: { at: number; url?: string } | null; recapShared?: Record<string, boolean> };
 
 export const LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2', 'Mixed'];
 
@@ -161,9 +161,9 @@ export const renameTopic = (classId: string, topicId: string, name: string) =>
 
 export const deleteTopic = (classId: string, topicId: string) => deleteDoc(doc(db, 'classes', classId, 'topics', topicId));
 
-export async function addItem(classId: string, topicId: string | null, title: string, order: number, type: Item['type'] = 'lesson', due: number | null = null) {
+export async function addItem(classId: string, topicId: string | null, title: string, order: number, type: Item['type'] = 'lesson', due: number | null = null, extra: Partial<Pick<Item, 'deck' | 'deckUse'>> = {}) {
   const ref = doc(collection(db, 'classes', classId, 'items'));
-  await setDoc(ref, { topicId, type, title, order, hidden: false, locked: false, ...(type === 'exam' ? { exam: { minutes: null }, examReleased: false } : {}), ...(due ? { due } : {}), createdAt: serverTimestamp() });
+  await setDoc(ref, { topicId, type, title, order, hidden: false, locked: false, ...(type === 'exam' ? { exam: { minutes: null }, examReleased: false } : {}), ...(due ? { due } : {}), ...extra, createdAt: serverTimestamp() });
   if (type === 'lesson') markStep('lesson');
   return ref.id;
 }

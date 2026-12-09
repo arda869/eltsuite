@@ -1,4 +1,6 @@
 import { NSelect } from './Select';
+import { DeckSetup } from '../flash/DeckPlayer';
+import { DEFAULT_USE, type Deck, type DeckUse } from '../flash/deck';
 import { ask } from '../lib/ask';
 import { ShareDialog } from './ShareDialog';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
@@ -80,26 +82,33 @@ const KINDS: { type: Item['type']; label: string; about: string }[] = [
   { type: 'homework', label: 'Homework', about: 'Self-paced, with a due date' },
   { type: 'exam', label: 'Exam', about: 'Start button, timer, results you release' },
   { type: 'practice', label: 'Practice', about: 'Always open, try again as often as they like' },
+  { type: 'flashcards', label: 'Flashcards', about: 'One of your sets, studied the ways you choose' },
 ];
 
 // "+ Add": choose what to add, give it a title (and a due date for homework and exams).
-function AddItem({ onAdd }: { onAdd: (title: string, type: Item['type'], due: number | null) => Promise<void> }) {
+type AddExtra = Partial<Pick<Item, 'deck' | 'deckUse'>>;
+function AddItem({ onAdd }: { onAdd: (title: string, type: Item['type'], due: number | null, extra?: AddExtra) => Promise<void> }) {
   const [open, setOpen] = useState(false);
   const [type, setType] = useState<Item['type']>('lesson');
   const [title, setTitle] = useState('');
+  const [deck, setDeck] = useState<Deck | null>(null);
+  const [deckUse, setDeckUse] = useState<DeckUse>(DEFAULT_USE);
+  const dated = type === 'homework' || type === 'exam' || type === 'flashcards';
   const [due, setDue] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const label = KINDS.find((k) => k.type === type)!.label;
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (busy || !title.trim()) return;
+    if (busy || !title.trim() || (type === 'flashcards' && !deck)) return;
     setBusy(true);
     setError('');
     try {
-      await onAdd(title.trim(), type, due && (type === 'homework' || type === 'exam') ? new Date(due).getTime() : null);
+      await onAdd(title.trim(), type, due && dated ? new Date(due).getTime() : null, type === 'flashcards' && deck ? { deck, deckUse } : {});
       setTitle('');
       setDue('');
+      setDeck(null);
+      setDeckUse(DEFAULT_USE);
       setOpen(false);
     } catch {
       setError('We couldn’t add this item. Check your connection and try again. Your details are still here.');
@@ -110,7 +119,7 @@ function AddItem({ onAdd }: { onAdd: (title: string, type: Item['type'], due: nu
   if (!open)
     return (
       <button type="button" className="btn link small add-link" onClick={() => setOpen(true)}>
-        + Add lesson, homework, exam or practice
+        + Add lesson, homework, exam, practice or flashcards
       </button>
     );
   return (
@@ -123,15 +132,16 @@ function AddItem({ onAdd }: { onAdd: (title: string, type: Item['type'], due: nu
           </button>
         ))}
       </div>
+      {type === 'flashcards' && <DeckSetup deck={deck} use={deckUse} onDeck={(d) => (setDeck(d), !title.trim() && setTitle(d.title))} onUse={setDeckUse} />}
       <span className="add-row">
         <input autoFocus value={title} onChange={(e) => setTitle(e.target.value)} placeholder={`${label} title`} maxLength={120} aria-label="Title" />
-        {(type === 'homework' || type === 'exam') && (
+        {dated && (
           <label className="item-due">
             <span className="hint">Due</span>
             <input type="datetime-local" value={due} onChange={(e) => setDue(e.target.value)} />
           </label>
         )}
-        <button className="btn primary small-btn" disabled={busy || !title.trim()}>
+        <button className="btn primary small-btn" disabled={busy || !title.trim() || (type === 'flashcards' && !deck)}>
           Add {label.toLowerCase()}
         </button>
         <button type="button" className="btn small-btn" disabled={busy} onClick={() => setOpen(false)}>
@@ -226,7 +236,7 @@ function ItemRow({ c, item, list, topics, onResults }: { c: ClassDoc; item: Item
     document.addEventListener('keydown', esc);
     return () => (document.removeEventListener('mousedown', close), document.removeEventListener('keydown', esc));
   }, [menu]);
-  const copyAs = async (type: Item['type'], title: string, done: string) => {
+  const copyAs = async (type: Exclude<Item['type'], 'flashcards'> | undefined, title: string, done: string) => {
     setBusy(true);
     try {
       await copyLesson(c.id, item.id, c.id, { title, type });
@@ -241,15 +251,18 @@ function ItemRow({ c, item, list, topics, onResults }: { c: ClassDoc; item: Item
     <li className={'item' + (item.hidden ? ' is-hidden' : '')}>
       {sharing && <ShareDialog what={{ kind: 'lesson', title: item.title, src: { classId: c.id, itemId: item.id }, item: Object.fromEntries(Object.entries(item).filter(([k, v]) => v !== undefined && !['id', 'createdAt', 'updatedAt', 'teachingAt'].includes(k))) }} onClose={() => setSharing(false)} />}
       {copying && <CopyDialog kind="lesson" fromClass={c.id} itemId={item.id} title={item.title} onClose={() => setCopying(false)} onDone={setMsg} />}
+      {item.type === 'flashcards' ? <span className="type type-badge">Flashcards</span> : (
       <NSelect className="type type-pick" data-type={item.type} value={item.type} aria-label="Type" title="Lesson, homework, exam or practice" onChange={(e) => updateItem(c.id, item.id, { type: e.target.value as Item['type'] })}>
         <option value="lesson">Lesson</option>
         <option value="homework">Homework</option>
         <option value="exam">Exam</option>
         <option value="practice">Practice</option>
       </NSelect>
+      )}
       <Link to={`/class/${c.id}/lesson/${item.id}`} className="title">
         {item.title}
-        {(item.taskCount ?? 0) > 0 && <span className="item-meta">{item.taskCount} {item.taskCount === 1 ? 'task' : 'tasks'}</span>}
+        {item.type === 'flashcards' ? <span className="item-meta">{item.deck?.cards.length ?? 0} {item.deck?.cards.length === 1 ? 'card' : 'cards'}</span>
+          : (item.taskCount ?? 0) > 0 && <span className="item-meta">{item.taskCount} {item.taskCount === 1 ? 'task' : 'tasks'}</span>}
       </Link>
       <span className="item-move">
         <button type="button" className="icon-btn" aria-label="Move up" title="Move up" disabled={i <= 0} onClick={() => move(-1)}>
@@ -293,7 +306,7 @@ function ItemRow({ c, item, list, topics, onResults }: { c: ClassDoc; item: Item
         </button>
         {menu && (
           <div className="menu item-menu" role="menu">
-            {item.type === 'lesson' ? (
+            {item.type === 'flashcards' ? null : item.type === 'lesson' ? (
               <button role="menuitem" onClick={() => (setMenu(false), setRecap(true))}>
                 Lesson recap…
               </button>
@@ -302,12 +315,12 @@ function ItemRow({ c, item, list, topics, onResults }: { c: ClassDoc; item: Item
                 Results
               </button>
             )}
-            <span className="menu-sep" aria-hidden="true" />
-            <button role="menuitem" disabled={busy} onClick={() => (setMenu(false), copyAs(item.type, `${item.title} (copy)`, 'Duplicated'))}>
+            {item.type !== 'flashcards' && <span className="menu-sep" aria-hidden="true" />}
+            <button role="menuitem" disabled={busy} onClick={() => (setMenu(false), copyAs(item.type === 'flashcards' ? undefined : item.type, `${item.title} (copy)`, 'Duplicated'))}>
               Duplicate
             </button>
             {(['lesson', 'homework', 'exam', 'practice'] as const)
-              .filter((t) => t !== item.type)
+              .filter((t) => t !== item.type && item.type !== 'flashcards')
               .map((t) => (
                 <button key={t} role="menuitem" disabled={busy} onClick={() => (setMenu(false), copyAs(t, item.title, `Copied as ${t}`))}>
                   Copy as {t}
@@ -454,7 +467,7 @@ export function LessonsTab({ c, topics, items, onResults }: { c: ClassDoc; topic
               ))}
             </ul>
             <div className="indent">
-              <AddItem onAdd={async (title, type, due) => void (await addItem(c.id, t.id, title, nextOrder(list), type, due))} />
+              <AddItem onAdd={async (title, type, due, extra) => void (await addItem(c.id, t.id, title, nextOrder(list), type, due, extra))} />
             </div>
           </section>
         );
@@ -471,7 +484,7 @@ export function LessonsTab({ c, topics, items, onResults }: { c: ClassDoc; topic
             ))}
           </ul>
           <div className="indent">
-            <AddItem onAdd={async (title, type, due) => void (await addItem(c.id, null, title, nextOrder(unsorted), type, due))} />
+            <AddItem onAdd={async (title, type, due, extra) => void (await addItem(c.id, null, title, nextOrder(unsorted), type, due, extra))} />
           </div>
         </section>
       )}

@@ -3149,6 +3149,85 @@ const J = {
     await see(tab, 'text=Design the cards', 'flashcards opened from Files');
     return s;
   },
+  'Flashcards in Classes and lessons: the teacher chooses the ways and who, and sees each learner': async (b) => {
+    const s = await session(b);
+    const f = await newFile(s, 'Flashcards');
+    await f.getByRole('button', { name: 'Import', exact: true }).click();
+    await f.getByLabel('Cards to import').fill('take off\tleave the ground\nlook after\ttake care of\nput off\tdelay\ngive up\tstop trying');
+    await f.waitForTimeout(300);
+    await f.getByRole('button', { name: 'Add 4 cards', exact: true }).click();
+    await see(f, '.fs-count:has-text("4 cards")', 'the cards in the set');
+    await f.close();
+    // Classes: flashcards beside lessons, homework and exams.
+    await s.p.goto(`${BASE}/class/${s.demo.classId}`);
+    await s.p.getByRole('button', { name: /Add lesson, homework, exam, practice or flashcards/ }).first().click();
+    await s.p.getByRole('radio', { name: /^Flashcards/ }).click();
+    await see(s.p, '.deck-pick-b', 'the teacher’s flashcard sets');
+    await s.p.locator('.deck-pick-b').first().click();
+    await see(s.p, '.deck-head:has-text("4 cards")', 'the set brought in');
+    await s.p.getByRole('checkbox', { name: /Match the meanings/ }).uncheck();
+    await s.p.getByRole('radio', { name: 'Pairs or groups', exact: true }).click();
+    await axe(s.p, 'Add flashcards to a class', A11Y_FOUND);
+    if (process.env.DECK_SHOTS) await s.p.screenshot({ path: process.env.DECK_SHOTS + '/add.png', fullPage: true });
+    await s.p.getByRole('button', { name: 'Add flashcards', exact: true }).click();
+    await s.p.locator('.item .title', { hasText: 'Untitled flashcards' }).first().click();
+    await see(s.p, 'text=No one has studied these cards yet', 'the teacher’s progress view');
+    const itemId = new URL(s.p.url()).pathname.split('/').at(-1);
+    const item = await s.p.evaluate(({ c, i }) => JSON.parse(localStorage.getItem('mockfs'))[`classes/${c}/items/${i}`], { c: s.demo.classId, i: itemId });
+    if (item?.type !== 'flashcards' || item.deck?.cards?.length !== 4 || item.deckUse?.who !== 'groups' || item.deckUse.ways.join() !== 'flashcards') throw Error('The flashcard item did not keep the set and the teacher’s choices: ' + JSON.stringify(item?.deckUse));
+    await axe(s.p, 'Flashcard item, teacher', A11Y_FOUND);
+    if (process.env.DECK_SHOTS) await s.p.screenshot({ path: process.env.DECK_SHOTS + '/teacher.png' });
+    // A learner gets only the way the teacher chose, with the group instruction, and their progress is saved in the class.
+    const learner = await s.ctx.newPage();
+    await learner.goto(`${BASE}/dev.html?as=Mia`);
+    await learner.waitForFunction(async () => !!window.__mockReady && (await window.__mockReady, sessionStorage.getItem('mockuid') !== 'teacher1'));
+    await learner.goto(`${BASE}/learn/${itemId}`);
+    await see(learner, 'text=Work with your partner or group on one device', 'the group instruction');
+    await see(learner, '.st-sort-b.know', 'the flashcards straight away, as the only way chosen');
+    await axe(learner, 'Flashcard item, learner', A11Y_FOUND);
+    if (process.env.DECK_SHOTS) await learner.screenshot({ path: process.env.DECK_SHOTS + '/learner.png' });
+    for (let n = 0; n < 4; n++) {
+      await learner.getByRole('button', { name: n % 2 ? /Still learning/ : /I know it/ }).click();
+      await learner.waitForTimeout(350);
+    }
+    await see(learner, 'text=You went through every card', 'the end of the cards');
+    const saved = await learner.evaluate(({ c, i }) => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).find(([k]) => k.startsWith(`classes/${c}/deckProgress/i_${i}_`))?.[1], { c: s.demo.classId, i: itemId });
+    if (!saved || saved.deckKey !== 'i_' + itemId || Object.keys(saved.cards ?? {}).length !== 4) throw Error('The learner’s progress was not saved in the class.');
+    await learner.close();
+    await s.p.goto(`${BASE}/dev.html?as=teacher`);
+    await s.p.waitForFunction(async () => !!window.__mockReady && (await window.__mockReady, sessionStorage.getItem('mockuid') === 'teacher1'));
+    await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${itemId}`);
+    await see(s.p, '.deck-rows li:has-text("2 known")', 'the learner’s progress for the teacher');
+    if (process.env.DECK_SHOTS) await s.p.screenshot({ path: process.env.DECK_SHOTS + '/progress.png' });
+    // A lesson: the same set as an element, with the same choices.
+    await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
+    const editor = s.p.locator('.task-editor .ProseMirror').first();
+    await see(s.p, '.task-editor .ProseMirror', 'the lesson editor');
+    await s.p.locator('.frame-veil').waitFor({ state: 'hidden' });
+    const endKey = await s.p.evaluate(() => navigator.platform.startsWith('Mac') ? 'Meta+ArrowDown' : 'Control+End');
+    await editor.click();
+    await editor.press(endKey);
+    await slash(s.p, 'Flashcards');
+    await see(s.p, '.deck-node .deck-pick-b', 'the set picker in the lesson');
+    // A new set can be made right here: it is saved in Files and brought in.
+    await s.p.locator('.deck-node').getByRole('radio', { name: 'Make a new set', exact: true }).click();
+    await s.p.locator('.deck-node').getByLabel('Name of the set').fill('Weather words');
+    await s.p.locator('.deck-node').getByLabel(/^Cards/).fill('sunny - lots of sun\nwindy, lots of wind\nfoggy\thard to see\nstormy = thunder and rain');
+    if (process.env.DECK_SHOTS) await s.p.locator('.deck-node').screenshot({ path: process.env.DECK_SHOTS + '/make.png' });
+    await s.p.locator('.deck-node').getByRole('button', { name: 'Make the set and bring it in', exact: true }).click();
+    await see(s.p, '.deck-node .deck-head:has-text("Weather words"):has-text("4 cards")', 'the new set in the lesson');
+    const made = await s.p.evaluate(() => { const fs = JSON.parse(localStorage.getItem('mockfs')); const set = Object.entries(fs).find(([k, v]) => /^sharedDocs\/[^/]+$/.test(k) && v.kind === 'flash' && v.title === 'Weather words'); return set ? Object.keys(fs).filter(k => k.startsWith(set[0] + '/cards/')).map(k => fs[k].f) : null; });
+    if (!made || made.length !== 4 || !made.some(f => f.word === 'windy' && f.meaning === 'lots of wind') || !made.some(f => f.word === 'stormy' && f.meaning === 'thunder and rain')) throw Error('The new set was not saved in Files with its cards: ' + JSON.stringify(made));
+    await s.p.locator('.deck-node').getByRole('radio', { name: 'Whole class', exact: true }).click();
+    await s.p.locator('.deck-node').getByRole('checkbox', { name: /A short test/ }).check();
+    if (process.env.DECK_SHOTS) await s.p.locator('.deck-node').screenshot({ path: process.env.DECK_SHOTS + '/node.png' });
+    const node = await editor.evaluate(el => el.editor.getJSON().content.find(n => n.type === 'flashDeck')?.attrs);
+    if (node?.deck?.cards?.length !== 4 || node.deck.title !== 'Weather words' || node.use?.who !== 'class' || !node.use.ways.includes('test')) throw Error('The lesson element did not keep the set and choices: ' + JSON.stringify(node?.use));
+    await s.p.locator('.deck-node').getByRole('button', { name: 'As a learner', exact: true }).click();
+    await see(s.p, '.deck-node .deck-grid .fc', 'the learner’s view of whole-class cards in the editor');
+    await axe(s.p, 'Flashcards in a lesson', A11Y_FOUND);
+    return s;
+  },
   'Flashcards: import, study modes and progress': async (b) => {
     const s = await session(b);
     const f = await newFile(s, 'Flashcards');

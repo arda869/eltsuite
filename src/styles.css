@@ -2806,6 +2806,9 @@ a.lc:hover { transform: translateY(-2px); box-shadow: 0 14px 28px -16px rgba(0,0
 .gl-line { display: block; height: 4px; border-radius: 2px; background: #cfcac3; } .gl-line.faint { background: #e4e0da; }
 .gl-lines { display: flex; flex-direction: column; gap: 5px; width: 100%; }
 .gl-gap { display: inline-block; min-width: 24px; border-bottom: 1.5px solid #333; margin: 0 3px; font: 13px var(--hand); color: var(--pen); text-align: center; vertical-align: baseline; white-space: nowrap; overflow: hidden; }
+.gl-deck { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.gl-deck-card { display: grid; place-items: center; width: 120px; height: 72px; border-radius: 8px; background: var(--paper); font: 15px var(--serif); box-shadow: 0 0 0 1px var(--hair), 4px 4px 0 -1px var(--paper), 4px 4px 0 0 var(--hair), 0 8px 16px -10px var(--shadow); }
+.gl-deck-row { display: flex; gap: 4px; }
 .gl-chip { display: inline-block; padding: 1px 7px; border: 1px solid #c9c4bd; border-radius: 999px; font: 11px var(--serif); margin: 1px 2px; background: var(--paper); white-space: nowrap; }
 .gl-chip.on { border-color: var(--pen); color: var(--pen); font-family: var(--hand); } .gl-chip.pen { color: var(--pen); font-family: var(--hand); border-style: dashed; }
 .gl-sent { display: block; line-height: 1.7; } .gl-stem { font: 700 10px var(--sans); letter-spacing: 0.04em; color: var(--muted); }
@@ -2913,7 +2916,7 @@ a.icon-tool { text-decoration: none; }
 
 /* ---- + Add lesson, homework, exam or practice ---- */
 .add-item { display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1px solid var(--hair); border-radius: 14px; background: #fcfbfa; margin: 6px 0 4px 84px; max-width: 760px; }
-.add-kinds { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.add-kinds { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
 .add-kind { display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 8px 10px; border: 1px solid var(--hair); border-radius: 10px; background: var(--paper); font: inherit; color: inherit; cursor: pointer; }
 .add-kind:hover { border-color: var(--hair-strong); }
 .add-kind.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
@@ -6016,10 +6019,13 @@ input.fd-name:hover { box-shadow: 0 0 0 1px var(--hair); }
   .learners-body .table-wrap td:nth-child(4) .btn.small-btn { font-size: 12.5px; padding: 6px 10px; }
 }
 /* Item types as coloured tags */
-.sel.type-pick { --tc: var(--accent); width: auto; min-width: max-content; flex: none; padding: 4px 10px !important; border-radius: 999px !important; font: 700 10.5px var(--sans) !important; letter-spacing: 0.08em; text-transform: uppercase; color: color-mix(in srgb, var(--tc) 85%, black) !important; background: color-mix(in srgb, var(--tc) 13%, var(--paper)) !important; text-decoration: none !important; }
+.sel.type-pick { --tc: var(--accent-text, var(--accent)); width: auto; min-width: max-content; flex: none; padding: 4px 10px !important; border-radius: 999px !important; font: 700 10.5px var(--sans) !important; letter-spacing: 0.08em; text-transform: uppercase; color: color-mix(in srgb, var(--tc) 85%, black) !important; background: color-mix(in srgb, var(--tc) 13%, var(--paper)) !important; text-decoration: none !important; }
 .sel.type-pick[data-type='homework'] { --tc: #3667a6; }
 .sel.type-pick[data-type='exam'] { --tc: #7a4fa3; }
 .sel.type-pick[data-type='practice'] { --tc: #a8701f; }
+/* A flashcard item cannot change into a lesson, so its tag is a label, styled like the others. */
+.type-badge { --tc: #2f7a6b; display: inline-flex; align-items: center; flex: none; padding: 4px 10px; border-radius: 999px; font: 700 10.5px var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: color-mix(in srgb, var(--tc) 85%, black); background: color-mix(in srgb, var(--tc) 13%, var(--paper)); }
+:root[data-theme='dark'] .type-badge { color: color-mix(in srgb, var(--tc) 55%, white); }
 .item-meta { margin-left: 10px; font: 12px var(--sans); color: var(--muted); font-weight: 400; }
 /* Settings: a list of parts on the left; folding parts on a phone */
 .set-layout { display: grid; grid-template-columns: 220px minmax(0, 680px); gap: 32px; justify-content: center; width: min(960px, 100% - 32px); margin: 0 auto; }

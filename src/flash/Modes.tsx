@@ -7,7 +7,7 @@ import type { Card, FlashConfig } from '../lib/flash';
 import { FlashCard } from './FlashSet';
 import {
   canSpeak, check, choices, due, known, learning, makeTest, normalise, play, promptOf, shuffle, sidesOf,
-  useProgress, type Accent, type Ask, type CardProgress, type Progress, type Question, type Sides, type Verdict,
+  useProgress, type Accent, type ProgressAt, type Ask, type CardProgress, type Progress, type Question, type Sides, type Verdict,
 } from './study';
 import { Ring } from './Hero';
 import './modes.css';
@@ -32,10 +32,13 @@ const readOpts = (): Opts => { try { return { ask: 'back', starred: false, accen
 const Speaker = ({ size = 16 }: { size?: number }) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" /><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" /></svg>;
 const Chev = () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>;
 
-export function StudyHub({ set, cfg, cards, owner, start = null }: { set: string; cfg: FlashConfig; cards: Card[]; owner: boolean; start?: Mode | null }) {
-  const study = useProgress(set);
-  const [mode, setMode] = useState<Mode | null>(start);
-  const [opts, setOptsState] = useState<Opts>(readOpts);
+// The ways to study a set. A deck in a lesson or a class passes the ways its teacher chose (modes),
+// where progress is saved (at) and which side learners answer with (ask).
+export function StudyHub({ set, cfg, cards, owner, start = null, modes, at, ask: askAs, title }: { set: string; cfg: FlashConfig; cards: Card[]; owner: boolean; start?: Mode | null; modes?: Mode[]; at?: ProgressAt; ask?: Ask; title?: string }) {
+  const study = useProgress(set, at);
+  const [mode, setMode] = useState<Mode | null>(start ?? (modes?.length === 1 ? modes[0] : null));
+  const [opts, setOptsState] = useState<Opts>(() => ({ ...readOpts(), ...(askAs ? { ask: askAs } : {}) }));
+  const list = modes ? MODES.filter((m) => modes.includes(m.k)) : MODES;
   const setOpts = (o: Partial<Opts>) => setOptsState((cur) => { const n = { ...cur, ...o }; try { localStorage.setItem(OPTS_KEY, JSON.stringify(n)); } catch { /* fine */ } return n; });
   const [optsOpen, setOptsOpen] = useState(false);
   const pool = useMemo(() => (opts.starred ? cards.filter((c) => study.progress[c.id]?.star) : cards), [cards, opts.starred, study.progress]);
@@ -50,7 +53,7 @@ export function StudyHub({ set, cfg, cards, owner, start = null }: { set: string
     return (
       <div className="st">
         <div className="st-top">
-          <button type="button" className="btn small-btn" onClick={() => (setMode(null), canSpeak() && speechSynthesis.cancel())}><UiIcon name="back" size={14} /> All ways to study</button>
+          <button type="button" className="btn small-btn" onClick={() => (setMode(null), canSpeak() && speechSynthesis.cancel())}><UiIcon name="back" size={14} /> {list.length === 1 ? 'Your progress' : 'All ways to study'}</button>
           <strong className="st-mode-name">{MODES.find((m) => m.k === mode)?.label}</strong>
           {opts.starred && <span className="st-pill"><UiIcon name="star" size={12} /> Starred only</span>}
         </div>
@@ -70,6 +73,7 @@ export function StudyHub({ set, cfg, cards, owner, start = null }: { set: string
       <section className="st-progress" aria-label="Your progress">
         <Ring known={counts.known} learning={counts.learning} total={cards.length} size={72} />
         <div className="st-progress-b">
+        {title && <span className="st-deck-t">{title}</span>}
         <h3>{counts.known === cards.length ? 'You know every card' : counts.known + counts.learning ? 'Your progress' : 'Ready when you are'}</h3>
         <div className="st-bar" aria-hidden="true"><i className="k" style={{ width: pct(counts.known) }} /><i className="l" style={{ width: pct(counts.learning) }} /></div>
         <ul className="st-legend">
@@ -79,10 +83,10 @@ export function StudyHub({ set, cfg, cards, owner, start = null }: { set: string
           {counts.starred > 0 && <li><UiIcon name="star" size={12} />{counts.starred} starred</li>}
         </ul>
         </div>
-        {counts.due > 0 && <button type="button" className="btn primary" onClick={() => setMode('review')}>Review {counts.due} due {counts.due === 1 ? 'card' : 'cards'}</button>}
+        {counts.due > 0 && list.some((m) => m.k === 'review') && <button type="button" className="btn primary" onClick={() => setMode('review')}>Review {counts.due} due {counts.due === 1 ? 'card' : 'cards'}</button>}
       </section>
       <div className="st-modes">
-        {MODES.map((m) => (
+        {list.map((m) => (
           <button key={m.k} type="button" className={'st-mode m-' + m.k} onClick={() => setMode(m.k)} disabled={m.k === 'spell' && !canSpeak() && !cfg.fields.some((f) => f.type === 'audio')}>
             <span className="st-mode-ic"><UiIcon name={m.icon} size={18} /></span>
             <strong>{m.label}</strong>

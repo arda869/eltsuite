@@ -1,4 +1,5 @@
 import { useContext } from 'react';
+import { DeckPlayer } from '../flash/DeckPlayer';
 import { dropSourceNumbers, olStarts } from '../lib/olNumbers';
 import { LocalActivity, LocalActivityMode } from '../communicative/LocalActivity';
 import { LiveActivity } from '../communicative/LiveActivity';
@@ -1285,6 +1286,8 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
         return <LinkCardView key={key} url={node.attrs?.url ?? ''} title={node.attrs?.title ?? ''} note={node.attrs?.note} />;
       case 'mention':
         return <MentionTag key={key} label={node.attrs?.label ?? ''} me={(teacher && node.attrs?.id === 'teacher') || (!!selfId && node.attrs?.id === selfId)} />;
+      case 'flashDeck':
+        return <DeckPlayer key={key} deck={(node.attrs?.deck ?? null) as never} use={(node.attrs?.use ?? null) as never} deckKey={'n_' + String(node.attrs?.id ?? key)} classId={boardMe?.classId ?? classId} teacher={teacher || !!boardMe?.teacher} />;
       case 'survey':
         return (
           <SurveyBlock

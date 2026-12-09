@@ -25,6 +25,7 @@ const data={
  'pq-crossword':{words:[{word:'CAT',clue:'A small pet that says meow.'},{word:'CAR',clue:'A vehicle with four wheels.'},{word:'TRAIN',clue:'It travels on rails.'}],from:''},
  'pq-wordsearch':{words:[{word:'ELEPHANT',clue:'A large animal with a trunk.'},{word:'CROCODILE',clue:'An animal with sharp teeth.'},{word:'BUTTERFLY',clue:'An insect with colourful wings.'}],from:''},
  survey:{title:'Class feedback',anonymous:true,questions:[{type:'single',prompt:'Choose a topic.',options:['Travel','Food'],max:5,low:'',high:''}]},
+ flashdeck:{cards:[{front:'take off',back:'leave the ground'},{front:'look after',back:'take care of'}]},
  drawcard:{repeat:false,cards:[{title:'A',text:'Describe a favourite place.'},{title:'B',text:'Describe a favourite meal.'}]},wheel:{repeat:false,cards:[{title:'A',text:'Talk about travel.'},{title:'B',text:'Talk about food.'}]},boxes:{repeat:false,cards:[{title:'A',text:'Describe a friend.'},{title:'B',text:'Describe a pet.'}]},
  speaking:{title:'Make a plan',scenario:'You and a friend choose an afternoon activity.',focus:'Ask for clarification.',learnerRole:'A friend making plans',partnerRole:'A friend with another idea',level:'A2',seconds:120},
  heading:{text:'Part A'},list:{ordered:true,start:1,items:['Read the text.','Answer the questions.']},quote:{text:'A short quotation.'},reveal:{label:'Hint',text:'Read the first sentence again.'},

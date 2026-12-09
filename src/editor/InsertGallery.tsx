@@ -14,7 +14,7 @@ const SECTIONS: Section[] = [
   {title:'Applied linguistics',blurb:'Selected evidence, language investigations and teacher-reviewed interpretations.',keys:['corpus','discourse','language-awareness','pragmatics','learner-development','research']},
   { title: 'Questions checked by the app', blurb: 'Learners answer, press Check, and see what was right. One point each unless you say otherwise.', keys: ['gap', 'lettergap', 'wordform', 'dropdown', 'radio', 'truefalse', 'notgiven', 'match', 'drop', 'bank', 'order', 'pq-fix', 'pq-transform', 'pq-highlight', 'pq-categorise', 'pq-sentences', 'pq-gapped', 'pq-matching', 'pq-label', 'pq-odd'] },
   { title: 'Listening and pronunciation', blurb: 'Your own recordings and videos, with karaoke scripts, and tasks the browser reads aloud.', keys: ['media', 'inline-video', 'pq-dictation', 'pq-pairs', 'ipa', 'stress', 'phonchart', 'phoncard', 'phonhow'] },
-  { title: 'Puzzles and games', blurb: 'For warmers, revision and a change of pace.', keys: ['game', 'pq-crossword', 'pq-wordsearch', 'pq-snake', 'drawcard', 'wheel', 'boxes'] },
+  { title: 'Puzzles and games', blurb: 'For warmers, revision and a change of pace.', keys: ['flashdeck', 'game', 'pq-crossword', 'pq-wordsearch', 'pq-snake', 'drawcard', 'wheel', 'boxes'] },
   { title: 'Speaking, writing and reflection', blurb: 'Open answers you read or the class shares. The long answer is the one you mark.', keys: ['speaking', 'writing', 'upload', 'pq-speaking', 'survey', 'reflect', 'peer', 'board', 'postits', 'calendar-q'] },
   { title: 'Collaboration tools', blurb: 'Live, together: a shared document or a drawing board, for the whole class, each group or each learner.', keys: ['collab', 'drawboard'] },
   { title: 'Diagrams', blurb: 'What you draw on the board: mind maps, Venn diagrams, clines, flow charts and more. Any box can hold a gap, a choice or any question.', keys: ['dg-mind', 'dg-venn', 'dg-compare', 'dg-cline', 'dg-flow', 'dg-steps', 'dg-cycle', 'dg-tree', 'dg-quad', 'dg-pyramid'] },
@@ -85,6 +85,7 @@ const ABOUT: Record<string, string> = {
   'pq-crossword': 'A crossword built from your words and clues. Learners type the letters; one point per word.',
   'pq-wordsearch': 'A grid of letters. Learners read each clue and drag across the word.',
   'pq-snake': 'Words hidden in one long line of letters that winds across the page, among other words. Learners circle each word they find. Clues are optional; 1 point per word.',
+  flashdeck: 'Bring in one of your flashcard sets. Choose how learners use the cards (I know it or still learning, choose the meaning, match, a short test, listen and write) and whether the whole class, pairs or groups, or each learner works with them. You see each learner’s progress.',
   drawcard: 'A pile of cards with your content on each. Learners draw one at random. Good for speaking prompts.',
   wheel: 'The same cards on a wheel learners spin.',
   boxes: 'The same cards hidden behind boxes learners open.',
@@ -458,6 +459,12 @@ const PREVIEW: Record<string, () => ReactNode> = {
   'pq-crossword': () => <Grid cols={5} cells={['#', '1', '.', '.', '#', '2', 'A', 'P', 'P', 'L', '#', 'T', '#', '.', '#', '#', '.', '#', '.', '#']} />,
   'pq-snake': () => <svg className="gl-tl" viewBox="0 0 200 70" aria-hidden="true" dangerouslySetInnerHTML={{ __html: '<path id="gl-snk-p" d="M8 44C38 16 62 18 92 36S152 60 192 26" fill="none" stroke="var(--gl-tint)" stroke-width="18" stroke-linecap="round"/><path d="M60 26C68 22 77 24 86 30" fill="none" stroke="var(--accent)" stroke-width="15" stroke-linecap="round" opacity=".3"/><text font-size="11" font-weight="700" letter-spacing="1.6" fill="currentColor" dy="4"><textPath href="#gl-snk-p">MYHELLOWHOAREWHENBOOKWHY</textPath></text>' }} />,
   'pq-wordsearch': () => <Grid cols={5} cells={['Q', 'B', 'R', 'E', 'A', 'A', 'P', 'K', 'T', 'U', 'C', 'H', 'E', 'E', 'S', 'J', 'M', 'I', 'L', 'K']} dark />,
+  flashdeck: () => (
+    <span className="gl-deck">
+      <span className="gl-deck-card"><b>take off</b></span>
+      <span className="gl-deck-row"><Chip>Still learning</Chip><Chip on>I know it</Chip></span>
+    </span>
+  ),
   drawcard: () => <Cards kind="cards" />,
   wheel: () => <Cards kind="wheel" />,
   boxes: () => <Cards kind="boxes" />,

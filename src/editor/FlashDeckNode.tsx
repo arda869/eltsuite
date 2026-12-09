@@ -1,0 +1,41 @@
+import { useState } from 'react';
+import { mergeAttributes, Node } from '@tiptap/core';
+import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
+import { newId } from '../lib/tasks';
+import { DeckPlayer, DeckSetup } from '../flash/DeckPlayer';
+import { DEFAULT_USE, type Deck, type DeckUse } from '../flash/deck';
+import { Grip } from './nodes';
+
+// A flashcard set brought into a task. The teacher chooses the set, how learners use the cards
+// and who works together; learners get the player (see TaskRenderer).
+function FlashDeckView({ node, updateAttributes, deleteNode, editor, getPos, selected }: NodeViewProps) {
+  const deck = (node.attrs.deck ?? null) as Deck | null;
+  const use = (node.attrs.use ?? null) as DeckUse | null;
+  const [preview, setPreview] = useState(false);
+  return (
+    <NodeViewWrapper className={'block-node deck-node' + (selected ? ' is-selected' : '')} contentEditable={false}>
+      <div className="mcq-tools">
+        <Grip editor={editor} getPos={getPos} />
+        <span className="block-label">Flashcards</span>
+        {deck && <button type="button" className={'btn small-btn' + (preview ? ' on' : '')} aria-pressed={preview} onClick={() => setPreview((v) => !v)}>As a learner</button>}
+        <button type="button" className="remove" style={{ marginLeft: 'auto' }} onClick={deleteNode}>Remove</button>
+      </div>
+      {preview && deck
+        ? <DeckPlayer deck={deck} use={use} deckKey={'n_' + (node.attrs.id ?? 'preview')} />
+        : <DeckSetup deck={deck} use={use} onDeck={(d) => updateAttributes({ deck: d, ...(node.attrs.use ? {} : { use: DEFAULT_USE }) })} onUse={(u) => updateAttributes({ use: u })} />}
+    </NodeViewWrapper>
+  );
+}
+
+export const FlashDeckNode = Node.create({
+  name: 'flashDeck',
+  group: 'block',
+  atom: true,
+  draggable: true,
+  addAttributes: () => ({ id: { default: null }, deck: { default: null }, use: { default: null } }),
+  parseHTML: () => [{ tag: 'div[data-flash-deck]' }],
+  renderHTML: ({ HTMLAttributes }) => ['div', mergeAttributes(HTMLAttributes, { 'data-flash-deck': '' })],
+  addNodeView: () => ReactNodeViewRenderer(FlashDeckView),
+});
+
+export const newFlashDeck = () => ({ type: 'flashDeck', attrs: { id: 'd' + newId(), deck: null, use: DEFAULT_USE } });

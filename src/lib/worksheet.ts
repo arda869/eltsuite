@@ -619,6 +619,18 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
         cutouts.push({ mode: String(a.mode ?? 'cards'), symbol: String(a.symbol ?? ''), cards });
         return;
       }
+      case 'flashDeck': {
+        // A flashcard set prints as cut-out cards: the front as the card's title, the back under it.
+        const deck = a.deck as { cfg?: { front?: string[]; back?: string[]; fields?: { id: string; type: string }[] }; cards?: { f: Record<string, unknown> }[] } | null;
+        const textOf = (v: unknown): string => typeof v === 'string' ? (v.startsWith('data:') || /^https?:/.test(v) ? '' : v) : v && typeof v === 'object' ? [String((v as { text?: string }).text ?? ''), ...(((v as { content?: unknown[] }).content ?? []).map(textOf))].join(' ').replace(/\s+/g, ' ').trim() : '';
+        const side = (f: Record<string, unknown>, ids: string[] = []) => ids.map((id) => deck?.cfg?.fields?.find((x) => x.id === id)?.type === 'image' || deck?.cfg?.fields?.find((x) => x.id === id)?.type === 'audio' ? '' : textOf(f[id])).filter(Boolean).join(' · ');
+        const cards = (deck?.cards ?? []).map((c) => ({ title: side(c.f, deck?.cfg?.front), blocks: [{ kind: 'p', runs: [{ t: side(c.f, deck?.cfg?.back) }] } as Block] })).filter((c) => c.title || (c.blocks[0] as { runs: { t: string }[] }).runs[0].t);
+        if (cards.length) {
+          cutouts.push({ mode: 'cards', symbol: '', cards });
+          cur.push({ kind: 'p', runs: [{ t: cards.length === 1 ? 'Cut out the card.' : `Cut out the ${cards.length} cards.`, italic: true }] });
+        }
+        return;
+      }
       case 'reflect': {
         const items = ((a.items ?? []) as { type: string; prompt: string; options?: string[]; points?: number; low?: string; high?: string }[]).map((it) => ({ ...it, type: (it.type === 'choice' || it.type === 'checklist' || it.type === 'stars' || it.type === 'faces' || it.type === 'scale' ? it.type : 'text') as FormItem['type'], prompt: String(it.prompt ?? '').replace(/\{name\}|\(name\)/gi, 'your classmate') }));
         if (items.length) cur.push({ kind: 'form', title: String(a.title ?? ''), peer: a.about === 'peer', items });

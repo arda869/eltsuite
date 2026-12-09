@@ -205,6 +205,10 @@ export const taskCatalogue = [
     "description": "Words hidden in one long line of letters that winds across the page, among other words. Learners circle each word they find. Clues are optional; 1 point per word."
   },
   {
+    "key": "flashdeck",
+    "description": "One of the teacher's flashcard sets, studied the ways the teacher chooses. Needs teacher setup."
+  },
+  {
     "key": "drawcard",
     "description": "A pile of cards with your content on each. Learners draw one at random. Good for speaking prompts."
   },

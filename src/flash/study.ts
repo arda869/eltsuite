@@ -23,14 +23,22 @@ function writeLocal(set: string, p: Progress) {
   try { localStorage.setItem(localKey(set), JSON.stringify(p)); } catch { /* full or private: fine */ }
 }
 
-export function useProgress(set: string): { progress: Progress; mark: (id: string, right: boolean, opts?: { strong?: boolean; hard?: boolean }) => void; star: (id: string) => void; reset: (ids?: string[]) => void } {
+// Where progress is saved. By default with the set (sharedDocs/{set}/study/{uid}); a deck brought
+// into a class saves in the class instead (see deck.ts); null keeps it on this device only (a preview).
+export type ProgressAt = { path: string[]; extra?: Record<string, unknown> } | null;
+
+export function useProgress(set: string, at?: ProgressAt): { progress: Progress; mark: (id: string, right: boolean, opts?: { strong?: boolean; hard?: boolean }) => void; star: (id: string) => void; reset: (ids?: string[]) => void } {
   const [progress, setProgress] = useState<Progress>(() => readLocal(set));
   const latest = useRef(progress);
   latest.current = progress;
-  const uid = auth.currentUser?.uid;
+  const signedIn = auth.currentUser?.uid;
+  const uid = at === null ? undefined : signedIn;
+  const path = at ? at.path : ['sharedDocs', set, 'study', uid ?? ''];
+  const where = path.join('/');
+  const ref = () => doc(db, where);
   useEffect(() => {
     if (!uid) return;
-    return onSnapshot(doc(db, 'sharedDocs', set, 'study', uid), (s) => {
+    return onSnapshot(ref(), (s) => {
       const remote = (s.data()?.cards ?? {}) as Progress;
       // The newer record of each card wins, so a device that studied offline keeps its answers.
       const merged: Progress = { ...remote };
@@ -38,13 +46,13 @@ export function useProgress(set: string): { progress: Progress; mark: (id: strin
       setProgress(merged);
       writeLocal(set, merged);
     }, () => { /* no access to save progress: the device copy is used */ });
-  }, [set, uid]);
+  }, [set, uid, where]); // eslint-disable-line react-hooks/exhaustive-deps
   const save = (patch: Progress) => {
     const next = { ...latest.current, ...patch };
     latest.current = next;
     setProgress(next);
     writeLocal(set, next);
-    if (uid) void setDoc(doc(db, 'sharedDocs', set, 'study', uid), { cards: patch, name: auth.currentUser?.displayName ?? '', updatedAt: Date.now() }, { merge: true }).catch(() => {});
+    if (uid) void setDoc(ref(), { ...(at?.extra ?? {}), cards: patch, name: auth.currentUser?.displayName ?? '', updatedAt: Date.now() }, { merge: true }).catch(() => {});
   };
   return {
     progress,

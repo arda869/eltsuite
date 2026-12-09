@@ -67,7 +67,7 @@ jobs:
           npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-file-task-ai "node test/ai/file-task-tools-integration.mjs && node test/ai/file-task-notes-rules.mjs"
           node --test test/file-lesson-ai-ui.mjs
       - name: Assessment, roster, invitation and call security boundaries
-        run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-phase2-security 'node test/security-phase2-firestore.mjs'
+        run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-phase2-security 'node test/security-phase2-firestore.mjs && node test/deck-access.mjs'
       - name: Class recording script privacy, QR access and migration
         run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-ordinary-media-script-privacy 'node test/media-script-access.mjs'
       - name: Learner discussion timeline and access

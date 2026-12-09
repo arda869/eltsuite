@@ -1,4 +1,5 @@
 import { hasUnresolvedActivities } from '../lib/questions';
+import { FlashItemTeacher } from '../flash/FlashItem';
 import { LocalActivityMode } from '../communicative/LocalActivity';
 import { TeacherVersionComparison } from '../communicative/VersionComparison';
 import { questionAcceptsTypedAnswer } from '../lib/questions';
@@ -1122,6 +1123,7 @@ export function LessonEditor() {
               popoutBlocked={popoutBlocked}
             />
           ) : null;
+  if (item?.type === 'flashcards') return <FlashItemTeacher c={c} item={item} />;
   return (
     <ClassAvatarsContext.Provider value={classAvatars}>
     <RefsContext.Provider value={refsValue}>
