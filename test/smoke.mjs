@@ -3441,6 +3441,19 @@ const J = {
     if(await s.p.evaluate(()=>!!localStorage.getItem('mockDeleteRequest')))throw Error('Cancel submitted deletion');
     return s;
   },
+  'Admin: jump to a page by name': async (b) => {
+    const s = await session(b, { owner: true });
+    await s.p.goto(`${BASE}/admin`);
+    const jump = s.p.getByRole('textbox', { name: 'Jump to a page in Super Admin' });
+    await jump.fill('models');
+    await see(s.p, '.hq-nav-i:has-text("AI routing lab")', 'a page found by what it does');
+    if (await s.p.locator('.hq-nav-i').count() !== 1) throw new Error('Jump to should list only the matching pages.');
+    await jump.press('Enter');
+    await see(s.p, 'h1:has-text("AI routing lab")', 'the page, opened with Enter');
+    await see(s.p, '.hq-kicker:has-text("AI")', 'where the page belongs, above its title');
+    if (await s.p.locator('.hq-nav-i').count() < 10) throw new Error('The whole menu should come back after jumping.');
+    return s;
+  },
   'Settings': async (b) => {
     const s = await session(b);
     await s.p.goto(`${BASE}/settings`);

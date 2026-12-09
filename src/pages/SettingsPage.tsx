@@ -40,6 +40,7 @@ import { ProsodyTool } from '../editor/Prosody';
 import { StorageCard } from '../components/StorageCard';
 import { TOOLS, resetTools, setToolPlace, useToolbarPrefs, type ToolPlace } from '../lib/toolbarPrefs';
 import { CalendarSettings } from './timetable/CalendarSettings';
+import './control.css';
 
 // Everything about you and how ELT Suite behaves for you, in one place.
 
@@ -50,7 +51,7 @@ const SearchCtx = createContext('');
 // Settings in five groups, one shown at a time; searching looks through all of them.
 const GROUPS: { k: string; label: string; icon: string; about: string }[] = [
   { k: 'you', label: 'You', icon: 'person', about: 'Your picture, your profile and your account.' },
-  { k: 'look', label: 'Look and feel', icon: 'phone', about: 'How ELT Suite looks and works for you.' },
+  { k: 'look', label: 'Look and feel', icon: 'design', about: 'How ELT Suite looks and works for you.' },
   { k: 'teaching', label: 'Teaching', icon: 'classes', about: 'Spelling, your calendar, pictures and sounds.' },
   { k: 'messages', label: 'Messages and tips', icon: 'message', about: 'Messages, notifications and feature tips.' },
   { k: 'coach', label: 'Teacher’s Companion', icon: 'discuss', about: 'What the Companion can read, and how it talks with you.' },
@@ -71,9 +72,9 @@ function Section({ icon, title, children }: { icon: string; title: string; child
     <section className={'set-sec' + (open ? ' open' : '')} id={slug(title)} data-title={title} data-icon={icon} data-group={groupOf(title)} hidden={!q && !!group && groupOf(title) !== group}>
       <h2 className="set-h">
         <button type="button" className="set-h-btn" onClick={() => narrow() && setOpen((o) => !o)} aria-expanded={open}>
-          <UiIcon name={icon} size={16} />
+          <span className="set-h-ic" aria-hidden="true"><UiIcon name={icon} size={16} /></span>
           {title}
-          <span className="set-chev" aria-hidden="true">›</span>
+          <svg className="set-chev" aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 6l6 6-6 6" /></svg>
         </button>
       </h2>
       {open && <div className="set-card">{children}</div>}
@@ -82,7 +83,7 @@ function Section({ icon, title, children }: { icon: string; title: string; child
 }
 
 // The groups down the left, with the parts of the open group under it. On a phone, a menu at the top.
-function SettingsNav({ group, setGroup }: { group: string; setGroup: (g: string) => void }) {
+function SettingsNav({ group, setGroup, q, setSearch, me }: { group: string; setGroup: (g: string) => void; q: string; setSearch: (q: string) => void; me: ReactNode }) {
   const [list, setList] = useState<{ id: string; title: string; icon: string; group: string }[]>([]);
   useEffect(() => {
     const read = () => setList([...document.querySelectorAll<HTMLElement>('.set-sec')].map((e) => ({ id: e.id, title: e.dataset.title ?? '', icon: e.dataset.icon ?? '', group: e.dataset.group ?? '' })));
@@ -92,15 +93,25 @@ function SettingsNav({ group, setGroup }: { group: string; setGroup: (g: string)
   }, []);
   const groups = GROUPS.filter((g) => list.some((x) => x.group === g.k));
   return (
-    <>
+    <aside className="set-rail">
+      {me}
+      <label className="set-search">
+        <UiIcon name="search" size={15} />
+        <input value={q} onChange={(e) => setSearch(e.target.value)} placeholder="Search settings" aria-label="Search settings" onKeyDown={(e) => e.key === 'Escape' && setSearch('')} />
+        {q && (
+          <button type="button" onClick={() => setSearch('')} aria-label="Clear the search">
+            ×
+          </button>
+        )}
+      </label>
       <nav className="set-nav set-groups" aria-label="Settings">
         {groups.map((g) => (
-          <div key={g.k} className={'set-group' + (group === g.k ? ' on' : '')}>
-            <a href={'#set-group-' + g.k} className={'set-group-h' + (group === g.k ? ' on' : '')} aria-current={group === g.k ? 'page' : undefined} onClick={(e) => { e.preventDefault(); setGroup(g.k); }}>
-              <UiIcon name={g.icon} size={16} />
-              {g.label}
+          <div key={g.k} className={'set-group' + (group === g.k && !q.trim() ? ' on' : '')}>
+            <a href={'#set-group-' + g.k} className={'set-group-h' + (group === g.k && !q.trim() ? ' on' : '')} aria-current={group === g.k ? 'page' : undefined} onClick={(e) => { e.preventDefault(); setGroup(g.k); }}>
+              <span className="set-group-ic" aria-hidden="true"><UiIcon name={g.icon} size={16} /></span>
+              <span className="set-group-t"><b>{g.label}</b><span>{g.about}</span></span>
             </a>
-            {group === g.k && list.filter((x) => x.group === g.k).length > 1 && (
+            {group === g.k && !q.trim() && list.filter((x) => x.group === g.k).length > 1 && (
               <span className="set-group-parts">
                 {list.filter((x) => x.group === g.k).map((x) => (
                   <a key={x.id} href={'#' + x.id} onClick={(e) => { e.preventDefault(); document.getElementById(x.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}>{x.title}</a>
@@ -113,7 +124,7 @@ function SettingsNav({ group, setGroup }: { group: string; setGroup: (g: string)
       <label className="set-groups-m"><span className="sr-only">Settings group</span>
         <NSelect aria-label="Settings group" value={group} onChange={(e) => setGroup(e.target.value)}>{groups.map((g) => <option key={g.k} value={g.k}>{g.label}</option>)}</NSelect>
       </label>
-    </>
+    </aside>
   );
 }
 
@@ -224,23 +235,24 @@ export function SettingsPage() {
     <div className="shell">
       <TopBar>{teacher ? <MainNav on="" /> : <LearnerNav on={null} phoneOnly />}</TopBar>
       <div className="set-layout">
-      <SettingsNav group={group} setGroup={setGroup} />
+      <SettingsNav group={group} setGroup={setGroup} q={q} setSearch={setSearch} me={
+        <div className="set-rail-me">
+          <span className="set-rail-av">{profile?.avatar ? <Avatar k={profile.avatar} size={44} /> : <span className="set-av-i">{name.slice(0, 1).toUpperCase()}</span>}</span>
+          <span><b>{name}</b><span>{learnerAcct ? 'Learner' : user?.email || 'Learner'}</span></span>
+        </div>
+      } />
       <GroupCtx.Provider value={group}>
       <SearchCtx.Provider value={q.trim()}>
       <main className="set-page">
-        <span className="set-titlebar">
-          <h1 className="sr-only">Settings</h1>
-          <label className="set-search">
-            <UiIcon name="search" size={15} />
-            <input value={q} onChange={(e) => setSearch(e.target.value)} placeholder="Search settings" aria-label="Search settings" onKeyDown={(e) => e.key === 'Escape' && setSearch('')} />
-            {q && (
-              <button type="button" onClick={() => setSearch('')} aria-label="Clear the search">
-                ×
-              </button>
-            )}
-          </label>
-        </span>
-        {!q.trim() && <header className="set-group-head"><h2>{GROUPS.find((g) => g.k === group)?.label}</h2><p className="hint">{GROUPS.find((g) => g.k === group)?.about}</p></header>}
+        <h1 className="sr-only">Settings</h1>
+        <header className="set-group-head">
+          <span className="set-group-head-ic" aria-hidden="true"><UiIcon name={q.trim() ? 'search' : GROUPS.find((g) => g.k === group)?.icon ?? 'settings'} size={22} /></span>
+          <span>
+            <span className="set-kicker">Settings</span>
+            <h2>{q.trim() ? `Results for “${q.trim()}”` : GROUPS.find((g) => g.k === group)?.label}</h2>
+            <p className="hint">{q.trim() ? 'Settings from every group that mention these words.' : GROUPS.find((g) => g.k === group)?.about}</p>
+          </span>
+        </header>
         {q.trim() && none && <p className="hint set-none">No setting matches “{q.trim()}”.</p>}
 
         <Section icon="person" title="Profile">

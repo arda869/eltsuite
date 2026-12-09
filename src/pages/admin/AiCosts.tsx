@@ -2,6 +2,7 @@ import {useEffect,useState} from 'react';
 import {getFunctions,httpsCallable} from 'firebase/functions';
 import {app} from '../../lib/firebase';
 import './ai-costs.css';
+import { PageHead } from './ui';
 type Settings={proposed:Record<string,number>;version:number;dailyGlobalMicroUsd:number;dailyTeacherMicroUsd:number;paused:boolean};
 type Feature={id:string;label:string;generations:number;success:number;failed:number;pending:number;unknown:number;totalMicroUsd:number;averageMicroUsd:number|null;maxMicroUsd:number|null;p95MicroUsd:number|null;recommendedCredits:number|null;profitMicroUsd:number|null;margin:number|null;alert:string};
 type Bucket={costMicroUsd:number;unknown:number;attempts:number};
@@ -15,7 +16,7 @@ export function AiCosts(){
  useEffect(()=>{void load();},[]);
  const invalid=Object.values(inputs).some(v=>v!==''&&(!/^\d+$/.test(v)||Number(v)>1000000));
  async function save(){if(!settings||invalid)return;setBusy(true);setError('');try{const proposed=Object.fromEntries(Object.entries(inputs).filter(([,v])=>v!=='').map(([k,v])=>[k,Number(v)]));const r=await request<{settings:Settings}>({...settings,proposed,action:'save'});setSettings(r.settings);setNote('Proposals and safeguards saved. No credits will be deducted. Refresh the report to calculate margins.');}catch(e){setError(e instanceof Error?e.message:'Could not save.');}finally{setBusy(false);}}
- return <section className="ai-costs"><header><p className="hint">Super Admin · Measurement only</p><h1>AI Cost Intelligence</h1><p>Understand what each feature costs, then plan a sustainable credit price.</p></header>
+ return <section className="ai-costs"><PageHead title="AI Cost Intelligence" lede="Understand what each feature costs, then plan a sustainable credit price. Measurement only." />
  <div className="cost-notice"><strong>No payments or credit deductions are active.</strong><p>Provider usage × published rates gives a calculated cost, not a verified expense. Duration-based estimates are shown separately. Invoice reconciliation is not connected; no costs are invoice-confirmed.</p></div>
  <form className="cost-filters" onSubmit={e=>{e.preventDefault();void load();}}><label>From (UTC)<input type="date" required value={start} onChange={e=>setStart(e.target.value)}/></label><label>To (UTC)<input type="date" required value={end} onChange={e=>setEnd(e.target.value)}/></label><button className="btn" disabled={busy}>{busy?'Loading…':'Refresh report'}</button></form>
  {error&&<p role="alert" className="cost-error">{error}</p>}{note&&<p role="status">{note}</p>}

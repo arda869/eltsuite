@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { app } from '../../lib/firebase';
 import './ai-routing-lab.css';
+import { PageHead } from './ui';
 
 type JobId = 'tasks' | 'narration' | 'transcription' | 'music' | 'images';
 type ProviderId = 'deepseek' | 'elevenlabs';
@@ -96,12 +97,7 @@ export function AiRoutingLab() {
   const provider = candidate.split(':')[0];
   const ready = provider === 'google' || lab?.credentials[provider as ProviderId]?.connected === true;
   return <section className="routing-lab">
-    <header className="routing-hero">
-      <span className="routing-eyebrow">SUPER ADMIN · EXPERIMENTS</span>
-      <h1>AI routing lab</h1>
-      <p>Choose a provider for each job, connect its key, and prepare comparisons before changing what teachers use.</p>
-      <div className="routing-hero-status"><span className="routing-pulse"/>Current routes are unchanged while you prepare the lab.</div>
-    </header>
+    <PageHead title="AI routing lab" lede={<>Choose a provider for each job, connect its key, and prepare comparisons before changing what teachers use.<span className="routing-hero-status"><span className="routing-pulse"/>Current routes are unchanged while you prepare the lab.</span></>} />
     {error && <p role="alert" className="routing-message routing-error">{error}</p>}
     {notice && <p role="status" className="routing-message routing-success">{notice}</p>}
     {!lab ? <p role="status">{busy === 'load' ? 'Loading routing choices…' : 'Routing choices are unavailable.'}</p> : <>

@@ -1,6 +1,6 @@
 import { NSelect } from '../components/Select';
 import { scrollPageTo } from '../lib/pageScroll';
-import { lazy, Suspense, useCallback, useEffect, useRef, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
 import { TopBar } from '../components/TopBar';
@@ -11,9 +11,10 @@ import { OrgOverview, SuperOverview } from './AdminOverview';
 import { useSuper, logOrg, useAccounts, useAllClasses, useAllInvites, useDrive, useOrgAccounts, useOrgClasses, useOrgInvites, useOrgLog, useOrgPictures, useOrgs, useTeachers, type Org } from '../lib/admin';
 import { codeState, useCodes } from '../lib/codes';
 import { WAIT_DAYS } from './admin/attention';
-import { daysSince, plural } from './admin/ui';
+import { daysSince, HqKicker, plural } from './admin/ui';
 import type { OrgData, Go, SuperData } from './admin/types';
 import './admin.css';
+import './control.css';
 
 function readableTextOn(hex: string): '#fff' | '#000' {
   const luminance = (colour: string) => {
@@ -53,7 +54,7 @@ const BrandKit = lazy(() => import('./admin/BrandKit').then((m) => ({ default: m
 // Organisation admin (/org-admin) is for an organisation's admins: their organisation only.
 // Where you are lives in the address (?org=…&tab=…), so every page can be linked to and Back works.
 
-type NavItem = { k: string; label: string; icon: string; n?: number; badge?: number };
+type NavItem = { k: string; label: string; icon: string; n?: number; badge?: number; keys?: string };
 const OLD: Record<string, string> = { drives: 'library' };
 
 export function AdminPage({ mode = 'super' }: { mode?: 'super' | 'org' }) {
@@ -119,9 +120,14 @@ function Frame({ children }: { children: ReactNode }) {
 }
 
 function Nav({ label, items, groups, tab, go, top }: { label: string; items?: NavItem[]; groups: [string, NavItem[]][]; tab: string; go: Go; top?: ReactNode }) {
+  const [find, setFind] = useState('');
+  const words = find.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const hit = (i: NavItem) => words.every((w) => (i.label + ' ' + (i.keys ?? '')).toLowerCase().includes(w));
+  const all = [...(items ?? []), ...groups.flatMap(([, l]) => l)];
+  const found = words.length ? all.filter(hit) : null;
   const link = (i: NavItem) => (
-    <Link key={i.k} to={{ search: hrefFor(i.k) }} className={'hq-nav-i' + (tab === i.k ? ' on' : '')} aria-current={tab === i.k ? 'page' : undefined} onClick={(e) => (e.preventDefault(), go({ tab: i.k }))}>
-      <UiIcon name={i.icon} size={16} />
+    <Link key={i.k} to={{ search: hrefFor(i.k) }} className={'hq-nav-i' + (tab === i.k ? ' on' : '')} aria-current={tab === i.k ? 'page' : undefined} onClick={(e) => (e.preventDefault(), setFind(''), go({ tab: i.k }))}>
+      <span className="hq-nav-ic" aria-hidden="true"><UiIcon name={i.icon} size={15} /></span>
       <span className="hq-nav-l">{i.label}</span>
       {i.badge ? (
         <span className="hq-nav-b">
@@ -143,15 +149,26 @@ function Nav({ label, items, groups, tab, go, top }: { label: string; items?: Na
   return (
     <aside className="hq-side">
       {top}
+      <label className="hq-jump">
+        <UiIcon name="search" size={15} />
+        <input value={find} onChange={(e) => setFind(e.target.value)} placeholder="Jump to…" aria-label={`Jump to a page in ${label}`} onKeyDown={(e) => { if (e.key === 'Escape') setFind(''); if (e.key === 'Enter' && found?.[0]) { setFind(''); go({ tab: found[0].k }); } }} />
+        {find && <button type="button" onClick={() => setFind('')} aria-label="Clear">×</button>}
+      </label>
       <label className="hq-mobile-nav">Admin section<NSelect aria-label="Admin section" value={tab} onChange={e=>go({tab:e.target.value})}>{items?.map(i=><option key={i.k} value={i.k}>{i.label}</option>)}{groups.map(([g,list])=>g?<optgroup key={g} label={g}>{list.map(i=><option key={i.k} value={i.k}>{i.label}</option>)}</optgroup>:list.map(i=><option key={i.k} value={i.k}>{i.label}</option>))}</NSelect></label>
       <nav className="hq-nav" aria-label={label} ref={ref}>
-        {items?.map(link)}
-        {groups.map(([g, list]) => (
-          <div key={g || 'main'} className="hq-nav-g">
-            {g && <span className="hq-nav-h">{g}</span>}
-            {list.map(link)}
-          </div>
-        ))}
+        {found ? (
+          found.length ? <div className="hq-nav-g">{found.map(link)}</div> : <p className="hq-nav-none">No page called “{find.trim()}”.</p>
+        ) : (
+          <>
+            {items?.map(link)}
+            {groups.map(([g, list]) => (
+              <div key={g || 'main'} className="hq-nav-g">
+                {g && <span className="hq-nav-h">{g}</span>}
+                {list.map(link)}
+              </div>
+            ))}
+          </>
+        )}
       </nav>
     </aside>
   );
@@ -176,20 +193,20 @@ function SuperArea({ orgs, tab, params, go, mainRef }: { orgs: Org[] | null; tab
   const codes = useCodes(true);
   const d: SuperData = { teachers: teachers ?? [], accounts, orgs: orgs ?? [], classes: classes ?? [], invites, loading: orgs === null || teachers === null || classes === null };
   const items: NavItem[] = [
-    { k: 'overview', label: 'Overview', icon: 'poll' },
-    { k: 'teachers', label: 'Teachers', icon: 'person', n: teachers?.length },
-    { k: 'codes', label: 'Invitation codes', icon: 'plus', n: codes?.filter((c) => codeState(c) === 'open').length || undefined },
-    { k: 'orgs', label: 'Organisations', icon: 'groups', n: orgs?.length },
-    { k: 'ai-costs', label: 'AI Cost Intelligence', icon: 'poll' },
-    { k: 'ai-routing', label: 'AI routing lab', icon: 'board' },
-    { k: 'ai', label: 'AI usage and access', icon: 'board' },
-    { k: 'apps', label: 'Apps', icon: 'board' },
-    { k: 'defaults', label: 'Sounds for everyone', icon: 'music' },
-    { k: 'activity', label: 'Activity', icon: 'timer' },
-    { k: 'supers', label: 'Super admins', icon: 'lock' },
-    { k: 'brand', label: 'Brand kit', icon: 'picture' },
+    { k: 'overview', label: 'Overview', icon: 'home', keys: 'home start dashboard worth a look' },
+    { k: 'activity', label: 'Activity', icon: 'timer', keys: 'usage sign-ins logins recent' },
+    { k: 'teachers', label: 'Teachers', icon: 'person', n: teachers?.length, keys: 'accounts people plans pause space trainers' },
+    { k: 'orgs', label: 'Organisations', icon: 'groups', n: orgs?.length, keys: 'schools org institutions' },
+    { k: 'codes', label: 'Invitation codes', icon: 'link', n: codes?.filter((c) => codeState(c) === 'open').length || undefined, keys: 'invite join sign up' },
+    { k: 'supers', label: 'Super admins', icon: 'lock', keys: 'owner access admins' },
+    { k: 'ai', label: 'AI usage and access', icon: 'board', keys: 'allowance credits who can use ai' },
+    { k: 'ai-costs', label: 'AI Cost Intelligence', icon: 'poll', keys: 'money spend price budget' },
+    { k: 'ai-routing', label: 'AI routing lab', icon: 'sync', keys: 'models providers keys compare' },
+    { k: 'apps', label: 'Apps', icon: 'suite', keys: 'features switch on off product' },
+    { k: 'defaults', label: 'Sounds for everyone', icon: 'music', keys: 'quiz music voices studio minutes' },
+    { k: 'brand', label: 'Brand kit', icon: 'picture', keys: 'logo colours fonts' },
   ];
-  const groupKeys: [string,string[]][] = [['People and access',['teachers','orgs','codes','supers']],['Usage and limits',['ai','ai-costs','ai-routing','activity']],['Product and appearance',['apps','defaults','brand']]];
+  const groupKeys: [string,string[]][] = [['People and access',['teachers','orgs','codes','supers']],['AI',['ai','ai-costs','ai-routing']],['Product',['apps','defaults','brand']]];
   const groups: [string,NavItem[]][] = groupKeys.map(([label,keys])=>[label,keys.map(k=>items.find(i=>i.k===k)!)]);
   const known = items.some((i) => i.k === tab) ? tab : 'overview';
   return (
@@ -197,7 +214,7 @@ function SuperArea({ orgs, tab, params, go, mainRef }: { orgs: Org[] | null; tab
       <div className="hq">
         <Nav
           label="Super Admin"
-          items={items.filter(i=>i.k==='overview')}
+          items={items.filter(i=>i.k==='overview'||i.k==='activity')}
           groups={groups}
           tab={known}
           go={go}
@@ -218,6 +235,7 @@ function SuperArea({ orgs, tab, params, go, mainRef }: { orgs: Org[] | null; tab
           }
         />
         <main className="hq-main" ref={mainRef}>
+          <HqKicker.Provider value={known === 'overview' ? 'Super Admin' : 'Super Admin · ' + (groupKeys.find(([, k]) => k.includes(known))?.[0] ?? 'All of ELT Suite')}>
           <Suspense fallback={<Loader label="Opening this section" />}>
           {orgs === null ? <div className="hq-page"><h1>Your admin workspace</h1><p role="status">Loading organisations and activity…</p></div> : known === 'overview' && <SuperOverview d={d} go={go} />}
           {orgs !== null && <>
@@ -234,6 +252,7 @@ function SuperArea({ orgs, tab, params, go, mainRef }: { orgs: Org[] | null; tab
           {known === 'brand' && <BrandKit />}
           </>}
           </Suspense>
+          </HqKicker.Provider>
         </main>
       </div>
     </Frame>
@@ -262,32 +281,32 @@ function OrgArea({ org, orgs, owner, tab, params, go, mainRef }: { org: Org; org
     [
       '',
       [
-        { k: 'overview', label: 'Overview', icon: 'poll' },
-        { k: 'activity', label: 'Activity', icon: 'bell' },
+        { k: 'overview', label: 'Overview', icon: 'home', keys: 'home start worth a look getting ready' },
+        { k: 'activity', label: 'Activity', icon: 'bell', keys: 'log history changes recent' },
       ],
     ],
     [
       'People',
       [
-        { k: 'teachers', label: 'Teachers', icon: 'person', n: Object.keys(org.teachers).length },
-        { k: 'invites', label: 'Invitations', icon: 'message', n: waiting.length, badge: old },
-        { k: 'admins', label: 'Admins', icon: 'lock', n: org.adminEmails.length },
+        { k: 'teachers', label: 'Teachers', icon: 'person', n: Object.keys(org.teachers).length, keys: 'people staff space trainers tags' },
+        { k: 'invites', label: 'Invitations', icon: 'message', n: waiting.length, badge: old, keys: 'invite codes join email' },
+        { k: 'admins', label: 'Admins', icon: 'lock', n: org.adminEmails.length, keys: 'access run manage' },
       ],
     ],
     [
       'Teaching',
       [
-        { k: 'classes', label: 'Classes', icon: 'classes', n: active.length },
-        { k: 'library', label: 'Library', icon: 'folder' },
+        { k: 'classes', label: 'Classes', icon: 'classes', n: active.length, keys: 'learners levels groups' },
+        { k: 'library', label: 'Library', icon: 'folder', keys: 'shared folders files drive resources' },
         ...(org.allow?.trainers ? [{ k: 'forms', label: 'Training forms', icon: 'task', n: Object.keys(org.ttForms ?? {}).length }] : []),
       ],
     ],
     [
-      'Settings',
+      'Your organisation',
       [
-        { k: 'rules', label: 'Rules', icon: 'settings' },
-        { k: 'brand', label: 'Branding', icon: 'picture' },
-        { k: 'space', label: 'Plan and limits', icon: 'archive' },
+        { k: 'rules', label: 'Rules', icon: 'settings', keys: 'policy settings privacy emails names levels links ai' },
+        { k: 'brand', label: 'Branding', icon: 'picture', keys: 'logo colour brand' },
+        { k: 'space', label: 'Plan and limits', icon: 'archive', keys: 'space storage gb limits minutes calls' },
       ],
     ],
   ];
@@ -326,6 +345,7 @@ function OrgArea({ org, orgs, owner, tab, params, go, mainRef }: { org: Org; org
           }
         />
         <main className="hq-main" ref={mainRef}>
+          <HqKicker.Provider value={known === 'overview' ? 'Organisation admin' : org.name + ' · ' + (groups.find(([, l]) => l.some((i) => i.k === known))?.[0] || 'Organisation admin')}>
           <Suspense fallback={<Loader label="Opening this section" />}>
           {known === 'overview' && <OrgOverview d={d} go={go} />}
           {known === 'activity' && <OrgActivity d={d} params={params} go={go} />}
@@ -339,6 +359,7 @@ function OrgArea({ org, orgs, owner, tab, params, go, mainRef }: { org: Org; org
           {known === 'brand' && <OrgBrand d={d} />}
           {known === 'space' && <OrgSpace d={d} go={go} />}
           </Suspense>
+          </HqKicker.Provider>
         </main>
       </div>
     </Frame>
