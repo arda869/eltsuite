@@ -20,7 +20,9 @@ test('every registered action has an explicit default and compatible model choic
     assert.equal(action.defaultModel, JOB_MODEL[action.id]);
     assert.ok(AI_ACTION_GROUPS.some(group => group.id === action.group));
     assert.ok(action.models.includes(action.defaultModel));
-    assert.ok(action.models.includes(gemini));
+    // Task jobs offer only models that passed the side-by-side test; none has yet.
+    if (action.gated) assert.deepEqual(action.models, [action.defaultModel], action.id);
+    else assert.ok(action.models.includes(gemini));
   }
   assert.ok(!AI_ACTIONS.find(action => action.id === 'importPictureCheck').models.includes(deepseek));
   assert.ok(AI_ACTIONS.find(action => action.id === 'teaching_coach').models.includes(deepseek));

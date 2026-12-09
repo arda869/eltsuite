@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { deepSeekRequestBody, deepSeekUsage, generateDeepSeek, checkDeepSeekModel } from '../../functions/ai/deepseek-provider.js';
 import { generate } from '../../functions/ai/provider.js';
 import { createRequire } from 'node:module';
+import { asProven } from './proven-fixture.mjs';
+const asProvenAll = work => asProven({ activities: 'deepseek-v4-pro', review: 'deepseek-v4-pro', editorial_repair: 'deepseek-v4-pro' }, () => asProven({ activities: 'deepseek-flash', review: 'deepseek-flash', editorial_repair: 'deepseek-flash' }, work));
 const { HttpsError } = createRequire(new URL('../../functions/package.json', import.meta.url))('firebase-functions/v2/https');
 
 const schema = { type: 'object', additionalProperties: false, required: ['ok'], properties: { ok: { type: 'boolean' } } };
@@ -68,7 +70,7 @@ test('direct connection probe uses the locked key and requires ok:true', async (
   await assert.rejects(checkDeepSeekModel('deepseek-v4-pro', { key: 'locked-test-key', fetchImpl: response({ ...complete, output: [{ type: 'message', content: [{ type: 'output_text', text: '{"ok":false}' }] }] }) }), fails('output_validation'));
 });
 
-test('Class Create a task requests retain all native tools and fit the same dollar reservation', async () => {
+test('Class Create a task requests retain all native tools and fit the same dollar reservation', async () => asProvenAll(async () => {
   const { taskCreationSchema, activityInstructions } = await import('../../functions/ai/activities.js');
   const { modelInputLimit } = await import('../../functions/ai/budget.js');
   const fullSchema = taskCreationSchema(false);
@@ -91,7 +93,7 @@ test('Class Create a task requests retain all native tools and fit the same doll
     }), fails('rate_limit'));
   }
   assert.equal(calls, 2);
-});
+}));
 
 test('direct byte limits include multibyte text and reject exactly one byte beyond the bound', async () => {
   const { modelInputLimit } = await import('../../functions/ai/budget.js');
@@ -110,7 +112,7 @@ test('direct byte limits include multibyte text and reject exactly one byte beyo
   assert.throws(() => deepSeekUsage(complete, 'unknown-provider-model'), fails('usage'));
 });
 
-test('the real Class planner stage contract fits direct DeepSeek with its approved seven-stage plan', async () => {
+test('the real Class planner stage contract fits direct DeepSeek with its approved seven-stage plan', async () => asProvenAll(async () => {
   const { activitySchema, activityInstructions } = await import('../../functions/ai/activities.js');
   const { generationSchema } = await import('../../functions/ai/contract.js');
   const { stageContract } = await import('../../functions/ai/sequence.js');
@@ -126,7 +128,7 @@ test('the real Class planner stage contract fits direct DeepSeek with its approv
     },
   }), fails('rate_limit'));
   assert.equal(calls, 1);
-});
+}));
 
 test('DeepSeek identifies body timeouts, malformed responses and provider failed states safely',async()=>{
  for(const name of ['TimeoutError','AbortError']) {

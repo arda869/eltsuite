@@ -7,7 +7,7 @@ import './ai-routing-lab.css';
 type ProviderId = 'openai' | 'googleAIStudio' | 'runway' | 'deepseek' | 'elevenlabs' | 'anthropic';
 type Credential = { stored?: boolean; connected?: boolean; status?: string; checkedAt?: number | null };
 type Model = { label?: string; provider?: string; family?: string; modality?: string; preview?: boolean; ready?: boolean; requiresCheck?: boolean; canCheck?: boolean; checkStatus?: 'verified' | 'unavailable' | 'not_checked'; requiredKey?: ProviderId; status?: string; checkedAt?: number | null; note?: string; message?: string; reasoningEfforts?: string[]; defaultReasoningEffort?: string | null; reasoningNote?: string };
-type Action = { id: string; label: string; detail: string; group: string; modality?: string; defaultModel: string; models: string[]; defaultReasoningEffort?: string };
+type Action = { id: string; label: string; detail: string; group: string; modality?: string; defaultModel: string; models: string[]; defaultReasoningEffort?: string; gated?: boolean };
 type CloudConnection = { status: string; project?: string; region?: string; authentication?: string; checkedAt?: number | null; message?: string; models?: Record<string, { status: string; checkedAt?: number | null; message?: string }> };
 type RoutingSettings = {
   groups: { id: string; label: string }[];
@@ -303,7 +303,7 @@ export function AiRoutingLab() {
               const families = [...new Set(models.map(id => settings.models[id]?.family || 'Models'))];
               const renderOption = (id: string) => <option key={id} value={id}>{optionLabel(id, settings.models)}</option>;
               return <div className={'routing-action-row' + (changed ? ' is-changed' : '')} key={action.id}>
-                <div className="routing-action-copy"><label htmlFor={'routing-model-' + action.id}>{action.label}</label><span className="routing-capability">{capabilityLabels[action.modality || 'text'] || action.modality}</span><p id={'routing-detail-' + action.id}>{action.detail}</p></div>
+                <div className="routing-action-copy"><label htmlFor={'routing-model-' + action.id}>{action.label}</label><span className="routing-capability">{capabilityLabels[action.modality || 'text'] || action.modality}</span><p id={'routing-detail-' + action.id}>{action.detail}{action.gated ? ' Other models appear here once they pass the side-by-side test for this job.' : ''}</p></div>
                 <div className="routing-provider-field"><label className="routing-field-label" htmlFor={'routing-provider-select-' + action.id}>Provider</label><NSelect id={'routing-provider-select-' + action.id} value={provider} disabled={!!busy} aria-label={action.label + ' provider'} aria-describedby={'routing-detail-' + action.id} onChange={event => setBrowsedProviders(previous => ({ ...previous, [action.id]: event.target.value }))}>
                   {!providers.includes(provider) && <option value={provider} disabled>{provider || 'Unavailable'}</option>}
                   {providers.map(name => { const candidates = action.models.map(id => settings.models[id]).filter(model => model?.provider === name); const ready = candidates.some(model => model.ready !== false); const keyNeeded = candidates.some(model => model.status === 'key_required'); return <option key={name} value={name}>{providerLabel(name)}{ready ? '' : keyNeeded ? ' · Add key first' : ' · Check first'}</option>; })}
