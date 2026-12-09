@@ -18,8 +18,14 @@ export function importModelSchema(training,selectedKinds){
   const details=Object.fromEntries(Object.entries(t.dataSchema.properties).map(([key,s])=>[key==='prompt'?'oralPrompt':key==='example'?'sampleSentence':key,t.kind==='picture'&&key==='asset'?{type:'string',enum:['']}:s===trainingFields?ref('trainingFields'):s]));
   return obj({kind:{type:'string',enum:[t.kind]},prompt:ref('text'),selectionReason:ref('reason'),feedback:ref('short'),example:{type:'boolean'},needs:ref('needs'),...details});
  })};
+ // Repeated plain text limits point at one shared definition, so the complete schema
+ // still fits the request budget with every element kind.
+ const shared={text:text(),short:text(0,1000),reason:text(1,600),filled:text(1),word:text(1,200)};
+ const named=new Map(Object.entries(shared).map(([name,s])=>[JSON.stringify(s),name]));
+ const share=node=>Array.isArray(node)?node.map(share):node&&typeof node==='object'?(named.has(JSON.stringify(node))?ref(named.get(JSON.stringify(node))):Object.fromEntries(Object.entries(node).map(([k,v])=>[k,share(v)]))):node;
+ elements.anyOf=share(elements.anyOf);
  const body={instructions:text(1),input:text(),blocks:ref('blocks'),definitions:ref('definitions'),visuals:ref('visuals'),structures:ref('structures'),inlineElements:array(ref('importElement'))};
- return {...obj({title:text(1),rationale:text(1),differentiation:text(1),recycling:text(1),warnings:array(text(1,1000),0,30),tasks:array(obj({stageId:text(1),title:text(1),minutes:{type:'integer',minimum:1,maximum:180},layout:{type:'string',enum:['stacked','columns']},...body,subTasks:array(obj(body),0,6),teacherOnlyInput:text(0,2500),teacherNotes:text(1),support:text(0,2500),challenge:text(0,2500)}),1,12)}),$defs:{trainingFields,blocks:original.blocks,definitions:original.definitions,visuals:original.visuals,structures:original.structures,text:text(),short:text(0,1000),reason:text(1,600),needs:array({type:'string',enum:['picture','recording','transcript','classroomSetup']},0,4),importElement:elements}};
+ return {...obj({title:text(1),rationale:text(1),differentiation:text(1),recycling:text(1),warnings:array(text(1,1000),0,30),tasks:array(obj({stageId:text(1),title:text(1),minutes:{type:'integer',minimum:1,maximum:180},layout:{type:'string',enum:['stacked','columns']},...body,subTasks:array(obj(body),0,6),teacherOnlyInput:text(0,2500),teacherNotes:text(1),support:text(0,2500),challenge:text(0,2500)}),1,12)}),$defs:{trainingFields,blocks:original.blocks,definitions:original.definitions,visuals:original.visuals,structures:original.structures,...shared,needs:array({type:'string',enum:['picture','recording','transcript','classroomSetup']},0,4),importElement:elements}};
 }
 export function fromImportModel(value){
  const element=e=>{const type=IMPORT_TYPES.find(t=>t.kind===e.kind);if(!type)throw Error('Unsupported inline task type.');const result={kind:e.kind,prompt:e.prompt,reason:e.selectionReason,feedback:e.feedback,example:e.example,needs:e.needs,data:Object.fromEntries(Object.keys(type.dataSchema.properties).map(k=>[k,e[k==='prompt'?'oralPrompt':k==='example'?'sampleSentence':k]]))};

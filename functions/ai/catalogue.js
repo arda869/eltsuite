@@ -1,6 +1,18 @@
 // Snapshot of InsertGallery descriptions; the catalogue drift test keeps this complete.
 export const taskCatalogue = [
   {
+    "key": "activity-languageMaze",
+    "description": "Follow a path through language choices. The app checks each move against the teacher’s route."
+  },
+  {
+    "key": "activity-logicGrid",
+    "description": "Use clues to match categories. Mark possible and impossible pairs, then check your solution."
+  },
+  {
+    "key": "activity-formFill",
+    "description": "Complete a practical form such as a booking or application. The teacher chooses the field types and checks."
+  },
+  {
     "key": "activity-board",
     "description": "Learners take turns rolling a die, moving along the board and answering the prompt on their square. Add text or pictures and choose special squares."
   },
