@@ -1,0 +1,131 @@
+name: Deploy isolated AI routing
+
+on:
+  push:
+    branches: [release/ai-routing-google-cloud-20261206]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: firebase-production
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/release/ai-routing-google-cloud-20261206'
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - name: Verify this release contains only AI selection changes
+        run: node scripts/verify-ai-routing-release.mjs scope
+      - name: Confirm the published source baseline
+        run: node scripts/verify-ai-routing-release.mjs baseline
+      - name: Install existing locked dependencies
+        run: npm ci && npm --prefix functions ci --no-audit --no-fund
+      - name: Verify explicit provider key binding removal in SDK manifests
+        run: node scripts/verify-ai-routing-release.mjs manifests
+      - name: AI guidance, providers, media and routing regression checks
+        run: node --test functions/ai/*.test.mjs functions/linguistics/deployment.test.mjs functions/test/task-creation.mjs test/ai/*.test.mjs test/coach/*.test.mjs test/speech/*.test.mjs test/video*.test.mjs
+      - name: Build and type check the release
+        env:
+          VITE_ELT_AI_PILOT: 'true'
+        run: npm run build
+      - name: Verify whether the unchanged browser checks can be reused
+        id: browser-verification
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/reuse-ai-routing-browser-check.mjs
+      - name: Install the test browser
+        run: npx playwright install --with-deps chromium
+      - name: Admin, teacher and learner smoke and accessibility checks
+        if: steps.browser-verification.outputs.reuse != 'true'
+        timeout-minutes: 20
+        run: npm run a11y
+      - name: AI Cost Intelligence and Excel download browser checks
+        timeout-minutes: 5
+        run: node test/ai-costs-ui.mjs
+      - name: Standalone AI draft preview and duration checks
+        run: node test/file-lesson-ai-ui.mjs
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Standalone draft completion, billing and apply boundaries
+        run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-file-task-ai "node test/ai/file-task-tools-integration.mjs && node test/ai/file-task-notes-rules.mjs"
+      - name: Verify Hosting route and cache headers
+        run: npx --yes firebase-tools@14 emulators:exec --only hosting --project demo-hosting-cache "node test/hosting-cache.mjs"
+      - name: Prepare existing deployment credentials
+        env:
+          DEPLOY_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          test -n "$DEPLOY_SERVICE_ACCOUNT" || { echo '::error::The existing deployment credential is unavailable.'; exit 1; }
+          umask 077
+          printf '%s' "$DEPLOY_SERVICE_ACCOUNT" > "$RUNNER_TEMP/ai-routing-deploy.json"
+      - name: Inspect Google APIs, runtime identities and key management grants
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/ai-routing-deploy.json
+        run: node scripts/verify-ai-routing-release.mjs cloud-before-key-setup
+      - name: Preserve existing application feature flags
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/ai-routing-deploy.json
+        run: node scripts/verify-ai-routing-release.mjs environment
+      - name: Verify access to immutable deployed source artifacts
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/ai-routing-deploy.json
+        run: node scripts/verify-ai-routing-release.mjs source-access
+      - name: Recheck production before making changes
+        run: node scripts/verify-ai-routing-release.mjs baseline
+      - name: Grant scoped access on the six provider key slots
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/ai-routing-deploy.json
+        run: node scripts/setup-ai-routing-lab.mjs
+      - name: Verify API and key management grants before deployment
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/ai-routing-deploy.json
+        run: node scripts/verify-ai-routing-release.mjs cloud
+      - name: Deploy only functions that consume AI routing and providers
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/ai-routing-deploy.json
+          ELT_AI_ENABLED: 'true'
+          ELT_AI_MODEL: gpt-6.1-sol
+        run: |
+          AI_ROUTING_TARGETS=$(node scripts/verify-ai-routing-release.mjs targets)
+          set -o pipefail
+          npx --yes firebase-tools@14 deploy --only "$AI_ROUTING_TARGETS" --project lesson-lit --non-interactive 2>&1 | tee "$RUNNER_TEMP/ai-routing-functions.log"
+          grep -q 'Deploy complete!' "$RUNNER_TEMP/ai-routing-functions.log"
+      - name: Verify deployed runtime identities and provider key access
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/ai-routing-deploy.json
+        run: node scripts/verify-ai-routing-release.mjs cloud-deployed
+      - name: Verify deployed guidance against the tested source files
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/ai-routing-deploy.json
+        run: node scripts/verify-ai-routing-release.mjs guidance-deployed
+      - name: Verify deployed feature flags remain unchanged
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/ai-routing-deploy.json
+        run: node scripts/verify-ai-routing-release.mjs environment-deployed
+      - name: Verify deployed authentication boundaries
+        run: node scripts/verify-ai-routing-release.mjs unauthenticated
+      - name: Deploy the matching tested application
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/ai-routing-deploy.json
+        run: |
+          set -o pipefail
+          npx --yes firebase-tools@14 deploy --only hosting --project lesson-lit --non-interactive 2>&1 | tee "$RUNNER_TEMP/ai-routing-hosting.log"
+          grep -q 'Deploy complete!' "$RUNNER_TEMP/ai-routing-hosting.log"
+      - name: Verify the tested build is published
+        run: node scripts/verify-ai-routing-release.mjs published
+      - name: Remove temporary deployment credentials
+        if: always()
+        run: rm -f "$RUNNER_TEMP/ai-routing-deploy.json"

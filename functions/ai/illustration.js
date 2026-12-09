@@ -1,13 +1,14 @@
 import {trackedFetch} from '../costs/fetch.js';
+import {routedImageResponse} from './image-provider.js';
 import { styleDirection } from '../designer/styles.js';
 import { imageReviewSchema } from './commons.js';
 
 // Share Designer's versioned art direction; never approximate it in a separate prompt.
-export async function prepareEditorialIllustration(asset,{generate,apiKey,model,fetchImpl = trackedFetch}) {
+export async function prepareEditorialIllustration(asset,{generate,apiKey,model,fetchImpl = trackedFetch,imageModel}) {
  let correction='';const deadline=Date.now()+450000;
  for(let attempt=0;attempt<2;attempt++) {
   if(deadline-Date.now()<30000)throw Error('Illustration verification timed out.');
-  const response=await fetchImpl('https://api.openai.com/v1/images/generations',{method:'POST',signal:AbortSignal.timeout(Math.max(1000,Math.min(150000,deadline-Date.now()))),headers:{Authorization:`Bearer ${apiKey}`,'Content-Type':'application/json'},body:JSON.stringify({model:'gpt-image-2.5-flare',prompt:styleDirection('editorial')+'\nCreate one original classroom illustration, not a photograph. No text, labels, logos or watermarks. '+asset.prompt+'\nLearner action: '+(asset.learnerAction??'')+(correction?'\nCorrect the previous visual mismatch: '+correction:''),n:1,size:'1024x1024',quality:'low',output_format:'jpeg',output_compression:65})});
+  const response=await routedImageResponse('lesson_image',{apiKey,fetchImpl,resolvedModel:imageModel,timeoutMs:Math.max(1000,Math.min(150000,deadline-Date.now())),maxBytes:600*1024,request:{model:'gpt-image-2.5-flare',prompt:styleDirection('editorial')+'\nCreate one original classroom illustration, not a photograph. No text, labels, logos or watermarks. '+asset.prompt+'\nLearner action: '+(asset.learnerAction??'')+(correction?'\nCorrect the previous visual mismatch: '+correction:''),n:1,size:'1024x1024',quality:'low',output_format:'jpeg',output_compression:65}});
   if(!response.ok)throw Error('Illustration generation failed.');
   const result=await response.json(),encoded=result.data?.[0]?.b64_json;
   if(typeof encoded!=='string'||encoded.length>820000)throw Error('Invalid illustration.');

@@ -28,6 +28,9 @@ export function gridColumns(kind: ActivityKind): GridColumn[] {
     case 'survey': return [main('Question', 'What learners ask'), { key: 'options', label: 'Answers', width: '1.6fr', placeholder: 'Separated by ;', get: i => (i.options ?? []).join('; ') }];
     case 'findSomeone': return [main('Find someone who…', 'has been to Japan.'), text('question', 'Question', 'Have you ever been to Japan?'), text('followUp', 'Follow-up', 'When did you go?')];
     case 'ranking': return [main('Item', 'Something to rank')];
+    case 'languageMaze': return [main('Cell', 'A word or phrase, in grid order')];
+    case 'logicGrid': return [main('Clue', 'A clue learners use to deduce a match')];
+    case 'formFill': return [main('Field label', 'For example: First name'), { key: 'fieldKind', label: 'Type', width: '150px', options: [{ value: 'short', label: 'Short answer' }, { value: 'long', label: 'Long answer' }, { value: 'tick', label: 'Tick boxes' }, { value: 'choice', label: 'Choose one' }, { value: 'rating', label: 'Rating' }, { value: 'date', label: 'Date' }], get: i => i.fieldKind ?? 'short' }, { key: 'options', label: 'Options', placeholder: 'Separated by ;', get: i => (i.options ?? []).join('; ') }, { key: 'accepted', label: 'Answer key (optional)', placeholder: 'Alternatives separated by |', get: i => (i.accepted ?? []).join(' | ') }];
     case 'guessChart': return [main('Write…', 'the name of a food you’re trying to cut down on')];
     case 'opinion': return [main('Statement', 'Something to agree or disagree with')];
     case 'taboo': return [main('Word', 'The word to describe'), { key: 'taboo', label: 'Taboo words', width: '1.6fr', placeholder: 'Up to five, separated by ,', get: i => (i.taboo ?? []).join(', ') }];

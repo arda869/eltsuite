@@ -8005,12 +8005,13 @@ html { touch-action: manipulation; }
 .lf-ai-tools .lesson-support-actions { position: absolute; top: calc(100% + 7px); right: 0; z-index: 90; display: flex; flex-direction: column; align-items: stretch; min-width: 260px; padding: 10px; border: 1px solid var(--hair); border-radius: 11px; background: var(--paper); box-shadow: 0 12px 32px #0003; }
 .lf-header-live { flex: none; }
 .lf-ai-generate-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
-.lf-ai-dialog { width: min(680px, calc(100vw - 32px)); max-height: min(86dvh, 860px); overflow-y: auto; }
+.lf-ai-dialog { width: min(680px, calc(100vw - 32px)); max-height: min(86dvh, 860px); overflow-y: auto; white-space: normal; }
 .lf-ai-dialog h2 { margin: 0; }
 .lf-ai-direction, .lf-teacher-notes { display: grid; gap: 8px; font: 600 12px var(--sans); color: var(--muted); }
 .lf-ai-direction textarea, .lf-teacher-notes textarea { width: 100%; min-height: 90px; resize: vertical; box-sizing: border-box; padding: 12px; border: 1px solid var(--hair); border-radius: 10px; background: var(--paper); color: var(--ink); font: 14px/1.5 var(--sans); }
 .lf-ai-direction textarea:focus-visible, .lf-teacher-notes textarea:focus-visible { outline: 2px solid var(--dp); outline-offset: 2px; }
-.lf-ai-review { display: grid; gap: 12px; padding: 16px; border: 1px solid var(--hair); border-radius: 12px; background: var(--surface); }
+.lf-ai-review { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; gap: 12px; padding: 16px; border: 1px solid var(--hair); border-radius: 12px; background: var(--surface); overflow-wrap: anywhere; }
+.lf-ai-review > * { min-width: 0; }
 .lf-ai-review h3 { margin: 0; font: 600 22px var(--serif); color: var(--ink); }
 .lf-ai-review > .btn { justify-self: start; }
 .lf-teacher-notes { margin-top: 8px; }
@@ -9291,3 +9292,8 @@ html:root .dp.k-pdf .pdff-bar { position: sticky; top: var(--suite-header-height
   body:has(.dock-bar) .lib-shell:not(#_) { height: auto; }
   .lib-shell > .ma { flex: none; }
 }
+
+/* The insertion gallery keeps its frame while categories change. */
+.dialog.gallery { height:min(820px,86dvh); max-height:86dvh; }
+.dialog.gallery .gallery-main { max-height:none; overflow:auto; }
+.dialog.gallery .gallery-nav { min-height:0; overflow:auto; }

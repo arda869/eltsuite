@@ -1,0 +1,59 @@
+.lesson-editor-shell { min-width: 0; }
+.lesson-editor-shell .task-side.folds { padding: 0; overflow: hidden; }
+.lesson-settings { display: flex; flex-direction: column; min-height: 0; height: 100%; }
+.lesson-settings__tabs { display: flex; flex: none; align-items: stretch; gap: 1px; padding: 5px 5px 0; border-bottom: 1px solid var(--hair); overflow-x: auto; }
+.lesson-settings__tabs button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 38px; padding: 7px; border: 0; border-bottom: 2px solid transparent; border-radius: 7px 7px 0 0; background: transparent; color: var(--muted); font: 600 11px var(--sans); white-space: nowrap; cursor: pointer; }
+.lesson-settings__tabs button[aria-selected=true] { color: var(--ink); background: var(--surface); border-bottom-color: var(--accent); }
+.lesson-settings__tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+.lesson-settings__panel { flex: 1; min-height: 0; padding: 16px; overflow-y: auto; }
+.lesson-settings__panel[hidden] { display: none; }
+.lesson-setting { display: flex; flex-direction: column; gap: 12px; padding: 0; }
+.lesson-setting + .lesson-setting { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--hair); }
+.lesson-setting h3 { margin: 0; color: var(--ink); font: 600 12px var(--sans); }
+.lesson-settings__actions { padding: 8px 14px; }
+.lesson-settings__actions:empty { display: none; }
+.lesson-editor-shell.lf { grid-template-columns: var(--lw, 220px) minmax(0, 1fr) var(--rw, 260px); gap: 0; }
+.lesson-editor-shell.lf.no-left { grid-template-columns: 0 minmax(0, 1fr) var(--rw, 260px); }
+.lesson-editor-shell.lf.no-right { grid-template-columns: var(--lw, 220px) minmax(0, 1fr) 0; }
+.lesson-editor-shell.lf.no-left.no-right { grid-template-columns: 0 minmax(0, 1fr) 0; }
+.lesson-editor-shell.lf > .lf-main { grid-column: 2; min-height: 0; }
+.lesson-editor-shell.lf > .lf-side { grid-column: 1; grid-row: 1; }
+.lesson-editor-shell.lf > .lf-settings { grid-column: 3; grid-row: 1; }
+.lesson-editor-shell.lf.no-left > .lf-side, .lesson-editor-shell.lf.no-right > .lf-settings { display: none; }
+.lesson-editor-shell .lf-split { grid-template-columns: minmax(0, var(--sh-w, 52%)) 8px minmax(0, 1fr); }
+.lesson-editor-shell .rhl-paper:not(.rhl-digital) { display: grid; grid-template-columns: minmax(0, var(--sh-w, 52%)) 8px minmax(0, 1fr); gap: 0; }
+.lesson-editor-shell .rhl-paper-page, .lesson-editor-shell .rhl-paper-edit { min-width: 0; }
+.lesson-paper-divider { touch-action: none; }
+.lesson-editor-shell .compact-panel-close { margin: 6px 12px; }
+.live-popout-head.live-popout-controls { display: flex; justify-content: flex-end; gap: 4px; padding: 4px 8px; min-height: 36px; border-bottom: 1px solid var(--hair); }
+.live-popout-controls button { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 7px; background: transparent; color: var(--ink); cursor: pointer; }
+.live-popout-controls button:hover { background: var(--surface); }
+@media (max-width: 1100px) {
+  .lesson-editor-shell.compact-panels.lf { grid-template-columns: minmax(0, 1fr); }
+  .lesson-editor-shell.compact-panels.lf > .lf-main { grid-column: 1; }
+  .lesson-editor-shell.compact-panels.lf > .lf-side, .lesson-editor-shell.compact-panels.lf > .lf-settings { grid-column: 1; }
+}
+@media (max-width: 760px) {
+  .lesson-editor-shell .rhl-paper:not(.rhl-digital), .lesson-editor-shell .lf-split { grid-template-columns: minmax(0, 1fr); }
+  .lesson-paper-divider { display: none; }
+  .lesson-editor-shell .rhl-paper-page { max-height: 45dvh; overflow-y: auto; }
+}
+/* Standalone documents use the same widths; handles overlay grid boundaries. */
+.dp.k-lesson .lesson-editor-shell.lf, .lesson-editor-shell.lf { position: relative; display: grid; grid-template-columns: var(--lw, 220px) minmax(0, 1fr) var(--rw, 260px); }
+.dp.k-lesson .lesson-editor-shell.lf.no-left { grid-template-columns: 0 minmax(0, 1fr) var(--rw, 260px); }
+.dp.k-lesson .lesson-editor-shell.lf.no-right { grid-template-columns: var(--lw, 220px) minmax(0, 1fr) 0; }
+.dp.k-lesson .lesson-editor-shell.lf.no-left.no-right { grid-template-columns: 0 minmax(0, 1fr) 0; }
+.lesson-editor-shell.lf > .pane-resizer { position: absolute; top: 0; bottom: 0; width: 10px; z-index: 4; }
+.lesson-editor-shell.lf > .pane-resizer.left { left: calc(var(--lw, 220px) - 5px); }
+.lesson-editor-shell.lf > .pane-resizer.right { right: calc(var(--rw, 260px) - 5px); }
+.lesson-editor-shell .task-side.folds { display: flex; flex-direction: column; }
+.lesson-editor-shell .lesson-settings { flex: 1; }
+@media (max-width: 1100px) {
+  .dp.k-lesson .lesson-editor-shell.lf.compact-panels, .dp.k-lesson .lesson-editor-shell.lf.compact-panels.no-left, .dp.k-lesson .lesson-editor-shell.lf.compact-panels.no-right, .dp.k-lesson .lesson-editor-shell.lf.compact-panels.no-left.no-right { grid-template-columns: minmax(0, 1fr); }
+}
+.lesson-task-surface { min-width: 0; }
+.lesson-task-surface > [hidden] { display: none; }
+.lesson-task-surface__preview { position: relative; min-height: 100px; padding-top: 36px; cursor: text; }
+.lesson-task-surface__edit { position: absolute; top: 0; right: 0; min-height: 28px; padding: 4px 9px; border: 1px solid var(--hair); border-radius: 7px; background: var(--paper); color: var(--muted); font: 600 11px var(--sans); cursor: pointer; }
+.lesson-task-surface__preview .task-body { pointer-events: none; }
+.lesson-script-menu { display: inline-flex; align-items: center; gap: 7px; }

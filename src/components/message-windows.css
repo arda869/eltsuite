@@ -1,0 +1,12 @@
+.forward-preview { margin: 0; border-left: 3px solid var(--accent-text); border-radius: 0 9px 9px 0; background: var(--surface); padding: 12px 14px; }
+.forward-preview small { font: 500 12px var(--sans); color: var(--muted); }
+.forward-preview p { margin: 5px 0 0; max-height: 130px; overflow: auto; font-size: 14px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.fw-dialog.fw-dialog { width: min(600px,calc(100vw - 32px)); }
+.fw-dialog .fw-list { max-height: 260px; }
+.share-material-grid.it-list { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; max-height: 360px; padding: 2px; }
+.share-material-grid .it-row { position: relative; border: 1px solid var(--hair); border-radius: 10px; padding: 14px; min-height: 94px; background: var(--paper); color: var(--ink); }
+.share-material-grid .it-row[aria-pressed="true"] { border-color: var(--accent-text); background: color-mix(in srgb,var(--accent-text) 7%,var(--paper)); }
+.share-material-grid .it-t { min-width: 0; }
+.share-material-grid .it-t b { overflow-wrap: anywhere; }
+.share-material-tick { align-self: start; color: var(--accent-text); font-size: 18px; }
+@media (max-width: 520px) { .share-material-grid.it-list { grid-template-columns: minmax(0,1fr); } }

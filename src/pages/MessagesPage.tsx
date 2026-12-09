@@ -1,3 +1,5 @@
+import { DestinationPicker } from '../components/WorkWindows';
+import '../components/message-windows.css';
 import {CoachConversation} from '../coach/CoachConversation';
 import {AiMark} from '../components/AiMark';
 import { CallButtons } from '../components/Rooms';
@@ -961,6 +963,8 @@ function ShareMaterial({ c, me, to, onClose }: { c: Chat; me: Person; to: string
   const [lib, setLib] = useState<Awaited<ReturnType<typeof loadLibrary>> | null>(null);
   const [q, setQ] = useState('');
   const [busy, setBusy] = useState('');
+  const [selected,setSelected] = useState<Record<string, Row>>({});
+  const [error,setError] = useState('');
   useEffect(() => {
     if (user) loadLibrary(user.uid).then(setLib, () => setLib({ classes: [], tasks: [], docs: [] }));
   }, [user]);
@@ -981,24 +985,26 @@ function ShareMaterial({ c, me, to, onClose }: { c: Chat; me: Person; to: string
           ? (lib?.docs ?? []).map((d) => ({ id: d.classId + d.key, title: d.title, sub: `${d.className} · ${d.kind === 'slides' ? 'Slides' : 'Collab document'}`, go: () => ({ ...base, kind: 'doc', title: d.title, src: { classId: d.classId, docKey: d.key, docKind: d.kind } }) }))
           : (archive ?? []).map((a) => ({ id: a.id, title: a.name, sub: a.kind === 'image' ? 'Picture' : a.kind === 'audio' ? 'Sound' : 'Video', go: () => ({ ...base, kind: 'media', title: a.name, src: { archiveId: a.id }, archive: JSON.parse(JSON.stringify({ kind: a.kind, name: a.name, tags: a.tags, size: a.size, link: a.link, home: a.home, thumb: a.thumb, script: a.script, duration: a.duration })) }) }));
   const list = rows.filter((r) => !s || `${r.title} ${r.sub}`.toLowerCase().includes(s)).slice(0, 80);
-  const send = async (r: Row) => {
-    setBusy(r.id);
+  const send = async () => {
+    setError('');
     try {
-      const sh = r.go();
-      const id = await createShare(sh);
-      await sendMsg(c, me, { text: '', content: null, share: { id, title: sh.title, kind: sh.kind, ownerName: me.name } });
+      for (const [key,row] of Object.entries(selected)) {
+        setBusy(key);
+        const share = row.go();
+        const id = await createShare(share);
+        await sendMsg(c,me,{text:'',content:null,share:{id,title:share.title,kind:share.kind,ownerName:me.name}});
+        setSelected(current => {const next = {...current};delete next[key];return next;});
+      }
       onClose();
-    } catch (e) {
-      console.error(e);
-      setBusy('');
-    }
+    } catch (e) {console.error(e);setError('Some material could not be shared. Your remaining selection is ready to try again.');}
+    finally {setBusy('');}
   };
   return (
     <div className="scrim" onClick={onClose}>
       <div className="dialog it-dialog" role="dialog" aria-label="Share material" onClick={(e) => e.stopPropagation()}>
         <h2 style={{ margin: 0 }}>Share material</h2>
         <span className="hint">Colleagues in this chat get a read-only copy they can copy into their own classes.</span>
-        <span className="seg small-seg">
+        <span className="seg small-seg" role="tablist" aria-label="Material type">
           {(
             [
               ['lesson', 'Lessons'],
@@ -1007,33 +1013,36 @@ function ShareMaterial({ c, me, to, onClose }: { c: Chat; me: Person; to: string
               ['media', 'Media'],
             ] as const
           ).map(([k, l]) => (
-            <button key={k} type="button" className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>
+            <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>
               {l}
             </button>
           ))}
         </span>
         <input aria-label="Search" className="ma-search" type="search" value={q} placeholder="Search" onChange={(e) => setQ(e.target.value)} />
-        <div className="it-list">
+        <div className="it-list share-material-grid">
           {!lib && tab !== 'media' ? (
             <span className="hint">Gathering your materials…</span>
           ) : list.length === 0 ? (
             <span className="hint">Nothing here yet.</span>
           ) : (
             list.map((r) => (
-              <button key={r.id} type="button" className="it-row" disabled={!!busy} onClick={() => send(r)}>
+              <button key={r.id} type="button" className="it-row" aria-pressed={!!selected[tab + ':' + r.id]} disabled={!!busy} onClick={() => setSelected(current => {const next = {...current};const key = tab + ':' + r.id;if(next[key])delete next[key];else next[key]=r;return next;})}>
                 <span className="it-t">
                   <b>{r.title}</b>
                   <span className="hint">{r.sub}</span>
                 </span>
-                <span className="hint">{busy === r.id ? 'Sharing…' : 'Send'}</span>
+                <span className="share-material-tick" aria-hidden="true">{selected[tab + ':' + r.id] ? '✓' : '+'}</span>
               </button>
             ))
           )}
         </div>
+        <div className="destination-summary"><strong>{Object.keys(selected).length} selected</strong><br/>For {to.map(id => c.names[id] || 'a colleague').join(', ')}. Recipients can view the material and make their own copy.</div>
+        {error && <p role="alert" className="error">{error}</p>}
         <span className="sh-foot">
           <button type="button" className="btn" onClick={onClose}>
             Cancel
           </button>
+          <button type="button" className="btn primary" disabled={!!busy || !Object.keys(selected).length} onClick={() => void send()}>{busy ? 'Sharing…' : `Share ${Object.keys(selected).length || ''} ${Object.keys(selected).length === 1 ? 'item' : 'items'}`}</button>
         </span>
       </div>
     </div>
@@ -1046,6 +1055,9 @@ function CopyElement({ c, m, onClose }: { c: Chat; m: Msg; onClose: () => void }
   const navigate = useNavigate();
   const [classes, setClasses] = useState<ClassDoc[]>([]);
   const [toClass, setToClass] = useState('');
+  const [stage,setStage] = useState<'class'|'lesson'>('class');
+  const [position,setPosition] = useState<'start'|'end'>('end');
+  const [error,setError] = useState('');
   const [lessons, setLessons] = useState<{ id: string; title: string }[]>([]);
   const [toItem, setToItem] = useState('');
   const [busy, setBusy] = useState(false);
@@ -1066,17 +1078,17 @@ function CopyElement({ c, m, onClose }: { c: Chat; m: Msg; onClose: () => void }
     });
   }, [toClass]);
   const go = async () => {
-    if (!m.content) return;
-    setBusy(true);
+    if (!m.content || !toClass || !toItem) return;
+    setBusy(true);setError('');
     try {
       const full = mergeKey(m.content, m.key ?? {});
       const map = await carryMedia('chat:' + c.id, toClass, [full]);
       const ex = await getDocs(tasksCol(toClass, toItem));
-      const order = ex.docs.reduce((x, d) => Math.max(x, Number((d.data() as DocumentData).order ?? 0)), -1) + 1;
+      const order = position === 'start' ? Math.min(0,...ex.docs.map(d => Number((d.data() as DocumentData).order ?? 0))) - 1 : ex.docs.reduce((x,d) => Math.max(x,Number((d.data() as DocumentData).order ?? 0)),-1) + 1;
       const id = await addTask(toClass, toItem, order, 'task', { title: `From ${m.name.split(' ')[0]}`, instructions: '', content: remap(full, map) as JSONContent });
       navigate(`/class/${toClass}/lesson/${toItem}?task=${id}`);
     } catch (e) {
-      console.error(e);
+      console.error(e);setError('Could not copy the element. Check your connection and try again.');
       setBusy(false);
     }
   };
@@ -1085,26 +1097,10 @@ function CopyElement({ c, m, onClose }: { c: Chat; m: Msg; onClose: () => void }
       <div className="dialog" role="dialog" aria-label="Copy to a lesson" onClick={(e) => e.stopPropagation()}>
         <h2 style={{ margin: 0 }}>Copy to a lesson</h2>
         <span className="hint">The message becomes a new task in the lesson you choose, with its answers.</span>
-        <label className="field">
-          Class
-          <NSelect value={toClass} onChange={(e) => setToClass(e.target.value)}>
-            {classes.map((x) => (
-              <option key={x.id} value={x.id}>
-                {x.name}
-              </option>
-            ))}
-          </NSelect>
-        </label>
-        <label className="field">
-          Lesson
-          <NSelect value={toItem} onChange={(e) => setToItem(e.target.value)}>
-            {lessons.map((l) => (
-              <option key={l.id} value={l.id}>
-                {l.title}
-              </option>
-            ))}
-          </NSelect>
-        </label>
+        <DestinationPicker label={stage === 'class' ? 'Classes' : 'Lessons'} items={stage === 'class' ? classes.map(item => ({id:item.id,label:item.name,icon:'groups'})) : lessons.map(item => ({id:item.id,label:item.title,detail:classes.find(cls => cls.id === toClass)?.name,icon:'lesson'}))} selected={stage === 'class' ? toClass : toItem} onSelect={id => {if(stage === 'class'){setToClass(id);setStage('lesson');}else setToItem(id);}} breadcrumbs={stage === 'class' ? 'Your classes' : <>Your classes / {classes.find(item => item.id === toClass)?.name}</>} onBack={stage === 'lesson' ? () => setStage('class') : undefined}/>
+        <label className="field"><span>Position in lesson</span><NSelect value={position} onChange={event => setPosition(event.target.value as 'start'|'end')} aria-label="Position in lesson"><option value="end">At the end</option><option value="start">At the start</option></NSelect></label>
+        <div className="destination-summary">{classes.find(item => item.id === toClass)?.name || 'Choose a class'} / {lessons.find(item => item.id === toItem)?.title || 'Choose a lesson'} · {position === 'start' ? 'First task' : 'Last task'}</div>
+        {error && <p className="error" role="alert">{error}</p>}
         <span className="sh-foot">
           <button type="button" className="btn" onClick={onClose}>
             Cancel
@@ -1296,6 +1292,7 @@ function ForwardDialog({ m, from, me, onClose }: { m: Msg; from: Chat; me: Perso
   const dirAll = useDirectory();
   const list = useMemo(() => withShownNames(chats, dirAll?.nameFor) ?? [], [chats, dirAll]);
   const [q, setQ] = useState('');
+  const [note,setNote] = useState('');
   const [picked, setPicked] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -1324,6 +1321,8 @@ function ForwardDialog({ m, from, me, onClose }: { m: Msg; from: Chat; me: Perso
           file: m.file ?? null,
           fwd: m.fwd ?? { name: from.names[m.by] ?? m.name, at: m.at },
         });
+        if (note.trim()) await sendMsg(to,me,{text:note.trim(),content:null});
+        setPicked(current => current.filter(chatId => chatId !== id));
       }
       onClose();
     } catch (e) {
@@ -1336,6 +1335,7 @@ function ForwardDialog({ m, from, me, onClose }: { m: Msg; from: Chat; me: Perso
     <div className="scrim" onClick={onClose}>
       <div className="dialog fw-dialog" role="dialog" aria-label="Forward" onClick={(e) => e.stopPropagation()}>
         <h2>Forward to…</h2>
+        <blockquote className="forward-preview"><small>Originally from {m.fwd?.name || from.names[m.by] || m.name}</small><p>{(m.text || plainOf(m.content) || m.share?.title || 'Shared attachment').slice(0,500)}</p></blockquote>
         <input className="fw-q" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a chat" aria-label="Find a chat" autoFocus />
         <ul className="fw-list">
           {shown.map((x) => {
@@ -1353,7 +1353,8 @@ function ForwardDialog({ m, from, me, onClose }: { m: Msg; from: Chat; me: Perso
           })}
           {!shown.length && <li className="hint">No other chats yet.</li>}
         </ul>
-        {err && <span className="error">{err}</span>}
+        <label className="field"><span>Add a note <small className="hint">optional</small></span><textarea rows={2} maxLength={2000} value={note} disabled={busy} onChange={event => setNote(event.target.value)} placeholder="A short note to send with the message"/></label>
+        {err && <span className="error" role="alert">{err}</span>}
         <div className="row-between" style={{ justifyContent: 'flex-end', gap: 8 }}>
           <button type="button" className="btn" onClick={onClose}>
             Cancel

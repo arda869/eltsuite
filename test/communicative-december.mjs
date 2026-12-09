@@ -1,0 +1,119 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { build } from 'esbuild';
+import { newImportElement } from '../functions/ai/import-types.js';
+import { nativeImportedElements } from '../functions/ai/import-elements.js';
+import { checkImportElements } from '../functions/ai/import-validation.js';
+
+Error.stackTraceLimit = 0;
+const bundle = await build({ stdin: { contents: "export * from './src/communicative/engine.ts'; export * from './src/communicative/print.ts'; export * from './src/communicative/results.ts'; export { splitKey, mergeKey } from './src/lib/questions.ts'; export { toSuiteScript, parseSuiteScript } from './src/lib/suiteScript.ts'; export { freshIds } from './src/lib/clip.ts';", resolveDir: process.cwd() }, bundle: true, write: false, format: 'esm', platform: 'node', plugins: [{ name: 'copy-id-fixture', setup(b) { b.onResolve({ filter: /^\.\/tasks$/ }, a => a.importer.endsWith('/clip.ts') ? { path: 'copy-id', namespace: 'fixture' } : null); b.onLoad({ filter: /.*/, namespace: 'fixture' }, () => ({ contents: 'let n=0; export const newId=()=>`fresh-${++n}`;', loader: 'js' })); } }] });
+const { initialActivity, transition, validateActivity, stateForLearner, configForLearner, configFromNode, boardStyleOf, boardSpots, ringSector, printActivity, activityResult, splitKey, mergeKey, toSuiteScript, parseSuiteScript, freshIds } = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].text).toString('base64'));
+const people = [{ id: 'a', name: 'Amina', learnerId: 'learner-a' }, { id: 'b', name: 'Ben', learnerId: 'learner-b' }];
+const teacher = { id: 'teacher', teacher: true }, learner = { id: 'a', teacher: false };
+const config = (kind, count, settings = {}) => ({ id: 'test-' + kind, kind, instruction: '', settings: { mode: 'class', ...settings }, items: Array.from({ length: count }, (_, n) => ({ id: 'i' + n, title: 'Item ' + n, match: 'Match ' + n })) });
+const start = c => transition(c, initialActivity(c, people), { type: 'start' }, teacher, 1000);
+const act = (c, s, a, actor = learner) => transition(c, s, a, actor, 1100 + s.seq);
+
+test('maze accepts only a continuous keyed path, saves progress, allows backtracking and keeps keys private', () => {
+  const c = config('languageMaze', 6, { mazeCols: 3, mazePath: ['i0', 'i1', 'i2', 'i5'] });
+  assert.deepEqual(validateActivity(c), []);
+  assert.ok(validateActivity({ ...c, settings: { ...c.settings, mazePath: ['i0', 'i5'] } }).some(e => e.field === 'mazePath'));
+  let s = start(c);
+  s = act(c, s, { type: 'mazeStep', itemId: 'i0' });
+  s = act(c, s, { type: 'mazeStep', itemId: 'i3' });
+  assert.deepEqual(s.paths.a, ['i0']); assert.equal(s.responseChecks.a.fields.i3, false);
+  for (const itemId of ['i1', 'i2', 'i5']) s = act(c, s, { type: 'mazeStep', itemId });
+  assert.ok(s.completed.includes('a')); assert.equal(activityResult(c, s, 'a').correct, true);
+  assert.equal(configForLearner(c, s, 'a').settings.mazePath, undefined);
+  assert.deepEqual(stateForLearner(c, s, 'b').paths, {});
+  assert.deepEqual(stateForLearner(c, s, 'b').responseChecks, {});
+  s = act(c, s, { type: 'mazeStep', itemId: 'i1' });
+  assert.deepEqual(s.paths.a, ['i0', 'i1']); assert.ok(!s.completed.includes('a'));
+  assert.throws(() => act(c, s, { type: 'mazeStep', itemId: 'missing' }), /cell/);
+});
+
+test('logic marks cycle, clue strikes persist, checking uses private solutions and open grids stay ungraded', () => {
+  const c = config('logicGrid', 2, { logicRows: ['Mia', 'Leo'], logicColumns: ['Cinema', 'Beach'], logicSolution: [0, 1] });
+  let s = start(c);
+  for (const expected of ['x', 'yes', undefined]) { s = act(c, s, { type: 'logicMark', row: 0, col: 0 }); assert.equal(s.logicMarks.a['0:0'], expected); }
+  s = act(c, s, { type: 'clue', itemId: 'i0' }); assert.deepEqual(s.usedClues.a, ['i0']);
+  s = act(c, s, { type: 'checkResponse' }); assert.equal(s.responseChecks.a.correct, false);
+  for (let row = 0; row < 2; row++) for (let col = 0; col < 2; col++) { s = act(c, s, { type: 'logicMark', row, col }); if (row === col) s = act(c, s, { type: 'logicMark', row, col }); }
+  s = act(c, s, { type: 'checkResponse' }); assert.equal(s.responseChecks.a.correct, true); assert.ok(s.completed.includes('a'));
+  assert.equal(configForLearner(c, s, 'a').settings.logicSolution, undefined);
+  assert.deepEqual(stateForLearner(c, s, 'b').logicMarks, {}); assert.deepEqual(stateForLearner(c, s, 'b').usedClues, {});
+  assert.throws(() => act(c, s, { type: 'logicMark', row: 10, col: 0 }), /cell/);
+  const open = { ...c, settings: { ...c.settings, logicSolution: [] } };
+  s = act(open, s, { type: 'checkResponse' }); assert.equal(activityResult(open, s, 'a').correct, null); assert.deepEqual(s.responseChecks.a.fields, {});
+});
+
+test('all six form fields save atomically, validate input, check optional keys and project only the learner’s answers', () => {
+  const c = config('formFill', 6, { formColumns: 2, formTitle: 'Application' });
+  c.items = c.items.map((item, n) => ({ ...item, fieldKind: ['short', 'long', 'tick', 'choice', 'rating', 'date'][n], options: ['Mon', 'Tue'], ...(n === 0 ? { accepted: ['Amina'] } : n === 2 ? { accepted: ['Mon; Tue'] } : {}) }));
+  assert.deepEqual(validateActivity(c), []); let s = start(c);
+  assert.throws(() => act(c, s, { type: 'answer', itemId: 'i3', value: 'forged' }), /available/);
+  assert.throws(() => act(c, s, { type: 'answer', itemId: 'i4', value: '10' }), /1 to 5/);
+  assert.throws(() => act(c, s, { type: 'answer', itemId: 'i5', value: '2026-02-30' }), /valid date/);
+  assert.throws(() => act(c, s, { type: 'submitForm', values: { i0: 'Amina' } }), /required/);
+  const values = { i0: ' amina ', i1: 'I enjoy helping people.', i2: '["Tue","Mon"]', i3: 'Tue', i4: '4', i5: '2026-12-08' };
+  s = act(c, s, { type: 'submitForm', values });
+  assert.deepEqual(s.answers.a, values); assert.equal(s.responseChecks.a.correct, true); assert.deepEqual(s.responseChecks.a.fields, { i0: true, i2: true }); assert.ok(s.completed.includes('a'));
+  assert.equal(s.actorRevisions.a, 1, 'a form submission is one actor revision');
+  assert.ok(configForLearner(c, s, 'a').items.every(item => item.accepted === undefined)); assert.deepEqual(stateForLearner(c, s, 'b').answers, {});
+  s = act(c, s, { type: 'answer', itemId: 'i0', value: 'Another name' }); assert.ok(!s.completed.includes('a')); assert.equal(s.responseChecks.a, undefined);
+  const open = { ...c, items: c.items.map(({ accepted, ...item }) => item) };
+  s = act(open, s, { type: 'submitForm', values }); assert.equal(activityResult(open, s, 'a').correct, null); assert.equal(s.responseChecks.a.correct, null);
+});
+
+test('two-group memory enforces one card from each group without exposing hidden pair identities', () => {
+  const c = config('memory', 3, { memoryLayout: 'two' }); let s = start(c);
+  const entries = Object.entries(s.deckMap), first = entries.find(([, f]) => f.itemId === 'i0' && f.side === 'a')[0], same = entries.find(([, f]) => f.itemId === 'i1' && f.side === 'a')[0], pair = entries.find(([, f]) => f.itemId === 'i0' && f.side === 'b')[0];
+  assert.deepEqual(stateForLearner(c, s, 'a').deckMap, {}); assert.equal(Object.keys(stateForLearner(c, s, 'a').deckSides).length, 6);
+  s = act(c, s, { type: 'flip', cardId: first }); assert.throws(() => act(c, s, { type: 'flip', cardId: same }), /other group/);
+  s = act(c, s, { type: 'flip', cardId: pair }); assert.equal(s.won.i0, 'a');
+  assert.equal(stateForLearner({ ...c, settings: { ...c.settings, memoryLayout: 'single' } }, s, 'a').deckSides, undefined);
+});
+
+test('spot marks are picture-relative, every point can be toggled, and private points stay private', () => {
+  const c = config('spot', 2, { versions: [{ name: 'A', picture: { src: 'https://example.test/a.png', alt: 'A' } }, { name: 'B', picture: { src: 'https://example.test/b.png', alt: 'B' } }], differences: [{ id: 'd', x: 30, y: 40, radius: 5, label: 'Door' }] });
+  let s = start(c); s = act(c, s, { type: 'found', x: 70, y: 80 }); assert.equal(Object.keys(s.foundPoints.a).length, 1); assert.deepEqual(s.found.a ?? [], []);
+  s = act(c, s, { type: 'found', x: 70, y: 80 }); assert.deepEqual(s.foundPoints.a, {});
+  s = act(c, s, { type: 'found', x: 30, y: 40 }); assert.deepEqual(s.found.a, ['d']); assert.deepEqual(stateForLearner(c, s, 'b').foundPoints, {});
+  s = act(c, s, { type: 'found', x: 30, y: 40 }); assert.deepEqual(s.found.a, []);
+});
+
+test('new kinds import, seal and round-trip through SuiteScript with private answer keys intact', () => {
+  for (const kind of ['languageMaze', 'logicGrid', 'formFill']) {
+    const e = newImportElement('ca-' + kind); e.data.cards.forEach((card, n) => { card.title = 'Field ' + n; });
+    if (kind === 'languageMaze') { e.data.mazeCols = 2; e.data.mazePath = [0, 1, 3]; }
+    if (kind === 'logicGrid') { e.data.logicRows = ['Mia', 'Leo']; e.data.logicColumns = ['Cinema', 'Beach']; e.data.logicSolution = [0, 1]; }
+    assert.doesNotThrow(() => checkImportElements([e], false));
+    const imported = nativeImportedElements([e], kind), node = Object.values(imported.activities)[0]; assert.ok(node); assert.equal(imported.content[0].attrs.sealed, true);
+    assert.deepEqual(validateActivity(configFromNode(node)), []);
+    const doc = { type: 'doc', content: [node] }, separated = splitKey(doc); assert.deepEqual(mergeKey(separated.content, { [node.attrs.id]: { kind: 'activity', node } }), doc);
+    const labels = { ['communicativeActivity:' + kind]: kind }, source = toSuiteScript(doc.content, labels), parsed = parseSuiteScript(source, labels);
+    assert.deepEqual(parsed.errors, []); assert.deepEqual(parsed.content, doc.content);
+    assert.ok(printActivity(configFromNode(node))[0].html.includes(kind === 'languageMaze' ? 'pa-maze' : kind === 'logicGrid' ? 'pa-logic' : 'pa-form'));
+  }
+});
+
+test('print revisions remove redundant answer spaces and preserve ring/bubble compatibility', () => {
+  const ranking = printActivity(config('ranking', 4)); assert.equal(ranking.length, 1); assert.ok(ranking[0].html.includes('--pa-cols:1')); assert.ok(!ranking[0].html.includes('pa-ranking-list'));
+  const survey = config('survey', 1); survey.items[0].options = ['Walk', 'Bus']; const surveyHtml = printActivity(survey)[0].html; assert.ok(!surveyHtml.includes('Tally')); assert.equal((surveyHtml.match(/pa-tick-box/g) ?? []).length, 10);
+  assert.ok(!printActivity(config('guessChart', 4))[0].html.includes('pa-chart-rays'));
+  assert.ok(!printActivity(config('findSomeone', 6))[0].html.includes('pa-answer-line'));
+  const c = config('board', 30, { boardStyle: 'ring' }); assert.equal(boardStyleOf('ring'), 'ring'); assert.equal(boardStyleOf('circles'), 'circles'); assert.equal(boardSpots(30, 'ring').length, 30);
+  const html = printActivity(c)[0].html; assert.equal((html.match(/class="pa-sector /g) ?? []).length, 30); assert.ok(html.includes(ringSector(3, 30)));
+  assert.ok(printActivity(c, { mono: true })[0].html.includes('pa-mono')); assert.ok(boardSpots(30, 'circles').every(s => s.round));
+});
+
+
+test('copying a maze remaps its private path and endpoints without changing the source', () => {
+  const c = config('languageMaze', 6, { mazeCols: 3, mazePath: ['i0', 'i1', 'i2', 'i5'], mazeStart: 'i0', mazeFinish: 'i5' });
+  const node = { type: 'communicativeActivity', attrs: { id: c.id, kind: c.kind, settings: c.settings }, content: c.items.map(item => ({ type: 'pickCard', attrs: { activityItemId: item.id, title: item.title }, content: [{ type: 'paragraph' }] })) };
+  const before = structuredClone(node), copy = freshIds(node), copied = configFromNode(copy);
+  assert.deepEqual(node, before); assert.notEqual(copied.id, c.id);
+  assert.deepEqual(copied.settings.mazePath, [0, 1, 2, 5].map(n => copied.items[n].id));
+  assert.equal(copied.settings.mazeStart, copied.items[0].id); assert.equal(copied.settings.mazeFinish, copied.items[5].id);
+  assert.deepEqual(validateActivity(copied), []);
+});

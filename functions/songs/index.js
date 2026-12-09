@@ -3,14 +3,12 @@ import { readSongParts } from './stems.js';
 import { usageContext, chargeFeature } from '../ai/feature-usage.js';
 import {HttpsError } from 'firebase-functions/v2/https';
 import {onCall} from '../costs/callable.js';
-import { defineSecret } from 'firebase-functions/params';
 import { getFirestore } from 'firebase-admin/firestore';
 import { authorizeTeacher } from '../speech/access.js';
 import { generate } from '../ai/provider.js';
 import { validateBrief, lyricSchema, lyricInstructions } from './contract.js';
 import { generateSong, SongCreationError } from './provider.js';
 import { songLessonContext } from './lesson.js';
-const openai = defineSecret('OPENAI_API_KEY'), gemini = defineSecret('GEMINI_API_KEY');
 const options = {region:'us-central1',maxInstances:2,concurrency:2,memory:'512MiB'};
 export const recordingSongLesson=onCall({...options,timeoutSeconds:30},async req=>{
   const uid=await authorizeTeacher(req);
@@ -39,7 +37,7 @@ async function finish(uid, ref, patch) {
   const db=getFirestore(),lock=db.doc(`songPrivate/${uid}`);
   await db.runTransaction(async tx=>{const s=await tx.get(lock);tx.update(ref,patch);if(s.get('jobId')===ref.id)tx.set(lock,{busyUntil:0},{merge:true});});
 }
-export const recordingLyrics=onCall({...options,secrets:[openai],timeoutSeconds:240},async req=>{
+export const recordingLyrics=onCall({...options,secrets:[],timeoutSeconds:240},async req=>{
   const uid=await authorizeTeacher(req);let brief;
   try{brief=validateBrief(req.data?.brief);}catch(e){throw new HttpsError('invalid-argument',e.message);}
   const id=req.data?.id;
@@ -48,7 +46,7 @@ export const recordingLyrics=onCall({...options,secrets:[openai],timeoutSeconds:
   const job=await reserve(uid,'lyrics',id,brief,req.auth);
   if(!job.created)return {id,status:(await job.ref.get()).get('status')};
   try{
-    const {value}=await generate({apiKey:openai.value(),model:'gpt-6.1-sol',schema:lyricSchema,name:'song_lyrics',input:{...brief,linkedLesson},instructions:lyricInstructions});
+    const {value}=await generate({apiKey:undefined,model:'gpt-6.1-sol',schema:lyricSchema,name:'song_lyrics',input:{...brief,linkedLesson},instructions:lyricInstructions});
     await finish(uid,job.ref,{status:'complete',lyrics:value.lyrics});return {id,status:'complete',lyrics:value.lyrics};
   }catch(e){
     const reason=e instanceof GenerationError?e.reason:'unknown';
@@ -61,7 +59,7 @@ export const recordingLyrics=onCall({...options,secrets:[openai],timeoutSeconds:
     throw new HttpsError(reason==='billing'?'failed-precondition':'unavailable',error,{reason});
   }
 });
-export const recordingSong=onCall({...options,secrets:[gemini],timeoutSeconds:540},async req=>{
+export const recordingSong=onCall({...options,secrets:[],timeoutSeconds:540},async req=>{
   const uid=await authorizeTeacher(req);let brief;
   try{brief=validateBrief(req.data?.brief,true);}catch(e){throw new HttpsError('invalid-argument',e.message);}
   if(req.data?.approved!==true)throw new HttpsError('failed-precondition','Review and approve the lyrics before creating a song.');
@@ -71,7 +69,7 @@ export const recordingSong=onCall({...options,secrets:[gemini],timeoutSeconds:54
   const job=await reserve(uid,'song',id,brief,req.auth);
   if(!job.created)return {id,status:(await job.ref.get()).get('status')};
   try{
-    const result=await generateSong(gemini.value(),{...brief,focus:[linkedLesson?.title,linkedLesson?.focus,brief.focus].filter(Boolean).join('\n')}),partSize=450*1024,parts=Math.ceil(result.bytes.length/partSize);
+    const result=await generateSong(undefined,{...brief,focus:[linkedLesson?.title,linkedLesson?.focus,brief.focus].filter(Boolean).join('\n')}),partSize=450*1024,parts=Math.ceil(result.bytes.length/partSize);
     // Match the app's existing audio storage architecture, under server-only job paths.
     await Promise.all(Array.from({length:parts},(_,i)=>job.ref.collection('parts').doc(String(i)).set({bytes:result.bytes.subarray(i*partSize,(i+1)*partSize)})));
     await finish(uid,job.ref,{status:'complete',parts,mime:result.mime,providerLyrics:result.providerLyrics});

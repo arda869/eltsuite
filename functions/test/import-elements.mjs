@@ -28,7 +28,7 @@ const EDITOR_TO_IMPORT = {
   'learner-development': 'investigation', research: 'investigation',
   'tt-analysis': 'tt-analysis', 'tt-plan': 'tt-plan', 'tt-loop': 'tt-loop', 'tt-rehearsal': 'tt-rehearsal', 'tt-exam': 'tt-exam',
   'tt-reflection': 'tt-reflection',
-  ...Object.fromEntries(['board','bingo','dominoes','memory','strips','cue','survey','findSomeone','ranking','opinion','spot','taboo','speaking','guessChart'].map(kind=>['communicative-'+kind,'ca-'+kind])),
+  ...Object.fromEntries(['board','bingo','dominoes','memory','strips','cue','survey','findSomeone','ranking','opinion','spot','taboo','speaking','guessChart','languageMaze','logicGrid','formFill'].map(kind=>['communicative-'+kind,'ca-'+kind])),
 };
 
 test('every editor element maps to an import kind that exists', () => {
@@ -37,7 +37,7 @@ test('every editor element maps to an import kind that exists', () => {
 });
 
 test('AI import and Create with AI convert every communicative kind into editable native cards', () => {
-  const kinds=['board','bingo','dominoes','memory','strips','cue','survey','findSomeone','ranking','opinion','spot','taboo','speaking','guessChart'];
+  const kinds=['board','bingo','dominoes','memory','strips','cue','survey','findSomeone','ranking','opinion','spot','taboo','speaking','guessChart','languageMaze','logicGrid','formFill'];
   for(const kind of kinds){
     const element=newImportElement('ca-'+kind,'');
     element.data.instruction='';
@@ -46,6 +46,8 @@ test('AI import and Create with AI convert every communicative kind into editabl
       ...('match'in card?{match:`Pair ${n+1}`}:{}),
       ...('options'in card?{options:['Yes','No']}:{}),
     }));
+    if(kind==='languageMaze'){element.data.mazeCols=2;element.data.mazePath=[0,1,3];}
+    if(kind==='logicGrid'){element.data.logicRows=['Mia','Leo'];element.data.logicColumns=['Cinema','Beach'];element.data.logicSolution=[0,1];}
     if(kind==='spot'){
       element.data.cards.forEach((card,n)=>{card.picture=`https://example.com/picture-${n}.png`;card.alt=`Picture ${n+1}`;});
       element.data.differences=[{x:30,y:40,radius:5,label:'Changed object'}];

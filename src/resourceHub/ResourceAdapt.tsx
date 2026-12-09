@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { getFunctions, httpsCallable } from 'firebase/functions';
-import { app } from '../lib/firebase';
+import { app, db } from '../lib/firebase';
+import { collection, getDocs } from 'firebase/firestore';
+import { Select } from '../components/Select';
 import { useAuth } from '../lib/auth';
 import { allTeacherClasses } from '../lib/coteach';
-import { updateItem, type ClassDoc } from '../lib/classes';
+import { updateItem, type ClassDoc, type Item } from '../lib/classes';
 import { createLessonFromImport } from '../lib/transfer';
 import type { HubActivity } from './catalog';
 import { adaptedResourceTasks, type AdaptedResource } from './resourceTasks';
@@ -14,7 +16,6 @@ import './resourceAdapt.css';
 const quickChanges = [
   { id: 'easier', label: 'Make it easier', detail: 'Shorter, more concrete questions' },
   { id: 'challenge', label: 'Add challenge', detail: 'Richer follow-up questions' },
-  { id: 'online', label: 'Teach it online', detail: 'Adjust the live mingle' },
   { id: 'context', label: 'Refresh the context', detail: 'New, relevant experiences' },
 ];
 
@@ -24,6 +25,8 @@ export function ResourceAdapt({ activity, onClose, preferredClassId }: { activit
   const { user } = useAuth();
   const [classes, setClasses] = useState<ClassDoc[] | null>(null);
   const [classId, setClassId] = useState('');
+  const [lessonId, setLessonId] = useState('');
+  const [lessons, setLessons] = useState<Item[] | null>([]);
   const [changes, setChanges] = useState<string[]>([]);
   const [instruction, setInstruction] = useState('');
   const [adapted, setAdapted] = useState<AdaptedResource | null>(null);
@@ -40,6 +43,17 @@ export function ResourceAdapt({ activity, onClose, preferredClassId }: { activit
       .catch(() => { if (active) { setClasses([]); setError('We couldn’t load your Classes. Check your connection and try again.'); } });
     return () => { active = false; };
   }, [user, preferredClassId]);
+
+  useEffect(() => {
+    setLessonId('');
+    if (!classId) { setLessons([]); return; }
+    let active = true;
+    setLessons(null);
+    getDocs(collection(db, 'classes', classId, 'items')).then(snapshot => {
+      if (active) setLessons(snapshot.docs.map(doc => ({ ...doc.data(), id: doc.id } as Item)).filter(item => item.type === 'lesson').sort((a, b) => a.order - b.order));
+    }).catch(() => { if (active) { setLessons([]); setError('We couldn’t load this Class’s lessons. You can still use the Class context.'); } });
+    return () => { active = false; };
+  }, [classId]);
 
   useEffect(() => {
     const key = (event: KeyboardEvent) => { if (event.key === 'Escape' && !busy) onClose(); };
@@ -60,7 +74,7 @@ export function ResourceAdapt({ activity, onClose, preferredClassId }: { activit
     const id = requestId || crypto.randomUUID();
     setRequestId(id); setBusy(true); setError('');
     try {
-      const result = (await call({ action: 'resourceAdapt', classId, resourceId: activity.id, quickChanges: changes, instruction: instruction.trim(), requestId: id })).data;
+      const result = (await call({ action: 'resourceAdapt', classId, lessonId, resourceId: activity.id, quickChanges: changes, instruction: instruction.trim(), requestId: id })).data;
       if (result.status !== 'completed' || !result.adaptation) throw new Error('The adaptation is not ready. Try again shortly.');
       adaptedResourceTasks(result.adaptation); // Validate before showing the review.
       setAdapted(result.adaptation);
@@ -98,6 +112,10 @@ export function ResourceAdapt({ activity, onClose, preferredClassId }: { activit
           <div className="rh-adapt-setup">
             <h3>1. Choose a Class</h3>
             {classes === null ? <p className="rh-muted">Loading your Classes…</p> : classes.length === 0 ? <p className="rh-empty">No active Classes found. Create a Class first, then return to adapt this activity.</p> : <div className="rh-adapt-classes" role="group" aria-label="Choose a Class">{classes.map(row => <button type="button" key={row.id} aria-pressed={classId === row.id} className={`rh-class-card ${classId === row.id ? 'selected' : ''}`} onClick={() => changeRequest(changes, instruction, row.id)} disabled={busy}><span className="rh-class-avatar">{row.name.slice(0, 1).toUpperCase()}</span><span><b>{row.name}</b><small>{row.level || 'Class'} · {row.learnerCount ?? 0} learners</small></span><span className="rh-radio" aria-hidden="true" /></button>)}</div>}
+            {selectedClass && <div className="rh-adapt-context">
+              <label className="rh-field"><span>Lesson context (optional)</span><Select value={lessonId} options={[{ v: '', label: 'Use the Class context' }, ...(lessons ?? []).map(item => ({ v: item.id, label: item.title }))]} onChange={value => { if (draftItemId) return; setLessonId(value); setAdapted(null); setRequestId(''); setError(''); }} disabled={busy || lessons === null || !!draftItemId} label="Lesson context" /></label>
+              <p className="rh-muted">{selectedClass.name} · {selectedClass.level || 'Level not set'} · {selectedClass.learnerCount ?? 0} learners{lessonId ? ` · Uses the teaching content of “${lessons?.find(item => item.id === lessonId)?.title ?? 'Selected lesson'}”` : ' · Uses your saved Class profile'}. The reviewed adaptation is saved as a new lesson.</p>
+            </div>}
             <h3>2. Choose changes</h3>
             <div className="rh-adapt-chips" role="group" aria-label="Quick changes">{quickChanges.map(choice => <button type="button" key={choice.id} aria-pressed={changes.includes(choice.id)} onClick={() => changeRequest(changes.includes(choice.id) ? changes.filter(id => id !== choice.id) : [...changes, choice.id], instruction)} disabled={busy}><b>{choice.label}</b><small>{choice.detail}</small></button>)}</div>
             <label className="rh-field">Your instructions (optional)<textarea maxLength={1000} rows={3} value={instruction} onChange={event => changeRequest(changes, event.target.value)} placeholder="For example: use travel and food experiences, but keep the ten matching questions." disabled={busy} /></label>

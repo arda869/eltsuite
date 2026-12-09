@@ -35,8 +35,16 @@ try {
     const canonical = value => Array.isArray(value) ? value.map(canonical) : value && typeof value === 'object'
       ? Object.fromEntries(Object.keys(value).sort().map(key => [key, canonical(value[key])])) : value;
     const same = (a, b) => JSON.stringify(canonical(a)) === JSON.stringify(canonical(b));
-    const withoutGeneratedIds = (value) => Array.isArray(value) ? value.map(withoutGeneratedIds) : value && typeof value === 'object'
-      ? Object.fromEntries(Object.entries(value).filter(([key]) => !['id', 'activityItemId', 'docKey'].includes(key)).map(([key, child]) => [key, withoutGeneratedIds(child)])) : value;
+    const withoutGeneratedIds = (value) => {
+      const ids = new Map();
+      const collect = item => {
+        if (Array.isArray(item)) item.forEach(collect);
+        else if (item && typeof item === 'object') Object.entries(item).forEach(([key, child]) => { if (['id', 'activityItemId', 'docKey'].includes(key) && typeof child === 'string' && child && !ids.has(child)) ids.set(child, `generated-${ids.size}`); collect(child); });
+      };
+      collect(value);
+      const normalise = item => Array.isArray(item) ? item.map(normalise) : item && typeof item === 'object' ? Object.fromEntries(Object.entries(item).filter(([key]) => !['id', 'activityItemId', 'docKey'].includes(key)).map(([key, child]) => [key, normalise(child)])) : typeof item === 'string' && ids.has(item) ? ids.get(item) : item;
+      return normalise(value);
+    };
     const withoutTrailingLine = (content) => content.filter((node, index) => index !== content.length - 1 || node.type !== 'paragraph' || node.content?.length);
     const roundTrip = (name, content, required = true) => {
       try {
@@ -123,13 +131,13 @@ try {
     'image: opens the picture picker',
   ]);
   assert.equal(result.tested.length, result.menuCount - result.unsupported.length + 3, 'each instantiable menu command and three native fixtures must round-trip');
-  assert.equal(result.labels, 54, 'native type registry changed; review the labelled matrix');
+  assert.equal(result.labels, 57, 'native type registry changed; review the labelled matrix');
   assert.deepEqual(result.unlabelled, [], 'every registered native type must serialize with its menu label');
   assert.deepEqual(result.issues, []);
-  assert.equal(catalog.length, 122, 'review changes to the Add catalogue');
-  assert.equal(result.gallery.passed.length, 119, 'every static Add starter must fit the real task schema');
+  assert.equal(catalog.length, 125, 'review changes to the Add catalogue');
+  assert.equal(result.gallery.passed.length, 122, 'every static Add starter must fit the real task schema');
   assert.deepEqual(result.gallery.issues, []);
-  assert.equal(questionCatalog.length, 57, 'review changes to the question picker');
+  assert.equal(questionCatalog.length, 60, 'review changes to the question picker');
   for (const item of questionCatalog) {
     const add = catalog.find(entry => entry.key === item.key);
     assert.ok(add, `${item.key} is not in Add`);

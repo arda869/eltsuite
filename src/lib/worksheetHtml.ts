@@ -1,3 +1,5 @@
+import { worksheetMeasurementScript } from './worksheetMeasure';
+import { collectionLevel, collectionLevelColour, openFloorSvg, usesOpenFloor } from './collectionHeader';
 import { identityCss, identityHtml, refHtml, versionLetter, versionSignHtml } from './identity';
 import { printActivity } from '../communicative/print';
 import activityPrintCss from '../communicative/print.css?raw';
@@ -76,9 +78,10 @@ function runs(rs: Run[]): string {
         const tags = (r.pic.tags ?? []).map((t) => `<span class="pic-tag" style="left:${t.x}%;top:${t.y}%">${esc(t.text)}</span>`).join('');
         // Match the existing screen/print presets: 300 screen px is 46 mm on paper.
         // A custom width still fits its paper column, including in two-column worksheets.
+        const placement = r.pic.placement;
         const customW = Number(r.pic.w);
-        const width = Number.isFinite(customW) && customW > 0 ? ` style="width:min(100%,${Math.max(9.2, Math.round(customW * 46 / 300 * 10) / 10)}mm)"` : '';
-        return `<span class="ws-picture pic-${esc(r.pic.size)}"${width}><span class="pic${tags ? ' has-tags' : ''}">${src ? `<img${useBw ? ' class="bw-version"' : ''} src="${esc(src)}" ${MEDIA[pk] ? 'width="'+MEDIA[pk].w+'" height="'+MEDIA[pk].h+'"' : ''} alt="${esc(r.pic.alt ?? '')}">` : '<span class="pic-wait"></span>'}${r.pic.label ? `<span class="pic-label">${esc(r.pic.label)}</span>` : ''}${dots}${tags}</span>${r.pic.caption?.length ? `<span class="ws-picture-caption">${runs(r.pic.caption)}</span>` : ''}</span>`;
+        const width = placement ? ` style="width:${placement.widthMm}mm;max-width:100%"` : Number.isFinite(customW) && customW > 0 ? ` style="width:min(100%,${Math.max(9.2, Math.round(customW * 46 / 300 * 10) / 10)}mm)"` : '';
+        return `<span class="ws-picture pic-${esc(r.pic.size)}"${width}${r.pic.componentId ? ` data-component-id="${esc(r.pic.componentId)}"` : ''}${placement ? ` data-placement="${esc(JSON.stringify(placement))}"` : ''}><span class="pic${tags ? ' has-tags' : ''}"${placement ? ` style="width:100%;height:${placement.heightMm}mm"` : ''}>${src ? `<img${useBw ? ' class="bw-version"' : ''} src="${esc(src)}" ${MEDIA[pk] ? 'width="'+MEDIA[pk].w+'" height="'+MEDIA[pk].h+'"' : ''} alt="${esc(r.pic.alt ?? '')}"${placement ? ` style="width:100%;height:100%;object-fit:${placement.fit}"` : ''}>` : '<span class="pic-wait"></span>'}${r.pic.label ? `<span class="pic-label">${esc(r.pic.label)}</span>` : ''}${dots}${tags}</span>${r.pic.caption?.length ? `<span class="ws-picture-caption">${runs(r.pic.caption)}</span>` : ''}</span>`;
       }
       if (r.pl) return renderToStaticMarkup(createElement(LinkMark, { k: r.pl.k, s: r.pl.s }));
       if (r.phon) return renderToStaticMarkup(createElement(PhonView, { type: r.phon.type, a: r.phon.a }));
@@ -237,6 +240,8 @@ function block(b: Block): string {
 const markBox = (n: number) => `<span class="markbox"><span class="mb-blank"></span><span class="mb-max">${n}</span></span>`;
 
 function taskUnit(t: WsTask, num: number, marks: boolean) {
+  const componentId = t.id || `task-${num}`;
+  const measuredBlock = (b: Block, i: number) => block(b).replace(/^<([a-z][a-z0-9]*)(?=[\s>])/i, `<$1 data-component-id="${esc(componentId)}-block-${i + 1}"`);
   const head = t.instructions?.trim() || t.title;
   const runsText = (t.instrRuns ?? []).map((r) => r.t ?? '').join('').trim();
   const firstIndex = t.blocks.findIndex(b=>b.kind==='subtask');
@@ -245,10 +250,10 @@ function taskUnit(t: WsTask, num: number, marks: boolean) {
   // on one line, as in a coursebook.
   if (!t.instructions?.trim() && !runsText && first?.kind === 'subtask') {
     const rest = t.blocks.slice(firstIndex+1);
-    return `<div class="unit task">${identityHtml(t.identity)}<div class="ex-head"><b class="ex-n">${num}</b><b class="subex-l">${esc(first.letter)}</b><span class="ex-text">${exIcons(t)}${esc(first.text)}</span></div><div class="ex-body">${t.blocks.slice(0,firstIndex).map(block).join('')}<div class="subex-b">${first.blocks.map(block).join('')}</div>${rest.map(block).join('')}</div>${marks && t.marks ? `<div class="ex-mark">${markBox(t.marks)}</div>` : ''}</div>`;
+    return `<div class="unit task" data-component-id="${esc(componentId)}">${identityHtml(t.identity)}<div class="ex-head"><b class="ex-n">${num}</b><b class="subex-l">${esc(first.letter)}</b><span class="ex-text">${exIcons(t)}${esc(first.text)}</span></div><div class="ex-body">${t.blocks.slice(0,firstIndex).map(block).join('')}<div class="subex-b">${first.blocks.map(measuredBlock).join('')}</div>${rest.map(block).join('')}</div>${marks && t.marks ? `<div class="ex-mark">${markBox(t.marks)}</div>` : ''}</div>`;
   }
   const vl = versionLetter(t.variant);
-  return `<div class="unit task">${identityHtml(t.identity)}<div class="ex-head"><b class="ex-n">${num}</b>${STYLE === 'exam' ? examRange(t) : ''}<span class="ex-text">${exIcons(t)}${t.instrRuns ? runs(t.instrRuns) : esc(head)}${t.variant ? (vl ? ` <span class="ws-vsign">${versionSignHtml(vl)}</span>` : ' · '+esc(t.variant)) : ''}</span></div><div class="ex-body">${t.blocks.map(block).join('')}</div>${marks && t.marks ? `<div class="ex-mark">${markBox(t.marks)}</div>` : ''}</div>`;
+  return `<div class="unit task" data-component-id="${esc(componentId)}">${identityHtml(t.identity)}<div class="ex-head"><b class="ex-n">${num}</b>${STYLE === 'exam' ? examRange(t) : ''}<span class="ex-text">${exIcons(t)}${t.instrRuns ? runs(t.instrRuns) : esc(head)}${t.variant ? (vl ? ` <span class="ws-vsign">${versionSignHtml(vl)}</span>` : ' · '+esc(t.variant)) : ''}</span></div><div class="ex-body">${t.blocks.map(measuredBlock).join('')}</div>${marks && t.marks ? `<div class="ex-mark">${markBox(t.marks)}</div>` : ''}</div>`;
 }
 
 // Exam Prep: the questions an exercise covers, as on an exam paper (“Questions 1–6”).
@@ -322,11 +327,15 @@ body { margin: 0; color: var(--ink); font: ${small ? '9pt' : '10.2pt'}/1.5 Fraun
 @media print { html.wk body { zoom: .85; } .page { break-inside: avoid; } }
 
 /* Header band */
-.band { flex: none; display: grid; grid-template-columns: 1fr 34%; height: ${small ? 24 : 30}mm; margin-top: 0; background: var(--band); }
+.band { flex: none; display: grid; grid-template-columns: 1fr 34%; height: 30mm; margin-top: 0; background: var(--band); }
 .band-left { padding: 0 0 0 var(--side); display: flex; flex-direction: column; justify-content: space-between; }
 .namebox { display: block; width: 78%; height: ${small ? 8 : 10}mm; background: #fff; padding: 1.2mm 3mm 0; font: 600 7pt Karla, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: #3d3a36; }
 .namebox.empty { background: transparent; }
 h1 { margin: 0 0 ${small ? 2.5 : 3.2}mm; font: 800 ${small ? 12.5 : 15.5}pt/1.12 Karla, sans-serif; color: #4b4843; letter-spacing: -.005em; }
+.band-title { margin-bottom: 3.2mm; } .band-title h1 { margin-bottom: 0; }
+.collection-name { display: flex; align-items: center; gap: 2mm; margin-bottom: 1.2mm; font: 800 6.5pt Karla, sans-serif; letter-spacing: .2em; text-transform: uppercase; color: color-mix(in srgb, var(--level) 78%, #262420); }
+.collection-name::before { content: ""; width: 5mm; height: .7mm; background: var(--level); flex: none; }
+.collection-level { position: absolute; right: 100%; top: 0; bottom: 0; min-width: 8.6mm; padding: 0 1.2mm; display: grid; place-items: center; border-radius: 1.6mm 0 0 1.6mm; background: var(--level); color: #262420; font: 800 11pt Karla, sans-serif; }
 .band-right { position: relative; overflow: hidden; }
 .band-cover { position: absolute; inset: 0; } .band-cover svg, .band-cover img { width: 100%; height: 100%; display: block; }
 .band-cover::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, var(--band) 0%, rgba(236,235,231,0) 28%); }
@@ -524,14 +533,13 @@ ${opts.mono && opts.lessonStyle === 'young' ? YOUNG_MONO_CSS : ''}
 // white, the accent becomes ink, and shapes are drawn with black contours so the page stays crisp
 // on a photocopier.
 const MONO_CSS = `
-:root { --accent: #1d1b18 !important; --accent-ink: #1d1b18 !important; --accent-text: #1d1b18 !important; --tint: #fff !important; --tint-line: #1d1b18 !important; --band: #fff !important; --muted: #3b3833 !important; }
-.band { background: #fff !important; border-bottom: 1.2pt solid #1d1b18; }
-.band-right, .band-cover { background: #fff !important; }
-.band-cover::before, .band-cover::after { display: none !important; }
+:root { --accent: #1d1b18 !important; --accent-ink: #1d1b18 !important; --accent-text: #1d1b18 !important; --tint: #fff !important; --tint-line: #1d1b18 !important; --band: #ecebe7 !important; --muted: #3b3833 !important; }
+.band { background: #ecebe7 !important; filter: grayscale(1); }
+.band-right, .band-cover { background: #ecebe7 !important; }
 img { filter: grayscale(1) contrast(1.18); }
 img.bw-version { filter: grayscale(1); }
 .aref, .ex-aid { color: #1d1b18 !important; }
-.band img, .band-cover img { filter: grayscale(1) contrast(1.3) brightness(1.04); }
+.band img, .band-cover img { filter: grayscale(1); }
 :is(.pa-bingo-grid span, .ca-cell, .pa-sq, .pa-counter-card, .pa-tiles .cut-card) { background: #fff !important; }
 .pa-sq { border: .9pt solid #1d1b18 !important; }
 .pa-sq.special, .pa-sq.start, .pa-sq.finish { background: #fff !important; color: #1d1b18 !important; border-width: 1.6pt !important; }
@@ -681,16 +689,19 @@ export function worksheetHtml(title: string, items: WsItem[], opts: Options) {
 
   const activityPages = tasks.flatMap(t => (t.activities ?? []).flatMap(c => printActivity(c, { mono: MONO, media: MEDIA, renderItem: item => (t.activityBlocks?.[item.id] ?? []).map(block).join('') }).map(piece => `<section data-cut="${piece.cutout ? '1' : '0'}" data-label="${esc(piece.label)}">${piece.html}</section>`)));
   for (const family of roleFamilies.values()) activityPages.push(`<section data-cut="1" data-label="Task versions"><div class="pa-versions pa-task-versions">${family.map((t,n) => `<section class="pa-version"><h3 class="pa-role">${versionSignHtml(versionLetter(t.variant) || String.fromCharCode(65+n))}Version ${esc(t.variant || String.fromCharCode(65+n))}</h3>${taskUnit({...t,variant:undefined},tasks.indexOf(t)+1,marks)}${(t.activities ?? []).flatMap(c=>printActivity(c,{media:MEDIA})).map(p=>p.html).join('')}</section>`).join('')}</div></section>`);
+  const collectionName = opts.collectionName || '';
+  const level = collectionLevel(opts.level);
+  const collectionArt = usesOpenFloor(collectionName) ? openFloorSvg(opts.level) : '';
   const kicker = [opts.className, opts.level].filter(Boolean).join(' · ');
   const band = (heading: string) => `
-    <header class="band">
+    <header class="band" style="--level:${collectionLevelColour(opts.level)}">
       <div class="band-left">
         ${opts.header ? `<div class="namebox"><span>Name</span></div>` : '<div class="namebox empty"></div>'}
-        <h1>${esc(heading)}</h1>
+        <div class="band-title">${collectionName ? `<span class="collection-name">${esc(collectionName)}</span>` : ''}<h1>${esc(heading)}</h1></div>
       </div>
       <div class="band-right">
-        <div class="band-cover">${plainColours(opts.cover ?? '', accent)}</div>
-        <div class="brand">${brandLogo ? `<img class="org-logo" src="${brandLogo}" alt="${esc(brandName)}">` : logo(opts.mono ? '#1d1b18' : accent)}<span class="kicker">${esc(kicker || 'Worksheet')}</span></div>
+        <div class="band-cover">${collectionArt || plainColours(opts.cover ?? '', accent)}</div>
+        <div class="brand">${collectionName && level ? `<span class="collection-level">${esc(level)}</span>` : ''}${brandLogo ? `<img class="org-logo" src="${brandLogo}" alt="${esc(brandName)}">` : logo(opts.mono ? '#1d1b18' : accent)}<span class="kicker">${esc(kicker || 'Worksheet')}</span></div>
       </div>
     </header>`;
   // Every page: the class and lesson, who made it, and the note that the content is theirs and ELT Suite
@@ -936,6 +947,7 @@ ${sheetCss(opts)}
     Array.prototype.slice.call(pagesEl.querySelectorAll('.page:not(.cut-page)')).forEach(function (page) {
       if (!page.querySelector('.unit')) page.remove();
     });` : ''}
+    if (!preparing) { ${worksheetMeasurementScript(opts.fitReportId)} }
     // The worksheet and the teacher's pages are numbered separately; the cut-outs are not numbered.
     var numbered = pagesEl.querySelectorAll('.page:not(.cut-page):not(.key-page)');
     for (var p = 0; p < numbered.length; p++) numbered[p].querySelector('.pn').textContent = (p + 1) + ' / ' + numbered.length;

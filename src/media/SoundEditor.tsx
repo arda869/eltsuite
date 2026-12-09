@@ -1,3 +1,4 @@
+import './session-window.css';
 import { AiMark } from '../components/AiMark';
 import { HelpMenu } from '../help/HelpMenu';
 import { RecordingTranscript } from './RecordingTranscript';

@@ -1,4 +1,5 @@
-import { NSelect } from '../components/Select';
+import { DestinationPicker } from '../components/WorkWindows';
+import { copySharedMaterial } from '../lib/copySharedMaterial';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { collection, getDocs } from 'firebase/firestore';
@@ -290,6 +291,8 @@ function CopyOut({ sh, tasks, onClose }: { sh: Share; tasks: SharedTask[]; onClo
   const navigate = useNavigate();
   const [classes, setClasses] = useState<ClassDoc[]>([]);
   const [toClass, setToClass] = useState('');
+  const [destination,setDestination] = useState<'files'|'class'|'library'>(sh.kind === 'media' ? 'files' : 'class');
+  const [stage,setStage] = useState<'class'|'lesson'>('class');
   const [lessons, setLessons] = useState<{ id: string; title: string }[]>([]);
   const [toItem, setToItem] = useState('');
   const [busy, setBusy] = useState('');
@@ -316,6 +319,10 @@ function CopyOut({ sh, tasks, onClose }: { sh: Share; tasks: SharedTask[]; onClo
     setBusy('Copying…');
     setErr('');
     try {
+      if (destination !== 'class') {
+        navigate(await copySharedMaterial(sh,tasks,{uid:user.uid,name:user.displayName || 'Teacher'},destination));
+        return;
+      }
       if (sh.kind === 'media') {
         await copyMediaToArchive(sh, user.uid);
         navigate('/my-files');
@@ -346,42 +353,17 @@ function CopyOut({ sh, tasks, onClose }: { sh: Share; tasks: SharedTask[]; onClo
     <div className="scrim" onClick={onClose}>
       <div className="dialog" role="dialog" aria-label="Make my own copy" onClick={(e) => e.stopPropagation()}>
         <h2 style={{ margin: 0 }}>Make my own copy</h2>
-        <span className="hint">{sh.kind === 'media' ? 'It goes into your resources library, ready to use in any lesson.' : 'Your copy is yours to change. The shared one stays as it is.'}</span>
-        {sh.kind !== 'media' &&
-          (classes.length === 0 ? (
-            <span className="hint">You need a class first. Make one on the Classes page.</span>
-          ) : (
-            <label className="field">
-              Into class
-              <NSelect value={toClass} onChange={(e) => setToClass(e.target.value)}>
-                {classes.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </NSelect>
-            </label>
-          ))}
-        {needLesson && toClass && (
-          <label className="field">
-            Into lesson
-            <NSelect value={toItem} onChange={(e) => setToItem(e.target.value)}>
-              {lessons.map((l) => (
-                <option key={l.id} value={l.id}>
-                  {l.title}
-                </option>
-              ))}
-            </NSelect>
-          </label>
-        )}
-        {sh.kind === 'lesson' && <span className="hint">The copy starts hidden from learners until you show it.</span>}
+        <span className="hint">Your copy is yours to change. Shared documents inside it are copied too.</span>
+        <div className="library-task-list" role="group" aria-label="Copy destination"><button type="button" className="library-task-row" aria-pressed={destination === 'files'} onClick={() => setDestination('files')}><UiIcon name="folder" size={24}/><span><strong>My Files</strong><small>{sh.kind === 'media' ? 'Save the media to your personal files.' : sh.kind === 'doc' ? 'A document you can edit and share yourself.' : 'A lesson file you can keep, edit and use in any class.'}</small></span><span aria-hidden="true">{destination === 'files' ? '✓' : ''}</span></button>{sh.kind !== 'media' && <button type="button" className="library-task-row" aria-pressed={destination === 'class'} onClick={() => setDestination('class')}><UiIcon name="groups" size={24}/><span><strong>A class</strong><small>{sh.kind === 'lesson' ? 'Copy into a class, hidden until you show it.' : 'Add to a lesson in one of your classes.'}</small></span><span aria-hidden="true">{destination === 'class' ? '✓' : ''}</span></button>}{sh.kind === 'task' && <button type="button" className="library-task-row" aria-pressed={destination === 'library'} onClick={() => setDestination('library')}><UiIcon name="books" size={24}/><span><strong>Resource library</strong><small>Save the task with its answers to reuse in other lessons.</small></span><span aria-hidden="true">{destination === 'library' ? '✓' : ''}</span></button>}</div>
+        {destination === 'class' && <DestinationPicker label={stage === 'class' ? 'Classes' : 'Lessons'} items={stage === 'class' ? classes.map(item => ({id:item.id,label:item.name,icon:'groups'})) : lessons.map(item => ({id:item.id,label:item.title,icon:'lesson'}))} selected={stage === 'class' ? toClass : toItem} onSelect={id => {if(stage === 'class'){setToClass(id);if(needLesson)setStage('lesson');}else setToItem(id);}} breadcrumbs={stage === 'class' ? 'Your classes' : classes.find(item => item.id === toClass)?.name} onBack={stage === 'lesson' ? () => setStage('class') : undefined} empty={stage === 'class' ? 'Make a class first, or choose My Files.' : 'No lessons in this class yet.'}/>}
+        <div className="destination-summary"><strong>{sh.title}</strong><br/>Copy to {destination === 'files' ? 'My Files' : destination === 'library' ? 'your resource library' : `${classes.find(item => item.id === toClass)?.name || 'a class'}${needLesson ? ' / ' + (lessons.find(item => item.id === toItem)?.title || 'a lesson') : ''}`}. The original stays unchanged.</div>
         {err && <span className="error">{err}</span>}
         <span style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', alignItems: 'center' }}>
           {busy && <span className="hint">{busy}</span>}
           <button className="btn" onClick={onClose}>
             Cancel
           </button>
-          <button className="btn primary" disabled={!!busy || (sh.kind !== 'media' && !toClass) || (needLesson && !toItem)} onClick={go}>
+          <button className="btn primary" disabled={!!busy || (destination === 'class' && (!toClass || (needLesson && !toItem)))} onClick={go}>
             Copy
           </button>
         </span>

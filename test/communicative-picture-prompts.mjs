@@ -32,7 +32,7 @@ try {
   if(kind==='speaking')await a.locator('.ca-timer').waitFor();
   else await a.waitForFunction(kind=>[...document.querySelectorAll('.ca-kind-'+kind+' img')].some(i=>i.complete&&i.naturalWidth>0),kind);
   if(kind==='bingo'){
-   await t.getByRole('button',{name:'Draw a call',exact:true}).click();await t.locator('.ca-call-now img').waitFor();assert.ok(await t.locator('.ca-calls button img').count()>0);
+   await t.getByRole('button',{name:'Draw a call',exact:true}).click();await t.locator('.ca-call-now img').waitFor();assert.ok(await t.locator('.ca-calls .ca-call-choice img').count()>0);
   }
   if(kind==='cue'){await t.getByRole('button',{name:'Give everyone the same card'}).click();const labels=await t.getByRole('listbox',{name:'Give everyone the same card'}).getByRole('option').allTextContents();assert.ok(labels.length>3);for(const label of labels)assert.ok(label.trim(),'Card choice must be named');await t.keyboard.press('Escape');}
   if(kind==='findSomeone')assert.match(await t.locator('.ca-class-summary').innerText(),/Synthetic findSomeone picture/);

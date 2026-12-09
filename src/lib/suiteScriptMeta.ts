@@ -1,3 +1,4 @@
+import { paperPlacement } from './paperPlacement';
 import type { JSONContent } from '@tiptap/react';
 
 // Presentation settings may travel with a checked file reference. Storage
@@ -5,7 +6,7 @@ import type { JSONContent } from '@tiptap/react';
 const FIELDS: Record<string, readonly string[]> = {
   media: ['title', 'scriptMode', 'plays', 'mute', 'size', 'notes'],
   inlineMedia: ['title', 'scriptMode', 'plays', 'mute', 'size', 'notes'],
-  picture: ['alt', 'credit', 'size', 'mark', 'crop', 'ar', 'filter', 'cover', 'grid', 'coverBy', 'w', 'tags'],
+  picture: ['alt', 'credit', 'size', 'mark', 'crop', 'ar', 'filter', 'cover', 'grid', 'coverBy', 'w', 'tags', 'placement'],
   pdfBlock: ['pages', 'title', 'inLesson', 'first', 'units', 'rev'],
   collab: ['title', 'scope', 'groupSet', 'modes', 'display', 'download', 'start'],
 };
@@ -22,5 +23,7 @@ export function suiteScriptValidMeta(type: string, value: unknown): Record<strin
   const allowed = new Set(FIELDS[type] ?? []);
   const extra = Object.keys(value).find(key => !allowed.has(key));
   if (extra) throw new Error(`Unknown ${type} presentation setting: ${extra}.`);
-  return value as Record<string, unknown>;
+  const result = { ...value } as Record<string, unknown>;
+  if (type === 'picture' && result.placement !== undefined) result.placement = paperPlacement(result.placement);
+  return result;
 }

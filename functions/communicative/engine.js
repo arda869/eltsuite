@@ -1,6 +1,6 @@
 // Generated from src/communicative. Run node scripts/sync-communicative-engine.mjs.
 // src/communicative/model.ts
-var ACTIVITY_KINDS = ["board", "bingo", "dominoes", "memory", "strips", "cue", "survey", "findSomeone", "ranking", "opinion", "spot", "taboo", "speaking", "guessChart"];
+var ACTIVITY_KINDS = ["board", "bingo", "dominoes", "memory", "strips", "cue", "survey", "findSomeone", "ranking", "opinion", "spot", "taboo", "speaking", "guessChart", "languageMaze", "logicGrid", "formFill"];
 var ACTIVITY_LABELS = {
   board: "Board game",
   bingo: "Bingo",
@@ -15,7 +15,10 @@ var ACTIVITY_LABELS = {
   spot: "Spot the difference",
   taboo: "Taboo cards",
   speaking: "Timer",
-  guessChart: "Guess my answers"
+  guessChart: "Guess my answers",
+  languageMaze: "Language maze",
+  logicGrid: "Logic grid",
+  formFill: "Real-world form completion"
 };
 var ACTIVITY_COLOURS = [
   { v: "class", label: "Class colour" },
@@ -32,7 +35,7 @@ function validateActivity(c) {
   if (!c.id) issue("id", "Save the activity before starting.");
   if (new Set(c.items.map((i) => i.id)).size !== c.items.length || c.items.some((i) => !i.id)) issue("items", "Give each item its own identifier.");
   c.items.forEach((i, n) => {
-    const hasRichPicture = (nodes = []) => nodes.some((n2) => ["picture", "image"].includes(n2.type ?? "") && !!n2.attrs?.src || hasRichPicture(n2.content));
+    const hasRichPicture = (nodes = []) => nodes.some((n2) => ["picture", "image"].includes(n2.type ?? "") && !!n2.attrs?.src || ["phonCard", "ipa"].includes(n2.type ?? "") && !!(n2.attrs?.sound || n2.attrs?.text) || hasRichPicture(n2.content));
     if (c.kind !== "speaking" && !i.title.trim() && !plainText(i.content) && !hasRichPicture(i.content) && !i.picture?.src) issue(`items.${n}`, `Add text or a picture to item ${n + 1}.`);
     if (i.matchPicture?.src && !i.matchPicture.alt.trim()) issue(`items.${n}.matchPicture`, `Describe the matching picture in pair ${n + 1}.`);
     if (i.picture?.src && !i.picture.alt.trim()) issue(`items.${n}.picture`, `Describe the picture in item ${n + 1}.`);
@@ -80,8 +83,34 @@ function validateActivity(c) {
     if (!c.settings.differences?.length) issue("differences", "Mark at least one difference on picture B.");
     if (c.settings.differences?.some((d) => !Number.isFinite(d.x) || !Number.isFinite(d.y) || d.x < 0 || d.x > 100 || d.y < 0 || d.y > 100 || !(d.radius > 0))) issue("differences", "Keep every difference inside the picture.");
   }
+  if (c.kind === "languageMaze") {
+    const cols = c.settings.mazeCols ?? 5, path = c.settings.mazePath ?? [];
+    if (!Number.isInteger(cols) || cols < 2 || cols > 8 || c.items.length < 4 || c.items.length > 64 || c.items.length % cols) issue("mazeCols", "Use a complete grid with 2 to 8 columns and 4 to 64 cells.");
+    if (path.length < 2 || new Set(path).size !== path.length || path.some((id) => !c.items.some((i) => i.id === id)) || path[0] !== mazeStart(c) || path.at(-1) !== mazeFinish(c) || path.some((id, n) => n > 0 && !mazeAdjacent(c, path[n - 1], id))) issue("mazePath", "Choose one continuous correct path from Start to Finish, using touching cells.");
+  }
+  if (c.kind === "logicGrid") {
+    const rows = c.settings.logicRows ?? [], cols = c.settings.logicColumns ?? [], key = c.settings.logicSolution ?? [];
+    if (rows.length < 2 || cols.length < 2 || rows.length > 8 || cols.length > 8 || [...rows, ...cols].some((x) => !x.trim()) || new Set(rows).size !== rows.length || new Set(cols).size !== cols.length) issue("logicRows", "Add 2 to 8 different row labels and 2 to 8 different column labels.");
+    if (!c.items.length) issue("items", "Add at least one clue.");
+    if (key.length && (key.length !== rows.length || key.some((n) => !Number.isInteger(n) || n < 0 || n >= cols.length))) issue("logicSolution", "Choose a correct column for every row, or leave the answer key empty.");
+  }
+  if (c.kind === "formFill") {
+    if (!c.items.length || c.items.length > 30) issue("items", "Use between 1 and 30 fields.");
+    c.items.forEach((item, n) => {
+      if (["tick", "choice"].includes(item.fieldKind ?? "") && ((item.options?.length ?? 0) < 2 || item.options?.some((x) => !x.trim()) || new Set(item.options).size !== item.options?.length)) issue(`items.${n}.options`, "Add at least two different options for each choice or tick-box field.");
+    });
+  }
   return out;
 }
+var mazeStart = (c) => c.settings.mazeStart || c.items[0]?.id || "";
+var mazeFinish = (c) => c.settings.mazeFinish || c.items.at(-1)?.id || "";
+function mazeAdjacent(c, from, to) {
+  const a = c.items.findIndex((i) => i.id === from), b = c.items.findIndex((i) => i.id === to), cols = c.settings.mazeCols ?? 5;
+  if (a < 0 || b < 0 || a === b) return false;
+  const dx = Math.abs(a % cols - b % cols), dy = Math.abs(Math.floor(a / cols) - Math.floor(b / cols));
+  return c.settings.mazeDiagonal ? Math.max(dx, dy) === 1 : dx + dy === 1;
+}
+var hasActivityKey = (c) => c.settings.hasAnswerKey ?? (c.kind === "languageMaze" || ["strips", "dominoes", "memory", "bingo", "spot", "guessChart"].includes(c.kind) || c.kind === "logicGrid" && !!c.settings.logicSolution?.length || c.kind === "formFill" && c.items.some((i) => i.accepted?.some((a) => a.trim())));
 function plainText(nodes = []) {
   return nodes.map((n) => n.text ?? plainText(n.content)).join(" ").replace(/\s+/g, " ").trim();
 }
@@ -204,8 +233,8 @@ var BOARD_RULE = {
   die: "Roll the die. Move forward the number you roll.",
   coin: "Flip the coin. Heads moves 1 square. Tails moves 2 squares."
 };
-var boardStyleOf = (style) => style === "spiral" || style === "ladders" || style === "track" || style === "circles" || style === "border" ? style : "snake";
-var FREE_BOARDS = ["track", "circles", "border"];
+var boardStyleOf = (style) => style === "spiral" || style === "ladders" || style === "track" || style === "circles" || style === "ring" || style === "border" ? style : "snake";
+var FREE_BOARDS = ["track", "circles", "ring", "border"];
 var BOARD_W = 1e3;
 var BOARD_H = 680;
 function boardSpots(count, style) {
@@ -224,6 +253,10 @@ function boardSpots(count, style) {
     for (let r = rows - 2; r >= 1; r--) push(0, r);
     return out.slice(0, count);
   }
+  if (style === "ring") return Array.from({ length: n }, (_, i) => {
+    const angle = -Math.PI / 2 + (i + 0.5) / n * Math.PI * 2;
+    return { x: 500 + 360 * Math.cos(angle), y: 340 + 230 * Math.sin(angle), w: Math.hypot(233 * Math.cos(angle), 176 * Math.sin(angle)) * 0.68, h: Math.min(88, Math.hypot(360 * Math.sin(angle), 230 * Math.cos(angle)) * Math.PI * 2 / n * 0.68), angle: Math.atan2(176 * Math.sin(angle), 233 * Math.cos(angle)) * 180 / Math.PI, round: false };
+  });
   const cx = BOARD_W / 2, cy = BOARD_H / 2;
   const R = style === "track" ? 230 : 0, straight = style === "track" ? 400 : 0;
   const pts = [];
@@ -369,6 +402,13 @@ function chartBurst(points = 11) {
   }
   return `M${out.join("L")}Z`;
 }
+function ringSector(index, count) {
+  const a = -Math.PI / 2 + index / count * Math.PI * 2, b = a + Math.PI * 2 / count;
+  const point = (rx, ry, t) => `${(500 + rx * Math.cos(t)).toFixed(2)},${(340 + ry * Math.sin(t)).toFixed(2)}`;
+  return `M${point(478, 318, a)}A478,318 0 0,1 ${point(478, 318, b)}L${point(245, 142, b)}A245,142 0 0,0 ${point(245, 142, a)}Z`;
+}
+var boardSpecialLabel = (item) => item.special === "back" ? `Go back ${item.move ?? 2}` : item.special === "miss" ? "Miss a turn" : item.special === "again" ? "Roll again" : item.special === "start" ? "Start" : item.special === "finish" ? "Finish" : "";
+var boardSpecialIcon = (item) => item.special === "back" ? "\u21B6" : item.special === "miss" ? "II" : item.special === "again" ? "\u21BB" : item.special === "start" ? "\u25B6\uFE0E" : item.special === "finish" ? "\u2691" : "";
 
 // src/lib/snake.ts
 var clean = (w) => String(w ?? "").toUpperCase().replace(/[^A-ZÀ-ÖØ-Þ]/g, "");
@@ -715,6 +755,12 @@ function splitKey(content, keepActivities = false) {
       key[id] = { kind: "brief", brief: structuredClone(a.brief ?? {}) };
       return { type: n.type, attrs: { id } };
     }
+    if (n.type === "picture" && a.generatedBrief) {
+      const assetId = id || "brief-" + Math.random().toString(36).slice(2, 12);
+      key[assetId] = { kind: "brief", brief: structuredClone(a.generatedBrief) };
+      out.attrs = { ...a, id: assetId };
+      delete out.attrs.generatedBrief;
+    }
     if (id && !a.example) {
       if (n.type === "gap") {
         key[id] = { kind: "gap", answers: (a.answers ?? []).filter((x) => x.trim()), ...a.caseSensitive ? { cs: true } : {} };
@@ -816,6 +862,12 @@ function initialActivity(c, people, random = Math.random) {
     deckMap[id] = { itemId: item.id, side };
   }
   return {
+    paths: {},
+    logicMarks: {},
+    usedClues: {},
+    completed: [],
+    responseChecks: {},
+    deckSides: Object.fromEntries(Object.entries(deckMap).map(([id, face]) => [id, face.side])),
     actorRevisions: {},
     seq: 0,
     phase: "ready",
@@ -1012,6 +1064,7 @@ function transition(c, state, a, actor, now, random = Math.random) {
       running();
       ownTurn();
       if (c.kind !== "memory" || !s.deck.includes(a.cardId) || s.won[cardPair(s, a.cardId)] || s.faceUp.includes(a.cardId) || s.faceUp.length === 2) throw new Error("Choose a face-down card.");
+      if (c.settings.memoryLayout === "two" && s.faceUp.length && s.deckMap?.[s.faceUp[0]]?.side === s.deckMap?.[a.cardId]?.side) throw new Error("Choose a card from the other group.");
       s.faceUp.push(a.cardId);
       if (s.faceUp.length === 2 && cardPair(s, s.faceUp[0]) === cardPair(s, s.faceUp[1])) {
         const who = currentPerson(s);
@@ -1086,7 +1139,7 @@ function transition(c, state, a, actor, now, random = Math.random) {
       break;
     case "agree":
       running();
-      if (c.kind !== "ranking" || !member) throw new Error("Only this group can agree its ranking.");
+      if (!["ranking", "strips"].includes(c.kind) || !member) throw new Error("Only this group can agree its ranking.");
       if (!s.agreed.includes(actor.id)) s.agreed.push(actor.id);
       s.submitted = s.people.every((p) => s.agreed.includes(p.id));
       break;
@@ -1099,7 +1152,26 @@ function transition(c, state, a, actor, now, random = Math.random) {
     case "answer": {
       running();
       const item = c.items.find((i) => i.id === a.itemId);
-      if (!item || !["findSomeone", "survey", "guessChart"].includes(c.kind)) throw new Error("Choose an available question.");
+      if (!item || !["findSomeone", "survey", "guessChart", "formFill"].includes(c.kind)) throw new Error("Choose an available question.");
+      if (c.kind === "formFill") {
+        if (!member || typeof a.value !== "string" || a.value.length > 5e3) throw new Error("Write an answer of up to 5,000 characters.");
+        if (item.fieldKind === "choice" && a.value && !item.options?.includes(a.value)) throw new Error("Choose an available option.");
+        if (item.fieldKind === "rating" && a.value && !["1", "2", "3", "4", "5"].includes(a.value)) throw new Error("Choose a rating from 1 to 5.");
+        if (item.fieldKind === "date" && a.value && (!/^\d{4}-\d{2}-\d{2}$/.test(a.value) || !Number.isFinite(Date.parse(a.value)) || new Date(a.value).toISOString().slice(0, 10) !== a.value)) throw new Error("Choose a valid date.");
+        if (item.fieldKind === "tick") {
+          let values;
+          try {
+            values = JSON.parse(a.value || "[]");
+          } catch {
+            throw new Error("Choose available tick boxes.");
+          }
+          if (!Array.isArray(values) || values.some((v) => typeof v !== "string" || !item.options?.includes(v)) || new Set(values).size !== values.length) throw new Error("Choose available tick boxes.");
+        }
+        s.answers[actor.id] = { ...s.answers[actor.id], [a.itemId]: a.value };
+        s.completed = (s.completed ?? []).filter((id) => id !== actor.id);
+        if (s.responseChecks) delete s.responseChecks[actor.id];
+        break;
+      }
       if (c.kind === "guessChart") {
         if (s.round !== 0) throw new Error("The charts have been swapped. Guess your partner\u2019s answers now.");
         s.answers[actor.id] = { ...s.answers[actor.id], [a.itemId]: String(a.value ?? "").slice(0, 80) };
@@ -1127,16 +1199,114 @@ function transition(c, state, a, actor, now, random = Math.random) {
       break;
     case "found": {
       running();
-      if (c.kind !== "spot" || !Number.isFinite(a.x) || !Number.isFinite(a.y) || a.x < 0 || a.x > 100 || a.y < 0 || a.y > 100) throw new Error("Choose a point inside your picture.");
-      const hit = c.settings.differences?.find((d) => Math.hypot(d.x - a.x, d.y - a.y) <= d.radius);
-      if (hit) {
-        const own = s.found[actor.id] ?? [];
-        const points = { ...s.foundPoints?.[actor.id] };
-        if (own.includes(hit.id)) delete points[hit.id];
-        else points[hit.id] = { x: a.x, y: a.y };
-        s.found[actor.id] = own.includes(hit.id) ? own.filter((id) => id !== hit.id) : [...own, hit.id];
-        s.foundPoints = { ...s.foundPoints, [actor.id]: points };
+      if (c.kind !== "spot" || !member || !Number.isFinite(a.x) || !Number.isFinite(a.y) || a.x < 0 || a.x > 100 || a.y < 0 || a.y > 100) throw new Error("Choose a point inside your picture.");
+      const points = { ...s.foundPoints?.[actor.id] }, own = s.found[actor.id] ?? [];
+      const existing = Object.entries(points).find(([, point]) => Math.hypot(point.x - a.x, point.y - a.y) <= 3);
+      if (existing) {
+        delete points[existing[0]];
+        s.found[actor.id] = own.filter((id) => id !== existing[0]);
+      } else {
+        const hit = c.settings.differences?.find((d) => Math.hypot(d.x - a.x, d.y - a.y) <= d.radius);
+        const id = hit?.id ?? `mark-${state.seq + 1}`;
+        if (points[id]) {
+          delete points[id];
+          s.found[actor.id] = own.filter((v) => v !== id);
+        } else {
+          points[id] = { x: a.x, y: a.y };
+          if (hit && !own.includes(id)) s.found[actor.id] = [...own, id];
+        }
       }
+      s.foundPoints = { ...s.foundPoints, [actor.id]: points };
+      break;
+    }
+    case "mazeRestart":
+      running();
+      if (c.kind !== "languageMaze" || !member) throw new Error("Open your language maze first.");
+      s.paths = { ...s.paths, [actor.id]: [] };
+      if (s.responseChecks) delete s.responseChecks[actor.id];
+      s.completed = (s.completed ?? []).filter((id) => id !== actor.id);
+      break;
+    case "mazeStep": {
+      running();
+      if (c.kind !== "languageMaze" || !member || !itemExists(a.itemId)) throw new Error("Choose a cell in your maze.");
+      const path = s.paths?.[actor.id] ?? [], key = c.settings.mazePath ?? [];
+      if (path.includes(a.itemId)) {
+        s.paths = { ...s.paths, [actor.id]: path.slice(0, path.indexOf(a.itemId) + 1) };
+        s.completed = (s.completed ?? []).filter((id) => id !== actor.id);
+        if (s.responseChecks) delete s.responseChecks[actor.id];
+        break;
+      }
+      const correct = a.itemId === key[path.length] && (!path.length ? a.itemId === mazeStart(c) : mazeAdjacent(c, path.at(-1), a.itemId));
+      s.responseChecks = { ...s.responseChecks, [actor.id]: { correct: null, fields: { [a.itemId]: correct }, message: correct ? "" : "Try another touching cell." } };
+      if (correct) {
+        s.paths = { ...s.paths, [actor.id]: [...path, a.itemId] };
+        if (a.itemId === mazeFinish(c)) {
+          s.completed = [.../* @__PURE__ */ new Set([...s.completed ?? [], actor.id])];
+          s.responseChecks[actor.id] = { correct: true, fields: {}, message: "You reached Finish." };
+        }
+      }
+      break;
+    }
+    case "logicMark": {
+      running();
+      const rows = c.settings.logicRows ?? [], cols = c.settings.logicColumns ?? [];
+      if (c.kind !== "logicGrid" || !member || !Number.isInteger(a.row) || !Number.isInteger(a.col) || a.row < 0 || a.row >= rows.length || a.col < 0 || a.col >= cols.length) throw new Error("Choose a cell in your logic grid.");
+      const key = `${a.row}:${a.col}`, marks = { ...s.logicMarks?.[actor.id] };
+      if (!marks[key]) marks[key] = "x";
+      else if (marks[key] === "x") marks[key] = "yes";
+      else delete marks[key];
+      s.logicMarks = { ...s.logicMarks, [actor.id]: marks };
+      if (s.responseChecks) delete s.responseChecks[actor.id];
+      s.completed = (s.completed ?? []).filter((id) => id !== actor.id);
+      break;
+    }
+    case "clue": {
+      running();
+      if (c.kind !== "logicGrid" || !member || !itemExists(a.itemId)) throw new Error("Choose a clue.");
+      const used = s.usedClues?.[actor.id] ?? [];
+      s.usedClues = { ...s.usedClues, [actor.id]: used.includes(a.itemId) ? used.filter((id) => id !== a.itemId) : [...used, a.itemId] };
+      break;
+    }
+    case "submitForm": {
+      running();
+      if (c.kind !== "formFill" || !member || !a.values || typeof a.values !== "object" || Object.keys(a.values).length > c.items.length) throw new Error("Complete your form first.");
+      for (const item of c.items) s = transition(c, s, { type: "answer", itemId: item.id, value: a.values[item.id] ?? (item.fieldKind === "tick" ? "[]" : "") }, actor, now, random);
+      s = transition(c, s, { type: "checkResponse" }, actor, now, random);
+      break;
+    }
+    case "checkResponse":
+    case "finishResponse": {
+      running();
+      if (!member || !["logicGrid", "formFill", "cue", "speaking"].includes(c.kind)) throw new Error("Use the controls for this activity.");
+      const fields = {};
+      if (c.kind === "logicGrid" && !c.settings.logicSolution?.length && (c.settings.logicRows ?? []).some((_, row) => (c.settings.logicColumns ?? []).filter((_2, col) => s.logicMarks?.[actor.id]?.[`${row}:${col}`] === "yes").length !== 1)) throw new Error("Mark one yes in every row before finishing.");
+      if (c.kind === "logicGrid" && c.settings.logicSolution?.length) {
+        const marks = s.logicMarks?.[actor.id] ?? {};
+        (c.settings.logicRows ?? []).forEach((_, row) => (c.settings.logicColumns ?? []).forEach((_2, col) => {
+          const cell = `${row}:${col}`;
+          fields[cell] = marks[cell] === (c.settings.logicSolution[row] === col ? "yes" : "x");
+        }));
+      }
+      if (c.kind === "formFill") {
+        const own = s.answers[actor.id] ?? {}, filled = (item) => item.fieldKind === "tick" ? (own[item.id] ?? "[]") !== "[]" : !!own[item.id]?.trim();
+        if (c.items.some((item) => item.required !== false && !filled(item))) throw new Error("Complete the required fields first.");
+        for (const item of c.items) if (item.accepted?.some((v) => v.trim())) {
+          const normalise2 = (v) => v.trim().toLocaleLowerCase().replace(/\s+/g, " ");
+          const normalTick = (v) => {
+            let selected;
+            try {
+              selected = JSON.parse(v);
+            } catch {
+              selected = v.split(";").map((x) => x.trim());
+            }
+            return Array.isArray(selected) ? selected.map((x) => normalise2(String(x))).sort().join("\0") : "";
+          };
+          fields[item.id] = item.accepted.some((value) => item.fieldKind === "tick" ? normalTick(own[item.id] ?? "[]") === normalTick(value) : normalise2(own[item.id] ?? "") === normalise2(value));
+        }
+      }
+      const keyed = Object.keys(fields).length > 0, correct = keyed ? Object.values(fields).every(Boolean) : null;
+      s.responseChecks = { ...s.responseChecks, [actor.id]: { correct, fields, message: correct === true ? "All keyed answers are correct." : correct === false ? "Check the marked answers and try again." : "Your response is saved for your teacher." } };
+      if (correct !== false) s.completed = [.../* @__PURE__ */ new Set([...s.completed ?? [], actor.id])];
       break;
     }
     case "gotIt":
@@ -1186,12 +1356,19 @@ function transition(c, state, a, actor, now, random = Math.random) {
     default:
       throw new Error("Choose an available action.");
   }
+  if (!actor.teacher) s.actorRevisions = { ...s.actorRevisions, [actor.id]: (state.actorRevisions?.[actor.id] ?? 0) + 1 };
   s.seq = state.seq + 1;
   return s;
 }
 function stateForLearner(c, s, learnerId) {
   const out = structuredClone(s);
+  out.paths = s.paths?.[learnerId] ? { [learnerId]: s.paths[learnerId] } : {};
+  out.logicMarks = s.logicMarks?.[learnerId] ? { [learnerId]: s.logicMarks[learnerId] } : {};
+  out.usedClues = s.usedClues?.[learnerId] ? { [learnerId]: s.usedClues[learnerId] } : {};
+  out.responseChecks = s.responseChecks?.[learnerId] ? { [learnerId]: s.responseChecks[learnerId] } : {};
+  out.completed = (s.completed ?? []).filter((id) => id === learnerId);
   out.actorRevisions = s.actorRevisions?.[learnerId] !== void 0 ? { [learnerId]: s.actorRevisions[learnerId] } : {};
+  if (c.settings.memoryLayout !== "two") delete out.deckSides;
   out.deckMap = Object.fromEntries(Object.entries(s.deckMap ?? {}).filter(([id, entry]) => s.faceUp.includes(id) || s.won[entry.itemId]));
   out.cards = s.cards[learnerId] ? { [learnerId]: s.cards[learnerId] } : {};
   out.marked = s.marked[learnerId] ? { [learnerId]: s.marked[learnerId] } : {};
@@ -1226,6 +1403,14 @@ function stateForLearner(c, s, learnerId) {
 }
 function configForLearner(c, s, learnerId) {
   const out = structuredClone(c);
+  out.settings.hasAnswerKey = hasActivityKey(c);
+  if (s.phase !== "revealed") {
+    delete out.settings.mazePath;
+    delete out.settings.logicSolution;
+    out.items = out.items.map(({ accepted: _key, ...item }) => {
+      return item;
+    });
+  }
   out.items = out.items.map((item) => ({ ...item, ...item.content ? { content: splitKey({ type: "doc", content: item.content }).content.content } : {} }));
   if (c.kind === "bingo") {
     const visibility = learnerCallVisibility(c);
@@ -1308,6 +1493,8 @@ export {
   boardJumps,
   boardLayout,
   boardMoverOf,
+  boardSpecialIcon,
+  boardSpecialLabel,
   boardSpots,
   boardStyleOf,
   chartBurst,
@@ -1319,13 +1506,18 @@ export {
   configFromNode,
   currentPerson,
   dominoTiles,
+  hasActivityKey,
   initialActivity,
   learnerCallVisibility,
+  mazeAdjacent,
+  mazeFinish,
+  mazeStart,
   nextRoller,
   opinionsShown,
   oppositePairs,
   parseItemList,
   plainText,
+  ringSector,
   sameActivityPictureFrame,
   shuffled,
   stateForLearner,

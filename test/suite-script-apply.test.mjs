@@ -6,7 +6,7 @@ import { writeFile, unlink } from 'node:fs/promises';
 const built = await build({ entryPoints: ['src/lib/suiteScriptApply.ts'], bundle: true, packages: 'external', platform: 'node', format: 'esm', write: false });
 const file = new URL('./.suite-script-apply-test-bundle.mjs', import.meta.url);
 await writeFile(file, built.outputFiles[0].text);
-const { projectSuiteScriptClassTask, selectedSuiteScriptTaskPatch } = await import(file.href);
+const { projectSuiteScriptClassTask, selectedSuiteScriptTaskPatch, suiteScriptSnapshotMatches } = await import(file.href);
 await unlink(file);
 
 test('whole class task stores answers and teacher notes privately while carrying print and task settings', async () => {
@@ -41,4 +41,14 @@ test('selected learner A task patch keeps routing and identity; learner B is unt
   assert.deepEqual(revisedA.identity, { id: 'keep' });
   assert.deepEqual(revisedA.allowed, ['learner-a']);
   assert.deepEqual(originalB, { title: 'B', family: 'pair', variant: 'B', content: { type: 'doc', content: [{ type: 'paragraph' }] } });
+});
+
+
+test('autosave receipt accepts only its own persisted document and ignores the server timestamp', () => {
+  const expected = { title: 'Saved', content: { type: 'doc', content: [{ type: 'paragraph', attrs: { updatedAt: 1 } }] }, updatedAt: { pending: true } };
+  const actual = { updatedAt: { seconds: 5 }, content: { content: [{ attrs: { updatedAt: 1 }, type: 'paragraph' }], type: 'doc' }, title: 'Saved' };
+  assert.equal(suiteScriptSnapshotMatches(actual, expected), true);
+  assert.equal(suiteScriptSnapshotMatches({ ...actual, title: 'Another teacher’s edit' }, expected), false);
+  assert.equal(suiteScriptSnapshotMatches({ ...actual, content: { type: 'doc', content: [{ type: 'paragraph', attrs: { updatedAt: 2 } }] } }, expected), false);
+  assert.equal(suiteScriptSnapshotMatches({ ...actual, locked: true }, expected), false);
 });

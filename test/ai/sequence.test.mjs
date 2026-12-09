@@ -59,3 +59,34 @@ test('long conversion repair respects the remaining end-to-end deadline',async()
  await assert.rejects(generateChecked({args:{input:{},instructions:''},deadline:Date.now()-1,generate:async()=>({value:1,usage:{inputTokens:1,outputTokens:1}}),decode:v=>v,check:()=>{throw Error('Invalid');},reserveRepair:async()=>{reserved=true;}}),e=>e.reason==='timeout');
  assert.equal(reserved,false);
 });
+
+test('parsed DeepSeek schema failures use the existing single repair and retain both usages',async()=>{
+ const {generateDeepSeek}=await import('../../functions/ai/deepseek-provider.js');
+ const schema={type:'object',additionalProperties:false,properties:{ok:{type:'boolean'}},required:['ok']};
+ let calls=0,reservations=0;
+ const result=await generateChecked({args:{input:{brief:'approved'},instructions:'Return the required JSON.'},decode:value=>value,check:value=>assert.equal(value.ok,true),reserveRepair:async()=>{reservations++;},
+  generate:async args=>{
+   calls++;
+   if(calls===2){assert.equal(reservations,1);assert.match(args.input.repair.issue,/boolean.*output.ok/);assert.deepEqual(args.input.repair.output,{ok:'PRIVATE_VALUE'});}
+   return generateDeepSeek({schema,key:'synthetic-only',request:{model:'deepseek-v4-pro',input:JSON.stringify(args.input),instructions:args.instructions,max_output_tokens:1000,text:{format:{name:'activities',schema}}},fetchImpl:async()=>({ok:true,json:async()=>({status:'completed',output:[{type:'message',content:[{type:'output_text',text:JSON.stringify({ok:calls===1?'PRIVATE_VALUE':true})}]}],usage:{input_tokens:10,output_tokens:20,total_tokens:30}})})});
+  }});
+ assert.equal(calls,2);assert.equal(reservations,1);assert.equal(result.value.ok,true);
+ assert.equal(result.usage.length,2);assert.ok(result.usage.every(usage=>usage.model==='deepseek-v4-pro'));
+ assert.equal(JSON.stringify(result).includes('PRIVATE_VALUE'),false);
+});
+
+test('schema repair never retries invalid JSON, unknown usage or a second invalid repair',async()=>{
+ const {OutputValidationError}=await import('../../functions/ai/errors.js');
+ const known={model:'deepseek-v4-pro',inputTokens:10,outputTokens:20};
+ const schemaError=()=>new OutputValidationError({usage:known,diagnostic:{kind:'schema',path:'output.ok',rule:'boolean'},candidate:{ok:'PRIVATE'}});
+ const common={args:{input:{},instructions:'Rules'},decode:value=>value,check:()=>{}};
+ const forged=Object.assign(Object.create(OutputValidationError.prototype),{reason:'output_validation',candidate:{ok:'PRIVATE'},usage:known,validation:{kind:'schema',path:'output.ok',rule:'boolean'}});
+ for(const failure of [forged,new OutputValidationError({usage:known,diagnostic:{kind:'json'}}),new OutputValidationError({usage:{inputTokens:-1,outputTokens:20},diagnostic:{kind:'schema',path:'output.ok',rule:'boolean'},candidate:{ok:'PRIVATE'}}),new GenerationError('timeout'),new GenerationError('refusal'),new GenerationError('output_limit')]){
+  let calls=0,reservations=0;
+  await assert.rejects(generateChecked({...common,generate:async()=>{calls++;throw failure;},reserveRepair:async()=>{reservations++;}}),error=>error===failure);
+  assert.equal(calls,1);assert.equal(reservations,0);
+ }
+ let calls=0,reservations=0;
+ await assert.rejects(generateChecked({...common,generate:async()=>{calls++;throw schemaError();},reserveRepair:async()=>{reservations++;}}),error=>error.reason==='output_validation');
+ assert.equal(calls,2);assert.equal(reservations,1);
+});

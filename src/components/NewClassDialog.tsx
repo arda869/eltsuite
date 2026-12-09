@@ -1,4 +1,6 @@
-import { LessonStylePicker } from './LessonStylePicker';
+import { ClassNameField, ClassAppearanceFields } from './ClassFields';
+import { FixedSteps } from './WorkWindows';
+import './class-windows.css';
 import { type LessonStyle } from '../lib/lessonStyle';
 import { TrainingProfileFields, profileFromClass, defaultTrainingProfile } from '../training/TrainingProfileFields';
 import { ClassProfileFields, defaultProfile } from '../ai/ClassProfileFields';
@@ -8,10 +10,11 @@ import { LevelPicker } from './LevelPicker';
 import { SuggestionInput } from './SuggestionInput';
 import { useEffect, useState, type FormEvent } from 'react';
 import { createClass, TRAINING_ADDS, type ClassKind } from '../lib/classes';
-import { THEMES, type ThemeKey } from '../lib/themes';
+import { type ThemeKey } from '../lib/themes';
 
 export function NewClassDialog({ teacherId, onClose, onCreated }: { teacherId: string; onClose: () => void; onCreated: (id: string) => void }) {
   const account = useAccount(teacherId);
+  const [step,setStep] = useState(0);
   const [trainingProfile,setTrainingProfile]=useState(defaultTrainingProfile);
   const [learningProfile,setLearningProfile]=useState(defaultProfile);
   const [name, setName] = useState('');
@@ -35,7 +38,8 @@ export function NewClassDialog({ teacherId, onClose, onCreated }: { teacherId: s
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (!name.trim()) return;
+    if (!name.trim()) {setStep(0);return;}
+    if (start && end && end < start) {setStep(1);setError('The finish date must be on or after the start date.');return;}
     if (kind === 'training' && trainingBlock(teacherId, account)) { setError(trainingBlock(teacherId, account)); return; }
     setBusy(true);
     setError('');
@@ -53,12 +57,11 @@ export function NewClassDialog({ teacherId, onClose, onCreated }: { teacherId: s
 
   return (
     <div className="scrim" onMouseDown={(e) => e.target === e.currentTarget && !busy && onClose()}>
-      <form className="dialog" style={{ maxHeight: '80dvh', overflowY: 'auto' }} role="dialog" aria-modal="true" aria-labelledby="new-class-title" onSubmit={submit}>
+      <form className="dialog new-class-dialog" role="dialog" aria-modal="true" aria-labelledby="new-class-title" noValidate onSubmit={submit}>
         <h2 id="new-class-title">New class</h2>
-        <label className="field">
-          Class name
-          <input autoFocus value={name} onChange={(e) => setName(e.target.value)} maxLength={80} placeholder="For example: B1 Evening Group" />
-        </label>
+        <FixedSteps steps={['About the class','Dates and profile','Looks']} current={step} onStep={next => {if (next === 0 || name.trim()) setStep(next);}} footer={<><button type="button" className="btn" onClick={onClose} disabled={busy}>Cancel</button><span style={{flex:1}}/>{step > 0 && <button type="button" className="btn" disabled={busy} onClick={() => setStep(step - 1)}>Back</button>}{step < 2 && <button type="button" className="btn" disabled={busy || !name.trim()} onClick={() => setStep(step + 1)}>Next</button>}<button type="submit" className="btn primary" disabled={busy || !name.trim()}>{busy ? 'Making…' : 'Make class'}</button></>}>
+        <section className="new-class-step" hidden={step !== 0} aria-label="About the class">
+        <ClassNameField value={name} onChange={setName} autoFocus/>
         {onlyTraining ? <span className="hint">As a teacher trainer, you make teacher training classes. {currentOrg()?.name} makes the language classes.</span> : <ClassKindPicker kind={kind} onChange={setKind} uid={teacherId} />}
         {kind === 'language' ? (
           <LevelPicker value={level} onChange={setLevel} />
@@ -68,38 +71,14 @@ export function NewClassDialog({ teacherId, onClose, onCreated }: { teacherId: s
             <SuggestionInput value={course} onChange={(next) => {setCourse(next);setTrainingProfile(profileFromClass(null,next));}} suggestions={['CELTA', 'CertTESOL', 'Delta Module 1', 'Delta Module 2', 'Delta Module 3', 'DipTESOL', 'TKT', 'In-service training', 'MA TESOL']} placeholder="For example: CELTA, Delta Module 2, in-service training" aria-label="Course" />
           </label>
         )}
-<details open={kind==='training'}><summary>{kind==='training'?'Training profile':'Learning profile'}</summary>{kind==='training'?<TrainingProfileFields value={trainingProfile} onChange={v=>{setTrainingProfile(v);setCourse(v.programme);}}/>:<ClassProfileFields value={learningProfile} onChange={setLearningProfile}/>}</details>
+</section><section className="new-class-step" hidden={step !== 1} aria-label="Dates and profile"><p className="hint">These details are optional. You can add or change them in class settings.</p><details open={kind==='training'}><summary>{kind==='training'?'Training profile':'Learning profile'}</summary>{kind==='training'?<TrainingProfileFields value={trainingProfile} onChange={v=>{setTrainingProfile(v);setCourse(v.programme);}}/>:<ClassProfileFields value={learningProfile} onChange={setLearningProfile}/>}</details>
         <ClassDatesFields start={start} end={end} setStart={setStart} setEnd={setEnd} />
-        <LessonStylePicker value={lessonStyle} onChange={setLessonStyle} />
-        <div className="field">
-          Theme colour
-          <div className="swatches" role="radiogroup" aria-label="Theme colour">
-            {THEMES.map((t) => (
-              <button
-                type="button"
-                key={t.key}
-                role="radio"
-                aria-checked={themeColor === t.key}
-                className="swatch"
-                onClick={() => setThemeColor(t.key)}
-              >
-                <span className="dot" style={{ background: t.accent }} />
-                {t.name}
-              </button>
-            ))}
-          </div>
-          <span className="hint">Used across this class on your screens and your learners’ screens.</span>
-        </div>
+        </section><section className="new-class-step" hidden={step !== 2} aria-label="Looks"><p className="hint">Choose how lessons look to you and your learners. You can change this later.</p>
+        <ClassAppearanceFields style={lessonStyle} onStyle={setLessonStyle} theme={themeColor} onTheme={setThemeColor}/>
+        </section>
         {!name.trim() && <p className="hint">Enter a class name to continue. Dates and additional profile details are optional.</p>}
         {error && <span className="error" role="alert">{error}</span>}
-        <div className="row-between" style={{ justifyContent: 'flex-end' }}>
-          <button type="button" className="btn" onClick={onClose} disabled={busy}>
-            Cancel
-          </button>
-          <button type="submit" className="btn primary" disabled={busy || !name.trim()}>
-            {busy ? 'Making…' : 'Make class'}
-          </button>
-        </div>
+        </FixedSteps>
       </form>
     </div>
   );

@@ -1,3 +1,5 @@
+import { BriefDialog } from './MediaBrief';
+import { briefOf } from '../lib/mediaBrief';
 import {insideCommunicativeActivity} from '../communicative/pictureContext';
 import {savePrivateActivityPicture,copyPrivateActivityPicture} from '../communicative/privatePictures';
 import { InlineAiImage } from '../design/InlineAiImage';
@@ -242,8 +244,11 @@ function EditTag({ t, edit }: { t: PicTag; edit: TagEdit }) {
 
 function PictureView({ node, updateAttributes, deleteNode, selected, editor, getPos }: NodeViewProps) {
   const { classId } = useEditorClass();
-  const a = node.attrs as { w: number; src: string; alt: string; credit?:string; designerId?:string; size: PicSize; mark: PicMark; crop: string; ar: number; filter: string; cover: CoverMode; grid: number; coverBy: string; pid: string; tags: PicTag[]; bw?: string };
+  const a = node.attrs as { w: number; src: string; alt: string; credit?:string; designerId?:string; size: PicSize; mark: PicMark; crop: string; ar: number; filter: string; cover: CoverMode; grid: number; coverBy: string; pid: string; tags: PicTag[]; bw?: string; generatedBrief?: Record<string, unknown> };
   const [open, setOpen] = useState(false);
+  const [briefOpen, setBriefOpen] = useState(false);
+  const replacementFile = useRef<HTMLInputElement>(null);
+  const [replacementError, setReplacementError] = useState('');
   const [editing, setEditing] = useState(false);
   const ref = useRef<HTMLSpanElement>(null);
   // Side by side: a picture on a line of its own can join the picture before it, and a picture
@@ -365,6 +370,16 @@ function PictureView({ node, updateAttributes, deleteNode, selected, editor, get
       </span>
       <NodeViewContent as="span" contentEditable={editor.isEditable} role="textbox" aria-label="Picture description" className={'pic-caption' + (node.content.size ? ' has-text' : '')} data-placeholder={editor.isEditable ? 'Add description…' : undefined} />
       {a.credit&&<small className="pic-credit" contentEditable={false}>{a.credit}</small>}
+      {editor.isEditable && a.generatedBrief && <span className="pic-brief-actions" contentEditable={false}><button type="button" className="btn ghost small" onClick={() => replacementFile.current?.click()}>Replace</button><button type="button" className="btn ghost small" onClick={() => setBriefOpen(true)}>Brief</button><small>Teachers only</small></span>}
+      {editor.isEditable && a.generatedBrief && <input type="file" accept="image/*" hidden ref={replacementFile} onChange={async event => { const file = event.target.files?.[0]; event.target.value = ''; if (!file) return; try { if (!file.type.startsWith('image/')) throw new Error('Choose a picture file.'); const src = await uploadPicture(classId, file, 'standard', a.alt); updateAttributes({ src }); setReplacementError(''); } catch (cause) { setReplacementError((cause as Error).message || 'The picture could not be replaced.'); } }} />}
+      {replacementError && <span role="alert" className="error">{replacementError}</span>}
+      {editor.isEditable && briefOpen && a.generatedBrief && <BriefDialog brief={briefOf(a.generatedBrief)} onBrief={value => updateAttributes({ generatedBrief: value })} onClose={() => setBriefOpen(false)} onUse={async made => {
+        if (made.kind !== 'image') throw new Error('Choose a picture.');
+        const src = await uploadPicture(classId, made.blob, 'standard', made.alt);
+        updateAttributes({ src, alt: made.alt });
+        setBriefOpen(false);
+      }} />}
+
       {editing && (
         <PictureEditor
           classId={classId}
@@ -529,6 +544,9 @@ export const Picture = Node.create({
     grid: { default: 3 },
     coverBy: { default: 'teacher' },
     pid: { default: '' }, // keeps the class's opened boxes together while teaching
+    placement: { default: null, renderHTML: () => ({}) },
+    generatedBrief: { default: null, renderHTML: () => ({}) },
+    id: { default: null, renderHTML: () => ({}) },
     w: { default: 0 }, // a width set by dragging a corner, in pixels
     tags: { default: [] }, // words placed on the picture: { id, x, y, text }
     bw: { default: '' }, // a black-and-white version, used when the worksheet prints in black and white

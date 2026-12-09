@@ -1,13 +1,14 @@
 import { useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
 import * as Y from 'yjs';
 import { yXmlFragmentToProsemirrorJSON } from 'y-prosemirror';
 import type { JSONContent } from '@tiptap/react';
 import { useAuth } from '../lib/auth';
 import { useMyDocs } from '../lib/sharedDocs';
 import { RtdbProvider } from '../collab/provider';
-import { MAX_PDF, filePdfInfo, loadPdf, openPdf, pageSizes, saveClassPdf } from './pdfData';
+import { MAX_PDF, filePdfInfo, loadPdf, openPdf, pageSizes, saveClassPdf, type PageSize } from './pdfData';
 import { FileIcon } from '../components/FileIcon';
+import { AddWindow } from '../components/AddWindow';
+import '../components/work-windows.css';
 
 // Adding a PDF to a task: one from Files, with its text boxes and highlights, or a new upload.
 // The lesson gets its own copy, so learners in the class can open it and the tasks in its boxes
@@ -31,116 +32,76 @@ async function blockOf(docKey: string, uid: string): Promise<{ notes: JSONConten
   }
 }
 
+type ChosenPdf = { id?: string; title: string; bytes: Uint8Array; pages: PageSize[]; units: Unit[]; notes: JSONContent[] };
+type PdfSource = 'mine'|'upload'|'shared'|'link';
 export function PdfPick({ classId, onPick, onClose }: { classId: string; onPick: (node: JSONContent) => void; onClose: () => void }) {
   const { user } = useAuth();
   const { mine, withMe } = useMyDocs(user?.uid);
-  const files = [...(mine ?? []), ...(withMe ?? [])].filter((d) => d.kind === 'pdf');
-  const [busy, setBusy] = useState('');
+  const [source, setSource] = useState<PdfSource>('mine'), [query, setQuery] = useState(''), [url, setUrl] = useState('');
+  const [busy, setBusy] = useState(''), [error, setError] = useState('');
   const input = useRef<HTMLInputElement>(null);
-  // A file is chosen first; then which pages: all of them, a unit, or from one page to another.
-  const [chosen, setChosen] = useState<{ id: string; title: string; docKey: string; n: number; units: Unit[] } | null>(null);
+  const [chosen, setChosen] = useState<ChosenPdf | null>(null);
   const [range, setRange] = useState<[number, number]>([1, 1]);
+  const prepare = (pdf: ChosenPdf) => { setChosen(pdf); setRange([1, pdf.pages.length]); };
   const choose = async (id: string, title: string, docKey: string) => {
-    if (!user || !classId) return setBusy('PDFs can be added inside a class.');
+    if (!user || !classId || busy) return;
+    setBusy('Opening the PDF…'); setError('');
+    try {
+      const [bytes, info, content] = await Promise.all([loadPdf('file:' + id), filePdfInfo(id), blockOf(docKey, user.uid)]);
+      const pages = info?.pages ?? await pageSizes(await openPdf(bytes));
+      prepare({id,title,bytes,pages,...content});
+    } catch { setError('We couldn’t open the PDF. Try again.'); } finally { setBusy(''); }
+  };
+  const upload = async (file: File) => {
+    if (busy) return;
+    setError('');
+    if (file.size > MAX_PDF) return setError('That PDF is over 30 MB. Save it with smaller pictures and try again.');
+    if (file.type !== 'application/pdf' && !/\.pdf$/i.test(file.name)) return setError('Choose a PDF file.');
     setBusy('Opening the PDF…');
     try {
-      const [info, b] = await Promise.all([filePdfInfo(id), blockOf(docKey, user.uid)]);
-      const n = info?.pages.length ?? 1;
-      setBusy('');
-      if (n <= 1) return void fromFile(id, title, docKey, [1, 1]);
-      setRange([1, n]);
-      setChosen({ id, title, docKey, n, units: b.units });
-    } catch {
-      setBusy('We couldn’t open the PDF. Try again.');
-    }
-  };
-  const fromFile = async (id: string, title: string, docKey: string, [a, z]: [number, number]) => {
-    if (!user || !classId) return setBusy('PDFs can be added inside a class.');
-    try {
-      setBusy('Copying the PDF into the class…');
-      const [bytes, info, b] = await Promise.all([loadPdf('file:' + id), filePdfInfo(id), blockOf(docKey, user.uid)]);
-      const all = info?.pages ?? (await pageSizes(await openPdf(bytes)));
-      const first = Math.max(0, a - 1);
-      const last = Math.min(all.length - 1, z - 1);
-      const pages = all.slice(first, last + 1);
-      // Only the notes on those pages come, on the same pages.
-      const notes = b.notes.filter((c) => (Number(c.attrs?.page) || 0) >= first && (Number(c.attrs?.page) || 0) <= last).map((c) => ({ ...c, attrs: { ...c.attrs, page: (Number(c.attrs?.page) || 0) - first } }));
-      const mediaId = await saveClassPdf(classId, bytes, all, title);
-      const part = first > 0 || last < all.length - 1 ? ` (pages ${first + 1}–${last + 1})` : '';
-      onPick({ type: 'pdfBlock', attrs: { src: 'media:' + mediaId, pages, title: title + part, from: id, inLesson: true, first }, content: notes });
-    } catch {
-      setBusy('We couldn’t add the PDF. Try again.');
-    }
-  };
-  const upload = async (f: File) => {
-    if (!classId) return setBusy('PDFs can be added inside a class.');
-    if (f.size > MAX_PDF) return setBusy('That PDF is over 30 MB. Make it smaller first, for example by saving it with smaller pictures.');
-    try {
-      setBusy('Uploading the PDF…');
-      const bytes = new Uint8Array(await f.arrayBuffer());
+      const bytes = new Uint8Array(await file.arrayBuffer());
       const pages = await pageSizes(await openPdf(bytes));
-      const title = f.name.replace(/\.pdf$/i, '');
-      const mediaId = await saveClassPdf(classId, bytes, pages, title);
-      onPick({ type: 'pdfBlock', attrs: { src: 'media:' + mediaId, pages, title, inLesson: true }, content: [] });
-    } catch {
-      setBusy('We couldn’t open that file as a PDF.');
-    }
+      prepare({title:file.name.replace(/\.pdf$/i,''),bytes,pages,units:[],notes:[]});
+      setSource('upload');
+    } catch { setError('We couldn’t open that file as a PDF.'); } finally { setBusy(''); }
   };
-  return createPortal(
-    <div className="scrim" onClick={onClose}>
-      <div className="dialog pdf-pick" role="dialog" aria-label="Add a PDF" onClick={(e) => e.stopPropagation()}>
-        <h2 style={{ margin: 0 }}>Add a PDF</h2>
-        <span className="hint">The lesson gets its own copy with the text boxes and highlights, so you can change it here without changing the file.</span>
-        <button type="button" className="pdf-pick-up" onClick={() => input.current?.click()} disabled={!!busy}>
-          <strong>Upload a PDF</strong>
-          <span className="hint">Up to 30 MB. Then add text boxes, gaps and highlights on its pages.</span>
-        </button>
-        <input ref={input} type="file" accept="application/pdf,.pdf" hidden onChange={(e) => (e.target.files?.[0] && void upload(e.target.files[0]), (e.target.value = ''))} />
-        {files.length > 0 && <span className="pdf-pick-h">From your files</span>}
-        <div className="pdf-pick-list">
-          {files.map((d) => (
-            <button key={d.id} type="button" className="pdf-pick-it" disabled={!!busy} onClick={() => void choose(d.id, d.title, d.docKey)}>
-              <FileIcon kind="pdf" size={30} label={false} />
-              <span>
-                <b>{d.title}</b>
-                <span className="hint">{d.owner === user?.uid ? 'Yours' : `From ${d.ownerName}`}</span>
-              </span>
-            </button>
-          ))}
-        </div>
-        {chosen && (
-          <div className="pdf-pick-pages">
-            <b>Which pages of {chosen.title}?</b>
-            <span className="pdf-pick-opts">
-              <button type="button" className={'pdf-pick-opt' + (range[0] === 1 && range[1] === chosen.n ? ' on' : '')} onClick={() => setRange([1, chosen.n])}>
-                All {chosen.n} pages
-              </button>
-              {chosen.units.map((u) => (
-                <button key={u.name + u.from} type="button" className={'pdf-pick-opt' + (range[0] === u.from && range[1] === u.to ? ' on' : '')} onClick={() => setRange([u.from, u.to])}>
-                  {u.name} · {u.from}–{u.to}
-                </button>
-              ))}
-            </span>
-            <span className="pdf-pick-range">
-              Pages
-              <input type="number" min={1} max={chosen.n} value={range[0]} onChange={(e) => setRange([Math.max(1, Math.min(chosen.n, Number(e.target.value) || 1)), Math.max(range[1], Number(e.target.value) || 1)])} aria-label="From page" />
-              to
-              <input type="number" min={range[0]} max={chosen.n} value={range[1]} onChange={(e) => setRange([range[0], Math.max(range[0], Math.min(chosen.n, Number(e.target.value) || range[0]))])} aria-label="To page" />
-              <button type="button" className="btn primary" disabled={!!busy} onClick={() => void fromFile(chosen.id, chosen.title, chosen.docKey, range)}>
-                Add these pages
-              </button>
-            </span>
-          </div>
-        )}
-        {busy && <span className="hint">{busy}</span>}
-        <span className="pe-actions">
-          <span style={{ flex: 1 }} />
-          <button type="button" className="btn" onClick={onClose}>
-            Cancel
-          </button>
-        </span>
-      </div>
-    </div>,
-    document.body,
-  );
+  const fromLink = async () => {
+    if (busy) return;
+    setError('');
+    let link: URL;
+    try { link = new URL(url); if (link.protocol !== 'https:') throw new Error(); } catch { return setError('Enter an https link to a PDF.'); }
+    setBusy('Opening the PDF link…');
+    try {
+      const response = await fetch(link.href);
+      if (!response.ok) throw new Error();
+      if (Number(response.headers.get('content-length')) > MAX_PDF) throw new Error('large');
+      const reader = response.body?.getReader();
+      if (!reader) throw new Error();
+      const parts: Uint8Array[] = []; let total = 0;
+      for (;;) { const chunk = await reader.read(); if (chunk.done) break; total += chunk.value.length; if (total > MAX_PDF) { await reader.cancel(); throw new Error('large'); } parts.push(chunk.value); }
+      const bytes = new Uint8Array(total); let at = 0; for (const part of parts) { bytes.set(part,at); at += part.length; }
+      const pages = await pageSizes(await openPdf(bytes));
+      prepare({title:decodeURIComponent(link.pathname.split('/').pop() || 'PDF').replace(/\.pdf$/i,''),bytes,pages,units:[],notes:[]});
+    } catch (e) { setError(e instanceof Error && e.message === 'large' ? 'That PDF is over 30 MB.' : 'That site did not provide a readable PDF. Download the file and choose Upload.'); } finally { setBusy(''); }
+  };
+  const add = async () => {
+    if (!chosen || !classId || busy) return;
+    setBusy('Copying the PDF into the class…'); setError('');
+    try {
+      const first = range[0] - 1, last = range[1] - 1;
+      const pages = chosen.pages.slice(first,last + 1);
+      const notes = chosen.notes.filter(node => (Number(node.attrs?.page) || 0) >= first && (Number(node.attrs?.page) || 0) <= last).map(node => ({...node,attrs:{...node.attrs,page:(Number(node.attrs?.page) || 0) - first}}));
+      const mediaId = await saveClassPdf(classId,chosen.bytes,chosen.pages,chosen.title);
+      const part = pages.length !== chosen.pages.length ? ` (pages ${first + 1}–${last + 1})` : '';
+      onPick({type:'pdfBlock',attrs:{src:'media:' + mediaId,pages,title:chosen.title + part,...(chosen.id ? {from:chosen.id} : {}),inLesson:true,first},content:notes});
+    } catch { setError('We couldn’t add the PDF. Try again.'); } finally { setBusy(''); }
+  };
+  const files = (source === 'shared' ? withMe : mine)?.filter(file => file.kind === 'pdf' && file.title.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
+  return <AddWindow title="Add a PDF" sources={[{k:'mine',label:'My Files',icon:'folder',about:'Choose a PDF. Your lesson gets its own copy, including text boxes and highlights.'},{k:'upload',label:'Upload',icon:'upload',about:'Drop or paste a PDF anywhere in this window. Up to 30 MB.'},{k:'shared',label:'Shared with me',icon:'people',about:'PDFs that other people have shared with you.'},{k:'link',label:'From a link',icon:'link',about:'Use a direct https link to a PDF.'}]} source={source} onSource={setSource} onClose={() => !busy && onClose()} onDropFiles={files => files[0] && void upload(files[0])} status={busy || error || (chosen ? `${chosen.title} · ${range[1] - range[0] + 1} of ${chosen.pages.length} pages selected` : 'Choose a PDF to select its pages.')} options={<div className="library-options">{chosen && <><label className="field"><span>Pages</span><input type="number" min={1} max={chosen.pages.length} value={range[0]} style={{width:64}} aria-label="From page" disabled={!!busy} onChange={e => {const start = Math.max(1,Math.min(chosen.pages.length,Number(e.target.value) || 1));setRange([start,Math.max(start,range[1])]);}}/></label><label className="field"><span>to</span><input type="number" min={range[0]} max={chosen.pages.length} value={range[1]} style={{width:64}} aria-label="To page" disabled={!!busy} onChange={e => setRange([range[0],Math.max(range[0],Math.min(chosen.pages.length,Number(e.target.value) || range[0]))])}/></label><button type="button" className="btn small-btn" disabled={!!busy} onClick={() => setRange([1,chosen.pages.length])}>All pages</button></>}<span style={{flex:1}}/><button type="button" className="btn" disabled={!!busy} onClick={onClose}>Cancel</button><button type="button" className="btn primary" disabled={!chosen || !!busy || !classId} onClick={() => void add()}>Add {chosen ? range[1] - range[0] + 1 : ''} {chosen && range[1] === range[0] ? 'page' : 'pages'}</button></div>}>
+    <input ref={input} type="file" accept="application/pdf,.pdf" hidden onChange={e => {if (e.target.files?.[0]) void upload(e.target.files[0]);e.target.value = '';}}/>
+    {(source === 'mine' || source === 'shared') && <><input className="ma-search" type="search" aria-label="Search PDFs" placeholder="Search PDFs" value={query} onChange={e => setQuery(e.target.value)}/><div className="library-task-list">{files === undefined || files === null ? <p role="status" className="hint">Opening files…</p> : files.length ? files.map(file => <button key={file.id} type="button" className="library-task-row" aria-pressed={chosen?.id === file.id} disabled={!!busy} onClick={() => void choose(file.id,file.title,file.docKey)}><FileIcon kind="pdf" size={30} label={false}/><span><strong>{file.title}</strong><small>{file.owner === user?.uid ? 'Your file' : `From ${file.ownerName}`}</small></span><span aria-hidden="true">{chosen?.id === file.id ? '✓' : '+'}</span></button>) : <p className="hint">{query ? 'No PDFs match your search.' : source === 'shared' ? 'No PDFs have been shared with you.' : 'No PDFs in My Files yet. Choose Upload to add one.'}</p>}</div></>}
+    {source === 'upload' && <button type="button" className="pic-drop" disabled={!!busy} onClick={() => input.current?.click()}><FileIcon kind="pdf" size={44} label={false}/><strong>Choose a PDF</strong><span>Drop or paste a file here · up to 30 MB</span></button>}
+    {source === 'link' && <><label className="field"><span>PDF link</span><input type="url" value={url} disabled={!!busy} placeholder="https://…/file.pdf" onChange={e => setUrl(e.target.value)}/></label><button type="button" className="btn" disabled={!url.trim() || !!busy} onClick={() => void fromLink()}>Open PDF</button></>}
+    {chosen && <section className="destination-summary"><strong>{chosen.title}</strong><p>{chosen.pages.length} {chosen.pages.length === 1 ? 'page' : 'pages'}. Choose a range in the footer.</p>{chosen.units.length > 0 && <div className="pdf-pick-opts">{chosen.units.map(unit => <button type="button" key={unit.name + unit.from} className="btn small-btn" onClick={() => setRange([Math.max(1,unit.from),Math.min(chosen.pages.length,unit.to)])}>{unit.name} · {unit.from}–{unit.to}</button>)}</div>}</section>}
+  </AddWindow>;
 }

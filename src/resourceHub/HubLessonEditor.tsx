@@ -1,3 +1,4 @@
+import { LessonTaskSurface, LessonEditorShell, LessonSettingsTabs, LessonSetting as Fold, useLessonPaperSplit, LessonPaperDivider } from '../editor/LessonEditorShell';
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { TaskEditor } from '../editor/TaskEditor';
 import { NotesEditor, NotesView } from '../editor/NotesEditor';
@@ -10,10 +11,8 @@ import { splitKey } from '../lib/questions';
 import { lessonStyleOf } from '../lib/lessonStyle';
 import { DOTS } from '../editor/nodes';
 import { UiIcon } from '../components/UiIcon';
-import { Fold } from '../components/Fold';
 import { ask } from '../lib/ask';
 import { PanelToggle, usePanels } from '../components/PanelToggles';
-import { PaneResizer, usePaneWidths } from '../components/PaneResizer';
 import { addLearnerVersion, newSection, reorderSections, type HubEditorSection, type HubResourceDraft } from './hubEditorData';
 
 // The Resource Hub editor, laid out like a lesson in Classes: the tasks down the left (hover between
@@ -82,7 +81,7 @@ export function HubLessonEditor({ draft, editable, active, setActive, patch, pat
   const [fold, setFold] = useState('who');
   // The same side panels as a lesson in Classes: arrow tabs to hide them, handles to resize them.
   const panels = usePanels('rh.editorPanels', 1100);
-  const panes = usePaneWidths();
+  const paperSplit = useLessonPaperSplit();
   const notesPane = usePresenterNotes('rhl.notesPane', 150);
   const isLesson = draft.resourceType === 'lesson';
 
@@ -152,7 +151,7 @@ export function HubLessonEditor({ draft, editable, active, setActive, patch, pat
       )}
       <div className="frame-body">
         {editable ? (
-          <TaskEditor key={frameSection.id} onSuiteScriptTask={!teacher ? onSuiteScriptTask : undefined} compact content={frameSection.content} onChange={(content) => patchSection(frameSection.id, { content })} classId="" suiteScriptAudience="resourceHub" suiteScriptEnabled suiteScriptLearnerSeat={learnerSeat} suiteScriptPreviewAudience={teacher ? 'teacher' : 'learner'} textOnly={teacher} label={frameSection.title} taskTitle={frameSection.title} taskContext={frameSection.instructions} />
+          <LessonTaskSurface key={frameSection.id} content={frameSection.content} layout={frameSection.suiteScriptTaskMeta?.layout} colScroll={frameSection.suiteScriptTaskMeta?.colScroll}><TaskEditor key={frameSection.id} onSuiteScriptTask={!teacher ? onSuiteScriptTask : undefined} compact content={frameSection.content} onChange={(content) => patchSection(frameSection.id, { content })} classId="" suiteScriptAudience="resourceHub" suiteScriptEnabled suiteScriptLearnerSeat={learnerSeat} suiteScriptPreviewAudience={teacher ? 'teacher' : 'learner'} textOnly={teacher} label={frameSection.title} taskTitle={frameSection.title} taskContext={frameSection.instructions} /></LessonTaskSurface>
         ) : (
           <LocalActivityMode.Provider value={true}><TaskRenderer content={splitKey(frameSection.content, true).content} responses={{}} disabled classId="" /></LocalActivityMode.Provider>
         )}
@@ -161,8 +160,7 @@ export function HubLessonEditor({ draft, editable, active, setActive, patch, pat
   );
 
   return (
-    <div className={'lesson-layout rhl' + panels.cls + (section && !suiteTask ? '' : ' no-right') + (suiteTask ? ' suite-task-mode' : '')} style={panes.style}>
-      <nav className="task-list" aria-label="Tasks">
+    <LessonEditorShell context="hub" panels={panels} resizeRight={!!section && !suiteTask} className={'lesson-layout rhl' + panels.cls + (section && !suiteTask ? '' : ' no-right') + (suiteTask ? ' suite-task-mode' : '')} outline={<nav className="task-list" aria-label="Tasks">
         {panels.compact && <button type="button" className="btn small-btn compact-panel-close" onClick={panels.toggleLeft}>Close task list</button>}
         <textarea
           className="lesson-title"
@@ -195,30 +193,8 @@ export function HubLessonEditor({ draft, editable, active, setActive, patch, pat
           </Fragment>
         ))}
         {editable && <Insert label="Add at the end" open={insertAt === 'end'} onOpen={(o) => setInsertAt(o ? 'end' : null)} onPick={(k) => insert(k, null)} canVersion={sections.some((x) => x.audience === 'learner')} />}
-      </nav>
-      {panels.left && <PaneResizer side="left" width={panes.widths.left} onWidth={(px) => panes.set('left', px)} onReset={() => panes.reset('left')} />}
-      <div className="center-col">
-        <div className="panel-toggles">
-          <PanelToggle side="left" open={panels.left} onClick={panels.toggleLeft} label="the task list" />
-          {section && !suiteTask && <PanelToggle side="right" open={panels.right} onClick={panels.toggleRight} label="the task settings" />}
-        </div>
-        <main className="task-frame rhl-main" data-lesson-style={lessonStyleOf(draft)}>
-          <div className={'rhl-paper' + (paper && !suiteTask ? '' : ' rhl-digital')}>
-            <section className="rhl-paper-page" aria-label="The printed page" hidden={!paper || !!suiteTask}>{preview}</section>
-            <section className="rhl-paper-edit" aria-label="Edit the task">{suiteTask ?? frame}</section>
-          </div>
-        </main>
-        {noteSection && <PresenterNotes pane={notesPane} hasNotes={!!plainText(noteSection.content).trim()}>
-          {section?.kind === 'notes' && <details className="rhl-note-details"><summary>Page title and introduction</summary><label>Title<input value={noteSection.title} disabled={!editable} onChange={event => patchSection(noteSection.id, { title: event.target.value })} /></label><label>Introduction<textarea value={noteSection.instructions} disabled={!editable} onChange={event => patchSection(noteSection.id, { instructions: event.target.value })} /></label></details>}
-          {editable ? simpleNote(noteSection.content)
-            ? <NotesEditor key={noteSection.id} className="pn-editor" doc={noteSection.content} text={plainText(noteSection.content)} onChange={content => patchSection(noteSection.id, { content })} placeholder="Click to add notes" />
-            : <TaskEditor key={noteSection.id} compact textOnly content={noteSection.content} onChange={content => patchSection(noteSection.id, { content })} classId="" label="Teacher notes" />
-            : simpleNote(noteSection.content) ? <NotesView doc={noteSection.content} text={plainText(noteSection.content)} /> : <LocalActivityMode.Provider value={true}><TaskRenderer content={noteSection.content} responses={{}} disabled classId="" /></LocalActivityMode.Provider>}
-        </PresenterNotes>}
-      </div>
-      {section && !suiteTask && panels.right && <PaneResizer side="right" width={panes.widths.right} onWidth={(px) => panes.set('right', px)} onReset={() => panes.reset('right')} />}
-      {section && (
-        <aside className="task-side folds" aria-label="Task settings">
+      </nav>} settings={<>{section && (
+        <aside className="task-side folds" aria-label="Task settings"><LessonSettingsTabs>
           {panels.compact && <button type="button" className="btn small-btn compact-panel-close" onClick={panels.toggleRight}>Close task settings</button>}
           <Fold id="who" title="Who sees this" open={fold} setOpen={setFold}>
             <span className="seg" role="radiogroup" aria-label="Who sees this">
@@ -250,14 +226,42 @@ export function HubLessonEditor({ draft, editable, active, setActive, patch, pat
               {editable ? <InstrEditor key={section.id + '-paper'} doc={section.printInstrDoc} text={section.printInstructions ?? ''} suiteScriptAudience="resourceHub" suiteScriptEnabled suiteScriptLearnerSeat={learnerSeat} suiteScriptPreviewAudience={teacher ? 'teacher' : 'learner'} onChange={(printInstrDoc, printInstructions) => patchSection(section.id, { printInstrDoc, printInstructions })} placeholder="Instruction on paper, for example: Write the answers on the lines." /> : <InstrView doc={section.printInstrDoc} text={section.printInstructions ?? ''} />}
             </Fold>
           )}
+          {section.audience === 'learner' && <Fold id="layout" title="Layout" open={fold} setOpen={setFold}>
+            <span className="seg" role="radiogroup" aria-label="Column widths">{([['single', 'One column'], ['two', 'Equal'], ['two-wide', 'Wide left'], ['media', 'Media + questions']] as const).map(([layout, label]) => <button key={layout} type="button" role="radio" aria-checked={(section.suiteScriptTaskMeta?.layout ?? 'single') === layout} className={(section.suiteScriptTaskMeta?.layout ?? 'single') === layout ? 'on' : ''} disabled={!editable} onClick={() => {
+              const nodes = section.content.content ?? [], hasBreak = nodes.some(node => node.type === 'columnBreak');
+              const content = layout === 'single' ? { ...section.content, content: nodes.filter(node => node.type !== 'columnBreak') } : hasBreak ? section.content : { ...section.content, content: [...nodes.slice(0, Math.max(1, Math.ceil(nodes.length / 2))), { type: 'columnBreak' }, ...nodes.slice(Math.max(1, Math.ceil(nodes.length / 2)))] };
+              patchSection(section.id, { content, suiteScriptTaskMeta: { ...section.suiteScriptTaskMeta, layout } });
+            }}>{label}</button>)}</span>
+            <span className="seg" role="radiogroup" aria-label="Scrolling">{([['separate', 'Scroll separately'], ['together', 'Scroll together']] as const).map(([colScroll, label]) => <button key={colScroll} type="button" role="radio" aria-checked={(section.suiteScriptTaskMeta?.colScroll ?? 'separate') === colScroll} className={(section.suiteScriptTaskMeta?.colScroll ?? 'separate') === colScroll ? 'on' : ''} disabled={!editable} onClick={() => patchSection(section.id, { suiteScriptTaskMeta: { ...section.suiteScriptTaskMeta, colScroll } })}>{label}</button>)}</span>
+          </Fold>}
           <Fold id="publish" title="Readiness" open={fold} setOpen={setFold} badge={checks ? <span className="rhl-badge" aria-label={`${checks} to fix`}>{checks}</span> : undefined}>
             {publishing}
           </Fold>
           {editable && sections.length > 1 && (
             <button type="button" className="btn link small rhl-remove" onClick={() => void remove(section)}>Remove this {section.audience === 'teacher' ? 'page' : 'task'}</button>
           )}
-        </aside>
-      )}
-    </div>
+        </LessonSettingsTabs></aside>
+      )}</>}><LessonSettingsTabs>
+<div className="center-col">
+        <div className="panel-toggles">
+          <PanelToggle side="left" open={panels.left} onClick={panels.toggleLeft} label="the task list" />
+          {section && !suiteTask && <PanelToggle side="right" open={panels.right} onClick={panels.toggleRight} label="the task settings" />}
+        </div>
+        <main className="task-frame rhl-main" data-lesson-style={lessonStyleOf(draft)}>
+          <div className={'rhl-paper' + (paper && !suiteTask ? '' : ' rhl-digital')} style={paperSplit.style}>
+            <section className="rhl-paper-page" aria-label="The printed page" hidden={!paper || !!suiteTask}>{preview}</section>
+            {paper && !suiteTask && <LessonPaperDivider split={paperSplit} />}
+            <section className="rhl-paper-edit" aria-label="Edit the task">{suiteTask ?? frame}</section>
+          </div>
+        </main>
+        {noteSection && <PresenterNotes pane={notesPane} hasNotes={!!plainText(noteSection.content).trim()}>
+          {section?.kind === 'notes' && <details className="rhl-note-details"><summary>Page title and introduction</summary><label>Title<input value={noteSection.title} disabled={!editable} onChange={event => patchSection(noteSection.id, { title: event.target.value })} /></label><label>Introduction<textarea value={noteSection.instructions} disabled={!editable} onChange={event => patchSection(noteSection.id, { instructions: event.target.value })} /></label></details>}
+          {editable ? simpleNote(noteSection.content)
+            ? <NotesEditor key={noteSection.id} className="pn-editor" doc={noteSection.content} text={plainText(noteSection.content)} onChange={content => patchSection(noteSection.id, { content })} placeholder="Click to add notes" />
+            : <TaskEditor key={noteSection.id} compact textOnly content={noteSection.content} onChange={content => patchSection(noteSection.id, { content })} classId="" label="Teacher notes" />
+            : simpleNote(noteSection.content) ? <NotesView doc={noteSection.content} text={plainText(noteSection.content)} /> : <LocalActivityMode.Provider value={true}><TaskRenderer content={noteSection.content} responses={{}} disabled classId="" /></LocalActivityMode.Provider>}
+        </PresenterNotes>}
+      </div>
+</LessonSettingsTabs></LessonEditorShell>
   );
 }

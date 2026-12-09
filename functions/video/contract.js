@@ -1,4 +1,7 @@
 import {trackedFetch} from '../costs/fetch.js';
+import {routedImageResponse} from '../ai/image-provider.js';
+import {resolveProviderKey} from '../ai/provider-secrets.js';
+import {HttpsError} from 'firebase-functions/v2/https';
 import { videoBrief } from "./planner.js";
 import { styleOf } from "./styles.js";
 export function videoRequest(data) {
@@ -83,7 +86,9 @@ export async function runway(
   body,
   method = body ? "POST" : "GET",
   fetchImpl = trackedFetch,
+  { secretProvider, runtime } = {},
 ) {
+  key = await resolveProviderKey('runway', key, { secretProvider, runtime });
   const response = await fetchImpl(`https://api.dev.runwayml.com/v1/${path}`, {
     method,
     headers: {
@@ -93,6 +98,9 @@ export async function runway(
     },
     ...(body ? { body: JSON.stringify(body) } : {}),
     signal: AbortSignal.timeout(60000),
+  }).catch(error => {
+    if (error instanceof HttpsError) throw error;
+    throw Error('The video service could not be reached. Try again shortly.');
   });
   if (!response.ok)
     throw Error(
@@ -102,23 +110,20 @@ export async function runway(
           ? "The video service needs its API connection checked."
           : "The video service could not finish that request. Your project is still here.",
     );
-  return response.status === 204 ? {} : {...await response.json(),...(response.costAttemptId?{costAttemptId:response.costAttemptId}:{})};
+  if (response.status === 204) return {};
+  const result = await response.json().catch(() => { throw Error('The video service returned an incomplete response. Try again shortly.'); });
+  return {...result,...(response.costAttemptId?{costAttemptId:response.costAttemptId}:{})};
 }
 export async function characterImage(
   key,
   prompt,
   images = [],
   fetchImpl = trackedFetch,
+  { action = 'video_character_image', ...options } = {},
 ) {
-  const response = await fetchImpl(
-    `https://api.openai.com/v1/images/${images.length ? "edits" : "generations"}`,
-    {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${key}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
+  const response = await routedImageResponse(action, {
+      ...options, apiKey: key, fetchImpl, timeoutMs: 240000, maxBytes: 20 * 1024 * 1024,
+      request: {
         model: "gpt-image-2.5-sunburst",
         prompt,
         size: "1536x1024",
@@ -128,10 +133,8 @@ export async function characterImage(
         ...(images.length
           ? { images: images.map((image_url) => ({ image_url })) }
           : {}),
-      }),
-      signal: AbortSignal.timeout(240000),
-    },
-  );
+      },
+  });
   if (!response.ok)
     throw Error(
       response.status === 429

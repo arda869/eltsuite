@@ -113,10 +113,25 @@ export function LivePanel({ classId, taskId, content, answerKey, presence, revea
   const roster = allRoster.filter((l) => (!only || only.includes(l.id)) && (!roomNow || roomNow.members.includes(l.id)));
   const [allAnswers, setAnswers] = useState<AnswerDoc[] | null>(null);
   useLayoutEffect(() => {
-    if (!panel.current || !allRoster.length || allAnswers === null || restoredPlace.current === placeKey) return;
-    // The grid needs both snapshots before its scrollable height is known.
-    restoredPlace.current = placeKey;
-    panel.current.scrollTop = PLACES.get(placeKey)?.scroll ?? 0;
+    const element = panel.current;
+    if (!element || !allRoster.length || allAnswers === null || restoredPlace.current === placeKey) return;
+    // Docking into a taller pane can temporarily remove its scroll range. Keep
+    // the requested place until the smaller window and its fonts are ready.
+    const restore = () => {
+      if (restoredPlace.current === placeKey) return;
+      const wanted = PLACES.get(placeKey)?.scroll ?? 0;
+      const available = Math.max(0, element.scrollHeight - element.clientHeight);
+      element.scrollTop = Math.min(wanted, available);
+      if (available >= wanted) restoredPlace.current = placeKey;
+    };
+    restore();
+    const resize = new ResizeObserver(restore);
+    resize.observe(element);
+    Array.from(element.children).forEach(child => resize.observe(child));
+    const changes = new MutationObserver(restore);
+    changes.observe(element, { childList: true, subtree: true });
+    void element.ownerDocument.fonts.ready.then(restore);
+    return () => { resize.disconnect(); changes.disconnect(); };
   }, [placeKey, allRoster, allAnswers]);
   const focus = place.focus, setFocus = (value: string | null) => setPlace({ focus: value });
   const avatars = useClassAvatars();
@@ -178,7 +193,7 @@ export function LivePanel({ classId, taskId, content, answerKey, presence, revea
   }, [open?.learnerId, open?.qid]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <aside ref={panel} className="task-side live-panel" aria-label="Live answers" onScroll={(e) => { const top = e.currentTarget.scrollTop; PLACES.set(placeKey, { ...(PLACES.get(placeKey) ?? place), scroll: top }); }}>
+    <aside ref={panel} className="task-side live-panel" aria-label="Live answers" onScroll={(e) => { const element = e.currentTarget, top = element.scrollTop, saved = PLACES.get(placeKey) ?? place; const available = Math.max(0, element.scrollHeight - element.clientHeight); if (saved.scroll > available && Math.abs(top - available) < 2) return; PLACES.set(placeKey, { ...saved, scroll: top }); }}>
       {onPopOut && <div className="lp-popout-control"><button type="button" className="btn small-btn lp-popout-btn" onClick={onPopOut}><WinPopOutIcon />Open in a separate window</button>{popoutBlocked && <span className="hint" role="alert">Your browser blocked the separate window. Allow pop-ups for ELT Suite, then try again. Your controls are still here.</span>}</div>}
       {detail && <LearnerDetail classId={classId} taskId={taskId} learner={detail} answer={byLearner[detail.id]} content={content} answerKey={answerKey} onClose={() => setDetail(null)} onSpotlight={onSpotlight} codes={codes} annotations={annotations} />}
       {people}

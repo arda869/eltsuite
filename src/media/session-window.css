@@ -1,0 +1,21 @@
+.rt .rt-bar { min-height: 52px; height: auto; padding: 5px 14px; gap: 12px; }
+.rt .rt-mark { gap: 8px; }
+.rt .rt-k { display: none; }
+.rt .rt-mark b { font-size: 13px; }
+.rt .rt-title { flex: 1; min-width: 80px; font-size: 14px; }
+.rt-session-time { font: 600 16px var(--sans); font-variant-numeric: tabular-nums; white-space: nowrap; color: #f9f5ed; }
+.rt-session-time small { color: #c1b9ad; font-size: 12px; font-weight: 400; }
+.rt-session-stop { display: flex; align-items: center; gap: 7px; border: 1px solid #bd5b50; background: #612e2b; color: #fff; border-radius: 8px; padding: 7px 11px; font: 600 12px var(--sans); cursor: pointer; }
+.rt .rt-bar .sx-act { min-height: 38px; }
+.rt .rt-transport { padding: 10px 16px; gap: 14px; }
+.rt .rt-lcd { font-size: 23px; }
+.rt .rt-call { gap: 10px; }
+.rt .rt-tile { min-height: 130px; }
+.rt-lane-level { display: block; height: 5px; width: 90px; max-width: 100%; border-radius: 5px; background: #ffffff20; overflow: hidden; margin: 5px 0; }
+.rt-lane-level i { display: block; height: 100%; border-radius: inherit; background: #8dc597; transition: width .1s; }
+/* Portalled recording menus need their own contrasting foreground, independent of the dark studio. */
+body:has(.sx) .ctx-item:not(:disabled):hover, body:has(.sx) .ctx-item:not(:disabled):focus-visible,
+body:has(.studio) .ctx-item:not(:disabled):hover, body:has(.studio) .ctx-item:not(:disabled):focus-visible,
+body:has(.sound-editor) .ctx-item:not(:disabled):hover, body:has(.sound-editor) .ctx-item:not(:disabled):focus-visible { background: #f5e4d3; color: #382b23; }
+body:has(.sx) .ctx-item:hover .ctx-ic, body:has(.studio) .ctx-item:hover .ctx-ic, body:has(.sound-editor) .ctx-item:hover .ctx-ic { color: #67442f; }
+@media (max-width: 760px) { .rt .rt-mark > span,.rt .rt-bar .sx-sep,.rt .rt-bar .rt-onair { display: none; } .rt .rt-bar .sx-act { min-width: 32px; } .rt .rt-bar .sx-act > span { display: none; } .rt-session-time { font-size: 13px; } }

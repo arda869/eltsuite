@@ -1,3 +1,4 @@
+import { reviewedTaskAnswers, taskInsertionOrder, sameReviewedTask } from './task-review.js';
 import { mergeKey, splitKey } from './import-question-core.js';
 import { activityMainInstruction } from './activities.js';
 import { editableTaskFields, editSchema, applyTaskTextEdits, editInstructions } from './task-edit.js';
@@ -67,8 +68,26 @@ export async function taskTools(req,{db,uid,cls,apiKey,model}) {
  if(!itemSnap.exists)fail('This lesson is no longer available.');
  const job=db.doc(`aiPrivate/${uid}/jobs/${d.requestId}`);
  const old=(await job.get()).data();
- if(['taskToolsStatus','taskToolsApply','taskToolsRetryMedia'].includes(d.action)) {
+ if(['taskToolsStatus','taskToolsApply','taskToolsUndo','taskToolsRetryMedia'].includes(d.action)) {
   if(old?.action!=='taskTools'||old.classId!==d.classId||old.itemId!==d.itemId)fail('This draft is no longer available.');
+  if(d.action==='taskToolsUndo') {
+   if(old.mode!=='edit'||!old.appliedTaskId||!old.appliedEdit)fail('This edit cannot be undone here. Open the activity’s saved versions.');
+   await db.runTransaction(async tx=>{
+    const saved=await tx.get(job);if(saved.get('undoneAt'))return;
+    const ref=item.collection('tasks').doc(old.appliedTaskId);
+    const [task,body,key,notes,activities,original]=await Promise.all([tx.get(ref),tx.get(ref.collection('private').doc('body')),tx.get(ref.collection('private').doc('key')),tx.get(ref.collection('private').doc('notes')),tx.get(ref.collection('private').doc('activities')),tx.get(job.collection('original').doc('task'))]);
+    if(!task.exists||!original.exists)fail('The original activity is no longer available.');
+    const now={title:task.get('title'),instructions:task.get('instructions')??'',instrDoc:task.get('instrDoc')??null,content:task.get('restricted')?body.get('content'):task.get('content'),key:key.data()??{},notes:notes.get('text')??'',activities:activities.get('nodes')??{},restricted:!!task.get('restricted')};
+    if(!sameReviewedTask(now,saved.get('appliedEdit')))fail('This activity has changed since the AI edit. Open its saved versions to restore the parts you want.');
+    const before=original.data(),restored=splitKey(mergeKey(before.content,before.key));
+    tx.update(ref,{title:before.title,instructions:before.instructions??'',instrDoc:before.instrDoc??null,content:before.restricted?null:restored.content});
+    if(before.restricted)tx.set(ref.collection('private').doc('body'),{content:restored.content});
+    tx.set(ref.collection('private').doc('key'),restored.key);tx.set(ref.collection('private').doc('activities'),{nodes:restored.activities});
+    tx.set(ref.collection('private').doc('notes'),{text:before.notes??'',updatedAt:Timestamp.now()});
+    tx.update(job,{undoneAt:Timestamp.now()});
+   });
+   return {undone:true,taskId:old.appliedTaskId};
+  }
   if(d.action==='taskToolsRetryMedia') {
    if(!id(d.assetId))fail('Choose a media asset.');
    const ref=job.collection('media').doc(d.assetId);const a=await ref.get();
@@ -86,6 +105,8 @@ export async function taskTools(req,{db,uid,cls,apiKey,model}) {
   const current=await sources(item);
   const currentScope=old.mode==='next'?current.filter(t=>!t.family||t.family===t.id):old.mode==='answers'&&old.scope==='lesson'?current:current.filter(t=>old.sourceIds.includes(t.id));
   if(hash(currentScope)!==old.sourceHash)fail('The lesson changed while this draft was being made. Generate a fresh draft to keep your latest edits.');
+  let reviewedAnswers=result.entries;
+  if(old.mode==='answers')try{reviewedAnswers=reviewedTaskAnswers(result.entries,d.reviewedEntries,currentScope);}catch(error){fail(error.message);}
   const target=item.collection('tasks').doc('tool_'+d.requestId);
   await db.runTransaction(async tx=>{
    const liveJob=await tx.get(job);if(liveJob.get('appliedTaskId'))return;
@@ -109,17 +130,19 @@ export async function taskTools(req,{db,uid,cls,apiKey,model}) {
     if(from.restricted)tx.set(ref.collection('private').doc('body'),{content:updated.content});
     tx.set(ref.collection('private').doc('key'),updated.key);tx.set(ref.collection('private').doc('activities'),{nodes:separated.activities});
     tx.set(ref.collection('private').doc('notes'),{text:updated.notes,updatedAt:Timestamp.now()});
-    tx.update(job,{appliedTaskId:from.id,appliedAt:Timestamp.now()});return;
+    tx.update(job,{appliedTaskId:from.id,appliedAt:Timestamp.now(),appliedEdit:{title:updated.title,instructions:updated.instructions,instrDoc:updated.instructions===from.instructions?from.instrDoc:null,content:updated.content,key:updated.key,notes:updated.notes,activities:separated.activities,restricted:!!from.restricted}});return;
    }
    if(old.mode==='answers') {
-    for(const t of currentScope){const additions=result.entries.filter(e=>e.taskId===t.id);if(additions.length)tx.set(item.collection('tasks').doc(t.id).collection('private').doc('key'),{...t.key,...Object.fromEntries(additions.map(e=>[e.questionId,e.key]))});}
+    for(const t of currentScope){const additions=reviewedAnswers.filter(e=>e.taskId===t.id);if(additions.length)tx.set(item.collection('tasks').doc(t.id).collection('private').doc('key'),{...t.key,...Object.fromEntries(additions.map(e=>[e.questionId,e.key]))});}
     tx.update(job,{appliedTaskId:old.sourceIds[0]??'lesson',appliedAt:Timestamp.now()});return;
    }
    const last=await tx.get(item.collection('tasks').orderBy('order','desc').limit(1));
+   let insertionOrder=(last.docs[0]?.get('order')??-1)+1;
+   if(old.mode==='next')try{insertionOrder=taskInsertionOrder(sequence.docs.map(task=>({id:task.id,order:task.get('order')})),d.afterTaskId);}catch(error){fail(error.message);}
    const from=currentScope[0];let main=null;
    if(old.mode==='differentiate'){const mainRef=item.collection('tasks').doc(from.family??from.id);main=await tx.get(mainRef);}
    const native=result.native,activity=result.activity;
-   tx.create(target,{kind:'task',title:old.mode==='differentiate'?main.get('title'):activity.title,instructions:activityMainInstruction(activity),content:old.mode==='differentiate'?null:native.content,restricted:old.mode==='differentiate',...(old.mode==='differentiate'?{family:main.id,variant:old.variantLabel,allowed:[]}:{}),order:old.mode==='differentiate'?main.get('order'):(last.docs[0]?.get('order')??-1)+1,hidden:false,locked:false,layout:activity.layout==='columns'?'two':'single',createdAt:Timestamp.now()});
+   tx.create(target,{kind:'task',title:old.mode==='differentiate'?main.get('title'):activity.title,instructions:activityMainInstruction(activity),content:old.mode==='differentiate'?null:native.content,restricted:old.mode==='differentiate',...(old.mode==='differentiate'?{family:main.id,variant:old.variantLabel,allowed:[]}:{}),order:old.mode==='differentiate'?main.get('order'):insertionOrder,hidden:false,locked:false,layout:activity.layout==='columns'?'two':'single',createdAt:Timestamp.now()});
    if(old.mode==='differentiate') {tx.create(target.collection('private').doc('body'),{content:native.content});tx.update(main.ref,{family:main.id,variant:main.get('variant')??'Standard',variants:[...(main.get('variants')??[]),target.id]});}
    tx.create(target.collection('private').doc('key'),native.key);tx.create(target.collection('private').doc('activities'),{nodes:native.activities??{}});tx.create(target.collection('private').doc('notes'),{text:native.notes,updatedAt:Timestamp.now()});
    tx.update(item,{taskCount:(itemNow.get('taskCount')??current.length)+1});

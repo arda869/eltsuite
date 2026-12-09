@@ -1,17 +1,16 @@
 import { usageContext, chargeFeature } from '../ai/feature-usage.js';
 import {HttpsError } from 'firebase-functions/v2/https';
 import {onCall} from '../costs/callable.js';
-import { defineSecret, defineString } from 'firebase-functions/params';
+import { defineString } from 'firebase-functions/params';
 import { getFirestore, Timestamp } from 'firebase-admin/firestore';
 import { generate } from '../ai/provider.js';
 import { checkModel, reserveBudget, settleBudget } from '../ai/budget.js';
 import { canUseHelp, helpInstructions, library, routingIndex, questionInput, selectedArticles, selectionSchema } from './core.js';
 import { exactArticles } from './search.js';
-const key = defineSecret('OPENAI_API_KEY');
 const model = defineString('ELT_AI_MODEL', { default: '' });
 
 // Help uses the shared per-user policy, with separate service cost accounting. It never reads class data.
-export const helpAssistant = onCall({ region: 'us-central1', secrets: [key], maxInstances: 2, concurrency: 4, timeoutSeconds: 210 }, async req => {
+export const helpAssistant = onCall({ region: 'us-central1', secrets: [], maxInstances: 2, concurrency: 4, timeoutSeconds: 210 }, async req => {
   if (!req.auth || req.auth.token.proxyBy) throw new HttpsError('unauthenticated', 'Sign in with your own teacher account.');
   const db = getFirestore(), uid = req.auth.uid, d = req.data ?? {};
   const [p, a] = await Promise.all([db.doc(`users/${uid}`).get(), db.doc(`accounts/${uid}`).get()]);
@@ -47,7 +46,7 @@ export const helpAssistant = onCall({ region: 'us-central1', secrets: [key], max
   }
   try {
     checkModel(model.value());
-    const result = await generate({ apiKey: key.value(), model: model.value(), schema: selectionSchema, name: 'help_selection', input: { ...input, approvedArticles: routingIndex }, instructions: helpInstructions });
+    const result = await generate({ apiKey: undefined, model: model.value(), schema: selectionSchema, name: 'help_selection', input: { ...input, approvedArticles: routingIndex }, instructions: helpInstructions });
     const articles = selectedArticles(result.value.articleIds);
     await db.runTransaction(async tx => {
       const b = await tx.get(budget);

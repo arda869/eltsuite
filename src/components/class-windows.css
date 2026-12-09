@@ -1,0 +1,19 @@
+.cs-dialog.cs-dialog { width: min(920px,calc(100vw - 32px)); height: min(720px,86dvh); max-height: 86dvh; overflow: hidden; padding: 0; gap: 0; display: flex; flex-direction: column; }
+.cs-dialog > h2 { padding: 22px 24px 16px; margin: 0; font-size: 21px; }
+.cs-layout { display: grid; grid-template-columns: 176px minmax(0,1fr); flex: 1; min-height: 0; border-top: 1px solid var(--hair); }
+.cs-navigation { display: flex; flex-direction: column; padding: 14px 10px; gap: 4px; background: var(--surface); border-right: 1px solid var(--hair); }
+.cs-navigation button { display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 8px 12px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); font: 500 14px var(--sans); text-align: left; cursor: pointer; }
+.cs-navigation button[aria-selected="true"] { background: var(--paper); color: var(--accent-text); box-shadow: 0 0 0 1px var(--hair); font-weight: 600; }
+.cs-panels { overflow: auto; min-height: 0; padding: 20px 24px; overscroll-behavior: contain; }
+.cs-panel { display: flex; flex-direction: column; gap: 16px; }
+.cs-panel[hidden] { display: none !important; }
+.cs-panel > .cs-sec:first-child { margin-top: 0; border: 0; padding: 0; font: 600 16px var(--sans); }
+.cs-dialog .cs-foot { margin: 0; padding: 14px 24px; flex: none; background: var(--paper); border-top: 1px solid var(--hair); }
+.cs-dialog .cs-row { gap: 18px; padding: 10px 0; }
+.new-class-dialog.new-class-dialog { width: min(660px,calc(100vw - 32px)); height: min(700px,86dvh); max-height: 86dvh; overflow: hidden; display: flex; flex-direction: column; }
+.new-class-dialog > h2 { margin: 0 0 12px; }
+.new-class-step { display: flex; flex-direction: column; gap: 16px; }
+.new-class-step > p { margin: 0; }
+.new-class-dialog .fixed-steps-footer .hint { margin-right: auto; }
+.new-class-dialog .ck-adds { font-size: 12px; }
+@media (max-width: 600px) { .cs-layout { grid-template-columns: minmax(0,1fr); grid-template-rows: auto minmax(0,1fr); } .cs-navigation { flex-direction: row; overflow: auto; border-right: 0; border-bottom: 1px solid var(--hair); padding: 8px; } .cs-navigation button { flex: none; min-height: 36px; font-size: 12px; } .cs-panels { padding: 16px; } .cs-dialog .cs-foot { padding: 12px 16px; } .cs-dialog > h2 { padding: 16px; } }

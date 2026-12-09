@@ -1,3 +1,4 @@
+import '../media/session-window.css';
 import { copyText } from '../lib/copyText';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
@@ -305,9 +306,11 @@ export function StudioSession() {
   return (
     <div className={'rt' + (chatOpen && s.chatId ? ' with-chat' : '')}>
       <header className="sx-bar rt-bar">
-        <span className="rt-mark"><AppLogo k="recordings" size={30} /><span><span className="rt-k">ELT Suite</span><b>Record together</b></span></span>
+        <span className="rt-mark"><AppLogo k="recordings" size={24} /><span><span className="rt-k">ELT Suite</span><b>Record together</b></span></span>
         <span className="sx-sep" aria-hidden="true" />
         <span className="rt-title">{s.title || 'Recording session'}</span>
+        <span className="rt-session-time" aria-label="Recording time used and limit">{mmss(elapsed)} <small>/ {mmss(limitMs)}</small></span>
+        {host && recording && <button type="button" className="rt-session-stop" onClick={() => void stopRound()}><span aria-hidden="true">■</span> Stop</button>}
         {recording && !count && <span className="rt-onair" role="status"><i aria-hidden="true" /> Recording</span>}
         <span className="sx-acts">
           <button type="button" className={'sx-act' + (cam ? ' on' : '')} aria-pressed={!!cam} onClick={() => void toggleCam()}><UiIcon name="video" size={18} /><span>{cam ? 'Camera on' : 'Camera off'}</span></button>
@@ -380,8 +383,8 @@ export function StudioSession() {
               return (
                 <div key={u} className={'rt-lane c' + (i % 4)}>
                   <span className="rt-hcell">
-                    <b>{s.names[u] ?? 'Colleague'}</b>
-                    <span className={'rt-state' + (take ? ' in' : recording && peaks.length ? ' live' : '')}>{take ? 'Track in · full quality' : recording && peaks.length ? (u === me.uid ? 'Recording on this device' : 'Recording on their device') : recording ? 'Waiting…' : s.state === 'stopped' && round ? 'Sending…' : 'Own device · full quality'}</span>
+                    <b>{s.names[u] ?? 'Colleague'}</b><span className="rt-lane-level" role="meter" aria-label={`${s.names[u] ?? 'Colleague'} microphone level`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(Math.min(100,(levels[u] ?? 0) * 160))}><i style={{width:`${Math.min(100,(levels[u] ?? 0) * 160)}%`}}/></span>
+                    <span className={'rt-state' + (take ? ' in' : recording && peaks.length ? ' live' : '')}>{take ? 'Track in · full quality' : recording && peaks.length ? (u === me.uid ? 'Recording on this device' : 'Recording on their device') : recording ? 'Joining recording…' : s.state === 'stopped' && round ? 'Sending…' : 'Own device · full quality'}</span>
                   </span>
                   <span className="rt-lane-area">
                     {peaks.length > 0 && (
