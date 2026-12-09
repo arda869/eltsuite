@@ -44,7 +44,7 @@
 .hq-nav-i .hq-nav-ic .ui-icon { color: inherit; }
 .hq-nav-n { padding: 0 8px; min-width: 24px; height: 20px; display: grid; place-items: center; border-radius: 10px; background: var(--surface); font-size: 12px; }
 .hq-nav-i.on .hq-nav-n { background: var(--paper); }
-.hq-nav-b { color: var(--hq-on-accent, #fff); }
+.hq-nav-b { background: var(--hq-chip, var(--accent-text)); color: var(--hq-chip-ink, #fff); }
 
 /* ------------------------------------------------------------------ the top of every page: a calm hero */
 .hq-page { gap: 24px; padding-top: 0; }
@@ -64,8 +64,10 @@
 .hq-table th { background: color-mix(in srgb, var(--accent) 4%, var(--paper)); }
 .hq-table th:first-child { border-top-left-radius: 19px; }
 .hq-table th:last-child { border-top-right-radius: 19px; }
-.hq-pill.on { background: var(--accent); border-color: var(--accent); color: var(--hq-on-accent, #fff); }
-.hq-pill.on .hq-pill-n { color: color-mix(in srgb, var(--hq-on-accent, #fff) 78%, transparent); }
+/* Text on a chosen pill or a count: on the darker app accent, or on an organisation's colour with the text
+   colour that reads on it (AdminPage sets --hq-chip and --hq-chip-ink). */
+.hq-pill.on { background: var(--hq-chip, var(--accent-text)); border-color: var(--hq-chip, var(--accent-text)); color: var(--hq-chip-ink, #fff); }
+.hq-pill.on .hq-pill-n { color: color-mix(in srgb, var(--hq-chip-ink, #fff) 82%, transparent); }
 .hq-search { height: 36px; border-radius: 12px; }
 .hq-empty { border-radius: var(--cc-radius); background: color-mix(in srgb, var(--accent) 3%, var(--paper)); }
 

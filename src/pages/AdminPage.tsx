@@ -304,7 +304,7 @@ function OrgArea({ org, orgs, owner, tab, params, go, mainRef }: { org: Org; org
   // Invitation codes are part of Invitations now; old links still open them.
   const known = tab === 'codes' ? 'invites' : groups.some(([, l]) => l.some((i) => i.k === tab)) ? tab : 'overview';
   const color = org.brand?.color && /^#[0-9a-f]{6}$/i.test(org.brand.color) ? org.brand.color : '';
-  const style = color ? ({ '--accent': color, '--accent-text': `color-mix(in srgb, ${color} 66%, #000)`, '--hq-on-accent': readableTextOn(color) } as React.CSSProperties) : undefined;
+  const style = color ? ({ '--accent': color, '--accent-text': `color-mix(in srgb, ${color} 66%, #000)`, '--hq-on-accent': readableTextOn(color), '--hq-chip': color, '--hq-chip-ink': readableTextOn(color) } as React.CSSProperties) : undefined;
   return (
     <Frame>
       <div className="hq" style={style}>
