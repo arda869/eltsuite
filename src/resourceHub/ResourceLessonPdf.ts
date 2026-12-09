@@ -1,4 +1,5 @@
 import type { HubActivity, HubCollection } from './catalog';
+import { coverMarkup } from '../components/Covers';
 import { lessonStyleOf } from '../lib/lessonStyle';
 import { publishedTasks } from './resourceTasks';
 import { flattenWithSections, type Paper } from '../lib/worksheet';
@@ -27,10 +28,11 @@ export async function makeResourceLessonPdf({ activity, collection, learnerIds, 
     sheetSounds('', rows, accent),
   ]);
   const size = (paper === 'a4' ? 'A4' : 'Letter') as Paper;
+  const defaultCover = await coverMarkup('preset:waves', '');
   const base = {
     lessonStyle: style, header: true, mono: colour === 'mono', key: false, notes: false, qr: false,
     paper: size, columns: 1 as const, size: 'standard' as const, clear: false, exam: false, marks: false,
-    accent, className: 'Resource Hub', level: activity.level, origin: location.origin, media, sounds,
+    accent, collectionName: collection?.title, cover: collection?.headerImage ? `<img src="${collection.headerImage.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)}" alt="">` : defaultCover, className: 'Resource Hub', level: activity.level, origin: location.origin, media, sounds,
   };
   const learner = learnerOnly && rows.length ? await worksheetPdf(worksheetHtml(activity.title, rows, base), size) : null;
   if (learner && copies === 1 && !teacherIds.length) return learner;

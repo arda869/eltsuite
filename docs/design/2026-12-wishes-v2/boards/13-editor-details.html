@@ -1,0 +1,514 @@
+<!doctype html>
+<html lang="en-GB"><head><meta charset="utf-8"><title>13 Editor details</title>
+<link rel="stylesheet" href="../assets/base.css">
+<script src="../assets/icons.js"></script>
+<style>
+/* Spacing only from the scale: 2, 4, 8, 12, 16, 24, 32, 48, 64. Controls 36, small 30. */
+.duo { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; align-items: start; }
+.duo figure, .solo { margin: 0; }
+.shot { width: 100%; display: block; border-radius: 12px; box-shadow: 0 0 0 1px #e2e0dc; background: #fff; }
+figcaption, .fc { font: 700 12px var(--sans); color: var(--muted); margin-top: 8px; letter-spacing: .02em; }
+figcaption b, .fc b { color: var(--ink); }
+.pinlist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; font-size: 14px; line-height: 1.5; color: #4b4741; }
+.pinlist li { display: grid; grid-template-columns: 24px 1fr; gap: 12px; }
+.pinlist li > span { width: 24px; height: 24px; border-radius: 50%; background: #2f5aa8; color: #fff; font: 800 12px/24px var(--sans); text-align: center; }
+.pinlist b { color: var(--ink); }
+.pin { position: absolute; width: 24px; height: 24px; border-radius: 50%; background: #2f5aa8; color: #fff; font: 800 12px/24px var(--sans); text-align: center; z-index: 3; }
+code { font: 12.5px var(--mono); background: #f1f0ed; padding: 0 4px; border-radius: 4px; }
+
+/* A task header as the lesson editor draws it (.frame-head): title in Fraunces, instruction in Karla, accent text */
+.th { background: linear-gradient(180deg, #fdf8f4, #fff 70%); border: 1px solid #ebe7e1; border-radius: 16px; padding: 24px 24px 16px; position: relative; }
+.th .aid { display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 12px; border: 1px dashed #d9d3cb; border-radius: 99px; font: 600 13px var(--sans); color: #55514b; }
+.th h3 { margin: 16px 0 8px; font: 600 22px/1.25 var(--serif); }
+.ins { position: relative; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px; min-height: 36px; border-radius: 8px; }
+.ins .tx { font: 600 17px/1.4 var(--sans); color: var(--accent-text); }
+.ins .tx.ph { color: #c9a58f; font-weight: 500; }
+.ins.hov { background: #fbf3ed; box-shadow: 0 0 0 8px #fbf3ed; }
+.qb { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 8px; color: #8a857e; position: relative; }
+.qb svg { width: 17px; height: 17px; }
+.qb.on { color: var(--accent-text); background: color-mix(in srgb, var(--accent) 14%, white); }
+.tipx { position: absolute; right: 0; top: 36px; background: var(--ink); color: #fff; font: 600 12px var(--sans); padding: 4px 8px; border-radius: 8px; white-space: nowrap; z-index: 4; }
+.tipx::before { content: ''; position: absolute; right: 10px; top: -4px; border: 4px solid transparent; border-top: 0; border-bottom-color: var(--ink); }
+/* Two instructions, stacked, same design. A 64 px label column on the left. */
+.pair { display: grid; grid-template-columns: 64px 1fr auto; gap: 4px 8px; align-items: center; }
+.pair .k { display: flex; align-items: center; gap: 4px; font: 800 10.5px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: #8a857e; }
+.pair .k svg { width: 14px; height: 14px; }
+.pair .tx { font: 600 17px/1.4 var(--sans); color: var(--accent-text); padding: 4px 0; }
+.pair .tx.sug { color: #a57a62; background: linear-gradient(90deg, #f7ebe2, #fbf5f0); border-radius: 8px; padding: 4px 8px; margin-left: -8px; }
+.pair .acts { display: flex; gap: 4px; align-items: center; }
+.pair .line { grid-column: 1 / -1; height: 1px; background: #f0ebe5; }
+.aib { display: inline-flex; align-items: center; gap: 4px; height: 30px; padding: 0 12px; border-radius: 8px; font: 700 13px var(--sans); color: #6f5aa8; background: #f1eefa; white-space: nowrap; }
+.aib svg { width: 15px; height: 15px; }
+.mini { font: 600 12px var(--sans); color: var(--muted); }
+.tb { display: flex; gap: 16px; align-items: center; height: 48px; border-top: 1px solid #eee9e3; margin: 16px -24px 0; padding: 0 24px; color: #4b4741; font: 700 14px var(--sans); }
+.tb i { font-style: normal; }
+.places { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+.place { background: #fff; border-radius: 16px; box-shadow: 0 0 0 1px #e6e4e0; padding: 16px; }
+.place h5 { margin: 0 0 12px; font: 800 11px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--ink); display: flex; gap: 8px; align-items: center; }
+.place h5 small { font: 500 12px var(--sans); letter-spacing: 0; text-transform: none; color: var(--muted); margin-left: auto; }
+.place .pair .tx { font-size: 15px; }
+.place .ttl { font: 600 17px var(--serif); margin: 0 0 8px; }
+.sub { border-left: 3px solid #eee3da; padding-left: 12px; }
+.sub .let { font: 800 13px var(--sans); color: var(--accent-text); }
+.yl { display: flex; gap: 12px; align-items: center; }
+.yl .ic { width: 44px; height: 44px; border-radius: 12px; background: #fbeee4; display: grid; place-items: center; color: var(--accent-text); flex: none; }
+.yl .ic svg { width: 24px; height: 24px; }
+.ws { background: #fff; border-radius: 8px; box-shadow: 0 0 0 1px #e3e0da; padding: 12px 16px; font: 13px/1.5 var(--serif); color: var(--p-ink); }
+.ws b.n { font: 800 13px var(--sans); color: var(--accent); margin-right: 8px; }
+.ws .gap { display: inline-block; width: 56px; border-bottom: 1px solid #262420; }
+table.map { width: 100%; border-collapse: collapse; font-size: 14px; }
+table.map th { text-align: left; font: 800 11px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); padding: 8px 12px; border-bottom: 2px solid var(--hair-strong); }
+table.map td { padding: 8px 12px; border-bottom: 1px solid var(--hair); vertical-align: top; }
+table.map td:nth-child(2), table.map td:nth-child(3) { font-weight: 600; color: var(--accent-text); }
+table.map td:first-child { color: var(--muted); white-space: nowrap; }
+.old { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+.old .o { background: #fff; border-radius: 12px; box-shadow: 0 0 0 1px #e6e4e0; padding: 16px; font-size: 13.5px; line-height: 1.5; color: #5a5650; }
+.old .o b { display: block; color: var(--ink); font-size: 14px; margin-bottom: 4px; }
+.old .o code { font-size: 11.5px; }
+
+/* Right-click menu: matches .ctx-menu in src/styles.css */
+.cm { width: 340px; background: #fff; border-radius: 14px; box-shadow: 0 0 0 1px rgba(0,0,0,.06), 0 18px 44px -12px rgba(30,24,18,.35); padding: 8px; font: 15px var(--sans); color: var(--ink); position: relative; }
+.cm .ir { display: flex; gap: 2px; align-items: center; }
+.cm .ir + .ir { margin-top: 2px; }
+.cm .ib { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 8px; color: #4b4741; position: relative; flex: none; }
+.cm .ib svg { width: 17px; height: 17px; }
+.cm .ib.t { font: 700 16px var(--serif); }
+.cm .ib.hov { background: #f3efea; color: var(--ink); }
+.cm .ib .car { position: absolute; right: 2px; bottom: 2px; width: 8px; height: 8px; opacity: .55; }
+.cm .vs { width: 1px; height: 20px; background: #e8e4de; margin: 0 4px; flex: none; }
+.cm .sw { width: 16px; height: 16px; border-radius: 4px; background: #fbe58a; box-shadow: inset 0 0 0 1px rgba(0,0,0,.08); }
+.cm .ca { font: 700 16px var(--serif); border-bottom: 3px solid #2f5aa8; line-height: 16px; }
+.cm .sep { height: 1px; background: #eee9e3; margin: 8px 4px; }
+.cm .it { white-space: nowrap; display: flex; align-items: center; gap: 12px; height: 32px; padding: 0 8px; border-radius: 8px; font-size: 14px; }
+.cm .it svg { width: 15px; height: 15px; color: var(--accent); flex: none; }
+.cm .it .h { margin-left: auto; font-size: 12px; color: var(--faint); }
+.cm .it.hov { background: #f3efea; }
+.cm .it.more .h { color: var(--muted); }
+.cm .sstag { width: 15px; height: 15px; border-radius: 4px; background: #1e2330; color: var(--ss-orange); font: 800 10px/15px var(--sans); text-align: center; flex: none; }
+.cm-tip { position: absolute; background: var(--ink); color: #fff; font: 600 12px var(--sans); padding: 4px 8px; border-radius: 8px; white-space: nowrap; z-index: 5; }
+.cm-tip kbd { font: 700 11px var(--sans); opacity: .7; margin-left: 8px; }
+.fly { position: absolute; background: #fff; border-radius: 12px; box-shadow: 0 0 0 1px rgba(0,0,0,.06), 0 14px 34px -10px rgba(30,24,18,.35); padding: 12px; z-index: 6; }
+.fly .dots { display: grid; grid-template-columns: repeat(5, 24px); gap: 8px; }
+.fly .dots i { width: 24px; height: 24px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0,0,0,.08); }
+.fly .dots i.on { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--ink); }
+.fly .cus { display: flex; align-items: center; gap: 8px; margin-top: 12px; font: 600 13px var(--sans); color: var(--muted); }
+.cmstage { background: #f1efeb; border-radius: 16px; padding: 32px; position: relative; min-height: 700px; }
+.cmstage .para { margin: 0; font: 17px/1.8 var(--serif); color: var(--ink); max-width: 560px; }
+.cmstage .para mark { background: #f0d9c9; padding: 0 2px; }
+.meas { display: flex; gap: 24px; margin-top: 16px; }
+.meas div { font: 13px var(--sans); color: var(--muted); }
+.meas b { display: block; font: 600 28px var(--serif); color: var(--ink); }
+
+/* Empty lesson */
+.app { background: #f7f7f6; border-radius: 16px; box-shadow: 0 0 0 1px #e2e0dc; overflow: hidden; }
+.app .top { height: 56px; display: flex; align-items: center; gap: 12px; padding: 0 16px; border-bottom: 1px solid #e4e2de; background: #f7f7f6; font: 500 14px var(--sans); color: var(--muted); }
+.app .top .lg { width: 28px; height: 28px; border-radius: 8px; background: #d98f63; color: #fff; display: grid; place-items: center; font: 800 15px var(--sans); }
+.app .top .nm { display: flex; flex-direction: column; line-height: 1.05; margin-right: 8px; }
+.app .top .nm small { font: 800 8px var(--sans); letter-spacing: .14em; color: var(--muted); }
+.app .top .nm b { font: 600 18px var(--serif); color: var(--accent-text); }
+.app .top b.cur { color: var(--ink); font-weight: 600; }
+.app .top .sp { flex: 1; }
+.app .body { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: 16px; padding: 12px 16px 16px; }
+.app .side h4 { margin: 8px 0 12px; font: 600 17px var(--serif); }
+.app .side .tsk { background: #fff; border-left: 3px solid var(--accent); border-radius: 8px; padding: 8px 12px; font: 600 13px var(--sans); }
+.app .side .tsk small { display: block; color: var(--faint); font-weight: 500; }
+.app .pane { background: #fff; border-radius: 16px; box-shadow: 0 0 0 1px #ebe8e3; padding: 24px 32px 32px; }
+.app .pane .ph1 { font: 600 22px var(--serif); color: #c4beb6; margin: 8px 0 8px; }
+.app .pane .ph2 { font: 600 17px var(--sans); color: #d6b7a3; margin: 0 0 16px; }
+.app .pane .cursor { font: 17px var(--serif); color: #bdb7ae; border-left: 2px solid var(--ink); padding-left: 4px; height: 24px; display: flex; align-items: center; }
+.starts { margin-top: 24px; }
+.starts .lbl { font: 800 11px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
+.starts .lbl .x { margin-left: auto; font: 600 13px var(--sans); letter-spacing: 0; text-transform: none; color: var(--muted); }
+.sc { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+.sc .c { border: 1px solid #ebe7e1; border-radius: 12px; padding: 12px 16px; display: grid; grid-template-columns: 36px 1fr; gap: 4px 12px; align-items: start; background: #fff; }
+.sc .c .ci { grid-row: span 2; width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; background: #fbf1ea; color: var(--accent-text); }
+.sc .c .ci svg { width: 18px; height: 18px; }
+.sc .c .ci.ai { background: #f1eefa; color: #6f5aa8; }
+.sc .c .ci.ss { background: #1e2330; color: var(--ss-orange); font: 800 15px var(--sans); }
+.sc .c b { font: 700 14px var(--sans); }
+.sc .c span { font-size: 13px; color: var(--muted); line-height: 1.4; }
+.sc .c.hov { border-color: color-mix(in srgb, var(--accent) 50%, #ebe7e1); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 12%, transparent); }
+.pats { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; align-items: center; }
+.pats .lab { font: 600 13px var(--sans); color: var(--muted); margin-right: 4px; }
+.pats .p { height: 30px; display: inline-flex; align-items: center; gap: 8px; padding: 0 12px; border-radius: 99px; background: #f4f2ef; font: 600 13px var(--sans); color: #4b4741; }
+.hintline { margin-top: 24px; font: 13px var(--sans); color: var(--faint); display: flex; gap: 8px; align-items: center; }
+.hintline kbd { font: 700 11px var(--sans); border: 1px solid #dcd9d3; border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; color: var(--muted); background: #fff; }
+
+/* Messages */
+.desk { background: #f7f7f6; border-radius: 16px; box-shadow: 0 0 0 1px #e2e0dc; overflow: hidden; position: relative; height: 540px; }
+.desk .top { height: 48px; display: flex; align-items: center; gap: 8px; padding: 0 16px; border-bottom: 1px solid #e4e2de; font: 600 13px var(--sans); color: var(--muted); }
+.desk .top .lg { width: 24px; height: 24px; border-radius: 7px; background: #d98f63; }
+.desk .top .sp { flex: 1; }
+.desk .top .tbi { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 10px; color: var(--ink); position: relative; }
+.desk .top .tbi svg { width: 19px; height: 19px; }
+.desk .top .tbi.on { background: #efece8; }
+.desk .top .bdg { position: absolute; top: 2px; right: 2px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 99px; background: var(--accent); color: #fff; font: 800 10px/16px var(--sans); text-align: center; box-shadow: 0 0 0 2px #f7f7f6; }
+.desk .top .srch { height: 36px; padding: 0 12px; border-radius: 99px; background: #efeeec; display: flex; align-items: center; gap: 8px; color: var(--ink); }
+.desk .top .srch svg { width: 16px; height: 16px; }
+.desk .top .av { width: 30px; height: 30px; border-radius: 50%; background: #dcd8d1; display: grid; place-items: center; font: 800 11px var(--sans); color: var(--ink); }
+.desk .pg { position: absolute; left: 16px; right: 16px; top: 60px; background: #fff; border-radius: 12px; box-shadow: 0 0 0 1px #ebe8e3; padding: 16px 24px; font: 15px/1.7 var(--serif); color: #4b4741; }
+.desk .pg h4 { margin: 0 0 8px; font: 600 19px var(--serif); color: var(--ink); }
+.desk .pg .l { height: 10px; border-radius: 99px; background: #f0eeeb; margin: 12px 0; }
+.desk .reserved { position: absolute; left: 0; right: 0; bottom: 0; height: 40px; background: repeating-linear-gradient(135deg, #f6dcd4 0 8px, #fbece7 8px 16px); display: flex; align-items: center; padding-left: 16px; font: 800 11px var(--sans); letter-spacing: .1em; text-transform: uppercase; color: #9a5148; }
+.desk .oldtab { position: absolute; right: 24px; bottom: 0; width: 230px; height: 34px; background: #fff; border-radius: 12px 12px 0 0; box-shadow: 0 0 0 1px var(--hair), 0 -6px 22px var(--shadow); display: flex; align-items: center; gap: 8px; padding: 0 12px; font: 600 13px var(--sans); }
+.desk .oldtab svg { width: 15px; height: 15px; color: var(--accent); }
+.desk .gain { position: absolute; right: 16px; bottom: 8px; font: 800 11px var(--sans); letter-spacing: .1em; text-transform: uppercase; color: #3f5f46; background: #e8f0e9; padding: 4px 8px; border-radius: 6px; }
+.chatwin { position: absolute; width: 300px; background: #fff; border-radius: 16px; box-shadow: 0 0 0 1px var(--hair), 0 22px 50px -10px rgba(30,24,18,.35); overflow: hidden; z-index: 3; }
+.chatwin .hd { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 12px; border-bottom: 1px solid var(--hair); }
+.chatwin .hd b { font: 600 15px var(--serif); flex: 1; }
+.chatwin .hd .ib { width: 26px; height: 26px; display: grid; place-items: center; border-radius: 7px; color: var(--muted); }
+.chatwin .hd .ib svg { width: 14px; height: 14px; }
+.chatwin .msgs { padding: 12px; display: flex; flex-direction: column; gap: 8px; font-size: 13.5px; }
+.chatwin .b1 { align-self: flex-start; background: #f2f0ed; padding: 8px 12px; border-radius: 12px 12px 12px 4px; max-width: 85%; }
+.chatwin .b2 { align-self: flex-end; background: color-mix(in srgb, var(--accent) 18%, white); padding: 8px 12px; border-radius: 12px 12px 4px 12px; max-width: 85%; }
+.chatwin .cmp { margin: 4px 12px 12px; height: 36px; border: 1px solid var(--hair-strong); border-radius: 99px; display: flex; align-items: center; padding: 0 12px; color: var(--faint); font-size: 13px; }
+.heads { position: absolute; right: 12px; display: flex; flex-direction: column; gap: 8px; z-index: 2; }
+.heads .h { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font: 800 13px var(--sans); color: #fff; box-shadow: 0 0 0 2px #fff, 0 6px 16px -4px rgba(30,24,18,.35); position: relative; }
+.heads .h .n { position: absolute; top: -4px; right: -4px; min-width: 16px; height: 16px; border-radius: 99px; background: var(--accent); color: #fff; font: 800 10px/16px var(--sans); text-align: center; padding: 0 4px; box-shadow: 0 0 0 2px #fff; }
+.heads.dim .h { opacity: .45; }
+.pop { position: absolute; top: 52px; width: 320px; background: #fff; border-radius: 14px; box-shadow: 0 0 0 1px var(--hair), 0 22px 50px -10px rgba(30,24,18,.35); z-index: 4; overflow: hidden; }
+.pop .ph { display: flex; align-items: center; gap: 8px; padding: 12px 12px 8px 16px; }
+.pop .ph b { font: 600 17px var(--serif); flex: 1; }
+.pop .row { display: grid; grid-template-columns: 36px 1fr auto; gap: 12px; align-items: center; padding: 8px 16px; font-size: 13.5px; }
+.pop .row .a { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; color: #fff; font: 800 12px var(--sans); }
+.pop .row b { display: block; font-size: 14px; }
+.pop .row span { color: var(--muted); }
+.pop .row small { color: var(--faint); font-size: 12px; align-self: start; padding-top: 4px; }
+.pop .row.new b::after { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); margin-left: 8px; vertical-align: middle; }
+.pop .pf { border-top: 1px solid var(--hair); padding: 8px 16px; font: 700 13px var(--sans); color: var(--accent-text); display: flex; justify-content: space-between; }
+.kbdk { font: 700 11px var(--sans); border: 1px solid #dcd9d3; border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; color: var(--muted); background: #fff; }
+.opts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+.opts .op { background: #fff; border-radius: 12px; box-shadow: 0 0 0 1px #e6e4e0; padding: 16px; font-size: 13.5px; line-height: 1.5; color: #5a5650; }
+.opts .op b { display: block; color: var(--ink); font-size: 14px; margin-bottom: 4px; }
+.opts .op.pick { box-shadow: 0 0 0 2px var(--accent); }
+
+/* SuiteScript paste */
+.chatpaste { background: #fff; border-radius: 12px; box-shadow: 0 0 0 1px #e6e4e0; padding: 16px; font: 13px/1.55 var(--sans); color: #4b4741; }
+.chatpaste .who { font: 800 11px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
+.chatpaste pre { margin: 8px 0; background: #161a22; color: #d7dbe3; border-radius: 8px; padding: 12px; font: 12px/1.55 var(--mono); white-space: pre-wrap; }
+.chatpaste pre .k { color: var(--ss-orange); } .chatpaste pre .v { color: var(--ss-gold); } .chatpaste pre .f { color: var(--ss-faint); }
+.chatpaste .dim { color: #a09a92; }
+.arrow { display: grid; place-items: center; color: var(--muted); }
+.arrow svg { width: 32px; height: 32px; }
+.tl { background: #fff; border-radius: 12px; box-shadow: 0 0 0 1px #e6e4e0; padding: 8px; }
+.tl .r { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 8px; font: 600 14px var(--sans); }
+.tl .r + .r { border-top: 1px solid #f2f0ec; }
+.tl .r .num { width: 16px; color: var(--faint); font-weight: 700; text-align: right; }
+.tl .r .vb { margin-left: auto; display: inline-flex; gap: 4px; }
+.tl .r .vb i { font-style: normal; height: 22px; min-width: 22px; padding: 0 4px; border-radius: 6px; background: #f1f0ed; font: 800 11px/22px var(--sans); color: #5a5650; text-align: center; }
+.tl .r .vb i.on { background: var(--ink); color: #fff; }
+.tl .ok { margin: 8px 12px 4px; font: 600 13px var(--sans); color: #3f5f46; display: flex; gap: 8px; align-items: center; }
+.tl .ok svg { width: 16px; height: 16px; }
+</style></head><body>
+<div class="board">
+  <div class="board-head"><div>
+    <div class="board-kicker">Board 13 · Editor details</div>
+    <h1 class="board-title">Small things that make the editor calmer</h1>
+    <p class="board-lede">One instruction by default, with a quiet way to give paper its own. A right-click menu that fits on screen. A blank lesson that offers a few ways to start. Messages that stop taking a strip off the bottom of every page. And SuiteScript that takes a whole AI chat answer, versions included.</p>
+  </div><span class="tag-proposed">Proposed · A–D design, E built</span></div>
+
+  <!-- A -->
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">A · Screen and paper instructions</span><h2 class="sec-title">One instruction, until you need two</h2><span class="sec-note">Lesson editor, lesson files, Resource Hub, sub-tasks, young learners</span></div>
+
+    <div class="old">
+      <div class="o"><b>Class lesson editor</b>A checkbox, “A different instruction on paper”, but only in Paper view, in a grey bar above the task. <code>PaperBar</code> in <code>SheetView.tsx</code></div>
+      <div class="o"><b>Lesson files</b>The same checkbox, inside the “On paper” fold in the side panel. <code>LessonFile.tsx</code></div>
+      <div class="o"><b>Resource Hub editor</b>A second full editor is always open in the “On paper” fold, with its own hint. <code>HubLessonEditor.tsx</code></div>
+      <div class="o"><b>Sub-tasks (a, b, c)</b>An “On paper” text button and a plain one-line box with a grey label. <code>SubTask.tsx</code></div>
+    </div>
+    <p class="fc" style="margin-top:12px"><b>Now:</b> four places, four different controls and three different looks. You can only see both instructions together in one of them.</p>
+
+    <div class="duo" style="margin-top:32px">
+      <figure><img class="shot" src="../before/paper-view.png" alt="Paper view today: the checkbox sits in a grey bar above the task"><figcaption><b>Before</b> · Paper view, live app. The worksheet prints “Tap a gap and type…”, which makes no sense on paper. The fix is behind a checkbox in another view.</figcaption></figure>
+      <div style="display:flex;flex-direction:column;gap:24px">
+        <div>
+          <div class="th">
+            <span class="aid"><i data-i="plus" data-s="12"></i> Add an activity type</span>
+            <h3>Past simple: irregular verbs</h3>
+            <div class="ins hov"><span class="tx">Tap a gap and type the past simple form.</span>
+              <span class="qb"><i data-i="paper"></i><span class="tipx">Different on paper</span></span></div>
+            <div class="tb"><i>B</i><i><em>I</em></i><i><u>U</u></i><span class="mini" style="margin-left:auto">the task’s toolbar</span></div>
+          </div>
+          <p class="fc"><b>1 · By default</b> · one instruction, as now. A 30 px paper icon appears at the end of the line only while you point at it or type in it. Nothing else changes.</p>
+        </div>
+        <div>
+          <div class="th">
+            <h3 style="margin-top:0">Past simple: irregular verbs</h3>
+            <div class="pair">
+              <span class="k"><i data-i="screen"></i>Screen</span><span class="tx">Tap a gap and type the past simple form.</span><span></span>
+              <span class="line"></span>
+              <span class="k"><i data-i="paper"></i>Paper</span><span class="tx ph" style="color:#c9a58f;font-weight:500">Instruction on paper</span>
+              <span class="acts"><span class="aib"><i data-i="sparkle"></i>Write it for paper</span><span class="qb"><i data-i="close"></i></span></span>
+            </div>
+          </div>
+          <p class="fc"><b>2 · Different on paper</b> · the paper line opens under the screen line in the same type and colour. A small label on the left says which is which. × goes back to one instruction.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="duo" style="margin-top:32px">
+      <div>
+        <div class="th">
+          <h3 style="margin-top:0">Past simple: irregular verbs</h3>
+          <div class="pair">
+            <span class="k"><i data-i="screen"></i>Screen</span><span class="tx">Tap a gap and type the past simple form.</span><span></span>
+            <span class="line"></span>
+            <span class="k"><i data-i="paper"></i>Paper</span><span class="tx sug">Write the past simple form of the verb in each gap.</span>
+            <span class="acts"><span class="btn sm primary">Keep</span><span class="btn sm">Try again</span></span>
+          </div>
+        </div>
+        <p class="fc"><b>3 · Write it for paper</b> · one click, about a second. The suggestion appears in place, lightly shaded. Keep, Try again, or just type over it.</p>
+      </div>
+      <div>
+        <div class="th">
+          <h3 style="margin-top:0">Past simple: irregular verbs</h3>
+          <div class="pair">
+            <span class="k"><i data-i="screen"></i>Screen</span><span class="tx">Tap a gap and type the past simple form.</span><span></span>
+            <span class="line"></span>
+            <span class="k"><i data-i="paper"></i>Paper</span><span class="tx">Write the past simple form of the verb in each gap.</span><span class="acts"><span class="qb"><i data-i="close"></i></span></span>
+          </div>
+        </div>
+        <p class="fc"><b>4 · Done</b> · both stay visible while you edit, so you never forget the paper one exists. Paper view, Print and PDF use the paper line; screen, Teach live and learners use the screen line.</p>
+      </div>
+    </div>
+
+    <h3 style="font:600 20px var(--serif);margin:48px 0 16px">The same pair everywhere a task is edited</h3>
+    <div class="places">
+      <div class="place"><h5>Class lesson editor <small>Edit and Paper view</small></h5><p class="ttl">Past simple: irregular verbs</p>
+        <div class="pair"><span class="k"><i data-i="screen"></i>Screen</span><span class="tx">Tap a gap and type the answer.</span><span></span><span class="line"></span><span class="k"><i data-i="paper"></i>Paper</span><span class="tx">Write the answer in each gap.</span><span></span></div></div>
+      <div class="place"><h5>Lesson files <small>the checkbox leaves the side panel</small></h5><p class="ttl">Reading: a weekend away</p>
+        <div class="pair"><span class="k"><i data-i="screen"></i>Screen</span><span class="tx">Drag each heading to its paragraph.</span><span></span><span class="line"></span><span class="k"><i data-i="paper"></i>Paper</span><span class="tx">Write the letter of the heading next to each paragraph.</span><span></span></div></div>
+      <div class="place"><h5>Resource Hub editor <small>the “On paper” fold goes</small></h5><p class="ttl">Before you read</p>
+        <div class="pair"><span class="k"><i data-i="screen"></i>Screen</span><span class="tx">Tap the right answer.</span><span></span><span class="line"></span><span class="k"><i data-i="paper"></i>Paper</span><span class="tx">Circle the right answer.</span><span></span></div></div>
+      <div class="place"><h5>Sub-tasks <small>same line, smaller</small></h5>
+        <div class="sub"><div class="pair"><span class="k"><span class="let">b</span></span><span class="tx" style="font-size:14px">Put the words in order.</span><span></span><span class="k"><i data-i="paper"></i>Paper</span><span class="tx" style="font-size:14px">Number the words 1–6.</span><span></span></div></div></div>
+      <div class="place"><h5>Young learners <small>icon kept for both</small></h5>
+        <div class="yl"><span class="ic"><i data-i="hand"></i></span><div class="pair" style="flex:1;grid-template-columns:64px 1fr"><span class="k"><i data-i="screen"></i>Screen</span><span class="tx">Tap and say.</span><span class="k"><i data-i="paper"></i>Paper</span><span class="tx">Point and say.</span></div></div></div>
+      <div class="place"><h5>On the worksheet <small>house style unchanged</small></h5>
+        <div class="ws"><b class="n">1</b><b style="font-family:var(--serif)">Write the past simple form of the verb in each gap.</b><br><span style="padding-left:24px;display:inline-block">On Saturday I <span class="gap"></span> (go) to the market…</span></div></div>
+    </div>
+
+    <h3 style="font:600 20px var(--serif);margin:48px 0 16px">What “Write it for paper” knows about ELT Suite</h3>
+    <table class="map">
+      <tr><th>In the task</th><th>On screen, learners…</th><th>On paper, learners…</th></tr>
+      <tr><td>Gap fill, letter gaps, word formation</td><td>tap a gap and type</td><td>write in the gap</td></tr>
+      <tr><td>Drag-and-drop gap with a word bank</td><td>drag the words into the gaps</td><td>write a word from the box in each gap</td></tr>
+      <tr><td>Multiple choice (list or in line), true or false</td><td>tap the right answer</td><td>circle the right answer</td></tr>
+      <tr><td>Matching, multiple matching</td><td>drag to match</td><td>write the letter next to the number (1 A)</td></tr>
+      <tr><td>Word order, order sentences, timeline</td><td>drag into the right order</td><td>number them in order</td></tr>
+      <tr><td>Highlight, find and fix the mistake</td><td>tap the words</td><td>underline the words / correct them above the line</td></tr>
+      <tr><td>Categorise, odd one out</td><td>drag into groups / tap the odd one</td><td>write each word in its column / cross out the odd one</td></tr>
+      <tr><td>Long answer, self-reflection</td><td>type your answer</td><td>write your answer on the lines</td></tr>
+      <tr><td>Sound or video, dictation</td><td>press play and listen</td><td>scan the QR code and listen</td></tr>
+      <tr><td>Speaking prompt, AI conversation, recording</td><td>record yourself</td><td>tell your partner (no recording on paper)</td></tr>
+      <tr><td>Crossword, word search, label the image</td><td>tap a square / a label and type</td><td>write the words in the squares / on the lines</td></tr>
+    </table>
+    <div class="notes">
+      <div class="note"><h4>What it is sent</h4><p>The screen instruction, the kinds of element in the task (the names in <code>functions/ai/import-types.js</code>), the class level and whether it is a young learners’ lesson. Not the learners’ names or answers.</p></div>
+      <div class="note"><h4>How it decides</h4><p>The table above is the rule list, kept in one file next to the import kinds and checked by a test, so a new element can’t be added without saying how it prints. It matches <code>src/lib/worksheet.ts</code>: gaps are lines, choices are circled, matching is “1 A”.</p></div>
+      <div class="note"><h4>How it writes</h4><p>Same length and level as the screen line; same verb if it still works on paper (“Read”, “Listen”); a B1 learner should read it at a glance. It never adds a task the screen version doesn’t have.</p></div>
+      <div class="note"><h4>What stays the same</h4><p>The stored fields: <code>print.instr</code> and <code>instrDoc</code> in lessons and files, <code>printInstructions</code> in the Hub, <code>paperInstr</code> in sub-tasks. One new AI job, <code>paperInstruction</code>, in <code>JOB_MODEL</code> through <code>generate()</code>.</p></div>
+    </div>
+  </section>
+
+  <!-- B -->
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">B · Right-click menu</span><h2 class="sec-title">Editing and formatting on two lines of icons</h2><span class="sec-note"><code>EditorContextMenu</code> in <code>src/editor/ContextMenu.tsx</code>, also used by Collab</span></div>
+    <div style="display:grid;grid-template-columns:360px 1fr;gap:32px;align-items:start">
+      <figure class="solo"><img class="shot" src="../before/ctx-menu.png" alt="The right-click menu today, 27 rows and two palettes, taller than the screen"><figcaption><b>Before</b> · live app, right-click on “went”. Two full palettes, then 22 rows. At 1440 × 900 it runs off the bottom of the screen and scrolls.</figcaption></figure>
+      <div>
+        <div class="cmstage">
+          <p class="para">On Saturday I <mark>went</mark> to the market with my sister. We bought fresh bread and some flowers. In the evening we watched a film at home.</p>
+          <div class="cm" style="position:absolute;left:120px;top:150px">
+            <div class="ir">
+              <span class="ib"><i data-i="scissors"></i></span><span class="ib hov"><i data-i="copy"></i></span><span class="ib"><i data-i="paste"></i></span>
+              <span class="ib"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4V3h6v1"/><path d="M9.5 10h5M12 10v7"/></svg></span>
+              <span class="vs"></span>
+              <span class="ib"><i data-i="trash"></i></span>
+              <span class="ib"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><rect x="8" y="8" width="8" height="8" rx="1"/></svg></span>
+            </div>
+            <div class="ir">
+              <span class="ib t"><b>B</b></span><span class="ib t"><i style="font-style:italic">I</i></span><span class="ib t"><u>U</u></span><span class="ib t"><s>S</s></span>
+              <span class="vs"></span>
+              <span class="ib"><span class="sw"></span><svg class="car" viewBox="0 0 24 24" fill="currentColor"><path d="M6 9l6 6 6-6z"/></svg></span>
+              <span class="ib"><span class="ca">A</span><svg class="car" viewBox="0 0 24 24" fill="currentColor"><path d="M6 9l6 6 6-6z"/></svg></span>
+            </div>
+            <div class="sep"></div>
+            <div class="it"><i data-i="book"></i>Add a definition<span class="h">went</span></div>
+            <div class="it"><i data-i="link"></i>Link to another task</div>
+            <div class="it"><i data-i="volume"></i>Add IPA after this</div>
+            <div class="it"><i data-i="bolt"></i>Mark word stress</div>
+            <div class="sep"></div>
+            <div class="it hov"><i data-i="slash"></i>Make it a gap<span class="h">answer: went</span></div>
+            <div class="it"><i data-i="grip"></i>Make it a drag-and-drop gap</div>
+            <div class="it"><i data-i="checkc"></i>Make it multiple choice</div>
+            <div class="sep"></div>
+            <div class="it more"><span class="sstag">S</span>SuiteScript<span class="h" style="font-size:16px">›</span></div>
+            <span class="cm-tip" style="left:44px;top:-30px">Copy<kbd>Ctrl+C</kbd></span>
+          </div>
+          <div class="cm" style="position:absolute;left:470px;top:560px;width:330px">
+            <div class="it"><span class="sstag">S</span>Edit whole task as SuiteScript</div>
+            <div class="it"><span class="sstag">S</span>Edit this text as SuiteScript</div>
+            <div class="it"><i data-i="copy"></i>Copy as SuiteScript<span class="h">Ctrl+Shift+C</span></div>
+            <div class="it"><i data-i="ai"></i>Copy SuiteScript AI instructions</div>
+          </div>
+          <div class="fly" style="left:470px;top:190px">
+            <div class="dots"><i style="background:#fbe58a" class="on"></i><i style="background:#d6ecd2"></i><i style="background:#d4e4fb"></i><i style="background:#f9d3de"></i><i style="background:#e3dbf6"></i><i style="background:#fbdcc4"></i><i style="background:#c9efe5"></i><i style="background:#cfc8fb"></i><i style="background:#fcc89a"></i><i style="background:#dedede"></i></div>
+            <div class="cus"><span style="width:20px;height:20px;border-radius:6px;box-shadow:inset 0 0 0 1px #d6d3cd;background:conic-gradient(#f9d3de,#fbe58a,#d6ecd2,#d4e4fb,#e3dbf6,#f9d3de)"></span>Custom<span style="margin-left:auto">No highlight</span></div>
+          </div>
+          <span class="fc" style="position:absolute;left:470px;top:160px;margin:0">Highlight opens its palette to the side</span><span class="fc" style="position:absolute;left:470px;top:530px;margin:0">SuiteScript opens its four commands to the side</span>
+        </div>
+        <div class="meas"><div><b>27 → 13</b>rows, with the same items</div><div><b>~ 900 → 430 px</b>tall: fits a laptop screen with room to spare</div><div><b>0</b>things removed: every item and shortcut is still here</div></div>
+      </div>
+    </div>
+    <div class="notes">
+      <div class="note"><h4>Row 1 · edit</h4><p>Cut, Copy, Paste, Paste without formatting · Delete, Select all. The ones that can’t be used are hidden as now (Cut with nothing selected), so the row shrinks rather than greys out.</p></div>
+      <div class="note"><h4>Row 2 · format</h4><p>Bold, Italic, Underline, Strikethrough as letters, then Highlight and Colour, each showing the colour last used. Shown only when text is selected, as now.</p></div>
+      <div class="note"><h4>Names and shortcuts</h4><p>Every icon has a tooltip with its name and shortcut (“Copy · Ctrl+C”) and an <code>aria-label</code>. Arrow keys move along a row, then down to the list (<code>useMenuKeys</code>).</p></div>
+      <div class="note"><h4>SuiteScript in one place</h4><p>The four SuiteScript commands move into one “SuiteScript” item that opens to the side. On an object (a question, a picture), Duplicate, Move up and Move down join row 1.</p></div>
+    </div>
+  </section>
+
+  <!-- C -->
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">C · A blank lesson</span><h2 class="sec-title">A first task already open, with a few ways to start</h2><span class="sec-note">Lesson files and class lessons get the same start · every option is an existing tool</span></div>
+    <div class="duo">
+      <div style="display:flex;flex-direction:column;gap:24px"><figure style="margin:0"><img class="shot" src="../before/lesson-file-empty.png" alt="An empty lesson file today: Start the lesson, one line of text, a large empty page"><figcaption><b>Before · lesson file</b> (your screenshot, live app): “Start the lesson”, one line of text and an empty page. The side panel says “Use + to add the first one”, but there is no + to see.</figcaption></figure>
+<figure style="margin:0"><img class="shot" src="../before/empty-lesson.png" alt="An empty class lesson today"><figcaption><b>Before · class lesson</b>: “Add the first task”, a paragraph and two buttons. Two different blank states for the same thing.</figcaption></figure></div>
+      <div class="app">
+        <div class="top"><span class="lg" style="background:#3f6fb0">▤</span><span class="nm"><small>ELT SUITE</small><b style="color:#2f5a96">My Files</b></span>My Files / <b class="cur">Untitled lesson (9)</b><span class="sp"></span><span class="mini">Saved</span></div>
+        <div class="body">
+          <div class="side"><h4>Untitled lesson (9)</h4><div class="tsk">1 &nbsp;Task title<small>empty</small></div></div>
+          <div class="pane">
+            <span class="th" style="padding:0;border:0;background:none"><span class="aid"><i data-i="plus" data-s="12"></i> Add an activity type</span></span>
+            <div class="ph1">Task title</div>
+            <div class="ph2">Instruction, for example: Read the text and answer the questions.</div>
+            <div class="cursor">Type here, or press / to add a question</div>
+            <div class="starts">
+              <div class="lbl">Or start with <span class="x">Hide these</span></div>
+              <div class="sc">
+                <div class="c hov"><span class="ci ai"><i data-i="sparkle"></i></span><b>Create a task with AI</b><span>Describe it. We make it for you to check.</span></div>
+                <div class="c"><span class="ci"><i data-i="upload"></i></span><b>Import a task</b><span>From a PDF, Word file, photo or web page.</span></div>
+                <div class="c"><span class="ci ss">S</span><b>Paste from an AI chat</b><span>Paste the whole answer. SuiteScript finds the tasks.</span></div>
+                <div class="c"><span class="ci"><i data-i="lesson"></i></span><b>From another lesson</b><span>Copy tasks you’ve already made.</span></div>
+                <div class="c"><span class="ci"><i data-i="globe"></i></span><b>From the Resource Hub</b><span>Ready-made lessons to copy and change.</span></div>
+                <div class="c"><span class="ci ss">S</span><b>Write it in SuiteScript</b><span>Type the task in plain lines. It appears as you go.</span></div>
+              </div>
+              <div class="pats"><span class="lab">Or add one now:</span><span class="p">Gap fill</span><span class="p">Multiple choice</span><span class="p">Matching</span><span class="p">Reading text and questions</span><span class="p">Speaking prompt</span><span class="p">Find someone who</span></div>
+            </div>
+            <div class="hintline"><kbd>/</kbd> adds any of 60 question types and activities at the cursor.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="notes">
+      <div class="note"><h4>Inside the page, not a dialog</h4><p>A blank lesson opens with task 1 ready: title, instruction and the cursor in the text. You can just type. The options sit under the cursor, in the place the task will fill.</p></div>
+      <div class="note"><h4>They go away by themselves</h4><p>Typing anything, adding an element or choosing an option hides them for this lesson. “Hide these” turns them off for you everywhere (Settings → Editing can bring them back).</p></div>
+      <div class="note"><h4>Nothing new to learn</h4><p>Each card opens a tool that exists today: AI tools → Create a task with AI, Import a task, the SuiteScript paste window, From another lesson, the Resource Hub, Edit whole task as SuiteScript. The question bank has gone (board 22). The pills insert the same elements as the / menu.</p></div>
+      <div class="note"><h4>Learners never see it</h4><p>Teachers only, in Editing. A task left empty isn’t shown to learners, so an unused task 1 can’t appear in class.</p></div>
+    </div>
+  </section>
+
+  <!-- D -->
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">D · Messages</span><h2 class="sec-title">Messages move to the top bar and give back the bottom of the screen</h2><span class="sec-note"><code>ChatDock.tsx</code>, <code>--suite-dock-space</code> in <code>styles.css</code></span></div>
+    <div class="duo">
+      <figure style="margin:0">
+        <div class="desk">
+          <div class="top"><span class="lg"></span>Classes / Demo class / Last weekend<span class="sp"></span><span class="srch"><i data-i="search"></i>Search</span><span class="tbi"><i data-i="info"></i></span><span class="av">A</span></div>
+          <div class="pg" style="bottom:52px"><h4>Past simple: irregular verbs</h4><div class="l" style="width:90%"></div><div class="l" style="width:76%"></div><div class="l" style="width:84%"></div><div class="l" style="width:60%"></div></div>
+          <div class="reserved">40 px kept free on every page</div>
+          <div class="oldtab"><i data-i="send"></i>Messages</div>
+        </div>
+        <figcaption><b>Before</b> · since the Messages tab stopped covering content, <code>body:has(.dock-bar)</code> pads every page by 40 px and every editor is 40 px shorter: the lesson editor, Collab, Slides, Designer, My Files. At 900 px high that’s 5% of the screen, all the time, for a tab.</figcaption>
+      </figure>
+      <figure style="margin:0">
+        <div class="desk">
+          <div class="top"><span class="lg"></span>Classes / Demo class / Last weekend<span class="sp"></span><span class="srch"><i data-i="search"></i>Search</span><span class="tbi on"><i data-i="send"></i><span class="bdg">2</span></span><span class="tbi"><i data-i="info"></i></span><span class="av">A</span></div>
+          <div class="pg" style="bottom:12px"><h4>Past simple: irregular verbs</h4><div class="l" style="width:90%"></div><div class="l" style="width:76%"></div><div class="l" style="width:84%"></div><div class="l" style="width:60%"></div></div>
+          <div class="pop" style="right:56px">
+            <div class="ph"><b>Messages</b><span class="btn sm"><i data-i="plus"></i>New message</span></div>
+            <div class="row new"><span class="a" style="background:#4e6b55">MK</span><div><b>Maya K.</b><span>Can I swap my Thursday class?</span></div><small>2 min</small></div>
+            <div class="row new"><span class="a" style="background:#6f5aa8">B1</span><div><b>B1 evening group</b><span>Leo: Is homework on page 42?</span></div><small>9 min</small></div>
+            <div class="row"><span class="a" style="background:#c0533f">TR</span><div><b>Tom R.</b><span>Thanks for the reading pack.</span></div><small>Mon</small></div>
+            <div class="pf"><span>Open Messages</span><span class="kbdk">G then M</span></div>
+          </div>
+          <span class="gain">+40 px for every page</span>
+        </div>
+        <figcaption><b>After</b> · a Messages icon in the top bar, with the number of new messages, next to Search and Help. It opens a short list. The page uses the full height again.</figcaption>
+      </figure>
+    </div>
+    <div class="duo" style="margin-top:32px">
+      <figure style="margin:0">
+        <div class="desk">
+          <div class="top"><span class="lg"></span>Classes / Demo class / Last weekend<span class="sp"></span><span class="srch"><i data-i="search"></i>Search</span><span class="tbi"><i data-i="send"></i></span><span class="tbi"><i data-i="info"></i></span><span class="av">A</span></div>
+          <div class="pg" style="bottom:12px"><h4>Past simple: irregular verbs</h4><div class="l" style="width:90%"></div><div class="l" style="width:76%"></div><div class="l" style="width:84%"></div><div class="l" style="width:60%"></div></div>
+          <div class="chatwin" style="right:64px;bottom:16px"><div class="hd"><span class="avatar" style="background:#4e6b55">MK</span><b>Maya K.</b><span class="ib"><i data-i="minus"></i></span><span class="ib"><i data-i="popout"></i></span><span class="ib"><i data-i="close"></i></span></div><div class="msgs"><span class="b1">Can I swap my Thursday class with Friday?</span><span class="b2">Yes, that’s fine. I’ll move you now.</span></div><div class="cmp">Write a message…</div></div>
+          <div class="heads" style="bottom:16px"><span class="h" style="background:#6f5aa8">B1<span class="n">1</span></span><span class="h" style="background:#c0533f">TR</span></div>
+        </div>
+        <figcaption><b>Chats float over the page</b> · an open chat is a window bottom right, as today, but it no longer reserves space. Minimised chats become small round faces on the right edge, not a strip.</figcaption>
+      </figure>
+      <figure style="margin:0">
+        <div class="desk">
+          <div class="top"><span class="lg"></span>Classes / Demo class / Last weekend<span class="sp"></span><span class="srch"><i data-i="search"></i>Search</span><span class="tbi"><i data-i="send"></i><span class="bdg">1</span></span><span class="tbi"><i data-i="info"></i></span><span class="av">A</span></div>
+          <div class="pg" style="bottom:12px;right:72px"><h4>Past simple: irregular verbs</h4><div class="l" style="width:90%"></div><div class="l" style="width:76%"></div><div class="l" style="width:84%"></div><div class="l" style="width:60%"></div></div>
+          <div class="heads dim" style="bottom:16px"><span class="h" style="background:#6f5aa8">B1<span class="n">1</span></span><span class="h" style="background:#c0533f">TR</span></div>
+        </div>
+        <figcaption><b>While you work</b> · the faces fade to half strength while you type in the editor and come back when the pointer comes near. A new message lights its face and the top-bar number. Hidden in Teach live, presenting, Rooms and calls, as now.</figcaption>
+      </figure>
+    </div>
+    <div class="opts" style="margin-top:32px">
+      <div class="op pick"><b>Chosen · top bar + floating chats</b>The top bar already has room and one control height. Messages sit with Search and Help, where people look for them, and the page gets back 40 px everywhere.</div>
+      <div class="op"><b>Not chosen · a side rail</b>A rail of conversations on the right. It always takes 56 px of width, and the lesson editor already has side panels on both sides.</div>
+      <div class="op"><b>Not chosen · the old floating tab</b>A tab over the content, as before. It covered the editor’s last line and the Save buttons in dialogs, which is why the space was reserved.</div>
+    </div>
+    <div class="notes">
+      <div class="note"><h4>What goes</h4><p>The <code>--suite-dock-space</code> rules (<code>styles.css</code> ~8721, <code>frame.css</code>, <code>cohesion.css</code>) and the <code>.dock-bar</code> launch tab. <code>.dock-btn</code> lifts are no longer needed.</p></div>
+      <div class="note"><h4>What stays</h4><p>The chat windows, sizes, maximise and pop out, “Minimise all”, “Close all” (now in the list’s ⋯), and the phone’s Messages link (<code>PhoneMessagesLink</code>).</p></div>
+      <div class="note"><h4>Nothing covered</h4><p>Open chat windows keep 16 px from the edges and stay clear of a dialog’s footer: a dialog opening minimises them to faces.</p></div>
+      <div class="note"><h4>Learners</h4><p>Learners get the same top-bar icon on their home, notebook and lesson pages, so their lesson pages also gain 40 px.</p></div>
+    </div>
+  </section>
+
+  <!-- E -->
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">E · SuiteScript</span><h2 class="sec-title">Paste the whole AI answer, versions and all</h2><span class="sec-note">Built in this pull request · <code>suiteScript.ts</code>, <code>suiteScriptBundle.ts</code>, <code>suiteScriptApply.ts</code></span></div>
+    <div style="display:grid;grid-template-columns:1fr 56px 1fr;gap:16px;align-items:center">
+      <div class="chatpaste">
+        <div class="who">Copied from an AI chat, all of it</div>
+        <span class="dim">Sure! Here are two versions of the task for an information gap, plus an easier one:</span>
+        <pre><span class="f">```suitescript</span>
+<span class="k">ELT Suite · SuiteScript</span>
+<span class="k">Task:</span> <span class="v">Plan a weekend</span>
+<span class="k">Version:</span> <span class="v">Learner A</span>
+…
+<span class="k">Task:</span> <span class="v">Plan a weekend</span>
+<span class="k">Version:</span> <span class="v">Learner B</span>
+…
+<span class="f">```</span></pre>
+        <span class="dim">And the easier one:</span>
+        <pre><span class="f">```</span>
+<span class="k">ELT Suite · SuiteScript</span>
+<span class="k">Task:</span> <span class="v">Weekend words</span>
+<span class="k">Version:</span> <span class="v">Easier</span>
+…
+<span class="f">```</span></pre>
+        <span class="dim">Let me know if you’d like any changes!</span>
+      </div>
+      <div class="arrow"><i data-i="forward"></i></div>
+      <div class="tl">
+        <div class="r"><span class="num">1</span>Plan a weekend<span class="vb"><i class="on">A</i><i>B</i></span></div>
+        <div class="r"><span class="num">2</span>Weekend words<span class="vb"><i class="on">Easier</i></span></div>
+        <div class="ok"><i data-i="checkc"></i>2 tasks, 3 pages. Learner A and B share one place in the lesson.</div>
+      </div>
+    </div>
+    <div class="notes">
+      <div class="note"><h4>Paste anything</h4><p>The chat’s own words before, between and after are dropped. Every fenced block that starts with the SuiteScript header is joined into one script with one header. Text with no header is left as it is, so nothing is lost.</p></div>
+      <div class="note"><h4>Versions</h4><p><code>Version:</code> takes Learner A–D (also “A”, “learner b”) or Easier, Standard, Challenge. Versions next to each other become one task with versions, like Make version B and Make level versions.</p></div>
+      <div class="note"><h4>Who sees which</h4><p>Still set in the task’s Versions panel, as today. SuiteScript only makes the versions. On copy, each version writes its <code>Version:</code> line, so a round trip keeps them.</p></div>
+      <div class="note"><h4>Tested</h4><p><code>test/suite-script-versions.test.mjs</code> (7) and <code>suite-script-paste-anything.test.mjs</code> (6), and the guide’s example parses. The AI guide now explains versions with a full example.</p></div>
+    </div>
+  </section>
+</div>
+</body></html>

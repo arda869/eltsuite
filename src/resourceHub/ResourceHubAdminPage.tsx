@@ -1,3 +1,4 @@
+import { LessonSuiteScriptMenu } from '../editor/LessonEditorShell';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { collection, getDocs } from 'firebase/firestore';
@@ -270,7 +271,7 @@ function ResourceEditor({ id, uid }: { id: string; uid: string }) {
         <span className="rhl-pub" title={draft.publishedAt ? `Teachers see the edition published on ${new Date(draft.publishedAt).toLocaleDateString()} until you publish this draft.` : 'Private until its first edition is published.'}>{draft.publishedAt ? <Link to={`/resource-hub?activity=${publishedActivityId}`} target="_blank" rel="noopener noreferrer">Published {new Date(draft.publishedAt).toLocaleDateString('en-GB')} ↗</Link> : 'Not published yet'}</span>
       </div>
       <div className="rhl-head-r">
-        {tab === 'content' && <><button type="button" className="btn small-btn" onClick={() => openSuiteStructure('task')}>SuiteScript task</button><button type="button" className="btn small-btn" onClick={() => openSuiteStructure('activity')}>SuiteScript activity</button></>}
+        {tab === 'content' && <LessonSuiteScriptMenu onTask={() => openSuiteStructure('task')} onLesson={() => openSuiteStructure('activity')} disabledTask={!section || section.audience !== 'learner' || section.kind !== 'task'} disabledLesson={!suiteRows.length} />}
         <span className="seg rhl-view" role="radiogroup" aria-label="View">
           <button type="button" role="radio" aria-checked={tab === 'content' && !paper} className={tab === 'content' && !paper ? 'on' : ''} onClick={() => { setTab('content'); setPaper(false); }}>Digital</button>
           <button type="button" role="radio" aria-checked={tab === 'content' && paper} className={tab === 'content' && paper ? 'on' : ''} onClick={() => { setTab('content'); setPaper(true); }}>Paper</button>

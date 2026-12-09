@@ -7,7 +7,9 @@ import { Select } from '../components/Select';
 import { useAuth } from '../lib/auth';
 import { useSuper } from '../lib/admin';
 import { allTeacherClasses } from '../lib/coteach';
-import type { ClassDoc } from '../lib/classes';
+import type { ClassDoc, Item } from '../lib/classes';
+import { collection, getDocs } from 'firebase/firestore';
+import { db } from '../lib/firebase';
 import { HUB_ACTIVITIES, HUB_COLLECTIONS, type HubActivity, type HubCollection, type HubCollectionId } from './catalog';
 import { ResourceDetail } from './ResourceDetail';
 import { flushResourceMetrics, recordHubSearch } from './usageMetrics';
@@ -20,13 +22,15 @@ import { subscribeStaticKitOverride, type HubStaticOverride } from './hubStaticO
 import './hub.css';
 
 type Tab = 'discover' | 'collections' | 'shelves';
-type Filters = { level: string; interaction: string; time: string; prep: string };
-const DEFAULT_FILTERS: Filters = { level: 'All levels', interaction: 'Any interaction', time: 'Any length', prep: 'Any prep' };
+type Filters = { level: string; aim: string; mode: string; interaction: string; time: string; prep: string };
+const DEFAULT_FILTERS: Filters = { level: 'All levels', aim: 'Any language aim', mode: 'Any teaching mode', interaction: 'Any interaction', time: 'Any length', prep: 'Any prep' };
 const FILTER_CHOICES: Record<keyof Filters, string[]> = {
-  level: ['All levels', 'A1', 'A2', 'B1', 'B2', 'C1'],
+  level: ['All levels', 'A1', 'A2', 'A2/B1', 'B1', 'B2', 'C1'],
+  aim: ['Any language aim', 'Speaking', 'Grammar', 'Vocabulary', 'Listening', 'Reading', 'Writing', 'Pronunciation'],
+  mode: ['Any teaching mode', 'Face-to-face', 'Online'],
   interaction: ['Any interaction', 'Pairs', 'Small groups', 'Whole class', 'Teams'],
-  time: ['Any length', '40 minutes or less', '45 minutes or less', '50 minutes or less'],
-  prep: ['Any prep', 'Print', 'Print and cut'],
+  time: ['Any length', '10 minutes or less', '20 minutes or less', '30 minutes or less', '45 minutes or less', '60 minutes or less'],
+  prep: ['Any prep', 'No prep', 'Print', 'Print and cut'],
 };
 const TAB_LABELS: Record<Tab, string> = { discover: 'Discover', collections: 'Collections', shelves: 'My shelves' };
 const VISIBLE_TABS: Tab[] = ['discover', 'shelves'];
@@ -112,12 +116,26 @@ export function ResourceHubPage() {
   const [sort, setSort] = useState<'new' | 'short' | 'level'>('new');
   // The levels of the teacher's classes, for “For your classes”.
   const [levels, setLevels] = useState<string[]>([]);
+  const [teacherClasses, setTeacherClasses] = useState<ClassDoc[]>([]);
+  const [pickedClassId, setPickedClassId] = useState(preferredClassId || '');
+  const [nextLesson, setNextLesson] = useState<Item | null>(null);
+  const pickedClass = teacherClasses.find(row => row.id === pickedClassId);
   useEffect(() => {
     if (!user) return;
     let on = true;
-    allTeacherClasses(user.uid).then(rows => { if (on) setLevels([...new Set(rows.filter(r => r.status === 'active').map(r => (r.level || '').toUpperCase().match(/[ABC][12]/)?.[0] || '').filter(Boolean))]); }, () => {});
+    allTeacherClasses(user.uid).then(rows => { if (on) { const active = rows.filter(r => r.status === 'active'); setTeacherClasses(active); setPickedClassId(current => active.some(row => row.id === current) ? current : active[0]?.id || ''); setLevels([...new Set(active.map(r => (r.level || '').toUpperCase().match(/[ABC][12]/)?.[0] || '').filter(Boolean))]); } }, () => {});
     return () => { on = false; };
   }, [user]);
+  useEffect(() => {
+    setNextLesson(null);
+    if (!pickedClassId) return;
+    let active = true;
+    getDocs(collection(db, 'classes', pickedClassId, 'items')).then(snapshot => {
+      const upcoming = snapshot.docs.map(doc => ({ ...doc.data(), id: doc.id } as Item)).filter(item => item.type === 'lesson' && !!item.schedule?.at && item.schedule.at >= Date.now()).sort((a, b) => a.schedule!.at - b.schedule!.at);
+      if (active) setNextLesson(upcoming[0] ?? null);
+    }).catch(() => { if (active) setNextLesson(null); });
+    return () => { active = false; };
+  }, [pickedClassId]);
   // “/” goes to the search box, as on other sites.
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -145,6 +163,8 @@ export function ResourceHubPage() {
     const terms = query.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(term => term.length > 2 && !['the', 'for', 'and', 'with', 'want', 'need', 'that', 'some', 'have', 'class', 'lesson'].includes(term));
     const queryMatch = !terms.length || (describing ? terms.some(term => words.includes(term)) : terms.every(term => words.includes(term)));
     return queryMatch && (filters.level === 'All levels' || a.level.includes(filters.level))
+      && (filters.aim === 'Any language aim' || words.includes(filters.aim.toLowerCase()))
+      && (filters.mode === 'Any teaching mode' || a.mode.toLowerCase().includes(filters.mode.toLowerCase()))
       && (filters.interaction === 'Any interaction' || a.interaction.toLowerCase().includes(filters.interaction.toLowerCase()))
       && (filters.time === 'Any length' || a.minutes <= Number.parseInt(filters.time, 10))
       && (filters.prep === 'Any prep' || a.prep === filters.prep)
@@ -156,7 +176,7 @@ export function ResourceHubPage() {
   const activityCards = (items: HubActivity[]) => <div className="rh-activity-grid">{items.map(a => <ActivityCard key={a.id} activity={a} saved={hub.savedIds.includes(a.id)} onOpen={() => openActivity(a.id)} onSave={() => hub.toggleSaved(a.id)} />)}</div>;
   const collectionCards = (collections: HubCollection[]) => <div className="rh-collection-grid">{collections.map(c => <CollectionCard key={c.id} collection={c} readyCount={activities.filter(a => a.collectionId === c.id && a.status === 'ready').length} onClick={() => setRoute({ tab: 'collections', collection: c.id })} followed={hub.followedIds.includes(c.id)} onFollow={() => hub.toggleFollowed(c.id)} />)}</div>;
   const clearDetail = () => setRoute({ tab, collection: selectedCollection?.id });
-  return <div className="shell rh-app-shell"><TopBar><nav className="rh-top-links" aria-label="Resource Hub"><Link to="/archive">My files</Link></nav></TopBar>
+  return <div className="shell rh-app-shell"><TopBar><nav className="rh-top-links" aria-label="Resource Hub"><Link to="/my-files">My files</Link></nav></TopBar>
     <main className="rh-main">
       {/* One bar: Discover and My shelves on the home pages, the Hub's actions on every page. */}
       {/* Only when it has something in it: no empty bar on an activity page. */}
@@ -169,17 +189,19 @@ export function ResourceHubPage() {
           <section className="rh-collection-hero" style={{ '--rh-collection-accent': selectedCollection.accent } as CSSProperties}><img src={selectedCollection.cover} alt="" /><div><span className="rh-kicker">COLLECTION · BY ELT SUITE</span><h1>{selectedCollection.title}</h1><p>{selectedCollection.promise}</p><div className="rh-hero-facts"><span>{selectedCollection.level}</span><span>{activities.filter(a => a.collectionId === selectedCollection.id && a.status === 'ready').length ? `${activities.filter(a => a.collectionId === selectedCollection.id && a.status === 'ready').length} printable ${activities.filter(a => a.collectionId === selectedCollection.id && a.status === 'ready').length === 1 ? 'activity' : 'activities'}` : 'Coming soon'}</span></div><button type="button" className="rh-collection-hero-follow" aria-pressed={hub.followedIds.includes(selectedCollection.id)} onClick={() => hub.toggleFollowed(selectedCollection.id)}>{hub.followedIds.includes(selectedCollection.id) ? '✓ Following collection' : '+ Follow collection'}</button></div></section>
           {activities.some(a => a.collectionId === selectedCollection.id && a.status === 'ready') ? <><div className="rh-section-heading"><div><span className="rh-kicker">ACTIVITIES</span><h2>Explore {selectedCollection.title}</h2></div></div>{activityCards(activities.filter(a => a.collectionId === selectedCollection.id))}</> : <section className="rh-empty"><h2>In the making</h2><p>This collection is being prepared. Explore Off the Page while we add the complete activities.</p><button type="button" className="rh-primary" onClick={() => setRoute({ tab: 'collections', collection: 'otp' })}>Explore Off the Page <Icon name="arrow" /></button></section>}
         </> : tab === 'discover' ? <>
-          <section className="rh-discover-hero"><div className="rh-search" role="search"><Icon name="search" size={20} />{describing ? <textarea value={query} onChange={e => setQuery(e.target.value)} rows={2} placeholder="Tell us your topic, level or language goal…" aria-label="Describe the activity you need" /> : <input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Find a lesson, activity, topic or language point…  (press /)" aria-label="Search activities" />}{query && <button type="button" aria-label="Clear search" onClick={() => setQuery('')}><Icon name="close" size={16} /></button>}<button type="button" className="rh-describe" aria-pressed={describing} onClick={() => { setDescribing(!describing); setQuery(''); }}>{describing ? 'Simple search' : 'Describe what you need'}</button></div>{describing && <p className="rh-search-hint">We match words in activity titles and descriptions. Complete activities are marked “Printable activity”.</p>}<div className="rh-filter-row"><div className="rh-kinds" role="radiogroup" aria-label="What to show">{([['all', 'Everything'], ['lesson', 'Lessons'], ['activity', 'Activities']] as const).map(([k, l]) => <button key={k} type="button" role="radio" aria-checked={kind === k} className={kind === k ? 'on' : ''} onClick={() => setKind(k)}>{l}</button>)}</div>{(Object.keys(FILTER_CHOICES) as (keyof Filters)[]).map(k => <FilterMenu key={k} name={k} value={filters[k]} options={FILTER_CHOICES[k]} onChange={value => setFilters(prev => ({ ...prev, [k]: value }))} />)}<button type="button" className="rh-quick-chip" onClick={() => setRoute({ tab: 'collections', collection: 'nop' })}>No prep</button><button type="button" className="rh-quick-chip" onClick={() => setRoute({ tab: 'collections', collection: 'wfc' })}>Under 10 minutes</button><button type="button" className="rh-quick-chip" onClick={() => setQuery('speaking')}>Speaking</button><button type="button" className="rh-quick-chip" onClick={() => setQuery('pairs')}>Pair work</button><button type="button" className={onlineOnly ? 'rh-quick-chip on' : 'rh-quick-chip'} aria-pressed={onlineOnly} onClick={() => setOnlineOnly(value => !value)}>Works online</button></div></section>
+          <section className="rh-discover-hero"><div className="rh-search" role="search"><Icon name="search" size={20} />{describing ? <textarea value={query} onChange={e => setQuery(e.target.value)} rows={2} placeholder="Tell us your topic, level or language goal…" aria-label="Describe the activity you need" /> : <input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Find a lesson, activity, topic or language point…  (press /)" aria-label="Search activities" />}{query && <button type="button" aria-label="Clear search" onClick={() => setQuery('')}><Icon name="close" size={16} /></button>}<button type="button" className="rh-describe" aria-pressed={describing} onClick={() => { setDescribing(!describing); setQuery(''); }}>{describing ? 'Simple search' : 'Describe what you need'}</button></div>{describing && <p className="rh-search-hint">We match words in activity titles and descriptions. Complete activities are marked “Printable activity”.</p>}<div className="rh-filter-row"><div className="rh-kinds" role="radiogroup" aria-label="What to show">{([['all', 'Everything'], ['lesson', 'Lessons'], ['activity', 'Activities']] as const).map(([k, l]) => <button key={k} type="button" role="radio" aria-checked={kind === k} className={kind === k ? 'on' : ''} onClick={() => setKind(k)}>{l}</button>)}</div>{(Object.keys(FILTER_CHOICES) as (keyof Filters)[]).map(k => <FilterMenu key={k} name={({ level: 'Level', aim: 'Language aim', mode: 'Teaching mode', interaction: 'Grouping', time: 'Time', prep: 'Preparation' })[k]} value={filters[k]} options={FILTER_CHOICES[k]} onChange={value => setFilters(prev => ({ ...prev, [k]: value }))} />)}<button type="button" className="rh-quick-chip" onClick={() => setFilters(current => ({ ...current, prep: 'No prep' }))}>No prep</button><button type="button" className="rh-quick-chip" onClick={() => setFilters(current => ({ ...current, time: '10 minutes or less' }))}>10 minutes or less</button><button type="button" className="rh-quick-chip" onClick={() => setQuery('speaking')}>Speaking</button><button type="button" className="rh-quick-chip" onClick={() => setQuery('pairs')}>Pair work</button><button type="button" className={onlineOnly ? 'rh-quick-chip on' : 'rh-quick-chip'} aria-pressed={onlineOnly} onClick={() => setOnlineOnly(value => !value)}>Works online</button></div></section>
           {query || onlineOnly || kind !== 'all' || Object.values(filters).some((value, i) => value !== Object.values(DEFAULT_FILTERS)[i]) ? <section className="rh-section"><div className="rh-section-heading"><div><span className="rh-kicker">SEARCH RESULTS</span><h2>{matches.length === 1 ? '1 match' : `${matches.length} matches`}</h2></div><span className="rh-sort"><Select value={sort} options={[{ v: 'new', label: 'Newest first' }, { v: 'short', label: 'Shortest first' }, { v: 'level', label: 'By level' }]} onChange={v => setSort(v as 'new' | 'short' | 'level')} label="Sort" search={false} /></span><button type="button" className="rh-text-button" onClick={() => { setQuery(''); setFilters(DEFAULT_FILTERS); setOnlineOnly(false); setKind('all'); }}>Clear filters</button></div>{matches.length ? activityCards(matches) : <div className="rh-empty"><h2>Nothing matched this search</h2><p>Try a language point such as “past simple” or choose fewer filters.</p></div>}</section> : <>
             <div className="rh-discover-home">
             {(() => { const recent = hub.recentIds.map(id => activities.find(a => a.id === id)).filter((a): a is HubActivity => !!a && a.status === 'ready').slice(0, 6); return recent.length ? <section className="rh-section rh-recent" aria-labelledby="rh-recent-title"><h2 id="rh-recent-title">Pick up where you left off</h2><div className="rh-recent-strip">{recent.map(a => { const page = a.pages.find(item => item.audience === 'learner') ?? a.pages[0]; return <button key={a.id} type="button" className="rh-recent-item" onClick={() => openActivity(a.id)}><span className="rh-recent-art" aria-hidden="true">{page ? <img src={page.image} alt="" /> : <b>{a.number}</b>}</span><span className="rh-recent-t"><strong>{a.title}</strong><small>{[a.level, `${a.minutes} min`, a.interaction].filter(Boolean).join(' · ')}</small></span></button>; })}</div></section> : null; })()}
             {(() => {
               const ready = [...activities].filter(a => a.status === 'ready').sort((a, b) => (b.publishedAt ?? 0) - (a.publishedAt ?? 0));
-              const fit = levels.length ? ready.filter(a => levels.some(l => a.level.toUpperCase().includes(l))).slice(0, 4) : [];
+              const selectedLevels = pickedClass?.level?.toUpperCase().match(/[ABC][12]/g) ?? levels;
+              const lessonWords = (nextLesson?.title || '').toLowerCase().split(/\W+/).filter(word => word.length > 3);
+              const fit = selectedLevels.length ? ready.filter(a => selectedLevels.some(l => a.level.toUpperCase().includes(l))).sort((a, b) => lessonWords.filter(word => `${b.title} ${b.focus} ${b.tags.join(' ')}`.toLowerCase().includes(word)).length - lessonWords.filter(word => `${a.title} ${a.focus} ${a.tags.join(' ')}`.toLowerCase().includes(word)).length).slice(0, 4) : [];
               const shown = new Set(fit.map(a => a.id));
               const fresh = ready.filter(a => !shown.has(a.id)).slice(0, 4);
               return <>
-                {fit.length > 0 && <section className="rh-section"><div className="rh-section-heading"><div><h2>For your classes</h2><p>At {levels.join(', ')}, the levels you teach</p></div></div>{activityCards(fit)}</section>}
+                {teacherClasses.length > 0 && <section className="rh-section rh-picked"><div className="rh-section-heading"><div><h2>Picked for your class</h2><p>{pickedClass?.level ? `At ${pickedClass.level}` : 'Choose a Class with a level set'}{nextLesson ? ` · Next lesson: ${nextLesson.title}` : ''}</p></div><Select value={pickedClassId} options={teacherClasses.map(row => ({ v: row.id, label: row.name }))} onChange={setPickedClassId} label="Class for recommendations" /></div>{fit.length ? activityCards(fit) : <p className="rh-muted">No published activities match this level yet. Search all resources above.</p>}</section>}
                 {fresh.length > 0 && <section className="rh-section"><div className="rh-section-heading"><div><h2>New in the Hub</h2></div><button type="button" className="rh-text-button" onClick={() => setRoute({ tab: 'collections', collection: 'otp' })}>See Off the Page <Icon name="arrow" size={15} /></button></div>{activityCards(fresh)}</section>}
               </>;
             })()}

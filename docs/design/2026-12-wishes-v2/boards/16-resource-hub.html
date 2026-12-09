@@ -1,0 +1,453 @@
+<!doctype html>
+<html lang="en-GB"><head><meta charset="utf-8"><title>16 Resource Hub</title>
+<link rel="stylesheet" href="../assets/base.css">
+<link rel="stylesheet" href="../assets/r5.css">
+<script src="../assets/icons.js"></script>
+<script src="../assets/appmarks.js"></script>
+<script src="../assets/r5.js"></script>
+<style>
+.hub { --hub: #74762f; --hub-soft: #f1f1e4; }
+.hub-sub { display: flex; align-items: center; gap: 24px; padding: 0 24px; height: 52px; border-bottom: 1px solid rgba(51,48,44,.1); background: #f7f7f6; }
+.hub-sub .t { font: 600 14px var(--sans); color: #77726b; height: 52px; display: inline-flex; align-items: center; border-bottom: 2px solid transparent; }
+.hub-sub .t.on { color: var(--ink); border-color: var(--hub); }
+.hub-sub .sp { flex: 1; }
+.hero { padding: 32px 24px 24px; background: linear-gradient(180deg, #f4f4ea, #f7f7f6); }
+.hero h2 { font: 600 32px/1.1 var(--serif); margin: 0 0 16px; letter-spacing: -.01em; }
+.sbox { display: flex; align-items: center; gap: 12px; height: 56px; padding: 0 8px 0 20px; border-radius: 16px; background: #fff; box-shadow: 0 0 0 1px rgba(51,48,44,.14), 0 8px 24px -16px rgba(40,30,20,.4); font: 500 17px var(--sans); color: #8a857e; }
+.sbox .q { color: var(--ink); }
+.sbox .sp { flex: 1; }
+.sbox .btn { height: 40px; }
+.filters { display: flex; gap: 8px; margin-top: 16px; flex-wrap: wrap; align-items: center; }
+.dd2 { height: 36px; display: inline-flex; align-items: center; gap: 8px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--hair-strong); background: #fff; font: 600 13px var(--sans); }
+.dd2 b { font-weight: 700; color: var(--hub); }
+.dd2 svg { width: 14px; height: 14px; opacity: .6; }
+.tog { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--hair-strong); background: #fff; font: 600 13px var(--sans); }
+.tog i.sw { width: 28px; height: 16px; border-radius: 99px; background: #d6d3cd; position: relative; font-style: normal; }
+.tog i.sw::after { content: ''; position: absolute; left: 2px; top: 2px; width: 12px; height: 12px; border-radius: 50%; background: #fff; }
+.tog.on i.sw { background: var(--hub); } .tog.on i.sw::after { left: 14px; }
+.zone { padding: 24px; }
+.zh { display: flex; align-items: baseline; gap: 16px; margin-bottom: 16px; }
+.zh h3 { font: 600 22px/1.2 var(--serif); margin: 0; }
+.zh .sp { flex: 1; }
+.zh a { font: 700 13px var(--sans); color: var(--hub); text-decoration: none; }
+.cls { display: flex; gap: 8px; }
+.cls .chip.on { background: var(--hub); border-color: var(--hub); }
+.grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+.grid3c { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+/* Activity card */
+.ac { background: #fff; border-radius: 16px; box-shadow: 0 0 0 1px #e8e6e1; overflow: hidden; display: flex; flex-direction: column; }
+.ac-top { height: 168px; background: var(--c, #e9e4d8); position: relative; display: flex; align-items: flex-end; justify-content: center; padding-top: 16px; overflow: hidden; }
+.mini { width: 150px; height: 160px; background: #fff; border-radius: 4px 4px 0 0; box-shadow: 0 -2px 12px rgba(0,0,0,.12); padding: 8px; position: relative; }
+.mini .band { height: 20px; border-radius: 2px; background: #ecebe7; display: flex; align-items: center; padding: 0 4px; gap: 4px; }
+.mini .band::before { content: ''; width: 24px; height: 8px; border-radius: 2px; background: #fff; }
+.mini .band::after { content: ''; flex: 1; height: 4px; border-radius: 2px; background: #b8b3ab; margin-right: 32px; }
+.mini .ex { display: flex; gap: 4px; margin-top: 8px; align-items: center; }
+.mini .ex b { width: 8px; height: 8px; border-radius: 2px; background: var(--a, #d98f63); }
+.mini .ex i { height: 4px; border-radius: 2px; background: #3a3631; flex: 1; opacity: .7; }
+.mini .ln { height: 3px; border-radius: 2px; background: #d6d3cd; margin: 6px 0 0 12px; }
+.mini .gr { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 8px 0 0 12px; }
+.mini .gr span { height: 16px; border: 1px solid #d6d3cd; border-radius: 2px; }
+.ac-top .sv { position: absolute; top: 12px; right: 12px; width: 30px; height: 30px; border-radius: 50%; background: rgba(255,255,255,.92); display: grid; place-items: center; }
+.ac-top .sv svg { width: 16px; height: 16px; }
+.ac-top .col { position: absolute; top: 12px; left: 12px; font: 800 9px var(--sans); letter-spacing: .14em; text-transform: uppercase; background: rgba(255,255,255,.92); border-radius: 99px; padding: 4px 8px; }
+.ac-b { padding: 16px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
+.ac-t { font: 600 18px/1.2 var(--serif); }
+.ac-aim { font-size: 13.5px; color: #5a5650; line-height: 1.4; }
+.ac-meta { display: flex; gap: 4px; flex-wrap: wrap; }
+.ac-fit { margin-top: auto; padding-top: 8px; border-top: 1px solid #efedea; display: flex; gap: 8px; align-items: center; font: 600 12px var(--sans); color: #3f5f46; }
+.ac-fit.no { color: #8c4a2a; }
+.ac-fit svg { width: 14px; height: 14px; }
+/* Collections shelf */
+.shelf { display: grid; grid-template-columns: repeat(6, 1fr); gap: 16px; }
+.cov { border-radius: 12px; overflow: hidden; background: #fff; box-shadow: 0 0 0 1px #e8e6e1; }
+.cov-art { height: 120px; position: relative; overflow: hidden; }
+.cov-b { padding: 12px; }
+.cov-b b { display: block; font: 600 15px/1.2 var(--serif); }
+.cov-b span { font: 600 12px var(--sans); color: #77726b; }
+.cov.soon { opacity: .72; }
+.cov.soon .cov-b span { color: #8a857e; font-style: italic; }
+/* quick finds */
+.qf { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+.qf div { border-radius: 16px; padding: 16px; background: #fff; box-shadow: 0 0 0 1px #e8e6e1; display: flex; gap: 12px; align-items: center; }
+.qf .qi { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--hub-soft); color: var(--hub); flex: none; }
+.qf .qi svg { width: 20px; height: 20px; }
+.qf b { display: block; font: 700 14px var(--sans); }
+.qf span { font-size: 12.5px; color: #77726b; }
+/* understood line */
+.und { display: flex; align-items: center; gap: 8px; margin-top: 16px; flex-wrap: wrap; font: 600 13px var(--sans); color: #5a5650; }
+.und .chip { background: var(--hub-soft); border-color: transparent; color: #4c4e1c; }
+.und .n { margin-left: auto; font-weight: 700; color: var(--ink); }
+.res { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
+.nomatch { border-radius: 16px; background: #fff; box-shadow: 0 0 0 1px #e8e6e1; padding: 24px; display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+.nomatch h4 { font: 600 20px/1.2 var(--serif); margin: 0 0 8px; }
+.relax { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
+.relax div { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 12px; background: #f7f6f2; font-size: 14px; }
+.relax div b { margin-left: auto; font: 700 13px var(--sans); color: var(--hub); }
+.near { display: flex; flex-direction: column; gap: 8px; }
+.near div { display: flex; gap: 12px; align-items: center; padding: 12px; border-radius: 12px; box-shadow: 0 0 0 1px #ebe8e3; font-size: 14px; }
+.near div .tag { margin-left: auto; }
+/* detail */
+.det { display: grid; grid-template-columns: 1fr 360px; gap: 24px; padding: 24px; }
+.det-head { display: flex; align-items: flex-start; gap: 16px; margin-bottom: 16px; }
+.det-head h2 { font: 600 30px/1.1 var(--serif); margin: 4px 0 8px; }
+.prev { background: #e7e5e0; border-radius: 16px; padding: 24px; display: flex; justify-content: center; gap: 24px; }
+.a4 { width: 400px; height: 566px; background: #fff; box-shadow: 0 8px 24px -8px rgba(0,0,0,.25); padding: 24px; position: relative; font-family: var(--serif); }
+.a4 .band { height: 64px; border-radius: 4px; background: #ecebe7; display: flex; align-items: center; padding: 0 12px; gap: 12px; }
+.a4 .band .nm { width: 96px; height: 28px; background: #fff; border-radius: 4px; font: 700 8px var(--sans); color: #8a857e; padding: 4px; }
+.a4 .band .ti { font: 800 15px var(--sans); color: #262420; flex: 1; }
+.a4 .band .kc { font: 800 7px var(--sans); letter-spacing: .1em; text-transform: uppercase; background: #fff; padding: 4px 8px; border-radius: 99px; }
+.a4 .exh { display: flex; gap: 8px; align-items: baseline; margin: 16px 0 8px; font: 700 11px var(--sans); }
+.a4 .exh b { color: #d98f63; font-size: 13px; }
+.a4 table { width: 100%; border-collapse: collapse; font-size: 10px; }
+.a4 td { border-bottom: 1px solid #d6d3cd; padding: 8px 4px; }
+.a4 td:first-child { width: 58%; }
+.a4 .foot { position: absolute; left: 24px; right: 24px; bottom: 16px; display: flex; justify-content: space-between; font: 600 7px var(--sans); color: #66615b; }
+.a4 .foot b { background: #d98f63; color: #fff; border-radius: 99px; padding: 2px 6px; }
+.side { display: flex; flex-direction: column; gap: 16px; }
+.facts { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; font-size: 13.5px; }
+.facts dt { color: #77726b; font-weight: 600; }
+.facts dd { margin: 0; font-weight: 600; }
+.bigbtn { height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; gap: 8px; font: 700 15px var(--sans); border: 1px solid var(--hair-strong); background: #fff; }
+.bigbtn.pri { background: var(--hub); border-color: var(--hub); color: #fff; }
+.bigbtn svg { width: 18px; height: 18px; }
+/* dialog */
+.dlg { width: 720px; background: #fff; border-radius: 20px; box-shadow: 0 32px 64px -24px rgba(20,15,10,.5), 0 0 0 1px rgba(0,0,0,.06); overflow: hidden; }
+.dlg-h { padding: 24px 24px 16px; display: flex; gap: 16px; align-items: flex-start; }
+.dlg-h h3 { font: 600 24px/1.15 var(--serif); margin: 4px 0 4px; }
+.dlg-h p { margin: 0; color: #66615b; font-size: 14px; }
+.dlg-b { padding: 0 24px 24px; display: flex; flex-direction: column; gap: 24px; }
+.step { display: flex; flex-direction: column; gap: 12px; }
+.step > b { font: 800 11px var(--sans); letter-spacing: .14em; text-transform: uppercase; color: #8a857e; }
+.ccards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.cc { display: flex; gap: 12px; align-items: center; padding: 12px; border-radius: 12px; box-shadow: 0 0 0 1px #e6e4e0; }
+.cc.on { box-shadow: 0 0 0 2px var(--hub); background: #fafaf2; }
+.cc .av { width: 32px; height: 32px; border-radius: 8px; display: grid; place-items: center; color: #fff; font: 700 14px var(--serif); flex: none; }
+.cc b { display: block; font: 700 14px var(--sans); }
+.cc span { font-size: 12px; color: #77726b; }
+.where { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.wh { border-radius: 16px; padding: 16px; box-shadow: 0 0 0 1px #e6e4e0; display: flex; flex-direction: column; gap: 12px; }
+.wh.on { box-shadow: 0 0 0 2px var(--hub); background: #fafaf2; }
+.wh-t { display: flex; gap: 12px; align-items: center; font: 700 15px var(--sans); }
+.wh-t .rd { width: 18px; height: 18px; border-radius: 50%; box-shadow: inset 0 0 0 2px #b4afa8; flex: none; }
+.wh.on .wh-t .rd { box-shadow: inset 0 0 0 5px var(--hub); }
+.wh .inp { height: 36px; border-radius: 10px; box-shadow: inset 0 0 0 1px var(--hair-strong); display: flex; align-items: center; padding: 0 12px; font: 500 14px var(--sans); gap: 8px; background: #fff; }
+.wh .inp .sp { flex: 1; }
+.wh .inp svg { width: 14px; height: 14px; opacity: .6; }
+.wh small { color: #77726b; font-size: 12.5px; line-height: 1.4; }
+.how { display: flex; gap: 8px; flex-wrap: wrap; }
+.how .chip.on { background: var(--hub-soft); border-color: var(--hub); color: #4c4e1c; }
+.dlg-f { padding: 16px 24px; border-top: 1px solid #efedea; display: flex; align-items: center; gap: 12px; background: #fbfaf8; }
+.dlg-f .sp { flex: 1; }
+.dlg-f .btn.primary { background: var(--hub); border-color: var(--hub); }
+/* editor + drawer */
+.ed { display: grid; grid-template-columns: 240px 1fr 420px; height: 640px; }
+.ed-list { border-right: 1px solid #ebe8e3; padding: 16px; display: flex; flex-direction: column; gap: 8px; }
+.ed-list b { font: 600 18px var(--serif); margin-bottom: 8px; }
+.ed-list .tr { display: flex; gap: 8px; align-items: center; padding: 8px 12px; border-radius: 10px; font: 600 14px var(--sans); }
+.ed-list .tr.on { background: #fff; box-shadow: 0 0 0 1px #e6e4e0; }
+.ed-list .tr .n { color: var(--accent-text); width: 16px; }
+.ed-main { padding: 24px; display: flex; flex-direction: column; gap: 16px; }
+.starts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.st { border-radius: 14px; padding: 16px; background: #fff; box-shadow: 0 0 0 1px #e6e4e0; display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: #66615b; }
+.st b { font: 700 14px var(--sans); color: var(--ink); display: flex; gap: 8px; align-items: center; }
+.st b svg { width: 18px; height: 18px; }
+.st.on { box-shadow: 0 0 0 2px var(--hub); background: #fafaf2; }
+.drawer { border-left: 1px solid #ebe8e3; background: #fff; display: flex; flex-direction: column; box-shadow: -16px 0 32px -24px rgba(0,0,0,.3); }
+.drawer-h { padding: 16px; border-bottom: 1px solid #efedea; display: flex; flex-direction: column; gap: 12px; }
+.drawer-h .t { display: flex; align-items: center; gap: 12px; font: 600 18px var(--serif); }
+.drawer-h .t .sp { flex: 1; }
+.dsearch { height: 40px; border-radius: 12px; box-shadow: inset 0 0 0 1px var(--hair-strong); display: flex; align-items: center; gap: 8px; padding: 0 12px; font: 500 14px var(--sans); color: #8a857e; }
+.dsearch svg { width: 16px; height: 16px; }
+.drows { padding: 8px; display: flex; flex-direction: column; gap: 8px; overflow: hidden; }
+.dr { display: grid; grid-template-columns: 64px 1fr; gap: 12px; padding: 12px; border-radius: 12px; }
+.dr.on { background: #fafaf2; box-shadow: 0 0 0 1px #d9dac0; }
+.dr .th { width: 64px; height: 80px; border-radius: 4px; background: #fff; box-shadow: 0 0 0 1px #e1ded8; padding: 4px; }
+.dr .th i { display: block; height: 8px; background: #ecebe7; border-radius: 2px; }
+.dr .th u { display: block; height: 2px; background: #d6d3cd; margin-top: 6px; text-decoration: none; }
+.dr b { font: 600 15px var(--serif); display: block; }
+.dr .m { font-size: 12px; color: #77726b; margin: 4px 0 8px; }
+.dr .parts { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.dr .parts span { display: flex; gap: 8px; align-items: center; }
+.ck { width: 16px; height: 16px; border-radius: 4px; box-shadow: inset 0 0 0 1.5px #b4afa8; flex: none; display: grid; place-items: center; }
+.ck.on { background: var(--hub); box-shadow: none; }
+.ck.on::after { content: ''; width: 8px; height: 4px; border-left: 2px solid #fff; border-bottom: 2px solid #fff; transform: rotate(-45deg) translate(1px, -1px); }
+.drawer-f { margin-top: auto; padding: 16px; border-top: 1px solid #efedea; display: flex; gap: 8px; align-items: center; }
+.drawer-f .sp { flex: 1; }
+.drawer-f .btn.primary { background: var(--hub); border-color: var(--hub); }
+/* phone */
+.ph-hub .hd { display: flex; align-items: center; gap: 12px; padding: 8px 16px 12px; }
+.ph-hub .sb { margin: 0 16px; height: 48px; border-radius: 14px; background: #fff; box-shadow: 0 0 0 1px rgba(51,48,44,.14); display: flex; align-items: center; gap: 8px; padding: 0 16px; color: #8a857e; font: 500 15px var(--sans); }
+.ph-hub .sb svg { width: 18px; height: 18px; }
+.ph-hub .fl { display: flex; gap: 8px; padding: 12px 16px; overflow: hidden; }
+.ph-hub .sec2 { padding: 8px 16px; }
+.ph-hub .sec2 h4 { font: 600 18px var(--serif); margin: 8px 0 12px; }
+.ph-card { display: grid; grid-template-columns: 88px 1fr; gap: 12px; padding: 12px; border-radius: 16px; background: #fff; box-shadow: 0 0 0 1px #e8e6e1; margin-bottom: 8px; }
+.ph-card .th { height: 104px; border-radius: 8px; background: var(--c); display: flex; align-items: flex-end; justify-content: center; overflow: hidden; }
+.ph-card .th i { width: 64px; height: 88px; background: #fff; border-radius: 2px 2px 0 0; }
+.ph-card b { font: 600 16px/1.2 var(--serif); display: block; }
+.ph-card .m { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 8px; }
+.ph-tabs { margin-top: auto; display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid #ebe8e3; background: #fff; padding: 8px 0 24px; }
+.ph-tabs span { display: flex; flex-direction: column; align-items: center; gap: 4px; font: 700 11px var(--sans); color: #8a857e; }
+.ph-tabs span.on { color: var(--hub); }
+.ph-tabs svg { width: 22px; height: 22px; }
+</style></head><body>
+<div class="board hub">
+  <div class="board-head"><div>
+    <div class="board-kicker">Board 16 · Resource Hub</div>
+    <h1 class="board-title">Find the right activity for this class, and know before you open it</h1>
+    <p class="board-lede">Built on the study of 360 simulated teachers (December 2026): teachers search when they know the language point (182 of 360), browse collections when they don’t (122), and check the language aim and level before anything else. Every card now says what learners do, how long it takes, the grouping and anything that could rule it out. The Hub says what it understood, never hides a mismatch, and says so plainly when nothing fits.</p>
+  </div><span class="tag-proposed">Proposed · illustrative activities</span></div>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">A · Today</span><h2 class="sec-title">Discover as it is now</h2><span class="sec-note">Captured from the current build</span></div>
+    <div class="ba">
+      <div><span class="lbl">Before</span><img class="before-img" src="../before/hub-discover.png" alt="The Resource Hub Discover page today"></div>
+      <div class="why" style="grid-template-columns:1fr">
+        <div><b>One small card, then a wall of collections</b>The only activity sits in a 340 px card. Six large collection boxes follow, most saying “Coming soon”, so the page reads as empty.</div>
+        <div><b>Filters that don’t say what they did</b>“Under 10 minutes” opens a collection instead of filtering. Typing “C2” finds an A2–B1 activity; “present perfect online” hides an online one (study, ten search checks).</div>
+        <div><b>Cards don’t answer “Will this work with my learners?”</b>Grouping and level are there, but not what learners do, whether it needs printing, or whether it works one-to-one.</div>
+        <div><b>No Collections tab</b>The study’s teachers expect Discover, Collections and My shelves. Today Collections live only inside Discover.</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">B · Discover</span><h2 class="sec-title">Search first, then what fits your classes</h2><span class="sec-note">Desktop, 1408 px</span></div>
+    <div class="win">
+      <div data-tb='{"app":"resourcehub"}'></div>
+      <div class="hub-sub"><span class="t on">Discover</span><span class="t">Collections</span><span class="t">My shelves · 4</span><span class="sp"></span><span class="btn sm"><i data-i="paper"></i>Print Desk · 2</span></div>
+      <div class="hero">
+        <h2>What do your learners need next?</h2>
+        <div class="sbox"><i data-i="search"></i><span>Try “present perfect”, “speaking B1” or “a 10-minute warmer”</span><span class="sp"></span><span class="btn sm ghost"><i data-i="sparkle"></i>Describe what you need</span></div>
+        <div class="filters">
+          <span class="dd2">Level <i data-i="chevd"></i></span>
+          <span class="dd2">Language focus or skill <i data-i="chevd"></i></span>
+          <span class="dd2">Time <i data-i="chevd"></i></span>
+          <span class="dd2">Grouping <i data-i="chevd"></i></span>
+          <span class="tog"><i class="sw"></i>Works online</span>
+          <span class="dd2"><i data-i="filter"></i>More filters</span>
+        </div>
+      </div>
+      <div class="zone">
+        <div class="zh"><h3>For your classes</h3><span class="cls"><span class="chip on">B1 Tuesday · 12 learners</span><span class="chip">A2 Teens · 18</span><span class="chip">Marta · one-to-one</span></span><span class="sp"></span><a>See all 14 →</a></div>
+        <div class="grid4" id="forYou"></div>
+      </div>
+      <div class="zone" style="padding-top:0">
+        <div class="zh"><h3>Quick finds</h3><span class="muted small">These filter every collection, not one</span></div>
+        <div class="qf">
+          <div><span class="qi"><i data-i="clock"></i></span><span><b>Under 10 minutes</b><span>Warmers, fillers and coolers · 23</span></span></div>
+          <div><span class="qi"><i data-i="bolt"></i></span><span><b>No prep</b><span>Nothing to print or cut · 31</span></span></div>
+          <div><span class="qi"><i data-i="user"></i></span><span><b>Works one-to-one</b><span>You can take the other role · 17</span></span></div>
+          <div><span class="qi"><i data-i="globe"></i></span><span><b>Works online</b><span>Checked by an editor · 26</span></span></div>
+        </div>
+      </div>
+      <div class="zone" style="padding-top:0">
+        <div class="zh"><h3>Collections</h3><span class="muted small">Photocopiable books by ELT Suite</span><span class="sp"></span><a>All collections →</a></div>
+        <div class="shelf" id="shelf"></div>
+      </div>
+    </div>
+    <div class="notes n3">
+      <div class="note"><h4>Order of the page</h4><p>Search and filters, then “For your classes” (the class level, size and way of teaching are known), then quick finds, then collections. Ready material first: collections that are still coming sit last on the shelf and look quieter, so they can’t be mistaken for printable worksheets.</p></div>
+      <div class="note"><h4>The class chips</h4><p>One chip per active class. Choosing one changes the row and the fit line on every card (“Fits B1 Tuesday” or the reason it doesn’t). A teacher with no class sees “Ready to try” instead, and can still save or print.</p></div>
+      <div class="note"><h4>Collections tab comes back</h4><p>Discover · Collections · My shelves, the names the study’s teachers used. Back from any page keeps the search, filters and scroll.</p></div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">C · Results</span><h2 class="sec-title">It says what it understood, and when nothing fits</h2></div>
+    <div class="grid2">
+      <div class="win">
+        <div class="hero" style="padding:24px">
+          <div class="sbox"><i data-i="search"></i><span class="q">present perfect online 10 minutes</span><span class="sp"></span><span class="btn sm ghost">Clear</span></div>
+          <div class="und">Looking for <span class="chip x">Present perfect</span><span class="chip x">Works online</span><span class="chip x">Up to 10 min</span><span class="n">3 ready activities</span></div>
+        </div>
+        <div class="zone" style="padding-top:8px"><div class="res" id="res"></div></div>
+      </div>
+      <div class="win">
+        <div class="hero" style="padding:24px">
+          <div class="sbox"><i data-i="search"></i><span class="q">present perfect C2 pairwork</span><span class="sp"></span><span class="btn sm ghost">Clear</span></div>
+          <div class="und">Looking for <span class="chip x">Present perfect</span><span class="chip x">C2</span><span class="chip x">Pairs</span><span class="n">0 ready</span></div>
+        </div>
+        <div class="zone" style="padding-top:8px">
+          <div class="nomatch" style="grid-template-columns:1fr">
+            <div><h4>No ready activities match all three</h4><p class="muted" style="margin:0;font-size:14px">Remove one and keep the others:</p>
+              <div class="relax"><div>Without <span class="chip soft">C2</span><b>4 activities →</b></div><div>Without <span class="chip soft">Pairs</span><b>0</b></div><div>Without <span class="chip soft">Present perfect</span><b>2 activities →</b></div></div>
+            </div>
+            <div><span class="kick" style="color:#77726b">Close, but one thing is different</span>
+              <div class="near" style="margin-top:12px">
+                <div><b>Have You Ever…?</b><span class="tag warn">A2–B1, not C2</span></div>
+                <div><b>Life Experiences Line-up</b><span class="tag warn">Whole class, not pairs</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="notes n3">
+      <div class="note"><h4>What the Hub understood</h4><p>Words that are filters become chips: levels (A1–C2, including two-letter ones), times, “online”, groupings. Each chip can be removed. A word match never overrides a filter: a 35-minute activity never appears for “10 minutes”.</p></div>
+      <div class="note"><h4>“Nothing fits” is a good answer</h4><p>Say it plainly, then offer to drop one condition with the count each would give. Near matches are shown apart, each with the one thing that’s different.</p></div>
+      <div class="note"><h4>Suitability we can’t confirm</h4><p>A card shows “Works one-to-one” or “Needs 4+ learners” only when an editor has checked it. If the facts are missing: “Suitability not checked yet”.</p></div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">D · An activity</span><h2 class="sec-title">The learner page first, big enough to read</h2></div>
+    <div class="win">
+      <div data-tb='{"app":"resourcehub","crumbs":["Discover","Off the Page","Have You Ever…?"]}'></div>
+      <div class="det">
+        <div>
+          <div class="det-head"><div style="flex:1"><span class="kick" style="color:#74762f">Off the Page · 002</span><h2>Have You Ever…?</h2><div class="ac-meta"><span class="tag">A2–B1</span><span class="tag">Present perfect for experience</span><span class="tag">35 min</span><span class="tag">Whole class mingle</span><span class="tag ok">Works online</span><span class="tag warn">Needs 6+ learners</span></div></div></div>
+          <div style="display:flex;align-items:center;gap:16px;margin-bottom:16px"><span class="seg2"><span class="on"><i data-i="paper"></i>Learner pages</span><span><i data-i="book"></i>Teacher notes</span><span><i data-i="key"></i>Answer key</span></span><span class="sp" style="flex:1"></span><span class="muted small">Page 1 of 2</span><span class="btn sm"><i data-i="screen"></i>As learners see it online</span></div>
+          <div class="prev">
+            <div class="a4"><div class="band"><span class="nm">Name</span><span class="ti">Have You Ever…?</span><span class="kc">A2–B1</span></div>
+              <div class="exh"><b>1</b>Find someone who has… Ask “Have you ever…?” Write their name.</div>
+              <table><tr><td>…been to another country?</td><td></td></tr><tr><td>…eaten something very unusual?</td><td></td></tr><tr><td>…met someone famous?</td><td></td></tr><tr><td>…lost something important?</td><td></td></tr><tr><td>…stayed up all night?</td><td></td></tr><tr><td>…won a prize?</td><td></td></tr></table>
+              <div class="exh"><b>2</b>Ask one more question. When? Where? Who with?</div>
+              <table><tr><td>Example: When did you go?</td><td></td></tr><tr><td></td><td></td></tr></table>
+              <div class="foot"><span>Off the Page · Have You Ever…?</span><b>1</b></div></div>
+            <div class="a4" style="opacity:.55"><div class="band"><span class="nm">Name</span><span class="ti">Have You Ever…?</span><span class="kc">A2–B1</span></div><div class="exh"><b>3</b>Tell the class about one person.</div><div class="foot"><span>Off the Page · Have You Ever…?</span><b>2</b></div></div>
+          </div>
+        </div>
+        <div class="side">
+          <div class="panel" style="display:flex;flex-direction:column;gap:12px">
+            <span class="bigbtn pri"><i data-i="class"></i>Copy to a class</span>
+            <span class="bigbtn"><i data-i="sparkle"></i>Adapt for my class</span>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><span class="btn"><i data-i="paper"></i>Print</span><span class="btn"><i data-i="star"></i>Save</span></div>
+          </div>
+          <div class="panel">
+            <span class="kick" style="color:#77726b">What learners do</span>
+            <p style="font:500 15px/1.5 var(--serif);margin:8px 0 16px">Learners walk around and find classmates who have had each experience, then ask one follow-up question.</p>
+            <dl class="facts"><dt>Level</dt><dd>A2–B1</dd><dt>Aim</dt><dd>Present perfect for experience</dd><dt>Time</dt><dd>35 minutes</dd><dt>Grouping</dt><dd>Whole class mingle, 6 or more</dd><dt>One-to-one</dt><dd>Not suitable</dd><dt>Online</dt><dd>Yes, in breakout rooms</dd><dt>Prep</dt><dd>Print one page each</dd></dl>
+          </div>
+          <div class="panel" style="background:#f7f7ef;box-shadow:0 0 0 1px #e3e4cf"><b style="font:700 14px var(--sans)">Fits B1 Tuesday</b><p class="small muted" style="margin:4px 0 0">12 learners, in person. The level is a little low: Adapt for my class can make it B1.</p></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">E · Adapt for my class</span><h2 class="sec-title">Choose the class, then a new lesson or one you have</h2><span class="sec-note">The same “Where should it go?” step is used by Copy to a class</span></div>
+    <div class="row" style="gap:32px;align-items:flex-start">
+      <div class="dlg">
+        <div class="dlg-h"><div style="flex:1"><span class="kick" style="color:#74762f">Adapt for my class</span><h3>Have You Ever…?</h3><p>We’ll make an editable copy that fits your class. The original stays as it is.</p></div><span class="tb-ic"><i data-i="close"></i></span></div>
+        <div class="dlg-b">
+          <div class="step"><b>1 · Which class?</b>
+            <div class="ccards"><div class="cc on"><span class="av" style="background:#c8764a">B</span><span><b>B1 Tuesday</b><span>B1 · 12 learners</span></span></div><div class="cc"><span class="av" style="background:#487d87">A</span><span><b>A2 Teens</b><span>A2 · 18 learners</span></span></div><div class="cc"><span class="av" style="background:#6d5bd0">M</span><span><b>Marta</b><span>B2 · one-to-one</span></span></div></div>
+          </div>
+          <div class="step"><b>2 · Where should it go?</b>
+            <div class="where">
+              <div class="wh on"><span class="wh-t"><span class="rd"></span>A new lesson</span><span class="inp">Have You Ever…?</span><span class="inp"><i data-i="calendar"></i>Thu 11 Dec · your next B1 Tuesday lesson<span class="sp"></span><i data-i="chevd"></i></span><small>It appears in the class straight away, as Hub copies do now.</small></div>
+              <div class="wh"><span class="wh-t"><span class="rd"></span>A lesson you already have</span><span class="inp">Unit 4 · Present perfect<span class="sp"></span><i data-i="chevd"></i></span><small>The tasks go at the end. We read the lesson so the copy uses its words and topic.</small></div>
+            </div>
+          </div>
+          <div class="step"><b>3 · What should change?</b>
+            <div class="how"><span class="chip on">Make it B1</span><span class="chip on">Use the class’s topic: travel</span><span class="chip">Shorter: 20 minutes</span><span class="chip">Two learner versions</span><span class="chip">For one learner online</span><span class="chip"><i data-i="plus"></i>Something else…</span></div>
+          </div>
+        </div>
+        <div class="dlg-f"><span class="muted small"><i data-i="coin" style="display:inline-block;width:14px;vertical-align:-2px"></i> About 3 credits</span><span class="sp"></span><span class="btn">Cancel</span><span class="btn primary">Adapt and add to the class</span></div>
+      </div>
+      <div style="flex:1;display:flex;flex-direction:column;gap:16px">
+        <div class="why" style="grid-template-columns:1fr">
+          <div><b>One dialog, three short steps</b>Which class, where it goes, what should change. Every step has a sensible default, so a teacher can press the button straight away.</div>
+          <div><b>“A new lesson” or “A lesson you already have”</b>Two equal choices, side by side, in plain words. The new lesson is named after the activity and can be put on the class’s next date from the timetable.</div>
+          <div><b>The adaptation reads the class and the lesson</b>Level, size, way of teaching and the lesson’s existing words and topic go to the AI. The chips say what will change; “Something else…” takes free text. Nothing runs or costs credits until the button.</div>
+          <div><b>After</b>“Ready in B1 Tuesday” with Open the lesson, the same as Copy to a class today. The lesson is visible in the class at once, as Hub copies are now (<code>ResourceCopy.tsx</code>).</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">F · From an empty lesson</span><h2 class="sec-title">Bring a Hub activity in without leaving the lesson</h2></div>
+    <div class="win">
+      <div data-tb='{"app":"classes","crumbs":["B1 Tuesday","Thu 11 Dec"]}'></div>
+      <div class="ed">
+        <div class="ed-list"><b>Thu 11 Dec</b><span class="tr on"><span class="n">1</span>Untitled task</span><span class="muted small" style="padding:0 12px">Tasks you add appear here.</span></div>
+        <div class="ed-main">
+          <span class="kick" style="color:#77726b">Or start with</span>
+          <div class="starts">
+            <div class="st"><b><i data-i="sparkle"></i>Create a task with AI</b>Describe it in a sentence</div>
+            <div class="st"><b><i data-i="upload"></i>Import a task</b>From a PDF, a Word file or a photo</div>
+            <div class="st"><b><i data-i="paste"></i>Paste from an AI chat</b>SuiteScript finds the tasks</div>
+            <div class="st"><b><i data-i="lesson"></i>From another lesson</b>Copy tasks you’ve made</div>
+            <div class="st on"><b><i data-i="book"></i>From the Resource Hub</b>Ready activities, filtered for this class</div>
+          </div>
+          <p class="muted small" style="margin:0">Or type <code>/</code> in the task for any question type.</p>
+        </div>
+        <div class="drawer">
+          <div class="drawer-h"><span class="t"><span data-tile="resourcehub" data-s="24"></span>Resource Hub<span class="sp"></span><span class="tb-ic"><i data-i="popout"></i></span><span class="tb-ic"><i data-i="close"></i></span></span>
+            <span class="dsearch"><i data-i="search"></i>Search activities</span>
+            <span style="display:flex;gap:8px"><span class="chip x soft">B1</span><span class="chip x soft">12 learners</span><span class="chip soft">Any time <i data-i="chevd"></i></span></span></div>
+          <div class="drows">
+            <div class="dr on"><span class="th"><i></i><u></u><u></u><u></u><u></u><u></u></span><span><b>Two Holidays</b><span class="m">B1 · Past simple questions · 20 min · Pairs A and B</span>
+              <span class="parts"><span><span class="ck on"></span>Learner A and B pages (2 versions)</span><span><span class="ck on"></span>Follow-up: tell the class</span><span><span class="ck"></span>Writing: a postcard</span></span></span></div>
+            <div class="dr"><span class="th"><i></i><u></u><u></u><u></u><u></u></span><span><b>Have You Ever…?</b><span class="m">A2–B1 · Present perfect · 35 min · Whole class</span></span></div>
+            <div class="dr"><span class="th"><i></i><u></u><u></u><u></u></span><span><b>The Lost Suitcase</b><span class="m">B1–B2 · Describing and guessing · 25 min · Pairs</span></span></div>
+          </div>
+          <div class="drawer-f"><span class="muted small">2 tasks, with their answers</span><span class="sp"></span><span class="btn primary">Add to this lesson</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="notes n3">
+      <div class="note"><h4>Where it starts</h4><p>The blank lesson’s “From the Resource Hub” card (board 13 C), the Add a task window’s Resource Hub tab (row 28), and the Hub’s own Copy to a class. All three end in the same place: tasks added with their answers, teaching notes and A/B versions.</p></div>
+      <div class="note"><h4>Filtered for this class</h4><p>The drawer opens with the class level and size as removable chips. Tick the parts you want; teacher notes and keys stay private, as they do today (<code>ResourceCopy.tsx</code>).</p></div>
+      <div class="note"><h4>Question bank removed</h4><p>“From my question bank” has gone from the starts, the / menu, the right-click menu and the Guide (built in this pull request). Reusing your own tasks is “From another lesson”.</p></div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">G · Phone</span><h2 class="sec-title">The same order on a phone</h2></div>
+    <div class="row" style="gap:48px;align-items:center">
+      <div data-phone>
+        <div class="ph-hub" style="display:flex;flex-direction:column;height:100%">
+          <div class="hd"><span data-tile="resourcehub" data-s="28"></span><span class="tl-txt"><span class="tl-kick">ELT Suite</span><span class="tl-app" style="font-size:17px">Resource Hub</span></span><span style="flex:1"></span><span class="ava on">A</span></div>
+          <div class="sb"><i data-i="search"></i>Find an activity</div>
+          <div class="fl"><span class="chip on" style="background:#74762f;border-color:#74762f">B1 Tuesday</span><span class="chip">Level</span><span class="chip">Time</span><span class="chip">Online</span></div>
+          <div class="sec2"><h4>For B1 Tuesday</h4>
+            <div class="ph-card"><span class="th" style="--c:#e3e6cf"><i></i></span><span><b>Two Holidays</b><span class="small muted">Ask about each other’s holidays to find five differences.</span><span class="m"><span class="tag">B1</span><span class="tag">20 min</span><span class="tag">Pairs</span></span></span></div>
+            <div class="ph-card"><span class="th" style="--c:#f0e1d4"><i></i></span><span><b>Have You Ever…?</b><span class="small muted">Find classmates who have had each experience.</span><span class="m"><span class="tag">A2–B1</span><span class="tag">35 min</span><span class="tag warn">6+ learners</span></span></span></div>
+            <div class="ph-card"><span class="th" style="--c:#dde6ea"><i></i></span><span><b>The Lost Suitcase</b><span class="small muted">Describe what’s inside; your partner guesses whose it is.</span><span class="m"><span class="tag">B1–B2</span><span class="tag">25 min</span></span></span></div>
+          </div>
+          <div class="ph-tabs"><span class="on"><i data-i="search"></i>Discover</span><span><i data-i="book"></i>Collections</span><span><i data-i="star"></i>My shelves</span></div>
+        </div>
+      </div>
+      <div class="why" style="grid-template-columns:1fr 1fr;flex:1">
+        <div><b>Tabs at the bottom</b>Discover, Collections and My shelves are thumb-reachable. The search is the first thing on the page.</div>
+        <div><b>Cards become rows</b>Picture, title, one line of what learners do, three facts. The fit line and Save open with a long press.</div>
+        <div><b>Planning on a phone</b>A teacher on a phone may only check a prompt and send it to their computer: Share sends the link to Messages or email.</div>
+        <div><b>Print Desk</b>Moves into the activity page on phones, where printing starts anyway.</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">H · Why</span><h2 class="sec-title">From the study to the design</h2></div>
+    <div class="why">
+      <div><b>Search leads for a known target</b>182 of 360 typed a search, 89 used filters. The search is the hero, with level, focus, time and online beside it.<small>Study · decision K</small></div>
+      <div><b>Collections lead for browsing</b>122 opened collections, 85 saved items, 63 class suggestions. Collections and My shelves get their own tabs.<small>Study · decision B</small></div>
+      <div><b>Aim and level first on a card</b>Language aim (177) and level (158), then time (107), grouping (96), mode (93) and prep (89). The card shows them in that order.<small>Study · decision M</small></div>
+      <div><b>Honour the constraints</b>Three search faults found in the code: two-letter levels dropped, “online” ignored in text, Describe overriding time. The understood chips fix all three.<small>Study · ten search checks</small></div>
+      <div><b>A tutor needs a second role</b>“Pairwork” leaves the tutor’s question open. “Works one-to-one: you take B” is shown only when an editor has checked it.<small>Study · cases T013, T078</small></div>
+      <div><b>Teacher home, too</b>The study also asks for “Open class” and “Continue lesson” as two named actions. That is drawn on board 17 (Classes).<small>Study · teacher home</small></div>
+    </div>
+  </section>
+</div>
+<script>
+const A = [
+  { t: 'Two Holidays', col: 'Information Gap Exchange', aim: 'Ask about each other’s holidays to find five differences.', tags: ['B1', '20 min', 'Pairs A and B'], x: [['ok','One-to-one: you take B']], c: '#e3e6cf', a: '#2f7f86', fit: 'Fits B1 Tuesday' },
+  { t: 'The Lost Suitcase', col: 'Picture Prompts', aim: 'Describe what’s inside; your partner guesses whose it is.', tags: ['B1–B2', '25 min', 'Pairs'], x: [['warn','Needs printing']], c: '#dde6ea', a: '#2d5aa0', fit: 'Fits B1 Tuesday' },
+  { t: 'Have You Ever…?', col: 'Off the Page', aim: 'Find classmates who have had each experience, then ask one more question.', tags: ['A2–B1', '35 min', 'Whole class'], x: [['ok','Works online']], c: '#f0e1d4', a: '#d98f63', fit: 'Level a little low', no: 1 },
+  { t: 'Plan the Weekend', col: 'Speaking Games', aim: 'Agree on a plan for three people with different ideas.', tags: ['B1', '30 min', 'Groups of 3'], x: [['','No prep']], c: '#ece3ef', a: '#7a4fa3', fit: 'Fits B1 Tuesday' },
+];
+const R = [
+  { t: 'Three Things', col: 'Warmers, Fillers & Coolers', aim: 'Say three things you’ve done this year; one is false.', tags: ['A2–B1', '10 min', 'Whole class'], x: [['ok','Works online']], c: '#efe5d1', a: '#c28a2c', fit: 'Fits B1 Tuesday' },
+  { t: 'Ever Bingo', col: 'Speaking Games', aim: 'Ask “Have you ever…?” to fill a line.', tags: ['A2–B1', '10 min', 'Whole class'], x: [['ok','Works online']], c: '#ece3ef', a: '#7a4fa3', fit: 'Fits B1 Tuesday' },
+  { t: 'Since or For?', col: 'Warmers, Fillers & Coolers', aim: 'Quick sort, then make one true sentence each.', tags: ['B1', '8 min', 'Pairs'], x: [['ok','Works online']], c: '#efe5d1', a: '#c28a2c', fit: 'Fits B1 Tuesday' },
+];
+const card = d => `<div class="ac"><div class="ac-top" style="--c:${d.c}"><span class="sv"><i data-i="star"></i></span><div class="mini" style="--a:${d.a}"><div class="band"></div><div class="ex"><b></b><i></i></div><div class="ln"></div><div class="ln"></div><div class="gr"><span></span><span></span><span></span><span></span><span></span><span></span></div><div class="ex"><b></b><i></i></div><div class="ln"></div></div></div><div class="ac-b"><span class="kick" style="color:#77726b;font-size:10px">${d.col}</span><div class="ac-t">${d.t}</div><div class="ac-aim">${d.aim}</div><div class="ac-meta">${d.tags.map(t => `<span class="tag">${t}</span>`).join('')}${d.x.map(([k, t]) => `<span class="tag ${k}">${t}</span>`).join('')}</div><div class="ac-fit ${d.no ? 'no' : ''}"><i data-i="${d.no ? 'info' : 'check'}"></i>${d.fit}</div></div></div>`;
+document.getElementById('forYou').innerHTML = A.map(card).join('');
+document.getElementById('res').innerHTML = R.map(card).join('');
+const C = [['Off the Page','#c8643c','3 ready'],['Information Gap Exchange','#2f7f86','2 ready'],['Picture Prompts','#2d5aa0','4 ready'],['Uncontrolled Practice','#4e6b55','Coming in January',1],['Outside the gap','#8a5a9e','Coming in January',1],['Speaking Games','#7a4fa3','Coming soon',1]];
+document.getElementById('shelf').innerHTML = C.map(([n, c, s, soon]) => `<div class="cov ${soon ? 'soon' : ''}"><div class="cov-art" style="background:linear-gradient(160deg, ${c}22, ${c}55)"><svg width="100%" height="120" viewBox="0 0 200 120" preserveAspectRatio="none"><path d="M0 90 Q 50 60 100 82 T 200 70 V120 H0z" fill="${c}" opacity=".35"/><path d="M0 104 Q 60 84 120 100 T 200 92 V120 H0z" fill="${c}" opacity=".6"/><circle cx="160" cy="34" r="14" fill="${c}" opacity=".8"/></svg></div><div class="cov-b"><b>${n}</b><span>${s}</span></div></div>`).join('');
+</script>
+</body></html>

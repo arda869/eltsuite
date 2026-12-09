@@ -36,11 +36,15 @@ export function ago(ms?: number) {
 export const dateStr = (ms?: number) => (ms ? new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
 export const millis = (t?: { toMillis?: () => number } | number | null) => (typeof t === 'number' ? t : t?.toMillis?.() ?? 0);
 
+// Where the page you are on belongs, shown small above its title. Set by AdminPage.
+export const HqKicker = createContext('');
+
 export function PageHead({ title, lede, actions, crumb }: { title: ReactNode; lede?: ReactNode; actions?: ReactNode; crumb?: ReactNode }) {
+  const kicker = useContext(HqKicker);
   return (
     <header className="hq-head">
       <div className="hq-head-t">
-        {crumb && <div className="hq-crumb">{crumb}</div>}
+        {crumb ? <div className="hq-crumb">{crumb}</div> : kicker && <div className="hq-kicker">{kicker}</div>}
         <h1 className="hq-title">{title}</h1>
         {lede && <p className="hq-lede">{lede}</p>}
       </div>

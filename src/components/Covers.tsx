@@ -14,6 +14,7 @@ const A = 'var(--accent)';
 const AL = 'color-mix(in srgb, var(--accent) 45%, white)';
 
 const PRESETS: { key: string; label: string; art: ReactNode }[] = [
+  { key: 'open-floor', label: 'Open floor', art: <><rect width="600" height="200" fill={G1} />{[[318, 82], [470, 44], [190, 158]].map(([x, y], voice) => [64, 46, 28, 12].map((radius, ring) => <circle key={`${voice}-${ring}`} cx={x} cy={y} r={radius * (voice ? .9 : 1.15)} fill={ring === 3 ? voice ? G3 : A : 'none'} stroke={voice ? G3 : ring % 2 ? AL : A} strokeWidth={ring === 3 ? 0 : 7} opacity={voice ? .9 : 1} />))}<circle cx="470" cy="44" r="9" fill="#fff" /><circle cx="190" cy="158" r="9" fill="#fff" /></> },
   {
     key: 'waves',
     label: 'Waves',
@@ -226,8 +227,8 @@ export function CoverArt({ cover, classId, className = '' }: { cover?: string | 
   const media = cover?.startsWith('media:') ? cover : '';
   const url = useImageSrc(classId, media);
   if (media) return <span className={'cover ' + className} style={url ? { backgroundImage: `url(${url})` } : undefined} />;
-  const key = cover?.startsWith('preset:') ? cover.slice(7) : 'waves';
-  const p = PRESETS.find((x) => x.key === key) ?? PRESETS[0];
+  const key = cover?.startsWith('collection:') ? 'open-floor' : cover?.startsWith('preset:') ? cover.slice(7) : 'waves';
+  const p = PRESETS.find((x) => x.key === key) ?? PRESETS.find(x => x.key === 'waves')!;
   return (
     <span className={'cover ' + className} aria-hidden="true">
       <svg viewBox="0 0 600 200" preserveAspectRatio="xMidYMid slice" width="100%" height="100%">
@@ -306,8 +307,8 @@ export async function coverMarkup(cover: string | null | undefined, classId: str
     const url = await audioUrl(classId, cover.slice(6)).catch(() => '');
     if (url) return `<img src="${url}" alt="" style="width:100%;height:100%;object-fit:cover;display:block">`;
   }
-  const key = cover?.startsWith('preset:') ? cover.slice(7) : 'waves';
-  const p = PRESETS.find((x) => x.key === key) ?? PRESETS[0];
+  const key = cover?.startsWith('collection:') ? 'open-floor' : cover?.startsWith('preset:') ? cover.slice(7) : 'waves';
+  const p = PRESETS.find((x) => x.key === key) ?? PRESETS.find(x => x.key === 'waves')!;
   return renderToStaticMarkup(
     <svg viewBox="0 0 600 200" preserveAspectRatio="xMidYMid slice" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
       {p.art}

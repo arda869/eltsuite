@@ -263,7 +263,7 @@ body:has(.dock-bar) .development-shell{height:calc(100dvh - var(--suite-dock-spa
 html:root .shell > .topbar.suite-topbar { width:calc(100% + 2 * var(--suite-gutter)); max-width:none; margin-inline:calc(-1 * var(--suite-gutter)); padding-inline:var(--suite-gutter); translate:none; }
 html:root :is(.topbar.suite-topbar, .sx-bar, .dp-bar, .dz-top, .studio-bar, .rhe-top) > .suite-mark,
 html:root :is(.topbar.suite-topbar, .sx-bar, .dp-bar, .dz-top, .studio-bar, .rhe-top) > a > .suite-mark { margin:0; padding:0; border:0; gap:10px; flex:none; }
-html:root .suite-mark :is(.app-logo, svg:first-child) { width:28px !important; height:28px !important; flex:none; }
+html:root .suite-mark > :is(.app-logo, svg:first-child) { width:28px !important; height:28px !important; flex:none; }
 html:root .suite-mark .suite-k { font:800 9.5px/1 var(--sans); letter-spacing:.14em; }
 html:root .suite-mark b, html:root .suite-mark b[style], html:root .suite-mark.dark b { font:500 20px/1.05 var(--serif); letter-spacing:-.01em; }
 @media (max-width:700px) { html:root .suite-mark b, html:root .suite-mark b[style], html:root .suite-mark.dark b { font-size:17px; } }

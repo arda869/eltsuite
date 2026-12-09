@@ -56,7 +56,7 @@ jobs:
           npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-file-task-ai "node test/ai/file-task-tools-integration.mjs && node test/ai/file-task-notes-rules.mjs"
           node --test test/file-lesson-ai-ui.mjs
       - name: Assessment and messaging security boundaries
-        run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-phase2-security "node test/security-phase2-firestore.mjs && node test/survey-access.mjs && node test/messaging-lifecycle.mjs"
+        run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-phase2-security "node test/security-phase2-firestore.mjs && node test/survey-access.mjs && node test/deck-access.mjs && node test/messaging-lifecycle.mjs"
       - name: Class recording script privacy, QR access and migration
         run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-ordinary-media-script-privacy "node test/media-script-access.mjs"
       - name: Learner discussion timeline and access
@@ -115,6 +115,13 @@ jobs:
         run: node test/pdf-ocr.mjs
       - name: Designer and Classes visual regression checks
         run: node --test --test-concurrency=1 test/classes-picture-width.mjs test/classes-picture-zoom.mjs test/designer-chart-legend.mjs test/map-symbol-semantics.mjs test/messages-settings-menu-phone.mjs test/designer-download-menu-keys.mjs
+
+      - name: December editor, activity and A4 regression checks
+        run: |
+          node --test test/a4-fit-model.test.mjs test/suite-script.test.mjs test/suite-script-apply.test.mjs test/suite-script-export.test.mjs test/suite-script-copy.test.mjs test/suite-script-resolve.test.mjs
+          node test/communicative-december.mjs
+          node test/a4-fit-ui.mjs
+          node test/suite-script-structure-ui.mjs
 
       - name: Multi-page worksheet PDF and Designer figure exports
         run: node test/worksheet-multipage.mjs && node test/worksheet-picture-width.mjs

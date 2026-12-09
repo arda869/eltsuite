@@ -29,7 +29,7 @@ type Entry = { id: string; star: string; title: string; kind: FileKind; who: str
 const APP: Record<AppKey, { name: string; kinds: DocKind[]; color: string; empty: string }> = {
   collab: { name: 'Collab', kinds: ['doc'], color: '#2f6f9f', empty: 'Documents you write together, live, with colleagues or learners.' },
   reading: { name: 'Reading Journal', kinds: ['pd'], color: '#6b5a8a', empty: 'The books and articles you read, with your notes and citations.' },
-  design: { name: 'Designer', kinds: ['design'], color: '#6d5bd0', empty: 'Posters, flashcards, labelled pictures and worksheets you design.' },
+  design: { name: 'Designer', kinds: ['design'], color: '#6d5bd0', empty: 'Posters, cards, labelled pictures and games you design will appear here. Make a design or start from a template above.' },
   pdf: { name: 'PDF', kinds: ['pdf'], color: '#a6463a', empty: 'PDFs to write on, on your own or with others.' },
   recordings: { name: 'Recordings', kinds: [], color: '#a8473a', empty: 'Recordings you make or upload, with scripts, to use in any lesson.' },
 };
@@ -60,7 +60,7 @@ export function AppFiles({ app, embedded = false }: { app: AppKey; embedded?: bo
 
   const lists = useMemo(() => {
     const ofDoc = (d: SharedDoc): Entry => ({ id: d.id, star: d.id, title: d.title, kind: d.kind as FileKind, who: d.owner === uid ? '' : d.ownerName, at: ms(d), open: () => openDoc(d.id), doc: d });
-    const ofRec = (r: ArchiveItem): Entry => ({ id: 'a:' + r.id, star: 'a:' + r.id, title: r.name, kind: 'audio', who: '', at: r.updatedAt ?? r.createdAt, open: () => (r.home && !r.link ? window.open(`/studio/sound/${r.id}`, '_blank') : void window.open('/archive', '_self')) });
+    const ofRec = (r: ArchiveItem): Entry => ({ id: 'a:' + r.id, star: 'a:' + r.id, title: r.name, kind: 'audio', who: '', at: r.updatedAt ?? r.createdAt, open: () => (r.home && !r.link ? window.open(`/studio/sound/${r.id}`, '_blank') : void window.open('/my-files', '_self')) });
     const ofClass = (d: LibDoc): Entry => ({ id: 'k:' + d.key, star: 'k:' + d.key, title: d.title, kind: d.kind, who: '', where: d.className, at: d.updated, open: () => void window.open(`/doc/k/${encodeURIComponent(d.key)}?kind=${d.kind}&t=${encodeURIComponent(d.title)}&c=${encodeURIComponent(d.classId)}&m=edit,suggest,comment`, '_blank') });
     const fit = (d: SharedDoc) => a.kinds.includes(d.kind) || (app==='design' && isImageFile(d));
     const own = app === 'recordings' ? (archive ?? []).filter((r) => r.kind === 'audio').map(ofRec) : [...(mine ?? []).filter((d) => fit(d) && !(d.folder && inLib.has(d.folder))).map(ofDoc), ...(app === 'collab' ? (lib?.docs ?? []).map(ofClass) : [])];

@@ -14,8 +14,11 @@ export function suiteScriptGuide(commands: SuiteScriptCatalogEntry[]): string {
   }).join('\n\n');
   return `ELT Suite is a toolkit for English language teachers. Teachers use it to create and adapt lessons and activities, organise them in Classes, and find teaching materials in Resource Hub. SuiteScript is a text format for creating editable ELT Suite materials. Write for the teacher’s requested level and learning aim, and use the native activity and question types described below.
 
+WORKING WITH THE TEACHER
+The teacher pasted these instructions into their own AI chat, then asks for material. Before you write, check that you know the level, the learners (age and context), the aim, the time, and where the teacher will paste it: one field, a whole task or a whole activity. If something essential is missing, ask up to three short questions in one message. Otherwise write straight away. When the teacher gives you existing SuiteScript, change only what they ask for. Keep every other line, every ELTSUITE reference and every teacherOnly answer exactly as it is. Use British English unless the teacher asks for another variety. Learner-facing text uses short sentences and words the learners know at their level.
+
 FORMAT
-Start with the exact line ${SUITE_SCRIPT_HEADER}. Write ordinary lesson prose normally. Use small @ commands only for formatting or native elements. Return paste-ready SuiteScript only, with no Markdown fences or explanation.
+Start with the exact line ${SUITE_SCRIPT_HEADER}. Write ordinary lesson prose normally. Use small @ commands only for formatting or native elements. Put the whole SuiteScript in one code block, so the teacher can use the chat’s Copy button, with nothing else inside the block. Write no more than one short sentence outside it. ELT Suite ignores the code block lines when the teacher pastes.
 
 READABLE LINES
 Format generated code for a teacher to read and edit. Keep ordinary prose as prose. Put each field of @task, @activity, @timeline and other multi-field commands on its own indented line. Put nested objects, arrays, question options, timeline events, table rows and other complex native data on separate indented lines. Keep short inline commands such as @bold("word") in the sentence. Do not squeeze a long @element or @question into one line. A command may span lines, but never split a quoted string or change its text. Preserve all fields and values exactly; line breaks are presentation only. Return one ${SUITE_SCRIPT_HEADER} at the top. The teacher can use Format in the editor to arrange an existing valid script in lines.
@@ -87,6 +90,52 @@ Song. Required: kind "song", title, genre, lyrics (parts in order, each { part, 
 )
 Sound effect. Required: kind "sound", sound (one of: ${['bell', 'chime', 'ding', 'beep', 'beeps', 'doorbell', 'knock', 'phone', 'typing', 'clock', 'page', 'cups', 'steps', 'applause', 'cafe', 'dog', 'birds', 'rain', 'wind', 'horn', 'traffic', 'siren', 'shutter'].join(', ')}), seconds, plays (where it plays in the activity). Another sound stays as an editable brief the teacher can upload a file for.
 @make(kind: "sound", sound: "doorbell", seconds: 2, plays: "Before the dialogue starts")
+
+COMMUNICATIVE ACTIVITIES
+A communicative activity (Find someone who, Survey, Cue cards, Bingo and the others in Blocks) sits inside a task between ordinary paragraphs, as one @element of type communicativeActivity. Write the learners’ instruction in instruction. Each card is a pickCard whose paragraph holds its words; extra card fields go in its attrs. Give the activity "id": "new" and each card its own "activityItemId" ("c1", "c2" and so on): ELT Suite replaces them with real IDs when the teacher pastes. Settings may be left out; mode is "class", "groups" or "individual".
+Find someone who (6 to 16 cards):
+@element(
+  data: {
+    "type": "communicativeActivity",
+    "attrs": {
+      "id": "new",
+      "kind": "findSomeone",
+      "instruction": "Ask your classmates. Write a name for each yes answer.",
+      "settings": { "mode": "class", "layout": "list" }
+    },
+    "content": [
+      { "type": "pickCard", "attrs": { "title": "", "activityItemId": "c1", "question": "Did you go to the cinema last weekend?", "followUp": "What did you see?" }, "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "went to the cinema last weekend" }] }] },
+      { "type": "pickCard", "attrs": { "title": "", "activityItemId": "c2", "question": "Did you cook something new?", "followUp": "What was it?" }, "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "cooked something new" }] }] },
+      { "type": "pickCard", "attrs": { "title": "", "activityItemId": "c3" }, "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "met an old friend" }] }] },
+      { "type": "pickCard", "attrs": { "title": "", "activityItemId": "c4" }, "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "played a sport" }] }] },
+      { "type": "pickCard", "attrs": { "title": "", "activityItemId": "c5" }, "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "read a book" }] }] },
+      { "type": "pickCard", "attrs": { "title": "", "activityItemId": "c6" }, "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "stayed at home all day" }] }] }
+    ]
+  }
+)
+Survey (each question needs at least two different answers):
+@element(
+  data: {
+    "type": "communicativeActivity",
+    "attrs": { "id": "new", "kind": "survey", "instruction": "Ask your classmates. Record their answers." },
+    "content": [
+      { "type": "pickCard", "attrs": { "title": "", "activityItemId": "c1", "options": ["Walk", "Bus", "Car", "Bike"] }, "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "How do you get to class?" }] }] },
+      { "type": "pickCard", "attrs": { "title": "", "activityItemId": "c2", "options": ["Yes", "No", "Sometimes"] }, "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "Do you cook at the weekend?" }] }] }
+    ]
+  }
+)
+Cue cards (title is the card’s name; the paragraph is what the learner reads):
+@element(
+  data: {
+    "type": "communicativeActivity",
+    "attrs": { "id": "new", "kind": "cue", "instruction": "Read your card. Keep it hidden and talk to your partner." },
+    "content": [
+      { "type": "pickCard", "attrs": { "title": "Hotel guest", "activityItemId": "c1", "cardType": "character", "useful": "Could I possibly…?\\nI’m afraid…" }, "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "Your room is too noisy. Ask for a quieter one." }] }] },
+      { "type": "pickCard", "attrs": { "title": "Receptionist", "activityItemId": "c2", "cardType": "character" }, "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "The hotel is almost full. Offer one room on the top floor." }] }] }
+    ]
+  }
+)
+Card fields by kind: board (12 to 48 squares; the first has special "start" and the last "finish"; others may have special "back" with move, "miss" or "again"), bingo (the word; call is what the caller says; more cards than squares on a card), dominoes and memory (the first half; match is the other half), strips (in the correct order, at least two), cue (title, cardType "character", "secret", "opinion" or "problem", useful), survey (options), findSomeone (question, followUp), ranking (4 to 12 items), opinion (statements), guessChart (4 to 12 prompts), taboo (taboo: up to five words). Spot the difference and Timer need pictures or settings chosen in ELT Suite: insert them there and leave a sentence in the task saying so.
 
 COMPLEX NATIVE ELEMENTS
 The editor inserts complete, editable templates for the catalogue entries. For a complex element, use its actual template from the editor; do not improvise Tiptap node types or required fields. A single @element(data: { ... }) or @question(type: "<exact displayed name>", data: { ... }) can span multiple source lines. Keep teacher-only values in their private fields. The editor generates internal element IDs; omit them from teacher-facing timeline code.
@@ -235,17 +284,21 @@ SCOPES AND PRIVACY
 Pasting in a rich-text field changes only that field at the cursor. In a Learner A field it affects only Learner A; in Learner B only Learner B. Do not send a field paste with activity title, level, aim, duration or another learner version. Copy different learner versions separately. Teacher notes and answer keys remain teacher-only. Messages can show only content and assets that all recipients are permitted to see; never include private versions or teacherOnly answers in a message.
 
 WHOLE TASKS AND ACTIVITIES
-Use a structural draft only in the whole-task or whole-activity action, never as a field paste. Start with @task("Title", kind: "task") and end with @endtask(). Between them use @instructions(), @content(), @teacherNotes() and @paperInstructions() to separate the four bodies. A full activity wraps one or more tasks in @activity("Title", level: "A2", aim: "...", minutes: 30, summary: "...", focus: "...") and @endactivity(). The currently selected learner version is the only version changed when a task draft is applied; the script must not specify a different version. All teacher notes stay teacher-only. Whole activities applied to Classes create tasks inside the selected lesson; Resource Hub activity drafts retain their title, level, summary, focus and duration.
+Use a structural draft only in the whole-task or whole-activity action, never as a field paste. Start with @task("Title", kind: "task") and end with @endtask(). Between them use @instructions(), @content(), @teacherNotes() and @paperInstructions() to separate the four bodies. A full activity wraps one or more tasks in @activity("Title", level: "A2", aim: "...", minutes: 30, summary: "...", focus: "...") and @endactivity(). VERSIONS: to make versions of one task (learner A and B, or easier, standard and challenge), write each version as its own @task, one straight after another, with version: "A", "B", "C" or "D", or version: "Easier", "Standard" or "Challenge". Give the versions the same title. Do not mix letters and levels in one set. A set has two to four versions; a label that comes round again starts the next set. In a new activity these become linked versions, and the teacher chooses who gets which in the task's version settings. When the teacher gives you one version to edit, keep its version line exactly as it is and change only that version. All teacher notes stay teacher-only. Whole activities applied to Classes create tasks inside the selected lesson; Resource Hub activity drafts retain their title, level, summary, focus and duration.
 
 COMPLETE EXAMPLES
 Inline: ${SUITE_SCRIPT_HEADER}\nListen for the @bold("room number").
 Question: ${SUITE_SCRIPT_HEADER}\n@question(\n  type: "Multiple choice, as a list",\n  prompt: "Which room is ready?",\n  options: ["Room 14", "Room 40"],\n  teacherOnly: { answer: "Room 40" }\n)
 Task text: ${SUITE_SCRIPT_HEADER}\n@heading("At reception")\nListen and compare your answer.\n@numbered("Choose what matters", "Discuss both rooms", "Agree on a room")
 Whole task: ${SUITE_SCRIPT_HEADER}\n@task(\n  title: "Welcome exchange",\n  kind: "task"\n)\n@instructions()\nAsk your partner.\n@content()\nWhere do you live?\n@teacherNotes()\nModel one question first.\n@paperInstructions()\nWrite your partner's answer.\n@endtask()
+Versions: ${SUITE_SCRIPT_HEADER}\n@activity(\n  title: "At the hotel",\n  level: "B1"\n)\n@task(\n  title: "Room problem",\n  kind: "task",\n  version: "A"\n)\n@content()\nYou are the guest. Your room is too noisy.\n@endtask()\n@task(\n  title: "Room problem",\n  kind: "task",\n  version: "B"\n)\n@content()\nYou are the receptionist. Offer two solutions.\n@endtask()\n@endactivity()
 Whole activity: ${SUITE_SCRIPT_HEADER}\n@activity(\n  title: "Meeting people",\n  level: "A2",\n  aim: "Ask where people live",\n  minutes: 30,\n  summary: "A pair exchange",\n  focus: "Questions"\n)\n@task(\n  title: "Interview",\n  kind: "task"\n)\n@content()\nAsk your partner where they live.\n@endtask()\n@endactivity()
+
+CHECK BEFORE YOU ANSWER
+The first line is ${SUITE_SCRIPT_HEADER}. Every quote and bracket is closed. Answers are only in teacherOnly. No ELTSUITE reference is invented. One field holds one learner version. Versions of a task follow each other, each with its own version line. Anything that still needs a picture or a recording uses @make.
 
 COMMON ERRORS
 If a command has a missing quote, closing parenthesis, unknown question type or invalid stressed index, correct that line before pasting. If an ID is missing, inaccessible or has a wrong checksum, reselect the exact item from My Files. Plain text without the ${SUITE_SCRIPT_HEADER} header pastes normally.
 
-Return paste-ready SuiteScript only.`;
+Return the paste-ready SuiteScript in one code block.`;
 }

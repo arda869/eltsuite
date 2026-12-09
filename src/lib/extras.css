@@ -291,6 +291,29 @@
 .fc.s-night { --fc-ink: #eef1f7; --fc-soft: #a9b3c8; }
 .fc.s-night .fc-face { background: radial-gradient(circle at 80% 10%, color-mix(in srgb, var(--fc-acc) 35%, transparent), transparent 55%), linear-gradient(160deg, #1f2638, #151a27); }
 
+/* Cards feel like real card: a fine paper grain, a soft sheen from the top left, a light top edge and
+   the thin darker edge of card stock, resting on the surface with a contact shadow. */
+.fc-face { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65), inset 0 -1px 0 rgba(60, 45, 30, 0.08), 0 0 0 0.5px rgba(60, 45, 30, 0.16), 0 1px 0 rgba(60, 45, 30, 0.1), 0 2px 3px -1px rgba(40, 30, 20, 0.22), 0 14px 26px -16px rgba(40, 30, 20, 0.5); }
+.fc-face::after { content: ''; position: absolute; inset: 0; z-index: 1; border-radius: inherit; pointer-events: none; mix-blend-mode: multiply; opacity: 0.5;
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0) 38%, rgba(60, 45, 30, 0.04) 100%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .38 0 0 0 0 .3 0 0 0 .5 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E"); }
+.fc.s-night .fc-face::after, .fc.s-slate .fc-face::after, .fc.s-bold .fc-face::after { mix-blend-mode: overlay; opacity: 0.35; }
+.fc.pic-full .fc-face.has-pic::after { opacity: 0.25; }
+.fc-body, .fc-pic { position: relative; z-index: 2; }
+.fc.pic-full .fc-pic { position: absolute; z-index: 0; }
+.fc:focus-visible .fc-face { box-shadow: 0 0 0 3px var(--fc-acc), 0 14px 26px -16px rgba(40, 30, 20, 0.5); }
+/* Turning a card over lifts it off the table for a moment. */
+.fc-in { transition: transform 0.6s cubic-bezier(0.3, 0.7, 0.2, 1), translate 0.6s; }
+.fc:active .fc-in { translate: 0 -2px; }
+@media (prefers-reduced-motion: reduce) { .fc-in { transition: none; } }
+/* An index card: cream stock, blue rules and the red line under the heading. */
+.fc.s-index .fc-face { --fc-bg: #fffdf5; }
+.fc.s-index .fc-face::before { background: rgba(214, 84, 76, 0.7); }
+/* Kraft is thicker: a deeper edge and fibres. */
+.fc.s-kraft .fc-face { box-shadow: inset 0 1px 0 rgba(255, 245, 225, 0.5), 0 0 0 0.5px rgba(70, 45, 20, 0.35), 0 1px 0 #b39466, 0 2px 0 #a3855a, 0 4px 6px -2px rgba(40, 25, 10, 0.3), 0 16px 28px -16px rgba(40, 25, 10, 0.55); }
+/* A polaroid has a thicker white frame at the foot and a faint gloss on the picture. */
+.fc.s-polaroid .fc-img { outline: 1px solid rgba(0, 0, 0, 0.1); outline-offset: -1px; filter: saturate(0.92) contrast(1.03); }
+
 /* The set's page */
 .fs { display: flex; flex-direction: column; gap: 14px; max-width: 1240px; width: 100%; margin: 0 auto; }
 .fs-bar { position: sticky; top: 61px; z-index: 8; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; border-radius: 14px; background: var(--paper); box-shadow: 0 0 0 1px var(--hair); }

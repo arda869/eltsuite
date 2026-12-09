@@ -17,7 +17,7 @@ import type { Report } from '../lib/reportFiles';
 // Everything one learner has done: whether they are here now, how they are doing, and a
 // timeline of their work, live lessons, discussion posts and files.
 
-const TYPE_LABEL: Record<Item['type'], string> = { lesson: 'Lesson', homework: 'Homework', exam: 'Exam', practice: 'Practice' };
+const TYPE_LABEL: Record<Item['type'], string> = { lesson: 'Lesson', homework: 'Homework', exam: 'Exam', practice: 'Practice', flashcards: 'Flashcards' };
 const KIND: Record<Activity['kind'], { icon: string; label: string }> = {
   submit: { icon: 'check', label: 'Work' },
   check: { icon: 'answers', label: 'Work' },

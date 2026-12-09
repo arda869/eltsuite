@@ -11,12 +11,12 @@ import { importTask } from '../../test/ai/import-types-fixture.mjs';
 // Every element a teacher can add by hand in the task editor, and the import kind (or import
 // field) that makes it. Keep this in step with COMMANDS in src/editor/TaskEditor.tsx.
 // Not importable on purpose: a PDF, a column break, a page break, recordings and videos
-// (an import never invents media) and items from the teacher's own question bank.
+// (an import never invents media).
 const EDITOR_TO_IMPORT = {
   gap: 'gap', lettergap: 'lettergap', wordform: 'wordform', radio: 'radio', dropdown: 'dropdown', truefalse: 'truefalse',
   notgiven: 'notgiven', match: 'match', drop: 'drop', order: 'order', writing: 'writing', reflect: 'reflect', peer: 'peer',
   upload: 'upload', board: 'board', postits: 'postits', drawboard: 'drawboard', collab: 'collab', survey: 'survey',
-  drawcard: 'drawcard', wheel: 'wheel', boxes: 'boxes', speaking: 'speaking', dialogue: 'dialogue', textbox: 'boxedText',
+  flashdeck: 'flashdeck', drawcard: 'drawcard', wheel: 'wheel', boxes: 'boxes', speaking: 'speaking', dialogue: 'dialogue', textbox: 'boxedText',
   info: 'boxedText', heading: 'heading', list: 'list', numbered: 'list', quote: 'quote', reveal: 'reveal', table: 'table',
   ipa: 'ipa', stress: 'stress', subst: 'subst', phonchart: 'phonchart', phoncard: 'phoncard', phonhow: 'phoncard',
   dictcut: 'dictcut', linkcard: 'linkcard', image: 'picture', chart: 'chart', map: 'map', calendar: 'calendar', 'calendar-q': 'calendar', cuecards: 'cuecards', panels: 'panels', 'panels-bubbles': 'panels',
@@ -28,7 +28,7 @@ const EDITOR_TO_IMPORT = {
   'learner-development': 'investigation', research: 'investigation',
   'tt-analysis': 'tt-analysis', 'tt-plan': 'tt-plan', 'tt-loop': 'tt-loop', 'tt-rehearsal': 'tt-rehearsal', 'tt-exam': 'tt-exam',
   'tt-reflection': 'tt-reflection',
-  ...Object.fromEntries(['board','bingo','dominoes','memory','strips','cue','survey','findSomeone','ranking','opinion','spot','taboo','speaking','guessChart'].map(kind=>['communicative-'+kind,'ca-'+kind])),
+  ...Object.fromEntries(['board','bingo','dominoes','memory','strips','cue','survey','findSomeone','ranking','opinion','spot','taboo','speaking','guessChart','languageMaze','logicGrid','formFill'].map(kind=>['communicative-'+kind,'ca-'+kind])),
 };
 
 test('every editor element maps to an import kind that exists', () => {
@@ -37,7 +37,7 @@ test('every editor element maps to an import kind that exists', () => {
 });
 
 test('AI import and Create with AI convert every communicative kind into editable native cards', () => {
-  const kinds=['board','bingo','dominoes','memory','strips','cue','survey','findSomeone','ranking','opinion','spot','taboo','speaking','guessChart'];
+  const kinds=['board','bingo','dominoes','memory','strips','cue','survey','findSomeone','ranking','opinion','spot','taboo','speaking','guessChart','languageMaze','logicGrid','formFill'];
   for(const kind of kinds){
     const element=newImportElement('ca-'+kind,'');
     element.data.instruction='';
@@ -46,6 +46,8 @@ test('AI import and Create with AI convert every communicative kind into editabl
       ...('match'in card?{match:`Pair ${n+1}`}:{}),
       ...('options'in card?{options:['Yes','No']}:{}),
     }));
+    if(kind==='languageMaze'){element.data.mazeCols=2;element.data.mazePath=[0,1,3];}
+    if(kind==='logicGrid'){element.data.logicRows=['Mia','Leo'];element.data.logicColumns=['Cinema','Beach'];element.data.logicSolution=[0,1];}
     if(kind==='spot'){
       element.data.cards.forEach((card,n)=>{card.picture=`https://example.com/picture-${n}.png`;card.alt=`Picture ${n+1}`;});
       element.data.differences=[{x:30,y:40,radius:5,label:'Changed object'}];

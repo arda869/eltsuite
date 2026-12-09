@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en-GB"><head><meta charset="utf-8"><title>05 A4 fit and AI placeholders</title>
+<link rel="stylesheet" href="../assets/base.css"><link rel="stylesheet" href="../assets/ss.css">
+<script src="../assets/icons.js"></script><script src="../assets/ss.js"></script>
+<style>
+.fitwin { height: 900px; width: 100%; }
+.fit-body { display: grid; grid-template-columns: 270px 1fr 300px; min-height: 0; }
+.wl { background: var(--ss-panel); border-right: 1px solid var(--ss-line); padding: 12px 0; overflow: hidden; }
+.wl h5 { margin: 4px 16px 12px; font: 800 10.5px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--ss-muted); display: flex; justify-content: space-between; }
+.wi { margin: 0 12px 8px; padding: 12px 12px; border-radius: 10px; background: #202633; border: 1px solid #2c3445; font-size: 12.5px; color: #c3cad8; }
+.wi.on { border-color: #f07b7b; background: #2a2128; }
+.wi .t { display: flex; align-items: center; gap: 8px; font: 700 13px var(--sans); color: #fff; margin-bottom: 4px; }
+.wi .t svg { width: 15px; height: 15px; flex: none; }
+.wi .id { font: 600 11px var(--mono); color: var(--ss-gold); }
+.wi .fx { margin-top: 8px; display: flex; gap: 8px; flex-wrap: wrap; }
+.wi .fx span { font: 700 11.5px var(--sans); padding: 4px 8px; border-radius: 6px; background: #2c3a55; color: #dfe6f5; }
+.sev-e { color: var(--ss-red); } .sev-w { color: var(--ss-gold); } .sev-ok { color: var(--ss-green); }
+.pages { background: #2a2f3a; display: flex; gap: 16px; padding: 16px 12px; overflow: hidden; align-items: flex-start; justify-content: center; position: relative; }
+.pg { width: 280px; flex: none; }
+.pg .pl { display: flex; justify-content: space-between; font: 700 12px var(--sans); color: #c3cad8; margin-bottom: 8px; }
+.pg .pl .tag { font: 800 10px var(--sans); padding: 2px 8px; border-radius: 5px; }
+.sheet { width: 280px; height: 396px; background: #fff; position: relative; box-shadow: 0 10px 30px -10px rgba(0,0,0,.6); font-family: var(--serif); color: #262420; }
+.sheet .mg { position: absolute; inset: 0 17px; border-left: 1px dashed rgba(70,120,220,.35); border-right: 1px dashed rgba(70,120,220,.35); pointer-events: none; }
+.sheet .bd { height: 40px; background: #ecebe7; display: grid; grid-template-columns: 1fr 34%; }
+.sheet .bd .l { padding: 4px 0 0 16px; display: flex; flex-direction: column; justify-content: space-between; }
+.sheet .bd .l i { display: block; width: 78%; height: 13px; background: #fff; }
+.sheet .bd .l b { font: 800 9.5px var(--sans); padding-bottom: 4px; }
+.sheet .bd .r { background: linear-gradient(90deg, #ecebe7, #f3d7c4 40%, #d98f63); }
+.cmp { position: absolute; left: 17px; right: 17px; border: 1px solid rgba(70,120,220,.55); background: rgba(70,120,220,.05); border-radius: 2px; }
+.cmp .cl { position: absolute; left: -1px; top: -15px; font: 700 8.5px var(--mono); color: #3d64b8; background: #e8eefb; padding: 1px 4px; border-radius: 3px; white-space: nowrap; }
+.cmp.bad { border: 1.5px solid #e05a5a; background: rgba(224,90,90,.07); }
+.cmp.bad .cl { color: #b23434; background: #fbe6e6; }
+.cmp.sel { border: 1.5px solid #f0a64a; background: rgba(240,166,74,.08); }
+.cmp.sel .cl { color: #8a5310; background: #fdf0de; }
+.cmp .lines i { display: block; height: 3px; border-radius: 2px; background: #cfcbc4; margin: 4px 8px; }
+.over { position: absolute; left: 0; right: 0; top: 396px; height: 40px; background: repeating-linear-gradient(135deg, rgba(224,90,90,.25) 0 6px, rgba(224,90,90,.08) 6px 12px); border: 1.5px dashed #e05a5a; border-top: 0; }
+.over span { position: absolute; left: 8px; top: 10px; font: 700 11px var(--sans); color: #ffb3b3; }
+.pagecut { position: absolute; left: -6px; right: -6px; top: 396px; border-top: 2px solid #e05a5a; }
+.insp2 { background: var(--ss-panel); border-left: 1px solid var(--ss-line); padding: 16px; overflow: hidden; display: flex; flex-direction: column; gap: 12px; }
+.insp2 h5 { margin: 0; font: 800 10.5px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--ss-muted); }
+.kv { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.kv label { display: flex; flex-direction: column; gap: 4px; font: 700 10.5px var(--sans); color: var(--ss-muted); text-transform: uppercase; letter-spacing: .08em; }
+.kv .in { height: 30px; border-radius: 7px; background: #12161e; border: 1px solid #343d4f; display: flex; align-items: center; justify-content: space-between; padding: 0 8px; font: 600 13px var(--mono); color: var(--ss-text); text-transform: none; letter-spacing: 0; }
+.kv .in small { color: var(--ss-faint); font: 600 11px var(--sans); }
+.sseg { display: flex; background: #12161e; border-radius: 8px; padding: 4px; gap: 2px; }
+.sseg span { flex: 1; text-align: center; padding: 4px 0; border-radius: 6px; font: 700 12px var(--sans); color: var(--ss-muted); }
+.sseg span.on { background: #2a3242; color: #fff; }
+.chk { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: #c3cad8; }
+.chk svg { width: 15px; height: 15px; flex: none; }
+.fitbar { display: flex; align-items: center; gap: 12px; padding: 0 14px; height: 44px; background: var(--ss-panel); border-bottom: 1px solid var(--ss-line); color: var(--ss-muted); font-size: 12.5px; }
+.ill { font: 800 10px var(--sans); letter-spacing: .1em; text-transform: uppercase; color: #fff; background: #6f5aa8; padding: 4px 8px; border-radius: 5px; }
+/* placeholders */
+.ph-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+.phcard { background: #fff; border-radius: 16px; padding: 16px; box-shadow: 0 1px 0 rgba(0,0,0,.04), 0 14px 30px -22px rgba(40,30,20,.4); position: relative; }
+.phcard .step { font: 800 11px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--accent-text); margin-bottom: 12px; }
+.ph { border: 1.5px dashed #c9a38a; border-radius: 12px; background: repeating-linear-gradient(135deg, #fdf6f1 0 10px, #faefe7 10px 20px); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center; color: #7a5a44; padding: 16px; }
+.ph svg { width: 26px; height: 26px; }
+.ph b { font: 700 14px var(--sans); color: #5d4331; }
+.ph small { font-size: 12px; }
+.pchips { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.brief { border: 1px solid var(--hair-strong); border-radius: 12px; padding: 12px; font: 14px/1.45 var(--serif); color: #3c3934; background: var(--paper-soft); }
+.brief .bl { font: 800 10px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; display: flex; justify-content: space-between; }
+.cost { display: flex; align-items: center; justify-content: space-between; font-size: 13px; color: var(--muted); margin: 12px 0; }
+.cost b { color: var(--ink); }
+.btnrow { display: flex; gap: 8px; }
+.btnrow .btn { flex: 1; }
+.gen { height: 190px; border-radius: 12px; background: linear-gradient(120deg, #f1ece6 0%, #f9f5f0 40%, #f1ece6 80%); display: grid; place-items: center; color: var(--muted); font-size: 14px; }
+.result { height: 190px; border-radius: 12px; overflow: hidden; position: relative; background: #f3efe8; }
+.result svg { width: 100%; height: 100%; display: block; }
+.rtag { position: absolute; left: 8px; top: 8px; }
+</style></head><body>
+<div class="board">
+  <div class="board-head"><div>
+    <div class="board-kicker">Board 05 · A4 fit and AI placeholders</div>
+    <h1 class="board-title">See how a worksheet fits on A4 before you paste</h1>
+    <p class="board-lede">An A4 fit view inside the SuiteScript window. It shows every learner version and the teacher key as real pages, says exactly which part overflows and by how much, offers only corrections that keep the learning content, and places pictures in millimetres. The renderer measures; the screen only shows its report.</p>
+  </div><span class="tag-proposed">Proposed design</span></div>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">A · Fit check</span><h2 class="sec-title">An A/B worksheet: Learner A fits, Learner B overflows by 14 mm</h2><span class="ill">Illustrative validation data</span></div>
+    <div class="ssw fitwin" data-shot="a4-fit-overview">
+      <div class="ssw-top"><span data-ssmark="22"></span><div class="crumbs"><span>Plans for the weekend</span><i data-i="chevr"></i><b>Whole worksheet</b></div>
+        <div class="ssw-tabs"><div class="ssw-tab">worksheet.suite</div><div class="ssw-tab on"><i data-i="paper" data-s="15"></i>A4 fit <span class="ver" style="background:#4a2b30;color:#ffb3b3">1</span></div></div>
+        <div class="ssw-sp"></div><div class="ssw-saved"><span class="ok" style="background:var(--ss-gold)"></span>Measured 4 s ago · renderer 2026.12 · fonts v3</div><div class="ssw-ib"><i data-i="popout"></i></div><div class="ssw-ib close"><i data-i="close"></i></div></div>
+      <div class="ssw-body fit-body">
+        <div class="wl"><h5>Report <span>3 items</span></h5>
+          <div class="wi on"><div class="t"><i data-i="err" class="sev-e"></i><span>Learner B runs onto page 2</span></div><span class="id">task-2 · dialogue-b</span><br>The dialogue is 14 mm taller than the space left. Learner B must fit on one page.<div class="fx"><span>Shrink picture to 52 mm</span><span>Dialogue in 2 columns</span><span>Show both</span></div></div>
+          <div class="wi"><div class="t"><i data-i="warn" class="sev-w"></i><span>Label too small in black and white</span></div><span class="id">task-1 · map-a · “Bus stop”</span><br>Prints at 6.4 pt. Smallest allowed is 7 pt.<div class="fx"><span>Make labels 7 pt</span></div></div>
+          <div class="wi"><div class="t"><i data-i="checkc" class="sev-ok"></i><span>Writing space is enough</span></div><span class="id">task-3 · lines</span><br>4 lines at 7.4 mm for a B1 answer of about 40 words.</div>
+          <h5 style="margin-top:16px">Rules checked</h5>
+          <div style="padding:0 14px;display:flex;flex-direction:column;gap:8px">
+            <div class="chk"><i data-i="check" class="sev-ok"></i>One page per learner</div><div class="chk"><i data-i="check" class="sev-ok"></i>Learner A sees only A</div><div class="chk"><i data-i="check" class="sev-ok"></i>Key on its own page</div><div class="chk"><i data-i="check" class="sev-ok"></i>Text never under 10.2 pt</div><div class="chk"><i data-i="check" class="sev-ok"></i>Examples next to their task</div><div class="chk"><i data-i="err" class="sev-e"></i>Nothing clipped or pushed over</div></div>
+        </div>
+        <div style="display:grid;grid-template-rows:44px 1fr;min-height:0">
+          <div class="fitbar"><span class="sseg" style="width:300px"><span class="on">Learner pages</span><span>Answer key</span><span>Both</span></span><span class="sseg" style="width:170px"><span class="on">Colour</span><span>B&amp;W</span></span><span style="margin-left:auto" class="chk"><i data-i="layers"></i>Show parts</span><span class="chk"><i data-i="ruler"></i>Margins</span><span>75%</span></div>
+          <div class="pages">
+            <div class="pg"><div class="pl"><span>Learner A · page 1 of 1</span><span class="tag" style="background:#21412f;color:#a6d189">Fits</span></div><div class="sheet"><div class="bd"><div class="l"><i></i><b>Plans for the weekend</b></div><div class="r"></div></div><div class="mg"></div>
+              <div class="cmp" style="top:56px;height:34px"><span class="cl">task-1 · instructions</span><div class="lines"><i style="width:80%"></i><i style="width:60%"></i></div></div>
+              <div class="cmp" style="top:108px;height:110px;right:100px"><span class="cl">map-a · 92 × 58 mm</span><svg viewBox="0 0 100 60" style="width:100%;height:100%"><rect width="100" height="60" fill="#f1efe9"/><path d="M0 30h100M50 0v60" stroke="#fff" stroke-width="6"/><circle cx="72" cy="18" r="5" fill="#d98f63"/><rect x="14" y="38" width="16" height="12" fill="#c9c5be"/></svg></div>
+              <div class="cmp" style="top:108px;height:110px;left:190px"><span class="cl">useful-lang</span><div class="lines"><i></i><i style="width:70%"></i><i></i><i style="width:50%"></i></div></div>
+              <div class="cmp" style="top:236px;height:96px"><span class="cl">dialogue-a</span><div class="lines"><i></i><i style="width:75%"></i><i></i><i style="width:65%"></i><i></i></div></div>
+              <div class="cmp" style="top:346px;height:34px"><span class="cl">task-3 · lines</span></div></div></div>
+            <div class="pg"><div class="pl"><span>Learner B · page 1 of 2</span><span class="tag" style="background:#4a2b30;color:#ffb3b3">14 mm over</span></div><div class="sheet"><div class="bd"><div class="l"><i></i><b>Plans for the weekend</b></div><div class="r"></div></div><div class="mg"></div>
+              <div class="cmp" style="top:56px;height:34px"><span class="cl">task-1 · instructions</span><div class="lines"><i style="width:80%"></i><i style="width:60%"></i></div></div>
+              <div class="cmp sel" style="top:108px;height:110px;right:100px"><span class="cl">picture-b · 92 × 64 mm</span><svg viewBox="0 0 100 60" style="width:100%;height:100%"><rect width="100" height="60" fill="#efe9e3"/><circle cx="30" cy="30" r="12" fill="#d8b49c"/><rect x="52" y="16" width="34" height="30" rx="4" fill="#c9c5be"/></svg></div>
+              <div class="cmp" style="top:108px;height:110px;left:190px"><span class="cl">useful-lang</span><div class="lines"><i></i><i style="width:70%"></i><i></i></div></div>
+              <div class="cmp bad" style="top:236px;height:176px"><span class="cl">dialogue-b · 14 mm over</span><div class="lines"><i></i><i style="width:75%"></i><i></i><i style="width:65%"></i><i></i><i style="width:80%"></i><i></i><i style="width:60%"></i><i></i><i style="width:70%"></i></div></div>
+              <div class="pagecut"></div><div class="over"><span>Pushed to page 2: 14 mm</span></div></div></div>
+            <div class="pg" style="opacity:.55"><div class="pl"><span>Teacher key · page 1</span><span class="tag" style="background:#21412f;color:#a6d189">Fits</span></div><div class="sheet"><div class="bd"><div class="l"><i></i><b>Answer key</b></div><div class="r"></div></div><div class="mg"></div><div class="cmp" style="top:56px;height:150px"><span class="cl">key</span><div class="lines"><i></i><i></i><i style="width:60%"></i><i></i></div></div></div></div>
+          </div>
+        </div>
+        <div class="insp2"><h5>Selected · picture-b</h5>
+          <div class="kv"><label>Page<span class="in">1 <small>of 1</small></span></label><label>Version<span class="in">B</span></label><label>X<span class="in">13.0 <small>mm</small></span></label><label>Y<span class="in">58.0 <small>mm</small></span></label><label>Width<span class="in">92.0 <small>mm</small></span></label><label>Height<span class="in" style="border-color:#f0a64a">64.0 <small>mm</small></span></label></div>
+          <h5>Fit</h5><div class="sseg"><span class="on">Contain</span><span>Crop</span></div>
+          <div class="chk"><i data-i="eye"></i>Must stay visible: both bags, the clock</div>
+          <h5>Who sees it</h5><div class="sseg"><span>A</span><span class="on">B</span><span>Both</span></div>
+          <h5>Checks</h5>
+          <div class="chk"><i data-i="checkc" class="sev-ok"></i>412 dpi at this size (min 300)</div>
+          <div class="chk"><i data-i="checkc" class="sev-ok"></i>Aspect 1.44 kept · no crop</div>
+          <div class="chk"><i data-i="warn" class="sev-w"></i>At 52 mm the clock face is 6.8 mm. Still readable.</div>
+          <div style="margin-top:auto;border-top:1px solid var(--ss-line);padding-top:12px"><h5 style="margin-bottom:8px">Proposed correction</h5><div style="font-size:12.5px;color:#c3cad8;margin-bottom:12px">Height 64 → 52 mm. Learner B then fits on one page with 3 mm to spare.</div><div style="display:flex;gap:8px"><span class="sbtn" style="flex:1;justify-content:center">Preview</span><span class="sbtn ok" style="flex:1;justify-content:center;background:#3e7a52;color:#fff;border-color:#3e7a52">Apply</span></div></div>
+        </div>
+      </div>
+      <div class="ssw-status"><span class="s bad"><i data-i="err"></i>1 problem</span><span class="s wn"><i data-i="warn"></i>1 warning</span><span class="r"><span>A: 1 page · B: 2 pages · Key: 1 page</span><span>A4 · 13 mm sides</span></span></div>
+    </div>
+    <div class="notes">
+      <div class="note"><h4>Report first</h4><p>Problems, then warnings, then checks that passed. Each names the part by its ID (<code>dialogue-b</code>), says what is wrong in mm or pt and lists the corrections the rules allow. Click to select the part on the page and its line in the script.</p></div>
+      <div class="note"><h4>Real pages</h4><p>Each learner version and the teacher key as separate A4 pages, with margins, page cuts and the overflow drawn below the page in red hatching. Colour or black and white. “Show parts” outlines every component with its ID and size.</p></div>
+      <div class="note"><h4>Allowed corrections only</h4><p>Shrink a picture within its approved size, use columns, move Useful language beside the task. Never: smaller text below 10.2 pt, removing learning content, or squashing writing lines. If none works, it says so and suggests a redesign.</p></div>
+      <div class="note"><h4>Measured, not guessed</h4><p>The top bar shows when it was measured and with which renderer and font profile. Numbers here are illustrative until Codex’s measuring service exists.</p></div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">B · Revisions</span><h2 class="sec-title">Compare two revisions of the script</h2><span class="ill">Illustrative validation data</span></div>
+    <div class="ssw" style="height:420px;grid-template-rows:44px 1fr" data-shot="a4-revisions">
+      <div class="ssw-top"><span data-ssmark="22"></span><div class="crumbs"><b>Compare</b><span>· revision 3 (pasted 10:42) and revision 4 (now)</span></div><div class="ssw-sp"></div><div class="ssw-ib close"><i data-i="close"></i></div></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 360px;min-height:0">
+        <div style="border-right:1px solid var(--ss-line)">
+<script type="text/ss" data-o='{"start":31,"del":[33]}'>
+@image(id: "picture-b", page: 1, version: "B",
+  x: 13, y: 58,
+  width: 92, height: 64,
+  fit: "contain")
+@dialogue(id: "dialogue-b") {
+</script>
+        </div>
+        <div style="border-right:1px solid var(--ss-line)">
+<script type="text/ss" data-o='{"start":31,"add":[33]}'>
+@image(id: "picture-b", page: 1, version: "B",
+  x: 13, y: 58,
+  width: 72, height: 52,
+  fit: "contain")
+@dialogue(id: "dialogue-b") {
+</script>
+        </div>
+        <div style="background:var(--ss-panel);padding:16px;display:flex;flex-direction:column;gap:12px;color:#c3cad8;font-size:13px">
+          <div class="label" style="color:var(--ss-muted)">What changed</div>
+          <div class="chk"><i data-i="checkc" class="sev-ok"></i>Learner B: 2 pages → 1 page</div>
+          <div class="chk"><i data-i="checkc" class="sev-ok"></i>Free space on B: −14 mm → 3 mm</div>
+          <div class="chk"><i data-i="minus"></i>Learner A and key: no change</div>
+          <div class="chk"><i data-i="warn" class="sev-w"></i>Picture-b readability: good → fair</div>
+          <div style="display:flex;gap:16px;margin-top:8px"><div style="flex:1;text-align:center"><div style="height:92px;background:#fff;border-radius:3px;position:relative"><div style="position:absolute;left:8px;right:8px;bottom:-10px;height:14px;background:repeating-linear-gradient(135deg,rgba(224,90,90,.5) 0 4px,transparent 4px 8px)"></div></div><div style="margin-top:16px;font-size:11.5px">Revision 3</div></div><div style="flex:1;text-align:center"><div style="height:92px;background:#fff;border-radius:3px"></div><div style="margin-top:16px;font-size:11.5px">Revision 4</div></div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">C · AI asset placeholders</span><h2 class="sec-title">Pasted script marks what still needs making. Nothing runs until the teacher chooses.</h2><span class="sec-note">From Wednesday Wishes</span></div>
+    <div class="ph-grid" data-shot="a4-placeholders">
+      <div class="phcard"><div class="step">1 · After paste</div>
+        <div class="ph" style="height:190px"><i data-i="image"></i><b>Picture to make</b><small>Two friends at a bus stop, one holding a calendar</small><div class="pchips"><span class="chip">Learner B</span><span class="chip">Suite Ink · 92 × 52 mm</span><span class="chip"><i data-i="lock" data-s="11"></i>Brief: teachers only</span></div></div>
+        <p style="font-size:13px;color:var(--muted);margin:12px 0 0">In its field and version, at its real size. Pasting never spends credits. Learners see nothing until there is a picture.</p></div>
+      <div class="phcard"><div class="step">2 · Click the placeholder</div>
+        <div class="brief"><div class="bl"><span>Brief</span><span style="color:var(--accent-text)">Edit</span></div>Two friends at a bus stop, seen from the pavement. The one on the left holds a calendar open at Saturday. The bus timetable shows 10:15. No other text.</div>
+        <div class="cost"><span>Style <b>Suite Ink</b> · print · 92 × 52 mm</span><span><b>4 credits</b></span></div>
+        <div class="btnrow"><span class="btn primary"><i data-i="ai"></i>Generate</span><span class="btn"><i data-i="upload"></i>Upload instead</span></div>
+        <p style="font-size:13px;color:var(--muted);margin:12px 0 0">Generate and Upload instead sit side by side. Upload opens the file picker right here; it costs nothing.</p></div>
+      <div class="phcard"><div class="step">3 · Making it</div>
+        <div class="gen"><span><i data-i="ai" data-s="18"></i> Making your picture… about 20 seconds</span></div>
+        <div class="btnrow" style="margin-top:12px"><span class="btn ghost">Keep working</span><span class="btn">Cancel</span></div>
+        <p style="font-size:13px;color:var(--muted);margin:12px 0 0">The rest of the lesson stays editable. If you cancel, the placeholder stays and no credits are used.</p></div>
+      <div class="phcard"><div class="step">4 · Check the result</div>
+        <div class="result"><svg viewBox="0 0 300 170"><rect width="300" height="170" fill="#f3efe8"/><rect x="0" y="130" width="300" height="40" fill="#e2ddd5"/><rect x="200" y="30" width="60" height="100" rx="4" fill="#fff" stroke="#3a3632" stroke-width="2"/><text x="230" y="60" font-family="Karla" font-size="14" text-anchor="middle" fill="#3a3632">10:15</text><circle cx="90" cy="70" r="16" fill="none" stroke="#3a3632" stroke-width="2"/><path d="M90 86v40M70 100h40M80 126l10-20 10 20" stroke="#3a3632" stroke-width="2" fill="none"/><circle cx="150" cy="70" r="16" fill="none" stroke="#3a3632" stroke-width="2"/><path d="M150 86v40M140 126l10-20 10 20" stroke="#3a3632" stroke-width="2" fill="none"/><rect x="104" y="88" width="24" height="20" fill="#d98f63"/></svg><span class="chip rtag">Learner B</span></div>
+        <div class="btnrow" style="margin-top:12px"><span class="btn primary">Use this</span><span class="btn">Try again</span><span class="btn">Edit brief</span></div></div>
+      <div class="phcard"><div class="step">5 · If it fails</div>
+        <div class="ph" style="height:150px;border-color:#d7a39c;background:#fbf1ef;color:#7d3a31"><i data-i="err"></i><b style="color:#7d3a31">We couldn’t make this picture</b><small>The picture service didn’t answer. No credits were used. Your brief is still here.</small></div>
+        <div class="btnrow" style="margin-top:12px"><span class="btn">Try again</span><span class="btn">Upload instead</span></div></div>
+      <div class="phcard"><div class="step">6 · In place, replaceable</div>
+        <div class="result" style="height:150px"><svg viewBox="0 0 300 150"><rect width="300" height="150" fill="#f3efe8"/><rect x="0" y="112" width="300" height="38" fill="#e2ddd5"/><rect x="200" y="20" width="60" height="92" rx="4" fill="#fff" stroke="#3a3632" stroke-width="2"/><circle cx="90" cy="60" r="16" fill="none" stroke="#3a3632" stroke-width="2"/><circle cx="150" cy="60" r="16" fill="none" stroke="#3a3632" stroke-width="2"/></svg></div>
+        <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><span class="btn sm"><i data-i="replace"></i>Replace</span><span class="btn sm"><i data-i="history"></i>Make again</span><span class="btn sm">Edit brief</span></div>
+        <p style="font-size:13px;color:var(--muted);margin:12px 0 0">Saved to My Files with a normal reference, so it can be reused without making it again. Replacing never changes the rest of the task.</p></div>
+    </div>
+    <div class="notes"><div class="note"><h4>Kinds</h4><p>Pictures, recordings (script and voices), songs (lyrics and style) and sound effects use the same placeholder with their own icon and brief fields. Video is out of scope.</p></div><div class="note"><h4>Privacy</h4><p>The brief is teacher-only. It never appears in learner views, PDFs or Class copies.</p></div><div class="note"><h4>Where it lives</h4><p>The asset keeps its original field and learner version. Moving the task moves the placeholder.</p></div><div class="note"><h4>Existing code</h4><p>Builds on <code>@make</code> and <code>MediaBrief.tsx</code>; adds the in-place size, version and teachers-only chips, cancel, failure and Replace states.</p></div></div>
+  </section>
+</div>
+</body></html>

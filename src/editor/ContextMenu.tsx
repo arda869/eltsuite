@@ -4,13 +4,34 @@ import { keyLabel } from '../lib/keys';
 import type { Editor } from '@tiptap/react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useMenuKeys } from '../components/menuKeys';
-import { Swatches } from './Highlight';
-import { ColorSwatches } from './TextColor';
+import { HIGHLIGHTS, Swatches } from './Highlight';
+import { ColorSwatches, TEXT_COLORS } from './TextColor';
+import { MenuRows, Flyout, type DocumentMenuItem, type SubAt } from '../components/DocumentMenuBar';
+import { changeCase } from '../collab/wordFeatures';
 import { UiIcon } from '../components/UiIcon';
+
+// The colour each button shows under its icon: what the selection has now, or the usual one.
+const HL_SHOWN = (e: Editor) => { const c = e.isActive('highlight') ? String(e.getAttributes('highlight').color ?? '') : ''; return HIGHLIGHTS.find((h) => h.key === c)?.bg ?? (/^#/.test(c) ? c : '#fbefa0'); };
+const TC_SHOWN = (e: Editor) => { const c = e.isActive('textColor') ? String(e.getAttributes('textColor').color ?? '') : ''; return TEXT_COLORS.find((t) => t.key === c)?.c ?? (/^#/.test(c) ? c : 'var(--ink)'); };
 
 // Right-click menu in the task editor. Right-clicking a word selects it first.
 
-type Item = { label: string; icon?: string; hint?: string; run: () => void; show?: boolean; danger?: boolean } | 'sep';
+type Command = { label: string; icon?: string; hint?: string; run: () => void; show?: boolean; danger?: boolean; disabled?: boolean };
+type Group = { label: string; icon?: string; items: Item[]; show?: boolean };
+export type ContextItem = Command | Group | 'sep';
+type Item = ContextItem;
+// Hidden rows and stray separators go; a group with nothing left in it goes too.
+function tidy(items: Item[]): DocumentMenuItem[] {
+  const out: DocumentMenuItem[] = [];
+  for (const i of items) {
+    if (i === 'sep') { if (out.length && out[out.length - 1] !== 'sep') out.push('sep'); continue; }
+    if (i.show === false) continue;
+    if ('items' in i) { const inner = tidy(i.items); if (inner.some((x) => x !== 'sep')) out.push({ label: i.label, icon: i.icon, items: inner }); }
+    else out.push({ label: i.label, icon: i.icon, hint: i.hint, run: i.run, danger: i.danger, disabled: i.disabled });
+  }
+  while (out[out.length - 1] === 'sep') out.pop();
+  return out;
+}
 
 function selectWordAt(editor: Editor, pos: number) {
   const $p = editor.state.doc.resolve(pos);
@@ -41,16 +62,19 @@ export function EditorContextMenu({
   extra = [],
   linkLabel = 'Link to another task',
 }: {
-  extra?: { label: string; icon?: string; hint?: string; run: () => void; show?: boolean; danger?: boolean }[];
+  extra?: ContextItem[];
   linkLabel?: string;
   editor: Editor;
   host: HTMLElement | null;
   onDefinition: () => void;
   onLink: () => void;
-  actions: { gap?: (t: string) => void; drop?: (t: string) => void; choice?: (t: string) => void; stress: (t: string) => void; ipa: () => void; notebook?: (t: string, sentence: string) => void; bank?: () => void };
+  actions: { gap?: (t: string) => void; drop?: (t: string) => void; choice?: (t: string) => void; stress: (t: string) => void; ipa: () => void; notebook?: (t: string, sentence: string) => void };
 }) {
   const [at, setAt] = useState<{ x: number; y: number } | null>(null);
   const ref = useRef<HTMLDivElement>(null);
+  const wrap = useRef<HTMLDivElement>(null);
+  const [sub, setSub] = useState<SubAt | null>(null);
+  useEffect(() => setSub(null), [at]);
 
   useEffect(() => {
     if (!host) return;
@@ -106,7 +130,7 @@ export function EditorContextMenu({
   useMenuKeys(ref, at, () => setAt(null));
   useEffect(() => {
     if (!at) return;
-    const close = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && setAt(null);
+    const close = (e: MouseEvent) => wrap.current && !wrap.current.contains(e.target as Node) && setAt(null);
     const key = (e: KeyboardEvent) => e.key === 'Escape' && (e.preventDefault(), setAt(null));
     document.addEventListener('pointerdown', close, true);
     document.addEventListener('keydown', key);
@@ -188,42 +212,49 @@ export function EditorContextMenu({
       void tell(`Your browser blocked pasting from this menu. Press ${keyLabel('Mod+Shift+V')} to paste without formatting.`);
     }
   };
+  const marks = editor.schema.marks;
   const items: Item[] = [
     { label: 'Cut', icon: 'cut', hint: keyLabel('Mod+X'), run: run(cut), show: anything },
-    { label: 'Copy', icon: 'copyall', hint: keyLabel('Mod+C'), run: run(copy), show: anything },
+    { label: 'Copy', icon: 'copy', hint: keyLabel('Mod+C'), run: run(copy), show: anything },
     { label: 'Paste', icon: 'paste', hint: keyLabel('Mod+V'), run: run(paste) },
-    { label: 'Paste without formatting', icon: 'plainPaste', hint: keyLabel('Mod+Shift+V'), run: run(pastePlain), show: !isObject },
+    { label: 'Paste without formatting', icon: 'pastePlain', hint: keyLabel('Mod+Shift+V'), run: run(pastePlain), show: !isObject },
+    'sep',
     { label: 'Duplicate', icon: 'duplicate', run: run(duplicate), show: isObject },
     { label: 'Move up', icon: 'prev', run: run(() => move(-1)), show: isObject && canUp },
     { label: 'Move down', icon: 'next', run: run(() => move(1)), show: isObject && canDown },
-    { label: 'Delete', icon: 'trash', run: run(() => editor.chain().focus().deleteSelection().run()), show: anything, danger: isObject },
-    { label: 'Select all', icon: 'selectAll', hint: keyLabel('Mod+A'), run: run(() => editor.chain().focus().selectAll().run()) },
     'sep',
-    { label: 'Bold', icon: 'bold', hint: keyLabel('Mod+B'), run: run(() => editor.chain().focus().toggleBold().run()), show: has },
-    { label: 'Italic', icon: 'italic', hint: keyLabel('Mod+I'), run: run(() => editor.chain().focus().toggleItalic().run()), show: has },
-    { label: 'Underline', icon: 'underline', hint: keyLabel('Mod+U'), run: run(() => editor.chain().focus().toggleUnderline().run()), show: has },
-    { label: 'Strikethrough', icon: 'strike', run: run(() => editor.chain().focus().toggleStrike().run()), show: has },
-    'sep',
-    { label: editor.isActive('definition') ? 'Edit definition' : 'Add a definition', icon: 'definition', hint: short, run: run(onDefinition), show: has || editor.isActive('definition') },
     { label: editor.isActive('lessonLink') || editor.isActive('link') ? 'Change link' : linkLabel, icon: 'link', run: run(onLink), show: has || editor.isActive('lessonLink') || editor.isActive('link') },
+    { label: editor.isActive('definition') ? 'Edit definition' : 'Add a definition', icon: 'definition', hint: short, run: run(onDefinition), show: has || editor.isActive('definition') },
     { label: 'Add to the class notebook', icon: 'notebook', hint: short, run: run(() => actions.notebook?.(text, editor.state.doc.textBetween(editor.state.selection.$from.start(), editor.state.selection.$from.end(), ' '))), show: has && !!actions.notebook },
-    { label: 'Save to my question bank', icon: 'bank', hint: 'with its answers', run: run(() => actions.bank?.()), show: anything && !!actions.bank },
-    { label: 'Add IPA after this', icon: 'ipa', run: run(() => (editor.chain().focus().setTextSelection(to).run(), actions.ipa())), show: has },
-    { label: 'Mark word stress', icon: 'stress', run: run(() => actions.stress(text)), show: has && !/\s/.test(text) },
     'sep',
-    { label: 'Make it a gap', icon: 'gap', hint: 'answer: ' + short, run: run(() => actions.gap?.(text)), show: has && !!actions.gap },
-    { label: 'Make it a drag-and-drop gap', icon: 'dragGap', run: run(() => actions.drop?.(text)), show: has && !!actions.drop },
-    { label: 'Make it multiple choice', icon: 'choice', run: run(() => actions.choice?.(text)), show: has && !!actions.choice },
+    { label: 'Text', icon: 'text', show: has, items: [
+      { label: 'Bold', icon: 'bold', hint: keyLabel('Mod+B'), run: run(() => editor.chain().focus().toggleBold().run()) },
+      { label: 'Italic', icon: 'italic', hint: keyLabel('Mod+I'), run: run(() => editor.chain().focus().toggleItalic().run()) },
+      { label: 'Underline', icon: 'underline', hint: keyLabel('Mod+U'), run: run(() => editor.chain().focus().toggleUnderline().run()) },
+      { label: 'Strikethrough', icon: 'strike', hint: keyLabel('Mod+Shift+S'), run: run(() => editor.chain().focus().toggleStrike().run()) },
+      { label: 'Superscript', icon: 'superscript', hint: keyLabel('Mod+.'), run: run(() => editor.chain().focus().toggleMark('superscript').run()), show: !!marks.superscript },
+      { label: 'Subscript', icon: 'subscript', hint: keyLabel('Mod+,'), run: run(() => editor.chain().focus().toggleMark('subscript').run()), show: !!marks.subscript },
+    ] },
+    { label: 'Change case', icon: 'changeCase', show: has, items: ([['sentence', 'Sentence case.'], ['lower', 'lowercase'], ['upper', 'UPPERCASE'], ['title', 'Capitalise Each Word']] as const).map(([k, l]) => ({ label: l, icon: 'changeCase', run: run(() => { changeCase(editor, k); }) })) },
+    { label: 'Pronunciation', icon: 'ipa', show: has, items: [
+      { label: 'Add IPA after this', icon: 'ipa', run: run(() => (editor.chain().focus().setTextSelection(to).run(), actions.ipa())) },
+      { label: 'Mark word stress', icon: 'stress', run: run(() => actions.stress(text)), show: !/\s/.test(text) },
+    ] },
+    { label: 'Make it a question', icon: 'gap', show: has && !!(actions.gap || actions.drop || actions.choice), items: [
+      { label: 'Gap', icon: 'gap', hint: 'answer: ' + short, run: run(() => actions.gap?.(text)), show: !!actions.gap },
+      { label: 'Drag-and-drop gap', icon: 'dragGap', run: run(() => actions.drop?.(text)), show: !!actions.drop },
+      { label: 'Multiple choice', icon: 'choice', run: run(() => actions.choice?.(text)), show: !!actions.choice },
+    ] },
     'sep',
-    ...extra.map((x) => ({ ...x, run: run(x.run) })),
+    ...extra.map((x) => (x === 'sep' || 'items' in x ? x : { ...x, run: run(x.run) })),
     'sep',
+    { label: 'Select all', icon: 'selectAll', hint: keyLabel('Mod+A'), run: run(() => editor.chain().focus().selectAll().run()) },
     { label: 'Remove definition', icon: 'trash', run: run(() => editor.chain().focus().extendMarkRange('definition').unsetMark('definition').run()), show: editor.isActive('definition'), danger: true },
     { label: 'Remove link', icon: 'unlink', run: run(() => { const c = editor.chain().focus(); (editor.isActive('lessonLink') ? c.extendMarkRange('lessonLink').unsetMark('lessonLink') : c.extendMarkRange('link').unsetMark('link')).run(); }), show: editor.isActive('lessonLink') || editor.isActive('link'), danger: true },
+    { label: 'Delete', icon: 'trash', run: run(() => editor.chain().focus().deleteSelection().run()), show: anything, danger: isObject },
   ];
-  // Drop separators that end up at the start, the end, or next to each other.
-  const visible = items.filter((i) => i === 'sep' || i.show !== false);
-  const clean = visible.filter((i, k) => i !== 'sep' || (k > 0 && k < visible.length - 1 && visible[k - 1] !== 'sep'));
-  if (!clean.some((i) => i !== 'sep')) {
+  const clean = tidy(items);
+  if (!clean.length) {
     return (
       <div ref={ref} className="ctx-menu" style={{ position: 'fixed', ...(pos ?? { left: at.x, top: at.y, visibility: 'hidden' }), maxHeight: 'calc(100vh - 16px)', overflow: 'auto' }} role="menu">
         <span className="ctx-empty">Select a word or phrase to see options. Type / to add more.</span>
@@ -231,30 +262,24 @@ export function EditorContextMenu({
     );
   }
   return (
-    <div ref={ref} className="ctx-menu" style={{ position: 'fixed', ...(pos ?? { left: at.x, top: at.y, visibility: 'hidden' }), maxHeight: 'calc(100vh - 16px)', overflow: 'auto' }} role="menu" onMouseDown={(e) => e.preventDefault()}>
-      {has && (
-        <span className="ctx-hl">
-          <span className="ctx-hl-label">Highlight</span>
-          <Swatches editor={editor} onDone={() => setAt(null)} />
-        </span>
-      )}
-      {has && (
-        <span className="ctx-hl">
-          <span className="ctx-hl-label">Colour</span>
-          <ColorSwatches editor={editor} onDone={() => setAt(null)} />
-        </span>
-      )}
-      {clean.map((i, k) =>
-        i === 'sep' ? (
-          <span key={k} className="ctx-sep" role="separator" />
-        ) : (
-          <button key={k} type="button" role="menuitem" className={'ctx-item' + (i.danger ? ' danger' : '')} onClick={i.run}>
-            <span className="ctx-ic">{i.icon ? <UiIcon name={i.icon} size={15} /> : null}</span>
-            <span className="ctx-l">{i.label}</span>
-            {i.hint && <span className="ctx-hint">{i.hint}</span>}
-          </button>
-        ),
-      )}
+    <div ref={wrap} style={{ display: 'contents' }}>
+      <div ref={ref} className="ctx-menu document-menu-popup editor-ctx" style={{ position: 'fixed', ...(pos ?? { left: at.x, top: at.y, visibility: 'hidden' }), maxHeight: 'calc(100vh - 16px)', overflow: 'auto' }} role="menu" onMouseDown={(e) => e.preventDefault()}
+        onPointerMove={(e) => { const item = (e.target as Element).closest<HTMLButtonElement>('.ctx-item'); if (item && !item.disabled) item.focus({ preventScroll: true }); if (item && sub && item !== sub.from && !item.dataset.sub) setSub(null); }}>
+        {has && (
+          <div className="ctx-fmt">
+            <div className="ctx-line" role="group" aria-label="Highlight">
+              <span className="ctx-fmt-ic hl" style={{ ['--sw' as string]: HL_SHOWN(editor) }} title="Highlight" aria-hidden="true"><UiIcon name="highlight" size={15} /></span>
+              <Swatches compact editor={editor} onDone={() => setAt(null)} />
+            </div>
+            <div className="ctx-line" role="group" aria-label="Colour">
+              <span className="ctx-fmt-ic tc" style={{ ['--sw' as string]: TC_SHOWN(editor) }} title="Colour" aria-hidden="true">A</span>
+              <ColorSwatches compact editor={editor} onDone={() => setAt(null)} />
+            </div>
+          </div>
+        )}
+        <MenuRows items={clean} close={() => setAt(null)} sub={sub} setSub={setSub} />
+      </div>
+      {sub && <Flyout key={sub.key} at={sub} close={() => setAt(null)} back={() => { sub.from.focus({ preventScroll: true }); setSub(null); }} />}
     </div>
   );
 }

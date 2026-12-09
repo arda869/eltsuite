@@ -15,10 +15,10 @@ const records=list(obj({name:word,value:str}),0,30);
 // source illustration (picture:ref) or be left blank for the teacher to add.
 const cardBase={title:short,text:str,picture:short,alt:short};
 const communicativeFields={
- board:{cards:list(obj({...cardBase,special:choice('','start','finish','back','miss','again'),move:integer(1,48)}),12,48),boardStyle:choice('snake','spiral','ladders','track','circles','border'),boardCentre:text(0,60),mover:choice('die','coin')},
+ board:{cards:list(obj({...cardBase,special:choice('','start','finish','back','miss','again'),move:integer(1,48)}),12,48),boardStyle:choice('snake','spiral','ladders','track','circles','ring','border'),boardCentre:text(0,60),mover:choice('die','coin')},
  bingo:{cards:list(obj({...cardBase,call:short}),10,50),gridSize:{...integer(3,5),enum:[3,4,5]},learnerCalls:choice('none','current','list')},
  dominoes:{cards:list(obj({...cardBase,match:short,matchPicture:short,matchAlt:short}),2,30)},
- memory:{cards:list(obj({...cardBase,match:short,matchPicture:short,matchAlt:short}),2,30)},
+ memory:{cards:list(obj({...cardBase,match:short,matchPicture:short,matchAlt:short}),2,30),memoryLayout:choice('single','two')},
  strips:{cards:list(obj(cardBase),2,30)},
  cue:{cards:list(obj({...cardBase,cardType:choice('','character','secret','opinion','problem'),useful:short}),1,30)},
  survey:{cards:list(obj({...cardBase,question:short,followUp:short,options:list(word,2,12)}),1,20)},
@@ -27,10 +27,13 @@ const communicativeFields={
  opinion:{cards:list(obj(cardBase),1,30),lowLabel:short,highLabel:short},
  spot:{cards:list(obj(cardBase),2,2),differences:list(obj({x:number(),y:number(),radius:number(1,50),label:short}),0,30)},
  taboo:{cards:list(obj({...cardBase,taboo:list(word,0,5)}),1,30),seconds:integer(15,180)},
+ languageMaze:{cards:list(obj(cardBase),4,64),mazeCols:integer(2,8),mazePath:list(integer(0,63),2,64),mazeDiagonal:bool},
+ logicGrid:{cards:list(obj(cardBase),1,30),logicRows:list(word,2,8),logicColumns:list(word,2,8),logicSolution:list(integer(0,7),0,8)},
+ formFill:{cards:list(obj({...cardBase,fieldKind:choice('short','long','tick','choice','rating','date'),options:list(word,0,12),accepted:list(short,0,8),required:bool,fullWidth:bool,question:short}),1,30),formTitle:short,formColumns:{...integer(1,2),enum:[1,2]}},
  guessChart:{cards:list(obj({...cardBase,title:text(1,160)}),4,12)},
  speaking:{cards:list(obj(cardBase),1,30),seconds:integer(5,3600),timerDirection:choice('down','up'),timerFor:choice('class','individual','group'),timerSize:choice('large','inline')},
 };
-const communicativeLabels={board:'Board game',bingo:'Bingo',dominoes:'Dominoes',memory:'Pelmanism',strips:'Strip story',cue:'Cue cards',survey:'Communicative survey',findSomeone:'Find someone who',ranking:'Ranking',opinion:'Opinion line',spot:'Spot the difference',taboo:'Taboo cards',speaking:'Speaking timer',guessChart:'Guess my answers'};
+const communicativeLabels={board:'Board game',bingo:'Bingo',dominoes:'Dominoes',memory:'Pelmanism',strips:'Strip story',cue:'Cue cards',survey:'Communicative survey',findSomeone:'Find someone who',ranking:'Ranking',opinion:'Opinion line',spot:'Spot the difference',taboo:'Taboo cards',speaking:'Speaking timer',guessChart:'Guess my answers',languageMaze:'Language maze',logicGrid:'Logic grid',formFill:'Real-world form completion'};
 const entries=[
  ['text','Text or reading','Keep a passage or instruction in its original place.',{text:required}],
  ['boxedText','Boxed text','Preserve a visibly bordered or shaded group of source text as an editable box, including its instructions and bullets.',{style:choice('box','info'),tone:choice('grey','mist','sand','sage','sky','rose'),label:short,text:required}],
@@ -73,6 +76,7 @@ const entries=[
  ['pq-wordsearch','Word search','Recreate a word search from its target words and clues.',{words:list(obj({word,clue:required}),2,30),from:short}],
  ['pq-snake','Word snake','A line of letters (often wavy) with words hidden in it, e.g. “Find the question words in the puzzle”. Give only the words to find; clues are optional. decoys are the other words printed between them.',{words:list(obj({word,clue:short}),2,20),decoys:text(0,300),from:short}],
  ['survey','Survey','Ratings, emoji, thumbs, single/multiple choices, ranking and open survey responses.',{title:short,anonymous:bool,questions:list(obj({type:choice('scale','emoji','thumbs','single','multi','rank','text'),prompt:required,options:extras,max:integer(2,10),low:short,high:short}),1,20)}],
+ ['flashdeck','Flashcards','Words and meanings as cards.',{cards:list(obj({front:word,back:required}),2,100)}],
  ...['drawcard','wheel','boxes'].map((kind,i)=>[kind,['Draw a card','Spin the wheel','Open a box'][i],'Randomly reveal supplied discussion prompts or role cards. Do not replace scored questions with plain cards.',{repeat:bool,cards:list(obj({title:short,text:required}),2,30)}]),
  ['speaking','AI conversation','A roleplay with a defined learner role, partner role and speaking focus; teacher setup is required before learners can start.',{title:text(1,120),scenario:text(1,1500),focus:text(1,1000),learnerRole:text(1,200),partnerRole:text(1,200),level:choice('Pre-A1','A1','A2','B1','B2','C1','C2'),seconds:{...integer(60,300),enum:[60,120,180,240,300]}}],
  ...Object.entries(communicativeFields).map(([kind,fields])=>['ca-'+kind,communicativeLabels[kind],'Native communicative activity. Put supplied prompts, role text and picture references in cards. Instruction may be empty for teacher-written directions; never invent a source picture.',{instruction:str,...fields}]),

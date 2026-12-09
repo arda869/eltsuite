@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en-GB"><head><meta charset="utf-8"><title>02 Board games</title>
+<link rel="stylesheet" href="../assets/base.css"><link rel="stylesheet" href="../assets/sheet.css"><link rel="stylesheet" href="../assets/games.css">
+<script src="../assets/icons.js"></script><script src="../assets/games.js"></script>
+<style>
+.trio { display: grid; grid-template-columns: repeat(2, auto); gap: 32px; justify-content: center; align-items: start; }
+.col { display: flex; flex-direction: column; align-items: center; zoom: .85; }
+.bshot img { width: 100%; border-radius: 8px; display: block; box-shadow: 0 10px 30px -14px rgba(0,0,0,.4); }
+.design-h { display: flex; align-items: baseline; gap: 16px; }
+.design-h .num { font: 600 54px/1 var(--serif); color: var(--accent); }
+</style></head><body>
+<div class="board">
+  <div class="board-head"><div>
+    <div class="board-kicker">Board 02 · Board games</div>
+    <h1 class="board-title">Three board games, each online, in colour and in black and white</h1>
+    <p class="board-lede">Today’s printed board is turned on its side, so every square reads sideways, and pins cover the words online. The proposals keep A4 portrait with every word upright, a clear route with arrows, one accent colour, and a counter slot in each square so learners’ pictures never cover the words.</p>
+  </div><span class="tag-proposed">Proposed design</span></div>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">Today</span><h2 class="sec-title">Real prints from the current build</h2><span class="sec-note">Snakes and ladders style, colour · Circles style, black and white</span></div>
+    <div class="grid3" style="grid-template-columns:1fr 1fr 1.2fr;align-items:center">
+      <div class="bshot"><img src="../before/board-ladders-colour.png"></div>
+      <div class="bshot"><img src="../before/board-circles-bw.png"></div>
+      <div class="notes" style="grid-template-columns:1fr;margin:0">
+        <div class="note"><h4>Sideways</h4><p>The board is rotated 90° to fit, so learners turn the page or their heads to read. Start and finish words are sideways too.</p></div>
+        <div class="note"><h4>Art over words</h4><p>Ladders and the snake are drawn across the prompts (“Describe place 7”, “Describe place 1”).</p></div>
+        <div class="note"><h4>Black and white</h4><p>The header becomes a white strip with a rule; the cover and its fade disappear, so the page no longer looks like the colour version.</p></div>
+        <div class="note"><h4>Online (row 7)</h4><p>Pins sit on top of square text. Learners can’t tell whose pin is whose without a legend.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="regular"></section>
+  <section class="sec" id="circular"></section>
+  <section class="sec" id="snakes"></section>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">Shared rules</span><h2 class="sec-title">What all three boards share</h2></div>
+    <div class="notes">
+      <div class="note"><h4>Square face</h4><p>Number chip top left (Karla 800, accent). Prompt in Fraunces 9.2 pt, centred. Specials in the tint with an icon and a Karla label. Start and Finish solid in the deep accent.</p></div>
+      <div class="note"><h4>Counters (row 7)</h4><p>Online squares have a counter slot under a dashed hairline. Learners’ profile pictures sit there, overlapping slightly when several share a square. A learner without a picture gets a drawn face with the class colour. Moves hop square by square (200 ms each).</p></div>
+      <div class="note"><h4>Black and white</h4><p>Same layout. Accent becomes ink; tints become light grey; specials get a fine hatch so they still stand out. The header keeps its grey band and cover, in greys (board 03).</p></div>
+      <div class="note"><h4>Never covered</h4><p>Snakes and ladders start and end in the lower part of a square. Prompts sit on a white plate above the art, so a ladder can cross a square and the words stay readable.</p></div>
+    </div>
+  </section>
+</div>
+<script>
+const PEOPLE4 = PEOPLE;
+const counters = { 7: [PEOPLE4[0], PEOPLE4[1]], 9: [PEOPLE4[2]], 13: [PEOPLE4[3]] };
+function online(kind, acc, title) {
+  const b = kind === 'regular' ? regular({ online: true, counters, cur: 9 }) : kind === 'circular' ? circular({ online: true, counters: { 4: [PEOPLE4[0]], 7: [PEOPLE4[1], PEOPLE4[3]], 8: [PEOPLE4[2]] }, cur: 8 }) : snakes({ online: true, counters: { 12: [PEOPLE4[0]], 9: [PEOPLE4[2]], 6: [PEOPLE4[1], PEOPLE4[3]] }, cur: 9 });
+  const zoom = kind === 'circular' ? .98 : kind === 'snakes' ? .99 : .9;
+  const q = kind === 'circular' ? 'a game you played' : kind === 'snakes' ? 'the best meal you ate' : 'a game you played';
+  return `<div class="app" style="--acc:${acc}" data-shot="board-${kind}-online">
+    <div class="app-top"><span data-eltmark="28" data-c="${acc}"></span><span class="crumb">Classes / B1 Evening / <b>Weekend talk</b></span><span style="flex:1"></span><span class="chip" style="background:#fdeceb;color:#9a3a2e">● Live</span></div>
+    <div class="app-body"><div class="app-board"><div class="gwrap"><div class="a4" style="--acc:${acc};width:auto;height:auto;box-shadow:none;background:transparent;overflow:visible">${b}</div></div></div>
+    <div class="rail">
+      <div class="turn"><div class="who">${face(PEOPLE4[2], 9.5)} Aiko’s turn · square ${kind==='circular'?8:9}</div><div class="label" style="margin-top:16px;color:color-mix(in srgb, ${acc} 72%, black)">Tell us about…</div><div class="q">${q}</div><div class="sub">Talk for 30 seconds. Then the others ask one more question.</div><div class="timer" style="margin-top:12px"><i style="background:${acc}"></i></div>
+      <div class="dieb"><span class="btn" style="background:${acc};border-color:${acc};color:#fff">Done · next player</span></div></div>
+      <div><div class="label" style="margin-bottom:8px">Players</div><div class="players">
+        <div>${face(PEOPLE4[2], 8.5)}<span><b>Aiko</b> · speaking</span><span class="pos">${kind==='circular'?8:9}</span></div>
+        <div>${face(PEOPLE4[0], 8.5)}<span>Mia</span><span class="pos">${kind==='circular'?4:kind==='snakes'?12:7}</span></div>
+        <div>${face(PEOPLE4[1], 8.5)}<span>Leo</span><span class="pos">${kind==='circular'?7:kind==='snakes'?6:7}</span></div>
+        <div>${face(PEOPLE4[3], 8.5)}<span>Sam · next</span><span class="pos">${kind==='circular'?7:kind==='snakes'?6:13}</span></div></div></div>
+      <div style="margin-top:auto;display:flex;gap:12px;align-items:center"><span class="btn" style="flex:1"><i data-i="dice"></i>Roll for Sam</span></div>
+    </div></div></div>`;
+}
+function section(id, n, name, lede, acc, notes) {
+  const instr = { regular: 'Play in groups of three or four. Roll the die and move. Tell the group about the thing on your square.', circular: 'Play in groups of three or four. Go round the board once. Talk for 30 seconds about your square.', snakes: 'Play in groups of three or four. Talk about your square. Climb the ladders. Slide down the snakes.' }[id];
+  const make = mono => (id === 'regular' ? regular() : id === 'circular' ? circular() : snakes());
+  const rules = `<div class="rules"><div><b>You need</b>a die and a counter each</div><div><b>Talk</b>30 seconds about your square</div><div><b>Then</b>the others ask one question</div></div>`;
+  document.getElementById(id).innerHTML = `
+    <div class="sec-head"><span class="sec-num">Design ${n}</span><h2 class="sec-title">${name}</h2><span class="sec-note">${lede}</span></div>
+    <div style="display:flex;justify-content:center">${online(id, acc, name)}</div>
+    <p class="cap">Online · learner and teacher view, 1440 × 1000</p>
+    <div style="display:flex;gap:48px;justify-content:center;margin-top:32px">
+      <div class="col"><div data-shot="board-${id}-colour">${page(make(false) + rules, { acc, instr })}</div><p class="cap">A4 colour</p></div>
+      <div class="col"><div data-shot="board-${id}-bw">${page(make(true) + rules, { acc, mono: true, instr })}</div><p class="cap">A4 black and white</p></div>
+    </div>
+    <div class="notes">${notes.map(([h, p]) => `<div class="note"><h4>${h}</h4><p>${p}</p></div>`).join('')}</div>`;
+}
+section('regular', 1, 'Regular board: a winding track', '30 squares · 5 × 6 · builds on <code>border</code> and <code>snake</code>', '#d98f63', [
+  ['Route', 'Squares on a soft ribbon in the class tint, winding up from Start (bottom left) to Finish (top left). Chevrons on the ribbon show the way at every join, including the turns.'],
+  ['Specials', 'Go back, Miss a turn and Roll again sit in the tint with an accent outline and icon, spaced so no two are next to each other.'],
+  ['Online', 'The square the current learner is on has an accent ring. The right rail shows the prompt large, a 30-second bar and the players, so nobody has to read tiny text on the board.'],
+  ['Data', 'Uses the existing items and specials. New layout key <code>track</code>; saved <code>snake</code> and <code>border</code> boards open in it unless the teacher chooses otherwise.']]);
+section('circular', 2, 'Circular board: once round the table', '20 squares · builds on <code>circles</code>', '#529c9b', [
+  ['Route', 'Round squares on a ring, clockwise from Start at the top to Finish just before it. The centre holds the question frame, a die and the rule, like a published group game.'],
+  ['Why round squares', 'Upright circles read from any side of the table. Prompts are short (two or three lines at 8.1 pt).'],
+  ['Size', 'Best for 12–20 squares. With more than 20 the editor suggests the regular board.'],
+  ['Data', 'Replaces the oval <code>circles</code> drawing with a true ring (<code>ring</code>). Saved <code>circles</code> boards keep working and open as <code>ring</code>.']]);
+section('snakes', 3, 'Snakes and ladders: classic grid, words always readable', '30 squares · builds on <code>ladders</code> and <code>boardJumps</code>', '#738dc0', [
+  ['Route', 'Numbered 1 to 30 from bottom left, back and forth, chequered in white and the tint. A firm ink border frames the board.'],
+  ['Art', 'Three ladders (deep accent, rails and rungs) and three snakes that look like snakes: a body that winds and tapers to a fine tail, a wider head with two eyes and a forked tongue, and diamond markings down the back. Accent and deep accent only, with a thin deep-accent outline, so they stay clear in black and white. They start and end low in a square.'],
+  ['Words on plates', 'Each prompt sits on a white plate above the art. Nothing is hidden, even where a ladder crosses.'],
+  ['Data', 'Jumps still come from <code>boardJumps</code>, now chosen so no ladder or snake starts or ends in the top 40% of a square or on a special.']]);
+</script>
+</body></html>

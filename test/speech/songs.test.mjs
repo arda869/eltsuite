@@ -19,7 +19,7 @@ test('music request uses Gemini only, bounded timeout and exact approved lyrics'
 test('30-second songs use clip model, provider errors do not expose sensitive bodies',async()=>{
  let model;
  await assert.rejects(generateSong('secret',{...brief,duration:30},async(_u,o)=>{model=JSON.parse(o.body).model;return {ok:false,status:403,json:async()=>({error:{message:'secret-provider-payload'}})};}),e=>/administrator/.test(e.message)&&!e.message.includes('secret-provider-payload'));
- assert.equal(model,'lyria-3-clip-preview');await assert.rejects(generateSong('',brief),/not configured/);
+ assert.equal(model,'lyria-3-clip-preview');await assert.rejects(generateSong('',brief,async()=>{throw Error('must not send');},{secretProvider:async()=>''}),/No saved key/);
 });
 test('blocked lyrics have useful guidance without revealing provider details',async()=>{
  await assert.rejects(generateSong('private-test-key',brief,async()=>({ok:false,status:400,json:async()=>({error:{code:'content_blocked',message:'private-provider-payload'}})})),error=>{

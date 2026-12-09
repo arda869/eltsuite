@@ -1,14 +1,71 @@
-// Which model does each AI job. One place to change, so a job can move to a faster or cheaper model
-// once it has passed the side-by-side test (scripts/ai-compare.mjs). Every text job goes through
-// generate() in provider.js, which looks its model up here by the job's name.
-//
-// Prices are per million tokens, from https://developers.openai.com/api/docs/pricing. Check them
-// before adding a model; budget.js charges every job at the dearest price, to stay on the safe side.
+// Server-owned allowlist. Prices are USD per million tokens. Google Cloud prices
+// verified 6 December 2026; existing default model rates are unchanged.
+// https://developers.openai.com/api/docs/pricing
+// https://cloud.google.com/model-garden/pricing
+// https://cloud.google.com/model-garden/partner-models/pricing
+// https://platform.claude.com/docs/en/about-claude/pricing
+// Saved routes never change the default or permit an arbitrary provider/model/endpoint.
 export const TEXT_MODELS = {
-  'gpt-6.1-sol': { input: 2, cachedInput: 0.1, output: 10, note: 'Strongest. Slower. For planning, checking and anything a teacher relies on being right.' },
-  'gpt-6.1-terra': { input: 1, cachedInput: 0.05, output: 5, note: 'Faster and half the price. For short, well-defined jobs.' },
+  'gpt-6.1-sol': { label: 'GPT 6.1 Sol', provider: 'OpenAI', family: 'GPT', input: 2, cachedInput: 0.1, output: 10, maxOutputTokens: 24000, supportsImages: true, note: 'Current default for planning and checking teaching materials.' },
+  'gpt-6.1-terra': { label: 'GPT 6.1 Terra', provider: 'OpenAI', family: 'GPT', input: 1, cachedInput: 0.05, output: 5, maxOutputTokens: 24000, supportsImages: true, note: 'A faster option for short, well-defined jobs.' },
+  'gpt-6.2-astra': { label: 'GPT 6.2 Astra', provider: 'OpenAI', family: 'GPT', api: 'openai', requiredKey: 'openai', requiresCheck: true, input: 8, cachedInput: 0.4, output: 40, maxOutputTokens: 128000, supportsImages: true, note: 'OpenAI’s most capable model. ELT Suite allows 25,000 input and 6,000 output tokens per call to preserve the spending allowance.' },
+  'gpt-6.2-sol': { label: 'GPT 6.2 Sol', provider: 'OpenAI', family: 'GPT', api: 'openai', requiredKey: 'openai', requiresCheck: true, input: 2, cachedInput: 0.1, output: 10, maxOutputTokens: 128000, supportsImages: true, note: 'Current general-purpose model with the existing ELT Suite spending allowance.' },
+  'gpt-6-luna': { label: 'GPT 6 Luna', provider: 'OpenAI', family: 'GPT', api: 'openai', requiredKey: 'openai', requiresCheck: true, input: 0.1, cachedInput: 0.01, output: 0.5, maxOutputTokens: 128000, supportsImages: true, note: 'Fast, inexpensive option for focused tasks.' },
+  'claude-fable-5-2': { label: 'Claude Fable 5.2', provider: 'Anthropic', family: 'Claude', api: 'anthropic', requiredKey: 'anthropic', requiresCheck: true, input: 8, cachedInput: 0.2, output: 40, maxOutputTokens: 128000, supportsImages: true, note: 'Demanding reasoning. ELT Suite caps input at 25,000 and output at 6,000 tokens. Anthropic requires 30-day data retention for this model.' },
+  'claude-opus-5-5': { label: 'Claude Opus 5.5', provider: 'Anthropic', family: 'Claude', api: 'anthropic', requiredKey: 'anthropic', requiresCheck: true, input: 4, cachedInput: 0.2, output: 20, maxOutputTokens: 128000, supportsImages: true, note: 'Advanced reasoning. ELT Suite caps input at 50,000 and output at 12,000 tokens to preserve the spending allowance.' },
+  'claude-sonnet-5-5': { label: 'Claude Sonnet 5.5', provider: 'Anthropic', family: 'Claude', api: 'anthropic', requiredKey: 'anthropic', requiresCheck: true, input: 2, cachedInput: 0.1, output: 10, maxOutputTokens: 128000, supportsImages: true, note: 'Balances reasoning quality and speed using your saved Anthropic key.' },
+  'claude-haiku-5-5': { label: 'Claude Haiku 5.5', provider: 'Anthropic', family: 'Claude', api: 'anthropic', requiredKey: 'anthropic', requiresCheck: true, input: 0.1, cachedInput: 0.01, output: 0.5, maxOutputTokens: 128000, supportsImages: true, note: 'Fast, inexpensive option. Requests stay below the 100,000-input-token higher-price threshold.' },
+  'gemini-3-flash-preview': { label: 'Gemini 3 Flash', provider: 'Google Cloud', family: 'Gemini', api: 'google-cloud', region: 'global', requestModel: 'google/gemini-3-flash-preview', input: 0.5, cachedInput: 0.05, output: 3, maxOutputTokens: 65536, supportsImages: true, preview: true, note: 'Google Cloud managed model. Preview; verify access before selecting.' },
+  'deepseek-v4.1-flash-1017-maas': { label: 'DeepSeek V4.1 Flash 1017', provider: 'Google Cloud', family: 'DeepSeek', api: 'google-cloud', region: 'global', requestModel: 'deepseek-ai/deepseek-v4.1-flash-1017-maas', input: 0.3, cachedInput: 0.006, output: 1.2, maxOutputTokens: 1048576, supportsImages: true, preview: true, note: 'Google Cloud managed model. Preview availability confirmed through at least 31 December 2026.' },
+  'gemini-3.1-pro-preview': { label: 'Gemini 3.1 Pro', provider: 'Google Cloud', family: 'Gemini', api: 'google-cloud', region: 'global', requestModel: 'google/gemini-3.1-pro-preview', input: 2, cachedInput: 0.2, output: 12, maxOutputTokens: 65536, supportsImages: true, preview: true, note: 'Advanced reasoning. ELT Suite caps output at 20,000 tokens to preserve the spending allowance.' },
+  'deepseek-v4.1-flash-maas': { label: 'DeepSeek V4.1 Flash', provider: 'Google Cloud', family: 'DeepSeek', api: 'google-cloud', region: 'global', requestModel: 'deepseek-ai/deepseek-v4.1-flash-maas', input: 0.3, cachedInput: 0.03, output: 1.2, maxOutputTokens: 1048576, supportsImages: true, preview: true, note: 'Earlier Flash version, still listed in Google Cloud. Preview availability must pass a live check.' },
+  'deepseek-flash': { label: 'DeepSeek V4.1 Flash 1017', provider: 'DeepSeek', family: 'DeepSeek', api: 'deepseek', requiredKey: 'deepseek', requiresCheck: true, input: 0.3, cachedInput: 0.006, output: 1.2, maxOutputTokens: 393216, supportsImages: true, note: 'Direct API using your saved DeepSeek key. Peak list prices shown; off-peak usage costs less.' },
+  'deepseek-v4-pro': { label: 'DeepSeek V4 Pro 0813', provider: 'DeepSeek', family: 'DeepSeek', api: 'deepseek', requiredKey: 'deepseek', requiresCheck: true, input: 1.32, cachedInput: 0.044, output: 3.96, maxOutputTokens: 393216, supportsImages: false, note: 'Direct reasoning model using your saved DeepSeek key. Peak list prices shown.' },
 };
+for (const [id, model] of Object.entries(TEXT_MODELS)) {
+  model.modality = 'text';
+  if (model.api === 'google-cloud') model.requiresCheck = true;
+  model.reasoningEfforts = model.provider === 'OpenAI' || model.api === 'anthropic' ? [...(['gpt-6.1-terra', 'gpt-6-luna'].includes(id) ? ['none'] : []), 'low', 'medium', 'high', 'xhigh', 'max']
+    : model.family === 'Gemini' ? [...(id === 'gemini-3-flash-preview' ? ['minimal'] : []), 'low', 'medium', 'high']
+    : model.api === 'deepseek' ? ['none', 'low', 'medium', 'high', 'max'] : [];
+  model.defaultReasoningEffort = model.reasoningEfforts.includes('low') ? 'low' : null;
+  if (model.api === 'deepseek') model.reasoningNote = 'DeepSeek maps Medium to High; other listed levels are sent directly.';
+}
 export const DEFAULT_TEXT_MODEL = 'gpt-6.1-sol';
+
+// Media choices are separate from the text budget. Only implemented adapters are
+// registered here; voice, picture and song usage retain their existing quotas.
+export const MEDIA_MODELS = {
+  'gpt-image-2.5-flare': { label: 'GPT Image 2.5 Flare', provider: 'OpenAI', family: 'GPT Image', api: 'openai', modality: 'image', input: 5, imageInput: 8, imageOutput: 30, pricingNote: 'Image token billing; resolution and quality affect the cost.' },
+  'gpt-image-2.5-sunburst': { label: 'GPT Image 2.5 Sunburst', provider: 'OpenAI', family: 'GPT Image', api: 'openai', modality: 'image', input: 5, imageInput: 8, imageOutput: 30, pricingNote: 'Image token billing; resolution and quality affect the cost.' },
+  'gemini-3.1-flash-image': { label: 'Gemini 3.1 Flash Image', provider: 'Google Cloud', family: 'Gemini', api: 'google-image', modality: 'image', region: 'global', input: 0.5, cachedInput: 0.05, output: 3, imageOutput: 60, requiresCheck: true, pricingNote: '1K image generation and edits with reference pictures. Live check required.' },
+  'gemini-3-pro-image': { label: 'Gemini 3 Pro Image', provider: 'Google Cloud', family: 'Gemini', api: 'google-image', modality: 'image', region: 'global', input: 2, cachedInput: 0.2, output: 12, imageOutput: 120, requiresCheck: true, pricingNote: '1K image generation and edits with reference pictures. Live check required.' },
+  'gpt-realtime-2.1-mini': { label: 'GPT Realtime 2.1 Mini', provider: 'OpenAI', family: 'GPT Realtime', api: 'openai', modality: 'voice', pricingNote: 'Audio and text token billing.' },
+  'gpt-realtime-2.1': { label: 'GPT Realtime 2.1', provider: 'OpenAI', family: 'GPT Realtime', api: 'openai', modality: 'voice', requiresCheck: true, pricingNote: 'Audio and text token billing. Live check required.' },
+  'gpt-audio-1.5': { label: 'GPT Audio 1.5', provider: 'OpenAI', family: 'GPT Audio', api: 'openai', modality: 'voice', requiredKey: 'openai', requiresCheck: true, input: 2.5, output: 10, audioInput: 32, audioOutput: 64, pricingNote: 'Recorded speech with selectable voices and delivery directions. Audio and text token billing; live check required.' },
+  'gemini-3.8-flash-tts': { label: 'Gemini 3.8 Flash TTS', provider: 'Google Cloud', family: 'Gemini TTS', api: 'google-speech', modality: 'voice', region: 'global', requiresCheck: true, input: 1, audioOutput: 18, pricingNote: 'Recorded speech with Google voices using the managed Cloud connection. Live check required.' },
+  'gemini-3.8-flash-lite-tts': { label: 'Gemini 3.8 Flash Lite TTS', provider: 'Google Cloud', family: 'Gemini TTS', api: 'google-speech', modality: 'voice', region: 'global', requiresCheck: true, input: 1, audioOutput: 12, pricingNote: 'Recorded speech with Google voices. List prices shown before promotional credits; live check required.' },
+  'gemini-3.1-flash-tts-preview': { label: 'Gemini 3.1 Flash TTS', provider: 'Google Cloud', family: 'Gemini TTS', api: 'google-speech', modality: 'voice', region: 'global', requiresCheck: true, preview: true, input: 1, audioOutput: 20, pricingNote: 'Preview recorded-speech model with Google voices. Live check required.' },
+  'gemini-2.5-flash-tts': { label: 'Gemini 2.5 Flash TTS', provider: 'Google Cloud', family: 'Gemini TTS', api: 'google-speech', modality: 'voice', region: 'global', requiresCheck: true, input: 0.5, audioOutput: 10, pricingNote: 'Recorded speech with Google voices using the managed Cloud connection. Live check required.' },
+  'gemini-2.5-flash-lite-preview-tts': { label: 'Gemini 2.5 Flash Lite TTS', provider: 'Google Cloud', family: 'Gemini TTS', api: 'google-speech', modality: 'voice', region: 'global', requiresCheck: true, preview: true, input: 0.5, audioOutput: 10, pricingNote: 'Preview recorded-speech model with Google voices. Live check required.' },
+  'gemini-2.5-pro-tts': { label: 'Gemini 2.5 Pro TTS', provider: 'Google Cloud', family: 'Gemini TTS', api: 'google-speech', modality: 'voice', region: 'global', requiresCheck: true, input: 1, audioOutput: 20, pricingNote: 'Recorded speech with Google voices using the managed Cloud connection. Live check required.' },
+  'eleven_v4': { label: 'Eleven v4', provider: 'ElevenLabs', family: 'Eleven Voice', api: 'elevenlabs', modality: 'voice', requiredKey: 'elevenlabs', requiresCheck: true, pricingNote: 'Uses an ElevenLabs voice and your saved key.' },
+  'eleven_v3': { label: 'Eleven v3', provider: 'ElevenLabs', family: 'Eleven Voice', api: 'elevenlabs', modality: 'voice', requiredKey: 'elevenlabs', requiresCheck: true, pricingNote: 'Uses an ElevenLabs voice and your saved key.' },
+  'eleven_multilingual_v2': { label: 'Eleven Multilingual v2', provider: 'ElevenLabs', family: 'Eleven Voice', api: 'elevenlabs', modality: 'voice', requiredKey: 'elevenlabs', requiresCheck: true, pricingNote: 'Uses an ElevenLabs voice and your saved key.' },
+  'eleven_flash_v2_5': { label: 'Eleven Flash v2.5', provider: 'ElevenLabs', family: 'Eleven Voice', api: 'elevenlabs', modality: 'voice', requiredKey: 'elevenlabs', requiresCheck: true, pricingNote: 'Uses an ElevenLabs voice and your saved key.' },
+  'eleven_flash_v2': { label: 'Eleven Flash v2', provider: 'ElevenLabs', family: 'Eleven Voice', api: 'elevenlabs', modality: 'voice', requiredKey: 'elevenlabs', requiresCheck: true, pricingNote: 'English-only speech using an ElevenLabs voice and your saved key. Live check required.' },
+  'gpt-4o-transcribe-diarize': { label: 'GPT 4o Transcribe with speakers', provider: 'OpenAI', family: 'GPT Transcribe', api: 'openai', modality: 'transcription', pricingNote: 'Transcription with speaker labels.' },
+  'gpt-4o-mini-transcribe': { label: 'GPT 4o Mini Transcribe', provider: 'OpenAI', family: 'GPT Transcribe', api: 'openai', modality: 'transcription', deprecated: true, pricingNote: 'Current learner conversation transcription default. Provider retirement announced for 26 February 2027.' },
+  'gpt-4o-transcribe': { label: 'GPT 4o Transcribe', provider: 'OpenAI', family: 'GPT Transcribe', api: 'openai', modality: 'transcription', requiresCheck: true, deprecated: true, pricingNote: 'Learner conversation transcription. Provider retirement announced for 26 February 2027.' },
+  'scribe_v2': { label: 'Scribe v2', provider: 'ElevenLabs', family: 'Scribe', api: 'elevenlabs', modality: 'transcription', requiredKey: 'elevenlabs', requiresCheck: true, pricingNote: 'Uses your ElevenLabs plan and saved key.' },
+  'scribe_v3': { label: 'Scribe v3', provider: 'ElevenLabs', family: 'Scribe', api: 'elevenlabs', modality: 'transcription', requiredKey: 'elevenlabs', requiresCheck: true, pricingNote: 'Uses your ElevenLabs plan and saved key.' },
+  'lyria-3-clip-preview': { label: 'Lyria 3 Clip', provider: 'Google AI Studio', family: 'Lyria', api: 'google-music', modality: 'music', pricingNote: '30-second songs using the existing Google music connection.' },
+  'lyria-3.5': { label: 'Lyria 3.5', provider: 'Google AI Studio', family: 'Lyria', api: 'google-music', modality: 'music', pricingNote: 'Longer songs using the existing Google music connection.' },
+  'music_v1': { label: 'Eleven Music v1', provider: 'ElevenLabs', family: 'Eleven Music', api: 'elevenlabs', modality: 'music', requiredKey: 'elevenlabs', requiresCheck: true, pricingNote: 'Uses your ElevenLabs plan and saved key.' },
+  'music_v2': { label: 'Eleven Music v2', provider: 'ElevenLabs', family: 'Eleven Music', api: 'elevenlabs', modality: 'music', requiredKey: 'elevenlabs', requiresCheck: true, pricingNote: 'Uses your ElevenLabs plan and saved key.' },
+  'music_v2_5': { label: 'Eleven Music v2.5', provider: 'ElevenLabs', family: 'Eleven Music', api: 'elevenlabs', modality: 'music', requiredKey: 'elevenlabs', requiresCheck: true, pricingNote: 'Uses your ElevenLabs plan and saved key.' },
+};
+export const ALL_MODELS = { ...TEXT_MODELS, ...MEDIA_MODELS };
 
 // Job name → model. A job left out uses the model its caller asks for.
 // Keep on Sol: work where a mistake reaches learners or the teacher relies on it being right.
@@ -50,7 +107,139 @@ export const JOB_MODEL = {
   linguistics_analysis: 'gpt-6.1-sol', // test both
 };
 
-export function modelFor(name, requested) {
-  const chosen = JOB_MODEL[name] || requested || DEFAULT_TEXT_MODEL;
-  return TEXT_MODELS[chosen] ? chosen : requested;
+export const AI_ACTION_GROUPS = [
+  { id: 'lessons', label: 'Task and lesson creation' },
+  { id: 'imports', label: 'Resource imports' },
+  { id: 'pictures', label: 'Picture selection and review' },
+  { id: 'tools', label: 'Lesson tools' },
+  { id: 'suite', label: 'Across the suite' },
+  { id: 'image_generation', label: 'Image generation and editing' },
+  { id: 'audio', label: 'Voice and transcription' },
+  { id: 'music', label: 'Music and songs' },
+];
+const actions = [
+  ['outline', 'Lesson outline', 'Create the initial lesson sequence.', 'lessons'],
+  ['plan', 'Full lesson plan', 'Expand an approved outline into teaching procedures.', 'lessons'],
+  ['activities', 'Lesson activities', 'Create learner tasks and lesson materials.', 'lessons'],
+  ['lesson_revision', 'Lesson revision', 'Revise a lesson while preserving its structure.', 'lessons'],
+  ['review', 'Lesson quality review', 'Check teaching materials before they are used.', 'lessons'],
+  ['editorial_repair', 'Lesson corrections', 'Apply corrections found in the lesson review.', 'lessons'],
+  ['research', 'Source research', 'Turn retrieved sources into lesson evidence.', 'lessons'],
+  ['research_review', 'Research review', 'Check the evidence and source claims.', 'lessons'],
+  ['task_keys', 'Answer keys', 'Prepare answers and assessment criteria.', 'lessons'],
+  ['rebuild', 'Resource import', 'Convert an uploaded resource into editable tasks.', 'imports'],
+  ['importRepair', 'Import corrections', 'Repair imported task structure and content.', 'imports'],
+  ['importSenseCheck', 'Import quality review', 'Check imported tasks against source pages.', 'imports'],
+  ['importKinds', 'Import task types', 'Identify the task types in a source resource.', 'imports'],
+  ['importPictureCheck', 'Import picture review', 'Check pictures and visual task references.', 'imports'],
+  ['image_search', 'Picture search planning', 'Prepare search descriptions for lesson pictures.', 'pictures'],
+  ['image_review', 'Picture suitability', 'Check whether a picture fits the task.', 'pictures'],
+  ['task_edit', 'Task editing', 'Edit an individual teaching task.', 'tools'],
+  ['resource_adapt', 'Resource adaptation', 'Adapt a resource for a class or language level.', 'tools'],
+  ['task_ideas', 'Task ideas', 'Suggest classroom task ideas.', 'tools'],
+  ['help_selection', 'Help assistant', 'Answer contextual questions about the suite.', 'suite'],
+  ['teaching_definition', 'Teaching definitions', 'Explain teaching and language terminology.', 'suite'],
+  ['classroom_game', 'Classroom games', 'Create content for classroom games.', 'suite'],
+  ['learningReport', 'Learning reports', 'Summarise available learner evidence.', 'suite'],
+  ['song_lyrics', 'Song lyrics', 'Write lyrics for teaching songs.', 'music'],
+  ['teaching_dialogue', 'Teaching dialogues', 'Write dialogue scripts for recordings.', 'suite'],
+  ['classroom_video_plan', 'Video planning', 'Prepare the script and scene plan for a video.', 'suite'],
+  ['teaching_coach', 'Teaching coach', 'Support reflective teaching conversations.', 'suite'],
+  ['speaking_feedback', 'Speaking feedback', 'Provide feedback on recorded speaking tasks.', 'suite'],
+  ['linguistics_analysis', 'Linguistics analysis', 'Analyse language for teaching and learning.', 'suite'],
+];
+const imageActions = new Set(['rebuild', 'importRepair', 'importSenseCheck', 'importKinds', 'importPictureCheck', 'image_review']);
+const reviewActions = new Set(['review', 'editorial_repair', 'lesson_revision', 'research_review', 'importSenseCheck', 'importPictureCheck']);
+// Jobs whose output a teacher hands to learners: making, checking and correcting
+// tasks and lessons. Another model runs one of these only once it has passed the
+// side-by-side test for that job (scripts/ai-compare.mjs: no worse in at least 90%
+// of blind pairs, never wrong where the default was right, and faster). Record
+// each pass here with its date and result; until then the job stays on its
+// default model, whatever route was saved.
+export const GATED_ACTIONS = new Set(['activities', 'review', 'editorial_repair', 'task_edit', 'task_keys']);
+export const PROVEN_MODELS = {
+  // activities: [{ model: 'example-model', tested: 'YYYY-MM-DD', result: '93% no worse, 0 regressions, faster' }],
+};
+export const TEXT_ACTIONS = actions.map(([id, label, detail, group]) => ({
+  id, label, detail, group, modality: 'text', defaultModel: JOB_MODEL[id],
+  defaultReasoningEffort: reviewActions.has(id) ? 'medium' : 'low',
+  ...(GATED_ACTIONS.has(id) ? { gated: true } : {}),
+  // DeepSeek image token accounting has not been verified for this integration.
+  // Keep visual jobs on adapters with a preflight token budget for pictures.
+  // Read when asked, so a recorded pass takes effect without other changes.
+  get models() {
+    const compatible = Object.keys(TEXT_MODELS).filter(model => !imageActions.has(id) || (TEXT_MODELS[model].supportsImages && TEXT_MODELS[model].family !== 'DeepSeek'));
+    if (!GATED_ACTIONS.has(id)) return compatible;
+    const proven = new Set([JOB_MODEL[id] ?? DEFAULT_TEXT_MODEL, ...(PROVEN_MODELS[id] ?? []).map(entry => entry.model)]);
+    return compatible.filter(model => proven.has(model));
+  },
+}));
+
+// A route saved before a job was gated (or for a model that has not passed its
+// test) is set aside, with its thinking level, so the job runs on its default.
+// The stored settings are not changed.
+export function provenRouting(settings = {}) {
+  const routes = { ...(settings?.routes ?? {}) }, thinking = { ...(settings?.thinking ?? {}) };
+  for (const action of TEXT_ACTIONS) {
+    if (action.gated && Object.hasOwn(routes, action.id) && !action.models.includes(routes[action.id])) {
+      delete routes[action.id];
+      delete thinking[action.id];
+    }
+  }
+  return { routes, thinking };
+}
+const imageModels = Object.keys(MEDIA_MODELS).filter(id => MEDIA_MODELS[id].modality === 'image');
+export const MEDIA_ACTIONS = [
+  ...[
+    ['lesson_image', 'Lesson illustrations', 'Generate illustrations and fallback pictures for lessons.', 'gpt-image-2.5-flare'],
+    ['brief_image', 'SuiteScript pictures', 'Generate pictures from SuiteScript briefs.', 'gpt-image-2.5-sunburst'],
+    ['definition_image', 'Definition pictures', 'Generate visual examples for teaching definitions.', 'gpt-image-2.5-sunburst'],
+    ['designer_image', 'Designer pictures', 'Create pictures in Designer, with optional reference images.', 'gpt-image-2.5-sunburst'],
+    ['designer_image_edit', 'Designer picture edits', 'Edit, erase, restyle and create character variations.', 'gpt-image-2.5-sunburst'],
+    ['video_character_image', 'Video character pictures', 'Create character reference pictures for videos.', 'gpt-image-2.5-sunburst'],
+    ['import_picture', 'Imported picture recreation', 'Recreate illustrations from imported source pages.', 'gpt-image-2.5-flare'],
+  ].map(([id, label, detail, defaultModel]) => ({ id, label, detail, defaultModel, group: 'image_generation', modality: 'image', models: [...imageModels] })),
+  { id: 'recording_speech', label: 'Voice generation', detail: 'Perform teaching scripts as spoken recordings.', group: 'audio', modality: 'voice', defaultModel: 'gpt-realtime-2.1-mini', models: Object.keys(MEDIA_MODELS).filter(id => MEDIA_MODELS[id].modality === 'voice') },
+  { id: 'lesson_speech', label: 'Automatic lesson recordings', detail: 'Create lesson listening audio and verify the spoken words against the approved script.', group: 'audio', modality: 'voice', defaultModel: 'gpt-realtime-2.1-mini', models: Object.keys(MEDIA_MODELS).filter(id => MEDIA_MODELS[id].modality === 'voice' && ['OpenAI', 'ElevenLabs'].includes(MEDIA_MODELS[id].provider)) },
+  { id: 'recording_transcription', label: 'Recording transcription', detail: 'Transcribe recordings with speaker labels.', group: 'audio', modality: 'transcription', defaultModel: 'gpt-4o-transcribe-diarize', models: ['gpt-4o-transcribe-diarize', 'scribe_v2', 'scribe_v3'] },
+  { id: 'speaking_conversation', label: 'Learner speaking conversations', detail: 'Respond to learners in live speaking practice.', group: 'audio', modality: 'voice', defaultModel: 'gpt-realtime-2.1-mini', models: ['gpt-realtime-2.1-mini', 'gpt-realtime-2.1'] },
+  { id: 'speaking_transcription', label: 'Learner conversation transcripts', detail: 'Transcribe the learner during live speaking practice.', group: 'audio', modality: 'transcription', defaultModel: 'gpt-4o-mini-transcribe', models: ['gpt-4o-mini-transcribe', 'gpt-4o-transcribe'] },
+  { id: 'song_music_clip', label: 'Short teaching songs', detail: 'Compose a 30-second teaching song.', group: 'music', modality: 'music', defaultModel: 'lyria-3-clip-preview', models: ['lyria-3-clip-preview', 'music_v1', 'music_v2', 'music_v2_5'] },
+  { id: 'song_music_full', label: 'Full teaching songs', detail: 'Compose a longer teaching song.', group: 'music', modality: 'music', defaultModel: 'lyria-3.5', models: ['lyria-3.5', 'music_v1', 'music_v2', 'music_v2_5'] },
+];
+export const AI_ACTIONS = [...TEXT_ACTIONS, ...MEDIA_ACTIONS];
+
+export function modelFor(name, requested, routes = {}) {
+  const action = TEXT_ACTIONS.find(action => action.id === name);
+  const saved = action && Object.hasOwn(routes ?? {}, name) ? routes[name] : undefined;
+  if (saved !== undefined && !action.models.includes(saved)) throw Error('The saved AI model route is invalid.');
+  const chosen = saved ?? action?.defaultModel ?? requested ?? DEFAULT_TEXT_MODEL;
+  if (!Object.hasOwn(TEXT_MODELS, chosen)) throw Error('The AI model is not supported.');
+  return chosen;
+}
+
+export function reasoningFor(name, model, thinking = {}) {
+  const entry = Object.hasOwn(TEXT_MODELS, model) ? TEXT_MODELS[model] : null;
+  if (!entry) throw Error('The AI model is not supported.');
+  const action = TEXT_ACTIONS.find(action => action.id === name);
+  const saved = action && Object.hasOwn(thinking ?? {}, name) ? thinking[name] : undefined;
+  if (saved !== undefined) {
+    if (typeof saved !== 'string' || !entry.reasoningEfforts.includes(saved)) throw Error('The saved thinking level is not supported by this model.');
+    return saved;
+  }
+  const preferred = action?.defaultReasoningEffort ?? 'low';
+  return entry.reasoningEfforts.includes(preferred) ? preferred : entry.defaultReasoningEffort;
+}
+
+export function mediaModelFor(name, requested, routes = {}) {
+  const action = MEDIA_ACTIONS.find(action => action.id === name);
+  if (!action) throw Error('The media action is not supported.');
+  const saved = Object.hasOwn(routes ?? {}, name) ? routes[name] : undefined;
+  // Preserve the recording model used by existing automatic lesson audio until
+  // an administrator explicitly saves its separate route. Google TTS does not
+  // return an independently verified transcript, so it cannot be inherited.
+  const inherited = name === 'lesson_speech' && saved === undefined && action.models.includes(routes?.recording_speech) ? routes.recording_speech : undefined;
+  const chosen = saved ?? inherited ?? action.defaultModel ?? requested;
+  if (!action.models.includes(chosen) || !Object.hasOwn(MEDIA_MODELS, chosen) || saved === null) throw Error('The saved media model route is invalid.');
+  return chosen;
 }

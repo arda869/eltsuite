@@ -1,6 +1,6 @@
 import type { DPage, El } from './model';
 import { pageCanvas, type Env } from './render';
-import { credit } from '../lib/brand';
+import { brandMark, credit } from '../lib/brand';
 
 // ------------------------------------------------------------------ removing a background
 
@@ -77,8 +77,39 @@ const saveBlob = (blob: Blob, name: string) => {
 };
 export const safeName = (s: string) => s.replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Design';
 
+// Every download carries a small logo in the bottom-right corner: the organisation's, or ELT Suite's.
+let brandImg: Promise<{ img: HTMLImageElement; w: number; h: number } | null> | null = null;
+function brandPicture() {
+  brandImg ??= brandMark().then((b) => new Promise<{ img: HTMLImageElement; w: number; h: number } | null>((res) => {
+    const img = new Image();
+    img.onload = () => res({ img, w: b.w, h: b.h });
+    img.onerror = () => res(null);
+    img.src = b.dataUrl;
+  })).catch(() => null);
+  return brandImg;
+}
+export async function stampBrand(c: HTMLCanvasElement) {
+  const b = await brandPicture();
+  if (!b) return c;
+  const g = c.getContext('2d')!;
+  const h = Math.max(14, Math.round(Math.min(c.width, c.height) * 0.022));
+  const w = Math.round((b.w / b.h) * h);
+  const pad = Math.round(h * 0.45), m = Math.round(Math.min(c.width, c.height) * 0.025);
+  const x = c.width - m - w - pad * 2, y = c.height - m - h - pad * 2;
+  g.save();
+  g.globalAlpha = 0.9;
+  g.fillStyle = '#ffffff';
+  g.beginPath();
+  g.roundRect(x, y, w + pad * 2, h + pad * 2, pad);
+  g.fill();
+  g.globalAlpha = 1;
+  g.drawImage(b.img, x + pad, y + pad, w, h);
+  g.restore();
+  return c;
+}
+
 export async function downloadImage(page: DPage, els: El[], env: Env, name: string, type: 'png' | 'jpg', scale = 2) {
-  const c = pageCanvas(page, els, env, scale);
+  const c = await stampBrand(pageCanvas(page, els, env, scale));
   const blob = await new Promise<Blob>((r) => c.toBlob((b) => r(b!), type === 'png' ? 'image/png' : 'image/jpeg', 0.92));
   saveBlob(blob, `${safeName(name)}.${type}`);
 }
@@ -100,7 +131,7 @@ async function buildPdf(pages: DPage[], els: El[], env: Env, name: string, copie
       const o = w > h ? 'l' : 'p';
       if (!pdf) pdf = new jsPDF({ unit: 'pt', format: [w, h], orientation: o, compress: true });
       else pdf.addPage([w, h], o);
-      const c = pageCanvas(p, els, { ...env, view: cp.view, learner: cp.learner }, 2.5);
+      const c = await stampBrand(pageCanvas(p, els, { ...env, view: cp.view, learner: cp.learner }, 2.5));
       pdf.addImage(c.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, w, h, undefined, 'FAST');
     }
   pdf?.setProperties({ title: name, author: credit().by, creator: 'ELT Suite' });
@@ -140,6 +171,8 @@ export async function designPdfBytes(id: string, title: string): Promise<Uint8Ar
 export async function downloadCards(pages: DPage[], els: El[], env: Env, name: string, rows: number, cols: number, shuffle: boolean) {
   const { jsPDF } = await import('jspdf');
   const pdf = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'p', compress: true });
+  const brand = await brandMark().catch(() => null);
+  const foot = () => { if (brand) { const bh = 3.6, bw = (brand.w / brand.h) * bh; pdf.addImage(brand.dataUrl, 'PNG', 210 - 12 - bw, 297 - 8 - bh, bw, bh); } };
   const m = 12;
   const gap = 6;
   let first = true;
@@ -169,6 +202,7 @@ export async function downloadCards(pages: DPage[], els: El[], env: Env, name: s
       if (at === 0) {
         if (!first) pdf.addPage('a4', 'p');
         first = false;
+        foot();
       }
       const x = m + (at % per) * (cw + gap);
       const y = m + Math.floor(at / per) * (ch + gap);

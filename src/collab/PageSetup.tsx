@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { MARGINS, PAGE_COLOURS, PX_PER_CM, SIZES, marginsOf, type Layout, type PageMargins, type PageSize } from './documentLayout';
 import { NSelect } from '../components/Select';
+import './document-windows.css';
 
 const FONTS = ['Georgia', 'Times New Roman', 'Arial', 'Calibri', 'Verdana', 'Trebuchet MS', 'Garamond', 'Courier New', 'Comic Sans MS', 'Helvetica', 'Palatino', 'Book Antiqua', 'Tahoma', 'Cambria', 'Candara', 'Consolas', 'system-ui'];
 const DEFAULT_KEY = 'cd.pageDefault';

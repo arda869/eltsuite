@@ -14,7 +14,7 @@ export function AppGlyph({ glyph, size = 26, strokeWidth = 1.75 }: { glyph: stri
   );
 }
 
-const I = (glyph: string) => <AppGlyph glyph={glyph} size={26} />;
+const I = (glyph: string) => <AppGlyph glyph={glyph} size={26} strokeWidth={1.5} />;
 
 // Shared app symbols from the app icon design reference.
 export const APP_MARKS = {
@@ -52,12 +52,12 @@ export const HOME_COLOR = '#8b3d6b';
 const APPS: App[] = [
   { k: 'home', group: 'teach', name: 'Home', about: 'Your day at a glance', to: '/', color: HOME_COLOR, glyph: APP_MARKS.home, icon: I(APP_MARKS.home) },
   { k: 'classes', group: 'teach', name: 'Classes', about: 'Classes, lessons and live teaching', to: '/classes', teacher: true, color: '#c8764a', glyph: APP_MARKS.classes, icon: I(APP_MARKS.classes) },
-  { k: 'files', group: 'make', name: 'My Files', about: 'Your library, lessons, documents, flashcards and reading', to: '/archive', teacher: true, color: '#3667a6', glyph: APP_MARKS.files, icon: I(APP_MARKS.files) },
+  { k: 'files', group: 'make', name: 'My Files', about: 'Your library, lessons, documents, flashcards and reading', to: '/my-files', teacher: true, color: '#3667a6', glyph: APP_MARKS.files, icon: I(APP_MARKS.files) },
   { k: 'resourcehub', group: 'develop', name: 'Resource Hub', about: 'Curated teaching activities and printable resources', to: '/resource-hub', teacher: true, color: '#74762f', glyph: APP_MARKS.resourcehub, icon: I(APP_MARKS.resourcehub) },
   { k: 'collab', group: 'make', name: 'Collab', about: 'Documents written together, live', to: '/collab', teacher: true, color: '#2f6f9f', glyph: APP_MARKS.collab, icon: I(APP_MARKS.collab) },
   { k: 'development', group: 'develop', name: 'Teacher’s Companion', about: 'Reflect, plan and talk through your teaching', to: '/coach', teacher: true, color: '#a56748', glyph: APP_MARKS.development, icon: I(APP_MARKS.development) },
   { k: 'pdf', group: 'make', name: 'PDF', about: 'PDFs to write on, alone or together', to: '/pdf', teacher: true, color: '#a6463a', glyph: APP_MARKS.pdf, icon: I(APP_MARKS.pdf) },
-  { k: 'design', group: 'make', name: 'Designer', about: 'Posters, flashcards, labelled pictures and worksheets', to: '/design', teacher: true, color: '#6d5bd0', glyph: APP_MARKS.design, icon: I(APP_MARKS.design) },
+  { k: 'design', group: 'make', name: 'Designer', about: 'Posters, cards, labelled pictures and classroom games', to: '/design', teacher: true, color: '#6d5bd0', glyph: APP_MARKS.design, icon: I(APP_MARKS.design) },
   { k: 'video', group: 'make', name: 'Video editor', short: 'Video', about: 'Edit classroom videos and reuse characters', to: '/studio/video', teacher: true, color: '#487d87', glyph: APP_MARKS.video, icon: I(APP_MARKS.video) },
   { k: 'recordings', group: 'make', short: 'Recordings', name: 'Recordings', about: 'Recordings with scripts, to use in any lesson', to: '/recordings', teacher: true, color: '#a8473a', glyph: APP_MARKS.recordings, icon: I(APP_MARKS.recordings) },
   { k: 'messages', group: 'share', name: 'Messages', about: 'Chats with learners and colleagues', to: '/messages', color: '#7a4fa3', glyph: APP_MARKS.messages, icon: I(APP_MARKS.messages) },
@@ -72,12 +72,16 @@ const APPS: App[] = [
 export const SUITE_APPS: readonly Pick<App, 'k' | 'name' | 'about' | 'color' | 'glyph' | 'to' | 'teacher'>[] = APPS;
 
 // An app's own logo: its symbol, white, on a square of its colour. Shown top left in the app.
+// White symbols on a coloured tile look heavier than the same line on paper, so the tile's lines
+// are light: about 1.1 px at every size, a little more only where the tile is tiny.
+export const appLogoStroke = (size: number) => size <= 22 ? 1.8 : size <= 30 ? 1.5 : 1.4;
+
 export function AppLogo({ k, size = 30 }: { k: string; size?: number }) {
   const a = APPS.find((x) => x.k === (k === 'storyboard' ? 'design' : k));
   if (!a) return null;
   return (
     <span className="app-logo" style={{ width: size, height: size, ['--app' as string]: a.color }} aria-hidden="true">
-      <AppGlyph glyph={a.glyph} size={size * 0.5} strokeWidth={size <= 22 ? 2.3 : size <= 30 ? 2 : 1.75} />
+      <AppGlyph glyph={a.glyph} size={Math.round(size * 0.5)} strokeWidth={appLogoStroke(size)} />
     </span>
   );
 }

@@ -1,4 +1,4 @@
-import { NSelect } from './Select';
+import { DestinationPicker } from './WorkWindows';
 import { useEffect, useState } from 'react';
 import { collection, doc, getDoc, getDocs } from 'firebase/firestore';
 import { db } from '../lib/firebase';
@@ -15,6 +15,7 @@ export function CopyDialog({ kind, fromClass, itemId, taskId, title, onClose, on
   const { user } = useAuth();
   const [classes, setClasses] = useState<Opt[]>([]);
   const [toClass, setToClass] = useState(fromClass);
+  const [stage,setStage] = useState<'class'|'lesson'>('class');
   const [lessons, setLessons] = useState<Opt[]>([]);
   const [toItem, setToItem] = useState('');
   const [busy, setBusy] = useState(false);
@@ -61,40 +62,18 @@ export function CopyDialog({ kind, fromClass, itemId, taskId, title, onClose, on
   }
 
   return (
-    <div className="scrim" onClick={onClose}>
+    <div className="scrim" onClick={() => !busy && onClose()}>
       <div className="dialog" role="dialog" aria-label="Copy to" onClick={(e) => e.stopPropagation()}>
         <h2 style={{ margin: 0 }}>Copy “{title}”</h2>
-        <label className="field">
-          To class
-          <NSelect value={toClass} onChange={(e) => setToClass(e.target.value)}>
-            {classes.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-                {c.id === fromClass ? ' (this class)' : ''}
-              </option>
-            ))}
-          </NSelect>
-        </label>
-        {kind === 'task' && (
-          <label className="field">
-            To lesson
-            <NSelect value={toItem} onChange={(e) => setToItem(e.target.value)}>
-              {lessons.map((l) => (
-                <option key={l.id} value={l.id}>
-                  {l.name}
-                  {l.id === itemId ? ' (this lesson)' : ''}
-                </option>
-              ))}
-            </NSelect>
-          </label>
-        )}
+        <DestinationPicker label={stage === 'class' ? 'Classes' : 'Lessons'} items={stage === 'class' ? classes.map(c => ({id:c.id,label:c.name,detail:c.id === fromClass ? 'This class' : 'Editable class',icon:'groups'})) : lessons.map(lesson => ({id:lesson.id,label:lesson.name,detail:lesson.id === itemId && toClass === fromClass ? 'This lesson' : classes.find(c => c.id === toClass)?.name,icon:'lesson'}))} selected={stage === 'class' ? toClass : toItem} onSelect={id => {if(stage === 'class'){setToClass(id);if(kind === 'task')setStage('lesson');}else setToItem(id);}} breadcrumbs={stage === 'class' ? 'Your classes' : <>Your classes / {classes.find(c => c.id === toClass)?.name}</>} onBack={stage === 'lesson' ? () => setStage('class') : undefined} empty={stage === 'class' ? 'No editable classes are available.' : 'This class has no lessons yet.'}/>
+        <div className="destination-summary"><strong>Copy to {classes.find(c => c.id === toClass)?.name || 'a class'}{kind === 'task' && toItem ? ` / ${lessons.find(lesson => lesson.id === toItem)?.name || 'lesson'}` : ''}</strong><br/>{kind === 'lesson' ? 'The copied lesson starts hidden from learners until you show it.' : 'The task is added at the end of the lesson.'}</div>
         {hasDocs && <CollabChoice value={collab} onChange={setCollab} />}
         {err && <span className="error">{err}</span>}
         <span style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
           <button className="btn" onClick={onClose}>
             Cancel
           </button>
-          <button className="btn primary" disabled={busy || (kind === 'task' && !toItem)} onClick={go}>
+          <button className="btn primary" disabled={busy || !toClass || (kind === 'task' && !toItem)} onClick={go}>
             {busy ? 'Copying…' : 'Copy'}
           </button>
         </span>

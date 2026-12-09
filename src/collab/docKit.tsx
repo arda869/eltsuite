@@ -52,6 +52,7 @@ import { Reflect } from '../editor/Reflect';
 import { RemovedStoryboard } from '../editor/RemovedNode';
 import { imageToData } from '../lib/flash';
 import { EXTRA_NODES } from './docExtras';
+import { WORD_EXTENSIONS } from './wordFeatures';
 import { withPaperFace } from './paperFace';
 
 // Everything a shared document can hold: the lesson editor's text, language and teaching
@@ -102,6 +103,7 @@ export const DOC_NODES = [
   IconNode,
   SymNode,
   ...EXTRA_NODES,
+  ...WORD_EXTENSIONS,
   ...LANG_MARKS,
   TextBox,
   RevealBox,
@@ -226,7 +228,7 @@ const DOC_ALL: (Cmd | null)[] = [
   from('map', 'Media'),
   from('calendar', 'Media'),
   ...DG_KINDS.map((k) => from('dg-' + k, 'Language')),
-  ...COMMANDS.filter((c) => c.group === 'Questions' && !['collab', 'upload', 'board', 'postits', 'bankpick'].includes(c.key)).map((c) => ({ ...c })),
+  ...COMMANDS.filter((c) => c.group === 'Questions' && !['collab', 'upload', 'board', 'postits'].includes(c.key)).map((c) => ({ ...c })),
   from('tt-analysis', 'Training'),
   from('tt-plan', 'Training'),
   from('tt-loop', 'Training'),
@@ -254,6 +256,6 @@ export function docSections():DocSection[]{return cachedSections??=[
   { title: 'Academic writing', blurb: 'Citations from your Reading Journal and a reference list in the document’s style.', keys: ['cite', 'reflist'] },
   { title: 'Language', blurb: 'Pronunciation, dictionary entries, dialogues and timelines.', keys: ['stress', 'ipa', 'subst', 'phonchart', 'phoncard', 'phonhow', 'dictcut', 'dialogue', 'timeline', 'cuecards', 'panels', 'panels-bubbles'] },
   { title: 'Diagrams', blurb: 'What you draw on the board: mind maps, Venn diagrams, clines, flow charts and more. Any box can hold a question.', keys: DG_KINDS.map((k) => 'dg-' + k) },
-  { title: 'Questions', blurb: 'Gaps, choices, matching, word order and every other question a lesson can hold.', keys: COMMANDS.filter((c) => c.group === 'Questions' && !['collab', 'upload', 'board', 'postits', 'bankpick'].includes(c.key)).map((c) => c.key) },
+  { title: 'Questions', blurb: 'Gaps, choices, matching, word order and every other question a lesson can hold.', keys: COMMANDS.filter((c) => c.group === 'Questions' && !['collab', 'upload', 'board', 'postits'].includes(c.key)).map((c) => c.key) },
   { title: 'Teacher training', blurb: 'Language analysis, lesson plans and loop input.', keys: ['tt-analysis', 'tt-plan', 'tt-loop', 'tt-org'] },
 ];}

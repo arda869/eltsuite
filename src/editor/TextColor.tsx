@@ -18,6 +18,7 @@ export const TEXT_COLORS = [
   { key: 'navy', label: 'Navy', c: '#253a72' },
   { key: 'rose', label: 'Rose', c: '#ac386a' },
 ];
+const QUICK_COLORS = ['accent', 'blue', 'green', 'red', 'grey'];
 export const textColor = (k?: string) => k && /^#[0-9a-f]{6}$/i.test(k) ? k : TEXT_COLORS.find((t) => t.key === k)?.c;
 
 export const TextColor = Mark.create({
@@ -33,26 +34,27 @@ export const TextColor = Mark.create({
   renderHTML: ({ HTMLAttributes }) => ['span', mergeAttributes(HTMLAttributes), 0],
 });
 
-export function ColorSwatches({ editor, onDone }: { editor: Editor; onDone?: () => void }) {
+export function ColorSwatches({ editor, onDone, compact }: { editor: Editor; onDone?: () => void; compact?: boolean }) {
   const cur = editor.isActive('textColor') ? (editor.getAttributes('textColor').color as string) : '';
   return (
     <span className="hl-swatches" role="radiogroup" aria-label="Text colour">
-      {TEXT_COLORS.map((t) => (
+      {(compact ? TEXT_COLORS.filter((t) => QUICK_COLORS.includes(t.key)) : TEXT_COLORS).map((t) => (
         <button
           key={t.key}
           type="button"
           role="radio"
           aria-checked={cur === t.key}
           title={t.label}
-          className={'tc-sw' + (cur === t.key ? ' on' : '')}
-          style={{ color: t.c }}
+          aria-label={t.label}
+          className={'tc-sw' + (compact ? ' dot' : '') + (cur === t.key ? ' on' : '')}
+          style={compact ? { background: t.c, color: t.c } : { color: t.c }}
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => (editor.chain().focus().setMark('textColor', { color: t.key }).run(), onDone?.())}
         >
-          A
+          {compact ? null : 'A'}
         </button>
       ))}
-      <label className="custom-colour">Custom<input type="color" aria-label="Custom text colour" value={/^#[0-9a-f]{6}$/i.test(cur) ? cur : '#2f5fa8'} onChange={(e) => editor.chain().focus().setMark('textColor', { color: e.target.value }).run()} /></label>
+      {!compact && <label className="custom-colour" title="Custom colour">Custom<input type="color" aria-label="Custom text colour" value={/^#[0-9a-f]{6}$/i.test(cur) ? cur : '#2f5fa8'} onChange={(e) => editor.chain().focus().setMark('textColor', { color: e.target.value }).run()} /></label>}
       <button type="button" className="hl-none" title="Normal colour" onMouseDown={(e) => e.preventDefault()} onClick={() => (editor.chain().focus().unsetMark('textColor').run(), onDone?.())}>
         ×
       </button>

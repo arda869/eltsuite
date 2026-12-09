@@ -44,6 +44,9 @@ export function importRequirements(elements=[]){
    if(cards.some(card=>!card.title?.trim()&&!card.text?.trim()&&!card.picture))return [...explicit,'Complete the empty communicative cards before starting.'];
    if(['dominoes','memory'].includes(kind)&&cards.some(card=>!card.match&&!card.matchPicture))return [...explicit,'Add the matching half of each pair before starting.'];
    if(kind==='bingo'&&cards.length<=d.gridSize*d.gridSize)return [...explicit,'Add more Bingo items than spaces on the card before starting.'];
+   if(kind==='languageMaze'&&(!d.mazePath?.length||d.mazePath.some(n=>n<0||n>=cards.length)))return [...explicit,'Language maze: choose the correct path from Start to Finish before starting.'];
+   if(kind==='logicGrid'&&(!(d.logicRows?.length>=2)||!(d.logicColumns?.length>=2)))return [...explicit,'Logic grid: add at least two row labels and two column labels before starting.'];
+   if(kind==='formFill'&&cards.some(card=>['tick','choice'].includes(card.fieldKind)&&card.options?.length<2))return [...explicit,'Form completion: give choice and tick-box fields at least two options.'];
    if(kind==='survey'&&cards.some(card=>card.options.length<2||card.options.some(option=>!option.trim())))return [...explicit,'Give each survey question at least two answers before starting.'];
   }
   if(e.kind==='collab'&&e.data.scope==='group')return [...explicit,'Shared document: create the class groups or choose whole-class collaboration before making this task visible.'];
@@ -75,11 +78,13 @@ export function nativeImportedElements(elements=[],prefix='import',{addBank=true
   else if(e.kind==='drawboard')nodes=[{type:'drawBoard',attrs:{id,prompt:e.prompt}}];
   else if(e.kind==='collab')nodes=[...paragraphs(e.prompt),{type:'collab',attrs:{id,docKey:id,kind:'doc',title:d.title,scope:d.scope,groupSet:'',modes:['edit','suggest','comment'],display:'expand',download:true,start:{type:'doc',content:paragraphs(d.start)}}}];
   else if(e.kind==='survey')nodes=[...paragraphs(e.prompt),{type:'survey',attrs:{id,title:d.title,anonymous:d.anonymous,questions:d.questions.map((v,j)=>({...v,id:id+'_s'+j}))}}];
+  else if(e.kind==='flashdeck')nodes=[...paragraphs(e.prompt),{type:'flashDeck',attrs:{id,deck:{setId:'',title:'Flashcards',cfg:{fields:[{id:'word',name:'Front',type:'text'},{id:'meaning',name:'Back',type:'text'}],front:['word'],back:['meaning'],look:{style:'classic',font:'serif',size:'m',pic:'top',align:'center'}},cards:d.cards.map((c,j)=>({id:id+'_c'+j,order:j,f:{word:c.front,meaning:c.back}})),copiedAt:0},use:{ways:['flashcards','match'],who:'individual',ask:'back'}}}];
   else if(['drawcard','wheel','boxes'].includes(e.kind))nodes=[...paragraphs(e.prompt),{type:'randomPick',attrs:{id,mode:e.kind==='drawcard'?'cards':e.kind,repeat:d.repeat,play:'own',whoDraws:'teacher'},content:d.cards.map(c=>({type:'pickCard',attrs:{title:c.title},content:paragraphs(c.text)}))}];
   else if(e.kind==='speaking')nodes=[...paragraphs(e.prompt),{type:'speakingPractice',attrs:{id,...d,contextSeeded:true,contextApplied:true,feedbackMode:'task',focusOptions:[d.focus],lessonId:''}}];
   else if(e.kind.startsWith('ca-')){
    const kind=e.kind.slice(3),settings={mode:'class'};
-   for(const field of ['boardStyle','boardCentre','mover','learnerCalls','gridSize','layout','lowLabel','highLabel','seconds','timerDirection','timerFor','timerSize','colours','pinsVisible','pinMove'])if(d[field]!==undefined)settings[field]=d[field];
+   for(const field of ['boardStyle','boardCentre','mover','learnerCalls','gridSize','layout','lowLabel','highLabel','seconds','timerDirection','timerFor','timerSize','colours','pinsVisible','pinMove','memoryLayout','mazeCols','mazeDiagonal','logicRows','logicColumns','logicSolution','formTitle','formColumns'])if(d[field]!==undefined)settings[field]=d[field];
+   if(kind==='languageMaze')settings.mazePath=(d.mazePath??[]).map(n=>id+'_card'+n);
    if(kind==='spot')settings.differences=(d.differences??[]).map((difference,n)=>({id:id+'_difference'+n,...difference}));
    nodes=[{type:'communicativeActivity',attrs:{id,kind,instruction:d.instruction,settings},content:d.cards.map((card,n)=>communicativeCard(card,id,kind,n))}];
   }

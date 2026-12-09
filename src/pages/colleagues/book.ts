@@ -169,12 +169,12 @@ export function between(src: Sources, uid: string, m: Mate, stopShare: (s: Share
   const theirs: Thing[] = [
     ...(src.withMe ?? []).filter((s) => s.owner === m.id).map((s) => shareThing(s, 'a copy for you')),
     ...(src.docs.withMe ?? []).filter((d) => d.owner === m.id).map((d) => docThing(d, ROLE[d.members?.[uid]?.role ?? 'view'])),
-    ...(src.folders.withMe ?? []).filter((f) => f.owner === m.id && own(f)).map((f): Thing => ({ key: 'f' + f.id, title: f.name, icon: { folder: true }, meta: `Shared folder · ${ROLE[f.members?.[uid]?.role ?? 'view']}`, at: 0, to: `/archive?folder=${f.id}`, owner: f.owner })),
+    ...(src.folders.withMe ?? []).filter((f) => f.owner === m.id && own(f)).map((f): Thing => ({ key: 'f' + f.id, title: f.name, icon: { folder: true }, meta: `Shared folder · ${ROLE[f.members?.[uid]?.role ?? 'view']}`, at: 0, to: `/my-files?folder=${f.id}`, owner: f.owner })),
   ].sort(byDate);
   const mineTo: Thing[] = [
     ...(src.mine ?? []).filter((s) => s.mode === 'people' && s.people?.includes(m.id)).map((s) => ({ ...shareThing(s, 'a copy'), stop: () => stopShare(s) })),
     ...(src.docs.mine ?? []).filter((d) => d.memberIds?.includes(m.id)).map((d) => ({ ...docThing(d, ROLE[d.members?.[m.id]?.role ?? 'view']), stop: () => stopDoc(d) })),
-    ...(src.folders.mine ?? []).filter((f) => f.memberIds?.includes(m.id) && own(f)).map((f): Thing => ({ key: 'f' + f.id, title: f.name, icon: { folder: true }, meta: `Shared folder · ${ROLE[f.members?.[m.id]?.role ?? 'view']}`, at: 0, to: `/archive?folder=${f.id}` })),
+    ...(src.folders.mine ?? []).filter((f) => f.memberIds?.includes(m.id) && own(f)).map((f): Thing => ({ key: 'f' + f.id, title: f.name, icon: { folder: true }, meta: `Shared folder · ${ROLE[f.members?.[m.id]?.role ?? 'view']}`, at: 0, to: `/my-files?folder=${f.id}` })),
   ].sort(byDate);
   const classes: Thing[] = (src.classes ?? [])
     .filter((c) => c.status !== 'deleted' && (c.teacherId === m.id || !!c.coTeachers?.[m.id]))

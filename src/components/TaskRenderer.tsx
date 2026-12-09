@@ -1,4 +1,5 @@
 import { useContext } from 'react';
+import { DeckPlayer } from '../flash/DeckPlayer';
 import { dropSourceNumbers, olStarts } from '../lib/olNumbers';
 import { LocalActivity, LocalActivityMode } from '../communicative/LocalActivity';
 import { LiveActivity } from '../communicative/LiveActivity';
@@ -107,6 +108,7 @@ type Props = {
   writingReview?: { anns: Annotation[]; corrections: Record<string, Correction>; codes: Code[]; onResubmit: (qid: string) => void };
   liveHere?: boolean; // learners: the teacher is teaching this lesson now
   asExample?: boolean; // an example question, shown answered and numbered 0
+  reviewAllParts?: boolean; // author review: inspect every part without changing learner progression
 };
 
 const TICK = (
@@ -210,7 +212,7 @@ const questionsIn = (n: JSONContent): string[] => [...(n.attrs?.id && QTYPES.inc
 const QTYPES = ['gap', 'mcq', 'choice', 'match', 'dropgap', 'order', 'writing', 'pq'];
 // Reflection blocks are answered but not numbered.
 
-export function TaskRenderer({ content: contentIn, responses: responsesIn, onChange, results: resultsIn, checkedQuestionIds, checkedSubTasks, checkingSubTask, onCheckSubTask, disabled, hideAnswers, layout = 'single', colScroll = 'separate', revealed: revealedIn, flags, onToggleFlag, shared, onSharedDraw, onSharedReset, teacher, onOpenTask, onOpenNotebook, taskState, classmates, selfId, received, classId, itemId, taskId, boardMe, teacherMarks, writingReview, liveHere, asExample }: Props) {
+export function TaskRenderer({ content: contentIn, responses: responsesIn, onChange, results: resultsIn, checkedQuestionIds, checkedSubTasks, checkingSubTask, onCheckSubTask, disabled, hideAnswers, layout = 'single', colScroll = 'separate', revealed: revealedIn, flags, onToggleFlag, shared, onSharedDraw, onSharedReset, teacher, onOpenTask, onOpenNotebook, taskState, classmates, selfId, received, classId, itemId, taskId, boardMe, teacherMarks, writingReview, liveHere, asExample, reviewAllParts }: Props) {
   const offlineActivity = useContext(LocalActivityMode);
   // A coursebook's own numbers before gaps are left out: we number the questions.
   const content = useMemo(() => dropSourceNumbers(contentIn), [contentIn]);
@@ -1224,7 +1226,7 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
         // Sub-tasks: each part starts with its own instruction band, like the task's, and shows once
         // it is open; the open part ends with a small button for the next one.
         const i = subs.indexOf(node);
-        if (!subShown(subs, i, openSubs, (!!results && !checkedQuestionIds) || !!asExample)) return null;
+        if (!subShown(subs, i, openSubs, (!!results && !checkedQuestionIds) || !!asExample || !!reviewAllParts)) return null;
         const partId = String(node.attrs?.id || `st${i}`);
         const partQs = questionIds(node, responses);
         const partChecked = checkedSubTasks?.includes(partId);
@@ -1242,7 +1244,7 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
                 <button type="button" className="btn primary" disabled={!!disabled || !!checkingSubTask || !partQs.some((q) => isAnswered(responses[q.id]))} onClick={() => onCheckSubTask?.(partId)}>{checkingSubTask === partId ? 'Checking…' : partQs.every((q) => q.type === 'writing' || q.type === 'reflect') ? `Hand in part ${subLetter(i)}` : `Check part ${subLetter(i)}`}</button>}
               {!partChecked && !partQs.some((q) => isAnswered(responses[q.id])) && <span className="hint">Answer a question in this part to check it.</span>}
             </div>}
-            {!((!!results && !checkedQuestionIds) || !!asExample) && i + 1 < subs.length && !subShown(subs, i + 1, openSubs) && <NextSub subs={subs} i={i} />}
+            {!((!!results && !checkedQuestionIds) || !!asExample || !!reviewAllParts) && i + 1 < subs.length && !subShown(subs, i + 1, openSubs) && <NextSub subs={subs} i={i} />}
           </section>
         );
       }
@@ -1285,6 +1287,8 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
         return <LinkCardView key={key} url={node.attrs?.url ?? ''} title={node.attrs?.title ?? ''} note={node.attrs?.note} />;
       case 'mention':
         return <MentionTag key={key} label={node.attrs?.label ?? ''} me={(teacher && node.attrs?.id === 'teacher') || (!!selfId && node.attrs?.id === selfId)} />;
+      case 'flashDeck':
+        return <DeckPlayer key={key} deck={(node.attrs?.deck ?? null) as never} use={(node.attrs?.use ?? null) as never} deckKey={'n_' + String(node.attrs?.id ?? key)} classId={boardMe?.classId ?? classId} teacher={teacher || !!boardMe?.teacher} />;
       case 'survey':
         return (
           <SurveyBlock

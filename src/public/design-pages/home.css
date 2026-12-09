@@ -157,3 +157,18 @@
 @media (max-width:600px){.hm-wrap,.hm-hero-in{padding-left:16px;padding-right:16px}.hm-hero-in{padding-top:36px;padding-bottom:40px}.hm-see,.hm-areas,.hm-end{padding:48px 0}.hm-cards{grid-template-columns:1fr}.hm-frame-bar{display:none}}
 @media (min-width:821px){.hm-demo-big .hm-frame{flex:1;display:flex;flex-direction:column}.hm-demo-big .hm-frame video{flex:1 1 0;height:0;min-height:320px;aspect-ratio:auto;object-position:top left}}
 .hm-grid > .hm-demo{align-self:stretch}.hm-grid{align-items:stretch}
+
+.hm-faq{padding:72px 0;border-top:1px solid #e4e2df}
+.hm-faq-in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:32px 64px;align-items:start}
+.hm-faq-head{display:flex;flex-direction:column;gap:12px}
+.hm-faq-head a{text-decoration:underline !important;text-underline-offset:3px}
+.hm-faq-list{border-bottom:1px solid #e4e2df}
+.hm-q{border-top:1px solid #e4e2df}
+.hm-q summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:16px;min-height:44px;padding:16px 0;font:600 19px/1.35 Fraunces,Georgia,serif;color:#33302c}
+.hm-q summary::-webkit-details-marker{display:none}
+.hm-q summary::after{content:"+";flex:none;font:500 22px/1 Karla,Arial,sans-serif;color:#975f40}
+.hm-q[open] summary::after{content:"–"}
+.hm-q summary:focus-visible{outline:2px solid #975f40;outline-offset:2px;border-radius:4px}
+.hm-q p{margin:0 0 20px;max-width:640px;font:400 17px/1.65 Fraunces,Georgia,serif;color:#4a4642}
+.hm-q a{text-decoration:underline !important;text-underline-offset:3px}
+@media (max-width:860px){.hm-faq-in{grid-template-columns:1fr}.hm-faq{padding:48px 0}}

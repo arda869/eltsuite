@@ -1,4 +1,5 @@
 import type { JSONContent } from '@tiptap/react';
+import { FlashItemLearner } from '../flash/FlashItem';
 import { LearnerVersionComparison } from '../communicative/VersionComparison';
 import { useLearningTime } from '../lib/learningTime';
 import { lessonStyleOf } from '../lib/lessonStyle';
@@ -548,6 +549,7 @@ export function LearnerLesson() {
     if (examState === 'released' && !checked && !busy && base && qs.length) check();
   }, [examState, checked, current]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  if (item?.type === 'flashcards') return <FlashItemLearner c={c} item={item} />;
   return (
     <ClassAvatarsContext.Provider value={classAvatars}>
     <RefsContext.Provider value={refsValue}>

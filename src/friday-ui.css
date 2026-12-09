@@ -588,3 +588,45 @@ body .dp .cd-main.has-nav.has-nav .dn, body .dp .cd-main.has-nav.has-nav.has-nav
 .pg-zoom .pg-zslide input::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; margin-top: -4.5px; border-radius: 50%; background: var(--paper); box-shadow: 0 0 0 1.5px var(--accent-text), 0 1px 3px rgba(0, 0, 0, .25); }
 .pg-zoom .pg-zslide input::-moz-range-thumb { width: 12px; height: 12px; border: 0; border-radius: 50%; background: var(--paper); box-shadow: 0 0 0 1.5px var(--accent-text), 0 1px 3px rgba(0, 0, 0, .25); }
 .pg-zoom .nsel > .sel, .pg-zoom .sel { height: 28px; min-height: 28px; border-radius: 999px; font: 600 12px var(--sans); color: var(--ink); padding: 0 6px 0 10px; }
+/* Sub-menus in a document's menus: the row shows the drawn chevron; the flyout sits beside it. */
+.document-menu-popup { overflow-y: auto; }
+.document-menu-popup .ctx-item { align-items: center; }
+.document-menu-popup .ctx-ic { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; flex: 0 0 16px; color: var(--muted); }
+.document-menu-popup .ctx-item:focus:not(:disabled) .ctx-ic, .document-menu-popup .ctx-sub.open .ctx-ic { color: var(--ink); }
+.document-menu-popup .ctx-sub-chev { margin-left: auto; color: var(--soft); flex: 0 0 auto; }
+.document-menu-popup .ctx-sub.open { background: color-mix(in srgb, var(--accent) 8%, var(--paper)); }
+.document-submenu { position: fixed; z-index: 120; min-width: 220px; }
+/* Word features in Collab: footnotes count up through the text; the contents list the headings. */
+.cd-text { counter-reset: doc-fn; }
+.doc-fn-wrap { position: relative; display: inline; }
+.doc-fn { border: 0; background: none; padding: 0 1px; font: 600 .7em/1 var(--sans); color: var(--accent-text, var(--accent)); vertical-align: super; cursor: pointer; }
+.doc-fn::before { counter-increment: doc-fn; content: counter(doc-fn); }
+.doc-fn:hover, .doc-fn:focus-visible { text-decoration: underline; outline: none; }
+.doc-fn-pop { position: absolute; left: 0; top: 1.6em; z-index: 40; display: flex; flex-direction: column; gap: 8px; width: 280px; padding: 12px; background: var(--paper); color: var(--ink); border: 1px solid var(--hair); border-radius: 12px; box-shadow: 0 16px 36px -12px rgba(0,0,0,.28); font: 13px/1.4 var(--sans); }
+.doc-fn-pop b { font-size: 12px; color: var(--muted); }
+.doc-fn-pop textarea { font: 14px/1.45 var(--serif); padding: 8px; border: 1px solid var(--hair-strong); border-radius: 8px; resize: vertical; background: var(--paper); color: var(--ink); }
+.doc-fn-row { display: flex; gap: 8px; }
+.doc-toc { display: block; margin: 0 0 1em; padding: 12px 16px; border: 1px solid var(--hair); border-radius: 10px; background: var(--paper-soft, transparent); font-family: var(--sans); }
+.doc-toc.on { box-shadow: 0 0 0 2px var(--accent); }
+.doc-toc-h { display: block; font-size: 13px; margin-bottom: 8px; }
+.doc-toc-list { list-style: none; margin: 0; padding: 0; }
+.doc-toc-list li { margin: 0 0 4px; } .doc-toc-list .lv2 { padding-left: 16px; } .doc-toc-list .lv3 { padding-left: 32px; }
+.doc-toc-list button { border: 0; background: none; padding: 0; font: 14px/1.4 var(--sans); color: var(--ink); cursor: pointer; text-align: left; }
+.doc-toc-list button:hover, .doc-toc-list button:focus-visible { color: var(--accent-text, var(--accent)); text-decoration: underline; outline: none; }
+.doc-toc-empty { margin: 0; font-size: 13px; color: var(--muted); }
+
+/* Right-click menu: highlight and colour on one row, each opening its colours under it. */
+.editor-ctx .ctx-fmt { display: flex; flex-direction: column; gap: 2px; padding: 4px 4px 8px; margin-bottom: 4px; border-bottom: 1px solid var(--hair); }
+.editor-ctx .ctx-line { display: flex; align-items: center; gap: 10px; min-height: 30px; padding: 0 8px; border-radius: 8px; }
+.editor-ctx .ctx-line .hl-swatches { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; }
+.editor-ctx .ctx-line .hl-sw, .editor-ctx .ctx-line .tc-sw.dot, .editor-ctx .ctx-line .hl-none, .editor-ctx .ctx-line .sw-custom { flex: none; width: 18px; height: 18px; padding: 0; border-radius: 50%; }
+.editor-ctx .ctx-line .tc-sw.dot { border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent); }
+.editor-ctx .ctx-line .hl-sw:hover, .editor-ctx .ctx-line .tc-sw.dot:hover { transform: scale(1.15); }
+.editor-ctx .ctx-line .hl-sw.on, .editor-ctx .ctx-line .tc-sw.dot.on { box-shadow: 0 0 0 2px var(--paper), 0 0 0 3px var(--ink); }
+.editor-ctx .ctx-line .hl-none { display: grid; place-items: center; font-size: 11px; }
+.editor-ctx .ctx-line .sw-custom { position: relative; overflow: hidden; background: conic-gradient(#e85d5d, #f0c24b, #6cc070, #4fa3e0, #9b6fd8, #e85d5d); border: 1px solid var(--hair); cursor: pointer; }
+.editor-ctx .ctx-line .sw-custom input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; border: 0; padding: 0; }
+.editor-ctx .ctx-line .sw-custom:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
+.editor-ctx .ctx-fmt-ic { position: relative; flex: none; display: grid; place-items: center; width: 20px; height: 20px; color: var(--ink); }
+.editor-ctx .ctx-fmt-ic::after { content: ''; position: absolute; left: 2px; right: 2px; bottom: -2px; height: 3px; border-radius: 2px; background: var(--sw); }
+.editor-ctx .ctx-fmt-ic.tc { font: 700 14px/1 var(--serif); color: var(--ink); }

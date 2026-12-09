@@ -1,6 +1,18 @@
 // Snapshot of InsertGallery descriptions; the catalogue drift test keeps this complete.
 export const taskCatalogue = [
   {
+    "key": "activity-languageMaze",
+    "description": "Follow a path through language choices. The app checks each move against the teacher’s route."
+  },
+  {
+    "key": "activity-logicGrid",
+    "description": "Use clues to match categories. Mark possible and impossible pairs, then check your solution."
+  },
+  {
+    "key": "activity-formFill",
+    "description": "Complete a practical form such as a booking or application. The teacher chooses the field types and checks."
+  },
+  {
     "key": "activity-board",
     "description": "Learners take turns rolling a die, moving along the board and answering the prompt on their square. Add text or pictures and choose special squares."
   },
@@ -203,6 +215,10 @@ export const taskCatalogue = [
   {
     "key": "pq-snake",
     "description": "Words hidden in one long line of letters that winds across the page, among other words. Learners circle each word they find. Clues are optional; 1 point per word."
+  },
+  {
+    "key": "flashdeck",
+    "description": "One of the teacher's flashcard sets, studied the ways the teacher chooses. Needs teacher setup."
   },
   {
     "key": "drawcard",
@@ -447,12 +463,8 @@ export const taskCatalogue = [
   {
     "key": "vocablink",
     "description": "A card that opens a vocabulary page in the class notebook."
-  },
-  {
-    "key": "bankpick",
-    "description": "Insert a question or a task you saved to your personal bank."
   }
 ];
-export const catalogueInstructions = "AVAILABLE EDITOR CATALOGUE (consider every relevant tool; never maximise variety for its own sake):\n"+taskCatalogue.map(t=>t.key+": "+t.description).join("\n")+"\nGeneration must use only the structured schema adapters. Tools needing external files, live rooms, saved banks or teacher setup cannot be invented. Choose a supported equivalent when the resource is absent. Native timelines, diagrams, highlighting, sorting and sentence ordering are available. Explain choices through the concrete activity description, not a generic promise.";
+export const catalogueInstructions = "AVAILABLE EDITOR CATALOGUE (consider every relevant tool; never maximise variety for its own sake):\n"+taskCatalogue.map(t=>t.key+": "+t.description).join("\n")+"\nGeneration must use only the structured schema adapters. Tools needing external files, live rooms or teacher setup cannot be invented. Choose a supported equivalent when the resource is absent. Native timelines, diagrams, highlighting, sorting and sentence ordering are available. Explain choices through the concrete activity description, not a generic promise.";
 
 export const catalogueReviewInstructions='Review meaningful use of the available native tools, not a variety quota: '+taskCatalogue.map(t=>t.key).join(', ')+'. Only structured adapters and genuinely available media may be used. Check that the chosen format creates a useful learner action.';

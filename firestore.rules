@@ -171,10 +171,8 @@ service cloud.firestore {
           && request.resource.data.project is map && request.resource.data.project.version == 1
           && request.resource.data.project.tracks is list && request.resource.data.project.tracks.size() <= 30;
       }
-      // A teacher's personal question bank
-      match /bank/{bankId} {
-        allow read, write: if isSelf(uid) && !learnerAccount();
-      }
+      // The question bank was retired in December 2026. Items saved before then stay in
+      // users/{uid}/bank untouched, but no screen reads or writes them any more.
       // Colleagues: two teachers connected through an invitation link. The invited teacher adds
       // themselves to the inviter's list, which the rules allow only with the inviter's link.
       match /colleagues/{other} {
@@ -544,6 +542,17 @@ service cloud.firestore {
         // with a learner by comparing receipt and response timestamps.
         allow read: if signedIn() && resource.data.uid == request.auth.uid;
         allow create, update: if memberOf(classId) && request.resource.data.uid == request.auth.uid && did == request.resource.data.surveyId + '_' + request.auth.uid;
+        allow delete: if teachesClass(classId);
+      }
+      // Flashcard progress on a deck in a class: a flashcard item (deckKey i_<item>) or a set brought
+      // into a lesson (n_<element>). Each learner keeps their own; the class's teachers read everyone's.
+      match /deckProgress/{pid} {
+        allow read: if viewsClass(classId) || (signedIn() && (resource == null || resource.data.get('uid', '') == request.auth.uid));
+        allow create, update: if memberOf(classId) && request.resource.data.uid == request.auth.uid
+          && request.resource.data.deckKey is string && pid == request.resource.data.deckKey + '_' + request.auth.uid
+          && request.resource.data.keys().hasOnly(['uid', 'learnerId', 'deckKey', 'cards', 'name', 'updatedAt'])
+          && request.resource.data.cards is map
+          && (resource == null || resource.data.uid == request.auth.uid);
         allow delete: if teachesClass(classId);
       }
       // Shared results: counts and texts only
@@ -1057,9 +1066,14 @@ service cloud.firestore {
         allow read: if isTeacher() && (fileData().owner == request.auth.uid || request.auth.uid in fileData().memberIds);
         allow write: if isTeacher() && (fileData().owner == request.auth.uid || fileData().members[request.auth.uid].role == 'edit');
       }
+      // Each person's study progress on a flashcard set: they keep their own; the owner sees everyone's.
+      match /study/{uid} {
+        allow read: if signedIn() && (uid == request.auth.uid || fileData().owner == request.auth.uid);
+        allow write: if signedIn() && uid == request.auth.uid && (fileData().owner == request.auth.uid || request.auth.uid in fileData().memberIds);
+      }
       match /{part}/{rowId} {
-        allow read: if part != 'taskNotes' && signedIn() && (fileData().owner == request.auth.uid || request.auth.uid in fileData().memberIds);
-        allow write: if part != 'taskNotes' && signedIn() && (fileData().owner == request.auth.uid || fileData().members[request.auth.uid].role == 'edit');
+        allow read: if part != 'taskNotes' && part != 'study' && signedIn() && (fileData().owner == request.auth.uid || request.auth.uid in fileData().memberIds);
+        allow write: if part != 'taskNotes' && part != 'study' && signedIn() && (fileData().owner == request.auth.uid || fileData().members[request.auth.uid].role == 'edit');
       }
     }
     match /sharedFolders/{id} {

@@ -1,7 +1,7 @@
 import type { JSONContent } from '@tiptap/react';
 import { freshIds } from '../lib/clip';
 import { resolveSuiteScriptContent } from '../lib/suiteScriptResolve';
-import type { SuiteScriptBundle, SuiteScriptTaskDraft } from '../lib/suiteScriptBundle';
+import { suiteScriptVersionSets, type SuiteScriptBundle, type SuiteScriptTaskDraft } from '../lib/suiteScriptBundle';
 import { suiteScriptCopyNodes } from '../lib/suiteScriptCopy';
 import { getResourceDraft, saveResourceDraft, type HubEditorSection, type HubResourceDraft } from './hubEditorData';
 
@@ -10,7 +10,8 @@ const textOf = (node: JSONContent): string => node.type === 'text' ? node.text ?
 const newId = (): string => crypto.randomUUID();
 
 // A structural import is deliberately separate from rich-text field paste.
-// This mapper never accepts or assigns a learner-version label or group.
+// This mapper never assigns a learner-version label or group itself; a whole new
+// activity whose script writes versions one after another gets them as Hub version sets.
 export function suiteScriptHubSections(task: SuiteScriptTaskDraft, id = newId()): HubEditorSection[] {
   if (task.kind !== 'task') throw new Error('Resource Hub has no section-heading type. Use a learner task or apply this draft to a Class lesson.');
   const content = docOf(task.content.map(freshIds));
@@ -69,7 +70,16 @@ export function applySuiteScriptBundleToHubDraft(draft: HubResourceDraft, bundle
       // version scope is applied. Edit metadata in the activity details panel.
       return { ...draft, sections };
     }
-    const sections = bundle.activity.tasks.flatMap(task => suiteScriptHubSections(task));
+    // Versions written one after another become a Hub version set, labelled as the Hub labels them.
+    const groupOf = new Map<number, string>();
+    for (const set of suiteScriptVersionSets(bundle.activity.tasks).filter(set => set.length > 1)) { const group = newId(); set.forEach(index => groupOf.set(index, group)); }
+    const sections = bundle.activity.tasks.flatMap((task, index) => {
+      const made = suiteScriptHubSections(task);
+      const group = groupOf.get(index);
+      if (!group || !task.version) return made;
+      const versionLabel = task.version.length === 1 ? `Learner ${task.version}` : task.version;
+      return [{ ...made[0], versionGroup: group, versionLabel }, ...made.slice(1)];
+    });
     if (sections.length > 40) throw new Error('The activity has too many learner and teacher sections for Resource Hub.');
     return { ...draft, title: bundle.activity.title, level: bundle.activity.level ?? draft.level, aim: bundle.activity.aim ?? draft.aim, summary: bundle.activity.summary ?? draft.summary,
       focus: bundle.activity.focus ?? bundle.activity.aim ?? draft.focus, minutes: bundle.activity.minutes ?? draft.minutes, sections };

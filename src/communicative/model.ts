@@ -1,10 +1,10 @@
 import type { JSONContent } from '@tiptap/react';
 
-export const ACTIVITY_KINDS = ['board', 'bingo', 'dominoes', 'memory', 'strips', 'cue', 'survey', 'findSomeone', 'ranking', 'opinion', 'spot', 'taboo', 'speaking', 'guessChart'] as const;
+export const ACTIVITY_KINDS = ['board', 'bingo', 'dominoes', 'memory', 'strips', 'cue', 'survey', 'findSomeone', 'ranking', 'opinion', 'spot', 'taboo', 'speaking', 'guessChart', 'languageMaze', 'logicGrid', 'formFill'] as const;
 export type ActivityKind = typeof ACTIVITY_KINDS[number];
 export const ACTIVITY_LABELS: Record<ActivityKind, string> = {
   board: 'Board game', bingo: 'Bingo', dominoes: 'Dominoes', memory: 'Pelmanism', strips: 'Strip story', cue: 'Cue cards',
-  survey: 'Survey', findSomeone: 'Find someone who', ranking: 'Ranking', opinion: 'Opinion line', spot: 'Spot the difference', taboo: 'Taboo cards', speaking: 'Timer', guessChart: 'Guess my answers',
+  survey: 'Survey', findSomeone: 'Find someone who', ranking: 'Ranking', opinion: 'Opinion line', spot: 'Spot the difference', taboo: 'Taboo cards', speaking: 'Timer', guessChart: 'Guess my answers', languageMaze: 'Language maze', logicGrid: 'Logic grid', formFill: 'Real-world form completion',
 };
 export type ActivityPicture = { src: string; alt: string; fit?: 'cover' | 'contain'; position?: string; bw?: string }; // bw: a black-and-white version for black-and-white prints
 export type ActivityItem = {
@@ -13,6 +13,7 @@ export type ActivityItem = {
   cardType?: 'character' | 'secret' | 'opinion' | 'problem';
   special?: 'start' | 'finish' | 'back' | 'miss' | 'again'; move?: number;
   question?: string; followUp?: string; options?: string[];
+  fieldKind?: 'short' | 'long' | 'tick' | 'choice' | 'rating' | 'date'; accepted?: string[]; required?: boolean; fullWidth?: boolean;
 };
 export type Difference = { id: string; x: number; y: number; radius: number; label: string };
 // Colours for the activity's game pieces. 'class' follows the class colour, as before.
@@ -24,7 +25,7 @@ export const ACTIVITY_COLOURS: { v: ActivityColours; label: string }[] = [
 export type ActivitySettings = {
   randomColours?: boolean; // bingo: each card in its own colour
   dominoPlay?: 'chain' | 'hands' | 'team' | 'solo'; // dominoes: order the whole line, take turns from your own tiles, place your own tiles as a team (no turns), or build the whole line on your own
-  mode: 'class' | 'groups' | 'individual'; teamScoring?: boolean; teamNames?: Record<string,string>; turnOrderIds?: string[]; boardStyle?: 'snake' | 'spiral' | 'ladders' | 'track' | 'circles' | 'border'; turnOrder?: 'fixed' | 'random';
+  mode: 'class' | 'groups' | 'individual'; teamScoring?: boolean; teamNames?: Record<string,string>; turnOrderIds?: string[]; boardStyle?: 'snake' | 'spiral' | 'ladders' | 'track' | 'circles' | 'ring' | 'border'; turnOrder?: 'fixed' | 'random';
   gridSize?: 3 | 4 | 5; freeCentre?: boolean; winRule?: 'line' | 'twoLines' | 'full'; showCalls?: boolean;
   learnerCalls?: 'none' | 'current' | 'list';
   seconds?: number; timerDirection?: 'down' | 'up'; timerFor?: 'class' | 'individual' | 'group'; timerSize?: 'large' | 'inline'; pinsVisible?: 'reveal' | 'after' | 'always'; pinMove?: boolean; colours?: ActivityColours; scoring?: boolean; useful?: string; listenerTask?: string;
@@ -32,10 +33,14 @@ export type ActivitySettings = {
   noCorrectAnswer?: boolean; showNames?: boolean; lowLabel?: string; highLabel?: string; askReason?: boolean;
   versions?: { name: string; picture: ActivityPicture }[]; differences?: Difference[]; printCards?: number; printDie?: boolean;
   mover?: 'die' | 'coin'; // board: a six-sided die (move 1 to 6), or a coin (the 1 side moves 1 square, the head 2). Die when not set.
+  memoryLayout?: 'single' | 'two';
+  mazeCols?: number; mazePath?: string[]; mazeStart?: string; mazeFinish?: string; mazeDiagonal?: boolean;
+  logicRows?: string[]; logicColumns?: string[]; logicSolution?: number[];
+  formTitle?: string; formColumns?: 1 | 2; hasAnswerKey?: boolean;
   boardCentre?: string; // a free board's question in the middle, such as "Do you…?" or "Tell us about…"
 };
 export type ActivityConfig = { id: string; kind: ActivityKind; instruction: string; items: ActivityItem[]; settings: ActivitySettings };
-export type Participant = { id: string; name: string; teamId?: string };
+export type Participant = { id: string; name: string; learnerId?: string; teamId?: string };
 export type ActivityIssue = { field: string; message: string };
 
 export function validateActivity(c: ActivityConfig): ActivityIssue[] {
@@ -45,7 +50,7 @@ export function validateActivity(c: ActivityConfig): ActivityIssue[] {
   // Teachers write their own instruction. It can be left blank.
   if (new Set(c.items.map(i => i.id)).size !== c.items.length || c.items.some(i => !i.id)) issue('items', 'Give each item its own identifier.');
   c.items.forEach((i, n) => {
-    const hasRichPicture=(nodes:JSONContent[]=[]):boolean=>nodes.some(n=>(['picture','image'].includes(n.type??'')&&!!n.attrs?.src)||hasRichPicture(n.content));
+    const hasRichPicture=(nodes:JSONContent[]=[]):boolean=>nodes.some(n=>(['picture','image'].includes(n.type??'')&&!!n.attrs?.src)||(['phonCard','ipa'].includes(n.type??'')&&!!(n.attrs?.sound||n.attrs?.text))||hasRichPicture(n.content));
     if (c.kind !== 'speaking' && !i.title.trim() && !plainText(i.content) && !hasRichPicture(i.content) && !i.picture?.src) issue(`items.${n}`, `Add text or a picture to item ${n + 1}.`);
     if (i.matchPicture?.src && !i.matchPicture.alt.trim()) issue(`items.${n}.matchPicture`, `Describe the matching picture in pair ${n + 1}.`);
     if (i.picture?.src && !i.picture.alt.trim()) issue(`items.${n}.picture`, `Describe the picture in item ${n + 1}.`);
@@ -83,8 +88,33 @@ export function validateActivity(c: ActivityConfig): ActivityIssue[] {
     if (!c.settings.differences?.length) issue('differences', 'Mark at least one difference on picture B.');
     if (c.settings.differences?.some(d => !Number.isFinite(d.x) || !Number.isFinite(d.y) || d.x < 0 || d.x > 100 || d.y < 0 || d.y > 100 || !(d.radius > 0))) issue('differences', 'Keep every difference inside the picture.');
   }
+  if (c.kind === 'languageMaze') {
+    const cols = c.settings.mazeCols ?? 5, path = c.settings.mazePath ?? [];
+    if (!Number.isInteger(cols) || cols < 2 || cols > 8 || c.items.length < 4 || c.items.length > 64 || c.items.length % cols) issue('mazeCols', 'Use a complete grid with 2 to 8 columns and 4 to 64 cells.');
+    if (path.length < 2 || new Set(path).size !== path.length || path.some(id => !c.items.some(i => i.id === id)) || path[0] !== mazeStart(c) || path.at(-1) !== mazeFinish(c) || path.some((id, n) => n > 0 && !mazeAdjacent(c, path[n - 1], id))) issue('mazePath', 'Choose one continuous correct path from Start to Finish, using touching cells.');
+  }
+  if (c.kind === 'logicGrid') {
+    const rows = c.settings.logicRows ?? [], cols = c.settings.logicColumns ?? [], key = c.settings.logicSolution ?? [];
+    if (rows.length < 2 || cols.length < 2 || rows.length > 8 || cols.length > 8 || [...rows, ...cols].some(x => !x.trim()) || new Set(rows).size !== rows.length || new Set(cols).size !== cols.length) issue('logicRows', 'Add 2 to 8 different row labels and 2 to 8 different column labels.');
+    if (!c.items.length) issue('items', 'Add at least one clue.');
+    if (key.length && (key.length !== rows.length || key.some(n => !Number.isInteger(n) || n < 0 || n >= cols.length))) issue('logicSolution', 'Choose a correct column for every row, or leave the answer key empty.');
+  }
+  if (c.kind === 'formFill') {
+    if (!c.items.length || c.items.length > 30) issue('items', 'Use between 1 and 30 fields.');
+    c.items.forEach((item, n) => { if (['tick', 'choice'].includes(item.fieldKind ?? '') && ((item.options?.length ?? 0) < 2 || item.options?.some(x => !x.trim()) || new Set(item.options).size !== item.options?.length)) issue(`items.${n}.options`, 'Add at least two different options for each choice or tick-box field.'); });
+  }
   return out;
 }
+
+export const mazeStart = (c: ActivityConfig) => c.settings.mazeStart || c.items[0]?.id || '';
+export const mazeFinish = (c: ActivityConfig) => c.settings.mazeFinish || c.items.at(-1)?.id || '';
+export function mazeAdjacent(c: ActivityConfig, from: string, to: string): boolean {
+  const a = c.items.findIndex(i => i.id === from), b = c.items.findIndex(i => i.id === to), cols = c.settings.mazeCols ?? 5;
+  if (a < 0 || b < 0 || a === b) return false;
+  const dx = Math.abs(a % cols - b % cols), dy = Math.abs(Math.floor(a / cols) - Math.floor(b / cols));
+  return c.settings.mazeDiagonal ? Math.max(dx, dy) === 1 : dx + dy === 1;
+}
+export const hasActivityKey = (c: ActivityConfig) => c.settings.hasAnswerKey ?? (c.kind === 'languageMaze' || ['strips', 'dominoes', 'memory', 'bingo', 'spot', 'guessChart'].includes(c.kind) || c.kind === 'logicGrid' && !!c.settings.logicSolution?.length || c.kind === 'formFill' && c.items.some(i => i.accepted?.some(a => a.trim())));
 
 export function plainText(nodes: JSONContent[] = []): string {
   return nodes.map(n => n.text ?? plainText(n.content)).join(' ').replace(/\s+/g, ' ').trim();
@@ -204,7 +234,7 @@ export function boardLayout(count: number, style: ActivitySettings['boardStyle']
 }
 
 // Board styles. Old boards saved as 'path' (a grid read left to right) now show as the winding path.
-export type BoardStyle = 'snake' | 'spiral' | 'ladders' | 'track' | 'circles' | 'border';
+export type BoardStyle = 'snake' | 'spiral' | 'ladders' | 'track' | 'circles' | 'ring' | 'border';
 // How learners move on a board. Games saved before the choice existed use the die.
 export type BoardMover = 'die' | 'coin';
 export const boardMoverOf = (mover?: string): BoardMover => mover === 'coin' ? 'coin' : 'die';
@@ -212,9 +242,9 @@ export const BOARD_RULE: Record<BoardMover, string> = {
   die: 'Roll the die. Move forward the number you roll.',
   coin: 'Flip the coin. Heads moves 1 square. Tails moves 2 squares.',
 };
-export const boardStyleOf = (style?: string): BoardStyle => style === 'spiral' || style === 'ladders' || style === 'track' || style === 'circles' || style === 'border' ? style : 'snake';
+export const boardStyleOf = (style?: string): BoardStyle => style === 'spiral' || style === 'ladders' || style === 'track' || style === 'circles' || style === 'ring' || style === 'border' ? style : 'snake';
 /** Boards drawn freely rather than on a grid: a race track, a ring of bubbles, or squares round the edge. */
-export const FREE_BOARDS: BoardStyle[] = ['track', 'circles', 'border'];
+export const FREE_BOARDS: BoardStyle[] = ['track', 'circles', 'ring', 'border'];
 export type BoardSpot = { x: number; y: number; w: number; h: number; angle: number; round: boolean };
 export const BOARD_W = 1000, BOARD_H = 680;
 /**
@@ -237,6 +267,12 @@ export function boardSpots(count: number, style: BoardStyle): BoardSpot[] {
     for (let r = rows - 2; r >= 1; r--) push(0, r);
     return out.slice(0, count);
   }
+  if (style === 'ring') return Array.from({ length: n }, (_, i) => {
+    const angle = -Math.PI / 2 + (i + .5) / n * Math.PI * 2;
+    // Words run along each sector's radius. A narrow column across the ring
+    // would force every word onto a new line and collide with its neighbours.
+    return { x: 500 + 360 * Math.cos(angle), y: 340 + 230 * Math.sin(angle), w: Math.hypot(233 * Math.cos(angle), 176 * Math.sin(angle)) * .68, h: Math.min(88, Math.hypot(360 * Math.sin(angle), 230 * Math.cos(angle)) * Math.PI * 2 / n * .68), angle: Math.atan2(176 * Math.sin(angle), 233 * Math.cos(angle)) * 180 / Math.PI, round: false };
+  });
   // A loop: a stadium (track) or an oval (circles), sampled at equal steps along it.
   const cx = BOARD_W / 2, cy = BOARD_H / 2;
   const R = style === 'track' ? 230 : 0, straight = style === 'track' ? 400 : 0;
@@ -345,3 +381,12 @@ export function chartBurst(points = 11) {
   for (let i = 0; i < points * 2; i++) { const t = -Math.PI / 2 + (i / (points * 2)) * Math.PI * 2, r = i % 2 ? 78 : 118; out.push(`${(500 + Math.cos(t) * r * 1.25).toFixed(1)},${(320 + Math.sin(t) * r).toFixed(1)}`); }
   return `M${out.join('L')}Z`;
 }
+
+// Shared by live boards and print: sector geometry cannot drift between the two views.
+export function ringSector(index: number, count: number): string {
+  const a = -Math.PI / 2 + index / count * Math.PI * 2, b = a + Math.PI * 2 / count;
+  const point = (rx: number, ry: number, t: number) => `${(500 + rx * Math.cos(t)).toFixed(2)},${(340 + ry * Math.sin(t)).toFixed(2)}`;
+  return `M${point(478, 318, a)}A478,318 0 0,1 ${point(478, 318, b)}L${point(245, 142, b)}A245,142 0 0,0 ${point(245, 142, a)}Z`;
+}
+export const boardSpecialLabel = (item: ActivityItem) => item.special === 'back' ? `Go back ${item.move ?? 2}` : item.special === 'miss' ? 'Miss a turn' : item.special === 'again' ? 'Roll again' : item.special === 'start' ? 'Start' : item.special === 'finish' ? 'Finish' : '';
+export const boardSpecialIcon = (item: ActivityItem) => item.special === 'back' ? '↶' : item.special === 'miss' ? 'II' : item.special === 'again' ? '↻' : item.special === 'start' ? '▶︎' : item.special === 'finish' ? '⚑' : '';

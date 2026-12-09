@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en-GB"><head><meta charset="utf-8"><title>11 Use your own AI</title>
+<link rel="stylesheet" href="../assets/base.css"><link rel="stylesheet" href="../assets/bars.css">
+<script src="../assets/icons.js"></script><script src="../assets/bars.js"></script>
+<style>
+/* Spacing only from the scale: 2, 4, 8, 12, 16, 24, 32, 48. Controls 36 px in windows, 30 px small. */
+.oa { --control-h: 36px; width: 684px; background: #fff; border-radius: 16px; box-shadow: 0 32px 64px -24px rgba(30,24,18,.45), 0 0 0 1px rgba(0,0,0,.05); font-family: var(--sans); color: var(--ink); overflow: hidden; }
+.oa .h { display: flex; align-items: flex-start; gap: 12px; padding: 24px 24px 16px; }
+.oa .h small { display: block; font: 800 11px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--accent-text); margin-bottom: 4px; }
+.oa .h h3 { margin: 0; font: 600 24px/1.2 var(--serif); }
+.oa .h p { margin: 8px 0 0; font-size: 15px; color: #55514b; max-width: 560px; }
+.oa .h .x { margin-left: auto; }
+.oa .step { display: grid; grid-template-columns: 32px 1fr; gap: 16px; padding: 16px 24px; border-top: 1px solid #ecebe8; }
+.oa .step .n { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font: 800 14px var(--sans); background: #f1f0ed; color: var(--muted); }
+.oa .step.on .n { background: var(--accent); color: #fff; }
+.oa .step.done .n { background: #e8f0e9; color: #3f5f46; }
+.oa .step h4 { margin: 4px 0 8px; font: 700 16px var(--sans); }
+.oa .step .sub { font-size: 14px; color: var(--muted); margin: 0 0 12px; }
+.oa .step.dim h4, .oa .step.dim .sub { color: #aaa59f; }
+.oa .ta { border: 1px solid #d9d6d1; border-radius: 10px; padding: 8px 12px; min-height: 72px; font: 15px/1.5 var(--serif); }
+.oa .ta.ph { color: #aaa59f; font-style: italic; }
+.oa .opts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
+.oa .opt { border: 1px solid #e2e0dc; border-radius: 10px; padding: 12px; display: grid; grid-template-columns: 16px 1fr; gap: 4px 8px; font-size: 13px; color: var(--muted); }
+.oa .opt i { width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid #b9b4ad; margin-top: 2px; }
+.oa .opt b { font: 700 14px var(--sans); color: var(--ink); }
+.oa .opt span { grid-column: 2; }
+.oa .opt.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 6%, white); }
+.oa .opt.on i { border: 5px solid var(--accent); }
+.oa .row { display: flex; align-items: center; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+.oa .row .hint { font-size: 13px; color: var(--muted); }
+.oa .b { height: var(--control-h); display: inline-flex; align-items: center; gap: 8px; padding: 0 14px; border-radius: 10px; border: 1px solid #d9d6d1; background: #fff; font: 600 14px var(--sans); white-space: nowrap; color: inherit; }
+.oa .b svg { width: 16px; height: 16px; }
+.oa .b.pri { background: var(--accent); border-color: var(--accent); color: #fff; }
+.oa .b.ok { background: #e8f0e9; border-color: #e8f0e9; color: #3f5f46; }
+.oa .b.sm { height: 30px; padding: 0 10px; border-radius: 8px; font-size: 13px; }
+.oa .b.ic { width: var(--control-h); padding: 0; justify-content: center; }
+.oa .b.ghost { border-color: transparent; background: transparent; }
+.oa .ais { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+.oa .ai { height: 48px; border: 1px solid #e2e0dc; border-radius: 10px; display: flex; align-items: center; justify-content: center; gap: 8px; font: 700 14px var(--sans); }
+.oa .ai svg { width: 14px; height: 14px; color: var(--muted); }
+.oa .tip { margin: 12px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: #4b4741; }
+.oa .tip li::before { content: '·'; color: var(--accent); font-weight: 800; margin-right: 8px; }
+.oa .drop { border: 1.5px dashed #cfcac2; border-radius: 12px; padding: 16px; font-size: 14px; color: var(--muted); display: flex; align-items: center; gap: 12px; min-height: 72px; }
+.oa .drop svg { width: 20px; height: 20px; }
+.oa .found { border: 1px solid #cfe0d2; background: #f4f8f5; border-radius: 12px; padding: 12px 16px; display: grid; grid-template-columns: 1fr auto; gap: 8px 16px; align-items: center; }
+.oa .found b { font: 700 14px var(--sans); color: #3f5f46; }
+.oa .found code { grid-column: 1 / -1; font: 12px/1.5 var(--mono); color: #4b4741; background: #fff; border-radius: 8px; padding: 8px 12px; white-space: pre; display: block; }
+.oa .err { border: 1px solid #ecd2c8; background: #fcf5f2; border-radius: 12px; padding: 12px 16px; font-size: 14px; color: #6f3b28; }
+.oa .err b { display: block; margin-bottom: 4px; }
+.oa .f { display: flex; align-items: center; gap: 8px; padding: 16px 24px; border-top: 1px solid #ecebe8; background: #faf9f7; font-size: 13px; color: var(--muted); }
+.oa .f .sp { flex: 1; }
+.three { display: grid; grid-template-columns: repeat(2, 684px); gap: 32px; justify-content: start; }
+.copytext { font: 12.5px/1.6 var(--mono); background: #f6f5f2; border-radius: 12px; padding: 16px 24px; white-space: pre-wrap; margin: 0; color: #3e3a35; }
+.copytext b { font-family: var(--sans); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--accent-text); }
+.before2 { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+.before2 img { width: 100%; display: block; border-radius: 8px; box-shadow: 0 0 0 1px #e2e0dc; }
+.before2 figcaption { font: 700 12px var(--sans); color: var(--muted); margin-top: 8px; }
+.entry { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+.entry .card { position: relative; height: 400px; }
+.lab { font: 800 11px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); display: block; margin-bottom: 12px; }
+.ctx { width: 320px; background: #fff; border-radius: 12px; box-shadow: 0 16px 40px -12px rgba(30,24,18,.45), 0 0 0 1px rgba(0,0,0,.06); padding: 8px; font: 14px var(--sans); }
+.ctx .mi { display: flex; align-items: center; gap: 12px; height: 32px; padding: 0 12px; border-radius: 8px; }
+.ctx .mi svg { width: 16px; height: 16px; color: var(--muted); }
+.ctx .mi small { margin-left: auto; color: var(--faint); font-size: 12px; }
+.ctx .mi.nb { background: #eef2f9; }
+.ctx .sepm { height: 1px; background: #ecebe8; margin: 4px 8px; }
+.ctx .ss { width: 16px; height: 16px; border-radius: 4px; background: #1b2029; color: #f2a27a; font: 800 10px/16px var(--sans); text-align: center; }
+.help { width: 100%; background: #1b2029; color: #d7dbe3; border-radius: 12px; padding: 16px; font: 13px/1.5 var(--sans); }
+.help strong { display: block; color: #fff; font-size: 14px; margin-bottom: 8px; }
+.help .hb { height: 30px; display: inline-flex; align-items: center; gap: 8px; padding: 0 10px; border-radius: 8px; background: #283040; color: #fff; font: 600 13px var(--sans); margin: 8px 8px 0 0; }
+.help .hb.nb { outline: 2px dashed #7fa2e0; outline-offset: 2px; }
+.guide { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+.guide .g { background: #fff; border-radius: 12px; box-shadow: 0 0 0 1px #e6e4e0; padding: 24px; }
+.guide .g h4 { margin: 0 0 8px; font: 600 18px var(--serif); }
+.guide .g p, .guide .g li { font-size: 14px; line-height: 1.5; color: #4b4741; margin: 0; }
+.guide .g ul { margin: 0; padding-left: 16px; display: flex; flex-direction: column; gap: 4px; }
+.tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
+.tbl th { text-align: left; font: 800 11px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); padding: 8px 12px; border-bottom: 2px solid var(--hair-strong); }
+.tbl td { padding: 8px 12px; border-bottom: 1px solid var(--hair); vertical-align: top; }
+.tbl td:first-child { font-weight: 700; }
+.tbl .real { color: #3f5f46; font-weight: 700; }
+</style></head><body>
+<div class="board">
+  <div class="board-head"><div>
+    <div class="board-kicker">Board 11 · Use your own AI</div>
+    <h1 class="board-title">Work on a task in the AI chat you already use</h1>
+    <p class="board-lede">Teachers can already copy “SuiteScript AI instructions”, but the option is the last line of a long right-click menu, it copies silently, and nothing says what to do next. Here one window takes you through it: say what you want, copy, paste into ChatGPT, Claude, Gemini, Copilot or any other chat, then paste the answer back. The instructions themselves are rewritten in this pull request, so the AI asks before it guesses and answers in a form ELT Suite reads.</p>
+  </div><span class="tag-proposed">Proposed design</span></div>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">A · Today</span><h2 class="sec-title">Hidden, silent and one way</h2><span class="sec-note">Live app, 1440 × 900</span></div>
+    <div class="before2">
+      <figure style="margin:0"><img src="../before/ai-copy-today.png"><figcaption>Right-click in a task: the 25th item, “Copy SuiteScript AI instructions”. A toast says “AI instructions copied.”</figcaption></figure>
+      <figure style="margin:0"><img src="../before/suitescript-window.png"><figcaption>The SuiteScript editor’s help: “Copy AI instructions for all … Add items”</figcaption></figure>
+    </div>
+    <div class="notes">
+      <div class="note"><h4>Hard to find</h4><p>It is only in the right-click menu and the SuiteScript help. Nothing in the top bar or AI tools points to it.</p></div>
+      <div class="note"><h4>Only the instructions</h4><p>It copies the guide, not the task. Teachers copy the task again with “Copy as SuiteScript” and join the two themselves.</p></div>
+      <div class="note"><h4>No next step</h4><p>After the toast, nothing says where to paste, what to ask or how to bring the answer back.</p></div>
+      <div class="note"><h4>The answer often fails</h4><p>AI chats wrap their answer in a Markdown code block and add a sentence. Until now the paste was not read as SuiteScript. This pull request fixes that.</p></div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">B · The window</span><h2 class="sec-title">Three steps, in order</h2><span class="sec-note">Opened from the task you are editing</span></div>
+    <div class="three">
+      <div><span class="lab">1 · Before you copy</span><div id="w1"></div></div>
+      <div><span class="lab">2 · Copied, answer pasted back</span><div id="w2"></div></div>
+    </div>
+    <div class="notes">
+      <div class="note"><h4>Say what you want</h4><p>Optional. It goes at the top of what you copy, so the AI reads it first. Teachers can also type it in the chat.</p></div>
+      <div class="note"><h4>What to send</h4><p>This task (the default), the whole lesson, or nothing for a new task. The guide always goes with it. Long? “Copy in two parts” copies the guide first, then the rest.</p></div>
+      <div class="note"><h4>Open your AI</h4><p>Each button opens a new chat in a new tab. They are plain links, with no sign-in or connection to ELT Suite. “Another AI” just reminds you to paste.</p></div>
+      <div class="note"><h4>Bring it back</h4><p>Paste the whole answer. ELT Suite finds the SuiteScript, even inside a code block, and says what it found. Review opens the SuiteScript editor you know, so nothing changes until you apply it.</p></div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">C · When it goes wrong</span><h2 class="sec-title">Say what happened, then what to ask</h2></div>
+    <div class="three"><div id="w3"></div><div>
+      <ul class="pinlist" style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:16px;font-size:15px;line-height:1.5;color:#4b4741">
+        <li><b>No SuiteScript found.</b> We give the reason and a short request to copy back into the chat: “Return the SuiteScript in one code block.”</li>
+        <li><b>The AI asked questions.</b> That is expected. The new guide tells it to ask up to three questions when it is missing the level, learners, aim, time or where it will be pasted. Answer them in the chat.</li>
+        <li><b>Something won’t work.</b> The SuiteScript editor already marks each problem and offers Fix with AI (board 01).</li>
+        <li><b>Too long for the chat.</b> Copy in two parts. Send the guide, wait for the reply, then send the task.</li>
+      </ul></div></div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">D · Where to find it</span><h2 class="sec-title">One name everywhere: Use your own AI…</h2></div>
+    <div class="entry">
+      <div><span class="lab">AI tools menu (board 09)</span><div class="card" id="e1"></div></div>
+      <div><span class="lab">Right-click, with the other SuiteScript items</span><div class="card" id="e2"></div></div>
+      <div><span class="lab">SuiteScript editor help</span><div class="card" id="e3"></div></div>
+    </div>
+    <div class="notes n3">
+      <div class="note"><h4>AI tools and SuiteScript ▾</h4><p>The last item in AI tools, under a line, and in the Hub editor’s SuiteScript ▾. Both open the window.</p></div>
+      <div class="note"><h4>Right-click</h4><p>“Copy SuiteScript AI instructions” becomes “Use your own AI…” and moves up beside “Copy as SuiteScript”. Copy as SuiteScript and its shortcut stay.</p></div>
+      <div class="note"><h4>SuiteScript help</h4><p>The two copy buttons stay as they are. A third, “How to use your own AI”, opens the same window.</p></div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">E · What gets copied</span><h2 class="sec-title">Your request, the guide, then the task</h2><span class="sec-note">The guide is <code>suiteScriptGuide()</code> in <code>src/lib/suiteScriptGuide.ts</code></span></div>
+    <pre class="copytext" id="copied"></pre>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">F · For the Guide</span><h2 class="sec-title">How to use your own AI with ELT Suite</h2><span class="sec-note">Text for the help page and the window’s “How it works” link</span></div>
+    <div class="guide">
+      <div class="g"><h4>1 · Copy from ELT Suite</h4><ul><li>Open the task you want to change, or a new empty task.</li><li>In AI tools, choose Use your own AI.</li><li>Write what you want: level, learners, aim and time help most.</li><li>Choose Copy for your AI.</li></ul></div>
+      <div class="g"><h4>2 · Ask your AI</h4><ul><li>Start a new chat in ChatGPT, Claude, Gemini, Copilot or the AI your school uses.</li><li>Paste everything in one message and send it.</li><li>If the AI asks questions, answer them.</li><li>Ask for changes in plain words: “Make it easier”, “Add four more”.</li></ul></div>
+      <div class="g"><h4>3 · Bring it back</h4><ul><li>Copy the AI’s whole answer.</li><li>Paste it in step 3 of the window, or straight into a task.</li><li>Check it in the SuiteScript editor, then apply.</li><li>Read it before you teach with it. You know your learners best.</li></ul></div>
+      <div class="g" style="grid-column:1 / -1"><h4>Keep learners’ details safe</h4><p>Your AI chat is not part of ELT Suite. Don’t paste learners’ names, answers or other personal details into it. What the window copies is your task and the guide, not your class list. Your organisation may have rules about which AI you can use: follow them.</p></div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">G · In this pull request</span><h2 class="sec-title">The guide is already better</h2><span class="sec-note">Real code, with tests. The window above is a design.</span></div>
+    <table class="tbl" id="changes"></table>
+  </section>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+BI.ext = '<path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>';
+const X = `<span class="b ic ghost x">${bi('plus', 'style="transform:rotate(45deg)"')}</span>`;
+const head = `<div class="h"><div><small>SuiteScript</small><h3>Use your own AI</h3><p>Change this task in ChatGPT, Claude, Gemini, Copilot or any AI chat. Copy what it needs, then paste its answer back here.</p></div>${X}</div>`;
+const opts = (on) => `<div class="opts">${[['This task', 'Find someone who · 6 prompts'], ['The whole lesson', '3 tasks'], ['Nothing', 'For a new task']].map(([b, s], i) => `<div class="opt ${i === on ? 'on' : ''}"><i></i><b>${b}</b><span>${s}</span></div>`).join('')}</div>`;
+const AIS = ['ChatGPT', 'Claude', 'Gemini', 'Copilot', 'Another AI'];
+const ais = `<div class="ais">${AIS.map((a, i) => `<span class="ai">${a}${i < 4 ? bi('ext') : ''}</span>`).join('')}</div>`;
+const foot = `<div class="f"><span>${bi('help', 'width="16" height="16"')}</span><span>How it works</span><span class="sp"></span><span>Don’t paste learners’ names or answers into an AI chat.</span></div>`;
+
+$('w1').innerHTML = `<div class="oa" data-shot="own-ai-1">${head}
+  <div class="step on"><span class="n">1</span><div><h4>Say what you want</h4><div class="ta">Add six more prompts about holidays. B1 adults, 20 minutes. Keep the same style.</div>
+    <p class="sub" style="margin:12px 0 0">Send with it</p>${opts(0)}
+    <div class="row"><span class="b pri">${bi('code')}Copy for your AI</span><span class="b">Copy in two parts</span><span class="hint">Your request, the guide and this task</span></div></div></div>
+  <div class="step dim"><span class="n">2</span><div><h4>Paste it into your AI</h4><p class="sub" style="margin:0">Start a new chat, paste and send.</p></div></div>
+  <div class="step dim"><span class="n">3</span><div><h4>Bring the answer back</h4><p class="sub" style="margin:0">Paste the AI’s whole answer here.</p></div></div>${foot}</div>`;
+
+$('w2').innerHTML = `<div class="oa" data-shot="own-ai-2">${head}
+  <div class="step done"><span class="n">${bi('check', 'width="16" height="16"')}</span><div><h4>Say what you want</h4><div class="row" style="margin-top:0"><span class="b ok">${bi('check')}Copied</span><span class="hint">This task, with your request and the guide</span></div></div></div>
+  <div class="step done"><span class="n">2</span><div><h4>Paste it into your AI</h4>${ais}<ul class="tip"><li>Start a new chat. Paste, then send.</li><li>If the AI asks questions, answer them.</li><li>Ask for changes in plain words.</li></ul></div></div>
+  <div class="step on"><span class="n">3</span><div><h4>Bring the answer back</h4>
+    <div class="found"><b>${bi('check', 'width="16" height="16" style="vertical-align:-3px;margin-right:4px"')}SuiteScript found: Find someone who, 12 prompts</b><span class="b sm">Paste again</span>
+      <code>SuiteScript v1
+@element(data: {"type": "communicativeActivity", …</code></div>
+    <div class="row"><span class="b pri">Review in the SuiteScript editor</span><span class="hint">Nothing changes until you apply it.</span></div></div></div>${foot}</div>`;
+
+$('w3').innerHTML = `<div class="oa" data-shot="own-ai-error">
+  <div class="step on" style="border-top:0"><span class="n">3</span><div><h4>Bring the answer back</h4>
+    <div class="err"><b>We couldn’t find SuiteScript in this answer.</b>It needs a line that says SuiteScript v1. Ask your AI to send it again, then paste the new answer.</div>
+    <div class="row"><span class="b">${bi('code')}Copy this request</span><span class="hint">“Return the SuiteScript in one code block.”</span></div>
+    <div class="drop" style="margin-top:12px">${bi('upload')}Paste the AI’s whole answer here. Text around the code is fine.</div></div></div></div>`;
+
+const mi = (t, ic, extra = '') => `<div class="mi ${extra}">${ic === 'ss' ? '<span class="ss">S</span>' : bi(ic)}${t}</div>`;
+$('e1').innerHTML = bmenu([{ h: 'Make' }, { t: 'Create a task with AI', ic: 'ai' }, { t: 'Suggest next activity', ic: 'ai' }, '-', { h: 'This activity' }, { t: 'Edit with AI', ic: 'pen' }, { t: 'Fill in the answer key', ic: 'check' }, { t: 'Differentiate activity', ic: 'ai' }, '-', { t: 'How learners are doing', ic: 'people' }, '-', { t: 'Use your own AI…', ic: 'ai', on: true }], 'position:relative;width:296px');
+$('e2').innerHTML = `<div class="ctx">${mi('Make it multiple choice', 'check')}<div class="sepm"></div>${mi('Edit whole task as SuiteScript', 'ss')}${mi('Edit this text as SuiteScript', 'ss')}${mi('Copy as SuiteScript<small>Ctrl+Shift+C</small>', 'code')}${mi('Use your own AI…', 'ai', 'nb')}</div>`;
+$('e3').innerHTML = `<div class="help"><strong>Write naturally. Add power with @.</strong>Type @ to add a command. Use Tab and Shift+Tab between placeholders.<br><span class="hb">Copy AI instructions for all 123 Add items</span><span class="hb">…for this field</span><span class="hb nb">How to use your own AI</span></div>`;
+
+$('copied').innerHTML = `<b>My request</b>
+Add six more prompts about holidays. B1 adults, 20 minutes. Keep the same style.
+
+<b>Instructions for the AI</b>
+ELT Suite is a toolkit for English language teachers. …
+
+WORKING WITH THE TEACHER
+The teacher pasted these instructions into their own AI chat, then asks for material. Before you write, check that you know
+the level, the learners (age and context), the aim, the time, and where the teacher will paste it: one field, a whole task
+or a whole activity. If something essential is missing, ask up to three short questions in one message. …
+
+FORMAT
+Start with the exact line SuiteScript v1. … Put the whole SuiteScript in one code block, so the teacher can use the chat’s
+Copy button, with nothing else inside the block. Write no more than one short sentence outside it. …
+
+COMMUNICATIVE ACTIVITIES  ·  CHECK BEFORE YOU ANSWER  ·  COMMON ERRORS  · …
+
+<b>The task</b>
+SuiteScript v1
+@task(
+  title: "Find someone who",
+  instructions: "Walk around the class."
+)
+Ask your classmates about last weekend.
+@element(data: {"type": "communicativeActivity", "attrs": {"id": "new", "kind": "findSomeone", …}})`;
+
+const rows = [
+  ['Working with the teacher', 'New section. The AI asks up to three questions when the level, learners, aim, time or place is missing; changes only what was asked; keeps ELTSUITE references and teacher-only answers; writes British English and simple learner text.'],
+  ['Format', 'One code block, at most one sentence outside it. ELT Suite ignores the code block’s fence lines.'],
+  ['Communicative activities', 'New section with three examples that parse: Find someone who, Survey and Cue cards, and the card fields for every kind. Spot the difference and Timer are to be made in ELT Suite.'],
+  ['Check before you answer', 'New short checklist before Common errors.'],
+  ['Reading the answer', '<code>unfenceSuiteScript()</code> in <code>suiteScript.ts</code>: a pasted answer inside a Markdown code block is read as SuiteScript. Anything else is left as it was.'],
+  ['Tests', '<code>test/suite-script-guide.test.mjs</code>: every example in the guide parses and passes <code>validateActivity</code>; fenced and bare scripts parse the same.'],
+];
+$('changes').innerHTML = `<tr><th>Part</th><th>What changed</th></tr>` + rows.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('');
+</script>
+</body></html>

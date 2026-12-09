@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="en-GB"><head><meta charset="utf-8"><title>22 New activities, removals and small fixes</title>
+<link rel="stylesheet" href="../assets/base.css">
+<link rel="stylesheet" href="../assets/r5.css">
+<script src="../assets/icons.js"></script>
+<script src="../assets/appmarks.js"></script>
+<script src="../assets/r5.js"></script>
+<style>
+/* A · the thirteen */
+.acts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px; }
+.act { background: #fff; border-radius: 16px; box-shadow: 0 0 0 1px #e6e4e0; overflow: hidden; display: flex; flex-direction: column; }
+.act .pic { height: 168px; background: #f7f6f3; border-bottom: 1px solid #efece7; display: grid; place-items: center; }
+.act .pic svg { width: 100%; height: 100%; display: block; }
+.act .tx { padding: 16px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
+.act .tx > .top { display: flex; gap: 8px; align-items: center; }
+.act h4 { margin: 0; font: 600 17px/1.25 var(--serif); }
+.act p { margin: 0; font-size: 13px; line-height: 1.5; color: #5a5650; }
+.act .dl { margin-top: auto; padding-top: 8px; border-top: 1px solid #f1efeb; display: grid; grid-template-columns: 64px 1fr; gap: 4px 8px; font-size: 12px; line-height: 1.45; color: #5a5650; }
+.act .dl b { font: 800 10px/1.8 var(--sans); letter-spacing: .1em; text-transform: uppercase; color: #8a857e; }
+.tag.new { background: #e9eef6; color: #3c5687; }
+.tag.ext { background: #eef0e4; color: #555a26; }
+.tag.opt { background: #f3ecf4; color: #6c4a78; }
+/* B · close-ups */
+.win2 { background: #fff; border-radius: 16px; box-shadow: 0 0 0 1px #e6e4e0, 0 24px 48px -28px rgba(40,30,20,.45); overflow: hidden; }
+.win2 .wh { display: flex; align-items: center; gap: 12px; height: 52px; padding: 0 16px; border-bottom: 1px solid #efece7; }
+.win2 .wh h4 { margin: 0; font: 600 17px var(--serif); }
+.win2 .wh .sp { flex: 1; }
+.cu { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; align-items: start; }
+.cap { font: 700 11px var(--sans); letter-spacing: .1em; text-transform: uppercase; color: #8a857e; margin: 12px 0 0; }
+.lots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; padding: 16px; }
+.lot { border-radius: 12px; box-shadow: 0 0 0 1px #e6e4e0; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.lot .s { font: 500 14px/1.4 var(--serif); min-height: 40px; }
+.lot .bids { display: flex; gap: 4px; }
+.lot .bids i { flex: 1; height: 28px; border-radius: 6px; background: #f3f2ef; display: grid; place-items: center; font: 700 12px var(--sans); font-style: normal; color: #a49f97; }
+.lot .bids i.in { background: #e9eef6; color: #3c5687; }
+.lot.won { box-shadow: 0 0 0 2px #738dc0; }
+.teams { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 0 16px 16px; }
+.teams div { border-radius: 10px; background: #f7f6f3; padding: 8px 12px; font: 600 13px var(--sans); display: flex; justify-content: space-between; }
+.teams div span { color: #8a857e; font-weight: 500; }
+.foot { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-top: 1px solid #efece7; font-size: 13px; color: #5a5650; }
+.foot .sp { flex: 1; }
+.hang { display: grid; grid-template-columns: 220px 1fr; gap: 24px; padding: 24px; align-items: center; }
+.slots { display: flex; gap: 8px; }
+.slots span { width: 36px; height: 44px; border-bottom: 3px solid #262420; display: grid; place-items: end center; font: 600 26px var(--serif); padding-bottom: 2px; }
+.keys { display: grid; grid-template-columns: repeat(13, 1fr); gap: 4px; margin-top: 24px; }
+.keys i { height: 30px; border-radius: 6px; background: #f3f2ef; display: grid; place-items: center; font: 700 13px var(--sans); font-style: normal; }
+.keys i.no { background: transparent; color: #c9c5be; text-decoration: line-through; }
+.keys i.yes { background: #e8f0e9; color: #3f5f46; }
+.phones { display: flex; gap: 32px; justify-content: center; }
+.phones .phone, .appt .phone { width: 300px; }
+.phones .phone-screen, .appt .phone-screen { height: 600px; border-radius: 40px; }
+.pb { padding: 12px 20px 20px; display: flex; flex-direction: column; gap: 12px; flex: 1; }
+.pb .k { font: 800 10px var(--sans); letter-spacing: .14em; text-transform: uppercase; color: #8a857e; }
+.pb h5 { margin: 0; font: 600 20px/1.25 var(--serif); }
+.card { border-radius: 16px; background: #fff; box-shadow: 0 0 0 1px #e6e4e0, 0 8px 20px -12px rgba(40,30,20,.35); display: grid; place-items: center; font: 600 26px var(--serif); }
+.bigbtn { height: 56px; border-radius: 16px; display: grid; place-items: center; font: 800 18px var(--sans); color: #fff; }
+.chain { display: flex; flex-direction: column; gap: 8px; }
+.chain .l { border-radius: 10px; background: #f3f2ef; height: 36px; }
+.chain .l.me { background: #fff; box-shadow: 0 0 0 1px #e6e4e0; height: auto; padding: 12px; font: 500 15px/1.45 var(--serif); }
+/* D · appointment */
+.appt { display: grid; grid-template-columns: 1fr 300px 300px; gap: 32px; align-items: start; }
+.cal { display: grid; grid-template-columns: 44px repeat(5, 1fr); font-size: 12px; }
+.cal > div { height: 30px; border-bottom: 1px solid #f1efeb; display: flex; align-items: center; padding: 0 4px; }
+.cal .h { font: 700 11px var(--sans); color: #8a857e; justify-content: center; }
+.cal .t { color: #8a857e; font: 600 11px var(--sans); }
+.cal .b { background: #f1efeb; border-radius: 4px; margin: 2px; height: 26px; color: #77726b; font: 600 11px var(--sans); }
+.cal .free { background: #e8f0e9; color: #3f5f46; border-radius: 4px; margin: 2px; height: 26px; font: 700 11px var(--sans); }
+.cal .pick { box-shadow: inset 0 0 0 2px #529c9b; background: #e6f1f1; color: #2f6766; border-radius: 4px; margin: 2px; height: 26px; font: 700 11px var(--sans); }
+.inspect { background: #fff; border-radius: 16px; box-shadow: 0 0 0 1px #e6e4e0; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.inspect .row { display: flex; align-items: center; gap: 12px; font-size: 13px; }
+.inspect .row b { width: 120px; font: 700 12px var(--sans); color: #5a5650; }
+/* E · removals */
+.rmt { width: 100%; border-collapse: collapse; background: #fff; border-radius: 16px; overflow: hidden; box-shadow: 0 0 0 1px #e6e4e0; font-size: 13px; }
+.rmt th { text-align: left; font: 800 10px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: #8a857e; padding: 12px 16px; background: #f7f6f3; }
+.rmt td { padding: 12px 16px; border-top: 1px solid #f1efeb; vertical-align: top; line-height: 1.45; color: #5a5650; }
+.rmt td:first-child { font: 600 14px var(--serif); color: var(--ink); width: 200px; }
+.rmt code { font-size: 11.5px; }
+.scope { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 24px; }
+.scope > div { border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.scope h4 { margin: 0; font: 600 17px var(--serif); }
+.scope .keep { background: #f1f5f1; box-shadow: 0 0 0 1px #d9e5da; }
+.scope .go { background: #fbf3ee; box-shadow: 0 0 0 1px #f0d9cb; }
+.scope .pills { display: flex; flex-wrap: wrap; gap: 8px; }
+.scope .pills span { height: 30px; padding: 0 12px; border-radius: 8px; background: #fff; display: inline-flex; align-items: center; font: 600 13px var(--sans); box-shadow: 0 0 0 1px rgba(0,0,0,.06); }
+.scope .go .pills span { text-decoration: line-through; text-decoration-color: #c8764a; }
+.left-el { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 24px; }
+.gone { background: #fff; border-radius: 16px; box-shadow: 0 0 0 1px #e6e4e0; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.gone .bar { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 10px; background: #f7f6f3; font-size: 13px; color: #5a5650; }
+.gone .bar svg { width: 16px; height: 16px; flex: none; }
+.gone .bar .sp { flex: 1; }
+.gone .txt { font: 15px/1.5 var(--serif); color: #3d3a36; padding: 0 4px; }
+/* F · small fixes */
+.fixes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+.fix { background: #fff; border-radius: 16px; box-shadow: 0 0 0 1px #e6e4e0; overflow: hidden; display: flex; flex-direction: column; }
+.fix .q { padding: 16px 16px 0; font: italic 500 14px/1.45 var(--serif); color: #77726b; }
+.fix .pic { margin: 12px 16px; height: 150px; border-radius: 12px; background: #f7f6f3; overflow: hidden; }
+.fix .pic svg { width: 100%; height: 100%; display: block; }
+.fix .tx { padding: 0 16px 16px; font-size: 13px; line-height: 1.5; color: #5a5650; }
+.fix .tx b { display: block; font: 600 16px var(--serif); color: var(--ink); margin-bottom: 4px; }
+.fix .tx code { font-size: 11.5px; }
+</style></head><body>
+<div class="board">
+  <div class="board-head"><div>
+    <div class="board-kicker">Board 22 · Any other changes and small fixes</div>
+    <h1 class="board-title">Thirteen approved activities, what goes, and the small fixes</h1>
+    <p class="board-lede">The rest of “Any other changes”: the 13 approved activities that aren’t in rows 17–19, a shared appointment built on the calendar we already have, a safe plan for the removals, and the nine small fixes.</p>
+  </div><span class="tag-proposed">Proposed</span></div>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">A · Thirteen activities</span><h2 class="sec-title">Seven new, four that grow, two options in elements we have</h2><span class="sec-note">All in Add → Communicative, all with Ideas from the Resource Hub (board 21)</span></div>
+    <div class="acts" id="acts"></div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">B · Close-ups</span><h2 class="sec-title">The four that need a host: bids, Hangman, Snap, pass-and-write</h2><span class="sec-note">Teacher screen on the left, learner phones on the right</span></div>
+    <div class="cu">
+      <div>
+        <div class="win2">
+          <div class="wh"><h4>Sealed bids · Grammar auction</h4><span class="tag">Lot 3 of 8</span><span class="sp"></span><span class="tag warn">Bidding open · 0:42</span></div>
+          <div class="lots">
+            <div class="lot won"><div class="s">If I would have known, I’d have come.</div><div class="bids"><i>—</i><i class="in">60</i><i>—</i><i class="in">40</i></div><span class="tag ok">Settled · Team B, 60</span></div>
+            <div class="lot"><div class="s">She’s been living here since three years.</div><div class="bids"><i>—</i><i>—</i><i>—</i><i>—</i></div><span class="tag">Nobody bid</span></div>
+            <div class="lot" style="box-shadow:0 0 0 2px #c8764a"><div class="s">Hardly had we arrived when it started to rain.</div><div class="bids"><i class="in">✓</i><i class="in">✓</i><i>…</i><i class="in">✓</i></div><span class="tag warn">3 of 4 teams have bid</span></div>
+          </div>
+          <div class="teams"><div>Team A <span>£140 left</span></div><div>Team B <span>£80 left</span></div><div>Team C <span>£200 left</span></div><div>Team D <span>£110 left</span></div></div>
+          <div class="foot">Bids stay hidden until you reveal them. A tie goes to the team that bid first.<span class="sp"></span><span class="btn small">Close bidding</span><span class="btn small primary">Reveal bids</span></div>
+        </div>
+        <p class="cap">Teams see their own budget and a ✓ for others, never amounts. Each lot settles once.</p>
+        <div class="win2" style="margin-top:32px">
+          <div class="wh"><h4>Hangman · class mode</h4><span class="seg2"><span class="on">Class</span><span>Groups</span><span>On their own</span></span><span class="sp"></span><span class="tag">Word 2 of 6</span></div>
+          <div class="hang">
+            <svg viewBox="0 0 220 200" fill="none" stroke="#262420" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 188 H120 M50 188 V16 H150 V40" stroke="#a9a49d"/><circle cx="150" cy="60" r="20"/><path d="M150 80 V130 M150 96 L124 116 M150 96 L176 116"/><path d="M150 130 L130 164" stroke="#e2ded8"/><path d="M150 130 L170 164" stroke="#e2ded8"/></svg>
+            <div><div class="slots"><span>A</span><span></span><span>R</span><span></span><span>O</span><span>R</span><span>T</span></div>
+              <div style="margin-top:12px;font-size:13px;color:#5a5650">Clue: a place where planes land. 5 wrong guesses left.</div>
+              <div class="keys"><i>B</i><i>C</i><i>D</i><i class="no">E</i><i>F</i><i>G</i><i>H</i><i class="no">I</i><i>J</i><i>K</i><i>L</i><i>M</i><i>N</i><i>P</i><i>Q</i><i class="yes">R</i><i class="no">S</i><i class="yes">T</i><i class="no">U</i><i>V</i><i>W</i><i>X</i><i>Y</i><i>Z</i><i class="yes">A</i><i class="yes">O</i></div></div>
+          </div>
+          <div class="foot">Learners suggest a letter on their phones; you choose who plays it.<span class="sp"></span><span class="btn small">Show the word</span><span class="btn small">Skip</span><span class="btn small primary">Next word</span></div>
+        </div>
+        <p class="cap">Replaces the declined letter-by-letter guessing. On paper: the gallows, the dashes and the clue.</p>
+      </div>
+      <div>
+        <div class="phones">
+          <div data-phone><div class="pb"><span class="k">Snap · round 2</span><h5>Same meaning? Tap Snap.</h5><div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;flex:1"><div class="card" style="font-size:20px;padding:8px;text-align:center">look after</div><div class="card" style="font-size:20px;padding:8px;text-align:center;box-shadow:0 0 0 3px #529c9b">take care of</div></div><div class="bigbtn" style="background:#529c9b">Snap</div><div style="font-size:12px;color:#77726b;text-align:center">You 4 · Sam 3 · Ada 3 · A wrong Snap gives a card back</div></div></div>
+          <div data-phone><div class="pb"><span class="k">Pass and write · 4 of 6</span><h5>Read the last line. Write the next one.</h5><div class="chain"><div class="l"></div><div class="l"></div><div class="l me" style="color:#5a5650">…and that’s when the lights went out.</div><div class="l me" style="min-height:120px;color:#a49f97">Write your line…</div></div><div style="flex:1"></div><div class="bigbtn" style="background:#262420;font-size:16px">Pass it on</div><div style="font-size:12px;color:#77726b;text-align:center">Earlier lines stay hidden until the end</div></div></div>
+        </div>
+        <div class="notes" style="grid-template-columns:1fr 1fr;margin-top:32px">
+          <div class="note"><h4>Snap</h4><p>Cards turn over in order for everyone. The first valid Snap wins the pile. Matches can be groups (look after = take care of = mind). A wrong call has a rule you choose.</p></div>
+          <div class="note"><h4>Pass and write</h4><p>Each chain moves to the next learner. Every line is saved with its writer. At the end the teacher reveals the whole text to the class.</p></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">C · Find a shared appointment</span><h2 class="sec-title">Not a new activity: one new option in Calendar question</h2><span class="sec-note">Reuses the existing calendar (mode “slots”)</span></div>
+    <div class="appt">
+      <div class="inspect">
+        <div style="font:600 17px var(--serif)">Calendar question · settings</div>
+        <div class="row"><b>Learners</b><span class="seg2"><span>Add their own events</span><span>Fill in times</span><span class="on">Find a time together</span></span></div>
+        <div class="row"><b>Timetables</b><span>A and B each see only their own week</span></div>
+        <div class="row"><b>Answer</b><span>The pair agrees on one free slot; both confirm</span></div>
+        <div class="row"><b>Answer key</b><span class="tag ok">Wed 4–5 pm</span><span class="muted small">(the only slot free for both)</span></div>
+        <p class="muted small" style="margin:0">Paper prints A and B as two cut-out cards (dashed, scissors in the accent). Nothing else about Calendar changes.</p>
+      </div>
+      <div data-phone><div class="pb"><span class="k">Learner A · your week</span><h5>Find a time to meet Ben.</h5><div class="cal" id="calA"></div><div class="bigbtn" style="background:#529c9b;font-size:15px">Suggest Wed 4–5 pm</div></div></div>
+      <div data-phone><div class="pb"><span class="k">Learner B · your week</span><h5>Find a time to meet Ana.</h5><div class="cal" id="calB"></div><div class="bigbtn" style="background:#262420;font-size:15px">Agree</div></div></div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">D · Removals</span><h2 class="sec-title">Take away the way in, keep what teachers made</h2><span class="sec-note">Code changes are Codex’s; nothing is deleted from Firestore</span></div>
+    <table class="rmt">
+      <tr><th>What goes</th><th>Ways in to remove</th><th>What happens to saved content</th><th>Status</th></tr>
+      <tr><td>Question bank</td><td>My question bank, Save to my question bank, From my question bank</td><td>Saved questions stay in Firestore, unused.</td><td><span class="tag ok">Done in this PR</span></td></tr>
+      <tr><td>Game (inline element)</td><td>“Game” in Add, <code>gameBlock</code> in the slash menu and SuiteScript</td><td>A lesson that has one shows its questions as an ordinary question list.</td><td><span class="tag">For Codex</span></td></tr>
+      <tr><td>Games menu and live host</td><td>The Games button in the lesson bar, the live game host window</td><td>Past results stay in the class’s progress.</td><td><span class="tag">For Codex</span></td></tr>
+      <tr><td>Team quiz</td><td><code>TeamQuiz.tsx</code>, its entry in Quiz and Teach live</td><td>Quiz sets stay; they can still be played as a normal quiz.</td><td><span class="tag">For Codex</span></td></tr>
+      <tr><td>Standalone task</td><td>“Task” in Resources and the library task editor</td><td>Each one moves into a lesson called “My tasks” in the same folder, then the task kind is retired.</td><td><span class="tag warn">Migrate first</span></td></tr>
+      <tr><td>Six inline elements</td><td>Corpus Explorer, Discourse Analysis, Language Awareness, Learner Development, Pragmatics Lab, Research to Classroom (<code>linguistics/model.ts</code>, both SuiteScript catalogues)</td><td>Shown read-only as their fields and text, with a short note (right).</td><td><span class="tag">For Codex</span></td></tr>
+    </table>
+    <div class="scope">
+      <div class="go"><h4>Removed: the old quiz-as-a-game system</h4><div class="pills"><span>Game element</span><span>Games menu</span><span>Live game host</span><span>Team quiz</span><span>Cards, moles and balloons</span></div><p class="muted small" style="margin:0">These played the same questions in a new skin. The comments asked for them to go.</p></div>
+      <div class="keep"><h4>Kept: communicative activities that happen to be games</h4><div class="pills"><span>Board games</span><span>Bingo</span><span>Snap</span><span>Hangman</span><span>Language maze</span><span>Spin the wheel</span><span>Draw a card</span><span>Open a box</span></div><p class="muted small" style="margin:0">They’re approved, they work in pairs and groups, and they print. Teach live keeps hosting them.</p></div>
+    </div>
+    <div class="left-el">
+      <div class="gone">
+        <div class="bar"><svg viewBox="0 0 24 24" fill="none" stroke="#8a857e" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16v.5"/></svg>Pragmatics Lab isn’t offered any more. Your text is kept here and still prints.<span class="sp"></span><span class="btn small">Turn into text</span></div>
+        <div class="txt"><b style="font-family:var(--sans);font-size:12px;color:#8a857e;letter-spacing:.08em">SCENARIO</b><br>You need to ask your manager for a day off next week.<br><br><b style="font-family:var(--sans);font-size:12px;color:#8a857e;letter-spacing:.08em">RESPONSE ALTERNATIVES</b><br>Can I have Friday off? · Would it be possible to take Friday off?</div>
+      </div>
+      <div class="notes" style="grid-template-columns:1fr 1fr;margin-top:0">
+        <div class="note"><h4>No lost work</h4><p>Old elements render read-only from their saved fields. “Turn into text” makes them ordinary paragraphs.</p></div>
+        <div class="note"><h4>Import and SuiteScript</h4><p>Remove the kinds from <code>import-types.js</code> and the catalogues together, so the element–kind check still passes.</p></div>
+        <div class="note"><h4>Resource Hub</h4><p>Hub lessons that use them get the same read-only view; the Hub editor offers “Turn into text”.</p></div>
+        <div class="note"><h4>Search and the Guide</h4><p>Drop their Guide pages and search entries in the same change.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">E · Small fixes</span><h2 class="sec-title">Nine things from “Small fixes”, each with its fix</h2></div>
+    <div class="fixes" id="fixes"></div>
+  </section>
+</div>
+<script>
+const W = (body) => `<svg viewBox="0 0 320 168" fill="none" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
+const r = (x, y, w, h, f = '#fff', s = '#e2ded8', rx = 8) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" fill="${f}" stroke="${s}" stroke-width="1.5"/>`;
+const t = (x, y, s, o = '') => `<text x="${x}" y="${y}" font-family="Karla, sans-serif" font-size="11" font-weight="700" fill="#5a5650" ${o}>${s}</text>`;
+const ts = (x, y, s, o = '') => `<text x="${x}" y="${y}" font-family="Fraunces, serif" font-size="12" fill="#262420" ${o}>${s}</text>`;
+const ACTS = [
+  ['new', 'New', 'Sealed bids', 'Teams bid in secret against a budget. You close bidding, reveal all bids at once, settle ties and each lot once.', 'Teams, live', 'Lots and a budget sheet',
+    r(24, 28, 84, 112) + r(118, 28, 84, 112) + r(212, 28, 84, 112) + [0,1,2].map(i => `<rect x="${36+i*94}" y="104" width="60" height="22" rx="6" fill="#e9eef6"/>` + t(52+i*94, 119, ['£60','?','?'][i])).join('') + [0,1,2].map(i => `<path d="M${36+i*94} ${48} h56 M${36+i*94} ${62} h44 M${36+i*94} 76 h50" stroke="#d6d3cd" stroke-width="5"/>`).join('')],
+  ['ext', 'Extends role cards', 'Compare two accounts', 'Pairs rehearse a story together, then are interviewed apart. Both accounts open side by side, with the differences marked.', 'Pairs, then interviewers', 'Two note sheets',
+    r(24, 24, 130, 120) + r(166, 24, 130, 120) + t(36, 44, 'A SAYS') + t(178, 44, 'B SAYS') + `<path d="M36 62h96M36 78h70M36 94h90M178 62h96M178 78h80M178 94h60" stroke="#d6d3cd" stroke-width="5"/><path d="M36 78h70" stroke="#e0b89f" stroke-width="5"/><path d="M178 78h80" stroke="#e0b89f" stroke-width="5"/><path d="M106 78 C 130 78, 150 78, 178 78" stroke="#c8764a" stroke-dasharray="3 4" stroke-width="1.5"/>`],
+  ['ext', 'Extends cue cards', 'Find your partner', 'Everyone gets a private card. Learners propose a match; it counts when both confirm. A wrong pair can be opened again.', 'Whole class, moving', 'Cut-out cards',
+    r(30, 40, 72, 92) + r(124, 40, 72, 92) + r(218, 40, 72, 92) + ts(44, 90, 'fall') + ts(136, 90, 'asleep') + ts(232, 90, 'in love') + `<path d="M102 86 h22" stroke="#529c9b" stroke-width="3"/><circle cx="113" cy="86" r="9" fill="#529c9b"/><path d="M109 86l3 3 5-6" stroke="#fff" stroke-width="2"/>`],
+  ['ext', 'Extends role cards', 'Case conference', 'Private roles, shared evidence, one group decision with reasons and who agreed. You see each group’s record.', 'Groups of 3–5', 'Role cards and a record sheet',
+    r(24, 24, 120, 120) + t(36, 44, 'EVIDENCE') + `<path d="M36 60h90M36 76h70M36 92h84" stroke="#d6d3cd" stroke-width="5"/>` + r(160, 24, 136, 120, '#fbfaf8') + t(172, 44, 'OUR DECISION') + ts(172, 66, 'Hire Maya') + `<path d="M172 82h100M172 96h80" stroke="#d6d3cd" stroke-width="4"/>` + [0,1,2].map(i => `<circle cx="${180+i*20}" cy="124" r="8" fill="${['#c8764a','#529c9b','#738dc0'][i]}"/>`).join('')],
+  ['new', 'New', 'Back to the board', 'The guesser can’t see the screen; everyone else can. You score, skip and change who guesses.', 'Class or teams', 'A word list',
+    r(70, 20, 180, 96, '#262420', '#262420') + `<text x="160" y="76" text-anchor="middle" font-family="Fraunces, serif" font-size="26" fill="#fff">umbrella</text>` + `<circle cx="160" cy="146" r="14" fill="#e2ded8"/><path d="M144 168 a16 16 0 0 1 32 0" fill="#e2ded8"/>` + t(196, 150, 'guesser: Sam')],
+  ['opt', 'Option in Crossword', 'Paired crossword', 'One grid, two halves: A has the across words, B the down words. They explain theirs. Each half stays private until you reveal.', 'Pairs', 'A and B grids',
+    [...Array(6)].map((_, i) => `<rect x="${60+i*24}" y="60" width="24" height="24" fill="#fff" stroke="#a9a49d"/>`).join('') + [...Array(5)].map((_, i) => `<rect x="108" y="${12+i*24}" width="24" height="24" fill="${i===2?'#fff':'#fff'}" stroke="#a9a49d"/>`).join('') + 'TRAVEL'.split('').map((c, i) => `<text x="${72+i*24}" y="78" text-anchor="middle" font-family="Fraunces, serif" font-size="13" fill="#738dc0">${c}</text>`).join('') + t(224, 70, 'A: across') + t(224, 92, 'B: down', 'fill="#a9a49d"')],
+  ['new', 'New', 'Hangman', 'Class, group or each learner alone; you choose. Replaces the declined letter-guessing format.', 'Class, groups or alone', 'Gallows, dashes, clue',
+    `<path d="M40 150 H110 M60 150 V24 H130 V40" stroke="#a9a49d" stroke-width="4"/><circle cx="130" cy="54" r="13" stroke="#262420" stroke-width="4"/><path d="M130 68 V104 M130 80 l-16 12 M130 80 l16 12" stroke="#262420" stroke-width="4"/>` + [0,1,2,3,4].map(i => `<path d="M${170+i*24} 104 h18" stroke="#262420" stroke-width="3"/>`).join('') + ts(173, 98, 'T') + ts(221, 98, 'A')],
+  ['new', 'New', 'Pass and write', 'Writing chains move from learner to learner. Each sees only the line before. The full text appears at the end.', 'Groups of 4–8', 'A folded-paper sheet',
+    [0,1,2,3].map(i => r(60, 20+i*30, 200, 24, i===3?'#fff':'#f1efeb', i===3?'#262420':'#e2ded8', 6)).join('') + ts(72, 126, '…and then the door opened.') + `<path d="M268 32 v84" stroke="#c8764a" stroke-width="2" stroke-dasharray="2 4"/>`],
+  ['opt', 'Option in Clock', 'Set the time', 'Learners move the hands and send their time. The hour hand follows the minutes. You can add an answer key.', 'Alone or pairs', 'A clock face to draw on',
+    `<circle cx="160" cy="84" r="58" fill="#fff" stroke="#a9a49d" stroke-width="3"/>` + [...Array(12)].map((_, i) => { const a = i * Math.PI / 6; return `<path d="M${160+50*Math.sin(a)} ${84-50*Math.cos(a)} L${160+56*Math.sin(a)} ${84-56*Math.cos(a)}" stroke="#a9a49d" stroke-width="2"/>`; }).join('') + `<path d="M160 84 L186 98" stroke="#262420" stroke-width="5"/><path d="M160 84 L160 36" stroke="#738dc0" stroke-width="3.5"/><circle cx="160" cy="36" r="8" fill="#738dc0" opacity=".25"/><circle cx="160" cy="84" r="4" fill="#262420"/>`],
+  ['new', 'New', 'Four-sided tiles', 'Square tiles with a word on each edge. Learners move and turn them until every touching edge matches.', 'Pairs or alone', 'Cut-out tiles',
+    `<g font-family="Karla, sans-serif" font-size="9" font-weight="700" fill="#5a5650" text-anchor="middle">` + [[96,22,'go','went','eat','see'],[160,22,'gone','saw','ran','ate'],[96,86,'seen','fly','flew','do']].map(([x, y, a, b, c, d]) => `<rect x="${x}" y="${y}" width="60" height="60" rx="4" fill="#fff" stroke="#a9a49d"/><text x="${x+30}" y="${y+13}">${a}</text><text x="${x+50}" y="${y+33}">${b}</text><text x="${x+30}" y="${y+54}">${c}</text><text x="${x+10}" y="${y+33}">${d}</text>`).join('') + `</g><rect x="160" y="86" width="60" height="60" rx="4" fill="none" stroke="#c8764a" stroke-dasharray="4 3"/><path d="M246 128 a14 14 0 1 1 -6 -12" stroke="#c8764a" stroke-width="2"/><path d="M240 110 l0 8 8 -2" stroke="#c8764a" stroke-width="2"/>`],
+  ['ext', 'Extends Survey', 'Scored questionnaire', 'Answers carry points; ranges give a result and its description. A personality profile is never marked wrong.', 'Alone', 'Questions, then a key',
+    r(24, 24, 140, 120) + `<path d="M36 46h96M36 76h80M36 106h90" stroke="#d6d3cd" stroke-width="4"/>` + [0,1,2].map(i => `<circle cx="${40+i*24}" cy="${58}" r="5" stroke="#a9a49d" stroke-width="1.5"/>`).join('') + `<circle cx="64" cy="58" r="5" fill="#529c9b"/>` + r(180, 40, 116, 88, '#f1f7f6', '#cfe3e2') + t(192, 60, 'YOU SCORED 14', 'fill="#2f6766"') + ts(192, 84, 'The planner') + `<path d="M192 100h80M192 112h60" stroke="#cfe3e2" stroke-width="4"/>`],
+  ['new', 'New', 'Snap', 'Cards turn over in order. The first right Snap wins. Matches can be groups; a wrong Snap has a rule.', 'Groups or class', 'Cut-out cards',
+    r(60, 30, 88, 112) + r(172, 30, 88, 112, '#fff', '#529c9b') + ts(76, 90, 'big') + ts(186, 90, 'large') + `<text x="160" y="158" text-anchor="middle" font-family="Karla, sans-serif" font-size="13" font-weight="800" fill="#529c9b">SNAP</text>`],
+  ['new', 'New', 'Counters on a board', 'Players choose which counter to move and where. Rules for occupied places, linked places and winning. A move counts when the group accepts the language.', 'Groups of 2–4', 'A board and counters',
+    [[60,40],[160,30],[260,44],[90,120],[200,126]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="16" fill="#fff" stroke="#a9a49d" stroke-width="2"/>`).join('') + `<path d="M76 40 L144 32 M176 32 L244 42 M68 54 L84 106 M172 44 L196 112 M106 122 L184 126" stroke="#d6d3cd" stroke-width="3"/><circle cx="60" cy="40" r="8" fill="#c8764a"/><circle cx="200" cy="126" r="8" fill="#738dc0"/><path d="M68 46 C 110 70, 140 60, 156 38" stroke="#c8764a" stroke-width="2" stroke-dasharray="3 4"/>`]
+];
+document.getElementById('acts').innerHTML = ACTS.map(([k, tag, name, what, who, paper, pic]) => `<div class="act"><div class="pic">${W(pic)}</div><div class="tx"><div class="top"><span class="tag ${k}">${tag}</span></div><h4>${name}</h4><p>${what}</p><div class="dl"><b>Who</b><span>${who}</span><b>Paper</b><span>${paper}</span></div></div></div>`).join('') + `<div class="act" style="grid-column:span 3;background:#f7f6f3;box-shadow:none"><div class="tx" style="justify-content:center;gap:12px"><h4>Every one of them, the same way</h4><p>Each is an element in Add → Communicative, with an import kind, a SuiteScript line, a paper version in the house style and the learner view on phones. Language maze, Logic grid and Real-world form are rows 17–19 (board 06), not repeated here. The detailed mechanics and checks are in “Communicative activities and online mechanics”. Battleships, Happy Families and Plot a shape wait for approval.</p></div></div>`;
+
+const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'], hrs = ['9', '11', '1', '2', '3', '4', '5'];
+const cal = (busy, pick) => '<div></div>' + days.map(d => `<div class="h">${d}</div>`).join('') + hrs.map((h, i) => `<div class="t">${h}</div>` + days.map((d, j) => { const k = d + h; return pick === k ? `<div class="pick">free</div>` : busy[k] ? `<div class="b">${busy[k]}</div>` : '<div></div>'; }).join('')).join('');
+document.getElementById('calA').innerHTML = cal({ Mon9: 'class', Tue11: 'gym', Wed1: 'lunch', Thu4: 'dentist', Fri3: 'work', Mon4: 'work', Tue4: 'work', Wed9: 'class', Fri5: 'film' }, 'Wed4');
+document.getElementById('calB').innerHTML = cal({ Mon2: 'swim', Tue9: 'work', Thu11: 'work', Fri4: 'train', Mon4: 'shop', Tue3: 'call', Wed11: 'exam', Thu2: 'cook' }, 'Wed4');
+
+const FIX = [
+  ['When I select a text and right-click, the selection indicator disappears.', 'The selection stays', 'Right-click keeps the highlight in the editor’s selection colour while the menu is open. Today the editor loses focus to the menu and the highlight goes.',
+    r(24, 40, 180, 30, '#fff') + `<rect x="62" y="48" width="78" height="16" rx="2" fill="#cfe0f5"/>` + ts(34, 60, 'She has lived here') + r(150, 74, 140, 80, '#fff', '#e2ded8') + t(162, 96, 'Cut') + t(162, 116, 'Copy') + t(162, 136, 'Comment')],
+  ['Why so far away?', 'The menu opens at the pointer', 'Menus open 4 px from the pointer, flipping up or left only when they’d leave the window. No menu opens from the far edge of the page.',
+    `<path d="M120 52 l0 18 5 -5 4 9 4 -2 -4 -9 7 0 z" fill="#262420"/>` + r(128, 76, 150, 74) + t(140, 98, 'Copy') + t(140 , 118, 'Paste') + t(140, 138, 'Delete') + t(24, 30, '4 PX FROM THE POINTER', 'fill="#c8764a"')],
+  ['Why do speech bubbles appear in the YL theme? When I click out, why do they stay in edit view?', 'Bubbles follow the theme, and close when you click out', 'In the Young learners theme, Speech bubbles use the theme’s own bubble shape, not the default one. Clicking outside ends editing, like every other element.',
+    `<path d="M40 40 h120 a14 14 0 0 1 14 14 v26 a14 14 0 0 1 -14 14 h-70 l-16 14 v-14 h-34 a14 14 0 0 1 -14 -14 v-26 a14 14 0 0 1 14 -14 z" fill="#fff4d6" stroke="#e0b44a" stroke-width="3"/>` + ts(54, 72, 'Hello, I’m Leo.') + `<circle cx="250" cy="96" r="30" fill="#fff4d6" stroke="#e0b44a" stroke-width="3"/>`],
+  ['When I click out of an inline element, it should go to view mode, and the answers should be visible.', 'Click out, see the answers', 'In Classes, standalone lessons and the Hub editor, clicking outside an element shows it as learners see it, with the answers filled in for the teacher.',
+    r(24, 30, 272, 108) + ts(40, 62, 'She') + `<rect x="68" y="48" width="78" height="20" rx="4" fill="#e8f0e9"/>` + `<text x="76" y="63" font-family="Fraunces, serif" font-size="12" fill="#3f5f46">has lived</text>` + ts(152, 62, 'here for years.') + ts(40, 96, 'They') + `<rect x="74" y="82" width="70" height="20" rx="4" fill="#e8f0e9"/>` + `<text x="82" y="97" font-family="Fraunces, serif" font-size="12" fill="#3f5f46">haven’t</text>` + ts(150, 96, 'called yet.')],
+  ['Should be able to add more branches to the second, third and fourth layers. Mind maps too.', 'A + on every node', 'Every branch has its own + on hover, at any depth, in mind maps and trees. Tab adds a child, Enter a sibling.',
+    `<circle cx="70" cy="84" r="22" fill="#fff" stroke="#738dc0" stroke-width="2.5"/>` + `<path d="M92 84 C 120 84, 120 44, 150 44 M92 84 C 120 84, 120 124, 150 124 M190 44 C 214 44, 214 24, 240 24 M190 44 C 214 44, 214 64, 240 64" stroke="#a9a49d" stroke-width="2"/>` + r(150, 32, 40, 24) + r(150, 112, 40, 24) + r(240, 12, 40, 24) + r(240, 52, 40, 24) + `<circle cx="292" cy="64" r="9" fill="#738dc0"/><path d="M288 64h8M292 60v8" stroke="#fff" stroke-width="2"/><circle cx="202" cy="124" r="9" fill="#738dc0"/><path d="M198 124h8M202 120v8" stroke="#fff" stroke-width="2"/>`],
+  ['This should be editable on this spot. Make it a fantastic experience to add and edit tasks.', 'Edit where it is', 'A task’s words, options and answers are edited in place, in the lesson. The side panel only holds settings. No “Edit” step first.',
+    r(24, 28, 272, 112) + ts(40, 56, '1  Choose the right word.') + r(40, 70, 112, 28, '#fff', '#738dc0') + ts(52, 89, 'since|') + r(160, 70, 112, 28) + ts(172, 89, 'for') + t(40, 124, 'TYPE TO CHANGE · ENTER FOR A NEW OPTION', 'fill="#8a857e" font-size="9"')],
+  ['Print version should be similar to the digital version.', 'Paper follows the screen', 'One order, one numbering (CLAUDE.md), the same headings and pictures. Paper only changes what must change: gaps become lines, sound becomes a QR code.',
+    r(24, 24, 128, 120) + r(168, 24, 128, 120, '#fff', '#d6d3cd', 2) + [0, 1].map(i => `<path d="M${40+i*144} 50h70M${40+i*144} 70h90M${40+i*144} 90h60" stroke="#d6d3cd" stroke-width="4"/>`).join('') + `<rect x="40" y="104" width="44" height="14" rx="4" fill="#e9eef6"/><path d="M184 116 h44" stroke="#262420" stroke-width="1.2"/>` + t(40, 140, 'SCREEN', 'font-size="9"') + t(184, 140, 'PAPER', 'font-size="9"')],
+  ['There are still differences between the Classes print editor and the Resource Hub print editor.', 'One print editor', 'The Hub uses the same print editor component as Classes and only hides class-only controls (class colour, learners’ copies). A change to one is a change to both.',
+    r(24, 28, 128, 112) + r(168, 28, 128, 112) + [0, 1].map(i => `<path d="M${36+i*144} 50h80M${36+i*144} 66h100M${36+i*144} 82h60" stroke="#d6d3cd" stroke-width="4"/>`).join('') + t(36, 128, 'CLASSES', 'font-size="9"') + t(180, 128, 'RESOURCE HUB', 'font-size="9"') + `<path d="M154 84 h12" stroke="#529c9b" stroke-width="3"/>`],
+  ['The Resource Hub is still shifted to the right.', 'The Hub is centred', 'The Hub page sits on the same centred grid as every other app (board 16). Its left filter column no longer pushes the content right.',
+    r(40, 24, 240, 120) + `<path d="M160 16 v136" stroke="#c8764a" stroke-dasharray="3 4" stroke-width="1.5"/>` + r(90, 40, 140, 88, '#fff', '#a9a49d', 6) + t(124, 88, 'RESOURCE HUB', 'font-size="9"')]
+];
+document.getElementById('fixes').innerHTML = FIX.map(([q, h, a, pic]) => `<div class="fix"><div class="q">“${q}”</div><div class="pic">${W(pic)}</div><div class="tx"><b>${h}</b>${a}</div></div>`).join('');
+</script>
+</body></html>

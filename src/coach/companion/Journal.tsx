@@ -1,3 +1,4 @@
+import { DestinationPicker } from '../../components/WorkWindows';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { EditorContent, useEditor, type Editor, type JSONContent } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
@@ -205,31 +206,25 @@ const autoTitle = (e: Entry) => {
 };
 
 export function LinkLesson({ uid, onPick, onClose }: { uid: string; onPick: (r: { classId: string; itemId: string; title: string; className: string }) => void; onClose: () => void }) {
-  const { classes } = useTeacherClasses(uid);
-  const [classId, setClassId] = useState('');
-  const [lessons, setLessons] = useState<{ id: string; title: string; at: number }[] | null>(null);
+  const {classes} = useTeacherClasses(uid);
+  const [classId,setClassId] = useState(''), [picked,setPicked] = useState(''), [error,setError] = useState('');
+  type Lesson = {id:string;classId:string;className:string;title:string;at:number};
+  const [lessons,setLessons] = useState<Lesson[] | null>(null);
+  const active = (classes ?? []).filter(item => item.status === 'active');
+  const classKey = active.map(item => item.id).sort().join('|');
   useEffect(() => {
-    setLessons(null);
-    if (!classId) return;
-    let on = true;
-    getDocs(collection(db, 'classes', classId, 'items')).then((s) => on && setLessons(s.docs.map((d) => ({ id: d.id, title: String(d.data().title || 'Untitled lesson'), at: d.data().schedule?.at ?? d.data().createdAt?.toMillis?.() ?? 0 })).sort((a, b) => b.at - a.at)), () => on && setLessons([]));
-    return () => { on = false; };
-  }, [classId]);
-  const active = (classes ?? []).filter((c) => c.status === 'active');
-  return (
-    <div className="scrim" onMouseDown={(ev) => ev.target === ev.currentTarget && onClose()}>
-      <div className="dialog jw-link" role="dialog" aria-label="Link a lesson">
-        <h2>Link a lesson</h2>
-        <label className="field"><span>Class</span>
-          <NSelect value={classId} onChange={(ev) => setClassId(ev.target.value)} aria-label="Class"><option value="">Choose a class</option>{active.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</NSelect>
-        </label>
-        {classId && (lessons === null ? <p className="hint">One moment…</p> : lessons.length ? (
-          <div className="jw-link-list">{lessons.slice(0, 30).map((l) => <button key={l.id} type="button" onClick={() => onPick({ classId, itemId: l.id, title: l.title, className: active.find((c) => c.id === classId)?.name ?? '' })}>{l.title}</button>)}</div>
-        ) : <p className="hint">No lessons in this class yet.</p>)}
-        <span className="pe-actions"><span style={{ flex: 1 }} /><button type="button" className="btn" onClick={onClose}>Cancel</button></span>
-      </div>
-    </div>
-  );
+    if (!classes) return;
+    let on = true;setLessons(null);setError('');
+    void Promise.allSettled(active.map(async item => {const snapshot = await getDocs(collection(db,'classes',item.id,'items'));return snapshot.docs.map(entry => ({id:entry.id,classId:item.id,className:item.name,title:String(entry.data().title || 'Untitled lesson'),at:entry.data().schedule?.at ?? entry.data().createdAt?.toMillis?.() ?? 0}));})).then(results => {if (!on) return;setLessons(results.flatMap(result => result.status === 'fulfilled' ? result.value : []).sort((a,b) => b.at - a.at));if(results.some(result => result.status === 'rejected'))setError('Some classes could not be loaded. Close this window and try again to see all lessons.');});
+    return () => {on = false;};
+  }, [classKey,!!classes]); // eslint-disable-line react-hooks/exhaustive-deps
+  const shown = (lessons ?? []).filter(lesson => !classId || lesson.classId === classId);
+  const selected = lessons?.find(lesson => lesson.classId + '/' + lesson.id === picked);
+  return <div className="scrim" onMouseDown={event => event.target === event.currentTarget && onClose()}><div className="dialog jw-link" role="dialog" aria-modal="true" aria-label="Link a lesson"><h2>Link a lesson</h2><label className="field"><span>Class</span><NSelect value={classId} onChange={event => setClassId(event.target.value)} aria-label="Class"><option value="">All classes</option>{active.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</NSelect></label>
+    <DestinationPicker label="Lessons" items={shown.map(lesson => ({id:lesson.classId + '/' + lesson.id,label:lesson.title,detail:lesson.className + (lesson.at ? ' · ' + new Date(lesson.at).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}) : ''),icon:'lesson'}))} selected={picked} onSelect={setPicked} loading={lessons === null} breadcrumbs="Recent lessons" empty="No lessons in these classes yet."/>
+    {selected && <div className="destination-summary"><strong>{selected.title}</strong><br/>{selected.className}{selected.at ? ' · ' + shortDay(selected.at) : ''}</div>}{error && <p className="error" role="alert">{error}</p>}
+    <span className="pe-actions"><span style={{flex:1}}/><button type="button" className="btn" onClick={onClose}>Cancel</button><button type="button" className="btn primary" disabled={!selected} onClick={() => selected && onPick({classId:selected.classId,itemId:selected.id,title:selected.title,className:selected.className})}>Link lesson</button></span>
+  </div></div>;
 }
 
 // The journal's front page.

@@ -173,7 +173,10 @@
 
 /* Resource Hub uses the shared page gutter and keeps scrolling inside its workspace. */
 :root:has(.rh-app-shell) { overflow:hidden; scrollbar-gutter:auto; }
+/* Same edges as every other page (styles.css .shell: 12px each side). The Hub keeps its scroll area against the
+   window edge, so the right gutter sits inside the content and on the top bar. */
 :root .shell.rh-app-shell {
+  --page-gutter:12px;
   width:100%;
   height:calc(100dvh - var(--proxy-h, 0px) - var(--suite-dock-space, 0px));
   min-height:0;
@@ -188,6 +191,8 @@
   --rh-warm:var(--bg);
 }
 .rh-app-shell .rh-main { flex:1; min-height:0; overflow:hidden; }
+/* The shell has no right padding (the scroll area runs to the window edge), so the bar bleeds only to the left. */
+html:root .shell.rh-app-shell > .topbar.suite-topbar { width:calc(100% + var(--suite-gutter)); margin-inline:calc(-1 * var(--suite-gutter)) 0; }
 .rh-app-shell .rh-page-heading { flex:none; padding:var(--space-5) var(--page-gutter) var(--space-4) 0; }
 .rh-app-shell .rh-tabs { flex:none; padding:0 var(--page-gutter) var(--space-3) 0; background:var(--bg); }
 .rh-app-shell .rh-tabs button { min-height:36px; padding:0 var(--space-4); }
@@ -374,3 +379,15 @@
 .rh-recent-t small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--rh-muted, var(--muted)); font: 500 12px var(--sans); }
 .rh-app-shell .rh-discover-home .rh-activity-grid > .rh-activity-card .rh-activity-copy strong { font-size: 19px; }
 .rh-app-shell .rh-discover-home .rh-activity-grid > .rh-activity-card .rh-activity-summary { font-size: 13px; max-width: none; }
+.rh-picked .rh-section-heading>.sel { min-width:170px; }
+@media(max-width:650px) {
+  .rh-app-shell .rh-discover-hero { padding:0; }
+  .rh-app-shell .rh-activity-main { display:grid; grid-template-columns:64px minmax(0,1fr); gap:12px; min-height:110px; padding:12px; }
+  .rh-app-shell .rh-activity-art { width:64px; height:88px; min-height:0; border-radius:6px; }
+  .rh-app-shell .rh-activity-copy { padding:0; }
+  .rh-app-shell .rh-activity-copy>strong { font-size:18px; }
+  .rh-app-shell .rh-activity-summary { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; font-size:12px; }
+  .rh-app-shell .rh-activity-pages { display:none; }
+  .rh-app-shell .rh-card-footer { padding:7px 12px; }
+  .rh-picked .rh-section-heading { flex-wrap:wrap; gap:10px; }
+}

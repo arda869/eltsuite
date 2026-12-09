@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en-GB"><head><meta charset="utf-8"><title>10 Inline communicative activities</title>
+<link rel="stylesheet" href="../assets/base.css"><link rel="stylesheet" href="../assets/editor.css"><link rel="stylesheet" href="../assets/bars.css"><link rel="stylesheet" href="../assets/comm.css">
+<script src="../assets/icons.js"></script><script src="../assets/editor.js"></script><script src="../assets/bars.js"></script>
+<style>
+.before6 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+.before6 figure { margin: 0; }
+.before6 img { width: 100%; display: block; border-radius: 8px; box-shadow: 0 0 0 1px #e2e0dc; }
+.before6 figcaption { font: 700 12px var(--sans); color: var(--muted); margin-top: 8px; }
+.with-notes { display: grid; grid-template-columns: 880px 1fr; gap: 32px; align-items: start; }
+.col { display: flex; flex-direction: column; gap: 16px; }
+.lab { font: 800 11px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
+.tbl th { text-align: left; font: 800 11px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); padding: 8px 12px; border-bottom: 2px solid var(--hair-strong); }
+.tbl td { padding: 8px 12px; border-bottom: 1px solid var(--hair); vertical-align: top; }
+.tbl td:first-child { font-weight: 700; white-space: nowrap; }
+.teachrow { display: grid; grid-template-columns: 1fr 420px; gap: 32px; align-items: start; }
+.legend { display: flex; gap: 16px; align-items: center; font-size: 13px; color: var(--muted); margin-bottom: 16px; }
+.legend .sw { width: 32px; height: 16px; outline: 2px dashed #2f5aa8; outline-offset: -2px; border-radius: 4px; }
+</style></head><body>
+<div class="board">
+  <div class="board-head"><div>
+    <div class="board-kicker">Board 10 · Communicative activities in a lesson</div>
+    <h1 class="board-title">An activity reads like a card, and opens like a form</h1>
+    <p class="board-lede">Today a Find someone who, a Survey or a set of Cue cards shows its live game while you are editing, with a Start button that does nothing there. Its settings sit above its items, and the keyboard help is louder than the content. Here each activity rests as a short summary of what learners will do. Click it and it opens in the order you work: items, then settings, then preview. Every setting stays.</p>
+  </div><span class="tag-proposed">Proposed design</span></div>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">A · Today</span><h2 class="sec-title">What a teacher sees now</h2><span class="sec-note">Live app, demo class, 1440 × 900</span></div>
+    <div class="before6">
+      <figure><img src="../before/comm-edit-rest.png"><figcaption>Editing, at rest: a Ready bar, Reset and Start, a learner picker</figcaption></figure>
+      <figure><img src="../before/comm-edit-open.png"><figcaption>Editing, clicked: colours centred, settings first</figcaption></figure>
+      <figure><img src="../before/comm-edit-items.png"><figcaption>The items grid, below the settings</figcaption></figure>
+      <figure><img src="../before/comm-edit-survey.png"><figcaption>Survey at rest: the results chart, empty</figcaption></figure>
+      <figure><img src="../before/comm-teach.png"><figcaption>Teaching: Start activity inside a second card</figcaption></figure>
+      <figure><img src="../before/comm-learner.png"><figcaption>Learner view: teacher tools and the learner’s grid together</figcaption></figure>
+    </div>
+    <div class="notes">
+      <div class="note"><h4>Running in the editor</h4><p>At rest, the editor draws the live stage (<code>ca-rest-stage</code>). Ready, Reset and Start look usable but are inert. “View a learner’s grid” is a teaching tool.</p></div>
+      <div class="note"><h4>Wrong order</h4><p>Open, the card starts with Colours, centred, then Play with and Layout. The items, which is where the work is, come last.</p></div>
+      <div class="note"><h4>Uneven parts</h4><p>Preview buttons are 40 px and start 16 px left of the fields. The type label and REMOVE are capitals. The keyboard help has three sizes of key.</p></div>
+      <div class="note"><h4>Learner view mixes roles</h4><p>Players, View, the Ready bar and the teacher view all show before the learner’s own card.</p></div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">B · At rest</span><h2 class="sec-title">A summary, not a game</h2><span class="sec-note">Editing, nothing selected</span></div>
+    <div class="legend"><span class="sw"></span>Dashed blue: a change. Everything else is the live editor, unchanged.</div>
+    <div class="with-notes" style="grid-template-columns:1440px 1fr">
+      <div id="rest"></div>
+    </div>
+    <div class="notes" style="grid-template-columns:repeat(4,1fr)">
+      <div class="note"><h4>1 · Header</h4><p>The activity’s icon and name in sentence case, then chips that say how it is set up: how many items, who plays, the layout. A warm chip says what is left to do.</p></div>
+      <div class="note"><h4>2 · Preview ▾, Edit, •••</h4><p>Preview opens the same window as today, on screen or on paper. Edit opens the card. ••• holds Remove. All 30 px, 8 px apart.</p></div>
+      <div class="note"><h4>3 · What learners will see</h4><p>The items in two columns, in the lesson’s serif, numbered as on paper. After eight, “and 4 more”.</p></div>
+      <div class="note"><h4>4 · Useful language</h4><p>When there is some, it shows at the foot of the card. No Start, Reset or learner picker while you edit: those live in Teaching.</p></div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">C · Editing it</span><h2 class="sec-title">Items first, then settings, then preview</h2><span class="sec-note">Find someone who, clicked</span></div>
+    <div class="with-notes"><div id="edit"></div>
+      <ul class="pinlist">
+        <li><span>1</span><div><b>One header.</b> The grip, the name and its chips stay. Preview on screen and Preview on paper move up into the header, at 30 px, beside Done.</div></li>
+        <li><span>2</span><div><b>Items first.</b> The grid you know, with the same columns (<code>gridColumns</code> in <code>ItemGrid.tsx</code>). Pictures and formatting stays on the right of its heading.</div></li>
+        <li><span>3</span><div><b>Quiet keyboard help.</b> One line, one key size, 12 px grey.</div></li>
+        <li><span>4</span><div><b>Settings in a grid.</b> Labels above fields, three columns, 16 px gaps. Switches line up with the fields. Colours sit in the grid like any other setting, left-aligned.</div></li>
+        <li><span>5</span><div><b>Per-card settings fold.</b> Question form and follow-up for each prompt stay in “More for each card”, as today, closed until you need them.</div></li>
+        <li><span>6</span><div><b>What is left to do.</b> Today’s “One thing to finish” hint, with the reason, at the foot. Done closes the card. Clicking outside still closes it.</div></li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">D · Teaching and learners</span><h2 class="sec-title">Start it in Teaching. Learners see only their card.</h2><span class="sec-note">The same controls as LiveActivity today</span></div>
+    <div class="teachrow">
+      <div class="col"><span class="lab">Teaching · ready</span><div id="teach1"></div><span class="lab" style="margin-top:16px">Teaching · running</span><div id="teach2"></div></div>
+      <div class="col"><span class="lab">Learner · on a phone or laptop</span><div id="learner"></div></div>
+    </div>
+    <div class="notes">
+      <div class="note"><h4>One run bar</h4><p>Status, who is in, then the actions: Start activity (filled), Manage pairs and groups. No second card inside the first.</p></div>
+      <div class="note"><h4>Running</h4><p>Show results and Share screen with class stay out. Start for late learners, Reset all and End all go in •••, so they are not pressed by mistake.</p></div>
+      <div class="note"><h4>Progress you can read</h4><p>A small tile for each learner with how far they are. This uses the state the stage already has.</p></div>
+      <div class="note"><h4>Learner view</h4><p>Only the learner’s card: the instruction, the prompts, big targets for names. Short words. In Learner view the teacher picks the learner from the top bar (board 09).</p></div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">E · Every kind at rest</span><h2 class="sec-title">Fourteen activities, one card</h2><span class="sec-note"><code>ACTIVITY_KINDS</code> in <code>src/communicative/model.ts</code></span></div>
+    <div class="gal" id="gal"></div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">F · Don’t break anything</span><h2 class="sec-title">Where every control went</h2><span class="sec-note">From <code>ActivityEditor.tsx</code> and <code>LiveActivity.tsx</code></span></div>
+    <table class="tbl" id="moved"></table>
+  </section>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const KI = { board: 'act', bingo: 'act', dominoes: 'act', memory: 'act', strips: 'doc', cue: 'doc', survey: 'check', findSomeone: 'people', ranking: 'act', opinion: 'comment', spot: 'eye', taboo: 'comment', speaking: 'timer', guessChart: 'help' };
+const chips = cs => `<span class="sum">${cs.map(c => typeof c === 'string' ? `<span class="chip">${c}</span>` : `<span class="chip ${c.c}">${c.t}</span>`).join('')}</span>`;
+const head = (kind, name, cs, right, grip = true) => `<div class="hd">${grip ? `<span class="grip">${bi('apps')}</span>` : ''}<span class="kind"><span class="ki">${bi(KI[kind])}</span>${name}</span>${chips(cs)}<span class="sp"></span>${right}</div>`;
+const restBtns = `<span class="b sm">${bi('eye')}Preview${CR}</span><span class="b sm">${bi('pen')}Edit</span><span class="b sm ic">${bi('more')}</span>`;
+const items = (list, more) => `<div class="rest">${list.map((t, i) => `<div class="it"><b>${i + 1}</b><span>${t}</span></div>`).join('')}${more ? `<div class="more">and ${more} more</div>` : ''}</div>`;
+const card = (o) => `<div class="ca2 ${o.cls || ''}" style="${o.style || ''}">${head(o.kind, o.name, o.chips, o.right ?? restBtns)}${o.body}${o.foot ? `<div class="ft">${o.foot}</div>` : ''}${o.extra || ''}</div>`;
+const pin = (n, st) => `<span class="pin" style="${st}">${n}</span>`;
+
+// B · at rest, in the live editor
+const FSW = ['went to the cinema', 'cooked something new', 'met an old friend', 'played a sport', 'read a book', 'stayed at home'];
+const restCard = card({ kind: 'findSomeone', name: 'Find someone who', chips: ['6 prompts', 'Whole class', 'List', 'Extra detail'], cls: 'nb2', body: items(FSW),
+  foot: `<span class="lang"><b>Useful language</b>Did you …? · Yes, I did. · No, I didn’t.</span>`,
+  extra: pin(1, 'left:-12px;top:-12px') + pin(2, 'right:-12px;top:-12px') + pin(3, 'left:-12px;top:96px') + pin(4, 'left:-12px;bottom:12px') });
+$('rest').innerHTML = shell({ ctx: 'classes', title: 'Find someone who', instr: 'Walk around the class.', body: `<p style="margin:0 0 12px">Ask your classmates about last weekend.</p>${restCard}<p style="margin:16px 0 0">Then tell the class one surprising answer.</p>`, shot: 'comm-rest' });
+
+// C · editing
+const grid = `<table class="grid"><tr><th></th><th>Prompt</th><th>Question form</th><th>Follow-up</th></tr>${FSW.map((t, i) => `<tr><td>${i + 1}</td><td ${i === 2 ? 'class="cur"' : ''}>${t}</td><td style="color:var(--muted)">${['Did you go to the cinema?', 'Did you cook something new?', '', '', 'Did you read a book?', ''][i]}</td><td style="color:var(--muted)">${['What did you see?', '', '', 'Which sport?', '', ''][i]}</td></tr>`).join('')}<tr class="add"><td>+</td><td>has been to Japan.</td><td>Have you ever been to Japan?</td><td>When did you go?</td></tr></table>`;
+const sel = (l, v, cls = '') => `<label class="f ${cls}">${l}<span class="sel2">${v}${bi('chevd')}</span></label>`;
+const sw = (l, on) => `<span class="sw"><i class="${on ? 'on' : ''}"></i>${l}</span>`;
+const sws = ['#d98f63', '#e07a5f', '#3d7cc9', '#3f8f5f', '#8e5bb0', '#e3a72f', '#5b6b80'];
+const editCard = `<div class="ca2 sel" style="width:880px">
+  ${head('findSomeone', 'Find someone who', ['6 prompts', 'Whole class', 'List'], `<span class="b sm">${bi('screen')}Preview on screen</span><span class="b sm">${bi('paper')}Preview on paper</span><span class="b sm ic">${bi('more')}</span><span class="b sm ink">Done</span>`)}
+  <div class="sect"><div class="sh"><h5>Prompts</h5><span class="n">6 items</span><span class="sp" style="flex:1"></span><span class="b sm">${bi('upload')}Pictures and formatting</span></div>${grid}
+    <div class="keys"><kbd>Tab</kbd> next cell <kbd>Enter</kbd> next row · Paste rows from Excel or Google Sheets · <kbd>Shift</kbd> or drag to select, <kbd>Delete</kbd> clears</div></div>
+  <div class="sect"><div class="sh"><h5>Settings</h5></div><div class="form">
+    ${sel('Play with', 'Whole class')}${sel('Layout', 'List')}<label class="f">Colours<span class="swatches">${sws.map((c, i) => `<span class="${i ? '' : 'on'}" style="background:${i ? c : `linear-gradient(90deg,#fff 50%,${c} 50%)`}"></span>`).join('')}</span></label>
+    <div class="f">${sw('Use each name once', false)}</div><div class="f">${sw('Ask for one extra detail', true)}</div><div></div>
+    <label class="f span3">Useful language (optional)<span class="ta">Did you …?<br>Yes, I did. · No, I didn’t.</span></label>
+  </div></div>
+  <div class="sect" style="padding-top:8px;padding-bottom:8px"><span class="cfold">${bi('chevd')}More for each card <small>Question form and follow-up question, one card at a time</small></span></div>
+  <div class="ft"><span class="chip ok">Ready to start</span><span>Learners need at least 6 prompts. You have 6.</span></div>
+  ${pin(1, 'left:-12px;top:16px')}${pin(2, 'left:-12px;top:76px')}${pin(3, 'left:-12px;top:432px')}${pin(4, 'left:-12px;top:480px')}${pin(5, 'left:-12px;top:782px')}${pin(6, 'left:-12px;bottom:16px')}
+</div>`;
+$('edit').innerHTML = `<div data-shot="comm-edit" style="padding:16px">${editCard}</div>`;
+
+// D · teaching and learner
+const prog = [['Learner A', 4], ['Learner B', 6], ['Learner C', 2], ['Learner D', 0], ['Learner E', 3], ['Learner F', 5]];
+$('teach1').innerHTML = `<div class="ca2" data-shot="comm-teach-ready">${head('findSomeone', 'Find someone who', ['6 prompts', 'Whole class'], '', false)}
+  <div class="run"><span class="st"><i class="ok"></i>Ready</span><span class="meta">6 of 6 learners online · everyone plays together</span><span class="sp" style="flex:1"></span><span class="b">${bi('people')}Manage pairs and groups</span><span class="b pri">Start activity</span></div>${items(FSW)}</div>`;
+$('teach2').innerHTML = `<div class="ca2" data-shot="comm-teach-running">${head('findSomeone', 'Find someone who', ['6 prompts', 'Whole class'], '', false)}
+  <div class="run"><span class="st"><i class="live"></i>Running</span><span class="meta">6 joined · 20 names added</span><span class="sp" style="flex:1"></span><span class="b">${bi('screen')}Share screen with class</span><span class="b">${bi('check')}Show results</span><span class="b ic">${bi('more')}</span></div>
+  <div class="prog">${prog.map(([n, v]) => `<div class="p"><b>${n}</b>${v} of 6<div class="bar"><i style="width:${v / 6 * 100}%"></i></div></div>`).join('')}</div>
+  ${bmenu([{ t: 'Start for late learners', ic: 'plus' }, { t: 'Reset all', ic: 'sync' }, '-', { t: 'End all', ic: 'out' }], 'right:16px;top:116px;width:232px')}<div style="height:48px"></div></div>`;
+$('learner').innerHTML = `<div class="lrn" data-shot="comm-learner"><h3>Find someone who</h3><p>Ask your classmates. Write a name for each yes answer.</p>
+  ${FSW.map((t, i) => `<div class="row"><span><span class="q">${['Did you go to the cinema?', 'Did you cook something new?', '', '', 'Did you read a book?', ''][i] || '&nbsp;'}</span>… ${t}</span><span class="nm ${i < 2 ? 'done' : ''}">${['Sami', 'Lea', '', '', '', ''][i] || 'Add a name'}</span></div>`).join('')}</div>`;
+
+// E · every kind
+const K = [
+  ['findSomeone', 'Find someone who', ['6 prompts', 'Whole class', 'List'], ['went to the cinema', 'cooked something new', 'met an old friend', 'played a sport'], 2],
+  ['survey', 'Survey', ['3 questions', 'Whole class'], ['How did you get to class? <small>Walk · Bus · Car</small>', 'What do you do on Sunday? <small>Sleep · Sport · Family</small>', 'Where do you study? <small>Home · Library · Café</small>'], 0],
+  ['cue', 'Cue cards', ['4 cards', 'Pairs or groups'], ['You are a hotel guest <small>Character or persona</small>', 'You are the receptionist <small>Character or persona</small>', 'Get a room upgrade <small>Secret objective</small>', 'The room is too noisy <small>Problem scenario</small>'], 0],
+  ['board', 'Board game', ['24 squares', 'Snakes and ladders', 'Die'], ['Start', 'Talk about your weekend', 'Name three foods', 'Go back 2'], 20],
+  ['bingo', 'Bingo', ['30 items', '4 × 4', '12 printed cards'], ['airport', 'boarding pass', 'luggage', 'passport'], 26],
+  ['dominoes', 'Dominoes', ['12 pairs', 'As a team'], ['take <small>→ took</small>', 'go <small>→ went</small>', 'see <small>→ saw</small>', 'buy <small>→ bought</small>'], 8],
+  ['memory', 'Pelmanism', ['8 pairs', 'Set order', 'Team scores'], ['tired <small>↔ exhausted</small>', 'big <small>↔ enormous</small>', 'cold <small>↔ freezing</small>', 'good <small>↔ fantastic</small>'], 4],
+  ['strips', 'Strip story', ['8 strips', 'Pairs or groups'], ['It was a cold morning in March.', 'Maria missed the bus.', 'She decided to walk.', 'On the way, she found a wallet.'], 4],
+  ['ranking', 'Ranking', ['9 items', 'Diamond 9'], ['A good salary', 'Friendly colleagues', 'Working from home', 'Long holidays'], 5],
+  ['opinion', 'Opinion line', ['5 statements', 'Pins shown on reveal'], ['Homework should be optional.', 'Phones help us learn.', 'Cities are better than villages.', 'Everyone should learn to cook.'], 1],
+  ['spot', 'Spot the difference', ['6 differences', 'Learner A / B'], ['Picture A <small>a kitchen</small>', 'Picture B <small>the same kitchen</small>'], 0],
+  ['taboo', 'Taboo cards', ['10 cards', '60 seconds', 'Keeps score'], ['umbrella <small>rain · wet · open</small>', 'teacher <small>school · class · learn</small>', 'holiday <small>beach · travel · summer</small>', 'kitchen <small>cook · food · room</small>'], 6],
+  ['speaking', 'Timer', ['Counts down from 2:00', 'Pairs or groups'], ['Talk about your best holiday. Your partner listens and asks one question.'], 0],
+  ['guessChart', 'Guess my answers', ['6 questions', 'Pairs or groups'], ['What’s your favourite food?', 'Where were you born?', 'What did you do last night?', 'What’s your dream job?'], 2],
+];
+$('gal').innerHTML = K.map(([k, n, c, it, more]) => card({ kind: k, name: n, chips: c, body: items(it, more) })).join('');
+
+const rows = [
+  ['Ready / Reset / Start, at rest in Editing', 'Live stage inside the editor', 'Teaching only. Editing shows a summary.'],
+  ['“View a learner’s grid”', 'At rest in Editing', 'Learner view, with “As Learner A ▾” in the top bar (board 09).'],
+  ['Remove', 'Capital text link on the label row', '••• on the card header.'],
+  ['Colours', 'Centred at the top of the settings', 'In the settings grid, the same swatches.'],
+  ['Play with, Layout, every kind’s own settings', 'Above the items', 'Below the items, in a three-column grid. Same options and the same rules.'],
+  ['Use each name once, Ask for one extra detail, and other switches', 'Below the selects', 'In the grid, lined up with the fields.'],
+  ['Useful language (optional)', 'Settings', 'Settings, full width. Shown at the foot of the card at rest.'],
+  ['Preview on screen, Preview on paper', 'Below the settings', 'In the card header while editing; Preview ▾ at rest. The same window.'],
+  ['“One thing to finish” hint', 'Beside the preview buttons', 'Card footer, with the reason and a Ready chip when there is nothing left.'],
+  ['Items grid, Pictures and formatting, keyboard help', 'Last', 'First. The keyboard help is one quiet line.'],
+  ['More for each card (question form, follow-up, card type, options, taboo words…)', 'Below the grid', 'Below the settings, closed until you open it.'],
+  ['Spot the difference: mark the differences', 'Below the grid', 'Unchanged, after More for each card.'],
+  ['Set the turn order, team scores, die net, printed cards', 'Settings', 'Settings, unchanged.'],
+  ['Start activity, Manage pairs and groups', 'Teaching, a second card', 'Teaching, the run bar.'],
+  ['Start for late learners, Reset all, End all', 'Teaching', '••• on the run bar while it runs.'],
+  ['Show results, Share screen with class', 'Teaching', 'The run bar while it runs.'],
+];
+$('moved').innerHTML = `<tr><th>Control</th><th>Where today</th><th>Where it goes</th></tr>` + rows.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('');
+</script>
+</body></html>

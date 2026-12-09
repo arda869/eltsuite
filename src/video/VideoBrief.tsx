@@ -5,7 +5,8 @@ import { useAiActivity } from '../components/AiActivity';
 import { useEffect, useRef, useState } from 'react';
 import { getDoc, doc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
-import { createSpeech } from '../lib/speech';
+import { createSpeech, recordingVoiceOptions } from '../lib/speech';
+import { spokenText } from '../lib/performanceText';
 import { encodeMp3 } from '../lib/audioEncode';
 import { mediaInfo, saveAsset, videoCall } from './library';
 import type { VideoAsset } from './model';
@@ -48,6 +49,8 @@ export function VideoBrief({uid,ownerName,assets,enabled,plannerEnabled,onError,
     try {
       const p=current.current.plan;
       if(p.scenes.some(s=>!s.prompt.trim()||s.script.trim().split(/\s+/).filter(Boolean).length>(s.duration===5?9:20)))throw Error('Keep narration to 9 words for 5 seconds or 20 words for 10 seconds. Edit the script before generating.');
+      const voices=p.scenes.some(s=>!s.audio&&s.script.trim())?await recordingVoiceOptions():null;
+      const narrator=voices?.voices.find(v=>v.id==='marin')??voices?.voices[0];
       for(let i=0;i<p.scenes.length;i++) {
         if(stop.current)break;
         let s=current.current.plan!.scenes[i];
@@ -55,9 +58,10 @@ export function VideoBrief({uid,ownerName,assets,enabled,plannerEnabled,onError,
         s=current.current.plan!.scenes[i];
         if(!s.audio&&s.script.trim()) {
           setBusy(`Scene ${i+1}: recording the approved script…`);
-          const take=await createSpeech({text:s.script,voice:'marin',accent:'British English',direction:'Narrate clearly and naturally for the selected learners. Read only the supplied words.'});
+          if(!voices||!narrator)throw Error('No narration voice is available. Your script is kept.');
+          const take=await createSpeech({text:voices.supportsDirections?s.script:spokenText(s.script),voice:narrator.id,accent:voices.supportsAccent?'British English':'',direction:voices.supportsDirections?'Narrate clearly and naturally for the selected learners. Read only the supplied words.':'',expectedModel:voices.model});
           const blob=await encodeMp3(take.samples,take.rate,'standard'), info=await mediaInfo(blob);
-          const audio=await saveAsset(blob,{owner:uid,ownerName,name:`${s.title} · narration`,kind:'audio',duration:info.duration,description:s.script,voice:'marin',org:'',readers:[]});
+          const audio=await saveAsset(blob,{owner:uid,ownerName,name:`${s.title} · narration`,kind:'audio',duration:info.duration,description:s.script,voice:narrator.id,org:'',readers:[]});
           changeScene(i,{audio});
           if(info.duration>s.duration+.1)throw Error(`Scene ${i+1}'s narration is ${info.duration.toFixed(1)} seconds. Shorten its script or choose 10 seconds, then continue. The recording is kept.`);
         } else if(s.audio && (await asset(s.audio)).duration>s.duration+.1)throw Error(`Scene ${i+1}'s narration is longer than its video. Shorten its script or choose 10 seconds.`);

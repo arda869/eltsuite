@@ -1,0 +1,497 @@
+<!doctype html>
+<html lang="en-GB"><head><meta charset="utf-8"><title>01 SuiteScript</title>
+<link rel="stylesheet" href="../assets/base.css"><link rel="stylesheet" href="../assets/ss.css">
+<script src="../assets/icons.js"></script><script src="../assets/ss.js"></script>
+<style>
+.shot-before { position: relative; }
+.shot-before img { width: 100%; border-radius: 10px; display: block; }
+.pin { position: absolute; display: flex; align-items: center; gap: 8px; font: 700 13px var(--sans); color: #fff; }
+.pin b { width: 26px; height: 26px; border-radius: 50%; background: #c2412d; display: grid; place-items: center; font-size: 13px; box-shadow: 0 0 0 4px rgba(194,65,45,.25); }
+.pin span { background: rgba(20,20,20,.82); padding: 4px 8px; border-radius: 7px; }
+.desk-shot { position: relative; height: 900px; border-radius: 16px; overflow: hidden; background: #f4f3f0; }
+.desk-shot .ghost { position: absolute; inset: 0; padding: 16px; filter: saturate(.7); }
+.ghost-top { height: 48px; display: flex; align-items: center; gap: 12px; padding: 0 12px; border-bottom: 1px solid var(--hair); }
+.ghost-l { display: grid; grid-template-columns: 230px 1fr 270px; gap: 16px; padding-top: 16px; }
+.gbar { height: 12px; border-radius: 6px; background: #e3e0da; margin-bottom: 12px; }
+.ssw.dock { position: absolute; inset: 22px 22px 22px 22px; }
+.scrim { position: absolute; inset: 0; background: rgba(28,26,22,.42); }
+.paperprev { padding: 16px; overflow: hidden; }
+.pp-page { background: #fff; border-radius: 4px; box-shadow: 0 6px 18px -6px rgba(0,0,0,.25); padding: 0 0 16px; font-family: var(--serif); }
+.pp-band { height: 62px; background: #ecebe7; display: grid; grid-template-columns: 1fr 38%; }
+.pp-band .l { padding: 0 0 0 16px; display: flex; flex-direction: column; justify-content: space-between; }
+.pp-band .nb { width: 80%; height: 20px; background: #fff; font: 700 7px var(--sans); letter-spacing: .1em; padding: 4px 8px; color: #555; }
+.pp-band .tt { font: 800 15px var(--sans); color: #262420; padding-bottom: 8px; }
+.pp-band .r { background: linear-gradient(90deg, #ecebe7, #f3d7c4 40%, #e9a983); position: relative; }
+.pp-ex { padding: 16px 16px 0; font-size: 12px; color: #262420; }
+.pp-ex .h { display: flex; gap: 8px; font: 700 12px var(--sans); }
+.pp-ex .h b { color: #d98f63; }
+.fsw { margin: 12px 0 0 16px; border-top: 1px solid #d6d3cd; }
+.fsw div { display: grid; grid-template-columns: 1fr 70px; border-bottom: 1px solid #d6d3cd; padding: 4px 0; font-size: 11.5px; }
+.fsw div span:last-child { border-left: 1px solid #d6d3cd; }
+.fsw .hh { font: 800 8px var(--sans); letter-spacing: .1em; text-transform: uppercase; color: #66615b; }
+.live-flag { display: inline-flex; align-items: center; gap: 8px; font: 700 11px var(--sans); color: var(--ss-muted); }
+/* error window */
+.errwin { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); width: 560px; background: #1f2531; border: 1px solid #3b4558; border-radius: 14px; box-shadow: 0 40px 80px -20px rgba(0,0,0,.8); color: var(--ss-text); overflow: hidden; z-index: 6; }
+.errwin .eh { display: flex; gap: 16px; padding: 24px 24px 8px 24px; align-items: flex-start; }
+.errwin .eh .ic { width: 38px; height: 38px; border-radius: 10px; background: rgba(240,123,123,.14); color: var(--ss-red); display: grid; place-items: center; flex: none; }
+.errwin .eh .ic svg { width: 21px; height: 21px; }
+.errwin h3 { margin: 2px 0 4px; font: 700 17px var(--sans); color: #fff; }
+.errwin p { margin: 0; font-size: 13.5px; color: #aab2c2; }
+.errwin .list { margin: 16px 24px 0 74px; border: 1px solid #333c4e; border-radius: 10px; overflow: hidden; }
+.errwin .it { display: grid; grid-template-columns: 64px 1fr; gap: 12px; padding: 12px 12px; border-bottom: 1px solid #333c4e; font-size: 13px; }
+.errwin .it:last-child { border: 0; }
+.errwin .it .lnk { font: 700 12px var(--mono); color: var(--ss-gold); }
+.errwin .it small { display: block; color: var(--ss-muted); font-size: 12px; margin-top: 2px; }
+.errwin .safe { margin: 16px 24px 0 74px; display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--ss-green); }
+.errwin .safe svg { width: 15px; height: 15px; }
+.errwin .ef { display: flex; gap: 8px; padding: 16px 24px 16px 74px; align-items: center; }
+.sbtn { height: 34px; padding: 0 14px; border-radius: 9px; display: inline-flex; align-items: center; gap: 8px; font: 700 13px var(--sans); color: var(--ss-text); background: #2a3242; border: 1px solid #3a4457; white-space: nowrap; }
+.sbtn svg { width: 16px; height: 16px; }
+.sbtn.ai { background: linear-gradient(135deg, #ffb27a, #e0559a); color: #1a1014; border: 0; }
+.sbtn.ok { background: #3e7a52; border-color: #3e7a52; color: #fff; }
+.sbtn .cr { font-weight: 600; opacity: .75; font-size: 12px; }
+.diffbar { position: absolute; left: 0; right: 0; bottom: 0; background: #1f2531; border-top: 1px solid #3b4558; display: flex; align-items: center; gap: 12px; padding: 12px 16px; z-index: 5; }
+.diffbar .msg { flex: 1; font-size: 13px; color: #c3cad8; }
+.diffbar .msg b { color: #fff; }
+.aihead { display: flex; align-items: center; gap: 8px; padding: 8px 16px; background: linear-gradient(90deg, rgba(255,178,122,.14), rgba(224,85,154,.1)); border-bottom: 1px solid #3b4558; font: 700 12.5px var(--sans); color: #ffd7bd; }
+.aihead svg { width: 16px; height: 16px; }
+/* pop out mini player */
+.desktop { position: relative; height: 760px; border-radius: 16px; overflow: hidden; background: radial-gradient(ellipse at 20% 10%, #8fa3b8, #55657a 60%, #3d4757); }
+.browser { position: absolute; background: #fff; border-radius: 10px; overflow: hidden; box-shadow: 0 30px 60px -20px rgba(0,0,0,.5); }
+.browser .bt { height: 34px; background: #e8e6e2; display: flex; align-items: center; gap: 8px; padding: 0 12px; }
+.browser .bt i { width: 11px; height: 11px; border-radius: 50%; background: #d3cfc9; display: block; }
+.browser .bt .url { margin-left: 16px; flex: 1; height: 22px; border-radius: 6px; background: #fff; font-size: 11px; color: #8a857e; display: flex; align-items: center; padding: 0 10px; }
+.mp { position: absolute; border-radius: 12px; overflow: hidden; box-shadow: 0 30px 60px -15px rgba(0,0,0,.65), 0 0 0 1px rgba(255,255,255,.08); }
+.mp-hover { position: absolute; top: 0; left: 0; right: 0; height: 40px; display: flex; align-items: center; justify-content: flex-end; gap: 4px; padding: 0 8px; background: linear-gradient(180deg, rgba(0,0,0,.55), rgba(0,0,0,0)); z-index: 3; }
+.mp-hover .ssw-ib { background: rgba(30,35,45,.75); color: #fff; backdrop-filter: blur(6px); }
+.mp-hover .lab { margin-right: auto; padding-left: 8px; font: 700 11px var(--sans); color: rgba(255,255,255,.85); display: flex; align-items: center; gap: 8px; }
+.sizes { position: absolute; left: 24px; bottom: 22px; display: flex; gap: 12px; }
+.sizes span { font: 800 11px var(--sans); letter-spacing: .1em; text-transform: uppercase; color: #fff; background: rgba(0,0,0,.35); padding: 8px 12px; border-radius: 6px; }
+.held { position: absolute; inset: 34px 0 0 0; display: grid; place-items: center; background: #f6f4f0; }
+.held .card { text-align: center; }
+.held .card h4 { font: 600 20px var(--serif); margin: 12px 0 4px; }
+.held .card p { margin: 0 0 16px; color: var(--muted); font-size: 14px; }
+/* live mini */
+.lv { background: #fff; color: var(--ink); height: 100%; display: flex; flex-direction: column; font-family: var(--sans); }
+.lv-h { display: flex; align-items: center; gap: 8px; padding: 12px 16px 12px; }
+.lv-h .dot { width: 8px; height: 8px; border-radius: 50%; background: #c2412d; box-shadow: 0 0 0 4px rgba(194,65,45,.15); }
+.lv-h b { font-size: 13px; }
+.lv-h span { font-size: 12px; color: var(--muted); }
+.counts { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; padding: 0 16px 12px; }
+.counts div { border-radius: 10px; padding: 8px 12px; background: var(--surface); }
+.counts b { display: block; font: 600 22px/1 var(--serif); }
+.counts span { font-size: 11.5px; color: var(--muted); font-weight: 700; }
+.counts .g { background: #e7efe8; } .counts .g b { color: var(--right); }
+.counts .a { background: #f8ebe2; } .counts .a b { color: var(--accent-text); }
+.ans { padding: 0 14px; display: flex; flex-direction: column; gap: 8px; overflow: hidden; }
+.ans div { display: grid; grid-template-columns: 26px 1fr auto; gap: 8px; align-items: center; padding: 8px 8px; border-radius: 10px; border: 1px solid var(--hair); font-size: 13px; }
+.ans div em { font-style: normal; font-family: var(--serif); font-size: 13.5px; }
+.ans .chip { height: 22px; font-size: 11px; }
+.hands { display: flex; align-items: center; gap: 8px; margin: 0 16px 12px; padding: 8px 12px; border-radius: 10px; background: #fff6e8; border: 1px solid #f0d9b0; font: 700 12.5px var(--sans); color: #7a5418; }
+.hands svg { width: 16px; height: 16px; }
+.icongrid { display: grid; grid-template-columns: repeat(10, 1fr); gap: 12px; }
+.icongrid div { background: var(--ss-bg); border-radius: 12px; padding: 16px 8px 12px; text-align: center; color: var(--ss-text); }
+.icongrid svg { width: 24px; height: 24px; display: block; margin: 0 auto 8px; }
+.icongrid span { font: 700 11.5px var(--sans); display: block; }
+.icongrid small { font: 600 10.5px var(--mono); color: var(--ss-muted); }
+.kmap { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.kmap td { padding: 8px 12px; border-bottom: 1px solid var(--hair); }
+.kmap td:first-child { width: 46%; }
+.kmap td:last-child { text-align: right; }
+.palette { position: absolute; left: 50%; top: 56px; transform: translateX(-50%); width: 600px; }
+.palette .q { display: flex; align-items: center; gap: 8px; padding: 12px 12px; border-bottom: 1px solid #343d4f; font: 14px var(--mono); }
+.palette .grp { padding: 8px 12px 4px; font: 800 10px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--ss-muted); }
+.palette .r { display: flex; align-items: center; gap: 12px; padding: 8px 12px; font-size: 13.5px; }
+.palette .r.on { background: #2c3a55; }
+.palette .r svg { width: 16px; height: 16px; color: var(--ss-muted); }
+.palette .r .kb { margin-left: auto; display: flex; gap: 4px; }
+.palette .r .kb span { font: 600 11px var(--mono); padding: 1px 8px; border-radius: 4px; background: #12161e; border: 1px solid #343d4f; color: #b9c0ce; }
+</style></head><body>
+<div class="board">
+  <div class="board-head"><div>
+    <div class="board-kicker">Board 01 · SuiteScript</div>
+    <h1 class="board-title">SuiteScript: one calm code window that saves as you go</h1>
+    <p class="board-lede">The window is SuiteScript from edge to edge. No ELT Suite header, no Cancel or Apply. Two controls sit top right: pop out and close. Every change that reads correctly is saved at once. When something can’t be read, an error window explains it and offers Fix with AI. Pop out works like a music mini player: a small window that stays on top and changes its layout with its size.</p>
+  </div><span class="tag-proposed">Proposed design</span></div>
+
+  <!-- A. Before -->
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">A · Today</span><h2 class="sec-title">What bothers teachers now</h2><span class="sec-note">Real capture from the current build (test data)</span></div>
+    <div class="grid2" style="grid-template-columns: 1.35fr 1fr; align-items: center">
+      <div class="shot-before"><img src="../before/suitescript-window.png" alt="">
+        <div class="pin" style="left:10px;top:40px"><b>1</b><span>ELT Suite header inside a code window</span></div>
+        <div class="pin" style="right:16px;top:132px"><b>2</b><span>Toolbar words, mixed glyphs</span></div>
+        <div class="pin" style="right:250px;bottom:40px"><b>3</b><span>Cancel / Apply footer: changes aren’t final</span></div>
+        <div class="pin" style="left:20px;bottom:90px"><b>4</b><span>No outline, preview or problems list</span></div>
+      </div>
+      <div class="notes n3" style="grid-template-columns:1fr">
+        <div class="note"><h4>1 · Two styles in one window</h4><p>A white ELT Suite title block and a white footer frame a dark editor. The top and bottom don’t match SuiteScript, which is what you flagged.</p></div>
+        <div class="note"><h4>2 · Toolbar isn’t a code editor’s</h4><p>Undo, Paste, Copy all and Format are words in a row. No command palette, no find and replace in place, no minimap or fold controls you can see.</p></div>
+        <div class="note"><h4>3 · Apply step makes it intrusive</h4><p>Nothing happens until Apply. Teachers lose work if they close it. A version step (“Which learner version…”) comes before the script.</p></div>
+        <div class="note"><h4>4 · Working blind</h4><p>There is no outline of tasks, no live preview and no list of problems. The scroll problem (“Can’t scroll”) also came from this window.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- B. The window -->
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">B · Window</span><h2 class="sec-title">Edit lesson as SuiteScript, docked over the lesson editor</h2><span class="sec-note">1440 × 900</span></div>
+    <div class="desk-shot" data-shot="ss-window">
+      <div class="ghost"><div class="ghost-top"><span data-eltmark="26"></span><div class="gbar" style="width:200px;margin:0"></div></div>
+        <div class="ghost-l"><div><div class="gbar"></div><div class="gbar" style="width:70%"></div><div class="gbar" style="width:80%"></div></div><div style="background:#fff;border-radius:16px;height:700px"></div><div><div class="gbar"></div><div class="gbar" style="width:60%"></div></div></div></div>
+      <div class="scrim"></div>
+      <div class="ssw dock">
+        <div class="ssw-top">
+          <span data-ssmark="22"></span>
+          <div class="crumbs"><span>Talk about last weekend</span><i data-i="chevr"></i><b>Whole lesson</b></div>
+          <div class="ssw-tabs">
+            <div class="ssw-tab on">lesson.suite <span class="ver">A</span></div>
+            <div class="ssw-tab">Learner B <span class="ver" style="background:#3a2d4a;color:#d9c8f5">B</span></div>
+            <div class="ssw-tab">Answer key <i data-i="lock" data-s="13"></i></div>
+            <div class="ssw-tab" style="color:var(--ss-faint)"><i data-i="plus" data-s="15"></i></div>
+          </div>
+          <div class="ssw-sp"></div>
+          <div class="ssw-saved"><span class="ok"></span>Saved to the lesson · just now</div>
+          <div class="ssw-ib" title="Undo (Ctrl Z)"><i data-i="undo"></i></div>
+          <div class="ssw-ib" title="Redo"><i data-i="redo"></i></div>
+          <div class="ssw-ib" title="Command palette (Ctrl Shift P)"><i data-i="palette"></i></div>
+          <div class="ssw-ib" title="Preview (Ctrl K V)"><i data-i="split"></i></div>
+          <span class="ssw-sep"></span>
+          <div class="ssw-ib hot" title="Pop out"><i data-i="popout"></i></div>
+          <div class="ssw-ib close" title="Close (Esc)"><i data-i="close"></i></div>
+        </div>
+        <div class="ssw-body" style="grid-template-columns:46px 250px 1fr 400px">
+          <div class="ssw-act"><div class="a on"><i data-i="outline"></i></div><div class="a"><i data-i="search"></i></div><div class="a"><i data-i="problems"></i></div><div class="a"><i data-i="snippets"></i></div><div class="a"><i data-i="assets"></i></div><div class="a" style="margin-top:auto"><i data-i="history"></i></div><div class="a"><i data-i="gear"></i></div></div>
+          <div class="ssw-side">
+            <h5>Outline <span>4 tasks</span></h5>
+            <div class="tree">
+              <div><i data-i="chevd"></i><span class="k">@task</span> Warm up</div>
+              <div class="on"><i data-i="chevd"></i><span class="k">@task</span> Find someone who <span class="ab">A·B</span></div>
+              <div style="padding-left:32px"><span class="k">@question</span> prompts · 4</div>
+              <div style="padding-left:32px"><span class="k">@image</span> doc:k29fq</div>
+              <div style="padding-left:32px"><span class="k">@answers</span> <i data-i="lock"></i></div>
+              <div><i data-i="chevr"></i><span class="k">@task</span> Past simple</div>
+              <div><i data-i="chevr"></i><span class="k">@task</span> Report back <span class="tw">1</span></div>
+            </div>
+            <h5 style="margin-top:16px">Learner versions</h5>
+            <div class="tree"><div><span class="ver" style="font:800 10px var(--sans);padding:2px 8px;border-radius:5px;background:#2b3346;color:#c9d2e6">A</span> Learner A · editing</div><div><span style="font:800 10px var(--sans);padding:2px 8px;border-radius:5px;background:#3a2d4a;color:#d9c8f5">B</span> Learner B</div><div style="color:var(--ss-muted)"><i data-i="lock"></i> Notes and key: teachers only</div></div>
+          </div>
+          <div class="ssw-ed">
+            <div class="ssw-bc"><span>lesson.suite</span><i data-i="chevr"></i><span class="k">@task</span> Find someone who <i data-i="chevr"></i><span class="k">@question</span> prompts</div>
+            <div style="position:relative">
+<script type="text/ss" data-o='{"cur":9,"fold":[2,6,16],"start":1,"marks":{"9":"#f0c674"}}'>
+SuiteScript v1
+@task(title: "Find someone who", kind: "task", version: "A")
+@instructions()
+Walk around the class. Ask questions and find someone who…
+@content()
+@question(type: "findSomeone", data: {
+  "prompts": [
+    "went to the cinema",
+    "cooked something new⟦CARET⟧",
+    "met an old friend",
+    "stayed at home all weekend"
+  ],
+  "followUp": "When? Who with? Did you enjoy it?",
+  "names": true
+})
+@image(src: "doc:k29fq", fit: "contain", for: "both")
+@answers(teacherOnly: true) {
+  "model": "Did you go to the cinema last weekend?"
+}
+@endtask()
+</script>
+              <div class="pop ac" style="left:290px;top:212px;width:430px">
+                <div class="on"><span class="ic" style="background:#3b2f22;color:var(--ss-orange)">@</span><span>@bold("…")</span><span class="ty">format</span></div>
+                <div><span class="ic" style="background:#3b2f22;color:var(--ss-orange)">@</span><span>@gap("answer")</span><span class="ty">question</span></div>
+                <div><span class="ic" style="background:#203236;color:var(--ss-cyan)">k</span><span>followUp</span><span class="ty">field</span></div>
+                <div class="doc"><b>@bold("text")</b> · Shows the words in bold for learners. Works in instructions, prompts and cards.<br><span style="color:var(--ss-muted)">Tab to insert · ↑↓ to choose · Esc to close</span></div>
+              </div>
+              <div class="ss-mini" style="top:0"><span class="vp"></span><i style="width:60%"></i><i style="width:90%;background:#5b4a3a"></i><i style="width:40%"></i><i style="width:80%"></i><i style="width:85%;background:#5b4a3a"></i><i style="width:50%"></i><i style="width:70%"></i><i style="width:65%"></i><i style="width:75%"></i><i style="width:30%"></i><i style="width:88%;background:#5b4a3a"></i><i style="width:55%"></i><i style="width:60%"></i><i style="width:90%;background:#5b4a3a"></i><i style="width:45%"></i></div>
+            </div>
+          </div>
+          <div class="ssw-pane">
+            <div class="ssw-pane-h"><span class="label" style="color:var(--ss-muted)">Preview</span><div class="seg"><span class="on">Screen</span><span>Paper</span></div><div class="seg"><span class="on">A</span><span>B</span><span><i data-i="lock" data-s="11"></i> Key</span></div></div>
+            <div class="paperprev">
+              <div style="background:#fff;border-radius:14px;padding:16px;box-shadow:0 1px 0 rgba(0,0,0,.05)">
+                <div class="label" style="color:var(--accent-text)">Task 2 · Find someone who</div>
+                <div class="serif" style="font-size:19px;margin:8px 0 4px;line-height:1.3">Walk around the class. Ask questions and find someone who…</div>
+                <div style="display:flex;flex-direction:column;gap:8px;margin-top:16px">
+                  <div class="field" style="justify-content:space-between"><span class="serif">went to the cinema</span><span class="chip">Add a name</span></div>
+                  <div class="field" style="justify-content:space-between;border-color:#f0c674;box-shadow:0 0 0 3px rgba(240,198,116,.3)"><span class="serif">cooked something new</span><span class="chip">Add a name</span></div>
+                  <div class="field" style="justify-content:space-between"><span class="serif">met an old friend</span><span class="chip">Add a name</span></div>
+                  <div class="field" style="justify-content:space-between"><span class="serif">stayed at home all weekend</span><span class="chip">Add a name</span></div>
+                </div>
+                <p style="font-size:13px;color:var(--muted);margin:12px 0 0">When? Who with? Did you enjoy it?</p>
+              </div>
+              <p style="font-size:12px;color:var(--muted);margin:12px 4px">The line you are editing is outlined in the preview. Click a part of the preview to jump to its line.</p>
+            </div>
+          </div>
+        </div>
+        <div class="ssw-status"><span class="s okc"><i data-i="checkc"></i>No problems</span><span class="s"><i data-i="users"></i>Learner A</span><span class="s"><i data-i="eye"></i>Learners see Task 2</span><span class="r"><span>Ln 9, Col 31</span><span>Spaces: 2</span><span>SuiteScript v1</span><span class="s okc"><i data-i="check"></i>Saved</span></span></div>
+      </div>
+    </div>
+    <div class="notes">
+      <div class="note"><h4>Top right only</h4><p>Pop out and close, in SuiteScript style, 32 px squares. Close turns red on hover. Undo, redo, palette and preview sit to their left as quiet icons with tooltips and shortcuts.</p></div>
+      <div class="note"><h4>Saved as you type</h4><p>Each change that reads correctly is applied to the lesson within 600 ms. The top bar says “Saved to the lesson · just now”. There is no Cancel, Apply or “discard changes” dialog.</p></div>
+      <div class="note"><h4>Versions are tabs</h4><p>Learner A, Learner B and Answer key are tabs, like files. The old “Which learner version?” step goes. Notes and keys carry a lock and never reach learners.</p></div>
+      <div class="note"><h4>Docked, not modal</h4><p>22 px from the window edge over a dimmed lesson editor. Esc closes. Narrower than 1100 px: the outline folds into the activity bar; under 820 px the preview becomes a tab.</p></div>
+    </div>
+  </section>
+
+  <!-- C. Editor parity -->
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">C · Editor</span><h2 class="sec-title">On a par with mainstream code editors</h2><span class="sec-note">Find and replace in place · command palette · problems</span></div>
+    <div class="grid2">
+      <div class="ssw" style="height:420px;grid-template-rows:44px 1fr 26px" data-shot="ss-find">
+        <div class="ssw-top"><span data-ssmark="22"></span><div class="ssw-tabs" style="margin-left:4px"><div class="ssw-tab on">lesson.suite <span class="ver">A</span></div></div><div class="ssw-sp"></div><div class="ssw-ib"><i data-i="popout"></i></div><div class="ssw-ib close"><i data-i="close"></i></div></div>
+        <div class="ssw-ed" style="grid-template-rows:0 1fr">
+          <div></div>
+          <div style="position:relative">
+<script type="text/ss" data-o='{"start":7,"cur":9}'>
+  "prompts": [
+    "went to the ⟦F⟧cinema⟦/F⟧",
+    "cooked something new",
+    "met an old friend",
+    "went to the ⟦F⟧cinema⟦/F⟧ with family",
+    "stayed at home all weekend"
+  ],
+  "followUp": "When? Who with?",
+</script>
+            <div class="pop" style="right:14px;top:6px;width:380px"><div class="findw"><i data-i="chevr" data-s="14"></i><div class="in">cinema<span style="margin-left:auto" class="opt on">Aa</span><span class="opt">ab</span><span class="opt">.*</span></div><span style="font-size:11.5px;color:var(--ss-muted)">1 of 2</span></div><div class="findw" style="padding-top:0"><span></span><div class="in" style="border-color:#343d4f">theatre</div><span style="display:flex;gap:2px"><span class="ssw-ib" style="width:26px;height:26px"><i data-i="replace" data-s="15"></i></span></span></div></div>
+          </div>
+        </div>
+        <div class="ssw-status"><span class="s okc"><i data-i="checkc"></i>No problems</span><span class="r"><span>2 matches</span><span>Ln 9, Col 18</span></span></div>
+      </div>
+      <div class="ssw" style="height:420px;position:relative" data-shot="ss-palette">
+        <div class="ssw-top"><span data-ssmark="22"></span><div class="ssw-tabs" style="margin-left:4px"><div class="ssw-tab on">lesson.suite <span class="ver">A</span></div></div><div class="ssw-sp"></div><div class="ssw-ib"><i data-i="popout"></i></div><div class="ssw-ib close"><i data-i="close"></i></div></div>
+        <div style="background:var(--ss-bg);opacity:.35">
+<script type="text/ss" data-o='{"start":1}'>
+SuiteScript v1
+@task(title: "Find someone who", kind: "task")
+@instructions()
+Walk around the class.
+@content()
+@question(type: "findSomeone", data: {
+</script>
+        </div>
+        <div class="ssw-status"><span class="s okc"><i data-i="checkc"></i>No problems</span></div>
+        <div class="pop palette" style="top:58px;width:92%">
+          <div class="q"><span style="color:var(--ss-orange)">&gt;</span> pre<span class="caret"></span></div>
+          <div class="grp">Commands</div>
+          <div class="r on"><i data-i="split"></i>Preview: show paper version<span class="kb"><span>Ctrl</span><span>K</span><span>V</span></span></div>
+          <div class="r"><i data-i="users"></i>Preview: switch to Learner B<span class="kb"><span>Alt</span><span>B</span></span></div>
+          <div class="r"><i data-i="paper"></i>Check how it fits on A4<span class="kb"><span>Ctrl</span><span>Alt</span><span>P</span></span></div>
+          <div class="grp">Insert</div>
+          <div class="r"><i data-i="snippets"></i>@question · Prepositions gap fill</div>
+          <div class="r"><i data-i="image"></i>@make image · picture to make with AI</div>
+        </div>
+      </div>
+    </div>
+    <div class="notes n5">
+      <div class="note"><h4>Find and replace</h4><p>Ctrl F opens a small widget inside the editor, top right, like VS Code: match case, whole word, pattern, count, replace one or all. No separate dialog.</p></div>
+      <div class="note"><h4>Command palette</h4><p>Ctrl Shift P. “&gt;” runs commands, “@” inserts a block, “#” jumps to a task, “:” goes to a line. Recent first, shortcut shown on the right.</p></div>
+      <div class="note"><h4>Typing help</h4><p>Completion for @commands, keys and values with a short description; bracket and quote pairing; matching bracket highlight; hover help on any @command.</p></div>
+      <div class="note"><h4>Structure</h4><p>Fold arrows on every @task and block, sticky breadcrumbs, indent guides, minimap with problems and the current line marked, Alt click for more cursors.</p></div>
+      <div class="note"><h4>Problems</h4><p>Wavy underline, a dot in the gutter, the count in the status bar and the Problems panel. F8 moves to the next one. Problems never block saving of the parts that read.</p></div>
+    </div>
+  </section>
+
+  <!-- D. Error -->
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">D · Errors</span><h2 class="sec-title">When something can’t be read: an error window, then Fix with AI</h2><span class="sec-note">Changes are final, so errors need their own moment</span></div>
+    <div class="grid2">
+      <div class="ssw" style="height:560px;position:relative" data-shot="ss-error">
+        <div class="ssw-top"><span data-ssmark="22"></span><div class="ssw-tabs" style="margin-left:4px"><div class="ssw-tab on">lesson.suite <span class="ver">A</span></div></div><div class="ssw-sp"></div><div class="ssw-saved"><span class="ok" style="background:var(--ss-gold);box-shadow:0 0 0 3px rgba(240,198,116,.18)"></span>Last working version saved 2 min ago</div><div class="ssw-ib"><i data-i="popout"></i></div><div class="ssw-ib close"><i data-i="close"></i></div></div>
+        <div style="background:var(--ss-bg);opacity:.5">
+<script type="text/ss" data-o='{"start":6,"err":[9,13],"marks":{"9":"#f07b7b","13":"#f07b7b"}}'>
+@question(type: "findSomeone", data: {
+  "prompts": [
+    "went to the cinema",
+    "cooked something new"
+    "met an old friend",
+    "stayed at home all weekend"
+  ],
+  "followUp": "When? Who with?",
+  "names": yes
+})
+</script>
+        </div>
+        <div class="ssw-status"><span class="s bad"><i data-i="err"></i>2 problems</span><span class="r"><span>Ln 9</span></span></div>
+        <div class="errwin">
+          <div class="eh"><span class="ic"><i data-i="err"></i></span><div><h3>We couldn’t read 2 lines</h3><p>Everything else is saved to the lesson. Learners still see the last working version of this task.</p></div></div>
+          <div class="list">
+            <div class="it"><span class="lnk">Line 9</span><span>A comma is missing after “cooked something new”.<small>Each prompt in the list needs a comma after it, except the last one.</small></span></div>
+            <div class="it"><span class="lnk">Line 13</span><span>“yes” isn’t a value SuiteScript knows.<small>Use true or false.</small></span></div>
+          </div>
+          <div class="safe"><i data-i="checkc"></i>Your text is still here. Nothing has been deleted.</div>
+          <div class="ef"><span class="sbtn ai"><i data-i="ai"></i>Fix with AI <span class="cr">· 1 credit</span></span><span class="sbtn">Go to line 9</span><span style="flex:1"></span><span class="sbtn" style="background:transparent">Keep editing</span></div>
+        </div>
+      </div>
+      <div class="ssw" style="height:560px;position:relative" data-shot="ss-fix">
+        <div class="ssw-top"><span data-ssmark="22"></span><div class="ssw-tabs" style="margin-left:4px"><div class="ssw-tab on">lesson.suite <span class="ver">A</span></div></div><div class="ssw-sp"></div><div class="ssw-ib"><i data-i="popout"></i></div><div class="ssw-ib close"><i data-i="close"></i></div></div>
+        <div style="background:var(--ss-bg);position:relative">
+          <div class="aihead"><i data-i="ai"></i>Suggested fix · only the 2 lines with problems change</div>
+<script type="text/ss" data-o='{"start":6,"del":[9,15],"add":[10,16]}'>
+@question(type: "findSomeone", data: {
+  "prompts": [
+    "went to the cinema",
+    "cooked something new"
+    "cooked something new",
+    "met an old friend",
+    "stayed at home all weekend"
+  ],
+  "followUp": "When? Who with?",
+  "names": yes
+  "names": true
+})
+</script>
+        </div>
+        <div class="ssw-status"><span class="s"><i data-i="ai"></i>Reviewing a fix</span></div>
+        <div class="diffbar" style="bottom:26px"><span class="msg"><b>2 changes.</b> Your words stay the same. Uses 1 credit.</span><span class="sbtn">Try again</span><span class="sbtn" style="background:transparent">Dismiss</span><span class="sbtn ok"><i data-i="check"></i>Use the fix</span></div>
+      </div>
+    </div>
+    <div class="notes">
+      <div class="note"><h4>When it appears</h4><p>When the teacher stops typing for 2 s with a problem still there, the line is underlined and the status bar turns red. The window itself opens only on close, on pop in, or when a problem has been there for 20 s. It never jumps in mid-word.</p></div>
+      <div class="note"><h4>What it says</h4><p>What happened, where, and how to fix it, in plain words. It reassures: the rest is saved and learners still see the last working version.</p></div>
+      <div class="note"><h4>Fix with AI</h4><p>Sends only the broken lines and the messages. The answer comes back as a diff: removed lines in red, added in green. Nothing changes until “Use the fix”. Try again asks for another; Dismiss leaves the text as it was.</p></div>
+      <div class="note"><h4>Closing with problems</h4><p>Close still closes. The task keeps its last working version and the editor keeps the broken text as a draft, so the teacher can come back to it. No “discard?” question.</p></div>
+    </div>
+  </section>
+
+  <!-- E. Pop out -->
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">E · Pop out</span><h2 class="sec-title">Pop out like a music mini player: small, on top, its layout follows its size</h2><span class="sec-note">Document Picture-in-Picture</span></div>
+    <div class="desktop" data-shot="ss-popout">
+      <div class="browser" style="left:28px;top:28px;width:820px;height:600px"><div class="bt"><i></i><i></i><i></i><span class="url">eltsuite.com/class/b1-evening/lesson/weekend</span></div>
+        <div class="held"><div class="card"><span data-ssmark="44"></span><h4>Editing in a pop-out window</h4><p>Every change is saved to the lesson as you type.</p><span class="btn"><i data-i="popin"></i>Bring it back</span></div></div></div>
+      <!-- compact -->
+      <div class="mp" style="left:880px;top:40px;width:330px;height:92px">
+        <div class="ssw" style="height:100%;grid-template-rows:1fr;border-radius:0;box-shadow:none">
+          <div style="display:flex;align-items:center;gap:12px;padding:0 14px"><span data-ssmark="40"></span><div style="flex:1;min-width:0"><div style="font:700 13.5px var(--sans);color:#fff">Find someone who</div><div style="font-size:12px;color:var(--ss-muted);display:flex;gap:12px"><span style="color:var(--ss-green)">● Saved</span><span>Ln 9 · Learner A</span></div></div><div class="ssw-ib"><i data-i="resize"></i></div></div>
+        </div>
+      </div>
+      <!-- standard with hover -->
+      <div class="mp" style="left:880px;top:160px;width:430px;height:560px">
+        <div class="ssw" style="height:100%;grid-template-rows:1fr 26px;border-radius:0;box-shadow:none">
+          <div style="position:relative;padding-top:48px">
+<script type="text/ss" data-o='{"start":6,"cur":9}'>
+@question(type: "findSomeone", data: {
+  "prompts": [
+    "went to the cinema",
+    "cooked something new⟦CARET⟧",
+    "met an old friend",
+    "stayed at home all weekend"
+  ],
+  "followUp": "When? Who with?",
+  "names": true
+})
+@image(src: "doc:k29fq", for: "both")
+@answers(teacherOnly: true) {
+  "model": "Did you go…?"
+}
+@endtask()
+</script>
+          </div>
+          <div class="ssw-status"><span class="s okc"><i data-i="checkc"></i>Saved</span><span class="r"><span>Ln 9</span><span>A</span></span></div>
+        </div>
+        <div class="mp-hover"><span class="lab"><span data-ssmark="16"></span>Find someone who</span><div class="ssw-ib"><i data-i="split"></i></div><div class="ssw-ib"><i data-i="popin"></i></div><div class="ssw-ib close"><i data-i="close"></i></div></div>
+      </div>
+      <!-- wide -->
+      <div class="sizes"><span>Tab keeps a “Bring it back” card</span><span>Compact · 330 × 92</span><span>Standard · 430 × 560 · controls on hover</span></div>
+    </div>
+    <div class="grid2" style="margin-top:32px;grid-template-columns:1fr 1fr">
+      <div class="desktop" style="height:470px" data-shot="ss-popout-wide">
+        <div class="mp" style="left:28px;top:28px;width:760px;height:410px">
+          <div class="ssw" style="height:100%;border-radius:0;box-shadow:none;grid-template-rows:1fr 26px">
+            <div style="display:grid;grid-template-columns:1fr 300px;padding-top:0">
+              <div style="padding-top:12px">
+<script type="text/ss" data-o='{"start":7,"cur":9}'>
+  "prompts": [
+    "went to the cinema",
+    "cooked something new⟦CARET⟧",
+    "met an old friend",
+    "stayed at home all weekend"
+  ],
+  "followUp": "When? Who with?",
+</script>
+              </div>
+              <div style="background:#f6f4f0;padding:16px;color:var(--ink)"><div class="label" style="color:var(--accent-text)">Preview · Learner A</div><div class="serif" style="font-size:16px;margin:8px 0 12px">Walk around the class. Ask questions and find someone who…</div><div class="field" style="height:30px;font-size:13px;margin-bottom:8px">went to the cinema</div><div class="field" style="height:30px;font-size:13px;margin-bottom:8px;border-color:#f0c674">cooked something new</div><div class="field" style="height:30px;font-size:13px">met an old friend</div></div>
+            </div>
+            <div class="ssw-status"><span class="s okc"><i data-i="checkc"></i>Saved</span></div>
+          </div>
+        </div>
+        <div class="sizes"><span>Wide · from 640 px: code and preview side by side</span></div>
+      </div>
+      <div class="notes" style="grid-template-columns:1fr 1fr;margin-top:0">
+        <div class="note"><h4>Why a mini player</h4><p>Like Spotify’s mini player, the pop-out is a small window that stays on top of other apps. It has no frame of its own. Its controls fade in only when the pointer is over it.</p></div>
+        <div class="note"><h4>Three sizes, one window</h4><p>Compact (under 140 px high): name, saved state, line and version. Standard: the editor alone. Wide (from 640 px): editor and preview. The teacher drags the corner; layout changes at those breakpoints.</p></div>
+        <div class="note"><h4>The tab it left</h4><p>Shows a calm card: “Editing in a pop-out window” and Bring it back. Closing the pop-out brings the editor back. Every change is already saved.</p></div>
+        <div class="note"><h4>Build</h4><p>Document Picture-in-Picture (Chrome, Edge). Where it isn’t available, Pop out opens a small browser window with the same layout. Keyboard shortcuts work in both.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- F. Live teaching pane -->
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">F · Teach live</span><h2 class="sec-title">The live teaching right-hand pane, popped out the same way, in the ELT Suite theme</h2></div>
+    <div class="desktop" style="height:640px;background:radial-gradient(ellipse at 70% 20%,#c9b9a6,#8c7b69 60%,#6b5c4d)" data-shot="live-popout">
+      <div class="browser" style="left:28px;top:28px;width:860px;height:580px"><div class="bt"><i></i><i></i><i></i><span class="url">Shared screen · learners see this</span></div>
+        <div style="padding:32px 32px;background:#f6f4f0;height:100%"><div class="label" style="color:var(--accent-text)">Task 2 · Find someone who</div><div class="serif" style="font-size:30px;line-height:1.2;margin:8px 0 16px;max-width:640px">Walk around the class. Ask questions and find someone who…</div><div style="display:grid;gap:12px;max-width:560px"><div class="field serif" style="height:48px;font-size:18px">went to the cinema</div><div class="field serif" style="height:48px;font-size:18px">cooked something new</div><div class="field serif" style="height:48px;font-size:18px">met an old friend</div></div></div></div>
+      <div class="mp" style="left:916px;top:28px;width:300px;height:86px"><div class="lv" style="flex-direction:row;align-items:center;gap:12px;padding:0 14px"><span class="lv-h" style="padding:0"><span class="dot"></span></span><div style="flex:1"><b style="font-size:13px">9 of 12 handed in</b><div style="font-size:12px;color:var(--muted)">Sam has a hand up</div></div><span class="chip acc"><i data-i="hand" data-s="13"></i>1</span></div></div>
+      <div class="mp" style="left:916px;top:138px;width:360px;height:470px"><div class="lv">
+        <div class="lv-h" style="padding-right:96px"><span class="dot"></span><b>Task 2 of 4</b><span>· Find someone who</span></div>
+        <div class="hands"><i data-i="hand"></i>Sam has a hand up · Lower all</div>
+        <div class="counts"><div class="g"><b>9</b><span>Handed in</span></div><div class="a"><b>2</b><span>Working</span></div><div><b>1</b><span>Not started</span></div></div>
+        <div class="label" style="padding:0 16px 8px">Answers as they come</div>
+        <div class="ans">
+          <div><span class="avatar" style="background:#7a9e86">MI</span><em>went to the cinema · Leo</em><span class="chip ok">Name added</span></div>
+          <div><span class="avatar" style="background:#8d7ab0">LE</span><em>cooked something new · Aiko</em><span class="chip ok">Name added</span></div>
+          <div><span class="avatar" style="background:#c48b6a">SA</span><em>met an old friend · …</em><span class="chip">Writing</span></div>
+          <div><span class="avatar" style="background:#6a8fb5">KE</span><em>stayed at home · Yuki</em><span class="chip ok">Name added</span></div>
+        </div>
+      </div>
+      <div class="mp-hover" style="background:linear-gradient(180deg,rgba(255,255,255,.95),rgba(255,255,255,0))"><span class="lab"></span><div class="ssw-ib" style="background:#fff;color:var(--ink);box-shadow:0 0 0 1px var(--hair)"><i data-i="popin"></i></div><div class="ssw-ib" style="background:#fff;color:var(--ink);box-shadow:0 0 0 1px var(--hair)"><i data-i="close"></i></div></div></div>
+      <div class="sizes"><span>Compact · counts and hands</span><span>Standard · live answers</span></div>
+    </div>
+    <div class="notes">
+      <div class="note"><h4>Same behaviour, own theme</h4><p>White paper, Karla labels, Fraunces answers, the class accent. No ELT Suite window header. Bring back and close appear on hover, top right.</p></div>
+      <div class="note"><h4>Sizes</h4><p>Compact: “9 of 12 handed in” and raised hands. Standard: counts, then answers as they come. Wide (from 640 px): the full learner × question grid from the docked pane.</p></div>
+      <div class="note"><h4>Private by design</h4><p>The pop-out is the teacher’s own window. It is never part of the shared screen or the screen share, so learners don’t see names or answers.</p></div>
+      <div class="note"><h4>Content parity</h4><p>The same component as the docked right pane (<code>LivePanel</code>). Only its container and the size breakpoints are new.</p></div>
+    </div>
+  </section>
+
+  <!-- G. Icons and keys -->
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">G · Icons and keys</span><h2 class="sec-title">One icon family and a full keyboard map</h2><span class="sec-note">24 px grid · 1.75 stroke · <code>assets/icons.js</code></span></div>
+    <div class="icongrid" data-shot="ss-icons">
+      <div><i data-i="outline"></i><span>Outline</span><small>Ctrl Shift O</small></div>
+      <div><i data-i="search"></i><span>Find</span><small>Ctrl F</small></div>
+      <div><i data-i="replace"></i><span>Replace</span><small>Ctrl H</small></div>
+      <div><i data-i="problems"></i><span>Problems</span><small>Ctrl Shift M</small></div>
+      <div><i data-i="snippets"></i><span>Insert block</span><small>Ctrl I</small></div>
+      <div><i data-i="assets"></i><span>Media</span><small>Ctrl Shift A</small></div>
+      <div><i data-i="history"></i><span>History</span><small>Ctrl Alt H</small></div>
+      <div><i data-i="palette"></i><span>Commands</span><small>Ctrl Shift P</small></div>
+      <div><i data-i="split"></i><span>Preview</span><small>Ctrl K V</small></div>
+      <div><i data-i="format"></i><span>Format</span><small>Shift Alt F</small></div>
+      <div><i data-i="wrap"></i><span>Wrap</span><small>Alt Z</small></div>
+      <div><i data-i="minimap"></i><span>Minimap</span><small>Ctrl K M</small></div>
+      <div><i data-i="undo"></i><span>Undo</span><small>Ctrl Z</small></div>
+      <div><i data-i="redo"></i><span>Redo</span><small>Ctrl Y</small></div>
+      <div><i data-i="ai"></i><span>Fix with AI</span><small>Ctrl .</small></div>
+      <div><i data-i="paper"></i><span>A4 fit</span><small>Ctrl Alt P</small></div>
+      <div><i data-i="users"></i><span>Versions</span><small>Alt A / B</small></div>
+      <div><i data-i="lock"></i><span>Teachers only</span><small>—</small></div>
+      <div><i data-i="popout"></i><span>Pop out</span><small>Ctrl Shift ↑</small></div>
+      <div><i data-i="close"></i><span>Close</span><small>Esc</small></div>
+    </div>
+    <div class="grid2" style="margin-top:24px">
+      <table class="kmap"><tr><td>Go to line</td><td><span class="kbd">Ctrl G</span></td></tr><tr><td>Go to task</td><td><span class="kbd">Ctrl P</span> then #</td></tr><tr><td>Next / previous problem</td><td><span class="kbd">F8</span> <span class="kbd">Shift F8</span></td></tr><tr><td>Add a cursor</td><td><span class="kbd">Alt click</span> <span class="kbd">Ctrl Alt ↓</span></td></tr><tr><td>Select next match</td><td><span class="kbd">Ctrl D</span></td></tr><tr><td>Move line up / down</td><td><span class="kbd">Alt ↑</span> <span class="kbd">Alt ↓</span></td></tr></table>
+      <table class="kmap"><tr><td>Copy line down</td><td><span class="kbd">Shift Alt ↓</span></td></tr><tr><td>Comment line</td><td><span class="kbd">Ctrl /</span></td></tr><tr><td>Fold / unfold block</td><td><span class="kbd">Ctrl Shift [</span> <span class="kbd">]</span></td></tr><tr><td>Indent / outdent</td><td><span class="kbd">Tab</span> <span class="kbd">Shift Tab</span></td></tr><tr><td>Show completion</td><td><span class="kbd">Ctrl Space</span></td></tr><tr><td>Keyboard map</td><td><span class="kbd">Ctrl K Ctrl S</span></td></tr></table>
+    </div>
+    <div class="notes n3"><div class="note"><h4>Replaces</h4><p>The mixed glyphs (↶, ⧉, ≡, ×) and word buttons in today’s toolbar. Every icon button has a tooltip with its name and shortcut.</p></div><div class="note"><h4>Mark</h4><p>The approved SuiteScript mark stays as it is. It appears once, top left, at 22 px, and in the mini player.</p></div><div class="note"><h4>Mac</h4><p>Ctrl reads as ⌘ and Alt as ⌥ on a Mac, in tooltips, the palette and this map.</p></div></div>
+  </section>
+</div>
+</body></html>

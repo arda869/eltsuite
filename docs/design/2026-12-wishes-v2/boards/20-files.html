@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en-GB"><head><meta charset="utf-8"><title>20 My Files</title>
+<link rel="stylesheet" href="../assets/base.css">
+<link rel="stylesheet" href="../assets/r5.css">
+<script src="../assets/icons.js"></script>
+<script src="../assets/appmarks.js"></script>
+<script src="../assets/r5.js"></script>
+<style>
+.mf { --mf: #3667a6; --mf-soft: #eaf0f8; }
+.three { display: grid; grid-template-columns: 1.6fr 1fr 1fr; gap: 24px; align-items: start; }
+.drive { display: grid; grid-template-columns: 248px 1fr 300px; min-height: 760px; }
+.nav { padding: 16px; display: flex; flex-direction: column; gap: 4px; border-right: 1px solid rgba(51,48,44,.08); }
+.newb { display: inline-flex; align-items: center; gap: 12px; height: 48px; padding: 0 20px 0 16px; border-radius: 16px; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.12), 0 4px 12px -4px rgba(0,0,0,.16); font: 700 15px var(--sans); align-self: flex-start; margin-bottom: 16px; }
+.newb svg { width: 22px; height: 22px; color: var(--mf); }
+.nav a { display: flex; align-items: center; gap: 12px; height: 36px; padding: 0 12px; border-radius: 99px; font: 600 14px var(--sans); color: #4a4640; text-decoration: none; }
+.nav a svg { width: 18px; height: 18px; }
+.nav a.on { background: var(--mf-soft); color: #1f3f6c; }
+.nav a small { margin-left: auto; font-weight: 600; color: #8a857e; }
+.nav .sep { height: 1px; background: rgba(51,48,44,.08); margin: 8px 0; }
+.space { margin-top: auto; padding: 12px; font-size: 12.5px; color: #66615b; }
+.space .bar { height: 4px; border-radius: 2px; background: #e6e3de; margin: 8px 0; overflow: hidden; }
+.space .bar i { display: block; height: 100%; width: 34%; background: var(--mf); }
+.mainp { padding: 16px 24px 24px; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.sbar { height: 48px; border-radius: 24px; background: #ecebe8; display: flex; align-items: center; gap: 12px; padding: 0 16px; font: 500 15px var(--sans); color: #77726b; }
+.sbar svg { width: 20px; height: 20px; }
+.sbar .sp { flex: 1; }
+.fch { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.fch .chip svg { width: 12px; height: 12px; opacity: .6; }
+.fch .sp { flex: 1; }
+.ttl { display: flex; align-items: center; gap: 8px; font: 600 24px var(--serif); }
+.ttl i.c { font-style: normal; color: #a49f97; font: 400 20px var(--sans); }
+.ttl .chev svg { width: 18px; height: 18px; }
+.sugg { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.sc { border-radius: 14px; background: #fff; box-shadow: 0 0 0 1px #e6e4e0; overflow: hidden; }
+.sc .th { height: 96px; position: relative; display: grid; place-items: center; }
+.sc .th .pg { width: 64px; height: 84px; background: #fff; border-radius: 4px; box-shadow: 0 2px 6px rgba(0,0,0,.12); position: absolute; bottom: -8px; padding: 8px; display: flex; flex-direction: column; gap: 4px; }
+.sc .th .pg i { display: block; height: 3px; border-radius: 2px; background: #dcd8d2; }
+.sc .bd { padding: 8px 12px 12px; display: flex; flex-direction: column; gap: 4px; position: relative; background: #fff; }
+.sc .nm { display: flex; align-items: center; gap: 8px; font: 700 13px var(--sans); }
+.sc .rsn { font-size: 12px; color: #8a857e; }
+.fi { width: 20px; height: 20px; border-radius: 5px; display: inline-grid; place-items: center; color: #fff; font: 800 8px var(--sans); flex: none; }
+.list { border-radius: 14px; background: #fff; box-shadow: 0 0 0 1px #e6e4e0; overflow: hidden; }
+.list .h, .list .r { display: grid; grid-template-columns: 1fr 140px 140px 80px 136px; gap: 16px; align-items: center; padding: 0 16px; }
+.list .h { height: 40px; font: 700 12px var(--sans); color: #77726b; border-bottom: 1px solid #ebe8e3; }
+.list .r { height: 48px; border-bottom: 1px solid #f3f1ee; font-size: 13.5px; color: #4a4640; }
+.list .r:last-child { border-bottom: 0; }
+.list .r .n { display: flex; align-items: center; gap: 12px; font-weight: 600; color: var(--ink); min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.list .r .n .fold { width: 22px; height: 18px; border-radius: 3px; background: #9aa5b3; position: relative; flex: none; }
+.list .r .n .fold::before { content: ''; position: absolute; left: 0; top: -3px; width: 10px; height: 5px; border-radius: 2px 2px 0 0; background: #9aa5b3; }
+.list .r .n .fold.c { background: #c8764a; } .list .r .n .fold.c::before { background: #c8764a; }
+.list .r.hov { background: #f6f5f2; }
+.list .r.sel { background: var(--mf-soft); }
+.acts { display: flex; gap: 4px; justify-content: flex-end; color: #5a5650; }
+.acts span { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; }
+.acts svg { width: 16px; height: 16px; }
+.r .acts { visibility: hidden; } .r.hov .acts { visibility: visible; }
+.ava2 { width: 22px; height: 22px; border-radius: 50%; display: inline-grid; place-items: center; font: 700 10px var(--sans); color: #fff; margin-right: 8px; vertical-align: middle; }
+.info { border-left: 1px solid rgba(51,48,44,.08); padding: 16px; display: flex; flex-direction: column; gap: 16px; }
+.info .pv { height: 168px; border-radius: 12px; background: #f1efeb; display: grid; place-items: center; }
+.info .pv .pg { width: 104px; height: 140px; background: #fff; border-radius: 4px; box-shadow: 0 2px 8px rgba(0,0,0,.12); padding: 12px; display: flex; flex-direction: column; gap: 6px; }
+.info .pv .pg i { display: block; height: 4px; border-radius: 2px; background: #dcd8d2; }
+.info h4 { margin: 0; font: 600 18px var(--serif); }
+.info dl { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; margin: 0; font-size: 13px; }
+.info dt { color: #8a857e; } .info dd { margin: 0; }
+.who { display: flex; gap: 4px; }
+.selbar { height: 48px; border-radius: 24px; background: var(--mf-soft); display: flex; align-items: center; gap: 8px; padding: 0 8px 0 16px; font: 700 14px var(--sans); color: #1f3f6c; }
+.selbar .x { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; }
+.selbar .x svg { width: 16px; height: 16px; }
+.selbar .ib { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; color: #2f4a70; }
+.selbar .ib svg { width: 18px; height: 18px; }
+.selbar .sp { flex: 1; }
+.toast { display: inline-flex; align-items: center; gap: 24px; height: 48px; padding: 0 8px 0 20px; border-radius: 12px; background: #26241f; color: #fff; font: 600 14px var(--sans); box-shadow: 0 12px 24px -8px rgba(0,0,0,.4); }
+.toast b { color: #9ec2f2; font-weight: 700; padding: 0 12px; height: 36px; display: inline-flex; align-items: center; border-radius: 8px; }
+.menu { width: 260px; border-radius: 12px; background: #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.06), 0 16px 32px -12px rgba(40,30,20,.35); padding: 8px 0; }
+.menu div { display: flex; align-items: center; gap: 12px; height: 36px; padding: 0 16px; font: 500 14px var(--sans); color: #33302c; }
+.menu div svg { width: 18px; height: 18px; color: #5a5650; }
+.menu div kbd { margin-left: auto; font: 600 11.5px var(--sans); color: #a49f97; }
+.menu hr { border: 0; height: 1px; background: #ebe8e3; margin: 8px 0; }
+.menu div.dan { color: #9a3b33; } .menu div.dan svg { color: #9a3b33; }
+.drop { border-radius: 16px; border: 2px dashed var(--mf); background: color-mix(in srgb, var(--mf) 6%, #fff); height: 180px; display: grid; place-items: center; text-align: center; font: 600 15px var(--sans); color: #1f3f6c; }
+.drop small { display: block; font-weight: 500; color: #5a6f8c; margin-top: 4px; }
+/* phone */
+.ph { flex: 1; display: flex; flex-direction: column; position: relative; }
+.ph .top { padding: 4px 16px 12px; display: flex; flex-direction: column; gap: 12px; }
+.ph .sbar { height: 48px; }
+.ph .tabs2 { display: flex; gap: 8px; overflow: hidden; }
+.ph .lst { flex: 1; padding: 0 8px; display: flex; flex-direction: column; }
+.ph .lst .ttl2 { display: flex; align-items: center; justify-content: space-between; padding: 8px 8px 8px; font: 700 13px var(--sans); color: #5a5650; }
+.ph .row { display: flex; align-items: center; gap: 12px; height: 60px; padding: 0 8px; }
+.ph .row .tn { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; flex: none; }
+.ph .row .tx { flex: 1; min-width: 0; }
+.ph .row .tx b { display: block; font: 600 15px var(--sans); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ph .row .tx span { font-size: 12.5px; color: #8a857e; }
+.ph .row .mo { width: 40px; height: 40px; display: grid; place-items: center; color: #5a5650; }
+.ph .row .mo svg { width: 20px; height: 20px; }
+.fab { position: absolute; right: 16px; bottom: 96px; width: 56px; height: 56px; border-radius: 16px; background: #fff; display: grid; place-items: center; box-shadow: 0 2px 4px rgba(0,0,0,.15), 0 8px 20px -6px rgba(0,0,0,.25); color: var(--mf); }
+.fab svg { width: 26px; height: 26px; }
+.bnav { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid #ebe8e3; background: #fff; padding: 8px 0 28px; }
+.bnav span { display: flex; flex-direction: column; align-items: center; gap: 4px; font: 700 11px var(--sans); color: #8a857e; }
+.bnav span svg { width: 22px; height: 22px; }
+.bnav span.on { color: #1f3f6c; }
+.bnav span.on i.pill { display: grid; place-items: center; width: 56px; height: 28px; border-radius: 14px; background: var(--mf-soft); }
+.bnav span i.pill { display: grid; place-items: center; width: 56px; height: 28px; font-style: normal; }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; background: #fff; border-radius: 24px 24px 0 0; box-shadow: 0 -12px 32px rgba(0,0,0,.18); padding: 8px 0 32px; }
+.sheet .grab { width: 36px; height: 4px; border-radius: 2px; background: #d6d3cd; margin: 0 auto 12px; }
+.sheet .hd { display: flex; align-items: center; gap: 12px; padding: 0 20px 12px; border-bottom: 1px solid #ebe8e3; font: 700 15px var(--sans); }
+.sheet .it { display: flex; align-items: center; gap: 16px; height: 52px; padding: 0 24px; font: 500 15px var(--sans); }
+.sheet .it svg { width: 20px; height: 20px; color: #5a5650; }
+.sheet .it.dan { color: #9a3b33; } .sheet .it.dan svg { color: #9a3b33; }
+.dim { position: absolute; inset: 0; background: rgba(20,18,15,.35); }
+</style></head><body>
+<div class="board mf">
+  <div class="board-head"><div>
+    <div class="board-kicker">Board 20 · My Files</div>
+    <h1 class="board-title">My Files, the way a drive works</h1>
+    <p class="board-lede">After Google Drive: a big New button, one search bar with filter chips, suggested files, a list with owner and date, actions on hover, a selection bar, Undo after deleting, and a details pane you open when you want it. On a phone: search, chips, a list, a + button and an action sheet. Everything My Files does today stays.</p>
+  </div><span class="tag-proposed">Proposed · illustrative data</span></div>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">A · Today</span><h2 class="sec-title">My Files now, and the phone bug fixed in this round</h2><span class="sec-note">Captured from the current build</span></div>
+    <div class="three">
+      <div><span class="lbl">Before · desktop</span><img class="before-img" src="../before/files-desktop.png" alt="My Files on a desktop today"></div>
+      <div><span class="lbl">Before · phone</span><img class="before-img" src="../before/files-phone.png" alt="My Files on a phone, with the files laid over the info pane"></div>
+      <div><span class="lbl after">Fixed in code · phone</span><img class="before-img" src="../before/files-phone-fixed.png" alt="My Files on a phone after the fix: places, files and info in order"></div>
+    </div>
+    <div class="notes">
+      <div class="note"><h4>The info pane is always open</h4><p>A third of the screen shows counts for the folder you’re in. Drive keeps it closed until you press (i).</p></div>
+      <div class="note"><h4>Search hides behind an icon</h4><p>A small magnifier next to “Everything”. Drive puts one large search bar at the top, with chips under it.</p></div>
+      <div class="note"><h4>Phone: fixed now</h4><p>The places were squeezed to 12 px and the files lay over the info pane. Built in this round: each part now takes its own height and the page scrolls.</p></div>
+      <div class="note"><h4>Deleting folders: fixed now</h4><p>A deleted folder’s files now go to the recycle bin together, and come back with their folder. The Delete key works on folders too.</p></div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">B · Desktop</span><h2 class="sec-title">New, search, suggestions, then the list</h2></div>
+    <div class="win">
+      <div data-tb='{"app":"files","crumbs":["Personal files","Unit 5"]}'></div>
+      <div class="drive">
+        <div class="nav">
+          <span class="newb"><i data-i="plus"></i>New</span>
+          <a><i data-i="board"></i>Home</a>
+          <a class="on"><i data-i="folder"></i>Personal files</a>
+          <a><i data-i="users"></i>Shared with me<small>4</small></a>
+          <a><i data-i="class"></i>In my classes</a>
+          <div class="sep"></div>
+          <a><i data-i="clock"></i>Recent</a>
+          <a><i data-i="star"></i>Starred</a>
+          <a><i data-i="trash"></i>Recycle bin</a>
+          <div class="space"><b style="color:var(--ink)">348 MB</b> of 1 GB used<div class="bar"><i></i></div>Recycle bin 12 MB · <u>Get more space</u></div>
+        </div>
+        <div class="mainp">
+          <div class="sbar"><i data-i="search"></i>Search in My Files<span class="sp"></span><i data-i="filter"></i></div>
+          <div class="fch"><span class="chip">Type<i data-i="chevd"></i></span><span class="chip">People<i data-i="chevd"></i></span><span class="chip">Modified<i data-i="chevd"></i></span><span class="chip">Class<i data-i="chevd"></i></span><span class="sp"></span><span class="seg2"><span class="on"><i data-i="minimap"></i></span><span><i data-i="board"></i></span></span><span class="tb-ic"><i data-i="info"></i></span></div>
+          <div class="ttl">Personal files<i class="c">›</i>Unit 5 <span class="chev"><i data-i="chevd"></i></span></div>
+          <div><div class="cap2" style="margin:0 0 8px">Suggested</div><div class="sugg" id="sugg"></div></div>
+          <div class="list" id="list"></div>
+        </div>
+        <div class="info">
+          <div style="display:flex;align-items:center;gap:8px"><span class="fi" style="background:#c8764a">L</span><h4 style="flex:1">Travel stories</h4><span class="tb-ic"><i data-i="close"></i></span></div>
+          <div class="tabs" style="gap:16px"><span class="on">Details</span><span>Activity</span></div>
+          <div class="pv"><span class="pg"><i style="width:70%;background:#c8764a"></i><i></i><i></i><i style="width:80%"></i><i></i><i style="width:60%"></i></span></div>
+          <div><span class="kick" style="color:#8a857e">Who can open it</span><div class="who" style="margin-top:8px"><span class="ava2" style="background:#c8764a">A</span><span class="ava2" style="background:#4f7f8a">M</span><span class="ava2" style="background:#6d5bd0">B1</span><span class="muted small">You, Maya and B1 Tuesday</span></div></div>
+          <dl><dt>Type</dt><dd>Lesson · 5 tasks</dd><dt>Where</dt><dd>Personal files › Unit 5</dd><dt>Used in</dt><dd>B1 Tuesday, today 14:00</dd><dt>Changed</dt><dd>Today 09:12, by you</dd><dt>Made</dt><dd>2 Dec 2026</dd><dt>Space</dt><dd>2.4 MB</dd></dl>
+          <div style="display:flex;gap:8px;flex-wrap:wrap"><span class="btn small">Open</span><span class="btn small"><i data-i="share"></i>Share</span><span class="btn small"><i data-i="download"></i>Download</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="notes">
+      <div class="note"><h4>New, top left</h4><p>One large button: Folder, Upload files, Upload a folder, then Lesson, Collab document, Slides, Flashcards, Design, Recording. The same list as today’s + New.</p></div>
+      <div class="note"><h4>One search bar, then chips</h4><p>Type, People (owner or shared with), Modified (Today, Last 7 days, This year), Class. Chips replace the “Everything” and sort controls, which move into the list headings.</p></div>
+      <div class="note"><h4>Suggested</h4><p>Four files, each with its reason: “You opened it yesterday”, “Used in today’s lesson”, “Maya shared it”. Hidden inside folders deeper than one level.</p></div>
+      <div class="note"><h4>Info pane on demand</h4><p>Closed by default, opened with (i) or by clicking a file. It remembers your choice. Details and Activity (who changed or opened what).</p></div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">C · Doing things</span><h2 class="sec-title">Select, right-click, delete with Undo, drop to upload</h2></div>
+    <div style="display:grid;grid-template-columns:1fr 280px;gap:24px;align-items:start">
+      <div style="display:flex;flex-direction:column;gap:16px">
+        <div class="selbar"><span class="x"><i data-i="close"></i></span>3 selected<span class="sp"></span><span class="ib"><i data-i="share"></i></span><span class="ib"><i data-i="download"></i></span><span class="ib"><i data-i="folder"></i></span><span class="ib"><i data-i="trash"></i></span><span class="ib"><i data-i="link"></i></span><span class="ib"><i data-i="more"></i></span></div>
+        <div class="muted small">The selection bar takes the place of the filter chips, so nothing below moves. Share, Download, Move, Delete, Copy link, and ••• for Rename, Star, Make a copy, Add to a class.</div>
+        <div style="display:flex;gap:16px;align-items:center"><span class="toast">3 items moved to the recycle bin<b>Undo</b><span class="tb-ic" style="color:#c9c4bc"><i data-i="close"></i></span></span><span class="muted small">Delete is immediate, with Undo for 8 seconds, instead of a dialog. A folder’s files go with it. Deleting forever still asks.</span></div>
+        <div class="drop"><span><i data-i="upload" style="display:inline-block;width:28px;height:28px;color:var(--mf)"></i><br>Drop files to upload them to “Unit 5”<small>Pictures, recordings, PDFs, Word and PowerPoint files. A dropped folder keeps its folders.</small></span></div>
+      </div>
+      <div class="menu">
+        <div><i data-i="preview"></i>Open<kbd>Enter</kbd></div>
+        <div><i data-i="share"></i>Share</div>
+        <div><i data-i="link"></i>Copy link</div>
+        <hr>
+        <div><i data-i="folder"></i>Move to…</div>
+        <div><i data-i="format"></i>Rename<kbd>F2</kbd></div>
+        <div><i data-i="copy"></i>Make a copy</div>
+        <div><i data-i="star"></i>Star</div>
+        <div><i data-i="class"></i>Add to a class…</div>
+        <div><i data-i="download"></i>Download</div>
+        <div><i data-i="info"></i>Details</div>
+        <hr>
+        <div class="dan"><i data-i="trash"></i>Delete<kbd>Del</kbd></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">D · Phone</span><h2 class="sec-title">Search, chips, a list, a + button and an action sheet</h2></div>
+    <div style="display:flex;gap:32px;align-items:flex-start">
+      <div data-phone><div class="ph">
+        <div class="top"><div class="sbar"><i data-i="search"></i>Search in My Files<span class="sp"></span><span class="ava on" style="width:28px;height:28px">A</span></div><div class="tabs2"><span class="chip">Type</span><span class="chip">People</span><span class="chip">Modified</span><span class="chip">Class</span></div></div>
+        <div class="lst" id="plist"></div>
+        <span class="fab"><i data-i="plus"></i></span>
+        <div class="bnav"><span><i class="pill"><i data-i="board"></i></i>Home</span><span><i class="pill"><i data-i="star"></i></i>Starred</span><span><i class="pill"><i data-i="users"></i></i>Shared</span><span class="on"><i class="pill"><i data-i="folder"></i></i>Files</span></div>
+      </div></div>
+      <div data-phone><div class="ph">
+        <div class="top"><div class="sbar"><i data-i="search"></i>Search in My Files</div></div>
+        <div class="lst" id="plist2"></div>
+        <div class="dim"></div>
+        <div class="sheet"><div class="grab"></div><div class="hd"><span class="fi" style="background:#7a4fa3">F</span>Travel words</div>
+          <div class="it"><i data-i="share"></i>Share</div><div class="it"><i data-i="link"></i>Copy link</div><div class="it"><i data-i="class"></i>Add to a class</div><div class="it"><i data-i="star"></i>Star</div><div class="it"><i data-i="format"></i>Rename</div><div class="it"><i data-i="folder"></i>Move</div><div class="it"><i data-i="download"></i>Download</div><div class="it dan"><i data-i="trash"></i>Delete</div></div>
+      </div></div>
+      <div class="notes" style="grid-template-columns:1fr;flex:1;margin-top:0">
+        <div class="note"><h4>Thumb first</h4><p>Search at the top, the + button and the four places at the bottom, where a thumb reaches. Rows are 60 px; every target is at least 40 px.</p></div>
+        <div class="note"><h4>••• opens a sheet</h4><p>The same actions as the right-click menu, in the same order. Long-press selects; then the selection bar shows at the top.</p></div>
+        <div class="note"><h4>Folders as you go</h4><p>Tapping a folder opens it with a back arrow and its name. The storage card lives under Home, not on every screen.</p></div>
+        <div class="note"><h4>What stays</h4><p>Personal files, Shared folders, Shared with me, In my classes, Recycle bin, tags, the time view, cut and paste, the keyboard and the space limits all stay. Only their place changes.</p></div>
+      </div>
+    </div>
+  </section>
+</div>
+<script>
+const ic = n => `<i data-i="${n}"></i>`;
+const K = { lesson: ['#c8764a','L'], doc: ['#3d7a6a','D'], flash: ['#7a4fa3','F'], pdf: ['#b64a3c','PDF'], slide: ['#b5852a','S'], audio: ['#4f6fa0','♪'], image: ['#5c8a5a','▣'] };
+const fi = k => `<span class="fi" style="background:${K[k][0]}">${K[k][1]}</span>`;
+document.getElementById('sugg').innerHTML = [['lesson','Travel stories','Used in today’s lesson','#f6ece4'],['flash','Travel words','You opened it yesterday','#f1ecf6'],['pdf','Airport signs.pdf','Maya shared it','#f6e8e6'],['slide','Holidays warm-up','You changed it on Monday','#f6f0e2']].map(([k, n, w, bg]) => `<div class="sc"><div class="th" style="background:${bg}"><span class="pg"><i style="width:60%;background:${K[k][0]}"></i><i></i><i style="width:80%"></i><i></i></span></div><div class="bd"><span class="nm">${fi(k)}${n}</span><span class="rsn">${w}</span></div></div>`).join('');
+const R = [['fold','Extra listening','me','Today','—',''],['lesson','Travel stories','me','Today 09:12','2.4 MB','sel'],['flash','Travel words','me','Yesterday','310 KB','hov'],['doc','Postcard model text','Maya','Mon','48 KB',''],['pdf','Airport signs.pdf','Maya','2 Dec','1.2 MB',''],['audio','At the check-in desk','me','1 Dec','3.1 MB','']];
+const AV = { me: ['#c8764a','A','me'], Maya: ['#4f7f8a','M','Maya Patel'] };
+document.getElementById('list').innerHTML = `<div class="h"><span>Name ↑</span><span>Owner</span><span>Last changed</span><span>Size</span><span></span></div>` + R.map(([k, n, o, d, s, st]) => `<div class="r ${st}"><span class="n">${k === 'fold' ? '<span class="fold"></span>' : fi(k)}${n}${k==='flash'?' <span class="tag" style="height:20px">B1 Tuesday</span>':''}</span><span><span class="ava2" style="background:${AV[o][0]}">${AV[o][1]}</span>${AV[o][2]}</span><span>${d}</span><span>${s}</span><span class="acts"><span>${ic('share')}</span><span>${ic('download')}</span><span>${ic('format')}</span><span>${ic('star')}</span><span>${ic('more')}</span></span></div>`).join('');
+const prow = ([k, n, d, f]) => `<div class="row"><span class="tn" style="background:${f ? '#e6e9ee' : K[k][0] + '22'}">${f ? '<span class="fold" style="width:22px;height:18px;border-radius:3px;background:#9aa5b3;display:block"></span>' : fi(k)}</span><span class="tx"><b>${n}</b><span>${d}</span></span><span class="mo">${ic('more')}</span></div>`;
+const PR = [['', 'Classes', '3 classes', 1],['', 'Unit 5', '6 items', 1],['lesson','Travel stories','You changed it today'],['flash','Travel words','You opened it yesterday'],['doc','Postcard model text','Maya · Monday'],['pdf','Airport signs.pdf','Maya · 2 Dec'],['audio','At the check-in desk','1 Dec']];
+document.getElementById('plist').innerHTML = `<div class="ttl2"><span>Personal files</span><span>Name ↑</span></div>` + PR.map(prow).join('');
+document.getElementById('plist2').innerHTML = PR.slice(2).map(prow).join('');
+</script>
+</body></html>

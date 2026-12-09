@@ -7,6 +7,7 @@ import type { TlAttrs } from '../editor/Timeline';
 import { cueAttrs, cueCardText } from './cueCards';
 import { panelsAttrs } from './picturePanels';
 import type { Figure } from '../design/figures';
+import { paperPlacement, type PaperPlacement } from './paperPlacement';
 import { calAttrs, calDays, calendarKeyText, scoreCalendar, type CalSlot } from './calendar';
 import { listLabel } from './listLabel';
 import { dropSourceNumbers, olStarts } from './olNumbers';
@@ -44,7 +45,7 @@ export type Run = {
   stress?: { syl: string[]; on: number; style: string };
   icon?: { name: string; tone: string };
   sym?: { text: string; shape: string; tone: string };
-  pic?: { bw?: string; caption?: Run[]; src: string; size: string; w?: number; label: string; alt?: string; key?: string; crop?: string; filter?: string; pts?: { x: number; y: number }[]; tags?: { x: number; y: number; text: string }[] };
+  pic?: { componentId?: string; placement?: PaperPlacement; bw?: string; caption?: Run[]; src: string; size: string; w?: number; label: string; alt?: string; key?: string; crop?: string; filter?: string; pts?: { x: number; y: number }[]; tags?: { x: number; y: number; text: string }[] };
   kw?: boolean; // a key word in a frame, as on screen
   stem?: boolean; // the word to change, in a small grey tag // key: the picture as edited (crop, colour)
   ex?: boolean; // the answer of an example, written in
@@ -88,7 +89,7 @@ export type Paper = 'A4' | 'Letter' | 'A5';
 export type MediaMap = Record<string, { data: string; w: number; h: number }>;
 // Sounds and videos: a QR code that opens them, and their script for the answer key.
 export type MediaInfo = { url: string; svg: string; png: string; title: string; video: boolean; script: string[] };
-export type Options = { lessonStyle?: import('./lessonStyle').LessonStyle; header: boolean; mono?: boolean; key: boolean; notes?: boolean; media?: MediaMap; sounds?: Record<string, MediaInfo>; qr?: boolean; taskIds?: string[]; paper?: Paper; accent?: string; className?: string; level?: string; columns?: 1 | 2; marks?: boolean; exam?: boolean; cover?: string; origin?: string; size?: 'standard' | 'large' | 'xl'; clear?: boolean };
+export type Options = { lessonStyle?: import('./lessonStyle').LessonStyle; header: boolean; collectionName?: string; fitReportId?: string; mono?: boolean; key: boolean; notes?: boolean; media?: MediaMap; sounds?: Record<string, MediaInfo>; qr?: boolean; taskIds?: string[]; paper?: Paper; accent?: string; className?: string; level?: string; columns?: 1 | 2; marks?: boolean; exam?: boolean; cover?: string; origin?: string; size?: 'standard' | 'large' | 'xl'; clear?: boolean };
 
 const abc = (x: string, y: string) => x.localeCompare(y, undefined, { sensitivity: 'base' });
 // The same order every time for the same words (a jumbled sentence stays jumbled the same way).
@@ -229,7 +230,7 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
         case 'picture': {
           const mk = String(a.mark ?? '');
           if (mk) picCount[mk] = (picCount[mk] ?? 0) + 1;
-          if (a.src) out.push({ pic: { caption: runsOf(node.content), src: String(a.src), size: String(a.size ?? 'm'), w: Number.isFinite(Number(a.w)) && Number(a.w) > 0 ? Math.round(Number(a.w)) : undefined, label: mk ? listLabel(picCount[mk], mk) : '', alt: String(a.alt ?? ''), key: picKey(String(a.src), a.crop, a.filter), crop: a.crop || undefined, filter: a.filter || undefined, ...(a.bw ? { bw: String(a.bw) } : {}), tags: Array.isArray(a.tags) && a.tags.length ? a.tags.filter((t: { text?: string }) => t.text?.trim()) : undefined } });
+          if (a.src) out.push({ pic: { componentId: a.paperComponentId || a.id || undefined, ...(a.placement ? { placement: paperPlacement(a.placement) } : {}), caption: runsOf(node.content), src: String(a.src), size: String(a.size ?? 'm'), w: Number.isFinite(Number(a.w)) && Number(a.w) > 0 ? Math.round(Number(a.w)) : undefined, label: mk ? listLabel(picCount[mk], mk) : '', alt: String(a.alt ?? ''), key: picKey(String(a.src), a.crop, a.filter), crop: a.crop || undefined, filter: a.filter || undefined, ...(a.bw ? { bw: String(a.bw) } : {}), tags: Array.isArray(a.tags) && a.tags.length ? a.tags.filter((t: { text?: string }) => t.text?.trim()) : undefined } });
           if (a.credit) out.push({ t: ' ' + String(a.credit) + ' ' });
           break;
         }
@@ -617,6 +618,18 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
         });
         cur = prev;
         cutouts.push({ mode: String(a.mode ?? 'cards'), symbol: String(a.symbol ?? ''), cards });
+        return;
+      }
+      case 'flashDeck': {
+        // A flashcard set prints as cut-out cards: the front as the card's title, the back under it.
+        const deck = a.deck as { cfg?: { front?: string[]; back?: string[]; fields?: { id: string; type: string }[] }; cards?: { f: Record<string, unknown> }[] } | null;
+        const textOf = (v: unknown): string => typeof v === 'string' ? (v.startsWith('data:') || /^https?:/.test(v) ? '' : v) : v && typeof v === 'object' ? [String((v as { text?: string }).text ?? ''), ...(((v as { content?: unknown[] }).content ?? []).map(textOf))].join(' ').replace(/\s+/g, ' ').trim() : '';
+        const side = (f: Record<string, unknown>, ids: string[] = []) => ids.map((id) => deck?.cfg?.fields?.find((x) => x.id === id)?.type === 'image' || deck?.cfg?.fields?.find((x) => x.id === id)?.type === 'audio' ? '' : textOf(f[id])).filter(Boolean).join(' · ');
+        const cards = (deck?.cards ?? []).map((c) => ({ title: side(c.f, deck?.cfg?.front), blocks: [{ kind: 'p', runs: [{ t: side(c.f, deck?.cfg?.back) }] } as Block] })).filter((c) => c.title || (c.blocks[0] as { runs: { t: string }[] }).runs[0].t);
+        if (cards.length) {
+          cutouts.push({ mode: 'cards', symbol: '', cards });
+          cur.push({ kind: 'p', runs: [{ t: cards.length === 1 ? 'Cut out the card.' : `Cut out the ${cards.length} cards.`, italic: true }] });
+        }
         return;
       }
       case 'reflect': {

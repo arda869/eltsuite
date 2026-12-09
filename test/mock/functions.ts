@@ -1,5 +1,6 @@
 import helpLibrary from '../../functions/help/library.json';
 import { AI_FEATURES } from '../../functions/ai/features.js';
+import { AI_ACTIONS, AI_ACTION_GROUPS, ALL_MODELS } from '../../functions/ai/models.js';
 import { addDoc, collection, doc, setDoc, getDoc, getDocs, updateDoc, deleteDoc, runTransaction } from 'firebase/firestore';
 import { ref, set } from 'firebase/database';
 import { db, rtdb } from '../../src/lib/firebase';
@@ -34,16 +35,84 @@ export const httpsCallable = (_app: unknown, name: string) => async (d: any) => 
     throw Error('Choose a reference action.');
   }
   if (name === 'adminAiRoutingLab') {
-    if (d.action !== 'status') throw Error('Connect a provider before running a trial.');
-    return { data: {
-      jobs: {
-        tasks: { live: 'openai:gpt-6.1-sol', candidates: ['deepseek:deepseek-v4-pro', 'deepseek:deepseek-flash'] },
-        narration: { live: 'openai:gpt-realtime-2.1-mini', candidates: ['elevenlabs:eleven_v4', 'elevenlabs:eleven_v4_turbo'] },
-        transcription: { live: 'openai:gpt-4o-transcribe-diarize', candidates: ['elevenlabs:scribe_v3'] },
-        music: { live: 'google:lyria-3.5', candidates: ['elevenlabs:music'] },
-        images: { live: 'openai:gpt-image-2.5-flare', candidates: ['google:gemini-3.1-flash-image'] },
-      }, draft: {}, credentials: {},
+    // Only metadata is persisted by this fixture. Even dummy API keys stay out of browser storage.
+    const state = JSON.parse(localStorage.getItem('mockAiRouting') || 'null') || {
+      routes: {}, version: 0, updatedAt: null, cloudReady: false,
+      credentials: { elevenlabs: { stored: true, connected: false, status: 'permissions', checkedAt: Date.now() } },
+    };
+    state.credentials = {
+      openai: { stored: true, connected: false, status: 'not_checked', checkedAt: null },
+      googleAIStudio: { stored: true, connected: false, status: 'not_checked', checkedAt: null },
+      runway: { stored: true, connected: true, status: 'verified', checkedAt: Date.now() },
+      ...state.credentials,
+    };
+    const persist = () => localStorage.setItem('mockAiRouting', JSON.stringify(state));
+    const models = Object.fromEntries(Object.entries(ALL_MODELS).map(([id, model]) => {
+      const requiredKey = model.requiredKey || ({ OpenAI: 'openai', 'Google AI Studio': 'googleAIStudio' } as Record<string,string>)[model.provider];
+      const keyReady = !requiredKey || state.credentials[requiredKey]?.stored === true;
+      const cloudChecked = model.provider === 'Google Cloud' && model.modality === 'text' && state.cloudReady;
+      const verified = !state.failedModels?.[id] && (!!state.checkedModels?.[id] || cloudChecked);
+      const ready = keyReady && (!model.requiresCheck || verified);
+      return [id, { ...model, requiredKey, ready, canCheck: true, checkedAt: state.modelCheckedAt?.[id] || (cloudChecked ? state.checkedAt : null), checkStatus: state.failedModels?.[id] ? 'unavailable' : verified ? 'verified' : 'not_checked', message: state.failedModels?.[id] ? 'The provider could not complete this sample request.' : undefined, status: !keyReady ? 'key_required' : ready ? 'verified' : 'not_checked' }];
+    }));
+    const googleCloud = { project: 'lesson-lit', region: 'global', authentication: 'service_account', status: state.cloudReady ? 'verified' : 'not_checked', checkedAt: state.checkedAt || null, models: {} };
+    const routes = { ...Object.fromEntries(AI_ACTIONS.map(action => [action.id, action.defaultModel])), ...state.routes };
+    const effectiveThinking = (selectedRoutes: Record<string,string>, overrides: Record<string,string> = {}) => Object.fromEntries(AI_ACTIONS.flatMap(action => {
+      const model = models[selectedRoutes[action.id]], allowed = model?.reasoningEfforts || [];
+      if (!allowed.length) return [];
+      const effort = [overrides[action.id], action.defaultReasoningEffort, model.defaultReasoningEffort].find(value => allowed.includes(value)) || allowed[0];
+      return [[action.id, effort]];
+    }));
+    if (d.action === 'status') return { data: {
+      groups: AI_ACTION_GROUPS, actions: AI_ACTIONS, models, routes, thinking: effectiveThinking(routes, state.thinking),
+      version: state.version, updatedAt: state.updatedAt, credentials: state.credentials, googleCloud,
+      nonRoutable: [
+        { id: 'video_render', label: 'Video rendering', model: 'Runway Gen 4.5', detail: 'The existing video integration uses a fixed rendering model.' },
+        { id: 'source_separation', label: 'Vocal and instrumental separation', model: 'HTDemucs', detail: 'Runs on the existing separation server.' },
+        { id: 'ocr', label: 'Text recognition', model: 'Tesseract OCR', detail: 'Runs locally in the browser.' },
+      ],
     } };
+    if (d.action === 'saveRoutes') {
+      if (d.version !== state.version) throw Object.assign(Error('The AI settings changed in another session. Reload the current settings before saving.'), { code: 'functions/aborted' });
+      for (const [id, model] of Object.entries(d.routes || {})) {
+        if (!AI_ACTIONS.find(item => item.id === id)?.models.includes(model as string)) throw Error('Choose a supported model for every AI action.');
+        if ((models as any)[model as string].ready === false) throw Error('Check the Google Cloud model connection before selecting it.');
+      }
+      const nextRoutes = { ...routes, ...d.routes }, nextThinking = { ...state.thinking };
+      for (const [id, effort] of Object.entries(d.thinking || {})) {
+        if (effort === null) delete nextThinking[id];
+        else if (models[nextRoutes[id]]?.reasoningEfforts?.includes(effort)) nextThinking[id] = effort;
+        else throw Error('Choose a thinking effort supported by the selected model.');
+      }
+      state.routes = { ...state.routes, ...d.routes }; state.thinking = nextThinking; state.version++; state.updatedAt = Date.now(); persist();
+      return { data: { routes: nextRoutes, thinking: effectiveThinking(nextRoutes, nextThinking), version: state.version, updatedAt: state.updatedAt } };
+    }
+    if (d.action === 'checkGoogleCloud') {
+      state.cloudReady = true; state.checkedAt = Date.now(); persist();
+      return { data: { models: Object.fromEntries(Object.entries(models).map(([id, model]) => [id, model.provider === 'Google Cloud' && model.modality === 'text' ? { ...model, ready: true, status: 'verified', checkStatus: 'verified', checkedAt: state.checkedAt } : model])), credentials: state.credentials, googleCloud: { ...googleCloud, status: 'verified', checkedAt: state.checkedAt } } };
+    }
+    if (d.action === 'checkModel') {
+      if (!models[d.model]?.canCheck && !models[d.model]?.requiresCheck) throw Error('Choose a model that supports checking.');
+      if (models[d.model].requiredKey && !state.credentials[models[d.model].requiredKey]?.stored) throw Error('Save the provider API key first.');
+      if (localStorage.getItem('mockModelCheckError') === d.model) throw Object.assign(Error('Another check is already running. Please try again shortly.'), { code: 'functions/failed-precondition' });
+      const checkedAt = Date.now();
+      state.modelCheckedAt = { ...state.modelCheckedAt, [d.model]: checkedAt };
+      if (localStorage.getItem('mockModelCheckFailure') === d.model) {
+        state.failedModels = { ...state.failedModels, [d.model]: true }; persist();
+        return { data: { models: { ...models, [d.model]: { ...models[d.model], ready: !models[d.model].requiresCheck, checkedAt, checkStatus: 'unavailable', message: 'The provider could not complete this sample request.' } }, credentials: state.credentials, googleCloud } };
+      }
+      state.checkedModels = { ...state.checkedModels, [d.model]: true };
+      if (state.failedModels) delete state.failedModels[d.model];
+      persist();
+      return { data: { models: { ...models, [d.model]: { ...models[d.model], ready: true, checkedAt, status: 'verified', checkStatus: 'verified', message: undefined } }, credentials: state.credentials, googleCloud } };
+    }
+    if (!['openai', 'googleAIStudio', 'runway', 'elevenlabs', 'deepseek', 'anthropic'].includes(d.provider)) throw Error('Choose a provider.');
+    if (d.action === 'connect' && d.key === 'invalid-fixture-key') throw Object.assign(Error('ElevenLabs rejected this API key. Your previously saved key is unchanged.'), { details: { credentialStatus: 'invalid' } });
+    if (d.action === 'check' && state.credentials[d.provider]?.status === 'permissions') throw Object.assign(Error('ElevenLabs accepted this key but it needs permission to access voices. Update the key permissions in ElevenLabs.'), { details: { credentialStatus: 'permissions' } });
+    if (!['connect', 'check', 'deleteCredential'].includes(d.action)) throw Error('Choose an AI settings action.');
+    if (d.action !== 'check') for (const [id, model] of Object.entries(models)) if (model.requiredKey === d.provider && state.checkedModels) delete state.checkedModels[id];
+    state.credentials[d.provider] = { stored: d.action !== 'deleteCredential', connected: d.action !== 'deleteCredential', status: d.action === 'deleteCredential' ? 'missing' : 'verified', checkedAt: Date.now() }; persist();
+    return { data: state.credentials[d.provider] };
   }
   // Small browser-only fixture for the standalone Resource Hub live journey.
   if (name === 'resourceLessonLive' && localStorage.getItem('rll.fixture')) {
@@ -357,13 +426,25 @@ export const httpsCallable = (_app: unknown, name: string) => async (d: any) => 
     const id = /record/.test(q) ? 'recordings' : /learner|join/.test(q) ? 'learners' : /lesson/.test(q) ? 'lessons' : /file/.test(q) ? 'files' : null;
     return { data: { articleIds: id ? [id] : [], version: helpLibrary.version } };
   }
+  if (name === 'recordingVoiceOptions') {
+    if (localStorage.getItem('mockVoiceOptionsError')) throw Error('Voice catalogue temporarily unavailable.');
+    const model = localStorage.getItem('mockSpeechModel') || 'gpt-realtime-2.1-mini';
+    const eleven = model.startsWith('eleven_'), google = model.startsWith('gemini-');
+    return { data: { provider: eleven ? 'ElevenLabs' : google ? 'Google Cloud' : 'OpenAI', model, supportsAccent: !eleven, supportsDirections: !eleven,
+      voices: eleven ? [{ id: 'elevenlabs:fixture-voice-a', label: 'Alex', nativeAccent: 'British', previewURL: 'https://voices.example.test/alex.mp3' }, { id: 'elevenlabs:fixture-voice-b', label: 'Sam', nativeAccent: 'American' }] : google ? [{ id: 'google:Kore', label: 'Kore' }, { id: 'google:Puck', label: 'Puck' }] : ['marin','cedar','coral','ash','sage','verse','alloy','ballad','echo','shimmer'].map(id => ({ id, label: id[0].toUpperCase() + id.slice(1) })),
+    } };
+  }
   if (name === 'recordingSpeech') {
+    const model = localStorage.getItem('mockSpeechModel') || 'gpt-realtime-2.1-mini';
+    if (d.expectedModel && d.expectedModel !== model) throw Object.assign(Error('The voice model changed. Reload the available voices.'), { code: 'functions/failed-precondition' });
+    if (model.startsWith('eleven_') !== d.voice.startsWith('elevenlabs:') || model.startsWith('gemini-') !== d.voice.startsWith('google:')) throw Error('Choose a voice from the current provider.');
+    localStorage.setItem('mockSpeechRequest', JSON.stringify(d));
     localStorage.setItem('mockVoiceCallCount',String(Number(localStorage.getItem('mockVoiceCallCount')||0)+1));
     if (d.text.includes('FAIL_TEST')) throw Error('Test voice unavailable.');
     const bytes=new Uint8Array(48000), view=new DataView(bytes.buffer);
     for(let i=0;i<24000;i++)view.setInt16(i*2,Math.sin(i/24000*Math.PI*440)*8000,true);
     let binary='';for(const byte of bytes)binary+=String.fromCharCode(byte);
-    return {data:{pcm:btoa(binary),rate:24000,transcript:d.text}};
+    return {data:{pcm:btoa(binary),rate:24000,transcript:model.startsWith('gemini-')?'':d.text}};
   }
   if (name === 'recordingDialogue') return {data:{lines:Array.from({length:d.turns},(_,i)=>({speaker:d.speakers[i%d.speakers.length].id,text:i%2?'Of course. I meant this Friday, not Thursday.':'Sorry, could you clarify which day you mean?',direction:'Natural conversational English'}))}};
   if (name === 'videoStudio') {
@@ -435,12 +516,20 @@ export const httpsCallable = (_app: unknown, name: string) => async (d: any) => 
     if (!fixture) throw Error('No file AI fixture');
     const jobKey = `fileAi.job:${d.requestId}`;
     if (d.action === 'fileTaskAiDraft') {
-      localStorage.setItem(jobKey, JSON.stringify({ result: fixture.result, applied: false }));
+      localStorage.setItem('fileAi.request', JSON.stringify(d));
+      localStorage.setItem(jobKey, JSON.stringify({ result: fixture.result, error: fixture.error, applied: false }));
+      if (fixture.error) {
+        if (fixture.throwDraft) throw Error(fixture.error);
+        return { data: { status: 'failed', error: fixture.error, requestId: d.requestId } };
+      }
       return { data: { status: 'completed', result: fixture.result, requestId: d.requestId } };
     }
     const job = JSON.parse(localStorage.getItem(jobKey) || 'null');
     if (!job) throw Error('Draft not found');
-    if (d.action === 'fileTaskAiStatus') return { data: { status: 'completed', result: job.result } };
+    if (d.action === 'fileTaskAiStatus') {
+      localStorage.setItem('fileAi.statusChecks', String(Number(localStorage.getItem('fileAi.statusChecks') || '0') + 1));
+      return { data: job.error ? { status: 'failed', error: job.error } : { status: 'completed', result: job.result } };
+    }
     if (!job.applied) {
       const { mergeKey } = await import('../../src/lib/questions');
       await setDoc(doc(db, 'sharedDocs', d.fileId, 'tasks', 'ai_' + d.requestId), { kind: 'task', order: 1, title: job.result.title, instructions: job.result.instructions, content: mergeKey(job.result.content, job.result.key) });

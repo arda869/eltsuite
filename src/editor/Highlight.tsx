@@ -17,6 +17,8 @@ export const HIGHLIGHTS = [
   { key: 'orange', label: 'Orange', bg: '#ffd09d' },
   { key: 'grey', label: 'Grey', bg: '#dedede' },
 ];
+// The right-click menu offers only the everyday few; the toolbar keeps every colour and Custom.
+const QUICK_HIGHLIGHTS = ['yellow', 'green', 'blue', 'pink', 'orange'];
 export const highlightBg = (k?: string) => k && /^#[0-9a-f]{6}$/i.test(k) ? k : HIGHLIGHTS.find((h) => h.key === k)?.bg ?? HIGHLIGHTS[0].bg;
 
 export const Highlight = Mark.create({
@@ -39,11 +41,11 @@ const PEN = (
   </svg>
 );
 
-export function Swatches({ editor, onDone }: { editor: Editor; onDone?: () => void }) {
+export function Swatches({ editor, onDone, compact }: { editor: Editor; onDone?: () => void; compact?: boolean }) {
   const cur = editor.isActive('highlight') ? (editor.getAttributes('highlight').color as string) : '';
   return (
     <span className="hl-swatches" role="radiogroup" aria-label="Highlight colour">
-      {HIGHLIGHTS.map((h) => (
+      {(compact ? HIGHLIGHTS.filter((h) => QUICK_HIGHLIGHTS.includes(h.key)) : HIGHLIGHTS).map((h) => (
         <button
           key={h.key}
           type="button"
@@ -59,7 +61,7 @@ export function Swatches({ editor, onDone }: { editor: Editor; onDone?: () => vo
           }}
         />
       ))}
-      <label className="custom-colour">Custom<input type="color" aria-label="Custom highlight colour" value={/^#[0-9a-f]{6}$/i.test(cur) ? cur : '#fbefa0'} onChange={(e) => editor.chain().focus().setMark('highlight', { color: e.target.value }).run()} /></label>
+      {!compact && <label className="custom-colour" title="Custom colour">Custom<input type="color" aria-label="Custom highlight colour" value={/^#[0-9a-f]{6}$/i.test(cur) ? cur : '#fbefa0'} onChange={(e) => editor.chain().focus().setMark('highlight', { color: e.target.value }).run()} /></label>}
       <button
         type="button"
         className="hl-none"

@@ -8,12 +8,18 @@ import { tell } from '../lib/ask';
 import { fileToData } from '../lib/phonAudio';
 import type { SharedDoc } from '../lib/sharedDocs';
 import { doc, updateDoc } from 'firebase/firestore';
-import { db } from '../lib/firebase';
+import { auth, db } from '../lib/firebase';
+import { StudyHub } from './Modes';
+import { ImportCards, printCards } from './ImportPrint';
+import { SetHero } from './Hero';
+import type { Mode } from './Modes';
+import { UiIcon } from '../components/UiIcon';
 import { sizeOfCards, addCard, addRows, configOf, FIELD_TYPES, imageToData, plainOf, removeCard, reorder, saveConfig, setCell, STYLES, tagsOf, useCards, type Card, type CardValue, type Field, type FieldType, type FlashConfig, type FlashLook } from '../lib/flash';
 import { newId } from '../lib/tasks';
 import '../lib/extras.css';
 
-// A flashcard set: cards to flip, a table to type into like a spreadsheet, and a study view.
+// A flashcard set: cards to flip, a table to type into like a spreadsheet, and ways to study
+// (Flashcards, Learn, Test, Match, Spell and Review, in Modes.tsx).
 
 type View = 'cards' | 'table' | 'study';
 
@@ -501,6 +507,11 @@ export function FlashSet({ d, canEdit }: { d: SharedDoc & { flash?: Partial<Flas
   const [flipped, setFlipped] = useState<Record<string, boolean>>({});
   const [q, setQ] = useState('');
   const [local, setLocal] = useState<FlashConfig | null>(null);
+  const [importing, setImporting] = useState(false);
+  const [printMenu, setPrintMenu] = useState(false);
+  const [start, setStart] = useState<{ mode: Mode | null; n: number }>({ mode: null, n: 0 });
+  const study = (mode: Mode) => (setStart((x) => ({ mode, n: x.n + 1 })), setView('study'), setDesign(false));
+  const add = async () => { const id = await addCard(d.id, cards?.length ?? 0); if (view === 'cards') setOpen(id); };
   const cur = local ?? cfg;
   const saveT = useRef(0);
   const change = (c: FlashConfig) => {
@@ -521,6 +532,7 @@ export function FlashSet({ d, canEdit }: { d: SharedDoc & { flash?: Partial<Flas
   if (!cards) return <div className="dp-msg">Opening the cards…</div>;
   return (
     <div className={'fs v-' + view + (view === 'cards' && design ? ' with-panel' : '')}>
+      {view === 'cards' && !design && <SetHero set={d.id} title={d.title} cfg={cur} cards={cards} onStudy={study} />}
       <div className="fs-bar">
         <span className="seg" role="tablist" aria-label="View">
           {([
@@ -538,13 +550,27 @@ export function FlashSet({ d, canEdit }: { d: SharedDoc & { flash?: Partial<Flas
         </span>
         {view !== 'study' && <input aria-label="Search the cards" className="ma-search fs-search" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search the cards" />}
         <span style={{ flex: 1 }} />
+        {view !== 'study' && cards.length > 0 && (
+          <span className="fs-print" onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as Node) && setPrintMenu(false)}>
+            <button type="button" className="btn" aria-haspopup="menu" aria-expanded={printMenu} onClick={() => setPrintMenu((v) => !v)}><UiIcon name="print" size={15} /> Print <svg className={'fs-chev' + (printMenu ? ' on' : '')} width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg></button>
+            {printMenu && (
+              <span className="menu fs-print-pop" role="menu" onKeyDown={(e) => e.key === 'Escape' && setPrintMenu(false)}>
+                <button type="button" role="menuitem" onClick={() => (setPrintMenu(false), printCards(cur, shown, d.title || 'Flashcards', 'cards'))}><strong>Cut-out cards</strong><span>Fronts, then backs to print on both sides</span></button>
+                <button type="button" role="menuitem" onClick={() => (setPrintMenu(false), printCards(cur, shown, d.title || 'Flashcards', 'list'))}><strong>Word list</strong><span>Every card on one numbered list</span></button>
+              </span>
+            )}
+          </span>
+        )}
+        {canEdit && view !== 'study' && (
+          <button type="button" className="btn" onClick={() => setImporting(true)}><UiIcon name="import" size={15} /> Import</button>
+        )}
         {canEdit && view === 'cards' && (
           <button type="button" className={'btn' + (design ? ' on' : '')} onClick={() => (setDesign((v) => !v), setOpen(null))}>
             Design the cards
           </button>
         )}
-        {canEdit && (
-          <button type="button" className="btn primary" onClick={async () => { const id = await addCard(d.id, cards.length); if (view === 'cards') setOpen(id); }}>
+        {canEdit && view !== 'study' && (
+          <button type="button" className="btn primary" onClick={() => void add()}>
             + Add a card
           </button>
         )}
@@ -553,25 +579,27 @@ export function FlashSet({ d, canEdit }: { d: SharedDoc & { flash?: Partial<Flas
         <div className="fs-main">
           {view === 'cards' &&
             (shown.length ? (
-              <Board set={d.id} cfg={cur} cards={shown} all={cards} canEdit={canEdit} flipped={flipped} onFlip={(id) => setFlipped((f) => ({ ...f, [id]: !f[id] }))} open={open} setOpen={(id) => (setOpen(id), id && setDesign(false))} />
+              <Board set={d.id} cfg={cur} cards={shown} all={cards} canEdit={canEdit} onAdd={!q.trim() ? () => void add() : undefined} flipped={flipped} onFlip={(id) => setFlipped((f) => ({ ...f, [id]: !f[id] }))} open={open} setOpen={(id) => (setOpen(id), id && setDesign(false))} />
             ) : (
               <div className="ma-empty">
                 <strong>{cards.length ? 'Nothing matches' : 'No cards yet'}</strong>
-                <span className="hint">{cards.length ? 'Try another search.' : 'Add cards one by one, or open the table and paste rows from a spreadsheet.'}</span>
+                <span className="hint">{cards.length ? 'Try another search.' : 'Add cards one by one, import a list you already have, or paste rows from a spreadsheet into the table.'}</span>
+                {!cards.length && canEdit && <button type="button" className="btn" onClick={() => setImporting(true)}><UiIcon name="import" size={15} /> Import cards</button>}
               </div>
             ))}
           {view === 'table' && <Table set={d.id} cfg={cur} cards={shown} canEdit={canEdit} onChange={change} />}
-          {view === 'study' && <Study cfg={cur} cards={cards} />}
+          {view === 'study' && <StudyHub key={start.n} start={start.mode} set={d.id} cfg={cur} cards={cards} owner={d.owner === auth.currentUser?.uid} />}
         </div>
         {view === 'cards' && design && <Design cfg={cur} onChange={change} sample={cards[0]} />}
       </div>
+      {importing && <ImportCards set={d.id} cfg={cur} count={cards.length} onClose={() => setImporting(false)} />}
     </div>
   );
 }
 
 // The cards, as a board: grouped by a tag column if you like, and dragged into the order you want.
 // Dropping a card into another group gives it that group's tag.
-function Board({ set, cfg, cards, all, canEdit, flipped, onFlip, open, setOpen }: { set: string; cfg: FlashConfig; cards: Card[]; all: Card[]; canEdit: boolean; flipped: Record<string, boolean>; onFlip: (id: string) => void; open: string | null; setOpen: (id: string | null) => void }) {
+function Board({ set, cfg, cards, all, canEdit, onAdd, flipped, onFlip, open, setOpen }: { set: string; cfg: FlashConfig; cards: Card[]; all: Card[]; canEdit: boolean; onAdd?: () => void; flipped: Record<string, boolean>; onFlip: (id: string) => void; open: string | null; setOpen: (id: string | null) => void }) {
   const tagFields = cfg.fields.filter((f) => f.type === 'tag');
   const [by, setBy] = useState<string>(() => {
     try {
@@ -646,6 +674,7 @@ function Board({ set, cfg, cards, all, canEdit, flipped, onFlip, open, setOpen }
         onDrop={(e) => (e.preventDefault(), e.stopPropagation(), drop(c.id, group ? tag : null))}
       >
         <FlashCard cfg={cfg} card={c} flipped={!!flipped[c.id]} onFlip={() => onFlip(c.id)} />
+        <span className="fs-num" aria-hidden="true">{n}</span>
         {canEdit && (
           <button type="button" className="fs-edit" onClick={() => setOpen(c.id)}>
             Edit
@@ -681,55 +710,12 @@ function Board({ set, cfg, cards, all, canEdit, flipped, onFlip, open, setOpen }
               <span className="hint">{list.length}</span>
             </span>
           )}
-          <div className="fs-grid">{list.map((c) => cell(c, tag))}</div>
+          <div className="fs-grid">
+            {list.map((c) => cell(c, tag))}
+            {canEdit && onAdd && !group && <button type="button" className="fs-add-tile" onClick={onAdd}><span aria-hidden="true">+</span>Add a card</button>}
+          </div>
         </section>
       ))}
-    </div>
-  );
-}
-
-function Study({ cfg, cards }: { cfg: FlashConfig; cards: Card[] }) {
-  const [order, setOrder] = useState<string[]>(() => cards.map((c) => c.id));
-  const [i, setI] = useState(0);
-  const [flip, setFlip] = useState(false);
-  const [backFirst, setBackFirst] = useState(false);
-  useEffect(() => setOrder((o) => [...o.filter((id) => cards.some((c) => c.id === id)), ...cards.filter((c) => !o.includes(c.id)).map((c) => c.id)]), [cards]);
-  const list = order.map((id) => cards.find((c) => c.id === id)).filter(Boolean) as Card[];
-  const c = list[Math.min(i, list.length - 1)];
-  const go = (n: number) => (setFlip(false), setI((x) => (x + n + list.length) % list.length));
-  useEffect(() => {
-    const k = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement).closest('input, textarea, [contenteditable="true"]')) return;
-      if (e.key === 'ArrowRight') go(1);
-      if (e.key === 'ArrowLeft') go(-1);
-      if (e.key === ' ') (e.preventDefault(), setFlip((f) => !f));
-    };
-    window.addEventListener('keydown', k);
-    return () => window.removeEventListener('keydown', k);
-  });
-  if (!c) return <div className="ma-empty"><strong>No cards yet</strong></div>;
-  const shown = backFirst ? { ...cfg, front: cfg.back, back: cfg.front } : cfg;
-  return (
-    <div className="fs-study">
-      <FlashCard cfg={shown} card={c} flipped={flip} onFlip={() => setFlip((f) => !f)} big />
-      <div className="fs-study-bar">
-        <button type="button" className="btn" onClick={() => go(-1)} aria-label="Previous card">
-          ‹
-        </button>
-        <span className="fs-pos">
-          {Math.min(i, list.length - 1) + 1} / {list.length}
-        </span>
-        <button type="button" className="btn" onClick={() => go(1)} aria-label="Next card">
-          ›
-        </button>
-        <button type="button" className="btn small-btn" onClick={() => (setOrder([...order].sort(() => Math.random() - 0.5)), setI(0), setFlip(false))}>
-          Shuffle
-        </button>
-        <button type="button" className={'btn small-btn' + (backFirst ? ' on' : '')} onClick={() => (setBackFirst((v) => !v), setFlip(false))}>
-          {backFirst ? 'Back first' : 'Front first'}
-        </button>
-      </div>
-      <span className="hint">Space turns the card over. The arrow keys move between cards.</span>
     </div>
   );
 }

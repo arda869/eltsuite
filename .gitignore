@@ -14,3 +14,7 @@ preview-out/
 public/offline-player/
 /public/spelling/
 /public/ocr/
+
+# Screenshots written by the browser tests.
+/outputs/
+/test-artifacts/

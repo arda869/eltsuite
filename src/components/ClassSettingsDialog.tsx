@@ -1,6 +1,8 @@
 import { SpellingFields } from '../spelling/SpellingFields';
 import type {Spelling} from '../spelling/model';
-import { LessonStylePicker } from './LessonStylePicker';
+import { ClassNameField, ClassAppearanceFields } from './ClassFields';
+import { UiIcon } from './UiIcon';
+import './class-windows.css';
 import { lessonStyleOf, type LessonStyle } from '../lib/lessonStyle';
 import { TrainingProfileFields, profileFromClass } from '../training/TrainingProfileFields';
 import { ClassProfileFields, defaultProfile } from '../ai/ClassProfileFields';
@@ -31,6 +33,8 @@ export function meetingProvider(url: string) {
 }
 
 export function ClassSettingsDialog({ c, onClose }: { c: ClassDoc; onClose: () => void }) {
+  const sections = [{id:'about',label:'About',icon:'info'},{id:'looks',label:'Looks',icon:'design'},{id:'meeting',label:'Online meeting',icon:'video'},{id:'live',label:'Live',icon:'present'},{id:'people',label:'People',icon:'groups'},{id:'writing',label:'Writing',icon:'pen'}];
+  const [section,setSection] = useState('about');
   const [trainingProfile,setTrainingProfile]=useState(profileFromClass(c.trainingProfile,c.level));
   const [learningProfile,setLearningProfile]=useState(c.learningProfile ?? defaultProfile);
   const [spelling,setSpelling]=useState<Spelling>(c.spelling??{});
@@ -119,6 +123,7 @@ export function ClassSettingsDialog({ c, onClose }: { c: ClassDoc; onClose: () =
 
   async function submit(e: FormEvent) {
     e.preventDefault();
+    if (start && end && end < start) {setSection('about');setError('The finish date must be on or after the start date.');return;}
     if (link && !/^https:\/\/[^\s]+\.[^\s]+/i.test(link)) return setError('The meeting link should start with https://');
     setBusy(true);
     setError('');
@@ -134,15 +139,14 @@ export function ClassSettingsDialog({ c, onClose }: { c: ClassDoc; onClose: () =
 
   return (
     <div className="scrim" onMouseDown={(e) => e.target === e.currentTarget && tryClose()}>
-      <form className="dialog wide cs-dialog" role="dialog" aria-modal="true" aria-labelledby="cs-title" onSubmit={submit}>
+      <form className="dialog wide cs-dialog" role="dialog" aria-modal="true" aria-labelledby="cs-title" noValidate onSubmit={submit}>
         <h2 id="cs-title">Class settings</h2>
 
+        <div className="cs-layout"><nav className="cs-navigation" role="tablist" aria-orientation="vertical" aria-label="Class settings sections" onKeyDown={event => {if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;event.preventDefault();const index = sections.findIndex(item => item.id === section);const next = sections[(index + (event.key === 'ArrowDown' ? 1 : sections.length - 1)) % sections.length];setSection(next.id);requestAnimationFrame(() => document.getElementById(`cs-nav-${next.id}`)?.focus());}}>{sections.map(item => <button type="button" role="tab" key={item.id} id={`cs-nav-${item.id}`} aria-controls={`cs-panel-${item.id}`} aria-selected={section === item.id} tabIndex={section === item.id ? 0 : -1} onClick={() => setSection(item.id)}><UiIcon name={item.icon} size={17}/>{item.label}</button>)}</nav><div className="cs-panels">
+        <section className="cs-panel" role="tabpanel" id="cs-panel-about" aria-labelledby="cs-nav-about" hidden={section !== 'about'}>
         <h3 className="cs-sec">About the class</h3>
 
-        <label className="field">
-          Class name
-          <input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} />
-        </label>
+        <ClassNameField value={name} onChange={setName}/>
         <ClassKindPicker kind={kind} onChange={setKind} uid={auth.currentUser?.uid} inSettings />
         <ClassDatesFields start={start} end={end} setStart={setStart} setEnd={setEnd} />
         {c.kind === 'training' && kind === 'language' && (
@@ -162,24 +166,16 @@ export function ClassSettingsDialog({ c, onClose }: { c: ClassDoc; onClose: () =
         {kind === 'language' && <ClassProfileFields value={learningProfile} onChange={setLearningProfile}/>}
         {kind === 'training' && <TrainingProfileFields value={trainingProfile} onChange={v=>{setTrainingProfile(v);setLevel(v.programme);}}/>}
 
+        </section>
+        <section className="cs-panel" role="tabpanel" id="cs-panel-looks" aria-labelledby="cs-nav-looks" hidden={section !== 'looks'}>
         <h3 className="cs-sec">How it looks</h3>
-        <LessonStylePicker value={lessonStyle} onChange={setLessonStyle} />
-        <div className="field">
-          Theme colour
-          <div className="swatches" role="radiogroup" aria-label="Theme colour">
-            {THEMES.map((t) => (
-              <button type="button" key={t.key} role="radio" aria-checked={themeColor === t.key} className="swatch" onClick={() => setThemeColor(t.key)}>
-                <span className="dot" style={{ background: t.accent }} />
-                {t.name}
-              </button>
-            ))}
-          </div>
-          <span className="hint">Green and red stay reserved for right and wrong answers.</span>
-        </div>
+        <ClassAppearanceFields style={lessonStyle} onStyle={setLessonStyle} theme={themeColor} onTheme={setThemeColor}/>
         <div style={{ ['--accent' as string]: THEMES.find((t) => t.key === themeColor)?.accent }}>
           <CoverPicker classId={c.id} value={cover} onChange={setCover} />
         </div>
 
+        </section>
+        <section className="cs-panel" role="tabpanel" id="cs-panel-meeting" aria-labelledby="cs-nav-meeting" hidden={section !== 'meeting'}>
         <h3 className="cs-sec">Online meeting</h3>
         <div className="field">
           <span className="sr-only">Meeting link</span>
@@ -216,6 +212,8 @@ export function ClassSettingsDialog({ c, onClose }: { c: ClassDoc; onClose: () =
           </>
         )}
 
+        </section>
+        <section className="cs-panel" role="tabpanel" id="cs-panel-live" aria-labelledby="cs-nav-live" hidden={section !== 'live'}>
         <h3 className="cs-sec">Live lessons</h3>
         <div className="field">
           <span>While teaching</span>
@@ -253,6 +251,8 @@ export function ClassSettingsDialog({ c, onClose }: { c: ClassDoc; onClose: () =
           </div>
           <span className="hint">{tr('Outside live lessons, learners always play sounds themselves.')}</span>
         </div>
+        </section>
+        <section className="cs-panel" role="tabpanel" id="cs-panel-people" aria-labelledby="cs-nav-people" hidden={section !== 'people'}>
         <h3 className="cs-sec">People</h3>
         <div className="field">
           <span>What to call people in this class</span>
@@ -348,6 +348,8 @@ export function ClassSettingsDialog({ c, onClose }: { c: ClassDoc; onClose: () =
         </div>
         <TeachersPanel c={c} />
 
+        </section>
+        <section className="cs-panel" role="tabpanel" id="cs-panel-writing" aria-labelledby="cs-nav-writing" hidden={section !== 'writing'}>
         <h3 className="cs-sec">Writing</h3>
         <div className="field">
           <span className="row-between">
@@ -381,6 +383,7 @@ export function ClassSettingsDialog({ c, onClose }: { c: ClassDoc; onClose: () =
           )}
         </div>
         <SpellingFields label="Class spelling" value={spelling} onChange={setSpelling} inherit/>
+        </section></div></div>
         <div className="cs-foot">
           {leaving ? (
             <>

@@ -37,7 +37,8 @@ try {
   await page.locator('.task-editor').waitFor();
   const insert = page.locator('.task-insert').last();
   await insert.locator('summary').click();
-  await insert.getByRole('button', { name: 'Import a task' }).click();
+  await page.getByRole('tab', { name: 'Upload material' }).click();
+  await page.getByRole('dialog', { name: 'Add a task' }).getByRole('button', { name: 'Import a task' }).click();
   const dialog = page.getByRole('dialog', { name: 'Import a task' });
   await dialog.waitFor();
 
@@ -99,12 +100,13 @@ try {
   await pdfPage.close();
   await dialog.getByLabel('Upload existing materials').setInputFiles({ name: 'Invitation.pdf', mimeType: 'application/pdf', buffer: pdf });
   await dialog.getByRole('region', { name: 'Selected source' }).getByText('Invitation.pdf').waitFor({ timeout: 30000 });
+  await dialog.getByRole('button', { name: 'Next: mark the part' }).click();
   await dialog.getByLabel('Choose answer key file').setInputFiles({ name: 'Invitation key.pdf', mimeType: 'application/pdf', buffer: keyPdf });
   await dialog.getByRole('region', { name: 'Answer key (optional)' }).getByText('Invitation key.pdf').waitFor({ timeout: 30000 });
   await dialog.getByLabel('I have permission to use and adapt these materials.').check();
   assert.ok(await dialog.getByRole('button', { name: 'Make the task' }).isEnabled());
   await dialog.getByRole('button', { name: 'Make the task' }).click();
-  await dialog.getByText('2. Review your rebuilt materials').waitFor({ timeout: 30000 });
+  await dialog.getByText('Review your rebuilt task and private key').waitFor({ timeout: 30000 });
   await dialog.screenshot({ path: 'outputs/pr282/import-review.png' });
   await dialog.getByLabel('I’ve checked the content, answer keys and import notes.').check();
   await dialog.getByRole('button', { name: 'Add reviewed task' }).click();
@@ -126,13 +128,15 @@ try {
   // The answer-key upload is optional. A listening source without one still
   // becomes an editable task, and its blank key cannot mark a guess wrong.
   await page.locator('.task-insert').last().locator('summary').click();
+  await page.getByRole('tab', { name: 'Upload material' }).click();
   await page.getByRole('button', { name: 'Import a task' }).last().click();
   const noKeyDialog = page.getByRole('dialog', { name: 'Import a task' });
   await noKeyDialog.getByLabel('Upload existing materials').setInputFiles({ name: 'Listening.txt', mimeType: 'text/plain', buffer: Buffer.from('NOKEY_IMPORT_VERIFICATION\nListen and complete the missing word.') });
   await noKeyDialog.getByRole('region', { name: 'Selected source' }).getByText('Listening.txt').waitFor();
+  await noKeyDialog.getByRole('button', { name: 'Next: mark the part' }).click();
   await noKeyDialog.getByLabel('I have permission to use and adapt these materials.').check();
   await noKeyDialog.getByRole('button', { name: 'Make the task' }).click();
-  await noKeyDialog.getByText('2. Review your rebuilt materials').waitFor({ timeout: 30000 });
+  await noKeyDialog.getByText('Review your rebuilt task and private key').waitFor({ timeout: 30000 });
   await noKeyDialog.getByLabel('I’ve checked the content, answer keys and import notes.').check();
   await noKeyDialog.getByRole('button', { name: 'Add reviewed task' }).click();
   await noKeyDialog.waitFor({ state: 'detached', timeout: 30000 });

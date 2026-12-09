@@ -48,19 +48,22 @@ const byLevel = (classes: OrgClass[]) => {
 };
 const today = () => new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
 
+const LEDGER_ICON: Record<string, string> = { teachers: 'person', invites: 'message', orgs: 'groups', classes: 'classes', space: 'archive', library: 'folder', brand: 'picture', rules: 'settings', admins: 'lock', codes: 'link' };
+
 // What needs a look, most pressing first; a calm line when nothing does.
 function Ledger({ items, go, calm }: { items: Attention[]; go: Go; calm: string }) {
   const high = items.filter((i) => !i.low);
   const low = items.filter((i) => i.low);
   return (
     <section className={'hq-ledger' + (items.length ? '' : ' calm')} aria-labelledby="hq-ledger-h">
-      <h2 id="hq-ledger-h">{items.length ? 'Worth a look' : 'All in order'}</h2>
+      <h2 id="hq-ledger-h">{!items.length && <span className="hq-ledger-ok" aria-hidden="true"><UiIcon name="check" size={16} /></span>}{items.length ? 'Worth a look' : 'All in order'}</h2>
       {!items.length ? (
         <p>{calm}</p>
       ) : (
         <ul>
           {[...high, ...low].map((i) => (
             <li key={i.k} className={i.low ? 'low' : ''}>
+              <span className="hq-ledger-ic" aria-hidden="true"><UiIcon name={LEDGER_ICON[i.go.tab] ?? 'info'} size={18} /></span>
               <span className="hq-ledger-n" aria-hidden={!i.n}>
                 {i.n || ''}
               </span>
@@ -80,12 +83,12 @@ function Ledger({ items, go, calm }: { items: Attention[]; go: Go; calm: string 
 }
 
 // The few numbers that describe the place, in one strip.
-function Figures({ items }: { items: { n: string | number; label: string; sub?: string; go?: () => void }[] }) {
+function Figures({ items }: { items: { n: string | number; label: string; sub?: string; icon?: string; go?: () => void }[] }) {
   return (
     <dl className="hq-figs">
       {items.map((f) => (
         <div key={f.label} className={f.go ? 'go' : ''}>
-          <dt>{f.label}</dt>
+          <dt>{f.icon && <span className="hq-figs-ic" aria-hidden="true"><UiIcon name={f.icon} size={16} /></span>}{f.label}</dt>
           <dd>
             {f.go ? (
               <button type="button" onClick={f.go} aria-label={`${f.label}: ${f.n}. Open`}>
@@ -120,6 +123,15 @@ export function OrgOverview({ d, go }: { d: OrgData; go: Go }) {
   return (
     <div className="hq-page">
       <PageHead title={org.name} lede={`${today()}.${d.loading ? '' : items.length ? ` ${plural(items.filter((i) => !i.low).length || items.length, 'thing')} worth a look.` : ' Nothing needs you today.'}`} />
+      <Figures
+        items={[
+          { n: teachers.length, icon: 'person', label: 'Teachers', sub: [plural(org.adminEmails.length, 'admin'), org.allow?.trainers ? plural(trainers, 'trainer') : ''].filter(Boolean).join(', '), go: () => go({ tab: 'teachers' }) },
+          { n: d.loading ? '…' : active.length, icon: 'classes', label: 'Classes', sub: !active.length ? 'None yet' : !learners ? 'No learners yet' : `About ${Math.round(learners / active.length)} learners a class`, go: () => go({ tab: 'classes' }) },
+          { n: d.loading ? '…' : learners, icon: 'groups', label: 'Learners', sub: teachers.length && learners ? `About ${Math.round(learners / teachers.length)} for each teacher` : learners ? undefined : 'Share a class code to start' },
+          { n: fmtBytes(used), icon: 'archive', label: 'Space used', sub: `${fmtGb(given)} given out of ${fmtGb(org.limitGb)}`, go: () => go({ tab: 'space' }) },
+          { n: waiting, icon: 'message', label: 'Invitations waiting', sub: waiting ? (old ? `${old} for more than a week` : 'All sent this week') : 'Nobody is waiting', go: () => go({ tab: 'invites' }) },
+        ]}
+      />
       {!d.loading && <Ledger items={items} go={go} calm="Every teacher has a class, every class has learners, nobody is short of space and no invitation is waiting long." />}
       {setup.some((s) => !s.done) && (
         <Panel title={`Getting ${org.name} ready`} className="hq-setup">
@@ -142,15 +154,6 @@ export function OrgOverview({ d, go }: { d: OrgData; go: Go }) {
           </ol>
         </Panel>
       )}
-      <Figures
-        items={[
-          { n: teachers.length, label: 'Teachers', sub: [plural(org.adminEmails.length, 'admin'), org.allow?.trainers ? plural(trainers, 'trainer') : ''].filter(Boolean).join(', '), go: () => go({ tab: 'teachers' }) },
-          { n: d.loading ? '…' : active.length, label: 'Classes', sub: !active.length ? 'None yet' : !learners ? 'No learners yet' : `About ${Math.round(learners / active.length)} learners a class`, go: () => go({ tab: 'classes' }) },
-          { n: d.loading ? '…' : learners, label: 'Learners', sub: teachers.length && learners ? `About ${Math.round(learners / teachers.length)} for each teacher` : learners ? undefined : 'Share a class code to start' },
-          { n: fmtBytes(used), label: 'Space used', sub: `${fmtGb(given)} given out of ${fmtGb(org.limitGb)}`, go: () => go({ tab: 'space' }) },
-          { n: waiting, label: 'Invitations waiting', sub: waiting ? (old ? `${old} for more than a week` : 'All sent this week') : 'Nobody is waiting', go: () => go({ tab: 'invites' }) },
-        ]}
-      />
       <div className="hq-grid">
         <Panel title="Learners by level" action={<button type="button" className="btn link small" onClick={() => go({ tab: 'classes' })}>Classes</button>}>
           <Bars data={byLevel(active)} unit="learners" />
@@ -223,28 +226,28 @@ export function SuperOverview({ d, go }: { d: SuperData; go: Go }) {
   return (
     <div className="hq-page">
       <PageHead title="Your admin workspace" lede={`${today()}.${d.loading ? '' : items.length ? ` ${plural(items.filter((i) => !i.low).length || items.length, 'thing')} worth a look.` : ' Nothing needs you today.'}`} />
+      <Figures
+        items={[
+          { n: teachers.length, icon: 'person', label: 'Teachers', sub: `${fresh} new this week`, go: () => go({ tab: 'teachers' }) },
+          { n: orgs.length, icon: 'groups', label: 'Organisations', sub: `${plural(orgs.reduce((n, o) => n + Object.keys(o.teachers).length, 0), 'teacher')} in them`, go: () => go({ tab: 'orgs' }) },
+          { n: d.loading ? '…' : active.length, icon: 'classes', label: 'Classes' },
+          { n: d.loading ? '…' : learners, icon: 'groups', label: 'Learners' },
+          { n: fmtBytes(used), icon: 'archive', label: 'Space used', sub: 'Files, as last measured' },
+          { n: paused, icon: 'lock', label: 'Paused', sub: paused ? 'Accounts you paused' : 'No account paused', go: paused ? () => go({ tab: 'teachers', f: 'paused' }) : undefined },
+        ]}
+      />
       {!d.loading && <Ledger items={items} go={go} calm="No account is full, every organisation has an admin and gives out only the space it has." />}
       <section className="hq-start" aria-labelledby="hq-start-title">
         <div className="hq-start-head"><div><h2 id="hq-start-title">What do you need to do?</h2><p>Start with a teacher, an organisation or a setting.</p></div><form className="hq-find" onSubmit={e=>{e.preventDefault();go({tab:'teachers',q:findTeacher.trim()});}}><label className="hq-sr" htmlFor="admin-find-teacher">Find a teacher by name or email</label><input id="admin-find-teacher" value={findTeacher} onChange={e=>setFindTeacher(e.target.value)} placeholder="Teacher’s name or email"/><button className="btn" type="submit"><UiIcon name="person" size={16}/>Find teacher</button></form></div>
         <div className="hq-start-grid">{[
           {title:'Manage a teacher',text:'Account, plan, apps and teaching privileges.',icon:'person',tab:'teachers'},
-          {title:'Invite teachers',text:'Create and manage invitation codes.',icon:'plus',tab:'codes'},
+          {title:'Invite teachers',text:'Make invitation codes and see who has joined.',icon:'link',tab:'codes'},
           {title:'Teacher trainers',text:'Independent teachers with training-course access.',icon:'classes',tab:'teachers',f:'trainers'},
           {title:'Manage an organisation',text:'People, classes, policies and shared resources.',icon:'groups',tab:'orgs'},
           {title:'Review AI usage',text:'Allowances, access and usage in one place.',icon:'board',tab:'ai'},
-          {title:'Configure the product',text:'App availability and default experience.',icon:'settings',tab:'apps'},
-        ].map(x=><button type="button" key={x.title} className="hq-start-card" onClick={()=>go({tab:x.tab,f:x.f})}><UiIcon name={x.icon} size={20}/><span><b>{x.title}</b><span>{x.text}</span></span><span aria-hidden="true">→</span></button>)}</div>
+          {title:'Set up the product',text:'Which apps teachers see, and the sounds everyone hears.',icon:'suite',tab:'apps'},
+        ].map(x=><button type="button" key={x.title} className="hq-start-card" onClick={()=>go({tab:x.tab,f:x.f})}><span className="hq-start-ic" aria-hidden="true"><UiIcon name={x.icon} size={18}/></span><span><b>{x.title}</b><span>{x.text}</span></span><span aria-hidden="true">→</span></button>)}</div>
       </section>
-      <Figures
-        items={[
-          { n: teachers.length, label: 'Teachers', sub: `${fresh} new this week`, go: () => go({ tab: 'teachers' }) },
-          { n: orgs.length, label: 'Organisations', sub: `${plural(orgs.reduce((n, o) => n + Object.keys(o.teachers).length, 0), 'teacher')} in them`, go: () => go({ tab: 'orgs' }) },
-          { n: d.loading ? '…' : active.length, label: 'Classes' },
-          { n: d.loading ? '…' : learners, label: 'Learners' },
-          { n: fmtBytes(used), label: 'Space used', sub: 'Files, as last measured' },
-          { n: paused, label: 'Paused', sub: paused ? 'Accounts you paused' : 'No account paused', go: paused ? () => go({ tab: 'teachers', f: 'paused' }) : undefined },
-        ]}
-      />
       <details className="hq-insights"><summary>Usage and growth details</summary><div className="hq-grid">
         <Panel title="New teachers" action={<span className="hint">a bar a week</span>}>
           <Bars data={weeks} unit="teachers" />

@@ -34,6 +34,31 @@ Every word on the site, in emails and in notifications follows this. Read it bef
   stumble on.
 - Use the ellipsis character (…) and curly quotes (“ ” ’) in visible text.
 
+## How ELT Suite screens stay consistent
+
+Every new or changed screen follows these. Change them only when the owner asks.
+
+- **One control per job.** If two screens do the same thing, they use the same component, not a copy
+  that looks alike.
+- **Same words for the same thing.** Screen and Paper (not Digital, Online or Worksheet). As a learner
+  (not Learner preview or Learner view).
+- **One chevron.** Menus that open use the drawn chevron, turned when open. No ▾ ▴ ▸ characters.
+- **Make, not create.** “Make a task with AI”, “Make a new version”. “Create” stays only in “Create my
+  account”.
+- **Confirmations say what goes:** the thing, the consequence, “You can’t undo this.” The button names
+  the action.
+- **Empty states say how to fill them**, and offer the same ways to start wherever the thing is the
+  same (a blank lesson in Classes, standalone lessons and the Resource Hub editor).
+- **The logo goes to the app’s start.** Breadcrumbs name real places, after the app’s name, never
+  repeating it.
+- **The top left is built one way** (`src/identity.css`): for teachers, the icon of the app they are in
+  (28 px, 12 px from the edge), then “ELT Suite” small above the app’s name. A file shows its app’s icon,
+  then its kind and title. Learners, the public site and sign-in show the ELT Suite mark.
+- **Same height in a row:** 36 px in bars and panels, 30 px when small. Icons are centred in their tiles.
+  Spacing comes from 4, 8, 12, 16, 24, 32, 48 and 64 px.
+- **Paper settings live with the task.** The instruction pair, gaps and writing space are set in the
+  task, not in a separate bar or fold.
+
 ## How printed worksheets look
 
 Every printed or PDF worksheet, test, answer key and set of cut-out cards follows this. It is the
@@ -125,6 +150,17 @@ never wrong where the first was right, and faster. A new model needs its prices 
 `functions/costs/pricing.js` first. Pictures, speech, transcription and songs use their own models
 (`functions/ai/illustration.js`, `functions/speech/`, `functions/songs/`).
 
+Super Admin → AI routing can save a model for each job, but the jobs that make, check, correct and key
+tasks (`GATED_ACTIONS` in `models.js`) run on their default until another model's pass is recorded in
+`PROVEN_MODELS`, with its date and result. Until then a saved route for them is set aside, with its
+thinking level.
+
+Task design principles (`functions/ai/creation-guidance.js`) go to the jobs that make a task. They are
+our own words and stand alone: never put a title, author, publisher, link, file ID or reference code
+for anything they were drawn from in that file, any prompt or any server code. What the model is never
+told, it can't repeat to a teacher. `test/ai/task-quality.test.mjs` checks this. Keep the principles
+short: a long checklist made tasks longer and worse.
+
 ## Importing a task
 
 Import (`src/materials/MaterialImport.tsx`, `functions/ai/materials.js`) only ever makes tasks. Every
@@ -200,3 +236,11 @@ everyone watch the tracks grow. Everyone can open all the tracks afterwards. A r
 in total, by day and by organisation; `recordResourceHubSearch` keeps search words (no names) and
 searches with no results. The super admin dashboard (`ResourceActivityMetrics.tsx`) downloads the
 full report, the figures by day and the searches as CSV.
+
+## Trust and privacy pages
+
+`src/public/Trust.tsx` holds the public trust pages (`/trust`, privacy, learners’ privacy, terms,
+acceptable use, cookies and storage, accessibility, security, services we use, and for schools). Each
+starts with “The short version”. Keep them true to the code: when you add an outside service, a kind
+of browser storage, a retention period or an AI provider, update the matching page and `TRUST_UPDATED`.
+Pages marked `review` are still being checked with legal advice; never invent company details.

@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en-GB"><head><meta charset="utf-8"><title>06 Activities, rows 1–19</title>
+<link rel="stylesheet" href="../assets/base.css"><link rel="stylesheet" href="../assets/rows.css">
+<script src="../assets/icons.js"></script><script src="../assets/rows-data.js"></script><script src="../assets/rows.js"></script>
+<style>
+.agcard { width: 250px; background: #fff; border-radius: 14px; padding: 16px 16px 12px; box-shadow: 0 0 0 1px var(--hair), 0 10px 22px -16px rgba(0,0,0,.4); font: 15px/1.4 var(--serif); }
+.agcard .rk { font: 800 12px var(--sans); color: var(--accent-text); margin-bottom: 4px; }
+.agrow { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--hair); display: flex; align-items: center; gap: 8px; font: 700 12px var(--sans); color: var(--muted); }
+.gal { display: grid; grid-template-columns: repeat(4, 170px); gap: 16px; }
+.gt { background: #fff; border-radius: 14px; padding: 12px; box-shadow: 0 0 0 1px var(--hair); font: 700 13.5px var(--sans); }
+.gt .gi { height: 70px; border-radius: 10px; background: var(--surface); margin-bottom: 12px; display: grid; place-items: center; color: var(--muted); }
+.gt.on { box-shadow: 0 0 0 2px var(--accent); }
+.gt small { display: block; font: 500 12px var(--sans); color: var(--muted); margin-top: 4px; }
+.bingo { display: grid; grid-template-columns: repeat(4, 86px); grid-auto-rows: 86px; gap: 8px; }
+.bingo > div { background: #fff; border-radius: 10px; display: grid; place-items: center; text-align: center; padding: 8px; font: 600 15px/1.2 var(--serif); text-wrap: balance; box-shadow: 0 0 0 1px var(--hair); }
+.bingo > div.hit { background: color-mix(in srgb, var(--accent) 16%, white); box-shadow: 0 0 0 2px var(--accent); }
+.fsw { width: 420px; display: flex; flex-direction: column; gap: 8px; padding: 16px; }
+.fswc { border: 1px solid var(--hair-strong); border-radius: 12px; padding: 12px 12px; display: grid; grid-template-columns: 1fr 150px; gap: 12px; align-items: center; font: 15px var(--serif); }
+.fswc.done { background: #f3f7f3; border-color: #cfdccf; }
+.fswc .nm { display: flex; align-items: center; gap: 8px; font: 700 13px var(--sans); }
+.pel { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding: 16px; width: 560px; }
+.pel h6 { margin: 0 0 8px; font: 800 10.5px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.pc { border-radius: 10px; padding: 12px 12px; margin-bottom: 8px; font: 15px var(--serif); box-shadow: 0 0 0 1px var(--hair-strong); background: #fff; }
+.pc.sel { box-shadow: 0 0 0 2px var(--accent); }
+.pc.m { background: var(--surface); }
+.mz-lab { align-self: flex-start; display: flex; align-items: center; gap: 8px; font: 800 11px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.mz-lab b { width: 24px; height: 24px; border-radius: 50%; background: var(--ink); color: #fff; display: grid; place-items: center; letter-spacing: 0; }
+.mz-scr { width: 580px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.mz-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; font: 700 14px var(--sans); }
+.mz-fb { padding: 8px 12px; border-radius: 10px; background: #f8e6e1; color: #7a3424; font: 500 13px var(--sans); }
+.mz-rules, .mz-prules { display: flex; gap: 8px; flex-wrap: wrap; }
+.mz-rules span { height: 30px; display: inline-flex; align-items: center; gap: 4px; padding: 0 12px; border-radius: 99px; background: #f1f0ed; font: 600 13px var(--sans); color: #4b4741; }
+.mz-ask { --control-h: 36px; display: flex; align-items: center; gap: 8px; padding-top: 12px; border-top: 1px solid var(--hair); }
+.mz-ask .btn { height: 36px; gap: 4px; }
+.mz-say { display: inline-flex; align-items: center; gap: 8px; font: 600 17px var(--serif); white-space: nowrap; }
+.mz-prules { margin: 0 0 4px; font: 700 7.5px var(--sans); color: var(--p-ink); }
+.mz-prules span { border: .6px solid var(--accent); color: var(--accent); border-radius: 99px; padding: 1px 8px; }
+.mz-ans { margin-top: 8px; display: flex; align-items: flex-end; gap: 4px; font: 700 9px var(--sans); }
+.mz-ans i { width: 40px; border-bottom: .6px solid var(--p-ink); height: 10px; }
+.maze { display: grid; grid-template-columns: repeat(5, 92px); gap: 8px; }
+.maze > div { height: 54px; border-radius: 10px; display: grid; place-items: center; font: 600 14px var(--serif); background: #fff; box-shadow: 0 0 0 1px var(--hair-strong); }
+.maze .p { background: color-mix(in srgb, var(--accent) 22%, white); box-shadow: 0 0 0 2px var(--accent); }
+.maze .n { background: #fff; box-shadow: 0 0 0 2px var(--accent), 0 0 0 6px color-mix(in srgb, var(--accent) 18%, transparent); }
+.maze .x { color: var(--faint); background: #f1efeb; }
+.maze .s, .maze .e { background: var(--ink); color: #fff; font: 800 12px var(--sans); }
+.lg { border-collapse: collapse; font: 13px var(--sans); }
+.lg td, .lg th { border: 1px solid var(--hair-strong); width: 34px; height: 34px; text-align: center; }
+.lg th { font: 700 11px var(--sans); color: var(--muted); background: var(--paper-soft); }
+.lg th.v { writing-mode: vertical-rl; transform: rotate(180deg); height: 84px; padding: 4px 0; }
+.lg th.r { width: auto; text-align: right; padding: 0 8px; white-space: nowrap; }
+.lg .t { color: var(--right); font-weight: 800; } .lg .c { color: var(--faint); }
+.lg .gb { border-left: 2px solid var(--ink); } .lg .gt2 { border-top: 2px solid var(--ink); }
+.form { width: 430px; padding: 16px 16px; font-size: 13px; }
+.form .fh { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--ink); padding-bottom: 8px; margin-bottom: 12px; font: 800 15px var(--sans); }
+.form .fr { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+.form label { display: flex; flex-direction: column; gap: 4px; font: 700 11px var(--sans); color: var(--muted); }
+.form .in { height: 32px; border: 1px solid var(--hair-strong); border-radius: 8px; display: flex; align-items: center; padding: 0 10px; font: 500 14px var(--sans); color: var(--ink); }
+.stars { color: var(--accent); letter-spacing: 3px; font-size: 18px; }
+.cal { display: inline-grid; grid-template-columns: repeat(3, auto); gap: 8px; }
+.caller { width: 640px; display: grid; grid-template-columns: 250px 1fr; }
+.caller .now { background: var(--ink); color: #fff; padding: 24px; display: flex; flex-direction: column; gap: 12px; }
+.caller .now b { font: 600 40px/1.1 var(--serif); }
+.called { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; padding: 16px; }
+.called span { border-radius: 8px; padding: 8px 4px; text-align: center; font: 600 12.5px var(--serif); background: var(--surface); color: var(--faint); }
+.called span.c { background: color-mix(in srgb, var(--accent) 16%, white); color: var(--accent-text); }
+</style></head><body>
+<div class="board">
+  <div class="board-head"><div>
+    <div class="board-kicker">Board 06 · Rows 1–19</div>
+    <h1 class="board-title">Activities: calmer screens, plainer paper, three new kinds</h1>
+    <p class="board-lede">Each card is one row of the brief: the request, links to the Before captures, the proposed design, how it works and what Codex needs. Row 7 (board counters) is designed in full on board 02. Paper follows the worksheet house style; learner screens use the app’s own tokens.</p>
+  </div><span class="tag-proposed">Proposed design</span></div>
+  <div data-row="1"></div><div data-row="2"></div><div data-row="3"></div><div data-row="4"></div><div data-row="5"></div><div data-row="6"></div>
+  <div data-row="7"></div><div data-row="8"></div><div data-row="9"></div><div data-row="10"></div><div data-row="11"></div><div data-row="12"></div>
+  <div data-row="13"></div><div data-row="14"></div><div data-row="15"></div><div data-row="16"></div><div data-row="17"></div><div data-row="18"></div><div data-row="19"></div>
+</div>
+<script>
+const C = ['#d98f63', '#529c9b', '#738dc0', '#a07bac', '#83a47d', '#d6a04b'];
+const av = (t, i) => `<span class="av" style="background:${C[i % 6]}">${t}</span>`;
+const avs = (names) => `<span class="avs">${names.map((t, i) => av(t, i)).join('')}</span>`;
+const paper = (title, inner, pg = 1) => `<div class="paper"><div class="pb"><div class="l"><i></i><b>${title}</b></div><div class="r"></div></div><div class="ex">${inner}</div><div class="foot"><span>B1 Evening · ${title}</span><b>${pg}</b></div></div>`;
+const exh = (n, t) => `<div class="exh"><b>${n}</b><span>${t}</span></div>`;
+// Language maze (row 17), after the two references: Navigate's wall maze (words in cells, thick walls,
+// an arrow in and an arrow out) and Pronunciation Games' rule maze (a sound tells you which way to turn).
+const MZ = {
+  words: [['went', 'go', 'made', 'drank', 'ran', 'swim'], ['bought', 'saw', 'ate', 'eated', 'wrote', 'eat'], ['see', 'writed', 'think', 'thought', 'sang', 'buyed'], ['take', 'runned', 'give', 'found', 'gave', 'took']],
+  path: [[0, 0], [0, 1], [1, 1], [2, 1], [2, 0], [3, 0], [4, 0], [4, 1], [4, 2], [3, 2], [3, 3], [4, 3], [5, 3]],
+  // v c,r = wall on the right of cell (c,r); h c,r = wall under it
+  walls: ['v0,0', 'v1,2', 'v2,2', 'v0,3', 'v2,3', 'v4,1', 'h1,0', 'h3,0', 'h5,0', 'h2,1', 'h3,1', 'h1,2', 'h4,2', 'h5,2'],
+};
+function wallMaze({ paper = false, upto = 0, wrong = null } = {}) {
+  const W = paper ? 44 : 84, H = paper ? 34 : 58, C = 6, R = 4, pad = paper ? 14 : 22, ink = paper ? 'var(--accent)' : '#3d3a36', ww = paper ? 2.2 : 4.5;
+  const X = c => pad + c * W, Y = r => pad + r * H;
+  let s = `<svg viewBox="0 0 ${C * W + 2 * pad} ${R * H + 2 * pad}" style="width:100%;display:block">`;
+  const onPath = (c, r) => MZ.path.slice(0, upto + 1).some(([a, b]) => a === c && b === r);
+  for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) {
+    const vis = !paper && onPath(c, r), cur = !paper && MZ.path[upto][0] === c && MZ.path[upto][1] === r, bad = wrong && wrong[0] === c && wrong[1] === r;
+    s += `<rect x="${X(c)}" y="${Y(r)}" width="${W}" height="${H}" fill="${bad ? '#f8e6e1' : vis ? 'color-mix(in srgb, var(--accent) 16%, white)' : '#fff'}" stroke="${paper ? '#d6d3cd' : '#ebe8e3'}" stroke-width="${paper ? .5 : 1}"/>`;
+    if (cur) s += `<rect x="${X(c) + 5}" y="${Y(r) + 5}" width="${W - 10}" height="${H - 10}" rx="8" fill="#fff" stroke="var(--accent)" stroke-width="2.5"/>`;
+  }
+  if (!paper && upto > 0) s += `<polyline points="${MZ.path.slice(0, upto + 1).map(([c, r]) => `${X(c) + W / 2},${Y(r) + H / 2 + 14}`).join(' ')}" fill="none" stroke="var(--accent)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="0 7" opacity=".9"/>`;
+  for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) {
+    const bad = wrong && wrong[0] === c && wrong[1] === r;
+    s += `<text x="${X(c) + W / 2}" y="${Y(r) + H / 2 + (paper ? 3.5 : 5)}" text-anchor="middle" font-family="Fraunces, serif" font-size="${paper ? 10 : 16}" fill="${bad ? '#a5432e' : '#262420'}"${bad ? ' text-decoration="line-through"' : ''}>${MZ.words[r][c]}</text>`;
+  }
+  // walls: inner ones, then the frame with a gap in at the top left and out at the bottom right
+  let d = '';
+  for (const k of MZ.walls) { const [c, r] = k.slice(1).split(',').map(Number); d += k[0] === 'v' ? `M${X(c + 1)} ${Y(r)}V${Y(r + 1)}` : `M${X(c)} ${Y(r + 1)}H${X(c + 1)}`; }
+  d += `M${X(1)} ${Y(0)}H${X(C)}V${Y(R - 1)}M${X(C)} ${Y(R)}H${X(0)}V${Y(0)}`;
+  s += `<path d="${d}" fill="none" stroke="${ink}" stroke-width="${ww}" stroke-linecap="round"/>`;
+  const a = paper ? 5 : 8, ac = 'var(--accent)';
+  s += `<path d="M${X(0) + W / 2} ${Y(0) - pad + 2}V${Y(0) + a * .6}m-${a * .7} -${a * .7}l${a * .7} ${a * .7} ${a * .7} -${a * .7}" fill="none" stroke="${ac}" stroke-width="${paper ? 1.6 : 2.6}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  s += `<path d="M${X(C) - a * .6} ${Y(R - 1) + H / 2}H${X(C) + pad - 2}m-${a * .7} -${a * .7}l${a * .7} ${a * .7} -${a * .7} ${a * .7}" fill="none" stroke="${ac}" stroke-width="${paper ? 1.6 : 2.6}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  return s + '</svg>';
+}
+// Rule maze: roads and junctions. At each junction learners say the phrase and listen for the linking sound.
+const RM = {
+  ph: [['the end', 'blue eyes', 'you are', 'car alarm'], ['my uncle', 'far away', 'I am', 'do it'], ['here it is', 'go on', 'see it', 'four apples']],
+  route: [[1, 2], [1, 1], [2, 1], [2, 0]],
+};
+function ruleMaze({ paper = false, upto = 3 } = {}) {
+  const GX = paper ? 64 : 112, GY = paper ? 52 : 84, ox = paper ? 44 : 72, oy = paper ? 40 : 60, C = 4, R = 3, rw = paper ? 9 : 16;
+  const X = c => ox + c * GX, Y = r => oy + r * GY, w = 2 * ox + (C - 1) * GX, h = 2 * oy + (R - 1) * GY + (paper ? 14 : 24);
+  const road = paper ? '#ecebe7' : '#ecebe7';
+  let s = `<svg viewBox="0 0 ${w} ${h}" style="width:100%;display:block"><g stroke="${road}" stroke-width="${rw}" stroke-linecap="round">`;
+  for (let r = 0; r < R; r++) s += `<line x1="${r === 1 ? X(0) - ox + 8 : X(0) - 4}" y1="${Y(r)}" x2="${r === 1 ? X(C - 1) + ox - 8 : X(C - 1) + 4}" y2="${Y(r)}"/>`;
+  for (let c = 0; c < C; c++) s += `<line x1="${X(c)}" y1="${Y(0) - oy + 14}" x2="${X(c)}" y2="${c === 1 ? h - 4 : Y(R - 1) + 4}"/>`;
+  s += '</g>';
+  // route so far
+  if (!paper) { const pts = [[X(1), h - 8], ...RM.route.slice(0, upto).map(([c, r]) => [X(c), Y(r)])]; s += `<polyline points="${pts.map(p => p.join(',')).join(' ')}" fill="none" stroke="var(--accent)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>`; }
+  // exits
+  const ex = (x, y, t) => `<g><circle cx="${x}" cy="${y}" r="${paper ? 6.5 : 11}" fill="#fff" stroke="var(--accent)" stroke-width="${paper ? 1 : 1.6}"/><text x="${x}" y="${y + (paper ? 2.6 : 4.4)}" text-anchor="middle" font-family="Karla, sans-serif" font-weight="800" font-size="${paper ? 7.5 : 12}" fill="var(--accent)">${t}</text></g>`;
+  ['A', 'B', 'C', 'D'].forEach((t, c) => s += ex(X(c), Y(0) - oy + (paper ? 10 : 16), t));
+  s += ex(X(0) - ox + (paper ? 10 : 16), Y(1), 'E') + ex(X(C - 1) + ox - (paper ? 10 : 16), Y(1), 'F');
+  // junction plates
+  for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) {
+    const t = RM.ph[r][c], fs = paper ? 8.4 : 14, pw = t.length * fs * .5 + (paper ? 10 : 18), ph = paper ? 15 : 26;
+    const k = RM.route.findIndex(([a, b]) => a === c && b === r), cur = !paper && k === upto - 1, done = !paper && k > -1 && k < upto - 1;
+    s += `<rect x="${X(c) - pw / 2}" y="${Y(r) - ph / 2}" width="${pw}" height="${ph}" rx="${ph / 2}" fill="${done ? 'color-mix(in srgb, var(--accent) 16%, white)' : '#fff'}" stroke="${cur ? 'var(--accent)' : paper ? '#a9a49d' : '#d6d3cd'}" stroke-width="${cur ? 2.5 : paper ? .6 : 1}"/><text x="${X(c)}" y="${Y(r) + fs * .36}" text-anchor="middle" font-family="Fraunces, serif" font-size="${fs}" fill="#262420">${t}</text>`;
+  }
+  // start
+  const sy = h - (paper ? 7 : 12);
+  s += `<rect x="${X(1) - (paper ? 16 : 28)}" y="${sy - (paper ? 6 : 11)}" width="${paper ? 32 : 56}" height="${paper ? 12 : 22}" rx="${paper ? 6 : 11}" fill="var(--accent)"/><text x="${X(1)}" y="${sy + (paper ? 2.6 : 4.4)}" text-anchor="middle" font-family="Karla, sans-serif" font-weight="800" font-size="${paper ? 6.5 : 11}" letter-spacing=".08em" fill="#fff">START</text>`;
+  return s + '</svg>';
+}
+const ARW = { l: '<svg width="14" height="14" viewBox="0 0 16 16"><path d="M12 13V8H4m3-3L4 8l3 3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>', s: '<svg width="14" height="14" viewBox="0 0 16 16"><path d="M8 14V3M5 6l3-3 3 3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>', r: '<svg width="14" height="14" viewBox="0 0 16 16"><path d="M4 13V8h8M9 5l3 3-3 3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>' };
+
+window.MOCK = {
+  1: `<div class="pair">${[['1', 'A day at the beach', ['AK', 'JM', 'SR'], '3 agree'], ['2', 'A quiet weekend at home', ['LT', 'PB'], '2 agree'], ['3', 'A city break', ['NO'], '1 agrees']].map(([r, t, a, c]) => `<div class="agcard"><div class="rk">${r}</div>${t}<div class="agrow">${avs(a)}<span>${c}</span></div></div>`).join('')}</div><div class="was">Today: small circles squeezed against the card text. Proposed: a 3 mm space, an avatar stack and a count.</div>`,
+  2: `<div class="pair">${paper('Put them in order', exh('1', 'Cut out the cards. Put them in order with your partner.') + ['The alarm didn’t go off.', 'Maya ran to the station.', 'The train doors closed.', 'She called her boss.', 'Her boss laughed.'].map(t => `<div class="cut">${t}</div>`).join('') + `<div style="font:10px var(--sans);color:var(--accent)">✂</div>`)}</div>`,
+  3: `<div class="gal"><div class="gt on"><div class="gi"><i data-i="filter" data-s="26"></i></div>Order and rank<small>Put things in order, or rank them by opinion</small></div><div class="gt"><div class="gi"><i data-i="users" data-s="26"></i></div>Find someone who<small>Walk, ask, write a name</small></div><div class="gt"><div class="gi"><i data-i="board" data-s="26"></i></div>Bingo<small>Listen and mark</small></div><div class="gt"><div class="gi"><i data-i="dice" data-s="26"></i></div>Board game<small>Roll, move, talk</small></div></div>
+     <div style="display:flex;gap:12px;align-items:center"><span class="label">In the editor</span><span class="seg"><span class="on">Put in order</span><span>Rank by opinion</span></span><span class="chip">Name needs approval</span></div>`,
+  4: `<div class="scr" style="width:960px;display:grid;grid-template-columns:1fr 360px"><div style="padding:16px;background:var(--surface)"><div class="label" style="margin-bottom:12px">Any activity · teacher view</div><div style="height:220px;border-radius:12px;background:#fff;box-shadow:0 0 0 1px var(--hair);display:grid;place-items:center;color:var(--faint)">The activity</div></div>
+     <div style="border-left:1px solid var(--hair)"><div class="scr-h">How it’s going<span class="sp"></span><span class="chip ok">9 of 12 done</span></div><div style="padding:8px 12px;display:flex;gap:8px;border-bottom:1px solid var(--hair)"><span class="chip acc">All</span><span class="chip">Group A</span><span class="chip">Needs help</span></div>
+     <div class="lst">${[['Aiko', 'went · bought · saw', 'ok', '3/3'], ['Jonas', 'goed · bought · saw', 'no', '2/3'], ['Sara', '“I’d say the beach, because…”', 'op', 'Said'], ['Leo', '—', 'na', 'Not yet']].map(([n, a, k, s], i) => `<div>${av(n.slice(0, 2).toUpperCase(), i)}<span style="display:flex;flex-direction:column"><b style="font-size:13.5px">${n}</b><span style="font:13px var(--serif);color:#5a5650">${a}</span></span><small><span class="mk ${k}">${k === 'ok' ? '✓' : k === 'no' ? '✗' : k === 'op' ? '–' : ''}</span> ${s}</small></div>`).join('')}</div>
+     <div style="padding:12px 12px;font-size:12px;color:var(--muted)">Right and wrong only where the activity can check. Open speaking shows what was said.</div></div></div>`,
+  5: `<div class="pair"><div class="scr" style="padding:16px;display:flex;gap:12px"><span class="btn"><i data-i="eye"></i>Preview as learner</span><span class="btn"><i data-i="paper"></i>Preview paper</span><span class="btn"><i data-i="users"></i>Preview with a partner</span></div></div>`,
+  6: `<div class="pair">${paper('Guess my answers', exh('1', 'Guess your partner’s answers. Then ask and check.') + `<table><tr><th></th><th>My guess</th><th>Answer</th></tr>${['Coffee or tea?', 'Early or late?', 'Beach or city?', 'Cats or dogs?'].map((q, i) => `<tr><td>${q}</td><td>${['○', '△', '□', '◇'][i]}</td><td>${['△', '○', '◇', '□'][i]}</td></tr>`).join('')}</table>`)}</div>`,
+  7: `<div class="pair"><img src="../previews/board-regular-online.png" style="width:640px;border-radius:12px;box-shadow:0 10px 30px -14px rgba(0,0,0,.4)"></div>`,
+  8: `<div class="pair">${paper('Weekend survey', exh('1', 'Ask five classmates. Tick their answers.') + `<table><tr><th>Question</th><th>Yes</th><th>No</th><th>Not sure</th></tr>${['Did you go out?', 'Did you cook?', 'Did you see friends?', 'Did you study?'].map(q => `<tr><td>${q}</td><td><span class="tick"></span></td><td><span class="tick"></span></td><td><span class="tick"></span></td></tr>`).join('')}</table><div style="margin-top:12px;font:800 7.5px var(--sans);letter-spacing:.1em;color:var(--p-muted)">NAMES</div>${'<div style="border-bottom:.6px solid var(--p-hair);height:18px"></div>'.repeat(3)}`)}</div>`,
+  9: `<div class="bingo">${['went', 'bought', 'thought', 'caught', 'was', 'drank', 'understood', 'saw', 'made', 'felt', 'brought', 'ran', 'ate', 'swam', 'forgot', 'wrote'].map((w, i) => `<div class="${[1, 6, 11].includes(i) ? 'hit' : ''}">${w}</div>`).join('')}</div>`,
+  10: `<div class="scr caller"><div class="now"><span class="label" style="color:#bdb6ad">Call 9 of 24</span><b>understood</b><span style="font-size:13px;color:#d6d0c8">Say it twice. Learners mark it if they have it.</span><span class="btn primary" style="align-self:flex-start;margin-top:auto">Next call <span class="kbd" style="background:none;color:#fff;border-color:#ffffff66">Space</span></span><span style="font-size:12px;color:#bdb6ad">Undo last call</span></div><div><div class="scr-h">Called so far<span class="sp"></span><span class="chip ok">${avs(['AK'])} Aiko has Bingo · Check card</span></div><div class="called">${['went', 'bought', 'thought', 'caught', 'was', 'drank', 'understood', 'saw', 'made', 'felt', 'brought', 'ran', 'ate', 'swam', 'forgot'].map((w, i) => `<span class="${i < 9 ? 'c' : ''}">${w}</span>`).join('')}</div></div></div>`,
+  11: `<div class="pair"><div class="scr" style="width:330px"><div class="scr-h">Bingo cell · editing</div><div style="padding:16px;display:flex;flex-direction:column;gap:12px"><div class="seg"><span>Word</span><span class="on">Picture</span><span>Clock</span></div><div style="height:110px;border-radius:10px;background:var(--surface);display:grid;place-items:center"><svg width="80" height="60" viewBox="0 0 80 60"><rect x="10" y="18" width="60" height="34" rx="4" fill="#d6d3cd"/><circle cx="40" cy="35" r="11" fill="#fff"/><rect x="28" y="10" width="24" height="10" rx="3" fill="#c9c5be"/></svg></div><div class="field">Answer to call: camera</div></div></div>
+     <div class="bingo" style="grid-template-columns:repeat(3,86px)"><div>went</div><div><svg width="54" height="40" viewBox="0 0 80 60"><rect x="10" y="18" width="60" height="34" rx="4" fill="#d6d3cd"/><circle cx="40" cy="35" r="11" fill="#fff"/><rect x="28" y="10" width="24" height="10" rx="3" fill="#c9c5be"/></svg></div><div><svg width="50" height="50" viewBox="0 0 50 50"><circle cx="25" cy="25" r="21" fill="#fff" stroke="#33302c" stroke-width="2"/><path d="M25 25V12M25 25l9 5" stroke="#33302c" stroke-width="2.4" stroke-linecap="round"/></svg></div><div class="hit">saw</div><div>made</div><div><svg width="50" height="50" viewBox="0 0 50 50"><circle cx="25" cy="25" r="21" fill="#fff" stroke="#33302c" stroke-width="2"/><path d="M25 25V8M25 25l-10-4" stroke="#33302c" stroke-width="2.4" stroke-linecap="round"/></svg></div></div></div>`,
+  12: `<div class="scr fsw"><div style="display:flex;justify-content:space-between;align-items:center"><b style="font:600 18px var(--serif)">Find someone who…</b><span class="chip ok">2 of 4 found</span></div>${[['went to the cinema', 'Jonas', 'Saw a comedy', 1], ['cooked something new', '', '', 0], ['met an old friend', '', '', 0], ['stayed in bed late', 'Sara', 'Until 11', 1]].map(([p, n, x, d], i) => `<div class="fswc ${d ? 'done' : ''}"><span>… ${p}${x ? `<br><small style="font:12.5px var(--sans);color:var(--muted)">${x}</small>` : ''}</span><span class="nm">${n ? av(n.slice(0, 2).toUpperCase(), i) + n : `<span class="field ph" style="height:32px;width:100%">Who?</span>`}</span></div>`).join('')}</div>`,
+  13: `<div class="pair">${paper('Find someone who', exh('1', 'Walk around. Ask. Write a name and one more thing.') + `<table><tr><th>Find someone who…</th><th>Name</th><th>More information</th></tr>${['went to the cinema', 'cooked something new', 'met an old friend', 'stayed in bed late', 'played a sport'].map(q => `<tr><td style="height:26px">… ${q}</td><td></td><td></td></tr>`).join('')}</table>`)}</div>`,
+  14: `<div class="scr" style="width:620px"><div class="scr-h">Cue cards<span class="sp"></span><span class="btn sm"><i data-i="eye"></i>Preview</span></div><div style="padding:16px;display:grid;grid-template-columns:1fr 1fr;gap:12px">${['Student A: You booked a room for two nights…', 'Student B: You work at the hotel desk…'].map(t => `<div style="border:1px solid var(--hair-strong);border-radius:12px;padding:12px;font:14px var(--serif)">${t.replace('Student', 'Learner')}</div>`).join('')}</div><div style="padding:0 16px 16px;display:flex;gap:8px"><span class="btn"><i data-i="plus"></i>Add a card</span><span class="btn"><i data-i="copy"></i>Duplicate</span><span class="btn"><i data-i="users"></i>Who gets which</span><span style="flex:1"></span><span class="btn"><i data-i="trash"></i>Delete</span></div></div>`,
+  15: `<div class="pair"><div class="scr" style="width:280px;padding:16px;display:flex;flex-direction:column;gap:12px"><div class="label">Layout · teacher option</div><div class="seg"><span>Mixed</span><span class="on">Cards and matches apart</span></div><p style="margin:0;font-size:12.5px;color:var(--muted)">Learners see the cards on the left and the matching halves on the right.</p></div>
+     <div class="scr pel"><div><h6>Cards</h6><div class="pc sel">If it rains tomorrow,</div><div class="pc">If I had more time,</div><div class="pc">If you heat ice,</div></div><div><h6>Matching halves</h6><div class="pc m">it melts.</div><div class="pc m">we’ll stay in.</div><div class="pc m">I’d learn Japanese.</div></div></div></div>`,
+  16: `<div class="pair"><div class="scr" style="width:560px;padding:16px"><div style="display:flex;justify-content:space-between;margin-bottom:12px;font:700 14px var(--sans)"><span>Tap the differences</span><span class="chip ok">2 of 5 found</span></div><div style="position:relative"><svg viewBox="0 0 520 260" style="width:100%;display:block;border-radius:10px"><rect width="520" height="260" fill="#f3efe8"/><rect x="40" y="120" width="160" height="110" fill="#e2ddd5"/><path d="M40 120l80-60 80 60z" fill="#d6c3b4"/><circle cx="420" cy="60" r="26" fill="#efd27f"/><rect x="300" y="150" width="140" height="80" rx="6" fill="#c9c5be"/><rect x="100" y="170" width="36" height="60" fill="#b8a99a"/></svg>
+       <span style="position:absolute;left:390px;top:30px;width:60px;height:60px;border-radius:50%;border:3px solid var(--accent);display:grid;place-items:center"><b style="position:absolute;top:-12px;right:-12px;background:var(--accent)" class="av">1</b></span><span style="position:absolute;left:90px;top:160px;width:56px;height:56px;border-radius:50%;border:3px solid var(--accent)"><b style="position:absolute;top:-12px;right:-12px;background:var(--accent)" class="av">2</b></span></div></div></div><div class="was">Tap the picture to mark a difference. Tap a ring to take it away. No X and Y boxes.</div>`,
+  17: `<div style="display:flex;flex-direction:column;gap:32px;align-items:center">
+    <div class="mz-lab"><b>A</b>Wall maze · after Navigate</div>
+    <div class="pair"><div class="scr mz-scr"><div class="mz-top"><span>Find the way out. Step only on past forms.</span><span class="chip">Step 7 of 13</span></div>${wallMaze({ upto: 6, wrong: [5, 0] })}
+      <div class="mz-fb" role="status"><b>Not that way.</b> “swim” isn’t a past form. Try another square.</div></div>
+      ${paper('Language maze', exh('1', 'Go in at the arrow and find the way out. Step only on past forms. You can’t go through walls.') + wallMaze({ paper: true }))}</div>
+    <div class="mz-lab"><b>B</b>Rule maze · after Pronunciation Games</div>
+    <div class="pair"><div class="scr mz-scr"><div class="mz-top"><span>Say each phrase. Listen for the sound that links the words. Then turn.</span></div>
+      <div class="mz-rules"><span>/j/ ${ARW.l} turn left</span><span>/w/ ${ARW.s} straight on</span><span>/r/ ${ARW.r} turn right</span></div>${ruleMaze({ upto: 3 })}
+      <div class="mz-ask"><span class="mz-say"><span class="btn sm ic"><i data-i="volume"></i></span>“I am”</span><span class="sp"></span><span class="btn">${ARW.l}/j/ Turn left</span><span class="btn">${ARW.s}/w/ Straight on</span><span class="btn">${ARW.r}/r/ Turn right</span></div></div>
+      ${paper('Linking maze', exh('2', 'Start at the bottom. Say each phrase. Listen for the linking sound and turn. Which exit do you reach?') + `<div class="mz-prules"><span>/j/ ← left</span><span>/w/ ↑ straight on</span><span>/r/ → right</span></div>` + ruleMaze({ paper: true }) + `<div class="mz-ans">Exit <i></i></div>`)}</div></div>`,
+  18: `<div class="pair"><div class="scr" style="width:300px;padding:16px;font:14px/1.5 var(--serif)"><div class="label" style="margin-bottom:8px">Clues</div><ol style="margin:0;padding-left:16px;display:flex;flex-direction:column;gap:8px"><li>Mia didn’t go to the museum.</li><li>The person who went swimming went on Saturday.</li><li>Tom went out on Sunday.</li><li style="color:var(--faint)">Ben went to the museum.</li></ol></div>
+     <div class="scr" style="padding:16px"><table class="lg"><tr><th></th><th class="v">museum</th><th class="v">swimming</th><th class="v">cinema</th><th class="v gb">Friday</th><th class="v">Saturday</th><th class="v">Sunday</th></tr>${[['Mia', ['c', 't', 'c', 'c', 't', 'c']], ['Tom', ['c', 'c', 't', '', 'c', 't']], ['Ben', ['t', 'c', 'c', '', 'c', '']]].map(([n, r]) => `<tr><th class="r">${n}</th>${r.map((v, i) => `<td class="${v} ${i === 3 ? 'gb' : ''}">${v === 't' ? '✓' : v === 'c' ? '×' : ''}</td>`).join('')}</tr>`).join('')}</table><div style="margin-top:12px;font-size:12px;color:var(--muted)">Tap: blank → × → ✓. A tick crosses out the rest of its row and column.</div></div></div>`,
+  19: `<div class="pair"><div class="scr form"><div class="fh"><span>Hostel booking</span><span class="seg" style="font-size:11px"><span>1 column</span><span class="on">2 columns</span><span>Card</span></span></div><div class="fr"><label>Full name<span class="in">Aiko Tanaka</span></label><label>Arrival date<span class="in">Fri 14 March</span></label></div><div class="fr"><label>Room<span class="cal"><span class="chip acc">Shared</span><span class="chip">Private</span><span class="chip">Family</span></span></label><label>Nights<span class="in">2</span></label></div><label style="margin-bottom:12px">Anything we should know?<span class="in" style="height:54px;align-items:flex-start;padding-top:8px">I’ll arrive late, after 10 pm.</span></label><label>How was your last stay?<span class="stars">★★★★☆</span></label></div>
+     ${paper('Hostel booking', exh('1', 'You’re going to London. Fill in the form.') + `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:9.5px">${['Full name', 'Arrival date', 'Nights', 'Email'].map(l => `<div><div style="font:700 7.5px var(--sans);color:var(--p-muted);letter-spacing:.06em;text-transform:uppercase">${l}</div><div style="border-bottom:.7px solid var(--p-hair2);height:16px"></div></div>`).join('')}</div><div style="margin-top:12px;font:700 7.5px var(--sans);color:var(--p-muted);text-transform:uppercase;letter-spacing:.06em">Room</div><div style="font-size:10px;display:flex;gap:12px;margin-top:4px"><span><span class="tick"></span> Shared</span><span><span class="tick"></span> Private</span><span><span class="tick"></span> Family</span></div><div style="margin-top:12px;font:700 7.5px var(--sans);color:var(--p-muted);text-transform:uppercase;letter-spacing:.06em">Anything we should know?</div>${'<div style="border-bottom:.6px solid var(--p-hair);height:19px"></div>'.repeat(3)}<div style="margin-top:12px;font:700 7.5px var(--sans);color:var(--p-muted);text-transform:uppercase;letter-spacing:.06em">Rate us</div><div style="font-size:13px;color:var(--p-hair2);letter-spacing:4px">☆☆☆☆☆</div>`)}</div>`,
+};
+rowCards();
+</script>
+</body></html>

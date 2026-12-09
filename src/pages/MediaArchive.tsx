@@ -1,10 +1,11 @@
+import { DestinationPicker } from '../components/WorkWindows';
 import {useResourceColumns} from '../components/ResizableColumns';
 import { isImageFile } from '../design/files';
 import { FileBin } from './FileBin';
 import { createPortal } from 'react-dom';
 import { useAccount, useSpaceLimit, noteSpace, useMyOrg, useDrive, useAppOn, libName, type DriveFolder } from '../lib/admin';
 import { copyFile } from '../lib/copyFile';
-import { Select, NSelect } from '../components/Select';
+import { NSelect } from '../components/Select';
 import { newSharedDoc, removeSharedDoc, renameDoc, setDocPath, useMyDocs, type DocKind, type SharedDoc } from '../lib/sharedDocs';
 import { ShareDialog as DocShareDialog, SharePeople as DocSharePeople } from './DocPage';
 import { shareLesson, unshareLesson, useClassLessons, useHandIns, type ClassLesson, type HandIn } from '../lib/classFiles';
@@ -23,7 +24,7 @@ import { MainNav } from './ColleaguesPage';
 import { UiIcon } from '../components/UiIcon';
 import { Loader } from '../components/Loader';
 import { useAuth } from '../lib/auth';
-import { addFolder, archiveRemove, archiveUpdate, downloadItem, downloadZip, findUses, formatBytes, inTree, leafOf, moveItems, parentOf, removeFolder, renameFolder, useArchive, useFolders, type ArchiveItem } from '../lib/archive';
+import { addFolder, archiveRemove, archiveUpdate, downloadItem, downloadZip, findUses, formatBytes, inTree, leafOf, moveItems, parentOf, removeFolderMarks, renameFolder, useArchive, useFolders, type ArchiveItem } from '../lib/archive';
 import { useMyShares } from '../lib/sharing';
 import { openMenu, type MenuItem } from '../components/ContextMenu';
 import { useImageSrc } from '../editor/PackNode';
@@ -120,7 +121,7 @@ export function MediaArchive() {
   });
   const pick = (k: Section) => {
     setSection(k);
-    window.history.replaceState(null, '', k === 'media' ? '/archive' : `/archive?show=${k}`);
+    window.history.replaceState(null, '', k === 'media' ? '/my-files' : `/my-files?show=${k}`);
   };
   const allItems = useArchive(uid, true);
   const items = useMemo(() => allItems?.filter((i) => !i.deletedAt) ?? null, [allItems]);
@@ -213,7 +214,7 @@ export function MediaArchive() {
   const orgAdmin = !!myOrg && !!user?.email && myOrg.adminEmails.some((e) => e.toLowerCase() === user.email!.toLowerCase());
   const libraries = (drive || []).filter((f) => orgAdmin || f.owner === uid || f.memberIds.includes(uid || ''));
   const openLibrary = libraries.find((f) => f.id === libraryId) || (section === 'library' ? libraries[0] : null);
-  const chooseLibrary = (id: string) => { setLibraryId(id); setSection('library'); window.history.replaceState(null, '', '/archive?library=' + encodeURIComponent(id)); };
+  const chooseLibrary = (id: string) => { setLibraryId(id); setSection('library'); window.history.replaceState(null, '', '/my-files?library=' + encodeURIComponent(id)); };
   const orgFolders = useMemo(() => (drive ?? []).filter((f) => f.owner === uid || (f as { members?: Record<string, { role: string }> }).members?.[uid ?? '']?.role === 'edit'), [drive, uid]);
   const [toOrg, setToOrg] = useState<SharedDoc | null>(null);
   const classLessons = useClassLessons(uid);
@@ -377,46 +378,63 @@ export function MediaArchive() {
     else if (e.task) await renameLibTask(uid, e.task.id, n).catch(() => void tell('We couldn’t rename this task. Try again.'));
     else if (e.doc) await renameDoc(e.doc.id, n).catch((e) => void tell(e.message));
   };
-  const deleteF = async (f: string) => {
-    const n = countIn(f);
-    if (!(await ask(`Delete the folder “${leafOf(f)}”? ${n ? `The ${n === 1 ? 'item' : `${n} items`} in it move up to ${parentOf(f) ? `“${leafOf(parentOf(f))}”` : 'the library'}.` : 'It’s empty.'}`, { ok: 'Delete the folder' }))) return;
+  // Deleting works like a drive: files and documents go to the recycle bin (a folder's
+  // contents too, keeping their place, so a restore brings the folder back); library
+  // tasks in a deleted folder move up, because taking a task out of the library can't
+  // be undone; the folder is forgotten only once everything inside has gone.
+  const removeAll = async (picked: Entry[], pickedFolders: string[]) => {
     if (!uid) return;
-    let folderDeleted = false;
-    try {
-      await removeFolder(uid, f, all, allFolders);
-      folderDeleted = true;
-      const results = await Promise.allSettled([
-        moveLibTasks(uid, tasks.filter((t) => inTree(t.folder, f)).map((t) => t.id), parentOf(f)),
-        ...ownDocs.filter((d) => inTree(d.path || '', f)).map((d) => setDocPath(d.id, parentOf(f))),
-      ]);
-      if (results.some((result) => result.status === 'rejected')) throw new Error('Some contents could not be moved.');
-    } catch {
-      await tell('We couldn’t finish deleting this folder and moving everything inside it. Check the folder and its parent for items that need moving.');
-      if (folderDeleted && inTree(folder, f)) setFolder(parentOf(f));
-      setSel(folderDeleted ? new Set() : new Set(['f:' + f]));
+    const lockedOut = pickedFolders.filter(inClasses);
+    const folders = pickedFolders.filter((f) => f && !inClasses(f)).filter((f, _, a) => !a.some((g) => g !== f && inTree(f, g)));
+    const inside = entries.filter((e) => folders.some((f) => inTree(e.folder, f)) && !picked.some((p) => p.key === e.key));
+    const list = picked.filter((e) => !e.cls && !e.hand);
+    const binned = [...list.filter((e) => e.item || e.doc), ...inside.filter((e) => e.item || e.doc)];
+    const moving = inside.filter((e) => e.task);
+    const stuck = inside.filter((e) => e.cls || e.hand);
+    if (!list.length && !folders.length) {
+      if (lockedOut.length || picked.length) await tell('Class folders, class lessons and hand-ins can’t be deleted here. Delete them in the class.');
       return;
     }
-    if (inTree(folder, f)) setFolder(parentOf(f));
-    setSel(new Set());
-  };
-  const removeE = async (list: Entry[]) => {
-    if (!list.length || !uid) return;
-    const lessons = list.reduce((s, e) => s + (e.task?.uses.length ?? 0), 0);
-    
-    if (!(await ask(`${list.length === 1 ? `Remove “${list[0].name}”?` : `Remove ${list.length} items?`} Files go to the recycle bin for 30 days and still count towards storage. Existing lessons keep their media until permanent deletion.${lessons ? ' Tasks already in lessons stay there, no longer linked.' : ''}`.trim(), { ok: 'Remove' }))) return;
-    list = list.filter((e) => !e.cls && !e.hand);
-    if (!list.length) return;
+    const lessons = list.reduce((n, e) => n + (e.task?.uses.length ?? 0), 0);
+    const what = folders.length === 1 && !list.length
+      ? `Delete the folder “${leafOf(folders[0])}”${inside.length ? ` and the ${inside.length === 1 ? 'item' : `${inside.length} items`} in it` : ''}?`
+      : list.length === 1 && !folders.length ? `Delete “${list[0].name}”?`
+      : `Delete ${[folders.length ? `${folders.length} ${folders.length === 1 ? 'folder' : 'folders'}` : '', list.length ? `${list.length} ${list.length === 1 ? 'item' : 'items'}` : ''].filter(Boolean).join(' and ')}?`;
+    const notes = [
+      binned.length ? 'Files go to the recycle bin for 30 days. You can restore them there, and they still count towards your space.' : '',
+      moving.length ? `${moving.length === 1 ? 'A task' : `${moving.length} tasks`} in ${folders.length === 1 ? 'it' : 'them'} ${moving.length === 1 ? 'moves' : 'move'} up a folder.` : '',
+      list.some((e) => e.task) ? `Tasks leave the library.${lessons ? ' Lessons keep their copies.' : ''}` : '',
+    ].filter(Boolean).join(' ');
+    if (!(await ask(`${what} ${notes}`.trim(), { ok: 'Delete' }))) return;
     const failed: Entry[] = [];
-    for (const e of list) {
+    for (const e of binned) {
       try {
         if (e.item) await archiveRemove(uid, e.item.id, e.item);
-        else if (e.task) await removeLibTask(uid, e.task);
         else if (e.doc) await removeSharedDoc(e.doc.id);
       } catch { failed.push(e); }
     }
+    for (const e of list.filter((x) => x.task)) {
+      try { await removeLibTask(uid, e.task!); } catch { failed.push(e); }
+    }
+    let foldersLeft = 0;
+    for (const f of folders) {
+      const tasksHere = moving.filter((e) => inTree(e.folder, f)).map((e) => e.task!.id);
+      try { if (tasksHere.length) await moveLibTasks(uid, tasksHere, parentOf(f)); } catch { failed.push(...moving.filter((e) => inTree(e.folder, f))); }
+      // Keep the folder while anything in it is still there, so nothing is left without a place.
+      if (failed.some((e) => inTree(e.folder, f)) || stuck.some((e) => inTree(e.folder, f))) { foldersLeft++; continue; }
+      try { await removeFolderMarks(uid, f, allFolders); } catch { foldersLeft++; }
+    }
+    if (folders.some((f) => inTree(folder, f)) && !foldersLeft) setFolder(parentOf(folders.find((f) => inTree(folder, f))!));
     setSel(new Set(failed.map((e) => e.key)));
-    if (failed.length) await tell(`${failed.length} ${failed.length === 1 ? 'item was' : 'items were'} not removed: ${failed.map((e) => e.name).join(', ')}. The remaining selection is ready to retry.`);
+    const problems = [
+      failed.length ? `We couldn’t delete ${failed.length === 1 ? '1 item' : `${failed.length} items`}: ${failed.map((e) => e.name).join(', ')}. They’re still selected, so you can try again.` : '',
+      stuck.length ? `${stuck.length === 1 ? 'A class lesson or hand-in' : `${stuck.length} class lessons or hand-ins`} can’t be deleted here, so ${foldersLeft === 1 ? 'its folder stays' : 'their folders stay'}.` : '',
+      lockedOut.length ? 'Class folders can’t be deleted here. Delete them in the class.' : '',
+    ].filter(Boolean);
+    if (problems.length) await tell(problems.join(' '));
   };
+  const deleteF = (f: string) => removeAll([], [f]);
+  const removeE = (list: Entry[]) => removeAll(list, []);
   const downloadOffline = async (entry: Entry) => {
     setBusy('Preparing offline HTML and embedding media…');
     try {
@@ -540,7 +558,7 @@ export function MediaArchive() {
       return [
         ...(selEntries.length ? [{ label:'Cut',icon:'cut',hint:'Ctrl/⌘ X',onClick:()=>beginCut([...selEntries.map(e=>e.key),...selFolders.map(f=>'f:'+f)]) } as MenuItem,{ label: `Move ${selEntries.length} items to…`, icon: 'folder', onClick: () => setMoving(selEntries) } as MenuItem] : []),
         { label: `Download ${sel.size} items`, icon: 'import', onClick: () => void download(selEntries, selFolders) },
-        ...(selEntries.length ? ['sep' as const, { label: `Remove ${selEntries.length} from the library`, icon: 'trash', danger: true, onClick: () => void removeE(selEntries) } as MenuItem] : []),
+        ...(selEntries.length || selFolders.length ? ['sep' as const, { label: `Delete ${selEntries.length + selFolders.length} ${selEntries.length + selFolders.length === 1 ? 'item' : 'items'}`, icon: 'trash', danger: true, onClick: () => void removeAll(selEntries, selFolders) } as MenuItem] : []),
       ];
     if (en.hand)
       return [{ label: 'Open', icon: 'fullscreen', onClick: () => openE(en) }];
@@ -682,7 +700,7 @@ export function MediaArchive() {
     { label: 'Folder', icon: 'folder', onClick: () => void newFolder() },
     'sep',
     { label: 'Collab document', icon: 'discuss', hint: 'with learners too', onClick: () => void makeDoc('doc') },
-    { label: 'Lesson', icon: 'task', hint: 'Create tasks, preview the learner view, then copy to a class', onClick: () => void makeDoc('lesson') },
+    { label: 'Lesson', icon: 'task', hint: 'Make tasks, see them as a learner, then copy to a class', onClick: () => void makeDoc('lesson') },
     { label: 'Flashcards', icon: 'pick', onClick: () => void makeDoc('flash') },
     { label: 'Reading Journal', icon: 'notebook', onClick: () => void makeDoc('pd') },
     ...(appOn('design') ? [{ label: 'Designer', icon: 'design', hint: 'posters, cards and pictures', onClick: () => void makeDoc('design') } as MenuItem] : []),
@@ -732,7 +750,7 @@ export function MediaArchive() {
         e.preventDefault();
         if (e.key === 'Enter' && one.startsWith('f:')) setFolder(one.slice(2));
         else setRenaming(one);
-      } else if ((e.key === 'Delete' || e.key === 'Backspace') && selEntries.length) e.preventDefault(), void removeE(selEntries);
+      } else if ((e.key === 'Delete' || e.key === 'Backspace') && (selEntries.length || selFolders.length)) e.preventDefault(), void removeAll(selEntries, selFolders);
     };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
@@ -1352,7 +1370,7 @@ export function MediaArchive() {
         {exporting && <WorksheetDialog classId={exporting.classId} itemId={exporting.itemId} onClose={() => setExporting(null)} />}
         {dialog && space && <MediaDialog classId={space} tab={dialog.tab} file={dialog.file} folder={folder} noArchive onPictures={(f) => void addPictures(f)} onClose={() => setDialog(null)} onPick={() => setDialog(null)} />}
         {toOrg && <ToOrgDialog d={toOrg} folders={orgFolders} me={{ uid: uid ?? '', name: user?.displayName || 'Teacher' }} onClose={() => setToOrg(null)} />}
-        {moving && <MoveDialog folders={allFolders.filter((f) => !inClasses(f))} count={moving.length} from={moving.length === 1 ? moving[0].folder : null} onClose={() => setMoving(null)} onMove={(to) => (void moveTo(moving, to), setMoving(null))} />}
+        {moving && <MoveDialog uid={uid!} folders={allFolders.filter((f) => !inClasses(f))} names={moving.map(entry => entry.name)} count={moving.length} from={moving.length === 1 ? moving[0].folder : null} onClose={() => setMoving(null)} onMove={(to) => (void moveTo(moving, to), setMoving(null))} />}
         {sharingLesson && !lessonWarned && (
         <div className="scrim" onMouseDown={(e) => e.target === e.currentTarget && setSharingLesson(null)}>
           <div className="dialog" role="alertdialog" aria-label="Share the lesson">
@@ -1399,31 +1417,24 @@ function SharedMark() {
   );
 }
 
-function MoveDialog({ folders, count, from, onClose, onMove }: { folders: string[]; count: number; from: string | null; onClose: () => void; onMove: (to: string) => void }) {
-  const [to, setTo] = useState(from ?? '');
-  return (
-    <div className="scrim ask-scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="dialog ask ma-move" role="dialog" aria-label="Move">
-        <h2 className="ask-head">{count === 1 ? 'Move to a folder' : `Move ${count} items to a folder`}</h2>
-        <div className="ma-move-list" role="radiogroup">
-          {['', ...folders].map((f) => (
-            <button key={f || 'root'} type="button" role="radio" aria-checked={to === f} className={to === f ? 'on' : ''} style={{ ['--d' as string]: f ? f.split('/').length : 0 }} onClick={() => setTo(f)} onDoubleClick={() => onMove(f)}>
-              {f ? <FolderIcon size={15} open={to === f} /> : <UiIcon name="archive" size={15} />}
-              {f ? leafOf(f) : 'Personal files'}
-            </button>
-          ))}
-        </div>
-        <span className="ask-acts">
-          <button type="button" className="btn" onClick={onClose}>
-            Cancel
-          </button>
-          <button type="button" className="btn primary" disabled={from !== null && to === from} onClick={() => onMove(to)}>
-            Move here
-          </button>
-        </span>
-      </div>
-    </div>
-  );
+function MoveDialog({ uid, folders, names, count, from, onClose, onMove }: { uid: string; folders: string[]; names: string[]; count: number; from: string | null; onClose: () => void; onMove: (to: string) => void }) {
+  const [to,setTo] = useState(from ?? ''), [creating,setCreating] = useState(false), [name,setName] = useState(''), [busy,setBusy] = useState(false), [error,setError] = useState('');
+  const [made,setMade] = useState<string[]>([]);
+  const all = [...new Set([...folders,...made])].sort();
+  const create = async () => {
+    const clean = name.trim();
+    if (!clean || clean.includes('/') || clean === '.' || clean === '..') return setError('Use a folder name without a slash.');
+    const path = to ? `${to}/${clean}` : clean;
+    if (all.includes(path)) return setError('That folder already exists.');
+    setBusy(true);setError('');
+    try {await addFolder(uid,path);setMade(current => [...current,path]);setTo(path);setCreating(false);setName('');} catch {setError('Could not create the folder. Try again.');} finally {setBusy(false);}
+  };
+  return <div className="scrim ask-scrim" onMouseDown={event => event.target === event.currentTarget && !busy && onClose()}><div className="dialog ask ma-move" role="dialog" aria-modal="true" aria-label="Move"><h2 className="ask-head">{count === 1 ? 'Move to a folder' : `Move ${count} items to a folder`}</h2>
+    <DestinationPicker label="Folders" items={[{id:'',label:'Personal files',detail:'My Files',icon:'archive'},...all.map(folder => ({id:folder,label:leafOf(folder),detail:'My Files / ' + folder,icon:'folder'}))]} selected={to} onSelect={setTo} breadcrumbs={<>My Files{to ? ' / ' + to : ''}</>} onNewFolder={() => {setCreating(true);setError('');}}/>
+    {creating && <div className="field"><span>New folder in {to || 'My Files'}</span><div className="row-between" style={{gap:8}}><input autoFocus aria-label="New folder name" value={name} maxLength={80} disabled={busy} onChange={event => setName(event.target.value)} onKeyDown={event => {if(event.key === 'Enter'){event.preventDefault();void create();}}}/><button type="button" className="btn" disabled={busy || !name.trim()} onClick={() => void create()}>{busy ? 'Creating…' : 'Create'}</button></div></div>}
+    <div className="destination-summary"><strong>{names.slice(0,3).join(', ')}{names.length > 3 ? ` and ${names.length - 3} more` : ''}</strong><br/>Move to My Files{to ? ` / ${to}` : ''}</div>{error && <p className="error" role="alert">{error}</p>}
+    <span className="ask-acts"><button type="button" className="btn" disabled={busy} onClick={onClose}>Cancel</button><button type="button" className="btn primary" disabled={busy || (from !== null && to === from)} onClick={() => onMove(to)}>Move here</button></span>
+  </div></div>;
 }
 
 function Card({ entry, chosen, shared, name, onClick, onDoubleClick, onDragStart, onMenu }: { entry: Entry; chosen: boolean; shared: boolean; name: ReactNode; onClick: (e: React.MouseEvent) => void; onDoubleClick: () => void; onDragStart: (e: React.DragEvent) => void; onMenu: (e: React.MouseEvent) => void }) {
@@ -1728,19 +1739,23 @@ export function stepFrom(order: string[], from: string, key: string): string {
 
 // A copy of a file into a folder of the organisation library.
 function ToOrgDialog({ d, folders, me, onClose }: { d: SharedDoc; folders: DriveFolder[]; me: { uid: string; name: string }; onClose: () => void }) {
-  const [to, setTo] = useState(folders[0]?.id ?? '');
+  const recentKey = 'recent-org-folders:' + me.uid;
+  const [recent] = useState<string[]>(() => {try{return JSON.parse(localStorage.getItem(recentKey) || '[]');}catch{return [];}});
+  const [to, setTo] = useState(folders.find(folder => folder.id === recent[0])?.id ?? folders[0]?.id ?? '');
+  const [error,setError] = useState('');
   const [busy, setBusy] = useState('');
   const go = async () => {
     const f = folders.find((x) => x.id === to);
     if (!f) return;
-    setBusy('Copying…');
+    setBusy('Copying…');setError('');
     try {
       await copyFile(d, me, f as unknown as Parameters<typeof copyFile>[2]);
+      try {localStorage.setItem(recentKey,JSON.stringify([f.id,...recent.filter(id => id !== f.id)].slice(0,6)));}catch {/* local history is optional */}
       onClose();
       void tell(`${d.title} is in ${f.name} now. Your own copy stays in My Files.`);
     } catch (e) {
       console.error(e);
-      setBusy('We couldn’t make the copy. Try again.');
+      setBusy('');setError('We couldn’t make the copy. Try again.');
     }
   };
   return (
@@ -1748,7 +1763,9 @@ function ToOrgDialog({ d, folders, me, onClose }: { d: SharedDoc; folders: Drive
       <div className="dialog" role="dialog" aria-label="Copy to the organisation library">
         <h2>Copy to the organisation library</h2>
         <span className="hint">A copy of “{d.title}” goes into the folder. Teachers who can see the folder can use it, and your own file stays as it is.</span>
-        <Select value={to} options={folders.map((f) => ({ v: f.id, label: f.name }))} onChange={setTo} label="Folder" />
+        <DestinationPicker label="Organisation folders" items={[...folders].sort((a,b) => {const ai = recent.indexOf(a.id),bi = recent.indexOf(b.id);return (ai < 0 ? 100 : ai) - (bi < 0 ? 100 : bi) || a.name.localeCompare(b.name);}).map(folder => ({id:folder.id,label:folder.name,detail:recent.includes(folder.id) ? 'Recently used' : 'Organisation library'}))} selected={to} onSelect={setTo} breadcrumbs="Organisation library"/>
+        {to && <div className="destination-summary"><strong>{folders.find(folder => folder.id === to)?.name}</strong><br/>{folders.find(folder => folder.id === to)?.access.all !== 'none' ? 'Visible to everyone with access to this organisation’s library, subject to the folder’s existing permissions.' : 'Visible to the people and groups already granted access to this folder.'} Your original stays in My Files.</div>}
+        {error && <p className="error" role="alert">{error}</p>}
         {busy && <span className="hint">{busy}</span>}
         <span style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
           <button type="button" className="btn" onClick={onClose}>

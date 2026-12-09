@@ -10,18 +10,17 @@ export type GalleryCmd = { key: string; label: string; hint: string };
 export type Section = { title: string; blurb: string; keys: string[] };
 
 const SECTIONS: Section[] = [
-  { title: 'Communicative activities', blurb: 'Discuss, compare and play together, in class or in groups.', keys: ['activity-board','activity-bingo','activity-dominoes','activity-memory','activity-strips','activity-cue','activity-survey','activity-findSomeone','activity-ranking','activity-opinion','activity-spot','activity-taboo','activity-speaking','activity-guessChart'] },
+  { title: 'Communicative activities', blurb: 'Discuss, compare and play together, in class or in groups.', keys: ['activity-board','activity-bingo','activity-dominoes','activity-memory','activity-cue','activity-survey','activity-findSomeone','activity-ranking','activity-opinion','activity-spot','activity-taboo','activity-speaking','activity-guessChart','activity-languageMaze','activity-logicGrid','activity-formFill'] },
   {title:'Applied linguistics',blurb:'Selected evidence, language investigations and teacher-reviewed interpretations.',keys:['corpus','discourse','language-awareness','pragmatics','learner-development','research']},
   { title: 'Questions checked by the app', blurb: 'Learners answer, press Check, and see what was right. One point each unless you say otherwise.', keys: ['gap', 'lettergap', 'wordform', 'dropdown', 'radio', 'truefalse', 'notgiven', 'match', 'drop', 'bank', 'order', 'pq-fix', 'pq-transform', 'pq-highlight', 'pq-categorise', 'pq-sentences', 'pq-gapped', 'pq-matching', 'pq-label', 'pq-odd'] },
   { title: 'Listening and pronunciation', blurb: 'Your own recordings and videos, with karaoke scripts, and tasks the browser reads aloud.', keys: ['media', 'inline-video', 'pq-dictation', 'pq-pairs', 'ipa', 'stress', 'phonchart', 'phoncard', 'phonhow'] },
-  { title: 'Puzzles and games', blurb: 'For warmers, revision and a change of pace.', keys: ['game', 'pq-crossword', 'pq-wordsearch', 'pq-snake', 'drawcard', 'wheel', 'boxes'] },
+  { title: 'Puzzles and games', blurb: 'For warmers, revision and a change of pace.', keys: ['flashdeck', 'game', 'pq-crossword', 'pq-wordsearch', 'pq-snake', 'drawcard', 'wheel', 'boxes'] },
   { title: 'Speaking, writing and reflection', blurb: 'Open answers you read or the class shares. The long answer is the one you mark.', keys: ['speaking', 'writing', 'upload', 'pq-speaking', 'survey', 'reflect', 'peer', 'board', 'postits', 'calendar-q'] },
   { title: 'Collaboration tools', blurb: 'Live, together: a shared document or a drawing board, for the whole class, each group or each learner.', keys: ['collab', 'drawboard'] },
   { title: 'Diagrams', blurb: 'What you draw on the board: mind maps, Venn diagrams, clines, flow charts and more. Any box can hold a gap, a choice or any question.', keys: ['dg-mind', 'dg-venn', 'dg-compare', 'dg-cline', 'dg-flow', 'dg-steps', 'dg-cycle', 'dg-tree', 'dg-quad', 'dg-pyramid'] },
   { title: 'Text and layout', blurb: 'Reading texts, boxes, media and structure.', keys: ['subtask', 'dialogue', 'cuecards', 'panels', 'panels-bubbles', 'timeline', 'chart', 'map', 'calendar', 'textbox', 'info', 'reveal', 'image', 'pdf', 'linkcard', 'dictcut', 'subst', 'table', 'heading', 'list', 'numbered', 'quote', 'column'] },
   { title: 'Teacher training', blurb: 'For teacher training courses: language analysis, lesson plans and loop input. Shown in teacher training classes.', keys: ['tt-analysis', 'tt-plan', 'tt-loop', 'tt-rehearsal', 'tt-exam', 'tt-reflection', 'tt-org'] },
   { title: 'Lesson boxes', blurb: 'Ready-made boxes for aims, rules, tips, useful language and more, with sample content to edit.', keys: ['b-aims', 'b-useful', 'b-dialogue', 'b-rule', 'b-notice', 'b-tip', 'b-watch', 'b-wordbox', 'b-glossary', 'b-pron', 'b-discuss', 'b-didyouknow', 'b-note', 'b-cando'] },
-  { title: 'Question bank', blurb: 'Questions you saved to use again.', keys: ['bankpick'] },
 ];
 
 // The toolbar's Questions shortcut uses the same cards and previews as Add to the task,
@@ -35,6 +34,9 @@ export const QUESTION_SECTIONS: Section[] = [
 
 // Longer explanations than the / menu hints: what learners do and how it is marked.
 const ABOUT: Record<string, string> = {
+  'activity-languageMaze': 'Follow a path through language choices. The app checks each move against the teacher’s route.',
+  'activity-logicGrid': 'Use clues to match categories. Mark possible and impossible pairs, then check your solution.',
+  'activity-formFill': 'Complete a practical form such as a booking or application. The teacher chooses the field types and checks.',
   'activity-board': 'Learners take turns rolling a die, moving along the board and answering the prompt on their square. Add text or pictures and choose special squares.',
   'activity-bingo': 'Each learner gets a different card from your shared set of items. Draw calls, let learners mark their squares and check a winning claim.',
   'activity-dominoes': 'Learners arrange tiles into a chain by matching each word or picture to the next tile’s matching half.',
@@ -43,7 +45,7 @@ const ABOUT: Record<string, string> = {
   'activity-cue': 'Give learners private roles, information or goals. They talk to their partners while keeping their own cards hidden until you reveal them.',
   'activity-survey': 'Learners choose answers to your questions, see the class results and write a short summary.',
   'activity-findSomeone': 'Learners ask classmates questions and record a name beside each prompt. You can ask for an extra detail and limit each name to one use.',
-  'activity-ranking': 'Learners discuss items, arrange them in order and confirm when their group agrees. Use a ranked list or Diamond 9.',
+  'activity-ranking': 'Order and rank: choose a correct sequence for a strip story, or let the group agree on a ranking. Use a list or Diamond 9.',
   'activity-opinion': 'Learners choose a position between two views. Keep positions private until you reveal them, then compare reasons or pair opposite views.',
   'activity-spot': 'Give partners different private pictures. They describe what they can see and mark differences before you reveal the answer regions.',
   'activity-taboo': 'Learners describe a word while avoiding the words underneath. Use a timer and optional scoring for each turn.',
@@ -86,6 +88,7 @@ const ABOUT: Record<string, string> = {
   'pq-crossword': 'A crossword built from your words and clues. Learners type the letters; one point per word.',
   'pq-wordsearch': 'A grid of letters. Learners read each clue and drag across the word.',
   'pq-snake': 'Words hidden in one long line of letters that winds across the page, among other words. Learners circle each word they find. Clues are optional; 1 point per word.',
+  flashdeck: 'Bring in one of your flashcard sets. Choose how learners use the cards (I know it or still learning, choose the meaning, match, a short test, listen and write) and whether the whole class, pairs or groups, or each learner works with them. You see each learner’s progress.',
   drawcard: 'A pile of cards with your content on each. Learners draw one at random. Good for speaking prompts.',
   wheel: 'The same cards on a wheel learners spin.',
   boxes: 'The same cards hidden behind boxes learners open.',
@@ -147,7 +150,6 @@ const ABOUT: Record<string, string> = {
   drawboard: 'A drawing board, live: draw, write and add pictures. One for the whole class, each group or each learner; lock it, show everyone’s cursor, use the pointer.',
   grammarlink: 'A card that opens a grammar page in the class notebook.',
   vocablink: 'A card that opens a vocabulary page in the class notebook.',
-  bankpick: 'Insert a question or a task you saved to your personal bank.',
 };
 
 // Small schematic pictures. They use the same colours as the real elements.
@@ -222,6 +224,9 @@ const PREVIEW: Record<string, () => ReactNode> = {
   'activity-bingo': () => <span className="gl-two"><Grid cols={3} cells={['✓','.','.','.','✓','.','.','.','✓']}/><span className="gl-col"><Sent>Listen and mark.</Sent><Chip on>Bingo</Chip></span></span>,
   'activity-dominoes': () => <span className="gl-two"><Box tone="sky"><Sent>harbour │ tracks</Sent></Box><span>→</span><Box tone="sage"><Sent>tram │ stalls</Sent></Box></span>,
   'activity-memory': () => <span className="gl-two"><Box label="Matching pair"><Sent><Chip on>harbour</Chip></Sent><Sent><Chip pen>boats</Chip></Sent></Box><Cards kind="cards"/></span>,
+  'activity-languageMaze': () => <span className="gl-col"><Sent><Chip on>Start</Chip> → went → <Chip>Finish</Chip></Sent><Sent>go · goes · went</Sent></span>,
+  'activity-logicGrid': () => <span className="gl-col"><Sent>Clue: Alex takes the train.</Sent><Sent>Alex <Chip on>✓ Train</Chip><Chip>× Bus</Chip></Sent></span>,
+  'activity-formFill': () => <Box label="Booking form"><Sent>Name <Gap w={60} /></Sent><Sent>Date <Gap w={55} /></Sent></Box>,
   'activity-strips': () => <span className="gl-col"><Sent><b>2</b> Buy a ticket. <span className="gl-arrows">↑</span></Sent><Sent><b>1</b> Choose a place. <span className="gl-arrows">↓</span></Sent><Sent><b>3</b> Enjoy the trip.</Sent></span>,
   'activity-cue': () => <span className="gl-two"><Box label="Learner A" tone="sky"><Sent>Budget £20</Sent><Sent>Private</Sent></Box><Box label="Learner B" tone="sage"><Sent>Price £15</Sent><Sent>Ask A.</Sent></Box></span>,
   'activity-survey': () => <Box label="How do you travel?"><Sent>Bus <span className="gl-gap" style={{width:60,background:'var(--accent)',height:7,border:0}}/> 4</Sent><Sent>Walk <span className="gl-gap" style={{width:30,background:'var(--accent)',height:7,border:0}}/> 2</Sent></Box>,
@@ -460,6 +465,12 @@ const PREVIEW: Record<string, () => ReactNode> = {
   'pq-crossword': () => <Grid cols={5} cells={['#', '1', '.', '.', '#', '2', 'A', 'P', 'P', 'L', '#', 'T', '#', '.', '#', '#', '.', '#', '.', '#']} />,
   'pq-snake': () => <svg className="gl-tl" viewBox="0 0 200 70" aria-hidden="true" dangerouslySetInnerHTML={{ __html: '<path id="gl-snk-p" d="M8 44C38 16 62 18 92 36S152 60 192 26" fill="none" stroke="var(--gl-tint)" stroke-width="18" stroke-linecap="round"/><path d="M60 26C68 22 77 24 86 30" fill="none" stroke="var(--accent)" stroke-width="15" stroke-linecap="round" opacity=".3"/><text font-size="11" font-weight="700" letter-spacing="1.6" fill="currentColor" dy="4"><textPath href="#gl-snk-p">MYHELLOWHOAREWHENBOOKWHY</textPath></text>' }} />,
   'pq-wordsearch': () => <Grid cols={5} cells={['Q', 'B', 'R', 'E', 'A', 'A', 'P', 'K', 'T', 'U', 'C', 'H', 'E', 'E', 'S', 'J', 'M', 'I', 'L', 'K']} dark />,
+  flashdeck: () => (
+    <span className="gl-deck">
+      <span className="gl-deck-card"><b>take off</b></span>
+      <span className="gl-deck-row"><Chip>Still learning</Chip><Chip on>I know it</Chip></span>
+    </span>
+  ),
   drawcard: () => <Cards kind="cards" />,
   wheel: () => <Cards kind="wheel" />,
   boxes: () => <Cards kind="boxes" />,
@@ -825,16 +836,6 @@ const PREVIEW: Record<string, () => ReactNode> = {
       </span>
     </span>
   ),
-  bankpick: () => (
-    <span className="gl-col">
-      <span className="gl-post">
-        <b>Question</b> have / has + past participle
-      </span>
-      <span className="gl-post">
-        <b>Task</b> Talk about it · B1 · speaking
-      </span>
-    </span>
-  ),
 };
 
 // Every insertable element has an illustrative preview, including document-only
@@ -953,7 +954,7 @@ export function InsertGallery({ commands, onPick, onClose, onQuestions, sections
   }, [onClose]);
   const query = q.trim().toLowerCase();
   const favSec: Section = { title: 'Favourites', blurb: 'The elements you starred. Star any element to keep it here.', keys: favs };
-  const sections = [favSec, ...secs].map((s) => ({ ...s, items: s.keys.map((k) => byKey[k]).filter(Boolean).filter((c) => !query || `${c.label} ${c.hint} ${ABOUT[c.key] ?? ''}`.toLowerCase().includes(query)) })).filter((s) => s.items.length);
+  const sections = [favSec, ...secs].map((s) => ({ ...s, items: s.keys.map((k) => byKey[k]).filter(Boolean).map(c => c.key === 'activity-ranking' ? { ...c, label: 'Order and rank' } : c).filter((c) => !query || `${c.label} ${c.hint} ${ABOUT[c.key] ?? ''}`.toLowerCase().includes(query)) })).filter((s) => s.items.length);
   // Some editors expose only a subset of the gallery. If the first group has no
   // available commands, open the first populated group instead of an empty panel.
   const selectedTitle = section === -1 ? 'Favourites' : secs[section]?.title;

@@ -35,6 +35,7 @@ try {
   await page.getByRole('button', { name: 'Create a task with AI' }).click();
   await page.getByRole('dialog', { name: 'Create a task with AI' }).getByRole('button', { name: 'Generate draft' }).click();
   await page.getByRole('heading', { name: 'A new question' }).waitFor();
+  assert.equal(await page.evaluate(() => Object.hasOwn(JSON.parse(localStorage.getItem('fileAi.request')), 'minutes')), false, 'default duration follows the teacher request, not a forced ten minutes');
   assert.equal(await page.locator('.lf-row').count(), 1, 'reviewing does not add a task');
   await page.getByRole('button', { name: 'Close AI tool' }).click();
   await page.locator('.lf-ai-tools > summary').click();
@@ -56,6 +57,95 @@ try {
   });
   assert.equal(saved.title, 'A new question');
   assert.deepEqual(saved.key.answers, ['blue']);
+  await page.evaluate(() => {
+    const p = text => ({ type: 'paragraph', content: [{ type: 'text', text }] });
+    const passage = 'Urban wildlife projects often begin with a visible change: trees along a street, flowers beside a path and water in a seasonal pond. Researchers compare the variety of species before and after each change, while recognising that the position of a green space matters as much as its contents. '.repeat(12);
+    const part = (id, instr, content) => ({ type: 'subTask', attrs: { id, instr }, content });
+    localStorage.setItem('fileAi.fixture', JSON.stringify({ result: {
+      title: 'Urban wildlife: reading claims precisely', instructions: '',
+      content: { type: 'doc', content: [
+        { type: 'textBox', attrs: { style: 'paper', tone: 'grey', label: 'Bringing wildlife back into cities', width: 'full' }, content: [p(passage)] },
+        part('review-gist', 'Read quickly. Choose the main point.', [p('What is the passage mainly about?')]),
+        part('review-evidence', 'Decide whether the claim is True, False or Not Given.', [{ type: 'paragraph', content: [{ type: 'text', text: 'The position of a green space is irrelevant. ' }, { type: 'choice', attrs: { id: 'review-tfng', options: ['True', 'False', 'Not Given'], correct: -1, multi: false, display: 'dropdown' } }] }]),
+        part('review-discussion', 'Discuss. Which change would you recommend for your neighbourhood?', [p('Support your decision with evidence from the passage.')]),
+        part('review-exit', 'Explain which information is missing.', [{ type: 'paragraph', content: [{ type: 'text', text: 'Give the missing comparison. ' }, { type: 'gap', attrs: { id: 'review-exit-answer', answers: [] } }] }]),
+      ] },
+      key: { 'review-tfng': { kind: 'mcq', correct: 1, feedback: 'The passage states that position matters as much as contents.' }, 'review-exit-answer': { kind: 'gap', answers: ['visitor totals before and during the trial'] } },
+      notes: 'After checking the evidence, invite learners to compare their recommendations.',
+    } }));
+  });
+  await page.locator('.lf-ai-tools > summary').click();
+  await page.getByRole('button', { name: 'Create a task with AI' }).click();
+  const reviewDialog = page.getByRole('dialog', { name: 'Create a task with AI' });
+  const request = 'A 60-minute IELTS Academic reading lesson, with a lead-in, True/False/Not Given tasks and final discussion.';
+  await reviewDialog.getByRole('textbox', { name: /What would you like/ }).fill(request);
+  assert.equal(await reviewDialog.getByRole('button', { name: 'Duration' }).innerText(), 'Follow my request');
+  await reviewDialog.getByRole('button', { name: 'Duration' }).click();
+  await page.getByRole('option', { name: '60 minutes', exact: true }).click();
+  await reviewDialog.getByRole('button', { name: 'Generate draft' }).click();
+  await reviewDialog.getByRole('heading', { name: 'Urban wildlife: reading claims precisely' }).waitFor();
+  const firstRequest = await page.evaluate(() => JSON.parse(localStorage.getItem('fileAi.request')));
+  assert.equal(firstRequest.minutes, 60, 'chosen duration reaches the callable');
+  await reviewDialog.getByRole('button', { name: 'Revise request or try again' }).click();
+  assert.equal(await reviewDialog.getByRole('textbox', { name: /What would you like/ }).inputValue(), request, 'retry preserves the teacher brief');
+  assert.equal(await reviewDialog.getByRole('button', { name: 'Duration' }).innerText(), '60 minutes', 'retry preserves chosen duration');
+  await reviewDialog.getByRole('button', { name: 'Generate draft' }).click();
+  await reviewDialog.getByRole('heading', { name: 'Urban wildlife: reading claims precisely' }).waitFor();
+  const retriedRequest = await page.evaluate(() => JSON.parse(localStorage.getItem('fileAi.request')));
+  assert.notEqual(retriedRequest.requestId, firstRequest.requestId, 'retry generates a fresh draft instead of resuming the previous one');
+  assert.equal(retriedRequest.direction, request);
+  assert.equal(retriedRequest.minutes, 60);
+  assert.equal(await reviewDialog.locator('.subtask').count(), 4, 'author review shows all parts, including questions, discussion and exit check');
+  assert.equal(await reviewDialog.locator('[data-qid="review-exit-answer"] input').inputValue(), 'visitor totals before and during the trial', 'teacher review deliberately displays the private model answer');
+  assert.equal(await reviewDialog.getByRole('button', { name: /^Next: part/ }).count(), 0, 'author review does not conceal later parts behind learner progression');
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 850 });
+    const layout = await reviewDialog.evaluate(dialog => {
+      const review = dialog.querySelector('.lf-ai-review');
+      const passage = review.querySelector('.tbox-body p');
+      const box = review.getBoundingClientRect();
+      return { scroll: dialog.scrollWidth, client: dialog.clientWidth, left: box.left, right: box.right, wrapping: getComputedStyle(passage).whiteSpace, passageHeight: passage.getBoundingClientRect().height };
+    });
+    assert.ok(layout.scroll <= layout.client + 2, `${width}px dialog must not scroll sideways: ${JSON.stringify(layout)}`);
+    assert.ok(layout.left >= 0 && layout.right <= width, `${width}px review fits viewport`);
+    assert.equal(layout.wrapping, 'normal', 'header nowrap must not leak into reading preview');
+    assert.ok(layout.passageHeight > 150, 'long passage wraps onto several readable lines');
+  }
+  await page.setViewportSize({ width: 1280, height: 850 });
+  await reviewDialog.getByRole('button', { name: 'Add task to lesson' }).click();
+  await page.getByRole('button', { name: /Urban wildlife: reading claims precisely/ }).click();
+  await page.getByRole('radio', { name: 'Learner preview' }).click();
+  assert.equal(await page.locator('.lf-learner-preview .subtask').count(), 1, 'normal task keeps its existing staged learner progression');
+  await page.getByRole('button', { name: 'Next: part b' }).click();
+  assert.equal(await page.locator('.lf-learner-preview .subtask').count(), 2, 'normal next-part control still works');
+  await page.getByRole('button', { name: 'Next: part c' }).click();
+  await page.getByRole('button', { name: 'Next: part d' }).click();
+  assert.equal(await page.locator('.lf-learner-preview [data-qid="review-exit-answer"] input').inputValue(), '', 'saved learner exit field does not inherit the teacher review answer');
+  assert.ok(!(await page.locator('.lf-learner-preview').innerText()).includes('visitor totals before and during the trial'), 'private exit model is absent from the learner page');
+  await page.getByRole('radio', { name: 'Digital', exact: true }).click();
+  await page.locator('.lf-ai-tools > summary').click();
+  await page.getByRole('button', { name: 'Create a task with AI' }).click();
+  await reviewDialog.getByRole('textbox', { name: /What would you like/ }).fill(request);
+  await reviewDialog.getByRole('button', { name: 'Duration' }).click();
+  await page.getByRole('option', { name: '60 minutes', exact: true }).click();
+  for (const throwDraft of [false, true]) {
+    await page.evaluate(throwDraft => {
+      localStorage.setItem('fileAi.fixture', JSON.stringify({ error: 'The model returned an incomplete draft.', throwDraft }));
+      localStorage.setItem('fileAi.statusChecks', '0');
+    }, throwDraft);
+    await reviewDialog.getByRole('button', { name: 'Generate draft' }).click();
+    await reviewDialog.getByRole('status').filter({ hasText: 'This draft did not finish.' }).waitFor();
+    assert.equal(await reviewDialog.getByText(/Your draft is being prepared/).count(), 0, 'a failed draft never says it is still being prepared');
+    assert.equal(await reviewDialog.getByRole('alert').innerText(), 'The model returned an incomplete draft.');
+    assert.equal(await reviewDialog.getByRole('button', { name: 'Add task to lesson' }).count(), 0, 'failed generation cannot be applied');
+    const statusChecks = await page.evaluate(() => localStorage.getItem('fileAi.statusChecks'));
+    await page.waitForTimeout(4200);
+    assert.equal(await page.evaluate(() => localStorage.getItem('fileAi.statusChecks')), statusChecks, 'terminal failures stop polling');
+    await reviewDialog.getByRole('button', { name: 'Start a new draft' }).click();
+    assert.equal(await reviewDialog.getByRole('textbox', { name: /What would you like/ }).inputValue(), request, 'failed retry retains the teacher brief');
+    assert.equal(await reviewDialog.getByRole('button', { name: 'Duration' }).innerText(), '60 minutes', 'failed retry retains duration');
+    assert.equal(await reviewDialog.getByRole('alert').count(), 0, 'retry clears the previous failure');
+  }
   console.log('PASS standalone file AI menu, blank optional direction, reviewed draft, explicit Apply, and reloaded task/key (mock callable).');
 } finally {
   await browser.close();

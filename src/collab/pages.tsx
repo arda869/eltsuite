@@ -120,10 +120,10 @@ export function PageTools({ editor, layout, setLayout, part = 'both', openReques
 // page ends, and the same page size and margins when printed.
 export function Paper({ layout, children, appearance = 'auto', paged = layout.paged, editor, ruler = false, onMargins, onRunning, onTabs, title = '' }: { title?: string; editor?:Editor; layout: Layout; children: ReactNode; appearance?: 'auto' | 'white' | 'black'; paged?: boolean; ruler?: boolean; onMargins?: (m: import('./documentLayout').PageMargins) => void; onRunning?: (p: Partial<Layout>) => void; onTabs?: (t: number[]) => void }) {
   const [running, setRunning] = useState<{ page: number; part: 'header' | 'footer' } | null>(null);
-  // The organisation's logo (or ELT Suite's) in the header, when chosen.
+  // The organisation's logo in the header, when chosen. Never ELT Suite's.
   const [logo, setLogo] = useState('');
   const [logoDims, setLogoDims] = useState<{ url: string; w: number; h: number } | null>(null);
-  useEffect(() => { if (!layout.runLogo) return; let on = true; void import('../lib/brand').then((m) => m.brandMark()).then((b) => { if (on) { setLogo(b.dataUrl); setLogoDims({ url: b.dataUrl, w: b.w, h: b.h }); } }).catch(() => {}); return () => { on = false; }; }, [layout.runLogo]);
+  useEffect(() => { if (!layout.runLogo) return; let on = true; void import('../lib/brand').then((m) => m.orgMark()).then((b) => { if (!b) return; if (on) { setLogo(b.dataUrl); setLogoDims({ url: b.dataUrl, w: b.w, h: b.h }); } }).catch(() => {}); return () => { on = false; }; }, [layout.runLogo]);
   const runFont: React.CSSProperties = { fontWeight: layout.runBold ? 700 : undefined, fontStyle: layout.runItalic ? 'italic' : undefined };
   const ref = useRef<HTMLDivElement>(null);
   const [pages, setPages] = useState(1);
@@ -354,7 +354,7 @@ function RunningEditor({ layout, part, first, style, onChange, onClose }: { layo
           <button type="button" className={'pg-run-ic' + (layout.runBold ? ' on' : '')} aria-pressed={!!layout.runBold} aria-label="Bold" data-tip="Bold" onClick={() => onChange({ runBold: !layout.runBold })}><b>B</b></button>
           <button type="button" className={'pg-run-ic' + (layout.runItalic ? ' on' : '')} aria-pressed={!!layout.runItalic} aria-label="Italic" data-tip="Italic" onClick={() => onChange({ runItalic: !layout.runItalic })}><i style={{ fontFamily: 'Georgia, serif' }}>I</i></button>
         </span>
-        {part === 'header' && <label className="pg-run-check"><input type="checkbox" checked={!!layout.runLogo} onChange={(e) => onChange({ runLogo: e.target.checked })} />Logo</label>}
+        {part === 'header' && <label className="pg-run-check"><input type="checkbox" checked={!!layout.runLogo} onChange={(e) => onChange({ runLogo: e.target.checked })} />Organisation logo</label>}
         <label className="pg-run-check"><input type="checkbox" checked={!!layout.firstDifferent} onChange={(e) => onChange({ firstDifferent: e.target.checked })} />Different first page</label>
         <NSelect className="pg-run-sel" aria-label="Page numbers" value={layout.pageNumbers ? layout.numberStyle ?? 'n' : 'off'} onChange={(e) => onChange(e.target.value === 'off' ? { pageNumbers: false } : { pageNumbers: true, numberStyle: e.target.value as 'n' | 'page' | 'of' })}>
           <option value="off">No page numbers</option>

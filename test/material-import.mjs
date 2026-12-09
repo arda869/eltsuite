@@ -39,6 +39,7 @@ try {
   await page.goto(`${base}/class/${demo.classId}/lesson/${demo.itemId}`);
   await page.locator('.task-editor').waitFor();
   await page.locator('.task-insert').last().locator('summary').click();
+  await page.getByRole('tab', { name: 'Upload material' }).click();
   await page.getByRole('button', { name: 'Import a task' }).last().click();
   const dialog = page.getByRole('dialog', { name: 'Import a task' });
   await dialog.waitFor();

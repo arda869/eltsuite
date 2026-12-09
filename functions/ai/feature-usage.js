@@ -1,9 +1,10 @@
 import {selectCostFeature} from '../costs/context.js';
 import { HttpsError } from 'firebase-functions/v2/https';
 import { isGenerationAdmin } from './allowance.js';
-import { AI_FEATURES } from './features.js';
+import { AI_FEATURES as ALL_AI_FEATURES } from './features.js';
 import { checkFeatureRelease } from './feature-release.js';
-export { AI_FEATURES } from './features.js';
+// Administrative checks have their own cap and never become teacher allowances.
+export const AI_FEATURES = ALL_AI_FEATURES.filter(feature => !feature.internal);
 const catalog=new Map(AI_FEATURES.map(f=>[f.id,f]));
 export function validateLimits(limits) {
  if(!limits||typeof limits!=='object'||Array.isArray(limits)||Object.keys(limits).some(id=>!catalog.has(id)))throw new HttpsError('invalid-argument','Choose a recognised AI feature.');

@@ -6,6 +6,7 @@ import { tell } from '../lib/ask';
 import { OrgLogo } from '../components/OrgLook';
 import { PdfFile } from '../pdf/PdfFile';
 import { Mark } from '../components/Wordmark';
+import { AppLogo } from '../components/AppGrid';
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
@@ -118,7 +119,7 @@ export function DocPage() {
   if (shareToken && linkState === 'error' && !role) return <div className="dp-msg">{linkError}<Link to="/">Back to ELT Suite</Link></div>;
   if (!lesson && d === undefined) return <div className="dp-msg">Opening…</div>;
   if (!lesson && d && startN && start === undefined) return <div className="dp-msg">Opening…</div>;
-  if (!lesson && d?.deletedAt) return <div className="dp-msg">This file is in the recycle bin.<Link to="/archive?show=bin">Open My Files</Link></div>;
+  if (!lesson && d?.deletedAt) return <div className="dp-msg">This file is in the recycle bin.<Link to="/my-files?show=bin">Open My Files</Link></div>;
   if (!lesson && (d === null || !role)) return <div className="dp-msg">This document isn’t shared with you, or it’s been deleted.<Link to="/">Back to ELT Suite</Link></div>;
   const docKey = lesson ? key : d!.docKey;
   const cite = ((d as { citeStyle?: CiteStyle } | null | undefined)?.citeStyle ?? 'apa') as CiteStyle;
@@ -126,6 +127,8 @@ export function DocPage() {
   const canRename = !lesson && role === 'edit' && (teacher || !!d?.folder);
   const others = d ? Object.keys(d.members ?? {}).length : 0;
   const inDesigner = kind === 'design' || !!(d && isImageFile(d));
+  // The top-left is the app this file belongs to, as on every screen.
+  const home = inDesigner ? { k: 'design', to: '/design', name: 'Designer' } : kind === 'doc' ? { k: 'collab', to: '/collab', name: 'Collab' } : kind === 'pdf' ? { k: 'pdf', to: '/pdf', name: 'PDF' } : { k: 'files', to: '/my-files?s=docs', name: 'My Files' };
   const props = { docKey, title, modes, teacher, me: { uid, name }, classId, mediaSpace: lesson ? classId : 'doc:' + d!.id, display: 'inline' as const, canDownload: true };
   // The page title, large at the top of the canvas, as in Loop.
   const heading = canRename ? (
@@ -138,8 +141,6 @@ export function DocPage() {
       {kind === 'lesson' ? (
         <TopBar>
           <nav aria-label="Breadcrumb" className="crumbs lf-crumbs">
-            <Link to="/archive?s=docs">My Files</Link>
-            <span aria-hidden="true">/</span>
             {canRename ? (
               <input className="lf-crumb-title" value={title} onChange={(e) => setTitle(e.target.value)} onBlur={() => title.trim() !== d!.title && void renameDoc(d!.id, title)} onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} aria-label="Title" />
             ) : (
@@ -156,8 +157,9 @@ export function DocPage() {
         </TopBar>
       ) : (
       <header className="dp-bar">
-<Link to={profile?.role === 'learner' ? '/' : inDesigner ? '/design' : '/archive?s=docs'} className="dp-home" aria-label={inDesigner ? 'Back to Designer' : 'Back to My Files'}>
-          <Mark size={30} />
+{/* The top-left logo is the app this file belongs to, and goes to that app's start, as in every top bar. */}
+<Link to={profile?.role === 'learner' ? '/' : home.to} className="dp-home" aria-label={profile?.role === 'learner' ? 'Back to ELT Suite Home' : `Back to ${home.name}`} data-tip={profile?.role === 'learner' ? 'Home' : home.name}>
+          {profile?.role === 'learner' ? <Mark size={28} /> : <AppLogo k={home.k} size={28} />}
         </Link>
         <OrgLogo />
         <span className="dp-kind" aria-hidden="true"><DocIcon kind={kind} /></span>

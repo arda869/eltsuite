@@ -340,7 +340,9 @@ label.ca-switch input:focus-visible { outline: 2px solid var(--accent); outline-
 .ca-pass { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
 .ca-pass p { margin: 0; font: 600 14px var(--sans); }
 /* The teacher's controls above a live activity sit in one compact row. */
-.ca-live-host { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.ca-live-host { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+/* Room for the card's shadow (--ca-lift reaches about 38px below), so the text after it never sits in the shadow. */
+.ca-live-host { margin: 24px 0 32px; }
 .ca-live-host > * { margin-top: 0; margin-bottom: 0; }
 .ca-live-host > :is(section.ca, .ca-rooms, .ca-ranking-comparison, .ca-room, .ca-error, .ca-paper, .ca-run, p, div:not(.lp-rooms):not(.ca-share-screen)) { flex-basis: 100%; }
 .ca-live-host > .ca-share-screen { --control-h: 32px; margin: 0 0 0 auto; align-items: center; gap: 8px; }

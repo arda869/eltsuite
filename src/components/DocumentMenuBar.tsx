@@ -1,10 +1,30 @@
 import { UiIcon } from './UiIcon';
-import { CommandIcon, commandKey } from './CommandIcons';
+import { CommandIcon, commandKey, hasCommandIcon } from './CommandIcons';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { useDismiss } from '../lib/useDismiss';
 import { useMenuKeys } from './menuKeys';
 import { MenuSearch, ShortcutList } from './MenuSearch';
-export type DocumentMenuItem = { label: string; run: () => void; disabled?: boolean; checked?: boolean; hint?: string; icon?: string } | 'sep';
+export type DocumentMenuCommand = { label: string; run: () => void; disabled?: boolean; checked?: boolean; hint?: string; icon?: string; danger?: boolean };
+// A sub-menu: opens to the side on hover, click or →, and closes with ← or Escape.
+export type DocumentSubmenu = { label: string; icon?: string; items: DocumentMenuItem[]; disabled?: boolean };
+export type DocumentMenuItem = DocumentMenuCommand | DocumentSubmenu | 'sep';
+export const isSubmenu = (item: DocumentMenuItem): item is DocumentSubmenu => item !== 'sep' && 'items' in item;
+// Every command in a menu, sub-menus opened out, with where it sits ("Format › Text").
+export function flatCommands(menus: { label: string; items: DocumentMenuItem[] }[]): { path: string; item: DocumentMenuCommand }[] {
+  const out: { path: string; item: DocumentMenuCommand }[] = [];
+  const walk = (items: DocumentMenuItem[], path: string) => { for (const item of items) { if (item === 'sep') continue; if (isSubmenu(item)) walk(item.items, `${path} › ${item.label}`); else out.push({ path, item }); } };
+  for (const m of menus) walk(m.items, m.label);
+  return out;
+}
+const Chevron = () => <svg className="ctx-sub-chev" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>;
+// One icon for each row: a tick for a setting that is on, else the command's own drawn icon.
+export function ItemIcon({ item }: { item: DocumentMenuCommand | DocumentSubmenu }) {
+  const checked = 'checked' in item ? item.checked : undefined;
+  if (checked !== undefined) return <CommandIcon label={item.label} checked={checked} />;
+  if (item.icon && hasCommandIcon(item.icon)) return <CommandIcon label={item.label} icon={item.icon} />;
+  if (commandKnown(item.label)) return <CommandIcon label={item.label} />;
+  return item.icon ? <UiIcon name={item.icon} size={16} /> : null;
+}
 // Commands with an icon of their own in CommandIcons; anything else keeps the icon it asks for.
 const commandKnown = (label: string) => !!commandKey(label) && CommandIcon({ label }) !== null;
 export function DocumentMenuBar({ menus: given }: { menus: { label: string; items: DocumentMenuItem[] }[] }) {
@@ -21,6 +41,8 @@ export function DocumentMenuBar({ menus: given }: { menus: { label: string; item
     return () => window.removeEventListener('keydown', key);
   }, []);
   const [active, setActive] = useState<number | null>(null);
+  const [sub, setSub] = useState<SubAt | null>(null);
+  useEffect(() => setSub(null), [active]);
   const root = useDismiss<HTMLDivElement>(active !== null, () => setActive(null));
   const [headerHeight,setHeaderHeight]=useState(64);
   useLayoutEffect(()=>{
@@ -78,12 +100,83 @@ export function DocumentMenuBar({ menus: given }: { menus: { label: string; item
       {active === i && <div className="ctx-menu document-menu-popup" role="menu" aria-label={m.label} id={id} ref={menu} style={menuPosition ?? { visibility: 'hidden' }} onPointerMove={(e) => {
         const item = (e.target as Element).closest<HTMLButtonElement>('.ctx-item');
         if (item && !item.disabled) item.focus({ preventScroll: true });
+        // Moving onto another row closes an open sub-menu that isn't this row's.
+        if (item && sub && item !== sub.from && !item.dataset.sub) setSub(null);
         else if (item?.disabled) menu.current?.focus({ preventScroll: true });
       }}>
-        {m.items.map((item, j) => item === 'sep' ? <span key={j} className="ctx-sep" role="separator" /> : <button key={j} type="button" role={item.checked === undefined ? 'menuitem' : 'menuitemradio'} aria-checked={item.checked} className="ctx-item" disabled={item.disabled} onMouseDown={(e) => e.preventDefault()} onClick={() => { setActive(null); item.run(); }}><span className="ctx-ic">{item.icon && item.checked === undefined && !commandKnown(item.label) ? <UiIcon name={item.icon} size={16} /> : <CommandIcon label={item.label} checked={item.checked} />}</span><span className="ctx-l">{item.label}</span>{item.hint && <span className="ctx-hint">{item.hint}</span>}</button>)}
+        <MenuRows items={m.items} close={() => setActive(null)} sub={sub} setSub={setSub} />
       </div>}
+      {active === i && sub && <Flyout key={sub.key} at={sub} close={() => setActive(null)} back={() => { sub.from.focus({ preventScroll: true }); setSub(null); }} />}
     </span>)}
     {search && <MenuSearch menus={given} onClose={() => setSearch(false)} />}
     {keys && <ShortcutList menus={given} onClose={() => setKeys(false)} />}
   </div>;
+}
+
+export type SubAt = { key: string; items: DocumentMenuItem[]; from: HTMLButtonElement; label: string };
+
+// The rows of a menu or sub-menu. A sub-menu row opens its flyout on hover, click, → or Enter.
+export function MenuRows({ items, close, sub, setSub }: { items: DocumentMenuItem[]; close: () => void; sub: SubAt | null; setSub: (s: SubAt | null) => void }) {
+  const hover = useRef<number>();
+  useEffect(() => () => window.clearTimeout(hover.current), []);
+  return <>{items.map((item, j) => {
+    if (item === 'sep') return <span key={j} className="ctx-sep" role="separator" />;
+    if (isSubmenu(item)) {
+      const key = item.label + j;
+      const open = (from: HTMLButtonElement) => setSub({ key, items: item.items, from, label: item.label });
+      return <button key={j} type="button" role="menuitem" aria-haspopup="menu" aria-expanded={sub?.key === key} data-sub="1" className={'ctx-item ctx-sub' + (sub?.key === key ? ' open' : '')} disabled={item.disabled}
+        onMouseDown={(e) => e.preventDefault()} onClick={(e) => open(e.currentTarget)}
+        onPointerEnter={(e) => { const el = e.currentTarget; window.clearTimeout(hover.current); hover.current = window.setTimeout(() => open(el), 120); }}
+        onPointerLeave={() => window.clearTimeout(hover.current)}
+        onKeyDown={(e) => { if (e.key === 'ArrowRight' || e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); open(e.currentTarget); } }}>
+        <span className="ctx-ic"><ItemIcon item={item} /></span><span className="ctx-l">{item.label}</span><Chevron />
+      </button>;
+    }
+    return <button key={j} type="button" role={item.checked === undefined ? 'menuitem' : 'menuitemradio'} aria-checked={item.checked} aria-label={item.hint ? item.label : undefined} aria-keyshortcuts={item.hint ? item.hint.replace(/Ctrl/g, 'Control') : undefined} className={'ctx-item' + (item.danger ? ' danger' : '')} disabled={item.disabled} onMouseDown={(e) => e.preventDefault()} onClick={() => { close(); item.run(); }}><span className="ctx-ic"><ItemIcon item={item} /></span><span className="ctx-l">{item.label}</span>{item.hint && <span className="ctx-hint">{item.hint}</span>}</button>;
+  })}</>;
+}
+
+// A sub-menu beside its row: to the right, or to the left when there's no room.
+export function Flyout({ at, close, back }: { at: SubAt; close: () => void; back: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState<{ left: number; top: number; maxHeight: number } | null>(null);
+  const [inner, setInner] = useState<SubAt | null>(null);
+  // Fixed to the window, so it works the same beside a menu bar's menu or a right-click menu.
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const row = at.from.getBoundingClientRect(), w = el.offsetWidth, h = el.scrollHeight;
+    const right = row.right + 2 + w <= window.innerWidth - 8;
+    const left = right ? row.right + 2 : Math.max(8, row.left - 2 - w);
+    const maxHeight = window.innerHeight - 16;
+    const top = Math.max(8, Math.min(row.top - 5, window.innerHeight - 8 - Math.min(h, maxHeight)));
+    setPos({ left, top, maxHeight });
+  }, [at]);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const t = window.setTimeout(() => {
+      // Opened from the keyboard: the first row takes focus. From the mouse: the row keeps it.
+      if (document.activeElement === at.from || el.contains(document.activeElement)) el.querySelector<HTMLElement>('.ctx-item:not([disabled])')?.focus({ preventScroll: true });
+    }, 0);
+    return () => window.clearTimeout(t);
+  }, [at]);
+  return <>
+    <div ref={ref} className="ctx-menu document-menu-popup document-submenu" role="menu" aria-label={at.label} tabIndex={-1} style={{ position: 'fixed', ...(pos ?? { visibility: 'hidden', left: 0, top: 0 }) }}
+      onPointerMove={(e) => { const item = (e.target as Element).closest<HTMLButtonElement>('.ctx-item'); if (item && !item.disabled) item.focus({ preventScroll: true }); if (item && inner && item !== inner.from && !item.dataset.sub) setInner(null); }}
+      onKeyDown={(e) => {
+        const rows = [...ref.current!.querySelectorAll<HTMLElement>(':scope > .ctx-item:not([disabled])')];
+        const i = rows.indexOf(document.activeElement as HTMLElement);
+        const go = (n: number) => { e.preventDefault(); e.stopPropagation(); rows[(n + rows.length) % rows.length]?.focus(); };
+        if (e.key === 'ArrowDown') go(i + 1);
+        else if (e.key === 'ArrowUp') go(i - 1);
+        else if (e.key === 'Home') go(0);
+        else if (e.key === 'End') go(-1);
+        else if (e.key === 'ArrowLeft' || e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); back(); }
+        else if (e.key === 'Tab') { e.preventDefault(); close(); }
+      }}>
+      <MenuRows items={at.items} close={close} sub={inner} setSub={setInner} />
+    </div>
+    {inner && <Flyout key={inner.key} at={inner} close={close} back={() => { inner.from.focus({ preventScroll: true }); setInner(null); }} />}
+  </>;
 }

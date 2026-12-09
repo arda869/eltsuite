@@ -132,8 +132,6 @@ export function ClassPage() {
     <div className="shell classes-shell" style={style}>
       <TopBar>
         <nav aria-label="Breadcrumb" className="crumbs">
-          <Link to="/classes">Classes</Link>
-          <span aria-hidden="true">/</span>
           <span className="here">{c?.name ?? '…'}</span>
         </nav>
       </TopBar>

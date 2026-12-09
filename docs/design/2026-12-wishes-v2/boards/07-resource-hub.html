@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en-GB"><head><meta charset="utf-8"><title>07 Resource Hub, rows 20–25</title>
+<link rel="stylesheet" href="../assets/base.css"><link rel="stylesheet" href="../assets/rows.css">
+<script src="../assets/icons.js"></script><script src="../assets/rows-data.js"></script><script src="../assets/rows.js"></script>
+<style>
+.hub { width: 760px; height: 560px; display: grid; grid-template-rows: 52px 1fr; }
+.hub-top { display: flex; align-items: center; gap: 12px; padding: 0 16px; border-bottom: 1px solid var(--hair); font-size: 13.5px; color: var(--muted); }
+.hub-top b { color: var(--ink); }
+.det { display: grid; grid-template-columns: 1fr 250px; min-height: 0; }
+.prev { background: #e8e6e2; padding: 16px; display: flex; flex-direction: column; gap: 12px; align-items: center; min-height: 0; overflow: hidden; }
+.prev .pbar { align-self: stretch; display: flex; gap: 8px; align-items: center; font-size: 13px; color: var(--muted); }
+.sheetmini { width: 400px; height: 566px; background: #fff; box-shadow: 0 10px 24px -12px rgba(0,0,0,.35); flex: none; }
+.sheetmini .bnd { height: 66px; background: #ecebe7; display: grid; grid-template-columns: 1fr 34%; }
+.sheetmini .bnd .l { padding: 8px 0 0 24px; display: flex; flex-direction: column; justify-content: space-between; }
+.sheetmini .bnd .l i { width: 78%; height: 15px; background: #fff; display: block; }
+.sheetmini .bnd .l b { font: 800 12px var(--sans); padding-bottom: 8px; }
+.sheetmini .bnd .r { background: linear-gradient(90deg, #ecebe7, #cfe1de 45%, #529c9b); }
+.sheetmini .ln { display: block; height: 5px; border-radius: 3px; background: #dcd9d3; margin: 8px 24px; }
+.side { padding: 16px; display: flex; flex-direction: column; gap: 12px; border-left: 1px solid var(--hair); }
+.side h3 { margin: 0; font: 600 22px/1.2 var(--serif); }
+.facts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: 12.5px; color: var(--muted); }
+.facts b { display: block; color: var(--ink); font-size: 14px; }
+.phone { width: 270px; height: 600px; border-radius: 34px; background: #fff; box-shadow: 0 0 0 8px #2b2a28, 0 26px 50px -20px rgba(0,0,0,.6); overflow: hidden; display: grid; grid-template-rows: 44px 1fr 64px; }
+.phone .pt { display: flex; align-items: center; gap: 8px; padding: 0 14px; font: 700 13px var(--sans); border-bottom: 1px solid var(--hair); }
+.phone .pp { background: #e8e6e2; padding: 12px; overflow: hidden; display: flex; flex-direction: column; gap: 8px; }
+.phone .pb2 { display: flex; gap: 8px; padding: 12px 12px; border-top: 1px solid var(--hair); }
+.phone .pb2 .btn { flex: 1; padding: 0 8px; font-size: 13px; }
+.disc { width: 1000px; padding: 16px; display: flex; flex-direction: column; gap: 16px; }
+.search { height: 46px; border-radius: 14px; border: 1px solid var(--hair-strong); display: flex; align-items: center; gap: 12px; padding: 0 14px; font-size: 15px; color: var(--faint); }
+.cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.rcd { border-radius: 12px; overflow: hidden; box-shadow: 0 0 0 1px var(--hair); background: #fff; font-size: 12.5px; }
+.rcd .im { height: 92px; position: relative; }
+.rcd .im i.p { position: absolute; left: 14px; bottom: -8px; width: 58px; height: 74px; background: #fff; box-shadow: 0 4px 10px -4px rgba(0,0,0,.4); }
+.rcd .tx { padding: 16px 12px 12px; }
+.rcd .tx b { display: block; font: 600 15px var(--serif); margin-bottom: 4px; }
+.lvl { font: 800 10px var(--sans); color: #fff; padding: 2px 8px; border-radius: 5px; }
+.rowh { display: flex; align-items: baseline; gap: 12px; font: 600 18px var(--serif); }
+.rowh small { font: 600 12.5px var(--sans); color: var(--accent-text); margin-left: auto; }
+.coll { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.coll > div { height: 92px; border-radius: 12px; background: #ecebe7; display: grid; grid-template-columns: 1fr 45%; overflow: hidden; }
+.coll .cl { padding: 12px 16px; display: flex; flex-direction: column; justify-content: space-between; }
+.coll .cl b { font: 800 14px var(--sans); }
+.adapt { width: 860px; display: grid; grid-template-columns: 1fr 1fr; }
+.adapt .l, .adapt .r { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.adapt .r { background: var(--paper-soft); border-left: 1px solid var(--hair); }
+.uses { display: flex; flex-direction: column; gap: 8px; font-size: 13px; color: #4a4741; }
+.uses div { display: flex; gap: 8px; align-items: center; }
+.uses svg { width: 15px; height: 15px; color: var(--right); }
+.diff { font: 14px/1.5 var(--serif); border-radius: 12px; background: #fff; box-shadow: 0 0 0 1px var(--hair); padding: 12px; }
+.diff del { color: var(--wrong); background: #f8e9e6; text-decoration: line-through; }
+.diff ins { color: var(--right); background: #e7efe8; text-decoration: none; }
+.imgrow img { border-radius: 12px; box-shadow: 0 10px 30px -14px rgba(0,0,0,.4); display: block; }
+</style></head><body>
+<div class="board">
+  <div class="board-head"><div>
+    <div class="board-kicker">Board 07 · Rows 20–25</div>
+    <h1 class="board-title">Resource Hub: bigger previews, clearer choices</h1>
+    <p class="board-lede">The detail page gives the worksheet the space. Discover starts with search and the teacher’s own classes. Adapt with AI uses the chosen class and lesson. There is no separate Teach view. Rows 20 and 23 are the shared lesson editor from board 04.</p>
+  </div><span class="tag-proposed">Proposed design</span></div>
+  <div data-row="20"></div><div data-row="21"></div><div data-row="22"></div><div data-row="23"></div><div data-row="24"></div><div data-row="25"></div>
+</div>
+<script>
+const L = { A1: '#D77869', A2: '#D6A04B', 'A2/B1': '#83A47D', B1: '#529C9B', B2: '#738DC0', C1: '#A07BAC' };
+const lvl = (l) => `<span class="lvl" style="background:${L[l]}">${l}</span>`;
+const card = (t, l, s) => `<div class="rcd"><div class="im" style="background:linear-gradient(120deg,#ecebe7,${L[l]}55)"><i class="p"></i></div><div class="tx"><b>${t}</b>${lvl(l)} <span style="color:var(--muted)">· ${s}</span></div></div>`;
+const lines = (n) => Array.from({ length: n }, (_, i) => `<span class="ln" style="width:${[86, 70, 90, 62, 80, 74, 88, 56][i % 8]}%"></span>`).join('');
+window.MOCK = {
+  20: `<div class="imgrow"><img src="../previews/editor-hub.png" style="width:900px"></div>`,
+  21: `<div class="pair"><div class="scr hub"><div class="hub-top"><span>Resource Hub</span><i data-i="chevr" data-s="13"></i><span>Speaking</span><i data-i="chevr" data-s="13"></i><b>Talk about last weekend</b></div>
+      <div class="det"><div class="prev"><div class="pbar"><span class="seg"><span class="on">Paper</span><span>Screen</span></span><span class="seg"><span class="on">Learner A</span><span>Learner B</span><span>Key</span></span><span style="margin-left:auto;white-space:nowrap">1 / 2</span><span class="btn sm"><i data-i="chevr"></i></span></div><div class="sheetmini"><div class="bnd"><div class="l"><i></i><b>Talk about last weekend</b></div><div class="r"></div></div>${lines(16)}</div></div>
+      <div class="side"><span class="chip" style="align-self:flex-start">Collection · Weekend talk</span><h3>Talk about last weekend</h3><p style="margin:0;font-size:13.5px;color:#5a5650">Learners ask and answer about their weekend with the past simple, then report back.</p>
+      <div class="facts"><div>Level<b>${lvl('B1')} B1</b></div><div>Time<b>20 min</b></div><div>Skills<b>Speaking</b></div><div>Pages<b>2 + key</b></div></div>
+      <span class="btn primary"><i data-i="class"></i>Use in a class</span><span class="btn"><i data-i="ai"></i>Adapt for my class</span><span class="btn"><i data-i="download"></i>Download PDF</span><span style="font-size:12px;color:var(--muted);margin-top:auto">Used in 38 classes this month</span></div></div></div>
+      <div class="phone"><div class="pt"><i data-i="chevl" data-s="16"></i>Talk about last weekend</div><div class="pp"><div style="display:flex;gap:8px">${lvl('B1')}<span class="chip">20 min</span><span class="chip">Speaking</span></div><div class="sheetmini" style="width:246px;height:348px"><div class="bnd" style="height:40px"><div class="l" style="padding-left:12px"><i style="height:10px"></i><b style="font-size:8px;padding-bottom:4px">Talk about last weekend</b></div><div class="r"></div></div>${lines(10)}</div><div style="text-align:center;font-size:12px;color:var(--muted)">Swipe for page 2 · Learner A</div></div><div class="pb2"><span class="btn primary">Use in a class</span><span class="btn ic" style="flex:none;width:40px"><i data-i="more"></i></span></div></div></div>`,
+  22: `<div class="scr disc"><div class="search"><i data-i="search"></i>Search 1,240 resources: a topic, a grammar point or a skill</div><div style="display:flex;gap:8px;flex-wrap:wrap">${Object.keys(L).map(l => `<span class="chip">${l}</span>`).join('')}<span class="chip acc">Speaking</span><span class="chip">Grammar</span><span class="chip">Reading</span><span class="chip">Under 20 min</span><span class="chip">Has A/B</span></div>
+      <div class="rowh">For your classes<small>B1 Evening · B2 Mornings</small></div><div class="cards">${card('Talk about last weekend', 'B1', 'Speaking')}${card('Plans and arrangements', 'B1', 'Grammar')}${card('Complain politely', 'B2', 'Speaking')}${card('Hostel booking form', 'A2/B1', 'Writing')}</div>
+      <div class="rowh">Collections<small>See all</small></div><div class="coll"><div><div class="cl"><span class="label">Collection · B1</span><b>Outside the gap</b></div><div style="background:linear-gradient(90deg,#ecebe7,#529c9b)"></div></div><div><div class="cl"><span class="label">Collection · A2</span><b>Everyday English</b></div><div style="background:linear-gradient(90deg,#ecebe7,#d6a04b)"></div></div></div></div>`,
+  23: `<div class="imgrow"><img src="../previews/editor-paper-split.png" style="width:900px"></div>`,
+  24: `<div class="scr adapt"><div class="l"><div class="win-head" style="padding:0"><div><span class="kick">Adapt with AI</span><h3>Adapt for my class and lesson</h3></div></div>
+      <label class="label">Class</label><div class="field">B1 Evening<i data-i="chevd" style="margin-left:auto"></i></div><label class="label">Lesson</label><div class="field">Week 6 · Free time<i data-i="chevd" style="margin-left:auto"></i></div>
+      <div class="label">We’ll use</div><div class="uses"><div><i data-i="check"></i>Level B1 and 12 learners</div><div><i data-i="check"></i>Words from this lesson: hiking, gig, chill out</div><div><i data-i="check"></i>How hard the lesson’s other tasks are</div><div><i data-i="check"></i>The lesson’s topic and context</div></div>
+      <div class="field ph">Anything else? For example: more speaking time</div></div>
+      <div class="r"><div class="label">What will change</div><div class="diff">Did you go <del>to the cinema</del> <ins>on a hike</ins> last weekend?<br>Who did you <del>go with</del> <ins>see at the gig</ins>?</div><div class="diff" style="font:13px var(--sans);color:var(--muted)">2 tasks changed · 1 example added · same length · same level</div>
+      <div style="display:flex;gap:8px;margin-top:auto;align-items:center"><span style="font-size:12.5px;color:var(--muted)">3 credits</span><span style="flex:1"></span><span class="btn">Try again</span><span class="btn primary">Add to Week 6</span></div></div></div>`,
+  25: `<div class="pair"><div class="scr" style="width:560px;padding:16px;display:flex;flex-direction:column;gap:12px"><div class="label">Resource actions</div><div style="display:flex;gap:8px"><span class="btn primary"><i data-i="class"></i>Use in a class</span><span class="btn"><i data-i="ai"></i>Adapt for my class</span><span class="btn"><i data-i="download"></i>Download PDF</span></div><p style="margin:0;font-size:13px;color:var(--muted)">To teach it, use it in a class and press Teach live there. The answer key stays in the preview (Key).</p></div>
+      <div class="scr" style="width:300px;padding:16px;font-size:13px;color:var(--muted)"><div class="label" style="margin-bottom:8px">Removed</div><div style="display:flex;gap:8px;align-items:center"><span class="btn sm" style="text-decoration:line-through;opacity:.6">Teach view</span><span class="btn sm" style="text-decoration:line-through;opacity:.6">Teach online</span></div></div></div>`,
+};
+rowCards();
+</script>
+</body></html>

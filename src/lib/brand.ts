@@ -27,6 +27,13 @@ export function brandMark(): Promise<Brand> {
   return cache;
 }
 
+// Only the organisation's own logo, for documents a teacher downloads from Collab: those
+// carry no ELT Suite branding. Null when the organisation has no logo (or there is none).
+export function orgMark(): Promise<Brand | null> {
+  const org = currentOrg();
+  return org?.brand?.wide || org?.brand?.logo ? brandMark().catch(() => null) : Promise.resolve(null);
+}
+
 async function make(): Promise<Brand> {
   const org = currentOrg();
   const color = org?.brand?.color || '#d98f63';

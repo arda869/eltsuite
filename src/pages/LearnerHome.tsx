@@ -33,7 +33,7 @@ import { LiveWho } from '../components/LiveWho';
 import { AvatarPicker } from '../components/AvatarPicker';
 import { itemResult, STATUS_LABEL, useMyAnswersState } from '../lib/reports';
 
-const SECTION_LABEL: Record<Item['type'], string> = { lesson: 'Lessons', homework: 'Homework', exam: 'Exams', practice: 'Practice' };
+const SECTION_LABEL: Record<Item['type'], string> = { lesson: 'Lessons', homework: 'Homework', exam: 'Exams', practice: 'Practice', flashcards: 'Flashcards' };
 function dueText(ms: number) {
   const d = new Date(ms);
   const days = Math.round((d.setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 86400000);
@@ -338,8 +338,9 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
           )}
 
           <nav className="tabs home-tabs" aria-label="Sections">
-            {(['lesson', 'homework', 'exam', 'practice'] as const).map((t) => {
+            {(['lesson', 'homework', 'exam', 'practice', 'flashcards'] as const).map((t) => {
               const n = visible.filter((i) => i.type === t).length;
+              if (t === 'flashcards' && !n) return null;
               return (
                 <button key={t} className={section === t ? 'on' : ''} onClick={() => setSection(t)}>
                   {SECTION_LABEL[t]} {n > 0 && <span className="count">{n}</span>}

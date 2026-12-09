@@ -752,7 +752,7 @@ export function VideoEditor({ initialFile, classId, onSaved, onBack }: Props) {
   });
   const exit = () => {
     if (onBack) onBack();
-    else navigate("/archive");
+    else navigate("/my-files");
   };
   const finish = () => {
     if (dirty) setLeaving(true);
@@ -764,8 +764,10 @@ export function VideoEditor({ initialFile, classId, onSaved, onBack }: Props) {
     <div className="daw sx vx" aria-label="Video editor" style={panels.style}>
       <header className="sx-bar">
         <Link
-          to="/archive"
+          to="/my-files"
           className="sx-suite"
+          aria-label="Leave the Video editor"
+          data-tip="Leave the Video editor"
           onClick={(e) => {
             e.preventDefault();
             finish();

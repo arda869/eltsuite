@@ -1,5 +1,7 @@
 # ELT Suite design work, December 2026
 
+> **Superseded.** This first round is replaced by [the second round](../2026-12-wishes-v2/README.md). Where the two disagree, follow v2.
+
 Design deliverables for the outstanding wishes (the "Wishes from Claude" brief of 8 December 2026). **Designs only**: no production code changes. Codex implements afterwards. Every image in `previews/` is a **proposed design** unless it says otherwise.
 
 ## Index

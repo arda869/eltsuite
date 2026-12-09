@@ -58,7 +58,7 @@ try {
   await teacher.getByRole('button', { name: 'Start first task' }).click();
   await learner.getByRole('heading', { name: 'First task' }).waitFor({ timeout: 10000 });
   const spacing = await learner.evaluate(() => {
-    const status = document.querySelector('.rll-session-presence')?.getBoundingClientRect();
+    const status = document.querySelector('.rll-compact-live-bar')?.getBoundingClientRect();
     const frame = document.querySelector('.rll-session .task-frame')?.getBoundingClientRect();
     const controls = document.querySelector('.rll-live-float')?.getBoundingClientRect();
     return { gap: frame.top - status.bottom, controlsLeft: controls.left };
@@ -133,7 +133,7 @@ try {
   assert.equal(await teacher.locator('.lf-start-live').count(), 0, 'Live lesson initiation belongs under Lesson, without a duplicate button');
   assert.ok(shell && outline && Math.abs(outline.y + outline.height - (shell.y + shell.height)) <= 2, `the lesson outline should fill its available height above Messages: ${JSON.stringify({shell,outline})}`);
   assert.ok(settings && outline && Math.abs(settings.y - outline.y) <= 1, 'the task settings rail aligns with the task list');
-  await teacher.getByRole('button', { name: 'Layout', exact: true }).click();
+  await teacher.getByRole('tab', { name: 'Layout', exact: true }).click();
   await teacher.getByRole('button', { name: 'Split into two columns' }).waitFor();
   await teacher.getByRole('button', { name: 'Split into two columns' }).click();
   await teacher.getByRole('radiogroup', { name: 'Column widths' }).waitFor();
@@ -142,10 +142,10 @@ try {
   await teacher.getByRole('radio', { name: 'Wide left', checked: true }).waitFor();
   await teacher.getByRole('radio', { name: 'Scroll together', checked: true }).waitFor();
   await teacher.reload();
-  await teacher.getByRole('button', { name: 'Layout', exact: true }).click();
+  await teacher.getByRole('tab', { name: 'Layout', exact: true }).click();
   assert.equal(await teacher.getByRole('radio', { name: 'Wide left' }).getAttribute('aria-checked'), 'true', 'column widths persist after reload');
   assert.equal(await teacher.getByRole('radio', { name: 'Scroll together' }).getAttribute('aria-checked'), 'true', 'column scrolling persists after reload');
-  await teacher.getByRole('button', { name: 'On paper', exact: true }).click();
+  await teacher.getByRole('tab', { name: 'On paper', exact: true }).click();
   await teacher.locator('.lf-settings .sh-paperbar').waitFor();
   await teacher.setViewportSize({ width: 900, height: 800 });
   const narrowHeader = await teacher.locator('.dp.k-lesson > .suite-topbar').boundingBox();
