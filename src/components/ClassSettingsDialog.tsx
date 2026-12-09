@@ -33,7 +33,7 @@ export function meetingProvider(url: string) {
 }
 
 export function ClassSettingsDialog({ c, onClose }: { c: ClassDoc; onClose: () => void }) {
-  const sections = [{id:'about',label:'About',icon:'info'},{id:'looks',label:'Looks',icon:'design'},{id:'meeting',label:'Online meeting',icon:'video'},{id:'live',label:'Live',icon:'play'},{id:'people',label:'People',icon:'people'},{id:'writing',label:'Writing',icon:'pen'}];
+  const sections = [{id:'about',label:'About',icon:'info'},{id:'looks',label:'Looks',icon:'design'},{id:'meeting',label:'Online meeting',icon:'video'},{id:'live',label:'Live',icon:'present'},{id:'people',label:'People',icon:'groups'},{id:'writing',label:'Writing',icon:'pen'}];
   const [section,setSection] = useState('about');
   const [trainingProfile,setTrainingProfile]=useState(profileFromClass(c.trainingProfile,c.level));
   const [learningProfile,setLearningProfile]=useState(c.learningProfile ?? defaultProfile);

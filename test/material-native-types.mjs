@@ -21,7 +21,7 @@ try{
  assert.ok(demo?.classId&&demo?.itemId,'the simulated lesson must finish seeding before import');
  await p.evaluate(async()=>{const {doc,setDoc}=await import('/test/mock/firestore.ts');await setDoc(doc({},'aiPilot','teacher1'),{enabled:true});});
  const lesson=base+'/class/'+demo.classId+'/lesson/'+demo.itemId;
- const openImport=async()=>{await p.goto(lesson);await p.locator('.task-editor').waitFor();await p.locator('.task-insert').last().locator('summary').click();await p.getByRole('button',{name:'Import a task'}).last().click();return p.getByRole('dialog',{name:'Import a task'});};
+ const openImport=async()=>{await p.goto(lesson);await p.locator('.task-editor').waitFor();await p.locator('.task-insert').last().locator('summary').click();await p.getByRole('tab',{name:'Upload material'}).click();await p.getByRole('button',{name:'Import a task'}).last().click();return p.getByRole('dialog',{name:'Import a task'});};
  const d=await openImport();
  await d.getByLabel('Upload existing materials').setInputFiles({name:'native.txt',mimeType:'text/plain',buffer:Buffer.from('NATIVE_IMPORT_VERIFICATION\nComplete the activities from the supplied worksheet.')});await d.getByLabel('I have permission to use and adapt these materials.').check();await d.getByRole('button',{name:'Make the task',exact:true}).click();await reviewAi(p,'Import materials');await d.getByText('Source check completed',{exact:true}).waitFor();
  await d.locator('.mi-native-preview > summary').click();const preview=d.locator('.mi-native-preview');

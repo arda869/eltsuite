@@ -94,7 +94,7 @@ export function LessonPaperDivider({ split }: { split: ReturnType<typeof useLess
 }
 
 export function LessonSuiteScriptMenu({ onTask, onLesson, disabledTask = false, disabledLesson = false }: { onTask: () => void; onLesson: () => void; disabledTask?: boolean; disabledLesson?: boolean }) {
-  return <button type="button" className="btn small-btn lesson-script-menu" aria-haspopup="menu" onClick={event => openMenuAt(event.currentTarget, [{ label: 'Edit selected task as SuiteScript…', icon: 'suiteScript', disabled: disabledTask, onClick: onTask }, { label: 'Edit lesson as SuiteScript…', icon: 'suiteScript', disabled: disabledLesson, onClick: onLesson }])}><SuiteScriptIcon name="task" />SuiteScript</button>;
+  return <button type="button" className="btn small-btn lesson-script-menu" aria-label="SuiteScript" data-tip="SuiteScript" aria-haspopup="menu" onClick={event => openMenuAt(event.currentTarget, [{ label: 'Edit selected task as SuiteScript…', icon: 'suiteScript', disabled: disabledTask, onClick: onTask }, { label: 'Edit lesson as SuiteScript…', icon: 'suiteScript', disabled: disabledLesson, onClick: onLesson }])}><SuiteScriptIcon name="task" /><span className="lesson-script-label">SuiteScript</span></button>;
 }
 
 /** An idle task shows its teacher answer view while the same editor stays mounted. */
@@ -107,7 +107,9 @@ export function LessonTaskSurface({ children, content, classId = '', layout = 's
     if (!editing) return;
     const outside = (event: PointerEvent) => {
       const target = event.target as Element | null;
-      if (!target || host.current?.contains(target) || target.closest('[role="dialog"], [role="menu"], .scrim, .dialog, .tippy-box, .ss-source, .editor-pop, .context-menu')) return;
+      // Menus, pickers and lists open in their own layer outside the page; picking from them keeps editing.
+      if (!target || !document.getElementById('root')?.contains(target)) return;
+      if (host.current?.contains(target) || target.closest('[role="dialog"], [role="menu"], .scrim, .dialog, .tippy-box, .ss-source, .editor-pop, .context-menu')) return;
       void Promise.resolve(exit.current?.()).then(saved => { if (saved !== false) { setEditing(false); setError(''); } }).catch(cause => setError(cause instanceof Error ? cause.message : 'The task could not be saved. Keep editing and try again.'));
     };
     document.addEventListener('pointerdown', outside);

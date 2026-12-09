@@ -5,6 +5,8 @@ import { EditorClassContext, useEditorClass } from './context';
 import { UiIcon } from '../components/UiIcon';
 import { useAuth } from '../lib/auth';
 import { tell } from '../lib/ask';
+import { CopyToast } from '../components/WorkWindows';
+import { createPortal } from 'react-dom';
 import { useEffect, useRef, useState } from 'react';
 import { EditorContent, useEditor, type Editor, type JSONContent } from '@tiptap/react';
 import { isSuiteScript, parseSuiteScript, toSuiteScript } from '../lib/suiteScript';
@@ -44,6 +46,7 @@ const instructionNodes = (nodes: JSONContent[]): JSONContent[] => {
 export function InstrEditor({ doc, text, classId: givenClass, lessonId: givenLesson, onChange, placeholder = 'Instruction, for example: Complete the sentences.', suiteScriptEnabled = false, suiteScriptAudience = 'private', suiteScriptLearnerSeat = 0, suiteScriptPreviewAudience = 'learner', onSuiteScriptTask }: { onSuiteScriptTask?: () => void; doc?: JSONContent | null; text: string; classId?:string; lessonId?:string; onChange: (doc: JSONContent | null, text: string) => void; placeholder?: string; suiteScriptEnabled?: boolean; suiteScriptAudience?: 'private' | 'resourceHub'; suiteScriptLearnerSeat?: number; suiteScriptPreviewAudience?: 'learner' | 'teacher' }) {
   const ctx=useEditorClass();
   const [sourceMode, setSourceMode] = useState(false);
+  const [copyToast, setCopyToast] = useState('');
   const teacherRef = useRef(false);
   teacherRef.current = useAuth().profile?.role === 'teacher';
   const editorRef = useRef<Editor | null>(null);
@@ -107,7 +110,7 @@ export function InstrEditor({ doc, text, classId: givenClass, lessonId: givenLes
         try {
           const ready = auth.currentUser ? await suiteScriptCopyNodes(nodes, auth.currentUser.uid, givenClass || ctx.classId) : nodes;
           await navigator.clipboard.writeText(toSuiteScript(ready, SUITE_TYPES));
-          void tell('SuiteScript copied as plain text.');
+          setCopyToast('SuiteScript copied');
         } catch (error) { void tell(error instanceof Error ? error.message : 'Your browser could not copy SuiteScript.'); }
       })();
     };
@@ -170,6 +173,7 @@ export function InstrEditor({ doc, text, classId: givenClass, lessonId: givenLes
         {B(REF_TOOL_FACE, editor.isActive('activityRef'), () => void insertActivityRef(editor), 'Refer to another activity or to Learner A or B')}
       </div>
       <DefinitionPop editor={editor} open={defOpen} onClose={() => setDefOpen(false)} />
+      {copyToast && createPortal(<CopyToast message={copyToast} onDismiss={() => setCopyToast('')} />, document.body)}
       {sourceMode && <SuiteScriptSourceEditor
         editor={editor}
         previewLearnerSeat={suiteScriptLearnerSeat}

@@ -1,6 +1,6 @@
 import { deleteHubResource, liveAnswerMemory } from './wishes-live.mjs';
 async function openPlanning(p){const details=p.locator('.lesson-support-tools');if(await details.getAttribute('open')===null)await details.locator(':scope > summary').click();}
-async function blankTask(p){const gap=p.locator('.task-insert').last();await gap.locator('summary').click();await gap.getByRole('button',{name:'New task',exact:true}).click();}
+async function blankTask(p){const gap=p.locator('.task-insert').last();await gap.locator('summary').click();await p.getByRole('dialog',{name:'Add a task'}).getByRole('button',{name:'New task',exact:true}).click();}
 import {documentChrome,highlightJourney} from './tuesday-latest.mjs';
 import {documentSharing} from './document-sharing.mjs';
 import {resourcesLayout,fieldCut} from './resources-layout.mjs';
@@ -294,7 +294,7 @@ const J = {
     await s.p.waitForFunction(() => window.__suiteCopied?.startsWith('SuiteScript v1\n'));
     const text = await s.p.evaluate(() => window.__suiteCopied);
     if (!text.includes('Listen for the room number.')) throw Error('The focused task was not copied.');
-    await s.p.getByRole('button', { name: 'Got it' }).click();
+    await s.p.getByRole('status').filter({ hasText: 'SuiteScript copied' }).first().waitFor();
     const instructionField = s.p.locator('.instr-editor').first();
     await instructionField.waitFor();
     await instructionField.focus();
@@ -302,12 +302,12 @@ const J = {
     await s.p.keyboard.press(process.platform === 'darwin' ? 'Control+Shift+C' : 'Control+Shift+C');
     await s.p.waitForFunction(() => window.__suiteCopied?.startsWith('SuiteScript v1\n'));
     console.log('Physical Ctrl+Shift+C copied the focused instruction editor: true');
-    await s.p.getByRole('button', { name: 'Got it' }).click();
+    await s.p.getByRole('status').filter({ hasText: 'SuiteScript copied' }).first().waitFor();
     await field.focus();
     await field.click({ button: 'right' });
     await s.p.getByText('Copy as SuiteScript', { exact: true }).last().click();
     await s.p.waitForFunction(() => window.__suiteCopied?.startsWith('SuiteScript v1\n'));
-    await s.p.getByRole('button', { name: 'Got it' }).click();
+    await s.p.getByRole('status').filter({ hasText: 'SuiteScript copied' }).first().waitFor();
     await s.p.keyboard.press(process.platform === 'darwin' ? 'Meta+C' : 'Control+C');
     if (await s.p.evaluate(() => window.__suiteCopied) !== text) throw Error('Ordinary copy unexpectedly became SuiteScript.');
     await field.focus();
@@ -361,7 +361,7 @@ const J = {
     await s.p.locator('.ss-source__issue-detail').getByText('Extra SuiteScript v1 header.', { exact: false }).waitFor();
     await s.p.getByRole('button', { name: 'Remove extra header' }).waitFor();
     await s.p.getByRole('button', { name: 'Return to rich text editor' }).click();
-    await s.p.getByRole('button', { name: 'Discard unfinished code' }).click();
+    await s.p.getByRole('dialog', { name: 'SuiteScript needs a correction' }).getByRole('button', { name: 'Close SuiteScript' }).click();
     await field.getByText('Second valid sentence.').waitFor();
     return s;
   },
@@ -627,7 +627,7 @@ const J = {
     const afterInvalid = await s.p.evaluate(({ classId, itemId, taskId }) => JSON.stringify(JSON.parse(localStorage.getItem('mockfs'))[`classes/${classId}/items/${itemId}/tasks/${taskId}`]?.content ?? {}), demo);
     if (afterInvalid !== saved) throw Error('An invalid checksum replaced the last valid learner task.');
     await s.p.getByRole('button', { name: 'Return to rich text editor' }).click();
-    await s.p.getByRole('dialog', { name: 'Discard unfinished SuiteScript' }).getByRole('button', { name: 'Discard unfinished code' }).click();
+    await s.p.getByRole('dialog', { name: 'SuiteScript needs a correction' }).getByRole('button', { name: 'Close SuiteScript' }).click();
     await field.evaluate((el, id) => { const data = new DataTransfer(); data.setData('text/plain', `SuiteScript v1\n@audio("${id}")`); el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true })); }, hiddenId);
     await s.p.waitForTimeout(350);
     const afterPaste = await s.p.evaluate(({ classId, itemId, taskId }) => JSON.stringify(JSON.parse(localStorage.getItem('mockfs'))[`classes/${classId}/items/${itemId}/tasks/${taskId}`]?.content ?? {}), demo);
@@ -648,7 +648,7 @@ const J = {
     const field = s.p.locator('.lf-body .ProseMirror').first();
     await field.waitFor();
     await field.click({ button: 'right' });
-    await s.p.getByText('Edit as SuiteScript', { exact: true }).last().click();
+    await s.p.getByText('Edit this text as SuiteScript', { exact: true }).last().click();
     const unavailable = s.p.locator('.ss-source__unavailable');
     await unavailable.getByText('File editing in SuiteScript is available in Classes only.', { exact: false }).waitFor();
     if (process.env.SUITESCRIPT_STANDALONE_WARNING_SCREENSHOT) await s.p.screenshot({ path: process.env.SUITESCRIPT_STANDALONE_WARNING_SCREENSHOT });
@@ -752,7 +752,7 @@ const J = {
     await s.p.getByRole('button',{name:'+ New task',exact:true}).click();
     const title=s.p.getByRole('textbox',{name:'Task title',exact:true});
     await title.waitFor();
-    if(await s.p.getByRole('dialog',{name:'Suggest next activity'}).count())throw Error('New task opened AI creation');
+    if(await s.p.getByRole('dialog',{name:/Suggest next activity|Make an activity/}).count())throw Error('New task opened AI creation');
     if(await title.inputValue()!=='New task')throw Error('New task did not open a blank task');
     await title.fill('Manual task regression');await title.blur();
     await s.p.waitForTimeout(1400);await s.p.reload();
@@ -768,12 +768,14 @@ const J = {
     const originalTitle = await s.p.getByRole('textbox',{name:'Task title',exact:true}).inputValue();
     const insert=s.p.locator('.task-insert').last();
     await insert.locator('summary').click();
-    await insert.getByRole('button',{name:'New task',exact:true}).waitFor();
-    await insert.getByRole('button',{name:'Import a task',exact:true}).waitFor();
-    await insert.locator('summary').click();
+    const addTask=s.p.getByRole('dialog',{name:'Add a task'});
+    await addTask.getByRole('button',{name:'New task',exact:true}).waitFor();
+    await addTask.getByRole('tab',{name:'Upload material'}).click();
+    await addTask.getByRole('button',{name:'Import a task',exact:true}).waitFor();
+    await addTask.getByRole('button',{name:'Cancel',exact:true}).click();
     await openPlanning(s.p);
     await s.p.getByRole('button',{name:'Create a task with AI',exact:true}).click();
-    const dialog=s.p.getByRole('dialog',{name:'Suggest next activity'});
+    const dialog=s.p.getByRole('dialog',{name:'Make an activity'});
     await dialog.getByRole('button',{name:'Start blank',exact:true}).waitFor();
     if(!await dialog.getByRole('button',{name:'Start blank',exact:true}).isEnabled())throw Error('Blank task choice was hidden or disabled');
     await dialog.getByRole('button',{name:'Upload existing material',exact:true}).waitFor();
@@ -851,13 +853,19 @@ const J = {
     const guide=await insert.locator('summary').evaluate(el=>({line:getComputedStyle(el,'::before').height,ring:getComputedStyle(el.querySelector('span')).borderTopWidth}));
     if(parseFloat(guide.line)<2||parseFloat(guide.ring)<2)throw Error('Task insertion guide is too faint: '+JSON.stringify(guide));
     await insert.locator('summary').click();
-    const actionIcons=await insert.locator('.task-insert-menu button').evaluateAll(buttons=>buttons.map(button=>({name:button.getAttribute('aria-label'),hasIcon:!!button.querySelector('svg *')})));
-    if(actionIcons.some(action=>!action.hasIcon))throw Error('Task insertion action has no icon: '+JSON.stringify(actionIcons));
-    await insert.screenshot({path:'outputs/task-insert-preview.png'});
+    const addWindow=s.p.getByRole('dialog',{name:'Add a task'});
+    await addWindow.waitFor();
+    const actionIcons=await addWindow.locator('.library-task-row').evaluateAll(buttons=>buttons.map(button=>({name:button.textContent,hasIcon:!!button.querySelector('svg *')})));
+    if(!actionIcons.length||actionIcons.some(action=>!action.hasIcon))throw Error('Task insertion action has no icon: '+JSON.stringify(actionIcons));
+    await addWindow.screenshot({path:'outputs/task-insert-preview.png'});
+    await s.p.keyboard.press('Escape');
+    if(await s.p.locator('.task-list .task-insert[open]').count()||await addWindow.count())throw Error('Escape did not close the task insertion menu');
     await endInsert.locator('summary').click();
     if(await s.p.locator('.task-list .task-insert[open]').count()!==1||!await endInsert.evaluate(el=>el.open))throw Error('More than one task insertion menu can open');
+    await addWindow.getByText('Destination: add at the end').waitFor();
     await s.p.keyboard.press('Escape');
-    if(await s.p.locator('.task-list .task-insert[open]').count())throw Error('Escape did not close the task insertion menu');
+    // Clicking outside the task shows its preview; Edit task returns to the editor.
+    await s.p.getByRole('button',{name:'Edit task',exact:true}).click();
     const paragraph=s.p.locator('.task-editor .ProseMirror > p').last();
     await paragraph.hover();
     const line=s.p.getByRole('button',{name:'Add a line below',exact:true});
@@ -974,7 +982,7 @@ const J = {
     await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
     await openPlanning(s.p);await s.p.getByRole('button',{name:'How learners are doing',exact:true}).click();
     const dialog=s.p.getByRole('dialog',{name:'How your learners are doing'});
-    await dialog.getByRole('button',{name:'Check this activity',exact:true}).click();await reviewAi(s.p,'How your learners are doing');
+    await dialog.getByRole('radio',{name:'Activity',exact:true}).click();await dialog.getByRole('button',{name:'Check this activity',exact:true}).click();await reviewAi(s.p,'How your learners are doing');
     const discuss=dialog.getByRole('button',{name:'Discuss with Teacher’s Companion',exact:true});
     await discuss.waitFor({timeout:12000}).catch(async()=>{throw Error('Saved report discussion missing: '+(await dialog.innerText()).slice(0,1000));});
     await discuss.click();
@@ -1084,6 +1092,7 @@ const J = {
     await s.p.getByRole('button',{name:'Class actions'}).click();
     await s.p.getByRole('menuitem',{name:'Class settings'}).click();
     const settings=s.p.getByRole('dialog',{name:'Class settings'});
+    await settings.getByRole('tab',{name:'Writing'}).click();
     await chooseSelect(s.p, settings.getByRole('button', { name: 'Class spelling spell check' }), 'off');
     await settings.getByRole('button',{name:'Save changes'}).click();
     await s.p.waitForFunction(id=>JSON.parse(localStorage.getItem('mockfs'))['classes/'+id]?.spelling?.enabled===false,s.demo.classId);
@@ -1093,14 +1102,13 @@ const J = {
     const editor=s.p.locator('.frame-inner .ProseMirror').first();
     await editor.click();
     await s.p.waitForFunction(()=>document.querySelector('.frame-inner .ProseMirror')?.getAttribute('spellcheck')==='true');
-    await s.p.getByRole('button',{name:'Question spelling'}).click();
+    await s.p.getByRole('tab',{name:'Task',exact:true}).click();
     const exception=s.p.getByRole('checkbox',{name:'Override class spelling for question 1'});
     await exception.check();
     await s.p.waitForFunction(({classId,itemId,taskId})=>JSON.stringify(JSON.parse(localStorage.getItem('mockfs'))[`classes/${classId}/items/${itemId}/tasks/${taskId}`]?.content).includes('"spellingOverride":true'),{...s.demo,taskId});
     await s.p.reload();
     await s.p.getByRole('button',{name:/Your experiences/}).click();
-    const spellingFold=s.p.getByRole('button',{name:'Question spelling'});
-    if(await spellingFold.getAttribute('aria-expanded')!=='true')await spellingFold.click();
+    await s.p.getByRole('tab',{name:'Task',exact:true}).click();
     const savedException=s.p.getByRole('checkbox',{name:'Override class spelling for question 1'});
     if(!await savedException.count())throw Error('Question spelling control disappeared after reload: '+(await s.p.locator('.task-side').innerText()).slice(0,800));
     if(!await savedException.isChecked())throw Error('Question spelling exception was not saved');
@@ -1120,12 +1128,12 @@ const J = {
     await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
     await openPlanning(s.p);await s.p.getByRole('button',{name:'How learners are doing',exact:true}).click();
     let dialog=s.p.getByRole('dialog',{name:'How your learners are doing'});
-    await dialog.getByRole('button',{name:'Check this activity',exact:true}).click();await reviewAi(s.p,'How your learners are doing');
+    await dialog.getByRole('radio',{name:'Activity',exact:true}).click();await dialog.getByRole('button',{name:'Check this activity',exact:true}).click();await reviewAi(s.p,'How your learners are doing');
     await dialog.getByText('Alex answered two of three assessed items correctly.',{exact:true}).waitFor();
     await dialog.getByText('Not enough recorded history for a useful estimate.',{exact:true}).waitFor();
     await dialog.getByText('View evidence (1 activities)',{exact:true}).click();
     await dialog.getByText(/Timing not recorded/).waitFor();
-    await dialog.getByRole('button',{name:'Check this lesson',exact:true}).click();await reviewAi(s.p,'How your learners are doing');
+    await dialog.getByRole('radio',{name:'Lesson',exact:true}).click();await dialog.getByRole('button',{name:'Check this lesson',exact:true}).click();await reviewAi(s.p,'How your learners are doing');
     await s.p.waitForFunction(()=>Object.keys(JSON.parse(localStorage.getItem('mockfs'))).filter(k=>k.includes('/learningReports/')).length===2);
     await dialog.getByRole('button',{name:'Close',exact:true}).click();
     await s.p.reload();
@@ -1219,7 +1227,7 @@ const J = {
     const s=await session(b,{owner:true});
     await s.p.evaluate(({classId,itemId})=>{const fs=JSON.parse(localStorage.getItem('mockfs')),root='classes/'+classId+'/items/'+itemId+'/tasks/';for(const k of Object.keys(fs))if(k.startsWith(root))delete fs[k];fs[root+'friday']={kind:'task',title:'Friday activity',instructions:'',content:{type:'doc',content:[{type:'paragraph',content:[{type:'text',text:'I '},{type:'gap',attrs:{id:'typed',answers:[]}},{type:'text',text:' at home.'}]},{type:'mcq',attrs:{id:'choice',prompt:'Where?',options:['Home','School'],correct:-1}}]},order:0,hidden:false,locked:false};fs[root+'friday/private/key']={typed:{kind:'gap',answers:['work']},choice:{kind:'mcq',correct:0}};localStorage.setItem('mockfs',JSON.stringify(fs));},s.demo);
     await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
-    await s.p.getByRole('button',{name:'Question spelling',exact:true}).click();
+    await s.p.getByRole('tab',{name:'Task',exact:true}).click();
     if(await s.p.locator('.question-spelling-toggle').count()!==1)throw Error('Choice question has an irrelevant spelling setting');
     await openPlanning(s.p);
     await s.p.getByRole('button',{name:'Discuss with Teacher’s Companion',exact:true}).click();
@@ -1252,9 +1260,9 @@ const J = {
     await openPlanning(s.p);await s.p.getByRole('button',{name:'Fill in the answer key',exact:true}).click().catch(async e=>{throw Error(e.message+' '+s.errors.join(';')+' '+(await s.p.locator('body').innerText()).slice(0,2500));});
     let dialog=s.p.getByRole('dialog',{name:'Fill in the answer key'});
     await dialog.getByRole('button',{name:'Fill in missing answers'}).click();await reviewAi(s.p,'Fill in the answer key');
-    await dialog.getByRole('button',{name:'Apply answer key'}).waitFor();
+    await dialog.getByRole('button',{name:/^Add \d+ answers?$/}).waitFor();
     await axe(s.p,'Answer key review',A11Y_FOUND);
-    await dialog.getByRole('button',{name:'Apply answer key'}).click();
+    await dialog.getByRole('button',{name:/^Add \d+ answers?$/}).click();
     await s.p.waitForFunction(({classId,itemId})=>JSON.parse(localStorage.getItem('mockfs'))['classes/'+classId+'/items/'+itemId+'/tasks/tool-source/private/key'].missing.answers[0]==='went',s.demo);
     await openPlanning(s.p);await s.p.getByRole('button',{name:'Differentiate activity',exact:true}).click();await reviewAi(s.p,'Differentiate activity');
     dialog=s.p.getByRole('dialog',{name:'Differentiate activity'});
@@ -2732,6 +2740,7 @@ const J = {
     await d.getByRole('menuitem', { name: 'Edit', exact: true }).click();
     await d.getByRole('menuitem', { name: /^Find and replace/ }).click();
     await d.getByRole('textbox', { name: 'Find', exact: true }).fill('Clipboard');
+    await d.getByText('Formatting options', { exact: true }).click();
     await d.getByRole('button', { name: 'Replacement font', exact: true }).click();
     await d.getByRole('option', { name: 'Consolas', exact: true }).click();
     await d.getByRole('button', { name: 'Change font for all matches', exact: true }).click();
@@ -3886,7 +3895,7 @@ const J = {
     const [t] = await Promise.all([s.ctx.waitForEvent('page'), s.p.click('[role=menuitem]:has-text("Exam")')]);
     await t.locator('.task-insert summary[aria-label="Add at the end"]').waitFor();
     await t.locator('.task-insert summary[aria-label="Add at the end"]').click();
-    await t.getByRole('button', { name: 'New task' }).click();
+    await t.getByRole('dialog', { name: 'Add a task' }).getByRole('button', { name: 'New task', exact: true }).click();
     await t.waitForTimeout(800);
     await t.setViewportSize({ width: 1280, height: 800 });
     const lessonWidth = await t.locator('.lf').evaluate(el => ({ width: el.getBoundingClientRect().width, viewport: innerWidth }));

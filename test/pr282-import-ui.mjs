@@ -37,7 +37,8 @@ try {
   await page.locator('.task-editor').waitFor();
   const insert = page.locator('.task-insert').last();
   await insert.locator('summary').click();
-  await insert.getByRole('button', { name: 'Import a task' }).click();
+  await page.getByRole('tab', { name: 'Upload material' }).click();
+  await page.getByRole('dialog', { name: 'Add a task' }).getByRole('button', { name: 'Import a task' }).click();
   const dialog = page.getByRole('dialog', { name: 'Import a task' });
   await dialog.waitFor();
 
@@ -126,6 +127,7 @@ try {
   // The answer-key upload is optional. A listening source without one still
   // becomes an editable task, and its blank key cannot mark a guess wrong.
   await page.locator('.task-insert').last().locator('summary').click();
+  await page.getByRole('tab', { name: 'Upload material' }).click();
   await page.getByRole('button', { name: 'Import a task' }).last().click();
   const noKeyDialog = page.getByRole('dialog', { name: 'Import a task' });
   await noKeyDialog.getByLabel('Upload existing materials').setInputFiles({ name: 'Listening.txt', mimeType: 'text/plain', buffer: Buffer.from('NOKEY_IMPORT_VERIFICATION\nListen and complete the missing word.') });
