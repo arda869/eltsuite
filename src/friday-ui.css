@@ -618,8 +618,8 @@ body .dp .cd-main.has-nav.has-nav .dn, body .dp .cd-main.has-nav.has-nav.has-nav
 /* Right-click menu: highlight and colour on one row, each opening its colours under it. */
 .editor-ctx .ctx-fmt { display: flex; flex-direction: column; gap: 2px; padding: 4px 4px 8px; margin-bottom: 4px; border-bottom: 1px solid var(--hair); }
 .editor-ctx .ctx-line { display: flex; align-items: center; gap: 10px; min-height: 30px; padding: 0 8px; border-radius: 8px; }
-.editor-ctx .ctx-line .hl-swatches { display: flex; flex-wrap: nowrap; align-items: center; gap: 4px; }
-.editor-ctx .ctx-line .hl-sw, .editor-ctx .ctx-line .tc-sw.dot, .editor-ctx .ctx-line .hl-none, .editor-ctx .ctx-line .sw-custom { flex: none; width: 16px; height: 16px; padding: 0; border-radius: 50%; }
+.editor-ctx .ctx-line .hl-swatches { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; }
+.editor-ctx .ctx-line .hl-sw, .editor-ctx .ctx-line .tc-sw.dot, .editor-ctx .ctx-line .hl-none, .editor-ctx .ctx-line .sw-custom { flex: none; width: 18px; height: 18px; padding: 0; border-radius: 50%; }
 .editor-ctx .ctx-line .tc-sw.dot { border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent); }
 .editor-ctx .ctx-line .hl-sw:hover, .editor-ctx .ctx-line .tc-sw.dot:hover { transform: scale(1.15); }
 .editor-ctx .ctx-line .hl-sw.on, .editor-ctx .ctx-line .tc-sw.dot.on { box-shadow: 0 0 0 2px var(--paper), 0 0 0 3px var(--ink); }

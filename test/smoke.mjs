@@ -3534,7 +3534,8 @@ const J = {
     await hl.getByRole('radio', { name: 'Blue' }).click();
     if (!await d.locator('.ProseMirror mark').count()) throw new Error('Picking a highlight should mark the text.');
     await d.locator('.ProseMirror p').first().click({ button: 'right' }); await menu.waitFor();
-    await tc.getByRole('radio', { name: 'Teal' }).click();
+    if (await tc.getByRole('radio').count() > 6) throw new Error('The right-click menu should keep to a few text colours.');
+    await tc.getByRole('radio', { name: 'Green' }).click();
     return s;
   },
   'Dark mode: no light patches, readable text and dark hover states': async (b) => {

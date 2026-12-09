@@ -233,5 +233,5 @@ Copy: do not rewrite website copy. Use only the short new labels shown on the bo
 9. **Workspace button:** **approved:** “Ask for an invitation” while joining is by invitation.
 10. **The nine rules** (board 15 D): **approved and added** to `CLAUDE.md`.
 11. **Published pack chip** (board 21 D): A, level tab on the left (proposed); B, on the right; or C, the level in words.
-12. **Outside the gap artwork** (board 21 D): “Leap” (a line that dips into a gap and leaps to a speech bubble). Final only after approval.
+12. **Outside the gap artwork** (board 21 D): “Breakout” is proposed (two lines of worksheet text; the answer climbs out of the empty gap, loops once like Tangle and becomes a speech bubble). It replaces “Leap”, which read as thin and lost its bubble at small sizes. Alternatives on the same board: “Word out” and “Two voices”. Final only after approval.
 13. **Standalone tasks** (board 22 D): move each into a lesson called “My tasks” in the same folder before the task kind is retired?

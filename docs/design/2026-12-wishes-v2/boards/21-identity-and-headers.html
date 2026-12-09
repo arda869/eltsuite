@@ -187,23 +187,18 @@
       <div style="display:flex;flex-direction:column;gap:24px"><div class="strip" id="og-c"></div><div class="strip mono" id="og-bw"></div></div>
       <div class="side-notes">
         <div class="online"><div class="ob" id="og-on"></div><div style="padding:12px 16px" class="muted small">Online band, B2 Cornflower</div></div>
-        <div class="panel"><span class="kick">The artwork: “Leap”</span><p class="muted small" style="margin:8px 0 0">A grey line with a gap in it. The coloured line runs along, dips into the gap, then jumps out of it and up into a speech bubble: the language leaves the exercise and goes into real talk. Same greys, one colour, kept to the upper band so the chip never covers it, like Tangle.</p></div>
+        <div class="panel"><span class="kick">The artwork: “Breakout” (replaces “Leap”)</span><p class="muted small" style="margin:8px 0 0">Two lines of worksheet text with an empty gap. The answer has left it: a line in the level colour climbs out of the gap, loops once like Tangle, and turns into a speech bubble. The gap stays empty on purpose. Bolder than Leap, and the bubble sits well inside the picture, so no size crops it.</p></div>
         <div class="lv6" id="lv6b"></div>
       </div>
+    </div>
+    <div class="vars" style="margin-top:32px">
+      <div><span class="rec">Proposed</span><div class="mini" id="og1"></div><b>Breakout</b><p>The answer climbs out of the gap and becomes talk. One loop links it to Tangle.</p></div>
+      <div><span class="rec" style="background:#8a857e">Alternative</span><div class="mini" id="og2"></div><b>Word out</b><p>A dashed gap, open on one side. Words leave it and grow, the last in the level colour.</p></div>
+      <div><span class="rec" style="background:#8a857e">Alternative</span><div class="mini" id="og3"></div><b>Two voices</b><p>A grey bubble still holds the exercise’s blank; a coloured one answers in free handwriting.</p></div>
     </div>
   </section>
 </div>
 <script>
-// Outside the gap: "Leap". Upper band only (x 140–600, y 0–96), same greys as Tangle.
-ART.leap = c => `<rect width="600" height="200" fill="${G1}"/>
-  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M120 66 H326" stroke="${G3}" stroke-width="9"/><path d="M402 66 H600" stroke="${G3}" stroke-width="9"/>
-    <path d="M120 84 H600" stroke="${G2}" stroke-width="5"/>
-    <path d="M120 44 H300 C 326 44, 336 82, 364 82 C 392 82, 384 24, 428 18 C 452 15, 470 30, 486 30" stroke="${c}" stroke-width="6.5"/>
-  </g>
-  <g fill="${G4}"><circle cx="344" cy="66" r="2.6"/><circle cx="364" cy="66" r="2.6"/><circle cx="384" cy="66" r="2.6"/></g>
-  <path d="M500 8 h66 a12 12 0 0 1 12 12 v18 a12 12 0 0 1 -12 12 h-44 l-12 10 v-10 h-10 a12 12 0 0 1 -12 -12 v-18 a12 12 0 0 1 12 -12 z" fill="#fff" stroke="${c}" stroke-width="4.5" stroke-linejoin="round"/>
-  <g fill="${c}"><circle cx="518" cy="29" r="3.6"/><circle cx="533" cy="29" r="3.6"/><circle cx="548" cy="29" r="3.6"/></g>`;
 const LV = { A1: '#D77869', A2: '#D6A04B', 'A2/B1': '#83A47D', B1: '#529C9B', B2: '#738DC0', C1: '#A07BAC' };
 const chip = (pack, level, col, kind = '') => kind === 'line'
   ? `<div class="pchip line"><span class="nm"><span class="pk">${pack} <span style="color:${col}">· ${level}</span></span><span class="by">by ${MARK('#d98f63')}<b>ELT Suite</b></span></span></div>`
@@ -218,17 +213,20 @@ const body = (acc, sec, n, h, a, b) => `<div style="padding:5mm var(--side) 0;di
 const put = (id, art, pack, level, mono, title, sec, h, a, b) => { document.getElementById(id).innerHTML = pband(art, pack, level, mono, title) + body(mono ? '#3b3833' : LV[level], sec, '1', h, a, b); };
 put('up-c', 'tangle', 'Uncontrolled Practice', 'B1', false, 'Plans for the weekend', 'Speaking', 'Find a weekend partner. Ask three classmates about their plans.', 'What are you doing on Saturday?', 'I’m going to … / I’m meeting …');
 put('up-bw', 'tangle', 'Uncontrolled Practice', 'B1', true, 'Plans for the weekend', 'Speaking', 'Find a weekend partner. Ask three classmates about their plans.', 'What are you doing on Saturday?', 'I’m going to … / I’m meeting …');
-put('og-c', 'leap', 'Outside the gap', 'B2', false, 'Out of office', 'Speaking', 'You’re back from a work trip. Tell your partner what went wrong.', 'How was the trip?', 'It was a nightmare. First, …');
-put('og-bw', 'leap', 'Outside the gap', 'B2', true, 'Out of office', 'Speaking', 'You’re back from a work trip. Tell your partner what went wrong.', 'How was the trip?', 'It was a nightmare. First, …');
+put('og-c', 'breakout', 'Outside the gap', 'B2', false, 'Out of office', 'Speaking', 'You’re back from a work trip. Tell your partner what went wrong.', 'How was the trip?', 'It was a nightmare. First, …');
+put('og-bw', 'breakout', 'Outside the gap', 'B2', true, 'Out of office', 'Speaking', 'You’re back from a work trip. Tell your partner what went wrong.', 'How was the trip?', 'It was a nightmare. First, …');
 const onl = (id, art, pack, level, title) => { document.getElementById(id).innerHTML = `<svg class="art" viewBox="0 0 600 200" preserveAspectRatio="xMidYMid slice">${ART[art](LV[level])}</svg><i class="f"></i><span class="t">${title}</span>${chip(pack, level, LV[level])}`; };
 onl('up-on', 'tangle', 'Uncontrolled Practice', 'B1', 'Plans for the weekend');
-onl('og-on', 'leap', 'Outside the gap', 'B2', 'Out of office');
+onl('og-on', 'breakout', 'Outside the gap', 'B2', 'Out of office');
 const mini = (art, pack, level, kind) => `<svg class="art" viewBox="0 0 600 200" preserveAspectRatio="xMidYMid slice" style="position:absolute;right:0;top:0;height:100%;width:70%">${ART[art](LV[level])}</svg><i style="position:absolute;inset:0;background:linear-gradient(90deg,#ecebe7 30%,rgba(236,235,231,0) 55%)"></i>${chip(pack, level, LV[level], kind)}`;
 document.getElementById('v1').innerHTML = mini('tangle', 'Uncontrolled Practice', 'B1', '');
 document.getElementById('v2').innerHTML = mini('tangle', 'Uncontrolled Practice', 'B1', 'right');
 document.getElementById('v3').innerHTML = mini('tangle', 'Uncontrolled Practice', 'B1', 'line');
 const six = (art, pack) => Object.keys(LV).map(l => `<div class="mini2"><svg class="art" viewBox="0 0 600 200" preserveAspectRatio="xMidYMid slice">${ART[art](LV[l])}</svg><i></i>${chip(pack, l, LV[l])}</div>`).join('');
 document.getElementById('lv6').innerHTML = six('tangle', 'Uncontrolled Practice');
-document.getElementById('lv6b').innerHTML = six('leap', 'Outside the gap');
+document.getElementById('lv6b').innerHTML = six('breakout', 'Outside the gap');
+document.getElementById('og1').innerHTML = mini('breakout', 'Outside the gap', 'B2', '');
+document.getElementById('og2').innerHTML = mini('wordout', 'Outside the gap', 'B2', '');
+document.getElementById('og3').innerHTML = mini('voices', 'Outside the gap', 'B2', '');
 </script>
 </body></html>

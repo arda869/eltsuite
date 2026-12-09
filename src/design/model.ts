@@ -4,7 +4,7 @@ import { db } from '../lib/firebase';
 import { audioUrl, saveImage } from '../lib/media';
 import type { Figure } from './figures';
 
-// Design: pictures, posters, flashcards and worksheets made of pages, each with things on it
+// Design: pictures, posters, cards and classroom games made of pages, each with things on it
 // (pictures, text, shapes, drawings, labels…). Every thing is its own record, so everyone the file is
 // shared with for editing works on it at the same time and sees the others' changes straight away.
 // Pictures are kept in the file's own media.

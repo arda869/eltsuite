@@ -196,6 +196,7 @@ function Flashcards({ cfg, cards, study, opts }: ModeProps) {
   const p = study.progress[c.id];
   return (
     <div className="st-fc">
+      <div className="st-desk">
       <div className="st-meter" aria-hidden="true"><i style={{ width: `${(i / list.length) * 100}%` }} /></div>
       <div className={'st-fc-card' + (list.length - i > 2 ? ' more2' : list.length - i > 1 ? ' more1' : '') + (fly ? ' fly-' + fly : '')} key={c.id}>
         <FlashCard cfg={shown} card={c} flipped={flip} onFlip={() => setFlip((f) => !f)} big />
@@ -214,6 +215,7 @@ function Flashcards({ cfg, cards, study, opts }: ModeProps) {
           <button type="button" className="btn" onClick={() => next()} aria-label="Next card"><UiIcon name="next" size={16} /></button>
         </div>
       )}
+      </div>
       <div className="st-fc-opts">
         <label className="st-check"><input type="checkbox" checked={track} onChange={(e) => setTrack(e.target.checked)} /> Sort into know and still learning</label>
         <button type="button" className={'btn small-btn' + (auto ? ' on' : '')} aria-pressed={auto} onClick={() => setAuto((v) => !v)}>{auto ? 'Stop playing' : 'Play on its own'}</button>

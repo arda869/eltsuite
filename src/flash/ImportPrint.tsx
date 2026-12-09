@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { addRows, plainOf, type Card, type CardValue, type FlashConfig } from '../lib/flash';
 import { closeUnlessTyped, onBackdrop } from '../lib/ask';
 import { sidesOf } from './study';
+import { brandMark } from '../lib/brand';
 
 // Import: paste a word list from anywhere (a spreadsheet, a document, another flashcard site) and
 // choose what separates the two sides and the cards. Print: cut-out cards (fronts, then backs in
@@ -91,8 +92,14 @@ export function ImportCards({ set, cfg, count, onClose }: { set: string; cfg: Fl
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 export function printCards(cfg: FlashConfig, cards: Card[], title: string, how: 'cards' | 'list', accent = '#975f40') {
+  // Opened at once, while the click still counts, then filled once the logo is ready.
   const w = window.open('', '_blank');
   if (!w) return false;
+  void brandMark().catch(() => null).then((brand) => writeCards(w, cfg, cards, title, how, accent, brand?.dataUrl ?? ''));
+  return true;
+}
+function writeCards(w: Window, cfg: FlashConfig, cards: Card[], title: string, how: 'cards' | 'list', accent: string, logo: string) {
+  const mark = logo ? `<img class="brand" src="${logo}" alt="ELT Suite">` : '';
   const per = 8; // two across, four down on A4
   const side = (c: Card, s: 'front' | 'back') => {
     const x = sidesOf(cfg, c);
@@ -105,14 +112,14 @@ export function printCards(cfg: FlashConfig, cards: Card[], title: string, how: 
   if (how === 'cards') {
     for (let i = 0; i < cards.length; i += per) {
       const chunk = cards.slice(i, i + per);
-      pages.push(`<section class="sheet"><div class="grid">${chunk.map((c) => `<div class="card">${side(c, 'front')}</div>`).join('')}</div><i class="cut">✂</i></section>`);
+      pages.push(`<section class="sheet"><div class="grid">${chunk.map((c) => `<div class="card">${side(c, 'front')}</div>`).join('')}</div><i class="cut">✂</i><span class="foot">${mark}</span></section>`);
       // The backs, with each row mirrored, so they line up when printed on both sides (flip on the long edge).
       const backs: (Card | null)[] = [];
       for (let r = 0; r < per / 2; r++) { const a = chunk[r * 2] ?? null, b = chunk[r * 2 + 1] ?? null; if (a || b) backs.push(b, a); }
       pages.push(`<section class="sheet backs"><div class="grid">${backs.map((c) => `<div class="card${c ? '' : ' empty'}">${c ? side(c, 'back') : ''}</div>`).join('')}</div></section>`);
     }
   } else {
-    pages.push(`<section class="list"><header><span class="k">Flashcards</span><h1>${esc(title)}</h1><span class="name">Name ________________________</span></header><ol>${cards.map((c) => { const x = sidesOf(cfg, c); return `<li><b>${esc(x.front)}</b><span>${esc(x.back)}</span></li>`; }).join('')}</ol></section>`);
+    pages.push(`<section class="list"><header><span class="k">Flashcards</span><h1>${esc(title)}</h1><span class="name">Name ________________________</span><span class="chip">${mark}</span></header><ol>${cards.map((c) => { const x = sidesOf(cfg, c); return `<li><b>${esc(x.front)}</b><span>${esc(x.back)}</span></li>`; }).join('')}</ol></section>`);
   }
   w.document.write(`<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(title)}</title>
 <style>
@@ -129,6 +136,9 @@ body{margin:0;font:10.2pt/1.5 Fraunces,Georgia,serif;color:#262420}
 .cut{position:absolute;left:5mm;top:10mm;font-style:normal;color:${accent};font-size:11pt}
 .list{width:210mm;padding:16mm 18mm}
 .list header{display:flex;flex-wrap:wrap;align-items:end;gap:2mm 8mm;padding:8mm;margin-bottom:8mm;background:#ecebe7;border-radius:3mm}
+.brand{display:block;height:100%;width:auto}
+.foot{position:absolute;right:12mm;bottom:4mm;height:3.6mm}
+.list header .chip{display:flex;align-items:center;height:9mm;padding:2mm 3mm;background:#fff;border-radius:2mm}
 .list .k{flex-basis:100%;font:800 7pt Karla,Arial,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:${accent}}
 .list h1{flex:1;margin:0;font:800 15.5pt/1.2 Karla,Arial,sans-serif}.list .name{font:600 8pt Karla,Arial,sans-serif;background:#fff;padding:2mm 3mm;border-radius:2mm}
 .list ol{margin:0;padding:0;list-style:none;counter-reset:n}
@@ -138,5 +148,4 @@ body{margin:0;font:10.2pt/1.5 Fraunces,Georgia,serif;color:#262420}
 @media screen{body{background:#e6e4e0}.sheet,.list{margin:8mm auto;background:#fff;box-shadow:0 1mm 4mm rgba(0,0,0,.12)}}
 </style></head><body>${pages.join('')}<script>document.fonts.ready.then(()=>setTimeout(()=>print(),200))</script></body></html>`);
   w.document.close();
-  return true;
 }
