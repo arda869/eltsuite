@@ -1055,9 +1055,14 @@ service cloud.firestore {
         allow read: if isTeacher() && (fileData().owner == request.auth.uid || request.auth.uid in fileData().memberIds);
         allow write: if isTeacher() && (fileData().owner == request.auth.uid || fileData().members[request.auth.uid].role == 'edit');
       }
+      // Each person's study progress on a flashcard set: they keep their own; the owner sees everyone's.
+      match /study/{uid} {
+        allow read: if signedIn() && (uid == request.auth.uid || fileData().owner == request.auth.uid);
+        allow write: if signedIn() && uid == request.auth.uid && (fileData().owner == request.auth.uid || request.auth.uid in fileData().memberIds);
+      }
       match /{part}/{rowId} {
-        allow read: if part != 'taskNotes' && signedIn() && (fileData().owner == request.auth.uid || request.auth.uid in fileData().memberIds);
-        allow write: if part != 'taskNotes' && signedIn() && (fileData().owner == request.auth.uid || fileData().members[request.auth.uid].role == 'edit');
+        allow read: if part != 'taskNotes' && part != 'study' && signedIn() && (fileData().owner == request.auth.uid || request.auth.uid in fileData().memberIds);
+        allow write: if part != 'taskNotes' && part != 'study' && signedIn() && (fileData().owner == request.auth.uid || fileData().members[request.auth.uid].role == 'edit');
       }
     }
     match /sharedFolders/{id} {

@@ -628,7 +628,7 @@
         "ELT Suite is a creation tool and does not claim ownership of your original materials or original contributions; you retain the rights you hold.",
         "Third-party rights still apply. AI output may not be unique or protected everywhere. Check suitability and permissions before sharing or publishing it."
       ],
-      "source": "src/materials/MaterialImport.tsx; src/pages/Legal.tsx",
+      "source": "src/materials/MaterialImport.tsx; src/public/Trust.tsx",
       "href": "/guide",
       "action": "Open the guide",
       "app": "",

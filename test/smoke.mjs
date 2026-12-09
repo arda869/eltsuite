@@ -3149,6 +3149,60 @@ const J = {
     await see(tab, 'text=Design the cards', 'flashcards opened from Files');
     return s;
   },
+  'Flashcards: import, study modes and progress': async (b) => {
+    const s = await session(b);
+    const f = await newFile(s, 'Flashcards');
+    await see(f, 'text=Design the cards', 'a new flashcard set');
+    await f.getByRole('button', { name: 'Import', exact: true }).click();
+    await f.getByLabel('Cards to import').fill('take off\tleave the ground\nlook after\ttake care of\nput off\tmake something happen later\ngive up\tstop trying');
+    await see(f, '.fi-table tbody tr >> nth=3', 'the import preview');
+    await f.waitForTimeout(300); // the Add button fades in from disabled
+    await axe(f, 'Import cards', A11Y_FOUND);
+    await f.getByRole('button', { name: 'Add 4 cards', exact: true }).click();
+    await see(f, '.fs-count:has-text("4 cards")', 'the imported cards');
+    await f.getByRole('tab', { name: 'Study', exact: true }).click();
+    await see(f, '.st-mode:has(strong:text-is("Learn"))', 'the ways to study');
+    await axe(f, 'Study', A11Y_FOUND);
+    // Flashcards: sort every card into know and still learning.
+    await f.locator('.st-mode:has(strong:text-is("Flashcards"))').click();
+    for (let n = 0; n < 4; n++) await f.getByRole('button', { name: n % 2 ? /I know it/ : /Still learning/ }).click();
+    await see(f, 'text=You went through every card', 'the end of the flashcards');
+    await f.getByRole('button', { name: /Keep going with 2 still learning/ }).waitFor();
+    await f.getByRole('button', { name: 'All ways to study' }).click();
+    await see(f, '.st-legend:has-text("2 known")', 'progress after sorting');
+    // Learn: a choice first, then written.
+    await f.locator('.st-mode:has(strong:text-is("Learn"))').click();
+    await see(f, '.st-opt', 'a multiple-choice question');
+    await f.locator('.st-opt').first().click();
+    await see(f, '.st-fb', 'feedback after choosing');
+    await f.getByRole('button', { name: 'All ways to study' }).click();
+    // Test: set up and check.
+    await f.locator('.st-mode:has(strong:text-is("Test"))').click();
+    await f.getByRole('button', { name: 'Start the test', exact: true }).click();
+    await see(f, '.st-tq', 'the test questions');
+    await f.getByRole('button', { name: 'Check my answers', exact: true }).click();
+    await see(f, '.st-score-n', 'the test score');
+    await f.getByRole('button', { name: 'All ways to study' }).click();
+    // Match: pair the tiles.
+    await f.locator('.st-mode:has(strong:text-is("Match"))').click();
+    await f.getByRole('button', { name: 'Start', exact: true }).click();
+    await see(f, '.st-tile', 'the match tiles');
+    const pairs = { 'take off': 'leave the ground', 'look after': 'take care of', 'put off': 'make something happen later', 'give up': 'stop trying' };
+    for (const [a, z] of Object.entries(pairs)) {
+      await f.locator('.st-tile', { hasText: new RegExp(`^${a}$`) }).click();
+      await f.locator('.st-tile', { hasText: new RegExp(`^${z}$`) }).click();
+    }
+    await see(f, 'text=That’s your best time.', 'the match result');
+    await f.getByRole('button', { name: 'All ways to study' }).click();
+    // Review: rate a card.
+    await f.locator('.st-mode:has(strong:text-is("Review"))').click();
+    await f.getByRole('button', { name: 'Show the answer', exact: true }).click();
+    await f.locator('.st-rate-b.good').click();
+    // Progress is saved for the person.
+    const saved = await f.evaluate(() => { const id = location.pathname.split('/').at(-1); const k = Object.keys(JSON.parse(localStorage.getItem('mockfs') || '{}')).find((x) => x.startsWith(`sharedDocs/${id}/study/`)); return !!k; });
+    if (!saved) throw Error('Study progress was not saved');
+    return s;
+  },
   'Collab restores an edit after a rejected write': async b => {
     const s = await session(b);
     const d = await newFile(s, 'Collab document');
