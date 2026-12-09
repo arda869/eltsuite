@@ -39,7 +39,7 @@ const PEN = (
   </svg>
 );
 
-export function Swatches({ editor, onDone }: { editor: Editor; onDone?: () => void }) {
+export function Swatches({ editor, onDone, compact }: { editor: Editor; onDone?: () => void; compact?: boolean }) {
   const cur = editor.isActive('highlight') ? (editor.getAttributes('highlight').color as string) : '';
   return (
     <span className="hl-swatches" role="radiogroup" aria-label="Highlight colour">
@@ -59,7 +59,7 @@ export function Swatches({ editor, onDone }: { editor: Editor; onDone?: () => vo
           }}
         />
       ))}
-      <label className="custom-colour">Custom<input type="color" aria-label="Custom highlight colour" value={/^#[0-9a-f]{6}$/i.test(cur) ? cur : '#fbefa0'} onChange={(e) => editor.chain().focus().setMark('highlight', { color: e.target.value }).run()} /></label>
+      <label className={'custom-colour' + (compact ? ' sw-custom' : '')} title="Custom colour">{compact ? null : 'Custom'}<input type="color" aria-label="Custom highlight colour" value={/^#[0-9a-f]{6}$/i.test(cur) ? cur : '#fbefa0'} onChange={(e) => editor.chain().focus().setMark('highlight', { color: e.target.value }).run()} /></label>
       <button
         type="button"
         className="hl-none"

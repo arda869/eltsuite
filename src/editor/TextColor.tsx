@@ -33,7 +33,7 @@ export const TextColor = Mark.create({
   renderHTML: ({ HTMLAttributes }) => ['span', mergeAttributes(HTMLAttributes), 0],
 });
 
-export function ColorSwatches({ editor, onDone }: { editor: Editor; onDone?: () => void }) {
+export function ColorSwatches({ editor, onDone, compact }: { editor: Editor; onDone?: () => void; compact?: boolean }) {
   const cur = editor.isActive('textColor') ? (editor.getAttributes('textColor').color as string) : '';
   return (
     <span className="hl-swatches" role="radiogroup" aria-label="Text colour">
@@ -44,15 +44,16 @@ export function ColorSwatches({ editor, onDone }: { editor: Editor; onDone?: () 
           role="radio"
           aria-checked={cur === t.key}
           title={t.label}
-          className={'tc-sw' + (cur === t.key ? ' on' : '')}
-          style={{ color: t.c }}
+          aria-label={t.label}
+          className={'tc-sw' + (compact ? ' dot' : '') + (cur === t.key ? ' on' : '')}
+          style={compact ? { background: t.c, color: t.c } : { color: t.c }}
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => (editor.chain().focus().setMark('textColor', { color: t.key }).run(), onDone?.())}
         >
-          A
+          {compact ? null : 'A'}
         </button>
       ))}
-      <label className="custom-colour">Custom<input type="color" aria-label="Custom text colour" value={/^#[0-9a-f]{6}$/i.test(cur) ? cur : '#2f5fa8'} onChange={(e) => editor.chain().focus().setMark('textColor', { color: e.target.value }).run()} /></label>
+      <label className={'custom-colour' + (compact ? ' sw-custom' : '')} title="Custom colour">{compact ? null : 'Custom'}<input type="color" aria-label="Custom text colour" value={/^#[0-9a-f]{6}$/i.test(cur) ? cur : '#2f5fa8'} onChange={(e) => editor.chain().focus().setMark('textColor', { color: e.target.value }).run()} /></label>
       <button type="button" className="hl-none" title="Normal colour" onMouseDown={(e) => e.preventDefault()} onClick={() => (editor.chain().focus().unsetMark('textColor').run(), onDone?.())}>
         ×
       </button>

@@ -74,9 +74,6 @@ export function EditorContextMenu({
   const ref = useRef<HTMLDivElement>(null);
   const wrap = useRef<HTMLDivElement>(null);
   const [sub, setSub] = useState<SubAt | null>(null);
-  // Highlight and colour share one row; each opens its colours under it.
-  const [pal, setPal] = useState<'' | 'hl' | 'tc'>('');
-  useEffect(() => setPal(''), [at]);
   useEffect(() => setSub(null), [at]);
 
   useEffect(() => {
@@ -270,20 +267,14 @@ export function EditorContextMenu({
         onPointerMove={(e) => { const item = (e.target as Element).closest<HTMLButtonElement>('.ctx-item'); if (item && !item.disabled) item.focus({ preventScroll: true }); if (item && sub && item !== sub.from && !item.dataset.sub) setSub(null); }}>
         {has && (
           <div className="ctx-fmt">
-            <span className="ctx-fmt-row" role="group" aria-label="Highlight and colour">
-              <button type="button" className={'ctx-fmt-b' + (pal === 'hl' ? ' on' : '')} aria-expanded={pal === 'hl'} onClick={() => setPal((v) => (v === 'hl' ? '' : 'hl'))}>
-                <span className="ctx-fmt-ic hl" style={{ ['--sw' as string]: HL_SHOWN(editor) }} aria-hidden="true"><UiIcon name="highlight" size={15} /></span>
-                Highlight
-                <svg className="ctx-fmt-chev" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
-              </button>
-              <button type="button" className={'ctx-fmt-b' + (pal === 'tc' ? ' on' : '')} aria-expanded={pal === 'tc'} onClick={() => setPal((v) => (v === 'tc' ? '' : 'tc'))}>
-                <span className="ctx-fmt-ic tc" style={{ ['--sw' as string]: TC_SHOWN(editor) }} aria-hidden="true">A</span>
-                Colour
-                <svg className="ctx-fmt-chev" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
-              </button>
-            </span>
-            {pal === 'hl' && <span className="ctx-hl"><Swatches editor={editor} onDone={() => setAt(null)} /></span>}
-            {pal === 'tc' && <span className="ctx-hl"><ColorSwatches editor={editor} onDone={() => setAt(null)} /></span>}
+            <div className="ctx-line" role="group" aria-label="Highlight">
+              <span className="ctx-fmt-ic hl" style={{ ['--sw' as string]: HL_SHOWN(editor) }} title="Highlight" aria-hidden="true"><UiIcon name="highlight" size={15} /></span>
+              <Swatches compact editor={editor} onDone={() => setAt(null)} />
+            </div>
+            <div className="ctx-line" role="group" aria-label="Colour">
+              <span className="ctx-fmt-ic tc" style={{ ['--sw' as string]: TC_SHOWN(editor) }} title="Colour" aria-hidden="true">A</span>
+              <ColorSwatches compact editor={editor} onDone={() => setAt(null)} />
+            </div>
           </div>
         )}
         <MenuRows items={clean} close={() => setAt(null)} sub={sub} setSub={setSub} />

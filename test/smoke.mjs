@@ -3454,7 +3454,7 @@ const J = {
     if (await s.p.locator('.hq-nav-i').count() < 10) throw new Error('The whole menu should come back after jumping.');
     return s;
   },
-  'Document right-click: highlight and colour in one row': async (b) => {
+  'Document right-click: one line for highlight, one for colour': async (b) => {
     const s = await session(b, { owner: true });
     const d = await newFile(s, 'Collab document');
     const text = d.getByRole('textbox', { name: 'Document text', exact: true });
@@ -3462,13 +3462,16 @@ const J = {
     await d.keyboard.press('ControlOrMeta+a');
     await d.locator('.ProseMirror p').first().click({ button: 'right' });
     const menu = d.locator('.editor-ctx'); await menu.waitFor();
-    const hl = menu.getByRole('button', { name: 'Highlight' }), tc = menu.getByRole('button', { name: 'Colour' });
-    const [h, c] = [await hl.boundingBox(), await tc.boundingBox()];
-    if (!h || !c || Math.abs(h.y - c.y) > 1) throw new Error('Highlight and Colour should sit in one row.');
-    await hl.click();
-    if (await hl.getAttribute('aria-expanded') !== 'true') throw new Error('Highlight should open its colours.');
-    await menu.locator('.hl-sw').nth(2).click();
+    const hl = menu.getByRole('group', { name: 'Highlight', exact: true }), tc = menu.getByRole('group', { name: 'Colour', exact: true });
+    for (const line of [hl, tc]) {
+      const dots = await line.locator('button, label').evaluateAll(els => els.map(e => Math.round(e.getBoundingClientRect().top)));
+      if (new Set(dots).size !== 1) throw new Error('Each colour line should keep its swatches on one line.');
+    }
+    if (process.env.SHOT) await d.screenshot({ path: process.env.SHOT });
+    await hl.getByRole('radio', { name: 'Blue' }).click();
     if (!await d.locator('.ProseMirror mark').count()) throw new Error('Picking a highlight should mark the text.');
+    await d.locator('.ProseMirror p').first().click({ button: 'right' }); await menu.waitFor();
+    await tc.getByRole('radio', { name: 'Teal' }).click();
     return s;
   },
   'Settings': async (b) => {
