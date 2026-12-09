@@ -18,6 +18,15 @@ import { chromium } from 'playwright';
 import { AI_FEATURES } from '../functions/ai/features.js';
 
 const require = createRequire(import.meta.url);
+// A document menu command, through its sub-menus: menuPick(d, 'View', 'Page layout', 'Pages').
+async function menuPick(d, top, ...path) {
+  await d.getByRole('menuitem', { name: top, exact: true }).click();
+  for (const [i, name] of path.entries()) {
+    const menu = d.locator('.document-menu-popup').last();
+    if (i < path.length - 1) { await menu.getByRole('menuitem', { name, exact: true }).click(); await d.locator('.document-submenu').nth(i).waitFor(); }
+    else await menu.getByRole('menuitem', { name, exact: true }).or(menu.getByRole('menuitemradio', { name, exact: true })).or(menu.getByRole('menuitemcheckbox', { name, exact: true })).click();
+  }
+}
 const BASE = process.env.SMOKE_BASE_URL || `http://localhost:${process.env.SMOKE_PORT || '5184'}`;
 const LIVE_PUBLIC = BASE === 'https://eltsuite.com';
 const A11Y = process.argv.includes('--a11y');
@@ -90,7 +99,7 @@ async function newFile(s, label, paged=true) {
   await s.p.click('text=+ New');
   const [tab] = await Promise.all([s.ctx.waitForEvent('page'), s.p.click(`[role=menuitem]:has-text("${label}")`)]);
   await tab.waitForLoadState();
-  if(label==='Collab document'&&paged){await tab.getByRole('menuitem',{name:'View',exact:true}).click();await tab.getByRole('menuitemradio',{name:'Pages',exact:true}).click();}
+  if(label==='Collab document'&&paged){await menuPick(tab,'View','Page layout','Pages');}
   return tab;
 }
 // The "/" menu: wait until it lists what was typed, as a slow machine takes longer.
@@ -2526,8 +2535,7 @@ const J = {
     }));
     if (!pagesFit) throw new Error('A sound chart crosses a page boundary.');
     for (const colour of ['black', 'white']) {
-      await d.getByRole('menuitem', { name: 'View', exact: true }).click();
-      await d.getByRole('menuitemradio', { name: 'Page colour: ' + colour, exact: true }).click();
+      await menuPick(d, 'View', 'Page colour', colour[0].toUpperCase() + colour.slice(1));
       const colours = await d.locator('.ph-chart').first().evaluate((el) => ({ ink: getComputedStyle(el).color, paperInk: getComputedStyle(el.closest('.pg-paper')).color, background: getComputedStyle(el).backgroundImage }));
       if (colours.ink !== colours.paperInk || (colour === 'black' && colours.background.includes('255, 255, 255'))) throw new Error('Sound chart does not follow page appearance: ' + JSON.stringify(colours));
     }
@@ -2537,12 +2545,10 @@ const J = {
       return chart.right <= content.right + 1 && chart.width <= content.width + 1 && el.scrollWidth <= el.clientWidth + 1;
     });
     if (!contained) throw new Error('The sound chart overflows the page.');
-    await d.getByRole('menuitem', { name: 'View', exact: true }).click();
-    await d.getByRole('menuitemradio', { name: 'Pageless', exact: true }).click();
+    await menuPick(d, 'View', 'Page layout', 'Pageless');
     await see(d, '.ph-chart', 'charts after switching to pageless');
     if (await d.locator('.ph-chart').count() !== 2) throw new Error('A chart disappeared in pageless mode.');
-    await d.getByRole('menuitem', { name: 'View', exact: true }).click();
-    await d.getByRole('menuitemradio', { name: 'Pages', exact: true }).click();
+    await menuPick(d, 'View', 'Page layout', 'Pages');
     await see(d, '.pg-paper .ph-chart', 'charts after switching back to pages');
     if (await d.locator('.pg-page-info').count()) throw new Error('The paper-size label is still beside zoom.');
     const before = await d.locator('.pg-paper').evaluate((el) => Number(el.style.zoom));
@@ -2612,11 +2618,9 @@ const J = {
     await see(d, '[data-doc-page-break]', 'a page break');
     await text.press('Enter');
     await d.keyboard.type('A new section');
-    await d.getByRole('menuitem', { name: 'Insert', exact: true }).click();
-    await d.getByRole('menuitem', { name: 'Section break', exact: true }).click();
+    await menuPick(d, 'Insert', 'Break', 'Section break');
     await see(d, '[data-doc-section]', 'a document section');
-    await d.getByRole('menuitem', { name: 'Format', exact: true }).click();
-    await d.getByRole('menuitemradio', { name: '2 columns', exact: true }).click();
+    await menuPick(d, 'Format', 'Columns', '2 columns');
     await see(d, '[data-doc-section][data-columns="2"]', 'section-specific columns');
     await d.getByRole('menuitem', { name: 'File', exact: true }).click();
     await d.getByRole('menuitem', { name: 'Page setup…', exact: true }).click();
@@ -2737,8 +2741,7 @@ const J = {
     }));
     if (!pagesFit) throw new Error('A sound chart crosses a page boundary.');
     for (const colour of ['black', 'white']) {
-      await d.getByRole('menuitem', { name: 'View', exact: true }).click();
-      await d.getByRole('menuitemradio', { name: 'Page colour: ' + colour, exact: true }).click();
+      await menuPick(d, 'View', 'Page colour', colour[0].toUpperCase() + colour.slice(1));
       const colours = await d.locator('.ph-chart').first().evaluate((el) => ({ ink: getComputedStyle(el).color, paperInk: getComputedStyle(el.closest('.pg-paper')).color, background: getComputedStyle(el).backgroundImage }));
       if (colours.ink !== colours.paperInk || (colour === 'black' && colours.background.includes('255, 255, 255'))) throw new Error('Sound chart does not follow page appearance: ' + JSON.stringify(colours));
     }
@@ -2748,12 +2751,10 @@ const J = {
       return chart.right <= content.right + 1 && chart.width <= content.width + 1 && el.scrollWidth <= el.clientWidth + 1;
     });
     if (!contained) throw new Error('The sound chart overflows the page.');
-    await d.getByRole('menuitem', { name: 'View', exact: true }).click();
-    await d.getByRole('menuitemradio', { name: 'Pageless', exact: true }).click();
+    await menuPick(d, 'View', 'Page layout', 'Pageless');
     await see(d, '.ph-chart', 'charts after switching to pageless');
     if (await d.locator('.ph-chart').count() !== 2) throw new Error('A chart disappeared in pageless mode.');
-    await d.getByRole('menuitem', { name: 'View', exact: true }).click();
-    await d.getByRole('menuitemradio', { name: 'Pages', exact: true }).click();
+    await menuPick(d, 'View', 'Page layout', 'Pages');
     await see(d, '.pg-paper .ph-chart', 'charts after switching back to pages');
     if (await d.locator('.pg-page-info').count()) throw new Error('The paper-size label is still beside zoom.');
     const before = await d.locator('.pg-paper').evaluate((el) => Number(el.style.zoom));
@@ -2848,6 +2849,42 @@ const J = {
     await axe(d, 'Document page tools', A11Y_FOUND);
     return s;
   },
+  'Document footnotes, contents and sub-menus': async (b) => {
+    const s = await session(b);
+    const d = await newFile(s, 'Collab document');
+    const text = d.getByRole('textbox', { name: 'Document text', exact: true });
+    await text.click();
+    await d.keyboard.type('Reading notes');
+    await d.keyboard.press('Enter');
+    await d.keyboard.type('learners compare two cafés.');
+    await d.keyboard.press('ArrowUp');
+    await menuPick(d, 'Format', 'Paragraph styles', 'Heading 1');
+    if (!await d.locator('.ProseMirror h1').count()) throw new Error('Format › Paragraph styles › Heading 1 made no heading.');
+    await d.keyboard.press('ArrowDown'); await d.keyboard.press('End');
+    await d.keyboard.press('ControlOrMeta+Alt+f');
+    await d.waitForSelector('.doc-fn-pop textarea'); await d.waitForFunction(() => document.activeElement?.tagName === 'TEXTAREA');
+    await d.keyboard.type('Adapted for B1 learners.');
+    await d.getByRole('button', { name: 'Done', exact: true }).click();
+    if (await d.locator('.ProseMirror .doc-fn').count() !== 1) throw new Error('The footnote was not added.');
+    if ((await d.locator('.ProseMirror p').last().innerText()).includes('Adapted')) throw new Error('The footnote text went into the document.');
+    await d.keyboard.press('ControlOrMeta+Home');
+    await menuPick(d, 'Insert', 'Table of contents');
+    await d.waitForSelector('.doc-toc');
+    const toc = await d.locator('.doc-toc').innerText();
+    if (!toc.includes('Reading notes') || toc.includes('Adapted')) throw new Error('The contents do not list the headings: ' + toc);
+    await d.getByRole('menuitem', { name: 'File', exact: true }).click();
+    await d.locator('.document-menu-popup').last().getByRole('menuitem', { name: 'Download', exact: true }).click();
+    await d.locator('.document-submenu').getByRole('menuitem', { name: 'PDF, searchable', exact: true }).waitFor();
+    await d.keyboard.press('Escape'); await d.keyboard.press('Escape');
+    await d.locator('.ProseMirror p').last().click({ button: 'right' });
+    await d.locator('.editor-ctx').waitFor();
+    await d.locator('.editor-ctx').getByRole('menuitem', { name: 'Change case', exact: true }).click();
+    await d.locator('.document-submenu').getByRole('menuitem', { name: 'UPPERCASE', exact: true }).click();
+    await d.waitForTimeout(300);
+    const after = await d.locator('.ProseMirror').innerText();
+    if (!after.includes('CAFÉS')) throw new Error('Change case › UPPERCASE did nothing: ' + after);
+    return s;
+  },
   'Document menus, page appearance and citations': async (b) => {
     const s = await session(b);
     await s.p.goto(BASE + '/dev.html?as=teacher&friday');
@@ -2914,8 +2951,7 @@ const J = {
       throw Error(e.message + ' · Formatting toolbar: ' + JSON.stringify(detail));
     });
     for (const [label, expected] of [['white', 'rgb(255, 255, 255)'], ['black', 'rgb(25, 24, 22)']]) {
-      await d.getByRole('menuitem', { name: 'View', exact: true }).click();
-      await d.getByRole('menuitemradio', { name: 'Page colour: ' + label, exact: true }).click();
+      await menuPick(d, 'View', 'Page colour', label[0].toUpperCase() + label.slice(1));
       const actual = await d.locator('.pg-sheet').first().evaluate((el) => getComputedStyle(el).backgroundColor);
       if (actual !== expected) throw new Error('Incorrect page colour: ' + actual);
     }

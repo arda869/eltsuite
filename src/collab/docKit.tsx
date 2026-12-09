@@ -52,6 +52,7 @@ import { Reflect } from '../editor/Reflect';
 import { RemovedStoryboard } from '../editor/RemovedNode';
 import { imageToData } from '../lib/flash';
 import { EXTRA_NODES } from './docExtras';
+import { WORD_EXTENSIONS } from './wordFeatures';
 import { withPaperFace } from './paperFace';
 
 // Everything a shared document can hold: the lesson editor's text, language and teaching
@@ -102,6 +103,7 @@ export const DOC_NODES = [
   IconNode,
   SymNode,
   ...EXTRA_NODES,
+  ...WORD_EXTENSIONS,
   ...LANG_MARKS,
   TextBox,
   RevealBox,

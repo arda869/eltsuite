@@ -1,8 +1,8 @@
+import { numberFootnotes, footnoteNumber, tocEntries } from './wordFeatures';
 import { fillFields, marginBoxesCss, stylesCss } from './documentLayout';
 import { indentCss, indentsOf } from './DocumentStructure';
 import type { WsItem, WsTask } from '../lib/worksheet';
 import {studioDefinition} from '../coach/studioForms';
-import { credit } from '../lib/brand';
 import type { JSONContent } from '@tiptap/react';
 import { textColor } from '../editor/TextColor';
 import { highlightBg } from '../editor/Highlight';
@@ -93,7 +93,7 @@ export function documentStats(json: JSONContent) {
     if (n.type === 'refList' || n.marks?.some((m) => m.type === 'suggestDel')) return '';
     if (n.type === 'text') return n.text ?? '';
     if (n.type === 'cite') return ' citation reference ';
-    if (n.type === 'inlineMedia' && n.attrs?.media) return `<span>[Video: ${esc(String(n.attrs.title || 'Play in ELT Suite'))}]</span>`;
+    if (n.type === 'inlineMedia' && n.attrs?.media) return `<span>[Video: ${esc(String(n.attrs.title || 'Video'))}]</span>`;
   if (n.type === 'hardBreak') return '\n';
     const text = (n.content ?? []).map(textOf).join('');
     if (n.type === 'paragraph' || n.type === 'heading') { if (text.trim()) paragraphs++; return text + '\n'; }
@@ -116,7 +116,7 @@ function cited(json: JSONContent, style: CiteStyle): Source[] {
 }
 // For numbered styles: each source's number, set for the document being written out.
 let nums = new Map<string, number>();
-const numberAll = (json: JSONContent, style: CiteStyle) => void (nums = new Map(cited(json, style).map((s, i) => [s.id || JSON.stringify(s), i + 1])));
+const numberAll = (json: JSONContent, style: CiteStyle) => { nums = new Map(cited(json, style).map((s, i) => [s.id || JSON.stringify(s), i + 1])); numberFootnotes(json); };
 const numOf = (s: Source) => nums.get(s.id || JSON.stringify(s)) ?? 1;
 
 function inlineHtml(n: JSONContent, o: ExportOpts): string {
@@ -129,6 +129,8 @@ function inlineHtml(n: JSONContent, o: ExportOpts): string {
       else if (m.type === 'italic') out = `<em>${out}</em>`;
       else if (m.type === 'underline') out = `<u>${out}</u>`;
       else if (m.type === 'strike') out = `<s>${out}</s>`;
+      else if (m.type === 'superscript') out = `<sup>${out}</sup>`;
+      else if (m.type === 'subscript') out = `<sub>${out}</sub>`;
       else if (m.type === 'textColor' && hex(m.attrs?.color)) out = `<span style="color:${hex(m.attrs?.color)}">${out}</span>`;
       else if (m.type === 'highlight') out = `<mark style="background:${highlightBg(m.attrs?.color)}">${out}</mark>`;
       else if (m.type === 'fontStyle' && (m.attrs?.family || m.attrs?.pt)) out = `<span style="${m.attrs?.family ? `font-family:'${esc(String(m.attrs.family))}';` : ''}${m.attrs?.pt ? `font-size:${Number(m.attrs.pt)}pt;` : ''}">${out}</span>`;
@@ -139,7 +141,7 @@ function inlineHtml(n: JSONContent, o: ExportOpts): string {
     }
     return out;
   }
-  if (n.type === 'inlineMedia' && n.attrs?.media) return `<span>[Video: ${esc(String(n.attrs.title || 'Play in ELT Suite'))}]</span>`;
+  if (n.type === 'inlineMedia' && n.attrs?.media) return `<span>[Video: ${esc(String(n.attrs.title || 'Video'))}]</span>`;
   if (n.type === 'mention') return '@'+esc(String(n.attrs?.label || n.attrs?.name || 'colleague'));
   if (n.type === 'lessonLink') return esc(String(n.attrs?.title || n.attrs?.label || 'Linked activity'));
   if (n.type === 'hardBreak') return '<br>';
@@ -147,6 +149,7 @@ function inlineHtml(n: JSONContent, o: ExportOpts): string {
   if (n.type === 'dateChip') return esc(chipDate(String(n.attrs?.date ?? '')));
   if (n.type === 'personChip') return '@' + esc(String(n.attrs?.name ?? ''));
   if (n.type === 'bookmark') return '';
+  if (n.type === 'footnote') return `<sup class="fn-ref">${footnoteNumber(n) || ''}</sup>`;
   if (n.type === 'cite' && n.attrs?.src) return esc(inText(n.attrs.src, o.style, n.attrs.page, n.attrs.narrative, numOf(n.attrs.src)));
   if (n.type === 'ipa') return `<span class="ipa">/${esc(String(n.attrs?.text ?? ''))}/</span>`;
   if (n.type === 'stress') {
@@ -163,12 +166,22 @@ const align = (n: JSONContent) => {
 };
 // What the plain exporter writes itself; anything else (text boxes, timelines, sound cards,
 // pronunciation marks) is printed as it looks on screen.
-const PLAIN_BLOCKS = new Set(['paragraph', 'heading', 'bulletList', 'orderedList', 'listItem', 'taskList', 'taskItem', 'blockquote', 'table', 'tableRow', 'tableHeader', 'tableCell', 'image', 'refList', 'horizontalRule', 'text', 'hardBreak', 'cite', 'ipa', 'stress', 'sym', 'docPageBreak', 'docTab', 'docSection', 'dateChip', 'personChip', 'bookmark']);
-const PLAIN_MARKS = new Set(['bold', 'italic', 'underline', 'strike', 'textColor', 'highlight', 'definition', 'suggestIns', 'suggestDel', 'comment', 'link']);
+const PLAIN_BLOCKS = new Set(['paragraph', 'heading', 'toc', 'footnote', 'bulletList', 'orderedList', 'listItem', 'taskList', 'taskItem', 'blockquote', 'table', 'tableRow', 'tableHeader', 'tableCell', 'image', 'refList', 'horizontalRule', 'text', 'hardBreak', 'cite', 'ipa', 'stress', 'sym', 'docPageBreak', 'docTab', 'docSection', 'dateChip', 'personChip', 'bookmark']);
+const PLAIN_MARKS = new Set(['bold', 'italic', 'underline', 'strike', 'superscript', 'subscript', 'textColor', 'highlight', 'definition', 'suggestIns', 'suggestDel', 'comment', 'link']);
 export function plainOnly(n: JSONContent): boolean {
   if (!PLAIN_BLOCKS.has(n.type ?? '')) return false;
   if ((n.marks ?? []).some((m) => !PLAIN_MARKS.has(m.type))) return false;
   return (n.content ?? []).every(plainOnly);
+}
+// The table of contents as it prints: the headings, indented by level.
+function tocHtml(doc: JSONContent) {
+  const list = tocEntries(doc);
+  return `<nav class="toc"><p class="toc-h"><b>Contents</b></p>${list.map((h) => `<p class="toc-l${h.level}" style="margin:0 0 1.5mm ${(h.level - 1) * 6}mm">${esc(h.text)}</p>`).join('')}</nav>`;
+}
+// Footnotes, numbered, after the text (the numbers in the text match).
+function notesHtml(doc: JSONContent) {
+  const list = numberFootnotes(doc);
+  return list.length ? `<section class="notes" style="margin-top:8mm;border-top:.5pt solid #999;padding-top:3mm;font-size:.85em"><p><b>Notes</b></p>${list.map((f) => `<p style="margin:0 0 1.5mm"><sup>${f.n}</sup> ${esc(f.text)}</p>`).join('')}</section>` : '';
 }
 function blockHtml(n: JSONContent, o: ExportOpts, doc: JSONContent, live?: Element[]): string {
   if (worksheetNodes.has(n)) return worksheetNodes.get(n)!;
@@ -178,6 +191,8 @@ function blockHtml(n: JSONContent, o: ExportOpts, doc: JSONContent, live?: Eleme
   switch (n.type) {
     case 'doc':
       return kids();
+    case 'toc':
+      return tocHtml(doc);
     case 'studioForm': {const a=n.attrs||{},f=studioDefinition(a.kind),ref=a.kind==='reading'?(a.reference?.title?piecesText(reference(a.reference as Source,o.style)):a.fields?.source||''):'';return '<section><h2>'+esc(String(a.title||f?.name||'Studio form'))+'</h2>'+(a.kind==='reading'?'<h3>Reference</h3><p>'+esc(String(ref))+'</p>':'')+(f?.fields||[]).map(([key,label])=>'<h3>'+esc(label)+'</h3><p>'+esc(String(a.fields?.[key]||'')).replaceAll('\n','<br>')+'</p>').join('')+(a.examples||[]).map((e:any)=>'<blockquote>'+esc(String(e.text||''))+'</blockquote><p>'+esc([e.source,e.location,e.licence].filter(Boolean).join(' · '))+'</p>').join('')+'</section>';}
     case 'docPageBreak':
       return '<div data-doc-page-break="" class="doc-page-break"></div>';
@@ -247,8 +262,8 @@ export async function printDoc(json: JSONContent, title: string, o: ExportOpts =
   const metrics = o.layout ? pageMetrics(o.layout) : null;
   const footer = [o.layout?.footer ? cssString(o.layout.footer) : '', o.pageNumbers ? 'counter(page)' : ''].filter(Boolean).join(' " · " ');
   const words = wordCount(json);
-  // The organisation's logo (or ELT Suite's) in the header, when the document asks for it.
-  const runLogo = o.layout?.runLogo ? await import('../lib/brand').then((m) => m.brandMark()).then((b) => ({ url: b.dataUrl, w: b.w, h: b.h })).catch(() => null) : null;
+  // The organisation's logo in the header, when the document asks for it. Never ELT Suite's.
+  const runLogo = o.layout?.runLogo ? await import('../lib/brand').then((m) => m.orgMark()).then((b) => (b ? { url: b.dataUrl, w: b.w, h: b.h } : null)).catch(() => null) : null;
   w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(title || 'Document')}</title>${needsApp ? `<base href="${location.origin}/">${appStyles()}` : ''}
 <style>
 html, body { background: ${o.layout?.pageColour && /^#[0-9a-f]{6}$/i.test(o.layout.pageColour) ? o.layout.pageColour : '#fff'} !important; min-height: 0 !important; display: block !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -267,12 +282,12 @@ table { border-collapse: collapse; width: 100%; margin: 3mm 0; } td, th { border
 td p, th p { margin: 0; } img { max-width: 100%; }
 .ref { padding-left: 12.7mm; text-indent: -12.7mm; } .ipa { font-family: 'Lucida Sans Unicode', 'Segoe UI', sans-serif; }
 .defn { color: #666; } .wc { color: #555; font-size: ${o.size - 1}pt; margin-top: 8mm; }
-</style></head><body>${o.title ? `<h1>${esc(title || 'Document')}</h1>` : ''}${blockHtml(json, o, json, live)}${keyHtml(json, o)}${o.wordCount ? `<p class="wc">Word count: ${words} (without the reference list)</p>` : ''}
+</style></head><body>${o.title ? `<h1>${esc(title || 'Document')}</h1>` : ''}${blockHtml(json, o, json, live)}${keyHtml(json, o)}${notesHtml(json)}${o.wordCount ? `<p class="wc">Word count: ${words} (without the reference list)</p>` : ''}
 <script>${tabScript(o.layout?.tabs ?? [])}setTimeout(() => print(), ${needsApp ? 900 : 300});</script></body></html>`);
   w.document.close();
 }
 
-type Run = { text: string; bold?: boolean; italics?: boolean; underline?: object; strike?: boolean; color?: string; shading?: object; font?: string; size?: number };
+type Run = { text: string; footnote?: number; superScript?: boolean; subScript?: boolean; bold?: boolean; italics?: boolean; underline?: object; strike?: boolean; color?: string; shading?: object; font?: string; size?: number };
 function runsOf(nodes: JSONContent[] | undefined, o: ExportOpts, out: Run[] = []): Run[] {
   for (const n of nodes ?? []) {
     if (n.type === 'text') {
@@ -284,6 +299,8 @@ function runsOf(nodes: JSONContent[] | undefined, o: ExportOpts, out: Run[] = []
         else if (m.type === 'italic') r.italics = true;
         else if (m.type === 'underline') r.underline = {};
         else if (m.type === 'strike') r.strike = true;
+        else if (m.type === 'superscript') r.superScript = true;
+        else if (m.type === 'subscript') r.subScript = true;
         else if (m.type === 'fontStyle') { if (m.attrs?.family) r.font = m.attrs.family; if (m.attrs?.pt) r.size = Number(m.attrs.pt) * 2; }
         else if (m.type === 'textColor' && hex(m.attrs?.color)) r.color = hex(m.attrs?.color).slice(1);
         else if (m.type === 'highlight') r.shading = { type: 'clear', color: 'auto', fill: highlightBg(m.attrs?.color).slice(1) };
@@ -300,16 +317,18 @@ function runsOf(nodes: JSONContent[] | undefined, o: ExportOpts, out: Run[] = []
     else if (n.type === 'dateChip') out.push({ text: chipDate(String(n.attrs?.date ?? '')) });
     else if (n.type === 'personChip') out.push({ text: '@' + String(n.attrs?.name ?? ''), bold: true });
     else if (n.type === 'bookmark') { /* not printed */ }
+    else if (n.type === 'footnote') { if (footnoteNumber(n)) out.push({ text: '', footnote: footnoteNumber(n) }); }
     else runsOf(n.content, o, out);
   }
   return out;
 }
 
-// The brand at the top of every page: the organisation's logo, or ELT Suite's. See lib/brand.ts.
+// The organisation's logo at the top of every page, only when the document asks for it.
+// Downloads from Collab carry no ELT Suite branding or credit line. See lib/brand.ts.
 export type BrandMark = { png: Uint8Array; w: number; h: number; name: string };
 export async function downloadDocx(json: JSONContent, title: string, o: ExportOpts = EXPORT_DEFAULT) {
-  const { brandMark } = await import('../lib/brand');
-  const blob = await docxBlob(json, title, o, await brandMark().catch(() => null));
+  const { orgMark } = await import('../lib/brand');
+  const blob = await docxBlob(json, title, o, o.layout?.runLogo ? await orgMark().catch(() => null) : null);
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = `${(title || 'Document').replace(/[^\w\- ]+/g, '').trim() || 'Document'}.docx`;
@@ -325,7 +344,7 @@ export async function docxBlob(json: JSONContent, title: string, o: ExportOpts =
   const sz = o.size * 2;
   const line = Math.round(o.spacing * 240);
   const al = (n: JSONContent) => ({ center: AlignmentType.CENTER, right: AlignmentType.RIGHT, justify: AlignmentType.JUSTIFIED }[n.attrs?.textAlign as string] ?? undefined);
-  const run = (r: Run, extra: Record<string, unknown> = {}) => (r.text === '\t' ? new TextRun({ children: [new D.Tab()], font: r.font ?? o.font, size: r.size ?? sz } as never) : new TextRun({ ...r, font: r.font ?? o.font, size: r.size ?? sz, ...extra } as never));
+  const run = (r: Run, extra: Record<string, unknown> = {}) => (r.footnote ? new D.FootnoteReferenceRun(r.footnote) : r.text === '\t' ? new TextRun({ children: [new D.Tab()], font: r.font ?? o.font, size: r.size ?? sz } as never) : new TextRun({ ...r, font: r.font ?? o.font, size: r.size ?? sz, ...extra } as never));
   // The tab stops set on the ruler, in twentieths of a point.
   const tabStops = (o.layout?.tabs ?? []).map((t) => ({ type: D.TabStopType.LEFT, position: Math.round(t * 15) }));
   const para = (runs: Run[], opts: Record<string, unknown> = {}) => new Paragraph({ spacing: { after: 160, line }, ...(tabStops.length ? { tabStops } : {}), ...opts, children: runs.map((r) => run(r)) });
@@ -390,6 +409,10 @@ export async function docxBlob(json: JSONContent, title: string, o: ExportOpts =
         orient = null;
         columns = o.layout?.columns ?? 1;
         newPage = false;
+        return;
+      case 'toc':
+        out.push(new Paragraph({ spacing: { after: 120 }, children: [new TextRun({ text: 'Contents', bold: true, font: o.font, size: sz + 2 })] }));
+        for (const h of tocEntries(json)) out.push(new Paragraph({ spacing: { after: 60 }, indent: { left: (h.level - 1) * 360 }, children: [new TextRun({ text: h.text, font: o.font, size: sz })] }));
         return;
       case 'heading': {
         const l = Number(n.attrs?.level ?? 2);
@@ -457,8 +480,7 @@ export async function docxBlob(json: JSONContent, title: string, o: ExportOpts =
     return new Footer({ children: [
       ...(text && fAlign !== 'center' ? [new Paragraph({ alignment: alignOf(fAlign), children: [...runText(text), ...(num && align === fAlign ? [mark('  ·  '), ...pageNo()] : [])] })] : []),
       ...(num && align !== 'center' && align !== (text ? fAlign : '') ? [new Paragraph({ alignment: alignOf(align), children: pageNo() })] : []),
-      new Paragraph({ alignment: AlignmentType.CENTER, children: [...(text && fAlign === 'center' ? [...runText(text), mark('   ')] : []), ...(num && align === 'center' ? [...pageNo(), mark('   ·   ')] : []), mark(credit().by)] }),
-      new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: credit().note, font: o.font, size: sz - 6, color: '8A847D', italics: true })] }),
+      ...((text && fAlign === 'center') || (num && align === 'center') ? [new Paragraph({ alignment: AlignmentType.CENTER, children: [...(text && fAlign === 'center' ? runText(text) : []), ...(text && fAlign === 'center' && num && align === 'center' ? [mark('   ·   ')] : []), ...(num && align === 'center' ? pageNo() : [])] })] : []),
     ] });
   };
   const firstDiff = !!o.layout?.firstDifferent;
@@ -467,7 +489,9 @@ export async function docxBlob(json: JSONContent, title: string, o: ExportOpts =
   const headerFor = (text: string) => new Header({ children: [...(brand ? [new Paragraph({ alignment: o.layout?.headerAlign === 'right' ? AlignmentType.LEFT : AlignmentType.RIGHT, children: [new ImageRun({ data: brand.png, transformation: { width: Math.round((brand.w / brand.h) * 28), height: 28 }, type: 'png' } as never)] })] : []), ...(text ? [new Paragraph({ alignment: alignOf(o.layout?.headerAlign), children: runText(text) })] : [])] });
   const headers = brand || o.layout?.header || (firstDiff && o.layout?.headerFirst) ? { default: headerFor(o.layout?.header ?? ''), ...(firstDiff ? { first: headerFor(o.layout?.headerFirst ?? '') } : {}) } : undefined;
   const metrics = o.layout ? pageMetrics(o.layout) : null;
+  const notes = numberFootnotes(json);
   const doc = new Document({
+    ...(notes.length ? { footnotes: Object.fromEntries(notes.map((f) => [f.n, { children: [new Paragraph({ children: [new TextRun({ text: f.text, font: o.font, size: sz - 4 })] })] }])) } : {}),
     styles: { default: { document: { run: { font: o.font, size: sz } } } },
     sections: (sectionParts.length ? sectionParts : [{ children: [], columns: 1, newPage: true }]).map((part, i) => ({ properties: { type: part.newPage ? D.SectionType.NEXT_PAGE : D.SectionType.CONTINUOUS, column: { count: part.columns, space: 360 }, page: { ...(metrics ? { size: { width: Math.round(Math.min(metrics.w, metrics.h) * 15), height: Math.round(Math.max(metrics.w, metrics.h) * 15), orientation: (part.orient ?? o.layout!.orientation) === 'landscape' ? D.PageOrientation.LANDSCAPE : D.PageOrientation.PORTRAIT } } : {}), margin: { top: metrics ? Math.round(metrics.m.top * 15) : 1440, bottom: metrics ? Math.round(metrics.m.bottom * 15) : 1440, left: metrics ? Math.round(metrics.m.left * 15) : 1440, right: metrics ? Math.round(metrics.m.right * 15) : 1440 }, ...(i === 0 && o.layout?.pageNumbers ? { pageNumbers: { start: o.layout.pageNumberStart } } : {}) }, ...(i === 0 && firstDiff ? { titlePage: true } : {}) }, headers, footers, children: part.children })),
   });
@@ -482,5 +506,5 @@ export const docBodyHtml = (json: JSONContent, title: string, o: ExportOpts = EX
   o = layoutOptions(o);
   numberAll(json, o.style);
   const style = `font-family:${cssString(o.font)};font-size:${o.size}pt;line-height:${o.spacing};column-count:${o.layout?.columns ?? 1};column-gap:18pt`;
-  return `<style>${stylesCss(o.layout?.styles, '.doc-export', (c) => textColor(c) ?? c)}.doc-worksheet .blank{display:inline-block;border-bottom:1px solid #333;min-width:3em;height:1em}.doc-worksheet .qn{margin-right:.5em}.doc-worksheet .stack{display:flex;gap:1em;flex-wrap:wrap}.doc-worksheet .line{display:block;height:1.5em;border-bottom:1px solid #777}.doc-page-break{height:0!important;min-height:0}.doc-page-break span{display:none}</style><div class="doc-export" style="${style.replace(/"/g, '&quot;')}">${o.title ? `<h1>${esc(title || 'Document')}</h1>` : ''}${blockHtml(json, o, json)}${keyHtml(json, o)}</div>`;
+  return `<style>${stylesCss(o.layout?.styles, '.doc-export', (c) => textColor(c) ?? c)}.doc-worksheet .blank{display:inline-block;border-bottom:1px solid #333;min-width:3em;height:1em}.doc-worksheet .qn{margin-right:.5em}.doc-worksheet .stack{display:flex;gap:1em;flex-wrap:wrap}.doc-worksheet .line{display:block;height:1.5em;border-bottom:1px solid #777}.doc-page-break{height:0!important;min-height:0}.doc-page-break span{display:none}</style><div class="doc-export" style="${style.replace(/"/g, '&quot;')}">${o.title ? `<h1>${esc(title || 'Document')}</h1>` : ''}${blockHtml(json, o, json)}${keyHtml(json, o)}${notesHtml(json)}</div>`;
 };

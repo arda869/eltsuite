@@ -47,6 +47,44 @@ const P: Record<string, string> = {
   contributions: 'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3.5 19.5a5.5 5.5 0 0 1 11 0M16.5 11a2.5 2.5 0 1 0 0-5M17 14.2a4.6 4.6 0 0 1 3.5 5.3',
   comments: 'M5 5h14a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 19 17h-8l-4.5 3.5V17H5a1.5 1.5 0 0 1-1.5-1.5v-9A1.5 1.5 0 0 1 5 5z',
   search: 'M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.3 15.3 20 20',
+  strike: 'M5 12h14M16.5 7.5C16 5.6 14.3 4.5 12 4.5c-2.8 0-4.5 1.4-4.5 3.4 0 1.5.9 2.5 2.7 3.1M8 16.5c.5 1.9 2.3 3 4.6 3 2.8 0 4.4-1.4 4.4-3.4 0-.6-.1-1.1-.4-1.6',
+  superscript: 'M4 8l8 10M12 8l-8 10M16 9.5c0-1 .8-1.8 1.9-1.8 1 0 1.8.7 1.8 1.6 0 1.6-3.7 2.1-3.7 3.7h3.9',
+  subscript: 'M4 6l8 10M12 6l-8 10M16 15.5c0-1 .8-1.8 1.9-1.8 1 0 1.8.7 1.8 1.6 0 1.6-3.7 2.1-3.7 3.7h3.9',
+  changeCase: 'M3.5 18 7.5 6l4 12M5 14h5M14.5 12.5a2.7 2.7 0 1 1 0 5.4 2.7 2.7 0 0 1 0-5.4zM17.2 11v7',
+  text: 'M5 6V4.5h14V6M12 4.5v15M9 19.5h6',
+  heading: 'M5 5v14M14 5v14M5 12h9M17.5 10.5 19.5 9v10',
+  styles: 'M4 5h10M4 9.5h7M4 14h10M4 18.5h7M17.5 4.5v15M15.5 6.5h4M15.5 17.5h4',
+  bulletList: 'M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01',
+  numberedList: 'M10 6h10M10 12h10M10 18h10M4 5.5h1.5V9M4 9h3M4 14.5a1.5 1.5 0 0 1 3 0c0 1.5-3 2-3 3.5h3',
+  lineSpacing: 'M11 6h9M11 12h9M11 18h9M6 4v16M3.5 6.5 6 4l2.5 2.5M3.5 17.5 6 20l2.5-2.5',
+  columns: 'M4 5h7v14H4zM13 5h7v14h-7z',
+  portrait: 'M7.5 3.5h9A1.5 1.5 0 0 1 18 5v14a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 19V5a1.5 1.5 0 0 1 1.5-1.5z',
+  align: 'M4 6h16M7 10h10M4 14h16M7 18h10',
+  footnote: 'M4 6h11M4 10h11M4 14h7M4 19h9M17.5 4.5 19.5 3v6',
+  toc: 'M4 5.5h.01M8 5.5h12M4 10h.01M10.5 10h9.5M4 14.5h.01M10.5 14.5h9.5M4 19h.01M8 19h12',
+  watermark: 'M6.5 3.5h11A1.5 1.5 0 0 1 19 5v14a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 19V5a1.5 1.5 0 0 1 1.5-1.5zM8.5 15.5l7-7',
+  comment: 'M5 5h14a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 19 17h-8l-4.5 3.5V17H5a1.5 1.5 0 0 1-1.5-1.5v-9A1.5 1.5 0 0 1 5 5zM12 8.5v5M9.5 11h5',
+  readAloud: 'M4 9.5h3l4-3.5v12l-4-3.5H4zM15 9a4 4 0 0 1 0 6M17.5 6.5a7.5 7.5 0 0 1 0 11',
+  fullscreen: 'M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9M15 4h3.5A1.5 1.5 0 0 1 20 5.5V9M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15M9 20H5.5A1.5 1.5 0 0 1 4 18.5V15',
+  ruler: 'M3.5 9h17v6h-17zM7 9v3M10.5 9v2M14 9v3M17.5 9v2',
+  outline: 'M4.5 4.5h15v15h-15zM9.5 4.5v15M12 8.5h5M12 12h5M12 15.5h3',
+  marks: 'M10 20V4h7M14 4v16M10 4a4 4 0 0 0 0 8',
+  pages: 'M7.5 3.5h7l4 4V19a1.5 1.5 0 0 1-1.5 1.5H7.5A1.5 1.5 0 0 1 6 19V5a1.5 1.5 0 0 1 1.5-1.5zM14 3.5v4h4.5',
+  pageColour: 'M12 4.5c3 3.6 5 6.3 5 8.9a5 5 0 0 1-10 0c0-2.6 2-5.3 5-8.9z',
+  code: 'M8.5 7.5 4 12l4.5 4.5M15.5 7.5 20 12l-4.5 4.5M13.5 5l-3 14',
+  review: 'M4 12.5l4 4 8.5-9M14.5 15.5l5 5M19.5 15.5l-5 5',
+  accept: 'M5 12.5l4.5 4.5L19 7.5',
+  reject: 'M6.5 6.5l11 11M17.5 6.5l-11 11',
+  breaks: 'M6 3.5v5h12v-5M6 20.5v-5h12v5M3.5 12h17',
+  insert: 'M12 5v14M5 12h14',
+  symbol: 'M6 19h4v-2.5a6 6 0 1 1 4 0V19h4',
+  download2: 'M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14',
+  building: 'M4 4h16v6H4zM4 13h7v7H4zM14 13h6v7h-6z',
+  zoom: 'M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.3 15.3 20 20M8 10.5h5M10.5 8v5',
+  info: 'M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17zM12 11v5.5M12 7.5h.01',
+  pdf: 'M7.5 3.5h7l4 4V19a1.5 1.5 0 0 1-1.5 1.5H7.5A1.5 1.5 0 0 1 6 19V5a1.5 1.5 0 0 1 1.5-1.5zM9 13h1.5a1.25 1.25 0 0 0 0-2.5H9v5M14 10.5v5',
+  word: 'M7.5 3.5h7l4 4V19a1.5 1.5 0 0 1-1.5 1.5H7.5A1.5 1.5 0 0 1 6 19V5a1.5 1.5 0 0 1 1.5-1.5zM8.5 11l1.3 5 1.7-4 1.7 4 1.3-5',
+  plainText: 'M7.5 3.5h7l4 4V19a1.5 1.5 0 0 1-1.5 1.5H7.5A1.5 1.5 0 0 1 6 19V5a1.5 1.5 0 0 1 1.5-1.5zM9 11h6M9 14h6M9 17h4',
   keyboard: 'M3.5 7A1.5 1.5 0 0 1 5 5.5h14A1.5 1.5 0 0 1 20.5 7v10a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 17zM7 9.5h.01M10.5 9.5h.01M14 9.5h.01M17 9.5h.01M7 13h.01M17 13h.01M9.5 15.5h5',
 };
 // Commands by their label (without “…” and anything in brackets).
@@ -62,10 +100,11 @@ const BY_LABEL: Record<string, keyof typeof P> = {
 };
 export const commandKey = (label: string) => label.replace(/…/g, '').replace(/\s*\(.*\)\s*$/, '').trim();
 
-export function CommandIcon({ label, checked }: { label: string; checked?: boolean }) {
+export const hasCommandIcon = (icon: string) => Object.hasOwn(P, icon);
+export function CommandIcon({ label, checked, icon }: { label: string; checked?: boolean; icon?: string }) {
   // A setting: a tick when it's on, nothing when it's off (the label says what it is).
   if (checked !== undefined) return checked ? <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5 10 17.5 19 7" /></svg> : null;
-  const k = BY_LABEL[commandKey(label)];
+  const k = icon && Object.hasOwn(P, icon) ? icon : BY_LABEL[commandKey(label)];
   if (!k) return null;
   return <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={P[k]} /></svg>;
 }

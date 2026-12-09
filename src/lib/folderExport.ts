@@ -35,6 +35,40 @@ async function yDoc(key: string) {
 }
 
 // A collab document's text, as the editor keeps it.
+type LayerWord = { t: string; x: number; y: number; w: number; h: number };
+// Every word on the page and where it sits, in CSS pixels from the top left of the host.
+export function textLayerWords(host: HTMLElement): LayerWord[] {
+  const box = host.getBoundingClientRect(), out: LayerWord[] = [];
+  const walker = document.createTreeWalker(host, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (n.parentElement?.closest('style,script') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT) });
+  const range = document.createRange();
+  for (let node = walker.nextNode() as Text | null; node; node = walker.nextNode() as Text | null) {
+    const text = node.data;
+    for (const m of text.matchAll(/\S+/g)) {
+      range.setStart(node, m.index!); range.setEnd(node, m.index! + m[0].length);
+      // A word hyphenated across two lines is placed at its first part.
+      const r = [...range.getClientRects()].find((rect) => rect.width > 0 && rect.height > 0);
+      if (r) out.push({ t: m[0], x: r.left - box.left, y: r.top - box.top, w: r.width, h: r.height });
+    }
+  }
+  range.detach?.();
+  return out;
+}
+
+// The standard PDF font covers Latin-1; other characters are left out of the hidden text.
+const latin = (t: string) => t.normalize('NFC').replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[–—]/g, '-').replace(/…/g, '...').replace(/[^\x20-\x7e\xa0-\xff]/g, '');
+export function drawTextLayer(pdf: import('jspdf').jsPDF, words: LayerWord[], at: { ml: number; mt: number; k: number; from: number }) {
+  pdf.setFont('helvetica', 'normal');
+  for (const w of words) {
+    const t = latin(w.t);
+    if (!t) continue;
+    const size = Math.max(2, w.h * at.k * 0.78);
+    pdf.setFontSize(size);
+    const natural = pdf.getTextWidth(t) || 1, wide = w.w * at.k;
+    const x = at.ml + w.x * at.k, y = at.mt + (w.y - at.from + w.h * 0.8) * at.k;
+    try { pdf.text(t + ' ', x, y, { renderingMode: 'invisible', horizontalScale: Math.min(4, Math.max(0.25, wide / natural)) } as never); } catch { /* a character the font can't take */ }
+  }
+}
+
 // A PDF of a document: its text laid out on A4 pages, with the brand at the top.
 export async function htmlToPdf(bodyHtml: string, brand: Brand | null, layout?: Layout, title = ''): Promise<Uint8Array> {
   const [{ jsPDF }, h2c] = await Promise.all([import('jspdf'), import('html2canvas')]);
@@ -74,6 +108,7 @@ export async function htmlToPdf(bodyHtml: string, brand: Brand | null, layout?: 
     cuts.push(total);
     const pdf = new jsPDF({ unit: 'pt', format: metrics ? [pageW, pageH] : 'a4', orientation: layout?.orientation === 'landscape' ? 'landscape' : 'portrait' });
     const pageTotal = cuts.length - 1;
+    const words = textLayerWords(host);
     for (let i = 0; i < cuts.length - 1; i++) {
       const h = cuts[i + 1] - cuts[i];
       if (h < 2) continue;
@@ -90,6 +125,9 @@ export async function htmlToPdf(bodyHtml: string, brand: Brand | null, layout?: 
       if (i) pdf.addPage();
       if (pageColour) { pdf.setFillColor(pageColour); pdf.rect(0, 0, pageW, pageH, 'F'); }
       pdf.addImage(part.toDataURL('image/jpeg', 0.92), 'JPEG', ml, mt, pageW - ml - mr, h * k);
+      // The page is a picture, so its words go over it as invisible text in their places:
+      // the PDF can be searched, and its words selected and copied, in any PDF reader.
+      drawTextLayer(pdf, words.filter((w) => w.y >= cuts[i] && w.y < cuts[i + 1]), { ml, mt, k, from: cuts[i] });
       if (layout) {
         pdf.setFontSize(9); pdf.setTextColor(80);
         pdf.setFont('helvetica', layout.runBold && layout.runItalic ? 'bolditalic' : layout.runBold ? 'bold' : layout.runItalic ? 'italic' : 'normal');

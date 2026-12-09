@@ -1,8 +1,8 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import type { DocumentMenuItem } from './DocumentMenuBar';
+import { flatCommands, type DocumentMenuItem, type DocumentMenuCommand } from './DocumentMenuBar';
 
 type Menu = { label: string; items: DocumentMenuItem[] };
-type Hit = { path: string; item: Exclude<DocumentMenuItem, 'sep'> };
+type Hit = { path: string; item: DocumentMenuCommand };
 
 // Every command in the menus, by name: type a few letters, then Enter. Opened from Help or Alt+/.
 export function MenuSearch({ menus, onClose }: { menus: Menu[]; onClose: () => void }) {
@@ -10,7 +10,7 @@ export function MenuSearch({ menus, onClose }: { menus: Menu[]; onClose: () => v
   const [at, setAt] = useState(0);
   const ref = useRef<HTMLDialogElement>(null);
   const listId = useId();
-  const all = useMemo<Hit[]>(() => menus.flatMap((m) => m.items.filter((i): i is Exclude<DocumentMenuItem, 'sep'> => i !== 'sep').map((item) => ({ path: m.label, item }))), [menus]);
+  const all = useMemo<Hit[]>(() => flatCommands(menus), [menus]);
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
   const hits = words.length ? all.filter(({ path, item }) => words.every((w) => `${item.label} ${path}`.toLowerCase().includes(w))).sort((a, b) => Number(!!a.item.disabled) - Number(!!b.item.disabled)).slice(0, 12) : [];
   useEffect(() => { ref.current?.showModal?.(); }, []);
@@ -61,7 +61,7 @@ export function MenuSearch({ menus, onClose }: { menus: Menu[]; onClose: () => v
 export function ShortcutList({ menus, onClose }: { menus: Menu[]; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => { ref.current?.showModal?.(); }, []);
-  const groups = menus.map((m) => ({ label: m.label, items: m.items.filter((i): i is Exclude<DocumentMenuItem, 'sep'> => i !== 'sep' && !!i.hint) })).filter((g) => g.items.length);
+  const groups = menus.map((m) => ({ label: m.label, items: flatCommands([m]).map((c) => c.item).filter((i) => !!i.hint) })).filter((g) => g.items.length);
   return (
     <dialog ref={ref} className="ms-dialog ms-keys" aria-labelledby="ms-keys-h" onCancel={(e) => (e.preventDefault(), onClose())} onClick={(e) => e.target === ref.current && onClose()}>
       <div className="ms-keys-head"><h2 id="ms-keys-h">Keyboard shortcuts</h2><button type="button" className="btn small-btn" onClick={onClose}>Close</button></div>
