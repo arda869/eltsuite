@@ -54,7 +54,6 @@ const LearningPage=lazy(()=>import('./public/DesignPage').then(m=>({default:m.De
 const SchoolsPage=lazy(()=>import('./public/DesignPage').then(m=>({default:m.DesignSchools})));
 const HelpPage=lazy(()=>import('./public/DesignPage').then(m=>({default:m.DesignHelp})));
 const AiPublicPage=lazy(()=>import('./public/DesignPage').then(m=>({default:m.DesignAi})));
-const AccessibilityPage=lazy(()=>import('./public/DesignPage').then(m=>({default:m.DesignAccessibility})));
 
 // Pages load when they are first opened, so the first screen comes up quickly.
 const QuizPlayPage = lazy(() => import('./quiz/PlayPage').then((m) => ({ default: m.QuizPlayPage })));
@@ -81,7 +80,8 @@ const SoundStudio = lazy(() => import('./pages/Studio').then((m) => ({ default: 
 const SoundUploadStudio = lazy(() => import('./pages/Studio').then((m) => ({ default: m.SoundUploadStudio })));
 const TaskStudio = lazy(() => import('./pages/Studio').then((m) => ({ default: m.TaskStudio })));
 const StudioSession = lazy(() => import('./pages/StudioSession').then((m) => ({ default: m.StudioSession })));
-const Legal = lazy(() => import('./pages/Legal').then((m) => ({ default: m.Legal })));
+const TrustPage = lazy(() => import('./public/Trust').then((m) => ({ default: m.TrustPage })));
+const TrustHub = lazy(() => import('./public/Trust').then((m) => ({ default: m.TrustHub })));
 const EmailLinkFinish = lazy(() => import('./pages/EmailLinkFinish').then((m) => ({ default: m.EmailLinkFinish })));
 const HomePage = lazy(() => import('./pages/HomePage').then((m) => ({ default: m.HomePage })));
 const TeacherHome = lazy(() => import('./pages/TeacherHome').then((m) => ({ default: m.TeacherHome })));
@@ -276,7 +276,6 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/about" element={<AboutPage />} />
           <Route path="/help" element={<HelpPage />} />
           <Route path="/ai-and-your-teaching" element={<AiPublicPage />} />
-          <Route path="/accessibility" element={<AccessibilityPage />} />
           <Route path="/signin" element={<PublicSignIn />} />
           <Route path="/contact" element={<ContactPage />} />
           <Route path="/welcome" element={<Navigate to="/" replace />} />
@@ -335,9 +334,8 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/messages" element={<SignedIn><MessagesPage /></SignedIn>} />
           <Route path="/colleagues" element={<TeacherOnly><ColleaguesPage /></TeacherOnly>} />
           <Route path="/colleague/:token" element={<ColleagueJoin />} />
-          <Route path="/privacy" element={<Legal kind="privacy" />} />
-          <Route path="/terms" element={<Legal kind="terms" />} />
-          <Route path="/cookies" element={<Legal kind="cookies" />} />
+          <Route path="/trust" element={<TrustHub />} />
+          {['/privacy', '/privacy/learners', '/terms', '/acceptable-use', '/cookies', '/accessibility', '/security', '/services-we-use', '/data-processing'].map((path) => <Route key={path} path={path} element={<TrustPage path={path} />} />)}
           <Route path="*" element={<PublicError />} />
         </Routes>
         </Suspense>

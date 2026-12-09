@@ -6,12 +6,12 @@ import './public-v2.css';
 
 export const publicLaunch = { mode: 'invitation-only', registration: false, checkout: false } as const;
 
-const TITLES: Record<string, string> = { '/': 'Everything you need to teach', '/explore': 'Explore ELT Suite', '/professional-learning': 'Professional learning', '/schools': 'For schools and teaching teams', '/pricing': 'Pricing', '/about': 'About', '/signin': 'Teacher sign in', '/contact': 'Contact', '/help': 'Help', '/ai-and-your-teaching': 'AI and your teaching', '/accessibility': 'Accessibility', '/cookies': 'Cookies and storage', '/privacy': 'Privacy', '/terms': 'Terms' };
+const TITLES: Record<string, string> = { '/': 'Everything you need to teach', '/explore': 'Explore ELT Suite', '/professional-learning': 'Professional learning', '/schools': 'For schools and teaching teams', '/pricing': 'Pricing', '/about': 'About', '/signin': 'Teacher sign in', '/contact': 'Contact', '/help': 'Help', '/ai-and-your-teaching': 'AI and your teaching', '/accessibility': 'Accessibility statement', '/cookies': 'Cookies and storage', '/privacy': 'Privacy notice', '/privacy/learners': 'Privacy for learners', '/terms': 'Terms of use', '/acceptable-use': 'Acceptable use', '/security': 'Security', '/services-we-use': 'Services we use', '/data-processing': 'For schools: how we handle data', '/trust': 'Trust and privacy' };
 const DESCRIPTION = 'ELT Suite is a teaching space for ELT professionals. Plan lessons, teach them live, see every learner’s answer and grow as a teacher. Open by invitation.';
 const FOOTER: { heading: string; links: [string, string][] }[] = [
   { heading: 'Explore', links: [['/explore', 'The platform'], ['/professional-learning', 'Professional learning'], ['/schools', 'For schools and teaching teams']] },
   { heading: 'ELT Suite', links: [['/pricing', 'Pricing'], ['/about', 'About'], ['/help', 'Help'], ['/contact', 'Contact']] },
-  { heading: 'Trust', links: [['/ai-and-your-teaching', 'AI and your teaching'], ['/privacy', 'Privacy'], ['/terms', 'Terms'], ['/cookies', 'Cookies and storage'], ['/accessibility', 'Accessibility']] },
+  { heading: 'Trust', links: [['/trust', 'Trust and privacy'], ['/privacy', 'Privacy'], ['/terms', 'Terms'], ['/cookies', 'Cookies and storage'], ['/accessibility', 'Accessibility'], ['/security', 'Security'], ['/ai-and-your-teaching', 'AI and your teaching']] },
 ];
 
 export function PublicLayout({ children }: { children: ReactNode }) {
@@ -146,7 +146,7 @@ export function ContactPage() {
 export type PublicErrorKind = 'notFound' | 'restricted' | 'loadFailed' | 'auth' | 'unavailable';
 const ERRORS: Record<PublicErrorKind, { kicker: string; title: string; body: string; action: [string, string] }> = {
   notFound: { kicker: 'PAGE NOT FOUND', title: 'We couldn’t find that page.', body: 'The page may have moved, or the link may no longer be available.', action: ['/', 'Go to the homepage'] },
-  restricted: { kicker: 'SIGN IN FIRST', title: 'This area is for ELT Suite members.', body: 'Sign in with an account that has access to see it.', action: ['/signin', 'Sign in'] },
+  restricted: { kicker: 'SIGN IN FIRST', title: 'You need to sign in to see this.', body: 'Sign in with an account that has access to it.', action: ['/signin', 'Sign in'] },
   loadFailed: { kicker: 'SOMETHING WENT WRONG', title: 'This page couldn’t be loaded.', body: 'Check your connection and try again.', action: ['', 'Try again'] },
   auth: { kicker: 'SIGNING IN', title: 'We couldn’t sign you in just now.', body: 'Your link may have expired, or something went wrong on our side. Try signing in again.', action: ['/signin', 'Sign in'] },
   unavailable: { kicker: 'BACK SOON', title: 'ELT Suite is temporarily unavailable.', body: 'We’re having trouble loading the service. Try again in a few minutes.', action: ['', 'Try again'] },

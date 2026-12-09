@@ -225,3 +225,11 @@ everyone watch the tracks grow. Everyone can open all the tracks afterwards. A r
 in total, by day and by organisation; `recordResourceHubSearch` keeps search words (no names) and
 searches with no results. The super admin dashboard (`ResourceActivityMetrics.tsx`) downloads the
 full report, the figures by day and the searches as CSV.
+
+## Trust and privacy pages
+
+`src/public/Trust.tsx` holds the public trust pages (`/trust`, privacy, learners’ privacy, terms,
+acceptable use, cookies and storage, accessibility, security, services we use, and for schools). Each
+starts with “The short version”. Keep them true to the code: when you add an outside service, a kind
+of browser storage, a retention period or an AI provider, update the matching page and `TRUST_UPDATED`.
+Pages marked `review` are still being checked with legal advice; never invent company details.

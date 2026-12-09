@@ -1987,10 +1987,16 @@ const J = {
       ['/help','A little help to get you started'],
       ['/contact','We would like to hear from you'],
       ['/ai-and-your-teaching','Useful support. Your judgement.'],
-      ['/accessibility','Help us make ELT Suite easier to use'],
-      ['/privacy','Privacy policy'],
+      ['/trust','Your work, your learners, your choices'],
+      ['/privacy','How we look after your information'],
+      ['/privacy/learners','Your work and your privacy'],
       ['/terms','Terms of use'],
-      ['/cookies','Cookies and storage'],
+      ['/acceptable-use','Keeping ELT Suite a good place to teach'],
+      ['/cookies','What your browser remembers'],
+      ['/accessibility','Accessibility statement'],
+      ['/security','How we keep ELT Suite secure'],
+      ['/services-we-use','The services that help run ELT Suite'],
+      ['/data-processing','How we handle your school’s data'],
     ];
     for(const [path,heading] of pages){
       const response=await p.goto(BASE+path);
@@ -3426,7 +3432,7 @@ const J = {
     await s.p.evaluate(()=>localStorage.removeItem('mockDeleteError'));
     await action.click();
     await s.p.waitForFunction(()=>JSON.parse(localStorage.getItem('mockDeleteRequest')||'{}').uid==='teacher1');
-    await s.p.getByRole('heading',{name:'This area is for ELT Suite members.',exact:true}).waitFor();
+    await s.p.getByRole('heading',{name:'You need to sign in to see this.',exact:true}).waitFor();
     return s;
   },
   'Admin account deletion confirmation': async (b) => {

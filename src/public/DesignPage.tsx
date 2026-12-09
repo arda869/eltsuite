@@ -19,14 +19,11 @@ import contact from './design-pages/contact.html?raw';
 import contactCss from './design-pages/contact.css?raw';
 import ai from './design-pages/ai.html?raw';
 import aiCss from './design-pages/ai.css?raw';
-import accessibility from './design-pages/accessibility.html?raw';
-import accessibilityCss from './design-pages/accessibility.css?raw';
 
 const PAGES = {
   home: [home, homeCss], explore: [explore, exploreCss], learning: [learning, learningCss],
   schools: [schools, schoolsCss], pricing: [pricing, pricingCss], about: [about, aboutCss],
   help: [help, helpCss], contact: [contact, contactCss], ai: [ai, aiCss],
-  accessibility: [accessibility, accessibilityCss],
 } as const;
 
 export type DesignPageName = keyof typeof PAGES;
@@ -80,4 +77,3 @@ export const DesignAbout = () => <DesignPage page="about" />;
 export const DesignHelp = () => <DesignPage page="help" />;
 export const DesignContact = () => <DesignPage page="contact" />;
 export const DesignAi = () => <DesignPage page="ai" />;
-export const DesignAccessibility = () => <DesignPage page="accessibility" />;
