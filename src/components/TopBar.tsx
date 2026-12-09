@@ -2,7 +2,9 @@ import { HelpMenu } from '../help/HelpMenu';
 import { SearchLauncher } from '../search/SearchLauncher';
 import { isLearnerEmail } from '../lib/learners';
 import { OrgLogo } from './OrgLook';
-import { AppGrid, AppLogo, appAt, setAppFavicon } from './AppGrid';
+import { AppGrid, AppLogo, SUITE_APPS, appAt, setAppFavicon } from './AppGrid';
+
+const TILE_ICON: Record<string, string> = { settings: 'settings', notebook: 'notebook' };
 import { pathApp } from './routeApp';
 export { pathApp };
 import { ThemeChoice } from '../lib/theme';
@@ -154,13 +156,16 @@ function AppMark() {
     const a = appAt(pathname);
     setAppFavicon(a ? { color: a.color, glyph: a.glyph } : null);
   }, [pathname]);
+  const { profile } = useAuth();
   const app = pathApp(pathname);
-  const own2 = app.k && app.k !== 'files' ? app : null;
+  // One rule for the icon: teachers see the icon of the app they are in; learners, who have no apps,
+  // see ELT Suite's own mark. Settings and the notebook are not in the app list, so they get a tile
+  // in the same style.
+  const learner = profile?.role === 'learner';
+  const listed = !!app.k && SUITE_APPS.some((a) => a.k === app.k);
   return (
     <Link to={app.to} className="suite-mark" style={{ ['--app' as string]: app.color }} aria-label={app.to === '/' ? 'ELT Suite Home' : `ELT Suite ${app.name}: go to the start of ${app.name}`} data-tip={app.to === '/' ? 'Home' : app.name}>
-      {own2 || app.k === 'files'
-        ? <AppLogo k={own2?.k ?? 'files'} size={28} />
-        : <Mark size={28} />}
+      {learner || !app.k ? <Mark size={28} /> : listed ? <AppLogo k={app.k} size={28} /> : <span className="app-logo" style={{ width: 28, height: 28 }} aria-hidden="true"><UiIcon name={TILE_ICON[app.k] ?? 'suite'} size={16} /></span>}
       <span>
         <span className="suite-k">ELT Suite</span>
         <b>{app.name}</b>

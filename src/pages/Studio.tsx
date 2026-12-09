@@ -7,7 +7,8 @@ import { doc, onSnapshot } from 'firebase/firestore';
 import type { JSONContent } from '@tiptap/react';
 import { db } from '../lib/firebase';
 import { useAuth } from '../lib/auth';
-import { Wordmark } from '../components/Wordmark';
+import { SuiteMark } from '../components/Wordmark';
+import { SUITE_APPS } from '../components/AppGrid';
 import { Loader } from '../components/Loader';
 import { TaskEditor } from '../editor/TaskEditor';
 import { InstrEditor } from '../editor/InstrEditor';
@@ -18,6 +19,8 @@ import { SoundEditor, type SavedSound, type SoundSource } from '../media/SoundEd
 import { openProject, parseProject } from '../media/trackStore';
 import { ChainIcon } from './LibraryParts';
 import { setFileFavicon } from '../components/FileIcon';
+
+const RECORDINGS_COLOR = SUITE_APPS.find((a) => a.k === 'recordings')?.color ?? '#a8473a';
 
 const VideoEditor = lazy(() => import('../video/VideoEditor').then(module => ({ default: module.VideoEditor })));
 
@@ -33,10 +36,9 @@ function StudioBar({ app, where, status, children }: { app: string; where: React
   }, [app]);
   return (
     <header className="studio-bar">
-      <Link to="/my-files" className="studio-brand" aria-label="ELT Suite">
-        <Wordmark />
+      <Link to="/recordings" className="studio-brand" aria-label={`ELT Suite ${app}: go to the start of Recordings`}>
+        <SuiteMark app={app} color={RECORDINGS_COLOR} iconKey="recordings" />
       </Link>
-      <span className="studio-app">{app}</span>
       <span className="studio-where">{where}</span>
       <span style={{ flex: 1 }} />
       {status}

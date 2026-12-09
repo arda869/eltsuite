@@ -10,19 +10,19 @@ export function pathApp(pathname: string): { k?: string; name: string; color: st
   // Any other app in the app list (Games, say) shows its own name and logo rather than "Classes".
   const listed = appAt(pathname);
   if (listed && !['classes', 'home'].includes(listed.k) && !pathname.startsWith('/class')) return { k: listed.k, name: listed.name, color: listed.color, to: listed.to ?? '/' };
-  const at = (name: string, color: string, to: string) => ({ name, color, to });
-  if (pathname.startsWith('/my-files') || pathname.startsWith('/archive') || pathname.startsWith('/doc') || pathname.startsWith('/library')) return { k: 'files', ...at('My Files', '#3667a6', '/my-files') };
-  if (pathname.startsWith('/messages')) return at('Messages', '#7a4fa3', '/messages');
-  if (pathname.startsWith('/colleague')) return at('Colleagues', '#4f6b7a', '/colleagues');
-  if (pathname.startsWith('/admin')) return at('Super Admin', '#2f2e2d', '/admin');
-  if (pathname.startsWith('/org-admin')) return at('Organisation admin', '#5d6f80', '/org-admin');
-  if (pathname.startsWith('/timetable')) return at('Timetable', '#8a6a4a', '/timetable');
-  if (pathname.startsWith('/guide')) return at('Guide', '#4a7a4f', '/guide');
-  if (pathname.startsWith('/rooms')) return at('Rooms', '#3b7f7a', '/rooms');
-  if (pathname.startsWith('/settings')) return at('Settings', '#6b6560', '/settings');
-  if (pathname.startsWith('/notebook')) return at('Notebook', '#a8701f', '/notebook');
-  if (pathname === '/') return at('Home', HOME_COLOR, '/');
-  return at('Classes', '#c8764a', '/classes');
+  const at = (name: string, color: string, to: string, k?: string) => ({ name, color, to, k });
+  if (pathname.startsWith('/my-files') || pathname.startsWith('/archive') || pathname.startsWith('/doc') || pathname.startsWith('/library')) return at('My Files', '#3667a6', '/my-files', 'files');
+  if (pathname.startsWith('/messages')) return at('Messages', '#7a4fa3', '/messages', 'messages');
+  if (pathname.startsWith('/colleague')) return at('Colleagues', '#4f6b7a', '/colleagues', 'colleagues');
+  if (pathname.startsWith('/admin')) return at('Super Admin', '#2f2e2d', '/admin', 'superadmin');
+  if (pathname.startsWith('/org-admin')) return at('Organisation admin', '#5d6f80', '/org-admin', 'orgadmin');
+  if (pathname.startsWith('/timetable')) return at('Timetable', '#8a6a4a', '/timetable', 'timetable');
+  if (pathname.startsWith('/guide')) return at('Guide', '#4a7a4f', '/guide', 'guide');
+  if (pathname.startsWith('/rooms')) return at('Rooms', '#3b7f7a', '/rooms', 'rooms');
+  if (pathname.startsWith('/settings')) return at('Settings', '#6b6560', '/settings', 'settings');
+  if (pathname.startsWith('/notebook')) return at('Notebook', '#a8701f', '/notebook', 'notebook');
+  if (pathname === '/') return at('Home', HOME_COLOR, '/', 'home');
+  return at('Classes', '#c8764a', '/classes', 'classes');
 }
 
 // Each new page starts with its app's name and icon on the tab. A page with a more specific title (a

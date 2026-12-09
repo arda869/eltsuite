@@ -127,6 +127,8 @@ export function DocPage() {
   const canRename = !lesson && role === 'edit' && (teacher || !!d?.folder);
   const others = d ? Object.keys(d.members ?? {}).length : 0;
   const inDesigner = kind === 'design' || !!(d && isImageFile(d));
+  // The top-left is the app this file belongs to, as on every screen.
+  const home = inDesigner ? { k: 'design', to: '/design', name: 'Designer' } : kind === 'doc' ? { k: 'collab', to: '/collab', name: 'Collab' } : kind === 'pdf' ? { k: 'pdf', to: '/pdf', name: 'PDF' } : { k: 'files', to: '/my-files?s=docs', name: 'My Files' };
   const props = { docKey, title, modes, teacher, me: { uid, name }, classId, mediaSpace: lesson ? classId : 'doc:' + d!.id, display: 'inline' as const, canDownload: true };
   // The page title, large at the top of the canvas, as in Loop.
   const heading = canRename ? (
@@ -139,8 +141,6 @@ export function DocPage() {
       {kind === 'lesson' ? (
         <TopBar>
           <nav aria-label="Breadcrumb" className="crumbs lf-crumbs">
-            <Link to="/my-files?s=docs">My Files</Link>
-            <span aria-hidden="true">/</span>
             {canRename ? (
               <input className="lf-crumb-title" value={title} onChange={(e) => setTitle(e.target.value)} onBlur={() => title.trim() !== d!.title && void renameDoc(d!.id, title)} onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} aria-label="Title" />
             ) : (
@@ -158,8 +158,8 @@ export function DocPage() {
       ) : (
       <header className="dp-bar">
 {/* The top-left logo is the app this file belongs to, and goes to that app's start, as in every top bar. */}
-<Link to={profile?.role === 'learner' ? '/' : inDesigner ? '/design' : '/my-files?s=docs'} className="dp-home" aria-label={profile?.role === 'learner' ? 'Back to ELT Suite Home' : inDesigner ? 'Back to Designer' : 'Back to My Files'} data-tip={profile?.role === 'learner' ? 'Home' : inDesigner ? 'Designer' : 'My Files'}>
-          {profile?.role === 'learner' ? <Mark size={30} /> : <AppLogo k={inDesigner ? 'design' : 'files'} size={30} />}
+<Link to={profile?.role === 'learner' ? '/' : home.to} className="dp-home" aria-label={profile?.role === 'learner' ? 'Back to ELT Suite Home' : `Back to ${home.name}`} data-tip={profile?.role === 'learner' ? 'Home' : home.name}>
+          {profile?.role === 'learner' ? <Mark size={28} /> : <AppLogo k={home.k} size={28} />}
         </Link>
         <OrgLogo />
         <span className="dp-kind" aria-hidden="true"><DocIcon kind={kind} /></span>

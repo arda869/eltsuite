@@ -49,7 +49,11 @@ Every new or changed screen follows these. Change them only when the owner asks.
   the action.
 - **Empty states say how to fill them**, and offer the same ways to start wherever the thing is the
   same (a blank lesson in Classes, standalone lessons and the Resource Hub editor).
-- **The logo goes to the app’s start.** Breadcrumbs name real places.
+- **The logo goes to the app’s start.** Breadcrumbs name real places, after the app’s name, never
+  repeating it.
+- **The top left is built one way** (`src/identity.css`): for teachers, the icon of the app they are in
+  (28 px, 12 px from the edge), then “ELT Suite” small above the app’s name. A file shows its app’s icon,
+  then its kind and title. Learners, the public site and sign-in show the ELT Suite mark.
 - **Same height in a row:** 36 px in bars and panels, 30 px when small. Icons are centred in their tiles.
   Spacing comes from 4, 8, 12, 16, 24, 32, 48 and 64 px.
 - **Paper settings live with the task.** The instruction pair, gaps and writing space are set in the

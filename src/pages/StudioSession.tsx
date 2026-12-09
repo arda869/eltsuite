@@ -6,7 +6,7 @@ import { db } from '../lib/firebase';
 import { useAuth } from '../lib/auth';
 import { Loader } from '../components/Loader';
 import { UiIcon } from '../components/UiIcon';
-import { Wordmark } from '../components/Wordmark';
+import { SuiteMark } from '../components/Wordmark';
 import { AppLogo } from '../components/AppGrid';
 import { connectAudio, DEFAULT_STUDIO_MINUTES, endSession, joinSession, LIVE_RATE, loadTake, saveLive, sessionLink, setSession, uploadTake, watchLive, watchPeers, watchSession, watchStudioLimit, watchTakes, type Live, type Peer, type Session, type Take } from '../lib/studio';
 import { decodeSound } from '../lib/sound';
@@ -263,8 +263,7 @@ export function StudioSession() {
     return (
       <div className="studio">
         <header className="studio-bar">
-          <Wordmark />
-          <span className="studio-app">Recording studio</span>
+          <SuiteMark app="Recording studio" color="#a8473a" iconKey="recordings" />
         </header>
         <p className="hint studio-missing">This recording session has ended, or you’re not invited to it.</p>
       </div>

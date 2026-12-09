@@ -39,6 +39,7 @@ import './ui-polish.css';
 import './controls.css';
 import './windows.css';
 import './frame.css';
+import './identity.css';
 import { AiActivityDock } from './components/AiActivity';
 import { RouteTitle } from './components/routeApp';
 

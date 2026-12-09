@@ -4,7 +4,7 @@ import { useAuth } from '../lib/auth';
 import { openCall, readCallLink, takeHandoff, useOpenCall, type CallLink, type OpenCall } from '../lib/calls';
 import { callMe, setCallMe } from '../lib/callEngine';
 import { CallScreen } from '../components/CallScreen';
-import { Mark } from '../components/Wordmark';
+import { Mark, SuiteMark } from '../components/Wordmark';
 
 // A call on a page of its own: eltsuite.com/call/<code> for anyone with the link (people without
 // an account give their name first), and /call/here for a call moved over from another tab.
@@ -36,10 +36,16 @@ export function CallPage() {
   const shell = (body: React.ReactNode) => (
     <div className="kp">
       <header className="kp-top">
-        <Link to="/" className="kp-brand" aria-label="ELT Suite">
-          <Mark size={28} />
-          <span>ELT Suite</span>
-        </Link>
+        {profile?.role === 'teacher' ? (
+          <Link to="/rooms" className="kp-brand" aria-label="ELT Suite Rooms: go to the start of Rooms">
+            <SuiteMark app="Rooms" color="#3b7f7a" iconKey="rooms" />
+          </Link>
+        ) : (
+          <Link to="/" className="kp-brand" aria-label="ELT Suite">
+            <Mark size={28} />
+            <span>ELT Suite</span>
+          </Link>
+        )}
       </header>
       <main className="kp-main">{body}</main>
     </div>

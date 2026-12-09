@@ -1128,8 +1128,6 @@ export function LessonEditor() {
     <div className="shell wide classes-shell" data-lesson-style={lessonStyleOf(c)} data-coach-task-id={task?.id ?? ''} data-spelling={JSON.stringify([c?.spelling])} style={{ ['--accent' as string]: th.accent, ['--accent-text' as string]: th.text }}>
       <TopBar>
         <nav aria-label="Breadcrumb" className="crumbs">
-          <Link to="/classes">Classes</Link>
-          <span aria-hidden="true">/</span>
           <Link to={`/class/${classId}`}>{c?.name ?? 'Class'}</Link>
           <span aria-hidden="true">/</span>
           <span className="here">{item?.title ?? '…'}</span>
