@@ -3165,7 +3165,10 @@ const J = {
     await axe(f, 'Study', A11Y_FOUND);
     // Flashcards: sort every card into know and still learning.
     await f.locator('.st-mode:has(strong:text-is("Flashcards"))').click();
-    for (let n = 0; n < 4; n++) await f.getByRole('button', { name: n % 2 ? /I know it/ : /Still learning/ }).click();
+    for (let n = 0; n < 4; n++) {
+      await f.getByRole('button', { name: n % 2 ? /I know it/ : /Still learning/ }).click();
+      await f.waitForTimeout(350); // the card leaves before the next one comes up
+    }
     await see(f, 'text=You went through every card', 'the end of the flashcards');
     await f.getByRole('button', { name: /Keep going with 2 still learning/ }).waitFor();
     await f.getByRole('button', { name: 'All ways to study' }).click();

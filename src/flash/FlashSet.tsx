@@ -11,6 +11,8 @@ import { doc, updateDoc } from 'firebase/firestore';
 import { auth, db } from '../lib/firebase';
 import { StudyHub } from './Modes';
 import { ImportCards, printCards } from './ImportPrint';
+import { SetHero } from './Hero';
+import type { Mode } from './Modes';
 import { UiIcon } from '../components/UiIcon';
 import { sizeOfCards, addCard, addRows, configOf, FIELD_TYPES, imageToData, plainOf, removeCard, reorder, saveConfig, setCell, STYLES, tagsOf, useCards, type Card, type CardValue, type Field, type FieldType, type FlashConfig, type FlashLook } from '../lib/flash';
 import { newId } from '../lib/tasks';
@@ -507,6 +509,9 @@ export function FlashSet({ d, canEdit }: { d: SharedDoc & { flash?: Partial<Flas
   const [local, setLocal] = useState<FlashConfig | null>(null);
   const [importing, setImporting] = useState(false);
   const [printMenu, setPrintMenu] = useState(false);
+  const [start, setStart] = useState<{ mode: Mode | null; n: number }>({ mode: null, n: 0 });
+  const study = (mode: Mode) => (setStart((x) => ({ mode, n: x.n + 1 })), setView('study'), setDesign(false));
+  const add = async () => { const id = await addCard(d.id, cards?.length ?? 0); if (view === 'cards') setOpen(id); };
   const cur = local ?? cfg;
   const saveT = useRef(0);
   const change = (c: FlashConfig) => {
@@ -527,6 +532,7 @@ export function FlashSet({ d, canEdit }: { d: SharedDoc & { flash?: Partial<Flas
   if (!cards) return <div className="dp-msg">Opening the cards…</div>;
   return (
     <div className={'fs v-' + view + (view === 'cards' && design ? ' with-panel' : '')}>
+      {view === 'cards' && !design && <SetHero set={d.id} title={d.title} cfg={cur} cards={cards} onStudy={study} />}
       <div className="fs-bar">
         <span className="seg" role="tablist" aria-label="View">
           {([
@@ -564,7 +570,7 @@ export function FlashSet({ d, canEdit }: { d: SharedDoc & { flash?: Partial<Flas
           </button>
         )}
         {canEdit && view !== 'study' && (
-          <button type="button" className="btn primary" onClick={async () => { const id = await addCard(d.id, cards.length); if (view === 'cards') setOpen(id); }}>
+          <button type="button" className="btn primary" onClick={() => void add()}>
             + Add a card
           </button>
         )}
@@ -573,7 +579,7 @@ export function FlashSet({ d, canEdit }: { d: SharedDoc & { flash?: Partial<Flas
         <div className="fs-main">
           {view === 'cards' &&
             (shown.length ? (
-              <Board set={d.id} cfg={cur} cards={shown} all={cards} canEdit={canEdit} flipped={flipped} onFlip={(id) => setFlipped((f) => ({ ...f, [id]: !f[id] }))} open={open} setOpen={(id) => (setOpen(id), id && setDesign(false))} />
+              <Board set={d.id} cfg={cur} cards={shown} all={cards} canEdit={canEdit} onAdd={!q.trim() ? () => void add() : undefined} flipped={flipped} onFlip={(id) => setFlipped((f) => ({ ...f, [id]: !f[id] }))} open={open} setOpen={(id) => (setOpen(id), id && setDesign(false))} />
             ) : (
               <div className="ma-empty">
                 <strong>{cards.length ? 'Nothing matches' : 'No cards yet'}</strong>
@@ -582,7 +588,7 @@ export function FlashSet({ d, canEdit }: { d: SharedDoc & { flash?: Partial<Flas
               </div>
             ))}
           {view === 'table' && <Table set={d.id} cfg={cur} cards={shown} canEdit={canEdit} onChange={change} />}
-          {view === 'study' && <StudyHub set={d.id} cfg={cur} cards={cards} owner={d.owner === auth.currentUser?.uid} />}
+          {view === 'study' && <StudyHub key={start.n} start={start.mode} set={d.id} cfg={cur} cards={cards} owner={d.owner === auth.currentUser?.uid} />}
         </div>
         {view === 'cards' && design && <Design cfg={cur} onChange={change} sample={cards[0]} />}
       </div>
@@ -593,7 +599,7 @@ export function FlashSet({ d, canEdit }: { d: SharedDoc & { flash?: Partial<Flas
 
 // The cards, as a board: grouped by a tag column if you like, and dragged into the order you want.
 // Dropping a card into another group gives it that group's tag.
-function Board({ set, cfg, cards, all, canEdit, flipped, onFlip, open, setOpen }: { set: string; cfg: FlashConfig; cards: Card[]; all: Card[]; canEdit: boolean; flipped: Record<string, boolean>; onFlip: (id: string) => void; open: string | null; setOpen: (id: string | null) => void }) {
+function Board({ set, cfg, cards, all, canEdit, onAdd, flipped, onFlip, open, setOpen }: { set: string; cfg: FlashConfig; cards: Card[]; all: Card[]; canEdit: boolean; onAdd?: () => void; flipped: Record<string, boolean>; onFlip: (id: string) => void; open: string | null; setOpen: (id: string | null) => void }) {
   const tagFields = cfg.fields.filter((f) => f.type === 'tag');
   const [by, setBy] = useState<string>(() => {
     try {
@@ -668,6 +674,7 @@ function Board({ set, cfg, cards, all, canEdit, flipped, onFlip, open, setOpen }
         onDrop={(e) => (e.preventDefault(), e.stopPropagation(), drop(c.id, group ? tag : null))}
       >
         <FlashCard cfg={cfg} card={c} flipped={!!flipped[c.id]} onFlip={() => onFlip(c.id)} />
+        <span className="fs-num" aria-hidden="true">{n}</span>
         {canEdit && (
           <button type="button" className="fs-edit" onClick={() => setOpen(c.id)}>
             Edit
@@ -703,7 +710,10 @@ function Board({ set, cfg, cards, all, canEdit, flipped, onFlip, open, setOpen }
               <span className="hint">{list.length}</span>
             </span>
           )}
-          <div className="fs-grid">{list.map((c) => cell(c, tag))}</div>
+          <div className="fs-grid">
+            {list.map((c) => cell(c, tag))}
+            {canEdit && onAdd && !group && <button type="button" className="fs-add-tile" onClick={onAdd}><span aria-hidden="true">+</span>Add a card</button>}
+          </div>
         </section>
       ))}
     </div>

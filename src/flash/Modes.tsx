@@ -9,6 +9,7 @@ import {
   canSpeak, check, choices, due, known, learning, makeTest, normalise, play, promptOf, shuffle, sidesOf,
   useProgress, type Accent, type Ask, type CardProgress, type Progress, type Question, type Sides, type Verdict,
 } from './study';
+import { Ring } from './Hero';
 import './modes.css';
 
 // Studying a set: flashcards with know / still learning, Learn (rounds that move from choosing to
@@ -31,9 +32,9 @@ const readOpts = (): Opts => { try { return { ask: 'back', starred: false, accen
 const Speaker = ({ size = 16 }: { size?: number }) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" /><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" /></svg>;
 const Chev = () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>;
 
-export function StudyHub({ set, cfg, cards, owner }: { set: string; cfg: FlashConfig; cards: Card[]; owner: boolean }) {
+export function StudyHub({ set, cfg, cards, owner, start = null }: { set: string; cfg: FlashConfig; cards: Card[]; owner: boolean; start?: Mode | null }) {
   const study = useProgress(set);
-  const [mode, setMode] = useState<Mode | null>(null);
+  const [mode, setMode] = useState<Mode | null>(start);
   const [opts, setOptsState] = useState<Opts>(readOpts);
   const setOpts = (o: Partial<Opts>) => setOptsState((cur) => { const n = { ...cur, ...o }; try { localStorage.setItem(OPTS_KEY, JSON.stringify(n)); } catch { /* fine */ } return n; });
   const [optsOpen, setOptsOpen] = useState(false);
@@ -67,6 +68,9 @@ export function StudyHub({ set, cfg, cards, owner }: { set: string; cfg: FlashCo
   return (
     <div className="st st-hub">
       <section className="st-progress" aria-label="Your progress">
+        <Ring known={counts.known} learning={counts.learning} total={cards.length} size={72} />
+        <div className="st-progress-b">
+        <h3>{counts.known === cards.length ? 'You know every card' : counts.known + counts.learning ? 'Your progress' : 'Ready when you are'}</h3>
         <div className="st-bar" aria-hidden="true"><i className="k" style={{ width: pct(counts.known) }} /><i className="l" style={{ width: pct(counts.learning) }} /></div>
         <ul className="st-legend">
           <li><i className="k" />{counts.known} known</li>
@@ -74,11 +78,12 @@ export function StudyHub({ set, cfg, cards, owner }: { set: string; cfg: FlashCo
           <li><i className="n" />{counts.fresh} not started</li>
           {counts.starred > 0 && <li><UiIcon name="star" size={12} />{counts.starred} starred</li>}
         </ul>
-        {counts.due > 0 && <button type="button" className="btn primary small-btn" onClick={() => setMode('review')}>Review {counts.due} due {counts.due === 1 ? 'card' : 'cards'}</button>}
+        </div>
+        {counts.due > 0 && <button type="button" className="btn primary" onClick={() => setMode('review')}>Review {counts.due} due {counts.due === 1 ? 'card' : 'cards'}</button>}
       </section>
       <div className="st-modes">
         {MODES.map((m) => (
-          <button key={m.k} type="button" className="st-mode" onClick={() => setMode(m.k)} disabled={m.k === 'spell' && !canSpeak() && !cfg.fields.some((f) => f.type === 'audio')}>
+          <button key={m.k} type="button" className={'st-mode m-' + m.k} onClick={() => setMode(m.k)} disabled={m.k === 'spell' && !canSpeak() && !cfg.fields.some((f) => f.type === 'audio')}>
             <span className="st-mode-ic"><UiIcon name={m.icon} size={18} /></span>
             <strong>{m.label}</strong>
             <span>{m.k === 'review' ? `${counts.due ? `${counts.due} due today.` : 'Nothing due today.'} Cards come back just before you’d forget them.` : m.about}</span>
@@ -128,8 +133,8 @@ function Prompt({ s, accent, label }: { s: Sides; accent: Accent; label?: string
     </div>
   );
 }
-function Done({ title, children, actions }: { title: string; children?: ReactNode; actions: ReactNode }) {
-  return <div className="st-done" role="status"><span className="st-done-ic"><UiIcon name="check" size={22} /></span><h3>{title}</h3>{children}<div className="st-done-a">{actions}</div></div>;
+function Done({ title, children, actions, art }: { title: string; children?: ReactNode; actions: ReactNode; art?: ReactNode }) {
+  return <div className="st-done" role="status">{art ?? <span className="st-done-ic"><UiIcon name="check" size={22} /></span>}<h3>{title}</h3>{children}<div className="st-done-a">{actions}</div></div>;
 }
 
 // ------------------------------------------------------------------ flashcards
@@ -141,16 +146,20 @@ function Flashcards({ cfg, cards, study, opts }: ModeProps) {
   const [track, setTrack] = useState(true);
   const [auto, setAuto] = useState(false);
   const [round, setRound] = useState<{ know: string[]; learn: string[] }>({ know: [], learn: [] });
+  const [fly, setFly] = useState<'l' | 'r' | null>(null);
   const list = order.map((id) => cards.find((c) => c.id === id)).filter(Boolean) as Card[];
   const c = list[i];
   const shown = opts.ask === 'front' ? { ...cfg, front: cfg.back, back: cfg.front } : cfg;
   const s = c ? promptOf(sidesOf(cfg, c), opts.ask) : null;
   const next = (d = 1) => { setFlip(false); setI((x) => Math.max(0, Math.min(list.length, x + d))); };
   const sort = (know: boolean) => {
-    if (!c) return;
+    if (!c || fly) return;
     study.mark(c.id, know, { strong: know });
     setRound((r) => ({ know: [...r.know.filter((x) => x !== c.id), ...(know ? [c.id] : [])], learn: [...r.learn.filter((x) => x !== c.id), ...(know ? [] : [c.id])] }));
-    next();
+    // The card leaves to its side, then the next one comes up from the pile.
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return next();
+    setFly(know ? 'r' : 'l');
+    window.setTimeout(() => (setFly(null), next()), 260);
   };
   // Reading aloud: the front as it appears, and the back when it is turned over.
   useEffect(() => { if (opts.audio && s) play({ text: flip ? s.back : s.front, audio: flip ? s.backAudio : s.frontAudio }, opts.accent); }, [i, flip]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -176,7 +185,7 @@ function Flashcards({ cfg, cards, study, opts }: ModeProps) {
   if (!c) {
     const learnIds = round.learn;
     return (
-      <Done title={track ? 'You went through every card' : 'That’s the end of the set'} actions={<>
+      <Done art={track ? <Ring known={round.know.length} learning={round.learn.length} total={Math.max(1, round.know.length + round.learn.length)} size={96} /> : undefined} title={track ? (round.learn.length ? 'You went through every card' : 'You know every card in this round') : 'That’s the end of the set'} actions={<>
         {track && learnIds.length > 0 && <button type="button" className="btn primary" onClick={() => (setOrder(learnIds), setI(0), setRound({ know: [], learn: [] }))}>Keep going with {learnIds.length} still learning</button>}
         <button type="button" className="btn" onClick={() => (setOrder(cards.map((x) => x.id)), setI(0), setRound({ know: [], learn: [] }))}>Start again</button>
       </>}>
@@ -188,7 +197,7 @@ function Flashcards({ cfg, cards, study, opts }: ModeProps) {
   return (
     <div className="st-fc">
       <div className="st-meter" aria-hidden="true"><i style={{ width: `${(i / list.length) * 100}%` }} /></div>
-      <div className="st-fc-card">
+      <div className={'st-fc-card' + (list.length - i > 2 ? ' more2' : list.length - i > 1 ? ' more1' : '') + (fly ? ' fly-' + fly : '')} key={c.id}>
         <FlashCard cfg={shown} card={c} flipped={flip} onFlip={() => setFlip((f) => !f)} big />
         <span className="st-fc-tools"><StarButton on={!!p?.star} onClick={() => study.star(c.id)} />{s && <SayButton s={s} side={flip ? 'back' : 'front'} accent={opts.accent} />}</span>
       </div>
