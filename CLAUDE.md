@@ -150,6 +150,17 @@ never wrong where the first was right, and faster. A new model needs its prices 
 `functions/costs/pricing.js` first. Pictures, speech, transcription and songs use their own models
 (`functions/ai/illustration.js`, `functions/speech/`, `functions/songs/`).
 
+Super Admin → AI routing can save a model for each job, but the jobs that make, check, correct and key
+tasks (`GATED_ACTIONS` in `models.js`) run on their default until another model's pass is recorded in
+`PROVEN_MODELS`, with its date and result. Until then a saved route for them is set aside, with its
+thinking level.
+
+Task design principles (`functions/ai/creation-guidance.js`) go to the jobs that make a task. They are
+our own words and stand alone: never put a title, author, publisher, link, file ID or reference code
+for anything they were drawn from in that file, any prompt or any server code. What the model is never
+told, it can't repeat to a teacher. `test/ai/task-quality.test.mjs` checks this. Keep the principles
+short: a long checklist made tasks longer and worse.
+
 ## Importing a task
 
 Import (`src/materials/MaterialImport.tsx`, `functions/ai/materials.js`) only ever makes tasks. Every

@@ -150,13 +150,44 @@ const actions = [
 ];
 const imageActions = new Set(['rebuild', 'importRepair', 'importSenseCheck', 'importKinds', 'importPictureCheck', 'image_review']);
 const reviewActions = new Set(['review', 'editorial_repair', 'lesson_revision', 'research_review', 'importSenseCheck', 'importPictureCheck']);
+// Jobs whose output a teacher hands to learners: making, checking and correcting
+// tasks and lessons. Another model runs one of these only once it has passed the
+// side-by-side test for that job (scripts/ai-compare.mjs: no worse in at least 90%
+// of blind pairs, never wrong where the default was right, and faster). Record
+// each pass here with its date and result; until then the job stays on its
+// default model, whatever route was saved.
+export const GATED_ACTIONS = new Set(['activities', 'review', 'editorial_repair', 'task_edit', 'task_keys']);
+export const PROVEN_MODELS = {
+  // activities: [{ model: 'example-model', tested: 'YYYY-MM-DD', result: '93% no worse, 0 regressions, faster' }],
+};
 export const TEXT_ACTIONS = actions.map(([id, label, detail, group]) => ({
   id, label, detail, group, modality: 'text', defaultModel: JOB_MODEL[id],
   defaultReasoningEffort: reviewActions.has(id) ? 'medium' : 'low',
+  ...(GATED_ACTIONS.has(id) ? { gated: true } : {}),
   // DeepSeek image token accounting has not been verified for this integration.
   // Keep visual jobs on adapters with a preflight token budget for pictures.
-  models: Object.keys(TEXT_MODELS).filter(model => !imageActions.has(id) || (TEXT_MODELS[model].supportsImages && TEXT_MODELS[model].family !== 'DeepSeek')),
+  // Read when asked, so a recorded pass takes effect without other changes.
+  get models() {
+    const compatible = Object.keys(TEXT_MODELS).filter(model => !imageActions.has(id) || (TEXT_MODELS[model].supportsImages && TEXT_MODELS[model].family !== 'DeepSeek'));
+    if (!GATED_ACTIONS.has(id)) return compatible;
+    const proven = new Set([JOB_MODEL[id] ?? DEFAULT_TEXT_MODEL, ...(PROVEN_MODELS[id] ?? []).map(entry => entry.model)]);
+    return compatible.filter(model => proven.has(model));
+  },
 }));
+
+// A route saved before a job was gated (or for a model that has not passed its
+// test) is set aside, with its thinking level, so the job runs on its default.
+// The stored settings are not changed.
+export function provenRouting(settings = {}) {
+  const routes = { ...(settings?.routes ?? {}) }, thinking = { ...(settings?.thinking ?? {}) };
+  for (const action of TEXT_ACTIONS) {
+    if (action.gated && Object.hasOwn(routes, action.id) && !action.models.includes(routes[action.id])) {
+      delete routes[action.id];
+      delete thinking[action.id];
+    }
+  }
+  return { routes, thinking };
+}
 const imageModels = Object.keys(MEDIA_MODELS).filter(id => MEDIA_MODELS[id].modality === 'image');
 export const MEDIA_ACTIONS = [
   ...[

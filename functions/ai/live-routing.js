@@ -1,5 +1,5 @@
 import { getFirestore } from 'firebase-admin/firestore';
-import { modelFor, reasoningFor, mediaModelFor, TEXT_ACTIONS } from './models.js';
+import { modelFor, reasoningFor, mediaModelFor, provenRouting, TEXT_ACTIONS } from './models.js';
 import { GenerationError } from './errors.js';
 
 export const LIVE_ROUTING_DOCUMENT = 'aiRouting/settings';
@@ -13,9 +13,10 @@ export async function liveModelFor(name, requested, { db } = {}) {
 // Model and reasoning come from the same snapshot, so an admin save cannot mix
 // a new model with the previous model's thinking level in a running request.
 export async function liveRoutingFor(name, requested, { db } = {}) {
-  const resolve = settings => {
-    const model = modelFor(name, requested, settings?.routes);
-    return { model, effort: reasoningFor(name, model, settings?.thinking) };
+  const resolve = saved => {
+    const settings = provenRouting(saved);
+    const model = modelFor(name, requested, settings.routes);
+    return { model, effort: reasoningFor(name, model, settings.thinking) };
   };
   if (!TEXT_ACTIONS.some(action => action.id === name) || (!db && !process.env.K_SERVICE && !process.env.FIRESTORE_EMULATOR_HOST)) return resolve({});
   try {

@@ -2,7 +2,7 @@ import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { getFirestore } from 'firebase-admin/firestore';
 import { isGenerationAdmin } from './allowance.js';
 import { randomUUID } from 'node:crypto';
-import { AI_ACTIONS, AI_ACTION_GROUPS, TEXT_MODELS, ALL_MODELS, JOB_MODEL, reasoningFor, mediaModelFor } from './models.js';
+import { AI_ACTIONS, AI_ACTION_GROUPS, TEXT_MODELS, ALL_MODELS, JOB_MODEL, reasoningFor, mediaModelFor, provenRouting } from './models.js';
 import { LIVE_ROUTING_DOCUMENT } from './live-routing.js';
 import { checkGoogleModel } from './google-provider.js';
 import { withCosts } from '../costs/callable.js';
@@ -283,9 +283,10 @@ export async function routingLab(db, auth, data = {}, deps = {}) {
       db.doc('aiRoutingLab/control').get(),
       db.doc(LIVE_ROUTING_DOCUMENT).get(), modelAvailability(db),
     ]);
-    const saved = liveSnap.get('routes') || {};
-    const routes = effectiveRoutes(saved);
-    return { groups: AI_ACTION_GROUPS, actions: AI_ACTIONS, ...availability, routes, thinking: effectiveThinking(routes, liveSnap.get('thinking') || {}),
+    // Show what really runs: a gated job's unproven saved route is set aside.
+    const saved = provenRouting({ routes: liveSnap.get('routes') || {}, thinking: liveSnap.get('thinking') || {} });
+    const routes = effectiveRoutes(saved.routes);
+    return { groups: AI_ACTION_GROUPS, actions: AI_ACTIONS, ...availability, routes, thinking: effectiveThinking(routes, saved.thinking),
       version: liveSnap.get('version') || 0, updatedAt: liveSnap.get('updatedAt') || null,
       nonRoutable: NON_ROUTABLE,
       // Keep the original private trial API available without confusing it with production routing.
@@ -320,10 +321,11 @@ export async function routingLab(db, auth, data = {}, deps = {}) {
         ? { lesson_speech: mediaModelFor('lesson_speech', undefined, previousRoutes) } : {};
       const routes = { ...previousRoutes, ...preservedRoutes, ...routePatch }, thinking = { ...(snap.get('thinking') || {}) };
       for (const [id, effort] of Object.entries(thinkingPatch)) { if (effort === null) delete thinking[id]; else thinking[id] = effort; }
-      const effective = effectiveRoutes(routes), changed = [...new Set([...Object.keys(routePatch), ...Object.keys(thinkingPatch)])];
+      const proven = provenRouting({ routes, thinking });
+      const effective = effectiveRoutes(proven.routes), changed = [...new Set([...Object.keys(routePatch), ...Object.keys(thinkingPatch)])];
       for (const id of changed) {
         if (inventory.get(id).modality === 'text') {
-          try { reasoningFor(id, effective[id], thinking); }
+          try { reasoningFor(id, effective[id], proven.thinking); }
           catch { throw new HttpsError('invalid-argument', 'Choose a thinking level supported by the selected model.', { action: id }); }
         }
       }
@@ -340,7 +342,7 @@ export async function routingLab(db, auth, data = {}, deps = {}) {
       const next = { routes, thinking, version: version + 1, updatedAt, updatedBy: auth.uid };
       transaction.set(ref, next);
       transaction.set(db.doc('aiRoutingLabAudit/' + randomUUID()), { action: 'saveRoutes', routes: routePatch, ...(Object.keys(preservedRoutes).length ? { preservedRoutes } : {}), thinking: thinkingPatch, version: next.version, at: updatedAt, by: auth.uid });
-      return { routes: effective, thinking: effectiveThinking(effective, thinking), version: next.version, updatedAt };
+      return { routes: effective, thinking: effectiveThinking(effective, proven.thinking), version: next.version, updatedAt };
     });
   }
   if (action === 'checkGoogleCloud' || action === 'checkModel') {

@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fileTaskDraftResult, fileTaskFailure, generateFileTaskWithinDeadline, fileTaskRequestFingerprint, existingFileTaskReply, checkFileTaskStructure, fileTaskHasExpired, fileTaskFailureSettlement } from '../../functions/ai/file-task-tools.js';
+import { asProven } from './proven-fixture.mjs';
+const asProvenAll = work => asProven({ activities: 'deepseek-v4-pro', review: 'deepseek-v4-pro', editorial_repair: 'deepseek-v4-pro' }, () => asProven({ activities: 'deepseek-flash', review: 'deepseek-flash', editorial_repair: 'deepseek-flash' }, work));
 
 const { GenerationError } = await import('../../functions/ai/errors.js');
 
@@ -146,7 +148,7 @@ test('unknown and forged failure reasons never disclose arbitrary exception text
   }
 });
 
-test('a full standalone request reaches direct DeepSeek within its unchanged allowance', async () => {
+test('a full standalone request reaches direct DeepSeek within its unchanged allowance', async () => asProvenAll(async () => {
   const { fileTaskCreationContract } = await import('../../functions/ai/file-task-tools.js');
   const { generate } = await import('../../functions/ai/provider.js');
   const { modelInputLimit } = await import('../../functions/ai/budget.js');
@@ -168,9 +170,9 @@ test('a full standalone request reaches direct DeepSeek within its unchanged all
   assert.equal(calls, 1);
   await assert.rejects(generate({ ...request, input: { ...request.input, sourceTasks: [{ input: 'x'.repeat(250000) }] } }), error => error.reason === 'input_limit');
   assert.equal(calls, 1, 'oversized input must still fail before a provider call');
-});
+}));
 
-test('existing lesson context and a complete candidate survive structural and editorial repairs within the direct reservation', async t => {
+test('existing lesson context and a complete candidate survive structural and editorial repairs within the direct reservation', async t => asProvenAll(async () => {
   const { fileTaskCreationContract } = await import('../../functions/ai/file-task-tools.js');
   const { generate } = await import('../../functions/ai/provider.js');
   const { modelInputLimit, usageCost, RESERVATION_PER_CALL } = await import('../../functions/ai/budget.js');
@@ -222,7 +224,7 @@ test('existing lesson context and a complete candidate survive structural and ed
     assert.ok(usages.reduce((sum, usage) => sum + usageCost(usage), 0) <= (reserves + 1) * RESERVATION_PER_CALL);
     t.diagnostic(`${model}: initial ${calls[0].bytes} bytes; structural repair ${calls[1].bytes}; editorial repair ${calls[3].bytes}`);
   }
-});
+}));
 
 
 test('standalone calls respect remaining time and retain usage from replies too late to accept', async () => {
@@ -363,7 +365,7 @@ test('generic errors and invalid usage cannot inject budget charges or private d
   }
 });
 
-test('one structural repair fixes all required open-question answers and explanations using the actual schema bounds', async () => {
+test('one structural repair fixes all required open-question answers and explanations using the actual schema bounds', async () => asProvenAll(async () => {
   const { fileTaskCreationContract } = await import('../../functions/ai/file-task-tools.js');
   const { generate } = await import('../../functions/ai/provider.js');
   const { outputValidationDiagnostic } = await import('../../functions/ai/errors.js');
@@ -415,7 +417,7 @@ test('one structural repair fixes all required open-question answers and explana
       assert.doesNotMatch(JSON.stringify(diagnostics), /habitat|prioritise/);
     }
   }
-});
+}));
 
 
 test('a full structural repair can exceed ninety seconds and still leave its final two-minute review window', async t => {
