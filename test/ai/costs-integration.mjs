@@ -32,7 +32,7 @@ await withCosts({db,uid:'cost-teacher',feature:'song',operationId:'cost-test-ded
 await assert.rejects(withCosts({db,uid:'cost-teacher',feature:'song',operationId:'cost-test-failed'},async()=>{
  await trackedFetch('https://generativelanguage.googleapis.com/v1beta/interactions',{method:'POST',body:JSON.stringify({model:'lyria-3.5'})},async()=>new Response(JSON.stringify({error:{message:'DO NOT STORE THIS SECRET PROMPT'}}),{status:503}));throw Error('Generation failed');
 }));
-let report=await costAdmin(db,owner,{action:'report'});assert.equal(report.features.length,21);assert.equal(report.invoiceConfirmedMicroUsd,null);
+let report=await costAdmin(db,owner,{action:'report'});assert.equal(report.features.length,22);assert.ok(report.features.some(f=>f.id==='aiRoutingCheck'),'model connection checks are costed too');assert.equal(report.invoiceConfirmedMicroUsd,null);
 const recorded=report.records.find(r=>r.actorUid==='cost-learner');assert.equal(recorded.teacherUid,'cost-teacher');assert.equal(recorded.costMicroUsd,2860);
 assert.ok(!JSON.stringify(report).includes('DO NOT STORE'));
 const song=report.features.find(f=>f.id==='song');assert.ok(song.failed>=1);assert.ok(song.unknown>=1);assert.equal(song.recommendedCredits,null);
