@@ -4463,7 +4463,8 @@ const J = {
       fs[root + 'first'] = { kind: 'task', title: 'First task', instructions: 'First instructions', content: { type: 'doc', content: [{ type: 'paragraph' }] }, order: 0, hidden: false, locked: false };
       fs[root + 'second'] = { kind: 'task', title: 'Second task', instructions: 'Second instructions', content: { type: 'doc', content: [{ type: 'paragraph' }] }, order: 1, hidden: false, locked: false };
       localStorage.setItem('mockfs', JSON.stringify(fs));
-      sessionStorage.setItem('mockfs-faults', JSON.stringify([{ op: 'batch', path: root + 'first', count: 3, code: 'unavailable' }]));
+      // Saving also happens when the teacher clicks outside the task, so keep enough failures for after the reload.
+      sessionStorage.setItem('mockfs-faults', JSON.stringify([{ op: 'batch', path: root + 'first', count: 12, code: 'unavailable' }]));
     }, s.demo);
     await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
     await s.p.locator('.task-title').fill('First task, edited');
