@@ -241,7 +241,7 @@ export function HubLessonEditor({ draft, editable, active, setActive, patch, pat
             <button type="button" className="btn link small rhl-remove" onClick={() => void remove(section)}>Remove this {section.audience === 'teacher' ? 'page' : 'task'}</button>
           )}
         </LessonSettingsTabs></aside>
-      )}</>}><LessonSettingsTabs>
+      )}</>}>
 <div className="center-col">
         <div className="panel-toggles">
           <PanelToggle side="left" open={panels.left} onClick={panels.toggleLeft} label="the task list" />
@@ -262,6 +262,6 @@ export function HubLessonEditor({ draft, editable, active, setActive, patch, pat
             : simpleNote(noteSection.content) ? <NotesView doc={noteSection.content} text={plainText(noteSection.content)} /> : <LocalActivityMode.Provider value={true}><TaskRenderer content={noteSection.content} responses={{}} disabled classId="" /></LocalActivityMode.Provider>}
         </PresenterNotes>}
       </div>
-</LessonSettingsTabs></LessonEditorShell>
+</LessonEditorShell>
   );
 }

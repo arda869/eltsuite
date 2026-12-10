@@ -168,6 +168,37 @@ const J = {
   'Wishes: live answers keep the teacher’s place across docking': async b => {
     const s = await session(b); await liveAnswerMemory(s, BASE); return s;
   },
+  'Class editor: the task scrolls, the formatting bar stays put, no line above the task': async b => {
+    const s = await session(b);
+    await s.p.setViewportSize({ width: 1440, height: 900 });
+    await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
+    await s.p.locator('.frame-body .ProseMirror').first().waitFor();
+    // The centre column is laid out by the editor shell, not inside the settings tabs (which drew a line above the task).
+    if (await s.p.locator('.center-col').evaluate(el => !!el.closest('.lesson-settings'))) throw Error('The task column sits inside the settings tabs.');
+    const fits = await s.p.locator('.center-col').evaluate(el => el.getBoundingClientRect().bottom <= innerHeight + 1);
+    if (!fits) throw Error('The task column runs past the bottom of the window.');
+    // A long task scrolls to its end with the mouse wheel.
+    const body = s.p.locator('.frame-body').first();
+    await s.p.mouse.move(700, 500);
+    for (let i = 0; i < 25; i++) await s.p.mouse.wheel(0, 400);
+    await s.p.waitForTimeout(400);
+    const [top, max] = await body.evaluate(el => [el.scrollTop, el.scrollHeight - el.clientHeight]);
+    if (max > 0 && top < max - 2) throw Error(`The task stopped scrolling at ${top} of ${max}.`);
+    // Clicking away keeps the formatting bar in the same place, scrolled or not.
+    const bar = s.p.locator('.frame-body .task-editor > .toolbar').first();
+    const at = async () => { const b2 = await bar.boundingBox(), f = await body.boundingBox(); return b2 && f ? Math.round(b2.y - f.y) : null; };
+    await body.evaluate(el => { el.scrollTop = 0; });
+    const editingTop = await at();
+    await s.p.mouse.click(110, 800); // an empty part of the task list
+    await s.p.locator('.lesson-task-surface:not(.is-editing)').waitFor();
+    if (!(await bar.isVisible()) || (await at()) !== editingTop) throw Error('The formatting bar moved or went away after clicking away.');
+    await body.evaluate(el => { el.scrollTop = Math.min(300, el.scrollHeight); });
+    if (!(await bar.isVisible()) || (await at()) !== editingTop) throw Error('The formatting bar scrolled away after clicking away.');
+    // Using the bar goes straight back to editing.
+    await bar.locator('button.tool').first().click();
+    await s.p.locator('.lesson-task-surface.is-editing').waitFor();
+    return s;
+  },
   'Monday navigation: sidebar hover stays stable and app search works': async b=>{
     const s=await session(b,{owner:true});
     await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);

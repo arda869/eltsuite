@@ -472,7 +472,7 @@ export function LessonFile({ d, canEdit, headerSlot, viewSlot }: { d: SharedDoc;
       </LessonSettingsTabs></aside>}</>} overlays={<>{styling && <StyleDialog value={style} onClose={() => setStyling(false)} onSave={(v) => void updateDoc(doc(db, 'sharedDocs', d.id), { lessonStyle: v }).then(() => setStyling(false))} />}
 {adding && <AddToClass rows={rows} title={d.title} type={d.ltype} onClose={() => setAdding(false)} />}
 {idOpen && cur && <IdentityDialog value={cur.identity} used={lessonIdentities(rows)} onSave={(v, scope) => { const was = cur.identity; for (const r of rows) if (r.id === cur.id || (scope === 'all' && was && v && r.identity?.id === was.id)) patch(r.id, { identity: v }, 0); setIdOpen(false); }} onClose={() => setIdOpen(false)} />}
-{liveInviteOpen && liveInvite && <StandaloneLessonInvite code={liveInvite.code} runId={liveInvite.runId} onClose={() => setLiveInviteOpen(false)} onViewRoom={() => navigate(`/resource-hub/lesson/live/${encodeURIComponent(liveInvite.runId)}`)} />}</>}><LessonSettingsTabs>
+{liveInviteOpen && liveInvite && <StandaloneLessonInvite code={liveInvite.code} runId={liveInvite.runId} onClose={() => setLiveInviteOpen(false)} onViewRoom={() => navigate(`/resource-hub/lesson/live/${encodeURIComponent(liveInvite.runId)}`)} />}</>}>
 <main className="lf-main">
         {!sheet && !learnerPreview && (panels.compact ? <div className="lf-compact-actions"><button type="button" className="btn small-btn" onClick={panels.toggleLeft}>Tasks</button>{showSettings && <button type="button" className="btn small-btn" onClick={panels.toggleRight}>Task settings</button>}</div> : <div className="panel-toggles lf-panel-toggles"><PanelToggle side="left" open={panels.left} onClick={panels.toggleLeft} label="the task list" />{showSettings && <PanelToggle side="right" open={panels.right} onClick={panels.toggleRight} label="the task settings" />}</div>)}
         {liveError && <p role="alert" className="rll-error">{liveError}</p>}
@@ -540,7 +540,7 @@ export function LessonFile({ d, canEdit, headerSlot, viewSlot }: { d: SharedDoc;
           </div>
         )}
       </main>
-</LessonSettingsTabs></LessonEditorShell>
+</LessonEditorShell>
     </RefsContext.Provider>
     </>
   );

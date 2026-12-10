@@ -119,7 +119,9 @@ export function LessonTaskSurface({ children, content, classId = '', layout = 's
   const start = () => { setEditing(true); requestAnimationFrame(() => (host.current?.querySelector('[contenteditable="true"]') as HTMLElement | null)?.focus()); };
   return <div ref={host} className={'lesson-task-surface' + (editing ? ' is-editing' : '')}>
     {error && <p role="alert">{error}</p>}
-    <div hidden={!editing}>{children}</div>
+    {/* The formatting bar stays where it is while the task shows its answers, so nothing on the page moves.
+        Using the bar, or clicking the task, goes straight back to editing. */}
+    <div className="lesson-task-surface__editor" onPointerDownCapture={editing ? undefined : () => setEditing(true)}>{children}</div>
     {!editing && <div className="lesson-task-surface__preview" onClickCapture={event => { event.preventDefault(); event.stopPropagation(); start(); }}>
       <button type="button" className="lesson-task-surface__edit" onClick={start}>Edit task</button>
       <LocalActivityMode.Provider value={true}><TaskRenderer content={answerView.content} responses={{}} revealed={answerView.key} disabled teacher reviewAllParts layout={layout} colScroll={colScroll} classId={classId} /></LocalActivityMode.Provider>

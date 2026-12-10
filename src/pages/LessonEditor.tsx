@@ -1456,7 +1456,7 @@ export function LessonEditor() {
                 </p>
               </Fold>
             </LessonSettingsTabs></aside>
-          )}</>}><LessonSettingsTabs>
+          )}</>}>
 <div className="center-col">
           <div className="panel-toggles">
             <PanelToggle side="left" open={panels.left} onClick={panels.toggleLeft} label="the task list" />
@@ -1749,7 +1749,7 @@ export function LessonEditor() {
             </PresenterNotes>
           )}
           </div>
-</LessonSettingsTabs></LessonEditorShell>
+</LessonEditorShell>
       )}
       {versionsOpen && task && draft && (
         <VersionsDialog
