@@ -399,8 +399,10 @@ a.btn.primary { color: #ffffff; }
 .letter.right, .c-opt.right .c-letter { background: #7f9c84; border-color: #7f9c84; color: #ffffff; }
 .c-opt.right { font-weight: 600; }
 
-/* Gap: lighter, coursebook-style blank */
+/* Gap: lighter, coursebook-style blank. It is part of its sentence, so it is as tall as the line,
+   not as tall as a text box (the form-field and control-height rules would make each line 38–44 px). */
 .gap-input {
+  height: auto; min-height: 0;
   min-width: 5em; padding: 0 6px 1px; margin: 0 2px;
   border: 0; border-bottom: 1px solid #b8b8b6; border-radius: 4px 4px 0 0;
   background: transparent; color: var(--ink); vertical-align: baseline;

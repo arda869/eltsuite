@@ -21,6 +21,9 @@ export const PAGE_SIZES_PT = [8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 32, 36, 
 // Fonts and sizes on part of the text: one mark with both.
 export const FontStyle = Mark.create({
   name: 'fontStyle',
+  // Outside every other mark, so pronunciation marks (stress dots, the schwa, linking) on bigger text
+  // are sized and placed for that text, not for the page's normal size.
+  priority: 999,
   addAttributes() {
     return {
       family: { default: null, parseHTML: (el) => (el as HTMLElement).style.fontFamily?.replace(/["']/g, '') || null },
