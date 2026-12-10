@@ -1,6 +1,7 @@
-import { useEffect, useRef, type MouseEvent } from 'react';
+import { useEffect, useRef, type MouseEvent, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { PublicLayout } from './PublicSite';
+import { HomeHero, ToolsThatSpeakElt } from './HomeTop';
 import home from './design-pages/home.html?raw';
 import homeCss from './design-pages/home.css?raw';
 import explore from './design-pages/explore.html?raw';
@@ -28,9 +29,12 @@ const PAGES = {
 
 export type DesignPageName = keyof typeof PAGES;
 
-export function DesignPage({ page }: { page: DesignPageName }) {
+export function DesignPage({ page, lead, drop }: { page: DesignPageName; lead?: ReactNode; drop?: string }) {
   const navigate = useNavigate();
-  const [html, css] = PAGES[page];
+  const [full, css] = PAGES[page];
+  // A page being rebuilt section by section: its new React sections come first (lead) and the old
+  // section they replace is left out (drop, the section's class).
+  const html = drop ? full.replace(new RegExp(`<section[^>]*class="${drop}"[\\s\\S]*?</section>\\s*`), '') : full;
   const main = useRef<HTMLElement>(null);
   // Product recordings: load and play only while on screen. With reduced motion they stay as
   // their still picture and get the browser's controls, so they play only when asked.
@@ -65,10 +69,10 @@ export function DesignPage({ page }: { page: DesignPageName }) {
       navigate(url.pathname + url.search + url.hash);
     }
   };
-  return <PublicLayout><style>{css}</style><main ref={main} id="public-main" className={`pub-design pub-design-${page}`} onClick={followInternalLink} dangerouslySetInnerHTML={{ __html: html }} /></PublicLayout>;
+  return <PublicLayout><style>{css}</style><main ref={main} id="public-main" className={`pub-design pub-design-${page}`} onClick={followInternalLink}>{lead}<div className="pub-design-body" dangerouslySetInnerHTML={{ __html: html }} /></main></PublicLayout>;
 }
 
-export const DesignHome = () => <DesignPage page="home" />;
+export const DesignHome = () => <DesignPage page="home" drop="hm-hero" lead={<><HomeHero /><ToolsThatSpeakElt /></>} />;
 export const DesignExplore = () => <DesignPage page="explore" />;
 export const DesignLearning = () => <DesignPage page="learning" />;
 export const DesignSchools = () => <DesignPage page="schools" />;

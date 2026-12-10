@@ -2672,12 +2672,154 @@ const J = {
     }
     if(errors.length)throw Error(errors.join('; '));return {ctx,errors};
   },
+  'Public home: the hero in the spec’s words, one activity three ways, and Tools that speak ELT as real tabs and a swipe on a phone': async (b) => {
+    const ctx=await b.newContext({viewport:{width:1440,height:900},reducedMotion:'reduce'}),p=await ctx.newPage(),errors=[];
+    p.on('pageerror',e=>errors.push(e.message));
+    p.on('console',m=>m.type()==='error'&&!NOISE.some(n=>n.test(m.text()))&&errors.push(m.text().slice(0,240)));
+    await p.goto(BASE+'/');
+    const hero=p.locator('.ht-hero');
+    await hero.getByRole('heading',{level:1,name:'The complete teaching workspace.'}).waitFor();
+    if(await p.getByRole('heading',{level:1}).count()!==1)throw Error('The home page has more than one main heading');
+    if((await hero.locator('.ht-label').innerText()).trim().toLowerCase()!=='elt suite')throw Error('The hero label is not ELT Suite');
+    if((await hero.locator('.ht-lede').innerText()).trim()!=='Find an activity, adapt it for your learners, then teach it live or print it.')throw Error('The hero line is not the agreed copy');
+    const main=hero.getByRole('link',{name:'Ask for an invitation'});
+    if(!String(await main.getAttribute('href')).startsWith('mailto:arda@eltsuite.com?subject='))throw Error('The main button does not ask for an invitation while sign-up is closed');
+    if(await hero.getByText('Free plan. No card needed.').count())throw Error('The free plan note shows while sign-up is closed');
+    if(await hero.getByRole('link',{name:'Browse the Resource Hub'}).getAttribute('href')!=='/resources')throw Error('Browse the Resource Hub does not go to /resources');
+    // H1: the same activity on a laptop, a phone and paper, all real screenshots with alt text.
+    for(const [name,kind] of [['h1-laptop','laptop'],['h1-phone','phone'],['h1-paper','paper']]){
+      const img=hero.locator(`.df-${kind} img[src="/shots/${name}.webp"]`);
+      if(await img.count()!==1)throw Error('The hero is missing the '+kind+' picture');
+      if(((await img.getAttribute('alt'))||'').length<30)throw Error('The '+kind+' picture has no real alt text');
+      if(!await img.evaluate(async i=>{try{await i.decode()}catch{};return i.naturalWidth>0}))throw Error('The '+kind+' picture did not load');
+    }
+    // Tools that speak ELT: six tabs in the agreed order, keyboard first, no auto-play.
+    const tools=p.locator('.ht-tools');
+    await tools.getByRole('heading',{level:2,name:'Tools that speak ELT.'}).waitFor();
+    if((await tools.locator('> .ht-lede').innerText()).trim()!=='Made by an English teacher, for the way English teachers work.')throw Error('The tools line is not the agreed copy');
+    const list=tools.getByRole('tablist',{name:'Tools'});
+    if(await list.getAttribute('aria-orientation')!=='vertical')throw Error('The tools list is not vertical');
+    const names=(await list.getByRole('tab').allInnerTexts()).map(t=>t.trim());
+    if(names.join('|')!=='Pronunciation|Communicative activities|Partner sheets|Worksheet view|Recordings|Lesson assistant')throw Error('The tools are not the agreed six: '+names.join('|'));
+    const captions={
+      'Pronunciation':'Mark stress, the schwa, linking and phonemic symbols on any text, the way you would on the board.',
+      'Communicative activities':'Board games, bingo, cards and dominoes, ready to fill with your language.',
+      'Partner sheets':'Make Learner A and Learner B versions of an information gap in one place.',
+      'Worksheet view':'Your lesson becomes A4 pages laid out like a coursebook, in colour or black and white.',
+      'Recordings':'Make the listening for your lesson, with different voices for each speaker.',
+      'Lesson assistant':'Ask for a simpler version or a pre-teach stage, and see every change before you keep it.',
+    };
+    const shown=async()=>{const t=list.locator('[role=tab][aria-selected=true]');const id=await t.getAttribute('aria-controls');const panel=p.locator('#'+id);if(!await panel.isVisible())throw Error('The chosen tab’s panel is hidden');return {name:(await t.innerText()).trim(),caption:(await panel.locator('p').innerText()).trim()};};
+    let now=await shown();
+    if(now.name!=='Pronunciation'||now.caption!==captions.Pronunciation)throw Error('The first tool is not shown first with its caption');
+    await p.waitForTimeout(4000);
+    if((await shown()).name!=='Pronunciation')throw Error('The tools move on by themselves');
+    await list.getByRole('tab',{name:'Pronunciation'}).focus();
+    for(const name of names.slice(1)){
+      await p.keyboard.press('ArrowDown');
+      now=await shown();
+      if(now.name!==name||now.caption!==captions[name])throw Error('Arrow down did not show '+name+' with its caption');
+      if(await p.evaluate(()=>document.activeElement?.textContent?.trim())!==name)throw Error('Focus did not follow to '+name);
+    }
+    await p.keyboard.press('ArrowDown');if((await shown()).name!=='Pronunciation')throw Error('Arrow down does not wrap to the first tool');
+    await p.keyboard.press('End');if((await shown()).name!=='Lesson assistant')throw Error('End does not show the last tool');
+    await p.keyboard.press('Home');if((await shown()).name!=='Pronunciation')throw Error('Home does not show the first tool');
+    await list.getByRole('tab',{name:'Partner sheets'}).click();
+    if((await shown()).name!=='Partner sheets')throw Error('Clicking a tool does not show it');
+    if(await list.locator('[role=tab][tabindex="0"]').count()!==1)throw Error('More than one tool is in the tab order');
+    if(await tools.locator('.ht-swipe').isVisible())throw Error('The phone swipe shows on a computer');
+    await axe(p,'Public home hero and tools desktop',A11Y_FOUND);
+    // Without reduced motion, the hero fades in once and settles.
+    const moving=await b.newContext({viewport:{width:1440,height:900},reducedMotion:'no-preference'});
+    try{const m=await moving.newPage();await m.goto(BASE+'/');await m.locator('.ht-hero h1').waitFor();await m.waitForTimeout(1500);
+      if(await m.locator('.ht-hero-text').evaluate(e=>getComputedStyle(e).opacity)!=='1')throw Error('The hero does not settle after fading in');}finally{await moving.close();}
+    if(await p.locator('.ht-hero-text').evaluate(e=>getComputedStyle(e).animationName)!=='none')throw Error('The hero animates with reduced motion on');
+    // A phone: text first, then the pictures flat; the tools as a swipe with the name above and dots below.
+    for(const width of [390,320]){
+      const phone=await b.newContext({viewport:{width,height:800},isMobile:true,hasTouch:true,reducedMotion:'reduce'});
+      try{
+        const q=await phone.newPage();q.on('pageerror',e=>errors.push(e.message));await q.goto(BASE+'/');
+        await q.getByRole('heading',{level:1,name:'The complete teaching workspace.'}).waitFor();
+        if(await q.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1))throw Error('The home page overflows at '+width);
+        const [t,v]=await Promise.all([q.locator('.ht-hero-text').boundingBox(),q.locator('.ht-hero-visual').boundingBox()]);
+        if(!(v.y>=t.y+t.height-1))throw Error('On a phone the pictures are not under the text');
+        if(await q.locator('.ht-laptop').evaluate(e=>getComputedStyle(e).transform)!=='none')throw Error('On a phone the pictures are still angled');
+        if(await q.locator('.ht-tablist').isVisible())throw Error('On a phone the tabs show instead of the swipe');
+        const swipe=q.locator('.ht-swipe');await swipe.waitFor();
+        if(await swipe.locator('.ht-card').count()!==6)throw Error('The swipe does not have six tools');
+        const card=swipe.locator('.ht-card').first();
+        const [h,f,c]=await Promise.all([card.locator('h3').boundingBox(),card.locator('.df').boundingBox(),card.locator('figcaption').boundingBox()]);
+        if(!(h.y<f.y&&f.y<c.y))throw Error('A swipe card is not name, picture, caption');
+        const dots=swipe.locator('.ht-dots button');
+        if(await dots.count()!==6)throw Error('The swipe does not have six dots');
+        if(await dots.first().getAttribute('aria-current')!=='true')throw Error('The first dot is not current');
+        await dots.nth(2).click();
+        await q.waitForFunction(()=>document.querySelectorAll('.ht-dots button')[2]?.getAttribute('aria-current')==='true');
+        if(Math.round((await swipe.locator('.ht-strip').evaluate(e=>e.scrollLeft/e.clientWidth)))!==2)throw Error('A dot does not move the swipe');
+        if(width===390)await axe(q,'Public home hero and tools phone',A11Y_FOUND);
+      }finally{await phone.close();}
+    }
+    if(errors.length)throw Error(errors.join('; '));return {ctx,errors};
+  },
+  'Gaps sit inside their sentence for learners on a phone and a computer, not as tall text boxes': async (b) => {
+    const s=await session(b);
+    const demo=await s.p.evaluate(async()=>(await import('/test/public-shots-seed.ts')).seedPublicShots());
+    for(const [width,height,isMobile] of [[390,800,true],[1300,900,false]]){
+      const ctx=await b.newContext({viewport:{width,height},isMobile,hasTouch:isMobile});
+      try{
+        const store=await s.p.evaluate(()=>JSON.stringify(localStorage));
+        await ctx.addInitScript((store)=>{if(!sessionStorage.getItem('copied')){for(const [k,v] of Object.entries(JSON.parse(store)))localStorage.setItem(k,v);sessionStorage.setItem('copied','1');}},store);
+        const q=await ctx.newPage();q.on('pageerror',e=>s.errors.push('Crash: '+e.message));
+        await q.goto(BASE+'/dev.html?as=Maya');await q.waitForFunction(async()=>!!window.__mockReady&&(await window.__mockReady,sessionStorage.getItem('mockuid')!=='teacher1'));
+        await q.goto(`${BASE}/learn/${demo.itemId}?task=${demo.taskIds[0]}`);
+        const gap=q.locator('input.gap-input').first();await gap.waitFor();
+        const m=await gap.evaluate(i=>{const r=i.getBoundingClientRect(),p=i.closest('p').getBoundingClientRect();return {h:r.height,line:p.height,font:parseFloat(getComputedStyle(i).fontSize),border:getComputedStyle(i).borderTopWidth};});
+        if(m.h>m.font*1.6+4)throw Error(`At ${width}px a gap is ${m.h}px tall for ${m.font}px text, so lines spread apart`);
+        if(m.line>m.h+16)throw Error(`At ${width}px a line with a gap is ${m.line}px tall`);
+        if(m.border!=='0px')throw Error(`At ${width}px a gap is drawn as a box, not a line`);
+      }finally{await ctx.close();}
+    }
+    if(s.errors.length)throw Error(s.errors.join('; '));
+    return s;
+  },
+  'Public screenshots: every shot is a real WebP with alt text, and pronunciation marks stay on their syllables in enlarged Collab text': async (b) => {
+    const ctx=await b.newContext(),p=await ctx.newPage(),errors=[];
+    p.on('pageerror',e=>errors.push(e.message));
+    await p.goto(BASE+'/');
+    const shots=await p.evaluate(async()=>(await import('/src/public/shots.ts')).SHOTS);
+    const want=['h1Laptop','h1Phone','h1Paper','t1','t2','t3','t4','t5','t6'];
+    if(Object.keys(shots).join('|')!==want.join('|'))throw Error('The shots are not the agreed nine');
+    for(const [key,shot] of Object.entries(shots)){
+      if(!/^\/shots\/[a-z0-9-]+\.webp$/.test(shot.src))throw Error(key+' is not a WebP in /shots');
+      if(shot.alt.length<40||/screenshot|image of/i.test(shot.alt))throw Error(key+' has no useful alt text');
+      const size=await p.evaluate(async src=>{const r=await fetch(src);if(!r.ok||!/webp/.test(r.headers.get('content-type')||''))return 0;const i=new Image();i.src=src;await i.decode();return i.naturalWidth;},shot.src);
+      if(size<1000)throw Error(key+' is missing or too small ('+size+'px)');
+    }
+    await ctx.close();
+    // Enlarged text keeps its marks: the font span wraps the stress, schwa and link marks, not the other way round.
+    const s=await session(b);
+    const d=await newFile(s,'Collab document');
+    await d.waitForFunction(()=>document.querySelector('.ProseMirror')?.editor);
+    await d.evaluate(()=>{
+      const ed=document.querySelector('.ProseMirror').editor;const big={type:'fontStyle',attrs:{pt:36}};
+      ed.commands.setContent({type:'doc',content:[{type:'paragraph',content:[
+        {type:'text',text:'o',marks:[big,{type:'speechSound',attrs:{k:'schwa',s:'top'}}]},
+        {type:'text',text:'pin',marks:[big,{type:'sstress',attrs:{l:'main',s:'dot'}}]},
+        {type:'text',text:'ion',marks:[big]}]}]});
+    });
+    const nest=await d.evaluate(()=>{const ss=document.querySelector('.ProseMirror .pr-ss'),sd=document.querySelector('.ProseMirror .pr-sd');
+      return {ss:!!ss?.closest('[data-font]')&&!ss.querySelector('[data-font]'),sd:!!sd?.closest('[data-font]')&&!sd.querySelector('[data-font]'),size:ss?getComputedStyle(ss).fontSize:''};});
+    if(!nest.ss||!nest.sd)throw Error('The pronunciation marks sit outside the enlarged text, so they are drawn for the wrong size');
+    if(nest.size!=='48px')throw Error('A stressed syllable in 36pt text is '+nest.size);
+    if(errors.length)throw Error(errors.join('; '));
+    return s;
+  },
   'Public homepage: new pages, navigation, images and mobile access': async (b) => {
     const ctx=await b.newContext({viewport:{width:1440,height:1000}}),p=await ctx.newPage(),errors=[];
     p.on('pageerror',e=>errors.push(e.message));
     const requests=[];p.on('request',r=>{if(/cloudfunctions.net|firestore.googleapis.com/.test(r.url()))requests.push(r.url());});
     const pages=[
-      ['/',/Everything you need to teach/],
+      ['/','The complete teaching workspace.'],
       ['/explore','From your first idea to your next lesson'],
       ['/professional-learning','Keep your questions about teaching alive'],
       ['/schools','A shared space for your teaching team'],
@@ -2753,7 +2895,7 @@ const J = {
     const mobile=await b.newContext({viewport:{width:320,height:740},hasTouch:true,isMobile:true,reducedMotion:'reduce'});
     try{
       const phone=await mobile.newPage();await phone.goto(BASE+'/');
-      await phone.getByRole('heading',{name:/Everything you need to teach/}).waitFor();
+      await phone.getByRole('heading',{name:'The complete teaching workspace.'}).waitFor();
       if(await phone.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1))throw Error('Small phone overflows');
       if(process.env.PUBLIC_MOBILE_SCREENSHOT)await phone.screenshot({path:process.env.PUBLIC_MOBILE_SCREENSHOT});
     }finally{await mobile.close();}
@@ -2777,7 +2919,7 @@ const J = {
     p.on('pageerror', (e) => errors.push(e.message));
     await p.goto(BASE + '/');
     await see(p, '.pub-design-home', 'public homepage');
-    await see(p, '.pub-design-home video[poster="/landing/demo/prepare.webp"]', 'lesson editor recording');
+    await see(p, '.pub-design-home .ht-hero img[src="/shots/h1-laptop.webp"]', 'the lesson editor on a laptop');
     await p.reload();
     await see(p, '.pub-design-home', 'public homepage after reload');
     await p.locator('.pub-header').getByRole('link',{name:'Sign in',exact:true}).click();
