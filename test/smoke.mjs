@@ -1334,14 +1334,19 @@ const J = {
       if(width===1280){await s.p.setViewportSize({width,height:900});await s.p.reload();await s.p.getByRole('textbox',{name:'Task title',exact:true}).waitFor();}
       await s.p.setViewportSize({width,height:900});
       await s.p.evaluate(t=>document.documentElement.dataset.theme=t,theme);
+      // The instruction's formatting bar floats over the page: opening it never moves the task down.
+      const bodyTop=await s.p.evaluate(()=>document.querySelector('.frame-body')?.getBoundingClientRect().top);
       if(width>700){await s.p.locator('.instr-wrap [contenteditable="true"]').click();
       await s.p.locator('.instr-bar').waitFor({state:'visible'});}
-      const layout=await s.p.evaluate(()=>{
-        const rect=s=>document.querySelector(s)?.getBoundingClientRect();
-        const instruction=rect('.instr-bar'),body=rect('.frame-body'),header=rect('.suite-topbar');
+      const layout=await s.p.evaluate(before=>{
+        const bar=document.querySelector('.instr-bar'),body=document.querySelector('.frame-body')?.getBoundingClientRect();
         const headerOffenders=[...document.querySelector('.suite-topbar').children].flatMap(e=>{const r=e.getBoundingClientRect();return r.width&&r.right>innerWidth+1?[`${e.tagName.toLowerCase()}.${String(e.className).replace(/\s+/g,'.')} right=${Math.round(r.right)}`]:[]});
-        return {overlap:instruction&&body&&instruction.bottom>body.top+1,overflow:document.documentElement.scrollWidth>innerWidth+1,headerOverflow:headerOffenders.length>0,headerOffenders};
-      });
+        const barRect=bar?.getBoundingClientRect();
+        const moved=!!bar&&!!body&&before!=null&&Math.abs(body.top-before)>1;
+        const notFloating=!!bar&&getComputedStyle(bar).position!=='absolute';
+        const offPage=!!barRect&&(barRect.right>innerWidth+1||barRect.left<-1);
+        return {overlap:moved||notFloating||offPage,moved,notFloating,offPage,overflow:document.documentElement.scrollWidth>innerWidth+1,headerOverflow:headerOffenders.length>0,headerOffenders};
+      },bodyTop);
       if(layout.overlap||layout.overflow||layout.headerOverflow)throw Error(`Editor layout ${theme} ${width}: ${JSON.stringify(layout)}`);
       if(width>700)await s.p.getByRole('textbox',{name:'Task title',exact:true}).click();
       if(await s.p.locator('.instr-bar').isVisible())throw Error('Instruction toolbar stayed visible after focus left');
