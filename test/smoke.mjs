@@ -238,6 +238,32 @@ const J = {
     if (Math.abs(editingY - awayY) > 3) throw Error(`The callout moved ${awayY - editingY}px when clicking away.`);
     return s;
   },
+  'Lesson editor: an activity keeps its picture when the cursor moves to the next line': async b => {
+    const s = await session(b);
+    await s.p.setViewportSize({ width: 1440, height: 900 });
+    await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
+    await s.p.locator('.frame-body .ProseMirror').first().waitFor();
+    // Let the lesson finish loading before typing, as a teacher would.
+    await s.p.waitForFunction(() => !document.body.textContent.includes('One moment'));
+    await s.p.waitForTimeout(1500);
+    const atEnd = text => s.p.evaluate(t => { const e = document.querySelector('.frame-body .ProseMirror').editor; e.chain().insertContentAt(e.state.doc.content.size, t ? { type: 'paragraph', content: [{ type: 'text', text: t }] } : { type: 'paragraph' }).focus('end').run(); }, text);
+    for (const kind of ['Board game', 'Bingo', 'Cue cards']) {
+      const before = await s.p.locator('.ca-editor-node').count();
+      if (await s.p.locator('.lesson-task-surface:not(.is-editing)').count()) await s.p.getByRole('button', { name: 'Edit task', exact: true }).click();
+      await s.p.locator('.lesson-task-surface.is-editing').waitFor();
+      await atEnd('');
+      await s.p.keyboard.type('/' + kind);
+      await s.p.locator('#slash-list').getByText(kind, { exact: true }).last().click();
+      await s.p.waitForFunction(n => document.querySelectorAll('.ca-editor-node').length > n, before);
+      // A new activity still has empty items; moving on must not swap its picture for a line of text.
+      await atEnd('Next line');
+      const node = s.p.locator('.ca-editor-node').last();
+      await node.locator('.ca-rest .ca-rest-stage').waitFor();
+      if (!(await node.locator('.ca-rest-stage').isVisible())) throw Error(`${kind}: the picture went when the cursor moved on.`);
+      if (!(await node.locator('.ca-rest-missing').innerText()).startsWith('Still to do:')) throw Error(`${kind}: what is missing is not named under the picture.`);
+    }
+    return s;
+  },
   'Monday navigation: sidebar hover stays stable and app search works': async b=>{
     const s=await session(b,{owner:true});
     await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
