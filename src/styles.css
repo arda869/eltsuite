@@ -3330,6 +3330,10 @@ body.resizing-v, body.resizing-v * { cursor: row-resize !important; user-select:
 .pic-wait { display: block; aspect-ratio: 4 / 3; background: var(--page, #f4f4f5); }
 .pic-label { position: absolute; top: 6px; left: 6px; min-width: 18px; height: 18px; padding: 0 5px; display: grid; place-items: center; border-radius: 999px; background: var(--accent); color: #fff; font: 700 10.5px/1 var(--sans); letter-spacing: .02em; box-shadow: 0 0 0 1.5px var(--paper), 0 1px 4px rgba(0, 0, 0, .16); }
 .pic-node { display: inline-block; vertical-align: top; cursor: pointer; }
+/* A picture set to Centre or Right takes its line with it, in the editor and for learners. */
+p:has(> .pic-node.pic-align-center, > .react-renderer > .pic-node.pic-align-center), p:has(> .pic-rendered.pic-align-center) { text-align: center; }
+p:has(> .pic-node.pic-align-right, > .react-renderer > .pic-node.pic-align-right), p:has(> .pic-rendered.pic-align-right) { text-align: right; }
+.pic-node.pic-align-center .pic-caption, .pic-rendered.pic-align-center .pic-caption { text-align: center; }
 .pic-node.is-selected .pic, .pic-node:hover .pic { box-shadow: 0 0 0 2px var(--accent); }
 .pic-pop { width: 320px; gap: 10px; }
 .pic-row { display: flex; flex-direction: column; gap: 4px; }

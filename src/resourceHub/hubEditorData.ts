@@ -73,7 +73,7 @@ export function reorderSections(sections: HubEditorSection[], id: string, to: nu
 }
 export function validateResource(draft: HubResourceDraft): string[] {
   const errors: string[] = [];
-  if (!draft.title.trim()) errors.push(`Add a ${draft.resourceType === 'lesson' ? 'lesson' : 'activity'} title.`);
+  if (!draft.title.trim()) errors.push(draft.resourceType === 'lesson' ? 'Add a lesson title.' : 'Add an activity title.');
   if (!draft.summary.trim()) errors.push('Add a short summary.');
   if (!draft.focus.trim()) errors.push('Add the language focus.');
   if (draft.resourceType !== 'lesson' && (!/^\d{1,3}$/.test(draft.number.trim()) || Number(draft.number) < 1)) errors.push('Use an activity number from 001 to 999.');

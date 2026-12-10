@@ -200,7 +200,7 @@ function block(b: Block): string {
       if (b.list === 'number' && b.mark !== undefined) return `<p class="li label"><span class="mk">${esc(b.mark)}</span><span>${runs(b.runs)}</span></p>`;
       if (b.list === 'bullet' && b.mark === '') return `<p class="li"><span class="mk"></span><span>${runs(b.runs)}</span></p>`;
       if (b.list) return `<p class="li ${b.list}"><span class="mk"></span><span>${runs(b.runs)}</span></p>`;
-      return `<p>${runs(b.runs)}</p>`;
+      return `<p${b.align ? ` style="text-align:${b.align}"` : ''}>${runs(b.runs)}</p>`;
     case 'diagram':
       return diagramHtml(b);
     case 'calendar':

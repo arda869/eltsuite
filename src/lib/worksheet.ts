@@ -71,7 +71,7 @@ export type Run = {
   aref?: import('./identity').RefView; // a reference to another activity or to Learner A / B
 };
 export type Block =
-  | { kind: 'p'; runs: Run[]; n?: number; heading?: boolean; list?: 'bullet' | 'number'; mark?: string }
+  | { kind: 'p'; runs: Run[]; n?: number; heading?: boolean; list?: 'bullet' | 'number'; mark?: string; align?: 'center' | 'right' }
   | { kind: 'box'; words: string[]; label: string }
   | { kind: 'match'; left: string[]; right: string[]; n: number }
   | { kind: 'lines'; n: number; count: number; prompt?: string }
@@ -308,7 +308,9 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
             && !previous.runs.some(run => run.num !== undefined || run.stack)) previous.runs.unshift(marker);
           else runs.unshift(marker);
         }
-        if (runs.length) cur.push({ kind: 'p', runs, list, mark });
+        // A line with a picture set to Centre or Right prints that way too.
+        const placed = (node.content ?? []).find((child) => child.type === 'picture' && (child.attrs?.align === 'center' || child.attrs?.align === 'right'))?.attrs?.align as 'center' | 'right' | undefined;
+        if (runs.length) cur.push({ kind: 'p', runs, list, mark, ...(placed && !list ? { align: placed } : {}) });
         return;
       }
       case 'dialogue': {
@@ -929,7 +931,7 @@ export async function lessonDocx(title: string, items: WsItem[], opts: Options):
   const toParas = (list: Block[], kn = false): (Paragraph | Table)[] => {
     const out: (Paragraph | Table)[] = [];
     for (const b of list) {
-      if (b.kind === 'p') out.push(new Paragraph({ keepNext: kn, keepLines: true, children: [...(b.list === 'number' && b.mark ? [new TextRun({ text: b.mark + '\t', bold: true, font: SANS, color: ACC_INK })] : []), ...runsToDocx(b.runs)], ...listParas(b), heading: b.heading ? HeadingLevel.HEADING_3 : undefined, spacing: b.runs.some((r) => r.pic) ? { after: 100 } : { after: 100, line: 320 } }));
+      if (b.kind === 'p') out.push(new Paragraph({ keepNext: kn, keepLines: true, children: [...(b.list === 'number' && b.mark ? [new TextRun({ text: b.mark + '\t', bold: true, font: SANS, color: ACC_INK })] : []), ...runsToDocx(b.runs)], ...listParas(b), heading: b.heading ? HeadingLevel.HEADING_3 : undefined, ...(b.align ? { alignment: b.align === 'center' ? AlignmentType.CENTER : AlignmentType.RIGHT } : {}), spacing: b.runs.some((r) => r.pic) ? { after: 100 } : { after: 100, line: 320 } }));
       else if (b.kind === 'form') {
         if (b.title) out.push(new Paragraph({ keepNext: kn, keepLines: true, spacing: { after: 60 }, children: [new TextRun({ text: b.title, bold: true, font: SERIF })] }));
         if (b.peer) out.push(new Paragraph({ keepNext: kn, keepLines: true, children: [new TextRun({ text: 'Classmate’s name  ', bold: true, font: SANS, size: S(16) }), new TextRun({ text: '\u00A0'.repeat(40), underline: {} })] }));
