@@ -250,6 +250,9 @@ export function LessonEditor() {
   const groupSets = useGroupSets(classId);
   const activeSet = groupSets.find((g) => g.id === live?.groupSetId);
   const task = tasks.find((t) => t.id === selected);
+  // The other tasks in this lesson, numbered as learners see them, for links in the task and its instructions.
+  const numbered = tasks.filter((t) => t.kind !== 'section');
+  const linkPlaces = numbered.filter((t) => t.id !== task?.id).map((t) => ({ id: t.id, title: t.title, n: numbered.indexOf(t) + 1 }));
   useEffect(() => setSuiteTaskPreview(null), [task?.id]);
   const suiteRows = tasks.map(t => ({ id: t.id, title: t.title || 'Untitled task', group: t.family || (t.variants?.length ? t.id : undefined), version: t.variant ? `Learner ${t.variant}` : t.variants?.length ? 'Learner A' : undefined }));
   const openSuiteStructure = (kind: 'task' | 'activity') => {
@@ -1074,10 +1077,10 @@ export function LessonEditor() {
                   {lessonStyleOf(c) === 'young' ? (
                     <div className="yl-instr-edit">
                       <YoungIconPicker value={task.ylIcon} content={draft.content} instructions={draft.instructions} onChange={(ylIcon) => void setTaskFlags(classId, itemId, task.id, { ylIcon })} />
-                      <InstructionPair screen={<InstrEditor classId={classId} lessonId={itemId} key={editorKey} onSuiteScriptTask={task.kind !== 'section' ? () => openSuiteStructure('task') : undefined} doc={draft.instrDoc} text={draft.instructions} suiteScriptEnabled suiteScriptLearnerSeat={Math.max(0, fam.findIndex(version => version.id === task.id))} onChange={(instrDoc, instructions) => change({ instrDoc, instructions })} />} paperDoc={task.print?.instrDoc} paperText={task.print?.instr} onPaper={(instrDoc, instr) => void setTaskFlags(classId, itemId, task.id, { print: { ...(task.print ?? {}), instrDoc, instr } })} editable={task.kind !== 'section'} paperEditor={{ classId, lessonId: itemId, suiteScriptEnabled: true }} forPaper={{ instruction: draft.instructions ?? '', content: draft.content, level: c?.level }} />
+                      <InstructionPair screen={<InstrEditor classId={classId} lessonId={itemId} key={editorKey} places={linkPlaces} onSuiteScriptTask={task.kind !== 'section' ? () => openSuiteStructure('task') : undefined} doc={draft.instrDoc} text={draft.instructions} suiteScriptEnabled suiteScriptLearnerSeat={Math.max(0, fam.findIndex(version => version.id === task.id))} onChange={(instrDoc, instructions) => change({ instrDoc, instructions })} />} paperDoc={task.print?.instrDoc} paperText={task.print?.instr} onPaper={(instrDoc, instr) => void setTaskFlags(classId, itemId, task.id, { print: { ...(task.print ?? {}), instrDoc, instr } })} editable={task.kind !== 'section'} paperEditor={{ classId, lessonId: itemId, suiteScriptEnabled: true, places: linkPlaces }} forPaper={{ instruction: draft.instructions ?? '', content: draft.content, level: c?.level }} />
                     </div>
                   ) : (
-                    <InstructionPair screen={<InstrEditor classId={classId} lessonId={itemId} key={editorKey} onSuiteScriptTask={task.kind !== 'section' ? () => openSuiteStructure('task') : undefined} doc={draft.instrDoc} text={draft.instructions} suiteScriptEnabled suiteScriptLearnerSeat={Math.max(0, fam.findIndex(version => version.id === task.id))} onChange={(instrDoc, instructions) => change({ instrDoc, instructions })} />} paperDoc={task.print?.instrDoc} paperText={task.print?.instr} onPaper={(instrDoc, instr) => void setTaskFlags(classId, itemId, task.id, { print: { ...(task.print ?? {}), instrDoc, instr } })} editable={task.kind !== 'section'} paperEditor={{ classId, lessonId: itemId, suiteScriptEnabled: true }} forPaper={{ instruction: draft.instructions ?? '', content: draft.content, level: c?.level }} />
+                    <InstructionPair screen={<InstrEditor classId={classId} lessonId={itemId} key={editorKey} places={linkPlaces} onSuiteScriptTask={task.kind !== 'section' ? () => openSuiteStructure('task') : undefined} doc={draft.instrDoc} text={draft.instructions} suiteScriptEnabled suiteScriptLearnerSeat={Math.max(0, fam.findIndex(version => version.id === task.id))} onChange={(instrDoc, instructions) => change({ instrDoc, instructions })} />} paperDoc={task.print?.instrDoc} paperText={task.print?.instr} onPaper={(instrDoc, instr) => void setTaskFlags(classId, itemId, task.id, { print: { ...(task.print ?? {}), instrDoc, instr } })} editable={task.kind !== 'section'} paperEditor={{ classId, lessonId: itemId, suiteScriptEnabled: true, places: linkPlaces }} forPaper={{ instruction: draft.instructions ?? '', content: draft.content, level: c?.level }} />
                   )}
                 </div>
                 <div className="frame-body">
@@ -1107,7 +1110,7 @@ export function LessonEditor() {
                     taskContext={draft.instructions}
                     taskTitle={draft.title}
                     onNotebook={NOTEBOOK ? (word, sentence) => toNotebook({ type: 'vocab', word, example: sentence }) : undefined}
-                    places={tasks.filter((t) => t.kind !== 'section' && t.id !== task.id).map((t) => ({ id: t.id, title: t.title, n: tasks.filter((x) => x.kind !== 'section').findIndex((x) => x.id === t.id) + 1 }))}
+                    places={linkPlaces}
                   /></LessonTaskSurface>
                 </div>
               </div>

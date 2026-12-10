@@ -2761,6 +2761,60 @@ const J = {
     }
     if(errors.length)throw Error(errors.join('; '));return {ctx,errors};
   },
+  'Lesson editor: instructions take links and Refer to, both side panes hide, and SuiteScript opens a lesson with a board game and offers @ commands': async (b) => {
+    const s=await session(b);
+    const demo=await s.p.evaluate(async()=>(await import('/test/public-shots-seed.ts')).seedPublicShots());
+    const p=s.p;
+    await p.goto(`${BASE}/class/${demo.classId}/lesson/${demo.itemId}`);
+    await p.locator('.frame-body .ProseMirror').first().waitFor();
+    const screen=p.getByRole('radio',{name:/^Screen/});if((await screen.getAttribute('aria-checked'))!=='true')await screen.click();
+    await p.locator('.task-list .task-row').nth(1).click();
+    await p.locator('.instr-wrap .ProseMirror').first().waitFor();
+    // A link in the instruction: select “Task 1” and link it to the first task.
+    const bar=p.locator('.instr-bar').first();
+    await p.locator('.instr-wrap .ProseMirror').first().click();
+    for(const [name,what] of [['Link the selected words to another task or a web page','Link'],['Refer to another activity or to Learner A or B','Refer to']])if(!await bar.getByRole('button',{name}).count())throw Error(`The instruction has no ${what} button`);
+    await p.locator('.instr-wrap .ProseMirror').first().evaluate(el=>{const ed=el.editor;let at=-1;ed.state.doc.descendants((n,pos)=>{if(at<0&&n.isText&&n.text.includes('Task 1'))at=pos+n.text.indexOf('Task 1');});ed.chain().focus().setTextSelection({from:at,to:at+6}).run();});
+    await bar.getByRole('button',{name:'Link the selected words to another task or a web page'}).click();
+    const pop=p.getByRole('dialog',{name:'Link'});await pop.waitFor();
+    await pop.locator('.link-item',{hasText:'Useful language'}).click();
+    await p.waitForFunction(()=>!!document.querySelector('.instr-wrap .ProseMirror [data-lesson-link], .instr-wrap .ProseMirror a, .instr-wrap .ProseMirror .lesson-link'));
+    if(!(await p.locator('.instr-wrap .ProseMirror').first().evaluate(el=>JSON.stringify(el.editor.getJSON()))).includes('"lessonLink"'))throw Error('The instruction link was not kept');
+    // Both side panes hide, and the task takes the room.
+    const width=()=>p.locator('.center-col').first().evaluate(e=>e.getBoundingClientRect().width);
+    const before=await width();
+    await p.getByRole('button',{name:'Hide the task settings'}).click();
+    if(await p.locator('.lesson-layout > .task-side').first().isVisible())throw Error('The task settings stay on screen after Hide');
+    const mid=await width();if(mid<before+150)throw Error(`Hiding the settings only widened the task by ${mid-before}px`);
+    await p.getByRole('button',{name:'Hide the task list'}).click();
+    if(await p.locator('.lesson-layout > .task-list').first().isVisible())throw Error('The task list stays on screen after Hide');
+    if(await width()<mid+150)throw Error('Hiding the task list did not widen the task');
+    await p.getByRole('button',{name:'Show the task settings'}).click();await p.getByRole('button',{name:'Show the task list'}).click();
+    await p.locator('.lesson-layout > .task-side').first().waitFor();
+    // SuiteScript: the whole lesson opens without a problem, even with a board game in it.
+    await p.getByRole('button',{name:'SuiteScript',exact:true}).click();
+    await p.getByRole('menuitem',{name:/Edit lesson as SuiteScript/}).click();
+    const code=p.locator('textarea.ss-source__textarea');await code.waitFor();await p.waitForTimeout(800);
+    if(await p.getByText('Keep the lesson working').count())throw Error('SuiteScript says the lesson’s own code is wrong: '+(await p.locator('.ss-recovery, [role=dialog]').last().innerText()).slice(0,200));
+    const status=await p.locator('.ss-source__status button').first().innerText();
+    if(/problem/.test(status))throw Error('SuiteScript opens with '+status);
+    // The code scrolls with its line numbers.
+    await code.click();await p.keyboard.press('Control+End');await p.waitForTimeout(300);
+    const [top,gutter]=await Promise.all([code.evaluate(e=>e.scrollTop),p.locator('.ss-source__gutter').first().evaluate(e=>e.scrollTop)]);
+    if(top<100||Math.abs(top-gutter)>2)throw Error(`The code (${top}) and its line numbers (${gutter}) scroll apart`);
+    // @ opens the command menu; Enter puts the first command in.
+    await p.keyboard.press('Enter');await p.keyboard.type('@');
+    const menu=p.getByRole('listbox',{name:'SuiteScript commands'});await menu.waitFor({timeout:3000}).catch(()=>{throw Error('Typing @ shows no command menu');});
+    const first=(await menu.getByRole('option').first().innerText()).trim();
+    if(!first.startsWith('@task'))throw Error('The lesson’s @ menu does not start with @task: '+first);
+    await p.keyboard.type('head');
+    if((await menu.getByRole('option').first().innerText()).trim()!=='@heading')throw Error('Typing after @ does not narrow the menu');
+    await p.keyboard.press('Enter');
+    if(await menu.isVisible())throw Error('The menu stays open after choosing');
+    if(!(await code.inputValue()).includes('@heading("‹Heading›")'))throw Error('Choosing @heading did not put it in');
+    if(s.errors.length)throw Error(s.errors.join('; '));
+    return s;
+  },
   'Gaps sit inside their sentence for learners on a phone and a computer, not as tall text boxes': async (b) => {
     const s=await session(b);
     const demo=await s.p.evaluate(async()=>(await import('/test/public-shots-seed.ts')).seedPublicShots());
