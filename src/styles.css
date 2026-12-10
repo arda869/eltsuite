@@ -3264,7 +3264,8 @@ textarea.lesson-title { display: block; width: 100%; resize: none; overflow: hid
 .instr-wrap .instr-editor { outline: none; min-height: 1.5em; }
 .instr-wrap .instr-editor p { margin: 0; }
 .instr-wrap .instr-editor p.is-editor-empty:first-child::before { content: attr(data-placeholder); color: var(--faint, #b8b3ad); font-weight: 500; float: left; height: 0; pointer-events: none; }
-.instr-bar { position: relative; display: none; flex-wrap: wrap; align-items: center; gap: 2px; margin-top: 8px; padding: 3px 4px; border: 1px solid var(--hair-strong); border-radius: 10px; background: var(--paper); font-weight: 400; }
+/* The instruction's formatting bar floats under the line while you write it, so nothing below moves. */
+.instr-bar { position: absolute; left: -4px; top: 100%; z-index: 30; display: none; flex-wrap: wrap; align-items: center; gap: 2px; width: max-content; max-width: min(100%, 640px); margin-top: 4px; padding: 3px 4px; border: 1px solid var(--hair-strong); border-radius: 10px; background: var(--paper); box-shadow: 0 4px 16px rgba(30, 26, 20, .12); font-weight: 400; }
 .instr-wrap:focus-within .instr-bar { display: flex; }
 .task-instr.rich .task-body, .task-instr.rich .para { padding: 0; margin: 0; font: inherit; color: inherit; }
 .task-instr.rich .task-body > p, .task-instr.rich p { margin: 0; font: inherit; color: inherit; line-height: inherit; }
@@ -4695,7 +4696,7 @@ body.is-resizing-pic, body.is-resizing-pic * { cursor: ew-resize !important; use
 @keyframes ask-up { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
 
 /* The formatting bar stays at the top of the task while you scroll through it */
-.frame-body .task-editor > .toolbar { position: sticky; top: -16px; z-index: 6; margin: -16px -24px 6px; padding: 12px 24px 8px; background: var(--paper); border-bottom: 1px solid var(--hair); }
+.frame-body .task-editor > .toolbar { position: sticky; top: -16px; z-index: 6; margin: -16px -24px 6px; padding: 8px 24px 4px; background: var(--paper); border-bottom: 1px solid var(--hair); }
 @media (max-width: 640px) { .frame-body .task-editor > .toolbar { top: -14px; margin: -14px -16px 6px; padding: 10px 16px 6px; } }
 
 /* Opening another task: a soft veil with a loader over the old one */
