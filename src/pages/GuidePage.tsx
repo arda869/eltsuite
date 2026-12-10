@@ -1692,7 +1692,7 @@ export function Live() {
           </button>
         )}
       </p>
-      <Tip>In the live panel: a <b>timer</b>, <b>random picker</b>, <b>polls</b>, <b>hand raise</b>, breakout <b>groups</b>, and “view as learner” to see exactly what they see.</Tip>
+      <Tip>In the live panel: a <b>timer</b>, <b>random picker</b>, <b>polls</b>, <b>hand raise</b>, breakout <b>groups</b>, and “As a learner” to see exactly what learners see.</Tip>
     </>
   );
 }

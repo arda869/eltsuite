@@ -273,7 +273,7 @@ function ResourceEditor({ id, uid }: { id: string; uid: string }) {
       <div className="rhl-head-r">
         {tab === 'content' && <LessonSuiteScriptMenu onTask={() => openSuiteStructure('task')} onLesson={() => openSuiteStructure('activity')} disabledTask={!section || section.audience !== 'learner' || section.kind !== 'task'} disabledLesson={!suiteRows.length} />}
         <span className="seg rhl-view" role="radiogroup" aria-label="View">
-          <button type="button" role="radio" aria-checked={tab === 'content' && !paper} className={tab === 'content' && !paper ? 'on' : ''} onClick={() => { setTab('content'); setPaper(false); }}>Digital</button>
+          <button type="button" role="radio" aria-checked={tab === 'content' && !paper} className={tab === 'content' && !paper ? 'on' : ''} onClick={() => { setTab('content'); setPaper(false); }}>Screen</button>
           <button type="button" role="radio" aria-checked={tab === 'content' && paper} className={tab === 'content' && paper ? 'on' : ''} onClick={() => { setTab('content'); setPaper(true); }}>Paper</button>
           <button type="button" role="radio" aria-checked={tab === 'details'} className={tab === 'details' ? 'on' : ''} onClick={() => setTab('details')}>Details</button>
           <button type="button" role="radio" aria-checked={tab === 'history'} className={tab === 'history' ? 'on' : ''} onClick={() => setTab('history')}>History</button>

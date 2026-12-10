@@ -10,6 +10,7 @@ import { CITE_STYLES, SOURCE_TYPES, inText, piecesText, reference, shortName, so
 import type { SharedDoc } from '../lib/sharedDocs';
 import { ask } from '../lib/ask';
 import { Select } from '../components/Select';
+import { Chevron } from '../components/Chevron';
 
 // PD reading: the sources a teacher reads for professional development, each with its full
 // reference in the citation style they choose, and notes, page by page if they like.
@@ -514,7 +515,7 @@ export function PdReading({ d, canEdit }: { d: SharedDoc & { pd?: { style?: Cite
                     {copied === 'in' ? 'Copied' : inText(cur, style)}
                   </button>
                   <button type="button" className={'btn small-btn' + (showRef ? ' on' : '')} aria-expanded={showRef} onClick={() => setShowRef(!showRef)}>
-                    Reference {showRef ? '▴' : '▾'}
+                    Reference <Chevron open={showRef} />
                   </button>
                   {canEdit && (
                     <button type="button" className="btn small-btn" onClick={() => setEditing(cur)}>

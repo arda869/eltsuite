@@ -76,11 +76,12 @@ import { checkSubTask } from '../lib/subtaskCheck';
 import { assessTask, resubmitCorrection } from '../lib/assessment';
 import { ResponseSaveQueue } from '../lib/responseSaveQueue';
 import { readProxy } from '../lib/proxy';
+import { Chevron } from '../components/Chevron';
 
 function feedbackFailure(error: unknown) {
   const code = (error as { code?: string })?.code ?? '';
   if (code.includes('permission-denied') && readProxy()?.token)
-    return 'Answer feedback is unavailable in the admin learner preview. Sign in as the learner to check answers.';
+    return 'Answers aren’t checked when you look at this as a learner from Super Admin. Sign in as the learner to check answers.';
   if (code.includes('failed-precondition') && String((error as Error)?.message ?? '').includes('Check each part'))
     return 'Check each part of this activity separately.';
   return 'Your answers are saved, but feedback could not load. Try loading feedback again.';
@@ -591,7 +592,7 @@ export function LearnerLesson() {
       <div className={'lesson-layout learner' + panels.cls}>
         <button type="button" className="mobile-task-toggle" aria-expanded={taskListOpen} aria-controls="learner-task-list" onClick={() => setTaskListOpen((open) => !open)}>
           <span><strong>Tasks</strong><span>{task?.title || 'Choose a task'}</span></span>
-          <span aria-hidden="true">{taskListOpen ? '⌃' : '⌄'}</span>
+          <Chevron open={taskListOpen} />
         </button>
         <nav id="learner-task-list" className={'task-list' + (taskListOpen ? ' mobile-open' : '')} aria-label="Tasks">
           <span className="eyebrow" style={{ padding: '0 10px 6px', fontSize: 11 }}>

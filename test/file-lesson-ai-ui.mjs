@@ -114,7 +114,7 @@ try {
   await page.setViewportSize({ width: 1280, height: 850 });
   await reviewDialog.getByRole('button', { name: 'Add task to lesson' }).click();
   await page.getByRole('button', { name: /Urban wildlife: reading claims precisely/ }).click();
-  await page.getByRole('radio', { name: 'Learner preview' }).click();
+  await page.getByRole('radio', { name: 'As a learner' }).click();
   assert.equal(await page.locator('.lf-learner-preview .subtask').count(), 1, 'normal task keeps its existing staged learner progression');
   await page.getByRole('button', { name: 'Next: part b' }).click();
   assert.equal(await page.locator('.lf-learner-preview .subtask').count(), 2, 'normal next-part control still works');
@@ -122,7 +122,7 @@ try {
   await page.getByRole('button', { name: 'Next: part d' }).click();
   assert.equal(await page.locator('.lf-learner-preview [data-qid="review-exit-answer"] input').inputValue(), '', 'saved learner exit field does not inherit the teacher review answer');
   assert.ok(!(await page.locator('.lf-learner-preview').innerText()).includes('visitor totals before and during the trial'), 'private exit model is absent from the learner page');
-  await page.getByRole('radio', { name: 'Digital', exact: true }).click();
+  await page.getByRole('radio', { name: 'Screen', exact: true }).click();
   await page.locator('.lf-ai-tools > summary').click();
   await page.getByRole('button', { name: 'Create a task with AI' }).click();
   await reviewDialog.getByRole('textbox', { name: /What would you like/ }).fill(request);

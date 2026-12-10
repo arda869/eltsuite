@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type DragEvent } from 'react';
 import { MAP_SYMBOL_CATEGORIES, MAP_SYMBOL_DRAG_TYPE, MAP_SYMBOLS, mapSymbolGlyph, type MapSymbolCategory } from './mapSymbols';
 import './mapSymbols.css';
+import { Chevron } from '../components/Chevron';
 
 const FAVOURITES_KEY='elt-map-symbol-favourites';
 const RECENT_KEY='elt-map-symbol-recent';
@@ -83,7 +84,7 @@ export default function MapSymbolLibrary({selectedKey,onSelect,disabled=false,dr
     </div>
     <div className="dz-symbol-browse" role="group" aria-label="Browse map symbols">
       {([['all','All'],['recent','Recent'],['favourites','Favourites']] as [Category,string][]).map(([key,name])=><button type="button" key={key} aria-pressed={category===key} className={category===key?'is-active':''} onClick={()=>{setCategory(key);setCategoriesOpen(false);}}>{name}</button>)}
-      <button ref={categoriesButton} type="button" className={`dz-symbol-browse-toggle${MAP_SYMBOL_CATEGORIES.some(group=>group.key===category)?' is-active':''}`} aria-expanded={categoriesOpen} aria-controls={categoriesId} onClick={()=>setCategoriesOpen(open=>!open)}>{MAP_SYMBOL_CATEGORIES.find(group=>group.key===category)?.name||'Categories'} <span aria-hidden="true">⌄</span></button>
+      <button ref={categoriesButton} type="button" className={`dz-symbol-browse-toggle${MAP_SYMBOL_CATEGORIES.some(group=>group.key===category)?' is-active':''}`} aria-expanded={categoriesOpen} aria-controls={categoriesId} onClick={()=>setCategoriesOpen(open=>!open)}>{MAP_SYMBOL_CATEGORIES.find(group=>group.key===category)?.name||'Categories'} <Chevron open={categoriesOpen} /></button>
     </div>
     {categoriesOpen&&<div id={categoriesId} className="dz-symbol-categories" role="group" aria-label="Symbol categories">
       {MAP_SYMBOL_CATEGORIES.map(group=><button type="button" key={group.key} aria-pressed={category===group.key} className={category===group.key?'is-active':''} onClick={()=>{setCategory(group.key);setCategoriesOpen(false);categoriesButton.current?.focus();}}>{group.name}</button>)}

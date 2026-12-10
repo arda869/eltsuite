@@ -675,7 +675,7 @@ const J = {
       return d;
     });
     await s.p.goto(`${BASE}/class/${demo.classId}/lesson/${demo.itemId}?as=teacher`);
-    await s.p.getByRole('radio', { name: 'Worksheet: the lesson as printed pages' }).click();
+    await s.p.getByRole('radio', { name: 'Paper: the lesson as printed pages' }).click();
     await s.p.getByRole('button', { name: 'SuiteScript source check', exact: false }).first().click();
     const field = s.p.locator('.task-editor .ProseMirror').first();
     await field.waitFor();
@@ -1230,7 +1230,7 @@ const J = {
     if(widths.some(w=>Math.abs(w-widths[0])>1))throw Error('Planning menu actions have different widths: '+widths.join(', '));
     await s.p.locator('.lesson-support-tools > summary').click();
     await s.p.locator('.mode-btn').click();
-    await s.p.getByRole('menuitemradio',{name:/^Learner view/}).click();
+    await s.p.getByRole('menuitemradio',{name:/^As a learner/}).click();
     const learnerCaption=s.p.locator('.frame-body .pic-rendered .pic-caption').filter({hasText:'The shapes are a red circle and'});
     await learnerCaption.waitFor();
     await learnerCaption.locator('strong').filter({hasText:'a blue square'}).waitFor();
@@ -1257,7 +1257,7 @@ const J = {
     if(labels.join(',')!=='1,2,3')throw Error('Editor picture numbers are not sequential: '+labels);
     const tops=await s.p.locator('.task-editor .pic-caption').evaluateAll(xs=>xs.map(x=>x.getBoundingClientRect().top));
     if(Math.max(...tops)-Math.min(...tops)>2)throw Error('Picture descriptions are not aligned: '+tops);
-    await s.p.getByRole('radio',{name:'Worksheet: the lesson as printed pages'}).click();
+    await s.p.getByRole('radio',{name:'Paper: the lesson as printed pages'}).click();
     await s.p.locator('.sh-left .sh-hit').first().waitFor();
     const sheetCaptions=await s.p.evaluate(()=>{
       const root=document.querySelector('.sh-left .sh-hit > div')?.shadowRoot;
@@ -1267,11 +1267,11 @@ const J = {
     if(Math.max(...sheetCaptions.map(c=>c.box.top))-Math.min(...sheetCaptions.map(c=>c.box.top))>2)throw Error('Worksheet picture descriptions are not aligned: '+JSON.stringify(sheetCaptions));
     if(sheetCaptions.some(c=>parseFloat(c.style.font)<16||c.style.color!=='rgb(57, 53, 47)'))throw Error('Worksheet picture descriptions are too faint: '+JSON.stringify(sheetCaptions));
     await s.p.locator('.sh-left').screenshot({path:'outputs/picture-worksheet-preview.png'});
-    await s.p.getByRole('radio',{name:'Digital: the lesson on screen'}).click();
+    await s.p.getByRole('radio',{name:'Screen: the lesson on screen'}).click();
     await s.p.locator('.task-editor .pic-caption').first().fill('A longer picture description that wraps onto several lines');
     const wrappedTops=await s.p.locator('.task-editor .pic-caption').evaluateAll(xs=>xs.map(x=>x.getBoundingClientRect().top));
     if(Math.max(...wrappedTops)-Math.min(...wrappedTops)>2)throw Error('Wrapped descriptions start at different heights: '+wrappedTops);
-    await s.p.getByRole('radio',{name:'Worksheet: the lesson as printed pages'}).click();
+    await s.p.getByRole('radio',{name:'Paper: the lesson as printed pages'}).click();
     const boxes=await s.p.locator('.task-editor .pic-caption').evaluateAll(xs=>xs.map(x=>({caption:x.getBoundingClientRect().toJSON(),wrapper:x.closest('.node-picture').getBoundingClientRect().toJSON()})));
     for(let i=0;i<boxes.length;i++){
       const {caption,wrapper}=boxes[i];

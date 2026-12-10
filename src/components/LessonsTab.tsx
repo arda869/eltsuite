@@ -9,6 +9,7 @@ import { CopyDialog } from './CopyDialog';
 import { RecapDialog } from './Recap';
 import { copyLesson } from '../lib/copy';
 import { addItem, addTopic, deleteItem, deleteTopic, renameTopic, updateItem, updateTopic, type ClassDoc, type Item, type Topic } from '../lib/classes';
+import { Chevron } from './Chevron';
 
 const EYE = (
   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
@@ -428,7 +429,7 @@ export function LessonsTab({ c, topics, items, onResults }: { c: ClassDoc; topic
           <section key={t.id} className={'topic' + (collapsed.has(t.id) ? ' collapsed' : '')} aria-label={t.name}>
             <div className="topic-head">
               <button type="button" className="icon-btn topic-fold" aria-expanded={!collapsed.has(t.id)} aria-label={collapsed.has(t.id) ? 'Expand topic' : 'Collapse topic'} onClick={() => toggleFold(t.id)}>
-                {collapsed.has(t.id) ? '▸' : '▾'}
+                <Chevron side open={!collapsed.has(t.id)} />
               </button>
               <TopicTitle c={c} t={t} />
               <span className="hint">

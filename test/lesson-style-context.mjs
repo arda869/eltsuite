@@ -16,7 +16,7 @@ try {
  await p.goto(`${BASE}/class/${demo.classId}/lesson/${demo.itemId}`);await p.locator('.task-frame[data-lesson-style=young]').waitFor();await p.locator('.frame-body .ProseMirror').first().waitFor();
  assert(await p.locator('.dg-node').count());assert(await p.locator('.tbox.s-speech').count());console.log('PASS Teacher editor receives Young learner class context with nested fixture');
  await p.keyboard.press('Control+Shift+P');await p.locator('.task-body .dg [data-qid="diagram-gap"]').waitFor();console.log('PASS Teacher preview preserves nested diagram control');
- await p.keyboard.press('Control+Shift+P');await p.getByRole('radio',{name:'Worksheet: the lesson as printed pages',exact:true}).click();await p.locator('.task-frame[data-lesson-style=young]').waitFor();
+ await p.keyboard.press('Control+Shift+P');await p.getByRole('radio',{name:'Paper: the lesson as printed pages',exact:true}).click();await p.locator('.task-frame[data-lesson-style=young]').waitFor();
  assert((await p.locator('.frame-body .ProseMirror').first().evaluate(el=>getComputedStyle(el).fontFamily)).includes('Atkinson'));console.log('PASS Worksheet editor keeps Young learner typeface and class context');
  const learnerUid=await p.evaluate(()=>Object.entries(JSON.parse(localStorage.mockfs)).find(([path,v])=>path.startsWith('users/')&&v.role==='learner'&&v.displayName.startsWith('Mia'))[0].split('/')[1]);
  const l=await ctx.newPage();learnerPage=l;l.setDefaultTimeout(120000);await l.goto(`${BASE}/dev.html?as=Mia`);await l.waitForFunction(uid=>sessionStorage.getItem('mockuid')===uid,learnerUid);await l.goto(`${BASE}/learn/${demo.itemId}`);await l.locator('.task-frame[data-lesson-style=young]').waitFor();

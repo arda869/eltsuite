@@ -2,6 +2,7 @@ import { STUDIO_FORMS } from '../coach/studioForms';
 import { useEffect, useMemo, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { favAdds, onFavs, toggleFav } from '../lib/slashUse';
+import { Chevron } from '../components/Chevron';
 
 // A window that shows every element you can put in a task, in groups, each with a short
 // explanation and a picture of what learners see. The / menu stays for quick typing.
@@ -545,7 +546,7 @@ const PREVIEW: Record<string, () => ReactNode> = {
   ),
   reveal: () => (
     <span className="gl-reveal">
-      <Chip on>Show the answer ▾</Chip>
+      <Chip on>Show the answer <Chevron /></Chip>
     </span>
   ),
   'tt-analysis': () => (
@@ -753,7 +754,7 @@ const PREVIEW: Record<string, () => ReactNode> = {
   'b-notice': () => (
     <Box label="Notice" sym="?" tone="grey">
       <Lines n={1} />
-      <Chip on>Show the answer ▾</Chip>
+      <Chip on>Show the answer <Chevron /></Chip>
     </Box>
   ),
   'b-tip': () => (

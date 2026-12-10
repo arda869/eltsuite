@@ -41,6 +41,7 @@ import { useAiPilot } from '../ai/pilot';
 import { IdentityDialog, IdentityMark, RefsContext } from '../components/Identity';
 import { lessonIdentities, refTargets, type ActivityIdentity } from '../lib/identity';
 import { PanelToggle, usePanels } from '../components/PanelToggles';
+import { Chevron } from '../components/Chevron';
 
 // A whole lesson kept in Files: sections and tasks, written here, then added to any class as a
 // new lesson. Answers stay with the tasks.
@@ -421,14 +422,14 @@ export function LessonFile({ d, canEdit, headerSlot, viewSlot }: { d: SharedDoc;
         { label: 'Visual style…', icon: 'design', hint: { adult: 'Adult', exam: 'Exam Prep', young: 'Young learner' }[style], disabled: !canEdit, onClick: () => setStyling(true) },
         'sep' as const,
         ...LESSON_TYPES.map(t => ({ label: `${(d.ltype ?? 'lesson') === t.v ? '✓ ' : ''}In a class, it becomes ${t.label.toLowerCase()}`, icon: 'task', disabled: !canEdit, onClick: () => void updateDoc(doc(db, 'sharedDocs', d.id), { ltype: t.v }) })),
-      ])}>Lesson <span aria-hidden="true">▾</span></button>
+      ])}>Lesson <Chevron /></button>
       {standaloneLive && liveHasCommunicativeActivity && !liveInvite && <span className="lf-live-limit" role="note">Live games: teach from a Class lesson</span>}
     </div>, headerSlot)}
     {viewSlot && createPortal(
       <span className="lf-header-view" role="radiogroup" aria-label="Lesson view">
-        <button type="button" role="radio" aria-checked={!learnerPreview && !sheet} className={!learnerPreview && !sheet ? 'on' : ''} onClick={() => chooseView('digital')}>Digital</button>
+        <button type="button" role="radio" aria-checked={!learnerPreview && !sheet} className={!learnerPreview && !sheet ? 'on' : ''} onClick={() => chooseView('digital')}>Screen</button>
         <button type="button" role="radio" aria-checked={!learnerPreview && sheet} className={!learnerPreview && sheet ? 'on' : ''} onClick={() => chooseView('paper')}>Paper</button>
-        <button type="button" role="radio" aria-checked={learnerPreview} className={learnerPreview ? 'on' : ''} onClick={() => chooseView('learner')}>Learner <span className="lf-preview-word">preview</span></button>
+        <button type="button" role="radio" aria-checked={learnerPreview} className={learnerPreview ? 'on' : ''} onClick={() => chooseView('learner')}>As a learner</button>
       </span>, viewSlot)}
     {suiteError && <p role="alert" className="rll-error">{suiteError}</p>}
     {suiteStructure === 'activity' && <SuiteScriptStructureEditor kind="activity" title={d.title} rows={suiteRows} fileId={d.id} loadSource={loadSuiteScript} applyBundle={applySuiteScript} onClose={() => setSuiteStructure(null)} />}

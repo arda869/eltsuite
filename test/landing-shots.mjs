@@ -139,7 +139,7 @@ const shots = {
   async worksheet() {
     await p.setViewportSize({ width: 1440, height: 900 });
     await go(`/class/${demo.classId}/lesson/${demo.itemId}`, 5000);
-    await p.getByRole('radio', { name: /Worksheet: the lesson as printed pages/ }).click();
+    await p.getByRole('radio', { name: /Paper: the lesson as printed pages/ }).click();
     await p.waitForTimeout(3000);
     await quiet();
   },
@@ -148,7 +148,7 @@ const shots = {
   async paper() {
     await p.setViewportSize({ width: 1440, height: 2000 });
     await go(`/class/${demo.classId}/lesson/${demo.itemId}`, 5000);
-    await p.getByRole('radio', { name: /Worksheet: the lesson as printed pages/ }).click();
+    await p.getByRole('radio', { name: /Paper: the lesson as printed pages/ }).click();
     await p.waitForTimeout(1500);
     await p.locator('.sh-desk').click({ position: { x: 6, y: 6 } });
     await p.waitForTimeout(1500);
@@ -166,7 +166,7 @@ const shots = {
   async print() {
     await p.setViewportSize({ width: 1440, height: 900 });
     await go(`/class/${demo.classId}/lesson/${demo.itemId}`, 5000);
-    await p.getByRole('radio', { name: /Worksheet: the lesson as printed pages/ }).click();
+    await p.getByRole('radio', { name: /Paper: the lesson as printed pages/ }).click();
     await p.waitForTimeout(1500);
     await click('Print or PDF');
     await p.waitForTimeout(5000);

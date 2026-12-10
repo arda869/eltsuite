@@ -6,6 +6,7 @@ import type { Ctx } from './Editor';
 import { CHART_PALETTE, drawFigure, type ChartFigure } from './figures';
 import MapEditor from './MapEditor';
 import './figures.css';
+import { Chevron } from '../components/Chevron';
 
 function Field({name,value,onChange,placeholder}:{name:string;value:string;onChange:(s:string)=>void;placeholder?:string}){return <label className="dz-field"><span>{name}</span><input value={value} onChange={e=>onChange(e.target.value)} placeholder={placeholder}/></label>;}
 function NumberField({name,value,onChange}:{name:string;value?:number;onChange:(n:number|undefined)=>void}){return <label className="dz-field"><span>{name}</span><input type="number" value={value??''} onChange={e=>onChange(e.target.value===''?undefined:Number(e.target.value))}/></label>;}
@@ -22,7 +23,7 @@ export function FigureProps({cx,e,set}:{cx:Ctx;e:El;set:(p:Partial<El>,key?:stri
   const f=e.figure!;
   const [open,setOpen]=useState(true);
   const [editorOpen,setOpenEditor]=useState(false);
-  return <section className="dz-sec"><button type="button" className="dz-sec-h" onClick={()=>setOpen(o=>!o)} aria-expanded={open}>{f.kind==='chart'?'Chart':'Map'} settings <span aria-hidden="true">⌄</span></button>
+  return <section className="dz-sec"><button type="button" className="dz-sec-h" onClick={()=>setOpen(o=>!o)} aria-expanded={open}>{f.kind==='chart'?'Chart':'Map'} settings <Chevron open={open} /></button>
     {open&&<div className="dz-sec-b dz-figure-quick">
       <Field name="Title" value={f.title} onChange={title=>set({figure:{...f,title}},'figure-title')}/>
       {f.kind==='chart'&&<label className="dz-field"><span>Chart type</span><NSelect value={f.chart} onChange={ev=>set({figure:{...f,chart:ev.target.value as ChartFigure['chart']}},'figure-kind')}><option value="bars">Bars</option><option value="lines">Lines</option><option value="pie">Pie</option><option value="table">Table</option></NSelect></label>}

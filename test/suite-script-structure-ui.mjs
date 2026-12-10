@@ -100,7 +100,7 @@ try {
   assert.match(JSON.stringify(persisted.plain.task), /Lead in original\./);
   assert.match(JSON.stringify(persisted.a.notes), /Private A note/);
   assert.match(JSON.stringify(persisted.b.notes), /Private B note/);
-  await page.getByRole('radio', { name: 'Worksheet: the lesson as printed pages' }).click();
+  await page.getByRole('radio', { name: 'Paper: the lesson as printed pages' }).click();
   await page.getByRole('button', { name: 'Lead in', exact: false }).first().click();
   await page.getByRole('button', { name: 'SuiteScript', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Edit selected task as SuiteScript…' }).click();

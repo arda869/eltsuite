@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { Chevron } from './Chevron';
 
 // Teacher notes under the task, like the notes pane under a slide in PowerPoint: drag its top edge
 // to make it taller, or fold it away. Only the teacher sees it.
@@ -35,7 +36,7 @@ export function PresenterNotes({ pane, hasNotes, children }: { pane: ReturnType<
   if (!pane.open)
     return (
       <button type="button" className="pn-closed" onClick={pane.toggle} data-tip="Show your notes for this task (N)">
-        <span className="pn-caret" aria-hidden="true">▴</span>
+        <Chevron open className="pn-caret" />
         Notes{hasNotes ? <span className="pn-dot" aria-label="This task has notes" /> : null}
       </button>
     );
@@ -62,7 +63,7 @@ export function PresenterNotes({ pane, hasNotes, children }: { pane: ReturnType<
         <span className="pn-label">Notes</span>
         <span className="hint">Only you see these</span>
         <button type="button" className="pn-fold" onClick={pane.toggle} aria-label="Hide the notes" data-tip="Hide the notes (N)">
-          ▾
+          <Chevron />
         </button>
       </div>
       <div className="pn-body">{children}</div>

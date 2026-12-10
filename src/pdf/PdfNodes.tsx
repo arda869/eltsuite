@@ -15,6 +15,7 @@ export type PdfTool = 'select' | 'text' | 'mark' | 'draw' | 'shape' | 'erase';
 export type ShapeKind = 'arrow' | 'line' | 'rect' | 'ellipse' | 'tick' | 'cross' | 'signA' | 'signB';
 const STAMPS: ShapeKind[] = ['tick', 'cross', 'signA', 'signB'];
 import { MARK_COLORS, INK_COLORS, inkColor } from './colours';
+import { Chevron } from '../components/Chevron';
 export { MARK_COLORS, INK_COLORS, inkColor } from './colours';
 // Questions that can go on a page, given by the editor that holds the PDF.
 type QCmd = { key: string; label: string; run: (e: Editor) => void };
@@ -267,7 +268,7 @@ export function ToolButtons({ editor, options = true, labels = true }: { editor:
         <button type="button" className={'pdf-tb q' + (store.pending && store.pending.key !== 'media' ? ' on' : '')} aria-haspopup="menu" aria-label={store.pending ? store.pending.label : 'Question'} data-tip="A question on the page: choose one, then click where it goes" onMouseDown={(e) => e.preventDefault()} onClick={(e) => openMenuAt(e.currentTarget, QUESTIONS.map((q) => ({ label: q.label, icon: Q_ICON[q.key] ?? 'quiz', onClick: () => setPdfTool(editor, 'text', undefined, q) })))}>
           <Ic d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5v.01M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z" />
           {labels && store.pending && store.pending.key !== 'media' && <span className="pdf-tb-l">{store.pending.label}</span>}
-          <span className="pdf-tb-caret" aria-hidden="true">▾</span>
+          <Chevron className="pdf-tb-caret" size={10} />
         </button>
       )}
       {!!editor.schema.nodes.media && (

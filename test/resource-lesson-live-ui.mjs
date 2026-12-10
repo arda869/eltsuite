@@ -128,8 +128,8 @@ try {
   const settings = await teacher.getByRole('complementary', { name: 'Task settings' }).boundingBox();
   const shell = await teacher.locator('.dp.k-lesson').boundingBox();
   if (screenshots) await teacher.screenshot({ path: `${screenshots}/live-lesson-file-layout.png` });
-  assert.ok(header && view && outline && view.y >= header.y && view.y + view.height <= header.y + header.height, 'Digital, Paper and Learner preview belong in the document header');
-  assert.ok(comments && share && view && Math.abs(view.y + view.height / 2 - (comments.y + comments.height / 2)) <= 8 && Math.abs(view.y + view.height / 2 - (share.y + share.height / 2)) <= 8, 'Digital, Paper and Learner preview share the Comments and Share row at desktop width');
+  assert.ok(header && view && outline && view.y >= header.y && view.y + view.height <= header.y + header.height, 'Screen, Paper and As a learner belong in the document header');
+  assert.ok(comments && share && view && Math.abs(view.y + view.height / 2 - (comments.y + comments.height / 2)) <= 8 && Math.abs(view.y + view.height / 2 - (share.y + share.height / 2)) <= 8, 'Screen, Paper and As a learner share the Comments and Share row at desktop width');
   assert.equal(await teacher.locator('.lf-start-live').count(), 0, 'Live lesson initiation belongs under Lesson, without a duplicate button');
   assert.ok(shell && outline && Math.abs(outline.y + outline.height - (shell.y + shell.height)) <= 2, `the lesson outline should fill its available height above Messages: ${JSON.stringify({shell,outline})}`);
   assert.ok(settings && outline && Math.abs(settings.y - outline.y) <= 1, 'the task settings rail aligns with the task list');
@@ -166,9 +166,9 @@ try {
   await teacher.locator('.lf-ai-tools > summary').click();
   await teacher.getByRole('radio', { name: 'Paper' }).click();
   await teacher.locator('.lf-split').waitFor();
-  await teacher.getByRole('radio', { name: /Learner preview/ }).click();
+  await teacher.getByRole('radio', { name: /As a learner/ }).click();
   await teacher.locator('.lf-learner-preview').waitFor();
-  await teacher.getByRole('radio', { name: 'Digital' }).click();
+  await teacher.getByRole('radio', { name: 'Screen' }).click();
   await teacher.locator('.lf-task').waitFor();
   const editorLayout = await teacher.evaluate(() => {
     const task = document.querySelector('.lf-main > .lf-task')?.getBoundingClientRect();
@@ -253,7 +253,7 @@ try {
   assert.equal(await blockedReason.isVisible(), true, 'the full live limitation is visible beside the Lesson control');
   assert.equal(await blockedReason.evaluate(el => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight), true, 'the live limitation is not clipped');
   await teacher.keyboard.press('Escape');
-  await teacher.getByRole('radio', { name: /Learner preview/ }).click();
+  await teacher.getByRole('radio', { name: /As a learner/ }).click();
   await teacher.locator('.lf-learner-preview .ca-cue').waitFor();
   assert.equal(await teacher.locator('.lf-learner-preview .ca-cue').count(), 1, 'learner preview shows only one assigned cue card');
   assert.equal(await teacher.locator('.lf-learner-preview .ca-deal').count(), 0, 'learner preview has no teacher card-dealing controls');
