@@ -264,6 +264,42 @@ const J = {
     }
     return s;
   },
+  'Lesson editors: the paper instruction is written under the screen instruction': async b => {
+    const s = await session(b);
+    await s.p.setViewportSize({ width: 1440, height: 900 });
+    await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
+    await s.p.locator('.frame-body .ProseMirror').first().waitFor();
+    await s.p.waitForTimeout(1500);
+    // Nothing about the instruction is left in the right-hand panel.
+    if (await s.p.getByText('A different instruction on paper').count()) throw Error('The paper instruction is still in the right-hand panel.');
+    // One instruction by default; the paper line opens right under it, labelled.
+    if (await s.p.locator('.instr-pair__paper').count()) throw Error('A paper line shows before it was asked for.');
+    await s.p.getByRole('button', { name: 'Different on paper', exact: true }).click();
+    const labels = await s.p.locator('.frame-head .instr-pair__label').allInnerTexts();
+    if (labels.map(l => l.trim().toLowerCase()).join(',') !== 'screen,paper') throw Error('The two instructions are not labelled Screen and Paper: ' + labels);
+    const [screenBox, paperBox] = await Promise.all([s.p.locator('.frame-head .instr-pair__line').first().boundingBox(), s.p.locator('.frame-head .instr-pair__paper').boundingBox()]);
+    if (!screenBox || !paperBox || paperBox.y < screenBox.y + screenBox.height || paperBox.y - (screenBox.y + screenBox.height) > 40 || Math.abs(paperBox.x - screenBox.x) > 2) throw Error('The paper instruction is not right under the screen one.');
+    await s.p.locator('.instr-pair__paper .ProseMirror').click();
+    await s.p.keyboard.type('Write your answers in the gaps.');
+    await s.p.waitForFunction(() => JSON.stringify(localStorage.getItem('mockfs')).includes('Write your answers in the gaps.'), null, { timeout: 15000 });
+    await s.p.reload();
+    await s.p.locator('.instr-pair__paper').filter({ hasText: 'Write your answers in the gaps.' }).waitFor();
+    // Going back to one instruction asks first, then clears the paper line.
+    await s.p.getByRole('button', { name: 'Same on paper', exact: true }).click();
+    await s.p.getByRole('button', { name: 'Use the same', exact: true }).click();
+    await s.p.locator('.instr-pair__paper').waitFor({ state: 'detached' });
+    // Lesson files use the same control.
+    const lessonId = 'paper-instruction-file';
+    await s.p.evaluate(id => {
+      const fs = JSON.parse(localStorage.getItem('mockfs'));
+      fs[`sharedDocs/${id}`] = { owner: 'teacher1', ownerName: 'Arda', title: 'Paper instruction', kind: 'lesson', standaloneLesson: true, docKey: 'paper-doc-key', members: {}, memberIds: [], createdAt: Date.now(), updatedAt: Date.now() };
+      fs[`sharedDocs/${id}/tasks/t1`] = { order: 0, kind: 'task', title: 'Gaps', instructions: 'Type the missing words.', content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'I have been to Paris.' }] }] }, print: { instr: 'Write the missing words.' } };
+      localStorage.setItem('mockfs', JSON.stringify(fs));
+    }, lessonId);
+    await s.p.goto(`${BASE}/doc/${lessonId}`);
+    await s.p.locator('.instr-pair__paper').filter({ hasText: 'Write the missing words.' }).waitFor();
+    return s;
+  },
   'Monday navigation: sidebar hover stays stable and app search works': async b=>{
     const s=await session(b,{owner:true});
     await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);

@@ -19,6 +19,7 @@ import { toSuiteScriptBundle, type SuiteScriptBundle } from '../lib/suiteScriptB
 import { loadFileSuiteScript, saveFileSuiteScript, type FileSuiteBaseline } from './suiteScriptFile';
 import { TaskEditor, SUITE_TYPES } from '../editor/TaskEditor';
 import { InstrEditor, InstrView } from '../editor/InstrEditor';
+import { InstructionPair } from '../editor/InstructionPair';
 import { TaskRenderer } from '../components/TaskRenderer';
 import { LocalActivityMode, LocalLearnerPreviewMode } from '../communicative/LocalActivity';
 import { splitKey } from '../lib/questions';
@@ -380,7 +381,7 @@ export function LessonFile({ d, canEdit, headerSlot, viewSlot }: { d: SharedDoc;
                     </span>
                   )}
                 </div>
-                {cur.kind === 'task' && (canEdit ? <InstrEditor classId={'user:' + d.owner} doc={cur.instrDoc ?? null} text={cur.instructions} suiteScriptEnabled onChange={(docJ, text) => patch(cur.id, { instrDoc: docJ, instructions: text })} /> : <InstrView classId={'user:' + d.owner} doc={cur.instrDoc ?? null} text={cur.instructions} />)}
+                {cur.kind === 'task' && (canEdit ? <InstructionPair screen={<InstrEditor classId={'user:' + d.owner} doc={cur.instrDoc ?? null} text={cur.instructions} suiteScriptEnabled onChange={(docJ, text) => patch(cur.id, { instrDoc: docJ, instructions: text })} />} paperDoc={cur.print?.instrDoc} paperText={cur.print?.instr} onPaper={(instrDoc, instr) => patch(cur.id, { print: { ...(cur.print ?? {}), instrDoc, instr } }, 0)} paperEditor={{ classId: 'user:' + d.owner, suiteScriptEnabled: true }} /> : <InstrView classId={'user:' + d.owner} doc={cur.instrDoc ?? null} text={cur.instructions} />)}
                 {cur.kind === 'section' && <span className="hint">A section groups the tasks under it, as in a class lesson.</span>}
               </div>
               {cur.kind === 'task' && <div className="frame-body lf-body">

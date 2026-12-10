@@ -69,3 +69,13 @@
 .lesson-script-menu { display: inline-flex; align-items: center; gap: 7px; }
 /* On narrow windows the SuiteScript menu is its icon, so the top bar stays on screen. */
 @media (max-width: 900px) { .lesson-script-menu .lesson-script-label { display: none; } }
+
+/* The instruction pair: the screen instruction, and under it, only when asked for, the one for paper.
+   Both lines use the same editor and style; a small label says which is which. */
+.instr-pair { display: flex; flex-direction: column; align-items: stretch; gap: 4px; min-width: 0; }
+.instr-pair__label { font: 700 10px/1 var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin-top: 4px; }
+.instr-pair.is-split .instr-pair__label:not(:first-child) { margin-top: 8px; }
+.instr-pair__line { min-width: 0; }
+.instr-pair__toggle { align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; min-height: 30px; margin-top: 4px; padding: 0 8px; border: 0; border-radius: 8px; background: none; color: var(--muted); font: 600 12px var(--sans); cursor: pointer; }
+.instr-pair__toggle:hover { background: var(--tint, rgba(0,0,0,.04)); color: var(--accent-text); }
+.instr-pair__toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

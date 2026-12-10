@@ -4,6 +4,7 @@ import { TaskEditor } from '../editor/TaskEditor';
 import { NotesEditor, NotesView } from '../editor/NotesEditor';
 import { PresenterNotes, usePresenterNotes } from '../components/PresenterNotes';
 import { InstrEditor, InstrView } from '../editor/InstrEditor';
+import { InstructionPair } from '../editor/InstructionPair';
 import { TaskRenderer } from '../components/TaskRenderer';
 import { IdentityMark } from '../components/Identity';
 import { LocalActivityMode } from '../communicative/LocalActivity';
@@ -140,7 +141,7 @@ export function HubLessonEditor({ draft, editable, active, setActive, patch, pat
         )}
         <input className="task-title input" value={frameSection.title} placeholder={teacher ? 'Title, for example: Before the lesson' : 'Task title'} aria-label="Task title" disabled={!editable} onChange={(e) => patchSection(frameSection.id, { title: e.target.value })} />
         {editable ? (
-          <InstrEditor key={frameSection.id + '-screen'} onSuiteScriptTask={!teacher ? onSuiteScriptTask : undefined} doc={frameSection.instrDoc} text={frameSection.instructions} suiteScriptAudience="resourceHub" suiteScriptEnabled suiteScriptLearnerSeat={learnerSeat} suiteScriptPreviewAudience={teacher ? 'teacher' : 'learner'} onChange={(instrDoc, instructions) => patchSection(frameSection.id, { instrDoc, instructions })} placeholder={teacher ? 'Introduction, for example: Before the lesson (optional)' : undefined} />
+          <InstructionPair screen={<InstrEditor key={frameSection.id + '-screen'} onSuiteScriptTask={!teacher ? onSuiteScriptTask : undefined} doc={frameSection.instrDoc} text={frameSection.instructions} suiteScriptAudience="resourceHub" suiteScriptEnabled suiteScriptLearnerSeat={learnerSeat} suiteScriptPreviewAudience={teacher ? 'teacher' : 'learner'} onChange={(instrDoc, instructions) => patchSection(frameSection.id, { instrDoc, instructions })} placeholder={teacher ? 'Introduction, for example: Before the lesson (optional)' : undefined} />} paperDoc={frameSection.printInstrDoc} paperText={frameSection.printInstructions} onPaper={(printInstrDoc, printInstructions) => patchSection(frameSection.id, { printInstrDoc, printInstructions })} editable={!teacher} paperEditor={{ suiteScriptAudience: 'resourceHub', suiteScriptEnabled: true, suiteScriptLearnerSeat: learnerSeat }} />
         ) : <InstrView doc={frameSection.instrDoc} text={frameSection.instructions} />}
       </div>
       {frameSection.kind === 'answer-key' && (
@@ -218,12 +219,6 @@ export function HubLessonEditor({ draft, editable, active, setActive, patch, pat
                 <label className="field"><span>This version’s name</span><input value={section.versionLabel ?? ''} disabled={!editable} placeholder="Learner A, Customer…" onChange={(e) => patchSection(section.id, { versionLabel: e.target.value })} /></label>
               )}
               {editable && <button type="button" className="btn small-btn" onClick={() => { const r = addLearnerVersion(sections, section.id); patch({ sections: r.sections }); setActive(r.id); }}>Make {section.versionGroup ? 'another version' : 'version B'}</button>}
-            </Fold>
-          )}
-          {section.audience === 'learner' && (
-            <Fold id="paper" title="On paper" open={fold} setOpen={setFold}>
-              <p className="hint">A different instruction for the printed page. Leave it empty to print the one above.</p>
-              {editable ? <InstrEditor key={section.id + '-paper'} doc={section.printInstrDoc} text={section.printInstructions ?? ''} suiteScriptAudience="resourceHub" suiteScriptEnabled suiteScriptLearnerSeat={learnerSeat} suiteScriptPreviewAudience={teacher ? 'teacher' : 'learner'} onChange={(printInstrDoc, printInstructions) => patchSection(section.id, { printInstrDoc, printInstructions })} placeholder="Instruction on paper, for example: Write the answers on the lines." /> : <InstrView doc={section.printInstrDoc} text={section.printInstructions ?? ''} />}
             </Fold>
           )}
           {section.audience === 'learner' && <Fold id="layout" title="Layout" open={fold} setOpen={setFold}>
