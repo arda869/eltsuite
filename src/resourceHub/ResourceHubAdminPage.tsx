@@ -102,44 +102,14 @@ function ResourceEditor({ id, uid }: { id: string; uid: string }) {
     return () => { live = false; };
   }, [id]);
   const dirty = !!saved && !!draft && JSON.stringify(draft) !== JSON.stringify(saved);
+  // Changes save by themselves a moment after you stop typing. Leaving while one is still on its
+  // way asks first; it is never more than a second or two.
   useEffect(() => {
-    if (!dirty) return;
-    const question = 'You have unsaved changes to this resource. Leave without saving?';
+    if (!dirty && !saving) return;
     const warnOnUnload = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ''; };
-    const warnOnLink = (event: MouseEvent) => {
-      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-      const link = (event.target as Element | null)?.closest<HTMLAnchorElement>('a[href]');
-      if (!link || link.hasAttribute('download') || link.getAttribute('target') === '_blank') return;
-      const destination = new URL(link.href, window.location.href);
-      if (destination.href === window.location.href) return;
-      if (window.confirm(question)) return;
-      event.preventDefault();
-      event.stopPropagation();
-    };
-    // Browser back does not unload a React Router page. A same-URL history entry
-    // lets us ask before the previous page is reached.
-    const guard = `resource-draft-${Date.now()}`;
-    const guardedUrl = window.location.href;
-    const guardedState = { ...window.history.state, resourceDraftGuard: guard };
-    window.history.pushState(guardedState, '', guardedUrl);
-    const warnOnBack = () => {
-      if (window.confirm(question)) {
-        window.removeEventListener('beforeunload', warnOnUnload);
-        window.removeEventListener('popstate', warnOnBack);
-        window.history.back();
-      } else window.history.pushState(guardedState, '', guardedUrl);
-    };
     window.addEventListener('beforeunload', warnOnUnload);
-    window.addEventListener('popstate', warnOnBack);
-    document.addEventListener('click', warnOnLink, true);
-    return () => {
-      window.removeEventListener('beforeunload', warnOnUnload);
-      window.removeEventListener('popstate', warnOnBack);
-      document.removeEventListener('click', warnOnLink, true);
-      // Saving removes the same-URL guard entry, so Back still takes one press.
-      if (window.location.href === guardedUrl && window.history.state?.resourceDraftGuard === guard) window.history.back();
-    };
-  }, [dirty]);
+    return () => window.removeEventListener('beforeunload', warnOnUnload);
+  }, [dirty, saving]);
   const validation = useMemo(() => draft ? validateResource(draft) : [], [draft]);
   const navigate = useNavigate();
   const removeResource = async () => {
@@ -158,25 +128,46 @@ function ResourceEditor({ id, uid }: { id: string; uid: string }) {
   const editable = draft?.state === 'draft';
   const patch = (value: Partial<HubResourceDraft>) => setDraft(current => current ? { ...current, ...value } : current);
   const patchSection = (sectionId: string, value: Partial<HubEditorSection>) => setDraft(current => current ? { ...current, sections: current.sections.map(section => section.id === sectionId ? { ...section, ...value } : section) } : current);
-  const save = async () => {
-    if (!draft || !saved || busy || !dirty) return;
-    const submitted = draft;
-    setBusy(true); setSaving(true); setSaveFailed(false); setError('');
-    try {
-      const next = await saveResourceDraft(submitted, saved.revision);
-      setSaved(next);
-      // Changes made while the request was in flight remain in the editor.
-      setDraft(current => current && JSON.stringify(current) !== JSON.stringify(submitted)
-        ? { ...current, revision: next.revision, updatedAt: next.updatedAt }
-        : next);
-    }
-    catch (cause) { setSaveFailed(true); setError(`Couldn’t save the draft. ${friendlyError(cause)}`); }
-    finally { setBusy(false); setSaving(false); }
+  const draftNow = useRef(draft); draftNow.current = draft;
+  const savedNow = useRef(saved); savedNow.current = saved;
+  const saveRun = useRef<Promise<HubResourceDraft | null> | null>(null);
+  const saveTimer = useRef<number>();
+  // Saves what is in the editor now, one save at a time. Changes made during a save are saved next.
+  const saveNow = (): Promise<HubResourceDraft | null> => {
+    window.clearTimeout(saveTimer.current);
+    if (saveRun.current) return saveRun.current.then(() => saveNow());
+    const current = draftNow.current, base = savedNow.current;
+    if (!current || !base || current.state !== 'draft' || JSON.stringify(current) === JSON.stringify(base)) return Promise.resolve(base);
+    setSaving(true); setSaveFailed(false);
+    const run = (async () => {
+      try {
+        const next = await saveResourceDraft(current, base.revision);
+        savedNow.current = next; setSaved(next);
+        // Changes made while the save was on its way stay in the editor.
+        setDraft(now => now && JSON.stringify(now) !== JSON.stringify(current) ? { ...now, revision: next.revision, updatedAt: next.updatedAt } : next);
+        draftNow.current = draftNow.current && JSON.stringify(draftNow.current) !== JSON.stringify(current) ? { ...draftNow.current, revision: next.revision, updatedAt: next.updatedAt } : next;
+        setError(old => old.startsWith('We couldn’t save') ? '' : old);
+        return next;
+      } catch (cause) {
+        setSaveFailed(true);
+        setError(`We couldn’t save that just now. ${friendlyError(cause)} Your work is still here.`);
+        throw cause;
+      } finally { saveRun.current = null; setSaving(false); }
+    })();
+    saveRun.current = run;
+    return run;
   };
+  useEffect(() => {
+    if (!dirty || !editable || saveFailed) return;
+    window.clearTimeout(saveTimer.current);
+    saveTimer.current = window.setTimeout(() => { void saveNow().catch(() => {}); }, 900);
+    return () => window.clearTimeout(saveTimer.current);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draft, dirty, editable, saveFailed]);
   const review = async () => {
-    if (!draft || busy || dirty) return;
+    if (!draft || busy) return;
     setBusy(true); setError('');
-    try { await sendResourceForReview(draft.id, draft.revision); const next = await getResourceDraft(draft.id); setSaved(next); setDraft(next); }
+    try { const latest = await saveNow(); await sendResourceForReview(draft.id, latest?.revision ?? draft.revision); const next = await getResourceDraft(draft.id); setSaved(next); setDraft(next); }
     catch (cause) { setError(`Couldn’t send for review. ${friendlyError(cause)}`); }
     finally { setBusy(false); }
   };
@@ -188,7 +179,7 @@ function ResourceEditor({ id, uid }: { id: string; uid: string }) {
     finally { setBusy(false); }
   };
   const publish = async () => {
-    if (!draft || busy || dirty || validation.length) return;
+    if (!draft || busy || validation.length) return;
     setBusy(true); setError('');
     try {
       const activity = publishedResourceToActivity({ ...draft, sections: withGeneratedAnswerKey(draft.sections), edition: draft.revision, publishedAt: Date.now(), publishedBy: uid } as HubResourceEdition);
@@ -239,30 +230,31 @@ function ResourceEditor({ id, uid }: { id: string; uid: string }) {
   const openSuiteStructure = (kind: 'task' | 'activity') => {
     setError('');
     if (!editable) { setError('Return this resource to draft before editing it as SuiteScript.'); return; }
-    if (dirty || busy) { setError('Save this draft before opening SuiteScript.'); return; }
     if (kind === 'task' && (!section || section.audience !== 'learner' || section.kind !== 'task')) { setError('Select a learner task to edit it as SuiteScript.'); return; }
-    setSuiteStructure(kind);
+    // Your latest changes are saved first, so SuiteScript opens with exactly what you see.
+    void saveNow().then(() => setSuiteStructure(kind), () => {});
   };
   const loadSuiteStructure = async (kind: 'task' | 'activity', ids: string[]): Promise<string> => {
-    if (!saved || dirty || busy) throw new Error('Save this draft before opening SuiteScript.');
+    await saveNow();
     const bundle = await exportSuiteScriptHubDraft(id, uid, kind === 'task' ? ids[0] : undefined, kind === 'activity' ? ids : undefined);
     if (bundle.kind === 'activity' && hasVersionScope) suiteSharedDetails.current = JSON.stringify((({ title, level, aim, minutes, summary, focus }) => ({ title, level, aim, minutes, summary, focus }))(bundle.activity));
     return toSuiteScriptBundle(bundle, SUITE_TYPES);
   };
   const applySuiteStructure = async (bundle: SuiteScriptBundle, ids: string[]) => {
-    if (!saved || dirty || !editable) throw new Error('Save this draft before applying SuiteScript.');
+    if (!editable) throw new Error('Return this resource to draft before editing it as SuiteScript.');
+    const base = await saveNow();
+    if (!base) throw new Error('This draft is still opening. Try again in a moment.');
     if (bundle.kind === 'activity' && hasVersionScope && JSON.stringify((({ title, level, aim, minutes, summary, focus }) => ({ title, level, aim, minutes, summary, focus }))(bundle.activity)) !== suiteSharedDetails.current) throw new Error('Shared resource title and details cannot change in a version-scoped SuiteScript edit. Edit them in Details.');
-    const next = await saveSuiteScriptBundleToHubDraft(saved, saved.revision, bundle, bundle.kind === 'task' ? ids[0] : undefined, bundle.kind === 'activity' ? ids : undefined);
-    setSaved(next); setDraft(next); setSaveFailed(false); setError('');
+    const next = await saveSuiteScriptBundleToHubDraft(base, base.revision, bundle, bundle.kind === 'task' ? ids[0] : undefined, bundle.kind === 'activity' ? ids : undefined);
+    savedNow.current = next; draftNow.current = next; setSaved(next); setDraft(next); setSaveFailed(false); setError('');
   };
   const publishing = <div className="rhl-publish">
     <ul className="rhl-checks">{validation.length ? validation.map(message => <li key={message} className="needs">{message}</li>) : <li className="okay">Ready for review or publication.</li>}{hasDigitalOnly && <li>Some parts work only on screen. The PDF shows a short note in their place; the Class copy has the full task.</li>}</ul>
     {draft.sourceReview && <details className="rhe-source-review"><summary>Imported source and checks</summary><p>{draft.sourceReview.fileName}</p>{draft.sourceReview.warnings.map((warning, index) => <p key={index}>{warning}</p>)}</details>}
-    <button type="button" className="btn small-btn" disabled={busy || dirty || validation.length > 0} onClick={() => void previewPrint()}>Preview the print PDF</button>
-    {dirty && <p className="hint">Save your changes before sending for review.</p>}
+    <button type="button" className="btn small-btn" disabled={busy || validation.length > 0} onClick={() => void previewPrint()}>Preview the print PDF</button>
   </div>;
   const actions = editable
-    ? <><button type="button" className="btn small-btn" disabled={busy || dirty || validation.length > 0} onClick={() => void review()}>Send for review</button><button type="button" className="btn small-btn primary" disabled={busy || !dirty} onClick={() => void save()}>{saving ? 'Saving…' : saveFailed ? 'Retry save' : 'Save draft'}</button></>
+    ? <button type="button" className="btn small-btn primary" disabled={busy || validation.length > 0} onClick={() => void review()}>Send for review</button>
     : <><button type="button" className="btn small-btn" disabled={busy} onClick={() => void returnToDraft()}>Return to draft</button><button type="button" className="btn small-btn primary" disabled={busy || dirty || validation.length > 0} onClick={() => void publish()}>{busy ? 'Publishing…' : 'Publish edition'}</button></>;
   return <RefsContext.Provider value={refsValue}><div className="rhe-editor rhl-editor">
     <header className="rhl-head">
@@ -270,7 +262,7 @@ function ResourceEditor({ id, uid }: { id: string; uid: string }) {
         <Link to="/resource-hub/admin" className="rhl-back" aria-label="All drafts" data-tip="All drafts">←</Link>
         <span className="rh-kicker">{isLesson ? 'LESSON' : `${draft.collectionId.toUpperCase()} · ${draft.number || 'NEW'}`}</span>
         <span className={'rhl-state' + (draft.state === 'in-review' ? ' review' : '')}>{STATUS[draft.state]}</span>
-        <span className="rhl-saved" role="status">{saving ? 'Saving…' : saveFailed ? 'Save failed · retry' : dirty ? 'Unsaved changes' : 'Saved'}</span>
+        {saveFailed && !saving ? <button type="button" className="btn link small rhl-saved" onClick={() => { setSaveFailed(false); void saveNow().catch(() => {}); }}>Not saved · Try again</button> : <span className="rhl-saved" role="status">{saving || dirty ? 'Saving…' : 'Saved'}</span>}
         <span className="rhl-pub" title={draft.publishedAt ? `Teachers see the edition published on ${new Date(draft.publishedAt).toLocaleDateString()} until you publish this draft.` : 'Private until its first edition is published.'}>{draft.publishedAt ? <Link to={`/resource-hub?activity=${publishedActivityId}`} target="_blank" rel="noopener noreferrer">Published {new Date(draft.publishedAt).toLocaleDateString('en-GB')} ↗</Link> : 'Not published yet'}</span>
       </div>
       <div className="rhl-head-r">

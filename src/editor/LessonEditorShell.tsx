@@ -103,10 +103,14 @@ export function LessonTaskSurface({ children, after, content, classId = '', layo
   const [error, setError] = useState('');
   const host = useRef<HTMLDivElement>(null);
   const exit = useRef(onExit); exit.current = onExit;
+  // An empty task stays ready to type in: there is nothing to show at rest.
+  const blank = !(content.content ?? []).some(node => node.type !== 'paragraph' || !!node.content?.length);
+  const blankNow = useRef(blank); blankNow.current = blank;
   useEffect(() => {
     if (!editing) return;
     const outside = (event: PointerEvent) => {
       const target = event.target as Element | null;
+      if (blankNow.current) return;
       // Menus, pickers and lists open in their own layer outside the page; picking from them keeps editing.
       if (!target || !document.getElementById('root')?.contains(target)) return;
       if (host.current?.contains(target) || target.closest('[role="dialog"], [role="menu"], .scrim, .dialog, .tippy-box, .ss-source, .editor-pop, .context-menu')) return;

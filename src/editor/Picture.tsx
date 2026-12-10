@@ -36,6 +36,7 @@ export const PIC_SIZES: { k: PicSize; label: string }[] = [
   { k: 'l', label: 'Large' },
   { k: 'full', label: 'Full width' },
 ];
+const ALIGNS: { k: '' | 'center' | 'right'; label: string }[] = [{ k: '', label: 'Left' }, { k: 'center', label: 'Centre' }, { k: 'right', label: 'Right' }];
 const SIZE_FOR: { k: 'screen' | 'paper'; label: string }[] = [{ k: 'screen', label: 'Screen' }, { k: 'paper', label: 'Paper' }];
 export const PIC_MARKS: { k: PicMark; label: string }[] = [
   { k: '', label: 'None' },
@@ -283,7 +284,7 @@ function DimField({ label, unit, value, auto, min, max, onSet }: { label: string
 
 function PictureView({ node, updateAttributes, deleteNode, selected, editor, getPos }: NodeViewProps) {
   const { classId } = useEditorClass();
-  const a = node.attrs as { w: number; h: number; src: string; alt: string; credit?:string; designerId?:string; size: PicSize; mark: PicMark; crop: string; ar: number; filter: string; cover: CoverMode; grid: number; coverBy: string; pid: string; tags: PicTag[]; bw?: string; generatedBrief?: Record<string, unknown> };
+  const a = node.attrs as { w: number; h: number; src: string; alt: string; credit?:string; designerId?:string; size: PicSize; mark: PicMark; crop: string; ar: number; filter: string; cover: CoverMode; grid: number; coverBy: string; pid: string; tags: PicTag[]; bw?: string; generatedBrief?: Record<string, unknown>; align?: string };
   const [open, setOpen] = useState(false);
   const [briefOpen, setBriefOpen] = useState(false);
   const replacementFile = useRef<HTMLInputElement>(null);
@@ -375,7 +376,8 @@ function PictureView({ node, updateAttributes, deleteNode, selected, editor, get
     window.addEventListener('pointermove', mv);
     window.addEventListener('pointerup', up);
   };
-  const popStyle = usePopPos(ref, open, 320);
+  const popRef = useRef<HTMLSpanElement>(null);
+  const popStyle = usePopPos(ref, open, 320, 6, popRef);
   const readLabel = () => { const at = getPos(); return typeof at === 'number' ? pictureLabel(editor.state.doc as never, at, a.mark) : ''; };
   const [label, setLabel] = useState(readLabel);
   useEffect(() => {
@@ -412,7 +414,7 @@ function PictureView({ node, updateAttributes, deleteNode, selected, editor, get
     </span>
   );
   return (
-    <NodeViewWrapper as="span" className={'pic-node' + (selected ? ' is-selected' : '')} ref={ref}>
+    <NodeViewWrapper as="span" className={'pic-node' + (selected ? ' is-selected' : '') + (a.align ? ' pic-align-' + a.align : '')} ref={ref}>
       <span className={placing ? 'pic-placing' : ''} contentEditable={false} onClick={(e) => place(e) || setOpen(true)} title={placing ? 'Click where the label goes' : 'Picture settings'}>
         <PicFrame src={a.src} alt={a.alt} size={a.size} w={dragW ?? a.w} h={a.h} label={label} classId={classId} crop={a.crop} ar={a.ar} filter={a.filter} coverHint={hint} tags={tags} tagEdit={tagEdit}>
           {editor.isEditable && (['nw', 'ne', 'sw', 'se'] as const).map((c) => <i key={c} className={'pic-corner c-' + c} onPointerDown={(e) => resize(e, c)} onClick={(e) => e.stopPropagation()} aria-hidden="true" />)}
@@ -444,7 +446,7 @@ function PictureView({ node, updateAttributes, deleteNode, selected, editor, get
         />
       )}
       {open && (
-        <span className="gap-pop pic-pop" style={popStyle} contentEditable={false}>
+        <span ref={popRef} className="gap-pop pic-pop" style={popStyle} contentEditable={false}>
           <span className="pop-type">Picture</span>
           <span className="pic-row pic-size-row">
             <span className="hint">Size</span>
@@ -470,6 +472,10 @@ function PictureView({ node, updateAttributes, deleteNode, selected, editor, get
             </>
           )}
           <span className="pic-dims-note">{sizeFor === 'paper' && !paper ? 'Prints at the same size as on screen.' : 'Leave the height empty to keep the picture’s shape. A set height crops the picture. It never stretches.'}</span>
+          <span className="pic-row">
+            <span className="hint">Position</span>
+            {seg(ALIGNS, (a.align || '') as '' | 'center' | 'right', (k) => updateAttributes({ align: k }), 'Position')}
+          </span>
           {(pl?.canJoin || pl?.canSplit) && (
             <span className="pic-row">
               <span className="hint">Place</span>
@@ -623,6 +629,8 @@ export const Picture = Node.create({
     h: { default: 0 }, // a height in pixels; the picture is cropped to it, never stretched
     tags: { default: [] }, // words placed on the picture: { id, x, y, text }
     bw: { default: '' }, // a black-and-white version, used when the worksheet prints in black and white
+    // Where a picture on a line of its own sits: '' (left), 'center' or 'right'. Its line follows it.
+    align: { default: '', parseHTML: (element: HTMLElement) => element.getAttribute('data-align') || '', renderHTML: (attrs: Record<string, unknown>) => attrs.align ? { 'data-align': attrs.align } : {} },
   }),
   // Pictures pasted or dropped from anywhere become pictures you can edit.
   parseHTML: () => [{ tag: 'span[data-picture]' }, { tag: 'img[src]', priority: 60, getAttrs: (el: HTMLElement | string) => (typeof el === 'string' ? {} : { src: el.getAttribute('src') ?? '', alt: el.getAttribute('alt') ?? '' }) }],

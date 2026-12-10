@@ -49,20 +49,21 @@ try {
   await page.locator('.rhe-preview-learner').filter({ hasText: 'Question 80' }).waitFor();
   await page.getByRole('radio', { name: 'Paper' }).click();
 
+  // The draft saves by itself. A failed save says so, keeps the text and can be tried again.
+  await page.getByRole('status').filter({ hasText: 'Saved' }).waitFor();
+  assert.equal(await page.getByRole('button', { name: 'Save draft' }).count(), 0, 'no Save draft button: the draft saves by itself');
   await page.evaluate(() => sessionStorage.setItem('mockfs-faults', JSON.stringify([{ op: 'transaction', path: '', count: 1, code: 'unavailable' }])));
-  await page.getByRole('button', { name: 'Save draft' }).click();
-  await page.getByRole('status').filter({ hasText: 'Save failed' }).waitFor();
-  assert.match(await page.locator('[aria-label="Learner task"]').innerText(), /Question 80/, 'failed save keeps the latest draft text');
-  await page.getByRole('button', { name: 'Retry save' }).click();
-  await page.getByRole('status').filter({ hasText: 'Saved' }).waitFor();
   await page.getByRole('radio', { name: 'Details' }).click();
-  await page.getByLabel('Short summary').fill('A complete lesson to check page breaks and late edits.');
-  await page.evaluate(() => sessionStorage.setItem('mockfs-faults', JSON.stringify([{ op: 'transaction', path: '', count: 1, delay: 800 }])));
-  await page.getByRole('button', { name: 'Save draft' }).click();
-  await page.getByLabel('Short summary').fill('A complete lesson to check page breaks and late edits kept during save.');
-  await page.getByRole('status').filter({ hasText: 'Unsaved changes' }).waitFor();
-  await page.getByRole('button', { name: 'Save draft' }).click();
+  await page.getByLabel('Short summary').fill('A complete lesson to check page breaks, saved by itself.');
+  await page.getByRole('button', { name: 'Not saved · Try again' }).click();
   await page.getByRole('status').filter({ hasText: 'Saved' }).waitFor();
+  assert.equal(await page.getByLabel('Short summary').inputValue(), 'A complete lesson to check page breaks, saved by itself.', 'failed save keeps the latest draft text');
+  await page.evaluate(() => sessionStorage.setItem('mockfs-faults', JSON.stringify([{ op: 'transaction', path: '', count: 1, delay: 800 }])));
+  await page.getByLabel('Short summary').fill('A complete lesson to check page breaks and late edits.');
+  await page.waitForTimeout(1200);
+  await page.getByLabel('Short summary').fill('A complete lesson to check page breaks and late edits kept during save.');
+  await page.waitForFunction(() => document.querySelector('.rhl-saved')?.textContent === 'Saving…');
+  await page.waitForFunction(() => document.querySelector('.rhl-saved')?.textContent === 'Saved', null, { timeout: 10000 });
   await page.reload();
   await page.getByRole('radio', { name: 'Details' }).click();
   assert.equal(await page.getByLabel('Short summary').inputValue(), 'A complete lesson to check page breaks and late edits kept during save.', 'reopened draft contains the latest edit');

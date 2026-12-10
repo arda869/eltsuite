@@ -15,7 +15,8 @@ try {
   await page.goto(`${base}/resource-hub/admin`);
   await page.getByRole('button', { name: '+ New lesson' }).click();
   await page.locator('.task-pick').filter({ hasText: 'Teacher notes' }).first().click();
-  await page.getByRole('region', { name: 'Teacher notes' }).getByRole('textbox', { name: 'Notes' }).fill('PRIVATE TEACHER GUIDANCE');
+  // Teacher notes are a page of their own, edited in the middle like a task (no notes pane under it).
+  await page.locator('.frame-body').getByRole('textbox', { name: 'Teacher notes' }).fill('PRIVATE TEACHER GUIDANCE');
   await page.locator('.task-pick').filter({ hasText: 'Learner task' }).first().click();
   await page.getByRole('textbox', { name: 'Learner task' }).fill('Only Learner A reads this.');
   await page.locator('.task-insert').last().locator('summary').click();
@@ -37,9 +38,11 @@ try {
   await page.getByRole('button', { name: 'Show task settings' }).click();
   await page.getByRole('complementary', { name: 'Task settings' }).waitFor();
   await page.getByRole('button', { name: 'Hide task settings' }).click();
-  await page.getByRole('button', { name: 'Save draft' }).click();
+  // The draft saves by itself.
   await page.getByRole('status').filter({ hasText: 'Saved' }).waitFor();
   await page.reload();
-  assert.match(await page.getByRole('region', { name: 'Teacher notes' }).innerText(), /PRIVATE TEACHER GUIDANCE/, 'private notes survive reload in the Classes-style notes pane');
+  await page.locator('.task-pick').filter({ hasText: 'Teacher notes' }).first().click();
+  assert.match(await page.locator('.frame-body').innerText(), /PRIVATE TEACHER GUIDANCE/, 'private notes survive reload on their own page');
+  assert.equal(await page.locator('.rhl .pn, .rhl .presenter-notes').count(), 0, 'no notes pane under the task');
   console.log('PASS Resource Hub learner preview isolates A/B content and private teacher notes.');
 } finally { await browser.close(); }

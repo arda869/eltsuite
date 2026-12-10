@@ -2,8 +2,6 @@ import { LessonTaskSurface, LessonEditorShell, LessonSettingsTabs, LessonSetting
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { TaskEditor } from '../editor/TaskEditor';
 import { LessonStart, isBlankTask } from '../editor/LessonStart';
-import { NotesEditor, NotesView } from '../editor/NotesEditor';
-import { PresenterNotes, usePresenterNotes } from '../components/PresenterNotes';
 import { InstrEditor, InstrView } from '../editor/InstrEditor';
 import { InstructionPair } from '../editor/InstructionPair';
 import { TaskRenderer } from '../components/TaskRenderer';
@@ -63,17 +61,6 @@ function Insert({ label, open, onOpen, onPick, canVersion }: { label: string; op
   );
 }
 
-const plainText = (node: { text?: string; content?: Array<{ text?: string; content?: unknown[] }> } | null | undefined): string => {
-  if (!node) return '';
-  return [node.text ?? '', ...(node.content ?? []).map(child => plainText(child as typeof node))].filter(Boolean).join(' ');
-};
-
-const simpleNote = (node: { type?: string; content?: unknown[] } | null | undefined): boolean => {
-  if (!node) return true;
-  if (!['doc', 'paragraph', 'text', 'heading', 'bulletList', 'orderedList', 'listItem', 'blockquote', 'hardBreak'].includes(node.type ?? '')) return false;
-  return (node.content ?? []).every(child => simpleNote(child as typeof node));
-};
-
 export function HubLessonEditor({ draft, editable, active, setActive, patch, patchSection, onIdentity, generatedAnswers, paper, preview, publishing, checks, onSuiteScriptTask, suiteTask }: Props) {
   const sections = draft.sections;
   const section = sections.find((s) => s.id === active) ?? sections[0];
@@ -84,7 +71,6 @@ export function HubLessonEditor({ draft, editable, active, setActive, patch, pat
   // The same side panels as a lesson in Classes: arrow tabs to hide them, handles to resize them.
   const panels = usePanels('rh.editorPanels', 1100);
   const paperSplit = useLessonPaperSplit();
-  const notesPane = usePresenterNotes('rhl.notesPane', 150);
   const isLesson = draft.resourceType === 'lesson';
 
   const insert = (k: 'learner' | 'teacher' | 'version', before: string | null) => {
@@ -123,8 +109,8 @@ export function HubLessonEditor({ draft, editable, active, setActive, patch, pat
 
   let n = 0;
   const label = (s: HubEditorSection) => (s.versionLabel ? `${s.title} · ${s.versionLabel}` : s.title) || (s.audience === 'teacher' ? 'Teacher notes' : 'Task');
-  const noteSection = section?.kind === 'notes' ? section : sections.find(item => item.kind === 'notes' && item.audience === 'teacher');
-  const frameSection = section?.kind === 'notes' ? sections.find(item => item.audience === 'learner') ?? section : section;
+  // Teacher notes are a page of their own in the list, edited here like a task, never a pane under it.
+  const frameSection = section;
   const teacher = frameSection?.audience === 'teacher';
   const learnerSeat = frameSection?.versionGroup ? Math.max(0, draft.sections.filter(item => item.versionGroup === frameSection.versionGroup).findIndex(item => item.id === frameSection.id)) : 0;
   const frame = frameSection && (
@@ -252,13 +238,6 @@ export function HubLessonEditor({ draft, editable, active, setActive, patch, pat
             <section className="rhl-paper-edit" aria-label="Edit the task">{suiteTask ?? frame}</section>
           </div>
         </main>
-        {noteSection && <PresenterNotes pane={notesPane} hasNotes={!!plainText(noteSection.content).trim()}>
-          {section?.kind === 'notes' && <details className="rhl-note-details"><summary>Page title and introduction</summary><label>Title<input value={noteSection.title} disabled={!editable} onChange={event => patchSection(noteSection.id, { title: event.target.value })} /></label><label>Introduction<textarea value={noteSection.instructions} disabled={!editable} onChange={event => patchSection(noteSection.id, { instructions: event.target.value })} /></label></details>}
-          {editable ? simpleNote(noteSection.content)
-            ? <NotesEditor key={noteSection.id} className="pn-editor" doc={noteSection.content} text={plainText(noteSection.content)} onChange={content => patchSection(noteSection.id, { content })} placeholder="Click to add notes" />
-            : <TaskEditor key={noteSection.id} compact textOnly content={noteSection.content} onChange={content => patchSection(noteSection.id, { content })} classId="" label="Teacher notes" />
-            : simpleNote(noteSection.content) ? <NotesView doc={noteSection.content} text={plainText(noteSection.content)} /> : <LocalActivityMode.Provider value={true}><TaskRenderer content={noteSection.content} responses={{}} disabled classId="" /></LocalActivityMode.Provider>}
-        </PresenterNotes>}
       </div>
 </LessonEditorShell>
   );

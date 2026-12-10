@@ -2815,6 +2815,55 @@ const J = {
     if(s.errors.length)throw Error(s.errors.join('; '));
     return s;
   },
+  'Resource Hub editor saves by itself with no notes pane, SuiteScript opens at once and keeps its first line, and pictures centre with settings shown in full': async (b) => {
+    const s=await session(b);const p=s.p;
+    await p.evaluate(()=>{const fs=JSON.parse(localStorage.getItem('mockfs'));fs['superAdmins/teacher@example.com']={name:'Arda',by:'x',byName:'The owner',at:Date.now()};localStorage.setItem('mockfs',JSON.stringify(fs));});
+    await p.setViewportSize({width:1440,height:900});
+    await p.goto(`${BASE}/resource-hub/admin`);
+    await p.getByRole('button',{name:'+ New activity',exact:true}).click();
+    await p.getByRole('radio',{name:'Screen'}).click();
+    if(await p.getByRole('button',{name:'Save draft'}).count())throw Error('The Resource Hub editor still has a Save draft button');
+    if(await p.locator('.rhl .pn, .rhl .presenter-notes').count())throw Error('The Resource Hub editor still shows a notes pane under the task');
+    // An empty task is ready to type in, and what you type saves by itself.
+    await p.locator('.frame-body .ProseMirror').first().click();await p.keyboard.type('Read the text and answer the questions.');
+    for(let i=0;i<3;i++)await p.keyboard.press('Backspace');await p.keyboard.press('Control+Backspace');await p.keyboard.type('questions.');
+    await p.waitForFunction(()=>document.querySelector('.rhl-saved')?.textContent==='Saved',null,{timeout:8000}).catch(async()=>{throw Error('The draft did not save by itself: '+await p.locator('.rhl-saved').innerText())});
+    // Teacher notes are a page of their own.
+    await p.locator('.task-pick').filter({hasText:'Teacher notes'}).first().click();
+    await p.locator('.frame-body').getByRole('textbox',{name:'Teacher notes'}).waitFor({timeout:4000}).catch(()=>{throw Error('Teacher notes do not open as their own page')});
+    await p.locator('.task-pick').filter({hasText:'Learner task'}).first().click();
+    // SuiteScript opens straight after typing, whole activity included, with no problem on an untitled draft.
+    await p.locator('.frame-body .ProseMirror').first().click();await p.keyboard.type(' Then compare.');
+    await p.getByRole('button',{name:'SuiteScript',exact:true}).click();await p.getByRole('menuitem',{name:/Edit lesson as SuiteScript/}).click();
+    const code=p.locator('textarea.ss-source__textarea');await code.waitFor();await p.waitForTimeout(800);
+    if(await p.locator('.rhl-error').count())throw Error('SuiteScript asks first: '+await p.locator('.rhl-error').innerText());
+    if(!(await code.inputValue()).includes('Then compare.'))throw Error('SuiteScript opened without the latest typing');
+    const status=()=>p.locator('.ss-source__status button').first().innerText();
+    if(/problem/.test(await status()))throw Error('A new activity opens in SuiteScript with '+await status());
+    // Ctrl+Backspace at the start of line 2 leaves “SuiteScript v1” alone.
+    await code.evaluate(t=>{t.focus();const i=t.value.indexOf('\n')+1;t.setSelectionRange(i,i);});
+    await p.keyboard.press('Control+Backspace');await p.keyboard.press('Backspace');await p.waitForTimeout(400);
+    if(!(await code.inputValue()).startsWith('SuiteScript v1\n@activity('))throw Error('Backspace removed part of the SuiteScript v1 line');
+    if(/problem/.test(await status()))throw Error('Backspace at the top made a problem: '+await status());
+    await p.keyboard.press('Escape');await code.waitFor({state:'detached',timeout:5000}).catch(()=>{});
+    // A picture's settings show in full beside it, and Centre centres it.
+    await p.goto(`${BASE}/dev.html?seed&as=teacher`);await p.waitForFunction(()=>window.__mockReady);
+    const demo=await p.evaluate(async()=>(await import('/test/public-shots-seed.ts')).seedPublicShots());
+    await p.goto(`${BASE}/class/${demo.classId}/lesson/${demo.itemId}`);
+    await p.locator('.frame-body .ProseMirror').first().waitFor();
+    const screen=p.getByRole('radio',{name:/^Screen/});if((await screen.getAttribute('aria-checked'))!=='true')await screen.click();
+    if(await p.getByRole('button',{name:'Edit task'}).count())await p.getByRole('button',{name:'Edit task'}).first().click();
+    await p.locator('.ProseMirror[aria-label=Task]').first().evaluate(el=>{el.editor.chain().focus('end').insertContent({type:'paragraph',content:[{type:'picture',attrs:{src:'/shots/h1-laptop.webp',w:300}}]}).run();});
+    const pic=p.locator('.pic-node .pic').last();await pic.scrollIntoViewIfNeeded();await pic.click();
+    const pop=p.locator('.pic-pop');await pop.waitFor();await p.waitForTimeout(300);
+    const box=await pop.evaluate(e=>{const r=e.getBoundingClientRect();const bar=document.querySelector('.topbar')?.getBoundingClientRect();return {top:r.top,bottom:r.bottom,scroll:e.scrollHeight-e.clientHeight,bar:bar?bar.bottom:0,vh:innerHeight};});
+    if(box.top<box.bar||box.bottom>box.vh||box.scroll>2)throw Error('The picture settings are cut off: '+JSON.stringify(box));
+    await pop.getByRole('radio',{name:'Centre'}).click();await p.waitForTimeout(300);
+    const mid=await p.evaluate(()=>{const e=document.querySelector('.ProseMirror[aria-label=Task]').getBoundingClientRect();const q=[...document.querySelectorAll('.pic-node .pic')].pop().getBoundingClientRect();return Math.abs((q.left+q.width/2)-(e.left+e.width/2));});
+    if(mid>24)throw Error(`Centre leaves the picture ${Math.round(mid)}px off the middle`);
+    if(s.errors.length)throw Error(s.errors.join('; '));
+    return s;
+  },
   'Gaps sit inside their sentence for learners on a phone and a computer, not as tall text boxes': async (b) => {
     const s=await session(b);
     const demo=await s.p.evaluate(async()=>(await import('/test/public-shots-seed.ts')).seedPublicShots());

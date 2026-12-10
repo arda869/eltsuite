@@ -136,7 +136,7 @@ export function parseSuiteScriptBundle(source: string, labels: SuiteScriptTypes 
     if (first.name === 'activity') {
       onlyNamed(first, ACTIVITY_FIELDS);
       if (first.positional.length > 1) throw new Error('Line 2: @activity accepts only one title.');
-      const title = asString(first.named.title ?? first.positional[0], 'Activity title', true);
+      const title = asString(first.named.title ?? first.positional[0] ?? '', 'Activity title');
       const minutes = first.named.minutes;
       if (minutes !== undefined && (!Number.isInteger(minutes) || Number(minutes) < 1 || Number(minutes) > 240)) throw new Error('Line 2: Activity minutes must be a whole number from 1 to 240.');
       activity = { title, ...Object.fromEntries(['level', 'aim', 'summary', 'focus'].filter(key => first.named[key] !== undefined).map(key => [key, asString(first.named[key], key)])), ...(minutes === undefined ? {} : { minutes: Number(minutes) }) };
@@ -159,7 +159,7 @@ export function parseSuiteScriptBundle(source: string, labels: SuiteScriptTypes 
       if (tasks.length >= 100) throw new Error(`Line ${at + 1}: A SuiteScript activity can contain at most 100 tasks.`);
       onlyNamed(marker, TASK_FIELDS);
       if (marker.positional.length > 1) throw new Error(`Line ${at + 1}: @task accepts only one title.`);
-      const title = asString(marker.named.title ?? marker.positional[0], 'Task title', true);
+      const title = asString(marker.named.title ?? marker.positional[0] ?? '', 'Task title');
       const kind = marker.named.kind === undefined ? 'task' : marker.named.kind;
       if (kind !== 'task' && kind !== 'section') throw new Error(`Line ${at + 1}: Task kind must be task or section.`);
       const layout = marker.named.layout;
