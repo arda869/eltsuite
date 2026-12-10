@@ -9345,3 +9345,33 @@ html:root .dp.k-pdf .pdff-bar { position: sticky; top: var(--suite-header-height
 :root { --chevron-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); }
 .chevron-after::after { content: ''; display: inline-block; width: 12px; height: 12px; background: currentColor; -webkit-mask: var(--chevron-mask) center / contain no-repeat; mask: var(--chevron-mask) center / contain no-repeat; transition: transform 0.15s ease; }
 details[open] > summary.chevron-after::after { transform: rotate(180deg); }
+
+/* A selection held while a menu has the focus (src/editor/holdSelection.ts): the same colour as ::selection. */
+.ProseMirror .pm-held-sel { background: color-mix(in srgb, var(--accent, #d98f63) 30%, transparent); }
+/* An empty name, title or time field in a text box is only there while you work in the box: clicking
+   out leaves the box as learners see it. */
+.tbox-node:not(.is-selected):not(:focus-within) .box-input:placeholder-shown { display: none; }
+/* Mind maps and trees with branches on branches (src/editor/diagramTree.ts). */
+.dg.is-deep.k-tree .dg-cells { grid-template-columns: repeat(var(--dg-cols), minmax(0, 1fr)); row-gap: 48px; column-gap: 12px; }
+.dg.is-deep.k-mind .dg-cells { grid-template-columns: repeat(var(--dg-cols), minmax(0, auto)); grid-auto-rows: minmax(48px, auto); justify-content: center; gap: 12px 48px; }
+.dg.is-deep .dg-cell { max-width: 220px; }
+.dg.is-deep .dg-cell:not(.main) { min-width: 96px; padding: 8px 12px; }
+/* The + on every box: below it in a tree, on its outer side in a mind map. */
+.dg-cell-add { position: absolute; z-index: 3; display: none; place-items: center; width: 22px; height: 22px; padding: 0; border-radius: 50%; border: 1px solid var(--dg-ink); background: var(--paper); color: var(--dg-ink); font: 600 15px/1 var(--sans); cursor: pointer; }
+.dg-cell:hover > .dg-cell-add, .dg-cell:focus-within > .dg-cell-add { display: grid; }
+.k-tree .dg-cell-add { left: calc(50% - 11px); bottom: -12px; }
+.k-mind .dg-cell-add { top: calc(50% - 11px); right: -12px; }
+.k-mind .dg-cell[data-side="l"] > .dg-cell-add { right: auto; left: -12px; }
+.dg-cell-add:hover { background: var(--dg-ink); color: #fff; }
+.dg.is-deep.k-tree .dg-cell:not(.main) { min-width: 0; max-width: 100%; }
+/* Multiple choice in a sentence or list, edited where it stands (src/editor/nodes.tsx ChoiceView). */
+.choice-chip.is-editing { cursor: default; background: none; box-shadow: none; }
+.c-opt-edit { gap: 6px; }
+.c-opt-in { min-width: 4ch; padding: 0 2px; border: 0; border-bottom: 1px solid var(--hair-strong); border-radius: 0; background: transparent; font: inherit; color: inherit; outline: none; }
+.c-opt-in:focus { border-bottom-color: var(--accent); }
+.c-opt-in::placeholder { color: var(--faint); font-style: italic; }
+.c-mark { display: inline-grid; place-items: center; flex: none; width: 22px; height: 22px; padding: 0; border: 1px solid var(--hair-strong); border-radius: 50%; background: var(--paper); color: var(--muted); font: 600 11px var(--sans); cursor: pointer; }
+.c-mark.right { background: #7f9c84; border-color: #7f9c84; color: #fff; }
+.c-mark .c-radio { margin: 0; }
+.opt-fb-row { display: flex; flex-direction: column; gap: 4px; font: 12px var(--sans); color: var(--muted); }
+.opt-fb-row .opt-fb { width: 100%; }

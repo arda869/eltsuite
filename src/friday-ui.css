@@ -630,3 +630,5 @@ body .dp .cd-main.has-nav.has-nav .dn, body .dp .cd-main.has-nav.has-nav.has-nav
 .editor-ctx .ctx-fmt-ic { position: relative; flex: none; display: grid; place-items: center; width: 20px; height: 20px; color: var(--ink); }
 .editor-ctx .ctx-fmt-ic::after { content: ''; position: absolute; left: 2px; right: 2px; bottom: -2px; height: 3px; border-radius: 2px; background: var(--sw); }
 .editor-ctx .ctx-fmt-ic.tc { font: 700 14px/1 var(--serif); color: var(--ink); }
+/* A question at rest in a lesson: the learner's view, not clickable inside, one click opens its editor. */
+.ar-lesson .ar-screen { pointer-events: none; }

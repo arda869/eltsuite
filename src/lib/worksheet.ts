@@ -89,7 +89,7 @@ export type Block =
   | { kind: 'snake'; letters: string }
   | { kind: 'cue'; attrs: Record<string, unknown> }
   | { kind: 'panels'; look: 'panels' | 'bubbles'; cols: number; panels: { badge: string; bubble: string; reply: boolean; blocks: Block[] }[] }
-  | { kind: 'diagram'; dkind: string; title: string; labels: string[]; cells: { label: string; blocks: Block[] }[] }
+  | { kind: 'diagram'; dkind: string; title: string; labels: string[]; cells: { label: string; blocks: Block[]; id?: string | null; parent?: string | null }[] }
   | { kind: 'media'; id: string; title: string; video: boolean; mode: string; game?: boolean }
   | { kind: 'subtask'; letter: string; text: string; blocks: Block[] };
 
@@ -705,7 +705,7 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
           const inner: Block[] = [];
           cur = inner;
           (c.content ?? []).forEach((k) => walk(k));
-          return { label: String(c.attrs?.label ?? ''), blocks: inner };
+          return { label: String(c.attrs?.label ?? ''), blocks: inner, id: (c.attrs?.id as string | null) ?? null, parent: (c.attrs?.parent as string | null) ?? null };
         });
         cur = prev;
         cur.push({ kind: 'diagram', dkind: String(a.kind ?? 'mind'), title: String(a.title ?? ''), labels: Array.isArray(a.labels) ? a.labels.map(String) : [], cells });

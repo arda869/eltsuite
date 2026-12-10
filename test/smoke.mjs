@@ -168,6 +168,122 @@ const J = {
   'Wishes: live answers keep the teacher’s place across docking': async b => {
     const s = await session(b); await liveAnswerMemory(s, BASE); return s;
   },
+  'Right-click keeps the selection, the menu opens 4 px from the pointer, and Young learners bubbles look the same while editing': async b => {
+    const s = await session(b);
+    const { classId, itemId } = s.demo;
+    await s.p.goto(`${BASE}/class/${classId}/lesson/${itemId}`);
+    await s.p.locator('.frame-body .ProseMirror').first().waitFor();
+    await s.p.getByText('Notice the rule').first().click();
+    const para = s.p.locator('.frame-body .ProseMirror > p').filter({ hasText: 'Tokyo' }).first();
+    await para.waitFor();
+    const at = await para.evaluate(el => { const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) { const i = n.data.indexOf('Tokyo'); if (i >= 0) { const r = document.createRange(); r.setStart(n, i); r.setEnd(n, i + 5); const b = r.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; } } return null; });
+    if (!at) throw Error('The demo sentence with “Tokyo” was not found.');
+    await s.p.mouse.dblclick(at.x, at.y);
+    await s.p.mouse.click(at.x, at.y, { button: 'right' });
+    const menu = s.p.locator('.ctx-menu').first();
+    await menu.waitFor();
+    const held = await s.p.locator('.pm-held-sel').allInnerTexts();
+    if (held.join('') !== 'Tokyo') throw Error(`The selection should stay marked while the menu is open, got ${JSON.stringify(held)}.`);
+    const box = await menu.boundingBox();
+    // 4 px from the pointer: right and below, or flipped left or above only when the window ends.
+    // If it fits neither way, it stays 8 px inside the window.
+    const win = await s.p.evaluate(() => ({ w: innerWidth, h: innerHeight }));
+    const near = (start, len, p, room) => Math.abs(start - (p + 4)) <= 1 || Math.abs(start + len - (p - 4)) <= 1 || (p + 4 + len > room - 8 && p - 4 - len < 8 && Math.abs(start - Math.max(8, room - 8 - len)) <= 1);
+    if (!near(box.x, box.width, at.x, win.w) || !near(box.y, box.height, at.y, win.h)) throw Error(`The menu should open 4 px from the pointer (${at.x}, ${at.y}), got ${JSON.stringify(box)}.`);
+    if (box.y < at.y && at.y + 4 + box.height <= win.h - 8) throw Error('The menu moved up although it fitted below.');
+    await s.p.keyboard.press('Escape');
+    await menu.waitFor({ state: 'hidden' });
+    if (await s.p.locator('.pm-held-sel').count()) throw Error('The held selection mark stayed after the menu closed.');
+
+    // Young learners: the bubbles and dialogue look the same while editing as after clicking out.
+    await s.p.evaluate(({ c, item }) => {
+      const fs = JSON.parse(localStorage.getItem('mockfs'));
+      fs[`classes/${c}`].lessonStyle = 'young';
+      fs[`classes/${c}/items/yl`] = { ...fs[`classes/${c}/items/${item}`], title: 'Bubbles', type: 'lesson', order: 93, hidden: false, locked: false, taskCount: 1 };
+      fs[`classes/${c}/items/yl/tasks/t1`] = { kind: 'task', title: 'Say hello', instructions: 'Read and say.', order: 0, hidden: false, locked: false, content: { type: 'doc', content: [
+        { type: 'textBox', attrs: { style: 'speech', tone: 'grey', label: '', meta: '', side: 'left', symbol: '' }, content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Hello' }] }] },
+        { type: 'dialogue', attrs: { speakers: ['A', 'B'], layout: 'stacked' }, content: [{ type: 'dialogueLine', attrs: { who: 0 }, content: [{ type: 'text', text: 'How are you?' }] }, { type: 'dialogueLine', attrs: { who: 1 }, content: [{ type: 'text', text: 'Fine.' }] }] },
+        { type: 'paragraph', content: [{ type: 'text', text: 'The end.' }] }] } };
+      localStorage.setItem('mockfs', JSON.stringify(fs));
+    }, { c: classId, item: itemId });
+    await s.p.goto(`${BASE}/class/${classId}/lesson/yl`);
+    await s.p.locator('.frame-body .ProseMirror .dl-text').first().waitFor();
+    const size = () => s.p.evaluate(() => [...document.querySelectorAll('.dl-text')].filter(e => e.offsetParent).map(e => getComputedStyle(e).fontSize));
+    const editing = await size();
+    if (await s.p.locator('.frame-body .tbox-node .box-input:visible').count()) throw Error('Empty speech-bubble fields should only show while you work in the bubble.');
+    // Click out: the empty part of the lesson list.
+    await s.p.mouse.click(120, 600);
+    await s.p.locator('.lesson-task-surface__preview .dl-text').first().waitFor();
+    const resting = await size();
+    if (!editing.length || editing.join() !== resting.join()) throw Error(`Dialogue lines changed size on click-out: ${editing} while editing, ${resting} after.`);
+    return s;
+  },
+  'Mind maps branch at any depth, choices are typed where they are, and task parts show their answers until you click them': async b => {
+    const s = await session(b);
+    const { classId, itemId } = s.demo;
+    await s.p.evaluate(({ c, item }) => {
+      const fs = JSON.parse(localStorage.getItem('mockfs'));
+      const P = t => ({ type: 'paragraph', content: [{ type: 'text', text: t }] });
+      const cell = t => ({ type: 'diagramCell', attrs: { label: '' }, content: [P(t)] });
+      fs[`classes/${c}/items/dg`] = { ...fs[`classes/${c}/items/${item}`], title: 'Maps', type: 'lesson', order: 94, hidden: false, locked: false, taskCount: 1 };
+      fs[`classes/${c}/items/dg/tasks/t1`] = { kind: 'task', title: 'Holidays', instructions: 'Add more words.', order: 0, hidden: false, locked: false, content: { type: 'doc', content: [
+        { type: 'diagram', attrs: { id: 'm1', kind: 'mind', title: '', labels: [] }, content: [cell('Holidays'), cell('transport'), cell('food')] },
+        { type: 'paragraph', content: [{ type: 'text', text: 'After the map.' }] }] } };
+      localStorage.setItem('mockfs', JSON.stringify(fs));
+    }, { c: classId, item: itemId });
+    await s.p.goto(`${BASE}/class/${classId}/lesson/dg`);
+    await s.p.locator('.frame-body .dg-cell').first().waitFor();
+    const transport = s.p.locator('.dg-cell').filter({ hasText: 'transport' }).first();
+    await transport.hover();
+    await transport.getByRole('button', { name: 'Add a branch to this box' }).click();
+    await s.p.keyboard.type('train');
+    await s.p.keyboard.press('Enter');
+    await s.p.keyboard.type('bus');
+    await s.p.keyboard.press('Tab');
+    await s.p.keyboard.type('double-decker');
+    await s.p.locator('.dg.is-deep').waitFor();
+    const tree = await s.p.locator('.task-editor .ProseMirror').first().evaluate(el => {
+      const d = el.editor.getJSON().content.find(n => n.type === 'diagram');
+      const cells = d.content.map(c => ({ text: c.content?.[0]?.content?.[0]?.text, id: c.attrs.id, parent: c.attrs.parent }));
+      const byText = t => cells.find(c => c.text === t);
+      const idOf = t => byText(t)?.id;
+      return { under: t => 0, train: byText('train')?.parent === idOf('transport'), bus: byText('bus')?.parent === idOf('transport'), dd: byText('double-decker')?.parent === idOf('bus'), order: cells.map(c => c.text) };
+    });
+    if (!tree.train || !tree.bus || !tree.dd) throw Error(`+ , Enter and Tab should add a branch, a sibling and a child: ${JSON.stringify(tree)}.`);
+    const busBox = await s.p.locator('.dg-cell').filter({ hasText: /^bus/ }).first().boundingBox();
+    const ddBox = await s.p.locator('.dg-cell').filter({ hasText: 'double-decker' }).first().boundingBox();
+    if (!(ddBox.x > busBox.x + busBox.width)) throw Error('A third-level box should sit a column further out than its parent.');
+
+    // Choices: the options are typed where they are, and the panel only holds settings.
+    await s.p.goto(`${BASE}/class/${classId}/lesson/${itemId}`);
+    await s.p.locator('.frame-body .ProseMirror').first().waitFor();
+    await s.p.getByText('Practice', { exact: true }).first().click();
+    const option = s.p.getByText('I am going to Paris.').first();
+    await option.waitFor();
+    const ob = await option.boundingBox();
+    await s.p.mouse.click(ob.x + ob.width - 2, ob.y + ob.height / 2);
+    const chip = s.p.locator('.choice-chip.is-editing').first();
+    await chip.waitFor();
+    await s.p.waitForFunction(() => document.activeElement?.classList.contains('c-opt-in'));
+    await s.p.keyboard.type(' soon');
+    const values = await chip.locator('input.c-opt-in').evaluateAll(es => es.map(e => e.value));
+    if (values[2] !== 'I am going to Paris. soon' || values[0].endsWith('soon')) throw Error(`Typing should go into the option that was clicked: ${JSON.stringify(values)}.`);
+    if (await s.p.locator('.choice-pop input[aria-label^="Option"]').count()) throw Error('The choice panel should hold settings only, not the options.');
+    await s.p.keyboard.press('Escape');
+
+    // Matching rests as the learner sees it, with the answers, until you click into it.
+    // The question and its options are one paragraph: click its first words, not its middle.
+    await s.p.getByText('Which sentence talks about an experience?').click({ position: { x: 8, y: 8 } });
+    if (await s.p.locator('.choice-pop').count()) throw Error('Clicking out of the choices should close their settings.');
+    const resting = s.p.locator('.ar-lesson').first();
+    await resting.waitFor();
+    if (!await resting.locator('.ar-screen').count()) throw Error('A task part you are not working in should show as the learner sees it.');
+    const never = resting.getByText('never', { exact: true }).first();
+    const nb = await never.boundingBox();
+    await s.p.mouse.click(nb.x + nb.width / 2, nb.y + nb.height / 2);
+    await s.p.waitForFunction(() => document.activeElement?.value === 'never');
+    return s;
+  },
   'Confirmations name what goes, end “You can’t undo this.” and the button names the action': async b => {
     const s = await session(b);
     await s.p.goto(`${BASE}/class/${s.demo.classId}`);
@@ -4500,8 +4616,8 @@ const J = {
     await p.getByRole('button', { name: 'Save changes', exact: true }).click();
     await see(p, '.routing-error:has-text("another session")', 'conflicting settings detected');
     if (!await p.getByRole('button', { name: 'Save changes', exact: true }).isDisabled()) throw Error('Conflicted choices must not be saved');
-    p.once('dialog', dialog => dialog.accept());
     await p.getByRole('button', { name: 'Reload latest settings', exact: true }).click();
+    await p.getByRole('dialog').filter({ hasText: 'Reload the latest settings?' }).getByRole('button', { name: 'Reload settings', exact: true }).click();
     await see(p, '.routing-savebar:has-text("All changes saved")', 'conflict resolved from latest settings');
     const eleven = p.locator('.routing-key-card').filter({ has: p.getByRole('heading', { name: 'ElevenLabs', exact: true }) });
     await eleven.getByRole('button', { name: 'Check connection' }).click();

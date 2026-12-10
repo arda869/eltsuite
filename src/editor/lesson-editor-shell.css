@@ -57,7 +57,8 @@
 .lesson-task-surface:not(.is-editing) .task-editor > :not(.toolbar) { display: none; }
 /* With the editing area hidden, the bar's own box is just the bar, so the box itself stays at the top while you scroll. */
 .frame-body .lesson-task-surface:not(.is-editing) > .lesson-task-surface__editor { position: sticky; top: -16px; z-index: 6; }
-.lesson-task-surface__preview { position: relative; min-height: 100px; cursor: text; }
+.lesson-task-surface__preview { position: relative; min-height: 100px; padding-bottom: 48px; cursor: text; }
+/* The Edit task button sits in that space, under the task, never on top of its last line. */
 /* The answers view lines up with the text being edited, which leaves room for the drag handles. */
 .lesson-task-surface:has(.task-editor.with-handles) > .lesson-task-surface__preview { margin-left: 30px; }
 @media (hover: none), (max-width: 760px) { .lesson-task-surface:has(.task-editor.with-handles) > .lesson-task-surface__preview { margin-left: 0; } }

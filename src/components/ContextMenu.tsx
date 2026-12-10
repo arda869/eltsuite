@@ -6,6 +6,7 @@ import { tell } from '../lib/ask';
 import { useMenuKeys } from './menuKeys';
 import { createPortal } from 'react-dom';
 import { UiIcon } from './UiIcon';
+import { placeAtPointer } from './placeMenu';
 
 // Right-click menus, the same everywhere: openMenu(event, items) from any onContextMenu.
 // <MenuHost/> is mounted once, next to the dialogs.
@@ -75,6 +76,8 @@ export function MenuHost() {
   useLayoutEffect(() => {
     if (!open || !ref.current) return setPos(null);
     const r = ref.current.getBoundingClientRect();
+    // Right-click: 4 px from the pointer, flipping only at the window's edge.
+    if (open.anchorTop === undefined) return setPos(placeAtPointer(open, r));
     // Leave a little room for subpixel rounding on short phone viewports.
     const inset = 10;
     const below = window.innerHeight - open.y - inset;
