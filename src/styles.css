@@ -9316,3 +9316,21 @@ html:root .dp.k-pdf .pdff-bar { position: sticky; top: var(--suite-header-height
 .dialog.gallery { height:min(820px,86dvh); max-height:86dvh; }
 .dialog.gallery .gallery-main { max-height:none; overflow:auto; }
 .dialog.gallery .gallery-nav { min-height:0; overflow:auto; }
+
+/* Picture size: Screen | Paper, then a width and a height. A set height crops; it never stretches. */
+.pic-size-row { flex-direction: row; align-items: center; justify-content: space-between; }
+.pic-size-for .seg { min-width: 132px; }
+.pic-dims { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.pic-dim { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.pic-dim > span:first-child { color: var(--muted); }
+/* One height in the picture settings: tabs and the width and height boxes are all 30 px. */
+.pic-pop .seg { box-sizing: border-box; height: 30px; }
+.pic-pop .seg button { height: 26px; }
+.pic-pop .pic-dim input.input { box-sizing: border-box; width: 100%; min-width: 0; height: 30px; min-height: 30px; padding: 0 8px; font-size: 13px; line-height: 28px; }
+.pic-dim__unit { color: var(--muted); font-size: 12px; }
+.pic-dims-note { font-size: 12px; color: var(--muted); line-height: 1.4; }
+.pic-same { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }
+.pic.pic-fixed-h { overflow: hidden; container-type: size; }
+.pic.pic-fixed-h > img, .pic.pic-fixed-h > .pic-clip > img { width: 100%; height: 100%; object-fit: cover; }
+.pic.pic-fixed-h > .pic-clip { display: block; height: 100%; }
+.pic.pic-fixed-h .pic-crop { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: max(100cqw, calc(100cqh * var(--pic-ar, 1))); }

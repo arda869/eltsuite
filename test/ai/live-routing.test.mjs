@@ -12,9 +12,9 @@ const openaiResponse = { status: 'completed', output: [{ content: [{ type: 'outp
 function dbWith(getData) { return { doc(path) { assert.equal(path, LIVE_ROUTING_DOCUMENT); return { async get() { const data = getData(); return { exists: data !== null, data: () => data }; } }; } }; }
 
 test('every registered action has an explicit default and compatible model choices', () => {
-  assert.equal(TEXT_ACTIONS.length, 29);
+  assert.equal(TEXT_ACTIONS.length, 30);
   assert.equal(MEDIA_ACTIONS.length, 14);
-  assert.equal(AI_ACTIONS.length, 43);
+  assert.equal(AI_ACTIONS.length, 44);
   assert.deepEqual(TEXT_ACTIONS.map(action => action.id).sort(), Object.keys(JOB_MODEL).sort());
   for (const action of TEXT_ACTIONS) {
     assert.equal(action.defaultModel, JOB_MODEL[action.id]);

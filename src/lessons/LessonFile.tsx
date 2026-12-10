@@ -396,7 +396,7 @@ export function LessonFile({ d, canEdit, headerSlot, viewSlot }: { d: SharedDoc;
                     </span>
                   )}
                 </div>
-                {cur.kind === 'task' && (canEdit ? <InstructionPair screen={<InstrEditor classId={'user:' + d.owner} doc={cur.instrDoc ?? null} text={cur.instructions} suiteScriptEnabled onChange={(docJ, text) => patch(cur.id, { instrDoc: docJ, instructions: text })} />} paperDoc={cur.print?.instrDoc} paperText={cur.print?.instr} onPaper={(instrDoc, instr) => patch(cur.id, { print: { ...(cur.print ?? {}), instrDoc, instr } }, 0)} paperEditor={{ classId: 'user:' + d.owner, suiteScriptEnabled: true }} /> : <InstrView classId={'user:' + d.owner} doc={cur.instrDoc ?? null} text={cur.instructions} />)}
+                {cur.kind === 'task' && (canEdit ? <InstructionPair screen={<InstrEditor classId={'user:' + d.owner} doc={cur.instrDoc ?? null} text={cur.instructions} suiteScriptEnabled onChange={(docJ, text) => patch(cur.id, { instrDoc: docJ, instructions: text })} />} paperDoc={cur.print?.instrDoc} paperText={cur.print?.instr} onPaper={(instrDoc, instr) => patch(cur.id, { print: { ...(cur.print ?? {}), instrDoc, instr } }, 0)} paperEditor={{ classId: 'user:' + d.owner, suiteScriptEnabled: true }} forPaper={{ instruction: cur.instructions ?? '', content: cur.content }} /> : <InstrView classId={'user:' + d.owner} doc={cur.instrDoc ?? null} text={cur.instructions} />)}
                 {cur.kind === 'section' && <span className="hint">A section groups the tasks under it, as in a class lesson.</span>}
               </div>
               {cur.kind === 'task' && <div className="frame-body lf-body">

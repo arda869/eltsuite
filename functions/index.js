@@ -35,6 +35,7 @@ import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 initializeApp();
 export { appliedLinguistics, appliedLinguisticsAnalysis } from './linguistics/index.js';
 export { helpAssistant } from './help/index.js';
+export { paperInstruction } from './ai/paper-instruction.js';
 export { teachingDefinition } from './definitions/index.js';
 export { prepareLessonMedia } from './ai/media-worker.js';
 export { lessonAssistant } from './ai/assistant.js';

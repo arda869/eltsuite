@@ -13,6 +13,7 @@ import { useEditorClass } from './context';
 import { PIC_QUALITY, preparePicture, uploadPicture, useImageSrc, type PicQuality } from './PackNode';
 import { usePopPos } from './usePopPos';
 import { listLabel } from '../lib/listLabel';
+import { PIC_PAPER_MM } from '../lib/paperPlacement';
 import { cropStyles, filterCss, PicCover, PictureEditor, type CoverMode, type CoverProps } from './PicEdit';
 import { useAuth } from '../lib/auth';
 import { mediaIn, type ArchiveItem } from '../lib/archive';
@@ -35,6 +36,7 @@ export const PIC_SIZES: { k: PicSize; label: string }[] = [
   { k: 'l', label: 'Large' },
   { k: 'full', label: 'Full width' },
 ];
+const SIZE_FOR: { k: 'screen' | 'paper'; label: string }[] = [{ k: 'screen', label: 'Screen' }, { k: 'paper', label: 'Paper' }];
 export const PIC_MARKS: { k: PicMark; label: string }[] = [
   { k: '', label: 'None' },
   { k: '1', label: '1, 2, 3' },
@@ -77,8 +79,8 @@ export const GRIDS = [
 export type PicTag = { id: string; x: number; y: number; text: string };
 type TagEdit = { onMove: (id: string, x: number, y: number) => void; onText: (id: string, text: string) => void; onDelete: (id: string) => void; focus?: string };
 
-type FrameProps = { w?: number; children?: React.ReactNode; src: string; alt?: string; size?: string; label?: string; classId: string; crop?: string; ar?: number; filter?: string; cover?: CoverProps; coverHint?: string; tags?: PicTag[]; tagEdit?: TagEdit; enlarge?: boolean };
-export function PicFrame({ src, alt, size, label, classId, crop, ar, filter, cover, coverHint, w, children, tags, tagEdit, enlarge }: FrameProps) {
+type FrameProps = { w?: number; h?: number; children?: React.ReactNode; src: string; alt?: string; size?: string; label?: string; classId: string; crop?: string; ar?: number; filter?: string; cover?: CoverProps; coverHint?: string; tags?: PicTag[]; tagEdit?: TagEdit; enlarge?: boolean };
+export function PicFrame({ src, alt, size, label, classId, crop, ar, filter, cover, coverHint, w, h, children, tags, tagEdit, enlarge }: FrameProps) {
   const url = useImageSrc(classId, src);
   const [viewerOpen, setViewerOpen] = useState(false);
   const opener = useRef<HTMLSpanElement>(null);
@@ -89,7 +91,7 @@ export function PicFrame({ src, alt, size, label, classId, crop, ar, filter, cov
   const inner = (
     <>
       {cs.box ? (
-        <span className="pic-crop" style={cs.box}>
+        <span className="pic-crop" style={h ? { ...cs.box, ['--pic-ar' as string]: String(ar) } : cs.box}>
           {img}
         </span>
       ) : (
@@ -102,7 +104,7 @@ export function PicFrame({ src, alt, size, label, classId, crop, ar, filter, cov
   );
   const tagged = !!(tags?.length || tagEdit);
   return (
-    <span ref={opener} className={'pic pic-' + (w ? 'w' : size || 'm') + (cover ? ' has-cover' : '') + (tagged ? ' has-tags' : '') + (canEnlarge ? ' can-enlarge' : '')} style={w ? { width: w } : undefined} role={canEnlarge ? 'button' : undefined} tabIndex={canEnlarge ? 0 : undefined} aria-label={canEnlarge ? `View ${alt || 'picture'} larger` : undefined} title={canEnlarge ? 'View picture larger' : undefined} onClick={canEnlarge ? (e) => { if ((e.target as HTMLElement).closest('a, button, input')) return; setViewerOpen(true); } : undefined} onKeyDown={canEnlarge ? (e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); setViewerOpen(true); } } : undefined}>
+    <span ref={opener} className={'pic pic-' + (w ? 'w' : size || 'm') + (h ? ' pic-fixed-h' : '') + (cover ? ' has-cover' : '') + (tagged ? ' has-tags' : '') + (canEnlarge ? ' can-enlarge' : '')} style={w || h ? { ...(w ? { width: w } : {}), ...(h ? { height: h } : {}) } : undefined} role={canEnlarge ? 'button' : undefined} tabIndex={canEnlarge ? 0 : undefined} aria-label={canEnlarge ? `View ${alt || 'picture'} larger` : undefined} title={canEnlarge ? 'View picture larger' : undefined} onClick={canEnlarge ? (e) => { if ((e.target as HTMLElement).closest('a, button, input')) return; setViewerOpen(true); } : undefined} onKeyDown={canEnlarge ? (e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); setViewerOpen(true); } } : undefined}>
       {tagged ? <span className="pic-clip">{inner}</span> : inner}
       {(tags ?? []).map((t) => (tagEdit ? <EditTag key={t.id} t={t} edit={tagEdit} /> : <span key={t.id} className="pic-tag" style={{ left: `${t.x}%`, top: `${t.y}%` }}>{t.text}</span>))}
       {canEnlarge && <span className="pic-enlarge-cue" aria-hidden="true"><UiIcon name="zoomIn" size={17} /><span>View larger</span></span>}
@@ -242,9 +244,46 @@ function EditTag({ t, edit }: { t: PicTag; edit: TagEdit }) {
   );
 }
 
+// Screen pixels to printed mm, on the same scale as the old sizes (300 px on screen is 46 mm).
+const pxToMm = (px: number) => Math.max(PIC_PAPER_MM.min, Math.min(PIC_PAPER_MM.max, Math.round(px * 46 / 300)));
+
+// A width or height you type. It is kept when you press Enter or leave the field; an empty height
+// means “keep the picture's shape”.
+function DimField({ label, unit, value, auto, min, max, onSet }: { label: string; unit: string; value: number; auto?: number; min: number; max: number; onSet: (v: number | null) => void }) {
+  const [text, setText] = useState(value ? String(value) : '');
+  useEffect(() => setText(value ? String(value) : ''), [value]);
+  const commit = () => {
+    const t = text.trim();
+    if (!t) { if (auto !== undefined) onSet(null); else setText(value ? String(value) : ''); return; }
+    const v = Math.round(Number(t));
+    if (!Number.isFinite(v) || v <= 0) { setText(value ? String(value) : ''); return; }
+    const c = Math.min(max, Math.max(min, v));
+    setText(String(c));
+    if (c !== value) onSet(c);
+  };
+  return (
+    <label className="pic-dim">
+      <span>{label}</span>
+      <input
+        type="number"
+        className="input"
+        inputMode="numeric"
+        min={min}
+        max={max}
+        value={text}
+        placeholder={auto !== undefined ? String(auto || '') : undefined}
+        onChange={(e) => setText(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); commit(); } }}
+      />
+      <span className="pic-dim__unit">{unit}</span>
+    </label>
+  );
+}
+
 function PictureView({ node, updateAttributes, deleteNode, selected, editor, getPos }: NodeViewProps) {
   const { classId } = useEditorClass();
-  const a = node.attrs as { w: number; src: string; alt: string; credit?:string; designerId?:string; size: PicSize; mark: PicMark; crop: string; ar: number; filter: string; cover: CoverMode; grid: number; coverBy: string; pid: string; tags: PicTag[]; bw?: string; generatedBrief?: Record<string, unknown> };
+  const a = node.attrs as { w: number; h: number; src: string; alt: string; credit?:string; designerId?:string; size: PicSize; mark: PicMark; crop: string; ar: number; filter: string; cover: CoverMode; grid: number; coverBy: string; pid: string; tags: PicTag[]; bw?: string; generatedBrief?: Record<string, unknown> };
   const [open, setOpen] = useState(false);
   const [briefOpen, setBriefOpen] = useState(false);
   const replacementFile = useRef<HTMLInputElement>(null);
@@ -352,6 +391,17 @@ function PictureView({ node, updateAttributes, deleteNode, selected, editor, get
     return () => document.removeEventListener('mousedown', close);
   }, [open, editing]);
   const hint = a.cover === 'grid' ? `Covered by ${a.grid || 3} × ${a.grid || 3} boxes` : a.cover === 'tap' ? 'Covered until clicked' : '';
+  const [sizeFor, setSizeFor] = useState<'screen' | 'paper'>('screen');
+  const paper = (node.attrs.print ?? null) as { mm: number; hmm?: number } | null;
+  // The size the picture shows at now, so the fields start from what the teacher sees.
+  const [shown, setShown] = useState({ w: 300, h: 200 });
+  useEffect(() => {
+    if (!open) return;
+    const r = ref.current?.querySelector('.pic')?.getBoundingClientRect();
+    if (r && r.width) setShown({ w: Math.round(r.width), h: Math.round(r.height) });
+  }, [open, a.w, a.h, a.size, a.src]);
+  // The width this picture prints at now, in mm, so a paper width starts there.
+  const screenMm = a.w ? pxToMm(a.w) : ({ s: 28, m: 46, l: 70, full: 180 } as Record<string, number>)[a.size || 'm'] ?? 46;
   const seg = <K extends string>(list: { k: K; label: string }[], cur: K, set: (k: K) => void, aria: string) => (
     <span className="seg small-seg" role="radiogroup" aria-label={aria}>
       {list.map((o) => (
@@ -364,7 +414,7 @@ function PictureView({ node, updateAttributes, deleteNode, selected, editor, get
   return (
     <NodeViewWrapper as="span" className={'pic-node' + (selected ? ' is-selected' : '')} ref={ref}>
       <span className={placing ? 'pic-placing' : ''} contentEditable={false} onClick={(e) => place(e) || setOpen(true)} title={placing ? 'Click where the label goes' : 'Picture settings'}>
-        <PicFrame src={a.src} alt={a.alt} size={a.size} w={dragW ?? a.w} label={label} classId={classId} crop={a.crop} ar={a.ar} filter={a.filter} coverHint={hint} tags={tags} tagEdit={tagEdit}>
+        <PicFrame src={a.src} alt={a.alt} size={a.size} w={dragW ?? a.w} h={a.h} label={label} classId={classId} crop={a.crop} ar={a.ar} filter={a.filter} coverHint={hint} tags={tags} tagEdit={tagEdit}>
           {editor.isEditable && (['nw', 'ne', 'sw', 'se'] as const).map((c) => <i key={c} className={'pic-corner c-' + c} onPointerDown={(e) => resize(e, c)} onClick={(e) => e.stopPropagation()} aria-hidden="true" />)}
         </PicFrame>
       </span>
@@ -396,10 +446,30 @@ function PictureView({ node, updateAttributes, deleteNode, selected, editor, get
       {open && (
         <span className="gap-pop pic-pop" style={popStyle} contentEditable={false}>
           <span className="pop-type">Picture</span>
-          <span className="pic-row">
+          <span className="pic-row pic-size-row">
             <span className="hint">Size</span>
-            {seg(PIC_SIZES, a.w ? ('' as PicSize) : a.size || 'm', (k) => updateAttributes({ size: k, w: 0 }), 'Size')}
+            <span className="pic-size-for">{seg(SIZE_FOR, sizeFor, setSizeFor, 'Size for')}</span>
           </span>
+          {sizeFor === 'screen' ? (
+            <span className="pic-dims" role="group" aria-label="Size on screen">
+              <DimField label="Width" unit="px" value={a.w || shown.w} min={40} max={1200} onSet={(v) => updateAttributes({ w: v ?? 0 })} />
+              <DimField label="Height" unit="px" value={a.h || 0} auto={shown.h} min={20} max={1600} onSet={(v) => updateAttributes({ h: v ?? 0 })} />
+            </span>
+          ) : (
+            <>
+              <label className="pic-same">
+                <input type="checkbox" checked={!paper} onChange={(e) => updateAttributes({ print: e.target.checked ? null : { mm: screenMm, ...(a.h ? { hmm: pxToMm(a.h) } : {}) } })} />
+                Same as screen
+              </label>
+              {paper && (
+                <span className="pic-dims" role="group" aria-label="Size on paper">
+                  <DimField label="Width" unit="mm" value={paper.mm || screenMm} min={PIC_PAPER_MM.min} max={PIC_PAPER_MM.max} onSet={(v) => updateAttributes({ print: { ...paper, mm: v ?? screenMm }, placement: null })} />
+                  <DimField label="Height" unit="mm" value={paper.hmm || 0} auto={Math.round((paper.mm || screenMm) * (shown.h / (shown.w || 1)))} min={PIC_PAPER_MM.min} max={260} onSet={(v) => updateAttributes({ print: { mm: paper.mm || screenMm, ...(v ? { hmm: v } : {}) }, placement: null })} />
+                </span>
+              )}
+            </>
+          )}
+          <span className="pic-dims-note">{sizeFor === 'paper' && !paper ? 'Prints at the same size as on screen.' : 'Leave the height empty to keep the picture’s shape. A set height crops the picture. It never stretches.'}</span>
           {(pl?.canJoin || pl?.canSplit) && (
             <span className="pic-row">
               <span className="hint">Place</span>
@@ -545,9 +615,12 @@ export const Picture = Node.create({
     coverBy: { default: 'teacher' },
     pid: { default: '' }, // keeps the class's opened boxes together while teaching
     placement: { default: null, renderHTML: () => ({}) },
+    // Its own size on paper ({ size, mm? }); none means it prints at its screen size.
+    print: { default: null, renderHTML: () => ({}) },
     generatedBrief: { default: null, renderHTML: () => ({}) },
     id: { default: null, renderHTML: () => ({}) },
-    w: { default: 0 }, // a width set by dragging a corner, in pixels
+    w: { default: 0 }, // a width set by dragging a corner or typed, in pixels
+    h: { default: 0 }, // a height in pixels; the picture is cropped to it, never stretched
     tags: { default: [] }, // words placed on the picture: { id, x, y, text }
     bw: { default: '' }, // a black-and-white version, used when the worksheet prints in black and white
   }),

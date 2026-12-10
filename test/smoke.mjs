@@ -383,6 +383,100 @@ const J = {
     await see(s.p, '.lesson-start', 'the ways to start, back on');
     return s;
   },
+  'Pictures: a width and height for screen and paper, cropped not stretched, while old pictures print as before': async b => {
+    const s = await session(b);
+    await s.p.setViewportSize({ width: 1440, height: 900 });
+    const dot = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+    await s.p.evaluate(({ c, item, dot }) => {
+      const fs = JSON.parse(localStorage.getItem('mockfs'));
+      const base = `classes/${c}/items/${item}`;
+      const first = Object.keys(fs).find((k) => k.startsWith(base + '/tasks/'));
+      fs[`classes/${c}/items/pic-paper`] = { ...fs[base], title: 'Picture sizes', type: 'lesson', order: 91, hidden: false, locked: false, taskCount: 1 };
+      fs[`classes/${c}/items/pic-paper/tasks/t1`] = { ...(first ? fs[first] : {}), kind: 'task', title: 'Look and say', instruction: '', order: 0, starter: false,
+        content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'picture', attrs: { src: dot, size: 's', alt: 'A dot' } }] }] } };
+      localStorage.setItem('mockfs', JSON.stringify(fs));
+    }, { c: s.demo.classId, item: s.demo.itemId, dot });
+    const printed = () => s.p.evaluate(async (c) => {
+      const content = JSON.parse(localStorage.getItem('mockfs'))[`classes/${c}/items/pic-paper/tasks/t1`].content;
+      const { flattenTask } = await import('/src/lib/worksheet.ts');
+      const { inlineWorksheetHtml } = await import('/src/lib/worksheetHtml.ts');
+      const el = new DOMParser().parseFromString(inlineWorksheetHtml(flattenTask({ title: 'Look', instruction: '', content })), 'text/html').querySelector('.ws-picture');
+      return { cls: el?.className || '', style: el?.getAttribute('style') || '' };
+    }, s.demo.classId);
+    // A picture saved before paper sizes prints at its screen size.
+    const before = await printed();
+    if (!before.cls.includes('pic-s') || before.style) throw Error('An old picture no longer prints at its screen size: ' + JSON.stringify(before));
+    await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/pic-paper`);
+    await s.p.locator('.pic-node').first().click();
+    const pop = s.p.locator('.pic-pop');
+    if (await pop.getByRole('radio', { name: 'Small' }).count()) throw Error('The picture still offers Small, Medium and Large.');
+    const sizeFor = pop.getByRole('radiogroup', { name: 'Size for' });
+    if (await sizeFor.getByRole('radio', { name: 'Screen' }).getAttribute('aria-checked') !== 'true') throw Error('The picture size does not open on Screen.');
+    const set = async (group, name, v) => { const f = pop.getByRole('group', { name: group }).getByRole('spinbutton', { name }); await f.fill(String(v)); await f.press('Enter'); };
+    const frame = s.p.locator('.pic-node .pic').first();
+    // The tabs and the width and height boxes are one height (30 px, small).
+    const heights = await pop.evaluate((el) => [...el.querySelectorAll('.seg, .pic-dim input')].map((x) => Math.round(x.getBoundingClientRect().height)));
+    if (heights.some((h) => h !== 30)) throw Error('The picture settings are not all 30 px high: ' + heights.join(', '));
+    // On screen: a width and a height. The height crops the picture; it never stretches.
+    await set('Size on screen', 'Width', 240);
+    await set('Size on screen', 'Height', 80);
+    await s.p.waitForFunction(() => { const el = document.querySelector('.pic-node .pic'); return el?.style.width === '240px' && el?.style.height === '80px'; });
+    const fit = await frame.evaluate((el) => { const img = el.querySelector('img'); const r = el.getBoundingClientRect(); return { fit: getComputedStyle(img).objectFit, w: Math.round(r.width), h: Math.round(r.height) }; });
+    if (fit.fit !== 'cover' || fit.w !== 240 || fit.h !== 80) throw Error('A set height does not crop the picture: ' + JSON.stringify(fit));
+    await sizeFor.getByRole('radio', { name: 'Paper' }).click();
+    const same = pop.getByRole('checkbox', { name: 'Same as screen' });
+    if (!await same.isChecked()) throw Error('“Same as screen” is not on by default.');
+    await same.uncheck();
+    await set('Size on paper', 'Width', 60);
+    await set('Size on paper', 'Height', 30);
+    await s.p.waitForFunction((c) => /"print":\{"mm":60,"hmm":30\}/.test(JSON.stringify(JSON.parse(localStorage.getItem('mockfs'))[`classes/${c}/items/pic-paper/tasks/t1`]?.content)), s.demo.classId, { timeout: 15000 });
+    if ((await frame.evaluate((el) => el.style.width)) !== '240px') throw Error('Changing the paper size changed the screen size.');
+    const paper = await s.p.evaluate(async (c) => {
+      const content = JSON.parse(localStorage.getItem('mockfs'))[`classes/${c}/items/pic-paper/tasks/t1`].content;
+      const { flattenTask } = await import('/src/lib/worksheet.ts');
+      const { inlineWorksheetHtml } = await import('/src/lib/worksheetHtml.ts');
+      const doc = new DOMParser().parseFromString(inlineWorksheetHtml(flattenTask({ title: 'Look', instruction: '', content })), 'text/html');
+      return { outer: doc.querySelector('.ws-picture')?.getAttribute('style') || '', inner: doc.querySelector('.ws-picture .pic')?.getAttribute('style') || '', img: doc.querySelector('.ws-picture img')?.getAttribute('style') || '' };
+    }, s.demo.classId);
+    if (!/width:min\(100%,60mm\)/.test(paper.outer) || !/height:30mm/.test(paper.inner) || !/object-fit:cover/.test(paper.img)) throw Error('The paper width and height do not print in mm, cropped: ' + JSON.stringify(paper));
+    // Back to the same size as on screen.
+    await same.check();
+    await s.p.waitForFunction((c) => !/"print":\{/.test(JSON.stringify(JSON.parse(localStorage.getItem('mockfs'))[`classes/${c}/items/pic-paper/tasks/t1`]?.content)), s.demo.classId, { timeout: 15000 });
+    if (!/width:min\(100%,36\.8mm\)/.test((await printed()).style)) throw Error('“Same as screen” did not bring back the screen size on paper: ' + JSON.stringify(await printed()));
+    return s;
+  },
+  'Write it for paper: AI suggests the paper instruction from the instruction, kinds and level, and nothing changes until it is kept': async b => {
+    const s = await session(b);
+    await s.p.setViewportSize({ width: 1440, height: 900 });
+    await s.p.evaluate(({ c, item }) => {
+      const fs = JSON.parse(localStorage.getItem('mockfs'));
+      fs['aiPilot/teacher1'] = { enabled: true };
+      fs[`classes/${c}/items/paper-ai`] = { ...fs[`classes/${c}/items/${item}`], title: 'Paper words', type: 'lesson', order: 92, hidden: false, locked: false, taskCount: 1 };
+      fs[`classes/${c}/items/paper-ai/tasks/t1`] = { kind: 'task', title: 'Choose the word', instructions: 'Click the right word.', order: 0, hidden: false, locked: false,
+        content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Private sentence about Mia. ' }, { type: 'gap', attrs: { id: 'g1', answers: ['went'] } }] }] } };
+      localStorage.setItem('mockfs', JSON.stringify(fs));
+    }, { c: s.demo.classId, item: s.demo.itemId });
+    await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/paper-ai`);
+    await s.p.getByRole('button', { name: 'Differentiate instruction' }).click();
+    await s.p.getByRole('button', { name: 'Write it for paper' }).click();
+    const suggestion = s.p.locator('.instr-pair__suggest');
+    await see(s.p, '.instr-pair__suggest', 'the paper suggestion');
+    if (!(await suggestion.innerText()).includes('Circle the right word.')) throw Error('The suggestion does not show the paper instruction.');
+    const sent = await s.p.evaluate(() => JSON.parse(localStorage.getItem('mockPaperInstruction') || '{}'));
+    if (JSON.stringify(Object.keys(sent).sort()) !== JSON.stringify(['instruction', 'kinds', 'level'])) throw Error('Write it for paper sent more than the instruction, kinds and level: ' + JSON.stringify(sent));
+    if (!sent.kinds.includes('gap') || /Mia|Private/.test(JSON.stringify(sent))) throw Error('Write it for paper sent the wrong things: ' + JSON.stringify(sent));
+    const saved = () => s.p.evaluate((c) => JSON.stringify(JSON.parse(localStorage.getItem('mockfs'))[`classes/${c}/items/paper-ai/tasks/t1`]?.print ?? null), s.demo.classId);
+    await s.p.waitForTimeout(800);
+    if ((await saved()).includes('Circle')) throw Error('The paper instruction changed before the teacher kept it.');
+    await suggestion.getByRole('button', { name: 'Discard' }).click();
+    await suggestion.waitFor({ state: 'detached' });
+    if ((await saved()).includes('Circle')) throw Error('Discard kept the suggestion.');
+    await s.p.getByRole('button', { name: 'Write it for paper' }).click();
+    await s.p.locator('.instr-pair__suggest').getByRole('button', { name: 'Keep it' }).click();
+    await s.p.waitForFunction((c) => /Circle the right word/.test(JSON.stringify(JSON.parse(localStorage.getItem('mockfs'))[`classes/${c}/items/paper-ai/tasks/t1`]?.print ?? null)), s.demo.classId, { timeout: 15000 });
+    if (!(await s.p.locator('.instr-pair__paper').innerText()).includes('Circle the right word.')) throw Error('The kept instruction does not show on the paper line.');
+    return s;
+  },
   'Lesson editors: the paper instruction is written under the screen instruction': async b => {
     const s = await session(b);
     await s.p.setViewportSize({ width: 1440, height: 900 });
@@ -1685,13 +1779,15 @@ const J = {
     if (!await s.p.locator('.pic-node .pic-l').first().count()) throw Error('Designer visual did not use the selected Large size');
     await s.p.locator('.pic-node').first().click();
     const sizeSettings = s.p.locator('.pic-pop');
-    await sizeSettings.getByRole('radio', { name: 'Small' }).click();
-    if (!await s.p.locator('.pic-node .pic-s').first().count()) throw Error('Teacher could not resize the inserted visual');
+    const widthField = sizeSettings.getByRole('group', { name: 'Size on screen' }).getByRole('spinbutton', { name: 'Width' });
+    await widthField.fill('180');
+    await widthField.press('Enter');
+    await s.p.waitForFunction(() => document.querySelector('.pic-node .pic')?.style.width === '180px');
     await s.p.locator('.save-state.saved').waitFor();
     await s.p.reload();
     await s.p.locator('.task-pick').last().click();
     await s.p.locator('.pic-node').first().waitFor();
-    if (!await s.p.locator('.pic-node .pic-s').first().count()) throw Error('Changed visual size did not survive teacher reload');
+    if (await s.p.locator('.pic-node .pic').first().evaluate(el => el.style.width) !== '180px') throw Error('Changed visual size did not survive teacher reload');
     const handoffTaskId = await s.p.locator('[data-coach-task-id]').getAttribute('data-coach-task-id');
     if (!handoffTaskId) throw Error('Could not identify the task for Designer handoff');
     await s.p.goto(`${BASE}/dev.html?as=Mia`);
@@ -1705,7 +1801,7 @@ const J = {
     await s.p.locator('.task-row').last().waitFor();
     await s.p.locator('.task-row').last().locator('button').first().click();
     await s.p.locator('.pic-rendered img').first().waitFor();
-    if (!await s.p.locator('.pic-rendered .pic-s').first().count()) throw Error('Learner does not see the teacher-selected visual size');
+    if (await s.p.locator('.pic-rendered .pic').first().evaluate(el => el.style.width) !== '180px') throw Error('Learner does not see the teacher-selected visual size');
     const returnTo = `/class/${s.demo.classId}/lesson/${s.demo.itemId}?task=${handoffTaskId}`;
     await design.goto(`${BASE}/doc/${id}?returnTo=${encodeURIComponent(returnTo)}`);
     await design.getByRole('button', { name: 'Use in Classes' }).click();
