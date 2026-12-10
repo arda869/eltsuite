@@ -208,7 +208,11 @@ export function parseSuiteScriptBundle(source: string, labels: SuiteScriptTypes 
       let ended = false;
       while (at < lines.length) {
         const current = lines[at];
-        const action = directive(current, at + 1);
+        // Only a section, task or end marker is read as a command here. Every other line is content,
+        // and a multi-line command in it (a board game, a map) is read whole by parseSection.
+        const marker = /^\s*@([A-Za-z]+)\(/.exec(current)?.[1] ?? '';
+        if (['task', 'activity', 'endactivity'].includes(marker)) throw new Error(`Line ${at + 1}: Close the current task with @endtask() first.`);
+        const action = SECTION.has(marker) || marker === 'endtask' ? directive(current, at + 1) : null;
         if (action && (SECTION.has(action.name) || action.name === 'endtask')) {
           if (action.positional.length || Object.keys(action.named).length) throw new Error(`Line ${at + 1}: @${action.name} takes no arguments.`);
           if (action.name === 'endtask') { ended = true; at++; break; }
@@ -218,7 +222,6 @@ export function parseSuiteScriptBundle(source: string, labels: SuiteScriptTypes 
           parts[section] = { lines: [], start: at + 2 };
           at++; continue;
         }
-        if (action && ['task', 'activity', 'endactivity'].includes(action.name)) throw new Error(`Line ${at + 1}: Close the current task with @endtask() first.`);
         parts[section].lines.push(current);
         at++;
       }

@@ -12,6 +12,7 @@ import { a4Images, fitTasks } from '../lib/a4Fit';
 import { formatSuiteScript } from '../lib/suiteScriptFormat';
 import { suiteScriptScopeGroups, suiteScriptScopeIds, type SuiteScriptScopeRow } from '../lib/suiteScriptStructureScope';
 import { SUITE_TYPES } from './TaskEditor';
+import { findSuiteScriptSuggestion, freshen, starterCatalog, starterFor, suggestionKey, SuiteScriptSuggestionList, type Suggestion } from './suiteScriptSuggest';
 import './suite-script-source.css';
 import './suite-script-structure.css';
 
@@ -66,6 +67,18 @@ function foldEnd(lines: string[], start: number): number {
   return start;
 }
 
+// The structure commands only these editors take, offered first in the @ menu.
+const TASK_STARTER = '@task(\n  title: "‹Task title›",\n  kind: "task"\n)\n@instructions()\n‹Instruction›\n@content()\n‹Task content›\n@endtask()';
+const STRUCTURE: Suggestion[] = [
+  { key: 'task', label: '@task (a new task)', body: TASK_STARTER, kind: 'command' },
+  { key: 'instructions', label: '@instructions', body: '@instructions()\n‹Instruction›', kind: 'command' },
+  { key: 'paperInstructions', label: '@paperInstructions', body: '@paperInstructions()\n‹Instruction on paper›', kind: 'command' },
+  { key: 'content', label: '@content', body: '@content()\n‹Task content›', kind: 'command' },
+  { key: 'teacherNotes', label: '@teacherNotes', body: '@teacherNotes()\n‹Notes only you see›', kind: 'command' },
+  { key: 'endtask', label: '@endtask', body: '@endtask()', kind: 'command' },
+];
+const STARTERS = starterCatalog.filter(item => item.key !== 'tt-org' && (item.body || ['timeline', 'chart', 'map', 'calendar', 'calendar-q', 'image', 'pdf'].includes(item.key)));
+
 type DraftSession = { source: string; lastGood: string; history: string[]; index: number };
 // Drafts live only in this signed-in browser session, never in a public document.
 const sessions = new Map<string, DraftSession>();
@@ -113,6 +126,9 @@ export function SuiteScriptStructureEditor({ kind, title, rows, classId, fileId,
   const applyRef = useRef(applyBundle); applyRef.current = applyBundle;
   const previewRef = useRef(onPreview); previewRef.current = onPreview;
   const textarea = useRef<HTMLTextAreaElement>(null);
+  const [suggestIndex, setSuggestIndex] = useState(0);
+  // Escape closes the @ menu until the caret moves.
+  const [suggestClosedAt, setSuggestClosedAt] = useState(-1);
   const highlightRef = useRef<HTMLPreElement>(null);
   const gutter = useRef<HTMLDivElement>(null);
   const codePane = useRef<HTMLDivElement>(null);
@@ -127,6 +143,11 @@ export function SuiteScriptStructureEditor({ kind, title, rows, classId, fileId,
   const foldedEnd = foldedStart === null ? -1 : foldEnd(sourceLines, foldedStart);
   const visibleLines = foldedEnd > foldedStart! ? [...sourceLines.slice(0, foldedStart! + 1), `  … ${foldedEnd - foldedStart!} lines folded`, ...sourceLines.slice(foldedEnd + 1)] : sourceLines;
   const visibleValue = visibleLines.join('\n');
+  const suggestion = useMemo(() => loading || tab !== 'source' || findOpen || foldedStart !== null || suggestClosedAt === caret ? null
+    : findSuiteScriptSuggestion({ value: source, caret, available: STARTERS, extra: kind === 'activity' ? STRUCTURE : STRUCTURE.filter(item => item.key !== 'task'), files: false, node: textarea.current, fontSize }),
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  [loading, tab, findOpen, foldedStart, suggestClosedAt, caret, source, kind, fontSize]);
+  useEffect(() => setSuggestIndex(0), [suggestion?.start, suggestion?.items.length]);
   const outline = sourceLines.flatMap((line, index) => /^\s*@(activity|task|instructions|content|teacherNotes|paperInstructions|question|image|make|page)\(/.test(line) ? [{ line: index + 1, label: line.trim().slice(0, 110) }] : []);
   const scopeMessage = kind === 'task' ? 'Only this task changes. Other tasks and learner versions keep their own content.' : sharedMetadata ? 'The selected learner versions change. Shared resource details stay in their own controls.' : 'One destination from each A/B set. Other learner versions keep their own content.';
 
@@ -146,6 +167,23 @@ export function SuiteScriptStructureEditor({ kind, title, rows, classId, fileId,
     sourceRef.current = next; setSource(next); setFoldedStart(null); setSaveError(''); setRecovery(null);
     rememberSession();
     if (selection !== undefined) select(selection);
+  };
+  const choose = (item: Suggestion) => {
+    if (!suggestion) return;
+    let { start, end } = suggestion;
+    let body = item.body ?? starterFor(starterCatalog.find(starter => starter.key === item.key) ?? { key: item.key, label: item.label, section: '' }) ?? '';
+    if (item.kind === 'question') {
+      // A question type replaces the whole @question line with its starter.
+      start = sourceRef.current.lastIndexOf('\n', start - 1) + 1;
+      const lineEnd = sourceRef.current.indexOf('\n', end); end = lineEnd < 0 ? sourceRef.current.length : lineEnd;
+      body = freshen(body);
+    }
+    if (!body) return;
+    const next = sourceRef.current.slice(0, start) + body + sourceRef.current.slice(end);
+    const place = /‹[^›]+›/.exec(body);
+    setEditorValue(next);
+    if (place) requestAnimationFrame(() => { textarea.current?.focus(); textarea.current?.setSelectionRange(start + place.index, start + place.index + place[0].length); setCaret(start + place.index); });
+    else select(start + body.length);
   };
   const travelHistory = (direction: number) => {
     const index = historyIndex.current + direction;
@@ -311,13 +349,14 @@ export function SuiteScriptStructureEditor({ kind, title, rows, classId, fileId,
         {blocked && <div className="ss-source__inspector" role="status">Your browser blocked the window. Allow popups for this site, then try again.</div>}
         {findOpen && <div className="ss-source__find"><input aria-label="Find" value={findText} onChange={event => setFindText(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); findNext(); } }} placeholder="Find" /><button type="button" onClick={() => findNext(true)} aria-label="Previous match"><SuiteScriptIcon name="up" /></button><button type="button" onClick={() => findNext()} aria-label="Next match"><SuiteScriptIcon name="down" /></button><input aria-label="Replace with" value={replaceText} onChange={event => setReplaceText(event.target.value)} placeholder="Replace with" /><button type="button" onClick={() => { const field = textarea.current; if (!field || source.slice(field.selectionStart, field.selectionEnd) !== findText) { findNext(); return; } pasteText(replaceText); }}>Replace</button><button type="button" onClick={() => { if (findText) setEditorValue(source.split(findText).join(replaceText)); }}>All</button><button type="button" onClick={() => setFindOpen(false)} aria-label="Close find"><SuiteScriptIcon name="close" /></button></div>}
         {inspector && <div className="ss-source__inspector" aria-label={inspector === 'outline' ? 'SuiteScript outline' : 'SuiteScript problems'}>{inspector === 'outline' ? outline.map(row => <button type="button" key={row.line} onClick={() => goToLine(row.line)}><span>{row.line}</span>{row.label}</button>) : problems.length ? problems.map((problem, index) => <button type="button" key={index} onClick={() => goToLine(issues[index]?.line ?? 1)}>{problem}</button>) : <p>No problems</p>}</div>}
-        {loading ? <div className="sss-loading" role="status">Opening SuiteScript…</div> : loadError ? <div className="sss-loading" role="alert">{loadError}</div> : tab === 'fit' ? <div className="sss-fit"><A4FitPanel bundle={valid ? parsed.bundle : parseSuiteScriptBundle(lastGood.current, SUITE_TYPES).bundle} classId={classId} onSelectComponent={selectPaperComponent} onApply={bundle => setEditorValue(toSuiteScriptBundle(bundle, SUITE_TYPES))} /></div> : <div className="ss-source__workspace"><div className={`ss-source__codebox${wrap ? '' : ' is-nowrap'}`} style={{ ['--ss-font' as string]: `${fontSize}px` }}><div className="ss-source__current" style={{ top: currentTop - scrollTop }} /><div ref={gutter} className="ss-source__gutter">{visibleLines.map((line, index) => { const sourceLine = foldedEnd > foldedStart! && index > foldedStart! ? index + foldedEnd - foldedStart! : index; const canFold = foldEnd(sourceLines, sourceLine) > sourceLine; return <div key={index} className={issues.some(issue => issue.line === sourceLine + 1) ? 'ss-source__gutter-error' : ''} title={issues.filter(issue => issue.line === sourceLine + 1).map(issue => issue.text).join('\n')}>{canFold && <button type="button" className="ss-source__fold" aria-label={`${foldedStart === sourceLine ? 'Expand' : 'Collapse'} line ${sourceLine + 1}`} onClick={() => setFoldedStart(foldedStart === sourceLine ? null : sourceLine)}><SuiteScriptIcon name={foldedStart === sourceLine ? 'right' : 'down'} size={12} /></button>}<span className="ss-source__line-number">{sourceLine + 1}</span><span className="sss-line-measure" style={{ width: Math.max(80, codeWidth - 32), fontSize }}>{line || '\u00a0'}</span></div>; })}</div><div ref={codePane} className="ss-source__codepane"><pre ref={highlightRef} className="ss-source__highlight" aria-hidden="true" dangerouslySetInnerHTML={{ __html: highlight(visibleValue) }} /><textarea ref={textarea} className="ss-source__textarea" wrap={wrap ? 'soft' : 'off'} aria-label="SuiteScript source" value={visibleValue} readOnly={foldedStart !== null} spellCheck={spellcheck} onChange={event => { setEditorValue(event.target.value); setCaret(event.target.selectionStart); }} onClick={event => setCaret(event.currentTarget.selectionStart)} onKeyUp={event => setCaret(event.currentTarget.selectionStart)} onScroll={event => { setScrollTop(event.currentTarget.scrollTop); if (highlightRef.current) { highlightRef.current.scrollTop = event.currentTarget.scrollTop; highlightRef.current.scrollLeft = event.currentTarget.scrollLeft; } if (gutter.current) gutter.current.scrollTop = event.currentTarget.scrollTop; }} onPaste={event => { const text = event.clipboardData.getData('text/plain'); if (text === HEADER || text.startsWith(`${HEADER}\n`)) { event.preventDefault(); pasteText(text); } }} onKeyDown={event => {
+        {loading ? <div className="sss-loading" role="status">Opening SuiteScript…</div> : loadError ? <div className="sss-loading" role="alert">{loadError}</div> : tab === 'fit' ? <div className="sss-fit"><A4FitPanel bundle={valid ? parsed.bundle : parseSuiteScriptBundle(lastGood.current, SUITE_TYPES).bundle} classId={classId} onSelectComponent={selectPaperComponent} onApply={bundle => setEditorValue(toSuiteScriptBundle(bundle, SUITE_TYPES))} /></div> : <div className="ss-source__workspace"><div className={`ss-source__codebox${wrap ? '' : ' is-nowrap'}`} style={{ ['--ss-font' as string]: `${fontSize}px` }}><div className="ss-source__current" style={{ top: currentTop - scrollTop }} /><div ref={gutter} className="ss-source__gutter">{visibleLines.map((line, index) => { const sourceLine = foldedEnd > foldedStart! && index > foldedStart! ? index + foldedEnd - foldedStart! : index; const canFold = foldEnd(sourceLines, sourceLine) > sourceLine; return <div key={index} className={issues.some(issue => issue.line === sourceLine + 1) ? 'ss-source__gutter-error' : ''} title={issues.filter(issue => issue.line === sourceLine + 1).map(issue => issue.text).join('\n')}>{canFold && <button type="button" className="ss-source__fold" aria-label={`${foldedStart === sourceLine ? 'Expand' : 'Collapse'} line ${sourceLine + 1}`} onClick={() => setFoldedStart(foldedStart === sourceLine ? null : sourceLine)}><SuiteScriptIcon name={foldedStart === sourceLine ? 'right' : 'down'} size={12} /></button>}<span className="ss-source__line-number">{sourceLine + 1}</span><span className="sss-line-measure" style={{ width: Math.max(80, codeWidth - 32), fontSize }}>{line || '\u00a0'}</span></div>; })}</div><div ref={codePane} className="ss-source__codepane"><pre ref={highlightRef} className="ss-source__highlight" aria-hidden="true" dangerouslySetInnerHTML={{ __html: highlight(visibleValue) }} /><textarea ref={textarea} className="ss-source__textarea" wrap={wrap ? 'soft' : 'off'} aria-label="SuiteScript source" aria-autocomplete="list" aria-expanded={!!suggestion} value={visibleValue} readOnly={foldedStart !== null} spellCheck={spellcheck} onChange={event => { setEditorValue(event.target.value); setCaret(event.target.selectionStart); }} onClick={event => setCaret(event.currentTarget.selectionStart)} onKeyUp={event => setCaret(event.currentTarget.selectionStart)} onScroll={event => { setScrollTop(event.currentTarget.scrollTop); if (highlightRef.current) { highlightRef.current.scrollTop = event.currentTarget.scrollTop; highlightRef.current.scrollLeft = event.currentTarget.scrollLeft; } if (gutter.current) gutter.current.scrollTop = event.currentTarget.scrollTop; }} onPaste={event => { const text = event.clipboardData.getData('text/plain'); if (text === HEADER || text.startsWith(`${HEADER}\n`)) { event.preventDefault(); pasteText(text); } }} onKeyDown={event => {
+          if (suggestionKey(event, suggestion, suggestIndex, setSuggestIndex, choose, () => setSuggestClosedAt(caret))) return;
           const modifier = event.ctrlKey || event.metaKey, key = event.key.toLowerCase();
           if (modifier && (key === 'z' || key === 'y')) { event.preventDefault(); travelHistory(key === 'y' || event.shiftKey ? 1 : -1); }
           else if (modifier && ['b', 'i', 'u'].includes(key)) { const field = event.currentTarget, from = field.selectionStart, to = field.selectionEnd; if (from !== to) { event.preventDefault(); pasteText(`@${({ b: 'bold', i: 'italic', u: 'underline' } as Record<string, string>)[key]}(${JSON.stringify(source.slice(from, to))})`); } }
           else if (event.key === 'Tab') { event.preventDefault(); const field = event.currentTarget, places = [...source.matchAll(/‹[^›]+›/g)], match = event.shiftKey ? [...places].reverse().find(item => item.index! < field.selectionStart) : places.find(item => item.index! >= field.selectionEnd); if (match) select(match.index!, match.index! + match[0].length); else if (!event.shiftKey) pasteText('  '); }
           else if (event.key === 'Enter') { event.preventDefault(); const before = source.slice(0, event.currentTarget.selectionStart), indent = before.split('\n').at(-1)?.match(/^\s*/)?.[0] ?? ''; pasteText(`\n${indent}${/[([{]\s*$/.test(before) ? '  ' : ''}`); }
-        }} /></div></div></div>}
+        }} />{suggestion && <SuiteScriptSuggestionList state={suggestion} index={suggestIndex} onChoose={choose} />}</div></div></div>}
         <div className="ss-source__status"><button type="button" className={actionError ? 'is-error' : 'is-ready'} onClick={() => setInspector(current => current === 'problems' ? null : 'problems')}>{actionError ? `${problems.length} problem${problems.length === 1 ? '' : 's'}` : saving ? 'Saving…' : 'Saved'}</button><span>Ln {currentLine}</span><span title={scopeMessage}>{kind === 'task' ? rows[0]?.version || 'Selected task' : `${ids.length} tasks`}</span><span className="ss-source__version">SuiteScript v1</span></div>
         {paletteOpen && <SuiteScriptPalette actions={actions} onClose={() => setPaletteOpen(false)} />}
         {recovery && !repairOpen && <SuiteScriptRecovery problems={problems} closing={recovery === 'close'} onRepair={issues.length ? () => { setRecovery(null); setRepairOpen(true); } : undefined} onContinue={() => { setDismissedError(actionError); setRecovery(null); textarea.current?.focus(); }} onRestore={() => { setEditorValue(lastGood.current); setRecovery(null); }} onClose={() => { rememberSession(); onClose(); }} />}
