@@ -92,7 +92,7 @@ const shots = {
   // The real Speech composer, with a fictional dialogue typed in.
   async speech() {
     await go(`/studio/sound/x?class=${demo.classId}&media=${demo.mediaId}`, 6000);
-    await click('Create speech');
+    await click('Make speech');
     await p.getByLabel('Speaker 1 name').fill('Flo');
     await p.getByLabel('Speaker 2 name').fill('Dan');
     for (const [i, [, text]] of [['', '(thoughtful) So, what should we do with the empty shop on the corner?'], ['', 'I think a reading room would be better, because the library is so far away.'], ['', 'I see your point, but what about the cost?'], ['', '(laughs) Well, it fits our budget.']].entries()) {
@@ -104,7 +104,7 @@ const shots = {
   // The real Song composer on its first step.
   async song() {
     await go(`/studio/sound/x?class=${demo.classId}&media=${demo.mediaId}`, 6000);
-    await click('Create song');
+    await click('Make song');
     await p.waitForTimeout(2000);
   },
   async concordance() {
@@ -139,7 +139,7 @@ const shots = {
   async worksheet() {
     await p.setViewportSize({ width: 1440, height: 900 });
     await go(`/class/${demo.classId}/lesson/${demo.itemId}`, 5000);
-    await p.getByRole('radio', { name: /Worksheet: the lesson as printed pages/ }).click();
+    await p.getByRole('radio', { name: /Paper: the lesson as printed pages/ }).click();
     await p.waitForTimeout(3000);
     await quiet();
   },
@@ -148,7 +148,7 @@ const shots = {
   async paper() {
     await p.setViewportSize({ width: 1440, height: 2000 });
     await go(`/class/${demo.classId}/lesson/${demo.itemId}`, 5000);
-    await p.getByRole('radio', { name: /Worksheet: the lesson as printed pages/ }).click();
+    await p.getByRole('radio', { name: /Paper: the lesson as printed pages/ }).click();
     await p.waitForTimeout(1500);
     await p.locator('.sh-desk').click({ position: { x: 6, y: 6 } });
     await p.waitForTimeout(1500);
@@ -166,7 +166,7 @@ const shots = {
   async print() {
     await p.setViewportSize({ width: 1440, height: 900 });
     await go(`/class/${demo.classId}/lesson/${demo.itemId}`, 5000);
-    await p.getByRole('radio', { name: /Worksheet: the lesson as printed pages/ }).click();
+    await p.getByRole('radio', { name: /Paper: the lesson as printed pages/ }).click();
     await p.waitForTimeout(1500);
     await click('Print or PDF');
     await p.waitForTimeout(5000);

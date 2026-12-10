@@ -45,7 +45,7 @@ test('related help points only to shipped, verified alternatives', () => {
   const recording = selectedArticles(['recordings'])[0];
   assert.ok(recording.related.includes('ai-audio'));
   const speech = selectedArticles(['ai-audio'])[0];
-  assert.ok(speech.steps.some(s => s.includes('Create speech')));
+  assert.ok(speech.steps.some(s => s.includes('Make speech')));
   assert.ok(speech.steps.some(s => s.includes('Draft with AI')));
   assert.equal(selectedArticles(['ai-lessons'])[0].requiresPilot, true);
   assert.equal(speech.requiresPilot, false);

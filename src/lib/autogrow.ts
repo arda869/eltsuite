@@ -6,7 +6,7 @@ import { pageScroller } from './pageScroll';
 // It works on every <textarea>, including ones React fills in from code, so pages don't each need
 // to remember to use a special component. Leave a box at its own size with data-autogrow="off", or
 // with one of the classes in KEEP: boxes that are meant to be big from the start.
-const KEEP = '[data-autogrow="off"], .import-src textarea, .writing-q textarea, .gl-textarea, .cm-content';
+const KEEP = '[data-autogrow="off"], .import-src textarea, .writing-q textarea, .gl-textarea, .cm-content, .ss-source__textarea';
 
 const sized = new WeakSet<HTMLTextAreaElement>();
 let queued = new Set<HTMLTextAreaElement>();

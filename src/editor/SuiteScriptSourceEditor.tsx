@@ -16,63 +16,11 @@ import { prettySuiteScript } from '../lib/suiteScriptPretty';
 import { suiteScriptGuide, type SuiteScriptCatalogEntry } from '../lib/suiteScriptGuide';
 import { ensureSuiteScriptReference, validSuiteScriptReference, type SuiteScriptDestination } from '../lib/suiteScriptReferences';
 import type { ArchiveItem } from '../lib/archive';
-import starterCatalogJson from './suiteScriptStarterCatalog.json';
-import questionCatalogJson from './suiteScriptQuestionCatalog.json';
+import { CALENDAR_STARTER, CHART_STARTER, MAP_STARTER, TIMELINE_STARTER, findSuiteScriptSuggestion, formatNativeStarter, freshen, starterCatalog, starterFor, starterIds, SuiteScriptSuggestionList, type Suggestion, type SuggestionState } from './suiteScriptSuggest';
 import './suite-script-source.css';
 
-type Starter = { key: string; label: string; section: string; body?: string };
-type QuestionStarter = { key: string; label: string; group: string; body: string };
-const starterCatalog = starterCatalogJson as Starter[];
-const questionCatalog = questionCatalogJson as QuestionStarter[];
-const starterIds = new Set([...starterCatalog, ...questionCatalog].flatMap(item => [...(item.body ?? '').matchAll(/"(?:id|activityItemId|docKey)":"([^"]+)"/g)].map(match => match[1])));
 const HEADER_START = SUITE_SCRIPT_HEADER.length + 1;
 const MAX_HISTORY = 120;
-const TIMELINE_STARTER = `@timeline(
-  title: "Timeline",
-  sentence: "We met, worked together, and finished the project.",
-  now: 600,
-  showNow: true,
-  ends: true,
-  marks: [
-    {kind: "event", x: 180, label: "We met", side: "above"},
-    {kind: "period", x: 300, x2: 520, label: "Working together", side: "below"},
-    {kind: "event", x: 760, label: "Project complete", side: "above"}
-  ]
-)`;
-const CHART_STARTER = `@chart(
-  type: "bars",
-  title: "How we travel to school",
-  categories: ["Walk", "Bus", "Car", "Bike"],
-  series: [
-    { name: "Our class", values: [12, 8, 5, 3] }
-  ],
-  unit: "learners",
-  caption: "Source: a class survey"
-)`;
-const MAP_STARTER = `@map(
-  title: "Our town centre",
-  items: [
-    { kind: "road", points: [{ x: 0.05, y: 0.5 }, { x: 0.95, y: 0.5 }], label: "High Street" },
-    { kind: "building", x: 0.25, y: 0.3, w: 0.16, h: 0.14, label: "Library" },
-    { kind: "building", x: 0.7, y: 0.72, w: 0.16, h: 0.14, label: "Station" },
-    { kind: "marker", x: 0.5, y: 0.68, label: "A" },
-    { kind: "compass", x: 0.92, y: 0.14 }
-  ]
-)`;
-const CALENDAR_STARTER = `@calendar(
-  title: "My week",
-  view: "week",
-  start: "",
-  days: 5,
-  from: "09:00",
-  to: "17:00",
-  step: 60,
-  mode: "slots",
-  slots: [
-    { day: "Tuesday", time: "10:00", text: "Free" },
-    { day: "Thursday", time: "14:00", blank: true, teacherOnly: { answers: ["Rehearsal"] } }
-  ]
-)`;
 function foldEnd(lines: string[], start: number): number {
   if (!/^\s*@[\w-]+\(/.test(lines[start] ?? '')) return start;
   let depth = 0;
@@ -91,22 +39,6 @@ function foldEnd(lines: string[], start: number): number {
   return start;
 }
 
-const basic = [
-  { key: 'heading', label: '@heading', body: '@heading("‹Heading›")' },
-  { key: 'bold', label: '@bold', body: '@bold("‹Text›")' },
-  { key: 'italic', label: '@italic', body: '@italic("‹Text›")' },
-  { key: 'underline', label: '@underline', body: '@underline("‹Text›")' },
-  { key: 'strike', label: '@strike', body: '@strike("‹Text›")' },
-  { key: 'audio', label: '@audio', body: '@audio("‹Choose a recording›")' },
-  { key: 'image', label: '@image', body: '@image("‹Choose an image›", alt: "‹Describe the image›")' },
-  { key: 'video', label: '@video', body: '@video("‹Choose a video›")' },
-  { key: 'pdf', label: '@pdf', body: '@pdf("‹Type a PDF reference›")' },
-  { key: 'question', label: '@question', body: '@question(type: "‹Question type›")' },
-  { key: 'timeline', label: '@timeline', body: TIMELINE_STARTER },
-  { key: 'chart', label: '@chart', body: CHART_STARTER },
-  { key: 'map', label: '@map', body: MAP_STARTER },
-  { key: 'calendar', label: '@calendar', body: CALENDAR_STARTER },
-];
 
 type Prepared = { content: JSONContent[]; warnings?: string[] };
 export type SuiteScriptSourceEditorProps = {
@@ -137,8 +69,6 @@ export type SuiteScriptSourceEditorProps = {
 };
 
 type Issue = { line: number; text: string };
-type Suggestion = { key: string; label: string; body?: string; kind: 'command' | 'question' | 'file' | 'dynamic'; fileAction?: 'browse' | 'type' };
-type SuggestionState = { mode: 'command' | 'question' | 'file'; items: Suggestion[]; start: number; end: number; top: number; left: number };
 type FileChoice = { kind: 'audio' | 'video' | 'image' | 'pdf'; start: number; end: number };
 
 function sharedFileFits(doc: SharedDoc, kind: FileChoice['kind'], classId: string): boolean {
@@ -217,15 +147,6 @@ function sourceIssues(value: string): Issue[] {
   }
   return issues;
 }
-function freshen(body: string): string {
-  const replacements = new Map<string, string>();
-  for (const match of body.matchAll(/"(?:id|activityItemId|docKey)":"([^"]+)"/g)) if (!replacements.has(match[1])) replacements.set(match[1], crypto.randomUUID().replace(/-/g, '').slice(0, 12));
-  // Map exact string values, including any internal references to those IDs.
-  return body.replace(/"(?:\\.|[^"\\])*"/g, literal => {
-    try { const old = JSON.parse(literal) as string; return replacements.has(old) ? JSON.stringify(replacements.get(old)) : literal; }
-    catch { return literal; }
-  });
-}
 function collectInternalIds(value: unknown, output = new Set<string>()): Set<string> {
   if (Array.isArray(value)) { value.forEach(item => collectInternalIds(item, output)); return output; }
   if (!value || typeof value !== 'object') return output;
@@ -256,25 +177,6 @@ function remapIds(content: JSONContent[], originals: Set<string>, generated: Map
     }
     return map.size ? replaceStrings(block, map) as JSONContent : block;
   });
-}
-function starterFor(item: Starter): string | undefined {
-  if (item.key === 'timeline') return TIMELINE_STARTER;
-  if (item.key === 'chart') return CHART_STARTER;
-  if (item.key === 'map') return MAP_STARTER;
-  if (item.key === 'calendar' || item.key === 'calendar-q') return CALENDAR_STARTER;
-  if (item.key === 'image') return '@image("‹Choose an image›", alt: "‹Describe the image›")';
-  if (item.key === 'pdf') return '@pdf("‹Type a PDF reference›")';
-  return item.body ? formatNativeStarter(freshen(item.body)) : undefined;
-}
-function formatNativeStarter(body: string): string {
-  if (body.length < 90) return body;
-  const match = body.match(/^(.*?\bdata:\s*)(\{[\s\S]*\})(\s*\))$/);
-  if (!match) return body;
-  try {
-    const data = JSON.parse(match[2]) as Record<string, unknown>;
-    const printed = JSON.stringify(data, null, 2);
-    return `${match[1]}${printed}${match[3]}`;
-  } catch { return body; }
 }
 function aiInstructions(commands: SuiteScriptCatalogEntry[], textOnly: boolean): string {
   if (textOnly) return `${SUITE_SCRIPT_HEADER}\nWrite one instruction as ordinary prose with inline @bold, @italic, @underline, @strike, @audio or @video commands. Use exact authorised ELTSUITE references for media. Keep short commands within prose; break commands with several fields or nested data into indented lines without splitting quoted text. Do not add headings, questions, blocks, another learner version, private notes or activity metadata. Return the SuiteScript v1 line followed by only the instruction, in one code block.`;
@@ -662,35 +564,7 @@ export function SuiteScriptSourceEditor({ editor, labels, commands, loadSource, 
 
   const suggestion = useMemo((): SuggestionState | null => {
     if (loading || fileChoice || findOpen) return null;
-    const before = value.slice(0, caret);
-    const current = before.split('\n').at(-1) ?? '';
-    const q = before.match(/@question\([^\n]*type:\s*"([^"\n]*)$/);
-    const media = before.match(/@(audio|image|video|pdf)\("([^"\n]*)$/);
-    let items: Suggestion[] = [], mode: SuggestionState['mode'] = 'command', start = caret, end = caret;
-    if (q) {
-      mode = 'question'; start = caret - q[1].length;
-      items = questionCatalog.filter(item => item.label.toLowerCase().includes(q[1].toLowerCase())).map(item => ({ key: item.key, label: item.label, body: item.body, kind: 'question' }));
-    } else if (media && media[2].length === 0) {
-      mode = 'file';
-      items.push({ key: 'browse', label: 'Browse files', kind: 'file', fileAction: 'browse' });
-      items.push({ key: 'type', label: 'Type a reference', kind: 'file', fileAction: 'type' });
-    } else {
-      const cmd = current.match(/@([A-Za-z0-9-]*)$/);
-      if (!cmd) return null;
-      start = caret - cmd[0].length;
-      const query = cmd[1].toLowerCase().replace(/-/g, ' ');
-      const core = basic.filter(item => !textOnly || ['bold', 'italic', 'underline', 'strike', 'audio', 'video'].includes(item.key));
-      const matches = query ? [...core.filter(item => item.key.includes(query)), ...available.filter(item => item.label.toLowerCase().includes(query) || item.key.toLowerCase().replace(/-/g, ' ').includes(query)).map(item => ({ key: item.key, label: item.label }))] : [...core, ...available.map(item => ({ key: item.key, label: item.label }))];
-      const seen = new Set<string>();
-      items = matches.filter(item => { if (seen.has(item.key)) return false; seen.add(item.key); return true; }).map(item => ({ ...item, kind: item.key === 'tt-org' ? 'dynamic' : 'command' }));
-    }
-    if (!items.length) return null;
-    const node = textarea.current;
-    const line = before.split('\n').length - 1;
-    const col = current.length;
-    const width = node?.clientWidth ?? 600, height = node?.clientHeight ?? 420;
-    const rows = mode === 'command' && !before.endsWith('@') ? Math.min(items.length, 9) : Math.min(items.length, 8);
-    return { mode, items, start, end, top: Math.max(8, Math.min(16 + line * 24 - (node?.scrollTop ?? 0) + 25, height - 32 - rows * 26)), left: Math.max(10, Math.min(16 + col * fontSize * 0.62 - (node?.scrollLeft ?? 0), width - 320)) };
+    return findSuiteScriptSuggestion({ value, caret, available, textOnly, node: textarea.current, fontSize });
   }, [available, caret, fileChoice, findOpen, loading, textOnly, value, fontSize]);
 
   useEffect(() => { setSuggestions(suggestion); setSuggestionIndex(0); }, [suggestion]);
@@ -865,10 +739,7 @@ export function SuiteScriptSourceEditor({ editor, labels, commands, loadSource, 
         <textarea ref={textarea} className="ss-source__textarea" aria-label="SuiteScript source" aria-multiline="true" aria-autocomplete="list" aria-expanded={!!suggestions} value={visibleValue} readOnly={foldedStart !== null} wrap={wrap ? 'soft' : 'off'} spellCheck={spellcheck} onChange={event => changeSource(event.target.value, event.target.selectionStart)} onPaste={event => { if (foldedStart !== null) return; event.preventDefault(); insert(pasteReady(event.clipboardData.getData('text/plain'))); }} onClick={syncCaret} onKeyUp={syncCaret} onSelect={syncCaret} onScroll={syncScroll} onKeyDown={onKeyDown} />
       </div>
       {openIssue && <div className="ss-source__issue-detail" role="alert" style={{ top: Math.max(12, Math.min(260, ((gutter.current?.children[openIssue.line - 1] as HTMLElement | undefined)?.offsetTop ?? 14) - scrollTop)) }}><strong>Line {openIssue.line}</strong><span>{openIssue.text}</span>{openIssue.text.startsWith('Extra SuiteScript v1 header.') && <button type="button" onClick={() => removeExtraHeader(openIssue.line)}>Remove extra header</button>}<button type="button" aria-label="Close error details" onClick={() => setSelectedIssue(null)}>×</button></div>}
-      {suggestions && <div className="ss-source__suggestions" role="listbox" aria-label={suggestions.mode === 'question' ? 'Question types' : suggestions.mode === 'file' ? 'File source' : 'SuiteScript commands'} style={{ top: suggestions.top, left: suggestions.left }}>
-        <div className="ss-source__suggest-head">{suggestions.mode === 'question' ? 'QUESTION TYPE' : suggestions.mode === 'file' ? 'ADD FILE' : 'SUGGESTED COMMANDS'} <span>↑ ↓ &nbsp; Enter</span></div>
-        <div className="ss-source__suggest-list">{suggestions.items.map((item, index) => <button key={`${item.key}-${index}`} type="button" role="option" aria-selected={index === suggestionIndex} className={index === suggestionIndex ? 'on' : ''} onMouseDown={event => event.preventDefault()} onClick={() => void choose(item, suggestions.start, suggestions.end)}>{item.label}</button>)}</div>
-      </div>}
+      {suggestions && <SuiteScriptSuggestionList state={suggestions} index={suggestionIndex} onChoose={item => void choose(item, suggestions.start, suggestions.end)} />}
     </div>
   );
   const view = <section className={`ss-source ${className}`} aria-label={title} onKeyDown={event => {

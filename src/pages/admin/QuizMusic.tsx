@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { encodeMp3 } from '../../lib/audioEncode';
 import { MOMENTS, musicInfo, playMusic, removeMusic, stopMusic, unlockMusic, uploadMusic, type Moment } from '../../quiz/music';
+import { ask } from '../../lib/ask';
 
 export function QuizMusic() {
   const [info, setInfo] = useState<Awaited<ReturnType<typeof musicInfo>> | null>(null);
@@ -45,7 +46,7 @@ export function QuizMusic() {
     }
   };
   const remove = async (m: Moment) => {
-    if (!confirm('Go back to ELT Suite’s own track for this moment? Your upload is deleted.')) return;
+    if (!(await ask('Go back to ELT Suite’s own track for this moment? Your upload is deleted. You can’t undo this.', { ok: 'Use our track' }))) return;
     setBusy(m);
     try {
       await removeMusic(m);

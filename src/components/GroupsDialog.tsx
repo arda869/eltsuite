@@ -228,7 +228,7 @@ function SetEditor({ classId, set, roster, active, onActivate, onDeleted }: { cl
         }}>
           Shuffle
         </button>
-        <button type="button" className="btn link small" onClick={() => void ask(`Delete “${set.name}”?`).then((ok) => { if (ok) deleteGroupSet(classId, set.id).then(onDeleted); })}>
+        <button type="button" className="btn link small" onClick={() => void ask(`Delete the groups “${set.name}”? Learners stay in the class. You can’t undo this.`, { ok: 'Delete groups' }).then((ok) => { if (ok) deleteGroupSet(classId, set.id).then(onDeleted); })}>
           Delete set
         </button>
       </div>

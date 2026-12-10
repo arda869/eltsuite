@@ -1,18 +1,32 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Link, NavLink, useLocation } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { Wordmark } from '../components/Wordmark';
 import './public.css';
 import './public-v2.css';
 
 export const publicLaunch = { mode: 'invitation-only', registration: false, checkout: false } as const;
 
-const TITLES: Record<string, string> = { '/': 'Everything you need to teach', '/explore': 'Explore ELT Suite', '/professional-learning': 'Professional learning', '/schools': 'For schools and teaching teams', '/pricing': 'Pricing', '/about': 'About', '/signin': 'Teacher sign in', '/contact': 'Contact', '/help': 'Help', '/ai-and-your-teaching': 'AI and your teaching', '/accessibility': 'Accessibility statement', '/cookies': 'Cookies and storage', '/privacy': 'Privacy notice', '/privacy/learners': 'Privacy for learners', '/terms': 'Terms of use', '/acceptable-use': 'Acceptable use', '/security': 'Security', '/services-we-use': 'Services we use', '/data-processing': 'For schools: how we handle data', '/trust': 'Trust and privacy' };
+const TITLES: Record<string, string> = { '/': 'Everything you need to teach', '/explore': 'Explore ELT Suite', '/tour': 'Tour', '/resources': 'Resource Hub', '/professional-learning': 'Professional learning', '/schools': 'For schools and teaching teams', '/pricing': 'Pricing', '/about': 'About', '/signin': 'Teacher sign in', '/contact': 'Contact', '/help': 'Help', '/ai-and-your-teaching': 'AI and your teaching', '/accessibility': 'Accessibility statement', '/cookies': 'Cookies and storage', '/privacy': 'Privacy notice', '/privacy/learners': 'Privacy for learners', '/terms': 'Terms of use', '/acceptable-use': 'Acceptable use', '/security': 'Security', '/services-we-use': 'Services we use', '/data-processing': 'For schools: how we handle data', '/trust': 'Trust and privacy' };
 const DESCRIPTION = 'ELT Suite is a teaching space for ELT professionals. Plan lessons, teach them live, see every learner’s answer and grow as a teacher. Open by invitation.';
 const FOOTER: { heading: string; links: [string, string][] }[] = [
-  { heading: 'Explore', links: [['/explore', 'The platform'], ['/professional-learning', 'Professional learning'], ['/schools', 'For schools and teaching teams']] },
-  { heading: 'ELT Suite', links: [['/pricing', 'Pricing'], ['/about', 'About'], ['/help', 'Help'], ['/contact', 'Contact']] },
-  { heading: 'Trust', links: [['/trust', 'Trust and privacy'], ['/privacy', 'Privacy'], ['/terms', 'Terms'], ['/cookies', 'Cookies and storage'], ['/accessibility', 'Accessibility'], ['/security', 'Security'], ['/ai-and-your-teaching', 'AI and your teaching']] },
+  { heading: 'Explore', links: [['/resources', 'Resource Hub'], ['/tour', 'Tour'], ['/pricing', 'Pricing']] },
+  { heading: 'ELT Suite', links: [['/about', 'About'], ['/help', 'Help'], ['/contact', 'Contact']] },
+  { heading: 'Trust', links: [['/ai-and-your-teaching', 'AI and your teaching'], ['/privacy', 'Privacy'], ['/terms', 'Terms'], ['/cookies', 'Cookies and storage'], ['/accessibility', 'Accessibility']] },
 ];
+const NAV: [string, string, string[]][] = [['/', 'Home', ['/']], ['/resources', 'Resource Hub', ['/resources']], ['/tour', 'Tour', ['/tour', '/explore']], ['/pricing', 'Pricing', ['/pricing']], ['/about', 'About', ['/about']]];
+const SCHOOLS = 'mailto:arda@eltsuite.com?subject=' + encodeURIComponent('ELT Suite for schools');
+export const LEARN_URL = 'https://learn.eltsuite.com/';
+
+export const INVITATION_REQUEST = 'mailto:arda@eltsuite.com?subject=' + encodeURIComponent('ELT Suite invitation request');
+
+// One setting decides every main button on the public pages. While sign-up is closed it asks for an
+// invitation (the same email request the pages already use); once it opens it says "Sign up free".
+// Super Admin's "Open sign-up" will set it.
+export function signUpOpen() { return publicLaunch.registration as boolean; }
+export function MainButton({ className = '' }: { className?: string }) {
+  const cls = ('pub-button pub-main-button ' + className).trim();
+  return signUpOpen() ? <Link className={cls} to="/signin">Sign up free</Link> : <a className={cls} href={INVITATION_REQUEST}>Ask for an invitation</a>;
+}
 
 export function PublicLayout({ children }: { children: ReactNode }) {
   const [menu, setMenu] = useState(false);
@@ -42,28 +56,57 @@ export function PublicLayout({ children }: { children: ReactNode }) {
       <a className="pub-skip" href="#public-main">Skip to content</a>
       <header className="pub-header" onKeyDown={(e) => { if (e.key === 'Escape' && menu) { setMenu(false); toggle.current?.focus(); } }}>
         <Link to="/" className="pub-home-link" aria-label="ELT Suite home"><Wordmark /></Link>
-        <button ref={toggle} className="pub-menu" aria-expanded={menu} aria-controls="public-nav" onClick={() => setMenu(!menu)}>{menu ? 'Close menu' : 'Menu'}</button>
         <nav id="public-nav" className={menu ? 'is-open' : ''} aria-label="Main navigation">
-          <NavLink to="/">Home</NavLink><NavLink to="/explore">Explore</NavLink><NavLink to="/pricing">Pricing</NavLink>
-          <NavLink to="/about">About</NavLink>
-          <Link className="pub-signin" to="/signin">Sign in</Link>
+          {NAV.map(([to, label, paths]) => <Link key={to} to={to} aria-current={paths.includes(location.pathname) ? 'page' : undefined}>{label}</Link>)}
+          <div className="pub-nav-phone">
+            <MainButton />
+            <a className="pub-learner" href={LEARN_URL}>Learner? Join a class</a>
+          </div>
         </nav>
+        <div className="pub-header-actions">
+          <Link className="pub-signin" to="/signin">Sign in</Link>
+          <MainButton className="pub-header-main" />
+          <a className="pub-learner pub-header-learner" href={LEARN_URL}>Learner? Join a class</a>
+          <button ref={toggle} className="pub-menu" aria-expanded={menu} aria-controls="public-nav" onClick={() => setMenu(!menu)}>{menu ? 'Close menu' : 'Menu'}</button>
+        </div>
       </header>
       {children}
       <footer className="pub-footer">
         <div className="pub-footer-brand">
           <Link to="/" aria-label="ELT Suite home"><Wordmark /></Link>
           <p>Made for teachers. Built for teaching. Better together.</p>
-          <small>ELT Suite is currently open to invited teachers.</small>
         </div>
-        <nav aria-label="Footer">{FOOTER.map(({ heading, links }) => <div className="pub-footer-group" key={heading}><strong>{heading}</strong>{links.map(([to, label]) => <Link key={to} to={to}>{label}</Link>)}</div>)}</nav>
-        <div className="pub-footer-bottom"><span>© {new Date().getFullYear()} ELT Suite</span><span>Learners: join your class at <a href="https://learn.eltsuite.com/">learn.eltsuite.com</a></span></div>
+        <nav aria-label="Footer">{FOOTER.map(({ heading, links }) => (
+          <div className="pub-footer-group" key={heading}><strong>{heading}</strong>
+            {links.map(([to, label]) => <Link key={to} to={to}>{label}</Link>)}
+            {heading === 'ELT Suite' && <a className="pub-schools" href={SCHOOLS} aria-describedby="pub-schools-note">For schools</a>}
+            {heading === 'ELT Suite' && <small id="pub-schools-note">For schools: we’re not ready for schools just yet. If you’d like to hear when we are, email us.</small>}
+          </div>
+        ))}</nav>
+        <div className="pub-footer-bottom"><span>© {new Date().getFullYear()} ELT Suite</span><span>Learners: join your class at <a href={LEARN_URL}>learn.eltsuite.com</a></span></div>
       </footer>
     </div>
   );
 }
 
 // ------------------------------------------------------------------ the lesson preview in the demo
+
+// ------------------------------------------------------------------ the Resource Hub, until its public page is built
+
+export function ResourcesPage() {
+  return (
+    <PublicLayout>
+      <main id="public-main" className="pub-page pub-resources">
+        <header className="pub-page-hero">
+          <span className="pub-kicker">RESOURCE HUB</span>
+          <h1>Ready-made activities and lessons.</h1>
+          <p>Open an activity, adapt it for your learners, then teach it live or print it. You can browse the Resource Hub once you’ve signed in.</p>
+          <div className="pub-actions"><Link className="pub-secondary" to="/resource-hub">Open the Resource Hub</Link><MainButton /></div>
+        </header>
+      </main>
+    </PublicLayout>
+  );
+}
 
 // ------------------------------------------------------------------ about and contact
 

@@ -1,3 +1,4 @@
+import { isBlankTask } from '../editor/LessonStart';
 import type { JSONContent } from '@tiptap/react';
 import { FlashItemLearner } from '../flash/FlashItem';
 import { LearnerVersionComparison } from '../communicative/VersionComparison';
@@ -52,7 +53,7 @@ import { theme } from '../lib/themes';
 import { useLiveAudioSetup } from '../lib/liveAudio';
 import { isLive, isSynced, liveRef, revealedCount, revealedSingles, revealedSubset, type LiveState } from '../lib/live';
 import { TextSizeControl } from '../components/TextSizeControl';
-import { PhoneMessagesLink } from '../components/ChatDock';
+import { MessagesButton } from '../components/MessagesButton';
 import { NoticeToasts } from '../components/NoticeToasts';
 import { AnnouncementCards, PickedBanner, SignalBar, SpotlightCard, TimerChip } from '../components/LiveExtras';
 import { DEFAULT_CODES, useAnnotations } from '../lib/annotations';
@@ -75,11 +76,12 @@ import { checkSubTask } from '../lib/subtaskCheck';
 import { assessTask, resubmitCorrection } from '../lib/assessment';
 import { ResponseSaveQueue } from '../lib/responseSaveQueue';
 import { readProxy } from '../lib/proxy';
+import { Chevron } from '../components/Chevron';
 
 function feedbackFailure(error: unknown) {
   const code = (error as { code?: string })?.code ?? '';
   if (code.includes('permission-denied') && readProxy()?.token)
-    return 'Answer feedback is unavailable in the admin learner preview. Sign in as the learner to check answers.';
+    return 'Answers aren’t checked when you look at this as a learner from Super Admin. Sign in as the learner to check answers.';
   if (code.includes('failed-precondition') && String((error as Error)?.message ?? '').includes('Check each part'))
     return 'Check each part of this activity separately.';
   return 'Your answers are saved, but feedback could not load. Try loading feedback again.';
@@ -181,6 +183,7 @@ export function LearnerLesson() {
   const tasks = useMemo(() => {
     const out: (Task & { needsLevel?: boolean; levels?: Task[] })[] = [];
     for (const m of withBodies) {
+      if (m.starter && isBlankTask(m)) continue; // task 1 of a blank lesson, not written yet
       if (isVariant(m) && withBodies.some((x) => x.id === m.family)) continue;
       const fam = familyOf(withBodies, m).filter(canOpen);
       if (!fam.length) continue;
@@ -568,7 +571,7 @@ export function LearnerLesson() {
           {c?.meeting?.url && c.meeting.visibility === 'always' && <IconLink icon="call" label="Join the call" href={c.meeting.url} />}
           <IconLink icon="discuss" label="Class discussion" to="/discuss" />
           {NOTEBOOK && <IconBtn icon="notebook" label="Notebook" active={nbOpen} onClick={() => setNbOpen(true)} />}
-          <PhoneMessagesLink />
+          <MessagesButton />
           <TextSizeControl />
         </span>
       </header>
@@ -589,7 +592,7 @@ export function LearnerLesson() {
       <div className={'lesson-layout learner' + panels.cls}>
         <button type="button" className="mobile-task-toggle" aria-expanded={taskListOpen} aria-controls="learner-task-list" onClick={() => setTaskListOpen((open) => !open)}>
           <span><strong>Tasks</strong><span>{task?.title || 'Choose a task'}</span></span>
-          <span aria-hidden="true">{taskListOpen ? '⌃' : '⌄'}</span>
+          <Chevron open={taskListOpen} />
         </button>
         <nav id="learner-task-list" className={'task-list' + (taskListOpen ? ' mobile-open' : '')} aria-label="Tasks">
           <span className="eyebrow" style={{ padding: '0 10px 6px', fontSize: 11 }}>

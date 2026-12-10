@@ -414,7 +414,7 @@ function TagsPanel({ d }: { d: OrgData }) {
   const count = (id: string) => Object.values(org.teachers).filter((t) => t.tags?.includes(id)).length;
   const remove = async (id: string) => {
     const name = org.tags?.[id]?.name ?? '';
-    if (!(await ask(`Delete the tag ${name}? Teachers keep everything else, and the library stops using it.`, { ok: 'Delete' }))) return;
+    if (!(await ask(`Delete the tag ${name}? Teachers keep everything else, and the library stops using it. You can’t undo this.`, { ok: 'Delete tag' }))) return;
     const next = { ...(org.tags ?? {}) };
     delete next[id];
     await saveTags(org, next);

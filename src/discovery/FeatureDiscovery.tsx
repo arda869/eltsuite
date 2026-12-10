@@ -8,6 +8,7 @@ import { VisualGuide, WorkflowArt } from './VisualGuide';
 import { canDeliver, DAY, defaults, FEATURES, recommendations, usageLabel, type DiscoveryState, type Feature, type Settings } from './catalog';
 import { changeDiscovery, offerDiscovery, useDiscovery, useDiscoveryAccess } from './store';
 import './discovery.css';
+import { ask } from '../lib/ask';
 
 export function FeatureDiscovery() {
   const { user, profile } = useAuth();
@@ -117,7 +118,7 @@ function Discovery({ uid, goal }: { uid: string; goal: string }) {
             <button className="btn tall block" disabled={busy} onClick={() => settings({ pausedUntil: state.settings.pausedUntil > Date.now() ? 0 : Date.now() + 30 * DAY })}>{state.settings.pausedUntil > Date.now() ? 'Resume suggestions' : 'Pause for 30 days'}</button>
             <details className="discovery-history"><summary>Recommendation history</summary>{FEATURES.filter(f => state.feedback[f.id]).map(f => <p key={f.id}><b>{f.name}</b> · {state.feedback[f.id]?.dismissed ? 'Not interested' : (state.feedback[f.id]?.snoozedUntil ?? 0) > Date.now() ? 'Snoozed' : state.usage[f.id]?.guided ? 'Guided workflow completed' : state.feedback[f.id]?.guideStarted ? 'Guide started' : state.feedback[f.id]?.openedAt ? 'Opened' : 'Suggested'}</p>)}{!Object.keys(state.feedback).length && <p>No recommendations yet.</p>}<button className="btn" disabled={busy} onClick={() => void change(s => ({ ...s, feedback: {}, delivery: { ...s.delivery, feature: '', read: true } }))}>Reset recommendation history</button></details>
             <p className="discovery-fine">Discovery stores no lesson text, learner details or private reflections. Turning personalisation off stops collection; delete the data below to clear saved counts and history.</p>
-            <button className="btn link" disabled={busy} onClick={() => { if (window.confirm('Delete your discovery counts and recommendation history, and turn personalisation off?')) void change(() => defaults()); }}>Delete discovery data</button>
+            <button className="btn link" disabled={busy} onClick={() => void ask('Delete your discovery counts and suggestion history, and turn personalisation off? You can’t undo this.', { ok: 'Delete discovery data' }).then((ok) => { if (ok) void change(() => defaults()); })}>Delete discovery data</button>
           </>}
           </>}
         </>}

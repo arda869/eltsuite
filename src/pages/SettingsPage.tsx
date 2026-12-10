@@ -40,6 +40,7 @@ import { ProsodyTool } from '../editor/Prosody';
 import { StorageCard } from '../components/StorageCard';
 import { TOOLS, resetTools, setToolPlace, useToolbarPrefs, type ToolPlace } from '../lib/toolbarPrefs';
 import { CalendarSettings } from './timetable/CalendarSettings';
+import { setLessonStartHidden, useLessonStartHidden } from '../editor/LessonStart';
 import './control.css';
 
 // Everything about you and how ELT Suite behaves for you, in one place.
@@ -151,6 +152,7 @@ export function SettingsPage() {
   const [appOpen, setAppOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [enter, setEnter] = useState(enterSendOn());
+  const lessonStartHidden = useLessonStartHidden();
   const [sounds, setS] = useState(soundsOn());
   const [push, setPush] = useState<PushState | null>(null);
   const prefs = useMsgPrefs(teacher ? user?.uid : undefined);
@@ -285,6 +287,11 @@ export function SettingsPage() {
 
         {teacher && user && <OrgProfile uid={user.uid} />}
 
+        {teacher && <Section icon="task" title="Editing">
+          <Row title="Ways to start a blank lesson" hint="Ideas under task 1 of a new lesson: make it with AI, import it, or bring in a Resource Hub activity">
+            <Toggle label="Ways to start a blank lesson" on={!lessonStartHidden} onChange={(v) => setLessonStartHidden(!v)} />
+          </Row>
+        </Section>}
         {user&&<Section icon="edit" title="Spelling"><SpellingSettings uid={user.uid} learner={!teacher} /></Section>}
         <Section icon="message" title="Messages">
           <Row title="Enter to send" hint="Off: Enter starts a new line, and you send with the button">

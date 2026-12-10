@@ -131,7 +131,7 @@ export function LessonBoard({
                     disabled={pages.length < 2}
                     onClick={async () => {
                       setMenu(false);
-                      if (!(await ask(cur?.from ? 'Remove this borrowed page from this lesson? It stays in its own lesson.' : 'Delete this page and everything on it?'))) return;
+                      if (!(await ask(cur?.from ? 'Remove this borrowed page from this lesson? It stays in its own lesson.' : 'Delete this page and everything on it? You can’t undo this.', { ok: cur?.from ? 'Remove page' : 'Delete page' }))) return;
                       save(pages.filter((_, i) => i !== at));
                       onPage?.(pages[at === 0 ? 1 : at - 1].id);
                     }}

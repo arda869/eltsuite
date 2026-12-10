@@ -184,7 +184,7 @@ const APPS: GuideApp[] = [
   {
     k: 'files', name: 'My Files', color: '#3667a6', to: '/my-files', tag: 'Everything you keep',
     about: 'Lessons, documents, Reading Journals, flashcards, PDFs, pictures and recordings in one place, in folders like on your computer, with your organisation’s library beside them.',
-    can: ['Create a Reading Journal file for sources and notes', 'Folders, tags and search', 'Copy from the library into a class'],
+    can: ['Make a Reading Journal file for sources and notes', 'Folders, tags and search', 'Copy from the library into a class'],
     glyph: APP_MARKS.files,
   },
   {
@@ -1692,7 +1692,7 @@ export function Live() {
           </button>
         )}
       </p>
-      <Tip>In the live panel: a <b>timer</b>, <b>random picker</b>, <b>polls</b>, <b>hand raise</b>, breakout <b>groups</b>, and “view as learner” to see exactly what they see.</Tip>
+      <Tip>In the live panel: a <b>timer</b>, <b>random picker</b>, <b>polls</b>, <b>hand raise</b>, breakout <b>groups</b>, and “As a learner” to see exactly what learners see.</Tip>
     </>
   );
 }

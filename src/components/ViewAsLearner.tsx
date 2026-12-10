@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { loadPins, openAsLearner } from '../lib/proxy';
 import { UiIcon } from './UiIcon';
+import { Chevron } from './Chevron';
 
 // "View as a learner…": pick a learner and open this task in a tab signed in as them.
 // inMenu: shown inside the mode menu, with the learners listed under it.
@@ -51,7 +52,7 @@ export function ViewAsLearner({ classId, classCode, roster, path, inMenu, list }
             <span>View as a learner…</span>
             <span className="hint">Open this task in a new tab, signed in as one of your learners</span>
           </span>
-          <span aria-hidden="true" className="mode-caret">{open ? '▴' : '▾'}</span>
+          <Chevron open={open} className="mode-caret" />
         </button>
         {open && (
           <div className="va-list" role="group" aria-label="Learners">

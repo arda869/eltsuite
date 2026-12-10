@@ -67,7 +67,7 @@ const PLACES: Place[] = [
       [['T'], 'Start a timer, or stop it'],
       [['A'], 'New announcement'],
       [['F'], 'Full screen, or back'],
-      [['Mod+Shift+P'], 'Preview as a learner'],
+      [['Mod+Shift+P'], 'See it as a learner'],
     ],
   },
   {

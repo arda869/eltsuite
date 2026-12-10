@@ -2,6 +2,7 @@ import { Mark, mergeAttributes } from '@tiptap/core';
 import type { Editor } from '@tiptap/react';
 import { usePopPos } from './usePopPos';
 import { useEffect, useRef, useState } from 'react';
+import { Chevron } from '../components/Chevron';
 
 // Marker-pen highlighting in a few soft colours.
 
@@ -107,7 +108,7 @@ export function HighlightTool({ editor }: { editor: Editor }) {
         </span>
       </button>
       <button type="button" className="tool hl-more" aria-label="Highlight colours" onMouseDown={(e) => e.preventDefault()} onClick={() => setOpen((o) => !o)}>
-        ▾
+        <Chevron open={open} size={10} />
       </button>
       {open && (
         <span className="hl-pop" style={popStyle} onClick={() => setLast(editor.getAttributes('highlight').color ?? last)}>

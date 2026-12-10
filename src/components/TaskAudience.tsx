@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { familyOf, LEVELS, ROLE_NAMES, type Audience, type Dist, type GroupSet } from '../lib/groups';
 import { definedFields } from '../lib/definedFields';
 import { setTaskFlags, type Task } from '../lib/tasks';
+import { Chevron } from './Chevron';
 
 type Person = { id: string; name: string };
 
@@ -108,7 +109,7 @@ export function TaskAudience({
       {a.mode === 'learners' && (
         <div className="aud-pick">
           <button type="button" className="btn link small" onClick={() => setLearnerOpen((v) => !v)}>
-            {(a.learnerIds ?? []).length} of {roster.length} learners {learnerOpen ? '▴' : '▾'}
+            {(a.learnerIds ?? []).length} of {roster.length} learners <Chevron open={learnerOpen} />
           </button>
           {learnerOpen &&
             roster.map((r) => (

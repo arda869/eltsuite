@@ -17,6 +17,7 @@ import { UiIcon } from '../components/UiIcon';
 import { sizeOfCards, addCard, addRows, configOf, FIELD_TYPES, imageToData, plainOf, removeCard, reorder, saveConfig, setCell, STYLES, tagsOf, useCards, type Card, type CardValue, type Field, type FieldType, type FlashConfig, type FlashLook } from '../lib/flash';
 import { newId } from '../lib/tasks';
 import '../lib/extras.css';
+import { Chevron } from '../components/Chevron';
 
 // A flashcard set: cards to flip, a table to type into like a spreadsheet, and ways to study
 // (Flashcards, Learn, Test, Match, Spell and Review, in Modes.tsx).
@@ -239,7 +240,7 @@ function Table({ set, cfg, cards, canEdit, onChange }: { set: string; cfg: Flash
                 <button type="button" className="fs-col" disabled={!canEdit} onClick={(e) => setColMenu({ id: f.id, r: e.currentTarget.getBoundingClientRect() })}>
                   <span className="fs-col-n">{f.name}</span>
                   <span className={'fs-side s-' + sideOf(f.id)}>{sideOf(f.id) === 'front' ? 'Front' : sideOf(f.id) === 'back' ? 'Back' : 'Hidden'}</span>
-                  {canEdit && <span className="fs-col-chev" aria-hidden="true">▾</span>}
+                  {canEdit && <Chevron className="fs-col-chev" />}
                 </button>
               </th>
             ))}

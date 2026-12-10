@@ -22,7 +22,7 @@ function SurveyView({ node, updateAttributes, deleteNode, editor, getPos, select
           aria-label="Start from a template"
           onChange={async (e) => {
             const t = TEMPLATES.find((x) => x.key === e.target.value);
-            if (t && (!qs.some((q) => q.prompt) || (await ask('Replace the questions with the template?')))) updateAttributes({ title: t.title, questions: t.questions() });
+            if (t && (!qs.some((q) => q.prompt) || (await ask('Replace the questions with the template? The questions you have now go. You can’t undo this.', { ok: 'Use the template' })))) updateAttributes({ title: t.title, questions: t.questions() });
           }}
         >
           <option value="">Templates…</option>

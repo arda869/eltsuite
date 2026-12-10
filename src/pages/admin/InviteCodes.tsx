@@ -39,7 +39,7 @@ function InvitePermissions({ access, orgName, onChange }: {
         />
       )}
       <label><input type="checkbox" checked={!!access.aiAccess} onChange={e => onChange({ ...access, aiAccess: e.target.checked })} /> AI features</label>
-      {!orgName && <label><input type="checkbox" checked={!!access.teacherTrainer} onChange={e => onChange({ ...access, teacherTrainer: e.target.checked })} /> Create teacher-training courses and enrol trainees</label>}
+      {!orgName && <label><input type="checkbox" checked={!!access.teacherTrainer} onChange={e => onChange({ ...access, teacherTrainer: e.target.checked })} /> Make teacher-training courses and enrol trainees</label>}
     </fieldset>
   );
 }
@@ -87,7 +87,7 @@ export function InviteCodes({ org, orgs }: { org?: Org | null; orgs?: Org[] }) {
       () => say('We couldn’t copy it.'),
     );
   const remove = async (c: InviteCode) => {
-    if (!(await ask(`Delete the code ${c.code}? Nobody can use it any more. Accounts already made with it stay.`, { ok: 'Delete', danger: true }))) return;
+    if (!(await ask(`Delete the code ${c.code}? Nobody can use it any more. Accounts already made with it stay. You can’t undo this.`, { ok: 'Delete code', danger: true }))) return;
     await deleteCode(c.code).then(() => say(`${c.code} is deleted.`), () => say('That didn’t work. Try again.'));
   };
   const toggle = (c: InviteCode) => void setCodeOff(c.code, !c.off).then(() => say(c.off ? `${c.code} is on again.` : `${c.code} is turned off.`), () => say('That didn’t work. Try again.'));
@@ -108,7 +108,7 @@ export function InviteCodes({ org, orgs }: { org?: Org | null; orgs?: Org[] }) {
     setSending('');
   };
   const dismiss = async (r: InvitationRequest) => {
-    if (!(await ask(`Delete the request from ${r.name}? They won’t hear from us about it.`, { ok: 'Delete', danger: true }))) return;
+    if (!(await ask(`Delete the request from ${r.name}? They won’t hear from us about it. You can’t undo this.`, { ok: 'Delete request', danger: true }))) return;
     await deleteInvitationRequest(r.id).then(() => say('Request deleted.'), () => say('That didn’t work. Try again.'));
   };
   const requestRow = (r: InvitationRequest) => (

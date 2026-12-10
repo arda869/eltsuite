@@ -32,3 +32,6 @@ export function paperPlacement(value: unknown): PaperPlacement | undefined {
   if (v.lockAspect !== undefined && typeof v.lockAspect !== 'boolean') throw Error('Aspect lock must be true or false.');
   return { widthMm, heightMm, ...(xMm === undefined ? {} : { xMm, yMm }), ...(page === undefined ? {} : { page }), fit: v.fit === 'cover' ? 'cover' : 'contain', lockAspect: v.lockAspect !== false, clearanceMm: v.clearanceMm === undefined ? 2 : number('clearanceMm', 0, 20)!, ...(v.minDetailMm === undefined ? {} : { minDetailMm: number('minDetailMm', .1, 100)! }) };
 }
+
+// The narrowest and widest a picture can be set to print, in mm (A4 column is 180 mm).
+export const PIC_PAPER_MM = { min: 10, max: 180 };

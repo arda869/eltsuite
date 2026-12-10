@@ -317,7 +317,7 @@ function FolderView({ f, uid, onBack, folders }: { f: SharedFolder; uid: string;
       {canAdd && <NewButtons make={(k) => void openNew(newDocInFolder(f, { uid, name: user?.displayName || 'Teacher' }, k))} />}
       {docs && docs.length > 0 ? <div className="al-grid">{docs.map((d) => <DocCard key={d.id} d={d} shared={d.owner !== uid} folders={folders} />)}</div> : <span className="hint fd-none">{docs ? 'Nothing in this folder yet.' : ''}</span>}
       {own && (
-        <button type="button" className="btn link small set-danger fd-del" onClick={() => void ask(`Delete the folder “${f.name}”? The files in it stay in your documents.`).then((ok) => ok && void Promise.all((docs ?? []).map((d) => moveToFolder(d, null))).then(() => removeFolder(f)).then(onBack))}>
+        <button type="button" className="btn link small set-danger fd-del" onClick={() => void ask(`Delete the folder “${f.name}”? The files in it stay in your documents.`, { ok: 'Delete folder' }).then((ok) => ok && void Promise.all((docs ?? []).map((d) => moveToFolder(d, null))).then(() => removeFolder(f)).then(onBack))}>
           Delete the folder
         </button>
       )}

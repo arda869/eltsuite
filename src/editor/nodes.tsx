@@ -374,8 +374,11 @@ function ChoiceView({ node, updateAttributes, selected, editor, getPos }: NodeVi
   const [focusIndex, setFocusIndex] = useState<number | null>(null);
   const [showOptFb, setShowOptFb] = useState<boolean>(() => ((node.attrs.optFeedback ?? []) as string[]).some((x) => !!x?.trim()));
 
+  // Opening puts the cursor at the end of the option that was clicked (the first one otherwise).
+  const opening = useRef(0);
   useEffect(() => {
-    if (open) window.setTimeout(() => inputs.current[0]?.focus(), 30);
+    if (!open) return;
+    window.setTimeout(() => { const el = inputs.current[opening.current] ?? inputs.current[0]; el?.focus(); el?.setSelectionRange(el.value.length, el.value.length); }, 30);
   }, [open]);
 
   useEffect(() => {
@@ -396,7 +399,7 @@ function ChoiceView({ node, updateAttributes, selected, editor, getPos }: NodeVi
 
   const summary = filled.length ? (
     filled.map((o, i) => (
-      <span key={i} className={isRight(i) ? 'c-opt right' : 'c-opt'}>
+      <span key={i} data-i={options.indexOf(o)} className={isRight(i) ? 'c-opt right' : 'c-opt'}>
         {display === 'letters' && <span className="c-letter">{LETTERS[i]}</span>}
         {display === 'radio' && <span className="c-radio" />}
         {o}
@@ -410,35 +413,23 @@ function ChoiceView({ node, updateAttributes, selected, editor, getPos }: NodeVi
   return (
     <NodeViewWrapper as="span" className={'choice-node' + (selected ? ' is-selected' : '') + ' d-' + display + (node.attrs.example ? ' is-example' : '')} ref={ref}>
       <Grip editor={editor} getPos={getPos} />
-      <span className="choice-chip" contentEditable={false} onClick={() => setOpen(true)} title="Edit choices">
-        {summary}
-      </span>
-      {open && (
-        <span className="choice-pop" contentEditable={false} style={popStyle} onKeyDown={(e) => e.stopPropagation()}>
-          <span className="pop-type">{multi ? 'Multiple choice · more than one answer' : 'Multiple choice'}</span>
-          <span className="seg" role="radiogroup" aria-label="Show as">
-            {DISPLAYS.map((d) => (
-              <button key={d.key} type="button" role="radio" aria-checked={display === d.key} className={display === d.key ? 'on' : ''} onClick={() => updateAttributes({ display: d.key })}>
-                {d.label}
-              </button>
-            ))}
-          </span>
+      {open ? (
+        // The options are typed where they stand, in the sentence or the list, as learners will see them.
+        <span className="choice-chip is-editing" contentEditable={false} onKeyDown={(e) => e.stopPropagation()}>
           {options.map((o, i) => (
-            <span key={i} className="mcq-option">
-              <button
-                type="button"
-                className={'letter' + (isRight(i) ? ' right' : '')}
-                title={isRight(i) ? 'Correct answer' : 'Mark as correct'}
-                aria-label={isRight(i) ? 'Correct answer' : 'Mark as correct'}
-                onClick={() => mark(i)}
-              >
-                {LETTERS[i]}
-              </button>
+            <span key={i} className={'c-opt c-opt-edit' + (isRight(i) ? ' right' : '')}>
+              {!node.attrs.noCorrectAnswer && (
+                <button type="button" className={'c-mark' + (isRight(i) ? ' right' : '')} title={isRight(i) ? 'Correct answer' : 'Mark as correct'} aria-label={isRight(i) ? `Option ${LETTERS[i]} is correct` : `Mark option ${LETTERS[i]} as correct`} onClick={() => mark(i)}>
+                  {display === 'radio' ? <span className="c-radio" /> : LETTERS[i]}
+                </button>
+              )}
               <input
                 ref={(el) => {
                   inputs.current[i] = el;
                 }}
+                className="c-opt-in"
                 value={o}
+                size={Math.max(6, o.length + 1)}
                 placeholder={`Option ${LETTERS[i]}`}
                 aria-label={`Option ${LETTERS[i]}`}
                 enterKeyHint="next"
@@ -463,22 +454,42 @@ function ChoiceView({ node, updateAttributes, selected, editor, getPos }: NodeVi
                   if (e.key === 'Escape') setOpen(false);
                 }}
               />
-              {isRight(i) && <span className="right-note">correct</span>}
-              {showOptFb && !isRight(i) && o.trim() && (
-                <input
-                  className="opt-fb"
-                  value={(node.attrs.optFeedback ?? [])[i] ?? ''}
-                  placeholder="Feedback if a learner picks this"
-                  aria-label={`Feedback for option ${LETTERS[i]}`}
-                  onChange={(e) => {
-                    const fb = [...(node.attrs.optFeedback ?? [])];
-                    while (fb.length < options.length) fb.push('');
-                    fb[i] = e.target.value;
-                    updateAttributes({ optFeedback: fb });
-                  }}
-                />
-              )}
+              {display === 'dropdown' && i < options.length - 1 && <span className="c-sep">/</span>}
             </span>
+          ))}
+        </span>
+      ) : (
+        <span className="choice-chip" contentEditable={false} onClick={(e) => { opening.current = Number((e.target as HTMLElement).closest<HTMLElement>('[data-i]')?.dataset.i ?? 0) || 0; setOpen(true); }} title="Edit choices">
+          {summary}
+        </span>
+      )}
+      {open && (
+        // Only the settings: how it shows, feedback, more than one answer, example, hint.
+        <span className="choice-pop" contentEditable={false} style={popStyle} onKeyDown={(e) => e.stopPropagation()}>
+          <span className="pop-type">{multi ? 'Multiple choice · more than one answer' : 'Multiple choice'}</span>
+          <span className="seg" role="radiogroup" aria-label="Show as">
+            {DISPLAYS.map((d) => (
+              <button key={d.key} type="button" role="radio" aria-checked={display === d.key} className={display === d.key ? 'on' : ''} onClick={() => updateAttributes({ display: d.key })}>
+                {d.label}
+              </button>
+            ))}
+          </span>
+          {showOptFb && options.map((o, i) => !isRight(i) && o.trim() && (
+            <label key={i} className="opt-fb-row">
+              <span className="opt-fb-for">{LETTERS[i]} {o}</span>
+              <input
+                className="opt-fb"
+                value={(node.attrs.optFeedback ?? [])[i] ?? ''}
+                placeholder="Feedback if a learner picks this"
+                aria-label={`Feedback for option ${LETTERS[i]}`}
+                onChange={(e) => {
+                  const fb = [...(node.attrs.optFeedback ?? [])];
+                  while (fb.length < options.length) fb.push('');
+                  fb[i] = e.target.value;
+                  updateAttributes({ optFeedback: fb });
+                }}
+              />
+            </label>
           ))}
           <button type="button" className="btn link small" style={{ alignSelf: 'flex-start' }} onClick={() => setShowOptFb((v) => !v)}>
             {showOptFb ? 'Hide feedback for each option' : '+ Feedback for each wrong option'}
@@ -495,7 +506,7 @@ function ChoiceView({ node, updateAttributes, selected, editor, getPos }: NodeVi
             <input type="checkbox" checked={!!node.attrs.example} onChange={() => updateAttributes({ example: !node.attrs.example })} />
             Example: learners see the answer, and it isn’t marked
           </label>
-          <span className="hint">{node.attrs.noCorrectAnswer ? 'Enter for the next option' : 'Enter for the next option · click a letter to mark it correct'}</span>
+          <span className="hint">{node.attrs.noCorrectAnswer ? 'Type the options where they are. Enter for the next option.' : 'Type the options where they are. Enter for the next option. Click a letter to mark it correct.'}</span>
           <><NoCorrectAnswer on={!!node.attrs.noCorrectAnswer} onChange={v => updateAttributes({ noCorrectAnswer: v })} /><NoteFields hint={node.attrs.hint ?? ''} feedback={node.attrs.feedback ?? ''} onSave={(p) => updateAttributes(p)} /></>
           {!node.attrs.noCorrectAnswer && correctList.length === 0 && filled.length > 0 && <span className="error small">Mark the correct option.</span>}
           <button type="button" className="btn small-btn" style={{ alignSelf: 'flex-end' }} onClick={() => setOpen(false)}>

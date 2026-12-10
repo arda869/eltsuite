@@ -43,3 +43,14 @@
 .library-task-row strong { font-size: 14px; }
 .library-task-row small { font-size: 12px; color: var(--muted); }
 @media (max-width: 700px) { .ai-comparison { grid-template-columns: minmax(0,1fr); } .fixed-steps li button { font-size: 12px; gap: 5px; padding: 7px 4px; } }
+/* Resource Hub picker inside the Add a task window. */
+.hub-pick { display: grid; gap: 12px; }
+.hub-pick__filters { display: flex; align-items: center; gap: 8px; }
+.hub-pick__filters .input { flex: 1; height: 36px; }
+.hub-pick__chip { display: inline-flex; align-items: center; gap: 4px; height: 30px; padding: 0 12px; border: 1px solid var(--accent); border-radius: 99px; background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--accent-text, var(--accent)); font: 600 13px var(--sans); cursor: pointer; }
+.hub-pick__back { justify-self: start; display: inline-flex; align-items: center; gap: 4px; }
+.hub-pick__title { margin: 0; font: 700 18px/1.3 var(--serif); }
+.hub-pick .hint { margin: 0; }
+.hub-pick__part { cursor: pointer; }
+.hub-pick__part input { width: 18px; height: 18px; accent-color: var(--accent); }
+.library-task-row small { display: block; margin-top: 4px; color: var(--muted); }

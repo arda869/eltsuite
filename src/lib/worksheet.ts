@@ -7,7 +7,7 @@ import type { TlAttrs } from '../editor/Timeline';
 import { cueAttrs, cueCardText } from './cueCards';
 import { panelsAttrs } from './picturePanels';
 import type { Figure } from '../design/figures';
-import { paperPlacement, type PaperPlacement } from './paperPlacement';
+import { paperPlacement, PIC_PAPER_MM, type PaperPlacement } from './paperPlacement';
 import { calAttrs, calDays, calendarKeyText, scoreCalendar, type CalSlot } from './calendar';
 import { listLabel } from './listLabel';
 import { dropSourceNumbers, olStarts } from './olNumbers';
@@ -25,6 +25,20 @@ import { translationsFor } from './langs';
 
 // Printable worksheets. A task becomes a list of blocks: paragraphs made of runs (text or a
 // blank), word boxes, two-column matching, ruled lines, and the answer key.
+
+// A picture prints at its own paper size (width and height in mm) when the teacher set one;
+// otherwise at its screen size, as pictures always have. A height crops the picture to that box.
+export function picPaperSize(a: Record<string, any>): { size: string; w?: number; mm?: number; hmm?: number } {
+  const clamp = (v: unknown, max: number) => {
+    const n = Math.round(Number(v));
+    return Number.isFinite(n) && n > 0 ? Math.min(max, Math.max(PIC_PAPER_MM.min, n)) : undefined;
+  };
+  const p = a.print as { mm?: number; hmm?: number } | null | undefined;
+  const mm = p && typeof p === 'object' ? clamp(p.mm, PIC_PAPER_MM.max) : undefined;
+  if (mm) return { size: 'm', mm, ...(clamp(p!.hmm, 260) ? { hmm: clamp(p!.hmm, 260) } : {}) };
+  const screenH = Number(a.h) > 0 ? clamp(Number(a.h) * 46 / 300, 260) : undefined;
+  return { size: String(a.size ?? 'm'), w: Number.isFinite(Number(a.w)) && Number(a.w) > 0 ? Math.round(Number(a.w)) : undefined, ...(screenH ? { hmm: screenH } : {}) };
+}
 
 export type Run = {
   t?: string;
@@ -45,7 +59,7 @@ export type Run = {
   stress?: { syl: string[]; on: number; style: string };
   icon?: { name: string; tone: string };
   sym?: { text: string; shape: string; tone: string };
-  pic?: { componentId?: string; placement?: PaperPlacement; bw?: string; caption?: Run[]; src: string; size: string; w?: number; label: string; alt?: string; key?: string; crop?: string; filter?: string; pts?: { x: number; y: number }[]; tags?: { x: number; y: number; text: string }[] };
+  pic?: { componentId?: string; placement?: PaperPlacement; bw?: string; caption?: Run[]; src: string; size: string; w?: number; mm?: number; hmm?: number; label: string; alt?: string; key?: string; crop?: string; filter?: string; pts?: { x: number; y: number }[]; tags?: { x: number; y: number; text: string }[] };
   kw?: boolean; // a key word in a frame, as on screen
   stem?: boolean; // the word to change, in a small grey tag // key: the picture as edited (crop, colour)
   ex?: boolean; // the answer of an example, written in
@@ -75,7 +89,7 @@ export type Block =
   | { kind: 'snake'; letters: string }
   | { kind: 'cue'; attrs: Record<string, unknown> }
   | { kind: 'panels'; look: 'panels' | 'bubbles'; cols: number; panels: { badge: string; bubble: string; reply: boolean; blocks: Block[] }[] }
-  | { kind: 'diagram'; dkind: string; title: string; labels: string[]; cells: { label: string; blocks: Block[] }[] }
+  | { kind: 'diagram'; dkind: string; title: string; labels: string[]; cells: { label: string; blocks: Block[]; id?: string | null; parent?: string | null }[] }
   | { kind: 'media'; id: string; title: string; video: boolean; mode: string; game?: boolean }
   | { kind: 'subtask'; letter: string; text: string; blocks: Block[] };
 
@@ -230,7 +244,7 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
         case 'picture': {
           const mk = String(a.mark ?? '');
           if (mk) picCount[mk] = (picCount[mk] ?? 0) + 1;
-          if (a.src) out.push({ pic: { componentId: a.paperComponentId || a.id || undefined, ...(a.placement ? { placement: paperPlacement(a.placement) } : {}), caption: runsOf(node.content), src: String(a.src), size: String(a.size ?? 'm'), w: Number.isFinite(Number(a.w)) && Number(a.w) > 0 ? Math.round(Number(a.w)) : undefined, label: mk ? listLabel(picCount[mk], mk) : '', alt: String(a.alt ?? ''), key: picKey(String(a.src), a.crop, a.filter), crop: a.crop || undefined, filter: a.filter || undefined, ...(a.bw ? { bw: String(a.bw) } : {}), tags: Array.isArray(a.tags) && a.tags.length ? a.tags.filter((t: { text?: string }) => t.text?.trim()) : undefined } });
+          if (a.src) out.push({ pic: { componentId: a.paperComponentId || a.id || undefined, ...(a.placement ? { placement: paperPlacement(a.placement) } : {}), caption: runsOf(node.content), src: String(a.src), ...picPaperSize(a), label: mk ? listLabel(picCount[mk], mk) : '', alt: String(a.alt ?? ''), key: picKey(String(a.src), a.crop, a.filter), crop: a.crop || undefined, filter: a.filter || undefined, ...(a.bw ? { bw: String(a.bw) } : {}), tags: Array.isArray(a.tags) && a.tags.length ? a.tags.filter((t: { text?: string }) => t.text?.trim()) : undefined } });
           if (a.credit) out.push({ t: ' ' + String(a.credit) + ' ' });
           break;
         }
@@ -691,7 +705,7 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
           const inner: Block[] = [];
           cur = inner;
           (c.content ?? []).forEach((k) => walk(k));
-          return { label: String(c.attrs?.label ?? ''), blocks: inner };
+          return { label: String(c.attrs?.label ?? ''), blocks: inner, id: (c.attrs?.id as string | null) ?? null, parent: (c.attrs?.parent as string | null) ?? null };
         });
         cur = prev;
         cur.push({ kind: 'diagram', dkind: String(a.kind ?? 'mind'), title: String(a.title ?? ''), labels: Array.isArray(a.labels) ? a.labels.map(String) : [], cells });
@@ -870,7 +884,7 @@ export async function lessonDocx(title: string, items: WsItem[], opts: Options):
         if (!m) return [new TextRun({ text: `[picture${r.pic.label ? ' ' + r.pic.label : ''}]`, italics: true, color: '8A847D', font: SANS, size: S(16) })];
         // A dragged width is measured in screen pixels. Keep the same relative scale as the
         // presets (300 px on screen is 200 px in Word), then fit it to the printed column.
-        const customW = Number(r.pic.w);
+        const customW = Number(r.pic.mm) > 0 ? Number(r.pic.mm) * 300 / 46 : Number(r.pic.w);
         const maxW = Number.isFinite(customW) && customW > 0
           ? Math.min(opts.columns === 1 ? 600 : 300, Math.max(40, Math.round(customW * 2 / 3)))
           : { s: 120, m: 200, l: 300, full: opts.columns === 1 ? 600 : 300 }[r.pic.size as 's' | 'm' | 'l' | 'full'] ?? 200;

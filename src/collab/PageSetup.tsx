@@ -118,7 +118,7 @@ export function PageSetupDialog({ layout, onApply, onClose }: { layout: Layout; 
           <button type="button" className="btn ps-default" onClick={saveDefault} disabled={tooBig}>{saved ? 'Saved as default' : 'Set as default'}</button>
           <span className="ps-foot-r">
             <button type="button" className="btn" onClick={onClose}>Cancel</button>
-            <button type="submit" className="btn primary" disabled={tooBig}>OK</button>
+            <button type="submit" className="btn primary" disabled={tooBig}>Apply page setup</button>
           </span>
         </footer>
       </form>

@@ -419,7 +419,7 @@ export function ThreadView({ c, me, people, tid, thread, onBack }: { c: ClassDoc
           </>
         )}
         {(me.teacher || own) && (
-          <button type="button" className="btn link small link-danger" onClick={() => void ask(p ? 'Delete this reply?' : 'Delete the whole thread?').then((ok) => { if (ok) (p ? deletePost(c.id, tid, p.id) : (deleteThread(c.id, tid), onBack())); })}>
+          <button type="button" className="btn link small link-danger" onClick={() => void ask(p ? 'Delete this reply? You can’t undo this.' : 'Delete the whole thread? Every reply in it goes too. You can’t undo this.', { ok: p ? 'Delete reply' : 'Delete thread' }).then((ok) => { if (ok) (p ? deletePost(c.id, tid, p.id) : (deleteThread(c.id, tid), onBack())); })}>
             Delete
           </button>
         )}

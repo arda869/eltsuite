@@ -20,7 +20,7 @@ try {
   await setDoc(doc({},'classes',classId,'items',itemId,'tasks','definition-check'),{title:'A walk by the river',instructions:'Read the sentence.',order:-1,hidden:false,locked:false,content:{type:'doc',content:[{type:'paragraph',content:[{type:'text',text:'We sat on the bank of the river.'}]}]}});
  },demo);
  await p.goto(`${base}/class/${demo.classId}/lesson/${demo.itemId}`);
- await p.getByRole('radio',{name:'Digital: the lesson on screen',exact:true}).check();
+ await p.getByRole('radio',{name:'Screen: the lesson on screen',exact:true}).check();
  await p.getByRole('button',{name:/1 A walk by the river/}).click();
  await p.getByRole('button',{name:'Everything you can add, with pictures',exact:true}).click();
  const gallery=p.getByRole('dialog',{name:'Add to the task',exact:true});await gallery.getByRole('textbox',{name:'Search',exact:true}).fill('Definition card');
@@ -42,9 +42,9 @@ try {
  await p.locator('.dcut').filter({hasText:'The land beside a river.'}).waitFor();
  await p.locator('.dcut-img').waitFor();assert(await p.locator('.dcut-img').evaluate(im=>im.complete&&im.naturalWidth>0),'Saved media image must load after reopen');
  assert((await p.locator('.dcut-img').getAttribute('alt')).includes('bank'));
- await p.getByRole('radio',{name:'Worksheet: the lesson as printed pages',exact:true}).check();
+ await p.getByRole('radio',{name:'Paper: the lesson as printed pages',exact:true}).check();
  await p.getByRole('region',{name:'The worksheet',exact:true}).locator('img.dcut-img:visible').waitFor();assert(await p.getByRole('region',{name:'The worksheet',exact:true}).locator('img.dcut-img:visible').evaluate(im=>im.complete&&im.naturalWidth>0),'Worksheet must include the generated picture');
- await p.getByRole('radio',{name:'Digital: the lesson on screen',exact:true}).check();
+ await p.getByRole('radio',{name:'Screen: the lesson on screen',exact:true}).check();
  // Inline definition path, including teacher review before the mark is applied.
  const editor=p.getByRole('textbox',{name:'Task',exact:true});const sentence=editor.locator('p').filter({hasText:'We sat on the bank of the river.'}).last();
  await sentence.evaluate(el=>{const walker=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);let text;while((text=walker.nextNode())){const at=text.textContent.indexOf('bank');if(at>=0){const range=document.createRange();range.setStart(text,at);range.setEnd(text,at+4);const selection=window.getSelection();selection.removeAllRanges();selection.addRange(range);break;}}});

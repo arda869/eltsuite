@@ -42,14 +42,20 @@
 .dp.k-lesson .lf-view-slot .lf-header-view { flex: none; margin-left: 0; }
 .dp.k-lesson .lf-topbar-actions > .dp-share { height: 36px; min-height: 36px; }
 .dp.k-lesson > .suite-topbar > .right { flex: none; margin-left: 0; }
-@media (max-width: 1350px) {
-  :root .dp.k-lesson > .suite-topbar { min-height: 104px; }
+/* F.09: one line down to 1000 px. Labels give way to icons first (see styles.css, 1.20), then the
+   title shortens; only below that does the bar take a second line. */
+:root .dp.k-lesson > .suite-topbar { flex-wrap: nowrap; height: 64px; max-height: 64px; column-gap: 8px; }
+.dp.k-lesson .lf-crumbs { min-width: 112px; }
+.dp.k-lesson .dp-lesson-slot { flex: none; }
+.dp.k-lesson .lf-header-controls { width: auto; }
+@media (max-width: 1100px) {
+  .dp.k-lesson .lf-topbar-actions .dp-share { width: 36px; padding: 0; justify-content: center; font-size: 0; gap: 0; }
+  .dp.k-lesson .lf-crumb-title { max-width: 120px; }
+}
+@media (max-width: 999px) {
+  :root .dp.k-lesson > .suite-topbar { flex-wrap: wrap; height: auto; max-height: none; min-height: 104px; }
   .dp.k-lesson .dp-lesson-slot { order: 3; flex: 1 1 100%; }
   .dp.k-lesson .lf-topbar-actions { margin-left: auto; }
-}
-@media (max-width: 1100px) {
-  .dp.k-lesson .lf-topbar-actions { order: 2; flex: 1 1 100%; flex-wrap: wrap; margin-left: 0; }
-  .dp.k-lesson > .suite-topbar > .right { margin-left: auto; }
 }
 @media (max-width: 700px) {
   :root .dp.k-lesson > .suite-topbar:has(nav.crumbs) { min-height: 0; flex-wrap: wrap; }

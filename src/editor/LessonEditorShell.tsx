@@ -66,7 +66,7 @@ export function LessonSettingsTabs({ children }: { children: ReactNode }) {
       const next = event.key === 'Home' ? 0 : event.key === 'End' ? visibleTabs.length - 1 : (index + (event.key === 'ArrowRight' ? 1 : -1) + visibleTabs.length) % visibleTabs.length;
       setSelected(visibleTabs[next].id);
       (event.currentTarget.children[next] as HTMLButtonElement)?.focus();
-    }}>{visibleTabs.map(tab => <button key={tab.id} type="button" role="tab" id={`${id}-${tab.id}-tab`} aria-controls={`${id}-${tab.id}`} aria-selected={current === tab.id} tabIndex={current === tab.id ? 0 : -1} onClick={() => setSelected(tab.id)}>{tab.title}{settings.filter(node => isValidElement<SettingProps>(node) && tabOf(node.props.id) === tab.id).map(node => isValidElement<SettingProps>(node) ? node.props.badge : null)}</button>)}</div>
+    }}>{visibleTabs.map(tab => <button key={tab.id} type="button" role="tab" id={`${id}-${tab.id}-tab`} aria-controls={`${id}-${tab.id}`} aria-selected={current === tab.id} tabIndex={current === tab.id ? 0 : -1} onClick={() => setSelected(tab.id)}>{tab.title}{settings.filter(node => isValidElement<SettingProps>(node) && tabOf(node.props.id) === tab.id).map((node, i) => <Fragment key={i}>{isValidElement<SettingProps>(node) ? node.props.badge : null}</Fragment>)}</button>)}</div>
     {visibleTabs.map(tab => <div key={tab.id} role="tabpanel" id={`${id}-${tab.id}`} aria-labelledby={`${id}-${tab.id}-tab`} hidden={current !== tab.id} className="lesson-settings__panel">{settings.filter(node => isValidElement<SettingProps>(node) && tabOf(node.props.id) === tab.id)}</div>)}
     {!!extra.length && <div className="lesson-settings__actions">{extra}</div>}
   </div>;
@@ -98,7 +98,7 @@ export function LessonSuiteScriptMenu({ onTask, onLesson, disabledTask = false, 
 }
 
 /** An idle task shows its teacher answer view while the same editor stays mounted. */
-export function LessonTaskSurface({ children, content, classId = '', layout = 'single', colScroll = 'separate', onExit }: { children: ReactNode; content: JSONContent; classId?: string; layout?: 'single' | 'two' | 'two-wide' | 'media'; colScroll?: 'separate' | 'together'; onExit?: () => void | boolean | Promise<void | boolean> }) {
+export function LessonTaskSurface({ children, after, content, classId = '', layout = 'single', colScroll = 'separate', onExit }: { children: ReactNode; after?: ReactNode; content: JSONContent; classId?: string; layout?: 'single' | 'two' | 'two-wide' | 'media'; colScroll?: 'separate' | 'together'; onExit?: () => void | boolean | Promise<void | boolean> }) {
   const [editing, setEditing] = useState(true);
   const [error, setError] = useState('');
   const host = useRef<HTMLDivElement>(null);
@@ -119,10 +119,13 @@ export function LessonTaskSurface({ children, content, classId = '', layout = 's
   const start = () => { setEditing(true); requestAnimationFrame(() => (host.current?.querySelector('[contenteditable="true"]') as HTMLElement | null)?.focus()); };
   return <div ref={host} className={'lesson-task-surface' + (editing ? ' is-editing' : '')}>
     {error && <p role="alert">{error}</p>}
-    <div hidden={!editing}>{children}</div>
+    {/* The formatting bar stays where it is while the task shows its answers, so nothing on the page moves.
+        Using the bar, or clicking the task, goes straight back to editing. */}
+    <div className="lesson-task-surface__editor" onPointerDownCapture={editing ? undefined : () => setEditing(true)}>{children}</div>
     {!editing && <div className="lesson-task-surface__preview" onClickCapture={event => { event.preventDefault(); event.stopPropagation(); start(); }}>
       <button type="button" className="lesson-task-surface__edit" onClick={start}>Edit task</button>
       <LocalActivityMode.Provider value={true}><TaskRenderer content={answerView.content} responses={{}} revealed={answerView.key} disabled teacher reviewAllParts layout={layout} colScroll={colScroll} classId={classId} /></LocalActivityMode.Provider>
     </div>}
+    {after}
   </div>;
 }

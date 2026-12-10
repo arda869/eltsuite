@@ -1,15 +1,16 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { UiIcon } from './UiIcon';
+import { Chevron } from './Chevron';
 
 // Like the mode switch in Google Docs: one button at the top right says what you are doing,
 // and the menu changes it. Editing is the default; Teaching has a switch that starts and ends
-// the live lesson; Learner view tries the lesson, or opens it as one of your learners.
+// the live lesson; As a learner tries the lesson, or opens it as one of your learners.
 export type Mode = 'edit' | 'teach' | 'present' | 'preview';
 const LABEL: Record<Mode, { icon: string; label: string }> = {
   edit: { icon: 'edit', label: 'Editing' },
   teach: { icon: 'sync', label: 'Teaching' },
   present: { icon: 'sync', label: 'Teaching' },
-  preview: { icon: 'revealAll', label: 'Learner view' },
+  preview: { icon: 'revealAll', label: 'As a learner' },
 };
 
 export function ModeMenu({ mode, live, online = 0, onMode, onEnd, endLabel, viewAs, children, noEdit, noTeach }: { noEdit?: boolean; noTeach?: boolean; mode: Mode; live: boolean; online?: number; onMode: (m: Mode) => void; onEnd: () => void; endLabel?: string; viewAs?: ReactNode; children?: ReactNode }) {
@@ -38,7 +39,7 @@ export function ModeMenu({ mode, live, online = 0, onMode, onEnd, endLabel, view
           {cur.label}
           {live && mode === 'edit' ? ' · live' : ''}
         </span>
-        <span aria-hidden="true" className="mode-caret">▾</span>
+        <Chevron open={open} className="mode-caret" />
       </button>
       {open && (
         <div className="menu mode-list" role="menu">
@@ -91,13 +92,13 @@ export function ModeMenu({ mode, live, online = 0, onMode, onEnd, endLabel, view
             <button role="menuitemradio" aria-checked={mode === 'preview'} className="mode-main" onClick={() => pick('preview')}>
               <UiIcon name="revealAll" />
               <span className="mode-text">
-                <span>Learner view</span>
+                <span>As a learner</span>
                 <span className="hint">Try the lesson as a learner sees it; nothing is saved</span>
               </span>
             </button>
             {viewAs && (
               <button type="button" className={'mode-as' + (asOpen ? ' on' : '')} aria-expanded={asOpen} onClick={() => setAsOpen((v) => !v)} data-tip="View as one of your learners">
-                View as <span aria-hidden="true">{asOpen ? '▴' : '▾'}</span>
+                View as <Chevron open={asOpen} />
               </button>
             )}
           </div>

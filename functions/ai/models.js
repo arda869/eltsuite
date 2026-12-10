@@ -94,6 +94,7 @@ export const JOB_MODEL = {
   task_edit: 'gpt-6.1-sol', // candidate: Terra
   resource_adapt: 'gpt-6.1-sol',
   task_ideas: 'gpt-6.1-sol', // candidate: Terra
+  paper_instruction: 'gpt-6.1-sol', // candidate: Terra; short rewrite of one instruction
   // Around the suite
   help_selection: 'gpt-6.1-sol', // candidate: Terra
   teaching_definition: 'gpt-6.1-sol', // candidate: Terra
@@ -137,6 +138,7 @@ const actions = [
   ['task_edit', 'Task editing', 'Edit an individual teaching task.', 'tools'],
   ['resource_adapt', 'Resource adaptation', 'Adapt a resource for a class or language level.', 'tools'],
   ['task_ideas', 'Task ideas', 'Suggest classroom task ideas.', 'tools'],
+  ['paper_instruction', 'Paper instructions', 'Rewrite a task instruction for the printed worksheet.', 'tools'],
   ['help_selection', 'Help assistant', 'Answer contextual questions about the suite.', 'suite'],
   ['teaching_definition', 'Teaching definitions', 'Explain teaching and language terminology.', 'suite'],
   ['classroom_game', 'Classroom games', 'Create content for classroom games.', 'suite'],

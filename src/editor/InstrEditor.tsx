@@ -10,7 +10,9 @@ import { createPortal } from 'react-dom';
 import { useEffect, useRef, useState } from 'react';
 import { EditorContent, useEditor, type Editor, type JSONContent } from '@tiptap/react';
 import { isSuiteScript, parseSuiteScript, toSuiteScript } from '../lib/suiteScript';
-import { SUITE_TYPES } from './TaskEditor';
+import { SUITE_TYPES, TOOL_FACE } from './TaskEditor';
+import { LessonLink, LinkPop, type LinkPlace } from './LessonLink';
+import { useEditorKeys } from './editorKeys';
 import { resolveSuiteScriptContent } from '../lib/suiteScriptResolve';
 import { suiteScriptCopyNodes } from '../lib/suiteScriptCopy';
 import { auth } from '../lib/firebase';
@@ -43,7 +45,7 @@ const instructionNodes = (nodes: JSONContent[]): JSONContent[] => {
     : node);
 };
 
-export function InstrEditor({ doc, text, classId: givenClass, lessonId: givenLesson, onChange, placeholder = 'Instruction, for example: Complete the sentences.', suiteScriptEnabled = false, suiteScriptAudience = 'private', suiteScriptLearnerSeat = 0, suiteScriptPreviewAudience = 'learner', onSuiteScriptTask }: { onSuiteScriptTask?: () => void; doc?: JSONContent | null; text: string; classId?:string; lessonId?:string; onChange: (doc: JSONContent | null, text: string) => void; placeholder?: string; suiteScriptEnabled?: boolean; suiteScriptAudience?: 'private' | 'resourceHub'; suiteScriptLearnerSeat?: number; suiteScriptPreviewAudience?: 'learner' | 'teacher' }) {
+export function InstrEditor({ places = [], doc, text, classId: givenClass, lessonId: givenLesson, onChange, placeholder = 'Instruction, for example: Complete the sentences.', suiteScriptEnabled = false, suiteScriptAudience = 'private', suiteScriptLearnerSeat = 0, suiteScriptPreviewAudience = 'learner', onSuiteScriptTask }: { /** Other tasks in the lesson, for links. */ places?: LinkPlace[]; onSuiteScriptTask?: () => void; doc?: JSONContent | null; text: string; classId?:string; lessonId?:string; onChange: (doc: JSONContent | null, text: string) => void; placeholder?: string; suiteScriptEnabled?: boolean; suiteScriptAudience?: 'private' | 'resourceHub'; suiteScriptLearnerSeat?: number; suiteScriptPreviewAudience?: 'learner' | 'teacher' }) {
   const ctx=useEditorClass();
   const [sourceMode, setSourceMode] = useState(false);
   const [copyToast, setCopyToast] = useState('');
@@ -53,6 +55,7 @@ export function InstrEditor({ doc, text, classId: givenClass, lessonId: givenLes
   const changeRef = useRef(onChange);
   changeRef.current = onChange;
   const [defOpen, setDefOpen] = useState(false);
+  const [linkOpen, setLinkOpen] = useState(false);
   const gate = useToolGate();
   const editor = useEditor({
     extensions: [
@@ -65,7 +68,8 @@ export function InstrEditor({ doc, text, classId: givenClass, lessonId: givenLes
       Ipa,
       Stress,
       ...LANG_MARKS,
-      Link.configure({ openOnClick: false, autolink: true }),
+      Link.configure({ openOnClick: false, autolink: true, protocols: ['https'], HTMLAttributes: { target: '_blank', rel: 'noopener noreferrer' } }),
+      LessonLink,
       ActivityRefNode,
       Placeholder.configure({ placeholder }),
     ],
@@ -118,6 +122,12 @@ export function InstrEditor({ doc, text, classId: givenClass, lessonId: givenLes
     return () => window.removeEventListener('ll:copy-suitescript', copy);
   }, [editor]);
   useEffect(() => () => editor?.destroy(), [editor]);
+  // ⌘K links the selected words, as in the task itself.
+  useEditorKeys(editor, () => {
+    if (!editor || (editor.state.selection.empty && !editor.isActive('lessonLink') && !editor.isActive('link'))) return false;
+    setLinkOpen(true);
+    return true;
+  }, false);
   if (!editor) return null;
   const B = (label: React.ReactNode, on: boolean, run: () => void, title: string) => (
     <button type="button" className={'ne-btn' + (on ? ' on' : '')} data-tip={title} aria-label={title} aria-pressed={on} onMouseDown={(e) => e.preventDefault()} onClick={run}>
@@ -170,9 +180,14 @@ export function InstrEditor({ doc, text, classId: givenClass, lessonId: givenLes
         {gate('symbols') !== 'hide' && <SymbolTool editor={editor} />}
         {gate('pron') !== 'hide' && <ProsodyTool editor={editor} />}
         <span className="ne-sep" aria-hidden="true" />
+        {B(TOOL_FACE.link, editor.isActive('lessonLink') || editor.isActive('link'), () => {
+          if (editor.state.selection.empty && !editor.isActive('lessonLink') && !editor.isActive('link')) return void tell('Select the words to link first.');
+          setLinkOpen(true);
+        }, editor.isActive('lessonLink') || editor.isActive('link') ? 'Change the link' : 'Link the selected words to another task or a web page')}
         {B(REF_TOOL_FACE, editor.isActive('activityRef'), () => void insertActivityRef(editor), 'Refer to another activity or to Learner A or B')}
       </div>
       <DefinitionPop editor={editor} open={defOpen} onClose={() => setDefOpen(false)} />
+      {!sourceMode && <LinkPop editor={editor} open={linkOpen} onClose={() => setLinkOpen(false)} places={places} />}
       {copyToast && createPortal(<CopyToast message={copyToast} onDismiss={() => setCopyToast('')} />, document.body)}
       {sourceMode && <SuiteScriptSourceEditor
         editor={editor}

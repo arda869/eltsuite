@@ -9,6 +9,8 @@ import { ColorSwatches, TEXT_COLORS } from './TextColor';
 import { MenuRows, Flyout, type DocumentMenuItem, type SubAt } from '../components/DocumentMenuBar';
 import { changeCase } from '../collab/wordFeatures';
 import { UiIcon } from '../components/UiIcon';
+import { holdSelection } from './holdSelection';
+import { placeAtPointer } from '../components/placeMenu';
 
 // The colour each button shows under its icon: what the selection has now, or the usual one.
 const HL_SHOWN = (e: Editor) => { const c = e.isActive('highlight') ? String(e.getAttributes('highlight').color ?? '') : ''; return HIGHLIGHTS.find((h) => h.key === c)?.bg ?? (/^#/.test(c) ? c : '#fbefa0'); };
@@ -124,9 +126,10 @@ export function EditorContextMenu({
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
   useLayoutEffect(() => {
     if (!at || !ref.current) return setPos(null);
-    const r = ref.current.getBoundingClientRect();
-    setPos({ left: Math.max(8, Math.min(at.x, window.innerWidth - r.width - 8)), top: Math.max(8, Math.min(at.y, window.innerHeight - r.height - 8)) });
+    setPos(placeAtPointer(at, ref.current.getBoundingClientRect()));
   }, [at]);
+  // The text the menu acts on keeps its highlight while the menu has the focus.
+  useEffect(() => (at ? holdSelection(editor) : undefined), [at, editor]);
   useMenuKeys(ref, at, () => setAt(null));
   useEffect(() => {
     if (!at) return;

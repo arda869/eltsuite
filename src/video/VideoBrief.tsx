@@ -124,7 +124,7 @@ export function VideoBrief({uid,ownerName,assets,enabled,plannerEnabled,onError,
         {s.video&&assets.find(a=>a.id===s.video)&&<AssetPreview asset={assets.find(a=>a.id===s.video)!}/>}
         {s.status&&<p role="status">{s.status==='complete'?'Scene ready':s.status==='working'?'Video submitted':'Scene needs another attempt'}</p>}
       </section>)}
-      <h3>3. Create the approved video</h3>
+      <h3>3. Make the approved video</h3>
       <p>{total} seconds of video · up to US${(total*.12).toFixed(2)} for video, plus scene images, script planning and narration. Saved scenes are reused when continuing.</p>
       <p className="vx-help">Scenes, narration and 3-second question cards will be placed in order on your timeline. Voice-over does not guarantee matching mouth movements.</p>
       <VideoButton icon="videoSparkles" disabled={!enabled||!!busy||draft.assembled} onClick={()=>void generate()}>{draft.assembled?'Added to your timeline':draft.plan.scenes.some(s=>s.videoJob||s.imageJob||s.audio)?'Continue generation':'Generate video from this script'}</VideoButton>

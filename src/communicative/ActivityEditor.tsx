@@ -3,7 +3,7 @@ import {savePrivateActivityPicture,copyPrivateActivityPicture} from './privatePi
 import { NSelect } from '../components/Select';
 import { Extension, Node, mergeAttributes } from '@tiptap/core';
 import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
-import { useEffect, useRef, useState } from 'react';
+import { Component, useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { Grip } from '../editor/nodes';
@@ -202,9 +202,10 @@ function ActivityEditorView({ node, editor, getPos, updateAttributes, deleteNode
     const actual = a.type === 'roll' ? withRoll(c, a, n => Math.floor(Math.random() * n)) : a.type === 'call' && !a.itemId ? { ...a, itemId: c.items.find(i => !previewState.called.includes(i.id))?.id ?? '' } : a;
     try { setPreviewState(transition(c, previewState, actual, { id: previewRole, teacher: previewRole === 'teacher' }, Date.now())); setError(''); } catch (e) { setError((e as Error).message); }
   };
-  const teachLook = !active && !issues.length ? (() => { try { return initialActivity(c, people); } catch { return null; } })() : null;
+  // Away from the activity it keeps its picture, even before every part is filled in; what's missing is named under it.
+  const teachLook = !active ? (() => { try { return initialActivity(c, people); } catch { return null; } })() : null;
   return <NodeViewWrapper ref={wrap} className={`ca ca-editor-node block-node ca-editing-${c.kind} ${showCards || !gridColumns(c.kind).length ? '' : 'ca-cards-hidden'} ${active ? '' : 'ca-at-rest'}`} onMouseDown={() => !active && setActive(true)}>
-    {!active && <div className="ca-rest" contentEditable={false}>{teachLook ? <div className="ca-rest-stage" {...{ inert: '' }}><ActivityStage classId={classId} teacher config={c} state={teachLook} selfId="teacher" send={() => {}} /></div> : <p className="hint">{ACTIVITY_LABELS[c.kind]}: {issues[0]?.message ?? 'Click to edit.'}</p>}<span className="ca-rest-edit">Click to edit</span></div>}
+    {!active && <div className="ca-rest" contentEditable={false}>{(() => { const note = <p className="hint">{ACTIVITY_LABELS[c.kind]}: {issues[0]?.message ?? 'Click to edit.'}</p>; return teachLook ? <RestGuard fallback={note}><div className="ca-rest-stage" {...{ inert: '' }}><ActivityStage classId={classId} teacher config={c} state={teachLook} selfId="teacher" send={() => {}} /></div>{issues.length > 0 && <p className="hint ca-rest-missing">Still to do: {issues[0].message}</p>}</RestGuard> : note; })()}<span className="ca-rest-edit">Click to edit</span></div>}
     <div className="mcq-tools" contentEditable={false}><Grip editor={editor} getPos={getPos} /><span className="block-label">{ACTIVITY_LABELS[c.kind]}</span><button type="button" className="btn small-btn" onClick={deleteNode}>Remove</button></div>
     <div className={'ca-editor' + (onPaper ? ' on-paper' : '')} contentEditable={false}>
       <div className="ca-editor-side">
@@ -262,6 +263,13 @@ function ActivityEditorView({ node, editor, getPos, updateAttributes, deleteNode
     <NodeViewContent className="pick-cards ca-rich-items" />
     <div contentEditable={false} hidden={!showCards && gridColumns(c.kind).length > 0 && c.kind !== 'board'}><button className="btn dashed" type="button" disabled={c.kind==='board'&&c.items.length>=48} onClick={() => c.kind==='board'?resizeBoard(c.items.length+1):add()}>Add item</button>{c.kind==='board'&&c.items.length>=48&&<p className="hint">A board can have up to 48 squares.</p>}</div>
   </NodeViewWrapper>;
+}
+
+// If an unfinished activity can't be drawn yet, the at-rest look falls back to its note instead of breaking the task.
+class RestGuard extends Component<{ fallback: ReactNode; children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  render() { return this.state.failed ? this.props.fallback : this.props.children; }
 }
 
 export const CommunicativeActivity = Node.create({

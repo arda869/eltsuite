@@ -72,7 +72,7 @@ try {
       await page.goto(lesson);
       await page.locator('.task-editor').waitFor({ timeout: 30000 });
       await page.locator('.mode-btn').click();
-      await page.getByRole('menuitemradio', { name: /^Learner view/ }).click();
+      await page.getByRole('menuitemradio', { name: /^As a learner/ }).click();
       await page.locator('.task-frame').waitFor();
       await page.setViewportSize({ width, height: 900 });
       await page.screenshot({ path: `${out}/${style}-${width}-learner.png`, fullPage: true });
@@ -102,7 +102,7 @@ try {
       await page.setViewportSize({ width: 1280, height: 900 });
       await page.locator('.mode-btn').click();
       await page.getByRole('menuitemradio', { name: /^Editing/ }).click();
-      await page.getByRole('radio', { name: 'Worksheet: the lesson as printed pages' }).click();
+      await page.getByRole('radio', { name: 'Paper: the lesson as printed pages' }).click();
       await page.locator('.sh-left .sh-hit').first().waitFor();
       await page.setViewportSize({ width, height: 900 });
       await page.screenshot({ path: `${out}/${style}-${width}-worksheet.png`, fullPage: true });
@@ -177,7 +177,7 @@ try {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto(lesson);
   await page.locator('.task-editor').waitFor();
-  await page.getByRole('radio', { name: 'Worksheet: the lesson as printed pages' }).click();
+  await page.getByRole('radio', { name: 'Paper: the lesson as printed pages' }).click();
   await page.locator('.sh-sheet').nth(1).waitFor();
   await page.waitForTimeout(1500);
   const editing = await page.evaluate(() => {

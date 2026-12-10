@@ -14,6 +14,7 @@ import { REACTIONS } from '../components/LiveExtras';
 import { lessonLiveApi, loadLessonSeat, saveLessonSeat, type LessonLearnerState, type LessonSeat } from './lessonLiveApi';
 import './resourceLessonLive.css';
 import './learner-live-bar.css';
+import { Chevron } from '../components/Chevron';
 
 export function ResourceLessonLiveLearner() {
   const { code: routeCode = '' } = useParams();
@@ -75,7 +76,7 @@ export function ResourceLessonLiveLearner() {
       </span>
     </div></div>}
     <div className={'lesson-layout learner rll-session-layout' + panels.cls}>
-      <button type="button" className="mobile-task-toggle" aria-expanded={taskListOpen} aria-controls="rll-task-list" onClick={() => setTaskListOpen(open => !open)}><span><strong>Tasks</strong><span>{task?.title || 'Waiting for your teacher'}</span></span><span aria-hidden="true">{taskListOpen ? '⌃' : '⌄'}</span></button>
+      <button type="button" className="mobile-task-toggle" aria-expanded={taskListOpen} aria-controls="rll-task-list" onClick={() => setTaskListOpen(open => !open)}><span><strong>Tasks</strong><span>{task?.title || 'Waiting for your teacher'}</span></span><Chevron open={taskListOpen} /></button>
       <nav id="rll-task-list" className={'task-list' + (taskListOpen ? ' mobile-open' : '')} aria-label="Tasks"><span className="eyebrow rll-session-list-title">{state?.run.title || 'Your lesson'}</span>{state?.tasks.map(item => <div key={item.id} className={'task-row' + (item.id === task?.id ? ' on' : '')}><button type="button" className="task-pick" disabled={item.id !== task?.id || finished} title={item.id !== task?.id ? 'Your teacher will open this task' : undefined}><span>{item.title}</span>{item.id === task?.id && <span className="teacher-here"><span className="live-dot" aria-hidden="true" />Live now</span>}</button></div>)}</nav>
       <div className="center-col">{error && <p role="alert" className="rll-error">{error}</p>}
         <div className="panel-toggles"><PanelToggle side="left" open={panels.left} onClick={panels.toggleLeft} label="the task list" /></div>

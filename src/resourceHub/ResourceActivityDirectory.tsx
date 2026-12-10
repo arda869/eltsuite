@@ -118,8 +118,8 @@ export function ResourceActivityDirectory({ drafts, published }: { drafts: HubRe
       && Object.entries(columnFilters).every(([key, value]) => columnValue(row, key).toLowerCase().includes(value.trim().toLowerCase()));
   }).sort((a, b) => sort ? (sort.key === 'published' ? ((a.edition?.publishedAt ?? a.draft?.publishedAt ?? 0) - (b.edition?.publishedAt ?? b.draft?.publishedAt ?? 0)) : columnValue(a, sort.key).localeCompare(columnValue(b, sort.key), undefined, { numeric: true, sensitivity: 'base' })) * (sort.descending ? -1 : 1) : 0);
   const columnHeader = ([key, label]: readonly [string, string]) => <th key={key} scope="col" className={columnFilters[key] ? 'rad-filtered' : ''}><div className="rad-column-head"><button type="button" className="rad-column-sort" onClick={() => setSort(current => current?.key === key ? { key, descending: !current.descending } : { key, descending: false })} aria-label={`Sort by ${label}${sort?.key === key ? sort.descending ? ', descending' : ', ascending' : ''}`}>{label}{sort?.key === key && <span aria-hidden="true">{sort.descending ? ' ↓' : ' ↑'}</span>}</button><button type="button" className="rad-filter-button" aria-label={`Filter ${label}`} aria-expanded={openColumn === key} onClick={event => { const bounds = event.currentTarget.getBoundingClientRect(); setFilterPosition({ left: Math.min(bounds.left, window.innerWidth - 236), top: bounds.bottom + 5 }); setOpenColumn(current => current === key ? null : key); }}><svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M2.5 4h15l-6 7v4.5l-3 1V11z" /></svg></button></div></th>;
-  const choose = (row: ActivityRow) => {
-    if (working && base && JSON.stringify(working) !== JSON.stringify(base) && !window.confirm('Discard unsaved metadata changes?')) return;
+  const choose = async (row: ActivityRow) => {
+    if (working && base && JSON.stringify(working) !== JSON.stringify(base) && !(await ask('Discard your changes to these details? You can’t undo this.', { ok: 'Discard changes', cancel: 'Keep editing' }))) return;
     setSelected(row); setBase(row.draft ?? null); setWorking(row.draft ? { ...row.draft } : null); setError('');
   };
   const [deleting, setDeleting] = useState<string | null>(null);
@@ -147,8 +147,8 @@ export function ResourceActivityDirectory({ drafts, published }: { drafts: HubRe
     ]);
   };
   const viewLink = (row: ActivityRow) => `/resource-hub?activity=${row.edition?.resourceType === 'lesson' ? `lesson-${row.id}` : row.edition ? `${row.edition.collectionId}-${row.edition.number.padStart(3, '0')}` : row.id}`;
-  const close = () => {
-    if (working && base && JSON.stringify(working) !== JSON.stringify(base) && !window.confirm('Discard unsaved metadata changes?')) return;
+  const close = async () => {
+    if (working && base && JSON.stringify(working) !== JSON.stringify(base) && !(await ask('Discard your changes to these details? You can’t undo this.', { ok: 'Discard changes', cancel: 'Keep editing' }))) return;
     setSelected(null); setBase(null); setWorking(null); setError('');
   };
   const patch = (value: Partial<HubResourceDraft>) => setWorking(current => current ? { ...current, ...value } : current);

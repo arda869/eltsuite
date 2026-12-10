@@ -11,11 +11,11 @@
 :where(.cd-pagebar.single-toolbar.ne-bar, .pg-run-opts, .pg-run-line, .ca-paper-bar, .dx-pop-row, .pdff-ocr, .pcm-acts) { --control-h: 32px; }
 
 /* Text boxes and drop-downs. Answer boxes inside tasks are part of the text and are left alone. */
-:where(input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file],[type=hidden],[type=image],[type=submit],[type=button],[type=reset]), select:not([multiple])):not(:where(.task-content *, .ProseMirror *)),
+:where(input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file],[type=hidden],[type=image],[type=submit],[type=button],[type=reset]), select:not([multiple])):not(:where(.task-content *, .task-body *, .ProseMirror *)),
 :where(.sel:not(.type-pick, .compact)) {
   box-sizing: border-box; height: var(--control-h); min-height: var(--control-h); border-radius: var(--control-r);
 }
-:where(input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file],[type=hidden],[type=image],[type=submit],[type=button],[type=reset])):not(:where(.task-content *, .ProseMirror *)) { padding-top: 0; padding-bottom: 0; }
+:where(input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file],[type=hidden],[type=image],[type=submit],[type=button],[type=reset])):not(:where(.task-content *, .task-body *, .ProseMirror *)) { padding-top: 0; padding-bottom: 0; }
 /* Buttons: the same height as the text box beside them. Small buttons are for lists and cards. */
 :where(.btn:not(.link, .small-btn, .icon-only)) { box-sizing: border-box; height: var(--control-h); min-height: var(--control-h); }
 :where(.btn.small-btn) { height: var(--control-sm); }

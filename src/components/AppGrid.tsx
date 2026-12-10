@@ -91,7 +91,7 @@ export function AppLogo({ k, size = 30 }: { k: string; size?: number }) {
 // app sits on its own. Help and running ELT Suite sit at the bottom, smaller.
 const GROUPS: [App['group'], string][] = [
   ['teach', 'Teach and organise'],
-  ['make', 'Create and keep materials'],
+  ['make', 'Make and keep materials'],
   ['develop', 'Ideas and development'],
   ['share', 'People'],
 ];

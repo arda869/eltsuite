@@ -46,6 +46,7 @@ import { RouteTitle } from './components/routeApp';
 
 const PublicHome=lazy(()=>import('./public/DesignPage').then(m=>({default:m.DesignHome})));
 const PublicError=lazy(()=>import('./public/PublicSite').then(m=>({default:m.PublicError})));
+const ResourcesPage=lazy(()=>import('./public/PublicSite').then(m=>({default:m.ResourcesPage})));
 const ContactPage=lazy(()=>import('./public/DesignPage').then(m=>({default:m.DesignContact})));
 const PricingPage=lazy(()=>import('./public/DesignPage').then(m=>({default:m.DesignPricing})));
 const AboutPage=lazy(()=>import('./public/DesignPage').then(m=>({default:m.DesignAbout})));
@@ -270,6 +271,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/rooms" element={<TeacherOnly><RoomsPage /></TeacherOnly>} />
           <Route path="/tour" element={<Navigate to="/explore" replace />} />
           <Route path="/explore" element={<ExplorePage />} />
+          <Route path="/resources" element={<ResourcesPage />} />
           <Route path="/professional-learning" element={<LearningPage />} />
           <Route path="/schools" element={<SchoolsPage />} />
           <Route path="/pricing" element={<PricingPage />} />

@@ -399,8 +399,10 @@ a.btn.primary { color: #ffffff; }
 .letter.right, .c-opt.right .c-letter { background: #7f9c84; border-color: #7f9c84; color: #ffffff; }
 .c-opt.right { font-weight: 600; }
 
-/* Gap: lighter, coursebook-style blank */
+/* Gap: lighter, coursebook-style blank. It is part of its sentence, so it is as tall as the line,
+   not as tall as a text box (the form-field and control-height rules would make each line 38–44 px). */
 .gap-input {
+  height: auto; min-height: 0;
   min-width: 5em; padding: 0 6px 1px; margin: 0 2px;
   border: 0; border-bottom: 1px solid #b8b8b6; border-radius: 4px 4px 0 0;
   background: transparent; color: var(--ink); vertical-align: baseline;
@@ -487,7 +489,7 @@ a.btn.primary { color: #ffffff; }
 .slash { max-height: 380px; overflow: auto; }
 .slash.slash-float { position: fixed; z-index: 120; max-height: min(380px, 50vh); }
 .done-edit { position: absolute; top: 14px; right: 18px; z-index: 3; margin: 0; }
-.frame-head:has(> .done-edit) > .task-title { padding-right: 120px; }
+.frame-head:has(> .done-edit) > .task-title-row { padding-right: 120px; }
 
 /* Learner: new question types */
 .letter.square, .radio.square { border-radius: 5px; }
@@ -1399,6 +1401,8 @@ mark.hl { color: inherit; padding: 0.05em 0.15em; margin: 0 -0.05em; border-radi
 .tbox.s-info .tbox-body ul { margin: 4px 0; padding-left: 1.1em; }
 .tbox.s-info .tbox-body li::marker { color: var(--tone-ink); }
 .tbox.s-info input.tbox-title { field-sizing: content; flex: none; min-width: 8ch; max-width: 60%; }
+/* The title field is as tall as the title it shows, so the callout doesn't move when you click away. */
+.tbox.s-info input.tbox-title { height: 20px; min-height: 0; line-height: 20px; }
 /* Conversations: left bubbles start at the edge, right bubbles all start at the same indent */
 .tbox.s-speech .bubble, .tbox.s-message .bubble { max-width: 80%; }
 .tbox.s-speech.side-right, .tbox.s-message.side-right { align-items: flex-start; padding-left: 20%; }
@@ -1553,7 +1557,7 @@ body.is-dragging-inline, body.is-dragging-inline * { cursor: grabbing !important
 .center-col { position: relative; }
 .panel-toggles { position: absolute; inset: 0; pointer-events: none; z-index: 6; }
 /* Arrow tabs on the dividers, halfway down */
-.panel-toggle { position: absolute; top: 50%; transform: translateY(-50%); pointer-events: auto; width: 16px; height: 44px; padding: 0; border: 1px solid var(--hair-strong); border-radius: 8px; background: var(--card, #fff); color: var(--soft); display: grid; place-items: center; cursor: pointer; box-shadow: 0 1px 4px rgba(51, 48, 44, 0.08); transition: color .12s, border-color .12s, background .12s; }
+.panel-toggle { position: absolute; top: min(50%, 50vh); transform: translateY(-50%); pointer-events: auto; width: 16px; height: 44px; padding: 0; border: 1px solid var(--hair-strong); border-radius: 8px; background: var(--card, #fff); color: var(--soft); display: grid; place-items: center; cursor: pointer; box-shadow: 0 1px 4px rgba(51, 48, 44, 0.08); transition: color .12s, border-color .12s, background .12s; }
 .panel-toggle:hover { color: var(--accent-text); border-color: color-mix(in srgb, var(--accent) 50%, transparent); background: var(--tint); }
 .panel-toggle.left { left: -19px; }
 .panel-toggle.right { right: -19px; }
@@ -3262,7 +3266,8 @@ textarea.lesson-title { display: block; width: 100%; resize: none; overflow: hid
 .instr-wrap .instr-editor { outline: none; min-height: 1.5em; }
 .instr-wrap .instr-editor p { margin: 0; }
 .instr-wrap .instr-editor p.is-editor-empty:first-child::before { content: attr(data-placeholder); color: var(--faint, #b8b3ad); font-weight: 500; float: left; height: 0; pointer-events: none; }
-.instr-bar { position: relative; display: none; flex-wrap: wrap; align-items: center; gap: 2px; margin-top: 8px; padding: 3px 4px; border: 1px solid var(--hair-strong); border-radius: 10px; background: var(--paper); font-weight: 400; }
+/* The instruction's formatting bar floats under the line while you write it, so nothing below moves. */
+.instr-bar { position: absolute; left: -4px; top: 100%; z-index: 30; display: none; flex-wrap: wrap; align-items: center; gap: 2px; width: max-content; max-width: min(100%, 640px); margin-top: 4px; padding: 3px 4px; border: 1px solid var(--hair-strong); border-radius: 10px; background: var(--paper); box-shadow: 0 4px 16px rgba(30, 26, 20, .12); font-weight: 400; }
 .instr-wrap:focus-within .instr-bar { display: flex; }
 .task-instr.rich .task-body, .task-instr.rich .para { padding: 0; margin: 0; font: inherit; color: inherit; }
 .task-instr.rich .task-body > p, .task-instr.rich p { margin: 0; font: inherit; color: inherit; line-height: inherit; }
@@ -4693,7 +4698,7 @@ body.is-resizing-pic, body.is-resizing-pic * { cursor: ew-resize !important; use
 @keyframes ask-up { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
 
 /* The formatting bar stays at the top of the task while you scroll through it */
-.frame-body .task-editor > .toolbar { position: sticky; top: -16px; z-index: 6; margin: -16px -24px 6px; padding: 12px 24px 8px; background: var(--paper); border-bottom: 1px solid var(--hair); }
+.frame-body .task-editor > .toolbar { position: sticky; top: -16px; z-index: 6; margin: -16px -24px 6px; padding: 8px 24px 4px; background: var(--paper); border-bottom: 1px solid var(--hair); }
 @media (max-width: 640px) { .frame-body .task-editor > .toolbar { top: -14px; margin: -14px -16px 6px; padding: 10px 16px 6px; } }
 
 /* Opening another task: a soft veil with a loader over the old one */
@@ -4722,7 +4727,7 @@ body.is-resizing-pic, body.is-resizing-pic * { cursor: ew-resize !important; use
 /* Which version of a differentiated task this is: a small tag above the title */
 .ver-badge { display: inline-flex; align-items: center; gap: 7px; align-self: flex-start; width: fit-content; margin: 0 0 8px; padding: 4px 11px 4px 9px; border-radius: 99px; background: color-mix(in srgb, var(--accent) 12%, var(--paper)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 28%, transparent); color: var(--accent-text); font: 700 11px/1.2 var(--sans); letter-spacing: .1em; text-transform: uppercase; }
 .ver-badge i { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
-.frame-head .ver-badge + .task-title { margin-top: 0; }
+.frame-head .ver-badge + .task-title-row { margin-top: 0; }
 
 /* Text boxes: more compact on screen and on paper */
 .tbox { margin: 10px 0 12px; line-height: 1.55; }
@@ -8000,7 +8005,8 @@ html { touch-action: manipulation; }
 .lf-header-view button:focus-visible, .lf-header-add:focus-visible, .lf-header-live:focus-visible { outline: 2px solid var(--dp); outline-offset: 2px; }
 .lf-ai-tools { position: relative; flex: none; margin: 0; padding: 0; border: 0; }
 .lf-ai-tools > summary { display: flex; align-items: center; gap: 6px; box-sizing: border-box; height: 36px; padding: 0 10px; border: 1px solid var(--hair); border-radius: 9px; background: var(--paper); color: var(--ink); font: 600 12px var(--sans); white-space: nowrap; }
-.lf-ai-tools > summary::after { content: '⌄'; margin-left: 2px; }
+.lf-ai-tools > summary::after { content:'';display:inline-block;width:12px;height:12px;background:currentColor;-webkit-mask:var(--chevron-mask) center/contain no-repeat;mask:var(--chevron-mask) center/contain no-repeat;transition:transform .15s ease; margin-left: 4px; }
+.lf-ai-tools[open] > summary::after { transform: rotate(180deg); }
 .lf-ai-tools[open] > summary { margin-bottom: 0; border-color: var(--dp); }
 .lf-ai-tools .lesson-support-actions { position: absolute; top: calc(100% + 7px); right: 0; z-index: 90; display: flex; flex-direction: column; align-items: stretch; min-width: 260px; padding: 10px; border: 1px solid var(--hair); border-radius: 11px; background: var(--paper); box-shadow: 0 12px 32px #0003; }
 .lf-header-live { flex: none; }
@@ -8016,7 +8022,7 @@ html { touch-action: manipulation; }
 .lf-ai-review > .btn { justify-self: start; }
 .lf-teacher-notes { margin-top: 8px; }
 .lf-teacher-notes textarea { min-height: 80px; font-weight: 400; }
-@media (max-width: 1100px) { .dp.k-lesson .dp-acts { min-width: 0; overflow-x: auto; scrollbar-width: none; } .dp.k-lesson .dp-acts::-webkit-scrollbar { display: none; } .lf-preview-word { display: none; } }
+@media (max-width: 1100px) { .dp.k-lesson .dp-acts { min-width: 0; overflow-x: auto; scrollbar-width: none; } .dp.k-lesson .dp-acts::-webkit-scrollbar { display: none; } }
 @media (max-width: 860px) { .dp.k-lesson .lf { grid-template-rows: minmax(125px, 28dvh) minmax(0, 1fr) auto; } .dp.k-lesson .lf-side { grid-row: auto; height: auto; border-right: 0; border-bottom: 1px solid var(--hair); } .dp.k-lesson .lf-main { min-height: 0; } }
 .sh-note { display: inline-block; margin: -2mm 0 2mm; padding: 2px 8px; border-radius: 999px; background: #f1efeb; font: 600 11px var(--sans); color: #66615b; }
 .sh-paperbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 2px 0 8px; padding: 8px 10px; border-radius: 8px; background: var(--surface); font: 12.5px var(--sans); color: var(--ink); }
@@ -8527,7 +8533,6 @@ html:has(.msg), body:has(.msg) { overflow: hidden; overscroll-behavior: none; he
 }
 
 /* Minimized message tabs must not sit on top of the floating chat launcher. */
-body:has(.dock-bar .dock-tab) .dock-btn { bottom: 64px; }
 
 /* Account and app menus: restrained opening and closing transitions.
    Reduced-motion users retain an immediate transition. */
@@ -8596,7 +8601,7 @@ body:has(.dock-bar .dock-tab) .dock-btn { bottom: 64px; }
 /* Related teacher actions stay together and out of the learner's material. */
 .lesson-support-tools{margin:8px 0;border:1px solid var(--line);border-radius:12px;padding:8px 12px}
 .lesson-support-tools>summary{display:flex;align-items:center;gap:8px;cursor:pointer;font-size:.9rem;list-style:none}
-.lesson-support-tools>summary::after{content:'▾';margin-left:auto;font-size:10px;opacity:.7}.lesson-support-tools[open]>summary{margin-bottom:10px}
+.lesson-support-tools>summary::after{content:'';display:inline-block;width:12px;height:12px;background:currentColor;-webkit-mask:var(--chevron-mask) center/contain no-repeat;mask:var(--chevron-mask) center/contain no-repeat;transition:transform .15s ease;margin-left:auto;opacity:.7}.lesson-support-tools[open]>summary::after{transform:rotate(180deg)}.lesson-support-tools[open]>summary{margin-bottom:10px}
 .lesson-support-actions,.lesson-support-actions .lesson-tool-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0}
 .task-insert{position:relative;min-height:18px;flex-shrink:0}.task-insert>summary{display:flex;align-items:center;justify-content:center;list-style:none;cursor:pointer;height:18px;opacity:0;transition:opacity .12s;color:var(--accent-text);border-top:1px solid transparent}.task-insert>summary::-webkit-details-marker{display:none}.task-insert>summary span{border:1px solid var(--line);border-radius:50%;width:22px;height:22px;line-height:19px;text-align:center;background:var(--paper)}.task-insert:hover>summary,.task-insert:focus-within>summary,.task-insert[open]>summary{opacity:1;border-color:var(--line)}.task-insert-menu{display:flex;flex-direction:column;gap:6px;border:1px solid var(--line);border-radius:10px;padding:8px;margin:6px 0;background:var(--paper)}.task-insert-menu button{justify-content:flex-start;white-space:normal}.task-insert>summary:focus-visible{outline:2px solid var(--accent)}@media(hover:none){.task-insert>summary{opacity:1}}
 .task-insert>summary { height:26px; min-height:26px; opacity:0; }
@@ -8673,21 +8678,37 @@ body:has(.dock-bar .dock-tab) .dock-btn { bottom: 64px; }
 
 /* Match the teaching list's row spacing while the insert menu is closed. */
 @media (min-width:901px) and (hover:hover) and (pointer:fine) {
-  .lesson-layout > .task-list > .task-insert:not([open]) {
-    height: 2px;
-    min-height: 2px;
-    margin-block: -2px;
+  /* An 8px gap between tasks, so each reads as its own row and the + has room. */
+  .lesson-layout > .task-list > .task-insert:not([open]),
+  .lf-side > .lf-list > .task-insert:not([open]):not(.task-insert--labelled) {
+    height: 8px;
+    min-height: 8px;
+    margin-block: 0;
   }
-  .lesson-layout > .task-list > .task-insert:not([open]) > summary {
+  .lesson-layout > .task-list > .task-insert:not([open]) > summary,
+  .lf-side > .lf-list > .task-insert:not([open]):not(.task-insert--labelled) > summary {
     position: absolute;
-    inset: -11px 0 auto;
+    inset: -8px 0 auto;
     pointer-events: none;
   }
   .lesson-layout > .task-list > .task-insert:not([open]) > summary::before,
-  .lesson-layout > .task-list > .task-insert:not([open]) > summary span {
+  .lesson-layout > .task-list > .task-insert:not([open]) > summary span,
+  .lf-side > .lf-list > .task-insert:not([open]) > summary::before,
+  .lf-side > .lf-list > .task-insert:not([open]) > summary span {
     pointer-events: auto;
   }
 }
+
+/* Adding a task never depends on finding a thin gap. At the end of the list there is a labelled button you
+   can always see; between tasks, pointing anywhere on a task shows the + under it. */
+.task-row:hover+.task-insert>summary{opacity:1}
+.task-insert--labelled{height:auto;min-height:0;margin:8px 0 0}
+.task-insert--labelled>summary,.lesson-layout>.task-list>.task-insert--labelled:not([open])>summary{position:relative;inset:auto;pointer-events:auto;display:flex;align-items:center;justify-content:flex-start;gap:8px;height:36px;min-height:36px;padding:0 12px;border:1px dashed var(--hair-strong);border-radius:8px;opacity:1;color:var(--muted);font:600 13px var(--sans)}
+.lesson-layout>.task-list>.task-insert--labelled:not([open]){height:auto;min-height:0;margin:8px 0 0}
+.task-insert--labelled>summary::before{display:none}
+.task-insert--labelled>summary span{width:20px;height:20px;border-width:1px;border-color:currentColor;color:inherit;font-size:15px;box-shadow:none}
+.task-insert--labelled>summary:hover,.task-insert--labelled[open]>summary{border-color:var(--accent-text);color:var(--accent-text)}
+.task-insert--labelled>summary b{font-weight:600}
 
 /* Classes uses more of the screen; other suite apps keep their own spacing. */
 .shell.classes-shell{padding-inline:12px}
@@ -8718,11 +8739,11 @@ body:has(.dock-bar .dock-tab) .dock-btn { bottom: 64px; }
 .coach:not(.dock-coach){padding:24px 16px 24px}
 .coach:not(.dock-coach) .coach-panel{padding:20px}
 /* The closed Messages launcher has its own bottom strip, outside app canvases. */
-body:has(.dock-bar){--suite-dock-space:40px;padding-bottom:var(--suite-dock-space)}
+/* Messages live in the top bar now: nothing at the bottom takes room from the page. */
+body:has(.dock-bar){--suite-dock-space:0px}
 body:has(.dock-bar) :is(.shell.wide,.lib-shell,.dp.k-doc,.dp.k-slide,.dp.k-flash,.dp.k-pd,.dp.k-design){height:calc(100dvh - var(--proxy-h,0px) - var(--suite-dock-space));min-height:0}
 body:has(.dock-bar) .shell:not(.wide){min-height:calc(100dvh - var(--suite-dock-space))}
 body:has(.dock-bar) .dp{min-height:calc(100dvh - var(--suite-dock-space))}
-.dock-bar{right:12px}
 @media(max-width:760px){.shell{padding-inline:8px;gap:10px}.coach:not(.dock-coach){padding:18px 12px}.set-page{width:calc(100% - 20px)}}
 
 /* Share an image row and caption row, including captions that wrap. */
@@ -8733,12 +8754,12 @@ p:has(> .node-picture ~ .node-picture) .pic-caption,p:has(> .pic-rendered ~ .pic
 
 /* Keep the optional library action from reserving an empty row above the title. */
 .frame-head > .lib-save { position:absolute; top:10px; right:16px; }
-.frame-head:has(> .lib-save) > .task-title { padding-right:170px; }
-.frame-head:has(> .lib-save):has(> .done-edit) > .task-title { padding-right:280px; }
+.frame-head:has(> .lib-save) > .task-title-row { padding-right:170px; }
+.frame-head:has(> .lib-save):has(> .done-edit) > .task-title-row { padding-right:280px; }
 .frame-head:has(> .done-edit) > .lib-save { right:130px; }
 @media(max-width:640px){
   .frame-head > .lib-save { top:8px; right:12px; }
-  .frame-head:has(> .lib-save) > .task-title { padding-right:155px; }
+  .frame-head:has(> .lib-save) > .task-title-row { padding-right:155px; }
 }
 
 /* Super Admin → Invitation codes: teachers already invited from a request */
@@ -9297,3 +9318,111 @@ html:root .dp.k-pdf .pdff-bar { position: sticky; top: var(--suite-header-height
 .dialog.gallery { height:min(820px,86dvh); max-height:86dvh; }
 .dialog.gallery .gallery-main { max-height:none; overflow:auto; }
 .dialog.gallery .gallery-nav { min-height:0; overflow:auto; }
+
+/* Picture size: Screen | Paper, then a width and a height. A set height crops; it never stretches. */
+.pic-size-row { flex-direction: row; align-items: center; justify-content: space-between; }
+.pic-size-for .seg { min-width: 132px; }
+.pic-dims { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.pic-dim { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.pic-dim > span:first-child { color: var(--muted); }
+/* One height in the picture settings: tabs and the width and height boxes are all 30 px. */
+.pic-pop .seg { box-sizing: border-box; height: 30px; }
+.pic-pop .seg button { height: 26px; }
+.pic-pop .pic-dim input.input { box-sizing: border-box; width: 100%; min-width: 0; height: 30px; min-height: 30px; padding: 0 8px; font-size: 13px; line-height: 28px; }
+.pic-dim__unit { color: var(--muted); font-size: 12px; }
+.pic-dims-note { font-size: 12px; color: var(--muted); line-height: 1.4; }
+.pic-same { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }
+.pic.pic-fixed-h { overflow: hidden; container-type: size; }
+.pic.pic-fixed-h > img, .pic.pic-fixed-h > .pic-clip > img { width: 100%; height: 100%; object-fit: cover; }
+.pic.pic-fixed-h > .pic-clip { display: block; height: 100%; }
+.pic.pic-fixed-h .pic-crop { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: max(100cqw, calc(100cqh * var(--pic-ar, 1))); }
+
+/* The one chevron (src/components/Chevron.tsx). The CSS version is for summaries that draw it
+   with ::after; it turns when the details element is open. */
+.ui-chevron { flex: none; display: inline-block; vertical-align: middle; transition: transform 0.15s ease; }
+.ui-chevron.is-open { transform: rotate(180deg); }
+.ui-chevron.is-side { transform: rotate(-90deg); }
+.ui-chevron.is-side.is-open { transform: none; }
+:root { --chevron-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); }
+.chevron-after::after { content: ''; display: inline-block; width: 12px; height: 12px; background: currentColor; -webkit-mask: var(--chevron-mask) center / contain no-repeat; mask: var(--chevron-mask) center / contain no-repeat; transition: transform 0.15s ease; }
+details[open] > summary.chevron-after::after { transform: rotate(180deg); }
+
+/* A selection held while a menu has the focus (src/editor/holdSelection.ts): the same colour as ::selection. */
+.ProseMirror .pm-held-sel { background: color-mix(in srgb, var(--accent, #d98f63) 30%, transparent); }
+/* An empty name, title or time field in a text box is only there while you work in the box: clicking
+   out leaves the box as learners see it. */
+.tbox-node:not(.is-selected):not(:focus-within) .box-input:placeholder-shown { display: none; }
+/* Mind maps and trees with branches on branches (src/editor/diagramTree.ts). */
+.dg.is-deep.k-tree .dg-cells { grid-template-columns: repeat(var(--dg-cols), minmax(0, 1fr)); row-gap: 48px; column-gap: 12px; }
+.dg.is-deep.k-mind .dg-cells { grid-template-columns: repeat(var(--dg-cols), minmax(0, auto)); grid-auto-rows: minmax(48px, auto); justify-content: center; gap: 12px 48px; }
+.dg.is-deep .dg-cell { max-width: 220px; }
+.dg.is-deep .dg-cell:not(.main) { min-width: 96px; padding: 8px 12px; }
+/* The + on every box: below it in a tree, on its outer side in a mind map. */
+.dg-cell-add { position: absolute; z-index: 3; display: none; place-items: center; width: 22px; height: 22px; padding: 0; border-radius: 50%; border: 1px solid var(--dg-ink); background: var(--paper); color: var(--dg-ink); font: 600 15px/1 var(--sans); cursor: pointer; }
+.dg-cell:hover > .dg-cell-add, .dg-cell:focus-within > .dg-cell-add { display: grid; }
+.k-tree .dg-cell-add { left: calc(50% - 11px); bottom: -12px; }
+.k-mind .dg-cell-add { top: calc(50% - 11px); right: -12px; }
+.k-mind .dg-cell[data-side="l"] > .dg-cell-add { right: auto; left: -12px; }
+.dg-cell-add:hover { background: var(--dg-ink); color: #fff; }
+.dg.is-deep.k-tree .dg-cell:not(.main) { min-width: 0; max-width: 100%; }
+/* Multiple choice in a sentence or list, edited where it stands (src/editor/nodes.tsx ChoiceView). */
+.choice-chip.is-editing { cursor: default; background: none; box-shadow: none; }
+.c-opt-edit { gap: 6px; }
+.c-opt-in { min-width: 4ch; padding: 0 2px; border: 0; border-bottom: 1px solid var(--hair-strong); border-radius: 0; background: transparent; font: inherit; color: inherit; outline: none; }
+.c-opt-in:focus { border-bottom-color: var(--accent); }
+.c-opt-in::placeholder { color: var(--faint); font-style: italic; }
+.c-mark { display: inline-grid; place-items: center; flex: none; width: 22px; height: 22px; padding: 0; border: 1px solid var(--hair-strong); border-radius: 50%; background: var(--paper); color: var(--muted); font: 600 11px var(--sans); cursor: pointer; }
+.c-mark.right { background: #7f9c84; border-color: #7f9c84; color: #fff; }
+.c-mark .c-radio { margin: 0; }
+.opt-fb-row { display: flex; flex-direction: column; gap: 4px; font: 12px var(--sans); color: var(--muted); }
+.opt-fb-row .opt-fb { width: 100%; }
+
+/* Messages (1.19): the list under the top bar's Messages button, chat windows that float at the
+   bottom right without taking room, and minimised chats as round faces on the right edge. */
+.dock-pop { position: fixed; z-index: 80; width: 360px; max-width: calc(100vw - 32px); }
+.dock-pop .dock-win { position: relative; inset: auto; width: 100%; height: auto; min-height: 200px; max-height: min(480px, calc(100vh - 96px)); border-radius: 12px; box-shadow: 0 0 0 1px var(--hair), 0 16px 40px var(--shadow); animation: dock-drop .16s ease-out; }
+@keyframes dock-drop { from { opacity: 0; transform: translateY(-8px); } }
+.dock-bar { right: 16px; bottom: 16px; gap: 12px; max-width: calc(100vw - 32px); }
+.dock-bar.with-faces { right: 72px; max-width: calc(100vw - 88px); }
+.dock-bar .dock-win { margin-bottom: 0; border-radius: 14px; box-shadow: 0 0 0 1px var(--hair), 0 16px 44px var(--shadow); height: min(var(--dock-h, 520px), calc(100vh - var(--suite-header-height, 64px) - 32px)); }
+.dock-faces { position: fixed; right: 16px; bottom: 16px; z-index: 70; display: flex; flex-direction: column-reverse; gap: 8px; transition: opacity .2s; }
+.dock-faces.quiet { opacity: .5; }
+.dock-faces.quiet:hover, .dock-faces.quiet:focus-within { opacity: 1; }
+.dock-face-btn { position: relative; width: 44px; height: 44px; }
+.dock-face-main { width: 44px; height: 44px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--paper); color: var(--muted); box-shadow: 0 0 0 1px var(--hair), 0 6px 18px var(--shadow); cursor: pointer; }
+.dock-face-main:hover { box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 50%, var(--hair)), 0 6px 18px var(--shadow); }
+.dock-face-main .avatar-fallback, .dock-face-main .avatar-photo, .dock-face-main svg.av { width: 40px !important; height: 40px !important; }
+.dock-face-btn.has-new .dock-face-main { box-shadow: 0 0 0 2px var(--accent), 0 6px 18px var(--shadow); }
+.dock-face-btn .msg-dot { position: absolute; top: 0; right: 0; }
+.dock-face-x { position: absolute; top: -4px; left: -4px; width: 20px; height: 20px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--paper); color: var(--muted); box-shadow: 0 0 0 1px var(--hair); cursor: pointer; opacity: 0; transition: opacity .12s; }
+.dock-face-btn:hover .dock-face-x, .dock-face-x:focus-visible { opacity: 1; }
+.dock-face-x:hover { color: var(--ink); }
+.pml { display: inline-flex; }
+.msgs-btn { position: relative; }
+/* 1.19: Messages joined the top bar; on narrow windows the video-room note gives way so the bar still fits. */
+@media (max-width: 900px) { .suite-topbar .vc-soon { display: none; } }
+
+/* 1.20 One top bar (board 09): every control in the bar is 36 px high, in the same order on every screen:
+   the app and where you are, the tools for this screen, the view, the mode, then Search, Messages, Help,
+   Apps and you. Text size and reading live in your menu. */
+@media (min-width: 641px) {
+  .suite-topbar :is(.sp-launch, .msgs-btn, .help-menu-trigger, .apps-btn, .avatar, .icon-tool, .btn, .lesson-support-tools > summary, .mode-btn, .sh-switch, .lf-header-view, .ts-ctl > button) { height: 36px; min-height: 36px; box-sizing: border-box; }
+  .suite-topbar :is(.msgs-btn, .help-menu-trigger, .apps-btn, .avatar, .icon-tool) { width: 36px; min-width: 36px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+  .suite-topbar .avatar { border-radius: 50%; }
+  .suite-topbar .crumbs { min-width: 0; }
+  .suite-topbar .crumbs + .save-state { flex: none; color: var(--soft); font-size: 12px; white-space: nowrap; }
+  .dp.k-lesson .suite-topbar { flex-wrap: nowrap; }
+  .dp.k-lesson .suite-topbar .lf-crumbs { flex: 0 1 auto; }
+  .dp.k-lesson .suite-topbar .lf-crumb-title { min-width: 80px; max-width: 260px; width: 100%; }
+  .dp.k-lesson .dp-lesson-slot { flex: none; }
+}
+.menu .ts-pop.ts-inline { position: static; display: grid; width: auto; margin: 4px 0 8px; box-shadow: none; border: 0; padding: 8px 12px; background: var(--surface, transparent); }
+/* Narrower: labels give way to icons (with the name as a tooltip) before anything wraps. */
+@media (max-width: 1439px) {
+  .dp.k-lesson .suite-topbar :is(.tbar-label, .lesson-script-label, .sp-launch-label, .sp-launch kbd) { display: none; }
+  .dp.k-lesson .suite-topbar .sp-launch { width: 36px; padding: 0; justify-content: center; }
+}
+@media (max-width: 1179px) {
+  .suite-topbar :is(.tbar-label, .lesson-script-label, .sp-launch-label, .sp-launch kbd) { display: none; }
+  .suite-topbar .sp-launch { width: 36px; padding: 0; justify-content: center; }
+}

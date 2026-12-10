@@ -217,6 +217,12 @@ export const httpsCallable = (_app: unknown, name: string) => async (d: any) => 
     return { data: { requested: true } };
   }
   if (name === 'requestAccountEmail') return { data: { accepted: true } };
+  if (name === 'paperInstruction') {
+    // Keeps what was sent, so a journey can check that only the instruction, kinds and level go.
+    localStorage.setItem('mockPaperInstruction', JSON.stringify(d));
+    const paper = String(d.instruction).replace(/\bClick( on)?\b/g, 'Circle').replace(/\bType\b/g, 'Write').replace(/\bDrag\b/g, 'Write');
+    return { data: { paper, same: paper === d.instruction } };
+  }
   if (name === 'submitAnonymousSurvey') {
     const { getAuth } = await import('./auth');
     const uid = getAuth().currentUser?.uid;

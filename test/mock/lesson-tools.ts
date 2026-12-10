@@ -19,6 +19,7 @@ export async function mockLessonTools(d:any) {
  }
  let result:any;
  if(d.step==='ideas')result={ideas:d.mode==='differentiate'?[{title:'Add choices',reason:'Recognise the form before recalling it.',direction:'Turn each gap into a choice.',kind:'support'},{title:'Recall independently',reason:'Remove the word bank.',direction:'Keep open gaps without a word bank.',kind:'challenge'}]:[{title:'Plan a weekend',reason:'Use the language to agree on a plan.',direction:'Create a decision task.',kind:'next'},{title:'Compare two plans',reason:'Read for a purpose.',direction:'Create a short reading comparison.',kind:'next'}]};
+ else if(d.mode==='edit'&&localStorage.getItem('mockLessonToolEdit')){const e=JSON.parse(localStorage.getItem('mockLessonToolEdit')!);result={edited:true,activity:{title:e.title,instructions:e.instructions},native:{content:e.content,key:e.key??{},notes:''},issues:e.note?[e.note]:[]};} // a scripted reply, for the public screenshots
  else if(d.mode==='edit'){const source=(await getDoc(doc(db,...path,d.taskId))).data()??{};result={edited:true,activity:{title:'A memorable day',instructions:source.instructions},native:{content:source.content,key:(await getDoc(doc(db,...path,d.taskId,'private','key'))).data()??{},notes:''},issues:['Updated the title while preserving the activity.']};}
  else if(d.mode==='answers') {
   const tasks=(await getDocs(collection(db,...path))).docs.filter(t=>d.scope==='lesson'||t.id===d.taskId);

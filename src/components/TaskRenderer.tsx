@@ -21,7 +21,7 @@ import { CueCardsView } from '../editor/CueCards';
 import { PanelFrame, PanelsGrid } from '../editor/PicturePanels';
 import { FigureBlock } from '../editor/FigureNodes';
 import { CalendarQuestion } from '../editor/CalendarNode';
-import { DiagramFrame, cellStyle, type DgAttrs, type DgKind } from '../editor/Diagram';
+import { DiagramFrame, cellStyles, type DgAttrs, type DgKind } from '../editor/Diagram';
 import { LetterGap } from './LetterGap';
 import { PicFrame } from '../editor/Picture';
 import { listLabel } from '../lib/listLabel';
@@ -1091,7 +1091,7 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
           label = listLabel(picCount[mk], mk);
         }
         const pa = node.attrs ?? {};
-        return <span key={key} className="pic-rendered"><PicFrame w={Number(pa.w) || 0} src={String(pa.src ?? '')} alt={pa.alt || node.content?.map(c => c.text ?? '').join(' ') || ''} size={pa.size} label={label} classId={classId ?? ''} crop={pa.crop} ar={Number(pa.ar) || 0} filter={pa.filter} cover={coverOf(pa)} tags={Array.isArray(pa.tags) ? pa.tags : undefined} enlarge />{node.content?.length ? <span className="pic-caption has-text">{kids()}</span> : null}{pa.credit&&<small className="pic-credit">{String(pa.credit)}</small>}</span>;
+        return <span key={key} className="pic-rendered"><PicFrame w={Number(pa.w) || 0} h={Number(pa.h) || 0} src={String(pa.src ?? '')} alt={pa.alt || node.content?.map(c => c.text ?? '').join(' ') || ''} size={pa.size} label={label} classId={classId ?? ''} crop={pa.crop} ar={Number(pa.ar) || 0} filter={pa.filter} cover={coverOf(pa)} tags={Array.isArray(pa.tags) ? pa.tags : undefined} enlarge />{node.content?.length ? <span className="pic-caption has-text">{kids()}</span> : null}{pa.credit&&<small className="pic-credit">{String(pa.credit)}</small>}</span>;
       }
       case 'image':
         return node.attrs?.src ? <img key={key} data-bk={key} src={node.attrs.src} alt={node.attrs.alt ?? ''} className="task-img" /> : null;
@@ -1346,12 +1346,14 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
       case 'diagram': {
         const a = node.attrs as DgAttrs;
         const cells = node.content ?? [];
+        const boxes = cells.map((c) => ({ id: (c.attrs?.id as string | null) ?? null, parent: (c.attrs?.parent as string | null) ?? null }));
+        const places = cellStyles(a.kind as DgKind, boxes);
         return (
           <div key={key} data-bk={key}>
-            <DiagramFrame a={a} n={cells.length}>
+            <DiagramFrame a={a} n={cells.length} cells={boxes}>
               <div className="dg-cells">
                 {cells.map((c, i) => (
-                  <div key={i} className={'dg-cell c' + i + (i === 0 && (a.kind === 'mind' || a.kind === 'tree') ? ' main' : '')} style={cellStyle(a.kind as DgKind, i, cells.length)}>
+                  <div key={i} className={'dg-cell c' + i + (i === 0 && (a.kind === 'mind' || a.kind === 'tree') ? ' main' : '')} style={places[i]}>
                     {c.attrs?.label ? <span className="dg-cell-label">{c.attrs.label}</span> : null}
                     <div className="dg-cell-body">{(c.content ?? []).map((k, j) => render(k, `${key}-${i}-${j}`))}</div>
                   </div>

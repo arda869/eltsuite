@@ -23,14 +23,14 @@ try {
   await page.getByRole('textbox', { name: 'Learner task' }).fill('Only Learner B reads this.');
   await page.getByRole('radio', { name: 'Paper' }).click();
   const preview = page.getByLabel('Live activity preview');
-  await preview.getByRole('tab', { name: 'Learner' }).click();
-  const learner = preview.getByRole('tabpanel', { name: 'Learner view' });
+  await preview.getByRole('tab', { name: 'As a learner' }).click();
+  const learner = preview.getByRole('tabpanel', { name: 'As a learner' });
   assert.match(await learner.innerText(), /Only Learner B reads this/);
   assert.doesNotMatch(await learner.innerText(), /Only Learner A reads this|PRIVATE TEACHER GUIDANCE/);
   await preview.getByRole('button', { name: 'Learner A' }).click();
   assert.match(await learner.innerText(), /Only Learner A reads this/);
   assert.doesNotMatch(await learner.innerText(), /Only Learner B reads this|PRIVATE TEACHER GUIDANCE/);
-  await page.getByRole('radio', { name: 'Digital' }).click();
+  await page.getByRole('radio', { name: 'Screen' }).click();
   await page.getByRole('radio', { name: 'Paper' }).click();
   assert.match(await learner.innerText(), /Only Learner A reads this/, 'selected version survives view changes');
   assert.equal(await page.locator('.rhl > .task-side').evaluate(node => getComputedStyle(node).display), 'none', 'settings stay tucked away as in Classes');

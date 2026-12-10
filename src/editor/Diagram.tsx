@@ -4,6 +4,10 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { JSONContent } from '@tiptap/react';
 import { newId } from '../lib/tasks';
 import { Select } from '../components/Select';
+import { TextSelection } from '@tiptap/pm/state';
+import type { Editor } from '@tiptap/core';
+import type { Node as PMNode } from '@tiptap/pm/model';
+import { BRANCHING, DEEP_MAX, endOfBranch, layoutOf, placeStyle, type DCell, type Layout } from './diagramTree';
 
 // Diagrams teachers draw on the board: a mind map, a Venn diagram, a T-chart, a cline, a flow
 // chart, a cycle, a tree, four squares and a pyramid. Every box is ordinary text, so it can hold
@@ -15,14 +19,14 @@ export type DgAttrs = { id: string; kind: DgKind; title: string; labels: string[
 
 type Spec = { label: string; hint: string; min: number; max: number; add?: string; cellLabel?: (i: number, n: number) => string | null; ends?: string[] };
 export const DG: Record<DgKind, Spec> = {
-  mind: { label: 'Mind map', hint: 'A word or topic in the middle with ideas around it: vocabulary, brainstorming, planning', min: 3, max: 9, add: 'branch' },
+  mind: { label: 'Mind map', hint: 'A word or topic in the middle with ideas around it: vocabulary, brainstorming, planning', min: 3, max: DEEP_MAX, add: 'branch' },
   venn: { label: 'Venn diagram', hint: 'Two circles: what is only in one, and what they share', min: 3, max: 3, cellLabel: (i) => (i === 0 ? 'First circle' : i === 1 ? 'Both' : 'Second circle') },
   compare: { label: 'T-chart', hint: 'Columns side by side: pros and cons, formal and informal, then and now', min: 2, max: 4, add: 'column', cellLabel: () => 'Column title' },
   cline: { label: 'Cline', hint: 'A scale from one end to the other: always … never, certain … impossible, hot … freezing', min: 3, max: 8, add: 'point', ends: ['One end', 'The other end'] },
   flow: { label: 'Flow chart', hint: 'Steps in order with arrows: a process, a story, instructions, a sentence pattern', min: 2, max: 8, add: 'step' },
   steps: { label: 'Flow chart down the page', hint: 'Boxes of sentences, one under the other, with an arrow between them. Put numbered gaps in the boxes for a summary to complete', min: 2, max: 10, add: 'box' },
   cycle: { label: 'Cycle', hint: 'Steps that come round again: life cycles, daily routines, the water cycle', min: 3, max: 6, add: 'step' },
-  tree: { label: 'Tree', hint: 'One word or idea at the top and its branches: word families, categories, a family tree', min: 3, max: 7, add: 'branch' },
+  tree: { label: 'Tree', hint: 'One word or idea at the top and its branches: word families, categories, a family tree', min: 3, max: DEEP_MAX, add: 'branch' },
   quad: { label: 'Four squares', hint: 'Two lines across each other: formal or informal, spoken or written, likely or unlikely', min: 4, max: 4, ends: ['Top', 'Bottom', 'Left', 'Right'] },
   pyramid: { label: 'Pyramid', hint: 'Levels from the top down: a ranking, from word to text, most to least important', min: 3, max: 5, add: 'level' },
 };
@@ -91,7 +95,8 @@ function boxesOf(stage: HTMLElement) {
     });
 }
 
-function Lines({ kind, id, stage, n }: { kind: DgKind; id: string; stage: React.RefObject<HTMLDivElement>; n: number }) {
+function Lines({ kind, id, stage, n, lay }: { kind: DgKind; id: string; stage: React.RefObject<HTMLDivElement>; n: number; lay?: Layout }) {
+  const shapeKey = lay?.deep ? JSON.stringify([lay.parent, lay.places.map((pl) => pl.side)]) : '';
   const [shape, setShape] = useState<{ w: number; h: number; d: ReactNode } | null>(null);
   useLayoutEffect(() => {
     const st = stage.current;
@@ -106,7 +111,29 @@ function Lines({ kind, id, stage, n }: { kind: DgKind; id: string; stage: React.
       const line = { stroke: 'var(--dg-ink)', strokeWidth: 2, fill: 'none', strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
       const arrow = { ...line, markerEnd: `url(#dg-a-${id})` };
       const out: ReactNode[] = [];
-      if (kind === 'mind' && rs.length > 1) {
+      if (lay?.deep && kind === 'tree') {
+        // Branches on branches: from under each box, down to each box under it.
+        lay.parent.forEach((pi, i) => {
+          if (pi === null || !rs[pi] || !rs[i]) return;
+          const pr = rs[pi];
+          const kidsTop = Math.min(...lay.parent.map((q, j) => (q === pi && rs[j] ? rs[j].y : Infinity)));
+          const ym = (pr.y + pr.h + kidsTop) / 2;
+          const x0 = pr.x + pr.w / 2;
+          out.push(<path key={i} d={`M${x0} ${pr.y + pr.h + 3} V${ym} H${rs[i].x + rs[i].w / 2} V${rs[i].y - 6}`} {...arrow} />);
+        });
+      } else if (lay?.deep && kind === 'mind') {
+        // Out from the side of each box to the box beyond it.
+        lay.parent.forEach((pi, i) => {
+          if (pi === null || !rs[pi] || !rs[i]) return;
+          const pr = rs[pi];
+          const cr = rs[i];
+          const s = lay.places[i].side;
+          const a = { x: s > 0 ? pr.x + pr.w + 2 : pr.x - 2, y: pr.y + pr.h / 2 };
+          const b = { x: s > 0 ? cr.x - 2 : cr.x + cr.w + 2, y: cr.y + cr.h / 2 };
+          const mx = (a.x + b.x) / 2;
+          out.push(<path key={i} d={`M${a.x} ${a.y} C${mx} ${a.y} ${mx} ${b.y} ${b.x} ${b.y}`} {...line} />);
+        });
+      } else if (kind === 'mind' && rs.length > 1) {
         const c = mid(rs[0]);
         rs.slice(1).forEach((r, i) => {
           const a = edge(rs[0], mid(r), 2);
@@ -191,7 +218,8 @@ function Lines({ kind, id, stage, n }: { kind: DgKind; id: string; stage: React.
     mo.observe(st, { childList: true, subtree: true, characterData: true });
     later();
     return () => (ro.disconnect(), mo.disconnect(), cancelAnimationFrame(raf));
-  }, [kind, id, stage, n]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [kind, id, stage, n, shapeKey]);
   if (!shape) return null;
   return (
     <svg className="dg-lines" width={shape.w} height={shape.h} viewBox={`0 0 ${shape.w} ${shape.h}`}  aria-hidden="true">
@@ -209,18 +237,20 @@ function Lines({ kind, id, stage, n }: { kind: DgKind; id: string; stage: React.
 }
 
 // The diagram itself, the same for the editor and for learners. The boxes are its children.
-export function DiagramFrame({ a, n, children, endLabel, head }: { a: DgAttrs; n: number; children: ReactNode; endLabel?: (i: number) => ReactNode; head?: ReactNode }) {
+export function DiagramFrame({ a, n, children, endLabel, head, cells }: { a: DgAttrs; n: number; children: ReactNode; endLabel?: (i: number) => ReactNode; head?: ReactNode; cells?: DCell[] }) {
   const stage = useRef<HTMLDivElement>(null);
   const kind = (DG[a.kind] ? a.kind : 'mind') as DgKind;
   const spec = DG[kind];
+  const lay = cells && BRANCHING.has(kind) ? layoutOf(kind, cells) : undefined;
+  const deep = !!lay?.deep;
   const ends = spec.ends ?? [];
   const lab = (i: number) => endLabel?.(i) ?? (a.labels?.[i] ? <span>{a.labels[i]}</span> : null);
   return (
-    <figure className={'dg k-' + kind} data-n={n} style={{ ['--dg-n' as string]: Math.max(1, n - (kind === 'tree' ? 1 : 0)) }}>
+    <figure className={'dg k-' + kind + (deep ? ' is-deep' : '')} data-n={n} style={{ ['--dg-n' as string]: Math.max(1, n - (kind === 'tree' ? 1 : 0)), ...(deep && lay ? { ['--dg-cols' as string]: lay.cols, ['--dg-rows' as string]: lay.rows } : {}) }}>
       {head}
       {a.title && !head && <figcaption className="dg-title">{a.title}</figcaption>}
       <div className={'dg-stage' + (kind === 'quad' ? ' has-axes' : '')} ref={stage}>
-        <Lines kind={kind} id={a.id || 'x'} stage={stage} n={n} />
+        <Lines kind={kind} id={a.id || 'x'} stage={stage} n={n} lay={lay} />
         {kind === 'cline' && ends.map((_, i) => (
           <span key={i} className={'dg-end e' + i} contentEditable={false}>
             {lab(i)}
@@ -237,6 +267,65 @@ export function DiagramFrame({ a, n, children, endLabel, head }: { a: DgAttrs; n
   );
 }
 export const cellStyle = placeOf;
+// The place of every box: branches on branches when the diagram has them, else the usual places.
+export function cellStyles(kind: DgKind, cells: DCell[]): (React.CSSProperties | undefined)[] {
+  const lay = BRANCHING.has(kind) ? layoutOf(kind, cells) : null;
+  return cells.map((_, i) => (lay?.deep ? placeStyle(kind, lay.places[i]) : placeOf(kind, i, cells.length)));
+}
+
+// ------------------------------------------------------------------ branches: + on every box, Tab and Enter
+const cellsOf = (dg: PMNode): DCell[] => { const out: DCell[] = []; dg.forEach((c) => out.push({ id: c.attrs.id, parent: c.attrs.parent })); return out; };
+const cellPos = (dg: PMNode, dgPos: number, i: number) => { let at = dgPos + 1; for (let k = 0; k < i; k++) at += dg.child(k).nodeSize; return at; };
+
+// A new box under box `under`, placed after the box `after` and everything under it.
+export function addBranch(editor: Editor, dgPos: number, under: number, after = under) {
+  const dg = editor.state.doc.nodeAt(dgPos);
+  if (!dg || dg.type.name !== 'diagram' || dg.childCount >= DEEP_MAX) return false;
+  const cells = cellsOf(dg);
+  let tr = editor.state.tr;
+  let pid: string | null = null;
+  if (under > 0) {
+    pid = cells[under].id ?? null;
+    if (!pid) {
+      pid = newId();
+      const at = cellPos(dg, dgPos, under);
+      tr = tr.setNodeMarkup(at, undefined, { ...dg.child(under).attrs, id: pid });
+    }
+  }
+  const last = endOfBranch(cells, after);
+  const at = cellPos(dg, dgPos, last) + dg.child(last).nodeSize;
+  tr = tr.insert(at, editor.schema.nodeFromJSON({ type: 'diagramCell', attrs: { label: '', id: newId(), parent: pid }, content: [p('')] }));
+  tr = tr.setSelection(TextSelection.create(tr.doc, at + 2));
+  editor.view.dispatch(tr.scrollIntoView());
+  editor.view.focus();
+  return true;
+}
+
+// Take a box away; what was under it moves up to its parent, so nothing written is lost.
+function removeBox(editor: Editor, dgPos: number, i: number) {
+  const dg = editor.state.doc.nodeAt(dgPos);
+  if (!dg) return;
+  const me = dg.child(i);
+  let tr = editor.state.tr;
+  if (me.attrs.id) dg.forEach((c, _o, k) => { if (c.attrs.parent && c.attrs.parent === me.attrs.id) tr = tr.setNodeMarkup(cellPos(dg, dgPos, k), undefined, { ...c.attrs, parent: me.attrs.parent ?? null }); });
+  const at = cellPos(dg, dgPos, i);
+  tr = tr.delete(at, at + me.nodeSize);
+  editor.view.dispatch(tr);
+}
+
+// The cursor's box in a mind map or tree, if it is in one.
+function branchAt(editor: Editor) {
+  const { $from, empty } = editor.state.selection;
+  if (!empty) return null;
+  for (let d = $from.depth; d > 1; d--) {
+    if ($from.node(d).type.name !== 'diagramCell') continue;
+    const dg = $from.node(d - 1);
+    if (!BRANCHING.has(String(dg.attrs.kind))) return null;
+    return { dgPos: $from.before(d - 1), i: $from.index(d - 1), dg };
+  }
+  return null;
+}
+
 
 // ------------------------------------------------------------------ in the editor
 function DiagramView({ node, updateAttributes, editor, getPos, deleteNode, selected }: NodeViewProps) {
@@ -248,6 +337,7 @@ function DiagramView({ node, updateAttributes, editor, getPos, deleteNode, selec
   const add = () => {
     const pos = typeof getPos === 'function' ? getPos() : null;
     if (pos == null || n >= spec.max) return;
+    if (BRANCHING.has(kind)) { addBranch(editor, pos, 0); return; }
     const c = editor.schema.nodeFromJSON(cell(''));
     editor.view.dispatch(editor.state.tr.insert(pos + node.nodeSize - 1, c));
   };
@@ -266,15 +356,35 @@ function DiagramView({ node, updateAttributes, editor, getPos, deleteNode, selec
     labels[i] = v;
     updateAttributes({ labels });
   };
+  // Every box in its place: the diagram redraws when any box changes; a box alone does not.
+  const own = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const fig = own.current?.closest('.dg-node');
+    if (!fig) return;
+    const boxes = Array.from(fig.querySelectorAll<HTMLElement>('.dg-cell')).filter((el) => el.closest('.dg-node') === fig);
+    const cells = cellsOf(node);
+    const styles = cellStyles(kind, cells);
+    const lay = BRANCHING.has(kind) ? layoutOf(kind, cells) : null;
+    boxes.forEach((el, i) => {
+      const st = styles[i] ?? {};
+      el.style.gridRow = st.gridRow === undefined ? '' : String(st.gridRow);
+      el.style.gridColumn = st.gridColumn === undefined ? '' : String(st.gridColumn);
+      el.style.justifySelf = st.justifySelf === undefined ? '' : String(st.justifySelf);
+      el.style.alignSelf = st.alignSelf === undefined ? '' : String(st.alignSelf);
+      const side = lay?.deep ? lay.places[i]?.side : 0;
+      if (side) el.dataset.side = side > 0 ? 'r' : 'l'; else delete el.dataset.side;
+    });
+  });
   const endLabel = editable ? (i: number) => <input aria-label={`End label ${i + 1}`} className="dg-end-in" value={a.labels?.[i] ?? ''} placeholder={spec.ends?.[i] ?? ''} onChange={(e) => setLabel(i, e.target.value)} size={Math.max(4, (a.labels?.[i] ?? spec.ends?.[i] ?? '').length + 1)} /> : undefined;
   return (
     <NodeViewWrapper className={'dg-node' + (selected ? ' is-selected' : '')} data-diagram="">
       <DiagramFrame
         a={a}
         n={n}
+        cells={cellsOf(node)}
         endLabel={endLabel}
         head={
-          <div className="dg-ed-head" contentEditable={false}>
+          <div className="dg-ed-head" contentEditable={false} ref={own}>
             <Select value={kind} options={DG_KINDS.filter((k) => DG[k].max >= n).map((k) => ({ v: k, label: DG[k].label, hint: DG[k].hint }))} onChange={(v) => change(v)} label="Kind of diagram" disabled={!editable} />
             <input aria-label="Title (optional)" className="dg-title-in" value={a.title ?? ''} placeholder="Title (optional)" onChange={(e) => updateAttributes({ title: e.target.value })} readOnly={!editable} />
             <span style={{ flex: 1 }} />
@@ -307,15 +417,23 @@ function CellView({ node, updateAttributes, editor, getPos, deleteNode }: NodeVi
   const i = $p ? $p.index() : 0;
   const lab = spec.cellLabel?.(i, n) ?? null;
   const editable = editor.isEditable;
+  const branching = BRANCHING.has(kind);
+  const dgPos = $p ? $p.before() : null;
+  // Its place in the grid is set by the diagram (DiagramView), which sees every box change.
   return (
-    <NodeViewWrapper className={'dg-cell c' + i + (i === 0 && (kind === 'mind' || kind === 'tree') ? ' main' : '')} style={placeOf(kind, i, n)}>
+    <NodeViewWrapper className={'dg-cell c' + i + (i === 0 && branching ? ' main' : '')}>
       {lab !== null && (
         <input aria-label={lab} className="dg-cell-label" contentEditable={false} value={node.attrs.label ?? ''} placeholder={lab} onChange={(e) => updateAttributes({ label: e.target.value })} readOnly={!editable} />
       )}
       <NodeViewContent className="dg-cell-body" />
-      {editable && spec.add && n > spec.min && !(i === 0 && (kind === 'mind' || kind === 'tree')) && (
-        <button type="button" className="dg-cell-x" contentEditable={false} onClick={deleteNode} aria-label="Remove this box" data-tip="Remove this box">
+      {editable && spec.add && n > spec.min && !(i === 0 && branching) && (
+        <button type="button" className="dg-cell-x" contentEditable={false} onClick={() => (branching && dgPos != null ? removeBox(editor, dgPos, i) : deleteNode())} aria-label="Remove this box" data-tip="Remove this box">
           ×
+        </button>
+      )}
+      {editable && branching && n < DEEP_MAX && dgPos != null && (
+        <button type="button" className="dg-cell-add" contentEditable={false} onMouseDown={(e) => e.preventDefault()} onClick={() => addBranch(editor, dgPos, i)} aria-label="Add a branch to this box" data-tip="Add a branch (Tab)">
+          +
         </button>
       )}
     </NodeViewWrapper>
@@ -327,7 +445,25 @@ export const DiagramCell = Node.create({
   content: 'block+',
   defining: true,
   isolating: true,
-  addAttributes: () => ({ label: { default: '', parseHTML: (el: HTMLElement) => el.getAttribute('data-label') ?? '', renderHTML: (x: { label: string }) => (x.label ? { 'data-label': x.label } : {}) } }),
+  addAttributes: () => ({
+    label: { default: '', parseHTML: (el: HTMLElement) => el.getAttribute('data-label') ?? '', renderHTML: (x: { label: string }) => (x.label ? { 'data-label': x.label } : {}) },
+    id: { default: null, parseHTML: (el: HTMLElement) => el.getAttribute('data-id'), renderHTML: (x: { id: string | null }) => (x.id ? { 'data-id': x.id } : {}) },
+    parent: { default: null, parseHTML: (el: HTMLElement) => el.getAttribute('data-parent'), renderHTML: (x: { parent: string | null }) => (x.parent ? { 'data-parent': x.parent } : {}) },
+  }),
+  // In a mind map or tree: Tab adds a branch to this box, Enter a box beside it, Shift+Enter a new line.
+  addKeyboardShortcuts() {
+    const here = () => branchAt(this.editor);
+    return {
+      Tab: () => { const b = here(); return !!b && addBranch(this.editor, b.dgPos, b.i); },
+      Enter: () => {
+        const b = here();
+        if (!b) return false;
+        const parent = layoutOf(String(b.dg.attrs.kind), cellsOf(b.dg)).parent[b.i];
+        return addBranch(this.editor, b.dgPos, parent ?? 0, b.i === 0 ? 0 : b.i);
+      },
+      'Shift-Enter': () => !!here() && this.editor.commands.setHardBreak(),
+    };
+  },
   parseHTML: () => [{ tag: 'div[data-dg-cell]' }],
   renderHTML: ({ HTMLAttributes }) => ['div', mergeAttributes(HTMLAttributes, { 'data-dg-cell': '' }), 0],
   addNodeView: () => ReactNodeViewRenderer(CellView),

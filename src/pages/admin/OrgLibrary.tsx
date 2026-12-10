@@ -311,7 +311,7 @@ export function OrgForms({ d }: { d: OrgData }) {
     setOpen(id);
   };
   const remove = async (f: FForm) => {
-    if (!(await ask(`Delete “${f.name}”? Lessons that already use it keep their copy.`, { ok: 'Delete' }))) return;
+    if (!(await ask(`Delete “${f.name}”? Lessons that already use it keep their copy. You can’t undo this.`, { ok: 'Delete form' }))) return;
     const next = { ...(org.ttForms ?? {}) };
     delete next[f.id];
     await saveOrg(org.id, { ttForms: next });
@@ -329,7 +329,7 @@ export function OrgForms({ d }: { d: OrgData }) {
   );
   return (
     <div className="hq-page">
-      <PageHead title="Training forms" lede="Create feedback and planning forms for trainer-led lessons. Changes apply to new copies; lessons keep the form they have." actions={forms.length ? starters : undefined} />
+      <PageHead title="Training forms" lede="Make feedback and planning forms for trainer-led lessons. Changes apply to new copies; lessons keep the form they have." actions={forms.length ? starters : undefined} />
       {!forms.length ? (
         <Empty title="No forms yet" text="Start from a feedback form or a blank one, then change the questions." action={starters} />
       ) : (

@@ -1,0 +1,62 @@
+/* 2.06 hero and 2.07 Tools that speak ELT. The app's fonts, colours and controls. */
+.ht-hero, .ht-tools { max-width: 1280px; margin: 0 auto; padding-inline: 24px; }
+.ht-label { display: block; font: 800 13px/1.5 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: #975f40; }
+.ht-lede { max-width: 560px; font-size: 19px; line-height: 1.5; color: #4a4642; }
+
+.ht-hero { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); align-items: center; gap: 48px; padding-block: 64px; }
+.ht-hero-text { display: grid; gap: 16px; justify-items: start; }
+.ht-hero h1 { font: 600 clamp(40px, 4.6vw, 60px)/1.06 var(--serif); letter-spacing: -.01em; color: #262420; }
+.ht-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; }
+.ht-actions :is(.pub-button, .pub-secondary) { min-height: 48px; }
+.ht-note { font-size: 14px; color: #696969; }
+.ht-hero-visual { position: relative; aspect-ratio: 1.36; }
+.ht-hero-visual .df { position: absolute; }
+.ht-laptop { left: 0; top: 4%; width: 84%; transform: rotate(-2deg); }
+.ht-paper { right: 2%; top: 0; width: 30%; transform: rotate(4deg); z-index: 1; }
+.ht-phone { right: 8%; bottom: 0; width: 20%; transform: rotate(3deg); z-index: 2; }
+
+.ht-tools { display: grid; gap: 16px; padding-block: 64px; }
+.ht-tools h2 { font: 600 clamp(32px, 3.4vw, 44px)/1.1 var(--serif); color: #262420; }
+.ht-tabs { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 48px; margin-top: 24px; }
+.ht-tablist { display: flex; flex-direction: column; gap: 4px; align-self: start; }
+.ht-tablist button { display: flex; align-items: center; min-height: 48px; padding: 0 16px; border: 0; border-left: 3px solid transparent; border-radius: 0 10px 10px 0; background: none; font: 700 16px/1.3 var(--sans); color: #4a4642; text-align: left; cursor: pointer; }
+.ht-tablist button:hover { background: #f4f4f3; color: #262420; }
+.ht-tablist button.on { border-left-color: #d98f63; background: #fbf3ee; color: #262420; }
+.ht-tablist button:focus-visible { outline: 2px solid #975f40; outline-offset: 2px; }
+.ht-panels { display: grid; }
+.ht-panel { grid-area: 1 / 1; display: grid; gap: 16px; opacity: 0; visibility: hidden; transition: opacity .3s ease, visibility 0s linear .3s; }
+.ht-panel.on { opacity: 1; visibility: visible; transition: opacity .3s ease; }
+.ht-panel p { max-width: 640px; font-size: 17px; line-height: 1.5; color: #4a4642; }
+.ht-panel:focus-visible { outline: 2px solid #975f40; outline-offset: 8px; border-radius: 4px; }
+.ht-swipe { display: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .ht-hero-text, .ht-hero-visual { animation: ht-in .6s ease both; }
+  .ht-hero-visual { animation-delay: .12s; }
+  @keyframes ht-in { from { opacity: 0; } to { opacity: 1; } }
+}
+@media (prefers-reduced-motion: reduce) { .ht-panel, .ht-panel.on { transition: none; } }
+
+@media (max-width: 960px) {
+  .ht-hero { grid-template-columns: 1fr; gap: 32px; padding-block: 48px 32px; }
+  .ht-hero-visual { max-width: 640px; width: 100%; justify-self: center; }
+}
+@media (max-width: 760px) {
+  /* Phone: the text first, then the picture smaller and flat. */
+  .ht-hero-visual { aspect-ratio: 1.3; }
+  .ht-hero-visual .df { transform: none; }
+  .ht-laptop { width: 86%; top: 0; }
+  .ht-paper { display: none; }
+  .ht-phone { width: 24%; right: 0; }
+  .ht-tabs { display: none; }
+  .ht-swipe { display: grid; gap: 16px; margin-top: 16px; }
+  .ht-strip { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; margin-inline: -24px; }
+  .ht-strip::-webkit-scrollbar { display: none; }
+  .ht-card { flex: 0 0 100%; display: grid; gap: 12px; align-content: start; margin: 0; padding-inline: 24px; scroll-snap-align: start; }
+  .ht-card h3 { font: 800 17px/1.3 var(--sans); color: #262420; }
+  .ht-card figcaption { font-size: 16px; line-height: 1.5; color: #4a4642; }
+  .ht-dots { display: flex; justify-content: center; gap: 0; }
+  .ht-dots button { width: 32px; height: 32px; padding: 0; border: 0; background: none; cursor: pointer; display: grid; place-items: center; }
+  .ht-dots button::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: #c9c6c1; }
+  .ht-dots button[aria-current='true']::before { background: #975f40; }
+}

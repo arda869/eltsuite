@@ -73,7 +73,7 @@ try {
   console.log('PASS',type,'No correct answer set in actual editor');
  }
  await p.waitForTimeout(1600);await open('Question settings verification');
- for(const [type,selector] of [['gap','.gap-node'],['choice','.choice-node'],['pq','.pq-node'],['writing','.q-block:has(.writing-edit)']]){const node=p.locator(selector).last();if(type==='gap')await node.locator('.gap-chip').click();if(type==='choice'){await node.locator('.choice-chip').click();}assert.equal(await node.getByLabel('No correct answer',{exact:true}).isChecked(),true,type+' persisted');if(type==='gap')await node.getByLabel('Right answers, separated by |').press('Escape');if(type==='choice')await node.getByRole('button',{name:'Done',exact:true}).click();}
+ for(const [type,selector] of [['gap','.gap-node'],['choice','.choice-node'],['pq','.pq-node'],['writing','.q-block:has(.writing-edit)']]){if(type==='writing')await p.getByRole('button',{name:'Long answer. Click to change it',exact:true}).last().click();const node=p.locator(selector).last();if(type==='gap')await node.locator('.gap-chip').click();if(type==='choice'){await node.locator('.choice-chip').click();}assert.equal(await node.getByLabel('No correct answer',{exact:true}).isChecked(),true,type+' persisted');if(type==='gap')await node.getByLabel('Right answers, separated by |').press('Escape');if(type==='choice')await node.getByRole('button',{name:'Done',exact:true}).click();}
  console.log('PASS gap, choice, pack and writing No correct answer settings saved and reopened');
 
 

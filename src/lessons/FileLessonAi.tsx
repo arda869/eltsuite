@@ -12,8 +12,9 @@ type Mode = 'next' | 'edit' | 'differentiate' | 'answers';
 type Draft = { title?: string; instructions?: string; content?: JSONContent; key?: AnswerKey; notes?: string; summary?: string; entries?: { taskId: string; questionId: string; key: unknown; reason: string }[]; issues?: string[] };
 type Reply = { status?: string; error?: string; requestId?: string; result?: Draft; applied?: boolean; taskId?: string };
 const call = httpsCallable<Record<string, unknown>, Reply>(getFunctions(undefined, 'us-central1'), 'lessonAssistant', { timeout: 930000 });
-const labels: Record<Mode, string> = { next: 'Create a task with AI', edit: 'Edit task with AI', differentiate: 'Differentiate task', answers: 'Fill missing answers' };
+const labels: Record<Mode, string> = { next: 'Make a task with AI', edit: 'Edit task with AI', differentiate: 'Differentiate task', answers: 'Fill missing answers' };
 
+export const FILE_AI_NEXT = 'elt:file-lesson-ai-next';
 export function FileLessonAi({ fileId, selectedTaskId, beforeOpen, onApplied }: { fileId: string; selectedTaskId?: string; beforeOpen: () => Promise<void>; onApplied: (taskId: string) => void }) {
   const enabled = useAiPilot();
   const [mode, setMode] = useState<Mode | null>(null);
@@ -50,6 +51,12 @@ export function FileLessonAi({ fileId, selectedTaskId, beforeOpen, onApplied }: 
     return () => { cancelled = true; window.clearInterval(timer); };
   }, [busy, draftFailed, fileId, mode, requestId, result]);
   const close = () => setDialogOpen(false);
+  // The blank lesson's “Make a task with AI” card opens the same window.
+  useEffect(() => {
+    const f = () => open('next');
+    window.addEventListener(FILE_AI_NEXT, f);
+    return () => window.removeEventListener(FILE_AI_NEXT, f);
+  });
   const open = (next: Mode) => {
     if (!enabled || busy) return;
     setMode(next); setDialogOpen(true); setDirection(''); setMinutes('0'); setResult(null); setError(''); setDraftFailed(false); setRequestId('');
@@ -83,7 +90,7 @@ export function FileLessonAi({ fileId, selectedTaskId, beforeOpen, onApplied }: 
     finally { setBusy(false); }
   };
   return <>
-    <details className="lesson-support-tools lf-ai-tools"><summary><AiMark /> AI tools</summary>
+    <details className="lesson-support-tools lf-ai-tools"><summary aria-label="AI tools" data-tip="AI tools"><AiMark /> <span className="tbar-label">AI tools</span></summary>
       <div className="lesson-support-actions" onClick={event => { if ((event.target as Element).closest('button')) event.currentTarget.closest('details')?.removeAttribute('open'); }}>
         {(Object.keys(labels) as Mode[]).map(key => <AiButton key={key} type="button" className="btn small-btn" disabled={!enabled || busy || key !== 'next' && !selectedTaskId} onClick={() => open(key)}>{labels[key]}</AiButton>)}
         {mode && requestId && !dialogOpen && <button type="button" className="btn small-btn" onClick={() => setDialogOpen(true)}>Resume AI draft</button>}

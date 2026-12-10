@@ -17,7 +17,7 @@ export async function returnDuringAi(p,title) {
 }
 export async function backgroundSongAudit(s,base,out,axe) {
   const p=s.p;await p.goto(base+'/test/speech/fixture.html?as=teacher');
-  await p.getByRole('button',{name:'Create with AI',exact:true}).click();await p.getByRole('menuitem',{name:'Create song',exact:true}).click();const d=p.getByRole('dialog',{name:'Make a song for your class'});
+  await p.getByRole('button',{name:'Make with AI',exact:true}).click();await p.getByRole('menuitem',{name:'Make song',exact:true}).click();const d=p.getByRole('dialog',{name:'Make a song for your class'});
   await d.getByRole('radio',{name:'Young learners',exact:true}).check();await d.getByRole('button',{name:'Next: music'}).click();await d.getByRole('radio',{name:'Pop',exact:true}).check();await d.getByRole('button',{name:'Next: lyrics'}).click();
   await d.getByText('Help me write the lyrics',{exact:true}).click();assert.equal(await d.getByRole('button',{name:'Draft lyrics',exact:true}).isEnabled(),false);
   await d.getByLabel('Lyric ideas').fill('Parts of the body song');assert.equal(await d.getByLabel('Song title',{exact:true}).inputValue(),'');
@@ -36,9 +36,9 @@ export async function backgroundSongAudit(s,base,out,axe) {
   await p.getByLabel('Name',{exact:true}).fill('My ongoing edit');
   await p.emulateMedia({reducedMotion:'reduce'});assert.equal(await dock.locator('.ai-mark-orbit').first().evaluate(el=>getComputedStyle(el).animationName),'none');await p.emulateMedia({reducedMotion:'no-preference'});
   await axe(p,'Non-blocking lyric progress',out);await mkdir('outputs/cohesion',{recursive:true});await p.screenshot({path:'outputs/cohesion/ai-working-corner.jpg'});
-  await reviewAi(p,'Classroom song');await d.getByRole('button',{name:'Use these lyrics'}).click();assert.equal(await d.getByRole('button',{name:'Create song',exact:true}).isEnabled(),false,'Teacher review is still required');
+  await reviewAi(p,'Classroom song');await d.getByRole('button',{name:'Use these lyrics'}).click();assert.equal(await d.getByRole('button',{name:'Make song',exact:true}).isEnabled(),false,'Teacher review is still required');
   await d.getByLabel('I’ve reviewed the lyrics. Use these exact words.').check();await p.setViewportSize({width:390,height:844});await p.evaluate(()=>document.documentElement.dataset.theme='dark');
-  await d.getByRole('button',{name:'Create song',exact:true}).click();await d.getByRole('button',{name:'Minimise',exact:true}).click();await d.waitFor({state:'hidden'});await dock.getByRole('button',{name:/Return to task/}).waitFor();
+  await d.getByRole('button',{name:'Make song',exact:true}).click();await d.getByRole('button',{name:'Minimise',exact:true}).click();await d.waitFor({state:'hidden'});await dock.getByRole('button',{name:/Return to task/}).waitFor();
   assert.equal(await dock.evaluate(el=>el.getBoundingClientRect().right<=innerWidth),true);await axe(p,'Non-blocking music progress on phone',out);
   await reviewAi(p,'Classroom song');await d.locator('audio').waitFor();await d.locator('audio').evaluate(el=>el.play());await p.waitForFunction(()=>document.querySelector('dialog audio')?.currentTime>.1);await d.locator('audio').evaluate(el=>el.pause());
   await d.getByRole('button',{name:'Sing-along · no vocals',exact:true}).waitFor();await d.getByRole('button',{name:'Minimise',exact:true}).click();await d.waitFor({state:'hidden'});await dock.getByText('Ready to review.',{exact:true}).waitFor();await reviewAi(p,'Classroom song');
@@ -58,9 +58,9 @@ export async function suiteCohesionAudit(s,base,out,axe) {
     assert.equal(measurement.height,width<700?60:64,'Shared header on '+route);assert.ok(measurement.overflow<=2,'Horizontal overflow on '+route+' '+width+' '+theme+': '+measurement.overflow);
     const gutter=width<700?8:12;assert.equal(measurement.headerPaddingLeft,gutter,'Header left spacing on '+route);assert.equal(measurement.headerPaddingRight,gutter,'Header right spacing on '+route);
     if(measurement.shellPaddingLeft!==null){assert.equal(measurement.shellPaddingLeft,gutter,'Page left spacing on '+route);assert.equal(measurement.shellPaddingRight,gutter,'Page right spacing on '+route);}
-    if(width===1440 && await p.locator('.dock-launch').isVisible()) {
-      const canvas=p.locator('.shell.wide,.lib-shell,.development-shell').first();
-      if(await canvas.count()){const panel=await canvas.boundingBox(),dock=await p.locator('.dock-launch').boundingBox();assert.ok(panel.y+panel.height<=dock.y+1,'Messages covers the workspace on '+route);}
+    if(width===1440) {
+      // Messages live in the top bar: nothing reserves a strip at the bottom of the page.
+      const pad=await p.evaluate(()=>parseFloat(getComputedStyle(document.body).paddingBottom));assert.equal(pad,0,'Space reserved at the bottom of '+route);
     }
     const menus=[];const controls=p.locator('.suite-topbar button[aria-expanded],.suite-topbar button[aria-haspopup]');
     for(let i=0;i<await controls.count();i++){const button=controls.nth(i);if(!await button.isVisible()||!await button.isEnabled())continue;const label=await button.getAttribute('aria-label')||await button.innerText();await button.click();await p.waitForTimeout(50);menus.push(label);await p.keyboard.press('Escape');}

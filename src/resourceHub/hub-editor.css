@@ -308,6 +308,7 @@
 .rhl-paper-page .rhe-class-layout .rhe-preview-note { display: none; }
 .rhl-paper-page .rhe-class-layout .rhe-a4-status { display: none; }
 .rhl-paper-page .rhe-class-layout .rhe-a4-pages { max-width: none !important; }
+.rhl-paper-page > .sh-left { height: 100%; }
 .rhl-paper-page .rhe-class-layout .rhe-a4-page { border: 0; }
 .rhl-paper-page .rhe-class-layout .rhe-preview-versions { flex: none; }
 .rhe-class-page-controls { display: inline-flex !important; flex-direction: row !important; align-items: center; padding: 3px; gap: 3px; border: 1px solid var(--hair); border-radius: 11px; background: var(--surface); }

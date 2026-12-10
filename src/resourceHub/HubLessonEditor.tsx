@@ -1,9 +1,11 @@
 import { LessonTaskSurface, LessonEditorShell, LessonSettingsTabs, LessonSetting as Fold, useLessonPaperSplit, LessonPaperDivider } from '../editor/LessonEditorShell';
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { TaskEditor } from '../editor/TaskEditor';
+import { LessonStart, isBlankTask } from '../editor/LessonStart';
 import { NotesEditor, NotesView } from '../editor/NotesEditor';
 import { PresenterNotes, usePresenterNotes } from '../components/PresenterNotes';
 import { InstrEditor, InstrView } from '../editor/InstrEditor';
+import { InstructionPair } from '../editor/InstructionPair';
 import { TaskRenderer } from '../components/TaskRenderer';
 import { IdentityMark } from '../components/Identity';
 import { LocalActivityMode } from '../communicative/LocalActivity';
@@ -128,19 +130,21 @@ export function HubLessonEditor({ draft, editable, active, setActive, patch, pat
   const frame = frameSection && (
     <div className="frame-inner rhl-frame" data-spelling-editor="true">
       <div className={'frame-head' + (teacher ? ' rhl-teacher-head' : '')}>
-        {teacher ? (
-          <span className="rhl-for"><UiIcon name="lock" size={13} /> {frameSection.kind === 'answer-key' ? 'Answer key' : 'Teacher notes'} · only teachers see this</span>
-        ) : (
-          <div className="aid-row">
-            {frameSection.identity ? <IdentityMark identity={frameSection.identity} onClick={editable ? () => onIdentity(frameSection.id) : undefined} /> : editable && (
-              <button type="button" className="aid-add" onClick={() => onIdentity(frameSection.id)}><span className="aid-add-ic" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg></span> Add an activity type</button>
-            )}
-            {frameSection.versionLabel && <span className="rhl-version">{frameSection.versionLabel}</span>}
-          </div>
-        )}
-        <input className="task-title input" value={frameSection.title} placeholder={teacher ? 'Title, for example: Before the lesson' : 'Task title'} aria-label="Task title" disabled={!editable} onChange={(e) => patchSection(frameSection.id, { title: e.target.value })} />
+        <div className="task-title-row">
+          <input className="task-title input" value={frameSection.title} placeholder={teacher ? 'Title, for example: Before the lesson' : 'Task title'} aria-label="Task title" disabled={!editable} onChange={(e) => patchSection(frameSection.id, { title: e.target.value })} />
+          {teacher ? (
+            <span className="rhl-for"><UiIcon name="lock" size={13} /> {frameSection.kind === 'answer-key' ? 'Answer key' : 'Teacher notes'} · only teachers see this</span>
+          ) : (
+            <div className="aid-row">
+              {frameSection.identity ? <IdentityMark identity={frameSection.identity} onClick={editable ? () => onIdentity(frameSection.id) : undefined} /> : editable && (
+                <button type="button" className="aid-add" onClick={() => onIdentity(frameSection.id)}><span className="aid-add-ic" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg></span> Add an activity type</button>
+              )}
+              {frameSection.versionLabel && <span className="rhl-version">{frameSection.versionLabel}</span>}
+            </div>
+          )}
+        </div>
         {editable ? (
-          <InstrEditor key={frameSection.id + '-screen'} onSuiteScriptTask={!teacher ? onSuiteScriptTask : undefined} doc={frameSection.instrDoc} text={frameSection.instructions} suiteScriptAudience="resourceHub" suiteScriptEnabled suiteScriptLearnerSeat={learnerSeat} suiteScriptPreviewAudience={teacher ? 'teacher' : 'learner'} onChange={(instrDoc, instructions) => patchSection(frameSection.id, { instrDoc, instructions })} placeholder={teacher ? 'Introduction, for example: Before the lesson (optional)' : undefined} />
+          <InstructionPair screen={<InstrEditor key={frameSection.id + '-screen'} onSuiteScriptTask={!teacher ? onSuiteScriptTask : undefined} doc={frameSection.instrDoc} text={frameSection.instructions} suiteScriptAudience="resourceHub" suiteScriptEnabled suiteScriptLearnerSeat={learnerSeat} suiteScriptPreviewAudience={teacher ? 'teacher' : 'learner'} onChange={(instrDoc, instructions) => patchSection(frameSection.id, { instrDoc, instructions })} placeholder={teacher ? 'Introduction, for example: Before the lesson (optional)' : undefined} />} paperDoc={frameSection.printInstrDoc} paperText={frameSection.printInstructions} onPaper={(printInstrDoc, printInstructions) => patchSection(frameSection.id, { printInstrDoc, printInstructions })} editable={!teacher} paperEditor={{ suiteScriptAudience: 'resourceHub', suiteScriptEnabled: true, suiteScriptLearnerSeat: learnerSeat }} forPaper={{ instruction: frameSection.instructions ?? '', content: frameSection.content }} />
         ) : <InstrView doc={frameSection.instrDoc} text={frameSection.instructions} />}
       </div>
       {frameSection.kind === 'answer-key' && (
@@ -151,7 +155,7 @@ export function HubLessonEditor({ draft, editable, active, setActive, patch, pat
       )}
       <div className="frame-body">
         {editable ? (
-          <LessonTaskSurface key={frameSection.id} content={frameSection.content} layout={frameSection.suiteScriptTaskMeta?.layout} colScroll={frameSection.suiteScriptTaskMeta?.colScroll}><TaskEditor key={frameSection.id} onSuiteScriptTask={!teacher ? onSuiteScriptTask : undefined} compact content={frameSection.content} onChange={(content) => patchSection(frameSection.id, { content })} classId="" suiteScriptAudience="resourceHub" suiteScriptEnabled suiteScriptLearnerSeat={learnerSeat} suiteScriptPreviewAudience={teacher ? 'teacher' : 'learner'} textOnly={teacher} label={frameSection.title} taskTitle={frameSection.title} taskContext={frameSection.instructions} /></LessonTaskSurface>
+          <LessonTaskSurface key={frameSection.id} content={frameSection.content} layout={frameSection.suiteScriptTaskMeta?.layout} colScroll={frameSection.suiteScriptTaskMeta?.colScroll} after={!teacher && sections.filter(s => s.audience === 'learner').length === 1 && <LessonStart lesson={'hub/' + draft.id} blank={isBlankTask(frameSection)} onSuiteScript={onSuiteScriptTask} />}><TaskEditor key={frameSection.id} onSuiteScriptTask={!teacher ? onSuiteScriptTask : undefined} compact content={frameSection.content} onChange={(content) => patchSection(frameSection.id, { content })} classId="" suiteScriptAudience="resourceHub" suiteScriptEnabled suiteScriptLearnerSeat={learnerSeat} suiteScriptPreviewAudience={teacher ? 'teacher' : 'learner'} textOnly={teacher} label={frameSection.title} taskTitle={frameSection.title} taskContext={frameSection.instructions} /></LessonTaskSurface>
         ) : (
           <LocalActivityMode.Provider value={true}><TaskRenderer content={splitKey(frameSection.content, true).content} responses={{}} disabled classId="" /></LocalActivityMode.Provider>
         )}
@@ -220,12 +224,6 @@ export function HubLessonEditor({ draft, editable, active, setActive, patch, pat
               {editable && <button type="button" className="btn small-btn" onClick={() => { const r = addLearnerVersion(sections, section.id); patch({ sections: r.sections }); setActive(r.id); }}>Make {section.versionGroup ? 'another version' : 'version B'}</button>}
             </Fold>
           )}
-          {section.audience === 'learner' && (
-            <Fold id="paper" title="On paper" open={fold} setOpen={setFold}>
-              <p className="hint">A different instruction for the printed page. Leave it empty to print the one above.</p>
-              {editable ? <InstrEditor key={section.id + '-paper'} doc={section.printInstrDoc} text={section.printInstructions ?? ''} suiteScriptAudience="resourceHub" suiteScriptEnabled suiteScriptLearnerSeat={learnerSeat} suiteScriptPreviewAudience={teacher ? 'teacher' : 'learner'} onChange={(printInstrDoc, printInstructions) => patchSection(section.id, { printInstrDoc, printInstructions })} placeholder="Instruction on paper, for example: Write the answers on the lines." /> : <InstrView doc={section.printInstrDoc} text={section.printInstructions ?? ''} />}
-            </Fold>
-          )}
           {section.audience === 'learner' && <Fold id="layout" title="Layout" open={fold} setOpen={setFold}>
             <span className="seg" role="radiogroup" aria-label="Column widths">{([['single', 'One column'], ['two', 'Equal'], ['two-wide', 'Wide left'], ['media', 'Media + questions']] as const).map(([layout, label]) => <button key={layout} type="button" role="radio" aria-checked={(section.suiteScriptTaskMeta?.layout ?? 'single') === layout} className={(section.suiteScriptTaskMeta?.layout ?? 'single') === layout ? 'on' : ''} disabled={!editable} onClick={() => {
               const nodes = section.content.content ?? [], hasBreak = nodes.some(node => node.type === 'columnBreak');
@@ -241,7 +239,7 @@ export function HubLessonEditor({ draft, editable, active, setActive, patch, pat
             <button type="button" className="btn link small rhl-remove" onClick={() => void remove(section)}>Remove this {section.audience === 'teacher' ? 'page' : 'task'}</button>
           )}
         </LessonSettingsTabs></aside>
-      )}</>}><LessonSettingsTabs>
+      )}</>}>
 <div className="center-col">
         <div className="panel-toggles">
           <PanelToggle side="left" open={panels.left} onClick={panels.toggleLeft} label="the task list" />
@@ -262,6 +260,6 @@ export function HubLessonEditor({ draft, editable, active, setActive, patch, pat
             : simpleNote(noteSection.content) ? <NotesView doc={noteSection.content} text={plainText(noteSection.content)} /> : <LocalActivityMode.Provider value={true}><TaskRenderer content={noteSection.content} responses={{}} disabled classId="" /></LocalActivityMode.Provider>}
         </PresenterNotes>}
       </div>
-</LessonSettingsTabs></LessonEditorShell>
+</LessonEditorShell>
   );
 }

@@ -1,7 +1,7 @@
 import { AccessRow, AddPeople, GeneralAccess, RoleMenu, ShareShell } from '../components/ShareShell';
 import { HelpMenu } from '../help/HelpMenu';
+import { MessagesButton } from '../components/MessagesButton';
 import { TopBar } from '../components/TopBar';
-import { TextSizeControl } from '../components/TextSizeControl';
 import { tell } from '../lib/ask';
 import { OrgLogo } from '../components/OrgLook';
 import { PdfFile } from '../pdf/PdfFile';
@@ -150,7 +150,6 @@ export function DocPage() {
           <span ref={setLessonSlot} className="dp-lesson-slot" />
           <span className="lf-topbar-actions">
             <span ref={setLessonViewSlot} className="lf-view-slot" />
-            <TextSizeControl />
             {d && role && <FileComments d={d} role={role} me={{ uid, name }} />}
             {d && teacher && <button type="button" className="btn primary dp-share" data-shared={others > 0 || !!d.link} onClick={() => setSharing(true)}><UiIcon name={others || d.link ? 'groups' : 'lock'} size={15} /> Share</button>}
           </span>
@@ -176,6 +175,7 @@ export function DocPage() {
           </span>
         </span>
         <span className="dp-acts">
+          <MessagesButton />
           <HelpMenu />
           {kind === 'doc' && <span ref={setSlot} className="dp-slot" />}
           {kind === 'design' && role === 'edit' && <span ref={setSlot} className="dp-slot dp-dz-slot" />}

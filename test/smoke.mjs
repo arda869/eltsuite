@@ -141,7 +141,7 @@ async function seedLegacyFigures(design, blank = false) {
 }
 
 async function openRecordingComposer(page, name) {
-  await page.getByRole('button', { name: 'Create with AI', exact: true }).click();
+  await page.getByRole('button', { name: 'Make with AI', exact: true }).click();
   await page.getByRole('menuitem', { name, exact: true }).click();
 }
 async function axe(p, name, out) {
@@ -167,6 +167,642 @@ const J = {
   },
   'Wishes: live answers keep the teacher’s place across docking': async b => {
     const s = await session(b); await liveAnswerMemory(s, BASE); return s;
+  },
+  'Right-click keeps the selection, the menu opens 4 px from the pointer, and Young learners bubbles look the same while editing': async b => {
+    const s = await session(b);
+    const { classId, itemId } = s.demo;
+    await s.p.goto(`${BASE}/class/${classId}/lesson/${itemId}`);
+    await s.p.locator('.frame-body .ProseMirror').first().waitFor();
+    await s.p.getByText('Notice the rule').first().click();
+    const para = s.p.locator('.frame-body .ProseMirror > p').filter({ hasText: 'Tokyo' }).first();
+    await para.waitFor();
+    const at = await para.evaluate(el => { const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) { const i = n.data.indexOf('Tokyo'); if (i >= 0) { const r = document.createRange(); r.setStart(n, i); r.setEnd(n, i + 5); const b = r.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; } } return null; });
+    if (!at) throw Error('The demo sentence with “Tokyo” was not found.');
+    await s.p.mouse.dblclick(at.x, at.y);
+    await s.p.mouse.click(at.x, at.y, { button: 'right' });
+    const menu = s.p.locator('.ctx-menu').first();
+    await menu.waitFor();
+    const held = await s.p.locator('.pm-held-sel').allInnerTexts();
+    if (held.join('') !== 'Tokyo') throw Error(`The selection should stay marked while the menu is open, got ${JSON.stringify(held)}.`);
+    const box = await menu.boundingBox();
+    // 4 px from the pointer: right and below, or flipped left or above only when the window ends.
+    // If it fits neither way, it stays 8 px inside the window.
+    const win = await s.p.evaluate(() => ({ w: innerWidth, h: innerHeight }));
+    const near = (start, len, p, room) => Math.abs(start - (p + 4)) <= 1 || Math.abs(start + len - (p - 4)) <= 1 || (p + 4 + len > room - 8 && p - 4 - len < 8 && Math.abs(start - Math.max(8, room - 8 - len)) <= 1);
+    if (!near(box.x, box.width, at.x, win.w) || !near(box.y, box.height, at.y, win.h)) throw Error(`The menu should open 4 px from the pointer (${at.x}, ${at.y}), got ${JSON.stringify(box)}.`);
+    if (box.y < at.y && at.y + 4 + box.height <= win.h - 8) throw Error('The menu moved up although it fitted below.');
+    await s.p.keyboard.press('Escape');
+    await menu.waitFor({ state: 'hidden' });
+    if (await s.p.locator('.pm-held-sel').count()) throw Error('The held selection mark stayed after the menu closed.');
+
+    // Young learners: the bubbles and dialogue look the same while editing as after clicking out.
+    await s.p.evaluate(({ c, item }) => {
+      const fs = JSON.parse(localStorage.getItem('mockfs'));
+      fs[`classes/${c}`].lessonStyle = 'young';
+      fs[`classes/${c}/items/yl`] = { ...fs[`classes/${c}/items/${item}`], title: 'Bubbles', type: 'lesson', order: 93, hidden: false, locked: false, taskCount: 1 };
+      fs[`classes/${c}/items/yl/tasks/t1`] = { kind: 'task', title: 'Say hello', instructions: 'Read and say.', order: 0, hidden: false, locked: false, content: { type: 'doc', content: [
+        { type: 'textBox', attrs: { style: 'speech', tone: 'grey', label: '', meta: '', side: 'left', symbol: '' }, content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Hello' }] }] },
+        { type: 'dialogue', attrs: { speakers: ['A', 'B'], layout: 'stacked' }, content: [{ type: 'dialogueLine', attrs: { who: 0 }, content: [{ type: 'text', text: 'How are you?' }] }, { type: 'dialogueLine', attrs: { who: 1 }, content: [{ type: 'text', text: 'Fine.' }] }] },
+        { type: 'paragraph', content: [{ type: 'text', text: 'The end.' }] }] } };
+      localStorage.setItem('mockfs', JSON.stringify(fs));
+    }, { c: classId, item: itemId });
+    await s.p.goto(`${BASE}/class/${classId}/lesson/yl`);
+    await s.p.locator('.frame-body .ProseMirror .dl-text').first().waitFor();
+    const size = () => s.p.evaluate(() => [...document.querySelectorAll('.dl-text')].filter(e => e.offsetParent).map(e => getComputedStyle(e).fontSize));
+    const editing = await size();
+    if (await s.p.locator('.frame-body .tbox-node .box-input:visible').count()) throw Error('Empty speech-bubble fields should only show while you work in the bubble.');
+    // Click out: the empty part of the lesson list.
+    await s.p.mouse.click(120, 600);
+    await s.p.locator('.lesson-task-surface__preview .dl-text').first().waitFor();
+    const resting = await size();
+    if (!editing.length || editing.join() !== resting.join()) throw Error(`Dialogue lines changed size on click-out: ${editing} while editing, ${resting} after.`);
+    return s;
+  },
+  'Mind maps branch at any depth, choices are typed where they are, and task parts show their answers until you click them': async b => {
+    const s = await session(b);
+    const { classId, itemId } = s.demo;
+    await s.p.evaluate(({ c, item }) => {
+      const fs = JSON.parse(localStorage.getItem('mockfs'));
+      const P = t => ({ type: 'paragraph', content: [{ type: 'text', text: t }] });
+      const cell = t => ({ type: 'diagramCell', attrs: { label: '' }, content: [P(t)] });
+      fs[`classes/${c}/items/dg`] = { ...fs[`classes/${c}/items/${item}`], title: 'Maps', type: 'lesson', order: 94, hidden: false, locked: false, taskCount: 1 };
+      fs[`classes/${c}/items/dg/tasks/t1`] = { kind: 'task', title: 'Holidays', instructions: 'Add more words.', order: 0, hidden: false, locked: false, content: { type: 'doc', content: [
+        { type: 'diagram', attrs: { id: 'm1', kind: 'mind', title: '', labels: [] }, content: [cell('Holidays'), cell('transport'), cell('food')] },
+        { type: 'paragraph', content: [{ type: 'text', text: 'After the map.' }] }] } };
+      localStorage.setItem('mockfs', JSON.stringify(fs));
+    }, { c: classId, item: itemId });
+    await s.p.goto(`${BASE}/class/${classId}/lesson/dg`);
+    await s.p.locator('.frame-body .dg-cell').first().waitFor();
+    const transport = s.p.locator('.dg-cell').filter({ hasText: 'transport' }).first();
+    await transport.hover();
+    await transport.getByRole('button', { name: 'Add a branch to this box' }).click();
+    await s.p.keyboard.type('train');
+    await s.p.keyboard.press('Enter');
+    await s.p.keyboard.type('bus');
+    await s.p.keyboard.press('Tab');
+    await s.p.keyboard.type('double-decker');
+    await s.p.locator('.dg.is-deep').waitFor();
+    const tree = await s.p.locator('.task-editor .ProseMirror').first().evaluate(el => {
+      const d = el.editor.getJSON().content.find(n => n.type === 'diagram');
+      const cells = d.content.map(c => ({ text: c.content?.[0]?.content?.[0]?.text, id: c.attrs.id, parent: c.attrs.parent }));
+      const byText = t => cells.find(c => c.text === t);
+      const idOf = t => byText(t)?.id;
+      return { under: t => 0, train: byText('train')?.parent === idOf('transport'), bus: byText('bus')?.parent === idOf('transport'), dd: byText('double-decker')?.parent === idOf('bus'), order: cells.map(c => c.text) };
+    });
+    if (!tree.train || !tree.bus || !tree.dd) throw Error(`+ , Enter and Tab should add a branch, a sibling and a child: ${JSON.stringify(tree)}.`);
+    const busBox = await s.p.locator('.dg-cell').filter({ hasText: /^bus/ }).first().boundingBox();
+    const ddBox = await s.p.locator('.dg-cell').filter({ hasText: 'double-decker' }).first().boundingBox();
+    if (!(ddBox.x > busBox.x + busBox.width)) throw Error('A third-level box should sit a column further out than its parent.');
+
+    // Choices: the options are typed where they are, and the panel only holds settings.
+    await s.p.goto(`${BASE}/class/${classId}/lesson/${itemId}`);
+    await s.p.locator('.frame-body .ProseMirror').first().waitFor();
+    await s.p.getByText('Practice', { exact: true }).first().click();
+    const option = s.p.getByText('I am going to Paris.').first();
+    await option.waitFor();
+    const ob = await option.boundingBox();
+    await s.p.mouse.click(ob.x + ob.width - 2, ob.y + ob.height / 2);
+    const chip = s.p.locator('.choice-chip.is-editing').first();
+    await chip.waitFor();
+    await s.p.waitForFunction(() => document.activeElement?.classList.contains('c-opt-in'));
+    await s.p.keyboard.type(' soon');
+    const values = await chip.locator('input.c-opt-in').evaluateAll(es => es.map(e => e.value));
+    if (values[2] !== 'I am going to Paris. soon' || values[0].endsWith('soon')) throw Error(`Typing should go into the option that was clicked: ${JSON.stringify(values)}.`);
+    if (await s.p.locator('.choice-pop input[aria-label^="Option"]').count()) throw Error('The choice panel should hold settings only, not the options.');
+    await s.p.keyboard.press('Escape');
+
+    // Matching rests as the learner sees it, with the answers, until you click into it.
+    // The question and its options are one paragraph: click its first words, not its middle.
+    await s.p.getByText('Which sentence talks about an experience?').click({ position: { x: 8, y: 8 } });
+    if (await s.p.locator('.choice-pop').count()) throw Error('Clicking out of the choices should close their settings.');
+    const resting = s.p.locator('.ar-lesson').first();
+    await resting.waitFor();
+    if (!await resting.locator('.ar-screen').count()) throw Error('A task part you are not working in should show as the learner sees it.');
+    const never = resting.getByText('never', { exact: true }).first();
+    const nb = await never.boundingBox();
+    await s.p.mouse.click(nb.x + nb.width / 2, nb.y + nb.height / 2);
+    await s.p.waitForFunction(() => document.activeElement?.value === 'never');
+    return s;
+  },
+  'One print editor: the Resource Hub paper view is the Classes paper pane, and As a learner sits beside it': async b => {
+    const s = await session(b);
+    await s.p.evaluate(() => {
+      const fs = JSON.parse(localStorage.getItem('mockfs'));
+      fs['superAdmins/teacher@example.com'] = { name: 'Arda', by: 'x', byName: 'The owner', at: Date.now() };
+      localStorage.setItem('mockfs', JSON.stringify(fs));
+    });
+    await s.p.goto(`${BASE}/resource-hub/admin`);
+    await s.p.getByRole('button', { name: '+ New lesson' }).click();
+    await s.p.getByRole('radio', { name: 'Paper' }).click();
+    await s.p.locator('.task-pick').filter({ hasText: 'Learner task' }).first().click();
+    const edit = s.p.getByRole('button', { name: 'Edit task' });
+    if (await edit.isVisible()) await edit.click();
+    await s.p.locator('[aria-label="Learner task"]').fill('Hub paper pane words');
+    // The same pane as Classes: the print engine's page with Fit width and Whole page, no PDF picture.
+    const pane = s.p.locator('.rhl-paper-page .sh-left');
+    await pane.waitFor();
+    await s.p.waitForFunction(() => [...document.querySelectorAll('.rhl-paper-page .sh-hit > div')].some(el => el.shadowRoot?.textContent?.includes('Hub paper pane words')));
+    if (await s.p.locator('.rhl-paper-page .rhe-a4-pages, .rhl-paper-page .rhe-paper-bar').count()) throw Error('The Hub paper view should not keep its own PDF preview.');
+    for (const name of ['Fit width', 'Whole page']) if (!await pane.getByRole('radio', { name }).count()) throw Error(`The paper pane should offer ${name}, as in Classes.`);
+    // Clicking a task on the page opens it, as in Classes.
+    await s.p.locator('.task-pick').filter({ hasText: 'Teacher notes' }).first().click();
+    await s.p.locator('.task-row.on').filter({ hasText: 'Teacher notes' }).waitFor();
+    await pane.locator('.sh-block').first().click();
+    await s.p.locator('.task-row.on').filter({ hasText: 'Learner task' }).waitFor();
+    // As a learner is its own view in the switch.
+    await s.p.getByRole('radio', { name: 'As a learner' }).click();
+    await s.p.locator('.rhe-preview-learner').filter({ hasText: 'Hub paper pane words' }).waitFor();
+    if (await s.p.locator('.rhe-paper-seg[aria-label="What to show"]').count()) throw Error('As a learner should not also be a second switch inside the pane.');
+    return s;
+  },
+  'Resource Hub editor fills the window: no short box with empty space under it, on a large screen': async b => {
+    const s = await session(b);
+    await s.p.evaluate(() => {
+      const fs = JSON.parse(localStorage.getItem('mockfs'));
+      fs['superAdmins/teacher@example.com'] = { name: 'Arda', by: 'x', byName: 'The owner', at: Date.now() };
+      localStorage.setItem('mockfs', JSON.stringify(fs));
+    });
+    await s.p.setViewportSize({ width: 1920, height: 1080 });
+    for (const make of ['+ New activity', '+ New lesson']) {
+      await s.p.goto(`${BASE}/resource-hub/admin`);
+      await s.p.getByRole('button', { name: make, exact: true }).click();
+      for (const look of ['Screen', 'Paper', 'As a learner']) {
+        await s.p.getByRole('radio', { name: look }).click();
+        await s.p.waitForTimeout(400);
+        const m = await s.p.evaluate(() => {
+          const box = sel => document.querySelector(sel)?.getBoundingClientRect();
+          const edit = box('.rhl-paper-edit'), notes = box('.rhe-shell .pn, .rhe-shell .pn-closed, .rhe-shell .presenter-notes');
+          return { vh: innerHeight, editBottom: edit && Math.round(edit.bottom), editHeight: edit && Math.round(edit.height), notesTop: notes && Math.round(notes.top), notesBottom: notes && Math.round(notes.bottom) };
+        });
+        // The editing area runs down to the notes, and the notes sit at the bottom of the window.
+        if (!m.editHeight || m.editHeight < m.vh * 0.6) throw Error(`${make}, ${look}: the editor is a short box (${JSON.stringify(m)}).`);
+        if (m.notesBottom != null && (m.vh - m.notesBottom > 32 || m.notesTop - m.editBottom > 48)) throw Error(`${make}, ${look}: empty space under the editor (${JSON.stringify(m)}).`);
+      }
+    }
+    return s;
+  },
+  'One top bar: 36 px controls in one order, text size in your menu, the lesson file bar on one line': async b => {
+    const s = await session(b);
+    await s.p.setViewportSize({ width: 1440, height: 900 });
+    const bar = async where => s.p.evaluate(where => {
+      const top = document.querySelector('.suite-topbar');
+      const shown = [...top.querySelectorAll('button, summary, .sp-launch')].filter(e => e.getBoundingClientRect().width > 0 && !e.closest('.menu, [role="menu"], .lesson-support-actions, [role="radiogroup"]'));
+      const off = shown.filter(e => Math.round(e.getBoundingClientRect().height) !== 36).map(e => `${(e.getAttribute('aria-label') || e.textContent).trim().slice(0, 24)} ${Math.round(e.getBoundingClientRect().height)}`);
+      const right = [...top.querySelector('.right').children].filter(e => e.getBoundingClientRect().width > 0).map(e => e.className.split(' ')[0]);
+      const spill = [...top.querySelectorAll('*')].some(e => e.getBoundingClientRect().width && e.getBoundingClientRect().right > innerWidth + 1);
+      return { where, off, right, h: Math.round(top.getBoundingClientRect().height), spill };
+    }, where);
+    const check = (r, oneLine = true) => {
+      if (r.off.length) throw Error(`${r.where}: every control in the top bar should be 36 px: ${r.off.join(', ')}`);
+      if (r.right.join(' ') !== 'sp-launch pml help-menu apps avatar') throw Error(`${r.where}: the right of the bar should be Search, Messages, Help, Apps, you: ${r.right.join(' ')}`);
+      if (oneLine && r.h > 64) throw Error(`${r.where}: the top bar should be one line, 64 px (${r.h}).`);
+      if (r.spill) throw Error(`${r.where}: something in the top bar runs off the screen.`);
+    };
+    await s.p.goto(`${BASE}/`); await s.p.locator('.suite-topbar .avatar').waitFor(); check(await bar('Home'));
+    await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`); await s.p.locator('.frame-body').first().waitFor();
+    const lesson = await bar('Classes lesson'); check(lesson);
+    if (await s.p.locator('.suite-topbar .ts-ctl').count()) throw Error('Text size should be in your menu, not a button in the bar.');
+    if (!await s.p.locator('.suite-topbar .crumbs + .save-state').count()) throw Error('Saved should sit beside the lesson name.');
+    // Text size and reading, from your menu.
+    await s.p.locator('.suite-topbar .avatar').click();
+    await s.p.getByRole('menuitem', { name: 'Text size and reading' }).click();
+    await s.p.getByRole('radio', { name: 'Large', exact: true }).click();
+    await s.p.waitForFunction(() => document.querySelector('[role="radio"][aria-label="Large"]')?.getAttribute('aria-checked') === 'true');
+    await s.p.keyboard.press('Escape');
+    // F.09: a lesson file's bar fits on one line at 1440 and at 1024, labels giving way to icons.
+    await s.p.evaluate(async () => {
+      const { db } = await import('/src/lib/firebase.ts');
+      const { doc, setDoc } = await import('/test/mock/firestore.ts');
+      await setDoc(doc(db, 'sharedDocs', 'bar-file'), { owner: 'teacher1', ownerName: 'Teacher', title: 'Talk about last weekend', kind: 'lesson', standaloneLesson: true, docKey: 'bar-key', members: {}, memberIds: [] });
+      await setDoc(doc(db, 'sharedDocs', 'bar-file', 'tasks', 'first'), { order: 0, kind: 'task', title: 'First task', instructions: 'Complete it.', content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Hello.' }] }] } });
+    });
+    for (const width of [1440, 1024]) {
+      await s.p.setViewportSize({ width, height: 900 });
+      await s.p.goto(`${BASE}/doc/bar-file`);
+      await s.p.locator('.lf-header-view').waitFor();
+      check(await bar(`Lesson file at ${width}`));
+    }
+    return s;
+  },
+  'Messages sit in the top bar: no strip at the bottom, chats float, minimised chats are faces': async b => {
+    const s = await session(b);
+    await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
+    await s.p.locator('.frame-body .ProseMirror').first().waitFor();
+    if (await s.p.locator('.dock-launch').count()) throw Error('The old Messages tab at the bottom is still there.');
+    const room = await s.p.evaluate(() => ({ pad: parseFloat(getComputedStyle(document.body).paddingBottom), page: document.querySelector('.dp, .shell')?.getBoundingClientRect().bottom, h: innerHeight }));
+    if (room.pad !== 0 || Math.abs(room.page - room.h) > 1) throw Error(`The page should use the full height: ${JSON.stringify(room)}.`);
+    const button = s.p.locator('.suite-topbar').getByRole('button', { name: /^Messages/ });
+    await button.click();
+    const list = s.p.locator('.dock-pop');
+    await list.waitFor();
+    const [bb, lb] = [await button.boundingBox(), await list.boundingBox()];
+    if (lb.y < bb.y + bb.height || lb.y > bb.y + bb.height + 16) throw Error('The list should open just under the Messages button.');
+    await list.getByRole('button', { name: /Teacher’s Companion/ }).click();
+    await list.waitFor({ state: 'hidden' });
+    const win = s.p.locator('.dock-bar .dock-win[data-win="teaching-coach"]');
+    await win.waitFor();
+    await win.evaluate(el => Promise.all(el.getAnimations().map(a => a.finished)));
+    // The right edge fixed things measure from (the page keeps a scrollbar gutter).
+    const edge = await s.p.evaluate(() => { const t = document.createElement('div'); t.style.cssText = 'position:fixed;right:0;bottom:0;width:1px;height:1px'; document.body.append(t); const r = t.getBoundingClientRect(); t.remove(); return { x: r.right, y: r.bottom }; });
+    const wb = await win.boundingBox();
+    if (Math.abs(edge.x - (wb.x + wb.width) - 16) > 1 || Math.abs(edge.y - (wb.y + wb.height) - 16) > 1) throw Error(`An open chat floats 16 px from the bottom right, got ${JSON.stringify(wb)}.`);
+    await win.getByRole('button', { name: 'Minimise', exact: true }).click();
+    const face = s.p.getByRole('button', { name: 'Open Teacher’s Companion' });
+    await face.waitFor();
+    const fb = await face.boundingBox();
+    if (fb.width !== 44 || Math.abs(edge.x - (fb.x + fb.width) - 16) > 1) throw Error(`A minimised chat is a 44 px face on the right edge, got ${JSON.stringify(fb)}.`);
+    await s.p.getByRole('textbox', { name: 'Lesson title' }).click();
+    await s.p.keyboard.press('End');
+    await s.p.keyboard.type(' ');
+    await s.p.locator('.dock-faces.quiet').waitFor();
+    await s.p.mouse.move(1290, 860);
+    await s.p.locator('.dock-faces:not(.quiet)').waitFor();
+    await s.p.keyboard.press('Backspace');
+    // A dialog opening folds open chats into faces, so nothing covers its buttons.
+    await face.click();
+    await win.waitFor();
+    await s.p.evaluate(async () => { const { ask } = await import('/src/lib/ask.tsx'); void ask('Delete this test? You can’t undo this.', { ok: 'Delete test' }); });
+    await win.waitFor({ state: 'hidden' });
+    await face.waitFor();
+    await s.p.getByRole('button', { name: 'Cancel' }).click();
+    // Teaching live and Rooms hide Messages: no button, no chats, no faces.
+    await s.p.evaluate(({ classId, itemId }) => {
+      const fs = JSON.parse(localStorage.getItem('mockfs'));
+      fs[`classes/${classId}/live/state`] = { teaching: true, itemId };
+      localStorage.setItem('mockfs', JSON.stringify(fs));
+    }, s.demo);
+    await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
+    await s.p.locator('.frame-body').first().waitFor();
+    await s.p.waitForTimeout(500);
+    if (await s.p.locator('.msgs-btn, .dock-faces, .dock-bar .dock-win').count()) throw Error('Messages should hide while you teach live.');
+    await s.p.goto(`${BASE}/rooms`);
+    await s.p.waitForLoadState('networkidle');
+    if (await s.p.locator('.msgs-btn, .dock-faces, .dock-bar .dock-win').count()) throw Error('Messages should hide in Rooms.');
+    return s;
+  },
+  'Confirmations name what goes, end “You can’t undo this.” and the button names the action': async b => {
+    const s = await session(b);
+    await s.p.goto(`${BASE}/class/${s.demo.classId}`);
+    const more = s.p.getByRole('button', { name: 'More', exact: true }).first();
+    await more.waitFor();
+    await more.click();
+    await s.p.getByRole('menuitem', { name: 'Delete', exact: true }).click();
+    const d = s.p.getByRole('dialog').filter({ hasText: 'You can’t undo this.' });
+    await d.waitFor();
+    if (!/learners’ answers to it go too/.test(await d.innerText())) throw Error('Deleting a lesson must say its answers go too.');
+    if (!await d.getByRole('button', { name: 'Delete lesson', exact: true }).count()) throw Error('The button must name the action: Delete lesson.');
+    if (await d.getByRole('button', { name: /^(OK|Yes)$/ }).count()) throw Error('No confirmation button says OK or Yes.');
+    await d.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await d.waitFor({ state: 'hidden' });
+    return s;
+  },
+  'Class editor: the task scrolls, the formatting bar stays put, no line above the task': async b => {
+    const s = await session(b);
+    await s.p.setViewportSize({ width: 1440, height: 900 });
+    await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
+    await s.p.locator('.frame-body .ProseMirror').first().waitFor();
+    // The centre column is laid out by the editor shell, not inside the settings tabs (which drew a line above the task).
+    if (await s.p.locator('.center-col').evaluate(el => !!el.closest('.lesson-settings'))) throw Error('The task column sits inside the settings tabs.');
+    const fits = await s.p.locator('.center-col').evaluate(el => el.getBoundingClientRect().bottom <= innerHeight + 1);
+    if (!fits) throw Error('The task column runs past the bottom of the window.');
+    // A long task scrolls to its end with the mouse wheel.
+    const body = s.p.locator('.frame-body').first();
+    await s.p.mouse.move(700, 500);
+    for (let i = 0; i < 25; i++) await s.p.mouse.wheel(0, 400);
+    await s.p.waitForTimeout(400);
+    const [top, max] = await body.evaluate(el => [el.scrollTop, el.scrollHeight - el.clientHeight]);
+    if (max > 0 && top < max - 2) throw Error(`The task stopped scrolling at ${top} of ${max}.`);
+    // Clicking away keeps the formatting bar in the same place, scrolled or not.
+    const bar = s.p.locator('.frame-body .task-editor > .toolbar').first();
+    const at = async () => { const b2 = await bar.boundingBox(), f = await body.boundingBox(); return b2 && f ? Math.round(b2.y - f.y) : null; };
+    await body.evaluate(el => { el.scrollTop = 0; });
+    const editingTop = await at();
+    await s.p.mouse.click(110, 800); // an empty part of the task list
+    await s.p.locator('.lesson-task-surface:not(.is-editing)').waitFor();
+    if (!(await bar.isVisible()) || (await at()) !== editingTop) throw Error('The formatting bar moved or went away after clicking away.');
+    await body.evaluate(el => { el.scrollTop = Math.min(300, el.scrollHeight); });
+    if (!(await bar.isVisible()) || (await at()) !== editingTop) throw Error('The formatting bar scrolled away after clicking away.');
+    // Using the bar goes straight back to editing.
+    await bar.locator('button.tool').first().click();
+    await s.p.locator('.lesson-task-surface.is-editing').waitFor();
+    return s;
+  },
+  'Class editor: adding a task is in plain sight, tasks have room, panel buttons sit mid-screen': async b => {
+    const s = await session(b);
+    await s.p.setViewportSize({ width: 1440, height: 900 });
+    await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
+    await s.p.locator('.frame-body .ProseMirror').first().waitFor();
+    await s.p.mouse.move(900, 500);
+    // A labelled button at the end of the task list, visible without hovering.
+    const add = s.p.locator('.task-list .task-insert--labelled > summary');
+    if (!(await add.isVisible()) || !(await add.innerText()).includes('Add a task')) throw Error('No visible Add a task button at the end of the task list.');
+    if ((await add.evaluate(el => getComputedStyle(el).opacity)) !== '1') throw Error('Add a task is hidden until you hover.');
+    await add.click();
+    await s.p.getByRole('dialog', { name: 'Add a task' }).waitFor();
+    await s.p.keyboard.press('Escape');
+    // Pointing anywhere on a task shows the + under it.
+    const row = s.p.locator('.task-list .task-row').filter({ hasText: 'Talk about it' }).first();
+    await row.hover();
+    const under = row.locator('xpath=following-sibling::*[1]');
+    if (!(await under.evaluate(el => el.classList.contains('task-insert')))) throw Error('No + under the task.');
+    await under.locator('summary').evaluate(el => new Promise((done, fail) => { const t0 = Date.now(); const tick = () => getComputedStyle(el).opacity === '1' ? done() : Date.now() - t0 > 2000 ? fail(Error('Pointing at a task does not show the + under it.')) : requestAnimationFrame(tick); tick(); }));
+    // Tasks have a little room between them.
+    const gaps = await s.p.locator('.task-list').evaluate(list => { const rows = [...list.querySelectorAll(':scope > .task-row')].map(r => r.getBoundingClientRect()); return rows.slice(1).map((r, i) => Math.round(r.top - rows[i].bottom)); });
+    if (!gaps.length || Math.min(...gaps) < 8) throw Error('Tasks touch in the task list: ' + JSON.stringify(gaps));
+    // The buttons that hide the side panels sit in the middle of the editor, on screen, at any window height.
+    for (const height of [900, 640]) {
+      await s.p.setViewportSize({ width: 1440, height });
+      await s.p.waitForTimeout(200);
+      const ys = await s.p.locator('.panel-toggle').evaluateAll(els => els.map(el => { const r = el.getBoundingClientRect(); return r.top + r.height / 2; }));
+      if (!ys.length || ys.some(y => Math.abs(y - height / 2) > height * 0.08)) throw Error(`Panel buttons are not mid-screen at ${height}px: ${JSON.stringify(ys)}`);
+    }
+    await s.p.setViewportSize({ width: 1440, height: 900 });
+    // A callout keeps its place when you click away from the task.
+    const callout = () => s.p.locator('.lesson-task-surface .tbox-body li').first().evaluate(el => Math.round(el.getBoundingClientRect().top));
+    const editingY = await callout();
+    await s.p.mouse.click(110, 860);
+    await s.p.locator('.lesson-task-surface:not(.is-editing)').waitFor();
+    const awayY = await callout();
+    if (Math.abs(editingY - awayY) > 3) throw Error(`The callout moved ${awayY - editingY}px when clicking away.`);
+    return s;
+  },
+  'Lesson editor: an activity keeps its picture when the cursor moves to the next line': async b => {
+    const s = await session(b);
+    await s.p.setViewportSize({ width: 1440, height: 900 });
+    await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
+    await s.p.locator('.frame-body .ProseMirror').first().waitFor();
+    // Let the lesson finish loading before typing, as a teacher would.
+    await s.p.waitForFunction(() => !document.body.textContent.includes('One moment'));
+    await s.p.waitForTimeout(1500);
+    const atEnd = text => s.p.evaluate(t => { const e = document.querySelector('.frame-body .ProseMirror').editor; e.chain().insertContentAt(e.state.doc.content.size, t ? { type: 'paragraph', content: [{ type: 'text', text: t }] } : { type: 'paragraph' }).focus('end').run(); }, text);
+    for (const kind of ['Board game', 'Bingo', 'Cue cards']) {
+      const before = await s.p.locator('.ca-editor-node').count();
+      if (await s.p.locator('.lesson-task-surface:not(.is-editing)').count()) await s.p.getByRole('button', { name: 'Edit task', exact: true }).click();
+      await s.p.locator('.lesson-task-surface.is-editing').waitFor();
+      await atEnd('');
+      await s.p.keyboard.type('/' + kind);
+      await s.p.locator('#slash-list').getByText(kind, { exact: true }).last().click();
+      await s.p.waitForFunction(n => document.querySelectorAll('.ca-editor-node').length > n, before);
+      // A new activity still has empty items; moving on must not swap its picture for a line of text.
+      await atEnd('Next line');
+      const node = s.p.locator('.ca-editor-node').last();
+      await node.locator('.ca-rest .ca-rest-stage').waitFor();
+      if (!(await node.locator('.ca-rest-stage').isVisible())) throw Error(`${kind}: the picture went when the cursor moved on.`);
+      if (!(await node.locator('.ca-rest-missing').innerText()).startsWith('Still to do:')) throw Error(`${kind}: what is missing is not named under the picture.`);
+    }
+    return s;
+  },
+  'Blank lesson: task 1 opens ready with ways to start, and learners never see it empty': async b => {
+    const s = await session(b);
+    await s.p.setViewportSize({ width: 1440, height: 900 });
+    const makeLesson = (id, title) => s.p.evaluate(({ c, item, id, title }) => {
+      const fs = JSON.parse(localStorage.getItem('mockfs'));
+      fs[`classes/${c}/items/${id}`] = { ...fs[`classes/${c}/items/${item}`], title, type: 'lesson', order: 90, hidden: false, locked: false, taskCount: 0 };
+      localStorage.setItem('mockfs', JSON.stringify(fs));
+    }, { c: s.demo.classId, item: s.demo.itemId, id, title });
+    await makeLesson('blank-start-a', 'Blank A');
+    await makeLesson('blank-start-b', 'Blank B');
+    await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/blank-start-a`);
+    await see(s.p, '.lesson-start', 'the ways to start a blank lesson', 30000);
+    if (await s.p.getByText('Add the first task', { exact: true }).count()) throw Error('The old empty lesson screen still shows.');
+    if (await s.p.locator('.task-list .task-row').count() !== 1) throw Error('A blank lesson does not open with exactly one task.');
+    for (const card of ['Paste from an AI chat', 'From another lesson', 'From the Resource Hub']) if (!await s.p.locator('.lesson-start__card').filter({ hasText: card }).count()) throw Error('Missing way to start: ' + card);
+    for (const pill of ['Gap fill', 'Multiple choice', 'Matching', 'Reading text', 'Speaking prompt', 'Find someone who']) if (!await s.p.locator('.lesson-start__pill').filter({ hasText: pill }).count()) throw Error('Missing quick element: ' + pill);
+    // The options sit right under the task, in the place it will fill.
+    const [editor, start] = await Promise.all([s.p.locator('.frame-body .ProseMirror').first().boundingBox(), s.p.locator('.lesson-start').boundingBox()]);
+    if (!editor || !start || start.y > editor.y + editor.height + 48 || start.y + 120 > 900) throw Error('The ways to start are not under the task.');
+    // A quick element goes into the task, and the options go.
+    await s.p.locator('.lesson-start__pill').filter({ hasText: 'Matching' }).click();
+    await s.p.locator('.lesson-start').waitFor({ state: 'detached' });
+    await s.p.waitForFunction(() => /"type":"match/.test(localStorage.getItem('mockfs') || '') , null, { timeout: 15000 });
+    await s.p.reload();
+    await s.p.locator('.frame-body .ProseMirror').first().waitFor();
+    await s.p.waitForTimeout(1000);
+    if (await s.p.locator('.lesson-start').count()) throw Error('The ways to start came back once the task had something in it.');
+    // Opening lesson B makes its empty task 1; learners see none of it.
+    await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/blank-start-b`);
+    await see(s.p, '.lesson-start', 'the ways to start lesson B', 30000);
+    await s.p.goto(`${BASE}/dev.html?as=Mia`);
+    await s.p.waitForFunction(async () => !!window.__mockReady && (await window.__mockReady, sessionStorage.getItem('mockuid') !== 'teacher1'));
+    await s.p.goto(`${BASE}/learn/blank-start-a`);
+    await s.p.locator('.task-row').first().waitFor({ timeout: 30000 });
+    await s.p.goto(`${BASE}/learn/blank-start-b`);
+    await s.p.waitForTimeout(2500);
+    if (await s.p.locator('.task-row').count()) throw Error('Learners can see an empty task 1.');
+    return s;
+  },
+  'Blank lesson: a Resource Hub activity drops into an empty lesson in one step': async b => {
+    const s = await session(b);
+    await s.p.setViewportSize({ width: 1440, height: 900 });
+    await s.p.evaluate(({ c, item }) => {
+      const fs = JSON.parse(localStorage.getItem('mockfs'));
+      fs[`classes/${c}/items/blank-hub`] = { ...fs[`classes/${c}/items/${item}`], title: 'From the Hub', type: 'lesson', order: 91, hidden: false, taskCount: 0 };
+      localStorage.setItem('mockfs', JSON.stringify(fs));
+    }, { c: s.demo.classId, item: s.demo.itemId });
+    await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/blank-hub`);
+    await see(s.p, '.lesson-start', 'the ways to start a blank lesson', 30000);
+    await s.p.locator('.lesson-start__card').filter({ hasText: 'From the Resource Hub' }).click();
+    await see(s.p, '.hub-pick .library-task-row', 'a Resource Hub activity to choose');
+    await s.p.locator('.hub-pick .library-task-row').first().click();
+    await s.p.getByRole('button', { name: 'Add to this lesson', exact: true }).click();
+    await s.p.locator('.hub-pick').waitFor({ state: 'detached', timeout: 30000 });
+    await s.p.waitForFunction(() => document.querySelectorAll('.task-list .task-row').length > 2, null, { timeout: 30000 });
+    // The activity took the empty task's place.
+    await s.p.waitForFunction(c => !localStorage.getItem('mockfs').includes(`"classes/${c}/items/blank-hub/tasks/start"`), s.demo.classId, { timeout: 15000 });
+    if (await s.p.locator('.task-list .task-row').filter({ hasText: 'Untitled task' }).count()) throw Error('The empty task 1 stayed after the Hub activity was added.');
+    // The same window is in Add a task, for any lesson.
+    await s.p.locator('summary[aria-label="Add a task at the end"]').click();
+    await s.p.getByRole('tab', { name: 'Resource Hub' }).click();
+    await see(s.p, '.library-task-row', 'From the Resource Hub in Add a task');
+    return s;
+  },
+  'Lesson files: a blank file starts the same way and its task list matches a class lesson': async b => {
+    const s = await session(b);
+    await s.p.setViewportSize({ width: 1440, height: 900 });
+    await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
+    await s.p.locator('.task-list .task-row').nth(2).waitFor();
+    const rows = sel => s.p.evaluate(sel => [...document.querySelectorAll(sel)].filter(r => r.querySelector('.n')).slice(0, 3).map(r => { const b = r.getBoundingClientRect(); const n = r.querySelector('.n')?.getBoundingClientRect(); return { y: b.y, h: b.height, nx: n ? n.x - b.x : 0 }; }), sel);
+    const cls = await rows('.task-list > .task-row');
+    await s.p.evaluate(() => {
+      const fs = JSON.parse(localStorage.getItem('mockfs'));
+      const doc = id => ({ owner: 'teacher1', ownerName: 'Arda', title: 'Blank file', kind: 'lesson', standaloneLesson: true, docKey: id, members: {}, memberIds: [], createdAt: Date.now(), updatedAt: Date.now() });
+      fs['sharedDocs/blank-file'] = doc('blank-file');
+      fs['sharedDocs/list-file'] = { ...doc('list-file'), title: 'Three tasks' };
+      ['Warm-up', 'Gap fill', 'Speaking'].forEach((title, i) => { fs[`sharedDocs/list-file/tasks/t${i}`] = { order: i, kind: 'task', title, instructions: 'Do it.', content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Hello' }] }] } }; });
+      localStorage.setItem('mockfs', JSON.stringify(fs));
+    });
+    await s.p.goto(`${BASE}/doc/list-file`);
+    await s.p.locator('.lf-side .task-row').nth(2).waitFor();
+    await s.p.waitForTimeout(800);
+    const file = await rows('.lf-side .task-row');
+    for (let i = 0; i < 3; i++) {
+      if (Math.abs(file[i].h - cls[i].h) > 2) throw Error(`Task rows are a different height: file ${file[i].h}, class ${cls[i].h}.`);
+      if (Math.abs(file[i].nx - cls[i].nx) > 2) throw Error('Task numbers sit in a different place from a class lesson.');
+    }
+    if (Math.abs((file[2].y - file[1].y) - (cls[2].y - cls[1].y)) > 2) throw Error(`Tasks are spaced differently: file ${file[2].y - file[1].y}, class ${cls[2].y - cls[1].y}.`);
+    await s.p.goto(`${BASE}/doc/blank-file`);
+    await see(s.p, '.lesson-start', 'the ways to start a blank lesson file', 30000);
+    const title = await s.p.getByRole('textbox', { name: 'Task title' }).boundingBox();
+    if (!title || title.width < 60) throw Error('The empty task title cannot be seen.');
+    if (!await s.p.locator('.lesson-start__card').filter({ hasText: 'Paste from an AI chat' }).count()) throw Error('The SuiteScript way to start is missing in lesson files.');
+    await s.p.locator('.lesson-start__pill').filter({ hasText: 'Gap fill' }).click();
+    await s.p.locator('.lf-body .gap-node').first().waitFor();
+    return s;
+  },
+  'Blank lesson: “Hide these” turns the ways to start off, and Settings brings them back': async b => {
+    const s = await session(b);
+    await s.p.setViewportSize({ width: 1440, height: 900 });
+    const open = async id => {
+      await s.p.evaluate(({ c, item, id }) => { const fs = JSON.parse(localStorage.getItem('mockfs')); fs[`classes/${c}/items/${id}`] = { ...fs[`classes/${c}/items/${item}`], title: id, type: 'lesson', order: 92, taskCount: 0 }; localStorage.setItem('mockfs', JSON.stringify(fs)); }, { c: s.demo.classId, item: s.demo.itemId, id });
+      await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${id}`);
+      await s.p.locator('.task-list .task-row').first().waitFor({ timeout: 30000 });
+      await s.p.waitForTimeout(1200);
+    };
+    await open('hide-a');
+    await s.p.getByRole('button', { name: 'Hide these', exact: true }).click();
+    await s.p.locator('.lesson-start').waitFor({ state: 'detached' });
+    await open('hide-b');
+    if (await s.p.locator('.lesson-start').count()) throw Error('The ways to start came back after Hide these.');
+    await s.p.goto(`${BASE}/settings#set-editing`);
+    const toggle = s.p.getByRole('switch', { name: 'Ways to start a blank lesson' });
+    if (await toggle.getAttribute('aria-checked') !== 'false') throw Error('Settings does not show the ways to start as off.');
+    await toggle.click();
+    await open('hide-c');
+    await see(s.p, '.lesson-start', 'the ways to start, back on');
+    return s;
+  },
+  'Pictures: a width and height for screen and paper, cropped not stretched, while old pictures print as before': async b => {
+    const s = await session(b);
+    await s.p.setViewportSize({ width: 1440, height: 900 });
+    const dot = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+    await s.p.evaluate(({ c, item, dot }) => {
+      const fs = JSON.parse(localStorage.getItem('mockfs'));
+      const base = `classes/${c}/items/${item}`;
+      const first = Object.keys(fs).find((k) => k.startsWith(base + '/tasks/'));
+      fs[`classes/${c}/items/pic-paper`] = { ...fs[base], title: 'Picture sizes', type: 'lesson', order: 91, hidden: false, locked: false, taskCount: 1 };
+      fs[`classes/${c}/items/pic-paper/tasks/t1`] = { ...(first ? fs[first] : {}), kind: 'task', title: 'Look and say', instruction: '', order: 0, starter: false,
+        content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'picture', attrs: { src: dot, size: 's', alt: 'A dot' } }] }] } };
+      localStorage.setItem('mockfs', JSON.stringify(fs));
+    }, { c: s.demo.classId, item: s.demo.itemId, dot });
+    const printed = () => s.p.evaluate(async (c) => {
+      const content = JSON.parse(localStorage.getItem('mockfs'))[`classes/${c}/items/pic-paper/tasks/t1`].content;
+      const { flattenTask } = await import('/src/lib/worksheet.ts');
+      const { inlineWorksheetHtml } = await import('/src/lib/worksheetHtml.ts');
+      const el = new DOMParser().parseFromString(inlineWorksheetHtml(flattenTask({ title: 'Look', instruction: '', content })), 'text/html').querySelector('.ws-picture');
+      return { cls: el?.className || '', style: el?.getAttribute('style') || '' };
+    }, s.demo.classId);
+    // A picture saved before paper sizes prints at its screen size.
+    const before = await printed();
+    if (!before.cls.includes('pic-s') || before.style) throw Error('An old picture no longer prints at its screen size: ' + JSON.stringify(before));
+    await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/pic-paper`);
+    await s.p.locator('.pic-node').first().click();
+    const pop = s.p.locator('.pic-pop');
+    if (await pop.getByRole('radio', { name: 'Small' }).count()) throw Error('The picture still offers Small, Medium and Large.');
+    const sizeFor = pop.getByRole('radiogroup', { name: 'Size for' });
+    if (await sizeFor.getByRole('radio', { name: 'Screen' }).getAttribute('aria-checked') !== 'true') throw Error('The picture size does not open on Screen.');
+    const set = async (group, name, v) => { const f = pop.getByRole('group', { name: group }).getByRole('spinbutton', { name }); await f.fill(String(v)); await f.press('Enter'); };
+    const frame = s.p.locator('.pic-node .pic').first();
+    // The tabs and the width and height boxes are one height (30 px, small).
+    const heights = await pop.evaluate((el) => [...el.querySelectorAll('.seg, .pic-dim input')].map((x) => Math.round(x.getBoundingClientRect().height)));
+    if (heights.some((h) => h !== 30)) throw Error('The picture settings are not all 30 px high: ' + heights.join(', '));
+    // On screen: a width and a height. The height crops the picture; it never stretches.
+    await set('Size on screen', 'Width', 240);
+    await set('Size on screen', 'Height', 80);
+    await s.p.waitForFunction(() => { const el = document.querySelector('.pic-node .pic'); return el?.style.width === '240px' && el?.style.height === '80px'; });
+    const fit = await frame.evaluate((el) => { const img = el.querySelector('img'); const r = el.getBoundingClientRect(); return { fit: getComputedStyle(img).objectFit, w: Math.round(r.width), h: Math.round(r.height) }; });
+    if (fit.fit !== 'cover' || fit.w !== 240 || fit.h !== 80) throw Error('A set height does not crop the picture: ' + JSON.stringify(fit));
+    await sizeFor.getByRole('radio', { name: 'Paper' }).click();
+    const same = pop.getByRole('checkbox', { name: 'Same as screen' });
+    if (!await same.isChecked()) throw Error('“Same as screen” is not on by default.');
+    await same.uncheck();
+    await set('Size on paper', 'Width', 60);
+    await set('Size on paper', 'Height', 30);
+    await s.p.waitForFunction((c) => /"print":\{"mm":60,"hmm":30\}/.test(JSON.stringify(JSON.parse(localStorage.getItem('mockfs'))[`classes/${c}/items/pic-paper/tasks/t1`]?.content)), s.demo.classId, { timeout: 15000 });
+    if ((await frame.evaluate((el) => el.style.width)) !== '240px') throw Error('Changing the paper size changed the screen size.');
+    const paper = await s.p.evaluate(async (c) => {
+      const content = JSON.parse(localStorage.getItem('mockfs'))[`classes/${c}/items/pic-paper/tasks/t1`].content;
+      const { flattenTask } = await import('/src/lib/worksheet.ts');
+      const { inlineWorksheetHtml } = await import('/src/lib/worksheetHtml.ts');
+      const doc = new DOMParser().parseFromString(inlineWorksheetHtml(flattenTask({ title: 'Look', instruction: '', content })), 'text/html');
+      return { outer: doc.querySelector('.ws-picture')?.getAttribute('style') || '', inner: doc.querySelector('.ws-picture .pic')?.getAttribute('style') || '', img: doc.querySelector('.ws-picture img')?.getAttribute('style') || '' };
+    }, s.demo.classId);
+    if (!/width:min\(100%,60mm\)/.test(paper.outer) || !/height:30mm/.test(paper.inner) || !/object-fit:cover/.test(paper.img)) throw Error('The paper width and height do not print in mm, cropped: ' + JSON.stringify(paper));
+    // Back to the same size as on screen.
+    await same.check();
+    await s.p.waitForFunction((c) => !/"print":\{/.test(JSON.stringify(JSON.parse(localStorage.getItem('mockfs'))[`classes/${c}/items/pic-paper/tasks/t1`]?.content)), s.demo.classId, { timeout: 15000 });
+    if (!/width:min\(100%,36\.8mm\)/.test((await printed()).style)) throw Error('“Same as screen” did not bring back the screen size on paper: ' + JSON.stringify(await printed()));
+    return s;
+  },
+  'Write it for paper: AI suggests the paper instruction from the instruction, kinds and level, and nothing changes until it is kept': async b => {
+    const s = await session(b);
+    await s.p.setViewportSize({ width: 1440, height: 900 });
+    await s.p.evaluate(({ c, item }) => {
+      const fs = JSON.parse(localStorage.getItem('mockfs'));
+      fs['aiPilot/teacher1'] = { enabled: true };
+      fs[`classes/${c}/items/paper-ai`] = { ...fs[`classes/${c}/items/${item}`], title: 'Paper words', type: 'lesson', order: 92, hidden: false, locked: false, taskCount: 1 };
+      fs[`classes/${c}/items/paper-ai/tasks/t1`] = { kind: 'task', title: 'Choose the word', instructions: 'Click the right word.', order: 0, hidden: false, locked: false,
+        content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Private sentence about Mia. ' }, { type: 'gap', attrs: { id: 'g1', answers: ['went'] } }] }] } };
+      localStorage.setItem('mockfs', JSON.stringify(fs));
+    }, { c: s.demo.classId, item: s.demo.itemId });
+    await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/paper-ai`);
+    await s.p.getByRole('button', { name: 'Differentiate instruction' }).click();
+    await s.p.getByRole('button', { name: 'Write it for paper' }).click();
+    const suggestion = s.p.locator('.instr-pair__suggest');
+    await see(s.p, '.instr-pair__suggest', 'the paper suggestion');
+    if (!(await suggestion.innerText()).includes('Circle the right word.')) throw Error('The suggestion does not show the paper instruction.');
+    const sent = await s.p.evaluate(() => JSON.parse(localStorage.getItem('mockPaperInstruction') || '{}'));
+    if (JSON.stringify(Object.keys(sent).sort()) !== JSON.stringify(['instruction', 'kinds', 'level'])) throw Error('Write it for paper sent more than the instruction, kinds and level: ' + JSON.stringify(sent));
+    if (!sent.kinds.includes('gap') || /Mia|Private/.test(JSON.stringify(sent))) throw Error('Write it for paper sent the wrong things: ' + JSON.stringify(sent));
+    const saved = () => s.p.evaluate((c) => JSON.stringify(JSON.parse(localStorage.getItem('mockfs'))[`classes/${c}/items/paper-ai/tasks/t1`]?.print ?? null), s.demo.classId);
+    await s.p.waitForTimeout(800);
+    if ((await saved()).includes('Circle')) throw Error('The paper instruction changed before the teacher kept it.');
+    await suggestion.getByRole('button', { name: 'Discard' }).click();
+    await suggestion.waitFor({ state: 'detached' });
+    if ((await saved()).includes('Circle')) throw Error('Discard kept the suggestion.');
+    await s.p.getByRole('button', { name: 'Write it for paper' }).click();
+    await s.p.locator('.instr-pair__suggest').getByRole('button', { name: 'Keep it' }).click();
+    await s.p.waitForFunction((c) => /Circle the right word/.test(JSON.stringify(JSON.parse(localStorage.getItem('mockfs'))[`classes/${c}/items/paper-ai/tasks/t1`]?.print ?? null)), s.demo.classId, { timeout: 15000 });
+    if (!(await s.p.locator('.instr-pair__paper').innerText()).includes('Circle the right word.')) throw Error('The kept instruction does not show on the paper line.');
+    return s;
+  },
+  'Lesson editors: the paper instruction is written under the screen instruction': async b => {
+    const s = await session(b);
+    await s.p.setViewportSize({ width: 1440, height: 900 });
+    await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
+    await s.p.locator('.frame-body .ProseMirror').first().waitFor();
+    await s.p.waitForTimeout(1500);
+    // Nothing about the instruction is left in the right-hand panel.
+    if (await s.p.getByText('A different instruction on paper').count()) throw Error('The paper instruction is still in the right-hand panel.');
+    // One instruction by default; the paper line opens right under it, labelled.
+    if (await s.p.locator('.instr-pair__paper').count()) throw Error('A paper line shows before it was asked for.');
+    // The button sits at the end of the instruction's own line, so the task keeps its room.
+    const [lineBox, toggleBox] = await Promise.all([s.p.locator('.frame-head .instr-pair__line').first().boundingBox(), s.p.getByRole('button', { name: 'Differentiate instruction', exact: true }).boundingBox()]);
+    if (!lineBox || !toggleBox || toggleBox.y > lineBox.y + lineBox.height || toggleBox.x < lineBox.x + lineBox.width) throw Error('Differentiate instruction takes a line of its own.');
+    await s.p.getByRole('button', { name: 'Differentiate instruction', exact: true }).click();
+    const labels = await s.p.locator('.frame-head .instr-pair__label').allInnerTexts();
+    if (labels.map(l => l.trim().toLowerCase()).join(',') !== 'screen,paper') throw Error('The two instructions are not labelled Screen and Paper: ' + labels);
+    const [screenBox, paperBox] = await Promise.all([s.p.locator('.frame-head .instr-pair__line').first().boundingBox(), s.p.locator('.frame-head .instr-pair__paper').boundingBox()]);
+    if (!screenBox || !paperBox || paperBox.y < screenBox.y + screenBox.height - 1 || paperBox.y - (screenBox.y + screenBox.height) > 12 || Math.abs(paperBox.x - screenBox.x) > 2) throw Error('The paper instruction is not right under the screen one.');
+    await s.p.locator('.instr-pair__paper .ProseMirror').click();
+    await s.p.keyboard.type('Write your answers in the gaps.');
+    await s.p.waitForFunction(() => JSON.stringify(localStorage.getItem('mockfs')).includes('Write your answers in the gaps.'), null, { timeout: 15000 });
+    await s.p.reload();
+    await s.p.locator('.instr-pair__paper').filter({ hasText: 'Write your answers in the gaps.' }).waitFor();
+    // Going back to one instruction asks first, then clears the paper line.
+    await s.p.getByRole('button', { name: 'Same on paper', exact: true }).click();
+    await s.p.getByRole('button', { name: 'Use the same', exact: true }).click();
+    await s.p.locator('.instr-pair__paper').waitFor({ state: 'detached' });
+    // Lesson files use the same control.
+    const lessonId = 'paper-instruction-file';
+    await s.p.evaluate(id => {
+      const fs = JSON.parse(localStorage.getItem('mockfs'));
+      fs[`sharedDocs/${id}`] = { owner: 'teacher1', ownerName: 'Arda', title: 'Paper instruction', kind: 'lesson', standaloneLesson: true, docKey: 'paper-doc-key', members: {}, memberIds: [], createdAt: Date.now(), updatedAt: Date.now() };
+      fs[`sharedDocs/${id}/tasks/t1`] = { order: 0, kind: 'task', title: 'Gaps', instructions: 'Type the missing words.', content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'I have been to Paris.' }] }] }, print: { instr: 'Write the missing words.' } };
+      localStorage.setItem('mockfs', JSON.stringify(fs));
+    }, lessonId);
+    await s.p.goto(`${BASE}/doc/${lessonId}`);
+    await s.p.locator('.instr-pair__paper').filter({ hasText: 'Write the missing words.' }).waitFor();
+    return s;
   },
   'Monday navigation: sidebar hover stays stable and app search works': async b=>{
     const s=await session(b,{owner:true});
@@ -327,7 +963,7 @@ const J = {
       return d;
     });
     await s.p.goto(`${BASE}/class/${demo.classId}/lesson/${demo.itemId}?as=teacher`);
-    await s.p.getByRole('radio', { name: 'Worksheet: the lesson as printed pages' }).click();
+    await s.p.getByRole('radio', { name: 'Paper: the lesson as printed pages' }).click();
     await s.p.getByRole('button', { name: 'SuiteScript source check', exact: false }).first().click();
     const field = s.p.locator('.task-editor .ProseMirror').first();
     await field.waitFor();
@@ -749,11 +1385,13 @@ const J = {
       await Promise.all(tasks.docs.map(t=>deleteDoc(t.ref)));
     },s.demo);
     await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
-    await s.p.getByRole('button',{name:'+ New task',exact:true}).click();
+    // An empty lesson opens task 1, blank and ready to type in (board 13 C), never the AI window.
     const title=s.p.getByRole('textbox',{name:'Task title',exact:true});
     await title.waitFor();
+    await s.p.waitForTimeout(800);
     if(await s.p.getByRole('dialog',{name:/Suggest next activity|Make an activity/}).count())throw Error('New task opened AI creation');
-    if(await title.inputValue()!=='New task')throw Error('New task did not open a blank task');
+    if(await title.inputValue()!=='')throw Error('The empty lesson did not open a blank task');
+    if(await s.p.locator('.task-list .task-row').count()!==1)throw Error('The empty lesson did not open with one task');
     await title.fill('Manual task regression');await title.blur();
     await s.p.waitForTimeout(1400);await s.p.reload();
     await s.p.getByRole('button',{name:/Manual task regression/}).first().click();
@@ -774,7 +1412,7 @@ const J = {
     await addTask.getByRole('button',{name:'Import a task',exact:true}).waitFor();
     await addTask.getByRole('button',{name:'Cancel',exact:true}).click();
     await openPlanning(s.p);
-    await s.p.getByRole('button',{name:'Create a task with AI',exact:true}).click();
+    await s.p.getByRole('button',{name:'Make a task with AI',exact:true}).click();
     const dialog=s.p.getByRole('dialog',{name:'Make an activity'});
     await dialog.getByRole('button',{name:'Start blank',exact:true}).waitFor();
     if(!await dialog.getByRole('button',{name:'Start blank',exact:true}).isEnabled())throw Error('Blank task choice was hidden or disabled');
@@ -880,7 +1518,7 @@ const J = {
     if(widths.some(w=>Math.abs(w-widths[0])>1))throw Error('Planning menu actions have different widths: '+widths.join(', '));
     await s.p.locator('.lesson-support-tools > summary').click();
     await s.p.locator('.mode-btn').click();
-    await s.p.getByRole('menuitemradio',{name:/^Learner view/}).click();
+    await s.p.getByRole('menuitemradio',{name:/^As a learner/}).click();
     const learnerCaption=s.p.locator('.frame-body .pic-rendered .pic-caption').filter({hasText:'The shapes are a red circle and'});
     await learnerCaption.waitFor();
     await learnerCaption.locator('strong').filter({hasText:'a blue square'}).waitFor();
@@ -907,7 +1545,7 @@ const J = {
     if(labels.join(',')!=='1,2,3')throw Error('Editor picture numbers are not sequential: '+labels);
     const tops=await s.p.locator('.task-editor .pic-caption').evaluateAll(xs=>xs.map(x=>x.getBoundingClientRect().top));
     if(Math.max(...tops)-Math.min(...tops)>2)throw Error('Picture descriptions are not aligned: '+tops);
-    await s.p.getByRole('radio',{name:'Worksheet: the lesson as printed pages'}).click();
+    await s.p.getByRole('radio',{name:'Paper: the lesson as printed pages'}).click();
     await s.p.locator('.sh-left .sh-hit').first().waitFor();
     const sheetCaptions=await s.p.evaluate(()=>{
       const root=document.querySelector('.sh-left .sh-hit > div')?.shadowRoot;
@@ -917,11 +1555,11 @@ const J = {
     if(Math.max(...sheetCaptions.map(c=>c.box.top))-Math.min(...sheetCaptions.map(c=>c.box.top))>2)throw Error('Worksheet picture descriptions are not aligned: '+JSON.stringify(sheetCaptions));
     if(sheetCaptions.some(c=>parseFloat(c.style.font)<16||c.style.color!=='rgb(57, 53, 47)'))throw Error('Worksheet picture descriptions are too faint: '+JSON.stringify(sheetCaptions));
     await s.p.locator('.sh-left').screenshot({path:'outputs/picture-worksheet-preview.png'});
-    await s.p.getByRole('radio',{name:'Digital: the lesson on screen'}).click();
+    await s.p.getByRole('radio',{name:'Screen: the lesson on screen'}).click();
     await s.p.locator('.task-editor .pic-caption').first().fill('A longer picture description that wraps onto several lines');
     const wrappedTops=await s.p.locator('.task-editor .pic-caption').evaluateAll(xs=>xs.map(x=>x.getBoundingClientRect().top));
     if(Math.max(...wrappedTops)-Math.min(...wrappedTops)>2)throw Error('Wrapped descriptions start at different heights: '+wrappedTops);
-    await s.p.getByRole('radio',{name:'Worksheet: the lesson as printed pages'}).click();
+    await s.p.getByRole('radio',{name:'Paper: the lesson as printed pages'}).click();
     const boxes=await s.p.locator('.task-editor .pic-caption').evaluateAll(xs=>xs.map(x=>({caption:x.getBoundingClientRect().toJSON(),wrapper:x.closest('.node-picture').getBoundingClientRect().toJSON()})));
     for(let i=0;i<boxes.length;i++){
       const {caption,wrapper}=boxes[i];
@@ -1007,7 +1645,7 @@ const J = {
     await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
     await s.p.waitForFunction(()=>!!document.querySelector('[data-coach-task-id]')?.getAttribute('data-coach-task-id'));
     const taskId=await s.p.locator('[data-coach-task-id]').getAttribute('data-coach-task-id');
-    await s.p.locator('.dock-launch .dock-tab-main').click();
+    await s.p.locator('.suite-topbar .msgs-btn').click();
     const list=s.p.locator('.dock-win[data-win="list"]');
     await list.waitFor();
     const width=await list.evaluate(el=>parseFloat(getComputedStyle(el).width));
@@ -1199,14 +1837,19 @@ const J = {
       if(width===1280){await s.p.setViewportSize({width,height:900});await s.p.reload();await s.p.getByRole('textbox',{name:'Task title',exact:true}).waitFor();}
       await s.p.setViewportSize({width,height:900});
       await s.p.evaluate(t=>document.documentElement.dataset.theme=t,theme);
+      // The instruction's formatting bar floats over the page: opening it never moves the task down.
+      const bodyTop=await s.p.evaluate(()=>document.querySelector('.frame-body')?.getBoundingClientRect().top);
       if(width>700){await s.p.locator('.instr-wrap [contenteditable="true"]').click();
       await s.p.locator('.instr-bar').waitFor({state:'visible'});}
-      const layout=await s.p.evaluate(()=>{
-        const rect=s=>document.querySelector(s)?.getBoundingClientRect();
-        const instruction=rect('.instr-bar'),body=rect('.frame-body'),header=rect('.suite-topbar');
+      const layout=await s.p.evaluate(before=>{
+        const bar=document.querySelector('.instr-bar'),body=document.querySelector('.frame-body')?.getBoundingClientRect();
         const headerOffenders=[...document.querySelector('.suite-topbar').children].flatMap(e=>{const r=e.getBoundingClientRect();return r.width&&r.right>innerWidth+1?[`${e.tagName.toLowerCase()}.${String(e.className).replace(/\s+/g,'.')} right=${Math.round(r.right)}`]:[]});
-        return {overlap:instruction&&body&&instruction.bottom>body.top+1,overflow:document.documentElement.scrollWidth>innerWidth+1,headerOverflow:headerOffenders.length>0,headerOffenders};
-      });
+        const barRect=bar?.getBoundingClientRect();
+        const moved=!!bar&&!!body&&before!=null&&Math.abs(body.top-before)>1;
+        const notFloating=!!bar&&getComputedStyle(bar).position!=='absolute';
+        const offPage=!!barRect&&(barRect.right>innerWidth+1||barRect.left<-1);
+        return {overlap:moved||notFloating||offPage,moved,notFloating,offPage,overflow:document.documentElement.scrollWidth>innerWidth+1,headerOverflow:headerOffenders.length>0,headerOffenders};
+      },bodyTop);
       if(layout.overlap||layout.overflow||layout.headerOverflow)throw Error(`Editor layout ${theme} ${width}: ${JSON.stringify(layout)}`);
       if(width>700)await s.p.getByRole('textbox',{name:'Task title',exact:true}).click();
       if(await s.p.locator('.instr-bar').isVisible())throw Error('Instruction toolbar stayed visible after focus left');
@@ -1215,7 +1858,7 @@ const J = {
         if(clipped)throw Error('Panel handles are clipped by compact gutters');
         await s.p.getByRole('button',{name:'Show the task settings',exact:true}).click();
         const panel=s.p.getByRole('complementary',{name:'Task settings',exact:true});await panel.waitFor({state:'visible'});
-        const box=await panel.boundingBox();if(!box||box.y+box.height>870||box.x<0)throw Error('Settings drawer is clipped');
+        const box=await panel.boundingBox();if(!box||box.y+box.height>892||box.x<0)throw Error(`Settings drawer is clipped ${JSON.stringify(box)}`);
         await panel.getByRole('button',{name:'Close task settings',exact:true}).click();
       }
       await s.p.screenshot({path:`outputs/friday/editor-${theme}-${width}.png`});
@@ -1424,13 +2067,15 @@ const J = {
     if (!await s.p.locator('.pic-node .pic-l').first().count()) throw Error('Designer visual did not use the selected Large size');
     await s.p.locator('.pic-node').first().click();
     const sizeSettings = s.p.locator('.pic-pop');
-    await sizeSettings.getByRole('radio', { name: 'Small' }).click();
-    if (!await s.p.locator('.pic-node .pic-s').first().count()) throw Error('Teacher could not resize the inserted visual');
+    const widthField = sizeSettings.getByRole('group', { name: 'Size on screen' }).getByRole('spinbutton', { name: 'Width' });
+    await widthField.fill('180');
+    await widthField.press('Enter');
+    await s.p.waitForFunction(() => document.querySelector('.pic-node .pic')?.style.width === '180px');
     await s.p.locator('.save-state.saved').waitFor();
     await s.p.reload();
     await s.p.locator('.task-pick').last().click();
     await s.p.locator('.pic-node').first().waitFor();
-    if (!await s.p.locator('.pic-node .pic-s').first().count()) throw Error('Changed visual size did not survive teacher reload');
+    if (await s.p.locator('.pic-node .pic').first().evaluate(el => el.style.width) !== '180px') throw Error('Changed visual size did not survive teacher reload');
     const handoffTaskId = await s.p.locator('[data-coach-task-id]').getAttribute('data-coach-task-id');
     if (!handoffTaskId) throw Error('Could not identify the task for Designer handoff');
     await s.p.goto(`${BASE}/dev.html?as=Mia`);
@@ -1444,7 +2089,7 @@ const J = {
     await s.p.locator('.task-row').last().waitFor();
     await s.p.locator('.task-row').last().locator('button').first().click();
     await s.p.locator('.pic-rendered img').first().waitFor();
-    if (!await s.p.locator('.pic-rendered .pic-s').first().count()) throw Error('Learner does not see the teacher-selected visual size');
+    if (await s.p.locator('.pic-rendered .pic').first().evaluate(el => el.style.width) !== '180px') throw Error('Learner does not see the teacher-selected visual size');
     const returnTo = `/class/${s.demo.classId}/lesson/${s.demo.itemId}?task=${handoffTaskId}`;
     await design.goto(`${BASE}/doc/${id}?returnTo=${encodeURIComponent(returnTo)}`);
     await design.getByRole('button', { name: 'Use in Classes' }).click();
@@ -1704,7 +2349,7 @@ const J = {
     await image.getByRole('button',{name:'Generate preview'}).click();
     if(await image.evaluate(()=>localStorage.getItem('lastDesignerRequest')))throw Error('Image change started without a selected source');
     await image.getByRole('button',{name:'What would you like to do?'}).click();
-    await image.getByRole('option',{name:'Create an image'}).click();
+    await image.getByRole('option',{name:'Make an image'}).click();
     await image.getByLabel('Describe your image').fill('Pip running in an original blue classroom scene');
     await image.getByText('Using references: Pip',{exact:true}).waitFor();
     await image.evaluate(()=>localStorage.setItem('mockDesignerDelayMs','2000'));
@@ -1806,7 +2451,7 @@ const J = {
     await s.p.waitForURL(new RegExp(`/class/${s.demo.classId}$`));
     await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
     await openPlanning(s.p);
-    const taskAi=s.p.getByRole('button',{name:'Create a task with AI',exact:true});
+    const taskAi=s.p.getByRole('button',{name:'Make a task with AI',exact:true});
     await taskAi.waitFor();
     if(await taskAi.isDisabled()) throw Error('Task-level AI was hidden with full-lesson creation.');
     await axe(s.p,'Task-level AI entry',A11Y_FOUND);
@@ -1982,12 +2627,253 @@ const J = {
     return s;
   },
 
+  'Public header and footer: five places, a quiet Sign in, one main button, the learners’ link, and Sign in on a phone without opening the menu': async (b) => {
+    const ctx=await b.newContext({viewport:{width:1440,height:900}}),p=await ctx.newPage(),errors=[];
+    p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
+    await p.goto(BASE+'/pricing');
+    const nav=p.getByRole('navigation',{name:'Main navigation'});
+    await nav.getByRole('link',{name:'About'}).waitFor();
+    const names=(await nav.locator(':scope > a').allInnerTexts()).map(t=>t.trim());
+    if(names.join('|')!=='Home|Resource Hub|Tour|Pricing|About')throw Error('Header places are not Home, Resource Hub, Tour, Pricing, About: '+names.join('|'));
+    if(await nav.locator('a[aria-current="page"]').innerText()!=='Pricing')throw Error('The current page is not marked');
+    const line=await nav.locator('a[aria-current="page"]').evaluate(e=>getComputedStyle(e).borderBottomStyle+' '+getComputedStyle(e).borderBottomWidth);
+    if(line!=='solid 2px')throw Error('The current page is not underlined: '+line);
+    const bar=p.locator('.pub-header');
+    const main=bar.locator('.pub-header-main');
+    if(await main.innerText()!=='Ask for an invitation')throw Error('Main button should ask for an invitation while sign-up is closed');
+    if(!String(await main.getAttribute('href')).startsWith('mailto:arda@eltsuite.com?subject=ELT%20Suite%20invitation%20request'))throw Error('Main button does not go to the invitation request');
+    if(await bar.getByRole('link',{name:'Learner? Join a class'}).getAttribute('href')!=='https://learn.eltsuite.com/')throw Error('Learners’ link is wrong');
+    for(const el of await bar.locator('.pub-header-actions > :visible').all()){const h=Math.round((await el.boundingBox()).height);if(h!==36)throw Error('Header control is '+h+' px, not 36');}
+    await nav.getByRole('link',{name:'Resource Hub'}).click();await p.waitForURL(BASE+'/resources');
+    await p.getByRole('heading',{name:'Ready-made activities and lessons.'}).waitFor();
+    await p.goto(BASE+'/tour');await p.waitForURL(BASE+'/explore');
+    if(await nav.locator('a[aria-current="page"]').innerText()!=='Tour')throw Error('Tour is not marked on the tour page');
+    const foot=p.getByRole('navigation',{name:'Footer'});
+    const cols=await foot.locator('.pub-footer-group').evaluateAll(gs=>gs.map(g=>[...g.querySelectorAll('strong,a')].map(e=>e.textContent.trim()).join('|')));
+    if(cols.join(' / ')!=='Explore|Resource Hub|Tour|Pricing / ELT Suite|About|Help|Contact|For schools / Trust|AI and your teaching|Privacy|Terms|Cookies and storage|Accessibility')throw Error('Footer columns: '+cols.join(' / '));
+    if(await foot.getByRole('link',{name:'For schools'}).getAttribute('href')!=='mailto:arda@eltsuite.com?subject=ELT%20Suite%20for%20schools')throw Error('For schools does not email us');
+    await p.locator('.pub-footer').getByText('For schools: we’re not ready for schools just yet. If you’d like to hear when we are, email us.').waitFor();
+    await p.locator('.pub-footer-bottom').getByText(new Date().getFullYear()+' ELT Suite').waitFor();
+    await p.locator('.pub-footer-bottom').getByText('Learners: join your class at').waitFor();
+    await p.locator('.pub-footer-brand').getByText('Made for teachers. Built for teaching. Better together.').waitFor();
+    await axe(p,'Public header and footer desktop',A11Y_FOUND);
+    for(const w of [390,320]){
+      await p.setViewportSize({width:w,height:740});await p.goto(BASE+'/about');
+      const signin=bar.getByRole('link',{name:'Sign in',exact:true});
+      const box=await signin.boundingBox();
+      if(!box||box.y+box.height>64||box.x+box.width>w)throw Error('Sign in is not in the phone bar at '+w);
+      if(await nav.isVisible())throw Error('The menu is open before it is asked for');
+      await bar.getByRole('button',{name:'Menu'}).click();
+      for(const n of ['Home','Resource Hub','Tour','Pricing','About','Ask for an invitation','Learner? Join a class'])if(!await nav.getByRole('link',{name:n,exact:true}).isVisible())throw Error(n+' is not in the phone menu at '+w);
+      if(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1))throw Error('Header overflows at '+w);
+      await axe(p,'Public header phone menu '+w,A11Y_FOUND);
+      await p.keyboard.press('Escape');
+      if(await nav.isVisible())throw Error('Escape does not close the menu');
+    }
+    if(errors.length)throw Error(errors.join('; '));return {ctx,errors};
+  },
+  'Public home: the hero in the spec’s words, one activity three ways, and Tools that speak ELT as real tabs and a swipe on a phone': async (b) => {
+    const ctx=await b.newContext({viewport:{width:1440,height:900},reducedMotion:'reduce'}),p=await ctx.newPage(),errors=[];
+    p.on('pageerror',e=>errors.push(e.message));
+    p.on('console',m=>m.type()==='error'&&!NOISE.some(n=>n.test(m.text()))&&errors.push(m.text().slice(0,240)));
+    await p.goto(BASE+'/');
+    const hero=p.locator('.ht-hero');
+    await hero.getByRole('heading',{level:1,name:'The complete teaching workspace.'}).waitFor();
+    if(await p.getByRole('heading',{level:1}).count()!==1)throw Error('The home page has more than one main heading');
+    if((await hero.locator('.ht-label').innerText()).trim().toLowerCase()!=='elt suite')throw Error('The hero label is not ELT Suite');
+    if((await hero.locator('.ht-lede').innerText()).trim()!=='Find an activity, adapt it for your learners, then teach it live or print it.')throw Error('The hero line is not the agreed copy');
+    const main=hero.getByRole('link',{name:'Ask for an invitation'});
+    if(!String(await main.getAttribute('href')).startsWith('mailto:arda@eltsuite.com?subject='))throw Error('The main button does not ask for an invitation while sign-up is closed');
+    if(await hero.getByText('Free plan. No card needed.').count())throw Error('The free plan note shows while sign-up is closed');
+    if(await hero.getByRole('link',{name:'Browse the Resource Hub'}).getAttribute('href')!=='/resources')throw Error('Browse the Resource Hub does not go to /resources');
+    // H1: the same activity on a laptop, a phone and paper, all real screenshots with alt text.
+    for(const [name,kind] of [['h1-laptop','laptop'],['h1-phone','phone'],['h1-paper','paper']]){
+      const img=hero.locator(`.df-${kind} img[src="/shots/${name}.webp"]`);
+      if(await img.count()!==1)throw Error('The hero is missing the '+kind+' picture');
+      if(((await img.getAttribute('alt'))||'').length<30)throw Error('The '+kind+' picture has no real alt text');
+      if(!await img.evaluate(async i=>{try{await i.decode()}catch{};return i.naturalWidth>0}))throw Error('The '+kind+' picture did not load');
+    }
+    // Tools that speak ELT: six tabs in the agreed order, keyboard first, no auto-play.
+    const tools=p.locator('.ht-tools');
+    await tools.getByRole('heading',{level:2,name:'Tools that speak ELT.'}).waitFor();
+    if((await tools.locator('> .ht-lede').innerText()).trim()!=='Made by an English teacher, for the way English teachers work.')throw Error('The tools line is not the agreed copy');
+    const list=tools.getByRole('tablist',{name:'Tools'});
+    if(await list.getAttribute('aria-orientation')!=='vertical')throw Error('The tools list is not vertical');
+    const names=(await list.getByRole('tab').allInnerTexts()).map(t=>t.trim());
+    if(names.join('|')!=='Pronunciation|Communicative activities|Partner sheets|Worksheet view|Recordings|Lesson assistant')throw Error('The tools are not the agreed six: '+names.join('|'));
+    const captions={
+      'Pronunciation':'Mark stress, the schwa, linking and phonemic symbols on any text, the way you would on the board.',
+      'Communicative activities':'Board games, bingo, cards and dominoes, ready to fill with your language.',
+      'Partner sheets':'Make Learner A and Learner B versions of an information gap in one place.',
+      'Worksheet view':'Your lesson becomes A4 pages laid out like a coursebook, in colour or black and white.',
+      'Recordings':'Make the listening for your lesson, with different voices for each speaker.',
+      'Lesson assistant':'Ask for a simpler version or a pre-teach stage, and see every change before you keep it.',
+    };
+    const shown=async()=>{const t=list.locator('[role=tab][aria-selected=true]');const id=await t.getAttribute('aria-controls');const panel=p.locator('#'+id);if(!await panel.isVisible())throw Error('The chosen tab’s panel is hidden');return {name:(await t.innerText()).trim(),caption:(await panel.locator('p').innerText()).trim()};};
+    let now=await shown();
+    if(now.name!=='Pronunciation'||now.caption!==captions.Pronunciation)throw Error('The first tool is not shown first with its caption');
+    await p.waitForTimeout(4000);
+    if((await shown()).name!=='Pronunciation')throw Error('The tools move on by themselves');
+    await list.getByRole('tab',{name:'Pronunciation'}).focus();
+    for(const name of names.slice(1)){
+      await p.keyboard.press('ArrowDown');
+      now=await shown();
+      if(now.name!==name||now.caption!==captions[name])throw Error('Arrow down did not show '+name+' with its caption');
+      if(await p.evaluate(()=>document.activeElement?.textContent?.trim())!==name)throw Error('Focus did not follow to '+name);
+    }
+    await p.keyboard.press('ArrowDown');if((await shown()).name!=='Pronunciation')throw Error('Arrow down does not wrap to the first tool');
+    await p.keyboard.press('End');if((await shown()).name!=='Lesson assistant')throw Error('End does not show the last tool');
+    await p.keyboard.press('Home');if((await shown()).name!=='Pronunciation')throw Error('Home does not show the first tool');
+    await list.getByRole('tab',{name:'Partner sheets'}).click();
+    if((await shown()).name!=='Partner sheets')throw Error('Clicking a tool does not show it');
+    if(await list.locator('[role=tab][tabindex="0"]').count()!==1)throw Error('More than one tool is in the tab order');
+    if(await tools.locator('.ht-swipe').isVisible())throw Error('The phone swipe shows on a computer');
+    await axe(p,'Public home hero and tools desktop',A11Y_FOUND);
+    // Without reduced motion, the hero fades in once and settles.
+    const moving=await b.newContext({viewport:{width:1440,height:900},reducedMotion:'no-preference'});
+    try{const m=await moving.newPage();await m.goto(BASE+'/');await m.locator('.ht-hero h1').waitFor();await m.waitForTimeout(1500);
+      if(await m.locator('.ht-hero-text').evaluate(e=>getComputedStyle(e).opacity)!=='1')throw Error('The hero does not settle after fading in');}finally{await moving.close();}
+    if(await p.locator('.ht-hero-text').evaluate(e=>getComputedStyle(e).animationName)!=='none')throw Error('The hero animates with reduced motion on');
+    // A phone: text first, then the pictures flat; the tools as a swipe with the name above and dots below.
+    for(const width of [390,320]){
+      const phone=await b.newContext({viewport:{width,height:800},isMobile:true,hasTouch:true,reducedMotion:'reduce'});
+      try{
+        const q=await phone.newPage();q.on('pageerror',e=>errors.push(e.message));await q.goto(BASE+'/');
+        await q.getByRole('heading',{level:1,name:'The complete teaching workspace.'}).waitFor();
+        if(await q.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1))throw Error('The home page overflows at '+width);
+        const [t,v]=await Promise.all([q.locator('.ht-hero-text').boundingBox(),q.locator('.ht-hero-visual').boundingBox()]);
+        if(!(v.y>=t.y+t.height-1))throw Error('On a phone the pictures are not under the text');
+        if(await q.locator('.ht-laptop').evaluate(e=>getComputedStyle(e).transform)!=='none')throw Error('On a phone the pictures are still angled');
+        if(await q.locator('.ht-tablist').isVisible())throw Error('On a phone the tabs show instead of the swipe');
+        const swipe=q.locator('.ht-swipe');await swipe.waitFor();
+        if(await swipe.locator('.ht-card').count()!==6)throw Error('The swipe does not have six tools');
+        const card=swipe.locator('.ht-card').first();
+        const [h,f,c]=await Promise.all([card.locator('h3').boundingBox(),card.locator('.df').boundingBox(),card.locator('figcaption').boundingBox()]);
+        if(!(h.y<f.y&&f.y<c.y))throw Error('A swipe card is not name, picture, caption');
+        const dots=swipe.locator('.ht-dots button');
+        if(await dots.count()!==6)throw Error('The swipe does not have six dots');
+        if(await dots.first().getAttribute('aria-current')!=='true')throw Error('The first dot is not current');
+        await dots.nth(2).click();
+        await q.waitForFunction(()=>document.querySelectorAll('.ht-dots button')[2]?.getAttribute('aria-current')==='true');
+        if(Math.round((await swipe.locator('.ht-strip').evaluate(e=>e.scrollLeft/e.clientWidth)))!==2)throw Error('A dot does not move the swipe');
+        if(width===390)await axe(q,'Public home hero and tools phone',A11Y_FOUND);
+      }finally{await phone.close();}
+    }
+    if(errors.length)throw Error(errors.join('; '));return {ctx,errors};
+  },
+  'Lesson editor: instructions take links and Refer to, both side panes hide, and SuiteScript opens a lesson with a board game and offers @ commands': async (b) => {
+    const s=await session(b);
+    const demo=await s.p.evaluate(async()=>(await import('/test/public-shots-seed.ts')).seedPublicShots());
+    const p=s.p;
+    await p.goto(`${BASE}/class/${demo.classId}/lesson/${demo.itemId}`);
+    await p.locator('.frame-body .ProseMirror').first().waitFor();
+    const screen=p.getByRole('radio',{name:/^Screen/});if((await screen.getAttribute('aria-checked'))!=='true')await screen.click();
+    await p.locator('.task-list .task-row').nth(1).click();
+    await p.locator('.instr-wrap .ProseMirror').first().waitFor();
+    // A link in the instruction: select “Task 1” and link it to the first task.
+    const bar=p.locator('.instr-bar').first();
+    await p.locator('.instr-wrap .ProseMirror').first().click();
+    for(const [name,what] of [['Link the selected words to another task or a web page','Link'],['Refer to another activity or to Learner A or B','Refer to']])if(!await bar.getByRole('button',{name}).count())throw Error(`The instruction has no ${what} button`);
+    await p.locator('.instr-wrap .ProseMirror').first().evaluate(el=>{const ed=el.editor;let at=-1;ed.state.doc.descendants((n,pos)=>{if(at<0&&n.isText&&n.text.includes('Task 1'))at=pos+n.text.indexOf('Task 1');});ed.chain().focus().setTextSelection({from:at,to:at+6}).run();});
+    await bar.getByRole('button',{name:'Link the selected words to another task or a web page'}).click();
+    const pop=p.getByRole('dialog',{name:'Link'});await pop.waitFor();
+    await pop.locator('.link-item',{hasText:'Useful language'}).click();
+    await p.waitForFunction(()=>!!document.querySelector('.instr-wrap .ProseMirror [data-lesson-link], .instr-wrap .ProseMirror a, .instr-wrap .ProseMirror .lesson-link'));
+    if(!(await p.locator('.instr-wrap .ProseMirror').first().evaluate(el=>JSON.stringify(el.editor.getJSON()))).includes('"lessonLink"'))throw Error('The instruction link was not kept');
+    // Both side panes hide, and the task takes the room.
+    const width=()=>p.locator('.center-col').first().evaluate(e=>e.getBoundingClientRect().width);
+    const before=await width();
+    await p.getByRole('button',{name:'Hide the task settings'}).click();
+    if(await p.locator('.lesson-layout > .task-side').first().isVisible())throw Error('The task settings stay on screen after Hide');
+    const mid=await width();if(mid<before+150)throw Error(`Hiding the settings only widened the task by ${mid-before}px`);
+    await p.getByRole('button',{name:'Hide the task list'}).click();
+    if(await p.locator('.lesson-layout > .task-list').first().isVisible())throw Error('The task list stays on screen after Hide');
+    if(await width()<mid+150)throw Error('Hiding the task list did not widen the task');
+    await p.getByRole('button',{name:'Show the task settings'}).click();await p.getByRole('button',{name:'Show the task list'}).click();
+    await p.locator('.lesson-layout > .task-side').first().waitFor();
+    // SuiteScript: the whole lesson opens without a problem, even with a board game in it.
+    await p.getByRole('button',{name:'SuiteScript',exact:true}).click();
+    await p.getByRole('menuitem',{name:/Edit lesson as SuiteScript/}).click();
+    const code=p.locator('textarea.ss-source__textarea');await code.waitFor();await p.waitForTimeout(800);
+    if(await p.getByText('Keep the lesson working').count())throw Error('SuiteScript says the lesson’s own code is wrong: '+(await p.locator('.ss-recovery, [role=dialog]').last().innerText()).slice(0,200));
+    const status=await p.locator('.ss-source__status button').first().innerText();
+    if(/problem/.test(status))throw Error('SuiteScript opens with '+status);
+    // The code scrolls with its line numbers.
+    await code.click();await p.keyboard.press('Control+End');await p.waitForTimeout(300);
+    const [top,gutter]=await Promise.all([code.evaluate(e=>e.scrollTop),p.locator('.ss-source__gutter').first().evaluate(e=>e.scrollTop)]);
+    if(top<100||Math.abs(top-gutter)>2)throw Error(`The code (${top}) and its line numbers (${gutter}) scroll apart`);
+    // @ opens the command menu; Enter puts the first command in.
+    await p.keyboard.press('Enter');await p.keyboard.type('@');
+    const menu=p.getByRole('listbox',{name:'SuiteScript commands'});await menu.waitFor({timeout:3000}).catch(()=>{throw Error('Typing @ shows no command menu');});
+    const first=(await menu.getByRole('option').first().innerText()).trim();
+    if(!first.startsWith('@task'))throw Error('The lesson’s @ menu does not start with @task: '+first);
+    await p.keyboard.type('head');
+    if((await menu.getByRole('option').first().innerText()).trim()!=='@heading')throw Error('Typing after @ does not narrow the menu');
+    await p.keyboard.press('Enter');
+    if(await menu.isVisible())throw Error('The menu stays open after choosing');
+    if(!(await code.inputValue()).includes('@heading("‹Heading›")'))throw Error('Choosing @heading did not put it in');
+    if(s.errors.length)throw Error(s.errors.join('; '));
+    return s;
+  },
+  'Gaps sit inside their sentence for learners on a phone and a computer, not as tall text boxes': async (b) => {
+    const s=await session(b);
+    const demo=await s.p.evaluate(async()=>(await import('/test/public-shots-seed.ts')).seedPublicShots());
+    for(const [width,height,isMobile] of [[390,800,true],[1300,900,false]]){
+      const ctx=await b.newContext({viewport:{width,height},isMobile,hasTouch:isMobile});
+      try{
+        const store=await s.p.evaluate(()=>JSON.stringify(localStorage));
+        await ctx.addInitScript((store)=>{if(!sessionStorage.getItem('copied')){for(const [k,v] of Object.entries(JSON.parse(store)))localStorage.setItem(k,v);sessionStorage.setItem('copied','1');}},store);
+        const q=await ctx.newPage();q.on('pageerror',e=>s.errors.push('Crash: '+e.message));
+        await q.goto(BASE+'/dev.html?as=Maya');await q.waitForFunction(async()=>!!window.__mockReady&&(await window.__mockReady,sessionStorage.getItem('mockuid')!=='teacher1'));
+        await q.goto(`${BASE}/learn/${demo.itemId}?task=${demo.taskIds[0]}`);
+        const gap=q.locator('input.gap-input').first();await gap.waitFor();
+        const m=await gap.evaluate(i=>{const r=i.getBoundingClientRect(),p=i.closest('p').getBoundingClientRect();return {h:r.height,line:p.height,font:parseFloat(getComputedStyle(i).fontSize),border:getComputedStyle(i).borderTopWidth};});
+        if(m.h>m.font*1.6+4)throw Error(`At ${width}px a gap is ${m.h}px tall for ${m.font}px text, so lines spread apart`);
+        if(m.line>m.h+16)throw Error(`At ${width}px a line with a gap is ${m.line}px tall`);
+        if(m.border!=='0px')throw Error(`At ${width}px a gap is drawn as a box, not a line`);
+      }finally{await ctx.close();}
+    }
+    if(s.errors.length)throw Error(s.errors.join('; '));
+    return s;
+  },
+  'Public screenshots: every shot is a real WebP with alt text, and pronunciation marks stay on their syllables in enlarged Collab text': async (b) => {
+    const ctx=await b.newContext(),p=await ctx.newPage(),errors=[];
+    p.on('pageerror',e=>errors.push(e.message));
+    await p.goto(BASE+'/');
+    const shots=await p.evaluate(async()=>(await import('/src/public/shots.ts')).SHOTS);
+    const want=['h1Laptop','h1Phone','h1Paper','t1','t2','t3','t4','t5','t6'];
+    if(Object.keys(shots).join('|')!==want.join('|'))throw Error('The shots are not the agreed nine');
+    for(const [key,shot] of Object.entries(shots)){
+      if(!/^\/shots\/[a-z0-9-]+\.webp$/.test(shot.src))throw Error(key+' is not a WebP in /shots');
+      if(shot.alt.length<40||/screenshot|image of/i.test(shot.alt))throw Error(key+' has no useful alt text');
+      const size=await p.evaluate(async src=>{const r=await fetch(src);if(!r.ok||!/webp/.test(r.headers.get('content-type')||''))return 0;const i=new Image();i.src=src;await i.decode();return i.naturalWidth;},shot.src);
+      if(size<1000)throw Error(key+' is missing or too small ('+size+'px)');
+    }
+    await ctx.close();
+    // Enlarged text keeps its marks: the font span wraps the stress, schwa and link marks, not the other way round.
+    const s=await session(b);
+    const d=await newFile(s,'Collab document');
+    await d.waitForFunction(()=>document.querySelector('.ProseMirror')?.editor);
+    await d.evaluate(()=>{
+      const ed=document.querySelector('.ProseMirror').editor;const big={type:'fontStyle',attrs:{pt:36}};
+      ed.commands.setContent({type:'doc',content:[{type:'paragraph',content:[
+        {type:'text',text:'o',marks:[big,{type:'speechSound',attrs:{k:'schwa',s:'top'}}]},
+        {type:'text',text:'pin',marks:[big,{type:'sstress',attrs:{l:'main',s:'dot'}}]},
+        {type:'text',text:'ion',marks:[big]}]}]});
+    });
+    const nest=await d.evaluate(()=>{const ss=document.querySelector('.ProseMirror .pr-ss'),sd=document.querySelector('.ProseMirror .pr-sd');
+      return {ss:!!ss?.closest('[data-font]')&&!ss.querySelector('[data-font]'),sd:!!sd?.closest('[data-font]')&&!sd.querySelector('[data-font]'),size:ss?getComputedStyle(ss).fontSize:''};});
+    if(!nest.ss||!nest.sd)throw Error('The pronunciation marks sit outside the enlarged text, so they are drawn for the wrong size');
+    if(nest.size!=='48px')throw Error('A stressed syllable in 36pt text is '+nest.size);
+    if(errors.length)throw Error(errors.join('; '));
+    return s;
+  },
   'Public homepage: new pages, navigation, images and mobile access': async (b) => {
     const ctx=await b.newContext({viewport:{width:1440,height:1000}}),p=await ctx.newPage(),errors=[];
     p.on('pageerror',e=>errors.push(e.message));
     const requests=[];p.on('request',r=>{if(/cloudfunctions.net|firestore.googleapis.com/.test(r.url()))requests.push(r.url());});
     const pages=[
-      ['/',/Everything you need to teach/],
+      ['/','The complete teaching workspace.'],
       ['/explore','From your first idea to your next lesson'],
       ['/professional-learning','Keep your questions about teaching alive'],
       ['/schools','A shared space for your teaching team'],
@@ -2035,7 +2921,7 @@ const J = {
     await axe(p,'Public pricing desktop',A11Y_FOUND);
     await p.goto(BASE+'/');
     if(await p.getByRole('link',{name:/Buy now|Subscribe|Start free trial/}).count())throw Error('Unapproved purchase action');
-    await p.getByRole('navigation',{name:'Main navigation'}).getByRole('link',{name:'Explore'}).click();
+    await p.getByRole('navigation',{name:'Main navigation'}).getByRole('link',{name:'Tour'}).click();
     await p.waitForURL(BASE+'/explore');
     await p.goto(BASE+'/tour');await p.waitForURL(BASE+'/explore');
     await p.goto(BASE+'/contact');
@@ -2051,8 +2937,7 @@ const J = {
     if(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1))throw Error('Public page overflows on mobile');
     if(!await p.locator('.price-table-scroll').first().evaluate(e=>e.scrollWidth>e.clientWidth))throw Error('Pricing comparison should scroll inside its panel on mobile');
     await axe(p,'Public pricing phone',A11Y_FOUND);
-    await p.getByRole('button',{name:'Menu'}).click();
-    await p.getByRole('navigation',{name:'Main navigation'}).getByRole('link',{name:'Sign in'}).click();
+    await p.locator('.pub-header').getByRole('link',{name:'Sign in',exact:true}).click();
     await p.getByLabel('Email',{exact:true}).waitFor();
     await p.getByRole('button',{name:'Continue with Google'}).hover();
     await axe(p,'Public sign-in Google hover light',A11Y_FOUND);
@@ -2064,7 +2949,7 @@ const J = {
     const mobile=await b.newContext({viewport:{width:320,height:740},hasTouch:true,isMobile:true,reducedMotion:'reduce'});
     try{
       const phone=await mobile.newPage();await phone.goto(BASE+'/');
-      await phone.getByRole('heading',{name:/Everything you need to teach/}).waitFor();
+      await phone.getByRole('heading',{name:'The complete teaching workspace.'}).waitFor();
       if(await phone.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1))throw Error('Small phone overflows');
       if(process.env.PUBLIC_MOBILE_SCREENSHOT)await phone.screenshot({path:process.env.PUBLIC_MOBILE_SCREENSHOT});
     }finally{await mobile.close();}
@@ -2088,10 +2973,10 @@ const J = {
     p.on('pageerror', (e) => errors.push(e.message));
     await p.goto(BASE + '/');
     await see(p, '.pub-design-home', 'public homepage');
-    await see(p, '.pub-design-home video[poster="/landing/demo/prepare.webp"]', 'lesson editor recording');
+    await see(p, '.pub-design-home .ht-hero img[src="/shots/h1-laptop.webp"]', 'the lesson editor on a laptop');
     await p.reload();
     await see(p, '.pub-design-home', 'public homepage after reload');
-    await p.getByRole('navigation',{name:'Main navigation'}).getByRole('link',{name:'Sign in',exact:true}).click();
+    await p.locator('.pub-header').getByRole('link',{name:'Sign in',exact:true}).click();
     await see(p, '#teacher-sign-in', 'separate sign-in page');
     if (new URL(p.url()).pathname !== '/signin') throw Error('Sign-in route incorrect');
     if (await count(p, '.app-err')) throw Error('Sign-in rendered an error');
@@ -2135,7 +3020,7 @@ const J = {
     await s.p.waitForURL(new RegExp(`/class/${s.demo.classId}$`));
     await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
     await openPlanning(s.p);
-    const taskAi=s.p.getByRole('button',{name:'Create a task with AI',exact:true});
+    const taskAi=s.p.getByRole('button',{name:'Make a task with AI',exact:true});
     await taskAi.waitFor();
     if(await taskAi.isDisabled())throw Error('Training-class task AI is unavailable.');
     return s;
@@ -2146,9 +3031,9 @@ const J = {
     const pendingRequests=new Set();s.p.on('request',r=>pendingRequests.add(r.url()));s.p.on('requestfinished',r=>pendingRequests.delete(r.url()));s.p.on('requestfailed',r=>pendingRequests.delete(r.url()));
     const reopened=async()=>{await s.p.getByLabel('Classroom song · Backing volume',{exact:true}).waitFor({timeout:20000}).catch(async()=>{await s.p.screenshot({path:'outputs/song-stems-reopen-failure.png'});throw Error('Reopen failed at '+s.p.url()+'\n'+s.errors.join('\n')+'\nPending: '+[...pendingRequests].join(' ')+'\nDOM: '+(await s.p.locator('#root').innerHTML()).slice(0,1400));});};await s.p.goto(BASE+'/test/speech/fixture.html?as=teacher&savedStudio');
     await s.p.evaluate(()=>sessionStorage.setItem('mockStemDelayMs','1800'));
-    await openRecordingComposer(s.p, 'Create song');const d=s.p.getByRole('dialog',{name:'Make a song for your class'});
+    await openRecordingComposer(s.p, 'Make song');const d=s.p.getByRole('dialog',{name:'Make a song for your class'});
     await d.getByRole('radio',{name:'Adults',exact:true}).check();await d.getByRole('button',{name:'Next: music'}).click();await d.getByRole('radio',{name:'Pop',exact:true}).check();await d.getByRole('radio',{name:'30 seconds',exact:true}).check();await d.getByRole('button',{name:'Next: lyrics'}).click();
-    await d.getByLabel('Lyrics',{exact:true}).fill('Hello, hello, sing with me.');await d.getByLabel('I’ve reviewed the lyrics. Use these exact words.').check();await d.getByRole('button',{name:'Create song',exact:true}).click();await returnDuringAi(s.p,'Classroom song');
+    await d.getByLabel('Lyrics',{exact:true}).fill('Hello, hello, sing with me.');await d.getByLabel('I’ve reviewed the lyrics. Use these exact words.').check();await d.getByRole('button',{name:'Make song',exact:true}).click();await returnDuringAi(s.p,'Classroom song');
     await d.getByText(/Preparing sing-along tracks/).waitFor();if(await d.getByRole('button',{name:'Add song to timeline'}).isEnabled())throw Error('Add should explain why tracks are not ready');
     await d.getByRole('button',{name:'Sing-along · no vocals',exact:true}).click();const audio=d.locator('audio');
     await audio.evaluate(el=>el.play());await s.p.waitForFunction(()=>document.querySelector('dialog audio')?.currentTime>.1);await audio.evaluate(el=>el.pause());
@@ -2214,7 +3099,7 @@ const J = {
   'Songs: topic-only lyric drafting and non-blocking AI activity': async(b)=>{const s=await session(b);await backgroundSongAudit(s,BASE,A11Y_FOUND,axe);return s;},
   'Songs: lesson-linked brief, music styles, exact lyrics and timeline': async (b) => {
     const s=await session(b);await s.p.goto(BASE+'/test/speech/fixture.html?as=teacher');
-    await openRecordingComposer(s.p, 'Create song');
+    await openRecordingComposer(s.p, 'Make song');
     const d=s.p.getByRole('dialog',{name:'Make a song for your class'});
     await d.getByRole('radio',{name:'Young learners',exact:true}).check();
     if(await d.getByRole('textbox',{name:'Language',exact:true}).count())throw Error('Language should be fixed to English');
@@ -2229,7 +3114,7 @@ const J = {
     await axe(s.p,'Song music style cards',A11Y_FOUND);
     await d.getByRole('button',{name:'Next: lyrics'}).click();await d.getByLabel('Song title',{exact:true}).fill('Morning song');
     const words='  Wake up!\nWake up!\nLet’s go.  ';await d.getByLabel('Lyrics',{exact:true}).fill(words);
-    if(await d.getByRole('button',{name:'Create song',exact:true}).isEnabled())throw Error('Song started before lyric approval');
+    if(await d.getByRole('button',{name:'Make song',exact:true}).isEnabled())throw Error('Song started before lyric approval');
     await d.getByText('Help me write the lyrics',{exact:true}).click();if(!await d.getByRole('button',{name:'Draft lyrics',exact:true}).isEnabled())throw Error('A linked lesson should be sufficient to draft lyrics');await d.getByRole('button',{name:'Draft lyrics',exact:true}).click();await reviewAi(s.p,'Classroom song');
     await d.getByRole('button',{name:'Use these lyrics',exact:true}).waitFor();
     const lyricRequest=await s.p.evaluate(()=>JSON.parse(localStorage.getItem('mockSongLastRequest')));
@@ -2241,25 +3126,25 @@ const J = {
     await d.getByLabel('I’ve reviewed the lyrics. Use these exact words.').check();
     if(/ChatGPT|Google|Lyria|OpenAI/.test(await d.innerText()))throw Error('Provider names leaked into song creation');
     if(process.env.SONG_SCREENSHOT)await s.p.screenshot({path:process.env.SONG_SCREENSHOT});await axe(s.p,'Song lyric approval',A11Y_FOUND);
-    await d.getByRole('button',{name:'Create song',exact:true}).click();await reviewAi(s.p,'Classroom song');await d.locator('audio').waitFor();
+    await d.getByRole('button',{name:'Make song',exact:true}).click();await reviewAi(s.p,'Classroom song');await d.locator('audio').waitFor();
     const request=await s.p.evaluate(()=>JSON.parse(localStorage.getItem('mockSongLastRequest')));if(request.name!=='recordingSong'||request.brief.lyrics!==words||request.approved!==true)throw Error('Approved lyrics changed');
     await d.getByRole('button',{name:'Add song to timeline',exact:true}).click();await d.waitFor({state:'hidden'});await s.p.getByRole('button',{name:'Script',exact:true}).click();await see(s.p,'.recording-script-rows textarea','song script');
     const scriptLines=await s.p.locator('.recording-script-rows textarea').evaluateAll(els=>els.map(el=>el.value));
     if(scriptLines.join('\n')!==words.trim())throw Error('Timeline lost the lyric lines');return s;
   },
   'Songs: failures preserve words, completed previews recover and phone layout fits': async (b) => {
-    const s=await session(b);await s.p.goto(BASE+'/test/speech/fixture.html?as=teacher');await openRecordingComposer(s.p, 'Create song');let d=s.p.getByRole('dialog',{name:'Make a song for your class'});
+    const s=await session(b);await s.p.goto(BASE+'/test/speech/fixture.html?as=teacher');await openRecordingComposer(s.p, 'Make song');let d=s.p.getByRole('dialog',{name:'Make a song for your class'});
     await d.getByRole('radio',{name:'Adults',exact:true}).check();
     const unavailable=await s.p.evaluate(({classId,itemId})=>{const fs=JSON.parse(localStorage.getItem('mockfs'));sessionStorage.setItem('mockSongLessonFailure','1');return {className:fs['classes/'+classId].name,title:fs['classes/'+classId+'/items/'+itemId].title};},s.demo);
     await d.getByRole('button',{name:'Class',exact:true}).click();await s.p.getByRole('option',{name:new RegExp(unavailable.className)}).click();await d.getByRole('button',{name:'Lesson',exact:true}).click();await s.p.getByRole('option',{name:unavailable.title,exact:true}).click();await d.getByRole('alert').waitFor();
     if(await d.getByRole('button',{name:'Next: music'}).isEnabled())throw Error('An unresolved lesson error can strand the later steps');
     await d.getByRole('button',{name:'Continue without a lesson'}).click();await d.getByRole('button',{name:'Next: music'}).click();await d.getByRole('radio',{name:'Custom style',exact:true}).check();await d.getByLabel('Custom music style',{exact:true}).fill('FAIL_TEST');await d.getByRole('button',{name:'Next: lyrics'}).click();
-    await d.getByLabel('Song title',{exact:true}).fill('Travel song');await d.getByLabel('Lyrics',{exact:true}).fill('Where shall we go?\nTake a train.');await d.getByLabel('I’ve reviewed the lyrics. Use these exact words.').check();await d.getByRole('button',{name:'Create song',exact:true}).click();await reviewAi(s.p,'Classroom song');await d.getByRole('alert').waitFor();
+    await d.getByLabel('Song title',{exact:true}).fill('Travel song');await d.getByLabel('Lyrics',{exact:true}).fill('Where shall we go?\nTake a train.');await d.getByLabel('I’ve reviewed the lyrics. Use these exact words.').check();await d.getByRole('button',{name:'Make song',exact:true}).click();await reviewAi(s.p,'Classroom song');await d.getByRole('alert').waitFor();
     if(await d.getByLabel('Lyrics',{exact:true}).inputValue()!=='Where shall we go?\nTake a train.')throw Error('Failure lost lyrics');
-    await d.getByRole('button',{name:'Back',exact:true}).click();await d.getByLabel('Custom music style',{exact:true}).fill('Jazz');await d.getByRole('button',{name:'Next: lyrics'}).click();await d.getByLabel('I’ve reviewed the lyrics. Use these exact words.').check();await d.getByRole('button',{name:'Create song',exact:true}).click();await reviewAi(s.p,'Classroom song');await d.locator('audio').waitFor();
+    await d.getByRole('button',{name:'Back',exact:true}).click();await d.getByLabel('Custom music style',{exact:true}).fill('Jazz');await d.getByRole('button',{name:'Next: lyrics'}).click();await d.getByLabel('I’ve reviewed the lyrics. Use these exact words.').check();await d.getByRole('button',{name:'Make song',exact:true}).click();await reviewAi(s.p,'Classroom song');await d.locator('audio').waitFor();
     await s.p.waitForFunction(()=>Object.keys(sessionStorage).some(k=>k.startsWith('ll.songDraft:')&&JSON.parse(sessionStorage.getItem(k)).savedSong));
     await d.getByRole('button',{name:'Back',exact:true}).click();await d.getByRole('radio',{name:'Folk',exact:true}).check();await d.getByRole('button',{name:'Next: lyrics'}).click();
-    await s.p.reload();await openRecordingComposer(s.p, 'Create song');d=s.p.getByRole('dialog',{name:'Make a song for your class'});await d.getByRole('button',{name:'Recover creation'}).click();await reviewAi(s.p,'Classroom song');await d.locator('audio').waitFor();
+    await s.p.reload();await openRecordingComposer(s.p, 'Make song');d=s.p.getByRole('dialog',{name:'Make a song for your class'});await d.getByRole('button',{name:'Recover creation'}).click();await reviewAi(s.p,'Classroom song');await d.locator('audio').waitFor();
     if(!await d.locator('.song-brief-strip').getByText('Folk',{exact:true}).count())throw Error('Recovery overwrote a newer brief');
     await d.getByRole('button',{name:'Use this song’s settings'}).click();await d.getByRole('button',{name:'Back',exact:true}).click();if(await d.getByLabel('Custom music style',{exact:true}).inputValue()!=='Jazz')throw Error('Preview settings were not restored');
     await s.p.setViewportSize({width:390,height:844});await s.p.evaluate(()=>document.documentElement.dataset.theme='dark');
@@ -2276,7 +3161,7 @@ const J = {
     await s.p.getByLabel('Upload marin preview',{exact:true}).setInputFiles({name:'Marin sample.wav',mimeType:'audio/wav',buffer:wav});
     await see(s.p,'text=marin preview saved.','saved preview',45000).catch(async e=>{throw Error(e.message+' '+(await s.p.locator('body').innerText()).slice(-2000)+' '+s.errors.join(';'));});
     await s.p.goto(BASE+'/test/speech/fixture.html?as=teacher');
-    await openRecordingComposer(s.p, 'Create speech');
+    await openRecordingComposer(s.p, 'Make speech');
     await s.p.getByRole('button',{name:'Preview voice for Speaker A',exact:true}).click();
     await see(s.p,'text=■ Stop','saved voice playback');
     await s.p.getByRole('button',{name:'Speaker 1 accent'}).waitFor();
@@ -2302,7 +3187,7 @@ const J = {
     let providerPreviews = 0;
     await s.p.route('https://voices.example.test/alex.mp3', route => { providerPreviews++; return route.fulfill({ contentType: 'audio/wav', body: wav }); });
     await s.p.goto(BASE + '/test/speech/fixture.html?as=teacher');
-    await openRecordingComposer(s.p, 'Create speech');
+    await openRecordingComposer(s.p, 'Make speech');
     await see(s.p, 'text=Voice provider: ElevenLabs', 'the configured speech provider');
     if (!await s.p.getByRole('button', { name: 'Speaker 1 voice', exact: true }).innerText().then(text => text.includes('Alex'))) throw Error('The provider’s actual voice name is missing');
     if (await s.p.getByLabel('Speaker 1 native accent', { exact: true }).inputValue() !== 'British') throw Error('The native voice accent is missing');
@@ -2375,7 +3260,7 @@ const J = {
     await see(s.p,'text=AI conversation saved and ready for learners.','saved speaking configuration');
     await axe(s.p,'Speaking teacher setup',A11Y_FOUND);
     await s.p.goto(BASE+'/test/speech/fixture.html?as=teacher');
-    await openRecordingComposer(s.p, 'Create speech');
+    await openRecordingComposer(s.p, 'Make speech');
     await s.p.getByRole('button',{name:'+ Add speaker',exact:true}).click();
     await s.p.getByRole('button',{name:'Preview voice for Speaker C',exact:true}).click();
     await s.p.getByLabel('Dialogue line 1',{exact:true}).fill('(hesitates) Is it Friday?');
@@ -2385,7 +3270,7 @@ const J = {
     await s.p.getByLabel('Dialogue line 3',{exact:true}).fill('See you there.');
     await s.p.getByLabel('Line 3 speaker',{exact:true}).click();
     await s.p.getByRole('option',{name:'Speaker C',exact:true}).click();
-    await s.p.getByRole('button',{name:'Create missing takes',exact:true}).click();await reviewAi(s.p,'Speech and dialogue');
+    await s.p.getByRole('button',{name:'Make missing takes',exact:true}).click();await reviewAi(s.p,'Speech and dialogue');
     await s.p.getByRole('button',{name:'Add to timeline',exact:true}).waitFor({state:'visible'});
     await axe(s.p,'Dialogue composer',A11Y_FOUND);
     await s.p.getByRole('button',{name:'Add to timeline',exact:true}).click();
@@ -2696,7 +3581,7 @@ const J = {
     await setup.getByRole('textbox', { name: 'Footer', exact: true }).fill('Seminar');
     await setup.getByRole('checkbox', { name: 'Page numbers', exact: true }).check();
     await setup.getByRole('spinbutton', { name: 'Start at', exact: true }).fill('4');
-    await setup.getByRole('button', { name: 'OK', exact: true }).click();
+    await setup.getByRole('button', { name: 'Apply page setup', exact: true }).click();
     await see(d, '.pg-running-header:has-text("Research notes")', 'the page header');
     await see(d, '.pg-running-footer:has-text("Seminar")', 'the page footer');
     await d.getByRole('menuitem', { name: 'File', exact: true }).click();
@@ -2764,7 +3649,7 @@ const J = {
     const taskAi=async()=>{
       await s.p.goto(lessonUrl);
       await openPlanning(s.p);
-      const button=s.p.getByRole('button',{name:'Create a task with AI',exact:true});
+      const button=s.p.getByRole('button',{name:'Make a task with AI',exact:true});
       await button.waitFor();
       return button;
     };
@@ -2889,7 +3774,7 @@ const J = {
     await setup.getByRole('radio', { name: 'Landscape', exact: true }).check();
     await setup.getByText('Text, header and footer').click();
     await chooseSelect(d, setup.getByRole('button', { name: 'Line spacing', exact: true }), '2');
-    await setup.getByRole('button', { name: 'OK', exact: true }).click();
+    await setup.getByRole('button', { name: 'Apply page setup', exact: true }).click();
     await text.click();
     await d.getByRole('slider', { name: 'Zoom slider', exact: true }).fill('75');
     const state = await d.locator('.pg-paper').evaluate((el) => ({ width: el.style.width, zoom: getComputedStyle(el).zoom, spacing: el.style.getPropertyValue('--pg-line-height') }));
@@ -3893,8 +4778,8 @@ const J = {
     await see(s.p, 'text=Level 1 lessons', 'the library folder');
     await s.p.click('button:has-text("+ New")');
     const [t] = await Promise.all([s.ctx.waitForEvent('page'), s.p.click('[role=menuitem]:has-text("Exam")')]);
-    await t.locator('.task-insert summary[aria-label="Add at the end"]').waitFor();
-    await t.locator('.task-insert summary[aria-label="Add at the end"]').click();
+    await t.locator('.task-insert summary[aria-label="Add a task at the end"]').waitFor();
+    await t.locator('.task-insert summary[aria-label="Add a task at the end"]').click();
     await t.getByRole('dialog', { name: 'Add a task' }).getByRole('button', { name: 'New task', exact: true }).click();
     await t.waitForTimeout(800);
     await t.setViewportSize({ width: 1280, height: 800 });
@@ -4127,8 +5012,8 @@ const J = {
     await p.getByRole('button', { name: 'Save changes', exact: true }).click();
     await see(p, '.routing-error:has-text("another session")', 'conflicting settings detected');
     if (!await p.getByRole('button', { name: 'Save changes', exact: true }).isDisabled()) throw Error('Conflicted choices must not be saved');
-    p.once('dialog', dialog => dialog.accept());
     await p.getByRole('button', { name: 'Reload latest settings', exact: true }).click();
+    await p.getByRole('dialog').filter({ hasText: 'Reload the latest settings?' }).getByRole('button', { name: 'Reload settings', exact: true }).click();
     await see(p, '.routing-savebar:has-text("All changes saved")', 'conflict resolved from latest settings');
     const eleven = p.locator('.routing-key-card').filter({ has: p.getByRole('heading', { name: 'ElevenLabs', exact: true }) });
     await eleven.getByRole('button', { name: 'Check connection' }).click();

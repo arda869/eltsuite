@@ -14,6 +14,7 @@ import { GameEditor } from './QuizFile';
 import { GameControls, lessonFromUrl, useClassGames } from './InlineGame';
 import { blockFromQuiz, freshIds, fromSaved, liveQuestions, quizFromBlock, quizProblems, type QuizDoc } from './model';
 import './quiz.css';
+import { ask } from '../lib/ask';
 
 function View({ node, editor, getPos, deleteNode }: NodeViewProps) {
   const id = String(node.attrs.id || '');
@@ -63,7 +64,7 @@ function View({ node, editor, getPos, deleteNode }: NodeViewProps) {
               Edit the game
             </button>
             <SavedGames onPick={(q, t) => replace(freshIds(q), t)} />
-            <button type="button" className="btn small-btn" onClick={() => confirm('Remove this game from the task? Learners’ answers to it stay in their records.') && deleteNode()}>
+            <button type="button" className="btn small-btn" onClick={() => void ask('Remove this game from the task? Learners’ answers to it stay in their records.', { ok: 'Remove game' }).then((ok) => { if (ok) deleteNode(); })}>
               Remove
             </button>
           </>
@@ -109,7 +110,7 @@ function SavedGames({ onPick }: { onPick: (q: QuizDoc, title: string) => void })
       aria-label="Use one of your saved games"
       onChange={async (e) => {
         const d = games.find((g) => g.id === e.target.value);
-        if (!d || !confirm(`Use “${d.title}”? Its questions replace the ones in this game.`)) return;
+        if (!d || !(await ask(`Use “${d.title}”? Its questions replace the ones in this game. You can’t undo this.`, { ok: 'Use these questions' }))) return;
         const snap = await getDoc(doc(db, 'sharedDocs', d.id, 'game', 'main'));
         onPick(fromSaved(snap.data()), d.title);
       }}

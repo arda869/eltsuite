@@ -18,7 +18,7 @@ export function ImportTaskPreview({task,index,classId,pictures=[],assetUrls={}}:
  const [open,setOpen]=useState(false),[responses,setResponses]=useState<Responses>({}),[checked,setChecked]=useState(false);
  const native=useMemo(()=>{try{return {value:nativeTask(task,index,'preview'),error:''};}catch(e){return {value:null,error:e instanceof Error?e.message:'Complete the task fields to preview it.'};}},[task,index]);
  useEffect(()=>{setResponses({});setChecked(false);},[native]);
- return <details className="mi-native-preview" onToggle={e=>setOpen(e.currentTarget.open)}><summary>Try learner preview</summary>{open&&<>
+ return <details className="mi-native-preview" onToggle={e=>setOpen(e.currentTarget.open)}><summary>Try it as a learner</summary>{open&&<>
   <p className="hint">Try answering here. Preview responses are not submitted. Shared classroom tools and uploads become available after adding the task.</p>
   {native.value?<><TaskRenderer content={sandbox(resolveImportPictures(native.value.content,pictures,assetUrls))} classId={classId} responses={responses} onChange={(id,value)=>{setResponses(old=>({...old,[id]:value}));setChecked(false);}} results={checked?native.value.key:undefined} selfId="import-preview" classmates={[{id:'preview-peer',name:'Preview classmate'}]} />
    <div className="mi-actions"><button type="button" className="btn" onClick={()=>setChecked(true)}>Check preview answers</button><button type="button" className="btn" onClick={()=>{setResponses({});setChecked(false);}}>Reset preview</button></div>
