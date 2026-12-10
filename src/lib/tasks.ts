@@ -23,6 +23,7 @@ export type Task = {
   spelling?: import('../spelling/model').Spelling;
   id: string;
   kind?: 'task' | 'section'; // sections are headings in the task list
+  starter?: boolean; // task 1 of a blank lesson, made when it opened; learners never see it while it is empty
   title: string;
   instructions: string;
   instrDoc?: JSONContent | null; // the instruction as rich text, when it has any formatting
@@ -65,10 +66,10 @@ export const newId = () => Math.random().toString(36).slice(2, 10);
 
 // Saving ---------------------------------------------------------------------
 
-export async function addTask(classId: string, itemId: string, order: number, kind: 'task' | 'section' = 'task', init?: { title: string; instructions: string; content: JSONContent }) {
+export async function addTask(classId: string, itemId: string, order: number, kind: 'task' | 'section' = 'task', init?: { title: string; instructions: string; content: JSONContent }, opts?: { id?: string; starter?: boolean }) {
   if(hasUnresolvedActivities(init?.content)) throw new Error('The activity cards could not be loaded. Reopen the original task before copying it.');
   if(init) init={...init,content:await rehomeActivityPictures(init.content,classId)};
-  const ref = doc(tasksCol(classId, itemId));
+  const ref = opts?.id ? doc(tasksCol(classId, itemId), opts.id) : doc(tasksCol(classId, itemId));
   const batch = writeBatch(db);
   const { content, key, activities } = init ? splitKey(init.content) : { content: { type: 'doc', content: [{ type: 'paragraph' }] } as JSONContent, key: {}, activities: {} };
   batch.set(ref, {
@@ -79,6 +80,7 @@ export async function addTask(classId: string, itemId: string, order: number, ki
     order,
     hidden: false,
     locked: false,
+    ...(opts?.starter ? { starter: true } : {}),
     createdAt: serverTimestamp(),
   });
   batch.set(keyRef(classId, itemId, ref.id), key);

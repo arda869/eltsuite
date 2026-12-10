@@ -14,6 +14,7 @@ type Reply = { status?: string; error?: string; requestId?: string; result?: Dra
 const call = httpsCallable<Record<string, unknown>, Reply>(getFunctions(undefined, 'us-central1'), 'lessonAssistant', { timeout: 930000 });
 const labels: Record<Mode, string> = { next: 'Create a task with AI', edit: 'Edit task with AI', differentiate: 'Differentiate task', answers: 'Fill missing answers' };
 
+export const FILE_AI_NEXT = 'elt:file-lesson-ai-next';
 export function FileLessonAi({ fileId, selectedTaskId, beforeOpen, onApplied }: { fileId: string; selectedTaskId?: string; beforeOpen: () => Promise<void>; onApplied: (taskId: string) => void }) {
   const enabled = useAiPilot();
   const [mode, setMode] = useState<Mode | null>(null);
@@ -50,6 +51,12 @@ export function FileLessonAi({ fileId, selectedTaskId, beforeOpen, onApplied }: 
     return () => { cancelled = true; window.clearInterval(timer); };
   }, [busy, draftFailed, fileId, mode, requestId, result]);
   const close = () => setDialogOpen(false);
+  // The blank lesson's “Make a task with AI” card opens the same window.
+  useEffect(() => {
+    const f = () => open('next');
+    window.addEventListener(FILE_AI_NEXT, f);
+    return () => window.removeEventListener(FILE_AI_NEXT, f);
+  });
   const open = (next: Mode) => {
     if (!enabled || busy) return;
     setMode(next); setDialogOpen(true); setDirection(''); setMinutes('0'); setResult(null); setError(''); setDraftFailed(false); setRequestId('');

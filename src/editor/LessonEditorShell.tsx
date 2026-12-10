@@ -98,7 +98,7 @@ export function LessonSuiteScriptMenu({ onTask, onLesson, disabledTask = false, 
 }
 
 /** An idle task shows its teacher answer view while the same editor stays mounted. */
-export function LessonTaskSurface({ children, content, classId = '', layout = 'single', colScroll = 'separate', onExit }: { children: ReactNode; content: JSONContent; classId?: string; layout?: 'single' | 'two' | 'two-wide' | 'media'; colScroll?: 'separate' | 'together'; onExit?: () => void | boolean | Promise<void | boolean> }) {
+export function LessonTaskSurface({ children, after, content, classId = '', layout = 'single', colScroll = 'separate', onExit }: { children: ReactNode; after?: ReactNode; content: JSONContent; classId?: string; layout?: 'single' | 'two' | 'two-wide' | 'media'; colScroll?: 'separate' | 'together'; onExit?: () => void | boolean | Promise<void | boolean> }) {
   const [editing, setEditing] = useState(true);
   const [error, setError] = useState('');
   const host = useRef<HTMLDivElement>(null);
@@ -126,5 +126,6 @@ export function LessonTaskSurface({ children, content, classId = '', layout = 's
       <button type="button" className="lesson-task-surface__edit" onClick={start}>Edit task</button>
       <LocalActivityMode.Provider value={true}><TaskRenderer content={answerView.content} responses={{}} revealed={answerView.key} disabled teacher reviewAllParts layout={layout} colScroll={colScroll} classId={classId} /></LocalActivityMode.Provider>
     </div>}
+    {after}
   </div>;
 }

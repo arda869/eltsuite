@@ -35,7 +35,9 @@ import { useNavigate } from 'react-router-dom';
 import { lessonLiveApi, type LessonTeacherState } from '../resourceHub/lessonLiveApi';
 import { StandaloneLessonInvite } from '../resourceHub/StandaloneLessonInvite';
 import { openMenuAt } from '../components/ContextMenu';
-import { FileLessonAi } from './FileLessonAi';
+import { FileLessonAi, FILE_AI_NEXT } from './FileLessonAi';
+import { LessonStart, isBlankTask } from '../editor/LessonStart';
+import { useAiPilot } from '../ai/pilot';
 import { IdentityDialog, IdentityMark, RefsContext } from '../components/Identity';
 import { lessonIdentities, refTargets, type ActivityIdentity } from '../lib/identity';
 import { PanelToggle, usePanels } from '../components/PanelToggles';
@@ -222,6 +224,7 @@ export function LessonFile({ d, canEdit, headerSlot, viewSlot }: { d: SharedDoc;
     finally { setLiveBusy(false); }
   };
   const [sel, setSel] = useState('');
+  const aiOn = useAiPilot();
   // Worksheet view: the lesson as A4 pages, as in a class lesson. Remembered on this device.
   const [sheet, setSheetState] = useState(() => {
     try {
@@ -279,6 +282,18 @@ export function LessonFile({ d, canEdit, headerSlot, viewSlot }: { d: SharedDoc;
   useEffect(() => {
     if (rows && !rows.some((r) => r.id === sel)) setSel(rows.find((r) => r.kind === 'task')?.id ?? rows[0]?.id ?? '');
   }, [rows, sel]);
+  // A blank lesson opens with task 1 ready to type in. Its id is fixed, so two people opening it at once make one task.
+  const startMade = useRef('');
+  useEffect(() => {
+    if (!rows || rows.length || !canEdit || startMade.current === d.id) return;
+    startMade.current = d.id;
+    void setDoc(doc(rowsCol(d.id), 'start'), { order: 0, kind: 'task', title: '', instructions: '', content: EMPTY, starter: true }).catch(() => { startMade.current = ''; });
+  }, [rows, canEdit, d.id]);
+  const dropStart = async (keep?: string) => {
+    const start = rows?.find(r => r.id === 'start');
+    if (!start || start.id === keep || rows!.length < 2 || !isBlankTask(start)) return;
+    await deleteDoc(doc(rowsCol(d.id), 'start')).catch(() => {});
+  };
   if (!rows) return <div className="dp-msg">Opening the lesson…</div>;
   const cur = rows.find((r) => r.id === sel);
   const savePending = (id: string) => {
@@ -367,7 +382,7 @@ export function LessonFile({ d, canEdit, headerSlot, viewSlot }: { d: SharedDoc;
             <div className="frame-inner" data-spelling-editor="true">
               <div className="frame-head">
                 <div className="lf-head">
-                  <input className="lf-title task-title input" defaultValue={cur.title} disabled={!canEdit} onChange={(e) => patch(cur.id, { title: e.target.value })} aria-label="Task title" />
+                  <input className="lf-title task-title input" defaultValue={cur.title} placeholder="Task title" disabled={!canEdit} onChange={(e) => patch(cur.id, { title: e.target.value })} aria-label="Task title" />
                   {cur.kind === 'task' && (cur.identity || canEdit) && (
                     <div className="aid-row">
                       {cur.identity ? <IdentityMark identity={cur.identity} onClick={canEdit ? () => setIdOpen(true) : undefined} /> : <button type="button" className="aid-add" onClick={() => setIdOpen(true)}><span className="aid-add-ic" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg></span> Add an activity type</button>}
@@ -385,7 +400,7 @@ export function LessonFile({ d, canEdit, headerSlot, viewSlot }: { d: SharedDoc;
                 {cur.kind === 'section' && <span className="hint">A section groups the tasks under it, as in a class lesson.</span>}
               </div>
               {cur.kind === 'task' && <div className="frame-body lf-body">
-                {canEdit ? <LessonTaskSurface key={cur.id} content={cur.content ?? EMPTY} classId={'user:' + d.owner} layout={cur.layout} colScroll={cur.colScroll} onExit={flushPending}><TaskEditor key={editorNonce} compact content={cur.content ?? EMPTY} onChange={(c) => patch(cur.id, { content: c }, 900)} classId={'user:' + d.owner} taskContext={cur.instructions} taskTitle={cur.title} suiteScriptEnabled onSchemaReady={validate => { suiteValidate.current = validate; }} onSuiteScriptTask={() => void openSuiteScript('task')} /></LessonTaskSurface> : <TaskRenderer content={splitKey(cur.content ?? EMPTY, true).content} responses={{}} disabled layout={cur.layout ?? 'single'} colScroll={cur.colScroll ?? 'separate'} classId={'user:' + d.owner} />}
+                {canEdit ? <LessonTaskSurface key={cur.id} content={cur.content ?? EMPTY} classId={'user:' + d.owner} layout={cur.layout} colScroll={cur.colScroll} onExit={flushPending} after={rows.length === 1 && <LessonStart lesson={'file/' + d.id} blank={isBlankTask({ ...cur, ...pendingChanges.current[cur.id] })} onAi={aiOn ? () => window.dispatchEvent(new Event(FILE_AI_NEXT)) : undefined} onSuiteScript={() => void openSuiteScript('task')} />}><TaskEditor key={editorNonce} compact content={cur.content ?? EMPTY} onChange={(c) => patch(cur.id, { content: c }, 900)} classId={'user:' + d.owner} taskContext={cur.instructions} taskTitle={cur.title} suiteScriptEnabled onSchemaReady={validate => { suiteValidate.current = validate; }} onSuiteScriptTask={() => void openSuiteScript('task')} /></LessonTaskSurface> : <TaskRenderer content={splitKey(cur.content ?? EMPTY, true).content} responses={{}} disabled layout={cur.layout ?? 'single'} colScroll={cur.colScroll ?? 'separate'} classId={'user:' + d.owner} />}
               </div>}
             </div>
           </div>
@@ -397,7 +412,7 @@ export function LessonFile({ d, canEdit, headerSlot, viewSlot }: { d: SharedDoc;
   return (
     <>
     {headerSlot && createPortal(<div className="lf-header-controls">
-      {canEdit && <FileLessonAi fileId={d.id} selectedTaskId={cur?.kind === 'task' ? cur.id : undefined} beforeOpen={flushPending} onApplied={id => { if (id && id !== 'lesson') setSel(id); }} />}
+      {canEdit && <FileLessonAi fileId={d.id} selectedTaskId={cur?.kind === 'task' ? cur.id : undefined} beforeOpen={flushPending} onApplied={id => { if (id && id !== 'lesson') { setSel(id); void dropStart(id); } }} />}
       {canEdit && <LessonSuiteScriptMenu onTask={() => void openSuiteScript('task')} onLesson={() => void openSuiteScript('activity')} disabledTask={!cur} disabledLesson={!rows.length} />}
       {/* Everything about the lesson as a whole: what it becomes in a class, adding it to one, teaching it live and its history. */}
       <button type="button" className="btn small-btn lf-lesson-menu" aria-haspopup="menu" onClick={event => openMenuAt(event.currentTarget, [
@@ -425,7 +440,7 @@ export function LessonFile({ d, canEdit, headerSlot, viewSlot }: { d: SharedDoc;
           {rows.map((r, i) => (
             <Fragment key={r.id}>
               {canEdit && <TaskInsert label={'Insert before ' + (r.title || 'this task')} ai={false} open={insertAt === r.id} onOpenChange={o => setInsertAt(o ? r.id : null)} onChoose={(k, placement) => { setInsertAt(null); if (k === 'section') void add('section', placement === 'end' ? null : r); else if (k === 'blank') void add('task', placement === 'end' ? null : r); }} />}
-              <div className={'task-row lf-row k-' + r.kind + (r.id === sel ? ' on' : '') + (dragId === r.id ? ' dragging' : '') + (dropAt === i ? ' drop-before' : '') + (dropAt === rows.length && i === rows.length - 1 ? ' drop-after' : '')}
+              <div className={'task-row k-' + r.kind + (r.id === sel ? ' on' : '') + (dragId === r.id ? ' dragging' : '') + (dropAt === i ? ' drop-before' : '') + (dropAt === rows.length && i === rows.length - 1 ? ' drop-after' : '')}
                 draggable={canEdit}
                 onDragStart={e => { setDragId(r.id); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', r.id); }}
                 onDragOver={e => { if (!dragId) return; e.preventDefault(); const b = e.currentTarget.getBoundingClientRect(); setDropAt(e.clientY < b.top + b.height / 2 ? i : i + 1); }}
@@ -434,7 +449,7 @@ export function LessonFile({ d, canEdit, headerSlot, viewSlot }: { d: SharedDoc;
                 {canEdit && <span className="drag-handle" aria-hidden="true" title="Drag to move">⋮⋮</span>}
                 <button type="button" className="task-pick" onClick={() => setSel(r.id)} onKeyDown={e => { if (canEdit && e.key === 'Delete') { e.preventDefault(); void removeRow(r); } }} aria-keyshortcuts={canEdit ? 'Delete' : undefined}>
                   {r.kind === 'task' && <span className="n">{++n}</span>}
-                  <span className={r.kind === 'section' ? 'section-row' : ''}>{r.title || (r.kind === 'section' ? 'Section' : 'Task')}</span>
+                  <span className={r.kind === 'section' ? 'section-row' : ''}>{r.title || (r.kind === 'section' ? 'Section' : 'Untitled task')}</span>
                 </button>
                 {canEdit && (
                   <span className="row-actions">
@@ -527,9 +542,9 @@ export function LessonFile({ d, canEdit, headerSlot, viewSlot }: { d: SharedDoc;
         ) : cur ? (
           taskBlock
         ) : (
-          <div className="ma-empty">
-            <strong>Start the lesson</strong>
-            <span className="hint">Add tasks and sections. Everything you can put in a class lesson works here.</span>
+          canEdit ? <div className="dp-msg">Opening the task…</div> : <div className="ma-empty">
+            <strong>No tasks yet</strong>
+            <span className="hint">The tasks will appear here as they’re added.</span>
           </div>
         )}</>}
         {cur?.kind === 'task' && !learnerPreview && (canEdit || cur.teacherNotes) && (

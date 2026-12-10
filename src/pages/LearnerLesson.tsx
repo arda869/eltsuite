@@ -1,3 +1,4 @@
+import { isBlankTask } from '../editor/LessonStart';
 import type { JSONContent } from '@tiptap/react';
 import { FlashItemLearner } from '../flash/FlashItem';
 import { LearnerVersionComparison } from '../communicative/VersionComparison';
@@ -181,6 +182,7 @@ export function LearnerLesson() {
   const tasks = useMemo(() => {
     const out: (Task & { needsLevel?: boolean; levels?: Task[] })[] = [];
     for (const m of withBodies) {
+      if (m.starter && isBlankTask(m)) continue; // task 1 of a blank lesson, not written yet
       if (isVariant(m) && withBodies.some((x) => x.id === m.family)) continue;
       const fam = familyOf(withBodies, m).filter(canOpen);
       if (!fam.length) continue;

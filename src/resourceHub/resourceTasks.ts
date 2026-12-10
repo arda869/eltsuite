@@ -157,3 +157,15 @@ export function adaptedResourceTasks(value: AdaptedResource): ImportedTask[] {
   ].map((item, index) => ({ ...item, line: index + 1 }));
 }
 
+
+/** The parts of an activity a teacher can copy into a lesson: its learner sections, or the built-in parts. */
+export function learnerParts(activity: HubActivity): { id: string; title: string; detail: string }[] {
+  return activity.editorSections?.length
+    ? activity.editorSections.filter(section => section.audience === 'learner').map(section => ({ id: section.id, title: section.versionLabel ? `${section.title} · ${section.versionLabel}` : section.title, detail: section.instructions || 'Editable learner section' }))
+    : copyParts.map(part => ({ ...part }));
+}
+
+/** The tasks to copy for the chosen parts, with teacher notes and keys kept private. */
+export function tasksFor(activity: HubActivity, selected: Set<string>): ImportedTask[] {
+  return activity.editorSections?.length ? publishedTasks(activity, selected) : resourceTasks(selected);
+}

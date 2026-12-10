@@ -70,6 +70,10 @@ import { DEFAULT_CODES, useAnnotations } from '../lib/annotations';
 import { AnnotationLayer } from '../components/AnnotationLayer';
 import { CopyDialog } from '../components/CopyDialog';
 import { ImportTasksDialog } from '../components/ImportTasksDialog';
+import { LessonStart, isBlankTask } from '../editor/LessonStart';
+import { HubPicker } from '../resourceHub/HubPicker';
+import { appendTasksFromImport, visibleTaskCount } from '../lib/transfer';
+import type { ImportedTask } from '../lib/textformat';
 import { VersionsDialog } from '../components/VersionsDialog';
 import { roleIn } from '../lib/coteach';
 import { WorksheetDialog } from '../components/WorksheetDialog';
@@ -580,6 +584,7 @@ export function LessonEditor() {
   const [importing, setImporting] = useState(false);
   const aiPilot=useAiPilot();
   const [materialImport,setMaterialImport]=useState(false);
+  const [hubOpen,setHubOpen]=useState(false);
   const [taskStart,setTaskStart]=useState(false);
   const [openTaskInsert,setOpenTaskInsert]=useState<string|null>(null);
   const [fromLib, setFromLib] = useState(false);
@@ -697,6 +702,16 @@ export function LessonEditor() {
     if (phone && !preview && !(teachingHere && !editWhileTeaching)) (setEditWhileTeaching(false), setPreview(true));
   }, [phone, preview, teachingHere, editWhileTeaching]);
   const mode: Mode = preview ? 'preview' : teachingHere && !editWhileTeaching ? (present ? 'present' : 'teach') : 'edit';
+  // A blank lesson opens with task 1 ready to type in. Its id is fixed, so two teachers opening it at once make one task.
+  const startMade = useRef('');
+  useEffect(() => {
+    const scope = `${classId}:${itemId}`;
+    if (viewer || mode !== 'edit' || !item || item.id !== itemId || item.type !== 'lesson' || loadedTaskScope !== scope || rawTasks.length || startMade.current === scope) return;
+    startMade.current = scope;
+    addTask(classId, itemId, 0, 'task', { title: '', instructions: '', content: { type: 'doc', content: [{ type: 'paragraph' }] } }, { id: 'start', starter: true })
+      .then(id => setSelected(id))
+      .catch(() => { startMade.current = ''; });
+  }, [viewer, mode, item, itemId, classId, loadedTaskScope, rawTasks.length]);
   async function startTeaching() {
     if (!teachingHere && item?.type === 'lesson') await toggleTeaching();
   }
@@ -881,13 +896,32 @@ export function LessonEditor() {
     const at=rest.findIndex(r=>r.id===anchor);if(at<0)return;
     rest.splice(at,0,...moving);const batch=writeBatch(db);rest.forEach((r,i)=>batch.update(r.ref,{order:i}));await batch.commit();
   }
-  const finishInserted=async(ids:string[],select=true)=>{try{await placeInserted(ids);if(select&&ids[0])setSelected(ids[0]);}catch{setCopyMsg('The task was added, but its position could not be saved. Drag it into place.');}};
-  const insertAt=async(before:string|null,kind:'blank'|'import'|'ai'|'section'|'lesson')=>{
+  // A way to start chosen under an empty task 1: what it makes takes that task's place.
+  const replaceBlank = useRef<string|null>(null);
+  const dropBlank=async(ids:string[])=>{
+    const blank=replaceBlank.current;replaceBlank.current=null;
+    if(!blank||ids.includes(blank))return;
+    const snap=await getDoc(taskRef(classId,itemId,blank)).catch(()=>null);
+    if(snap?.exists()&&isBlankTask(snap.data() as Task))await deleteTask(classId,itemId,blank).catch(()=>{});
+  };
+  const finishInserted=async(ids:string[],select=true)=>{try{await placeInserted(ids);await dropBlank(ids);if(select&&ids[0])setSelected(ids[0]);}catch{setCopyMsg('The task was added, but its position could not be saved. Drag it into place.');}};
+  const insertAt=async(before:string|null,kind:'blank'|'import'|'ai'|'section'|'lesson'|'hub')=>{
     try {
       if(await flush()===false)return;insertBefore.current=before;
-      if(kind==='blank')await newBlankTask();else if(kind==='section')await newSection();else if(kind==='ai')setTaskStart(true);else if(kind==='import')setMaterialImport(true);else setImporting(true);
+      if(kind==='blank')await newBlankTask();else if(kind==='section')await newSection();else if(kind==='ai')setTaskStart(true);else if(kind==='import')setMaterialImport(true);else if(kind==='hub')setHubOpen(true);else setImporting(true);
     } catch { insertBefore.current=null;setCopyMsg('The task could not be added. Please try again.'); }
   };
+  async function addFromHub(chosen: ImportedTask[]) {
+    const saved = await getDocs(tasksCol(classId, itemId));
+    const order = saved.docs.reduce((max, t) => Math.max(max, Number(t.data().order) || 0), -1) + 1;
+    const ids = await appendTasksFromImport(classId, itemId, chosen, order);
+    const visible = saved.docs.filter(t => t.data().kind !== 'section' && !t.data().hidden && !(t.id === replaceBlank.current)).length;
+    await updateItem(classId, itemId, { taskCount: visible + visibleTaskCount(chosen) }).catch(() => {});
+    setHubOpen(false);
+    const first = ids[chosen.findIndex(t => !t.hidden && t.kind !== 'section')] ?? ids[0];
+    await finishInserted(first ? [first, ...ids.filter(id => id !== first)] : ids);
+    setCopyMsg(chosen.length === 1 ? 'Task added from the Resource Hub.' : `${chosen.length} tasks added from the Resource Hub.`);
+  }
   async function newTask() {
     await insertAt(null, 'blank');
   }
@@ -1043,7 +1077,15 @@ export function LessonEditor() {
                   )}
                 </div>
                 <div className="frame-body">
-                  <LessonTaskSurface content={draft.content} classId={classId} layout={task.layout} colScroll={task.colScroll} onExit={flush}><TaskEditor
+                  <LessonTaskSurface content={draft.content} classId={classId} layout={task.layout} colScroll={task.colScroll} onExit={flush} after={!viewer && rawTasks.length === 1 && item?.type === 'lesson' && <LessonStart
+                    lesson={`${classId}/${itemId}`}
+                    blank={isBlankTask({ ...draft, kind: task.kind, identity: task.identity })}
+                    onAi={aiPilot ? () => { replaceBlank.current = task.id; void insertAt(task.id, 'ai'); } : undefined}
+                    onImport={aiPilot ? () => { replaceBlank.current = task.id; void insertAt(task.id, 'import'); } : undefined}
+                    onSuiteScript={() => openSuiteStructure('task')}
+                    onLesson={() => { replaceBlank.current = task.id; void insertAt(task.id, 'lesson'); }}
+                    onHub={() => { replaceBlank.current = task.id; void insertAt(task.id, 'hub'); }}
+                  />}><TaskEditor
                     onSuiteScriptTask={task.kind !== 'section' ? () => openSuiteStructure('task') : undefined}
                     key={editorKey}
                     compact
@@ -1253,7 +1295,7 @@ export function LessonEditor() {
               onBlur={(e) => e.target.value.trim() && e.target.value.trim() !== item.title && updateItem(classId, itemId, { title: e.target.value.replace(/\s+/g, ' ').trim() })}
             />
             {tasks.map((t, i) => (<Fragment key={t.id}>
-              {!viewer&&!teachingHere&&!preview&&!isVariant(t)&&<TaskInsert label={'Insert before '+t.title} ai={aiPilot} open={openTaskInsert===t.id} onOpenChange={open=>setOpenTaskInsert(open?t.id:null)} onChoose={(kind, placement)=>kind==='quiz'?setQuizOpen(true):void insertAt(placement === 'end' ? null : t.id,kind)}/>}
+              {!viewer&&!teachingHere&&!preview&&!isVariant(t)&&<TaskInsert label={'Insert before '+t.title} ai={aiPilot} hub open={openTaskInsert===t.id} onOpenChange={open=>setOpenTaskInsert(open?t.id:null)} onChoose={(kind, placement)=>kind==='quiz'?setQuizOpen(true):void insertAt(placement === 'end' ? null : t.id,kind)}/>}
               <div
                 className={'task-row' + (isVariant(t) ? ' variant-row' : '') + (t.id === selected ? ' on' : '') + (dragId === t.id ? ' dragging' : '') + (dropAt === i ? ' drop-before' : '') + (dropAt === tasks.length && i === tasks.length - 1 ? ' drop-after' : '')}
                 draggable={!isVariant(t)}
@@ -1345,7 +1387,7 @@ export function LessonEditor() {
                 )}
               </div>
             </Fragment>))}
-            {!viewer&&!teachingHere&&!preview&&<TaskInsert label="Add at the end" text="Add a task" ai={aiPilot} open={openTaskInsert==='end'} onOpenChange={open=>setOpenTaskInsert(open?'end':null)} onChoose={kind=>kind==='quiz'?setQuizOpen(true):void insertAt(null,kind)}/>}
+            {!viewer&&!teachingHere&&!preview&&<TaskInsert label="Add at the end" text="Add a task" ai={aiPilot} hub open={openTaskInsert==='end'} onOpenChange={open=>setOpenTaskInsert(open?'end':null)} onChoose={kind=>kind==='quiz'?setQuizOpen(true):void insertAt(null,kind)}/>}
           </nav>} settings={<>{livePanel && (popout ? <aside className="task-side live-panel live-popout-placeholder"><span className="live-popout-note"><b>Live answers are in their own window.</b> Move it to your other screen. Docking brings it back here, at the same place.</span><button type="button" className="btn small-btn" onClick={() => popout?.window.focus()}>Show the window</button><button type="button" className="btn small-btn" onClick={dock}>Dock back</button></aside> : livePanel)}
 {task && draft && viewer && (
             <aside className="task-side" aria-label="Viewing">
@@ -1566,15 +1608,15 @@ export function LessonEditor() {
                       </button>
                     </span>
                   </div>
-                ) : tasks.length ? (
+                ) : tasks.length || (!viewer && item?.type === 'lesson' && mode === 'edit') ? (
                   <div className="frame-loading">
                     <Loader label="Opening the task" />
                   </div>
                 ) : (
                   <h2>Add the first task</h2>
                 )}
-                {!tasks.length && <p>A lesson is a set of tasks. Each task is like a page: a short title, a bold instruction, then the text and questions.</p>}
-                {!tasks.length && (
+                {!tasks.length && (viewer || item?.type !== 'lesson' || mode !== 'edit') && <p>A lesson is a set of tasks. Each task is like a page: a short title, a bold instruction, then the text and questions.</p>}
+                {!tasks.length && !viewer && (item?.type !== 'lesson' || mode !== 'edit') && (
                   <span style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
                     <button className="btn primary" onClick={newTask}>
                       + New task
@@ -1788,6 +1830,7 @@ export function LessonEditor() {
       )}
       {taskStart&&<LessonToolDialog classId={classId} itemId={itemId} mode="next" onClose={()=>{setTaskStart(false);insertBefore.current=null;}} onApplied={id=>{void finishInserted([id]);setTaskTry(n=>n+1);}} onBlank={()=>{setTaskStart(false);void newBlankTask();}} onImport={()=>{setTaskStart(false);setMaterialImport(true);}}/>}
       {materialImport&&<MaterialImport classId={classId} itemId={itemId} creationType={item?.type||'lesson'} onClose={()=>{setMaterialImport(false);insertBefore.current=null;}} onDone={(_,id)=>{setMaterialImport(false);void finishInserted([id]);setCopyMsg('Reviewed task added.');}}/>}
+      {hubOpen && <HubPicker classLevel={c?.level ?? ''} onClose={() => { setHubOpen(false); insertBefore.current = null; replaceBlank.current = null; }} onAdd={addFromHub} />}
       {importing && <ImportTasksDialog classId={classId} itemId={itemId} onClose={() => {setImporting(false);insertBefore.current=null;}} onDone={(m, id, ids) => {setCopyMsg(m);if(id)void finishInserted(ids??[id]);}} />}
       {copyMsg && (
         <div className="toasts">

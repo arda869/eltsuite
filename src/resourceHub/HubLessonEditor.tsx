@@ -1,6 +1,7 @@
 import { LessonTaskSurface, LessonEditorShell, LessonSettingsTabs, LessonSetting as Fold, useLessonPaperSplit, LessonPaperDivider } from '../editor/LessonEditorShell';
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { TaskEditor } from '../editor/TaskEditor';
+import { LessonStart, isBlankTask } from '../editor/LessonStart';
 import { NotesEditor, NotesView } from '../editor/NotesEditor';
 import { PresenterNotes, usePresenterNotes } from '../components/PresenterNotes';
 import { InstrEditor, InstrView } from '../editor/InstrEditor';
@@ -154,7 +155,7 @@ export function HubLessonEditor({ draft, editable, active, setActive, patch, pat
       )}
       <div className="frame-body">
         {editable ? (
-          <LessonTaskSurface key={frameSection.id} content={frameSection.content} layout={frameSection.suiteScriptTaskMeta?.layout} colScroll={frameSection.suiteScriptTaskMeta?.colScroll}><TaskEditor key={frameSection.id} onSuiteScriptTask={!teacher ? onSuiteScriptTask : undefined} compact content={frameSection.content} onChange={(content) => patchSection(frameSection.id, { content })} classId="" suiteScriptAudience="resourceHub" suiteScriptEnabled suiteScriptLearnerSeat={learnerSeat} suiteScriptPreviewAudience={teacher ? 'teacher' : 'learner'} textOnly={teacher} label={frameSection.title} taskTitle={frameSection.title} taskContext={frameSection.instructions} /></LessonTaskSurface>
+          <LessonTaskSurface key={frameSection.id} content={frameSection.content} layout={frameSection.suiteScriptTaskMeta?.layout} colScroll={frameSection.suiteScriptTaskMeta?.colScroll} after={!teacher && sections.filter(s => s.audience === 'learner').length === 1 && <LessonStart lesson={'hub/' + draft.id} blank={isBlankTask(frameSection)} onSuiteScript={onSuiteScriptTask} />}><TaskEditor key={frameSection.id} onSuiteScriptTask={!teacher ? onSuiteScriptTask : undefined} compact content={frameSection.content} onChange={(content) => patchSection(frameSection.id, { content })} classId="" suiteScriptAudience="resourceHub" suiteScriptEnabled suiteScriptLearnerSeat={learnerSeat} suiteScriptPreviewAudience={teacher ? 'teacher' : 'learner'} textOnly={teacher} label={frameSection.title} taskTitle={frameSection.title} taskContext={frameSection.instructions} /></LessonTaskSurface>
         ) : (
           <LocalActivityMode.Provider value={true}><TaskRenderer content={splitKey(frameSection.content, true).content} responses={{}} disabled classId="" /></LocalActivityMode.Provider>
         )}

@@ -96,6 +96,7 @@ export async function appendTasksFromImport(classId: string, itemId: string, tas
     if (t.notes) b.set(notesRef(classId, itemId, ref.id), { text: t.notes, updatedAt: serverTimestamp() });
     await b.commit();
   }
+  return refs.map(ref => ref.id);
 }
 
 export function visibleTaskCount(tasks: ImportedTask[]) {

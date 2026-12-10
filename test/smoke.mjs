@@ -264,6 +264,125 @@ const J = {
     }
     return s;
   },
+  'Blank lesson: task 1 opens ready with ways to start, and learners never see it empty': async b => {
+    const s = await session(b);
+    await s.p.setViewportSize({ width: 1440, height: 900 });
+    const makeLesson = (id, title) => s.p.evaluate(({ c, item, id, title }) => {
+      const fs = JSON.parse(localStorage.getItem('mockfs'));
+      fs[`classes/${c}/items/${id}`] = { ...fs[`classes/${c}/items/${item}`], title, type: 'lesson', order: 90, hidden: false, locked: false, taskCount: 0 };
+      localStorage.setItem('mockfs', JSON.stringify(fs));
+    }, { c: s.demo.classId, item: s.demo.itemId, id, title });
+    await makeLesson('blank-start-a', 'Blank A');
+    await makeLesson('blank-start-b', 'Blank B');
+    await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/blank-start-a`);
+    await see(s.p, '.lesson-start', 'the ways to start a blank lesson', 30000);
+    if (await s.p.getByText('Add the first task', { exact: true }).count()) throw Error('The old empty lesson screen still shows.');
+    if (await s.p.locator('.task-list .task-row').count() !== 1) throw Error('A blank lesson does not open with exactly one task.');
+    for (const card of ['Paste from an AI chat', 'From another lesson', 'From the Resource Hub']) if (!await s.p.locator('.lesson-start__card').filter({ hasText: card }).count()) throw Error('Missing way to start: ' + card);
+    for (const pill of ['Gap fill', 'Multiple choice', 'Matching', 'Reading text', 'Speaking prompt', 'Find someone who']) if (!await s.p.locator('.lesson-start__pill').filter({ hasText: pill }).count()) throw Error('Missing quick element: ' + pill);
+    // The options sit right under the task, in the place it will fill.
+    const [editor, start] = await Promise.all([s.p.locator('.frame-body .ProseMirror').first().boundingBox(), s.p.locator('.lesson-start').boundingBox()]);
+    if (!editor || !start || start.y > editor.y + editor.height + 48 || start.y + 120 > 900) throw Error('The ways to start are not under the task.');
+    // A quick element goes into the task, and the options go.
+    await s.p.locator('.lesson-start__pill').filter({ hasText: 'Matching' }).click();
+    await s.p.locator('.lesson-start').waitFor({ state: 'detached' });
+    await s.p.waitForFunction(() => /"type":"match/.test(localStorage.getItem('mockfs') || '') , null, { timeout: 15000 });
+    await s.p.reload();
+    await s.p.locator('.frame-body .ProseMirror').first().waitFor();
+    await s.p.waitForTimeout(1000);
+    if (await s.p.locator('.lesson-start').count()) throw Error('The ways to start came back once the task had something in it.');
+    // Opening lesson B makes its empty task 1; learners see none of it.
+    await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/blank-start-b`);
+    await see(s.p, '.lesson-start', 'the ways to start lesson B', 30000);
+    await s.p.goto(`${BASE}/dev.html?as=Mia`);
+    await s.p.waitForFunction(async () => !!window.__mockReady && (await window.__mockReady, sessionStorage.getItem('mockuid') !== 'teacher1'));
+    await s.p.goto(`${BASE}/learn/blank-start-a`);
+    await s.p.locator('.task-row').first().waitFor({ timeout: 30000 });
+    await s.p.goto(`${BASE}/learn/blank-start-b`);
+    await s.p.waitForTimeout(2500);
+    if (await s.p.locator('.task-row').count()) throw Error('Learners can see an empty task 1.');
+    return s;
+  },
+  'Blank lesson: a Resource Hub activity drops into an empty lesson in one step': async b => {
+    const s = await session(b);
+    await s.p.setViewportSize({ width: 1440, height: 900 });
+    await s.p.evaluate(({ c, item }) => {
+      const fs = JSON.parse(localStorage.getItem('mockfs'));
+      fs[`classes/${c}/items/blank-hub`] = { ...fs[`classes/${c}/items/${item}`], title: 'From the Hub', type: 'lesson', order: 91, hidden: false, taskCount: 0 };
+      localStorage.setItem('mockfs', JSON.stringify(fs));
+    }, { c: s.demo.classId, item: s.demo.itemId });
+    await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/blank-hub`);
+    await see(s.p, '.lesson-start', 'the ways to start a blank lesson', 30000);
+    await s.p.locator('.lesson-start__card').filter({ hasText: 'From the Resource Hub' }).click();
+    await see(s.p, '.hub-pick .library-task-row', 'a Resource Hub activity to choose');
+    await s.p.locator('.hub-pick .library-task-row').first().click();
+    await s.p.getByRole('button', { name: 'Add to this lesson', exact: true }).click();
+    await s.p.locator('.hub-pick').waitFor({ state: 'detached', timeout: 30000 });
+    await s.p.waitForFunction(() => document.querySelectorAll('.task-list .task-row').length > 2, null, { timeout: 30000 });
+    // The activity took the empty task's place.
+    await s.p.waitForFunction(c => !localStorage.getItem('mockfs').includes(`"classes/${c}/items/blank-hub/tasks/start"`), s.demo.classId, { timeout: 15000 });
+    if (await s.p.locator('.task-list .task-row').filter({ hasText: 'Untitled task' }).count()) throw Error('The empty task 1 stayed after the Hub activity was added.');
+    // The same window is in Add a task, for any lesson.
+    await s.p.locator('summary[aria-label="Add a task at the end"]').click();
+    await s.p.getByRole('tab', { name: 'Resource Hub' }).click();
+    await see(s.p, '.library-task-row', 'From the Resource Hub in Add a task');
+    return s;
+  },
+  'Lesson files: a blank file starts the same way and its task list matches a class lesson': async b => {
+    const s = await session(b);
+    await s.p.setViewportSize({ width: 1440, height: 900 });
+    await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
+    await s.p.locator('.task-list .task-row').nth(2).waitFor();
+    const rows = sel => s.p.evaluate(sel => [...document.querySelectorAll(sel)].filter(r => r.querySelector('.n')).slice(0, 3).map(r => { const b = r.getBoundingClientRect(); const n = r.querySelector('.n')?.getBoundingClientRect(); return { y: b.y, h: b.height, nx: n ? n.x - b.x : 0 }; }), sel);
+    const cls = await rows('.task-list > .task-row');
+    await s.p.evaluate(() => {
+      const fs = JSON.parse(localStorage.getItem('mockfs'));
+      const doc = id => ({ owner: 'teacher1', ownerName: 'Arda', title: 'Blank file', kind: 'lesson', standaloneLesson: true, docKey: id, members: {}, memberIds: [], createdAt: Date.now(), updatedAt: Date.now() });
+      fs['sharedDocs/blank-file'] = doc('blank-file');
+      fs['sharedDocs/list-file'] = { ...doc('list-file'), title: 'Three tasks' };
+      ['Warm-up', 'Gap fill', 'Speaking'].forEach((title, i) => { fs[`sharedDocs/list-file/tasks/t${i}`] = { order: i, kind: 'task', title, instructions: 'Do it.', content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Hello' }] }] } }; });
+      localStorage.setItem('mockfs', JSON.stringify(fs));
+    });
+    await s.p.goto(`${BASE}/doc/list-file`);
+    await s.p.locator('.lf-side .task-row').nth(2).waitFor();
+    await s.p.waitForTimeout(800);
+    const file = await rows('.lf-side .task-row');
+    for (let i = 0; i < 3; i++) {
+      if (Math.abs(file[i].h - cls[i].h) > 2) throw Error(`Task rows are a different height: file ${file[i].h}, class ${cls[i].h}.`);
+      if (Math.abs(file[i].nx - cls[i].nx) > 2) throw Error('Task numbers sit in a different place from a class lesson.');
+    }
+    if (Math.abs((file[2].y - file[1].y) - (cls[2].y - cls[1].y)) > 2) throw Error(`Tasks are spaced differently: file ${file[2].y - file[1].y}, class ${cls[2].y - cls[1].y}.`);
+    await s.p.goto(`${BASE}/doc/blank-file`);
+    await see(s.p, '.lesson-start', 'the ways to start a blank lesson file', 30000);
+    const title = await s.p.getByRole('textbox', { name: 'Task title' }).boundingBox();
+    if (!title || title.width < 60) throw Error('The empty task title cannot be seen.');
+    if (!await s.p.locator('.lesson-start__card').filter({ hasText: 'Paste from an AI chat' }).count()) throw Error('The SuiteScript way to start is missing in lesson files.');
+    await s.p.locator('.lesson-start__pill').filter({ hasText: 'Gap fill' }).click();
+    await s.p.locator('.lf-body .gap-node').first().waitFor();
+    return s;
+  },
+  'Blank lesson: “Hide these” turns the ways to start off, and Settings brings them back': async b => {
+    const s = await session(b);
+    await s.p.setViewportSize({ width: 1440, height: 900 });
+    const open = async id => {
+      await s.p.evaluate(({ c, item, id }) => { const fs = JSON.parse(localStorage.getItem('mockfs')); fs[`classes/${c}/items/${id}`] = { ...fs[`classes/${c}/items/${item}`], title: id, type: 'lesson', order: 92, taskCount: 0 }; localStorage.setItem('mockfs', JSON.stringify(fs)); }, { c: s.demo.classId, item: s.demo.itemId, id });
+      await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${id}`);
+      await s.p.locator('.task-list .task-row').first().waitFor({ timeout: 30000 });
+      await s.p.waitForTimeout(1200);
+    };
+    await open('hide-a');
+    await s.p.getByRole('button', { name: 'Hide these', exact: true }).click();
+    await s.p.locator('.lesson-start').waitFor({ state: 'detached' });
+    await open('hide-b');
+    if (await s.p.locator('.lesson-start').count()) throw Error('The ways to start came back after Hide these.');
+    await s.p.goto(`${BASE}/settings#set-editing`);
+    const toggle = s.p.getByRole('switch', { name: 'Ways to start a blank lesson' });
+    if (await toggle.getAttribute('aria-checked') !== 'false') throw Error('Settings does not show the ways to start as off.');
+    await toggle.click();
+    await open('hide-c');
+    await see(s.p, '.lesson-start', 'the ways to start, back on');
+    return s;
+  },
   'Lesson editors: the paper instruction is written under the screen instruction': async b => {
     const s = await session(b);
     await s.p.setViewportSize({ width: 1440, height: 900 });

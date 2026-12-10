@@ -9,7 +9,7 @@ import { updateItem, type ClassDoc, type Item } from '../lib/classes';
 import { appendTasksFromImport, createLessonFromImport, visibleTaskCount } from '../lib/transfer';
 import { Select } from '../components/Select';
 import type { HubActivity } from './catalog';
-import { copyParts, publishedTasks, resourceTasks } from './resourceTasks';
+import { learnerParts, tasksFor } from './resourceTasks';
 import { recordResourceMetric } from './usageMetrics';
 
 type ClassLesson = Pick<Item, 'id' | 'title' | 'type' | 'hidden' | 'taskCount'>;
@@ -22,7 +22,7 @@ export function ResourceCopy({ activity, onClose, preferredClassId }: { activity
   const [lessons, setLessons] = useState<ClassLesson[] | null>(null);
   const [destination, setDestination] = useState('new');
   const [newTitle, setNewTitle] = useState(activity.title);
-  const availableParts = activity.editorSections?.length ? activity.editorSections.filter(section => section.audience === 'learner').map(section => ({ id: section.id, title: section.versionLabel ? `${section.title} · ${section.versionLabel}` : section.title, detail: section.instructions || 'Editable learner section' })) : [...copyParts];
+  const availableParts = learnerParts(activity);
   const [parts, setParts] = useState<Set<string>>(() => new Set(availableParts.map(part => part.id)));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -66,7 +66,7 @@ export function ResourceCopy({ activity, onClose, preferredClassId }: { activity
     if (destination === 'new' && !newTitle.trim()) { setError('Enter a name for the new lesson.'); return; }
     setBusy(true); setError('');
     try {
-      const chosen = activity.editorSections?.length ? publishedTasks(activity, parts) : resourceTasks(parts);
+      const chosen = tasksFor(activity, parts);
       let itemId = destination;
       let title = lessons?.find(lesson => lesson.id === destination)?.title ?? newTitle.trim();
       if (destination === 'new') {
