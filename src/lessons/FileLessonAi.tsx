@@ -12,7 +12,7 @@ type Mode = 'next' | 'edit' | 'differentiate' | 'answers';
 type Draft = { title?: string; instructions?: string; content?: JSONContent; key?: AnswerKey; notes?: string; summary?: string; entries?: { taskId: string; questionId: string; key: unknown; reason: string }[]; issues?: string[] };
 type Reply = { status?: string; error?: string; requestId?: string; result?: Draft; applied?: boolean; taskId?: string };
 const call = httpsCallable<Record<string, unknown>, Reply>(getFunctions(undefined, 'us-central1'), 'lessonAssistant', { timeout: 930000 });
-const labels: Record<Mode, string> = { next: 'Create a task with AI', edit: 'Edit task with AI', differentiate: 'Differentiate task', answers: 'Fill missing answers' };
+const labels: Record<Mode, string> = { next: 'Make a task with AI', edit: 'Edit task with AI', differentiate: 'Differentiate task', answers: 'Fill missing answers' };
 
 export const FILE_AI_NEXT = 'elt:file-lesson-ai-next';
 export function FileLessonAi({ fileId, selectedTaskId, beforeOpen, onApplied }: { fileId: string; selectedTaskId?: string; beforeOpen: () => Promise<void>; onApplied: (taskId: string) => void }) {

@@ -141,7 +141,7 @@ async function seedLegacyFigures(design, blank = false) {
 }
 
 async function openRecordingComposer(page, name) {
-  await page.getByRole('button', { name: 'Create with AI', exact: true }).click();
+  await page.getByRole('button', { name: 'Make with AI', exact: true }).click();
   await page.getByRole('menuitem', { name, exact: true }).click();
 }
 async function axe(p, name, out) {
@@ -167,6 +167,22 @@ const J = {
   },
   'Wishes: live answers keep the teacher’s place across docking': async b => {
     const s = await session(b); await liveAnswerMemory(s, BASE); return s;
+  },
+  'Confirmations name what goes, end “You can’t undo this.” and the button names the action': async b => {
+    const s = await session(b);
+    await s.p.goto(`${BASE}/class/${s.demo.classId}`);
+    const more = s.p.getByRole('button', { name: 'More', exact: true }).first();
+    await more.waitFor();
+    await more.click();
+    await s.p.getByRole('menuitem', { name: 'Delete', exact: true }).click();
+    const d = s.p.getByRole('dialog').filter({ hasText: 'You can’t undo this.' });
+    await d.waitFor();
+    if (!/learners’ answers to it go too/.test(await d.innerText())) throw Error('Deleting a lesson must say its answers go too.');
+    if (!await d.getByRole('button', { name: 'Delete lesson', exact: true }).count()) throw Error('The button must name the action: Delete lesson.');
+    if (await d.getByRole('button', { name: /^(OK|Yes)$/ }).count()) throw Error('No confirmation button says OK or Yes.');
+    await d.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await d.waitFor({ state: 'hidden' });
+    return s;
   },
   'Class editor: the task scrolls, the formatting bar stays put, no line above the task': async b => {
     const s = await session(b);
@@ -1124,7 +1140,7 @@ const J = {
     await addTask.getByRole('button',{name:'Import a task',exact:true}).waitFor();
     await addTask.getByRole('button',{name:'Cancel',exact:true}).click();
     await openPlanning(s.p);
-    await s.p.getByRole('button',{name:'Create a task with AI',exact:true}).click();
+    await s.p.getByRole('button',{name:'Make a task with AI',exact:true}).click();
     const dialog=s.p.getByRole('dialog',{name:'Make an activity'});
     await dialog.getByRole('button',{name:'Start blank',exact:true}).waitFor();
     if(!await dialog.getByRole('button',{name:'Start blank',exact:true}).isEnabled())throw Error('Blank task choice was hidden or disabled');
@@ -2061,7 +2077,7 @@ const J = {
     await image.getByRole('button',{name:'Generate preview'}).click();
     if(await image.evaluate(()=>localStorage.getItem('lastDesignerRequest')))throw Error('Image change started without a selected source');
     await image.getByRole('button',{name:'What would you like to do?'}).click();
-    await image.getByRole('option',{name:'Create an image'}).click();
+    await image.getByRole('option',{name:'Make an image'}).click();
     await image.getByLabel('Describe your image').fill('Pip running in an original blue classroom scene');
     await image.getByText('Using references: Pip',{exact:true}).waitFor();
     await image.evaluate(()=>localStorage.setItem('mockDesignerDelayMs','2000'));
@@ -2163,7 +2179,7 @@ const J = {
     await s.p.waitForURL(new RegExp(`/class/${s.demo.classId}$`));
     await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
     await openPlanning(s.p);
-    const taskAi=s.p.getByRole('button',{name:'Create a task with AI',exact:true});
+    const taskAi=s.p.getByRole('button',{name:'Make a task with AI',exact:true});
     await taskAi.waitFor();
     if(await taskAi.isDisabled()) throw Error('Task-level AI was hidden with full-lesson creation.');
     await axe(s.p,'Task-level AI entry',A11Y_FOUND);
@@ -2492,7 +2508,7 @@ const J = {
     await s.p.waitForURL(new RegExp(`/class/${s.demo.classId}$`));
     await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
     await openPlanning(s.p);
-    const taskAi=s.p.getByRole('button',{name:'Create a task with AI',exact:true});
+    const taskAi=s.p.getByRole('button',{name:'Make a task with AI',exact:true});
     await taskAi.waitFor();
     if(await taskAi.isDisabled())throw Error('Training-class task AI is unavailable.');
     return s;
@@ -2503,9 +2519,9 @@ const J = {
     const pendingRequests=new Set();s.p.on('request',r=>pendingRequests.add(r.url()));s.p.on('requestfinished',r=>pendingRequests.delete(r.url()));s.p.on('requestfailed',r=>pendingRequests.delete(r.url()));
     const reopened=async()=>{await s.p.getByLabel('Classroom song · Backing volume',{exact:true}).waitFor({timeout:20000}).catch(async()=>{await s.p.screenshot({path:'outputs/song-stems-reopen-failure.png'});throw Error('Reopen failed at '+s.p.url()+'\n'+s.errors.join('\n')+'\nPending: '+[...pendingRequests].join(' ')+'\nDOM: '+(await s.p.locator('#root').innerHTML()).slice(0,1400));});};await s.p.goto(BASE+'/test/speech/fixture.html?as=teacher&savedStudio');
     await s.p.evaluate(()=>sessionStorage.setItem('mockStemDelayMs','1800'));
-    await openRecordingComposer(s.p, 'Create song');const d=s.p.getByRole('dialog',{name:'Make a song for your class'});
+    await openRecordingComposer(s.p, 'Make song');const d=s.p.getByRole('dialog',{name:'Make a song for your class'});
     await d.getByRole('radio',{name:'Adults',exact:true}).check();await d.getByRole('button',{name:'Next: music'}).click();await d.getByRole('radio',{name:'Pop',exact:true}).check();await d.getByRole('radio',{name:'30 seconds',exact:true}).check();await d.getByRole('button',{name:'Next: lyrics'}).click();
-    await d.getByLabel('Lyrics',{exact:true}).fill('Hello, hello, sing with me.');await d.getByLabel('I’ve reviewed the lyrics. Use these exact words.').check();await d.getByRole('button',{name:'Create song',exact:true}).click();await returnDuringAi(s.p,'Classroom song');
+    await d.getByLabel('Lyrics',{exact:true}).fill('Hello, hello, sing with me.');await d.getByLabel('I’ve reviewed the lyrics. Use these exact words.').check();await d.getByRole('button',{name:'Make song',exact:true}).click();await returnDuringAi(s.p,'Classroom song');
     await d.getByText(/Preparing sing-along tracks/).waitFor();if(await d.getByRole('button',{name:'Add song to timeline'}).isEnabled())throw Error('Add should explain why tracks are not ready');
     await d.getByRole('button',{name:'Sing-along · no vocals',exact:true}).click();const audio=d.locator('audio');
     await audio.evaluate(el=>el.play());await s.p.waitForFunction(()=>document.querySelector('dialog audio')?.currentTime>.1);await audio.evaluate(el=>el.pause());
@@ -2571,7 +2587,7 @@ const J = {
   'Songs: topic-only lyric drafting and non-blocking AI activity': async(b)=>{const s=await session(b);await backgroundSongAudit(s,BASE,A11Y_FOUND,axe);return s;},
   'Songs: lesson-linked brief, music styles, exact lyrics and timeline': async (b) => {
     const s=await session(b);await s.p.goto(BASE+'/test/speech/fixture.html?as=teacher');
-    await openRecordingComposer(s.p, 'Create song');
+    await openRecordingComposer(s.p, 'Make song');
     const d=s.p.getByRole('dialog',{name:'Make a song for your class'});
     await d.getByRole('radio',{name:'Young learners',exact:true}).check();
     if(await d.getByRole('textbox',{name:'Language',exact:true}).count())throw Error('Language should be fixed to English');
@@ -2586,7 +2602,7 @@ const J = {
     await axe(s.p,'Song music style cards',A11Y_FOUND);
     await d.getByRole('button',{name:'Next: lyrics'}).click();await d.getByLabel('Song title',{exact:true}).fill('Morning song');
     const words='  Wake up!\nWake up!\nLet’s go.  ';await d.getByLabel('Lyrics',{exact:true}).fill(words);
-    if(await d.getByRole('button',{name:'Create song',exact:true}).isEnabled())throw Error('Song started before lyric approval');
+    if(await d.getByRole('button',{name:'Make song',exact:true}).isEnabled())throw Error('Song started before lyric approval');
     await d.getByText('Help me write the lyrics',{exact:true}).click();if(!await d.getByRole('button',{name:'Draft lyrics',exact:true}).isEnabled())throw Error('A linked lesson should be sufficient to draft lyrics');await d.getByRole('button',{name:'Draft lyrics',exact:true}).click();await reviewAi(s.p,'Classroom song');
     await d.getByRole('button',{name:'Use these lyrics',exact:true}).waitFor();
     const lyricRequest=await s.p.evaluate(()=>JSON.parse(localStorage.getItem('mockSongLastRequest')));
@@ -2598,25 +2614,25 @@ const J = {
     await d.getByLabel('I’ve reviewed the lyrics. Use these exact words.').check();
     if(/ChatGPT|Google|Lyria|OpenAI/.test(await d.innerText()))throw Error('Provider names leaked into song creation');
     if(process.env.SONG_SCREENSHOT)await s.p.screenshot({path:process.env.SONG_SCREENSHOT});await axe(s.p,'Song lyric approval',A11Y_FOUND);
-    await d.getByRole('button',{name:'Create song',exact:true}).click();await reviewAi(s.p,'Classroom song');await d.locator('audio').waitFor();
+    await d.getByRole('button',{name:'Make song',exact:true}).click();await reviewAi(s.p,'Classroom song');await d.locator('audio').waitFor();
     const request=await s.p.evaluate(()=>JSON.parse(localStorage.getItem('mockSongLastRequest')));if(request.name!=='recordingSong'||request.brief.lyrics!==words||request.approved!==true)throw Error('Approved lyrics changed');
     await d.getByRole('button',{name:'Add song to timeline',exact:true}).click();await d.waitFor({state:'hidden'});await s.p.getByRole('button',{name:'Script',exact:true}).click();await see(s.p,'.recording-script-rows textarea','song script');
     const scriptLines=await s.p.locator('.recording-script-rows textarea').evaluateAll(els=>els.map(el=>el.value));
     if(scriptLines.join('\n')!==words.trim())throw Error('Timeline lost the lyric lines');return s;
   },
   'Songs: failures preserve words, completed previews recover and phone layout fits': async (b) => {
-    const s=await session(b);await s.p.goto(BASE+'/test/speech/fixture.html?as=teacher');await openRecordingComposer(s.p, 'Create song');let d=s.p.getByRole('dialog',{name:'Make a song for your class'});
+    const s=await session(b);await s.p.goto(BASE+'/test/speech/fixture.html?as=teacher');await openRecordingComposer(s.p, 'Make song');let d=s.p.getByRole('dialog',{name:'Make a song for your class'});
     await d.getByRole('radio',{name:'Adults',exact:true}).check();
     const unavailable=await s.p.evaluate(({classId,itemId})=>{const fs=JSON.parse(localStorage.getItem('mockfs'));sessionStorage.setItem('mockSongLessonFailure','1');return {className:fs['classes/'+classId].name,title:fs['classes/'+classId+'/items/'+itemId].title};},s.demo);
     await d.getByRole('button',{name:'Class',exact:true}).click();await s.p.getByRole('option',{name:new RegExp(unavailable.className)}).click();await d.getByRole('button',{name:'Lesson',exact:true}).click();await s.p.getByRole('option',{name:unavailable.title,exact:true}).click();await d.getByRole('alert').waitFor();
     if(await d.getByRole('button',{name:'Next: music'}).isEnabled())throw Error('An unresolved lesson error can strand the later steps');
     await d.getByRole('button',{name:'Continue without a lesson'}).click();await d.getByRole('button',{name:'Next: music'}).click();await d.getByRole('radio',{name:'Custom style',exact:true}).check();await d.getByLabel('Custom music style',{exact:true}).fill('FAIL_TEST');await d.getByRole('button',{name:'Next: lyrics'}).click();
-    await d.getByLabel('Song title',{exact:true}).fill('Travel song');await d.getByLabel('Lyrics',{exact:true}).fill('Where shall we go?\nTake a train.');await d.getByLabel('I’ve reviewed the lyrics. Use these exact words.').check();await d.getByRole('button',{name:'Create song',exact:true}).click();await reviewAi(s.p,'Classroom song');await d.getByRole('alert').waitFor();
+    await d.getByLabel('Song title',{exact:true}).fill('Travel song');await d.getByLabel('Lyrics',{exact:true}).fill('Where shall we go?\nTake a train.');await d.getByLabel('I’ve reviewed the lyrics. Use these exact words.').check();await d.getByRole('button',{name:'Make song',exact:true}).click();await reviewAi(s.p,'Classroom song');await d.getByRole('alert').waitFor();
     if(await d.getByLabel('Lyrics',{exact:true}).inputValue()!=='Where shall we go?\nTake a train.')throw Error('Failure lost lyrics');
-    await d.getByRole('button',{name:'Back',exact:true}).click();await d.getByLabel('Custom music style',{exact:true}).fill('Jazz');await d.getByRole('button',{name:'Next: lyrics'}).click();await d.getByLabel('I’ve reviewed the lyrics. Use these exact words.').check();await d.getByRole('button',{name:'Create song',exact:true}).click();await reviewAi(s.p,'Classroom song');await d.locator('audio').waitFor();
+    await d.getByRole('button',{name:'Back',exact:true}).click();await d.getByLabel('Custom music style',{exact:true}).fill('Jazz');await d.getByRole('button',{name:'Next: lyrics'}).click();await d.getByLabel('I’ve reviewed the lyrics. Use these exact words.').check();await d.getByRole('button',{name:'Make song',exact:true}).click();await reviewAi(s.p,'Classroom song');await d.locator('audio').waitFor();
     await s.p.waitForFunction(()=>Object.keys(sessionStorage).some(k=>k.startsWith('ll.songDraft:')&&JSON.parse(sessionStorage.getItem(k)).savedSong));
     await d.getByRole('button',{name:'Back',exact:true}).click();await d.getByRole('radio',{name:'Folk',exact:true}).check();await d.getByRole('button',{name:'Next: lyrics'}).click();
-    await s.p.reload();await openRecordingComposer(s.p, 'Create song');d=s.p.getByRole('dialog',{name:'Make a song for your class'});await d.getByRole('button',{name:'Recover creation'}).click();await reviewAi(s.p,'Classroom song');await d.locator('audio').waitFor();
+    await s.p.reload();await openRecordingComposer(s.p, 'Make song');d=s.p.getByRole('dialog',{name:'Make a song for your class'});await d.getByRole('button',{name:'Recover creation'}).click();await reviewAi(s.p,'Classroom song');await d.locator('audio').waitFor();
     if(!await d.locator('.song-brief-strip').getByText('Folk',{exact:true}).count())throw Error('Recovery overwrote a newer brief');
     await d.getByRole('button',{name:'Use this song’s settings'}).click();await d.getByRole('button',{name:'Back',exact:true}).click();if(await d.getByLabel('Custom music style',{exact:true}).inputValue()!=='Jazz')throw Error('Preview settings were not restored');
     await s.p.setViewportSize({width:390,height:844});await s.p.evaluate(()=>document.documentElement.dataset.theme='dark');
@@ -2633,7 +2649,7 @@ const J = {
     await s.p.getByLabel('Upload marin preview',{exact:true}).setInputFiles({name:'Marin sample.wav',mimeType:'audio/wav',buffer:wav});
     await see(s.p,'text=marin preview saved.','saved preview',45000).catch(async e=>{throw Error(e.message+' '+(await s.p.locator('body').innerText()).slice(-2000)+' '+s.errors.join(';'));});
     await s.p.goto(BASE+'/test/speech/fixture.html?as=teacher');
-    await openRecordingComposer(s.p, 'Create speech');
+    await openRecordingComposer(s.p, 'Make speech');
     await s.p.getByRole('button',{name:'Preview voice for Speaker A',exact:true}).click();
     await see(s.p,'text=■ Stop','saved voice playback');
     await s.p.getByRole('button',{name:'Speaker 1 accent'}).waitFor();
@@ -2659,7 +2675,7 @@ const J = {
     let providerPreviews = 0;
     await s.p.route('https://voices.example.test/alex.mp3', route => { providerPreviews++; return route.fulfill({ contentType: 'audio/wav', body: wav }); });
     await s.p.goto(BASE + '/test/speech/fixture.html?as=teacher');
-    await openRecordingComposer(s.p, 'Create speech');
+    await openRecordingComposer(s.p, 'Make speech');
     await see(s.p, 'text=Voice provider: ElevenLabs', 'the configured speech provider');
     if (!await s.p.getByRole('button', { name: 'Speaker 1 voice', exact: true }).innerText().then(text => text.includes('Alex'))) throw Error('The provider’s actual voice name is missing');
     if (await s.p.getByLabel('Speaker 1 native accent', { exact: true }).inputValue() !== 'British') throw Error('The native voice accent is missing');
@@ -2732,7 +2748,7 @@ const J = {
     await see(s.p,'text=AI conversation saved and ready for learners.','saved speaking configuration');
     await axe(s.p,'Speaking teacher setup',A11Y_FOUND);
     await s.p.goto(BASE+'/test/speech/fixture.html?as=teacher');
-    await openRecordingComposer(s.p, 'Create speech');
+    await openRecordingComposer(s.p, 'Make speech');
     await s.p.getByRole('button',{name:'+ Add speaker',exact:true}).click();
     await s.p.getByRole('button',{name:'Preview voice for Speaker C',exact:true}).click();
     await s.p.getByLabel('Dialogue line 1',{exact:true}).fill('(hesitates) Is it Friday?');
@@ -2742,7 +2758,7 @@ const J = {
     await s.p.getByLabel('Dialogue line 3',{exact:true}).fill('See you there.');
     await s.p.getByLabel('Line 3 speaker',{exact:true}).click();
     await s.p.getByRole('option',{name:'Speaker C',exact:true}).click();
-    await s.p.getByRole('button',{name:'Create missing takes',exact:true}).click();await reviewAi(s.p,'Speech and dialogue');
+    await s.p.getByRole('button',{name:'Make missing takes',exact:true}).click();await reviewAi(s.p,'Speech and dialogue');
     await s.p.getByRole('button',{name:'Add to timeline',exact:true}).waitFor({state:'visible'});
     await axe(s.p,'Dialogue composer',A11Y_FOUND);
     await s.p.getByRole('button',{name:'Add to timeline',exact:true}).click();
@@ -3053,7 +3069,7 @@ const J = {
     await setup.getByRole('textbox', { name: 'Footer', exact: true }).fill('Seminar');
     await setup.getByRole('checkbox', { name: 'Page numbers', exact: true }).check();
     await setup.getByRole('spinbutton', { name: 'Start at', exact: true }).fill('4');
-    await setup.getByRole('button', { name: 'OK', exact: true }).click();
+    await setup.getByRole('button', { name: 'Apply page setup', exact: true }).click();
     await see(d, '.pg-running-header:has-text("Research notes")', 'the page header');
     await see(d, '.pg-running-footer:has-text("Seminar")', 'the page footer');
     await d.getByRole('menuitem', { name: 'File', exact: true }).click();
@@ -3121,7 +3137,7 @@ const J = {
     const taskAi=async()=>{
       await s.p.goto(lessonUrl);
       await openPlanning(s.p);
-      const button=s.p.getByRole('button',{name:'Create a task with AI',exact:true});
+      const button=s.p.getByRole('button',{name:'Make a task with AI',exact:true});
       await button.waitFor();
       return button;
     };
@@ -3246,7 +3262,7 @@ const J = {
     await setup.getByRole('radio', { name: 'Landscape', exact: true }).check();
     await setup.getByText('Text, header and footer').click();
     await chooseSelect(d, setup.getByRole('button', { name: 'Line spacing', exact: true }), '2');
-    await setup.getByRole('button', { name: 'OK', exact: true }).click();
+    await setup.getByRole('button', { name: 'Apply page setup', exact: true }).click();
     await text.click();
     await d.getByRole('slider', { name: 'Zoom slider', exact: true }).fill('75');
     const state = await d.locator('.pg-paper').evaluate((el) => ({ width: el.style.width, zoom: getComputedStyle(el).zoom, spacing: el.style.getPropertyValue('--pg-line-height') }));

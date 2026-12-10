@@ -184,7 +184,7 @@ function LearnerPortfolio({ c, l, items, answers, docs, files, me, avg }: { c: C
                       <b>{t.p.title}</b>
                       <span className="hint">{t.p.skill ? `${t.p.skill} · ` : ''}kept by the teacher</span>
                       {t.p.note && <span>{t.p.note}</span>}
-                      <button type="button" className="btn link small" onClick={() => void ask(`Remove “${t.p.title}” from the portfolio?`, { ok: 'Remove' }).then((ok) => ok && void deleteDoc(doc(col(c.id), t.p.id)))}>
+                      <button type="button" className="btn link small" onClick={() => void ask(`Remove “${t.p.title}” from the portfolio? The work itself stays. You can’t undo this.`, { ok: 'Remove from portfolio' }).then((ok) => ok && void deleteDoc(doc(col(c.id), t.p.id)))}>
                         Remove
                       </button>
                     </span>

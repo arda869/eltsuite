@@ -492,7 +492,7 @@ function OwnerSettings({ d }: { d: OrgData }) {
           <b>Delete the organisation</b>
           <span>Its {plural(Object.keys(org.teachers).length, 'teacher')} keep their accounts and files, on the free plan.</span>
         </span>
-        <button type="button" className="btn small-btn danger" onClick={() => void ask(`Delete ${org.name}? Its teachers keep their accounts and files, on the free plan.`, { ok: 'Delete' }).then((ok) => ok && void removeOrg(org))}>
+        <button type="button" className="btn small-btn danger" onClick={() => void ask(`Delete ${org.name}? Its teachers keep their accounts and files, on the free plan. You can’t undo this.`, { ok: 'Delete organisation' }).then((ok) => ok && void removeOrg(org))}>
           Delete
         </button>
       </div>

@@ -339,7 +339,7 @@ export function Whiteboard({ classId, boardId, uid, teacher, people = [], compac
     const last = [...list].reverse().find((s) => s.by === uid);
     if (last) remove(ref(rtdb, `${base}/strokes/${last.id}`)).catch(() => {});
   };
-  const clear = () => void ask('Clear the whole board for everyone?').then((ok) => { if (ok) remove(ref(rtdb, `${base}/strokes`)).catch(() => {}); });
+  const clear = () => void ask('Clear the whole board for everyone? Everything on it goes. You can’t undo this.', { ok: 'Clear board' }).then((ok) => { if (ok) remove(ref(rtdb, `${base}/strokes`)).catch(() => {}); });
   const commitText = () => {
     if (textAt) {
       const v = textVal.trim();

@@ -9,6 +9,7 @@ import { GamePlayer } from './PlayPage';
 import { liveQuestions } from './model';
 import { loadSeat, quizApi, saveSeat, useLive, type Seat } from './live';
 import './quiz.css';
+import { ask } from '../lib/ask';
 
 type Pointer = NonNullable<NonNullable<ClassLive['games']>[string]>;
 
@@ -63,7 +64,7 @@ export function GameControls({ classId, itemId, blockId, running, compact }: { c
     }
   };
   const end = async () => {
-    if (!running || !confirm('End this game? Learners can’t answer after this. Their answers are kept.')) return;
+    if (!running || !(await ask('End this game? Learners can’t answer after this. Their answers are kept.', { ok: 'End game' }))) return;
     await quizApi('end', { runId: running.runId }).catch((e) => setError((e as Error).message));
   };
   return (

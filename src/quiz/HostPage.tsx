@@ -12,6 +12,7 @@ import { answeredCount, joinPath, leaders, quizApi, useClock, useLive, type Live
 import { musicState, playMusic, preloadMusic, setMusicMuted, stopMusic, unlockMusic } from './music';
 import { playSfx, setSfxOn, warmSfx } from './sfx';
 import './quiz.css';
+import { ask } from '../lib/ask';
 
 export function HostPage() {
   const { runId = '' } = useParams();
@@ -155,7 +156,7 @@ function Host({ runId, live }: { runId: string; live: LiveState }) {
   }, [next]);
 
   const end = async () => {
-    if (!confirm('End this game? Players can’t join or answer after this. Everyone’s answers are kept.')) return;
+    if (!(await ask('End this game? Players can’t join or answer after this. Everyone’s answers are kept.', { ok: 'End game' }))) return;
     if (await act('end')) nav('/game-results/' + runId);
   };
   const full = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.())?.catch?.(() => {});
@@ -271,7 +272,7 @@ function Lobby({ live, count, act, compact }: { live: LiveState; count: number; 
         {list.map(([id, p]) => (
           <li key={id} className="qz-name">
             {p.n}
-            <button type="button" className="qz-kick" aria-label={`Remove ${p.n}`} title={`Remove ${p.n}`} onClick={() => confirm(`Remove ${p.n} from the game?`) && void act('kick', { pid: id })}>
+            <button type="button" className="qz-kick" aria-label={`Remove ${p.n}`} title={`Remove ${p.n}`} onClick={() => void ask(`Remove ${p.n} from the game? They can’t answer any more.`, { ok: 'Remove player' }).then((ok) => { if (ok) void act('kick', { pid: id }); })}>
               ×
             </button>
           </li>

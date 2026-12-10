@@ -311,7 +311,7 @@ function EntryCard({ classId, c, me, e, items, myTranslation, saved, onSaveToMin
                   <button type="button" className="btn link small" onClick={() => setHidden(classId, e.id, !e.hidden)}>
                     {e.hidden ? 'Show' : 'Hide'}
                   </button>
-                  <button type="button" className="btn link small" onClick={() => void ask('Delete this entry?').then((ok) => { if (ok) removeEntry(classId, e.id); })}>
+                  <button type="button" className="btn link small" onClick={() => void ask('Delete this entry? Learners won’t see it any more. You can’t undo this.', { ok: 'Delete entry' }).then((ok) => { if (ok) removeEntry(classId, e.id); })}>
                     Delete
                   </button>
                 </>
@@ -359,7 +359,7 @@ function MyNoteCard({ classId, n }: { classId: string; n: MyNote }) {
               <button type="button" className="btn link small" onClick={() => setEditing(true)}>
                 Edit
               </button>
-              <button type="button" className="btn link small" onClick={() => void ask('Remove this from your notebook?').then((ok) => { if (ok) removeMyNote(classId, n.id); })}>
+              <button type="button" className="btn link small" onClick={() => void ask('Take this out of your notebook? You can’t undo this.', { ok: 'Take it out' }).then((ok) => { if (ok) removeMyNote(classId, n.id); })}>
                 Remove
               </button>
             </span>
@@ -466,7 +466,7 @@ function PageCard({ classId, c, me, e, topics, places }: { classId: string; c: C
                 <button type="button" className="btn link small" onClick={() => setHidden(classId, e.id, !e.hidden)}>
                   {e.hidden ? 'Show' : 'Hide'}
                 </button>
-                <button type="button" className="btn link small" onClick={() => void ask('Delete this page?').then((ok) => { if (ok) removeEntry(classId, e.id); })}>
+                <button type="button" className="btn link small" onClick={() => void ask('Delete this page? Learners won’t see it any more. You can’t undo this.', { ok: 'Delete page' }).then((ok) => { if (ok) removeEntry(classId, e.id); })}>
                   Delete
                 </button>
               </span>

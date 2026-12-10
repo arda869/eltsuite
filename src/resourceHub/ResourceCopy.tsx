@@ -57,7 +57,7 @@ export function ResourceCopy({ activity, onClose, preferredClassId }: { activity
 
   const selectedCount = parts.size;
   const destinationOptions = useMemo(() => [
-    { v: 'new', label: 'Create a new lesson', hint: 'A separate editable copy in this class' },
+    { v: 'new', label: 'Make a new lesson', hint: 'A separate editable copy in this class' },
     ...(lessons ?? []).map(lesson => ({ v: lesson.id, label: lesson.title, hint: 'Add tasks to this existing lesson' })),
   ], [lessons]);
 
@@ -103,7 +103,7 @@ export function ResourceCopy({ activity, onClose, preferredClassId }: { activity
           <div className="rh-copy-body">
             <div className="rh-copy-main">
               {compactClass ? <div className="rh-copy-class-summary"><span className="rh-class-avatar">{selectedClass.name.slice(0, 1).toUpperCase()}</span><span><b>{selectedClass.name}</b><small>{selectedClass.level || 'Class'} · {selectedClass.learnerCount ?? 0} learners</small></span><button type="button" className="rh-secondary" onClick={() => setShowClassPicker(true)}>Change</button></div> : <h3>1. Choose a Class</h3>}
-              {!compactClass && (classes === null ? <p className="rh-muted">Loading your classes…</p> : classes.length === 0 ? <p className="rh-empty">No active classes found. Create a Class first, then return to copy this activity.</p> : <div className="rh-class-list" role="group" aria-label="Choose a Class">
+              {!compactClass && (classes === null ? <p className="rh-muted">Loading your classes…</p> : classes.length === 0 ? <p className="rh-empty">No active classes found. Make a Class first, then return to copy this activity.</p> : <div className="rh-class-list" role="group" aria-label="Choose a Class">
                 {classes.map(c => <button type="button" key={c.id} className={`rh-class-card ${classId === c.id ? 'selected' : ''}`} onClick={() => { setClassId(c.id); setDestination('new'); setError(''); setShowClassPicker(false); }} aria-pressed={classId === c.id}>
                   <span className="rh-class-avatar">{c.name.slice(0, 1).toUpperCase()}</span><span><b>{c.name}</b><small>{c.level || 'Class'} · {c.learnerCount ?? 0} learners</small></span><span className="rh-radio" aria-hidden="true" />
                 </button>)}

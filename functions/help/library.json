@@ -146,7 +146,7 @@
       "summary": "Make listening audio by recording your voice, recording with colleagues, or turning a script into AI speech. Whole video-lesson recording is a separate feature and is not confirmed in this guide.",
       "steps": [
         "Open Recordings and make or open an audio recording.",
-        "Record your own voice in Studio, or use Create speech to turn a script into AI voices.",
+        "Record your own voice in Studio, or use Make speech to turn a script into AI voices.",
         "Edit the audio, use it in a lesson or download it as an MP3. The AI option below explains how to make speech and dialogues."
       ],
       "href": "/recordings",
@@ -331,11 +331,11 @@
       "id": "ai-audio",
       "title": "Turn a script into AI speech",
       "keywords": "ai audio recording text to speech tts voices create speech generate dialogue listening accent",
-      "summary": "Create speech turns your script into editable AI voices. You can also ask AI to draft a dialogue, then review the words before making the audio.",
+      "summary": "Make speech turns your script into editable AI voices. You can also ask AI to draft a dialogue, then review the words before making the audio.",
       "steps": [
-        "Open Recordings, make or open a recording, then choose Create speech in the recording editor.",
-        "Choose your speakers and voices. Write or import the script. For a new script, choose Draft with AI, describe the situation, level and language focus, then choose Create dialogue.",
-        "Review the script. Choose Create missing takes, listen to the dialogue, then choose Add to timeline. You can edit or regenerate individual lines."
+        "Open Recordings, make or open a recording, then choose Make speech in the recording editor.",
+        "Choose your speakers and voices. Write or import the script. For a new script, choose Draft with AI, describe the situation, level and language focus, then choose Make dialogue.",
+        "Review the script. Choose Make missing takes, listen to the dialogue, then choose Add to timeline. You can edit or regenerate individual lines."
       ],
       "href": "/recordings",
       "action": "Open Recordings",
@@ -361,7 +361,7 @@
       "keywords": "ai lesson planning generate creation assistant activities training differentiation",
       "summary": "The lesson assistant can propose an outline, expand a teaching plan and prepare editable activities. It is currently available to accounts with the AI pilot enabled.",
       "steps": [
-        "Open Classes and choose a class. Choose Create with AI, or Create training with AI for a training class.",
+        "Open Classes and choose a class. Choose Make with AI, or Make training with AI for a training class.",
         "Describe the goals, level, topic and timing. Review and approve the outline before expanding the plan.",
         "Review the plan and activities, edit what you need, then choose to add them to Classes. AI drafts still need your teaching judgement."
       ],
@@ -421,8 +421,8 @@
       "keywords": "generate an image with ai how do i generate images? how can i create a picture with ai? where is ai image generation?",
       "summary": "Use Designer to create a picture from a description, review a preview and apply it to your canvas.",
       "steps": [
-        "Open Designer from the apps menu. Choose Create image and a canvas, or open an existing design.",
-        "Open AI images, choose Create an image and describe the subject and setting. Choose a Visual style, optionally match a previous illustration, then choose Generate preview.",
+        "Open Designer from the apps menu. Choose Make image and a canvas, or open an existing design.",
+        "Open AI images, choose Make an image and describe the subject and setting. Choose a Visual style, optionally match a previous illustration, then choose Generate preview.",
         "Wait for the preview, review it, then choose Apply to canvas. Download the image or save it as a picture in Resources to reuse it in lessons."
       ],
       "source": "src/design/AiImages.tsx; src/design/Start.tsx; src/pages/AppFiles.tsx; src/design/Download.tsx",
@@ -673,7 +673,7 @@
     {
       "id": "ai-video",
       "category": "Video creation and editing",
-      "title": "Create a classroom video from a brief",
+      "title": "Make a classroom video from a brief",
       "questions": [
         "How do I create a video with AI?",
         "Can AI suggest scenes and a script?",
@@ -732,7 +732,7 @@
     {
       "id": "video-characters",
       "category": "Video creation and editing",
-      "title": "Create and reuse video characters",
+      "title": "Make and reuse video characters",
       "questions": [
         "How do I keep the same character across videos?",
         "Can I upload a character reference?",
@@ -1020,7 +1020,7 @@
     {
       "id": "class-create",
       "category": "Classes and lessons",
-      "title": "Create and configure a class",
+      "title": "Make and configure a class",
       "questions": [
         "How do I create a class?",
         "Can I change a class name or level?",
@@ -1168,7 +1168,7 @@
     {
       "id": "work-types",
       "category": "Classes and lessons",
-      "title": "Create homework, exams and practice",
+      "title": "Make homework, exams and practice",
       "questions": [
         "How do I create homework?",
         "Can I create an exam?",
@@ -1266,7 +1266,7 @@
       "keywords": "rebuild existing teaching materials how do i import existing materials? can i turn a worksheet into an interactive lesson? can i rebuild homework from a pdf?",
       "summary": "Import existing materials rebuilds a source into editable native activities for review.",
       "steps": [
-        "In your class, choose Import existing materials beside Create with AI and choose Lesson, Homework, Exam or Practice. In an open lesson, use the import option when adding a task.",
+        "In your class, choose Import existing materials beside Make with AI and choose Lesson, Homework, Exam or Practice. In an open lesson, use the import option when adding a task.",
         "Upload a supported file or paste the source. Page range and Changes or focus are optional for a source within the limits. Confirm that you have permission to upload and adapt it.",
         "Choose Rebuild materials, check and edit every task and answer key, then confirm review and Add reviewed material. New whole items are saved hidden so you can check them before release."
       ],
@@ -1403,7 +1403,7 @@
     {
       "id": "gaps",
       "category": "Questions and activities",
-      "title": "Create gap fills and word formation",
+      "title": "Make gap fills and word formation",
       "questions": [
         "How do I make a gap fill?",
         "Can I create one-letter answer boxes?",
@@ -1519,7 +1519,7 @@
     {
       "id": "reading-questions",
       "category": "Questions and activities",
-      "title": "Create richer reading and exam tasks",
+      "title": "Make richer reading and exam tasks",
       "questions": [
         "Can I make key word transformations?",
         "How do I add gapped text?",
@@ -1809,7 +1809,7 @@
     {
       "id": "dictation",
       "category": "Questions and activities",
-      "title": "Create listening dictation and sound practice",
+      "title": "Make listening dictation and sound practice",
       "questions": [
         "How do I create a dictation activity?",
         "Can learners practise minimal pairs?",
@@ -2309,11 +2309,11 @@
         "Can I regenerate one spoken line?"
       ],
       "keywords": "draft and voice a dialogue with ai can ai write a listening dialogue? can i choose different voices or accents? can i regenerate one spoken line?",
-      "summary": "Create speech separates script drafting, speaker choices and individual audio takes.",
+      "summary": "Make speech separates script drafting, speaker choices and individual audio takes.",
       "steps": [
-        "Open Create speech in the sound editor, add speakers and choose voices and the available accent/direction settings.",
+        "Open Make speech in the sound editor, add speakers and choose voices and the available accent/direction settings.",
         "Use Draft with AI to describe the situation and language focus, or enter your own script. Review every line before creating takes.",
-        "Choose Create missing takes, listen to individual lines and regenerate only those that need changes. Add the approved result to the timeline."
+        "Choose Make missing takes, listen to individual lines and regenerate only those that need changes. Add the approved result to the timeline."
       ],
       "source": "src/media/SpeechComposer.tsx; src/media/SoundEditor.tsx",
       "href": "/recordings",
@@ -2331,7 +2331,7 @@
     {
       "id": "recording-transcript",
       "category": "Audio and songs",
-      "title": "Create and edit a recording transcript",
+      "title": "Make and edit a recording transcript",
       "questions": [
         "How do I transcribe a recording?",
         "Can I correct the audio script?",
@@ -2360,7 +2360,7 @@
     {
       "id": "songs",
       "category": "Audio and songs",
-      "title": "Create a classroom song",
+      "title": "Make a classroom song",
       "questions": [
         "How do I create a song?",
         "Can AI make music for young learners?",
@@ -2371,7 +2371,7 @@
       "steps": [
         "In the recording editor, open the classroom-song creator. Choose learners and level; optionally link a class lesson or add a teaching focus.",
         "Choose music and singing style and length. Write lyrics or open Help me write the lyrics, enter a topic and choose Draft lyrics.",
-        "Choose Use these lyrics if you want the draft, edit the Lyrics field and confirm you have reviewed the exact words. Create the song, listen to the preview, then choose Add song to timeline and save."
+        "Choose Use these lyrics if you want the draft, edit the Lyrics field and confirm you have reviewed the exact words. Make the song, listen to the preview, then choose Add song to timeline and save."
       ],
       "source": "src/media/SongComposer.tsx; src/media/SoundEditor.tsx",
       "href": "/recordings",
@@ -2884,7 +2884,7 @@
     {
       "id": "doc-new",
       "category": "Documents and PDFs",
-      "title": "Create a Collab document or slides",
+      "title": "Make a Collab document or slides",
       "questions": [
         "How do I create a collaborative document?",
         "Can I make slides in Collab?",
@@ -3146,7 +3146,7 @@
     {
       "id": "calendar-repeat",
       "category": "Calls and timetable",
-      "title": "Create recurring timetable sessions",
+      "title": "Make recurring timetable sessions",
       "questions": [
         "How do I repeat a weekly class?",
         "Can I set an end date for recurring sessions?",
@@ -3272,7 +3272,7 @@
       "summary": "Organisation admins can manage library sections, folders and access settings.",
       "steps": [
         "Open Organisation admin → Library with your authorised admin account.",
-        "Create or rename sections/folders and set who can see each section using the available person/group/tag controls.",
+        "Make or rename sections/folders and set who can see each section using the available person/group/tag controls.",
         "Check access with the intended teaching role. Organisation membership does not mean every restricted section is visible to everyone."
       ],
       "source": "src/pages/admin/OrgLibrary.tsx; src/pages/ArchiveLibrary.tsx",
@@ -3291,7 +3291,7 @@
     {
       "id": "training-forms",
       "category": "Organisation administration",
-      "title": "Create reusable organisation training forms",
+      "title": "Make reusable organisation training forms",
       "questions": [
         "Can our school create an observation form?",
         "How do I edit organisation training forms?",
@@ -3571,7 +3571,7 @@
     },
     {
       "id": "flashcards",
-      "title": "Create and study flashcards",
+      "title": "Make and study flashcards",
       "questions": [
         "How do I make flashcards?",
         "Can I put pictures or audio on flashcards?",
@@ -3635,7 +3635,7 @@
       "keywords": "keep illustration styles consistent and restyle images can i keep the same image style?~can i make black and white worksheet pictures?~how do i restyle an existing image?",
       "summary": "Designer offers Photo, Bright & bold, Soft storybook, Editorial and Black & white styles, with an optional existing illustration as a reference.",
       "steps": [
-        "In AI images, choose Create an image or select an image and choose Restyle an image.",
+        "In AI images, choose Make an image or select an image and choose Restyle an image.",
         "Choose Visual style. For a matching set, choose an existing illustration under Match an existing illustration; upload a previous illustration first if needed.",
         "Generate and review a preview before applying it. Extra changes are optional for restyling. Black & white requests monochrome outlines; AI consistency still needs visual checking."
       ],
@@ -3714,9 +3714,9 @@
       "benefit": "Reuse reviewed evidence across your teaching and inquiry.",
       "category": "Professional development",
       "id": "linguistics-investigations",
-      "title": "Create and reuse a language investigation",
+      "title": "Make and reuse a language investigation",
       "keywords": "applied linguistics corpus discourse pragmatics research evidence collab concordance investigate",
-      "summary": "Create and reuse language investigations in teacher-training classes, Collab documents and Messages. Private source documents remain available through existing links and inline card pickers.",
+      "summary": "Make and reuse language investigations in teacher-training classes, Collab documents and Messages. Private source documents remain available through existing links and inline card pickers.",
       "steps": [
         "In a teacher-training class, Collab document or Messages, use Insert to choose a language investigation. From the picker, create a private investigation if you need a new source. Give it a title; optional analysis fields may stay blank.",
         "In Corpus Explorer, search for a phrase and keep examples. The concordance centres the search phrase between left and right context. Open a source button to inspect attribution. Counts describe the selected examples only.",

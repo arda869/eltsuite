@@ -763,7 +763,7 @@ export function PictureDialog({ editor, classId, onClose, initialDesignId = '', 
   const SOURCES = [
     { k: 'archive' as const, label: 'My Files', icon: 'folder', about: 'Pictures you have used before, in your folders. Opens where you were last time.' },
     { k: 'new' as const, label: 'Upload', icon: 'upload', about: 'From your computer or phone. Each picture is kept in My Files too.' },
-    { k: 'ai' as const, label: 'Create with AI', icon: 'ai', about: 'Describe the picture you need.' },
+    { k: 'ai' as const, label: 'Make with AI', icon: 'ai', about: 'Describe the picture you need.' },
     { k: 'designer' as const, label: 'Designer', icon: 'design', about: 'Posters, flashcards and pictures you made in Designer.' },
     { k: 'commons' as const, label: 'Wikimedia Commons', icon: 'search', about: 'Free photos and drawings, with a credit line added for you.' },
   ];

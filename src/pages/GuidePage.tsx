@@ -184,7 +184,7 @@ const APPS: GuideApp[] = [
   {
     k: 'files', name: 'My Files', color: '#3667a6', to: '/my-files', tag: 'Everything you keep',
     about: 'Lessons, documents, Reading Journals, flashcards, PDFs, pictures and recordings in one place, in folders like on your computer, with your organisation’s library beside them.',
-    can: ['Create a Reading Journal file for sources and notes', 'Folders, tags and search', 'Copy from the library into a class'],
+    can: ['Make a Reading Journal file for sources and notes', 'Folders, tags and search', 'Copy from the library into a class'],
     glyph: APP_MARKS.files,
   },
   {

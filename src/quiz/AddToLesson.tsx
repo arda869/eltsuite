@@ -15,6 +15,7 @@ import { blankQuiz, blockFromQuiz, freshIds, fromSaved, liveQuestions, newId, qu
 import { startBlock } from './InlineGame';
 import { quizApi } from './live';
 import './quiz.css';
+import { ask } from '../lib/ask';
 
 /** Put a game into a lesson as a new task holding a game block. */
 export async function gameIntoLesson(classId: string, itemId: string, quiz: QuizDoc, title: string, sourceId?: string) {
@@ -206,8 +207,8 @@ export function GameDialog({ classId, itemId, tasks, currentTaskId, onClose, onS
       onSelect?.(taskId);
       onClose();
     });
-  const end = (r: Running) => {
-    if (!confirm('End this game? Everyone’s answers are kept.')) return;
+  const end = async (r: Running) => {
+    if (!(await ask('End this game? Everyone’s answers are kept.', { ok: 'End game' }))) return;
     void quizApi('end', { runId: r.runId }).catch((e) => setError((e as Error).message));
   };
 

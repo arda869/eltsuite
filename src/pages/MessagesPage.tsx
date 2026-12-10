@@ -946,7 +946,7 @@ function GroupSettings({ c, me, dir, onLeave }: { c: Chat; me: Person; dir: Dire
           <button type="button" className="btn small-btn" onClick={() => setAdding([])}>
             + Add people
           </button>
-          <button type="button" className="btn link small" onClick={() => void ask('Leave this group?').then((ok) => { if (ok) onLeave(); })}>
+          <button type="button" className="btn link small" onClick={() => void ask('Leave this group? You’ll stop getting its messages.', { ok: 'Leave group' }).then((ok) => { if (ok) onLeave(); })}>
             Leave the group
           </button>
         </span>

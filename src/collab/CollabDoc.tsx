@@ -552,7 +552,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   const deleteComment = async (id: string, rid: string | null) => {
     if (rid) return void set(collabRef(docKey, `c/${id}/r/${rid}`), null).catch(() => {});
     const n = Object.keys(threads[id]?.r ?? {}).length;
-    if (!(await ask(`Delete this comment? ${n ? `Its ${n === 1 ? 'reply goes' : `${n} replies go`} too. ` : ''}You can’t undo this.`, { ok: 'Delete', danger: true }))) return;
+    if (!(await ask(`Delete this comment? ${n ? `Its ${n === 1 ? 'reply goes' : `${n} replies go`} too. ` : ''}You can’t undo this.`, { ok: 'Delete comment', danger: true }))) return;
     unmark(id);
     setActiveComment(null);
     set(collabRef(docKey, `c/${id}`), null).catch(() => {});

@@ -12,7 +12,7 @@ export function FileBin({ uid, docs, items, label = 'Recycle bin' }: { uid: stri
   ].sort((a, b) => b.at - a.at);
   const run = async (fn: () => Promise<unknown>) => { setBusy(true); try { await fn(); } catch (e) { void tell(e instanceof Error ? e.message : 'We couldn’t change the recycle bin. Try again.'); } finally { setBusy(false); } };
   const empty = async () => {
-    if (!(await ask(`Permanently delete ${rows.length} ${rows.length === 1 ? 'file' : 'files'}? They cannot be restored.`, { ok: 'Empty recycle bin' }))) return;
+    if (!(await ask(`Permanently delete ${rows.length} ${rows.length === 1 ? 'file' : 'files'}? You can’t undo this.`, { ok: 'Empty recycle bin' }))) return;
     await run(async () => { for (const r of rows) await r.purge(); });
   };
   return <>

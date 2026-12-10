@@ -19,6 +19,7 @@ import { ACCEPT,readMaterialSafely,type MaterialSource } from './readSource';
 import { combineMaterialSources } from './combineSource';
 import { ScreenGrabButton } from './ScreenGrab';
 import './materials.css';
+import { ask } from '../lib/ask';
 type Value=string|number|boolean|null|Value[]|{[key:string]:Value};
 export type Rebuilt={title:string;rationale:string;differentiation:string;recycling:string;warnings:string[];tasks:{title:string;[key:string]:Value}[]};
 type SourceCheck={stageId:string;status:'passed'|'repaired'|'needsReview';summary:string;issues:{problem:string;sourceEvidence:string;improvement:string}[]};
@@ -75,7 +76,7 @@ function MaterialImportPanel({classId,itemId,creationType='lesson',onClose,onDon
   return next;
  }
  async function prepareAgain(){if(!rebuilt)return;setError('');try{setRebuilt(await preparePictures(rebuilt,sourcePreviews,requestId));setReviewed(false);setEditedTasks(new Set(rebuilt.tasks.map(t=>String(t.stageId))));}finally{setBusy('');}}
- const close=()=>{if(busy)return;if((rebuilt||paste||source||answerKey)&&!window.confirm('Close this import? Unsaved review edits will be lost. Your original and existing work stay unchanged.'))return;onClose();};
+ const close=async()=>{if(busy)return;if((rebuilt||paste||source||answerKey)&&!(await ask('Close this import? Your changes to the tasks here go. Your original file and your lessons stay as they are.',{ok:'Close import',cancel:'Keep going'})))return;onClose();};
  const reset=()=>{setRebuilt(null);setReviewed(false);setSourceCheckUpdated(false);setError('');setPrepared({});setSourcePreviews([]);setRequestId('');setRecover(false);try{sessionStorage.removeItem(storageKey);}catch{}};
  async function upload(f:File){if(reading.current)return;const controller=new AbortController();reading.current=controller;setBusy('Reading your file locally');setError('');try{const s=await readMaterialSafely(f,pages,controller.signal);if(mounted.current&&reading.current===controller){reset();setRights(false);setSource(s);setWholeSource(null);setAnswerKey(null);setSourcePreviews(s.images);setPaste('');}}catch(e){if(mounted.current&&reading.current===controller)setError((e as Error).message);}finally{if(reading.current===controller){reading.current=null;if(mounted.current)setBusy('');if(file.current)file.current.value='';}}}
  async function uploadAnswerKey(f:File){if(!source||reading.current)return;const controller=new AbortController();reading.current=controller;setBusy('Reading your answer key locally');setError('');try{const key=await readMaterialSafely(f,keyPages,controller.signal);const joined=combineMaterialSources(source,key);if(mounted.current&&reading.current===controller){reset();setAnswerKey(key);setSourcePreviews(joined.images);}}catch(e){if(mounted.current&&reading.current===controller)setError((e as Error).message);}finally{if(reading.current===controller){reading.current=null;if(mounted.current)setBusy('');if(keyFile.current)keyFile.current.value='';}}}

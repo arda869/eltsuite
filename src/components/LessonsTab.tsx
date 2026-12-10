@@ -334,7 +334,7 @@ function ItemRow({ c, item, list, topics, onResults }: { c: ClassDoc; item: Item
               Share with colleagues…
             </button>
             <span className="menu-sep" aria-hidden="true" />
-            <button role="menuitem" className="danger-item" onClick={() => (setMenu(false), void ask(`Delete “${item.title}”?`).then((ok) => { if (ok) deleteItem(c.id, item.id); }))}>
+            <button role="menuitem" className="danger-item" onClick={() => (setMenu(false), void ask(`Delete “${item.title}”? Its tasks and your learners’ answers to it go too. You can’t undo this.`, { ok: 'Delete lesson' }).then((ok) => { if (ok) deleteItem(c.id, item.id); }))}>
               Delete
             </button>
           </div>
@@ -456,7 +456,7 @@ export function LessonsTab({ c, topics, items, onResults }: { c: ClassDoc; topic
                   type="button"
                   className="btn link small"
                   style={{ marginLeft: 'auto' }}
-                  onClick={() => void ask(`Delete the topic “${t.name}”?`).then((ok) => { if (ok) deleteTopic(c.id, t.id); })}
+                  onClick={() => void ask(`Delete the topic “${t.name}”? Its lessons stay in the class, outside any topic. You can’t undo this.`, { ok: 'Delete topic' }).then((ok) => { if (ok) deleteTopic(c.id, t.id); })}
                 >
                   Delete topic
                 </button>

@@ -113,7 +113,7 @@ export function LearnersTab({ c, learners, pins, own = {}, items = [], openId = 
   }
 
   async function remove(l: Learner) {
-    if (!(await ask(`Remove ${l.displayName} from ${c.name}? Their sign-in will stop working.`))) return;
+    if (!(await ask(`Remove ${l.displayName} from ${c.name}? Their sign-in stops working and they leave the class. You can’t undo this.`, { ok: 'Remove learner' }))) return;
     setBusy(l.id);
     try {
       await removeLearner(c, l, pins[l.id] ?? '');

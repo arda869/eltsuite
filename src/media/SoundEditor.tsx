@@ -24,7 +24,7 @@ import { saveTracks, type OpenedProject, type TrackRef } from './trackStore';
 import { archiveAdd, formatBytes, resourceFolderForClass, saveSound, saveStemResources, type SongStemBlobs, type StemSource, type ScriptLine } from '../lib/archive';
 import { useAuth } from '../lib/auth';
 import { newId } from '../lib/tasks';
-import { askText } from '../lib/ask';
+import { askText, ask } from '../lib/ask';
 import { SuiteMark } from '../components/Wordmark';
 import { openMenu, openMenuAt, type MenuItem } from '../components/ContextMenu';
 import { UiIcon } from '../components/UiIcon';
@@ -1247,9 +1247,9 @@ export function SoundEditor({ source, classId, onSaved, onBack, backLabel, folde
       }} />
       {together && <Suspense fallback={null}><RecordTogether onClose={() => setTogether(false)} /></Suspense>}
       <div className="sx-bar">
-        <a href="/recordings" className="sx-suite" aria-label={`Leave the Recording editor: ${backLabel}`} data-tip={backLabel} onClick={(e) => {
+        <a href="/recordings" className="sx-suite" aria-label={`Leave the Recording editor: ${backLabel}`} data-tip={backLabel} onClick={async (e) => {
           e.preventDefault();
-          if (hasSound && !window.confirm('Leave the Recording editor? Anything you haven’t saved goes.')) return;
+          if (hasSound && !(await ask('Leave the Recording editor? Anything you haven’t saved goes.', { ok: 'Leave editor', cancel: 'Keep editing' }))) return;
           onBack();
         }}>
           <SuiteMark app="Recording editor" color="#e9a77d" dark />
@@ -1269,10 +1269,10 @@ export function SoundEditor({ source, classId, onSaved, onBack, backLabel, folde
             <UiIcon name="mic" size={18} /><span>{rec ? 'Stop' : 'Record'}</span>{!rec && <MenuChevron />}
           </button>
           <button type="button" className="sx-act sx-menu-btn" aria-haspopup="menu" disabled={!!rec} onClick={(e) => openMenuAt(e.currentTarget, [
-            { label: 'Create speech', icon: 'discuss', onClick: () => { stop(); setSpeechOpen(true); } },
-            { label: 'Create song', icon: 'music', onClick: () => { stop(); setSongOpen(true); } },
+            { label: 'Make speech', icon: 'discuss', onClick: () => { stop(); setSpeechOpen(true); } },
+            { label: 'Make song', icon: 'music', onClick: () => { stop(); setSongOpen(true); } },
           ])}>
-            <AiMark size={18}/><span>Create with AI</span><MenuChevron />
+            <AiMark size={18}/><span>Make with AI</span><MenuChevron />
           </button>
           <button type="button" className={'sx-act' + (keysOpen ? ' on' : '')} onClick={() => setKeysOpen((v) => !v)} aria-expanded={keysOpen}>
             <UiIcon name="help" size={18} />
@@ -1409,7 +1409,7 @@ export function SoundEditor({ source, classId, onSaved, onBack, backLabel, folde
               <i />
             </button>
             <strong>Ready when you are</strong>
-            <span>Record your voice, or choose Create speech above. Press the button or R to start. Press it again, or R, to stop.{cueLines.length ? ' Space starts each line of the script.' : ''}</span>
+            <span>Record your voice, or choose Make speech above. Press the button or R to start. Press it again, or R, to stop.{cueLines.length ? ' Space starts each line of the script.' : ''}</span>
             {recError && <span className="sx-err">{recError}</span>}
           </div>
         )}

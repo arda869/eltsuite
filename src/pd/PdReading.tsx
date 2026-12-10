@@ -344,13 +344,13 @@ function Notes({ cur, canEdit, patch }: { cur: ReadSource; canEdit: boolean; pat
     let next = parts;
     if (what === 'pages') {
       if (pg) {
-        if (!(await ask('Turn off page numbers? Each line becomes a bullet point that starts with its page, like “p. 12 …”.'))) return;
+        if (!(await ask('Turn off page numbers? Each line becomes a bullet point that starts with its page, like “p. 12 …”.', { ok: 'Turn off page numbers' }))) return;
         next = next.map((p) => ({ ...p, notes: asDoc([...blocksOf(p.notes), ...rowsToBullets(p.rows ?? [])]), rows: [] }));
       } else next = next.map((p) => ({ ...p, rows: (p.rows?.length ? p.rows : [oneRow(blocksOf(p.notes).length ? p.notes! : null)]), notes: null }));
       pg = !pg;
     } else {
       if (ch) {
-        if (!(await ask('Turn off chapters? Each chapter title becomes a heading in your notes, with its notes under it.'))) return;
+        if (!(await ask('Turn off chapters? Each chapter title becomes a heading in your notes, with its notes under it.', { ok: 'Turn off chapters' }))) return;
         next = pg
           ? [{ id: 'all', title: '', rows: next.flatMap((p) => [...(p.title.trim() ? [oneRow(asDoc([heading(p.title.trim())]))] : []), ...(p.rows ?? [])]) }]
           : [{ id: 'all', title: '', notes: asDoc(next.flatMap((p) => [...(p.title.trim() ? [heading(p.title.trim())] : []), ...blocksOf(p.notes)])) }];
@@ -386,7 +386,7 @@ function Notes({ cur, canEdit, patch }: { cur: ReadSource; canEdit: boolean; pat
                   </button>
                   <input className="pd-ch-t" value={p.title} placeholder="Chapter title" disabled={!canEdit} onChange={(e) => setPart(i, { title: e.target.value })} aria-label={`Chapter ${i + 1} title`} />
                   {canEdit && parts.length > 1 && (
-                    <button type="button" className="icon-btn" aria-label={`Remove ${p.title || 'this chapter'}`} onClick={() => void ask(`Remove “${p.title || 'this chapter'}” and its notes?`).then((ok) => ok && store(parts.filter((_, k) => k !== i)))}>
+                    <button type="button" className="icon-btn" aria-label={`Remove ${p.title || 'this chapter'}`} onClick={() => void ask(`Remove “${p.title || 'this chapter'}” and its notes? You can’t undo this.`, { ok: 'Remove chapter' }).then((ok) => ok && store(parts.filter((_, k) => k !== i)))}>
                       ×
                     </button>
                   )}
@@ -523,7 +523,7 @@ export function PdReading({ d, canEdit }: { d: SharedDoc & { pd?: { style?: Cite
                     </button>
                   )}
                   {canEdit && (
-                    <button type="button" className="btn link small" onClick={() => void ask(`Delete ${shortName(cur)} and its notes?`).then((ok) => ok && void deleteDoc(doc(srcCol(d.id), cur.id)).then(() => setSel('')))}>
+                    <button type="button" className="btn link small" onClick={() => void ask(`Delete ${shortName(cur)} and its notes? You can’t undo this.`, { ok: 'Delete reading' }).then((ok) => ok && void deleteDoc(doc(srcCol(d.id), cur.id)).then(() => setSel('')))}>
                       Delete
                     </button>
                   )}

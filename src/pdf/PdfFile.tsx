@@ -477,7 +477,7 @@ function Inner({ d, canEdit, canComment, me, session }: { d: SharedDoc; canEdit:
                     <span className="pdff-unit" title={`${u.name}: pages ${u.from}–${u.to}`}>
                       <span>{u.name}</span>
                       {canEdit && (
-                        <button type="button" className="pdff-unit-x" aria-label={`Remove ${u.name}`} onClick={() => void ask(`Remove the unit “${u.name}”? The pages stay.`).then((ok) => ok && setUnits(units.filter((x) => x !== u)))}>
+                        <button type="button" className="pdff-unit-x" aria-label={`Remove ${u.name}`} onClick={() => void ask(`Remove the unit “${u.name}”? The pages stay.`, { ok: 'Remove unit' }).then((ok) => ok && setUnits(units.filter((x) => x !== u)))}>
                           ×
                         </button>
                       )}

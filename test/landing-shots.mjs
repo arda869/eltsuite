@@ -92,7 +92,7 @@ const shots = {
   // The real Speech composer, with a fictional dialogue typed in.
   async speech() {
     await go(`/studio/sound/x?class=${demo.classId}&media=${demo.mediaId}`, 6000);
-    await click('Create speech');
+    await click('Make speech');
     await p.getByLabel('Speaker 1 name').fill('Flo');
     await p.getByLabel('Speaker 2 name').fill('Dan');
     for (const [i, [, text]] of [['', '(thoughtful) So, what should we do with the empty shop on the corner?'], ['', 'I think a reading room would be better, because the library is so far away.'], ['', 'I see your point, but what about the cost?'], ['', '(laughs) Well, it fits our budget.']].entries()) {
@@ -104,7 +104,7 @@ const shots = {
   // The real Song composer on its first step.
   async song() {
     await go(`/studio/sound/x?class=${demo.classId}&media=${demo.mediaId}`, 6000);
-    await click('Create song');
+    await click('Make song');
     await p.waitForTimeout(2000);
   },
   async concordance() {
