@@ -274,11 +274,14 @@ const J = {
     if (await s.p.getByText('A different instruction on paper').count()) throw Error('The paper instruction is still in the right-hand panel.');
     // One instruction by default; the paper line opens right under it, labelled.
     if (await s.p.locator('.instr-pair__paper').count()) throw Error('A paper line shows before it was asked for.');
+    // The button sits at the end of the instruction's own line, so the task keeps its room.
+    const [lineBox, toggleBox] = await Promise.all([s.p.locator('.frame-head .instr-pair__line').first().boundingBox(), s.p.getByRole('button', { name: 'Different on paper', exact: true }).boundingBox()]);
+    if (!lineBox || !toggleBox || toggleBox.y > lineBox.y + lineBox.height || toggleBox.x < lineBox.x + lineBox.width) throw Error('Different on paper takes a line of its own.');
     await s.p.getByRole('button', { name: 'Different on paper', exact: true }).click();
     const labels = await s.p.locator('.frame-head .instr-pair__label').allInnerTexts();
     if (labels.map(l => l.trim().toLowerCase()).join(',') !== 'screen,paper') throw Error('The two instructions are not labelled Screen and Paper: ' + labels);
     const [screenBox, paperBox] = await Promise.all([s.p.locator('.frame-head .instr-pair__line').first().boundingBox(), s.p.locator('.frame-head .instr-pair__paper').boundingBox()]);
-    if (!screenBox || !paperBox || paperBox.y < screenBox.y + screenBox.height || paperBox.y - (screenBox.y + screenBox.height) > 40 || Math.abs(paperBox.x - screenBox.x) > 2) throw Error('The paper instruction is not right under the screen one.');
+    if (!screenBox || !paperBox || paperBox.y < screenBox.y + screenBox.height - 1 || paperBox.y - (screenBox.y + screenBox.height) > 12 || Math.abs(paperBox.x - screenBox.x) > 2) throw Error('The paper instruction is not right under the screen one.');
     await s.p.locator('.instr-pair__paper .ProseMirror').click();
     await s.p.keyboard.type('Write your answers in the gaps.');
     await s.p.waitForFunction(() => JSON.stringify(localStorage.getItem('mockfs')).includes('Write your answers in the gaps.'), null, { timeout: 15000 });

@@ -29,20 +29,22 @@ export function InstructionPair({ screen, paperDoc, paperText, onPaper, editable
     setOpen(false);
   };
   if (!editable && !saved) return <>{screen}</>;
+  // Everything sits on the instruction's own line, so the task keeps its room: the button at the end of the
+  // line, and when split, a small label before each line and Same on paper at the end of the paper line.
   return (
     <div className={'instr-pair' + (split ? ' is-split' : '')}>
       {split && <span className="instr-pair__label">Screen</span>}
       <div className="instr-pair__line">{screen}</div>
-      {split ? (
+      {!split && editable && <button type="button" className="instr-pair__toggle" onClick={() => setOpen(true)}><UiIcon name="print" size={14} /> Different on paper</button>}
+      {split && <span className="instr-pair__end" />}
+      {split && (
         <>
           <span className="instr-pair__label">Paper</span>
           <div className="instr-pair__line instr-pair__paper">
             {editable ? <InstrEditor {...paperEditor} doc={paperDoc ?? null} text={paperText ?? ''} onChange={onPaper} placeholder="Instruction on paper, for example: Write the answers in the gaps." /> : <span>{paperText}</span>}
           </div>
-          {editable && <button type="button" className="instr-pair__toggle" onClick={() => void same()}>Same on paper</button>}
+          {editable ? <button type="button" className="instr-pair__toggle" onClick={() => void same()}>Same on paper</button> : <span className="instr-pair__end" />}
         </>
-      ) : (
-        editable && <button type="button" className="instr-pair__toggle" onClick={() => setOpen(true)}><UiIcon name="print" size={14} /> Different on paper</button>
       )}
     </div>
   );
