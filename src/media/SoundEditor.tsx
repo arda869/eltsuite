@@ -1,6 +1,7 @@
 import './session-window.css';
 import { AiMark } from '../components/AiMark';
 import { HelpMenu } from '../help/HelpMenu';
+import { MessagesButton } from '../components/MessagesButton';
 import { RecordingTranscript } from './RecordingTranscript';
 import { effectCaption, recordingScript } from '../lib/recordingScript';
 import { expandSavedSongScript, songScriptLines } from '../lib/songScript';
@@ -1260,6 +1261,7 @@ export function SoundEditor({ source, classId, onSaved, onBack, backLabel, folde
         {transcribing && <span className="sx-transcribing" role="status"><AiMark active size={18} /> Drafting an editable script…</span>}
         {error && <span className="hint warn">{error}</span>}
         <span className="sx-acts">
+          <MessagesButton />
           <HelpMenu />
           <button type="button" className="sx-act" onClick={() => setTranscriptOpen(!transcriptOpen)} aria-expanded={transcriptOpen}><UiIcon name="script" size={18} /><span>Script</span></button>
           <button type="button" className={'sx-act sx-menu-btn' + (rec ? ' on' : '')} aria-haspopup="menu" onClick={(e) => rec ? stopRec() : openMenuAt(e.currentTarget, [

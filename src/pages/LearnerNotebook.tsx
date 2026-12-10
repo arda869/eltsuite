@@ -7,7 +7,7 @@ import type { ClassDoc, Item, Topic } from '../lib/classes';
 import { theme } from '../lib/themes';
 import { Wordmark } from '../components/Wordmark';
 import { TextSizeControl } from '../components/TextSizeControl';
-import { PhoneMessagesLink } from '../components/ChatDock';
+import { MessagesButton } from '../components/MessagesButton';
 import { LearnerNav } from './ColleaguesPage';
 import { Notebook } from '../components/Notebook';
 
@@ -42,7 +42,7 @@ export function LearnerNotebook() {
           <span className="here">Notebook</span>
         </nav>
         <span className="right-push">
-          <PhoneMessagesLink />
+          <MessagesButton />
           <TextSizeControl />
         </span>
       </header>

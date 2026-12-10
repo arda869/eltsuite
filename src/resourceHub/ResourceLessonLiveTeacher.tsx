@@ -1,4 +1,5 @@
 import { IdentityMark } from '../components/Identity';
+import { useHideMessages } from '../components/messagesList';
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import type { JSONContent } from '@tiptap/react';
@@ -42,6 +43,7 @@ function AnswerRows({ answers, participants }: { answers: LessonLiveAnswer[]; pa
 }
 
 export function ResourceLessonLiveTeacher() {
+  useHideMessages();
   const { runId = '' } = useParams();
   const [params] = useSearchParams();
   const project = params.get('project') === '1';

@@ -1,5 +1,6 @@
 import { AccessRow, AddPeople, GeneralAccess, RoleMenu, ShareShell } from '../components/ShareShell';
 import { HelpMenu } from '../help/HelpMenu';
+import { MessagesButton } from '../components/MessagesButton';
 import { TopBar } from '../components/TopBar';
 import { TextSizeControl } from '../components/TextSizeControl';
 import { tell } from '../lib/ask';
@@ -176,6 +177,7 @@ export function DocPage() {
           </span>
         </span>
         <span className="dp-acts">
+          <MessagesButton />
           <HelpMenu />
           {kind === 'doc' && <span ref={setSlot} className="dp-slot" />}
           {kind === 'design' && role === 'edit' && <span ref={setSlot} className="dp-slot dp-dz-slot" />}

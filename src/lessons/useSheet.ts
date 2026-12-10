@@ -10,7 +10,7 @@ import type { ExportTask } from '../lib/textformat';
 // section as the print engine draws it, with its pictures and QR codes.
 
 export type SheetTask = { anchor?: string | null; identity?: import('../lib/identity').ActivityIdentity | null; family?: string | null; variant?: string | null; print?: { gap?: string; lines?: number | null; instr?: string; instrDoc?: JSONContent | null; show?: string; icon?: string } | null; ylIcon?: string | null; id: string; kind?: string; title: string; instructions?: string; instrDoc?: JSONContent | null; content: JSONContent | null; hidden?: boolean };
-export type SheetLook = { classId: string; itemId?: string; accent: string; className?: string; level?: string; cover?: string | null; lessonStyle?: import('../lib/lessonStyle').LessonStyle };
+export type SheetLook = { classId: string; itemId?: string; accent: string; className?: string; level?: string; cover?: string | null; lessonStyle?: import('../lib/lessonStyle').LessonStyle; coverHtml?: string; collectionName?: string; qr?: boolean };
 
 export function useSheet(title: string, tasks: SheetTask[], look: SheetLook, on: boolean) {
   // What prints: sections, and the tasks learners can see, in order.
@@ -24,8 +24,9 @@ export function useSheet(title: string, tasks: SheetTask[], look: SheetLook, on:
   const [cover, setCover] = useState('');
   useEffect(() => {
     if (!on) return;
+    if (look.coverHtml !== undefined) { setCover(look.coverHtml); return; }
     coverMarkup(look.cover, look.classId).then(setCover, () => setCover(''));
-  }, [on, look.cover, look.classId]);
+  }, [on, look.cover, look.classId, look.coverHtml]);
   useEffect(() => {
     if (!on) return;
     let off = false;
@@ -42,7 +43,7 @@ export function useSheet(title: string, tasks: SheetTask[], look: SheetLook, on:
   }, [on, items, look.classId, look.itemId, look.accent]);
   return useMemo(() => {
     if (!on) return null;
-    const p = sheetParts(title, items, { lessonStyle: look.lessonStyle, header: true, key: false, qr: true, paper: 'A4', columns: 1, accent: look.accent, className: look.className ?? '', level: look.level ?? '', cover, origin: location.origin, media: media.media, sounds: media.sounds });
+    const p = sheetParts(title, items, { lessonStyle: look.lessonStyle, header: true, key: false, qr: look.qr !== false, collectionName: look.collectionName, paper: 'A4', columns: 1, accent: look.accent, className: look.className ?? '', level: look.level ?? '', cover, origin: location.origin, media: media.media, sounds: media.sounds });
     const byId: Record<string, { html: string; n: number; online: string[] }> = {};
     let n = 0;
     shown.forEach((t, i) => {
@@ -50,5 +51,5 @@ export function useSheet(title: string, tasks: SheetTask[], look: SheetLook, on:
       byId[t.id] = { html: p.pieces[i], n: t.kind === 'section' ? 0 : ++n, online: it.kind === 'task' ? it.task.online ?? [] : [] };
     });
     return { parts: { css: p.css, band: p.band, foot: p.foot }, byId };
-  }, [on, title, items, shown, look.accent, look.className, look.level, look.lessonStyle, cover, media]);
+  }, [on, title, items, shown, look.accent, look.className, look.level, look.lessonStyle, look.qr, look.collectionName, cover, media]);
 }

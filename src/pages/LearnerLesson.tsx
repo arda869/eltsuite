@@ -53,7 +53,7 @@ import { theme } from '../lib/themes';
 import { useLiveAudioSetup } from '../lib/liveAudio';
 import { isLive, isSynced, liveRef, revealedCount, revealedSingles, revealedSubset, type LiveState } from '../lib/live';
 import { TextSizeControl } from '../components/TextSizeControl';
-import { PhoneMessagesLink } from '../components/ChatDock';
+import { MessagesButton } from '../components/MessagesButton';
 import { NoticeToasts } from '../components/NoticeToasts';
 import { AnnouncementCards, PickedBanner, SignalBar, SpotlightCard, TimerChip } from '../components/LiveExtras';
 import { DEFAULT_CODES, useAnnotations } from '../lib/annotations';
@@ -571,7 +571,7 @@ export function LearnerLesson() {
           {c?.meeting?.url && c.meeting.visibility === 'always' && <IconLink icon="call" label="Join the call" href={c.meeting.url} />}
           <IconLink icon="discuss" label="Class discussion" to="/discuss" />
           {NOTEBOOK && <IconBtn icon="notebook" label="Notebook" active={nbOpen} onClick={() => setNbOpen(true)} />}
-          <PhoneMessagesLink />
+          <MessagesButton />
           <TextSizeControl />
         </span>
       </header>

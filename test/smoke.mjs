@@ -284,6 +284,93 @@ const J = {
     await s.p.waitForFunction(() => document.activeElement?.value === 'never');
     return s;
   },
+  'One print editor: the Resource Hub paper view is the Classes paper pane, and As a learner sits beside it': async b => {
+    const s = await session(b);
+    await s.p.evaluate(() => {
+      const fs = JSON.parse(localStorage.getItem('mockfs'));
+      fs['superAdmins/teacher@example.com'] = { name: 'Arda', by: 'x', byName: 'The owner', at: Date.now() };
+      localStorage.setItem('mockfs', JSON.stringify(fs));
+    });
+    await s.p.goto(`${BASE}/resource-hub/admin`);
+    await s.p.getByRole('button', { name: '+ New lesson' }).click();
+    await s.p.getByRole('radio', { name: 'Paper' }).click();
+    await s.p.locator('.task-pick').filter({ hasText: 'Learner task' }).first().click();
+    const edit = s.p.getByRole('button', { name: 'Edit task' });
+    if (await edit.isVisible()) await edit.click();
+    await s.p.locator('[aria-label="Learner task"]').fill('Hub paper pane words');
+    // The same pane as Classes: the print engine's page with Fit width and Whole page, no PDF picture.
+    const pane = s.p.locator('.rhl-paper-page .sh-left');
+    await pane.waitFor();
+    await s.p.waitForFunction(() => [...document.querySelectorAll('.rhl-paper-page .sh-hit > div')].some(el => el.shadowRoot?.textContent?.includes('Hub paper pane words')));
+    if (await s.p.locator('.rhl-paper-page .rhe-a4-pages, .rhl-paper-page .rhe-paper-bar').count()) throw Error('The Hub paper view should not keep its own PDF preview.');
+    for (const name of ['Fit width', 'Whole page']) if (!await pane.getByRole('radio', { name }).count()) throw Error(`The paper pane should offer ${name}, as in Classes.`);
+    // Clicking a task on the page opens it, as in Classes.
+    await s.p.locator('.task-pick').filter({ hasText: 'Teacher notes' }).first().click();
+    await s.p.locator('.task-row.on').filter({ hasText: 'Teacher notes' }).waitFor();
+    await pane.locator('.sh-block').first().click();
+    await s.p.locator('.task-row.on').filter({ hasText: 'Learner task' }).waitFor();
+    // As a learner is its own view in the switch.
+    await s.p.getByRole('radio', { name: 'As a learner' }).click();
+    await s.p.locator('.rhe-preview-learner').filter({ hasText: 'Hub paper pane words' }).waitFor();
+    if (await s.p.locator('.rhe-paper-seg[aria-label="What to show"]').count()) throw Error('As a learner should not also be a second switch inside the pane.');
+    return s;
+  },
+  'Messages sit in the top bar: no strip at the bottom, chats float, minimised chats are faces': async b => {
+    const s = await session(b);
+    await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
+    await s.p.locator('.frame-body .ProseMirror').first().waitFor();
+    if (await s.p.locator('.dock-launch').count()) throw Error('The old Messages tab at the bottom is still there.');
+    const room = await s.p.evaluate(() => ({ pad: parseFloat(getComputedStyle(document.body).paddingBottom), page: document.querySelector('.dp, .shell')?.getBoundingClientRect().bottom, h: innerHeight }));
+    if (room.pad !== 0 || Math.abs(room.page - room.h) > 1) throw Error(`The page should use the full height: ${JSON.stringify(room)}.`);
+    const button = s.p.locator('.suite-topbar').getByRole('button', { name: /^Messages/ });
+    await button.click();
+    const list = s.p.locator('.dock-pop');
+    await list.waitFor();
+    const [bb, lb] = [await button.boundingBox(), await list.boundingBox()];
+    if (lb.y < bb.y + bb.height || lb.y > bb.y + bb.height + 16) throw Error('The list should open just under the Messages button.');
+    await list.getByRole('button', { name: /Teacher’s Companion/ }).click();
+    await list.waitFor({ state: 'hidden' });
+    const win = s.p.locator('.dock-bar .dock-win[data-win="teaching-coach"]');
+    await win.waitFor();
+    await win.evaluate(el => Promise.all(el.getAnimations().map(a => a.finished)));
+    // The right edge fixed things measure from (the page keeps a scrollbar gutter).
+    const edge = await s.p.evaluate(() => { const t = document.createElement('div'); t.style.cssText = 'position:fixed;right:0;bottom:0;width:1px;height:1px'; document.body.append(t); const r = t.getBoundingClientRect(); t.remove(); return { x: r.right, y: r.bottom }; });
+    const wb = await win.boundingBox();
+    if (Math.abs(edge.x - (wb.x + wb.width) - 16) > 1 || Math.abs(edge.y - (wb.y + wb.height) - 16) > 1) throw Error(`An open chat floats 16 px from the bottom right, got ${JSON.stringify(wb)}.`);
+    await win.getByRole('button', { name: 'Minimise', exact: true }).click();
+    const face = s.p.getByRole('button', { name: 'Open Teacher’s Companion' });
+    await face.waitFor();
+    const fb = await face.boundingBox();
+    if (fb.width !== 44 || Math.abs(edge.x - (fb.x + fb.width) - 16) > 1) throw Error(`A minimised chat is a 44 px face on the right edge, got ${JSON.stringify(fb)}.`);
+    await s.p.getByRole('textbox', { name: 'Lesson title' }).click();
+    await s.p.keyboard.press('End');
+    await s.p.keyboard.type(' ');
+    await s.p.locator('.dock-faces.quiet').waitFor();
+    await s.p.mouse.move(1290, 860);
+    await s.p.locator('.dock-faces:not(.quiet)').waitFor();
+    await s.p.keyboard.press('Backspace');
+    // A dialog opening folds open chats into faces, so nothing covers its buttons.
+    await face.click();
+    await win.waitFor();
+    await s.p.evaluate(async () => { const { ask } = await import('/src/lib/ask.tsx'); void ask('Delete this test? You can’t undo this.', { ok: 'Delete test' }); });
+    await win.waitFor({ state: 'hidden' });
+    await face.waitFor();
+    await s.p.getByRole('button', { name: 'Cancel' }).click();
+    // Teaching live and Rooms hide Messages: no button, no chats, no faces.
+    await s.p.evaluate(({ classId, itemId }) => {
+      const fs = JSON.parse(localStorage.getItem('mockfs'));
+      fs[`classes/${classId}/live/state`] = { teaching: true, itemId };
+      localStorage.setItem('mockfs', JSON.stringify(fs));
+    }, s.demo);
+    await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
+    await s.p.locator('.frame-body').first().waitFor();
+    await s.p.waitForTimeout(500);
+    if (await s.p.locator('.msgs-btn, .dock-faces, .dock-bar .dock-win').count()) throw Error('Messages should hide while you teach live.');
+    await s.p.goto(`${BASE}/rooms`);
+    await s.p.waitForLoadState('networkidle');
+    if (await s.p.locator('.msgs-btn, .dock-faces, .dock-bar .dock-win').count()) throw Error('Messages should hide in Rooms.');
+    return s;
+  },
   'Confirmations name what goes, end “You can’t undo this.” and the button names the action': async b => {
     const s = await session(b);
     await s.p.goto(`${BASE}/class/${s.demo.classId}`);
@@ -1489,7 +1576,7 @@ const J = {
     await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
     await s.p.waitForFunction(()=>!!document.querySelector('[data-coach-task-id]')?.getAttribute('data-coach-task-id'));
     const taskId=await s.p.locator('[data-coach-task-id]').getAttribute('data-coach-task-id');
-    await s.p.locator('.dock-launch .dock-tab-main').click();
+    await s.p.locator('.suite-topbar .msgs-btn').click();
     const list=s.p.locator('.dock-win[data-win="list"]');
     await list.waitFor();
     const width=await list.evaluate(el=>parseFloat(getComputedStyle(el).width));

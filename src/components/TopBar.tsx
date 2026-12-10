@@ -16,7 +16,7 @@ import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { Avatar } from './avatars';
 import { AvatarPicker } from './AvatarPicker';
-import { PhoneMessagesLink } from './ChatDock';
+import { MessagesButton } from './MessagesButton';
 import { UiIcon } from './UiIcon';
 import { AppSetupDialog } from './AppSetup';
 import { isStandalone } from '../lib/push';
@@ -80,7 +80,7 @@ export function TopBar({ children }: { children?: ReactNode }) {
       {children}
       <div className="right" ref={ref}>
         {user && profile && <SearchLauncher />}
-        <PhoneMessagesLink />
+        <MessagesButton />
         <HelpMenu />
         <AppGrid />
         <button className="avatar" aria-label="Account" aria-expanded={open} onClick={() => setOpen((o) => !o)}>

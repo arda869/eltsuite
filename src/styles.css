@@ -8531,7 +8531,6 @@ html:has(.msg), body:has(.msg) { overflow: hidden; overscroll-behavior: none; he
 }
 
 /* Minimized message tabs must not sit on top of the floating chat launcher. */
-body:has(.dock-bar .dock-tab) .dock-btn { bottom: 64px; }
 
 /* Account and app menus: restrained opening and closing transitions.
    Reduced-motion users retain an immediate transition. */
@@ -8738,11 +8737,11 @@ body:has(.dock-bar .dock-tab) .dock-btn { bottom: 64px; }
 .coach:not(.dock-coach){padding:24px 16px 24px}
 .coach:not(.dock-coach) .coach-panel{padding:20px}
 /* The closed Messages launcher has its own bottom strip, outside app canvases. */
-body:has(.dock-bar){--suite-dock-space:40px;padding-bottom:var(--suite-dock-space)}
+/* Messages live in the top bar now: nothing at the bottom takes room from the page. */
+body:has(.dock-bar){--suite-dock-space:0px}
 body:has(.dock-bar) :is(.shell.wide,.lib-shell,.dp.k-doc,.dp.k-slide,.dp.k-flash,.dp.k-pd,.dp.k-design){height:calc(100dvh - var(--proxy-h,0px) - var(--suite-dock-space));min-height:0}
 body:has(.dock-bar) .shell:not(.wide){min-height:calc(100dvh - var(--suite-dock-space))}
 body:has(.dock-bar) .dp{min-height:calc(100dvh - var(--suite-dock-space))}
-.dock-bar{right:12px}
 @media(max-width:760px){.shell{padding-inline:8px;gap:10px}.coach:not(.dock-coach){padding:18px 12px}.set-page{width:calc(100% - 20px)}}
 
 /* Share an image row and caption row, including captions that wrap. */
@@ -9375,3 +9374,26 @@ details[open] > summary.chevron-after::after { transform: rotate(180deg); }
 .c-mark .c-radio { margin: 0; }
 .opt-fb-row { display: flex; flex-direction: column; gap: 4px; font: 12px var(--sans); color: var(--muted); }
 .opt-fb-row .opt-fb { width: 100%; }
+
+/* Messages (1.19): the list under the top bar's Messages button, chat windows that float at the
+   bottom right without taking room, and minimised chats as round faces on the right edge. */
+.dock-pop { position: fixed; z-index: 80; width: 360px; max-width: calc(100vw - 32px); }
+.dock-pop .dock-win { position: relative; inset: auto; width: 100%; height: auto; min-height: 200px; max-height: min(480px, calc(100vh - 96px)); border-radius: 12px; box-shadow: 0 0 0 1px var(--hair), 0 16px 40px var(--shadow); animation: dock-drop .16s ease-out; }
+@keyframes dock-drop { from { opacity: 0; transform: translateY(-8px); } }
+.dock-bar { right: 16px; bottom: 16px; gap: 12px; max-width: calc(100vw - 32px); }
+.dock-bar.with-faces { right: 72px; max-width: calc(100vw - 88px); }
+.dock-bar .dock-win { margin-bottom: 0; border-radius: 14px; box-shadow: 0 0 0 1px var(--hair), 0 16px 44px var(--shadow); height: min(var(--dock-h, 520px), calc(100vh - var(--suite-header-height, 64px) - 32px)); }
+.dock-faces { position: fixed; right: 16px; bottom: 16px; z-index: 70; display: flex; flex-direction: column-reverse; gap: 8px; transition: opacity .2s; }
+.dock-faces.quiet { opacity: .5; }
+.dock-faces.quiet:hover, .dock-faces.quiet:focus-within { opacity: 1; }
+.dock-face-btn { position: relative; width: 44px; height: 44px; }
+.dock-face-main { width: 44px; height: 44px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--paper); color: var(--muted); box-shadow: 0 0 0 1px var(--hair), 0 6px 18px var(--shadow); cursor: pointer; }
+.dock-face-main:hover { box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 50%, var(--hair)), 0 6px 18px var(--shadow); }
+.dock-face-main .avatar-fallback, .dock-face-main .avatar-photo, .dock-face-main svg.av { width: 40px !important; height: 40px !important; }
+.dock-face-btn.has-new .dock-face-main { box-shadow: 0 0 0 2px var(--accent), 0 6px 18px var(--shadow); }
+.dock-face-btn .msg-dot { position: absolute; top: 0; right: 0; }
+.dock-face-x { position: absolute; top: -4px; left: -4px; width: 20px; height: 20px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--paper); color: var(--muted); box-shadow: 0 0 0 1px var(--hair); cursor: pointer; opacity: 0; transition: opacity .12s; }
+.dock-face-btn:hover .dock-face-x, .dock-face-x:focus-visible { opacity: 1; }
+.dock-face-x:hover { color: var(--ink); }
+.pml { display: inline-flex; }
+.msgs-btn { position: relative; }

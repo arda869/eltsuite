@@ -66,7 +66,7 @@ export function LessonSettingsTabs({ children }: { children: ReactNode }) {
       const next = event.key === 'Home' ? 0 : event.key === 'End' ? visibleTabs.length - 1 : (index + (event.key === 'ArrowRight' ? 1 : -1) + visibleTabs.length) % visibleTabs.length;
       setSelected(visibleTabs[next].id);
       (event.currentTarget.children[next] as HTMLButtonElement)?.focus();
-    }}>{visibleTabs.map(tab => <button key={tab.id} type="button" role="tab" id={`${id}-${tab.id}-tab`} aria-controls={`${id}-${tab.id}`} aria-selected={current === tab.id} tabIndex={current === tab.id ? 0 : -1} onClick={() => setSelected(tab.id)}>{tab.title}{settings.filter(node => isValidElement<SettingProps>(node) && tabOf(node.props.id) === tab.id).map(node => isValidElement<SettingProps>(node) ? node.props.badge : null)}</button>)}</div>
+    }}>{visibleTabs.map(tab => <button key={tab.id} type="button" role="tab" id={`${id}-${tab.id}-tab`} aria-controls={`${id}-${tab.id}`} aria-selected={current === tab.id} tabIndex={current === tab.id ? 0 : -1} onClick={() => setSelected(tab.id)}>{tab.title}{settings.filter(node => isValidElement<SettingProps>(node) && tabOf(node.props.id) === tab.id).map((node, i) => <Fragment key={i}>{isValidElement<SettingProps>(node) ? node.props.badge : null}</Fragment>)}</button>)}</div>
     {visibleTabs.map(tab => <div key={tab.id} role="tabpanel" id={`${id}-${tab.id}`} aria-labelledby={`${id}-${tab.id}-tab`} hidden={current !== tab.id} className="lesson-settings__panel">{settings.filter(node => isValidElement<SettingProps>(node) && tabOf(node.props.id) === tab.id)}</div>)}
     {!!extra.length && <div className="lesson-settings__actions">{extra}</div>}
   </div>;

@@ -24,7 +24,8 @@ import { TaskRenderer } from '../components/TaskRenderer';
 import { LocalActivityMode, LocalLearnerPreviewMode } from '../communicative/LocalActivity';
 import { splitKey } from '../lib/questions';
 import type { Responses } from '../lib/questions';
-import { PaperBar, SheetView, type Paper, type Zoom } from './SheetView';
+import { PaperBar, type Paper, type Zoom } from './SheetView';
+import { PaperPane } from './PaperPane';
 import { useSheet } from './useSheet';
 import { LessonStylePicker } from '../components/LessonStylePicker';
 import { lessonStyleOf, type LessonStyle } from '../lib/lessonStyle';
@@ -493,22 +494,11 @@ export function LessonFile({ d, canEdit, headerSlot, viewSlot }: { d: SharedDoc;
 <main className="lf-main">
         {!sheet && !learnerPreview && (panels.compact ? <div className="lf-compact-actions"><button type="button" className="btn small-btn" onClick={panels.toggleLeft}>Tasks</button>{showSettings && <button type="button" className="btn small-btn" onClick={panels.toggleRight}>Task settings</button>}</div> : <div className="panel-toggles lf-panel-toggles"><PanelToggle side="left" open={panels.left} onClick={panels.toggleLeft} label="the task list" />{showSettings && <PanelToggle side="right" open={panels.right} onClick={panels.toggleRight} label="the task settings" />}</div>)}
         {liveError && <p role="alert" className="rll-error">{liveError}</p>}
-        {learnerPreview ? <div className="lf-learner-preview"><header><span>LEARNER PREVIEW</span><h2>{d.title}</h2></header>{cur?.kind === 'task' ? <section key={cur.id}>{cur.identity && <div className="aid-row"><IdentityMark identity={cur.identity} /></div>}<h3>{cur.title}</h3><InstrView classId={'user:' + d.owner} doc={cur.instrDoc ?? null} text={cur.instructions} /><LocalLearnerPreviewMode.Provider value={0}><LocalActivityMode.Provider value={true}><TaskRenderer content={splitKey(cur.content ?? EMPTY, true).content} responses={previewResponses} onChange={(id, value) => setPreviewResponses(current => ({ ...current, [id]: value }))} hideAnswers layout={cur.layout ?? 'single'} colScroll={cur.colScroll ?? 'separate'} classId={'user:' + d.owner} /></LocalActivityMode.Provider></LocalLearnerPreviewMode.Provider></section> : cur ? <section><h3>{cur.title}</h3></section> : <p>Add a task to preview the lesson.</p>}</div> : <>
+        {learnerPreview ? <div className="lf-learner-preview"><header><span>AS A LEARNER</span><h2>{d.title}</h2></header>{cur?.kind === 'task' ? <section key={cur.id}>{cur.identity && <div className="aid-row"><IdentityMark identity={cur.identity} /></div>}<h3>{cur.title}</h3><InstrView classId={'user:' + d.owner} doc={cur.instrDoc ?? null} text={cur.instructions} /><LocalLearnerPreviewMode.Provider value={0}><LocalActivityMode.Provider value={true}><TaskRenderer content={splitKey(cur.content ?? EMPTY, true).content} responses={previewResponses} onChange={(id, value) => setPreviewResponses(current => ({ ...current, [id]: value }))} hideAnswers layout={cur.layout ?? 'single'} colScroll={cur.colScroll ?? 'separate'} classId={'user:' + d.owner} /></LocalActivityMode.Provider></LocalLearnerPreviewMode.Provider></section> : cur ? <section><h3>{cur.title}</h3></section> : <p>Add a task to preview the lesson.</p>}</div> : <>
         {sheet && rows.length && sheetData ? (
           <div className="sh-split lf-split" style={paperSplit.style}>
-            <section className="sh-left" aria-label="The worksheet">
-              <div className="sh-left-bar">
-                <span className="sh-switch" role="radiogroup" aria-label="Size of the page">
-                  <button type="button" role="radio" aria-checked={zoom === 'width'} className={zoom === 'width' ? 'on' : ''} onClick={() => setZoom('width')}>
-                    Fit width
-                  </button>
-                  <button type="button" role="radio" aria-checked={zoom === 'page'} className={zoom === 'page' ? 'on' : ''} onClick={() => setZoom('page')}>
-                    Whole page
-                  </button>
-                </span>
-                <span className="hint">Click a task to edit it</span>
-              </div>
-              <SheetView
+              <PaperPane
+                onZoom={setZoom}
                 parts={sheetData.parts}
                 zoom={zoom}
                 focus={sel}
@@ -524,7 +514,6 @@ export function LessonFile({ d, canEdit, headerSlot, viewSlot }: { d: SharedDoc;
                   ) : undefined
                 }
               />
-            </section>
             <LessonPaperDivider split={paperSplit} />
             <section className="sh-right lf-right" aria-label="Edit the task">
               {cur && cur.kind === 'task' && canEdit && (

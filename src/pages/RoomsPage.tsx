@@ -1,4 +1,5 @@
 import { copyText } from '../lib/copyText';
+import { useHideMessages } from '../components/messagesList';
 import { scrollPageTo } from '../lib/pageScroll';
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
@@ -42,6 +43,7 @@ function useClock(every = 30000) {
 }
 
 export function RoomsPage() {
+  useHideMessages();
   const { user } = useAuth();
   const uid = user?.uid ?? '';
   const navigate = useNavigate();

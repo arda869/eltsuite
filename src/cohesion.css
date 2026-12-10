@@ -201,7 +201,7 @@ html { touch-action:manipulation; }
 :root select:not([multiple]):not([size]):disabled { opacity:.55; cursor:not-allowed; }
 :root select option { background:var(--paper); color:var(--ink); }
 
-body:has(.dock-bar) .development-shell{height:calc(100dvh - var(--suite-dock-space,40px))}
+body:has(.dock-bar) .development-shell{height:calc(100dvh - var(--suite-dock-space,0px))}
 :root .set-layout{gap:20px}
 :root .set-layout .set-page{margin-block:16px 20px}
 

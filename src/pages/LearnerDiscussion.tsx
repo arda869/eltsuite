@@ -8,7 +8,7 @@ import { theme } from '../lib/themes';
 import { useClassmates } from '../lib/learners';
 import { Wordmark } from '../components/Wordmark';
 import { TextSizeControl } from '../components/TextSizeControl';
-import { PhoneMessagesLink } from '../components/ChatDock';
+import { MessagesButton } from '../components/MessagesButton';
 import { LearnerNav } from './ColleaguesPage';
 import { DiscussionBoard } from '../components/Discussion';
 import { NoticeToasts } from '../components/NoticeToasts';
@@ -42,7 +42,7 @@ export function LearnerDiscussion() {
           <span className="here">Discussion</span>
         </nav>
         <span className="right">
-          <PhoneMessagesLink />
+          <MessagesButton />
           <TextSizeControl />
         </span>
       </header>

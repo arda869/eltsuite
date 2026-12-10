@@ -12,7 +12,7 @@ import { db } from '../lib/firebase';
 import { useAuth } from '../lib/auth';
 import { AnnouncementBoard } from '../components/AnnouncementBoard';
 import { useMyRecaps } from '../lib/recap';
-import { PhoneMessagesLink } from '../components/ChatDock';
+import { MessagesButton } from '../components/MessagesButton';
 import { LearnerNav } from './ColleaguesPage';
 import { useUnread } from '../lib/chat';
 import { AppSetupDialog } from '../components/AppSetup';
@@ -161,7 +161,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
         <span className="sub">{c?.name ?? ''}</span>
         <LearnerNav on="home" unreadMsgs={unreadMsgs} unreadThreads={unreadThreads} />
         <span className="icon-row">
-          <PhoneMessagesLink />
+          <MessagesButton />
         </span>
         <div className="right" ref={menuRef}>
           <button className="avatar" style={{ background: 'var(--tint)', color: 'var(--accent-text)' }} aria-label="Account" aria-expanded={menu} onClick={() => setMenu((m) => !m)}>

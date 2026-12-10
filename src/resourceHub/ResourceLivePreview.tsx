@@ -14,7 +14,7 @@ import { UiIcon } from '../components/UiIcon';
 import { publishedResourceToActivity } from './usePublishedHubResources';
 import './resource-live-preview.css';
 
-type View = 'page' | 'learner';
+export type View = 'page' | 'learner';
 
 function A4Pages({ bytes, zoom, fit = 'width', onPages }: { bytes: Uint8Array; zoom: number; fit?: 'width' | 'page'; onPages: (count: number) => void }) {
   const host = useRef<HTMLDivElement>(null);
@@ -56,8 +56,10 @@ function A4Pages({ bytes, zoom, fit = 'width', onPages }: { bytes: Uint8Array; z
 }
 
 /** Uses the unsaved draft, so editing a question immediately changes both previews. */
-export function ResourceLivePreview({ draft, activeSectionId, collection, classLayout = false }: { draft: HubResourceDraft; activeSectionId: string; collection?: HubCollection; classLayout?: boolean }) {
-  const [view, setView] = useState<View>('page');
+export function ResourceLivePreview({ draft, activeSectionId, collection, classLayout = false, fixedView }: { draft: HubResourceDraft; activeSectionId: string; collection?: HubCollection; classLayout?: boolean; fixedView?: View }) {
+  const [chosenView, setView] = useState<View>('page');
+  // In the editor's view switch, As a learner is its own view, so this pane shows only that.
+  const view = fixedView ?? chosenView;
   const [responses, setResponses] = useState<Responses>({});
   const [chosenVersions, setChosenVersions] = useState<Record<string, string>>({});
   const [previewSectionId, setPreviewSectionId] = useState(activeSectionId);
@@ -106,7 +108,7 @@ export function ResourceLivePreview({ draft, activeSectionId, collection, classL
   const pageIndex = currentSection ? navSections.indexOf(currentSection) : -1;
   const visibleIds = visibleLearnerSections.map(section => section.id).join(',');
   useEffect(() => {
-    if (!visibleIds) { setA4Busy(false); setA4Error(''); setA4Bytes(null); return; }
+    if (!visibleIds || view !== 'page') { setA4Busy(false); setA4Error(''); setA4Bytes(null); return; }
     let cancelled = false;
     setA4Busy(true);
     const timer = window.setTimeout(() => {
@@ -118,7 +120,7 @@ export function ResourceLivePreview({ draft, activeSectionId, collection, classL
         .finally(() => { if (!cancelled) setA4Busy(false); });
     }, 650);
     return () => { cancelled = true; window.clearTimeout(timer); };
-  }, [visibleIds, draft, collection?.accent, collection?.paperAccent, collection?.headerImage, collection?.title]);
+  }, [view, visibleIds, draft, collection?.accent, collection?.paperAccent, collection?.headerImage, collection?.title]);
   // Keep the authored activity locally, then project only the selected learner
   // seat in LocalActivity. The published Class path seals private cards.
   const learnerDocuments = useMemo(() => new Map(learnerSections.map(section => [section.id, splitKey(section.content, true).content])), [learnerSections]);
@@ -140,10 +142,10 @@ export function ResourceLivePreview({ draft, activeSectionId, collection, classL
 
   const preview = <section id="resource-live-preview" className={`rhe-live-preview rhe-class-preview${classLayout ? ' rhe-class-layout' : ''}${expanded ? ' is-expanded' : ''}`} aria-label="Live activity preview">
     {classLayout && <div className="rhe-paper-bar" role="toolbar" aria-label="Paper preview">
-      <span className="rhe-paper-seg" role="radiogroup" aria-label="What to show">
+      {!fixedView && <span className="rhe-paper-seg" role="radiogroup" aria-label="What to show">
         <button type="button" role="radio" aria-checked={view === 'page'} className={view === 'page' ? 'on' : ''} onClick={() => setView('page')}>Paper</button>
         <button type="button" role="radio" aria-checked={view === 'learner'} className={view === 'learner' ? 'on' : ''} onClick={() => setView('learner')}>As a learner</button>
-      </span>
+      </span>}
       {view === 'page' && <span className="rhe-paper-seg icons" role="radiogroup" aria-label="Page size">
         <button type="button" role="radio" aria-checked={fit === 'width'} aria-label="Fit width" data-tip="Fit width" className={fit === 'width' ? 'on' : ''} onClick={() => setFit('width')}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4" /></svg></button>
         <button type="button" role="radio" aria-checked={fit === 'page'} aria-label="Whole page" data-tip="Whole page" className={fit === 'page' ? 'on' : ''} onClick={() => setFit('page')}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true"><path d="M7 3h7l4 4v14H7z" /><path d="M14 3v4h4" /></svg></button>
@@ -173,7 +175,7 @@ export function ResourceLivePreview({ draft, activeSectionId, collection, classL
         const safeInstruction = section.instrDoc ? splitKey(section.instrDoc).content : null;
         const versionPosition = section.versionGroup ? Math.max(0, versionGroups.find(group => group.group === section.versionGroup)?.versions.findIndex(version => version.id === section.id) ?? 0) : 0;
         const content: JSONContent = safeContent;
-        return <article className="rhe-preview-task rhe-preview-learner" key={`learner-${section.id}`}><div className="rhe-preview-task-top"><span>{draft.title || 'Untitled activity'}</span><span>LEARNER VIEW</span></div><header className="rhe-preview-task-head"><div className="rhe-preview-task-heading">{section.identity && <IdentityMark identity={section.identity} />}{section.versionLabel && <small className="rhe-preview-version-name">{section.versionLabel}</small>}<h4>{section.title || 'Untitled section'}</h4></div><InstrView doc={safeInstruction} text={section.instructions} /></header><div className="rhe-preview-task-body"><LocalLearnerPreviewMode.Provider value={versionPosition}><LocalActivityMode.Provider value={true}><TaskRenderer content={content} responses={responses} onChange={onAnswer} classId="" hideAnswers /></LocalActivityMode.Provider></LocalLearnerPreviewMode.Provider></div></article>;
+        return <article className="rhe-preview-task rhe-preview-learner" key={`learner-${section.id}`}><div className="rhe-preview-task-top"><span>{draft.title || 'Untitled activity'}</span><span>AS A LEARNER</span></div><header className="rhe-preview-task-head"><div className="rhe-preview-task-heading">{section.identity && <IdentityMark identity={section.identity} />}{section.versionLabel && <small className="rhe-preview-version-name">{section.versionLabel}</small>}<h4>{section.title || 'Untitled section'}</h4></div><InstrView doc={safeInstruction} text={section.instructions} /></header><div className="rhe-preview-task-body"><LocalLearnerPreviewMode.Provider value={versionPosition}><LocalActivityMode.Provider value={true}><TaskRenderer content={content} responses={responses} onChange={onAnswer} classId="" hideAnswers /></LocalActivityMode.Provider></LocalLearnerPreviewMode.Provider></div></article>;
       }) : <p className="rhe-preview-empty">Add a learner task to see it as a learner.</p>}
     </div>
     <p className="rhe-preview-note">{view === 'page' ? 'This is the complete A4 PDF layout. Choose Preview print PDF to download or inspect the file.' : 'Try the questions here. Your preview answers are not saved.'}</p>

@@ -1,4 +1,5 @@
 import { LessonTaskSurface, LessonEditorShell, LessonSettingsTabs, LessonSetting as Fold, useLessonPaperSplit, LessonPaperDivider, LessonSuiteScriptMenu } from '../editor/LessonEditorShell';
+import { useHideMessages } from '../components/messagesList';
 import { hasUnresolvedActivities } from '../lib/questions';
 import { FlashItemTeacher } from '../flash/FlashItem';
 import { LocalActivityMode } from '../communicative/LocalActivity';
@@ -100,7 +101,8 @@ import { DOTS } from '../editor/nodes';
 import { TaskRenderer } from '../components/TaskRenderer';
 import { IdentityDialog, IdentityMark, RefsContext, VersionSign } from '../components/Identity';
 import { anchorOf, lessonIdentities, refTargets, versionLetter, type ActivityIdentity } from '../lib/identity';
-import { PaperBar, SheetView, type Zoom } from '../lessons/SheetView';
+import { PaperBar, type Zoom } from '../lessons/SheetView';
+import { PaperPane } from '../lessons/PaperPane';
 import { useSheet } from '../lessons/useSheet';
 import { firstPage, LessonBoard } from '../components/LessonBoard';
 import { LivePanel } from '../components/LivePanel';
@@ -703,6 +705,8 @@ export function LessonEditor() {
     if (phone && !preview && !(teachingHere && !editWhileTeaching)) (setEditWhileTeaching(false), setPreview(true));
   }, [phone, preview, teachingHere, editWhileTeaching]);
   const mode: Mode = preview ? 'preview' : teachingHere && !editWhileTeaching ? (present ? 'present' : 'teach') : 'edit';
+  // Chats stay out of the way while you teach or present.
+  useHideMessages(mode === 'teach' || mode === 'present');
   // A blank lesson opens with task 1 ready to type in. Its id is fixed, so two teachers opening it at once make one task.
   const startMade = useRef('');
   useEffect(() => {
@@ -1723,21 +1727,11 @@ export function LessonEditor() {
               </div>
             ) : sheet && sheetData ? (
               <div className={'sh-split' + (sheetEdit ? '' : ' solo')} style={paperSplit.style}>
-                <section className="sh-left" aria-label="The worksheet">
-                  <div className="sh-left-bar">
-                    <span className="sh-switch" role="radiogroup" aria-label="Size of the page">
-                      <button type="button" role="radio" aria-checked={sheetZoom === 'width'} className={sheetZoom === 'width' ? 'on' : ''} onClick={() => setSheetZoom('width')}>
-                        Fit width
-                      </button>
-                      <button type="button" role="radio" aria-checked={sheetZoom === 'page'} className={sheetZoom === 'page' ? 'on' : ''} onClick={() => setSheetZoom('page')}>
-                        Whole page
-                      </button>
-                    </span>
-                    {sheetEdit ? <button type="button" className="btn small-btn" onClick={() => setSheetEdit(false)}>Expand page</button> : <span className="hint">Click a task to edit it</span>}
-                  </div>
-                  <SheetView
+                  <PaperPane
                     parts={sheetData.parts}
                     zoom={sheetZoom}
+                    onZoom={setSheetZoom}
+                    end={sheetEdit ? <button type="button" className="btn small-btn" onClick={() => setSheetEdit(false)}>Expand page</button> : undefined}
                     focus={task.id}
                     onBlank={() => setSheetEdit(false)}
                     onMove={(id, before) => void reorder(id, before ? tasks.findIndex((x) => x.id === before) : tasks.length)}
@@ -1755,7 +1749,6 @@ export function LessonEditor() {
                       </button>
                     }
                   />
-                </section>
                 <LessonPaperDivider split={paperSplit} />
                 <section className="sh-right" aria-label="Edit the task">
                   {suiteStructure !== 'task' && task.kind !== 'section' && (
