@@ -1003,11 +1003,13 @@ const J = {
       await Promise.all(tasks.docs.map(t=>deleteDoc(t.ref)));
     },s.demo);
     await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
-    await s.p.getByRole('button',{name:'+ New task',exact:true}).click();
+    // An empty lesson opens task 1, blank and ready to type in (board 13 C), never the AI window.
     const title=s.p.getByRole('textbox',{name:'Task title',exact:true});
     await title.waitFor();
+    await s.p.waitForTimeout(800);
     if(await s.p.getByRole('dialog',{name:/Suggest next activity|Make an activity/}).count())throw Error('New task opened AI creation');
-    if(await title.inputValue()!=='New task')throw Error('New task did not open a blank task');
+    if(await title.inputValue()!=='')throw Error('The empty lesson did not open a blank task');
+    if(await s.p.locator('.task-list .task-row').count()!==1)throw Error('The empty lesson did not open with one task');
     await title.fill('Manual task regression');await title.blur();
     await s.p.waitForTimeout(1400);await s.p.reload();
     await s.p.getByRole('button',{name:/Manual task regression/}).first().click();
