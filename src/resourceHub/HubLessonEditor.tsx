@@ -129,17 +129,19 @@ export function HubLessonEditor({ draft, editable, active, setActive, patch, pat
   const frame = frameSection && (
     <div className="frame-inner rhl-frame" data-spelling-editor="true">
       <div className={'frame-head' + (teacher ? ' rhl-teacher-head' : '')}>
-        {teacher ? (
-          <span className="rhl-for"><UiIcon name="lock" size={13} /> {frameSection.kind === 'answer-key' ? 'Answer key' : 'Teacher notes'} · only teachers see this</span>
-        ) : (
-          <div className="aid-row">
-            {frameSection.identity ? <IdentityMark identity={frameSection.identity} onClick={editable ? () => onIdentity(frameSection.id) : undefined} /> : editable && (
-              <button type="button" className="aid-add" onClick={() => onIdentity(frameSection.id)}><span className="aid-add-ic" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg></span> Add an activity type</button>
-            )}
-            {frameSection.versionLabel && <span className="rhl-version">{frameSection.versionLabel}</span>}
-          </div>
-        )}
-        <input className="task-title input" value={frameSection.title} placeholder={teacher ? 'Title, for example: Before the lesson' : 'Task title'} aria-label="Task title" disabled={!editable} onChange={(e) => patchSection(frameSection.id, { title: e.target.value })} />
+        <div className="task-title-row">
+          <input className="task-title input" value={frameSection.title} placeholder={teacher ? 'Title, for example: Before the lesson' : 'Task title'} aria-label="Task title" disabled={!editable} onChange={(e) => patchSection(frameSection.id, { title: e.target.value })} />
+          {teacher ? (
+            <span className="rhl-for"><UiIcon name="lock" size={13} /> {frameSection.kind === 'answer-key' ? 'Answer key' : 'Teacher notes'} · only teachers see this</span>
+          ) : (
+            <div className="aid-row">
+              {frameSection.identity ? <IdentityMark identity={frameSection.identity} onClick={editable ? () => onIdentity(frameSection.id) : undefined} /> : editable && (
+                <button type="button" className="aid-add" onClick={() => onIdentity(frameSection.id)}><span className="aid-add-ic" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg></span> Add an activity type</button>
+              )}
+              {frameSection.versionLabel && <span className="rhl-version">{frameSection.versionLabel}</span>}
+            </div>
+          )}
+        </div>
         {editable ? (
           <InstructionPair screen={<InstrEditor key={frameSection.id + '-screen'} onSuiteScriptTask={!teacher ? onSuiteScriptTask : undefined} doc={frameSection.instrDoc} text={frameSection.instructions} suiteScriptAudience="resourceHub" suiteScriptEnabled suiteScriptLearnerSeat={learnerSeat} suiteScriptPreviewAudience={teacher ? 'teacher' : 'learner'} onChange={(instrDoc, instructions) => patchSection(frameSection.id, { instrDoc, instructions })} placeholder={teacher ? 'Introduction, for example: Before the lesson (optional)' : undefined} />} paperDoc={frameSection.printInstrDoc} paperText={frameSection.printInstructions} onPaper={(printInstrDoc, printInstructions) => patchSection(frameSection.id, { printInstrDoc, printInstructions })} editable={!teacher} paperEditor={{ suiteScriptAudience: 'resourceHub', suiteScriptEnabled: true, suiteScriptLearnerSeat: learnerSeat }} />
         ) : <InstrView doc={frameSection.instrDoc} text={frameSection.instructions} />}

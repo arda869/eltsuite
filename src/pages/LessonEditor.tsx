@@ -1021,16 +1021,18 @@ export function LessonEditor() {
                       Done editing
                     </button>
                   )}
-                  <div className="aid-row">
-                    {task.identity ? <IdentityMark identity={task.identity} onClick={viewer ? undefined : () => setIdOpen(true)} /> : !viewer && (
-                      <button type="button" className="aid-add" onClick={() => setIdOpen(true)}>
-                        <span className="aid-add-ic" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg></span> Add an activity type
-                      </button>
-                    )}
-                  </div>
                   {fam.length > 1 && vBadge(task)}
                   {user && <LibLink task={task} uid={user.uid} classId={classId} itemId={itemId} flush={flush} />}
-                  <input className="task-title input" value={draft.title} placeholder="Task title" aria-label="Task title" onChange={(e) => change({ title: e.target.value })} />
+                  <div className="task-title-row">
+                    <input className="task-title input" value={draft.title} placeholder="Task title" aria-label="Task title" onChange={(e) => change({ title: e.target.value })} />
+                    <div className="aid-row">
+                      {task.identity ? <IdentityMark identity={task.identity} onClick={viewer ? undefined : () => setIdOpen(true)} /> : !viewer && (
+                        <button type="button" className="aid-add" onClick={() => setIdOpen(true)}>
+                          <span className="aid-add-ic" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg></span> Add an activity type
+                        </button>
+                      )}
+                    </div>
+                  </div>
                   {lessonStyleOf(c) === 'young' ? (
                     <div className="yl-instr-edit">
                       <YoungIconPicker value={task.ylIcon} content={draft.content} instructions={draft.instructions} onChange={(ylIcon) => void setTaskFlags(classId, itemId, task.id, { ylIcon })} />

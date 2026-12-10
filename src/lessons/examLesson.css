@@ -39,7 +39,7 @@
 }
 .task-frame[data-lesson-style='exam'] .yl-activity-number { display: none; }
 .task-frame[data-lesson-style='exam'] .task-title,
-.task-frame[data-lesson-style='exam'] .frame-head > input.task-title {
+.task-frame[data-lesson-style='exam'] .frame-head input.task-title {
   color: var(--exam-blue);
   font: 800 clamp(22px, 2vw, 28px)/1.22 var(--exam-face);
   letter-spacing: .025em;
