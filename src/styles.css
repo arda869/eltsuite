@@ -9397,3 +9397,5 @@ details[open] > summary.chevron-after::after { transform: rotate(180deg); }
 .dock-face-x:hover { color: var(--ink); }
 .pml { display: inline-flex; }
 .msgs-btn { position: relative; }
+/* 1.19: Messages joined the top bar; on narrow windows the video-room note gives way so the bar still fits. */
+@media (max-width: 900px) { .suite-topbar .vc-soon { display: none; } }

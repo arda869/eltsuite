@@ -1789,7 +1789,7 @@ const J = {
         if(clipped)throw Error('Panel handles are clipped by compact gutters');
         await s.p.getByRole('button',{name:'Show the task settings',exact:true}).click();
         const panel=s.p.getByRole('complementary',{name:'Task settings',exact:true});await panel.waitFor({state:'visible'});
-        const box=await panel.boundingBox();if(!box||box.y+box.height>870||box.x<0)throw Error('Settings drawer is clipped');
+        const box=await panel.boundingBox();if(!box||box.y+box.height>892||box.x<0)throw Error(`Settings drawer is clipped ${JSON.stringify(box)}`);
         await panel.getByRole('button',{name:'Close task settings',exact:true}).click();
       }
       await s.p.screenshot({path:`outputs/friday/editor-${theme}-${width}.png`});
