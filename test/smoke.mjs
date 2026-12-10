@@ -2645,8 +2645,8 @@ const J = {
     if(await bar.getByRole('link',{name:'Learner? Join a class'}).getAttribute('href')!=='https://learn.eltsuite.com/')throw Error('Learners’ link is wrong');
     for(const el of await bar.locator('.pub-header-actions > :visible').all()){const h=Math.round((await el.boundingBox()).height);if(h!==36)throw Error('Header control is '+h+' px, not 36');}
     await nav.getByRole('link',{name:'Resource Hub'}).click();await p.waitForURL(BASE+'/resources');
-    await p.getByRole('heading',{name:'Ready-made activities and lessons.'}).waitFor();
-    await p.goto(BASE+'/tour');await p.waitForURL(BASE+'/explore');
+    await p.getByRole('heading',{name:'Resource Hub',level:1}).waitFor();
+    await p.goto(BASE+'/explore');await p.waitForURL(BASE+'/tour');
     if(await nav.locator('a[aria-current="page"]').innerText()!=='Tour')throw Error('Tour is not marked on the tour page');
     const foot=p.getByRole('navigation',{name:'Footer'});
     const cols=await foot.locator('.pub-footer-group').evaluateAll(gs=>gs.map(g=>[...g.querySelectorAll('strong,a')].map(e=>e.textContent.trim()).join('|')));
@@ -2815,6 +2815,94 @@ const J = {
     if(s.errors.length)throw Error(s.errors.join('; '));
     return s;
   },
+  'Public home, Resource Hub, Tour and pricing: the connected day moves with scrolling, new activities and the workspace, filters win over keywords, open and locked activities, and the Hub editor’s tick boxes': async (b) => {
+    const s=await session(b);const p=s.p;
+    await p.evaluate(()=>{const fs=JSON.parse(localStorage.getItem('mockfs'));fs['superAdmins/teacher@example.com']={name:'Arda',by:'x',byName:'The owner',at:Date.now()};localStorage.setItem('mockfs',JSON.stringify(fs));});
+    // The editor's two tick boxes, on the Details tab, and the homepage date they record.
+    await p.setViewportSize({width:1440,height:900});
+    await p.goto(`${BASE}/resource-hub/admin`);
+    await p.getByRole('button',{name:'+ New activity',exact:true}).click();
+    await p.getByRole('radio',{name:'Details',exact:true}).click();
+    await p.getByRole('checkbox',{name:/Open to visitors/}).check();
+    await p.getByRole('checkbox',{name:/Show on the homepage/}).check();
+    await p.getByText(/In “New in the Resource Hub” since/).waitFor();
+    await p.waitForFunction(()=>Object.entries(JSON.parse(localStorage.getItem('mockfs'))).some(([k,v])=>k.startsWith('resourceHubDrafts/')&&v.openToVisitors===true&&v.onHomeAt>0),null,{timeout:8000}).catch(()=>{throw Error('The tick boxes were not saved with the draft')});
+    await p.evaluate(async()=>(await import('/test/public-hub-seed.ts')).seedPublicHub());
+    await p.goto(`${BASE}/classes`);await p.getByRole('button',{name:'Account',exact:true}).click();await p.getByRole('menuitem',{name:'Sign out',exact:true}).click();
+    await p.locator('.pub-design-home').waitFor();
+    // 2.08: five steps; the pointer travels as the page scrolls; a step's picture changes on hover.
+    if(await p.locator('.hd-step').count()!==5)throw Error('One connected teaching day needs five steps');
+    const where=()=>p.locator('.hd-pointer').getAttribute('transform');
+    await p.locator('#hd-title').scrollIntoViewIfNeeded();await p.waitForTimeout(300);const t1=await where();
+    await p.mouse.wheel(0,900);await p.waitForTimeout(400);const t2=await where();
+    if(!t1||t1===t2)throw Error('The pointer does not move with scrolling');
+    await p.waitForTimeout(1200);if(await where()!==t2)throw Error('The pointer moves on its own');
+    const find=p.locator('.hd-shot').first();await find.hover();
+    if(await find.getAttribute('aria-pressed')!=='true')throw Error('Hovering Find does not show the search');
+    // 2.09: the newest ticked activities, newest first, with their date.
+    const cards=await p.locator('.nh-copy > strong').allInnerTexts();
+    if(cards.join('|')!=='Expressing opinions|Weekend plans|Have you ever…?')throw Error('New in the Resource Hub: '+cards.join('|'));
+    await p.locator('.nh-card').first().getByText('Added 3 December').waitFor();
+    // 2.10: six apps, then all of them, each linking to the Tour.
+    if(await p.locator('.ws-grid').first().locator('li').count()!==6)throw Error('The workspace starts with six apps');
+    await p.getByRole('button',{name:'Show all apps'}).click();
+    await p.getByRole('button',{name:'Show fewer apps'}).waitFor();
+    if(await p.locator('.ws-more').evaluate(e=>e.inert))throw Error('The other apps stay hidden after Show all apps');
+    if(await p.locator('.ws-app[href="/tour#designer"]').count()!==1)throw Error('Designer does not link to its part of the Tour');
+    // 2.11: closing.
+    await p.getByText('I built ELT Suite for teachers like you. I’d love to hear what you think. — Arda').waitFor();
+    if(await p.getByRole('link',{name:'Read my story'}).getAttribute('href')!=='/about')throw Error('Read my story does not go to About');
+    if(await p.getByText('Common questions').count())throw Error('The homepage still has its questions');
+    await axe(p,'Public homepage sections',A11Y_FOUND);
+    // 2.12: open activities first; filters win over keywords; level codes work; one click removes the last filter.
+    await p.goto(BASE+'/resources');
+    await p.locator('.ph-card').first().waitFor();
+    if((await p.locator('.ph-card-copy > strong').first().innerText())!=='Expressing opinions')throw Error('Open activities do not come first');
+    await p.locator('.ph-card').first().getByText('Open to preview').waitFor();
+    await p.locator('.ph-card').nth(1).getByText('With an account').waitFor();
+    const search=p.getByRole('searchbox',{name:'Search activities'});
+    await search.fill('C1');await p.getByRole('status').getByText('1 activity').waitFor();
+    await search.fill('debate');
+    await p.getByRole('button',{name:'Level',exact:true}).click();await p.getByRole('option',{name:'A2',exact:true}).click();
+    await p.getByText('No activities match all your filters. Try removing one.').waitFor();
+    await p.getByRole('button',{name:'Remove “Level: A2”'}).click();
+    await p.locator('.ph-card-copy > strong',{hasText:'Balloon debate'}).waitFor();
+    await search.fill('');
+    await p.getByRole('button',{name:'Works online'}).click();
+    await p.getByRole('button',{name:'Remove Works online'}).waitFor();
+    await axe(p,'Public Resource Hub',A11Y_FOUND);
+    // 2.13: an open activity.
+    await p.goto(BASE+'/resources/pub-opinions');
+    for(const tab of ['Learner pages','Teacher notes','Answer key'])await p.getByRole('tab',{name:tab}).click();
+    await p.getByText('1 opinion  2 think').waitFor();
+    await p.getByRole('button',{name:'Print'}).click();
+    await p.getByText('Make a free account to print, adapt and use this activity in your classes.').waitFor();
+    await p.keyboard.press('Escape');
+    await p.getByRole('button',{name:'Try it as a learner'}).click();
+    await p.getByRole('dialog').getByText('This is a preview. Nothing is saved. No answers are stored.').waitFor();
+    await p.getByRole('button',{name:'Close the preview'}).click();
+    await p.locator('.pub-header').getByRole('link',{name:'Sign in',exact:true}).click();
+    if(await p.evaluate(()=>sessionStorage.getItem('ll.afterSignIn'))!=='/resource-hub?activity=otp-051')throw Error('Signing in does not come back to the activity');
+    // 2.14: a locked activity.
+    await p.goto(BASE+'/resources/pub-debate');
+    await p.getByText('This activity is part of the full Resource Hub. Make a free account to use up to 10 activities, and keep them.').waitFor();
+    if(await p.getByRole('tab').count())throw Error('A locked activity shows its pages');
+    // 2.16: the Tour, its menu and an anchor per app.
+    await p.goto(BASE+'/tour#designer');
+    await p.getByRole('heading',{name:'Take a look around.',level:1}).waitFor();
+    for(const id of ['plan','make','teach','follow-up','grow','designer','classes','teachers-companion'])if(!await p.locator('#'+id).count())throw Error('The Tour has no #'+id);
+    await axe(p,'Public Tour',A11Y_FOUND);
+    // Phone: the path runs straight down the left; with reduced motion there is no pointer.
+    const ph=await b.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'}),q=await ph.newPage();
+    await q.goto(BASE+'/');await q.locator('.hd-step').first().waitFor();
+    if(await q.locator('.hd-pointer').count())throw Error('The pointer moves with reduced motion on');
+    if(!/^M [\d.]+ [\d.]+( L [\d.]+ [\d.]+)+$/.test(await q.locator('.hd-path > path').getAttribute('d')))throw Error('On a phone the path is not straight');
+    if(await q.locator('.hd-shot').first().getAttribute('aria-pressed')!=='true')throw Error('With reduced motion the pictures should show their final state');
+    if(await q.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1))throw Error('The homepage overflows on a phone');
+    await ph.close();
+    if(s.errors.length)throw Error(s.errors.join('; '));
+    return s;
+  },
   'Resource Hub editor saves by itself with no notes pane, SuiteScript opens at once and keeps its first line, and pictures centre with settings shown in full': async (b) => {
     const s=await session(b);const p=s.p;
     await p.evaluate(()=>{const fs=JSON.parse(localStorage.getItem('mockfs'));fs['superAdmins/teacher@example.com']={name:'Arda',by:'x',byName:'The owner',at:Date.now()};localStorage.setItem('mockfs',JSON.stringify(fs));});
@@ -2890,8 +2978,8 @@ const J = {
     p.on('pageerror',e=>errors.push(e.message));
     await p.goto(BASE+'/');
     const shots=await p.evaluate(async()=>(await import('/src/public/shots.ts')).SHOTS);
-    const want=['h1Laptop','h1Phone','h1Paper','t1','t2','t3','t4','t5','t6'];
-    if(Object.keys(shots).join('|')!==want.join('|'))throw Error('The shots are not the agreed nine');
+    const want=['h1Laptop','h1Phone','h1Paper','t1','t2','t3','t4','t5','t6','d1Before','d1After','d2Before','d2After','d3Screen','d3Paper','d4Before','d4After','d5Before','d5After','r1','r3','r7','r8'];
+    if(Object.keys(shots).join('|')!==want.join('|'))throw Error('The shots are not the agreed set: H1, T1–T6, D1–D5 before and after, and the Tour’s own');
     for(const [key,shot] of Object.entries(shots)){
       if(!/^\/shots\/[a-z0-9-]+\.webp$/.test(shot.src))throw Error(key+' is not a WebP in /shots');
       if(shot.alt.length<40||/screenshot|image of/i.test(shot.alt))throw Error(key+' has no useful alt text');
@@ -2923,10 +3011,11 @@ const J = {
     const requests=[];p.on('request',r=>{if(/cloudfunctions.net|firestore.googleapis.com/.test(r.url()))requests.push(r.url());});
     const pages=[
       ['/','The complete teaching workspace.'],
-      ['/explore','From your first idea to your next lesson'],
+      ['/tour','Take a look around.'],
+      ['/resources','Resource Hub'],
       ['/professional-learning','Keep your questions about teaching alive'],
       ['/schools','A shared space for your teaching team'],
-      ['/pricing','Good teaching deserves good tools.'],
+      ['/pricing','Pricing'],
       ['/about','Created out of a love for English language teaching'],
       ['/help','A little help to get you started'],
       ['/contact','We would like to hear from you'],
@@ -2954,25 +3043,23 @@ const J = {
       if(images.length)throw Error(path+' has broken images: '+images.join(', '));
       if(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1))throw Error(path+' overflows horizontally');
     }
+    // Pricing (spec C4): Free and £10 a month, prices only, the 13th month and five questions.
     await p.goto(BASE+'/pricing');
-    await p.getByRole('heading',{name:'Good teaching deserves good tools.',level:1}).waitFor();
-    const planNames=await p.locator('.price-plan h3').allTextContents();
-    if(planNames.join('|')!=='Free|Teacher|Teacher Plus')throw Error('Pricing plans do not match the proposed three-plan launch');
-    if(!await p.locator('.price-notice').getByText(/Paid plans and credit purchases are not available yet/).count())throw Error('Pricing must show its prelaunch notice');
+    await p.getByRole('heading',{name:'Pricing',level:1}).waitFor();
+    if((await p.locator('.pr-table thead th').allTextContents()).join('|')!=='Free|ELT Suite')throw Error('Pricing plans are not Free and ELT Suite');
+    await p.locator('.pr-table').getByText('a month, VAT included').waitFor();
+    await p.getByText('Stay with us for 12 months and your 13th month is on us. You don’t need to do anything.').waitFor();
+    if(await p.locator('.pr-questions dt').count()!==5)throw Error('Pricing needs its five questions');
     if(await p.locator('a[href*="checkout"],a[href*="subscribe"]').count())throw Error('Pricing contains a purchase link before checkout opens');
-    for(const link of await p.locator('.price-plan .price-button').all()){
+    for(const link of await p.locator('.pr-table .pub-main-button').all()){
       if(!String(await link.getAttribute('href')).startsWith('mailto:arda@eltsuite.com?subject='))throw Error('Pricing invitation action is not usable');
     }
-    if(await p.locator('.price-table-scroll').first().locator('tbody tr').count()!==13)throw Error('Pricing comparison is incomplete');
-    if(await p.locator('.price-action-table tbody tr').count()!==8)throw Error('Pricing action prices are incomplete');
-    await p.locator('.price-faq summary').first().click();
-    if(!await p.locator('.price-faq details').first().evaluate(e=>e.open))throw Error('Pricing FAQ does not open');
     await axe(p,'Public pricing desktop',A11Y_FOUND);
     await p.goto(BASE+'/');
     if(await p.getByRole('link',{name:/Buy now|Subscribe|Start free trial/}).count())throw Error('Unapproved purchase action');
     await p.getByRole('navigation',{name:'Main navigation'}).getByRole('link',{name:'Tour'}).click();
-    await p.waitForURL(BASE+'/explore');
-    await p.goto(BASE+'/tour');await p.waitForURL(BASE+'/explore');
+    await p.waitForURL(BASE+'/tour');
+    await p.goto(BASE+'/explore');await p.waitForURL(BASE+'/tour');
     await p.goto(BASE+'/contact');
     if(!String(await p.getByRole('link',{name:'Email us'}).getAttribute('href')).startsWith('mailto:'))throw Error('Contact action is not usable');
     await p.goto(BASE+'/');
@@ -2984,7 +3071,7 @@ const J = {
     await nav.getByRole('link',{name:'Pricing'}).click();
     await p.waitForURL(BASE+'/pricing');
     if(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1))throw Error('Public page overflows on mobile');
-    if(!await p.locator('.price-table-scroll').first().evaluate(e=>e.scrollWidth>e.clientWidth))throw Error('Pricing comparison should scroll inside its panel on mobile');
+    if(!await p.locator('.pr-table-wrap').first().evaluate(e=>e.scrollWidth>e.clientWidth))throw Error('Pricing comparison should scroll inside its panel on mobile');
     await axe(p,'Public pricing phone',A11Y_FOUND);
     await p.locator('.pub-header').getByRole('link',{name:'Sign in',exact:true}).click();
     await p.getByLabel('Email',{exact:true}).waitFor();

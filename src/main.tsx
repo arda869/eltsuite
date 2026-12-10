@@ -46,11 +46,12 @@ import { RouteTitle } from './components/routeApp';
 
 const PublicHome=lazy(()=>import('./public/DesignPage').then(m=>({default:m.DesignHome})));
 const PublicError=lazy(()=>import('./public/PublicSite').then(m=>({default:m.PublicError})));
-const ResourcesPage=lazy(()=>import('./public/PublicSite').then(m=>({default:m.ResourcesPage})));
+const ResourcesPage=lazy(()=>import('./public/PublicHub').then(m=>({default:m.PublicResourcesPage})));
+const PublicActivityPage=lazy(()=>import('./public/PublicHub').then(m=>({default:m.PublicActivityPage})));
 const ContactPage=lazy(()=>import('./public/DesignPage').then(m=>({default:m.DesignContact})));
-const PricingPage=lazy(()=>import('./public/DesignPage').then(m=>({default:m.DesignPricing})));
+const PricingPage=lazy(()=>import('./public/PricingPage').then(m=>({default:m.PricingPage})));
 const AboutPage=lazy(()=>import('./public/DesignPage').then(m=>({default:m.DesignAbout})));
-const ExplorePage=lazy(()=>import('./public/DesignPage').then(m=>({default:m.DesignExplore})));
+const TourPage=lazy(()=>import('./public/TourPage').then(m=>({default:m.TourPage})));
 const LearningPage=lazy(()=>import('./public/DesignPage').then(m=>({default:m.DesignLearning})));
 const SchoolsPage=lazy(()=>import('./public/DesignPage').then(m=>({default:m.DesignSchools})));
 const HelpPage=lazy(()=>import('./public/DesignPage').then(m=>({default:m.DesignHelp})));
@@ -157,6 +158,8 @@ function Home() {
   // A document link opened while signed out returns here after sign-in. Keep the
   // token in this tab only, including when the visitor is a learner.
   if (/^\/doc\/[A-Za-z0-9_-]{1,120}\?share=[A-Za-z0-9_-]{30,100}$/.test(after)) return <Navigate to={after} replace />;
+  // An activity on the public Resource Hub: back to it, now in the full Hub.
+  if (/^\/resource-hub\?activity=[A-Za-z0-9_-]{1,120}$/.test(after) && !isLearnerEmail(user.email)) return <Navigate to={after} replace />;
   // Teachers preview learners in a separate tab on eltsuite.com. Keep that tab in
   // the learner home after the preview signs in; ordinary learner sessions still
   // use learn.eltsuite.com.
@@ -269,9 +272,10 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/classes" element={<TeacherOnly><TeacherHome /></TeacherOnly>} />
           <Route path="/timetable" element={<TeacherOnly><TimetablePage /></TeacherOnly>} />
           <Route path="/rooms" element={<TeacherOnly><RoomsPage /></TeacherOnly>} />
-          <Route path="/tour" element={<Navigate to="/explore" replace />} />
-          <Route path="/explore" element={<ExplorePage />} />
+          <Route path="/tour" element={<TourPage />} />
+          <Route path="/explore" element={<Navigate to="/tour" replace />} />
           <Route path="/resources" element={<ResourcesPage />} />
+          <Route path="/resources/:id" element={<PublicActivityPage />} />
           <Route path="/professional-learning" element={<LearningPage />} />
           <Route path="/schools" element={<SchoolsPage />} />
           <Route path="/pricing" element={<PricingPage />} />

@@ -2,16 +2,11 @@ import { useEffect, useRef, type MouseEvent, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { PublicLayout } from './PublicSite';
 import { HomeHero, ToolsThatSpeakElt } from './HomeTop';
-import home from './design-pages/home.html?raw';
-import homeCss from './design-pages/home.css?raw';
-import explore from './design-pages/explore.html?raw';
-import exploreCss from './design-pages/explore.css?raw';
+import { Closing, ConnectedDay, NewInHub, Workspace } from './HomeRest';
 import learning from './design-pages/learning.html?raw';
 import learningCss from './design-pages/learning.css?raw';
 import schools from './design-pages/schools.html?raw';
 import schoolsCss from './design-pages/schools.css?raw';
-import pricing from './design-pages/pricing.html?raw';
-import pricingCss from './design-pages/pricing.css?raw';
 import about from './design-pages/about.html?raw';
 import aboutCss from './design-pages/about.css?raw';
 import help from './design-pages/help.html?raw';
@@ -22,8 +17,8 @@ import ai from './design-pages/ai.html?raw';
 import aiCss from './design-pages/ai.css?raw';
 
 const PAGES = {
-  home: [home, homeCss], explore: [explore, exploreCss], learning: [learning, learningCss],
-  schools: [schools, schoolsCss], pricing: [pricing, pricingCss], about: [about, aboutCss],
+  learning: [learning, learningCss],
+  schools: [schools, schoolsCss], about: [about, aboutCss],
   help: [help, helpCss], contact: [contact, contactCss], ai: [ai, aiCss],
 } as const;
 
@@ -72,11 +67,10 @@ export function DesignPage({ page, lead, drop }: { page: DesignPageName; lead?: 
   return <PublicLayout><style>{css}</style><main ref={main} id="public-main" className={`pub-design pub-design-${page}`} onClick={followInternalLink}>{lead}<div className="pub-design-body" dangerouslySetInnerHTML={{ __html: html }} /></main></PublicLayout>;
 }
 
-export const DesignHome = () => <DesignPage page="home" drop="hm-hero" lead={<><HomeHero /><ToolsThatSpeakElt /></>} />;
-export const DesignExplore = () => <DesignPage page="explore" />;
+// The homepage, rebuilt (spec C1): no questions or pricing here, by decision.
+export const DesignHome = () => <PublicLayout><main id="public-main" className="pub-design pub-design-home"><HomeHero /><ToolsThatSpeakElt /><ConnectedDay /><NewInHub /><Workspace /><Closing /></main></PublicLayout>;
 export const DesignLearning = () => <DesignPage page="learning" />;
 export const DesignSchools = () => <DesignPage page="schools" />;
-export const DesignPricing = () => <DesignPage page="pricing" />;
 export const DesignAbout = () => <DesignPage page="about" />;
 export const DesignHelp = () => <DesignPage page="help" />;
 export const DesignContact = () => <DesignPage page="contact" />;

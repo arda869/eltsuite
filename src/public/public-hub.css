@@ -1,0 +1,47 @@
+/* 2.12–2.14 The public Resource Hub: the signed-in Hub's own search and filters (hub.css). */
+.ph, .pa { max-width: 1280px; margin: 0 auto; padding: 48px 24px 64px; display: grid; gap: 24px; align-content: start; }
+.ph-intro, .pa-head { display: grid; gap: 12px; }
+:is(.ph-intro, .pa-head) h1 { font: 600 clamp(36px, 4vw, 52px)/1.08 var(--serif); color: #262420; }
+.ph-find { display: grid; gap: 4px; }
+.ph-find .rh-search { max-width: 780px; }
+.ph-find .rh-filter-row { align-items: center; }
+.ph-find .rh-quick-chip { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; }
+.ph-status { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 16px; font: 700 15px/1.4 var(--sans); color: #262420; }
+.ph-chips { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; }
+.ph-chip { display: inline-flex; align-items: center; gap: 8px; min-height: 30px; padding: 0 12px; border: 1px solid #adb384; border-radius: 999px; background: #f3f5e7; color: #525b25; font: 600 13px/1 var(--sans); cursor: pointer; }
+.ph-chip:hover { background: #e9edd6; }
+.ph-results { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px; }
+.ph-online { font-size: 13px; color: #4a4642; }
+.ph-access { justify-self: start; margin-top: 4px; padding: 4px 8px; border-radius: 6px; background: #f4f4f3; color: #4a4642; font: 700 12px/1.2 var(--sans); }
+.ph-access.open { background: #f3f5e7; color: #525b25; }
+.ph-empty { display: grid; justify-items: start; gap: 12px; padding: 32px; border: 1px dashed #d6d3cd; border-radius: 16px; font-size: 17px; }
+.ph-empty h1 { font: 600 32px/1.2 var(--serif); }
+.ph-note { color: #66615b; }
+
+.pa-back { justify-self: start; font: 700 15px/1.4 var(--sans); color: #975f40; }
+.pa-back::before { content: '← '; }
+.pa-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; }
+.pa-actions :is(.pub-button, .pub-secondary) { min-height: 36px; }
+.pa-ask-wrap { position: relative; }
+.pa-panel { position: absolute; z-index: 20; top: calc(100% + 8px); left: 0; display: grid; gap: 12px; width: min(340px, 86vw); padding: 16px; border: 1px solid #e4e2df; border-radius: 12px; background: #fff; box-shadow: 0 18px 40px -20px rgba(38, 36, 32, .45); }
+.pa-panel:focus { outline: none; }
+.pa-panel p { font-size: 15px; line-height: 1.5; }
+.pa-tabs { display: flex; gap: 4px; border-bottom: 1px solid #e4e2df; }
+.pa-tabs button { min-height: 36px; padding: 0 16px; border: 0; border-bottom: 2px solid transparent; background: none; font: 700 15px/1 var(--sans); color: #4a4642; cursor: pointer; }
+.pa-tabs button.on { border-bottom-color: #d98f63; color: #262420; }
+.pa-tabs button:focus-visible { outline: 2px solid #975f40; outline-offset: -2px; }
+.pa-pages { display: grid; gap: 24px; max-width: 860px; }
+.pa-pages:focus-visible { outline: 2px solid #975f40; outline-offset: 8px; border-radius: 4px; }
+.pa-section { display: grid; gap: 12px; padding: 24px; border: 1px solid #e4e2df; border-radius: 16px; background: #fff; }
+.pa-section h3 { font: 700 19px/1.3 var(--sans); }
+.pa-locked { display: grid; grid-template-columns: minmax(0, 520px) minmax(0, 1fr); gap: 48px; align-items: start; }
+.pa-locked-copy { display: grid; gap: 16px; justify-items: start; font-size: 18px; line-height: 1.5; }
+.pa-preview { position: fixed; inset: 0; z-index: 100; display: grid; grid-template-rows: auto 1fr; background: #f4f4f3; }
+.pa-preview > header { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; padding: 12px 24px; background: #fff; border-bottom: 1px solid #e4e2df; }
+.pa-preview > header h2 { font: 700 18px/1.3 var(--sans); }
+.pa-preview-note { flex: 1; font-size: 15px; color: #4a4642; }
+.pa-preview-body { overflow: auto; }
+@media (max-width: 1080px) { .ph-results { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 760px) { .ph-results { grid-template-columns: 1fr; } .pa-locked { grid-template-columns: 1fr; gap: 24px; } }
+.ph-find .rh-search input { color: #262420; font-size: 16px; }
+.ph-find .rh-search input::placeholder { color: #66615b; }

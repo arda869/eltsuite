@@ -21,6 +21,7 @@ p.on('pageerror', (e) => console.log('pageerror', e.message.slice(0, 300)));
 await p.goto(BASE + '/dev.html?seed&as=teacher');
 await p.waitForFunction(() => !!window.__mockReady); await p.evaluate(() => window.__mockReady);
 const demo = await p.evaluate(async () => (await import('/test/public-shots-seed.ts')).seedPublicShots());
+await p.evaluate(async () => (await import('/test/public-hub-seed.ts')).seedPublicHub());
 const lessonUrl = `/class/${demo.classId}/lesson/${demo.itemId}`;
 console.log('seeded', demo);
 
@@ -76,6 +77,15 @@ async function sideBySide(a, b) {
   return Buffer.from(data, 'base64');
 }
 
+const COACH_Q = 'My B1 class were quiet in the opinions board game today. What could I try next time?';
+const talk = async () => { await go('/coach', 2000); await p.getByRole('link', { name: 'Talk', exact: true }).or(p.getByRole('button', { name: 'Talk', exact: true })).first().click(); const box = p.getByRole('textbox', { name: 'Message Teacher’s Companion' }); await box.fill(COACH_Q); await p.waitForTimeout(500); return box; };
+// The class report for the lesson, by lesson.
+const report = async () => {
+  await go(`/class/${demo.classId}`, 2000);
+  await p.getByRole('button', { name: 'Reports', exact: true }).click(); await p.waitForTimeout(1000);
+  await p.getByRole('button', { name: /^Expressing opinions/ }).first().click().catch(() => {});
+  await p.waitForTimeout(1500); await quiet();
+};
 async function learner(viewport, scale, extra = {}) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: scale, colorScheme: 'light', reducedMotion: 'reduce', ...extra });
   const store = await p.evaluate(() => JSON.stringify(localStorage));
@@ -175,6 +185,47 @@ const shots = {
     await p.waitForTimeout(3000);
     return p.screenshot();
   },
+  // D1: the Resource Hub before and after searching for “opinions”.
+  async 'd1-before'() { await go('/resource-hub', 2500); return p.screenshot(); },
+  async 'd1-after'() { await go('/resource-hub', 2500); await p.getByRole('searchbox', { name: 'Search activities' }).fill('opinions'); await p.waitForTimeout(1500); await quiet(); return p.screenshot(); },
+  // D2: the task as written, then the assistant's simpler version (as T6).
+  async 'd2-before'() { await editor(); await task(0); return p.screenshot(); },
+  async 'd2-after'() { return shots.t6(); },
+  // D3: teaching live, and the same task on paper.
+  async 'd3-screen'() {
+    await editor(); await task(0);
+    await p.getByRole('button', { name: /^Editing/ }).click();
+    await p.getByRole('switch', { name: 'Start teaching' }).click(); await p.waitForTimeout(2500);
+    await p.keyboard.press('Escape'); await p.mouse.move(700, 880); await p.waitForTimeout(800); await quiet();
+    const png = await p.screenshot();
+    await p.getByRole('button', { name: /^Live|^Teaching|^Editing/ }).first().click().catch(() => {});
+    await p.getByRole('switch', { name: 'Finish teaching' }).click().catch(() => {});
+    return png;
+  },
+  async 'd3-paper'() { return shots['h1-paper'](); },
+  // D4: Teacher’s Companion, the question and then its reply.
+  async 'd4-before'() { await talk(); await p.mouse.move(0, 890); return p.screenshot(); },
+  async 'd4-after'() { const box = await talk(); await box.press('Enter'); await p.waitForTimeout(3000); await quiet(); await p.mouse.move(0, 890); return p.screenshot(); },
+  // D5: the lesson's class report, before anyone hands in and after.
+  async 'd5-before'() { await report(); return p.screenshot(); },
+  async 'd5-after'() {
+    await p.evaluate(async ({ classId, itemId, taskIds }) => {
+      const { collection, doc, getDocs, setDoc } = await import('/test/mock/firestore.ts');
+      const db = {};
+      const ls = (await getDocs(collection(db, 'classes', classId, 'learners'))).docs.map((d) => ({ id: d.id, ...d.data() }));
+      const scores = [6, 5, 6, 4, 5, 3, 6, 5];
+      for (const [i, l] of ls.entries()) for (const [n, taskId] of taskIds.entries()) {
+        const total = n === 0 ? 6 : 4, score = n === 0 ? scores[i % scores.length] : Math.max(2, 4 - (i % 3));
+        await setDoc(doc(db, 'classes', classId, 'answers', `${taskId}_${l.authUid}`), { learnerUid: l.authUid, learnerId: l.id, itemId, taskId, responses: { x: ['1'] }, checked: true, score, total, submittedAt: Date.now() - (i + 1) * 36e5 });
+      }
+    }, demo);
+    await report(); return p.screenshot();
+  },
+  // Tour: R1 a class, R3 Designer, R7 Rooms, R8 a learner’s answers.
+  async r1() { await go(`/class/${demo.classId}`, 2500); return p.screenshot(); },
+  async r3() { await go('/design', 2500); return p.screenshot(); },
+  async r7() { await go('/rooms', 2500); return p.screenshot(); },
+  async r8() { await shots['d5-after'](); await p.getByRole('button', { name: 'One learner' }).click().catch(() => {}); await p.waitForTimeout(800); await p.getByRole('button', { name: 'Maya Patel' }).first().click(); await p.waitForTimeout(1500); await quiet(); return p.screenshot(); },
 };
 
 for (const [name, run] of Object.entries(shots)) {

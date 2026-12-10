@@ -3,6 +3,7 @@ import { collection, doc, getDoc, onSnapshot, runTransaction, setDoc, type Unsub
 import { db } from '../lib/firebase';
 import type { HubCollectionId } from './catalog';
 import { generatedAnswerLines, withGeneratedAnswerKey } from './hubAnswerKey';
+import { removePublicCard, visitorFlagsOf, writePublicCard } from './hubPublicShelf';
 
 /** Draft and public editions live in different collections. Public reads never expose draft text. */
 export type HubEditorState = 'draft' | 'in-review';
@@ -18,8 +19,10 @@ export type HubResourceDraft = {
   state: HubEditorState; revision: number; publishedRevision: number | null; publishedAt: number | null;
   sections: HubEditorSection[]; authorUid: string; updatedAt: number;
   sourceReview?: { fileName: string; importedAt: number; rightsConfirmed: boolean; warnings: string[] };
+  /** The public site (spec C2): readable in full by visitors, and on the homepage since this time. */
+  openToVisitors?: boolean; onHomeAt?: number | null;
 };
-export type HubResourceEdition = Omit<HubResourceDraft, 'state' | 'publishedRevision' | 'publishedAt' | 'authorUid' | 'updatedAt' | 'sourceReview'> & { edition: number; publishedAt: number; publishedBy: string };
+export type HubResourceEdition = Omit<HubResourceDraft, 'state' | 'publishedRevision' | 'publishedAt' | 'authorUid' | 'updatedAt' | 'sourceReview' | 'openToVisitors' | 'onHomeAt'> & { edition: number; publishedAt: number; publishedBy: string };
 export type HubCollectionDraft = { id: HubCollectionId; title: string; promise: string; cover: string; accent: string; paperAccent: string; headerImage: string; visible?: boolean; state: HubEditorState; revision: number; publishedRevision: number | null; publishedAt: number | null; updatedAt: number; authorUid: string };
 
 const blankDoc = (): JSONContent => ({ type: 'doc', content: [{ type: 'paragraph' }] });
@@ -154,6 +157,7 @@ export async function publishResource(id: string, expectedRevision: number, uid:
     const publishedAt = Date.now();
     const edition: HubResourceEdition = { id: draft.id, resourceType: draft.resourceType ?? 'activity', collectionId: draft.collectionId, number: draft.number, title: draft.title, summary: draft.summary, focus: draft.focus, ...(draft.aim ? { aim: draft.aim } : {}), level: draft.level, minutes: draft.minutes, interaction: draft.interaction, prep: draft.prep, mode: draft.mode, energy: draft.energy, ...(draft.lessonStyle && draft.lessonStyle !== 'adult' ? { lessonStyle: draft.lessonStyle } : {}), sections: withGeneratedAnswerKey(draft.sections), revision: draft.revision, edition: draft.revision, publishedAt, publishedBy: uid };
     tx.set(publicRef(id), edition);
+    writePublicCard(tx, edition, visitorFlagsOf(draft));
     if (claimRef) tx.set(claimRef, { resourceId: draft.id, collectionId: draft.collectionId, number: draft.number });
     tx.set(doc(publicRef(id), 'editions', String(draft.revision)), edition);
     tx.update(ref, { publishedRevision: draft.revision, publishedAt, state: 'draft', revision: draft.revision + 1, updatedAt: publishedAt });
@@ -172,7 +176,7 @@ export async function deleteResource(id: string): Promise<void> {
     const claimRef = source && (source.resourceType ?? 'activity') !== 'lesson' && source.number ? numberRef(source.collectionId, source.number) : null;
     const claim = claimRef ? await tx.get(claimRef) : null;
     if (claimRef && claim?.exists() && claim.data().resourceId === id) tx.delete(claimRef);
-    if (published.exists()) tx.delete(publicRef(id));
+    if (published.exists()) { tx.delete(publicRef(id)); removePublicCard(tx, id); }
     if (draft.exists()) tx.delete(draftRef(id));
   });
 }

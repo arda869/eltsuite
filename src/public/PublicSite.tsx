@@ -6,7 +6,7 @@ import './public-v2.css';
 
 export const publicLaunch = { mode: 'invitation-only', registration: false, checkout: false } as const;
 
-const TITLES: Record<string, string> = { '/': 'Everything you need to teach', '/explore': 'Explore ELT Suite', '/tour': 'Tour', '/resources': 'Resource Hub', '/professional-learning': 'Professional learning', '/schools': 'For schools and teaching teams', '/pricing': 'Pricing', '/about': 'About', '/signin': 'Teacher sign in', '/contact': 'Contact', '/help': 'Help', '/ai-and-your-teaching': 'AI and your teaching', '/accessibility': 'Accessibility statement', '/cookies': 'Cookies and storage', '/privacy': 'Privacy notice', '/privacy/learners': 'Privacy for learners', '/terms': 'Terms of use', '/acceptable-use': 'Acceptable use', '/security': 'Security', '/services-we-use': 'Services we use', '/data-processing': 'For schools: how we handle data', '/trust': 'Trust and privacy' };
+const TITLES: Record<string, string> = { '/': 'Everything you need to teach', '/tour': 'Tour', '/resources': 'Resource Hub', '/professional-learning': 'Professional learning', '/schools': 'For schools and teaching teams', '/pricing': 'Pricing', '/about': 'About', '/signin': 'Teacher sign in', '/contact': 'Contact', '/help': 'Help', '/ai-and-your-teaching': 'AI and your teaching', '/accessibility': 'Accessibility statement', '/cookies': 'Cookies and storage', '/privacy': 'Privacy notice', '/privacy/learners': 'Privacy for learners', '/terms': 'Terms of use', '/acceptable-use': 'Acceptable use', '/security': 'Security', '/services-we-use': 'Services we use', '/data-processing': 'For schools: how we handle data', '/trust': 'Trust and privacy' };
 const DESCRIPTION = 'ELT Suite is a teaching space for ELT professionals. Plan lessons, teach them live, see every learner’s answer and grow as a teacher. Open by invitation.';
 const FOOTER: { heading: string; links: [string, string][] }[] = [
   { heading: 'Explore', links: [['/resources', 'Resource Hub'], ['/tour', 'Tour'], ['/pricing', 'Pricing']] },
@@ -14,7 +14,7 @@ const FOOTER: { heading: string; links: [string, string][] }[] = [
   { heading: 'Trust', links: [['/ai-and-your-teaching', 'AI and your teaching'], ['/privacy', 'Privacy'], ['/terms', 'Terms'], ['/cookies', 'Cookies and storage'], ['/accessibility', 'Accessibility']] },
 ];
 const NAV: [string, string, string[]][] = [['/', 'Home', ['/']], ['/resources', 'Resource Hub', ['/resources']], ['/tour', 'Tour', ['/tour', '/explore']], ['/pricing', 'Pricing', ['/pricing']], ['/about', 'About', ['/about']]];
-const SCHOOLS = 'mailto:arda@eltsuite.com?subject=' + encodeURIComponent('ELT Suite for schools');
+export const SCHOOLS = 'mailto:arda@eltsuite.com?subject=' + encodeURIComponent('ELT Suite for schools');
 export const LEARN_URL = 'https://learn.eltsuite.com/';
 
 export const INVITATION_REQUEST = 'mailto:arda@eltsuite.com?subject=' + encodeURIComponent('ELT Suite invitation request');
@@ -90,23 +90,6 @@ export function PublicLayout({ children }: { children: ReactNode }) {
 }
 
 // ------------------------------------------------------------------ the lesson preview in the demo
-
-// ------------------------------------------------------------------ the Resource Hub, until its public page is built
-
-export function ResourcesPage() {
-  return (
-    <PublicLayout>
-      <main id="public-main" className="pub-page pub-resources">
-        <header className="pub-page-hero">
-          <span className="pub-kicker">RESOURCE HUB</span>
-          <h1>Ready-made activities and lessons.</h1>
-          <p>Open an activity, adapt it for your learners, then teach it live or print it. You can browse the Resource Hub once you’ve signed in.</p>
-          <div className="pub-actions"><Link className="pub-secondary" to="/resource-hub">Open the Resource Hub</Link><MainButton /></div>
-        </header>
-      </main>
-    </PublicLayout>
-  );
-}
 
 // ------------------------------------------------------------------ about and contact
 

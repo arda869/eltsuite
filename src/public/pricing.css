@@ -1,0 +1,19 @@
+/* 2.17 Pricing. */
+.pr { max-width: 960px; margin: 0 auto; padding: 48px 24px 64px; display: grid; gap: 32px; }
+.pr-intro h1 { font: 600 clamp(36px, 4vw, 52px)/1.08 var(--serif); color: #262420; }
+.pr-table-wrap { overflow-x: auto; }
+.pr-table { width: 100%; min-width: 560px; border-collapse: separate; border-spacing: 0; font-size: 16px; line-height: 1.5; }
+.pr-table :is(th, td) { padding: 16px; text-align: left; vertical-align: top; border-bottom: 1px solid #e4e2df; }
+.pr-table thead th { font: 800 22px/1.2 var(--serif); color: #262420; }
+.pr-table thead th:last-child, .pr-table td:last-child { background: #fbf3ee; }
+.pr-table thead th:last-child { border-radius: 16px 16px 0 0; }
+.pr-table tbody th { width: 26%; font: 700 15px/1.4 var(--sans); color: #4a4642; }
+.pr-price strong { font: 600 36px/1 var(--serif); color: #262420; }
+.pr-line td { color: #4a4642; }
+.pr-buttons td { border-bottom: 0; }
+.pr-buttons td:last-child { border-radius: 0 0 16px 16px; }
+.pr-buttons .pub-main-button { min-height: 44px; }
+.pr-thirteen { font: 600 18px/1.5 var(--serif); color: #262420; }
+.pr-questions dl { display: grid; gap: 24px; margin: 0; }
+.pr-questions dt { font: 700 17px/1.4 var(--sans); color: #262420; }
+.pr-questions dd { margin: 4px 0 0; font-size: 16px; line-height: 1.5; color: #4a4642; }
