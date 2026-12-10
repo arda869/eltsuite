@@ -2627,6 +2627,51 @@ const J = {
     return s;
   },
 
+  'Public header and footer: five places, a quiet Sign in, one main button, the learners’ link, and Sign in on a phone without opening the menu': async (b) => {
+    const ctx=await b.newContext({viewport:{width:1440,height:900}}),p=await ctx.newPage(),errors=[];
+    p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
+    await p.goto(BASE+'/pricing');
+    const nav=p.getByRole('navigation',{name:'Main navigation'});
+    await nav.getByRole('link',{name:'About'}).waitFor();
+    const names=(await nav.locator(':scope > a').allInnerTexts()).map(t=>t.trim());
+    if(names.join('|')!=='Home|Resource Hub|Tour|Pricing|About')throw Error('Header places are not Home, Resource Hub, Tour, Pricing, About: '+names.join('|'));
+    if(await nav.locator('a[aria-current="page"]').innerText()!=='Pricing')throw Error('The current page is not marked');
+    const line=await nav.locator('a[aria-current="page"]').evaluate(e=>getComputedStyle(e).borderBottomStyle+' '+getComputedStyle(e).borderBottomWidth);
+    if(line!=='solid 2px')throw Error('The current page is not underlined: '+line);
+    const bar=p.locator('.pub-header');
+    const main=bar.locator('.pub-header-main');
+    if(await main.innerText()!=='Ask for an invitation')throw Error('Main button should ask for an invitation while sign-up is closed');
+    if(!String(await main.getAttribute('href')).startsWith('mailto:arda@eltsuite.com?subject=ELT%20Suite%20invitation%20request'))throw Error('Main button does not go to the invitation request');
+    if(await bar.getByRole('link',{name:'Learner? Join a class'}).getAttribute('href')!=='https://learn.eltsuite.com/')throw Error('Learners’ link is wrong');
+    for(const el of await bar.locator('.pub-header-actions > :visible').all()){const h=Math.round((await el.boundingBox()).height);if(h!==36)throw Error('Header control is '+h+' px, not 36');}
+    await nav.getByRole('link',{name:'Resource Hub'}).click();await p.waitForURL(BASE+'/resources');
+    await p.getByRole('heading',{name:'Ready-made activities and lessons.'}).waitFor();
+    await p.goto(BASE+'/tour');await p.waitForURL(BASE+'/explore');
+    if(await nav.locator('a[aria-current="page"]').innerText()!=='Tour')throw Error('Tour is not marked on the tour page');
+    const foot=p.getByRole('navigation',{name:'Footer'});
+    const cols=await foot.locator('.pub-footer-group').evaluateAll(gs=>gs.map(g=>[...g.querySelectorAll('strong,a')].map(e=>e.textContent.trim()).join('|')));
+    if(cols.join(' / ')!=='Explore|Resource Hub|Tour|Pricing / ELT Suite|About|Help|Contact|For schools / Trust|AI and your teaching|Privacy|Terms|Cookies and storage|Accessibility')throw Error('Footer columns: '+cols.join(' / '));
+    if(await foot.getByRole('link',{name:'For schools'}).getAttribute('href')!=='mailto:arda@eltsuite.com?subject=ELT%20Suite%20for%20schools')throw Error('For schools does not email us');
+    await p.locator('.pub-footer').getByText('For schools: we’re not ready for schools just yet. If you’d like to hear when we are, email us.').waitFor();
+    await p.locator('.pub-footer-bottom').getByText(new Date().getFullYear()+' ELT Suite').waitFor();
+    await p.locator('.pub-footer-bottom').getByText('Learners: join your class at').waitFor();
+    await p.locator('.pub-footer-brand').getByText('Made for teachers. Built for teaching. Better together.').waitFor();
+    await axe(p,'Public header and footer desktop',A11Y_FOUND);
+    for(const w of [390,320]){
+      await p.setViewportSize({width:w,height:740});await p.goto(BASE+'/about');
+      const signin=bar.getByRole('link',{name:'Sign in',exact:true});
+      const box=await signin.boundingBox();
+      if(!box||box.y+box.height>64||box.x+box.width>w)throw Error('Sign in is not in the phone bar at '+w);
+      if(await nav.isVisible())throw Error('The menu is open before it is asked for');
+      await bar.getByRole('button',{name:'Menu'}).click();
+      for(const n of ['Home','Resource Hub','Tour','Pricing','About','Ask for an invitation','Learner? Join a class'])if(!await nav.getByRole('link',{name:n,exact:true}).isVisible())throw Error(n+' is not in the phone menu at '+w);
+      if(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1))throw Error('Header overflows at '+w);
+      await axe(p,'Public header phone menu '+w,A11Y_FOUND);
+      await p.keyboard.press('Escape');
+      if(await nav.isVisible())throw Error('Escape does not close the menu');
+    }
+    if(errors.length)throw Error(errors.join('; '));return {ctx,errors};
+  },
   'Public homepage: new pages, navigation, images and mobile access': async (b) => {
     const ctx=await b.newContext({viewport:{width:1440,height:1000}}),p=await ctx.newPage(),errors=[];
     p.on('pageerror',e=>errors.push(e.message));
@@ -2680,7 +2725,7 @@ const J = {
     await axe(p,'Public pricing desktop',A11Y_FOUND);
     await p.goto(BASE+'/');
     if(await p.getByRole('link',{name:/Buy now|Subscribe|Start free trial/}).count())throw Error('Unapproved purchase action');
-    await p.getByRole('navigation',{name:'Main navigation'}).getByRole('link',{name:'Explore'}).click();
+    await p.getByRole('navigation',{name:'Main navigation'}).getByRole('link',{name:'Tour'}).click();
     await p.waitForURL(BASE+'/explore');
     await p.goto(BASE+'/tour');await p.waitForURL(BASE+'/explore');
     await p.goto(BASE+'/contact');
@@ -2696,8 +2741,7 @@ const J = {
     if(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1))throw Error('Public page overflows on mobile');
     if(!await p.locator('.price-table-scroll').first().evaluate(e=>e.scrollWidth>e.clientWidth))throw Error('Pricing comparison should scroll inside its panel on mobile');
     await axe(p,'Public pricing phone',A11Y_FOUND);
-    await p.getByRole('button',{name:'Menu'}).click();
-    await p.getByRole('navigation',{name:'Main navigation'}).getByRole('link',{name:'Sign in'}).click();
+    await p.locator('.pub-header').getByRole('link',{name:'Sign in',exact:true}).click();
     await p.getByLabel('Email',{exact:true}).waitFor();
     await p.getByRole('button',{name:'Continue with Google'}).hover();
     await axe(p,'Public sign-in Google hover light',A11Y_FOUND);
@@ -2736,7 +2780,7 @@ const J = {
     await see(p, '.pub-design-home video[poster="/landing/demo/prepare.webp"]', 'lesson editor recording');
     await p.reload();
     await see(p, '.pub-design-home', 'public homepage after reload');
-    await p.getByRole('navigation',{name:'Main navigation'}).getByRole('link',{name:'Sign in',exact:true}).click();
+    await p.locator('.pub-header').getByRole('link',{name:'Sign in',exact:true}).click();
     await see(p, '#teacher-sign-in', 'separate sign-in page');
     if (new URL(p.url()).pathname !== '/signin') throw Error('Sign-in route incorrect');
     if (await count(p, '.app-err')) throw Error('Sign-in rendered an error');

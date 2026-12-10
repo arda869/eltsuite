@@ -1,0 +1,25 @@
+/* 2.03 DeviceFrame. Light touch: one soft shadow, no gradients, no 3D. Every size is a share of
+   the frame's width (cqw), so a phone looks the same at 120 px or 400 px wide. */
+.df { margin: 0; container-type: inline-size; }
+.df img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top center; user-select: none; }
+.df picture { display: contents; }
+
+/* Phone: 9 : 19.5, a near-black bezel about 3% of the width, the screen's corners following the body's. */
+.df-phone .df-body { aspect-ratio: 9 / 19.5; padding: 3cqw; border-radius: 15cqw; background: #1c1b1a; box-shadow: 0 24px 48px -28px rgba(28, 27, 26, .55); }
+.df-phone .df-screen { position: relative; display: flex; flex-direction: column; height: 100%; overflow: hidden; border-radius: 12cqw; background: #fff; }
+.df-status { display: flex; align-items: center; justify-content: space-between; flex: none; height: 5.6%; padding: 0 8cqw 0 10cqw; color: #1c1b1a; font: 700 4cqw/1 'Karla', system-ui, sans-serif; letter-spacing: .01em; }
+.df-icons { display: inline-flex; align-items: center; gap: 1.6cqw; }
+.df-icons svg { height: 3cqw; width: auto; fill: currentColor; }
+.df-icons svg:last-child { height: 3.2cqw; }
+.df-island { position: absolute; top: 2.4cqw; left: 50%; width: 27cqw; height: 7.6cqw; transform: translateX(-50%); border-radius: 4cqw; background: #1c1b1a; }
+.df-phone .df-view { flex: 1; min-height: 0; }
+
+/* Laptop: a thin dark bezel round a 16 : 10 screen, then a slim base a little wider than the lid. */
+.df-laptop { padding-inline: 6cqw; }
+.df-laptop .df-lid { padding: 1.6cqw 1.6cqw 2.4cqw; border-radius: 2.2cqw 2.2cqw 0 0; background: #1c1b1a; }
+.df-laptop .df-screen { aspect-ratio: 16 / 10; overflow: hidden; border-radius: .4cqw; background: #fff; }
+.df-laptop .df-base { position: relative; height: 2cqw; margin-inline: -6cqw; border-radius: 0 0 2.4cqw 2.4cqw / 0 0 2cqw 2cqw; background: #d6d3cd; box-shadow: 0 24px 40px -24px rgba(28, 27, 26, .5); }
+.df-laptop .df-base span { position: absolute; left: 50%; top: 0; width: 14cqw; height: .8cqw; transform: translateX(-50%); border-radius: 0 0 1cqw 1cqw; background: #bdb9b2; }
+
+/* Paper: A4, 1 : 1.414, white, a soft shadow. */
+.df-paper .df-sheet { aspect-ratio: 1 / 1.414; overflow: hidden; background: #fff; border-radius: 2px; box-shadow: 0 1px 2px rgba(28, 27, 26, .08), 0 18px 36px -22px rgba(28, 27, 26, .4); }
