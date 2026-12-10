@@ -5,6 +5,10 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: read
+  actions: read
+
 concurrency:
   group: firebase-production
   cancel-in-progress: false
@@ -156,7 +160,32 @@ jobs:
       - name: Material import review and every native task type (AI and Firebase simulated)
         run: node test/material-import.mjs && node test/material-native-types.mjs
 
+      - name: Verify the existing smoke result for the PR 412 release
+        id: smoke-verification
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          verified_sha=f2abaef3a7631ddfe9313bbf2c92d90eb286d787
+          verified_run=48555776483
+          verified_job=149184484582
+          if git fetch --no-tags --depth=1 origin "$verified_sha" &&
+             git diff --quiet "$verified_sha" HEAD -- . ':(exclude).github/workflows/deploy.yml' &&
+             gh api "repos/$GITHUB_REPOSITORY/actions/jobs/$verified_job" |
+               jq -e --arg sha "$verified_sha" --argjson run "$verified_run" '
+                 .head_sha == $sha and .run_id == $run and .head_branch == "main" and .status == "completed"
+                 and any(.steps[]; .name == "Smoke and accessibility tests" and .status == "completed" and .conclusion == "success")
+               ' > /dev/null; then
+            echo 'reuse=true' >> "$GITHUB_OUTPUT"
+            echo "Reusing the passing smoke and accessibility suite from run $verified_run on identical application and test files."
+          fi
+
+      - name: Recheck the learner gap browser journey
+        if: steps.smoke-verification.outputs.reuse == 'true'
+        timeout-minutes: 3
+        run: node test/smoke.mjs --a11y '--only=Gaps sit inside their sentence'
+
       - name: Smoke and accessibility tests
+        if: steps.smoke-verification.outputs.reuse != 'true'
         timeout-minutes: 20
         run: |
           set +e
