@@ -1399,6 +1399,8 @@ mark.hl { color: inherit; padding: 0.05em 0.15em; margin: 0 -0.05em; border-radi
 .tbox.s-info .tbox-body ul { margin: 4px 0; padding-left: 1.1em; }
 .tbox.s-info .tbox-body li::marker { color: var(--tone-ink); }
 .tbox.s-info input.tbox-title { field-sizing: content; flex: none; min-width: 8ch; max-width: 60%; }
+/* The title field is as tall as the title it shows, so the callout doesn't move when you click away. */
+.tbox.s-info input.tbox-title { height: 20px; min-height: 0; line-height: 20px; }
 /* Conversations: left bubbles start at the edge, right bubbles all start at the same indent */
 .tbox.s-speech .bubble, .tbox.s-message .bubble { max-width: 80%; }
 .tbox.s-speech.side-right, .tbox.s-message.side-right { align-items: flex-start; padding-left: 20%; }
@@ -1553,7 +1555,7 @@ body.is-dragging-inline, body.is-dragging-inline * { cursor: grabbing !important
 .center-col { position: relative; }
 .panel-toggles { position: absolute; inset: 0; pointer-events: none; z-index: 6; }
 /* Arrow tabs on the dividers, halfway down */
-.panel-toggle { position: absolute; top: 50%; transform: translateY(-50%); pointer-events: auto; width: 16px; height: 44px; padding: 0; border: 1px solid var(--hair-strong); border-radius: 8px; background: var(--card, #fff); color: var(--soft); display: grid; place-items: center; cursor: pointer; box-shadow: 0 1px 4px rgba(51, 48, 44, 0.08); transition: color .12s, border-color .12s, background .12s; }
+.panel-toggle { position: absolute; top: min(50%, 50vh); transform: translateY(-50%); pointer-events: auto; width: 16px; height: 44px; padding: 0; border: 1px solid var(--hair-strong); border-radius: 8px; background: var(--card, #fff); color: var(--soft); display: grid; place-items: center; cursor: pointer; box-shadow: 0 1px 4px rgba(51, 48, 44, 0.08); transition: color .12s, border-color .12s, background .12s; }
 .panel-toggle:hover { color: var(--accent-text); border-color: color-mix(in srgb, var(--accent) 50%, transparent); background: var(--tint); }
 .panel-toggle.left { left: -19px; }
 .panel-toggle.right { right: -19px; }
@@ -8673,14 +8675,15 @@ body:has(.dock-bar .dock-tab) .dock-btn { bottom: 64px; }
 
 /* Match the teaching list's row spacing while the insert menu is closed. */
 @media (min-width:901px) and (hover:hover) and (pointer:fine) {
+  /* An 8px gap between tasks, so each reads as its own row and the + has room. */
   .lesson-layout > .task-list > .task-insert:not([open]) {
-    height: 2px;
-    min-height: 2px;
-    margin-block: -2px;
+    height: 8px;
+    min-height: 8px;
+    margin-block: 0;
   }
   .lesson-layout > .task-list > .task-insert:not([open]) > summary {
     position: absolute;
-    inset: -11px 0 auto;
+    inset: -8px 0 auto;
     pointer-events: none;
   }
   .lesson-layout > .task-list > .task-insert:not([open]) > summary::before,
@@ -8688,6 +8691,17 @@ body:has(.dock-bar .dock-tab) .dock-btn { bottom: 64px; }
     pointer-events: auto;
   }
 }
+
+/* Adding a task never depends on finding a thin gap. At the end of the list there is a labelled button you
+   can always see; between tasks, pointing anywhere on a task shows the + under it. */
+.task-row:hover+.task-insert>summary{opacity:1}
+.task-insert--labelled{height:auto;min-height:0;margin:8px 0 0}
+.task-insert--labelled>summary,.lesson-layout>.task-list>.task-insert--labelled:not([open])>summary{position:relative;inset:auto;pointer-events:auto;display:flex;align-items:center;justify-content:flex-start;gap:8px;height:36px;min-height:36px;padding:0 12px;border:1px dashed var(--hair-strong);border-radius:8px;opacity:1;color:var(--muted);font:600 13px var(--sans)}
+.lesson-layout>.task-list>.task-insert--labelled:not([open]){height:auto;min-height:0;margin:8px 0 0}
+.task-insert--labelled>summary::before{display:none}
+.task-insert--labelled>summary span{width:20px;height:20px;border-width:1px;border-color:currentColor;color:inherit;font-size:15px;box-shadow:none}
+.task-insert--labelled>summary:hover,.task-insert--labelled[open]>summary{border-color:var(--accent-text);color:var(--accent-text)}
+.task-insert--labelled>summary b{font-weight:600}
 
 /* Classes uses more of the screen; other suite apps keep their own spacing. */
 .shell.classes-shell{padding-inline:12px}

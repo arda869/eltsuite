@@ -199,6 +199,45 @@ const J = {
     await s.p.locator('.lesson-task-surface.is-editing').waitFor();
     return s;
   },
+  'Class editor: adding a task is in plain sight, tasks have room, panel buttons sit mid-screen': async b => {
+    const s = await session(b);
+    await s.p.setViewportSize({ width: 1440, height: 900 });
+    await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
+    await s.p.locator('.frame-body .ProseMirror').first().waitFor();
+    await s.p.mouse.move(900, 500);
+    // A labelled button at the end of the task list, visible without hovering.
+    const add = s.p.locator('.task-list .task-insert--labelled > summary');
+    if (!(await add.isVisible()) || !(await add.innerText()).includes('Add a task')) throw Error('No visible Add a task button at the end of the task list.');
+    if ((await add.evaluate(el => getComputedStyle(el).opacity)) !== '1') throw Error('Add a task is hidden until you hover.');
+    await add.click();
+    await s.p.getByRole('dialog', { name: 'Add a task' }).waitFor();
+    await s.p.keyboard.press('Escape');
+    // Pointing anywhere on a task shows the + under it.
+    const row = s.p.locator('.task-list .task-row').filter({ hasText: 'Talk about it' }).first();
+    await row.hover();
+    const under = row.locator('xpath=following-sibling::*[1]');
+    if (!(await under.evaluate(el => el.classList.contains('task-insert')))) throw Error('No + under the task.');
+    await under.locator('summary').evaluate(el => new Promise((done, fail) => { const t0 = Date.now(); const tick = () => getComputedStyle(el).opacity === '1' ? done() : Date.now() - t0 > 2000 ? fail(Error('Pointing at a task does not show the + under it.')) : requestAnimationFrame(tick); tick(); }));
+    // Tasks have a little room between them.
+    const gaps = await s.p.locator('.task-list').evaluate(list => { const rows = [...list.querySelectorAll(':scope > .task-row')].map(r => r.getBoundingClientRect()); return rows.slice(1).map((r, i) => Math.round(r.top - rows[i].bottom)); });
+    if (!gaps.length || Math.min(...gaps) < 8) throw Error('Tasks touch in the task list: ' + JSON.stringify(gaps));
+    // The buttons that hide the side panels sit in the middle of the editor, on screen, at any window height.
+    for (const height of [900, 640]) {
+      await s.p.setViewportSize({ width: 1440, height });
+      await s.p.waitForTimeout(200);
+      const ys = await s.p.locator('.panel-toggle').evaluateAll(els => els.map(el => { const r = el.getBoundingClientRect(); return r.top + r.height / 2; }));
+      if (!ys.length || ys.some(y => Math.abs(y - height / 2) > height * 0.08)) throw Error(`Panel buttons are not mid-screen at ${height}px: ${JSON.stringify(ys)}`);
+    }
+    await s.p.setViewportSize({ width: 1440, height: 900 });
+    // A callout keeps its place when you click away from the task.
+    const callout = () => s.p.locator('.lesson-task-surface .tbox-body li').first().evaluate(el => Math.round(el.getBoundingClientRect().top));
+    const editingY = await callout();
+    await s.p.mouse.click(110, 860);
+    await s.p.locator('.lesson-task-surface:not(.is-editing)').waitFor();
+    const awayY = await callout();
+    if (Math.abs(editingY - awayY) > 3) throw Error(`The callout moved ${awayY - editingY}px when clicking away.`);
+    return s;
+  },
   'Monday navigation: sidebar hover stays stable and app search works': async b=>{
     const s=await session(b,{owner:true});
     await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
@@ -3924,8 +3963,8 @@ const J = {
     await see(s.p, 'text=Level 1 lessons', 'the library folder');
     await s.p.click('button:has-text("+ New")');
     const [t] = await Promise.all([s.ctx.waitForEvent('page'), s.p.click('[role=menuitem]:has-text("Exam")')]);
-    await t.locator('.task-insert summary[aria-label="Add at the end"]').waitFor();
-    await t.locator('.task-insert summary[aria-label="Add at the end"]').click();
+    await t.locator('.task-insert summary[aria-label="Add a task at the end"]').waitFor();
+    await t.locator('.task-insert summary[aria-label="Add a task at the end"]').click();
     await t.getByRole('dialog', { name: 'Add a task' }).getByRole('button', { name: 'New task', exact: true }).click();
     await t.waitForTimeout(800);
     await t.setViewportSize({ width: 1280, height: 800 });

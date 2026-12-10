@@ -445,7 +445,7 @@ export function LessonFile({ d, canEdit, headerSlot, viewSlot }: { d: SharedDoc;
               </div>
             </Fragment>
           ))}
-          {canEdit && <TaskInsert label="Add at the end" ai={false} open={insertAt === 'end'} onOpenChange={o => setInsertAt(o ? 'end' : null)} onChoose={k => { setInsertAt(null); if (k === 'section') void add('section', null); else if (k === 'blank') void add('task', null); }} />}
+          {canEdit && <TaskInsert label="Add at the end" text="Add a task" ai={false} open={insertAt === 'end'} onOpenChange={o => setInsertAt(o ? 'end' : null)} onChoose={k => { setInsertAt(null); if (k === 'section') void add('section', null); else if (k === 'blank') void add('task', null); }} />}
           {!rows.length && <span className="hint">No tasks yet. Use + to add the first one.</span>}
         </nav>
       </aside>} settings={<>{showSettings && <aside className="task-side folds lf-settings" aria-label="Task settings"><LessonSettingsTabs>
