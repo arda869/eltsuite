@@ -19,6 +19,7 @@ import { useHubState } from './hub-state';
 import { usePublishedHubResources } from './usePublishedHubResources';
 import { usePublishedHubCollections } from './usePublishedHubCollections';
 import { subscribeStaticKitOverride, type HubStaticOverride } from './hubStaticOverride';
+import { levelsCovered, levelsIn } from './hubSearch';
 import './hub.css';
 
 type Tab = 'discover' | 'collections' | 'shelves';
@@ -162,7 +163,9 @@ export function ResourceHubPage() {
     const words = `${a.title} ${a.focus} ${a.summary} ${a.tags.join(' ')} ${a.level} ${a.interaction}`.toLowerCase();
     const terms = query.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(term => term.length > 2 && !['the', 'for', 'and', 'with', 'want', 'need', 'that', 'some', 'have', 'class', 'lesson'].includes(term));
     const queryMatch = !terms.length || (describing ? terms.some(term => words.includes(term)) : terms.every(term => words.includes(term)));
-    return queryMatch && (filters.level === 'All levels' || a.level.includes(filters.level))
+    // A level typed in the search (“C2”) is a level the activity must cover; filters still apply first.
+    const typedLevels = levelsIn(query);
+    return queryMatch && (!typedLevels.length || typedLevels.some(level => levelsCovered(a.level).includes(level))) && (filters.level === 'All levels' || a.level.includes(filters.level) || levelsCovered(a.level).includes(filters.level))
       && (filters.aim === 'Any language aim' || words.includes(filters.aim.toLowerCase()))
       && (filters.mode === 'Any teaching mode' || a.mode.toLowerCase().includes(filters.mode.toLowerCase()))
       && (filters.interaction === 'Any interaction' || a.interaction.toLowerCase().includes(filters.interaction.toLowerCase()))

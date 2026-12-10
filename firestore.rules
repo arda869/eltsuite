@@ -78,6 +78,13 @@ service cloud.firestore {
         allow update, delete: if false;
       }
     }
+    // The public shelf (signed-out Resource Hub): a card and first-page preview for every published
+    // resource, and full pages only for those a super admin opened to visitors.
+    match /resourceHubPublic/{id} {
+      allow read: if true;
+      allow create, update: if isOwner() && (request.resource.data.open == true || !('sections' in request.resource.data));
+      allow delete: if isOwner();
+    }
     // Aggregates are visible only to the owner. The callable function writes all
     // counters and private actor/event records after validating the signed-in teacher.
     // Search words teachers used in the Resource Hub (server writes only).

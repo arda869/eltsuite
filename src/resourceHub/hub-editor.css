@@ -366,3 +366,11 @@ html:root .rhl-head-r .rhl-more { width: 36px; padding: 0; display: grid; place-
 
 /* The Hub editor lines up with the Hub and every other page: 12px at each side, like styles.css .shell. */
 html:root .shell.rhe-shell { padding-inline:12px; }
+
+/* The public site's tick boxes (Open to visitors, Show on the homepage). */
+.rhe-visitor-field { display: grid; gap: 12px; margin: 24px 0 0; padding: 16px 0 0; border: 0; border-top: 1px solid var(--line, #e4e1dc); min-width: 0; }
+.rhe-visitor-field legend { float: left; width: 100%; margin-bottom: 4px; font-weight: 700; }
+.rhe-tick { display: flex; align-items: flex-start; gap: 12px; cursor: pointer; }
+.rhe-tick input { width: 18px; height: 18px; margin: 2px 0 0; flex: none; accent-color: var(--accent, #c8764a); }
+.rhe-tick span { display: grid; gap: 4px; }
+.rhe-tick small { color: var(--muted, #66615b); font-size: 13px; }
