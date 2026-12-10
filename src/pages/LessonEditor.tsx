@@ -251,8 +251,8 @@ export function LessonEditor() {
   const activeSet = groupSets.find((g) => g.id === live?.groupSetId);
   const task = tasks.find((t) => t.id === selected);
   // The other tasks in this lesson, numbered as learners see them, for links in the task and its instructions.
-  const numbered = tasks.filter((t) => t.kind !== 'section');
-  const linkPlaces = numbered.filter((t) => t.id !== task?.id).map((t) => ({ id: t.id, title: t.title, n: numbered.indexOf(t) + 1 }));
+  // Numbered as printed: a task's other versions are not places of their own, and the task itself is left out.
+  const linkPlaces = refTargets(tasks).filter((r) => r.id !== (task?.family || task?.id)).map((r) => ({ id: r.id, title: r.title, n: r.n }));
   useEffect(() => setSuiteTaskPreview(null), [task?.id]);
   const suiteRows = tasks.map(t => ({ id: t.id, title: t.title || 'Untitled task', group: t.family || (t.variants?.length ? t.id : undefined), version: t.variant ? `Learner ${t.variant}` : t.variants?.length ? 'Learner A' : undefined }));
   const openSuiteStructure = (kind: 'task' | 'activity') => {
