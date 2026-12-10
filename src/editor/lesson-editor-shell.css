@@ -47,6 +47,8 @@
 .lesson-editor-shell.lf > .pane-resizer.left { left: calc(var(--lw, 220px) - 5px); }
 .lesson-editor-shell.lf > .pane-resizer.right { right: calc(var(--rw, 260px) - 5px); }
 .lesson-editor-shell .task-side.folds { display: flex; flex-direction: column; }
+/* Hiding the settings pane wins over the folds layout above. */
+.lesson-editor-shell.no-right > .task-side { display: none; }
 .lesson-editor-shell .lesson-settings { flex: 1; }
 @media (max-width: 1100px) {
   .dp.k-lesson .lesson-editor-shell.lf.compact-panels, .dp.k-lesson .lesson-editor-shell.lf.compact-panels.no-left, .dp.k-lesson .lesson-editor-shell.lf.compact-panels.no-right, .dp.k-lesson .lesson-editor-shell.lf.compact-panels.no-left.no-right { grid-template-columns: minmax(0, 1fr); }
