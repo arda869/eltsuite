@@ -18,6 +18,7 @@ import { Avatar } from './avatars';
 import { AvatarPicker } from './AvatarPicker';
 import { MessagesButton } from './MessagesButton';
 import { UiIcon } from './UiIcon';
+import { TextSizePanel } from './TextSizeControl';
 import { AppSetupDialog } from './AppSetup';
 import { isStandalone } from '../lib/push';
 import { STATUS_SETS, setMyStatus, statusOf, useMySet, useStatus } from '../lib/status';
@@ -33,6 +34,7 @@ export function TopBar({ children }: { children?: ReactNode }) {
   const { user, profile, signOutNow } = useAuth();
   const [open, setOpen] = useState(false);
   const [picking, setPicking] = useState(false);
+  const [reading, setReading] = useState(false);
   const [installing, setInstalling] = useState(false);
   const [classIds, setClassIds] = useState<string[]>([]);
   useEffect(() => {
@@ -123,6 +125,12 @@ export function TopBar({ children }: { children?: ReactNode }) {
               <UiIcon name="settings" size={15} />
               Settings
             </Link>
+            {/* Text size and reading live here on every screen, not as a separate button in the bar. */}
+            <button type="button" role="menuitem" className="menu-link" aria-expanded={reading} onClick={() => setReading((v) => !v)}>
+              <UiIcon name="textSize" size={15} />
+              Text size and reading
+            </button>
+            {reading && <TextSizePanel inline />}
             {/* On a phone: put the app on the home screen, so it opens like any other app. */}
             {!isStandalone() && (
               <span className="show-phone">

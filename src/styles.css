@@ -9399,3 +9399,28 @@ details[open] > summary.chevron-after::after { transform: rotate(180deg); }
 .msgs-btn { position: relative; }
 /* 1.19: Messages joined the top bar; on narrow windows the video-room note gives way so the bar still fits. */
 @media (max-width: 900px) { .suite-topbar .vc-soon { display: none; } }
+
+/* 1.20 One top bar (board 09): every control in the bar is 36 px high, in the same order on every screen:
+   the app and where you are, the tools for this screen, the view, the mode, then Search, Messages, Help,
+   Apps and you. Text size and reading live in your menu. */
+@media (min-width: 641px) {
+  .suite-topbar :is(.sp-launch, .msgs-btn, .help-menu-trigger, .apps-btn, .avatar, .icon-tool, .btn, .lesson-support-tools > summary, .mode-btn, .sh-switch, .lf-header-view, .ts-ctl > button) { height: 36px; min-height: 36px; box-sizing: border-box; }
+  .suite-topbar :is(.msgs-btn, .help-menu-trigger, .apps-btn, .avatar, .icon-tool) { width: 36px; min-width: 36px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+  .suite-topbar .avatar { border-radius: 50%; }
+  .suite-topbar .crumbs { min-width: 0; }
+  .suite-topbar .crumbs + .save-state { flex: none; color: var(--soft); font-size: 12px; white-space: nowrap; }
+  .dp.k-lesson .suite-topbar { flex-wrap: nowrap; }
+  .dp.k-lesson .suite-topbar .lf-crumbs { flex: 0 1 auto; }
+  .dp.k-lesson .suite-topbar .lf-crumb-title { min-width: 80px; max-width: 260px; width: 100%; }
+  .dp.k-lesson .dp-lesson-slot { flex: none; }
+}
+.menu .ts-pop.ts-inline { position: static; display: grid; width: auto; margin: 4px 0 8px; box-shadow: none; border: 0; padding: 8px 12px; background: var(--surface, transparent); }
+/* Narrower: labels give way to icons (with the name as a tooltip) before anything wraps. */
+@media (max-width: 1439px) {
+  .dp.k-lesson .suite-topbar :is(.tbar-label, .lesson-script-label, .sp-launch-label, .sp-launch kbd) { display: none; }
+  .dp.k-lesson .suite-topbar .sp-launch { width: 36px; padding: 0; justify-content: center; }
+}
+@media (max-width: 1179px) {
+  .suite-topbar :is(.tbar-label, .lesson-script-label, .sp-launch-label, .sp-launch kbd) { display: none; }
+  .suite-topbar .sp-launch { width: 36px; padding: 0; justify-content: center; }
+}

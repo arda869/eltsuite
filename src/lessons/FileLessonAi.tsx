@@ -90,7 +90,7 @@ export function FileLessonAi({ fileId, selectedTaskId, beforeOpen, onApplied }: 
     finally { setBusy(false); }
   };
   return <>
-    <details className="lesson-support-tools lf-ai-tools"><summary><AiMark /> AI tools</summary>
+    <details className="lesson-support-tools lf-ai-tools"><summary aria-label="AI tools" data-tip="AI tools"><AiMark /> <span className="tbar-label">AI tools</span></summary>
       <div className="lesson-support-actions" onClick={event => { if ((event.target as Element).closest('button')) event.currentTarget.closest('details')?.removeAttribute('open'); }}>
         {(Object.keys(labels) as Mode[]).map(key => <AiButton key={key} type="button" className="btn small-btn" disabled={!enabled || busy || key !== 'next' && !selectedTaskId} onClick={() => open(key)}>{labels[key]}</AiButton>)}
         {mode && requestId && !dialogOpen && <button type="button" className="btn small-btn" onClick={() => setDialogOpen(true)}>Resume AI draft</button>}

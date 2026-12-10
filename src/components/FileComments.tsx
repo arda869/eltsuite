@@ -57,8 +57,8 @@ export function FileComments({ d, role, me }: { d: SharedDoc; role: DocRole; me:
   };
   return (
     <>
-      <button type="button" className={'fcm-toggle btn small-btn' + (open ? ' on' : '')} onClick={() => setOpen((o) => !o)} aria-expanded={open}>
-        <UiIcon name="discuss" size={15} /> Comments{live.length ? ` ${live.length}` : ''}
+      <button type="button" className={'fcm-toggle btn small-btn' + (open ? ' on' : '')} onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label={live.length ? `Comments, ${live.length}` : 'Comments'} data-tip="Comments">
+        <UiIcon name="discuss" size={15} /> <span className="tbar-label">Comments</span>{live.length ? ` ${live.length}` : ''}
       </button>
       {open && (
         <div className="fcm" ref={box} role="dialog" aria-label="Comments">

@@ -315,6 +315,75 @@ const J = {
     if (await s.p.locator('.rhe-paper-seg[aria-label="What to show"]').count()) throw Error('As a learner should not also be a second switch inside the pane.');
     return s;
   },
+  'Resource Hub editor fills the window: no short box with empty space under it, on a large screen': async b => {
+    const s = await session(b);
+    await s.p.evaluate(() => {
+      const fs = JSON.parse(localStorage.getItem('mockfs'));
+      fs['superAdmins/teacher@example.com'] = { name: 'Arda', by: 'x', byName: 'The owner', at: Date.now() };
+      localStorage.setItem('mockfs', JSON.stringify(fs));
+    });
+    await s.p.setViewportSize({ width: 1920, height: 1080 });
+    for (const make of ['+ New activity', '+ New lesson']) {
+      await s.p.goto(`${BASE}/resource-hub/admin`);
+      await s.p.getByRole('button', { name: make, exact: true }).click();
+      for (const look of ['Screen', 'Paper', 'As a learner']) {
+        await s.p.getByRole('radio', { name: look }).click();
+        await s.p.waitForTimeout(400);
+        const m = await s.p.evaluate(() => {
+          const box = sel => document.querySelector(sel)?.getBoundingClientRect();
+          const edit = box('.rhl-paper-edit'), notes = box('.rhe-shell .pn, .rhe-shell .pn-closed, .rhe-shell .presenter-notes');
+          return { vh: innerHeight, editBottom: edit && Math.round(edit.bottom), editHeight: edit && Math.round(edit.height), notesTop: notes && Math.round(notes.top), notesBottom: notes && Math.round(notes.bottom) };
+        });
+        // The editing area runs down to the notes, and the notes sit at the bottom of the window.
+        if (!m.editHeight || m.editHeight < m.vh * 0.6) throw Error(`${make}, ${look}: the editor is a short box (${JSON.stringify(m)}).`);
+        if (m.notesBottom != null && (m.vh - m.notesBottom > 32 || m.notesTop - m.editBottom > 48)) throw Error(`${make}, ${look}: empty space under the editor (${JSON.stringify(m)}).`);
+      }
+    }
+    return s;
+  },
+  'One top bar: 36 px controls in one order, text size in your menu, the lesson file bar on one line': async b => {
+    const s = await session(b);
+    await s.p.setViewportSize({ width: 1440, height: 900 });
+    const bar = async where => s.p.evaluate(where => {
+      const top = document.querySelector('.suite-topbar');
+      const shown = [...top.querySelectorAll('button, summary, .sp-launch')].filter(e => e.getBoundingClientRect().width > 0 && !e.closest('.menu, [role="menu"], .lesson-support-actions, [role="radiogroup"]'));
+      const off = shown.filter(e => Math.round(e.getBoundingClientRect().height) !== 36).map(e => `${(e.getAttribute('aria-label') || e.textContent).trim().slice(0, 24)} ${Math.round(e.getBoundingClientRect().height)}`);
+      const right = [...top.querySelector('.right').children].filter(e => e.getBoundingClientRect().width > 0).map(e => e.className.split(' ')[0]);
+      const spill = [...top.querySelectorAll('*')].some(e => e.getBoundingClientRect().width && e.getBoundingClientRect().right > innerWidth + 1);
+      return { where, off, right, h: Math.round(top.getBoundingClientRect().height), spill };
+    }, where);
+    const check = (r, oneLine = true) => {
+      if (r.off.length) throw Error(`${r.where}: every control in the top bar should be 36 px: ${r.off.join(', ')}`);
+      if (r.right.join(' ') !== 'sp-launch pml help-menu apps avatar') throw Error(`${r.where}: the right of the bar should be Search, Messages, Help, Apps, you: ${r.right.join(' ')}`);
+      if (oneLine && r.h > 64) throw Error(`${r.where}: the top bar should be one line, 64 px (${r.h}).`);
+      if (r.spill) throw Error(`${r.where}: something in the top bar runs off the screen.`);
+    };
+    await s.p.goto(`${BASE}/`); await s.p.locator('.suite-topbar .avatar').waitFor(); check(await bar('Home'));
+    await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`); await s.p.locator('.frame-body').first().waitFor();
+    const lesson = await bar('Classes lesson'); check(lesson);
+    if (await s.p.locator('.suite-topbar .ts-ctl').count()) throw Error('Text size should be in your menu, not a button in the bar.');
+    if (!await s.p.locator('.suite-topbar .crumbs + .save-state').count()) throw Error('Saved should sit beside the lesson name.');
+    // Text size and reading, from your menu.
+    await s.p.locator('.suite-topbar .avatar').click();
+    await s.p.getByRole('menuitem', { name: 'Text size and reading' }).click();
+    await s.p.getByRole('radio', { name: 'Large', exact: true }).click();
+    await s.p.waitForFunction(() => document.querySelector('[role="radio"][aria-label="Large"]')?.getAttribute('aria-checked') === 'true');
+    await s.p.keyboard.press('Escape');
+    // F.09: a lesson file's bar fits on one line at 1440 and at 1024, labels giving way to icons.
+    await s.p.evaluate(async () => {
+      const { db } = await import('/src/lib/firebase.ts');
+      const { doc, setDoc } = await import('/test/mock/firestore.ts');
+      await setDoc(doc(db, 'sharedDocs', 'bar-file'), { owner: 'teacher1', ownerName: 'Teacher', title: 'Talk about last weekend', kind: 'lesson', standaloneLesson: true, docKey: 'bar-key', members: {}, memberIds: [] });
+      await setDoc(doc(db, 'sharedDocs', 'bar-file', 'tasks', 'first'), { order: 0, kind: 'task', title: 'First task', instructions: 'Complete it.', content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Hello.' }] }] } });
+    });
+    for (const width of [1440, 1024]) {
+      await s.p.setViewportSize({ width, height: 900 });
+      await s.p.goto(`${BASE}/doc/bar-file`);
+      await s.p.locator('.lf-header-view').waitFor();
+      check(await bar(`Lesson file at ${width}`));
+    }
+    return s;
+  },
   'Messages sit in the top bar: no strip at the bottom, chats float, minimised chats are faces': async b => {
     const s = await session(b);
     await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);

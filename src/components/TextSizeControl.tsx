@@ -4,11 +4,8 @@ import { IconBtn } from './UiIcon';
 
 // Per-person text size for tasks, saved to their profile.
 export function TextSizeControl() {
-  const { profile, setTextSize, setReading } = useAuth();
-  const r: Reading = profile?.reading ?? {};
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLSpanElement>(null);
-  const cur = profile?.textSize ?? 'M';
   useEffect(() => {
     if (!open) return;
     const close = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && setOpen(false);
@@ -18,8 +15,18 @@ export function TextSizeControl() {
   return (
     <span className="ts-ctl" ref={ref}>
       <IconBtn icon="textSize" label="Text size and reading" active={open} aria-expanded={open} aria-haspopup="dialog" onClick={() => setOpen((o) => !o)} />
-      {open && (
-        <span className="ts-pop" role="dialog" aria-label="Text size and reading">
+      {open && <TextSizePanel />}
+    </span>
+  );
+}
+
+// The panel itself: in the Text size button's pop-up, or inside your menu in the top bar.
+export function TextSizePanel({ inline = false }: { inline?: boolean }) {
+  const { profile, setTextSize, setReading } = useAuth();
+  const r: Reading = profile?.reading ?? {};
+  const cur = profile?.textSize ?? 'M';
+  return (
+        <span className={'ts-pop' + (inline ? ' ts-inline' : '')} role={inline ? 'group' : 'dialog'} aria-label="Text size and reading">
           <span className="rd-title">Text size for tasks</span>
           <span className="ts-sizes" role="radiogroup" aria-label="Text size">
             {(['S', 'M', 'L', 'XL'] as TextSize[]).map((t, i) => (
@@ -64,7 +71,5 @@ export function TextSizeControl() {
             </span>
           </span>
         </span>
-      )}
-    </span>
   );
 }
