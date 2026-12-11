@@ -2,7 +2,8 @@ import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
 import { newId } from '../lib/tasks';
 import { Grip } from './nodes';
-import { PICK_LOOKS, PICK_SYMBOLS, PickStage, type PickLook } from '../components/PickStage';
+import { PickStage } from '../components/PickStage';
+import { PICK_COLOURS, PICK_MOTIFS, motifBackground, pickMotif, type PickLook } from '../components/pickLooks';
 import { useState } from 'react';
 import { ItemGrid, type GridChange, type GridColumn } from '../communicative/ItemGrid';
 import { moveChild } from '../communicative/moveChild';
@@ -19,10 +20,10 @@ const PICK_COLUMNS = (mode: PickMode): GridColumn[] => [
 const plainCard = (n: PMNode) => { let ok = true; n.content.forEach((child) => { if (child.type.name !== 'paragraph') ok = false; else child.content.forEach((t) => { if (!t.isText) ok = false; }); }); return ok; };
 
 // A small, non-interactive preview of how learners will see it.
-function PickPreview({ mode, look, symbol, titles }: { mode: PickMode; look: PickLook; symbol: string; titles: string[] }) {
+function PickPreview({ mode, look, motif, titles }: { mode: PickMode; look: PickLook; motif: string; titles: string[] }) {
   return (
     <div className="pick-preview-inner" aria-hidden="true">
-      <PickStage mode={mode} look={look} symbol={symbol} repeat titles={titles} state={{ h: [], b: [] }} canDraw={false} onDraw={() => {}} renderCard={() => null} />
+      <PickStage mode={mode} look={look} motif={motif} repeat titles={titles} state={{ h: [], b: [] }} canDraw={false} onDraw={() => {}} renderCard={() => null} />
     </div>
   );
 }
@@ -115,28 +116,21 @@ function RandomPickView(props: NodeViewProps) {
             </button>
           </span>
         )}
-        <span className="pick-look" role="radiogroup" aria-label="Look">
-          <span className="hint">Look</span>
-          {PICK_LOOKS.map((l) => (
-            <button key={l.key} type="button" role="radio" aria-checked={(node.attrs.look ?? 'graphite') === l.key} title={l.label} className={'look-sw' + ((node.attrs.look ?? 'graphite') === l.key ? ' on' : '')} onClick={() => updateAttributes({ look: l.key })}>
-              <span style={{ background: l.sw[0] }} />
-              <span style={{ background: l.sw[1] }} />
-            </button>
-          ))}
+        <span className="pick-look" role="radiogroup" aria-label="Motif">
+          <span className="hint">Motif</span>
+          {PICK_MOTIFS.map((m) => { const on = pickMotif(node.attrs.motif) === m.key, bg = motifBackground(m.key, '#975f40'); return (
+            <button key={m.key} type="button" role="radio" aria-checked={on} title={m.label} aria-label={m.label} className={'motif-sw' + (on ? ' on' : '')} style={{ backgroundImage: bg.image, backgroundSize: bg.size === 'cover' ? 'cover' : '12px auto', backgroundRepeat: bg.repeat }} onClick={() => updateAttributes({ motif: m.key })} />
+          ); })}
         </span>
-        {mode === 'cards' && (
-          <span className="pick-look" role="radiogroup" aria-label="Symbol on the back of the cards">
-            <span className="hint">Card back</span>
-            {PICK_SYMBOLS.map((sy) => (
-              <button key={sy || 'none'} type="button" role="radio" aria-checked={(node.attrs.symbol ?? '✦') === sy} className={'sym-btn' + ((node.attrs.symbol ?? '✦') === sy ? ' on' : '')} onClick={() => updateAttributes({ symbol: sy })} title={sy ? 'Symbol ' + sy : 'No symbol'}>
-                {sy || '–'}
-              </button>
-            ))}
-          </span>
-        )}
+        <span className="pick-look" role="radiogroup" aria-label="Colour">
+          <span className="hint">Colour</span>
+          {PICK_COLOURS.map((c) => { const on = (node.attrs.look ?? 'graphite') === c.key; return (
+            <button key={c.key} type="button" role="radio" aria-checked={on} title={c.label} aria-label={c.label} className={'colour-dot' + (on ? ' on' : '')} style={{ background: c.bg }} onClick={() => updateAttributes({ look: c.key })}><i style={{ background: c.fg }} /></button>
+          ); })}
+        </span>
       </div>
-      <div className="pick-preview" contentEditable={false}>
-        <PickPreview mode={mode} look={(node.attrs.look ?? 'graphite') as PickLook} symbol={node.attrs.symbol ?? '✦'} titles={node.content.content.map((c) => c.attrs.title as string)} />
+      <div className={'pick-preview pick-preview-' + mode} contentEditable={false}>
+        <PickPreview mode={mode} look={(node.attrs.look ?? 'graphite') as PickLook} motif={pickMotif(node.attrs.motif)} titles={node.content.content.map((c) => c.attrs.title as string)} />
       </div>
       <div className="ca-grid-wrap" contentEditable={false}>
         <div className="ca-grid-head"><b>Cards</b><span className="hint">{node.childCount} {node.childCount === 1 ? 'card' : 'cards'}</span><button type="button" className="btn small-btn ca-cards-toggle" aria-expanded={showCards} onClick={() => setShowCards((v) => !v)}>{showCards ? 'Hide pictures and formatting' : 'Pictures and formatting'}</button></div>
@@ -206,7 +200,8 @@ export const RandomPick = Node.create({
     play: { default: 'own' }, // 'own': each learner plays alone · 'class': one pile, the same on every screen
     whoDraws: { default: 'teacher' },
     look: { default: 'graphite' },
-    symbol: { default: '✦' }, // when played together: 'teacher' or 'anyone'
+    motif: { default: 'lattice' },
+    symbol: { default: '✦' }, // no longer shown: the motif replaced it
   }),
   parseHTML: () => [{ tag: 'div[data-random-pick]' }],
   renderHTML: ({ HTMLAttributes }) => ['div', mergeAttributes(HTMLAttributes, { 'data-random-pick': '' }), 0],

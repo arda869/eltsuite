@@ -1,21 +1,17 @@
+import type React from 'react';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { PickState } from '../lib/questions';
 
 // Learner view of a "draw a card" activity: a pile of cards, a wheel, or boxes to open.
 
 type Mode = 'cards' | 'wheel' | 'boxes';
-export type PickLook = 'graphite' | 'ivory' | 'theme' | 'midnight';
-export const PICK_LOOKS: { key: PickLook; label: string; sw: [string, string] }[] = [
-  { key: 'graphite', label: 'Graphite', sw: ['#2f2e2d', 'var(--accent)'] },
-  { key: 'ivory', label: 'Ivory', sw: ['#f3f1ec', '#3a3936'] },
-  { key: 'theme', label: 'Class colour', sw: ['var(--accent)', '#ffffff'] },
-  { key: 'midnight', label: 'Midnight', sw: ['#1f2b44', '#c9a45c'] },
-];
-export const PICK_SYMBOLS = ['✦', '?', '!', '★', '♣', '♥', '✎', ''];
+import { pickVars, type PickLook } from './pickLooks';
+import './pickLooks.css';
+export type { PickLook } from './pickLooks';
 
 type Props = {
   look?: PickLook;
-  symbol?: string;
+  motif?: string;
   mode: Mode;
   repeat: boolean;
   titles: string[]; // one per card
@@ -34,7 +30,7 @@ const reduceMotion = () => typeof window !== 'undefined' && window.matchMedia?.(
 const rnd = (n: number) => Math.floor(Math.random() * n);
 const cardName = (titles: string[], i: number) => titles[i]?.trim() || `Card ${i + 1}`;
 
-export function PickStage({ look = 'graphite', symbol = '✦', mode, repeat, titles, state, seq, drawnBy, canDraw, waitingText, onDraw, onReset, resetAnytime, renderCard }: Props) {
+export function PickStage({ look = 'graphite', motif, mode, repeat, titles, state, seq, drawnBy, canDraw, waitingText, onDraw, onReset, resetAnytime, renderCard }: Props) {
   const n = titles.length;
   const drawn: number[] = [];
   for (const x of state.h) if (!drawn.includes(x) && x < n) drawn.push(x);
@@ -82,7 +78,7 @@ export function PickStage({ look = 'graphite', symbol = '✦', mode, repeat, tit
     ) : null;
 
   return (
-    <div className={'pk pk-' + mode + ' look-' + look} style={{ ['--pk-symbol' as string]: JSON.stringify(symbol ?? '') }}>
+    <div className={'pk pk-' + mode + ' look-' + look} style={pickVars(look, motif) as React.CSSProperties}>
       {mode === 'cards' && <Deck {...common} n={n} remaining={remaining} repeat={repeat} canDraw={canDraw} onDraw={() => draw()} current={current} result={result} />}
       {mode === 'wheel' && <Wheel {...common} titles={titles} drawn={repeat ? [] : drawn} current={current} canDraw={canDraw && remaining > 0} onSpin={() => draw()} result={result} />}
       {mode === 'boxes' && <Boxes {...common} n={n} repeat={repeat} opened={state.b} lastBox={state.b[state.b.length - 1]} canDraw={canDraw && remaining > 0} onOpen={(b) => draw(b)} result={result} />}
@@ -235,19 +231,23 @@ function Wheel({ titles, drawn, current, canDraw, onSpin, result, animKey, setBu
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [animKey]);
 
-  const R = 100;
+  const R = 88; // slices; the rim runs out to 104
   const pt = (deg: number, r = R) => {
     const a = ((deg - 90) * Math.PI) / 180;
     return [Math.cos(a) * r, Math.sin(a) * r];
   };
-  const fills = ['var(--pk-f1)', 'var(--pk-f2)', 'var(--pk-f3)'];
 
   return (
     <div className="pk-wheel-layout">
-      <div className={'pk-wheel-wrap' + (spinning ? ' spinning' : '')}>
+      <div className={'pk-wheel-wrap' + (spinning ? ' spinning' : '') + (win !== undefined && !spinning ? ' landed' : '')}>
         <span className="pk-pointer" aria-hidden="true" />
         <svg className="pk-wheel-svg" viewBox="-104 -104 208 208" style={{ transform: `rotate(${rot}deg)`, transition: spinning ? `transform ${SPIN_MS}ms cubic-bezier(.12,.72,.08,1)` : 'none' }} aria-hidden="true">
-          <circle r="103" fill="var(--pk-f1)" stroke="var(--pk-rim)" strokeWidth="3" />
+          <defs>
+            <pattern id="pk-dots" width="7" height="7" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.1" /><circle cx="5.5" cy="5.5" r="1.1" /></pattern>
+            <radialGradient id="pk-shade"><stop offset="72%" stopColor="#000" stopOpacity="0" /><stop offset="100%" stopColor="#000" stopOpacity=".08" /></radialGradient>
+          </defs>
+          <circle className="pk-rim" r="104" />
+          <circle className="pk-rim-line" r="101" />
           {titles.map((t, i) => {
             const a0 = i * seg;
             const a1 = (i + 1) * seg;
@@ -257,20 +257,21 @@ function Wheel({ titles, drawn, current, canDraw, onSpin, result, animKey, setBu
             const d = n === 1 ? undefined : `M0 0 L${x0} ${y0} A${R} ${R} 0 ${large} 1 ${x1} ${y1} Z`;
             const used = drawn.includes(i) && i !== current;
             const mid = a0 + seg / 2;
-            const label = (t.trim() || String(i + 1)).slice(0, 16);
-            const fill = n % 3 === 1 && i === n - 1 && n > 1 ? fills[1] : fills[i % 3];
+            const label = (t.trim() || String(i + 1)).slice(0, 14) + ((t.trim().length > 14) ? '…' : '');
             return (
               <g key={i} className={'pk-seg' + (used ? ' used' : '') + (win === i ? ' win' : '')}>
-                {d ? <path d={d} fill={fill} stroke="var(--pk-line)" strokeWidth="0.6" /> : <circle r={R} fill={fills[0]} />}
-                <text transform={`rotate(${mid}) translate(0 ${-R * 0.64})`} textAnchor="middle" dominantBaseline="middle" className="pk-seg-label" style={{ fontSize: n > 10 ? 7 : n > 6 ? 8.5 : 10 }}>
+                {d ? <path className="pk-slice" d={d} /> : <circle className="pk-slice" r={R} />}
+                {d && i % 2 === 0 && <path className="pk-slice-motif" d={d} fill="url(#pk-dots)" />}
+                <text transform={`rotate(${mid}) translate(0 ${-R * 0.62}) rotate(${mid < 180 ? -90 : 90})`} textAnchor="middle" dominantBaseline="middle" className="pk-seg-label" style={{ fontSize: n > 28 ? 6.4 : 8.3 }}>
                   {label}
                 </text>
               </g>
             );
           })}
+          <circle className="pk-shade" r={R} />
           {titles.map((_, i) => {
-            const [x, y] = pt(i * seg, 97);
-            return <circle key={'p' + i} cx={x} cy={y} r="1.8" fill="var(--pk-peg)" />;
+            const [x, y] = pt(i * seg, 96);
+            return <circle key={'p' + i} className="pk-peg" cx={x} cy={y} r="3" />;
           })}
         </svg>
         <button type="button" className="pk-hub" disabled={!canDraw || busy} onClick={onSpin}>

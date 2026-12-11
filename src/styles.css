@@ -946,7 +946,7 @@ a.btn.primary { color: #ffffff; }
 
 /* Wheel */
 .pk-wheel-layout { display: flex; gap: 32px; align-items: center; flex-wrap: wrap; }
-.pk-wheel-wrap { position: relative; width: 300px; height: 300px; flex: none; filter: drop-shadow(0 14px 22px rgba(0,0,0,0.12)); }
+.pk-wheel-wrap { position: relative; width: min(400px, 100%); aspect-ratio: 1; height: auto; flex: none; filter: drop-shadow(0 14px 22px rgba(0,0,0,0.12)); }
 .pk-wheel-svg { width: 100%; height: 100%; display: block; will-change: transform; }
 .pk-seg-label { font-family: var(--serif); fill: var(--ink); font-weight: 500; }
 .pk-seg.used path { fill: #fafafa; }
@@ -961,7 +961,7 @@ a.btn.primary { color: #ffffff; }
 .pk-hub:not(:disabled):active { transform: scale(0.96); }
 .pk-hub:disabled { cursor: default; color: var(--soft); }
 .pk-wheel-result { flex: 1; min-width: 240px; }
-@media (max-width: 640px) { .pk-wheel-wrap { width: 250px; height: 250px; margin: 0 auto; } }
+@media (max-width: 640px) { .pk-wheel-wrap { margin: 0 auto; } }
 
 /* Boxes */
 .pk-boxes-layout { display: flex; flex-direction: column; gap: 22px; }
@@ -1101,18 +1101,16 @@ a.btn.primary { color: #ffffff; }
 
 /* Editor: look choices and a small preview */
 .pick-look { display: inline-flex; align-items: center; gap: 6px; }
-.look-sw { width: 30px; height: 22px; border-radius: 6px; border: 1px solid var(--hair-strong); padding: 2px; display: inline-flex; gap: 0; background: var(--paper); cursor: pointer; overflow: hidden; }
-.look-sw span { flex: 1; height: 100%; }
-.look-sw span:first-child { border-radius: 4px 0 0 4px; flex: 2; }
-.look-sw span:last-child { border-radius: 0 4px 4px 0; }
-.look-sw.on { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
 .sym-btn { width: 24px; height: 24px; border-radius: 6px; border: 1px solid var(--hair-strong); background: var(--paper); font: 600 13px var(--serif); color: var(--muted); cursor: pointer; padding: 0; }
 .sym-btn.on { border-color: var(--ink); color: var(--ink); }
 .pick-preview { margin: 0 0 12px; height: 130px; overflow: hidden; pointer-events: none; }
 .pick-preview-inner { transform: scale(0.62); transform-origin: 0 0; width: 161%; }
 .pick-preview .pk { margin: 0; }
 .pick-preview .pk-slot, .pick-preview .pk-wheel-result, .pick-preview .pk-boxes-result, .pick-preview .pk-foot, .pick-preview .pk-deck-label { display: none; }
-.pick-preview .pk-wheel-wrap { width: 200px; height: 200px; filter: none; }
+.pick-preview .pk-wheel-wrap { filter: none; }
+/* The wheel shows at full size in the editor, so its labels match the task's text. */
+.pick-preview.pick-preview-wheel { height: auto; padding: 12px 0 8px; }
+.pick-preview.pick-preview-wheel .pick-preview-inner { transform: none; width: auto; }
 .pick-preview .pk-boxes { padding-top: 14px; }
 
 /* Inline handles don't take space in the sentence */

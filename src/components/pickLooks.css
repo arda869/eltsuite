@@ -1,0 +1,55 @@
+/* Draw a card, Spin the wheel and Open a box: a colour and a motif (board 23). The stage sets
+   --pk-bg, --pk-fg, --pk-motif (a data URL), --pk-motif-size and --pk-motif-repeat. */
+.pk { --pk-d1: var(--pk-bg); --pk-d2: color-mix(in srgb, var(--pk-bg) 80%, #000); --pk-edge: var(--pk-bg); --pk-trim: var(--pk-fg); }
+
+/* Card backs: the colour, the motif quietly over it, an inset frame and a medallion. */
+.pk .pk-back, .pk .pk-face-back {
+  background: linear-gradient(160deg, color-mix(in srgb, var(--pk-bg) 88%, #fff), var(--pk-bg) 55%, color-mix(in srgb, var(--pk-bg) 88%, #000));
+  box-shadow: inset 0 0 0 7px var(--pk-bg), inset 0 0 0 8.5px color-mix(in srgb, var(--pk-fg) 70%, transparent), 0 1px 1px rgba(0,0,0,0.2);
+  overflow: hidden;
+}
+.pk .pk-deck .pk-back:last-child { box-shadow: inset 0 0 0 7px var(--pk-bg), inset 0 0 0 8.5px color-mix(in srgb, var(--pk-fg) 70%, transparent), 0 10px 22px -8px rgba(0,0,0,0.45); }
+.pk .pk-back::before, .pk .pk-face-back::before { content: ''; position: absolute; inset: 9px; border-radius: 8px; background-image: var(--pk-motif); background-size: var(--pk-motif-size); background-repeat: var(--pk-motif-repeat); background-position: center; opacity: .28; }
+.pk .pk-back::after, .pk .pk-face-back::after {
+  content: '✦'; inset: auto; left: 50%; top: 50%; width: 40px; height: 40px; margin: -20px 0 0 -20px; border-radius: 50%;
+  background: var(--pk-bg); box-shadow: 0 0 0 1.5px var(--pk-fg), inset 0 0 0 5px var(--pk-bg), inset 0 0 0 6px color-mix(in srgb, var(--pk-fg) 45%, transparent);
+  color: var(--pk-fg); font: 600 17px/1 var(--serif); display: flex; align-items: center; justify-content: center;
+}
+
+/* Boxes: wrapping paper in the motif, tied with the second colour. */
+.pk .pk-box-body, .pk .pk-box-lid { overflow: hidden; }
+.pk .pk-box-body::before, .pk .pk-box-lid::before { content: ''; position: absolute; inset: 0; background-image: var(--pk-motif); background-size: var(--pk-motif-size); background-repeat: var(--pk-motif-repeat); opacity: .3; pointer-events: none; }
+.pk .pk-box-lid { overflow: visible; }
+.pk .pk-box-lid::before { border-radius: inherit; }
+.pk .pk-box-n { position: relative; z-index: 1; }
+
+/* The wheel: white slices on a thick rim in the colour, pegs, a flapper and a hub. */
+.pk .pk-wheel-wrap { filter: drop-shadow(0 16px 22px rgba(30,20,10,0.22)); }
+.pk .pk-wheel-svg .pk-rim { fill: var(--pk-bg); }
+.pk .pk-wheel-svg .pk-rim-line { fill: none; stroke: var(--pk-fg); stroke-opacity: .5; stroke-width: .8; }
+.pk .pk-wheel-svg .pk-slice { fill: #ffffff; stroke: var(--pk-bg); stroke-opacity: .16; stroke-width: .6; }
+.pk .pk-wheel-svg .pk-seg:nth-child(even of .pk-seg) .pk-slice { fill: #f7f5f1; }
+.pk .pk-wheel-svg .pk-slice-motif { fill: var(--pk-bg); opacity: .09; }
+.pk .pk-wheel-svg .pk-seg-label { fill: #262420; font-family: var(--serif); font-weight: 500; }
+.pk .pk-wheel-svg .pk-peg { fill: var(--pk-fg); stroke: rgba(0,0,0,.25); stroke-width: .5; }
+.pk .pk-wheel-svg .pk-shade { fill: url(#pk-shade); pointer-events: none; }
+.pk .pk-seg.used .pk-slice { fill: #efede8; }
+.pk .pk-seg.used .pk-seg-label { fill: #b9b4ab; text-decoration: line-through; }
+.pk .pk-seg.win .pk-slice { fill: var(--pk-bg); stroke: #fff; stroke-opacity: 1; stroke-width: 1.4; }
+.pk .pk-seg.win .pk-slice-motif { display: none; }
+.pk .pk-seg.win .pk-seg-label { fill: #fff; }
+.pk .pk-wheel-wrap.landed .pk-seg:not(.win) .pk-slice { filter: brightness(.94); }
+.pk .pk-pointer { top: -14px; width: 28px; height: 34px; margin-left: -14px; background: var(--pk-fg); clip-path: polygon(50% 100%, 0 0, 100% 0); filter: drop-shadow(0 2px 2px rgba(0,0,0,.35)); }
+.pk.look-graphite .pk-pointer { background: var(--pk-fg); }
+.pk .pk-pointer::after { content: ''; position: absolute; left: 50%; top: 4px; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; background: var(--pk-bg); }
+.pk .pk-hub, .pk.look-graphite .pk-hub, .pk.look-midnight .pk-hub { width: 70px; height: 70px; margin: -35px 0 0 -35px; background: var(--pk-bg); color: var(--pk-fg); box-shadow: 0 0 0 5px var(--pk-fg), 0 0 0 6px rgba(0,0,0,.15), 0 6px 16px rgba(0,0,0,.25); }
+.pk .pk-hub:disabled { color: color-mix(in srgb, var(--pk-fg) 60%, transparent); }
+.pk .pk-hub:not(:disabled):focus-visible { outline: 3px solid var(--accent); outline-offset: 6px; }
+
+/* The editor's look controls: motif tiles, then colour dots. */
+.motif-sw { width: 36px; height: 24px; border-radius: 6px; border: 0; padding: 0; background-color: #f6efe9; box-shadow: 0 0 0 1px var(--hair-strong); cursor: pointer; }
+.motif-sw.on { box-shadow: 0 0 0 2px var(--accent); }
+.colour-dot { width: 24px; height: 24px; border-radius: 50%; border: 0; padding: 0; display: inline-grid; place-items: center; box-shadow: inset 0 0 0 1px rgba(0,0,0,.12); cursor: pointer; }
+.colour-dot i { width: 9px; height: 9px; border-radius: 50%; }
+.colour-dot.on { box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--accent); }
+.motif-sw:focus-visible, .colour-dot:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

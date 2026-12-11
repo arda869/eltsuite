@@ -1177,7 +1177,7 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
             key={key}
             mode={(node.attrs?.mode ?? 'cards') as 'cards' | 'wheel' | 'boxes'}
             look={(node.attrs?.look ?? 'graphite') as PickLook}
-            symbol={node.attrs?.symbol ?? '✦'}
+            motif={node.attrs?.motif}
             repeat={!!node.attrs?.repeat}
             titles={cards.map((c) => (c.attrs?.title as string) ?? '')}
             state={pickOf(node)}
