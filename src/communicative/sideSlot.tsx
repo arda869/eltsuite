@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
 
-// The place in the editor's right-hand pane where a communicative activity puts its learner tracking
+// The place in the live teaching pane where a communicative activity puts its learner tracking
 // (who has finished, each learner's response), so the activity itself shows only the activity.
 let slot: HTMLElement | null = null;
 const subs = new Set<() => void>();

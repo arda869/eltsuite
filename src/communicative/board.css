@@ -160,3 +160,5 @@
 .ca-board-wrap .ca-board.ca-board-snake .ca-sq:nth-child(even of .ca-sq):not(.start, .finish, .special, .back, .miss, .again) { background: var(--tint); }
 .ca-board-wrap .ca-board.ca-board-snake .ca-sq:is(.start, .finish) { background: var(--accent); color: #fff; }
 .ca-board-wrap .ca-board.ca-board-snake .ca-sq:is(.start, .finish) .ca-sq-n { color: #fff; }
+/* Free boards (track, circles, ring, border) fit the screen's height too, so nobody scrolls to see the board. */
+.ca-board-wrap .bp-free { width: min(100%, calc((100dvh - 360px) * 1000 / 680)); margin-inline: auto; }

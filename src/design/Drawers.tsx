@@ -6,7 +6,7 @@ import { audioUrl } from '../lib/media';
 import { tell } from '../lib/ask';
 import type { Ctx } from './Editor';
 import { startDrag } from './dnd';
-import { ensureFont, SIZES, TEXT_STYLES, blobOf, type El, type ShapeKind } from './model';
+import { ensureFont, PICK_SIZES as SIZES, TEXT_STYLES, blobOf, type El, type ShapeKind } from './model';
 import { drawPage, shapePath, textHeight, isLine } from './render';
 import { TEMPLATES, type Tpl } from './templates';
 import { drawnImages, searchPictures, type WebPic } from './assets';

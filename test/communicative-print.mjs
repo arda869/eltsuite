@@ -2,7 +2,7 @@ import {chromium} from 'playwright';import assert from 'node:assert/strict';impo
 const b=await chromium.launch({headless:true,...(process.platform==='darwin'?{channel:'chrome'}:{})});const p=await b.newPage();mkdirSync('outputs/communicative',{recursive:true});
 try{
  await p.goto('http://localhost:5197/dev.html?seed&as=teacher');await p.waitForFunction(async()=>{if(!window.__mockReady)return false;await window.__mockReady;return !!localStorage.getItem('mockdemo');},null,{timeout:180000});await p.waitForLoadState('networkidle');
- for(const paper of ['A4','Letter']){
+ for(const paper of ['A4']){
  const html=await p.evaluate(async paper=>{
   const {ACTIVITY_KINDS,communicativeFixture,ACTIVITY_LABELS}=await import('/test/communicative-fixtures.ts');const {flattenTask}=await import('/src/lib/worksheet.ts');const {worksheetHtml}=await import('/src/lib/worksheetHtml.ts');
   const {savePrivateActivityPicture}=await import('/src/communicative/privatePictures.ts'),{sheetPictures}=await import('/src/lib/sheetMedia.ts');const d=JSON.parse(localStorage.getItem('mockdemo'));const canvas=document.createElement('canvas');canvas.width=120;canvas.height=90;const g=canvas.getContext('2d');g.fillStyle='#305f8a';g.fillRect(0,0,120,90);const src=await savePrivateActivityPicture(d.classId,await new Promise(r=>canvas.toBlob(r,'image/png')));
@@ -24,5 +24,5 @@ try{
  await out.pdf({path:`outputs/communicative/communicative-${paper}.pdf`,format:paper,printBackground:true});await out.locator('.page').nth(0).screenshot({path:`outputs/communicative/print-${paper}-board.png`});
  assert.ok(details.pages>=13);assert.equal(details.labels.length>12,true);assert.deepEqual(details.overflow,[]);assert.deepEqual(details.cards,[]);await out.close();
  }
- console.log('PASS all 13 activity print exports on A4 and Letter, page/card containment and decoded protected uploaded pictures.');
+ console.log('PASS all 13 activity print exports on A4, page/card containment and decoded protected uploaded pictures.');
 }finally{await b.close();}

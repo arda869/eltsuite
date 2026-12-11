@@ -152,6 +152,8 @@ export const SIZES: { k: SizeKey; name: string; about: string; w: number; h: num
   { k: 'card', name: 'Flashcard', about: 'A6, 148 × 105 mm', w: 559, h: 397 },
   { k: 'banner', name: 'Classroom banner', about: '3:1, for the wall', w: 1500, h: 500 },
 ];
+// Paper sizes are A4 (and A3 for posters); Letter and A5 stay listed only so older pages keep their name.
+export const PICK_SIZES = SIZES.filter((s) => s.k !== 'letter' && s.k !== 'a5');
 
 // ------------------------------------------------------------------ fonts
 

@@ -24,7 +24,7 @@
 .ca-board-stage { container-type: inline-size; width: 100%; display: grid; justify-items: center; }
 .ca-board-wrap .ca-board-stage .ca-board {
   --g: 8px;
-  --sq: min(calc((100cqw - 32px - (var(--cols, 6) - 1) * var(--g)) / var(--cols, 6)), max(64px, calc((100dvh - 400px) / var(--rows, 5))));
+  --sq: min(calc((100cqw - 32px - (var(--cols, 6) - 1) * var(--g)) / var(--cols, 6)), calc((100dvh - 380px - (var(--rows, 5) - 1) * var(--g)) / var(--rows, 5)));
   position: relative; width: auto; max-height: none; gap: var(--g); padding: 16px; border-radius: 22px;
   grid-template-columns: repeat(var(--cols, 6), var(--sq)); grid-template-rows: repeat(var(--rows, 5), var(--sq));
   background: color-mix(in srgb, var(--ink) 7%, var(--paper));

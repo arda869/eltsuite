@@ -33,7 +33,7 @@ const PARTS: Part[] = [
   { id: 'teach', menu: 'Teach', heading: 'Teach from the lesson you prepared.', shots: [SHOTS.d3Screen, SHOTS.r7], entries: [
     { id: 'teach-live', name: 'Teach live', lines: ['Open your lesson and teach it live.', 'Reveal each step and see learners’ answers as they arrive.'] },
     { id: 'rooms', app: 'rooms', name: 'Rooms', lines: ['Audio and video calls, and a video room for each class.'] },
-    { id: 'print', name: 'Print', lines: ['Every lesson becomes A4 or US Letter pages laid out like a coursebook.', 'The answer key and cut-out cards come with it.'] },
+    { id: 'print', name: 'Print', lines: ['Every lesson becomes A4 pages laid out like a coursebook.', 'The answer key and cut-out cards come with it.'] },
   ] },
   { id: 'follow-up', menu: 'Follow up', heading: 'Let learner work inform what comes next.', shots: [SHOTS.r8], entries: [
     { id: 'answers', name: 'Answers and feedback', lines: ['Look at each answer, add a mark or a comment.', 'Keep good work in a learner’s portfolio.'] },

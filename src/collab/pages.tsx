@@ -134,7 +134,7 @@ export function Paper({ layout, children, appearance = 'auto', paged = layout.pa
   // Pages open as wide as the space allows (up to 125%), so the page fills the window.
   const [zoomChoice, setZoomChoice] = useState('fill');
   const [available, setAvailable] = useState({ width: 800, height: 650 });
-  const base = SIZES[layout.size];
+  const base = SIZES.a4;
   const s = layout.orientation === 'landscape' ? { ...base, w: base.h, h: base.w } : base;
   const mg = marginsOf(layout);
   const m = mg.top;

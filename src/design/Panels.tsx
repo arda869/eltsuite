@@ -2,7 +2,7 @@ import { NSelect } from '../components/Select';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { openMenuAt } from '../components/ContextMenu';
 import type { Ctx } from './Editor';
-import { FONTS, MM, SIZES, SWATCHES, VIEWS, ensureFont, type ArtView, type El, type Fx } from './model';
+import { FONTS, MM, PICK_SIZES, SIZES, SWATCHES, VIEWS, ensureFont, type ArtView, type El, type Fx } from './model';
 import { SCENES } from './art/scenes';
 import { isLine, textHeight } from './render';
 import { nameOf } from './Drawers';
@@ -432,8 +432,8 @@ function ArtProps({ cx, e, set }: { cx: Ctx; e: El; set: SetFn }) {
 
 function PageProps({ cx }: { cx: Ctx }) {
   const p = cx.page;
-  const imageSizes = SIZES;
-  const size = imageSizes.find((s) => s.w === p.w && s.h === p.h);
+  const imageSizes = PICK_SIZES;
+  const size = SIZES.find((s) => s.w === p.w && s.h === p.h);
   return (
     <div className="dz-props-in">
       <div className="dz-props-title">
@@ -470,7 +470,7 @@ function PageProps({ cx }: { cx: Ctx }) {
         <label className="dz-field">
           <span>Size</span>
           <NSelect value={size?.k ?? ''} onChange={(e) => { const s = SIZES.find((x) => x.k === e.target.value); if (s) cx.setPage({ w: s.w, h: s.h }); }} disabled={!cx.canEdit}>
-            {!size && <option value="">Your own size</option>}
+            {(!size || !imageSizes.includes(size)) && <option value={size?.k ?? ''}>{size ? size.name : 'Your own size'}</option>}
             {imageSizes.map((s) => <option key={s.k} value={s.k}>{s.name} · {s.about}</option>)}
           </NSelect>
         </label>
