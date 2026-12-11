@@ -20,7 +20,7 @@ export function usePublishedHubCollections(): { items: PublishedCollectionOverri
     setItems(null); setError(undefined);
     if (!user) { setItems([]); return; }
     return onSnapshot(collection(db, 'resourceHubCollectionsPublished'), snapshot => {
-      const known: HubCollectionId[] = ['otp', 'nop', 'wfc', 'igx', 'spg', 'pic'];
+      const known: HubCollectionId[] = ['otp', 'nop', 'wfc', 'igx', 'spg', 'pic', 'upr', 'otg'];
       setItems(snapshot.docs.map(item => item.data() as PublishedCollectionOverride).filter(item =>
         known.includes(item.id) && !!item.title?.trim() && !!item.promise?.trim() && !!item.cover?.trim() && /^#[0-9a-fA-F]{6}$/.test(item.accent)
       ));
