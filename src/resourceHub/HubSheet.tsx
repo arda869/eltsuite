@@ -5,6 +5,7 @@ import { useSheet, type SheetTask } from '../lessons/useSheet';
 import type { HubCollection } from './catalog';
 import type { HubEditorSection } from './hubEditorData';
 import type { LessonStyle } from '../lib/lessonStyle';
+import './hubSheet.css';
 
 // The Resource Hub's preview of a lesson: the whole worksheet, every activity one after another, drawn by
 // the same print engine as the lesson editor's Paper view, under the collection's own header.

@@ -1,0 +1,2 @@
+/* The whole worksheet, as it prints (HubSheet), in the Resource Hub and on the public activity page. */
+.rh-sheet { height: calc(100dvh - 240px); min-height: 480px; border-radius: 12px; overflow: hidden; }
