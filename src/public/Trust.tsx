@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { PublicLayout } from './PublicSite';
 import './trust.css';
@@ -235,8 +235,14 @@ export const TRUST_TITLES: Record<string, string> = Object.fromEntries([['/trust
 
 function TrustNav() {
   const { pathname } = useLocation();
+  const nav = useRef<HTMLElement>(null);
+  // On a phone the pages are one scrolling row: bring the current one into view.
+  useEffect(() => {
+    const el = nav.current, cur = el?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (el && cur && el.scrollWidth > el.clientWidth) el.scrollLeft = cur.offsetLeft - (el.clientWidth - cur.offsetWidth) / 2;
+  }, [pathname]);
   return (
-    <nav className="tr-nav" aria-label="Trust and privacy pages">
+    <nav ref={nav} className="tr-nav" aria-label="Trust and privacy pages">
       <Link to="/trust" aria-current={pathname === '/trust' ? 'page' : undefined}>Overview</Link>
       {TRUST.map((d) => <Link key={d.path} to={d.path} aria-current={pathname === d.path ? 'page' : undefined}>{d.nav}</Link>)}
     </nav>
