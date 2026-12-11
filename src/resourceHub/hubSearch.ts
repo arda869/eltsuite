@@ -36,3 +36,29 @@ export function matchesHub(r: Searchable, query: string, f: HubFilterValues): bo
   const terms = plain(query.replace(/\b[ABCabc][12]\b/g, ' ')).split(/[^\p{L}\p{N}]+/u).filter((t) => t.length > 2 && !STOP.has(t));
   return terms.every((t) => words.includes(t));
 }
+
+/** What a search says beyond its words: levels, a time limit, “online” and a grouping. Each part
+ *  keeps the text it came from, so the page can show it as a chip and take it out again. */
+export type Understood = { key: 'level' | 'time' | 'online' | 'grouping'; label: string; text: RegExp; levels?: string[]; minutes?: number; grouping?: string };
+const GROUPINGS: [RegExp, string, string][] = [
+  [/\bpair[- ]?work\b|\bin pairs\b|\bpairs\b/i, 'Pairs', 'pair'],
+  [/\bsmall groups?\b|\bgroups?\b|\bgroup ?work\b/i, 'Small groups', 'group'],
+  [/\bwhole[- ]class\b/i, 'Whole class', 'whole class'],
+  [/\bteams?\b/i, 'Teams', 'team'],
+];
+export function understand(query: string): { parts: Understood[]; rest: string } {
+  const parts: Understood[] = [];
+  const levels = levelsIn(query);
+  if (levels.length) parts.push({ key: 'level', label: levels.join(', '), text: /\b[ABCabc][12]\b/g, levels });
+  const time = query.match(/\b(\d{1,3})[- ]?(?:minutes?|mins?)\b/i);
+  if (time) parts.push({ key: 'time', label: `Up to ${Number(time[1])} min`, text: /\b\d{1,3}[- ]?(?:minutes?|mins?)\b/gi, minutes: Number(time[1]) });
+  if (/\bonline\b/i.test(query)) parts.push({ key: 'online', label: 'Works online', text: /\bonline\b/gi });
+  const g = GROUPINGS.find(([re]) => re.test(query));
+  if (g) parts.push({ key: 'grouping', label: g[1], text: new RegExp(g[0].source, 'gi'), grouping: g[2] });
+  let rest = query;
+  for (const p of parts) rest = rest.replace(p.text, ' ');
+  rest = rest.replace(/\b(a|an|for|in|of|my|our|with|some)\b/gi, ' ').replace(/\s+/g, ' ').trim();
+  return { parts, rest };
+}
+/** The query without one understood part. */
+export const withoutPart = (query: string, p: Understood) => query.replace(p.text, ' ').replace(/\s+/g, ' ').trim();
