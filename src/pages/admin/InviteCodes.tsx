@@ -66,7 +66,7 @@ export function InviteCodes({ org, orgs }: { org?: Org | null; orgs?: Org[] }) {
     if (v && !(await ask('Open sign-up? Anyone can then make a teacher account without an invitation, and the public pages say “Sign up free”. You can turn it off again at any time.', { ok: 'Open sign-up' }))) return;
     setOpening(true);
     try {
-      await setSignUpOpen(v, user?.email ?? '');
+      await setSignUpOpen(v);
       say(v ? 'Sign-up is open' : 'Sign-up is by invitation again');
     } catch {
       say('We couldn’t change that just now. Check your connection and try again.');
