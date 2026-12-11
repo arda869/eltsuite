@@ -40,6 +40,9 @@ export interface HubActivity {
   tags: string[];
   editorSections?: import('./hubEditorData').HubEditorSection[];
   lessonStyle?: import('../lib/lessonStyle').LessonStyle;
+  /** For teachers: what the activity is, and how to lead in to it. */
+  description?: string;
+  leadIn?: string;
   authoredParts?: { id: string; title: string; audience: 'learner' | 'teacher'; lines: string[] }[];
 }
 

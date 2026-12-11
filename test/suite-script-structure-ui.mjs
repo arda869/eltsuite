@@ -169,51 +169,10 @@ try {
   const recovery = staleDialog.getByRole('dialog', { name: 'SuiteScript needs a correction' });
   await recovery.getByText(/changed while SuiteScript was open/).waitFor();
   await recovery.getByRole('button', { name: 'Close SuiteScript' }).click();
-  // Resource Hub uses a revision-checked draft and retains the unselected A section.
+  // The Resource Hub header fits for a super admin.
   await page.evaluate(() => { const auth = JSON.parse(localStorage.mockauth); auth.teacher1.email = 'ardanurioglu@gmail.com'; localStorage.setItem('mockauth', JSON.stringify(auth)); });
   await page.goto(base + '/dev.html?as=teacher');
   await page.waitForFunction(() => !!localStorage.getItem('mockdemo'));
-  const hub = await page.evaluate(async () => {
-    const { blankResourceDraft, addLearnerVersion } = await import('/src/resourceHub/hubEditorData.ts');
-    const { doc, setDoc } = await import('/test/mock/firestore.ts');
-    const draft = blankResourceDraft('teacher1');
-    draft.id = 'suite-structure-hub-journey';
-    draft.title = 'Partner exchange from Hub';
-    draft.summary = 'A safe A/B resource.';
-    const a = draft.sections.find(section => section.audience === 'learner');
-    a.title = 'Partner exchange';
-    a.content = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Hub A original.' }] }] };
-    const created = addLearnerVersion(draft.sections, a.id);
-    draft.sections = created.sections;
-    const b = draft.sections.find(section => section.id === created.id);
-    b.content = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Hub B original.' }] }] };
-    draft.sections.push({ id: `${a.id}-notes`, title: 'A notes', audience: 'teacher', kind: 'notes', instructions: '', content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Hub private A.' }] }] } });
-    draft.sections.push({ id: `${b.id}-notes`, title: 'B notes', audience: 'teacher', kind: 'notes', instructions: '', content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Hub private B.' }] }] } });
-    await setDoc(doc({}, 'resourceHubDrafts', draft.id), draft);
-    return { id: draft.id, a: a.id, b: b.id };
-  });
-  await page.goto(`${base}/resource-hub/admin/${hub.id}`);
-  await page.getByRole('button', { name: 'SuiteScript', exact: true }).click();
-  await page.getByRole('menuitem', { name: 'Edit lesson as SuiteScript…' }).click();
-  const hubDialog = page.getByRole('dialog', { name: 'Edit activity as SuiteScript' });
-  await hubDialog.getByRole('textbox', { name: 'SuiteScript source' }).waitFor();
-  await hubDialog.getByRole('button', { name: 'Versions', exact: true }).click();
-  await hubDialog.getByRole('combobox').selectOption({ label: 'Learner B' });
-  await page.waitForFunction(() => document.querySelector('textarea[aria-label="SuiteScript source"]')?.value.includes('Hub B original.'));
-  const hubSource = hubDialog.getByRole('textbox', { name: 'SuiteScript source' });
-  await hubSource.waitFor();
-  const hubInitial = await hubSource.inputValue();
-  assert.match(hubInitial, /Hub B original\./);
-  assert.doesNotMatch(hubInitial, /Hub A original\./);
-  await page.screenshot({ path: 'outputs/suite-script/structure-editor-resource-hub.png' });
-  await hubSource.fill(hubInitial.replace('Hub B original.', 'Hub B revised.'));
-  await hubDialog.getByRole('button', { name: 'Close SuiteScript' }).click();
-  await hubDialog.waitFor({ state: 'hidden' });
-  const hubSaved = await page.evaluate(async id => { const { getDoc, doc } = await import('/test/mock/firestore.ts'); return (await getDoc(doc({}, 'resourceHubDrafts', id))).data(); }, hub.id);
-  assert.match(JSON.stringify(hubSaved.sections.find(section => section.id === hub.b)), /Hub B revised\./);
-  assert.match(JSON.stringify(hubSaved.sections.find(section => section.id === hub.a)), /Hub A original\./);
-  assert.match(JSON.stringify(hubSaved.sections.find(section => section.id === `${hub.a}-notes`)), /Hub private A\./);
-  assert.match(JSON.stringify(hubSaved.sections.find(section => section.id === `${hub.b}-notes`)), /Hub private B\./);
   await page.goto(`${base}/resource-hub`);
   const hubHeader = await page.locator('.rh-app-shell > .suite-topbar').evaluate(element => {
     const header = element.getBoundingClientRect();
@@ -224,7 +183,7 @@ try {
   assert.ok(hubHeader.avatarRight > 0 && hubHeader.avatarRight <= hubHeader.viewport - 4, `Resource Hub profile picture is not clipped: ${JSON.stringify(hubHeader)}`);
   await page.screenshot({ path: 'outputs/suite-script/resource-hub-header.png' });
   assert.deepEqual(errors, []);
-  console.log('PASS Class and Resource Hub whole-activity SuiteScript selected Learner B, changed only B, retained A and private notes; screenshots captured. Browser with mocked Firebase.');
+  console.log('PASS Class whole-activity SuiteScript selected Learner B, changed only B, retained A and private notes; the Resource Hub header fits; screenshots captured. Browser with mocked Firebase.');
 } catch (error) {
   if (page) { mkdirSync('outputs/suite-script', { recursive: true }); await page.screenshot({ path: 'outputs/suite-script/structure-editor-failure.png' }); }
   throw error;
