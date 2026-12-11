@@ -1,12 +1,13 @@
 import {rehomeActivityPictures} from '../communicative/privatePictures';
 import { collection, doc, getDoc, getDocs, orderBy, query, serverTimestamp, writeBatch } from 'firebase/firestore';
 import { db } from './firebase';
-import { activityContentRef, keyRef, hasUnresolvedActivities, loadKey, loadNotes, mergeKey, notesRef, splitKey, tasksCol, type Task } from './tasks';
+import { activityContentRef, fileLessonOf, keyRef, hasUnresolvedActivities, loadKey, loadNotes, mergeKey, notesRef, splitKey, tasksCol, type Task } from './tasks';
 import { exportLesson, type ExportTask, type ImportedTask } from './textformat';
 
 // Reads a lesson with answers and notes, ready for text export.
 export async function gatherLesson(classId: string, itemId: string): Promise<{ title: string; tasks: ExportTask[] }> {
-  const item = await getDoc(doc(db, 'classes', classId, 'items', itemId));
+  const file = fileLessonOf(classId);
+  const item = await getDoc(file ? doc(db, 'sharedDocs', file) : doc(db, 'classes', classId, 'items', itemId));
   const snap = await getDocs(query(tasksCol(classId, itemId), orderBy('order')));
   const tasks: ExportTask[] = [];
   for (const d of snap.docs) {
@@ -58,7 +59,8 @@ export async function createLessonFromImport(classId: string, topicId: string | 
 
 /** Copies a complete version family together. Unassigned companions stay in private bodies until the teacher sets distribution in Classes. */
 export async function appendTasksFromImport(classId: string, itemId: string, tasks: ImportedTask[], startOrder: number) {
-  tasks=await Promise.all(tasks.map(async task=>({...task,content:await rehomeActivityPictures(task.content,classId)})));
+  const file = !!fileLessonOf(classId); // a lesson file keeps answers in its content and has no private parts
+  if (!file) tasks=await Promise.all(tasks.map(async task=>({...task,content:await rehomeActivityPictures(task.content,classId)})));
   const refs = tasks.map(() => doc(tasksCol(classId, itemId)));
   const grouped = new Map<string, number[]>();
   tasks.forEach((task, index) => { if (task.family) grouped.set(task.family, [...(grouped.get(task.family) ?? []), index]); });
@@ -69,7 +71,7 @@ export async function appendTasksFromImport(classId: string, itemId: string, tas
     const mainIndex = family[0];
     const isVersion = family.length > 1;
     const isOtherVersion = isVersion && mainIndex !== index;
-    const { content, key, activities } = splitKey(t.content);
+    const { content, key, activities } = file ? { content: t.content, key: {}, activities: {} } : splitKey(t.content);
     const b = writeBatch(db);
     b.set(ref, {
       kind: t.kind === 'section' ? 'section' : 'task',
@@ -77,22 +79,24 @@ export async function appendTasksFromImport(classId: string, itemId: string, tas
       instructions: t.instructions ?? '',
       ...(t.instrDoc ? { instrDoc: t.instrDoc } : {}),
       ...(t.print ? { print: t.print } : {}),
-      content: isOtherVersion ? null : content,
+      content: isOtherVersion && !file ? null : content,
       order: i++,
       hidden: !!t.hidden,
       locked: !!t.locked,
       ...(isVersion ? { family: refs[mainIndex].id, variant: t.variant || String.fromCharCode(65 + family.indexOf(index)) } : {}),
       ...(isVersion && !isOtherVersion ? { variants: family.slice(1).map(position => refs[position].id), dist: { mode: 'same', sameId: ref.id } } : {}),
-      ...(isOtherVersion ? { restricted: true, allowed: [] } : {}),
+      ...(isOtherVersion && !file ? { restricted: true, allowed: [] } : {}),
       ...(t.layout && t.layout !== 'single' ? { layout: t.layout } : {}),
       ...(t.exam ? { exam: t.exam } : {}),
       ...(t.anchor ? { anchor: t.anchor } : {}),
       ...(t.identity ? { identity: t.identity } : {}),
       createdAt: serverTimestamp(),
     });
-    b.set(keyRef(classId, itemId, ref.id), key);
-    b.set(activityContentRef(classId, itemId, ref.id), { nodes: activities });
-    if (isOtherVersion) b.set(doc(ref, 'private', 'body'), { content });
+    if (!file) {
+      b.set(keyRef(classId, itemId, ref.id), key);
+      b.set(activityContentRef(classId, itemId, ref.id), { nodes: activities });
+      if (isOtherVersion) b.set(doc(ref, 'private', 'body'), { content });
+    }
     if (t.notes) b.set(notesRef(classId, itemId, ref.id), { text: t.notes, updatedAt: serverTimestamp() });
     await b.commit();
   }

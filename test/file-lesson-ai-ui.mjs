@@ -36,7 +36,7 @@ try {
   await page.getByRole('dialog', { name: 'Make a task with AI' }).getByRole('button', { name: 'Generate draft' }).click();
   await page.getByRole('heading', { name: 'A new question' }).waitFor();
   assert.equal(await page.evaluate(() => Object.hasOwn(JSON.parse(localStorage.getItem('fileAi.request')), 'minutes')), false, 'default duration follows the teacher request, not a forced ten minutes');
-  assert.equal(await page.locator('.lf-list .task-row').count(), 1, 'reviewing does not add a task');
+  assert.equal(await page.locator('.lesson-file-shell .task-list .task-row').count(), 1, 'reviewing does not add a task');
   await page.getByRole('button', { name: 'Close AI tool' }).click();
   await page.locator('.lf-ai-tools > summary').click();
   await page.getByRole('button', { name: 'Resume AI draft' }).click();
@@ -115,13 +115,13 @@ try {
   await reviewDialog.getByRole('button', { name: 'Add task to lesson' }).click();
   await page.getByRole('button', { name: /Urban wildlife: reading claims precisely/ }).click();
   await page.getByRole('radio', { name: 'As a learner' }).click();
-  assert.equal(await page.locator('.lf-learner-preview .subtask').count(), 1, 'normal task keeps its existing staged learner progression');
+  assert.equal(await page.locator('.lesson-file-shell .task-frame .subtask').count(), 1, 'normal task keeps its existing staged learner progression');
   await page.getByRole('button', { name: 'Next: part b' }).click();
-  assert.equal(await page.locator('.lf-learner-preview .subtask').count(), 2, 'normal next-part control still works');
+  assert.equal(await page.locator('.lesson-file-shell .task-frame .subtask').count(), 2, 'normal next-part control still works');
   await page.getByRole('button', { name: 'Next: part c' }).click();
   await page.getByRole('button', { name: 'Next: part d' }).click();
-  assert.equal(await page.locator('.lf-learner-preview [data-qid="review-exit-answer"] input').inputValue(), '', 'saved learner exit field does not inherit the teacher review answer');
-  assert.ok(!(await page.locator('.lf-learner-preview').innerText()).includes('visitor totals before and during the trial'), 'private exit model is absent from the learner page');
+  assert.equal(await page.locator('.lesson-file-shell .task-frame [data-qid="review-exit-answer"] input').inputValue(), '', 'saved learner exit field does not inherit the teacher review answer');
+  assert.ok(!(await page.locator('.lesson-file-shell .task-frame').innerText()).includes('visitor totals before and during the trial'), 'private exit model is absent from the learner page');
   await page.getByRole('radio', { name: 'Screen', exact: true }).click();
   await page.locator('.lf-ai-tools > summary').click();
   await page.getByRole('button', { name: 'Make a task with AI' }).click();

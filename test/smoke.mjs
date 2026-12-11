@@ -632,9 +632,10 @@ const J = {
       localStorage.setItem('mockfs', JSON.stringify(fs));
     });
     await s.p.goto(`${BASE}/doc/list-file`);
-    await s.p.locator('.lf-side .task-row').nth(2).waitFor();
+    // One lesson editor: a lesson file opens the same task list as a class lesson.
+    await s.p.locator('.lesson-file-shell .task-list > .task-row').nth(2).waitFor();
     await s.p.waitForTimeout(800);
-    const file = await rows('.lf-side .task-row');
+    const file = await rows('.lesson-file-shell .task-list > .task-row');
     for (let i = 0; i < 3; i++) {
       if (Math.abs(file[i].h - cls[i].h) > 2) throw Error(`Task rows are a different height: file ${file[i].h}, class ${cls[i].h}.`);
       if (Math.abs(file[i].nx - cls[i].nx) > 2) throw Error('Task numbers sit in a different place from a class lesson.');
@@ -646,7 +647,7 @@ const J = {
     if (!title || title.width < 60) throw Error('The empty task title cannot be seen.');
     if (!await s.p.locator('.lesson-start__card').filter({ hasText: 'Paste from an AI chat' }).count()) throw Error('The SuiteScript way to start is missing in lesson files.');
     await s.p.locator('.lesson-start__pill').filter({ hasText: 'Gap fill' }).click();
-    await s.p.locator('.lf-body .gap-node').first().waitFor();
+    await s.p.locator('.lesson-file-shell .frame-body .gap-node').first().waitFor();
     return s;
   },
   'Blank lesson: “Hide these” turns the ways to start off, and Settings brings them back': async b => {
@@ -1281,7 +1282,7 @@ const J = {
       localStorage.setItem('mockfs', JSON.stringify(fs));
     }, { lessonId, taskPath });
     await s.p.goto(`${BASE}/doc/${lessonId}`);
-    const field = s.p.locator('.lf-body .ProseMirror').first();
+    const field = s.p.locator('.lesson-file-shell .frame-body .ProseMirror').first();
     await field.waitFor();
     await field.click({ button: 'right' });
     await s.p.getByText('Edit this text as SuiteScript', { exact: true }).last().click();

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { addDoc, collection, deleteDoc, doc, getDoc, getDocs, onSnapshot, orderBy, query, serverTimestamp, setDoc, updateDoc, where, writeBatch, type DocumentData } from 'firebase/firestore';
 import type { JSONContent } from '@tiptap/react';
 import { db } from './firebase';
-import { activityContentRef, keyRef, notesRef, splitKey, taskRef, tasksCol, type Task } from './tasks';
+import { activityContentRef, fileLessonOf, keyRef, notesRef, splitKey, taskRef, tasksCol, type Task } from './tasks';
 import { bodyRef } from './privateBodyRef';
 export { bodyRef } from './privateBodyRef';
 
@@ -167,6 +167,18 @@ export function useTaskBodies(classId: string, itemId: string, tasks: Task[], ca
 export async function makeVariant(classId: string, itemId: string, tasks: Task[], from: Task, label: string, content: JSONContent | null) {
   const fam = familyOf(tasks, from);
   const main = fam[0];
+  if (fileLessonOf(classId)) {
+    // A lesson file keeps answers in the content, so the copy is the task and its notes.
+    const notes = await getDoc(notesRef(classId, itemId, from.id)).catch(() => null);
+    const ref = doc(tasksCol(classId, itemId));
+    const b = writeBatch(db);
+    const { id: _id, variants: _v, dist: _d, audience: _a, allowed: _al, restricted: _r, ...rest } = from as Task & DocumentData; // eslint-disable-line @typescript-eslint/no-unused-vars
+    b.set(ref, JSON.parse(JSON.stringify({ ...rest, title: main.title, content: content ?? from.content ?? null, family: main.id, variant: label, order: main.order })));
+    if (notes?.exists()) b.set(notesRef(classId, itemId, ref.id), notes.data());
+    b.update(taskRef(classId, itemId, main.id), { family: main.id, variant: main.variant ?? (LEVELS.includes(label) ? 'Standard' : 'A'), variants: [...(main.variants ?? []), ref.id] });
+    await b.commit();
+    return ref.id;
+  }
   const [k, n, activity] = await Promise.all([getDoc(keyRef(classId, itemId, from.id)), getDoc(notesRef(classId, itemId, from.id)), getDoc(activityContentRef(classId, itemId, from.id))]);
   const separated = content ? splitKey(content) : null;
   const ref = doc(tasksCol(classId, itemId));
