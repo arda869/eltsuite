@@ -632,3 +632,8 @@ body .dp .cd-main.has-nav.has-nav .dn, body .dp .cd-main.has-nav.has-nav.has-nav
 .editor-ctx .ctx-fmt-ic.tc { font: 700 14px/1 var(--serif); color: var(--ink); }
 /* A question at rest in a lesson: the learner's view, not clickable inside, one click opens its editor. */
 .ar-lesson .ar-screen { pointer-events: none; }
+/* A lesson file opens the Classes lesson editor, so it sits on the same page colour as a class lesson. */
+.dp.k-lesson, body:has(.dp.k-lesson) { background: var(--page); }
+:root[data-theme='dark'] .dp.k-lesson, :root[data-theme='dark'] body:has(.dp.k-lesson) { background: var(--page); }
+/* White text on the lesson orange needs the deeper shade to be readable (4.5:1). */
+.dp.k-lesson .btn.primary.dp-share { background: #b0612f; border-color: #b0612f; }

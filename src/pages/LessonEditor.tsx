@@ -1469,7 +1469,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
                 {questionIds(draft.content).map((q,i)=>questionAcceptsTypedAnswer(q.type)&&<label className="question-spelling-toggle" key={q.id}><input type="checkbox" aria-label={`Override class spelling for question ${i+1}`} checked={questionSpellingOverride(draft.content,q.id)} onChange={e=>{const content=withQuestionSpellingOverride(draft.content,q.id,e.target.checked);change({content});setEditorKey(task.id+':'+Date.now()+':spelling');}}/><span>Question {i+1} <small>{q.type.replace('pq:','')}</small></span></label>)}
               </Fold>}
               <Fold id="who" title="Who sees this" open={fold} setOpen={setFold}>
-              {isFile ? <><span className="seg lf-everyone" role="radiogroup" aria-label="Who sees this"><span role="radio" aria-checked="true">Everyone who joins</span></span><span className="hint">In a class, you can also give tasks to groups or single learners.</span></> : <TaskAudience classId={classId} itemId={itemId} task={task} tasks={tasks} sets={groupSets} roster={classmates} choices={choices} onMakeVersion={newVersion} onOpen={select} onOpenGroups={() => setGroupsOpen(true)} />}
+              {<TaskAudience classId={classId} itemId={itemId} task={task} tasks={tasks} sets={groupSets} roster={classmates} choices={choices} onMakeVersion={newVersion} onOpen={select} onOpenGroups={() => setGroupsOpen(true)} file={isFile} />}
               </Fold>
               <Fold id="layout" title="Layout" open={fold} setOpen={setFold}>
               {(() => {

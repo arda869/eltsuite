@@ -593,6 +593,35 @@ const J = {
     await s.p.locator('.lesson-file-shell .frame-body .gap-node').first().waitFor();
     return s;
   },
+  'Lesson files: Learner A and B versions as in a class, on the same page colour as a class lesson': async b => {
+    const s = await session(b);
+    await s.p.setViewportSize({ width: 1440, height: 900 });
+    await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
+    await s.p.locator('.task-title.input').first().waitFor();
+    const page = () => s.p.evaluate(() => [getComputedStyle(document.body).backgroundColor, getComputedStyle(document.querySelector('.lesson-file-shell, .ed-shell, main') ?? document.body).backgroundColor]);
+    const classBg = await s.p.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    await s.p.evaluate(() => {
+      const fs = JSON.parse(localStorage.getItem('mockfs'));
+      fs['sharedDocs/ab-file'] = { owner: 'teacher1', ownerName: 'Arda', title: 'Plans', kind: 'lesson', standaloneLesson: true, docKey: 'ab-file', members: {}, memberIds: [], createdAt: Date.now(), updatedAt: Date.now() };
+      fs['sharedDocs/ab-file/tasks/t1'] = { order: 0, kind: 'task', title: 'Find the differences', instructions: 'Ask your partner.', content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'There is a cat.' }] }] } };
+      localStorage.setItem('mockfs', JSON.stringify(fs));
+    });
+    await s.p.goto(`${BASE}/doc/ab-file`);
+    await s.p.locator('.task-title.input').first().waitFor();
+    const [fileBg] = await page();
+    if (fileBg !== classBg) throw Error(`A lesson file's page colour (${fileBg}) differs from a class lesson's (${classBg}).`);
+    const panel = s.p.getByRole('complementary', { name: 'Task settings' });
+    await panel.getByRole('radio', { name: 'Everyone who joins' }).waitFor();
+    await panel.getByRole('button', { name: 'Make version B', exact: true }).click();
+    await s.p.getByRole('button', { name: 'Next', exact: true }).click();
+    await s.p.getByRole('button', { name: 'Make it', exact: true }).click();
+    await s.p.waitForFunction(() => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).some(([k, v]) => k.startsWith('sharedDocs/ab-file/tasks/') && k !== 'sharedDocs/ab-file/tasks/t1' && v.family === 't1' && v.variant === 'Version B'), null, { timeout: 10000 }).catch(() => { throw Error('Version B was not saved in the lesson file.'); });
+    await see(s.p, '.task-list .task-row:has-text("Version B")', 'Version B in the task list');
+    await see(s.p, '.aud-version:has-text("Version A")', 'both versions in the task settings');
+    await panel.getByRole('button', { name: 'Version for everyone' }).waitFor();
+    await axe(s.p, 'Lesson file: versions', A11Y_FOUND);
+    return s;
+  },
   'Blank lesson: “Hide these” turns the ways to start off, and Settings brings them back': async b => {
     const s = await session(b);
     await s.p.setViewportSize({ width: 1440, height: 900 });
