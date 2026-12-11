@@ -343,9 +343,19 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
   const examRuns = useRuns(cls, examScope(item, task)?.id);
   // References inside tasks: the lesson's activities by their anchors, and this activity's versions.
   const refList = useMemo(() => refTargets(tasks), [tasks]);
+  // Learner A, B, C… can be referred to anywhere in the lesson once any task has those versions.
+  const lessonVersions = useMemo(() => {
+    const letters = new Set<string>();
+    for (const t of tasks) {
+      if (t.family) letters.add(versionLetter(t.variant));
+      else if (t.variants?.length) letters.add(versionLetter(t.variant) || 'A');
+    }
+    letters.delete('');
+    return [...letters].sort();
+  }, [tasks]);
   const refsValue = useMemo(
-    () => ({ targets: refList, versions: fam.map((t, i) => versionLetter(t.variant) || (i === 0 ? 'A' : '')).filter(Boolean), here: famMain ? anchorOf(famMain) : undefined, strict: true }),
-    [refList, fam.map((t) => t.id + (t.variant ?? '')).join(), famMain?.id], // eslint-disable-line react-hooks/exhaustive-deps
+    () => ({ targets: refList, versions: lessonVersions.length > 1 ? lessonVersions : fam.map((t, i) => versionLetter(t.variant) || (i === 0 ? 'A' : '')).filter(Boolean), here: famMain ? anchorOf(famMain) : undefined, strict: true }),
+    [refList, lessonVersions.join(), fam.map((t) => t.id + (t.variant ?? '')).join(), famMain?.id], // eslint-disable-line react-hooks/exhaustive-deps
   );
   const [idOpen, setIdOpen] = useState(false);
   // An activity type belongs to the activity and its versions. "All" changes every activity of that type.
@@ -1066,10 +1076,13 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
   const [sheetEdit, setSheetEdit] = useState(true);
   useEffect(() => setSheetEdit(true), [task?.id]);
   const suitePreviewTask = suiteStructure === 'task' && suiteTaskPreview?.kind === 'task' ? suiteTaskPreview.task : null;
+  // The page shows the version you select in the list: Learner B selected, Learner B on the page.
+  const shownVariant = task && isVariant(task) ? task : null;
   const sheetTasks = useMemo(
     () =>
       tasks
         .filter((t) => !isVariant(t))
+        .map((main) => (shownVariant && shownVariant.family === main.id ? shownVariant : main))
         .map((t) => {
           if (suitePreviewTask && (t.id === task?.id || t.id === task?.family)) {
             const instructionText = (nodes: typeof suitePreviewTask.instructions): string => nodes.map(node => {
@@ -1080,7 +1093,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
           }
           return t.id === liveId && liveDraft ? { ...t, title: liveDraft.title, instructions: liveDraft.instructions, instrDoc: liveDraft.instrDoc, content: liveDraft.content } : t.content && sheetKeys[t.id] ? { ...t, content: mergeKey(t.content, sheetKeys[t.id]) } : t;
         }),
-    [tasks, liveId, liveDraft, sheetKeys, suitePreviewTask, task?.id, task?.family], // eslint-disable-line react-hooks/exhaustive-deps
+    [tasks, liveId, liveDraft, sheetKeys, suitePreviewTask, task?.id, task?.family, shownVariant], // eslint-disable-line react-hooks/exhaustive-deps
   );
   const sheetData = useSheet(item?.title ?? '', sheetTasks, { classId: media, itemId, accent: th.accent, className: c?.name, level: c?.level, cover: c?.cover, lessonStyle: lessonStyleOf(c) }, sheet && mode === 'edit');
 

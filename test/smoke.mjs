@@ -2908,6 +2908,36 @@ const J = {
     if(s.errors.length)throw Error(s.errors.join('; '));
     return s;
   },
+  'Learner versions: the page shows the version you select, its mark starts the instruction line, and Refer to offers Learner B in any task once one task has it': async (b) => {
+    const s=await session(b);const p=s.p;
+    await p.setViewportSize({width:1500,height:950});
+    const demo=await p.evaluate(async()=>(await import('/test/public-shots-seed.ts')).seedPublicShots());
+    await p.evaluate(({classId,itemId})=>{const fs=JSON.parse(localStorage.getItem('mockfs'));const pre=`classes/${classId}/items/${itemId}/tasks/`;
+      const keys=Object.keys(fs).filter(k=>k.startsWith(pre)&&k.split('/').length===6&&fs[k].kind!=='section'&&!fs[k].family).sort((a,b)=>fs[a].order-fs[b].order);
+      const main=keys[0].split('/').pop();const m=fs[keys[0]];m.family=main;m.variant='A';m.variants=['vB'];
+      fs[pre+'vB']={...m,variants:undefined,variant:'B',family:main,order:m.order+0.5,instructions:'Learner B reads this one.',content:{type:'doc',content:[{type:'paragraph',content:[{type:'text',text:'Only learner B sees this sentence.'}]}]}};
+      localStorage.setItem('mockfs',JSON.stringify(fs));},demo);
+    await p.goto(`${BASE}/class/${demo.classId}/lesson/${demo.itemId}`);
+    await p.locator('.task-row').first().waitFor();
+    await p.getByRole('radio',{name:/^Paper/}).click();
+    const page=()=>p.evaluate(()=>[...document.querySelectorAll('.sh-hit > div')].map(e=>e.shadowRoot?.textContent||'').join(' '));
+    await p.locator('.task-row.variant-row').filter({hasText:'Version B'}).click();
+    await p.waitForFunction(()=>[...document.querySelectorAll('.sh-hit > div')].some(e=>e.shadowRoot?.textContent?.includes('Only learner B sees this sentence.')),null,{timeout:10000}).catch(()=>{throw Error('Selecting Version B does not show it on the page')});
+    const first=await p.evaluate(()=>{for(const e of document.querySelectorAll('.sh-hit > div')){const t=e.shadowRoot?.querySelector('.ex-text');if(t?.querySelector('.ws-vsign'))return t.firstElementChild?.className;}return null;});
+    if(first!=='ws-vsign')throw Error('The B mark is not at the start of the instruction line: '+first);
+    await p.locator('.task-row').first().click();
+    await p.waitForFunction(()=>![...document.querySelectorAll('.sh-hit > div')].some(e=>e.shadowRoot?.textContent?.includes('Only learner B sees this sentence.')),null,{timeout:10000}).catch(()=>{throw Error('Selecting the main task still shows Version B')});
+    // A task with no versions can still refer to Learner B.
+    await p.getByRole('radio',{name:/^Screen/}).click();
+    await p.locator('.task-row').filter({hasText:'What do you think?'}).first().click();
+    await p.locator('.instr-wrap .ProseMirror').first().click();await p.keyboard.press('End');
+    await p.locator('.instr-bar').first().getByRole('button',{name:'Refer to another activity or to Learner A or B'}).click();
+    const pop=p.getByRole('dialog',{name:'Refer to'});await pop.waitFor();
+    await pop.getByRole('tab',{name:'A learner version'}).click();
+    await pop.getByRole('button',{name:/Learner B/}).first().waitFor({timeout:4000}).catch(()=>{throw Error('Refer to does not offer Learner B in a task without versions')});
+    if(s.errors.length)throw Error(s.errors.join('; '));
+    return s;
+  },
   'Gaps sit inside their sentence for learners on a phone and a computer, not as tall text boxes': async (b) => {
     const s=await session(b);
     const demo=await s.p.evaluate(async()=>(await import('/test/public-shots-seed.ts')).seedPublicShots());

@@ -161,4 +161,5 @@ export const identityCss = `
 .ex-aid { display: flex; align-items: center; gap: 1.2mm; margin: 0 0 1mm; font: 800 7.4pt/1 Karla, sans-serif; letter-spacing: .12em; text-transform: uppercase; color: var(--aid); }
 .ex-aid .aid-svg { flex: none; }
 .pa-role .vsign, .ws-vsign .vsign { font-size: 1em; }
+.ws-vsign { margin-right: 1.5mm; }
 `;
