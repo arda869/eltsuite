@@ -619,6 +619,9 @@ const J = {
     await see(s.p, '.task-list .task-row:has-text("Version B")', 'Version B in the task list');
     await see(s.p, '.aud-version:has-text("Version A")', 'both versions in the task settings');
     await panel.getByRole('button', { name: 'Version for everyone' }).waitFor();
+    // Version B opens in a fresh editor that fades in: check once it has settled.
+    await s.p.locator('.frame-veil').waitFor({ state: 'hidden' }).catch(() => {});
+    await s.p.waitForFunction(() => [...document.querySelectorAll('.task-editor .toolbar')].every((el) => { for (let e = el; e; e = e.parentElement) if (getComputedStyle(e).opacity !== '1') return false; return true; }));
     await axe(s.p, 'Lesson file: versions', A11Y_FOUND);
     return s;
   },
@@ -4942,7 +4945,7 @@ const J = {
     await t.getByRole('dialog', { name: 'Add a task' }).getByRole('button', { name: 'New task', exact: true }).click();
     await t.waitForTimeout(800);
     await t.setViewportSize({ width: 1280, height: 800 });
-    const lessonWidth = await t.locator('.lf').evaluate(el => ({ width: el.getBoundingClientRect().width, viewport: innerWidth }));
+    const lessonWidth = await t.locator('.lesson-file-shell').evaluate(el => ({ width: el.getBoundingClientRect().width, viewport: innerWidth }));
     if (lessonWidth.width < lessonWidth.viewport - 64) throw Error(`The standalone lesson leaves unused side margins: ${lessonWidth.width}px in ${lessonWidth.viewport}px`);
     await t.screenshot({ path: 'outputs/standalone-lesson-desktop.png' });
     await t.setViewportSize({ width: 390, height: 780 });
