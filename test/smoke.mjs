@@ -3552,7 +3552,7 @@ const J = {
     });
     await s.p.setViewportSize({ width: 390, height: 844 });
     await s.p.goto(`${BASE}/classes`);
-    await s.p.getByRole('button', { name: '+ New class' }).first().click();
+    await s.p.getByRole('button', { name: '+ Make a class' }).first().click();
     await s.p.getByRole('radio', { name: /Teacher training/ }).click();
     const course = s.p.getByRole('combobox', { name: 'Course' });
     await course.click();
