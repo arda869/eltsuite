@@ -4,9 +4,10 @@ import { db } from '../lib/firebase';
 import { useAuth } from '../lib/auth';
 import { addRows, type Card, type FlashConfig } from '../lib/flash';
 import { newSharedDoc } from '../lib/sharedDocs';
+import { downloadCsv } from '../lib/survey';
 import { UiIcon } from '../components/UiIcon';
 import { FlashCard } from './FlashSet';
-import { StudyHub } from './Modes';
+import { MODES, StudyHub } from './Modes';
 import { known, learning, sidesOf, type Progress } from './study';
 import { deckDocId, mySets, takeDeck, useOf, WAYS, WHO, whoLabel, type Deck, type DeckUse, type SetChoice } from './deck';
 import './modes.css';
@@ -159,45 +160,113 @@ export function DeckSetup({ deck, use: useIn, onDeck, onUse }: { deck: Deck | nu
   );
 }
 
-// Each learner's progress on a deck in a class, for the teacher.
+// Each learner's progress on a deck in a class, for the teacher: who has opened it and when, how many
+// cards they know, the ways they used, the words that are hardest for them and for the class, and who
+// hasn't started. Only the class's teachers read deckProgress (firestore.rules).
+type DeckRow = { id: string; uid: string; learnerId: string; name: string; cards: Progress; updatedAt: number; firstAt: number; lastAt: number; modes: Record<string, number> };
 export function DeckResults({ classId, deckKey, cfg, cards }: { classId: string; deckKey: string; cfg: FlashConfig; cards: Card[] }) {
-  const [rows, setRows] = useState<{ id: string; name: string; cards: Progress; updatedAt: number }[] | null>(null);
+  const [rows, setRows] = useState<DeckRow[] | null>(null);
+  const [roster, setRoster] = useState<{ id: string; uid: string; name: string }[] | null>(null);
   useEffect(() => onSnapshot(query(collection(db, 'classes', classId, 'deckProgress'), where('deckKey', '==', deckKey)),
-    (s) => setRows(s.docs.map((d) => ({ id: d.id, name: String(d.data().name || 'Learner'), cards: (d.data().cards ?? {}) as Progress, updatedAt: Number(d.data().updatedAt ?? 0) })).sort((a, b) => a.name.localeCompare(b.name))),
+    (s) => setRows(s.docs.map((d) => {
+      const x = d.data();
+      return { id: d.id, uid: String(x.uid ?? ''), learnerId: String(x.learnerId ?? ''), name: String(x.name || 'Learner'), cards: (x.cards ?? {}) as Progress, updatedAt: Number(x.updatedAt ?? 0), firstAt: Number(x.firstAt ?? 0), lastAt: Number(x.lastAt ?? x.updatedAt ?? 0), modes: (x.modes ?? {}) as Record<string, number> };
+    }).sort((a, b) => a.name.localeCompare(b.name))),
     () => setRows([])), [classId, deckKey]);
+  useEffect(() => onSnapshot(collection(db, 'classes', classId, 'learners'),
+    (s) => setRoster(s.docs.map((d) => ({ id: d.id, uid: String(d.data().authUid ?? ''), name: String(d.data().displayName || 'A learner') })).filter((l) => !l.id.startsWith('preview'))),
+    () => setRoster([])), [classId]);
+  const ids = useMemo(() => cards.map((c) => c.id), [cards]);
+  const front = (id: string) => { const c = cards.find((x) => x.id === id); return c ? sidesOf(cfg, c).front || 'A picture card' : ''; };
+  // The class's hardest words: the share of answers that were wrong, for cards answered at least twice.
   const hardest = useMemo(() => {
-    const wrong = new Map<string, number>();
-    for (const r of rows ?? []) for (const [id, p] of Object.entries(r.cards)) if (p.wrong) wrong.set(id, (wrong.get(id) ?? 0) + p.wrong);
-    return [...wrong.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([id, n]) => ({ card: cards.find((c) => c.id === id), n })).filter((x) => x.card);
-  }, [rows, cards]);
-  if (!rows) return <p className="hint">One moment…</p>;
-  if (!rows.length) return <div className="ma-empty"><strong>No one has studied these cards yet</strong><span className="hint">Learners appear here as they start, with how many cards they know.</span></div>;
+    const tally = new Map<string, { wrong: number; all: number }>();
+    for (const r of rows ?? []) for (const [id, p] of Object.entries(r.cards)) {
+      if (!ids.includes(id)) continue;
+      const t = tally.get(id) ?? { wrong: 0, all: 0 };
+      t.wrong += p.wrong ?? 0; t.all += (p.wrong ?? 0) + (p.right ?? 0);
+      tally.set(id, t);
+    }
+    return [...tally.entries()].filter(([, t]) => t.wrong > 0 && t.all >= 2).map(([id, t]) => ({ id, pct: Math.round((t.wrong / t.all) * 100) })).sort((a, b) => b.pct - a.pct).slice(0, 5);
+  }, [rows, ids]);
+  if (!rows || !roster) return <p className="hint">One moment…</p>;
+  // The class list has the learner's name as their teacher knows it; the saved name is a fallback.
+  const named = rows.map((r) => ({ ...r, name: roster.find((l) => (r.learnerId && l.id === r.learnerId) || (r.uid && l.uid === r.uid))?.name ?? r.name })).sort((a, b) => a.name.localeCompare(b.name));
   const total = cards.length || 1;
+  const knownOf = (r: DeckRow) => ids.filter((id) => known(r.cards[id])).length;
+  const hardFor = (r: DeckRow) => Object.entries(r.cards).filter(([id, p]) => ids.includes(id) && (p.wrong ?? 0) > 0).sort((a, b) => (b[1].wrong ?? 0) - (a[1].wrong ?? 0)).slice(0, 2).map(([id]) => front(id));
+  const modesOf = (r: DeckRow) => MODES.filter((m) => r.modes[m.k]).map((m) => m.label);
+  const started = new Set(rows.flatMap((r) => [r.uid, r.learnerId]).filter(Boolean));
+  const notStarted = roster.filter((l) => !started.has(l.id) && !started.has(l.uid));
+  const classSize = Math.max(roster.length, rows.length);
+  const done = rows.filter((r) => knownOf(r) === cards.length).length;
+  const csv = () => {
+    const cell = (v: string | number) => /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v);
+    const lines = [['Learner', 'First opened', 'Last opened', 'Cards known', 'Cards', 'Ways used', 'Hardest for them'],
+      ...named.map((r) => [r.name, r.firstAt ? new Date(r.firstAt).toISOString().slice(0, 10) : '', r.lastAt ? new Date(r.lastAt).toISOString().slice(0, 10) : '', knownOf(r), cards.length, modesOf(r).join('; '), hardFor(r).join('; ')]),
+      ...notStarted.map((l) => [l.name, '', '', 0, cards.length, '', ''])];
+    downloadCsv('Flashcard progress', lines.map((l) => l.map(cell).join(',')).join('\n'));
+  };
+  if (!rows.length) {
+    return (
+      <div className="ma-empty">
+        <strong>No one has studied these cards yet</strong>
+        <span className="hint">{roster.length ? `${roster.length === 1 ? 'Your learner appears' : `All ${roster.length} learners appear`} here as they start, with how many cards they know.` : 'Learners appear here as they start, with how many cards they know.'}</span>
+      </div>
+    );
+  }
   return (
     <div className="deck-results">
-      <ul className="deck-rows">
-        {rows.map((r) => {
-          const ids = cards.map((c) => c.id);
-          const k = ids.filter((id) => known(r.cards[id])).length, l = ids.filter((id) => learning(r.cards[id])).length;
-          return (
-            <li key={r.id}>
-              <span className="deck-name">{r.name}</span>
-              <span className="st-bar" aria-hidden="true"><i className="k" style={{ width: `${(k / total) * 100}%` }} /><i className="l" style={{ width: `${(l / total) * 100}%` }} /></span>
-              <span className="deck-n">{k} known · {l} still learning</span>
-              <span className="hint">{r.updatedAt ? fmt(r.updatedAt) : ''}</span>
-            </li>
-          );
-        })}
-      </ul>
-      {hardest.length > 0 && (
-        <div className="deck-hard">
-          <strong>Hardest cards</strong>
-          <ol>{hardest.map(({ card, n }) => <li key={card!.id}><span>{sidesOf(cfg, card!).front || 'A picture card'}</span><span className="hint">{n} wrong</span></li>)}</ol>
-        </div>
-      )}
+      <div className="deck-sum">
+        <ul aria-label="This set in the class">
+          <li><b>{rows.length} of {classSize}</b> have opened it</li>
+          <li><b>{done} of {classSize}</b> know every card</li>
+          <li><b>{cards.length}</b> {cards.length === 1 ? 'card' : 'cards'}</li>
+        </ul>
+        <button type="button" className="btn small-btn" onClick={csv}>Download as CSV</button>
+      </div>
+      <div className="deck-main">
+        <table className="deck-table">
+          <thead><tr><th scope="col">Learner</th><th scope="col">Last opened</th><th scope="col">Cards known</th><th scope="col">Ways used</th><th scope="col">Hardest for them</th></tr></thead>
+          <tbody>
+            {named.map((r) => {
+              const k = knownOf(r), l = ids.filter((id) => learning(r.cards[id])).length;
+              return (
+                <tr key={r.id}>
+                  <th scope="row" className="deck-name">{r.name}</th>
+                  <td className="hint">{r.lastAt ? fmt(r.lastAt) : ''}</td>
+                  <td>
+                    <span className="deck-known">
+                      <span className="st-bar" aria-hidden="true"><i className="k" style={{ width: `${(k / total) * 100}%` }} /><i className="l" style={{ width: `${(l / total) * 100}%` }} /></span>
+                      <span className="deck-n">{k} of {cards.length}</span>
+                    </span>
+                  </td>
+                  <td className="deck-ways">{modesOf(r).join(', ') || <span className="hint">None yet</span>}</td>
+                  <td className="deck-hardfor">{hardFor(r).join(', ') || <span className="hint">None</span>}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+        <aside className="deck-side">
+          {hardest.length > 0 && (
+            <div className="deck-hard">
+              <strong>Hardest in this class</strong>
+              <ol>{hardest.map((h) => <li key={h.id}><span>{front(h.id)}</span><span className="hint">{h.pct}% wrong</span></li>)}</ol>
+            </div>
+          )}
+          {notStarted.length > 0 && (
+            <div className="deck-hard deck-not">
+              <strong>Not started</strong>
+              <p className="hint">{listNames(notStarted.map((l) => l.name))} {notStarted.length === 1 ? 'hasn’t' : 'haven’t'} opened the set yet.</p>
+            </div>
+          )}
+        </aside>
+      </div>
     </div>
   );
 }
+const listNames = (n: string[]) => (n.length <= 1 ? n.join('') : n.length <= 4 ? `${n.slice(0, -1).join(', ')} and ${n[n.length - 1]}` : `${n.slice(0, 3).join(', ')} and ${n.length - 3} more`);
 
 // What learners see, and the teacher's view of it. Outside a class (a lesson file, the editor's
 // preview) progress stays on the device.

@@ -4261,11 +4261,19 @@ const J = {
     await see(learner, 'text=You went through every card', 'the end of the cards');
     const saved = await learner.evaluate(({ c, i }) => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).find(([k]) => k.startsWith(`classes/${c}/deckProgress/i_${i}_`))?.[1], { c: s.demo.classId, i: itemId });
     if (!saved || saved.deckKey !== 'i_' + itemId || Object.keys(saved.cards ?? {}).length !== 4) throw Error('The learner’s progress was not saved in the class.');
+    if (!saved.firstAt || !saved.lastAt || !saved.modes?.flashcards) throw Error('When the learner opened the set, and the way they used, were not saved: ' + JSON.stringify({ firstAt: saved.firstAt, lastAt: saved.lastAt, modes: saved.modes }));
     await learner.close();
     await s.p.goto(`${BASE}/dev.html?as=teacher`);
     await s.p.waitForFunction(async () => !!window.__mockReady && (await window.__mockReady, sessionStorage.getItem('mockuid') === 'teacher1'));
     await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${itemId}`);
-    await see(s.p, '.deck-rows li:has-text("2 known")', 'the learner’s progress for the teacher');
+    // The teacher sees who opened it, how many cards each knows, the ways used, and who hasn't started.
+    const mia = s.p.locator('.deck-table tbody tr', { hasText: 'Mia' });
+    await mia.waitFor().catch(async () => { throw Error("No row for Mia: " + await s.p.locator(".deck-results").first().innerText().catch(() => "nothing")); });
+    if (!(await mia.innerText()).includes('2 of 4') || !(await mia.locator('.deck-ways').innerText()).includes('Flashcards')) throw Error('Mia’s row does not show 2 of 4 known and Flashcards: ' + await mia.innerText());
+    await see(s.p, '.deck-sum:has-text("have opened it")', 'how many have opened the set');
+    await see(s.p, '.deck-not:has-text("opened the set yet")', 'who hasn’t started');
+    if (await s.p.locator('.deck-not').innerText().then((t) => t.includes('Mia'))) throw Error('Mia is listed as not started');
+    await axe(s.p, 'Flashcard progress, teacher', A11Y_FOUND);
     if (process.env.DECK_SHOTS) await s.p.screenshot({ path: process.env.DECK_SHOTS + '/progress.png' });
     // A lesson: the same set as an element, with the same choices.
     await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);

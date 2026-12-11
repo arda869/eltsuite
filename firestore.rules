@@ -558,8 +558,8 @@ service cloud.firestore {
         allow read: if viewsClass(classId) || (signedIn() && (resource == null || resource.data.get('uid', '') == request.auth.uid));
         allow create, update: if memberOf(classId) && request.resource.data.uid == request.auth.uid
           && request.resource.data.deckKey is string && pid == request.resource.data.deckKey + '_' + request.auth.uid
-          && request.resource.data.keys().hasOnly(['uid', 'learnerId', 'deckKey', 'cards', 'name', 'updatedAt'])
-          && request.resource.data.cards is map
+          && request.resource.data.keys().hasOnly(['uid', 'learnerId', 'deckKey', 'cards', 'name', 'updatedAt', 'firstAt', 'lastAt', 'modes'])
+          && request.resource.data.get('cards', {}) is map && request.resource.data.get('modes', {}) is map
           && (resource == null || resource.data.uid == request.auth.uid);
         allow delete: if teachesClass(classId);
       }
