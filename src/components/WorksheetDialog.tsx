@@ -105,7 +105,14 @@ export function WorksheetDialog({ classId, itemId, onClose }: { classId: string;
         );
       });
   }, [classId, itemId, attempt]);
+  // Pictures and sound: a class's own, or for a lesson file its owner's.
+  const [media, setMedia] = useState(classId.startsWith('file:') ? '' : classId);
   useEffect(() => {
+    // A lesson file has no class: its own style, and the lesson type it becomes in a class.
+    if (classId.startsWith('file:')) {
+      getDoc(doc(db, 'sharedDocs', classId.slice(5))).then((d) => d.exists() && (setMedia('user:' + String(d.get('owner') ?? '')), setCls({ id: classId, lessonStyle: d.get('lessonStyle') } as unknown as ClassDoc), setItem({ id: d.id, title: String(d.get('title') ?? ''), type: d.get('ltype') ?? 'lesson' } as Item)), () => {});
+      return;
+    }
     getDoc(doc(db, 'classes', classId)).then((d) => d.exists() && setCls({ id: d.id, ...(d.data() as Omit<ClassDoc, 'id'>) }), () => {});
     getDoc(doc(db, 'classes', classId, 'items', itemId)).then((d) => d.exists() && setItem({ id: d.id, ...(d.data() as Omit<Item, 'id'>) }), () => {});
   }, [classId, itemId]);
@@ -117,10 +124,10 @@ export function WorksheetDialog({ classId, itemId, onClose }: { classId: string;
 
   const [cover, setCover] = useState('');
   useEffect(() => {
-    if (cls) coverMarkup(cls.cover, classId).then(setCover, () => setCover(''));
-  }, [cls, classId]);
-  const pictures = (items: WsItem[]) => sheetPictures(classId, items);
-  const sounds = (items: WsItem[]) => sheetSounds(classId, items, theme(cls?.themeColor).accent, itemId);
+    if (cls) coverMarkup(cls.cover, media).then(setCover, () => setCover(''));
+  }, [cls, media]);
+  const pictures = (items: WsItem[]) => sheetPictures(media, items);
+  const sounds = (items: WsItem[]) => sheetSounds(media, items, theme(cls?.themeColor).accent, itemId);
   const hasMedia = !!lesson && JSON.stringify(lesson.tasks).includes('"type":"media"');
   const print = async () => {
     const tasks = chosen();

@@ -1082,6 +1082,11 @@ service cloud.firestore {
         allow read: if part != 'taskNotes' && part != 'study' && signedIn() && (fileData().owner == request.auth.uid || request.auth.uid in fileData().memberIds);
         allow write: if part != 'taskNotes' && part != 'study' && signedIn() && (fileData().owner == request.auth.uid || fileData().members[request.auth.uid].role == 'edit');
       }
+      // A lesson file's task history, as in a class lesson (Version history in the task settings).
+      match /tasks/{rowId}/versions/{v} {
+        allow read: if isTeacher() && (fileData().owner == request.auth.uid || request.auth.uid in fileData().memberIds);
+        allow write: if isTeacher() && (fileData().owner == request.auth.uid || fileData().members[request.auth.uid].role == 'edit');
+      }
     }
     match /sharedFolders/{id} {
       allow read: if signedIn() && (resource.data.owner == request.auth.uid || request.auth.uid in resource.data.memberIds || (resource.data.get('org', null) is string && adminOfOrg(resource.data.org)));
