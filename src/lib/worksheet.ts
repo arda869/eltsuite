@@ -19,7 +19,7 @@ import { packAnswerText, scorePack, splitPack, type PackKind } from './pack';
 import type { DefData } from '../editor/Definition';
 import { highlightBg } from '../editor/Highlight';
 import { textColor } from '../editor/TextColor';
-import { prosodyAttrs } from '../editor/Prosody';
+import { intonRuns, prosodyAttrs } from '../editor/Prosody';
 import { glabelAttrs } from '../editor/Symbols';
 import { translationsFor } from './langs';
 
@@ -169,7 +169,7 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
   let lastDef = '';
   const runsOf = (nodes: JSONContent[] | undefined): Run[] => {
     const out: Run[] = [];
-    for (const node of nodes ?? []) {
+    for (const node of intonRuns(nodes) ?? []) {
       const beforeAnswers = answers.length, beforeMarks = marks;
       const a = node.attrs ?? {};
       switch (node.type) {

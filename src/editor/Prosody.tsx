@@ -46,8 +46,11 @@ const CHANGES = ['ʔ', 'ɾ', 'm', 'ŋ', 'p', 'k', 'ʃ', 'ʒ', 'tʃ', 'dʒ'];
 
 // ------------------------------------------------------------------ marks and the linking node
 
+// Stress and sound marks sit inside every other mark (a lower priority), so a stress dot inside an
+// intonation mark doesn't split it and the arrow shows once, at the end of its words.
 export const SentenceStress = Mark.create({
   name: 'sstress',
+  priority: 99,
   inclusive: false,
   excludes: 'sstress',
   addAttributes: () => ({
@@ -72,6 +75,7 @@ export const Intonation = Mark.create({
 
 export const SpeechSound = Mark.create({
   name: 'speechSound',
+  priority: 99,
   inclusive: false,
   excludes: 'speechSound',
   addAttributes: () => ({
@@ -166,7 +170,7 @@ export const SpeechLink = Node.create({
 // What a mark looks like outside the editor: the same class and data attributes.
 export function prosodyAttrs(type: string, a: Record<string, unknown> = {}): Record<string, string> | null {
   if (type === 'sstress') return { className: 'pr-ss', 'data-l': String(a.l ?? 'strong'), 'data-s': String(a.s ?? 'dot') };
-  if (type === 'inton') return { className: 'pr-it', 'data-t': String(a.t ?? 'fall'), 'data-s': String(a.s ?? 'arrow') };
+  if (type === 'inton') return { className: 'pr-it', 'data-t': String(a.t ?? 'fall'), 'data-s': String(a.s ?? 'arrow'), ...(a.cont ? { 'data-cont': '' } : {}) };
   if (type === 'speechSound') return { className: 'pr-sd', 'data-k': String(a.k ?? 'drop'), 'data-s': String(a.s ?? 'cross'), ...(a.to ? { 'data-to': String(a.to) } : {}) };
   return null;
 }
@@ -444,4 +448,22 @@ function addStress(editor: Editor) {
   const word = empty ? '' : editor.state.doc.textBetween(from, to, ' ').trim();
   const base = newStress('box');
   editor.chain().focus().insertContent(word && !/\s/.test(word) ? { ...base, attrs: { ...base.attrs, syllables: [word] } } : base).run();
+}
+
+type Inline = { type?: string; text?: string; marks?: { type: string; attrs?: Record<string, unknown> }[]; content?: Inline[] };
+const intonOf = (n?: Inline) => (n?.type === 'text' ? n.marks?.find((m) => m.type === 'inton') : undefined);
+/** Outside the editor each piece of text is drawn on its own: mark every piece of an intonation run
+ *  but the last as going on, so only the last draws the arrow. */
+export function intonRuns<T extends Inline>(nodes: T[] | undefined): T[] | undefined {
+  if (!nodes?.some((n) => intonOf(n))) return nodes;
+  return nodes.map((n, i) => {
+    const a = intonOf(n), b = intonOf(nodes[i + 1]);
+    if (!a || !b || a.attrs?.t !== b.attrs?.t || a.attrs?.s !== b.attrs?.s) return n;
+    return { ...n, marks: n.marks!.map((m) => (m === a ? { ...m, attrs: { ...m.attrs, cont: true } } : m)) };
+  });
+}
+/** The same, through a whole document. */
+export function intonRunsDeep<T extends Inline | null | undefined>(node: T): T {
+  if (!node?.content) return node;
+  return { ...node, content: intonRuns(node.content)!.map((c) => intonRunsDeep(c)) } as T;
 }

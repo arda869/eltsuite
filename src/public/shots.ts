@@ -1,8 +1,12 @@
 // The public pages' screenshots: the real app, captured by test/public-shots.mjs from one B1 adult
 // lesson, "Expressing opinions". Each has its alt text here, in the voice of the site.
-export type Shot = { src: string; alt: string };
+// A crop shows the part that matters, large and at its true proportions: for window shots it is given
+// in the 1440 × 900 layout (the files are twice that); for the phone and paper, in the file's pixels.
+export type Shot = { src: string; alt: string; crop?: readonly [number, number, number, number]; size?: readonly [number, number] };
 
 const shot = (name: string, alt: string): Shot => ({ src: `/shots/${name}.webp`, alt });
+/** The same shot, cropped to x, y, w, h of the 1440 × 900 window. */
+export const cut = (s: Shot, x: number, y: number, w: number, h: number): Shot => ({ ...s, crop: [x * 2, y * 2, w * 2, h * 2], size: [2880, 1800] });
 
 export const SHOTS = {
   h1Laptop: shot('h1-laptop', 'The lesson editor with a B1 lesson, “Expressing opinions”, open on its first task: six phrases for giving an opinion, each with a gap.'),
@@ -31,3 +35,21 @@ export const SHOTS = {
   r7: shot('r7', 'Rooms: people you can call, and a video room for each class.'),
   r8: shot('r8', 'One learner’s report: Maya Patel handed in “Expressing opinions” and scored 100%.'),
 } as const;
+
+// The homepage's crops: the lesson editor, the learner's phone and the worksheet as the hero; each
+// tool and each step of the day zoomed in on what it does.
+export const HOME = {
+  hero: cut(SHOTS.h1Laptop, 0, 0, 1150, 620),
+  phone: { ...SHOTS.h1Phone, crop: [0, 0, 1170, 1040], size: [1170, 2391] } as Shot,
+  paper: { ...SHOTS.h1Paper, crop: [0, 0, 1240, 1100], size: [1240, 1755] } as Shot,
+  t1: cut(SHOTS.t1, 280, 150, 780, 400),
+  t2: cut(SHOTS.t2, 250, 70, 900, 562),
+  t3: cut(SHOTS.t3, 20, 230, 1400, 350),
+  t4: cut(SHOTS.t4, 240, 64, 1020, 637),
+  t5: cut(SHOTS.t5, 560, 40, 880, 550),
+  t6: cut(SHOTS.t6, 190, 80, 1060, 640),
+} as const;
+/** One crop for both pictures of a step of the day, so the change lines up. */
+export const DAY_CROP: Record<string, readonly [number, number, number, number]> = {
+  d1: [0, 60, 1000, 625], d2: [190, 80, 1060, 662], d3: [238, 64, 920, 575], d4: [250, 150, 1150, 719], d5: [0, 300, 960, 600],
+};

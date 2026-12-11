@@ -24,6 +24,7 @@
 
 /* Intonation: a small arrow above the end of the words, or a line over all of them. */
 .pr-it::after { content: ''; position: absolute; pointer-events: none; background: var(--accent); -webkit-mask: var(--m) center / contain no-repeat; mask: var(--m) center / contain no-repeat; }
+.pr-it[data-cont][data-s='arrow']::after, .pr-it[data-cont][data-s='line']::before { display: none; }
 .pr-it[data-s='arrow']::after { right: -0.2em; top: -0.95em; width: 1.05em; height: 0.75em; }
 .pr-it[data-s='line']::after { left: 0; right: 0; top: -0.82em; height: 0.62em; -webkit-mask-size: 100% 100%; mask-size: 100% 100%; }
 .pr-it[data-s='line']::before { content: ''; position: absolute; pointer-events: none; width: 0.42em; height: 0.42em; right: -0.24em; background: var(--accent); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M1 1.2L9.4 5L1 8.8z'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M1 1.2L9.4 5L1 8.8z'/%3E%3C/svg%3E") center / contain no-repeat; }

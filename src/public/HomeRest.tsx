@@ -4,19 +4,20 @@ import { AppLogo, SUITE_APPS } from '../components/AppGrid';
 import { homeCards, type PublicHubCard } from '../resourceHub/hubPublicShelf';
 import { MainButton } from './PublicSite';
 import { HubPagePreview, cardMeta, PLACEHOLDER_CARDS } from './PublicHub';
-import { SHOTS, type Shot } from './shots';
+import { DAY_CROP, SHOTS, type Shot } from './shots';
+import { Cropped } from './DeviceFrame';
 import './home-rest.css';
 
 const still = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 // 2.08 One connected teaching day. Five steps on a bee's flight path. A pointer travels the path as
 // the page scrolls (never on its own); each step's picture changes on hover, focus or tap.
-const DAY: { n: string; name: string; line: string; before: Shot; after: Shot; flip?: boolean }[] = [
-  { n: '01', name: 'Find', line: 'Search the Hub for something close.', before: SHOTS.d1Before, after: SHOTS.d1After },
-  { n: '02', name: 'Adapt', line: 'Make it fit your learners.', before: SHOTS.d2Before, after: SHOTS.d2After },
-  { n: '03', name: 'Teach or print', line: 'On screen, or on paper.', before: SHOTS.d3Screen, after: SHOTS.d3Paper, flip: true },
-  { n: '04', name: 'Reflect', line: 'Think back on what worked.', before: SHOTS.d4Before, after: SHOTS.d4After },
-  { n: '05', name: 'Track', line: 'See your learners grow.', before: SHOTS.d5Before, after: SHOTS.d5After },
+const DAY: { n: string; id: string; name: string; line: string; before: Shot; after: Shot; flip?: boolean }[] = [
+  { n: '01', id: 'd1', name: 'Find', line: 'Search the Hub for something close.', before: SHOTS.d1Before, after: SHOTS.d1After },
+  { n: '02', id: 'd2', name: 'Adapt', line: 'Make it fit your learners.', before: SHOTS.d2Before, after: SHOTS.d2After },
+  { n: '03', id: 'd3', name: 'Teach or print', line: 'On screen, or on paper.', before: SHOTS.d3Screen, after: SHOTS.d3Paper, flip: true },
+  { n: '04', id: 'd4', name: 'Reflect', line: 'Think back on what worked.', before: SHOTS.d4Before, after: SHOTS.d4After },
+  { n: '05', id: 'd5', name: 'Track', line: 'See your learners grow.', before: SHOTS.d5Before, after: SHOTS.d5After },
 ];
 
 type Dot = { x: number; y: number };
@@ -43,13 +44,18 @@ function beePath(dots: Dot[]): { d: string; at: number[] } {
   return { d: parts.join(' '), at };
 }
 
+// Both pictures of a step share one crop (in the 1440 × 900 window), zoomed in on what changes.
 function DayShot({ step, on, toggle }: { step: typeof DAY[number]; on: boolean; toggle: (v?: boolean) => void }) {
+  const [x, y, w, h] = DAY_CROP[step.id];
+  const crop = [x * 2, y * 2, w * 2, h * 2] as const, size = [2880, 1800] as const;
   return (
-    <button type="button" className={'hd-shot' + (step.flip ? ' hd-flip' : '') + (on ? ' on' : '')} aria-pressed={on} aria-label={`${step.name}: see what happens`}
+    <button type="button" style={{ aspectRatio: `${w} / ${h}` }} className={'hd-shot' + (step.flip ? ' hd-flip' : '') + (on ? ' on' : '')} aria-pressed={on} aria-label={`${step.name}: see what happens`}
       onMouseEnter={() => toggle(true)} onMouseLeave={() => toggle(false)} onFocus={() => toggle(true)} onBlur={() => toggle(false)}
       onClick={(e) => { if (e.detail === 0 || matchMedia('(hover: none)').matches) toggle(); }}>
-      <span className="hd-face hd-before"><img src={step.before.src} alt={step.before.alt} loading="lazy" decoding="async" draggable={false} /></span>
-      <span className="hd-face hd-after"><img src={step.after.src} alt={step.after.alt} loading="lazy" decoding="async" draggable={false} /></span>
+      <span className="hd-face hd-before"><Cropped {...step.before} crop={crop} size={size} /></span>
+      <span className="hd-face hd-after">{step.flip
+        ? <img src={step.after.src} alt={step.after.alt} loading="lazy" decoding="async" draggable={false} />
+        : <Cropped {...step.after} crop={crop} size={size} />}</span>
     </button>
   );
 }
@@ -177,7 +183,7 @@ function AppTile({ k }: { k: string }) {
   return (
     <li>
       <Link className="ws-app" to={`/tour#${TOUR_ANCHOR[k]}`}>
-        <AppLogo k={k} size={44} />
+        <AppLogo k={k} size={48} />
         <span><strong>{a.name}</strong><small>{a.about}.</small></span>
       </Link>
     </li>

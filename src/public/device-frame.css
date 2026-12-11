@@ -1,25 +1,32 @@
-/* 2.03 DeviceFrame. Light touch: one soft shadow, no gradients, no 3D. Every size is a share of
-   the frame's width (cqw), so a phone looks the same at 120 px or 400 px wide. */
+/* 2.03 DeviceFrame. Light and airy: a white app window, a slim phone, an A4 sheet. Every size is a
+   share of the frame's width (cqw), so a frame looks the same at 120 px or 1200 px wide. */
 .df { margin: 0; container-type: inline-size; }
 .df img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top center; user-select: none; }
 .df picture { display: contents; }
 
-/* Phone: 9 : 19.5, a near-black bezel about 3% of the width, the screen's corners following the body's. */
-.df-phone .df-body { aspect-ratio: 9 / 19.5; padding: 3cqw; border-radius: 15cqw; background: #1c1b1a; box-shadow: 0 24px 48px -28px rgba(28, 27, 26, .55); }
-.df-phone .df-screen { position: relative; display: flex; flex-direction: column; height: 100%; overflow: hidden; border-radius: 12cqw; background: #fff; }
-.df-status { display: flex; align-items: center; justify-content: space-between; flex: none; height: 5.6%; padding: 0 8cqw 0 10cqw; color: #1c1b1a; font: 700 4cqw/1 'Karla', system-ui, sans-serif; letter-spacing: .01em; }
+/* A crop: the box has the crop's proportions; the picture is moved so only that part shows. */
+.df-crop { position: relative; display: block; width: 100%; overflow: hidden; }
+span.df-crop > img, span.df-crop > picture > img { position: absolute; left: var(--cx); top: var(--cy); width: var(--cw); max-width: none; height: auto; object-fit: fill; }
+
+/* Phone: 9 : 19.5, a slim graphite bezel. With a crop, only the top of the phone shows and it fades out. */
+.df-phone .df-body { aspect-ratio: 9 / 19.5; padding: 2.6cqw; border-radius: 15cqw; background: #3a3734; box-shadow: 0 0 0 .6cqw #cfcac3 inset, 0 40px 60px -30px rgba(74, 46, 28, .45); }
+.df-phone .df-screen { position: relative; display: flex; flex-direction: column; height: 100%; overflow: hidden; border-radius: 12.4cqw; background: #fff; }
+.df-status { display: flex; align-items: center; justify-content: space-between; flex: none; height: 11cqw; padding: 0 8cqw 0 10cqw; color: #1c1b1a; font: 700 4cqw/1 'Karla', system-ui, sans-serif; letter-spacing: .01em; }
 .df-icons { display: inline-flex; align-items: center; gap: 1.6cqw; }
 .df-icons svg { height: 3cqw; width: auto; fill: currentColor; }
 .df-icons svg:last-child { height: 3.2cqw; }
 .df-island { position: absolute; top: 2.4cqw; left: 50%; width: 27cqw; height: 7.6cqw; transform: translateX(-50%); border-radius: 4cqw; background: #1c1b1a; }
 .df-phone .df-view { flex: 1; min-height: 0; }
+.df-phone.df-cropped .df-body { aspect-ratio: auto; padding-bottom: 0; border-radius: 15cqw 15cqw 0 0; -webkit-mask-image: linear-gradient(#000 78%, transparent); mask-image: linear-gradient(#000 78%, transparent); }
+.df-phone.df-cropped .df-screen { border-radius: 12.4cqw 12.4cqw 0 0; }
 
-/* Laptop: a thin dark bezel round a 16 : 10 screen, then a slim base a little wider than the lid. */
-.df-laptop { padding-inline: 6cqw; }
-.df-laptop .df-lid { padding: 1.6cqw 1.6cqw 2.4cqw; border-radius: 2.2cqw 2.2cqw 0 0; background: #1c1b1a; }
-.df-laptop .df-screen { aspect-ratio: 16 / 10; overflow: hidden; border-radius: .4cqw; background: #fff; }
-.df-laptop .df-base { position: relative; height: 2cqw; margin-inline: -6cqw; border-radius: 0 0 2.4cqw 2.4cqw / 0 0 2cqw 2cqw; background: #d6d3cd; box-shadow: 0 24px 40px -24px rgba(28, 27, 26, .5); }
-.df-laptop .df-base span { position: absolute; left: 50%; top: 0; width: 14cqw; height: .8cqw; transform: translateX(-50%); border-radius: 0 0 1cqw 1cqw; background: #bdb9b2; }
+/* App window ('laptop'): a white window with a soft warm shadow and a quiet title bar. */
+.df-laptop .df-lid { overflow: hidden; border-radius: 12px; background: #fff; box-shadow: 0 0 0 1px rgba(38, 36, 32, .08), 0 2px 4px rgba(38, 36, 32, .04), 0 32px 64px -32px rgba(74, 46, 28, .4); }
+.df-bar { display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; background: #f6f4f1; border-bottom: 1px solid #ece9e4; }
+.df-bar i { width: 10px; height: 10px; border-radius: 50%; background: #dcd8d2; }
+.df-laptop .df-screen { aspect-ratio: 16 / 10; overflow: hidden; background: #fff; }
+.df-laptop.df-cropped .df-screen { aspect-ratio: auto; }
 
 /* Paper: A4, 1 : 1.414, white, a soft shadow. */
-.df-paper .df-sheet { aspect-ratio: 1 / 1.414; overflow: hidden; background: #fff; border-radius: 2px; box-shadow: 0 1px 2px rgba(28, 27, 26, .08), 0 18px 36px -22px rgba(28, 27, 26, .4); }
+.df-paper .df-sheet { aspect-ratio: 1 / 1.414; overflow: hidden; background: #fff; border-radius: 2px; box-shadow: 0 0 0 1px rgba(38, 36, 32, .05), 0 24px 48px -24px rgba(74, 46, 28, .4); }
+.df-paper.df-cropped .df-sheet { aspect-ratio: auto; border-radius: 2px 2px 0 0; -webkit-mask-image: linear-gradient(#000 70%, transparent); mask-image: linear-gradient(#000 70%, transparent); }
