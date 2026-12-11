@@ -27,7 +27,7 @@ try {
  });
  await Promise.all([t.goto(`${BASE}/class/${d.classId}/lesson/${d.itemId}?as=teacher`),a.goto(`${BASE}/learn/${d.itemId}?as=Mia`)]);await t.locator('.mode-btn').click();await t.getByRole('menuitemradio',{name:/Teaching/}).click();
  for(const kind of d.kinds){
-  current=kind;for(const p of [t,a])await p.getByRole('button',{name:new RegExp('Pictures '+kind+'(?:$|\\s)')}).first().click();await t.getByRole('button',{name:'Start activity',exact:true}).click();await a.locator('.ca-kind-'+kind).waitFor();await a.locator('.ca-wait').waitFor({state:'hidden'});
+  current=kind;for(const p of [t,a])await p.getByRole('button',{name:new RegExp('Pictures '+kind+'(?:$|\\s)')}).first().click();await t.getByRole('button',{name:'Start the activity',exact:true}).click();await a.locator('.ca-kind-'+kind).waitFor();await a.locator('.ca-wait').waitFor({state:'hidden'});
   if(kind==='memory')await a.locator('.ca-mcard').first().click();
   if(kind==='speaking')await a.locator('.ca-timer').waitFor();
   else await a.waitForFunction(kind=>[...document.querySelectorAll('.ca-kind-'+kind+' img')].some(i=>i.complete&&i.naturalWidth>0),kind);
