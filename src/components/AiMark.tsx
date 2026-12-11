@@ -1,4 +1,4 @@
-import { useEffect, useState, type ButtonHTMLAttributes } from 'react';
+import { useEffect, useId, useState, type ButtonHTMLAttributes } from 'react';
 
 // One suite-owned mark: a rounded spark with a quiet orbit while work is running.
 export function AiMark({ active = false, size = 20 }: { active?: boolean; size?: number }) {
@@ -8,8 +8,21 @@ export function AiMark({ active = false, size = 20 }: { active?: boolean; size?:
   </svg>;
 }
 
-export function AiButton({ children, working = false, className = '', ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { working?: boolean }) {
-  return <button {...props} className={'ai-button '+className}><AiMark active={working}/>{children}</button>;
+// What an AI action costs, shown on the button that spends it: one credit icon everywhere. Each action
+// that makes something with AI is one credit; transcription and word definitions are free.
+export function CreditIcon({ size = 14 }: { size?: number }) {
+  return <svg className="ai-credit-icon" width={size} height={size} viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="7" fill="currentColor" opacity=".16"/><circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" strokeWidth="1.3"/><path d="M8 4.2c.5 1.9 1.3 2.7 3.2 3.2-1.9.5-2.7 1.3-3.2 3.2-.5-1.9-1.3-2.7-3.2-3.2 1.9-.5 2.7-1.3 3.2-3.2Z" fill="currentColor"/></svg>;
+}
+// The badge is for the eye; the button carries the words as its description, so its name stays the action.
+export function CreditCost({ credits = 1, id }: { credits?: number; id?: string }) {
+  const words = `Uses ${credits} AI credit${credits === 1 ? '' : 's'}`;
+  return <span className="ai-credit" title={words}><span aria-hidden="true" className="ai-credit-face"><CreditIcon />{credits}</span>{id && <span id={id} hidden>{words}</span>}</span>;
+}
+
+export function AiButton({ children, working = false, credits, className = '', ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { working?: boolean; credits?: number }) {
+  const id = useId();
+  const described = credits ? [props['aria-describedby'], id].filter(Boolean).join(' ') : props['aria-describedby'];
+  return <button {...props} aria-describedby={described} className={'ai-button '+className}><AiMark active={working}/>{children}{credits ? <CreditCost credits={credits} id={id} /> : null}</button>;
 }
 
 // Inline working state with the time so far, so a long wait never looks stuck.

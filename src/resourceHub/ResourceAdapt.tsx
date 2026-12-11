@@ -1,3 +1,4 @@
+import { AiButton } from '../components/AiMark';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { getFunctions, httpsCallable } from 'firebase/functions';
@@ -133,7 +134,7 @@ export function ResourceAdapt({ activity, onClose, preferredClassId }: { activit
               </div></div>
           </div> : <div className="rh-adapt-placeholder"><span aria-hidden="true">✦</span><h3>Your original stays safe</h3><p>Choose a Class and a change. AI will suggest an editable variation for your review; nothing is saved to the Class yet.</p><img src="/resource-hub/otp-002-p2.png" alt="Preview of the original learner worksheet" /></div>}
         </div>
-          <footer className="rh-dialog-foot"><span className="rh-form-error" role="alert">{error || (!classId ? 'Choose a Class to continue.' : !changes.length && !instruction.trim() ? 'Choose a change or add an instruction.' : '')}</span><div className="rh-dialog-actions"><button type="button" className="rh-secondary" onClick={onClose} disabled={busy}>Cancel</button>{adapted ? <><button type="button" className="rh-secondary" onClick={() => { setAdapted(null); setRequestId(''); }} disabled={busy || !!draftItemId}>Try another version</button><button type="button" className="rh-primary" onClick={() => void save()} disabled={busy}>{busy ? 'Adding…' : draftItemId ? 'Finish adding copy to Class' : 'Add reviewed copy to Class'}</button></> : <button type="button" className="rh-primary" onClick={() => void suggest()} disabled={busy || !classId || (!changes.length && !instruction.trim())}>{busy ? 'Preparing…' : 'Suggest adaptation'}</button>}</div></footer>
+          <footer className="rh-dialog-foot"><span className="rh-form-error" role="alert">{error || (!classId ? 'Choose a Class to continue.' : !changes.length && !instruction.trim() ? 'Choose a change or add an instruction.' : '')}</span><div className="rh-dialog-actions"><button type="button" className="rh-secondary" onClick={onClose} disabled={busy}>Cancel</button>{adapted ? <><button type="button" className="rh-secondary" onClick={() => { setAdapted(null); setRequestId(''); }} disabled={busy || !!draftItemId}>Try another version</button><button type="button" className="rh-primary" onClick={() => void save()} disabled={busy}>{busy ? 'Adding…' : draftItemId ? 'Finish adding copy to Class' : 'Add reviewed copy to Class'}</button></> : <AiButton type="button" credits={1} className="rh-primary" onClick={() => void suggest()} disabled={busy || !classId || (!changes.length && !instruction.trim())}>{busy ? 'Preparing…' : 'Suggest adaptation'}</AiButton>}</div></footer>
       </>}
     </section>
   </div>, document.body);

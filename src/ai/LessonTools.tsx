@@ -98,8 +98,8 @@ function LessonToolDialogPanel({classId,itemId,taskId,mode,onClose,onApplied,onB
    {mode==='differentiate'&&<AiField label="Activity length (minutes)"><input type="number" min={1} max={60} value={minutes} disabled={busy||!!pending} onChange={e=>setMinutes(Math.max(1,Math.min(60,Number(e.target.value)||10)))}/></AiField>}
   </AiMore>
   {!pending&&!busy&&<AiActions note={mode==='edit'&&!direction.trim()?'Describe the changes you want to preview.':mode!=='answers'&&!selected&&!direction.trim()?'Choose an option or describe your activity to make a draft.':AI_ALLOWANCE}>
-   <AiButton className="btn primary" disabled={mode!=='answers'&&!selected&&!direction.trim()} onClick={()=>void start('generate')}>{mode==='edit'?'Preview changes':mode==='answers'?'Fill in missing answers':mode==='differentiate'?'Make the version':'Make the activity'}</AiButton>
-   {mode!=='answers'&&mode!=='edit'&&<AiButton className="btn" onClick={()=>void start('ideas')}>Suggest two options</AiButton>}
+   <AiButton className="btn primary" disabled={mode!=='answers'&&!selected&&!direction.trim()} credits={1} onClick={()=>void start('generate')}>{mode==='edit'?'Preview changes':mode==='answers'?'Fill in missing answers':mode==='differentiate'?'Make the version':'Make the activity'}</AiButton>
+   {mode!=='answers'&&mode!=='edit'&&<AiButton className="btn" credits={1} onClick={()=>void start('ideas')}>Suggest two options</AiButton>}
   </AiActions>}
  </>}
  {busy&&<AiWorking title={result&&ready?'Saving your reviewed changes…':pending?.step==='ideas'||(!pending&&mode!=='answers'&&!selected&&!direction.trim())?'Thinking of options…':'Preparing your draft…'} detail="Your lesson stays unchanged until you apply the result. You can minimise this panel while you work." steps={mode==='answers'?['Reading the lesson','Solving each question','Checking the answers']:['Reading the lesson','Writing the activity','Checking it and solving the key']} />}

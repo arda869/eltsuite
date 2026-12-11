@@ -11,7 +11,7 @@ const ROWS: [string, string, string][] = [
   ['Communicative activities', 'Included in your 10 activities', 'All of them'],
 ];
 const QUESTIONS: [string, string][] = [
-  ['What is a credit?', 'One AI adaptation uses one credit, for example making a reading text simpler or adding a vocabulary stage.'],
+  ['What is a credit?', 'Each thing you make with AI uses one credit: a task, an adaptation, a song or a dialogue. The cost shows on the button before you start. Transcription and word definitions are free.'],
   ['Is there a time limit on the free plan?', 'No. Use it for as long as you like.'],
   ['What happens to my work if I stop paying?', 'Your lessons stay yours. You go back to the free plan.'],
   ['Can I cancel any time?', 'Yes. You pay month by month.'],

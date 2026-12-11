@@ -90,7 +90,7 @@ export function InstructionPair({ screen, paperDoc, paperText, onPaper, editable
           </div>
           {editable ? (
             <span className="instr-pair__actions">
-              {canWrite && <AiButton type="button" className="instr-pair__toggle" working={busy} disabled={busy} onClick={() => void suggest()}>{busy ? 'Writing…' : 'Write it for paper'}</AiButton>}
+              {canWrite && <AiButton type="button" className="instr-pair__toggle" working={busy} credits={1} disabled={busy} onClick={() => void suggest()}>{busy ? 'Writing…' : 'Write it for paper'}</AiButton>}
               <button type="button" className="instr-pair__toggle" onClick={() => void same()}>Same on paper</button>
             </span>
           ) : <span className="instr-pair__end" />}
