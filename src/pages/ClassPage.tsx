@@ -170,7 +170,7 @@ export function ClassPage() {
         <>
           <div className="class-hero">
           <div className="ch-text">
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <div className="ch-main">
               <h1 className="page-title">{c.name}</h1>
               <div className="class-meta">
                 <span>
@@ -228,32 +228,32 @@ export function ClassPage() {
                 </div>
               )}
             </div>
+                <nav className="tabs ch-tabs" aria-label="Class sections">
+                  <button className={tab === 'lessons' ? 'on' : ''} onClick={() => setTab('lessons')}>
+                    Lessons and work
+                  </button>
+                  <button className={tab === 'learners' ? 'on' : ''} onClick={() => (setTab('learners'), setLearnerOpen(''))}>
+                    {tr('Learners')} <span className="count">{learners.length}</span>
+                  </button>
+                  <button className={tab === 'discussion' ? 'on' : ''} onClick={() => setTab('discussion')}>
+                    Discussion
+                  </button>
+                  <button className={tab === 'reports' ? 'on' : ''} onClick={() => (setResultsItem(null), setTab('reports'))}>
+                    Reports
+                  </button>
+                  <button className={tab === 'portfolio' ? 'on' : ''} onClick={() => setTab('portfolio')}>
+                    Portfolio
+                  </button>
+                </nav>
           </div>
           <CoverArt cover={c.cover} classId={c.id} className="ch-cover" />
           </div>
 
           {announcing && <AnnounceDialog classId={c.id} roster={roster} onClose={() => setAnnouncing(false)} />}
           {deleting && <DeleteClassDialog c={c} onClose={() => setDeleting(false)} onDeleted={() => navigate('/classes')} />}
-          <nav className="tabs" aria-label="Class sections">
-            <button className={tab === 'lessons' ? 'on' : ''} onClick={() => setTab('lessons')}>
-              Lessons and work
-            </button>
-            <button className={tab === 'learners' ? 'on' : ''} onClick={() => (setTab('learners'), setLearnerOpen(''))}>
-              {tr('Learners')} <span className="count">{learners.length}</span>
-            </button>
-            <button className={tab === 'discussion' ? 'on' : ''} onClick={() => setTab('discussion')}>
-              Discussion
-            </button>
-            <button className={tab === 'reports' ? 'on' : ''} onClick={() => (setResultsItem(null), setTab('reports'))}>
-              Reports
-            </button>
-            <button className={tab === 'portfolio' ? 'on' : ''} onClick={() => setTab('portfolio')}>
-              Portfolio
-            </button>
-          </nav>
 
           {tab === 'lessons' ? (
-            <LessonsTab c={c} topics={topics} items={items} onResults={(i) => (setResultsItem(i), setTab('reports'))} />
+            <LessonsTab c={c} topics={topics} items={items} learners={learners} onTab={(t) => setTab(t)} onResults={(i) => (setResultsItem(i), setTab('reports'))} />
           ) : tab === 'learners' ? (
             <LearnersTab c={c} learners={learners} pins={pins} own={ownSecret} items={items} openId={learnerOpen} onOpen={setLearnerOpen} />
           ) : tab === 'portfolio' ? (
