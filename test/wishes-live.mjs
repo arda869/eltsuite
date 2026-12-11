@@ -70,7 +70,9 @@ export async function liveAnswerMemory(session, base) {
   assert.equal(await reopened.locator('.lp-stat.s-answered').getAttribute('aria-pressed'),'true');
   assert.equal(await reopened.locator('.lg-q.on').count(),1);
   assert.equal(await reopened.locator('.lp-response').getAttribute('aria-label'),name);
-  const scroll = await reopened.locator('aside.live-panel').evaluate(el=>el.scrollTop);
-  assert.ok(Math.abs(scroll - saved) <= 2, `Expected scroll position ${saved}, got ${scroll}`);
+  await reopened.waitForFunction(expected => {
+    const panel = document.querySelector('aside.live-panel');
+    return panel && Math.abs(panel.scrollTop - expected) <= 2;
+  }, saved, { timeout: 5000 });
   await p.getByRole('button',{name:'Dock back',exact:true}).click();
 }
