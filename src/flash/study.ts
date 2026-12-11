@@ -27,7 +27,7 @@ function writeLocal(set: string, p: Progress) {
 // into a class saves in the class instead (see deck.ts); null keeps it on this device only (a preview).
 export type ProgressAt = { path: string[]; extra?: Record<string, unknown> } | null;
 
-export function useProgress(set: string, at?: ProgressAt): { progress: Progress; mark: (id: string, right: boolean, opts?: { strong?: boolean; hard?: boolean }) => void; star: (id: string) => void; reset: (ids?: string[]) => void } {
+export function useProgress(set: string, at?: ProgressAt): { progress: Progress; mark: (id: string, right: boolean, opts?: { strong?: boolean; hard?: boolean }) => void; star: (id: string) => void; reset: (ids?: string[]) => void; opened: (mode?: string) => void } {
   const [progress, setProgress] = useState<Progress>(() => readLocal(set));
   const latest = useRef(progress);
   latest.current = progress;
@@ -36,9 +36,25 @@ export function useProgress(set: string, at?: ProgressAt): { progress: Progress;
   const path = at ? at.path : ['sharedDocs', set, 'study', uid ?? ''];
   const where = path.join('/');
   const ref = () => doc(db, where);
+  // firstAt is kept from the saved record, so it waits for the first read before an opening is written.
+  const first = useRef<number | null>(null);
+  const pending = useRef<{ mode?: string } | null>(null);
+  const writeOpened = (mode?: string) => {
+    if (!uid || !at) return;
+    const now = Date.now();
+    const firstAt = first.current || now;
+    first.current = firstAt;
+    void setDoc(ref(), { ...(at.extra ?? {}), name: auth.currentUser?.displayName ?? '', firstAt, lastAt: now, ...(mode ? { modes: { [mode]: now } } : {}) }, { merge: true }).catch(() => {});
+  };
   useEffect(() => {
     if (!uid) return;
     return onSnapshot(ref(), (s) => {
+      if (first.current === null) {
+        first.current = Number(s.data()?.firstAt ?? 0);
+        const waiting = pending.current;
+        pending.current = null;
+        if (waiting) writeOpened(waiting.mode);
+      }
       const remote = (s.data()?.cards ?? {}) as Progress;
       // The newer record of each card wins, so a device that studied offline keeps its answers.
       const merged: Progress = { ...remote };
@@ -63,6 +79,13 @@ export function useProgress(set: string, at?: ProgressAt): { progress: Progress;
       save({ [id]: { ...p, box, due: now + (opts?.hard ? 1 : GAP_DAYS[box]) * DAY, right: p.right + (right ? 1 : 0), wrong: p.wrong + (right ? 0 : 1), seen: p.seen + 1, last: now } });
     },
     star: (id) => { const p = { ...blank(), ...latest.current[id] }; save({ [id]: { ...p, star: !p.star, last: Date.now() } }); },
+    // When the learner opened the set, and each way of studying they used: for the teacher's view in a
+    // class. Only where progress is kept with a class (the teacher reads deckProgress).
+    opened: (mode) => {
+      if (!uid || !at) return;
+      if (first.current === null) pending.current = { mode };
+      else writeOpened(mode);
+    },
     reset: (ids) => {
       const now = Date.now();
       const patch: Progress = {};

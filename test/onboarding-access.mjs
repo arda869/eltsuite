@@ -6,7 +6,7 @@ const require = createRequire(import.meta.url);
 const deps = process.env.ONBOARDING_TEST_DEPS ? createRequire(process.env.ONBOARDING_TEST_DEPS + '/package.json') : require;
 const { build } = deps('esbuild');
 const { initializeTestEnvironment, assertFails } = deps('@firebase/rules-unit-testing');
-const { doc, getDoc, setDoc, updateDoc } = deps('firebase/firestore');
+const { doc, getDoc, serverTimestamp, setDoc, updateDoc } = deps('firebase/firestore');
 if (!process.env.FIRESTORE_EMULATOR_HOST) throw Error('Disposable Firestore emulator required.');
 const env = await initializeTestEnvironment({ projectId: process.env.ONBOARDING_TEST_PROJECT || 'demo-ai-access', firestore: { rules: readFileSync('firestore.rules', 'utf8') } });
 const output = 'test/.onboarding-built.mjs';
@@ -59,7 +59,27 @@ try {
   await assert.rejects(exhausted.api.ensureProfile(exhausted.user), e => e instanceof exhausted.api.NotInvited);
   await assertFails(updateDoc(doc(exhausted.db, 'users', one.user.uid), { onboarding: 'done' }));
   await assert.rejects(one.api.withSetupTimeout(new Promise(() => {}), 5), e => e.code === 'deadline-exceeded');
-  console.log('Onboarding rules passed: fresh invitation/code/org accounts, one-time setup, all goals and skip, persistent completion, and unauthorised access denied.');
+  // Open sign-up (2.19): off, an account needs an invitation; on, anyone may make a teacher account.
+  // Everyone can read the switch; only a super admin can change it.
+  const adminEmail = 'signup-admin@example.com';
+  await admin(db => setDoc(doc(db, 'superAdmins', adminEmail), {}));
+  const signupAdmin = env.authenticatedContext('signup-admin', { email: adminEmail, email_verified: true }).firestore();
+  const signupSetting = doc(signupAdmin, 'publicSettings', 'signup');
+  const publicSetting = doc(env.unauthenticatedContext().firestore(), 'publicSettings', 'signup');
+  await assertFails(setDoc(doc(denied.db, 'publicSettings', 'signup'), { open: true, at: serverTimestamp() }));
+  assert.equal((await getDoc(publicSetting)).exists(), false);
+  await assertFails(setDoc(signupSetting, { open: true, at: serverTimestamp(), by: adminEmail }));
+  await setDoc(signupSetting, { open: false, at: serverTimestamp() });
+  const stillClosed = await as('closed-signup', 'closed@example.com');
+  await assert.rejects(stillClosed.api.ensureProfile(stillClosed.user), e => e instanceof stillClosed.api.NotInvited);
+  await setDoc(signupSetting, { open: true, at: serverTimestamp() });
+  assert.equal((await getDoc(publicSetting)).data().open, true);
+  const open = await as('open-signup', 'open@example.com');
+  assert.equal((await open.api.ensureProfile(open.user))?.role, 'teacher');
+  const learnerTry = await as('open-learner', 'open-learner@example.com');
+  await assertFails(setDoc(doc(learnerTry.db, 'users', 'open-learner'), { role: 'learner', displayName: 'X', email: 'open-learner@example.com' }));
+  await setDoc(signupSetting, { open: false, at: serverTimestamp() });
+  console.log('Onboarding rules passed: fresh invitation/code/org accounts, one-time setup, all goals and skip, persistent completion, unauthorised access denied, and Open sign-up off and on.');
 } finally {
   try { unlinkSync(output); } catch {}
   delete globalThis.onboardingDb; delete globalThis.onboardingUser; delete globalThis.sessionStorage;

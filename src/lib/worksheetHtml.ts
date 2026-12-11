@@ -1,5 +1,5 @@
 import { worksheetMeasurementScript } from './worksheetMeasure';
-import { collectionLevel, collectionLevelColour, openFloorSvg, usesOpenFloor } from './collectionHeader';
+import { collectionLevel, collectionLevelColour, openFloorSvg, packArtOf, packColour, packSvg, usesOpenFloor } from './collectionHeader';
 import { identityCss, identityHtml, refHtml, versionLetter, versionSignHtml } from './identity';
 import { printActivity } from '../communicative/print';
 import activityPrintCss from '../communicative/print.css?raw';
@@ -265,7 +265,7 @@ function taskUnit(t: WsTask, num: number, marks: boolean) {
     return `<div class="unit task" data-component-id="${esc(componentId)}">${identityHtml(t.identity)}<div class="ex-head"><b class="ex-n">${num}</b><b class="subex-l">${esc(first.letter)}</b><span class="ex-text">${exIcons(t)}${esc(first.text)}</span></div><div class="ex-body">${t.blocks.slice(0,firstIndex).map(block).join('')}<div class="subex-b">${first.blocks.map(measuredBlock).join('')}</div>${rest.map(block).join('')}</div>${marks && t.marks ? `<div class="ex-mark">${markBox(t.marks)}</div>` : ''}</div>`;
   }
   const vl = versionLetter(t.variant);
-  return `<div class="unit task" data-component-id="${esc(componentId)}">${identityHtml(t.identity)}<div class="ex-head"><b class="ex-n">${num}</b>${STYLE === 'exam' ? examRange(t) : ''}<span class="ex-text">${exIcons(t)}${t.instrRuns ? runs(t.instrRuns) : esc(head)}${t.variant ? (vl ? ` <span class="ws-vsign">${versionSignHtml(vl)}</span>` : ' · '+esc(t.variant)) : ''}</span></div><div class="ex-body">${t.blocks.map(measuredBlock).join('')}</div>${marks && t.marks ? `<div class="ex-mark">${markBox(t.marks)}</div>` : ''}</div>`;
+  return `<div class="unit task" data-component-id="${esc(componentId)}">${identityHtml(t.identity)}<div class="ex-head"><b class="ex-n">${num}</b>${STYLE === 'exam' ? examRange(t) : ''}<span class="ex-text">${t.variant && vl ? `<span class="ws-vsign">${versionSignHtml(vl)}</span> ` : ''}${exIcons(t)}${t.instrRuns ? runs(t.instrRuns) : esc(head)}${t.variant && !vl ? ' · '+esc(t.variant) : ''}</span></div><div class="ex-body">${t.blocks.map(measuredBlock).join('')}</div>${marks && t.marks ? `<div class="ex-mark">${markBox(t.marks)}</div>` : ''}</div>`;
 }
 
 // Exam Prep: the questions an exercise covers, as on an exam paper (“Questions 1–6”).
@@ -352,6 +352,13 @@ h1 { margin: 0 0 ${small ? 2.5 : 3.2}mm; font: 800 ${small ? 12.5 : 15.5}pt/1.12
 .band-cover { position: absolute; inset: 0; } .band-cover svg, .band-cover img { width: 100%; height: 100%; display: block; }
 .band-cover::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, var(--band) 0%, rgba(236,235,231,0) 28%); }
 .brand { background: rgba(255,255,255,.88); padding: 1.6mm 2.6mm 1.4mm; border-radius: 1.6mm; }
+.pchip { position: absolute; right: var(--side); bottom: ${small ? 2.5 : 3.2}mm; display: flex; align-items: stretch; background: rgba(255,255,255,.94); border-radius: 1.6mm; overflow: hidden; }
+.pchip .lvl { display: grid; place-items: center; min-width: 10mm; padding: 0 2mm; background: var(--pc); font: 800 10.5pt Karla, sans-serif; color: #fff; }
+.pchip .nm { display: flex; flex-direction: column; justify-content: center; gap: .9mm; padding: 1.6mm 3mm 1.5mm 2.6mm; }
+.pchip .pk { font: 800 9.6pt/1 Karla, sans-serif; color: #262420; white-space: nowrap; }
+.pchip .by { display: flex; align-items: center; gap: 1.1mm; font: 500 6.8pt/1 Karla, sans-serif; color: #66615b; white-space: nowrap; }
+.pchip .by svg { width: 2.9mm; height: 2.9mm; }
+.pchip .by b { font: 800 7pt/1 Karla, sans-serif; color: #3d3a36; }
 .brand { position: absolute; right: var(--side); bottom: ${small ? 2.5 : 3.2}mm; display: flex; flex-direction: column; align-items: flex-end; gap: .6mm; }
 .org-logo { display: block; max-height: ${small ? 26 : 36}pt; max-width: ${small ? 90 : 130}pt; object-fit: contain; margin-left: auto; } .logo-mark svg { width: 1em; height: 1em; vertical-align: -0.12em; margin-right: .3em; } .logo b { font-weight: 800; } .logo { font: 800 ${small ? 13 : 16}pt/1 Karla, sans-serif; letter-spacing: .005em; color: var(--ink); white-space: nowrap; }
 .li-i { position: relative; display: inline-block; } .li-i svg { position: absolute; left: 50%; top: .08em; transform: translateX(-50%); width: .32em; height: auto; }
@@ -703,17 +710,20 @@ export function worksheetHtml(title: string, items: WsItem[], opts: Options) {
   for (const family of roleFamilies.values()) activityPages.push(`<section data-cut="1" data-label="Task versions"><div class="pa-versions pa-task-versions">${family.map((t,n) => `<section class="pa-version"><h3 class="pa-role">${versionSignHtml(versionLetter(t.variant) || String.fromCharCode(65+n))}Version ${esc(t.variant || String.fromCharCode(65+n))}</h3>${taskUnit({...t,variant:undefined},tasks.indexOf(t)+1,marks)}${(t.activities ?? []).flatMap(c=>printActivity(c,{media:MEDIA})).map(p=>p.html).join('')}</section>`).join('')}</div></section>`);
   const collectionName = opts.collectionName || '';
   const level = collectionLevel(opts.level);
-  const collectionArt = usesOpenFloor(collectionName) ? openFloorSvg(opts.level) : '';
+  const pack = packArtOf(collectionName);
+  const collectionArt = pack ? packSvg(pack, opts.level, !!opts.mono) : usesOpenFloor(collectionName) ? openFloorSvg(opts.level) : '';
   const kicker = [opts.className, opts.level].filter(Boolean).join(' · ');
+  // A published pack: no class name; the pack, “by ELT Suite” and the level on the chip.
+  const packChip = pack ? `<div class="pchip" style="--pc:${packColour(opts.level, !!opts.mono)}">${level ? `<span class="lvl">${esc(level)}</span>` : ''}<span class="nm"><span class="pk">${esc(collectionName)}</span><span class="by">by ${MARK(opts.mono ? '#3b3833' : '#d98f63')}<b>ELT Suite</b></span></span></div>` : '';
   const band = (heading: string) => `
     <header class="band" style="--level:${collectionLevelColour(opts.level)}">
       <div class="band-left">
         ${opts.header ? `<div class="namebox"><span>Name</span></div>` : '<div class="namebox empty"></div>'}
-        <div class="band-title">${collectionName ? `<span class="collection-name">${esc(collectionName)}</span>` : ''}<h1>${esc(heading)}</h1></div>
+        <div class="band-title">${collectionName && !pack ? `<span class="collection-name">${esc(collectionName)}</span>` : ''}<h1>${esc(heading)}</h1></div>
       </div>
       <div class="band-right">
         <div class="band-cover">${collectionArt || plainColours(opts.cover ?? '', accent)}</div>
-        <div class="brand">${collectionName && level ? `<span class="collection-level">${esc(level)}</span>` : ''}${brandLogo ? `<img class="org-logo" src="${brandLogo}" alt="${esc(brandName)}">` : logo(opts.mono ? '#1d1b18' : accent)}<span class="kicker">${esc(kicker || 'Worksheet')}</span></div>
+        ${packChip || `<div class="brand">${collectionName && level ? `<span class="collection-level">${esc(level)}</span>` : ''}${brandLogo ? `<img class="org-logo" src="${brandLogo}" alt="${esc(brandName)}">` : logo(opts.mono ? '#1d1b18' : accent)}<span class="kicker">${esc(kicker || 'Worksheet')}</span></div>`}
       </div>
     </header>`;
   // Every page: the class and lesson, who made it, and the note that the content is theirs and ELT Suite

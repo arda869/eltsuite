@@ -25,7 +25,28 @@ try{
  async function stable(p){await p.waitForFunction(()=>![...document.querySelectorAll('.ca button')].some(x=>x.textContent==='Starting…'));await p.waitForTimeout(150);}
  await open('board');for(let n=0;n<40&&!await t.getByText('This activity has ended.',{exact:true}).count();n++){await t.getByRole('button',{name:'Roll',exact:true}).click();await stable(t);}await a.getByText('This activity has ended.',{exact:true}).waitFor();await pass();
  await open('bingo');for(let n=0;n<10;n++){await t.getByRole('button',{name:'Draw a call',exact:true}).click();await stable(t);}for(let n=0;n<3;n++){await a.locator('.ca-bingo .ca-cell').nth(n).click();await stable(a);}await a.getByRole('button',{name:'Bingo',exact:true}).click();await t.getByText('Bingo checked',{exact:false}).waitFor();await pass();
- for(const kind of ['dominoes','strips']){await open(kind);for(let target=0;target<3;target++){const label=kind==='dominoes'?['harbour','tram','market'][target]:['First, choose a place.','Next, buy a ticket.','Finally, enjoy the trip.'][target];for(let j=0;j<3;j++){const row=a.locator(kind==='dominoes'?'.ca-domino':'.ca-strip').filter({hasText:label}).first();const idx=await row.evaluate(e=>[...e.parentElement.children].indexOf(e));if(idx<=target)break;if(kind==='dominoes')await row.getByRole('button',{name:/Move .* up/}).click();else await row.press('ArrowUp');await stable(a);}}await a.getByRole('button',{name:/Check/}).last().click();await a.getByText(/The order is correct|chain is correct|That order works|That chain works|correct order/).waitFor();await pass();}
+ for (const [kind, labels] of [
+  ['dominoes', ['harbour', 'tram', 'market']],
+  ['strips', ['First, choose a place.', 'Next, buy a ticket.', 'Finally, enjoy the trip.']],
+ ]) {
+  await open(kind);
+  const activity = a.locator('.ca-kind-' + kind);
+  const partner = b.locator('.ca-kind-' + kind);
+  const rowSelector = kind === 'dominoes' ? '.ca-domino' : '.ca-strip';
+  for (const [target, label] of labels.entries()) {
+   const row = activity.locator(rowSelector).filter({hasText: label}).first();
+   const start = await row.evaluate(element => [...element.parentElement.children].indexOf(element));
+   for (let position = start; position > target; position--) {
+    if (kind === 'dominoes') await row.getByRole('button', {name: /Move .* up/}).click();
+    else await row.and(a.locator('[tabindex="0"]')).press('ArrowUp');
+    // The learner's own screen moves optimistically. Wait for the shared order.
+    await partner.locator(rowSelector).nth(position - 1).filter({hasText: label}).waitFor();
+   }
+  }
+  await activity.getByRole('button', {name: 'Check the order', exact: true}).click();
+  await activity.getByText('The order is correct.', {exact: true}).waitFor();
+  await pass();
+ }
  await open('memory');const memory=await a.evaluate(({classId,taskId})=>Object.entries(JSON.parse(localStorage.getItem('mockfs'))).find(([k])=>k===`classes/${classId}/activities/${taskId}_fixture-memory/rooms/class`)[1].state,{classId:d.classId,taskId:d.activities.memory});for(let n=0;n<3;n++)for(const half of ['a','b']){await a.locator('.ca-mcard').nth(memory.deck.indexOf(Object.entries(memory.deckMap).find(([,face])=>face.itemId===`item-${n}`&&face.side===half)[0])).click();await stable(a);}await b.getByText('This activity has ended.',{exact:true}).waitFor();await pass();
  await open('cue');assert.equal(await a.locator('.ca-cues .ca-private').count(),1);await t.getByRole('button',{name:'Compare versions',exact:true}).click();await a.waitForFunction(()=>document.querySelectorAll('.ca-cues .ca-private').length===3);await pass();
  await open('survey');assert.equal(await a.locator('.ca-bar').count(),0);await Promise.all([a.getByRole('radio',{name:'Bus',exact:true}).click(),b.getByRole('radio',{name:'Walk',exact:true}).click()]);await a.locator('.ca-bar').first().waitFor();await t.locator('.ca-bar').filter({hasText:'Bus'}).locator('b').getByText('1',{exact:true}).waitFor();await t.locator('.ca-bar').filter({hasText:'Walk'}).locator('b').getByText('1',{exact:true}).waitFor();await a.getByLabel('Your summary').fill('Bus is the most common answer. One person chose it.');await a.getByLabel('Your summary').blur();await t.getByText('Mia Chan: Bus is the most common answer. One person chose it.',{exact:false}).waitFor();await t.getByText('Bus is the most common answer. One person chose it.',{exact:true}).waitFor();await pass();

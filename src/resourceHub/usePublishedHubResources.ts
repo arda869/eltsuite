@@ -37,6 +37,8 @@ export function publishedResourceToActivity(edition: HubResourceEdition): HubAct
     notes: [...teacherNotes, ...(answerKey.length ? ['Key and suggested answers', ...answerKey] : [])], worksheet,
     editorSections: edition.sections.map(section => ({ ...section })),
     lessonStyle: lessonStyleOf(edition),
+    ...(edition.description ? { description: edition.description } : {}),
+    ...(edition.leadIn ? { leadIn: edition.leadIn } : {}),
     authoredParts,
   } as HubActivity;
 }

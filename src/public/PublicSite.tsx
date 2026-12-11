@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Wordmark } from '../components/Wordmark';
+import { useSignUpOpen } from '../lib/signup';
 import './public.css';
 import './public-v2.css';
 
-export const publicLaunch = { mode: 'invitation-only', registration: false, checkout: false } as const;
+export const publicLaunch = { checkout: false } as const;
 
 const TITLES: Record<string, string> = { '/': 'Everything you need to teach', '/tour': 'Tour', '/resources': 'Resource Hub', '/professional-learning': 'Professional learning', '/schools': 'For schools and teaching teams', '/pricing': 'Pricing', '/about': 'About', '/signin': 'Teacher sign in', '/contact': 'Contact', '/help': 'Help', '/ai-and-your-teaching': 'AI and your teaching', '/accessibility': 'Accessibility statement', '/cookies': 'Cookies and storage', '/privacy': 'Privacy notice', '/privacy/learners': 'Privacy for learners', '/terms': 'Terms of use', '/acceptable-use': 'Acceptable use', '/security': 'Security', '/services-we-use': 'Services we use', '/data-processing': 'For schools: how we handle data', '/trust': 'Trust and privacy' };
 const DESCRIPTION = 'ELT Suite is a teaching space for ELT professionals. Plan lessons, teach them live, see every learner’s answer and grow as a teacher. Open by invitation.';
@@ -19,13 +20,12 @@ export const LEARN_URL = 'https://learn.eltsuite.com/';
 
 export const INVITATION_REQUEST = 'mailto:arda@eltsuite.com?subject=' + encodeURIComponent('ELT Suite invitation request');
 
-// One setting decides every main button on the public pages. While sign-up is closed it asks for an
-// invitation (the same email request the pages already use); once it opens it says "Sign up free".
-// Super Admin's "Open sign-up" will set it.
-export function signUpOpen() { return publicLaunch.registration as boolean; }
+// One setting decides every main button on the public pages: Open sign-up in Super Admin →
+// Invitation codes (lib/signup.ts). While it is off the button asks for an invitation (the same email
+// request the pages already use); once it is on it says "Sign up free".
 export function MainButton({ className = '' }: { className?: string }) {
   const cls = ('pub-button pub-main-button ' + className).trim();
-  return signUpOpen() ? <Link className={cls} to="/signin">Sign up free</Link> : <a className={cls} href={INVITATION_REQUEST}>Ask for an invitation</a>;
+  return useSignUpOpen() ? <Link className={cls} to="/signin">Sign up free</Link> : <a className={cls} href={INVITATION_REQUEST}>Ask for an invitation</a>;
 }
 
 export function PublicLayout({ children }: { children: ReactNode }) {
@@ -139,8 +139,8 @@ export function AboutPage() {
         </section>
         <section className="pub-page-end">
           <h2>Take a closer look.</h2>
-          <p>See what ELT Suite does, or ask for an invitation to try it with your classes.</p>
-          <div className="pub-actions"><Link className="pub-button" to="/#invite">Ask for an invitation</Link><Link className="pub-secondary" to="/#plan">See what it does</Link></div>
+          <p>See what ELT Suite does, then try it with your classes.</p>
+          <div className="pub-actions"><MainButton /><Link className="pub-secondary" to="/#plan">See what it does</Link></div>
         </section>
       </main>
     </PublicLayout>

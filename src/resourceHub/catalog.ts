@@ -1,3 +1,4 @@
+import { packSvg } from '../lib/collectionHeader';
 import otpCover from './assets/cover-otp.svg';
 import nopCover from './assets/cover-nop.svg';
 import wfcCover from './assets/cover-wfc.svg';
@@ -6,7 +7,7 @@ import spgCover from './assets/cover-spg.svg';
 import picCover from './assets/cover-pic.svg';
 import metadata from './metadata.json';
 
-export type HubCollectionId = 'otp' | 'nop' | 'wfc' | 'igx' | 'spg' | 'pic';
+export type HubCollectionId = 'otp' | 'nop' | 'wfc' | 'igx' | 'spg' | 'pic' | 'upr' | 'otg';
 export type HubActivityStatus = 'ready' | 'outline';
 
 export interface HubPage {
@@ -40,6 +41,9 @@ export interface HubActivity {
   tags: string[];
   editorSections?: import('./hubEditorData').HubEditorSection[];
   lessonStyle?: import('../lib/lessonStyle').LessonStyle;
+  /** For teachers: what the activity is, and how to lead in to it. */
+  description?: string;
+  leadIn?: string;
   authoredParts?: { id: string; title: string; audience: 'learner' | 'teacher'; lines: string[] }[];
 }
 
@@ -56,6 +60,8 @@ export interface HubCollection {
   status: 'available' | 'coming-soon';
 }
 
+const packCover = (art: 'tangle' | 'breakout') => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(packSvg(art, art === 'tangle' ? 'B1' : 'B2'));
+
 export const HUB_COLLECTIONS: HubCollection[] = [
   { id: 'otp', title: 'Off the Page', promise: 'Communicative activities that take language off the worksheet and into conversation.', cover: otpCover, accent: '#c4643a', level: 'A1–B2', plannedCount: 50, status: 'available' },
   { id: 'nop', title: 'No Prep Activities', promise: 'Walk in, start teaching. Nothing to print, cut or set up.', cover: nopCover, accent: '#5c7a45', level: 'A1–C1', status: 'coming-soon' },
@@ -63,6 +69,9 @@ export const HUB_COLLECTIONS: HubCollection[] = [
   { id: 'igx', title: 'Information Gap Exchange', promise: 'Two different pages, one conversation: pairwork with a real reason to talk.', cover: igxCover, accent: '#2f7480', level: 'A2–B2', status: 'coming-soon' },
   { id: 'spg', title: 'Speaking Games', promise: 'Board games, role cards and challenges that get every learner talking.', cover: spgCover, accent: '#7a4a86', level: 'A2–C1', status: 'coming-soon' },
   { id: 'pic', title: 'Picture Prompts', promise: 'Look, describe, compare and imagine with printable pictures.', cover: picCover, accent: '#2f4f7a', level: 'A1–B2', status: 'coming-soon' },
+  // The published packs (board 21 D): their covers are their header artwork.
+  { id: 'upr', title: 'Uncontrolled Practice', promise: 'Free speaking practice: learners use the language their own way.', cover: packCover('tangle'), accent: '#529c9b', level: 'A1–C1', status: 'available' },
+  { id: 'otg', title: 'Outside the gap', promise: 'The answer leaves the gap and becomes a real conversation.', cover: packCover('breakout'), accent: '#738dc0', level: 'A1–C1', status: 'available' },
 ];
 
 type SourceActivity = { id: string; title: string; level: string; interaction: string; minutes: number; focus: string; format: string; summary: string };

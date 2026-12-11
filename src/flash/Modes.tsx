@@ -16,7 +16,7 @@ import './modes.css';
 // writing), Test, Match, Spell and Review (spaced repetition). Progress is saved for each person.
 
 export type Mode = 'flashcards' | 'learn' | 'test' | 'match' | 'spell' | 'review';
-const MODES: { k: Mode; label: string; about: string; icon: string }[] = [
+export const MODES: { k: Mode; label: string; about: string; icon: string }[] = [
   { k: 'flashcards', label: 'Flashcards', about: 'Turn the cards over and sort them into know and still learning.', icon: 'storyboard' },
   { k: 'learn', label: 'Learn', about: 'Short rounds. Choose the answer first, then write it.', icon: 'check' },
   { k: 'test', label: 'Test', about: 'A practice test with the question types you choose.', icon: 'quiz' },
@@ -37,6 +37,8 @@ const Chev = () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" s
 export function StudyHub({ set, cfg, cards, owner, start = null, modes, at, ask: askAs, title }: { set: string; cfg: FlashConfig; cards: Card[]; owner: boolean; start?: Mode | null; modes?: Mode[]; at?: ProgressAt; ask?: Ask; title?: string }) {
   const study = useProgress(set, at);
   const [mode, setMode] = useState<Mode | null>(start ?? (modes?.length === 1 ? modes[0] : null));
+  // Opening the set, then each way of studying, is noted for the teacher (in a class only).
+  useEffect(() => { study.opened(mode ?? undefined); }, [mode]); // eslint-disable-line react-hooks/exhaustive-deps
   const [opts, setOptsState] = useState<Opts>(() => ({ ...readOpts(), ...(askAs ? { ask: askAs } : {}) }));
   const list = modes ? MODES.filter((m) => modes.includes(m.k)) : MODES;
   const setOpts = (o: Partial<Opts>) => setOptsState((cur) => { const n = { ...cur, ...o }; try { localStorage.setItem(OPTS_KEY, JSON.stringify(n)); } catch { /* fine */ } return n; });

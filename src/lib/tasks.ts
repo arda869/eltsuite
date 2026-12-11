@@ -55,12 +55,21 @@ export type Task = {
 // show: on paper and on screen (the default), only on paper (learners don't see it online), or only on screen (not printed).
 export type PaperLook = { gap?: 'fit' | 'short' | 'medium' | 'long'; lines?: number | null; instr?: string; instrDoc?: JSONContent | null; show?: 'both' | 'paper' | 'screen'; icon?: import('../lessons/young').YoungAction | 'same' | 'none' };
 
-export const tasksCol = (classId: string, itemId: string) => collection(db, 'classes', classId, 'items', itemId, 'tasks');
-export const taskRef = (classId: string, itemId: string, taskId: string) => doc(db, 'classes', classId, 'items', itemId, 'tasks', taskId);
+// One lesson editor for classes and lesson files. A lesson file (a standalone lesson in My Files) is
+// addressed as the class "file:<fileId>": its tasks are sharedDocs/<fileId>/tasks, each keeps its answers
+// in its own content (there are no learners reading it), and its notes are sharedDocs/<fileId>/taskNotes.
+export const FILE_LESSON = 'file:';
+export const fileLessonOf = (classId: string): string | null => (classId.startsWith(FILE_LESSON) ? classId.slice(FILE_LESSON.length) : null);
+export const lessonBase = (classId: string, itemId: string): [string, ...string[]] => {
+  const file = fileLessonOf(classId);
+  return file ? ['sharedDocs', file] : ['classes', classId, 'items', itemId];
+};
+export const tasksCol = (classId: string, itemId: string) => collection(db, ...lessonBase(classId, itemId), 'tasks');
+export const taskRef = (classId: string, itemId: string, taskId: string) => doc(db, ...lessonBase(classId, itemId), 'tasks', taskId);
 export const keyRef = (classId: string, itemId: string, taskId: string) =>
-  doc(db, 'classes', classId, 'items', itemId, 'tasks', taskId, 'private', 'key');
+  doc(db, ...lessonBase(classId, itemId), 'tasks', taskId, 'private', 'key');
 export const activityContentRef = (classId: string, itemId: string, taskId: string) =>
-  doc(db, 'classes', classId, 'items', itemId, 'tasks', taskId, 'private', 'activities');
+  doc(db, ...lessonBase(classId, itemId), 'tasks', taskId, 'private', 'activities');
 
 export const newId = () => Math.random().toString(36).slice(2, 10);
 
@@ -68,10 +77,11 @@ export const newId = () => Math.random().toString(36).slice(2, 10);
 
 export async function addTask(classId: string, itemId: string, order: number, kind: 'task' | 'section' = 'task', init?: { title: string; instructions: string; content: JSONContent }, opts?: { id?: string; starter?: boolean }) {
   if(hasUnresolvedActivities(init?.content)) throw new Error('The activity cards could not be loaded. Reopen the original task before copying it.');
-  if(init) init={...init,content:await rehomeActivityPictures(init.content,classId)};
+  const file = !!fileLessonOf(classId);
+  if(init && !file) init={...init,content:await rehomeActivityPictures(init.content,classId)};
   const ref = opts?.id ? doc(tasksCol(classId, itemId), opts.id) : doc(tasksCol(classId, itemId));
   const batch = writeBatch(db);
-  const { content, key, activities } = init ? splitKey(init.content) : { content: { type: 'doc', content: [{ type: 'paragraph' }] } as JSONContent, key: {}, activities: {} };
+  const { content, key, activities } = init ? (file ? { content: init.content, key: {}, activities: {} } : splitKey(init.content)) : { content: { type: 'doc', content: [{ type: 'paragraph' }] } as JSONContent, key: {}, activities: {} };
   batch.set(ref, {
     kind,
     title: init?.title ?? (kind === 'section' ? 'New section' : 'New task'),
@@ -83,36 +93,45 @@ export async function addTask(classId: string, itemId: string, order: number, ki
     ...(opts?.starter ? { starter: true } : {}),
     createdAt: serverTimestamp(),
   });
-  batch.set(keyRef(classId, itemId, ref.id), key);
-  batch.set(activityContentRef(classId, itemId, ref.id), { nodes: activities });
+  if (!file) {
+    batch.set(keyRef(classId, itemId, ref.id), key);
+    batch.set(activityContentRef(classId, itemId, ref.id), { nodes: activities });
+  }
   await batch.commit();
   return ref.id;
 }
 
 export async function saveTask(classId: string, itemId: string, taskId: string, patch: { title?: string; instructions?: string; instrDoc?: JSONContent | null; content?: JSONContent; restricted?: boolean }) {
   if (patch.content && hasUnresolvedActivities(patch.content)) throw new Error('The activity cards are still loading. Wait for them to appear, then save again. Your saved cards have not changed.');
-  if(patch.content) patch={...patch,content:await rehomeActivityPictures(patch.content,classId)};
+  const file = !!fileLessonOf(classId);
+  if(patch.content && !file) patch={...patch,content:await rehomeActivityPictures(patch.content,classId)};
   const batch = writeBatch(db);
   const data: { [k: string]: any } = { updatedAt: serverTimestamp() }; // eslint-disable-line @typescript-eslint/no-explicit-any
   if (patch.title !== undefined) data.title = patch.title;
   if (patch.instructions !== undefined) data.instructions = patch.instructions;
   if (patch.instrDoc !== undefined) data.instrDoc = patch.instrDoc;
-  if (patch.content) {
+  if (patch.content && file) data.content = patch.content;
+  else if (patch.content) {
     const { content, key, activities } = splitKey(patch.content);
-    if (patch.restricted) batch.set(doc(db, 'classes', classId, 'items', itemId, 'tasks', taskId, 'private', 'body'), { content });
+    if (patch.restricted) batch.set(doc(db, ...lessonBase(classId, itemId), 'tasks', taskId, 'private', 'body'), { content });
     else data.content = content;
     batch.set(keyRef(classId, itemId, taskId), key);
     batch.set(activityContentRef(classId, itemId, taskId), { nodes: activities });
   }
   batch.update(taskRef(classId, itemId, taskId), data);
   await batch.commit();
-  if (patch.content && JSON.stringify(patch.content).includes('"text"')) noteFeature('lessons', classId + ':' + itemId);
+  if (!file && patch.content && JSON.stringify(patch.content).includes('"text"')) noteFeature('lessons', classId + ':' + itemId);
 }
 
 export const setTaskFlags = (classId: string, itemId: string, taskId: string, patch: Partial<Pick<Task, 'spelling' | 'hidden' | 'locked' | 'order' | 'afterCheck' | 'layout' | 'colScroll' | 'title' | 'showScore' | 'audience' | 'dist' | 'variant' | 'exam' | 'examReleased' | 'print' | 'ylIcon' | 'identity' | 'anchor'>>) =>
   updateDoc(taskRef(classId, itemId, taskId), patch);
 
 export async function deleteTask(classId: string, itemId: string, taskId: string) {
+  if (fileLessonOf(classId)) {
+    await deleteDoc(notesRef(classId, itemId, taskId)).catch(() => {});
+    await deleteDoc(taskRef(classId, itemId, taskId));
+    return;
+  }
   await deleteDoc(activityContentRef(classId, itemId, taskId)).catch(() => {});
   await deleteDoc(keyRef(classId, itemId, taskId)).catch(() => {});
   await deleteDoc(doc(db, 'classes', classId, 'items', itemId, 'tasks', taskId, 'private', 'body')).catch(() => {});
@@ -120,6 +139,7 @@ export async function deleteTask(classId: string, itemId: string, taskId: string
 }
 
 export async function loadKey(classId: string, itemId: string, taskId: string): Promise<AnswerKey> {
+  if (fileLessonOf(classId)) return {}; // a lesson file's answers are in its content
   const [s, activities] = await Promise.all([getDoc(keyRef(classId, itemId, taskId)), getDoc(activityContentRef(classId, itemId, taskId)).catch(() => null)]);
   const key = (s.exists() ? s.data() : {}) as AnswerKey;
   // Learners can read the normal key after checking; they cannot read this
@@ -163,14 +183,17 @@ export async function saveResponses(classId: string, base: Omit<AnswerDoc, 'chec
 }
 
 // Teacher notes for a task, kept apart from what learners can read.
-export const notesRef = (classId: string, itemId: string, taskId: string) => doc(db, 'classes', classId, 'items', itemId, 'tasks', taskId, 'private', 'notes');
+export const notesRef = (classId: string, itemId: string, taskId: string) => {
+  const file = fileLessonOf(classId);
+  return file ? doc(db, 'sharedDocs', file, 'taskNotes', taskId) : doc(db, 'classes', classId, 'items', itemId, 'tasks', taskId, 'private', 'notes');
+};
 export async function loadNotes(classId: string, itemId: string, taskId: string) {
   const s = await getDoc(notesRef(classId, itemId, taskId));
   return (s.data()?.text as string) ?? '';
 }
 export async function saveNotes(classId: string, itemId: string, taskId: string, text: string, doc?: JSONContent | null) {
   await setDoc(notesRef(classId, itemId, taskId), { text, ...(doc ? { doc } : { doc: null }), updatedAt: serverTimestamp() });
-  if (text.trim()) noteFeature('notes', classId + ':' + itemId + ':' + taskId);
+  if (text.trim() && !fileLessonOf(classId)) noteFeature('notes', classId + ':' + itemId + ':' + taskId);
 }
 // Rich notes: the formatted document plus plain text (used for export and the "has notes" dot).
 export async function loadNoteDoc(classId: string, itemId: string, taskId: string): Promise<{ text: string; doc: JSONContent | null }> {
@@ -180,7 +203,7 @@ export async function loadNoteDoc(classId: string, itemId: string, taskId: strin
 
 // Version history: a snapshot of the task (with answers) at most every few minutes, last 30 kept.
 export type Version = { id: string; title: string; instructions: string; instrDoc?: JSONContent | null; content: JSONContent; at?: { toMillis: () => number }; by?: string };
-const versionsCol = (classId: string, itemId: string, taskId: string) => collection(db, 'classes', classId, 'items', itemId, 'tasks', taskId, 'versions');
+const versionsCol = (classId: string, itemId: string, taskId: string) => collection(db, ...lessonBase(classId, itemId), 'tasks', taskId, 'versions');
 export async function addVersion(classId: string, itemId: string, taskId: string, v: { title: string; instructions: string; instrDoc?: JSONContent | null; content: JSONContent; by: string }) {
   await setDoc(doc(versionsCol(classId, itemId, taskId)), { ...v, instrDoc: v.instrDoc ?? null, at: serverTimestamp() });
   const all = await getDocs(query(versionsCol(classId, itemId, taskId), orderBy('at', 'desc')));

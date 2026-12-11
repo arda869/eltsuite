@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { SheetView, type SheetBlock, type SheetParts, type Zoom } from './SheetView';
 
-// The printed page beside the task editor, in Classes, lesson files and the Resource Hub editor: one
+// The printed page beside the task editor, in Classes and lesson files: one
 // component, so a change to one is a change to all. The page is drawn by the print engine itself, so
 // it is what prints; click a task on it to edit it.
 export function PaperPane({ parts, blocks, zoom, onZoom, focus, onMove, onBlank, after, end }: {

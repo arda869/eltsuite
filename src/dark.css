@@ -90,6 +90,9 @@
 :root[data-theme='dark'] .gu-el-wall span { color: var(--ink); }
 
 /* resourceHub/hub-editor.css */
+:root[data-theme='dark'] .rhe-old-drafts { background: var(--paper); }
+:root[data-theme='dark'] .rhe-changed { background: color-mix(in srgb, #f7e9d9 18%, var(--paper)); color: color-mix(in srgb, #7d4a26 40%, #fff); }
+:root[data-theme='dark'] .rhe-note { color: color-mix(in srgb, #4f5a24 45%, #fff); }
 :root[data-theme='dark'] .rhe-shell { background: color-mix(in srgb, #f6f5ef 22%, var(--paper)); }
 :root[data-theme='dark'] .rhe-top a { color: color-mix(in srgb, #5d632e 50%, #fff); }
 :root[data-theme='dark'] .rhe-section-head span { background: color-mix(in srgb, #ececdb 22%, var(--paper)); color: color-mix(in srgb, #68713a 55%, #fff); }

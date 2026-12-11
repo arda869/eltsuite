@@ -21,8 +21,14 @@ export type HubResourceDraft = {
   sourceReview?: { fileName: string; importedAt: number; rightsConfirmed: boolean; warnings: string[] };
   /** The public site (spec C2): readable in full by visitors, and on the homepage since this time. */
   openToVisitors?: boolean; onHomeAt?: number | null;
+  /** The standalone lesson (a lesson file in My Files) this resource is published from. */
+  sourceFile?: string;
+  /** What the lesson held when it was last published, to show when it has changed since. */
+  sourceHash?: string;
+  /** Teacher-facing details: what the activity is, and how to lead in to it. */
+  description?: string; leadIn?: string;
 };
-export type HubResourceEdition = Omit<HubResourceDraft, 'state' | 'publishedRevision' | 'publishedAt' | 'authorUid' | 'updatedAt' | 'sourceReview' | 'openToVisitors' | 'onHomeAt'> & { edition: number; publishedAt: number; publishedBy: string };
+export type HubResourceEdition = Omit<HubResourceDraft, 'state' | 'publishedRevision' | 'publishedAt' | 'authorUid' | 'updatedAt' | 'sourceReview' | 'openToVisitors' | 'onHomeAt' | 'sourceFile' | 'sourceHash'> & { edition: number; publishedAt: number; publishedBy: string };
 export type HubCollectionDraft = { id: HubCollectionId; title: string; promise: string; cover: string; accent: string; paperAccent: string; headerImage: string; visible?: boolean; state: HubEditorState; revision: number; publishedRevision: number | null; publishedAt: number | null; updatedAt: number; authorUid: string };
 
 const blankDoc = (): JSONContent => ({ type: 'doc', content: [{ type: 'paragraph' }] });
@@ -82,7 +88,7 @@ export function validateResource(draft: HubResourceDraft): string[] {
   if (draft.resourceType !== 'lesson' && (!/^\d{1,3}$/.test(draft.number.trim()) || Number(draft.number) < 1)) errors.push('Use an activity number from 001 to 999.');
   if (!Number.isFinite(draft.minutes) || draft.minutes < 1 || draft.minutes > 240) errors.push('Set a time from 1 to 240 minutes.');
   if (!draft.sections.some(section => section.audience === 'learner' && (contentText(section.content).trim().length > 1 || hasAuthoredNode(section.content)))) errors.push('Add at least one learner task with content.');
-  if (draft.resourceType !== 'lesson' && !generatedAnswerLines(draft.sections).length && !draft.sections.some(section => section.audience === 'teacher' && section.kind === 'answer-key' && contentText(section.content).trim().length > 1)) errors.push('Add answers to the learner questions or write suggested responses in the answer key.');
+  if (draft.resourceType !== 'lesson' && !draft.sourceFile && !generatedAnswerLines(draft.sections).length && !draft.sections.some(section => section.audience === 'teacher' && section.kind === 'answer-key' && contentText(section.content).trim().length > 1)) errors.push('Add answers to the learner questions or write suggested responses in the answer key.');
   if (draft.sections.some(section => !section.title.trim())) errors.push('Give every section a title.');
   for (const group of new Set(draft.sections.map(section => section.versionGroup).filter(Boolean))) {
     const versions = draft.sections.filter(section => section.versionGroup === group);
@@ -94,7 +100,7 @@ export function validateResource(draft: HubResourceDraft): string[] {
   if (draft.sourceReview && !draft.sourceReview.rightsConfirmed) errors.push('Confirm source adaptation permission before review.');
   return errors;
 }
-export async function createResourceDraft(uid: string, collectionId: HubCollectionId = 'otp', initial?: Partial<Pick<HubResourceDraft, 'resourceType' | 'title' | 'summary' | 'focus' | 'level' | 'minutes' | 'interaction' | 'sections' | 'sourceReview'>>) {
+export async function createResourceDraft(uid: string, collectionId: HubCollectionId = 'otp', initial?: Partial<Pick<HubResourceDraft, 'resourceType' | 'title' | 'summary' | 'focus' | 'level' | 'minutes' | 'interaction' | 'sections' | 'sourceReview' | 'sourceFile'>>) {
   const draft = { ...blankResourceDraft(uid, collectionId, initial?.resourceType), ...initial };
   if (JSON.stringify(draft).length > 850_000) throw new Error('This draft is too large. Import fewer pages or shorter sections.');
   await setDoc(draftRef(draft.id), draft);
@@ -155,7 +161,7 @@ export async function publishResource(id: string, expectedRevision: number, uid:
       if (prior.exists() && (prior.data().collectionId !== draft.collectionId || (prior.data().resourceType ?? 'activity') !== (draft.resourceType ?? 'activity') || (draft.resourceType !== 'lesson' && String(prior.data().number).padStart(3, '0') !== draft.number.padStart(3, '0')))) throw new Error('A published resource’s type, collection and number cannot change. Make a new resource instead.');
     }
     const publishedAt = Date.now();
-    const edition: HubResourceEdition = { id: draft.id, resourceType: draft.resourceType ?? 'activity', collectionId: draft.collectionId, number: draft.number, title: draft.title, summary: draft.summary, focus: draft.focus, ...(draft.aim ? { aim: draft.aim } : {}), level: draft.level, minutes: draft.minutes, interaction: draft.interaction, prep: draft.prep, mode: draft.mode, energy: draft.energy, ...(draft.lessonStyle && draft.lessonStyle !== 'adult' ? { lessonStyle: draft.lessonStyle } : {}), sections: withGeneratedAnswerKey(draft.sections), revision: draft.revision, edition: draft.revision, publishedAt, publishedBy: uid };
+    const edition: HubResourceEdition = { id: draft.id, resourceType: draft.resourceType ?? 'activity', collectionId: draft.collectionId, number: draft.number, title: draft.title, summary: draft.summary, focus: draft.focus, ...(draft.aim ? { aim: draft.aim } : {}), level: draft.level, minutes: draft.minutes, interaction: draft.interaction, prep: draft.prep, mode: draft.mode, energy: draft.energy, ...(draft.lessonStyle && draft.lessonStyle !== 'adult' ? { lessonStyle: draft.lessonStyle } : {}), ...(draft.description?.trim() ? { description: draft.description.trim() } : {}), ...(draft.leadIn?.trim() ? { leadIn: draft.leadIn.trim() } : {}), sections: draft.sourceFile ? draft.sections : withGeneratedAnswerKey(draft.sections), revision: draft.revision, edition: draft.revision, publishedAt, publishedBy: uid };
     tx.set(publicRef(id), edition);
     writePublicCard(tx, edition, visitorFlagsOf(draft));
     if (claimRef) tx.set(claimRef, { resourceId: draft.id, collectionId: draft.collectionId, number: draft.number });

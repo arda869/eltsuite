@@ -277,3 +277,12 @@ html:root .rh-glance-do { display: grid; gap: 3px; margin: 0; max-width: 70ch; c
   .rh-brand-chip small { font-size:5pt; }
 }
 @media print { .rh-worksheet-band { height:30mm; } }
+
+/* Published packs (Uncontrolled Practice, Outside the gap): the pack, “by ELT Suite” and the level. */
+.rh-pack-chip { position:absolute; right:3mm; bottom:3.2mm; display:flex; align-items:stretch; border-radius:1.6mm; overflow:hidden; background:#fffffff0; }
+.rh-pack-chip .lvl { display:grid; place-items:center; min-width:10mm; padding:0 2mm; background:var(--rh-level); color:#fff; font:800 10.5pt Karla,sans-serif; }
+.rh-pack-chip .nm { display:flex; flex-direction:column; justify-content:center; gap:.9mm; padding:1.6mm 3mm 1.5mm 2.6mm; }
+.rh-pack-chip .pk { font:800 9.6pt/1 Karla,sans-serif; color:#262420; white-space:nowrap; }
+.rh-pack-chip .by { display:flex; align-items:center; gap:1.1mm; font:500 6.8pt/1 Karla,sans-serif; color:#66615b; white-space:nowrap; }
+.rh-pack-chip .by svg { width:2.9mm; height:2.9mm; display:block; }
+.rh-pack-chip .by b { font:800 7pt/1 Karla,sans-serif; color:#3d3a36; }

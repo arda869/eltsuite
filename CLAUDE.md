@@ -111,6 +111,10 @@ teacher one of its teachers. Or an organisation's emailed invitation (`orgInvite
 new profile as `invite`). `firestore.rules` (`users` create, `codeUsedNow`) enforces it: the account, one
 use of the code and the place in the organisation are one write (`loadProfile` in `src/lib/auth.tsx`).
 Without an invitation the new sign-in account is taken back and the sign-in page says why.
+A super admin can turn on Open sign-up (Super Admin → Invitation codes; `publicSettings/signup.open`,
+`src/lib/signup.ts`, `signUpIsOpen()` in the rules). It is off. When on, anyone can make a teacher account
+without a code, sign-in offers “Make an account” and the public main button says “Sign up free”. Before
+turning it on, update the Trust pages, which say teacher accounts need an invitation.
 `functions/notifications/invitations.js` emails organisation invitations and one-email codes
 through Cloud Scheduler every five minutes. `scripts/mail.mjs` is a claimed fallback in the
 GitHub notification job; both use `invitation-delivery-logic.js` to avoid duplicate sends.
@@ -229,6 +233,15 @@ colleagues invited, with the session's own chat (`studios/{id}.chatId`). Each pe
 own microphone on their own device at full quality; the levels (`studios/{id}/live/{uid}`) let
 everyone watch the tracks grow. Everyone can open all the tracks afterwards. A recording stops at
 `admin/studio.maxMinutes` (20 unless a super admin changes it in Sounds for everyone).
+
+## Resource Hub publishing
+
+The Resource Hub has no editor of its own. A super admin makes the lesson in My Files (the same
+lesson editor as Classes), then links it in Resource Hub → Publishing (`ResourceHubAdminPage.tsx`).
+The link record is `resourceHubDrafts/{id}` with `sourceFile`, and keeps every Hub detail, with
+`description` and `leadIn`. Publish copies the lesson (`hubLessonLink.ts`): each task becomes a learner
+section and its Notes a teacher section; pictures travel inside the copy. `sourceHash` shows when the
+lesson has changed since. Drafts without `sourceFile` came from the old Hub editor and can be deleted.
 
 ## Resource Hub insights
 

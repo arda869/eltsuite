@@ -19,6 +19,7 @@ export function TaskAudience({
   onMakeVersion,
   onOpen,
   onOpenGroups,
+  file = false,
 }: {
   classId: string;
   itemId: string;
@@ -30,6 +31,9 @@ export function TaskAudience({
   onMakeVersion: (label: string) => void;
   onOpen: (id: string) => void;
   onOpenGroups: () => void;
+  // A lesson file (My Files): no class list or groups, so everyone sees the task and versions are
+  // given out the same way to everyone until the lesson is used in a class.
+  file?: boolean;
 }) {
   const fam = familyOf(tasks, task);
   const main = fam[0];
@@ -82,6 +86,12 @@ export function TaskAudience({
   return (
     <div className="aud">
       <h2>Who sees this</h2>
+      {file ? (
+        <>
+          <span className="seg small-seg" role="radiogroup" aria-label="Who sees this"><button type="button" role="radio" aria-checked="true" className="on">Everyone who joins</button></span>
+          <span className="hint">In a class, you can also give tasks to groups or single learners.</span>
+        </>
+      ) : <>
       <span className="seg small-seg" role="radiogroup" aria-label="Who sees this">
         {(
           [
@@ -121,6 +131,7 @@ export function TaskAudience({
         </div>
       )}
       {a.mode !== 'all' && <span className="hint">Other learners don’t see this task at all.</span>}
+      </>}
 
       <h2>Versions</h2>
       {fam.length > 1 ? (
@@ -152,7 +163,14 @@ export function TaskAudience({
         </div>
       )}
 
-      {fam.length > 1 && (
+      {fam.length > 1 && file && (
+        <>
+          <h2>Give out versions</h2>
+          <div className="aud-pick">Everyone gets {versionPick(d.sameId, (id) => setD({ sameId: id }), 'Version for everyone')}</div>
+          <span className="hint">In a class, you can also give versions out per room, as role cards, or let learners choose.</span>
+        </>
+      )}
+      {fam.length > 1 && !file && (
         <>
           <h2>Give out versions</h2>
           <NSelect className="aud-mode" value={d.mode} aria-label="How versions are given out" onChange={(e) => setD({ mode: e.target.value as Dist['mode'], groupSetId: d.groupSetId ?? firstSet, roleMap: d.roleMap?.length ? d.roleMap : fam.map((f) => f.id) })}>
