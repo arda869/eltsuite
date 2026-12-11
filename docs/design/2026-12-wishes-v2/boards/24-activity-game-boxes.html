@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en-GB"><head><meta charset="utf-8"><title>24 Activity game boxes</title>
+<link rel="stylesheet" href="../assets/base.css">
+<link rel="stylesheet" href="../assets/r5.css">
+<style>
+.shelf { display: grid; grid-template-columns: repeat(6, 1fr); gap: 32px 24px; }
+.shelf figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.shelf svg { width: 100%; height: auto; display: block; }
+.shelf figcaption { font: 600 13px var(--sans); color: var(--muted); }
+.states { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; }
+.frame { background: #fff; border-radius: 16px; box-shadow: 0 0 0 1px #e6e4e0, 0 24px 48px -28px rgba(40,30,20,.45); overflow: hidden; }
+.frame .fh { padding: 16px 24px; border-bottom: 1px solid #efece7; }
+.frame .fh h4 { margin: 0; font: 600 18px var(--serif); }
+.frame .fh p { margin: 4px 0 0; font: 600 14px var(--sans); color: var(--accent-text); }
+.table { background: radial-gradient(ellipse at 50% 30%, #f7f1e8, #ebe3d6); padding: 32px 24px; display: flex; flex-direction: column; align-items: center; gap: 16px; }
+.table svg { width: 300px; height: auto; display: block; filter: drop-shadow(0 22px 22px rgba(60,40,20,.28)); }
+.who { font: 800 11px var(--sans); letter-spacing: .14em; text-transform: uppercase; color: #8a857e; }
+.go svg { width: 16px !important; height: 16px !important; flex: none; }
+.go { height: 36px; padding: 0 20px; border-radius: 10px; border: 0; background: var(--accent-text); color: #fff; font: 700 15px var(--sans); display: inline-flex; align-items: center; gap: 8px; }
+.wait { display: inline-flex; align-items: center; gap: 12px; height: 36px; padding: 0 16px; border-radius: 99px; background: #fff; box-shadow: 0 0 0 1px #e6e4e0; font: 600 14px var(--sans); color: #5a5650; }
+.wait i { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); animation: pulse 1.4s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: .25; transform: scale(.7); } }
+.sub { font: 500 13px var(--sans); color: var(--muted); margin: -8px 0 0; }
+.frames { display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px; }
+.frames .table { padding: 24px 12px; min-height: 280px; justify-content: center; }
+.frames .table svg { width: 100%; max-width: 260px; }
+.live { display: grid; grid-template-columns: 1.2fr 1fr; gap: 32px; align-items: center; }
+.live .table { min-height: 420px; position: relative; overflow: hidden; }
+/* The opening, as it would run: lid lifts and tips back, pieces arc out, the box sinks away. */
+.anim { position: relative; width: 340px; height: 300px; }
+.anim .base, .anim .lid, .anim .piece { position: absolute; }
+.anim .base { left: 30px; top: 96px; width: 280px; }
+.anim .lid { left: 30px; top: 96px; width: 280px; transform-origin: 50% 100%; animation: lid 4.2s cubic-bezier(.3,.7,.2,1) infinite; }
+.anim .piece { left: 150px; top: 150px; width: 44px; opacity: 0; animation: out 4.2s cubic-bezier(.2,.8,.2,1) infinite; }
+.anim .base { animation: sink 4.2s ease-in infinite; }
+@keyframes lid { 0%, 12% { transform: none; } 30% { transform: translateY(-70px) rotate(-8deg); } 42%, 78% { transform: translate(-150px, 40px) rotate(-24deg); opacity: 1; } 90%, 100% { transform: translate(-150px, 60px) rotate(-24deg); opacity: 0; } }
+@keyframes out { 0%, 30% { opacity: 0; transform: translate(0, 0) scale(.4) rotate(0); } 34% { opacity: 1; } 52%, 80% { opacity: 1; transform: translate(var(--x), var(--y)) scale(1) rotate(var(--r)); } 92%, 100% { opacity: 0; transform: translate(var(--x), calc(var(--y) + 20px)) scale(1) rotate(var(--r)); } }
+@keyframes sink { 0%, 70% { opacity: 1; transform: none; } 90%, 100% { opacity: 0; transform: translateY(30px) scale(.96); } }
+@media (prefers-reduced-motion: reduce) { .anim * { animation: none !important; } }
+</style></head><body>
+<div class="board">
+  <div class="board-head"><div>
+    <div class="board-kicker">Board 24 · Communicative activities</div>
+    <h1 class="board-title">Every activity comes in its own game box</h1>
+    <p class="board-lede">Before an activity starts, its card becomes a game box on a table, like the boxes on a classroom shelf. Teachers see “Start the activity”. Learners see “Waiting for your teacher to start”. When it starts, the lid lifts, the pieces tumble out and the activity takes their place.</p>
+  </div><span class="tag-proposed">For approval · not live</span></div>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">A · The shelf</span><h2 class="sec-title">Seventeen boxes, one family</h2><span class="sec-note">Same box shape and type; each has its own colour and cover</span></div>
+    <div class="shelf" id="shelf"></div>
+    <div class="notes">
+      <div class="note"><h4>The family</h4><p>One box shape, the title in Fraunces, a small line in Karla (“Speaking · pairs or groups”) and the ELT Suite mark on the lid edge.</p></div>
+      <div class="note"><h4>Colour</h4><p>Each kind keeps its own colour so learners recognise it. With “Class colour” chosen for the activity, the box takes the class colour.</p></div>
+      <div class="note"><h4>The cover</h4><p>A simple drawing of the activity’s own pieces: dice and pawns, bingo balls, tiles, cards.</p></div>
+      <div class="note"><h4>Your title</h4><p>When the teacher has named the activity (“What do you think?”), it goes on a paper label across the lid.</p></div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">B · Before it starts</span><h2 class="sec-title">The teacher starts it; learners wait</h2><span class="sec-note">In the task, on screen</span></div>
+    <div class="states" id="states"></div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">C · Opening</span><h2 class="sec-title">The lid lifts, the pieces come out, the game begins</h2><span class="sec-note">About 1.5 seconds; every screen in the class plays it together</span></div>
+    <div class="frames" id="frames"></div>
+    <div class="live" style="margin-top:32px">
+      <div class="table"><span class="who">Running in this page</span><div class="anim" id="anim"></div></div>
+      <div class="notes n3" style="grid-template-columns:1fr;margin:0">
+        <div class="note"><h4>Timing</h4><p>Lid up 0.3 s, pieces out 0.5 s, box away 0.4 s, then the activity fades in where the box stood. Learners who join late see the activity straight away.</p></div>
+        <div class="note"><h4>The pieces</h4><p>Each kind throws out its own: the board game a die and pawns, Bingo balls, Dominoes tiles, Taboo cards with a buzzer, the Timer a sand timer.</p></div>
+        <div class="note"><h4>Reduced motion</h4><p>With reduced motion on, the box simply fades and the activity appears.</p></div>
+        <div class="note"><h4>Ending</h4><p>When the teacher ends it, the pieces go back and the lid closes, with “Finished” on the label.</p></div>
+      </div>
+    </div>
+  </section>
+</div>
+<script>
+const K = [
+  ['board', 'Board game', 'Speaking · pairs or groups', '#b5603f', 'board'],
+  ['bingo', 'Bingo', 'Listening · whole class', '#3f6f8f', 'bingo'],
+  ['dominoes', 'Dominoes', 'Matching · pairs', '#2f2e2d', 'dominoes'],
+  ['memory', 'Pelmanism', 'Memory · pairs', '#6a4f72', 'memory'],
+  ['strips', 'Strip story', 'Reading · groups', '#7b6a3a', 'strips'],
+  ['cue', 'Cue cards', 'Speaking · pairs', '#5d7560', 'cards'],
+  ['survey', 'Survey', 'Mingle · whole class', '#a97b2d', 'survey'],
+  ['findSomeone', 'Find someone who', 'Mingle · whole class', '#c0563f', 'tags'],
+  ['ranking', 'Ranking', 'Discussion · groups', '#2f5f7a', 'ranking'],
+  ['opinion', 'Opinion line', 'Discussion · whole class', '#8a4a5c', 'opinion'],
+  ['spot', 'Spot the difference', 'Speaking · A and B', '#3d6b66', 'spot'],
+  ['taboo', 'Taboo cards', 'Vocabulary · teams', '#9a3d3d', 'taboo'],
+  ['speaking', 'Timer', 'Fluency · pairs', '#4e5a7a', 'timer'],
+  ['guessChart', 'Guess my answers', 'Speaking · pairs', '#7a5a3a', 'chart'],
+  ['languageMaze', 'Language maze', 'Reading · groups', '#456b3f', 'maze'],
+  ['logicGrid', 'Logic grid', 'Reasoning · groups', '#5a4a7a', 'grid'],
+  ['formFill', 'Real-world form', 'Writing · on your own', '#6b5d4f', 'form'],
+];
+const shade = (hex, f) => { const n = parseInt(hex.slice(1), 16), c = [n >> 16, (n >> 8) & 255, n & 255].map(v => Math.round(f < 0 ? v * (1 + f) : v + (255 - v) * f)); return '#' + c.map(v => v.toString(16).padStart(2, '0')).join(''); };
+// Cover drawings, in a 160 × 70 space, in cream on the box colour.
+const ART = {
+  board: c => `<rect x="20" y="10" width="60" height="50" rx="4" fill="none" stroke="${c}" stroke-width="2"/>${[0,1,2,3].map(i=>`<rect x="${24+i*14}" y="14" width="11" height="11" rx="2" fill="${c}" opacity="${i%2?.5:.9}"/>`).join('')}<rect x="98" y="22" width="26" height="26" rx="5" fill="${c}"/><circle cx="105" cy="29" r="2.4" fill="#0003"/><circle cx="117" cy="41" r="2.4" fill="#0003"/><circle cx="111" cy="35" r="2.4" fill="#0003"/><path d="M138 50a6 6 0 1 1 8 0l3 10h-14z" fill="${c}"/>`,
+  bingo: c => [0,1,2].map(i=>`<circle cx="${45+i*35}" cy="${30+(i%2)*10}" r="15" fill="${c}"/><circle cx="${45+i*35}" cy="${30+(i%2)*10}" r="8" fill="#fff8"/><text x="${45+i*35}" y="${34+(i%2)*10}" text-anchor="middle" font-family="Karla" font-weight="800" font-size="10" fill="#333">${[7,23,41][i]}</text>`).join(''),
+  dominoes: c => [0,1,2].map(i=>`<g transform="rotate(${-14+i*14} ${50+i*30} 35)"><rect x="${38+i*30}" y="10" width="24" height="48" rx="4" fill="${c}"/><path d="M${40+i*30} 34h20" stroke="#0003"/><circle cx="${50+i*30}" cy="22" r="2.5" fill="#0005"/><circle cx="${50+i*30}" cy="46" r="2.5" fill="#0005"/></g>`).join(''),
+  memory: c => [0,1,2,3].map(i=>`<rect x="${32+i*26}" y="${12+(i%2)*6}" width="22" height="30" rx="3" fill="${c}" opacity="${i==1?1:.75}"/>`).join('')+`<text x="69" y="33" text-anchor="middle" font-family="Fraunces" font-size="12" fill="#333">?</text>`,
+  strips: c => [0,1,2,3].map(i=>`<rect x="${34+(i%2)*8}" y="${10+i*13}" width="90" height="9" rx="2" fill="${c}" transform="rotate(${[-3,2,-1,3][i]} 80 35)"/>`).join(''),
+  cards: c => [0,1,2].map(i=>`<rect x="${50+i*16}" y="${8+i*4}" width="40" height="52" rx="5" fill="${c}" opacity="${.6+i*.2}" transform="rotate(${-10+i*10} 80 40)"/>`).join(''),
+  survey: c => `<rect x="56" y="6" width="48" height="58" rx="4" fill="${c}"/><rect x="70" y="2" width="20" height="8" rx="2" fill="${shade(c,-.2)}"/>${[0,1,2].map(i=>`<path d="M63 ${22+i*12}l3 3 6-6" stroke="#0005" stroke-width="2" fill="none"/><path d="M76 ${22+i*12}h20" stroke="#0004" stroke-width="2"/>`).join('')}`,
+  tags: c => [0,1].map(i=>`<g transform="rotate(${-8+i*14} ${60+i*40} 35)"><rect x="${36+i*44}" y="16" width="42" height="32" rx="5" fill="${c}"/><rect x="${36+i*44}" y="16" width="42" height="10" rx="5" fill="${shade(c,-.25)}"/><path d="M${42+i*44} 38h28" stroke="#0004" stroke-width="2"/></g>`).join(''),
+  ranking: c => [3,1,2].map((n,i)=>`<rect x="${44+i*26}" y="${62-[30,48,38][i]}" width="22" height="${[30,48,38][i]}" rx="3" fill="${c}"/><text x="${55+i*26}" y="${58-[30,48,38][i]+14}" text-anchor="middle" font-family="Karla" font-weight="800" font-size="11" fill="#0006">${n}</text>`).join(''),
+  opinion: c => `<path d="M30 40h100" stroke="${c}" stroke-width="3"/><path d="M30 40l8-6v12zM130 40l-8-6v12z" fill="${c}"/>${[55,80,105].map(x=>`<circle cx="${x}" cy="28" r="7" fill="${c}"/><path d="M${x-7} 46a7 7 0 0 1 14 0" fill="${c}"/>`).join('')}`,
+  spot: c => `<rect x="30" y="12" width="44" height="40" rx="3" fill="${c}" opacity=".7"/><rect x="86" y="12" width="44" height="40" rx="3" fill="${c}" opacity=".7"/><circle cx="104" cy="30" r="12" fill="none" stroke="${c}" stroke-width="4"/><path d="M112 39l10 12" stroke="${c}" stroke-width="5" stroke-linecap="round"/>`,
+  taboo: c => `<rect x="44" y="6" width="44" height="58" rx="5" fill="${c}" transform="rotate(-8 66 35)"/><path d="M58 24l16 16M74 24L58 40" stroke="#0005" stroke-width="3" transform="rotate(-8 66 35)"/><ellipse cx="114" cy="50" rx="18" ry="7" fill="${shade(c,-.2)}"/><path d="M98 48a16 14 0 0 1 32 0" fill="${c}"/>`,
+  timer: c => `<path d="M64 8h32M64 62h32" stroke="${c}" stroke-width="4" stroke-linecap="round"/><path d="M68 10q0 18 12 25q-12 7-12 25h24q0-18-12-25q12-7 12-25z" fill="none" stroke="${c}" stroke-width="3"/><path d="M73 52q7-6 14 0v6H73z" fill="${c}"/>`,
+  chart: c => [22,40,30,50].map((h,i)=>`<rect x="${46+i*18}" y="${60-h}" width="12" height="${h}" rx="2" fill="${c}" opacity="${i==3?1:.7}"/>`).join('')+`<path d="M40 60h80" stroke="${c}" stroke-width="2"/>`,
+  maze: c => `<path d="M34 14h40v16H54v16h40V20h30v36" fill="none" stroke="${c}" stroke-width="5" stroke-linejoin="round"/><path d="M118 50l6 8 6-8" fill="none" stroke="${c}" stroke-width="3"/>`,
+  grid: c => [0,1,2,3].map(r=>[0,1,2,3].map(q=>`<rect x="${52+q*14}" y="${8+r*14}" width="12" height="12" rx="2" fill="${c}" opacity="${(r+q)%3?.45:1}"/>`).join('')).join('')+`<path d="M55 14l3 3 5-5" stroke="#0006" stroke-width="2" fill="none"/>`,
+  form: c => `<rect x="54" y="6" width="52" height="58" rx="3" fill="${c}"/>${[0,1,2,3].map(i=>`<rect x="60" y="${14+i*12}" width="40" height="7" rx="1.5" fill="#fff5"/>`).join('')}<path d="M110 52l14-22 5 3-14 22-6 3z" fill="${shade(c,-.3)}"/>`,
+};
+// A game box seen from slightly above: lid front, lid top edge, base below, shadow.
+function gameBox(k, name, line, col, art, opts = {}) {
+  const lidTop = shade(col, .18), lidSide = shade(col, -.22), base = shade(col, -.38), cream = '#f6efe4';
+  const label = opts.label ? `<g transform="rotate(-3 120 124)"><rect x="56" y="111" width="128" height="24" rx="3" fill="#fffdf8" stroke="#0002"/><text x="120" y="127" text-anchor="middle" font-family="Fraunces" font-size="12" font-style="italic" fill="#33302c">${opts.label}</text></g>` : '';
+  const lid = `<g class="lid-g"><path d="M18 34L36 14H204L222 34Z" fill="${lidTop}"/><rect x="18" y="34" width="204" height="112" rx="4" fill="${col}"/><rect x="18" y="138" width="204" height="8" rx="2" fill="${lidSide}"/>
+    <g transform="${opts.label ? 'translate(56 38) scale(.8)' : 'translate(40 44)'}">${ART[art](cream)}</g>
+    <text x="120" y="${opts.label ? 104 : 122}" text-anchor="middle" font-family="Fraunces" font-weight="600" font-size="${name.length > 14 ? 15 : 19}" fill="${cream}">${name}</text>
+    ${opts.label ? '' : `<text x="120" y="137" text-anchor="middle" font-family="Karla" font-weight="700" font-size="8.5" letter-spacing=".08em" fill="${cream}" opacity=".8">${line.toUpperCase()}</text>`}
+    <text x="214" y="31" text-anchor="end" font-family="Karla" font-weight="800" font-size="6.5" letter-spacing=".14em" fill="${cream}" opacity=".75">ELT SUITE</text>${label}</g>`;
+  const baseG = `<g class="base-g"><path d="M26 146H214V160Q214 166 208 166H32Q26 166 26 160Z" fill="${base}"/></g>`;
+  return `<svg viewBox="0 0 240 182"><ellipse cx="120" cy="170" rx="104" ry="8" fill="#000" opacity=".14"/>${baseG}${opts.lidOnly ? '' : lid}</svg>`;
+}
+document.getElementById('shelf').innerHTML = K.map(([k, n, l, c, a]) => `<figure>${gameBox(k, n, l, c, a)}<figcaption>${n}</figcaption></figure>`).join('');
+const B = K[0];
+document.getElementById('states').innerHTML = `
+  <div class="frame"><div class="fh"><h4>What do you think?</h4><p>Play in groups. Roll the die and move.</p></div><div class="table"><span class="who">Teacher</span>${gameBox(...B, { label: 'What do you think?' })}<button class="go"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M7 5l12 7-12 7z"/></svg>Start the activity</button><p class="sub">8 learners · in 3 groups · Change groups</p></div></div>
+  <div class="frame"><div class="fh"><h4>What do you think?</h4><p>Play in groups. Roll the die and move.</p></div><div class="table"><span class="who">Learner</span>${gameBox(...B, { label: 'What do you think?' })}<span class="wait"><i></i>Waiting for your teacher to start</span><p class="sub">You’re in group 2 with Ana and Leo.</p></div></div>`;
+// Frames of the opening.
+const piece = { die: c => `<svg viewBox="0 0 40 40"><rect x="4" y="4" width="32" height="32" rx="7" fill="#fffdf8" stroke="#0002"/><circle cx="13" cy="13" r="3" fill="${c}"/><circle cx="20" cy="20" r="3" fill="${c}"/><circle cx="27" cy="27" r="3" fill="${c}"/></svg>`, pawn: c => `<svg viewBox="0 0 40 40"><circle cx="20" cy="12" r="7" fill="${c}"/><path d="M12 36l4-18h8l4 18z" fill="${c}"/></svg>`, card: c => `<svg viewBox="0 0 40 52"><rect x="2" y="2" width="36" height="48" rx="5" fill="#fffdf8" stroke="#0002"/><path d="M10 16h20M10 24h16M10 32h18" stroke="${c}" stroke-width="2.5" stroke-linecap="round"/></svg>` };
+const lidOpen = (t) => { const col = B[3]; return gameBox(...B, { label: 'What do you think?' }).replace('<g class="lid-g">', `<g class="lid-g" transform="${t}">`); };
+document.getElementById('frames').innerHTML = [
+  ['1 · Start pressed', lidOpen('')],
+  ['2 · The lid lifts', `<div style="position:relative">${lidOpen('translate(0 -46) rotate(-6 120 140)')}</div>`],
+  ['3 · Pieces tumble out', `<div style="position:relative">${lidOpen('translate(-90 40) rotate(-22 120 140)')}${[['die', 60, 10, -18], ['pawn', 140, -6, 12], ['pawn', 180, 20, -6], ['card', 100, -14, 8]].map(([p, x, y, r]) => `<div style="position:absolute;left:${x}px;top:${y}px;width:${p === 'card' ? 34 : 38}px;transform:rotate(${r}deg)">${piece[p]('#b5603f')}</div>`).join('')}</div>`],
+  ['4 · The game is on the table', `<svg viewBox="0 0 240 182"><rect x="20" y="20" width="200" height="140" rx="10" fill="#ecebe7"/>${[...Array(24)].map((_, i) => `<rect x="${28 + (i % 6) * 32}" y="${28 + Math.floor(i / 6) * 32}" width="28" height="28" rx="4" fill="${i === 0 || i === 23 ? '#262420' : i % 2 ? '#fff' : '#f3dfd3'}"/>`).join('')}</svg>`],
+].map(([t, s]) => `<div><div class="table">${s}</div><p class="cap">${t}</p></div>`).join('');
+// The live loop.
+const lidSvg = gameBox(...B, { label: 'What do you think?' }).replace('<g class="base-g">', '<g class="base-g" opacity="0">');
+const baseSvg = gameBox(...B, { lidOnly: true });
+document.getElementById('anim').innerHTML = `<div class="base">${baseSvg}</div><div class="lid">${lidSvg}</div>` +
+  [['die', -120, -110, -200], ['pawn', -40, -150, 20], ['pawn', 50, -140, -14], ['card', 110, -100, 26], ['card', -150, -40, -30], ['die', 120, -20, 160]].map(([p, x, y, r], i) => `<div class="piece" style="--x:${x}px;--y:${y}px;--r:${r}deg;animation-delay:${i * .05}s">${piece[p]('#b5603f')}</div>`).join('');
+</script>
+</body></html>

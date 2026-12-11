@@ -40,6 +40,8 @@ Everything marked **Proposed design** is a proposal. Numbers marked **Illustrati
 | [20 Files](boards/20-files.html) | My Files like Google Drive: desktop, selection and undo, phones. Deleting files and folders and the phone layout are **built** | board image |
 | [21 Small things](boards/21-identity-and-headers.html) | The top-left order; “Add an activity type” in the title line; “Ideas from the Resource Hub” on communicative activities; published headers for Uncontrolled Practice and Outside the gap (no class name, “by ELT Suite”, the level) | board image |
 | [22 Activities, removals, fixes](boards/22-activities-removals-fixes.html) | The 13 approved activities from “Any other changes”; a shared appointment in Calendar question; the removals plan (games scope, saved content kept); nine small fixes | board image |
+| [23 Draw a card looks](boards/23-draw-a-card-looks.html) | Card-back motifs and colours replace the card-back symbol, for cards, wheel and boxes; a new wheel with white slices, rim, pegs and flapper | board image |
+| [24 Activity game boxes](boards/24-activity-game-boxes.html) | Each communicative activity starts as its own game box: Start the activity for teachers, Waiting for your teacher to start for learners, and a box-opening animation | board image |
 | [mapping.md](mapping.md) | All 55 rows: request, Before links, proposed design, interaction, pattern, Codex dependency | |
 
 ## What changed from v1 (PR #408)
