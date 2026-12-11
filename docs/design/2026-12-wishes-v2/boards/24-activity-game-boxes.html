@@ -6,6 +6,11 @@
 .shelf { display: grid; grid-template-columns: repeat(6, 1fr); gap: 32px 24px; }
 .shelf figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .shelf svg { width: 100%; height: auto; display: block; }
+/* On hover a box lifts and tips towards you a little, like picking it off the shelf. */
+.shelf svg, .table > svg { transition: transform .45s cubic-bezier(.2,.8,.2,1), filter .45s; transform-origin: 50% 80%; cursor: pointer; }
+.shelf figure:hover svg, .table > svg:hover { transform: perspective(700px) translateY(-8px) rotateX(10deg) rotateZ(-2.5deg) scale(1.04); filter: drop-shadow(0 18px 18px rgba(60,40,20,.25)); }
+.shelf figure.demo svg { transform: perspective(700px) translateY(-8px) rotateX(10deg) rotateZ(-2.5deg) scale(1.04); filter: drop-shadow(0 18px 18px rgba(60,40,20,.25)); }
+@media (prefers-reduced-motion: reduce) { .shelf svg, .table > svg { transition: none; } }
 .shelf figcaption { font: 600 13px var(--sans); color: var(--muted); }
 .states { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; }
 .frame { background: #fff; border-radius: 16px; box-shadow: 0 0 0 1px #e6e4e0, 0 24px 48px -28px rgba(40,30,20,.45); overflow: hidden; }
@@ -46,10 +51,10 @@
   </div><span class="tag-proposed">For approval · not live</span></div>
 
   <section class="sec">
-    <div class="sec-head"><span class="sec-num">A · The shelf</span><h2 class="sec-title">Seventeen boxes, one family</h2><span class="sec-note">Same box shape and type; each has its own colour and cover</span></div>
+    <div class="sec-head"><span class="sec-num">A · The shelf</span><h2 class="sec-title">Seventeen boxes, one family</h2><span class="sec-note">Same box shape and type; each has its own colour and cover. Hover a box: it lifts and tips towards you</span></div>
     <div class="shelf" id="shelf"></div>
     <div class="notes">
-      <div class="note"><h4>The family</h4><p>One box shape, the title in Fraunces, a small line in Karla (“Speaking · pairs or groups”) and the ELT Suite mark on the lid edge.</p></div>
+      <div class="note"><h4>The family</h4><p>One box shape, the title in Fraunces, a small line in Karla (“Speaking · pairs or groups”) and the ELT Suite logo on the lid and on the front edge.</p></div>
       <div class="note"><h4>Colour</h4><p>Each kind keeps its own colour so learners recognise it. With “Class colour” chosen for the activity, the box takes the class colour.</p></div>
       <div class="note"><h4>The cover</h4><p>A simple drawing of the activity’s own pieces: dice and pawns, bingo balls, tiles, cards.</p></div>
       <div class="note"><h4>Your title</h4><p>When the teacher has named the activity (“What do you think?”), it goes on a paper label across the lid.</p></div>
@@ -116,19 +121,49 @@ const ART = {
   grid: c => [0,1,2,3].map(r=>[0,1,2,3].map(q=>`<rect x="${52+q*14}" y="${8+r*14}" width="12" height="12" rx="2" fill="${c}" opacity="${(r+q)%3?.45:1}"/>`).join('')).join('')+`<path d="M55 14l3 3 5-5" stroke="#0006" stroke-width="2" fill="none"/>`,
   form: c => `<rect x="54" y="6" width="52" height="58" rx="3" fill="${c}"/>${[0,1,2,3].map(i=>`<rect x="60" y="${14+i*12}" width="40" height="7" rx="1.5" fill="#fff5"/>`).join('')}<path d="M110 52l14-22 5 3-14 22-6 3z" fill="${shade(c,-.3)}"/>`,
 };
-// A game box seen from slightly above: lid front, lid top edge, base below, shadow.
+// A game box in three-quarter view: the cover printed on the lid, lit front and right sides, a base under it.
+let gid = 0;
+// The ELT Suite mark, as in src/components/Wordmark.tsx: a rounded tile with an E drawn from lines.
+const MARK = (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s / 48})"><rect width="48" height="48" rx="12" fill="#d98f63"/><rect x="14" y="12" width="5.5" height="24" rx="2.75" fill="#fff"/><rect x="14" y="12" width="21" height="5.5" rx="2.75" fill="#fff"/><rect x="14" y="21.25" width="15" height="5.5" rx="2.75" fill="#fff"/><rect x="14" y="30.5" width="21" height="5.5" rx="2.75" fill="#fff"/></g>`;
 function gameBox(k, name, line, col, art, opts = {}) {
-  const lidTop = shade(col, .18), lidSide = shade(col, -.22), base = shade(col, -.38), cream = '#f6efe4';
-  const label = opts.label ? `<g transform="rotate(-3 120 124)"><rect x="56" y="111" width="128" height="24" rx="3" fill="#fffdf8" stroke="#0002"/><text x="120" y="127" text-anchor="middle" font-family="Fraunces" font-size="12" font-style="italic" fill="#33302c">${opts.label}</text></g>` : '';
-  const lid = `<g class="lid-g"><path d="M18 34L36 14H204L222 34Z" fill="${lidTop}"/><rect x="18" y="34" width="204" height="112" rx="4" fill="${col}"/><rect x="18" y="138" width="204" height="8" rx="2" fill="${lidSide}"/>
-    <g transform="${opts.label ? 'translate(56 38) scale(.8)' : 'translate(40 44)'}">${ART[art](cream)}</g>
-    <text x="120" y="${opts.label ? 104 : 122}" text-anchor="middle" font-family="Fraunces" font-weight="600" font-size="${name.length > 14 ? 15 : 19}" fill="${cream}">${name}</text>
-    ${opts.label ? '' : `<text x="120" y="137" text-anchor="middle" font-family="Karla" font-weight="700" font-size="8.5" letter-spacing=".08em" fill="${cream}" opacity=".8">${line.toUpperCase()}</text>`}
-    <text x="214" y="31" text-anchor="end" font-family="Karla" font-weight="800" font-size="6.5" letter-spacing=".14em" fill="${cream}" opacity=".75">ELT SUITE</text>${label}</g>`;
-  const baseG = `<g class="base-g"><path d="M26 146H214V160Q214 166 208 166H32Q26 166 26 160Z" fill="${base}"/></g>`;
-  return `<svg viewBox="0 0 240 182"><ellipse cx="120" cy="170" rx="104" ry="8" fill="#000" opacity=".14"/>${baseG}${opts.lidOnly ? '' : lid}</svg>`;
+  const id = 'g' + (++gid), cream = '#f8f1e4', dark = shade(col, -.45), gold = '#e6bd62';
+  const A = [14, 132], B = [204, 158], C = [262, 38], D = [72, 12], hl = 26, hb = 16, W = 220, H = 150;
+  const top = `matrix(${(C[0] - D[0]) / W} ${(C[1] - D[1]) / W} ${(A[0] - D[0]) / H} ${(A[1] - D[1]) / H} ${D[0]} ${D[1]})`;
+  const front = `matrix(${(B[0] - A[0]) / W} ${(B[1] - A[1]) / W} 0 1 ${A[0]} ${A[1]})`;
+  const right = `matrix(${(C[0] - B[0]) / 150} ${(C[1] - B[1]) / 150} 0 1 ${B[0]} ${B[1]})`;
+  const pt = p => p.join(' ');
+  const rays = [...Array(18)].map((_, i) => { const a = i * Math.PI / 9, b = a + Math.PI / 18; return `<path d="M110 52L${110 + 220 * Math.cos(a)} ${52 + 220 * Math.sin(a)}L${110 + 220 * Math.cos(b)} ${52 + 220 * Math.sin(b)}Z"/>`; }).join('');
+  const long = name.length > 14;
+  const sticker = opts.label ? `<g transform="rotate(-4 110 74)"><rect x="40" y="62" width="140" height="24" rx="2" fill="#fffdf8"/><rect x="40" y="62" width="140" height="24" rx="2" fill="none" stroke="#0001"/><text x="110" y="78.5" text-anchor="middle" font-family="Fraunces" font-style="italic" font-size="12" fill="#33302c">${opts.label}</text></g>` : '';
+  const cover = `<g transform="${top}">
+    <defs><linearGradient id="${id}c" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${shade(col, .16)}"/><stop offset="1" stop-color="${shade(col, -.18)}"/></linearGradient>
+    <linearGradient id="${id}s" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <clipPath id="${id}k"><rect width="${W}" height="${H}" rx="3"/></clipPath></defs>
+    <rect width="${W}" height="${H}" rx="3" fill="url(#${id}c)"/>
+    <g clip-path="url(#${id}k)"><g fill="#fff" opacity=".06">${rays}</g></g>
+    <rect x="6" y="6" width="${W - 12}" height="${H - 12}" rx="2" fill="none" stroke="${cream}" stroke-opacity=".45" stroke-width="1"/>
+    <g transform="translate(30 ${opts.label ? 2 : 10}) scale(1 ${opts.label ? .8 : 1})"><g opacity=".25" transform="translate(2 3)">${ART[art]('#000')}</g>${ART[art](cream)}</g>
+    ${sticker}
+    <path d="M14 ${opts.label ? 94 : 92}h192l-8 13 8 13H14l8-13z" fill="${cream}"/>
+    <text x="110" y="${opts.label ? 112 : 110}" text-anchor="middle" font-family="Fraunces" font-weight="700" font-size="${long ? 15 : 19}" fill="${dark}">${name}</text>
+    <rect x="0" y="${H - 22}" width="${W}" height="22" fill="${dark}" opacity=".55" clip-path="url(#${id}k)"/>
+    <text x="110" y="${H - 8}" text-anchor="middle" font-family="Karla" font-weight="800" font-size="8.5" letter-spacing=".12em" fill="${cream}">${line.toUpperCase()}</text>
+    <g transform="translate(${W - 74} 11)"><rect x="-4" y="-3" width="66" height="22" rx="11" fill="${cream}"/>${MARK(0, 0, 16)}<text x="20" y="12" font-family="Karla" font-weight="800" font-size="9" fill="#33302c">ELT Suite</text></g>
+    <rect width="${W}" height="${H}" rx="3" fill="url(#${id}s)"/></g>`;
+  const lid = `<g class="lid-g">
+    <path d="M${pt(A)}L${pt(B)}L${B[0]} ${B[1] + hl}L${A[0]} ${A[1] + hl}Z" fill="${shade(col, -.1)}"/>
+    <g transform="${front}"><rect y="6" width="${W}" height="3" fill="${cream}" opacity=".5"/><text x="12" y="20" font-family="Karla" font-weight="800" font-size="7.5" letter-spacing=".14em" fill="${cream}" opacity=".85">${name.toUpperCase()}</text><g transform="translate(${W - 52} 11)">${MARK(0, 0, 11)}<text x="14" y="9" font-family="Karla" font-weight="800" font-size="8" fill="${cream}">ELT Suite</text></g></g>
+    <path d="M${pt(B)}L${pt(C)}L${C[0]} ${C[1] + hl}L${B[0]} ${B[1] + hl}Z" fill="${shade(col, -.3)}"/>
+    <g transform="${right}"><rect y="6" width="150" height="3" fill="${cream}" opacity=".35"/>${[0, 1, 2].map(i => `<circle cx="${40 + i * 30}" cy="17" r="4" fill="${cream}" opacity=".35"/>`).join('')}</g>
+    ${cover}
+    <path d="M${pt(A)}L${pt(B)}L${pt(C)}" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="1.2"/></g>`;
+  const baseG = `<g class="base-g">
+    <path d="M${A[0] + 4} ${A[1] + hl}L${B[0]} ${B[1] + hl}L${B[0]} ${B[1] + hl + hb}L${A[0] + 4} ${A[1] + hl + hb}Z" fill="${shade(col, -.38)}"/>
+    <path d="M${B[0]} ${B[1] + hl}L${C[0] - 4} ${C[1] + hl}L${C[0] - 4} ${C[1] + hl + hb}L${B[0]} ${B[1] + hl + hb}Z" fill="${shade(col, -.55)}"/>
+    <path d="M${A[0] + 4} ${A[1] + hl}L${B[0]} ${B[1] + hl}L${C[0] - 4} ${C[1] + hl}L${D[0] + 2} ${D[1] + hl}Z" fill="${shade(col, -.65)}"/></g>`;
+  return `<svg viewBox="0 0 280 222"><ellipse cx="146" cy="${B[1] + hl + hb + 10}" rx="128" ry="16" fill="#3a2a1a" opacity=".2" filter="blur(4px)"/><ellipse cx="140" cy="${B[1] + hl + hb + 2}" rx="110" ry="8" fill="#000" opacity=".16"/>${baseG}${opts.lidOnly ? '' : lid}</svg>`;
 }
-document.getElementById('shelf').innerHTML = K.map(([k, n, l, c, a]) => `<figure>${gameBox(k, n, l, c, a)}<figcaption>${n}</figcaption></figure>`).join('');
+document.getElementById('shelf').innerHTML = K.map(([k, n, l, c, a], i) => `<figure${i === 3 ? ' class="demo"' : ''}>${gameBox(k, n, l, c, a)}<figcaption>${n}${i === 3 ? ' · on hover' : ''}</figcaption></figure>`).join('');
 const B = K[0];
 document.getElementById('states').innerHTML = `
   <div class="frame"><div class="fh"><h4>What do you think?</h4><p>Play in groups. Roll the die and move.</p></div><div class="table"><span class="who">Teacher</span>${gameBox(...B, { label: 'What do you think?' })}<button class="go"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M7 5l12 7-12 7z"/></svg>Start the activity</button><p class="sub">8 learners · in 3 groups · Change groups</p></div></div>
