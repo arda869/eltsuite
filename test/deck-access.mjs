@@ -24,10 +24,13 @@ try {
   await assertFails(setDoc(doc(learner, 'classes', 'class1', 'deckProgress', 'i_item1_other'), { ...record, uid: 'other' }));
   await assertFails(setDoc(doc(learner, 'classes', 'class1', 'deckProgress', 'i_item2_learner'), record));
   await assertFails(setDoc(doc(learner, 'classes', 'class1', 'deckProgress', 'i_item1_learner'), { ...record, score: 100 }));
+  // Opening the set and each way of studying is recorded for the teacher's view.
+  await assertSucceeds(setDoc(mine, { uid: 'learner', learnerId: 'L1', deckKey: 'i_item1', name: 'Ana', lastAt: 3, firstAt: 1, modes: { learn: 3 } }, { merge: true }));
+  await assertFails(setDoc(mine, { uid: 'learner', deckKey: 'i_item1', modes: 'learn' }, { merge: true }));
   await assertSucceeds(getDoc(doc(teacher, 'classes', 'class1', 'deckProgress', 'i_item1_learner')));
   await assertFails(getDoc(doc(other, 'classes', 'class1', 'deckProgress', 'i_item1_learner')));
   await assertFails(setDoc(doc(other, 'classes', 'class1', 'deckProgress', 'i_item1_learner'), { ...record, uid: 'other' }));
-  console.log('Flashcard progress in a class is each learner’s own, and the teacher reads it.');
+  console.log('Flashcard progress in a class (cards, when it was opened, the ways used) is each learner’s own, and the teacher reads it.');
 } finally {
   await env.cleanup();
 }
