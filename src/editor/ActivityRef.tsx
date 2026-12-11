@@ -23,10 +23,11 @@ function ActivityRefView({ node, updateAttributes, deleteNode, selected, editor 
   useEffect(() => {
     if (!editor.isEditable || !targets) return;
     const s = refSnap(view);
-    if (s && JSON.stringify(s) !== JSON.stringify(a.snap ?? null)) updateAttributes({ snap: s });
+    // After this render: updating the node while React renders it makes it flush in the middle.
+    if (s && JSON.stringify(s) !== JSON.stringify(a.snap ?? null)) queueMicrotask(() => { try { updateAttributes({ snap: s }); } catch { /* removed meanwhile */ } });
   }, [view.label, view.n, view.icon, view.colour, view.version]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (a.fresh) updateAttributes({ fresh: false });
+    if (a.fresh) queueMicrotask(() => { try { updateAttributes({ fresh: false }); } catch { /* removed meanwhile */ } });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!open) return;
