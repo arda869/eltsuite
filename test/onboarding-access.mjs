@@ -59,7 +59,20 @@ try {
   await assert.rejects(exhausted.api.ensureProfile(exhausted.user), e => e instanceof exhausted.api.NotInvited);
   await assertFails(updateDoc(doc(exhausted.db, 'users', one.user.uid), { onboarding: 'done' }));
   await assert.rejects(one.api.withSetupTimeout(new Promise(() => {}), 5), e => e.code === 'deadline-exceeded');
-  console.log('Onboarding rules passed: fresh invitation/code/org accounts, one-time setup, all goals and skip, persistent completion, and unauthorised access denied.');
+  // Open sign-up (2.19): off, an account needs an invitation; on, anyone may make a teacher account.
+  // Everyone can read the switch; only a super admin can change it.
+  await assertFails(setDoc(doc(denied.db, 'publicSettings', 'signup'), { open: true }));
+  await assert.ok((await getDoc(doc(env.unauthenticatedContext().firestore(), 'publicSettings', 'signup'))).exists() === false);
+  await admin(async db => setDoc(doc(db, 'publicSettings', 'signup'), { open: false }));
+  const stillClosed = await as('closed-signup', 'closed@example.com');
+  await assert.rejects(stillClosed.api.ensureProfile(stillClosed.user), e => e instanceof stillClosed.api.NotInvited);
+  await admin(async db => setDoc(doc(db, 'publicSettings', 'signup'), { open: true }));
+  const open = await as('open-signup', 'open@example.com');
+  assert.equal((await open.api.ensureProfile(open.user))?.role, 'teacher');
+  const learnerTry = await as('open-learner', 'open-learner@example.com');
+  await assertFails(setDoc(doc(learnerTry.db, 'users', 'open-learner'), { role: 'learner', displayName: 'X', email: 'open-learner@example.com' }));
+  await admin(async db => setDoc(doc(db, 'publicSettings', 'signup'), { open: false }));
+  console.log('Onboarding rules passed: fresh invitation/code/org accounts, one-time setup, all goals and skip, persistent completion, unauthorised access denied, and Open sign-up off and on.');
 } finally {
   try { unlinkSync(output); } catch {}
   delete globalThis.onboardingDb; delete globalThis.onboardingUser; delete globalThis.sessionStorage;

@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { DeviceFrame } from './DeviceFrame';
-import { MainButton, signUpOpen } from './PublicSite';
+import { MainButton } from './PublicSite';
+import { useSignUpOpen } from '../lib/signup';
 import { SHOTS } from './shots';
 import './home-top.css';
 
 // 2.06 The hero: what ELT Suite is, the main button, and one activity three ways (shot H1).
 export function HomeHero() {
+  const open = useSignUpOpen();
   return (
     <section className="ht-hero" aria-labelledby="ht-hero-title">
       <div className="ht-hero-text">
@@ -17,7 +19,7 @@ export function HomeHero() {
           <MainButton />
           <Link className="pub-secondary" to="/resources">Browse the Resource Hub</Link>
         </div>
-        {signUpOpen() && <p className="ht-note">Free plan. No card needed.</p>}
+        {open && <p className="ht-note">Free plan. No card needed.</p>}
       </div>
       <div className="ht-hero-visual">
         <DeviceFrame kind="laptop" className="ht-laptop" eager {...SHOTS.h1Laptop} />
