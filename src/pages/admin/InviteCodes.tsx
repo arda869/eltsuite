@@ -5,7 +5,8 @@ import { ask } from '../../lib/ask';
 import { Select } from '../../components/Select';
 import { limitMessage, orgHasRoom, PLANS, type Org } from '../../lib/admin';
 import { codeLink, codeState, deleteCode, makeCode, resendCode, setCodeOff, updateCodeAccess, useCodes, type InviteAccess, type InviteCode } from '../../lib/codes';
-import { Empty, PageHead, Panel, ago, dateStr, useNote } from './ui';
+import { Empty, PageHead, Panel, Setting, Switch, ago, dateStr, useNote } from './ui';
+import { setSignUpOpen, useSignUp } from '../../lib/signup';
 import { deleteInvitationRequest, inviteFromRequest, useInvitationRequests, type InvitationRequest } from '../../lib/invitationRequests';
 
 // Invitation codes: ELT Suite is open by invitation for now. A new teacher types a code in on the
@@ -59,6 +60,20 @@ export function InviteCodes({ org, orgs }: { org?: Org | null; orgs?: Org[] }) {
   const [busy, setBusy] = useState(false);
   const [made, setMade] = useState('');
   const [toast, say] = useNote();
+  const signUp = useSignUp();
+  const [opening, setOpening] = useState(false);
+  const turnSignUp = async (v: boolean) => {
+    if (v && !(await ask('Open sign-up? Anyone can then make a teacher account without an invitation, and the public pages say “Sign up free”. You can turn it off again at any time.', { ok: 'Open sign-up' }))) return;
+    setOpening(true);
+    try {
+      await setSignUpOpen(v, user?.email ?? '');
+      say(v ? 'Sign-up is open' : 'Sign-up is by invitation again');
+    } catch {
+      say('We couldn’t change that just now. Check your connection and try again.');
+    } finally {
+      setOpening(false);
+    }
+  };
   const me = { uid: user?.uid ?? '', name: (profile?.role === 'teacher' ? profile.displayName : '') || user?.displayName || user?.email || 'An admin' };
   const target = org ?? orgs?.find((o) => o.id === forOrg) ?? null;
   const clean = email.trim().toLowerCase();
@@ -217,11 +232,23 @@ export function InviteCodes({ org, orgs }: { org?: Org | null; orgs?: Org[] }) {
       <PageHead
         title="Invitation codes"
         lede={
-          superView
+          superView && signUp?.open
+            ? 'Sign-up is open: anyone can make a teacher account. Codes still work, and a code for an organisation also makes the teacher one of its teachers.'
+            : superView
             ? 'ELT Suite is open by invitation for now. A new teacher types a code in on the sign-in page (“I have an invitation”) to make their account. A code for an organisation also makes them one of its teachers.'
             : `New teachers type one of these codes in on the sign-in page (“I have an invitation”) to make their account and join ${org!.name}.`
         }
       />
+      {superView && (
+        <Panel title="Sign-up">
+          <Setting
+            title="Open sign-up"
+            about={signUp?.open ? `On${signUp.at?.toDate ? ` since ${dateStr(signUp.at.toDate().getTime())}` : ''}. Anyone can make a teacher account without an invitation.` : 'Off. New teachers need an invitation code or an organisation’s invitation.'}
+          >
+            <Switch on={!!signUp?.open} disabled={!signUp || opening} onChange={(v) => void turnSignUp(v)} label="Open sign-up" />
+          </Setting>
+        </Panel>
+      )}
       {superView && (
         <Panel title={`Invitation requests${waiting.length ? ` (${waiting.length})` : ''}`}>
           {requests === null ? null : !waiting.length ? (

@@ -160,9 +160,10 @@ service cloud.firestore {
       allow read: if isSelf(uid) || isOwner()
         || (signedIn() && resource.data.role == 'learner' && teachesClass(resource.data.classId));
       // Teachers join by invitation for now: an invitation code (used up by one in the same write),
-      // an organisation's invitation (its id comes with the profile), or they run ELT Suite.
+      // an organisation's invitation (its id comes with the profile), or they run ELT Suite. When a
+      // super admin turns on Open sign-up (publicSettings/signup), anyone may make a teacher account.
       allow create: if (isSelf(uid) && !learnerAccount() && request.resource.data.role == 'teacher'
-          && (codeUsedNow(request.resource.data.get('code', null)) || invitedHere(request.resource.data.get('invite', null)) || isOwner()))
+          && (codeUsedNow(request.resource.data.get('code', null)) || invitedHere(request.resource.data.get('invite', null)) || isOwner() || signUpIsOpen()))
         || (request.resource.data.role == 'learner' && isTeacher() && (teachesClass(request.resource.data.classId) || runsClass(request.resource.data.classId))
             && countedIn(classData(request.resource.data.classId).get('org', null), 'learners'));
       allow update: if isSelf(uid) && request.resource.data.role == resource.data.role
@@ -1220,6 +1221,11 @@ service cloud.firestore {
         && (codeData(c).get('expires', 0) == 0 || codeData(c).get('expires', 0) > request.time.toMillis())
         && (codeData(c).get('email', '') == '' || codeData(c).get('email', '') == request.auth.token.get('email', '').lower());
     }
+    // A super admin has turned on Open sign-up.
+    function signUpIsOpen() {
+      return exists(/databases/$(database)/documents/publicSettings/signup)
+        && get(/databases/$(database)/documents/publicSettings/signup).data.get('open', false) == true;
+    }
     // The code is open and this same write takes one of its uses, for this account.
     function codeUsedNow(c) {
       return codeOpen(c)
@@ -1376,6 +1382,11 @@ service cloud.firestore {
     match /admin/{key} {
       allow read: if signedIn();
       allow write: if isOwner();
+    }
+    // Settings the public site reads before anyone signs in. signup: { open } is Open sign-up.
+    match /publicSettings/{key} {
+      allow read: if true;
+      allow write: if isOwner() && (key != 'signup' || (request.resource.data.keys().hasOnly(['open', 'at', 'by']) && request.resource.data.open is bool));
     }
     // Profile pictures everyone signed in can see, by chat id (see lib/faces.ts).
     match /faces/{key} {

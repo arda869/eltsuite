@@ -5250,6 +5250,56 @@ const J = {
     await axe(s.p, 'Super Admin: invitation codes', A11Y_FOUND);
     return s;
   },
+  'Open sign-up: a super admin turns it on, the public pages say Sign up free and anyone can make a teacher account': async (b) => {
+    const s = await session(b);
+    await s.p.evaluate(() => {
+      const fs = JSON.parse(localStorage.getItem('mockfs'));
+      fs['superAdmins/teacher@example.com'] = { name: 'Arda', by: 'x', byName: 'The owner', at: Date.now() };
+      localStorage.setItem('mockfs', JSON.stringify(fs));
+    });
+    await s.p.goto(`${BASE}/admin?tab=codes`);
+    const sw = s.p.getByRole('switch', { name: 'Open sign-up', exact: true });
+    await sw.waitFor();
+    if (await sw.getAttribute('aria-checked') !== 'false') throw Error('Open sign-up should start off');
+    await see(s.p, 'text=Off. New teachers need an invitation code', 'the switch says sign-up is by invitation');
+    await sw.click();
+    await s.p.getByRole('button', { name: 'Open sign-up', exact: true }).click();
+    await see(s.p, 'text=Sign-up is open', 'the note that sign-up is open');
+    await s.p.waitForFunction(() => JSON.parse(localStorage.getItem('mockfs'))['publicSettings/signup']?.open === true, null, { timeout: 5000 }).catch(() => { throw Error('Open sign-up was not saved'); });
+    if (await sw.getAttribute('aria-checked') !== 'true') throw Error('Open sign-up did not turn on');
+    await see(s.p, 'text=Anyone can make a teacher account without an invitation', 'the switch says sign-up is open');
+    await axe(s.p, 'Super Admin: open sign-up', A11Y_FOUND);
+    // Someone signed out sees "Sign up free" and makes an account without a code.
+    const p = await s.ctx.newPage();
+    await p.addInitScript(() => sessionStorage.setItem('mockuid', ''));
+    await p.goto(`${BASE}/pricing`);
+    const main = p.locator('.pub-header .pub-header-main');
+    await main.waitFor();
+    if ((await main.innerText()) !== 'Sign up free') throw Error('The main button should say Sign up free once sign-up is open');
+    await main.click();
+    await p.waitForURL(/\/signin/);
+    await p.getByRole('button', { name: 'Make an account', exact: true }).click();
+    await p.getByRole('heading', { name: 'Make your teacher account' }).waitFor();
+    if (await p.locator('text=Teachers join by invitation for now').count()) throw Error('The form still says teachers join by invitation');
+    await p.getByLabel('Your name').fill('Open Teacher');
+    await p.getByLabel('Email').fill('open.teacher@example.org');
+    await p.getByLabel('Password').fill('a-long-password');
+    await p.getByRole('button', { name: 'Make my account', exact: true }).click();
+    await p.waitForFunction(() => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).some(([k, v]) => k.startsWith('users/') && v.email === 'open.teacher@example.org' && v.role === 'teacher' && !v.code), null, { timeout: 15000 }).catch(() => { throw Error('No teacher account was made without a code'); });
+    // Off again: the button asks for an invitation. (Close the new teacher's tab first: two mock tabs
+    // writing at once can overwrite each other's changes.)
+    await p.close();
+    await s.p.bringToFront();
+    await sw.click();
+    await see(s.p, 'text=Sign-up is by invitation again', 'the note that sign-up is closed');
+    if (await sw.getAttribute('aria-checked') !== 'false') throw Error('Open sign-up did not turn off');
+    const q = await s.ctx.newPage();
+    await q.addInitScript(() => sessionStorage.setItem('mockuid', ''));
+    await q.goto(`${BASE}/pricing`);
+    await q.locator('.pub-header .pub-header-main', { hasText: 'Ask for an invitation' }).waitFor();
+    await q.close();
+    return s;
+  },
   'AI usage: admin configures per-user allowances, saves and recovers errors': async (b) => {
     const s = await session(b, { owner: true });
     await s.p.evaluate(() => {const fs=JSON.parse(localStorage.getItem('mockfs')||'{}');fs['users/allowance-user']={role:'learner',displayName:'Allowance learner',email:'allowance@example.test'};localStorage.setItem('mockfs',JSON.stringify(fs));});

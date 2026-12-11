@@ -14,6 +14,7 @@ import { friendlyAuthError } from '../lib/authErrors';
 import { useAuth } from '../lib/auth';
 import { cleanCode, codeProblem, keepCode, keepName, readCode, type InviteCode } from '../lib/codes';
 import { PublicLayout } from '../public/PublicSite';
+import { useSignUpOpen } from '../lib/signup';
 import './welcome.css';
 import { InvitationIntro } from '../components/InvitationIntro';
 
@@ -61,6 +62,8 @@ function codeWanted() {
 // intro: what shows beside the form, for example an organisation's invitation; start: the form filled in.
 export function SignIn({ intro, start }: { intro?: React.ReactNode; start?: { mode?: Mode; name?: string; email?: string } } = {}) {
   const { notInvited } = useAuth();
+  // Open sign-up (Super Admin → Invitation codes): anyone can make a teacher account without a code.
+  const open = useSignUpOpen();
   const linked = start ? '' : codeInLink();
   const [mode, setMode] = useState<Mode>(start?.mode ?? (linked || (!start && codeWanted()) ? 'code' : 'signin'));
   const [name, setName] = useState(start?.name ?? '');
@@ -167,7 +170,9 @@ export function SignIn({ intro, start }: { intro?: React.ReactNode; start?: { mo
 
         {notInvited && !error && (
           <span className="error" role="alert">
-            {notInvited} couldn’t finish account setup without a valid invitation. ELT Suite is invitation-only for now. If you have a code, choose “I have an invitation”.
+            {open
+              ? `${notInvited} couldn’t finish account setup just now. Try again in a moment.`
+              : `${notInvited} couldn’t finish account setup without a valid invitation. ELT Suite is invitation-only for now. If you have a code, choose “I have an invitation”.`}
           </span>
         )}
         {mode === 'create' && code && (
@@ -179,7 +184,7 @@ export function SignIn({ intro, start }: { intro?: React.ReactNode; start?: { mo
             </span>
           </span>
         )}
-        {mode === 'create' && !code && <span className="hint">Teachers join by invitation for now. Use the email your invitation was sent to.</span>}
+        {mode === 'create' && !code && !open && <span className="hint">Teachers join by invitation for now. Use the email your invitation was sent to.</span>}
         {mode === 'code' && (
           <label className="field">
             Invitation code
@@ -253,7 +258,12 @@ export function SignIn({ intro, start }: { intro?: React.ReactNode; start?: { mo
         {mode === 'signin' && !start && (
           <div className="invite-cta">
             <span>New to ELT Suite?</span>
-            <button type="button" className="btn block tall invite-btn" onClick={() => go('code')}>
+            {open && (
+              <button type="button" className="btn block tall invite-btn" onClick={() => go('create')}>
+                Make an account
+              </button>
+            )}
+            <button type="button" className={open ? 'btn link small' : 'btn block tall invite-btn'} onClick={() => go('code')}>
               I have an invitation
             </button>
           </div>

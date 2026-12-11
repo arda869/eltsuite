@@ -111,6 +111,10 @@ teacher one of its teachers. Or an organisation's emailed invitation (`orgInvite
 new profile as `invite`). `firestore.rules` (`users` create, `codeUsedNow`) enforces it: the account, one
 use of the code and the place in the organisation are one write (`loadProfile` in `src/lib/auth.tsx`).
 Without an invitation the new sign-in account is taken back and the sign-in page says why.
+A super admin can turn on Open sign-up (Super Admin → Invitation codes; `publicSettings/signup.open`,
+`src/lib/signup.ts`, `signUpIsOpen()` in the rules). It is off. When on, anyone can make a teacher account
+without a code, sign-in offers “Make an account” and the public main button says “Sign up free”. Before
+turning it on, update the Trust pages, which say teacher accounts need an invitation.
 `functions/notifications/invitations.js` emails organisation invitations and one-email codes
 through Cloud Scheduler every five minutes. `scripts/mail.mjs` is a claimed fallback in the
 GitHub notification job; both use `invitation-delivery-logic.js` to avoid duplicate sends.
