@@ -284,63 +284,6 @@ const J = {
     await s.p.waitForFunction(() => document.activeElement?.value === 'never');
     return s;
   },
-  'One print editor: the Resource Hub paper view is the Classes paper pane, and As a learner sits beside it': async b => {
-    const s = await session(b);
-    await s.p.evaluate(() => {
-      const fs = JSON.parse(localStorage.getItem('mockfs'));
-      fs['superAdmins/teacher@example.com'] = { name: 'Arda', by: 'x', byName: 'The owner', at: Date.now() };
-      localStorage.setItem('mockfs', JSON.stringify(fs));
-    });
-    await s.p.goto(`${BASE}/resource-hub/admin`);
-    await s.p.getByRole('button', { name: '+ New lesson' }).click();
-    await s.p.getByRole('radio', { name: 'Paper' }).click();
-    await s.p.locator('.task-pick').filter({ hasText: 'Learner task' }).first().click();
-    const edit = s.p.getByRole('button', { name: 'Edit task' });
-    if (await edit.isVisible()) await edit.click();
-    await s.p.locator('[aria-label="Learner task"]').fill('Hub paper pane words');
-    // The same pane as Classes: the print engine's page with Fit width and Whole page, no PDF picture.
-    const pane = s.p.locator('.rhl-paper-page .sh-left');
-    await pane.waitFor();
-    await s.p.waitForFunction(() => [...document.querySelectorAll('.rhl-paper-page .sh-hit > div')].some(el => el.shadowRoot?.textContent?.includes('Hub paper pane words')));
-    if (await s.p.locator('.rhl-paper-page .rhe-a4-pages, .rhl-paper-page .rhe-paper-bar').count()) throw Error('The Hub paper view should not keep its own PDF preview.');
-    for (const name of ['Fit width', 'Whole page']) if (!await pane.getByRole('radio', { name }).count()) throw Error(`The paper pane should offer ${name}, as in Classes.`);
-    // Clicking a task on the page opens it, as in Classes.
-    await s.p.locator('.task-pick').filter({ hasText: 'Teacher notes' }).first().click();
-    await s.p.locator('.task-row.on').filter({ hasText: 'Teacher notes' }).waitFor();
-    await pane.locator('.sh-block').first().click();
-    await s.p.locator('.task-row.on').filter({ hasText: 'Learner task' }).waitFor();
-    // As a learner is its own view in the switch.
-    await s.p.getByRole('radio', { name: 'As a learner' }).click();
-    await s.p.locator('.rhe-preview-learner').filter({ hasText: 'Hub paper pane words' }).waitFor();
-    if (await s.p.locator('.rhe-paper-seg[aria-label="What to show"]').count()) throw Error('As a learner should not also be a second switch inside the pane.');
-    return s;
-  },
-  'Resource Hub editor fills the window: no short box with empty space under it, on a large screen': async b => {
-    const s = await session(b);
-    await s.p.evaluate(() => {
-      const fs = JSON.parse(localStorage.getItem('mockfs'));
-      fs['superAdmins/teacher@example.com'] = { name: 'Arda', by: 'x', byName: 'The owner', at: Date.now() };
-      localStorage.setItem('mockfs', JSON.stringify(fs));
-    });
-    await s.p.setViewportSize({ width: 1920, height: 1080 });
-    for (const make of ['+ New activity', '+ New lesson']) {
-      await s.p.goto(`${BASE}/resource-hub/admin`);
-      await s.p.getByRole('button', { name: make, exact: true }).click();
-      for (const look of ['Screen', 'Paper', 'As a learner']) {
-        await s.p.getByRole('radio', { name: look }).click();
-        await s.p.waitForTimeout(400);
-        const m = await s.p.evaluate(() => {
-          const box = sel => document.querySelector(sel)?.getBoundingClientRect();
-          const edit = box('.rhl-paper-edit'), notes = box('.rhe-shell .pn, .rhe-shell .pn-closed, .rhe-shell .presenter-notes');
-          return { vh: innerHeight, editBottom: edit && Math.round(edit.bottom), editHeight: edit && Math.round(edit.height), notesTop: notes && Math.round(notes.top), notesBottom: notes && Math.round(notes.bottom) };
-        });
-        // The editing area runs down to the notes, and the notes sit at the bottom of the window.
-        if (!m.editHeight || m.editHeight < m.vh * 0.6) throw Error(`${make}, ${look}: the editor is a short box (${JSON.stringify(m)}).`);
-        if (m.notesBottom != null && (m.vh - m.notesBottom > 32 || m.notesTop - m.editBottom > 48)) throw Error(`${make}, ${look}: empty space under the editor (${JSON.stringify(m)}).`);
-      }
-    }
-    return s;
-  },
   'One top bar: 36 px controls in one order, text size in your menu, the lesson file bar on one line': async b => {
     const s = await session(b);
     await s.p.setViewportSize({ width: 1440, height: 900 });
@@ -2816,17 +2759,19 @@ const J = {
     if(s.errors.length)throw Error(s.errors.join('; '));
     return s;
   },
-  'Public home, Resource Hub, Tour and pricing: the connected day moves with scrolling, new activities and the workspace, filters win over keywords, open and locked activities, and the Hub editor’s tick boxes': async (b) => {
+  'Public home, Resource Hub, Tour and pricing: the connected day moves with scrolling, new activities and the workspace, filters win over keywords, open and locked activities, and the Hub’s tick boxes': async (b) => {
     const s=await session(b);const p=s.p;
     await p.evaluate(()=>{const fs=JSON.parse(localStorage.getItem('mockfs'));fs['superAdmins/teacher@example.com']={name:'Arda',by:'x',byName:'The owner',at:Date.now()};localStorage.setItem('mockfs',JSON.stringify(fs));});
-    // The editor's two tick boxes, on the Details tab, and the homepage date they record.
+    // The Hub's two tick boxes, beside a linked lesson's details, and the homepage date they record.
     await p.setViewportSize({width:1440,height:900});
+    await p.evaluate(()=>{const fs=JSON.parse(localStorage.getItem('mockfs'));fs['sharedDocs/hublf']={owner:'teacher1',ownerName:'Arda',title:'Plans lesson',kind:'lesson',standaloneLesson:true,docKey:'hublf-key',members:{},memberIds:[],createdAt:Date.now(),updatedAt:Date.now()};localStorage.setItem('mockfs',JSON.stringify(fs));});
     await p.goto(`${BASE}/resource-hub/admin`);
-    await p.getByRole('button',{name:'+ New activity',exact:true}).click();
-    await p.getByRole('radio',{name:'Details',exact:true}).click();
+    await p.getByRole('button',{name:'Link a lesson',exact:true}).click();
+    await p.getByText('Plans lesson').click();await p.getByRole('button',{name:'Link lesson',exact:true}).click();
     await p.getByRole('checkbox',{name:/Open to visitors/}).check();
     await p.getByRole('checkbox',{name:/Show on the homepage/}).check();
     await p.getByText(/In “New in the Resource Hub” since/).waitFor();
+    await p.getByRole('button',{name:'Save',exact:true}).click();
     await p.waitForFunction(()=>Object.entries(JSON.parse(localStorage.getItem('mockfs'))).some(([k,v])=>k.startsWith('resourceHubDrafts/')&&v.openToVisitors===true&&v.onHomeAt>0),null,{timeout:8000}).catch(()=>{throw Error('The tick boxes were not saved with the draft')});
     await p.evaluate(async()=>(await import('/test/public-hub-seed.ts')).seedPublicHub());
     await p.goto(`${BASE}/classes`);await p.getByRole('button',{name:'Account',exact:true}).click();await p.getByRole('menuitem',{name:'Sign out',exact:true}).click();
@@ -2904,37 +2849,9 @@ const J = {
     if(s.errors.length)throw Error(s.errors.join('; '));
     return s;
   },
-  'Resource Hub editor saves by itself with no notes pane, SuiteScript opens at once and keeps its first line, and pictures centre with settings shown in full': async (b) => {
+  'Pictures centre, with their settings shown in full': async (b) => {
     const s=await session(b);const p=s.p;
-    await p.evaluate(()=>{const fs=JSON.parse(localStorage.getItem('mockfs'));fs['superAdmins/teacher@example.com']={name:'Arda',by:'x',byName:'The owner',at:Date.now()};localStorage.setItem('mockfs',JSON.stringify(fs));});
     await p.setViewportSize({width:1440,height:900});
-    await p.goto(`${BASE}/resource-hub/admin`);
-    await p.getByRole('button',{name:'+ New activity',exact:true}).click();
-    await p.getByRole('radio',{name:'Screen'}).click();
-    if(await p.getByRole('button',{name:'Save draft'}).count())throw Error('The Resource Hub editor still has a Save draft button');
-    if(await p.locator('.rhl .pn, .rhl .presenter-notes').count())throw Error('The Resource Hub editor still shows a notes pane under the task');
-    // An empty task is ready to type in, and what you type saves by itself.
-    await p.locator('.frame-body .ProseMirror').first().click();await p.keyboard.type('Read the text and answer the questions.');
-    for(let i=0;i<3;i++)await p.keyboard.press('Backspace');await p.keyboard.press('Control+Backspace');await p.keyboard.type('questions.');
-    await p.waitForFunction(()=>document.querySelector('.rhl-saved')?.textContent==='Saved',null,{timeout:8000}).catch(async()=>{throw Error('The draft did not save by itself: '+await p.locator('.rhl-saved').innerText())});
-    // Teacher notes are a page of their own.
-    await p.locator('.task-pick').filter({hasText:'Teacher notes'}).first().click();
-    await p.locator('.frame-body').getByRole('textbox',{name:'Teacher notes'}).waitFor({timeout:4000}).catch(()=>{throw Error('Teacher notes do not open as their own page')});
-    await p.locator('.task-pick').filter({hasText:'Learner task'}).first().click();
-    // SuiteScript opens straight after typing, whole activity included, with no problem on an untitled draft.
-    await p.locator('.frame-body .ProseMirror').first().click();await p.keyboard.type(' Then compare.');
-    await p.getByRole('button',{name:'SuiteScript',exact:true}).click();await p.getByRole('menuitem',{name:/Edit lesson as SuiteScript/}).click();
-    const code=p.locator('textarea.ss-source__textarea');await code.waitFor();await p.waitForTimeout(800);
-    if(await p.locator('.rhl-error').count())throw Error('SuiteScript asks first: '+await p.locator('.rhl-error').innerText());
-    if(!(await code.inputValue()).includes('Then compare.'))throw Error('SuiteScript opened without the latest typing');
-    const status=()=>p.locator('.ss-source__status button').first().innerText();
-    if(/problem/.test(await status()))throw Error('A new activity opens in SuiteScript with '+await status());
-    // Ctrl+Backspace at the start of line 2 leaves “SuiteScript v1” alone.
-    await code.evaluate(t=>{t.focus();const i=t.value.indexOf('\n')+1;t.setSelectionRange(i,i);});
-    await p.keyboard.press('Control+Backspace');await p.keyboard.press('Backspace');await p.waitForTimeout(400);
-    if(!(await code.inputValue()).startsWith('SuiteScript v1\n@activity('))throw Error('Backspace removed part of the SuiteScript v1 line');
-    if(/problem/.test(await status()))throw Error('Backspace at the top made a problem: '+await status());
-    await p.keyboard.press('Escape');await code.waitFor({state:'detached',timeout:5000}).catch(()=>{});
     // A picture's settings show in full beside it, and Centre centres it.
     await p.goto(`${BASE}/dev.html?seed&as=teacher`);await p.waitForFunction(()=>window.__mockReady);
     const demo=await p.evaluate(async()=>(await import('/test/public-shots-seed.ts')).seedPublicShots());
@@ -2950,6 +2867,44 @@ const J = {
     await pop.getByRole('radio',{name:'Centre'}).click();await p.waitForTimeout(300);
     const mid=await p.evaluate(()=>{const e=document.querySelector('.ProseMirror[aria-label=Task]').getBoundingClientRect();const q=[...document.querySelectorAll('.pic-node .pic')].pop().getBoundingClientRect();return Math.abs((q.left+q.width/2)-(e.left+e.width/2));});
     if(mid>24)throw Error(`Centre leaves the picture ${Math.round(mid)}px off the middle`);
+    if(s.errors.length)throw Error(s.errors.join('; '));
+    return s;
+  },
+  'Resource Hub: a super admin links a lesson from My Files, publishes its tasks and notes with the Hub details, sees when it changes, and clears old drafts': async (b) => {
+    const s=await session(b);const p=s.p;
+    await p.setViewportSize({width:1440,height:900});
+    await p.evaluate(()=>{const fs=JSON.parse(localStorage.getItem('mockfs'));
+      fs['superAdmins/teacher@example.com']={name:'Arda',by:'x',byName:'The owner',at:Date.now()};
+      fs['resourceHubDrafts/old1']={id:'old1',title:'Old draft',resourceType:'activity',collectionId:'otp',number:'7',summary:'',focus:'',level:'A2',minutes:30,interaction:'Pairs',prep:'Print',mode:'Face-to-face and online',energy:2,state:'draft',revision:1,publishedRevision:null,publishedAt:null,sections:[],authorUid:'teacher1',updatedAt:Date.now()};
+      fs['sharedDocs/hubl']={owner:'teacher1',ownerName:'Arda',title:'Talk about plans',kind:'lesson',standaloneLesson:true,docKey:'hubl-key',members:{},memberIds:[],createdAt:Date.now(),updatedAt:Date.now()};
+      fs['sharedDocs/hubl/tasks/t1']={order:0,kind:'task',title:'Gaps',instructions:'Type the missing words.',hidden:false,locked:false,content:{type:'doc',content:[{type:'paragraph',content:[{type:'text',text:'I have been to Paris.'}]}]}};
+      fs['sharedDocs/hubl/tasks/t2']={order:1,kind:'task',title:'Talk',instructions:'Talk to a partner.',hidden:false,locked:false,content:{type:'doc',content:[{type:'paragraph',content:[{type:'text',text:'What are you going to do?'}]}]}};
+      fs['sharedDocs/hubl/taskNotes/t1']={text:'Check the past participles.'};
+      localStorage.setItem('mockfs',JSON.stringify(fs));});
+    await p.goto(`${BASE}/resource-hub/admin`);
+    if(await p.getByRole('button',{name:/New activity|New lesson/}).count())throw Error('The old Hub editor can still make drafts');
+    await p.getByText(/1 draft from the old Hub editor/).waitFor();
+    await p.getByRole('button',{name:'Delete old drafts',exact:true}).click();await p.getByRole('button',{name:'Delete draft',exact:true}).click();
+    await p.waitForFunction(()=>!JSON.parse(localStorage.getItem('mockfs'))['resourceHubDrafts/old1'],null,{timeout:5000}).catch(()=>{throw Error('The old draft was not deleted')});
+    await p.getByRole('button',{name:'Link a lesson',exact:true}).click();
+    await p.getByText('Talk about plans').click();await p.getByRole('button',{name:'Link lesson',exact:true}).click();
+    await p.getByText(/2 tasks for learners · 1 task with notes/).waitFor();
+    await p.getByLabel('Short summary').fill('Learners talk about plans.');
+    await p.getByLabel('Language focus').fill('going to');
+    await p.getByLabel('Activity description').fill('A short speaking lesson.');
+    await p.getByLabel('Lead in').fill('Ask about the weekend.');
+    await p.getByRole('button',{name:'Publish',exact:true}).click();
+    await p.getByText(/Published\. Teachers see this copy/).waitFor({timeout:30000}).catch(async()=>{throw Error('Publishing failed: '+(await p.locator('.rhe-error').allInnerTexts()).join(' '))});
+    const pub=await p.evaluate(()=>Object.entries(JSON.parse(localStorage.getItem('mockfs'))).filter(([k])=>/^resourceHubPublished\/[^/]+$/.test(k)).map(([k,v])=>({id:k.split('/')[1],description:v.description,leadIn:v.leadIn,sections:v.sections.map(x=>x.audience+':'+x.title)})));
+    if(pub.length!==1||pub[0].sections.join('|')!=='learner:Gaps|teacher:Notes · Gaps|learner:Talk'||pub[0].description!=='A short speaking lesson.'||pub[0].leadIn!=='Ask about the weekend.')throw Error('Published: '+JSON.stringify(pub));
+    // A change to the lesson shows here, ready to publish again.
+    await p.evaluate(()=>{const fs=JSON.parse(localStorage.getItem('mockfs'));fs['sharedDocs/hubl/tasks/t2'].title='Talk more';localStorage.setItem('mockfs',JSON.stringify(fs));});
+    await p.getByRole('button',{name:'Check the lesson again',exact:true}).click();
+    await p.getByText(/The lesson has changed since you published it/).waitFor();
+    // Teachers see the details under About this activity.
+    await p.goto(`${BASE}/resource-hub?activity=lesson-${pub[0].id}`);
+    await p.getByText('About this activity').click();
+    await p.getByText('Ask about the weekend.').waitFor();
     if(s.errors.length)throw Error(s.errors.join('; '));
     return s;
   },

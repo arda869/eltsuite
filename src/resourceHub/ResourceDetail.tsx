@@ -46,6 +46,8 @@ export function ResourceGlance({ activity }: { activity: HubActivity }) {
       <span className="rh-glance-ic" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={GLANCE_ICONS[k]} /></svg></span>
       <span className="rh-glance-t"><small>{label}</small><b title={value}>{value}</b></span>
     </li>)}</ul>
+    {activity.description && <p className="rh-glance-do"><small>About the activity</small>{activity.description}</p>}
+    {activity.leadIn && <p className="rh-glance-do"><small>Lead in</small>{activity.leadIn}</p>}
   </section>;
 }
 

@@ -230,6 +230,15 @@ own microphone on their own device at full quality; the levels (`studios/{id}/li
 everyone watch the tracks grow. Everyone can open all the tracks afterwards. A recording stops at
 `admin/studio.maxMinutes` (20 unless a super admin changes it in Sounds for everyone).
 
+## Resource Hub publishing
+
+The Resource Hub has no editor of its own. A super admin makes the lesson in My Files (the same
+lesson editor as Classes), then links it in Resource Hub → Publishing (`ResourceHubAdminPage.tsx`).
+The link record is `resourceHubDrafts/{id}` with `sourceFile`, and keeps every Hub detail, with
+`description` and `leadIn`. Publish copies the lesson (`hubLessonLink.ts`): each task becomes a learner
+section and its Notes a teacher section; pictures travel inside the copy. `sourceHash` shows when the
+lesson has changed since. Drafts without `sourceFile` came from the old Hub editor and can be deleted.
+
 ## Resource Hub insights
 
 `recordResourceHubMetric` counts opens, PDFs, Class copies, saves, live teaching and AI adaptations,

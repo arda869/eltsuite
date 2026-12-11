@@ -374,3 +374,20 @@ html:root .shell.rhe-shell { padding-inline:12px; }
 .rhe-tick input { width: 18px; height: 18px; margin: 2px 0 0; flex: none; accent-color: var(--accent, #c8764a); }
 .rhe-tick span { display: grid; gap: 4px; }
 .rhe-tick small { color: var(--muted, #66615b); font-size: 13px; }
+
+/* Publishing a lesson from My Files (ResourceHubAdminPage: LinkedResource and LessonPicker). */
+.rhe-linked { display: flex; flex-direction: column; gap: 24px; max-width: 1040px; margin: 0 auto; }
+.rhe-linked .rhe-page-head { margin-bottom: 0; align-items: start; }
+.rhe-linked .rhe-page-head h1 { font-size: clamp(28px, 3vw, 40px); }
+.rhe-linked .rh-back { display: block; width: fit-content; margin-bottom: 12px; }
+.rhe-linked .rhe-head-actions { display: flex; align-items: center; gap: 8px; }
+.rhe-linked .rhe-edit-card { min-height: 0; }
+.rhe-linked .rhe-wide-field { display: flex; flex-direction: column; gap: 4px; margin-top: 16px; }
+.rhe-linked .rhe-source-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 8px; }
+.rhe-changed { margin: 0 0 8px; padding: 8px 12px; border-radius: 8px; background: #f7e9d9; color: #7d4a26; font: 600 13px/1.45 var(--sans); }
+.rhe-note { margin: 0; color: #4f5a24; font: 600 13px var(--sans); }
+.rhe-old-drafts { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 0 0 24px; padding: 12px 16px; border: 1px solid var(--rh-border, #d6d3cd); border-radius: 12px; background: #faf8f2; font: 400 14px/1.5 var(--sans); }
+.rhe-link-dialog { width: min(560px, calc(100vw - 32px)); display: flex; flex-direction: column; gap: 12px; }
+.rhe-link-dialog h2 { margin: 0; }
+.rhe-link-dialog .rhe-card-intro { margin: 0; }
+.rhe-link-dialog .rhe-link-actions { display: flex; gap: 8px; align-items: center; }
