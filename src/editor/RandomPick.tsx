@@ -3,6 +3,20 @@ import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, type NodeViewP
 import { newId } from '../lib/tasks';
 import { Grip } from './nodes';
 import { PICK_LOOKS, PICK_SYMBOLS, PickStage, type PickLook } from '../components/PickStage';
+import { useState } from 'react';
+import { ItemGrid, type GridChange, type GridColumn } from '../communicative/ItemGrid';
+import { moveChild } from '../communicative/moveChild';
+import { plainText, type ActivityItem } from '../communicative/model';
+import '../communicative/pieces.css';
+import type { Node as PMNode } from '@tiptap/pm/model';
+
+// The cards as a table, the same one the communicative activities use: a name and the words on each card.
+// Pictures, formatting and questions go in the cards themselves (Pictures and formatting).
+const PICK_COLUMNS = (mode: PickMode): GridColumn[] => [
+  { key: 'title', label: mode === 'wheel' ? 'Label on the wheel' : 'Card name', width: '1fr', placeholder: mode === 'wheel' ? 'Optional' : 'Optional, shown after it’s drawn', get: (i) => i.title ?? '' },
+  { key: 'text', label: 'Card text', width: '2fr', placeholder: 'What learners read', get: (i) => plainText(i.content) },
+];
+const plainCard = (n: PMNode) => { let ok = true; n.content.forEach((child) => { if (child.type.name !== 'paragraph') ok = false; else child.content.forEach((t) => { if (!t.isText) ok = false; }); }); return ok; };
 
 // A small, non-interactive preview of how learners will see it.
 function PickPreview({ mode, look, symbol, titles }: { mode: PickMode; look: PickLook; symbol: string; titles: string[] }) {
@@ -29,6 +43,29 @@ function RandomPickView(props: NodeViewProps) {
   const repeat = !!node.attrs.repeat;
   const play = node.attrs.play === 'class' ? 'class' : 'own';
   const whoDraws = node.attrs.whoDraws === 'anyone' ? 'anyone' : 'teacher';
+  const [showCards, setShowCards] = useState(false);
+  const here = () => (typeof getPos === 'function' ? getPos() : undefined);
+  const items: ActivityItem[] = node.content.content.map((c, i) => ({ id: String(c.attrs.id ?? i), title: String(c.attrs.title ?? ''), content: c.toJSON().content ?? [] }));
+  // The table writes straight into the cards, in one step (one undo).
+  const applyGrid = (changes: GridChange[], add: number) => {
+    const pos = here(); if (typeof pos !== 'number') return;
+    editor.commands.command(({ tr, state }) => {
+      const { pickCard, paragraph } = state.schema.nodes;
+      const childAt = (n: number) => { const parent = tr.doc.nodeAt(pos); if (!parent || n >= parent.childCount) return null; let at = pos + 1; for (let i = 0; i < n; i++) at += parent.child(i).nodeSize; return { at, node: parent.child(n) }; };
+      if (add > 0) { const parent = tr.doc.nodeAt(pos); if (!parent) return false; tr.insert(pos + parent.nodeSize - 1, Array.from({ length: add }, () => pickCard.create({ title: '' }, paragraph.create()))); }
+      for (const ch of [...changes].sort((a, b) => b.row - a.row)) {
+        const card = childAt(ch.row); if (!card) continue;
+        if (ch.key === 'title') tr.setNodeMarkup(card.at, undefined, { ...card.node.attrs, title: ch.value });
+        else if (ch.key === 'text' && plainCard(card.node)) tr.replaceWith(card.at + 1, card.at + card.node.nodeSize - 1, paragraph.create(null, ch.value ? state.schema.text(ch.value) : null));
+      }
+      return true;
+    });
+  };
+  const removeRows = (rows: number[]) => {
+    const pos = here(); if (typeof pos !== 'number') return;
+    const drop = [...new Set(rows)].sort((a, b) => b - a).slice(0, Math.max(0, node.childCount - 1));
+    editor.commands.command(({ tr }) => { for (const n of drop) { const parent = tr.doc.nodeAt(pos); if (!parent || n >= parent.childCount) continue; let at = pos + 1; for (let i = 0; i < n; i++) at += parent.child(i).nodeSize; tr.delete(at, at + parent.child(n).nodeSize); } return true; });
+  };
   const addCard = () => {
     const pos = typeof getPos === 'function' ? getPos() : undefined;
     if (typeof pos !== 'number') return;
@@ -36,7 +73,7 @@ function RandomPickView(props: NodeViewProps) {
     editor.chain().insertContentAt(end, newPickCard(node.childCount)).focus(end + 2).run();
   };
   return (
-    <NodeViewWrapper className={'pick-node block-node mode-' + mode + (selected ? ' is-selected' : '')}>
+    <NodeViewWrapper className={'pick-node block-node mode-' + mode + (selected ? ' is-selected' : '') + (showCards ? '' : ' pick-cards-hidden')}>
       <div className="mcq-tools pick-tools" contentEditable={false}>
         <Grip editor={editor} getPos={getPos} />
         <span className="block-label">Random pick</span>
@@ -101,15 +138,17 @@ function RandomPickView(props: NodeViewProps) {
       <div className="pick-preview" contentEditable={false}>
         <PickPreview mode={mode} look={(node.attrs.look ?? 'graphite') as PickLook} symbol={node.attrs.symbol ?? '✦'} titles={node.content.content.map((c) => c.attrs.title as string)} />
       </div>
-      <NodeViewContent className="pick-cards" />
-      <div className="pick-foot" contentEditable={false}>
-        <button type="button" className="btn small-btn dashed" onClick={addCard}>
-          + Add card
-        </button>
-        <span className="hint">
-          {node.childCount} {node.childCount === 1 ? 'card' : 'cards'} · cards can hold text, images and questions. Questions only count once their card is drawn.
-        </span>
+      <div className="ca-grid-wrap" contentEditable={false}>
+        <div className="ca-grid-head"><b>Cards</b><span className="hint">{node.childCount} {node.childCount === 1 ? 'card' : 'cards'}</span><button type="button" className="btn small-btn ca-cards-toggle" aria-expanded={showCards} onClick={() => setShowCards((v) => !v)}>{showCards ? 'Hide pictures and formatting' : 'Pictures and formatting'}</button></div>
+        <ItemGrid columns={PICK_COLUMNS(mode)} items={items} label="Cards" minRows={1} onChange={applyGrid} onRemove={removeRows} onMove={(from, to) => { const pos = here(); if (typeof pos === 'number') moveChild(editor, pos, from, to); }} />
       </div>
+      <NodeViewContent className="pick-cards" />
+      {showCards && <div className="pick-foot" contentEditable={false}>
+        <button type="button" className="btn small-btn dashed" onClick={addCard}>
+          Add a card
+        </button>
+        <span className="hint">Cards can hold text, pictures and questions. Questions only count once their card is drawn.</span>
+      </div>}
     </NodeViewWrapper>
   );
 }

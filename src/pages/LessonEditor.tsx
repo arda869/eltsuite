@@ -33,6 +33,7 @@ import { InstructionPair } from '../editor/InstructionPair';
 import { Loader } from '../components/Loader';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { ActivitySideSlot } from '../communicative/sideSlot';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { doc, getDoc, getDocs, writeBatch, onSnapshot, orderBy, query, updateDoc } from 'firebase/firestore';
 import type { SharedDoc } from '../lib/sharedDocs';
@@ -1462,7 +1463,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
             </aside>
           )}
 {task && draft && suiteStructure !== 'task' && !viewer && !preview && !(teachingHere && !editWhileTeaching) && (
-            <aside className="task-side folds" aria-label="Task settings"><LessonSettingsTabs>
+            <aside className="task-side folds" aria-label="Task settings"><ActivitySideSlot /><LessonSettingsTabs>
               {panels.compact && <button className="btn small-btn compact-panel-close" onClick={panels.toggleRight}>Close task settings</button>}
               {questionIds(draft.content).some(q=>questionAcceptsTypedAnswer(q.type))&&<Fold id="spelling" title="Question spelling" open={fold} setOpen={setFold}>
                 <p className="hint">The class spelling rule applies by default. Tick a question to reverse that rule for its answer.</p>

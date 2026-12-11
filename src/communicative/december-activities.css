@@ -116,3 +116,9 @@
 @media (max-width: 580px) { .ca-form-fields { grid-template-columns: 1fr; } .ca-form { padding: 14px; } .ca-memory-groups { gap: 8px; } .ca-memory-groups > section { padding: 7px; } .ca-maze > button { min-height: 54px; padding: 10px 4px; font-size: 13px; } }
 @media (prefers-reduced-motion: reduce) { .ca-maze > button.wrong { animation: none; } }
 .ca-form-picture img { display: block; max-width: 160px; max-height: 96px; margin: 0 0 8px; border-radius: 8px; }
+
+/* In the editor's right-hand pane: the learner tracking sits above the task's settings. */
+.ca-side-slot:empty { display: none; }
+.ca-side-slot { display: grid; gap: 12px; margin-bottom: 12px; }
+.ca-side-slot .ca-progress-people { max-height: 260px; }
+.ca-side-slot .ca-progress-response dl { max-height: 240px; }

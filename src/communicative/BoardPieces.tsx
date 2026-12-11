@@ -85,24 +85,28 @@ export function Pawns({ stage, people, positions, colourOf, initialsOf, activeId
 
 const FACE_TURN: Record<number, [number, number]> = { 1: [0, 0], 2: [0, -90], 3: [-90, 0], 4: [90, 0], 5: [0, 90], 6: [0, 180] };
 const PIPS: Record<number, number[]> = { 1: [5], 2: [1, 9], 3: [1, 5, 9], 4: [1, 3, 7, 9], 5: [1, 3, 5, 7, 9], 6: [1, 3, 4, 6, 7, 9] };
-/** A real die: a cube in 3D that tumbles over and over and lands showing the number rolled. */
+/** A real die, thrown onto a felt tray: it comes in from the side, bounces twice as it tumbles, and
+ *  settles showing the number rolled. Each throw starts the toss again; with reduced motion it just lands. */
 export function Die3D({ face, rollKey, onRoll, disabled, label }: { face: number; rollKey: string; onRoll: () => void; disabled: boolean; label: string }) {
   const turns = useRef(0);
   const last = useRef(rollKey);
   if (last.current !== rollKey) { last.current = rollKey; turns.current += 1; }
   const [x, y] = FACE_TURN[face] ?? [0, 0];
   // Whole turns only, so the cube always lands with the rolled face to the front.
-  const spinX = turns.current * 720;
-  const spinY = turns.current * 1080;
+  const spinX = turns.current * 360;
+  const spinY = turns.current * 720;
   return (
     <button type="button" className="bp-die" disabled={disabled} onClick={onRoll} aria-label={label}>
-      <span className="bp-tilt">
-        <span className="bp-cube" style={{ transform: `rotateX(${x + spinX}deg) rotateY(${y + spinY}deg)` }}>
-          <span className="bp-core" />
-          {[1, 2, 3, 4, 5, 6].map((f) => <span key={f} className={`bp-face f${f}`}>{Array.from({ length: 9 }, (_, n) => <i key={n} className={PIPS[f].includes(n + 1) ? 'on' : ''} />)}</span>)}
+      <span className="bp-tray" aria-hidden="true" />
+      <span key={turns.current} className={'bp-toss' + (turns.current ? ' go' : '')}>
+        <span className="bp-die-shadow" />
+        <span className="bp-tilt">
+          <span className="bp-cube" style={{ transform: `rotateX(${x + spinX}deg) rotateY(${y + spinY}deg)` }}>
+            <span className="bp-core" />
+            {[1, 2, 3, 4, 5, 6].map((f) => <span key={f} className={`bp-face f${f}`}>{Array.from({ length: 9 }, (_, n) => <i key={n} className={PIPS[f].includes(n + 1) ? 'on' : ''} />)}</span>)}
+          </span>
         </span>
       </span>
-      <span className="bp-die-shadow" />
     </button>
   );
 }

@@ -1,3 +1,4 @@
+import { ActivitySideSlot } from '../communicative/sideSlot';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { WinPopOutIcon } from './Window';
 import { calAttrs, calendarResponseText } from '../lib/calendar';
@@ -193,7 +194,8 @@ export function LivePanel({ classId, taskId, content, answerKey, presence, revea
   }, [open?.learnerId, open?.qid]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <aside ref={panel} className="task-side live-panel" aria-label="Live answers" onScroll={(e) => { const element = e.currentTarget, top = element.scrollTop, saved = PLACES.get(placeKey) ?? place; const available = Math.max(0, element.scrollHeight - element.clientHeight); if (saved.scroll > available && Math.abs(top - available) < 2) return; PLACES.set(placeKey, { ...saved, scroll: top }); }}>
+    <aside ref={panel} className="task-side live-panel" aria-label="Live answers" onScroll={(e) => { const element = e.currentTarget, top = element.scrollTop, saved = PLACES.get(placeKey) ?? place; const available = Math.max(0, element.scrollHeight - element.clientHeight); if (saved.scroll > available && Math.abs(top - available) < 2) return; PLACES.set(placeKey, { ...saved, scroll: top }); }}>      <ActivitySideSlot />
+
       {onPopOut && <div className="lp-popout-control"><button type="button" className="btn small-btn lp-popout-btn" onClick={onPopOut}><WinPopOutIcon />Open in a separate window</button>{popoutBlocked && <span className="hint" role="alert">Your browser blocked the separate window. Allow pop-ups for ELT Suite, then try again. Your controls are still here.</span>}</div>}
       {detail && <LearnerDetail classId={classId} taskId={taskId} learner={detail} answer={byLearner[detail.id]} content={content} answerKey={answerKey} onClose={() => setDetail(null)} onSpotlight={onSpotlight} codes={codes} annotations={annotations} />}
       {people}

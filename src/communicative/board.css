@@ -78,7 +78,15 @@
 .ca-board-wrap .ca-sq, .bp-spot .ca-sq { position: relative; padding: 30px 8px 8px; justify-content: flex-end; font-family: var(--serif); border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--hair)); border-radius: 10px; }
 .ca-board-wrap .ca-sq .ca-sq-n, .bp-spot .ca-sq .ca-sq-n { position: absolute; top: 7px; left: 7px; color: var(--accent-text); font: 700 11px var(--sans); }
 .ca-counter-slot { position: absolute; right: 4px; top: 4px; width: min(60%, 58px); height: 24px; }
-.ca-board-wrap .ca-sq-text { display: block; overflow: visible; -webkit-line-clamp: unset; font: inherit; line-height: 1.35; }
+/* Words fit their square: each square is its own container, so the type follows the square's size
+   and the length of the words; very long words fade out at the bottom (the card beside the board, and
+   the tooltip, show them in full). Many squares or long questions never spill over. */
+.ca-board-wrap .ca-sq, .bp-spot .ca-sq { container-type: size; padding: clamp(18px, calc(var(--sq, 120px) * .24), 30px) clamp(4px, calc(var(--sq, 120px) * .06), 8px) clamp(4px, calc(var(--sq, 120px) * .06), 8px); }
+.ca-board-wrap .ca-sq-text, .bp-spot .ca-sq-text { display: block; overflow: hidden; -webkit-line-clamp: unset; max-height: 100%; font: inherit; line-height: 1.22; font-size: clamp(8px, 13cqmin, 17px); hyphens: auto; overflow-wrap: break-word; }
+.ca-sq-text[data-len='m'] { font-size: clamp(8px, 11cqmin, 15px); }
+.ca-sq-text[data-len='l'] { font-size: clamp(7.5px, 9.5cqmin, 13.5px); }
+.ca-sq-text[data-len='xl'] { font-size: clamp(7px, 8.2cqmin, 12.5px); }
+.ca-sq-text:is([data-len='l'], [data-len='xl']) { -webkit-mask-image: linear-gradient(#000 calc(100% - 1.1em), transparent); mask-image: linear-gradient(#000 calc(100% - 1.1em), transparent); }
 .ca-board-wrap .ca-sq:is(.start,.finish,.back,.miss,.again) { background: var(--accent-text); color: #fff; font-family: var(--sans); font-weight: 600; }
 .ca-board-wrap .ca-sq:is(.start,.finish,.back,.miss,.again) .ca-sq-n { color: #fff; opacity: .8; }
 .ca-sq.finish .ca-sq-text { background: transparent; color: inherit; padding: 0; }
@@ -105,9 +113,50 @@
 .bp-arrows { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; }
 .bp-arrows path { fill: none; stroke: var(--accent-text); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .bp-border .bp-spot .ca-sq { border-radius: 8px; }
-.bp-spot.round .ca-sq { padding: 30px 12% 12%; }
+.bp-spot.round .ca-sq { padding: clamp(16px, 22%, 30px) 12% 12%; }
 .ca-board-ladders .ca-sq-text { position: relative; z-index: 2; background: var(--paper); color: var(--ink); padding: 3px; border-radius: 4px; }
 .ca-board-ladders .ca-sq:is(.start,.finish,.back,.miss,.again) .ca-sq-text { background: var(--accent-text); color: #fff; }
 
 .bp-ring .bp-spot .ca-sq { overflow-wrap: anywhere; font-size: clamp(9px, 1.3cqw, 13px); line-height: 1.18; }
 .bp-ring .bp-spot .ca-sq .ca-sq-text { line-height: 1.18; }
+
+/* The throw: a felt tray in the class tint; the die comes in from the left, bounces twice as it
+   tumbles and settles. Its shadow shrinks while it is in the air and sharpens when it lands. */
+.bp-die { width: 120px; height: 88px; isolation: isolate; }
+.bp-tray { position: absolute; inset: 4px 0; z-index: -2; border-radius: 18px; background: radial-gradient(120% 90% at 50% 40%, color-mix(in srgb, var(--accent, #c0533a) 14%, #f6f1ea), color-mix(in srgb, var(--accent, #c0533a) 22%, #ebe3d8)); box-shadow: inset 0 2px 6px rgba(60, 40, 20, .18), inset 0 0 0 1px rgba(60, 40, 20, .08); }
+.bp-toss { position: absolute; inset: 0; transform-style: preserve-3d; }
+.bp-toss .bp-die-shadow { z-index: -1; }
+.bp-cube { transition: transform 1.15s cubic-bezier(.12, .62, .22, 1); }
+.bp-toss.go { animation: bp-throw 1.15s cubic-bezier(.3, .7, .35, 1) both; }
+.bp-toss.go .bp-die-shadow { animation: bp-throw-shadow 1.15s cubic-bezier(.3, .7, .35, 1) both; }
+@keyframes bp-throw {
+  0% { transform: translate(-44px, -30px) scale(1.16); }
+  36% { transform: translate(-12px, 0) scale(1); }
+  50% { transform: translate(-2px, -12px) scale(1.05); }
+  64% { transform: translate(6px, 0) scale(1); }
+  76% { transform: translate(8px, -3px) scale(1.01); }
+  88% { transform: translate(4px, 0) scale(1); }
+  100% { transform: translate(0, 0) scale(1); }
+}
+@keyframes bp-throw-shadow {
+  0% { opacity: .25; transform: translate(10px, 26px) scale(.6); filter: blur(4px); }
+  36%, 64%, 88%, 100% { opacity: 1; transform: none; filter: none; }
+  50% { opacity: .55; transform: translate(4px, 10px) scale(.8); filter: blur(2px); }
+}
+@media (prefers-reduced-motion: reduce) { .bp-toss.go, .bp-toss.go .bp-die-shadow { animation: none; } .bp-cube { transition: none; } }
+
+/* On screen the board looks like its printed colour copy: a light grey band, white squares with the
+   words at the foot in Fraunces, small grey numbers, START and FINISH in ink, special squares tinted. */
+.ca-board-wrap .ca-board:not(.ca-board-ladders, .ca-board-spiral) { background: #ecebe7; border-radius: 12px; padding: 12px; gap: 7px; }
+.ca-board-wrap .ca-board:not(.ca-board-ladders, .ca-board-spiral) .ca-sq:not(.start, .finish, .back, .miss, .again) { background: #fff; color: #262420; border: 0; box-shadow: none; }
+.ca-board-wrap .ca-board .ca-sq .ca-sq-n { color: #a9a49d; font: 800 11px var(--sans); }
+.ca-board-wrap .ca-board:not(.ca-board-ladders, .ca-board-spiral) .ca-sq:is(.start, .finish) { background: #262420; color: #fff; border: 0; box-shadow: none; font: 800 13px var(--sans); letter-spacing: .1em; text-transform: uppercase; }
+.ca-board-wrap .ca-board:not(.ca-board-ladders, .ca-board-spiral) .ca-sq:is(.start, .finish) .ca-sq-n { color: var(--accent); opacity: 1; }
+.ca-board-wrap .ca-board:not(.ca-board-ladders, .ca-board-spiral) .ca-sq:is(.back, .miss, .again) { background: var(--tint); color: var(--accent-text); border: 0; box-shadow: none; font: 700 12px/1.2 var(--sans); }
+.ca-board-wrap .ca-board:not(.ca-board-ladders, .ca-board-spiral) .ca-sq:is(.back, .miss, .again) .ca-sq-n { color: var(--accent-text); }
+.ca-board-wrap .ca-board .ca-sq.landed { box-shadow: 0 0 0 3px var(--accent); }
+:root[data-theme='dark'] .ca-board-wrap .ca-board:not(.ca-board-ladders, .ca-board-spiral) { background: #2b2926; }
+/* The snake board, as printed: every other square in the light class tint, START and FINISH solid in the accent. */
+.ca-board-wrap .ca-board.ca-board-snake .ca-sq:nth-child(even of .ca-sq):not(.start, .finish, .special, .back, .miss, .again) { background: var(--tint); }
+.ca-board-wrap .ca-board.ca-board-snake .ca-sq:is(.start, .finish) { background: var(--accent); color: #fff; }
+.ca-board-wrap .ca-board.ca-board-snake .ca-sq:is(.start, .finish) .ca-sq-n { color: #fff; }
