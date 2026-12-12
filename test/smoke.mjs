@@ -148,6 +148,9 @@ async function axe(p, name, out) {
   if (!A11Y) return;
   await p.addScriptTag({ content: readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8') });
   const r = await p.evaluate(async () => {
+    // Measure the page as people see it, not halfway through a dialog fading in.
+    const finite = document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity);
+    await Promise.race([Promise.allSettled(finite.map((a) => a.finished)), new Promise((r) => setTimeout(r, 2000))]);
     const res = await window.axe.run(document, { resultTypes: ['violations'], runOnly: ['wcag2a', 'wcag2aa'] });
     return res.violations.map((v) => ({ id: v.id, impact: v.impact, help: v.help, n: v.nodes.length, where: v.nodes.slice(0, 3).map((x) => x.target.join(' ')), details: v.nodes.slice(0, 3).map((x) => x.failureSummary) }));
   });
@@ -2676,9 +2679,9 @@ const J = {
     const list=tools.getByRole('tablist',{name:'Tools'});
     if(await list.getAttribute('aria-orientation')!=='vertical')throw Error('The tools list is not vertical');
     const names=(await list.getByRole('tab').allInnerTexts()).map(t=>t.trim());
-    if(names.join('|')!=='Pronunciation|Communicative activities|Partner sheets|Worksheet view|Recordings|Lesson assistant')throw Error('The tools are not the agreed six: '+names.join('|'));
+    if(names.join('|')!=='Sounds and stress|Communicative activities|Partner sheets|Worksheet view|Recordings|Lesson assistant')throw Error('The tools are not the agreed six: '+names.join('|'));
     const captions={
-      'Pronunciation':'Mark stress, the schwa, linking and phonemic symbols on any text, the way you would on the board.',
+      'Sounds and stress':'Mark stress, the schwa, linking and phonemic symbols on any text, the way you would on the board.',
       'Communicative activities':'Board games, bingo, cards and dominoes, ready to fill with your language.',
       'Partner sheets':'Make Learner A and Learner B versions of an information gap in one place.',
       'Worksheet view':'Your lesson becomes A4 pages laid out like a coursebook, in colour or black and white.',
@@ -2687,19 +2690,19 @@ const J = {
     };
     const shown=async()=>{const t=list.locator('[role=tab][aria-selected=true]');const id=await t.getAttribute('aria-controls');const panel=p.locator('#'+id);if(!await panel.isVisible())throw Error('The chosen tab’s panel is hidden');return {name:(await t.innerText()).trim(),caption:(await panel.locator('p').innerText()).trim()};};
     let now=await shown();
-    if(now.name!=='Pronunciation'||now.caption!==captions.Pronunciation)throw Error('The first tool is not shown first with its caption');
+    if(now.name!=='Sounds and stress'||now.caption!==captions['Sounds and stress'])throw Error('The first tool is not shown first with its caption');
     await p.waitForTimeout(4000);
-    if((await shown()).name!=='Pronunciation')throw Error('The tools move on by themselves');
-    await list.getByRole('tab',{name:'Pronunciation'}).focus();
+    if((await shown()).name!=='Sounds and stress')throw Error('The tools move on by themselves');
+    await list.getByRole('tab',{name:'Sounds and stress'}).focus();
     for(const name of names.slice(1)){
       await p.keyboard.press('ArrowDown');
       now=await shown();
       if(now.name!==name||now.caption!==captions[name])throw Error('Arrow down did not show '+name+' with its caption');
       if(await p.evaluate(()=>document.activeElement?.textContent?.trim())!==name)throw Error('Focus did not follow to '+name);
     }
-    await p.keyboard.press('ArrowDown');if((await shown()).name!=='Pronunciation')throw Error('Arrow down does not wrap to the first tool');
+    await p.keyboard.press('ArrowDown');if((await shown()).name!=='Sounds and stress')throw Error('Arrow down does not wrap to the first tool');
     await p.keyboard.press('End');if((await shown()).name!=='Lesson assistant')throw Error('End does not show the last tool');
-    await p.keyboard.press('Home');if((await shown()).name!=='Pronunciation')throw Error('Home does not show the first tool');
+    await p.keyboard.press('Home');if((await shown()).name!=='Sounds and stress')throw Error('Home does not show the first tool');
     await list.getByRole('tab',{name:'Partner sheets'}).click();
     if((await shown()).name!=='Partner sheets')throw Error('Clicking a tool does not show it');
     if(await list.locator('[role=tab][tabindex="0"]').count()!==1)throw Error('More than one tool is in the tab order');
@@ -3552,7 +3555,7 @@ const J = {
     });
     await s.p.setViewportSize({ width: 390, height: 844 });
     await s.p.goto(`${BASE}/classes`);
-    await s.p.getByRole('button', { name: '+ New class' }).first().click();
+    await s.p.getByRole('button', { name: '+ Make a class' }).first().click();
     await s.p.getByRole('radio', { name: /Teacher training/ }).click();
     const course = s.p.getByRole('combobox', { name: 'Course' });
     await course.click();

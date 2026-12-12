@@ -391,3 +391,25 @@ html:root .shell.rh-app-shell > .topbar.suite-topbar { width:calc(100% + var(--s
   .rh-app-shell .rh-card-footer { padding:7px 12px; }
   .rh-picked .rh-section-heading { flex-wrap:wrap; gap:10px; }
 }
+
+/* Board 16 B and C: a question to start, what the Hub understood, what nothing fitting costs */
+.rh-discover-hero .rh-discover-title { margin: 0 0 16px; max-width: none; font-family: var(--serif); font-size: 32px; font-weight: 500; line-height: 1.2; }
+.rh-understood { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 12px; font-size: 13px; color: var(--muted); }
+.rh-understood > b { margin-left: 4px; color: var(--ink); font-weight: 600; }
+.rh-understood-chip { display: inline-flex; align-items: center; gap: 4px; height: 30px; padding: 0 12px; border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--hair)); border-radius: 999px; background: color-mix(in srgb, var(--accent) 10%, var(--card)); color: var(--ink); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.rh-understood-chip:hover { border-color: var(--accent); }
+.rh-understood-chip.soft { height: 24px; padding: 0 8px; cursor: inherit; }
+.rh-relax { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.rh-relax button, .rh-relax li > span { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 4px 12px; border: 1px solid var(--hair); border-radius: 12px; background: var(--card); color: var(--ink); font: inherit; font-size: 14px; }
+.rh-relax button { cursor: pointer; }
+.rh-relax button:hover { border-color: var(--accent); }
+.rh-relax li > span { color: var(--muted); }
+.rh-class-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.rh-class-chips button { height: 30px; padding: 0 12px; border: 1px solid var(--hair); border-radius: 999px; background: var(--card); color: var(--ink); font: inherit; font-size: 13px; cursor: pointer; }
+.rh-class-chips button.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, var(--card)); color: var(--ink); font-weight: 600; }
+.rh-quick-finds { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+.rh-quick-finds button { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 16px; border: 1px solid var(--hair); border-radius: 14px; background: var(--card); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.rh-quick-finds button:hover:not(:disabled) { border-color: var(--accent); }
+.rh-quick-finds button:disabled { opacity: 0.55; cursor: default; }
+.rh-quick-finds strong { font-size: 15px; }
+.rh-quick-finds span { font-size: 13px; color: var(--muted); }

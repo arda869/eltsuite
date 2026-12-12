@@ -7,16 +7,14 @@ export type NumberStyle = 'n' | 'page' | 'of';
 export type Align = 'left' | 'center' | 'right';
 export type Layout = { headerAlign?: Align; footerAlign?: Align; runBold?: boolean; runItalic?: boolean; runLogo?: boolean; firstDifferent?: boolean; headerFirst?: string; footerFirst?: string; numberStyle?: NumberStyle; numberAlign?: 'left' | 'center' | 'right'; styles?: DocStyles; paged: boolean; size: PageSize; margins: Margins; margin?: PageMargins | null; pageColour?: string; font: string; pt: number; orientation: 'portrait' | 'landscape'; lineSpacing: number; columns: number; header: string; footer: string; pageNumbers: boolean; pageNumberStart: number; tabs?: number[] };
 export const LAYOUT_DEFAULT: Layout = { paged: false, size: 'a4', margins: 'normal', font: 'Georgia', pt: 12, orientation: 'portrait', lineSpacing: 1.5, columns: 1, header: '', footer: '', pageNumbers: false, pageNumberStart: 1 };
-export const SIZES: Record<PageSize, { label: string; w: number; h: number; css: string }> = {
-  a4: { label: 'A4 (21 × 29.7 cm)', w: 794, h: 1123, css: 'A4' },
-  letter: { label: 'Letter (8.5 × 11 in)', w: 816, h: 1056, css: 'letter' },
-  a5: { label: 'A5 (14.8 × 21 cm)', w: 559, h: 794, css: 'A5' },
-};
+// Every page is A4 now. Documents saved with Letter or A5 open and print on A4.
+const A4 = { label: 'A4 (21 × 29.7 cm)', w: 794, h: 1123, css: 'A4' };
+export const SIZES: Record<PageSize, { label: string; w: number; h: number; css: string }> = { a4: A4, letter: A4, a5: A4 };
 export const MARGINS: Record<Margins, { label: string; px: number }> = {
   narrow: { label: 'Narrow (1.27 cm)', px: 48 }, normal: { label: 'Normal (2.54 cm)', px: 96 }, wide: { label: 'Wide (3.8 cm)', px: 144 },
 };
 export function pageMetrics(layout: Layout) {
-  const base = SIZES[layout.size] ?? SIZES.a4;
+  const base = SIZES.a4;
   const m = marginsOf(layout);
   return { ...base, w: layout.orientation === 'landscape' ? base.h : base.w, h: layout.orientation === 'landscape' ? base.w : base.h, margin: m.top, m };
 }

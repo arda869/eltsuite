@@ -1,16 +1,22 @@
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import './device-frame.css';
 
-// One frame for every product picture on the public pages: a phone, a laptop or an A4 page.
-// The picture is a real screenshot (WebP, with a PNG fallback when one is given). It fills the
-// screen exactly: phone shots are taken at 390 × 797, the screen under the status bar; laptop shots
-// at 1440 × 900; paper at A4. Sizes are set by the parent: the frame fills its width.
+// One frame for every product picture on the public pages: a phone, an app window ('laptop') or an
+// A4 page. The picture is a real screenshot (WebP, with a PNG fallback when one is given). Phone shots
+// are taken at 390 × 797, the screen under the status bar; window shots at 1440 × 900; paper at A4.
+// A shot can carry a crop (in the image's own pixels), so the part that matters shows large and
+// readable, at its true proportions. Sizes are set by the parent: the frame fills its width.
 export type DeviceKind = 'phone' | 'laptop' | 'paper';
+
+export type Crop = readonly [x: number, y: number, w: number, h: number];
 
 type Props = {
   kind: DeviceKind;
   src: string;
   alt: string;
+  /** The part of the picture to show, in its own pixels, and the picture's full size. */
+  crop?: Crop;
+  size?: readonly [number, number];
   fallback?: string;
   className?: string;
   /** Load straight away (the hero); others wait until they are near the screen. */
@@ -29,6 +35,18 @@ function Shot({ src, alt, fallback, eager }: Pick<Props, 'src' | 'alt' | 'fallba
   );
 }
 
+// A crop: the box takes the crop's proportions and the picture is placed so only that part shows.
+export function Cropped({ src, alt, fallback, eager, crop, size }: Pick<Props, 'src' | 'alt' | 'fallback' | 'eager' | 'crop' | 'size'>) {
+  const shot = <Shot src={src} alt={alt} fallback={fallback} eager={eager} />;
+  if (!crop || !size) return shot;
+  const [x, y, w, h] = crop, [W] = size;
+  const style = {
+    aspectRatio: `${w} / ${h}`,
+    '--cw': `${(W / w) * 100}%`, '--cx': `${(-x / w) * 100}%`, '--cy': `${(-y / h) * 100}%`,
+  } as CSSProperties;
+  return <span className="df-crop" style={style}>{shot}</span>;
+}
+
 function StatusBar() {
   return (
     <div className="df-status" aria-hidden="true">
@@ -42,25 +60,28 @@ function StatusBar() {
   );
 }
 
-export function DeviceFrame({ kind, src, alt, fallback, className = '', eager, children }: Props) {
+export function DeviceFrame({ kind, src, alt, fallback, className = '', eager, crop, size, children }: Props) {
+  const pic = { src, alt, fallback, eager, crop, size };
   return (
-    <figure className={`df df-${kind} ${className}`.trim()}>
+    <figure className={`df df-${kind}${crop ? ' df-cropped' : ''} ${className}`.trim()}>
       {kind === 'phone' && (
         <div className="df-body">
           <div className="df-screen">
             <StatusBar />
             <span className="df-island" aria-hidden="true" />
-            <div className="df-view"><Shot src={src} alt={alt} fallback={fallback} eager={eager} /></div>
+            <div className="df-view"><Cropped {...pic} /></div>
           </div>
         </div>
       )}
       {kind === 'laptop' && (
         <>
-          <div className="df-lid"><div className="df-screen"><Shot src={src} alt={alt} fallback={fallback} eager={eager} /></div></div>
-          <div className="df-base" aria-hidden="true"><span /></div>
+          <div className="df-lid">
+            <div className="df-bar" aria-hidden="true"><i /><i /><i /></div>
+            <div className="df-screen"><Cropped {...pic} /></div>
+          </div>
         </>
       )}
-      {kind === 'paper' && <div className="df-sheet"><Shot src={src} alt={alt} fallback={fallback} eager={eager} /></div>}
+      {kind === 'paper' && <div className="df-sheet"><Cropped {...pic} /></div>}
       {children}
     </figure>
   );

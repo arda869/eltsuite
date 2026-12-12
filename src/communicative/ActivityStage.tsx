@@ -2,6 +2,8 @@ import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState
 import { Avatar } from '../components/avatars';
 import { useClassAvatars } from '../lib/avatars';
 import { ProgressPanel } from './ProgressPanel';
+import { useActivitySideSlot } from './sideSlot';
+import { createPortal } from 'react-dom';
 import { LanguageMaze, LogicGrid, FormCompletion } from './ResponseActivities';
 import { InlineActivityContent } from './InlineActivityContent';
 import { SpotSurface } from './SpotSurface';
@@ -12,9 +14,12 @@ import { Die3D, FreeBoard, Pawns } from './BoardPieces';
 import { GuessChart } from './GuessChart';
 import { useImageSrc } from '../editor/PackNode';
 import { ACTIVITY_LABELS, BOARD_RULE, FREE_BOARDS, boardArt, boardLayout, boardMoverOf, boardStyleOf, boardSpecialLabel, boardSpecialIcon, dominoTiles, plainText, type ActivityConfig, type ActivityPicture, type ActivityItem, type Participant } from './model';
+import { GameBox, GameBoxOpening, GameBoxWaiting, useOpening } from './GameBox';
 import { currentPerson, learnerCallVisibility, nextRoller, opinionsShown, surveyCounts, type ActivityAction, type ActivityState } from './state';
 
 export type ActivityStageProps = {
+  /** Keep the learner tracking inside the activity (a preview window), not in the right-hand pane. */
+  progressHere?: boolean;
   config: ActivityConfig; state: ActivityState; selfId: string; teacher?: boolean;
   send: (action: ActivityAction) => void; busy?: boolean; error?: string;
   renderItem?: (item: ActivityItem) => ReactNode; classId?: string;
@@ -95,8 +100,14 @@ export function CoinFace({ face }: { face: 'heads' | 'tails' }) {
   </svg>;
 }
 
-export function ActivityStage({ config: c, state: s, selfId, teacher = false, send, busy = false, error, renderItem, classId = '' }: ActivityStageProps) {
+// How long a square's words are, so the type can shrink to fit a small square or a long question.
+const squareLength = (text: string) => (text.length <= 24 ? 's' : text.length <= 48 ? 'm' : text.length <= 80 ? 'l' : 'xl');
+
+export function ActivityStage({ config: c, state: s, selfId, teacher = false, send, busy = false, error, renderItem, classId = '', progressHere = false }: ActivityStageProps) {
   const [now, setNow] = useState(Date.now());
+  const opening = useOpening(teacher ? null : s.phase === 'ready');
+  const progressRoot = useRef<HTMLDivElement>(null);
+  const paneSlot = useActivitySideSlot(progressRoot), side = progressHere ? null : paneSlot;
   const avatars = useClassAvatars();
   const avatar = (p: Participant, size = 28) => <Avatar k={avatars.byLearner[p.learnerId ?? p.id]} name={p.name} size={size} />;
   const [reason, setReason] = useState(s.opinions[selfId]?.reason ?? '');
@@ -176,7 +187,7 @@ export function ActivityStage({ config: c, state: s, selfId, teacher = false, se
   switch (c.kind) {
     case 'board': {
       const style = boardStyleOf(c.settings.boardStyle);
-      const { cols, rows, cells } = boardLayout(c.items.length, style);
+      const { cols, rows, cells } = boardLayout(c.items.length, style, true);
       const layout = (n: number): CSSProperties => ({ gridRow: cells[n].row, gridColumn: cells[n].col });
       const art = boardArt(c.items.length, style);
       const square = c.items[s.positions[active?.id ?? ''] ?? 0];
@@ -193,7 +204,7 @@ export function ActivityStage({ config: c, state: s, selfId, teacher = false, se
       const die = coinGame ? coin : <Die3D face={s.die ?? 1} rollKey={rollKey} disabled={!canRoll} onRoll={roll} label={s.die === null ? (canRoll ? 'Roll the die' : 'Die') : `Die: ${s.die}`} />;
       // Every square, on a grid board or a free one. The pawns stand above them on their own layer.
       const landedAt = s.die !== null && !rolling && active ? s.positions[active.id] ?? -1 : -1;
-      const squareBody = (item: ActivityItem, n: number) => <><span className="ca-sq-n">{n + 1}</span><span className="ca-counter-slot" data-counter-slot="" aria-hidden="true" /><Picture item={item} />{item.special && <span className="ca-sq-icon" aria-hidden="true">{boardSpecialIcon(item)}</span>}<span className="ca-sq-text">{boardSpecialLabel(item) || item.title || plainText(item.content)}</span></>;
+      const squareBody = (item: ActivityItem, n: number) => <><span className="ca-sq-n">{n + 1}</span><span className="ca-counter-slot" data-counter-slot="" aria-hidden="true" /><Picture item={item} />{item.special && <span className="ca-sq-icon" aria-hidden="true">{boardSpecialIcon(item)}</span>}{(() => { const text = boardSpecialLabel(item) || item.title || plainText(item.content); return <span className="ca-sq-text" data-len={squareLength(text)} title={text.length > 48 ? text : undefined}>{text}</span>; })()}</>;
       const free = FREE_BOARDS.includes(style);
       inner = <><div className="ca-board-wrap"><div className="ca-board-stage" ref={boardStage} style={vars({ '--cols': cols, '--rows': rows })}>
         {free
@@ -330,7 +341,7 @@ export function ActivityStage({ config: c, state: s, selfId, teacher = false, se
     <div className="ca-head ca-head-row"><span className="eyebrow accent">{ACTIVITY_LABELS[c.kind]}</span><span className="ca-you">{teacher ? 'Teacher view' : <>With {s.people.filter(p => p.id !== selfId).map(p => p.name).join(', ') || 'your class'}</>}</span>{c.settings.noCorrectAnswer && <span className="ca-nca">No correct answer</span>}</div>
         {error && <p role="alert" className="ca-error">{error}</p>}
     {turn}
-    <div className={teacher ? 'ca-with-progress' : ''}><div className="ca-stage-main">{!teacher && s.phase === 'ready' ? <Wait title="Your teacher will start">Keep this activity open. It will update here.</Wait> : inner}{!teacher && ['cue', 'speaking'].includes(c.kind) && running && <button type="button" className="btn small-btn ca-go" disabled={busy || s.completed?.includes(selfId)} onClick={() => send({ type: 'finishResponse' })}>{s.completed?.includes(selfId) ? 'Finished' : 'I’ve finished'}</button>}</div>{teacher && <ProgressPanel config={c} state={s} selected={respondent} onSelect={setInspected} />}</div>
+    <div ref={progressRoot} ><div className={'ca-stage-main gb-host' + (opening ? ' gb-is-opening' : '')}>{opening && <GameBoxOpening config={c} />}{!teacher && s.phase === 'ready' ? <GameBox config={c} note="Keep this activity open. It will start here."><GameBoxWaiting>Waiting for your teacher to start</GameBoxWaiting></GameBox> : inner}{!teacher && ['cue', 'speaking'].includes(c.kind) && running && <button type="button" className="btn small-btn ca-go" disabled={busy || s.completed?.includes(selfId)} onClick={() => send({ type: 'finishResponse' })}>{s.completed?.includes(selfId) ? 'Finished' : 'I’ve finished'}</button>}</div>{teacher && side && createPortal(<ProgressPanel config={c} state={s} selected={respondent} onSelect={setInspected} />, side)}</div>
     {s.phase === 'ended' && <p role="status">This activity has ended.</p>}
     {Object.keys(s.scores).length > 0 && c.settings.scoring !== false && <div className="tq-board" aria-label="Scores">{Object.entries(s.scores).map(([id, score]) => <p key={id}>{s.people.find(p => p.id === id)?.name ?? c.settings.teamNames?.[id] ?? id}: <b>{score}</b></p>)}</div>}
     <span className="sr-only" aria-live="polite">{s.phase}. {active ? `${active.name}’s turn.` : ''}{s.submitted ? 'Everyone has agreed.' : ''}</span>

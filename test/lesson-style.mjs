@@ -166,7 +166,7 @@ try {
   assert((await teenPrint.locator('.page .cols .unit').first().evaluate(el=>getComputedStyle(el).fontFamily)).includes('Karla'));
   assert.deepEqual(await teenPrint.locator('.col').evaluateAll(els=>els.map(el=>({w:el.scrollWidth-el.clientWidth,h:el.scrollHeight-el.clientHeight})).filter(x=>x.w>2||x.h>2)),[]);
   await teenPrint.screenshot({path:`${OUT}/teen-print.png`});await teenPrint.close();ok('Teenagers A4 print theme and pagination');
-  for(const {paper,clear,columns,size,label} of [{paper:'A4',label:'A4'},{paper:'Letter',label:'Letter'},{paper:'A5',label:'A5'},{paper:'A4',clear:true,columns:2,size:'large',label:'A4-clear-large-two-columns'}]) {
+  for(const {paper,clear,columns,size,label} of [{paper:'A4',label:'A4'},{paper:'A4',clear:true,columns:2,size:'large',label:'A4-clear-large-two-columns'}]) {
     const html=await p.evaluate(async ({paper,clear,columns,size})=>window.worksheetHtml('Planning a visit',[{kind:'task',task:window.flattenTask(window.exportFixture,'young')}],{lessonStyle:'young',header:true,key:true,notes:true,paper,clear,size,columns:columns||1,accent:'#338399',className:'Teal class',origin:location.origin,sounds:await window.soundFixture()}),{paper,clear,columns,size});
     const print=await b.newPage();await print.setContent(html);await print.waitForFunction(()=>window.__laidOut===true);await print.evaluate(()=>document.fonts.ready);
     assert(await print.locator('.unit.task .ex-task-icon svg').count()>0,'Young task icon appears on paper');

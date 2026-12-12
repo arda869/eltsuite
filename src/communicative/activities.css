@@ -471,7 +471,7 @@
 
 /* ---------- Board game: the whole board fits the screen, die beside it ---------- */
 .ca-board-wrap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(200px, 260px); gap: 16px; align-items: start; }
-.ca-board-wrap .ca-board { --sq: min(calc((100cqw - 320px - var(--cols, 6) * 7px) / var(--cols, 6)), calc((100dvh - 300px) / var(--rows, 6))); grid-template-columns: repeat(var(--cols, 6), var(--sq, 1fr)); grid-template-rows: repeat(var(--rows, 6), var(--sq, auto)); justify-content: center; align-content: center; width: 100%; }
+.ca-board-wrap .ca-board { --sq: min(calc((100cqw - 320px - var(--cols, 6) * 7px) / var(--cols, 6)), calc((100dvh - 380px) / var(--rows, 6))); grid-template-columns: repeat(var(--cols, 6), var(--sq, 1fr)); grid-template-rows: repeat(var(--rows, 6), var(--sq, auto)); justify-content: center; align-content: center; width: 100%; }
 .ca-board-wrap { container-type: inline-size; }
 .ca-board-wrap .ca-sq { aspect-ratio: auto; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 2px; font: 500 clamp(9px, calc(var(--sq, 80px) * .13), 14px)/1.2 var(--sans); }
 .ca-board-wrap .ca-sq .ca-pic { max-height: 40%; width: 100%; border-radius: 6px; }

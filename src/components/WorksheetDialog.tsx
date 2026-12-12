@@ -14,15 +14,6 @@ import type { ClassDoc, Item } from '../lib/classes';
 import { PdfPreview } from './PdfPreview';
 import { pdfName, worksheetPdf } from '../lib/pdfMake';
 
-const defaultPaper = (): Paper => {
-  try {
-    const saved = localStorage.getItem('ll.paper') as Paper | null;
-    if (saved) return saved;
-  } catch {
-    /* ignore */
-  }
-  return /^en-(US|CA)|es-(US|MX)/.test(navigator.language) ? 'Letter' : 'A4';
-};
 
 // Print a lesson as a worksheet (PDF through the browser's print dialog) or download it as a Word file.
 export function WorksheetDialog({ classId, itemId, onClose }: { classId: string; itemId: string; onClose: () => void }) {
@@ -48,18 +39,10 @@ export function WorksheetDialog({ classId, itemId, onClose }: { classId: string;
   };
   const [busy, setBusy] = useState('');
   const [exportError, setExportError] = useState('');
-  const [paper, setPaperState] = useState<Paper>(defaultPaper);
+  const paper: Paper = 'A4'; // every export is A4
   // Asked on every print screen: colour, or black and white drawn for photocopiers.
   const [mono, setMonoState] = useState(() => { try { return localStorage.getItem('print-colour') === 'mono'; } catch { return false; } });
   const setMono = (v: boolean) => { setMonoState(v); try { localStorage.setItem('print-colour', v ? 'mono' : 'colour'); } catch { /* the choice is a convenience */ } };
-  const setPaper = (p: Paper) => {
-    setPaperState(p);
-    try {
-      localStorage.setItem('ll.paper', p);
-    } catch {
-      /* ignore */
-    }
-  };
   const [cls, setCls] = useState<ClassDoc | null>(null);
   const [item, setItem] = useState<Item | null>(null);
   // One column, like the worksheet view in the lesson editor.
@@ -203,16 +186,6 @@ export function WorksheetDialog({ classId, itemId, onClose }: { classId: string;
               </div>
             </div>
             <div className="ws-opts">
-            <div className="field" style={{ gap: 6 }}>
-              <span>Paper</span>
-              <span className="seg small-seg" role="radiogroup" aria-label="Paper size" style={{ width: '100%' }}>
-                {(['A4', 'Letter', 'A5'] as const).map((p) => (
-                  <button key={p} type="button" role="radio" aria-checked={paper === p} className={paper === p ? 'on' : ''} onClick={() => setPaper(p)}>
-                    {p === 'Letter' ? 'US Letter' : p}
-                  </button>
-                ))}
-              </span>
-            </div>
             <div className="field" style={{ gap: 6 }}>
               <span>Colour</span>
               <span className="seg small-seg" role="radiogroup" aria-label="Print in colour or black and white" style={{ width: '100%' }}>

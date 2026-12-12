@@ -9,6 +9,7 @@ import { app, db } from '../lib/firebase';
 import { useAuth } from '../lib/auth';
 import { activityProgress } from './results';
 import { ActivityStage, RoomOverview } from './ActivityStage';
+import { GameBox, GameBoxOpening, GameBoxWaiting, StartIcon, useOpening } from './GameBox';
 import { ACTIVITY_LABELS, configFromNode, type ActivityConfig, type ActivityItem } from './model';
 import type { ActivityAction, ActivityState } from './state';
 
@@ -27,6 +28,7 @@ export function LiveActivity({ node, classId, itemId, taskId, teacher, renderIte
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [subscriptionTry, setSubscriptionTry] = useState(0);
+  const [loaded, setLoaded] = useState(0); // 1 the run, 2 its rooms, 4 the learner's view
   const [connectionFailed, setConnectionFailed] = useState(false);
   const [groupsOpen, setGroupsOpen] = useState(false);
   const [activeGroup, setActiveGroup] = useState<string | null>(null);
@@ -35,16 +37,16 @@ export function LiveActivity({ node, classId, itemId, taskId, teacher, renderIte
   const activityId = String(node.attrs?.id ?? ''), base = { classId, itemId, taskId, activityId };
   const runId = `${taskId}_${activityId}`, config = configFromNode(node);
   useEffect(() => {
-    setRooms([]); setView(null); setMeta(null); setError('');setConnectionFailed(false);
+    setRooms([]); setView(null); setMeta(null); setError('');setConnectionFailed(false);setLoaded(0);
     if (!classId || !itemId || !taskId || !activityId || !user?.uid) return;
     const run = doc(db, 'classes', classId, 'activities', runId);
     const failed = () => {setView(null);setConnectionFailed(true);setError('We couldn’t open this activity. Check your connection and try again.');};
     if (teacher) {
-      const one = onSnapshot(run, s => setMeta(s.exists() ? s.data() : null), failed);
-      const two = onSnapshot(collection(run, 'rooms'), s => setRooms(s.docs.map(d => ({ id: d.id, ...d.data() } as Room))), failed);
+      const one = onSnapshot(run, s => { setMeta(s.exists() ? s.data() : null); setLoaded(n => n | 1); }, failed);
+      const two = onSnapshot(collection(run, 'rooms'), s => { setRooms(s.docs.map(d => ({ id: d.id, ...d.data() } as Room))); setLoaded(n => n | 2); }, failed);
       return () => { one(); two(); };
     }
-    return onSnapshot(doc(run, 'views', user.uid), s => setView(s.exists() ? s.data() : null), failed);
+    return onSnapshot(doc(run, 'views', user.uid), s => { setView(s.exists() ? s.data() : null); setLoaded(n => n | 4); }, failed);
   }, [classId, itemId, taskId, activityId, runId, user?.uid, teacher, subscriptionTry]);
   useEffect(() => {
     if (!teacher || !classId) return;
@@ -54,6 +56,7 @@ export function LiveActivity({ node, classId, itemId, taskId, teacher, renderIte
   }, [teacher, classId]);
   const late = roster.filter(p => p.uid && !rooms.some(r => r.state.people.some(person => person.id === p.uid))).map(p => ({id: p.uid, name: p.name}));
   const room = rooms.find(r => r.id === selected) ?? rooms[0];
+  const opening = useOpening(teacher ? ((loaded & 3) === 3 ? !meta || !room : null) : (loaded & 4 ? !view?.state || !view.config : null));
   async function request(data: Record<string, unknown>) {
     if (busy) return;
     setBusy(true); setError('');
@@ -74,7 +77,7 @@ export function LiveActivity({ node, classId, itemId, taskId, teacher, renderIte
     {error && <p role="alert" className="ca-error">{error}{connectionFailed&&<button type="button" className="btn small-btn" onClick={()=>setSubscriptionTry(n=>n+1)}>Reconnect</button>}</p>}
     {(config.settings.mode === 'groups'||config.settings.teamScoring) && <button type="button" className="btn small-btn" onClick={() => setGroupsOpen(true)}>Manage pairs and groups</button>}
     {groupsOpen && <GroupsDialog classId={classId} roster={roster} sets={sets} activeId={activeGroup} onActivate={id => void setLive(classId, {groupSetId: id})} onClose={() => setGroupsOpen(false)} />}
-    {!meta || !room ? <div className="ca ca-paper"><h3>{ACTIVITY_LABELS[config.kind]}</h3><p>{config.instruction}</p><p className="hint">Uses the class roster and the pairs or groups selected in Teach live.</p><button type="button" className="btn primary" disabled={busy} onClick={() => void request({ op: 'prepare' })}>{busy ? 'Starting…' : 'Start activity'}</button></div> : <>
+    {!meta || !room ? <div className="ca ca-start"><GameBox config={config} note="Uses the class roster and the pairs or groups chosen in Teach live."><button type="button" className="btn primary" disabled={busy} onClick={() => void request({ op: 'prepare' })}><StartIcon />{busy ? 'Starting…' : 'Start the activity'}</button></GameBox></div> : <div className={'gb-host' + (opening ? ' gb-is-opening' : '')}>{opening && <GameBoxOpening config={config} />}
       <RoomOverview rooms={rooms.map(r => ({ id: r.id, name: r.name, people: r.state.people, done: r.state.phase === 'ended' || r.state.submitted, progress: progress(r), shareable:['ranking','survey','strips','dominoes'].includes(r.config.kind) }))} onShow={id => { setSelected(id); if (['ranking','survey','strips','dominoes'].includes(config.kind)) { setShowing(id); void request({op:'spotlight',roomId:id}); } }} />
       {showing && <div className="ca-showing" role="status"><span><i aria-hidden="true" /> Showing {rooms.find(r => r.id === showing)?.name ?? 'a group'} to the class</span><button type="button" className="btn small-btn" onClick={() => { setShowing(''); void setLive(classId, { spotlight: null }); }}>Stop showing</button></div>}
       {rooms.length > 1 && <div className="lp-rooms" role="tablist" aria-label="Activity rooms">{rooms.map(r => <button type="button" key={r.id} role="tab" aria-selected={r.id === room.id} className={r.id === room.id ? 'on' : ''} onClick={() => setSelected(r.id)}>{r.name}</button>)}</div>}
@@ -85,8 +88,8 @@ export function LiveActivity({ node, classId, itemId, taskId, teacher, renderIte
       <div className="ca-share-screen"><label className="ca-setting">Learner’s screen<select value={room.state.people.some(p=>p.id===screenPerson)?screenPerson:room.state.people[0]?.id??''} onChange={e=>setScreenPerson(e.target.value)}>{room.state.people.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label><button type="button" className="btn small-btn" disabled={busy} onClick={()=>void request({op:'spotlight',roomId:room.id,learnerUid:screenPerson||room.state.people[0]?.id,confirmPrivate:true})}>{['cue','spot','taboo'].includes(config.kind)&&room.state.phase!=='revealed'?'Share private screen with class':'Share screen with class'}</button>{['cue','spot','taboo'].includes(config.kind)&&room.state.phase!=='revealed'&&<p className="hint">This makes the selected learner’s private card or picture visible to everyone in the class.</p>}</div>
       <ActivityStage classId={classId} config={room.config} state={room.state} selfId={user?.uid ?? ''} teacher send={send} busy={busy} renderItem={renderItem} />
       <button type="button" className="btn small-btn" disabled={busy} onClick={() => void request({ op: 'prepare', replace: true })}>Restart with the current groups</button>
-    </>}
+    </div>}
   </div>;
-  if (!view?.state || !view.config) return <div className="ca ca-wait"><b>{view?.pending ? 'Your group is not ready yet' : 'Your teacher will start this activity'}</b><span>{view?.message || 'Keep this page open. Your activity will appear here.'}</span>{error && <p role="alert">{error}{connectionFailed&&<button type="button" className="btn" onClick={()=>setSubscriptionTry(n=>n+1)}>Reconnect</button>}</p>}</div>;
-  return <ActivityStage classId={classId} config={view.config} state={view.state} selfId={user?.uid ?? ''} send={send} busy={busy} error={error} renderItem={renderItem} />;
+  if (!view?.state || !view.config) return <div className="ca ca-start"><GameBox config={config} note={view?.message || 'Keep this page open. Your activity will appear here.'}><GameBoxWaiting>{view?.pending ? 'Your group is not ready yet' : 'Waiting for your teacher to start'}</GameBoxWaiting></GameBox>{error && <p role="alert">{error}{connectionFailed&&<button type="button" className="btn" onClick={()=>setSubscriptionTry(n=>n+1)}>Reconnect</button>}</p>}</div>;
+  return <div className={'gb-host' + (opening ? ' gb-is-opening' : '')}>{opening && <GameBoxOpening config={view.config} />}<ActivityStage classId={classId} config={view.config} state={view.state} selfId={user?.uid ?? ''} send={send} busy={busy} error={error} renderItem={renderItem} /></div>;
 }

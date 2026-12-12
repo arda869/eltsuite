@@ -1,3 +1,5 @@
+import { HubSheet } from '../resourceHub/HubSheet';
+import { collectionFor } from '../resourceHub/catalog';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import type { JSONContent } from '@tiptap/react';
@@ -263,7 +265,7 @@ export function PublicActivityPage() {
                 onKeyDown={(e) => { const i = TABS.findIndex(([x]) => x === tab), step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (step) { const n = TABS[(i + step + TABS.length) % TABS.length][0]; setTab(n); document.getElementById('pa-tab-' + n)?.focus(); } }}>{label}</button>)}
             </div>
             <div className="pa-pages" role="tabpanel" id="pa-panel" aria-labelledby={'pa-tab-' + tab} tabIndex={0}>
-              {shown[tab].length ? shown[tab].map((s) => <Section key={s.id} s={s} answers={tab === 'key'} />) : <p className="ph-note">{tab === 'key' ? 'There’s no answer key for this activity.' : tab === 'notes' ? 'There are no teacher notes for this activity.' : 'There are no learner pages in this activity.'}</p>}
+              {tab === 'learner' && shown.learner.length ? <HubSheet title={card.title} level={card.level} lessonStyle={card.lessonStyle} sections={shown.learner} collection={collectionFor(card.collectionId)} zoom="width" /> : shown[tab].length ? shown[tab].map((s) => <Section key={s.id} s={s} answers={tab === 'key'} />) : <p className="ph-note">{tab === 'key' ? 'There’s no answer key for this activity.' : tab === 'notes' ? 'There are no teacher notes for this activity.' : 'There are no learner pages in this activity.'}</p>}
             </div>
             {trying && <LearnerPreview card={card} onClose={() => setTrying(false)} />}
           </>

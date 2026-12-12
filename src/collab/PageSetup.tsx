@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { MARGINS, PAGE_COLOURS, PX_PER_CM, SIZES, marginsOf, type Layout, type PageMargins, type PageSize } from './documentLayout';
+import { MARGINS, PAGE_COLOURS, PX_PER_CM, SIZES, marginsOf, type Layout, type PageMargins } from './documentLayout';
 import { NSelect } from '../components/Select';
 import './document-windows.css';
 
@@ -28,7 +28,7 @@ export function PageSetupDialog({ layout, onApply, onClose }: { layout: Layout; 
   const show = (px: number) => String(Math.round((px / per) * 100) / 100);
   const [texts, setTexts] = useState<Record<string, string>>(() => Object.fromEntries(SIDES.map((k) => [k, show(marginsOf(layout)[k])])));
   useEffect(() => { setTexts(Object.fromEntries(SIDES.map((k) => [k, show(d.margin![k])]))); }, [unit]); // eslint-disable-line react-hooks/exhaustive-deps
-  const page = SIZES[d.size] ?? SIZES.a4;
+  const page = SIZES.a4;
   const width = d.orientation === 'landscape' ? page.h : page.w, height = d.orientation === 'landscape' ? page.w : page.h;
   const setSide = (k: keyof PageMargins, v: string) => {
     setTexts((t) => ({ ...t, [k]: v }));
@@ -74,9 +74,7 @@ export function PageSetupDialog({ layout, onApply, onClose }: { layout: Layout; 
             </div>
             <div className="ps-row">
               <label className="ps-field ps-grow"><span>Paper size</span>
-                <NSelect className="ps-sel" aria-label="Paper size" value={d.size} onChange={(e) => set({ size: e.target.value as PageSize })}>
-                  {Object.entries(SIZES).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
-                </NSelect>
+                <b className="ps-fixed">{SIZES.a4.label}</b>
               </label>
               <div className="ps-field"><span id="ps-colour">Page colour</span>
                 <div className="ps-colours" role="radiogroup" aria-labelledby="ps-colour">

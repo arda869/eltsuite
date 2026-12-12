@@ -3,9 +3,9 @@ import type { JSONContent } from '@tiptap/react';
 import { ACTIVITY_LABELS } from './model';
 
 // The activity on paper while you write it: the same print engine as the worksheet and the PDF,
-// in a frame, so what you see is what prints (A4 or US Letter, colour or black and white).
+// in a frame, so what you see is what prints (A4, colour or black and white).
 export function ActivityPaperPreview({ node, classId }: { node: JSONContent; classId: string }) {
-  const [paper, setPaper] = useState<'A4' | 'Letter'>('A4');
+  const paper = 'A4' as 'A4' | 'Letter'; // every export is A4
   const [mono, setMono] = useState(false);
   const [full, setFull] = useState(false);
   useEffect(() => {
@@ -54,9 +54,6 @@ export function ActivityPaperPreview({ node, classId }: { node: JSONContent; cla
   return (
     <div className={'ca-paper' + (full ? ' is-full' : '')} role={full ? 'dialog' : undefined} aria-label={full ? 'The activity on paper' : undefined}>
       <div className="ca-paper-bar">
-        <span className="seg small-seg" role="radiogroup" aria-label="Paper size">
-          {(['A4', 'Letter'] as const).map((p) => <button key={p} type="button" role="radio" aria-checked={paper === p} className={paper === p ? 'on' : ''} onClick={() => setPaper(p)}>{p === 'A4' ? 'A4' : 'US Letter'}</button>)}
-        </span>
         <span className="seg small-seg" role="radiogroup" aria-label="Colour">
           <button type="button" role="radio" aria-checked={!mono} className={!mono ? 'on' : ''} onClick={() => setMono(false)}>Colour</button>
           <button type="button" role="radio" aria-checked={mono} className={mono ? 'on' : ''} onClick={() => setMono(true)}>Black and white</button>

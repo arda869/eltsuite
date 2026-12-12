@@ -125,16 +125,17 @@ const shots = {
       const big = { type: 'fontStyle', attrs: { pt: 36 } };
       const t = (text, ...marks) => ({ type: 'text', text, marks: [big, ...marks] });
       // The marks a teacher draws on the board (Cambridge UK): opinion /əˈpɪnjən/, idea /aɪˈdɪə/.
-      // A dot over each stressed syllable; the ringed dot is the main stress of each thought group.
-      const main = { type: 'sstress', attrs: { l: 'main', s: 'dot' } }, stress = { type: 'sstress', attrs: { l: 'strong', s: 'dot' } };
-      const pause = { type: 'plink', attrs: { k: 'pause', s: 'under' } }; // the comma: a short pause between thought groups
+      // Kept to four kinds, one size each: a dot over the stressed syllable of opinion and idea, a
+      // fall-rise over opinion (the thought isn't finished), the weak vowel in a, and good‿idea linked.
+      const stress = { type: 'sstress', attrs: { l: 'strong', s: 'dot' } };
+      const tone = { type: 'inton', attrs: { t: 'fallrise', s: 'arrow' } };
       const schwa = { type: 'speechSound', attrs: { k: 'schwa', s: 'top' } }; // a weak vowel, said /ə/
       const link = { type: 'plink', attrs: { k: 'link', s: 'under' } }; // consonant to vowel, in place of the space
       ed.commands.setContent({ type: 'doc', content: [
         { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Giving your opinion' }] },
-        { type: 'paragraph', content: [{ type: 'text', text: 'Listen and repeat. Notice the stress, the weak sounds and the linking.' }] },
-        // In my o·PIN·ion, | it’s‿a GOOD‿i·DE·a: /ə/ in the first and last syllables of opinion and in a.
-        { type: 'paragraph', content: [t('In my '), t('o', schwa), t('pin', main), t('i'), t('o', schwa), t('n,'), pause, t('it’s'), link, t('a', schwa), t(' '), t('good', stress), link, t('i'), t('de', main), t('a.')] },
+        { type: 'paragraph', content: [{ type: 'text', text: 'Listen and repeat. Notice the stress, the intonation, the weak sound and the linking.' }] },
+        // In my o·PIN·ion↗, it’s a GOOD‿i·DE·a: /ə/ in a.
+        { type: 'paragraph', content: [t('In my '), t('o', tone), t('pin', tone, stress), t('ion', tone), t(', it’s '), t('a', schwa), t(' good'), link, t('i'), t('de', stress), t('a.')] },
         { type: 'paragraph', content: [{ type: 'text', text: 'opinion ' }, { type: 'ipa', attrs: { text: 'əˈpɪnjən', accent: 'RP' } }, { type: 'text', text: '    idea ' }, { type: 'ipa', attrs: { text: 'aɪˈdɪə', accent: 'RP' } }] },
       ] });
       ed.commands.blur();

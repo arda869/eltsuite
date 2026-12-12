@@ -42,9 +42,12 @@ function validateActivity(c) {
   });
   if (c.settings.printCards !== void 0 && (!Number.isInteger(c.settings.printCards) || c.settings.printCards < 1 || c.settings.printCards > 100)) issue("printCards", "Choose between 1 and 100 printed cards.");
   if (c.kind === "board") c.items.forEach((item, n) => {
-    if (item.special === "back" && (!Number.isInteger(item.move ?? 2) || (item.move ?? 2) < 1 || (item.move ?? 2) > 48)) issue(`items.${n}.move`, "Choose between 1 and 48 squares to move back.");
+    if (item.special === "back" && (!Number.isInteger(item.move ?? 2) || (item.move ?? 2) < 1 || (item.move ?? 2) > 99)) issue(`items.${n}.move`, "Choose between 1 and 99 squares to move back.");
   });
-  if (c.kind === "board" && (c.items.length < 12 || c.items.length > 48)) issue("items", "Use between 12 and 48 squares.");
+  if (c.kind === "board") {
+    const { min, max } = boardSquares(c.settings.boardStyle);
+    if (c.items.length < min || c.items.length > max) issue("items", `This board style takes ${min} to ${max} squares. You have ${c.items.length}.`);
+  }
   if (c.kind === "bingo") {
     const size = c.settings.gridSize ?? 4;
     if (![3, 4, 5].includes(size)) issue("gridSize", "Choose a 3 \xD7 3, 4 \xD7 4 or 5 \xD7 5 card.");
@@ -203,8 +206,9 @@ function oppositePairs(values) {
   }
   return pairs;
 }
-function boardLayout(count, style = "snake") {
-  const cols = style === "spiral" ? Math.ceil(Math.sqrt(count * 1.5)) : Math.ceil(Math.sqrt(count)), rows = Math.ceil(count / cols);
+function boardLayout(count, style = "snake", wide = false) {
+  const spread = style === "spiral" ? 1.5 : wide && style !== "ladders" && count > 16 ? 1.7 : 1;
+  const cols = Math.ceil(Math.sqrt(count * spread)), rows = Math.ceil(count / cols);
   const cells = [];
   if (style === "spiral") {
     let left = 1, right = cols, top = 1, bottom = rows;
@@ -233,6 +237,16 @@ var BOARD_RULE = {
   die: "Roll the die. Move forward the number you roll.",
   coin: "Flip the coin. Heads moves 1 square. Tails moves 2 squares."
 };
+var BOARD_SQUARES = {
+  snake: { min: 4, max: 100 },
+  ladders: { min: 10, max: 100 },
+  spiral: { min: 12, max: 40 },
+  track: { min: 12, max: 36 },
+  ring: { min: 12, max: 36 },
+  circles: { min: 8, max: 24 },
+  border: { min: 12, max: 36 }
+};
+var boardSquares = (style) => BOARD_SQUARES[boardStyleOf(style)];
 var boardStyleOf = (style) => style === "spiral" || style === "ladders" || style === "track" || style === "circles" || style === "ring" || style === "border" ? style : "snake";
 var FREE_BOARDS = ["track", "circles", "ring", "border"];
 var BOARD_W = 1e3;
@@ -1484,6 +1498,7 @@ export {
   ACTIVITY_LABELS,
   BOARD_H,
   BOARD_RULE,
+  BOARD_SQUARES,
   BOARD_W,
   CHART_SHAPES,
   FREE_BOARDS,
@@ -1496,6 +1511,7 @@ export {
   boardSpecialIcon,
   boardSpecialLabel,
   boardSpots,
+  boardSquares,
   boardStyleOf,
   chartBurst,
   chartInstruction,

@@ -3,7 +3,8 @@ import { plainText, type ActivityItem, type ActivityKind } from './model';
 
 // The items of an activity as a small spreadsheet: type, press Tab to move on, Enter to go down, and paste
 // straight from Excel or Google Sheets (many rows and columns at once). Select several cells with Shift or by
-// dragging, then copy them or press Delete to clear them.
+// dragging, then copy them or press Delete to clear them. Drag a row by its number to move it (or press
+// Alt with the up or down arrow).
 
 export type GridColumn = {
   key: string; label: string; width?: string; placeholder?: string;
@@ -56,11 +57,14 @@ export function parseSheet(raw: string): string[][] {
 const sheetText = (rows: string[][]) => rows.map(r => r.map(c => /[\t\n"]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c).join('\t')).join('\n');
 
 type Cell = { r: number; c: number };
-export function ItemGrid({ kind, items, onChange, maxRows = 200, minRows = 1, onRemove }: {
-  kind: ActivityKind; items: ActivityItem[]; maxRows?: number; minRows?: number;
+export function ItemGrid({ kind, columns, items, onChange, maxRows = 200, minRows = 1, onRemove, onMove, label = 'Items' }: {
+  kind?: ActivityKind; columns?: GridColumn[]; items: ActivityItem[]; maxRows?: number; minRows?: number;
   onChange: (changes: GridChange[], addRows: number) => void; onRemove: (rows: number[]) => void;
+  /** Move a row to another place. Without it, rows can't be moved. */
+  onMove?: (from: number, to: number) => void; label?: string;
 }) {
-  const cols = gridColumns(kind);
+  const cols = columns ?? (kind ? gridColumns(kind) : []);
+  const [dragRow, setDragRow] = useState<number | null>(null), [dropAt, setDropAt] = useState<number | null>(null);
   const [focus, setFocus] = useState<Cell | null>(null), [anchor, setAnchor] = useState<Cell | null>(null);
   const [dragging, setDragging] = useState(false);
   const grid = useRef<HTMLDivElement>(null), want = useRef<Cell | null>(null);
@@ -126,6 +130,7 @@ export function ItemGrid({ kind, items, onChange, maxRows = 200, minRows = 1, on
     const atStart = !input || (input.selectionStart === 0 && input.selectionEnd === 0);
     const atEnd = !input || (input.selectionStart === input.value.length && input.selectionEnd === input.value.length);
     if (e.key === 'Tab') { e.preventDefault(); const back = e.shiftKey; const n = r * cols.length + c + (back ? -1 : 1); if (n >= 0 && n < total * cols.length) go({ r: Math.floor(n / cols.length), c: n % cols.length }); }
+    else if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown') && onMove && r < rows && !fixed(r)) { e.preventDefault(); const to = Math.max(lo, Math.min(hi, r + (e.key === 'ArrowUp' ? -1 : 1))); if (to !== r) { move(r, to); go({ r: to, c }); } }
     else if (e.key === 'Enter') { e.preventDefault(); go({ r: r + (e.shiftKey ? -1 : 1), c }); }
     else if (e.key === 'ArrowDown' && !(e.currentTarget instanceof HTMLSelectElement && e.altKey)) { if (e.currentTarget instanceof HTMLSelectElement && !e.shiftKey) return; e.preventDefault(); e.shiftKey ? go({ r: (focus?.r ?? r) + 1, c: focus?.c ?? c }, true) : go({ r: r + 1, c }); }
     else if (e.key === 'ArrowUp') { if (e.currentTarget instanceof HTMLSelectElement && !e.shiftKey) return; e.preventDefault(); e.shiftKey ? go({ r: (focus?.r ?? r) - 1, c: focus?.c ?? c }, true) : go({ r: r - 1, c }); }
@@ -138,13 +143,22 @@ export function ItemGrid({ kind, items, onChange, maxRows = 200, minRows = 1, on
   const down = (e: MouseEvent, r: number, c: number) => { if (e.shiftKey && focus) { e.preventDefault(); extending.current = true; setFocus({ r, c }); e.currentTarget.querySelector<HTMLInputElement | HTMLSelectElement>('input, select')?.focus(); return; } setAnchor({ r, c }); setFocus({ r, c }); setDragging(true); };
   const enter = (r: number, c: number) => { if (dragging) { setFocus({ r, c }); window.getSelection()?.removeAllRanges(); } };
   const removable = rows > minRows;
+  // A board's Start and Finish stay where they are; every other row can move between them.
+  const fixed = (r: number) => board && (r === 0 || r === rows - 1);
+  const lo = board ? 1 : 0, hi = board ? rows - 2 : rows - 1;
+  const move = (from: number, to: number) => { const t = Math.max(lo, Math.min(hi, to)); if (onMove && !fixed(from) && t !== from) { onMove(from, t); want.current = null; } };
   if (!cols.length) return null;
-  return <div className="ig" ref={grid} onCopy={onCopy} role="grid" aria-label="Items" aria-rowcount={total + 1} style={{ ['--ig-cols' as string]: `42px ${cols.map(c => c.width ?? '1fr').join(' ')} 34px` }}>
+  return <div className="ig" ref={grid} onCopy={onCopy} role="grid" aria-label={label} aria-rowcount={total + 1} style={{ ['--ig-cols' as string]: `42px ${cols.map(c => c.width ?? '1fr').join(' ')} 34px` }}>
     <div className="ig-row ig-head" role="row"><span className="ig-n" role="columnheader" aria-label="Row" />{cols.map(col => <span key={col.key} className="ig-h" role="columnheader">{col.label}</span>)}<span role="columnheader" aria-label="Row actions" /></div>
     {Array.from({ length: total }, (_, r) => {
       const item = items[r], ghost = !item;
-      return <div key={item?.id ?? 'new'} className={`ig-row ${ghost ? 'ig-ghost' : ''} ${focus?.r === r ? 'ig-on' : ''}`} role="row">
-        <span className="ig-n" role="rowheader">{ghost ? '+' : r + 1}</span>
+      const canDrag = !!onMove && !!item && !fixed(r);
+      return <div key={item?.id ?? 'new'} className={`ig-row ${ghost ? 'ig-ghost' : ''} ${focus?.r === r ? 'ig-on' : ''} ${dragRow === r ? 'ig-dragging' : ''} ${dropAt === r && dragRow !== null && dragRow !== r ? (dragRow < r ? 'ig-drop-after' : 'ig-drop-before') : ''}`} role="row"
+        onDragOver={onMove && dragRow !== null && item && r >= lo && r <= hi ? (e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; if (dropAt !== r) setDropAt(r); } : undefined}
+        onDrop={onMove && dragRow !== null ? (e) => { e.preventDefault(); move(dragRow, r); setDragRow(null); setDropAt(null); } : undefined}>
+        <span className={`ig-n ${canDrag ? 'ig-grab' : ''}`} role="rowheader" draggable={canDrag || undefined} title={canDrag ? 'Drag to move this row' : undefined}
+          onDragStart={canDrag ? (e) => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(r + 1)); setDragRow(r); } : undefined}
+          onDragEnd={canDrag ? () => { setDragRow(null); setDropAt(null); } : undefined}>{ghost ? '+' : <><span className="ig-num">{r + 1}</span>{canDrag && <svg className="ig-grip" width="10" height="14" viewBox="0 0 10 14" aria-hidden="true"><circle cx="3" cy="3" r="1.2" /><circle cx="7" cy="3" r="1.2" /><circle cx="3" cy="7" r="1.2" /><circle cx="7" cy="7" r="1.2" /><circle cx="3" cy="11" r="1.2" /><circle cx="7" cy="11" r="1.2" /></svg>}</>}</span>
         {cols.map((col, c) => {
           const value = item ? col.get(item) : '';
           const cls = `ig-cell ${inSel(r, c) && many ? 'ig-sel' : ''} ${focus?.r === r && focus.c === c ? 'ig-focus' : ''} ${col.options ? 'ig-pick' : ''}`;
@@ -157,7 +171,6 @@ export function ItemGrid({ kind, items, onChange, maxRows = 200, minRows = 1, on
         <span role="gridcell" className="ig-action">{item && removable && !(board && (r === 0 || r === rows - 1)) ? <button type="button" className="ig-x" aria-label={`Remove row ${r + 1}`} title="Remove this row" tabIndex={-1} onClick={() => onRemove(many && sel && r >= sel.r0 && r <= sel.r1 ? Array.from({ length: Math.min(sel.r1, rows - 2) - Math.max(sel.r0, board ? 1 : 0) + 1 }, (_, n) => Math.max(sel.r0, board ? 1 : 0) + n) : [r])}>×</button> : null}</span>
       </div>;
     })}
-    <p className="ig-help"><kbd>Tab</kbd> next cell <kbd>Enter</kbd> next row <span>Paste rows and columns from Excel or Google Sheets</span> <span>Shift or drag to select · <kbd>Delete</kbd> clears</span></p>
   </div>;
 }
 

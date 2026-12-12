@@ -56,8 +56,8 @@ export function validateActivity(c: ActivityConfig): ActivityIssue[] {
     if (i.picture?.src && !i.picture.alt.trim()) issue(`items.${n}.picture`, `Describe the picture in item ${n + 1}.`);
   });
   if (c.settings.printCards !== undefined && (!Number.isInteger(c.settings.printCards) || c.settings.printCards < 1 || c.settings.printCards > 100)) issue('printCards','Choose between 1 and 100 printed cards.');
-  if (c.kind === 'board') c.items.forEach((item,n)=>{if(item.special==='back'&&(!Number.isInteger(item.move??2)||(item.move??2)<1||(item.move??2)>48))issue(`items.${n}.move`,'Choose between 1 and 48 squares to move back.');});
-  if (c.kind === 'board' && (c.items.length < 12 || c.items.length > 48)) issue('items', 'Use between 12 and 48 squares.');
+  if (c.kind === 'board') c.items.forEach((item,n)=>{if(item.special==='back'&&(!Number.isInteger(item.move??2)||(item.move??2)<1||(item.move??2)>99))issue(`items.${n}.move`,'Choose between 1 and 99 squares to move back.');});
+  if (c.kind === 'board') { const { min, max } = boardSquares(c.settings.boardStyle); if (c.items.length < min || c.items.length > max) issue('items', `This board style takes ${min} to ${max} squares. You have ${c.items.length}.`); }
   if (c.kind === 'bingo') {
     const size = c.settings.gridSize ?? 4;
     if (![3,4,5].includes(size)) issue('gridSize','Choose a 3 × 3, 4 × 4 or 5 × 5 card.');
@@ -212,9 +212,12 @@ export function oppositePairs(values: readonly { id: string; value: number }[]):
 
 // One layout for the live board and its printed counterpart. Coordinates are
 // one-based CSS grid lines; the spiral remains contiguous for partial rows.
-export function boardLayout(count: number, style: ActivitySettings['boardStyle'] = 'snake') {
-  // The spiral is a landscape board (about 3:2); the others are about square.
-  const cols = style === 'spiral' ? Math.ceil(Math.sqrt(count * 1.5)) : Math.ceil(Math.sqrt(count)), rows = Math.ceil(count / cols);
+export function boardLayout(count: number, style: ActivitySettings['boardStyle'] = 'snake', wide = false) {
+  // The spiral is a landscape board (about 3:2); the others are about square. On a screen (wide), a
+  // big grid board spreads sideways too, so the whole board fits without scrolling. Ladders keep their
+  // layout, because the ladders and snakes are drawn on it.
+  const spread = style === 'spiral' ? 1.5 : wide && style !== 'ladders' && count > 16 ? 1.7 : 1;
+  const cols = Math.ceil(Math.sqrt(count * spread)), rows = Math.ceil(count / cols);
   const cells: { row: number; col: number }[] = [];
   if (style === 'spiral') {
     let left = 1, right = cols, top = 1, bottom = rows;
@@ -242,6 +245,13 @@ export const BOARD_RULE: Record<BoardMover, string> = {
   die: 'Roll the die. Move forward the number you roll.',
   coin: 'Flip the coin. Heads moves 1 square. Tails moves 2 squares.',
 };
+// How many squares each board takes, Start and Finish included. The winding path and snakes and ladders
+// grow as far as a lesson needs; the drawn boards are capped so they stay good-looking and readable.
+export const BOARD_SQUARES: Record<BoardStyle, { min: number; max: number }> = {
+  snake: { min: 4, max: 100 }, ladders: { min: 10, max: 100 }, spiral: { min: 12, max: 40 },
+  track: { min: 12, max: 36 }, ring: { min: 12, max: 36 }, circles: { min: 8, max: 24 }, border: { min: 12, max: 36 },
+};
+export const boardSquares = (style?: string) => BOARD_SQUARES[boardStyleOf(style)];
 export const boardStyleOf = (style?: string): BoardStyle => style === 'spiral' || style === 'ladders' || style === 'track' || style === 'circles' || style === 'ring' || style === 'border' ? style : 'snake';
 /** Boards drawn freely rather than on a grid: a race track, a ring of bubbles, or squares round the edge. */
 export const FREE_BOARDS: BoardStyle[] = ['track', 'circles', 'ring', 'border'];

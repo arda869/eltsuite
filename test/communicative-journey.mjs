@@ -27,7 +27,7 @@ try{
  await teacher.locator('.mode-btn').click();
  await teacher.getByRole('menuitemradio',{name:/Teaching/}).click();
 
- await teacher.getByRole('button',{name:'Start activity',exact:true}).click({timeout:60000});
+ await teacher.getByRole('button',{name:'Start the activity',exact:true}).click({timeout:60000});
  await learner.locator('.ca-cues .ca-private').waitFor({timeout:30000});
  assert.equal(await learner.locator('.ca-cues .ca-private').count(),1,'Learner sees only their assigned card');
  const before=await learner.locator('.ca-cues').innerText();assert.ok(/37|59/.test(before));assert.ok(!(/37/.test(before)&&/59/.test(before)));

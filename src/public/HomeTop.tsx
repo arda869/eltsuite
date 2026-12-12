@@ -1,12 +1,13 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { DeviceFrame } from './DeviceFrame';
 import { MainButton } from './PublicSite';
 import { useSignUpOpen } from '../lib/signup';
-import { SHOTS } from './shots';
+import { HOME, type Shot } from './shots';
 import './home-top.css';
 
-// 2.06 The hero: what ELT Suite is, the main button, and one activity three ways (shot H1).
+// 2.06 The hero: what ELT Suite is, the main button, and one activity three ways (shot H1): the lesson
+// editor large enough to read, with the same task on paper and on a learner's phone in front of it.
 export function HomeHero() {
   const open = useSignUpOpen();
   return (
@@ -22,22 +23,32 @@ export function HomeHero() {
         {open && <p className="ht-note">Free plan. No card needed.</p>}
       </div>
       <div className="ht-hero-visual">
-        <DeviceFrame kind="laptop" className="ht-laptop" eager {...SHOTS.h1Laptop} />
-        <DeviceFrame kind="paper" className="ht-paper" eager {...SHOTS.h1Paper} />
-        <DeviceFrame kind="phone" className="ht-phone" eager {...SHOTS.h1Phone} />
+        <DeviceFrame kind="laptop" className="ht-laptop" eager {...HOME.hero} />
+        <DeviceFrame kind="paper" className="ht-paper" eager {...HOME.paper} />
+        <DeviceFrame kind="phone" className="ht-phone" eager {...HOME.phone} />
       </div>
     </section>
   );
 }
 
 const TOOLS = [
-  { id: 'pron', name: 'Pronunciation', caption: 'Mark stress, the schwa, linking and phonemic symbols on any text, the way you would on the board.', shot: SHOTS.t1 },
-  { id: 'comm', name: 'Communicative activities', caption: 'Board games, bingo, cards and dominoes, ready to fill with your language.', shot: SHOTS.t2 },
-  { id: 'partner', name: 'Partner sheets', caption: 'Make Learner A and Learner B versions of an information gap in one place.', shot: SHOTS.t3 },
-  { id: 'paper', name: 'Worksheet view', caption: 'Your lesson becomes A4 pages laid out like a coursebook, in colour or black and white.', shot: SHOTS.t4 },
-  { id: 'rec', name: 'Recordings', caption: 'Make the listening for your lesson, with different voices for each speaker.', shot: SHOTS.t5 },
-  { id: 'assist', name: 'Lesson assistant', caption: 'Ask for a simpler version or a pre-teach stage, and see every change before you keep it.', shot: SHOTS.t6 },
+  { id: 'pron', name: 'Sounds and stress', caption: 'Mark stress, the schwa, linking and phonemic symbols on any text, the way you would on the board.', shot: HOME.t1, tone: 'peach' },
+  { id: 'comm', name: 'Communicative activities', caption: 'Board games, bingo, cards and dominoes, ready to fill with your language.', shot: HOME.t2, tone: 'sage' },
+  { id: 'partner', name: 'Partner sheets', caption: 'Make Learner A and Learner B versions of an information gap in one place.', shot: HOME.t3, tone: 'sky' },
+  { id: 'paper', name: 'Worksheet view', caption: 'Your lesson becomes A4 pages laid out like a coursebook, in colour or black and white.', shot: HOME.t4, tone: 'sand' },
+  { id: 'rec', name: 'Recordings', caption: 'Make the listening for your lesson, with different voices for each speaker.', shot: HOME.t5, tone: 'lilac' },
+  { id: 'assist', name: 'Lesson assistant', caption: 'Ask for a simpler version or a pre-teach stage, and see every change before you keep it.', shot: HOME.t6, tone: 'rose' },
 ];
+
+// A soft coloured stage with the picture centred on it, as large as fits, at its true proportions.
+export function Stage({ shot, tone, className = '' }: { shot: Shot; tone: string; className?: string }) {
+  const r = shot.crop ? shot.crop[2] / shot.crop[3] : 1.6;
+  return (
+    <div className={`ht-stage ${className}`.trim()} data-tone={tone} style={{ '--r': r } as CSSProperties}>
+      <div className="ht-stage-in"><DeviceFrame kind="laptop" {...shot} /></div>
+    </div>
+  );
+}
 
 // 2.07 Tools that speak ELT. On a computer, real tabs: the list on the left, the picture on the right
 // with its caption, by click or keyboard, no auto-play. On a phone, the same six to swipe through.
@@ -77,7 +88,7 @@ export function ToolsThatSpeakElt() {
         <div className="ht-panels">
           {TOOLS.map((t, i) => (
             <div key={t.id} role="tabpanel" id={`ht-panel-${t.id}`} aria-labelledby={`ht-tab-${t.id}`} className={'ht-panel' + (i === on ? ' on' : '')} tabIndex={i === on ? 0 : -1}>
-              <DeviceFrame kind="laptop" {...t.shot} />
+              <Stage shot={t.shot} tone={t.tone} />
               <p>{t.caption}</p>
             </div>
           ))}
@@ -88,7 +99,7 @@ export function ToolsThatSpeakElt() {
           {TOOLS.map((t) => (
             <figure key={t.id} className="ht-card">
               <h3>{t.name}</h3>
-              <DeviceFrame kind="laptop" {...t.shot} />
+              <Stage shot={t.shot} tone={t.tone} />
               <figcaption>{t.caption}</figcaption>
             </figure>
           ))}

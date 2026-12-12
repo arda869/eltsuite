@@ -34,7 +34,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { DefCard, type DefData } from '../editor/Definition';
 import { speakerVars } from '../editor/Dialogue';
 import { StressedWord } from '../editor/Stress';
-import { LinkMark, prosodyAttrs } from '../editor/Prosody';
+import { LinkMark, intonRunsDeep, prosodyAttrs } from '../editor/Prosody';
 import { SubstSlot, type SubstLines } from '../editor/Subst';
 import { PhonView } from '../editor/Phonemes';
 import { TimeNotes, TTBlock, useTrainingClass, type Fields, type TTKind } from '../training/Training';
@@ -215,7 +215,7 @@ const QTYPES = ['gap', 'mcq', 'choice', 'match', 'dropgap', 'order', 'writing', 
 export function TaskRenderer({ content: contentIn, responses: responsesIn, onChange, results: resultsIn, checkedQuestionIds, checkedSubTasks, checkingSubTask, onCheckSubTask, disabled, hideAnswers, layout = 'single', colScroll = 'separate', revealed: revealedIn, flags, onToggleFlag, shared, onSharedDraw, onSharedReset, teacher, onOpenTask, onOpenNotebook, taskState, classmates, selfId, received, classId, itemId, taskId, boardMe, teacherMarks, writingReview, liveHere, asExample, reviewAllParts }: Props) {
   const offlineActivity = useContext(LocalActivityMode);
   // A coursebook's own numbers before gaps are left out: we number the questions.
-  const content = useMemo(() => dropSourceNumbers(contentIn), [contentIn]);
+  const content = useMemo(() => intonRunsDeep(dropSourceNumbers(contentIn)), [contentIn]);
   // Numbered lists carry on through the task, so no two questions share a number.
   const listStart = useMemo(() => olStarts(content), [content]);
   const ungraded = useMemo(() => {
@@ -1177,7 +1177,7 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
             key={key}
             mode={(node.attrs?.mode ?? 'cards') as 'cards' | 'wheel' | 'boxes'}
             look={(node.attrs?.look ?? 'graphite') as PickLook}
-            symbol={node.attrs?.symbol ?? '✦'}
+            motif={node.attrs?.motif}
             repeat={!!node.attrs?.repeat}
             titles={cards.map((c) => (c.attrs?.title as string) ?? '')}
             state={pickOf(node)}

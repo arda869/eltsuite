@@ -13,7 +13,7 @@ type FlashState = { entryId: string; box: number; nextAt: number };
 const DAY = 86400000;
 const BOX_DAYS = [0, 1, 3, 7, 21];
 
-function useFlash(classId: string, uid?: string) {
+export function useFlash(classId: string, uid?: string) {
   const [map, setMap] = useState<Record<string, FlashState>>({});
   useEffect(() => {
     if (!classId || !uid) return;
@@ -27,12 +27,21 @@ function useFlash(classId: string, uid?: string) {
   return { map, rate };
 }
 
+// How many notebook words are due today (class words and the learner's own).
+export function dueWordCount(entries: Entry[], mine: MyNote[], map: Record<string, FlashState>) {
+  const ids = [
+    ...entries.filter((e) => e.type === 'vocab' && e.data.word && e.status === 'published').map((e) => e.id),
+    ...mine.filter((n) => n.kind === 'entry' && n.type === 'vocab' && n.data?.word && !n.from).map((n) => n.id),
+  ];
+  return { total: ids.length, due: ids.filter((id) => (map[id]?.nextAt ?? 0) <= Date.now()).length };
+}
+
 export function Practise({ classId, uid, entries, mine }: { classId: string; uid: string; entries: Entry[]; mine: MyNote[] }) {
   const [mode, setMode] = useState<'cards' | 'review'>('cards');
   const mistakes = useMistakes(classId, uid);
   const due = mistakes.filter((m) => !m.done && m.nextAt <= Date.now());
   return (
-    <div className="pr">
+    <div className="np-pr">
       <span className="seg small-seg" style={{ width: 300 }} role="tablist">
         <button type="button" role="tab" aria-selected={mode === 'cards'} className={mode === 'cards' ? 'on' : ''} onClick={() => setMode('cards')}>
           Flashcards
@@ -73,7 +82,7 @@ function Flashcards({ classId, uid, entries, mine }: { classId: string; uid: str
   };
   const known = pool.filter((c) => (map[c.id]?.box ?? 0) >= 3).length;
   return (
-    <div className="fc">
+    <div className="np-fc">
       <span className="fc-bar">
         <NSelect value={source} onChange={(e) => (setSource(e.target.value as typeof source), setI(0))} aria-label="Which words">
           <option value="all">All my words</option>
@@ -141,7 +150,7 @@ function ReviewDeck({ classId, mistakes }: { classId: string; mistakes: Mistake[
       </div>
     );
   return (
-    <div className="fc">
+    <div className="np-fc">
       <span className="hint">
         {due.length} to review{later ? ` · ${later} later` : ''}
       </span>

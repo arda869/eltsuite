@@ -135,10 +135,23 @@ export function TeacherHome() {
     return best ? { c: best.c, item: best.item, isLive: false, at: 0 } : null;
   }, [active, items, live, liveClass]);
 
+  // The rest of today's scheduled lessons, after the one at the top.
+  const laterToday = useMemo(() => {
+    const end = new Date(); end.setHours(23, 59, 59, 999);
+    const out: { c: ClassDoc; item: ItemWithTime; at: number }[] = [];
+    for (const c of active)
+      for (const it of items[c.id] ?? []) {
+        const at = it.type === 'lesson' ? it.schedule?.at : undefined;
+        if (at && at > Date.now() && at <= end.getTime() && !(featured && featured.c.id === c.id && featured.item.id === it.id)) out.push({ c, item: it, at });
+      }
+    return out.sort((a, b) => a.at - b.at).slice(0, 4);
+  }, [active, items, featured]);
+  const [copied, setCopied] = useState('');
+
   const attention = active.flatMap((c) => {
-    const out: { title: string; sub: string; to: string }[] = [];
-    if (!c.learnerCount) out.push({ title: 'Add learners', sub: `${c.name} · no learners yet`, to: `/class/${c.id}` });
-    if (items[c.id] && items[c.id].length === 0) out.push({ title: 'Add a first lesson', sub: `${c.name} · no lessons yet`, to: `/class/${c.id}` });
+    const out: { title: string; sub: string; to: string; classId: string }[] = [];
+    if (!c.learnerCount) out.push({ title: 'Add learners', sub: `${c.name} · no learners yet`, to: `/class/${c.id}`, classId: c.id });
+    if (items[c.id] && items[c.id].length === 0) out.push({ title: 'Add a first lesson', sub: `${c.name} · no lessons yet`, to: `/class/${c.id}`, classId: c.id });
     return out;
   });
 
@@ -150,19 +163,18 @@ export function TeacherHome() {
 
       <div className="home">
         <main>
-          <div className="row-between" style={{ alignItems: 'flex-end' }}>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+          <div className="th-head">
+            <div className="th-hello">
               <h1 className="page-title">
                 {greeting()}
                 {firstName ? `, ${firstName}` : ''}
               </h1>
-              {classes && active.length > 0 && (
-                <span className="sub">
-                  {active.length} {active.length === 1 ? 'class' : 'classes'} · {learners} {learners === 1 ? 'learner' : 'learners'}
-                </span>
-              )}
+              <span className="sub">
+                {new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}
+                {classes && active.length > 0 && ` · ${active.length} ${active.length === 1 ? 'class' : 'classes'} · ${learners} ${learners === 1 ? 'learner' : 'learners'}`}
+              </span>
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <div className="th-head-actions">
               {archived.length > 0 && (
                 <button className="btn link small" onClick={() => setShowArchived((s) => !s)}>
                   {showArchived ? 'Hide archived classes' : `Archived classes (${archived.length})`}
@@ -174,8 +186,8 @@ export function TeacherHome() {
                 </button>
               )}
               {active.length > 0 && canCreate && (
-                <button className="btn" onClick={() => setCreating(true)}>
-                  + New class
+                <button className="btn primary" onClick={() => setCreating(true)}>
+                  + Make a class
                 </button>
               )}
             </div>
@@ -219,32 +231,55 @@ export function TeacherHome() {
           )}
 
           {featured && (
-            <section
-              className="live-card"
-              style={{ ['--accent' as string]: theme(featured.c.themeColor).accent, ['--accent-text' as string]: theme(featured.c.themeColor).text }}
-              aria-label={featured.isLive ? 'Teaching now' : 'Latest lesson'}
-            >
-              <span className="lc-text">
-                <span className="eyebrow accent" style={{ letterSpacing: '0.2em' }}>
-                  {featured.isLive ? 'Teaching now' : featured.at ? whenLabel(featured.at) : 'Latest lesson'}
+            <div className="th-today">
+              <section
+                className="th-next"
+                style={{ ['--accent' as string]: theme(featured.c.themeColor).accent, ['--accent-text' as string]: theme(featured.c.themeColor).text }}
+                aria-label={featured.isLive ? 'Teaching now' : 'Up next'}
+              >
+                <span className="th-next-text">
+                  <span className="eyebrow accent">
+                    {featured.isLive ? <><span className="live-dot" aria-hidden="true" /> Teaching now</> : featured.at ? startsLabel(featured.at) : 'Latest lesson'}
+                  </span>
+                  <span className="th-next-title">{featured.c.name} · {featured.item.title}</span>
+                  <span className="hint">
+                    {featured.item.taskCount ? `${featured.item.taskCount} ${featured.item.taskCount === 1 ? 'task' : 'tasks'} · ` : ''}
+                    {featured.item.hidden ? 'hidden from learners' : 'shown to learners'} · {featured.c.learnerCount ?? 0} {(featured.c.learnerCount ?? 0) === 1 ? 'learner' : 'learners'}
+                  </span>
                 </span>
-                <span style={{ fontFamily: 'var(--serif)', fontSize: 19, fontWeight: 500 }}>{featured.item.title}</span>
-                <span className="hint">
-                  {featured.c.name} · {featured.c.learnerCount ?? 0} {(featured.c.learnerCount ?? 0) === 1 ? 'learner' : 'learners'}
+                <span className="th-next-actions">
+                  {featured.c.meeting?.url && (
+                    <a className="btn" href={featured.c.meeting.url} target="_blank" rel="noopener noreferrer">
+                      Open call
+                    </a>
+                  )}
+                  <Link className="btn" to={`/class/${featured.c.id}`}>
+                    Open class
+                  </Link>
+                  <Link className="btn" to={`/class/${featured.c.id}/lesson/${featured.item.id}`}>
+                    Continue editing
+                  </Link>
+                  <Link className="btn primary th-teach" to={`/class/${featured.c.id}/lesson/${featured.item.id}?teach=1`}>
+                    {featured.isLive ? 'Back to lesson' : 'Teach live'}
+                  </Link>
                 </span>
-              </span>
-              {featured.c.meeting?.url && (
-                <a className="btn" href={featured.c.meeting.url} target="_blank" rel="noopener noreferrer">
-                  Open call
-                </a>
+              </section>
+              {laterToday.length > 0 && (
+                <section className="th-later" aria-label="Later today">
+                  <span className="eyebrow">Later today</span>
+                  {laterToday.map(({ c, item, at }) => (
+                    <div key={c.id + item.id} className="th-later-row">
+                      <span className="th-later-time">{new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</span>
+                      <span className="th-later-text">
+                        <b>{c.name} · {item.title}</b>
+                        <span className="hint">{c.learnerCount ?? 0} {(c.learnerCount ?? 0) === 1 ? 'learner' : 'learners'}</span>
+                      </span>
+                      <Link className="btn small-btn" to={`/class/${c.id}/lesson/${item.id}`}>Open</Link>
+                    </div>
+                  ))}
+                </section>
               )}
-              <Link className="btn" to={`/class/${featured.c.id}/lesson/${featured.item.id}`}>
-                Edit lesson
-              </Link>
-              <Link className="btn primary" to={`/class/${featured.c.id}/lesson/${featured.item.id}?teach=1`}>
-                {featured.isLive ? 'Back to lesson' : 'Start teaching'}
-              </Link>
-            </section>
+            </div>
           )}
 
           {classes === null ? (
@@ -270,23 +305,31 @@ export function TeacherHome() {
                 const list = items[c.id];
                 const lessons = list?.filter((i) => i.type === 'lesson').length;
                 const teaching = isLive(live[c.id]);
+                const next = nextLesson(list);
+                const needs = attention.filter((a) => a.classId === c.id);
+                const shared = c.teacherId !== user?.uid;
                 return (
-                  <Link key={c.id} to={`/class/${c.id}`} className="class-card has-cover" style={{ ['--accent' as string]: t.accent, ['--accent-text' as string]: t.text }}>
+                  <div key={c.id} className="class-card has-cover" style={{ ['--accent' as string]: t.accent, ['--accent-text' as string]: t.text }}>
                     <CoverArt cover={c.cover} classId={c.id} className="card-cover" />
-                    <span className="name">
+                    <Link to={`/class/${c.id}`} className="name">
                       <span className="dot" style={{ background: t.accent }} />
                       {c.name}
                       <span className="level">{c.level}</span>
-                    </span>
+                    </Link>
                     <span className="meta">
                       {c.learnerCount ?? 0} {(c.learnerCount ?? 0) === 1 ? 'learner' : 'learners'}
+                      {teaching ? <> · <span style={{ color: t.text, fontWeight: 600 }}>Teaching now</span></> : next ? ` · ${whenLabel(next.at)} · ${next.title}` : lessons === undefined ? ' · Loading lessons…' : lessons ? ` · ${lessons} ${lessons === 1 ? 'lesson' : 'lessons'}` : ' · No lessons yet'}
                       {classDates(c) ? ` · ${classDates(c)}` : ''}
                     </span>
-                    <span className="meta">
-                      {teaching ? <span style={{ color: t.text, fontWeight: 600 }}>Teaching now</span> : lessons === undefined ? 'Loading lessons…' : lessons ? `${lessons} ${lessons === 1 ? 'lesson' : 'lessons'}` : 'No lessons yet'}
+                    <span className="th-needs">
+                      {needs.length ? needs.map((a) => <Link key={a.title} to={a.to} className="th-need">{a.title}</Link>) : <span className="th-need calm">Nothing needs you</span>}
                     </span>
-                    <span className="code">{c.teacherId !== user?.uid ? (c.coTeachers?.[user?.uid ?? '']?.role === 'viewer' ? 'Viewer · shared with you' : 'Co-teacher · shared with you') : `Class code ${c.classCode}`}</span>
-                  </Link>
+                    <span className="code">{shared ? (c.coTeachers?.[user?.uid ?? '']?.role === 'viewer' ? 'Viewer · shared with you' : 'Co-teacher · shared with you') : `Class code ${c.classCode}`}</span>
+                    <span className="th-card-actions">
+                      <Link className="btn small-btn" to={`/class/${c.id}`}>Open class</Link>
+                      {!shared && <button type="button" className="btn small-btn link" onClick={() => void navigator.clipboard?.writeText(c.classCode).then(() => setCopied(c.id), () => {})}>{copied === c.id ? 'Code copied' : 'Copy the code'}</button>}
+                    </span>
+                  </div>
                 );
               })}
             </div>
@@ -349,15 +392,7 @@ export function TeacherHome() {
         </main>
 
         {active.length > 0 && (
-          <aside className="attention" aria-label="Needs your attention">
-            {attention.length > 0 && <h2>Needs your attention</h2>}
-            {attention.length > 0 &&
-              attention.slice(0, 6).map((a, i) => (
-                <Link key={i} to={a.to} className="attention-item">
-                  <strong>{a.title}</strong>
-                  <span className="hint">{a.sub}</span>
-                </Link>
-              ))}
+          <aside className="attention" aria-label="Learner activity">
             <LearnerActivity classes={active} items={items} />
           </aside>
         )}
@@ -375,6 +410,26 @@ export function TeacherHome() {
       )}
     </div>
   );
+}
+
+// "Starts at 14:00 · in 25 minutes" today; otherwise the day and time.
+function startsLabel(at: number) {
+  const mins = Math.round((at - Date.now()) / 60000);
+  const t = new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  if (mins < 0) return `Started at ${t}`;
+  if (mins < 60 && new Date(at).toDateString() === new Date().toDateString()) return `Starts at ${t} · in ${mins} ${mins === 1 ? 'minute' : 'minutes'}`;
+  if (new Date(at).toDateString() === new Date().toDateString()) return `Starts at ${t} · today`;
+  return whenLabel(at);
+}
+
+// A class's next scheduled lesson, if it has one.
+function nextLesson(list?: ItemWithTime[]) {
+  let best: { at: number; title: string } | null = null;
+  for (const it of list ?? []) {
+    const at = it.type === 'lesson' ? it.schedule?.at : undefined;
+    if (at && at > Date.now() - 3600000 && (!best || at < best.at)) best = { at, title: it.title };
+  }
+  return best;
 }
 
 // "Today, 14:30", "Tomorrow, 09:00" or "Thu 30 Oct, 18:00".

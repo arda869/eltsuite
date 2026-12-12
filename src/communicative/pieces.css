@@ -24,7 +24,7 @@
 .ca-board-stage { container-type: inline-size; width: 100%; display: grid; justify-items: center; }
 .ca-board-wrap .ca-board-stage .ca-board {
   --g: 8px;
-  --sq: min(calc((100cqw - 32px - (var(--cols, 6) - 1) * var(--g)) / var(--cols, 6)), max(64px, calc((100dvh - 400px) / var(--rows, 5))));
+  --sq: min(calc((100cqw - 32px - (var(--cols, 6) - 1) * var(--g)) / var(--cols, 6)), calc((100dvh - 380px - (var(--rows, 5) - 1) * var(--g)) / var(--rows, 5)));
   position: relative; width: auto; max-height: none; gap: var(--g); padding: 16px; border-radius: 22px;
   grid-template-columns: repeat(var(--cols, 6), var(--sq)); grid-template-rows: repeat(var(--rows, 5), var(--sq));
   background: color-mix(in srgb, var(--ink) 7%, var(--paper));
@@ -381,10 +381,6 @@ label.ca-switch input:focus-visible { outline: 2px solid var(--accent); outline-
 .ig-ghost .ig-n { color: var(--accent); font-size: 15px; background: transparent; }
 .ig-ghost .ig-cell { background: color-mix(in srgb, var(--accent) 2.5%, transparent); }
 .ig-ghost select { opacity: .35; }
-.ig-help { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 0; padding: 9px 14px; border-top: 1px solid var(--ig-line); font: 500 11.5px var(--sans); color: var(--muted); background: color-mix(in srgb, var(--ink) 2%, var(--paper)); }
-.ig-help kbd { display: inline-block; min-width: 20px; margin-right: 4px; padding: 1px 6px; border-radius: 5px; background: var(--paper); box-shadow: 0 0 0 1px var(--hair-strong), 0 1px 0 1px var(--hair-strong); font: 600 10.5px/1.5 var(--sans); color: var(--ink); text-align: center; }
-.ig-help span { position: relative; padding-left: 14px; }
-.ig-help span::before { content: ''; position: absolute; left: 0; top: 50%; width: 4px; height: 4px; margin-top: -2px; border-radius: 50%; background: var(--hair-strong); }
 /* The cards themselves (for pictures and formatting) open on request. */
 .ca-cards-hidden > .ca-rich-items { display: none; }
 .ca-editor-preview, .ca-editor-side { min-width: 0; }
@@ -439,3 +435,14 @@ label.ca-switch input:focus-visible { outline: 2px solid var(--accent); outline-
 .ca-dz-who.now { box-shadow: 0 0 0 2px var(--accent); }
 .ca-dz-done { font-weight: 600; color: var(--right, #4e6b55); }
 @container (max-width: 520px) { .ca-dz-tile { grid-template-columns: 1fr; min-width: 88px; } .ca-dz-tile > span + span { border-left: 0; border-top: 1.5px dashed var(--hair-strong); } .ca-dz-end { width: 100%; min-height: 36px; } }
+
+/* Drag a row by its number: the number turns into a grip on hover; a line shows where it will land. */
+.ig-n.ig-grab { cursor: grab; position: relative; }
+.ig-n .ig-grip { display: none; fill: currentColor; }
+.ig-row:hover .ig-n.ig-grab .ig-num { display: none; }
+.ig-row:hover .ig-n.ig-grab .ig-grip { display: block; }
+.ig-row.ig-dragging { opacity: .45; }
+.ig-row.ig-drop-before { box-shadow: inset 0 2px 0 var(--accent); }
+.ig-row.ig-drop-after { box-shadow: inset 0 -2px 0 var(--accent); }
+/* Draw a card uses the same table; its cards with pictures and formatting open under it. */
+.pick-node.pick-cards-hidden > .pick-cards, .pick-node.pick-cards-hidden [data-node-view-content].pick-cards { display: none; }

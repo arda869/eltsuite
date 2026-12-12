@@ -20,7 +20,7 @@ try{
  });
  await Promise.all([t.goto(`${BASE}/class/${d.classId}/lesson/${d.itemId}?as=teacher`),a.goto(`${BASE}/learn/${d.itemId}?as=Mia`),b.goto(`${BASE}/learn/${d.itemId}?as=Leo`)]);
  await t.locator('.mode-btn').click();await t.getByRole('menuitemradio',{name:/Teaching/}).click();
- async function open(kind){current=kind;for(const p of [t,a,b])await p.getByRole('button',{name:new RegExp('Verify '+kind+'(?:$|\\s)')}).first().click();await t.getByRole('button',{name:'Start activity',exact:true}).click();await a.locator('.ca-kind-'+kind).waitFor();await b.locator('.ca-kind-'+kind).waitFor();await a.locator('.ca-wait').waitFor({state:'hidden'});}
+ async function open(kind){current=kind;for(const p of [t,a,b])await p.getByRole('button',{name:new RegExp('Verify '+kind+'(?:$|\\s)')}).first().click();await t.getByRole('button',{name:'Start the activity',exact:true}).click();await a.locator('.ca-kind-'+kind).waitFor();await b.locator('.ca-kind-'+kind).waitFor();await a.locator('.ca-wait').waitFor({state:'hidden'});}
  async function pass(){assert.deepEqual(errors,[]);await t.screenshot({path:`outputs/communicative/${current}-teacher.png`});await a.screenshot({path:`outputs/communicative/${current}-learner.png`});console.log('PASS',current,'teacher and learner usable result (mock Firebase)');checks++;}
  async function stable(p){await p.waitForFunction(()=>![...document.querySelectorAll('.ca button')].some(x=>x.textContent==='Starting…'));await p.waitForTimeout(150);}
  await open('board');for(let n=0;n<40&&!await t.getByText('This activity has ended.',{exact:true}).count();n++){await t.getByRole('button',{name:'Roll',exact:true}).click();await stable(t);}await a.getByText('This activity has ended.',{exact:true}).waitFor();await pass();

@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en-GB"><head><meta charset="utf-8"><title>23 Draw a card: motifs, colours and the wheel</title>
+<link rel="stylesheet" href="../assets/base.css">
+<link rel="stylesheet" href="../assets/r5.css">
+<style>
+.backs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 24px; }
+.back { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.back svg { width: 100%; max-width: 200px; height: auto; display: block; filter: drop-shadow(0 14px 18px rgba(40,30,20,.22)); }
+.back b { font: 700 13px var(--sans); }
+.back small { font: 500 12px var(--sans); color: var(--muted); text-align: center; }
+.pal { display: grid; grid-template-columns: repeat(8, 1fr); gap: 16px; }
+.pal .back svg { max-width: 150px; }
+.ed { background: #fff; border-radius: 16px; box-shadow: 0 0 0 1px #e6e4e0; padding: 16px 24px; display: grid; gap: 12px; }
+.ed-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.ed-row > span:first-child { width: 96px; font: 600 13px var(--sans); color: var(--muted); }
+.seg { display: inline-flex; padding: 3px; border-radius: 10px; background: #f1f0ed; gap: 2px; }
+.seg i { font-style: normal; height: 30px; padding: 0 12px; display: inline-flex; align-items: center; border-radius: 8px; font: 600 13px var(--sans); color: var(--muted); }
+.seg i.on { background: #fff; color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+.mot { width: 44px; height: 30px; border-radius: 8px; box-shadow: 0 0 0 1px #dedbd5; overflow: hidden; display: inline-block; }
+.mot.on { box-shadow: 0 0 0 2px var(--accent); }
+.mot svg { width: 100%; height: 100%; display: block; }
+.dot { width: 30px; height: 30px; border-radius: 50%; display: inline-grid; place-items: center; box-shadow: inset 0 0 0 1px rgba(0,0,0,.1); }
+.dot.on { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--accent); }
+.dot i { width: 12px; height: 12px; border-radius: 50%; }
+.old { opacity: .6; text-decoration: line-through; }
+.strike { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 10px; background: #f6efe9; font: 500 13px var(--sans); color: var(--accent-text); }
+.wheels { display: grid; grid-template-columns: repeat(3, 1fr); gap: 32px; }
+.wstage { border-radius: 18px; padding: 32px 16px 24px; display: flex; flex-direction: column; align-items: center; gap: 16px; position: relative; overflow: hidden; }
+.wstage svg { width: 100%; max-width: 380px; height: auto; display: block; }
+.wstage .wl { font: 800 11px var(--sans); letter-spacing: .14em; text-transform: uppercase; }
+.result { background: #fff; border-radius: 14px; padding: 16px 24px; box-shadow: 0 16px 30px -14px rgba(0,0,0,.35); text-align: center; max-width: 320px; }
+.result small { font: 800 10px var(--sans); letter-spacing: .14em; text-transform: uppercase; color: var(--accent-text); }
+.result p { margin: 4px 0 0; font: 500 18px/1.35 var(--serif); }
+.spinbtn { height: 36px; padding: 0 20px; border-radius: 99px; border: 0; font: 700 14px var(--sans); color: #fff; }
+.boxes { display: grid; grid-template-columns: repeat(2, 1fr); gap: 32px; }
+.boxrow { display: flex; gap: 16px; justify-content: center; align-items: flex-end; padding: 24px; border-radius: 18px; }
+.boxrow svg { width: 120px; height: auto; display: block; filter: drop-shadow(0 12px 14px rgba(0,0,0,.25)); }
+.trio { display: grid; grid-template-columns: 1fr 1.2fr 1fr; gap: 24px; align-items: center; padding: 32px; border-radius: 18px; }
+.trio svg { width: 100%; height: auto; display: block; }
+.trio .c { display: flex; justify-content: center; }
+.before { display: grid; grid-template-columns: 300px 1fr; gap: 32px; align-items: center; }
+</style></head><body>
+<div class="board">
+  <div class="board-head"><div>
+    <div class="board-kicker">Board 23 · Draw a card, Spin the wheel, Open a box</div>
+    <h1 class="board-title">Motifs and colours instead of a card-back symbol, and a new wheel</h1>
+    <p class="board-lede">“Card back” and its symbols go. In their place, a teacher picks a motif and a colour. The same pair dresses all three ways to draw: the cards, the wheel and the boxes. The wheel is rebuilt so it feels like a real one: a rim with pegs, a flapper that ticks, and a winning slice that lifts.</p>
+  </div><span class="tag-proposed">For approval · not live</span></div>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">A · Motifs</span><h2 class="sec-title">Ten card backs, drawn, not typed</h2><span class="sec-note">Each shown in a different colour; any motif goes with any colour</span></div>
+    <div class="backs" id="motifs"></div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">B · Colours</span><h2 class="sec-title">Eight colours, each a pair: the card and its print</h2><span class="sec-note">Lattice shown. “Class colour” follows the class (or the organisation’s brand)</span></div>
+    <div class="pal" id="palettes"></div>
+    <div class="notes n3">
+      <div class="note"><h4>Contrast</h4><p>Every pair keeps its motif quiet (about a fifth of the weight) so the card name, when it shows, stays readable.</p></div>
+      <div class="note"><h4>Dark mode</h4><p>The cards keep their colour. Only the table under them darkens.</p></div>
+      <div class="note"><h4>Paper</h4><p>Printed cut-out card backs use the same motif in the accent, on white, so a photocopy still works.</p></div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">C · In the editor</span><h2 class="sec-title">One “Look” row: motif, then colour</h2><span class="sec-note">Same row for cards, wheel and boxes</span></div>
+    <div class="before">
+      <div class="strike"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>Card back ✦ ? ! ★ ♣ ♥ ✎ goes</div>
+      <div class="ed">
+        <div class="ed-row"><span>Draw by</span><span class="seg"><i class="on">Draw a card</i><i>Spin the wheel</i><i>Open a box</i></span></div>
+        <div class="ed-row"><span>Motif</span><span id="motpick" style="display:flex;gap:8px;flex-wrap:wrap"></span></div>
+        <div class="ed-row"><span>Colour</span><span id="colpick" style="display:flex;gap:12px;flex-wrap:wrap"></span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">D · Spin the wheel</span><h2 class="sec-title">A wheel with weight: rim, pegs, flapper, a slice that lifts</h2><span class="sec-note">Ready · spinning · landed</span></div>
+    <div class="wheels" id="wheels"></div>
+    <div class="notes">
+      <div class="note"><h4>Rim and pegs</h4><p>A thick rim in the motif colour, with a peg between slices. The flapper at the top catches each peg, so the wheel slows with a tick, tick, tick.</p></div>
+      <div class="note"><h4>Slices</h4><p>Slices are white and a warm off-white in turn; the motif prints very faintly, in the colour, on every other one. Labels run from the centre, in Karla, shortened with “…” past 14 letters.</p></div>
+      <div class="note"><h4>The spin</h4><p>Four to six turns over about 4 seconds, easing out. Click the hub or press Space. With reduced motion, it turns once, slowly, and stops.</p></div>
+      <div class="note"><h4>Landing</h4><p>The winning slice fills with the colour, the others dim slightly, and the card opens under the wheel. Drawn slices grey out when cards don’t repeat.</p></div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">E · Open a box</span><h2 class="sec-title">Boxes wrapped in the motif, tied with the second colour</h2><span class="sec-note">Closed · one opened</span></div>
+    <div class="boxes" id="boxes"></div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">F · One look, three ways</span><h2 class="sec-title">The same motif and colour on cards, wheel and boxes</h2></div>
+    <div id="trios" style="display:grid;gap:24px"></div>
+  </section>
+</div>
+<script>
+const PAL = [
+  { k: 'graphite', n: 'Graphite', bg: '#2f2e2d', fg: '#d98f63', soft: '#3d3b39', ink: '#fff' },
+  { k: 'ivory', n: 'Ivory', bg: '#f3f1ec', fg: '#3a3936', soft: '#e6e2da', ink: '#262420' },
+  { k: 'class', n: 'Class colour', bg: '#d98f63', fg: '#ffffff', soft: '#e3a681', ink: '#fff' },
+  { k: 'midnight', n: 'Midnight', bg: '#1f2b44', fg: '#c9a45c', soft: '#2a3858', ink: '#fff' },
+  { k: 'sage', n: 'Sage', bg: '#5d7560', fg: '#e9efe3', soft: '#6d8770', ink: '#fff' },
+  { k: 'terracotta', n: 'Terracotta', bg: '#a9553a', fg: '#f6e3d3', soft: '#bb6748', ink: '#fff' },
+  { k: 'ocean', n: 'Ocean', bg: '#2f5f7a', fg: '#cfe6ee', soft: '#3c7190', ink: '#fff' },
+  { k: 'plum', n: 'Plum', bg: '#57405e', fg: '#efd9e6', soft: '#6a4f72', ink: '#fff' },
+];
+// Each motif is a tile (pattern) or a whole-card drawing. o = the motif's opacity.
+const MOT = {
+  dots: { n: 'Dots', about: 'Staggered polka', w: 16, h: 16, d: f => `<circle cx="4" cy="4" r="2" fill="${f}"/><circle cx="12" cy="12" r="2" fill="${f}"/>` },
+  stripes: { n: 'Stripes', about: 'Fine diagonal', w: 10, h: 10, d: f => `<path d="M-2 12L12 -2M3 17L17 3" stroke="${f}" stroke-width="2.2"/>` },
+  waves: { n: 'Waves', about: 'Soft scallops', w: 24, h: 12, d: f => `<path d="M0 9q6-8 12 0t12 0" fill="none" stroke="${f}" stroke-width="1.8"/>` },
+  lattice: { n: 'Lattice', about: 'Diamond trellis', w: 18, h: 18, d: f => `<path d="M9 0L18 9L9 18L0 9Z" fill="none" stroke="${f}" stroke-width="1.4"/><circle cx="9" cy="9" r="1.6" fill="${f}"/>` },
+  confetti: { n: 'Confetti', about: 'Scattered bits', w: 40, h: 40, d: f => `<path d="M6 8l5-3M28 6l3 5M20 22l5 2M4 30l4 4M33 30l-4 4" stroke="${f}" stroke-width="2.4" stroke-linecap="round"/><circle cx="16" cy="12" r="1.8" fill="${f}"/><circle cx="34" cy="18" r="1.8" fill="${f}"/><circle cx="12" cy="24" r="1.4" fill="${f}"/><circle cx="24" cy="35" r="1.8" fill="${f}"/>` },
+  leaves: { n: 'Leaves', about: 'Little sprigs', w: 32, h: 32, d: f => `<g fill="${f}"><path d="M8 18c0-6 4-10 10-10 0 6-4 10-10 10z"/><path d="M24 30c0-4 3-7 7-7 0 4-3 7-7 7z"/><path d="M-1 7c0-4 3-7 7-7 0 4-3 7-7 7z"/></g><path d="M8 18l7-7" stroke="${f}" stroke-width="1" opacity=".6"/>` },
+  stars: { n: 'Stars', about: 'Small and twinkly', w: 30, h: 30, d: f => `<g fill="${f}"><path d="M8 3l1.4 3.6L13 8l-3.6 1.4L8 13 6.6 9.4 3 8l3.6-1.4z"/><path d="M23 17l1 2.6 2.6 1-2.6 1-1 2.6-1-2.6-2.6-1 2.6-1z"/><circle cx="22" cy="6" r="1"/><circle cx="7" cy="24" r="1"/></g>` },
+  checks: { n: 'Gingham', about: 'Picnic checks', w: 16, h: 16, d: f => `<rect width="8" height="16" fill="${f}" opacity=".55"/><rect width="16" height="8" fill="${f}" opacity=".55"/>` },
+  sunburst: { n: 'Sunburst', about: 'Rays from the centre', whole: true },
+  rings: { n: 'Rings', about: 'Calm circles', whole: true },
+};
+let uid = 0;
+function pattern(m, f, scale = 1) {
+  const M = MOT[m], id = 'p' + (++uid);
+  return { id, def: `<pattern id="${id}" width="${M.w * scale}" height="${M.h * scale}" patternUnits="userSpaceOnUse"><g transform="scale(${scale})">${M.d(f)}</g></pattern>` };
+}
+function wholeMotif(m, f, cx, cy, r) {
+  if (m === 'sunburst') { let s = ''; for (let i = 0; i < 36; i++) { const a = i * Math.PI / 18, b = a + Math.PI / 36; s += `<path d="M${cx} ${cy}L${cx + r * Math.cos(a)} ${cy + r * Math.sin(a)}L${cx + r * Math.cos(b)} ${cy + r * Math.sin(b)}Z"/>`; } return `<g fill="${f}">${s}</g>`; }
+  let s = ''; for (let i = 1; i < 12; i++) s += `<circle cx="${cx}" cy="${cy}" r="${i * r / 11}" fill="none" stroke="${f}" stroke-width="1.6"/>`; return s;
+}
+// A card back: colour, motif, an inset frame, and a quiet medallion.
+function card(m, p, w = 200) {
+  const P = PAL.find(x => x.k === p), M = MOT[m];
+  const clip = 'c' + (++uid);
+  let def = `<clipPath id="${clip}"><rect x="14" y="14" width="172" height="252" rx="10"/></clipPath>`, fill = '';
+  if (M.whole) fill = `<g clip-path="url(#${clip})" opacity=".22">${wholeMotif(m, P.fg, 100, 140, 190)}</g>`;
+  else { const pt = pattern(m, P.fg, 1); def += pt.def; fill = `<rect x="14" y="14" width="172" height="252" rx="10" fill="url(#${pt.id})" opacity=".26"/>`; }
+  return `<svg viewBox="0 0 200 280" width="${w}"><defs>${def}</defs><rect width="200" height="280" rx="16" fill="${P.bg}"/>${fill}<rect x="14" y="14" width="172" height="252" rx="10" fill="none" stroke="${P.fg}" stroke-width="1.5" opacity=".7"/><circle cx="100" cy="140" r="26" fill="${P.bg}" stroke="${P.fg}" stroke-width="1.5"/><circle cx="100" cy="140" r="19" fill="none" stroke="${P.fg}" stroke-width="1" opacity=".5"/><path d="M100 128l3 9 9 3-9 3-3 9-3-9-9-3 9-3z" fill="${P.fg}"/></svg>`;
+}
+const LABELS = ['Travel', 'Food', 'Your town', 'School days', 'Free time', 'Work', 'Weather', 'Music'];
+// The wheel. state: ready | spin | landed. win = winning slice.
+function wheel(m, p, state = 'ready', rot = -22, win = 2) {
+  const P = PAL.find(x => x.k === p), n = LABELS.length, R = 150, cx = 180, cy = 186;
+  const pt = MOT[m].whole ? null : pattern(m, P.bg, .9);
+  let defs = pt ? pt.def : '', sl = '', pegs = '', txt = '';
+  defs += `<radialGradient id="sh${uid}" cx="50%" cy="45%" r="60%"><stop offset="70%" stop-color="#000" stop-opacity="0"/><stop offset="100%" stop-color="#000" stop-opacity=".08"/></radialGradient><filter id="bl${uid}"><feGaussianBlur stdDeviation="${state === 'spin' ? 2.2 : 0}"/></filter>`;
+  for (let i = 0; i < n; i++) {
+    const a0 = (i / n) * 2 * Math.PI - Math.PI / 2, a1 = ((i + 1) / n) * 2 * Math.PI - Math.PI / 2;
+    const path = `M${cx} ${cy}L${cx + R * Math.cos(a0)} ${cy + R * Math.sin(a0)}A${R} ${R} 0 0 1 ${cx + R * Math.cos(a1)} ${cy + R * Math.sin(a1)}Z`;
+    const lit = state === 'landed' && i === win, dim = state === 'landed' && i !== win;
+    const base = i % 2 ? '#f7f5f1' : '#ffffff';
+    sl += `<path d="${path}" fill="${lit ? P.bg : base}" stroke="${P.bg}" stroke-opacity=".14" stroke-width="1"/>`;
+    if (pt && i % 2 === 0 && !lit) sl += `<path d="${path}" fill="url(#${pt.id})" opacity=".09"/>`;
+    if (dim) sl += `<path d="${path}" fill="#000" opacity=".06"/>`;
+    const am = (a0 + a1) / 2, raw = am * 180 / Math.PI, seen = ((raw + rot) % 360 + 360) % 360, deg = seen > 90 && seen < 270 ? raw + 180 : raw;
+    txt += `<text x="${cx + R * .58 * Math.cos(am)}" y="${cy + R * .58 * Math.sin(am)}" transform="rotate(${deg} ${cx + R * .58 * Math.cos(am)} ${cy + R * .58 * Math.sin(am)})" text-anchor="middle" dominant-baseline="middle" font-family="Karla" font-weight="800" font-size="13.5" letter-spacing=".02em" fill="${lit ? '#fff' : '#262420'}" opacity="${dim ? .55 : 1}">${LABELS[i]}</text>`;
+    pegs += `<circle cx="${cx + (R + 9) * Math.cos(a0)}" cy="${cy + (R + 9) * Math.sin(a0)}" r="4.2" fill="${P.fg}" stroke="rgba(0,0,0,.25)" stroke-width="1"/>`;
+  }
+  const lift = state === 'landed' ? (() => { const a0 = (win / n) * 2 * Math.PI - Math.PI / 2, a1 = ((win + 1) / n) * 2 * Math.PI - Math.PI / 2; return `<path d="M${cx} ${cy}L${cx + (R + 2) * Math.cos(a0)} ${cy + (R + 2) * Math.sin(a0)}A${R + 2} ${R + 2} 0 0 1 ${cx + (R + 2) * Math.cos(a1)} ${cy + (R + 2) * Math.sin(a1)}Z" fill="none" stroke="#fff" stroke-width="3"/>`; })() : '';
+  const motion = state === 'spin' ? `<g opacity=".35">${[16, 32, 48].map(d => `<path d="M${cx + (R + 24) * Math.cos(-1.2 + d / 60)} ${cy + (R + 24) * Math.sin(-1.2 + d / 60)}A${R + 24} ${R + 24} 0 0 1 ${cx + (R + 24) * Math.cos(-.4 + d / 60)} ${cy + (R + 24) * Math.sin(-.4 + d / 60)}" fill="none" stroke="${P.bg}" stroke-width="2" stroke-linecap="round"/>`).join('')}</g>` : '';
+  return `<svg viewBox="0 0 360 400"><defs>${defs}</defs>
+    <ellipse cx="${cx}" cy="${cy + R + 34}" rx="${R * .8}" ry="10" fill="#000" opacity=".16"/>
+    <path d="M${cx - 30} ${cy + R + 30}L${cx - 14} ${cy}L${cx + 14} ${cy}L${cx + 30} ${cy + R + 30}Z" fill="${P.bg}" opacity=".9"/>
+    <circle cx="${cx}" cy="${cy}" r="${R + 18}" fill="${P.bg}"/>
+    <circle cx="${cx}" cy="${cy}" r="${R + 18}" fill="none" stroke="${P.fg}" stroke-width="2" opacity=".5"/>
+    <g transform="rotate(${rot} ${cx} ${cy})"><g filter="url(#bl${uid})">${sl}${txt}</g>${pegs}${lift}</g>
+    <circle cx="${cx}" cy="${cy}" r="${R}" fill="url(#sh${uid})"/>
+    <circle cx="${cx}" cy="${cy}" r="30" fill="${P.fg}"/><circle cx="${cx}" cy="${cy}" r="22" fill="${P.bg}"/>
+    <path d="M${cx} ${cy - 11}l3 8 8 3-8 3-3 8-3-8-8-3 8-3z" fill="${P.fg}"/>
+    <path d="M${cx - 14} 6h28l-14 ${state === 'spin' ? 30 : 34}z" fill="${P.fg}" stroke="rgba(0,0,0,.3)" stroke-width="1" transform="rotate(${state === 'spin' ? 10 : 0} ${cx} 8)"/>
+    <circle cx="${cx}" cy="10" r="5" fill="${P.bg}"/>
+    ${motion}</svg>`;
+}
+function box(m, p, open = false) {
+  const P = PAL.find(x => x.k === p), pt = MOT[m].whole ? null : pattern(m, P.fg, .8);
+  const paper = pt ? `<rect x="12" y="52" width="96" height="70" fill="url(#${pt.id})" opacity=".3"/>` : '';
+  const lid = open ? `<g transform="rotate(-24 16 48) translate(-6 -22)"><rect x="6" y="36" width="108" height="20" rx="4" fill="${P.soft}"/><rect x="52" y="36" width="16" height="20" fill="${P.fg}"/></g>` : `<rect x="6" y="36" width="108" height="20" rx="4" fill="${P.soft}"/><rect x="52" y="36" width="16" height="20" fill="${P.fg}"/><path d="M60 36c-14-20-30-12-22-2 4 4 22 2 22 2zM60 36c14-20 30-12 22-2-4 4-22 2-22 2z" fill="${P.fg}"/>`;
+  const inside = open ? `<rect x="22" y="40" width="76" height="40" rx="6" fill="#fff" transform="rotate(-4 60 60)"/><text x="60" y="62" text-anchor="middle" font-family="Fraunces" font-size="11" fill="#262420" transform="rotate(-4 60 60)">Your town</text>` : '';
+  return `<svg viewBox="0 0 120 130"><defs>${pt ? pt.def : ''}</defs>${inside}<rect x="12" y="52" width="96" height="70" rx="4" fill="${P.bg}"/>${paper}<rect x="52" y="52" width="16" height="70" fill="${P.fg}"/>${lid}</svg>`;
+}
+// A · motifs
+const order = Object.keys(MOT), palOrder = ['class', 'midnight', 'sage', 'graphite', 'ocean', 'terracotta', 'plum', 'ivory', 'midnight', 'sage'];
+document.getElementById('motifs').innerHTML = order.map((m, i) => `<div class="back">${card(m, palOrder[i])}<b>${MOT[m].n}</b><small>${MOT[m].about}</small></div>`).join('');
+// B · colours
+document.getElementById('palettes').innerHTML = PAL.map(p => `<div class="back">${card('lattice', p.k)}<b>${p.n}</b></div>`).join('');
+// C · editor
+document.getElementById('motpick').innerHTML = order.map((m, i) => { const pt = MOT[m].whole ? null : pattern(m, '#975f40', .9); return `<span class="mot${m === 'lattice' ? ' on' : ''}" title="${MOT[m].n}"><svg viewBox="0 0 44 30"><defs>${pt ? pt.def : ''}</defs><rect width="44" height="30" fill="#f6efe9"/>${pt ? `<rect width="44" height="30" fill="url(#${pt.id})" opacity=".8"/>` : `<g opacity=".5">${wholeMotif(m, '#975f40', 22, 15, 40)}</g>`}</svg></span>`; }).join('');
+document.getElementById('colpick').innerHTML = PAL.map(p => `<span class="dot${p.k === 'midnight' ? ' on' : ''}" title="${p.n}" style="background:${p.bg}"><i style="background:${p.fg}"></i></span>`).join('');
+// D · wheels
+const W = [['ready', 'Ready', 'midnight', 'lattice'], ['spin', 'Spinning', 'midnight', 'lattice'], ['landed', 'Landed', 'midnight', 'lattice']];
+document.getElementById('wheels').innerHTML = W.map(([s, l, p, m]) => `<div class="wstage" style="background:linear-gradient(180deg,#f4efe6,#e7e0d4)"><span class="wl" style="color:#8a857e">${l}</span>${wheel(m, p, s, s === 'spin' ? 64 : s === 'landed' ? -(2.5 * 45) : -22)}${s === 'ready' ? `<button class="spinbtn" style="background:#1f2b44">Spin the wheel</button>` : s === 'spin' ? `<span style="font:600 13px var(--sans);color:#8a857e">Spinning…</span>` : `<div class="result"><small>Your town</small><p>What would you change about your town?</p></div>`}</div>`).join('');
+// E · boxes
+document.getElementById('boxes').innerHTML = [['class', 'confetti', -1], ['sage', 'leaves', 1]].map(([p, m, o]) => `<div><div class="boxrow" style="background:linear-gradient(180deg,#f4efe6,#e7e0d4)">${[0, 1, 2, 3].map(i => box(m, p, i === o)).join('')}</div><p class="cap">${PAL.find(x => x.k === p).n} · ${MOT[m].n}${o >= 0 ? ' · one opened' : ''}</p></div>`).join('');
+// F · trios
+document.getElementById('trios').innerHTML = [['midnight', 'stars', '#1a1f2b'], ['terracotta', 'waves', '#f3ece3'], ['ocean', 'dots', '#e8eef0']].map(([p, m, bg]) => `<div class="trio" style="background:${bg}"><div class="c">${card(m, p, 170)}</div><div class="c">${wheel(m, p, 'ready', -22)}</div><div class="c" style="gap:8px">${box(m, p)}${box(m, p)}</div></div><p class="cap" style="margin-top:-12px">${PAL.find(x => x.k === p).n} · ${MOT[m].n}</p>`).join('');
+</script>
+</body></html>

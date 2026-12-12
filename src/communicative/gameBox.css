@@ -1,0 +1,40 @@
+/* Board 24: the activity's game box on a table, before it starts, and its opening. */
+.gb-table { display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 32px 24px; border-radius: 16px; background: radial-gradient(ellipse at 50% 30%, #f7f1e8, #ebe3d6); }
+.gb-box { width: min(300px, 100%); }
+.gb-box svg { width: 100%; height: auto; display: block; filter: drop-shadow(0 22px 22px rgba(60,40,20,.28)); transition: transform .45s cubic-bezier(.2,.8,.2,1), filter .45s; transform-origin: 50% 80%; }
+/* On hover the box lifts and tips towards you a little, like picking it off the shelf. */
+.gb-table:hover .gb-box svg { transform: perspective(700px) translateY(-6px) rotateX(4deg) rotateZ(-1.5deg) scale(1.02); filter: drop-shadow(0 30px 24px rgba(60,40,20,.3)); }
+.gb-table .btn.primary { display: inline-flex; align-items: center; gap: 8px; }
+.gb-wait { display: inline-flex; align-items: center; gap: 12px; min-height: 36px; padding: 0 16px; border-radius: 99px; background: #fff; box-shadow: 0 0 0 1px #e6e4e0; font: 600 14px var(--sans); color: #5a5650; }
+.gb-wait i { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); animation: gb-pulse 1.4s ease-in-out infinite; }
+@keyframes gb-pulse { 50% { opacity: .25; transform: scale(.7); } }
+.gb-note { margin: -8px 0 0; font: 500 13px var(--sans); color: var(--muted); text-align: center; max-width: 60ch; }
+.gb-note:empty { display: none; }
+
+.gb-host { position: relative; }
+.gb-opening { position: absolute; inset: 0; z-index: 5; pointer-events: none; display: flex; justify-content: center; align-items: flex-start; padding-top: 48px; animation: gb-fade 1.5s ease-in forwards; }
+.gb-anim { position: relative; width: 300px; height: 240px; }
+.gb-base, .gb-lid { position: absolute; inset: 0; }
+.gb-base svg, .gb-lid svg { width: 100%; height: auto; display: block; }
+.gb-lid { transform-origin: 50% 100%; animation: gb-lid 1.5s cubic-bezier(.3,.7,.2,1) forwards; }
+.gb-base { animation: gb-sink 1.5s ease-in forwards; }
+.gb-piece { position: absolute; left: 128px; top: 96px; width: 40px; opacity: 0; animation: gb-out 1.5s cubic-bezier(.2,.8,.2,1) forwards; }
+.gb-piece svg { width: 100%; height: auto; display: block; filter: drop-shadow(0 6px 6px rgba(0,0,0,.18)); }
+@keyframes gb-lid { 0% { transform: none; } 20% { transform: translateY(-60px) rotate(-8deg); } 45%, 75% { transform: translate(-150px, 30px) rotate(-24deg); opacity: 1; } 100% { transform: translate(-150px, 50px) rotate(-24deg); opacity: 0; } }
+@keyframes gb-out { 0%, 20% { opacity: 0; transform: translate(0, 0) scale(.4) rotate(0); } 26% { opacity: 1; } 55%, 78% { opacity: 1; transform: translate(var(--x), var(--y)) scale(1) rotate(var(--r)); } 100% { opacity: 0; transform: translate(var(--x), calc(var(--y) + 20px)) scale(1) rotate(var(--r)); } }
+@keyframes gb-sink { 0%, 50% { opacity: 1; transform: none; } 80%, 100% { opacity: 0; transform: translateY(30px) scale(.96); } }
+@keyframes gb-fade { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }
+/* The activity fades in where the box stood. */
+.gb-host.gb-is-opening > :not(.gb-opening) { animation: gb-in 1.5s ease-out both; }
+@keyframes gb-in { 0%, 55% { opacity: 0; transform: translateY(8px); } 100% { opacity: 1; transform: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .gb-box svg { transition: none; }
+  .gb-table:hover .gb-box svg { transform: none; }
+  .gb-lid, .gb-base, .gb-piece, .gb-wait i { animation: none; }
+  .gb-piece { display: none; }
+  .gb-opening { animation: gb-fade .4s ease-in forwards; }
+  .gb-host.gb-is-opening > :not(.gb-opening) { animation: none; }
+}
+:root[data-theme='dark'] .gb-table { background: radial-gradient(ellipse at 50% 30%, #2f2b27, #24211e); }
+:root[data-theme='dark'] .gb-wait { background: #2a2825; color: #d6d1c9; box-shadow: 0 0 0 1px #3d3a36; }
