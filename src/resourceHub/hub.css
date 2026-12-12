@@ -406,7 +406,7 @@ html:root .shell.rh-app-shell > .topbar.suite-topbar { width:calc(100% + var(--s
 .rh-relax li > span { color: var(--muted); }
 .rh-class-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .rh-class-chips button { height: 30px; padding: 0 12px; border: 1px solid var(--hair); border-radius: 999px; background: var(--card); color: var(--ink); font: inherit; font-size: 13px; cursor: pointer; }
-.rh-class-chips button.on { border-color: var(--ink); background: var(--ink); color: var(--card); }
+.rh-class-chips button.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, var(--card)); color: var(--ink); font-weight: 600; }
 .rh-quick-finds { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
 .rh-quick-finds button { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 16px; border: 1px solid var(--hair); border-radius: 14px; background: var(--card); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
 .rh-quick-finds button:hover:not(:disabled) { border-color: var(--accent); }

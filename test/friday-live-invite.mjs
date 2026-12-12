@@ -40,24 +40,24 @@ try {
   if (!url.includes(`lesson=${encodeURIComponent(demo.itemId)}`)) throw Error('Lesson QR does not target lesson');
   await page.keyboard.press('Escape');
   await page.getByRole('dialog', { name: /Invite learners/ }).waitFor({ state: 'hidden' });
-  await page.getByRole('button', { name: 'Pop out controls' }).waitFor();
-  const [popup] = await Promise.all([ctx.waitForEvent('page'), page.getByRole('button', { name: 'Pop out controls' }).click()]);
+  await page.getByRole('button', { name: 'Open in a separate window' }).waitFor();
+  const [popup] = await Promise.all([ctx.waitForEvent('page'), page.getByRole('button', { name: 'Open in a separate window' }).click()]);
   await popup.locator('.live-popout-shell .live-panel').waitFor();
   if (process.env.FRIDAY_SCREENSHOTS) await popup.screenshot({ path: 'outputs/friday-live-invite/live-controls.png' });
   await popup.locator('.lg-q').first().click();
   await popup.getByRole('button', { name: 'Show this answer to the class' }).click();
   await page.waitForFunction(({ classId, taskId }) => JSON.parse(localStorage.getItem('mockfs'))[`classes/${classId}/live/state`]?.revealedQs?.[taskId]?.length === 1, { classId: demo.classId, taskId: questionTaskId });
-  if (!await page.getByText('Live controls are in a separate window.').count()) throw Error('Main window did not show dock state');
-  await popup.getByRole('button', { name: 'Dock back' }).click();
-  await page.getByRole('button', { name: 'Pop out controls' }).waitFor();
-  const [popup2] = await Promise.all([ctx.waitForEvent('page'), page.getByRole('button', { name: 'Pop out controls' }).click()]);
+  if (!await page.getByText('Live answers are in their own window.').count()) throw Error('Main window did not show dock state');
+  await popup.getByRole('button', { name: 'Dock live answers' }).click();
+  await page.getByRole('button', { name: 'Open in a separate window' }).waitFor();
+  const [popup2] = await Promise.all([ctx.waitForEvent('page'), page.getByRole('button', { name: 'Open in a separate window' }).click()]);
   await popup2.locator('.live-popout-shell .live-panel').waitFor();
   await popup2.close();
-  await page.getByRole('button', { name: 'Pop out controls' }).waitFor();
-  await page.evaluate(() => { window.__originalOpen = window.open; window.open = () => null; });
-  await page.getByRole('button', { name: 'Pop out controls' }).click();
+  await page.getByRole('button', { name: 'Open in a separate window' }).waitFor();
+  await page.evaluate(() => { window.__originalOpen = window.open; window.open = () => null; window.__pip = Object.getOwnPropertyDescriptor(window, 'documentPictureInPicture'); Object.defineProperty(window, 'documentPictureInPicture', { value: undefined, configurable: true }); });
+  await page.getByRole('button', { name: 'Open in a separate window' }).click();
   await page.getByRole('alert').filter({ hasText: 'blocked the separate window' }).waitFor();
-  await page.evaluate(() => { window.open = window.__originalOpen; });
+  await page.evaluate(() => { window.open = window.__originalOpen; if (window.__pip) Object.defineProperty(window, 'documentPictureInPicture', window.__pip); else delete window.documentPictureInPicture; });
 
   const learner = await ctx.newPage();
   await learner.goto(`${base}/join?code=${encodeURIComponent(klass.classCode)}&class=${encodeURIComponent(demo.classId)}&lesson=${encodeURIComponent(demo.itemId)}`);
@@ -66,7 +66,7 @@ try {
   await learner.getByRole('button', { name: 'Join class' }).click();
   await learner.waitForURL(`${base}/learn/${demo.itemId}`);
   await learner.goto(`${base}/class/${demo.classId}/lesson/${demo.itemId}`);
-  if (await learner.getByRole('button', { name: 'Pop out controls' }).count()) throw Error('Learner could open teacher controls');
+  if (await learner.getByRole('button', { name: 'Open in a separate window' }).count()) throw Error('Learner could open teacher controls');
 
   const manual = await ctx.newPage();
   await manual.goto(`${base}/join`);
