@@ -148,6 +148,9 @@ async function axe(p, name, out) {
   if (!A11Y) return;
   await p.addScriptTag({ content: readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8') });
   const r = await p.evaluate(async () => {
+    // Measure the page as people see it, not halfway through a dialog fading in.
+    const finite = document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity);
+    await Promise.race([Promise.allSettled(finite.map((a) => a.finished)), new Promise((r) => setTimeout(r, 2000))]);
     const res = await window.axe.run(document, { resultTypes: ['violations'], runOnly: ['wcag2a', 'wcag2aa'] });
     return res.violations.map((v) => ({ id: v.id, impact: v.impact, help: v.help, n: v.nodes.length, where: v.nodes.slice(0, 3).map((x) => x.target.join(' ')), details: v.nodes.slice(0, 3).map((x) => x.failureSummary) }));
   });
