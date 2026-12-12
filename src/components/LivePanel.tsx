@@ -115,21 +115,22 @@ export function LivePanel({ classId, taskId, content, answerKey, presence, revea
   const [allAnswers, setAnswers] = useState<AnswerDoc[] | null>(null);
   useLayoutEffect(() => {
     const element = panel.current;
-    if (!element || !allRoster.length || allAnswers === null || restoredPlace.current === placeKey) return;
+    const view = element?.ownerDocument.defaultView;
+    if (!element || !view || !allRoster.length || allAnswers === null || restoredPlace.current === placeKey) return;
     // Docking into a taller pane can temporarily remove its scroll range. Keep
     // the requested place until the smaller window and its fonts are ready.
     const restore = () => {
-      if (restoredPlace.current === placeKey) return;
+      if (!element.isConnected || restoredPlace.current === placeKey) return;
       const wanted = PLACES.get(placeKey)?.scroll ?? 0;
       const available = Math.max(0, element.scrollHeight - element.clientHeight);
       element.scrollTop = Math.min(wanted, available);
-      if (available >= wanted) restoredPlace.current = placeKey;
+      if (available >= wanted && Math.abs(element.scrollTop - wanted) < 1) restoredPlace.current = placeKey;
     };
     restore();
-    const resize = new ResizeObserver(restore);
+    const resize = new view.ResizeObserver(restore);
     resize.observe(element);
     Array.from(element.children).forEach(child => resize.observe(child));
-    const changes = new MutationObserver(restore);
+    const changes = new view.MutationObserver(restore);
     changes.observe(element, { childList: true, subtree: true });
     void element.ownerDocument.fonts.ready.then(restore);
     return () => { resize.disconnect(); changes.disconnect(); };

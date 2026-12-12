@@ -10,6 +10,7 @@ const {withCosts}=await import('../../functions/costs/callable.js');
 const {beginAttempt,settleAttempt,resolveOwner}=await import('../../functions/costs/ledger.js');
 const {trackedFetch}=await import('../../functions/costs/fetch.js');
 const {costAdmin}=await import('../../functions/costs/admin.js');
+const {AI_FEATURES}=await import('../../functions/ai/features.js');
 const owner={uid:'cost-admin',token:{email:'ardanurioglu@gmail.com',email_verified:true}};
 await db.doc('users/cost-learner').set({role:'learner',classId:'cost-class'});
 await db.doc('classes/cost-class').set({teacherId:'cost-teacher'});
@@ -32,7 +33,12 @@ await withCosts({db,uid:'cost-teacher',feature:'song',operationId:'cost-test-ded
 await assert.rejects(withCosts({db,uid:'cost-teacher',feature:'song',operationId:'cost-test-failed'},async()=>{
  await trackedFetch('https://generativelanguage.googleapis.com/v1beta/interactions',{method:'POST',body:JSON.stringify({model:'lyria-3.5'})},async()=>new Response(JSON.stringify({error:{message:'DO NOT STORE THIS SECRET PROMPT'}}),{status:503}));throw Error('Generation failed');
 }));
-let report=await costAdmin(db,owner,{action:'report'});assert.equal(report.features.length,22);assert.ok(report.features.some(f=>f.id==='aiRoutingCheck'),'model connection checks are costed too');assert.equal(report.invoiceConfirmedMicroUsd,null);
+const report=await costAdmin(db,owner,{action:'report'});
+const reportedFeatureIds=report.features.map(feature=>feature.id);
+assert.deepEqual(reportedFeatureIds.toSorted(),AI_FEATURES.map(feature=>feature.id).toSorted());
+assert.ok(reportedFeatureIds.includes('paperInstructions'),'paper instruction rewrites are costed');
+assert.ok(reportedFeatureIds.includes('aiRoutingCheck'),'model connection checks are costed too');
+assert.equal(report.invoiceConfirmedMicroUsd,null);
 const recorded=report.records.find(r=>r.actorUid==='cost-learner');assert.equal(recorded.teacherUid,'cost-teacher');assert.equal(recorded.costMicroUsd,2860);
 assert.ok(!JSON.stringify(report).includes('DO NOT STORE'));
 const song=report.features.find(f=>f.id==='song');assert.ok(song.failed>=1);assert.ok(song.unknown>=1);assert.equal(song.recommendedCredits,null);

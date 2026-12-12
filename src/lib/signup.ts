@@ -6,7 +6,7 @@ import { db } from './firebase';
 // invitation, and the public pages say “Sign up free”. Only a super admin can change it (firestore.rules).
 const ref = () => doc(db, 'publicSettings', 'signup');
 
-export type SignUp = { open: boolean; at?: { toDate?: () => Date } | null; by?: string };
+export type SignUp = { open: boolean; at?: { toDate?: () => Date } | null };
 
 export function useSignUp(): SignUp | null {
   const [state, setState] = useState<SignUp | null>(null);
@@ -14,7 +14,7 @@ export function useSignUp(): SignUp | null {
     () =>
       onSnapshot(
         ref(),
-        (s) => setState(s.exists() ? { open: s.data().open === true, at: s.data().at ?? null, by: s.data().by } : { open: false }),
+        (s) => setState(s.exists() ? { open: s.data().open === true, at: s.data().at ?? null } : { open: false }),
         () => setState({ open: false }),
       ),
     [],
@@ -26,6 +26,6 @@ export function useSignUpOpen(): boolean {
   return useSignUp()?.open === true;
 }
 
-export function setSignUpOpen(open: boolean, by: string) {
-  return setDoc(ref(), { open, at: serverTimestamp(), by });
+export function setSignUpOpen(open: boolean) {
+  return setDoc(ref(), { open, at: serverTimestamp() });
 }

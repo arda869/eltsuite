@@ -1383,10 +1383,13 @@ service cloud.firestore {
       allow read: if signedIn();
       allow write: if isOwner();
     }
-    // Settings the public site reads before anyone signs in. signup: { open } is Open sign-up.
-    match /publicSettings/{key} {
-      allow read: if true;
-      allow write: if isOwner() && (key != 'signup' || (request.resource.data.keys().hasOnly(['open', 'at', 'by']) && request.resource.data.open is bool));
+    // The public site reads the sign-up switch before anyone signs in.
+    match /publicSettings/signup {
+      allow get: if true;
+      allow create, update: if isOwner()
+        && request.resource.data.keys().hasOnly(['open', 'at'])
+        && request.resource.data.open is bool
+        && request.resource.data.at == request.time;
     }
     // Profile pictures everyone signed in can see, by chat id (see lib/faces.ts).
     match /faces/{key} {

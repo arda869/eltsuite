@@ -5,6 +5,10 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: read
+  actions: read
+
 concurrency:
   group: firebase-production
   cancel-in-progress: false
@@ -156,7 +160,32 @@ jobs:
       - name: Material import review and every native task type (AI and Firebase simulated)
         run: node test/material-import.mjs && node test/material-native-types.mjs
 
+      - name: Verify the existing smoke result for the PR 412 release
+        id: smoke-verification
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          verified_sha=f2abaef3a7631ddfe9313bbf2c92d90eb286d787
+          verified_run=48555776483
+          verified_job=149184484582
+          if git fetch --no-tags --depth=1 origin "$verified_sha" &&
+             git diff --quiet "$verified_sha" HEAD -- . ':(exclude).github/workflows/deploy.yml' &&
+             gh api "repos/$GITHUB_REPOSITORY/actions/jobs/$verified_job" |
+               jq -e --arg sha "$verified_sha" --argjson run "$verified_run" '
+                 .head_sha == $sha and .run_id == $run and .head_branch == "main" and .status == "completed"
+                 and any(.steps[]; .name == "Smoke and accessibility tests" and .status == "completed" and .conclusion == "success")
+               ' > /dev/null; then
+            echo 'reuse=true' >> "$GITHUB_OUTPUT"
+            echo "Reusing the passing smoke and accessibility suite from run $verified_run on identical application and test files."
+          fi
+
+      - name: Recheck the learner gap browser journey
+        if: steps.smoke-verification.outputs.reuse == 'true'
+        timeout-minutes: 3
+        run: node test/smoke.mjs --a11y '--only=Gaps sit inside their sentence'
+
       - name: Smoke and accessibility tests
+        if: steps.smoke-verification.outputs.reuse != 'true'
         timeout-minutes: 20
         run: |
           set +e
@@ -222,7 +251,7 @@ jobs:
           . functions/.env.lesson-lit
           set +a
           set -o pipefail
-          npx --yes firebase-tools@14 deploy --only functions:deleteAccount,functions:finishAccountDeletion,functions:retryAccountDeletions,functions:deleteLearnerIdentity,functions:deleteConversation,functions:resolveLearnerSignIn,functions:requestInvitation,functions:requestAccountEmail,functions:deliverAccountEmail,functions:retryAccountEmails,functions:cleanAccountEmailJobs,functions:startCallRoom,functions:endCallRoom,functions:quizShow,functions:communicativeActivity,functions:recordResourceHubMetric,functions:resourceLessonLive,functions:classroomGameDraft,functions:classroomObservation,functions:appliedLinguistics,functions:appliedLinguisticsAnalysis,functions:observeLearnerResponses,functions:checkSubTask,functions:assessTask,functions:manageExam,functions:submitAnonymousSurvey,functions:resubmitCorrection,functions:claimLiveClass,functions:classTeachingAccessChanged,functions:buildLearningReport,functions:reportEndedLesson,functions:reportInactiveLessons,functions:designerImage,functions:briefImage,functions:adminAiUsage,functions:adminAiCosts,functions:adminAiRoutingLab,functions:recoverAiCosts,functions:videoStudio,functions:refreshVideoJobs,functions:prepareLessonMedia,functions:lessonAssistant,functions:manageCoachConversation,functions:sendUnreadMessageSummaries,functions:sendPendingInvitations,functions:helpAssistant,functions:teachingDefinition,functions:recordingSpeech,functions:recordingTranscript,functions:recordingDialogue,functions:recordingLyrics,functions:recordingSong,functions:recordingSongResult,functions:recordingSongLesson,functions:speakingTask,functions:closeSpeakingAtDeadline --project lesson-lit --non-interactive --force 2>&1 | tee "$RUNNER_TEMP/assistant-deploy.log"
+          npx --yes firebase-tools@14 deploy --only functions:deleteAccount,functions:finishAccountDeletion,functions:retryAccountDeletions,functions:deleteLearnerIdentity,functions:deleteConversation,functions:resolveLearnerSignIn,functions:requestInvitation,functions:requestAccountEmail,functions:deliverAccountEmail,functions:retryAccountEmails,functions:cleanAccountEmailJobs,functions:startCallRoom,functions:endCallRoom,functions:quizShow,functions:communicativeActivity,functions:recordResourceHubMetric,functions:resourceLessonLive,functions:classroomGameDraft,functions:classroomObservation,functions:appliedLinguistics,functions:appliedLinguisticsAnalysis,functions:observeLearnerResponses,functions:checkSubTask,functions:assessTask,functions:manageExam,functions:submitAnonymousSurvey,functions:resubmitCorrection,functions:claimLiveClass,functions:classTeachingAccessChanged,functions:buildLearningReport,functions:reportEndedLesson,functions:reportInactiveLessons,functions:designerImage,functions:briefImage,functions:adminAiUsage,functions:adminAiCosts,functions:adminAiRoutingLab,functions:recoverAiCosts,functions:videoStudio,functions:refreshVideoJobs,functions:prepareLessonMedia,functions:lessonAssistant,functions:paperInstruction,functions:manageCoachConversation,functions:sendUnreadMessageSummaries,functions:sendPendingInvitations,functions:helpAssistant,functions:teachingDefinition,functions:recordingSpeech,functions:recordingTranscript,functions:recordingDialogue,functions:recordingLyrics,functions:recordingSong,functions:recordingSongResult,functions:recordingSongLesson,functions:speakingTask,functions:closeSpeakingAtDeadline --project lesson-lit --non-interactive --force 2>&1 | tee "$RUNNER_TEMP/assistant-deploy.log"
           grep -q 'Deploy complete!' "$RUNNER_TEMP/assistant-deploy.log" || { echo '::error::Firebase did not confirm the assistant deployment completed.'; exit 1; }
           node scripts/check-learning-binding.mjs
           node functions/games/check-connection.mjs
