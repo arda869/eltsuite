@@ -61,7 +61,7 @@ try {
   }, { demo, task, single });
   const lesson = `${base}/class/${demo.classId}/lesson/${demo.itemId}`;
   const results = [];
-  for (const style of ['adult', 'young', 'teen', 'exam']) {
+  for (const style of ['adult', 'young', 'exam']) { // the Teenagers style was removed (9a2efbfd)
     await page.evaluate(({ classId, style }) => {
       const fs = JSON.parse(localStorage.getItem('mockfs'));
       fs[`classes/${classId}`].lessonStyle = style;
@@ -129,7 +129,8 @@ try {
       singleNumber: [...document.querySelectorAll('.page:not(.key-page) .unit')].find(el => el.textContent.includes('One question'))?.querySelector('.qn')?.textContent || '',
     }));
     assert.ok(paper.optionLetters > 0, `${style}: no styled option letters on paper`);
-    assert.ok(paper.key.includes('1a') && paper.key.includes('1b'), `${style}: two-gap key missing 1a/1b`);
+    // Numbers run on from one list to the next (olNumbers.ts), so the two-gap line is the third: 3a, 3b.
+    assert.ok(paper.key.includes('3a') && paper.key.includes('3b'), `${style}: two-gap key missing 3a/3b. Key: ${paper.key.slice(0, 400)}`);
     assert.ok(paper.paperInstruction && !paper.screenInstructionOnPaper, `${style}: On paper instruction did not replace screen instruction`);
     assert.equal(paper.singleNumber, '', `${style}: single question has a number`);
     results.push({ style, paper });
