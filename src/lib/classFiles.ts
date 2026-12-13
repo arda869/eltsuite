@@ -10,7 +10,7 @@ import { openChat, sendMsg, type Chat, type Person } from './chat';
 // be shared with a colleague, who then edits the class's lesson itself.
 
 export type LessonType = 'lesson' | 'homework' | 'exam' | 'practice';
-export type ClassLesson = { type?: LessonType; classId: string; className: string; itemId: string; title: string; topic: string; at: number; editors: Record<string, string>; shared?: boolean; owner?: string };
+export type ClassLesson = { mode?: 'online' | 'f2f'; type?: LessonType; classId: string; className: string; itemId: string; title: string; topic: string; at: number; editors: Record<string, string>; shared?: boolean; owner?: string };
 
 export function useClassLessons(uid?: string) {
   const [list, setList] = useState<ClassLesson[] | null>(null);
@@ -27,7 +27,7 @@ export function useClassLessons(uid?: string) {
           const topics = new Map((ts?.docs ?? []).map((d) => [d.id, String(d.data().name ?? 'Topic')]));
           for (const d of is?.docs ?? []) {
             const v = d.data();
-            out.push({ type: (v.type ?? 'lesson') as LessonType, classId: c.id, className: c.name, itemId: d.id, title: String(v.title ?? 'Lesson'), topic: v.topicId ? topics.get(v.topicId) ?? '' : '', at: v.createdAt?.toMillis?.() ?? 0, editors: (v.editors ?? {}) as Record<string, string> });
+            out.push({ ...(v.mode === 'online' || v.mode === 'f2f' ? { mode: v.mode as 'online' | 'f2f' } : {}), type: (v.type ?? 'lesson') as LessonType, classId: c.id, className: c.name, itemId: d.id, title: String(v.title ?? 'Lesson'), topic: v.topicId ? topics.get(v.topicId) ?? '' : '', at: v.createdAt?.toMillis?.() ?? 0, editors: (v.editors ?? {}) as Record<string, string> });
           }
         }),
       );

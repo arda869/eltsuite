@@ -27,6 +27,7 @@ export const rolesFor = (kind?: string) => (kind === 'doc' || !kind ? ROLES.filt
 export const modesFor = (r: DocRole): CollabMode[] => (r === 'edit' ? ['edit', 'suggest', 'comment'] : r === 'suggest' ? ['suggest', 'comment'] : r === 'comment' ? ['comment'] : ['view']);
 
 export type SharedDoc = {
+  mode?: import('./lessonMode').LessonMode; // lessons: online or face-to-face (lib/lessonMode)
   id: string;
   deletedAt?: number;
   purgeRequestedAt?: number;
@@ -63,7 +64,7 @@ export const docLink = (id: string) => `${window.location.origin}/doc/${id}`;
 
 export type DocKind = 'game' | 'doc' | 'flash' | 'pd' | 'lesson' | 'pdf' | 'file' | 'design';
 export const KIND_LABEL: Record<DocKind, string> = { game: 'Game', doc: 'Collab document', flash: 'Flashcards', pd: 'Reading Journal', lesson: 'Lesson', pdf: 'PDF', file: 'File', design: 'Designer file' };
-export async function newSharedDoc(owner: { uid: string; name: string }, kind: DocKind, title = '', path = '', origin?: { originClassId?: string; originItemId?: string; standaloneLesson?: boolean }) {
+export async function newSharedDoc(owner: { uid: string; name: string }, kind: DocKind, title = '', path = '', origin?: { originClassId?: string; originItemId?: string; standaloneLesson?: boolean; mode?: import('./lessonMode').LessonMode }) {
   const r = doc(col);
   await writeNamedFile(r, { owner: owner.uid, path }, title || (kind === 'pd' ? 'Reading Journal' : `Untitled ${KIND_LABEL[kind].toLowerCase()}`), {
     path,
@@ -71,7 +72,7 @@ export async function newSharedDoc(owner: { uid: string; name: string }, kind: D
     ownerName: owner.name,
     title: title || (kind === 'pd' ? 'Reading Journal' : `Untitled ${KIND_LABEL[kind].toLowerCase()}`),
     kind,
-    ...(kind === 'lesson' ? { standaloneLesson: origin?.standaloneLesson ?? !origin?.originClassId } : {}),
+    ...(kind === 'lesson' ? { standaloneLesson: origin?.standaloneLesson ?? !origin?.originClassId, ...(origin?.mode ? { mode: origin.mode } : {}) } : {}),
     ...(origin?.originClassId ? { originClassId: origin.originClassId } : {}),
     ...(origin?.originItemId ? { originItemId: origin.originItemId } : {}),
     ...(kind === 'file' ? { uploadStatus: 'uploading' } : {}),

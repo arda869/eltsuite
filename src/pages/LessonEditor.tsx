@@ -87,6 +87,7 @@ import { Chevron } from '../components/Chevron';
 import { IconBtn, UiIcon } from '../components/UiIcon';
 import { NotesEditor, NotesView } from '../editor/NotesEditor';
 import { ModeMenu, type Mode } from '../components/ModeMenu';
+import { canPrint, canTryAsLearner, lessonModeOf } from '../lib/lessonMode';
 import { ViewAsLearner } from '../components/ViewAsLearner';
 import { Avatar } from '../components/avatars';
 import { ClassAvatarsContext, useLearnerAvatars } from '../lib/avatars';
@@ -166,6 +167,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
   const [classItem, setItem] = useState<Item | null | undefined>(undefined);
   const fileItem = useMemo(() => (file ? ({ id: file.id, title: file.title, type: 'lesson', order: 0 } as unknown as Item) : undefined), [file?.id, file?.title]); // eslint-disable-line react-hooks/exhaustive-deps
   const item = file ? fileItem : classItem;
+  const lessonMode = lessonModeOf(item, file);
   const [rawTasks, setTasks] = useState<Task[]>([]);
   const [loadedTaskScope, setLoadedTaskScope] = useState('');
   const [groupsOpen, setGroupsOpen] = useState(false);
@@ -750,6 +752,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
     if (phone && !preview && !(teachingHere && !editWhileTeaching)) (setEditWhileTeaching(false), setPreview(true));
   }, [phone, preview, teachingHere, editWhileTeaching]);
   const mode: Mode = preview ? 'preview' : teachingHere && !editWhileTeaching ? (present ? 'present' : 'teach') : 'edit';
+  // Face-to-face lessons have no As a learner view: switching mode leaves it.
+  useEffect(() => { if (preview && !canTryAsLearner(lessonMode)) setPreview(false); }, [preview, lessonMode]); // eslint-disable-line react-hooks/exhaustive-deps
   // Chats stay out of the way while you teach or present.
   useHideMessages(mode === 'teach' || mode === 'present');
   // A blank lesson opens with task 1 ready to type in. Its id is fixed, so two teachers opening it at once make one task.
@@ -1218,14 +1222,14 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
         {saveState}
         {canEdit && <FileLessonAi fileId={file.id} selectedTaskId={task && task.kind !== 'section' ? task.id : undefined} beforeOpen={async () => { await flush(); }} onApplied={id => { if (id && id !== 'lesson') { const start = rawTasks.find(t => t.id === 'start'); if (start && id !== 'start' && isBlankTask(start)) void deleteTask(classId, itemId, 'start').catch(() => {}); setSelected(id); } setTaskTry(n => n + 1); }} />}
         {canEdit && mode === 'edit' && <LessonSuiteScriptMenu onTask={() => openSuiteStructure('task')} onLesson={() => openSuiteStructure('activity')} disabledTask={!task} disabledLesson={!tasks.length} />}
-        {sheet && canEdit && mode === 'edit' && <button type="button" className="btn small-btn" onClick={() => void flush().then(ok => { if (ok) setWorksheet(true); })}>Print or PDF</button>}
+        {sheet && canEdit && mode === 'edit' && canPrint(lessonMode) && <button type="button" className="btn small-btn" onClick={() => void flush().then(ok => { if (ok) setWorksheet(true); })}>Print or PDF</button>}
         <FileLessonMenu d={file} canEdit={canEdit} hasTasks={tasks.some(t => t.kind !== 'section')} hasCommunicative={tasks.some(t => hasCommunicativeActivity(t.content) || hasCommunicativeActivity(t.instrDoc))} beforeLive={flush} />
       </div>, headerSlot)}
       {isFile && viewSlot && createPortal(
         <span className="lf-header-view" role="radiogroup" aria-label="Lesson view">
           <button type="button" role="radio" aria-checked={mode !== 'preview' && !sheet} className={mode !== 'preview' && !sheet ? 'on' : ''} onClick={() => void changeMode('edit').then(() => setSheet(false))}>Screen</button>
           <button type="button" role="radio" aria-checked={mode !== 'preview' && sheet} className={mode !== 'preview' && sheet ? 'on' : ''} onClick={() => void changeMode('edit').then(() => setSheet(true))}>Paper</button>
-          <button type="button" role="radio" aria-checked={mode === 'preview'} className={mode === 'preview' ? 'on' : ''} onClick={() => void changeMode('preview')}>As a learner</button>
+          {canTryAsLearner(lessonMode) && <button type="button" role="radio" aria-checked={mode === 'preview'} className={mode === 'preview' ? 'on' : ''} onClick={() => void changeMode('preview')}>As a learner</button>}
         </span>, viewSlot)}
       {!isFile && <TopBar>
         <nav aria-label="Breadcrumb" className="crumbs">
@@ -1262,7 +1266,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
                   </span>
                 </button>
               )}
-              <button role="menuitem" onClick={() => (setExportOpen(false), setWorksheet(true))}>
+              {canPrint(lessonMode) && <><button role="menuitem" onClick={() => (setExportOpen(false), setWorksheet(true))}>
                 Worksheet…
                 <span className="hint" style={{ display: 'block' }}>
                   Print, PDF or Word, with an answer key
@@ -1278,7 +1282,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
                   if(file.warnings.length) void tell('Downloaded. Some activities need an internet connection; the offline lesson lists these beside the content.');
                 } catch(e) { void tell(e instanceof Error ? e.message : 'The offline lesson could not be downloaded. Please try again.'); }
                 finally { setOfflineBusy(false); }
-              }}>Offline lesson<span className="hint" style={{display:'block'}}>Download an HTML lesson to present without internet</span></button>
+              }}>Offline lesson<span className="hint" style={{display:'block'}}>Download an HTML lesson to present without internet</span></button></>}
             </div>
           )}
         </div>
@@ -1295,7 +1299,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
               </button>
             </span>
           )}
-          {sheet && !viewer && !phone && mode === 'edit' && !teachingHere && (
+          {sheet && !viewer && !phone && mode === 'edit' && !teachingHere && canPrint(lessonMode) && (
             <button type="button" className="btn small-btn" onClick={() => void flush().then(ok => { if (ok) setWorksheet(true); })}>
               Print or PDF
             </button>
@@ -1307,6 +1311,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
               mode={mode === 'present' ? 'teach' : mode}
               noEdit={phone}
               noTeach={item?.type !== 'lesson'}
+              noPreview={!canTryAsLearner(lessonMode)}
               live={teachingHere}
               online={inLesson.length}
               onMode={changeMode}

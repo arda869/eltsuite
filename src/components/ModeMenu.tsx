@@ -13,7 +13,7 @@ const LABEL: Record<Mode, { icon: string; label: string }> = {
   preview: { icon: 'revealAll', label: 'As a learner' },
 };
 
-export function ModeMenu({ mode, live, online = 0, onMode, onEnd, endLabel, viewAs, children, noEdit, noTeach }: { noEdit?: boolean; noTeach?: boolean; mode: Mode; live: boolean; online?: number; onMode: (m: Mode) => void; onEnd: () => void; endLabel?: string; viewAs?: ReactNode; children?: ReactNode }) {
+export function ModeMenu({ mode, live, online = 0, onMode, onEnd, endLabel, viewAs, children, noEdit, noTeach, noPreview }: { noEdit?: boolean; noTeach?: boolean; noPreview?: boolean; mode: Mode; live: boolean; online?: number; onMode: (m: Mode) => void; onEnd: () => void; endLabel?: string; viewAs?: ReactNode; children?: ReactNode }) {
   const [open, setOpen] = useState(false);
   const [asOpen, setAsOpen] = useState(false);
   const [confirm, setConfirm] = useState(false);
@@ -88,7 +88,7 @@ export function ModeMenu({ mode, live, online = 0, onMode, onEnd, endLabel, view
             </div>
           )}
 
-          <div className={'mode-row' + (mode === 'preview' ? ' on' : '')}>
+          {!noPreview && <div className={'mode-row' + (mode === 'preview' ? ' on' : '')}>
             <button role="menuitemradio" aria-checked={mode === 'preview'} className="mode-main" onClick={() => pick('preview')}>
               <UiIcon name="revealAll" />
               <span className="mode-text">
@@ -101,8 +101,8 @@ export function ModeMenu({ mode, live, online = 0, onMode, onEnd, endLabel, view
                 View as <Chevron open={asOpen} />
               </button>
             )}
-          </div>
-          {asOpen && viewAs}
+          </div>}
+          {!noPreview && asOpen && viewAs}
           {children}
           {endLabel && live && (
             <>

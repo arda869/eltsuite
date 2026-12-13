@@ -9528,3 +9528,11 @@ details[open] > summary.chevron-after::after { transform: rotate(180deg); }
 .ma-fab { position: fixed; right: 16px; bottom: calc(24px + env(safe-area-inset-bottom)); z-index: 80; width: 56px; height: 56px; display: grid; place-items: center; border: 0; border-radius: 16px; background: var(--accent); color: #fff; box-shadow: 0 8px 24px -6px rgba(0, 0, 0, .35); cursor: pointer; }
 .ma-fab:focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 40%, transparent); outline-offset: 2px; }
 @media (max-width: 640px) { .lib-shell .ma-views { display: none; } .undo-toast-wrap { bottom: calc(96px + env(safe-area-inset-bottom)); } }
+
+/* A lesson's mode, online or face-to-face (lib/lessonMode), as a small icon before its name. */
+.item-mode-ic { display: inline-grid; place-items: center; width: 20px; height: 20px; margin-right: 8px; vertical-align: -4px; border-radius: 6px; color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.item-mode-ic.m-f2f { color: var(--ink-2, #66615b); background: color-mix(in srgb, var(--ink) 7%, transparent); }
+.item-mode { display: inline-flex; }
+/* Lesson file icons: online and face-to-face differ a little, both still lessons. */
+.file-ic.ls-online .fp { fill: color-mix(in srgb, #c8764a 14%, var(--paper)); }
+.file-ic.ls-f2f .fp { fill: var(--paper); stroke-dasharray: none; }

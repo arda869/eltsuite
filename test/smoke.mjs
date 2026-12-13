@@ -3539,6 +3539,36 @@ const J = {
     await axe(s.p, 'My Files on a phone', A11Y_FOUND);
     return s;
   },
+  'Lessons are online or face-to-face: My Files asks, each mode keeps its own options and icon': async (b) => {
+    const s = await session(b);
+    const open = async (label) => {
+      await s.p.goto(`${BASE}/my-files`);
+      await s.p.getByRole('button', { name: '+ New', exact: true }).click();
+      const [tab] = await Promise.all([s.ctx.waitForEvent('page'), s.p.locator('.ctx-item').filter({ hasText: new RegExp('^' + label) }).click()]);
+      await tab.waitForLoadState();
+      await see(tab, '.lf-header-view', 'the lesson views');
+      return tab;
+    };
+    const online = await open('Online lesson');
+    await see(online, '.lf-header-view [role=radio]:text-is("As a learner")', 'As a learner in an online lesson');
+    await online.getByRole('radio', { name: 'Paper', exact: true }).click();
+    if (await online.getByRole('button', { name: 'Print or PDF', exact: true }).count()) throw new Error('An online lesson should not offer Print or PDF.');
+    await online.close();
+    const f2f = await open('Face-to-face lesson');
+    if (await f2f.locator('.lf-header-view [role=radio]:text-is("As a learner")').count()) throw new Error('A face-to-face lesson has no As a learner view.');
+    await f2f.getByRole('radio', { name: 'Paper', exact: true }).click();
+    await see(f2f, 'button:text-is("Print or PDF")', 'Print or PDF in a face-to-face lesson');
+    // The mode can be changed later, in the Lesson menu.
+    await f2f.locator('.lf-lesson-menu').click();
+    await f2f.getByRole('menuitem', { name: /^Online lesson/ }).click();
+    await see(f2f, '.lf-header-view [role=radio]:text-is("As a learner")', 'As a learner after switching to online');
+    await f2f.close();
+    await s.p.goto(`${BASE}/my-files`);
+    await s.p.getByRole('radio', { name: 'List', exact: true }).click();
+    await see(s.p, '.ma-lrow:has-text("Online lesson") .file-ic.ls-online', 'the online lesson icon in My Files');
+    await axe(s.p, 'Lesson modes in My Files', A11Y_FOUND);
+    return s;
+  },
   'Mobile messages use the whole visible screen': async (b) => {
     const s = await session(b);
     await s.p.evaluate(() => {
