@@ -436,3 +436,10 @@ a.fsx-pill.on:hover { background: color-mix(in srgb, var(--accent) 22%, var(--ca
 .st-hard li { display: flex; align-items: center; justify-content: space-between; min-height: 36px; border-top: 1px solid var(--hair); font: 600 16px var(--serif); color: var(--ink); }
 .st-hard li:first-child { border-top: 0; }
 .st-hard li svg { color: var(--accent-text); }
+.fsx-due { margin-left: 8px; padding: 0; border: 0; background: none; color: var(--accent-text); font: inherit; letter-spacing: inherit; text-transform: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.st-review-g { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin: 16px 0; text-align: left; }
+.st-review-g.small { margin: 8px 0 0; width: min(520px, 100%); }
+.st-review-g section { padding: 12px 16px; border-radius: 12px; background: var(--paper); box-shadow: 0 0 0 1px var(--hair); }
+.st-review-g h3 { display: flex; align-items: baseline; gap: 8px; margin: 0 0 8px; font: 800 11px var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent-text); }
+.st-review-g ul { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 4px 12px; font: 600 15px var(--serif); color: var(--ink); }
+.st-review-g p { margin: 0; }

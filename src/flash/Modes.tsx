@@ -303,6 +303,8 @@ function Learn({ cfg, cards, all, study, opts }: ModeProps) {
   const [roundNo, setRoundNo] = useState(1);
   // The new stage is kept with the feedback and applied on Continue, so the question doesn't change under it.
   const [fb, setFb] = useState<{ verdict: Verdict; typed?: string; picked?: string; next: number } | null>(null);
+  const [roundLog, setRoundLog] = useState<{ right: string[]; wrong: string[] }>({ right: [], wrong: [] });
+  const [between, setBetween] = useState<{ right: string[]; wrong: string[] } | null>(null);
   const left = cards.filter((c) => (stage[c.id] ?? 0) < 2);
   useEffect(() => { if (!queue.length && left.length) setQueue(left.slice(0, ROUND).map((c) => c.id)); }, [queue.length, left.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const card = cards.find((c) => c.id === queue[pos]);
@@ -316,9 +318,32 @@ function Learn({ cfg, cards, all, study, opts }: ModeProps) {
     if (kind === 'written' || !right) study.mark(card.id, right);
     setFb({ verdict: extra.verdict ?? (right ? 'right' : 'wrong'), typed: extra.typed, picked: extra.picked, next: right ? (kind === 'choice' ? 1 : 2) : Math.max(0, st - 1) });
   };
-  const advance = () => { if (card && fb) setStage((x) => ({ ...x, [card.id]: fb.next })); setFb(null); if (pos + 1 < queue.length) setPos(pos + 1); else { setQueue([]); setPos(0); setRoundNo((r) => r + 1); } };
+  const advance = () => {
+    if (!card || !fb) return;
+    const right = fb.verdict !== 'wrong';
+    const log = { right: right ? [...roundLog.right, card.id] : roundLog.right, wrong: right ? roundLog.wrong : [...roundLog.wrong, card.id] };
+    setStage((x) => ({ ...x, [card.id]: fb.next }));
+    setFb(null);
+    if (pos + 1 < queue.length) { setRoundLog(log); setPos(pos + 1); return; }
+    setQueue([]); setPos(0); setRoundNo((r) => r + 1); setRoundLog({ right: [], wrong: [] });
+    // A summary between rounds, unless that was the last card to learn.
+    if (left.length > 1 || fb.next < 2) setBetween(log);
+  };
   const learnt = cards.length - left.length;
   if (!left.length && !fb) return <Done title="You’ve learnt every card" actions={<button type="button" className="btn primary" onClick={() => (setStage(Object.fromEntries(cards.map((c) => [c.id, 0]))), setQueue([]), setPos(0), setRoundNo(1))}>Learn them again</button>}><p className="st-done-p">Come back for Review in a day or two to keep them fresh.</p></Done>;
+  if (between) {
+    const name = (id: string) => { const c = cards.find((x) => x.id === id); return c ? sidesOf(cfg, c).front : ''; };
+    const uniq = (l: string[]) => [...new Set(l)];
+    return (
+      <Done title={`Round ${roundNo - 1} done`} actions={<button type="button" className="btn primary" autoFocus onClick={() => setBetween(null)}>Next round</button>}>
+        <p className="st-done-p"><b>{learnt}</b> of {cards.length} learnt so far.</p>
+        <div className="st-review-g small">
+          <section><h3>Right <span className="hint">{uniq(between.right).length}</span></h3><ul>{uniq(between.right).map((id) => <li key={id}>{name(id)}</li>)}</ul></section>
+          {between.wrong.length > 0 && <section><h3>Coming back <span className="hint">{uniq(between.wrong).length}</span></h3><ul>{uniq(between.wrong).map((id) => <li key={id}>{name(id)}</li>)}</ul></section>}
+        </div>
+      </Done>
+    );
+  }
   if (!card || !s) return <div className="dp-msg">One moment…</div>;
   return (
     <div className="st-learn">
@@ -418,6 +443,18 @@ function Test({ cfg, cards, study, opts }: ModeProps) {
         <div className="st-score" role="status"><span className="st-score-n">{Math.round((score / test.length) * 100)}%</span><span><b>{score}</b> of {test.length} right. {score === test.length ? 'Every answer is right.' : 'The right answers are shown under each question.'}</span>
           <span className="st-done-a"><button type="button" className="btn primary" onClick={() => setTest(null)}>Make a new test</button></span></div>
       )}
+      {done && (() => {
+        const word = (q: Question) => (q.kind === 'match' ? '' : sidesOf(cfg, q.card).front);
+        const plain = test.map((q, n) => ({ q, n })).filter(({ q }) => q.kind !== 'match');
+        const ok = plain.filter(({ q, n }) => verdictOf(q, n)).map(({ q }) => word(q));
+        const no = plain.filter(({ q, n }) => !verdictOf(q, n)).map(({ q }) => word(q));
+        return (
+          <div className="st-review-g" aria-label="Your answers by word">
+            <section><h3>To practise <span className="hint">{no.length}</span></h3>{no.length ? <ul>{no.map((w, i) => <li key={i}>{w}</li>)}</ul> : <p className="hint">Nothing. Every word was right.</p>}</section>
+            <section><h3>Right <span className="hint">{ok.length}</span></h3>{ok.length ? <ul>{ok.map((w, i) => <li key={i}>{w}</li>)}</ul> : <p className="hint">None yet. Try Learn first, then test again.</p>}</section>
+          </div>
+        );
+      })()}
       <ol className="st-test-list">
         {test.map((q, n) => (
           <li key={n} className={'st-tq' + (done ? (verdictOf(q, n) ? ' ok' : ' no') : '')}>

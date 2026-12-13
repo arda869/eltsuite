@@ -4403,6 +4403,10 @@ const J = {
     await see(f, '.st-tq', 'the test questions');
     await f.getByRole('button', { name: 'Check my answers', exact: true }).click();
     await see(f, '.st-score-n', 'the test score');
+    await see(f, '.st-review-g h3:has-text("To practise")', 'the words to practise after the test');
+    await f.keyboard.press('?');
+    await see(f, 'h3:text-is("Studying flashcards")', 'the flashcard keys in the shortcuts');
+    await f.keyboard.press('Escape');
     await f.getByRole('button', { name: 'All ways to study' }).click();
     // Match: pair the tiles.
     await f.locator('.st-mode:has(strong:text-is("Match"))').click();
