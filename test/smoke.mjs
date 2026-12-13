@@ -2951,15 +2951,26 @@ const J = {
       const keys=Object.keys(fs).filter(k=>k.startsWith(pre)&&k.split('/').length===6&&fs[k].kind!=='section'&&!fs[k].family).sort((a,b)=>fs[a].order-fs[b].order);
       const main=keys[0].split('/').pop();const m=fs[keys[0]];m.family=main;m.variant='A';m.variants=['vB'];
       fs[pre+'vB']={...m,variants:undefined,variant:'B',family:main,order:m.order+0.5,instructions:'Learner B reads this one.',content:{type:'doc',content:[{type:'paragraph',content:[{type:'text',text:'Only learner B sees this sentence.'}]}]}};
+      // A second activity with a B version: choosing B is lesson-wide.
+      const main2=keys[1].split('/').pop();const m2=fs[keys[1]];m2.family=main2;m2.variant='A';m2.variants=['vB2'];
+      fs[pre+'vB2']={...m2,variants:undefined,variant:'B',family:main2,order:m2.order+0.5,instructions:'Second activity, learner B.',content:{type:'doc',content:[{type:'paragraph',content:[{type:'text',text:'The second B sentence.'}]}]}};
       localStorage.setItem('mockfs',JSON.stringify(fs));},demo);
     await p.goto(`${BASE}/class/${demo.classId}/lesson/${demo.itemId}`);
     await p.locator('.task-row').first().waitFor();
     await p.getByRole('radio',{name:/^Paper/}).click();
     const page=()=>p.evaluate(()=>[...document.querySelectorAll('.sh-hit > div')].map(e=>e.shadowRoot?.textContent||'').join(' '));
-    await p.locator('.task-row.variant-row').filter({hasText:'Version B'}).click();
+    await p.locator('.task-row.variant-row').filter({hasText:'Version B'}).first().click();
     await p.waitForFunction(()=>[...document.querySelectorAll('.sh-hit > div')].some(e=>e.shadowRoot?.textContent?.includes('Only learner B sees this sentence.')),null,{timeout:10000}).catch(()=>{throw Error('Selecting Version B does not show it on the page')});
     const first=await p.evaluate(()=>{for(const e of document.querySelectorAll('.sh-hit > div')){const t=e.shadowRoot?.querySelector('.ex-text');if(t?.querySelector('.ws-vsign'))return t.firstElementChild?.className;}return null;});
     if(first!=='ws-vsign')throw Error('The B mark is not at the start of the instruction line: '+first);
+    // Lesson-wide: with B chosen, the page shows every activity's B version, and printing starts on Worksheet B.
+    await p.waitForFunction(()=>[...document.querySelectorAll('.sh-hit > div')].some(e=>e.shadowRoot?.textContent?.includes('The second B sentence.')),null,{timeout:10000}).catch(()=>{throw Error('Choosing B does not show the B version of every activity on the page')});
+    await p.getByRole('button',{name:'Print or PDF',exact:true}).click();
+    const ws=p.getByRole('dialog',{name:'Worksheet'});await ws.waitFor();
+    if(await ws.getByRole('radio',{name:'Worksheet B',exact:true}).getAttribute('aria-checked')!=='true')throw Error('Printing should start on Worksheet B when B is chosen');
+    await ws.getByRole('radio',{name:'Worksheet A',exact:true}).click();
+    await axe(p,'Worksheet A and B',A11Y_FOUND);
+    await p.keyboard.press('Escape');await ws.waitFor({state:'hidden'}).catch(async()=>{await ws.getByRole('button',{name:'Cancel'}).click().catch(()=>p.mouse.click(5,5));});
     await p.locator('.task-row').first().click();
     await p.waitForFunction(()=>![...document.querySelectorAll('.sh-hit > div')].some(e=>e.shadowRoot?.textContent?.includes('Only learner B sees this sentence.')),null,{timeout:10000}).catch(()=>{throw Error('Selecting the main task still shows Version B')});
     // A task with no versions can still refer to Learner B.

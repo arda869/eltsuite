@@ -359,6 +359,14 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
     () => ({ targets: refList, versions: lessonVersions.length > 1 ? lessonVersions : fam.map((t, i) => versionLetter(t.variant) || (i === 0 ? 'A' : '')).filter(Boolean), here: famMain ? anchorOf(famMain) : undefined, strict: true }),
     [refList, lessonVersions.join(), fam.map((t) => t.id + (t.variant ?? '')).join(), famMain?.id], // eslint-disable-line react-hooks/exhaustive-deps
   );
+  // Choosing a version is lesson-wide: open Learner B of one activity and every activity with a B opens on
+  // B, here and on paper. Activities without that version show their A version.
+  const [lessonLetter, setLessonLetter] = useState('A');
+  useEffect(() => { if (task && fam.length > 1) setLessonLetter(versionLetter(task.variant) || 'A'); }, [task?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const versionFor = (main: Task) => {
+    if (lessonLetter === 'A') return main;
+    return familyOf(tasks, main).find((t) => t.id !== main.id && versionLetter(t.variant) === lessonLetter) ?? main;
+  };
   const [idOpen, setIdOpen] = useState(false);
   // An activity type belongs to the activity and its versions. "All" changes every activity of that type.
   async function saveIdentity(v: ActivityIdentity | null, scope: 'here' | 'all') {
@@ -725,8 +733,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
       if ((e.key === 'f' || e.key === 'F') && !editWhileTeaching) return (e.preventDefault(), changeMode(present ? 'teach' : 'present'));
       const list = tasks.filter((x) => x.kind !== 'section');
       const i = list.findIndex((x) => x.id === selected);
-      if (e.key === 'ArrowRight' && i < list.length - 1) select(list[i + 1].id);
-      else if (e.key === 'ArrowLeft' && i > 0) select(list[i - 1].id);
+      if (e.key === 'ArrowRight' && i < list.length - 1) select(list[i + 1].id, true);
+      else if (e.key === 'ArrowLeft' && i > 0) select(list[i - 1].id, true);
       else if (e.key === 's' || e.key === 'S') toggleSync();
       else if (e.key === 'R') (revealN < 0 ? hideAnswers() : revealAll());
       else if (e.key === 'r') (revealN < 0 || revealN >= qCount ? hideAnswers() : revealNext());
@@ -934,9 +942,12 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
     return () => window.removeEventListener('beforeunload', beforeUnload);
   });
 
-  async function select(id: string) {
+  // follow: moving on (arrows, next and previous) keeps the lesson's version; a click on a row opens that row.
+  async function select(id: string, follow = false) {
     if (!(await flush())) { setCopyMsg('This task has unsaved changes. Retry the save before opening another task.'); return; }
     setOpenTaskInsert(null);
+    const target = tasks.find((t) => t.id === id);
+    if (follow && target && !isVariant(target) && target.variants?.length) id = versionFor(target).id;
     setSelected(id);
     if (boardView) showBoard(false);
   }
@@ -1086,7 +1097,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
     () =>
       tasks
         .filter((t) => !isVariant(t))
-        .map((main) => (shownVariant && shownVariant.family === main.id ? shownVariant : main))
+        .map((main) => (shownVariant && shownVariant.family === main.id ? shownVariant : versionFor(main)))
         .map((t) => {
           if (suitePreviewTask && (t.id === task?.id || t.id === task?.family)) {
             const instructionText = (nodes: typeof suitePreviewTask.instructions): string => nodes.map(node => {
@@ -1097,7 +1108,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
           }
           return t.id === liveId && liveDraft ? { ...t, title: liveDraft.title, instructions: liveDraft.instructions, instrDoc: liveDraft.instrDoc, content: liveDraft.content } : t.content && sheetKeys[t.id] ? { ...t, content: mergeKey(t.content, sheetKeys[t.id]) } : t;
         }),
-    [tasks, liveId, liveDraft, sheetKeys, suitePreviewTask, task?.id, task?.family, shownVariant], // eslint-disable-line react-hooks/exhaustive-deps
+    [tasks, liveId, liveDraft, sheetKeys, suitePreviewTask, task?.id, task?.family, shownVariant, lessonLetter], // eslint-disable-line react-hooks/exhaustive-deps
   );
   const sheetData = useSheet(item?.title ?? '', sheetTasks, { classId: media, itemId, accent: th.accent, className: c?.name, level: c?.level, cover: c?.cover, lessonStyle: lessonStyleOf(c) }, sheet && mode === 'edit');
 
@@ -1777,8 +1788,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
                         <IconBtn icon="hideAnswers" label="Hide the answers again (H)" disabled={revealN === 0 && singles.length === 0} onClick={hideAnswers} />
                       </span>
                     )}
-                    <IconBtn icon="prev" label="Previous task (←)" className="nav-arrow" disabled={!prevTask} onClick={() => prevTask && select(prevTask.id)} />
-                    <IconBtn icon="next" label="Next task (→)" className="nav-arrow" disabled={!nextTask} onClick={() => nextTask && select(nextTask.id)} />
+                    <IconBtn icon="prev" label="Previous task (←)" className="nav-arrow" disabled={!prevTask} onClick={() => prevTask && select(prevTask.id, true)} />
+                    <IconBtn icon="next" label="Next task (→)" className="nav-arrow" disabled={!nextTask} onClick={() => nextTask && select(nextTask.id, true)} />
                     {!preview ? null : questionIds(previewKey?.content ?? null).every((q) => q.type === 'reflect') ? null : previewChecked ? (
                       <button className="btn" onClick={() => setPreviewChecked(false)}>
                         Try again
@@ -1907,7 +1918,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
         </div>
       )}
       {announcing && <AnnounceDialog classId={classId} roster={classmates} onClose={() => setAnnouncing(false)} />}
-      {worksheet && <WorksheetDialog classId={classId} itemId={itemId} onClose={() => setWorksheet(false)} />}
+      {worksheet && <WorksheetDialog classId={classId} itemId={itemId} letter={lessonLetter} onClose={() => setWorksheet(false)} />}
       {recapOpen && c && item && <RecapDialog c={c} item={item} items={nbItems} onClose={() => setRecapOpen(false)} />}
       {idOpen && task && <IdentityDialog value={task.identity} used={lessonIdentities(tasks)} onSave={(v, scope) => void saveIdentity(v, scope)} onClose={() => setIdOpen(false)} />}
     </div>

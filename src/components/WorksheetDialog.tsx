@@ -1,3 +1,4 @@
+import { versionLetter } from '../lib/identity';
 import { useEffect, useState } from 'react';
 import { gatherLesson } from '../lib/transfer';
 import type { ExportTask } from '../lib/textformat';
@@ -16,7 +17,7 @@ import { pdfName, worksheetPdf } from '../lib/pdfMake';
 
 
 // Print a lesson as a worksheet (PDF through the browser's print dialog) or download it as a Word file.
-export function WorksheetDialog({ classId, itemId, onClose }: { classId: string; itemId: string; onClose: () => void }) {
+export function WorksheetDialog({ classId, itemId, letter: startLetter = 'A', onClose }: { classId: string; itemId: string; letter?: string; onClose: () => void }) {
   const [lesson, setLesson] = useState<{ title: string; tasks: ExportTask[] } | null>(null);
   const [picked, setPicked] = useState<Set<number> | null>(null);
   const [header, setHeader] = useState(true);
@@ -102,7 +103,15 @@ export function WorksheetDialog({ classId, itemId, onClose }: { classId: string;
   const isExam = item?.type === 'exam';
   const look = () => ({ lessonStyle: lessonStyleOf(cls), mono, header, key, notes, qr, paper, columns, size, clear, exam: isExam, marks: isExam && marks, accent: theme(cls?.themeColor).accent, className: cls?.name ?? '', level: cls?.level ?? '' });
   const visible = (lesson?.tasks ?? []).map((t, i) => ({ t, i })).filter(({ t }) => t.kind !== 'section' && !t.hidden && t.print?.show !== 'screen');
-  const ids = picked ?? new Set(visible.filter(({t}) => !t.family || t.family === t.id).map((x) => x.i));
+  // Learner versions make worksheets: Worksheet A holds every activity's A version, Worksheet B its B
+  // version, and so on. An activity with no versions, or without that letter, prints its A version.
+  const isVar = (t: { family?: string | null; id?: string }) => !!t.family && t.family !== t.id;
+  const letters = [...new Set((lesson?.tasks ?? []).filter(isVar).map((t) => versionLetter(t.variant)).filter(Boolean).concat('A'))].sort();
+  const versioned = (lesson?.tasks ?? []).some(isVar) && letters.length > 1;
+  const [letter, setLetter] = useState(startLetter);
+  const idsFor = (L: string) => new Set(visible.filter(({ t }) => isVar(t) ? versionLetter(t.variant) === L : L === 'A' || !visible.some(({ t: v }) => isVar(v) && v.family === t.id && versionLetter(v.variant) === L)).map((x) => x.i));
+  const ids = picked ?? (versioned ? idsFor(letter) : new Set(visible.filter(({t}) => !isVar(t)).map((x) => x.i)));
+  const wsTitle = lesson ? (versioned ? `${lesson.title} · Worksheet ${letter}` : lesson.title) : '';
   const chosen = () => flattenWithSections(lesson!.tasks, ids, lessonStyleOf(cls));
 
   const [cover, setCover] = useState('');
@@ -119,7 +128,7 @@ export function WorksheetDialog({ classId, itemId, onClose }: { classId: string;
     if (!w) return setBusy('Your browser blocked the print window. Allow pop-ups for this site.');
     const [media, snd] = await Promise.all([pictures(tasks), sounds(tasks)]);
     (w as unknown as { __autoPrint: boolean }).__autoPrint = true; // the page prints itself once it is laid out
-    w.document.write(worksheetHtml(lesson!.title, tasks, { ...look(), cover, origin: location.origin, media, sounds: snd }));
+    w.document.write(worksheetHtml(wsTitle, tasks, { ...look(), cover, origin: location.origin, media, sounds: snd }));
     w.document.close();
     w.focus();
   };
@@ -131,8 +140,8 @@ export function WorksheetDialog({ classId, itemId, onClose }: { classId: string;
     try {
       const tasks = chosen();
       const [media, snd] = await Promise.all([pictures(tasks), sounds(tasks)]);
-      const bytes = await worksheetPdf(worksheetHtml(lesson!.title, tasks, { ...look(), cover, origin: location.origin, media, sounds: snd }), paper);
-      setPreview({ bytes, name: pdfName(lesson!.title, cls?.name, isExam ? 'Exam' : 'Worksheet', key && 'with answers') });
+      const bytes = await worksheetPdf(worksheetHtml(wsTitle, tasks, { ...look(), cover, origin: location.origin, media, sounds: snd }), paper);
+      setPreview({ bytes, name: pdfName(wsTitle, cls?.name, isExam ? 'Exam' : 'Worksheet', key && 'with answers') });
       setBusy('');
     } catch (e) {
       console.error(e);
@@ -145,7 +154,7 @@ export function WorksheetDialog({ classId, itemId, onClose }: { classId: string;
     setBusy('Making the Word file…');
     try {
       const items = chosen();
-      saveBlob(`${lesson!.title.replace(/[^\w\- ]+/g, '').trim() || 'Worksheet'}.docx`, await lessonDocx(lesson!.title, items, { ...look(), media: await pictures(items), sounds: await sounds(items) }));
+      saveBlob(`${wsTitle.replace(/[^\w\- ]+/g, '').trim() || 'Worksheet'}.docx`, await lessonDocx(wsTitle, items, { ...look(), media: await pictures(items), sounds: await sounds(items) }));
       setBusy('');
     } catch (e) {
       setExportError('We couldn’t make the Word file. ' + (e as Error).message);
@@ -174,8 +183,21 @@ export function WorksheetDialog({ classId, itemId, onClose }: { classId: string;
           <>
             <span className="hint">Laid out like a coursebook page: your sections as headings, each task as a numbered exercise (its instruction is the heading), and no exercise split across pages. Hidden tasks are left out.</span>
             {visible.length === 0 && <span className="load-error">{lesson.tasks.some((t) => t.kind !== 'section') ? 'Every task here is hidden from learners, so there’s nothing to print. Show a task first.' : 'This lesson has no tasks yet.'}</span>}
+            {versioned && (
+              <div className="field" style={{ gap: 6 }}>
+                <span>Worksheet</span>
+                <span className="seg small-seg" role="radiogroup" aria-label="Which worksheet">
+                  {letters.map((L) => (
+                    <button key={L} type="button" role="radio" aria-checked={letter === L} className={letter === L ? 'on' : ''} onClick={() => (setLetter(L), setPicked(null))}>
+                      Worksheet {L}
+                    </button>
+                  ))}
+                </span>
+                <span className="hint">Worksheet {letter} has every activity’s {letter} version. Activities without one print their A version.</span>
+              </div>
+            )}
             <div className="field" style={{ gap: 6 }}>
-              <span>Tasks</span>{visible.some(({t}) => t.family && t.family !== t.id) && <span className="hint">The main version is selected by default. Select the version your learners need. Selecting several prints each as a separate activity.</span>}
+              <span>Tasks</span>{!versioned && visible.some(({t}) => isVar(t)) && <span className="hint">The main version is selected by default. Select the version your learners need. Selecting several prints each as a separate activity.</span>}
               <div className="aud-pick ws-tasks">
                 {visible.map(({ t, i }) => (
                   <label key={i} className="pop-check">
