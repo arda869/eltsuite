@@ -15,10 +15,11 @@ import './modes.css';
 // Studying a set: flashcards with know / still learning, Learn (rounds that move from choosing to
 // writing), Test, Match, Spell and Review (spaced repetition). Progress is saved for each person.
 
-export type Mode = 'flashcards' | 'learn' | 'test' | 'match' | 'spell' | 'review';
+export type Mode = 'flashcards' | 'learn' | 'write' | 'test' | 'match' | 'spell' | 'review';
 export const MODES: { k: Mode; label: string; about: string; icon: string }[] = [
   { k: 'flashcards', label: 'Flashcards', about: 'Turn the cards over and sort them into know and still learning.', icon: 'storyboard' },
   { k: 'learn', label: 'Learn', about: 'Short rounds. Choose the answer first, then write it.', icon: 'check' },
+  { k: 'write', label: 'Write', about: 'See the meaning and write the word.', icon: 'edit' },
   { k: 'test', label: 'Test', about: 'A practice test with the question types you choose.', icon: 'quiz' },
   { k: 'match', label: 'Match', about: 'Match the pairs against the clock.', icon: 'timer' },
   { k: 'spell', label: 'Spell', about: 'Listen and write the word.', icon: 'mic' },
@@ -62,6 +63,7 @@ export function StudyHub({ set, cfg, cards, owner, start = null, modes, at, ask:
         {!pool.length ? <div className="ma-empty"><strong>No starred cards</strong><span className="hint">Star cards while you study, or turn off Starred only.</span></div>
           : mode === 'flashcards' ? <Flashcards {...props} />
           : mode === 'learn' ? <Learn {...props} />
+          : mode === 'write' ? <Write {...props} />
           : mode === 'test' ? <Test {...props} />
           : mode === 'match' ? <Match {...props} />
           : mode === 'spell' ? <Spell {...props} />
@@ -96,6 +98,16 @@ export function StudyHub({ set, cfg, cards, owner, start = null, modes, at, ask:
           </button>
         ))}
       </div>
+      {(() => {
+        const hard = cards.map((c) => ({ c, p: study.progress[c.id] })).filter(({ p }) => p && (p.star || p.wrong > p.right)).sort((a, b) => (b.p!.wrong - b.p!.right) - (a.p!.wrong - a.p!.right)).slice(0, 5);
+        if (!hard.length) return null;
+        return (
+          <section className="st-hard" aria-labelledby="st-hard-h">
+            <h3 id="st-hard-h">Your hard words</h3>
+            <ul>{hard.map(({ c, p }) => <li key={c.id}><span>{sidesOf(cfg, c).front}</span>{p?.star && <UiIcon name="star" size={13} />}</li>)}</ul>
+          </section>
+        );
+      })()}
       <section className="st-opts">
         <button type="button" className="st-opts-h" aria-expanded={optsOpen} onClick={() => setOptsOpen((v) => !v)}><UiIcon name="settings" size={14} /> Study options <span className={'st-chev' + (optsOpen ? ' on' : '')}><Chev /></span></button>
         {optsOpen && (
@@ -318,6 +330,47 @@ function Learn({ cfg, cards, all, study, opts }: ModeProps) {
           ? <Options options={opt} answer={s.back} picked={fb?.picked ?? null} onPick={(o) => answerWith(normalise(o) === normalise(s.back), { picked: o })} />
           : !fb && <Written answer={s.back} onDone={(v, typed) => answerWith(v !== 'wrong', { typed, verdict: v })} />}
         {fb && <Feedback verdict={fb.verdict} answer={s.back} typed={fb.typed} onNext={advance} onOverride={kind === 'written' ? () => { study.mark(card.id, true); setFb({ verdict: 'right', next: 2 }); } : undefined} />}
+      </div>
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ write
+
+// The meaning is shown and the word is written. Case and accents don't count; a small slip counts as
+// right and shows the spelling. Cards written wrong come back at the end until each is right once.
+function Write({ cfg, cards, study, opts }: ModeProps) {
+  // Write always answers with the other side from the one asked: by default the word for the meaning.
+  const ask: Ask = opts.ask === 'back' ? 'front' : 'back';
+  const usable = useMemo(() => shuffle(cards.filter((c) => { const s = sidesOf(cfg, c); return s.front && s.back; })), [cards]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [queue, setQueue] = useState<string[]>(() => usable.map((c) => c.id));
+  const [firstTry, setFirstTry] = useState<Record<string, boolean>>({});
+  const [fb, setFb] = useState<{ verdict: Verdict; typed: string } | null>(null);
+  const card = usable.find((c) => c.id === queue[0]);
+  const s = card ? promptOf(sidesOf(cfg, card), ask) : null;
+  useEffect(() => { if (opts.audio && s && !fb) play({ text: s.front, audio: s.frontAudio }, opts.accent); }, [card?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!usable.length) return <div className="ma-empty"><strong>Write needs words on both sides of the cards</strong></div>;
+  const done = usable.length - new Set(queue).size;
+  const firstRight = Object.values(firstTry).filter(Boolean).length;
+  if (!card || !s) return <Done title={`${firstRight} of ${usable.length} right first time`} actions={<button type="button" className="btn primary" onClick={() => (setQueue(shuffle(usable).map((c) => c.id)), setFirstTry({}), setFb(null))}>Write them again</button>}><p className="st-done-p">Right. Next time, try Spell to hear the words too.</p></Done>;
+  const next = () => {
+    if (!fb) return;
+    const right = fb.verdict !== 'wrong';
+    setQueue((q) => (right ? q.slice(1) : [...q.slice(1), q[0]]));
+    setFb(null);
+  };
+  return (
+    <div className="st-learn st-writing">
+      <div className="st-learn-top"><div className="st-meter" aria-hidden="true"><i style={{ width: `${(done / usable.length) * 100}%` }} /></div><span className="hint">{done} of {usable.length} written</span></div>
+      <div className="st-q">
+        <span className="st-q-tools"><StarButton on={!!study.progress[card.id]?.star} onClick={() => study.star(card.id)} /></span>
+        <Prompt s={s} accent={opts.accent} label="Write the word" />
+        {!fb
+          ? <Written answer={s.back} hint="Capital letters and accents don’t matter." onDone={(v, typed) => { const right = v !== 'wrong'; study.mark(card.id, right); setFirstTry((f) => (card.id in f ? f : { ...f, [card.id]: right })); setFb({ verdict: v, typed }); }} />
+          : <>
+            {fb.verdict === 'close' && fb.typed && <Letters typed={fb.typed} answer={s.back} />}
+            <Feedback verdict={fb.verdict} answer={s.back} typed={fb.typed} onNext={next} onOverride={() => { study.mark(card.id, true); setFirstTry((f) => ({ ...f, [card.id]: true })); setFb({ verdict: 'right', typed: fb.typed }); }} />
+          </>}
       </div>
     </div>
   );

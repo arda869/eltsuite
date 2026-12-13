@@ -4342,15 +4342,43 @@ const J = {
   'Flashcards: import, study modes and progress': async (b) => {
     const s = await session(b);
     const f = await newFile(s, 'Flashcards');
-    await see(f, 'text=Design the cards', 'a new flashcard set');
-    await f.getByRole('button', { name: 'Import', exact: true }).click();
+    await see(f, 'text=No cards yet. Add your first words.', 'a new flashcard set with ways to start');
+    await f.getByRole('button', { name: /Bring a Quizlet set/ }).click();
+    await see(f, 'h2:text-is("Bring a Quizlet set")', 'the Quizlet steps');
     await f.getByLabel('Cards to import').fill('take off\tleave the ground\nlook after\ttake care of\nput off\tmake something happen later\ngive up\tstop trying');
     await see(f, '.fi-table tbody tr >> nth=3', 'the import preview');
     await f.waitForTimeout(300); // the Add button fades in from disabled
     await axe(f, 'Import cards', A11Y_FOUND);
     await f.getByRole('button', { name: 'Add 4 cards', exact: true }).click();
     await see(f, '.fs-count:has-text("4 cards")', 'the imported cards');
-    await f.getByRole('tab', { name: 'Study', exact: true }).click();
+    // Board 19: the six ways to study as tiles, then the words with star, sound and how well each is known.
+    await see(f, '.fsx-tile:has(strong:text-is("Write"))', 'the ways to study on the set page');
+    if (await f.locator('.fsx-tile').count() !== 6) throw Error('The set page should show six ways to study');
+    await see(f, '.fsx-row:has-text("look after"):has-text("take care of")', 'the words as rows');
+    await f.getByRole('button', { name: 'Star look after', exact: true }).click();
+    await see(f, '.fsx-pill:has-text("1 starred")', 'the starred count in the header');
+    await axe(f, 'Flashcard set page', A11Y_FOUND);
+    await f.getByRole('tab', { name: 'Cards', exact: true }).click();
+    await see(f, 'text=Design the cards', 'the cards view keeps Design the cards');
+    // Write: the meaning is shown and the word is written; a wrong word comes back at the end.
+    await f.getByRole('tab', { name: 'Words', exact: true }).click();
+    await f.locator('.fsx-tile:has(strong:text-is("Write"))').click();
+    for (let n = 0; n < 4; n++) {
+      const meaning = (await f.locator('.st-prompt-t').innerText()).trim();
+      const word = { 'leave the ground': 'take off', 'take care of': 'look after', 'make something happen later': 'put off', 'stop trying': 'give up' }[meaning];
+      if (!word) throw Error('Write should show a meaning, got: ' + meaning);
+      await f.getByLabel('Your answer').fill(n === 0 ? 'wrong word' : word.toUpperCase());
+      await f.getByRole('button', { name: 'Check', exact: true }).click();
+      await f.getByRole('button', { name: 'Continue', exact: true }).click();
+    }
+    const again = (await f.locator('.st-prompt-t').innerText()).trim();
+    const againWord = { 'leave the ground': 'take off', 'take care of': 'look after', 'make something happen later': 'put off', 'stop trying': 'give up' }[again];
+    if (!againWord) throw Error('The word written wrong should come back at the end');
+    await f.getByLabel('Your answer').fill(againWord);
+    await f.getByRole('button', { name: 'Check', exact: true }).click();
+    await f.getByRole('button', { name: 'Continue', exact: true }).click();
+    await see(f, 'text=3 of 4 right first time', 'the end of Write');
+    await f.getByRole('button', { name: 'All ways to study' }).click();
     await see(f, '.st-mode:has(strong:text-is("Learn"))', 'the ways to study');
     await axe(f, 'Study', A11Y_FOUND);
     // Flashcards: sort every card into know and still learning.

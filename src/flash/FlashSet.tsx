@@ -11,7 +11,8 @@ import { doc, updateDoc } from 'firebase/firestore';
 import { auth, db } from '../lib/firebase';
 import { StudyHub } from './Modes';
 import { ImportCards, printCards } from './ImportPrint';
-import { SetHero } from './Hero';
+import { ModeTiles, SetHead, ShareDialog, StartSet, useSharedIn, WordList } from './SetPage';
+import { useProgress } from './study';
 import type { Mode } from './Modes';
 import { UiIcon } from '../components/UiIcon';
 import { sizeOfCards, addCard, addRows, configOf, FIELD_TYPES, imageToData, plainOf, removeCard, reorder, saveConfig, setCell, STYLES, tagsOf, useCards, type Card, type CardValue, type Field, type FieldType, type FlashConfig, type FlashLook } from '../lib/flash';
@@ -22,7 +23,7 @@ import { Chevron } from '../components/Chevron';
 // A flashcard set: cards to flip, a table to type into like a spreadsheet, and ways to study
 // (Flashcards, Learn, Test, Match, Spell and Review, in Modes.tsx).
 
-type View = 'cards' | 'table' | 'study';
+type View = 'words' | 'cards' | 'table' | 'study';
 
 function Value({ field, v, big }: { field: Field; v: CardValue; big?: boolean }) {
   if (v === null || v === undefined || v === '') return null;
@@ -502,7 +503,11 @@ export function FlashSet({ d, canEdit }: { d: SharedDoc & { flash?: Partial<Flas
   const cards = useCards(d.id);
   const legacy = !!cards?.some((c) => ['pic', 'ipa', 'example', 'audio'].some((k) => c.f[k] !== undefined && c.f[k] !== null && c.f[k] !== ''));
   const cfg = configOf(d.flash, legacy);
-  const [view, setView] = useState<View>('cards');
+  const [view, setView] = useState<View>('words');
+  const [sharing, setSharing] = useState(false);
+  const [quizlet, setQuizlet] = useState(false);
+  const shared = useSharedIn(d.id);
+  const { progress } = useProgress(d.id);
   const [open, setOpen] = useState<string | null>(null);
   const [design, setDesign] = useState(false);
   const [flipped, setFlipped] = useState<Record<string, boolean>>({});
@@ -512,7 +517,7 @@ export function FlashSet({ d, canEdit }: { d: SharedDoc & { flash?: Partial<Flas
   const [printMenu, setPrintMenu] = useState(false);
   const [start, setStart] = useState<{ mode: Mode | null; n: number }>({ mode: null, n: 0 });
   const study = (mode: Mode) => (setStart((x) => ({ mode, n: x.n + 1 })), setView('study'), setDesign(false));
-  const add = async () => { const id = await addCard(d.id, cards?.length ?? 0); if (view === 'cards') setOpen(id); };
+  const add = async () => { const id = await addCard(d.id, cards?.length ?? 0); if (view === 'words') setView('cards'); if (view === 'cards' || view === 'words') setOpen(id); };
   const cur = local ?? cfg;
   const saveT = useRef(0);
   const change = (c: FlashConfig) => {
@@ -533,10 +538,28 @@ export function FlashSet({ d, canEdit }: { d: SharedDoc & { flash?: Partial<Flas
   if (!cards) return <div className="dp-msg">Opening the cards…</div>;
   return (
     <div className={'fs v-' + view + (view === 'cards' && design ? ' with-panel' : '')}>
-      {view === 'cards' && !design && <SetHero set={d.id} title={d.title} cfg={cur} cards={cards} onStudy={study} />}
+      {view !== 'study' && !design && (
+        <>
+          <SetHead set={d.id} title={d.title} cards={cards} canEdit={canEdit} shared={shared} starred={cards.filter((c) => progress[c.id]?.star).length}
+            onShare={() => setSharing(true)} onImport={() => setImporting(true)} onAdd={() => void add()}
+            onPrint={cards.length > 0 ? (
+          <span className="fs-print" onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as Node) && setPrintMenu(false)}>
+            <button type="button" className="btn" aria-haspopup="menu" aria-expanded={printMenu} onClick={() => setPrintMenu((v) => !v)}><UiIcon name="print" size={15} /> Print <svg className={'fs-chev' + (printMenu ? ' on' : '')} width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg></button>
+            {printMenu && (
+              <span className="menu fs-print-pop" role="menu" onKeyDown={(e) => e.key === 'Escape' && setPrintMenu(false)}>
+                <button type="button" role="menuitem" onClick={() => (setPrintMenu(false), printCards(cur, shown, d.title || 'Flashcards', 'cards'))}><strong>Cut-out cards</strong><span>Fronts, then backs to print on both sides</span></button>
+                <button type="button" role="menuitem" onClick={() => (setPrintMenu(false), printCards(cur, shown, d.title || 'Flashcards', 'list'))}><strong>Word list</strong><span>Every card on one numbered list</span></button>
+              </span>
+            )}
+          </span>
+            ) : null} />
+          {cards.length > 0 && <ModeTiles set={d.id} cards={cards} onStudy={study} />}
+        </>
+      )}
       <div className="fs-bar">
         <span className="seg" role="tablist" aria-label="View">
           {([
+            ['words', 'Words'],
             ['cards', 'Cards'],
             ['table', 'Table'],
             ['study', 'Study'],
@@ -551,33 +574,17 @@ export function FlashSet({ d, canEdit }: { d: SharedDoc & { flash?: Partial<Flas
         </span>
         {view !== 'study' && <input aria-label="Search the cards" className="ma-search fs-search" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search the cards" />}
         <span style={{ flex: 1 }} />
-        {view !== 'study' && cards.length > 0 && (
-          <span className="fs-print" onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as Node) && setPrintMenu(false)}>
-            <button type="button" className="btn" aria-haspopup="menu" aria-expanded={printMenu} onClick={() => setPrintMenu((v) => !v)}><UiIcon name="print" size={15} /> Print <svg className={'fs-chev' + (printMenu ? ' on' : '')} width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg></button>
-            {printMenu && (
-              <span className="menu fs-print-pop" role="menu" onKeyDown={(e) => e.key === 'Escape' && setPrintMenu(false)}>
-                <button type="button" role="menuitem" onClick={() => (setPrintMenu(false), printCards(cur, shown, d.title || 'Flashcards', 'cards'))}><strong>Cut-out cards</strong><span>Fronts, then backs to print on both sides</span></button>
-                <button type="button" role="menuitem" onClick={() => (setPrintMenu(false), printCards(cur, shown, d.title || 'Flashcards', 'list'))}><strong>Word list</strong><span>Every card on one numbered list</span></button>
-              </span>
-            )}
-          </span>
-        )}
-        {canEdit && view !== 'study' && (
-          <button type="button" className="btn" onClick={() => setImporting(true)}><UiIcon name="import" size={15} /> Import</button>
-        )}
         {canEdit && view === 'cards' && (
           <button type="button" className={'btn' + (design ? ' on' : '')} onClick={() => (setDesign((v) => !v), setOpen(null))}>
             Design the cards
           </button>
         )}
-        {canEdit && view !== 'study' && (
-          <button type="button" className="btn primary" onClick={() => void add()}>
-            + Add a card
-          </button>
-        )}
       </div>
       <div className="fs-body">
         <div className="fs-main">
+          {view === 'words' && (!cards.length ? (canEdit ? <StartSet onPaste={() => setImporting(true)} onQuizlet={() => (setQuizlet(true), setImporting(true))} /> : <div className="ma-empty"><strong>No cards yet</strong><span className="hint">Cards appear here when the set’s owner adds them.</span></div>)
+            : shown.length ? <WordList set={d.id} cfg={cur} cards={shown} onOpen={canEdit ? (id) => (setView('cards'), setOpen(id)) : undefined} />
+            : <div className="ma-empty"><strong>Nothing matches</strong><span className="hint">Try another search.</span></div>)}
           {view === 'cards' &&
             (shown.length ? (
               <Board set={d.id} cfg={cur} cards={shown} all={cards} canEdit={canEdit} onAdd={!q.trim() ? () => void add() : undefined} flipped={flipped} onFlip={(id) => setFlipped((f) => ({ ...f, [id]: !f[id] }))} open={open} setOpen={(id) => (setOpen(id), id && setDesign(false))} />
@@ -593,7 +600,8 @@ export function FlashSet({ d, canEdit }: { d: SharedDoc & { flash?: Partial<Flas
         </div>
         {view === 'cards' && design && <Design cfg={cur} onChange={change} sample={cards[0]} />}
       </div>
-      {importing && <ImportCards set={d.id} cfg={cur} count={cards.length} onClose={() => setImporting(false)} />}
+      {importing && <ImportCards set={d.id} cfg={cur} count={cards.length} quizlet={quizlet} onClose={() => (setImporting(false), setQuizlet(false))} />}
+      {sharing && <ShareDialog set={d.id} title={d.title} onClose={() => setSharing(false)} />}
     </div>
   );
 }
