@@ -3512,6 +3512,33 @@ const J = {
     await axe(s.p, 'Unified Files library', A11Y_FOUND);
     return s;
   },
+  'My Files on phones: a list, ⋮ opens an action sheet, and + makes something': async (b) => {
+    const s = await session(b);
+    await s.p.evaluate(() => {
+      const fs = JSON.parse(localStorage.getItem('mockfs'));
+      fs['users/teacher1/archiveFolders/phone-term'] = { name: 'Term 2', at: Date.now() };
+      localStorage.setItem('mockfs', JSON.stringify(fs));
+    });
+    await s.p.setViewportSize({ width: 390, height: 844 });
+    await s.p.goto(BASE + '/my-files');
+    await see(s.p, '.ma-list.ma-phone', 'the list on a phone');
+    if (await s.p.locator('.ma-views:visible').count()) throw new Error('Phones should not offer the view switch.');
+    if (await s.p.locator('.ma-add').count()) throw new Error('Phones use the round + button, not + New.');
+    const row = s.p.locator('.ma-lrow').filter({ hasText: 'Term 2' });
+    await row.getByRole('button', { name: 'More for Term 2', exact: true }).click();
+    const sheet = s.p.locator('.ctx-menu.ctx-sheet');
+    await sheet.waitFor();
+    const box = await sheet.boundingBox();
+    if (!box || box.y + box.height < 844 - 48 || box.width < 360) throw new Error('The action sheet should sit at the bottom, full width: ' + JSON.stringify(box));
+    await axe(s.p, 'My Files action sheet on a phone', A11Y_FOUND);
+    await sheet.getByRole('menuitem', { name: 'Cancel', exact: true }).click();
+    await sheet.waitFor({ state: 'detached' });
+    await s.p.getByRole('button', { name: 'New', exact: true }).click();
+    await s.p.locator('.ctx-sheet').getByRole('menuitem', { name: 'Folder', exact: true }).waitFor();
+    await s.p.keyboard.press('Escape');
+    await axe(s.p, 'My Files on a phone', A11Y_FOUND);
+    return s;
+  },
   'Mobile messages use the whole visible screen': async (b) => {
     const s = await session(b);
     await s.p.evaluate(() => {

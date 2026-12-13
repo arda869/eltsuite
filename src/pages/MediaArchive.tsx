@@ -28,7 +28,7 @@ import { arrayRemove, arrayUnion, doc as fsDoc, onSnapshot as fsSnap, updateDoc 
 import { db } from '../lib/firebase';
 import { addFolder, archiveRemove, archiveRestore, archiveUpdate, downloadItem, downloadZip, findUses, formatBytes, inTree, leafOf, moveItems, parentOf, removeFolderMarks, renameFolder, useArchive, useFolders, type ArchiveItem } from '../lib/archive';
 import { useMyShares } from '../lib/sharing';
-import { openMenu, type MenuItem } from '../components/ContextMenu';
+import { openMenu, openMenuAt, type MenuItem } from '../components/ContextMenu';
 import { useImageSrc } from '../editor/PackNode';
 import { MediaPlayer } from '../media/Player';
 import { recordingEditorUrl } from '../lib/recordingScript';
@@ -157,7 +157,9 @@ export function MediaArchive() {
   const setSort = (v: Sort) => (setSortS(v), store('ll.maSort', v));
   const [group, setGroupS] = useState<Group>(() => stored('ll.maGroup', 'none' as Group));
   const setGroup = (v: Group) => (setGroupS(v), store('ll.maGroup', v));
-  const [view, setViewS] = useState<View>(() => stored('ll.maView2', 'icons' as View));
+  const [viewChosen, setViewS] = useState<View>(() => stored('ll.maView2', 'icons' as View));
+  // Phones always show a list, like Drive: each row has ⋮ for its actions (an action sheet).
+  const view: View = phone ? 'list' : viewChosen;
   const setView = (v: View) => (setViewS(v), store('ll.maView2', v));
   const [dialog, setDialog] = useState<{ tab: MediaTab; file?: File } | null>(null);
   const makePdfRef = useRef<(f: File) => Promise<void>>(async () => {});
@@ -858,13 +860,14 @@ export function MediaArchive() {
       >
         <span role="cell" className="ma-lname" style={{ ['--depth' as string]: depth }}>
           <span className={'ma-ltw' + (open ? ' on' : '')} aria-hidden="true">›</span>
-          <FolderIcon size={18} locked={inClasses(f)} />
-          {nameOf('f:' + f, leafOf(f), 'ma-lname-t')}
+          <FolderIcon size={phone ? 24 : 18} locked={inClasses(f)} />
+          {phone ? <span className="ma-lstack">{nameOf('f:' + f, leafOf(f), 'ma-lname-t')}<span className="ma-lmeta">Folder · {nItems(countIn(f))}</span></span> : nameOf('f:' + f, leafOf(f), 'ma-lname-t')}
         </span>
         <span role="cell" className="hint">Folder</span>
         <span role="cell" className="hint">{nItems(countIn(f))}</span>
         <span role="cell"/>
         <span role="cell"/>
+        {phone && <span role="cell" className="ma-lmore-c"><button type="button" className="ma-lmore" aria-label={`More for ${leafOf(f)}`} aria-haspopup="menu" onClick={(e) => (e.stopPropagation(), openMenuAt(e.currentTarget, folderMenu(f)))}><UiIcon name="more" size={18} /></button></span>}
       </div>
     );
     if (!open) return [head];
@@ -874,8 +877,8 @@ export function MediaArchive() {
   const row = (en: Entry, depth = 0) => (
     <div role="row" tabIndex={0} key={en.key} data-sel={en.key} data-cut={cutIds.includes(en.key)} draggable={renaming !== en.key} onDragStart={dragE(en)} className={'ma-lrow' + (sel.has(en.key) ? ' chosen' : '')} onClick={clickE(en)} onDoubleClick={() => openE(en)} onContextMenu={menuE(en)}>
       <span role="cell" className="ma-lname" style={{ ['--depth' as string]: depth }}>
-        {en.item && en.kind === 'image' && (en.item.thumb || en.item.link) ? <img className="ma-lthumb" src={en.item.thumb || en.item.link} alt="" draggable={false} /> : <FileIcon kind={en.kind} size={18} label={false} sub={en.cls?.type ?? subOf(en)} />}
-        {nameOf(en.key, en.name, 'ma-lname-t')}
+        {en.item && en.kind === 'image' && (en.item.thumb || en.item.link) ? <img className="ma-lthumb" src={en.item.thumb || en.item.link} alt="" draggable={false} /> : <FileIcon kind={en.kind} size={phone ? 24 : 18} label={false} sub={en.cls?.type ?? subOf(en)} />}
+        {phone ? <span className="ma-lstack">{nameOf(en.key, en.name, 'ma-lname-t')}<span className="ma-lmeta">{[kindName(en.kind), en.at ? dayOf(en.at) : ''].filter(Boolean).join(' · ')}</span></span> : nameOf(en.key, en.name, 'ma-lname-t')}
         {starred.includes(en.key) && <span className="ma-star" aria-label="Starred" role="img"><UiIcon name="star" size={14} /></span>}
         {en.item && sharedIds.has(en.item.id) && <SharedMark />}
         {en.task && en.task.uses.length > 0 && (
@@ -896,6 +899,7 @@ export function MediaArchive() {
       <span role="cell" className="hint">{en.task ? (en.task.uses.length ? `${en.task.uses.length} ${en.task.uses.length === 1 ? 'lesson' : 'lessons'}` : '·') : en.item?.link ? 'Link' : formatBytes(en.size)}</span>
       <span role="cell" className="hint">{en.folder ? leafOf(en.folder) : '·'}</span>
       <span role="cell" className="hint">{dayOf(en.at)}</span>
+      {phone && <span role="cell" className="ma-lmore-c"><button type="button" className="ma-lmore" aria-label={`More for ${en.name}`} aria-haspopup="menu" onClick={(e) => (e.stopPropagation(), openMenuAt(e.currentTarget, entryMenu(en)))}><UiIcon name="more" size={18} /></button></span>}
     </div>
   );
 
@@ -1076,7 +1080,12 @@ export function MediaArchive() {
                 <h1 className="page-title">{recent ? 'Recent' : starredView ? 'Starred' : folder ? leafOf(folder) : 'Personal files'}</h1>
               </div>
               {/* Classes hold what the classes have; new things are made in My files. */}
-              {!inClasses(folder) && (
+              {!inClasses(folder) && phone && (
+                <button type="button" className="ma-fab" aria-label="New" aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget, newMenu)}>
+                  <UiIcon name="plus" size={24} />
+                </button>
+              )}
+              {!inClasses(folder) && !phone && (
                 <span className="ma-add">
                   <button type="button" className="btn primary" onClick={(e) => openMenu(e, newMenu)} aria-haspopup="menu">
                     + New
@@ -1196,10 +1205,10 @@ export function MediaArchive() {
                   <span className="hint">{starredView && !filtering ? 'Right-click a file and choose Star. It’ll appear here, wherever it is.' : filtering ? 'Try another search, kind or tag.' : entries.length ? 'Drop files here, add media, or make a task. Drag items onto a folder to move them.' : 'Pictures, recordings and videos you add to a task appear here. Save tasks here from any lesson, or make new ones, to use again in other lessons.'}</span>
                 </div>
               ) : view === 'list' ? (
-                <div className="ma-list" role="table" aria-label="Library" style={columns.style}>
-                  <span className="ma-lrow ma-lhead" role="row">
+                <div className={'ma-list' + (phone ? ' ma-phone' : '')} role="table" aria-label="Library" style={phone ? undefined : columns.style}>
+                  {!phone && <span className="ma-lrow ma-lhead" role="row">
                     {['Name','Kind','Size','Folder','Added'].map((label,i)=><span key={label} role="columnheader">{label}{columns.handle(i)}</span>)}
-                  </span>
+                  </span>}
                   {subFolders.flatMap((f) => folderRows(f, 0))}
                   {groups.map(([g, list]) => (
                     <span key={g || 'all'} role="rowgroup" style={{ display: 'contents' }}>
