@@ -6,14 +6,14 @@ import { createPortal } from 'react-dom';
 import { useAccount, useSpaceLimit, noteSpace, useMyOrg, useDrive, useAppOn, libName, type DriveFolder } from '../lib/admin';
 import { copyFile } from '../lib/copyFile';
 import { NSelect } from '../components/Select';
-import { newSharedDoc, removeSharedDoc, renameDoc, setDocPath, useMyDocs, type DocKind, type SharedDoc } from '../lib/sharedDocs';
+import { newSharedDoc, removeSharedDoc, restoreSharedDoc, renameDoc, setDocPath, useMyDocs, type DocKind, type SharedDoc } from '../lib/sharedDocs';
 import { ShareDialog as DocShareDialog, SharePeople as DocSharePeople } from './DocPage';
 import { shareLesson, unshareLesson, useClassLessons, useHandIns, type ClassLesson, type HandIn } from '../lib/classFiles';
 import { useDirectory } from '../lib/directory';
 import { usePhone } from '../lib/useMedia';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { FileDocs, ArchiveDocs, ArchiveShared, downloadTask, taskMd } from './ArchiveLibrary';
-import { moveLibTasks, removeLibTask, renameLibTask, useLibTasks, type LibTask } from '../lib/libtasks';
+import { moveLibTasks, removeLibTask, restoreLibTask, renameLibTask, useLibTasks, type LibTask } from '../lib/libtasks';
 import { ChainIcon, FolderDetail, TaskDetail, TaskWindow } from './LibraryParts';
 import { useDismiss } from '../lib/useDismiss';
 import { RecordTogether } from './StudioSession';
@@ -26,7 +26,7 @@ import { Loader } from '../components/Loader';
 import { useAuth } from '../lib/auth';
 import { arrayRemove, arrayUnion, doc as fsDoc, onSnapshot as fsSnap, updateDoc as fsUpdate } from 'firebase/firestore';
 import { db } from '../lib/firebase';
-import { addFolder, archiveRemove, archiveUpdate, downloadItem, downloadZip, findUses, formatBytes, inTree, leafOf, moveItems, parentOf, removeFolderMarks, renameFolder, useArchive, useFolders, type ArchiveItem } from '../lib/archive';
+import { addFolder, archiveRemove, archiveRestore, archiveUpdate, downloadItem, downloadZip, findUses, formatBytes, inTree, leafOf, moveItems, parentOf, removeFolderMarks, renameFolder, useArchive, useFolders, type ArchiveItem } from '../lib/archive';
 import { useMyShares } from '../lib/sharing';
 import { openMenu, type MenuItem } from '../components/ContextMenu';
 import { useImageSrc } from '../editor/PackNode';
@@ -39,6 +39,7 @@ import { MAX_PDF, openPdf, pageSizes, saveFilePdf } from '../pdf/pdfData';
 import { MAX_FILE, downloadAnyFile, extOf, isWord, saveAnyFile, saveStart } from '../lib/fileStore';
 import { FileIcon, FolderIcon } from '../components/FileIcon';
 import { ask, tell } from '../lib/ask';
+import { showUndo } from '../components/UndoToast';
 import { uploadPicture, type PicQuality } from '../editor/PackNode';
 
 const FolderPane = lazy(() => import('./LibraryPage').then((m) => ({ default: m.FolderPane })));
@@ -407,17 +408,12 @@ export function MediaArchive() {
       if (lockedOut.length || picked.length) await tell('Class folders, class lessons and hand-ins can’t be deleted here. Delete them in the class.');
       return;
     }
-    const lessons = list.reduce((n, e) => n + (e.task?.uses.length ?? 0), 0);
+    // No question first: every delete shows an Undo, and files stay in the recycle bin for 30 days.
     const what = folders.length === 1 && !list.length
-      ? `Delete the folder “${leafOf(folders[0])}”${inside.length ? ` and the ${inside.length === 1 ? 'item' : `${inside.length} items`} in it` : ''}?`
-      : list.length === 1 && !folders.length ? `Delete “${list[0].name}”?`
-      : `Delete ${[folders.length ? `${folders.length} ${folders.length === 1 ? 'folder' : 'folders'}` : '', list.length ? `${list.length} ${list.length === 1 ? 'item' : 'items'}` : ''].filter(Boolean).join(' and ')}?`;
-    const notes = [
-      binned.length ? 'Files go to the recycle bin for 30 days. You can restore them there, and they still count towards your space.' : '',
-      moving.length ? `${moving.length === 1 ? 'A task' : `${moving.length} tasks`} in ${folders.length === 1 ? 'it' : 'them'} ${moving.length === 1 ? 'moves' : 'move'} up a folder.` : '',
-      list.some((e) => e.task) ? `Tasks leave the library.${lessons ? ' Lessons keep their copies.' : ''}` : '',
-    ].filter(Boolean).join(' ');
-    if (!(await ask(`${what} ${notes}`.trim(), { ok: 'Delete' }))) return;
+      ? `Deleted the folder “${leafOf(folders[0])}”${inside.length ? ` and the ${inside.length === 1 ? 'item' : `${inside.length} items`} in it` : ''}.`
+      : list.length === 1 && !folders.length ? `Deleted “${list[0].name}”.`
+      : `Deleted ${[folders.length ? `${folders.length} ${folders.length === 1 ? 'folder' : 'folders'}` : '', list.length ? `${list.length} ${list.length === 1 ? 'item' : 'items'}` : ''].filter(Boolean).join(' and ')}.`;
+    const removedFolders = folders.flatMap((f) => [f, ...allFolders.filter((g) => g.startsWith(f + '/'))]);
     const failed: Entry[] = [];
     for (const e of binned) {
       try {
@@ -438,6 +434,19 @@ export function MediaArchive() {
     }
     if (folders.some((f) => inTree(folder, f)) && !foldersLeft) setFolder(parentOf(folders.find((f) => inTree(folder, f))!));
     setSel(new Set(failed.map((e) => e.key)));
+    const gone = [...binned, ...list.filter((x) => x.task)].filter((e) => !failed.includes(e));
+    const movedBack = moving.filter((e) => !failed.includes(e));
+    const foldersGone = foldersLeft ? [] : removedFolders;
+    if (gone.length || foldersGone.length) showUndo(what, async () => {
+      for (const f of foldersGone) await addFolder(uid, f);
+      for (const e of gone) {
+        if (e.item) await archiveRestore(uid, e.item);
+        else if (e.doc) await restoreSharedDoc(e.doc);
+        else if (e.task) await restoreLibTask(uid, e.task);
+      }
+      for (const f of [...new Set(movedBack.map((e) => e.folder))]) await moveLibTasks(uid, movedBack.filter((e) => e.folder === f).map((e) => e.task!.id), f);
+      setSel(new Set(gone.map((e) => e.key)));
+    });
     const problems = [
       failed.length ? `We couldn’t delete ${failed.length === 1 ? '1 item' : `${failed.length} items`}: ${failed.map((e) => e.name).join(', ')}. They’re still selected, so you can try again.` : '',
       stuck.length ? `${stuck.length === 1 ? 'A class lesson or hand-in' : `${stuck.length} class lessons or hand-ins`} can’t be deleted here, so ${foldersLeft === 1 ? 'its folder stays' : 'their folders stay'}.` : '',

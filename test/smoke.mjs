@@ -3485,6 +3485,17 @@ const J = {
     await s.p.getByRole('menuitem', { name: 'Remove star', exact: true }).click();
     await see(s.p, 'text=Nothing starred yet', 'the empty Starred view');
     await axe(s.p, 'Starred files', A11Y_FOUND);
+    await s.p.locator('nav[aria-label="My Files"] button:has-text("Personal Files")').click();
+    await s.p.locator('[data-sel]').filter({ hasText: 'Restore me' }).first().click({ button: 'right' });
+    await s.p.getByRole('menuitem', { name: /^(Delete|Remove from the library)$/ }).click();
+    const undoToast = s.p.locator('.undo-toast');
+    await undoToast.waitFor();
+    if (!/^Deleted “Restore me/.test(await undoToast.innerText())) throw new Error('The Undo notice must name what was deleted: ' + await undoToast.innerText());
+    await s.p.locator('[data-sel]').filter({ hasText: 'Restore me' }).first().waitFor({ state: 'detached' });
+    await axe(s.p, 'Undo after deleting a file', A11Y_FOUND);
+    await undoToast.getByRole('button', { name: 'Undo', exact: true }).click();
+    await s.p.locator('[data-sel]').filter({ hasText: 'Restore me' }).first().waitFor();
+    await undoToast.waitFor({ state: 'detached' });
     await s.p.evaluate(() => {
       const fs = JSON.parse(localStorage.getItem('mockfs'));
       fs['orgs/o1'] = { name: 'Harbour School', adminEmails: ['teacher@example.com'], teachers: { teacher1: { name: 'Arda' } }, drives: {} };
@@ -4250,7 +4261,7 @@ const J = {
   },
   'Files: every kind opens': async (b) => {
     const s = await session(b);
-    for (const [label, sel] of [['Collab document', '.ProseMirror'], ['Flashcards', 'text=Design the cards'], ['Reading Journal', 'text=CITATION STYLE']]) {
+    for (const [label, sel] of [['Collab document', '.ProseMirror'], ['Flashcards', 'text=No cards yet. Add your first words.'], ['Reading Journal', 'text=CITATION STYLE']]) {
       const tab = await newFile(s, label);
       await see(tab, sel, `a new ${label}`);
       await tab.close();
@@ -4261,7 +4272,7 @@ const J = {
     // Opening a file again, by double-clicking it.
     const card = s.p.locator('.ma-files .ma-card:has-text("flashcards")').first();
     const [tab] = await Promise.all([s.ctx.waitForEvent('page', { timeout: 8000 }), card.dblclick()]);
-    await see(tab, 'text=Design the cards', 'flashcards opened from Files');
+    await see(tab, 'text=No cards yet. Add your first words.', 'flashcards opened from Files');
     return s;
   },
   'Flashcards in Classes and lessons: the teacher chooses the ways and who, and sees each learner': async (b) => {

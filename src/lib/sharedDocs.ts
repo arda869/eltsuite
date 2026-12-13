@@ -2,7 +2,7 @@ import { writeNamedFile } from './fileNames';
 import { permissionUid } from './shareIdentity';
 import { noteFeature } from '../discovery/store';
 import { useEffect, useMemo, useState } from 'react';
-import { addDoc, collection, deleteDoc, deleteField, doc, getDoc, onSnapshot, query, serverTimestamp, updateDoc, where, type Timestamp } from 'firebase/firestore';
+import { addDoc, collection, deleteDoc, deleteField, doc, getDoc, onSnapshot, query, serverTimestamp, setDoc, updateDoc, where, type Timestamp } from 'firebase/firestore';
 import { app, db } from './firebase';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { get } from 'firebase/database';
@@ -284,6 +284,12 @@ export async function moveToFolder(d: SharedDoc, f: SharedFolder | null) {
   await writeNamedFile(doc(col, d.id), { ...d, folder: f.id }, d.title, { folder: f.id, members, memberIds: Object.keys(members) }, false, true);
 }
 export const removeFolder = (f: SharedFolder) => deleteDoc(doc(fcol, f.id));
+// Undo a folder delete: the folder comes back with the same id, and its files go back into it.
+export async function restoreFolder(f: SharedFolder, docs: SharedDoc[]) {
+  const { id, ...rest } = f;
+  await setDoc(doc(fcol, id), JSON.parse(JSON.stringify(rest)));
+  for (const d of docs) await moveToFolder(d, f);
+}
 export async function sendFolderInChat(f: SharedFolder, me: Person, people: Person[], docs: SharedDoc[], note = '') {
   for (const p of people) {
     const chatId = await openChat(me, [p]);

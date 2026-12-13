@@ -1,8 +1,9 @@
 import { copyText } from '../lib/copyText';
 import { NSelect } from '../components/Select';
-import { ask } from '../lib/ask';
+import { ask, tell } from '../lib/ask';
+import { showUndo } from '../components/UndoToast';
 import { useAuth } from '../lib/auth';
-import { KIND_LABEL, rolesFor, moveToFolder, newDocInFolder, newFolder, removeFolder, removeSharedDoc, renameFolder, sendFolderInChat, shareFolder, unshareFolder, useFolderDocs, useFolders, useMyDocs, type DocKind, type SharedDoc, type SharedFolder } from '../lib/sharedDocs';
+import { KIND_LABEL, rolesFor, moveToFolder, newDocInFolder, newFolder, removeFolder, restoreFolder, removeSharedDoc, restoreSharedDoc, renameFolder, sendFolderInChat, shareFolder, unshareFolder, useFolderDocs, useFolders, useMyDocs, type DocKind, type SharedDoc, type SharedFolder } from '../lib/sharedDocs';
 import { DocIcon, SharePeople } from './DocPage';
 import { useDirectory } from '../lib/directory';
 import { exportLesson } from '../lib/textformat';
@@ -238,7 +239,7 @@ function DocCard({ d, shared, folders }: { d: SharedDoc; shared: boolean; folder
     'sep',
     ...(!shared && folders?.length ? folders.filter((f) => f.id !== d.folder).map((f): MenuItem => ({ label: `Move to ${f.name}`, icon: 'move', onClick: () => void moveToFolder(d, f) })) : []),
     ...(!shared && d.folder ? [{ label: 'Move out of the folder', icon: 'moveOut', onClick: () => void moveToFolder(d, null) } as MenuItem] : []),
-    ...(!shared ? ['sep' as MenuItem, { label: 'Delete', icon: 'trash', danger: true, onClick: () => void ask(`Delete “${d.title}” to the recycle bin? It can be restored for 30 days.`).then((ok) => void (ok && removeSharedDoc(d.id))) } as MenuItem] : []),
+    ...(!shared ? ['sep' as MenuItem, { label: 'Delete', icon: 'trash', danger: true, onClick: () => void removeSharedDoc(d.id).then(() => showUndo(`Deleted “${d.title}”.`, () => restoreSharedDoc(d)), () => tell('We couldn’t delete that just now. Check your connection and try again.')) } as MenuItem] : []),
   ];
   return (
     <a href={`/doc/${d.id}`} target="_blank" rel="noopener" className={'al-doc fd-doc k-' + d.kind} onContextMenu={(e) => menu.length && openMenu(e, menu)}>
@@ -317,7 +318,7 @@ function FolderView({ f, uid, onBack, folders }: { f: SharedFolder; uid: string;
       {canAdd && <NewButtons make={(k) => void openNew(newDocInFolder(f, { uid, name: user?.displayName || 'Teacher' }, k))} />}
       {docs && docs.length > 0 ? <div className="al-grid">{docs.map((d) => <DocCard key={d.id} d={d} shared={d.owner !== uid} folders={folders} />)}</div> : <span className="hint fd-none">{docs ? 'Nothing in this folder yet.' : ''}</span>}
       {own && (
-        <button type="button" className="btn link small set-danger fd-del" onClick={() => void ask(`Delete the folder “${f.name}”? The files in it stay in your documents.`, { ok: 'Delete folder' }).then((ok) => ok && void Promise.all((docs ?? []).map((d) => moveToFolder(d, null))).then(() => removeFolder(f)).then(onBack))}>
+        <button type="button" className="btn link small set-danger fd-del" onClick={() => { const inside = docs ?? []; void Promise.all(inside.map((d) => moveToFolder(d, null))).then(() => removeFolder(f)).then(() => (onBack(), showUndo(`Deleted the folder “${f.name}”. The files in it stay in your documents.`, () => restoreFolder(f, inside))), () => tell('We couldn’t delete that folder just now. Check your connection and try again.')); }}>
           Delete the folder
         </button>
       )}
