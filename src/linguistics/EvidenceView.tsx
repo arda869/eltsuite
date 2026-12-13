@@ -3,11 +3,21 @@ import {Concordance,concordanceRows} from './Concordance';
 import {useState} from 'react';
 import {TTBlock} from '../training/Training';
 import {FAMILIES,type Packet} from './model';
-export function EvidenceView({data,fields={}}:{data:Packet;fields?:Record<string,string>}){
+export function EvidenceView({data,fields={},showCorpusControls=true}:{data:Packet;fields?:Record<string,string>;showCorpusControls?:boolean}){
  const [query,setQuery]=useState(fields.query||''),[compare,setCompare]=useState(fields.compare||''),[caseSensitive,setCase]=useState(false),[tag,setTag]=useState(''),[compareRaters,setCompareRaters]=useState(false);
  const table=(q:string)=><><Concordance rows={concordanceRows(data.evidence,q,caseSensitive)} caption={'Selected examples containing “'+q+'”'}/>{!concordanceRows(data.evidence,q,caseSensitive).length&&<p>No matches in the selected examples.</p>}</>;
  return <>
- {data.type==='corpus'&&<><p className="ling-state">These are selected examples, not a balanced corpus. Counts describe this collection only.</p><div className="ling-fields"><label>Find a word or phrase<input value={query} onChange={e=>setQuery(e.target.value)}/></label><label>Compare with<input value={compare} onChange={e=>setCompare(e.target.value)}/></label></div><label><input type="checkbox" checked={caseSensitive} onChange={e=>setCase(e.target.checked)}/> Case sensitive</label>{query&&table(query)}{compare&&table(compare)}</>}
+ {data.type==='corpus'&&<>
+   <p className="ling-state">These are selected examples, not a balanced corpus. Counts describe this collection only.</p>
+   {showCorpusControls&&<>
+     <div className="ling-fields">
+       <label>Find a word or phrase<input value={query} onChange={e=>setQuery(e.target.value)}/></label>
+       <label>Compare with<input value={compare} onChange={e=>setCompare(e.target.value)}/></label>
+     </div>
+     <label><input type="checkbox" checked={caseSensitive} onChange={e=>setCase(e.target.checked)}/> Case sensitive</label>
+   </>}
+   {query&&table(query)}{compare&&table(compare)}
+ </>}
  {data.type==='language-awareness'&&Object.keys(fields).length>0&&<TTBlock kind="analysis" title="Language awareness" mode="model" data={fields}/>}
  {data.type!=='language-awareness'&&FAMILIES.find(f=>f.id===data.type)?.fields.filter(([k])=>fields[k]).map(([k,label])=><section key={k}><h4>{label}</h4><p style={{whiteSpace:'pre-wrap'}}>{fields[k]}</p></section>)}
  {data.evidence.map(e=><article className="ling-evidence" key={e.id}><strong>{e.origin==='source'?'Sourced excerpt':e.origin==='ai'?'AI-created example — review required':e.origin==='learner'?'Consented learner evidence':'Teacher-supplied example'}</strong><blockquote>{e.text}</blockquote><p className="ling-source">{e.source}{e.location&&' · '+e.location}{e.date&&' · '+e.date}{e.licence&&' · '+e.licence} {e.url&&<a href={e.url} target="_blank" rel="noopener noreferrer">Open source</a>}</p>{e.context&&<p>{e.context}</p>}</article>)}
