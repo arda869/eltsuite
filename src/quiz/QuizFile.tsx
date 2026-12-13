@@ -14,7 +14,6 @@ import { TaskEditor } from '../editor/TaskEditor';
 import { UiIcon } from '../components/UiIcon';
 import { NSelect } from '../components/Select';
 import { QuizDraft } from './QuizDraft';
-import { AddToLesson } from './AddToLesson';
 import { Backdrop } from './Stage';
 import { AnswerPad, SKIN_ABOUT, SKIN_NAMES, type Skin } from './Skins';
 import { quizApi } from './live';
@@ -31,7 +30,6 @@ export function QuizFile({ d, canEdit }: { d: SharedDoc; canEdit: boolean }) {
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
-  const [adding, setAdding] = useState(false);
   const [focus, setFocus] = useState('');
   const dirtyRef = useRef(false);
   const latest = useRef<QuizDoc | null>(null);
@@ -115,12 +113,6 @@ export function QuizFile({ d, canEdit }: { d: SharedDoc; canEdit: boolean }) {
         <span className="qe-status" role="status">
           {canEdit ? status : 'You can view this game'}
         </span>
-        {canEdit && (
-          <button type="button" className="btn" disabled={!ready} onClick={() => setAdding(true)} title={ready ? 'Put this game in a lesson' : 'Finish every question first'}>
-            <UiIcon name="plus" />
-            Add to a lesson
-          </button>
-        )}
         <button type="button" className="btn" disabled={!ready || !!busy} onClick={() => void host('self')} title={ready ? 'Players join with a code and play at their own pace' : 'Finish every question first'}>
           {busy === 'self' ? 'Starting…' : 'Share for own pace'}
         </button>
@@ -134,7 +126,6 @@ export function QuizFile({ d, canEdit }: { d: SharedDoc; canEdit: boolean }) {
           {error}
         </p>
       )}
-      {adding && <AddToLesson quiz={quiz} title={d.title} sourceId={d.id} onClose={() => setAdding(false)} />}
       {canEdit && (
         <div className="game-sources">
           <QuizDraft gameId={d.id} existingCount={quiz.slides.length} onApply={(rounds, append) => addMany(slidesFromRounds(rounds), !append)} />

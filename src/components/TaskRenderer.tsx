@@ -3,7 +3,6 @@ import { DeckPlayer } from '../flash/DeckPlayer';
 import { dropSourceNumbers, olStarts } from '../lib/olNumbers';
 import { LocalActivity, LocalActivityMode } from '../communicative/LocalActivity';
 import { LiveActivity } from '../communicative/LiveActivity';
-import { InlineGame } from '../quiz/InlineGame';
 import { OfflineMedia } from '../offline/OfflineMedia';
 import {Concordance,concordanceRows} from '../linguistics/Concordance';
 import {studioDefinition} from '../coach/studioForms';
@@ -1255,10 +1254,11 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
       case 'classroomGame':
         return <p key={key} className="placeholder">Your teacher may start a game. You’ll see a Join button at the top of the lesson.</p>;
       case 'gameBlock':
-        return <InlineGame key={key} node={node} classId={classId && !classId.startsWith('chat:') ? classId : undefined} teacher={!!teacher} />;
+        // The Game element is retired: a lesson that has one shows its questions as ordinary questions.
+        return <div key={key} className="game-as-list">{kids()}</div>;
       case 'studioForm': {const a=node.attrs||{},f=studioDefinition(a.kind);return <section key={key} className="studio-form" id={'studio-form-'+a.id}><span className="coach-kicker">{f?.name}</span><h3>{a.title||f?.name}</h3>{f?.fields.map(([k,l])=><section key={k}><h4>{l}</h4><p className="studio-form-answer">{a.fields?.[k]||'Not recorded'}</p></section>)}{a.kind==='corpus'&&<><Concordance rows={concordanceRows(a.examples||[],a.fields?.query||'')} caption={'Kept examples · '+(a.fields?.query||'search phrase')}/>{a.examples?.map((e:any)=><p key={e.id}>{e.text} — {e.source} · {e.licence}</p>)}</>}</section>;}
       case 'investigation':
-        return node.attrs?.embedId ? <InlineInvestigation key={key} embedId={String(node.attrs.embedId)} compact={!classId||classId.startsWith('chat:')} readOnly={!!teacher}/> : <p key={key}>No investigation selected.</p>;
+        return node.attrs?.embedId ? <InlineInvestigation key={key} embedId={String(node.attrs.embedId)} compact={!classId||classId.startsWith('chat:')} readOnly={!!teacher} retired/> : null;
       case 'collab':
         return node.attrs?.docKey ? (
           <div key={key} data-bk={key} className="task-collab">

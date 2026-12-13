@@ -762,8 +762,7 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
       case 'columnBreak':
         return;
       case 'gameBlock':
-        // On paper, a game's questions print as ordinary questions under its name.
-        cur.push({ kind: 'note', text: 'Game · ' + String(a.title || 'Game') });
+        // The Game element is retired: its questions print as ordinary questions.
         node.content?.forEach((c) => walk(c));
         return;
       default:

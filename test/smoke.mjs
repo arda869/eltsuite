@@ -3128,7 +3128,7 @@ const J = {
     const ctx=await b.newContext(),p=await ctx.newPage(),errors=[];
     p.on('pageerror',e=>errors.push(e.message));
     await p.goto(BASE+'/game?site=learn');
-    await p.getByRole('heading',{name:'Games now live in lessons'}).waitFor();
+    await p.getByRole('heading',{name:'Games are no longer offered'}).waitFor();
     await p.goto(BASE+'/game/654321?site=main');
     await see(p,'#qz-name','nickname entry from a shared link');
     if(errors.length)throw Error(errors.join('; '));
@@ -3578,6 +3578,56 @@ const J = {
     await s.p.getByRole('radio', { name: 'List', exact: true }).click();
     await see(s.p, '.ma-lrow:has-text("Online lesson") .file-ic.ls-online', 'the online lesson icon in My Files');
     await axe(s.p, 'Lesson modes in My Files', A11Y_FOUND);
+    return s;
+  },
+  'Games retired: an old Game element shows its questions as an ordinary list, and lessons offer no Games': async (b) => {
+    const s = await session(b);
+    await s.p.evaluate(({ classId, itemId }) => {
+      const fs = JSON.parse(localStorage.getItem('mockfs'));
+      const pre = `classes/${classId}/items/${itemId}/tasks/`;
+      const key = Object.keys(fs).filter((k) => k.startsWith(pre) && k.split('/').length === 6 && fs[k].kind !== 'section').sort((a, b) => fs[a].order - fs[b].order)[0];
+      fs[key].content = { type: 'doc', content: [{ type: 'gameBlock', attrs: { id: 'old1', title: 'Old game' }, content: [{ type: 'paragraph', content: [{ type: 'text', text: 'An old game question.' }] }] }] };
+      localStorage.setItem('mockfs', JSON.stringify(fs));
+    }, s.demo);
+    await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
+    await see(s.p, '.frame-body .ProseMirror :text("An old game question.")', 'the old game’s question in the task');
+    if (await s.p.locator('.game-workspace, .qz-btn').count()) throw new Error('The old game controls should be gone.');
+    await s.p.locator('.task-insert').last().locator('summary').click();
+    const addWin = s.p.getByRole('dialog', { name: 'Add a task' });
+    await addWin.waitFor();
+    if (await addWin.getByText('Games', { exact: true }).count()) throw new Error('Adding a task should not offer Games.');
+    await s.p.keyboard.press('Escape');
+    await axe(s.p, 'A lesson with a retired game', A11Y_FOUND);
+    return s;
+  },
+  'Linguistics elements retired: a saved investigation shows its text, turns into text, and none can be added': async (b) => {
+    const s = await session(b);
+    await s.p.evaluate(({ classId, itemId }) => {
+      const fs = JSON.parse(localStorage.getItem('mockfs'));
+      const pre = `classes/${classId}/items/${itemId}/tasks/`;
+      const key = Object.keys(fs).filter((k) => k.startsWith(pre) && k.split('/').length === 6 && fs[k].kind !== 'section').sort((a, b) => fs[a].order - fs[b].order)[0];
+      fs[key].content = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Before the investigation.' }] }, { type: 'investigation', attrs: { id: 'inv-node', embedId: 'emb-old', family: 'corpus', schemaVersion: 1 } }] };
+      localStorage.setItem('mockfs', JSON.stringify(fs));
+      const ev = { id: 'ev1', text: 'Well, I see your point.', source: 'Tatoeba contributor example', url: '', location: '', licence: '', origin: 'source', shareAllowed: true, consent: false, date: '', context: '' };
+      localStorage.setItem('mocklinguistics', JSON.stringify({ investigations: { 'inv-old': { id: 'inv-old', owner: 'teacher1', type: 'corpus', title: 'Well in talk', fields: {}, evidence: [ev], annotations: [], version: 1, schemaVersion: 1 } }, embeds: { 'emb-old': { id: 'emb-old', owner: 'teacher1', investigationId: 'inv-old', title: 'Well in talk', mode: 'snapshot', prompt: 'What do you notice?', responses: true, data: { schemaVersion: 1, type: 'corpus', title: 'Well in talk', evidence: [ev], annotations: [], fields: {} }, target: { type: 'class', id: classId } } }, responses: {} }));
+    }, s.demo);
+    await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
+    const card = s.p.getByRole('region', { name: 'Well in talk', exact: true });
+    await card.getByText('Well, I see your point.', { exact: true }).waitFor();
+    if (await s.p.getByRole('textbox', { name: 'Your observations and reasoning' }).count()) throw new Error('A retired investigation should not take new responses.');
+    await axe(s.p, 'A lesson with a retired language investigation', A11Y_FOUND);
+    await s.p.getByRole('button', { name: 'Turn into text', exact: true }).click();
+    await see(s.p, '.frame-body .ProseMirror :text("“Well, I see your point.” — Tatoeba contributor example")', 'the investigation as ordinary text');
+    await see(s.p, '.frame-body .ProseMirror :text("What do you notice?")', 'the prompt as ordinary text');
+    if (await card.count()) throw new Error('The investigation card should be gone once it is text.');
+    const ed = s.p.locator('.frame-body .ProseMirror').first();
+    await ed.click();
+    await s.p.keyboard.press('Control+End');
+    await s.p.keyboard.press('Enter');
+    await s.p.keyboard.type('/corpus');
+    await s.p.waitForTimeout(300);
+    if (await s.p.getByRole('option', { name: /Corpus Explorer/ }).count()) throw new Error('The slash menu should not offer Corpus Explorer.');
+    await s.p.keyboard.press('Escape');
     return s;
   },
   'Mobile messages use the whole visible screen': async (b) => {

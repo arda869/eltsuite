@@ -1,5 +1,5 @@
 {
-  "version": "2026-11-02.linguistics.1",
+  "version": "2026-12-13.removals.1",
   "articles": [
     {
       "id": "navigation",
@@ -2157,30 +2157,30 @@
     {
       "id": "quiz",
       "category": "Learners and teaching",
-      "title": "Run a team quiz",
+      "title": "Play a quiz with your class",
       "questions": [
-        "Can I run a team quiz?",
-        "How do I use a lesson as a quiz?",
+        "Can I play a quiz with my class?",
+        "Where are my quiz sets?",
         "Where do quiz scores appear?"
       ],
-      "keywords": "run a team quiz can i run a team quiz? how do i use a lesson as a quiz? where do quiz scores appear?",
-      "summary": "The teacher quiz controls run a live quiz using lesson questions and team participation.",
+      "keywords": "play a quiz with your class can i play a quiz with my class? where are my quiz sets? where do quiz scores appear?",
+      "summary": "A quiz set in My Files can be played with your class as a normal quiz. Team quiz and games inside lessons are no longer offered.",
       "steps": [
-        "Prepare and preview the lesson’s questions and answer keys first.",
-        "Open the lesson’s quiz controls, choose the available team and participation settings and start the quiz.",
-        "Use its live controls to move through questions and review the displayed scores. Keep quiz results distinct from manually marked writing and broader class reports."
+        "Open the quiz set from My Files and check every question has an answer.",
+        "Choose Play live to run it on your screen, or Share for own pace. Learners join with the code on their own devices.",
+        "Scores from past games stay in the class’s progress."
       ],
-      "source": "src/components/TeamQuiz.tsx; src/pages/LessonEditor.tsx",
-      "href": "/classes",
-      "action": "Open Classes",
-      "app": "classes",
+      "source": "src/quiz/QuizFile.tsx; src/quiz/HostPage.tsx",
+      "href": "/archive",
+      "action": "Open My Files",
+      "app": "archive",
       "requiresPilot": false,
       "requiresAi": false,
       "related": [
         "reports"
       ],
       "benefit": "",
-      "reviewedAt": "2026-11-01",
+      "reviewedAt": "2026-12-13",
       "verification": "Source reviewed; availability depends on account and device."
     },
     {
@@ -3716,23 +3716,23 @@
       "id": "linguistics-investigations",
       "title": "Make and reuse a language investigation",
       "keywords": "applied linguistics corpus discourse pragmatics research evidence collab concordance investigate",
-      "summary": "Make and reuse language investigations in teacher-training classes, Collab documents and Messages. Private source documents remain available through existing links and inline card pickers.",
+      "summary": "Make language investigations in Applied Linguistics and use them in teacher-training classes and inquiries. Investigations saved earlier in Collab documents, Messages and lessons still show their text and can be turned into ordinary text.",
       "steps": [
-        "In a teacher-training class, Collab document or Messages, use Insert to choose a language investigation. From the picker, create a private investigation if you need a new source. Give it a title; optional analysis fields may stay blank.",
+        "Open Applied Linguistics and make a private investigation. Give it a title; optional analysis fields may stay blank.",
         "In Corpus Explorer, search for a phrase and keep examples. The concordance centres the search phrase between left and right context. Open a source button to inspect attribution. Counts describe the selected examples only.",
         "Keep source attribution and reuse terms with excerpts. Confirm reuse rights only for examples you may share. Private notes and the introduction remain private.",
-        "Open Use and share, then Choose activity and destination to create an activity in an existing teacher-training class session. Ordinary language lessons are excluded. You can also use the insertion gallery or /corpus and the other tool names in a training class, Collab document or Messages.",
-        "Select the saved investigation, review the evidence and any analysis fields you choose to include, then choose a frozen snapshot or live reference and confirm sharing. Analysis-only forms can be inserted without separate evidence. Recipients need access to the destination.",
+        "Open Use and share, then Choose activity and destination to make an activity in an existing teacher-training class session. Ordinary language lessons are excluded.",
+        "An investigation saved earlier in a Collab document, message or lesson still shows its text. Choose Turn into text to keep it as ordinary text. New ones can no longer be added there.",
         "Open Use and share and Attach to Research Inquiry to link selected evidence to an existing inquiry. Raw learner samples are excluded from inquiry and Coach sharing."
       ],
       "source": "src/linguistics/AppliedLinguistics.tsx; src/linguistics/InlineInvestigation.tsx; src/linguistics/CreateActivity.tsx; src/linguistics/Notebook.tsx; src/linguistics/Concordance.tsx",
       "questions": [
         "How do I create a corpus investigation?",
-        "How do I reuse an investigation in Collab or a teacher-training class?",
-        "Can I insert an analysis without separate evidence?",
+        "What happens to investigations already in my documents?",
+        "How do I turn a saved investigation into text?",
         "How do I attach evidence to a research inquiry?"
       ],
-      "reviewedAt": "2026-11-02",
+      "reviewedAt": "2026-12-13",
       "verification": "Source reviewed; manual workflow tested with Firebase simulated. Provider access depends on configuration and approved licences."
     },
     {

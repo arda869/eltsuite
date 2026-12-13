@@ -13,7 +13,7 @@ import { useDirectory } from '../lib/directory';
 import { usePhone } from '../lib/useMedia';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { FileDocs, ArchiveDocs, ArchiveShared, downloadTask, taskMd } from './ArchiveLibrary';
-import { moveLibTasks, removeLibTask, restoreLibTask, renameLibTask, useLibTasks, type LibTask } from '../lib/libtasks';
+import { moveLibTasks, removeLibTask, restoreLibTask, renameLibTask, type LibTask } from '../lib/libtasks';
 import { ChainIcon, FolderDetail, TaskDetail, TaskWindow } from './LibraryParts';
 import { useDismiss } from '../lib/useDismiss';
 import { RecordTogether } from './StudioSession';
@@ -130,7 +130,8 @@ export function MediaArchive() {
   };
   const allItems = useArchive(uid, true);
   const items = useMemo(() => allItems?.filter((i) => !i.deletedAt) ?? null, [allItems]);
-  const libTasks = useLibTasks(uid);
+  // Standalone tasks are retired: every task lives in a lesson, so My Files lists none.
+  const libTasks: LibTask[] = [];
   const markers = useFolders(uid);
   const shares = useMyShares(uid);
   const sharedIds = useMemo(() => new Set((shares ?? []).map((s) => s.src?.archiveId).filter(Boolean) as string[]), [shares]);

@@ -6,8 +6,7 @@ import {savePrivateActivityPicture} from '../communicative/privatePictures';
 import { CommunicativeActivity, ActivityCardAttributes, COMMUNICATIVE_INSERTS } from '../communicative/ActivityEditor';
 import { GameNode } from '../quiz/LegacyGameNode';
 import { GameBlock } from '../quiz/GameBlockNode';
-import { InvestigationNode, newInvestigationBlock } from '../linguistics/InvestigationNode';
-import { FAMILIES } from '../linguistics/model';
+import { InvestigationNode } from '../linguistics/InvestigationNode';
 import { SpeakingBlock, newSpeaking } from './SpeakingNode';
 import { auth } from '../lib/firebase';
 import { useAuth } from '../lib/auth';
@@ -128,7 +127,6 @@ const BLOCK_CMDS: Cmd[] = BLOCKS.map((b) => ({ key: 'b-' + b.key, label: b.label
 
 export const COMMANDS: Cmd[] = [
   ...COMMUNICATIVE_INSERTS,
-  ...FAMILIES.map(f=>({key:f.id,label:f.name,hint:f.about,group:'Questions' as const,run:(e:Editor)=>{e.chain().focus().insertContent([newInvestigationBlock(f.id),{type:'paragraph'}]).run();}})),
   { key: 'gap', label: 'Gap fill', hint: 'A blank inside a sentence', group: 'Questions', run: (e) => e.chain().focus().insertContent(newGap()).run() },
   { key: 'lettergap', label: 'Letter gaps', hint: 'One line per letter, for a word or a whole sentence', group: 'Questions', run: (e) => e.chain().focus().insertContent({ ...newGap(), attrs: { ...newGap().attrs, letters: true } }).run() },
   { key: 'wordform', label: 'Word formation', hint: 'A gap with the stem word in capitals beside it', group: 'Questions', run: (e) => e.chain().focus().insertContent({ ...newGap(), attrs: { ...newGap().attrs, stem: 'WORD' } }).run() },
@@ -178,7 +176,6 @@ export const COMMANDS: Cmd[] = [
     { key: 'map', label: 'Map', hint: 'A plan of a town, a building or a room, with roads, places, symbols and labels', group: 'Text', run: (e) => e.chain().focus().insertContent([newMap(), { type: 'paragraph' }]).run() },
     { key: 'calendar', label: 'Calendar', hint: 'A day, a week or a month to read and talk about, with real dates or an undated week', group: 'Text', run: (e) => e.chain().focus().insertContent([newCalendar(), { type: 'paragraph' }]).run() },
     { key: 'calendar-q', label: 'Calendar question', hint: 'Learners fill in times on a calendar, or add their own events: arrange a meeting, plan a week', group: 'Questions', run: (e) => e.chain().focus().insertContent([{ ...newCalendar(), attrs: { ...newCalendar().attrs, mode: 'slots' } }, { type: 'paragraph' }]).run() },
-  { key: 'game', label: 'Game', hint: 'Questions as a game: play live or at their own pace, on cards, moles or balloons', group: 'Blocks', run: (e) => e.chain().focus().insertContent([{ type: 'gameBlock', attrs: { id: Math.random().toString(36).slice(2, 10), title: 'Game', sizes: [], settings: [] }, content: [{ type: 'paragraph' }] }, { type: 'paragraph' }]).run() },
   { key: 'drawboard', label: 'Board', hint: 'A drawing board: draw, write and add pictures, live in class', group: 'Blocks', run: (e) => e.chain().focus().insertContent([newDrawBoard(), { type: 'paragraph' }]).run() },
   { key: 'pq-fix', label: 'Find and fix the mistake', hint: 'Learners tap the wrong word, then correct it', group: 'Questions', run: (e) => e.chain().focus().insertContent([newPack('fix' as PackKind), { type: 'paragraph' }]).run() },
   { key: 'pq-categorise', label: 'Categorise', hint: 'Sort words into labelled columns', group: 'Questions', run: (e) => e.chain().focus().insertContent([newPack('categorise' as PackKind), { type: 'paragraph' }]).run() },
@@ -293,7 +290,6 @@ export const SUITE_TYPES: SuiteScriptTypes = Object.fromEntries([
   ['writing', 'writing'], ['collab', 'collab'], ['upload', 'upload'], ['survey', 'survey'],
   ['reflect:self', 'reflect'], ['reflect:peer', 'peer'], ['board:board', 'board'], ['board:postits', 'postits'],
   ...COMMUNICATIVE_INSERTS.map(command => [`communicativeActivity:${command.key.slice('activity-'.length)}`, command.key]),
-  ...FAMILIES.map(family => [`investigation:${family.id}`, family.id]),
   ...COMMANDS.filter(command => command.key.startsWith('pq-')).map(command => [`pq:${command.key.slice(3)}`, command.key]),
 ].map(([nodeType, commandKey]) => [nodeType, suiteCommandLabel(commandKey)]).filter((entry): entry is [string, string] => !!entry[1]));
 // The questions that can sit on a PDF page, in a box of their own.
@@ -305,7 +301,7 @@ const MORE: Cmd = { key: '__more', label: 'Show all', hint: 'Everything you can 
 // The order of the groups in every / menu (lessons show Questions, Text, Blocks; documents Basic to Training).
 const GROUP_RANK: Cmd['group'][] = ['Basic', 'Media', 'Writing', 'Language', 'Questions', 'Text', 'Blocks', 'Training', 'More'];
 const TEXT_ONLY = ['inline-video', 'stress', 'ipa', 'subst', 'phonchart', 'phoncard', 'phonhow', 'heading', 'list', 'numbered', 'quote', 'table', 'textbox', 'info', 'dialogue'];
-export function useSlash(editor: Editor | null, extra: Cmd[] = [], textOnly = false, training = false, only?: (c: Cmd) => boolean, investigations = training) {
+export function useSlash(editor: Editor | null, extra: Cmd[] = [], textOnly = false, training = false, only?: (c: Cmd) => boolean) {
   const [state, setState] = useState<{ query: string; from: number; to: number; top: number; left: number; above: number } | null>(null);
   const [index, setIndex] = useState(0);
   const [all, setAll] = useState(false);
@@ -354,7 +350,7 @@ export function useSlash(editor: Editor | null, extra: Cmd[] = [], textOnly = fa
       const $sel = editor.state.selection.$from;
       let inActivity = false;
       for (let d = 1; d <= $sel.depth; d++) if ($sel.node(d).type.name === 'communicativeActivity') inActivity = true;
-      const fit = (only ? extra.filter(only) : [...COMMANDS, ...extra]).filter((c) => training || !c.key.startsWith('tt-')).filter(c=>investigations||!FAMILIES.some(f=>f.id===c.key)).filter((c) => !textOnly || TEXT_ONLY.includes(c.key)).filter((c) => !(c.key === 'column' && (hasColumns || nested)) && !(['drawcard', 'wheel', 'boxes', 'board', 'postits', 'reveal', 'linkcard', 'dictcut'].includes(c.key) && nested) && !(c.group === 'Blocks' && nested));
+      const fit = (only ? extra.filter(only) : [...COMMANDS, ...extra]).filter((c) => training || !c.key.startsWith('tt-')).filter((c) => !textOnly || TEXT_ONLY.includes(c.key)).filter((c) => !(c.key === 'column' && (hasColumns || nested)) && !(['drawcard', 'wheel', 'boxes', 'board', 'postits', 'reveal', 'linkcard', 'dictcut'].includes(c.key) && nested) && !(c.group === 'Blocks' && nested));
       const CARD_KEYS = ['gap', 'lettergap', 'wordform', 'dropdown', 'drop', 'truefalse', 'subst', 'phonchart', 'phoncard', 'phonhow', 'stress', 'ipa', 'list', 'numbered', 'image', 'picture', 'linkcard'];
       if (inActivity) fit.splice(0, fit.length, ...fit.filter((c) => CARD_KEYS.includes(c.key) || c.key.startsWith('b-') || c.group === 'Language'));
       const q = state.query.trim();
@@ -365,7 +361,7 @@ export function useSlash(editor: Editor | null, extra: Cmd[] = [], textOnly = fa
       if (!all && fit.length > 4) return [...topSlash(fit, 3), MORE];
       return shown(fit);
     },
-    [state, editor, extra, textOnly, all, training, only, investigations],
+    [state, editor, extra, textOnly, all, training, only],
   );
 
   const choose = (c: Cmd) => {
@@ -812,7 +808,7 @@ export function TaskEditor({ content, onChange, places = [], classmates = [], cl
 
   const training = useTrainingClass(classId);
   // A custom predicate filters the supplied catalogue, so retain the standard commands too.
-  const slash = useSlash(editor, COMMANDS, textOnly, training, c=>!classId.startsWith('chat:')||!c.key.startsWith('activity-'), training || !!classId?.startsWith('chat:'));
+  const slash = useSlash(editor, COMMANDS, textOnly, training, c=>!classId.startsWith('chat:')||!c.key.startsWith('activity-'));
   const toolPlace = useToolGate();
   // The extra tools are out by default; closing them is remembered on this device.
   const [moreOpen, setMoreOpenState] = useState(() => {
@@ -1010,7 +1006,7 @@ export function TaskEditor({ content, onChange, places = [], classmates = [], cl
       />}
       {!sourceMode && gallery && (
         <InsertGallery
-          commands={COMMANDS.filter(c=>!classId.startsWith('chat:')||!c.key.startsWith('activity-')).filter((c) => training || !c.key.startsWith('tt-')).filter(c=>training||classId?.startsWith('chat:')||!FAMILIES.some(f=>f.id===c.key))}
+          commands={COMMANDS.filter(c=>!classId.startsWith('chat:')||!c.key.startsWith('activity-')).filter((c) => training || !c.key.startsWith('tt-'))}
           onClose={() => setGallery(false)}
           onQuestions={() => { setGallery(false); setQuestionAnchor(questionButtonRef.current); }}
           onPick={(key) => {

@@ -3,21 +3,14 @@ import { ScriptEditor } from '../media/ScriptEditor';
 import { saveScript } from '../editor/MediaNode';
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { doc, onSnapshot } from 'firebase/firestore';
-import type { JSONContent } from '@tiptap/react';
-import { db } from '../lib/firebase';
 import { useAuth } from '../lib/auth';
 import { SuiteMark } from '../components/Wordmark';
 import { SUITE_APPS } from '../components/AppGrid';
 import { Loader } from '../components/Loader';
-import { TaskEditor } from '../editor/TaskEditor';
-import { InstrEditor } from '../editor/InstrEditor';
-import { updateLibTask, type LibTask } from '../lib/libtasks';
 import { findUses, loadManifest, loadTeacherManifest, replaceSound, soundUrl, useArchive, type ArchiveItem, type Manifest } from '../lib/archive';
 import { bufferOf, decodeSound } from '../lib/sound';
 import { SoundEditor, type SavedSound, type SoundSource } from '../media/SoundEditor';
 import { openProject, parseProject } from '../media/trackStore';
-import { ChainIcon } from './LibraryParts';
 import { setFileFavicon } from '../components/FileIcon';
 
 const RECORDINGS_COLOR = SUITE_APPS.find((a) => a.k === 'recordings')?.color ?? '#a8473a';
@@ -51,91 +44,14 @@ function StudioBar({ app, where, status, children }: { app: string; where: React
   );
 }
 
+// Standalone tasks are retired: every task lives in a lesson. An old link to one lands here.
 export function TaskStudio() {
-  const { id = '' } = useParams();
-  const { user } = useAuth();
-  const uid = user?.uid;
-  const [task, setTask] = useState<LibTask | null | undefined>(undefined);
-  const [draft, setDraft] = useState<{ title: string; instructions: string; instrDoc: JSONContent | null; content: JSONContent } | null>(null);
-  const [status, setStatus] = useState<'saved' | 'saving' | 'error'>('saved');
-  useEffect(() => {
-    if (!uid) return;
-    return onSnapshot(
-      doc(db, 'users', uid, 'libTasks', id),
-      (s) => {
-        if (!s.exists()) return setTask(null);
-        const x = s.data() as Partial<LibTask>;
-        setTask({ id: s.id, title: x.title ?? 'Task', instructions: x.instructions ?? '', instrDoc: x.instrDoc ?? null, content: x.content ?? { type: 'doc', content: [{ type: 'paragraph' }] }, folder: x.folder ?? '', uses: x.uses ?? [], createdAt: x.createdAt ?? 0, updatedAt: x.updatedAt ?? 0 });
-      },
-      () => setTask(null),
-    );
-  }, [uid, id]);
-  // The draft is taken once; after that, what you type is the truth here.
-  useEffect(() => {
-    if (task && !draft) setDraft({ title: task.title, instructions: task.instructions, instrDoc: task.instrDoc ?? null, content: task.content });
-  }, [task, draft]);
-  const pending = useRef<Record<string, unknown> | null>(null);
-  const timer = useRef(0);
-  const flush = async () => {
-    window.clearTimeout(timer.current);
-    const p = pending.current;
-    if (!p || !uid) return;
-    pending.current = null;
-    try {
-      await updateLibTask(uid, id, p);
-      setStatus(pending.current ? 'saving' : 'saved');
-    } catch {
-      setStatus('error');
-    }
-  };
-  const change = (p: Partial<NonNullable<typeof draft>>) => {
-    setDraft((d) => (d ? { ...d, ...p } : d));
-    pending.current = { ...(pending.current ?? {}), ...p };
-    setStatus('saving');
-    window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => void flush(), 800);
-  };
-  useEffect(() => {
-    const before = (e: BeforeUnloadEvent) => {
-      if (pending.current) void flush(), e.preventDefault();
-    };
-    window.addEventListener('beforeunload', before);
-    return () => window.removeEventListener('beforeunload', before);
-  });
-  if (task === undefined || (task && !draft)) return <Loader label="Opening the task" />;
-  if (task === null || !draft)
-    return (
-      <div className="studio">
-        <StudioBar app="Task editor" where="Not found" />
-        <p className="hint studio-missing">This task is no longer in your resources library.</p>
-      </div>
-    );
   return (
-    <div className="studio">
-      <StudioBar
-        app="Task editor"
-        where={
-          <>
-            My Files{task.folder ? ` › ${task.folder.split('/').join(' › ')}` : ''}
-            {task.uses.length > 0 && (
-              <span className="lib-link small">
-                <ChainIcon /> In {task.uses.length} {task.uses.length === 1 ? 'lesson' : 'lessons'}: changes reach {task.uses.length === 1 ? 'it' : 'them all'}
-              </span>
-            )}
-          </>
-        }
-        status={<span className={'lt-status ' + status}>{status === 'saving' ? 'Saving…' : status === 'error' ? 'Not saved' : 'Saved'}</span>}
-      />
-      <main className="studio-task">
-        <div className="frame-inner studio-sheet">
-          <div className="frame-head">
-            <input className="task-title input" value={draft.title} placeholder="Task title" aria-label="Task title" onChange={(e) => change({ title: e.target.value })} />
-            <InstrEditor classId={'user:' + uid} doc={draft.instrDoc} text={draft.instructions} onChange={(d, t) => change({ instrDoc: d, instructions: t })} />
-          </div>
-          <div className="frame-body">
-            <TaskEditor content={draft.content} onChange={(c) => change({ content: c })} classId={'user:' + uid} />
-          </div>
-        </div>
+    <div className="shell">
+      <main className="dp-msg">
+        <h1>Tasks now live in lessons</h1>
+        <p>Tasks are no longer kept on their own. Make a lesson in My Files or Classes and add your tasks there.</p>
+        <Link className="btn primary" to="/my-files">Open My Files</Link>
       </main>
     </div>
   );

@@ -24,8 +24,6 @@ import { setActivity } from '../lib/status';
 import { tr, useClassTerms } from '../lib/terms';
 import { LIVE_BEAT } from '../lib/live';
 import { ask, askText, tell } from '../lib/ask';
-import { addToLesson, breakLink, lessonTaskBody, saveToLibrary, updateLibTask } from '../lib/libtasks';
-import { LibraryPicker } from '../components/LibraryPicker';
 import { usePhone } from '../lib/useMedia';
 import { PresenterNotes, usePresenterNotes } from '../components/PresenterNotes';
 import { InstrEditor, InstrView } from '../editor/InstrEditor';
@@ -120,7 +118,6 @@ import { GroupsDialog } from '../components/GroupsDialog';
 import { TaskAudience } from '../components/TaskAudience';
 import { ExamSettings } from '../components/ExamSettings';
 import { PollDialog } from '../components/Poll';
-import { GameDialog } from '../quiz/AddToLesson';
 import { endQuiz } from '../lib/quiz';
 import { NotebookDrawer, SelectionNote } from '../components/NotebookDrawer';
 // The class notebook is switched off for now; its parts stay for later.
@@ -196,7 +193,6 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
     setNbPrefill({ ...p, itemId, taskId: selected });
     setNbOpen(true);
   };
-  const [quizOpen, setQuizOpen] = useState(false);
   const [previewResponses, setPreviewResponses] = useState<Responses>({});
   const [previewChecked, setPreviewChecked] = useState(false);
   const [editWhileTeaching, setEditWhileTeaching] = useState(false);
@@ -645,7 +641,6 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
   const [hubOpen,setHubOpen]=useState(false);
   const [taskStart,setTaskStart]=useState(false);
   const [openTaskInsert,setOpenTaskInsert]=useState<string|null>(null);
-  const [fromLib, setFromLib] = useState(false);
   const panels = usePanels('ll.teacherPanels', 1100);
   const [present, setPresent] = useState(false);
   const [projectQr, setProjectQr] = useState(false);
@@ -886,11 +881,6 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
     const operation = (async () => { try {
       const saved = rawTasks.find((t) => t.id === p.taskId);
       await saveTask(classId, itemId, p.taskId, { ...p.patch, restricted: !!saved?.restricted });
-      // A task linked to the library: the library and the other lessons that use it follow.
-      if (saved?.lib && user && saved.lib.uid === user.uid && draftRef.current) {
-        const d = draftRef.current;
-        updateLibTask(user.uid, saved.lib.id, { title: d.title, instructions: d.instructions, instrDoc: d.instrDoc ?? null, content: d.content }, { classId, itemId, taskId: p.taskId }).catch(() => {});
-      }
       if (!pending.current) {
         try { localStorage.removeItem(draftStorageKey(p.taskId)); } catch { /* Firestore has the saved copy. */ }
         setStatus('saved');
@@ -1124,7 +1114,6 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
                     </button>
                   )}
                   {fam.length > 1 && vBadge(task)}
-                  {user && !isFile && <LibLink task={task} uid={user.uid} classId={classId} itemId={itemId} flush={flush} />}
                   <div className="task-title-row">
                     <input className="task-title input" value={draft.title} placeholder="Task title" aria-label="Task title" onChange={(e) => change({ title: e.target.value })} />
                     <div className="aid-row">
@@ -1341,7 +1330,6 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
           {livePanel}
         </div>, popout.target)}
 
-      {quizOpen && <GameDialog classId={classId} itemId={itemId} tasks={tasks} currentTaskId={selected ?? undefined} onClose={() => setQuizOpen(false)} onSelect={(id) => void select(id)} />}
       {NOTEBOOK && user && (
         <NotebookDrawer open={nbOpen} onClose={() => (setNbOpen(false), setNbPrefill(null), setNbFocus(null))} classId={classId} c={c} me={{ uid: user.uid, name: (user.displayName || 'Teacher').split(' ')[0], teacher: true }} items={nbItems} topics={nbTopics} roster={classmates} prefill={nbPrefill} onPrefillDone={() => setNbPrefill(null)} focus={nbFocus} context={{ itemId, taskId: selected }} />
       )}
@@ -1377,7 +1365,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
               onBlur={(e) => { const title = e.target.value.replace(/\s+/g, ' ').trim(); if (!title || title === item.title) return; void (isFile ? updateDoc(doc(db, 'sharedDocs', itemId), { title }) : updateItem(classId, itemId, { title })); }}
             />
             {tasks.map((t, i) => (<Fragment key={t.id}>
-              {!viewer&&!teachingHere&&!preview&&!isVariant(t)&&<TaskInsert label={'Insert before '+t.title} ai={aiPilot&&!isFile} hub open={openTaskInsert===t.id} onOpenChange={open=>setOpenTaskInsert(open?t.id:null)} onChoose={(kind, placement)=>kind==='quiz'?setQuizOpen(true):void insertAt(placement === 'end' ? null : t.id,kind)}/>}
+              {!viewer&&!teachingHere&&!preview&&!isVariant(t)&&<TaskInsert label={'Insert before '+t.title} ai={aiPilot&&!isFile} hub open={openTaskInsert===t.id} onOpenChange={open=>setOpenTaskInsert(open?t.id:null)} onChoose={(kind, placement)=>void insertAt(placement === 'end' ? null : t.id,kind)}/>}
               <div
                 className={'task-row' + (isVariant(t) ? ' variant-row' : '') + (t.id === selected ? ' on' : '') + (dragId === t.id ? ' dragging' : '') + (dropAt === i ? ' drop-before' : '') + (dropAt === tasks.length && i === tasks.length - 1 ? ' drop-after' : '')}
                 draggable={!isVariant(t)}
@@ -1469,7 +1457,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
                 )}
               </div>
             </Fragment>))}
-            {!viewer&&!teachingHere&&!preview&&<TaskInsert label="Add at the end" text="Add a task" ai={aiPilot&&!isFile} hub open={openTaskInsert==='end'} onOpenChange={open=>setOpenTaskInsert(open?'end':null)} onChoose={kind=>kind==='quiz'?setQuizOpen(true):void insertAt(null,kind)}/>}
+            {!viewer&&!teachingHere&&!preview&&<TaskInsert label="Add at the end" text="Add a task" ai={aiPilot&&!isFile} hub open={openTaskInsert==='end'} onOpenChange={open=>setOpenTaskInsert(open?'end':null)} onChoose={kind=>void insertAt(null,kind)}/>}
           </nav>} settings={<>{livePanel && (popout ? <aside className="task-side live-panel live-popout-placeholder"><span className="live-popout-note"><b>Live answers are in their own window.</b> Move it to your other screen. Docking brings it back here, at the same place.</span><button type="button" className="btn small-btn" onClick={() => popout?.window.focus()}>Show the window</button><button type="button" className="btn small-btn" onClick={dock}>Dock back</button></aside> : livePanel)}
 {task && draft && viewer && (
             <aside className="task-side" aria-label="Viewing">
@@ -1630,9 +1618,6 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
                     </button>
                     <button role="menuitem" onClick={() => (setActivityOpen(false), setPollOpen(true))}>
                       <UiIcon name="poll" /> Quick poll{live?.poll?.open ? ' · open' : ''}
-                    </button>
-                    <button role="menuitem" onClick={() => (setActivityOpen(false), setQuizOpen(true))}>
-                      <UiIcon name="quiz" /> Game{live?.liveQuiz ? ' · running' : ''}
                     </button>
                     <button role="menuitem" onClick={() => (setActivityOpen(false), setAnnouncing(true))}>
                       <UiIcon name="announce" /> Announcement
@@ -1885,20 +1870,6 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
       {suiteStructureError && <div className="toasts" role="alert"><div className="toast">{suiteStructureError}<button type="button" className="btn small-btn" onClick={() => setSuiteStructureError('')}>Close</button></div></div>}
       {suiteStructure === 'activity' && <SuiteScriptStructureEditor kind="activity" title={item?.title || 'Lesson'} rows={suiteRows} {...(file ? { fileId: file.id } : { classId })} loadSource={ids => loadSuiteStructure('activity', ids)} applyBundle={applySuiteStructure} onClose={() => { setSuiteStructure(null); setSuiteTaskPreview(null); }} />}
       {copyTask && <CopyDialog kind="task" fromClass={classId} itemId={itemId} taskId={copyTask.id} title={copyTask.title || 'Untitled task'} onClose={() => setCopyTask(null)} onDone={setCopyMsg} />}
-      {fromLib && user && (
-        <LibraryPicker
-          uid={user.uid}
-          onClose={() => setFromLib(false)}
-          onPickMany={async selected => {
-            if (!(await flush())) throw new Error('Save the current task before adding activities.');
-            let order = tasks.length ? Math.max(...tasks.map(task => task.order)) + 1 : 0;
-            const inserted: string[] = [];
-            for (const activity of selected) inserted.push(await addToLesson(user.uid, activity, classId, itemId, order++));
-            if (inserted[0]) setSelected(inserted[0]);
-            setFromLib(false);
-          }}
-        />
-      )}
       {taskStart&&<LessonToolDialog classId={classId} itemId={itemId} mode="next" onClose={()=>{setTaskStart(false);insertBefore.current=null;}} onApplied={id=>{void finishInserted([id]);setTaskTry(n=>n+1);}} onBlank={()=>{setTaskStart(false);void newBlankTask();}} onImport={()=>{setTaskStart(false);setMaterialImport(true);}}/>}
       {materialImport&&<MaterialImport classId={classId} itemId={itemId} creationType={item?.type||'lesson'} onClose={()=>{setMaterialImport(false);insertBefore.current=null;}} onDone={(_,id)=>{setMaterialImport(false);void finishInserted([id]);setCopyMsg('Reviewed task added.');}}/>}
       {hubOpen && <HubPicker classLevel={c?.level ?? ''} onClose={() => { setHubOpen(false); insertBefore.current = null; replaceBlank.current = null; }} onAdd={addFromHub} />}
@@ -1927,54 +1898,5 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
   );
 }
 
-// Above a task's title: whether it is linked to the resources library, and the way to link or unlink.
-function LibLink({ task, uid, classId, itemId, flush }: { task: Task; uid: string; classId: string; itemId: string; flush: () => Promise<boolean> }) {
-  const [busy, setBusy] = useState(false);
-  const use = { classId, itemId, taskId: task.id };
-  if (task.lib)
-    return (
-      <span className="lib-link" data-tip="Linked to your resources library: changes here reach the library and every lesson that uses it">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
-          <path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7" />
-          <path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7" />
-        </svg>
-        Linked to the library
-        {task.lib.uid === uid && (
-          <button
-            type="button"
-            className="lib-break"
-            disabled={busy}
-            onClick={async () => {
-              if (!(await ask('Break the link with the library? This lesson’s task becomes its own: changes stop going both ways, and you can’t link it again.', { ok: 'Break the link' }))) return;
-              setBusy(true);
-              if (!(await flush())) { setBusy(false); return; }
-              await breakLink(uid, task.lib!.id, use).catch(() => {});
-              setBusy(false);
-            }}
-          >
-            Break the link
-          </button>
-        )}
-      </span>
-    );
-  return (
-    <button
-      type="button"
-      className="lib-save"
-      disabled={busy}
-      onClick={async () => {
-        setBusy(true);
-        if (!(await flush())) { setBusy(false); return; }
-        const body = await lessonTaskBody(use).catch(() => null);
-        if (body) await saveToLibrary(uid, use, body).catch(() => {});
-        setBusy(false);
-        if (body) void tell('Saved in your resources library. The two stay linked: a change in either reaches the other.');
-      }}
-      data-tip="Keep a linked copy in your resources library, to use in other lessons"
-    >
-      <UiIcon name="archive" size={13} /> {busy ? 'Saving…' : 'Save to the library'}
-    </button>
-  );
-}
 
 // One part of the task settings; one opens at a time.
