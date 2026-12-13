@@ -4559,6 +4559,11 @@ const J = {
       await f.locator('.st-tile', { hasText: new RegExp(`^${z}$`) }).click();
     }
     await see(f, 'text=That’s your best time.', 'the match result');
+    const firstTime = await f.locator('.st-done h3').innerText();
+    await f.waitForFunction(display => {
+      const saved = localStorage.getItem('ll.matchBest.' + location.pathname.split('/').at(-1));
+      return saved !== null && display === Number(saved).toFixed(1) + ' seconds';
+    }, firstTime);
     await f.getByRole('button', { name: 'All ways to study' }).click();
     // Review: rate a card.
     await f.locator('.st-mode:has(strong:text-is("Review"))').click();

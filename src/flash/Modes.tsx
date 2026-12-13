@@ -513,19 +513,29 @@ function Match({ set, cfg, cards, opts }: ModeProps) {
   const [start, setStart] = useState<number | null>(null);
   const [penalty, setPenalty] = useState(0);
   const [now, setNow] = useState(Date.now());
+  const [finishedAt, setFinishedAt] = useState<number | null>(null);
   const best = Number(localStorage.getItem('ll.matchBest.' + set) || 0);
-  const finished = tiles.length > 0 && gone.length === tiles.length;
-  const time = start ? ((finished ? now : Date.now()) - start) / 1000 + penalty : 0;
+  const finished = finishedAt !== null;
+  // Freeze the clock on the last pair. Display and compare the same tenths we save.
+  const time = start ? Math.round(((finishedAt ?? now) - start + penalty * 1000) / 100) / 10 : 0;
   useEffect(() => { if (!start || finished) return; const t = window.setInterval(() => setNow(Date.now()), 100); return () => window.clearInterval(t); }, [start, finished]);
-  useEffect(() => { if (finished) { setNow(Date.now()); const t = Math.round(time * 10) / 10; if (!best || t < best) try { localStorage.setItem('ll.matchBest.' + set, String(t)); } catch { /* fine */ } } }, [finished]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (finished && (!best || time < best)) {
+      try { localStorage.setItem('ll.matchBest.' + set, String(time)); } catch { /* fine */ }
+    }
+  }, [finished, best, time, set]);
   if (tiles.length < 4) return <div className="ma-empty"><strong>Match needs at least two cards with words on both sides</strong></div>;
   if (!start) return <Done title="Match the pairs" actions={<button type="button" className="btn primary" onClick={() => (setStart(Date.now()), setNow(Date.now()))}>Start</button>}><p className="st-done-p">Match each word with its pair as quickly as you can. A wrong match adds a second.{best ? ` Your best time is ${best.toFixed(1)} seconds.` : ''}</p></Done>;
-  if (finished) return <Done title={`${time.toFixed(1)} seconds`} actions={<button type="button" className="btn primary" onClick={() => (setTiles(deal()), setGone([]), setSel(null), setPenalty(0), setStart(Date.now()), setNow(Date.now()))}>Play again</button>}><p className="st-done-p">{!best || time <= best ? 'That’s your best time.' : `Your best time is ${best.toFixed(1)} seconds.`}</p></Done>;
+  if (finished) return <Done title={`${time.toFixed(1)} seconds`} actions={<button type="button" className="btn primary" onClick={() => (setTiles(deal()), setGone([]), setSel(null), setPenalty(0), setFinishedAt(null), setStart(Date.now()), setNow(Date.now()))}>Play again</button>}><p className="st-done-p">{!best || time <= best ? 'That’s your best time.' : `Your best time is ${best.toFixed(1)} seconds.`}</p></Done>;
   const tap = (key: string) => {
     if (gone.includes(key) || key === sel) return setSel(null);
     if (!sel) return setSel(key);
     const a = tiles.find((t) => t.key === sel)!, b = tiles.find((t) => t.key === key)!;
-    if (a.id === b.id) { setGone((g) => [...g, a.key, b.key]); setSel(null); }
+    if (a.id === b.id) {
+      if (gone.length + 2 === tiles.length) setFinishedAt(Date.now());
+      setGone((g) => [...g, a.key, b.key]);
+      setSel(null);
+    }
     else { setBad([a.key, b.key]); setPenalty((p) => p + 1); setSel(null); window.setTimeout(() => setBad([]), 450); }
   };
   return (
