@@ -9503,11 +9503,12 @@ details[open] > summary.chevron-after::after { transform: rotate(180deg); }
 
 /* Phones: menus are action sheets that rise from the bottom (components/ContextMenu). */
 .ctx-scrim { position: fixed; inset: 0; z-index: 299; background: rgba(20, 18, 15, .36); animation: ask-fade .12s ease-out; }
-.ctx-menu.ctx-sheet { left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); top: auto; min-width: 0; max-width: none; max-height: 72dvh; padding: 8px; border-radius: 16px; font-size: 16px; animation: ctx-rise .18s ease-out; }
+.ctx-menu.ctx-sheet { left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); top: auto; min-width: 0; max-width: none; max-height: 72dvh; padding: 8px; border-radius: 16px; font-size: 16px; transform-origin: bottom; animation: ctx-rise .18s ease-out; }
 .ctx-sheet .ctx-item { min-height: 48px; padding: 0 12px; gap: 12px; border-radius: 12px; }
 .ctx-sheet .ctx-hint { display: none; }
 .ctx-sheet .ctx-cancel { margin-top: 8px; justify-content: center; border-top: 1px solid var(--hair); border-radius: 0 0 12px 12px; font-weight: 700; }
-@keyframes ctx-rise { from { transform: translateY(24px); opacity: 0; } }
+/* Keep the bottom action inside the safe area throughout the entrance. */
+@keyframes ctx-rise { from { transform: scaleY(.96); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .ctx-menu.ctx-sheet, .ctx-scrim { animation: none; } }
 .ctx-sheet .ctx-cancel .ctx-l { text-align: center; }
 
