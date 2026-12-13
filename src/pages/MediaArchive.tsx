@@ -24,6 +24,8 @@ import { MainNav } from './ColleaguesPage';
 import { UiIcon } from '../components/UiIcon';
 import { Loader } from '../components/Loader';
 import { useAuth } from '../lib/auth';
+import { arrayRemove, arrayUnion, doc as fsDoc, onSnapshot as fsSnap, updateDoc as fsUpdate } from 'firebase/firestore';
+import { db } from '../lib/firebase';
 import { addFolder, archiveRemove, archiveUpdate, downloadItem, downloadZip, findUses, formatBytes, inTree, leafOf, moveItems, parentOf, removeFolderMarks, renameFolder, useArchive, useFolders, type ArchiveItem } from '../lib/archive';
 import { useMyShares } from '../lib/sharing';
 import { openMenu, type MenuItem } from '../components/ContextMenu';
@@ -135,7 +137,16 @@ export function MediaArchive() {
   const [folder, setFolderRaw] = useState(''); // '' is the library itself
   // Recent: everything used last, wherever it is.
   const [recent, setRecent] = useState(false);
-  const setFolder = (f: string) => (setRecent(false), setFolderRaw(f));
+  // Starred: kept with the teacher's account (users/{uid}.starredFiles), so it follows them.
+  const [starredView, setStarredView] = useState(false);
+  const [starred, setStarred] = useState<string[]>([]);
+  useEffect(() => { if (!uid) return; return fsSnap(fsDoc(db, 'users', uid), (d) => { const v = d.data()?.starredFiles; setStarred(Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []); }, () => {}); }, [uid]);
+  const toggleStar = (keys: string[], on: boolean) => {
+    if (!uid || !keys.length) return;
+    setStarred((s) => (on ? [...new Set([...s, ...keys])] : s.filter((k) => !keys.includes(k))));
+    void fsUpdate(fsDoc(db, 'users', uid), { starredFiles: on ? arrayUnion(...keys) : arrayRemove(...keys) }).catch(() => tell('We couldn’t save your star just now. Check your connection and try again.'));
+  };
+  const setFolder = (f: string) => (setRecent(false), setStarredView(false), setFolderRaw(f));
   const [kinds, setKindsS] = useState<Kind[]>(() => stored('ll.maKinds', [] as Kind[])); // none chosen: everything
   const setKinds = (k: Kind[]) => (setKindsS(k), store('ll.maKinds', k));
   const [tag, setTag] = useState<string | null>(null);
@@ -248,15 +259,16 @@ export function MediaArchive() {
     const s = q.trim().toLowerCase();
     // Searching and filtering look through this folder and every folder in it; the timeline too.
     const list = entries
-      .filter((e) => recent || (filtering || view === 'time' ? inTree(e.folder, folder) : e.folder === folder))
+      .filter((e) => (starredView ? starred.includes(e.key) : true))
+      .filter((e) => recent || starredView || (filtering || view === 'time' ? inTree(e.folder, folder) : e.folder === folder))
       .filter((e) => !kinds.length || kinds.includes(e.kind))
       .filter((e) => !tag || (e.item?.tags ?? []).includes(tag))
       .filter((e) => !s || `${e.name} ${(e.item?.tags ?? []).join(' ')} ${(e.item?.script ?? []).map((l) => l.text).join(' ')} ${e.task?.instructions ?? ''}`.toLowerCase().includes(s));
     const by = sort === 'name' ? (a: Entry, b: Entry) => a.name.localeCompare(b.name) : sort === 'size' ? (a: Entry, b: Entry) => b.size - a.size : sort === 'type' ? (a: Entry, b: Entry) => ORDER[a.kind] - ORDER[b.kind] || a.name.localeCompare(b.name) : (a: Entry, b: Entry) => b.at - a.at;
     if (recent) return [...list].sort((a, b) => b.at - a.at).slice(0, 40);
     return [...list].sort(by);
-  }, [entries, folder, kinds, tag, q, sort, filtering, view, recent]);
-  const subFolders = filtering || view === 'time' || recent ? [] : kidsOf(folder);
+  }, [entries, folder, kinds, tag, q, sort, filtering, view, recent, starredView, starred]);
+  const subFolders = filtering || view === 'time' || recent || starredView ? [] : kidsOf(folder);
   const groups: [string, Entry[]][] = group === 'type' ? ALL_KINDS.map((k) => [k.label, shown.filter((e) => e.kind === k.k)] as [string, Entry[]]).filter(([, l]) => l.length) : [['', shown]];
   const docBytes = (allDocs ?? []).reduce((s, d) => s + (d.size ?? 0), 0);
   // Lessons are measured a few times an hour (scripts/space.mjs) and count too.
@@ -554,6 +566,14 @@ export function MediaArchive() {
   };
   const openE = (en: Entry) => (en.hand ? openHand(en.hand) : en.cls ? void window.open(`/class/${en.cls.classId}/lesson/${en.cls.itemId}`, '_blank') : en.doc?.kind === 'file' && !isImageFile(en.doc) ? void downloadAnyFile(en.doc.id, en.doc.file ? { ...en.doc.file, name: dlName(en.doc) } : undefined, en.doc.title).catch((error) => void tell(error instanceof Error ? error.message : 'We couldn’t download the file just now. Try again.')) : en.doc ? void window.open(`/doc/${en.doc.id}`, '_blank') : en.task ? openStudio('task', en.task.id) : en.item?.kind === 'image' ? void openDesignerImage(en.item) : en.item?.kind === 'video' && en.item.home && !en.item.link ? openVideoStudio(en.item.id) : en.item?.kind === 'audio' && en.item.home && !en.item.link ? openStudio('sound', en.item.id) : setSel(new Set([en.key])));
   const entryMenu = (en: Entry): MenuItem[] => {
+    const base = entryMenuBase(en);
+    const keys = sel.has(en.key) && sel.size > 1 ? selEntries.map((e) => e.key) : [en.key];
+    if (!keys.length) return base;
+    const on = keys.every((k) => starred.includes(k));
+    const star: MenuItem = { label: on ? 'Remove star' : 'Star', icon: 'star', onClick: () => toggleStar(keys, !on) };
+    return [...base.slice(0, 1), star, ...base.slice(1)];
+  };
+  const entryMenuBase = (en: Entry): MenuItem[] => {
     if (sel.has(en.key) && sel.size > 1)
       return [
         ...(selEntries.length ? [{ label:'Cut',icon:'cut',hint:'Ctrl/⌘ X',onClick:()=>beginCut([...selEntries.map(e=>e.key),...selFolders.map(f=>'f:'+f)]) } as MenuItem,{ label: `Move ${selEntries.length} items to…`, icon: 'folder', onClick: () => setMoving(selEntries) } as MenuItem] : []),
@@ -847,6 +867,7 @@ export function MediaArchive() {
       <span role="cell" className="ma-lname" style={{ ['--depth' as string]: depth }}>
         {en.item && en.kind === 'image' && (en.item.thumb || en.item.link) ? <img className="ma-lthumb" src={en.item.thumb || en.item.link} alt="" draggable={false} /> : <FileIcon kind={en.kind} size={18} label={false} sub={en.cls?.type ?? subOf(en)} />}
         {nameOf(en.key, en.name, 'ma-lname-t')}
+        {starred.includes(en.key) && <span className="ma-star" aria-label="Starred" role="img"><UiIcon name="star" size={14} /></span>}
         {en.item && sharedIds.has(en.item.id) && <SharedMark />}
         {en.task && en.task.uses.length > 0 && (
           <span className="ma-linked" data-tip={`Linked in ${en.task.uses.length} ${en.task.uses.length === 1 ? 'lesson' : 'lessons'}`}>
@@ -894,15 +915,22 @@ export function MediaArchive() {
             <nav className="ma-nav ma-places" aria-label="My Files">
               {SECTIONS.map((x) => (
                 <span key={x.k} style={{ display: 'contents' }}>
-                <button type="button" className={section === x.k && (x.k !== 'media' || (folder === '' && !recent)) ? 'on' : ''} aria-current={section === x.k ? 'page' : undefined} onClick={() => (pick(x.k), x.k === 'media' && setFolder(''))} {...(x.k === 'media' ? folderDrop('') : {})}>
+                <button type="button" className={section === x.k && (x.k !== 'media' || (folder === '' && !recent && !starredView)) ? 'on' : ''} aria-current={section === x.k ? 'page' : undefined} onClick={() => (pick(x.k), x.k === 'media' && setFolder(''))} {...(x.k === 'media' ? folderDrop('') : {})}>
                   <UiIcon name={x.icon} size={16} />
                   <span className="ma-fname">{x.label}</span>
                   {x.k === 'media' && <b>{libraryReady ? entries.length : '…'}</b>}
                 </button>
                 {x.k === 'media' && (
-                  <button type="button" className={section === 'media' && recent ? 'on' : ''} aria-current={section === 'media' && recent ? 'page' : undefined} onClick={() => (pick('media'), setFolderRaw(''), setRecent(true))}>
+                  <button type="button" className={section === 'media' && recent ? 'on' : ''} aria-current={section === 'media' && recent ? 'page' : undefined} onClick={() => (pick('media'), setFolderRaw(''), setStarredView(false), setRecent(true))}>
                     <UiIcon name="timer" size={16} />
                     <span className="ma-fname">Recent</span>
+                  </button>
+                )}
+                {x.k === 'media' && (
+                  <button type="button" className={section === 'media' && starredView ? 'on' : ''} aria-current={section === 'media' && starredView ? 'page' : undefined} onClick={() => (pick('media'), setFolderRaw(''), setRecent(false), setStarredView(true))}>
+                    <UiIcon name="star" size={16} />
+                    <span className="ma-fname">Starred</span>
+                    {starred.length > 0 && <b>{starred.length}</b>}
                   </button>
                 )}
                 </span>
@@ -1036,7 +1064,7 @@ export function MediaArchive() {
                     </span>
                   ))}
                 </nav>
-                <h1 className="page-title">{recent ? 'Recent' : folder ? leafOf(folder) : 'Personal files'}</h1>
+                <h1 className="page-title">{recent ? 'Recent' : starredView ? 'Starred' : folder ? leafOf(folder) : 'Personal files'}</h1>
               </div>
               {/* Classes hold what the classes have; new things are made in My files. */}
               {!inClasses(folder) && (
@@ -1155,8 +1183,8 @@ export function MediaArchive() {
               ) : shown.length === 0 && subFolders.length === 0 ? (
                 <div className="ma-empty">
                   <UiIcon name="archive" size={28} />
-                  <strong>{entries.length ? (filtering ? 'Nothing matches' : 'This folder is empty') : 'Your resources library is empty'}</strong>
-                  <span className="hint">{filtering ? 'Try another search, kind or tag.' : entries.length ? 'Drop files here, add media, or make a task. Drag items onto a folder to move them.' : 'Pictures, recordings and videos you add to a task appear here. Save tasks here from any lesson, or make new ones, to use again in other lessons.'}</span>
+                  <strong>{starredView && !filtering ? 'Nothing starred yet' : entries.length ? (filtering ? 'Nothing matches' : 'This folder is empty') : 'Your resources library is empty'}</strong>
+                  <span className="hint">{starredView && !filtering ? 'Right-click a file and choose Star. It’ll appear here, wherever it is.' : filtering ? 'Try another search, kind or tag.' : entries.length ? 'Drop files here, add media, or make a task. Drag items onto a folder to move them.' : 'Pictures, recordings and videos you add to a task appear here. Save tasks here from any lesson, or make new ones, to use again in other lessons.'}</span>
                 </div>
               ) : view === 'list' ? (
                 <div className="ma-list" role="table" aria-label="Library" style={columns.style}>

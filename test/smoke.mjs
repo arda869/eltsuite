@@ -3473,6 +3473,18 @@ const J = {
     await s.p.getByRole('button', { name: 'Delete permanently', exact: true }).click();
     await see(s.p, 'text=Your recycle bin is empty', 'restored and permanently queued files removed from the bin');
     await axe(s.p, 'Recycle bin', A11Y_FOUND);
+    await s.p.locator('nav[aria-label="My Files"] button:has-text("Personal Files")').click();
+    await s.p.locator('[data-sel]').filter({ hasText: 'Restore me' }).first().click({ button: 'right' });
+    await s.p.getByRole('menuitem', { name: 'Star', exact: true }).click();
+    await s.p.getByRole('button', { name: /^Starred/ }).click();
+    await see(s.p, 'h1:has-text("Starred")', 'the Starred view');
+    await s.p.locator('[data-sel]').filter({ hasText: 'Restore me' }).first().waitFor();
+    const starredSaved = await s.p.evaluate(() => JSON.parse(localStorage.getItem('mockfs'))['users/teacher1']?.starredFiles?.length);
+    if (starredSaved !== 1) throw new Error('The star was not kept with the teacher: ' + starredSaved);
+    await s.p.locator('[data-sel]').filter({ hasText: 'Restore me' }).first().click({ button: 'right' });
+    await s.p.getByRole('menuitem', { name: 'Remove star', exact: true }).click();
+    await see(s.p, 'text=Nothing starred yet', 'the empty Starred view');
+    await axe(s.p, 'Starred files', A11Y_FOUND);
     await s.p.evaluate(() => {
       const fs = JSON.parse(localStorage.getItem('mockfs'));
       fs['orgs/o1'] = { name: 'Harbour School', adminEmails: ['teacher@example.com'], teachers: { teacher1: { name: 'Arda' } }, drives: {} };
