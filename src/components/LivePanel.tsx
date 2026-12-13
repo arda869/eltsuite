@@ -109,6 +109,16 @@ export function LivePanel({ classId, taskId, content, answerKey, presence, revea
   const [detail, setDetail] = useState<Learner | null>(null);
   const panel = useRef<HTMLElement>(null);
   const restoredPlace = useRef('');
+  // A window that is closing scrolls back to the top as it goes: that is not the teacher's place.
+  const closing = useRef(false);
+  useEffect(() => {
+    const view = panel.current?.ownerDocument.defaultView;
+    if (!view) return;
+    const off = () => { closing.current = true; };
+    view.addEventListener('pagehide', off);
+    view.addEventListener('beforeunload', off);
+    return () => { view.removeEventListener('pagehide', off); view.removeEventListener('beforeunload', off); };
+  }, []);
   const [allRoster, setRoster] = useState<Learner[]>([]);
   const roomNow = rooms?.find((r) => r.id === room);
   const roster = allRoster.filter((l) => (!only || only.includes(l.id)) && (!roomNow || roomNow.members.includes(l.id)));
@@ -133,7 +143,9 @@ export function LivePanel({ classId, taskId, content, answerKey, presence, revea
     const changes = new view.MutationObserver(restore);
     changes.observe(element, { childList: true, subtree: true });
     void element.ownerDocument.fonts.ready.then(restore);
-    return () => { resize.disconnect(); changes.disconnect(); };
+    // If the old place can't be reached (fewer answers now), stop waiting and save new scrolling.
+    const giveUp = view.setTimeout(() => { if (element.isConnected) restoredPlace.current = placeKey; }, 1500);
+    return () => { resize.disconnect(); changes.disconnect(); view.clearTimeout(giveUp); };
   }, [placeKey, allRoster, allAnswers]);
   const focus = place.focus, setFocus = (value: string | null) => setPlace({ focus: value });
   const avatars = useClassAvatars();
@@ -195,7 +207,7 @@ export function LivePanel({ classId, taskId, content, answerKey, presence, revea
   }, [open?.learnerId, open?.qid]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <aside ref={panel} className="task-side live-panel" aria-label="Live answers" onScroll={(e) => { const element = e.currentTarget, top = element.scrollTop, saved = PLACES.get(placeKey) ?? place; const available = Math.max(0, element.scrollHeight - element.clientHeight); if (saved.scroll > available && Math.abs(top - available) < 2) return; PLACES.set(placeKey, { ...saved, scroll: top }); }}>      <ActivitySideSlot />
+    <aside ref={panel} className="task-side live-panel" aria-label="Live answers" onScroll={(e) => { const element = e.currentTarget, top = element.scrollTop, saved = PLACES.get(placeKey) ?? place; if (restoredPlace.current !== placeKey || element.ownerDocument.visibilityState === 'hidden' || closing.current) return; const available = Math.max(0, element.scrollHeight - element.clientHeight); if (saved.scroll > available && Math.abs(top - available) < 2) return; PLACES.set(placeKey, { ...saved, scroll: top }); }}>      <ActivitySideSlot />
 
       {onPopOut && <div className="lp-popout-control"><button type="button" className="btn small-btn lp-popout-btn" onClick={onPopOut}><WinPopOutIcon />Open in a separate window</button>{popoutBlocked && <span className="hint" role="alert">Your browser blocked the separate window. Allow pop-ups for ELT Suite, then try again. Your controls are still here.</span>}</div>}
       {detail && <LearnerDetail classId={classId} taskId={taskId} learner={detail} answer={byLearner[detail.id]} content={content} answerKey={answerKey} onClose={() => setDetail(null)} onSpotlight={onSpotlight} codes={codes} annotations={annotations} />}
