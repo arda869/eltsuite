@@ -22,6 +22,7 @@ export const WHO: { k: DeckWho; label: string; about: string }[] = [
 export const WAYS: { k: Mode; label: string; about: string }[] = [
   { k: 'flashcards', label: 'I know it or still learning', about: 'Turn each card over and sort it.' },
   { k: 'learn', label: 'Choose the meaning, then write it', about: 'Short rounds: a choice first, then written.' },
+  { k: 'write', label: 'See the meaning, write the word', about: 'Wrong answers come back until each is right.' },
   { k: 'match', label: 'Match the meanings', about: 'Match the pairs against the clock.' },
   { k: 'test', label: 'A short test', about: 'Choice, true or false and written questions.' },
   { k: 'spell', label: 'Listen and write', about: 'Hear the word and write it.' },

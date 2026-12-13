@@ -1,5 +1,5 @@
 import {rehomeActivityPictures} from '../communicative/privatePictures';
-import { addDoc, arrayRemove, arrayUnion, collection, deleteDoc, deleteField, doc, getDoc, onSnapshot, updateDoc } from 'firebase/firestore';
+import { addDoc, arrayRemove, arrayUnion, collection, deleteDoc, deleteField, doc, getDoc, onSnapshot, setDoc, updateDoc } from 'firebase/firestore';
 import { useEffect, useState } from 'react';
 import type { JSONContent } from '@tiptap/react';
 import { db } from './firebase';
@@ -122,6 +122,12 @@ export async function moveLibTasks(uid: string, ids: string[], folder: string) {
 export const renameLibTask = (uid: string, id: string, title: string) => updateLibTask(uid, id, { title });
 
 // Out of the library: lessons keep their copies, now their own.
+// Undo a delete: the task comes back as it was, linked again to the lessons that used it.
+export async function restoreLibTask(uid: string, lt: LibTask) {
+  const { id, ...rest } = lt;
+  await setDoc(doc(col(uid), id), JSON.parse(JSON.stringify(rest)));
+  await Promise.all(lt.uses.map((k) => updateDoc(taskRef(...(Object.values(parseUse(k)) as [string, string, string])), { lib: { uid, id } }).catch(() => {})));
+}
 export async function removeLibTask(uid: string, lt: LibTask) {
   await Promise.all(lt.uses.map((k) => updateDoc(taskRef(...(Object.values(parseUse(k)) as [string, string, string])), { lib: deleteField() }).catch(() => {})));
   await deleteDoc(doc(col(uid), lt.id));

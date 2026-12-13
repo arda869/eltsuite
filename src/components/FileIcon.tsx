@@ -30,6 +30,9 @@ const LESSON_SUB: Record<string, { icon: string; label: string }> = {
   homework: { icon: 'home', label: 'Homework' },
   exam: { icon: 'timer', label: 'Exam' },
   practice: { icon: 'pen', label: 'Practice' },
+  // Both still read as lessons (the label stays Lesson): a screen for online, a printed page for face-to-face.
+  online: { icon: 'present', label: 'Lesson' },
+  f2f: { icon: 'print', label: 'Lesson' },
 };
 export function FileIcon({ kind, size = 40, label = true, sub }: { kind: FileKind; size?: number; label?: boolean; sub?: string }) {
   const l = (kind === 'lesson' && sub && LESSON_SUB[sub]) || (kind === 'file' && sub ? { icon: 'archive', label: sub.toUpperCase().slice(0, 5) } : null) || LOOK[kind] || LOOK.media;

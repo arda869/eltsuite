@@ -36,7 +36,6 @@ export function importRequirements(elements=[]){
   if(e.kind==='picture'&&!e.data.asset)return [...explicit,'Recreate and review the source illustration before making this task visible.'];
   if(e.kind==='pq-label'&&e.data.image.startsWith('picture:'))return [...explicit,'Check label positions on the recreated illustration in the task editor before making it visible.'];
   if(e.kind==='pq-label'&&!e.data.image)return [...explicit,'Label the image: attach the source picture and check label positions before making this task visible.'];
-  if(e.kind==='investigation')return [...explicit,'Language investigation: open the task and choose or make the investigation before making this task visible.'];
   if(e.kind==='speaking')return [...explicit,'AI conversation: open the editor and save its Classroom speaking setup before making this task visible.'];
   if(e.kind.startsWith('ca-')){
    const kind=e.kind.slice(3),cards=d.cards??[];
@@ -143,7 +142,6 @@ export function nativeImportedElements(elements=[],prefix='import',{addBank=true
   else if(e.kind==='panels')nodes=[...paragraphs(e.prompt),{type:'picturePanels',attrs:{id:id+'_pp',look:d.look,cols:d.cols||Math.min(4,d.panels.length)},content:d.panels.map((x,k)=>({type:'picturePanel',attrs:{badge:x.badge||'',bubble:x.bubble||'',reply:!!x.reply},content:[...(x.alt?[{type:'paragraph',content:[{type:'text',text:'Picture: '+x.alt}]}]:[]),...(x.lines??[]).map((l,j)=>answerLine(l,`${id}_p${k}_${j}`)),...(!x.alt&&!(x.lines??[]).length?[p('')]:[])]}))}];
   else if(e.kind==='cuecards')nodes=[...paragraphs(e.prompt),{type:'cueCards',attrs:{id:id+'_cue',layout:'cards',print:'inline',cards:d.cards.map((c,k)=>({id:`${id}_k${k}`,kicker:c.kicker||'',title:c.title||'',text:c.text,points:(c.points??[]).filter(p=>p.trim()),close:c.close||'',note:c.note||''}))}}];
   else if(e.kind==='linkcard')nodes=[...paragraphs(e.prompt),{type:'linkCard',attrs:{url:d.url,title:d.title,note:d.note}}];
-  else if(e.kind==='investigation')nodes=[...paragraphs(e.prompt),{type:'investigation',attrs:{id,family:d.family,embedId:'',schemaVersion:1}}];
   else throw Error('Unsupported imported inline type: '+e.kind);
   content.push(...nodes);
  }

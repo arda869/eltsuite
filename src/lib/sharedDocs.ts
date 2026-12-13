@@ -2,7 +2,7 @@ import { writeNamedFile } from './fileNames';
 import { permissionUid } from './shareIdentity';
 import { noteFeature } from '../discovery/store';
 import { useEffect, useMemo, useState } from 'react';
-import { addDoc, collection, deleteDoc, deleteField, doc, getDoc, onSnapshot, query, serverTimestamp, updateDoc, where, type Timestamp } from 'firebase/firestore';
+import { addDoc, collection, deleteDoc, deleteField, doc, getDoc, onSnapshot, query, serverTimestamp, setDoc, updateDoc, where, type Timestamp } from 'firebase/firestore';
 import { app, db } from './firebase';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { get } from 'firebase/database';
@@ -27,6 +27,7 @@ export const rolesFor = (kind?: string) => (kind === 'doc' || !kind ? ROLES.filt
 export const modesFor = (r: DocRole): CollabMode[] => (r === 'edit' ? ['edit', 'suggest', 'comment'] : r === 'suggest' ? ['suggest', 'comment'] : r === 'comment' ? ['comment'] : ['view']);
 
 export type SharedDoc = {
+  mode?: import('./lessonMode').LessonMode; // lessons: online or face-to-face (lib/lessonMode)
   id: string;
   deletedAt?: number;
   purgeRequestedAt?: number;
@@ -63,7 +64,7 @@ export const docLink = (id: string) => `${window.location.origin}/doc/${id}`;
 
 export type DocKind = 'game' | 'doc' | 'flash' | 'pd' | 'lesson' | 'pdf' | 'file' | 'design';
 export const KIND_LABEL: Record<DocKind, string> = { game: 'Game', doc: 'Collab document', flash: 'Flashcards', pd: 'Reading Journal', lesson: 'Lesson', pdf: 'PDF', file: 'File', design: 'Designer file' };
-export async function newSharedDoc(owner: { uid: string; name: string }, kind: DocKind, title = '', path = '', origin?: { originClassId?: string; originItemId?: string; standaloneLesson?: boolean }) {
+export async function newSharedDoc(owner: { uid: string; name: string }, kind: DocKind, title = '', path = '', origin?: { originClassId?: string; originItemId?: string; standaloneLesson?: boolean; mode?: import('./lessonMode').LessonMode }) {
   const r = doc(col);
   await writeNamedFile(r, { owner: owner.uid, path }, title || (kind === 'pd' ? 'Reading Journal' : `Untitled ${KIND_LABEL[kind].toLowerCase()}`), {
     path,
@@ -71,7 +72,7 @@ export async function newSharedDoc(owner: { uid: string; name: string }, kind: D
     ownerName: owner.name,
     title: title || (kind === 'pd' ? 'Reading Journal' : `Untitled ${KIND_LABEL[kind].toLowerCase()}`),
     kind,
-    ...(kind === 'lesson' ? { standaloneLesson: origin?.standaloneLesson ?? !origin?.originClassId } : {}),
+    ...(kind === 'lesson' ? { standaloneLesson: origin?.standaloneLesson ?? !origin?.originClassId, ...(origin?.mode ? { mode: origin.mode } : {}) } : {}),
     ...(origin?.originClassId ? { originClassId: origin.originClassId } : {}),
     ...(origin?.originItemId ? { originItemId: origin.originItemId } : {}),
     ...(kind === 'file' ? { uploadStatus: 'uploading' } : {}),
@@ -284,6 +285,12 @@ export async function moveToFolder(d: SharedDoc, f: SharedFolder | null) {
   await writeNamedFile(doc(col, d.id), { ...d, folder: f.id }, d.title, { folder: f.id, members, memberIds: Object.keys(members) }, false, true);
 }
 export const removeFolder = (f: SharedFolder) => deleteDoc(doc(fcol, f.id));
+// Undo a folder delete: the folder comes back with the same id, and its files go back into it.
+export async function restoreFolder(f: SharedFolder, docs: SharedDoc[]) {
+  const { id, ...rest } = f;
+  await setDoc(doc(fcol, id), JSON.parse(JSON.stringify(rest)));
+  for (const d of docs) await moveToFolder(d, f);
+}
 export async function sendFolderInChat(f: SharedFolder, me: Person, people: Person[], docs: SharedDoc[], note = '') {
   for (const p of people) {
     const chatId = await openChat(me, [p]);

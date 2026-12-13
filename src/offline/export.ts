@@ -24,7 +24,7 @@ export async function makeOfflineFile(source:{doc?:SharedDoc;lesson?:ClassLesson
    const response=await fetch(resolved,{signal:AbortSignal.timeout(60000)});if(!response.ok)throw Error('A media file could not be downloaded. Check its access and try again.');
    const blob=await response.blob();total+=blob.size;if(total>200*1024*1024)throw Error('This download has more than 200 MB of media. Split the lesson into smaller lessons first.');return dataUrl(blob);})();cache.set(k,promise);return promise;
  }
- const online=new Set(['gameBlock','collab','upload','speakingPractice','investigation','survey','bankLink','pdfBlock','board','drawBoard']);
+ const online=new Set(['collab','upload','speakingPractice','investigation','survey','bankLink','pdfBlock','board','drawBoard']);
  async function node(n:JSONContent,space:string):Promise<JSONContent>{
   if(online.has(n.type||'')){const warning=`${n.type}: open the original lesson online to use this activity.`;warnings.add(warning);return {type:'paragraph',content:[{type:'text',text:warning}]};}
   const out={...n,attrs:n.attrs?{...n.attrs}:undefined};const a=out.attrs;

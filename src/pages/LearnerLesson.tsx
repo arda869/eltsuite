@@ -18,7 +18,7 @@ import { Loader } from '../components/Loader';
 import { UiIcon } from '../components/UiIcon';
 import { LiveWho } from '../components/LiveWho';
 import { recordMistakes } from '../lib/mistakes';
-import { LearnerQuizBanner } from '../quiz/AddToLesson';
+import { LearnerQuizBanner } from '../quiz/LearnerQuizBanner';
 import { NotebookDrawer, SelectionNote } from '../components/NotebookDrawer';
 // The class notebook is switched off for now; its parts stay for later.
 const NOTEBOOK = false as boolean;

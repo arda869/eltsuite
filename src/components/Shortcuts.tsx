@@ -128,6 +128,17 @@ const PLACES: Place[] = [
     ],
   },
   {
+    id: 'flashcards',
+    title: 'Studying flashcards',
+    rows: [
+      [['Space'], 'Turn the card over'],
+      [['1', 'Left'], 'Still learning'],
+      [['2', 'Right'], 'I know it'],
+      [['1', '2', '3', '4'], 'Choose an answer in Learn'],
+      [['Enter'], 'Check, or go on'],
+    ],
+  },
+  {
     id: 'everywhere',
     title: 'Everywhere',
     rows: [

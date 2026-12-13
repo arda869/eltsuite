@@ -3,7 +3,6 @@ import { doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
 import { db } from './firebase';
 import { carryMedia, remap } from './fullcopy';
 import { mergeKey } from './questions';
-import { newLibTask } from './libtasks';
 import { newSharedDoc, type SharedDoc } from './sharedDocs';
 import { copyMediaToArchive, type Share, type SharedTask } from './sharing';
 import { copyState } from '../collab/provider';
@@ -20,7 +19,7 @@ async function ownDocuments(node: JSONContent): Promise<JSONContent> {
 }
 
 /** Reuse the existing private destinations, media copying and native answer-key representation. */
-export async function copySharedMaterial(share: Share, tasks: SharedTask[], owner: {uid:string;name:string}, destination: 'files'|'library'): Promise<string> {
+export async function copySharedMaterial(share: Share, tasks: SharedTask[], owner: {uid:string;name:string}, _destination: 'files' = 'files'): Promise<string> {
   if (share.kind === 'media') {await copyMediaToArchive(share,owner.uid);return '/archive';}
   if (share.kind === 'doc') {
     if (!share.src.docKey) throw new Error('This document is unavailable.');
@@ -37,10 +36,6 @@ export async function copySharedMaterial(share: Share, tasks: SharedTask[], owne
     const content = await ownDocuments(mergeKey(data.content ?? {type:'doc',content:[{type:'paragraph'}]},key));
     return {task,data,content};
   }));
-  if (destination === 'library') {
-    for (const {data,content} of prepared) if (data.kind !== 'section') await newLibTask(owner.uid,'',{title:String(data.title || share.title),instructions:String(data.instructions || ''),instrDoc:data.instrDoc ?? null,content});
-    return '/archive';
-  }
   const id = await newSharedDoc(owner,'lesson',share.title);
   if (share.item?.type) await updateDoc(doc(db,'sharedDocs',id),{ltype:share.item.type});
   for (const {task,data,content} of prepared) {

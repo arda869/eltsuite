@@ -208,9 +208,10 @@ service cloud.firestore {
       match /archiveFolders/{folderId} {
         allow read, write: if isSelf(uid) && !learnerAccount();
       }
-      // Tasks kept in the resources library
+      // Standalone tasks are retired: every task lives in a lesson. Old ones can be read and
+      // deleted until scripts/remove-standalone-tasks.mjs removes them; no new ones are made.
       match /libTasks/{taskId} {
-        allow read, write: if isSelf(uid) && !learnerAccount();
+        allow read, delete: if isSelf(uid) && !learnerAccount();
       }
       // Where tasks sit in the resources library's folders
       match /libPlaces/{placeId} {

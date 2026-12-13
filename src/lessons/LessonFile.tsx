@@ -1,3 +1,4 @@
+import { MODE_LABEL, type LessonMode } from '../lib/lessonMode';
 import { Suspense, lazy, useEffect, useState } from 'react';
 import type { JSONContent } from '@tiptap/react';
 import { collection, doc, getDocs, onSnapshot, orderBy, query, setDoc, updateDoc, writeBatch } from 'firebase/firestore';
@@ -75,8 +76,10 @@ export async function saveLessonToFiles(owner: { uid: string; name: string }, cl
   return id;
 }
 
-async function addToClass(rows: LessonRow[], c: ClassDoc, title: string, type: Item['type'] = 'lesson') {
+async function addToClass(rows: LessonRow[], c: ClassDoc, title: string, type: Item['type'] = 'lesson', mode?: LessonMode) {
   const itemId = await addItem(c.id, null, title, Date.now(), type);
+  // The class lesson starts in the file's mode; the class can change it in the lesson's details.
+  if (mode) await updateDoc(doc(db, 'classes', c.id, 'items', itemId), { mode });
   let i = 0;
   for (const r of rows) {
     const taskId = await addTask(c.id, itemId, i++, r.kind, { title: r.title, instructions: r.instructions, content: r.content ?? EMPTY });
@@ -88,16 +91,16 @@ async function addToClass(rows: LessonRow[], c: ClassDoc, title: string, type: I
 }
 
 // From anywhere a lesson file is listed (the organisation library, say): its tasks, then the class.
-export function CopyToClass({ docId, title, type, onClose }: { docId: string; title: string; type?: Item['type']; onClose: () => void }) {
+export function CopyToClass({ docId, title, type, mode, onClose }: { docId: string; title: string; type?: Item['type']; mode?: LessonMode; onClose: () => void }) {
   const [rows, setRows] = useState<LessonRow[] | null>(null);
   useEffect(() => { void Promise.all([getDocs(query(rowsCol(docId), orderBy('order'))), getDocs(notesCol(docId)).catch(() => null)]).then(([tasks, notes]) => {
     const noteMap = Object.fromEntries(notes?.docs.map(entry => [entry.id, String(entry.get('text') ?? '')]) ?? []);
     setRows(tasks.docs.map(entry => ({ id: entry.id, ...(entry.data() as Omit<LessonRow, 'id'>), teacherNotes: noteMap[entry.id] ?? '' })));
   }).catch(() => setRows([])); }, [docId]);
-  return rows ? <AddToClass rows={rows} title={title} type={type} onClose={onClose} /> : null;
+  return rows ? <AddToClass rows={rows} title={title} type={type} mode={mode} onClose={onClose} /> : null;
 }
 
-function AddToClass({ rows, title, type, onClose }: { rows: LessonRow[]; title: string; type?: Item['type']; onClose: () => void }) {
+function AddToClass({ rows, title, type, mode, onClose }: { rows: LessonRow[]; title: string; type?: Item['type']; mode?: LessonMode; onClose: () => void }) {
   const { user } = useAuth();
   const [classes, setClasses] = useState<ClassDoc[] | null>(null);
   const [busy, setBusy] = useState('');
@@ -109,7 +112,7 @@ function AddToClass({ rows, title, type, onClose }: { rows: LessonRow[]; title: 
     if (!taskCount) return;
     setBusy(c.id);
     try {
-      const itemId = await addToClass(chosen, c, title, type);
+      const itemId = await addToClass(chosen, c, title, type, mode);
       window.open(`/class/${c.id}/lesson/${itemId}`, '_blank');
       onClose();
     } catch (e) {
@@ -191,7 +194,9 @@ export function FileLessonMenu({ d, canEdit, hasTasks, hasCommunicative, beforeL
   };
   return <>
     <button type="button" className="btn small-btn lf-lesson-menu" aria-haspopup="menu" onClick={event => openMenuAt(event.currentTarget, [
-      ...(standaloneLive ? [{ label: liveBusy ? 'Starting…' : 'Invite learners', icon: 'groups', hint: hasCommunicative && !liveInvite ? 'Teach communicative activities live from a Class lesson' : 'live, with a code or QR code', disabled: liveBusy || !hasTasks || (hasCommunicative && !liveInvite), onClick: () => void startLive() }, { label: 'Teaching history', icon: 'history', onClick: () => navigate(`/lesson-file/${encodeURIComponent(d.id)}/history`) }, 'sep' as const] : []),
+      ...(['online', 'f2f'] as LessonMode[]).map(m => ({ label: `${d.mode === m ? '✓ ' : ''}${MODE_LABEL[m]} lesson`, icon: m === 'online' ? 'present' : 'print', hint: m === 'online' ? 'taught with ELT Suite' : 'printed or offline', disabled: !canEdit, onClick: () => void updateDoc(doc(db, 'sharedDocs', d.id), { mode: m }) })),
+      'sep' as const,
+      ...(standaloneLive && d.mode !== 'f2f' ? [{ label: liveBusy ? 'Starting…' : 'Invite learners', icon: 'groups', hint: hasCommunicative && !liveInvite ? 'Teach communicative activities live from a Class lesson' : 'live, with a code or QR code', disabled: liveBusy || !hasTasks || (hasCommunicative && !liveInvite), onClick: () => void startLive() }, { label: 'Teaching history', icon: 'history', onClick: () => navigate(`/lesson-file/${encodeURIComponent(d.id)}/history`) }, 'sep' as const] : []),
       { label: 'Add to a class…', icon: 'classes', disabled: !hasTasks, onClick: () => setAdding(true) },
       { label: 'Visual style…', icon: 'design', hint: { adult: 'Adult', exam: 'Exam Prep', young: 'Young learner' }[style], disabled: !canEdit, onClick: () => setStyling(true) },
       'sep' as const,
@@ -200,7 +205,7 @@ export function FileLessonMenu({ d, canEdit, hasTasks, hasCommunicative, beforeL
     {standaloneLive && hasCommunicative && !liveInvite && <span className="lf-live-limit" role="note">Live games: teach from a Class lesson</span>}
     {liveError && <span role="alert" className="rll-error">{liveError}</span>}
     {styling && <StyleDialog value={style} onClose={() => setStyling(false)} onSave={(v) => void updateDoc(doc(db, 'sharedDocs', d.id), { lessonStyle: v }).then(() => setStyling(false))} />}
-    {adding && <CopyToClass docId={d.id} title={d.title} type={d.ltype} onClose={() => setAdding(false)} />}
+    {adding && <CopyToClass docId={d.id} title={d.title} type={d.ltype} mode={d.mode} onClose={() => setAdding(false)} />}
     {liveInviteOpen && liveInvite && <StandaloneLessonInvite code={liveInvite.code} runId={liveInvite.runId} onClose={() => setLiveInviteOpen(false)} onViewRoom={() => navigate(`/resource-hub/lesson/live/${encodeURIComponent(liveInvite.runId)}`)} />}
   </>;
 }

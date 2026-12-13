@@ -1,5 +1,9 @@
 // Symbols from the approved file-icon reference. The page, colour and label stay shared.
 export const FILE_MARKS: Record<string, string> = {
+  // Lesson modes (lib/lessonMode): online is a screen with a play mark on its stand; face-to-face is the
+  // classroom board on its easel, with written lines (the plain lesson mark).
+  "online": "<rect x=\"3.5\" y=\"4\" width=\"17\" height=\"11\" rx=\"2\"/><path d=\"M10.4 7.3v4.4l3.8-2.2z\"/><path d=\"M12 15v4M8.5 19.5h7\"/>",
+  "f2f": "<rect x=\"3.5\" y=\"4\" width=\"17\" height=\"11\" rx=\"2\"/><path d=\"M7 8.3h6.5M7 11.3h4\"/><path d=\"M8.5 15 7 20M15.5 15l1.5 5\"/>",
   "game": "<path d=\"M7.5 7.5h9a4.5 4.5 0 0 1 4.4 5.5l-.8 3.9a2.3 2.3 0 0 1-3.9 1.1l-1.7-1.8h-5l-1.7 1.8a2.3 2.3 0 0 1-3.9-1.1L3.1 13A4.5 4.5 0 0 1 7.5 7.5z\"></path><path d=\"M8 10.8v3.4M6.3 12.5h3.4\"></path><circle cx=\"15.6\" cy=\"11.4\" r=\"1\" fill=\"currentColor\" stroke=\"none\"></circle><circle cx=\"17.4\" cy=\"13.6\" r=\"1\" fill=\"currentColor\" stroke=\"none\"></circle>",
   "lesson": "<rect x=\"3.5\" y=\"4\" width=\"17\" height=\"11\" rx=\"2\"/><path d=\"M7 8.3h6.5M7 11.3h4\"/><path d=\"M8.5 15 7 20M15.5 15l1.5 5\"/>",
   "task": "<path d=\"M4.5 6.8l1.6 1.6 2.9-3M12 6.8h7.5M4.5 12.3l1.6 1.6 2.9-3M12 12.3h7.5M12 17.8h7.5\"></path><rect x=\"4.7\" y=\"16\" width=\"3.6\" height=\"3.6\" rx=\".9\"></rect>",

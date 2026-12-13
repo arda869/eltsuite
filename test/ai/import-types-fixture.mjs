@@ -34,7 +34,6 @@ const data={
  phonchart:{accent:'RP',part:'vowels'},phoncard:{sound:'iː',accent:'RP',show:'sound'},
  dictcut:{word:'camping',pos:'noun',meaning:'staying in a tent for a holiday',example:'We went camping.',ipa:'ˈkæmpɪŋ'},
  linkcard:{url:'https://example.com/resource',title:'Source resource',note:'Open the resource.'},
- investigation:{family:'corpus'},
  'tt-custom':{title:'Observation notes',fields:[{label:'Evidence observed',kind:'long',hint:'Record what happened, not an interpretation.',value:''}]}
 };
 for(const kind of ['analysis','plan','observe','loop','rehearsal','exam','reflection'])data['tt-'+kind]={title:'Teacher development',mode:'complete',fields:[]};

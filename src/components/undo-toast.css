@@ -1,0 +1,14 @@
+.undo-toast-wrap { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 9000; pointer-events: none; }
+.undo-toast { pointer-events: auto; display: flex; align-items: center; gap: 12px; min-height: 36px; max-width: min(560px, calc(100vw - 32px)); padding: 4px 4px 4px 16px; border-radius: 12px; background: #262420; color: #fff; box-shadow: 0 8px 24px rgba(0, 0, 0, .22); font-size: 14px; animation: undo-in .18s ease-out; }
+.undo-toast > span { flex: 1; line-height: 1.4; padding: 4px 0; }
+.undo-toast-btn { height: 30px; padding: 0 12px; border: 0; border-radius: 8px; background: transparent; color: #f6c77a; font: inherit; font-weight: 700; cursor: pointer; }
+.undo-toast-btn:hover, .undo-toast-btn:focus-visible { background: rgba(255, 255, 255, .12); }
+.undo-toast-x { width: 30px; height: 30px; display: grid; place-items: center; border: 0; border-radius: 8px; background: transparent; color: rgba(255, 255, 255, .8); font-size: 18px; cursor: pointer; }
+.undo-toast-x:hover, .undo-toast-x:focus-visible { background: rgba(255, 255, 255, .12); color: #fff; }
+:root[data-theme='dark'] .undo-toast { background: #f3f1ec; color: #262420; }
+:root[data-theme='dark'] .undo-toast-btn { color: #8a4b00; }
+:root[data-theme='dark'] .undo-toast-x { color: #4a4640; }
+:root[data-theme='dark'] .undo-toast-btn:hover, :root[data-theme='dark'] .undo-toast-x:hover { background: rgba(0, 0, 0, .08); }
+@media (max-width: 640px) { .undo-toast-wrap { bottom: 88px; } }
+@keyframes undo-in { from { opacity: 0; transform: translateY(8px); } }
+@media (prefers-reduced-motion: reduce) { .undo-toast { animation: none; } }

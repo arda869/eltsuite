@@ -2951,15 +2951,26 @@ const J = {
       const keys=Object.keys(fs).filter(k=>k.startsWith(pre)&&k.split('/').length===6&&fs[k].kind!=='section'&&!fs[k].family).sort((a,b)=>fs[a].order-fs[b].order);
       const main=keys[0].split('/').pop();const m=fs[keys[0]];m.family=main;m.variant='A';m.variants=['vB'];
       fs[pre+'vB']={...m,variants:undefined,variant:'B',family:main,order:m.order+0.5,instructions:'Learner B reads this one.',content:{type:'doc',content:[{type:'paragraph',content:[{type:'text',text:'Only learner B sees this sentence.'}]}]}};
+      // A second activity with a B version: choosing B is lesson-wide.
+      const main2=keys[1].split('/').pop();const m2=fs[keys[1]];m2.family=main2;m2.variant='A';m2.variants=['vB2'];
+      fs[pre+'vB2']={...m2,variants:undefined,variant:'B',family:main2,order:m2.order+0.5,instructions:'Second activity, learner B.',content:{type:'doc',content:[{type:'paragraph',content:[{type:'text',text:'The second B sentence.'}]}]}};
       localStorage.setItem('mockfs',JSON.stringify(fs));},demo);
     await p.goto(`${BASE}/class/${demo.classId}/lesson/${demo.itemId}`);
     await p.locator('.task-row').first().waitFor();
     await p.getByRole('radio',{name:/^Paper/}).click();
     const page=()=>p.evaluate(()=>[...document.querySelectorAll('.sh-hit > div')].map(e=>e.shadowRoot?.textContent||'').join(' '));
-    await p.locator('.task-row.variant-row').filter({hasText:'Version B'}).click();
+    await p.locator('.task-row.variant-row').filter({hasText:'Version B'}).first().click();
     await p.waitForFunction(()=>[...document.querySelectorAll('.sh-hit > div')].some(e=>e.shadowRoot?.textContent?.includes('Only learner B sees this sentence.')),null,{timeout:10000}).catch(()=>{throw Error('Selecting Version B does not show it on the page')});
     const first=await p.evaluate(()=>{for(const e of document.querySelectorAll('.sh-hit > div')){const t=e.shadowRoot?.querySelector('.ex-text');if(t?.querySelector('.ws-vsign'))return t.firstElementChild?.className;}return null;});
     if(first!=='ws-vsign')throw Error('The B mark is not at the start of the instruction line: '+first);
+    // Lesson-wide: with B chosen, the page shows every activity's B version, and printing starts on Worksheet B.
+    await p.waitForFunction(()=>[...document.querySelectorAll('.sh-hit > div')].some(e=>e.shadowRoot?.textContent?.includes('The second B sentence.')),null,{timeout:10000}).catch(()=>{throw Error('Choosing B does not show the B version of every activity on the page')});
+    await p.getByRole('button',{name:'Print or PDF',exact:true}).click();
+    const ws=p.getByRole('dialog',{name:'Worksheet'});await ws.waitFor();
+    if(await ws.getByRole('radio',{name:'Worksheet B',exact:true}).getAttribute('aria-checked')!=='true')throw Error('Printing should start on Worksheet B when B is chosen');
+    await ws.getByRole('radio',{name:'Worksheet A',exact:true}).click();
+    await axe(p,'Worksheet A and B',A11Y_FOUND);
+    await p.keyboard.press('Escape');await ws.waitFor({state:'hidden'}).catch(async()=>{await ws.getByRole('button',{name:'Cancel'}).click().catch(()=>p.mouse.click(5,5));});
     await p.locator('.task-row').first().click();
     await p.waitForFunction(()=>![...document.querySelectorAll('.sh-hit > div')].some(e=>e.shadowRoot?.textContent?.includes('Only learner B sees this sentence.')),null,{timeout:10000}).catch(()=>{throw Error('Selecting the main task still shows Version B')});
     // A task with no versions can still refer to Learner B.
@@ -3117,7 +3128,7 @@ const J = {
     const ctx=await b.newContext(),p=await ctx.newPage(),errors=[];
     p.on('pageerror',e=>errors.push(e.message));
     await p.goto(BASE+'/game?site=learn');
-    await p.getByRole('heading',{name:'Games now live in lessons'}).waitFor();
+    await p.getByRole('heading',{name:'Games are no longer offered'}).waitFor();
     await p.goto(BASE+'/game/654321?site=main');
     await see(p,'#qz-name','nickname entry from a shared link');
     if(errors.length)throw Error(errors.join('; '));
@@ -3473,6 +3484,29 @@ const J = {
     await s.p.getByRole('button', { name: 'Delete permanently', exact: true }).click();
     await see(s.p, 'text=Your recycle bin is empty', 'restored and permanently queued files removed from the bin');
     await axe(s.p, 'Recycle bin', A11Y_FOUND);
+    await s.p.locator('nav[aria-label="My Files"] button:has-text("Personal Files")').click();
+    await s.p.locator('[data-sel]').filter({ hasText: 'Restore me' }).first().click({ button: 'right' });
+    await s.p.getByRole('menuitem', { name: 'Star', exact: true }).click();
+    await s.p.getByRole('button', { name: /^Starred/ }).click();
+    await see(s.p, 'h1:has-text("Starred")', 'the Starred view');
+    await s.p.locator('[data-sel]').filter({ hasText: 'Restore me' }).first().waitFor();
+    const starredSaved = await s.p.evaluate(() => JSON.parse(localStorage.getItem('mockfs'))['users/teacher1']?.starredFiles?.length);
+    if (starredSaved !== 1) throw new Error('The star was not kept with the teacher: ' + starredSaved);
+    await s.p.locator('[data-sel]').filter({ hasText: 'Restore me' }).first().click({ button: 'right' });
+    await s.p.getByRole('menuitem', { name: 'Remove star', exact: true }).click();
+    await see(s.p, 'text=Nothing starred yet', 'the empty Starred view');
+    await axe(s.p, 'Starred files', A11Y_FOUND);
+    await s.p.locator('nav[aria-label="My Files"] button:has-text("Personal Files")').click();
+    await s.p.locator('[data-sel]').filter({ hasText: 'Restore me' }).first().click({ button: 'right' });
+    await s.p.getByRole('menuitem', { name: /^(Delete|Remove from the library)$/ }).click();
+    const undoToast = s.p.locator('.undo-toast');
+    await undoToast.waitFor();
+    if (!/^Deleted “Restore me/.test(await undoToast.innerText())) throw new Error('The Undo notice must name what was deleted: ' + await undoToast.innerText());
+    await s.p.locator('[data-sel]').filter({ hasText: 'Restore me' }).first().waitFor({ state: 'detached' });
+    await axe(s.p, 'Undo after deleting a file', A11Y_FOUND);
+    await undoToast.getByRole('button', { name: 'Undo', exact: true }).click();
+    await s.p.locator('[data-sel]').filter({ hasText: 'Restore me' }).first().waitFor();
+    await undoToast.waitFor({ state: 'detached' });
     await s.p.evaluate(() => {
       const fs = JSON.parse(localStorage.getItem('mockfs'));
       fs['orgs/o1'] = { name: 'Harbour School', adminEmails: ['teacher@example.com'], teachers: { teacher1: { name: 'Arda' } }, drives: {} };
@@ -3487,6 +3521,113 @@ const J = {
     if (await s.p.locator('.apps-pop a[href="/library"]').count()) throw new Error('Organisation accounts still have a separate Library app.');
     await s.p.keyboard.press('Escape');
     await axe(s.p, 'Unified Files library', A11Y_FOUND);
+    return s;
+  },
+  'My Files on phones: a list, ⋮ opens an action sheet, and + makes something': async (b) => {
+    const s = await session(b);
+    await s.p.evaluate(() => {
+      const fs = JSON.parse(localStorage.getItem('mockfs'));
+      fs['users/teacher1/archiveFolders/phone-term'] = { name: 'Term 2', at: Date.now() };
+      localStorage.setItem('mockfs', JSON.stringify(fs));
+    });
+    await s.p.setViewportSize({ width: 390, height: 844 });
+    await s.p.goto(BASE + '/my-files');
+    await see(s.p, '.ma-list.ma-phone', 'the list on a phone');
+    if (await s.p.locator('.ma-views:visible').count()) throw new Error('Phones should not offer the view switch.');
+    if (await s.p.locator('.ma-add').count()) throw new Error('Phones use the round + button, not + New.');
+    const row = s.p.locator('.ma-lrow').filter({ hasText: 'Term 2' });
+    await row.getByRole('button', { name: 'More for Term 2', exact: true }).click();
+    const sheet = s.p.locator('.ctx-menu.ctx-sheet');
+    await sheet.waitFor();
+    const box = await sheet.boundingBox();
+    if (!box || box.y + box.height < 844 - 48 || box.width < 360) throw new Error('The action sheet should sit at the bottom, full width: ' + JSON.stringify(box));
+    await axe(s.p, 'My Files action sheet on a phone', A11Y_FOUND);
+    await sheet.getByRole('menuitem', { name: 'Cancel', exact: true }).click();
+    await sheet.waitFor({ state: 'detached' });
+    await s.p.getByRole('button', { name: 'New', exact: true }).click();
+    await s.p.locator('.ctx-sheet').getByRole('menuitem', { name: 'Folder', exact: true }).waitFor();
+    await s.p.keyboard.press('Escape');
+    await axe(s.p, 'My Files on a phone', A11Y_FOUND);
+    return s;
+  },
+  'Lessons are online or face-to-face: My Files asks, each mode keeps its own options and icon': async (b) => {
+    const s = await session(b);
+    const open = async (label) => {
+      await s.p.goto(`${BASE}/my-files`);
+      await s.p.getByRole('button', { name: '+ New', exact: true }).click();
+      const [tab] = await Promise.all([s.ctx.waitForEvent('page'), s.p.locator('.ctx-item').filter({ hasText: new RegExp('^' + label) }).click()]);
+      await tab.waitForLoadState();
+      await see(tab, '.lf-header-view', 'the lesson views');
+      return tab;
+    };
+    const online = await open('Online lesson');
+    await see(online, '.lf-header-view [role=radio]:text-is("As a learner")', 'As a learner in an online lesson');
+    await online.getByRole('radio', { name: 'Paper', exact: true }).click();
+    if (await online.getByRole('button', { name: 'Print or PDF', exact: true }).count()) throw new Error('An online lesson should not offer Print or PDF.');
+    await online.close();
+    const f2f = await open('Face-to-face lesson');
+    if (await f2f.locator('.lf-header-view [role=radio]:text-is("As a learner")').count()) throw new Error('A face-to-face lesson has no As a learner view.');
+    await f2f.getByRole('radio', { name: 'Paper', exact: true }).click();
+    await see(f2f, 'button:text-is("Print or PDF")', 'Print or PDF in a face-to-face lesson');
+    // The mode can be changed later, in the Lesson menu.
+    await f2f.locator('.lf-lesson-menu').click();
+    await f2f.getByRole('menuitem', { name: /^Online lesson/ }).click();
+    await see(f2f, '.lf-header-view [role=radio]:text-is("As a learner")', 'As a learner after switching to online');
+    await f2f.close();
+    await s.p.goto(`${BASE}/my-files`);
+    await s.p.getByRole('radio', { name: 'List', exact: true }).click();
+    await see(s.p, '.ma-lrow:has-text("Online lesson") .file-ic.ls-online', 'the online lesson icon in My Files');
+    await axe(s.p, 'Lesson modes in My Files', A11Y_FOUND);
+    return s;
+  },
+  'Games retired: an old Game element shows its questions as an ordinary list, and lessons offer no Games': async (b) => {
+    const s = await session(b);
+    await s.p.evaluate(({ classId, itemId }) => {
+      const fs = JSON.parse(localStorage.getItem('mockfs'));
+      const pre = `classes/${classId}/items/${itemId}/tasks/`;
+      const key = Object.keys(fs).filter((k) => k.startsWith(pre) && k.split('/').length === 6 && fs[k].kind !== 'section').sort((a, b) => fs[a].order - fs[b].order)[0];
+      fs[key].content = { type: 'doc', content: [{ type: 'gameBlock', attrs: { id: 'old1', title: 'Old game' }, content: [{ type: 'paragraph', content: [{ type: 'text', text: 'An old game question.' }] }] }] };
+      localStorage.setItem('mockfs', JSON.stringify(fs));
+    }, s.demo);
+    await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
+    await see(s.p, '.frame-body .ProseMirror :text("An old game question.")', 'the old game’s question in the task');
+    if (await s.p.locator('.game-workspace, .qz-btn').count()) throw new Error('The old game controls should be gone.');
+    await s.p.locator('.task-insert').last().locator('summary').click();
+    const addWin = s.p.getByRole('dialog', { name: 'Add a task' });
+    await addWin.waitFor();
+    if (await addWin.getByText('Games', { exact: true }).count()) throw new Error('Adding a task should not offer Games.');
+    await s.p.keyboard.press('Escape');
+    await axe(s.p, 'A lesson with a retired game', A11Y_FOUND);
+    return s;
+  },
+  'Linguistics elements retired: a saved investigation shows its text, turns into text, and none can be added': async (b) => {
+    const s = await session(b);
+    await s.p.evaluate(({ classId, itemId }) => {
+      const fs = JSON.parse(localStorage.getItem('mockfs'));
+      const pre = `classes/${classId}/items/${itemId}/tasks/`;
+      const key = Object.keys(fs).filter((k) => k.startsWith(pre) && k.split('/').length === 6 && fs[k].kind !== 'section').sort((a, b) => fs[a].order - fs[b].order)[0];
+      fs[key].content = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Before the investigation.' }] }, { type: 'investigation', attrs: { id: 'inv-node', embedId: 'emb-old', family: 'corpus', schemaVersion: 1 } }] };
+      localStorage.setItem('mockfs', JSON.stringify(fs));
+      const ev = { id: 'ev1', text: 'Well, I see your point.', source: 'Tatoeba contributor example', url: '', location: '', licence: '', origin: 'source', shareAllowed: true, consent: false, date: '', context: '' };
+      localStorage.setItem('mocklinguistics', JSON.stringify({ investigations: { 'inv-old': { id: 'inv-old', owner: 'teacher1', type: 'corpus', title: 'Well in talk', fields: {}, evidence: [ev], annotations: [], version: 1, schemaVersion: 1 } }, embeds: { 'emb-old': { id: 'emb-old', owner: 'teacher1', investigationId: 'inv-old', title: 'Well in talk', mode: 'snapshot', prompt: 'What do you notice?', responses: true, data: { schemaVersion: 1, type: 'corpus', title: 'Well in talk', evidence: [ev], annotations: [], fields: {} }, target: { type: 'class', id: classId } } }, responses: {} }));
+    }, s.demo);
+    await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
+    const card = s.p.getByRole('region', { name: 'Well in talk', exact: true });
+    await card.getByText('Well, I see your point.', { exact: true }).waitFor();
+    if (await s.p.getByRole('textbox', { name: 'Your observations and reasoning' }).count()) throw new Error('A retired investigation should not take new responses.');
+    await axe(s.p, 'A lesson with a retired language investigation', A11Y_FOUND);
+    await s.p.getByRole('button', { name: 'Turn into text', exact: true }).click();
+    await see(s.p, '.frame-body .ProseMirror :text("“Well, I see your point.” — Tatoeba contributor example")', 'the investigation as ordinary text');
+    await see(s.p, '.frame-body .ProseMirror :text("What do you notice?")', 'the prompt as ordinary text');
+    if (await card.count()) throw new Error('The investigation card should be gone once it is text.');
+    const ed = s.p.locator('.frame-body .ProseMirror').first();
+    await ed.click();
+    await s.p.keyboard.press('Control+End');
+    await s.p.keyboard.press('Enter');
+    await s.p.keyboard.type('/corpus');
+    await s.p.waitForTimeout(300);
+    if (await s.p.getByRole('option', { name: /Corpus Explorer/ }).count()) throw new Error('The slash menu should not offer Corpus Explorer.');
+    await s.p.keyboard.press('Escape');
     return s;
   },
   'Mobile messages use the whole visible screen': async (b) => {
@@ -4238,7 +4379,7 @@ const J = {
   },
   'Files: every kind opens': async (b) => {
     const s = await session(b);
-    for (const [label, sel] of [['Collab document', '.ProseMirror'], ['Flashcards', 'text=Design the cards'], ['Reading Journal', 'text=CITATION STYLE']]) {
+    for (const [label, sel] of [['Collab document', '.ProseMirror'], ['Flashcards', 'text=No cards yet. Add your first words.'], ['Reading Journal', 'text=CITATION STYLE']]) {
       const tab = await newFile(s, label);
       await see(tab, sel, `a new ${label}`);
       await tab.close();
@@ -4249,7 +4390,7 @@ const J = {
     // Opening a file again, by double-clicking it.
     const card = s.p.locator('.ma-files .ma-card:has-text("flashcards")').first();
     const [tab] = await Promise.all([s.ctx.waitForEvent('page', { timeout: 8000 }), card.dblclick()]);
-    await see(tab, 'text=Design the cards', 'flashcards opened from Files');
+    await see(tab, 'text=No cards yet. Add your first words.', 'flashcards opened from Files');
     return s;
   },
   'Flashcards in Classes and lessons: the teacher chooses the ways and who, and sees each learner': async (b) => {
@@ -4342,15 +4483,43 @@ const J = {
   'Flashcards: import, study modes and progress': async (b) => {
     const s = await session(b);
     const f = await newFile(s, 'Flashcards');
-    await see(f, 'text=Design the cards', 'a new flashcard set');
-    await f.getByRole('button', { name: 'Import', exact: true }).click();
+    await see(f, 'text=No cards yet. Add your first words.', 'a new flashcard set with ways to start');
+    await f.getByRole('button', { name: /Bring a Quizlet set/ }).click();
+    await see(f, 'h2:text-is("Bring a Quizlet set")', 'the Quizlet steps');
     await f.getByLabel('Cards to import').fill('take off\tleave the ground\nlook after\ttake care of\nput off\tmake something happen later\ngive up\tstop trying');
     await see(f, '.fi-table tbody tr >> nth=3', 'the import preview');
     await f.waitForTimeout(300); // the Add button fades in from disabled
     await axe(f, 'Import cards', A11Y_FOUND);
     await f.getByRole('button', { name: 'Add 4 cards', exact: true }).click();
     await see(f, '.fs-count:has-text("4 cards")', 'the imported cards');
-    await f.getByRole('tab', { name: 'Study', exact: true }).click();
+    // Board 19: the six ways to study as tiles, then the words with star, sound and how well each is known.
+    await see(f, '.fsx-tile:has(strong:text-is("Write"))', 'the ways to study on the set page');
+    if (await f.locator('.fsx-tile').count() !== 6) throw Error('The set page should show six ways to study');
+    await see(f, '.fsx-row:has-text("look after"):has-text("take care of")', 'the words as rows');
+    await f.getByRole('button', { name: 'Star look after', exact: true }).click();
+    await see(f, '.fsx-pill:has-text("1 starred")', 'the starred count in the header');
+    await axe(f, 'Flashcard set page', A11Y_FOUND);
+    await f.getByRole('tab', { name: 'Cards', exact: true }).click();
+    await see(f, 'text=Design the cards', 'the cards view keeps Design the cards');
+    // Write: the meaning is shown and the word is written; a wrong word comes back at the end.
+    await f.getByRole('tab', { name: 'Words', exact: true }).click();
+    await f.locator('.fsx-tile:has(strong:text-is("Write"))').click();
+    for (let n = 0; n < 4; n++) {
+      const meaning = (await f.locator('.st-prompt-t').innerText()).trim();
+      const word = { 'leave the ground': 'take off', 'take care of': 'look after', 'make something happen later': 'put off', 'stop trying': 'give up' }[meaning];
+      if (!word) throw Error('Write should show a meaning, got: ' + meaning);
+      await f.getByLabel('Your answer').fill(n === 0 ? 'wrong word' : word.toUpperCase());
+      await f.getByRole('button', { name: 'Check', exact: true }).click();
+      await f.getByRole('button', { name: 'Continue', exact: true }).click();
+    }
+    const again = (await f.locator('.st-prompt-t').innerText()).trim();
+    const againWord = { 'leave the ground': 'take off', 'take care of': 'look after', 'make something happen later': 'put off', 'stop trying': 'give up' }[again];
+    if (!againWord) throw Error('The word written wrong should come back at the end');
+    await f.getByLabel('Your answer').fill(againWord);
+    await f.getByRole('button', { name: 'Check', exact: true }).click();
+    await f.getByRole('button', { name: 'Continue', exact: true }).click();
+    await see(f, 'text=3 of 4 right first time', 'the end of Write');
+    await f.getByRole('button', { name: 'All ways to study' }).click();
     await see(f, '.st-mode:has(strong:text-is("Learn"))', 'the ways to study');
     await axe(f, 'Study', A11Y_FOUND);
     // Flashcards: sort every card into know and still learning.
@@ -4375,6 +4544,10 @@ const J = {
     await see(f, '.st-tq', 'the test questions');
     await f.getByRole('button', { name: 'Check my answers', exact: true }).click();
     await see(f, '.st-score-n', 'the test score');
+    await see(f, '.st-review-g h3:has-text("To practise")', 'the words to practise after the test');
+    await f.keyboard.press('?');
+    await see(f, 'h3:text-is("Studying flashcards")', 'the flashcard keys in the shortcuts');
+    await f.keyboard.press('Escape');
     await f.getByRole('button', { name: 'All ways to study' }).click();
     // Match: pair the tiles.
     await f.locator('.st-mode:has(strong:text-is("Match"))').click();
@@ -4386,6 +4559,11 @@ const J = {
       await f.locator('.st-tile', { hasText: new RegExp(`^${z}$`) }).click();
     }
     await see(f, 'text=That’s your best time.', 'the match result');
+    const firstTime = await f.locator('.st-done h3').innerText();
+    await f.waitForFunction(display => {
+      const saved = localStorage.getItem('ll.matchBest.' + location.pathname.split('/').at(-1));
+      return saved !== null && display === Number(saved).toFixed(1) + ' seconds';
+    }, firstTime);
     await f.getByRole('button', { name: 'All ways to study' }).click();
     // Review: rate a card.
     await f.locator('.st-mode:has(strong:text-is("Review"))').click();

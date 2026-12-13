@@ -12,7 +12,9 @@ import { placeAtPointer } from './placeMenu';
 // <MenuHost/> is mounted once, next to the dialogs.
 
 export type MenuItem = { label: string; icon?: string; onClick: () => void; danger?: boolean; disabled?: boolean; hint?: string } | 'sep';
-type Open = { x: number; y: number; items: MenuItem[]; kbd?: boolean; anchorTop?: number } | null;
+type Open = { x: number; y: number; items: MenuItem[]; kbd?: boolean; anchorTop?: number; sheet?: boolean } | null;
+// On phones a menu is an action sheet: it rises from the bottom, with big rows and Cancel.
+const phoneSheet = () => typeof window !== 'undefined' && window.matchMedia('(max-width: 640px)').matches;
 
 let setter: ((o: Open) => void) | null = null;
 
@@ -21,14 +23,14 @@ export function openMenu(e: React.MouseEvent | MouseEvent, items: MenuItem[]) {
   if (!list.length || !setter) return;
   e.preventDefault();
   e.stopPropagation();
-  setter({ x: e.clientX, y: e.clientY, items: list });
+  setter({ x: e.clientX, y: e.clientY, items: list, sheet: phoneSheet() });
 }
 
 // For a button that opens the same menu (the "…" on a card): opens under the button.
 export function openMenuAt(el: HTMLElement, items: MenuItem[]) {
   const r = el.getBoundingClientRect();
   // Opened from the keyboard (the button has focus): the first item gets it.
-  setter?.({ x: r.left, y: r.bottom + 4, anchorTop: r.top, items, kbd: document.activeElement === el });
+  setter?.({ x: r.left, y: r.bottom + 4, anchorTop: r.top, items, kbd: document.activeElement === el && !phoneSheet(), sheet: phoneSheet() });
 }
 
 export function MenuHost() {
@@ -68,13 +70,14 @@ export function MenuHost() {
           { label: 'Copy the link to this page', icon: 'link', onClick: () => copy(window.location.href) },
         );
       e.preventDefault();
-      setOpen({ x: e.clientX, y: e.clientY, items });
+      setOpen({ x: e.clientX, y: e.clientY, items, sheet: phoneSheet() });
     };
     document.addEventListener('contextmenu', fallback);
     return () => (document.removeEventListener('contextmenu', fallback), void (setter = null));
   }, []);
   useLayoutEffect(() => {
     if (!open || !ref.current) return setPos(null);
+    if (open.sheet) return setPos({ left: 0, top: 0 });
     const r = ref.current.getBoundingClientRect();
     // Right-click: 4 px from the pointer, flipping only at the window's edge.
     if (open.anchorTop === undefined) return setPos(placeAtPointer(open, r));
@@ -89,7 +92,8 @@ export function MenuHost() {
     if (!open) return;
     const close = (e: Event) => {
       if (e.type === 'keydown' && (e as KeyboardEvent).key !== 'Escape') return;
-      if ((e.type === 'mousedown' || e.type === 'pointerdown') && ref.current?.contains(e.target as Node)) return;
+      if ((e.type === 'mousedown' || e.type === 'pointerdown' || e.type === 'touchmove' || e.type === 'wheel') && ref.current?.contains(e.target as Node)) return;
+      if (e.type === 'resize' && open.sheet) return;
       setOpen(null);
     };
     window.addEventListener('mousedown', close, true);
@@ -111,7 +115,9 @@ export function MenuHost() {
   }, [open]);
   if (!open) return null;
   return createPortal(
-    <div ref={ref} className="ctx-menu" role="menu" style={pos ?? { left: open.x, top: open.y, visibility: 'hidden' }} onContextMenu={(e) => e.preventDefault()}>
+    <>
+    {open.sheet && <div className="ctx-scrim" aria-hidden="true" />}
+    <div ref={ref} className={'ctx-menu' + (open.sheet ? ' ctx-sheet' : '')} role="menu" style={open.sheet ? undefined : pos ?? { left: open.x, top: open.y, visibility: 'hidden' }} onContextMenu={(e) => e.preventDefault()}>
       {open.items.map((it, i) =>
         it === 'sep' ? (
           <span key={i} className="ctx-sep" role="separator" />
@@ -133,7 +139,13 @@ export function MenuHost() {
           </button>
         ),
       )}
-    </div>,
+      {open.sheet && (
+        <button type="button" role="menuitem" className="ctx-item ctx-cancel" onClick={() => setOpen(null)}>
+          <span className="ctx-l">Cancel</span>
+        </button>
+      )}
+    </div>
+    </>,
     document.body,
   );
 }

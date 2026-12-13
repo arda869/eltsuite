@@ -1702,43 +1702,12 @@ export function Live() {
 function Games() {
   return (
     <>
-      <p>Add a <b>game</b> to any task from the + menu, or play any task with marked questions as a game. Play it live (the question goes on the big screen, learners answer on their own screens against the clock, and they score more for being quick) or let learners play at their own pace. Questions can be answered on cards, by whacking moles or by popping balloons. Every answer is kept with the class. Add a card pile, a spinning wheel or boxes to open for speaking practice.</p>
+      <p>For warmers, revision and a change of pace, add a <b>card pile</b>, a <b>spinning wheel</b> or <b>boxes to open</b> to any task from the + menu. They suit speaking practice: spin for a topic, turn a card, open a box. Every task with marked questions can also be checked at once, so learners see how they did.</p>
       <div className="gu-grid2">
         <Try title="Spin the wheel for a speaking topic">
           <Wheel />
         </Try>
-        <figure className="gu-fig">
-          <svg viewBox="0 0 320 220" role="img" aria-label="A quiz podium: Blue first with 1250 points, Orange second, Green third">
-            {[
-              { x: 120, h: 120, n: 'Blue', p: 1250, c: '#3667a6', r: '1' },
-              { x: 30, h: 90, n: 'Orange', p: 980, c: '#c8764a', r: '2' },
-              { x: 210, h: 66, n: 'Green', p: 760, c: '#3b7f7a', r: '3' },
-            ].map((b) => (
-              <g key={b.n}>
-                <rect x={b.x} y={200 - b.h} width="80" height={b.h} rx="8" fill={b.c} className="gu-rise" />
-                <text x={b.x + 40} y={200 - b.h + 30} textAnchor="middle" className="gu-s-big" style={{ fill: '#fff' }}>
-                  {b.r}
-                </text>
-                <text x={b.x + 40} y={200 - b.h - 26} textAnchor="middle" className="gu-s-b" style={{ fill: b.c }}>
-                  Team {b.n}
-                </text>
-                <text x={b.x + 40} y={200 - b.h - 10} textAnchor="middle" className="gu-s-small">
-                  {b.p} pts
-                </text>
-              </g>
-            ))}
-          </svg>
-          <figcaption>The podium at the end of a team quiz.</figcaption>
-        </figure>
       </div>
-      <Steps
-        items={[
-          { t: 'Make teams', d: 'Learners join on their devices; ELT Suite makes the teams, or you choose them.' },
-          { t: 'Answer against the clock', d: 'Each question has a timer. Faster right answers win more points.' },
-          { t: 'See the leaderboard', d: 'After each question, the scores and the right answer, so mistakes are talked about at once.' },
-          { t: 'The podium', d: 'The winners at the end, and every answer saved for you to look at later.' },
-        ]}
-      />
       <Tip>Puzzles too: <b>crosswords</b> and <b>word searches</b> are made for you from a list of words and clues.</Tip>
     </>
   );
