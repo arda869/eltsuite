@@ -1380,9 +1380,11 @@ service cloud.firestore {
       allow write: if isSelf(uid);
     }
     // Switches for the whole app.
+    // admin/stock says which stock services have a key (set, last four, when checked) and never
+    // holds a key. Only the server writes it (functions/stock/keys.js), so no browser can.
     match /admin/{key} {
       allow read: if signedIn();
-      allow write: if isOwner();
+      allow write: if isOwner() && key != 'stock';
     }
     // The public site reads the sign-up switch before anyone signs in.
     match /publicSettings/signup {
