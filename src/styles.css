@@ -9453,6 +9453,10 @@ details[open] > summary.chevron-after::after { transform: rotate(180deg); }
 .th-needs { display: flex; flex-wrap: wrap; gap: 4px; }
 .th-need { display: inline-flex; align-items: center; height: 24px; padding: 0 8px; border-radius: 999px; font-size: 12px; font-weight: 600; text-decoration: none; background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--ink); }
 .th-need.calm { background: var(--paper-soft, #f3f2ef); color: var(--muted); font-weight: 500; }
+/* Work waiting for the teacher: a warm tag with the count in ink (board 17). */
+.th-need.wait { gap: 4px; background: color-mix(in srgb, #c8764a 16%, var(--paper, #fff)); color: color-mix(in srgb, #8c4a2a 80%, var(--ink)); }
+.th-need.wait b { color: var(--ink); font-weight: 700; }
+.th-need.wait:hover { background: color-mix(in srgb, #c8764a 24%, var(--paper, #fff)); }
 .th-card-actions { display: flex; align-items: center; gap: 8px; }
 .th-card-actions .btn { min-height: 30px; }
 @media (max-width: 760px) { .th-today { grid-template-columns: 1fr; } .th-next-actions .th-teach { margin-left: 0; } }
@@ -9537,3 +9541,37 @@ details[open] > summary.chevron-after::after { transform: rotate(180deg); }
 /* Lesson file icons: online and face-to-face differ a little, both still lessons. */
 .file-ic.ls-online .fp { fill: color-mix(in srgb, #c8764a 14%, var(--paper)); }
 .file-ic.ls-f2f .fp { fill: var(--paper); stroke-dasharray: none; }
+:root[data-theme='dark'] .th-need.wait { color: #f0c3a8; }
+
+/* Class page rows (board 17): the kind as an icon tile, a line under the title, then what the
+   learners have done, what waits for marking and who has it open now. */
+.item .item-main { flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.item .item-main .title { flex: none; }
+.item-sub { font: 12px/1.3 var(--sans); color: var(--soft); }
+.kind-tile { --kc: var(--accent-text, var(--accent)); flex: none; width: 36px; height: 36px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; color: color-mix(in srgb, var(--kc) 85%, var(--ink)); background: color-mix(in srgb, var(--kc) 13%, var(--paper)); }
+.kind-tile[data-type='homework'] { --kc: #3667a6; }
+.kind-tile[data-type='exam'] { --kc: #7a4fa3; }
+.kind-tile[data-type='practice'] { --kc: #a8701f; }
+.kind-tile[data-type='flashcards'] { --kc: #487d87; }
+.kind-tile.small { width: 24px; height: 24px; border-radius: 6px; }
+.item.is-hidden .kind-tile { opacity: 0.6; }
+.item-menu .kind-choice { display: flex; align-items: center; gap: 8px; }
+.item-menu .kind-choice.on { font-weight: 600; background: var(--selected); }
+.item-state { display: inline-flex; align-items: center; gap: 8px; flex: 0 1 auto; min-width: 0; flex-wrap: wrap; }
+.item-state:empty { display: none; }
+.state-chip { display: inline-flex; align-items: center; height: 24px; padding: 0 8px; border-radius: 6px; font: 600 12px var(--sans); text-decoration: none; white-space: nowrap; }
+.state-chip.wait { background: color-mix(in srgb, #c8764a 16%, var(--paper)); color: color-mix(in srgb, #8c4a2a 80%, var(--ink)); }
+.state-chip.wait:hover { background: color-mix(in srgb, #c8764a 24%, var(--paper)); }
+.item-here, .item-progress { display: inline-flex; align-items: center; gap: 4px; font: 12px var(--sans); color: var(--soft); white-space: nowrap; }
+.item-progress { gap: 8px; }
+.online-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #2f9e5b; box-shadow: 0 0 0 2px var(--paper); flex: none; }
+.item-bar { display: inline-block; width: 64px; height: 4px; border-radius: 999px; background: var(--hair); overflow: hidden; }
+.item-bar i { display: block; height: 100%; background: var(--accent); border-radius: inherit; }
+.lessons .indent { padding-left: 52px; }
+.rail-face { position: relative; }
+.rail-face .online-dot { position: absolute; right: -2px; bottom: -2px; }
+:root[data-theme='dark'] .state-chip.wait { color: #f0c3a8; }
+@media (max-width: 700px) {
+  .lessons .indent { padding-left: 0; }
+  .item-state { order: 8; flex-basis: 100%; padding-left: 48px; }
+}

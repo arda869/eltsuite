@@ -70,6 +70,18 @@ export function itemResult(item: Item, answers: AnswerDoc[]): ItemResult {
   return { status, score, total, pct, late: mine.some((a) => a.late), tasksDone: checked.length, tasksTotal, submittedAt: examSubmittedAt || Math.max(0, ...checked.map((a) => a.submittedAt ?? 0)) || undefined };
 }
 
+// How far the class has got with one item: learners who have handed it in (or finished it)
+// and learners who have started, out of all the learners in the class.
+export function itemProgress(item: Item, byLearner: Map<string, AnswerDoc[]>, learnerIds: string[]) {
+  let done = 0, started = 0;
+  for (const id of learnerIds) {
+    const s = itemResult(item, byLearner.get(id) ?? []).status;
+    if (s === 'submitted' || s === 'marked') done++;
+    else if (s === 'in-progress') started++;
+  }
+  return { done, started, of: learnerIds.length };
+}
+
 export const minutesOf = (a: Attendance) => (a.corrected ?? a.minutes) || 0;
 
 const cell = (v: string | number) => (/[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));

@@ -3930,13 +3930,19 @@ const J = {
     await see(d, '.ProseMirror [data-font][style*="Consolas"]', 'font replacement');
     await d.getByRole('button', { name: 'Close find and replace', exact: true }).click();
     await s.p.goto(BASE + '/class/' + s.demo.classId);
-    const picks = s.p.locator('.sel.type-pick');
-    await picks.first().waitFor();
-    const widths = await picks.evaluateAll((els) => els.map((el) => ({ width: el.getBoundingClientRect().width, clipped: el.querySelector('.sel-v').scrollWidth > el.querySelector('.sel-v').clientWidth })));
-    if (widths.some((v) => v.clipped || Math.abs(v.width - widths[0].width) > 1)) throw new Error('Lesson dropdowns are clipped or different widths.');
-    if (await picks.first().locator('xpath=..').getAttribute('title')) throw new Error('A browser tooltip covers the lesson dropdown choices.');
-    await picks.first().click();
-    await see(s.p, '.sel-list [role="option"]', 'styled lesson type options without a browser tooltip');
+    // SOW-004 (board 17): a row shows its kind as an icon tile and the kind changes from the
+    // row's ••• menu, so there is no longer a type dropdown on every row to keep the same width.
+    const tiles = s.p.locator('.item .kind-tile');
+    await tiles.first().waitFor();
+    if (await s.p.locator('.item .sel.type-pick').count()) throw new Error('A type dropdown is still on a lesson row.');
+    const sizes = await tiles.evaluateAll((els) => els.map((el) => { const r = el.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; }));
+    if (sizes.some(([w, h]) => w !== 36 || h !== 36)) throw new Error('Kind tiles are not all 36 px: ' + JSON.stringify(sizes));
+    const first = s.p.locator('.item').first();
+    await first.getByRole('button', { name: 'More', exact: true }).click();
+    const kinds = first.getByRole('menuitemradio');
+    if ((await kinds.allInnerTexts()).map((t) => t.trim()).join(',') !== 'Lesson,Homework,Exam,Practice') throw new Error('The ••• menu does not offer the four kinds.');
+    if ((await first.locator('[role="menuitemradio"][aria-checked="true"]').count()) !== 1) throw new Error('The current kind is not the one checked.');
+    await s.p.keyboard.press('Escape');
     return s;
   },
 

@@ -71,11 +71,15 @@ export function itemNeeds(answers: NeedsAnswer[], item: NeedsItem): Needs & { ta
   return out;
 }
 
-// "2 to mark", "1 correction". Nothing when nothing waits.
-export function needsLabels(n: Partial<Needs> & { join?: number }): { kind: 'mark' | 'corrections' | 'join'; n: number; text: string }[] {
-  const out: { kind: 'mark' | 'corrections' | 'join'; n: number; text: string }[] = [];
-  if (n.mark) out.push({ kind: 'mark', n: n.mark, text: `${n.mark} to mark` });
-  if (n.corrections) out.push({ kind: 'corrections', n: n.corrections, text: `${n.corrections} ${n.corrections === 1 ? 'correction' : 'corrections'}` });
-  if (n.join) out.push({ kind: 'join', n: n.join, text: `${n.join} ${n.join === 1 ? 'request' : 'requests'} to join` });
+// "2 to mark", "1 correction". Nothing when nothing waits. `label` is the words after the number.
+export type NeedLabel = { kind: 'mark' | 'corrections' | 'join'; n: number; label: string; text: string };
+export function needsLabels(n: Partial<Needs> & { join?: number }): NeedLabel[] {
+  const out: NeedLabel[] = [];
+  const add = (kind: NeedLabel['kind'], count: number | undefined, label: string) => {
+    if (count) out.push({ kind, n: count, label, text: `${count} ${label}` });
+  };
+  add('mark', n.mark, 'to mark');
+  add('corrections', n.corrections, n.corrections === 1 ? 'correction' : 'corrections');
+  add('join', n.join, n.join === 1 ? 'request to join' : 'requests to join');
   return out;
 }

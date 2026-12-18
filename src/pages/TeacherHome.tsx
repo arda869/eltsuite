@@ -2,7 +2,7 @@ import { isTrainerIn, useMyOrg } from '../lib/admin';
 import { ask } from '../lib/ask';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { collection, doc, onSnapshot, updateDoc } from 'firebase/firestore';
+import { collection, doc, onSnapshot, query, updateDoc, where } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { useAuth } from '../lib/auth';
 import { classDates, updateClass, type ClassDoc, type Item } from '../lib/classes';
@@ -17,6 +17,7 @@ import { TopBar } from '../components/TopBar';
 import { MainNav } from './ColleaguesPage';
 import { NewClassDialog } from '../components/NewClassDialog';
 import { LearnerActivity } from '../components/LearnerActivity';
+import { classNeeds, needsLabels, type NeedsAnswer } from '../lib/needs';
 
 function greeting() {
   const h = new Date().getHours();
@@ -43,6 +44,25 @@ export function useClassDetails(ids: string[]) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
   return { items, live };
+}
+
+// Answers that wait for the teacher in each class (work to mark, corrections sent back),
+// kept live so the counts change without a reload.
+export function useClassWaiting(ids: string[]) {
+  const [waiting, setWaiting] = useState<Record<string, NeedsAnswer[]>>({});
+  const key = ids.join(',');
+  useEffect(() => {
+    const unsubs = ids.map((id) =>
+      onSnapshot(
+        query(collection(db, 'classes', id, 'answers'), where('waiting', '==', true)),
+        (s) => setWaiting((m) => ({ ...m, [id]: s.docs.map((d) => d.data() as NeedsAnswer) })),
+        () => setWaiting((m) => ({ ...m, [id]: [] })),
+      ),
+    );
+    return () => unsubs.forEach((u) => u());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  return waiting;
 }
 
 export function TeacherHome() {
@@ -105,6 +125,7 @@ export function TeacherHome() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [deleted.length]);
   const { items, live } = useClassDetails(active.map((c) => c.id));
+  const waiting = useClassWaiting(active.map((c) => c.id));
 
   const learners = active.reduce((n, c) => n + (c.learnerCount ?? 0), 0);
   const firstName = (user?.displayName || user?.email?.split('@')[0] || '').split(' ')[0];
@@ -307,6 +328,7 @@ export function TeacherHome() {
                 const teaching = isLive(live[c.id]);
                 const next = nextLesson(list);
                 const needs = attention.filter((a) => a.classId === c.id);
+                const waits = needsLabels(classNeeds(waiting[c.id] ?? [], list ?? []));
                 const shared = c.teacherId !== user?.uid;
                 return (
                   <div key={c.id} className="class-card has-cover" style={{ ['--accent' as string]: t.accent, ['--accent-text' as string]: t.text }}>
@@ -322,7 +344,13 @@ export function TeacherHome() {
                       {classDates(c) ? ` · ${classDates(c)}` : ''}
                     </span>
                     <span className="th-needs">
-                      {needs.length ? needs.map((a) => <Link key={a.title} to={a.to} className="th-need">{a.title}</Link>) : <span className="th-need calm">Nothing needs you</span>}
+                      {waits.map((w) => (
+                        <Link key={w.kind} to={`/class/${c.id}`} className="th-need wait" data-need={w.kind} aria-label={`${w.text} in ${c.name}`}>
+                          <b>{w.n}</b> {w.label}
+                        </Link>
+                      ))}
+                      {needs.map((a) => <Link key={a.title} to={a.to} className="th-need">{a.title}</Link>)}
+                      {!waits.length && !needs.length && <span className="th-need calm">Nothing needs you</span>}
                     </span>
                     <span className="code">{shared ? (c.coTeachers?.[user?.uid ?? '']?.role === 'viewer' ? 'Viewer · shared with you' : 'Co-teacher · shared with you') : `Class code ${c.classCode}`}</span>
                     <span className="th-card-actions">
