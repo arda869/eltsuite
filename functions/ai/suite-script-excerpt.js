@@ -5,7 +5,7 @@ export const EXCERPT_CONTEXT = 2;
 export const EXCERPT_MAX_SEGMENTS = 12;
 export const EXCERPT_MAX_LINES = 80;
 const MAX_SEGMENT_CHARS = 8000;
-const COMMAND_REACH = 6;
+const COMMAND_REACH = 40;
 
 const references = text => [...text.matchAll(/ELTSUITE-\d{4}-\d{4}-\d{4}-\d{4}/g)].map(match => match[0]).sort();
 const balance = line => {
@@ -31,6 +31,27 @@ export function problemLines(problems) {
 }
 
 /**
+ * The lines to look at: each problem's line and, when the reader quotes the text it stopped at (as JSON
+ * errors do: “…"sealed": no,…”), the line holding that text, found from the problem's line on.
+ */
+export function problemFocus(source, problems) {
+  const lines = String(source).split('\n');
+  const focus = new Set();
+  for (const problem of problems ?? []) {
+    const match = typeof problem === 'string' && problem.match(/^Line (\d+):/);
+    if (!match) continue;
+    const line = Number(match[1]);
+    focus.add(line);
+    const quoted = problem.match(/\.\.\.([\s\S]+?)\.\.\./);
+    const piece = quoted?.[1].split('\n').map(part => part.trim()).filter(part => part.length >= 4).sort((a, b) => b.length - a.length)[0];
+    if (!piece) continue;
+    const found = lines.findIndex((text, index) => index >= line - 1 && text.includes(piece));
+    if (found >= 0) focus.add(found + 1);
+  }
+  return [...focus].sort((a, b) => a - b);
+}
+
+/**
  * The parts of the script around each problem line: two lines either side, and the rest of a command
  * that runs on past its line. Line 1 (the SuiteScript v1 header) is never included.
  */
@@ -38,15 +59,17 @@ export function suiteScriptExcerpt(source, problems, { context = EXCERPT_CONTEXT
   const lines = String(source).split('\n');
   const last = lines.length;
   const ranges = [];
-  for (const line of problemLines(problems)) {
+  for (const line of problemFocus(source, problems)) {
     if (line < 1 || line > last) continue;
     let from = Math.max(2, line - context), to = Math.min(last, Math.max(line, 2) + context);
-    let depth = 0;
-    for (let at = Math.max(line, 2); at <= Math.min(last, line + COMMAND_REACH); at++) {
-      if (at > line && (/^\s*@/.test(lines[at - 1]) || !lines[at - 1].trim())) break;
+    // A problem on a command that runs over several lines takes the whole command, up to its close.
+    // An unclosed command keeps only its own context: the fix is near where it opens.
+    const first = Math.max(line, 2);
+    let depth = balance(lines[first - 1] ?? '');
+    for (let at = first + 1; depth > 0 && at <= Math.min(last, first + COMMAND_REACH); at++) {
+      if (/^@/.test(lines[at - 1]) || !lines[at - 1].trim()) break;
       depth += balance(lines[at - 1]);
-      if (at > to) to = at;
-      if (depth <= 0) break;
+      if (depth <= 0) to = Math.max(to, at);
     }
     if (from > to) continue;
     const previous = ranges.at(-1);

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { problemLines, suiteScriptExcerpt, validateExcerptResult, spliceExcerpt, excerptChanges, EXCERPT_MAX_LINES } from '../../functions/ai/suite-script-excerpt.js';
+import { problemLines, problemFocus, suiteScriptExcerpt, validateExcerptResult, spliceExcerpt, excerptChanges, EXCERPT_MAX_LINES } from '../../functions/ai/suite-script-excerpt.js';
 
 const lines = Array.from({ length: 40 }, (_, index) => index === 0 ? 'SuiteScript v1' : `Line ${index + 1} of the lesson.`);
 lines[19] = '@task(title: "Past simple", showScore: yes)';
@@ -20,6 +20,11 @@ test('the header is never sent, close problems share one part and an open comman
   assert.ok(!near[0].text.startsWith('SuiteScript v1'));
   const open = ['SuiteScript v1', '@task(title: "A")', '@gap(answers: [', '"went",', '"go"', ']', ')', 'Text one.', 'Text two.', 'Text three.', 'Text four.'].join('\n');
   assert.deepEqual(suiteScriptExcerpt(open, ['Line 3: Unclosed command']).map(({ from, to }) => [from, to]), [[2, 7]]);
+  const block = ['SuiteScript v1', '@question(', '  type: "Board game",', '  data: {', ...Array.from({ length: 12 }, (_, index) => `    "key${index}": ${index === 9 ? 'no' : 'true'},`), '  }', ')', 'After the command.', 'Far away.'].join('\n');
+  assert.deepEqual(suiteScriptExcerpt(block, ['Line 2: Unexpected token']).map(({ from, to }) => [from, to]), [[2, 18]], 'A problem reported where a long command opens takes the whole command');
+  const long = ['SuiteScript v1', '@question(', '  type: "Board game",', '  data: {', ...Array.from({ length: 70 }, (_, index) => `    "key${index}": ${index === 40 ? 'no' : 'true'},`), '  }', ')'].join('\n');
+  assert.deepEqual(problemFocus(long, ['Line 2: Unexpected token \'o\', ..."key40": no,\n    "key41"... is not valid JSON']), [2, 45]);
+  assert.deepEqual(suiteScriptExcerpt(long, ['Line 2: Unexpected token \'o\', ..."key40": no,\n    "key41"... is not valid JSON']).map(({ from, to }) => [from, to]), [[2, 4], [43, 47]], 'A long command sends where it opens and the line the reader quoted, not all of it');
 });
 
 test('a script with problems everywhere is capped, so a whole lesson never goes', () => {

@@ -52,12 +52,12 @@ test('Fix with AI sends only the lines with problems and their context, and retu
   const reply = await suiteScriptRepair({ auth: { uid: 't', token: {} }, data: { ...request, requestId: 'repair_excerpt_1', scope: 'task', source, problems: ['Line 16: Unclosed SuiteScript command.'] } }, { db: workingDb(records), uid: 't', enabled: 'true', generateFn });
   assert.equal(sent.length, 1);
   const shown = JSON.stringify(sent[0].input);
-  assert.deepEqual(sent[0].input.excerpts.map(part => [part.firstLine, part.lastLine]), [[14, 22]]);
+  assert.deepEqual(sent[0].input.excerpts.map(part => [part.firstLine, part.lastLine]), [[14, 18]]);
   assert.ok(!shown.includes('SuiteScript v1'), 'The header stays out');
   assert.ok(!shown.includes('sentence 2.') && !shown.includes('sentence 31.'), 'Lines far from the problem stay out');
   assert.equal(reply.status, 'completed');
   assert.equal(reply.suggestion.source, source.replace('words"', 'words")'));
-  assert.equal(reply.suggestion.lines, 9);
+  assert.equal(reply.suggestion.lines, 5);
   assert.deepEqual(reply.suggestion.changes.map(change => change.from), [14]);
   assert.equal(records['aiFeatureUsage/t/days/' + new Date().toISOString().slice(0, 10)].counts.lessonActivities, 1, 'One use is counted');
 });
