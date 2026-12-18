@@ -6,7 +6,7 @@ import { build } from 'esbuild';
 
 Error.stackTraceLimit = 0;
 const bundle = await build({ stdin: { contents: "export * from './src/communicative/engine.ts'; export * from './src/communicative/results.ts';", resolveDir: process.cwd() }, bundle: true, write: false, format: 'esm', platform: 'node' });
-const { initialActivity, transition, validateActivity, stateForLearner, configForLearner, activityResult, sealRoomState, unsealRoomState, accountWords, sameAccount, dealPartners, pairJoin, pairShareBlocked, ACTIVITY_KINDS, PAIR_PERSONAL_COMMANDS } = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].text).toString('base64'));
+const { initialActivity, transition, validateActivity, stateForLearner, configForLearner, activityResult, sealRoomState, unsealRoomState, accountWords, sameAccount, dealPartners, pairJoin, pairShareBlocked, ACTIVITY_KINDS, PAIR_PERSONAL_COMMANDS, auctionOutcome } = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].text).toString('base64'));
 
 const teacher = { id: 'teacher', teacher: true };
 const as = id => ({ id, teacher: false });
@@ -101,6 +101,19 @@ test('4.08 a tie goes to the bid accepted first, each lot is settled once, only 
   s = host(c, host(c, s, 'next'), 'open');
   assert.equal(s.auction.lot, 1); assert.deepEqual(s.auction.bids, []); assert.deepEqual(s.auction.submitted, []);
   assert.throws(() => bid(c, s, 'red2', 221), /from 0 to 220/);
+});
+
+test('4.08 a tie reads the same for the teacher and the learners: two sentences, the winner named', () => {
+  const c = auction();
+  let s = host(c, start(c, teamPeople), 'open');
+  s = bid(c, s, 'red1', 60); s = bid(c, s, 'blue1', 60);
+  s = host(c, host(c, s, 'close'), 'reveal');
+  const lot = s.auction.ledger[0];
+  assert.equal(auctionOutcome(c, s, lot), 'Red bought it for 60. A tie at 60. Red bid first.');
+  assert.equal(auctionOutcome(c, s, lot, 'red'), 'Your team bought it for 60. A tie at 60. Your team bid first.');
+  assert.equal(auctionOutcome(c, s, lot, 'blue'), 'Red bought it for 60. A tie at 60. Red bid first.');
+  const none = { ...lot, winner: null, paid: 0, tie: [] };
+  assert.equal(auctionOutcome(c, s, none), 'Nobody bought this sentence.');
 });
 
 test('4.08 no sale, a correct purchase earns a star, a spent budget and the end of the auction', () => {

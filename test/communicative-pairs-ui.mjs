@@ -97,8 +97,8 @@ try {
   await bid(a, 60); await bid(b, 60);
   await t.getByRole('button', { name: 'Close bidding', exact: true }).click(); await stable(t);
   await t.getByRole('button', { name: 'Reveal bids', exact: true }).click(); await stable(t);
-  await a.getByText('Your team bought it for 60. A tie at 60: Your team bid first.', { exact: true }).waitFor();
-  await b.getByText('Red team bought it for 60. A tie at 60: Red team bid first.', { exact: true }).waitFor();
+  await a.getByText('Your team bought it for 60. A tie at 60. Your team bid first.', { exact: true }).waitFor();
+  await b.getByText('Red team bought it for 60. A tie at 60. Red team bid first.', { exact: true }).waitFor();
   await t.getByText('A tie at 60. Red team bid first.', { exact: true }).waitFor();
   const balances = await t.evaluate(({ classId }) => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).find(([k]) => k.startsWith(`classes/${classId}/activities/`) && k.includes('fixture-sealedBids/rooms/'))[1].state.auction.balances, { classId: d.classId });
   assert.deepEqual(balances, { red: { left: 240, stars: 0 }, blue: { left: 230, stars: 0 } }, 'each winning bid is charged once and only the winner pays');

@@ -1296,6 +1296,11 @@ var teamOf = (s, personId) => {
   return p ? p.teamId ?? p.id : "";
 };
 var teamName = (c, s, team) => c.settings.teamNames?.[team] ?? s.people.find((p) => p.id === team)?.name ?? "Team";
+function auctionOutcome(c, s, lot, selfTeam = "") {
+  if (!lot.winner) return "Nobody bought this sentence.";
+  const name = lot.winner === selfTeam ? "Your team" : teamName(c, s, lot.winner);
+  return `${name} bought it for ${lot.paid}.${lot.tie.length > 1 ? ` A tie at ${lot.paid}. ${name} bid first.` : ""}`;
+}
 var teamsOf = (c, people) => {
   const named = Object.keys(c.settings.teamNames ?? {}), all = [...new Set(people.map((p) => p.teamId ?? p.id))];
   return [...named.filter((t) => all.includes(t)), ...all.filter((t) => !named.includes(t))];
@@ -2284,6 +2289,7 @@ export {
   PAIR_REVEAL_LABEL,
   accountWords,
   allHandedIn,
+  auctionOutcome,
   bingoCards,
   bingoClaim,
   boardArt,

@@ -1,7 +1,7 @@
 import { useEffect, useState, type ComponentType, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { plainText, type ActivityConfig, type ActivityItem, type ActivityPicture, type Participant } from './model';
 import { budgetOf, isEvidence, type PairKind } from './pairModel';
-import { accountWords, allHandedIn, matchOf, sameAccount, teamName, teamOf, type Auction, type AuctionLot } from './pairActivities';
+import { accountWords, allHandedIn, auctionOutcome, matchOf, sameAccount, teamName, teamOf, type Auction } from './pairActivities';
 import type { ActivityAction, ActivityState } from './state';
 import { isGameKind } from './gameModel';
 import { GameRoomsSummary, TeamGameStage } from './TeamGameStage';
@@ -39,11 +39,6 @@ export function PairStage(props: PairStageProps) {
 const STEP: Record<Auction['step'], string> = { ready: 'Bidding not open yet', open: 'Bidding open', closed: 'Bidding closed', revealed: 'Bids revealed' };
 const bidText = (amount: number | null) => amount === null ? '—' : amount === 0 ? 'Pass' : String(amount);
 
-function lotOutcome(c: ActivityConfig, s: ActivityState, lot: AuctionLot, selfTeam = '') {
-  const name = (t: string) => t === selfTeam ? 'Your team' : teamName(c, s, t);
-  if (!lot.winner) return 'Nobody bought this sentence.';
-  return `${name(lot.winner)} bought it for ${lot.paid}.${lot.tie.length > 1 ? ` A tie at ${lot.paid}: ${name(lot.winner)} bid first.` : ''}`;
-}
 function Verdict({ item, correct }: { item: ActivityItem; correct: boolean }) {
   return <div className={`ca-pair-verdict ${correct ? 'ok' : 'no'}`}><b>{correct ? 'Correct sentence' : 'Incorrect sentence'}</b>
     {!correct && item.correction && <span>Correct version: <q>{item.correction}</q></span>}{item.note && <small>{item.note}</small>}</div>;
@@ -110,7 +105,7 @@ function SealedBids({ c, s, selfId, teacher, canAct, send, body, Wait }: PairSta
   return <div className="ca-pair-bids learner">
     <div className="ca-pair-bar">{where}</div>
     <div className="ca-pair-lotcard"><div className="ca-pair-sentence">{item ? body(item) : null}</div>
-      {current && item && <><p className="ca-pair-outcome" role="status">{lotOutcome(c, s, current, team)}</p><Verdict item={item} correct={current.correct} />
+      {current && item && <><p className="ca-pair-outcome" role="status">{auctionOutcome(c, s, current, team)}</p><Verdict item={item} correct={current.correct} />
         <ul className="ca-pair-allbids" aria-label="Every bid">{current.bids.map(b => <li key={b.team} className={b.team === current.winner ? 'won' : ''}><span>{b.team === team ? 'Your team' : name(b.team)}</span><b>{bidText(b.amount)}</b></li>)}</ul></>}
     </div>
     {step}

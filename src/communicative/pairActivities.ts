@@ -43,6 +43,12 @@ export const PAIR_REVEAL_LABEL: Partial<Record<PairKind, string>> = { compareAcc
 // Without teams, each learner bids for themselves.
 export const teamOf = (s: Pick<ActivityState, 'people'>, personId: string) => { const p = s.people.find(x => x.id === personId); return p ? p.teamId ?? p.id : ''; };
 export const teamName = (c: ActivityConfig, s: Pick<ActivityState, 'people'>, team: string) => c.settings.teamNames?.[team] ?? s.people.find(p => p.id === team)?.name ?? 'Team';
+/** What a settled sentence says, the same for the teacher and the learners. `selfTeam` reads as “Your team”. */
+export function auctionOutcome(c: ActivityConfig, s: Pick<ActivityState, 'people'>, lot: Pick<AuctionLot, 'winner' | 'paid' | 'tie'>, selfTeam = ''): string {
+  if (!lot.winner) return 'Nobody bought this sentence.';
+  const name = lot.winner === selfTeam ? 'Your team' : teamName(c, s, lot.winner);
+  return `${name} bought it for ${lot.paid}.${lot.tie.length > 1 ? ` A tie at ${lot.paid}. ${name} bid first.` : ''}`;
+}
 // Teams keep the order of the class groups; anyone bidding alone follows.
 const teamsOf = (c: ActivityConfig, people: readonly Participant[]) => { const named = Object.keys(c.settings.teamNames ?? {}), all = [...new Set(people.map(p => p.teamId ?? p.id))]; return [...named.filter(t => all.includes(t)), ...all.filter(t => !named.includes(t))]; };
 export const matchOf = (p: Partners | undefined, personId: string) => p?.matches.find(m => m.people.includes(personId));
