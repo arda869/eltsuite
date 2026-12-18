@@ -99,6 +99,8 @@ jobs:
         run: node --test test/video-model.test.mjs test/video-provider.test.mjs test/video-inline.test.mjs
       - name: Lesson mode rules
         run: node --test test/lesson-modes.test.mjs
+      - name: Searchable PDF text keeps every word findable
+        run: node --test test/pdf-text.test.mjs
       - name: Video access rules and service checks
         run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-video-editor "node test/video-access.mjs"
       - name: Google and password sign-in retain the same identity

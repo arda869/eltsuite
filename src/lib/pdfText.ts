@@ -38,8 +38,11 @@ export function textLayerWords(host: HTMLElement): LayerWord[] {
   return out;
 }
 
-// The standard PDF font covers Latin-1; other characters are left out of the hidden text.
-export const latin = (t: string) => t.normalize('NFC').replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[–—]/g, '-').replace(/…/g, '...').replace(/[^\x20-\x7e\xa0-\xff]/g, '');
+// The standard PDF font covers Latin-1. A letter outside it keeps its base letter (ş → s, ł → l), so a
+// search still finds the word; anything with no Latin form is left out of the hidden text.
+const BASE_LETTER: Record<string, string> = { ı: 'i', İ: 'I', ł: 'l', Ł: 'L', đ: 'd', Đ: 'D', ħ: 'h', Ħ: 'H', œ: 'oe', Œ: 'OE', ŋ: 'n', ĸ: 'k', ſ: 's' };
+const toLatin1 = (ch: string) => (ch <= '\xff' ? ch : BASE_LETTER[ch] ?? ch.normalize('NFD').replace(/[\u0300-\u036f]/g, ''));
+export const latin = (t: string) => [...t.normalize('NFC').replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[–—]/g, '-').replace(/…/g, '...')].map(toLatin1).join('').replace(/[^\x20-\x7e\xa0-\xff]/g, '');
 
 // Write the words, invisibly, onto the current jsPDF page. k turns CSS pixels into the PDF's units,
 // ml and mt are the page margins in those units, and from is where this page starts in the host.
