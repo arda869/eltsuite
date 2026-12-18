@@ -5,8 +5,7 @@ import { EditorClassContext, useEditorClass } from './context';
 import { UiIcon } from '../components/UiIcon';
 import { useAuth } from '../lib/auth';
 import { tell } from '../lib/ask';
-import { CopyToast } from '../components/WorkWindows';
-import { createPortal } from 'react-dom';
+import { Toast } from '../components/Window';
 import { useEffect, useRef, useState } from 'react';
 import { EditorContent, useEditor, type Editor, type JSONContent } from '@tiptap/react';
 import { isSuiteScript, parseSuiteScript, toSuiteScript } from '../lib/suiteScript';
@@ -188,7 +187,7 @@ export function InstrEditor({ places = [], doc, text, classId: givenClass, lesso
       </div>
       <DefinitionPop editor={editor} open={defOpen} onClose={() => setDefOpen(false)} />
       {!sourceMode && <LinkPop editor={editor} open={linkOpen} onClose={() => setLinkOpen(false)} places={places} />}
-      {copyToast && createPortal(<CopyToast message={copyToast} onDismiss={() => setCopyToast('')} />, document.body)}
+      {copyToast && <Toast message={copyToast} onDismiss={() => setCopyToast('')} />}
       {sourceMode && <SuiteScriptSourceEditor
         editor={editor}
         previewLearnerSeat={suiteScriptLearnerSeat}
