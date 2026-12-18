@@ -6,7 +6,11 @@ const p=text=>({type:'paragraph',content:textNodes(text)});
 const answerLine=(text,id)=>{const content=[];let k=0;String(text||'').split(/(\[\[[^\]]+\]\])/).forEach(part=>{const m=/^\[\[([^\]]+)\]\]$/.exec(part);if(m)content.push({type:'gap',attrs:{id:`${id}_g${k++}`,answers:m[1].split('/').map(x=>x.trim()).filter(Boolean),caseSensitive:false}});else if(part)content.push({type:'text',text:part});});return {type:'paragraph',content};};
 const paragraphs=text=>String(text||'').split(/\n\s*\n/).filter(Boolean).map(p);
 const communicativePicture=(src,alt)=>src?{src,alt:alt||'Activity picture'}:undefined;
+// Snap cards arrive as a card and the cards that match it (“;” between them); counters use the board card shape.
+const snapCards=cards=>cards.map(card=>[card.title,...String(card.match??'').split(';')].map(x=>String(x??'').trim()).filter(Boolean));
 function communicativeCard(card,id,kind,index){
+ if(kind==='snap')card={...card,options:String(card.match??'').split(';').map(x=>x.trim()).filter(Boolean),match:''};
+ if(kind==='counters'){const {move,...rest}=card;card={...rest,special:['start','finish'].includes(card.special)?card.special:''};}
  const {title,text,picture,alt,matchPicture,matchAlt,...extra}=card;
  const content=[...paragraphs(text)];
  if(picture)content.push({type:'paragraph',content:[{type:'picture',attrs:{src:picture,alt:alt||title||'Activity picture',size:'m',mark:''}}]});
@@ -41,6 +45,8 @@ export function importRequirements(elements=[]){
    const kind=e.kind.slice(3),cards=d.cards??[];
    if(kind==='spot'&&(cards.length!==2||cards.some(card=>!card.picture)||!d.differences?.length))return [...explicit,'Spot the difference: add both pictures and mark differences before starting.'];
    if(kind!=='passWrite'&&cards.some(card=>!card.title?.trim()&&!card.text?.trim()&&!card.picture))return [...explicit,'Complete the empty communicative cards before starting.'];
+   if(kind==='snap'&&(snapCards(cards).flat().length<6||!snapCards(cards).some(group=>group.length>1)))return [...explicit,'Snap: add at least six cards, with at least two that match, before starting.'];
+   if(kind==='counters'&&(cards.length>36||!cards.some(card=>card.special==='start')||(d.counterWin!=='points'&&!cards.some(card=>card.special==='finish'))))return [...explicit,'Counters on a board: use up to 36 spaces, with a Start space and a Finish space, before starting.'];
    if(kind==='tiles'){const rows=d.tileRows??3,cols=d.tileCols??3,need=rows*(cols-1)+(rows-1)*cols;if(cards.length!==need||cards.some(card=>!card.title?.trim()||!card.match?.trim()))return [...explicit,`Four-sided tiles: a ${rows} × ${cols} grid needs ${need} complete pairs before starting.`];}
    if(['dominoes','memory'].includes(kind)&&cards.some(card=>!card.match&&!card.matchPicture))return [...explicit,'Add the matching half of each pair before starting.'];
    if(kind==='bingo'&&cards.length<=d.gridSize*d.gridSize)return [...explicit,'Add more Bingo items than spaces on the card before starting.'];
@@ -89,7 +95,7 @@ export function nativeImportedElements(elements=[],prefix='import',{addBank=true
   else if(e.kind==='speaking')nodes=[...paragraphs(e.prompt),{type:'speakingPractice',attrs:{id,...d,contextSeeded:true,contextApplied:true,feedbackMode:'task',focusOptions:[d.focus],lessonId:''}}];
   else if(e.kind.startsWith('ca-')){
    const kind=e.kind.slice(3),settings={mode:'class'};
-   for(const field of ['boardStyle','boardCentre','mover','learnerCalls','gridSize','layout','lowLabel','highLabel','seconds','timerDirection','timerFor','timerSize','colours','pinsVisible','pinMove','memoryLayout','mazeCols','mazeDiagonal','logicRows','logicColumns','logicSolution','formTitle','formColumns','passLines','tileRows','tileCols'])if(d[field]!==undefined)settings[field]=d[field];
+   for(const field of ['boardStyle','boardCentre','mover','learnerCalls','gridSize','layout','lowLabel','highLabel','seconds','timerDirection','timerFor','timerSize','colours','pinsVisible','pinMove','memoryLayout','mazeCols','mazeDiagonal','logicRows','logicColumns','logicSolution','formTitle','formColumns','passLines','tileRows','tileCols','snapPenalty','counterCols','counterOccupied','counterWin','counterAccept'])if(d[field]!==undefined)settings[field]=d[field];
    if(kind==='languageMaze')settings.mazePath=(d.mazePath??[]).map(n=>id+'_card'+n);
    if(kind==='spot')settings.differences=(d.differences??[]).map((difference,n)=>({id:id+'_difference'+n,...difference}));
    nodes=[{type:'communicativeActivity',attrs:{id,kind,instruction:d.instruction,settings},content:d.cards.map((card,n)=>communicativeCard(card,id,kind,n))}];
