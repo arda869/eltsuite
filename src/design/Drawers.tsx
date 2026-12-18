@@ -5,18 +5,26 @@ import { useArchive } from '../lib/archive';
 import { audioUrl } from '../lib/media';
 import { tell } from '../lib/ask';
 import type { Ctx } from './Editor';
+import { CheckDrawer } from './CheckDrawer';
+import { UiIcon } from '../components/UiIcon';
+import { StylesDrawer, TeamTemplates } from './StylesDrawer';
+import { CommentsDrawer } from './Comments';
+import { VersionsDrawer } from './Versions';
+import { findLayers, moveLayer } from './pageOrder';
+import { canUnlock, styleProps, stylesOf } from './styles';
+import { openMenuAt } from '../components/ContextMenu';
 import { startDrag } from './dnd';
-import { ensureFont, PICK_SIZES as SIZES, TEXT_STYLES, blobOf, type El, type ShapeKind } from './model';
+import { clean, ensureFont, PICK_SIZES as SIZES, TEXT_STYLES, blobOf, type El, type ShapeKind } from './model';
 import { drawPage, shapePath, textHeight, isLine } from './render';
 import { TEMPLATES, type Tpl } from './templates';
 import { drawnImages, searchPictures, type WebPic } from './assets';
 
-export type DrawerKey = 'ai' | 'templates' | 'elements' | 'figures' | 'text' | 'pictures' | 'people' | 'teach' | 'draw' | 'layers';
+export type DrawerKey = 'ai' | 'templates' | 'elements' | 'figures' | 'text' | 'pictures' | 'people' | 'teach' | 'draw' | 'layers' | 'check' | 'styles' | 'comments' | 'versions';
 
 export function Drawer({ k, cx, onClose, onAiOpen }: { k: DrawerKey|null; cx: Ctx; onClose: () => void; onAiOpen?:()=>void }) {
   const [seenAi,setSeenAi]=useState(k==='ai');
   useEffect(()=>{if(k==='ai')setSeenAi(true);},[k]);
-  const title = k?{ ai:'AI images', templates: 'Templates', elements: 'Elements', figures: 'Charts & maps', text: 'Text', pictures: 'Pictures', people: 'Scene', teach: 'Teaching tools', draw: 'Draw', layers: 'Layers' }[k]:'';
+  const title = k?{ ai:'AI images', templates: 'Templates', elements: 'Elements', figures: 'Charts & maps', text: 'Text', pictures: 'Pictures', people: 'Scene', teach: 'Teaching tools', draw: 'Draw', layers: 'Layers', check: 'Check before printing', styles: 'Styles', comments: 'Comments', versions: 'Versions' }[k]:'';
   return (
     <div className="dz-dr">
       <div className="dz-dr-head">
@@ -34,6 +42,10 @@ export function Drawer({ k, cx, onClose, onAiOpen }: { k: DrawerKey|null; cx: Ct
         {k === 'teach' && <Teach cx={cx} />}
         {k === 'draw' && <Draw cx={cx} />}
         {k === 'layers' && <Layers cx={cx} />}
+        {k === 'check' && <CheckDrawer cx={cx} />}
+        {k === 'styles' && <StylesDrawer cx={cx} />}
+        {k === 'comments' && <CommentsDrawer cx={cx} />}
+        {k === 'versions' && <VersionsDrawer cx={cx} />}
       </div>
     </div>
   );
@@ -79,6 +91,14 @@ function Templates({ cx }: { cx: Ctx }) {
       <p className="dz-dr-note">A template is added as new pages after this one. Change the words and pictures to make it yours.</p>
       <h3 className="dz-dr-h">For your class</h3>
       {list(group('teach'))}
+      <TeamTemplates cx={cx} />
+      {!cx.learnerUser && (
+        <>
+          <h3 className="dz-dr-h">From a PDF</h3>
+          <p className="dz-dr-note">Bring in pages from a PDF to change. Its words become text you can edit, and the original stays as it is.</p>
+          <button type="button" className="btn dz-dr-btn" onClick={() => cx.openWin('pdf')} disabled={!cx.canEdit}>Bring in pages from a PDF…</button>
+        </>
+      )}
       <h3 className="dz-dr-h">Blank pages</h3>
       <div className="dz-sizes">
         {SIZES.map((s) => (
@@ -209,6 +229,8 @@ const IPA = ['iː', 'ɪ', 'e', 'æ', 'ɑː', 'ɒ', 'ɔː', 'ʊ', 'uː', 'ʌ', '�
 
 function TextDrawer({ cx }: { cx: Ctx }) {
   useEffect(() => void TEXT_STYLES.forEach((s) => s.el.font && void ensureFont(s.el.font)), []);
+  // The first four are the design's own styles, so a box added here follows them (D06).
+  const styles = stylesOf(cx.meta);
   const addText = (el: Partial<El>) => {
     const w = Math.min(cx.page.w - 120, el.size && el.size > 40 ? 620 : 460);
     const e = { t: 'text' as const, color: '#262420', lh: 1.4, align: 'left' as const, ...el };
@@ -226,7 +248,7 @@ function TextDrawer({ cx }: { cx: Ctx }) {
     <>
       <div className="dz-textstyles">
         {TEXT_STYLES.map((s) => (
-          <button key={s.k} type="button" onClick={() => addText(s.el)} style={{ fontFamily: `"${s.el.font}"`, fontWeight: s.el.bold ? 700 : 400, fontSize: Math.min(30, Math.max(14, (s.el.size ?? 20) * 0.5)), letterSpacing: s.el.ls ? s.el.ls / 2 : undefined, color: s.el.color, textTransform: s.el.upper ? 'uppercase' : undefined }}>
+          <button key={s.k} type="button" onClick={() => addText(s.k in styles ? { ...s.el, ...clean(styleProps(styles[s.k])), style: s.k } : s.el)} style={{ fontFamily: `"${s.el.font}"`, fontWeight: s.el.bold ? 700 : 400, fontSize: Math.min(30, Math.max(14, (s.el.size ?? 20) * 0.5)), letterSpacing: s.el.ls ? s.el.ls / 2 : undefined, color: s.el.color, textTransform: s.el.upper ? 'uppercase' : undefined }}>
             {s.name}
           </button>
         ))}
@@ -485,9 +507,11 @@ function LayerIcon({ t }: { t: El['t'] }) {
 }
 
 function Layers({ cx }: { cx: Ctx }) {
-  const list = [...cx.here].reverse();
   const [renaming, setRenaming] = useState('');
   const [dragId, setDragId] = useState('');
+  const [query, setQuery] = useState('');
+  const all = [...cx.here].reverse();
+  const list = findLayers(all, query, nameOf);
   const move = (from: string, to: string) => {
     const order = [...cx.here];
     const a = order.findIndex((e) => e.id === from);
@@ -499,41 +523,87 @@ function Layers({ cx }: { cx: Ctx }) {
     order.forEach((e, i) => e.z !== i + 1 && (p[e.id] = { z: i + 1 }));
     cx.patch(p);
   };
-  if (!list.length) return <p className="dz-dr-note">Nothing on this page yet. Things you add appear here, the top one first.</p>;
+  // Up the list is towards the front. Said aloud, so it is clear where it went.
+  const step = (e: El, dir: number) => {
+    const p = moveLayer(cx.here, e.id, dir);
+    if (!Object.keys(p).length) return cx.say(dir > 0 ? `${nameOf(e)} is already at the front.` : `${nameOf(e)} is already at the back.`);
+    cx.patch(p, 'layer-' + e.id);
+    const at = cx.here.length - (p[e.id]?.z ?? e.z) + 1;
+    cx.say(`${nameOf(e)} moved to ${at} of ${cx.here.length}, counting from the front.`);
+  };
+  const keys = (ev: React.KeyboardEvent, e: El) => {
+    if (ev.altKey && (ev.key === 'ArrowUp' || ev.key === 'ArrowDown')) return ev.preventDefault(), step(e, ev.key === 'ArrowUp' ? (ev.shiftKey ? 999 : 1) : ev.shiftKey ? -999 : -1);
+    if (ev.key === 'F2') return ev.preventDefault(), setRenaming(e.id);
+    if (ev.key === 'ArrowUp' || ev.key === 'ArrowDown') {
+      ev.preventDefault();
+      const rows = [...(ev.currentTarget.closest('ul')?.querySelectorAll<HTMLButtonElement>('.dz-lname') ?? [])];
+      rows[rows.indexOf(ev.currentTarget as HTMLButtonElement) + (ev.key === 'ArrowUp' ? -1 : 1)]?.focus();
+    }
+  };
+  if (!all.length) return <p className="dz-dr-note">Nothing on this page yet. Things you add appear here, the top one first.</p>;
   return (
-    <ul className="dz-layers">
-      {list.map((e) => (
-        <li
-          key={e.id}
-          className={(cx.sel.some((s) => s.id === e.id) ? 'on' : '') + (e.hidden ? ' off' : '') + (dragId === e.id ? ' dragging' : '')}
-          draggable={cx.canEdit}
-          onDragStart={() => setDragId(e.id)}
-          onDragOver={(ev) => ev.preventDefault()}
-          onDrop={() => (move(dragId, e.id), setDragId(''))}
-          onDragEnd={() => setDragId('')}
-        >
-          <span className="dz-grip" aria-hidden="true">⋮⋮</span>
-          {renaming === e.id ? (
-            <input autoFocus onFocus={(ev) => ev.target.select()} defaultValue={nameOf(e)} onBlur={(ev) => (cx.patch({ [e.id]: { name: ev.target.value.trim() || undefined } }), setRenaming(''))} onKeyDown={(ev) => ev.key === 'Enter' && (ev.target as HTMLInputElement).blur()} aria-label="Name" />
-          ) : (
-            <button type="button" className="dz-lname" onClick={(ev) => cx.select(ev.shiftKey ? [...cx.sel.map((s) => s.id), e.id] : [e.id])} onDoubleClick={() => setRenaming(e.id)}>
-              <span className={'dz-lk t-' + e.t} aria-hidden="true"><LayerIcon t={e.t} /></span>
-              {nameOf(e)}
-              {e.ver && <em className="dz-ver">{e.ver}</em>}
-            </button>
-          )}
-          <button type="button" className="dz-ib sm" onClick={() => cx.patch({ [e.id]: { hidden: !e.hidden } })} aria-label={e.hidden ? 'Show' : 'Hide'} data-tip={e.hidden ? 'Show' : 'Hide'}>
-            {e.hidden ? (
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M3 3l18 18M10.6 6.1A9.9 9.9 0 0 1 12 6c5 0 9 6 9 6a17 17 0 0 1-2.6 3.2M6.6 6.6C4.4 8.1 3 12 3 12s4 6 9 6a8.6 8.6 0 0 0 4.4-1.2" /></svg>
-            ) : (
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M3 12s4-6 9-6 9 6 9 6-4 6-9 6-9-6-9-6z" /><circle cx="12" cy="12" r="2.6" /></svg>
-            )}
-          </button>
-          <button type="button" className={'dz-ib sm' + (e.locked ? ' on' : '')} onClick={() => cx.patch({ [e.id]: { locked: !e.locked } })} aria-label={e.locked ? 'Unlock' : 'Lock'} data-tip={e.locked ? 'Unlock' : 'Lock'}>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><rect x="5" y="11" width="14" height="9" rx="2" />{e.locked ? <path d="M8 11V8a4 4 0 0 1 8 0v3" /> : <path d="M8 11V8a4 4 0 0 1 7.5-2" />}</svg>
-          </button>
-        </li>
-      ))}
-    </ul>
+    <>
+      <label className="dz-layer-find">
+        <span className="sr-only">Find on this page</span>
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4 4" /></svg>
+        <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Find on this page" />
+      </label>
+      {!list.length && <p className="dz-dr-note">Nothing on this page is called “{query.trim()}”.</p>}
+      <ul className="dz-layers" aria-label="Layers, the front one first">
+        {list.map((e) => {
+          const fixed = !canUnlock(e, cx.meta);
+          return (
+            <li
+              key={e.id}
+              className={(cx.sel.some((s) => s.id === e.id) ? 'on' : '') + (e.hidden ? ' off' : '') + (dragId === e.id ? ' dragging' : '')}
+              draggable={cx.canEdit && !query}
+              onDragStart={() => setDragId(e.id)}
+              onDragOver={(ev) => ev.preventDefault()}
+              onDrop={() => (move(dragId, e.id), setDragId(''))}
+              onDragEnd={() => setDragId('')}
+            >
+              <span className="dz-grip" aria-hidden="true">⋮⋮</span>
+              {renaming === e.id ? (
+                <input autoFocus onFocus={(ev) => ev.target.select()} defaultValue={nameOf(e)} onBlur={(ev) => (cx.patch({ [e.id]: { name: ev.target.value.trim() || undefined } }), setRenaming(''))} onKeyDown={(ev) => (ev.key === 'Enter' ? (ev.target as HTMLInputElement).blur() : ev.key === 'Escape' && setRenaming(''))} aria-label="Name" />
+              ) : (
+                <button type="button" className="dz-lname" onClick={(ev) => cx.select(ev.shiftKey ? [...cx.sel.map((s) => s.id), e.id] : [e.id])} onDoubleClick={() => setRenaming(e.id)} onKeyDown={(ev) => keys(ev, e)} aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown F2" aria-describedby="dz-layer-keys">
+                  <span className={'dz-lk t-' + e.t} aria-hidden="true"><LayerIcon t={e.t} /></span>
+                  {nameOf(e)}
+                  {e.hidden && <span className="sr-only">, hidden</span>}
+                  {e.locked && <span className="sr-only">, locked</span>}
+                  {e.ver && <em className="dz-ver">{e.ver}</em>}
+                </button>
+              )}
+              <button type="button" className="dz-ib sm" onClick={() => cx.patch({ [e.id]: { hidden: !e.hidden } })} aria-label={e.hidden ? `Show ${nameOf(e)}` : `Hide ${nameOf(e)}`} data-tip={e.hidden ? 'Show' : 'Hide, here and in downloads'}>
+                {e.hidden ? (
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M3 3l18 18M10.6 6.1A9.9 9.9 0 0 1 12 6c5 0 9 6 9 6a17 17 0 0 1-2.6 3.2M6.6 6.6C4.4 8.1 3 12 3 12s4 6 9 6a8.6 8.6 0 0 0 4.4-1.2" /></svg>
+                ) : (
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M3 12s4-6 9-6 9 6 9 6-4 6-9 6-9-6-9-6z" /><circle cx="12" cy="12" r="2.6" /></svg>
+                )}
+              </button>
+              <button type="button" className={'dz-ib sm' + (e.locked ? ' on' : '')} disabled={fixed && !!e.locked} onClick={() => cx.patch({ [e.id]: { locked: !e.locked } })} aria-label={fixed ? `${nameOf(e)} is fixed by the template` : e.locked ? `Unlock ${nameOf(e)}` : `Lock ${nameOf(e)}`} data-tip={fixed ? 'Fixed by the template' : e.locked ? 'Unlock' : 'Lock'}>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><rect x="5" y="11" width="14" height="9" rx="2" />{e.locked ? <path d="M8 11V8a4 4 0 0 1 8 0v3" /> : <path d="M8 11V8a4 4 0 0 1 7.5-2" />}</svg>
+              </button>
+              <button
+                type="button"
+                className="dz-ib sm"
+                aria-label={`More for ${nameOf(e)}`}
+                data-tip="More"
+                onClick={(ev) => openMenuAt(ev.currentTarget, [
+                  { label: 'Rename', icon: 'rename', hint: 'F2', onClick: () => setRenaming(e.id) },
+                  { label: 'Bring forward', icon: 'next', hint: 'Alt+↑', onClick: () => step(e, 1) },
+                  { label: 'Send backward', icon: 'prev', hint: 'Alt+↓', onClick: () => step(e, -1) },
+                  { label: 'Bring to front', icon: 'layerUp', hint: 'Alt+Shift+↑', onClick: () => step(e, 999) },
+                  { label: 'Send to back', icon: 'layerDown', hint: 'Alt+Shift+↓', onClick: () => step(e, -999) },
+                ])}
+              >
+                <UiIcon name="more" size={15} />
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      <p id="dz-layer-keys" className="dz-dr-note small">Alt and the arrow keys move a layer forward or back. F2 renames it. Hidden things are left out of every download.</p>
+    </>
   );
 }

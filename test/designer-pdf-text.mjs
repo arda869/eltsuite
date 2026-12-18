@@ -59,6 +59,32 @@ try {
   assert.doesNotMatch(text, /lighthouse/, 'Words under a cover stay hidden in the PDF');
   console.log('PASS a Designer PDF has searchable text, turned text included, and covered words stay hidden');
 
+  // Choose pages and format makes PDFs too: for screens, and for a print shop with bleed and crop marks.
+  // Both keep the words searchable, and the bleed moves the page, not the words off it.
+  for (const pdf of ['screen', 'print']) {
+    await page.evaluate((kind) => { window.__kind = kind; }, pdf);
+    const path = await save(() => {
+      const d = window.__design, kind = window.__kind;
+      return window.__tools.saveExport({ format: 'pdf', pdf: kind, bleedMm: kind === 'print' ? 3 : 0, marks: kind === 'print', name: 'Harbour ' + kind, env: d.env, pages: [{ page: d.pages[0], els: d.els, n: 1 }] });
+    }, `designer-text-${pdf}.pdf`);
+    const [one] = await words(path);
+    assert.match(one, /Harbour\s*market\s*words/, `A ${pdf} PDF from Choose pages and format can be searched: ` + one);
+    assert.doesNotMatch(one, /lighthouse/, `Words under a cover stay hidden in a ${pdf} PDF`);
+    const doc = await getDocument({ data: new Uint8Array(readFileSync(path)), useSystemFonts: true }).promise;
+    try {
+      const pg = await doc.getPage(1);
+      const item = (await pg.getTextContent()).items.find((i) => /Harbour/.test(i.str));
+      const [, , , , x, y] = item.transform;
+      const [, , w, h] = pg.view;
+      // 'Harbour' starts 60 of 794 page pixels in, 80 + about 27 down; on a print page that is after the bleed and marks.
+      const trimX = pdf === 'print' ? (3 + 2 + 5 + 2) * 72 / 25.4 : 0; // bleed + MARK_SLUG (gap, length, 2)
+      const pageW = w - 2 * trimX;
+      assert.ok(Math.abs(x - (trimX + 60 * pageW / 794)) < 6, `The hidden words sit over the page in a ${pdf} PDF (x ${x.toFixed(1)}, page width ${pageW.toFixed(1)})`);
+      assert.ok(y > h / 2, `The hidden words are near the top of a ${pdf} PDF page`);
+    } finally { await doc.destroy(); }
+  }
+  console.log('PASS PDFs for screens and for print (bleed and crop marks) have searchable words over the page');
+
   const cardsPath = await save(() => { const d = window.__design; return window.__tools.downloadCards(d.pages, d.els, d.env, 'Harbour cards', 2, 2, false); }, 'designer-cards.pdf');
   const cards = (await words(cardsPath)).join(' ');
   assert.match(cards, /Harbour\s*market\s*words/, 'Cut-out cards can be searched: ' + cards);

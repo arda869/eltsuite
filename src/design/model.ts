@@ -100,12 +100,43 @@ export type El = {
   gap?: number;
   // Editable chart, table or map. Designer owns the visual; Classes owns its questions.
   figure?: Figure;
+  // What a picture shows, for people who can't see it; or that it is only decoration.
+  alt?: string;
+  decorative?: boolean;
+  // Making in bulk: the table column that fills this thing (its words, or its picture).
+  field?: string;
+  // A named text style (D06): changing the style changes every text box that uses it.
+  style?: string;
+  // Fixed by a team template's owner (D06): locked in every copy, and only unlocked in the template.
+  fixed?: boolean;
+  // A picture with its background taken away (D10): the original picture and the mask kept, so the
+  // cut-out can be changed again or the original put back.
+  cut?: { src: string; iw: number; ih: number; mask?: string };
 };
 
 // A scene's backdrop (`scene`, drawn in the house style behind everything), where its floor meets the
 // wall (`horizon`, as a part of the page's height) and a caption for the panel in a story.
-export type DPage = { id: string; order: number; w: number; h: number; bg: string; name?: string; scene?: string; horizon?: number; caption?: string };
-export type DMeta = { accent?: string; aiStyle?: string; aiReference?: string; type?: 'image' | 'storyboard'; charMedia?: Record<string, string> };
+// Guides stay on the page while you work (page pixels from the left and from the top); they are never
+// drawn in a download. A page made in bulk remembers the template it came from and its row's name.
+export type DPage = { id: string; order: number; w: number; h: number; bg: string; name?: string; scene?: string; horizon?: number; caption?: string; guides?: { x?: number[]; y?: number[] }; bulk?: { from: string; key: string; row?: number } };
+// Print settings for the whole design: the unit guides are shown in, whether they show or are locked,
+// and the safe print area (mm from each edge) shown on the page and used by the checks.
+export type PrintSettings = { unit?: 'mm' | 'px'; guidesHidden?: boolean; guidesLocked?: boolean; safe?: number; showSafe?: boolean };
+// Styles and a team's kit (D06): named text styles, colour palettes, type pairs and logos. A design
+// its owner shares as a team template (`template`) offers its pages and its kit to everyone it is
+// shared with; a copy remembers where it came from (`from`) and is never changed by the template.
+export type TStyle = { name: string; font?: string; size?: number; bold?: boolean; italic?: boolean; underline?: boolean; color?: string; lh?: number; ls?: number; upper?: boolean; align?: 'left' | 'center' | 'right' };
+export type Palette = { name: string; colours: string[] };
+export type TypePair = { name: string; heading: string; body: string };
+export type Logo = { name: string; img: string; w: number; h: number };
+export type DMeta = {
+  accent?: string; aiStyle?: string; aiReference?: string; type?: 'image' | 'storyboard'; charMedia?: Record<string, string>; print?: PrintSettings;
+  styles?: Record<string, TStyle>; palettes?: Palette[]; pairs?: TypePair[]; logos?: Logo[];
+  template?: { name: string; about?: string; at: number };
+  from?: { file: string; title: string; at: number };
+  // Where pages brought in from a PDF came from (D09): the original stays as its own file.
+  pdfSources?: { file?: string; title: string; at: number }[];
+};
 export type ArtView = 'front' | 'tql' | 'left' | 'tqr' | 'right' | 'back';
 export const VIEWS: { k: ArtView; name: string; short: string }[] = [
   { k: 'left', name: 'Left profile', short: 'L' },
@@ -138,22 +169,8 @@ export const saveMeta = (id: string, m: DMeta) => setDoc(metaRef(id), clean(m), 
 
 // ------------------------------------------------------------------ sizes
 
-export const MM = 96 / 25.4;
-export type SizeKey = 'a4' | 'a4l' | 'a5' | 'a3' | 'letter' | 'slide' | 'square' | 'story' | 'card' | 'banner';
-export const SIZES: { k: SizeKey; name: string; about: string; w: number; h: number }[] = [
-  { k: 'a4', name: 'Portrait (A4)', about: '210 × 297 mm', w: 794, h: 1123 },
-  { k: 'a4l', name: 'A4 landscape', about: '297 × 210 mm', w: 1123, h: 794 },
-  { k: 'a5', name: 'Small portrait (A5)', about: '148 × 210 mm', w: 559, h: 794 },
-  { k: 'a3', name: 'A3 poster', about: '297 × 420 mm', w: 1123, h: 1587 },
-  { k: 'letter', name: 'US Letter', about: '8.5 × 11 in', w: 816, h: 1056 },
-  { k: 'slide', name: 'Slide', about: '16:9, for the board', w: 1280, h: 720 },
-  { k: 'square', name: 'Square post', about: '1080 × 1080', w: 1080, h: 1080 },
-  { k: 'story', name: 'Phone story', about: '1080 × 1920', w: 1080, h: 1920 },
-  { k: 'card', name: 'Flashcard', about: 'A6, 148 × 105 mm', w: 559, h: 397 },
-  { k: 'banner', name: 'Classroom banner', about: '3:1, for the wall', w: 1500, h: 500 },
-];
-// Paper sizes are A4 (and A3 for posters); Letter and A5 stay listed only so older pages keep their name.
-export const PICK_SIZES = SIZES.filter((s) => s.k !== 'letter' && s.k !== 'a5');
+export { MM } from './units';
+export { SIZES, PICK_SIZES, type SizeKey } from './units';
 
 // ------------------------------------------------------------------ fonts
 
@@ -214,6 +231,17 @@ export function ensureFont(f: string): Promise<void> {
     );
   }
   return loaded.get(f)!;
+}
+// Whether a font's files arrived, so its words draw in it. One that didn't is drawn in a standard font;
+// downloads say so first (D03). Asking again tries to fetch it again.
+export async function fontWorks(f: string, again = false): Promise<boolean> {
+  if (again) loaded.delete(f);
+  await ensureFont(f);
+  try {
+    return (await document.fonts.load(`16px "${f}"`)).length > 0;
+  } catch {
+    return false;
+  }
 }
 
 // ------------------------------------------------------------------ colours

@@ -1,11 +1,16 @@
 import { NSelect } from '../components/Select';
+import { deleteField, doc, updateDoc } from 'firebase/firestore';
+import { db } from '../lib/firebase';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { openMenuAt } from '../components/ContextMenu';
 import type { Ctx } from './Editor';
-import { FONTS, MM, PICK_SIZES, SIZES, SWATCHES, VIEWS, ensureFont, type ArtView, type El, type Fx } from './model';
+import { FONTS, MM, PICK_SIZES, SIZES, SWATCHES, VIEWS, clean, ensureFont, metaRef, type ArtView, type El, type Fx } from './model';
 import { SCENES } from './art/scenes';
 import { isLine, textHeight } from './render';
 import { nameOf } from './Drawers';
+import { mmToPx, pxToMm, paperMm } from './units';
+import { SAFE_MM } from './checks';
+import { canUnlock, matchesStyle, STYLE_KEYS, styleProps, stylesOf } from './styles';
 import { FigureProps } from './FigureProps';
 
 // The settings for what's selected, or for the page when nothing is.
@@ -23,7 +28,7 @@ function Sec({ title, children, open = true }: { title: string; children: ReactN
   );
 }
 
-function Num({ label, value, onChange, step = 1, min, max, unit }: { label: string; value: number; onChange: (v: number) => void; step?: number; min?: number; max?: number; unit?: string }) {
+function Num({ label, value, onChange, step = 1, min, max, unit, aria, wide, disabled }: { label: string; value: number; onChange: (v: number) => void; step?: number; min?: number; max?: number; unit?: string; aria?: string; wide?: boolean; disabled?: boolean }) {
   const [v, setV] = useState(String(Math.round(value * 10) / 10));
   useEffect(() => setV(String(Math.round(value * 10) / 10)), [value]);
   const start = useRef<{ x: number; v: number } | null>(null);
@@ -33,29 +38,29 @@ function Num({ label, value, onChange, step = 1, min, max, unit }: { label: stri
     onChange(Math.max(min ?? -Infinity, Math.min(max ?? Infinity, n)));
   };
   return (
-    <label className="dz-num">
+    <label className={'dz-num' + (wide ? ' wide' : '')}>
       <span
         className="dz-num-l"
-        onPointerDown={(e) => ((start.current = { x: e.clientX, v: value }), (e.target as HTMLElement).setPointerCapture(e.pointerId))}
+        onPointerDown={(e) => !disabled && ((start.current = { x: e.clientX, v: value }), (e.target as HTMLElement).setPointerCapture(e.pointerId))}
         onPointerMove={(e) => start.current && onChange(Math.max(min ?? -Infinity, Math.min(max ?? Infinity, Math.round((start.current.v + (e.clientX - start.current.x) * step) * 10) / 10)))}
         onPointerUp={() => (start.current = null)}
         title="Drag to change"
       >
         {label}
       </span>
-      <input value={v} inputMode="decimal" onChange={(e) => setV(e.target.value)} onBlur={(e) => done(e.target.value)} onKeyDown={(e) => {
+      <input value={v} inputMode="decimal" disabled={disabled} onChange={(e) => setV(e.target.value)} onBlur={(e) => done(e.target.value)} onKeyDown={(e) => {
         if (e.key === 'Enter') done((e.target as HTMLInputElement).value);
         if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
           e.preventDefault();
           onChange(Math.max(min ?? -Infinity, Math.min(max ?? Infinity, value + (e.key === 'ArrowUp' ? 1 : -1) * step * (e.shiftKey ? 10 : 1))));
         }
-      }} aria-label={label} />
+      }} aria-label={aria ?? label} />
       {unit && <em>{unit}</em>}
     </label>
   );
 }
 
-function Slider({ label, value, min, max, onChange, fmt }: { label: string; value: number; min: number; max: number; onChange: (v: number) => void; fmt?: (v: number) => string }) {
+export function Slider({ label, value, min, max, onChange, fmt }: { label: string; value: number; min: number; max: number; onChange: (v: number) => void; fmt?: (v: number) => string }) {
   return (
     <label className="dz-slider">
       <span>{label}</span>
@@ -107,7 +112,7 @@ export function Colour({ label, value, onChange, accent, none }: { label: string
   );
 }
 
-function Seg<T extends string>({ value, options, onChange, label }: { value: T; options: [T, ReactNode, string][]; onChange: (v: T) => void; label: string }) {
+export function Seg<T extends string>({ value, options, onChange, label }: { value: T; options: [T, ReactNode, string][]; onChange: (v: T) => void; label: string }) {
   return (
     <div className="dz-seg wide" role="radiogroup" aria-label={label}>
       {options.map(([k, n, tip]) => (
@@ -181,9 +186,17 @@ export function Props({ cx }: { cx: Ctx }) {
           </div>
         )}
         <Slider label="See-through" value={Math.round((1 - (one?.opacity ?? 1)) * 100)} min={0} max={95} onChange={(v) => live({ opacity: 1 - v / 100 }, 'opacity')} fmt={(v) => v + '%'} />
+        {cx.meta.template ? (
+          <label className="dz-checkrow">
+            <input type="checkbox" checked={sel.every((e) => e.fixed)} onChange={(ev) => set(ev.target.checked ? { fixed: true } : { fixed: undefined }, 'fixed')} /> Fixed in copies
+          </label>
+        ) : sel.some((e) => !canUnlock(e, cx.meta)) ? (
+          <p className="hint dz-fixed-note">Fixed by the template. It stays where the template puts it.</p>
+        ) : null}
 
       </Sec>
       {one?.t === 'image' && <PictureProps cx={cx} e={one} set={set} live={live} />}
+      {one && ((one.t === 'image' && one.img) || one.t === 'art') && <Describe e={one} set={set} />}
       {one?.t === 'figure' && one.figure && <FigureProps cx={cx} e={one} set={set} />}
       {textual && <TextProps cx={cx} e={one!} set={set} live={live} />}
       {one?.t === 'shape' && <ShapeProps cx={cx} e={one} set={set} live={live} />}
@@ -278,8 +291,30 @@ type SetFn = (p: Partial<El>, key?: string) => void;
 
 function TextProps({ cx, e, set, live }: { cx: Ctx; e: El; set: SetFn; live: SetFn }) {
   const reH = (p: Partial<El>) => (e.t === 'text' ? { ...p, h: textHeight({ ...e, ...p }, e.w) } : p);
+  const styles = stylesOf(cx.meta);
+  const st = e.style ? styles[e.style] : undefined;
   return (
     <Sec title="Text">
+      <label className="dz-field">
+        <span>Style</span>
+        <NSelect
+          value={st ? e.style : ''}
+          onChange={(ev) => {
+            const k = ev.target.value;
+            if (!k) return set({ style: undefined }, 'style');
+            set(reH({ ...clean(styleProps(styles[k])), ...Object.fromEntries(STYLE_KEYS.filter((x) => styles[k][x] === undefined).map((x) => [x, undefined])), style: k }), 'style');
+          }}
+        >
+          <option value="">No style</option>
+          {Object.entries(styles).map(([k, x]) => <option key={k} value={k}>{x.name}</option>)}
+        </NSelect>
+      </label>
+      {st && !matchesStyle(e, st) && (
+        <p className="hint dz-st-off">
+          Changed from {st.name}.{' '}
+          <button type="button" className="btn link small" onClick={() => set(reH({ ...clean(styleProps(st)), ...Object.fromEntries(STYLE_KEYS.filter((x) => st[x] === undefined).map((x) => [x, undefined])) }), 'style')}>Match the style</button>
+        </p>
+      )}
       <FontPick value={e.font ?? 'Fraunces'} onChange={(f) => set(reH({ font: f }))} />
       <div className="dz-row">
         <Num label="Size" value={e.size ?? 22} min={4} max={400} onChange={(v) => set(reH({ size: v }), 'fsize')} />
@@ -375,6 +410,15 @@ function PictureProps({ cx, e, set, live }: { cx: Ctx; e: El; set: SetFn; live: 
               {cx.tool === 'magic' ? 'Done' : 'Take away the background'}
             </button>
           </div>
+          <div className="dz-row">
+            <button type="button" className="btn" onClick={() => (cx.setCutOf(e.id), cx.openWin('cutout'))} disabled={!!e.locked}>Cut out the subject…</button>
+          </div>
+          {e.cut && (
+            <div className="dz-row">
+              <button type="button" className="btn" onClick={() => (set({ img: e.cut!.src, iw: e.cut!.iw, ih: e.cut!.ih, cut: undefined }, 'uncut-' + Date.now()), cx.say('The original picture is back.'))} disabled={!!e.locked}>Put the original picture back</button>
+            </div>
+          )}
+          <p className="hint">Take away the background clicks away one colour. Cut out the subject finds what’s in front and lets you brush the edges.</p>
         </Sec>
       )}
     </>
@@ -428,7 +472,73 @@ function ArtProps({ cx, e, set }: { cx: Ctx; e: El; set: SetFn }) {
   );
 }
 
+// What a screen reader says for a picture (D04), or that it is only decoration and is skipped.
+function Describe({ e, set }: { e: El; set: SetFn }) {
+  const [v, setV] = useState(e.alt ?? '');
+  useEffect(() => setV(e.alt ?? ''), [e.id, e.alt]);
+  const save = () => v.trim() !== (e.alt ?? '') && set({ alt: v.trim() || undefined });
+  return (
+    <Sec title="For screen readers">
+      <label className="dz-field">
+        <span>Description</span>
+        <textarea value={v} rows={2} maxLength={300} disabled={!!e.decorative} placeholder="What it shows, in a few words" onChange={(ev) => setV(ev.target.value)} onBlur={save} />
+      </label>
+      <label className="dz-checkrow">
+        <input type="checkbox" checked={!!e.decorative} onChange={(ev) => set({ decorative: ev.target.checked || undefined })} /> Only decoration
+      </label>
+      <p className="hint dz-tight">{e.decorative ? 'Screen readers skip it.' : 'Read aloud to people who can’t see the picture.'}</p>
+    </Sec>
+  );
+}
+
 // ------------------------------------------------------------------ the page
+
+// Margins and guides (D02): guides in mm or pixels that stay with the page, and the safe area.
+// Bleed and crop marks are only for a print shop's PDF, so they are chosen when downloading.
+function MarginsAndGuides({ cx }: { cx: Ctx }) {
+  const p = cx.page;
+  const pr = cx.print;
+  const unit = pr.unit ?? 'mm';
+  const [w, h] = paperMm(p);
+  const guides = { x: p.guides?.x ?? [], y: p.guides?.y ?? [] };
+  const put = (axis: 'x' | 'y', list: number[]) => cx.setPage({ guides: { ...guides, [axis]: list } });
+  const show = (px: number) => (unit === 'mm' ? Math.round(pxToMm(px) * 10) / 10 : Math.round(px));
+  const back = (v: number) => (unit === 'mm' ? Math.round(mmToPx(v) * 10) / 10 : v);
+  const any = guides.x.length > 0 || guides.y.length > 0;
+  return (
+    <Sec title="Margins and guides">
+      <p className="hint dz-tight">Prints at {w} × {h} mm.</p>
+      <label className="dz-checkrow">
+        <input type="checkbox" checked={!!pr.showSafe} onChange={(e) => cx.setPrint({ showSafe: e.target.checked })} /> Show the safe area
+      </label>
+      <Num wide label="Safe area" aria="Safe area from the edge, in mm" value={pr.safe ?? SAFE_MM} unit="mm" min={0} max={30} step={0.5} onChange={(v) => cx.setPrint({ safe: v })} />
+      <p className="hint dz-tight">Printers may cut off what’s nearer the edge than this.</p>
+      <div className="dz-guide-head">
+        <span className="dz-sub">Guides</span>
+        <Seg label="Guide units" value={unit} options={[['mm', 'mm', 'Millimetres'], ['px', 'px', 'Pixels']]} onChange={(u) => cx.setPrint({ unit: u })} />
+      </div>
+      {(['x', 'y'] as const).flatMap((axis) => guides[axis].map((g, i) => (
+        <div key={axis + i} className="dz-guide-row">
+          <Num wide disabled={!cx.canEdit || !!pr.guidesLocked} label={axis === 'x' ? 'Down' : 'Across'} aria={`Guide ${axis === 'x' ? 'down the page' : 'across the page'}, ${unit === 'mm' ? 'mm' : 'pixels'} from the ${axis === 'x' ? 'left' : 'top'}`} value={show(g)} unit={unit} min={0} max={show(axis === 'x' ? p.w : p.h)} step={unit === 'mm' ? 0.5 : 1} onChange={(v) => put(axis, guides[axis].map((x, k) => (k === i ? back(v) : x)))} />
+          <button type="button" className="dz-ib" disabled={!cx.canEdit || !!pr.guidesLocked} onClick={() => put(axis, guides[axis].filter((_, k) => k !== i))} aria-label={`Remove the guide ${axis === 'x' ? 'down the page' : 'across the page'} at ${show(g)} ${unit}`} data-tip="Remove the guide">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+          </button>
+        </div>
+      )))}
+      <div className="dz-guide-add">
+        <button type="button" className="btn" disabled={!cx.canEdit || !!pr.guidesLocked} onClick={() => (pr.guidesHidden && cx.setPrint({ guidesHidden: false }), put('x', [...guides.x, Math.round(p.w / 2)]))}>Add a guide down</button>
+        <button type="button" className="btn" disabled={!cx.canEdit || !!pr.guidesLocked} onClick={() => (pr.guidesHidden && cx.setPrint({ guidesHidden: false }), put('y', [...guides.y, Math.round(p.h / 2)]))}>Add a guide across</button>
+      </div>
+      {any && (
+        <>
+          <label className="dz-checkrow"><input type="checkbox" checked={!!pr.guidesHidden} onChange={(e) => cx.setPrint({ guidesHidden: e.target.checked })} /> Hide guides</label>
+          <label className="dz-checkrow"><input type="checkbox" checked={!!pr.guidesLocked} onChange={(e) => cx.setPrint({ guidesLocked: e.target.checked })} /> Lock guides</label>
+        </>
+      )}
+      <p className="hint dz-tight">Guides stay with the page and never print. Things snap to them as you move them. For a print shop, Download can add bleed and crop marks to a PDF.</p>
+    </Sec>
+  );
+}
 
 function PageProps({ cx }: { cx: Ctx }) {
   const p = cx.page;
@@ -479,7 +589,14 @@ function PageProps({ cx }: { cx: Ctx }) {
           <Num label="H" value={p.h} unit="px" min={64} max={8192} onChange={(v) => cx.setPage({ h: Math.round(v) })} />
         </div>
         <Colour label="Background" value={p.bg || '#ffffff'} onChange={(c) => cx.setPage({ bg: c })} accent={cx.accent} />
+        <div className="dz-guide-add">
+          {/* A resized copy is a new file, and only teachers make files. */}
+          {!cx.learnerUser && <button type="button" className="btn" onClick={() => cx.openWin('resize')}>Make a resized copy…</button>}
+          <button type="button" className="btn" onClick={() => cx.openWin('bulk')}>Make in bulk…</button>
+        </div>
       </Sec>
+      <MarginsAndGuides cx={cx} />
+      {cx.owner && !cx.learnerUser && cx.mode !== 'storyboard' && <TeamTemplateProps cx={cx} />}
       <Sec title="Accent colour">
         <p className="hint">The shared colour used by illustrations and labels.</p>
         <Colour label="Accent" value={cx.accent} onChange={cx.setAccent} accent={cx.accent} />
@@ -497,3 +614,61 @@ function PageProps({ cx }: { cx: Ctx }) {
     </div>
   );
 }
+
+// A design its owner shares as a team template (D06). Everyone it is shared with can add its pages to
+// their own designs or make their own copy; what they make is theirs, and changing the template never
+// changes it. Things ticked “Fixed in copies” stay locked in every copy.
+function TeamTemplateProps({ cx }: { cx: Ctx }) {
+  const t = cx.meta.template;
+  const [name, setName] = useState(t?.name ?? cx.d.title ?? '');
+  const [about, setAbout] = useState(t?.about ?? '');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  useEffect(() => (setName(t?.name ?? cx.d.title ?? ''), setAbout(t?.about ?? '')), [t?.name, t?.about, cx.d.title]);
+  const fixed = cx.els.filter((e) => e.fixed).length;
+  const run = async (f: () => Promise<unknown>) => {
+    setBusy(true);
+    setError('');
+    try {
+      await f();
+    } catch {
+      setError('We couldn’t save that just now. Check your connection and try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  const share = () => run(async () => {
+    await cx.setMeta({ template: { name: name.trim() || cx.d.title || 'Team template', about: about.trim() || undefined, at: Date.now() } });
+    await updateDoc(doc(db, 'sharedDocs', cx.d.id), { teamTemplate: true });
+    cx.say('This design is now a team template.');
+  });
+  const stop = () => run(async () => {
+    await updateDoc(doc(db, 'sharedDocs', cx.d.id), { teamTemplate: false });
+    await updateDoc(metaRef(cx.d.id), { template: deleteField() });
+    cx.say('This design is no longer a team template. Copies already made stay as they are.');
+  });
+  const keep = () => t && (name.trim() !== t.name || about.trim() !== (t.about ?? '')) && void run(() => cx.setMeta({ template: { ...t, name: name.trim() || t.name, about: about.trim() || undefined, at: Date.now() } }));
+  return (
+    <Sec title="Team template" open={!!t}>
+      <p className="hint">{t ? 'Colleagues you share this design with can add its pages to their own designs or make their own copy. Their copies are theirs: changing this design doesn’t change them.' : 'Share this design with colleagues as a starting point. They can add its pages or make their own copy, and their copies are theirs.'}</p>
+      <label className="dz-field">
+        <span>Name</span>
+        <input value={name} onChange={(e) => setName(e.target.value)} onBlur={keep} maxLength={60} />
+      </label>
+      <label className="dz-field">
+        <span>What it’s for</span>
+        <input value={about} onChange={(e) => setAbout(e.target.value)} onBlur={keep} maxLength={120} placeholder="Like: our end-of-unit test" />
+      </label>
+      {t && <p className="hint">{fixed ? `${fixed === 1 ? '1 thing is' : `${fixed} things are`} fixed in copies.` : 'Nothing is fixed yet.'} Select a thing, like a logo, and tick “Fixed in copies” to keep it as it is in every copy.</p>}
+      {error && <p className="error" role="alert">{error}</p>}
+      <div className="dz-row">
+        {t ? (
+          <button type="button" className="btn" onClick={() => void stop()} disabled={busy}>Stop sharing as a template</button>
+        ) : (
+          <button type="button" className="btn primary" onClick={() => void share()} disabled={busy}>Share as a team template</button>
+        )}
+      </div>
+    </Sec>
+  );
+}
+

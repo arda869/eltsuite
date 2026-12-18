@@ -28,7 +28,7 @@ export async function startDesigner(id: string, _type: 'image' = 'image', tpl?: 
   await b.commit();
 }
 
-export function DesignerFile({ d, canEdit, toolSlot }: { d: SharedDoc; canEdit: boolean; toolSlot?: HTMLElement | null }) {
+export function DesignerFile({ d, canEdit, canComment = canEdit, toolSlot }: { d: SharedDoc; canEdit: boolean; canComment?: boolean; toolSlot?: HTMLElement | null }) {
   const { pages, meta } = useDesign(d.id);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -78,7 +78,7 @@ export function DesignerFile({ d, canEdit, toolSlot }: { d: SharedDoc; canEdit: 
   if (story) return <div className="dp-msg">Storyboards are no longer part of ELT Suite.</div>;
   if (error) return <p role="alert" className="dp-msg">{error}</p>;
   if (pages === null || busy) return <div className="dp-msg" role="status">One moment…</div>;
-  if (pages.length) return <DesignFile d={d} canEdit={canEdit} toolSlot={toolSlot} />;
+  if (pages.length) return <DesignFile d={d} canEdit={canEdit} canComment={canComment} toolSlot={toolSlot} />;
   if (!canEdit && isImageFile(d)) return original ? <img src={original} alt={d.title} style={{ maxWidth: '100%', maxHeight: '85vh', objectFit: 'contain' }} /> : <div className="dp-msg">One moment…</div>;
   return <div className="dp-msg">This Designer file is empty.</div>;
 }

@@ -55,6 +55,7 @@ export type SharedDoc = {
   start?: number; // a document made from a Word file: parts of the text it starts with
   createdBy?: string;
   searchAt?: number; // when its words for search (index/text) last changed
+  teamTemplate?: boolean; // a design its owner shares as a team template (Designer, 5.02 D06)
   createdAt?: Timestamp;
   updatedAt?: Timestamp;
 };

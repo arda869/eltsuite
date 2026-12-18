@@ -445,7 +445,7 @@
 .dz-float .dz-cost { flex-basis: 100%; padding: 2px 10px 4px; font-size: 12px; }
 
 /* The Designer's front page: classroom templates to start from, in one row. */
-.dz-row { margin: 4px 0 18px; min-height: 236px; }
+section.dz-row, .dz-row-wait { margin: 4px 0 18px; min-height: 236px; }
 .dz-row-scroll { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(176px, 1fr); gap: 14px; overflow-x: auto; padding: 2px 2px 10px; scroll-snap-type: x proximity; }
 .dz-row-card { scroll-snap-align: start; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 0; border: 0; background: none; text-align: left; color: var(--ink); cursor: pointer; font: inherit; min-width: 0; }
 .dz-row-card:disabled { opacity: .6; cursor: default; }
@@ -477,3 +477,196 @@
 .dz-zpct:hover { background: color-mix(in srgb, var(--dz-ink) 7%, transparent); }
 .dz-zsep { width: 1px; height: 20px; margin: 0 2px; background: var(--dz-line); }
 @media (max-width: 860px) { .dz-zr { display: none; } .dz-zoombar { right: 10px; bottom: 10px; } }
+
+/* ------------------------------------------------------------------ print tools (5.02)
+   Windows for a resized copy, choosing pages and format, and making in bulk: the shared window
+   (.scrim > .dialog, WinHead), with Designer's colour. Controls are 36 px; spacing 4 to 32 px. */
+html:root .dialog.dz-win { width: min(880px, 100%); max-height: calc(100dvh - 52px); overflow: auto; outline: none; }
+html:root .dialog.dz-win.dz-export { width: min(960px, 100%); }
+html:root .dialog.dz-win.dz-bulk { width: min(1080px, 100%); }
+html:root .dialog.dz-win.dz-small { width: min(480px, 100%); }
+.dz-win { --dz: #6d5bd0; --dz-soft: color-mix(in srgb, var(--dz) 12%, #fff); --dz-line: rgba(38, 36, 32, 0.12); --dz-ink: #262420; --dz-muted: #625d56; --dz-panel: #fff; --dz-well: #efede8; --dz-sub: #f6f5f2; --dz-warn-bg: #fbf4e6; --dz-warn-line: #ecd9b0; --dz-warn-ink: #7a4b16; --dz-ok-ink: #2f6b3c; --dz-bad: #b64a3c; --dz-bad-bg: #fbeeea; --dz-bad-line: #ebc5bc; }
+/* In the dark the window is dark too: the same greys as the rest of Designer, and tints that keep their meaning. */
+:root[data-theme='dark'] .dz-win { --dz-soft: color-mix(in srgb, var(--dz) 30%, #22211e); --dz-line: rgba(236, 231, 223, 0.18); --dz-ink: #ece7df; --dz-muted: #c3bdb4; --dz-panel: #2e2c29; --dz-well: #171614; --dz-sub: #292724; --dz-warn-bg: #352b19; --dz-warn-line: #6b5527; --dz-warn-ink: #f0cd90; --dz-ok-ink: #a3d3ac; --dz-bad: #e0948a; --dz-bad-bg: #3a2320; --dz-bad-line: #7a3f35; }
+.dz-win-body { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.dz-win-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 1fr); gap: 24px; align-items: start; }
+.dz-win-form { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.dz-win-side { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.dz-win-note { margin: 0; font: 15px/1.55 var(--serif); color: var(--ink); }
+.dz-win fieldset { border: 0; margin: 0; padding: 0; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.dz-win legend { padding: 0; margin-bottom: 8px; font: 800 11px var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--dz-muted); }
+.dz-win .dz-radios > label { display: flex; align-items: flex-start; gap: 8px; font: 14px/1.4 var(--sans); color: var(--dz-ink); cursor: pointer; }
+.dz-win .dz-radios > label > input[type='radio'] { margin-top: 2px; accent-color: var(--dz); width: 16px; height: 16px; flex: none; }
+.dz-win label small, .dz-win .dz-check small { display: block; font: 12.5px/1.4 var(--sans); color: var(--dz-muted); font-weight: 400; }
+.dz-win .dz-check { display: flex; align-items: flex-start; gap: 8px; padding: 0; font: 600 14px/1.4 var(--sans); color: var(--dz-ink); }
+.dz-win .dz-check input { margin-top: 2px; flex: none; accent-color: var(--dz); width: 16px; height: 16px; }
+.dz-win .dz-field { font-size: 13px; }
+.dz-win .dz-field input, .dz-win .dz-field select, .dz-win .dz-field textarea { min-height: 36px; box-sizing: border-box; }
+.dz-win .dz-field textarea { font: 14px/1.45 var(--sans); resize: vertical; width: 100%; }
+.dz-win textarea.dz-bulk-paste { height: 120px; min-height: 72px; max-height: 240px; font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre; overflow: auto; }
+.dz-win .dz-field-row, .dz-win .dz-radios > label.dz-field-row { flex-direction: row; align-items: center; gap: 12px; }
+.dz-stack { display: flex; flex-direction: column; gap: 4px; }
+.dz-win .dz-field-row > span { flex: 0 0 auto; min-width: 112px; }
+.dz-win .dz-field-row > select, .dz-win .dz-field-row > input:not([type='range']) { flex: 1; min-width: 0; height: 36px; }
+.dz-win .dz-field-row > input[type='number'] { flex: 0 0 96px; }
+.dz-win .dz-field-row > input[type='range'] { flex: 1; accent-color: var(--dz); }
+.dz-win .dz-field-row > em { font: 13px var(--sans); font-style: normal; color: var(--dz-muted); }
+.dz-win .dz-nums { grid-template-columns: 1fr 1fr; gap: 8px; }
+.dz-win .dz-nums .hint { grid-column: 1 / -1; margin: 0; }
+.dz-win .dz-num { height: 36px; padding-left: 12px; gap: 8px; font: 600 13px var(--sans); color: var(--dz-muted); }
+.dz-win .dz-num input { font-size: 14px; }
+.dz-win .hint { margin: 0; font: 13px/1.45 var(--sans); color: var(--dz-muted); }
+.dz-win .error { margin: 0; }
+.dz-win-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.dz-win .btn { min-height: 36px; }
+.dz-win .btn.small-btn { min-height: 30px; height: 30px; padding: 0 12px; font-size: 13px; }
+/* What happened, beside the buttons: in view however far the window has been scrolled. */
+.dz-win-status { flex: 1 1 280px; min-width: 0; margin-right: auto; display: flex; flex-direction: column; gap: 4px; text-align: left; font: 14px/1.45 var(--sans); color: var(--dz-ink); }
+.dz-win-status p { margin: 0; }
+
+/* Sizes to choose from, each a small drawing of its shape. */
+.dz-sizes { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px !important; }
+.dz-sizes legend { grid-column: 1 / -1; }
+.dz-size { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 12px; border-radius: 12px; border: 1px solid var(--dz-line); background: var(--dz-panel); cursor: pointer; min-height: 96px; }
+.dz-size:hover { border-color: color-mix(in srgb, var(--dz) 50%, var(--dz-line)); }
+.dz-size.on { border-color: var(--dz); box-shadow: inset 0 0 0 1px var(--dz); background: var(--dz-soft); }
+.dz-size:focus-within { outline: 2px solid var(--dz); outline-offset: 2px; }
+.dz-size input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.dz-size-shape { display: block; height: 32px; max-width: 48px; border-radius: 3px; border: 1.5px solid currentColor; color: var(--dz-muted); margin-bottom: 4px; }
+.dz-size.on .dz-size-shape { color: var(--dz); background: var(--dz-panel); }
+.dz-size-shape.custom { width: 32px; border-style: dashed; }
+.dz-size strong { font: 600 14px var(--sans); color: var(--dz-ink); }
+.dz-size small { font: 12px var(--sans); color: var(--dz-muted); }
+
+/* The preview, with the page drawn as it will be. */
+.dz-preview-box { margin: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 220px; padding: 16px; border-radius: 14px; background: var(--dz-well); box-shadow: inset 0 0 0 1px var(--dz-line); }
+.dz-preview { display: block; background: #fff; box-shadow: 0 6px 18px -8px rgba(38, 36, 32, .4), 0 0 0 1px rgba(38, 36, 32, .06); }
+.dz-preview-box figcaption { font: 600 12.5px var(--sans); color: var(--dz-muted); text-align: center; }
+.dz-warn-list { display: flex; flex-direction: column; gap: 4px; padding: 12px 16px; border-radius: 12px; background: var(--dz-warn-bg); box-shadow: inset 0 0 0 1px var(--dz-warn-line); font: 13.5px/1.45 var(--sans); color: var(--dz-ink); }
+.dz-warn-list ul { margin: 4px 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; max-height: 208px; overflow: auto; }
+.dz-warn-list ul:focus-visible { outline: 2px solid var(--dz); outline-offset: 2px; border-radius: 6px; }
+.dz-warn-list small { display: block; color: var(--dz-muted); }
+.dz-warn-list > span { color: var(--dz-ok-ink); font-weight: 600; }
+
+/* Choosing pages: the pages in the download are drawn; the others only say so. */
+.dz-sel-sum { margin: 0; display: flex; flex-direction: column; gap: 2px; font: 13px/1.45 var(--sans); color: var(--dz-muted); }
+.dz-sel-sum strong { font: 700 15px var(--sans); color: var(--dz-ink); }
+.dz-thumbs { list-style: none; margin: 0; padding: 12px; display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 12px; max-height: 360px; overflow: auto; border-radius: 14px; background: var(--dz-well); box-shadow: inset 0 0 0 1px var(--dz-line); }
+.dz-thumbs label { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px; border-radius: 10px; cursor: pointer; }
+.dz-thumbs li.on label { background: var(--dz-panel); box-shadow: 0 0 0 2px var(--dz); }
+.dz-thumbs input { position: absolute; top: 8px; left: 8px; z-index: 1; accent-color: var(--dz); width: 16px; height: 16px; }
+.dz-thumb-out { display: grid; place-items: center; width: 72px; max-height: 92px; padding: 4px; border-radius: 3px; border: 1.5px dashed color-mix(in srgb, var(--dz-muted) 45%, transparent); font: 11px/1.3 var(--sans); color: var(--dz-muted); text-align: center; }
+.dz-thumb-name { font: 600 12px var(--sans); color: var(--dz-ink); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dz-pick-range { display: flex !important; align-items: center !important; flex-wrap: wrap; }
+.dz-pick-range input[type='text'] { flex: 1; min-width: 120px; height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--dz-line); background: var(--dz-panel); font: 14px var(--sans); color: var(--dz-ink); }
+.dz-pick-range input[aria-invalid='true'] { border-color: var(--dz-bad); }
+.dz-seg-row { flex-direction: row !important; flex-wrap: wrap; }
+.dz-seg-row legend { width: 100%; }
+.dz-win .dz-radios > .dz-seg-opt { position: relative; flex: 1; justify-content: center; align-items: center; height: 36px; border-radius: 10px; border: 1px solid var(--dz-line); font: 700 13px var(--sans); }
+.dz-win .dz-radios > .dz-seg-opt input { position: absolute; opacity: 0; inset: 0; margin: 0; }
+.dz-seg-opt.on { border-color: var(--dz); background: var(--dz-soft); box-shadow: inset 0 0 0 1px var(--dz); }
+.dz-seg-opt:focus-within { outline: 2px solid var(--dz); outline-offset: 2px; }
+.dz-sub-opts { display: flex; flex-direction: column; gap: 12px; margin: 4px 0 0 24px; padding: 12px; border-radius: 12px; background: var(--dz-sub); }
+.dz-problem { display: flex; flex-direction: column; gap: 8px; padding: 12px 16px; border-radius: 12px; background: var(--dz-bad-bg); box-shadow: inset 0 0 0 1px var(--dz-bad-line); font: 14px/1.45 var(--sans); color: var(--dz-ink); }
+.dz-problem p { margin: 0; }
+.dz-problem-acts { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* Making in bulk: every row, with its state. Rows already made can't be changed. */
+.dz-bulk-rows { display: flex; flex-direction: column; gap: 8px; }
+.dz-bulk-sum { margin: 0; font: 600 13px var(--sans); color: var(--dz-muted); }
+.dz-bulk-scroll { max-height: 300px; overflow: auto; border-radius: 12px; box-shadow: inset 0 0 0 1px var(--dz-line); }
+.dz-bulk-scroll table { width: 100%; border-collapse: collapse; font: 13px var(--sans); }
+.dz-bulk-scroll th, .dz-bulk-scroll td { padding: 4px 8px; border-bottom: 1px solid var(--dz-line); text-align: left; vertical-align: top; }
+.dz-bulk-scroll thead th { position: sticky; top: 0; z-index: 1; background: var(--dz-sub); font: 800 11px var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--dz-muted); padding: 8px; }
+.dz-bulk-scroll tbody th { width: 40px; font: 600 12px var(--sans); color: var(--dz-muted); padding-top: 12px; }
+.dz-bulk-scroll td input { width: 100%; min-width: 96px; height: 30px; box-sizing: border-box; padding: 0 8px; border-radius: 6px; border: 1px solid transparent; background: transparent; font: 13px var(--sans); color: var(--dz-ink); }
+.dz-bulk-scroll td input:hover:not(:disabled), .dz-bulk-scroll td input:focus { border-color: var(--dz-line); background: var(--dz-panel); outline: none; }
+.dz-bulk-scroll td input:focus { box-shadow: 0 0 0 2px var(--dz); }
+.dz-bulk-scroll td input:disabled { color: var(--dz-muted); }
+.dz-bulk-scroll tr.s-attention { background: var(--dz-warn-bg); }
+.dz-bulk-scroll td small { display: block; margin-top: 4px; max-width: 260px; color: var(--dz-warn-ink); line-height: 1.4; }
+.dz-chip { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 999px; font: 700 11.5px var(--sans); white-space: nowrap; margin-top: 4px; }
+.dz-chip.ready { background: #e3f0e4; color: #2f6b3c; }
+.dz-chip.attention { background: #f6e2c4; color: #7a4b16; }
+.dz-chip.made { background: #ebe8f8; color: #4d3fa6; }
+:root[data-theme='dark'] .dz-chip.ready { background: #22372a; color: #a3d3ac; }
+:root[data-theme='dark'] .dz-chip.attention { background: #4d3c1c; color: #f0cd90; }
+:root[data-theme='dark'] .dz-chip.made { background: #332d5c; color: #cdc5ff; }
+
+/* Page settings: margins and guides, and the guides on the page. */
+.dz-num.wide .dz-num-l { width: auto; min-width: 72px; padding: 0 4px 0 12px; text-align: left; font-weight: 600; white-space: nowrap; }
+.dz-num.wide input { text-align: right; }
+.dz-guide-head { display: flex; align-items: center; gap: 12px; margin-top: 4px; }
+.dz-guide-head .dz-sub { margin: 0; flex: 1; }
+.dz-guide-head .dz-seg.wide { width: 112px; flex: none; }
+.dz-guide-row { display: flex; align-items: center; gap: 4px; }
+.dz-guide-row .dz-num { flex: 1; min-width: 0; }
+.dz-guide-add { display: flex; flex-direction: column; gap: 8px; }
+.dz-guide-add .btn { justify-content: center; height: 36px; min-height: 36px; padding: 0 12px; font-size: 14px; }
+.dz-sec-b > .dz-checkrow { min-height: 24px; }
+.dz-sec-b > .hint.dz-tight { margin: 0; }
+.dz-safe { position: absolute; pointer-events: none; border: 1.5px dashed rgba(182, 74, 60, .7); box-sizing: border-box; }
+.dz-pguide { position: absolute; z-index: 3; touch-action: none; }
+.dz-pguide::after { content: ''; position: absolute; background: #2f7a9a; }
+.dz-pguide.v { top: 0; bottom: 0; width: 9px; margin-left: -4px; cursor: ew-resize; }
+.dz-pguide.v::after { top: 0; bottom: 0; left: 4px; width: 1px; }
+.dz-pguide.h { left: 0; right: 0; height: 9px; margin-top: -4px; cursor: ns-resize; }
+.dz-pguide.h::after { left: 0; right: 0; top: 4px; height: 1px; }
+.dz-pguide.locked { pointer-events: none; }
+.dz-pguide.locked::after { opacity: .55; }
+.dz-pguide.off::after { background: #b64a3c; }
+.dz-pguide:focus-visible { outline: none; }
+.dz-pguide:focus-visible::after { box-shadow: 0 0 0 2px rgba(47, 122, 154, .35); }
+.dz-stage.grey .dz-paper canvas { filter: grayscale(1); }
+
+/* The Check drawer: warnings by page, each taking you to its thing. */
+.dz-check-dr { display: flex; flex-direction: column; gap: 16px; }
+.dz-check-sum { margin: 0; font: 600 14px/1.45 var(--sans); color: var(--dz-ink); }
+.dz-check-dr .dz-grey { display: flex; align-items: flex-start; gap: 8px; padding: 0; font: 600 13px/1.4 var(--sans); color: var(--dz-ink); }
+.dz-check-dr .dz-grey input { margin-top: 1px; }
+.dz-check-dr small { display: block; font: 12px/1.4 var(--sans); color: var(--dz-muted); font-weight: 400; }
+.dz-check-page h3 { margin: 0 0 8px; font: 800 11px var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--dz-muted); }
+.dz-check-page ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.dz-warn { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 12px; border-radius: 12px; background: var(--dz-panel); box-shadow: inset 0 0 0 1px var(--dz-line); }
+.dz-warn-go { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; padding: 0; border: 0; background: none; text-align: left; cursor: pointer; color: var(--dz-ink); }
+.dz-warn-go strong { font: 700 13.5px var(--sans); }
+.dz-warn-what { font: 13px var(--sans); color: var(--dz-ink); }
+.dz-warn-why { font: 12.5px/1.4 var(--sans); color: var(--dz-muted); }
+.dz-warn-go:focus-visible { outline: 2px solid var(--dz); outline-offset: 4px; border-radius: 6px; }
+.dz-warn:hover { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dz) 45%, var(--dz-line)); }
+.dz-deco li .dz-warn-go { padding: 8px 12px; border-radius: 10px; box-shadow: inset 0 0 0 1px var(--dz-line); }
+.dz-check-dr > .hint { margin: 0; font: 12.5px/1.45 var(--sans); color: var(--dz-muted); }
+
+@media (max-width: 760px) {
+  .dz-win-cols { grid-template-columns: 1fr; }
+  .dz-sizes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dz-win .dz-field-row { flex-wrap: wrap; }
+  .dz-thumbs { max-height: 220px; }
+}
+/* On a phone the window is a sheet from the bottom; its buttons stay in reach, side by side. */
+@media (max-width: 600px) {
+  html:root .dialog.dz-win { max-height: calc(100dvh - 12px); }
+  html:root .dialog.dz-win > .dialog-actions:last-child { bottom: calc(-20px - env(safe-area-inset-bottom)); margin: 4px -20px calc(-20px - env(safe-area-inset-bottom)); padding: 12px 20px calc(16px + env(safe-area-inset-bottom)); border-radius: 0; flex-wrap: nowrap; }
+  html:root .dialog.dz-win > .dialog-actions .btn { flex: 1 1 0; min-width: 0; padding: 0 12px; justify-content: center; }
+  html:root .dialog.dz-win > .dialog-actions:last-child:has(> .dz-win-status) { flex-wrap: wrap; }
+  .dz-win-status { flex: 1 1 100%; }
+  .dz-win .win-sub { font-size: 13.5px; }
+  .dz-sub-opts { margin-left: 0; }
+  .dz-warn-list ul { max-height: none; }
+  /* Each row of the table is a card: its number and state first, then its cells, one under another. */
+  .dz-bulk-scroll { max-height: none; overflow: visible; box-shadow: none; border-radius: 0; }
+  .dz-bulk-scroll table, .dz-bulk-scroll tbody { display: block; }
+  .dz-bulk-scroll thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .dz-bulk-scroll tbody { display: flex; flex-direction: column; gap: 8px; }
+  .dz-bulk-scroll tbody tr { display: grid; grid-template-columns: auto 1fr; gap: 4px 8px; align-items: start; padding: 12px; border-radius: 12px; box-shadow: inset 0 0 0 1px var(--dz-line); }
+  .dz-bulk-scroll tbody th, .dz-bulk-scroll tbody td { display: block; padding: 0; border: 0; }
+  .dz-bulk-scroll tbody th { width: auto; padding: 3px 0 0; font-size: 13px; text-transform: none; letter-spacing: 0; }
+  .dz-bulk-scroll tbody th::before { content: 'Row '; }
+  .dz-bulk-scroll td.dz-bulk-state { order: -1; grid-column: 2; justify-self: start; }
+  .dz-bulk-scroll tbody th { order: -2; }
+  .dz-bulk-scroll td.dz-bulk-state .dz-chip { margin-top: 0; }
+  .dz-bulk-scroll td.dz-bulk-state small { max-width: none; }
+  .dz-bulk-scroll td[data-label] { grid-column: 1 / -1; }
+  .dz-bulk-scroll td[data-label]::before { content: attr(data-label); display: block; margin: 4px 0 2px; font: 600 12px var(--sans); color: var(--dz-muted); }
+  .dz-bulk-scroll td input { height: 36px; border-color: var(--dz-line); background: var(--dz-panel); }
+}
