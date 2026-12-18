@@ -23,7 +23,7 @@
 .sn-groups li span { display: inline-flex; gap: 8px; align-items: center; }
 .sn-groups i { font-style: normal; color: var(--accent-ink, var(--accent)); font-family: var(--sans); font-weight: 700; }
 .sn-groups small { margin-left: auto; font: 500 12px var(--sans); color: var(--muted); }
-.sn-groups-teacher summary { cursor: pointer; font: 600 14px var(--sans); }
+.sn-groups-teacher summary { display: inline-flex; align-items: center; gap: 8px; min-height: 30px; cursor: pointer; font: 600 14px var(--sans); list-style: none; }
 .sn-groups-teacher[open] summary { margin-bottom: 8px; }
 
 /* Counters on a board: spaces in a grid, joined by lines drawn underneath them. */
@@ -61,7 +61,11 @@
 .ct-scores span { display: inline-flex; align-items: center; gap: 8px; }
 .ct-scores .ct-counter { width: 24px; height: 24px; font-size: 10px; box-shadow: none; }
 .ct-rules { max-width: 560px; width: 100%; margin: 0 auto; font: 400 14px/1.5 var(--sans); }
-.ct-rules summary { cursor: pointer; font-weight: 600; }
+.ct-rules summary { display: inline-flex; align-items: center; gap: 8px; min-height: 30px; cursor: pointer; font-weight: 600; list-style: none; }
+/* The one drawn chevron: pointing right when closed, down when open. */
+:is(.ct-rules, .sn-groups-teacher) > summary::-webkit-details-marker { display: none; }
+:is(.ct-rules, .sn-groups-teacher) > summary::before { content: ''; flex: none; width: 12px; height: 12px; background: currentColor; -webkit-mask: var(--chevron-mask) center/contain no-repeat; mask: var(--chevron-mask) center/contain no-repeat; transform: rotate(-90deg); transition: transform .15s ease; }
+:is(.ct-rules, .sn-groups-teacher)[open] > summary::before { transform: none; }
 .ct-rules ul { margin: 8px 0 0; padding-left: 16px; }
 @media (max-width: 560px) {
   .ct-board { gap: 16px 8px; grid-auto-rows: minmax(80px, auto); }
