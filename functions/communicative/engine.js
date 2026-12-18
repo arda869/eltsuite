@@ -1,4 +1,106 @@
 // Generated from src/communicative. Run node scripts/sync-communicative-engine.mjs.
+// src/communicative/maze.ts
+var SOUND_TURNS = { "/j/": -1, "/w/": 0, "/r/": 1 };
+var curly = (text) => `\u2018${text}\u2019`;
+var openKey = (a, b) => a < b ? `${a}-${b}` : `${b}-${a}`;
+function parseOpen(key) {
+  const m = /^(\d+)-(\d+)$/.exec(key);
+  return m ? [Number(m[1]), Number(m[2])] : null;
+}
+function neighbours(i, rows, cols) {
+  return [i >= cols ? i - cols : -1, i % cols < cols - 1 ? i + 1 : -1, i + cols < rows * cols ? i + cols : -1, i % cols ? i - 1 : -1];
+}
+function headingOf(from, to, cols) {
+  const dx = to % cols - from % cols, dy = Math.floor(to / cols) - Math.floor(from / cols);
+  return dx === 0 && dy === -1 ? 0 : dx === 1 && dy === 0 ? 1 : dx === 0 && dy === 1 ? 2 : dx === -1 && dy === 0 ? 3 : -1;
+}
+var turnOf = (facing, heading) => {
+  const t = (heading - facing + 4) % 4;
+  return t === 3 ? -1 : t;
+};
+var norm = (text) => text.trim().normalize("NFKC").toLowerCase();
+function mazeSquareFit(rows, cols) {
+  const width = 180 / cols, height = Math.min(width, 190 / rows);
+  const perLine = Math.max(4, Math.floor((width - 5) / 1.85));
+  const lines = Math.max(1, Math.floor((height - 7) / 5.4));
+  return { perLine, lines };
+}
+function mazeProblems(l, o = {}) {
+  const out = [];
+  const { rows, cols, cells, route } = l;
+  const word = (i) => curly((o.label ?? ((k) => k))(cells[i] ?? "").trim() || `square ${i + 1}`);
+  if (!Number.isInteger(rows) || !Number.isInteger(cols) || rows < 2 || cols < 2 || rows > 8 || cols > 8 || cells.length !== rows * cols) return [{ check: "route", message: "The maze grid is incomplete. Make the maze again.", squares: [] }];
+  const active = cells.map((k, i) => k === null ? -1 : i).filter((i) => i >= 0);
+  const seen = /* @__PURE__ */ new Map();
+  for (const i of active) {
+    const n = norm((o.label ?? ((k) => k))(cells[i]));
+    if (!n) out.push({ check: "words", message: `Square ${i + 1} has no word. Type one in it.`, squares: [i] });
+    else if (seen.has(n)) out.push({ check: "words", message: `${word(i)} is in the maze twice. Use each word once.`, squares: [seen.get(n), i] });
+    else seen.set(n, i);
+  }
+  const edges = [], keys = /* @__PURE__ */ new Set();
+  for (const key of l.open) {
+    const e = parseOpen(key);
+    if (!e || e[0] >= cells.length || e[1] >= cells.length || headingOf(e[0], e[1], cols) < 0 || keys.has(openKey(...e))) {
+      out.push({ check: "route", message: "An opening joins squares that don\u2019t touch. Make the maze again.", squares: [] });
+      continue;
+    }
+    keys.add(openKey(...e));
+    if (cells[e[0]] === null || cells[e[1]] === null) {
+      const w = cells[e[0]] === null ? e[1] : e[0];
+      out.push({ check: "wrong", message: `There is an opening into an empty square next to ${word(w)}. Close it.`, squares: [e[0], e[1]] });
+      continue;
+    }
+    edges.push(e);
+  }
+  const isOpen = (a, b) => keys.has(openKey(a, b));
+  const onRoute = new Set(route);
+  if (route.length < 2 || onRoute.size !== route.length || route.some((i) => !Number.isInteger(i) || i < 0 || i >= cells.length || cells[i] === null)) out.push({ check: "route", message: "The way out needs at least two squares, each used once. Make the maze again.", squares: [] });
+  else {
+    for (let n = 1; n < route.length; n++) if (!isOpen(route[n - 1], route[n])) out.push({ check: "route", message: `The way out is blocked between ${word(route[n - 1])} and ${word(route[n])}. Open the wall between them.`, squares: [route[n - 1], route[n]] });
+    for (const [a, b] of edges) if (onRoute.has(a) && onRoute.has(b) && Math.abs(route.indexOf(a) - route.indexOf(b)) !== 1) out.push({ check: "route", message: `There is a shortcut between ${word(a)} and ${word(b)}. Close one opening or choose another layout.`, squares: [a, b] });
+    if (l.kind === "sounds" && l.sounds && Number.isInteger(l.heading)) {
+      let facing = l.heading;
+      for (let n = 1; n < route.length; n++) {
+        const step = headingOf(route[n - 1], route[n], cols), sound = l.sounds[n - 1];
+        if (!sound || step < 0 || turnOf(facing, step) !== SOUND_TURNS[sound]) {
+          out.push({ check: "route", message: `The turn after ${word(route[n - 1])} doesn\u2019t match its sound${sound ? ` ${sound}` : ""}. Change the sound or choose another layout.`, squares: [route[n - 1], route[n]] });
+          break;
+        }
+        facing = step;
+      }
+    }
+  }
+  const finish = route[route.length - 1];
+  for (const i of active.filter((i2) => !onRoute.has(i2))) {
+    const links = edges.filter(([a, b]) => a === i || b === i).map(([a, b]) => a === i ? b : a);
+    if (!links.length) out.push({ check: "wrong", message: `${word(i)} can\u2019t be reached. Open one wall between it and a square on the way out.`, squares: [i] });
+    else if (links.length > 1 || !onRoute.has(links[0])) out.push({ check: "wrong", message: `${word(i)} isn\u2019t a dead end. Close walls around it until it has one opening, onto the way out.`, squares: [i, ...links] });
+    else if (links[0] === finish) out.push({ check: "wrong", message: `${word(i)} opens onto Finish. Join it to a square earlier on the way out.`, squares: [i, finish] });
+  }
+  if (o.wrong) {
+    const off = new Set(active.filter((i) => !onRoute.has(i)).map((i) => cells[i]));
+    const missing = o.wrong.filter((k) => !off.has(k));
+    if (missing.length || off.size !== o.wrong.length) out.push({ check: "wrong", message: "Not every wrong turn is in the maze. Make the maze again.", squares: [] });
+  }
+  if (!out.length && edges.length !== active.length - 1) out.push({ check: "route", message: "There is more than one way through. Close an opening or choose another layout.", squares: [] });
+  if (o.fit) {
+    const { perLine, lines } = mazeSquareFit(rows, cols);
+    for (const i of active) {
+      const text = (o.label ?? ((k) => k))(cells[i]).trim();
+      const longest = Math.max(...text.split(/\s+/).map((w) => w.length));
+      if (longest > perLine || text.length > perLine * lines) {
+        out.push({ check: "fit", message: `${word(i)} is too long for a square on paper. Use a shorter phrase${cols > 5 ? ", or choose Small for bigger squares" : ""}.`, squares: [i] });
+        break;
+      }
+    }
+  }
+  return out;
+}
+function layoutOf(m, path) {
+  return { rows: m.rows, cols: m.cols, cells: [...m.cells], open: [...m.open], route: path.map((id) => m.cells.indexOf(id)), kind: m.kind, seed: m.seed, ...m.kind === "sounds" ? { heading: m.heading, sounds: m.sounds && [...m.sounds] } : {} };
+}
+
 // src/communicative/model.ts
 var ACTIVITY_KINDS = ["board", "bingo", "dominoes", "memory", "strips", "cue", "survey", "findSomeone", "ranking", "opinion", "spot", "taboo", "speaking", "guessChart", "languageMaze", "logicGrid", "formFill"];
 var ACTIVITY_LABELS = {
@@ -86,7 +188,21 @@ function validateActivity(c) {
     if (!c.settings.differences?.length) issue("differences", "Mark at least one difference on picture B.");
     if (c.settings.differences?.some((d) => !Number.isFinite(d.x) || !Number.isFinite(d.y) || d.x < 0 || d.x > 100 || d.y < 0 || d.y > 100 || !(d.radius > 0))) issue("differences", "Keep every difference inside the picture.");
   }
-  if (c.kind === "languageMaze") {
+  if (c.kind === "languageMaze" && c.settings.maze) {
+    const m = c.settings.maze, ids = new Set(c.items.map((i) => i.id)), placed = m.cells.filter((id) => !!id);
+    if (m.v !== 1 || !Array.isArray(m.cells) || !Array.isArray(m.open)) issue("maze", "Make the maze again in three steps.");
+    else if (placed.length !== c.items.length || placed.some((id) => !ids.has(id)) || new Set(placed).size !== placed.length) issue("maze", "A square in the maze has no word, or a word has no square. Make the maze again in three steps.");
+    else {
+      const route = mazeLayoutOf(c).route, path = c.settings.mazePath ?? [];
+      if (route.some((n) => n < 0) || path[0] !== mazeStart(c) || path.at(-1) !== mazeFinish(c)) issue("mazePath", "Make the maze again in three steps: the way out is missing.");
+      else {
+        const problem = mazeProblems(mazeLayoutOf(c), { label: (id) => c.items.find((i) => i.id === id)?.title ?? "" })[0];
+        if (problem) issue("maze", problem.message);
+      }
+    }
+  } else if (c.kind === "languageMaze" && isBlankMaze(c)) {
+    issue("maze", "Make the maze: choose the kind and size, then type the way out and the wrong turns.");
+  } else if (c.kind === "languageMaze") {
     const cols = c.settings.mazeCols ?? 5, path = c.settings.mazePath ?? [];
     if (!Number.isInteger(cols) || cols < 2 || cols > 8 || c.items.length < 4 || c.items.length > 64 || c.items.length % cols) issue("mazeCols", "Use a complete grid with 2 to 8 columns and 4 to 64 cells.");
     if (path.length < 2 || new Set(path).size !== path.length || path.some((id) => !c.items.some((i) => i.id === id)) || path[0] !== mazeStart(c) || path.at(-1) !== mazeFinish(c) || path.some((id, n) => n > 0 && !mazeAdjacent(c, path[n - 1], id))) issue("mazePath", "Choose one continuous correct path from Start to Finish, using touching cells.");
@@ -105,13 +221,38 @@ function validateActivity(c) {
   }
   return out;
 }
+var isBlankMaze = (c) => c.kind === "languageMaze" && !c.settings.maze && !c.settings.mazePath?.length && c.items.length <= 1 && c.items.every((i) => !i.title.trim());
 var mazeStart = (c) => c.settings.mazeStart || c.items[0]?.id || "";
 var mazeFinish = (c) => c.settings.mazeFinish || c.items.at(-1)?.id || "";
 function mazeAdjacent(c, from, to) {
+  if (c.settings.maze) {
+    const cells = c.settings.maze.cells ?? [], a2 = cells.indexOf(from), b2 = cells.indexOf(to);
+    return a2 >= 0 && b2 >= 0 && a2 !== b2 && (c.settings.maze.open ?? []).includes(openKey(a2, b2));
+  }
   const a = c.items.findIndex((i) => i.id === from), b = c.items.findIndex((i) => i.id === to), cols = c.settings.mazeCols ?? 5;
   if (a < 0 || b < 0 || a === b) return false;
   const dx = Math.abs(a % cols - b % cols), dy = Math.abs(Math.floor(a / cols) - Math.floor(b / cols));
   return c.settings.mazeDiagonal ? Math.max(dx, dy) === 1 : dx + dy === 1;
+}
+function mazeLayoutOf(c) {
+  return layoutOf(c.settings.maze, c.settings.mazePath ?? []);
+}
+function mazeGrid(c) {
+  const m = c.settings.maze;
+  if (m) {
+    const open = new Set(m.open ?? []);
+    return { rows: m.rows, cols: m.cols, cells: m.cells, walled: true, ways: (at) => neighbours(at, m.rows, m.cols).flatMap((to, h) => to >= 0 && m.cells[to] !== null && open.has(openKey(at, to)) ? [{ to, dx: [0, 1, 0, -1][h], dy: [-1, 0, 1, 0][h] }] : []) };
+  }
+  const cols = Math.max(1, c.settings.mazeCols ?? 5), rows = Math.ceil(c.items.length / cols), cells = c.items.map((i) => i.id);
+  return { rows, cols, cells, walled: false, ways: (at) => {
+    const out = [];
+    for (const [dx, dy] of [[0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1]]) {
+      if (dx && dy && !c.settings.mazeDiagonal) continue;
+      const x = at % cols + dx, y = Math.floor(at / cols) + dy, to = y * cols + x;
+      if (x >= 0 && x < cols && y >= 0 && to < cells.length) out.push({ to, dx, dy });
+    }
+    return out;
+  } };
 }
 var hasActivityKey = (c) => c.settings.hasAnswerKey ?? (c.kind === "languageMaze" || ["strips", "dominoes", "memory", "bingo", "spot", "guessChart"].includes(c.kind) || c.kind === "logicGrid" && !!c.settings.logicSolution?.length || c.kind === "formFill" && c.items.some((i) => i.accepted?.some((a) => a.trim())));
 function plainText(nodes = []) {
@@ -501,7 +642,7 @@ function shuffle(list, seed) {
   if (a.length > 1 && a.every((x, i) => x === list[i])) a.push(a.shift());
   return a;
 }
-var norm = (s) => String(s ?? "").normalize("NFKC").replace(/[‘’‚‛′`´ʼʹ＇]/g, "'").replace(/[“”„‟″«»＂]/g, '"').toLowerCase().replace(/\s+/g, " ").trim().replace(/[.!?,;:]+$/, "").trim();
+var norm2 = (s) => String(s ?? "").normalize("NFKC").replace(/[‘’‚‛′`´ʼʹ＇]/g, "'").replace(/[“”„‟″«»＂]/g, '"').toLowerCase().replace(/\s+/g, " ").trim().replace(/[.!?,;:]+$/, "").trim();
 var words = (s) => String(s ?? "").trim().split(/\s+/).filter(Boolean);
 var clean2 = (l) => Array.isArray(l) ? l.map((x) => String(x ?? "").trim()).filter(Boolean) : [];
 function tokenise(text) {
@@ -662,7 +803,7 @@ function splitPack(t, d, id) {
       const toks = words(d.sentence);
       const wrong = words(d.wrong);
       let at = -1;
-      for (let i = 0; i + wrong.length <= toks.length && wrong.length; i++) if (wrong.every((w, k) => norm(w) === norm(toks[i + k]))) at = i, i = toks.length;
+      for (let i = 0; i + wrong.length <= toks.length && wrong.length; i++) if (wrong.every((w, k) => norm2(w) === norm2(toks[i + k]))) at = i, i = toks.length;
       const range = at < 0 ? [] : wrong.map((_, k) => at + k);
       return { pub: { toks }, key: { range, fixes: clean2(d.fixes) } };
     }
@@ -717,7 +858,7 @@ function splitPack(t, d, id) {
       return { pub: { say: d.sentence ?? "", replays: Number(d.replays) || 2, accent: d.accent ?? "RP", count: words(d.sentence ?? "").length }, key: { sentence: d.sentence ?? "" } };
     case "pairs": {
       const items = (d.items ?? []).map((it) => ({ say: String(it.say ?? "").trim(), options: clean2(it.options).sort() })).filter((it) => it.say && it.options.length > 1);
-      return { pub: { items: items.map((it, i) => ({ say: it.say, options: shuffle(it.options, id + i) })), accent: d.accent ?? "RP" }, key: { map: items.map((it, i) => shuffle(it.options, id + i).findIndex((o) => norm(o) === norm(it.say))) } };
+      return { pub: { items: items.map((it, i) => ({ say: it.say, options: shuffle(it.options, id + i) })), accent: d.accent ?? "RP" }, key: { map: items.map((it, i) => shuffle(it.options, id + i).findIndex((o) => norm2(o) === norm2(it.say))) } };
     }
     case "crossword": {
       const { placed, rows, cols } = layoutCrossword(d.words ?? []);
@@ -1250,10 +1391,12 @@ function transition(c, state, a, actor, now, random = Math.random) {
         if (s.responseChecks) delete s.responseChecks[actor.id];
         break;
       }
-      const correct = a.itemId === key[path.length] && (!path.length ? a.itemId === mazeStart(c) : mazeAdjacent(c, path.at(-1), a.itemId));
-      s.responseChecks = { ...s.responseChecks, [actor.id]: { correct: null, fields: { [a.itemId]: correct }, message: correct ? "" : "Try another touching cell." } };
+      const from = path.length ? path : a.itemId !== mazeStart(c) && mazeAdjacent(c, mazeStart(c), a.itemId) ? [mazeStart(c)] : [];
+      const correct = a.itemId === key[from.length] && (!from.length ? a.itemId === mazeStart(c) : mazeAdjacent(c, from.at(-1), a.itemId));
+      const tried = correct ? {} : Object.fromEntries(Object.entries(s.responseChecks?.[actor.id]?.fields ?? {}).filter(([, v]) => v === false));
+      s.responseChecks = { ...s.responseChecks, [actor.id]: { correct: null, fields: correct ? { [a.itemId]: true } : { ...tried, [a.itemId]: false }, message: correct ? "" : c.settings.maze?.kind === "sounds" ? "Not that way. Say it again and listen for the sound." : "Not that way. Try another way." } };
       if (correct) {
-        s.paths = { ...s.paths, [actor.id]: [...path, a.itemId] };
+        s.paths = { ...s.paths, [actor.id]: [...from, a.itemId] };
         if (a.itemId === mazeFinish(c)) {
           s.completed = [.../* @__PURE__ */ new Set([...s.completed ?? [], actor.id])];
           s.responseChecks[actor.id] = { correct: true, fields: {}, message: "You reached Finish." };
@@ -1420,6 +1563,7 @@ function configForLearner(c, s, learnerId) {
   out.settings.hasAnswerKey = hasActivityKey(c);
   if (s.phase !== "revealed") {
     delete out.settings.mazePath;
+    delete out.settings.maze?.sounds;
     delete out.settings.logicSolution;
     out.items = out.items.map(({ accepted: _key, ...item }) => {
       return item;
@@ -1524,9 +1668,12 @@ export {
   dominoTiles,
   hasActivityKey,
   initialActivity,
+  isBlankMaze,
   learnerCallVisibility,
   mazeAdjacent,
   mazeFinish,
+  mazeGrid,
+  mazeLayoutOf,
   mazeStart,
   nextRoller,
   opinionsShown,

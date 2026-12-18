@@ -36,6 +36,7 @@ export function freshIds(n: JSONContent): JSONContent {
       ...(Array.isArray(attrs.settings.mazePath) ? { mazePath: attrs.settings.mazePath.map(remap) } : {}),
       ...(attrs.settings.mazeStart ? { mazeStart: remap(attrs.settings.mazeStart) } : {}),
       ...(attrs.settings.mazeFinish ? { mazeFinish: remap(attrs.settings.mazeFinish) } : {}),
+      ...(attrs.settings.maze && Array.isArray(attrs.settings.maze.cells) ? { maze: { ...attrs.settings.maze, cells: attrs.settings.maze.cells.map((id: string | null) => id === null ? null : remap(id)) } } : {}),
     };
   }
   return { ...n, ...(attrs ? { attrs } : {}), ...(content ? { content } : {}) };

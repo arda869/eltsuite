@@ -1,7 +1,9 @@
 import { Extension, type Node } from '@tiptap/core';
 import { Fragment, Slice, type Node as PMNode } from '@tiptap/pm/model';
 import { Plugin } from '@tiptap/pm/state';
+import type { JSONContent } from '@tiptap/core';
 import { newId } from '../lib/tasks';
+import { freshIds } from '../lib/clip';
 
 // Questions keep all their settings (answers, options, hints…) when copied and pasted:
 // the attributes travel as one JSON blob instead of plain HTML attributes.
@@ -45,6 +47,8 @@ export const FreshIds = Extension.create({
             const remap = (frag: Fragment): Fragment => {
               const out: PMNode[] = [];
               frag.forEach((n) => {
+                // An activity's settings point at its cards (a maze's squares and way out): copy them together.
+                if (n.type.name === 'communicativeActivity') { out.push(n.type.schema.nodeFromJSON(freshIds(n.toJSON() as JSONContent))); return; }
                 let node = n.attrs?.id || n.attrs?.activityItemId ? n.type.create({ ...n.attrs, ...(n.attrs.id?{id:newId()}:{}),...(n.attrs.activityItemId?{activityItemId:newId()}:{}) }, n.content, n.marks) : n;
                 if (node.content.size) node = node.copy(remap(node.content));
                 out.push(node);

@@ -1,0 +1,103 @@
+/* Make a maze (board 18 F): the steps on the left, the maze and its checks on the right. */
+html:root .dialog.mm-dialog { width: min(1120px, 100%); max-height: calc(100dvh - 48px); gap: 0; padding: 0; overflow: hidden; }
+html:root .scrim.mm-scrim { align-items: center; padding: 24px 16px; }
+.mm-dialog > .win-head { flex: none; padding: 24px 24px 16px; border-bottom: 1px solid var(--hair); }
+.mm-body { flex: 1; display: grid; grid-template-columns: minmax(320px, 420px) minmax(0, 1fr); min-height: 0; overflow: hidden; }
+.mm-left, .mm-right { overflow-y: auto; overscroll-behavior: contain; }
+.mm-left { display: flex; flex-direction: column; gap: 24px; padding: 24px; border-right: 1px solid var(--hair); }
+.mm-right { display: flex; flex-direction: column; gap: 16px; padding: 24px; background: var(--surface); min-width: 0; }
+.mm-step { display: flex; flex-direction: column; gap: 12px; }
+.mm-step h3, .mm-right-head h3 { display: flex; align-items: center; gap: 8px; margin: 0; font: 700 14px/1.3 var(--sans); color: var(--ink); }
+.mm-step h3 i, .mm-right-head h3 i { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--ink); color: var(--paper); font: 800 11px var(--sans); font-style: normal; }
+
+/* 1. Kind and size */
+.mm-kinds { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.mm-kind { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 8px 8px 12px; border: 0; border-radius: 12px; background: var(--paper); box-shadow: inset 0 0 0 1px var(--hair-strong); color: var(--ink); text-align: left; cursor: pointer; font: 700 13px var(--sans); }
+.mm-kind small { font: 500 12px/1.4 var(--sans); color: var(--muted); }
+.mm-kind svg { width: 100%; height: 40px; margin-bottom: 4px; border-radius: 8px; background: var(--surface); color: var(--ink); }
+.mm-kind svg rect.on { fill: color-mix(in srgb, var(--accent) 18%, var(--paper)); }
+.mm-kind svg .road { stroke: var(--hair-strong); }
+.mm-kind svg .way { stroke: var(--accent); }
+.mm-kind svg .dot { fill: var(--paper); stroke: var(--accent); }
+.mm-kind:hover { box-shadow: inset 0 0 0 1px var(--muted); }
+.mm-kind.on { box-shadow: inset 0 0 0 2px var(--ink); }
+.mm-kind:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
+.mm-size { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.mm-label { font: 600 13px var(--sans); color: var(--ink); min-width: 40px; }
+.mm-size .seg button { height: 30px; padding: 0 12px; font-size: 13px; }
+
+/* 2. The words */
+.mm-list { display: flex; flex-direction: column; gap: 8px; }
+.mm-list-head { display: flex; flex-direction: column; gap: 2px; }
+.mm-list-head b { font: 600 13px var(--sans); }
+.mm-list-head .hint { font-size: 12.5px; line-height: 1.45; }
+.mm-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 48px; padding: 8px; border-radius: 12px; background: var(--paper); box-shadow: inset 0 0 0 1px var(--hair-strong); cursor: text; }
+.mm-chips:focus-within { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 70%, var(--ink)); }
+.mm-chip { display: inline-flex; align-items: center; gap: 4px; height: 30px; padding: 0 4px 0 12px; border-radius: 999px; font: 600 14px var(--serif); background: color-mix(in srgb, var(--right) 14%, var(--paper)); color: var(--ink); }
+.mm-chips.wrong .mm-chip { background: color-mix(in srgb, var(--wrong) 12%, var(--paper)); }
+.mm-chip em { margin-right: 4px; font: 800 10px var(--sans); font-style: normal; color: var(--muted); }
+.mm-x { display: inline-grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--muted); font: 400 16px/1 var(--sans); cursor: pointer; }
+.mm-x:hover, .mm-x:focus-visible { background: color-mix(in srgb, var(--ink) 9%, transparent); color: var(--ink); outline: none; }
+html:root .mm-chips input { flex: 1; min-width: 140px; height: 30px; padding: 0 4px; border: 0; background: transparent; box-shadow: none; font: 14px var(--sans); outline: none; }
+.mm-rows { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.mm-rows li { display: grid; grid-template-columns: 24px minmax(0, 1fr) 176px 24px; align-items: center; gap: 8px; min-height: 36px; padding: 0 4px 0 8px; border-radius: 10px; background: var(--paper); box-shadow: inset 0 0 0 1px var(--hair); }
+.mm-n { font: 800 11px var(--sans); color: var(--muted); }
+.mm-row-word { font: 600 14px var(--serif); overflow-wrap: anywhere; }
+.mm-rows .mm-sound .sel { height: 30px; min-height: 30px; font-size: 13px; }
+.mm-finish { font: 700 11px var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--accent-text); }
+.mm-note { margin: 0; font-size: 12.5px; color: var(--wrong); }
+.mm-paste { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 12px; background: var(--tint); }
+.mm-paste p { margin: 0; font-size: 13px; line-height: 1.5; }
+.mm-paste-words { font-family: var(--serif); font-weight: 600; }
+.mm-paste-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* 3. Check and preview */
+.mm-right-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.mm-right-head h3 { flex: 1; }
+.mm-right-head .btn { gap: 8px; }
+.mm-preview { padding: 16px; border-radius: 16px; background: var(--paper); box-shadow: 0 0 0 1px var(--hair); }
+.mm-preview .ca-mz-grid { grid-auto-rows: minmax(64px, auto); max-width: calc(var(--mz-cols) * 132px); margin: 0 auto; }
+.mm-preview .ca-mz-sq { padding: 16px 8px 12px; font-size: 15px; }
+.mm-preview button.ca-mz-sq:hover { background: color-mix(in srgb, var(--accent) 7%, var(--paper)); }
+.mm-preview button.ca-mz-sq:focus-visible { outline: 2px solid var(--accent-text); outline-offset: -4px; z-index: 3; }
+.mm-preview .ca-mz-sq.on { background: color-mix(in srgb, var(--right) 12%, var(--paper)); }
+.mm-preview .ca-mz-sq.on .ca-mz-step { color: color-mix(in srgb, var(--right) 80%, var(--ink)); }
+.mm-preview .ca-mz-sq.on .ca-mz-end { color: color-mix(in srgb, var(--right) 55%, var(--ink)); }
+.mm-preview .ca-mz-sq.picked { box-shadow: inset 0 0 0 3px var(--accent); z-index: 2; }
+.mm-preview .ca-mz-sq.problem { background: color-mix(in srgb, var(--wrong) 13%, var(--paper)); box-shadow: inset 0 0 0 2px var(--wrong); }
+.mm-preview.old .ca-mz-grid { opacity: .55; }
+.mm-old-note { margin: 0 0 12px; font-size: 12.5px; color: var(--muted); }
+.mm-empty { display: grid; place-content: center; gap: 4px; min-height: 260px; padding: 24px; border-radius: 16px; background: var(--paper); box-shadow: 0 0 0 1px var(--hair); text-align: center; }
+.mm-empty p { margin: 0; }
+.mm-empty p:first-child { font: 600 17px var(--serif); }
+.mm-try { padding: 16px; border-radius: 16px; background: var(--paper); box-shadow: 0 0 0 1px var(--hair); }
+.mm-square { display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: 12px; background: var(--paper); box-shadow: 0 0 0 1px var(--hair-strong); }
+.mm-square-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.mm-square-head b { font: 600 16px var(--serif); }
+.mm-square-head .btn { margin-left: auto; }
+.mm-square-word { max-width: 360px; }
+.mm-walls { display: flex; flex-wrap: wrap; gap: 8px; }
+.mm-walls .btn.open { background: var(--tint); }
+.mm-checks { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; font-size: 13.5px; color: var(--ink); }
+.mm-checks li { display: flex; align-items: center; gap: 8px; }
+.mm-checks li.wait { color: var(--muted); }
+.mm-tick { flex: none; width: 18px; height: 18px; }
+.mm-tick.ok circle { fill: var(--right); } .mm-tick.ok path { stroke: #fff; }
+.mm-tick.no circle { fill: var(--wrong); } .mm-tick.no path { stroke: #fff; }
+.mm-tick.wait circle { stroke: var(--hair-strong); }
+.mm-problem { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 12px 16px; border-radius: 12px; background: color-mix(in srgb, var(--wrong) 9%, var(--paper)); box-shadow: inset 3px 0 0 var(--wrong); }
+.mm-problem p { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--ink); }
+.mm-right > .hint { margin: 0; font-size: 12.5px; }
+
+html:root .mm-dialog > .dialog-actions.mm-foot { flex: none; position: static; display: flex; align-items: center; gap: 8px; margin: 0; padding: 16px 24px; border-radius: 0; }
+.mm-foot .hint { flex: 1; font-size: 12.5px; }
+
+@media (max-width: 860px) {
+  .mm-body { grid-template-columns: minmax(0, 1fr); overflow-y: auto; }
+  .mm-left, .mm-right { overflow: visible; }
+  .mm-left { border-right: 0; border-bottom: 1px solid var(--hair); }
+  .mm-foot .hint { display: none; }
+  .mm-rows li { grid-template-columns: 24px minmax(0, 1fr) 140px 24px; }
+}
+/* The box around the words shows the focus; the typing line inside it doesn't draw a second ring. */
+html:root .mm-chips input:focus, html:root .mm-chips input:focus-visible { border: 0; outline: none; box-shadow: none; }

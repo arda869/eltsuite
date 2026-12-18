@@ -1,4 +1,5 @@
 import type { JSONContent } from '@tiptap/react';
+import { layoutOf, mazeProblems, neighbours, openKey, type MazeLayout, type MazeSettings } from './maze';
 
 export const ACTIVITY_KINDS = ['board', 'bingo', 'dominoes', 'memory', 'strips', 'cue', 'survey', 'findSomeone', 'ranking', 'opinion', 'spot', 'taboo', 'speaking', 'guessChart', 'languageMaze', 'logicGrid', 'formFill'] as const;
 export type ActivityKind = typeof ACTIVITY_KINDS[number];
@@ -35,6 +36,7 @@ export type ActivitySettings = {
   mover?: 'die' | 'coin'; // board: a six-sided die (move 1 to 6), or a coin (the 1 side moves 1 square, the head 2). Die when not set.
   memoryLayout?: 'single' | 'two';
   mazeCols?: number; mazePath?: string[]; mazeStart?: string; mazeFinish?: string; mazeDiagonal?: boolean;
+  maze?: MazeSettings; // a maze with walls, made in three steps (maze.ts). Without it, an older maze: every touching cell is open.
   logicRows?: string[]; logicColumns?: string[]; logicSolution?: number[];
   formTitle?: string; formColumns?: 1 | 2; hasAnswerKey?: boolean;
   boardCentre?: string; // a free board's question in the middle, such as "Do you…?" or "Tell us about…"
@@ -88,7 +90,18 @@ export function validateActivity(c: ActivityConfig): ActivityIssue[] {
     if (!c.settings.differences?.length) issue('differences', 'Mark at least one difference on picture B.');
     if (c.settings.differences?.some(d => !Number.isFinite(d.x) || !Number.isFinite(d.y) || d.x < 0 || d.x > 100 || d.y < 0 || d.y > 100 || !(d.radius > 0))) issue('differences', 'Keep every difference inside the picture.');
   }
-  if (c.kind === 'languageMaze') {
+  if (c.kind === 'languageMaze' && c.settings.maze) {
+    const m = c.settings.maze, ids = new Set(c.items.map(i => i.id)), placed = m.cells.filter((id): id is string => !!id);
+    if (m.v !== 1 || !Array.isArray(m.cells) || !Array.isArray(m.open)) issue('maze', 'Make the maze again in three steps.');
+    else if (placed.length !== c.items.length || placed.some(id => !ids.has(id)) || new Set(placed).size !== placed.length) issue('maze', 'A square in the maze has no word, or a word has no square. Make the maze again in three steps.');
+    else {
+      const route = mazeLayoutOf(c).route, path = c.settings.mazePath ?? [];
+      if (route.some(n => n < 0) || path[0] !== mazeStart(c) || path.at(-1) !== mazeFinish(c)) issue('mazePath', 'Make the maze again in three steps: the way out is missing.');
+      else { const problem = mazeProblems(mazeLayoutOf(c), { label: id => c.items.find(i => i.id === id)?.title ?? '' })[0]; if (problem) issue('maze', problem.message); }
+    }
+  } else if (c.kind === 'languageMaze' && isBlankMaze(c)) {
+    issue('maze', 'Make the maze: choose the kind and size, then type the way out and the wrong turns.');
+  } else if (c.kind === 'languageMaze') {
     const cols = c.settings.mazeCols ?? 5, path = c.settings.mazePath ?? [];
     if (!Number.isInteger(cols) || cols < 2 || cols > 8 || c.items.length < 4 || c.items.length > 64 || c.items.length % cols) issue('mazeCols', 'Use a complete grid with 2 to 8 columns and 4 to 64 cells.');
     if (path.length < 2 || new Set(path).size !== path.length || path.some(id => !c.items.some(i => i.id === id)) || path[0] !== mazeStart(c) || path.at(-1) !== mazeFinish(c) || path.some((id, n) => n > 0 && !mazeAdjacent(c, path[n - 1], id))) issue('mazePath', 'Choose one continuous correct path from Start to Finish, using touching cells.');
@@ -106,13 +119,44 @@ export function validateActivity(c: ActivityConfig): ActivityIssue[] {
   return out;
 }
 
+/** A new language maze, before the teacher has made it: no maze, no way out and no words yet. */
+export const isBlankMaze = (c: ActivityConfig) => c.kind === 'languageMaze' && !c.settings.maze && !c.settings.mazePath?.length && c.items.length <= 1 && c.items.every(i => !i.title.trim());
 export const mazeStart = (c: ActivityConfig) => c.settings.mazeStart || c.items[0]?.id || '';
 export const mazeFinish = (c: ActivityConfig) => c.settings.mazeFinish || c.items.at(-1)?.id || '';
 export function mazeAdjacent(c: ActivityConfig, from: string, to: string): boolean {
+  if (c.settings.maze) {
+    // A maze with walls: only through an opening.
+    const cells = c.settings.maze.cells ?? [], a = cells.indexOf(from), b = cells.indexOf(to);
+    return a >= 0 && b >= 0 && a !== b && (c.settings.maze.open ?? []).includes(openKey(a, b));
+  }
   const a = c.items.findIndex(i => i.id === from), b = c.items.findIndex(i => i.id === to), cols = c.settings.mazeCols ?? 5;
   if (a < 0 || b < 0 || a === b) return false;
   const dx = Math.abs(a % cols - b % cols), dy = Math.abs(Math.floor(a / cols) - Math.floor(b / cols));
   return c.settings.mazeDiagonal ? Math.max(dx, dy) === 1 : dx + dy === 1;
+}
+/** A walled maze's layout, with the way out (when the teacher's copy has it) as squares. */
+export function mazeLayoutOf(c: ActivityConfig): MazeLayout {
+  return layoutOf(c.settings.maze!, c.settings.mazePath ?? []);
+}
+export type MazeWay = { to: number; dx: number; dy: number };
+/** The maze as squares, for the screen: a walled maze's own layout, or an older maze's cells in grid
+ *  order, where every touching cell (and, if allowed, every diagonal one) is open. */
+export function mazeGrid(c: ActivityConfig): { rows: number; cols: number; cells: (string | null)[]; walled: boolean; ways: (square: number) => MazeWay[] } {
+  const m = c.settings.maze;
+  if (m) {
+    const open = new Set(m.open ?? []);
+    return { rows: m.rows, cols: m.cols, cells: m.cells, walled: true, ways: at => neighbours(at, m.rows, m.cols).flatMap((to, h) => to >= 0 && m.cells[to] !== null && open.has(openKey(at, to)) ? [{ to, dx: [0, 1, 0, -1][h], dy: [-1, 0, 1, 0][h] }] : []) };
+  }
+  const cols = Math.max(1, c.settings.mazeCols ?? 5), rows = Math.ceil(c.items.length / cols), cells = c.items.map(i => i.id);
+  return { rows, cols, cells, walled: false, ways: at => {
+    const out: MazeWay[] = [];
+    for (const [dx, dy] of [[0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1]]) {
+      if (dx && dy && !c.settings.mazeDiagonal) continue;
+      const x = at % cols + dx, y = Math.floor(at / cols) + dy, to = y * cols + x;
+      if (x >= 0 && x < cols && y >= 0 && to < cells.length) out.push({ to, dx, dy });
+    }
+    return out;
+  } };
 }
 export const hasActivityKey = (c: ActivityConfig) => c.settings.hasAnswerKey ?? (c.kind === 'languageMaze' || ['strips', 'dominoes', 'memory', 'bingo', 'spot', 'guessChart'].includes(c.kind) || c.kind === 'logicGrid' && !!c.settings.logicSolution?.length || c.kind === 'formFill' && c.items.some(i => i.accepted?.some(a => a.trim())));
 

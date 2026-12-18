@@ -1,3 +1,4 @@
+import { neighbours, openKey } from './maze';
 import { ACTIVITY_LABELS, BOARD_RULE, BOARD_H, BOARD_W, FREE_BOARDS, chartBurst, chartInstruction, chartSpots, boardSpots, ringSector, boardSpecialLabel, boardSpecialIcon, mazeStart, mazeFinish, bingoCards, boardArt, boardLayout, boardMoverOf, boardStyleOf, dominoTiles, plainText, shuffled, type ActivityConfig, type ActivityItem, type Participant } from './model';
 
 const esc = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]!);
@@ -19,6 +20,26 @@ function dieNet() {
   const tiles=faces.map(f=>`<rect x="${f.x}" y="${f.y}" width="25" height="25" fill="white" stroke="#555" stroke-dasharray="1 1"/>${pips[f.n].map(p=>`<circle cx="${f.x+6+(p%3)*6.5}" cy="${f.y+6+Math.floor(p/3)*6.5}" r="1.8" fill="#222"/>`).join('')}`).join('');
   const tabs=['30,5 34,1 51,1 55,5','5,30 1,34 1,51 5,55','5,30 9,26 26,26 30,30','55,30 59,26 76,26 80,30','80,30 84,34 84,51 80,55','30,55 26,59 26,76 30,80','55,55 59,59 59,76 55,80','30,80 26,84 26,101 30,105','55,80 59,84 59,101 55,105','30,105 34,109 51,109 55,105'];
   return `<div class="pa-die"><h3>A die to make</h3><p>Cut around the outside. Fold the dotted lines. Glue the tabs inside.</p><svg role="img" aria-label="A net for a six-sided die, with glue tabs" viewBox="0 0 86 111" style="width:86mm;height:111mm">${tabs.map(points=>`<polygon points="${points}" fill="#eee" stroke="#555" stroke-width=".3"/>`).join('')}${tiles}</svg></div>`;
+}
+// A maze with walls, as on the print trial: walls drawn in ink, gaps where learners can pass, closed squares
+// in grey, Start and Finish named. The way out is never marked on the learners' page.
+function walledMaze(c: ActivityConfig, o: ActivityPrintOptions) {
+  const m = c.settings.maze!, open = new Set(m.open ?? []), item = (id: string | null) => c.items.find(i => i.id === id);
+  const wall = (a: number, b: number) => b < 0 || m.cells[a] === null && m.cells[b] === null ? false : !open.has(openKey(a, b));
+  const squares = m.cells.map((id, i) => {
+    const [up, , , left] = neighbours(i, m.rows, m.cols), x = i % m.cols, y = Math.floor(i / m.cols);
+    // Each square draws its top and left sides (and the outside edge), so every wall is drawn once.
+    const sides = [up < 0 || wall(i, up) ? 'w-t' : 'o-t', left < 0 || wall(i, left) ? 'w-l' : 'o-l', x === m.cols - 1 ? 'w-r' : '', y === m.rows - 1 ? 'w-b' : ''].filter(Boolean).join(' ');
+    const it = item(id);
+    if (!it) return `<div class="pa-mz pa-mz-closed ${sides}"></div>`;
+    const end = id === mazeStart(c) ? 'Start' : id === mazeFinish(c) ? 'Finish' : '';
+    const facing = end === 'Start' && m.kind === 'sounds' ? `<i class="pa-mz-facing h${m.heading ?? 0}" aria-hidden="true"></i>` : '';
+    return `<div class="pa-mz ${sides}">${end ? `<b>${end}</b>` : ''}${facing}<span>${picture(it, o)}${text(it, o)}</span></div>`;
+  }).join('');
+  const how = m.kind === 'sounds'
+    ? 'Say each phrase. The sound that links the words tells you the way: /j/ turn left, /w/ straight on, /r/ turn right. At Start, face the way the arrow points.'
+    : 'Draw a line from Start to Finish through the gaps in the walls. You can go up, down, left or right.';
+  return `<div class="pa-maze-walled" style="--maze-cols:${m.cols};--maze-rows:${m.rows}">${squares}</div><p class="pa-soft">${esc(how)}</p>`;
 }
 function chunks<T>(items: T[], size: number): T[][] { return Array.from({ length: Math.ceil(items.length / size) }, (_, n) => items.slice(n * size, (n + 1) * size)); }
 export function printActivity(c: ActivityConfig, o: ActivityPrintOptions = {}): ActivityPrintPiece[] {
@@ -101,6 +122,7 @@ export function printActivity(c: ActivityConfig, o: ActivityPrintOptions = {}): 
       return [piece(`<ol class="pa-chart-steps">${c.items.map((item, n) => `<li>${esc(chartInstruction(n, item.title))}</li>`).join('')}</ol><p class="pa-chart-then">Swap charts with your partner. Guess what each answer is about, then ask: “Why did you write…?”</p>${chart}`, 'Guess my answers')];
     }
     case 'languageMaze':
+      if (c.settings.maze) return [piece(walledMaze(c, o), 'Language maze')];
       return [piece(`<div class="pa-maze" style="--maze-cols:${c.settings.mazeCols ?? 5}">${c.items.map(item => `<div>${item.id === mazeStart(c) || item.id === mazeFinish(c) ? `<b>${item.id === mazeStart(c) ? 'Start' : 'Finish'}</b>` : ''}<span>${picture(item, o)}${text(item, o)}</span></div>`).join('')}</div><p class="pa-soft">Draw a path through touching cells${c.settings.mazeDiagonal ? ', including diagonals' : ' above, below, left or right'}.</p>`, 'Language maze')];
     case 'logicGrid':
       return [piece(`<div class="pa-logic"><table><thead><tr><th></th>${(c.settings.logicColumns ?? []).map(col => `<th scope="col">${esc(col)}</th>`).join('')}</tr></thead><tbody>${(c.settings.logicRows ?? []).map(row => `<tr><th scope="row">${esc(row)}</th>${(c.settings.logicColumns ?? []).map(() => '<td></td>').join('')}</tr>`).join('')}</tbody></table><div><h3>Clues</h3><ol>${c.items.map(item => `<li>${picture(item, o)}${text(item, o)}</li>`).join('')}</ol></div></div><p class="pa-soft">Mark × for no and ● for yes.</p>`, 'Logic grid')];
