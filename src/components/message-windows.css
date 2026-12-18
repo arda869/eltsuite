@@ -17,3 +17,10 @@
 .msg-new-win .wpp { flex: 1; }
 .msg-new-win .wpp-list { flex: 1; }
 .chat-settings .wpp-list { max-height: 320px; }
+/* Forward on the shared window: chats to choose, a note, and the message as it will look. */
+.wn.fw-win { --wn-h: 680px; }
+.fw-win .wpp { flex: 1 1 auto; min-height: 160px; }
+.fw-win .wpp-list { flex: 1 1 auto; }
+.fw-see { display: flex; flex-direction: column; gap: 8px; padding: 12px 16px; border-radius: 12px; background: color-mix(in srgb, var(--surface) 55%, var(--paper)); }
+.fw-see .forward-preview { margin: 0; }
+.fw-see-note { margin: 0; font-size: 14px; }

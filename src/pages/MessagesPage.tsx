@@ -1274,13 +1274,12 @@ function ForwardDialog({ m, from, me, onClose }: { m: Msg; from: Chat; me: Perso
   const chats = useChats(me.key);
   const dirAll = useDirectory();
   const list = useMemo(() => withShownNames(chats, dirAll?.nameFor) ?? [], [chats, dirAll]);
-  const [q, setQ] = useState('');
   const [note,setNote] = useState('');
   const [picked, setPicked] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
-  const s = q.trim().toLowerCase();
-  const shown = list.filter((x) => x.id !== from.id && (!s || chatTitle(x, me.key).toLowerCase().includes(s))).slice(0, 60);
+  // Every other chat; the people picker searches them.
+  const shown = list.filter((x) => x.id !== from.id);
   const go = async () => {
     setBusy(true);
     setErr('');
@@ -1315,38 +1314,32 @@ function ForwardDialog({ m, from, me, onClose }: { m: Msg; from: Chat; me: Perso
     }
   };
   return (
-    <div className="scrim" onClick={onClose}>
-      <div className="dialog fw-dialog" role="dialog" aria-label="Forward" onClick={(e) => e.stopPropagation()}>
-        <h2>Forward to…</h2>
+    <Window kicker="Messages" title="Forward to…" label="Forward" onClose={onClose} closeDisabled={busy} size="md" steady className="fw-win"
+      note={picked.length ? `${picked.length} chosen` : 'Choose one or more chats'}
+      actions={<>
+        <button type="button" className="btn" onClick={onClose}>Cancel</button>
+        <button type="button" className="btn primary" disabled={!picked.length || busy} onClick={() => void go()}>{busy ? 'Forwarding…' : picked.length > 1 ? `Forward to ${picked.length} chats` : 'Forward'}</button>
+      </>}>
+      <PeoplePicker
+        label="Find a chat"
+        placeholder="Find a chat…"
+        autoFocus
+        options={shown.map((x) => {
+          const other = x.kind === 'dm' ? x.members.find((k) => k !== me.key) : undefined;
+          return { key: x.id, name: chatTitle(x, me.key), sub: x.kind === 'dm' ? 'Chat' : 'Group chat', kind: other ? 'person' : 'chat', face: other ? <PersonFace id={other} name={chatTitle(x, me.key)} size={28} /> : undefined } satisfies PersonOption;
+        })}
+        picked={picked.map((id) => { const x = list.find((c) => c.id === id); return { key: id, name: x ? chatTitle(x, me.key) : 'Chat' }; })}
+        onPick={(o) => setPicked((p) => (p.includes(o.key) ? p : [...p, o.key]))}
+        onUnpick={(k) => setPicked((p) => p.filter((y) => y !== k))}
+        empty="No other chats yet. Start one with + New and it’ll appear here."
+      />
+      <label className="field"><span>Add a note · optional</span><textarea rows={2} maxLength={2000} value={note} disabled={busy} onChange={event => setNote(event.target.value)} placeholder="A short note to send with the message"/></label>
+      <section className="fw-see" aria-label="How it will look">
+        <h3 className="wn-label">How it will look</h3>
         <blockquote className="forward-preview"><small>Originally from {m.fwd?.name || from.names[m.by] || m.name}</small><p>{(m.text || plainOf(m.content) || m.share?.title || 'Shared attachment').slice(0,500)}</p></blockquote>
-        <input className="fw-q" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a chat" aria-label="Find a chat" autoFocus />
-        <ul className="fw-list">
-          {shown.map((x) => {
-            const on = picked.includes(x.id);
-            const other = x.kind === 'dm' ? x.members.find((k) => k !== me.key) : undefined;
-            return (
-              <li key={x.id}>
-                <label className={on ? 'on' : ''}>
-                  <input type="checkbox" checked={on} onChange={() => setPicked((p) => (on ? p.filter((y) => y !== x.id) : [...p, x.id]))} />
-                  {other ? <PersonFace id={other} name={chatTitle(x, me.key)} size={28} /> : <span className="fw-g"><UiIcon name="groups" size={15} /></span>}
-                  <span>{chatTitle(x, me.key)}</span>
-                </label>
-              </li>
-            );
-          })}
-          {!shown.length && <li className="hint">No other chats yet.</li>}
-        </ul>
-        <label className="field"><span>Add a note <small className="hint">optional</small></span><textarea rows={2} maxLength={2000} value={note} disabled={busy} onChange={event => setNote(event.target.value)} placeholder="A short note to send with the message"/></label>
-        {err && <span className="error" role="alert">{err}</span>}
-        <div className="row-between" style={{ justifyContent: 'flex-end', gap: 8 }}>
-          <button type="button" className="btn" onClick={onClose}>
-            Cancel
-          </button>
-          <button type="button" className="btn primary" disabled={!picked.length || busy} onClick={() => void go()}>
-            {busy ? 'Forwarding…' : picked.length > 1 ? `Forward to ${picked.length} chats` : 'Forward'}
-          </button>
-        </div>
-      </div>
-    </div>
+        {note.trim() && <p className="fw-see-note">{note.trim()}</p>}
+      </section>
+      {err && <span className="error" role="alert">{err}</span>}
+    </Window>
   );
 }
