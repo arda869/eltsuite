@@ -4795,37 +4795,62 @@ const J = {
     if (process.env.DECK_SHOTS) await s.p.screenshot({ path: process.env.DECK_SHOTS + '/add.png', fullPage: true });
     await s.p.getByRole('button', { name: 'Add flashcards', exact: true }).click();
     await s.p.locator('.item .title', { hasText: 'Untitled flashcards' }).first().click();
-    await see(s.p, 'text=No one has studied these cards yet', 'the teacher’s progress view');
+    // Pairs and groups share a device and aren't saved to any learner (SOW-003), so the progress view
+    // says so instead of waiting for learners to appear.
+    await see(s.p, 'text=Pairs and groups aren’t shown here', 'the teacher’s progress view');
     const itemId = new URL(s.p.url()).pathname.split('/').at(-1);
     const item = await s.p.evaluate(({ c, i }) => JSON.parse(localStorage.getItem('mockfs'))[`classes/${c}/items/${i}`], { c: s.demo.classId, i: itemId });
     if (item?.type !== 'flashcards' || item.deck?.cards?.length !== 4 || item.deckUse?.who !== 'groups' || item.deckUse.ways.join() !== 'flashcards') throw Error('The flashcard item did not keep the set and the teacher’s choices: ' + JSON.stringify(item?.deckUse));
     await axe(s.p, 'Flashcard item, teacher', A11Y_FOUND);
     if (process.env.DECK_SHOTS) await s.p.screenshot({ path: process.env.DECK_SHOTS + '/teacher.png' });
-    // A learner gets only the way the teacher chose, with the group instruction, and their progress is saved in the class.
-    const learner = await s.ctx.newPage();
-    await learner.goto(`${BASE}/dev.html?as=Mia`);
-    await learner.waitForFunction(async () => !!window.__mockReady && (await window.__mockReady, sessionStorage.getItem('mockuid') !== 'teacher1'));
-    await learner.goto(`${BASE}/learn/${itemId}`);
+    // A learner gets only the way the teacher chose, with the group instruction. A pair or group
+    // shares one device, so their practice is not saved to the learner signed in on it (SOW-003).
+    const asMia = async () => {
+      const page = await s.ctx.newPage();
+      await page.goto(`${BASE}/dev.html?as=Mia`);
+      await page.waitForFunction(async () => !!window.__mockReady && (await window.__mockReady, sessionStorage.getItem('mockuid') !== 'teacher1'));
+      await page.goto(`${BASE}/learn/${itemId}`);
+      return page;
+    };
+    const sortAll = async (page) => {
+      for (let n = 0; n < 4; n++) {
+        await page.getByRole('button', { name: n % 2 ? /Still learning/ : /I know it/ }).click();
+        await page.waitForTimeout(350);
+      }
+      await see(page, 'text=You went through every card', 'the end of the cards');
+    };
+    const savedOf = (page) => page.evaluate(({ c, i }) => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).find(([k]) => k.startsWith(`classes/${c}/deckProgress/i_${i}_`))?.[1], { c: s.demo.classId, i: itemId });
+    const asTeacher = async () => {
+      await s.p.goto(`${BASE}/dev.html?as=teacher`);
+      await s.p.waitForFunction(async () => !!window.__mockReady && (await window.__mockReady, sessionStorage.getItem('mockuid') === 'teacher1'));
+      await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${itemId}`);
+    };
+    let learner = await asMia();
     await see(learner, 'text=Work with your partner or group on one device', 'the group instruction');
     await see(learner, '.st-sort-b.know', 'the flashcards straight away, as the only way chosen');
     await axe(learner, 'Flashcard item, learner', A11Y_FOUND);
     if (process.env.DECK_SHOTS) await learner.screenshot({ path: process.env.DECK_SHOTS + '/learner.png' });
-    for (let n = 0; n < 4; n++) {
-      await learner.getByRole('button', { name: n % 2 ? /Still learning/ : /I know it/ }).click();
-      await learner.waitForTimeout(350);
-    }
-    await see(learner, 'text=You went through every card', 'the end of the cards');
-    const saved = await learner.evaluate(({ c, i }) => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).find(([k]) => k.startsWith(`classes/${c}/deckProgress/i_${i}_`))?.[1], { c: s.demo.classId, i: itemId });
+    await sortAll(learner);
+    if (Object.keys((await savedOf(learner))?.cards ?? {}).length) throw Error('A pair’s practice was saved to the learner signed in on the device.');
+    await learner.close();
+    // The teacher sets the cards for individual learners: now each learner's own progress is saved in the class.
+    await asTeacher();
+    await s.p.getByRole('button', { name: 'Change the set or how it’s used', exact: true }).click();
+    await s.p.getByRole('radio', { name: 'Individual learners', exact: true }).click();
+    await s.p.getByRole('button', { name: 'Done', exact: true }).click();
+    learner = await asMia();
+    await sortAll(learner);
+    const saved = await savedOf(learner);
     if (!saved || saved.deckKey !== 'i_' + itemId || Object.keys(saved.cards ?? {}).length !== 4) throw Error('The learner’s progress was not saved in the class.');
     if (!saved.firstAt || !saved.lastAt || !saved.modes?.flashcards) throw Error('When the learner opened the set, and the way they used, were not saved: ' + JSON.stringify({ firstAt: saved.firstAt, lastAt: saved.lastAt, modes: saved.modes }));
     await learner.close();
-    await s.p.goto(`${BASE}/dev.html?as=teacher`);
-    await s.p.waitForFunction(async () => !!window.__mockReady && (await window.__mockReady, sessionStorage.getItem('mockuid') === 'teacher1'));
-    await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${itemId}`);
-    // The teacher sees who opened it, how many cards each knows, the ways used, and who hasn't started.
+    await asTeacher();
+    // The teacher sees who opened it, how many cards each knows, how they answered, the ways used, and
+    // who hasn't started. Two “I know it” taps are what Mia said she knows, not cards known (SOW-003:
+    // a card is known when it is answered right twice).
     const mia = s.p.locator('.deck-table tbody tr', { hasText: 'Mia' });
     await mia.waitFor().catch(async () => { throw Error("No row for Mia: " + await s.p.locator(".deck-results").first().innerText().catch(() => "nothing")); });
-    if (!(await mia.innerText()).includes('2 of 4') || !(await mia.locator('.deck-ways').innerText()).includes('Flashcards')) throw Error('Mia’s row does not show 2 of 4 known and Flashcards: ' + await mia.innerText());
+    if (!(await mia.innerText()).includes('0 of 4') || (await mia.locator('td[data-k="Said they know"]').innerText()).trim() !== '2' || !(await mia.locator('.deck-ways').innerText()).includes('Flashcards')) throw Error('Mia’s row does not show 0 of 4 known, 2 she said she knows and Flashcards: ' + await mia.innerText());
     await see(s.p, '.deck-sum:has-text("have opened it")', 'how many have opened the set');
     await see(s.p, '.deck-not:has-text("opened the set yet")', 'who hasn’t started');
     if (await s.p.locator('.deck-not').innerText().then((t) => t.includes('Mia'))) throw Error('Mia is listed as not started');
@@ -4911,7 +4936,10 @@ const J = {
     await see(f, 'text=You went through every card', 'the end of the flashcards');
     await f.getByRole('button', { name: /Keep going with 2 still learning/ }).waitFor();
     await f.getByRole('button', { name: 'All ways to study' }).click();
-    await see(f, '.st-legend:has-text("2 known")', 'progress after sorting');
+    // “I know it” is what the learner says, not a card known: a card is known when it is answered right
+    // twice (SOW-003). Each card has been written right once, so none is known yet.
+    await see(f, '.st-legend:has-text("0 known")', 'progress after sorting');
+    await see(f, '.st-said:has-text("You said you know 2 cards")', 'the cards the learner said they know');
     // Learn: a choice first, then written.
     await f.locator('.st-mode:has(strong:text-is("Learn"))').click();
     await see(f, '.st-opt', 'a multiple-choice question');
@@ -4940,8 +4968,9 @@ const J = {
     }
     await see(f, 'text=That’s your best time.', 'the match result');
     const firstTime = await f.locator('.st-done h3').innerText();
+    // Best times are kept for each person on the device (SOW-003).
     await f.waitForFunction(display => {
-      const saved = localStorage.getItem('ll.matchBest.' + location.pathname.split('/').at(-1));
+      const saved = localStorage.getItem('ll.matchBest.' + location.pathname.split('/').at(-1) + '::u:teacher1');
       return saved !== null && display === Number(saved).toFixed(1) + ' seconds';
     }, firstTime);
     await f.getByRole('button', { name: 'All ways to study' }).click();

@@ -93,6 +93,7 @@ import { DrawBoardNode, newDrawBoard } from './DrawBoard';
 import { newPack, PackNode } from './PackNode';
 import { newSurvey, SurveyNode } from './SurveyNode';
 import { FlashDeckNode, newFlashDeck } from './FlashDeckNode';
+import { INLINE } from '../flash/deck';
 import { BankLinkNode } from './BankLink';
 import type { PackKind } from '../lib/pack';
 import { Mention, MentionMenu, useMentionMenu } from './Mention';
@@ -193,7 +194,8 @@ export const COMMANDS: Cmd[] = [
   { key: 'pq-wordsearch', label: 'Word search', hint: 'Find the words that match the clues', group: 'Questions', run: (e) => e.chain().focus().insertContent([newPack('wordsearch' as PackKind), { type: 'paragraph' }]).run() },
   { key: 'pq-snake', label: 'Word snake', hint: 'Find words hidden in a long line of letters that winds across the page', group: 'Questions', run: (e) => e.chain().focus().insertContent([newPack('snake' as PackKind), { type: 'paragraph' }]).run() },
   { key: 'survey', label: 'Survey', hint: 'Ratings, faces, choices, ranking or open answers; anonymous if you like', group: 'Questions', run: (e) => e.chain().focus().insertContent([newSurvey(), { type: 'paragraph' }]).run() },
-  { key: 'flashdeck', label: 'Flashcards', hint: 'Bring in a flashcard set and choose how learners use it', group: 'Questions', run: (e) => e.chain().focus().insertContent([newFlashDeck(), { type: 'paragraph' }]).run() },
+  // Flashcards: the plain element and one for each way to use the cards (src/flash/deck.ts, INLINE).
+  ...INLINE.map((k): Cmd => ({ key: k.key, label: k.label, hint: k.hint, group: 'Questions', run: (e) => e.chain().focus().insertContent([newFlashDeck(k.key), { type: 'paragraph' }]).run() })),
   { key: 'drawcard', label: 'Draw a card', hint: 'Learners draw a random card from a pile', group: 'Questions', run: (e) => e.chain().focus().insertContent([newRandomPick('cards'), { type: 'paragraph' }]).run() },
   { key: 'wheel', label: 'Spin the wheel', hint: 'The same cards on a wheel learners spin', group: 'Questions', run: (e) => e.chain().focus().insertContent([newRandomPick('wheel'), { type: 'paragraph' }]).run() },
   { key: 'boxes', label: 'Open a box', hint: 'The same cards hidden in boxes learners open', group: 'Questions', run: (e) => e.chain().focus().insertContent([newRandomPick('boxes'), { type: 'paragraph' }]).run() },
@@ -562,7 +564,7 @@ function toolbarKeys(e: React.KeyboardEvent<HTMLDivElement>, editor: Editor) {
   }
 }
 
-export function TaskEditor({ content, onChange, places = [], classmates = [], classId = '', lessonId = '', taskContext = '', taskTitle = '', onNotebook, placeholder, handles = true, compact = false, textOnly = false, enterHint, label = 'Task', initialDesignId = '', designerReturnTo = '', onDesignHandoffDone, suiteScriptEnabled = false, suiteScriptAudience = 'private', suiteScriptLearnerSeat = 0, suiteScriptPreviewAudience = 'learner', onSchemaReady, onSuiteScriptTask }: { label?: string; enterHint?: 'send' | 'enter' | 'done'; textOnly?: boolean; compact?: boolean; handles?: boolean; placeholder?: string; content: JSONContent; onChange: (c: JSONContent) => void; places?: LinkPlace[]; classmates?: { id: string; name: string }[]; classId?: string; lessonId?: string; taskContext?: string; taskTitle?: string; onNotebook?: (word: string, sentence: string) => void; initialDesignId?: string; designerReturnTo?: string; onDesignHandoffDone?: () => void; suiteScriptEnabled?: boolean; suiteScriptAudience?: 'private' | 'resourceHub'; suiteScriptLearnerSeat?: number; suiteScriptPreviewAudience?: 'learner' | 'teacher'; onSchemaReady?: (validate: (doc: JSONContent) => void) => void; /** Open the whole task (title, type, who sees it, both instructions) as SuiteScript. */ onSuiteScriptTask?: () => void }) {
+export function TaskEditor({ content, onChange, places = [], classmates = [], classId = '', lessonId = '', taskContext = '', taskTitle = '', onNotebook, onFlashcards, placeholder, handles = true, compact = false, textOnly = false, enterHint, label = 'Task', initialDesignId = '', designerReturnTo = '', onDesignHandoffDone, suiteScriptEnabled = false, suiteScriptAudience = 'private', suiteScriptLearnerSeat = 0, suiteScriptPreviewAudience = 'learner', onSchemaReady, onSuiteScriptTask }: { label?: string; enterHint?: 'send' | 'enter' | 'done'; textOnly?: boolean; compact?: boolean; handles?: boolean; placeholder?: string; content: JSONContent; onChange: (c: JSONContent) => void; places?: LinkPlace[]; classmates?: { id: string; name: string }[]; classId?: string; lessonId?: string; taskContext?: string; taskTitle?: string; onNotebook?: (word: string, sentence: string) => void; /** Make flashcards from the selection: its words, the selected part of the task and the paragraph it is in. */ onFlashcards?: (sel: { text: string; slice: JSONContent; block: JSONContent; near: number }) => void; initialDesignId?: string; designerReturnTo?: string; onDesignHandoffDone?: () => void; suiteScriptEnabled?: boolean; suiteScriptAudience?: 'private' | 'resourceHub'; suiteScriptLearnerSeat?: number; suiteScriptPreviewAudience?: 'learner' | 'teacher'; onSchemaReady?: (validate: (doc: JSONContent) => void) => void; /** Open the whole task (title, type, who sees it, both instructions) as SuiteScript. */ onSuiteScriptTask?: () => void }) {
   const [sourceMode, setSourceMode] = useState(false);
   // “Use your own AI” from the right-click menu: a lesson opens its own window; elsewhere it opens over this text’s SuiteScript.
   const [ownAiStart, setOwnAiStart] = useState(false);
@@ -1138,6 +1140,10 @@ export function TaskEditor({ content, onChange, places = [], classmates = [], cl
               editor.chain().focus().insertContent([{ type: 'text', text: ' ' }, newIpa(last ?? 'RP')]).run();
             },
             notebook: onNotebook,
+            flashcards: onFlashcards ? (t) => {
+              const sel = editor.state.selection;
+              onFlashcards({ text: t, slice: { type: 'doc', content: (sel.content().content.toJSON() as JSONContent[] | null) ?? [] }, block: sel.$from.parent.toJSON() as JSONContent, near: editor.state.doc.textBetween(sel.$from.start(), sel.from, ' ').length });
+            } : undefined,
           }}
         />}
         {!sourceMode && !editor.view.dom.closest('.text-only') && <SlashMenu editor={editor} slash={slash} />}

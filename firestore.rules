@@ -564,12 +564,15 @@ service cloud.firestore {
       }
       // Flashcard progress on a deck in a class: a flashcard item (deckKey i_<item>) or a set brought
       // into a lesson (n_<element>). Each learner keeps their own; the class's teachers read everyone's.
+      // time is their practice time in milliseconds; test is their Test scores (best, last, how many).
       match /deckProgress/{pid} {
         allow read: if viewsClass(classId) || (signedIn() && (resource == null || resource.data.get('uid', '') == request.auth.uid));
         allow create, update: if memberOf(classId) && request.resource.data.uid == request.auth.uid
           && request.resource.data.deckKey is string && pid == request.resource.data.deckKey + '_' + request.auth.uid
-          && request.resource.data.keys().hasOnly(['uid', 'learnerId', 'deckKey', 'cards', 'name', 'updatedAt', 'firstAt', 'lastAt', 'modes'])
+          && request.resource.data.keys().hasOnly(['uid', 'learnerId', 'deckKey', 'cards', 'name', 'updatedAt', 'firstAt', 'lastAt', 'modes', 'time', 'test'])
           && request.resource.data.get('cards', {}) is map && request.resource.data.get('modes', {}) is map
+          && request.resource.data.get('time', 0) is number && request.resource.data.get('time', 0) >= 0
+          && request.resource.data.get('test', {}) is map
           && (resource == null || resource.data.uid == request.auth.uid);
         allow delete: if teachesClass(classId);
       }

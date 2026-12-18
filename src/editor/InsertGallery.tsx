@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState, type MouseEvent as ReactMouseEvent, type 
 import { createPortal } from 'react-dom';
 import { favAdds, onFavs, toggleFav } from '../lib/slashUse';
 import { Chevron } from '../components/Chevron';
+import { INLINE } from '../flash/deck';
 
 // A window that shows every element you can put in a task, in groups, each with a short
 // explanation and a picture of what learners see. The / menu stays for quick typing.
@@ -14,7 +15,8 @@ const SECTIONS: Section[] = [
   { title: 'Communicative activities', blurb: 'Discuss, compare and play together, in class or in groups.', keys: ['activity-board','activity-bingo','activity-dominoes','activity-memory','activity-cue','activity-survey','activity-findSomeone','activity-ranking','activity-opinion','activity-spot','activity-taboo','activity-speaking','activity-guessChart','activity-languageMaze','activity-logicGrid','activity-formFill'] },
   { title: 'Questions checked by the app', blurb: 'Learners answer, press Check, and see what was right. One point each unless you say otherwise.', keys: ['gap', 'lettergap', 'wordform', 'dropdown', 'radio', 'truefalse', 'notgiven', 'match', 'drop', 'bank', 'order', 'pq-fix', 'pq-transform', 'pq-highlight', 'pq-categorise', 'pq-sentences', 'pq-gapped', 'pq-matching', 'pq-label', 'pq-odd'] },
   { title: 'Listening and pronunciation', blurb: 'Your own recordings and videos, with karaoke scripts, and tasks the browser reads aloud.', keys: ['media', 'inline-video', 'pq-dictation', 'pq-pairs', 'ipa', 'stress', 'phonchart', 'phoncard', 'phonhow'] },
-  { title: 'Puzzles and games', blurb: 'For warmers, revision and a change of pace.', keys: ['flashdeck', 'pq-crossword', 'pq-wordsearch', 'pq-snake', 'drawcard', 'wheel', 'boxes'] },
+  { title: 'Puzzles and games', blurb: 'For warmers, revision and a change of pace.', keys: ['pq-crossword', 'pq-wordsearch', 'pq-snake', 'drawcard', 'wheel', 'boxes'] },
+  { title: 'Flashcards', blurb: 'One of your flashcard sets in the lesson: all the ways to study, or just one. Each learner’s answers go to their flashcard progress.', keys: INLINE.map((k) => k.key) },
   { title: 'Speaking, writing and reflection', blurb: 'Open answers you read or the class shares. The long answer is the one you mark.', keys: ['speaking', 'writing', 'upload', 'pq-speaking', 'survey', 'reflect', 'peer', 'board', 'postits', 'calendar-q'] },
   { title: 'Collaboration tools', blurb: 'Live, together: a shared document or a drawing board, for the whole class, each group or each learner.', keys: ['collab', 'drawboard'] },
   { title: 'Diagrams', blurb: 'What you draw on the board: mind maps, Venn diagrams, clines, flow charts and more. Any box can hold a gap, a choice or any question.', keys: ['dg-mind', 'dg-venn', 'dg-compare', 'dg-cline', 'dg-flow', 'dg-steps', 'dg-cycle', 'dg-tree', 'dg-quad', 'dg-pyramid'] },
@@ -88,7 +90,7 @@ const ABOUT: Record<string, string> = {
   'pq-crossword': 'A crossword built from your words and clues. Learners type the letters; one point per word.',
   'pq-wordsearch': 'A grid of letters. Learners read each clue and drag across the word.',
   'pq-snake': 'Words hidden in one long line of letters that winds across the page, among other words. Learners circle each word they find. Clues are optional; 1 point per word.',
-  flashdeck: 'Bring in one of your flashcard sets. Choose how learners use the cards (I know it or still learning, choose the meaning, match, a short test, listen and write) and whether the whole class, pairs or groups, or each learner works with them. You see each learner’s progress.',
+  ...Object.fromEntries(INLINE.map((k) => [k.key, k.about])),
   drawcard: 'A pile of cards with your content on each. Learners draw one at random. Good for speaking prompts.',
   wheel: 'The same cards on a wheel learners spin.',
   boxes: 'The same cards hidden behind boxes learners open.',
@@ -469,6 +471,49 @@ const PREVIEW: Record<string, () => ReactNode> = {
     <span className="gl-deck">
       <span className="gl-deck-card"><b>take off</b></span>
       <span className="gl-deck-row"><Chip>Still learning</Chip><Chip on>I know it</Chip></span>
+    </span>
+  ),
+  'flash-flip': () => (
+    <span className="gl-deck">
+      <span className="gl-deck-card gl-deck-back">to put something off until later</span>
+      <span className="gl-deck-row"><Chip>Turn over</Chip></span>
+    </span>
+  ),
+  'flash-match': () => (
+    <span className="gl-tiles">
+      <i>delay</i><i className="on">late</i><i className="gone" /><i>aisle seat</i><i className="on">delay</i><i>by the walkway</i>
+    </span>
+  ),
+  'flash-learn': () => (
+    <span className="gl-col">
+      <Sent>a plan of a journey</Sent>
+      <span className="gl-deck-row"><Chip>luggage</Chip><Chip on>itinerary</Chip><Chip>customs</Chip></span>
+    </span>
+  ),
+  'flash-write': () => (
+    <span className="gl-col">
+      <Sent>when something is late</Sent>
+      <Sent><Gap w={70} pen="delay" /></Sent>
+    </span>
+  ),
+  'flash-spell': () => (
+    <span className="gl-col">
+      <Sent><Speaker /> Listen</Sent>
+      <Sent><Gap w={80} pen="customs" /></Sent>
+    </span>
+  ),
+  'flash-test': () => (
+    <span className="gl-col">
+      <Sent>1 itinerary = a plan of a journey</Sent>
+      <span className="gl-deck-row"><Chip on>True</Chip><Chip>False</Chip></span>
+      <Sent>2 when something is late <Gap w={40} /></Sent>
+    </span>
+  ),
+  'flash-race': () => (
+    <span className="gl-race">
+      <span><b style={{ width: '72%' }} /><em>Blue</em></span>
+      <span><b style={{ width: '48%' }} /><em>Orange</em></span>
+      <span><b style={{ width: '30%' }} /><em>Purple</em></span>
     </span>
   ),
   drawcard: () => <Cards kind="cards" />,

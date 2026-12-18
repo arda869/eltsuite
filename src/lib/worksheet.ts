@@ -96,7 +96,8 @@ export type Block =
 
 // Self-reflection, peer feedback and surveys on paper.
 export type FormItem = { type: 'stars' | 'faces' | 'thumbs' | 'scale' | 'choice' | 'checklist' | 'rank' | 'text'; prompt: string; options?: string[]; points?: number; low?: string; high?: string };
-export type CutCard = { title: string; blocks: Block[] };
+// titleRuns: the title with its language marks (a flashcard's front), printed in place of the plain title.
+export type CutCard = { title: string; blocks: Block[]; titleRuns?: Run[] };
 export type WsTask = { identity?: import('./identity').ActivityIdentity | null; family?: string | null; activityBlocks?: Record<string, Block[]>; activities?: ActivityConfig[]; id?: string; variant?: string; online?: string[]; icon?: YoungAction | null; title: string; instructions?: string; instrRuns?: Run[]; notes?: string; media?: string[]; blocks: Block[]; answers: { n: number; label?: string; text: string }[]; marks: number; cutouts?: { mode: string; symbol: string; cards: CutCard[] }[] };
 export type WsItem = { kind: 'section'; title: string } | { kind: 'task'; task: WsTask };
 export type Paper = 'A4' | 'Letter' | 'A5';
@@ -656,11 +657,22 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
         return;
       }
       case 'flashDeck': {
-        // A flashcard set prints as cut-out cards: the front as the card's title, the back under it.
+        // A flashcard set prints as cut-out cards: the front as the card's title, the back under it, with
+        // their language marks (word and sentence stress, weak forms, linking…) as the lesson shows them.
         const deck = a.deck as { cfg?: { front?: string[]; back?: string[]; fields?: { id: string; type: string }[] }; cards?: { f: Record<string, unknown> }[] } | null;
         const textOf = (v: unknown): string => typeof v === 'string' ? (v.startsWith('data:') || /^https?:/.test(v) ? '' : v) : v && typeof v === 'object' ? [String((v as { text?: string }).text ?? ''), ...(((v as { content?: unknown[] }).content ?? []).map(textOf))].join(' ').replace(/\s+/g, ' ').trim() : '';
-        const side = (f: Record<string, unknown>, ids: string[] = []) => ids.map((id) => deck?.cfg?.fields?.find((x) => x.id === id)?.type === 'image' || deck?.cfg?.fields?.find((x) => x.id === id)?.type === 'audio' ? '' : textOf(f[id])).filter(Boolean).join(' · ');
-        const cards = (deck?.cards ?? []).map((c) => ({ title: side(c.f, deck?.cfg?.front), blocks: [{ kind: 'p', runs: [{ t: side(c.f, deck?.cfg?.back) }] } as Block] })).filter((c) => c.title || (c.blocks[0] as { runs: { t: string }[] }).runs[0].t);
+        const shown = (id: string) => !['image', 'audio'].includes(deck?.cfg?.fields?.find((x) => x.id === id)?.type ?? '');
+        const side = (f: Record<string, unknown>, ids: string[] = []) => ids.map((id) => (shown(id) ? textOf(f[id]) : '')).filter(Boolean).join(' · ');
+        const marked = (v: unknown) => !!v && typeof v === 'object' && /"marks"|"type":"(?!doc"|paragraph"|text")/.test(JSON.stringify(v));
+        const sideRuns = (f: Record<string, unknown>, ids: string[] = []): Run[] | null => {
+          const parts = ids.filter((id) => shown(id) && textOf(f[id]));
+          if (!parts.some((id) => marked(f[id]))) return null;
+          return parts.flatMap((id, i) => [...(i ? [{ t: ' · ' }] : []), ...(marked(f[id]) ? ((f[id] as JSONContent).content ?? []).flatMap((p, k) => [...(k ? [{ t: ' ' }] : []), ...runsOf(p.content)]) : [{ t: textOf(f[id]) }])]);
+        };
+        const cards = (deck?.cards ?? []).map((c) => {
+          const front = sideRuns(c.f, deck?.cfg?.front), back = sideRuns(c.f, deck?.cfg?.back);
+          return { title: side(c.f, deck?.cfg?.front), ...(front ? { titleRuns: front } : {}), blocks: [{ kind: 'p', runs: back ?? [{ t: side(c.f, deck?.cfg?.back) }] } as Block] };
+        }).filter((c) => c.title || (c.blocks[0] as { runs: Run[] }).runs.some((r) => r.t?.trim() || r.ipa || r.stress));
         if (cards.length) {
           cutouts.push({ mode: 'cards', symbol: '', cards });
           cur.push({ kind: 'p', runs: [{ t: cards.length === 1 ? 'Cut out the card.' : `Cut out the ${cards.length} cards.`, italic: true }] });

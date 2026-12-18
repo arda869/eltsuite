@@ -6,9 +6,12 @@ import { useTeacherClasses } from '../lib/coteach';
 import { addItem, type Item } from '../lib/classes';
 import { plainOf, type Card, type FlashConfig } from '../lib/flash';
 import { UiIcon } from '../components/UiIcon';
+import { AiButton, AiMark, CreditCost } from '../components/AiMark';
 import { onBackdrop } from '../lib/ask';
-import { known, learning, play, sidesOf, canSpeak, useProgress } from './study';
-import { MODES, type Mode } from './Modes';
+import { known, learning, listening, play, sidesOf, strengthOf, useProgress, useVoice } from './study';
+import { Words } from './CardText';
+import { MODES, studyOptions, type Mode } from './Modes';
+import { reviewPlan } from './review';
 import { takeDeck, WAYS, type DeckUse } from './deck';
 
 // The top of a flashcard set (board 19 C): its name and where it is shared, the ways to study as
@@ -46,9 +49,11 @@ export function useSharedIn(setId: string): SharedIn[] {
 
 const day = (ms: number) => new Date(ms).toLocaleDateString('en-GB', { weekday: 'long' });
 
-export function SetHead({ set, title, cards, canEdit, shared, onShare, onPrint, onImport, onAdd, starred }: {
+export function SetHead({ set, title, cards, canEdit, shared, onShare, onPrint, onImport, onAdd, onAsk, onFill, starred }: {
   set: string; title: string; cards: Card[]; canEdit: boolean; shared: SharedIn[]; starred: number;
   onShare: () => void; onPrint: React.ReactNode; onImport: () => void; onAdd: () => void;
+  // Given where AI is offered to this teacher: drafts of new cards, and suggestions for these ones.
+  onAsk?: () => void; onFill?: () => void;
 }) {
   void set;
   return (
@@ -67,39 +72,55 @@ export function SetHead({ set, title, cards, canEdit, shared, onShare, onPrint, 
         {onPrint}
         {canEdit && <button type="button" className="btn" onClick={onImport}><UiIcon name="import" size={15} /> Import</button>}
         {canEdit && <button type="button" className="btn" onClick={onAdd}>+ Add a card</button>}
+        {canEdit && onAsk && cards.length > 0 && <AiButton type="button" className="btn" onClick={onAsk}>Ask AI</AiButton>}
+        {canEdit && onFill && cards.length > 0 && <AiButton type="button" className="btn" onClick={onFill}>Fill with AI</AiButton>}
         {canEdit && cards.length > 0 && <button type="button" className="btn primary" onClick={onShare}><UiIcon name="groups" size={15} /> Share with a class</button>}
       </div>
     </header>
   );
 }
 
-export function ModeTiles({ set, cards, onStudy }: { set: string; cards: Card[]; onStudy: (m: Mode) => void }) {
+export function ModeTiles({ set, cfg, cards, onStudy }: { set: string; cfg: FlashConfig; cards: Card[]; onStudy: (m: Mode) => void }) {
   const { progress } = useProgress(set);
-  let k = 0, l = 0, d = 0;
-  for (const c of cards) { const p = progress[c.id]; if (known(p)) k++; else if (learning(p)) l++; if (p?.seen && p.due <= Date.now()) d++; }
+  // Listen and write: each card's recording, else a voice on this device; with neither it is off, and says why.
+  const voice = useVoice();
+  const heard = listening(cfg, cards, voice);
+  let k = 0, l = 0;
+  for (const c of cards) { const p = progress[c.id]; if (known(p)) k++; else if (learning(p)) l++; }
+  // The same rule as the cards Review opens, starred cards only when the learner studies those.
+  const d = reviewPlan(cards, progress, { starred: studyOptions().starred }).due.length;
   return (
     <nav className="fsx-modes" aria-label="Ways to study">
-      <span className="fsx-modes-k">How to study{k + l ? ` · ${k} of ${cards.length} known` : ''}{d ? ` · ${d} due today` : ''}{d > 0 && <button type="button" className="fsx-due" onClick={() => onStudy('review')}>Review them</button>}</span>
+      <span className="fsx-modes-k">How to study{k + l ? ` · ${k} of ${cards.length} known` : ''}{d ? ` · ${d} due now` : ''}{d > 0 && <button type="button" className="fsx-due" onClick={() => onStudy('review')}>Review them</button>}</span>
       <div className="fsx-tiles">
         {TILE_MODES.map((m) => {
           const meta = MODES.find((x) => x.k === m)!;
-          const off = (m === 'match' && cards.length < 2) || (m === 'spell' && !canSpeak());
+          const off = (m === 'match' && cards.length < 2) || (m === 'spell' && !heard.on);
           return (
             <button key={m} type="button" className={'fsx-tile m-' + m} disabled={off} onClick={() => onStudy(m)}>
               <span className="fsx-tile-ic"><UiIcon name={meta.icon} size={16} /></span>
               <strong>{meta.label}</strong>
-              <span>{TILE_ABOUT[m]}</span>
+              <span>{m === 'spell' && !heard.on ? 'Off on this device' : TILE_ABOUT[m]}</span>
             </button>
           );
         })}
       </div>
+      {!heard.on && heard.why && <p className="hint fsx-off" role="note">{MODES.find((x) => x.k === 'spell')!.label} is off. {heard.why} Add recordings to the cards, or open the set on a device with an English voice.</p>}
     </nav>
   );
 }
 
 // The words as rows. Stars are the reader's own; the bar shows how well they know each card.
+// Who made the pictures that came from Wikimedia Commons, wherever the cards are listed.
+export function PictureCredits({ cards }: { cards: Card[] }) {
+  const credits = [...new Set(cards.map((c) => c.credit).filter((c): c is string => !!c))];
+  if (!credits.length) return null;
+  return <p className="fsx-credits"><strong>Picture credits.</strong> {credits.join(' · ')}</p>;
+}
+
 export function WordList({ set, cfg, cards, onOpen }: { set: string; cfg: FlashConfig; cards: Card[]; onOpen?: (id: string) => void }) {
   const { progress, star } = useProgress(set);
+  const voice = useVoice();
   const audioField = cfg.fields.find((f) => f.type === 'audio');
   const picField = cfg.fields.find((f) => f.type === 'image');
   return (
@@ -115,17 +136,17 @@ export function WordList({ set, cfg, cards, onOpen }: { set: string; cfg: FlashC
       {cards.map((c) => {
         const s = sidesOf(cfg, c);
         const p = progress[c.id];
-        const strength = !p ? 0 : Math.min(1, (p.box + (p.seen ? 0.5 : 0)) / 5);
+        const strength = strengthOf(p);
         const pic = picField ? (typeof c.f[picField.id] === 'string' ? (c.f[picField.id] as string) : '') : s.frontPic || s.backPic || '';
         const rec = audioField ? (typeof c.f[audioField.id] === 'string' ? (c.f[audioField.id] as string) : '') : '';
         return (
           <div key={c.id} className="fsx-row" role="row">
             <span role="cell"><button type="button" className={'st-star' + (p?.star ? ' on' : '')} aria-pressed={!!p?.star} aria-label={p?.star ? `Starred: ${s.front}. Remove the star` : `Star ${s.front}`} onClick={() => star(c.id)}><UiIcon name="star" size={15} /></button></span>
-            <span role="cell" className="fsx-w">{onOpen ? <button type="button" className="fsx-link" onClick={() => onOpen(c.id)}>{s.front || 'Untitled card'}</button> : s.front}</span>
-            <span role="cell" className="fsx-m">{s.back || plainOf(c.f.meaning ?? null)}</span>
+            <span role="cell" className="fsx-w">{onOpen ? <button type="button" className="fsx-link" onClick={() => onOpen(c.id)}>{s.front ? <Words t={s.front} doc={s.frontDoc} /> : 'Untitled card'}</button> : <Words t={s.front} doc={s.frontDoc} />}</span>
+            <span role="cell" className="fsx-m">{s.back ? <Words t={s.back} doc={s.backDoc} /> : plainOf(c.f.meaning ?? null)}</span>
             <span role="cell">{pic ? <img className="fsx-pic" src={pic} alt="" /> : <span className="fsx-none" aria-label="No picture">–</span>}</span>
             <span role="cell">
-              {rec || s.front ? (
+              {rec || (s.front && voice) ? (
                 <button type="button" className="fsx-sound" onClick={() => play({ text: s.front, audio: rec || s.frontAudio }, 'en-GB')}>
                   <UiIcon name="beep" size={13} /> {rec ? 'Your recording' : 'Read aloud'}
                 </button>
@@ -135,12 +156,13 @@ export function WordList({ set, cfg, cards, onOpen }: { set: string; cfg: FlashC
           </div>
         );
       })}
+      <PictureCredits cards={cards} />
     </div>
   );
 }
 
 // Ways to start a set (board 19 G).
-export function StartSet({ onPaste, onQuizlet }: { onPaste: () => void; onQuizlet: () => void }) {
+export function StartSet({ onPaste, onQuizlet, onAsk }: { onPaste: () => void; onQuizlet: () => void; onAsk?: () => void }) {
   return (
     <section className="fsx-start" aria-labelledby="fsx-start-h">
       <h3 id="fsx-start-h">No cards yet. Add your first words.</h3>
@@ -155,8 +177,15 @@ export function StartSet({ onPaste, onQuizlet }: { onPaste: () => void; onQuizle
           <strong>Bring a Quizlet set</strong>
           <span>Export the set from Quizlet, then paste the text here. The words and meanings come with it.</span>
         </button>
+        {onAsk && (
+          <button type="button" className="fsx-start-c" onClick={onAsk}>
+            <span className="fsx-tile-ic"><AiMark size={18} /></span>
+            <strong>Ask AI</strong>
+            <span>“Travel phrases for a weekend away, with examples.” Shown for checking, then added. <CreditCost credits={1} /></span>
+          </button>
+        )}
       </div>
-      <p className="hint">You can also add cards one by one with + Add a card, or paste rows into the table.</p>
+      <p className="hint">You can also add cards one by one with + Add a card, or paste rows into the table. To make cards from a lesson, open it and choose Make flashcards… in its More menu.</p>
     </section>
   );
 }

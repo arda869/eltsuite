@@ -5,8 +5,9 @@ import { db } from './firebase';
 // Short announcements from the teacher. `to` is 'all' or a list of learnerIds.
 // sendAt: when learners may see it (a scheduled announcement has a sendAt in the future).
 // pinned: stays at the top of the class home screen until unpinned.
+// deck: a reminder about a flashcard set (its deck key), so its teacher's view can say when it was sent.
 export type AnnounceEmail = { subject: string; content: unknown; byUid: string; byName: string };
-export type Announcement = { id: string; email?: AnnounceEmail; text: string; link?: string; to: 'all' | string[]; chime: boolean; at?: Timestamp; sendAt: number; pinned?: boolean; remindAt?: number; acks?: Record<string, number>; byName?: string };
+export type Announcement = { id: string; email?: AnnounceEmail; text: string; link?: string; to: 'all' | string[]; chime: boolean; at?: Timestamp; sendAt: number; pinned?: boolean; remindAt?: number; acks?: Record<string, number>; byName?: string; deck?: string };
 
 const col = (classId: string) => collection(db, 'classes', classId, 'announcements');
 

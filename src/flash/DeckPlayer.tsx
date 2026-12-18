@@ -1,20 +1,23 @@
-import { useEffect, useMemo, useState } from 'react';
-import { collection, onSnapshot, query, where } from 'firebase/firestore';
-import { db } from '../lib/firebase';
+import { useEffect, useState } from 'react';
 import { useAuth } from '../lib/auth';
 import { addRows, type Card, type FlashConfig } from '../lib/flash';
 import { newSharedDoc } from '../lib/sharedDocs';
-import { downloadCsv } from '../lib/survey';
 import { UiIcon } from '../components/UiIcon';
 import { FlashCard } from './FlashSet';
-import { MODES, StudyHub } from './Modes';
-import { known, learning, sidesOf, type Progress } from './study';
-import { deckDocId, mySets, takeDeck, useOf, WAYS, WHO, whoLabel, type Deck, type DeckUse, type SetChoice } from './deck';
+import { StudyHub } from './Modes';
+import { answersToCheck } from './scoring';
+import { deckDocId, forWho, GOAL_MAX, mySets, takeDeck, useOf, WAYS, WHO, whoLabel, type Deck, type DeckUse, type DoneRule, type SetChoice } from './deck';
+import { TEST_PCTS } from './classReport';
+import { DeckResults } from './ClassResults';
+import { DeckPreview, ListenNote } from './DeckPreview';
+import { bothSides } from './sides';
+import { PictureCredits } from './SetPage';
 import './modes.css';
 
 // One setup and one player for a flashcard set brought into a lesson (an element) or into a class
 // (a flashcard item beside lessons, homework and exams). The teacher chooses the set, the ways to
-// study and who works together; learners get only those ways, and the teacher sees each learner.
+// study, who works together, what counts as done and a one-sentence goal; learners get only those
+// ways, and the teacher sees each learner (ClassResults.tsx).
 
 // Cards typed in as lines: "word<tab>meaning", "word - meaning" or "word, meaning".
 export function splitCards(text: string): [string, string][] {
@@ -39,6 +42,11 @@ export function DeckSetup({ deck, use: useIn, onDeck, onUse }: { deck: Deck | nu
   const [text, setText] = useState('');
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
+  const [preview, setPreview] = useState(false);
+  // The goal is saved when the teacher leaves the box, so typing isn't a save for each letter.
+  const [goal, setGoal] = useState(use.goal ?? '');
+  useEffect(() => { setGoal(use.goal ?? ''); }, [use.goal]);
+  const keepGoal = () => { const g = goal.trim().slice(0, GOAL_MAX); if (g !== (use.goal ?? '')) { const { goal: _was, ...rest } = use; onUse(g ? { ...rest, goal: g } : rest); } };
   useEffect(() => { if (choosing && !sets) void mySets().then((l) => { setSets(l); if (!l.length) setHow('make'); }, () => setSets([])); }, [choosing, sets]);
   const rows = splitCards(text);
   async function make() {
@@ -74,8 +82,13 @@ export function DeckSetup({ deck, use: useIn, onDeck, onUse }: { deck: Deck | nu
   }
   const toggle = (k: DeckUse['ways'][number]) => {
     const ways = use.ways.includes(k) ? use.ways.filter((w) => w !== k) : [...use.ways, k];
-    if (ways.length) onUse({ ...use, ways: WAYS.map((w) => w.k).filter((w) => ways.includes(w)) });
+    // Without Test, a Test score can't be what counts as done: back to every card right twice.
+    if (ways.length) onUse({ ...use, ways: WAYS.map((w) => w.k).filter((w) => ways.includes(w)), ...(use.done?.k === 'test' && !ways.includes('test') ? { done: { k: 'known' } as DoneRule } : {}) });
   };
+  const rule: DoneRule = use.done ?? { k: 'known' };
+  // Choosing a Test score turns Test on, so learners can reach it.
+  const setRule = (r: DoneRule) => onUse({ ...use, done: r, ...(r.k === 'test' && !use.ways.includes('test') ? { ways: WAYS.map((w) => w.k).filter((w) => w === 'test' || use.ways.includes(w)) } : {}) });
+  const answering = use.ways.some((w) => ['learn', 'write', 'spell', 'test'].includes(w));
   return (
     <div className="deck-setup">
       {deck && !choosing && (
@@ -91,6 +104,7 @@ export function DeckSetup({ deck, use: useIn, onDeck, onUse }: { deck: Deck | nu
         </div>
       )}
       {deck?.trimmed && !choosing && <p className="hint deck-warn">This set is large, so pictures and recordings saved in it were left out. Cards keep their words and any web addresses.</p>}
+      {deck?.setId && !choosing && answersToCheck(deck.cfg, deck.cards).length > 0 && <p className="hint deck-warn">Some answers in this set have more than one part, so learners can still type just one part. Open the set to check them, then copy it again.</p>}
       {choosing && (
         <div className="deck-pick">
           <span className="seg small-seg" role="radiogroup" aria-label="Flashcard set">
@@ -134,12 +148,15 @@ export function DeckSetup({ deck, use: useIn, onDeck, onUse }: { deck: Deck | nu
         <>
           <fieldset className="deck-ways">
             <legend>How learners use the cards</legend>
-            {WAYS.map((w) => (
-              <label key={w.k} className={'deck-way' + (use.ways.includes(w.k) ? ' on' : '')}>
-                <input type="checkbox" checked={use.ways.includes(w.k)} disabled={use.ways.length === 1 && use.ways.includes(w.k)} onChange={() => toggle(w.k)} />
-                <span><strong>{w.label}</strong><span className="hint">{w.about}</span></span>
-              </label>
-            ))}
+            {WAYS.map((w) => {
+              const can = forWho(w.k, use.who);
+              return (
+                <label key={w.k} className={'deck-way' + (use.ways.includes(w.k) ? ' on' : '') + (can ? '' : ' off')}>
+                  <input type="checkbox" checked={use.ways.includes(w.k)} disabled={!can || (use.ways.length === 1 && use.ways.includes(w.k))} onChange={() => toggle(w.k)} />
+                  <span><strong>{w.label}</strong><span className="hint">{can ? w.about : 'For individual learners only: each learner’s cards come back on their own days.'}{can && w.k === 'spell' && <> <ListenNote deck={deck} /></>}</span></span>
+                </label>
+              );
+            })}
           </fieldset>
           <fieldset className="deck-who">
             <legend>Play with</legend>
@@ -148,147 +165,106 @@ export function DeckSetup({ deck, use: useIn, onDeck, onUse }: { deck: Deck | nu
             </span>
             <span className="hint">{WHO.find((w) => w.k === use.who)?.about}</span>
           </fieldset>
+          {use.who === 'individual' && (
+            <fieldset className="deck-who deck-done">
+              <legend>Done means</legend>
+              <span className="deck-done-row">
+                <span className="seg small-seg" role="radiogroup" aria-label="Done means">
+                  <button type="button" role="radio" aria-checked={rule.k === 'opened'} className={rule.k === 'opened' ? 'on' : ''} onClick={() => setRule({ k: 'opened' })}>Opened it</button>
+                  <button type="button" role="radio" aria-checked={rule.k === 'known'} className={rule.k === 'known' ? 'on' : ''} onClick={() => setRule({ k: 'known' })}>Every card right twice</button>
+                  <button type="button" role="radio" aria-checked={rule.k === 'test'} className={rule.k === 'test' ? 'on' : ''} onClick={() => setRule({ k: 'test', pct: rule.k === 'test' ? rule.pct : 80 })}>A Test score</button>
+                </span>
+                {rule.k === 'test' && (
+                  <label className="deck-done-pct">Score to reach
+                    <select value={rule.pct} onChange={(e) => setRule({ k: 'test', pct: Number(e.target.value) })}>{[...new Set([...TEST_PCTS, rule.pct])].sort((a, b) => a - b).map((p) => <option key={p} value={p}>{p}%</option>)}</select>
+                  </label>
+                )}
+              </span>
+              <span className="hint">{rule.k === 'opened' ? 'A learner is done when they have opened the set.'
+                : rule.k === 'test' ? `A learner is done when they get ${rule.pct}% or more in “A short test”. The test has to ask about every card, or ten of them in a larger set.`
+                : 'A learner is done when they have answered every card right twice in a row.'}</span>
+              {rule.k === 'known' && !answering && <span className="hint deck-warn" role="status">With the ways you chose, learners turn cards over and match them but never answer, so no one can finish. Add a way with answers, such as “Choose the meaning, then write it”, or choose “Opened it”.</span>}
+            </fieldset>
+          )}
+          <label className="deck-goal-in">Goal for learners
+            <span className="hint">One sentence that says what the set is for. Learners see it above the cards. You can leave it empty.</span>
+            <input value={goal} maxLength={GOAL_MAX} placeholder="For example: Learn these phrases before Friday’s speaking lesson." onChange={(e) => setGoal(e.target.value)} onBlur={keepGoal} onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); keepGoal(); } }} />
+          </label>
           <label className="deck-ask">Learners answer with
             <span className="seg small-seg" role="radiogroup" aria-label="Learners answer with">
               <button type="button" role="radio" aria-checked={use.ask === 'back'} className={use.ask === 'back' ? 'on' : ''} onClick={() => onUse({ ...use, ask: 'back' })}>The back</button>
               <button type="button" role="radio" aria-checked={use.ask === 'front'} className={use.ask === 'front' ? 'on' : ''} onClick={() => onUse({ ...use, ask: 'front' })}>The front</button>
             </span>
           </label>
+          <span className="deck-preview-row">
+            <button type="button" className="btn small-btn" onClick={() => setPreview(true)}><UiIcon name="videoEye" size={14} /> Preview what learners get</button>
+            <span className="hint">The prompt, the sound and the answer of each card, in each way you chose.</span>
+          </span>
+          {preview && <DeckPreview deck={deck} use={use} onClose={() => setPreview(false)} />}
         </>
       )}
     </div>
   );
 }
 
-// Each learner's progress on a deck in a class, for the teacher: who has opened it and when, how many
-// cards they know, the ways they used, the words that are hardest for them and for the class, and who
-// hasn't started. Only the class's teachers read deckProgress (firestore.rules).
-type DeckRow = { id: string; uid: string; learnerId: string; name: string; cards: Progress; updatedAt: number; firstAt: number; lastAt: number; modes: Record<string, number> };
-export function DeckResults({ classId, deckKey, cfg, cards }: { classId: string; deckKey: string; cfg: FlashConfig; cards: Card[] }) {
-  const [rows, setRows] = useState<DeckRow[] | null>(null);
-  const [roster, setRoster] = useState<{ id: string; uid: string; name: string }[] | null>(null);
-  useEffect(() => onSnapshot(query(collection(db, 'classes', classId, 'deckProgress'), where('deckKey', '==', deckKey)),
-    (s) => setRows(s.docs.map((d) => {
-      const x = d.data();
-      return { id: d.id, uid: String(x.uid ?? ''), learnerId: String(x.learnerId ?? ''), name: String(x.name || 'Learner'), cards: (x.cards ?? {}) as Progress, updatedAt: Number(x.updatedAt ?? 0), firstAt: Number(x.firstAt ?? 0), lastAt: Number(x.lastAt ?? x.updatedAt ?? 0), modes: (x.modes ?? {}) as Record<string, number> };
-    }).sort((a, b) => a.name.localeCompare(b.name))),
-    () => setRows([])), [classId, deckKey]);
-  useEffect(() => onSnapshot(collection(db, 'classes', classId, 'learners'),
-    (s) => setRoster(s.docs.map((d) => ({ id: d.id, uid: String(d.data().authUid ?? ''), name: String(d.data().displayName || 'A learner') })).filter((l) => !l.id.startsWith('preview'))),
-    () => setRoster([])), [classId]);
-  const ids = useMemo(() => cards.map((c) => c.id), [cards]);
-  const front = (id: string) => { const c = cards.find((x) => x.id === id); return c ? sidesOf(cfg, c).front || 'A picture card' : ''; };
-  // The class's hardest words: the share of answers that were wrong, for cards answered at least twice.
-  const hardest = useMemo(() => {
-    const tally = new Map<string, { wrong: number; all: number }>();
-    for (const r of rows ?? []) for (const [id, p] of Object.entries(r.cards)) {
-      if (!ids.includes(id)) continue;
-      const t = tally.get(id) ?? { wrong: 0, all: 0 };
-      t.wrong += p.wrong ?? 0; t.all += (p.wrong ?? 0) + (p.right ?? 0);
-      tally.set(id, t);
-    }
-    return [...tally.entries()].filter(([, t]) => t.wrong > 0 && t.all >= 2).map(([id, t]) => ({ id, pct: Math.round((t.wrong / t.all) * 100) })).sort((a, b) => b.pct - a.pct).slice(0, 5);
-  }, [rows, ids]);
-  if (!rows || !roster) return <p className="hint">One moment…</p>;
-  // The class list has the learner's name as their teacher knows it; the saved name is a fallback.
-  const named = rows.map((r) => ({ ...r, name: roster.find((l) => (r.learnerId && l.id === r.learnerId) || (r.uid && l.uid === r.uid))?.name ?? r.name })).sort((a, b) => a.name.localeCompare(b.name));
-  const total = cards.length || 1;
-  const knownOf = (r: DeckRow) => ids.filter((id) => known(r.cards[id])).length;
-  const hardFor = (r: DeckRow) => Object.entries(r.cards).filter(([id, p]) => ids.includes(id) && (p.wrong ?? 0) > 0).sort((a, b) => (b[1].wrong ?? 0) - (a[1].wrong ?? 0)).slice(0, 2).map(([id]) => front(id));
-  const modesOf = (r: DeckRow) => MODES.filter((m) => r.modes[m.k]).map((m) => m.label);
-  const started = new Set(rows.flatMap((r) => [r.uid, r.learnerId]).filter(Boolean));
-  const notStarted = roster.filter((l) => !started.has(l.id) && !started.has(l.uid));
-  const classSize = Math.max(roster.length, rows.length);
-  const done = rows.filter((r) => knownOf(r) === cards.length).length;
-  const csv = () => {
-    const cell = (v: string | number) => /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v);
-    const lines = [['Learner', 'First opened', 'Last opened', 'Cards known', 'Cards', 'Ways used', 'Hardest for them'],
-      ...named.map((r) => [r.name, r.firstAt ? new Date(r.firstAt).toISOString().slice(0, 10) : '', r.lastAt ? new Date(r.lastAt).toISOString().slice(0, 10) : '', knownOf(r), cards.length, modesOf(r).join('; '), hardFor(r).join('; ')]),
-      ...notStarted.map((l) => [l.name, '', '', 0, cards.length, '', ''])];
-    downloadCsv('Flashcard progress', lines.map((l) => l.map(cell).join(',')).join('\n'));
-  };
-  if (!rows.length) {
-    return (
-      <div className="ma-empty">
-        <strong>No one has studied these cards yet</strong>
-        <span className="hint">{roster.length ? `${roster.length === 1 ? 'Your learner appears' : `All ${roster.length} learners appear`} here as they start, with how many cards they know.` : 'Learners appear here as they start, with how many cards they know.'}</span>
-      </div>
-    );
-  }
-  return (
-    <div className="deck-results">
-      <div className="deck-sum">
-        <ul aria-label="This set in the class">
-          <li><b>{rows.length} of {classSize}</b> have opened it</li>
-          <li><b>{done} of {classSize}</b> know every card</li>
-          <li><b>{cards.length}</b> {cards.length === 1 ? 'card' : 'cards'}</li>
-        </ul>
-        <button type="button" className="btn small-btn" onClick={csv}>Download as CSV</button>
-      </div>
-      <div className="deck-main">
-        <table className="deck-table">
-          <thead><tr><th scope="col">Learner</th><th scope="col">Last opened</th><th scope="col">Cards known</th><th scope="col">Ways used</th><th scope="col">Hardest for them</th></tr></thead>
-          <tbody>
-            {named.map((r) => {
-              const k = knownOf(r), l = ids.filter((id) => learning(r.cards[id])).length;
-              return (
-                <tr key={r.id}>
-                  <th scope="row" className="deck-name">{r.name}</th>
-                  <td className="hint">{r.lastAt ? fmt(r.lastAt) : ''}</td>
-                  <td>
-                    <span className="deck-known">
-                      <span className="st-bar" aria-hidden="true"><i className="k" style={{ width: `${(k / total) * 100}%` }} /><i className="l" style={{ width: `${(l / total) * 100}%` }} /></span>
-                      <span className="deck-n">{k} of {cards.length}</span>
-                    </span>
-                  </td>
-                  <td className="deck-ways">{modesOf(r).join(', ') || <span className="hint">None yet</span>}</td>
-                  <td className="deck-hardfor">{hardFor(r).join(', ') || <span className="hint">None</span>}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-        <aside className="deck-side">
-          {hardest.length > 0 && (
-            <div className="deck-hard">
-              <strong>Hardest in this class</strong>
-              <ol>{hardest.map((h) => <li key={h.id}><span>{front(h.id)}</span><span className="hint">{h.pct}% wrong</span></li>)}</ol>
-            </div>
-          )}
-          {notStarted.length > 0 && (
-            <div className="deck-hard deck-not">
-              <strong>Not started</strong>
-              <p className="hint">{listNames(notStarted.map((l) => l.name))} {notStarted.length === 1 ? 'hasn’t' : 'haven’t'} opened the set yet.</p>
-            </div>
-          )}
-        </aside>
-      </div>
-    </div>
-  );
-}
-const listNames = (n: string[]) => (n.length <= 1 ? n.join('') : n.length <= 4 ? `${n.slice(0, -1).join(', ')} and ${n[n.length - 1]}` : `${n.slice(0, 3).join(', ')} and ${n.length - 3} more`);
-
-// What learners see, and the teacher's view of it. Outside a class (a lesson file, the editor's
-// preview) progress stays on the device.
-export function DeckPlayer({ deck, use: useIn, deckKey, classId, teacher }: { deck: Deck | null; use: Partial<DeckUse> | null; deckKey: string; classId?: string; teacher?: boolean }) {
+// What learners see, and the teacher's view of it. Only a learner studying on their own in a class
+// saves to their record there. Pairs and groups sharing one device keep their progress on that
+// device, apart from anyone's record. A teacher's preview (the editor, As a learner, the board, a
+// lesson file) is kept only while it is open.
+// title is the name learners know the cards by in the class (the item's title; the set's name in a
+// lesson). closed says why learners can't open the cards now (hidden or locked), so no reminder is sent.
+export function DeckPlayer({ deck, use: useIn, deckKey, classId, teacher, preview, title, closed }: { deck: Deck | null; use: Partial<DeckUse> | null; deckKey: string; classId?: string; teacher?: boolean; preview?: boolean; title?: string; closed?: string }) {
   const { user, profile } = useAuth();
   const use = useOf(useIn);
   const [tab, setTab] = useState<'progress' | 'learner'>('progress');
   if (!deck) return teacher ? <div className="ma-empty"><strong>No flashcard set yet</strong><span className="hint">Choose a set in the lesson editor to bring its cards in.</span></div> : null;
   if (!deck.cards.length) return <div className="ma-empty"><strong>No cards in this set yet</strong><span className="hint">{teacher ? 'Add cards to the set, then copy it again.' : 'Your teacher will add the cards.'}</span></div>;
+  // Only cards with something on both sides are studied, counted and reported: a large set copied
+  // without its pictures can leave a card with an empty side.
+  const cards = deck.cards.filter((c) => bothSides(deck.cfg, c));
+  const away = deck.cards.length - cards.length;
+  const gone = away > 0 && <p className="hint deck-warn" role="note">{teacher || preview
+    ? `${away === 1 ? '1 card is' : `${away} cards are`} left out because one side has nothing to show.${deck.trimmed ? ' The set is large, so its pictures and recordings weren’t copied.' : ''} Open the set to check, then copy it again.`
+    : `${away === 1 ? '1 card has' : `${away} cards have`} nothing to show here, so ${away === 1 ? 'it’s' : 'they’re'} left out.`}</p>;
+  if (!cards.length) return <div className="ma-empty"><strong>No cards to show here</strong>{gone}</div>;
   const uid = user?.uid;
-  const learnerId = profile?.role === 'learner' ? profile.learnerId : '';
-  const at = classId && uid && !teacher ? { path: ['classes', classId, 'deckProgress', deckDocId(deckKey, uid)], extra: { uid, learnerId, deckKey } } : null;
-  const hub = (key: string) => <StudyHub key={key} set={`deck.${deckKey}`} cfg={deck.cfg} cards={deck.cards} owner={false} modes={use.ways} at={key === 'learner' ? at : null} ask={use.ask} title={deck.title} />;
+  const learner = profile?.role === 'learner' && !teacher && !preview;
+  const learnerId = learner ? profile.learnerId : '';
+  const at = classId && uid && learner && use.who === 'individual' ? { path: ['classes', classId, 'deckProgress', deckDocId(deckKey, uid)], extra: { uid, learnerId, deckKey } } : null;
+  const scope = teacher || preview ? 'preview' : use.who === 'groups' ? 'group' : 'own';
+  const hub = (key: string) => <StudyHub key={key} set={`deck.${deckKey}`} cfg={deck.cfg} cards={cards} owner={false} modes={use.ways} at={key === 'learner' ? at : null} scope={key === 'learner' ? scope : 'preview'} ask={use.ask} title={deck.title} done={use.who === 'individual' ? use.done : undefined} />;
   const badge = <span className="deck-badge"><UiIcon name="groups" size={13} /> {whoLabel(use.who)}</span>;
+  // The teacher's one sentence about what the set is for, above the cards.
+  const goal = use.goal ? <p className="deck-goal"><span className="st-k">Goal</span> {use.goal}</p> : null;
 
   if (use.who === 'class') {
-    if (teacher) return <div className="deck-play">{badge}<p className="deck-note">Show this on the board. Ask the class, then turn the card over.</p>{hub('board')}</div>;
+    const board = <>{gone}<p className="deck-note">{use.race ? 'To race with these cards, choose Activities, then Flashcards race while you teach live. Until then, show them on the board.' : 'Show this on the board. Ask the class, then turn the card over.'}</p>{hub('board')}<PictureCredits cards={deck.cards} /></>;
+    // Cards for a race: each learner's race answers are in their flashcard records, so the teacher
+    // can see them here beside the board.
+    if (teacher && use.race && classId) {
+      return (
+        <div className="deck-play">
+          <div className="deck-tabs">
+            {badge}
+            <span className="seg small-seg" role="tablist" aria-label="Flashcards view">
+              <button type="button" role="tab" aria-selected={tab === 'progress'} className={tab === 'progress' ? 'on' : ''} onClick={() => setTab('progress')}>Learners’ progress</button>
+              <button type="button" role="tab" aria-selected={tab === 'learner'} className={tab === 'learner' ? 'on' : ''} onClick={() => setTab('learner')}>On the board</button>
+            </span>
+          </div>
+          {goal}
+          {tab === 'progress' ? <DeckResults classId={classId} deckKey={deckKey} cfg={deck.cfg} cards={cards} use={use} title={title || deck.title} closed={closed} /> : board}
+        </div>
+      );
+    }
+    if (teacher) return <div className="deck-play">{badge}{goal}{board}</div>;
     return (
       <div className="deck-play">
         {badge}
-        <p className="deck-note">Your teacher shows these cards to the class. Look at the board and answer together. You can turn the cards over here too.</p>
-        <div className="deck-grid">{deck.cards.map((c) => <FlipOne key={c.id} cfg={deck.cfg} card={c} />)}</div>
+        {goal}
+        {gone}
+        <p className="deck-note">{use.race ? 'Your teacher runs a race with these cards in class. When it starts, the questions come to your phone. You can turn the cards over here to get ready.' : 'Your teacher shows these cards to the class. Look at the board and answer together. You can turn the cards over here too.'}</p>
+        <div className="deck-grid">{cards.map((c) => <FlipOne key={c.id} cfg={deck.cfg} card={c} />)}</div>
+        <PictureCredits cards={deck.cards} />
       </div>
     );
   }
@@ -303,11 +279,12 @@ export function DeckPlayer({ deck, use: useIn, deckKey, classId, teacher }: { de
             <button type="button" role="tab" aria-selected={tab === 'learner'} className={tab === 'learner' ? 'on' : ''} onClick={() => setTab('learner')}>As a learner</button>
           </span>
         </div>
-        {tab === 'progress' ? <DeckResults classId={classId} deckKey={deckKey} cfg={deck.cfg} cards={deck.cards} /> : <>{note}{hub('preview')}</>}
+        {gone}
+        {tab === 'progress' ? <DeckResults classId={classId} deckKey={deckKey} cfg={deck.cfg} cards={cards} use={use} title={title || deck.title} closed={closed} /> : <>{goal}{note}{hub('preview')}<PictureCredits cards={deck.cards} /></>}
       </div>
     );
   }
-  return <div className="deck-play">{badge}{note}{hub('learner')}</div>;
+  return <div className="deck-play">{badge}{goal}{gone}{note}{hub('learner')}<PictureCredits cards={deck.cards} /></div>;
 }
 
 function FlipOne({ cfg, card }: { cfg: FlashConfig; card: Card }) {

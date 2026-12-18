@@ -76,6 +76,8 @@ export async function newSharedDoc(owner: { uid: string; name: string }, kind: D
     ...(origin?.originClassId ? { originClassId: origin.originClassId } : {}),
     ...(origin?.originItemId ? { originItemId: origin.originItemId } : {}),
     ...(kind === 'file' ? { uploadStatus: 'uploading' } : {}),
+    // New flashcard sets take each answer whole: alternatives are listed by the teacher (src/flash/scoring.ts).
+    ...(kind === 'flash' ? { flash: { answers: 'whole' } } : {}),
     docKey: 'f' + newId() + newId(),
     members: {},
     memberIds: [],

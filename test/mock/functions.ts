@@ -282,6 +282,36 @@ export const httpsCallable = (_app: unknown, name: string) => async (d: any) => 
     const paper = String(d.instruction).replace(/\bClick( on)?\b/g, 'Circle').replace(/\bType\b/g, 'Write').replace(/\bDrag\b/g, 'Write');
     return { data: { paper, same: paper === d.instruction } };
   }
+  if (name === 'flashcardDrafts') {
+    // The same checks as the real job (functions/ai/flashcard-drafts-core.js) on a fixed answer, which
+    // has a single word and a repeat in it to be dropped. What was sent is kept for the journeys.
+    const core = await import('../../functions/ai/flashcard-drafts-core.js');
+    const input = core.flashcardInput(d);
+    localStorage.setItem('mockFlashcardDrafts', JSON.stringify(input));
+    localStorage.setItem('mockFlashcardRuns', String(Number(localStorage.getItem('mockFlashcardRuns') || 0) + 1));
+    const card = (expression: string, meaning: string, example: string, picture = '', id = '') => ({ id, expression, meaning, example, picture });
+    if (input.action === 'ask') {
+      return { data: core.checkFlashcards({ cards: [
+        card('pack a suitcase', 'put your clothes in a bag for a trip', 'I always pack a suitcase the night before.', 'open suitcase clothes'),
+        card('luggage', 'bags you travel with', 'My luggage is heavy.', 'suitcase'),
+        card('check in online', 'tell the airline you are coming, on its website', 'You can check in online the day before.', ''),
+        card('miss a flight', 'be too late to get on a plane', 'Hurry, or we’ll miss a flight.', 'airport departure board'),
+        card('Pack a suitcase', 'a repeat', 'x', ''),
+        card('set off early', 'start a journey early in the day', 'We set off early to avoid the traffic.', 'road sunrise'),
+        card('Would you mind …?', 'a polite way to ask someone to do something', 'Would you mind opening the window?', ''),
+      ] }, input) };
+    }
+    const known: Record<string, [string, string, string, string]> = {
+      decision: ['make a decision', 'choose what to do after thinking about it', 'I can’t make a decision about the job.', 'crossroads sign'],
+      'put off': ['put off', 'move something to a later time', 'We had to put off the trip.', ''],
+      'look after': ['look after', 'take care of someone or something', 'Can you look after my cat?', 'feeding cat'],
+      'boarding pass': ['boarding pass', 'the paper or phone ticket you show to get on a plane', 'Have your boarding pass ready at the gate.', 'boarding pass'],
+    };
+    return { data: core.checkFlashcards({ cards: input.cards.map((c: { id: string; expression: string }) => {
+      const k = known[c.expression.toLowerCase()] ?? [c.expression, `what “${c.expression}” means`, `I often say “${c.expression}”.`, ''];
+      return card(k[0], k[1], k[2], k[3], c.id);
+    }) }, input) };
+  }
   if (name === 'submitAnonymousSurvey') {
     const { getAuth } = await import('./auth');
     const uid = getAuth().currentUser?.uid;

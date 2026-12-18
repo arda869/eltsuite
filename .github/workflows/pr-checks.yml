@@ -189,6 +189,29 @@ jobs:
         run: node test/offline-lesson-ui.mjs
       - name: Audio script visibility journey (Firebase simulated)
         run: node test/audio-script-ui.mjs
+      - name: Flashcard scores teachers can trust (Firebase simulated)
+        timeout-minutes: 10
+        run: |
+          node --test test/flash-scores.test.mjs test/flash-six.test.mjs
+          node test/flash-trust.mjs
+      - name: Flashcard release checks, offline and back, a copy without media, long phrases (Firebase simulated)
+        timeout-minutes: 10
+        run: node test/flash-release.mjs
+      - name: Flashcards ask for what the teacher chose, with language marks (Firebase simulated)
+        timeout-minutes: 10
+        run: |
+          node --test test/flash-cards.test.mjs
+          node test/flash-cards.mjs
+      - name: Flashcards made from a lesson or with AI, checked by the teacher (Firebase simulated)
+        timeout-minutes: 10
+        run: |
+          node --test test/flash-drafts.test.mjs
+          node test/flash-make.mjs
+      - name: Flashcards in a class, who is done, reuse and the race (Firebase simulated)
+        timeout-minutes: 12
+        run: |
+          node --test test/flash-class.test.mjs
+          node test/flash-class-ui.mjs
 
       - name: Applied Linguistics teacher journey (Firebase simulated)
         timeout-minutes: 8

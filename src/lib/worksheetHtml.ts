@@ -622,9 +622,21 @@ const YOUNG_MONO_CSS = `
 export function inlineWorksheetHtml(task: WsTask, pictures: Options['media'] = {}, sounds: Options['sounds'] = {}) {
   MEDIA = pictures; SOUNDS = sounds; QR_ON = true; MONO = false; MEDIA_SEEN.clear();
   const cards = (task.cutouts ?? []).flatMap(set => set.cards.map(card =>
-    `<section class="paper-card"><strong>${esc(card.title)}</strong>${card.blocks.map(block).join('')}</section>`
+    `<section class="paper-card"><strong>${card.titleRuns ? runs(card.titleRuns) : esc(card.title)}</strong>${card.blocks.map(block).join('')}</section>`
   ));
   return `<div class="doc-worksheet">${task.blocks.map(block).join('')}${cards.join('')}${(task.activities ?? []).flatMap(c => printActivity(c, { mono: MONO, media: MEDIA, renderItem: item => (task.activityBlocks?.[item.id] ?? []).map(block).join('') })).map(p => p.html).join('')}</div>`;
+}
+// A flashcard's words with their language marks (sentence stress, weak forms, linking, word stress,
+// IPA, grammar labels, symbols…), drawn the way a worksheet draws them, and only the styles those marks
+// need, for printed flashcards (src/flash/ImportPrint.tsx) in the same house style.
+export function marksHtml(task: WsTask): string {
+  MEDIA = {}; SOUNDS = {}; QR_ON = false; MONO = false; MEDIA_SEEN.clear();
+  return task.blocks.map((b) => (b.kind === 'p' ? runs(b.runs) : '')).filter(Boolean).join('<br>');
+}
+export function marksCss(accent: string) {
+  const css = sheetCss({ header: false, key: false, columns: 1, accent });
+  const root = css.match(/:root\s*\{[^}]*\}/g)?.find((r) => r.includes('--pw')) ?? '';
+  return `${root}\n${rulesFor(css, (sel) => /(^|[\s,>+~(])\.(pr-|ph-|subs|sym|ipa|stw|emo)/.test(sel))}`;
 }
 export function sheetParts(title: string, items: WsItem[], opts: Options) {
   MEDIA = opts.media ?? {};
@@ -747,7 +759,7 @@ function sheetDocument(docTitle: string, parts: { title: string; items: WsItem[]
         if (set.cards.length)
           cardSets.push(
             `<div class="cut-set" data-head="${esc(`${k}  ${it.task.instructions?.trim() || it.task.title}`)}">${set.cards
-              .map((c) => `<div class="cut-card"><span class="cut-title">${esc(c.title)}</span><div class="cut-body">${c.blocks.map(block).join('')}</div>${set.symbol ? `<span class="cut-sym">${esc(set.symbol)}</span>` : ''}</div>`)
+              .map((c) => `<div class="cut-card"><span class="cut-title">${c.titleRuns ? runs(c.titleRuns) : esc(c.title)}</span><div class="cut-body">${c.blocks.map(block).join('')}</div>${set.symbol ? `<span class="cut-sym">${esc(set.symbol)}</span>` : ''}</div>`)
               .join('')}</div>`,
           );
     }

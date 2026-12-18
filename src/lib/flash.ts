@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { collection, deleteDoc, doc, onSnapshot, orderBy, query, setDoc, updateDoc, writeBatch } from 'firebase/firestore';
-import type { JSONContent } from '@tiptap/react';
+import { collection, deleteDoc, deleteField, doc, onSnapshot, orderBy, query, setDoc, updateDoc, writeBatch } from 'firebase/firestore';
 import { db } from './firebase';
+import { plainOf, type CardValue } from '../flash/text';
 import { newId } from './tasks';
 
 // A flashcard set: the teacher decides what each card holds (word, meaning, example, IPA,
@@ -12,9 +12,20 @@ export type FieldType = 'text' | 'rich' | 'ipa' | 'image' | 'audio' | 'tag';
 export type Field = { id: string; name: string; type: FieldType };
 export type FlashStyle = 'classic' | 'index' | 'bold' | 'slate' | 'polaroid' | 'minimal' | 'pastel' | 'kraft' | 'night';
 export type FlashLook = { style: FlashStyle; font: 'serif' | 'sans' | 'rounded'; size: 's' | 'm' | 'l'; pic: 'top' | 'full' | 'side'; align: 'center' | 'left' };
-export type FlashConfig = { fields: Field[]; front: string[]; back: string[]; look: FlashLook };
-export type CardValue = string | JSONContent | null;
-export type Card = { id: string; order: number; f: Record<string, CardValue> };
+// answers: 'whole' means a typed answer is the whole text on the card, and other ways of writing it
+// are listed by the teacher (Card.alts). Sets made before that keep splitting answers on “/”, “;”,
+// “,” and “ or ” until the teacher checks them (scoring.ts).
+// roles: what each card asks for, when the teacher chooses (src/flash/sides.ts works out the rest):
+// the expression learners write, its short meaning and the example sentence (null: none).
+export type FlashRoles = { target?: string; meaning?: string; example?: string | null };
+export type FlashConfig = { fields: Field[]; front: string[]; back: string[]; look: FlashLook; answers?: 'whole'; roles?: FlashRoles };
+export type { CardValue };
+// The words of the example that learners fill in: “put off” in “We had to put off the trip”. at is
+// where they start in the sentence, so the right ones are hidden when the words come twice.
+export type CardGap = { field: string; text: string; at?: number };
+// alts: other answers the teacher accepts, for each field (“color” beside “colour”).
+// credit: who made the card's picture and its licence, when it came from Wikimedia Commons.
+export type Card = { id: string; order: number; f: Record<string, CardValue>; alts?: Record<string, string[]>; gap?: CardGap; credit?: string };
 
 export const FIELD_TYPES: { k: FieldType; label: string; about: string }[] = [
   { k: 'text', label: 'Text', about: 'A word, a meaning, a translation' },
@@ -89,10 +100,40 @@ export async function addCard(setId: string, order: number, f: Record<string, Ca
 }
 export const setCell = (setId: string, cardId: string, field: string, v: CardValue) => updateDoc(doc(cardsCol(setId), cardId), { [`f.${field}`]: v });
 export const removeCard = (setId: string, cardId: string) => deleteDoc(doc(cardsCol(setId), cardId));
+export const setGap = (setId: string, cardId: string, gap: CardGap | null) => updateDoc(doc(cardsCol(setId), cardId), { gap: gap ?? deleteField() });
+export const setAlts = (setId: string, cardId: string, field: string, alts: string[]) => updateDoc(doc(cardsCol(setId), cardId), { [`alts.${field}`]: alts });
+// The teacher's check of a set made before answers were taken whole (src/flash/scoring.ts): where
+// any part of an answer is right, its parts become other answers; then the set takes answers whole.
+// The set changes rule last, so a check cut short leaves it as it was.
+export async function checkAnswers(setId: string, anyPart: { card: string; field: string; alts: string[] }[]) {
+  for (let i = 0; i < anyPart.length; i += 400) {
+    const b = writeBatch(db);
+    anyPart.slice(i, i + 400).forEach((a) => b.update(doc(cardsCol(setId), a.card), { [`alts.${a.field}`]: a.alts }));
+    await b.commit();
+  }
+  await updateDoc(doc(db, 'sharedDocs', setId), { 'flash.answers': 'whole' });
+}
 export async function addRows(setId: string, start: number, rows: Record<string, CardValue>[]) {
+  return addCards(setId, start, rows.map((f) => ({ f })));
+}
+// Cards with their gap, as made from a lesson or drafted by AI and checked by the teacher.
+export async function addCards(setId: string, start: number, rows: { f: Record<string, CardValue>; gap?: CardGap; alts?: Record<string, string[]>; credit?: string }[]) {
   for (let i = 0; i < rows.length; i += 400) {
     const b = writeBatch(db);
-    rows.slice(i, i + 400).forEach((f, k) => b.set(doc(cardsCol(setId), newId()), { order: start + i + k, f }));
+    rows.slice(i, i + 400).forEach(({ f, gap, alts, credit }, k) => b.set(doc(cardsCol(setId), newId()), { order: start + i + k, f, ...(gap ? { gap } : {}), ...(alts ? { alts } : {}), ...(credit ? { credit } : {}) }));
+    await b.commit();
+  }
+}
+// Suggestions the teacher accepted for cards they already have: the fields that change, a gap for a
+// new example and the picture's credit, each card in one write.
+export async function patchCards(setId: string, patches: { id: string; f?: Record<string, CardValue>; gap?: CardGap; credit?: string }[]) {
+  for (let i = 0; i < patches.length; i += 400) {
+    const b = writeBatch(db);
+    patches.slice(i, i + 400).forEach(({ id, f, gap, credit }) => b.update(doc(cardsCol(setId), id), {
+      ...Object.fromEntries(Object.entries(f ?? {}).map(([k, v]) => [`f.${k}`, v])),
+      ...(gap ? { gap } : {}),
+      ...(credit !== undefined ? { credit: credit || deleteField() } : {}),
+    }));
     await b.commit();
   }
 }
@@ -117,12 +158,8 @@ export async function imageToData(f: Blob, max = 720): Promise<string> {
 }
 
 // Plain text of a value, for the table, search and games.
-export function plainOf(v: CardValue): string {
-  if (!v) return '';
-  if (typeof v === 'string') return v.startsWith('data:') ? '' : v;
-  const walk = (n: JSONContent): string => (n.text ?? '') + (n.content ?? []).map(walk).join(n.type === 'paragraph' ? '\n' : '') + (n.type === 'ipa' ? `/${n.attrs?.text ?? ''}/` : '') + (n.type === 'stress' ? ((n.attrs?.syllables as string[]) ?? []).join('') : '');
-  return walk(v).trim();
-}
+// The words of a value (text.ts), for the table, search and games.
+export { plainOf };
 // A tag column holds one or more tags, with commas between them.
 export const tagsOf = (v: CardValue) => plainOf(v).split(',').map((t) => t.trim()).filter(Boolean);
 export const sizeOfCards = (cards: Card[]) => cards.reduce((s, c) => s + JSON.stringify(c.f).length, 0);

@@ -1,38 +1,98 @@
 import { useEffect, useRef, useState } from 'react';
-import { doc, onSnapshot, setDoc } from 'firebase/firestore';
+import { deleteField, doc, increment, onSnapshot, setDoc } from 'firebase/firestore';
 import { auth, db } from '../lib/firebase';
-import { plainOf, type Card, type FlashConfig, type Field } from '../lib/flash';
+import type { Card, FlashConfig } from '../lib/flash';
+import { promptOf, showsFront, sidesOf, type Ask, type Sides } from './sides';
+import { normalise } from './scoring';
+import { applyAttempt, blank, type Attempt, type Progress } from './evidence';
+import { mergeTest, practised, withTest, type TestScore } from './classReport';
 
-// Study progress for one person and one set: which cards they know, which they starred and when each
-// is due again. Kept in sharedDocs/{set}/study/{uid}, which only that person and the set's owner read,
-// and mirrored on the device so studying works offline and before the first save.
+// Study progress for one person and one set: every answer as an attempt (evidence.ts), which cards
+// they starred and when each comes back in Review. Kept in sharedDocs/{set}/study/{uid}, which only
+// that person and the set's owner read, or with a class (deck.ts), and mirrored on the device so
+// studying works offline and before the first save.
 
-export type CardProgress = { box: number; due: number; right: number; wrong: number; seen: number; star?: boolean; last?: number };
-export type Progress = Record<string, CardProgress>;
-export const BOXES = 5;
-// Days until a card in each box is due again (the Leitner system). Box 0 is “still learning”.
-const GAP_DAYS = [0, 1, 3, 7, 16, 35];
-const DAY = 86_400_000;
-const blank = (): CardProgress => ({ box: 0, due: 0, right: 0, wrong: 0, seen: 0 });
+export { BOXES, earlier, known, learning, saidKnown, statusOf, strengthOf, summarise, type CardProgress, type Progress, type Summary } from './evidence';
 
-const localKey = (set: string) => 'll.study.' + set;
-function readLocal(set: string): Progress {
-  try { return JSON.parse(localStorage.getItem(localKey(set)) || '{}') as Progress; } catch { return {}; }
+// Whose progress this is. own: the signed-in person's (saved where `at` says). group: a pair or group
+// sharing one device: kept on that device only, apart from the signed-in learner's own record.
+// preview: a teacher trying the cards: kept in memory only, and gone when the screen closes.
+export type ProgressScope = 'own' | 'group' | 'preview';
+
+// The device copy is kept apart for each person, so on a shared computer one learner's answers never
+// show as another's. Progress saved before that had one copy for the set: only progress with no
+// account takes it over, as a signed-in person's own record is the saved one.
+const legacyKey = (set: string) => 'll.study.' + set;
+export function scopeOf(scope: ProgressScope, uid?: string): string | null {
+  if (scope === 'preview') return null;
+  return scope === 'group' ? `g:${uid ?? 'anon'}` : uid ? `u:${uid}` : 'd:anon';
 }
-function writeLocal(set: string, p: Progress) {
-  try { localStorage.setItem(localKey(set), JSON.stringify(p)); } catch { /* full or private: fine */ }
+function readLocal(set: string, who: string | null): Progress {
+  if (!who) return {};
+  try {
+    const v = localStorage.getItem(`${legacyKey(set)}::${who}`);
+    if (v) return JSON.parse(v) as Progress;
+    return who === 'd:anon' ? (JSON.parse(localStorage.getItem(legacyKey(set)) || '{}') as Progress) : {};
+  } catch { return {}; }
 }
+function writeLocal(set: string, who: string | null, p: Progress) {
+  if (!who) return;
+  try { localStorage.setItem(`${legacyKey(set)}::${who}`, JSON.stringify(p)); } catch { /* full or private: fine */ }
+}
+// The Test scores kept for a person on a set, beside their cards on the device.
+function readTest(set: string, who: string | null): TestScore | null {
+  if (!who) return null;
+  try { return JSON.parse(localStorage.getItem(`${legacyKey(set)}::${who}::test`) || 'null') as TestScore | null; } catch { return null; }
+}
+function writeTest(set: string, who: string | null, t: TestScore | null) {
+  if (!who) return;
+  try { if (t) localStorage.setItem(`${legacyKey(set)}::${who}::test`, JSON.stringify(t)); else localStorage.removeItem(`${legacyKey(set)}::${who}::test`); } catch { /* full or private: fine */ }
+}
+// Firestore keeps no empty values.
+const clean = <T,>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 
 // Where progress is saved. By default with the set (sharedDocs/{set}/study/{uid}); a deck brought
-// into a class saves in the class instead (see deck.ts); null keeps it on this device only (a preview).
+// into a class saves in the class instead (see deck.ts); null keeps it on this device only.
 export type ProgressAt = { path: string[]; extra?: Record<string, unknown> } | null;
 
-export function useProgress(set: string, at?: ProgressAt): { progress: Progress; mark: (id: string, right: boolean, opts?: { strong?: boolean; hard?: boolean }) => void; star: (id: string) => void; reset: (ids?: string[]) => void; opened: (mode?: string) => void } {
-  const [progress, setProgress] = useState<Progress>(() => readLocal(set));
-  const latest = useRef(progress);
-  latest.current = progress;
+export type Study = {
+  progress: Progress;
+  // Who the device copy belongs to (scopeOf), or null in a preview.
+  who: string | null;
+  // Add one answer, or change it: an attempt recorded again with the same id replaces it.
+  record: (a: Attempt) => void;
+  star: (id: string) => void;
+  reset: (ids?: string[]) => void;
+  opened: (mode?: string) => void;
+  // The Test scores kept: the best one that counted and the latest. In a class a Test score can be
+  // what counts as done (classReport.ts).
+  test: TestScore | null;
+  // A finished test: its score as a percentage, how many cards it asked about, and how many the set has.
+  scored: (pct: number, asked: number, cards: number) => void;
+  // A tap or a key while studying. Practice time is the gaps between them, saved with a class.
+  active: () => void;
+  // Studying stopped (the way was closed, or the screen was hidden): save the time so far.
+  rest: () => void;
+};
+
+export function useProgress(set: string, at?: ProgressAt, scope: ProgressScope = 'own'): Study {
   const signedIn = auth.currentUser?.uid;
-  const uid = at === null ? undefined : signedIn;
+  const who = scopeOf(scope, signedIn);
+  const [progress, setProgress] = useState<Progress>(() => readLocal(set, who));
+  const latest = useRef(progress);
+  // Another person, set or scope on the same screen starts from their own record.
+  const [shownFor, setShownFor] = useState(`${set}::${who}`);
+  const [test, setTest] = useState<TestScore | null>(() => readTest(set, who));
+  const testNow = useRef(test);
+  if (shownFor !== `${set}::${who}`) {
+    const p = readLocal(set, who);
+    setShownFor(`${set}::${who}`);
+    setProgress(p);
+    latest.current = p;
+    testNow.current = readTest(set, who);
+    setTest(testNow.current);
+  } else latest.current = progress;
+  const uid = scope === 'own' && at !== null ? signedIn : undefined;
   const path = at ? at.path : ['sharedDocs', set, 'study', uid ?? ''];
   const where = path.join('/');
   const ref = () => doc(db, where);
@@ -46,9 +106,15 @@ export function useProgress(set: string, at?: ProgressAt): { progress: Progress;
     first.current = firstAt;
     void setDoc(ref(), { ...(at.extra ?? {}), name: auth.currentUser?.displayName ?? '', firstAt, lastAt: now, ...(mode ? { modes: { [mode]: now } } : {}) }, { merge: true }).catch(() => {});
   };
+  // Whether the device copy has been compared with the saved record since it was opened.
+  const synced = useRef(false);
   useEffect(() => {
+    first.current = null;
+    synced.current = false;
     if (!uid) return;
-    return onSnapshot(ref(), (s) => {
+    // Metadata changes too, so the first answer from the server (not the device's cache) is seen
+    // even when it brings no change: that is when answers kept only on this device are sent.
+    return onSnapshot(ref(), { includeMetadataChanges: true }, (s) => {
       if (first.current === null) {
         first.current = Number(s.data()?.firstAt ?? 0);
         const waiting = pending.current;
@@ -58,27 +124,62 @@ export function useProgress(set: string, at?: ProgressAt): { progress: Progress;
       const remote = (s.data()?.cards ?? {}) as Progress;
       // The newer record of each card wins, so a device that studied offline keeps its answers.
       const merged: Progress = { ...remote };
-      for (const [id, p] of Object.entries(latest.current)) if (!merged[id] || (p.last ?? 0) > (merged[id].last ?? 0)) merged[id] = p;
+      const ahead: Progress = {};
+      for (const [id, p] of Object.entries(latest.current)) if (!merged[id] || (p.last ?? 0) > (merged[id].last ?? 0)) merged[id] = ahead[id] = p;
+      latest.current = merged;
       setProgress(merged);
-      writeLocal(set, merged);
+      writeLocal(set, who, merged);
+      // The best Test score of this device and the saved record, and the later test.
+      const saved = (s.data()?.test ?? null) as TestScore | null;
+      const scores = mergeTest(testNow.current, saved);
+      if (JSON.stringify(scores) !== JSON.stringify(testNow.current)) { testNow.current = scores; setTest(scores); writeTest(set, who, scores); }
+      // Answers this device kept while its saves didn't arrive (it was offline and the tab was
+      // closed, for example) go to the saved record once it is back, so the teacher sees them too.
+      if (!synced.current && !s.metadata?.fromCache) {
+        synced.current = true;
+        const late = Object.keys(ahead).length > 0, test = scores && JSON.stringify(scores) !== JSON.stringify(saved);
+        if (late || test) void setDoc(ref(), { ...(at?.extra ?? {}), ...(late ? { cards: clean(ahead) } : {}), ...(test ? { test: scores } : {}), name: auth.currentUser?.displayName ?? '', updatedAt: Date.now() }, { merge: true }).catch(() => {});
+      }
     }, () => { /* no access to save progress: the device copy is used */ });
-  }, [set, uid, where]); // eslint-disable-line react-hooks/exhaustive-deps
-  const save = (patch: Progress) => {
+  }, [set, uid, where, who]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Practice time: the gaps between one tap or key and the next (classReport.ts), sent in small
+  // parts and added to the saved time, so two devices or two tabs never overwrite each other.
+  const clock = useRef({ last: 0, unsent: 0 });
+  const sendTime = () => {
+    const ms = Math.round(clock.current.unsent);
+    if (!uid || !at || ms < 1000) return;
+    clock.current.unsent = 0;
+    void setDoc(ref(), { ...(at.extra ?? {}), time: increment(ms) }, { merge: true }).catch(() => { clock.current.unsent += ms; });
+  };
+  const tick = () => {
+    const now = Date.now();
+    if (clock.current.last) clock.current.unsent += practised(clock.current.last, now);
+    clock.current.last = now;
+  };
+  // Time not sent yet goes when the person, set or place changes, and when the screen closes.
+  useEffect(() => () => { tick(); clock.current.last = 0; sendTime(); }, [set, uid, where]); // eslint-disable-line react-hooks/exhaustive-deps
+  const save = (patch: Progress, remote: Record<string, unknown> = patch) => {
     const next = { ...latest.current, ...patch };
     latest.current = next;
     setProgress(next);
-    writeLocal(set, next);
-    if (uid) void setDoc(ref(), { ...(at?.extra ?? {}), cards: patch, name: auth.currentUser?.displayName ?? '', updatedAt: Date.now() }, { merge: true }).catch(() => {});
+    writeLocal(set, who, next);
+    if (uid) void setDoc(ref(), { ...(at?.extra ?? {}), cards: remote, name: auth.currentUser?.displayName ?? '', updatedAt: Date.now() }, { merge: true }).catch(() => {});
   };
   return {
     progress,
-    mark: (id, right, opts) => {
-      const p = { ...blank(), ...latest.current[id] };
-      const box = opts?.hard ? Math.max(1, p.box) : right ? Math.min(BOXES, p.box + (opts?.strong ? 2 : 1)) : 0;
-      const now = Date.now();
-      save({ [id]: { ...p, box, due: now + (opts?.hard ? 1 : GAP_DAYS[box]) * DAY, right: p.right + (right ? 1 : 0), wrong: p.wrong + (right ? 0 : 1), seen: p.seen + 1, last: now } });
+    who,
+    test,
+    scored: (pct, asked, cards) => {
+      const next = withTest(testNow.current, pct, asked, cards);
+      testNow.current = next;
+      setTest(next);
+      writeTest(set, who, next);
+      if (uid) void setDoc(ref(), { ...(at?.extra ?? {}), test: next, name: auth.currentUser?.displayName ?? '', updatedAt: Date.now() }, { merge: true }).catch(() => {});
     },
-    star: (id) => { const p = { ...blank(), ...latest.current[id] }; save({ [id]: { ...p, star: !p.star, last: Date.now() } }); },
+    active: () => { tick(); if (clock.current.unsent >= 20_000) sendTime(); },
+    rest: () => { tick(); clock.current.last = 0; sendTime(); },
+    record: (a) => save(clean({ [a.card]: applyAttempt(latest.current[a.card], a) })),
+    star: (id) => { const p = { ...blank(), ...latest.current[id] }; save(clean({ [id]: { ...p, star: !p.star, last: Date.now() } })); },
     // When the learner opened the set, and each way of studying they used: for the teacher's view in a
     // class. Only where progress is kept with a class (the teacher reads deckProgress).
     opened: (mode) => {
@@ -86,75 +187,47 @@ export function useProgress(set: string, at?: ProgressAt): { progress: Progress;
       if (first.current === null) pending.current = { mode };
       else writeOpened(mode);
     },
+    // Starting again clears the answers too, in the saved record as well as on the device.
     reset: (ids) => {
       const now = Date.now();
-      const patch: Progress = {};
-      for (const id of ids ?? Object.keys(latest.current)) patch[id] = { ...blank(), star: latest.current[id]?.star, last: now };
-      save(patch);
+      const patch: Progress = {}, remote: Record<string, unknown> = {};
+      for (const id of ids ?? Object.keys(latest.current)) {
+        patch[id] = { ...blank(), star: !!latest.current[id]?.star, last: now };
+        remote[id] = { ...patch[id], ev: deleteField(), log: deleteField(), was: deleteField() };
+      }
+      save(patch, remote);
+      // Starting again with the whole set clears the Test scores too.
+      if (!ids || ids.length >= Object.keys(latest.current).length) {
+        testNow.current = null;
+        setTest(null);
+        writeTest(set, who, null);
+        if (uid) void setDoc(ref(), { ...(at?.extra ?? {}), test: deleteField() }, { merge: true }).catch(() => {});
+      }
     },
   };
 }
 
-export const known = (p?: CardProgress) => !!p && p.box >= 2;
-export const learning = (p?: CardProgress) => !!p && p.seen > 0 && p.box < 2;
-export const due = (p: CardProgress | undefined, now = Date.now()) => !p || p.seen === 0 || p.due <= now;
+// Which cards are due in Review is decided in one place: reviewPlan in review.ts.
 
-// ------------------------------------------------------------------ the two sides as text
+// ------------------------------------------------------------------ the two sides
 
-const TEXTY: Field['type'][] = ['text', 'rich', 'ipa'];
-export type Sides = { front: string; back: string; frontPic?: string; backPic?: string; frontAudio?: string; backAudio?: string };
-export function sidesOf(cfg: FlashConfig, card: Card): Sides {
-  const pick = (ids: string[], type: Field['type'][]) => {
-    for (const id of ids) {
-      const f = cfg.fields.find((x) => x.id === id);
-      if (!f || !type.includes(f.type)) continue;
-      const v = card.f[id];
-      const t = f.type === 'image' || f.type === 'audio' ? (typeof v === 'string' ? v : '') : plainOf(v ?? null).trim();
-      if (t) return t;
-    }
-    return '';
-  };
-  return {
-    front: pick(cfg.front, TEXTY), back: pick(cfg.back, TEXTY),
-    frontPic: pick(cfg.front, ['image']) || undefined, backPic: pick(cfg.back, ['image']) || undefined,
-    frontAudio: pick(cfg.front, ['audio']) || undefined, backAudio: pick(cfg.back, ['audio']) || undefined,
-  };
-}
+// What each side shows and asks for is decided in sides.ts, apart from the screens.
+export { listenOf, listening, previewOf, promptOf, revealed, rolesOf, showsFront, sidesOf, targetFirst, withGap, type Ask, type Cue, type Listen, type Sides } from './sides';
 
 // ------------------------------------------------------------------ checking a typed answer
 
-export const normalise = (s: string) => s.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[’']/g, "'").replace(/\([^)]*\)/g, ' ').replace(/[^\p{L}\p{N}' ]+/gu, ' ').replace(/\s+/g, ' ').trim();
-function distance(a: string, b: string) {
-  const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
-  for (let j = 1; j <= b.length; j++) d[0][j] = j;
-  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
-  return d[a.length][b.length];
-}
-export type Verdict = 'right' | 'close' | 'wrong';
-// Any of the answers split by “/”, “;” or “,” counts. A small slip (one letter in five) is “close”:
-// it counts as right, and the correct spelling is shown.
-export function check(typed: string, answer: string, strict = false): Verdict {
-  const t = normalise(typed);
-  if (!t) return 'wrong';
-  const options = [answer, ...answer.split(/[\/;,]| or /)].map(normalise).filter(Boolean);
-  if (options.includes(t)) return 'right';
-  if (strict) return 'wrong';
-  const near = options.some((o) => o.length > 3 && distance(t, o) <= Math.max(1, Math.floor(o.length / 5)));
-  return near ? 'close' : 'wrong';
-}
+// The rules live in scoring.ts, apart from the screens.
+export { check, normalise, ruleFor, type Verdict } from './scoring';
 
 // ------------------------------------------------------------------ questions
 
 export const shuffle = <T,>(a: T[]) => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
-export type Ask = 'back' | 'front';
 export type Question =
   | { kind: 'choice'; card: Card; prompt: Sides; answer: string; options: string[] }
   | { kind: 'written'; card: Card; prompt: Sides; answer: string }
   | { kind: 'truefalse'; card: Card; prompt: Sides; shown: string; answer: string; isTrue: boolean }
   | { kind: 'match'; cards: Card[]; left: { id: string; text: string; pic?: string }[]; right: { id: string; text: string }[] };
 
-// The prompt shows one side; the answer is the other. With ask = 'front', learners answer with the front.
-export function promptOf(s: Sides, ask: Ask): Sides { return ask === 'back' ? s : { front: s.back, back: s.front, frontPic: s.backPic, backPic: s.frontPic, frontAudio: s.backAudio, backAudio: s.frontAudio }; }
 export function choices(cfg: FlashConfig, card: Card, pool: Card[], ask: Ask, n = 4): string[] {
   const answer = promptOf(sidesOf(cfg, card), ask).back;
   const others = shuffle(pool.filter((c) => c.id !== card.id).map((c) => promptOf(sidesOf(cfg, c), ask).back).filter((t) => t && normalise(t) !== normalise(answer)));
@@ -163,7 +236,7 @@ export function choices(cfg: FlashConfig, card: Card, pool: Card[], ask: Ask, n 
 }
 
 export function makeTest(cfg: FlashConfig, cards: Card[], opts: { count: number; kinds: Question['kind'][]; ask: Ask }): Question[] {
-  const usable = cards.filter((c) => { const s = promptOf(sidesOf(cfg, c), opts.ask); return (s.front || s.frontPic || s.frontAudio) && s.back; });
+  const usable = cards.filter((c) => { const s = promptOf(sidesOf(cfg, c), opts.ask); return showsFront(s) && s.back; });
   const picked = shuffle(usable).slice(0, Math.min(opts.count, usable.length));
   const kinds = opts.kinds.filter((k) => k !== 'match');
   const out: Question[] = [];
@@ -193,8 +266,17 @@ export function makeTest(cfg: FlashConfig, cards: Card[], opts: { count: number;
 // ------------------------------------------------------------------ reading aloud
 
 let voices: SpeechSynthesisVoice[] = [];
-if (typeof speechSynthesis !== 'undefined') { voices = speechSynthesis.getVoices(); speechSynthesis.addEventListener?.('voiceschanged', () => { voices = speechSynthesis.getVoices(); }); }
+const heard = new Set<() => void>();
+if (typeof speechSynthesis !== 'undefined') { voices = speechSynthesis.getVoices(); speechSynthesis.addEventListener?.('voiceschanged', () => { voices = speechSynthesis.getVoices(); heard.forEach((f) => f()); }); }
 export const canSpeak = () => typeof speechSynthesis !== 'undefined';
+// Whether this device has an English voice to read cards aloud. Voices arrive a moment after the page
+// opens, so the answer can change once.
+export const hasVoice = () => canSpeak() && (voices.length ? voices : (voices = speechSynthesis.getVoices())).some((v) => /^en([-_]|$)/i.test(v.lang));
+export function useVoice() {
+  const [on, setOn] = useState(hasVoice);
+  useEffect(() => { const f = () => setOn(hasVoice()); heard.add(f); f(); return () => void heard.delete(f); }, []);
+  return on;
+}
 export type Accent = 'en-GB' | 'en-US' | 'en-AU';
 export function speak(text: string, accent: Accent = 'en-GB', rate = 1) {
   if (!canSpeak() || !text.trim()) return;
@@ -203,7 +285,7 @@ export function speak(text: string, accent: Accent = 'en-GB', rate = 1) {
   u.lang = accent;
   u.rate = rate;
   const v = voices.find((x) => x.lang === accent) ?? voices.find((x) => x.lang.startsWith('en'));
-  if (v) u.voice = v;
+  if (v) try { u.voice = v; } catch { /* a voice this browser can't use: its default voice reads instead */ }
   speechSynthesis.speak(u);
 }
 export function play(textOrAudio: { text?: string; audio?: string }, accent: Accent, rate = 1) {

@@ -31,13 +31,14 @@ import { Stress, newStress } from './Stress';
 import { TaskRenderer } from '../components/TaskRenderer';
 import { LANG_MARKS } from './langMarks';
 import { ProsodyTool } from './Prosody';
-import { SymbolTool } from './Symbols';
+import { SymNode, SymbolTool } from './Symbols';
 import { useToolGate } from '../lib/toolbarPrefs';
 
 // The task instruction as rich text: bold, colour, highlight, a definition on a word, IPA, word stress.
 // One line (Shift + Enter for a new line). The plain text is kept beside it for exports and search.
 const plainDoc = (text: string): JSONContent => ({ type: 'doc', content: [text ? { type: 'paragraph', content: [{ type: 'text', text }] } : { type: 'paragraph' }] });
-const hasRich = (doc?: JSONContent | null) => !!doc && JSON.stringify(doc).match(/"(marks|ipa|stress|hardBreak|inlineMedia|activityRef)"/) !== null;
+// Anything plain text can't keep: a mark, or a node such as IPA, word stress, a symbol or linking.
+const hasRich = (doc?: JSONContent | null) => !!doc && /"marks"|"type":"(?!doc"|paragraph"|text")/.test(JSON.stringify(doc));
 const instructionNodes = (nodes: JSONContent[]): JSONContent[] => {
   if (nodes.some(node => node.type !== 'paragraph' && node.type !== 'media')) throw new Error('This instruction supports text and inline audio or video. Put full activities in task content.');
   return nodes.map(node => node.type === 'media'
@@ -45,7 +46,10 @@ const instructionNodes = (nodes: JSONContent[]): JSONContent[] => {
     : node);
 };
 
-export function InstrEditor({ places = [], doc, text, classId: givenClass, lessonId: givenLesson, onChange, placeholder = 'Instruction, for example: Complete the sentences.', suiteScriptEnabled = false, suiteScriptAudience = 'private', suiteScriptLearnerSeat = 0, suiteScriptPreviewAudience = 'learner', onSuiteScriptTask }: { /** Other tasks in the lesson, for links. */ places?: LinkPlace[]; onSuiteScriptTask?: () => void; doc?: JSONContent | null; text: string; classId?:string; lessonId?:string; onChange: (doc: JSONContent | null, text: string) => void; placeholder?: string; suiteScriptEnabled?: boolean; suiteScriptAudience?: 'private' | 'resourceHub'; suiteScriptLearnerSeat?: number; suiteScriptPreviewAudience?: 'learner' | 'teacher' }) {
+// tools: 'marks' keeps only the text and language marks (bold, colour, highlight, IPA, word stress,
+// symbols and the pronunciation marks), for short words such as a flashcard's (src/flash/CardTextInput.tsx).
+export function InstrEditor({ places = [], doc, text, classId: givenClass, lessonId: givenLesson, onChange, placeholder = 'Instruction, for example: Complete the sentences.', suiteScriptEnabled = false, suiteScriptAudience = 'private', suiteScriptLearnerSeat = 0, suiteScriptPreviewAudience = 'learner', onSuiteScriptTask, tools = 'all', label = 'Instruction', autoFocus = false, onBlur }: { /** Other tasks in the lesson, for links. */ places?: LinkPlace[]; onSuiteScriptTask?: () => void; doc?: JSONContent | null; text: string; classId?:string; lessonId?:string; onChange: (doc: JSONContent | null, text: string) => void; placeholder?: string; suiteScriptEnabled?: boolean; suiteScriptAudience?: 'private' | 'resourceHub'; suiteScriptLearnerSeat?: number; suiteScriptPreviewAudience?: 'learner' | 'teacher'; tools?: 'all' | 'marks'; label?: string; autoFocus?: boolean; onBlur?: () => void }) {
+  const all = tools === 'all';
   const ctx=useEditorClass();
   const [sourceMode, setSourceMode] = useState(false);
   const [copyToast, setCopyToast] = useState('');
@@ -54,6 +58,8 @@ export function InstrEditor({ places = [], doc, text, classId: givenClass, lesso
   const editorRef = useRef<Editor | null>(null);
   const changeRef = useRef(onChange);
   changeRef.current = onChange;
+  const onBlurRef = useRef(onBlur);
+  onBlurRef.current = onBlur;
   const [defOpen, setDefOpen] = useState(false);
   const [linkOpen, setLinkOpen] = useState(false);
   const gate = useToolGate();
@@ -67,6 +73,7 @@ export function InstrEditor({ places = [], doc, text, classId: givenClass, lesso
       Definition,
       Ipa,
       Stress,
+      SymNode,
       ...LANG_MARKS,
       Link.configure({ openOnClick: false, autolink: true, protocols: ['https'], HTMLAttributes: { target: '_blank', rel: 'noopener noreferrer' } }),
       LessonLink,
@@ -74,8 +81,10 @@ export function InstrEditor({ places = [], doc, text, classId: givenClass, lesso
       Placeholder.configure({ placeholder }),
     ],
     content: doc ?? plainDoc(text),
+    autofocus: autoFocus ? 'end' : false,
+    onBlur: () => onBlurRef.current?.(),
     editorProps: {
-      attributes: { class: 'instr-editor', 'aria-label': 'Instruction', role: 'textbox' },
+      attributes: { class: 'instr-editor', 'aria-label': label, role: 'textbox' },
       handlePaste: (_view, event) => {
         const plain = event.clipboardData?.getData('text/plain') ?? '';
         if (!teacherRef.current || !isSuiteScript(plain)) return false;
@@ -158,15 +167,15 @@ export function InstrEditor({ places = [], doc, text, classId: givenClass, lesso
   return (
     <EditorClassContext.Provider value={{...ctx,classId:givenClass || ctx.classId,lessonId:givenLesson || ctx.lessonId}}><div className="instr-wrap" onContextMenu={openSourceMenu}>
       <EditorContent editor={editor} className="task-instr input" style={sourceMode ? { display: 'none' } : undefined} />
-      <div className="ne-bar instr-bar" role="toolbar" aria-label="Instruction formatting" style={sourceMode ? { display: 'none' } : undefined}>
+      <div className="ne-bar instr-bar" role="toolbar" aria-label={`${label} formatting`} style={sourceMode ? { display: 'none' } : undefined}>
         {B('B', editor.isActive('bold'), () => editor.chain().focus().toggleBold().run(), 'Bold')}
         {B('I', editor.isActive('italic'), () => editor.chain().focus().toggleItalic().run(), 'Italic')}
         {B('U', editor.isActive('underline'), () => editor.chain().focus().toggleUnderline().run(), 'Underline')}
         <TextColorTool editor={editor} />
-        {B(<UiIcon name="video" size={15} />, false, () => editor.chain().focus().insertContent(newInlineMedia()).run(), "Embed a video")}
+        {all && B(<UiIcon name="video" size={15} />, false, () => editor.chain().focus().insertContent(newInlineMedia()).run(), "Embed a video")}
         {B('▮', editor.isActive('highlight'), () => editor.chain().focus().toggleMark('highlight', { color: 'yellow' }).run(), 'Highlight')}
         <span className="ne-sep" aria-hidden="true" />
-        {B(
+        {all && B(
           <span className="ne-def">Aa</span>,
           editor.isActive('definition'),
           () => {
@@ -179,12 +188,12 @@ export function InstrEditor({ places = [], doc, text, classId: givenClass, lesso
         {B(<span className="ne-stress">Oo</span>, false, () => editor.chain().focus().insertContent(newStress('box')).run(), 'Word stress: mark the stressed syllable')}
         {gate('symbols') !== 'hide' && <SymbolTool editor={editor} />}
         {gate('pron') !== 'hide' && <ProsodyTool editor={editor} />}
-        <span className="ne-sep" aria-hidden="true" />
-        {B(TOOL_FACE.link, editor.isActive('lessonLink') || editor.isActive('link'), () => {
+        {all && <span className="ne-sep" aria-hidden="true" />}
+        {all && B(TOOL_FACE.link, editor.isActive('lessonLink') || editor.isActive('link'), () => {
           if (editor.state.selection.empty && !editor.isActive('lessonLink') && !editor.isActive('link')) return void tell('Select the words to link first.');
           setLinkOpen(true);
         }, editor.isActive('lessonLink') || editor.isActive('link') ? 'Change the link' : 'Link the selected words to another task or a web page')}
-        {B(REF_TOOL_FACE, editor.isActive('activityRef'), () => void insertActivityRef(editor), 'Refer to another activity or to Learner A or B')}
+        {all && B(REF_TOOL_FACE, editor.isActive('activityRef'), () => void insertActivityRef(editor), 'Refer to another activity or to Learner A or B')}
       </div>
       <DefinitionPop editor={editor} open={defOpen} onClose={() => setDefOpen(false)} />
       {!sourceMode && <LinkPop editor={editor} open={linkOpen} onClose={() => setLinkOpen(false)} places={places} />}

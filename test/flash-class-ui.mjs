@@ -1,0 +1,799 @@
+// Flashcards in a class, in the running app (the mock in test/mock): each “Done when” line of
+// SOW-003, part 3, as a journey a teacher or a learner takes.
+//   1 the teacher chooses what counts as done and writes a one-sentence goal when giving a set to a class
+//   2 a learner sees the goal and what is left, opens the cards behind a count and practises just those
+//   3 practice time and Test scores are saved, and a break isn't counted
+//   4 the teacher sees each learner's status and practice time, and the class average for each word
+//   5 one action reminds only the learners who haven't started
+//   6 the hardest phrases count learners, and chosen phrases become a quiz or a pair task saved as a
+//     new lesson draft with exactly those phrases, no names or scores; Cancel changes nothing
+//   7 Add to the task has a Flashcards group: each way to use the cards is its own element, and a
+//     learner's Match pairs go to their record as game answers, apart from recall
+//   8 Flashcards race in Teach live: teams on the classroom screen, questions on learners' phones,
+//     each learner's answers saved as race answers and shown in the teacher's progress view
+//   9 Race turns on one device for each team are not added to the learner signed in
+// Run: node test/flash-class-ui.mjs               (starts Vite on FLASH_PORT, 5303 by default)
+//      node test/flash-class-ui.mjs --only=remind (cases whose name includes the words)
+//      node test/flash-class-ui.mjs --shots=DIR   (also saves screenshots of each finished state in DIR)
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { mkdir, readFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { chromium } from 'playwright';
+
+const port = Number(process.env.FLASH_PORT || 5303), base = `http://127.0.0.1:${port}`;
+const only = process.argv.find((a) => a.startsWith('--only='))?.slice(7).toLowerCase();
+const shots = process.argv.find((a) => a.startsWith('--shots='))?.slice(8);
+if (shots) await mkdir(shots, { recursive: true });
+
+async function up() {
+  if (await fetch(base).then((r) => r.ok, () => false)) return null;
+  const vite = spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--config', 'test/vite.config.ts', '--port', String(port), '--strictPort', '--host', '127.0.0.1'], { stdio: 'pipe', detached: true });
+  for (let i = 0; i < 240; i++) {
+    if (await fetch(base).then((r) => r.ok, () => false)) return vite;
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  throw Error('The test server did not start');
+}
+
+// A signed-in teacher in a fresh mock, as in test/smoke.mjs.
+async function teacher(browser, viewport = { width: 1440, height: 900 }) {
+  const ctx = await browser.newContext({ viewport, deviceScaleFactor: shots ? 2 : 1, acceptDownloads: true });
+  const errors = [];
+  ctx.on('page', (pg) => pg.on('pageerror', (e) => errors.push('Crash: ' + e.message)));
+  const p = await ctx.newPage();
+  // The first pages after the server starts can reload while Vite prepares its modules.
+  let demo;
+  for (let i = 0; ; i++) {
+    try {
+      await p.goto(`${base}/dev.html?seed&as=teacher`);
+      await p.waitForFunction(async () => { if (!window.__mockReady) return false; await window.__mockReady; return true; }, null, { timeout: 180000 });
+      await p.waitForFunction(() => !!localStorage.getItem('mockdemo'), null, { timeout: 30000 });
+      demo = await p.evaluate(() => JSON.parse(localStorage.getItem('mockdemo')));
+      break;
+    } catch (e) {
+      if (i >= 5) throw e;
+      await new Promise((r) => setTimeout(r, 1500));
+    }
+  }
+  // Leave the seeding page, so a reload while Vite prepares more modules can't seed again, and open
+  // the class once so those modules are ready before the first case. A reload that came first seeded a
+  // new class, so the class is read again once the seeding page is left.
+  await p.waitForTimeout(3000);
+  for (let i = 0; ; i++) {
+    try {
+      await p.goto(`${base}/dev.html?as=teacher`);
+      await p.waitForFunction(async () => !!window.__mockReady && (await window.__mockReady, true));
+      demo = await p.evaluate(() => JSON.parse(localStorage.getItem('mockdemo')));
+      await p.goto(`${base}/class/${demo.classId}`);
+      await p.getByRole('button', { name: /Add lesson, homework, exam, practice or flashcards/ }).first().waitFor({ timeout: 60000 });
+      break;
+    } catch (e) {
+      if (i >= 5) throw e;
+      await new Promise((r) => setTimeout(r, 1500));
+    }
+  }
+  return { ctx, p, errors, demo };
+}
+// No accessibility problems (axe-core, WCAG 2 A and AA) in the part of the page named, once it has faded in.
+const AXE = await readFile(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
+async function accessible(p, name, within = 'main') {
+  await p.addScriptTag({ content: AXE });
+  const found = await p.evaluate(async (within) => {
+    const finite = document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity);
+    await Promise.race([Promise.allSettled(finite.map((a) => a.finished)), new Promise((r) => setTimeout(r, 2000))]);
+    const res = await window.axe.run({ include: [[within]] }, { resultTypes: ['violations'], runOnly: ['wcag2a', 'wcag2aa'] });
+    return res.violations.map((v) => `${v.id} (${v.nodes.length}): ${v.help} at ${v.nodes.slice(0, 3).map((x) => x.target.join(' ')).join('; ')}`);
+  }, within);
+  assert.deepEqual(found, [], `${name} has accessibility problems`);
+}
+const shot = async (p, name, full = false) => { if (shots) await p.screenshot({ path: `${shots}/${name}.png`, fullPage: full }); };
+const PHONE = { width: 390, height: 844 };
+const phoneShot = async (p, name, full = false) => {
+  if (!shots) return;
+  const was = p.viewportSize();
+  await p.setViewportSize(PHONE);
+  await p.waitForTimeout(400);
+  await shot(p, name, full);
+  await p.setViewportSize(was);
+};
+// Nothing is wider than a phone screen: no sideways scrolling of the page.
+async function fitsPhone(p, name) {
+  const was = p.viewportSize();
+  await p.setViewportSize(PHONE);
+  await p.waitForTimeout(300);
+  const over = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  await p.setViewportSize(was);
+  assert.ok(over <= 1, `${name} is ${over}px wider than a phone screen`);
+}
+
+// A flashcard set owned by the teacher: cards are [front, back].
+async function seedSet(p, title, cards) {
+  return p.evaluate(async ({ title, cards }) => {
+    const { doc, setDoc, serverTimestamp } = await import('/test/mock/firestore.ts');
+    const id = 'set' + Math.random().toString(36).slice(2, 9);
+    const flash = { fields: [{ id: 'word', name: 'Front', type: 'text' }, { id: 'meaning', name: 'Back', type: 'text' }], front: ['word'], back: ['meaning'], look: { style: 'classic', font: 'serif', size: 'm', pic: 'top', align: 'center' }, answers: 'whole' };
+    await setDoc(doc({}, 'sharedDocs/' + id), { kind: 'flash', owner: 'teacher1', ownerName: 'Arda', title, path: '', docKey: 'k' + id, members: {}, memberIds: [], createdAt: serverTimestamp(), updatedAt: serverTimestamp(), flash });
+    for (const [i, c] of cards.entries()) await setDoc(doc({}, `sharedDocs/${id}/cards/c${i}`), { order: i, f: { word: c[0], meaning: c[1] } });
+    return id;
+  }, { title, cards });
+}
+// The set as a flashcards item in the demo class, with the teacher's choices.
+const giveSet = (s, set, title, deckUse, extra = {}) => s.p.evaluate(async ({ set, classId, title, deckUse, extra }) => {
+  const { takeDeck } = await import('/src/flash/deck.ts');
+  const { addItem, updateItem } = await import('/src/lib/classes.ts');
+  const id = await addItem(classId, null, title, 0, 'flashcards', null, { deck: await takeDeck(set), deckUse });
+  if (Object.keys(extra).length) await updateItem(classId, id, extra);
+  return id;
+}, { set, classId: s.demo.classId, title, deckUse, extra });
+// A learner's saved record on a deck, built from answers the way the app builds it:
+// [card, kind, help, outcome, src?] in order.
+const saveRecord = (p, classId, deckKey, learner, attempts, extra = {}) => p.evaluate(async ({ classId, deckKey, learner, attempts, extra }) => {
+  const { doc, setDoc } = await import('/test/mock/firestore.ts');
+  const { applyAttempt } = await import('/src/flash/evidence.ts');
+  const fs = JSON.parse(localStorage.getItem('mockfs'));
+  const uid = Object.entries(fs).find(([k, v]) => k.startsWith('users/') && v.role === 'learner' && String(v.displayName).startsWith(learner))[0].split('/')[1];
+  const cards = {};
+  attempts.forEach(([card, kind, help, out, src], n) => { cards[card] = applyAttempt(cards[card], { id: 'seed' + n, card, mode: src === 'race' ? 'race' : kind === 'self' ? 'flashcards' : kind === 'match' ? 'match' : 'write', kind, dir: 'back', help, out, ...(src ? { src } : {}) }); });
+  const now = Date.now();
+  await setDoc(doc({}, `classes/${classId}/deckProgress/${deckKey}_${uid}`), { uid, learnerId: fs['users/' + uid].learnerId ?? '', deckKey, name: '', cards: JSON.parse(JSON.stringify(cards)), updatedAt: now, firstAt: now, lastAt: now, modes: { write: now }, ...extra });
+  return uid;
+}, { classId, deckKey, learner, attempts, extra });
+const right2 = (card) => [[card, 'written', 'none', 'right'], [card, 'written', 'none', 'right']];
+const fsOf = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('mockfs') || '{}'));
+const recordOf = async (p, classId, deckKey, learner) => {
+  const fs = await fsOf(p);
+  const uid = Object.entries(fs).find(([k, v]) => k.startsWith('users/') && v.role === 'learner' && String(v.displayName).startsWith(learner))[0].split('/')[1];
+  return fs[`classes/${classId}/deckProgress/${deckKey}_${uid}`];
+};
+// A learner's own tab in the same browser (the mock keeps who is signed in for each tab).
+async function as(s, name, path, viewport) {
+  const page = await s.ctx.newPage();
+  if (viewport) await page.setViewportSize(viewport);
+  // Signed in as the learner: a learner's id, not the teacher's and not none (which would open the
+  // public site). Under load the sign-in page can finish before it has found the learner: try again.
+  for (let i = 0; ; i++) {
+    await page.goto(`${base}/dev.html?as=${name}`);
+    const ok = await page.waitForFunction(async () => {
+      if (!window.__mockReady) return false;
+      await window.__mockReady;
+      const u = sessionStorage.getItem('mockuid');
+      return !!u && u !== 'teacher1';
+    }, null, { timeout: 30000 }).then(() => true, () => false);
+    if (ok) break;
+    if (i >= 2) throw Error(`${name} could not be signed in on the test page`);
+  }
+  if (path) await page.goto(base + path);
+  return page;
+}
+const teacherPage = async (s, itemId) => {
+  await s.p.goto(`${base}/class/${s.demo.classId}/lesson/${itemId}`);
+  await s.p.locator('.deck-page').waitFor();
+};
+const clean = (t) => t.replace(/\s+/g, ' ').trim();
+// A learner's row in the teacher's table, by the start of their name.
+const rowOf = (p, name) => p.locator('.deck-table tbody tr', { has: p.locator('.deck-name-n', { hasText: new RegExp('^' + name) }) });
+
+const TRAVEL = [['itinerary', 'a plan of a journey'], ['boarding pass', 'the card you show to get on a plane'], ['customs', 'where bags are checked at a border'], ['delay', 'when something is late'], ['aisle seat', 'a seat next to the walkway'], ['luggage', 'the bags you travel with']];
+
+
+// A lesson in the demo class with one task holding a flashcard set as a lesson element.
+const lessonWith = (s, set, title, use) => s.p.evaluate(async ({ set, classId, title, use }) => {
+  const { takeDeck } = await import('/src/flash/deck.ts');
+  const { addItem } = await import('/src/lib/classes.ts');
+  const { addTask } = await import('/src/lib/tasks.ts');
+  const item = await addItem(classId, null, title, 0, 'lesson');
+  const el = 'd' + Math.random().toString(36).slice(2, 9);
+  await addTask(classId, item, 0, 'task', { title: 'Words for the trip', instructions: '', content: { type: 'doc', content: [{ type: 'flashDeck', attrs: { id: el, deck: await takeDeck(set), use } }, { type: 'paragraph' }] } });
+  return { item, key: 'n_' + el };
+}, { set, classId: s.demo.classId, title, use });
+const teach = async (s, item) => {
+  await s.p.goto(`${base}/class/${s.demo.classId}/lesson/${item}`);
+  await s.p.locator('.mode-btn').click();
+  await s.p.getByRole('menuitemradio', { name: /Teaching/ }).click();
+  await s.p.waitForFunction((k) => JSON.parse(localStorage.getItem('mockfs'))[k]?.teaching === true, `classes/${s.demo.classId}/live/state`);
+};
+const raceNow = (p, c) => p.evaluate((c) => JSON.parse(localStorage.getItem('mockrtdb') || '{}').sessions?.[c]?.race ?? null, c);
+const startRaceUi = async (s, who) => {
+  await s.p.getByRole('button', { name: /^Activities/ }).click();
+  await s.p.getByRole('menuitem', { name: /Flashcards race/ }).click();
+  const dlg = s.p.getByRole('dialog', { name: 'Flashcards race' });
+  await dlg.waitFor();
+  await dlg.getByRole('radio', { name: who, exact: true }).click();
+  await dlg.getByLabel('Teams').selectOption('2');
+  return dlg;
+};
+
+const cases = {
+  async '1 Giving a set to a class: the teacher chooses what counts as done and writes a one-sentence goal'(s) {
+    await seedSet(s.p, 'Travel words', TRAVEL);
+    await s.p.goto(`${base}/class/${s.demo.classId}`);
+    await s.p.getByRole('button', { name: /Add lesson, homework, exam, practice or flashcards/ }).first().click();
+    await s.p.getByRole('radio', { name: /^Flashcards/ }).click();
+    await s.p.locator('.deck-pick-b', { hasText: 'Travel words' }).click();
+    await s.p.locator('.deck-head', { hasText: '6 cards' }).waitFor();
+    const form = s.p.locator('.add-item');
+    const done = form.getByRole('radiogroup', { name: 'Done means' });
+    // As sets were before the teacher could choose: every card right twice.
+    assert.equal(await done.getByRole('radio', { name: 'Every card right twice', exact: true }).getAttribute('aria-checked'), 'true');
+    // The first two ways only turn cards over and match them, so no one could finish: the teacher is told.
+    await form.getByText('no one can finish').waitFor();
+    await form.getByRole('checkbox', { name: /Choose the meaning, then write it/ }).check();
+    assert.equal(await form.getByText('no one can finish').count(), 0, 'the warning goes once a way with answers is on');
+    // A Test score: choosing it turns Test on, and the teacher sets the score.
+    await done.getByRole('radio', { name: 'A Test score', exact: true }).click();
+    assert.ok(await form.getByRole('checkbox', { name: /A short test/ }).isChecked(), 'choosing a Test score turns on the test');
+    await form.getByLabel('Score to reach').selectOption('80');
+    await form.getByText('A learner is done when they get 80% or more').waitFor();
+    // One sentence, and no more: the box stops at 140 characters.
+    const goal = form.getByLabel(/^Goal for learners/);
+    assert.equal(await goal.getAttribute('maxlength'), '140');
+    await goal.fill('Learn these six travel words before Friday’s speaking lesson.');
+    await accessible(s.p, 'Giving a set to a class', '.add-item');
+    await shot(s.p, '3.05-done-means-and-goal-when-giving-a-set', true);
+    await phoneShot(s.p, '3.05-done-means-and-goal-phone', true);
+    await fitsPhone(s.p, 'Giving a set to a class');
+    await form.getByRole('button', { name: 'Add flashcards', exact: true }).click();
+    await s.p.locator('.item .title', { hasText: 'Travel words' }).first().waitFor();
+    const fs = await fsOf(s.p);
+    const item = Object.entries(fs).find(([k, v]) => k.startsWith(`classes/${s.demo.classId}/items/`) && v.type === 'flashcards' && v.title === 'Travel words')[1];
+    assert.deepEqual(item.deckUse.done, { k: 'test', pct: 80 });
+    assert.equal(item.deckUse.goal, 'Learn these six travel words before Friday’s speaking lesson.');
+    assert.deepEqual(item.deckUse.ways, ['flashcards', 'learn', 'match', 'test']);
+    // On the item's page the teacher sees the rule, and can change it; turning Test off takes the rule back.
+    await s.p.locator('.item .title', { hasText: 'Travel words' }).first().click();
+    await s.p.getByText('Done means 80% or more in Test.').waitFor();
+    await s.p.getByRole('button', { name: 'Change the set or how it’s used', exact: true }).click();
+    await s.p.getByRole('checkbox', { name: /A short test/ }).uncheck();
+    await s.p.getByText('Done means every card right twice.').waitFor();
+    await s.p.getByRole('radiogroup', { name: 'Done means' }).getByRole('radio', { name: 'Opened it', exact: true }).click();
+    await s.p.getByText('Done means opened it.').waitFor();
+  },
+
+  async '2 A learner sees the goal and what is left, opens the cards behind a count and practises just those'(s) {
+    const set = await seedSet(s.p, 'Airport phrases', TRAVEL);
+    const goal = 'Know all six before Friday’s role play at the airport.';
+    const item = await giveSet(s, set, 'Airport phrases', { ways: ['flashcards', 'learn', 'write'], who: 'individual', ask: 'back', done: { k: 'known' }, goal });
+    // Mia knows two cards, is still learning three and hasn't started one.
+    await saveRecord(s.p, s.demo.classId, 'i_' + item, 'Mia', [...right2('c0'), ...right2('c1'), ['c2', 'written', 'none', 'wrong'], ['c3', 'written', 'none', 'right'], ['c4', 'choice', 'choices', 'wrong']]);
+    const mia = await as(s, 'Mia', `/learn/${item}`);
+    try {
+      await mia.locator('.deck-goal').waitFor();
+      assert.equal(clean(await mia.locator('.deck-goal').innerText()), 'GOAL ' + goal);
+      assert.equal(clean(await mia.locator('.st-left').innerText()), 'To finish, answer each card right twice. 4 cards to go.');
+      assert.deepEqual((await mia.locator('.st-count').allInnerTexts()).map(clean), ['2 known', '3 still learning', '1 not started']);
+      // The count opens the cards behind it.
+      await mia.getByRole('button', { name: '3 still learning', exact: true }).click();
+      const open = mia.locator('.st-bucket');
+      await open.waitFor();
+      assert.deepEqual((await open.locator('.st-bucket-f').allInnerTexts()).map(clean), ['customs', 'delay', 'aisle seat']);
+      assert.deepEqual((await open.locator('.st-bucket-b').allInnerTexts()).map(clean), ['where bags are checked at a border', 'when something is late', 'a seat next to the walkway']);
+      await accessible(mia, 'A learner’s cards behind a count');
+      await shot(mia, '3.05-learner-still-learning-cards');
+      await phoneShot(mia, '3.05-learner-still-learning-cards-phone', true);
+      await fitsPhone(mia, 'A learner’s cards behind a count');
+      // “Practise these 3” asks about those three and no others.
+      await open.getByRole('button', { name: 'Practise these 3', exact: true }).click();
+      assert.equal(clean(await mia.locator('.st-pill').innerText()), 'Still learning: 3 cards');
+      const asked = new Set();
+      for (let n = 0; n < 12; n++) {
+        if (await mia.locator('.st-done, .st-between').count()) break;
+        const prompt = clean(await mia.locator('.st-prompt-t').first().innerText());
+        asked.add(prompt);
+        const answer = TRAVEL.find((c) => c[0] === prompt)[1];
+        if (await mia.locator('.st-options').count()) await mia.locator('.st-opt', { hasText: answer }).click();
+        else { await mia.getByLabel('Your answer').fill(answer); await mia.getByRole('button', { name: 'Check', exact: true }).click(); }
+        await mia.locator('.st-fb').waitFor();
+        await mia.getByRole('button', { name: 'Continue', exact: true }).click();
+        await mia.waitForTimeout(150);
+      }
+      assert.deepEqual([...asked].sort(), ['aisle seat', 'customs', 'delay'], 'only the cards behind the count were asked');
+      await shot(mia, '3.05-learner-practise-these-end');
+      // Back on the progress page the counts have moved, and the open list is closed.
+      await mia.getByRole('button', { name: 'All ways to study', exact: true }).click();
+      await mia.locator('.st-count').first().waitFor();
+      assert.equal(await mia.locator('.st-bucket').count(), 0);
+      assert.equal(await mia.locator('.st-pill').count(), 0, 'the next way opens the whole set again');
+      const rec = await recordOf(mia, s.demo.classId, 'i_' + item, 'Mia');
+      assert.ok(rec.cards.c2.ev && rec.cards.c3.ev && rec.cards.c4.ev, 'the practice was saved to Mia’s record');
+      assert.ok(!rec.cards.c5, 'the card that was not started was not asked');
+    } finally {
+      await mia.close();
+    }
+  },
+
+  async '3 Practice time and Test scores are saved, and a break is not counted'(s) {
+    const set = await seedSet(s.p, 'Short test set', TRAVEL.slice(0, 4));
+    const item = await giveSet(s, set, 'Short test set', { ways: ['write', 'test'], who: 'individual', ask: 'back', done: { k: 'test', pct: 80 } });
+    const mia = await as(s, 'Mia');
+    try {
+      await mia.clock.install();
+      await mia.goto(`${base}/learn/${item}`);
+      await mia.locator('.st-left').waitFor();
+      assert.equal(clean(await mia.locator('.st-left').innerText()), 'To finish, get 80% or more in Test.');
+      // Write: three answers, twenty seconds apart, then a ten-minute break, then one more.
+      await mia.locator('.st-mode:has(strong:text-is("Write"))').click();
+      const answer = async () => {
+        const meaning = clean(await mia.locator('.st-prompt-t').first().innerText());
+        await mia.getByLabel('Your answer').fill(TRAVEL.find((c) => c[1] === meaning)?.[0] ?? TRAVEL.find((c) => c[0] === meaning)[1]);
+        await mia.getByRole('button', { name: 'Check', exact: true }).click();
+        await mia.locator('.st-fb').waitFor();
+        await mia.getByRole('button', { name: 'Continue', exact: true }).click();
+      };
+      await answer();
+      await mia.clock.fastForward(20_000);
+      await answer();
+      await mia.clock.fastForward(20_000);
+      await answer();
+      await mia.clock.fastForward(600_000);
+      await answer();
+      await mia.getByRole('button', { name: /All ways to study|Your progress/ }).click();
+      await mia.locator('.st-mode').first().waitFor();
+      let rec = await recordOf(mia, s.demo.classId, 'i_' + item, 'Mia');
+      assert.ok(rec.time >= 40_000 && rec.time < 60_000, `about forty seconds of practice, and the ten-minute break is not counted: ${rec.time} ms`);
+      // A test on all four cards, every answer right: the score is saved and Mia has finished.
+      await mia.locator('.st-mode:has(strong:text-is("Test"))').click();
+      for (const k of ['Multiple choice', 'True or false', 'Matching']) await mia.getByRole('checkbox', { name: k, exact: true }).uncheck();
+      await mia.getByRole('button', { name: 'Start the test', exact: true }).click();
+      await mia.locator('.st-tq').first().waitFor();
+      const qs = mia.locator('.st-tq');
+      for (let n = 0; n < await qs.count(); n++) {
+        const text = clean(await qs.nth(n).innerText());
+        const card = TRAVEL.find((c) => text.includes(c[0]) || text.includes(c[1]));
+        await qs.nth(n).locator('input').fill(text.includes(card[1]) ? card[0] : card[1]);
+      }
+      await mia.getByRole('button', { name: 'Check my answers', exact: true }).click();
+      assert.equal(clean(await mia.locator('.st-score-n').innerText()), '100%');
+      rec = await recordOf(mia, s.demo.classId, 'i_' + item, 'Mia');
+      assert.equal(rec.test.best, 100);
+      assert.equal(rec.test.n, 4, 'the test asked about all four cards');
+      await mia.getByRole('button', { name: /All ways to study|Your progress/ }).click();
+      assert.equal(clean(await mia.locator('.st-left').innerText()), 'You’ve finished this set.');
+      await shot(mia, '3.05-learner-finished-by-test-score');
+    } finally {
+      await mia.close();
+    }
+    // The teacher sees the score and the status that follows from the rule.
+    await teacherPage(s, item);
+    const row = rowOf(s.p, 'Mia');
+    await row.waitFor();
+    assert.equal(clean(await row.locator('.deck-status').innerText()), 'Done');
+    assert.equal(clean(await row.locator('.deck-test').innerText()), 'Best in Test: 100%');
+    assert.equal(clean(await row.locator('td[data-k="Practice time"]').innerText()), '1 min');
+  },
+
+  async '4 The teacher sees each learner’s status and practice time, and the class average for each word'(s) {
+    const set = await seedSet(s.p, 'Travel words for the report', TRAVEL);
+    const item = await giveSet(s, set, 'Travel words', { ways: ['flashcards', 'learn', 'write'], who: 'individual', ask: 'back', done: { k: 'known' }, goal: 'Learn these six travel words before Friday’s speaking lesson.' });
+    const key = 'i_' + item, c = s.demo.classId;
+    // Leo knows every card (done). Sara has started: she missed “itinerary” six times and “customs” once.
+    // Mia has started: she missed “itinerary” once, and got “customs” right first time.
+    await saveRecord(s.p, c, key, 'Leo', ['c0', 'c1', 'c2', 'c3', 'c4', 'c5'].flatMap(right2), { time: 14 * 60_000 });
+    await saveRecord(s.p, c, key, 'Sara', [...Array(6).fill(['c0', 'written', 'none', 'wrong']), ['c2', 'written', 'none', 'wrong'], ...right2('c1'), ...right2('c3'), ['c4', 'written', 'none', 'right']], { time: 9 * 60_000 });
+    await saveRecord(s.p, c, key, 'Mia', [['c0', 'written', 'none', 'wrong'], ['c0', 'written', 'answer', 'right'], ...right2('c2'), ['c1', 'choice', 'choices', 'right']], { time: 4 * 60_000 });
+    await teacherPage(s, item);
+    await rowOf(s.p, 'Leo').waitFor();
+    // The class at a glance: who has opened it, who is done by the teacher's rule, the average practice.
+    assert.deepEqual((await s.p.locator('.deck-sum li').allInnerTexts()).map(clean), ['3 of 6 have opened it', '1 of 6 are done (every card right twice)', '9 min average practice', '6 cards']);
+    const row = (name) => rowOf(s.p, name);
+    const status = async (name) => clean(await row(name).locator('.deck-status').innerText());
+    const time = async (name) => clean(await row(name).locator('td[data-k="Practice time"]').innerText());
+    assert.deepEqual([await status('Leo'), await status('Sara'), await status('Mia'), await status('Ken'), await status('Tom')], ['Done', 'Started', 'Started', 'Not started', 'Not started']);
+    assert.deepEqual([await time('Leo'), await time('Sara'), await time('Mia'), await time('Ken')], ['14 min', '9 min', '4 min', 'None yet']);
+    assert.equal(await s.p.locator('.deck-table tbody tr').count(), 6, 'every learner in the class has a row');
+    await accessible(s.p, 'The teacher’s view of a set, by learner');
+    await shot(s.p, '3.05-teacher-status-and-practice-time', true);
+    await phoneShot(s.p, '3.05-teacher-status-and-practice-time-phone', true);
+    await fitsPhone(s.p, 'The teacher’s view of a set');
+    // The rule changes who is done: with “Opened it”, all three who opened it are.
+    await s.p.getByRole('button', { name: 'Change the set or how it’s used', exact: true }).click();
+    await s.p.getByRole('radiogroup', { name: 'Done means' }).getByRole('radio', { name: 'Opened it', exact: true }).click();
+    await s.p.getByRole('button', { name: 'Done', exact: true }).click();
+    await s.p.locator('.deck-sum li', { hasText: '3 of 6 are done (opened it)' }).waitFor();
+    assert.equal(await status('Sara'), 'Done');
+    await s.p.getByRole('button', { name: 'Change the set or how it’s used', exact: true }).click();
+    await s.p.getByRole('radiogroup', { name: 'Done means' }).getByRole('radio', { name: 'Every card right twice', exact: true }).click();
+    await s.p.getByRole('button', { name: 'Done', exact: true }).click();
+    await s.p.locator('.deck-sum li', { hasText: '1 of 6 are done' }).waitFor();
+    // Words: the class average for each word, over the three learners who have started.
+    await s.p.getByRole('tab', { name: 'Words', exact: true }).click();
+    const word = (w) => s.p.locator('.deck-words tbody tr', { has: s.p.locator('.deck-word-f', { hasText: new RegExp(`^${w}$`) }) });
+    const average = async (w) => clean(await word(w).locator('td[data-k="Class average"]').innerText());
+    const missed = async (w) => clean(await word(w).locator('td[data-k="Missed"]').innerText());
+    assert.equal(await s.p.locator('.deck-words tbody tr').count(), 6, 'one row for each word');
+    // itinerary: Leo knows it (1), Sara has never got it right (0.2), Mia has got it right once (0.5).
+    assert.equal(await average('itinerary'), '57% 1 of 3 know it');
+    assert.equal(await average('customs'), '73% 2 of 3 know it');
+    assert.equal(await average('luggage'), '33% 1 of 3 know it');
+    // Learners who missed out of learners who tried: Sara's six wrong answers count once.
+    assert.equal(await missed('itinerary'), '2 of 3 learners missed it');
+    assert.equal(await missed('customs'), '1 of 3 learners missed it');
+    assert.equal(await missed('luggage'), '0 of 1 learner missed it');
+    await accessible(s.p, 'The teacher’s view of a set, by word');
+    await shot(s.p, '3.05-teacher-class-average-for-each-word', true);
+    await phoneShot(s.p, '3.05-teacher-class-average-for-each-word-phone', true);
+    // The download has each learner's status and practice time, after the columns it had before.
+    await s.p.getByRole('tab', { name: 'Learners', exact: true }).click();
+    const [dl] = await Promise.all([s.p.waitForEvent('download'), s.p.getByRole('button', { name: 'Download as CSV', exact: true }).click()]);
+    const csv = (await readFile(await dl.path(), 'utf8')).replace(/^\uFEFF/, '').split('\n');
+    assert.match(csv[0], /^Learner,First opened,Last opened,Cards known,.*,Status,Practice time \(minutes\),Best Test score,Race answers right,Race answers,Game answers right,Game answers$/);
+    assert.match(csv.find((l) => l.startsWith('Leo')), /,Done,14,,0,0,0,0$/);
+    assert.match(csv.find((l) => l.startsWith('Ken')), /,Not started,0,,0,0,0,0$/);
+    s.report = { item, set };
+  },
+
+  async '5 One action reminds only the learners who haven’t started'(s) {
+    const set = await seedSet(s.p, 'Reminder set', TRAVEL);
+    const item = await giveSet(s, set, 'Hotel words', { ways: ['flashcards', 'learn'], who: 'individual', ask: 'back' });
+    const c = s.demo.classId;
+    await saveRecord(s.p, c, 'i_' + item, 'Leo', right2('c0'));
+    await saveRecord(s.p, c, 'i_' + item, 'Mia', [['c0', 'self', 'none', 'know']]);
+    await teacherPage(s, item);
+    const card = s.p.locator('.deck-not');
+    await card.waitFor();
+    const fs0 = await fsOf(s.p);
+    const learners = Object.entries(fs0).filter(([k]) => k.startsWith(`classes/${c}/learners/`)).map(([k, v]) => ({ id: k.split('/').pop(), name: v.displayName }));
+    const idOf = (first) => learners.find((l) => l.name.startsWith(first)).id;
+    const before = Object.keys(fs0).filter((k) => k.startsWith(`classes/${c}/announcements/`)).length;
+    assert.match(clean(await card.innerText()), /haven’t opened the set yet\./);
+    await card.getByText('Only these 4 learners get it, as a class announcement.').waitFor();
+    await shot(s.p, '3.05-reminder-before-sending');
+    await card.getByRole('button', { name: 'Send 4 reminders', exact: true }).click();
+    await card.getByText('Reminder sent to 4 learners. It’s on their class page now.').waitFor();
+    assert.ok(await card.getByRole('button', { name: 'Send 4 reminders', exact: true }).isDisabled(), 'one press, one reminder');
+    await accessible(s.p, 'The reminder, sent');
+    await shot(s.p, '3.05-reminder-sent');
+    const fs = await fsOf(s.p);
+    const sent = Object.entries(fs).filter(([k]) => k.startsWith(`classes/${c}/announcements/`));
+    assert.equal(sent.length, before + 1, 'one announcement was made');
+    const [annKey, ann] = sent.find(([, v]) => v.deck === 'i_' + item);
+    assert.deepEqual([...ann.to].sort(), ['Ana', 'Ken', 'Sara', 'Tom'].map(idOf).sort(), 'only the four who haven’t started');
+    assert.ok(!ann.to.includes(idOf('Leo')) && !ann.to.includes(idOf('Mia')), 'no one who has started');
+    assert.equal(ann.text, 'Your flashcards “Hotel words” are waiting. Open them from your class page and practise for a few minutes.');
+    // Announcements reach learners a minute after they are sent (clocks differ): a minute later, Tom
+    // has it on his class page and Mia, who has started, has nothing.
+    await s.p.evaluate(async ({ annKey }) => {
+      const { doc, updateDoc } = await import('/test/mock/firestore.ts');
+      await updateDoc(doc({}, annKey), { sendAt: Date.now() - 120_000 });
+    }, { annKey });
+    const tom = await as(s, 'Tom', '/');
+    try {
+      await tom.locator('.ann-card', { hasText: 'Your flashcards “Hotel words” are waiting' }).waitFor();
+      await shot(tom, '3.05-reminder-as-a-learner');
+      await phoneShot(tom, '3.05-reminder-as-a-learner-phone');
+    } finally { await tom.close(); }
+    const mia = await as(s, 'Mia', '/');
+    try {
+      await mia.locator('main, .shell').first().waitFor();
+      await mia.waitForTimeout(800);
+      assert.equal(await mia.getByText('Your flashcards “Hotel words” are waiting').count(), 0, 'a learner who has started gets no reminder');
+    } finally { await mia.close(); }
+    // When the teacher comes back, the page says a reminder was sent.
+    await teacherPage(s, item);
+    await s.p.locator('.deck-not').getByText(/^You last sent a reminder on /).waitFor();
+    // Hidden cards can't be opened, so no reminder goes out for them.
+    await s.p.evaluate(async ({ c, item }) => { const { updateItem } = await import('/src/lib/classes.ts'); await updateItem(c, item, { hidden: true }); }, { c, item });
+    await s.p.locator('.deck-not').getByText('These cards are hidden from learners. Show them first, then send a reminder.').waitFor();
+    assert.ok(await s.p.locator('.deck-not').getByRole('button', { name: 'Send 4 reminders', exact: true }).isDisabled());
+  },
+
+  async '6 The hardest phrases count learners, and chosen phrases become a quiz or a pair task saved as a new lesson draft'(s) {
+    const set = await seedSet(s.p, 'Reuse set', TRAVEL);
+    const item = await giveSet(s, set, 'Trip words', { ways: ['learn', 'write'], who: 'individual', ask: 'back' });
+    const c = s.demo.classId, key = 'i_' + item;
+    // Sara misses “itinerary” six times. Mia and Leo miss it once each, and Mia misses “customs”.
+    await saveRecord(s.p, c, key, 'Sara', [...Array(6).fill(['c0', 'written', 'none', 'wrong']), ['c1', 'written', 'none', 'wrong'], ['c2', 'written', 'none', 'right']]);
+    await saveRecord(s.p, c, key, 'Mia', [['c0', 'written', 'none', 'wrong'], ['c2', 'written', 'none', 'wrong'], ['c1', 'written', 'none', 'right'], ['c3', 'written', 'none', 'wrong']]);
+    await saveRecord(s.p, c, key, 'Leo', [['c0', 'written', 'none', 'wrong'], ['c0', 'written', 'answer', 'right'], ['c1', 'written', 'none', 'right'], ['c2', 'written', 'none', 'right'], ['c3', 'written', 'none', 'right']]);
+    await teacherPage(s, item);
+    const hard = s.p.locator('.deck-hard').first();
+    await hard.waitFor();
+    // Learners who missed / learners who tried. Sara's six wrong answers are one learner.
+    assert.deepEqual((await hard.locator('li').allInnerTexts()).map(clean), ['itinerary 3 of 3 missed', 'delay 1 of 2 missed', 'boarding pass 1 of 3 missed', 'customs 1 of 3 missed']);
+    await shot(s.p, '3.05-hardest-phrases-as-learners');
+    // The class's items themselves, not what is kept under them (a lesson's tasks, private content).
+    const itemsOf = (fs) => Object.keys(fs).filter((k) => k.startsWith(`classes/${c}/items/`) && !k.slice(`classes/${c}/items/`.length).includes('/'));
+    const before = await fsOf(s.p);
+    // One action: the hardest words as a quick quiz, shown before anything is saved.
+    await hard.getByRole('button', { name: 'Make a quick quiz from these', exact: true }).click();
+    const dlg = s.p.getByRole('dialog', { name: 'Make a task from these phrases' });
+    await dlg.waitFor();
+    assert.equal(clean(await dlg.locator('.deck-reuse-list legend').innerText()), 'Phrases 4 of 6 chosen');
+    assert.equal(await dlg.locator('.deck-reuse-task h3').innerText(), 'Quick quiz: Trip words');
+    const preview = clean(await dlg.locator('.deck-reuse-task').innerText());
+    for (const [w, m] of TRAVEL.slice(0, 4)) assert.ok(preview.includes(m) && preview.includes(w), `the quiz asks about “${w}”`);
+    assert.ok(!preview.includes('luggage') && !preview.includes('aisle seat'), 'the quiz holds no phrase that was not chosen');
+    await accessible(s.p, 'A quick quiz from the hardest phrases', '.scrim');
+    await shot(s.p, '3.05-quick-quiz-preview');
+    await phoneShot(s.p, '3.05-quick-quiz-preview-phone');
+    // Cancel leaves everything as it was.
+    await dlg.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await dlg.waitFor({ state: 'hidden' });
+    const afterCancel = await fsOf(s.p);
+    assert.deepEqual(itemsOf(afterCancel), itemsOf(before), 'Cancel made no lesson');
+    assert.equal(JSON.stringify(Object.keys(afterCancel).filter((k) => k.includes('/tasks/')).sort()), JSON.stringify(Object.keys(before).filter((k) => k.includes('/tasks/')).sort()), 'Cancel made no task');
+    // The teacher chooses the phrases: untick one, and the preview follows.
+    await hard.getByRole('button', { name: 'Make a quick quiz from these', exact: true }).click();
+    await dlg.getByRole('checkbox', { name: /^delay/ }).uncheck();
+    assert.equal(clean(await dlg.locator('.deck-reuse-list legend').innerText()), 'Phrases 3 of 6 chosen');
+    assert.ok(!clean(await dlg.locator('.deck-reuse-task').innerText()).includes('when something is late'));
+    // A quiz of one phrase has no choice to make: the teacher is told, and nothing can be saved.
+    await dlg.getByRole('checkbox', { name: /^customs/ }).uncheck();
+    await dlg.getByRole('checkbox', { name: /^boarding pass/ }).uncheck();
+    await dlg.getByText('A quiz needs at least two phrases, so there is a choice to make.').waitFor();
+    assert.ok(await dlg.getByRole('button', { name: 'Save as a new lesson draft', exact: true }).isDisabled());
+    await dlg.getByRole('checkbox', { name: /^customs/ }).check();
+    await dlg.getByRole('checkbox', { name: /^boarding pass/ }).check();
+    await dlg.getByRole('button', { name: 'Save as a new lesson draft', exact: true }).click();
+    await s.p.getByRole('dialog', { name: 'Saved as a new lesson draft' }).waitFor();
+    await shot(s.p, '3.05-quick-quiz-saved-as-a-draft');
+    const after = await fsOf(s.p);
+    const made = itemsOf(after).filter((k) => !itemsOf(before).includes(k));
+    assert.equal(made.length, 1, 'one new lesson');
+    const lesson = after[made[0]];
+    assert.equal(lesson.type, 'lesson');
+    assert.equal(lesson.hidden, true, 'the lesson is a draft: hidden from learners');
+    assert.equal(lesson.title, 'Quick quiz: Trip words');
+    const mine = Object.entries(after).filter(([k]) => k.startsWith(made[0] + '/'));
+    const task = mine.find(([k]) => /\/tasks\/[^/]+$/.test(k))[1];
+    const options = new Set();
+    const walk = (n) => { if (n?.type === 'choice') n.attrs.options.forEach((o) => options.add(o)); n?.content?.forEach(walk); };
+    walk(task.content);
+    assert.deepEqual([...options].sort(), ['boarding pass', 'customs', 'itinerary'], 'the draft holds exactly the chosen phrases');
+    // No learner's name and no score is anywhere in what was saved.
+    const saved = JSON.stringify([lesson, ...mine.map(([, v]) => v)]);
+    const names = Object.entries(after).filter(([k]) => k.startsWith(`classes/${c}/learners/`)).flatMap(([, v]) => String(v.displayName).split(' '));
+    for (const n of names) assert.ok(!saved.includes(n), `the draft names ${n}`);
+    assert.ok(!/missed|\d+ of \d+|%/.test(saved), 'the draft holds no results');
+    // The flashcards and the learners' records are as they were.
+    assert.equal(JSON.stringify(after[`classes/${c}/items/${item}`]), JSON.stringify(before[`classes/${c}/items/${item}`]));
+    // The draft opens in the lesson editor, where the teacher can use it or edit it.
+    await s.p.getByRole('link', { name: 'Open the draft', exact: true }).click();
+    await s.p.waitForURL(new RegExp(`/class/${c}/lesson/${made[0].split('/').pop()}$`));
+    await s.p.locator('.task-editor .ProseMirror').first().waitFor({ timeout: 30000 });
+    await s.p.locator('.frame-veil').waitFor({ state: 'hidden' }).catch(() => {});
+    await s.p.getByText('a plan of a journey').first().waitFor();
+    await shot(s.p, '3.05-quick-quiz-draft-in-the-editor');
+    // From Words, the teacher ticks any phrases and makes a pair task with exactly those.
+    await teacherPage(s, item);
+    await s.p.getByRole('tab', { name: 'Words', exact: true }).click();
+    await s.p.getByRole('checkbox', { name: 'Choose “aisle seat”', exact: true }).check();
+    await s.p.getByRole('checkbox', { name: 'Choose “luggage”', exact: true }).check();
+    await s.p.getByRole('checkbox', { name: 'Choose “itinerary”', exact: true }).check();
+    await shot(s.p, '3.05-words-ticked-for-a-task', true);
+    await s.p.getByRole('button', { name: 'Make a task from these 3', exact: true }).click();
+    await dlg.getByRole('radio', { name: 'Pair task', exact: true }).click();
+    await dlg.locator('.deck-reuse-task').getByText('Learner A').first().waitFor();
+    assert.equal(await dlg.locator('.deck-reuse-task h3').innerText(), 'Pair task: Trip words');
+    await accessible(s.p, 'A pair task from chosen phrases', '.scrim');
+    await shot(s.p, '3.05-pair-task-preview');
+    const before2 = await fsOf(s.p);
+    await dlg.getByRole('button', { name: 'Save as a new lesson draft', exact: true }).click();
+    await s.p.getByRole('dialog', { name: 'Saved as a new lesson draft' }).waitFor();
+    const after2 = await fsOf(s.p);
+    const made2 = itemsOf(after2).filter((k) => !itemsOf(before2).includes(k));
+    assert.equal(made2.length, 1);
+    assert.equal(after2[made2[0]].hidden, true);
+    // In a class, the cards of an activity are kept in its private content, with the key.
+    const all2 = JSON.stringify(Object.entries(after2).filter(([k]) => k.startsWith(made2[0] + '/')).map(([, v]) => v));
+    for (const w of ['itinerary', 'aisle seat', 'luggage']) assert.ok(all2.includes(w), `the pair task has “${w}”`);
+    for (const w of ['boarding pass', 'customs', 'delay']) assert.ok(!all2.includes(w), `the pair task has no “${w}”`);
+    for (const n of names) assert.ok(!all2.includes(n), `the pair task names ${n}`);
+    await s.p.getByRole('button', { name: 'Close', exact: true }).click();
+  },
+  async '7 Add to the task has a Flashcards group, and Match pairs are saved as game answers'(s) {
+    const set = await seedSet(s.p, 'Inline words', TRAVEL);
+    await s.p.goto(`${base}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
+    const editor = s.p.locator('.task-editor .ProseMirror').first();
+    await editor.waitFor({ timeout: 60000 });
+    await s.p.locator('.frame-veil').waitFor({ state: 'hidden' }).catch(() => {});
+    await editor.click();
+    await editor.press(await s.p.evaluate(() => navigator.platform.startsWith('Mac') ? 'Meta+ArrowDown' : 'Control+End'));
+    await s.p.getByRole('button', { name: 'Everything you can add, with pictures' }).first().click();
+    await s.p.getByRole('navigation', { name: 'Groups' }).getByRole('button', { name: /^Flashcards/ }).click();
+    const titles = await s.p.locator('.gallery-card .gallery-title').allInnerTexts();
+    assert.deepEqual(titles, ['Flashcards', 'Turn the cards over', 'Match the cards', 'Choose, then write', 'Write the word', 'Listen and write', 'Flashcards test', 'Flashcards race']);
+    await shot(s.p, '3.03-flashcards-group-in-add-to-the-task');
+    await s.p.locator('.gallery-card', { has: s.p.locator('.gallery-title', { hasText: /^Match the cards$/ }) }).click();
+    const node = s.p.locator('.deck-node').last();
+    await node.locator('.block-label', { hasText: 'Match the cards' }).waitFor();
+    await node.locator('.deck-pick-b', { hasText: 'Inline words' }).click();
+    await node.locator('.deck-head', { hasText: '6 cards' }).waitFor();
+    const attrs = await editor.evaluate((el) => el.editor.getJSON().content.filter((n) => n.type === 'flashDeck').pop()?.attrs);
+    assert.deepEqual(attrs.use.ways, ['match'], 'the element starts with Match only');
+    assert.equal(attrs.use.who, 'individual');
+    await node.scrollIntoViewIfNeeded();
+    await shot(s.p, '3.03-match-the-cards-element-in-a-lesson');
+    // Take the element out again, so the demo lesson is as it was.
+    await node.getByRole('button', { name: 'Remove', exact: true }).first().click();
+    // A learner in a lesson with the element goes straight into Match. Each pair is a game answer.
+    const { item, key } = await lessonWith(s, set, 'Match lesson', { ways: ['match'], who: 'individual', ask: 'back' });
+    const mia = await as(s, 'Mia', `/learn/${item}`, PHONE);
+    try {
+      await mia.getByText('Match the pairs', { exact: true }).waitFor({ timeout: 60000 }).catch(async (e) => {
+        const state = await mia.evaluate(({ c, item }) => { const fs = JSON.parse(localStorage.getItem('mockfs') || '{}'); const uid = sessionStorage.getItem('mockuid'); return { url: location.pathname, uid, user: !!fs['users/' + uid], item: !!fs[`classes/${c}/items/${item}`] }; }, { c: s.demo.classId, item }).catch((x) => String(x));
+        throw Error(`${e.message}\nMia’s phone: ${JSON.stringify(state)} ${(await mia.locator('body').innerText().catch(() => '')).slice(0, 200)}`);
+      });
+      await mia.getByRole('button', { name: 'Start', exact: true }).click();
+      await mia.locator('.st-match').waitFor();
+      await shot(mia, '3.03-match-element-as-a-learner-phone');
+      for (const [w, m] of TRAVEL.slice(0, 2)) {
+        await mia.locator('.st-tile', { hasText: new RegExp('^' + w + '$') }).first().click();
+        await mia.locator('.st-tile', { hasText: new RegExp('^' + m + '$') }).first().click();
+      }
+      await mia.waitForTimeout(600);
+    } finally { await mia.close(); }
+    const rec = await recordOf(s.p, s.demo.classId, key, 'Mia');
+    assert.ok(rec, 'Mia’s record is saved in the class');
+    const games = Object.values(rec.cards).reduce((n, p) => n + (p.ev?.game?.r ?? 0), 0);
+    assert.equal(games, 2, 'two pairs, two game answers');
+    for (const p of Object.values(rec.cards)) {
+      assert.ok(!p.ev?.unaided?.r && !p.ev?.assisted?.r, 'a game answer is not recall');
+      assert.equal(p.box ?? 0, 0, 'a game answer moves nothing in Review');
+    }
+  },
+
+  async '8 Flashcards race in Teach live: teams on the classroom screen, questions on phones, answers saved as race answers'(s) {
+    const set = await seedSet(s.p, 'Race words', TRAVEL);
+    const c = s.demo.classId;
+    const { item, key } = await lessonWith(s, set, 'Race lesson', { ways: ['flashcards', 'match'], who: 'class', ask: 'back', race: true });
+    const mia = await as(s, 'Mia', `/learn/${item}`, PHONE);
+    const leo = await as(s, 'Leo', `/learn/${item}`, PHONE);
+    try {
+      await teach(s, item);
+      // The learners are in the lesson before the teams are made.
+      await s.p.waitForFunction(() => document.body.innerText.match(/(\d+) of \d+ in this lesson/)?.[1] >= 2, null, { timeout: 60000 }).catch(() => {});
+      const dlg = await startRaceUi(s, 'Each learner on their phone');
+      await dlg.getByText('Each learner answers. A team scores the share of its members who are right.').waitFor();
+      await accessible(s.p, 'Setting up a race', '.race-setup');
+      await shot(s.p, '3.03-race-setup');
+      await dlg.getByRole('button', { name: 'Start the race', exact: true }).click();
+      const screen = s.p.locator('.race-screen');
+      await screen.waitFor();
+      let r = await raceNow(s.p, c);
+      assert.equal(r.deckKey, key);
+      assert.ok(Object.keys(r.teams).length >= 1, 'the learners in the lesson are in teams');
+      assert.ok(r.qs.every((q) => !('answer' in q) && !('right' in q)), 'phones are not sent the answers');
+      assert.ok(!r.right);
+      // Make sure Mia and Leo are in different teams, whatever the mix.
+      const learnerIds = await s.p.evaluate(() => { const fs = JSON.parse(localStorage.getItem('mockfs')); return Object.fromEntries(Object.entries(fs).filter(([k, v]) => k.startsWith('users/') && v.role === 'learner').map(([, v]) => [String(v.displayName).split(' ')[0], v.learnerId])); });
+      const teams = Object.entries(r.teams);
+      const inTeam = (id) => teams.find(([, t]) => (t.members ?? []).includes(id));
+      if (!inTeam(learnerIds.Mia) || !inTeam(learnerIds.Leo) || inTeam(learnerIds.Mia)[0] === inTeam(learnerIds.Leo)[0]) {
+        await s.p.evaluate(async ({ c, a, b }) => { const { patchRace } = await import('/src/flash/raceLive.ts'); await patchRace(c, { teams: { t0: { name: 'Orange', color: '#c9772f', members: [a] }, t1: { name: 'Blue', color: '#2f5fa8', members: [b] } } }); }, { c, a: learnerIds.Mia, b: learnerIds.Leo });
+      }
+      await mia.getByText(/^You’re in team /).waitFor({ timeout: 30000 }).catch(async (e) => {
+        const seen = (await mia.locator('body').innerText().catch(() => '')).slice(0, 600);
+        throw Error(`${e.message}\nMia’s phone: ${seen}\nRace: ${JSON.stringify(await raceNow(s.p, c))}\nIds: ${JSON.stringify(learnerIds)}`);
+      });
+      await screen.getByRole('button', { name: 'Ask the first question', exact: true }).waitFor();
+      await shot(s.p, '3.03-race-teams-on-the-classroom-screen');
+      await shot(mia, '3.03-race-team-on-a-phone');
+      await screen.getByRole('button', { name: 'Ask the first question', exact: true }).click();
+      r = await raceNow(s.p, c);
+      const q = r.qs[0];
+      const right = TRAVEL.find(([w]) => w === q.prompt)[1];
+      const wrong = q.options.find((o) => o !== right);
+      await mia.locator('.rp-big', { hasText: q.prompt }).waitFor();
+      await shot(s.p, '3.03-race-question-on-the-classroom-screen');
+      await accessible(mia, 'A race question on a phone', '.race-phone');
+      await mia.getByRole('button', { name: new RegExp(right + '$') }).click();
+      await mia.getByText('Your answer is in. Wait for the others.').waitFor();
+      await shot(mia, '3.03-race-question-on-a-phone');
+      await leo.getByRole('button', { name: new RegExp(wrong.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$') }).click();
+      // Everyone in a team has answered: the answer shows by itself (or the teacher shows it).
+      await s.p.waitForTimeout(800);
+      if ((await raceNow(s.p, c)).phase === 'question') await screen.getByRole('button', { name: 'Show the answer', exact: true }).click();
+      await screen.getByText(`The answer is “${right}”.`).waitFor();
+      await mia.getByText('Right.', { exact: true }).waitFor();
+      await leo.getByText(`Not this time. The answer is “${right}”.`).waitFor();
+      await shot(s.p, '3.03-race-answer-and-scores');
+      await shot(mia, '3.03-race-right-on-a-phone');
+      // Each learner's answer is in their own record, as a race answer: nothing else moved.
+      await s.p.waitForTimeout(600);
+      // The stand-in for Firestore keeps the whole store in one browser entry, so two tabs saving at
+      // the same moment can lose one write (the real service keeps both). A phone that opens the
+      // race again saves the same answer again, once, under the same id: that is used here.
+      for (const [name, pg] of [['Mia', mia], ['Leo', leo]]) {
+        if (await recordOf(s.p, c, key, name)) continue;
+        await pg.reload();
+        await pg.locator('.rp-say').waitFor({ timeout: 60000 });
+        await s.p.waitForTimeout(800);
+      }
+      const recM = await recordOf(s.p, c, key, 'Mia'), recL = await recordOf(s.p, c, key, 'Leo');
+      assert.deepEqual(recM.cards[q.card].ev.race, { r: 1, w: 0 });
+      assert.deepEqual(recL.cards[q.card].ev.race, { r: 0, w: 1 });
+      for (const p of [recM.cards[q.card], recL.cards[q.card]]) {
+        assert.ok(!p.ev.unaided?.r && !p.ev.assisted?.r, 'a race answer is not recall');
+        assert.equal(p.box ?? 0, 0, 'a race answer moves nothing in Review');
+      }
+      assert.equal(recM.cards[q.card].log.at(-1).src, 'race');
+      // On to the end.
+      for (let n = 1; ; n++) {
+        const now = await raceNow(s.p, c);
+        if (now.i + 1 >= now.qs.length) { await screen.getByRole('button', { name: 'See the results', exact: true }).click(); break; }
+        await screen.getByRole('button', { name: 'Next question', exact: true }).click();
+        await screen.getByRole('button', { name: 'Show the answer', exact: true }).click();
+        await screen.getByRole('button', { name: /^(Next question|See the results)$/ }).waitFor();
+        if (n > 20) throw Error('the race never ended');
+      }
+      await screen.locator('.race-podium').waitFor();
+      await mia.getByText(/^Your team came /).waitFor();
+      await shot(s.p, '3.03-race-results');
+      await shot(mia, '3.03-race-results-on-a-phone');
+      await screen.getByRole('button', { name: 'Close the race', exact: true }).click();
+      await screen.waitFor({ state: 'hidden' });
+      assert.equal(await raceNow(s.p, c), null, 'the race is over');
+      await mia.locator('.race-phone').waitFor({ state: 'hidden' });
+      // The teacher's progress view of the race element has each learner's race answers, apart.
+      const deck = s.p.locator('.deck-play').first();
+      await deck.getByRole('tab', { name: 'Learners’ progress' }).click();
+      await deck.locator('th', { hasText: 'Race and games' }).waitFor();
+      assert.match(clean(await rowOf(s.p, 'Mia').innerText()), /Race: 1 of 1 right/);
+      assert.match(clean(await rowOf(s.p, 'Leo').innerText()), /Race: 0 of 1 right/);
+      // The table scrolls sideways beside the not-started list: bring the race column into the picture.
+      await deck.locator('td[data-k="Race and games"]').first().scrollIntoViewIfNeeded();
+      await shot(s.p, '3.03-race-answers-in-the-teachers-progress-view');
+    } finally { await mia.close(); await leo.close(); await s.p.evaluate(async (c) => { const { endRace } = await import('/src/flash/raceLive.ts'); await endRace(c); }, c); }
+  },
+
+  async '9 Race turns on one device for each team are not added to the learner signed in'(s) {
+    const set = await seedSet(s.p, 'Team race words', TRAVEL);
+    const c = s.demo.classId;
+    const { item, key } = await lessonWith(s, set, 'Team race lesson', { ways: ['flashcards'], who: 'class', ask: 'back', race: true });
+    const mia = await as(s, 'Mia', `/learn/${item}`, PHONE);
+    try {
+      await teach(s, item);
+      const dlg = await startRaceUi(s, 'One device for each team');
+      await dlg.getByText('Turns on a shared device aren’t added to any learner’s progress.', { exact: false }).waitFor();
+      await dlg.getByRole('button', { name: 'Start the race', exact: true }).click();
+      const screen = s.p.locator('.race-screen');
+      await screen.waitFor();
+      const miaId = await s.p.evaluate(() => Object.values(JSON.parse(localStorage.getItem('mockfs'))).find((v) => v.role === 'learner' && String(v.displayName).startsWith('Mia')).learnerId);
+      await s.p.evaluate(async ({ c, a }) => { const { patchRace } = await import('/src/flash/raceLive.ts'); await patchRace(c, { teams: { t0: { name: 'Orange', color: '#c9772f', members: [a] }, t1: { name: 'Blue', color: '#2f5fa8', members: ['nobody'] } } }); }, { c, a: miaId });
+      await mia.getByText('Sit with your team. One of you answers for the team.').waitFor({ timeout: 30000 });
+      await screen.getByRole('button', { name: 'Ask the first question', exact: true }).click();
+      const r = await raceNow(s.p, c);
+      const right = TRAVEL.find(([w]) => w === r.qs[0].prompt)[1];
+      await mia.getByRole('button', { name: new RegExp(right + '$') }).click();
+      await s.p.waitForTimeout(600);
+      if ((await raceNow(s.p, c)).phase === 'question') await screen.getByRole('button', { name: 'Show the answer', exact: true }).click();
+      await mia.getByText('Right.', { exact: true }).waitFor();
+      await s.p.waitForTimeout(600);
+      assert.equal(await recordOf(s.p, c, key, 'Mia'), undefined, 'nothing is saved to Mia for a team’s turn');
+      assert.ok((await raceNow(s.p, c)).scores.t0 > 0, 'the team still scores');
+      await screen.getByRole('button', { name: 'End the race', exact: true }).click();
+      await s.p.getByRole('button', { name: 'End the race', exact: true }).last().click();
+      await screen.waitFor({ state: 'hidden' });
+    } finally { await mia.close(); await s.p.evaluate(async (c) => { const { endRace } = await import('/src/flash/raceLive.ts'); await endRace(c); }, c); }
+  },
+};
+
+const server = await up();
+const browser = await chromium.launch({ executablePath: process.env.SMOKE_BROWSER_PATH || undefined });
+const failed = [];
+try {
+  for (const [name, run] of Object.entries(cases)) {
+    if (only && !name.toLowerCase().includes(only)) continue;
+    // Each case starts from a fresh mock: the stand-in for Firestore keeps the whole store in one
+    // browser entry that every tab rewrites, and it slows down as earlier cases fill it.
+    const s = await teacher(browser);
+    try {
+      await run(s);
+      if (s.errors.length) throw Error(s.errors.splice(0).join('\n'));
+      console.log('ok   ' + name);
+    } catch (e) {
+      failed.push(name);
+      console.log('FAIL ' + name + '\n     ' + String(e.message).split('\n').slice(0, 12).join('\n     '));
+      await s.p.screenshot({ path: `${tmpdir()}/flash-class-fail-${name.slice(0, 2).trim()}.png` }).catch(() => {});
+    } finally {
+      await s.ctx.close().catch(() => {});
+    }
+  }
+} finally {
+  await browser.close();
+  if (server) process.kill(-server.pid);
+}
+if (failed.length) { console.log(`\n${failed.length} failed`); process.exit(1); }
+console.log('\nFlashcards in a class: every case passed.');
