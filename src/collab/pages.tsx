@@ -14,6 +14,11 @@ export { LAYOUT_DEFAULT, SIZES, MARGINS, type Layout } from './documentLayout';
 import { footerSlots, marginBoxesCss, marginsOf, runningOf, RUN_FIELDS, type Align } from './documentLayout';
 import { PageSetupDialog } from './PageSetup';
 import { Ruler } from './Ruler';
+import { paginate } from './pagination';
+import { clearFlow, headerCopy, mapFlow, pushBlock, pushRow, splitAt, textLines } from './pageFlowDom';
+import './word-tools.css';
+
+type Repeat = { top: number; left: number; width: number; html: string; maskTop: number; pageEnd: number; gapEnd: number; desk: string };
 
 export const PAGE_FONTS = ['Georgia', 'Times New Roman', 'Arial', 'Calibri', 'Verdana', 'Trebuchet MS', 'Garamond', 'Courier New', 'Comic Sans MS', 'Helvetica', 'Palatino', 'Book Antiqua', 'Tahoma', 'Cambria', 'Candara', 'Consolas', 'system-ui'];
 export const PAGE_SIZES_PT = [8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 32, 36, 48];
@@ -130,6 +135,9 @@ export function Paper({ layout, children, appearance = 'auto', paged = layout.pa
   const runFont: React.CSSProperties = { fontWeight: layout.runBold ? 700 : undefined, fontStyle: layout.runItalic ? 'italic' : undefined };
   const ref = useRef<HTMLDivElement>(null);
   const [pages, setPages] = useState(1);
+  // Table headings drawn again where a table continues on the next page.
+  const [repeated, setRepeated] = useState<Repeat[]>([]);
+  const repeatKey = useRef('[]');
   const desk = useRef<HTMLDivElement>(null);
   // Pages open as wide as the space allows (up to 125%), so the page fills the window.
   const [zoomChoice, setZoomChoice] = useState('fill');
@@ -207,21 +215,46 @@ export function Paper({ layout, children, appearance = 'auto', paged = layout.pa
     if(!paged)return;
     // Layout-only styles must not be reparsed as collaborative document edits.
     const mutate=(fn:()=>void)=>{const observer=editor&&!editor.isDestroyed?(editor.view as unknown as {domObserver:{flush:()=>void;stop:()=>void;start:()=>void}}).domObserver:null;observer?.flush();observer?.stop();try{fn();}finally{observer?.start();}};
-    const measure=()=>{if(measuring)return;measuring=true;mutate(()=>{restore();
+    const measure=()=>{if(measuring)return;measuring=true;mutate(()=>{restore();clearFlow(el);
       const paper=el.closest<HTMLElement>('.pg-paper');if(!paper)return;
       const scale=Number.parseFloat(getComputedStyle(paper).zoom)||1,top=paper.getBoundingClientRect().top;
-      const roots=[...el.querySelectorAll<HTMLElement>('.ProseMirror > *, .cd-view > *')].filter(b=>b.getClientRects().length>0);
-      const blocks=roots.flatMap(b=>b.matches('.studio-form')&&b.offsetHeight>inner?[...b.children].filter(c=>c instanceof HTMLElement) as HTMLElement[]:[b]);
-      for(const block of blocks){const r=block.getBoundingClientRect(),y=(r.top-top)/scale,height=r.height/scale,page=Math.max(0,Math.floor(y/stride)),end=page*stride+s.h-mg.bottom;
-        const forced=block.matches('.doc-page-break,.doc-section[data-new-page]');
-        if(forced||(height<=inner&&y+height>end)||y>end){const delta=(page+1)*stride+m-y;if(delta>0){originals.set(block,block.style.marginBlockStart);const margin=parseFloat(getComputedStyle(block).marginBlockStart)||0;block.style.marginBlockStart=(margin+delta)+'px';}}
+      const roots=[...el.querySelectorAll<HTMLElement>('.ProseMirror > *, .cd-view > :not(.task-body), .cd-view > .task-body > *')].filter(b=>b.getClientRects().length>0);
+      const repeats:Repeat[]=[];
+      if((layout.columns||1)>1){
+        // Columns: blocks move whole to the next page, as before.
+        const blocks=roots.flatMap(b=>b.matches('.studio-form')&&b.offsetHeight>inner?[...b.children].filter(c=>c instanceof HTMLElement) as HTMLElement[]:[b]);
+        for(const block of blocks){const r=block.getBoundingClientRect(),y=(r.top-top)/scale,height=r.height/scale,page=Math.max(0,Math.floor(y/stride)),end=page*stride+s.h-mg.bottom;
+          const forced=block.matches('.doc-page-break,.doc-section[data-new-page]');
+          if(forced||(height<=inner&&y+height>end)||y>end){const delta=(page+1)*stride+m-y;if(delta>0){originals.set(block,block.style.marginBlockStart);const margin=parseFloat(getComputedStyle(block).marginBlockStart)||0;block.style.marginBlockStart=(margin+delta)+'px';}}
+        }
+      }else{
+        // The same page breaks as Print and the downloads (pagination.ts): keep with next, keep
+        // lines together, widow and orphan control, page break before, and table headings that
+        // repeat on each page.
+        const paperY=(r:DOMRect)=>({top:(r.top-top)/scale,bottom:(r.bottom-top)/scale});
+        const map=mapFlow(roots,(r)=>{const y=paperY(r);return{top:y.top-m,bottom:y.bottom-m};},{lines:true,rows:true});
+        const cuts=paginate(map.total,inner,map.gaps);
+        const paperLeft=paper.getBoundingClientRect().left;
+        cuts.forEach((cut,k)=>{
+          const t=cut.gap>=0?map.targets[cut.gap]:null;if(!t)return;
+          const pageTop=(k+1)*stride+m,want=pageTop+(cut.repeat?.height??0);
+          if(t.kind==='block')pushBlock(t.el,want-paperY(t.el.getBoundingClientRect()).top);
+          else if(t.kind==='row'){
+            const rowTop=paperY(t.el.getBoundingClientRect()).top;pushRow(t.el,want-rowTop);
+            if(cut.repeat&&t.header.length){const tr=t.table.getBoundingClientRect();repeats.push({top:pageTop,left:(tr.left-paperLeft)/scale,width:tr.width/scale,html:headerCopy(t.table,t.header,scale),maskTop:rowTop,pageEnd:k*stride+s.h,gapEnd:(k+1)*stride,desk:getComputedStyle(paper.closest('.pg-desk')??paper).backgroundColor});}
+          }else{
+            const lines=textLines(t.el,paperY),line=lines[t.line];if(!line)return;
+            splitAt(t.el,line.top-paperY(t.el.getBoundingClientRect()).top,want-line.top);
+          }
+        });
       }
+      const next=JSON.stringify(repeats);if(next!==repeatKey.current){repeatKey.current=next;setRepeated(repeats);}
       const height=el.offsetHeight+mg.top+mg.bottom;setPages(Math.max(1,Math.ceil((height+pageGap)/stride)));});measuring=false;
     };
     const schedule=()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(measure);};measure();
     const ro=new ResizeObserver(schedule);ro.observe(el);const mo=new MutationObserver(records=>{if(records.some(r=>r.type!=='attributes'||r.attributeName!=='style'))schedule();});mo.observe(el,{subtree:true,childList:true,characterData:true});
-    return()=>{cancelAnimationFrame(frame);ro.disconnect();mo.disconnect();mutate(restore);};
-  },[m,mg.bottom,inner,s.h,stride,paged,zoom,editor]);
+    return()=>{cancelAnimationFrame(frame);ro.disconnect();mo.disconnect();mutate(()=>{restore();clearFlow(el);});};
+  },[m,mg.bottom,inner,s.h,stride,paged,zoom,editor,layout.columns]);
   useEffect(() => {
     if (!paged) return;
     const st = document.createElement('style');
@@ -254,6 +287,12 @@ export function Paper({ layout, children, appearance = 'auto', paged = layout.pa
         <div ref={ref} className={paged ? 'pg-text' : undefined}>
           {children}
         </div>
+        {paged && repeated.map((r, i) => (
+          <div key={'repeat-' + i} aria-hidden="true">
+            <span className="pg-repeat-mask" style={{ top: r.maskTop, height: r.top - r.maskTop, left: r.left - 2, width: r.width + 4, ['--pg-a' as string]: `${r.pageEnd - r.maskTop}px`, ['--pg-b' as string]: `${r.gapEnd - r.maskTop}px`, ['--pg-desk' as string]: r.desk }} />
+            <div className="pg-repeat" style={{ top: r.top, left: r.left, width: r.width }} dangerouslySetInnerHTML={{ __html: r.html }} />
+          </div>
+        ))}
         {paged && Array.from({ length: pages - 1 }, (_, i) => (
           <span key={i} className="pg-break" style={{ top: (i + 1) * stride - pageGap }} aria-hidden="true">
             <span>Page {i + 2}</span>

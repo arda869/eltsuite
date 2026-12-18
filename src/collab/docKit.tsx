@@ -79,13 +79,15 @@ export const DOC_NODES = [
         ...this.parent?.(),
         striped: { default: false, parseHTML: (el: HTMLElement) => el.hasAttribute('data-striped'), renderHTML: (a: { striped: boolean }) => (a.striped ? { 'data-striped': '' } : {}) },
         lines: { default: 'all', parseHTML: (el: HTMLElement) => el.getAttribute('data-lines') || 'all', renderHTML: (a: { lines: string }) => ({ 'data-lines': a.lines, class: 'lines-' + a.lines }) },
+        // Table → Repeat heading rows: the heading rows again at the top of each page the table reaches.
+        repeatHeader: { default: true, parseHTML: (el: HTMLElement) => el.getAttribute('data-repeat-header') !== 'false', renderHTML: (a: { repeatHeader: boolean }) => (a.repeatHeader === false ? { 'data-repeat-header': 'false' } : {}) },
       };
     },
   }).configure({ resizable: false }),
   TableRow,
   TableHeader.extend({ addAttributes() { return { ...this.parent?.(), ...cellAttrs }; } }),
   TableCell.extend({ addAttributes() { return { ...this.parent?.(), ...cellAttrs }; } }),
-  Image.configure({ inline: false, allowBase64: true }),
+  Image.extend({ addAttributes() { return { ...this.parent?.(), decorative: { default: false, parseHTML: (el: HTMLElement) => el.hasAttribute('data-decorative'), renderHTML: (a: { decorative: boolean }) => (a.decorative ? { 'data-decorative': '' } : {}) } }; } }).configure({ inline: false, allowBase64: true }),
   Picture,
   InlineMedia,
   MediaBlock,

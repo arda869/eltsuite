@@ -1,0 +1,22 @@
+/* Collab's Word tools: page breaks on screen, headers and footers on the page, find and replace,
+   the accessibility check, line focus and the paragraph window. */
+
+/* ---------------------------------------------------------------- pages (pagination.ts)
+   What moves to the next page on screen. Scoped to .pg-text, so prints and copies never carry it. */
+.pg-text .pg-push { margin-block-start: var(--pg-margin) !important; }
+.pg-text tr.pg-row-push > td, .pg-text tr.pg-row-push > th { padding-top: var(--pg-pad) !important; }
+.pg-text .pg-split::before { content: ''; float: left; width: 100%; height: var(--pg-split-h); shape-outside: var(--pg-split-shape); pointer-events: none; }
+.pg-paper { --pg-mask-sheet: var(--pg-page-colour, var(--pg-sheet-background, #fff)); }
+.pg-paper[data-paper-theme='black'], :root[data-theme='dark'] .pg-paper[data-paper-theme='auto'] { --pg-mask-sheet: var(--pg-sheet-background, #191816); }
+/* Where a table continues on the next page: its heading rows again, over the page edge. */
+.pg-repeat, .pg-repeat-mask { position: absolute; z-index: 2; pointer-events: none; }
+.pg-repeat-mask {
+  --pg-edge: color-mix(in srgb, var(--pg-desk, #f4f4f3) 78%, #23211d);
+  background: linear-gradient(to bottom,
+    var(--pg-mask-sheet) 0 calc(var(--pg-a) - 1px), var(--pg-edge) calc(var(--pg-a) - 1px) var(--pg-a),
+    var(--pg-desk, #f4f4f3) var(--pg-a) var(--pg-b),
+    var(--pg-edge) var(--pg-b) calc(var(--pg-b) + 1px), var(--pg-mask-sheet) calc(var(--pg-b) + 1px) 100%);
+}
+.pg-repeat p { margin: 0; }
+.pg-paper .pg-run-row { z-index: 3; }
+@media print { .pg-repeat, .pg-repeat-mask { display: none; } }
