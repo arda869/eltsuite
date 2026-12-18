@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Mark, Node, mergeAttributes, type Editor, type JSONContent } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
+import { ParagraphFlow } from './paragraphFlow';
 
 // What Word has that Collab didn't: superscript and subscript, footnotes, a table of contents,
 // change case, bigger and smaller text, and reading aloud. Downloads and printing handle each
@@ -194,4 +195,4 @@ export function downloadText(text: string, title: string) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export const WORD_EXTENSIONS = [Superscript, Subscript, Footnote, TableOfContents];
+export const WORD_EXTENSIONS = [Superscript, Subscript, Footnote, TableOfContents, ParagraphFlow];

@@ -1,5 +1,5 @@
 import { ClassNameField, ClassAppearanceFields } from './ClassFields';
-import { FixedSteps } from './WorkWindows';
+import { SteadyDialog } from './Window';
 import './class-windows.css';
 import { type LessonStyle } from '../lib/lessonStyle';
 import { TrainingProfileFields, profileFromClass, defaultTrainingProfile } from '../training/TrainingProfileFields';
@@ -8,7 +8,7 @@ import { classDefaults, currentOrg, isTrainerIn, useAccount, type Account } from
 import { LimitError } from '../lib/limitError';
 import { LevelPicker } from './LevelPicker';
 import { SuggestionInput } from './SuggestionInput';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useState } from 'react';
 import { createClass, TRAINING_ADDS, type ClassKind } from '../lib/classes';
 import { type ThemeKey } from '../lib/themes';
 
@@ -30,14 +30,8 @@ export function NewClassDialog({ teacherId, onClose, onCreated }: { teacherId: s
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
-  useEffect(() => {
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && !busy && onClose();
-    document.addEventListener('keydown', esc);
-    return () => document.removeEventListener('keydown', esc);
-  }, [busy, onClose]);
 
-  async function submit(e: FormEvent) {
-    e.preventDefault();
+  async function submit() {
     if (!name.trim()) {setStep(0);return;}
     if (start && end && end < start) {setStep(1);setError('The finish date must be on or after the start date.');return;}
     if (kind === 'training' && trainingBlock(teacherId, account)) { setError(trainingBlock(teacherId, account)); return; }
@@ -55,12 +49,22 @@ export function NewClassDialog({ teacherId, onClose, onCreated }: { teacherId: s
     }
   }
 
+  // The three steps keep their fields while you move between them (the shared steady dialog).
+  const go = (next: number) => { if (next === 0 || name.trim()) setStep(next); };
   return (
-    <div className="scrim" onMouseDown={(e) => e.target === e.currentTarget && !busy && onClose()}>
-      <form className="dialog new-class-dialog" role="dialog" aria-modal="true" aria-labelledby="new-class-title" noValidate onSubmit={submit}>
-        <h2 id="new-class-title">New class</h2>
-        <FixedSteps steps={['About the class','Dates and profile','Looks']} current={step} onStep={next => {if (next === 0 || name.trim()) setStep(next);}} footer={<><button type="button" className="btn" onClick={onClose} disabled={busy}>Cancel</button><span style={{flex:1}}/>{step > 0 && <button type="button" className="btn" disabled={busy} onClick={() => setStep(step - 1)}>Back</button>}{step < 2 && <button type="button" className="btn" disabled={busy || !name.trim()} onClick={() => setStep(step + 1)}>Next</button>}<button type="submit" className="btn primary" disabled={busy || !name.trim()}>{busy ? 'Making…' : 'Make class'}</button></>}>
-        <section className="new-class-step" hidden={step !== 0} aria-label="About the class">
+    <SteadyDialog
+      kicker="Classes" title="Make a class" label="New class" size="lg" numbered railLabel="Steps" className="new-class-dialog"
+      onClose={onClose} closeDisabled={busy} onSubmit={() => void submit()}
+      section={String(step)} onSection={(k) => go(Number(k))}
+      note={error ? <span className="error" role="alert">{error}</span> : !name.trim() ? 'Enter a class name to continue. Dates and profile details are optional.' : `Step ${step + 1} of 3`}
+      actions={<>
+        <button type="button" className="btn" onClick={onClose} disabled={busy}>Cancel</button>
+        {step > 0 && <button type="button" className="btn" disabled={busy} onClick={() => setStep(step - 1)}>Back</button>}
+        {step < 2 && <button type="button" className="btn" disabled={busy || !name.trim()} onClick={() => setStep(step + 1)}>Next</button>}
+        <button type="submit" className="btn primary" disabled={busy || !name.trim()}>{busy ? 'Making…' : 'Make class'}</button>
+      </>}
+      sections={[
+        { k: '0', label: 'About the class', about: 'Name, kind and level', body: <section className="new-class-step" aria-label="About the class">
         <ClassNameField value={name} onChange={setName} autoFocus/>
         {onlyTraining ? <span className="hint">As a teacher trainer, you make teacher training classes. {currentOrg()?.name} makes the language classes.</span> : <ClassKindPicker kind={kind} onChange={setKind} uid={teacherId} />}
         {kind === 'language' ? (
@@ -71,16 +75,15 @@ export function NewClassDialog({ teacherId, onClose, onCreated }: { teacherId: s
             <SuggestionInput value={course} onChange={(next) => {setCourse(next);setTrainingProfile(profileFromClass(null,next));}} suggestions={['CELTA', 'CertTESOL', 'Delta Module 1', 'Delta Module 2', 'Delta Module 3', 'DipTESOL', 'TKT', 'In-service training', 'MA TESOL']} placeholder="For example: CELTA, Delta Module 2, in-service training" aria-label="Course" />
           </label>
         )}
-</section><section className="new-class-step" hidden={step !== 1} aria-label="Dates and profile"><p className="hint">These details are optional. You can add or change them in class settings.</p><details open={kind==='training'}><summary>{kind==='training'?'Training profile':'Learning profile'}</summary>{kind==='training'?<TrainingProfileFields value={trainingProfile} onChange={v=>{setTrainingProfile(v);setCourse(v.programme);}}/>:<ClassProfileFields value={learningProfile} onChange={setLearningProfile}/>}</details>
+</section> },
+        { k: '1', label: 'Dates and profile', about: 'Optional', disabled: !name.trim(), body: <section className="new-class-step" aria-label="Dates and profile"><p className="hint">These details are optional. You can add or change them in class settings.</p><details open={kind==='training'}><summary>{kind==='training'?'Training profile':'Learning profile'}</summary>{kind==='training'?<TrainingProfileFields value={trainingProfile} onChange={v=>{setTrainingProfile(v);setCourse(v.programme);}}/>:<ClassProfileFields value={learningProfile} onChange={setLearningProfile}/>}</details>
         <ClassDatesFields start={start} end={end} setStart={setStart} setEnd={setEnd} />
-        </section><section className="new-class-step" hidden={step !== 2} aria-label="Looks"><p className="hint">Choose how lessons look to you and your learners. You can change this later.</p>
+        </section> },
+        { k: '2', label: 'Looks', about: 'Lesson style and colour', disabled: !name.trim(), body: <section className="new-class-step" aria-label="Looks"><p className="hint">Choose how lessons look to you and your learners. You can change this later.</p>
         <ClassAppearanceFields style={lessonStyle} onStyle={setLessonStyle} theme={themeColor} onTheme={setThemeColor}/>
-        </section>
-        {!name.trim() && <p className="hint">Enter a class name to continue. Dates and additional profile details are optional.</p>}
-        {error && <span className="error" role="alert">{error}</span>}
-        </FixedSteps>
-      </form>
-    </div>
+        </section> },
+      ]}
+    />
   );
 }
 

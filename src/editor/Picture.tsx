@@ -609,6 +609,8 @@ export const Picture = Node.create({
     // The reference is rechecked before a later SuiteScript copy/export.
     suiteRef: { default: '', renderHTML: () => ({}) },
     alt: { default: '' },
+    // A picture only for decoration: screen readers skip it and the accessibility check accepts no description.
+    decorative: { default: false, parseHTML: (element: HTMLElement) => element.hasAttribute('data-decorative'), renderHTML: (attrs: Record<string, unknown>) => (attrs.decorative ? { 'data-decorative': '' } : {}) },
     credit: { default: '' },
     designerId: { default: '', parseHTML: (element: HTMLElement) => element.getAttribute('data-designer-id') || '', renderHTML: (attrs: Record<string, unknown>) => attrs.designerId ? { 'data-designer-id': attrs.designerId } : {} },
     size: { default: 'm' },

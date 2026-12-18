@@ -1,6 +1,9 @@
-import { CopyToast } from '../components/WorkWindows';
+import { Toast } from '../components/Window';
 import { DocumentMenuBar } from '../components/DocumentMenuBar';
 import { useDocumentTools } from './DocumentEditingTools';
+import { useAccessibilityCheck } from './AccessibilityPanel';
+import { useLineFocus } from './LineFocus';
+import { ParagraphDialog } from './ParagraphDialog';
 import { PageBreak, DocumentSection, DocumentIndent, DocTab, changeIndent, insertDocumentSection, sectionColumns, sectionOrientation, currentSectionOrientation } from './DocumentStructure';
 import { useDocumentHistory } from './DocumentHistory';
 import { documentClipboard } from './documentClipboard';
@@ -8,7 +11,7 @@ import { ask, tell } from '../lib/ask';
 import { OverflowToolbar } from '../components/OverflowToolbar';
 import { NSelect, Select } from '../components/Select';
 import { BUILD, NewerGuard, OlderCopyBanner } from './guard';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useAuth } from '../lib/auth';
 import { doc as fsDoc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
@@ -206,6 +209,9 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   const sourceScope = useRef<{ from: number; to: number; baseline: string; whole?: boolean } | null>(null);
   const [citationRequest, setCitationRequest] = useState(0);
   const [pageSetupRequest, setPageSetupRequest] = useState(0);
+  // Insert → Header and footer: write it on the page itself (pages.tsx), in Pages.
+  const [runningRequest, setRunningRequest] = useState<{ part: 'header' | 'footer'; n: number } | undefined>();
+  const writeRunning = (part: 'header' | 'footer') => { if (!layout.paged) setLayout({ paged: true }); setRunningRequest({ part, n: Date.now() }); };
   const [wcOpen, setWcOpen] = useState(false);
   const [personAt, setPersonAt] = useState<{ p: { name: string; color: string; uid?: string }; r: DOMRect } | null>(null);
   const [linkOpen, setLinkOpen] = useState(false);
@@ -443,6 +449,17 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
 
   const documentTools = useDocumentTools(editor, eff === 'edit' || eff === 'suggest', eff === 'edit', !!page && eff !== 'view', layout.font);
   const history = useDocumentHistory(editor, docKey, me.uid, author.name, layout, setLayout, !!page, eff === 'edit', synced);
+  // Tools → Check accessibility: everyone can look; only editors can fix, checked when they do.
+  const canEditNow = useRef(false);
+  canEditNow.current = eff === 'edit' && !locked;
+  const a11y = useAccessibilityCheck(editor, () => canEditNow.current && !!editor?.isEditable, { colour: layout.pageColour, pt: layout.pt });
+  // View → Line focus: reading the text a few lines at a time, on this screen only.
+  const focusRoot = useCallback(() => (eff === 'view' ? viewEl : (editor?.view.dom as HTMLElement | undefined) ?? null), [eff, viewEl, editor]);
+  const canWriteNow = useRef(false);
+  canWriteNow.current = eff !== 'view';
+  const lineFocus = useLineFocus(editor, focusRoot, () => canWriteNow.current);
+  // Format → Paragraph.
+  const [paragraphOpen, setParagraphOpen] = useState<false | 'indents' | 'breaks'>(false);
   // Comments: clicking highlighted words opens their thread; Ctrl+Alt+M (⌘⌥M) comments on the selection.
   const commentNow = useRef<() => void>(() => {});
   useEffect(() => {
@@ -566,6 +583,11 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
     </button>
   );
   const writing = eff === 'edit' || eff === 'suggest';
+  // Insert → Table and Table → Insert table: one list of sizes.
+  const tableSizes = [2, 3, 4, 5].map((cols) => ({ label: `${cols} columns × 3 rows`, icon: 'table', run: () => { editor.chain().focus().insertTable({ rows: 3, cols, withHeaderRow: true }).run(); } }));
+  // The table the cursor is in, for the Table menu.
+  const table = (() => { const $f = editor.state.selection.$from; for (let d = $f.depth; d > 0; d--) if ($f.node(d).type.name === 'table') return $f.node(d); return null; })();
+  const headingRow = !!table && table.childCount > 0 && table.child(0).childCount > 0 && Array.from({ length: table.child(0).childCount }, (_, i) => table.child(0).child(i)).every((c) => c.type.name === 'tableHeader');
   // Words selected in the text, or anywhere else on the page (the title, say).
   const fieldSel = (() => {
     const a = document.activeElement as HTMLInputElement | HTMLTextAreaElement | null;
@@ -731,7 +753,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
           </button>
         ) : null}
       </div>}
-      {page && writing && <span className="document-page-setup"><PageTools editor={editor} layout={layout} setLayout={setLayout} part="setup" openRequest={pageSetupRequest} /></span>}
+      {page && writing && <span className="document-page-setup"><PageTools editor={editor} layout={layout} setLayout={setLayout} part="setup" openRequest={pageSetupRequest} onRunning={eff === 'edit' && !locked ? () => writeRunning('header') : undefined} /></span>}
       {page && writing && profileTeacher && <span className="document-citation"><CiteTool editor={editor} openRequest={citationRequest} /></span>}
       {page && <DocumentMenuBar menus={[
         { label: 'File', items: [
@@ -759,7 +781,8 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
           { label: 'Paste without formatting', icon: 'pastePlain', hint: keyLabel('Mod+Shift+V'), disabled: !writing, run: () => void documentClipboard(editor, 'plain') },
           'sep',
           { label: 'Select all', icon: 'selectAll', hint: keyLabel('Mod+A'), run: () => { editor.chain().focus().selectAll().run(); } },
-          { label: 'Find and replace…', icon: 'find', hint: keyLabel('Mod+F'), disabled: viewing, run: documentTools.openFind },
+          { label: 'Find and replace…', icon: 'find', hint: keyLabel('Mod+F'), keys: ['search', 'whole words', 'wildcards', 'match case'], disabled: viewing, run: documentTools.openFind },
+          { label: 'Replace…', icon: 'find', hint: keyLabel('Mod+H'), keys: ['replace all', 'change every'], disabled: viewing, run: documentTools.openReplace },
           ...(teacher ? ['sep' as const, { label: 'SuiteScript', icon: 'code', items: [
             { label: tabs.length > 1 ? 'Edit this tab as SuiteScript' : 'Edit the document as SuiteScript', icon: 'code', disabled: eff !== 'edit' || locked || sourceOpen, run: editDocumentAsSuiteScript },
             { label: 'Edit this block as SuiteScript', icon: 'code', disabled: eff !== 'edit' || locked || sourceOpen, run: editBlockAsSuiteScript },
@@ -782,11 +805,12 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
           { label: 'Show paragraph marks', checked: !!marksKey.getState(editor.state), run: () => editor.view.dispatch(editor.state.tr.setMeta(marksKey, !marksKey.getState(editor.state))) },
           { label: 'Show comments and suggestions', checked: showSide, run: () => setSide(showSide ? 'none' : 'notes') },
           'sep',
+          { label: 'Line focus', icon: 'lineFocus', items: ([[0, 'Off'], [1, 'One line'], [3, 'Three lines'], [5, 'Five lines']] as const).map(([n, label]) => ({ label, checked: lineFocus.size === n, keys: ['reading view', 'reading ruler', 'focus', 'read slowly'], run: () => lineFocus.set(n) })) },
           { label: 'Full screen', icon: 'fullscreen', hint: 'F11', run: () => { const el = document.documentElement; if (document.fullscreenElement) void document.exitFullscreen(); else void el.requestFullscreen?.().catch(() => tell('Your browser didn’t allow full screen. Try F11.')); } },
         ] },
         { label: 'Insert', items: [
           { label: 'Picture…', icon: 'picture', disabled: !writing, run: () => pickPictures(editor) },
-          { label: 'Table', icon: 'table', disabled: !writing, items: [2, 3, 4, 5].map((cols) => ({ label: `${cols} columns × 3 rows`, icon: 'table', run: () => { editor.chain().focus().insertTable({ rows: 3, cols, withHeaderRow: true }).run(); } })) },
+          { label: 'Table', icon: 'table', disabled: !writing, items: tableSizes },
           { label: 'Link…', icon: 'link', hint: keyLabel('Mod+K'), disabled: !writing || editor.state.selection.empty, run: () => setLinkOpen(true) },
           ...(canComment ? [{ label: 'Comment', icon: 'comment', disabled: !quote, run: startComment }] : []),
           'sep',
@@ -795,7 +819,11 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
             { label: 'Section break', icon: 'section', run: () => { if (!insertDocumentSection(editor, layout.columns)) void tell('Place the cursor in a top-level paragraph to start a new section.'); } },
             { label: 'Landscape section from here', icon: 'landscape', run: () => { if (insertDocumentSection(editor, 1)) sectionOrientation(editor, 'landscape'); else void tell('Place the cursor in a top-level paragraph to start a landscape section.'); } },
           ] },
-          { label: 'Header, footer and page numbers…', icon: 'headerFooter', disabled: !writing, run: () => setPageSetupRequest((n) => n + 1) },
+          { label: 'Header and footer', icon: 'headerFooter', disabled: eff !== 'edit' || locked || !page, items: [
+            { label: 'Header', icon: 'headerFooter', keys: ['running head', 'top of every page'], run: () => writeRunning('header') },
+            { label: 'Footer', icon: 'headerFooter', keys: ['bottom of every page'], run: () => writeRunning('footer') },
+            { label: 'Page numbers', icon: 'pageNumbers', keys: ['number the pages'], run: () => writeRunning('footer') },
+          ] },
           { label: 'Footnote', icon: 'footnote', hint: keyLabel('Mod+Alt+F'), disabled: !writing, run: () => { editor.chain().focus().insertContent({ type: 'footnote', attrs: { text: '' } }).run(); } },
           { label: 'Table of contents', icon: 'toc', disabled: !writing, run: () => { editor.chain().focus().insertContent({ type: 'toc' }).run(); } },
           { label: 'Tab', icon: 'tab', disabled: eff !== 'edit' || locked, run: () => { openTab(addTab(session.doc, undefined, tabId)); setNavCollapsed(false); } },
@@ -831,6 +859,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
             { label: 'Reset paragraph styles', icon: 'resetStyles', disabled: !layout.styles || !Object.keys(layout.styles).length, run: () => setLayout({ styles: {} }) },
           ] },
           'sep',
+          { label: 'Paragraph…', icon: 'paragraph', disabled: !writing, keys: ['keep with next', 'keep heading', 'keep lines together', 'widow', 'orphan', 'page break before', 'indents', 'spacing', 'line and page breaks'], run: () => setParagraphOpen('indents') },
           { label: 'Align and indent', icon: 'align', disabled: !writing, items: [
             ...(['left', 'center', 'right', 'justify'] as const).map((a) => ({ label: a === 'center' ? 'Align centre' : a === 'justify' ? 'Justify' : 'Align ' + a, icon: 'align' + (a === 'center' ? 'Centre' : a[0].toUpperCase() + a.slice(1)), hint: keyLabel(`Mod+Shift+${{ left: 'L', center: 'E', right: 'R', justify: 'J' }[a]}`), run: () => { editor.chain().focus().setTextAlign(a).run(); } })),
             'sep' as const,
@@ -866,13 +895,39 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
               { label: `Reject all (${sugg.length})`, icon: 'reject', run: () => editor.view.dispatch(resolveAll(editor.state, false)) }] : []),
           ] },
           { label: 'Contributions', icon: 'contributions', run: () => setSide('people') },
+          'sep',
+          { label: 'Check accessibility…', icon: 'accessibility', keys: ['alternative text', 'alt text', 'contrast', 'headings', 'screen reader'], run: a11y.open },
         ] },
-      ]} />}
+        { label: 'Table', items: [
+          { label: 'Insert table', icon: 'table', disabled: !writing, items: tableSizes },
+          'sep',
+          { label: 'Insert row above', icon: 'rowAdd', disabled: !writing || !table, run: () => { editor.chain().focus().addRowBefore().run(); } },
+          { label: 'Insert row below', icon: 'rowAdd', disabled: !writing || !table, run: () => { editor.chain().focus().addRowAfter().run(); } },
+          { label: 'Insert column left', icon: 'colAdd', disabled: !writing || !table, run: () => { editor.chain().focus().addColumnBefore().run(); } },
+          { label: 'Insert column right', icon: 'colAdd', disabled: !writing || !table, run: () => { editor.chain().focus().addColumnAfter().run(); } },
+          'sep',
+          { label: 'Delete row', icon: 'rowDelete', disabled: !writing || !table, run: () => { editor.chain().focus().deleteRow().run(); } },
+          { label: 'Delete column', icon: 'rowDelete', disabled: !writing || !table, run: () => { editor.chain().focus().deleteColumn().run(); } },
+          { label: 'Delete table', icon: 'rowDelete', danger: true, disabled: !writing || !table, run: () => { editor.chain().focus().deleteTable().run(); } },
+          'sep',
+          { label: 'Merge cells', icon: 'merge', disabled: !writing || !editor.can().mergeCells(), run: () => { editor.chain().focus().mergeCells().run(); } },
+          { label: 'Split cell', icon: 'merge', disabled: !writing || !editor.can().splitCell(), run: () => { editor.chain().focus().splitCell().run(); } },
+          'sep',
+          { label: 'Heading row', checked: headingRow, disabled: !writing || !table, keys: ['header row', 'table headings'], run: () => { editor.chain().focus().toggleHeaderRow().run(); } },
+          { label: 'Repeat heading rows on each page', checked: headingRow && table?.attrs.repeatHeader !== false, disabled: !writing || !table || !headingRow, keys: ['repeat header', 'repeat row', 'heading rows'], run: () => { editor.chain().focus().updateAttributes('table', { repeatHeader: table?.attrs.repeatHeader === false }).run(); } },
+        ] },
+        { label: 'Window', items: [
+          { label: 'New window', icon: 'newWindow', keys: ['open again', 'side by side', 'second window'], run: () => { window.open(location.href, '_blank', 'noopener'); } },
+        ] },
+      ]} help={['sep', { label: 'ELT Suite help', icon: 'help', keys: ['guide', 'how do i', 'support'], run: () => window.dispatchEvent(new Event('elt-open-help')) }]} />}
       {layout.styles && <style>{stylesCss(layout.styles, `[data-doc-styles="${docKey.replace(/[^\w-]/g, '')}"] .ProseMirror`, (c) => textColor(c) ?? c, true)}</style>}
       {charsOpen && <SpecialChars onPick={(c) => { editor.chain().focus().insertContent(c).run(); }} onClose={() => setCharsOpen(false)} />}
-      {copyToast && createPortal(<CopyToast message={copyToast} onDismiss={() => setCopyToast('')} />, document.body)}
+      {copyToast && <Toast message={copyToast} onDismiss={() => setCopyToast('')} />}
       {personOpen && <PersonPicker anchor={personAnchor} people={Object.entries({ ...who, ...Object.fromEntries(people.filter(person => person.uid).map(person => [person.uid!, person])) }).map(([uid, person]) => ({ uid, name: person.name, color: person.color, online: people.some(current => current.uid === uid) }))} onPick={(person) => { setPersonOpen(false); const at = personTrigger.current; const insert = [{ type: 'personChip', attrs: { uid: person.uid, name: person.name, color: person.color } }, { type: 'text', text: ' ' }]; if (at !== null && at < editor.state.doc.content.size && editor.state.doc.textBetween(at, at + 1) === '@') editor.chain().focus().insertContentAt({ from: at, to: at + 1 }, insert).run(); else editor.chain().focus().insertContent(insert).run(); personTrigger.current = null; }} onClose={() => { setPersonOpen(false); personTrigger.current = null; editor.commands.focus(); }} />}
       {page && documentTools.panel}
+      {page && a11y.panel}
+      {lineFocus.overlay}
+      {paragraphOpen && <ParagraphDialog editor={editor} initialTab={paragraphOpen} onClose={() => { setParagraphOpen(false); editor.commands.focus(); }} />}
       {page && history.panel}
       {writing && page && PageBar()}
       {writing && !page && (
@@ -1058,7 +1113,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
                 />}
               </>;
               return (
-                <Paper editor={editor} title={title} layout={layout} appearance={paperAppearance} paged={paged} ruler={showRuler} onMargins={eff === 'edit' && !locked ? (m) => setLayout({ margin: m }) : undefined} onTabs={eff === 'edit' && !locked ? (t) => setLayout({ tabs: t }) : undefined} onRunning={eff === 'edit' && !locked ? setLayout : undefined}>
+                <Paper editor={editor} title={title} layout={layout} appearance={paperAppearance} paged={paged} ruler={showRuler} onMargins={eff === 'edit' && !locked ? (m) => setLayout({ margin: m }) : undefined} onTabs={eff === 'edit' && !locked ? (t) => setLayout({ tabs: t }) : undefined} onRunning={eff === 'edit' && !locked ? setLayout : undefined} runningRequest={runningRequest}>
                   {heading}
                   {contents}
                 </Paper>

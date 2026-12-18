@@ -132,3 +132,9 @@
 .ca-live-progress .ca-progress-response dl { margin: 0; max-height: 240px; }
 /* While an activity runs, its progress takes the place of the question grid. */
 .ca-side-slot:not(:empty) ~ .lp-status, .ca-side-slot:not(:empty) ~ .lp-status-note, .ca-side-slot:not(:empty) ~ p.hint { display: none; }
+/* Choose a classmate (Find someone who): the shared window header and people picker, in the sheet. */
+.ca-sheet.ca-names { padding: 0 0 8px; }
+.ca-sheet.ca-names::before { margin: 8px auto 0; }
+.ca-names > .win-head { padding: 8px 16px 12px; }
+.ca-names > .wpp { padding: 0 16px 8px; }
+.ca-names .wpp-list { max-height: min(320px, 46dvh); overflow-y: auto; }

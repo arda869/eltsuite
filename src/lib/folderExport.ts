@@ -17,6 +17,8 @@ import type { ReadSource } from '../pd/PdReading';
 import { theme, type ThemeKey } from './themes';
 import { plainColours } from './pdfMake';
 import { pageMetrics, LAYOUT_DEFAULT, type Layout } from '../collab/documentLayout';
+import { paginate } from '../collab/pagination';
+import { mapFlow } from '../collab/pageFlowDom';
 
 // Everything in a folder, downloaded in one go: each kind of file in the form people use
 // outside the app, with the brand on it.
@@ -65,39 +67,62 @@ export async function htmlToPdf(bodyHtml: string, brand: Brand | null, layout?: 
     const k = (pageW - ml - mr) / host.offsetWidth; // pt per CSS pixel
     const room = (pageH - mt - mb) / k; // CSS pixels a page holds
     const top = host.getBoundingClientRect().top;
-    const ends = [...host.querySelectorAll('.pdfx > *, .doc-export > *, .doc-worksheet > *, .pdfx li, .pdfx tr')].map((e) => e.getBoundingClientRect().bottom - top).sort((a, b) => a - b);
-    const forced = [...host.querySelectorAll('[data-doc-page-break], section[data-new-page]')].map((e) => e.getBoundingClientRect().top - top).filter((n) => n > 1).sort((a, b) => a - b);
-    const cuts: number[] = [0];
     const total = host.offsetHeight;
-    while (total - cuts[cuts.length - 1] > room || forced.some((n) => n > cuts[cuts.length - 1] + 1 && n < total - 1)) {
-      const from = cuts[cuts.length - 1];
-      const nextForced = forced.find((n) => n > from + 1);
-      const fit = ends.filter((e) => e > from + 40 && e <= from + room);
-      cuts.push(nextForced && nextForced <= from + room ? nextForced : fit.length ? fit[fit.length - 1] : Math.min(total, from + room));
+    // Each page shows the flow from `from` to `to`, below a table's heading rows when it goes on.
+    const pages: { from: number; to: number; repeat: { top: number; height: number } | null }[] = [];
+    if ((layout?.columns ?? 1) > 1) {
+      // Text in columns: cut between blocks, as it always has.
+      const ends = [...host.querySelectorAll('.pdfx > *, .doc-export > *, .doc-worksheet > *, .pdfx li, .pdfx tr')].map((e) => e.getBoundingClientRect().bottom - top).sort((a, b) => a - b);
+      const forced = [...host.querySelectorAll('[data-doc-page-break], section[data-new-page]')].map((e) => e.getBoundingClientRect().top - top).filter((n) => n > 1).sort((a, b) => a - b);
+      const cuts: number[] = [0];
+      while (total - cuts[cuts.length - 1] > room || forced.some((n) => n > cuts[cuts.length - 1] + 1 && n < total - 1)) {
+        const from = cuts[cuts.length - 1];
+        const nextForced = forced.find((n) => n > from + 1);
+        const fit = ends.filter((e) => e > from + 40 && e <= from + room);
+        cuts.push(nextForced && nextForced <= from + room ? nextForced : fit.length ? fit[fit.length - 1] : Math.min(total, from + room));
+      }
+      cuts.push(total);
+      for (let i = 0; i < cuts.length - 1; i++) pages.push({ from: cuts[i], to: cuts[i + 1], repeat: null });
+    } else {
+      // The same page breaks as the editor's Pages view (collab/pagination.ts): keep with next,
+      // keep lines together, widow and orphan control, page break before, and a table's heading
+      // rows again at the top of each page it goes on to.
+      const pdfx = host.querySelector<HTMLElement>('.pdfx')!;
+      const blocks = ([...pdfx.children] as HTMLElement[]).flatMap((c) => (c.tagName === 'STYLE' ? [] : c.classList.contains('doc-export') ? ([...c.children] as HTMLElement[]).filter((x) => x.tagName !== 'STYLE') : [c]));
+      const map = mapFlow(blocks, (r) => ({ top: r.top - top, bottom: r.bottom - top }), { lines: true, rows: true });
+      let from = 0, repeat: { top: number; height: number } | null = null;
+      for (const c of paginate(total, room, map.gaps)) { pages.push({ from, to: c.end, repeat }); from = c.start; repeat = c.repeat; }
+      pages.push({ from, to: total, repeat });
     }
-    cuts.push(total);
     const pdf = new jsPDF({ unit: 'pt', format: metrics ? [pageW, pageH] : 'a4', orientation: layout?.orientation === 'landscape' ? 'landscape' : 'portrait' });
-    const pageTotal = cuts.length - 1;
+    const shown = pages.filter((p) => p.to - p.from >= 2);
+    const pageTotal = shown.length;
     const words = textLayerWords(host);
-    for (let i = 0; i < cuts.length - 1; i++) {
-      const h = cuts[i + 1] - cuts[i];
-      if (h < 2) continue;
-      // Render only this page. A tall document can exceed the browser's canvas limit
-      // even when every individual page fits comfortably.
-      const part = await h2c.default(host, {
-        scale, y: cuts[i], height: Math.ceil(h), width: host.offsetWidth,
-        useCORS: true, backgroundColor: pageColour || '#fff', windowWidth: metrics ? metrics.w : 595,
-        onclone: d => {
-          d.querySelectorAll<HTMLElement>('[data-pdfhost]').forEach(x => x.style.clipPath = 'none');
-          plainColours(d);
-        },
-      });
+    // A slice of the flow as a picture. Render only this part: a tall document can exceed the
+    // browser's canvas limit even when every individual page fits comfortably.
+    const slice = (y: number, h: number) => h2c.default(host, {
+      scale, y, height: Math.ceil(h), width: host.offsetWidth,
+      useCORS: true, backgroundColor: pageColour || '#fff', windowWidth: metrics ? metrics.w : 595,
+      onclone: d => {
+        d.querySelectorAll<HTMLElement>('[data-pdfhost]').forEach(x => x.style.clipPath = 'none');
+        plainColours(d);
+      },
+    });
+    for (let i = 0; i < shown.length; i++) {
+      const { from, to, repeat } = shown[i];
+      const h = to - from, lift = repeat ? repeat.height : 0;
       if (i) pdf.addPage();
       if (pageColour) { pdf.setFillColor(pageColour); pdf.rect(0, 0, pageW, pageH, 'F'); }
-      pdf.addImage(part.toDataURL('image/jpeg', 0.92), 'JPEG', ml, mt, pageW - ml - mr, h * k);
+      if (repeat) {
+        const head = await slice(repeat.top, repeat.height);
+        pdf.addImage(head.toDataURL('image/jpeg', 0.92), 'JPEG', ml, mt, pageW - ml - mr, repeat.height * k);
+        drawTextLayer(pdf, words.filter((w) => w.y >= repeat.top - 0.5 && w.y < repeat.top + repeat.height), { ml, mt, k, from: repeat.top });
+      }
+      const part = await slice(from, h);
+      pdf.addImage(part.toDataURL('image/jpeg', 0.92), 'JPEG', ml, mt + lift * k, pageW - ml - mr, h * k);
       // The page is a picture, so its words go over it as invisible text in their places:
       // the PDF can be searched, and its words selected and copied, in any PDF reader.
-      drawTextLayer(pdf, words.filter((w) => w.y >= cuts[i] && w.y < cuts[i + 1]), { ml, mt, k, from: cuts[i] });
+      drawTextLayer(pdf, words.filter((w) => w.y >= from && w.y < to), { ml, mt: mt + lift * k, k, from });
       if (layout) {
         pdf.setFontSize(9); pdf.setTextColor(80);
         pdf.setFont('helvetica', layout.runBold && layout.runItalic ? 'bolditalic' : layout.runBold ? 'bold' : layout.runItalic ? 'italic' : 'normal');

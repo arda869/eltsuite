@@ -4,6 +4,7 @@ import { onValue, push, set, serverTimestamp, query, limitToLast } from 'firebas
 import { yUndoPluginKey } from 'y-prosemirror';
 import { collabRef } from './provider';
 import { ask } from '../lib/ask';
+import { WinCloseIcon } from '../components/Window';
 import type { Layout } from './documentLayout';
 
 type Version = { id: string; name: string; by: string; author: string; at: number; content: string; layout: string };
@@ -61,7 +62,7 @@ export function useDocumentHistory(editor: Editor | null, docKey: string, uid: s
   return {
     open: () => setOpen(true),
     panel: open && <section className="document-find document-history" role="dialog" aria-label="Version history" onKeyDown={(e) => e.key === 'Escape' && setOpen(false)}>
-      <div className="document-find-heading"><strong>Version history</strong><button type="button" aria-label="Close version history" onClick={() => setOpen(false)}>×</button></div>
+      <div className="document-find-heading"><strong>Version history</strong><button type="button" className="win-x" aria-label="Close version history" data-tip="Close" onClick={() => setOpen(false)}><WinCloseIcon /></button></div>
       <p className="hint">Changed documents get an automatic version every five minutes while open. The latest 50 versions are listed.</p>
       {canEdit && <form onSubmit={(e) => { e.preventDefault(); void run(async () => { await save(name || 'Named version'); setName(''); }); }}><label>Version name<input value={name} maxLength={100} onChange={(e) => setName(e.target.value)} /></label><button type="submit" disabled={busy || !synced}>Save version</button></form>}
       {error && <p role="alert">{error}</p>}

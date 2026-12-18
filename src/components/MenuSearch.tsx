@@ -12,7 +12,9 @@ export function MenuSearch({ menus, onClose }: { menus: Menu[]; onClose: () => v
   const listId = useId();
   const all = useMemo<Hit[]>(() => flatCommands(menus), [menus]);
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
-  const hits = words.length ? all.filter(({ path, item }) => words.every((w) => `${item.label} ${path}`.toLowerCase().includes(w))).sort((a, b) => Number(!!a.item.disabled) - Number(!!b.item.disabled)).slice(0, 12) : [];
+  // A command's name first, then where it is and the other words for it (`keys`).
+  const score = ({ item }: Hit) => (words.every((w) => item.label.toLowerCase().includes(w)) ? 0 : 1) + Number(!!item.disabled) * 2;
+  const hits = words.length ? all.filter(({ path, item }) => words.every((w) => `${item.label} ${path} ${(item.keys ?? []).join(' ')}`.toLowerCase().includes(w))).sort((a, b) => score(a) - score(b)).slice(0, 12) : [];
   useEffect(() => { ref.current?.showModal?.(); }, []);
   useEffect(() => setAt(0), [q]);
   const run = (h?: Hit) => {
@@ -66,7 +68,6 @@ export function ShortcutList({ menus, onClose }: { menus: Menu[]; onClose: () =>
     <dialog ref={ref} className="ms-dialog ms-keys" aria-labelledby="ms-keys-h" onCancel={(e) => (e.preventDefault(), onClose())} onClick={(e) => e.target === ref.current && onClose()}>
       <div className="ms-keys-head"><h2 id="ms-keys-h">Keyboard shortcuts</h2><button type="button" className="btn small-btn" onClick={onClose}>Close</button></div>
       <div className="ms-keys-grid">
-        <section><h3>Help</h3><p className="ms-row"><span>Search the menus</span><kbd className="ms-kbd">Alt+/</kbd></p></section>
         {groups.map((g) => (
           <section key={g.label}>
             <h3>{g.label}</h3>

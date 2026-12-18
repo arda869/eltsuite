@@ -1,4 +1,5 @@
 import { STUDIO_FORMS } from '../coach/studioForms';
+import { Window } from '../components/Window';
 import { useEffect, useMemo, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { favAdds, onFavs, toggleFav } from '../lib/slashUse';
@@ -992,11 +993,6 @@ export function InsertGallery({ commands, onPick, onClose, onQuestions, sections
   useEffect(() => onFavs(setFavs), []);
   // Favourites first, when there are any.
   const [section, setSection] = useState(() => (favAdds().some((k) => byKey[k]) ? -1 : 0));
-  useEffect(() => {
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    document.addEventListener('keydown', esc);
-    return () => document.removeEventListener('keydown', esc);
-  }, [onClose]);
   const query = q.trim().toLowerCase();
   const favSec: Section = { title: 'Favourites', blurb: 'The elements you starred. Star any element to keep it here.', keys: favs };
   const sections = [favSec, ...secs].map((s) => ({ ...s, items: s.keys.map((k) => byKey[k]).filter(Boolean).map(c => c.key === 'activity-ranking' ? { ...c, label: 'Order and rank' } : c).filter((c) => !query || `${c.label} ${c.hint} ${ABOUT[c.key] ?? ''}`.toLowerCase().includes(query)) })).filter((s) => s.items.length);
@@ -1022,16 +1018,12 @@ export function InsertGallery({ commands, onPick, onClose, onQuestions, sections
     onClose();
   };
   return (
-    <div className="scrim" onClick={closeOrSwitch}>
-      <div className="dialog wide gallery" role="dialog" aria-label={title} onClick={(e) => e.stopPropagation()}>
-        <div className="gallery-head">
-          <h2 style={{ margin: 0 }}>{title}</h2>
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search, for example “match” or “listen”" aria-label="Search" autoFocus />
-          {onQuestions && <button type="button" className="btn small-btn" onClick={onQuestions}>Questions</button>}
-          <button type="button" className="btn small-btn" onClick={onClose}>
-            Close
-          </button>
-        </div>
+    <Window
+      title={title} label={title} kicker="Add" size="xl" steady className="gallery" onClose={onClose} onOutsideClick={closeOrSwitch}
+      head={<div className="gallery-head">
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search, for example “match” or “listen”" aria-label="Search" autoFocus />
+        {onQuestions && <button type="button" className="btn small-btn" onClick={onQuestions}>Questions</button>}
+      </div>}>
         <div className="gallery-body">
           {query ? (
             <nav className="gallery-nav" aria-label="Matches by group">
@@ -1088,7 +1080,6 @@ export function InsertGallery({ commands, onPick, onClose, onQuestions, sections
             ))}
           </div>
         </div>
-      </div>
-    </div>
+    </Window>
   );
 }

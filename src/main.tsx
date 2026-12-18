@@ -6,6 +6,7 @@ import { FirestoreRecovery } from './components/FirestoreRecovery';
 import { watchFirestoreCacheFailures } from './lib/firestoreRecovery';
 import { AskHost } from './lib/ask';
 import { UndoHost } from './components/UndoToast';
+import { ToastHost } from './components/Window';
 import { MenuHost } from './components/ContextMenu';
 import { startServiceWorker } from './lib/push';
 import { startTheme } from './lib/theme';
@@ -361,6 +362,7 @@ createRoot(document.getElementById('root')!).render(
         </Suspense>
         <AskHost />
         <UndoHost />
+        <ToastHost />
         <MenuHost />
         </ProxyGate>
       </BrowserRouter>

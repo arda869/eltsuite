@@ -15,6 +15,7 @@ import { SoundEditor, type SoundSource } from '../media/SoundEditor';
 import { openChat, sendMsg, setQuiet, type Chat, type Person } from '../lib/chat';
 import { createSession } from '../lib/studio';
 import { useDirectory } from '../lib/directory';
+import { PeoplePicker, Window, type PersonOption } from '../components/Window';
 
 const ChatView = lazy(() => import('./MessagesPage').then((m) => ({ default: m.ChatView })));
 
@@ -455,47 +456,34 @@ export function RecordTogether({ onClose }: { onClose: () => void }) {
     }
   };
   return (
-    <div className="scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="dialog ss-invite" role="dialog" aria-label="Record together">
-        <h2 style={{ margin: 0 }}>Record together</h2>
-        <span className="hint">Choose colleagues to record with, for a dialogue or an interview. You meet in a video call with its own chat, and they get the link there. Each of you records your own voice. Everyone sees the tracks as they record, and can open them all afterwards.</span>
-        <label className="field">
-          <span>What are you recording? (optional)</span>
-          <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="For example: Unit 4 dialogue, at the hotel" />
-        </label>
-        <div className="lp-list">
-          {!dir ? (
-            <span className="hint">Finding your colleagues…</span>
-          ) : list.length === 0 ? (
-            <span className="hint lp-none">No colleagues yet. Invite one from Colleagues first.</span>
-          ) : (
-            list.map((p) => {
-              const on = picked.some((x) => x.key === p.key);
-              return (
-                <label key={p.key} className={'sh-person' + (on ? ' on' : '')}>
-                  <input type="checkbox" checked={on} onChange={() => setPicked((x) => (on ? x.filter((y) => y.key !== p.key) : [...x, p]))} />
-                  <span className="sh-av">{p.name.slice(0, 1).toUpperCase()}</span>
-                  <span className="sh-pt">
-                    <b>{p.name}</b>
-                    <span className="hint">Teacher</span>
-                  </span>
-                </label>
-              );
-            })
-          )}
-        </div>
-        {err && <span className="error">{err}</span>}
-        <span className="pe-actions">
-          <span className="hint">Everyone needs headphones.</span>
-          <span style={{ flex: 1 }} />
-          <button type="button" className="btn" onClick={onClose}>
-            Cancel
-          </button>
-          <button type="button" className="btn primary" disabled={!picked.length || busy} onClick={() => void go()}>
-            {busy ? 'Starting…' : 'Start and send the link'}
-          </button>
-        </span>
-      </div>
-    </div>
+    <Window
+      kicker="Record together" title="Choose who records with you" label="Record together" size="md" steady className="ss-invite"
+      onClose={onClose} closeDisabled={busy}
+      sub="For a dialogue or an interview. You meet in a video call with its own chat, and they get the link there. Each of you records your own voice. Everyone sees the tracks as they record, and can open them all afterwards."
+      note={err ? <span className="error" role="alert">{err}</span> : picked.length ? `${picked.length} chosen · everyone needs headphones` : 'Everyone needs headphones.'}
+      actions={<>
+        <button type="button" className="btn" onClick={onClose} disabled={busy}>
+          Cancel
+        </button>
+        <button type="button" className="btn primary" disabled={!picked.length || busy} onClick={() => void go()}>
+          {busy ? 'Starting…' : 'Start and send the link'}
+        </button>
+      </>}>
+      <label className="field">
+        <span>What are you recording? · optional</span>
+        <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="For example: Unit 4 dialogue, at the hotel" />
+      </label>
+      <PeoplePicker
+        label="Search colleagues"
+        placeholder="Search colleagues…"
+        autoFocus
+        loading={!dir}
+        options={list.map((p) => ({ key: p.key, name: p.name, sub: 'Teacher', kind: 'person' }) satisfies PersonOption)}
+        picked={picked.map((p) => ({ key: p.key, name: p.name }))}
+        onPick={(o) => { const p = list.find((x) => x.key === o.key); if (p) setPicked((x) => (x.some((y) => y.key === p.key) ? x : [...x, p])); }}
+        onUnpick={(k) => setPicked((x) => x.filter((y) => y.key !== k))}
+        empty="No colleagues yet. Invite one from Colleagues and they’ll appear here."
+      />
+    </Window>
   );
 }

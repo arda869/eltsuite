@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { UiIcon } from './UiIcon';
 import './work-windows.css';
 
@@ -29,11 +29,4 @@ export function FixedSteps({ steps, current, onStep, children, footer, label = '
 
 export function AIComparison({ before, after, beforeTitle = 'Current activity', afterTitle = 'Proposed version' }: { before: ReactNode; after: ReactNode; beforeTitle?: string; afterTitle?: string }) {
   return <div className="ai-comparison"><section><h3>{beforeTitle}</h3>{before}</section><section className="ai-comparison-proposed"><h3>{afterTitle}</h3>{after}</section></div>;
-}
-
-export function CopyToast({ message = 'Copied', onDismiss }: { message?: string; onDismiss: () => void }) {
-  const dismiss = useRef(onDismiss);
-  dismiss.current = onDismiss;
-  useEffect(() => { const timer = window.setTimeout(() => dismiss.current(), 2500); return () => window.clearTimeout(timer); }, [message]);
-  return <div className="copy-success-toast" role="status"><span aria-hidden="true">✓</span>{message}</div>;
 }

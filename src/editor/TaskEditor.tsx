@@ -1,4 +1,4 @@
-import { CopyToast } from '../components/WorkWindows';
+import { Toast } from '../components/Window';
 import {insideCommunicativeActivity} from '../communicative/pictureContext';
 import { PageBreak } from '../collab/DocumentStructure';
 import { dropSourceNumbers } from '../lib/olNumbers';
@@ -1148,7 +1148,7 @@ export function TaskEditor({ content, onChange, places = [], classmates = [], cl
         />}
         {!sourceMode && !editor.view.dom.closest('.text-only') && <SlashMenu editor={editor} slash={slash} />}
       </div>
-      {copyToast && createPortal(<CopyToast message={copyToast} onDismiss={() => setCopyToast('')} />, document.body)}
+      {copyToast && <Toast message={copyToast} onDismiss={() => setCopyToast('')} />}
       {sourceMode && <SuiteScriptSourceEditor
         editor={editor}
         previewLearnerSeat={suiteScriptLearnerSeat}

@@ -37,7 +37,7 @@ try {
   await page.getByRole('heading', { name: 'A new question' }).waitFor();
   assert.equal(await page.evaluate(() => Object.hasOwn(JSON.parse(localStorage.getItem('fileAi.request')), 'minutes')), false, 'default duration follows the teacher request, not a forced ten minutes');
   assert.equal(await page.locator('.lesson-file-shell .task-list .task-row').count(), 1, 'reviewing does not add a task');
-  await page.getByRole('button', { name: 'Close AI tool' }).click();
+  await page.getByRole('dialog', { name: 'Make a task with AI' }).getByRole('button', { name: 'Close', exact: true }).click();
   await page.locator('.lf-ai-tools > summary').click();
   await page.getByRole('button', { name: 'Resume AI draft' }).click();
   await page.getByRole('heading', { name: 'A new question' }).waitFor();

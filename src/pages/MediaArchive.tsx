@@ -1,4 +1,5 @@
 import { DestinationPicker } from '../components/WorkWindows';
+import { Window } from '../components/Window';
 import {useResourceColumns} from '../components/ResizableColumns';
 import { isImageFile } from '../design/files';
 import { FileBin } from './FileBin';
@@ -1478,14 +1479,16 @@ function MoveDialog({ uid, folders, names, count, from, onClose, onMove }: { uid
     const path = to ? `${to}/${clean}` : clean;
     if (all.includes(path)) return setError('That folder already exists.');
     setBusy(true);setError('');
-    try {await addFolder(uid,path);setMade(current => [...current,path]);setTo(path);setCreating(false);setName('');} catch {setError('Could not create the folder. Try again.');} finally {setBusy(false);}
+    try {await addFolder(uid,path);setMade(current => [...current,path]);setTo(path);setCreating(false);setName('');} catch {setError('We couldn’t make the folder. Try again.');} finally {setBusy(false);}
   };
-  return <div className="scrim ask-scrim" onMouseDown={event => event.target === event.currentTarget && !busy && onClose()}><div className="dialog ask ma-move" role="dialog" aria-modal="true" aria-label="Move"><h2 className="ask-head">{count === 1 ? 'Move to a folder' : `Move ${count} items to a folder`}</h2>
+  return <Window kicker="My Files" title={count === 1 ? 'Move to a folder' : `Move ${count} items to a folder`} label="Move" onClose={onClose} closeDisabled={busy} size="md" steady className="wn-dest ma-move-win"
+    head={<>{names.slice(0,3).map((n, i) => <span key={i} className="wn-chip ma-move-chip">{n}</span>)}{names.length > 3 && <span className="wn-chip ma-move-chip">and {names.length - 3} more</span>}</>}
+    note={<>Move to <b>My Files{to ? ` / ${to}` : ''}</b></>}
+    actions={<><button type="button" className="btn" disabled={busy} onClick={onClose}>Cancel</button><button type="button" className="btn primary" disabled={busy || (from !== null && to === from)} onClick={() => onMove(to)}>Move here</button></>}>
     <DestinationPicker label="Folders" items={[{id:'',label:'Personal files',detail:'My Files',icon:'archive'},...all.map(folder => ({id:folder,label:leafOf(folder),detail:'My Files / ' + folder,icon:'folder'}))]} selected={to} onSelect={setTo} breadcrumbs={<>My Files{to ? ' / ' + to : ''}</>} onNewFolder={() => {setCreating(true);setError('');}}/>
-    {creating && <div className="field"><span>New folder in {to || 'My Files'}</span><div className="row-between" style={{gap:8}}><input autoFocus aria-label="New folder name" value={name} maxLength={80} disabled={busy} onChange={event => setName(event.target.value)} onKeyDown={event => {if(event.key === 'Enter'){event.preventDefault();void create();}}}/><button type="button" className="btn" disabled={busy || !name.trim()} onClick={() => void create()}>{busy ? 'Creating…' : 'Create'}</button></div></div>}
-    <div className="destination-summary"><strong>{names.slice(0,3).join(', ')}{names.length > 3 ? ` and ${names.length - 3} more` : ''}</strong><br/>Move to My Files{to ? ` / ${to}` : ''}</div>{error && <p className="error" role="alert">{error}</p>}
-    <span className="ask-acts"><button type="button" className="btn" disabled={busy} onClick={onClose}>Cancel</button><button type="button" className="btn primary" disabled={busy || (from !== null && to === from)} onClick={() => onMove(to)}>Move here</button></span>
-  </div></div>;
+    {creating && <div className="field"><span>New folder in {to || 'My Files'}</span><div className="row-between" style={{gap:8}}><input autoFocus aria-label="New folder name" value={name} maxLength={80} disabled={busy} onChange={event => setName(event.target.value)} onKeyDown={event => {if(event.key === 'Enter'){event.preventDefault();void create();}}}/><button type="button" className="btn" disabled={busy || !name.trim()} onClick={() => void create()}>{busy ? 'Making…' : 'Make folder'}</button></div></div>}
+    {error && <p className="error" role="alert">{error}</p>}
+  </Window>;
 }
 
 function Card({ entry, chosen, shared, name, onClick, onDoubleClick, onDragStart, onMenu }: { entry: Entry; chosen: boolean; shared: boolean; name: ReactNode; onClick: (e: React.MouseEvent) => void; onDoubleClick: () => void; onDragStart: (e: React.DragEvent) => void; onMenu: (e: React.MouseEvent) => void }) {
@@ -1810,23 +1813,16 @@ function ToOrgDialog({ d, folders, me, onClose }: { d: SharedDoc; folders: Drive
     }
   };
   return (
-    <div className="scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="dialog" role="dialog" aria-label="Copy to the organisation library">
-        <h2>Copy to the organisation library</h2>
+    <Window kicker="Organisation library" title="Copy to the organisation library" label="Copy to the organisation library" onClose={onClose} closeDisabled={!!busy} size="md" steady className="wn-dest"
+      note={busy ? <span role="status">{busy}</span> : undefined}
+      actions={<>
+        <button type="button" className="btn" onClick={onClose} disabled={!!busy}>Cancel</button>
+        <button type="button" className="btn primary" disabled={!to || !!busy} onClick={() => void go()}>Copy</button>
+      </>}>
         <span className="hint">A copy of “{d.title}” goes into the folder. Teachers who can see the folder can use it, and your own file stays as it is.</span>
         <DestinationPicker label="Organisation folders" items={[...folders].sort((a,b) => {const ai = recent.indexOf(a.id),bi = recent.indexOf(b.id);return (ai < 0 ? 100 : ai) - (bi < 0 ? 100 : bi) || a.name.localeCompare(b.name);}).map(folder => ({id:folder.id,label:folder.name,detail:recent.includes(folder.id) ? 'Recently used' : 'Organisation library'}))} selected={to} onSelect={setTo} breadcrumbs="Organisation library"/>
         {to && <div className="destination-summary"><strong>{folders.find(folder => folder.id === to)?.name}</strong><br/>{folders.find(folder => folder.id === to)?.access.all !== 'none' ? 'Visible to everyone with access to this organisation’s library, subject to the folder’s existing permissions.' : 'Visible to the people and groups already granted access to this folder.'} Your original stays in My Files.</div>}
         {error && <p className="error" role="alert">{error}</p>}
-        {busy && <span className="hint">{busy}</span>}
-        <span style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
-          <button type="button" className="btn" onClick={onClose}>
-            Cancel
-          </button>
-          <button type="button" className="btn primary" disabled={!to || !!busy} onClick={() => void go()}>
-            Copy
-          </button>
-        </span>
-      </div>
-    </div>
+    </Window>
   );
 }

@@ -1,25 +1,18 @@
-.mention-picker { position: fixed; z-index: 1800; width: 320px; max-width: calc(100vw - 24px); border: 1px solid var(--hair-strong); border-radius: 12px; background: var(--paper); color: var(--ink); box-shadow: 0 12px 32px #0003; overflow: hidden; font: 14px var(--sans); }
-.mention-search { display: flex; align-items: center; gap: 7px; padding: 8px 10px; border-bottom: 1px solid var(--hair); }
-.mention-search > span { font-size: 18px; color: var(--accent-text); }
-.mention-search input { width: 100%; min-width: 0; border: 0; background: transparent; font: inherit; outline: 0; height: 28px; color: inherit; }
-.mention-search button { border: 0; background: transparent; color: var(--muted); font-size: 20px; cursor: pointer; }
-.mention-options { max-height: 272px; overflow: auto; padding: 5px; }
-.mention-options > p { padding: 10px; }
-.mention-option { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 7px 9px; border: 0; border-radius: 7px; background: transparent; color: inherit; cursor: pointer; font: inherit; text-align: left; }
-.mention-option.active { background: color-mix(in srgb,var(--accent-text) 9%,var(--paper)); }
-.mention-avatar { position: relative; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; color: #fff; flex: none; font-weight: 600; }
-.mention-avatar i { position: absolute; right: -1px; bottom: -1px; width: 9px; height: 9px; border: 2px solid var(--paper); border-radius: 50%; background: #23784f; }
-.mention-option > span:nth-child(2) { flex: 1; display: flex; flex-direction: column; gap: 2px; }
-.mention-option strong { font-size: 13px; font-weight: 600; }
-.mention-option small { color: var(--muted); font-size: 11px; }
-.mention-return { color: var(--muted); }
+.mention-picker { position: fixed; z-index: 1800; width: 340px; max-width: calc(100vw - 24px); border: 1px solid var(--hair-strong); border-radius: 16px; background: var(--paper); color: var(--ink); box-shadow: 0 12px 32px #0003; overflow: hidden; font: 14px var(--sans); }
+.mention-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 8px 0 16px; }
+.mention-head .win-kicker { color: var(--accent-text); }
+html:root :is(.mention-head, .document-find) .win-x { width: 30px; height: 30px; min-width: 30px; min-height: 30px; border-radius: 8px; flex: none; }
+.mention-picker .wpp { padding: 8px; }
+.mention-picker .wpp-list { max-height: 272px; }
+.mention-face { position: relative; }
+.mention-face i { position: absolute; right: -1px; bottom: -1px; width: 9px; height: 9px; border: 2px solid var(--paper); border-radius: 50%; background: #23784f; }
 .document-find.document-find { width: min(460px,calc(100vw - 32px)); padding: 12px; display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px 12px; border-radius: 12px; }
 .document-find > .document-find-heading { grid-column: 1 / -1; }
-.document-find.document-find > label { display: flex; align-items: center; gap: 8px; font-size: 12px; min-width: 0; }
+/* Board 08, row 39: the pinned ruler of Pages view (z-index 55) never runs over the top of Find and
+   replace, the accessibility check or version history. The menus (80) still open over them. */
+.document-find.document-find { z-index: 60; }
 .document-find.document-find input:not([type="checkbox"]), .document-find.document-find select { min-height: 32px; height: 32px; padding-top: 3px; padding-bottom: 3px; min-width: 0; flex: 1; }
 .document-find .document-find-navigation { gap: 4px; font-size: 12px; }
-.document-find .document-find-case { grid-column: 1 / -1; }
-.document-find .document-find-actions { align-self: end; }
 .document-find.document-find button { min-height: 30px; font-size: 12px; }
 .document-find-more { grid-column: 1 / -1; border-top: 1px solid var(--hair); padding-top: 6px; font-size: 12px; }
 .document-find-more summary { color: var(--muted); cursor: pointer; padding: 4px 0; }
@@ -29,4 +22,118 @@
 .ps-dialog .ps-form { box-sizing: border-box; height: 100%; min-height: 0; display: flex; flex-direction: column; }
 .ps-dialog .ps-body { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding-right: 3px; }
 .ps-dialog .ps-foot,.ps-dialog .ps-tabs,.ps-dialog h2 { flex: none; }
-@media (max-width: 520px) { .document-find.document-find { grid-template-columns: minmax(0,1fr); } .document-find .document-find-navigation,.document-find .document-find-actions { justify-content: flex-end; } }
+@media (max-width: 520px) { .document-find.document-find { grid-template-columns: minmax(0,1fr); } }
+/* Find and replace (DocumentEditingTools.tsx; board 08, row 39): no heading line. Find, its four
+   small switches, previous, next and Close in one row; Replace with and its two buttons in the next;
+   then what was found. Boxes are 32 px high, everything beside them 30 px. */
+.document-find.document-find-bar { display: flex; flex-direction: column; gap: 8px; }
+.document-find-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.document-find-bar .document-find-options { display: flex; flex: none; gap: 4px; }
+.document-find-bar .document-find-toggle { position: relative; flex: none; display: block; width: 30px; height: 30px; margin: 0; }
+.document-find-bar .document-find-toggle input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.document-find-bar .document-find-toggle input:disabled { cursor: default; }
+.document-find-toggle span { display: grid; place-items: center; width: 100%; height: 100%; box-sizing: border-box; border: 1px solid transparent; border-radius: 8px; font: 700 12px/1 var(--sans); color: var(--muted); }
+.document-find-toggle u { text-underline-offset: 2px; }
+.document-find-toggle:hover input:not(:disabled) + span { background: var(--surface); color: var(--ink); }
+.document-find-toggle input:checked + span { background: color-mix(in srgb, var(--accent, #c8764a) 14%, var(--paper)); border-color: color-mix(in srgb, var(--accent, #c8764a) 45%, var(--paper)); color: var(--accent-text, var(--ink)); }
+.document-find-toggle input:focus-visible + span { outline: 2px solid var(--accent-text, var(--ink)); outline-offset: 1px; }
+.document-find-toggle input:disabled + span { opacity: .4; }
+.document-find-steps { display: flex; flex: none; gap: 4px; }
+.document-find.document-find .document-find-steps button { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border-color: transparent; background: transparent; color: var(--muted); }
+.document-find.document-find .document-find-steps button:hover:not(:disabled) { background: var(--surface); color: var(--ink); }
+.document-find-bar .document-find-actions { flex: none; gap: 4px; margin: 0; }
+.document-find-bar .document-find-navigation { flex-wrap: wrap; gap: 4px 12px; margin: 0; min-height: 16px; }
+.document-find-bar .document-find-navigation > span { flex: 0 1 auto; font-weight: 600; }
+.document-find-bar .document-find-navigation > .document-find-preview { font-weight: 400; }
+.document-find-bar > p { margin: 0; font-size: 12px; }
+.document-find-more > label { align-items: stretch; }
+@media (max-width: 520px) {
+  .document-find-row { flex-wrap: wrap; }
+  .document-find.document-find-bar .document-find-row > input { flex-basis: 100%; }
+  .document-find-bar .document-find-steps, .document-find-bar .document-find-actions { margin-left: auto; }
+}
+.document-find-more > summary { display: flex; align-items: center; gap: 8px; list-style: none; }
+.document-find-more > summary::-webkit-details-marker { display: none; }
+.document-find-more[open] > summary .ui-chevron.is-side { transform: none; }
+.document-find-on { margin-left: auto; padding: 0 8px; border-radius: 8px; background: color-mix(in srgb, var(--accent, #c8764a) 14%, var(--paper)); color: var(--accent-text, var(--ink)); font-weight: 600; }
+.document-find .document-find-error { color: var(--danger, #b3261e); }
+.document-find .document-find-preview { margin: 0; font-size: 12px; color: var(--muted); }
+.document-find-format { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; }
+.document-find-format > span { width: 100%; color: var(--muted); }
+.document-find-more .document-find-chip { display: inline-flex; flex-direction: row; justify-content: flex-start; align-items: center; gap: 4px; margin: 0; }
+.document-find-note { margin: 4px 0 8px; color: var(--muted); font-size: 12px; }
+.document-find-codes { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-bottom: 8px; }
+.document-find.document-find .document-find-codes button { display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 0 8px; text-align: left; border-color: var(--hair); }
+.document-find-codes code { min-width: 44px; font: 600 12px/1 ui-monospace, Consolas, monospace; color: var(--accent-text, var(--ink)); }
+.document-find-codes span { color: var(--ink); }
+@media (max-width: 520px) { .document-find-codes { grid-template-columns: 1fr; } }
+/* Accessibility check (AccessibilityPanel.tsx): the same side window as Find and replace. */
+.document-find.document-check { display: flex; flex-direction: column; gap: 8px; width: min(400px, calc(100vw - 32px)); }
+.document-check .document-find-heading { margin-bottom: 0; }
+.document-check-summary, .document-check-note, .document-check-done { margin: 0; font-size: 13px; }
+.document-check-note, .document-check-done { color: var(--muted); }
+.document-check-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.document-check-item { display: flex; flex-direction: column; gap: 4px; padding: 8px 12px; border: 1px solid var(--hair); border-left: 3px solid var(--accent, #c8764a); border-radius: 8px; }
+.document-check-item > span { color: var(--muted); font-size: 12px; }
+.document-check-item q { font-size: 12px; color: var(--ink); }
+.document-check-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.document-find.document-check .document-check-actions button { min-height: 30px; height: 30px; padding: 0 8px; font-size: 12px; }
+.document-find.document-check .document-check-actions button.primary { background: var(--accent, #c8764a); border-color: var(--accent, #c8764a); color: var(--on-accent, #fff); }
+.document-check-write { display: flex; flex-direction: column; gap: 4px; }
+.document-find.document-check .document-check-write label { margin: 0; font-size: 12px; }
+.document-find.document-check .document-check-write input { height: 30px; min-height: 30px; }
+/* Format → Paragraph (ParagraphDialog.tsx): the Page setup window, steady at the height of its taller page. */
+.pgr-dialog.ps-dialog.ps-dialog { height: auto; width: min(620px, calc(100vw - 32px)); }
+.pgr-body { gap: 16px; }
+.pgr-pages { display: grid; }
+.pgr-page { grid-area: 1 / 1; display: flex; flex-direction: column; gap: 16px; }
+.pgr-page[hidden] { display: flex; visibility: hidden; }
+.pgr-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.pgr-grid .pgr-wide { grid-column: span 2; }
+.pgr-check { display: flex; align-items: flex-start; gap: 12px; padding: 8px 0; font: 14px var(--sans); }
+.pgr-check input { flex: none; margin-top: 3px; }
+.pgr-check > span { display: flex; flex-direction: column; gap: 2px; }
+.pgr-check small { color: var(--muted); font-size: 12.5px; }
+.pgr-preview { display: flex; flex-direction: column; gap: 4px; }
+.pgr-preview-label { font: 600 12.5px var(--sans); color: var(--muted); }
+.pgr-sheet { position: relative; padding: 12px 16px; border: 1px solid var(--hair-strong); border-radius: 4px; background: #fff; color: #262420; overflow: hidden; height: 132px; box-sizing: border-box; }
+.pgr-sheet p { margin: 0; font: 6.5px/1.45 Georgia, serif; }
+.pgr-sheet .pgr-other { color: #a9a49d; }
+.pgr-sheet .pgr-this { color: #262420; }
+.pgr-break { display: block; margin: -4px 0 4px; border-bottom: 1px dashed var(--accent, #c8764a); color: var(--accent-text, #975f40); font: 600 9px var(--sans); font-style: normal; text-align: center; }
+@media (max-width: 560px) { .pgr-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* View → Line focus (LineFocus.tsx). */
+.lfo-shade { position: fixed; top: 0; height: 100vh; z-index: 30; pointer-events: none; }
+.lfo-shade > span { position: absolute; left: 0; right: 0; background: rgba(28, 25, 21, .58); }
+.lfo-band { position: absolute; left: 0; right: 0; box-shadow: inset 0 2px 0 var(--accent, #c8764a), inset 0 -2px 0 var(--accent, #c8764a); }
+.lfo-bar { --control-h: 30px; position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 41; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; max-width: calc(100vw - 16px); box-sizing: border-box; padding: 4px 4px 4px 12px; border: 1px solid var(--hair-strong); border-radius: 12px; background: var(--paper); color: var(--ink); box-shadow: 0 12px 30px -12px rgba(0, 0, 0, .4); font: 13px var(--sans); }
+.lfo-title { font-weight: 600; white-space: nowrap; }
+.lfo-seg { display: inline-flex; height: 30px; border: 1px solid var(--hair-strong); border-radius: 8px; overflow: hidden; }
+.lfo-seg button { height: 28px; padding: 0 12px; border: 0; background: var(--paper); color: var(--ink); font: 13px var(--sans); cursor: pointer; }
+.lfo-seg button + button { border-left: 1px solid var(--hair); }
+.lfo-seg button.on { background: color-mix(in srgb, var(--accent, #c8764a) 12%, var(--paper)); color: var(--accent-text, var(--ink)); font-weight: 600; }
+.lfo-seg button:focus-visible { outline: 2px solid var(--accent, #c8764a); outline-offset: -2px; }
+.lfo-hint { color: var(--muted); font-size: 12px; }
+@media print { .lfo-shade, .lfo-bar { display: none !important; } }
+.ps-running .btn { align-self: flex-start; }
+
+/* Page setup on the shared steady dialog (PageSetup.tsx): one height for every part. */
+.wn.ps-win { --wn-w: 800px; --wn-h: 560px; }
+.ps-win .ps-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.ps-win .ps-field > span, .ps-win .ps-field > legend { font: 800 10.5px/1.3 var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
+.ps-win .ps-inline { display: flex; flex-wrap: wrap; }
+.ps-win .ps-fixed { font: 600 14px/36px var(--sans); }
+.ps-win .ps-sides { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; }
+.ps-win .ps-side > span:first-child { font: 800 10.5px/1.3 var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.ps-unit-in { position: relative; display: block; }
+.ps-unit-in .ps-num { width: 100%; padding-right: 36px; }
+.ps-unit-in small { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); font: 12px var(--sans); color: var(--muted); pointer-events: none; }
+.ps-win .ps-presets { margin-top: 0; }
+.ps-win .ps-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 0; gap: 16px; }
+.ps-win .ps-check { grid-column: span 1; }
+.ps-win :is(.ps-num, .ps-text) { height: 36px; min-height: 36px; box-sizing: border-box; }
+.ps-win .ps-sel, .ps-win .nsel > .sel { height: 36px; min-height: 36px; box-sizing: border-box; }
+.ps-win .ps-pageless { display: flex; flex-direction: column; gap: 8px; }
+.ps-win .wn-note .ps-error { margin: 0; }
+@media (max-width: 640px) { .ps-win .ps-grid { grid-template-columns: 1fr; } .ps-win .ps-wide { grid-column: auto; } }

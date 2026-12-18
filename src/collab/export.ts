@@ -1,4 +1,6 @@
 import { numberFootnotes, footnoteNumber, tocEntries } from './wordFeatures';
+import { flowAttrs } from './paragraphFlow';
+import { flowOf, leadsExercise } from './pagination';
 import { fillFields, marginBoxesCss, stylesCss } from './documentLayout';
 import { indentCss, indentsOf } from './DocumentStructure';
 import type { WsItem, WsTask } from '../lib/worksheet';
@@ -116,7 +118,7 @@ function cited(json: JSONContent, style: CiteStyle): Source[] {
 }
 // For numbered styles: each source's number, set for the document being written out.
 let nums = new Map<string, number>();
-const numberAll = (json: JSONContent, style: CiteStyle) => { nums = new Map(cited(json, style).map((s, i) => [s.id || JSON.stringify(s), i + 1])); numberFootnotes(json); };
+const numberAll = (json: JSONContent, style: CiteStyle) => { nums = new Map(cited(json, style).map((s, i) => [s.id || JSON.stringify(s), i + 1])); numberFootnotes(json); markLeads(json); };
 const numOf = (s: Source) => nums.get(s.id || JSON.stringify(s)) ?? 1;
 
 function inlineHtml(n: JSONContent, o: ExportOpts): string {
@@ -164,6 +166,23 @@ const align = (n: JSONContent) => {
   const styles = [n.attrs?.textAlign && ['left', 'right', 'center', 'justify'].includes(n.attrs.textAlign) ? `text-align:${n.attrs.textAlign}` : '', indentCss(n.attrs)].filter(Boolean).join(';');
   return styles ? ` style="${styles}"` : '';
 };
+// Short paragraphs that introduce the table, list, picture or task after them (pagination.ts):
+// they keep with it in print and in both downloads, as they do on screen.
+const leads = new WeakSet<JSONContent>();
+const plainText = (n: JSONContent): string => (n.text ?? '') + (n.content ?? []).map(plainText).join('');
+function markLeads(n: JSONContent) {
+  const kids = n.content ?? [];
+  kids.forEach((c, i) => { if (leadsExercise(c.type ?? '', c.attrs, plainText(c), kids[i + 1]?.type)) leads.add(c); if (c.type !== 'paragraph' && c.type !== 'text') markLeads(c); });
+}
+const flowAttrsOf = (n: JSONContent) => (leads.has(n) ? { ...n.attrs, keepNext: true } : n.attrs);
+// How many rows at the top of a table are heading rows (every cell a heading). A table that is all
+// headings has none, so it can still break between rows.
+export function headingRows(table: JSONContent): number {
+  const rows = table.content ?? [];
+  let h = 0;
+  while (h < rows.length && (rows[h].content ?? []).length > 0 && (rows[h].content ?? []).every((c) => c.type === 'tableHeader')) h++;
+  return h === rows.length ? 0 : h;
+}
 // What the plain exporter writes itself; anything else (text boxes, timelines, sound cards,
 // pronunciation marks) is printed as it looks on screen.
 const PLAIN_BLOCKS = new Set(['paragraph', 'heading', 'toc', 'footnote', 'bulletList', 'orderedList', 'listItem', 'taskList', 'taskItem', 'blockquote', 'table', 'tableRow', 'tableHeader', 'tableCell', 'image', 'refList', 'horizontalRule', 'text', 'hardBreak', 'cite', 'ipa', 'stress', 'sym', 'docPageBreak', 'docTab', 'docSection', 'dateChip', 'personChip', 'bookmark']);
@@ -199,10 +218,10 @@ function blockHtml(n: JSONContent, o: ExportOpts, doc: JSONContent, live?: Eleme
     case 'docSection':
       return `<section data-doc-section="" ${n.attrs?.orientation ? `data-orient="${n.attrs.orientation === 'landscape' ? 'landscape' : 'portrait'}"` : ''} ${n.attrs?.newPage ? 'data-new-page=""' : ''} style="column-count:${Math.max(1, Math.min(3, Number(n.attrs?.columns) || 1))};column-gap:18pt;column-span:all;${n.attrs?.newPage ? 'break-before:page' : ''}">${kids()}</section>`;
     case 'paragraph':
-      return `<p${align(n)}>${inl() || '&nbsp;'}</p>`;
+      return `<p${align(n)}${flowAttrs('paragraph', flowAttrsOf(n))}>${inl() || '&nbsp;'}</p>`;
     case 'heading': {
       const l = Math.min(3, Math.max(1, Number(n.attrs?.level ?? 2)));
-      return `<h${l + 1}${align(n)}>${inl()}</h${l + 1}>`;
+      return `<h${l + 1}${align(n)}${flowAttrs('heading', n.attrs)}>${inl()}</h${l + 1}>`;
     }
     case 'bulletList':
       return `<ul>${kids()}</ul>`;
@@ -216,8 +235,12 @@ function blockHtml(n: JSONContent, o: ExportOpts, doc: JSONContent, live?: Eleme
       return `<li>${n.attrs?.checked ? '☑' : '☐'} ${kids()}</li>`;
     case 'blockquote':
       return `<blockquote>${kids()}</blockquote>`;
-    case 'table':
-      return `<table>${kids()}</table>`;
+    case 'table': {
+      // Heading rows go in <thead>, so a printed table repeats them on each page it reaches.
+      const rows = n.content ?? [], h = headingRows(n), repeat = n.attrs?.repeatHeader !== false;
+      const head = h && repeat ? `<thead>${rows.slice(0, h).map((r) => blockHtml(r, o, doc)).join('')}</thead>` : '';
+      return `<table${repeat ? '' : ' data-repeat-header="false"'}>${head}<tbody>${rows.slice(head ? h : 0).map((r) => blockHtml(r, o, doc)).join('')}</tbody></table>`;
+    }
     case 'tableRow':
       return `<tr>${kids()}</tr>`;
     case 'tableHeader':
@@ -243,6 +266,8 @@ function cleanLive(el: Element): string {
   const c = el.cloneNode(true) as HTMLElement;
   c.querySelectorAll('button, .block-handle, .line-add, [data-no-print], .ProseMirror-widget, .collaboration-cursor__caret').forEach((x) => x.remove());
   c.querySelectorAll('[contenteditable]').forEach((x) => x.removeAttribute('contenteditable'));
+  // The Pages view's own spacing (pages.tsx) is for the screen; print breaks its own pages.
+  [c, ...c.querySelectorAll<HTMLElement>('.pg-push, .pg-row-push, .pg-split')].forEach((x) => { x.classList.remove('pg-push', 'pg-row-push', 'pg-split'); for (const k of ['--pg-margin', '--pg-pad', '--pg-split-h', '--pg-split-shape']) x.style.removeProperty(k); });
   return c.outerHTML;
 }
 const appStyles = () =>
@@ -280,6 +305,14 @@ h1 { font-size: ${o.size + 6}pt; margin: 0 0 6mm; text-align: center; } h2 { fon
 p { margin: 0 0 3mm; } ul, ol { margin: 0 0 3mm; padding-left: 8mm; } blockquote { margin: 0 0 3mm 10mm; }
 table { border-collapse: collapse; width: 100%; margin: 3mm 0; } td, th { border: .5pt solid #666; padding: 1.5mm 2mm; vertical-align: top; text-align: left; } th { background: #f0f0f0; }
 td p, th p { margin: 0; } img { max-width: 100%; }
+/* Line and page breaks (pagination.ts): the same rules as the Pages view and the downloads. */
+p, h1, h2, h3, h4, li, blockquote, tr, img, .doc-worksheet { break-inside: avoid; }
+p[data-keep-lines="false"] { break-inside: auto; orphans: 2; widows: 2; }
+p[data-keep-lines="false"][data-widow="false"] { orphans: 1; widows: 1; }
+h1, h2, h3, h4, [data-keep-next="true"] { break-after: avoid; }
+[data-keep-next="false"] { break-after: auto; }
+[data-break-before="true"] { break-before: page; }
+thead { display: table-header-group; } thead tr:last-child { break-after: avoid; }
 .ref { padding-left: 12.7mm; text-indent: -12.7mm; } .ipa { font-family: 'Lucida Sans Unicode', 'Segoe UI', sans-serif; }
 .defn { color: #666; } .wc { color: #555; font-size: ${o.size - 1}pt; margin-top: 8mm; }
 </style></head><body>${o.title ? `<h1>${esc(title || 'Document')}</h1>` : ''}${blockHtml(json, o, json, live)}${keyHtml(json, o)}${notesHtml(json)}${o.wordCount ? `<p class="wc">Word count: ${words} (without the reference list)</p>` : ''}
@@ -348,6 +381,8 @@ export async function docxBlob(json: JSONContent, title: string, o: ExportOpts =
   // The tab stops set on the ruler, in twentieths of a point.
   const tabStops = (o.layout?.tabs ?? []).map((t) => ({ type: D.TabStopType.LEFT, position: Math.round(t * 15) }));
   const para = (runs: Run[], opts: Record<string, unknown> = {}) => new Paragraph({ spacing: { after: 160, line }, ...(tabStops.length ? { tabStops } : {}), ...opts, children: runs.map((r) => run(r)) });
+  // Line and page breaks, as Word keeps them: the same rules as the Pages view, Print and the PDF.
+  const flowDocx = (type: string, attrs?: Record<string, unknown>) => { const f = flowOf(type, attrs); return { ...(f.keepNext ? { keepNext: true } : {}), ...(f.keepLines ? { keepLines: true } : {}), widowControl: f.widowControl, ...(f.breakBefore ? { pageBreakBefore: true } : {}) }; };
   // A paragraph's indents (px) in twips: the left edge, the first line or a hanging indent, the right edge.
   const indentOf = (n: JSONContent) => { const i = indentsOf(n.attrs); return i.left || i.first || i.right ? { indent: { left: Math.round(i.left * 15), right: Math.round(i.right * 15), ...(i.first < 0 ? { hanging: Math.round(-i.first * 15) } : i.first > 0 ? { firstLine: Math.round(i.first * 15) } : {}) } } : {}; };
   type Block = InstanceType<typeof Paragraph> | InstanceType<typeof Table>;
@@ -370,7 +405,8 @@ export async function docxBlob(json: JSONContent, title: string, o: ExportOpts =
     const w = Math.min(560, dims.w);
     return new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 160 }, children: [new ImageRun({ type: src.startsWith('data:image/png') ? 'png' : 'jpg', data: bytes, transformation: { width: w, height: Math.round((dims.h / dims.w) * w) } } as never)] });
   };
-  const cellParas = (c: JSONContent, head: boolean) => (c.content ?? []).map((p) => new Paragraph({ spacing: { after: 0, line: 260 }, children: runsOf(p.content, o).map((r) => run(head ? { ...r, bold: true } : r, { size: sz - 2 })) }));
+  // A heading row keeps with the row after it, so a table never starts with its headings alone.
+  const cellParas = (c: JSONContent, head: boolean, keep = false) => (c.content ?? []).map((p) => new Paragraph({ spacing: { after: 0, line: 260 }, ...(keep ? { keepNext: true } : {}), children: runsOf(p.content, o).map((r) => run(head ? { ...r, bold: true } : r, { size: sz - 2 })) }));
   const walk = async (n: JSONContent, list?: { kind: 'bullet' | 'number'; i: number }) => {
     if (worksheetNodes.has(n)) {
       // Its printed look as a picture, so nothing is lost in Word; the words alone if that fails.
@@ -393,7 +429,7 @@ export async function docxBlob(json: JSONContent, title: string, o: ExportOpts =
         for (const c of n.content ?? []) await walk(c);
         return;
       case 'paragraph':
-        out.push(para(list?.kind === 'number' ? [{ text: `${list.i}. ` }, ...runsOf(n.content, o)] : runsOf(n.content, o), { alignment: al(n), ...indentOf(n), ...(list?.kind === 'bullet' ? { bullet: { level: 0 } } : {}) }));
+        out.push(para(list?.kind === 'number' ? [{ text: `${list.i}. ` }, ...runsOf(n.content, o)] : runsOf(n.content, o), { alignment: al(n), ...indentOf(n), ...flowDocx('paragraph', flowAttrsOf(n)), ...(list?.kind === 'bullet' ? { bullet: { level: 0 } } : {}) }));
         return;
       case 'studioForm': {const a=n.attrs||{},f=studioDefinition(a.kind);out.push(para([{text:String(a.title||f?.name||'Studio form'),bold:true}]));if(a.kind==='reading'){out.push(para([{text:'Reference',bold:true}]));out.push(para([{text:String(a.reference?.title?piecesText(reference(a.reference as Source,o.style)):a.fields?.source||'')}]));}for(const [key,label] of f?.fields||[]){out.push(para([{text:label,bold:true}]));out.push(para([{text:String(a.fields?.[key]||'')}]));}for(const e of a.examples||[])out.push(para([{text:[e.text,e.source,e.location,e.licence].filter(Boolean).join(' · ')}]));return;}
       case 'docPageBreak':
@@ -416,7 +452,7 @@ export async function docxBlob(json: JSONContent, title: string, o: ExportOpts =
         return;
       case 'heading': {
         const l = Number(n.attrs?.level ?? 2);
-        out.push(new Paragraph({ heading: l === 1 ? HeadingLevel.HEADING_1 : l === 2 ? HeadingLevel.HEADING_2 : HeadingLevel.HEADING_3, alignment: al(n), spacing: { before: 240, after: 120 }, children: runsOf(n.content, o).map((r) => run({ ...r, bold: true }, { size: sz + (l === 1 ? 6 : l === 2 ? 3 : 1), color: '000000', italics: l === 3 || r.italics })) }));
+        out.push(new Paragraph({ heading: l === 1 ? HeadingLevel.HEADING_1 : l === 2 ? HeadingLevel.HEADING_2 : HeadingLevel.HEADING_3, alignment: al(n), spacing: { before: 240, after: 120 }, ...flowDocx('heading', n.attrs), children: runsOf(n.content, o).map((r) => run({ ...r, bold: true }, { size: sz + (l === 1 ? 6 : l === 2 ? 3 : 1), color: '000000', italics: l === 3 || r.italics })) }));
         return;
       }
       case 'bulletList':
@@ -438,7 +474,9 @@ export async function docxBlob(json: JSONContent, title: string, o: ExportOpts =
         out.push(new Paragraph({ spacing: { after: 160 }, border: { bottom: { style: BorderStyle.SINGLE, size: 6, color: '999999', space: 1 } }, children: [] }));
         return;
       case 'table': {
-        const rows = (n.content ?? []).map((r) => new TableRow({ children: (r.content ?? []).map((c) => new TableCell({ children: cellParas(c, c.type === 'tableHeader'), shading: c.type === 'tableHeader' ? { type: 'clear' as never, color: 'auto', fill: 'F0F0F0' } : undefined, margins: { top: 60, bottom: 60, left: 100, right: 100 } })) }));
+        // Heading rows repeat at the top of each page (Table → Repeat heading rows); no row splits across two pages.
+        const head = n.attrs?.repeatHeader !== false ? headingRows(n) : 0;
+        const rows = (n.content ?? []).map((r, ri) => new TableRow({ tableHeader: ri < head, cantSplit: true, children: (r.content ?? []).map((c) => new TableCell({ children: cellParas(c, c.type === 'tableHeader', ri < headingRows(n)), shading: c.type === 'tableHeader' ? { type: 'clear' as never, color: 'auto', fill: 'F0F0F0' } : undefined, margins: { top: 60, bottom: 60, left: 100, right: 100 } })) }));
         const b = { style: BorderStyle.SINGLE, size: 4, color: '777777' };
         out.push(new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, rows, borders: { top: b, bottom: b, left: b, right: b, insideHorizontal: b, insideVertical: b } }), new Paragraph({ spacing: { after: 120 }, children: [] }));
         return;

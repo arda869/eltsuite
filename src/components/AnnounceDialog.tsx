@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { closeUnlessTyped, onBackdrop } from '../lib/ask';
+import { closeUnlessTyped } from '../lib/ask';
+import { Window } from './Window';
 import { doc, getDoc } from 'firebase/firestore';
 import type { JSONContent } from '@tiptap/react';
 import { db } from '../lib/firebase';
@@ -81,9 +82,20 @@ export function AnnounceDialog({ classId, roster, onClose }: { classId: string; 
   }
 
   return (
-    <div className="scrim" {...onBackdrop(() => void closeUnlessTyped(!!(text.trim() || link.trim()), onClose))}>
-      <div className="dialog ann-dialog" role="dialog" aria-label="Announcement" onClick={(e) => e.stopPropagation()}>
-        <h2 style={{ margin: 0 }}>Announcement</h2>
+    <Window
+      kicker="Announcement" title="Tell your class" label="Announcement" size="lg" className="ann-dialog"
+      onClose={() => void closeUnlessTyped(!!(text.trim() || link.trim()), onClose)}
+      note={err ? <span className="error" role="alert">{err}</span>
+        : scheduled && later && laterAt <= Date.now() ? <span className="error">Choose a time in the future.</span>
+        : done ? <span className="ann-done" role="status">{done}</span> : undefined}
+      actions={<>
+        <button type="button" className="btn" onClick={onClose}>
+          Close
+        </button>
+        <button type="button" className="btn primary" disabled={(!text.trim() && !(byEmail && body && plainOf(body).trim())) || !okLink || busy || (!all && !picked.length) || (scheduled && (!later || laterAt <= Date.now()))} onClick={send}>
+          {laterAt > Date.now() ? `Send ${toLocal(laterAt)}` : 'Send'}
+        </button>
+      </>}>
         <div className="ann-layout"><div className="ann-composer">
         <div className="ann-quick" role="group" aria-label="Quick announcements">{['Please open the next task.','Work with a partner.','You have two minutes left.','Let’s come back together.'].map(phrase => <button type="button" className="btn small-btn" key={phrase} disabled={busy} onClick={() => setText(phrase)}>{phrase}</button>)}</div>
         <textarea className="ann-input" aria-label="Announcement" value={text} maxLength={400} autoFocus placeholder="For example: Please open Task 4 and work in pairs." onChange={(e) => setText(e.target.value)} />
@@ -138,17 +150,6 @@ export function AnnounceDialog({ classId, roster, onClose }: { classId: string; 
           </div>
         )}
         </div><aside className="ann-preview" aria-label="As a learner"><span className="eyebrow">As a learner</span><div className="ann-preview-card">{pinned && <span className="ann-pin">Pinned</span>}<strong>{(user?.displayName || 'Your teacher').split(' ')[0]}</strong><p>{text.trim() || 'Your announcement appears here.'}</p>{link.trim() && okLink && <span className="ann-preview-link">{link.trim()}</span>}</div><p className="hint">{all ? 'Whole class' : `${picked.length} selected ${picked.length === 1 ? 'learner' : 'learners'}`} · {scheduled ? laterAt > Date.now() ? toLocal(laterAt) : 'Choose a future time' : 'Send now'}{withChime ? ' · Soft chime' : ''}</p></aside></div>
-        {scheduled && later && laterAt <= Date.now() && <span className="error">Choose a time in the future.</span>}
-        {err && <span className="error" role="alert">{err}</span>}
-        <span style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', alignItems: 'center' }}>
-          {done && <span className="ann-done" role="status">{done}</span>}
-          <button className="btn" onClick={onClose}>
-            Close
-          </button>
-          <button className="btn primary" disabled={(!text.trim() && !(byEmail && body && plainOf(body).trim())) || !okLink || busy || (!all && !picked.length) || (scheduled && (!later || laterAt <= Date.now()))} onClick={send}>
-            {laterAt > Date.now() ? `Send ${toLocal(laterAt)}` : 'Send'}
-          </button>
-        </span>
         {list.length > 0 && (
           <div className="ann-history">
             <span className="eyebrow">Board · all announcements</span>
@@ -189,7 +190,6 @@ export function AnnounceDialog({ classId, roster, onClose }: { classId: string; 
             })}
           </div>
         )}
-      </div>
-    </div>
+    </Window>
   );
 }

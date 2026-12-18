@@ -7,6 +7,8 @@ import { TaskRenderer } from '../components/TaskRenderer';
 import type { AnswerKey } from '../lib/questions';
 import { dockOpen } from '../components/ChatDock';
 import { Select } from '../components/Select';
+import { AssistWindow, creditNote } from '../components/Window';
+import '../ai/review-windows.css';
 
 type Mode = 'next' | 'edit' | 'differentiate' | 'answers';
 type Draft = { title?: string; instructions?: string; content?: JSONContent; key?: AnswerKey; notes?: string; summary?: string; entries?: { taskId: string; questionId: string; key: unknown; reason: string }[]; issues?: string[] };
@@ -101,23 +103,30 @@ export function FileLessonAi({ fileId, selectedTaskId, beforeOpen, onApplied, on
         {onOwnAi && <><hr className="lesson-support-sep" /><button type="button" className="btn small-btn" onClick={onOwnAi}>Use your own AI…</button></>}
       </div>
     </details>
-    {mode && dialogOpen && <div className="scrim" onMouseDown={event => { if (event.target === event.currentTarget) close(); }}>
-      <div className="dialog lf-ai-dialog" role="dialog" aria-modal="true" aria-label={labels[mode]}>
-        <div className="row-between"><h2>{labels[mode]}</h2><button type="button" className="icon-btn" aria-label="Close AI tool" onClick={close}>×</button></div>
-        {!result && <>
-          <label className="lf-ai-direction">What would you like? <span className="hint">{mode === 'edit' ? 'Required for editing' : 'Optional'}</span>
-            <textarea value={direction} onChange={event => setDirection(event.target.value)} maxLength={2500} disabled={busy || !!requestId} placeholder={mode === 'edit' ? 'Make the instructions shorter and clearer.' : mode === 'next' ? 'A pair task using today’s vocabulary.' : mode === 'differentiate' ? 'Add a word bank and an example.' : 'Accept both British and American spelling.'} />
-          </label>
-          {(mode === 'next' || mode === 'differentiate') && <Select label="Duration" value={minutes} options={[{ v: '0', label: 'Follow my request' }, ...[5, 10, 15, 20, 30, 45, 60].map(value => ({ v: String(value), label: `${value} minutes` }))]} search={false} disabled={busy || !!requestId} onChange={setMinutes} />}
-          {mode === 'next' && <p className="hint">Describe one activity or a sequence of parts. Include the level, learning aim and duration you want.</p>}
-          {mode === 'differentiate' && <Select label="Version" value={variantLabel} options={[{v:'Supported',label:'Supported'},{v:'Stretch',label:'Stretch'}]} onChange={value => setVariantLabel(value as 'Supported' | 'Stretch')} />}
-          <p className="hint">You will review the draft before it changes your lesson.</p>
-          {!requestId && <div className="lf-ai-generate-row"><AiButton type="button" credits={1} className="btn primary" disabled={busy || mode === 'edit' && !direction.trim()} onClick={() => void draft()}>{busy ? 'Preparing…' : 'Generate draft'}</AiButton>{mode === 'edit' && !direction.trim() && <span className="hint">Describe the changes you want to enable this.</span>}</div>}
-          {requestId && !result && <p role="status">{draftFailed ? 'This draft did not finish. Your lesson is unchanged. Start a new draft to revise your request or try again.' : error ? 'We could not confirm the draft status. Your lesson is unchanged. We will check again shortly.' : 'Your draft is being prepared. Full lessons with slower models can take up to 15 minutes. You can close this window and return to it.'}</p>}
-          {requestId && !result && !busy && <button type="button" className="btn" onClick={() => { setRequestId(''); setError(''); setDraftFailed(false); localStorage.removeItem(storageKey); }}>Start a new draft</button>}
-        </>}
-        {result && <section className="lf-ai-review" aria-label="Review AI draft">
-          <strong>Review before applying</strong>
+    {mode && dialogOpen && <AssistWindow kicker={<span className="ai-action-kicker"><AiMark size={14} />With AI</span>} title={labels[mode]} label={labels[mode]} onClose={close} outsideCloses={false}
+      className="lesson-tool-dialog ai-action-window lf-ai-dialog"
+      seeLabel={result ? 'Review before applying' : 'Preview'}
+      note={busy ? (result ? 'Saving…' : 'Preparing…') : result ? 'Nothing changes until you apply.' : requestId ? 'Your draft is saved.' : mode === 'edit' && !direction.trim() ? 'Describe the changes you want to enable this.' : creditNote(1)}
+      actions={<>
+        {requestId && !result && !busy && <button type="button" className="btn" onClick={() => { setRequestId(''); setError(''); setDraftFailed(false); localStorage.removeItem(storageKey); }}>Start a new draft</button>}
+        {result && <button type="button" className="btn" disabled={busy} onClick={() => { setResult(null); setRequestId(''); setError(''); setDraftFailed(false); localStorage.removeItem(storageKey); }}>Revise request or try again</button>}
+        {!requestId && !result && <AiButton type="button" credits={1} className="btn primary" disabled={busy || mode === 'edit' && !direction.trim()} onClick={() => void draft()}>{busy ? 'Preparing…' : 'Generate draft'}</AiButton>}
+        {result && <button type="button" className="btn primary" disabled={busy || mode === 'answers' && !result.entries?.length} onClick={() => void apply()}>{busy ? 'Saving…' : mode === 'answers' ? 'Apply answer key' : mode === 'edit' ? 'Apply changes' : 'Add task to lesson'}</button>}
+      </>}
+      ask={<>
+        <label className="lf-ai-direction">What would you like? <span className="hint">{mode === 'edit' ? 'Required for editing' : 'Optional'}</span>
+          <textarea value={direction} onChange={event => setDirection(event.target.value)} maxLength={2500} disabled={busy || !!requestId} placeholder={mode === 'edit' ? 'Make the instructions shorter and clearer.' : mode === 'next' ? 'A pair task using today’s vocabulary.' : mode === 'differentiate' ? 'Add a word bank and an example.' : 'Accept both British and American spelling.'} />
+        </label>
+        {(mode === 'next' || mode === 'differentiate') && <Select label="Duration" value={minutes} options={[{ v: '0', label: 'Follow my request' }, ...[5, 10, 15, 20, 30, 45, 60].map(value => ({ v: String(value), label: `${value} minutes` }))]} search={false} disabled={busy || !!requestId} onChange={setMinutes} />}
+        {mode === 'next' && <p className="hint">Describe one activity or a sequence of parts. Include the level, learning aim and duration you want.</p>}
+        {mode === 'differentiate' && <Select label="Version" value={variantLabel} options={[{v:'Supported',label:'Supported'},{v:'Stretch',label:'Stretch'}]} disabled={busy || !!requestId} onChange={value => setVariantLabel(value as 'Supported' | 'Stretch')} />}
+        <p className="hint">You will review the draft before it changes your lesson.</p>
+        {error && <p role="alert" className="lf-copy-error">{error}</p>}
+      </>}
+      see={<>
+        {!requestId && !result && <p className="wn-see-empty">Your draft appears here. Nothing changes until you apply.</p>}
+        {requestId && !result && <p role="status">{draftFailed ? 'This draft did not finish. Your lesson is unchanged. Start a new draft to revise your request or try again.' : error ? 'We could not confirm the draft status. Your lesson is unchanged. We will check again shortly.' : 'Your draft is being prepared. Full lessons with slower models can take up to 15 minutes. You can close this window and return to it.'}</p>}
+        {result && <div className="lf-ai-review">
           {result.title && <h3>{result.title}</h3>}
           {result.instructions && <p>{result.instructions}</p>}
           {result.summary && <p>{result.summary}</p>}
@@ -125,11 +134,7 @@ export function FileLessonAi({ fileId, selectedTaskId, beforeOpen, onApplied, on
           {result.entries && <ul>{result.entries.map((entry, index) => <li key={index}>Task {entry.taskId}, question {entry.questionId}: {JSON.stringify(entry.key)}{entry.reason && ` — ${entry.reason}`}</li>)}</ul>}
           {result.issues?.map((issue, index) => <p className="hint" key={index}>{issue}</p>)}
           {result.notes && <details><summary>Teacher notes</summary><p style={{ whiteSpace: 'pre-wrap' }}>{result.notes}</p></details>}
-          <button type="button" className="btn primary" disabled={busy || mode === 'answers' && !result.entries?.length} onClick={() => void apply()}>{busy ? 'Saving…' : mode === 'answers' ? 'Apply answer key' : mode === 'edit' ? 'Apply changes' : 'Add task to lesson'}</button>
-          <button type="button" className="btn" disabled={busy} onClick={() => { setResult(null); setRequestId(''); setError(''); setDraftFailed(false); localStorage.removeItem(storageKey); }}>Revise request or try again</button>
-        </section>}
-        {error && <p role="alert" className="lf-copy-error">{error}</p>}
-      </div>
-    </div>}
+        </div>}
+      </>} />}
   </>;
 }

@@ -1,13 +1,13 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
+import { useState, type ReactNode } from 'react';
 import { UiIcon } from './UiIcon';
 import { NSelect } from './Select';
+import { PeoplePicker, PersonRow, Window, showToast, type PersonOption } from './Window';
 import { copyText } from '../lib/copyText';
 import './share.css';
 
-// One share window for everything in ELT Suite, laid out the way people know from other apps:
-// “Share ‘name’”, a field to add people (suggestions as soon as it is clicked), the people with
-// access and what each can do, general access, then Copy link and Done.
+// One share window for everything in ELT Suite (board 08, row 54), on the shared window: the kicker
+// “Share”, the title “Share ‘name’”, one search for the people and classes to add (chips for the
+// chosen), the people with access and what each can do, general access, then Copy link and Done.
 
 export function ShareShell({ name, onClose, link, linkNote, children, help }: {
   name: string;
@@ -18,50 +18,43 @@ export function ShareShell({ name, onClose, link, linkNote, children, help }: {
   children: ReactNode;
   help?: string;
 }) {
-  const [copied, setCopied] = useState('');
-  const box = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', k);
-    return () => window.removeEventListener('keydown', k);
-  }, [onClose]);
+  const [copyError, setCopyError] = useState('');
   const copy = async () => {
+    setCopyError('');
     try {
       const url = typeof link === 'function' ? await link() : link;
       if (!url) return;
       await copyText(url);
-      setCopied(linkNote || 'Link copied');
-      window.setTimeout(() => setCopied(''), 2400);
+      showToast(linkNote || 'Link copied');
     } catch {
-      setCopied('We couldn’t copy the link. Try again.');
+      setCopyError('We couldn’t copy the link. Try again.');
     }
   };
-  return createPortal(
-    <div className="s2-back" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div ref={box} className="s2" role="dialog" aria-modal="true" aria-label={`Share “${name}”`}>
-        <header className="s2-head">
-          <h2>Share <span>“{name}”</span></h2>
-          {help && <a className="s2-ic" href={help} target="_blank" rel="noopener noreferrer" aria-label="Help with sharing" data-tip="Help"><UiIcon name="help" size={20} /></a>}
-        </header>
-        <div className="s2-body">{children}</div>
-        <footer className="s2-foot">
-          {link ? (
-            <button type="button" className="s2-copy" onClick={() => void copy()}>
-              <UiIcon name="link" size={17} /> Copy link
-            </button>
-          ) : <span />}
-          {copied && <span className="s2-toast" role="status">{copied}</span>}
-          <button type="button" className="s2-done" onClick={onClose}>Done</button>
-        </footer>
-      </div>
-    </div>,
-    document.body,
+  return (
+    <Window
+      kicker="Share"
+      title={<>Share “{name}”</>}
+      label={`Share “${name}”`}
+      onClose={onClose}
+      size="md"
+      className="s2"
+      bodyClassName="s2-body"
+      headActions={help && <a className="win-btn" href={help} target="_blank" rel="noopener noreferrer" aria-label="Help with sharing" data-tip="Help"><UiIcon name="help" size={17} /></a>}
+      note={copyError && <span className="s2-msg err" role="alert">{copyError}</span>}
+      actions={<>
+        {link && <button type="button" className="btn s2-copy" onClick={() => void copy()}><UiIcon name="link" size={16} /> Copy link</button>}
+        <button type="button" className="btn primary s2-done" onClick={onClose}>Done</button>
+      </>}
+    >
+      {children}
+    </Window>
   );
 }
 
-export type Pick = { key: string; name: string; sub?: string; face?: ReactNode };
+export type Pick = PersonOption;
 
-// The “Add people” field: chips for the people chosen, suggestions under it.
+// The “Add people” field: the shared people picker, opening under the field while it is in use,
+// with what the chosen people can do at the end of the field.
 export function AddPeople({ placeholder, options, picked, onPick, onUnpick, roleSelect, loading }: {
   placeholder: string;
   options: Pick[];
@@ -71,69 +64,24 @@ export function AddPeople({ placeholder, options, picked, onPick, onUnpick, role
   roleSelect?: ReactNode;
   loading?: boolean;
 }) {
-  const [q, setQ] = useState('');
-  const [open, setOpen] = useState(false);
-  const [hi, setHi] = useState(0);
-  const input = useRef<HTMLInputElement>(null);
-  const s = q.trim().toLowerCase();
-  const found = options.filter((p) => !picked.some((x) => x.key === p.key) && (!s || `${p.name} ${p.sub ?? ''}`.toLowerCase().includes(s))).slice(0, 7);
-  useEffect(() => setHi(0), [q]);
-  const pick = (p: Pick) => { onPick(p); setQ(''); input.current?.focus(); };
   return (
-    <div className={'s2-add' + (open ? ' on' : '') + (picked.length ? ' has' : '')}>
-      <div className="s2-field" onMouseDown={(e) => { if (e.target === e.currentTarget) { e.preventDefault(); input.current?.focus(); } }}>
-        <span className="s2-float">{placeholder}</span>
-        <span className="s2-chips">
-          {picked.map((p) => (
-            <span key={p.key} className="s2-chip">
-              {p.face}
-              {p.name}
-              <button type="button" aria-label={`Remove ${p.name}`} onClick={() => onUnpick(p.key)}>×</button>
-            </span>
-          ))}
-          <input
-            ref={input}
-            value={q}
-            onChange={(e) => (setQ(e.target.value), setOpen(true))}
-            onFocus={() => setOpen(true)}
-            onBlur={() => window.setTimeout(() => setOpen(false), 150)}
-            onKeyDown={(e) => {
-              if (e.key === 'ArrowDown') { e.preventDefault(); setHi((h) => Math.min(found.length - 1, h + 1)); }
-              else if (e.key === 'ArrowUp') { e.preventDefault(); setHi((h) => Math.max(0, h - 1)); }
-              else if (e.key === 'Enter' && found[hi]) { e.preventDefault(); pick(found[hi]); }
-              else if (e.key === 'Backspace' && !q && picked.length) onUnpick(picked[picked.length - 1].key);
-            }}
-            aria-label={placeholder}
-            role="combobox"
-            aria-expanded={open && found.length > 0}
-            autoComplete="off"
-          />
-        </span>
-        {roleSelect && picked.length > 0 && <span className="s2-role">{roleSelect}</span>}
-      </div>
-      {open && (found.length > 0 || loading || s) && (
-        <div className="s2-sugg" role="listbox">
-          {loading && !found.length ? <span className="s2-empty">One moment…</span> : !found.length ? <span className="s2-empty">No one found for “{q.trim()}”.</span> : found.map((p, i) => (
-            <button key={p.key} type="button" role="option" aria-selected={i === hi} className={i === hi ? 'on' : ''} onMouseDown={(e) => e.preventDefault()} onMouseEnter={() => setHi(i)} onClick={() => pick(p)}>
-              <span className="s2-face">{p.face ?? <span className="s2-ini">{p.name.trim().slice(0, 1).toUpperCase()}</span>}</span>
-              <span className="s2-who"><b>{p.name}</b>{p.sub && <span>{p.sub}</span>}</span>
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
+    <PeoplePicker
+      popup
+      label={placeholder}
+      placeholder={placeholder + '…'}
+      options={options}
+      picked={picked}
+      onPick={onPick}
+      onUnpick={onUnpick}
+      loading={loading}
+      field={picked.length > 0 ? roleSelect : undefined}
+    />
   );
 }
 
 // One person (or class) with access, and what they can do.
 export function AccessRow({ face, name, sub, right }: { face: ReactNode; name: string; sub?: string; right?: ReactNode }) {
-  return (
-    <div className="s2-row">
-      <span className="s2-face">{face}</span>
-      <span className="s2-who"><b>{name}</b>{sub && <span>{sub}</span>}</span>
-      <span className="s2-right">{right}</span>
-    </div>
-  );
+  return <PersonRow face={face} name={name} sub={sub} right={right} />;
 }
 
 // A role menu that also removes the person, as in the familiar share windows.
@@ -147,13 +95,13 @@ export function RoleMenu<K extends string>({ value, roles, onChange, onRemove, l
   );
 }
 
-// General access: who can open it with the link.
+// General access: who can open it with the link, as a row like the people above it.
 export function GeneralAccess({ open, children, about }: { open: boolean; children: ReactNode; about: string }) {
   return (
     <section className="s2-gen">
-      <h3>General access</h3>
+      <h3 className="wn-label">General access</h3>
       <div className={'s2-gen-row' + (open ? ' open' : '')}>
-        <span className="s2-gen-ic"><UiIcon name={open ? 'link' : 'lock'} size={18} /></span>
+        <span className="s2-gen-ic"><UiIcon name={open ? 'link' : 'lock'} size={16} /></span>
         <span className="s2-gen-c">
           <span className="s2-gen-sel">{children}</span>
           <span className="s2-gen-about">{about}</span>

@@ -1,4 +1,5 @@
 import { DestinationPicker } from '../../components/WorkWindows';
+import { Window, WinRail } from '../../components/Window';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { EditorContent, useEditor, type Editor, type JSONContent } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
@@ -220,11 +221,15 @@ export function LinkLesson({ uid, onPick, onClose }: { uid: string; onPick: (r: 
   }, [classKey,!!classes]); // eslint-disable-line react-hooks/exhaustive-deps
   const shown = (lessons ?? []).filter(lesson => !classId || lesson.classId === classId);
   const selected = lessons?.find(lesson => lesson.classId + '/' + lesson.id === picked);
-  return <div className="scrim" onMouseDown={event => event.target === event.currentTarget && onClose()}><div className="dialog jw-link" role="dialog" aria-modal="true" aria-label="Link a lesson"><h2>Link a lesson</h2><label className="field"><span>Class</span><NSelect value={classId} onChange={event => setClassId(event.target.value)} aria-label="Class"><option value="">All classes</option>{active.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</NSelect></label>
-    <DestinationPicker label="Lessons" items={shown.map(lesson => ({id:lesson.classId + '/' + lesson.id,label:lesson.title,detail:lesson.className + (lesson.at ? ' · ' + new Date(lesson.at).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}) : ''),icon:'lesson'}))} selected={picked} onSelect={setPicked} loading={lessons === null} breadcrumbs="Recent lessons" empty="No lessons in these classes yet."/>
-    {selected && <div className="destination-summary"><strong>{selected.title}</strong><br/>{selected.className}{selected.at ? ' · ' + shortDay(selected.at) : ''}</div>}{error && <p className="error" role="alert">{error}</p>}
-    <span className="pe-actions"><span style={{flex:1}}/><button type="button" className="btn" onClick={onClose}>Cancel</button><button type="button" className="btn primary" disabled={!selected} onClick={() => selected && onPick({classId:selected.classId,itemId:selected.id,title:selected.title,className:selected.className})}>Link lesson</button></span>
-  </div></div>;
+  return <Window kicker="Journal" title="Link a lesson" label="Link a lesson" onClose={onClose} size="lg" steady className="wn-dest jw-link-win" bodyClassName="wn-split"
+    note={selected ? <>Links to <b>{selected.title}</b> · {selected.className}{selected.at ? ' · ' + shortDay(selected.at) : ''}</> : 'Choose a lesson to link'}
+    actions={<><button type="button" className="btn" onClick={onClose}>Cancel</button><button type="button" className="btn primary" disabled={!selected} onClick={() => selected && onPick({classId:selected.classId,itemId:selected.id,title:selected.title,className:selected.className})}>Link lesson</button></>}>
+    <WinRail label="Class" items={[{ k: '', label: 'All classes', icon: 'groups' }, ...active.map(item => ({ k: item.id, label: item.name, icon: 'classes' }))]} value={classId} onChange={setClassId} />
+    <div className="wn-pages"><div className="wn-page on">
+      <DestinationPicker label="Lessons" items={shown.map(lesson => ({id:lesson.classId + '/' + lesson.id,label:lesson.title,detail:lesson.className + (lesson.at ? ' · ' + new Date(lesson.at).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}) : ''),icon:'lesson'}))} selected={picked} onSelect={setPicked} loading={lessons === null} breadcrumbs="Recent lessons" empty="No lessons in these classes yet."/>
+      {error && <p className="error" role="alert">{error}</p>}
+    </div></div>
+  </Window>;
 }
 
 // The journal's front page.

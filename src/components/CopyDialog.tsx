@@ -1,4 +1,5 @@
 import { DestinationPicker } from './WorkWindows';
+import { Window } from './Window';
 import { useEffect, useState } from 'react';
 import { collection, doc, getDoc, getDocs } from 'firebase/firestore';
 import { db } from '../lib/firebase';
@@ -62,22 +63,15 @@ export function CopyDialog({ kind, fromClass, itemId, taskId, title, onClose, on
   }
 
   return (
-    <div className="scrim" onClick={() => !busy && onClose()}>
-      <div className="dialog" role="dialog" aria-label="Copy to" onClick={(e) => e.stopPropagation()}>
-        <h2 style={{ margin: 0 }}>Copy “{title}”</h2>
+    <Window kicker="Copy" title={<>Copy “{title}”</>} label="Copy to" onClose={onClose} closeDisabled={busy} size="md" steady className="wn-dest"
+      actions={<>
+        <button type="button" className="btn" onClick={onClose} disabled={busy}>Cancel</button>
+        <button type="button" className="btn primary" disabled={busy || !toClass || (kind === 'task' && !toItem)} onClick={go}>{busy ? 'Copying…' : 'Copy'}</button>
+      </>}>
         <DestinationPicker label={stage === 'class' ? 'Classes' : 'Lessons'} items={stage === 'class' ? classes.map(c => ({id:c.id,label:c.name,detail:c.id === fromClass ? 'This class' : 'Editable class',icon:'groups'})) : lessons.map(lesson => ({id:lesson.id,label:lesson.name,detail:lesson.id === itemId && toClass === fromClass ? 'This lesson' : classes.find(c => c.id === toClass)?.name,icon:'lesson'}))} selected={stage === 'class' ? toClass : toItem} onSelect={id => {if(stage === 'class'){setToClass(id);if(kind === 'task')setStage('lesson');}else setToItem(id);}} breadcrumbs={stage === 'class' ? 'Your classes' : <>Your classes / {classes.find(c => c.id === toClass)?.name}</>} onBack={stage === 'lesson' ? () => setStage('class') : undefined} empty={stage === 'class' ? 'No editable classes are available.' : 'This class has no lessons yet.'}/>
         <div className="destination-summary"><strong>Copy to {classes.find(c => c.id === toClass)?.name || 'a class'}{kind === 'task' && toItem ? ` / ${lessons.find(lesson => lesson.id === toItem)?.name || 'lesson'}` : ''}</strong><br/>{kind === 'lesson' ? 'The copied lesson starts hidden from learners until you show it.' : 'The task is added at the end of the lesson.'}</div>
         {hasDocs && <CollabChoice value={collab} onChange={setCollab} />}
-        {err && <span className="error">{err}</span>}
-        <span style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-          <button className="btn" onClick={onClose}>
-            Cancel
-          </button>
-          <button className="btn primary" disabled={busy || !toClass || (kind === 'task' && !toItem)} onClick={go}>
-            {busy ? 'Copying…' : 'Copy'}
-          </button>
-        </span>
-      </div>
-    </div>
+        {err && <span className="error" role="alert">{err}</span>}
+    </Window>
   );
 }

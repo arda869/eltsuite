@@ -31,7 +31,6 @@
 .ai-comparison > section > h3 { font: 600 13px var(--sans); margin: 0 0 12px; color: var(--muted); }
 .ai-comparison-proposed { border-color: var(--accent-text) !important; }
 .ai-comparison-proposed mark { color: inherit; background: color-mix(in srgb, var(--accent-text) 13%, var(--paper)); }
-.copy-success-toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); z-index: 5000; background: #e7f5eb; border: 1px solid #b1d5bd; color: #205e3d; border-radius: 10px; padding: 12px 20px; display: flex; align-items: center; gap: 10px; box-shadow: 0 4px 18px #18372326; font: 600 14px var(--sans); pointer-events: none; }
 .library-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .library-toolbar > input { min-width: 160px; flex: 1; }
 .library-options { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; width: 100%; }
@@ -54,3 +53,16 @@
 .hub-pick__part { cursor: pointer; }
 .hub-pick__part input { width: 18px; height: 18px; accent-color: var(--accent); }
 .library-task-row small { display: block; margin-top: 4px; color: var(--muted); }
+
+/* Destination windows on the shared window (board 08, picker pattern): one size; the list fills it. */
+.wn.wn-dest { --wn-h: 620px; }
+.wn-dest .destination-picker { flex: 1 1 auto; }
+.wn-dest .destination-list { flex: 1 1 auto; max-height: none; }
+.ma-move-win .wn-head-more .ma-move-chip { cursor: default; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-block; line-height: 28px; }
+.jw-link-win .wn-pages .wn-page { min-height: 0; }
+/* Lesson recap is a shared window (components/Window.tsx): the learners and your comment on the
+   left, the recap as the learner sees it on the right. */
+.wn.recap-dialog { --wn-h: 760px; }
+.recap-dialog .recap-people { flex: none; max-height: 208px; }
+.recap-dialog .recap-overview, .recap-dialog .recap-attendance-check { flex: none; }
+.recap-dialog .recap-preview { flex: none; max-height: none; overflow: visible; background: var(--paper); }
