@@ -6,6 +6,9 @@
 // step's result, and a delete is followed by the check (which goes by what the step before it was
 // asked to do, not by the box a second time). The steps' own shell is run here with a stand-in for
 // node, so nothing reaches Firebase.
+//
+// It also reads scripts/remove-standalone-tasks.mjs as text and pins the two places where it can change
+// the database, and that both checks stay in the pull request checks.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -186,6 +189,39 @@ test('left unticked it can only preview; only the ticked box deletes', () => {
   assert.deepEqual(failed.outputs, { asked: '--confirm' });
   done(failed);
   done(unset, ticked);
+});
+
+// The script itself, read as text. What it does to data is proved on the emulator
+// (test/remove-standalone-tasks.mjs); this pins the few places where it can do anything at all, so a
+// later edit cannot add another way to write without this failing first.
+test('the script can change the database in two places only, never builds a path, and both checks stay in the pull request checks', () => {
+  const code = readFileSync(new URL(`../${SCRIPT}`, import.meta.url), 'utf8').split('\n').filter((l) => !l.trim().startsWith('//')).join('\n');
+  const calls = (names) => code.match(new RegExp(`\\.(${names})\\s*\\(`, 'g')) ?? [];
+  // One field cleared, one record deleted. (FieldValue.delete() is the other .delete: it names the field to clear.)
+  assert.deepEqual(calls('set|update|delete|create|add|recursiveDelete|batch|bulkWriter|commit|getAll').sort(), ['.add(', '.delete(', '.delete(', '.update('], 'Another call that can write has appeared.');
+  assert.equal(code.match(/\.add\(/g).length, 1);
+  assert.ok(code.includes('linkedTo.add(target)'), 'The one .add( is a list in memory, not a record.');
+  assert.ok(code.includes('done = await ref.update({ [at.field]: FieldValue.delete() }, { lastUpdateTime: before.updateTime });'), 'The one update clears the link, and only if the task is as it was read.');
+  assert.equal(code.match(/FieldValue\./g).length, 1);
+  assert.match(code, /async function remove\(ref, task\) \{\n {2}if \(!standalone\(task\) \|\| \(ref\.path !== task\.path && !ref\.path\.startsWith\(task\.path \+ '\/'\)\)\) throw new Stop\([^\n]+\n {2}await ref\.delete\(\);\n\}/, 'The one delete refuses anything that is not a standalone task or under one.');
+  assert.ok(code.includes("return p.length === 4 && p[0] === 'users' && p[2] === 'libTasks';"), 'A standalone task is users/{uid}/libTasks/{id} and nothing else.');
+  // The only transaction is the read at an exact past time.
+  assert.deepEqual(calls('runTransaction'), ['.runTransaction(']);
+  assert.ok(code.includes('db.runTransaction((tx) => tx.get(ref), { readOnly: true, readTime: done.writeTime })'));
+  // It never makes a path out of what it has read: it only acts on records its own listings gave it.
+  assert.deepEqual(calls('doc|collection'), [], 'The script must not build a path to a record.');
+  assert.deepEqual(calls('collectionGroup'), ['.collectionGroup(']);
+  assert.deepEqual([...code.matchAll(/every\('([A-Za-z]+)'/g)].map((m) => m[1]), ['libTasks', 'tasks'], 'It lists standalone tasks and lesson tasks, and nothing else.');
+  // Firestore only: no Realtime Database, sign-in accounts or files.
+  assert.deepEqual(code.match(/deps\('[^']+'\)/g), ["deps('firebase-admin/app')", "deps('firebase-admin/firestore')"]);
+  // Nothing from outside steers it but these, and none of them widens what it touches.
+  assert.deepEqual([...new Set(code.match(/process\.env\.[A-Z_]+/g))].sort(), ['process.env.CLEANUP_SUMMARY_ONLY', 'process.env.FIRESTORE_EMULATOR_HOST', 'process.env.GCLOUD_PROJECT', 'process.env.GITHUB_ACTIONS']);
+  assert.ok(code.includes("const CONFIRM = args.includes('--confirm');") && code.includes("if (args.some((a) => a !== '--confirm' && a !== '--check') || (CONFIRM && CHECK)) {"));
+
+  const checks = readFileSync(new URL('../.github/workflows/pr-checks.yml', import.meta.url), 'utf8');
+  assert.ok(checks.includes("emulators:exec --only firestore --project demo-remove-standalone-tasks 'node test/remove-standalone-tasks.mjs'"), 'The emulator test must stay in the pull request checks.');
+  assert.ok(checks.includes('node --test test/remove-standalone-tasks-workflow.test.mjs'), 'This test must stay in the pull request checks.');
+  assert.equal(/continue-on-error/.test(checks.slice(checks.indexOf('\n  standalone-tasks:'))), false, 'A failure of these checks must fail the pull request.');
 });
 
 test("the script's result is the step's result, and what it printed is on the summary page", () => {
