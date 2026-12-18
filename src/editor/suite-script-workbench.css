@@ -74,3 +74,15 @@ body:has(.ss-dock) .aw-back { z-index: 10010; }
 .ss-source__toolbar.ss-bar .ss-source__format:hover:not(:disabled) { filter: none; background: #31404e; color: #fff; }
 /* The line numbers scroll exactly with the code: the same bottom space and the same text size. */
 .ss-source .ss-source__gutter { padding-bottom: 60px; }
+
+/* Paper preview beside the code: the task as it prints, updated each time the script saves. */
+.ss-source__workspace.has-preview { grid-template-columns: minmax(0, 1fr) minmax(280px, 36%); }
+.sss-preview { display: flex; flex-direction: column; min-width: 0; min-height: 0; border-left: 1px solid #26313b; background: #e9e7e2; }
+.sss-preview header { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 16px; border-bottom: 1px solid #26313b; background: #1b222a; }
+.sss-preview header strong { color: #eef2f3; font: 800 10px var(--sans, Karla, Arial, sans-serif); letter-spacing: .14em; text-transform: uppercase; }
+.sss-preview header span { margin-left: auto; color: #9fb0ba; font: 12px var(--sans, Karla, Arial, sans-serif); }
+.sss-preview .sh-task-preview { flex: 1; min-height: 0; padding: 16px; overflow: auto; }
+.sss-preview .sh-task-preview__paper { padding: 24px; border-radius: 4px; background: #fff; box-shadow: 0 1px 2px #0002, 0 8px 24px #0001; }
+@media (max-width: 1100px) { .ss-source__workspace.has-preview { grid-template-columns: minmax(0, 1fr); } .sss-preview { display: none; } }
+body[data-size="standard"] .ss-source__workspace.has-preview { grid-template-columns: minmax(0, 1fr); }
+body[data-size="standard"] .sss-preview { display: none; }
