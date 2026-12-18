@@ -125,6 +125,8 @@ jobs:
           if-no-files-found: ignore
       - name: Designer and Classes visual regression checks
         run: node --test --test-concurrency=1 test/classes-picture-width.mjs test/classes-picture-zoom.mjs test/designer-chart-legend.mjs test/map-symbol-semantics.mjs test/messages-settings-menu-phone.mjs test/designer-download-menu-keys.mjs
+      - name: Designer resized copies, guides and bleed, page choice, print checks and making in bulk
+        run: node --test --test-concurrency=1 test/designer-print.test.mjs test/designer-print-tools.mjs
       - name: Save Classes picture zoom screenshots
         if: always()
         uses: actions/upload-artifact@v4
