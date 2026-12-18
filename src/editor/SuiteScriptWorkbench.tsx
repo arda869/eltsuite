@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { SuiteScriptIcon } from './SuiteScriptTools';
-import { AiMark, CreditCost } from '../components/AiMark';
+import { AiButton } from '../components/AiMark';
 import { PopoutSizeSwitch } from '../components/PopoutSizeSwitch';
 import type { PopoutSize } from '../components/LivePopout';
 import { problemFocus } from '../../functions/ai/suite-script-excerpt.js';
@@ -184,7 +184,7 @@ export type SuiteScriptProblem = { line?: number; text: string };
 /** Every problem with its line. Choose one to go there. Fix with AI is offered when a line can be fixed. */
 export function SuiteScriptProblems({ problems, onGo, onFix, onClose }: { problems: SuiteScriptProblem[]; onGo: (line: number) => void; onFix?: () => void; onClose: () => void }) {
   return <section className="ss-problems" aria-label="Problems">
-    <header><strong>Problems</strong><span className="ss-problems__count">{problems.length}</span>{onFix && problems.some(problem => problem.line) && <button type="button" className="ss-problems__fix" onClick={onFix}><AiMark size={16} />Fix with AI <CreditCost credits={1} /></button>}<button type="button" className="ss-problems__close" onClick={onClose} aria-label="Close problems" data-tip="Close (Ctrl Shift M)"><SuiteScriptIcon name="close" size={14} /></button></header>
+    <header><strong>Problems</strong><span className="ss-problems__count">{problems.length}</span>{onFix && problems.some(problem => problem.line) && <AiButton type="button" className="ss-problems__fix" credits={1} onClick={onFix}>Fix with AI</AiButton>}<button type="button" className="ss-problems__close" onClick={onClose} aria-label="Close problems" data-tip="Close (Ctrl Shift M)"><SuiteScriptIcon name="close" size={14} /></button></header>
     {problems.length ? <ol>{problems.map((problem, index) => <li key={index}><button type="button" onClick={() => problem.line && onGo(problem.line)} disabled={!problem.line}><span className="ss-problems__line">{problem.line ? `Line ${problem.line}` : 'Script'}</span><span>{problem.text}</span></button></li>)}</ol> : <p className="ss-problems__empty">No problems. Each change that reads correctly is saved to the lesson as you type.</p>}
   </section>;
 }

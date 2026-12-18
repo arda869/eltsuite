@@ -21,7 +21,9 @@ body:has(.ss-dock) .aw-back { z-index: 10010; }
 .ss-bar .ss-bar__tools { display: inline-flex; align-items: center; gap: 4px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .ss-bar .ss-bar__tools::-webkit-scrollbar { display: none; }
 .ss-bar .ss-bar__sep { flex: 0 0 1px; height: 20px; margin: 0 4px; background: #3a4752; }
-.ss-source__toolbar.ss-bar button { height: 32px; min-width: 32px; padding: 0 8px; border-color: transparent; }
+.ss-source__toolbar.ss-bar button { height: 30px; min-width: 30px; padding: 0 8px; border-color: transparent; }
+/* Icon buttons are 30 px squares, the icon centred: the small height for a row of controls. */
+.ss-bar .ss-bar__tools > button:not(.is-word), .ss-bar .ss-window-controls > button { display: inline-grid; place-items: center; width: 30px; padding: 0; }
 .ss-source__toolbar.ss-bar button:hover, .ss-source__toolbar.ss-bar button:focus-visible { border-color: #4b5a66; }
 .ss-source__toolbar.ss-bar button.is-word { border-color: #40505d; }
 .ss-window-controls { display: inline-flex; gap: 4px; margin-left: auto; padding-left: 8px; }
