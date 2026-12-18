@@ -28,6 +28,52 @@ export function sideBySide(before: string[], after: string[], firstLine = 1): Ro
   return rows;
 }
 
+type Shown = Row | { gap: number };
+/** Long runs of unchanged lines fold away, keeping two lines on each side of a change. */
+export function foldUnchanged(rows: Row[], keep = 2): Shown[] {
+  const near = rows.map((_, index) => rows.slice(Math.max(0, index - keep), index + keep + 1).some(row => row.changed));
+  const out: Shown[] = [];
+  for (let index = 0; index < rows.length;) {
+    if (near[index]) { out.push(rows[index]); index++; continue; }
+    let end = index; while (end < rows.length && !near[end]) end++;
+    if (end - index > 1) out.push({ gap: end - index }); else out.push(rows[index]);
+    index = end;
+  }
+  return out;
+}
+
+/** Lines now and as they would be, side by side. One table for Fix with AI and for an answer from the teacher’s own AI. */
+export function SuiteScriptDiff({ before, after, from = 1, label }: { before: string[]; after: string[]; from?: number; label: string }) {
+  return <table className="ss-diff" aria-label={`Lines from ${from}`}>
+    <colgroup><col className="ss-diff__ncol" /><col /><col className="ss-diff__ncol" /><col /></colgroup>
+    <thead><tr><th colSpan={2}>Now</th><th colSpan={2}>{label}</th></tr></thead>
+    <tbody>{foldUnchanged(sideBySide(before, after, from)).map((row, index) => 'gap' in row
+      ? <tr key={index} className="ss-diff__gap"><td colSpan={4}>{row.gap} unchanged lines</td></tr>
+      : <tr key={index} className={row.changed ? 'is-changed' : ''}>
+        <td className="ss-diff__n">{row.left?.line ?? ''}</td><td className={row.changed && row.left ? 'ss-diff-removed' : row.changed ? 'ss-diff-empty' : ''}>{row.left ? row.left.text || ' ' : ''}</td>
+        <td className="ss-diff__n">{row.right?.line ?? ''}</td><td className={row.changed && row.right ? 'ss-diff-added' : row.changed ? 'ss-diff-empty' : ''}>{row.right ? row.right.text || ' ' : ''}</td>
+      </tr>)}</tbody>
+  </table>;
+}
+
+/**
+ * An answer pasted back from the teacher’s own AI, compared with what is there now. Nothing changes until
+ * the teacher chooses “Use the answer”; then it goes into the editor like any other edit.
+ */
+export function SuiteScriptAnswerReview({ before, after, onUse, onClose }: { before: string; after: string; onUse: () => void; onClose: () => void }) {
+  const rows = sideBySide(before.split('\n'), after.split('\n'));
+  const changed = rows.filter(row => row.changed).length;
+  return <div className="ss-tools-overlay"><section className="ss-repair-review" role="dialog" aria-modal="true" aria-label="Review your AI’s answer">
+    <header><h3>Your AI’s answer</h3><span className="ss-repair-review__scope">Check it against what’s there now.</span></header>
+    {changed ? <div className="ss-repair-review__changes"><SuiteScriptDiff before={before.split('\n')} after={after.split('\n')} label="Your AI’s answer" /></div> : <p className="ss-repair-review__summary">The answer is the same as what’s there now.</p>}
+    <footer>
+      <span className="ss-repair-review__count"><strong>{changed === 1 ? '1 line changes.' : `${changed} lines change.`}</strong> Nothing changes until you choose “Use the answer”.</span>
+      <button type="button" onClick={onClose}>Dismiss</button>
+      <button type="button" className="ss-repair-review__use" disabled={!changed} onClick={() => { onUse(); onClose(); }}>Use the answer</button>
+    </footer>
+  </section></div>;
+}
+
 /**
  * Fix with AI. The click that opened this showed the credit, so the request starts at once. Only the
  * lines with problems go (the server cuts them out). Nothing changes until the teacher chooses “Use the fix”.
@@ -65,13 +111,7 @@ export function SuiteScriptRepair({ source, problems, scope, destination, valida
     {error && <p className="ss-repair-error" role="alert">{error}</p>}
     {suggestion && <>
       <p className="ss-repair-review__summary">{suggestion.summary}</p>
-      <div className="ss-repair-review__changes">{changes.map(change => <table key={change.id} className="ss-diff" aria-label={`Lines from ${change.from}`}>
-        <thead><tr><th colSpan={2}>Now</th><th colSpan={2}>With the fix</th></tr></thead>
-        <tbody>{sideBySide(change.before, change.after, change.from).map((row, index) => <tr key={index} className={row.changed ? 'is-changed' : ''}>
-          <td className="ss-diff__n">{row.left?.line ?? ''}</td><td className={row.changed && row.left ? 'ss-diff-removed' : row.changed ? 'ss-diff-empty' : ''}>{row.left ? row.left.text || ' ' : ''}</td>
-          <td className="ss-diff__n">{row.right?.line ?? ''}</td><td className={row.changed && row.right ? 'ss-diff-added' : row.changed ? 'ss-diff-empty' : ''}>{row.right ? row.right.text || ' ' : ''}</td>
-        </tr>)}</tbody>
-      </table>)}</div>
+      <div className="ss-repair-review__changes">{changes.map(change => <SuiteScriptDiff key={change.id} before={change.before} after={change.after} from={change.from} label="With the fix" />)}</div>
     </>}
     <footer>
       {suggestion && <span className="ss-repair-review__count"><strong>{changedLines === 1 ? '1 line changes.' : `${changedLines} lines change.`}</strong> Nothing changes until you choose “Use the fix”.</span>}

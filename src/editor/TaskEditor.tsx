@@ -564,6 +564,8 @@ function toolbarKeys(e: React.KeyboardEvent<HTMLDivElement>, editor: Editor) {
 
 export function TaskEditor({ content, onChange, places = [], classmates = [], classId = '', lessonId = '', taskContext = '', taskTitle = '', onNotebook, placeholder, handles = true, compact = false, textOnly = false, enterHint, label = 'Task', initialDesignId = '', designerReturnTo = '', onDesignHandoffDone, suiteScriptEnabled = false, suiteScriptAudience = 'private', suiteScriptLearnerSeat = 0, suiteScriptPreviewAudience = 'learner', onSchemaReady, onSuiteScriptTask }: { label?: string; enterHint?: 'send' | 'enter' | 'done'; textOnly?: boolean; compact?: boolean; handles?: boolean; placeholder?: string; content: JSONContent; onChange: (c: JSONContent) => void; places?: LinkPlace[]; classmates?: { id: string; name: string }[]; classId?: string; lessonId?: string; taskContext?: string; taskTitle?: string; onNotebook?: (word: string, sentence: string) => void; initialDesignId?: string; designerReturnTo?: string; onDesignHandoffDone?: () => void; suiteScriptEnabled?: boolean; suiteScriptAudience?: 'private' | 'resourceHub'; suiteScriptLearnerSeat?: number; suiteScriptPreviewAudience?: 'learner' | 'teacher'; onSchemaReady?: (validate: (doc: JSONContent) => void) => void; /** Open the whole task (title, type, who sees it, both instructions) as SuiteScript. */ onSuiteScriptTask?: () => void }) {
   const [sourceMode, setSourceMode] = useState(false);
+  // “Use your own AI” from the right-click menu: a lesson opens its own window; elsewhere it opens over this text’s SuiteScript.
+  const [ownAiStart, setOwnAiStart] = useState(false);
   const [copyToast, setCopyToast] = useState('');
   const teacherRef = useRef(false);
   teacherRef.current = useAuth().profile?.role === 'teacher';
@@ -1105,7 +1107,12 @@ export function TaskEditor({ content, onChange, places = [], classmates = [], cl
             ...(suiteScriptEnabled && onSuiteScriptTask ? [{ label: 'Edit whole task as SuiteScript', icon: 'suiteScript', run: () => { setDefOpen(false); setLinkOpen(false); onSuiteScriptTask(); } }] : []),
             ...(suiteScriptEnabled && !classId.startsWith('chat:') ? [{ label: onSuiteScriptTask ? 'Edit this text as SuiteScript' : 'Edit as SuiteScript', icon: 'suiteScript', run: () => { setDefOpen(false); setLinkOpen(false); setSourceMode(true); } }] : []),
             { label: 'Copy as SuiteScript', icon: 'copyall', hint: keyLabel(keyFor('copy-suite-script')), run: () => void copySuiteScript() },
-            { label: 'Copy SuiteScript AI instructions', icon: 'ai', run: () => void copySuiteScript(true) },
+            { label: 'Use your own AI…', icon: 'ai', run: () => {
+              setDefOpen(false); setLinkOpen(false);
+              const chat = classId.startsWith('chat:');
+              if (!chat && !window.dispatchEvent(new CustomEvent('ll:own-ai', { cancelable: true }))) return;
+              if (suiteScriptEnabled && !chat) { setOwnAiStart(true); setSourceMode(true); } else void copySuiteScript(true);
+            } },
           ] : []}
           actions={{
             gap: (t) => editor.chain().focus().insertContent({ ...newGap(), attrs: { ...newGap().attrs, answers: [t] } }).run(),
@@ -1160,7 +1167,8 @@ export function TaskEditor({ content, onChange, places = [], classmates = [], cl
           return { content: resolved.content.length ? resolved.content : [{ type: 'paragraph' }], warnings: resolved.warnings };
         }}
         applyContent={(prepared) => { editor.commands.setContent({ type: 'doc', content: prepared }, true); }}
-        onClose={() => { setSourceMode(false); window.requestAnimationFrame(() => editor.commands.focus()); }}
+        startWithOwnAi={ownAiStart}
+        onClose={() => { setSourceMode(false); setOwnAiStart(false); window.requestAnimationFrame(() => editor.commands.focus()); }}
         onWholeTask={onSuiteScriptTask ? () => { setSourceMode(false); onSuiteScriptTask(); } : undefined}
       />}
     </div>

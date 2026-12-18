@@ -95,7 +95,11 @@ import { isOnline, usePresence } from '../lib/presence';
 import { TopBar } from '../components/TopBar';
 import { TaskEditor } from '../editor/TaskEditor';
 import { SuiteScriptStructureEditor } from '../editor/SuiteScriptStructureEditor';
-import { SUITE_TYPES } from '../editor/TaskEditor';
+import { SUITE_TYPES, COMMANDS } from '../editor/TaskEditor';
+import { OwnAiWindow, type OwnAiFound } from '../editor/OwnAiWindow';
+import { suiteScriptGuide } from '../lib/suiteScriptGuide';
+import { suiteScriptScopeGroups, suiteScriptScopeIds } from '../lib/suiteScriptStructureScope';
+import type { OwnAiSend } from '../lib/suiteScriptOwnAi';
 import { toSuiteScriptBundle, type SuiteScriptBundle } from '../lib/suiteScriptBundle';
 import { exportSuiteScriptClassLesson, exportSuiteScriptClassTask } from '../lib/suiteScriptExport';
 import { prepareSuiteScriptBundleForClass, replaceSelectedSuiteScriptActivityTasks, replaceSelectedSuiteScriptTask } from '../lib/suiteScriptApply';
@@ -203,6 +207,10 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
   const [suiteStructure, setSuiteStructure] = useState<'task' | 'activity' | null>(null);
   const [suiteTaskPreview, setSuiteTaskPreview] = useState<SuiteScriptBundle | null>(null);
   const [suiteStructureError, setSuiteStructureError] = useState('');
+  // Use your own AI: the window, and an answer waiting to be reviewed in the SuiteScript editor.
+  const [ownAi, setOwnAi] = useState(false);
+  const [suiteProposal, setSuiteProposal] = useState<string | null>(null);
+  const ownAiNew = useRef<{ id: string; source: string } | null>(null);
   const suiteStamps = useRef(new Map<string, { task: number; notes: number }>());
   const suiteItemStamp = useRef(0);
   const suiteValidate = useRef<((doc: JSONContent) => void) | null>(null);
@@ -286,24 +294,59 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
     setSuiteStructure(kind);
   };
   const fileSuiteBaseline = useRef<FileSuiteBaseline | null>(null);
-  const loadSuiteStructure = async (kind: 'task' | 'activity', ids: string[]): Promise<string> => {
+  const canOwnAi = () => !!user && !viewer && !phone && !teachingHere && mode === 'edit';
+  const ownAiAllowed = useRef(canOwnAi); ownAiAllowed.current = canOwnAi;
+  const openOwnAi = () => { setExportOpen(false); if (canOwnAi()) setOwnAi(true); };
+  const ownAiMaterial = async (send: OwnAiSend): Promise<string> => {
+    if (send === 'task') { if (!task) throw new Error('Select a task first.'); return loadSuiteStructure('task', [task.id], false); }
+    const groups = suiteScriptScopeGroups(suiteRows);
+    return loadSuiteStructure('activity', suiteScriptScopeIds(suiteRows, Object.fromEntries(groups.map(group => [group.id, group.options[0].id]))), false);
+  };
+  // The answer opens in the SuiteScript editor the teacher knows, compared side by side; nothing changes until they use it.
+  const takeOwnAiAnswer = async (answer: OwnAiFound, send: OwnAiSend) => {
+    if (!canOwnAi()) throw new Error('Open the editable lesson to use SuiteScript.');
+    if (send === 'nothing') {
+      if (!(await flush())) throw new Error('Save this lesson before adding a task.');
+      const id = await addTask(classId, itemId, tasks.length ? Math.max(...tasks.map((t) => t.order)) + 1 : 0);
+      ownAiNew.current = { id, source: answer.source };
+      await finishInserted([id]);
+      return;
+    }
+    setSuiteProposal(answer.source);
+    openSuiteStructure(answer.kind === 'activity' ? 'activity' : 'task');
+  };
+  useEffect(() => {
+    const pending = ownAiNew.current;
+    if (!pending || task?.id !== pending.id) return;
+    ownAiNew.current = null;
+    setSuiteProposal(pending.source);
+    openSuiteStructure('task');
+  }, [task?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    // Right-click “Use your own AI…” in any of this lesson’s editors opens the lesson’s window.
+    const open = (event: Event) => { if (!ownAiAllowed.current()) return; event.preventDefault(); setOwnAi(true); };
+    window.addEventListener('ll:own-ai', open);
+    return () => window.removeEventListener('ll:own-ai', open);
+  }, []);
+  // remember = false only reads (to copy for the teacher’s own AI): the editor’s own baseline stays as it is.
+  const loadSuiteStructure = async (kind: 'task' | 'activity', ids: string[], remember = true): Promise<string> => {
     if (!user || !(await flush())) throw new Error('Save this lesson before opening SuiteScript.');
     if (file) {
       const result = await loadFileSuiteScript(file.id, ids, kind);
-      fileSuiteBaseline.current = result.baseline;
+      if (remember) fileSuiteBaseline.current = result.baseline;
       return toSuiteScriptBundle(result.bundle, SUITE_TYPES);
     }
     if (kind === 'activity') {
       const lesson = await getDoc(doc(db, 'classes', classId, 'items', itemId));
       if (!lesson.exists() || lesson.get('type') !== 'lesson') throw new Error('This lesson is no longer available.');
-      suiteItemStamp.current = lesson.get('updatedAt')?.toMillis?.() ?? 0;
+      if (remember) suiteItemStamp.current = lesson.get('updatedAt')?.toMillis?.() ?? 0;
     }
     const stamps = await Promise.all(ids.map(async id => {
       const [taskSnap, noteSnap] = await Promise.all([getDoc(taskRef(classId, itemId, id)), getDoc(notesRef(classId, itemId, id))]);
       if (!taskSnap.exists()) throw new Error('A destination task was removed. Reopen the lesson.');
       return [id, { task: taskSnap.get('updatedAt')?.toMillis?.() ?? 0, notes: noteSnap.exists() ? noteSnap.get('updatedAt')?.toMillis?.() ?? 0 : 0 }] as const;
     }));
-    suiteStamps.current = new Map(stamps);
+    if (remember) suiteStamps.current = new Map(stamps);
     const bundle: SuiteScriptBundle = kind === 'task'
       ? { kind: 'task', task: await exportSuiteScriptClassTask(classId, itemId, ids[0], user.uid) }
       : { kind: 'activity', activity: await exportSuiteScriptClassLesson(classId, itemId, user.uid, ids) };
@@ -1107,7 +1150,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
 
   // The task being edited, in the digital view or on its worksheet page.
   const editFrame = task && draft && editorKey.startsWith(task.id + ':') ? suiteStructure === 'task' ? (
-    <SuiteScriptStructureEditor key={task.id} kind="task" title={task.title || 'Selected task'} rows={suiteRows.filter(row => row.id === selected)} {...(file ? { fileId: file.id } : { classId })} inline loadSource={ids => loadSuiteStructure('task', ids)} applyBundle={applySuiteStructure} onPreview={bundle => setSuiteTaskPreview(bundle)} onClose={() => { setSuiteStructure(null); setSuiteTaskPreview(null); }} />
+    <SuiteScriptStructureEditor key={task.id} kind="task" title={task.title || 'Selected task'} rows={suiteRows.filter(row => row.id === selected)} {...(file ? { fileId: file.id } : { classId })} inline loadSource={ids => loadSuiteStructure('task', ids)} applyBundle={applySuiteStructure} onPreview={bundle => setSuiteTaskPreview(bundle)} proposal={suiteProposal} onClose={() => { setSuiteStructure(null); setSuiteTaskPreview(null); setSuiteProposal(null); }} />
   ) : (
               <div className="frame-inner" data-spelling-editor="true">
                 <div className="frame-head">
@@ -1224,8 +1267,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
     <div className={isFile ? 'classes-shell lesson-file-shell' : 'shell wide classes-shell'} data-lesson-style={lessonStyleOf(c)} data-coach-task-id={task?.id ?? ''} data-spelling={JSON.stringify([c?.spelling])} style={{ ['--accent' as string]: th.accent, ['--accent-text' as string]: th.text }}>
       {isFile && file && headerSlot && createPortal(<div className="lf-header-controls">
         {saveState}
-        {canEdit && <FileLessonAi fileId={file.id} selectedTaskId={task && task.kind !== 'section' ? task.id : undefined} beforeOpen={async () => { await flush(); }} onApplied={id => { if (id && id !== 'lesson') { const start = rawTasks.find(t => t.id === 'start'); if (start && id !== 'start' && isBlankTask(start)) void deleteTask(classId, itemId, 'start').catch(() => {}); setSelected(id); } setTaskTry(n => n + 1); }} />}
-        {canEdit && mode === 'edit' && <LessonSuiteScriptMenu onTask={() => openSuiteStructure('task')} onLesson={() => openSuiteStructure('activity')} disabledTask={!task} disabledLesson={!tasks.length} />}
+        {canEdit && <FileLessonAi fileId={file.id} onOwnAi={mode === 'edit' ? openOwnAi : undefined} selectedTaskId={task && task.kind !== 'section' ? task.id : undefined} beforeOpen={async () => { await flush(); }} onApplied={id => { if (id && id !== 'lesson') { const start = rawTasks.find(t => t.id === 'start'); if (start && id !== 'start' && isBlankTask(start)) void deleteTask(classId, itemId, 'start').catch(() => {}); setSelected(id); } setTaskTry(n => n + 1); }} />}
+        {canEdit && mode === 'edit' && <LessonSuiteScriptMenu onTask={() => openSuiteStructure('task')} onLesson={() => openSuiteStructure('activity')} onOwnAi={openOwnAi} disabledTask={!task} disabledLesson={!tasks.length} />}
         {sheet && canEdit && mode === 'edit' && canPrint(lessonMode) && <button type="button" className="btn small-btn" onClick={() => void flush().then(ok => { if (ok) setWorksheet(true); })}>Print or PDF</button>}
         <FileLessonMenu d={file} canEdit={canEdit} hasTasks={tasks.some(t => t.kind !== 'section')} hasCommunicative={tasks.some(t => hasCommunicativeActivity(t.content) || hasCommunicativeActivity(t.instrDoc))} beforeLive={flush} />
       </div>, headerSlot)}
@@ -1245,8 +1288,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
         <span className="icon-row tb-icons">
         {c && !viewer && <TeacherLiveVideo c={c} live={live} teachingHere={teachingHere} groupSets={groupSets} itemId={itemId} />}
         {!preview && <details className="lesson-support-tools" ref={aiMenuRef}><summary aria-label="AI tools" data-tip="AI tools"><AiMark /> <span className="tbar-label">AI tools</span></summary><div className="lesson-support-actions" onClick={(e) => { if ((e.target as Element).closest('button') && aiMenuRef.current) aiMenuRef.current.open = false; }}>{mode === 'edit' && !boardView && <><AiButton className="btn small-btn" disabled={!aiPilot || viewer || teachingHere} data-tip="Describe a task and we’ll make it, ready for you to check. It goes at the end of the lesson." onClick={() => void insertAt(null, 'ai')}>Make a task with AI</AiButton><LessonTools classId={classId} itemId={itemId} taskId={task?.id} enabled={aiPilot} contextKey={JSON.stringify([rawTasks,c?.level,c?.learningProfile,item?.title])} beforeOpen={async()=>{if(await flush()===false)throw Error('Save failed');}} onApplied={id=>{if(id&&id!==selected)setSelected(id);else setTaskTry(n=>n+1);}}/><LearnerInsights classId={classId} itemId={itemId} taskId={task?.id} beforeOpen={async()=>{if(await flush()===false)throw Error("Save your activity before reviewing learner readiness.");}} /></>}
-          <AiButton className="btn small-btn" data-tip="Talk through this lesson with your teaching companion in a small chat window." onClick={()=>dockOpen('teaching-coach',false,{lessonContext:{classId,itemId,taskId:task?.id||''}})}>Discuss with Teacher’s Companion</AiButton></div></details>}
-        {!viewer && mode === 'edit' && !teachingHere && item?.type === 'lesson' && <LessonSuiteScriptMenu onTask={() => openSuiteStructure('task')} onLesson={() => openSuiteStructure('activity')} disabledTask={!task} disabledLesson={!tasks.length} />}
+          <AiButton className="btn small-btn" data-tip="Talk through this lesson with your teaching companion in a small chat window." onClick={()=>dockOpen('teaching-coach',false,{lessonContext:{classId,itemId,taskId:task?.id||''}})}>Discuss with Teacher’s Companion</AiButton>{mode === 'edit' && !viewer && !teachingHere && <><hr className="lesson-support-sep" /><button type="button" className="btn small-btn" data-tip="Copy this task for the AI chat you already use, then bring its answer back." onClick={openOwnAi}>Use your own AI…</button></>}</div></details>}
+        {!viewer && mode === 'edit' && !teachingHere && item?.type === 'lesson' && <LessonSuiteScriptMenu onTask={() => openSuiteStructure('task')} onLesson={() => openSuiteStructure('activity')} onOwnAi={openOwnAi} disabledTask={!task} disabledLesson={!tasks.length} />}
         {NOTEBOOK && <IconBtn icon="notebook" label="Class notebook" active={nbOpen} onClick={() => setNbOpen(true)} />}
         <div className="menu-anchor" ref={exportRef}>
           <IconBtn icon="more" label="More: groups, export, shortcuts" aria-expanded={exportOpen} aria-haspopup="menu" active={exportOpen} onClick={() => setExportOpen((v) => !v)} />
@@ -1872,7 +1915,20 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
         />
       )}
       {suiteStructureError && <div className="toasts" role="alert"><div className="toast">{suiteStructureError}<button type="button" className="btn small-btn" onClick={() => setSuiteStructureError('')}>Close</button></div></div>}
-      {suiteStructure === 'activity' && <SuiteScriptStructureEditor kind="activity" title={item?.title || 'Lesson'} rows={suiteRows} {...(file ? { fileId: file.id } : { classId })} loadSource={ids => loadSuiteStructure('activity', ids)} applyBundle={applySuiteStructure} onClose={() => { setSuiteStructure(null); setSuiteTaskPreview(null); }} />}
+      {suiteStructure === 'activity' && <SuiteScriptStructureEditor kind="activity" title={item?.title || 'Lesson'} rows={suiteRows} {...(file ? { fileId: file.id } : { classId })} loadSource={ids => loadSuiteStructure('activity', ids)} applyBundle={applySuiteStructure} proposal={suiteProposal} onClose={() => { setSuiteStructure(null); setSuiteTaskPreview(null); setSuiteProposal(null); }} />}
+      {ownAi && <OwnAiWindow
+        options={[
+          { send: 'task', label: 'This task', detail: task && task.kind !== 'section' ? task.title || 'Untitled task' : 'Select a task first', disabled: !task || task.kind === 'section' },
+          { send: 'lesson', label: 'The whole lesson', detail: `${tasks.filter(t => t.kind !== 'section').length} ${tasks.filter(t => t.kind !== 'section').length === 1 ? 'task' : 'tasks'}`, disabled: !tasks.length },
+          { send: 'nothing', label: 'Nothing', detail: 'For a new task' },
+        ]}
+        title={task?.title ?? ''}
+        labels={SUITE_TYPES}
+        guide={() => suiteScriptGuide(COMMANDS)}
+        load={ownAiMaterial}
+        onUse={takeOwnAiAnswer}
+        onClose={() => setOwnAi(false)}
+      />}
       {copyTask && <CopyDialog kind="task" fromClass={classId} itemId={itemId} taskId={copyTask.id} title={copyTask.title || 'Untitled task'} onClose={() => setCopyTask(null)} onDone={setCopyMsg} />}
       {taskStart&&<LessonToolDialog classId={classId} itemId={itemId} mode="next" onClose={()=>{setTaskStart(false);insertBefore.current=null;}} onApplied={id=>{void finishInserted([id]);setTaskTry(n=>n+1);}} onBlank={()=>{setTaskStart(false);void newBlankTask();}} onImport={()=>{setTaskStart(false);setMaterialImport(true);}}/>}
       {materialImport&&<MaterialImport classId={classId} itemId={itemId} creationType={item?.type||'lesson'} onClose={()=>{setMaterialImport(false);insertBefore.current=null;}} onDone={(_,id)=>{setMaterialImport(false);void finishInserted([id]);setCopyMsg('Reviewed task added.');}}/>}

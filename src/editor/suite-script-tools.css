@@ -47,7 +47,7 @@
 .ss-repair-review__scope { color: #a9b7c0; font-size: 12px; }
 .ss-repair-review__summary { margin: 8px 0 0; color: #c9d4da; }
 .ss-repair-review .ai-inline-progress { margin-top: 12px; }
-.ss-repair-review__changes { display: grid; gap: 12px; margin-top: 12px; }
+.ss-repair-review__changes { display: grid; gap: 12px; max-height: min(60vh, 560px); margin-top: 12px; overflow: auto; }
 .ss-diff { width: 100%; table-layout: fixed; border-collapse: collapse; overflow: hidden; border: 1px solid #35424d; border-radius: 8px; background: #161c23; font: 12px/1.7 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 .ss-diff th { padding: 4px 12px; border-bottom: 1px solid #35424d; background: #202932; color: #a9b7c0; font: 800 10px/1.6 var(--sans, Karla, Arial, sans-serif); letter-spacing: .12em; text-align: left; text-transform: uppercase; }
 .ss-diff th + th { border-left: 1px solid #35424d; }
@@ -55,6 +55,8 @@
 .ss-diff col.ss-diff__ncol { width: 48px; }
 .ss-diff td.ss-diff__n { color: #6f8291; text-align: right; user-select: none; }
 .ss-diff td:nth-child(3) { border-left: 1px solid #35424d; }
+.ss-diff__gap td { padding: 2px 12px; background: #1b2229; color: #8193a0; font: 650 11px/1.6 var(--sans, Karla, Arial, sans-serif); }
+.ss-repair-review .ss-repair-review__use:disabled { opacity: .55; cursor: default; }
 .ss-diff-removed { background: #4b2a30; }
 .ss-diff-added { background: #1f4437; }
 .ss-diff-empty { background: #1b2229; }

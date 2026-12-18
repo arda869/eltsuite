@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useLivePopout } from '../components/LivePopout';
-import { SuiteScriptRepair, useSuiteScriptRepairDestination } from './SuiteScriptRepair';
+import { SuiteScriptAnswerReview, SuiteScriptRepair, useSuiteScriptRepairDestination } from './SuiteScriptRepair';
+import { OwnAiWindow } from './OwnAiWindow';
 import { SuiteScriptIcon, SuiteScriptPalette, SuiteScriptRecovery, type SuiteScriptAction } from './SuiteScriptTools';
 import { SuiteScriptDock, SuiteScriptFind, SuiteScriptIdentity, SuiteScriptMini, SuiteScriptMinimap, SuiteScriptProblems, SuiteScriptWindowControls, explainProblems, problemText } from './SuiteScriptWorkbench';
 import { SUITE_POPOUT_SIZES } from '../components/PopoutSizeSwitch';
@@ -55,6 +56,8 @@ export type SuiteScriptSourceEditorProps = {
   /** Apply an already validated document to the original field. May reject on an external edit. */
   applyContent: (content: JSONContent[]) => void | Promise<void>;
   onClose: () => void;
+  /** Open “Use your own AI” over the editor as soon as it opens. */
+  startWithOwnAi?: boolean;
   /** Where the field belongs to a task: switch to the whole task (title, type, who sees it, both instructions). */
   onWholeTask?: () => void;
   className?: string;
@@ -259,7 +262,7 @@ const Ti = ({ k }: { k: string }) => <SuiteScriptIcon name={k} />;
 type FieldSession = { source: string; applied: string; history: string[]; index: number; host: string };
 const fieldSessions = new WeakMap<Editor, FieldSession>();
 
-export function SuiteScriptSourceEditor({ editor, labels, commands, loadSource, prepareContent, applyContent, onClose, onWholeTask, className = '', title = 'SuiteScript', textOnly = false, referenceDestination, chooseDynamic }: SuiteScriptSourceEditorProps) {
+export function SuiteScriptSourceEditor({ editor, labels, commands, loadSource, prepareContent, applyContent, onClose, startWithOwnAi = false, onWholeTask, className = '', title = 'SuiteScript', textOnly = false, referenceDestination, chooseDynamic }: SuiteScriptSourceEditorProps) {
   const inheritedRepairDestination = useSuiteScriptRepairDestination();
   const repairDestination = referenceDestination.mode === 'class' ? { kind: 'class' as const, classId: referenceDestination.classId } : referenceDestination.mode === 'resourceHub' ? { kind: 'resourceHub' as const } : inheritedRepairDestination;
   const [repairOpen, setRepairOpen] = useState(false);
@@ -278,6 +281,8 @@ export function SuiteScriptSourceEditor({ editor, labels, commands, loadSource, 
   const [findOpen, setFindOpen] = useState(false);
   const [spellcheck, setSpellcheck] = useState(true);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [ownAiOpen, setOwnAiOpen] = useState(startWithOwnAi);
+  const [answer, setAnswer] = useState<string | null>(null);
   const [confirmClose, setConfirmClose] = useState(false);
   const [recoveryClosing, setRecoveryClosing] = useState(false);
   const [dismissedIssue, setDismissedIssue] = useState('');
@@ -421,12 +426,12 @@ export function SuiteScriptSourceEditor({ editor, labels, commands, loadSource, 
     return () => window.clearTimeout(saveTimer.current);
   }, [value, labels, loading, editor]);
   useEffect(() => {
-    if (loading || loadError || (!issues.length && !statusError && !warnings.length) || dismissedIssue === value || confirmClose) return;
+    if (loading || loadError || (!issues.length && !statusError && !warnings.length) || dismissedIssue === value || confirmClose || ownAiOpen || answer !== null) return;
     // The window never jumps in mid-word: the status bar and the line show the problem at once,
     // the window only when the same problem is still there after 20 seconds, or on close.
     const timer = window.setTimeout(() => { setRecoveryClosing(false); setConfirmClose(true); }, PROBLEM_WINDOW_DELAY);
     return () => window.clearTimeout(timer);
-  }, [value, loading, loadError, issues, statusError, warnings, dismissedIssue, confirmClose]);
+  }, [value, loading, loadError, issues, statusError, warnings, dismissedIssue, confirmClose, ownAiOpen, answer]);
 
   function remember(next: string) {
     if (history.current[historyIndex.current] !== next) {
@@ -721,6 +726,7 @@ export function SuiteScriptSourceEditor({ editor, labels, commands, loadSource, 
   const actions: SuiteScriptAction[] = [
     { id: 'format', label: 'Format SuiteScript', shortcut: 'Shift Alt F', run: formatCode },
     { id: 'find', label: 'Find and replace', shortcut: 'Ctrl F', run: () => setFindOpen(true) },
+    { id: 'own-ai', label: 'Use your own AI…', run: () => setOwnAiOpen(true) },
     { id: 'outline', label: 'Show outline', shortcut: 'Ctrl Shift O', run: () => setInspector('outline') },
     { id: 'problems', label: 'Show problems', shortcut: 'Ctrl Shift M', run: () => setProblemsOpen(true) },
     { id: 'next-problem', label: 'Go to the next problem', shortcut: 'F8', run: () => { const here = currentLine; const next = issues.find(issue => issue.line > here) ?? issues[0]; if (next) goToLine(next.line); } },
@@ -753,6 +759,7 @@ export function SuiteScriptSourceEditor({ editor, labels, commands, loadSource, 
       else if (key === 'm') setProblemsOpen(open => !open);
       else if (popout) dock(); else void popOut();
     } else if (event.altKey && key === 'z') { event.preventDefault(); setWrap(current => !current); }
+    else if (event.key === 'Escape' && (ownAiOpen || answer !== null)) { event.preventDefault(); if (answer !== null) setAnswer(null); else setOwnAiOpen(false); }
     else if (event.key === 'Escape' && !confirmClose && !paletteOpen) { event.preventDefault(); if (findOpen) setFindOpen(false); else if (inspector) setInspector(null); else void close(); }
   }}>
     {popout && <SuiteScriptMini kind="SuiteScript" title={title === 'SuiteScript' ? 'This text' : title} state={issues.length ? `${issues.length} ${issues.length === 1 ? 'problem' : 'problems'}` : busy ? 'Saving…' : 'Saved'} error={!!issues.length || !!statusError} where={`Ln ${currentLine}`} size={popSize} onSize={resizePop} onDock={dock} onClose={() => void close()} closeLabel="Return to rich text editor" />}
@@ -785,7 +792,7 @@ export function SuiteScriptSourceEditor({ editor, labels, commands, loadSource, 
     {inspector && <div className="ss-source__inspector" aria-label="SuiteScript outline">{outline.length ? outline.map(row => <button type="button" key={row.line} onClick={() => { goToLine(row.line); setInspector(null); }}><span>{row.line}</span>{row.label}</button>) : <p>No commands yet. Type @ to add one.</p>}</div>}
     {gotoOpen && <form className="ss-source__find ss-source__goto" role="search" onSubmit={event => { event.preventDefault(); goToLine(Number(gotoText)); setGotoOpen(false); setGotoText(''); }}><label>Go to line<input type="number" min={1} max={sourceLines.length} value={gotoText} onChange={event => setGotoText(event.target.value)} onKeyDown={event => { if (event.key === 'Escape') { setGotoOpen(false); textarea.current?.focus(); } }} placeholder={`1 to ${sourceLines.length}`} /></label><button type="submit">Go</button><button type="button" onClick={() => setGotoOpen(false)}>Close</button></form>}
     {findOpen && <SuiteScriptFind value={value} from={HEADER_START} focusReplace={findReplace} selection={() => [textarea.current?.selectionStart ?? HEADER_START, textarea.current?.selectionEnd ?? HEADER_START]} onSelect={reveal} onReplace={(start, end, text) => { replaceRange(start, end, text); reveal(start, start + text.length); }} onReplaceAll={next => remember(protectedSource(next))} onClose={() => { setFindOpen(false); textarea.current?.focus(); }} />}
-    {helpOpen && <div className="ss-source__help"><strong>Write naturally. Add power with @.</strong><p>Type @ to add a command. Use Tab and Shift+Tab between placeholders. A valid edit updates the real lesson preview. Keep answers teacher-only.</p><dl className="ss-source__keys"><dt>Shift Alt F</dt><dd>Format</dd><dt>Alt ↑ / ↓</dt><dd>Move lines</dd><dt>Shift Alt ↑ / ↓</dt><dd>Copy lines</dd><dt>Ctrl Shift K</dt><dd>Delete lines</dd><dt>Tab, Shift Tab</dt><dd>Indent selected lines</dd><dt>Ctrl D</dt><dd>Select the word, then the next one</dd><dt>Ctrl G</dt><dd>Go to a line</dd><dt>Ctrl F, Ctrl H</dt><dd>Find, replace</dd><dt>Ctrl + / −</dt><dd>Text size</dd></dl><button type="button" onClick={() => void copy(aiInstructions(commands, textOnly))}>{textOnly ? 'Copy AI instructions for this field' : `Copy AI instructions for all ${starterCatalog.length} Add items`}</button></div>}
+    {helpOpen && <div className="ss-source__help"><strong>Write naturally. Add power with @.</strong><p>Type @ to add a command. Use Tab and Shift+Tab between placeholders. A valid edit updates the real lesson preview. Keep answers teacher-only.</p><dl className="ss-source__keys"><dt>Shift Alt F</dt><dd>Format</dd><dt>Alt ↑ / ↓</dt><dd>Move lines</dd><dt>Shift Alt ↑ / ↓</dt><dd>Copy lines</dd><dt>Ctrl Shift K</dt><dd>Delete lines</dd><dt>Tab, Shift Tab</dt><dd>Indent selected lines</dd><dt>Ctrl D</dt><dd>Select the word, then the next one</dd><dt>Ctrl G</dt><dd>Go to a line</dd><dt>Ctrl F, Ctrl H</dt><dd>Find, replace</dd><dt>Ctrl + / −</dt><dd>Text size</dd></dl><button type="button" onClick={() => void copy(aiInstructions(commands, textOnly))}>{textOnly ? 'Copy AI instructions for this field' : `Copy AI instructions for all ${starterCatalog.length} Add items`}</button><button type="button" onClick={() => { setHelpOpen(false); setOwnAiOpen(true); }}>How to use your own AI</button></div>}
     <div className={`ss-source__workspace${loadError ? ' is-unavailable' : ''}`}>
       {body}
     </div>
@@ -794,6 +801,8 @@ export function SuiteScriptSourceEditor({ editor, labels, commands, loadSource, 
     {paletteOpen && <SuiteScriptPalette actions={actions} onClose={() => setPaletteOpen(false)} />}
     {confirmClose && <SuiteScriptRecovery problems={explainProblems(value, allProblems).map(problemText)} closing={recoveryClosing} onGo={line => { setConfirmClose(false); setDismissedIssue(value); goToLine(line); }} onRepair={repairDestination && issues.length ? () => { setConfirmClose(false); setRepairOpen(true); } : undefined} onContinue={() => { setDismissedIssue(value); setConfirmClose(false); textarea.current?.focus(); }} onRestore={() => { remember(applied.current); setConfirmClose(false); }} onClose={() => { rememberSession(); onClose(); }} />}
 
+    {ownAiOpen && !loading && !loadError && <OwnAiWindow options={[{ send: 'text', label: 'This text', detail: title === 'SuiteScript' ? 'What’s in this editor now' : title }]} title={title === 'SuiteScript' ? '' : title} labels={labels} guide={() => aiInstructions(commands, textOnly)} load={async () => valueRef.current} useLabel="Review the answer" onUse={found => setAnswer(found.source)} onClose={() => { setOwnAiOpen(false); textarea.current?.focus(); }} />}
+    {answer !== null && <SuiteScriptAnswerReview before={value} after={answer} onUse={() => remember(answer)} onClose={() => setAnswer(null)} />}
     {repairOpen && repairDestination && <SuiteScriptRepair source={value} problems={allProblems} scope="field" destination={repairDestination} validate={candidate => { const checked = parseSuiteScript(candidate, labels); const errors = [...sourceIssues(candidate).map(issue => issue.text), ...checked.errors]; if (errors.length) throw new Error(`The proposed repair still has problems: ${errors.join(' ')}`); editor.schema.nodeFromJSON({ type: 'doc', content: checked.content.length ? checked.content : [{ type: 'paragraph' }] }).check(); }} onApply={remember} onClose={() => setRepairOpen(false)} />}
     {fileChoice && <AddWindow<'my' | 'org'>
       title={`Choose ${fileChoice.kind === 'audio' ? 'a recording' : fileChoice.kind === 'image' ? 'an image' : fileChoice.kind === 'pdf' ? 'a PDF' : 'a video'}`}
