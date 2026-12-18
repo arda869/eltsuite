@@ -1,5 +1,5 @@
 import { NSelect } from '../components/Select';
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import type { JSONContent } from '@tiptap/react';
 import { TaskRenderer } from '../components/TaskRenderer';
 import { TaskEditor } from '../editor/TaskEditor';
@@ -20,10 +20,15 @@ import { cutDoc, findWords, gapOf, lineOf, listening, revealed, rolesOf, sidesOf
 import { isDoc } from './text';
 import type { Mode } from './Modes';
 import { UiIcon } from '../components/UiIcon';
-import { sizeOfCards, addCard, addRows, configOf, FIELD_TYPES, imageToData, plainOf, removeCard, reorder, saveConfig, setCell, setGap, STYLES, tagsOf, useCards, type Card, type CardValue, type Field, type FieldType, type FlashConfig, type FlashLook } from '../lib/flash';
+import { sizeOfCards, addCard, addRows, configOf, FIELD_TYPES, imageToData, patchCards, plainOf, removeCard, reorder, saveConfig, setCell, setGap, STYLES, tagsOf, useCards, type Card, type CardValue, type Field, type FieldType, type FlashConfig, type FlashLook } from '../lib/flash';
 import { newId } from '../lib/tasks';
 import '../lib/extras.css';
 import { Chevron } from '../components/Chevron';
+import { useAiPilot } from '../ai/pilot';
+
+// Ask AI and Fill with AI, loaded when one is opened.
+const AskAi = lazy(() => import('./AiCards').then((m) => ({ default: m.AskAi })));
+const FillAi = lazy(() => import('./AiCards').then((m) => ({ default: m.FillAi })));
 
 // A flashcard set: cards to flip, a table to type into like a spreadsheet, and ways to study
 // (Flashcards, Learn, Test, Match, Spell and Review, in Modes.tsx).
@@ -191,6 +196,15 @@ function FieldRow({ f, small, children }: { f: Field; small?: boolean; children:
   return <label className={cls}><span>{f.name}</span>{children}</label>;
 }
 
+// A card's picture changed by hand is no longer the Wikimedia Commons one: its credit goes with it.
+const saveCell = (set: string, card: Card, f: Field, v: CardValue) =>
+  f.type === 'image' && card.credit ? patchCards(set, [{ id: card.id, f: { [f.id]: v }, credit: '' }]) : setCell(set, card.id, f.id, v);
+// Who made a picture from Wikimedia Commons, under the picture it belongs to.
+function CreditLine({ card, f }: { card: Card; f: Field }) {
+  if (f.type !== 'image' || !card.credit || !card.f[f.id]) return null;
+  return <span className="hint fs-credit">{card.credit}</span>;
+}
+
 // The gap in the example: the teacher selects words in the sentence and hides them. Learners asked for
 // the expression see the sentence with that gap and write the words. What they see is shown before
 // the gap is saved. Without a gap, the expression is hidden wherever it is in the example.
@@ -279,8 +293,9 @@ function CardEditor({ set, cfg, card, n, onClose }: { set: string; cfg: FlashCon
           on.map((f, i) => (
             <Fragment key={f.id}>
               <FieldRow f={f}>
-                <FieldInput field={f} v={card.f[f.id] ?? null} onSave={(v) => void setCell(set, card.id, f.id, v)} autoFocus={i === 0} />
+                <FieldInput field={f} v={card.f[f.id] ?? null} onSave={(v) => void saveCell(set, card, f, v)} autoFocus={i === 0} />
               </FieldRow>
+              <CreditLine card={card} f={f} />
               {f.type === 'text' && f.id !== ex && <AlsoRight set={set} cfg={cfg} card={card} field={f.id} />}
               {f.id === ex && <GapPicker set={set} cfg={cfg} card={card} />}
             </Fragment>
@@ -294,8 +309,9 @@ function CardEditor({ set, cfg, card, n, onClose }: { set: string; cfg: FlashCon
           {off.map((f) => (
             <Fragment key={f.id}>
               <FieldRow f={f} small>
-                <FieldInput field={f} v={card.f[f.id] ?? null} onSave={(v) => void setCell(set, card.id, f.id, v)} />
+                <FieldInput field={f} v={card.f[f.id] ?? null} onSave={(v) => void saveCell(set, card, f, v)} />
               </FieldRow>
+              <CreditLine card={card} f={f} />
               {f.id === ex && <GapPicker set={set} cfg={cfg} card={card} />}
             </Fragment>
           ))}
@@ -439,7 +455,7 @@ function Table({ set, cfg, cards, canEdit, onChange }: { set: string; cfg: Flash
             <b>
               {edit.field.name} <span className="hint">· card {cards.findIndex((c) => c.id === editCard.id) + 1}</span>
             </b>
-            <FieldInput field={edit.field} v={editCard.f[edit.field.id] ?? null} onSave={(v) => void setCell(set, editCard.id, edit.field.id, v)} autoFocus />
+            <FieldInput field={edit.field} v={editCard.f[edit.field.id] ?? null} onSave={(v) => void saveCell(set, editCard, edit.field, v)} autoFocus />
             <span className="pe-actions">
               <span style={{ flex: 1 }} />
               <button type="button" className="btn primary" onClick={() => setEdit(null)}>
@@ -677,6 +693,9 @@ export function FlashSet({ d, canEdit }: { d: SharedDoc & { flash?: Partial<Flas
   const [q, setQ] = useState('');
   const [local, setLocal] = useState<FlashConfig | null>(null);
   const [importing, setImporting] = useState(false);
+  // AI drafts and suggestions, where AI is offered to this teacher.
+  const aiOn = useAiPilot();
+  const [ai, setAi] = useState<'' | 'ask' | 'fill'>('');
   const [printMenu, setPrintMenu] = useState(false);
   const [start, setStart] = useState<{ mode: Mode | null; n: number }>({ mode: null, n: 0 });
   const study = (mode: Mode) => (setStart((x) => ({ mode, n: x.n + 1 })), setView('study'), setDesign(false));
@@ -705,6 +724,7 @@ export function FlashSet({ d, canEdit }: { d: SharedDoc & { flash?: Partial<Flas
         <>
           <SetHead set={d.id} title={d.title} cards={cards} canEdit={canEdit} shared={shared} starred={cards.filter((c) => progress[c.id]?.star).length}
             onShare={() => setSharing(true)} onImport={() => setImporting(true)} onAdd={() => void add()}
+            onAsk={aiOn ? () => setAi('ask') : undefined} onFill={aiOn ? () => setAi('fill') : undefined}
             onPrint={cards.length > 0 ? (
           <span className="fs-print" onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as Node) && setPrintMenu(false)}>
             <button type="button" className="btn" aria-haspopup="menu" aria-expanded={printMenu} onClick={() => setPrintMenu((v) => !v)}><UiIcon name="print" size={15} /> Print <svg className={'fs-chev' + (printMenu ? ' on' : '')} width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg></button>
@@ -746,7 +766,7 @@ export function FlashSet({ d, canEdit }: { d: SharedDoc & { flash?: Partial<Flas
       </div>
       <div className="fs-body">
         <div className="fs-main">
-          {view === 'words' && (!cards.length ? (canEdit ? <StartSet onPaste={() => setImporting(true)} onQuizlet={() => (setQuizlet(true), setImporting(true))} /> : <div className="ma-empty"><strong>No cards yet</strong><span className="hint">Cards appear here when the set’s owner adds them.</span></div>)
+          {view === 'words' && (!cards.length ? (canEdit ? <StartSet onPaste={() => setImporting(true)} onQuizlet={() => (setQuizlet(true), setImporting(true))} onAsk={aiOn ? () => setAi('ask') : undefined} /> : <div className="ma-empty"><strong>No cards yet</strong><span className="hint">Cards appear here when the set’s owner adds them.</span></div>)
             : shown.length ? <WordList set={d.id} cfg={cur} cards={shown} onOpen={canEdit ? (id) => (setView('cards'), setOpen(id)) : undefined} />
             : <div className="ma-empty"><strong>Nothing matches</strong><span className="hint">Try another search.</span></div>)}
           {view === 'cards' &&
@@ -765,6 +785,11 @@ export function FlashSet({ d, canEdit }: { d: SharedDoc & { flash?: Partial<Flas
         {view === 'cards' && design && <Design cfg={cur} onChange={change} sample={cards[0]} cards={cards} />}
       </div>
       {importing && <ImportCards set={d.id} cfg={cur} count={cards.length} quizlet={quizlet} onClose={() => (setImporting(false), setQuizlet(false))} />}
+      {ai && canEdit && (
+        <Suspense fallback={null}>
+          {ai === 'ask' ? <AskAi setId={d.id} onClose={() => setAi('')} /> : <FillAi setId={d.id} cfg={cur} cards={cards} onClose={() => setAi('')} />}
+        </Suspense>
+      )}
       {sharing && <ShareDialog set={d.id} title={d.title} onClose={() => setSharing(false)} />}
     </div>
   );

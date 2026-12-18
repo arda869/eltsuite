@@ -6,6 +6,7 @@ import { useTeacherClasses } from '../lib/coteach';
 import { addItem, type Item } from '../lib/classes';
 import { plainOf, type Card, type FlashConfig } from '../lib/flash';
 import { UiIcon } from '../components/UiIcon';
+import { AiButton, AiMark, CreditCost } from '../components/AiMark';
 import { onBackdrop } from '../lib/ask';
 import { known, learning, listening, play, sidesOf, strengthOf, useProgress, useVoice } from './study';
 import { Words } from './CardText';
@@ -48,9 +49,11 @@ export function useSharedIn(setId: string): SharedIn[] {
 
 const day = (ms: number) => new Date(ms).toLocaleDateString('en-GB', { weekday: 'long' });
 
-export function SetHead({ set, title, cards, canEdit, shared, onShare, onPrint, onImport, onAdd, starred }: {
+export function SetHead({ set, title, cards, canEdit, shared, onShare, onPrint, onImport, onAdd, onAsk, onFill, starred }: {
   set: string; title: string; cards: Card[]; canEdit: boolean; shared: SharedIn[]; starred: number;
   onShare: () => void; onPrint: React.ReactNode; onImport: () => void; onAdd: () => void;
+  // Given where AI is offered to this teacher: drafts of new cards, and suggestions for these ones.
+  onAsk?: () => void; onFill?: () => void;
 }) {
   void set;
   return (
@@ -69,6 +72,8 @@ export function SetHead({ set, title, cards, canEdit, shared, onShare, onPrint, 
         {onPrint}
         {canEdit && <button type="button" className="btn" onClick={onImport}><UiIcon name="import" size={15} /> Import</button>}
         {canEdit && <button type="button" className="btn" onClick={onAdd}>+ Add a card</button>}
+        {canEdit && onAsk && cards.length > 0 && <AiButton type="button" className="btn" onClick={onAsk}>Ask AI</AiButton>}
+        {canEdit && onFill && cards.length > 0 && <AiButton type="button" className="btn" onClick={onFill}>Fill with AI</AiButton>}
         {canEdit && cards.length > 0 && <button type="button" className="btn primary" onClick={onShare}><UiIcon name="groups" size={15} /> Share with a class</button>}
       </div>
     </header>
@@ -106,6 +111,13 @@ export function ModeTiles({ set, cfg, cards, onStudy }: { set: string; cfg: Flas
 }
 
 // The words as rows. Stars are the reader's own; the bar shows how well they know each card.
+// Who made the pictures that came from Wikimedia Commons, wherever the cards are listed.
+export function PictureCredits({ cards }: { cards: Card[] }) {
+  const credits = [...new Set(cards.map((c) => c.credit).filter((c): c is string => !!c))];
+  if (!credits.length) return null;
+  return <p className="fsx-credits"><strong>Picture credits.</strong> {credits.join(' · ')}</p>;
+}
+
 export function WordList({ set, cfg, cards, onOpen }: { set: string; cfg: FlashConfig; cards: Card[]; onOpen?: (id: string) => void }) {
   const { progress, star } = useProgress(set);
   const voice = useVoice();
@@ -144,12 +156,13 @@ export function WordList({ set, cfg, cards, onOpen }: { set: string; cfg: FlashC
           </div>
         );
       })}
+      <PictureCredits cards={cards} />
     </div>
   );
 }
 
 // Ways to start a set (board 19 G).
-export function StartSet({ onPaste, onQuizlet }: { onPaste: () => void; onQuizlet: () => void }) {
+export function StartSet({ onPaste, onQuizlet, onAsk }: { onPaste: () => void; onQuizlet: () => void; onAsk?: () => void }) {
   return (
     <section className="fsx-start" aria-labelledby="fsx-start-h">
       <h3 id="fsx-start-h">No cards yet. Add your first words.</h3>
@@ -164,6 +177,13 @@ export function StartSet({ onPaste, onQuizlet }: { onPaste: () => void; onQuizle
           <strong>Bring a Quizlet set</strong>
           <span>Export the set from Quizlet, then paste the text here. The words and meanings come with it.</span>
         </button>
+        {onAsk && (
+          <button type="button" className="fsx-start-c" onClick={onAsk}>
+            <span className="fsx-tile-ic"><AiMark size={18} /></span>
+            <strong>Ask AI</strong>
+            <span>“Travel phrases for a weekend away, with examples.” Shown for checking, then added. <CreditCost credits={1} /></span>
+          </button>
+        )}
       </div>
       <p className="hint">You can also add cards one by one with + Add a card, or paste rows into the table. To make cards from a lesson, open it and choose Make flashcards… in its More menu.</p>
     </section>

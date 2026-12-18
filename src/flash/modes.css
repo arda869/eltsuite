@@ -572,3 +572,29 @@ a.fsx-pill.on:hover { background: color-mix(in srgb, var(--accent) 22%, var(--ca
   .dr-acts .btn.primary { margin-left: auto; }
   .dr-dest .fs-in { min-width: 0; flex: 1 1 100%; }
 }
+
+/* Ask AI and Fill with AI (AiCards.tsx), and what AI suggested in the check. */
+.dialog.ai-cards { width: min(520px, calc(100vw - 32px)); }
+.ai-f { display: flex; flex-direction: column; gap: 4px; font: 600 12px var(--sans); color: var(--muted); }
+.ai-f .fs-in { height: 36px; font: 400 14px var(--sans); color: var(--ink); }
+.ai-f textarea.fs-in { height: auto; min-height: 84px; padding: 8px 12px; resize: vertical; line-height: 1.45; }
+.ai-row { display: flex; flex-wrap: wrap; gap: 12px; }
+.ai-row .ai-f { flex: 1 1 140px; }
+.ai-want { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; border: 0; }
+.ai-want legend { padding: 0; margin-bottom: 4px; font: 600 12px var(--sans); color: var(--muted); }
+.ai-want .check { display: flex; align-items: center; gap: 8px; font: 400 14px var(--sans); color: var(--ink); }
+.dialog.ai-cards .ai-button.btn { height: 36px; }
+.dr-f > span { display: flex; flex-direction: column; gap: 2px; }
+.dr-ai { font: 700 10.5px/1.2 var(--sans); font-style: normal; letter-spacing: 0.03em; text-transform: uppercase; color: var(--accent-text); }
+.dr-pics { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: 112px; }
+.dr-pics .hint { flex-basis: 100%; }
+.dr-pic-c { padding: 0; border: 0; border-radius: 8px; background: none; box-shadow: 0 0 0 1px var(--hair); cursor: pointer; overflow: hidden; line-height: 0; }
+.dr-pic-c:hover, .dr-pic-c:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
+.dr-pic-c img { width: 96px; height: 64px; object-fit: cover; display: block; }
+.dr-pic { margin-left: 112px; }
+.dr-pic .hint { flex: 1 1 200px; font-size: 12px; }
+.fsx-credits { margin: 12px 0 0; font: 400 12px/1.5 var(--sans); color: var(--muted); overflow-wrap: anywhere; }
+.fsx-credits strong { font-weight: 700; }
+.fsx-words .fsx-credits { margin: 0; padding: 12px 16px; }
+@media (max-width: 720px) { .dr-pics, .dr-pic { margin-left: 0; } }
+.fs-credit { display: block; font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; }

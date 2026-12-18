@@ -12,6 +12,7 @@ import { known, learning, sidesOf, summarise, type Progress } from './study';
 import { answersToCheck } from './scoring';
 import { deckDocId, forWho, mySets, takeDeck, useOf, WAYS, WHO, whoLabel, type Deck, type DeckUse, type DeckWho, type SetChoice } from './deck';
 import { DeckPreview, ListenNote } from './DeckPreview';
+import { PictureCredits } from './SetPage';
 import './modes.css';
 
 // One setup and one player for a flashcard set brought into a lesson (an element) or into a class
@@ -319,12 +320,13 @@ export function DeckPlayer({ deck, use: useIn, deckKey, classId, teacher, previe
   const badge = <span className="deck-badge"><UiIcon name="groups" size={13} /> {whoLabel(use.who)}</span>;
 
   if (use.who === 'class') {
-    if (teacher) return <div className="deck-play">{badge}<p className="deck-note">Show this on the board. Ask the class, then turn the card over.</p>{hub('board')}</div>;
+    if (teacher) return <div className="deck-play">{badge}<p className="deck-note">Show this on the board. Ask the class, then turn the card over.</p>{hub('board')}<PictureCredits cards={deck.cards} /></div>;
     return (
       <div className="deck-play">
         {badge}
         <p className="deck-note">Your teacher shows these cards to the class. Look at the board and answer together. You can turn the cards over here too.</p>
         <div className="deck-grid">{deck.cards.map((c) => <FlipOne key={c.id} cfg={deck.cfg} card={c} />)}</div>
+        <PictureCredits cards={deck.cards} />
       </div>
     );
   }
@@ -339,11 +341,11 @@ export function DeckPlayer({ deck, use: useIn, deckKey, classId, teacher, previe
             <button type="button" role="tab" aria-selected={tab === 'learner'} className={tab === 'learner' ? 'on' : ''} onClick={() => setTab('learner')}>As a learner</button>
           </span>
         </div>
-        {tab === 'progress' ? <DeckResults classId={classId} deckKey={deckKey} cfg={deck.cfg} cards={deck.cards} who={use.who} /> : <>{note}{hub('preview')}</>}
+        {tab === 'progress' ? <DeckResults classId={classId} deckKey={deckKey} cfg={deck.cfg} cards={deck.cards} who={use.who} /> : <>{note}{hub('preview')}<PictureCredits cards={deck.cards} /></>}
       </div>
     );
   }
-  return <div className="deck-play">{badge}{note}{hub('learner')}</div>;
+  return <div className="deck-play">{badge}{note}{hub('learner')}<PictureCredits cards={deck.cards} /></div>;
 }
 
 function FlipOne({ cfg, card }: { cfg: FlashConfig; card: Card }) {

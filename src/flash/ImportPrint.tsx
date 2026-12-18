@@ -149,6 +149,9 @@ function writeCards(w: Window, cfg: FlashConfig, cards: Card[], title: string, h
   } else {
     pages.push(`<section class="list"><header><span class="k">Flashcards</span><h1>${esc(title)}</h1><span class="name">Name ________________________</span><span class="chip">${mark}</span></header><ol>${cards.map((c) => { const x = sidesOf(cfg, c); return `<li><b>${x.frontField ? words(c.f[x.frontField]) : esc(x.front)}</b><span>${x.backField ? words(c.f[x.backField]) : esc(x.back)}</span></li>`; }).join('')}</ol></section>`);
   }
+  // Printed cut-out cards show their pictures, so the pictures' credits are printed with them.
+  const credits = how === 'cards' ? [...new Set(cards.map((c) => c.credit).filter((c): c is string => !!c))] : [];
+  if (credits.length) pages.push(`<section class="credits"><h2>Picture credits</h2>${credits.map((c) => `<p>${esc(c)}</p>`).join('')}</section>`);
   w.document.write(`<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(title)}</title>
 <style>
 @font-face{font-family:Fraunces;src:url('${location.origin}/fonts/Fraunces.ttf') format('truetype');font-weight:100 900;font-display:block}
@@ -176,7 +179,9 @@ body{margin:0;font:10.2pt/1.5 Fraunces,Georgia,serif;color:#262420}
 .list li{display:grid;grid-template-columns:8mm 1fr 1.4fr;gap:4mm;padding:2.6mm 0;border-bottom:0.2mm solid #d6d3cd;break-inside:avoid;counter-increment:n}
 .list li::before{content:counter(n);font:800 9pt Karla,Arial,sans-serif;color:${accent}}
 .list li span{color:#66615b}
-@media screen{body{background:#e6e4e0}.sheet,.list{margin:8mm auto;background:#fff;box-shadow:0 1mm 4mm rgba(0,0,0,.12)}}
+.credits{width:210mm;padding:16mm 18mm;font:6.8pt/1.5 Karla,Arial,sans-serif;color:#66615b;overflow-wrap:anywhere}
+.credits h2{margin:0 0 3mm;font:800 7pt Karla,Arial,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:${accent}}.credits p{margin:0 0 1.5mm;break-inside:avoid}
+@media screen{body{background:#e6e4e0}.sheet,.list,.credits{margin:8mm auto;background:#fff;box-shadow:0 1mm 4mm rgba(0,0,0,.12)}}
 </style>${marks ? `<style>${marks.css}</style>` : ''}</head><body>${pages.join('')}<script>document.fonts.ready.then(()=>setTimeout(()=>print(),200))</script></body></html>`);
   w.document.close();
 }
