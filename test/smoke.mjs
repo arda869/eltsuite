@@ -4415,7 +4415,9 @@ const J = {
     if (process.env.DECK_SHOTS) await s.p.screenshot({ path: process.env.DECK_SHOTS + '/add.png', fullPage: true });
     await s.p.getByRole('button', { name: 'Add flashcards', exact: true }).click();
     await s.p.locator('.item .title', { hasText: 'Untitled flashcards' }).first().click();
-    await see(s.p, 'text=No one has studied these cards yet', 'the teacher’s progress view');
+    // Pairs and groups share a device and aren't saved to any learner (SOW-003), so the progress view
+    // says so instead of waiting for learners to appear.
+    await see(s.p, 'text=Pairs and groups aren’t shown here', 'the teacher’s progress view');
     const itemId = new URL(s.p.url()).pathname.split('/').at(-1);
     const item = await s.p.evaluate(({ c, i }) => JSON.parse(localStorage.getItem('mockfs'))[`classes/${c}/items/${i}`], { c: s.demo.classId, i: itemId });
     if (item?.type !== 'flashcards' || item.deck?.cards?.length !== 4 || item.deckUse?.who !== 'groups' || item.deckUse.ways.join() !== 'flashcards') throw Error('The flashcard item did not keep the set and the teacher’s choices: ' + JSON.stringify(item?.deckUse));
