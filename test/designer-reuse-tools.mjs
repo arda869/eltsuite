@@ -279,8 +279,27 @@ test('Designer reuse tools: styles and team templates, layers and pages, version
       }, root, { timeout: 30000 });
       const undone = await els();
       for (let i = 1; i <= 6; i++) assert.deepEqual(undone[`p${i}-head`], before[`p${i}-head`], `heading ${i} is back as it was`);
-      // A heading that no longer matches its style can be matched again from its settings.
-      await design.locator('.dz-props').getByText('Changed from Heading.').waitFor({ state: 'detached' }).catch(() => {});
+      // The style goes back with them, so the headings still match it and new headings look the same.
+      await design.waitForFunction(async (root) => {
+        const { getDoc, doc } = await import('/test/mock/firestore.ts');
+        return (await getDoc(doc({}, root + '/dmeta/main'))).data()?.styles?.heading?.font !== 'Lexend';
+      }, root, { timeout: 30000 });
+      const layersNow = await drawerOf(design, 'Layers');
+      await layersNow.getByRole('button', { name: /^At the market/ }).click();
+      await design.locator('.dz-props').getByRole('button', { name: 'Style' }).waitFor();
+      assert.equal(await design.locator('.dz-props').getByText('Changed from Heading.').count(), 0, 'after Undo the heading matches its style again');
+      // Redo changes the style and the headings again.
+      await design.getByRole('button', { name: 'Redo', exact: true }).click();
+      await design.waitForFunction(async (root) => {
+        const { getDoc, doc } = await import('/test/mock/firestore.ts');
+        return (await getDoc(doc({}, root + '/dmeta/main'))).data()?.styles?.heading?.font === 'Lexend';
+      }, root, { timeout: 30000 });
+      await design.getByRole('button', { name: 'Undo', exact: true }).click();
+      await design.waitForFunction(async (root) => {
+        const { getDoc, doc } = await import('/test/mock/firestore.ts');
+        return (await getDoc(doc({}, root + '/dmeta/main'))).data()?.styles?.heading?.font !== 'Lexend';
+      }, root, { timeout: 30000 });
+      await design.keyboard.press('Escape');
     });
 
     let copyId = '';

@@ -106,13 +106,25 @@ export function StylesDrawer({ cx }: { cx: Ctx }) {
   const change = async (k: string, s: TStyle) => {
     setError('');
     const patches = restyle(cx.els, k, s, cx.heightOf);
+    // The style as it was, so Undo puts the style back with the boxes that use it.
+    const had = cx.meta.styles?.[k];
+    const id = cx.d.id;
+    const put = (v: TStyle | undefined) =>
+      void getDoc(metaRef(id))
+        .then((m) => {
+          const rest = { ...((m.data() as DMeta | undefined)?.styles ?? {}) };
+          if (v) rest[k] = clean(v);
+          else delete rest[k];
+          return replaceMeta(id, { styles: rest });
+        })
+        .catch(fail);
     try {
       await cx.setMeta({ styles: { ...(cx.meta.styles ?? {}), [k]: clean(s) } });
     } catch {
       return fail();
     }
     const n = Object.keys(patches).length;
-    if (n) cx.patch(patches, 'restyle-' + k + '-' + Date.now());
+    if (n) cx.patch(patches, 'restyle-' + k + '-' + Date.now(), { undo: () => put(had), redo: () => put(s) });
     const pages = new Set(Object.keys(patches).map((id) => cx.els.find((e) => e.id === id)?.page)).size;
     cx.say(n ? `${s.name} changed on ${n === 1 ? '1 box' : `${n} boxes`}, ${pages === 1 ? 'on 1 page' : `across ${pages} pages`}. Undo puts them back.` : `${s.name} saved.`);
     setEditing('');

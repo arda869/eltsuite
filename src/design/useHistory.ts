@@ -7,7 +7,9 @@ import { clean, elsCol, type El } from './model';
 // slider moved, the change shows straight away ("live") and is saved when it stops.
 
 type Snap = Record<string, El | null>;
-type Step = { before: Snap; after: Snap; at: number; key?: string };
+// `side` is a change outside the things (a style kept with the design) that undo and redo with them.
+export type Side = { undo: () => void; redo: () => void };
+type Step = { before: Snap; after: Snap; at: number; key?: string; side?: Side };
 function readRecovery(designId: string): Snap {
   try { const data = JSON.parse(localStorage.getItem(`elt.designElementsDraft:${designId}`) || '{}'); return data && typeof data === 'object' && !Array.isArray(data) ? data : {}; }
   catch { return {}; }
@@ -87,7 +89,7 @@ export function useEdits(designId: string, els: El[]) {
 
   // A change saved, and kept for undo. Changes with the same key close together are one step.
   const commit = useCallback(
-    (after: Snap, key?: string) => {
+    (after: Snap, key?: string, side?: Side) => {
       const m = byId();
       const before: Snap = {};
       for (const id of Object.keys(after)) before[id] = m.get(id) ?? null;
@@ -96,7 +98,7 @@ export function useEdits(designId: string, els: El[]) {
       if (key && last && last.key === key && now - last.at < 900 && Object.keys(after).every((id) => id in last.after)) {
         Object.assign(last.after, after);
         last.at = now;
-      } else undo.current.push({ before, after: { ...after }, at: now, key });
+      } else undo.current.push({ before, after: { ...after }, at: now, key, side });
       if (undo.current.length > 200) undo.current.shift();
       redo.current = [];
       tick((n) => n + 1);
@@ -142,14 +144,14 @@ export function useEdits(designId: string, els: El[]) {
   );
 
   const patch = useCallback(
-    (patches: Record<string, Partial<El>>, key?: string) => {
+    (patches: Record<string, Partial<El>>, key?: string, side?: Side) => {
       const m = byId();
       const after: Snap = {};
       for (const [id, p] of Object.entries(patches)) {
         const e = m.get(id);
         if (e) after[id] = { ...e, ...(liveRef.current[id] ?? {}), ...p } as El;
       }
-      commit(after, key);
+      commit(after, key, side);
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [commit],
@@ -161,6 +163,7 @@ export function useEdits(designId: string, els: El[]) {
     if (!s) return;
     redo.current.push(s);
     tick((n) => n + 1);
+    s.side?.undo();
     track(s.before);
   }, [flush, writeSnap]);
   const doRedo = useCallback(() => {
@@ -168,6 +171,7 @@ export function useEdits(designId: string, els: El[]) {
     if (!s) return;
     undo.current.push(s);
     tick((n) => n + 1);
+    s.side?.redo();
     track(s.after);
   }, [writeSnap]);
 

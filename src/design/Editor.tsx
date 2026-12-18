@@ -13,7 +13,7 @@ import { UiIcon } from '../components/UiIcon';
 import { clean, elsCol, ensureFont, loadPicture, pagesCol, saveMeta, storePicture, useDesign, VIEWS, type ArtView, type DMeta, type DPage, type El, type PrintSettings } from './model';
 import { artKey, bounds, corners, drawPage, hit, isLine, labelEnd, layoutText, sceneKey, textBox, textHeight, type View } from './render';
 import { artImage, qrImage, sceneImage } from './assets';
-import { useEdits } from './useHistory';
+import { useEdits, type Side } from './useHistory';
 import type { Tpl } from './templates';
 import { Drawer, type DrawerKey } from './Drawers';
 import { Props } from './Panels';
@@ -53,7 +53,8 @@ export type Ctx = {
   accent: string;
   setAccent: (c: string) => void;
   add: (list: Partial<El>[], o?: { select?: boolean; edit?: boolean }) => string[];
-  patch: (patches: Record<string, Partial<El>>, key?: string) => void;
+  // `side` undoes and redoes with the change, for what is kept outside the things (a style).
+  patch: (patches: Record<string, Partial<El>>, key?: string, side?: Side) => void;
   setLive: (patches: Record<string, Partial<El>>, saveAfter?: number, key?: string) => void;
   remove: (ids: string[]) => void;
   tool: Tool;
@@ -142,7 +143,7 @@ export function DesignFile({ d, canEdit, canComment = canEdit, toolSlot }: { d: 
     }
     return out;
   }, [meta, server]);
-  const patch = useCallback((patches: Record<string, Partial<El>>, key?: string) => edits.patch(guard(patches), key), [edits.patch, guard]); // eslint-disable-line react-hooks/exhaustive-deps
+  const patch = useCallback((patches: Record<string, Partial<El>>, key?: string, side?: Side) => edits.patch(guard(patches), key, side), [edits.patch, guard]); // eslint-disable-line react-hooks/exhaustive-deps
   const els = useMemo(() => {
     const merged = new Map(server.map(e => [e.id, e]));
     for (const [id, value] of Object.entries(edits.recovery)) {
