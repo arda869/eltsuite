@@ -117,7 +117,9 @@ jobs:
       - name: Communicative teacher and learner journeys and print exports (Firebase simulated)
         run: node test/communicative-suite.mjs
       - name: Language maze arrows, maze maker and map editor pens (Firebase simulated)
-        run: node test/maze-ui.mjs
+        run: |
+          node test/maze-ui.mjs
+          node test/map-pens-ui.mjs
       - name: Save communicative failure evidence
         if: failure()
         uses: actions/upload-artifact@v4
