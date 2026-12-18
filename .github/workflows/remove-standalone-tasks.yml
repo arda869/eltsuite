@@ -1,0 +1,74 @@
+name: Remove old standalone tasks
+
+# Standalone tasks are retired: every task lives in a lesson. This deletes the old ones from the live
+# site with scripts/remove-standalone-tasks.mjs. Run it once to preview (it only counts), read the
+# counts, then run it again with the box ticked. Deleting can't be undone.
+
+on:
+  workflow_dispatch:
+    inputs:
+      delete_tasks:
+        description: 'Delete the old standalone tasks (leave unticked to preview: it only counts them and changes nothing)'
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: firebase-production
+  cancel-in-progress: false
+
+jobs:
+  cleanup:
+    name: Preview or delete old standalone tasks
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: functions/package-lock.json
+      - run: npm ci --prefix functions --ignore-scripts
+      - name: Prepare existing Firebase deployment credentials
+        env:
+          SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          test "$GITHUB_REF" = 'refs/heads/main' || { echo '::error::Run this from main only'; exit 1; }
+          test -n "$SERVICE_ACCOUNT" || { echo '::error::Missing Firebase deployment credentials'; exit 1; }
+          printf '%s' "$SERVICE_ACCOUNT" > "$RUNNER_TEMP/firebase-sa.json"
+          chmod 600 "$RUNNER_TEMP/firebase-sa.json"
+      # Counts only: no teacher, task or lesson is named in the log or on the run's summary page.
+      - name: Preview or delete old standalone tasks
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-sa.json
+          CLEANUP_SUMMARY_ONLY: '1'
+          DELETE_TASKS: ${{ inputs.delete_tasks }}
+        run: |
+          set -o pipefail
+          if [ "$DELETE_TASKS" = 'true' ]; then mode='--confirm'; title='Delete old standalone tasks'; else mode=''; title='Preview: nothing is changed'; fi
+          printf '### %s\n```\n' "$title" >> "$GITHUB_STEP_SUMMARY"
+          status=0
+          node scripts/remove-standalone-tasks.mjs $mode 2>&1 | tee -a "$GITHUB_STEP_SUMMARY" || status=$?
+          printf '```\n' >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+      # After a delete, look again. This step fails if a standalone task or a link to one is left.
+      - name: Check nothing is left
+        if: ${{ inputs.delete_tasks }}
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-sa.json
+          CLEANUP_SUMMARY_ONLY: '1'
+        run: |
+          set -o pipefail
+          printf '### Check after deleting\n```\n' >> "$GITHUB_STEP_SUMMARY"
+          status=0
+          node scripts/remove-standalone-tasks.mjs --check 2>&1 | tee -a "$GITHUB_STEP_SUMMARY" || status=$?
+          printf '```\n' >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+      - name: Remove temporary credentials
+        if: always()
+        run: rm -f "$RUNNER_TEMP/firebase-sa.json"
