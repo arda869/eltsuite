@@ -305,9 +305,9 @@
 .deck-pick-b { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 8px 12px; border: 1px solid var(--hair-strong); border-radius: 12px; background: var(--paper); color: var(--ink); font: 500 14px var(--sans); text-align: left; cursor: pointer; }
 .deck-pick-b > span:nth-child(2) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .deck-pick-b:hover:not(:disabled) { background: var(--selected); }
-.deck-ways, .deck-who { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; border: 0; min-width: 0; }
+fieldset.deck-ways, .deck-who { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; border: 0; min-width: 0; }
 .deck-ways legend, .deck-who legend, .deck-ask { padding: 0; margin-bottom: 4px; font: 600 13px var(--sans); color: var(--ink); }
-.deck-ways { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+fieldset.deck-ways { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
 .deck-ways legend { grid-column: 1 / -1; }
 .deck-way { display: flex; align-items: flex-start; gap: 8px; padding: 8px 12px; border: 1px solid var(--hair); border-radius: 12px; background: var(--paper); cursor: pointer; }
 .deck-way.on { border-color: color-mix(in srgb, var(--accent) 60%, var(--hair)); background: color-mix(in srgb, var(--accent) 7%, var(--paper)); }
@@ -335,7 +335,7 @@
 .deck-table th, .deck-table td { height: 40px; padding: 4px 12px 4px 0; border: 0; text-align: left; vertical-align: middle; box-sizing: border-box; }
 .deck-table thead th { font: 700 12px var(--sans); color: var(--muted); }
 .deck-table tbody th.deck-name { font: 600 14px var(--sans); text-transform: none; letter-spacing: normal; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 180px; }
-.deck-known { display: flex; align-items: center; gap: 8px; min-width: 120px; }
+.deck-known { display: flex; align-items: center; gap: 8px; min-width: 104px; }
 .deck-known .st-bar { flex: 1; min-width: 48px; }
 .deck-n { font: 13px var(--sans); color: var(--ink); white-space: nowrap; }
 .deck-hardfor { font: 14px var(--serif); }
@@ -468,13 +468,18 @@ a.fsx-pill.on:hover { background: color-mix(in srgb, var(--accent) 22%, var(--ca
 /* The teacher's report: how each learner answered, as separate numbers (DeckResults). */
 .deck-tablewrap { min-width: 0; overflow-x: auto; }
 .deck-table th.deck-num, .deck-table td.deck-num { text-align: right; padding-right: 16px; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.deck-table thead th.deck-num { white-space: normal; max-width: 88px; line-height: 1.25; }
+.deck-table thead th { line-height: 1.25; vertical-align: bottom; padding-bottom: 8px; }
+.deck-table thead th.deck-num { white-space: normal; min-width: 84px; max-width: 104px; }
+.deck-table td.deck-ways { min-width: 80px; max-width: 128px; }
+.deck-table td.deck-hardfor { min-width: 88px; }
+.deck-tablewrap:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; border-radius: 4px; }
 .deck-earlier { display: block; margin-top: 4px; font: 12px var(--sans); color: var(--muted); }
 .deck-foot { display: flex; flex-direction: column; gap: 4px; margin-top: 12px; }
 .deck-foot p { margin: 0; font-size: 12.5px; }
 .deck-results > .deck-note { margin: 0; }
 @media (max-width: 600px) {
   .deck-table td.deck-num { text-align: left; padding-right: 0; }
+  .deck-table td.deck-ways, .deck-table td.deck-hardfor { min-width: 0; max-width: none; }
   .deck-table td.deck-num::before { content: attr(data-k) ": "; color: var(--muted); }
 }
 .st-said { margin: 8px 0 0; font-size: 13px; }

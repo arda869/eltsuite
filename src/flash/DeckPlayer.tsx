@@ -237,7 +237,7 @@ export function DeckResults({ classId, deckKey, cfg, cards, who }: { classId: st
       </div>
       {groups}
       <div className="deck-main">
-        <div className="deck-tablewrap">
+        <div className="deck-tablewrap" role="region" aria-label="Each learner’s progress" tabIndex={0}>
         <table className="deck-table">
           <thead><tr><th scope="col">Learner</th><th scope="col">Last opened</th><th scope="col">Cards known</th><th scope="col" className="deck-num">Said they know</th><th scope="col" className="deck-num">Right with help</th><th scope="col" className="deck-num">Right on their own</th><th scope="col">Ways used</th><th scope="col">Hardest for them</th></tr></thead>
           <tbody>
