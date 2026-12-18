@@ -265,6 +265,10 @@ export const taskCatalogue = [
     "description": "Ratings, faces, choices, ranking or open answers. Anonymous if you want. Results as live charts you can share."
   },
   {
+    "key": "survey-scored",
+    "description": "A questionnaire about the learner: “Are you a planner?” You give points to each answer and a description to each score range. Learners see their result. No answer is marked wrong."
+  },
+  {
     "key": "reflect",
     "description": "Learners rate how they did: stars, faces, scales or a can-do list. Answers come to you."
   },
