@@ -47,10 +47,21 @@ export const FIT_EDITIONS: HubResourceEdition[] = [
         card('ht-c', 'Get a quieter room', { cardType: 'secret' }),
         card('ht-d', 'The room is too noisy', { cardType: 'problem' }),
       ])),
+      // A story in strips works as a set: as an idea it takes the place of the teacher's own strips.
+      task('ht2', 'What happened next?', 'Put the story in order.', activity('hub-strips', 'strips', 'Put the story in order, then tell it to your partner.', [
+        card('st-a', 'A guest arrived at the hotel late at night.'), card('st-b', 'The receptionist could not find the booking.'),
+        card('st-c', 'The guest showed an email on her phone.'), card('st-d', 'In the end she got the best room in the hotel.'),
+      ])),
     ] },
   // Not checked by an editor yet: the match is on the level only.
   { ...base, id: 'fit-debate', number: '064', title: 'Should cities ban cars?', summary: 'Prepare reasons for and against, then hold a short debate.', focus: 'Giving reasons and conceding', level: 'B2', minutes: 40, interaction: 'Small groups', publishedAt: day(11),
-    sections: [task('db1', 'Prepare', 'Write two reasons for and two against.', para('Cars should be banned because…'), para('On the other hand…'))] },
+    sections: [
+      task('db1', 'Prepare', 'Write two reasons for and two against.', para('Cars should be banned because…'), para('On the other hand…')),
+      task('db2', 'Warm up', 'Find out what the class thinks first.', activity('hub-fs-city', 'findSomeone', 'Find someone who agrees with each idea. Ask why.', [
+        card('dc-a', 'thinks buses should be free'), card('dc-b', 'would give up their car'), card('dc-c', 'cycles to work'),
+        card('dc-d', 'lives in a car-free street'), card('dc-e', 'wants more parks'), card('dc-f', 'thinks cars are necessary'),
+      ], { useful: 'Do you think…? · I agree because… · I’m not sure.' })),
+    ] },
 ];
 
 /** The teacher's classes, with the details the match reads. */
@@ -67,4 +78,58 @@ export async function seedFitHub(options: { pilot?: boolean } = {}) {
   for (const edition of FIT_EDITIONS) await setDoc(doc(db, 'resourceHubPublished', edition.id), edition);
   if (options.pilot) await setDoc(doc(db, 'aiPilot', 'teacher1'), { enabled: true });
   return FIT_EDITIONS.map(edition => edition.id);
+}
+
+/**
+ * A lesson task with an activity of each kind the Hub has ideas for (tracker 4.03, 4.07). The Find someone who
+ * has two of the teacher's own prompts and four empty rows; the survey and cue cards are finished; the strip
+ * story has two lines of the teacher's own.
+ */
+export async function seedIdeaTasks(classId: string, itemId: string) {
+  const { addTask } = await import('../src/lib/tasks');
+  const blank = (n: number) => card(`own-${n}`, '');
+  const fsw = activity('ideas-fs', 'findSomeone', '', [card('own-a', 'has a pet'), card('own-b', 'can swim'), blank(1), blank(2), blank(3), blank(4)]);
+  const survey = activity('ideas-survey', 'survey', 'Ask four classmates and tick their answers.', [
+    card('sv-a', 'How do you get to class?', { options: ['Walk', 'Bus', 'Car'] }),
+    card('sv-b', 'What do you do after class?', { options: ['Go home', 'Go to work', 'Meet friends'] }),
+    card('sv-c', 'How often do you read in English?', { options: ['Every day', 'Sometimes', 'Never'] }),
+  ], { useful: 'Most of us… · Some people… · Nobody…' });
+  const cue = activity('ideas-cue', 'cue', 'Read your card. Keep it hidden and talk to your partner.', [
+    card('cu-a', 'You are a customer in a shop', { cardType: 'character' }),
+    card('cu-b', 'You are the shop assistant', { cardType: 'character' }),
+    card('cu-c', 'Get your money back', { cardType: 'secret' }),
+  ], { useful: 'Could I…? · I’m afraid… · Would you like…?', mode: 'groups' });
+  const doc_ = (...content: unknown[]) => ({ type: 'doc', content: [...content, { type: 'paragraph' }] });
+  return {
+    findSomeone: await addTask(classId, itemId, 101, 'task', { title: 'Talk about last weekend', instructions: 'Ask your classmates about last weekend.', content: doc_(para('Ask your classmates about last weekend.'), fsw) } as never),
+    survey: await addTask(classId, itemId, 102, 'task', { title: 'Class survey', instructions: '', content: doc_(survey) } as never),
+    cue: await addTask(classId, itemId, 103, 'task', { title: 'At the shop', instructions: '', content: doc_(cue) } as never),
+    strips: await addTask(classId, itemId, 104, 'task', { title: 'A story in order', instructions: '', content: doc_(activity('ideas-strips', 'strips', '', [card('os-a', 'My first line'), card('os-b', 'My second line')])) } as never),
+  };
+}
+
+/** Finished Find someone who, survey and cue cards for the summary and live checks (tracker 4.07), and one not yet written. */
+export async function seedSummaryTasks(classId: string, itemId: string) {
+  const { addTask } = await import('../src/lib/tasks');
+  const prompts = [['went to the cinema', 'Did you go to the cinema?', 'What did you see?'], ['cooked something new', 'Did you cook something new?', 'What did you make?'], ['met an old friend', 'Did you meet an old friend?', 'Where?'], ['played a sport', 'Did you play a sport?', 'Which sport?'], ['read a book', 'Did you read a book?', ''], ['stayed at home', 'Did you stay at home?', ''], ['went shopping', 'Did you go shopping?', 'What did you buy?'], ['got up early', 'Did you get up early?', ''], ['visited family', 'Did you visit family?', ''], ['watched a match', 'Did you watch a match?', 'Who won?']];
+  const fsw = activity('sum-fs', 'findSomeone', 'Ask your classmates about last weekend. Write a name for each yes answer.', prompts.map(([title, question, followUp], n) => card(`sf-${n}`, title, { question, followUp })), { useful: 'Did you…? · Yes, I did. · No, I didn’t.', showFollowUp: true, layout: 'list' });
+  const survey = activity('sum-survey', 'survey', 'Ask four classmates and tick their answers.', [
+    card('ss-a', 'How do you get to class?', { options: ['Walk', 'Bus', 'Car'] }),
+    card('ss-b', 'What do you do after class?', { options: ['Go home', 'Go to work', 'Meet friends'] }),
+    card('ss-c', 'How often do you read in English?', { options: ['Every day', 'Sometimes', 'Never'] }),
+  ], { useful: 'Most of us… · Some people… · Nobody…' });
+  const cueCard = (id: string, title: string, text: string, cardType: string) => ({ type: 'pickCard', attrs: { activityItemId: id, title, cardType }, content: [para(text)] });
+  const cue = activity('sum-cue', 'cue', 'Read your card. Keep it hidden and talk to your partner.', [
+    cueCard('sc-a', 'You are a customer in a shop', 'Your new phone does not work. You want your money back.', 'character'),
+    cueCard('sc-b', 'You are the shop assistant', 'You can change the phone, but you cannot give money back.', 'character'),
+    cueCard('sc-c', 'You are the manager', 'Keep the customer happy. You can give a voucher.', 'character'),
+  ], { useful: 'Could I…? · I’m afraid… · Would you like…?' });
+  const doc_ = (...content: unknown[]) => ({ type: 'doc', content: [...content, { type: 'paragraph' }] });
+  return {
+    findSomeone: await addTask(classId, itemId, 111, 'task', { title: 'Weekend mingle', instructions: 'Ask your classmates.', content: doc_(fsw) } as never),
+    survey: await addTask(classId, itemId, 112, 'task', { title: 'After class survey', instructions: 'Ask four classmates.', content: doc_(survey) } as never),
+    cue: await addTask(classId, itemId, 113, 'task', { title: 'Phone shop role play', instructions: 'Read your card.', content: doc_(cue) } as never),
+    // A Find someone who nobody has written yet: it opens ready to edit, and rests as a summary that says how to fill it.
+    blank: await addTask(classId, itemId, 114, 'task', { title: 'New mingle', instructions: '', content: doc_(activity('sum-new', 'findSomeone', '', [card('sn-1', ''), card('sn-2', '')])) } as never),
+  };
 }
