@@ -3,14 +3,18 @@ import { collection, doc, getDoc, onSnapshot, query, serverTimestamp, setDoc, wh
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { app, db } from './firebase';
 import { newId } from './tasks';
+import { FACES, THUMBS, isScoredType, optionsOf, profileCounts, profileFor, surveyScore, type SurveyProfile } from './surveyScore';
 
 // Class surveys and live polls. No right answers and no scores.
 // Answers go to surveyResponses. An anonymous answer has no name, no learner id and a random
 // document id, so it can't be traced back; a separate "done" record only says who has answered.
 // When the teacher shares the results, a summary (counts and texts only) goes to surveyResults.
+// A scored questionnaire (mode "scored") adds points to answers and a description to each score range
+// (surveyScore.ts). Still no right answers: the total only chooses the learner's profile.
 
 export type SurveyType = 'scale' | 'emoji' | 'thumbs' | 'single' | 'multi' | 'rank' | 'text';
-export type SurveyQ = { id: string; type: SurveyType; prompt: string; options?: string[]; max?: number; low?: string; high?: string };
+/** points: scored questionnaires only, one number for each choice, in the order of the teacher's list. */
+export type SurveyQ = { id: string; type: SurveyType; prompt: string; options?: string[]; max?: number; low?: string; high?: string; points?: number[] };
 export type SurveyAnswer = number | number[] | string | null;
 export type SurveyResponse = { id: string; surveyId: string; itemId?: string; taskId?: string; answers: Record<string, SurveyAnswer>; name?: string; learnerId?: string; uid?: string };
 
@@ -23,8 +27,7 @@ export const TYPE_LABELS: Record<SurveyType, string> = {
   rank: 'Ranking',
   text: 'Open answer',
 };
-export const FACES = ['Very unhappy', 'Unhappy', 'OK', 'Happy', 'Very happy'];
-export const THUMBS = ['Thumbs down', 'Not sure', 'Thumbs up'];
+export { FACES, THUMBS, optionsOf };
 
 export const newQ = (type: SurveyType = 'scale', prompt = ''): SurveyQ => ({
   id: newId(),
@@ -34,8 +37,8 @@ export const newQ = (type: SurveyType = 'scale', prompt = ''): SurveyQ => ({
   ...(type === 'single' || type === 'multi' || type === 'rank' ? { options: ['', ''] } : {}),
 });
 
-// Ready-made surveys to start from.
-export const TEMPLATES: { key: string; label: string; title: string; questions: () => SurveyQ[] }[] = [
+// Ready-made surveys to start from. A template with profiles is a scored questionnaire.
+export const TEMPLATES: { key: string; label: string; title: string; questions: () => SurveyQ[]; profiles?: () => SurveyProfile[] }[] = [
   {
     key: 'feedback',
     label: 'End-of-lesson feedback',
@@ -69,15 +72,37 @@ export const TEMPLATES: { key: string; label: string; title: string; questions: 
     title: 'Which topic next?',
     questions: () => [{ ...newQ('rank', 'Put these topics in order, your favourite first.'), options: ['Travel', 'Food', 'Work', 'Technology'] }],
   },
+  {
+    key: 'planner',
+    label: 'Scored questionnaire: are you a planner?',
+    title: 'Are you a planner?',
+    questions: () => [
+      { ...newQ('single', 'You have a free Saturday. What do you do?'), options: ['I wake up and see what happens.', 'I have one or two ideas.', 'I planned it on Monday.'], points: [1, 2, 3] },
+      { ...newQ('single', 'You’re going on a trip next month. Your bag is…'), options: ['packed an hour before I leave.', 'packed the night before.', 'on a list already.'], points: [1, 2, 3] },
+      { ...newQ('single', 'A friend changes your plans at the last minute. How do you feel?'), options: ['Great. I like surprises.', 'Fine, if the new plan is good.', 'Not happy. We had a plan.'], points: [1, 2, 3] },
+      { ...newQ('single', 'How do you remember what you have to do?'), options: ['I just remember. Usually.', 'I write notes on my phone.', 'I use a diary and a list.'], points: [1, 2, 3] },
+      { ...newQ('scale', 'How often do you arrive early?'), low: 'Never', high: 'Always', points: [1, 2, 3, 4, 5] },
+    ],
+    profiles: () => [
+      { id: newId(), from: 5, to: 8, name: 'The free spirit', text: 'You decide on the day. Life is full of surprises for you, and you like it that way. A short list could save you time, though.' },
+      { id: newId(), from: 9, to: 13, name: 'The balancer', text: 'You plan the important things and leave room for the rest. People can count on you, and you can still change your mind.' },
+      { id: newId(), from: 14, to: 17, name: 'The planner', text: 'You like to know what’s coming. Lists, diaries and early trains are your friends. Try leaving one afternoon free this week.' },
+    ],
+  },
 ];
 
 const respCol = (classId: string) => collection(db, 'classes', classId, 'surveyResponses');
 const doneRef = (classId: string, surveyId: string, uid: string) => doc(db, 'classes', classId, 'surveyDone', `${surveyId}_${uid}`);
 
-export async function submitSurvey(classId: string, s: { surveyId: string; itemId?: string; taskId?: string; anonymous: boolean; uid: string; learnerId: string; name: string; answers: Record<string, SurveyAnswer> }) {
+// score: a scored questionnaire's total. For an anonymous answer it is kept on the learner's own receipt
+// (surveyDone), which only that learner can read, so they can see their profile again later. The teacher
+// never gets a learner's score from an anonymous questionnaire, only the answers without names.
+export async function submitSurvey(classId: string, s: { surveyId: string; itemId?: string; taskId?: string; anonymous: boolean; uid: string; learnerId: string; name: string; answers: Record<string, SurveyAnswer>; score?: number }) {
   const base = { surveyId: s.surveyId, itemId: s.itemId ?? '', taskId: s.taskId ?? '', answers: s.answers };
   if (s.anonymous) {
     await httpsCallable(getFunctions(app, 'us-central1'), 'submitAnonymousSurvey')({ classId, ...base });
+    // The answer is saved. If this note of the score can't be written, the profile is still shown now.
+    if (typeof s.score === 'number' && Number.isFinite(s.score)) await setDoc(doneRef(classId, s.surveyId, s.uid), { surveyId: s.surveyId, uid: s.uid, score: s.score }, { merge: true }).catch(() => {});
     return;
   }
   else await setDoc(doc(respCol(classId), `${s.surveyId}_${s.uid}`), { ...base, uid: s.uid, learnerId: s.learnerId, name: s.name, at: serverTimestamp() });
@@ -88,13 +113,14 @@ export async function submitSurvey(classId: string, s: { surveyId: string; itemI
 export function useMySurvey(classId: string, surveyId: string, uid?: string, anonymous?: boolean) {
   const [done, setDone] = useState<boolean | null>(null);
   const [mine, setMine] = useState<Record<string, SurveyAnswer> | null>(null);
+  const [score, setScore] = useState<number | null>(null); // an anonymous scored questionnaire: the learner's own total
   useEffect(() => {
     if (!classId || !surveyId || !uid) return;
-    const u1 = onSnapshot(doneRef(classId, surveyId, uid), (s) => setDone(s.exists()), () => setDone(false));
+    const u1 = onSnapshot(doneRef(classId, surveyId, uid), (s) => { setDone(s.exists()); const v = s.data()?.score; setScore(typeof v === 'number' && Number.isFinite(v) ? v : null); }, () => setDone(false));
     if (!anonymous) getDoc(doc(respCol(classId), `${surveyId}_${uid}`)).then((s) => s.exists() && setMine(s.data().answers)).catch(() => {});
     return u1;
   }, [classId, surveyId, uid, anonymous]);
-  return { done, mine };
+  return { done, mine, score };
 }
 
 // Teacher: every answer to a survey or poll, live.
@@ -110,13 +136,8 @@ export function useResponses(classId: string, surveyId?: string) {
 
 export type QResult = { counts?: number[]; avgRank?: number[]; texts?: string[]; n: number; mean?: number };
 export type Summary = Record<string, QResult>;
-
-export function optionsOf(q: SurveyQ): string[] {
-  if (q.type === 'scale') return Array.from({ length: q.max ?? 5 }, (_, i) => String(i + 1));
-  if (q.type === 'emoji') return FACES;
-  if (q.type === 'thumbs') return THUMBS;
-  return (q.options ?? []).filter((o) => o.trim());
-}
+/** In a shared summary of a scored questionnaire: how many learners fall in each score range. Counts only. */
+export const PROFILE_KEY = '_profiles';
 
 export function summarise(questions: SurveyQ[], responses: { answers: Record<string, SurveyAnswer> }[]): Summary {
   const out: Summary = {};
@@ -138,6 +159,14 @@ export function summarise(questions: SurveyQ[], responses: { answers: Record<str
   return out;
 }
 
+/** A scored questionnaire's totals: one for each learner who answered every question with points. */
+export const responseScores = (questions: SurveyQ[], responses: { answers: Record<string, SurveyAnswer> }[]) => responses.map((r) => surveyScore(questions, r.answers)).filter((t) => t.complete).map((t) => t.score);
+/** The summary with how many learners fall in each score range added (counts only, never names). */
+export function summariseScored(questions: SurveyQ[], responses: { answers: Record<string, SurveyAnswer> }[], profiles: SurveyProfile[]): Summary {
+  const scores = responseScores(questions, responses), { counts, none, mean } = profileCounts(profiles, scores);
+  return { ...summarise(questions, responses), [PROFILE_KEY]: { counts: [...counts, none], n: scores.length, ...(mean !== null ? { mean } : {}) } };
+}
+export { isScoredType };
 // Shared results: only counts and texts, never names.
 export const shareResults = (classId: string, surveyId: string, summary: Summary | null) => setDoc(doc(db, 'classes', classId, 'surveyResults', surveyId), { summary: summary ?? {}, shared: !!summary, at: serverTimestamp() });
 export function useSharedResults(classId: string, surveyId?: string) {
@@ -151,10 +180,12 @@ export function useSharedResults(classId: string, surveyId?: string) {
 }
 
 const cell = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
-export function toCsv(questions: SurveyQ[], responses: SurveyResponse[], anonymous: boolean) {
-  const head = [...(anonymous ? [] : ['Learner']), ...questions.map((q) => q.prompt || TYPE_LABELS[q.type])];
+export function toCsv(questions: SurveyQ[], responses: SurveyResponse[], anonymous: boolean, profiles?: SurveyProfile[]) {
+  const head = [...(anonymous ? [] : ['Learner']), ...(profiles ? ['Score', 'Profile'] : []), ...questions.map((q) => q.prompt || TYPE_LABELS[q.type])];
+  const scored = (r: SurveyResponse) => { const t = surveyScore(questions, r.answers); return t.complete ? [String(t.score), profileFor(profiles ?? [], t.score)?.name ?? ''] : ['', '']; };
   const rows = responses.map((r) => [
     ...(anonymous ? [] : [r.name ?? '']),
+    ...(profiles ? scored(r) : []),
     ...questions.map((q) => {
       const v = r.answers?.[q.id];
       const opts = optionsOf(q);

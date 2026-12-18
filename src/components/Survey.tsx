@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
-import { downloadCsv, FACES, optionsOf, shareResults, submitSurvey, summarise, THUMBS, toCsv, useMySurvey, useResponses, useSharedResults, type QResult, type SurveyAnswer, type SurveyQ, type Summary } from '../lib/survey';
+import { downloadCsv, FACES, optionsOf, PROFILE_KEY, shareResults, submitSurvey, summarise, summariseScored, THUMBS, toCsv, useMySurvey, useResponses, useSharedResults, type QResult, type SurveyAnswer, type SurveyQ, type Summary } from '../lib/survey';
+import { cleanProfiles, isScored, profileFor, rangeText, surveyScore, type SurveyProfile } from '../lib/surveyScore';
+import './survey-score.css';
 
 // Faces and thumbs, drawn in the app's line style.
 export function Face({ n, size = 30 }: { n: number; size?: number }) {
@@ -148,9 +150,56 @@ export function QuestionResult({ q, r }: { q: SurveyQ; r?: QResult }) {
   );
 }
 
-export function ResultsView({ questions, summary }: { questions: SurveyQ[]; summary: Summary }) {
+// A learner's result in a scored questionnaire: the total, and the name and description of its score range.
+// Nothing here says right or wrong: a personal answer can't be either.
+export function ScoreResult({ score, profiles }: { score: number; profiles: SurveyProfile[] }) {
+  const profile = profileFor(profiles, score);
+  return (
+    <div className="sv-result" role="status">
+      <span className="sv-result-score">You scored {score}</span>
+      {profile?.name.trim() && <b className="sv-result-name">{profile.name}</b>}
+      {profile?.text.trim() && <p className="sv-result-text">{profile.text}</p>}
+      {!profile && <p className="sv-result-text">Your teacher will tell you what your score means.</p>}
+      <small className="sv-result-note">There are no right or wrong answers.</small>
+    </div>
+  );
+}
+
+// How many learners are in each score range. Counts only, so it can be shown to the class.
+export function ProfileBars({ profiles, r }: { profiles: SurveyProfile[]; r?: QResult }) {
+  if (!r || !r.n) return <span className="hint">No results yet. They appear here when learners have answered every question.</span>;
+  const counts = r.counts ?? [], max = Math.max(1, ...counts), none = counts[profiles.length] ?? 0;
+  const rows = [...profiles.map((p, i) => ({ key: p.id, label: p.name.trim() || `Range ${i + 1}`, range: rangeText(p), c: counts[i] ?? 0 })), ...(none ? [{ key: 'none', label: 'No range', range: '', c: none }] : [])];
+  return (
+    <div className="sv-bars sv-profile-bars">
+      {rows.map((row) => (
+        <span key={row.key} className="sv-bar-row">
+          <span className="sv-bar-label" title={row.label}>
+            {row.label}
+            {row.range && <small> {row.range}</small>}
+          </span>
+          <span className="sv-bar">
+            <span style={{ width: `${(row.c / max) * 100}%` }} className={row.c === max && row.c > 0 ? 'top' : ''} />
+          </span>
+          <span className="sv-bar-n">
+            {row.c} <span className="hint">{Math.round((row.c / r.n) * 100)}%</span>
+          </span>
+        </span>
+      ))}
+      {r.mean !== undefined && <span className="hint">Average score {r.mean.toFixed(1)}</span>}
+    </div>
+  );
+}
+
+export function ResultsView({ questions, summary, profiles }: { questions: SurveyQ[]; summary: Summary; profiles?: SurveyProfile[] }) {
   return (
     <div className="sv-results">
+      {profiles && summary[PROFILE_KEY] && (
+        <div className="sv-res-q">
+          <span className="sv-q-prompt">Results</span>
+          <ProfileBars profiles={profiles} r={summary[PROFILE_KEY]} />
+        </div>
+      )}
       {questions.map((q, i) => (
         <div key={q.id} className="sv-res-q">
           <span className="sv-q-prompt">
@@ -167,23 +216,26 @@ export function ResultsView({ questions, summary }: { questions: SurveyQ[]; summ
 type Me = { uid: string; learnerId: string; name: string };
 
 // The survey in a task. Learners answer and submit; the teacher sees results live and can share them.
-export function SurveyBlock({ attrs, classId, me, teacher, itemId, taskId }: { attrs: { id: string; title?: string; anonymous?: boolean; questions?: SurveyQ[] }; classId?: string; me?: Me; teacher?: boolean; itemId?: string; taskId?: string }) {
+export function SurveyBlock({ attrs, classId, me, teacher, itemId, taskId }: { attrs: { id: string; title?: string; anonymous?: boolean; questions?: SurveyQ[]; mode?: string; profiles?: unknown }; classId?: string; me?: Me; teacher?: boolean; itemId?: string; taskId?: string }) {
   const questions = (attrs.questions ?? []).filter((q) => q.prompt?.trim() || q.type);
   const anonymous = !!attrs.anonymous;
+  // A scored questionnaire: answers carry points and the total has a description.
+  const profiles = isScored(attrs) ? cleanProfiles(attrs.profiles) : undefined;
   return (
-    <section className="sv-block">
+    <section className="sv-block" data-survey-id={attrs.id}>
       <span className="sv-head">
-        <span className="eyebrow">Survey</span>
+        <span className="eyebrow">{profiles ? 'Questionnaire' : 'Survey'}</span>
         <span className="sv-anon">{anonymous ? 'Anonymous' : 'Your name is shown to your teacher'}</span>
       </span>
       {attrs.title && <h3 className="sv-title">{attrs.title}</h3>}
-      {teacher && classId ? <TeacherResults classId={classId} surveyId={attrs.id} questions={questions} anonymous={anonymous} title={attrs.title || 'Survey'} /> : me && classId ? <LearnerSurvey classId={classId} surveyId={attrs.id} questions={questions} anonymous={anonymous} me={me} itemId={itemId} taskId={taskId} /> : <PreviewSurvey questions={questions} />}
+      {teacher && classId ? <TeacherResults classId={classId} surveyId={attrs.id} questions={questions} anonymous={anonymous} title={attrs.title || (profiles ? 'Questionnaire' : 'Survey')} profiles={profiles} /> : me && classId ? <LearnerSurvey classId={classId} surveyId={attrs.id} questions={questions} anonymous={anonymous} me={me} itemId={itemId} taskId={taskId} profiles={profiles} /> : <PreviewSurvey questions={questions} profiles={profiles} />}
     </section>
   );
 }
 
-function PreviewSurvey({ questions }: { questions: SurveyQ[] }) {
+function PreviewSurvey({ questions, profiles }: { questions: SurveyQ[]; profiles?: SurveyProfile[] }) {
   const [a, setA] = useState<Record<string, SurveyAnswer>>({});
+  const total = profiles ? surveyScore(questions, a) : null;
   return (
     <div className="sv-form">
       {questions.map((q, i) => (
@@ -195,12 +247,13 @@ function PreviewSurvey({ questions }: { questions: SurveyQ[] }) {
           <SurveyInput q={q} value={a[q.id]} onChange={(v) => setA((x) => ({ ...x, [q.id]: v }))} />
         </div>
       ))}
+      {profiles && total && (total.complete ? <ScoreResult score={total.score} profiles={profiles} /> : <p className="hint">Answer every question to see the result.</p>)}
     </div>
   );
 }
 
-export function LearnerSurvey({ classId, surveyId, questions, anonymous, me, itemId, taskId, onDone }: { classId: string; surveyId: string; questions: SurveyQ[]; anonymous: boolean; me: Me; itemId?: string; taskId?: string; onDone?: () => void }) {
-  const { done, mine } = useMySurvey(classId, surveyId, me.uid, anonymous);
+export function LearnerSurvey({ classId, surveyId, questions, anonymous, me, itemId, taskId, onDone, profiles }: { classId: string; surveyId: string; questions: SurveyQ[]; anonymous: boolean; me: Me; itemId?: string; taskId?: string; onDone?: () => void; profiles?: SurveyProfile[] }) {
+  const { done, mine, score: savedScore } = useMySurvey(classId, surveyId, me.uid, anonymous);
   const [a, setA] = useState<Record<string, SurveyAnswer>>({});
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -210,11 +263,15 @@ export function LearnerSurvey({ classId, surveyId, questions, anonymous, me, ite
     if (mine) setA(mine);
   }, [mine]);
   const answered = questions.filter((q) => a[q.id] !== undefined && a[q.id] !== null && a[q.id] !== '').length;
+  // A scored questionnaire: the total of this learner's own answers. It needs every question with points.
+  const total = profiles ? surveyScore(questions, a) : null;
+  // After sending: from the answers still on this screen, or the learner's own saved total (anonymous answers aren't kept with a name).
+  const myScore = total?.complete ? total.score : profiles ? savedScore : null;
   async function send() {
     setBusy(true);
     setSendError('');
     try {
-      await submitSurvey(classId, { surveyId, itemId, taskId, anonymous, uid: me.uid, learnerId: me.learnerId, name: me.name, answers: a });
+      await submitSurvey(classId, { surveyId, itemId, taskId, anonymous, uid: me.uid, learnerId: me.learnerId, name: me.name, answers: a, ...(total?.complete ? { score: total.score } : {}) });
       setEditing(false);
       onDone?.();
     } catch (error) {
@@ -227,6 +284,7 @@ export function LearnerSurvey({ classId, surveyId, questions, anonymous, me, ite
   if (done && !editing)
     return (
       <div className="sv-thanks">
+        {profiles && myScore !== null && <ScoreResult score={myScore} profiles={profiles} />}
         <span className="sv-check" aria-hidden="true">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M5 12.5l4.5 4.5L19 7" />
@@ -238,7 +296,7 @@ export function LearnerSurvey({ classId, surveyId, questions, anonymous, me, ite
             Change my answers
           </button>
         )}
-        {shared && <ResultsView questions={questions} summary={shared} />}
+        {shared && <ResultsView questions={questions} summary={shared} profiles={profiles} />}
       </div>
     );
   return (
@@ -253,21 +311,22 @@ export function LearnerSurvey({ classId, surveyId, questions, anonymous, me, ite
         </div>
       ))}
       <span className="sv-send">
-        <button type="button" className="btn primary" disabled={busy || answered === 0 || done === null} onClick={send}>
-          {busy ? 'Sending…' : 'Send'}
+        <button type="button" className="btn primary" disabled={busy || answered === 0 || done === null || (!!total && !total.complete)} onClick={send}>
+          {busy ? 'Sending…' : profiles ? 'Send and see my result' : 'Send'}
         </button>
         {anonymous && <span className="hint">Anonymous: your teacher sees the answers but not who wrote them.</span>}
       </span>
       {sendError && <p role="alert" className="error">{sendError}</p>}
-      {!sendError && answered === 0 && <p className="hint">Answer at least one question to send this survey.</p>}
+      {!sendError && !profiles && answered === 0 && <p className="hint">Answer at least one question to send this survey.</p>}
+      {!sendError && total && !total.complete && <p className="hint">Answer every question to see your result. There are no right or wrong answers.</p>}
     </div>
   );
 }
 
-export function TeacherResults({ classId, surveyId, questions, anonymous, title }: { classId: string; surveyId: string; questions: SurveyQ[]; anonymous: boolean; title: string }) {
+export function TeacherResults({ classId, surveyId, questions, anonymous, title, profiles }: { classId: string; surveyId: string; questions: SurveyQ[]; anonymous: boolean; title: string; profiles?: SurveyProfile[] }) {
   const responses = useResponses(classId, surveyId);
   const shared = useSharedResults(classId, surveyId);
-  const summary = summarise(questions, responses);
+  const summary = profiles ? summariseScored(questions, responses, profiles) : summarise(questions, responses);
   // Keep shared results up to date while they are shown to the class.
   const sig = JSON.stringify(summary);
   useEffect(() => {
@@ -283,12 +342,27 @@ export function TeacherResults({ classId, surveyId, questions, anonymous, title 
         <button type="button" className={'btn small-btn' + (shared ? ' on-accent' : '')} onClick={() => shareResults(classId, surveyId, shared ? null : summary)}>
           {shared ? 'Shown to the class · hide' : 'Show results to the class'}
         </button>
-        <button type="button" className="btn small-btn" disabled={!responses.length} onClick={() => downloadCsv(title, toCsv(questions, responses, anonymous))}>
+        <button type="button" className="btn small-btn" disabled={!responses.length} onClick={() => downloadCsv(title, toCsv(questions, responses, anonymous, profiles))}>
           CSV
         </button>
       </span>
-      <ResultsView questions={questions} summary={summary} />
-      {!anonymous && responses.length > 0 && <span className="hint sv-who">From {responses.map((r) => (r.name ?? '').split(' ')[0]).filter(Boolean).join(', ')}</span>}
+      <ResultsView questions={questions} summary={summary} profiles={profiles} />
+      {profiles && !anonymous && responses.length > 0 && (
+        <ul className="sv-scores" aria-label="Each learner’s result">
+          {responses.map((r) => {
+            const t = surveyScore(questions, r.answers), p = t.complete ? profileFor(profiles, t.score) : null;
+            return (
+              <li key={r.id}>
+                <span>{r.name || 'A learner'}</span>
+                <b>{t.complete ? t.score : '–'}</b>
+                <span>{t.complete ? p?.name.trim() || 'No range' : 'Not finished'}</span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {profiles && anonymous && <span className="hint">Anonymous: you see how many learners are in each range, not who.</span>}
+      {!profiles && !anonymous && responses.length > 0 && <span className="hint sv-who">From {responses.map((r) => (r.name ?? '').split(' ')[0]).filter(Boolean).join(', ')}</span>}
     </div>
   );
 }
