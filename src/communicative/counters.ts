@@ -76,7 +76,7 @@ export function validateCounters(c: ActivityConfig): ActivityIssue[] {
   if (c.items.length < COUNTER_SPACES.min || c.items.length > COUNTER_SPACES.max) out.push({ field: 'items', message: `Use ${COUNTER_SPACES.min} to ${COUNTER_SPACES.max} spaces. You have ${c.items.length}.` });
   if (!c.items.some(i => i.special === 'start')) out.push({ field: 'items', message: 'Make one space Start.' });
   if (counterWin(c) !== 'points' && !finishSpaces(c).length) out.push({ field: 'items', message: 'Make one space Finish, or win by accepted moves.' });
-  c.items.forEach((item, n) => { if (!item.special && !item.title.trim()) out.push({ field: `items.${n}.title`, message: `Write the language for space ${n + 1}.` }); });
+  c.items.forEach((item, n) => { if (!item.special && !item.title.trim() && !item.picture?.src) out.push({ field: `items.${n}.title`, message: `Write the language for space ${n + 1}, or add a picture.` }); });
   if (c.settings.counterPoints !== undefined && counterTarget(c) !== c.settings.counterPoints) out.push({ field: 'counterPoints', message: 'Choose 2 to 50 accepted moves to win.' });
   // A counter must be able to get from Start to Finish along the lines.
   if (counterWin(c) !== 'points' && finishSpaces(c).length && c.items.some(i => i.special === 'start')) {
@@ -182,4 +182,4 @@ export function counterRules(c: ActivityConfig): string[] {
   ];
 }
 
-export const counterLabel = (item: ActivityItem | undefined) => (item?.special === 'start' ? (item.title.trim() || 'Start') : item?.special === 'finish' ? (item.title.trim() || 'Finish') : item?.title ?? '');
+export const counterLabel = (item: ActivityItem | undefined) => (item?.special === 'start' ? (item.title.trim() || 'Start') : item?.special === 'finish' ? (item.title.trim() || 'Finish') : item?.title.trim() || item?.picture?.alt || '');

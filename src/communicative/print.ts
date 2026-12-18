@@ -145,7 +145,7 @@ export function printActivity(c: ActivityConfig, o: ActivityPrintOptions = {}): 
       const rules = `<ol class="pa-ct-rules">${counterRules(c).map(rule => `<li>${esc(rule)}</li>`).join('')}</ol>`;
       const each = counterCount(c), shapes = ['circle', 'square', 'diamond', 'triangle', 'star', 'hexagon'];
       const counters = Array.from({ length: 6 }, (_, p) => Array.from({ length: each }, (_, k) => `<i class="pa-ct-counter ${shapes[p]}" aria-label="Counter ${p + 1}">${each > 1 ? k + 1 : ''}</i>`).join('')).map(set => `<div class="pa-ct-set">${set}</div>`).join('');
-      return [piece(`${board}${rules}`, 'Counters on a board'), piece(`<div class="pa-ct-cut"><p class="pa-pass-how"><b class="pa-label">Counters</b> Cut out one set for each player.</p><div class="pa-ct-sets">${counters}</div></div>`, 'Counters', true)];
+      return [piece(`${board}${rules}`, 'Counters on a board'), piece(`<div class="pa-ct-cut"><p class="pa-pass-how">Cut out one set for each player.</p><div class="pa-ct-sets">${counters}</div></div>`, 'Counters', true)];
     }
     case 'spot': {
       const versions = c.settings.versions ?? [];

@@ -2,6 +2,7 @@ import { useEffect, useState, type CSSProperties } from 'react';
 import type { ActivityConfig } from './model';
 import { currentPerson, type ActivityAction, type ActivityState } from './state';
 import { counterAccept, counterCols, counterLabel, counterLines, counterPlaces, counterRules, counterTargets, counterVoters, countersOf, ownerOf } from './counters';
+import { Picture } from './ActivityStage';
 import './games.css';
 
 type Props = { c: ActivityConfig; s: ActivityState; selfId: string; teacher: boolean; canAct: boolean; send: (action: ActivityAction) => void };
@@ -51,7 +52,7 @@ export function Counters({ c, s, selfId, teacher, canAct, send }: Props) {
         return <button type="button" key={item.id} className={`ct-space ${item.special ?? ''} ${target ? 'target' : ''} ${has && myTurn ? 'yours' : ''} ${move?.to === item.id ? 'pending' : ''}`}
           style={{ gridColumn: n % cols + 1, gridRow: Math.floor(n / cols) + 1 }} aria-label={label} disabled={!myTurn || (!target && !has)} onClick={() => tapSpace(item.id)}>
           <b className="ct-n" aria-hidden="true">{item.special === 'start' ? '▶︎' : item.special === 'finish' ? '⚑' : n + 1}</b>
-          <span className="ct-text">{counterLabel(item)}</span>
+          {item.picture?.src && <Picture item={item} />}{(item.special || item.title.trim()) && <span className="ct-text">{counterLabel(item)}</span>}
           {here.length > 0 && <span className="ct-slot" aria-hidden="true">{here.map(k => <i key={k} className={`ct-counter ${k === chosen ? 'chosen' : ''}`} style={{ ['--c' as string]: colourOf(ownerOf(k)) } as CSSProperties}>{initials(s.people.find(p => p.id === ownerOf(k))?.name ?? '?')}{countersOf(c, ownerOf(k)).length > 1 && <sub>{k.slice(k.lastIndexOf(':') + 1)}</sub>}</i>)}</span>}
         </button>;
       })}
@@ -65,7 +66,7 @@ export function Counters({ c, s, selfId, teacher, canAct, send }: Props) {
         : <><p className="ct-q">Did {nameOf(move.by)} use the language well?</p><div className="ct-acts"><button type="button" className="btn primary" disabled={!canAct} onClick={() => send({ type: 'counterVote', moveId: move.id, accept: true })}>Accept</button><button type="button" className="btn" disabled={!canAct} onClick={() => send({ type: 'counterVote', moveId: move.id, accept: false })}>Not yet</button></div></>}
     </div>}
     {s.phase === 'running' && !move && turn && <div className="ct-ask">
-      <p><b>{myTurn ? (teacher ? `${turn.name}’s turn.` : 'Your turn.') : `${turn.name}’s turn.`}</b> {myTurn ? (chosen ? (targets.length ? 'Choose a space with a dashed ring.' : 'This counter can’t move. Choose another counter, or pass.') : 'Choose one of your counters.') : 'Listen, then decide about the move.'}</p>
+      <p><b>{myTurn ? (teacher ? `${turn.name}’s turn.` : 'Your turn.') : `${turn.name}’s turn.`}</b> {myTurn ? (chosen ? (targets.length ? 'Choose a space with a dashed ring.' : 'This counter can’t move. Choose another counter, or pass.') : 'Choose one of your counters.') : `Wait while ${turn.name} chooses a space.`}</p>
       {myTurn && <div className="ct-acts"><button type="button" className="btn" onClick={() => send({ type: 'counterPass' })}>{teacher ? `Pass ${turn.name}’s turn` : 'Pass my turn'}</button></div>}
     </div>}
     {lastText && <p className="ct-status" role="status">{lastText}</p>}

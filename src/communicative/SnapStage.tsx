@@ -19,11 +19,11 @@ export function Snap({ c, s, selfId, teacher, canAct, send }: Props) {
     ? `${nameOf(last.by)} won the pile${last.cards?.length === 2 ? `: ${last.cards[0]} and ${last.cards[1]}` : ''}.`
     : `${nameOf(last.by)} called Snap, but the cards don’t match.${last.penalty === 'card' ? ` ${last.by === selfId && !teacher ? 'You give' : 'They give'} a card back.` : last.penalty === 'wait' ? ` ${last.by === selfId && !teacher ? 'You sit' : 'They sit'} out until someone wins the pile.` : ''}`;
   const card = (text: string | undefined, label: string, isTop: boolean) => <div className={`sn-card ${isTop ? 'top' : ''} ${text ? '' : 'empty'}`} aria-label={text ? `${label}: ${text}` : label}>
-    {text ? <span className="sn-word">{text}</span> : <span className="sn-none" aria-hidden="true" />}
+    {text ? <span className="sn-word">{text}</span> : <span className="sn-none">{isTop ? 'The next card turns over here' : ''}</span>}
   </div>;
   if (s.phase === 'revealed') return <SnapGroups c={c} />;
   return <div className="sn">
-    <span className="sn-kicker">Snap · {total ? `card ${Math.min(turned, total)} of ${total}` : 'no cards'}</span>
+    <span className="sn-kicker">{total ? `Card ${Math.min(turned, total)} of ${total}` : 'No cards'}</span>
     <h4 className="sn-head">{snapQuestion(c)} Tap Snap.</h4>
     <div className="sn-cards" aria-live="polite">
       {card(under?.text, 'Card underneath', false)}

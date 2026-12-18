@@ -34,7 +34,7 @@ const initials = (name: string) => name.split(/\s+/).map(w => w[0]).slice(0, 2).
 const colour = (n: number) => `var(--team-${n % 6 + 1})`;
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
-function Picture({ item }: { item: ActivityItem }) {
+export function Picture({ item }: { item: ActivityItem }) {
   const src = useImageSrc(useContext(MediaClass), item.picture?.src ?? '');
   return src ? <img className="ca-pic" src={src} alt={item.picture?.alt} style={{ objectFit: item.picture?.fit ?? 'cover', objectPosition: item.picture?.position ?? '50% 50%' }} /> : null;
 }

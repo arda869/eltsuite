@@ -11,8 +11,12 @@ var starterOf = (c, n) => {
   return starters.length ? starters[n % starters.length] : "";
 };
 function validatePassWrite(c) {
-  const n = c.settings.passLines;
-  return n !== void 0 && (!Number.isInteger(n) || n < PASS_LINES.min || n > PASS_LINES.max) ? [{ field: "passLines", message: `Choose ${PASS_LINES.min} to ${PASS_LINES.max} lines for each story.` }] : [];
+  const n = c.settings.passLines, out = [];
+  if (n !== void 0 && (!Number.isInteger(n) || n < PASS_LINES.min || n > PASS_LINES.max)) out.push({ field: "passLines", message: `Choose ${PASS_LINES.min} to ${PASS_LINES.max} lines for each story.` });
+  c.items.forEach((item, k) => {
+    if (item.picture?.src && !item.title.trim()) out.push({ field: `items.${k}.title`, message: `Write opening line ${k + 1} in words. Pass and write shows words, not pictures.` });
+  });
+  return out;
 }
 function startPassWrite(c, s) {
   s.passOrder = s.people.map((p) => p.id);
@@ -356,7 +360,7 @@ function validateCounters(c) {
   if (!c.items.some((i) => i.special === "start")) out.push({ field: "items", message: "Make one space Start." });
   if (counterWin(c) !== "points" && !finishSpaces(c).length) out.push({ field: "items", message: "Make one space Finish, or win by accepted moves." });
   c.items.forEach((item, n) => {
-    if (!item.special && !item.title.trim()) out.push({ field: `items.${n}.title`, message: `Write the language for space ${n + 1}.` });
+    if (!item.special && !item.title.trim() && !item.picture?.src) out.push({ field: `items.${n}.title`, message: `Write the language for space ${n + 1}, or add a picture.` });
   });
   if (c.settings.counterPoints !== void 0 && counterTarget(c) !== c.settings.counterPoints) out.push({ field: "counterPoints", message: "Choose 2 to 50 accepted moves to win." });
   if (counterWin(c) !== "points" && finishSpaces(c).length && c.items.some((i) => i.special === "start")) {

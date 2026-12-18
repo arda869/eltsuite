@@ -14,7 +14,10 @@ try {
   chart.content[0].attrs.title='';
   chart.content[0].attrs.picture={src:'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="120" height="90"/>'),alt:'Synthetic picture'};
   if(!validateActivity(configFromNode(chart)).some(issue=>issue.field==='items.0.title'))throw Error('Guess my answers must reject a picture without a written prompt');
-  d.kinds=ACTIVITY_KINDS.filter(kind=>kind!=='guessChart');
+  // Tiles, Snap and pass and write are played with words: each must refuse a card that is only a picture.
+  const wordsOnly=['passWrite','tiles','snap'];
+  for(const kind of wordsOnly){const node=communicativeFixture(kind);node.content[0].attrs.title='';node.content[0].attrs.picture={src:'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="120" height="90"/>'),alt:'Synthetic picture'};if(!validateActivity(configFromNode(node)).some(issue=>issue.field==='items.0.title'||issue.field==='items.0.match'))throw Error(kind+' must reject a picture without words');}
+  d.kinds=ACTIVITY_KINDS.filter(kind=>kind!=='guessChart'&&!wordsOnly.includes(kind));
   for(const [n,kind]of d.kinds.entries()){
    const node=communicativeFixture(kind);node.content.forEach((item,i)=>{
     const src='data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="120" height="90"><rect width="120" height="90" fill="hsl(${i*57},40%,50%)"/><circle cx="60" cy="45" r="20" fill="white"/></svg>`);
