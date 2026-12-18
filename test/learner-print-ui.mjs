@@ -170,7 +170,9 @@ try {
     const sheet = await ctx.newPage();
     await sheet.setViewportSize({ width: 900, height: 1270 });
     // As the print window shows it: the page alone, without the app's own styles.
-    await sheet.setContent(mine.replace('<head>', `<head><base href="${base}/">`), { waitUntil: 'networkidle' });
+    // On the app's own address, as the print window is, so the worksheet's fonts load.
+    await sheet.route(base + '/__printed-sheet', (r) => r.fulfill({ contentType: 'text/html', body: mine }));
+    await sheet.goto(base + '/__printed-sheet', { waitUntil: 'networkidle' });
     await sheet.waitForTimeout(800);
     await sheet.screenshot({ path: `${shots}/note2-printed-with-my-answers.png` });
     await sheet.close();
@@ -200,7 +202,9 @@ try {
   if (shots) {
     const sheet = await ctx.newPage();
     await sheet.setViewportSize({ width: 900, height: 1270 });
-    await sheet.setContent(both.replace('<head>', `<head><base href="${base}/">`), { waitUntil: 'networkidle' });
+    // On the app's own address, as the print window is, so the worksheet's fonts load.
+    await sheet.route(base + '/__printed-sheet', (r) => r.fulfill({ contentType: 'text/html', body: both }));
+    await sheet.goto(base + '/__printed-sheet', { waitUntil: 'networkidle' });
     await sheet.waitForTimeout(800);
     await sheet.screenshot({ path: `${shots}/note2-printed-with-my-answers-and-key.png`, fullPage: true });
     await sheet.close();
