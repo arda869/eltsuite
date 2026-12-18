@@ -12,6 +12,8 @@ import { ActivityStage, RoomOverview } from './ActivityStage';
 import { GameBox, GameBoxOpening, GameBoxWaiting, StartIcon, useOpening } from './GameBox';
 import { ACTIVITY_LABELS, configFromNode, type ActivityConfig, type ActivityItem } from './model';
 import type { ActivityAction, ActivityState } from './state';
+import { PAIR_PERSONAL_COMMANDS } from './pairActivities';
+import { PairRoomsSummary } from './PairStage';
 
 type Room = { id: string; name: string; config: ActivityConfig; state: ActivityState };
 type LearnerView = { pending?: boolean; message?: string; roomId?: string; config?: ActivityConfig; state?: ActivityState };
@@ -67,7 +69,7 @@ export function LiveActivity({ node, classId, itemId, taskId, teacher, renderIte
   const send = (action: ActivityAction) => {
     const state = teacher ? room?.state : view?.state, roomId = teacher ? room?.id : view?.roomId;
     if (state && roomId) {
-      const personal = !teacher && ['answer','opinion','summary','found','mark','claim','agree','mazeStep','mazeRestart','logicMark','clue','checkResponse','finishResponse','submitForm'].includes(action.type);
+      const personal = !teacher && ['answer','opinion','summary','found','mark','claim','agree','mazeStep','mazeRestart','logicMark','clue','checkResponse','finishResponse','submitForm',...PAIR_PERSONAL_COMMANDS].includes(action.type);
       void request({ op: 'command', roomId, expectedSeq: state.seq, command: action,
         ...(personal ? {expectedStartedAt: state.startedAt, expectedActorRevision: state.actorRevisions?.[user?.uid ?? ''] ?? 0, ...(action.type==='agree' ? {expectedOrder: [...state.order]} : {})} : {}) });
     }
@@ -84,6 +86,7 @@ export function LiveActivity({ node, classId, itemId, taskId, teacher, renderIte
       {late.length > 0 && <div className="ca-room"><b>{config.settings.mode === 'individual' ? 'Start for late learners' : 'Choose a group for late learners'}</b>{late.map(p => config.settings.mode === 'individual' ? <button type="button" className="btn small-btn" key={p.id} disabled={busy} onClick={() => void request({ op: 'join', learnerUid: p.id })}>Start for {p.name}</button> : <label key={p.id}>{p.name}<select aria-label={`Group for ${p.name}`} defaultValue="" disabled={busy} onChange={e => { if (e.target.value) void request({ op: 'join', learnerUid: p.id, roomId: e.target.value }); }}><option value="">Choose a group</option>{rooms.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select></label>)}</div>}
       {rooms.length > 1 && <div className="ca-run" aria-label="All groups"><span>All groups</span>{(['reveal', 'end', 'reset'] as const).map(type => <button type="button" className="btn small-btn" disabled={busy} key={type} onClick={() => void request({op:'allRooms',command:{type},revisions:Object.fromEntries(rooms.map(r => [r.id,r.state.seq]))})}>{type === 'reveal' ? 'Compare all' : type === 'end' ? 'End all' : 'Reset all'}</button>)}</div>}
       {config.kind === 'opinion' && <button type="button" className="btn" disabled={busy} onClick={() => void request({op:'pairOpinions'})}>Pair opposite views</button>}
+      {rooms.length > 1 && <PairRoomsSummary rooms={rooms} />}
       {config.kind === 'ranking' && rooms.length > 1 && <div className="ca-ranking-comparison">{rooms.map(r => <section key={r.id}><h4>{r.name}</h4><ol>{r.state.order.map(id => <li key={id}>{r.config.items.find(i => i.id === id)?.title}</li>)}</ol><p>{r.state.agreed.length} of {r.state.people.length} agreed</p></section>)}</div>}
       <div className="ca-share-screen"><label className="ca-setting">Learner’s screen<select value={room.state.people.some(p=>p.id===screenPerson)?screenPerson:room.state.people[0]?.id??''} onChange={e=>setScreenPerson(e.target.value)}>{room.state.people.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label><button type="button" className="btn small-btn" disabled={busy} onClick={()=>void request({op:'spotlight',roomId:room.id,learnerUid:screenPerson||room.state.people[0]?.id,confirmPrivate:true})}>{['cue','spot','taboo'].includes(config.kind)&&room.state.phase!=='revealed'?'Share private screen with class':'Share screen with class'}</button>{['cue','spot','taboo'].includes(config.kind)&&room.state.phase!=='revealed'&&<p className="hint">This makes the selected learner’s private card or picture visible to everyone in the class.</p>}</div>
       <ActivityStage classId={classId} config={room.config} state={room.state} selfId={user?.uid ?? ''} teacher send={send} busy={busy} renderItem={renderItem} />
