@@ -1,4 +1,5 @@
 import { ACTIVITY_LABELS, BOARD_RULE, BOARD_H, BOARD_W, FREE_BOARDS, chartBurst, chartInstruction, chartSpots, boardSpots, ringSector, boardSpecialLabel, boardSpecialIcon, mazeStart, mazeFinish, bingoCards, boardArt, boardLayout, boardMoverOf, boardStyleOf, dominoTiles, plainText, shuffled, type ActivityConfig, type ActivityItem, type Participant } from './model';
+import { printPairActivity } from './pairPrint';
 
 const esc = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]!);
 export type ActivityPrintPiece = { html: string; cutout: boolean; label: string };
@@ -115,5 +116,7 @@ export function printActivity(c: ActivityConfig, o: ActivityPrintOptions = {}): 
       // Images are measured by the existing worksheet paginator. Each labelled half is indivisible.
       return [piece(`<div class="pa-versions">${versions.map((v, n) => `<section class="pa-version"><span class="pa-role"><b>${String.fromCharCode(65 + n)}</b>${esc(v.name)}</span><div class="pa-version-frame"><img class="pa-version-picture" src="${esc(source(v.picture.src, o))}" alt="${esc(v.picture.alt)}" style="width:100%;height:100%;max-width:none;max-height:none;margin:0;object-fit:${v.picture.fit === 'contain' ? 'contain' : 'cover'};object-position:${esc(v.picture.position || '50% 50%')}"></div><p>Describe your picture. Keep it hidden from your partner.</p></section>`).join('')}</div>`, 'Spot the difference', true)];
     }
+    default:
+      return printPairActivity(c, o, { piece, card, grid, picture, text, shuffle: items => shuffled(items, random) });
   }
 }
