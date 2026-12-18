@@ -111,4 +111,25 @@ try {
     } finally { await pack.destroy(); }
   }
   console.log('PASS: Resource Hub print packs, in colour and in black and white, keep searchable text');
+
+  // A Resource Hub kit is made of pictures of its pages. Their words are read on this computer as the
+  // pack is made (the same text recognition as scanned PDFs) and go along as hidden text.
+  const kit = await page.evaluate(async () => {
+    const { makeResourcePdf } = await import('/src/resourceHub/ResourcePrint.tsx');
+    const { readyActivities } = await import('/src/resourceHub/catalog.ts');
+    const activity = readyActivities.find((a) => a.pages.length);
+    const steps = [];
+    const bytes = await makeResourcePdf({ learnerPages: activity.pages.filter((p) => p.audience === 'learner'), teacherPages: [], copies: 2, paper: 'a4', colour: 'mono', twoUp: false, onReading: (k, n) => steps.push(`${k}/${n}`) });
+    return { bytes: Array.from(bytes), steps, learner: activity.pages.filter((p) => p.audience === 'learner').length };
+  });
+  const kitPdf = await getDocument({ data: new Uint8Array(kit.bytes), useSystemFonts: true }).promise;
+  try {
+    assert.equal(kitPdf.numPages, kit.learner * 2, 'the kit pack holds two copies of each learner page');
+    const texts = [];
+    for (let n = 1; n <= kitPdf.numPages; n++) texts.push(await textOf(kitPdf, n));
+    assert(texts.filter((t) => /Complete the questions with the past participle/.test(t)).length === 2, 'Each copy of a kit page drawn as a picture can be searched: ' + texts.map((t) => t.slice(0, 80)).join(' | '));
+    assert(texts.every((t) => /Have you ever/i.test(t)), 'Every page of the kit pack has its words as hidden text: ' + texts.map((t) => t.slice(0, 80)).join(' | '));
+    assert.deepEqual(kit.steps, Array.from({ length: kit.learner }, (_, i) => `${i + 1}/${kit.learner}`), 'each page is read once, however many copies, and the reading is reported as it goes');
+  } finally { await kitPdf.destroy(); }
+  console.log('PASS: a Resource Hub kit made of page pictures has its words read and kept as searchable text');
 } finally { await browser?.close(); server?.kill('SIGTERM'); }

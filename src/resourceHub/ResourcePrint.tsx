@@ -6,10 +6,36 @@ import type { HubActivity, HubCollection, HubPage } from './catalog';
 import { makeResourceLessonPdf } from './ResourceLessonPdf';
 import { monoContours } from './monoPrint';
 import { recordResourceMetric } from './usageMetrics';
+import { drawTextLayer, type LayerWord } from '../lib/pdfText';
 
 type Paper = 'a4' | 'letter';
 type Colour = 'colour' | 'mono';
-type PackOptions = { learnerPages: HubPage[]; teacherPages: HubPage[]; copies: number; paper: Paper; colour: Colour; twoUp: boolean };
+// onReading hears which page's words are being read (1 of 4), while the pack is made.
+type PackOptions = { learnerPages: HubPage[]; teacherPages: HubPage[]; copies: number; paper: Paper; colour: Colour; twoUp: boolean; onReading?: (page: number, of: number) => void };
+
+// A kit's pages are pictures, A4 at 150 dpi. So that its pack can be searched and its words copied,
+// each page is read once, here on this computer (the same text recognition as a scanned PDF, from
+// our own files), and its words go into the PDF as hidden text over the picture. What is read is
+// kept while the page stays open, so the next pack is made straight away.
+const PAGE_W = 1270, PAGE_H = 1798;
+const pageWords = new Map<string, LayerWord[]>();
+async function readPageWords(url: string): Promise<LayerWord[]> {
+  // Fetched as the pack's own pictures are, so a page kept on another address can be read too.
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`Could not load ${url}`);
+  const image = await createImageBitmap(await response.blob());
+  // Drawn about 2,000 pixels wide: small print reads better.
+  const scale = Math.min(2, 2000 / (image.width || PAGE_W));
+  const canvas = document.createElement('canvas'); canvas.width = Math.round(image.width * scale); canvas.height = Math.round(image.height * scale);
+  const context = canvas.getContext('2d'); if (!context) throw new Error('Canvas is unavailable.');
+  context.fillStyle = '#fff'; context.fillRect(0, 0, canvas.width, canvas.height);
+  context.drawImage(image, 0, 0, canvas.width, canvas.height);
+  image.close();
+  const { readPicture } = await import('../pdf/ocr');
+  const read = await readPicture(canvas);
+  canvas.width = 0; canvas.height = 0;
+  return read.words.map(word => ({ t: word.t, x: word.x * PAGE_W, y: word.y * PAGE_H, w: word.w * PAGE_W, h: word.h * PAGE_H }));
+}
 
 async function imageData(url: string, mono: boolean): Promise<string> {
   const response = await fetch(url);
@@ -29,21 +55,30 @@ async function imageData(url: string, mono: boolean): Promise<string> {
   return canvas.toDataURL('image/png');
 }
 
-function fitImage(pdf: import('jspdf').jsPDF, data: string, paperWidth: number, paperHeight: number, x = 0, y = 0) {
-  const ratio = 1270 / 1798; // All four supplied pages are A4 at 150 dpi.
+function fitImage(pdf: import('jspdf').jsPDF, data: string, words: LayerWord[], paperWidth: number, paperHeight: number, x = 0, y = 0) {
+  const ratio = PAGE_W / PAGE_H; // All four supplied pages are A4 at 150 dpi.
   const width = Math.min(paperWidth, paperHeight * ratio);
   const height = width / ratio;
-  pdf.addImage(data, 'PNG', x + (paperWidth - width) / 2, y + (paperHeight - height) / 2, width, height, undefined, 'FAST');
+  const left = x + (paperWidth - width) / 2, top = y + (paperHeight - height) / 2;
+  pdf.addImage(data, 'PNG', left, top, width, height, undefined, 'FAST');
+  drawTextLayer(pdf, words, { ml: left, mt: top, k: width / PAGE_W, from: 0, unitPt: 72 / 25.4 });
 }
 
 /** Actual pages, with learner sheets repeated and private teacher sheets placed last. */
-export async function makeResourcePdf({ learnerPages, teacherPages, copies, paper, colour, twoUp }: PackOptions): Promise<Uint8Array> {
+export async function makeResourcePdf({ learnerPages, teacherPages, copies, paper, colour, twoUp, onReading }: PackOptions): Promise<Uint8Array> {
   if (!learnerPages.length && !teacherPages.length) throw new Error('Choose at least one page.');
   const { jsPDF } = await import('jspdf');
   const firstLandscape = !!(twoUp && learnerPages.length > 1);
   const pdf = new jsPDF({ unit: 'mm', format: paper, orientation: firstLandscape ? 'landscape' : 'portrait', compress: true });
   const unique = [...new Map([...learnerPages, ...teacherPages].map(page => [page.image, page])).values()];
   const images = new Map(await Promise.all(unique.map(async page => [page.image, await imageData(page.image, colour === 'mono')] as const)));
+  // Each page is read once, however many copies of it are in the pack.
+  const unread = unique.filter(page => !pageWords.has(page.image));
+  for (const [at, page] of unread.entries()) {
+    onReading?.(at + 1, unread.length);
+    try { pageWords.set(page.image, await readPageWords(page.image)); } catch (cause) { console.error('Resource Hub page could not be read', cause); } // the pack is still made; this page has no hidden text
+  }
+  const wordsOf = (page: HubPage) => pageWords.get(page.image) ?? [];
   let pageIndex = 0;
   const addSheet = (landscape: boolean) => {
     if (pageIndex++) pdf.addPage(paper, landscape ? 'landscape' : 'portrait');
@@ -57,13 +92,13 @@ export async function makeResourcePdf({ learnerPages, teacherPages, copies, pape
       const { width, height } = addSheet(landscape);
       if (landscape) {
         const half = width / 2;
-        pair.forEach((page, index) => fitImage(pdf, images.get(page.image)!, half, height, index * half, 0));
-      } else fitImage(pdf, images.get(pair[0].image)!, width, height);
+        pair.forEach((page, index) => fitImage(pdf, images.get(page.image)!, wordsOf(page), half, height, index * half, 0));
+      } else fitImage(pdf, images.get(pair[0].image)!, wordsOf(pair[0]), width, height);
     }
   }
   for (const page of teacherPages) {
     const { width, height } = addSheet(false);
-    fitImage(pdf, images.get(page.image)!, width, height);
+    fitImage(pdf, images.get(page.image)!, wordsOf(page), width, height);
   }
   return new Uint8Array(pdf.output('arraybuffer'));
 }
@@ -75,6 +110,7 @@ function KitPrint({ activity, onClose }: { activity: HubActivity; onClose: () =>
   const [colour, setColour] = useState<Colour>('colour');
   const [twoUp, setTwoUp] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [reading, setReading] = useState('');
   const [error, setError] = useState('');
   const [preview, setPreview] = useState<Uint8Array | null>(null);
   const learnerPages = activity.pages.filter(page => page.audience === 'learner' && selected.has(page.id));
@@ -96,7 +132,7 @@ function KitPrint({ activity, onClose }: { activity: HubActivity; onClose: () =>
     if (printNow && !printWindow) { setError('Your browser blocked the print window. Allow pop-ups, or use Preview PDF and print from there.'); return; }
     setBusy(true); setError('');
     try {
-      const bytes = await makeResourcePdf({ learnerPages, teacherPages, copies, paper, colour, twoUp });
+      const bytes = await makeResourcePdf({ learnerPages, teacherPages, copies, paper, colour, twoUp, onReading: (page, of) => setReading(`Reading page ${page} of ${of}, so you can search the PDF…`) });
       if (printWindow) {
         const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
         printWindow.location.href = url;
@@ -107,7 +143,7 @@ function KitPrint({ activity, onClose }: { activity: HubActivity; onClose: () =>
       console.error('Resource Hub print pack failed', cause);
       printWindow?.close();
       setError('We couldn’t build the PDF. Check your connection and try again.');
-    } finally { setBusy(false); }
+    } finally { setBusy(false); setReading(''); }
   };
 
   return <>{createPortal(
@@ -127,7 +163,7 @@ function KitPrint({ activity, onClose }: { activity: HubActivity; onClose: () =>
           </div>
           <aside className="rh-pack-summary"><span className="rh-eyebrow">Your pack</span><h3>{sheets} sheet{sheets === 1 ? '' : 's'} to print</h3><p>{learnerPages.length} learner page{learnerPages.length === 1 ? '' : 's'} × {copies} {copies === 1 ? 'copy' : 'copies'}<br />{teacherPages.length} teacher page{teacherPages.length === 1 ? '' : 's'} at the end</p><div className="rh-pack-thumbs" role="region" aria-label="Selected page previews" tabIndex={0}>{chosenPages.map(page => <div key={page.id}><img src={page.image} alt={`${page.title} page`} /><span>{page.title}</span></div>)}</div><p className="rh-muted">Notes and answers appear after learner copies when selected. The default pack contains learner pages only.</p></aside>
         </div>
-        <footer className="rh-dialog-foot"><span className="rh-form-error" role="alert">{error || (!selected.size ? 'Choose at least one page.' : '')}</span><div className="rh-dialog-actions"><button type="button" className="rh-secondary" onClick={onClose} disabled={busy}>Cancel</button><button type="button" className="rh-secondary" onClick={() => void generate(false)} disabled={!selected.size || busy}>{busy ? 'Preparing…' : 'Preview PDF'}</button><button type="button" className="rh-primary" onClick={() => void generate(true)} disabled={!selected.size || busy}>Open PDF to print ↗</button></div></footer>
+        <footer className="rh-dialog-foot">{reading ? <span className="rh-form-note" role="status">{reading}</span> : <span className="rh-form-error" role="alert">{error || (!selected.size ? 'Choose at least one page.' : '')}</span>}<div className="rh-dialog-actions"><button type="button" className="rh-secondary" onClick={onClose} disabled={busy}>Cancel</button><button type="button" className="rh-secondary" onClick={() => void generate(false)} disabled={!selected.size || busy}>{busy ? 'Preparing…' : 'Preview PDF'}</button><button type="button" className="rh-primary" onClick={() => void generate(true)} disabled={!selected.size || busy}>Open PDF to print ↗</button></div></footer>
       </section>
     </div>, document.body,
   )}{preview && <PdfPreview bytes={preview} name={pdfName} onClose={() => setPreview(null)} onDownload={() => recordResourceMetric(activity.id, 'download')} />}</>;

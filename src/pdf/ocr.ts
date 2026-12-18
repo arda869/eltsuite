@@ -86,6 +86,12 @@ export async function readPage(pdf: PDFDocumentProxy, n: number): Promise<OcrPag
   ctx.fillStyle = '#fff';
   ctx.fillRect(0, 0, c.width, c.height);
   await pg.render({ canvasContext: ctx, viewport: vp } as Parameters<typeof pg.render>[0]).promise;
+  return readPicture(c);
+}
+
+// Read a picture of a page (a scanned PDF page drawn above, or a Resource Hub kit page): the words
+// it shows and where each sits, as fractions of the picture.
+export async function readPicture(c: HTMLCanvasElement): Promise<OcrPage> {
   const { data } = await (await getWorker()).recognize(c);
   const words = (data.words ?? [])
     .filter((w) => w.text.trim() && w.confidence > 30)
