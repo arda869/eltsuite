@@ -6,9 +6,10 @@ import { ask } from '../lib/ask';
 import type { Card, FlashConfig } from '../lib/flash';
 import { FlashCard } from './FlashSet';
 import {
-  canSpeak, check, choices, known, learning, makeTest, normalise, play, promptOf, saidKnown, shuffle, sidesOf, summarise,
-  useProgress, type Accent, type ProgressAt, type ProgressScope, type Ask, type Progress, type Question, type Sides, type Study, type Verdict,
+  canSpeak, check, choices, known, learning, listening, listenOf, makeTest, normalise, play, promptOf, revealed, rolesOf, saidKnown, showsFront, shuffle, sidesOf, summarise, targetFirst,
+  useProgress, useVoice, withGap, type Accent, type ProgressAt, type ProgressScope, type Ask, type Progress, type Question, type Sides, type Study, type Verdict,
 } from './study';
+import { CueLine, IpaLine, MarksOf, Words } from './CardText';
 import { choiceOutcome, matchOutcome, ruleFor, trueFalseOutcome, writtenOutcome, type AnswerRule, type Outcome } from './scoring';
 import { sessionId, type Attempt, type Help, type PromptKind } from './evidence';
 import { comesBack, NEW_PER_SESSION, RATINGS, reviewPlan, whenLabel } from './review';
@@ -50,6 +51,9 @@ export function StudyHub({ set, cfg, cards, owner, start = null, modes, at, scop
   const list = modes ? MODES.filter((m) => modes.includes(m.k)) : MODES;
   const setOpts = (o: Partial<Opts>) => setOptsState((cur) => { const n = { ...cur, ...o }; try { localStorage.setItem(OPTS_KEY, JSON.stringify(n)); } catch { /* fine */ } return n; });
   const [optsOpen, setOptsOpen] = useState(false);
+  // Listen and write uses each card's recording, else a voice on this device; with neither it is off and says why.
+  const voice = useVoice();
+  const heard = useMemo(() => listening(cfg, cards, voice), [cfg, cards, voice]);
   const pool = useMemo(() => (opts.starred ? cards.filter((c) => study.progress[c.id]?.star) : cards), [cards, opts.starred, study.progress]);
   const counts = useMemo(() => {
     let k = 0, l = 0, s = 0, said = 0;
@@ -62,6 +66,7 @@ export function StudyHub({ set, cfg, cards, owner, start = null, modes, at, scop
   const props = { set, cfg, cards: pool, all: cards, study, opts };
   if (mode) {
     return (
+      <MarksOf cfg={cfg} cards={cards}>
       <div className="st">
         <div className="st-top">
           <button type="button" className="btn small-btn" onClick={() => (setMode(null), canSpeak() && speechSynthesis.cancel())}><UiIcon name="back" size={14} /> {list.length === 1 ? 'Your progress' : 'All ways to study'}</button>
@@ -77,10 +82,12 @@ export function StudyHub({ set, cfg, cards, owner, start = null, modes, at, scop
           : mode === 'spell' ? <Spell {...props} />
           : <Review {...props} />}
       </div>
+      </MarksOf>
     );
   }
   const pct = (n: number) => `${cards.length ? (n / cards.length) * 100 : 0}%`;
   return (
+    <MarksOf cfg={cfg} cards={cards}>
     <div className="st st-hub">
       <section className="st-progress" aria-label="Your progress">
         <Ring known={counts.known} learning={counts.learning} total={cards.length} size={72} />
@@ -105,10 +112,10 @@ export function StudyHub({ set, cfg, cards, owner, start = null, modes, at, scop
       </section>
       <div className="st-modes">
         {list.map((m) => (
-          <button key={m.k} type="button" className={'st-mode m-' + m.k} onClick={() => setMode(m.k)} disabled={m.k === 'spell' && !canSpeak() && !cfg.fields.some((f) => f.type === 'audio')}>
+          <button key={m.k} type="button" className={'st-mode m-' + m.k} onClick={() => setMode(m.k)} disabled={m.k === 'spell' && !heard.on}>
             <span className="st-mode-ic"><UiIcon name={m.icon} size={18} /></span>
             <strong>{m.label}</strong>
-            <span>{m.k === 'review' ? `${counts.due ? `${counts.due} due now.` : counts.next ? `Nothing due now. The next card comes back ${whenLabel(counts.next)}.` : 'Nothing due now.'} Cards come back just before you’d forget them.` : m.about}</span>
+            <span>{m.k === 'review' ? `${counts.due ? `${counts.due} due now.` : counts.next ? `Nothing due now. The next card comes back ${whenLabel(counts.next)}.` : 'Nothing due now.'} Cards come back just before you’d forget them.` : m.k === 'spell' && heard.why ? `Off. ${heard.why}` : m.about}</span>
           </button>
         ))}
       </div>
@@ -118,7 +125,7 @@ export function StudyHub({ set, cfg, cards, owner, start = null, modes, at, scop
         return (
           <section className="st-hard" aria-labelledby="st-hard-h">
             <h3 id="st-hard-h">Your hard words</h3>
-            <ul>{hard.map(({ c, p }) => <li key={c.id}><span>{sidesOf(cfg, c).front}</span>{p?.star && <UiIcon name="star" size={13} />}</li>)}</ul>
+            <ul>{hard.map(({ c, p }) => { const x = sidesOf(cfg, c); return <li key={c.id}><span><Words t={x.front} doc={x.frontDoc} /></span>{p?.star && <UiIcon name="star" size={13} />}</li>; })}</ul>
           </section>
         );
       })()}
@@ -143,6 +150,7 @@ export function StudyHub({ set, cfg, cards, owner, start = null, modes, at, scop
       </section>
       {owner && <WhoStudies set={set} total={cards.length} />}
     </div>
+    </MarksOf>
   );
 }
 
@@ -171,12 +179,17 @@ function SayButton({ s, side, accent }: { s: Sides; side: 'front' | 'back'; acce
   if (!text && !audio) return null;
   return <button type="button" className="st-say" aria-label="Listen" title="Listen" onClick={(e) => (e.stopPropagation(), play({ text, audio }, accent))}><Speaker /></button>;
 }
+// The side learners see: its picture, its words with their marks, IPA when the side shows the
+// expression, and the example (with the gap when the expression is the answer).
 function Prompt({ s, accent, label }: { s: Sides; accent: Accent; label?: string }) {
+  const words = s.front || (s.frontAudio && !s.frontPic && !s.frontCue && !s.frontIpa ? 'Listen' : '');
   return (
     <div className="st-prompt">
       {label && <span className="st-k">{label}</span>}
       {s.frontPic && <img src={s.frontPic} alt="" className="st-pic" />}
-      <span className="st-prompt-l"><span className="st-prompt-t">{s.front || (s.frontAudio && !s.frontPic ? 'Listen' : '')}</span><SayButton s={s} side="front" accent={accent} /></span>
+      {(words || s.frontAudio) && <span className="st-prompt-l"><span className="st-prompt-t">{s.front ? <Words t={s.front} doc={s.frontDoc} /> : words}</span><SayButton s={s} side="front" accent={accent} /></span>}
+      {s.frontIpa && <IpaLine ipa={s.frontIpa} />}
+      {s.frontCue && <CueLine cue={s.frontCue} />}
     </div>
   );
 }
@@ -248,7 +261,7 @@ function Flashcards({ cfg, cards, study, opts }: ModeProps) {
       <div className="st-desk">
       <div className="st-meter" aria-hidden="true"><i style={{ width: `${(i / list.length) * 100}%` }} /></div>
       <div className={'st-fc-card' + (list.length - i > 2 ? ' more2' : list.length - i > 1 ? ' more1' : '') + (fly ? ' fly-' + fly : '')} key={c.id}>
-        <FlashCard cfg={shown} card={c} flipped={flip} onFlip={() => setFlip((f) => !f)} big />
+        <FlashCard cfg={shown} card={c} flipped={flip} onFlip={() => setFlip((f) => !f)} big sides={s ?? undefined} exId={rolesOf(cfg).example} />
         <span className="st-fc-tools"><StarButton on={!!p?.star} onClick={() => study.star(c.id)} />{s && <SayButton s={s} side={flip ? 'back' : 'front'} accent={opts.accent} />}</span>
       </div>
       {track ? (
@@ -290,7 +303,7 @@ function Written({ answer, rule, onDone, hint }: { answer: string; rule: AnswerR
     </form>
   );
 }
-function Feedback({ verdict, answer, typed, onNext, onOverride }: { verdict: Verdict; answer: string; typed?: string; onNext: () => void; onOverride?: () => void }) {
+function Feedback({ verdict, answer, typed, onNext, onOverride, ipa }: { verdict: Verdict; answer: string; typed?: string; onNext: () => void; onOverride?: () => void; ipa?: string }) {
   const ref = useRef<HTMLButtonElement>(null);
   useEffect(() => ref.current?.focus(), []);
   // A near miss is shown with the difference, but it isn't right: it may be a different word.
@@ -298,7 +311,8 @@ function Feedback({ verdict, answer, typed, onNext, onOverride }: { verdict: Ver
   return (
     <div className={'st-fb ' + (right ? 'ok' : 'no')} role="status">
       <strong>{verdict === 'right' ? 'Right' : verdict === 'close' ? 'Nearly. Look at the difference, then try it again later.' : typed ? 'Not quite' : 'Here’s the answer'}</strong>
-      {!right && <span className="st-fb-a">{typed && verdict === 'wrong' && <><s>{typed}</s> </>}<b>{answer}</b></span>}
+      {!right && <span className="st-fb-a">{typed && verdict === 'wrong' && <><s>{typed}</s> </>}<b><Words t={answer} /></b></span>}
+      {ipa && <IpaLine ipa={ipa} />}
       <span className="st-fb-acts">
         {!right && typed && onOverride && <button type="button" className="btn link small" onClick={onOverride}>I was right</button>}
         <button ref={ref} type="button" className="btn primary" onClick={onNext}>Continue</button>
@@ -316,7 +330,7 @@ function Options({ options, answer, picked, onPick }: { options: string[]; answe
     <div className="st-options" role="group" aria-label="Choose the answer">
       {options.map((o, n) => {
         const state = picked === null ? '' : normalise(o) === normalise(answer) ? ' right' : o === picked ? ' wrong' : ' dim';
-        return <button key={o + n} type="button" className={'st-opt' + state} disabled={picked !== null} onClick={() => onPick(o)}><span className="st-opt-n">{n + 1}</span>{o}</button>;
+        return <button key={o + n} type="button" className={'st-opt' + state} disabled={picked !== null} onClick={() => onPick(o)}><span className="st-opt-n">{n + 1}</span><Words t={o} /></button>;
       })}
     </div>
   );
@@ -373,7 +387,7 @@ function Learn({ cfg, cards, all, study, opts }: ModeProps) {
   const learnt = cards.length - left.length;
   if (!left.length && !fb) return <Done title="You’ve learnt every card" actions={<button type="button" className="btn primary" onClick={() => (setStage(Object.fromEntries(cards.map((c) => [c.id, 0]))), setQueue([]), setPos(0), setRoundNo(1))}>Learn them again</button>}><p className="st-done-p">Come back for Review in a day or two to keep them fresh.</p></Done>;
   if (between) {
-    const name = (id: string) => { const c = cards.find((x) => x.id === id); return c ? sidesOf(cfg, c).front : ''; };
+    const name = (id: string) => { const c = cards.find((x) => x.id === id); return c ? <Words t={sidesOf(cfg, c).front} /> : ''; };
     const uniq = (l: string[]) => [...new Set(l)];
     return (
       <Done title={`Round ${roundNo - 1} done`} actions={<button type="button" className="btn primary" autoFocus onClick={() => setBetween(null)}>Next round</button>}>
@@ -394,9 +408,9 @@ function Learn({ cfg, cards, all, study, opts }: ModeProps) {
         <Prompt s={s} accent={opts.accent} label={kind === 'choice' ? 'Choose the answer' : 'Write the answer'} />
         {kind === 'choice'
           ? <Options options={opt} answer={s.back} picked={fb?.picked ?? null} onPick={(o) => answerWith(normalise(o) === normalise(s.back), { picked: o })} />
-          : !fb && <Written answer={s.back} rule={ruleFor(cfg, card, s.backField)} onDone={(v, typed) => answerWith(v === 'right', { typed, verdict: v })} />}
+          : !fb && <Written answer={s.back} rule={withGap(ruleFor(cfg, card, s.backField), s)} onDone={(v, typed) => answerWith(v === 'right', { typed, verdict: v })} />}
         {fb?.verdict === 'close' && fb.typed && <Letters typed={fb.typed} answer={s.back} />}
-        {fb && <Feedback verdict={fb.verdict} answer={s.back} typed={fb.typed} onNext={advance} onOverride={kind === 'written' && fb.a ? () => { study.record({ ...fb.a!, ov: true }); setFb({ verdict: 'right', next: 2 }); } : undefined} />}
+        {fb && <Feedback verdict={fb.verdict} answer={s.back} ipa={s.backIpa} typed={fb.typed} onNext={advance} onOverride={kind === 'written' && fb.a ? () => { study.record({ ...fb.a!, ov: true }); setFb({ verdict: 'right', next: 2 }); } : undefined} />}
       </div>
     </div>
   );
@@ -412,7 +426,7 @@ function Write({ cfg, cards, study, opts }: ModeProps) {
   const attempt = useAttempts(study, 'write', ask);
   // Cards whose answer was shown after a miss: when they come back, they are answered with help.
   const shownAnswer = useRef(new Set<string>());
-  const usable = useMemo(() => shuffle(cards.filter((c) => { const s = sidesOf(cfg, c); return s.front && s.back; })), [cards]); // eslint-disable-line react-hooks/exhaustive-deps
+  const usable = useMemo(() => shuffle(cards.filter((c) => { const s = promptOf(sidesOf(cfg, c), ask); return showsFront(s) && s.back; })), [cards]); // eslint-disable-line react-hooks/exhaustive-deps
   const [queue, setQueue] = useState<string[]>(() => usable.map((c) => c.id));
   const [firstTry, setFirstTry] = useState<Record<string, boolean>>({});
   const [fb, setFb] = useState<{ verdict: Verdict; typed: string; a?: Attempt } | null>(null);
@@ -436,10 +450,10 @@ function Write({ cfg, cards, study, opts }: ModeProps) {
         <span className="st-q-tools"><StarButton on={!!study.progress[card.id]?.star} onClick={() => study.star(card.id)} /></span>
         <Prompt s={s} accent={opts.accent} label="Write the word" />
         {!fb
-          ? <Written answer={s.back} rule={ruleFor(cfg, card, s.backField)} hint="Capital letters and accents don’t matter." onDone={(v, typed) => { const right = v === 'right'; const a = attempt(card.id, 'written', shownAnswer.current.has(card.id) ? 'answer' : 'none', writtenOut(v, typed)); if (!right) shownAnswer.current.add(card.id); setFirstTry((f) => (card.id in f ? f : { ...f, [card.id]: right })); setFb({ verdict: v, typed, a }); }} />
+          ? <Written answer={s.back} rule={withGap(ruleFor(cfg, card, s.backField), s)} hint="Capital letters and accents don’t matter." onDone={(v, typed) => { const right = v === 'right'; const a = attempt(card.id, 'written', shownAnswer.current.has(card.id) ? 'answer' : 'none', writtenOut(v, typed)); if (!right) shownAnswer.current.add(card.id); setFirstTry((f) => (card.id in f ? f : { ...f, [card.id]: right })); setFb({ verdict: v, typed, a }); }} />
           : <>
             {fb.verdict === 'close' && fb.typed && <Letters typed={fb.typed} answer={s.back} />}
-            <Feedback verdict={fb.verdict} answer={s.back} typed={fb.typed} onNext={next} onOverride={fb.a ? () => { study.record({ ...fb.a!, ov: true }); setFirstTry((f) => ({ ...f, [card.id]: true })); setFb({ verdict: 'right', typed: fb.typed }); } : undefined} />
+            <Feedback verdict={fb.verdict} answer={s.back} ipa={s.backIpa} typed={fb.typed} onNext={next} onOverride={fb.a ? () => { study.record({ ...fb.a!, ov: true }); setFirstTry((f) => ({ ...f, [card.id]: true })); setFb({ verdict: 'right', typed: fb.typed }); } : undefined} />
           </>}
       </div>
     </div>
@@ -480,7 +494,7 @@ function Test({ cfg, cards, study, opts }: ModeProps) {
     const a = answers[n];
     if (q.kind === 'truefalse') return trueFalseOutcome(a, q.isTrue);
     if (q.kind === 'choice') return choiceOutcome(a, q.answer);
-    return writtenOutcome(a, q.answer, ruleFor(cfg, q.card, q.prompt.backField));
+    return writtenOutcome(a, q.answer, withGap(ruleFor(cfg, q.card, q.prompt.backField), q.prompt));
   };
   const outcomes = done ? test.map(outcomeOf) : [];
   const score = outcomes.filter((o) => o === 'right').length;
@@ -502,7 +516,7 @@ function Test({ cfg, cards, study, opts }: ModeProps) {
           <span className="st-done-a"><button type="button" className="btn primary" onClick={() => setTest(null)}>Make a new test</button></span></div>
       )}
       {done && (() => {
-        const word = (q: Question) => (q.kind === 'match' ? '' : sidesOf(cfg, q.card).front);
+        const word = (q: Question) => (q.kind === 'match' ? '' : <Words t={sidesOf(cfg, q.card).front} />);
         const plain = test.map((q, n) => ({ q, n })).filter(({ q }) => q.kind !== 'match');
         const ok = plain.filter(({ n }) => outcomes[n] === 'right').map(({ q }) => word(q));
         const no = plain.filter(({ n }) => outcomes[n] === 'wrong' || outcomes[n] === 'near').map(({ q }) => word(q));
@@ -523,7 +537,7 @@ function Test({ cfg, cards, study, opts }: ModeProps) {
               <div className="st-tmatch">
                 {q.left.map((l) => (
                   <label key={l.id} className="st-tmatch-r">
-                    <span className="st-tmatch-l">{l.pic && <img src={l.pic} alt="" />}{l.text}</span>
+                    <span className="st-tmatch-l">{l.pic && <img src={l.pic} alt="" />}<Words t={l.text} /></span>
                     <select className="sel" value={matchPick[l.id] ?? ''} disabled={done} onChange={(e) => setMatchPick({ ...matchPick, [l.id]: e.target.value })} aria-label={`Match for ${l.text || 'the picture'}`}>
                       <option value="">Choose…</option>
                       {q.right.map((r) => <option key={r.id} value={r.id}>{r.text}</option>)}
@@ -536,18 +550,18 @@ function Test({ cfg, cards, study, opts }: ModeProps) {
               <>
                 <Prompt s={q.prompt} accent={opts.accent} />
                 {q.kind === 'truefalse' && <>
-                  <span className="st-tf-shown">{q.shown}</span>
+                  <span className="st-tf-shown"><Words t={q.shown} /></span>
                   <span className="seg" role="radiogroup" aria-label="True or false">
                     {(['true', 'false'] as const).map((v) => <button key={v} type="button" role="radio" aria-checked={answers[n] === v} className={answers[n] === v ? 'on' : ''} disabled={done} onClick={() => setAnswers({ ...answers, [n]: v })}>{v === 'true' ? 'True' : 'False'}</button>)}
                   </span>
                 </>}
                 {q.kind === 'choice' && (
                   <div className="st-options" role="radiogroup" aria-label="Choose the answer">
-                    {q.options.map((o) => <button key={o} type="button" role="radio" aria-checked={answers[n] === o} className={'st-opt' + (answers[n] === o ? ' picked' : '') + (done && normalise(o) === normalise(q.answer) ? ' right' : done && answers[n] === o ? ' wrong' : '')} disabled={done} onClick={() => setAnswers({ ...answers, [n]: o })}>{o}</button>)}
+                    {q.options.map((o) => <button key={o} type="button" role="radio" aria-checked={answers[n] === o} className={'st-opt' + (answers[n] === o ? ' picked' : '') + (done && normalise(o) === normalise(q.answer) ? ' right' : done && answers[n] === o ? ' wrong' : '')} disabled={done} onClick={() => setAnswers({ ...answers, [n]: o })}><Words t={o} /></button>)}
                   </div>
                 )}
                 {q.kind === 'written' && <input className="fs-in st-write-in" value={answers[n] ?? ''} disabled={done} onChange={(e) => setAnswers({ ...answers, [n]: e.target.value })} aria-label={`Answer ${n + 1}`} placeholder="Write your answer" autoComplete="off" spellCheck={false} />}
-                {done && outcomes[n] !== 'right' && <span className="st-right-a">{outcomes[n] === 'skipped' ? 'Not answered. ' : outcomes[n] === 'near' ? 'Nearly, but the spelling is different. ' : ''}{q.kind === 'truefalse' ? (q.isTrue ? <>The answer is <b>true</b>.</> : <>The answer is <b>false</b>. It’s <b>{q.answer}</b>.</>) : <>Answer: <b>{q.answer}</b></>}</span>}
+                {done && outcomes[n] !== 'right' && <span className="st-right-a">{outcomes[n] === 'skipped' ? 'Not answered. ' : outcomes[n] === 'near' ? 'Nearly, but the spelling is different. ' : ''}{q.kind === 'truefalse' ? (q.isTrue ? <>The answer is <b>true</b>.</> : <>The answer is <b>false</b>. It’s <b><Words t={q.answer} /></b>.</>) : <>Answer: <b><Words t={q.answer} /></b>{q.prompt.backIpa && <> <IpaLine ipa={q.prompt.backIpa} /></>}</>}</span>}
               </>
             )}
           </li>
@@ -578,6 +592,7 @@ function Match({ set, cfg, cards, study, opts }: ModeProps) {
   const PAIRS = 6;
   const deal = () => {
     const pick = shuffle(cards.filter((c) => { const s = promptOf(sidesOf(cfg, c), opts.ask); return (s.front || s.frontPic) && s.back; })).slice(0, PAIRS);
+    // The tiles show each side's own words (with their marks); an example stays out of a race.
     return shuffle(pick.flatMap((c) => { const s = promptOf(sidesOf(cfg, c), opts.ask); return [{ key: c.id + ':a', id: c.id, text: s.front, pic: s.frontPic }, { key: c.id + ':b', id: c.id, text: s.back }]; }));
   };
   const [tiles, setTiles] = useState(deal);
@@ -617,7 +632,7 @@ function Match({ set, cfg, cards, study, opts }: ModeProps) {
     <div className="st-match">
       <div className="st-match-top"><span className="st-timer" aria-live="off">{time.toFixed(1)}</span><span className="hint">{gone.length / 2} of {tiles.length / 2} pairs</span></div>
       <div className="st-tiles">
-        {tiles.map((t) => <button key={t.key} type="button" className={'st-tile' + (gone.includes(t.key) ? ' gone' : '') + (sel === t.key ? ' sel' : '') + (bad.includes(t.key) ? ' bad' : '')} disabled={gone.includes(t.key)} aria-pressed={sel === t.key} onClick={() => tap(t.key)}>{t.pic && <img src={t.pic} alt="" />}{t.text}</button>)}
+        {tiles.map((t) => <button key={t.key} type="button" className={'st-tile' + (gone.includes(t.key) ? ' gone' : '') + (sel === t.key ? ' sel' : '') + (bad.includes(t.key) ? ' bad' : '')} disabled={gone.includes(t.key)} aria-pressed={sel === t.key} onClick={() => tap(t.key)}>{t.pic && <img src={t.pic} alt="" />}<Words t={t.text} /></button>)}
       </div>
     </div>
   );
@@ -627,31 +642,35 @@ function Match({ set, cfg, cards, study, opts }: ModeProps) {
 
 function Spell({ cfg, cards, study, opts }: ModeProps) {
   const attempt = useAttempts(study, 'spell', 'front');
-  // Learners hear the word on the front and write it. The back is the hint.
-  const usable = useMemo(() => shuffle(cards.filter((c) => { const s = sidesOf(cfg, c); return s.front && (canSpeak() || s.frontAudio); })), [cards]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Learners hear the expression and write it. The other side is the hint. Each card is heard from its
+  // own recording, else a voice on this device; a card with neither is left out, and the screen says why.
+  const voice = useVoice();
+  const usable = useMemo(() => shuffle(cards.filter((c) => listenOf(targetFirst(cfg, sidesOf(cfg, c)), voice).how !== 'off')), [cards, voice]); // eslint-disable-line react-hooks/exhaustive-deps
+  const left = cards.length - usable.length;
   const [i, setI] = useState(0);
   const [fb, setFb] = useState<{ verdict: Verdict; typed: string } | null>(null);
   const [score, setScore] = useState(0);
   const [slow, setSlow] = useState(false);
   const c = usable[i];
-  const s = c ? sidesOf(cfg, c) : null;
-  const say = (rate = 1) => s && play({ text: s.front, audio: s.frontAudio }, opts.accent, rate);
+  const s = c ? targetFirst(cfg, sidesOf(cfg, c)) : null;
+  const say = (rate = 1) => s && play({ text: voice ? s.front : '', audio: s.frontAudio }, opts.accent, rate);
   useEffect(() => { const t = window.setTimeout(() => say(), 250); return () => window.clearTimeout(t); }, [i]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!usable.length) return <div className="ma-empty"><strong>Spell needs words on the front of the cards</strong></div>;
+  if (!usable.length) return <div className="ma-empty"><strong>Listen and write is off for this set</strong><span className="hint">{listening(cfg, cards, voice).why} Add a recording to the cards in Cards or Table.</span></div>;
   if (!c || !s) return <Done title={`${score} of ${usable.length} spelt right`} actions={<button type="button" className="btn primary" onClick={() => (setI(0), setScore(0), setFb(null))}>Spell them again</button>} />;
   return (
     <div className="st-spell">
       <div className="st-learn-top"><div className="st-meter" aria-hidden="true"><i style={{ width: `${(i / usable.length) * 100}%` }} /></div><span className="hint">{i + 1} of {usable.length}</span></div>
+      {left > 0 && i === 0 && !fb && <p className="hint st-spell-left">{left === 1 ? '1 card is' : `${left} cards are`} left out: {left === 1 ? 'it has' : 'they have'} no recording, and this device has no English voice to read {left === 1 ? 'it' : 'them'}.</p>}
       <div className="st-q">
         <div className="st-spell-play">
           <button type="button" className="st-big-say" onClick={() => say()} aria-label="Listen again"><Speaker size={28} /></button>
           <button type="button" className={'btn small-btn' + (slow ? ' on' : '')} onClick={() => (setSlow(true), say(0.6))}>Slower</button>
         </div>
-        {(s.back || s.backPic) && <div className="st-spell-hint">{s.backPic && <img src={s.backPic} alt="" className="st-pic" />}<span>{s.back}</span></div>}
+        {(s.back || s.backPic || s.backCue) && <div className="st-spell-hint">{s.backPic && <img src={s.backPic} alt="" className="st-pic" />}{s.back && <span><Words t={s.back} doc={s.backDoc} /></span>}{s.backCue && <CueLine cue={s.backCue} />}</div>}
         {!fb ? <Written answer={s.front} rule={ruleFor(cfg, c, s.frontField)} onDone={(v, typed) => { const ok = check(typed, s.front, ruleFor(cfg, c, s.frontField, true)) === 'right'; attempt(c.id, 'spell', 'none', ok ? 'right' : writtenOut(v, typed)); if (ok) setScore((x) => x + 1); setFb({ verdict: ok ? 'right' : typed ? (v === 'close' ? 'close' : 'wrong') : 'wrong', typed }); }} />
           : <>
             {fb.typed && fb.verdict !== 'right' && <Letters typed={fb.typed} answer={s.front} />}
-            <Feedback verdict={fb.verdict === 'close' ? 'wrong' : fb.verdict} answer={s.front} typed={fb.typed} onNext={() => (setFb(null), setSlow(false), setI(i + 1))} />
+            <Feedback verdict={fb.verdict === 'close' ? 'wrong' : fb.verdict} answer={s.front} ipa={s.frontIpa} typed={fb.typed} onNext={() => (setFb(null), setSlow(false), setI(i + 1))} />
           </>}
       </div>
     </div>
@@ -718,7 +737,7 @@ function Review({ cfg, cards, study, opts }: ModeProps) {
       <div className="st-q st-rev-card">
         <span className="st-q-tools"><StarButton on={!!p?.star} onClick={() => study.star(c.id)} /></span>
         <Prompt s={s} accent={opts.accent} />
-        {shown ? <div className="st-rev-back">{s.backPic && <img src={s.backPic} alt="" className="st-pic" />}<span className="st-prompt-l"><span className="st-prompt-t">{s.back}</span><SayButton s={s} side="back" accent={opts.accent} /></span></div>
+        {shown ? <div className="st-rev-back">{s.backPic && <img src={s.backPic} alt="" className="st-pic" />}<span className="st-prompt-l"><span className="st-prompt-t"><Words t={s.back} doc={s.backDoc} /></span><SayButton s={s} side="back" accent={opts.accent} /></span>{s.backIpa && <IpaLine ipa={s.backIpa} />}{s.backCue && <CueLine cue={revealed(s.backCue)!} />}</div>
           : <button type="button" className="btn primary st-show" onClick={() => setShown(true)}>Show the answer</button>}
       </div>
       {shown && (
