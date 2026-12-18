@@ -200,6 +200,8 @@ function validateActivity(c) {
         if (problem) issue("maze", problem.message);
       }
     }
+  } else if (c.kind === "languageMaze" && isBlankMaze(c)) {
+    issue("maze", "Make the maze: choose the kind and size, then type the way out and the wrong turns.");
   } else if (c.kind === "languageMaze") {
     const cols = c.settings.mazeCols ?? 5, path = c.settings.mazePath ?? [];
     if (!Number.isInteger(cols) || cols < 2 || cols > 8 || c.items.length < 4 || c.items.length > 64 || c.items.length % cols) issue("mazeCols", "Use a complete grid with 2 to 8 columns and 4 to 64 cells.");
@@ -219,6 +221,7 @@ function validateActivity(c) {
   }
   return out;
 }
+var isBlankMaze = (c) => c.kind === "languageMaze" && !c.settings.maze && !c.settings.mazePath?.length && c.items.length <= 1 && c.items.every((i) => !i.title.trim());
 var mazeStart = (c) => c.settings.mazeStart || c.items[0]?.id || "";
 var mazeFinish = (c) => c.settings.mazeFinish || c.items.at(-1)?.id || "";
 function mazeAdjacent(c, from, to) {
@@ -1665,6 +1668,7 @@ export {
   dominoTiles,
   hasActivityKey,
   initialActivity,
+  isBlankMaze,
   learnerCallVisibility,
   mazeAdjacent,
   mazeFinish,

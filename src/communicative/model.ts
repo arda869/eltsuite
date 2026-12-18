@@ -99,6 +99,8 @@ export function validateActivity(c: ActivityConfig): ActivityIssue[] {
       if (route.some(n => n < 0) || path[0] !== mazeStart(c) || path.at(-1) !== mazeFinish(c)) issue('mazePath', 'Make the maze again in three steps: the way out is missing.');
       else { const problem = mazeProblems(mazeLayoutOf(c), { label: id => c.items.find(i => i.id === id)?.title ?? '' })[0]; if (problem) issue('maze', problem.message); }
     }
+  } else if (c.kind === 'languageMaze' && isBlankMaze(c)) {
+    issue('maze', 'Make the maze: choose the kind and size, then type the way out and the wrong turns.');
   } else if (c.kind === 'languageMaze') {
     const cols = c.settings.mazeCols ?? 5, path = c.settings.mazePath ?? [];
     if (!Number.isInteger(cols) || cols < 2 || cols > 8 || c.items.length < 4 || c.items.length > 64 || c.items.length % cols) issue('mazeCols', 'Use a complete grid with 2 to 8 columns and 4 to 64 cells.');
@@ -117,6 +119,8 @@ export function validateActivity(c: ActivityConfig): ActivityIssue[] {
   return out;
 }
 
+/** A new language maze, before the teacher has made it: no maze, no way out and no words yet. */
+export const isBlankMaze = (c: ActivityConfig) => c.kind === 'languageMaze' && !c.settings.maze && !c.settings.mazePath?.length && c.items.length <= 1 && c.items.every(i => !i.title.trim());
 export const mazeStart = (c: ActivityConfig) => c.settings.mazeStart || c.items[0]?.id || '';
 export const mazeFinish = (c: ActivityConfig) => c.settings.mazeFinish || c.items.at(-1)?.id || '';
 export function mazeAdjacent(c: ActivityConfig, from: string, to: string): boolean {

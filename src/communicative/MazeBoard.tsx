@@ -109,3 +109,14 @@ export function LanguageMaze({ c, s, person, teacher, canAct, send, body }: Prop
     <div className="ca-response-footer"><span role="status" className={result?.correct === null && result.message ? 'ca-mz-wrong' : done ? 'ca-mz-done' : ''}>{status}</span>{!teacher && <button className="btn small-btn" type="button" disabled={!canAct || !path.length} onClick={() => send({ type: 'mazeRestart' })}>Start again</button>}</div>
   </div>;
 }
+
+/** The teacher's picture of a made maze: the way out tinted and numbered, Start and Finish named. */
+export function MazePicture({ c, className = '' }: { c: ActivityConfig; className?: string }) {
+  const grid = mazeGrid(c), route = (c.settings.mazePath ?? []).map(id => grid.cells.indexOf(id));
+  const title = (id: string) => c.items.find(i => i.id === id)?.title || '…';
+  return <MazeSquares rows={grid.rows} cols={grid.cols} cells={grid.cells} walled={grid.walled} isOpen={(a, b) => grid.ways(a).some(w => w.to === b)} className={className} label="The maze, with the way out" look={i => {
+    const id = grid.cells[i], n = route.indexOf(i);
+    if (id === null) return {};
+    return { className: n >= 0 ? 'on' : '', content: <>{n === 0 && <small className="ca-mz-end">Start</small>}{n === route.length - 1 && n > 0 && <small className="ca-mz-end">Finish</small>}<span className="ca-mz-word">{title(id)}</span>{n >= 0 && <span className="ca-mz-step" aria-hidden="true">{n + 1}</span>}</> };
+  }} />;
+}

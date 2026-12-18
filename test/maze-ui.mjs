@@ -43,8 +43,108 @@ try {
     const sounds = node('maze-sounds', 'Say each phrase. Follow the linking sounds to Finish.', 'sounds', ['go on', 'see it', 'far away', 'do it', 'my uncle', 'four eggs', 'blue eyes'], ['say again', 'new idea', 'her arm', 'two apples'], { rows: 4, cols: 6, seed: 3, heading: 1, sounds: ['/w/', '/j/', '/r/', '/w/', '/j/', '/r/'] });
     await addTask(d.classId, d.itemId, 0, 'task', { title: 'Past simple maze', instructions: 'Work on your own.', content: words.content });
     await addTask(d.classId, d.itemId, 1, 'task', { title: 'Linking sounds maze', instructions: 'Say the phrases out loud.', content: sounds.content });
+    await addTask(d.classId, d.itemId, 2, 'task', { title: 'Maze to make', instructions: 'Find the way out.', content: { type: 'doc', content: [{ type: 'paragraph' }] } });
+    const { communicativeFixture } = await import('/test/communicative-fixtures.ts');
+    await addTask(d.classId, d.itemId, 3, 'task', { title: 'Older maze', instructions: 'Find the way.', content: { type: 'doc', content: [communicativeFixture('languageMaze')] } });
     return { ...d, words: words.route, wrong: words.wrongWords, sounds: sounds.route };
   });
+
+  step = 'make a maze in three steps';
+  await teacher.goto(`${base}/class/${demo.classId}/lesson/${demo.itemId}?as=teacher`);
+  await teacher.getByRole('button', { name: /Maze to make(?:$|\s)/ }).first().click();
+  const editor = teacher.getByRole('textbox', { name: 'Task', exact: true });
+  await editor.fill('/language maze');
+  await teacher.getByRole('option', { name: /Language maze/ }).click();
+  const maker = teacher.getByRole('dialog', { name: 'Make a maze' });
+  await maker.waitFor();
+  assert.equal(await maker.getByRole('radio', { name: /Word maze/ }).getAttribute('aria-checked'), 'true', 'a word maze to start with');
+  assert.equal(await maker.getByRole('radio', { name: 'Medium · 4 × 6' }).getAttribute('aria-checked'), 'true', 'medium to start with');
+  assert.ok(await maker.getByRole('button', { name: 'Add the maze', exact: true }).isDisabled(), 'nothing to add yet');
+  await maker.getByText('Your maze appears here.').waitFor();
+  await shot(teacher, '4.05-make-maze-start');
+  const wayIn = maker.getByRole('textbox', { name: 'Add to the way out' });
+  for (const word of ['went', 'bought', 'saw', 'ate', 'made', 'drank', 'ran']) { await wayIn.fill(word); await wayIn.press('Enter'); }
+  assert.equal(await maker.locator('.mm-chips.way .mm-chip').count(), 7, 'Enter adds each word to the way out, in order');
+  await wayIn.fill('went'); await wayIn.press('Enter');
+  await maker.getByText('‘went’ is already in the maze. Use each word once.').waitFor();
+  await wayIn.fill('');
+  const wrong = maker.getByRole('textbox', { name: 'Add a wrong turn' });
+  await wrong.evaluate((el, text) => { const data = new DataTransfer(); data.setData('text/plain', text); el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true })); }, 'go\neated\nwrited\nswim\nbuyed\nrunned\nsee');
+  await maker.getByText('Add these 7 in this order?', { exact: false }).waitFor();
+  await maker.getByRole('button', { name: 'Add as wrong turns', exact: true }).click();
+  assert.equal(await maker.locator('.mm-chips.wrong .mm-chip').count(), 7, 'a pasted list is added only after the teacher says where');
+  const checks = maker.getByRole('list', { name: 'Checks' });
+  await checks.locator('li.ok').nth(3).waitFor();
+  const said = await checks.locator('li').allInnerTexts();
+  ['One way out, through all 7 words in order', 'All 7 wrong turns lead to dead ends', 'Every word is in the maze once', 'Fits on one A4 page with the instruction'].forEach((text, n) => assert.ok(said[n].startsWith(text), `check ${n + 1} says “${text}”`));
+  const add = maker.getByRole('button', { name: 'Add the maze', exact: true });
+  assert.ok(await add.isEnabled(), 'the maze can be added once every check passes');
+  assert.equal(await maker.locator('.mm-grid .ca-mz-sq.on').count(), 7, 'the way out is marked, square by square');
+  await shot(teacher, '4.05-make-maze-checked');
+
+  step = 'a change that breaks the maze';
+  const square = n => maker.locator('.mm-grid .ca-mz-sq.on').filter({ has: teacher.locator('.ca-mz-step', { hasText: new RegExp(`^${n}$`) }) });
+  await square(2).click();
+  const panel = maker.getByRole('group', { name: 'Change ‘bought’' });
+  await panel.getByRole('button', { name: /^Close the way .*, to ‘saw’$/ }).click();
+  await maker.getByRole('alert').getByText('The way out is blocked between ‘bought’ and ‘saw’. Open the wall between them.').waitFor();
+  assert.ok(await add.isDisabled(), 'a maze that fails a check can’t be added');
+  assert.equal(await checks.locator('li.no').count(), 1);
+  await shot(teacher, '4.05-check-failed');
+  await maker.getByRole('button', { name: 'Go back to the last working maze', exact: true }).click();
+  await checks.locator('li.ok').nth(3).waitFor();
+  assert.ok(await add.isEnabled(), 'going back keeps the last maze that worked');
+
+  step = 'another layout, and try it as a learner';
+  const before = await maker.locator('.mm-grid .ca-mz-sq').evaluateAll(els => els.map(e => e.textContent).join('|'));
+  await maker.getByRole('button', { name: 'Another layout', exact: true }).click();
+  await teacher.waitForFunction(was => [...document.querySelectorAll('.mm-grid .ca-mz-sq')].map(e => e.textContent).join('|') !== was, before);
+  await checks.locator('li.ok').nth(3).waitFor();
+  await maker.getByRole('button', { name: 'Try it as a learner', exact: true }).click();
+  await maker.locator('.mm-try .ca-mz-way').first().waitFor();
+  assert.equal(await maker.locator('.mm-try .ca-mz-step').count(), 0, 'as a learner, the way out is hidden');
+  await maker.locator('.mm-try').getByRole('button', { name: /, to ‘bought’$/ }).first().click();
+  await maker.locator('.mm-try [role="status"]').getByText('You are on ‘bought’.', { exact: false }).waitFor();
+  await shot(teacher, '4.05-try-as-learner');
+  await maker.getByRole('button', { name: 'Back to the maze', exact: true }).click();
+  await add.click();
+  await maker.waitFor({ state: 'detached' });
+  const made = teacher.locator('.ca-maze-made');
+  await made.getByText('Word maze · 4 × 6 · 7 on the way out · 7 wrong turns').waitFor();
+  assert.equal(await made.locator('.ca-mz-sq.on').count(), 7);
+  assert.equal(await teacher.locator('.ca-editor-node .ca-grid-wrap:not(.ca-maze-made)').count(), 0, 'a made maze has no grid of cells to fill in');
+  await made.scrollIntoViewIfNeeded();
+  await shot(teacher, '4.05-maze-added');
+  await made.getByRole('button', { name: 'Change the maze', exact: true }).click();
+  const change = teacher.getByRole('dialog', { name: 'Change the maze' });
+  await change.getByRole('button', { name: 'Save the maze', exact: true }).waitFor();
+  assert.equal(await change.locator('.mm-chips.way .mm-chip').count(), 7, 'changing the maze starts from its words');
+  await change.getByRole('button', { name: 'Cancel', exact: true }).click();
+
+  step = 'an older maze';
+  await teacher.getByRole('button', { name: /Older maze(?:$|\s)/ }).first().click();
+  await teacher.locator('.ca-editor-node .block-label').first().click();
+  await teacher.getByRole('button', { name: 'Make a new maze in three steps', exact: true }).click();
+  const older = teacher.getByRole('dialog', { name: 'Make a maze' });
+  await older.waitFor();
+  assert.equal(await older.locator('.mm-chips.way .mm-chip').count(), 8, 'an older maze’s way out becomes the way out');
+  assert.equal(await older.locator('.mm-chips.wrong .mm-chip').count(), 12, 'and its other words become wrong turns');
+  await older.getByRole('button', { name: 'Save the maze', exact: true }).waitFor();
+  await older.getByRole('button', { name: 'Cancel', exact: true }).click();
+
+  step = 'a sound maze in the maker';
+  await teacher.getByRole('button', { name: /Linking sounds maze(?:$|\s)/ }).first().click();
+  await teacher.locator('.ca-editor-node .block-label').first().click();
+  await teacher.locator('.ca-maze-made').getByText('Sound maze · 4 × 6 · 7 on the way out · 4 wrong turns').waitFor();
+  await teacher.getByRole('button', { name: 'Change the maze', exact: true }).click();
+  const sound = teacher.getByRole('dialog', { name: 'Change the maze' });
+  await sound.locator('.mm-rows li').nth(6).waitFor();
+  assert.equal(await sound.getByRole('radio', { name: /Sound maze/ }).getAttribute('aria-checked'), 'true');
+  assert.equal(await sound.locator('.mm-rows .mm-sound').count(), 6, 'a linking sound for every phrase but the last');
+  await sound.getByRole('list', { name: 'Checks' }).locator('li.ok').nth(3).waitFor();
+  assert.ok(said.length === 4 && (await sound.getByRole('list', { name: 'Checks' }).innerText()).includes('each turn matching its sound'));
+  await shot(teacher, '4.05-sound-maze-maker');
+  await sound.getByRole('button', { name: 'Cancel', exact: true }).click();
 
   step = 'open as a learner';
   await Promise.all([teacher.goto(`${base}/class/${demo.classId}/lesson/${demo.itemId}?as=teacher`), learner.goto(`${base}/learn/${demo.itemId}?as=Mia`)]);
@@ -161,6 +261,7 @@ try {
   console.log('PASS maze arrows, wrong turn and retry, arrow keys, Finish and Start again, phone buttons, sound maze');
 } catch (e) {
   console.error(`Failed at: ${step}`, errors);
+  if (shots) for (const [n, p] of browser?.contexts()[0]?.pages().entries() ?? []) await p.screenshot({ path: `${shots}/failure-${n}.png` }).catch(() => {});
   throw e;
 } finally {
   await browser?.close();
