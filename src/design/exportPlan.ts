@@ -76,6 +76,63 @@ export function cropMarks(b: PrintBox): [number, number, number, number][] {
   return out;
 }
 
+// Where things go on a print PDF page, in points (what jsPDF and the PDF's boxes use). The trim and
+// bleed boxes are counted from the bottom left, as PDF does; the picture of the page is placed from
+// the top left, as jsPDF does.
+export const PT_PER_MM = 72 / 25.4;
+type PdfBox = { bottomLeftX: number; bottomLeftY: number; topRightX: number; topRightY: number };
+const r3 = (n: number) => Math.round(n * 1000) / 1000;
+export function pdfLayout(b: PrintBox) {
+  const k = PT_PER_MM;
+  const [mw, mh] = b.mediaMm;
+  const box = (inset: number, [w, h]: [number, number]): PdfBox => ({ bottomLeftX: r3(inset * k), bottomLeftY: r3((mh - inset - h) * k), topRightX: r3((inset + w) * k), topRightY: r3((mh - inset) * k) });
+  const bleedAt = b.offsetMm - b.bleed;
+  return {
+    media: [r3(mw * k), r3(mh * k)] as [number, number],
+    trimBox: box(b.offsetMm, b.trimMm),
+    bleedBox: box(bleedAt, b.bleedMm),
+    picture: { x: r3(bleedAt * k), y: r3(bleedAt * k), w: r3(b.bleedMm[0] * k), h: r3(b.bleedMm[1] * k) },
+    marks: cropMarks(b).map((l) => l.map((v) => r3(v * k)) as [number, number, number, number]),
+  };
+}
+
+// The bleed in page pixels for a page printed at its paper size: what is drawn around the page.
+export const bleedPx = (page: { w: number; h: number }, bleedMm: number) => (bleedMm > 0 ? (bleedMm * page.w) / paperMm(page)[0] : 0);
+
+// For a print PDF, things that touch an edge of the page carry on into the bleed, so no white sliver
+// is left when the page is trimmed. Plain bands grow; a picture shows more of itself where it has more,
+// and otherwise grows just enough, keeping its shape. Turned things, outlines and rounded corners stay
+// as they are: they are meant to stop at the edge.
+export function bleedEls(page: { w: number; h: number }, els: El[], bleed: number): El[] {
+  if (!(bleed > 0)) return els;
+  const near = 0.5;
+  return els.map((e) => {
+    if (e.rot || e.radius) return e;
+    const band = e.t === 'shape' && (e.shape ?? 'rect') === 'rect' && !(e.text ?? '').trim() && !(e.sw && e.sw > 0) && !!e.fill && e.fill !== 'none';
+    const pic = e.t === 'image' && !!e.img && !e.border && !e.shadow;
+    if (!band && !pic) return e;
+    const l = e.x <= near ? Math.max(0, bleed + e.x) : 0;
+    const t = e.y <= near ? Math.max(0, bleed + e.y) : 0;
+    const r = e.x + e.w >= page.w - near ? Math.max(0, page.w + bleed - e.x - e.w) : 0;
+    const b = e.y + e.h >= page.h - near ? Math.max(0, page.h + bleed - e.y - e.h) : 0;
+    if (!(l || t || r || b)) return e;
+    const out: El = { ...e, x: e.x - l, y: e.y - t, w: e.w + l + r, h: e.h + t + b };
+    if (pic) {
+      // The same picture at the same size, seen through a bigger window. Where the picture runs out,
+      // it zooms in just enough, about its middle, so it keeps its shape and stays centred.
+      const c = e.crop ?? { x: 0, y: 0, w: 1, h: 1 };
+      const sx = c.w / e.w, sy = c.h / e.h; // picture per page pixel
+      const ux = c.x + c.w / 2, uy = c.y + c.h / 2;
+      const [x0, x1, y0, y1] = [e.w / 2 + l, e.w / 2 + r, e.h / 2 + t, e.h / 2 + b];
+      const room = (need: number, have: number) => (have > 1e-9 ? need / have : Infinity);
+      const z = Math.max(1, room(x0 * sx, ux), room(x1 * sx, 1 - ux), room(y0 * sy, uy), room(y1 * sy, 1 - uy));
+      if (!Number.isFinite(z)) return e;
+      out.crop = { x: ux - (x0 * sx) / z, y: uy - (y0 * sy) / z, w: ((x0 + x1) * sx) / z, h: ((y0 + y1) * sy) / z };
+    }
+    return out;
+  });
+}
+
 // ------------------------------------------------------------------ sizes and names
 
 export type Format = 'png' | 'jpg' | 'pdf';

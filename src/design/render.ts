@@ -21,6 +21,8 @@ export type Env = {
   skip?: string; // the thing being typed in
   page?: DPage;
   all?: El[]; // everything on the page, for the word bank
+  transparent?: boolean; // no page colour: a see-through picture
+  bleed?: number; // page pixels drawn around the page for a print PDF, filled with the page colour
 };
 
 export const INK = '#262420';
@@ -659,10 +661,14 @@ export function drawEl(ctx: CanvasRenderingContext2D, e: El, env: Env, nums: Map
 export function drawPage(ctx: CanvasRenderingContext2D, page: DPage, els: El[], env: Env, scale: number, ox = 0, oy = 0) {
   ctx.save();
   ctx.setTransform(scale, 0, 0, scale, ox, oy);
-  ctx.fillStyle = page.bg || '#ffffff';
-  ctx.fillRect(0, 0, page.w, page.h);
+  // A print PDF draws a little past the page (the bleed), so the colour reaches the trimmed edge.
+  const b = Math.max(0, env.bleed ?? 0);
+  if (!env.transparent) {
+    ctx.fillStyle = page.bg || '#ffffff';
+    ctx.fillRect(-b, -b, page.w + 2 * b, page.h + 2 * b);
+  }
   ctx.beginPath();
-  ctx.rect(0, 0, page.w, page.h);
+  ctx.rect(-b, -b, page.w + 2 * b, page.h + 2 * b);
   ctx.clip();
   // The scene's backdrop fills the page, cropped to keep its proportions (its floor line stays where
   // `horizon` says, so people stand on it).
@@ -671,10 +677,10 @@ export function drawPage(ctx: CanvasRenderingContext2D, page: DPage, els: El[], 
     if (bd) {
       const bw = (bd as HTMLImageElement).naturalWidth || (bd as ImageBitmap).width || 1280;
       const bh = (bd as HTMLImageElement).naturalHeight || (bd as ImageBitmap).height || 720;
-      const s = Math.max(page.w / bw, page.h / bh);
+      const s = Math.max((page.w + 2 * b) / bw, (page.h + 2 * b) / bh);
       const dw = bw * s;
       const dh = bh * s;
-      ctx.drawImage(bd, (page.w - dw) / 2, page.h - dh, dw, dh);
+      ctx.drawImage(bd, (page.w - dw) / 2, page.h + b - dh, dw, dh);
     }
   }
   const mine = els.filter((e) => e.page === page.id).sort((a, b) => a.z - b.z || a.id.localeCompare(b.id));
@@ -691,8 +697,9 @@ export function drawPage(ctx: CanvasRenderingContext2D, page: DPage, els: El[], 
 // A page as a picture: for downloads, printing and Files.
 export function pageCanvas(page: DPage, els: El[], env: Env, scale = 2) {
   const c = document.createElement('canvas');
-  c.width = Math.round(page.w * scale);
-  c.height = Math.round(page.h * scale);
-  drawPage(c.getContext('2d')!, page, els, { ...env, editing: false, skip: undefined }, scale);
+  const b = Math.max(0, env.bleed ?? 0);
+  c.width = Math.round((page.w + 2 * b) * scale);
+  c.height = Math.round((page.h + 2 * b) * scale);
+  drawPage(c.getContext('2d')!, page, els, { ...env, editing: false, skip: undefined }, scale, b * scale, b * scale);
   return c;
 }

@@ -14,7 +14,6 @@ export type CheckOptions = {
   picture: (id: string) => 'ok' | 'loading' | 'missing';
   safeMm: number;
   view?: View;
-  accent?: string;
 };
 
 export const SAFE_MM = 5; // most classroom printers can't print closer to the edge than this
@@ -63,9 +62,9 @@ const opaque = (c?: string) => {
 const largeText = (e: El) => (e.size ?? 22) >= 24 || (!!e.bold && (e.size ?? 22) >= 18.66);
 
 // The colour a thing's words are drawn in, and what is behind them, if we can tell.
-function wordColours(e: El, below: El[], page: DPage, accent?: string): { fg: string; bg: string } | null {
-  // A label's words are ink unless it has its own colour (its line and point use the accent).
-  if (e.t === 'label') return { fg: e.color && e.color !== accent ? e.color : INK, bg: e.fill ?? '#ffffff' };
+function wordColours(e: El, below: El[], page: DPage): { fg: string; bg: string } | null {
+  // A label's words are always ink (its colour is for its line, point and number).
+  if (e.t === 'label') return { fg: INK, bg: e.fill ?? '#ffffff' };
   const fg = e.color ?? INK;
   if (e.hl && opaque(e.hl)) return { fg, bg: e.hl };
   if (e.t === 'shape' && opaque(e.fill) && (e.opacity ?? 1) >= 1) return { fg, bg: e.fill! };
@@ -175,7 +174,7 @@ export function checkDesign(pages: DPage[], els: El[], o: CheckOptions): { check
       else if (!cut.length && wordy && !inside(b, safe)) add(page, e, 'outside-safe');
       // Words that are hard to read against what is behind them.
       if (hasWords(e)) {
-        const c = wordColours(e, here.slice(0, i), page, o.accent);
+        const c = wordColours(e, here.slice(0, i), page);
         const ratio = c ? contrastRatio(c.fg, c.bg) : null;
         if (ratio !== null && ratio < (largeText(e) ? 3 : 4.5) && !(e.outline && e.outline >= 2)) add(page, e, 'contrast', { ratio: Math.round(ratio * 10) / 10 });
       }
@@ -189,4 +188,28 @@ export function checkDesign(pages: DPage[], els: El[], o: CheckOptions): { check
     if (first) checks.push({ key: `reading-order:${page.id}`, page: page.id, el: first.id, rule: 'reading-order' });
   }
   return { checks, decorative };
+}
+
+// ------------------------------------------------------------------ quick fixes
+
+// Moves a thing inside the safe area by the least it can. Too big to fit: it is centred in it.
+export function safeFix(e: El, page: { w: number; h: number }, mm: number): Partial<El> {
+  const b = bounds([e]);
+  const s = safeArea(page, mm);
+  const along = (p: number, size: number, start: number, room: number) => (size > room ? start + (room - size) / 2 - p : p < start ? start - p : p + size > start + room ? start + room - p - size : 0);
+  const dx = Math.round(along(b.x, b.w, s.x, s.w) * 100) / 100;
+  const dy = Math.round(along(b.y, b.h, s.y, s.h) * 100) / 100;
+  return { x: e.x + dx, y: e.y + dy };
+}
+
+// Words in ink or white, whichever is easier to read on what is behind them. A label's words are
+// always ink, so it gets a white box instead.
+export function contrastFix(e: El, els: El[], page: DPage): Partial<El> | null {
+  if (e.t === 'label') return { fill: '#ffffff' };
+  const here = els.filter((x) => x.page === e.page).sort((a, b) => a.z - b.z || a.id.localeCompare(b.id));
+  const c = wordColours(e, here.slice(0, here.findIndex((x) => x.id === e.id)), page);
+  if (!c) return null;
+  const ink = contrastRatio(INK, c.bg) ?? 0;
+  const white = contrastRatio('#ffffff', c.bg) ?? 0;
+  return { color: ink >= white ? INK : '#ffffff' };
 }

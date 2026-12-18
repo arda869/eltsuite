@@ -211,6 +211,17 @@ export function ensureFont(f: string): Promise<void> {
   }
   return loaded.get(f)!;
 }
+// Whether a font's files arrived, so its words draw in it. One that didn't is drawn in a standard font;
+// downloads say so first (D03). Asking again tries to fetch it again.
+export async function fontWorks(f: string, again = false): Promise<boolean> {
+  if (again) loaded.delete(f);
+  await ensureFont(f);
+  try {
+    return (await document.fonts.load(`16px "${f}"`)).length > 0;
+  } catch {
+    return false;
+  }
+}
 
 // ------------------------------------------------------------------ colours
 

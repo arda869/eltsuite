@@ -148,6 +148,50 @@ test('D02 · an A4 page trims to 210 × 297 mm; a 3 mm bleed adds 3 mm each side
   assert.equal(D.fmtMm(794), '210');
 });
 
+test('D02 · in the print PDF the trim and bleed boxes are exact, and the background and edge pictures reach the bleed', () => {
+  const mm = D.PT_PER_MM;
+  const L = D.pdfLayout(D.pagePrintBox({ w: 794, h: 1123 }, 3, true));
+  const near = (a, b) => assert.ok(Math.abs(a - b) < 0.01, `${a} ≈ ${b}`);
+  near(L.trimBox.topRightX - L.trimBox.bottomLeftX, 210 * mm);
+  near(L.trimBox.topRightY - L.trimBox.bottomLeftY, 297 * mm);
+  near(L.bleedBox.bottomLeftX, L.trimBox.bottomLeftX - 3 * mm);
+  near(L.bleedBox.topRightY, L.trimBox.topRightY + 3 * mm);
+  near(L.picture.w, 216 * mm); near(L.picture.h, 303 * mm);
+  near(L.picture.x, L.bleedBox.bottomLeftX);
+  near(L.media[0], (210 + 2 * (3 + D.MARK_SLUG)) * mm);
+  assert.equal(L.marks.length, 8);
+  // A classroom PDF: no bleed, no marks, the trim is the whole page.
+  const plain = D.pdfLayout(D.pagePrintBox({ w: 794, h: 1123 }));
+  assert.deepEqual(plain.marks, []);
+  near(plain.media[0], 210 * mm); near(plain.trimBox.bottomLeftX, 0);
+  // 3 mm of an A4 page drawn at its paper size.
+  near(D.bleedPx({ w: 794, h: 1123 }, 3), 3 * 794 / 210);
+  assert.equal(D.bleedPx({ w: 794, h: 1123 }, 0), 0);
+  const page = { w: 794, h: 1123 };
+  const b = D.bleedPx(page, 3);
+  const band = { id: 'band', page: 'p', t: 'shape', shape: 'rect', z: 1, x: 0, y: 0, w: 794, h: 200, fill: '#ecebe7' };
+  const framed = { ...band, id: 'framed', sw: 2, stroke: '#262420' };
+  const middle = { id: 'mid', page: 'p', t: 'image', z: 2, x: 100, y: 300, w: 300, h: 200, img: 'm', crop: { x: 0, y: 0, w: 1, h: 1 } };
+  const photo = { id: 'photo', page: 'p', t: 'image', z: 3, x: 0, y: 900, w: 794, h: 223, img: 'm', crop: { x: 0.1, y: 0.2, w: 0.8, h: 0.6 } };
+  const full = { id: 'full', page: 'p', t: 'image', z: 4, x: 0, y: 0, w: 794, h: 1123, img: 'm' };
+  const out = D.bleedEls(page, [band, framed, middle, photo, full], b);
+  const by = (id) => out.find((e) => e.id === id);
+  assert.deepEqual([by('band').x, by('band').y, by('band').w], [-b, -b, 794 + 2 * b], 'a band touching the edges runs into the bleed');
+  assert.equal(by('band').h, 200 + b, 'but not past its own bottom edge');
+  assert.equal(by('framed'), framed, 'a band with an outline stops at the edge');
+  assert.equal(by('mid'), middle, 'things away from the edges are untouched');
+  // A photo with picture to spare shows more of itself at the same size: what is on the page doesn't move.
+  const p2 = by('photo');
+  near((p2.crop.w / p2.w) * 1e4, (photo.crop.w / photo.w) * 1e4);
+  near(p2.crop.x + (b * p2.crop.w) / p2.w, photo.crop.x);
+  // A whole picture with nothing to spare zooms in just enough, about its middle, keeping its shape.
+  const f2 = by('full');
+  assert.ok(f2.crop.x >= 0 && f2.crop.x + f2.crop.w <= 1 + 1e-9 && f2.crop.y >= 0 && f2.crop.y + f2.crop.h <= 1 + 1e-9);
+  near((f2.crop.w / f2.w) / (f2.crop.h / f2.h), (1 / 794) / (1 / 1123));
+  near(f2.crop.x + f2.crop.w / 2, 0.5);
+  assert.deepEqual(D.bleedEls(page, [band], 0), [band]);
+});
+
 // ------------------------------------------------------------------ D03 choosing pages
 
 test('D03 · pages 1 and 3 of three: nothing from page 2 (the key) or hidden things reaches the download', () => {
@@ -192,6 +236,16 @@ test('D04 · a grey caption outside the safe area is flagged, and the warning go
   assert.ok(r.checks.find((c) => c.rule === 'contrast').ratio < 4.5);
   const fixed = { ...caption, x: 60, y: 1040, color: '#66615b' };
   assert.deepEqual(rules(D.checkDesign([a4], [fixed], opts())), []);
+  // The quick fixes in the Check drawer do the same: the least move into the safe area, and ink.
+  const moved = { ...caption, ...D.safeFix(caption, a4, D.SAFE_MM), ...D.contrastFix(caption, [caption], a4) };
+  assert.equal(moved.color, '#262420');
+  assert.ok(Math.abs(moved.x - 5 * 96 / 25.4) < 0.01, 'moved just inside the left margin');
+  assert.ok(Math.abs(moved.y - (1123 - 5 * 96 / 25.4 - 32)) < 0.01, 'and just above the bottom margin');
+  assert.deepEqual(rules(D.checkDesign([a4], [moved], opts())), []);
+  // White words on a dark band become white again, not ink; a label gets a white box.
+  const dark = { id: 'band', page: 'p', t: 'shape', shape: 'rect', z: 0, x: 0, y: 0, w: 794, h: 200, fill: '#262420' };
+  assert.deepEqual(D.contrastFix({ ...caption, y: 60, x: 60, color: '#444444' }, [dark, { ...caption, y: 60, x: 60 }], a4), { color: '#ffffff' });
+  assert.deepEqual(D.contrastFix({ id: 'l', page: 'p', t: 'label', z: 2, x: 60, y: 60, w: 100, h: 30, fill: '#262420', text: 'cat' }, [], a4), { fill: '#ffffff' });
 });
 
 test('D04 · cut-off words, missing and low-resolution pictures, off-page labels, missing descriptions; decoration apart', () => {
