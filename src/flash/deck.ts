@@ -67,7 +67,7 @@ export async function readSet(setId: string): Promise<{ title: string; cfg: Flas
   const s = await getDocs(query(collection(db, 'sharedDocs', setId, 'cards'), orderBy('order')));
   const all = s.docs.map((x) => ({ id: x.id, ...(x.data() as Omit<Card, 'id'>) }));
   const legacy = all.some((c) => ['pic', 'ipa', 'example', 'audio'].some((k) => c.f[k] !== undefined && c.f[k] !== null && c.f[k] !== ''));
-  return { title: data.title || 'Flashcards', cfg: configOf(data.flash, legacy && !data.flash), cards: all.map(({ id, order, f, alts, gap, credit }) => ({ id, order, f, ...(alts ? { alts } : {}), ...(gap ? { gap } : {}), ...(credit ? { credit } : {}) })) };
+  return { title: data.title || 'Flashcards', cfg: configOf(data.flash, legacy && !data.flash?.fields), cards: all.map(({ id, order, f, alts, gap, credit }) => ({ id, order, f, ...(alts ? { alts } : {}), ...(gap ? { gap } : {}), ...(credit ? { credit } : {}) })) };
 }
 
 export async function takeDeck(setId: string): Promise<Deck> {

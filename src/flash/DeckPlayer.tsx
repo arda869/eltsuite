@@ -10,6 +10,7 @@ import { deckDocId, forWho, GOAL_MAX, mySets, takeDeck, useOf, WAYS, WHO, whoLab
 import { TEST_PCTS } from './classReport';
 import { DeckResults } from './ClassResults';
 import { DeckPreview, ListenNote } from './DeckPreview';
+import { bothSides } from './sides';
 import { PictureCredits } from './SetPage';
 import './modes.css';
 
@@ -218,18 +219,26 @@ export function DeckPlayer({ deck, use: useIn, deckKey, classId, teacher, previe
   const [tab, setTab] = useState<'progress' | 'learner'>('progress');
   if (!deck) return teacher ? <div className="ma-empty"><strong>No flashcard set yet</strong><span className="hint">Choose a set in the lesson editor to bring its cards in.</span></div> : null;
   if (!deck.cards.length) return <div className="ma-empty"><strong>No cards in this set yet</strong><span className="hint">{teacher ? 'Add cards to the set, then copy it again.' : 'Your teacher will add the cards.'}</span></div>;
+  // Only cards with something on both sides are studied, counted and reported: a large set copied
+  // without its pictures can leave a card with an empty side.
+  const cards = deck.cards.filter((c) => bothSides(deck.cfg, c));
+  const away = deck.cards.length - cards.length;
+  const gone = away > 0 && <p className="hint deck-warn" role="note">{teacher || preview
+    ? `${away === 1 ? '1 card is' : `${away} cards are`} left out because one side has nothing to show.${deck.trimmed ? ' The set is large, so its pictures and recordings weren’t copied.' : ''} Open the set to check, then copy it again.`
+    : `${away === 1 ? '1 card has' : `${away} cards have`} nothing to show here, so ${away === 1 ? 'it’s' : 'they’re'} left out.`}</p>;
+  if (!cards.length) return <div className="ma-empty"><strong>No cards to show here</strong>{gone}</div>;
   const uid = user?.uid;
   const learner = profile?.role === 'learner' && !teacher && !preview;
   const learnerId = learner ? profile.learnerId : '';
   const at = classId && uid && learner && use.who === 'individual' ? { path: ['classes', classId, 'deckProgress', deckDocId(deckKey, uid)], extra: { uid, learnerId, deckKey } } : null;
   const scope = teacher || preview ? 'preview' : use.who === 'groups' ? 'group' : 'own';
-  const hub = (key: string) => <StudyHub key={key} set={`deck.${deckKey}`} cfg={deck.cfg} cards={deck.cards} owner={false} modes={use.ways} at={key === 'learner' ? at : null} scope={key === 'learner' ? scope : 'preview'} ask={use.ask} title={deck.title} done={use.who === 'individual' ? use.done : undefined} />;
+  const hub = (key: string) => <StudyHub key={key} set={`deck.${deckKey}`} cfg={deck.cfg} cards={cards} owner={false} modes={use.ways} at={key === 'learner' ? at : null} scope={key === 'learner' ? scope : 'preview'} ask={use.ask} title={deck.title} done={use.who === 'individual' ? use.done : undefined} />;
   const badge = <span className="deck-badge"><UiIcon name="groups" size={13} /> {whoLabel(use.who)}</span>;
   // The teacher's one sentence about what the set is for, above the cards.
   const goal = use.goal ? <p className="deck-goal"><span className="st-k">Goal</span> {use.goal}</p> : null;
 
   if (use.who === 'class') {
-    const board = <><p className="deck-note">{use.race ? 'To race with these cards, choose Activities, then Flashcards race while you teach live. Until then, show them on the board.' : 'Show this on the board. Ask the class, then turn the card over.'}</p>{hub('board')}<PictureCredits cards={deck.cards} /></>;
+    const board = <>{gone}<p className="deck-note">{use.race ? 'To race with these cards, choose Activities, then Flashcards race while you teach live. Until then, show them on the board.' : 'Show this on the board. Ask the class, then turn the card over.'}</p>{hub('board')}<PictureCredits cards={deck.cards} /></>;
     // Cards for a race: each learner's race answers are in their flashcard records, so the teacher
     // can see them here beside the board.
     if (teacher && use.race && classId) {
@@ -243,7 +252,7 @@ export function DeckPlayer({ deck, use: useIn, deckKey, classId, teacher, previe
             </span>
           </div>
           {goal}
-          {tab === 'progress' ? <DeckResults classId={classId} deckKey={deckKey} cfg={deck.cfg} cards={deck.cards} use={use} title={title || deck.title} closed={closed} /> : board}
+          {tab === 'progress' ? <DeckResults classId={classId} deckKey={deckKey} cfg={deck.cfg} cards={cards} use={use} title={title || deck.title} closed={closed} /> : board}
         </div>
       );
     }
@@ -252,8 +261,9 @@ export function DeckPlayer({ deck, use: useIn, deckKey, classId, teacher, previe
       <div className="deck-play">
         {badge}
         {goal}
+        {gone}
         <p className="deck-note">{use.race ? 'Your teacher runs a race with these cards in class. When it starts, the questions come to your phone. You can turn the cards over here to get ready.' : 'Your teacher shows these cards to the class. Look at the board and answer together. You can turn the cards over here too.'}</p>
-        <div className="deck-grid">{deck.cards.map((c) => <FlipOne key={c.id} cfg={deck.cfg} card={c} />)}</div>
+        <div className="deck-grid">{cards.map((c) => <FlipOne key={c.id} cfg={deck.cfg} card={c} />)}</div>
         <PictureCredits cards={deck.cards} />
       </div>
     );
@@ -269,11 +279,12 @@ export function DeckPlayer({ deck, use: useIn, deckKey, classId, teacher, previe
             <button type="button" role="tab" aria-selected={tab === 'learner'} className={tab === 'learner' ? 'on' : ''} onClick={() => setTab('learner')}>As a learner</button>
           </span>
         </div>
-        {tab === 'progress' ? <DeckResults classId={classId} deckKey={deckKey} cfg={deck.cfg} cards={deck.cards} use={use} title={title || deck.title} closed={closed} /> : <>{goal}{note}{hub('preview')}<PictureCredits cards={deck.cards} /></>}
+        {gone}
+        {tab === 'progress' ? <DeckResults classId={classId} deckKey={deckKey} cfg={deck.cfg} cards={cards} use={use} title={title || deck.title} closed={closed} /> : <>{goal}{note}{hub('preview')}<PictureCredits cards={deck.cards} /></>}
       </div>
     );
   }
-  return <div className="deck-play">{badge}{goal}{note}{hub('learner')}<PictureCredits cards={deck.cards} /></div>;
+  return <div className="deck-play">{badge}{goal}{gone}{note}{hub('learner')}<PictureCredits cards={deck.cards} /></div>;
 }
 
 function FlipOne({ cfg, card }: { cfg: FlashConfig; card: Card }) {

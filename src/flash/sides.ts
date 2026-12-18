@@ -225,6 +225,9 @@ export function promptOf(s: Sides, ask: Ask): Sides {
 }
 // Whether the front has anything to show as a prompt.
 export const showsFront = (s: Sides) => !!(s.front || s.frontPic || s.frontAudio || s.frontIpa || s.frontCue);
+// Whether a card has something on both sides, so it can be asked about either way. A card brought into
+// a class without its pictures (a large set) can be left with an empty side.
+export const bothSides = (cfg: FlashConfig, card: Card) => { const s = sidesOf(cfg, card); return showsFront(s) && showsFront(promptOf(s, 'front')); };
 // The sides with the expression on the front: Spell asks for the expression, wherever it is.
 export function targetFirst(cfg: FlashConfig, s: Sides): Sides {
   const t = rolesOf(cfg).target;
