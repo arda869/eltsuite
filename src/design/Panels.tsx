@@ -186,6 +186,7 @@ export function Props({ cx }: { cx: Ctx }) {
 
       </Sec>
       {one?.t === 'image' && <PictureProps cx={cx} e={one} set={set} live={live} />}
+      {one && ((one.t === 'image' && one.img) || one.t === 'art') && <Describe e={one} set={set} />}
       {one?.t === 'figure' && one.figure && <FigureProps cx={cx} e={one} set={set} />}
       {textual && <TextProps cx={cx} e={one!} set={set} live={live} />}
       {one?.t === 'shape' && <ShapeProps cx={cx} e={one} set={set} live={live} />}
@@ -426,6 +427,25 @@ function ArtProps({ cx, e, set }: { cx: Ctx; e: El; set: SetFn }) {
         </>
       )}
       <Colour label="Colour" value={e.accent ?? cx.accent} onChange={(c) => set({ accent: c })} accent={cx.accent} />
+    </Sec>
+  );
+}
+
+// What a screen reader says for a picture (D04), or that it is only decoration and is skipped.
+function Describe({ e, set }: { e: El; set: SetFn }) {
+  const [v, setV] = useState(e.alt ?? '');
+  useEffect(() => setV(e.alt ?? ''), [e.id, e.alt]);
+  const save = () => v.trim() !== (e.alt ?? '') && set({ alt: v.trim() || undefined });
+  return (
+    <Sec title="For screen readers">
+      <label className="dz-field">
+        <span>Description</span>
+        <textarea value={v} rows={2} maxLength={300} disabled={!!e.decorative} placeholder="What it shows, in a few words" onChange={(ev) => setV(ev.target.value)} onBlur={save} />
+      </label>
+      <label className="dz-checkrow">
+        <input type="checkbox" checked={!!e.decorative} onChange={(ev) => set({ decorative: ev.target.checked || undefined })} /> Only decoration
+      </label>
+      <p className="hint dz-tight">{e.decorative ? 'Screen readers skip it.' : 'Read aloud to people who can’t see the picture.'}</p>
     </Sec>
   );
 }

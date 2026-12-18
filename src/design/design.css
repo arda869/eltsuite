@@ -588,6 +588,25 @@ html:root .dialog.dz-win.dz-small { width: min(480px, 100%); }
 .dz-pguide.off::after { background: #b64a3c; }
 .dz-pguide:focus-visible { outline: none; }
 .dz-pguide:focus-visible::after { box-shadow: 0 0 0 2px rgba(47, 122, 154, .35); }
+.dz-stage.grey .dz-paper canvas { filter: grayscale(1); }
+
+/* The Check drawer: warnings by page, each taking you to its thing. */
+.dz-check-dr { display: flex; flex-direction: column; gap: 16px; }
+.dz-check-sum { margin: 0; font: 600 14px/1.45 var(--sans); color: var(--dz-ink); }
+.dz-check-dr .dz-grey { display: flex; align-items: flex-start; gap: 8px; padding: 0; font: 600 13px/1.4 var(--sans); color: var(--dz-ink); }
+.dz-check-dr .dz-grey input { margin-top: 1px; }
+.dz-check-dr small { display: block; font: 12px/1.4 var(--sans); color: var(--dz-muted); font-weight: 400; }
+.dz-check-page h3 { margin: 0 0 8px; font: 800 11px var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--dz-muted); }
+.dz-check-page ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.dz-warn { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 12px; border-radius: 12px; background: var(--dz-panel); box-shadow: inset 0 0 0 1px var(--dz-line); }
+.dz-warn-go { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; padding: 0; border: 0; background: none; text-align: left; cursor: pointer; color: var(--dz-ink); }
+.dz-warn-go strong { font: 700 13.5px var(--sans); }
+.dz-warn-what { font: 13px var(--sans); color: var(--dz-ink); }
+.dz-warn-why { font: 12.5px/1.4 var(--sans); color: var(--dz-muted); }
+.dz-warn-go:focus-visible { outline: 2px solid var(--dz); outline-offset: 4px; border-radius: 6px; }
+.dz-warn:hover { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dz) 45%, var(--dz-line)); }
+.dz-deco li .dz-warn-go { padding: 8px 12px; border-radius: 10px; box-shadow: inset 0 0 0 1px var(--dz-line); }
+.dz-check-dr > .hint { margin: 0; font: 12.5px/1.45 var(--sans); color: var(--dz-muted); }
 
 @media (max-width: 760px) {
   .dz-win-cols { grid-template-columns: 1fr; }

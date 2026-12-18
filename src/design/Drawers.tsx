@@ -5,18 +5,19 @@ import { useArchive } from '../lib/archive';
 import { audioUrl } from '../lib/media';
 import { tell } from '../lib/ask';
 import type { Ctx } from './Editor';
+import { CheckDrawer } from './CheckDrawer';
 import { startDrag } from './dnd';
 import { ensureFont, PICK_SIZES as SIZES, TEXT_STYLES, blobOf, type El, type ShapeKind } from './model';
 import { drawPage, shapePath, textHeight, isLine } from './render';
 import { TEMPLATES, type Tpl } from './templates';
 import { drawnImages, searchPictures, type WebPic } from './assets';
 
-export type DrawerKey = 'ai' | 'templates' | 'elements' | 'figures' | 'text' | 'pictures' | 'people' | 'teach' | 'draw' | 'layers';
+export type DrawerKey = 'ai' | 'templates' | 'elements' | 'figures' | 'text' | 'pictures' | 'people' | 'teach' | 'draw' | 'layers' | 'check';
 
 export function Drawer({ k, cx, onClose, onAiOpen }: { k: DrawerKey|null; cx: Ctx; onClose: () => void; onAiOpen?:()=>void }) {
   const [seenAi,setSeenAi]=useState(k==='ai');
   useEffect(()=>{if(k==='ai')setSeenAi(true);},[k]);
-  const title = k?{ ai:'AI images', templates: 'Templates', elements: 'Elements', figures: 'Charts & maps', text: 'Text', pictures: 'Pictures', people: 'Scene', teach: 'Teaching tools', draw: 'Draw', layers: 'Layers' }[k]:'';
+  const title = k?{ ai:'AI images', templates: 'Templates', elements: 'Elements', figures: 'Charts & maps', text: 'Text', pictures: 'Pictures', people: 'Scene', teach: 'Teaching tools', draw: 'Draw', layers: 'Layers', check: 'Check before printing' }[k]:'';
   return (
     <div className="dz-dr">
       <div className="dz-dr-head">
@@ -34,6 +35,7 @@ export function Drawer({ k, cx, onClose, onAiOpen }: { k: DrawerKey|null; cx: Ct
         {k === 'teach' && <Teach cx={cx} />}
         {k === 'draw' && <Draw cx={cx} />}
         {k === 'layers' && <Layers cx={cx} />}
+        {k === 'check' && <CheckDrawer cx={cx} />}
       </div>
     </div>
   );

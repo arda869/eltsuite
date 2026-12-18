@@ -26,7 +26,7 @@ import { FACES, POSES, THINGS } from './art/art';
 import { CharacterBar } from './CharacterBar';
 import { ResizeDialog } from './ResizeDialog';
 import { ExportDialog } from './ExportDialog';
-import { safeArea, SAFE_MM } from './checks';
+import { pageDescription, safeArea, SAFE_MM } from './checks';
 import type { Measure } from './textFit';
 import { fmtMm } from './units';
 import './design.css';
@@ -1276,6 +1276,7 @@ export function DesignFile({ d, canEdit, toolSlot }: { d: SharedDoc; canEdit: bo
               ['pictures', 'Pictures', <path key="p" d="M4 5.5h16v13H4zM4 16l5-5 4 4 2.5-2.5L20 17M15.5 9.5h.01" />],
               ['draw', 'Draw', <path key="d" d="M4 20l4-1L19 8a2.1 2.1 0 0 0-3-3L5 16zM14 7l3 3" />],
               ['layers', 'Layers', <path key="l" d="M12 3 3 8l9 5 9-5zM3 13l9 5 9-5M3 17.5l9 5 9-5" />],
+              ['check', 'Check', <path key="c" d="M12 3.5 4.5 6.5v5c0 4.3 3.1 7.9 7.5 9 4.4-1.1 7.5-4.7 7.5-9v-5zM8.6 12.2l2.4 2.4 4.6-4.8" />],
             ] as [DrawerKey, string, JSX.Element][]
           ).sort((a, b) => (mode === 'storyboard' ? Number(b[0] === 'people') - Number(a[0] === 'people') : 0)).map(([k, label, icon]) => (
             <button key={k} type="button" className={'dz-railb' + (drawer === k ? ' on' : '')} onClick={() => (setPropsOpen(false), setDrawer(drawer === k ? null : k), k === 'draw' ? setTool('pen') : tool !== 'select' && k !== 'teach' && setTool('select'))} aria-pressed={drawer === k}>
@@ -1287,7 +1288,7 @@ export function DesignFile({ d, canEdit, toolSlot }: { d: SharedDoc; canEdit: bo
           ))}
         </nav>}
         {canEdit && (
-          <aside className="dz-drawer" aria-label="Add to the page" hidden={!drawer}>
+          <aside className="dz-drawer" aria-label={drawer === 'check' ? 'Check before printing' : 'Add to the page'} hidden={!drawer}>
             <Drawer k={drawer} cx={cx} onClose={() => setDrawer(null)} onAiOpen={()=>setDrawer('ai')}/>
             {phone && <button type="button" className="dz-sheet-scrim" aria-label="Close" onClick={() => setDrawer(null)} />}
           </aside>
@@ -1348,7 +1349,8 @@ export function DesignFile({ d, canEdit, toolSlot }: { d: SharedDoc; canEdit: bo
             {/* The page sits in the middle of the stage at every zoom; scrolling starts once it's bigger than the stage. */}
             <div className="dz-board" style={{ ['--bw' as string]: `${page.w * z + PAD * 2}px`, ['--bh' as string]: `${page.h * z + PAD * 2}px`, padding: PAD }}>
               <div className="dz-paper" style={{ width: page.w * z, height: page.h * z }}>
-                <canvas ref={canvas} style={{ width: page.w * z, height: page.h * z }} aria-label={`${mode === 'storyboard' ? 'Panel' : 'Page'} ${pages.indexOf(page) + 1}`} role="img" />
+                <canvas ref={canvas} style={{ width: page.w * z, height: page.h * z }} aria-label={`${mode === 'storyboard' ? 'Panel' : 'Page'} ${pages.indexOf(page) + 1}`} aria-describedby="dz-page-words" role="img" />
+                <p id="dz-page-words" className="sr-only">{pageDescription(page, els) || 'Nothing on this page yet.'}</p>
                 <div className="dz-over" style={{ cursor }} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onPointerLeave={() => setHover('')} onContextMenu={onMenu} onDoubleClick={onDouble}>
                   {/* Guides while moving. */}
                   {guides.x.map((g) => (
