@@ -24,7 +24,8 @@ export type PairAction =
   | { type: 'bidStep'; step: 'open' | 'close' | 'reveal' | 'next' }
   | { type: 'bid'; lot: number; amount: number }
   | { type: 'account'; itemId: string; value: string }
-  | { type: 'handIn' | 'changeAccount' | 'withdrawProposal' }
+  | { type: 'handIn'; values?: Record<string, string> }
+  | { type: 'changeAccount' | 'withdrawProposal' }
   | { type: 'propose'; to: string }
   | { type: 'reopenMatch'; matchId?: string }
   | { type: 'caseRecord'; decision: string; reasons: string; version: number }
@@ -108,6 +109,11 @@ export function pairTransition(c: ActivityConfig, state: ActivityState, s: Activ
   const running = () => { if (state.phase !== 'running') throw new Error('Wait for your teacher to start.'); };
   const only = (kind: PairKind) => { if (c.kind !== kind) throw new Error('Use the controls for this activity.'); };
   const learner = () => { if (actor.teacher || !member) throw new Error('Only learners in this activity can do this.'); };
+  const saveAccount = (itemId: string, value: unknown) => {
+    if (!c.items.some(i => i.id === itemId) || typeof value !== 'string' || value.length > 1000) throw new Error('Write an answer of up to 1,000 characters.');
+    if (s.completed?.includes(actor.id)) throw new Error('You’ve handed in your account. Choose Change my answers to edit it.');
+    s.answers[actor.id] = { ...s.answers[actor.id], [itemId]: value };
+  };
   const nameOf = (id: string) => state.people.find(p => p.id === id)?.name ?? 'That learner';
   switch (act.type) {
     case 'bidStep': {
@@ -147,13 +153,13 @@ export function pairTransition(c: ActivityConfig, state: ActivityState, s: Activ
     }
     case 'account': {
       only('compareAccounts'); running(); learner();
-      if (!c.items.some(i => i.id === act.itemId) || typeof act.value !== 'string' || act.value.length > 1000) throw new Error('Write an answer of up to 1,000 characters.');
-      if (s.completed?.includes(actor.id)) throw new Error('You’ve handed in your account. Choose Change my answers to edit it.');
-      s.answers[actor.id] = { ...s.answers[actor.id], [act.itemId]: act.value };
+      saveAccount(act.itemId, act.value);
       return true;
     }
     case 'handIn': {
       only('compareAccounts'); running(); learner();
+      // The answers on the learner's screen travel with the hand-in, so nothing typed is lost.
+      if (act.values && typeof act.values === 'object') for (const [itemId, value] of Object.entries(act.values)) saveAccount(itemId, value);
       if (c.items.some(i => !s.answers[actor.id]?.[i.id]?.trim())) throw new Error('Answer every question before you hand in.');
       s.completed = [...new Set([...(s.completed ?? []), actor.id])];
       return true;

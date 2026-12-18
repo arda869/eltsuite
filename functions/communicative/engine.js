@@ -1006,6 +1006,11 @@ function pairTransition(c, state, s, a, actor) {
   const learner = () => {
     if (actor.teacher || !member) throw new Error("Only learners in this activity can do this.");
   };
+  const saveAccount = (itemId, value) => {
+    if (!c.items.some((i) => i.id === itemId) || typeof value !== "string" || value.length > 1e3) throw new Error("Write an answer of up to 1,000 characters.");
+    if (s.completed?.includes(actor.id)) throw new Error("You\u2019ve handed in your account. Choose Change my answers to edit it.");
+    s.answers[actor.id] = { ...s.answers[actor.id], [itemId]: value };
+  };
   const nameOf = (id) => state.people.find((p) => p.id === id)?.name ?? "That learner";
   switch (act.type) {
     case "bidStep": {
@@ -1064,15 +1069,14 @@ function pairTransition(c, state, s, a, actor) {
       only("compareAccounts");
       running();
       learner();
-      if (!c.items.some((i) => i.id === act.itemId) || typeof act.value !== "string" || act.value.length > 1e3) throw new Error("Write an answer of up to 1,000 characters.");
-      if (s.completed?.includes(actor.id)) throw new Error("You\u2019ve handed in your account. Choose Change my answers to edit it.");
-      s.answers[actor.id] = { ...s.answers[actor.id], [act.itemId]: act.value };
+      saveAccount(act.itemId, act.value);
       return true;
     }
     case "handIn": {
       only("compareAccounts");
       running();
       learner();
+      if (act.values && typeof act.values === "object") for (const [itemId, value] of Object.entries(act.values)) saveAccount(itemId, value);
       if (c.items.some((i) => !s.answers[actor.id]?.[i.id]?.trim())) throw new Error("Answer every question before you hand in.");
       s.completed = [.../* @__PURE__ */ new Set([...s.completed ?? [], actor.id])];
       return true;

@@ -158,6 +158,17 @@ test('4.09 partners answer separately; nobody sees the other account until both 
   assert.equal(activityResult(c, s, 'a').status, 'finished');
 });
 
+test('4.09 handing in can carry the answers typed on the screen in one move', () => {
+  const c = accounts();
+  let s = start(c, pair);
+  assert.throws(() => act(c, s, { type: 'handIn', values: { q1: 'At seven.', q2: '  ' } }, as('a')), /every question/);
+  assert.throws(() => act(c, s, { type: 'handIn', values: { q1: 'At seven.', q2: 'At the café.', other: 'Not a question' } }, as('a')), /up to 1,000/);
+  s = act(c, s, { type: 'handIn', values: { q1: 'At seven.', q2: 'At the café.' } }, as('a'));
+  assert.deepEqual(s.answers.a, { q1: 'At seven.', q2: 'At the café.' });
+  assert.deepEqual(s.completed, ['a']);
+  assert.throws(() => act(c, s, { type: 'handIn', values: { q1: 'At eight.' } }, as('a')), /handed in/);
+});
+
 test('4.09 differences are marked word by word, ignoring case and punctuation', () => {
   assert.deepEqual(accountWords('At half past seven.', ['at eight o’clock']).filter(w => w.different).map(w => w.text), ['half', 'past', 'seven.']);
   assert.ok(sameAccount(['At the station café.', 'at the Station café']));
