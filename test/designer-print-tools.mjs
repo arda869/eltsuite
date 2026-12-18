@@ -146,6 +146,16 @@ async function axeClean(page, selector, what) {
   }, selector);
   assert.deepEqual(found, [], what);
 }
+// Something is on the screen where it can be read: inside the window's edges and the screen's.
+async function inView(locator, what) {
+  const ok = await locator.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    if (!(r.width > 0 && r.height > 0 && r.top >= 0 && r.bottom <= window.innerHeight + 0.5 && r.left >= 0 && r.right <= window.innerWidth + 0.5)) return false;
+    const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return !!top && (el.contains(top) || top.contains(el));
+  });
+  assert.equal(ok, true, what);
+}
 // A window on the screen: no wider than it, nothing pushed off sideways, and its main button in view.
 async function fitsScreen(page, dialog, what) {
   const r = await dialog.evaluate((d) => {
@@ -225,7 +235,9 @@ test('Designer print tools: resized copy, guides and bleed, page choice, checks 
       await dialog.getByRole('img', { name: /The copy of page 1, A4 landscape/ }).waitFor();
       await faults(design, [{ op: 'batch', path: 'sharedDocs/', count: 1, delay: 1 }, { op: 'batch', path: 'sharedDocs/', count: 1, code: 'unavailable' }]);
       await dialog.getByRole('button', { name: 'Make the copy' }).click();
-      await dialog.getByRole('alert').getByText('We couldn’t make the copy just now. Check your connection and try again. Your design is unchanged.').waitFor({ timeout: 30000 });
+      const failed = dialog.getByRole('alert').getByText('We couldn’t make the copy just now. Check your connection and try again. Your design is unchanged.');
+      await failed.waitFor({ timeout: 30000 });
+      await inView(failed, 'what went wrong is in view, beside the buttons');
       assert.equal(await faultsLeft(design), 0, 'the failure came after the copy had started to save');
       await faults(design, []);
       assert.deepEqual(await paths(design, 'sharedDocs/'), before.paths, 'nothing of the failed copy is left');
@@ -584,7 +596,9 @@ test('Designer print tools: resized copy, guides and bleed, page choice, checks 
       const pagesBefore = (await store(design, `sharedDocs/${id}/dpages`)).length;
       await faults(design, [{ op: 'batch', path: `sharedDocs/${id}/dpages`, count: 1, code: 'unavailable' }]);
       await dialog.getByRole('button', { name: 'Make 10 cards' }).click();
-      await dialog.getByRole('alert').getByText('We couldn’t make the cards just now. Check your connection and try again. Nothing was added.').waitFor({ timeout: 60000 });
+      const failed = dialog.getByRole('alert').getByText('We couldn’t make the cards just now. Check your connection and try again. Nothing was added.');
+      await failed.waitFor({ timeout: 60000 });
+      await inView(failed, 'what went wrong is in view, beside the buttons');
       assert.equal(await faultsLeft(design), 0);
       await faults(design, []);
       assert.equal((await store(design, `sharedDocs/${id}/dpages`)).length, pagesBefore, 'no card was added');
@@ -592,6 +606,11 @@ test('Designer print tools: resized copy, guides and bleed, page choice, checks 
       const picturesKept = (await store(design, `sharedDocs/${id}/media`)).length;
       await dialog.getByRole('button', { name: 'Make 10 cards' }).click();
       await sum.getByText('0 ready · 2 need attention · 10 made').waitFor({ timeout: 60000 });
+      // What was made is said beside the buttons, in view however long the table is.
+      const made = dialog.getByRole('status').filter({ hasText: '10 cards made, after page 4. Put the other rows right, then make them too.' });
+      await made.waitFor();
+      await inView(made, 'what was made is in view, beside the buttons');
+      assert.equal(await dialog.getByRole('alert').count(), 0, 'the earlier error has gone');
       assert.equal((await store(design, `sharedDocs/${id}/media`)).length, picturesKept, 'the pictures are not stored a second time');
       const first = (await store(design, `sharedDocs/${id}/dpages`)).filter((pg) => pg.bulk?.from === 'card');
       assert.equal(first.length, 10);
@@ -600,6 +619,8 @@ test('Designer print tools: resized copy, guides and bleed, page choice, checks 
       const wordOn = (els, pid) => els.find((e) => e.page === pid && e.t === 'text' && e.size === 44)?.text;
       const rows = CSV.split('\n').slice(1).map((l) => l.split(',')[0].replace(/"/g, ''));
       for (const pg of first) assert.equal(wordOn(elsAfterFirst, pg.id), rows[pg.bulk.row], `card for row ${pg.bulk.row + 1}`);
+      await dialog.getByRole('textbox', { name: 'Row 4, word' }).scrollIntoViewIfNeeded();
+      await design.mouse.move(8, 8);
       await shot(design, '5.02-D05-bulk-made');
       // Repair the two rows: a new word for the duplicate, and the owl's picture.
       await dialog.getByRole('textbox', { name: 'Row 8, word' }).fill('pear');
@@ -623,6 +644,8 @@ test('Designer print tools: resized copy, guides and bleed, page choice, checks 
       const order = (await store(design, `sharedDocs/${id}/dpages`)).sort((a, b) => a.order - b.order);
       assert.deepEqual(order.slice(0, 4).map((pg) => pg.id), ['cover', 'key', 'practice', 'card']);
       assert.deepEqual(order.slice(4).map((pg) => pg.bulk.row), [...Array(12).keys()]);
+      await inView(dialog.getByRole('status').filter({ hasText: '2 cards made, after page 4.' }), 'the second making is reported too');
+      await design.mouse.move(8, 8);
       await shot(design, '5.02-D05-bulk-done');
       await dialog.getByRole('button', { name: 'Close', exact: true }).last().click();
     });
@@ -700,19 +723,21 @@ test('Designer print tools: resized copy, guides and bleed, page choice, checks 
       await design.setViewportSize({ width: 1440, height: 900 });
     });
 
-    await t.test('Accessibility: the page settings, each window and the Check drawer pass WCAG 2 A and AA', async () => {
+    // Every new part of the screen, as a teacher meets it, against WCAG 2 A and AA.
+    const everyPart = async (theme) => {
       await design.waitForTimeout(400);
       // Margins and guides, in the page's settings.
       await design.getByRole('button', { name: 'Page 1, Cover' }).click();
       const props = design.locator('.dz-props');
       await props.getByText('Margins and guides').waitFor();
-      await axeClean(design, '.dz-props', 'the page settings');
+      await axeClean(design, '.dz-props', `the page settings (${theme})`);
       // Make a resized copy, with things to check listed.
       await props.getByRole('button', { name: 'Make a resized copy…' }).click();
       const resizeWin = design.getByRole('dialog', { name: 'Make a resized copy' });
       await resizeWin.getByRole('radio', { name: /Square/ }).check();
       await resizeWin.locator('.dz-warn-list, .dz-ok').first().waitFor({ timeout: 30000 });
-      await axeClean(design, '.dz-win', 'Make a resized copy');
+      await axeClean(design, '.dz-win', `Make a resized copy (${theme})`);
+      if (theme === 'dark') await shot(design, '5.02-D01-resize-dark');
       await design.keyboard.press('Escape');
       await resizeWin.waitFor({ state: 'detached' });
       // Choose pages and format, with a print shop's options showing.
@@ -722,23 +747,165 @@ test('Designer print tools: resized copy, guides and bleed, page choice, checks 
       await exportWin.getByText(/About .* (KB|MB)/).waitFor({ timeout: 30000 });
       await exportWin.getByText('A print shop').click();
       await exportWin.getByRole('checkbox', { name: /Crop marks/ }).waitFor();
-      await axeClean(design, '.dz-win', 'Choose pages and format');
+      await exportWin.getByRole('textbox', { name: 'Pages to download' }).fill('1, 3');
+      await exportWin.getByText('2 of ', { exact: false }).first().waitFor();
+      await axeClean(design, '.dz-win', `Choose pages and format (${theme})`);
+      if (theme === 'dark') await shot(design, '5.02-D03-export-dark');
+      // A range that can't be: the reason is read out and passes too.
+      await exportWin.getByRole('textbox', { name: 'Pages to download' }).fill('99');
+      await exportWin.getByRole('alert').getByText(/Choose pages from 1 to/).waitFor();
+      await axeClean(design, '.dz-win', `Choose pages and format, with a range that can’t be (${theme})`);
       await design.keyboard.press('Escape');
       await exportWin.waitFor({ state: 'detached' });
       // Make in bulk, with rows ready, made and needing attention.
       await design.getByRole('button', { name: 'Page 4, Word card' }).click();
       await props.getByRole('button', { name: 'Make in bulk…' }).click();
       const bulkWin = design.getByRole('dialog', { name: 'Make in bulk' });
-      await bulkWin.getByRole('textbox', { name: /Paste from a spreadsheet/ }).fill('word,definition,picture\nplum,A small purple fruit.,\napple,A round fruit.,\nfig,,fig.png');
-      await bulkWin.locator('.dz-bulk-sum').getByText(/need attention/).waitFor({ timeout: 30000 });
-      await axeClean(design, '.dz-win', 'Make in bulk');
+      await bulkWin.getByRole('textbox', { name: /Paste from a spreadsheet/ }).fill('word,definition,picture\nplum,A small purple fruit.,\napple,A round fruit.,\nfig,,fig.png\nkiwi,A small green fruit.,https://pictures.example/kiwi.png');
+      await bulkWin.locator('.dz-bulk-sum').getByText('1 ready · 2 need attention · 1 made').waitFor({ timeout: 30000 });
+      await axeClean(design, '.dz-win', `Make in bulk (${theme})`);
+      if (theme === 'dark') {
+        await bulkWin.getByRole('textbox', { name: 'Row 1, word' }).scrollIntoViewIfNeeded();
+        await design.mouse.move(8, 8);
+        await shot(design, '5.02-D05-bulk-dark');
+      }
       await design.keyboard.press('Escape');
       await bulkWin.waitFor({ state: 'detached' });
       // Check before printing, with warnings listed.
       await design.getByRole('button', { name: 'Check', exact: true }).click();
       await design.locator('.dz-check-dr').getByRole('button', { name: /Blurry when printed/ }).first().waitFor({ timeout: 30000 });
-      await axeClean(design, '.dz-drawer', 'Check before printing');
+      await axeClean(design, '.dz-drawer', `Check before printing (${theme})`);
+      if (theme === 'dark') await shot(design, '5.02-D04-check-dark');
       await design.getByRole('button', { name: 'Check', exact: true }).click();
+    };
+    await t.test('Accessibility: the page settings, each window and the Check drawer pass WCAG 2 A and AA', () => everyPart('light'));
+
+    await t.test('Dark theme: the same parts are as readable, and pass WCAG 2 A and AA', async () => {
+      await design.evaluate(() => localStorage.setItem('ll.theme', 'dark'));
+      await design.reload();
+      await design.getByRole('button', { name: 'Layers', exact: true }).waitFor({ timeout: 60000 });
+      assert.equal(await design.evaluate(() => document.documentElement.dataset.theme), 'dark');
+      try {
+        await everyPart('dark');
+        // The words in a window are light on its dark panel, not the light theme's ink.
+        await design.getByRole('button', { name: 'Download', exact: true }).click();
+        await design.getByRole('menuitem', { name: /Choose pages and format/ }).click();
+        const exportWin = design.getByRole('dialog', { name: 'Choose pages and format' });
+        const lum = (rgb) => { const [r, g, b] = rgb.match(/[\d.]+/g).map(Number); return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255; };
+        const colours = await exportWin.evaluate((d) => ({ words: getComputedStyle(d.querySelector('.dz-radios > label')).color, panel: getComputedStyle(d).backgroundColor, well: getComputedStyle(d.querySelector('.dz-thumbs')).backgroundColor, field: getComputedStyle(d.querySelector('.dz-pick-range input[type="text"]')).backgroundColor }));
+        assert.ok(lum(colours.words) > 0.7, `the words are light (${colours.words})`);
+        for (const k of ['panel', 'well', 'field']) assert.ok(lum(colours[k]) < 0.25, `the ${k} is dark (${colours[k]})`);
+        await design.keyboard.press('Escape');
+        await exportWin.waitFor({ state: 'detached' });
+      } finally {
+        await design.evaluate(() => localStorage.removeItem('ll.theme'));
+        await design.reload();
+        await design.getByRole('button', { name: 'Layers', exact: true }).waitFor({ timeout: 60000 });
+      }
+    });
+
+    await t.test('A learner who can edit the design can make in bulk, and is not offered a resized copy (a new file)', async () => {
+      // The teacher shares the design with a learner, to edit.
+      await design.goto(`${base}/dev.html?as=Mia`);
+      await design.waitForFunction(async () => { if (!window.__mockReady) return false; await window.__mockReady; return sessionStorage.getItem('mockuid') !== 'teacher1'; }, null, { timeout: 60000 });
+      await design.evaluate((id) => {
+        const fs = JSON.parse(localStorage.getItem('mockfs'));
+        const uid = sessionStorage.getItem('mockuid');
+        const d = fs['sharedDocs/' + id];
+        d.members = { ...(d.members || {}), [uid]: { role: 'edit', name: 'Mia' } };
+        d.memberIds = [...new Set([...(d.memberIds || []), uid])];
+        localStorage.setItem('mockfs', JSON.stringify(fs));
+      }, id);
+      try {
+        await design.goto(`${base}/doc/${id}`);
+        await design.getByRole('button', { name: 'Layers', exact: true }).waitFor({ timeout: 60000 });
+        await design.getByRole('button', { name: 'Page 1, Cover' }).click();
+        const props = design.locator('.dz-props');
+        await props.getByRole('button', { name: 'Make in bulk…' }).waitFor();
+        assert.equal(await props.getByRole('button', { name: 'Make a resized copy…' }).count(), 0, 'no resized copy in the page settings');
+        await design.getByRole('button', { name: 'Page 1, Cover' }).click({ button: 'right' });
+        await design.getByRole('menuitem', { name: /Make in bulk/ }).waitFor();
+        assert.equal(await design.getByRole('menuitem', { name: /Make a resized copy/ }).count(), 0, 'no resized copy in the page’s menu');
+        await design.keyboard.press('Escape');
+        // Download has no page and format window for a learner either: the plain downloads stay.
+        await design.getByRole('button', { name: 'Download', exact: true }).click();
+        await design.getByRole('menu').waitFor();
+        assert.equal(await design.getByRole('menuitem', { name: /Choose pages and format/ }).count(), 0);
+        await design.keyboard.press('Escape');
+      } finally {
+        await design.goto(`${base}/dev.html?as=teacher`);
+        await design.waitForFunction(async () => { if (!window.__mockReady) return false; await window.__mockReady; return sessionStorage.getItem('mockuid') === 'teacher1'; }, null, { timeout: 60000 });
+      }
+    });
+    await t.test('Editing together: a colleague’s change shows in the open windows, and a card they have just made is not made twice', async () => {
+      await design.goto(`${base}/doc/${id}`);
+      await design.getByRole('button', { name: 'Layers', exact: true }).waitFor({ timeout: 60000 });
+      // The first window stands in for a colleague with the same design open: what it writes reaches this one as it would from their computer.
+      const theirs = (path, data) => p.evaluate(async ({ path, data }) => {
+        const { doc, setDoc } = await import('/test/mock/firestore.ts');
+        await setDoc(doc({}, path), data, { merge: true });
+      }, { path, data });
+      const root = `sharedDocs/${id}`;
+      // Check before printing: they drag the caption to the edge, and the warning appears here; they put it back, and it goes.
+      await design.getByRole('button', { name: 'Check', exact: true }).click();
+      const drawer = design.locator('.dz-check-dr');
+      await drawer.getByRole('button', { name: /Blurry when printed/ }).first().waitFor({ timeout: 30000 });
+      const edge = drawer.getByRole('button', { name: /Too near the edge: “Photo: the harbour”/ });
+      assert.equal(await edge.count(), 0);
+      const cap = await one(design, `${root}/dels/caption`);
+      await theirs(`${root}/dels/caption`, { x: 2, y: 1088 });
+      await edge.waitFor({ timeout: 30000 });
+      await theirs(`${root}/dels/caption`, { x: cap.x, y: cap.y });
+      await edge.waitFor({ state: 'detached', timeout: 30000 });
+      await design.getByRole('button', { name: 'Check', exact: true }).click();
+      // Choose pages and format: they rename page 3, and the page chosen here keeps its place under its new name.
+      await design.getByRole('button', { name: 'Download', exact: true }).click();
+      await design.getByRole('menuitem', { name: /Choose pages and format/ }).click();
+      const exportWin = design.getByRole('dialog', { name: 'Choose pages and format' });
+      await exportWin.getByRole('textbox', { name: 'Pages to download' }).fill('1, 3');
+      await exportWin.getByRole('checkbox', { name: 'Page 3, Practice' }).waitFor();
+      await theirs(`${root}/dpages/practice`, { name: 'Prices' });
+      const renamed = exportWin.getByRole('checkbox', { name: 'Page 3, Prices' });
+      await renamed.waitFor({ timeout: 30000 });
+      assert.equal(await renamed.isChecked(), true);
+      assert.equal(await exportWin.getByRole('textbox', { name: 'Pages to download' }).inputValue(), '1, 3');
+      await theirs(`${root}/dpages/practice`, { name: 'Practice' });
+      await design.keyboard.press('Escape');
+      await exportWin.waitFor({ state: 'detached' });
+      // Make in bulk: while the table is open here, they make the card for “grape”. Its row is made, and can’t be made again.
+      await design.getByRole('button', { name: 'Page 4, Word card' }).click();
+      await design.locator('.dz-props').getByRole('button', { name: 'Make in bulk…' }).click();
+      const bulkWin = design.getByRole('dialog', { name: 'Make in bulk' });
+      await bulkWin.getByRole('textbox', { name: /Paste from a spreadsheet/ }).fill('word,definition,picture\ngrape,A small round fruit that grows in bunches.,https://pictures.example/grape.png');
+      const sum = bulkWin.locator('.dz-bulk-sum');
+      await sum.getByText('1 ready · 0 need attention · 0 made').waitFor({ timeout: 30000 });
+      const cards = async () => (await store(design, `${root}/dpages`)).filter((pg) => pg.bulk?.from === 'card');
+      const before = (await cards()).length;
+      await theirs(`${root}/dpages/theirgrape`, { order: 99, w: 559, h: 397, bg: '#ffffff', name: 'grape', bulk: { from: 'card', key: 'grape', row: 0 } });
+      await sum.getByText('0 ready · 0 need attention · 1 made').waitFor({ timeout: 30000 });
+      assert.equal(await bulkWin.getByRole('button', { name: 'Make the cards' }).isDisabled(), true, 'nothing is left to make');
+      assert.equal(await bulkWin.getByRole('textbox', { name: 'Row 1, word' }).isDisabled(), true, 'their card’s row can’t be changed here');
+      assert.equal((await cards()).length, before + 1, 'one card for grape, theirs');
+      await design.keyboard.press('Escape');
+      await bulkWin.waitFor({ state: 'detached' });
+      // A resized copy takes the design as it is now, with their change in it, and leaves their page alone.
+      await theirs(`${root}/dels/title`, { text: 'At the Saturday market' });
+      await design.getByRole('button', { name: 'Page 1, Cover' }).click();
+      await design.locator('.dz-props').getByRole('button', { name: 'Make a resized copy…' }).click();
+      const resizeWin = design.getByRole('dialog', { name: 'Make a resized copy' });
+      await resizeWin.getByRole('radio', { name: /^A3/ }).check();
+      await resizeWin.getByRole('radio', { name: /^Only page 1/ }).check();
+      const filesBefore = await files();
+      await resizeWin.getByRole('button', { name: 'Make the copy' }).click();
+      await design.getByRole('dialog', { name: 'Your resized copy is ready' }).waitFor({ timeout: 60000 });
+      assert.equal(await files(), filesBefore + 1);
+      const copies = (await store(design, 'sharedDocs')).filter((d) => !d.deletedAt && d.id !== id && /A3/.test(d.title || ''));
+      const copy = copies.at(-1);
+      const copied = await store(design, `sharedDocs/${copy.id}/dels`);
+      assert.ok(copied.some((e) => e.text === 'At the Saturday market'), 'the copy has their change');
+      assert.equal((await one(design, `${root}/dels/title`)).text, 'At the Saturday market', 'and the design keeps it');
+      assert.deepEqual(Object.keys(copy.members || {}), [], 'the copy is only its maker’s');
+      await design.getByRole('dialog', { name: 'Your resized copy is ready' }).getByRole('button', { name: 'Close', exact: true }).last().click();
     });
     assert.deepEqual(errors, []);
   } finally {
