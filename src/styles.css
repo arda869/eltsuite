@@ -9458,26 +9458,30 @@ details[open] > summary.chevron-after::after { transform: rotate(180deg); }
   .suite-topbar .sp-launch { width: 36px; padding: 0; justify-content: center; }
 }
 /* 1.20 Teaching has one top bar (board 09): how many learners are in the lesson sits by its name, and Sync
-   class, the timer, Activities and Show sit with the other tools. Labels give way to icons when narrow. */
-.suite-topbar .tb-online { display: inline-flex; align-items: center; gap: 6px; }
-.suite-topbar .tb-signals { flex: none; margin-left: 0; }
-.suite-topbar .tb-teach { display: inline-flex; align-items: center; gap: 8px; flex: none; }
-.suite-topbar .tb-teach :is(.tb-sync, .tb-more) { height: 36px; min-height: 36px; box-sizing: border-box; gap: 8px; padding: 0 12px; white-space: nowrap; }
-.suite-topbar .tb-teach :is(.sync-who, .picking-name) { height: 36px; box-sizing: border-box; }
-.suite-topbar .tb-menu { min-width: 240px; }
-.suite-topbar .tb-menu button { white-space: nowrap; }
+   class, the timer, Activities and Show sit with the other tools. Labels give way to icons when narrow.
+   Full screen puts the top bar away, so the same tools sit in one strip over the task (.teach-over-task). */
+:is(.suite-topbar, .teach-over-task) .tb-online { display: inline-flex; align-items: center; gap: 6px; }
+:is(.suite-topbar, .teach-over-task) .tb-signals { flex: none; margin-left: 0; }
+:is(.suite-topbar, .teach-over-task) .tb-teach { display: inline-flex; align-items: center; gap: 8px; flex: none; }
+:is(.suite-topbar, .teach-over-task) .tb-teach :is(.tb-sync, .tb-more) { height: 36px; min-height: 36px; box-sizing: border-box; gap: 8px; padding: 0 12px; white-space: nowrap; }
+:is(.suite-topbar, .teach-over-task) .tb-teach :is(.sync-who, .picking-name) { height: 36px; box-sizing: border-box; }
+:is(.suite-topbar, .teach-over-task) .tb-menu { min-width: 240px; }
+:is(.suite-topbar, .teach-over-task) .tb-menu button { white-space: nowrap; }
 .tb-menu kbd { margin-left: auto; padding-left: 16px; font: 600 11px var(--sans); color: var(--muted); }
+.teach-over-task { flex: none; flex-wrap: nowrap; padding: 8px; margin: 8px 0; position: relative; z-index: 7; }
+.teach-over-task .tb-teach .icon-tool { width: 36px; min-width: 36px; height: 36px; min-height: 36px; padding: 0; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; }
+.teach-over-task .tb-status { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; padding-right: 8px; min-width: 0; color: var(--soft); font: 500 12px var(--sans); white-space: nowrap; }
 /* While teaching, the video room's note gives way to the class's tools (its name stays as a tooltip). */
 @media (max-width: 1599px) { .suite-topbar:has(.tb-teach) .vc-soon .vc-pending-label { display: none; } }
 .suite-topbar:has(.tb-teach) .crumbs { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 1179px) { .suite-topbar .tb-teach :is(.tb-sync, .tb-more) { padding: 0 10px; } }
-@media (max-width: 900px) { .suite-topbar .tb-online { display: none; } }
+@media (max-width: 900px) { :is(.suite-topbar, .teach-over-task) .tb-online { display: none; } }
 @media (max-width: 640px) {
-  .suite-topbar .tb-teach { gap: 4px; }
-  .suite-topbar .tb-teach .tbar-label { display: none; }
-  .suite-topbar .tb-teach :is(.tb-sync, .tb-more) { width: 36px; padding: 0; justify-content: center; }
-  .suite-topbar .tb-teach .tb-more .ui-chevron { display: none; }
-  .suite-topbar .tb-teach .sync-who { max-width: 96px; }
+  :is(.suite-topbar, .teach-over-task) .tb-teach { gap: 4px; }
+  :is(.suite-topbar, .teach-over-task) .tb-teach .tbar-label { display: none; }
+  :is(.suite-topbar, .teach-over-task) .tb-teach :is(.tb-sync, .tb-more) { width: 36px; padding: 0; justify-content: center; }
+  :is(.suite-topbar, .teach-over-task) .tb-teach .tb-more .ui-chevron { display: none; }
+  :is(.suite-topbar, .teach-over-task) .tb-teach .sync-who { max-width: 96px; }
 }
 
 /* Classes list: today first (board 17 B) */

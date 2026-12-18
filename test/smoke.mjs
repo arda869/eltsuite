@@ -3765,6 +3765,53 @@ const J = {
     if (phoneOff > 0) throw Error(`Your menu is cut off on a phone while teaching (${phoneOff} px)`);
     return s;
   },
+  'Teach live: full screen keeps Sync class, the timer, Activities and Show over the task, and they go back to the top bar after (SOW-002, 1.20)': async (b) => {
+    const s = await session(b); const p = s.p;
+    await p.setViewportSize({ width: 1440, height: 900 });
+    await p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
+    await p.locator('.mode-btn').click();
+    await p.getByRole('menuitemradio', { name: /Teaching/ }).click();
+    await p.locator('.suite-topbar').getByRole('group', { name: 'Teaching tools' }).waitFor();
+    await p.locator('.frame-head').first().click({ position: { x: 4, y: 4 } });
+    await p.keyboard.press('f');
+    await p.locator('.lesson-layout.fullscreen').waitFor({ timeout: 5000 }).catch(() => { throw Error('F does not open full screen while teaching'); });
+    // The top bar steps aside in full screen. The class’s tools must not go with it.
+    const tools = p.getByRole('group', { name: 'Teaching tools' });
+    await tools.waitFor({ timeout: 4000 }).catch(() => { throw Error('Full screen hides Sync class, the timer, Activities and Show'); });
+    if (await tools.count() !== 1) throw Error('The teaching tools are on the page twice in full screen');
+    for (const name of ['Sync class', 'Timer (T)', 'Activities', 'Show']) {
+      const c = tools.getByRole('button', { name, exact: true });
+      if (!await c.isVisible().catch(() => false)) throw Error(`${name} cannot be seen in full screen`);
+      const h = await c.evaluate((e) => Math.round(e.getBoundingClientRect().height));
+      if (h !== 36) throw Error(`${name} is ${h} px high in full screen, not 36`);
+    }
+    if (!await p.getByText(/^\d+ of \d+ in this lesson$/).isVisible()) throw Error('Full screen no longer says how many learners are in the lesson');
+    const liveKey = `classes/${s.demo.classId}/live/state`;
+    await tools.getByRole('button', { name: 'Sync class', exact: true }).click();
+    await p.waitForFunction((k) => JSON.parse(localStorage.getItem('mockfs'))[k]?.sync === true, liveKey, { timeout: 5000 }).catch(() => { throw Error('Sync class does nothing in full screen'); });
+    await p.locator('.frame-head').first().click({ position: { x: 4, y: 4 } });
+    await p.keyboard.press('t');
+    await tools.locator('.timer-menu').waitFor({ timeout: 4000 }).catch(() => { throw Error('T does not open the timer in full screen'); });
+    // Esc leaves full screen, so the menus are closed with their own buttons here.
+    await tools.getByRole('button', { name: 'Timer (T)', exact: true }).click();
+    await tools.locator('.timer-menu').waitFor({ state: 'detached' });
+    await tools.getByRole('button', { name: 'Activities', exact: true }).click();
+    for (const name of ['Pick a learner', 'Quick poll', 'Announcement']) await p.getByRole('menu', { name: 'Activities' }).getByRole('menuitem', { name: new RegExp('^' + name) }).waitFor();
+    await tools.getByRole('button', { name: 'Activities', exact: true }).click();
+    await p.getByRole('menu', { name: 'Activities' }).waitFor({ state: 'detached' });
+    // Show offers the way back, and the live answers that only full screen has.
+    await tools.getByRole('button', { name: 'Show', exact: true }).click();
+    const show = p.getByRole('menu', { name: 'Show' });
+    await show.getByRole('menuitemcheckbox', { name: /^Live answers/ }).waitFor();
+    const menuOff = await show.evaluate((m) => { const r = m.getBoundingClientRect(); return r.left < 0 || r.right > innerWidth || r.bottom > innerHeight; });
+    if (menuOff) throw Error('The Show menu runs off the screen in full screen');
+    await axe(p, 'Teaching in full screen', A11Y_FOUND);
+    await show.getByRole('menuitem', { name: /^Leave full screen/ }).click();
+    await p.locator('.lesson-layout.fullscreen').waitFor({ state: 'detached', timeout: 5000 }).catch(() => { throw Error('Leave full screen does not leave it'); });
+    await p.locator('.suite-topbar').getByRole('group', { name: 'Teaching tools' }).waitFor({ timeout: 4000 }).catch(() => { throw Error('The teaching tools do not go back to the top bar after full screen'); });
+    if (await p.locator('.teach-bar, .session-strip').count()) throw Error('A second row of tools stays after leaving full screen');
+    return s;
+  },
   'Games retired: an old Game element shows its questions as an ordinary list, and lessons offer no Games': async (b) => {
     const s = await session(b);
     await s.p.evaluate(({ classId, itemId }) => {

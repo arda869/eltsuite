@@ -1233,6 +1233,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
   // Teaching has one top bar (board 09): the class's tools sit in it, between the video room and the
   // mode menu, only on the teaching screen (not while editing during a live lesson).
   const teachScreen = teachingHere && !preview && !editWhileTeaching;
+  // Full screen puts the top bar away, so the class's tools sit in a strip over the task until it comes back.
+  const teachOverTask = teachScreen && fullscreen && present;
   const timerOn = !!(live?.timer && (live.timer.up || live.timer.endsAt > Date.now()));
   const syncLabel = live?.sync ? (live.syncRoom ? `${activeSet?.groups.find((g) => g.id === live.syncRoom)?.name ?? 'Room'} follows you` : 'Class follows you') : 'Sync class';
   const teachStatus = teachScreen ? (
@@ -1363,10 +1365,10 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
           <span aria-hidden="true">/</span>
           <span className="here">{item?.title ?? '…'}</span>
         </nav>
-          {teachScreen ? <>{teachStatus}{status !== 'saved' && saveState}</> : saveState}
+          {teachScreen ? <>{!teachOverTask && teachStatus}{status !== 'saved' && saveState}</> : saveState}
         <span className="icon-row tb-icons">
         {c && !viewer && <TeacherLiveVideo c={c} live={live} teachingHere={teachingHere} groupSets={groupSets} itemId={itemId} />}
-        {teachTools}
+        {!teachOverTask && teachTools}
         {/* While teaching, AI tools move into ••• (board 09). */}
         {!preview && !teachScreen && <details className="lesson-support-tools" ref={aiMenuRef}><summary aria-label="AI tools" data-tip="AI tools"><AiMark /> <span className="tbar-label">AI tools</span></summary><div className="lesson-support-actions" onClick={(e) => { if ((e.target as Element).closest('button') && aiMenuRef.current) aiMenuRef.current.open = false; }}>{mode === 'edit' && !boardView && <><AiButton className="btn small-btn" disabled={!aiPilot || viewer || teachingHere} data-tip="Describe a task and we’ll make it, ready for you to check. It goes at the end of the lesson." onClick={() => void insertAt(null, 'ai')}>Make a task with AI</AiButton><LessonTools classId={classId} itemId={itemId} taskId={task?.id} enabled={aiPilot} contextKey={JSON.stringify([rawTasks,c?.level,c?.learningProfile,item?.title])} beforeOpen={async()=>{if(await flush()===false)throw Error('Save failed');}} onApplied={id=>{if(id&&id!==selected)setSelected(id);else setTaskTry(n=>n+1);}}/><LearnerInsights classId={classId} itemId={itemId} taskId={task?.id} beforeOpen={async()=>{if(await flush()===false)throw Error("Save your activity before reviewing learner readiness.");}} /></>}
           <AiButton className="btn small-btn" data-tip="Talk through this lesson with your teaching companion in a small chat window." onClick={()=>dockOpen('teaching-coach',false,{lessonContext:{classId,itemId,taskId:task?.id||''}})}>Discuss with Teacher’s Companion</AiButton></div></details>}
@@ -1721,6 +1723,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
             </LessonSettingsTabs></aside>
           )}</>}>
 <div className="center-col">
+          {teachOverTask && <div className="teach-bar teach-over-task">{teachTools}<span className="tb-status">{teachStatus}</span></div>}
           <div className="panel-toggles">
             <PanelToggle side="left" open={panels.left} onClick={panels.toggleLeft} label="the task list" />
             {!preview && suiteStructure !== 'task' && <PanelToggle side="right" open={panels.right} onClick={panels.toggleRight} label={teachingHere ? 'the live answers' : 'the task settings'} />}
