@@ -327,6 +327,41 @@ try {
   const spill = await pp.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   assert.ok(spill <= 1, `The Hub spills ${spill}px sideways on a phone`);
   await shot(phoneCard, '3.06-hub-card-phone');
+  // The activity page on a phone: the classes it fits, then Adapt for my class with its cost and the review.
+  const noSpill = async what => { const over = await pp.evaluate(() => document.documentElement.scrollWidth - innerWidth); assert.ok(over <= 1, `${what} spills ${over}px sideways on a phone`); };
+  await pp.goto(`${base}/resource-hub?activity=otg-062`);
+  const phonePanel = pp.locator('.rh-fit-panel');
+  await phonePanel.waitFor();
+  assert.equal(await phonePanel.locator('h2').innerText(), 'Fits B1 Tuesday');
+  await phonePanel.scrollIntoViewIfNeeded();
+  await noSpill('The activity page');
+  await shot(phonePanel, '3.06-activity-fit-panel-phone');
+  await pp.getByRole('button', { name: '✦ Adapt for my class' }).click();
+  const phoneDialog = pp.getByRole('dialog', { name: 'Class habits survey' });
+  await phoneDialog.waitFor();
+  await phoneDialog.getByRole('button', { name: /^A A2 Teens/ }).click();
+  const phoneCost = phoneDialog.locator('.rh-adapt-cost');
+  await phoneCost.scrollIntoViewIfNeeded();
+  assert.match(await phoneCost.innerText(), /Uses 1 AI credit\. Nothing runs until you press Suggest adaptation\./);
+  await noSpill('Adapt for my class');
+  await shot(pp, '3.07-adapt-cost-before-phone');
+  await pp.evaluate(() => localStorage.setItem('mockHubAdapt', JSON.stringify({
+    title: 'Class habits survey · A2', changeSummary: 'Shorter questions about school and home for A2 learners. The survey works the same way.',
+    changes: [
+      { path: '0/content/content/0/content/0/attrs/title', before: 'How do you get to work or class?', after: 'How do you get to school?' },
+      { path: '0/content/content/0/content/2/attrs/title', before: 'How often do you cook dinner?', after: 'How often do you help at home?' },
+    ],
+  })));
+  await phoneDialog.getByRole('button', { name: /Suggest adaptation/ }).click();
+  await phoneDialog.locator('.hub-adapt-review').waitFor();
+  assert.match(await phoneDialog.locator('.hub-adapt-count').innerText(), /2 changes, all kept/);
+  // The review sits under the choices on a phone, so it comes into view by itself: the teacher reads it before adding.
+  const seen = await phoneDialog.locator('.rh-adapt-review-head').evaluate(el => { const box = el.getBoundingClientRect(); return box.top >= 0 && box.bottom <= innerHeight; });
+  assert.ok(seen, 'The review comes into view on a phone');
+  await noSpill('The review of the changes');
+  const wide = await phoneDialog.locator('.hub-adapt-review').evaluate(el => [...el.querySelectorAll('*')].filter(node => node.getBoundingClientRect().right > innerWidth + 1).length);
+  assert.equal(wide, 0, 'Every change fits the width of a phone');
+  await shot(pp, '3.07-adapt-review-phone');
   await phone.close();
 
   // Editors set what an activity suits in Publishing; Save keeps it on the draft and Publish copies it.
@@ -358,6 +393,16 @@ try {
   await editor.p.getByText('Saved.').waitFor();
   const saved = await editor.p.evaluate(() => JSON.parse(localStorage.getItem('mockfs'))['resourceHubDrafts/fitd'].suits);
   assert.deepEqual(saved, { learners: ['adults', 'teens'], sizes: ['small', 'large'] });
+  // Publish copies it to the copy teachers see, and their activity page reads it: a one-to-one class is ruled out.
+  await editor.p.getByRole('button', { name: 'Publish', exact: true }).click();
+  await editor.p.getByText(/Published\. Teachers see this copy/).waitFor({ timeout: 30000 }).catch(async () => { throw Error(`Publishing failed: ${(await editor.p.locator('.rhe-error').allInnerTexts()).join(' ')}`); });
+  const live = await editor.p.evaluate(() => JSON.parse(localStorage.getItem('mockfs'))['resourceHubPublished/fitd'].suits);
+  assert.deepEqual(live, { learners: ['adults', 'teens'], sizes: ['small', 'large'] });
+  await editor.p.goto(`${base}/resource-hub?activity=otg-070`);
+  const livePanel = editor.p.locator('.rh-fit-panel');
+  await livePanel.waitFor();
+  assert.match(await livePanel.innerText(), /Marta · Not for one-to-one/);
+  assert.doesNotMatch(await livePanel.innerText(), /Suitability not checked yet/);
   await editor.context.close();
 
   // Without the AI pilot, the button stays away, as before.

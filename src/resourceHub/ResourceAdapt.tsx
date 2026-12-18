@@ -1,5 +1,5 @@
 import { AiButton } from '../components/AiMark';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { app, db } from '../lib/firebase';
@@ -72,6 +72,16 @@ export function ResourceAdapt({ activity, onClose, preferredClassId }: { activit
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
   }, [busy, onClose]);
+
+  // On a phone the review sits under the choices: bring it into view when it arrives, so the teacher
+  // reads the changes before the button that adds them. Beside the choices (a laptop) it is already there.
+  const reviewBox = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const box = reviewBox.current, frame = box?.parentElement?.getBoundingClientRect();
+    if (!box || !frame || !(review || adapted)) return;
+    const top = box.getBoundingClientRect().top;
+    if (top < frame.top || top > frame.bottom - 120) box.scrollIntoView({ block: 'start' });
+  }, [review, adapted]);
 
   const selectedClass = classes?.find(row => row.id === classId);
   const changeRequest = (next: string[], custom: string, classChoice = classId) => {
@@ -160,10 +170,10 @@ export function ResourceAdapt({ activity, onClose, preferredClassId }: { activit
             <label className="rh-field">Your instructions (optional)<textarea maxLength={1000} rows={3} value={instruction} onChange={event => changeRequest(changes, event.target.value)} placeholder={edition ? 'For example: use work situations, and keep every item short.' : 'For example: use travel and food experiences, but keep the ten matching questions.'} disabled={busy} /></label>
             <p className="rh-muted">{edition ? 'The Resource Hub’s activity stays as it is. Only its words change: the tasks, pictures and how it works stay the same.' : 'The source kit stays unchanged.'} The suggestion waits here until you add it to the class.</p>
           </div>
-          {review ? <div className="rh-adapt-review">
+          {review ? <div className="rh-adapt-review" ref={reviewBox}>
             <div className="rh-adapt-review-head"><span className="rh-eyebrow">Before and after</span><h3>{review.title || activity.title}</h3><p>{review.changeSummary || 'Check each change. Untick any you don’t want.'}</p></div>
             <HubAdaptReview sections={sections} review={review} kept={kept} disabled={busy || !!draftItemId} onToggle={path => setKept(current => { const next = new Set(current); if (next.has(path)) next.delete(path); else next.add(path); return next; })} />
-          </div> : adapted ? <div className="rh-adapt-review">
+          </div> : adapted ? <div className="rh-adapt-review" ref={reviewBox}>
             <div className="rh-adapt-review-head"><span className="rh-eyebrow">Before and after</span><h3>Review the suggested version</h3><p>{adapted.changeSummary}</p></div>
             <div className="rh-adapt-compare"><div><h4>Original kit</h4><p>Have You Ever…? · present perfect life experiences and past-simple follow-ups</p><img src="/resource-hub/otp-002-p2.png" alt="Original learner Practice A and B page" /><img src="/resource-hub/otp-002-p3.png" alt="Original learner Practice C and Find Someone Who page" /></div>
               <div><h4>{adapted.title}</h4><h5>Lead-in</h5><p>{adapted.leadIn}</p>
