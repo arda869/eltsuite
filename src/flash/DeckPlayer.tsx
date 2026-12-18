@@ -10,7 +10,7 @@ import { FlashCard } from './FlashSet';
 import { MODES, StudyHub } from './Modes';
 import { known, learning, sidesOf, summarise, type Progress } from './study';
 import { answersToCheck } from './scoring';
-import { deckDocId, mySets, takeDeck, useOf, WAYS, WHO, whoLabel, type Deck, type DeckUse, type DeckWho, type SetChoice } from './deck';
+import { deckDocId, forWho, mySets, takeDeck, useOf, WAYS, WHO, whoLabel, type Deck, type DeckUse, type DeckWho, type SetChoice } from './deck';
 import './modes.css';
 
 // One setup and one player for a flashcard set brought into a lesson (an element) or into a class
@@ -136,12 +136,15 @@ export function DeckSetup({ deck, use: useIn, onDeck, onUse }: { deck: Deck | nu
         <>
           <fieldset className="deck-ways">
             <legend>How learners use the cards</legend>
-            {WAYS.map((w) => (
-              <label key={w.k} className={'deck-way' + (use.ways.includes(w.k) ? ' on' : '')}>
-                <input type="checkbox" checked={use.ways.includes(w.k)} disabled={use.ways.length === 1 && use.ways.includes(w.k)} onChange={() => toggle(w.k)} />
-                <span><strong>{w.label}</strong><span className="hint">{w.about}</span></span>
-              </label>
-            ))}
+            {WAYS.map((w) => {
+              const can = forWho(w.k, use.who);
+              return (
+                <label key={w.k} className={'deck-way' + (use.ways.includes(w.k) ? ' on' : '') + (can ? '' : ' off')}>
+                  <input type="checkbox" checked={use.ways.includes(w.k)} disabled={!can || (use.ways.length === 1 && use.ways.includes(w.k))} onChange={() => toggle(w.k)} />
+                  <span><strong>{w.label}</strong><span className="hint">{can ? w.about : 'For individual learners only: each learner’s cards come back on their own days.'}</span></span>
+                </label>
+              );
+            })}
           </fieldset>
           <fieldset className="deck-who">
             <legend>Play with</legend>

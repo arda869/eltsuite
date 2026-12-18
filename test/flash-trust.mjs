@@ -11,7 +11,8 @@
 // and that practice in pairs or groups, a teacher's preview and the next learner on a shared device
 // never change a learner's record (8), and that the teacher's report keeps the kinds of evidence
 // apart and labels earlier progress (9), and that Review keeps to starred cards, says when each card
-// comes back and brings Again back in the same review (10).
+// comes back and brings Again back in the same review (10), and that Review can be given to individual
+// learners only, and stays off where it was never turned on (11).
 // Run: node test/flash-trust.mjs            (starts Vite on FLASH_PORT, 5303 by default)
 //      node test/flash-trust.mjs --only=near (cases whose name includes the words)
 import assert from 'node:assert/strict';
@@ -368,6 +369,39 @@ const cases = {
     } finally {
       await s.p.evaluate(() => localStorage.removeItem('ll.flashStudy'));
     }
+  },
+
+  async '11 Review can be given to individual learners, says so when nothing is due, and stays off where it was never turned on'(s) {
+    const words = [['take off', 'leave the ground'], ['look after', 'take care of'], ['give up', 'stop trying']];
+    const set = await seedSet(s.p, 'Review in class', words, WHOLE);
+    const classId = s.demo.classId;
+    // Sharing a set: Review is offered, and off until the teacher chooses it.
+    await openSet(s, set);
+    await s.p.getByRole('button', { name: 'Share with a class', exact: true }).click();
+    const chip = s.p.locator('.fsx-chip', { hasText: 'Review' });
+    assert.equal(await chip.getAttribute('aria-pressed'), 'false', 'Review is off by default when sharing');
+    await s.p.keyboard.press('Escape');
+    const item = (title, deckUse) => s.p.evaluate(async ({ set, classId, title, deckUse }) => {
+      const { takeDeck } = await import('/src/flash/deck.ts');
+      const { addItem } = await import('/src/lib/classes.ts');
+      return addItem(classId, null, title, 0, 'flashcards', null, { deck: await takeDeck(set), deckUse });
+    }, { set, classId, title, deckUse });
+    const own = await item('On their own', { ways: ['flashcards', 'review'], who: 'individual', ask: 'back' });
+    const groups = await item('In groups', { ways: ['flashcards', 'match', 'review'], who: 'groups', ask: 'back' });
+    const before = await item('Set up before', { ways: ['flashcards', 'match'], who: 'individual', ask: 'back' });
+    const mia = await s.ctx.newPage();
+    await mia.goto(`${base}/dev.html?as=Mia`);
+    await mia.waitForFunction(async () => !!window.__mockReady && (await window.__mockReady, sessionStorage.getItem('mockuid') !== 'teacher1'));
+    const tiles = async (id) => { await mia.goto(`${base}/learn/${id}`); await mia.locator('.st-mode').first().waitFor(); return mia.locator('.st-mode strong').allInnerTexts(); };
+    assert.deepEqual(await tiles(groups), ['Flashcards', 'Match'], 'pairs and groups don’t get Review');
+    assert.deepEqual(await tiles(before), ['Flashcards', 'Match'], 'cards set up before keep their ways');
+    assert.deepEqual(await tiles(own), ['Flashcards', 'Review']);
+    await mia.locator('.st-mode:has(strong:text-is("Review"))').click();
+    await mia.getByText('Nothing to review now').waitFor();
+    await mia.getByText('Cards come back here when they’re due.').waitFor();
+    await mia.getByRole('button', { name: 'Start 3 new cards', exact: true }).click();
+    await mia.getByRole('button', { name: 'Show the answer', exact: true }).waitFor();
+    await mia.close();
   },
 };
 

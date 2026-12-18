@@ -26,11 +26,16 @@ export const WAYS: { k: Mode; label: string; about: string }[] = [
   { k: 'match', label: 'Match the meanings', about: 'Match the pairs against the clock.' },
   { k: 'test', label: 'A short test', about: 'Choice, true or false and written questions.' },
   { k: 'spell', label: 'Listen and write', about: 'Hear the word and write it.' },
+  { k: 'review', label: 'Review what’s due', about: 'Each learner’s cards come back on their own days, just before they’d forget them.' },
 ];
+// Review follows each learner's own days, so it is only for individual learners.
+export const forWho = (k: Mode, who: DeckWho) => k !== 'review' || who === 'individual';
 
+// Review is never turned on for the teacher: cards set up before it was offered keep their ways.
 export const DEFAULT_USE: DeckUse = { ways: ['flashcards', 'match'], who: 'individual', ask: 'back' };
 export const useOf = (u?: Partial<DeckUse> | null): DeckUse => {
-  const ways = (u?.ways ?? DEFAULT_USE.ways).filter((w) => WAYS.some((x) => x.k === w));
+  const who = u?.who ?? DEFAULT_USE.who;
+  const ways = (u?.ways ?? DEFAULT_USE.ways).filter((w) => WAYS.some((x) => x.k === w) && forWho(w, who));
   return { ...DEFAULT_USE, ...(u ?? {}), ways: ways.length ? ways : DEFAULT_USE.ways };
 };
 export const wayLabel = (m: Mode) => WAYS.find((w) => w.k === m)?.label ?? m;
