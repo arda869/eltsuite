@@ -37,16 +37,20 @@ export function useWindowKeys(box: RefObject<HTMLElement | null>, onClose: () =>
   // What had focus before the window opened, read while it is first drawn (a field inside with
   // autoFocus takes focus before effects run).
   const before = useRef<HTMLElement | null>(null);
+  // In a text editor, also where the cursor was: focus alone would put it back at the start.
+  const caret = useRef<Range | null>(null);
   const shown = useRef(false);
   if (enabled && !shown.current) {
     const now = typeof document !== 'undefined' ? document.activeElement : null;
     before.current = now instanceof HTMLElement && now !== document.body && !box.current?.contains(now) ? now : null;
+    const sel = before.current?.isContentEditable ? document.getSelection() : null;
+    caret.current = sel?.rangeCount && before.current!.contains(sel.getRangeAt(0).startContainer) ? sel.getRangeAt(0).cloneRange() : null;
   }
   shown.current = enabled;
   useEffect(() => {
     const el = box.current;
     if (!enabled || !el) return;
-    const previous = before.current;
+    const previous = before.current, range = caret.current;
     open.push(el);
     const frame = window.requestAnimationFrame(() => {
       if (el.contains(document.activeElement)) return;
@@ -67,7 +71,11 @@ export function useWindowKeys(box: RefObject<HTMLElement | null>, onClose: () =>
       const at = open.indexOf(el);
       if (at >= 0) open.splice(at, 1);
       const now = document.activeElement;
-      if (previous?.isConnected && (!now || now === document.body || el.contains(now) || !now.isConnected)) previous.focus({ preventScroll: true });
+      if (previous?.isConnected && (!now || now === document.body || el.contains(now) || !now.isConnected)) {
+        previous.focus({ preventScroll: true });
+        const sel = document.getSelection();
+        if (range && sel && range.startContainer.isConnected && range.endContainer.isConnected && previous.contains(range.startContainer)) { sel.removeAllRanges(); sel.addRange(range); }
+      }
     };
   }, [enabled]); // eslint-disable-line react-hooks/exhaustive-deps
   return (e: ReactKeyboardEvent<HTMLElement>) => {
