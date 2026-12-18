@@ -98,6 +98,7 @@ export function SuiteScriptStructureEditor({ kind, title, rows, classId, fileId,
   const [repairOpen, setRepairOpen] = useState(false);
   const [answer, setAnswer] = useState<string | null>(null);
   const proposalShown = useRef(false);
+  const savedAny = useRef(false);
   const [showPreview, setShowPreview] = useState(() => { try { return localStorage.getItem('ss.preview') !== 'off'; } catch { return true; } });
   useEffect(() => { try { localStorage.setItem('ss.preview', showPreview ? 'on' : 'off'); } catch { /* private browsing */ } }, [showPreview]);
   const repairDestination = classId ? { kind: 'class' as const, classId } : fileId ? { kind: 'file' as const, fileId } : { kind: 'resourceHub' as const };
@@ -212,6 +213,7 @@ export function SuiteScriptStructureEditor({ kind, title, rows, classId, fileId,
       if (result.errors.length || result.bundle?.kind !== kind || (result.bundle.kind === 'activity' && result.bundle.activity.tasks.length !== destination.length)) throw new Error(result.errors[0] || 'Correct the script before updating the lesson.');
       if (mounted.current) setSaving(true);
       await applyRef.current(result.bundle, destination);
+      savedAny.current = true;
       lastGood.current = value;
       rememberSession();
       previewRef.current?.(result.bundle);
@@ -242,9 +244,9 @@ export function SuiteScriptStructureEditor({ kind, title, rows, classId, fileId,
   };
   const close = async () => {
     window.clearTimeout(saveTimer.current);
-    if (loadError) { onClose(); return; }
+    if (loadError) { onClose(savedAny.current); return; }
     if (!valid || saveError) { setRecovery('close'); return; }
-    try { await save(sourceRef.current); onClose(); } catch { setRecovery('close'); }
+    try { await save(sourceRef.current); onClose(savedAny.current); } catch { setRecovery('close'); }
   };
   const changeScope = async (selected: Record<string, string>) => {
     window.clearTimeout(saveTimer.current);
@@ -407,7 +409,7 @@ export function SuiteScriptStructureEditor({ kind, title, rows, classId, fileId,
         {problemsOpen && <SuiteScriptProblems problems={explainProblems(source, problems)} onGo={goToLine} onFix={issues.length ? () => setRepairOpen(true) : undefined} onClose={() => setProblemsOpen(false)} />}
         <div className="ss-source__status"><button type="button" className={actionError ? 'is-error' : 'is-ready'} aria-expanded={problemsOpen} onClick={() => setProblemsOpen(open => !open)}>{actionError ? `${problems.length} problem${problems.length === 1 ? '' : 's'}` : saving ? 'Saving…' : 'Saved'}</button><span>Ln {currentLine}</span><span title={scopeMessage}>{kind === 'task' ? rows[0]?.version || 'Selected task' : `${ids.length} tasks`}</span><span className="ss-source__version">SuiteScript v1</span></div>
         {paletteOpen && <SuiteScriptPalette actions={actions} onClose={() => setPaletteOpen(false)} />}
-        {recovery && !repairOpen && <SuiteScriptRecovery problems={explainProblems(source, problems).map(problemText)} closing={recovery === 'close'} onGo={line => { setDismissedError(actionError); setRecovery(null); goToLine(line); }} onRepair={issues.length ? () => { setRecovery(null); setRepairOpen(true); } : undefined} onContinue={() => { setDismissedError(actionError); setRecovery(null); textarea.current?.focus(); }} onRestore={() => { setEditorValue(lastGood.current); setRecovery(null); }} onClose={() => { rememberSession(); onClose(); }} />}
+        {recovery && !repairOpen && <SuiteScriptRecovery problems={explainProblems(source, problems).map(problemText)} closing={recovery === 'close'} onGo={line => { setDismissedError(actionError); setRecovery(null); goToLine(line); }} onRepair={issues.length ? () => { setRecovery(null); setRepairOpen(true); } : undefined} onContinue={() => { setDismissedError(actionError); setRecovery(null); textarea.current?.focus(); }} onRestore={() => { setEditorValue(lastGood.current); setRecovery(null); }} onClose={() => { rememberSession(); onClose(savedAny.current); }} />}
         {answer !== null && <SuiteScriptAnswerReview before={source} after={answer} onUse={() => setEditorValue(answer, 0)} onClose={() => setAnswer(null)} />}
         {repairOpen && <SuiteScriptRepair source={source} problems={problems} scope={kind} destination={repairDestination} validate={candidate => { const checked = parseSuiteScriptBundle(candidate, SUITE_TYPES); if (checked.errors.length || checked.bundle?.kind !== kind || checked.bundle.kind === 'activity' && checked.bundle.activity.tasks.length !== ids.length) throw new Error(`The proposed repair still has problems: ${checked.errors.join(' ') || 'The task scope changed.'}`); }} onApply={candidate => setEditorValue(candidate)} onClose={() => setRepairOpen(false)} />}
       </div>
