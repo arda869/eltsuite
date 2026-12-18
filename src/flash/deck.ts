@@ -99,3 +99,36 @@ export async function mySets(): Promise<SetChoice[]> {
 // Where a learner's progress on a deck in a class is kept: classes/{class}/deckProgress/{key}_{uid}.
 // The key is "i_<item>" for a flashcard item in Classes and "n_<element>" for one inside a lesson.
 export const deckDocId = (key: string, uid: string) => `${key}_${uid}`;
+
+// Flashcards in a lesson, one way at a time: the kinds in the Flashcards group of Add to the task
+// (InsertGallery). Each is the same element (a set brought into the lesson) with the ways it starts
+// with; the teacher can change them. A single way opens straight into it for learners. The race is
+// played in Teach live: the element only holds the cards for it.
+export type InlineKind = { key: string; label: string; hint: string; about: string; use: DeckUse };
+const one = (k: Mode, who: DeckWho = 'individual'): DeckUse => ({ ways: [k], who, ask: 'back' });
+export const INLINE: InlineKind[] = [
+  { key: 'flashdeck', label: 'Flashcards', hint: 'Bring in a flashcard set and choose how learners use it', use: DEFAULT_USE,
+    about: 'Bring in one of your flashcard sets. Choose how learners use the cards (I know it or still learning, choose the meaning, match, a short test, listen and write) and whether the whole class, pairs or groups, or each learner works with them. You see each learner’s progress.' },
+  { key: 'flash-flip', label: 'Turn the cards over', hint: 'Learners turn each card and say if they know it', use: one('flashcards'),
+    about: 'Learners turn each card over and sort it into “I know it” or “Still learning”. What they say counts as Said they know, not as an answer.' },
+  { key: 'flash-match', label: 'Match the cards', hint: 'Match words and meanings against the clock', use: one('match'),
+    about: 'Learners match each word to its meaning against the clock and try to beat their own time. Each pair is kept as a game answer, apart from what they recall.' },
+  { key: 'flash-learn', label: 'Choose, then write', hint: 'Choose the meaning first, then write the word', use: one('learn'),
+    about: 'Short rounds: learners choose the answer first, then write it. A card is known when it is right twice in a row.' },
+  { key: 'flash-write', label: 'Write the word', hint: 'See the meaning and write the word', use: one('write'),
+    about: 'Learners see the meaning and write the word. Wrong answers come back until each one is right.' },
+  { key: 'flash-spell', label: 'Listen and write', hint: 'Hear the word and write it', use: one('spell'),
+    about: 'Learners hear each word, from its recording or a voice on their device, and write it.' },
+  { key: 'flash-test', label: 'Flashcards test', hint: 'A short test on the cards', use: one('test'),
+    about: 'A short test with choice, true or false and written questions. Learners see their score at the end.' },
+  { key: 'flash-race', label: 'Flashcards race', hint: 'Teams race in Teach live, with questions on phones', use: { ways: ['flashcards', 'match'], who: 'class', ask: 'back', race: true },
+    about: 'The cards for a team race in Teach live: teams on the classroom screen, questions on learners’ phones. Start it from Activities while you teach. Each learner’s answers go to their flashcard progress as race answers.' },
+];
+export const inlineKind = (key: string) => INLINE.find((k) => k.key === key);
+// The name of an element in a lesson: the kind its ways match, else “Flashcards”.
+export function inlineLabel(u: Partial<DeckUse> | null | undefined): string {
+  if (u?.race) return 'Flashcards race';
+  const ways = u?.ways ?? [];
+  if (ways.length !== 1) return 'Flashcards';
+  return INLINE.find((k) => k.key !== 'flashdeck' && !k.use.race && k.use.ways.length === 1 && k.use.ways[0] === ways[0])?.label ?? 'Flashcards';
+}
