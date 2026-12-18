@@ -21,6 +21,7 @@ import { mkdir, readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { chromium } from 'playwright';
+import { learnerTab } from './learner-tab.mjs';
 
 const port = Number(process.env.FLASH_PORT || 5303), base = `http://127.0.0.1:${port}`;
 const only = process.argv.find((a) => a.startsWith('--only='))?.slice(7).toLowerCase();
@@ -151,20 +152,7 @@ const recordOf = async (p, classId, deckKey, learner) => {
 async function as(s, name, path, viewport) {
   const page = await s.ctx.newPage();
   if (viewport) await page.setViewportSize(viewport);
-  // Signed in as the learner: a learner's id, not the teacher's and not none (which would open the
-  // public site). Under load the sign-in page can finish before it has found the learner: try again.
-  for (let i = 0; ; i++) {
-    await page.goto(`${base}/dev.html?as=${name}`);
-    const ok = await page.waitForFunction(async () => {
-      if (!window.__mockReady) return false;
-      await window.__mockReady;
-      const u = sessionStorage.getItem('mockuid');
-      return !!u && u !== 'teacher1';
-    }, null, { timeout: 30000 }).then(() => true, () => false);
-    if (ok) break;
-    if (i >= 2) throw Error(`${name} could not be signed in on the test page`);
-  }
-  if (path) await page.goto(base + path);
+  await learnerTab(page, base, name, path);
   return page;
 }
 const teacherPage = async (s, itemId) => {

@@ -18,6 +18,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { chromium } from 'playwright';
+import { learnerTab } from './learner-tab.mjs';
 
 const port = Number(process.env.FLASH_PORT || 5303), base = `http://127.0.0.1:${port}`;
 const only = process.argv.find((a) => a.startsWith('--only='))?.slice(7).toLowerCase();
@@ -59,6 +60,8 @@ async function teacher(browser, viewport = { width: 1300, height: 900 }) {
   // Leave the page that seeds, so a later reload can't start the mock afresh under the test.
   await p.goto(`${base}/`);
   await p.waitForFunction(async () => { if (!window.__mockReady) return false; await window.__mockReady; return true; }, null, { timeout: 60000 });
+  // A reload that came first seeded a new class: read the class again once the seeding page is left.
+  demo = await p.evaluate(() => JSON.parse(localStorage.getItem('mockdemo')));
   return { ctx, p, errors, demo };
 }
 
@@ -260,9 +263,7 @@ const cases = {
     const records = async () => Object.entries(await fs()).filter(([k]) => k.startsWith(`classes/${classId}/deckProgress/i_${itemId}_`));
     const as = async (name) => {
       const p = await s.ctx.newPage();
-      await p.goto(`${base}/dev.html?as=${name}`);
-      await p.waitForFunction(async () => !!window.__mockReady && (await window.__mockReady, sessionStorage.getItem('mockuid') !== 'teacher1'));
-      await p.goto(`${base}/learn/${itemId}`);
+      await learnerTab(p, base, name, `/learn/${itemId}`);
       return p;
     };
     const writeAll = async (p) => {
@@ -417,8 +418,7 @@ const cases = {
     const groups = await item('In groups', { ways: ['flashcards', 'match', 'review'], who: 'groups', ask: 'back' });
     const before = await item('Set up before', { ways: ['flashcards', 'match'], who: 'individual', ask: 'back' });
     const mia = await s.ctx.newPage();
-    await mia.goto(`${base}/dev.html?as=Mia`);
-    await mia.waitForFunction(async () => !!window.__mockReady && (await window.__mockReady, sessionStorage.getItem('mockuid') !== 'teacher1'));
+    await learnerTab(mia, base, 'Mia', `/learn/${own}`);
     const tiles = async (id) => { await mia.goto(`${base}/learn/${id}`); await mia.locator('.st-mode').first().waitFor(); return mia.locator('.st-mode strong').allInnerTexts(); };
     assert.deepEqual(await tiles(groups), ['Flashcards', 'Match'], 'pairs and groups don’t get Review');
     assert.deepEqual(await tiles(before), ['Flashcards', 'Match'], 'cards set up before keep their ways');

@@ -12,6 +12,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { chromium } from 'playwright';
+import { learnerTab } from './learner-tab.mjs';
 
 const port = Number(process.env.FLASH_PORT || 5303), base = `http://127.0.0.1:${port}`;
 const only = process.argv.find((a) => a.startsWith('--only='))?.slice(7).toLowerCase();
@@ -54,6 +55,8 @@ async function teacher(browser) {
   // Leave the page that seeds, so a later reload can't start the mock afresh under the test.
   await p.goto(`${base}/`);
   await p.waitForFunction(async () => { if (!window.__mockReady) return false; await window.__mockReady; return true; }, null, { timeout: 60000 });
+  // A reload that came first seeded a new class: read the class again once the seeding page is left.
+  demo = await p.evaluate(() => JSON.parse(localStorage.getItem('mockdemo')));
   return { ctx, p, errors, demo };
 }
 
@@ -66,18 +69,16 @@ const addDeckItem = (s, title, deck, deckUse) => s.p.evaluate(async ({ classId, 
 }, { classId: s.demo.classId, title, deck, deckUse });
 const deckOf = (title, rows, cfg = WHOLE, extra = {}) => ({ setId: 'set' + Math.random().toString(36).slice(2, 8), title, cfg, cards: rows.map((f, i) => ({ id: 'c' + i, order: i, f })), ...extra });
 
-// A learner signed in on a new tab of the same browser (one device).
-async function as(s, name, faults) {
+// A learner signed in on a new tab of the same browser (one device), with the mock's faults set
+// before the page at `path` opens.
+async function as(s, name, faults, path, viewport) {
   const p = await s.ctx.newPage();
-  // Signed in as that learner, not still as nobody: the mock can take a moment on a cold start.
-  for (let i = 0; ; i++) {
-    await p.goto(`${base}/dev.html?as=${name}`);
-    await ready(p);
-    const uid = await p.evaluate(() => sessionStorage.getItem('mockuid'));
-    if (uid && uid !== 'teacher1') break;
-    if (i >= 3) throw Error(`${name} could not sign in: ${await p.evaluate(() => JSON.stringify({ uid: sessionStorage.getItem('mockuid'), url: location.href, users: Object.entries(JSON.parse(localStorage.getItem('mockfs') || '{}')).filter(([k]) => k.startsWith('users/')).map(([k, v]) => k + ':' + v.role + ':' + v.displayName) }))}`);
-  }
-  if (faults) await p.evaluate((f) => sessionStorage.setItem('mockfs-faults', JSON.stringify(f)), faults);
+  if (viewport) await p.setViewportSize(viewport);
+  await learnerTab(p, base, name, path, {
+    before: faults && ((p) => p.evaluate((f) => sessionStorage.setItem('mockfs-faults', JSON.stringify(f)), faults)),
+    // The set's ways to study are showing.
+    ready: path && ((p) => p.locator('.st-mode').first().waitFor({ timeout: 20000 })),
+  });
   return p;
 }
 const record = (s, itemId, uid) => s.p.evaluate(({ path }) => JSON.parse(localStorage.getItem('mockfs') || '{}')[path] ?? null, { path: `classes/${s.demo.classId}/deckProgress/i_${itemId}_${uid}` });
@@ -120,16 +121,14 @@ const cases = {
   async '1 Offline and back: answers kept on the device reach the class record when the learner is back'(s) {
     const itemId = await addDeckItem(s, 'Offline', deckOf('Offline', WORDS.map(([word, meaning]) => ({ word, meaning }))), { ways: ['flashcards', 'write'], who: 'individual', ask: 'back' });
     // No save arrives: the device is offline and the tab is closed before it comes back.
-    const off = await as(s, 'Mia', [{ op: 'set', path: `classes/${s.demo.classId}/deckProgress`, count: 99, code: 'unavailable' }]);
+    const off = await as(s, 'Mia', [{ op: 'set', path: `classes/${s.demo.classId}/deckProgress`, count: 99, code: 'unavailable' }], `/learn/${itemId}`);
     const uid = await uidOf(off);
-    await off.goto(`${base}/learn/${itemId}`);
     await writeAll(off, BY_MEANING);
     assert.match(await legend(off), /3 still learning/, 'the device shows what the learner did');
     assert.equal((await record(s, itemId, uid))?.cards, undefined, 'a save arrived while offline');
     await off.close();
     // Back online, on the same device: the answers go to the saved record.
-    const on = await as(s, 'Mia');
-    await on.goto(`${base}/learn/${itemId}`);
+    const on = await as(s, 'Mia', null, `/learn/${itemId}`);
     await on.locator('.st-legend').waitFor();
     assert.match(await legend(on), /3 still learning/);
     await on.waitForFunction(({ path }) => Object.keys(JSON.parse(localStorage.getItem('mockfs') || '{}')[path]?.cards ?? {}).length === 3, { path: `classes/${s.demo.classId}/deckProgress/i_${itemId}_${uid}` }, { timeout: 10000 });
@@ -146,9 +145,8 @@ const cases = {
   async '2 Offline for a while: late saves lose nothing, and the screen never waits for them'(s) {
     const itemId = await addDeckItem(s, 'Slow', deckOf('Slow', WORDS.map(([word, meaning]) => ({ word, meaning }))), { ways: ['flashcards', 'write'], who: 'individual', ask: 'back' });
     // Each save takes four seconds to arrive, as on a train.
-    const p = await as(s, 'Leo', [{ op: 'set', path: `classes/${s.demo.classId}/deckProgress`, count: 99, delay: 4000 }]);
+    const p = await as(s, 'Leo', [{ op: 'set', path: `classes/${s.demo.classId}/deckProgress`, count: 99, delay: 4000 }], `/learn/${itemId}`);
     const uid = await uidOf(p);
-    await p.goto(`${base}/learn/${itemId}`);
     const t = Date.now();
     await writeAll(p, BY_MEANING);
     assert.ok(Date.now() - t < 20000, 'answering waited for the saves');
@@ -168,9 +166,7 @@ const cases = {
       { pic: null, word: 'look after', meaning: 'take care of' },
     ], cfg, { trimmed: true });
     const itemId = await addDeckItem(s, 'Without pictures', deck, { ways: ['flashcards', 'learn', 'write', 'test', 'match', 'review'], who: 'individual', ask: 'back' });
-    const p = await as(s, 'Mia');
-    await p.setViewportSize({ width: 390, height: 844 });
-    await p.goto(`${base}/learn/${itemId}`);
+    const p = await as(s, 'Mia', null, `/learn/${itemId}`, { width: 390, height: 844 });
     if (process.env.FLASH_DEBUG) console.log(await p.evaluate((id) => { const fs = JSON.parse(localStorage.getItem('mockfs') || '{}'); return JSON.stringify({ uid: sessionStorage.getItem('mockuid'), item: Object.keys(fs).filter((k) => k.endsWith(id)), url: location.href }); }, itemId));
     await p.locator('.st-mode').first().waitFor();
     // The learner is told, in simple words, that two cards are left out.
@@ -218,9 +214,7 @@ const cases = {
     const deck = deckOf('Long phrases', rows);
     const itemId = await addDeckItem(s, 'Long phrases', deck, { ways: ['flashcards', 'learn', 'write', 'test', 'match', 'review'], who: 'individual', ask: 'back' });
     for (const vp of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
-      const p = await as(s, 'Mia');
-      await p.setViewportSize(vp);
-      await p.goto(`${base}/learn/${itemId}`);
+      const p = await as(s, 'Mia', null, `/learn/${itemId}`, vp);
       await p.locator('.st-mode').first().waitFor();
       await fits(p, `${vp.width} the ways to study`);
       const open = async (way) => { await p.locator(`.st-mode:has(strong:text-is("${way}"))`).click(); await p.waitForTimeout(300); };
