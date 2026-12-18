@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Editor } from '@tiptap/react';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { yUndoPluginKey } from 'y-prosemirror';
 import { UiIcon } from '../components/UiIcon';
 import { Chevron } from '../components/Chevron';
+import { WinCloseIcon } from '../components/Window';
 import { NSelect } from '../components/Select';
 import { PAGE_FONTS } from './pages';
 import { findInDoc, FindError, hasFilter, replaceRange, replacementFor, type DocMatch, type FormatFilter } from './findText';
@@ -164,21 +165,35 @@ function FindReplace({ editor, canReplace, onClose, defaultFont, start }: { edit
   };
   const formatOn = hasFilter(filter);
   const status = error ? error : query || font ? matches.length ? `${current + 1} of ${matches.length} matches` : 'No matches' : 'Enter text to search';
-  return <section className="document-find" role="dialog" aria-label="Find and replace" onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); onClose(); } }}>
-    <div className="document-find-heading"><strong>Find and replace</strong><button type="button" aria-label="Close find and replace" onClick={onClose}>×</button></div>
-    <label>Find<input ref={input} value={query} aria-invalid={!!error || undefined} onFocus={() => (lastField.current = 'find')} onChange={(e) => { setQuery(e.target.value); reset(); }} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); move(e.shiftKey ? -1 : 1); } }} /></label>
-    <div className="document-find-navigation"><span role={error ? 'alert' : 'status'} className={error ? 'document-find-error' : undefined}>{status}</span><button type="button" aria-label="Previous match" disabled={!matches.length} onClick={() => move(-1)}>↑</button><button type="button" aria-label="Next match" disabled={!matches.length} onClick={() => move(1)}>↓</button></div>
-    <div className="document-find-options" role="group" aria-label="Search options">
-      <label className="document-find-case"><input type="checkbox" checked={matchCase} onChange={(e) => { setMatchCase(e.target.checked); reset(); }} />Match case</label>
-      <label className="document-find-case"><input type="checkbox" checked={wholeWord && !wildcards} disabled={wildcards} onChange={(e) => { setWholeWord(e.target.checked); reset(); }} />Whole words only</label>
-      <label className="document-find-case"><input type="checkbox" checked={wildcards} onChange={(e) => { setWildcards(e.target.checked); reset(); }} />Use wildcards</label>
-      <label className="document-find-case"><input type="checkbox" checked={!!scope} disabled={!opened.current && !scope} onChange={(e) => { setScope(e.target.checked ? opened.current : null); reset(); }} />Only in the selection</label>
+  // One small switch in the find row: a real checkbox under a 30 px tile, named by its label.
+  const toggle = (label: string, mark: ReactNode, on: boolean, set: (v: boolean) => void, off = false) => <label className="document-find-toggle" data-tip={label}>
+    <input type="checkbox" aria-label={label} checked={on} disabled={off} onChange={(e) => { set(e.target.checked); reset(); }} />
+    <span aria-hidden="true">{mark}</span>
+  </label>;
+  return <section className="document-find document-find-bar" role="dialog" aria-label="Find and replace" onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); onClose(); } }}>
+    <div className="document-find-row">
+      <input ref={input} aria-label="Find" placeholder="Find" value={query} aria-invalid={!!error || undefined} onFocus={() => (lastField.current = 'find')} onChange={(e) => { setQuery(e.target.value); reset(); }} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); move(e.shiftKey ? -1 : 1); } }} />
+      <div className="document-find-options" role="group" aria-label="Search options">
+        {toggle('Match case', 'Aa', matchCase, setMatchCase)}
+        {toggle('Whole words only', <u>W</u>, wholeWord && !wildcards, setWholeWord, wildcards)}
+        {toggle('Use wildcards', '?*', wildcards, setWildcards)}
+        {toggle('Only in the selection', <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M4 7V5h2M10 5h4M18 5h2v2M20 11v2M20 17v2h-2M14 19h-4M6 19H4v-2M4 13v-2" /><path d="M9 12h6" /></svg>, !!scope, (v) => setScope(v ? opened.current : null), !opened.current && !scope)}
+      </div>
+      <div className="document-find-steps">
+        <button type="button" aria-label="Previous match" data-tip="Previous match" disabled={!matches.length} onClick={() => move(-1)}><Chevron open size={14} /></button>
+        <button type="button" aria-label="Next match" data-tip="Next match" disabled={!matches.length} onClick={() => move(1)}><Chevron size={14} /></button>
+      </div>
+      <button type="button" className="win-x" aria-label="Close find and replace" data-tip="Close" onClick={onClose}><WinCloseIcon /></button>
     </div>
-
-    <label>Replace with<input ref={replaceInput} value={replacement} disabled={!canReplace} onFocus={() => (lastField.current = 'replace')} onChange={(e) => setReplacement(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); replace(false); } }} /></label>
-    {!canReplace && <p className="hint">Switch to Editing to replace text.</p>}
-    <div className="document-find-actions"><button type="button" disabled={!canReplace || !matches.length || !query} onClick={() => replace(false)}>Replace</button><button type="button" disabled={!canReplace || !matches.length || !query} onClick={() => replace(true)}>Replace all</button></div>
-    {canReplace && query && matches.length > 1 && <p className="document-find-preview">Replace all changes {matches.length} matches{scope ? ' in the selection' : ''}. You can undo it in one step.</p>}
+    <div className="document-find-row">
+      <input ref={replaceInput} aria-label="Replace with" placeholder="Replace with" value={replacement} disabled={!canReplace} onFocus={() => (lastField.current = 'replace')} onChange={(e) => setReplacement(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); replace(false); } }} />
+      <div className="document-find-actions"><button type="button" disabled={!canReplace || !matches.length || !query} onClick={() => replace(false)}>Replace</button><button type="button" disabled={!canReplace || !matches.length || !query} onClick={() => replace(true)}>Replace all</button></div>
+    </div>
+    <div className="document-find-navigation">
+      <span role={error ? 'alert' : 'status'} className={error ? 'document-find-error' : undefined}>{status}</span>
+      {!canReplace && <span className="document-find-preview">Switch to Editing to replace text.</span>}
+      {canReplace && query && matches.length > 1 && <span className="document-find-preview">Replace all changes {matches.length} matches{scope ? ' in the selection' : ''}. You can undo it in one step.</span>}
+    </div>
     <details className="document-find-more"><summary><Chevron side />Formatting options{(formatOn || font) && <span className="document-find-on">On</span>}</summary>
     <div className="document-find-format" role="group" aria-label="Only text that is">
       <span>Only text that is</span>

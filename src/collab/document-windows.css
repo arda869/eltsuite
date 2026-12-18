@@ -1,18 +1,15 @@
 .mention-picker { position: fixed; z-index: 1800; width: 340px; max-width: calc(100vw - 24px); border: 1px solid var(--hair-strong); border-radius: 16px; background: var(--paper); color: var(--ink); box-shadow: 0 12px 32px #0003; overflow: hidden; font: 14px var(--sans); }
 .mention-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 8px 0 16px; }
 .mention-head .win-kicker { color: var(--accent-text); }
-.mention-head .win-x { width: 30px; height: 30px; }
+html:root :is(.mention-head, .document-find) .win-x { width: 30px; height: 30px; min-width: 30px; min-height: 30px; border-radius: 8px; flex: none; }
 .mention-picker .wpp { padding: 8px; }
 .mention-picker .wpp-list { max-height: 272px; }
 .mention-face { position: relative; }
 .mention-face i { position: absolute; right: -1px; bottom: -1px; width: 9px; height: 9px; border: 2px solid var(--paper); border-radius: 50%; background: #23784f; }
 .document-find.document-find { width: min(460px,calc(100vw - 32px)); padding: 12px; display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px 12px; border-radius: 12px; }
 .document-find > .document-find-heading { grid-column: 1 / -1; }
-.document-find.document-find > label { display: flex; align-items: center; gap: 8px; font-size: 12px; min-width: 0; }
 .document-find.document-find input:not([type="checkbox"]), .document-find.document-find select { min-height: 32px; height: 32px; padding-top: 3px; padding-bottom: 3px; min-width: 0; flex: 1; }
 .document-find .document-find-navigation { gap: 4px; font-size: 12px; }
-.document-find .document-find-case { grid-column: 1 / -1; }
-.document-find .document-find-actions { align-self: end; }
 .document-find.document-find button { min-height: 30px; font-size: 12px; }
 .document-find-more { grid-column: 1 / -1; border-top: 1px solid var(--hair); padding-top: 6px; font-size: 12px; }
 .document-find-more summary { color: var(--muted); cursor: pointer; padding: 4px 0; }
@@ -22,17 +19,42 @@
 .ps-dialog .ps-form { box-sizing: border-box; height: 100%; min-height: 0; display: flex; flex-direction: column; }
 .ps-dialog .ps-body { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding-right: 3px; }
 .ps-dialog .ps-foot,.ps-dialog .ps-tabs,.ps-dialog h2 { flex: none; }
-@media (max-width: 520px) { .document-find.document-find { grid-template-columns: minmax(0,1fr); } .document-find .document-find-navigation,.document-find .document-find-actions { justify-content: flex-end; } }
-/* Find and replace: options, formatting filters, special characters (DocumentEditingTools.tsx). */
-.document-find.document-find > label:not(.document-find-case), .document-find-more > label { align-items: stretch; }
+@media (max-width: 520px) { .document-find.document-find { grid-template-columns: minmax(0,1fr); } }
+/* Find and replace (DocumentEditingTools.tsx; board 08, row 39): no heading line. Find, its four
+   small switches, previous, next and Close in one row; Replace with and its two buttons in the next;
+   then what was found. Boxes are 32 px high, everything beside them 30 px. */
+.document-find.document-find-bar { display: flex; flex-direction: column; gap: 8px; }
+.document-find-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.document-find-bar .document-find-options { display: flex; flex: none; gap: 4px; }
+.document-find-bar .document-find-toggle { position: relative; flex: none; display: block; width: 30px; height: 30px; margin: 0; }
+.document-find-bar .document-find-toggle input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.document-find-bar .document-find-toggle input:disabled { cursor: default; }
+.document-find-toggle span { display: grid; place-items: center; width: 100%; height: 100%; box-sizing: border-box; border: 1px solid transparent; border-radius: 8px; font: 700 12px/1 var(--sans); color: var(--muted); }
+.document-find-toggle u { text-underline-offset: 2px; }
+.document-find-toggle:hover input:not(:disabled) + span { background: var(--surface); color: var(--ink); }
+.document-find-toggle input:checked + span { background: color-mix(in srgb, var(--accent, #c8764a) 14%, var(--paper)); border-color: color-mix(in srgb, var(--accent, #c8764a) 45%, var(--paper)); color: var(--accent-text, var(--ink)); }
+.document-find-toggle input:focus-visible + span { outline: 2px solid var(--accent-text, var(--ink)); outline-offset: 1px; }
+.document-find-toggle input:disabled + span { opacity: .4; }
+.document-find-steps { display: flex; flex: none; gap: 4px; }
+.document-find.document-find .document-find-steps button { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border-color: transparent; background: transparent; color: var(--muted); }
+.document-find.document-find .document-find-steps button:hover:not(:disabled) { background: var(--surface); color: var(--ink); }
+.document-find-bar .document-find-actions { flex: none; gap: 4px; margin: 0; }
+.document-find-bar .document-find-navigation { flex-wrap: wrap; gap: 4px 12px; margin: 0; min-height: 16px; }
+.document-find-bar .document-find-navigation > span { flex: 0 1 auto; font-weight: 600; }
+.document-find-bar .document-find-navigation > .document-find-preview { font-weight: 400; }
+.document-find-bar > p { margin: 0; font-size: 12px; }
+.document-find-more > label { align-items: stretch; }
+@media (max-width: 520px) {
+  .document-find-row { flex-wrap: wrap; }
+  .document-find.document-find-bar .document-find-row > input { flex-basis: 100%; }
+  .document-find-bar .document-find-steps, .document-find-bar .document-find-actions { margin-left: auto; }
+}
 .document-find-more > summary { display: flex; align-items: center; gap: 8px; list-style: none; }
 .document-find-more > summary::-webkit-details-marker { display: none; }
 .document-find-more[open] > summary .ui-chevron.is-side { transform: none; }
 .document-find-on { margin-left: auto; padding: 0 8px; border-radius: 8px; background: color-mix(in srgb, var(--accent, #c8764a) 14%, var(--paper)); color: var(--accent-text, var(--ink)); font-weight: 600; }
-.document-find .document-find-options { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; }
-.document-find .document-find-options > label { flex-direction: row; align-items: center; gap: 8px; margin: 0; font-size: 12px; }
 .document-find .document-find-error { color: var(--danger, #b3261e); }
-.document-find .document-find-preview { grid-column: 1 / -1; margin: 0; font-size: 12px; color: var(--muted); }
+.document-find .document-find-preview { margin: 0; font-size: 12px; color: var(--muted); }
 .document-find-format { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; }
 .document-find-format > span { width: 100%; color: var(--muted); }
 .document-find-more .document-find-chip { display: inline-flex; flex-direction: row; justify-content: flex-start; align-items: center; gap: 4px; margin: 0; }
@@ -41,7 +63,7 @@
 .document-find.document-find .document-find-codes button { display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 0 8px; text-align: left; border-color: var(--hair); }
 .document-find-codes code { min-width: 44px; font: 600 12px/1 ui-monospace, Consolas, monospace; color: var(--accent-text, var(--ink)); }
 .document-find-codes span { color: var(--ink); }
-@media (max-width: 520px) { .document-find .document-find-options, .document-find-codes { grid-template-columns: 1fr; } }
+@media (max-width: 520px) { .document-find-codes { grid-template-columns: 1fr; } }
 /* Accessibility check (AccessibilityPanel.tsx): the same side window as Find and replace. */
 .document-find.document-check { display: flex; flex-direction: column; gap: 8px; width: min(400px, calc(100vw - 32px)); }
 .document-check .document-find-heading { margin-bottom: 0; }

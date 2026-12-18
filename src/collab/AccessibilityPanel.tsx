@@ -3,6 +3,7 @@ import type { Editor } from '@tiptap/react';
 import { yUndoPluginKey } from 'y-prosemirror';
 import { textColor } from '../editor/TextColor';
 import { highlightBg } from '../editor/Highlight';
+import { WinCloseIcon } from '../components/Window';
 import { checkBlocks, reviewBlocks, type Issue } from './accessibilityCheck';
 import './document-windows.css';
 
@@ -83,7 +84,7 @@ function AccessibilityPanel({ editor, canFix, page, onClose }: { editor: Editor;
   const plainColour = (i: Issue) => fix(() => { editor.view.dispatch(editor.state.tr.removeMark(i.from!, i.to!, editor.schema.marks.textColor).removeMark(i.from!, i.to!, editor.schema.marks.highlight)); }, 'Text colour set back to the usual colour.');
   const count = issues.length;
   return <section ref={box} className="document-find document-check" role="dialog" aria-label="Accessibility check" onKeyDown={(e) => { if (e.key === 'Escape' && !(e.target as HTMLElement).closest('input')) { e.preventDefault(); onClose(); } }}>
-    <div className="document-find-heading"><strong>Accessibility check</strong><button type="button" aria-label="Close accessibility check" onClick={onClose}>×</button></div>
+    <div className="document-find-heading"><strong>Accessibility check</strong><button type="button" className="win-x" aria-label="Close accessibility check" data-tip="Close" onClick={onClose}><WinCloseIcon /></button></div>
     <p className="document-check-summary" role="status">{count ? `${count} ${count === 1 ? 'thing' : 'things'} to check in this tab.` : 'Nothing to fix in this tab. Pictures are described, headings go in order, links say where they go, tables have headings and text is easy to read.'}</p>
     {!editable && count > 0 && <p className="document-check-note">You can see what to check. Only people who can edit can make the changes.</p>}
     {done && <p className="document-check-done" role="status">{done}</p>}
