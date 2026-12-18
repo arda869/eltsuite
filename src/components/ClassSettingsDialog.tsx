@@ -1,7 +1,7 @@
 import { SpellingFields } from '../spelling/SpellingFields';
 import type {Spelling} from '../spelling/model';
 import { ClassNameField, ClassAppearanceFields } from './ClassFields';
-import { UiIcon } from './UiIcon';
+import { WinRail, Window } from './Window';
 import './class-windows.css';
 import { lessonStyleOf, type LessonStyle } from '../lib/lessonStyle';
 import { TrainingProfileFields, profileFromClass } from '../training/TrainingProfileFields';
@@ -9,7 +9,7 @@ import { ClassProfileFields, defaultProfile } from '../ai/ClassProfileFields';
 import { NSelect } from './Select';
 import { emailChoicesOf, nameChoicesOf, useMyOrg } from '../lib/admin';
 import { tr } from '../lib/terms';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { LevelPicker } from './LevelPicker';
 import { DEFAULT_CODES } from '../lib/annotations';
 import { updateClass, type ClassDoc, type Meeting, type MessagingMode, type NameShow } from '../lib/classes';
@@ -115,14 +115,7 @@ export function ClassSettingsDialog({ c, onClose }: { c: ClassDoc; onClose: () =
     else onClose();
   };
 
-  useEffect(() => {
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && (leaving ? setLeaving(false) : tryClose());
-    document.addEventListener('keydown', esc);
-    return () => document.removeEventListener('keydown', esc);
-  });
-
-  async function submit(e: FormEvent) {
-    e.preventDefault();
+  async function submit() {
     if (start && end && end < start) {setSection('about');setError('The finish date must be on or after the start date.');return;}
     if (link && !/^https:\/\/[^\s]+\.[^\s]+/i.test(link)) return setError('The meeting link should start with https://');
     setBusy(true);
@@ -138,11 +131,33 @@ export function ClassSettingsDialog({ c, onClose }: { c: ClassDoc; onClose: () =
   }
 
   return (
-    <div className="scrim" onMouseDown={(e) => e.target === e.currentTarget && tryClose()}>
-      <form className="dialog wide cs-dialog" role="dialog" aria-modal="true" aria-labelledby="cs-title" noValidate onSubmit={submit}>
-        <h2 id="cs-title">Class settings</h2>
-
-        <div className="cs-layout"><nav className="cs-navigation" role="tablist" aria-orientation="vertical" aria-label="Class settings sections" onKeyDown={event => {if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;event.preventDefault();const index = sections.findIndex(item => item.id === section);const next = sections[(index + (event.key === 'ArrowDown' ? 1 : sections.length - 1)) % sections.length];setSection(next.id);requestAnimationFrame(() => document.getElementById(`cs-nav-${next.id}`)?.focus());}}>{sections.map(item => <button type="button" role="tab" key={item.id} id={`cs-nav-${item.id}`} aria-controls={`cs-panel-${item.id}`} aria-selected={section === item.id} tabIndex={section === item.id ? 0 : -1} onClick={() => setSection(item.id)}><UiIcon name={item.icon} size={17}/>{item.label}</button>)}</nav><div className="cs-panels">
+    <Window
+      kicker="Class settings" title={c.name} label="Class settings" size="lg" steady className="cs-dialog" bodyClassName="wn-split"
+      onClose={() => (leaving ? setLeaving(false) : tryClose())} closeDisabled={busy} onSubmit={() => void submit()}
+      note={leaving
+        ? <span className="cs-foot-msg" role="alert">Close without saving? Your changes to this class will be lost.</span>
+        : error ? <span className="error cs-foot-msg" role="alert">{error}</span> : dirty ? 'You have unsaved changes.' : undefined}
+      actions={leaving ? (
+        <>
+          <button type="button" className="btn" onClick={() => setLeaving(false)} autoFocus>
+            Keep editing
+          </button>
+          <button type="button" className="btn set-danger" onClick={onClose}>
+            Close without saving
+          </button>
+        </>
+      ) : (
+        <>
+          <button type="button" className="btn" onClick={tryClose} disabled={busy}>
+            Cancel
+          </button>
+          <button type="submit" className="btn primary" disabled={busy}>
+            {busy ? 'Saving…' : 'Save changes'}
+          </button>
+        </>
+      )}>
+        {/* The sections down the left (the shared rail), one at a time on the right. */}
+        <div className="cs-layout"><WinRail label="Class settings sections" items={sections.map(item => ({ k: item.id, label: item.label, icon: item.icon }))} value={section} onChange={setSection} idFor={id => `cs-panel-${id}`} tabIdFor={id => `cs-nav-${id}`}/><div className="cs-panels">
         <section className="cs-panel" role="tabpanel" id="cs-panel-about" aria-labelledby="cs-nav-about" hidden={section !== 'about'}>
         <h3 className="cs-sec">About the class</h3>
 
@@ -384,31 +399,7 @@ export function ClassSettingsDialog({ c, onClose }: { c: ClassDoc; onClose: () =
         </div>
         <SpellingFields label="Class spelling" value={spelling} onChange={setSpelling} inherit/>
         </section></div></div>
-        <div className="cs-foot">
-          {leaving ? (
-            <>
-              <span className="cs-foot-msg" role="alert">Close without saving? Your changes to this class will be lost.</span>
-              <button type="button" className="btn" onClick={() => setLeaving(false)} autoFocus>
-                Keep editing
-              </button>
-              <button type="button" className="btn set-danger" onClick={onClose}>
-                Close without saving
-              </button>
-            </>
-          ) : (
-            <>
-              {error ? <span className="error cs-foot-msg" role="alert">{error}</span> : <span className="hint cs-foot-msg">{dirty ? 'You have unsaved changes.' : ''}</span>}
-              <button type="button" className="btn" onClick={tryClose} disabled={busy}>
-                Cancel
-              </button>
-              <button type="submit" className="btn primary" disabled={busy}>
-                {busy ? 'Saving…' : 'Save changes'}
-              </button>
-            </>
-          )}
-        </div>
-      </form>
-    </div>
+    </Window>
   );
 }
 
