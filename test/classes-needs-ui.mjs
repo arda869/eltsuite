@@ -140,6 +140,27 @@ try {
   await teacher.waitForFunction(({ cid, TASK }) => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).some(([k, v]) => k.startsWith(`classes/${cid}/answers/${TASK}_`) && v.responses?.w1 === 'An older postcard.' && v.waiting === true && v.toMark?.[0] === 'w1'), { cid: demo.classId, TASK });
   await teacher.goto(base + '/classes');
   await teacher.waitForFunction((cid) => [...document.querySelectorAll('.class-card')].some((c) => c.querySelector(`a[href="/class/${cid}"]`) && c.querySelector('.th-need.wait[data-need="mark"]')?.textContent?.replace(/\s+/g, ' ').trim() === '1 to mark'), demo.classId);
+  // The first time the Classes list shows a class in a browser, work from before the counts began
+  // is counted there too, without opening the class. Older answers with nothing to mark stay as
+  // they were.
+  const older = await teacher.evaluate(async ({ cid, ITEM, TASK }) => {
+    const fs = JSON.parse(localStorage.getItem('mockfs'));
+    const who = (name) => { const [k, v] = Object.entries(fs).find(([k, v]) => k.startsWith(`classes/${cid}/members/`) && v.displayName === name); return { uid: k.split('/').pop(), learnerId: v.learnerId }; };
+    const sara = who('Sara Lee'), ken = who('Ken Ho');
+    fs[`classes/${cid}/answers/${TASK}_${sara.uid}`] = { learnerUid: sara.uid, learnerId: sara.learnerId, itemId: ITEM, taskId: TASK, responses: { w1: 'A postcard from last year.' }, checked: true, score: 0, total: 0 };
+    fs[`classes/${cid}/answers/${TASK}_${ken.uid}`] = { learnerUid: ken.uid, learnerId: ken.learnerId, itemId: ITEM, taskId: TASK, responses: {}, checked: true, score: 0, total: 0 };
+    localStorage.setItem('mockfs', JSON.stringify(fs));
+    Object.keys(localStorage).filter((k) => k.startsWith('ll.waitingSettled:')).forEach((k) => localStorage.removeItem(k));
+    return { sara: `classes/${cid}/answers/${TASK}_${sara.uid}`, ken: `classes/${cid}/answers/${TASK}_${ken.uid}` };
+  }, { cid: demo.classId, ITEM, TASK });
+  await teacher.goto(base + '/classes');
+  await teacher.waitForFunction((cid) => [...document.querySelectorAll('.class-card')].some((c) => c.querySelector(`a[href="/class/${cid}"]`) && c.querySelector('.th-need.wait[data-need="mark"]')?.textContent?.replace(/\s+/g, ' ').trim() === '2 to mark'), demo.classId);
+  const [saraNow, kenNow] = await teacher.evaluate(({ sara, ken }) => { const fs = JSON.parse(localStorage.getItem('mockfs')); return [fs[sara], fs[ken]]; }, older);
+  assert.equal(saraNow.waiting, true, 'older work to mark is flagged from the Classes list');
+  assert.deepEqual(saraNow.toMark, ['w1']);
+  assert.equal(kenNow.waiting, undefined, 'an older answer with nothing to mark is left as it was');
+  assert.equal(kenNow.toMark, undefined);
+
   // Who is here drops off when a learner goes, without a reload: no heartbeat for over a minute.
   const quiet = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const watch = await quiet.newPage();
@@ -164,7 +185,7 @@ try {
   await watch.locator('.item-here').waitFor({ state: 'detached', timeout: 5000 });
   assert.equal(await watch.locator('.class-rail .rail-learners li.is-online').count(), 0, 'the online dot goes too');
   await quiet.close();
-  console.log('PASS: live counts of work to mark and corrections on the Classes list, none when nothing waits; class page rows show kind, progress, marking and who is here; older answers are counted; the state sits by each row’s buttons; who is here drops off when a learner goes. Firebase simulated.');
+  console.log('PASS: live counts of work to mark and corrections on the Classes list, none when nothing waits; class page rows show kind, progress, marking and who is here; older answers are counted, on the Classes list too; the state sits by each row’s buttons; who is here drops off when a learner goes. Firebase simulated.');
 } catch (e) {
   console.log(await teacher?.locator('body').innerText().catch(() => ''));
   throw e;

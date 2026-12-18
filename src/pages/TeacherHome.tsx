@@ -18,6 +18,7 @@ import { MainNav } from './ColleaguesPage';
 import { NewClassDialog } from '../components/NewClassDialog';
 import { LearnerActivity } from '../components/LearnerActivity';
 import { classNeeds, needsLabels, type NeedsAnswer } from '../lib/needs';
+import { useOlderWaitingFlagged } from '../lib/waitingSync';
 
 function greeting() {
   const h = new Date().getHours();
@@ -126,6 +127,8 @@ export function TeacherHome() {
   }, [deleted.length]);
   const { items, live } = useClassDetails(active.map((c) => c.id));
   const waiting = useClassWaiting(active.map((c) => c.id));
+  // Work from before the counts began is flagged once, in the classes I can mark.
+  useOlderWaitingFlagged(active.filter((c) => c.teacherId === user?.uid || c.coTeachers?.[user?.uid ?? '']?.role === 'co').map((c) => c.id), items);
 
   const learners = active.reduce((n, c) => n + (c.learnerCount ?? 0), 0);
   const firstName = (user?.displayName || user?.email?.split('@')[0] || '').split(' ')[0];
