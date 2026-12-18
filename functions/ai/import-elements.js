@@ -41,12 +41,14 @@ export function importRequirements(elements=[]){
    const kind=e.kind.slice(3),cards=d.cards??[];
    if(kind==='spot'&&(cards.length!==2||cards.some(card=>!card.picture)||!d.differences?.length))return [...explicit,'Spot the difference: add both pictures and mark differences before starting.'];
    if(cards.some(card=>!card.title?.trim()&&!card.text?.trim()&&!card.picture))return [...explicit,'Complete the empty communicative cards before starting.'];
-   if(['dominoes','memory'].includes(kind)&&cards.some(card=>!card.match&&!card.matchPicture))return [...explicit,'Add the matching half of each pair before starting.'];
+   if(['dominoes','memory','findPartner'].includes(kind)&&cards.some(card=>!card.match&&!card.matchPicture))return [...explicit,'Add the matching half of each pair before starting.'];
    if(kind==='bingo'&&cards.length<=d.gridSize*d.gridSize)return [...explicit,'Add more Bingo items than spaces on the card before starting.'];
    if(kind==='languageMaze'&&(!d.mazePath?.length||d.mazePath.some(n=>n<0||n>=cards.length)))return [...explicit,'Language maze: choose the correct path from Start to Finish before starting.'];
    if(kind==='logicGrid'&&(!(d.logicRows?.length>=2)||!(d.logicColumns?.length>=2)))return [...explicit,'Logic grid: add at least two row labels and two column labels before starting.'];
    if(kind==='formFill'&&cards.some(card=>['tick','choice'].includes(card.fieldKind)&&card.options?.length<2))return [...explicit,'Form completion: give choice and tick-box fields at least two options.'];
    if(kind==='survey'&&cards.some(card=>card.options.length<2||card.options.some(option=>!option.trim())))return [...explicit,'Give each survey question at least two answers before starting.'];
+   if(kind==='sealedBids'&&cards.some(card=>card.verdict==='incorrect'&&!card.correction?.trim()))return [...explicit,'Sealed bids: give the correct version of each incorrect sentence before starting.'];
+   if(kind==='caseConference'&&(!cards.some(card=>card.cardType==='evidence')||cards.filter(card=>card.cardType!=='evidence').length<2))return [...explicit,'Case conference: add the evidence and at least two roles before starting.'];
   }
   if(e.kind==='collab'&&e.data.scope==='group')return [...explicit,'Shared document: create the class groups or choose whole-class collaboration before making this task visible.'];
   return explicit;
@@ -81,8 +83,8 @@ export function nativeImportedElements(elements=[],prefix='import',{addBank=true
   else if(['drawcard','wheel','boxes'].includes(e.kind))nodes=[...paragraphs(e.prompt),{type:'randomPick',attrs:{id,mode:e.kind==='drawcard'?'cards':e.kind,repeat:d.repeat,play:'own',whoDraws:'teacher'},content:d.cards.map(c=>({type:'pickCard',attrs:{title:c.title},content:paragraphs(c.text)}))}];
   else if(e.kind==='speaking')nodes=[...paragraphs(e.prompt),{type:'speakingPractice',attrs:{id,...d,contextSeeded:true,contextApplied:true,feedbackMode:'task',focusOptions:[d.focus],lessonId:''}}];
   else if(e.kind.startsWith('ca-')){
-   const kind=e.kind.slice(3),settings={mode:'class'};
-   for(const field of ['boardStyle','boardCentre','mover','learnerCalls','gridSize','layout','lowLabel','highLabel','seconds','timerDirection','timerFor','timerSize','colours','pinsVisible','pinMove','memoryLayout','mazeCols','mazeDiagonal','logicRows','logicColumns','logicSolution','formTitle','formColumns'])if(d[field]!==undefined)settings[field]=d[field];
+   const kind=e.kind.slice(3),settings={mode:['compareAccounts','caseConference'].includes(kind)?'groups':'class',...(['compareAccounts','caseConference'].includes(kind)?{noCorrectAnswer:true}:{})};
+   for(const field of ['boardStyle','boardCentre','mover','learnerCalls','gridSize','layout','lowLabel','highLabel','seconds','timerDirection','timerFor','timerSize','colours','pinsVisible','pinMove','memoryLayout','mazeCols','mazeDiagonal','logicRows','logicColumns','logicSolution','formTitle','formColumns','budget','teamScoring','caseQuestion','caseOptions'])if(d[field]!==undefined)settings[field]=d[field];
    if(kind==='languageMaze')settings.mazePath=(d.mazePath??[]).map(n=>id+'_card'+n);
    if(kind==='spot')settings.differences=(d.differences??[]).map((difference,n)=>({id:id+'_difference'+n,...difference}));
    nodes=[{type:'communicativeActivity',attrs:{id,kind,instruction:d.instruction,settings},content:d.cards.map((card,n)=>communicativeCard(card,id,kind,n))}];

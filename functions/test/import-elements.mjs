@@ -26,7 +26,7 @@ const EDITOR_TO_IMPORT = {
   'pq-crossword': 'pq-crossword', 'pq-wordsearch': 'pq-wordsearch', 'pq-snake': 'pq-snake',
   'tt-analysis': 'tt-analysis', 'tt-plan': 'tt-plan', 'tt-loop': 'tt-loop', 'tt-rehearsal': 'tt-rehearsal', 'tt-exam': 'tt-exam',
   'tt-reflection': 'tt-reflection',
-  ...Object.fromEntries(['board','bingo','dominoes','memory','strips','cue','survey','findSomeone','ranking','opinion','spot','taboo','speaking','guessChart','languageMaze','logicGrid','formFill'].map(kind=>['communicative-'+kind,'ca-'+kind])),
+  ...Object.fromEntries(['board','bingo','dominoes','memory','strips','cue','survey','findSomeone','ranking','opinion','spot','taboo','speaking','guessChart','languageMaze','logicGrid','formFill','sealedBids','compareAccounts','findPartner','caseConference'].map(kind=>['communicative-'+kind,'ca-'+kind])),
 };
 
 test('every editor element maps to an import kind that exists', () => {
@@ -35,7 +35,7 @@ test('every editor element maps to an import kind that exists', () => {
 });
 
 test('AI import and Create with AI convert every communicative kind into editable native cards', () => {
-  const kinds=['board','bingo','dominoes','memory','strips','cue','survey','findSomeone','ranking','opinion','spot','taboo','speaking','guessChart','languageMaze','logicGrid','formFill'];
+  const kinds=['board','bingo','dominoes','memory','strips','cue','survey','findSomeone','ranking','opinion','spot','taboo','speaking','guessChart','languageMaze','logicGrid','formFill','sealedBids','compareAccounts','findPartner','caseConference'];
   for(const kind of kinds){
     const element=newImportElement('ca-'+kind,'');
     element.data.instruction='';
@@ -191,4 +191,33 @@ test('new element checks', () => {
   const stress = newImportElement('stress');
   stress.data = { syllables: ['to', 'day'], stressed: 3 };
   assert.throws(() => checkImportElements([stress], false));
+});
+
+test('sealed bids, compare two accounts, find your partner and case conference import ready to start', async () => {
+  const { configFromNode, validateActivity, importRequirements } = { ...(await import('../communicative/engine.js')), ...(await import('../ai/import-elements.js')) };
+  const make = (kind, data) => { const e = newImportElement('ca-' + kind, ''); e.data = { ...e.data, instruction: '', ...data }; return e; };
+  const card = (title, extra = {}) => ({ title, text: '', picture: '', alt: '', ...extra });
+  const elements = {
+    sealedBids: make('sealedBids', { budget: 200, teamScoring: true, cards: [card('She’s lived here since 2019.', { verdict: 'correct', correction: '', note: '' }), card('He suggested to take a taxi.', { verdict: 'incorrect', correction: 'He suggested taking a taxi.', note: 'suggest + -ing' })] }),
+    compareAccounts: make('compareAccounts', { cards: [card('What time did you meet?'), card('Where did you go?')] }),
+    findPartner: make('findPartner', { cards: [card('fall', { match: 'asleep', matchPicture: '', matchAlt: '' }), card('catch', { match: 'a cold', matchPicture: '', matchAlt: '' })] }),
+    caseConference: make('caseConference', { caseQuestion: 'Who should get the job?', caseOptions: ['Hire Maya', 'Hire Tom'], cards: [card('Interview notes', { text: 'Maya has café work. Tom speaks three languages.', cardType: 'evidence' }), card('Café owner', { text: 'You need weekend staff.', cardType: 'role' }), card('Head chef', { text: 'You want someone calm.', cardType: 'role' })] }),
+  };
+  for (const [kind, element] of Object.entries(elements)) {
+    assert.doesNotThrow(() => checkImportElements([element], false), kind);
+    assert.deepEqual(importRequirements([element]), [], kind);
+    const node = Object.values(nativeImportedElements([element], 'pair').activities)[0];
+    const config = configFromNode(node);
+    assert.deepEqual(validateActivity(config).map(i => i.message), [], kind);
+    assert.equal(config.settings.mode, ['compareAccounts', 'caseConference'].includes(kind) ? 'groups' : 'class', kind);
+  }
+  const bids = configFromNode(Object.values(nativeImportedElements([elements.sealedBids], 'pair').activities)[0]);
+  assert.deepEqual([bids.settings.budget, bids.settings.teamScoring, bids.items[1].verdict, bids.items[1].correction, bids.items[1].note], [200, true, 'incorrect', 'He suggested taking a taxi.', 'suggest + -ing']);
+  const conference = configFromNode(Object.values(nativeImportedElements([elements.caseConference], 'pair').activities)[0]);
+  assert.deepEqual([conference.settings.caseQuestion, conference.settings.caseOptions, conference.items.map(i => i.cardType)], ['Who should get the job?', ['Hire Maya', 'Hire Tom'], ['evidence', 'role', 'role']]);
+  // What a teacher still has to finish is named, not guessed.
+  const missing = make('sealedBids', { budget: 100, teamScoring: false, cards: [card('He suggested to take a taxi.', { verdict: 'incorrect', correction: '', note: '' })] });
+  assert.match(importRequirements([missing]).join(' '), /correct version of each incorrect sentence/);
+  const oneRole = make('caseConference', { caseQuestion: '', caseOptions: [], cards: [card('Notes', { cardType: 'evidence' }), card('Owner', { cardType: 'role' }), card('More notes', { cardType: 'evidence' })] });
+  assert.match(importRequirements([oneRole]).join(' '), /at least two roles/);
 });
