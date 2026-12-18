@@ -17,6 +17,8 @@ import './resourceDetail.css';
 import { recordResourceMetric } from './usageMetrics';
 import { useNavigate } from 'react-router-dom';
 import { lessonLiveApi } from './lessonLiveApi';
+import { ClassFitPanel } from './ClassFitPanel';
+import type { FitClass } from './classFit';
 
 type Zoom = 'fit' | 'width' | '100';
 type PreviewEntry = { id: string; title: string; audience: 'learner' | 'teacher'; image?: string; instructions?: string; instrDoc?: JSONContent | null; content?: JSONContent; versionLabel?: string };
@@ -90,7 +92,7 @@ const editorPreviewPages = (activity: HubActivity): PreviewEntry[] => {
   ];
 };
 
-export function ResourceDetail({ activity, collection: collectionOverride, onBack, saved = false, onSaveChange, preferredClassId }: { activity: HubActivity; collection?: HubCollection; onBack: () => void; saved?: boolean; onSaveChange?: () => void; preferredClassId?: string }) {
+export function ResourceDetail({ activity, collection: collectionOverride, onBack, saved = false, onSaveChange, preferredClassId, classes = [], pickedClassId }: { activity: HubActivity; collection?: HubCollection; onBack: () => void; saved?: boolean; onSaveChange?: () => void; preferredClassId?: string; classes?: FitClass[]; pickedClassId?: string }) {
   const navigate = useNavigate();
   const [liveBusy, setLiveBusy] = useState(false);
   const [liveError, setLiveError] = useState('');
@@ -116,6 +118,7 @@ export function ResourceDetail({ activity, collection: collectionOverride, onBac
   };
   const [dialog, setDialog] = useState<'print' | 'copy' | 'adapt' | null>(null);
   const aiEnabled = useAiPilot();
+  const canAdapt = aiEnabled && activity.id === 'otp-002';
   const collection = collectionOverride ?? collectionFor(activity.collectionId);
   const previewCount = previewPages.length;
   const ready = activity.status === 'ready' && previewCount > 0;
@@ -164,7 +167,7 @@ export function ResourceDetail({ activity, collection: collectionOverride, onBac
         </div>}
       </section>
       <nav className="rh-page-dots" aria-label="Preview pages">{previewPages.map((item, index) => <button key={item.id} type="button" aria-label={`Show ${item.title}`} aria-current={index === pageIndex ? 'page' : undefined} onClick={() => setPageIndex(index)}><span />{item.audience === 'teacher' ? 'Teacher' : index + 1}</button>)}</nav>
-      <aside className="rh-detail-aside"><div className="rh-detail-actions"><h2>Use this {activity.kind === 'lesson' ? 'lesson' : 'activity'}</h2>{standaloneLessonId && <><button type="button" className="rh-primary" disabled={liveBusy || liveHasCommunicativeActivity} onClick={() => void startLive()}>{liveBusy ? 'Starting…' : 'Start live with learners →'}</button>{liveHasCommunicativeActivity && <p className="rll-error">Teach communicative activities live from a Class lesson.</p>}<button type="button" className="rh-secondary" onClick={() => navigate(`/resource-hub/lesson/${encodeURIComponent(standaloneLessonId)}/history`)}>Teaching history</button>{liveError && <p role="alert" className="rll-error">{liveError}</p>}</>}<button type="button" className={standaloneLessonId ? 'rh-secondary' : 'rh-primary'} onClick={() => setDialog('print')}>Print {activity.kind === 'lesson' ? 'lesson' : 'activity'} pages <span aria-hidden="true">↗</span></button><button type="button" className="rh-secondary" onClick={() => setDialog('copy')}>Copy tasks to a Class</button>{aiEnabled && activity.id === 'otp-002' && <button type="button" className="rh-secondary" onClick={() => setDialog('adapt')}>✦ Adapt for my class</button>}{onSaveChange && <button type="button" className="rh-secondary rh-detail-save" aria-pressed={saved} onClick={() => { if (!saved) recordResourceMetric(activity.id, 'save'); onSaveChange(); }}>{saved ? '✓ Saved' : '♡ Save'}</button>}<p>Class copies include learner tasks and private teacher guidance.</p></div><details className="rh-detail-information"><summary>About this activity</summary><ResourceGlance activity={activity} /></details>
+      <aside className="rh-detail-aside"><div className="rh-detail-actions"><h2>Use this {activity.kind === 'lesson' ? 'lesson' : 'activity'}</h2>{standaloneLessonId && <><button type="button" className="rh-primary" disabled={liveBusy || liveHasCommunicativeActivity} onClick={() => void startLive()}>{liveBusy ? 'Starting…' : 'Start live with learners →'}</button>{liveHasCommunicativeActivity && <p className="rll-error">Teach communicative activities live from a Class lesson.</p>}<button type="button" className="rh-secondary" onClick={() => navigate(`/resource-hub/lesson/${encodeURIComponent(standaloneLessonId)}/history`)}>Teaching history</button>{liveError && <p role="alert" className="rll-error">{liveError}</p>}</>}<button type="button" className={standaloneLessonId ? 'rh-secondary' : 'rh-primary'} onClick={() => setDialog('print')}>Print {activity.kind === 'lesson' ? 'lesson' : 'activity'} pages <span aria-hidden="true">↗</span></button><button type="button" className="rh-secondary" onClick={() => setDialog('copy')}>Copy tasks to a Class</button>{canAdapt && <button type="button" className="rh-secondary" onClick={() => setDialog('adapt')}>✦ Adapt for my class</button>}{onSaveChange && <button type="button" className="rh-secondary rh-detail-save" aria-pressed={saved} onClick={() => { if (!saved) recordResourceMetric(activity.id, 'save'); onSaveChange(); }}>{saved ? '✓ Saved' : '♡ Save'}</button>}<p>Class copies include learner tasks and private teacher guidance.</p></div><ClassFitPanel activity={activity} classes={classes} pickedClassId={pickedClassId} canAdapt={canAdapt} /><details className="rh-detail-information"><summary>About this activity</summary><ResourceGlance activity={activity} /></details>
       </aside>
     </div>}
     {dialog === 'print' && <ResourcePrint activity={activity} collection={collection} onClose={() => setDialog(null)} />}

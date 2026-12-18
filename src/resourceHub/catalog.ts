@@ -45,6 +45,10 @@ export interface HubActivity {
   description?: string;
   leadIn?: string;
   authoredParts?: { id: string; title: string; audience: 'learner' | 'teacher'; lines: string[] }[];
+  /** Which kinds of class it suits, as an editor checked them. Missing: not checked yet. */
+  suits?: import('./classFit').HubSuits | null;
+  /** The published edition it came from (resourceHubPublished/{editionId}), for Adapt for my class. */
+  editionId?: string;
 }
 
 export interface HubCollection {
@@ -112,6 +116,8 @@ const fromSource = (source: SourceActivity): HubActivity => {
     // The full source document stays in Drive while the other 49 titles await editorial release.
     notes: [], worksheet: [],
     tags: kit ? ['mingle', 'experience', 'present perfect'] : [format, ...focus.split(/[;,]/)].filter(Boolean),
+    // A whole-class mingle: checked for adults and teenagers in groups, not one-to-one.
+    ...(kit ? { suits: { learners: ['adults', 'teens'], sizes: ['small', 'large'] } } : {}),
   };
 };
 

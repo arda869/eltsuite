@@ -391,3 +391,10 @@ html:root .shell.rhe-shell { padding-inline:12px; }
 .rhe-link-dialog h2 { margin: 0; }
 .rhe-link-dialog .rhe-card-intro { margin: 0; }
 .rhe-link-dialog .rhe-link-actions { display: flex; gap: 8px; align-items: center; }
+
+/* Which classes it suits (tracker 3.06): the tick, then one drop-down a row, lined up with the details above. */
+.rhe-suits-field { display: grid; gap: 12px; margin: 24px 0 0; padding: 16px 0 0; border: 0; border-top: 1px solid var(--line, #e4e1dc); min-width: 0; }
+.rhe-suits-field legend { float: left; width: 100%; margin-bottom: 4px; font-weight: 700; }
+.rhe-suits-rows { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.rhe-suits-rows label { display: flex; flex-direction: column; gap: 8px; min-width: 0; color: #625e54; font: 700 12px var(--sans); }
+@media (max-width: 760px) { .rhe-suits-rows { grid-template-columns: 1fr; } }

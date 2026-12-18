@@ -2,7 +2,7 @@ import { doc, onSnapshot, setDoc, type Unsubscribe } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import type { HubPage } from './catalog';
 
-export type HubStaticOverride = { id: 'otp-002'; title: string; summary: string; pages: HubPage[]; updatedAt: number; focus?: string; level?: string; minutes?: number; interaction?: string; prep?: 'No prep' | 'Print' | 'Print and cut'; mode?: 'Face-to-face and online' | 'Face-to-face only' | 'Online only'; energy?: 1 | 2 | 3 };
+export type HubStaticOverride = { id: 'otp-002'; title: string; summary: string; pages: HubPage[]; updatedAt: number; focus?: string; level?: string; minutes?: number; interaction?: string; prep?: 'No prep' | 'Print' | 'Print and cut'; mode?: 'Face-to-face and online' | 'Face-to-face only' | 'Online only'; energy?: 1 | 2 | 3; suits?: import('./classFit').HubSuits | null };
 const ref = () => doc(db, 'resourceHubStaticOverrides', 'otp-002');
 
 export function subscribeStaticKitOverride(onValue: (value: HubStaticOverride | null) => void, onError: (error: Error) => void): Unsubscribe {
