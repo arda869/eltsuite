@@ -27,9 +27,12 @@ export const activitySchema = obj({ title: text, rationale: text, differentiatio
 }), 1, 20) });
 // Task creation can use the same native, typed elements as worksheet import. Source-only
 // picture crops and invented external links are excluded; pictures use mediaPlan instead.
+// The clock is import-only for now: the creation contract is within 150 bytes of its request
+// allowance (test/ai/compact-schema.test.mjs), and one more element kind does not fit.
+const IMPORT_ONLY = ['picture', 'linkcard', 'investigation', 'clock'];
 export function taskCreationSchema(training = false) {
   const schema = structuredClone(activitySchema);
-  const excluded = new Set(['picture', 'linkcard', 'investigation']);
+  const excluded = new Set(IMPORT_ONLY);
   const kinds = IMPORT_ELEMENT_SCHEMA.anyOf.filter(branch => {
     const kind = branch.properties.kind.enum[0];
     return !excluded.has(kind) && (training || !kind.startsWith('tt-'));
@@ -55,7 +58,7 @@ export function taskCreationSchema(training = false) {
   return schema;
 }
 export const taskCreationCatalogue = (training=false) => IMPORT_TYPES.filter(t =>
-  !['picture', 'linkcard', 'investigation'].includes(t.kind) && (training || !t.kind.startsWith('tt-'))
+  !IMPORT_ONLY.includes(t.kind) && (training || !t.kind.startsWith('tt-'))
 ).map(t => `${t.kind}: ${t.label} — ${t.hint}`).join('\n');
 const nativeResponse=e=>{
   if(e.kind==='dialogue')return e.data.turns.some(turn=>turn.text.includes('___'));

@@ -20,10 +20,12 @@ const check = t => checkActivities(activity(t),{stages:[{id:'tool',minutes:10}]}
 test('task creation exposes each native editor/import element except source-only types', () => {
   const available = new Set(taskCreationSchema().$defs.importElement.anyOf.map(branch => branch.properties.kind.enum[0]));
   for (const type of IMPORT_TYPES) {
-    if (['picture','linkcard','investigation'].includes(type.kind) || type.kind.startsWith('tt-')) continue;
+    // The clock is import-only until the creation contract has room for it: it is within 150 bytes of its allowance.
+    if (['picture','linkcard','investigation','clock'].includes(type.kind) || type.kind.startsWith('tt-')) continue;
     assert.ok(available.has(type.kind), type.kind);
   }
   assert.ok(!available.has('picture'), 'generated images must use the media preparation path');
+  assert.ok(!available.has('clock'), 'the clock is imported, not yet created by AI');
   const wireSchema=compactSchema(generationSchema(taskCreationSchema()));
   assert.ok(wireSchema.$defs.importElement.anyOf.length>=available.size);
   assert.ok(Buffer.byteLength(JSON.stringify(wireSchema))<400_000,'the complete schema must fit in one provider request');

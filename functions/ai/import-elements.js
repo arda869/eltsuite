@@ -140,6 +140,12 @@ export function nativeImportedElements(elements=[],prefix='import',{addBank=true
    const slots=d.slots.map((x,k)=>({id:`${id}_c${k}`,day:x.day,time:d.view==='month'?'':(/^\d{2}:\d{2}$/.test(x.time)?x.time:`${pad(d.from)}:00`),text:x.blank?'':x.text,...(x.blank?{blank:true,answers:x.answers.filter(a=>a.trim())}:{})}));
    nodes=[...paragraphs(e.prompt),{type:'calendar',attrs:{id:id+'_cal',title:d.title,view:d.view,start:'',days:d.days,weekday:0,from:d.from,to:Math.max(d.to,d.from+1),step,mode:slots.some(x=>x.blank)?'slots':'read',shared:false,review:false,slots,expect:[]}}];
   }
+  else if(e.kind==='clock'){
+   // The clock (src/lib/clock.ts). "set" is a Set the time question; its answer stays in the node for splitKey.
+   const time=v=>{const m=/^\s*(\d{1,2}):(\d{2})\s*$/.exec(v??'');if(!m||Number(m[1])>24||Number(m[2])>59)return '';return `${Number(m[1])%12||12}:${m[2]}`;};
+   const set=d.mode==='set',shown=time(set?d.answer:d.time);
+   nodes=[...paragraphs(e.prompt),{type:'clock',attrs:{...(set?attrs:{id}),mode:set?'set':'show',time:set?'12:00':shown||'12:00',prompt:d.prompt,answer:set?shown:'',step:shown&&Number(shown.slice(-2))%5?1:5,numbers:true,digital:false}}];
+  }
   else if(e.kind==='panels')nodes=[...paragraphs(e.prompt),{type:'picturePanels',attrs:{id:id+'_pp',look:d.look,cols:d.cols||Math.min(4,d.panels.length)},content:d.panels.map((x,k)=>({type:'picturePanel',attrs:{badge:x.badge||'',bubble:x.bubble||'',reply:!!x.reply},content:[...(x.alt?[{type:'paragraph',content:[{type:'text',text:'Picture: '+x.alt}]}]:[]),...(x.lines??[]).map((l,j)=>answerLine(l,`${id}_p${k}_${j}`)),...(!x.alt&&!(x.lines??[]).length?[p('')]:[])]}))}];
   else if(e.kind==='cuecards')nodes=[...paragraphs(e.prompt),{type:'cueCards',attrs:{id:id+'_cue',layout:'cards',print:'inline',cards:d.cards.map((c,k)=>({id:`${id}_k${k}`,kicker:c.kicker||'',title:c.title||'',text:c.text,points:(c.points??[]).filter(p=>p.trim()),close:c.close||'',note:c.note||''}))}}];
   else if(e.kind==='linkcard')nodes=[...paragraphs(e.prompt),{type:'linkCard',attrs:{url:d.url,title:d.title,note:d.note}}];
