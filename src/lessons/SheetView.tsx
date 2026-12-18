@@ -55,6 +55,30 @@ function Piece({ css, html, className }: { css: string; html: string; className?
   return <div ref={ref} className={className} />;
 }
 
+/** One task as it prints, scaled to fit its panel. The SuiteScript window shows it beside the code. */
+export function SheetTaskPreview({ parts, html }: { parts: SheetParts; html: string }) {
+  const css = useShadowCss(parts.css);
+  const box = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState(0.5);
+  const width = PAGE.w - 2 * PAGE.side;
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const fit = () => setScale(Math.max(0.2, Math.min(1, (el.clientWidth - 32) / width)));
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [width]);
+  return (
+    <div ref={box} className="sh-task-preview">
+      <div className="sh-task-preview__paper" style={{ width, zoom: scale }}>
+        <Piece css={css} html={html} />
+      </div>
+    </div>
+  );
+}
+
 export type Zoom = 'width' | 'page';
 export function SheetView({ parts, blocks, after, zoom = 'width', focus, onMove, onBlank }: { parts: SheetParts; blocks: SheetBlock[]; after?: ReactNode; zoom?: Zoom; focus?: string; onMove?: (id: string, before: string | null) => void; onBlank?: () => void }) {
   const css = useShadowCss(parts.css);

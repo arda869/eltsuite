@@ -4,6 +4,7 @@ import { AI_ACTIONS, AI_ACTION_GROUPS, ALL_MODELS } from '../../functions/ai/mod
 import { addDoc, collection, doc, setDoc, getDoc, getDocs, updateDoc, deleteDoc, runTransaction } from 'firebase/firestore';
 import { ref, set } from 'firebase/database';
 import { db, rtdb } from '../../src/lib/firebase';
+import { suiteScriptExcerpt, validateExcerptResult, spliceExcerpt, excerptChanges } from '../../functions/ai/suite-script-excerpt.js';
 // Test-only callable stand-in. Production builds never import this module.
 export const getFunctions = () => ({});
 const mediaScriptSessions = new Map<string,number>();
@@ -578,6 +579,28 @@ export const httpsCallable = (_app: unknown, name: string) => async (d: any) => 
     if(d.action==='finish'){const feedback={focusFeedback:'You gave a reason for your choice using because.',evidence:['I would choose the park because it is quieter.'],communication:'You kept the conversation moving.',nextStep:'Add a second reason to develop your answer.',retryPrompt:'Another reason is…'};await setDoc(doc({},'classes',d.classId,'speakingActivities',d.activityId,'sessions',d.sessionId),{feedback,status:'complete',feedbackState:'complete'},{merge:true});return {data:{feedback}};}
   }
   if (name !== 'lessonAssistant') throw Error('Unsupported test callable');
+  if (d.action === 'suiteScriptRepair') {
+    // A fake fixer stands in for the model: it only sees the excerpt, like the real one.
+    const segments = suiteScriptExcerpt(d.source, d.problems);
+    if (!segments.length) throw Error('Fix with AI needs the line of at least one problem.');
+    localStorage.setItem('suiteRepair.request', JSON.stringify({ excerpts: segments, problems: d.problems, scope: d.scope }));
+    localStorage.setItem('suiteRepair.calls', String(Number(localStorage.getItem('suiteRepair.calls') || 0) + 1));
+    await new Promise(resolve => setTimeout(resolve, 150));
+    if (localStorage.getItem('suiteRepair.fail')) throw Error('The syntax repair could not be prepared. Your source and the last working lesson are unchanged. Try again or continue editing.');
+    const depth = (line: string) => { let n = 0, quoted = false; for (let i = 0; i < line.length; i++) { const c = line[i]; if (quoted) { if (c === '\\') i++; else if (c === '"') quoted = false; } else if (c === '"') quoted = true; else if ('([{'.includes(c)) n++; else if (')]}'.includes(c)) n--; } return n; };
+    const fix = (text: string) => {
+      const lines = text.split('\n').filter(line => !/^\s*SuiteScript v1\b/.test(line)).map(line => line.replace(/:\s*yes\b/g, ': true').replace(/:\s*no\b/g, ': false'));
+      const open = depth(lines.join('\n'));
+      // Only a short command left open on its own line is closed; a long block is left as it is.
+      const at = open > 0 ? lines.findIndex(line => /^\s*@/.test(line) && depth(line) > 0 && depth(line) === open && /["\w]\s*$/.test(line)) : -1;
+      if (at >= 0) lines[at] += ')'.repeat(open);
+      return lines.join('\n');
+    };
+    const value = { segments: segments.map(segment => ({ id: segment.id, text: fix(segment.text) })), summary: 'Closed the open command and used true for a yes or no setting.' };
+    const replacements = validateExcerptResult(value, segments);
+    const source = spliceExcerpt(d.source, segments, replacements);
+    return { data: { status: 'completed', suggestion: { source, summary: value.summary, lines: segments.reduce((sum, segment) => sum + segment.to - segment.from + 1, 0), changes: excerptChanges(segments, replacements) } } };
+  }
   if (['fileTaskAiDraft', 'fileTaskAiStatus', 'fileTaskAiApply'].includes(d.action)) {
     const fixture = JSON.parse(localStorage.getItem('fileAi.fixture') || 'null');
     if (!fixture) throw Error('No file AI fixture');

@@ -93,8 +93,8 @@ export function LessonPaperDivider({ split }: { split: ReturnType<typeof useLess
   }} onKeyDown={event => { if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') { event.preventDefault(); split.set(split.width + (event.key === 'ArrowLeft' ? -5 : 5)); } else if (event.key === 'Home') { event.preventDefault(); split.reset(); } }} />;
 }
 
-export function LessonSuiteScriptMenu({ onTask, onLesson, disabledTask = false, disabledLesson = false }: { onTask: () => void; onLesson: () => void; disabledTask?: boolean; disabledLesson?: boolean }) {
-  return <button type="button" className="btn small-btn lesson-script-menu" aria-label="SuiteScript" data-tip="SuiteScript" aria-haspopup="menu" onClick={event => openMenuAt(event.currentTarget, [{ label: 'Edit selected task as SuiteScript…', icon: 'suiteScript', disabled: disabledTask, onClick: onTask }, { label: 'Edit lesson as SuiteScript…', icon: 'suiteScript', disabled: disabledLesson, onClick: onLesson }])}><SuiteScriptIcon name="task" /><span className="lesson-script-label">SuiteScript</span></button>;
+export function LessonSuiteScriptMenu({ onTask, onLesson, onOwnAi, disabledTask = false, disabledLesson = false }: { onTask: () => void; onLesson: () => void; onOwnAi?: () => void; disabledTask?: boolean; disabledLesson?: boolean }) {
+  return <button type="button" className="btn small-btn lesson-script-menu" aria-label="SuiteScript" data-tip="SuiteScript" aria-haspopup="menu" onClick={event => openMenuAt(event.currentTarget, [{ label: 'Edit selected task as SuiteScript…', icon: 'suiteScript', disabled: disabledTask, onClick: onTask }, { label: 'Edit lesson as SuiteScript…', icon: 'suiteScript', disabled: disabledLesson, onClick: onLesson }, ...(onOwnAi ? ['sep' as const, { label: 'Use your own AI…', icon: 'ai', onClick: onOwnAi }] : [])])}><SuiteScriptIcon name="task" /><span className="lesson-script-label">SuiteScript</span></button>;
 }
 
 /** An idle task shows its teacher answer view while the same editor stays mounted. */

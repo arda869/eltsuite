@@ -159,7 +159,7 @@
 .ss-source__codebox { background: var(--ss-bg); }
 .ss-source__gutter { flex-basis: 52px; border-right: 1px solid #252e37; color: #5d7181; font-size: 12.5px; }
 .ss-source__current { background: #212a33; border-left-color: var(--ss-accent); }
-.ss-source__highlight, .ss-source__textarea { padding: 14px 20px 60px; font-size: 13px; }
+.ss-source__highlight, .ss-source__textarea { padding: 14px 20px 60px; font-size: var(--ss-font, 13px); }
 .ss-source__highlight .ss-command { color: #eba57c; }
 .ss-source__highlight .ss-string { color: #b9dcb4; }
 .ss-source__highlight .ss-key { color: #93c9d0; }

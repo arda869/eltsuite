@@ -7,7 +7,7 @@ import './trust.css';
 // Each page starts with a short version in plain words, then the detail. Keep them true to the
 // code: when a service, a stored item or a retention period changes, change it here too.
 
-export const TRUST_UPDATED = '9 December 2026';
+export const TRUST_UPDATED = '18 December 2026';
 const MAIL = 'arda@eltsuite.com';
 const Mail = ({ subject }: { subject?: string }) => <a href={`mailto:${MAIL}${subject ? `?subject=${encodeURIComponent(subject)}` : ''}`}>{MAIL}</a>;
 
@@ -56,6 +56,7 @@ export const TRUST: TrustDoc[] = [
       { id: 'ai', h: 'AI tools', body: <>
         <p>AI tools are switched on by your organisation or by us, and each one has a clear job. When you use one, we send what that job needs, such as your request, the material you chose and the level of the class. We don’t send learners’ names unless the job is about a learner’s work, such as speaking feedback or a learning report.</p>
         <p>We ask our AI providers not to store requests, and their business terms say they don’t use them to train their models. Teacher’s Companion only reads what your Companion settings allow. Read more in <Link to="/ai-and-your-teaching">AI and your teaching</Link>.</p>
+        <p>“Use your own AI” copies your request, our SuiteScript guide and the task or lesson you choose, so you can paste them into an AI chat you already use. We don’t send anything to that chat: the links only open it in a new tab. That chat isn’t part of ELT Suite and follows its own terms. Don’t paste learners’ names or answers into it.</p>
       </> },
       { id: 'where', h: 'Where it’s stored', body: <p>ELT Suite runs on Google Cloud (Firebase). Some of our providers are in the United States. When information leaves the UK or the European Economic Area, we rely on the safeguards the law provides, such as the UK–US data bridge, the EU–US Data Privacy Framework or standard contractual clauses.</p> },
       { id: 'keep', h: 'How long we keep it', body: <ul>
@@ -140,7 +141,7 @@ export const TRUST: TrustDoc[] = [
     sections: [
       { id: 'what', h: 'What we keep in your browser', body: <table className="tr-table"><thead><tr><th>What</th><th>Why</th><th>How long</th></tr></thead><tbody>
         <tr><td>Sign-in (Firebase)</td><td>Keeps you signed in, and remembers your email while you open a sign-in link</td><td>Until you sign out</td></tr>
-        <tr><td>Your choices</td><td>Appearance, paper size, sound volume, toolbar layout, your organisation’s colour and similar settings</td><td>Until you change them or clear site data</td></tr>
+        <tr><td>Your choices</td><td>Appearance, paper size, sound volume, toolbar layout, the size of windows you pop out, your organisation’s colour and similar settings</td><td>Until you change them or clear site data</td></tr>
         <tr><td>Drafts and recovery</td><td>Keeps unsaved work safe if your connection drops</td><td>Until the work is saved</td></tr>
         <tr><td>Search</td><td>Words from your messages and documents, so search is quick. Kept on this device only.</td><td>Updated as you work</td></tr>
         <tr><td>Flashcard progress</td><td>Which cards you know and which you’re still learning, so you can carry on where you stopped. In a class, it’s also kept with the class so the teacher can see it.</td><td>Until you start the set again or clear site data</td></tr>

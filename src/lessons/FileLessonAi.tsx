@@ -15,7 +15,7 @@ const call = httpsCallable<Record<string, unknown>, Reply>(getFunctions(undefine
 const labels: Record<Mode, string> = { next: 'Make a task with AI', edit: 'Edit task with AI', differentiate: 'Differentiate task', answers: 'Fill missing answers' };
 
 export const FILE_AI_NEXT = 'elt:file-lesson-ai-next';
-export function FileLessonAi({ fileId, selectedTaskId, beforeOpen, onApplied }: { fileId: string; selectedTaskId?: string; beforeOpen: () => Promise<void>; onApplied: (taskId: string) => void }) {
+export function FileLessonAi({ fileId, selectedTaskId, beforeOpen, onApplied, onOwnAi }: { fileId: string; selectedTaskId?: string; beforeOpen: () => Promise<void>; onApplied: (taskId: string) => void; onOwnAi?: () => void }) {
   const enabled = useAiPilot();
   const [mode, setMode] = useState<Mode | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -98,6 +98,7 @@ export function FileLessonAi({ fileId, selectedTaskId, beforeOpen, onApplied }: 
         {!selectedTaskId && <span className="hint">Select a task to edit, differentiate or fill its answers.</span>}
         {!enabled && <span className="hint">AI tools need access enabled for your account.</span>}
         <span className="hint">Learner insights appear in Classes, where learner responses are available.</span>
+        {onOwnAi && <><hr className="lesson-support-sep" /><button type="button" className="btn small-btn" onClick={onOwnAi}>Use your own AI…</button></>}
       </div>
     </details>
     {mode && dialogOpen && <div className="scrim" onMouseDown={event => { if (event.target === event.currentTarget) close(); }}>

@@ -152,10 +152,11 @@ jobs:
         run: node test/inline-pdf-audit.mjs
       - name: December editor, activity and A4 regression checks
         run: |
-          node --test test/a4-fit-model.test.mjs test/suite-script.test.mjs test/suite-script-apply.test.mjs test/suite-script-export.test.mjs test/suite-script-copy.test.mjs test/suite-script-resolve.test.mjs
+          node --test test/a4-fit-model.test.mjs test/suite-script.test.mjs test/suite-script-apply.test.mjs test/suite-script-export.test.mjs test/suite-script-copy.test.mjs test/suite-script-resolve.test.mjs test/suite-script-own-ai.test.mjs test/live-answers-place.test.mjs
           node test/communicative-december.mjs
           node test/a4-fit-ui.mjs
           node test/suite-script-structure-ui.mjs
+          node test/suitescript-popouts-ui.mjs
 
       - name: Resource Hub fits each class, Adapt for my class and Hub ideas in tasks (Firebase and AI simulated)
         run: node test/hub-fit-ui.mjs
