@@ -306,6 +306,8 @@ test('Designer print tools: resized copy, guides and bleed, page choice, checks 
       await design.waitForFunction(() => document.querySelectorAll('.dz-pguide.locked').length === 3);
       assert.equal(await props.getByRole('button', { name: 'Add a guide across' }).isDisabled(), true);
       assert.equal(await props.getByRole('button', { name: /Remove the guide down the page/ }).isDisabled(), true);
+      assert.equal(await props.getByRole('textbox', { name: /Guide down the page/ }).isDisabled(), true, 'a locked guide can’t be moved from the settings either');
+      assert.equal(await design.getByRole('separator', { name: /Guide down the page/ }).getAttribute('tabindex'), '-1', 'nor with the keyboard');
       await props.getByText('Lock guides').click();
       await props.getByText('Hide guides').click();
       await design.waitForFunction(() => document.querySelectorAll('.dz-pguide').length === 0);
@@ -694,6 +696,13 @@ test('Designer print tools: resized copy, guides and bleed, page choice, checks 
       await bulkWin.locator('.dz-bulk-sum').getByText('1 ready · 0 need attention · 1 made').waitFor({ timeout: 30000 });
       await design.waitForTimeout(400);
       await fitsScreen(design, bulkWin, 'Make in bulk');
+      // Making the card: what was made is said above the two buttons, which stay side by side in reach.
+      await bulkWin.getByRole('button', { name: 'Make 1 card' }).click();
+      const madeNote = bulkWin.getByRole('status').filter({ hasText: '1 card made, after page 4.' });
+      await madeNote.waitFor({ timeout: 60000 });
+      await bulkWin.locator('.dz-bulk-sum').getByText('0 ready · 0 need attention · 2 made').waitFor();
+      await inView(madeNote, 'on a phone, what was made is in view above the buttons');
+      await fitsScreen(design, bulkWin, 'Make in bulk, after making');
       await bulkWin.getByRole('textbox', { name: 'Row 1, word' }).scrollIntoViewIfNeeded();
       await shot(design, '5.02-D05-bulk-phone');
       await design.keyboard.press('Escape');
@@ -762,7 +771,7 @@ test('Designer print tools: resized copy, guides and bleed, page choice, checks 
       await props.getByRole('button', { name: 'Make in bulk…' }).click();
       const bulkWin = design.getByRole('dialog', { name: 'Make in bulk' });
       await bulkWin.getByRole('textbox', { name: /Paste from a spreadsheet/ }).fill('word,definition,picture\nplum,A small purple fruit.,\napple,A round fruit.,\nfig,,fig.png\nkiwi,A small green fruit.,https://pictures.example/kiwi.png');
-      await bulkWin.locator('.dz-bulk-sum').getByText('1 ready · 2 need attention · 1 made').waitFor({ timeout: 30000 });
+      await bulkWin.locator('.dz-bulk-sum').getByText('1 ready · 1 needs attention · 2 made').waitFor({ timeout: 30000 });
       await axeClean(design, '.dz-win', `Make in bulk (${theme})`);
       if (theme === 'dark') {
         await bulkWin.getByRole('textbox', { name: 'Row 1, word' }).scrollIntoViewIfNeeded();
