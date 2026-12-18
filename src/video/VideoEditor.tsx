@@ -780,6 +780,7 @@ export function VideoEditor({ initialFile, classId, onSaved, onBack }: Props) {
         <input
           className="sx-name"
           aria-label="Video name"
+          size={Math.max(8, p.title.length + 1)}
           value={p.title}
           maxLength={160}
           onChange={(e) => edit({ ...p, title: e.target.value })}

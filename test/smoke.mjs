@@ -3713,6 +3713,15 @@ const J = {
     const video = await zones();
     check(video, 'Video editor');
     if (video.app !== 'Video editor' || video.list.map((t) => t.name).join('|') !== 'Shortcuts|Save project|Export|Done' || !video.list[3].primary || !video.list[2].menu) throw Error('Video editor tools: ' + JSON.stringify(video));
+    // Where you are: the save state sits by the video's name, not halfway across the bar.
+    const statusGap = await p.evaluate(() => {
+      const input = document.querySelector('.sx-bar .sx-name'), cs = getComputedStyle(input), c = document.createElement('canvas').getContext('2d');
+      c.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+      const textEnd = input.getBoundingClientRect().left + parseFloat(cs.paddingLeft) + c.measureText(input.value).width;
+      const next = (document.querySelector('.sx-bar .vx-test-badge') ?? document.querySelector('.sx-bar .vx-status')).getBoundingClientRect();
+      return Math.round(next.left - textEnd);
+    });
+    if (statusGap > 24) throw Error(`The Video editor's save state is ${statusGap} px from the video's name, not beside it`);
     await p.getByRole('button', { name: 'Shortcuts', exact: true }).click();
     await p.getByRole('dialog', { name: /keyboard shortcuts/i }).waitFor();
     await p.keyboard.press('Escape');
