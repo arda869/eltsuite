@@ -28,3 +28,11 @@
 .dz-map-key-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 30px;gap:6px;align-items:center}
 .dz-map-key-row input{min-width:0}
 .dz-map-key-row>button{height:30px;border:1px solid var(--hair-strong,#d6d3cd);border-radius:8px;background:var(--paper,#fff);cursor:pointer}
+
+/* Layers grouped by type, each group folding away under its drawn chevron. */
+.dz-layer-group { display: grid; gap: 4px; }
+.dz-layer-group + .dz-layer-group { margin-top: 4px; }
+.dz-layer-group-head { display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 0 4px; border: 0; border-radius: 8px; background: transparent; color: var(--dz-muted,#77717a); font: 700 12px var(--sans,Arial,sans-serif); text-align: left; cursor: pointer; }
+.dz-layer-group-head:hover { background: color-mix(in srgb, var(--dz,#8c6ca7) 7%, var(--dz-panel,#fff)); color: var(--dz-ink,#302e31); }
+.dz-layer-group-head > span { flex: 1; min-width: 0; }
+.dz-layer-group-head > small { display: grid; place-items: center; min-width: 20px; height: 20px; padding: 0 4px; box-sizing: border-box; border-radius: 10px; background: color-mix(in srgb, var(--dz,#8c6ca7) 12%, var(--dz-panel,#fff)); color: var(--dz-ink,#302e31); font: 700 11px var(--sans,Arial,sans-serif); }

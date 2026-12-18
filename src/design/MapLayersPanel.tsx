@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { Chevron } from '../components/Chevron';
 import type { MapItem, MapItemKind } from './figures';
 import { arrangeMapItems, type MapArrangement } from './mapLayout';
 import { MapSymbolIcon } from './MapSymbolLibrary';
@@ -15,8 +16,18 @@ const kindNames: Partial<Record<MapItemKind, string>> = {
   road: 'Road', river: 'River', footpath: 'Footpath', wall: 'Wall', fence: 'Fence',
   zone: 'Area', building: 'Building', room: 'Room', water: 'Water', roundabout: 'Roundabout',
   tree: 'Tree', gate: 'Gate', bridge: 'Bridge', compass: 'North arrow', icon: 'Symbol',
-  marker: 'Letter marker', label: 'Text label',
+  marker: 'Letter marker', label: 'Text label', area: 'Area or field', tower: 'Tower or circle', door: 'Door', key: 'Key',
 };
+// Layers are grouped by type, in the order the map draws them: what lies on top comes first.
+const LAYER_GROUPS: { id: string; name: string; kinds: MapItemKind[] }[] = [
+  { id: 'letters', name: 'Letters and labels', kinds: ['marker', 'label', 'compass', 'key'] },
+  { id: 'symbols', name: 'Map symbols', kinds: ['icon'] },
+  { id: 'buildings', name: 'Buildings and rooms', kinds: ['building', 'room', 'tower', 'zone'] },
+  { id: 'walls', name: 'Walls, fences and doors', kinds: ['wall', 'fence', 'gate', 'door'] },
+  { id: 'roads', name: 'Roads and paths', kinds: ['road', 'footpath', 'bridge', 'roundabout'] },
+  { id: 'nature', name: 'Water and green spaces', kinds: ['river', 'water', 'tree', 'area'] },
+];
+const groupOf = (kind: MapItemKind) => LAYER_GROUPS.find(group => group.kinds.includes(kind))?.id ?? 'letters';
 const arrangementButtons: { action: MapArrangement; text: string; needs: number }[] = [
   { action: 'align-left', text: 'Left', needs: 2 },
   { action: 'align-centre', text: 'Centre', needs: 2 },
@@ -50,16 +61,23 @@ const labelFor = (item: MapItem) => item.label?.trim() || (item.kind === 'icon' 
 
 export function MapLayersPanel({ items, selectedIds, onSelectIds, onChangeItems }: LayersProps) {
   const [message, setMessage] = useState('');
+  const [folded, setFolded] = useState<string[]>([]);
   const lastIndex = useRef<number | null>(null);
   const selectable = items.filter(item => !item.locked && !item.hidden);
   const selected = new Set(selectedIds);
   const unlockedCount = items.filter(item => selected.has(item.id) && !item.locked).length;
-  const ordered = [...items].reverse();
+  const groups = LAYER_GROUPS.map(group => ({ ...group, items: [...items].reverse().filter(item => groupOf(item.kind) === group.id) })).filter(group => group.items.length);
+  const ordered = groups.flatMap(group => group.items);
   const setOne = (id: string, patch: Partial<MapItem>) => onChangeItems(items.map(item => item.id === id ? { ...item, ...patch } : item));
+  // Forward and backward swap a layer with the next one of its own type, the only ones it can cover.
+  const neighbour = (index: number, direction: 1 | -1) => {
+    for (let next = index + direction; next >= 0 && next < items.length; next += direction) if (groupOf(items[next].kind) === groupOf(items[index].kind)) return next;
+    return -1;
+  };
   const moveLayer = (id: string, direction: 1 | -1) => {
     const index = items.findIndex(item => item.id === id);
-    const next = index + direction;
-    if (index < 0 || next < 0 || next >= items.length) return;
+    const next = index < 0 ? -1 : neighbour(index, direction);
+    if (index < 0 || next < 0) return;
     const copy = [...items];
     [copy[index], copy[next]] = [copy[next], copy[index]];
     onChangeItems(copy);
@@ -98,7 +116,9 @@ export function MapLayersPanel({ items, selectedIds, onSelectIds, onChangeItems 
     <div className="dz-layer-heading"><div><strong>Layers</strong><span>{items.length}</span></div></div>
     {items.length ? <>
       <div className="dz-layer-list" role="group" aria-label="Map object layers">
-        {ordered.map((item, rowIndex) => <div className={`dz-layer-row${selected.has(item.id) ? ' is-selected' : ''}${item.hidden ? ' is-hidden' : ''}`} key={item.id}>
+        {groups.map(group => { const open = !folded.includes(group.id); return <div className="dz-layer-group" role="group" aria-label={group.name} key={group.id}>
+        <button type="button" className="dz-layer-group-head" aria-expanded={open} onClick={() => setFolded(value => open ? [...value, group.id] : value.filter(id => id !== group.id))}><Chevron side open={open} /><span>{group.name}</span><small>{group.items.length}</small></button>
+        {open && group.items.map(item => { const rowIndex = ordered.indexOf(item), place = group.items.indexOf(item); return <div className={`dz-layer-row${selected.has(item.id) ? ' is-selected' : ''}${item.hidden ? ' is-hidden' : ''}`} key={item.id}>
           <label className="dz-layer-check"><input type="checkbox" checked={selected.has(item.id)} disabled={item.locked || item.hidden} onChange={() => selectRow(item.id, rowIndex, true, false)} aria-label={`Select ${labelFor(item)}`} /></label>
           <button type="button" className="dz-layer-main" disabled={item.locked || item.hidden} onClick={event => selectRow(item.id, rowIndex, event.metaKey || event.ctrlKey, event.shiftKey)} aria-pressed={selected.has(item.id)} title={`${labelFor(item)} · ${item.groupId ? 'Grouped · ' : ''}${item.locked ? 'Locked · ' : ''}${kindNames[item.kind]}`}>
             <LayerPicture item={item} /><span className="dz-layer-name">{labelFor(item)}</span>
@@ -106,10 +126,11 @@ export function MapLayersPanel({ items, selectedIds, onSelectIds, onChangeItems 
           <div className="dz-layer-actions">
             <button type="button" onClick={() => setOne(item.id, { hidden: !item.hidden })} aria-label={`${item.hidden ? 'Show' : 'Hide'} ${labelFor(item)}`} title={item.hidden ? 'Show layer' : 'Hide layer'}><ActionIcon name={item.hidden ? 'show' : 'hide'} /></button>
             <button type="button" onClick={() => setOne(item.id, { locked: !item.locked })} aria-label={`${item.locked ? 'Unlock' : 'Lock'} ${labelFor(item)}`} title={item.locked ? 'Unlock layer' : 'Lock layer'}><ActionIcon name={item.locked ? 'unlock' : 'lock'} /></button>
-            <button type="button" onClick={() => moveLayer(item.id, 1)} disabled={rowIndex === 0} aria-label={`Move ${labelFor(item)} forward`} title="Move forward"><ActionIcon name="up" /></button>
-            <button type="button" onClick={() => moveLayer(item.id, -1)} disabled={rowIndex === ordered.length - 1} aria-label={`Move ${labelFor(item)} backward`} title="Move backward"><ActionIcon name="down" /></button>
+            <button type="button" onClick={() => moveLayer(item.id, 1)} disabled={place === 0} aria-label={`Move ${labelFor(item)} forward`} title="Move forward"><ActionIcon name="up" /></button>
+            <button type="button" onClick={() => moveLayer(item.id, -1)} disabled={place === group.items.length - 1} aria-label={`Move ${labelFor(item)} backward`} title="Move backward"><ActionIcon name="down" /></button>
           </div>
-        </div>)}
+        </div>; })}
+        </div>; })}
       </div>
       <div className="dz-layer-select-actions"><button type="button" onClick={() => onSelectIds(selectable.map(item => item.id))} disabled={!selectable.length}>Select all</button><button type="button" onClick={() => onSelectIds([])} disabled={!selectedIds.length}>Clear selection</button></div>
       <div className="dz-layer-group-actions"><button type="button" onClick={group} disabled={unlockedCount < 2}>Group selected</button><button type="button" onClick={ungroup} disabled={!items.some(item => selected.has(item.id) && item.groupId)}>Ungroup</button></div>
