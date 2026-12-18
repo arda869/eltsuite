@@ -4,6 +4,7 @@ import { db } from './firebase';
 import { allTeacherClasses } from './coteach';
 import type { ClassDoc } from './classes';
 import { openChat, sendMsg, type Chat, type Person } from './chat';
+import { onModeChange } from './lessonModeSwitch';
 
 // Lessons in Files: every lesson made in a class appears there by itself, in Classes, then a
 // folder for the class and one for each topic. They stay where the class puts them. A lesson can
@@ -33,28 +34,45 @@ export function useClassLessons(uid?: string) {
       );
       if (!dead) setList(out);
     })();
-    // Lessons colleagues share with me.
+    // Lessons colleagues share with me. Each is watched, so a change there (its title, or switching it
+    // between online and face-to-face) shows here at once.
+    const watching = new Map<string, () => void>();
+    const shared = new Map<string, ClassLesson>();
+    const publish = () => { if (!dead) setWithMe([...shared.values()]); };
     const off = onSnapshot(
       query(collection(db, 'classes'), where('lessonEditorIds', 'array-contains', uid)),
-      async (s) => {
-        const got: ClassLesson[] = [];
-        await Promise.all(
-          s.docs.map(async (c) => {
-            const ids = ((c.data().lessonEditors ?? {})[uid] ?? []) as string[];
-            for (const itemId of ids) {
-              const it = await getDoc(doc(db, 'classes', c.id, 'items', itemId)).catch(() => null);
-              if (!it?.exists() || !(uid in (it.data().editors ?? {}))) continue;
-              got.push({ type: (it.data().type ?? 'lesson') as LessonType, classId: c.id, className: String(c.data().name ?? ''), itemId, title: String(it.data().title ?? 'Lesson'), topic: '', at: 0, editors: it.data().editors ?? {}, shared: true, owner: String(c.data().teacherName ?? '') });
-            }
-          }),
-        );
-        if (!dead) setWithMe(got);
+      (s) => {
+        const want = new Set<string>();
+        for (const c of s.docs) {
+          const ids = ((c.data().lessonEditors ?? {})[uid] ?? []) as string[];
+          for (const itemId of ids) {
+            const key = c.id + '/' + itemId;
+            want.add(key);
+            if (watching.has(key)) continue;
+            const className = String(c.data().name ?? ''), owner = String(c.data().teacherName ?? '');
+            watching.set(key, onSnapshot(doc(db, 'classes', c.id, 'items', itemId), (it) => {
+              const v = it.data();
+              if (!it.exists() || !v || !(uid in (v.editors ?? {}))) shared.delete(key);
+              else shared.set(key, { ...(v.mode === 'online' || v.mode === 'f2f' ? { mode: v.mode as 'online' | 'f2f' } : {}), type: (v.type ?? 'lesson') as LessonType, classId: c.id, className, itemId, title: String(v.title ?? 'Lesson'), topic: '', at: 0, editors: v.editors ?? {}, shared: true, owner });
+              publish();
+            }, () => { shared.delete(key); publish(); }));
+          }
+        }
+        for (const [key, stop] of watching) if (!want.has(key)) { stop(); watching.delete(key); shared.delete(key); }
+        publish();
       },
       () => {},
     );
+    // This teacher's own switches, in this tab or another, show in the list straight away.
+    const stopModes = onModeChange(({ at, mode }) => {
+      if ('fileId' in at || dead) return;
+      setList((cur) => cur && cur.map((l) => (l.classId === at.classId && l.itemId === at.itemId ? { ...l, mode } : l)));
+    });
     return () => {
       dead = true;
       off();
+      stopModes();
+      watching.forEach((stop) => stop());
     };
   }, [uid]);
   return { list, withMe };

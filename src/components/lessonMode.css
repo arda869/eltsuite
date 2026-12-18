@@ -1,0 +1,10 @@
+/* Online or face-to-face (lib/lessonMode). One switch, 30 px like every small control, with the
+   screen and board icons that the lesson has in every list. */
+.lesson-mode-switch { display: inline-flex; height: 30px; box-sizing: border-box; }
+.lesson-mode-switch button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 26px; padding: 0 12px; font-size: 12.5px; }
+.lesson-mode-switch button:disabled { cursor: default; }
+.lesson-mode-switch button:disabled:not(.on) { opacity: .55; }
+.lesson-mode-switch button.on .ui-icon { color: var(--accent); }
+.task-list > .lesson-mode-switch { display: flex; margin: 0 8px 12px; }
+.task-list > .lesson-mode-switch button { flex: 1; }
+.item-mode .lesson-mode-switch { height: 30px; }

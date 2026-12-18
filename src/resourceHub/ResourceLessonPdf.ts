@@ -7,6 +7,7 @@ import { worksheetHtml } from '../lib/worksheetHtml';
 import { worksheetPdf } from '../lib/pdfMake';
 import { sheetPictures, sheetSounds } from '../lib/sheetMedia';
 import { openPdf } from '../pdf/pdfData';
+import { drawTextLayer, pdfPageWords } from '../lib/pdfText';
 import type { JSONContent } from '@tiptap/react';
 
 type Options = { activity: HubActivity; collection?: HubCollection; learnerIds: string[]; teacherIds: string[]; copies: number; paper: 'a4' | 'letter'; colour: 'colour' | 'mono' };
@@ -78,6 +79,8 @@ export async function makeResourceLessonPdf({ activity, collection, learnerIds, 
         if (!first) out.addPage();
         first = false;
         out.addImage(canvas.toDataURL('image/jpeg', .9), 'JPEG', 0, 0, out.internal.pageSize.getWidth(), out.internal.pageSize.getHeight());
+        // The page's words, kept as hidden text over its picture so the PDF stays searchable.
+        drawTextLayer(out, await pdfPageWords(page, viewport), { ml: 0, mt: 0, k: out.internal.pageSize.getWidth() / canvas.width, from: 0, unitPt: 72 / 25.4 });
       }
     } finally { await document.destroy(); }
     return first;

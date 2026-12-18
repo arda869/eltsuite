@@ -789,10 +789,12 @@
   background: #1b1a18;
   border-bottom: 1px solid var(--studio-line);
 }
+/* The name is as wide as its words, so the save state sits beside it (board 09: where you are). */
 .vx .sx-name {
-  width: min(420px, 40vw);
-  min-width: 150px;
-  max-width: 420px;
+  flex: 0 1 auto;
+  width: auto;
+  min-width: 8ch;
+  max-width: min(420px, 40vw);
   height: 36px;
   padding: 0 10px;
   background: transparent;

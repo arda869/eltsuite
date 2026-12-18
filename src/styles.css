@@ -132,6 +132,9 @@ h1, h2, h3 { font-family: var(--serif); font-weight: 500; margin: 0; }
 .menu .who { padding: 8px 10px 10px; border-bottom: 1px solid var(--hair); margin-bottom: 4px; display: flex; flex-direction: column; }
 .menu button { text-align: left; padding: 7px 10px; border: 0; border-radius: 8px; background: transparent; cursor: pointer; }
 .menu button:hover { background: var(--selected); }
+/* A greyed-out item looks greyed out: muted, no hand, no hover. */
+.menu button:disabled { color: var(--muted); cursor: default; }
+.menu button:disabled:hover { background: transparent; }
 
 /* Teacher home */
 .home { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
@@ -3174,6 +3177,12 @@ textarea.lesson-title { display: block; width: 100%; resize: none; overflow: hid
 .when-chip.past { color: var(--soft); }
 .item-menu { right: 0; left: auto; min-width: 210px; }
 .item-extra { padding-left: 84px; gap: 10px; }
+/* On a phone the opened row wraps under the title, so the date, the online or face-to-face switch and the
+   video link all stay on the screen. */
+@media (max-width: 640px) {
+  .item-extra { padding-left: 0; gap: 8px; flex-wrap: wrap; min-width: 0; }
+  .item-extra .item-link { flex: 1 1 200px; min-width: 0; }
+}
 
 /* Class page header: name and code on the left, the cover on the right (like the learner home) */
 .class-hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 44%); min-height: 156px; background: var(--card, #fff); border: 1px solid var(--hair); border-radius: 18px; overflow: hidden; }
@@ -6261,6 +6270,51 @@ input.fd-name:hover { box-shadow: 0 0 0 1px var(--hair); }
 .dp-kind { display: grid; place-items: center; color: var(--dp); }
 @media (max-width: 900px) { .sx-suite .suite-mark > span:not(.app-logo) { display: none; } }
 .sx-act.on { background: #2a2825; }
+/* 1.20 The Recording and Video editors' bars, built like every top bar (board 09): where you are, then
+   the tools (36 px, label beside the icon, only the main action filled), then your things after a
+   hairline. 8 px between controls; narrower windows keep the icons and show names as tooltips. */
+:root .sx-bar:has(> .sx-tools) { gap: 8px; flex-wrap: nowrap; }
+.sx-fill { flex: 1; min-width: 0; }
+.sx-tools, .sx-yours { display: inline-flex; align-items: center; gap: 8px; flex: none; }
+.sx-tool { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 36px; min-width: 36px; box-sizing: border-box; padding: 0 14px; border: 1px solid #3a3733; border-radius: 10px; background: transparent; color: var(--studio-ink); font: 600 13px var(--sans); white-space: nowrap; cursor: pointer; }
+.sx-tool > svg { flex: none; }
+.sx-tool:hover:not(:disabled), .sx-tool.on { background: #2a2825; border-color: #4a4641; }
+.sx-tool:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
+.sx-tool:disabled { opacity: .4; cursor: default; }
+.sx-tool-ic { width: 36px; padding: 0; }
+.sx-tool.primary { background: var(--accent); border-color: var(--accent); color: #1b1a18; }
+.sx-tool.primary:hover:not(:disabled) { background: var(--accent-text); border-color: var(--accent-text); }
+.sx-tool .ui-chevron { color: var(--studio-dim); }
+.sx-tool.sx-tool-rec { color: #ff8a80; border-color: #6b3a35; }
+.sx-dv { width: 1px; height: 24px; background: var(--studio-line); flex: none; }
+.sx-bar .sx-yours :is(.icon-tool, .help-menu-trigger) { width: 36px; height: 36px; min-width: 36px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 10px; background: transparent; color: var(--studio-dim); box-shadow: none; }
+.sx-bar .sx-yours :is(.icon-tool, .help-menu-trigger):hover, .sx-bar .sx-yours .icon-tool.on { background: #2a2825; color: var(--studio-ink); }
+/* The Recordings pages around the editor (upload, saved) have the same light bar, in the same order. */
+.studio-bar .studio-bar-done { height: 36px; min-height: 36px; }
+.studio-bar .sx-dv { background: var(--hair); }
+.studio-bar .sx-yours .help-menu-trigger { border-radius: 10px; }
+@media (max-width: 1179px) {
+  .sx-tool:not(.primary) .sx-tool-l { display: none; }
+  .sx-tool:not(.primary):not(.sx-tool-ic) { padding: 0 10px; gap: 4px; }
+}
+/* Tablets and small windows: the app's icon stands for its name, the title takes what room is left, and
+   the bar stays as wide as the window even when the rows under it are wider, so every tool stays within
+   reach. A phone that opens an editor anyway gets the tools on a line of their own. */
+@media (max-width: 900px) {
+  html:root .sx-suite .suite-mark > span:not(.app-logo) { display: none; }
+  :root .sx-bar:has(> .sx-tools) { max-width: 100vw; box-sizing: border-box; }
+  :root .sx-bar:has(> .sx-tools) .sx-suite { width: auto; }
+  :root .sx-bar:has(> .sx-tools) .sx-name { flex: 1 1 6ch; min-width: 6ch; max-width: none; }
+  .sx-bar:has(> .sx-tools) .sx-fill { display: none; }
+}
+@media (max-width: 640px) {
+  html:root .sx-bar:has(> .sx-tools) { flex-wrap: wrap; row-gap: 8px; height: auto; }
+  .sx-bar:has(> .sx-tools) .sx-dv { display: none; }
+  .sx-bar:has(> .sx-tools) .sx-yours { order: 1; }
+  .sx-bar:has(> .sx-tools) .sx-tools { order: 2; flex: 1 1 100%; flex-wrap: wrap; }
+  /* The script panel opens under both lines of the bar. */
+  .sx:has(> .sx-bar > .sx-tools) > .recording-transcript { top: 105px; }
+}
 .sx-keys { position: absolute; z-index: 45; top: calc(100% + 6px); right: 16px; width: min(760px, calc(100vw - 32px)); max-height: calc(100dvh - 120px); overflow-y: auto; padding: 16px 18px; border-radius: 14px; background: #24221f; box-shadow: 0 0 0 1px #3a3733, 0 18px 40px rgba(0, 0, 0, .5); color: var(--studio-ink); }
 .sx-keys-h { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
 .sx-keys-h strong { font: 500 18px var(--serif); }
@@ -6285,6 +6339,8 @@ input.fd-name:hover { box-shadow: 0 0 0 1px var(--hair); }
 body:has(.sx) .ctx-menu { background: #24221f; border-color: #3a3733; box-shadow: 0 18px 40px rgba(0, 0, 0, .55); }
 body:has(.sx) .ctx-item { color: #ece7e1; }
 body:has(.sx) .ctx-item:hover:not(:disabled) { background: #2f2d29; }
+/* The item with keyboard focus stays dark in the editors' menus, so its words can be read. */
+body:has(.sx) .ctx-item:is(:focus, :focus-visible) { background: #2f2d29; }
 body:has(.sx) .ctx-item .ui-icon { color: #e9a77d; }
 body:has(.sx) .ctx-hint { color: rgba(236, 231, 225, .5); }
 body:has(.sx) .ctx-sep { background: #3a3733; }
@@ -8721,12 +8777,12 @@ html:has(.msg), body:has(.msg) { overflow: hidden; overscroll-behavior: none; he
 
 /* In teaching view, the reading and question columns own their scrolling. */
 @media(min-width:901px){
-  .classes-shell .lesson-layout:has(.teach-bar){overflow:hidden;min-height:0}
-  .classes-shell .lesson-layout:has(.teach-bar)>.center-col{min-width:0;min-height:0;overflow:hidden}
-  .classes-shell .lesson-layout:has(.teach-bar) .task-frame{min-height:0}
-  .classes-shell .lesson-layout:has(.teach-bar) .frame-body:has(.task-columns.separate){display:flex;flex-direction:column;overflow:hidden;min-height:0}
-  .classes-shell .lesson-layout:has(.teach-bar) .task-columns.separate{flex:1;min-height:0;height:auto;align-items:stretch;overflow:hidden}
-  .classes-shell .lesson-layout:has(.teach-bar) .task-columns.separate>.col{min-width:0;min-height:0;height:auto;max-height:none;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;overflow-wrap:anywhere}
+  .classes-shell .lesson-layout.teaching{overflow:hidden;min-height:0}
+  .classes-shell .lesson-layout.teaching>.center-col{min-width:0;min-height:0;overflow:hidden}
+  .classes-shell .lesson-layout.teaching .task-frame{min-height:0}
+  .classes-shell .lesson-layout.teaching .frame-body:has(.task-columns.separate){display:flex;flex-direction:column;overflow:hidden;min-height:0}
+  .classes-shell .lesson-layout.teaching .task-columns.separate{flex:1;min-height:0;height:auto;align-items:stretch;overflow:hidden}
+  .classes-shell .lesson-layout.teaching .task-columns.separate>.col{min-width:0;min-height:0;height:auto;max-height:none;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;overflow-wrap:anywhere}
 }
 
 /* Resources uses the available canvas while retaining room for focus rings. */
@@ -8887,6 +8943,8 @@ body .dp .cd-main.has-nav.has-nav .dn { padding-left: max(12px, calc(var(--page-
 .pdff-ocr-bar { flex: 0 0 160px; height: 6px; border-radius: 99px; background: var(--surface, #eee); overflow: hidden; }
 .pdff-ocr-bar i { display: block; height: 100%; background: var(--accent, #c8764a); transition: width .3s; }
 .pdff-err { margin: 8px 16px 0; }
+/* While scanned pages are read for a download: what is happening, and the way to download now. */
+.pdff-reading { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 
 /* PDF search. Every control in the row is 32px high. */
 .pdff-find { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 8px 16px 0; padding: 6px 10px; border: 1px solid var(--hair); border-radius: 12px; background: var(--paper); color: var(--muted); }
@@ -9427,6 +9485,45 @@ details[open] > summary.chevron-after::after { transform: rotate(180deg); }
 @media (max-width: 1179px) {
   .suite-topbar :is(.tbar-label, .lesson-script-label, .sp-launch-label, .sp-launch kbd) { display: none; }
   .suite-topbar .sp-launch { width: 36px; padding: 0; justify-content: center; }
+}
+/* 1.20 Teaching has one top bar (board 09): how many learners are in the lesson sits by its name, and Sync
+   class, the timer, Activities and Show sit with the other tools. Labels give way to icons when narrow.
+   Full screen puts the top bar away, so the same tools sit in one strip over the task (.teach-over-task). */
+:is(.suite-topbar, .teach-over-task) .tb-online { display: inline-flex; align-items: center; gap: 6px; }
+:is(.suite-topbar, .teach-over-task) .tb-signals { flex: none; margin-left: 0; }
+:is(.suite-topbar, .teach-over-task) .tb-teach { display: inline-flex; align-items: center; gap: 8px; flex: none; }
+:is(.suite-topbar, .teach-over-task) .tb-teach :is(.tb-sync, .tb-more) { height: 36px; min-height: 36px; box-sizing: border-box; gap: 8px; padding: 0 12px; white-space: nowrap; }
+:is(.suite-topbar, .teach-over-task) .tb-teach :is(.sync-who, .picking-name) { height: 36px; box-sizing: border-box; }
+:is(.suite-topbar, .teach-over-task) .tb-menu { min-width: 240px; }
+:is(.suite-topbar, .teach-over-task) .tb-menu button { white-space: nowrap; }
+.tb-menu kbd { margin-left: auto; padding-left: 16px; font: 600 11px var(--sans); color: var(--muted); }
+.teach-over-task { flex: none; flex-wrap: nowrap; padding: 8px; margin: 8px 0; position: relative; z-index: 7; }
+.teach-over-task .tb-teach .icon-tool { width: 36px; min-width: 36px; height: 36px; min-height: 36px; padding: 0; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; }
+.teach-over-task .tb-status { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; padding-right: 8px; min-width: 0; color: var(--soft); font: 500 12px var(--sans); white-space: nowrap; }
+/* While teaching, the video room's note gives way to the class's tools (its name stays as a tooltip). */
+@media (max-width: 1599px) { .suite-topbar:has(.tb-teach) .vc-soon .vc-pending-label { display: none; } }
+.suite-topbar:has(.tb-teach) .crumbs { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* While teaching the bar holds more, so on a laptop its labels give way to icons (their names stay as
+   tooltips) before the class and lesson name is cut short. Sync class keeps its words longest: they say
+   who is following. */
+@media (max-width: 1439px) {
+  .suite-topbar:has(.tb-teach) :is(.tb-more .tbar-label, .lesson-script-label, .sp-launch-label, .sp-launch kbd) { display: none; }
+  .suite-topbar:has(.tb-teach) .sp-launch { width: 36px; padding: 0; justify-content: center; }
+  .suite-topbar .tb-teach .tb-more { padding: 0 10px; }
+}
+@media (max-width: 1319px) {
+  .suite-topbar .tb-teach .tb-sync .tbar-label { display: none; }
+  .suite-topbar .tb-teach .tb-sync { padding: 0 10px; }
+}
+@media (max-width: 900px) { :is(.suite-topbar, .teach-over-task) .tb-online { display: none; } }
+@media (max-width: 640px) {
+  :is(.suite-topbar, .teach-over-task) .tb-teach { gap: 4px; }
+  :is(.suite-topbar, .teach-over-task) .tb-teach .tbar-label { display: none; }
+  :is(.suite-topbar, .teach-over-task) .tb-teach :is(.tb-sync, .tb-more) { width: 36px; padding: 0; justify-content: center; }
+  :is(.suite-topbar, .teach-over-task) .tb-teach .tb-more .ui-chevron { display: none; }
+  :is(.suite-topbar, .teach-over-task) .tb-teach .sync-who { max-width: 96px; }
+  /* The class's tools take the room: the place name, squeezed to a sliver past the edge, gives way. */
+  html:root .suite-topbar:has(.tb-teach) > .crumbs { display: none; }
 }
 
 /* Classes list: today first (board 17 B) */

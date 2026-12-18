@@ -40,10 +40,11 @@ const DesignFile = lazy(() => import('../design/DesignerFile').then((m) => ({ de
 // sharing, and the whole window for writing.
 
 // The same page icon the file has in My Files, so the tab and the file look alike.
-export function DocIcon({ kind }: { kind: DocKind }) {
+// A lesson file shows whether it is taught online (a screen) or face-to-face (a board).
+export function DocIcon({ kind, sub }: { kind: DocKind; sub?: string }) {
   return (
     <span className="dp-icon" aria-hidden="true">
-      <FileIcon kind={kind} size={24} label={false} />
+      <FileIcon kind={kind} size={24} label={false} sub={sub} />
     </span>
   );
 }

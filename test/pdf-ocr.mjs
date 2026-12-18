@@ -90,6 +90,50 @@ const saved = await getDocument({ data: new Uint8Array(fs.readFileSync(path)) })
 const text = (await (await saved.getPage(1)).getTextContent()).items.map((i) => i.str).join(' ');
 assert.match(text, /Lisbon/, 'the downloaded PDF can be searched');
 console.log('PASS OCR on a scanned PDF, its text layer, and a searchable download with highlights');
+// Every PDF download is searchable: a scan whose text was never read is read as the PDF is made.
+const unread = await p.evaluate(async (b64) => {
+  const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+  const { openPdf, pageSizes, saveFilePdf } = await import('/src/pdf/pdfData.ts'); const { newSharedDoc } = await import('/src/lib/sharedDocs.ts');
+  const pages = await pageSizes(await openPdf(bytes)); const id = await newSharedDoc({ uid: 'teacher1', name: 'Arda' }, 'pdf', 'Travel stories (scan, not read)'); await saveFilePdf(id, bytes, pages); return id;
+}, b64);
+await p.evaluate(id => { history.pushState({}, '', '/doc/' + id); dispatchEvent(new PopStateEvent('popstate')); }, unread);
+await p.getByRole('button', { name: 'Read the text' }).waitFor({ timeout: 30000 });
+// A text box is drawn as a picture; its words go in as hidden text too.
+await p.getByRole('radio', { name: 'Text', exact: true }).click();
+const sheet2 = await p.locator('.pdf-pagewrap').first().boundingBox();
+await p.mouse.click(sheet2.x + sheet2.width * 0.3, sheet2.y + 60); // the empty top margin, on screen
+await p.locator('.pdf-box').first().waitFor().catch(async (e) => { await p.screenshot({ path: out.replace('.png', '-box.png') }); throw e; });
+await p.keyboard.type('Harbour notes for the class');
+await p.locator('.pdf-box', { hasText: 'Harbour notes for the class' }).waitFor();
+await p.keyboard.press('Escape');
+const dl2 = p.waitForEvent('download', { timeout: 180000 }); await p.getByRole('button', { name: /Download PDF/ }).click(); const f2 = await dl2; const path2 = out.replace('.png', '-unread.pdf'); await f2.saveAs(path2);
+const savedUnread = await getDocument({ data: new Uint8Array(fs.readFileSync(path2)) }).promise;
+const unreadText = (await (await savedUnread.getPage(1)).getTextContent()).items.map((i) => i.str).join(' ');
+assert.match(unreadText, /Lisbon/, 'a scanned page not read yet is read as the PDF is downloaded');
+assert.match(unreadText, /Harbour\s+notes\s+for\s+the\s+class/, 'a text box on the page can be searched in the download');
+console.log('PASS a scanned PDF downloaded before its text was read, and its text box, can be searched');
+// A long scan does not hold the download back: Download now saves it with the pages read so far.
+const long = await PDFDocument.create(); const scan = await long.embedJpg(Buffer.from(jpg, 'base64'));
+for (let n = 0; n < 6; n++) long.addPage([595.28, 841.89]).drawImage(scan, { x: 0, y: 0, width: 595.28, height: 841.89 });
+const longId = await p.evaluate(async (b64) => {
+  const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+  const { openPdf, pageSizes, saveFilePdf } = await import('/src/pdf/pdfData.ts'); const { newSharedDoc } = await import('/src/lib/sharedDocs.ts');
+  const pages = await pageSizes(await openPdf(bytes)); const id = await newSharedDoc({ uid: 'teacher1', name: 'Arda' }, 'pdf', 'A long scan'); await saveFilePdf(id, bytes, pages); return id;
+}, Buffer.from(await long.save()).toString('base64'));
+await p.evaluate(id => { history.pushState({}, '', '/doc/' + id); dispatchEvent(new PopStateEvent('popstate')); }, longId);
+await p.getByRole('button', { name: 'Read the text' }).waitFor({ timeout: 30000 });
+const dl3 = p.waitForEvent('download', { timeout: 180000 }); await p.getByRole('button', { name: /Download PDF/ }).click();
+await p.getByText(/Reading scanned page 1 of 6, so you can search the PDF/).waitFor({ timeout: 60000 });
+await p.screenshot({ path: out.replace('.png', '-reading.png') });
+await p.getByRole('button', { name: 'Download now', exact: true }).click();
+const f3 = await dl3; const path3 = out.replace('.png', '-long.pdf'); await f3.saveAs(path3);
+const savedLong = await getDocument({ data: new Uint8Array(fs.readFileSync(path3)) }).promise;
+assert.equal(savedLong.numPages, 6, 'the download has every page');
+const lastText = (await (await savedLong.getPage(6)).getTextContent()).items.map((i) => i.str).join(' ');
+assert.doesNotMatch(lastText, /Lisbon/, 'Download now does not wait for the last pages to be read');
+await p.getByText(/Reading scanned page/).waitFor({ state: 'detached', timeout: 30000 });
+assert.equal(await p.getByRole('button', { name: /Download PDF/ }).isDisabled(), false, 'Download is ready again');
+console.log('PASS Download now saves a long scan without waiting for every page to be read');
 } finally {
   await b?.close();
   if (vite) { try { process.kill(-vite.pid); } catch { vite.kill(); } }

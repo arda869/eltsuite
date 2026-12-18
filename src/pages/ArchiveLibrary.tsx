@@ -17,6 +17,7 @@ import { allTeacherClasses, canEdit } from '../lib/coteach';
 import { theme } from '../lib/themes';
 import type { ClassDoc } from '../lib/classes';
 import { hasCollab } from '../lib/copy';
+import { lessonModeOf, modeOfItem, MODE_LABEL } from '../lib/lessonMode';
 import { Loader } from '../components/Loader';
 import { UiIcon } from '../components/UiIcon';
 import { CopyDialog } from '../components/CopyDialog';
@@ -245,7 +246,7 @@ function DocCard({ d, shared, folders }: { d: SharedDoc; shared: boolean; folder
     <a href={`/doc/${d.id}`} target="_blank" rel="noopener" className={'al-doc fd-doc k-' + d.kind} onContextMenu={(e) => menu.length && openMenu(e, menu)}>
       <span className={'al-doc-art k-' + d.kind}>
         {d.kind === 'flash' || d.kind === 'pd' || d.kind === 'lesson' ? (
-          <DocIcon kind={d.kind} />
+          <DocIcon kind={d.kind} sub={d.kind === 'lesson' ? modeOfItem(d) ?? undefined : undefined} />
         ) : false ? (
           null
         ) : (
@@ -549,15 +550,18 @@ export function ArchiveShared({ uid }: { uid: string }) {
         </div>
       ) : (
         <div className="al-list">
-          {list.map((s) => (
+          {list.map((s) => {
+            // A shared lesson says online or face-to-face in its icon and in words, as My Files does.
+            const taught = (s.kind ?? 'lesson') === 'lesson' ? (s.item ? modeOfItem(s.item) : lessonModeOf({ mode: s.lessonMode })) : null;
+            return (
             <div key={s.id} className="al-row" style={{ ['--cc' as string]: 'var(--accent)' }}>
-              <FileIcon kind={(s.kind ?? 'lesson') as FileKind} size={30} label={false} />
+              <FileIcon kind={(s.kind ?? 'lesson') as FileKind} size={30} label={false} sub={taught ?? undefined} />
               <span className="al-main">
                 <Link to={`/s/${s.id}`} className="al-title">
                   {s.title}
                 </Link>
                 <span className="al-meta">
-                  <span>{SKIND[s.kind ?? 'lesson'].label}</span>
+                  <span>{taught ? `${MODE_LABEL[taught]} lesson` : SKIND[s.kind ?? 'lesson'].label}</span>
                   {tab === 'in' ? (
                     <span>from {s.ownerName}</span>
                   ) : (
@@ -584,7 +588,8 @@ export function ArchiveShared({ uid }: { uid: string }) {
                 )}
               </span>
             </div>
-          ))}
+            );
+          })}
         </div>
       )}
       {managing && <ShareDialog what={{ kind: managing.kind, title: managing.title, src: managing.src, item: managing.item, archive: managing.archive }} onClose={() => setManaging(null)} />}

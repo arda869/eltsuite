@@ -1,9 +1,11 @@
 import { openPdf } from '../pdf/pdfData';
 import { monoContours } from './monoPrint';
+import { drawTextLayer, pdfPageWords } from '../lib/pdfText';
 
 export type PdfSlice = { bytes: Uint8Array; from?: number; through?: number; repeat?: number };
 
-/** Merge rendered pages without reading or changing the source PDFs. */
+/** Merge rendered pages without reading or changing the source PDFs. Each page's words go along as
+ * hidden text over its picture, so the print pack can be searched and copied. */
 export async function mergePrintPdfs(slices: PdfSlice[], paper: 'a4' | 'letter', monochrome: boolean): Promise<{ bytes: Uint8Array; pages: number }> {
   const { jsPDF } = await import('jspdf');
   let out: import('jspdf').jsPDF | null = null;
@@ -30,6 +32,7 @@ export async function mergePrintPdfs(slices: PdfSlice[], paper: 'a4' | 'letter',
         const scale = Math.min(width / canvas.width, height / canvas.height);
         const drawW = canvas.width * scale, drawH = canvas.height * scale;
         out.addImage(canvas.toDataURL(monochrome ? 'image/png' : 'image/jpeg', .88), monochrome ? 'PNG' : 'JPEG', (width - drawW) / 2, (height - drawH) / 2, drawW, drawH, undefined, 'FAST');
+        drawTextLayer(out, await pdfPageWords(page, viewport), { ml: (width - drawW) / 2, mt: (height - drawH) / 2, k: scale, from: 0, unitPt: 72 / 25.4 });
         canvas.width = 0; canvas.height = 0;
       }
     }

@@ -1,4 +1,3 @@
-import { HelpMenu } from '../help/HelpMenu';
 import { ScriptEditor } from '../media/ScriptEditor';
 import { saveScript } from '../editor/MediaNode';
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
@@ -10,6 +9,7 @@ import { Loader } from '../components/Loader';
 import { findUses, loadManifest, loadTeacherManifest, replaceSound, soundUrl, useArchive, type ArchiveItem, type Manifest } from '../lib/archive';
 import { bufferOf, decodeSound } from '../lib/sound';
 import { SoundEditor, type SavedSound, type SoundSource } from '../media/SoundEditor';
+import { EditorBarYours } from '../media/EditorBar';
 import { openProject, parseProject } from '../media/trackStore';
 import { setFileFavicon } from '../components/FileIcon';
 
@@ -33,13 +33,14 @@ function StudioBar({ app, where, status, children }: { app: string; where: React
         <SuiteMark app={app} color={RECORDINGS_COLOR} iconKey="recordings" />
       </Link>
       <span className="studio-where">{where}</span>
-      <span style={{ flex: 1 }} />
       {status}
+      <span style={{ flex: 1 }} />
+      {/* Built like every top bar (board 09): where you are, what you can do here, then your things. */}
       {children}
-      <HelpMenu />
-      <button type="button" className="btn small-btn" onClick={() => (window.opener ? window.close() : (window.location.href = '/my-files'))}>
+      <button type="button" className="btn studio-bar-done" onClick={() => (window.opener ? window.close() : (window.location.href = '/my-files'))}>
         Done
       </button>
+      <EditorBarYours />
     </header>
   );
 }

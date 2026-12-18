@@ -12,7 +12,7 @@ import { placeAtPointer } from './placeMenu';
 // <MenuHost/> is mounted once, next to the dialogs.
 
 export type MenuItem = { label: string; icon?: string; onClick: () => void; danger?: boolean; disabled?: boolean; hint?: string } | 'sep';
-type Open = { x: number; y: number; items: MenuItem[]; kbd?: boolean; anchorTop?: number; sheet?: boolean } | null;
+type Open = { x: number; y: number; items: MenuItem[]; kbd?: boolean; anchorTop?: number; sheet?: boolean; onClose?: () => void } | null;
 // On phones a menu is an action sheet: it rises from the bottom, with big rows and Cancel.
 const phoneSheet = () => typeof window !== 'undefined' && window.matchMedia('(max-width: 640px)').matches;
 
@@ -26,11 +26,12 @@ export function openMenu(e: React.MouseEvent | MouseEvent, items: MenuItem[]) {
   setter({ x: e.clientX, y: e.clientY, items: list, sheet: phoneSheet() });
 }
 
-// For a button that opens the same menu (the "…" on a card): opens under the button.
-export function openMenuAt(el: HTMLElement, items: MenuItem[]) {
+// For a button that opens the same menu (the "…" on a card): opens under the button. onClose runs
+// when it closes, so the button can turn its chevron back.
+export function openMenuAt(el: HTMLElement, items: MenuItem[], onClose?: () => void) {
   const r = el.getBoundingClientRect();
   // Opened from the keyboard (the button has focus): the first item gets it.
-  setter?.({ x: r.left, y: r.bottom + 4, anchorTop: r.top, items, kbd: document.activeElement === el && !phoneSheet(), sheet: phoneSheet() });
+  setter?.({ x: r.left, y: r.bottom + 4, anchorTop: r.top, items, kbd: document.activeElement === el && !phoneSheet(), sheet: phoneSheet(), onClose });
 }
 
 export function MenuHost() {
@@ -38,6 +39,10 @@ export function MenuHost() {
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
   const ref = useRef<HTMLDivElement>(null);
   useMenuKeys(ref, open, () => setOpen(null), !!open?.kbd);
+  useEffect(() => {
+    const done = open?.onClose;
+    return done ? () => done() : undefined;
+  }, [open]);
   useLayoutEffect(() => {
     setter = setOpen;
     // Never the browser's menu: anywhere the app has no menu of its own, this one.

@@ -39,6 +39,10 @@ const P: Record<string, ReactNode> = {
   task: <><rect x="5" y="3.5" width="14" height="17" rx="1.5" /><path d="M8.5 8.5h7M8.5 12h7M8.5 15.5h4" /></>,
   groups: <><circle cx="9" cy="8" r="2.7" /><circle cx="16.5" cy="9" r="2.2" /><path d="M3.8 18.5a5.2 5.2 0 0 1 10.4 0" /><path d="M14 13.6a4.4 4.4 0 0 1 6.2 4.4" /></>,
   present: <><rect x="3.5" y="4.5" width="17" height="12" rx="1.5" /><path d="M12 16.5V20M8.5 20h7" /><path d="M10.5 8.3v4.4l3.8-2.2z" strokeLinejoin="round" /></>,
+  // Lesson modes (lib/lessonMode), as on the lesson files' icons (FileMarks): online is a screen with a
+  // play mark on its stand; face-to-face is the classroom board on its easel, with written lines.
+  lessonOnline: <><rect x="3.5" y="4" width="17" height="11" rx="2" /><path d="M10.4 7.3v4.4l3.8-2.2z" strokeLinejoin="round" /><path d="M12 15v4M8.5 19.5h7" /></>,
+  lessonF2f: <><rect x="3.5" y="4" width="17" height="11" rx="2" /><path d="M7 8.3h6.5M7 11.3h4" /><path d="M8.5 15 7 20M15.5 15l1.5 5" /></>,
   presentOff: <><rect x="3.5" y="4.5" width="17" height="12" rx="1.5" /><path d="M12 16.5V20M8.5 20h7" /><path d="M9.5 8l5 5M14.5 8l-5 5" /></>,
   help: <><circle cx="12" cy="12" r="8.5" /><path d="M9.7 9.5a2.4 2.4 0 0 1 4.6.9c0 1.6-2.3 2-2.3 3.6" /><circle cx="12" cy="16.8" r=".6" fill="currentColor" /></>,
   pointer: <><path d="M5.5 4l13 6.2-5.6 1.7-1.8 5.7z" strokeLinejoin="round" /><circle cx="17.5" cy="17.5" r="2" fill="currentColor" stroke="none" /></>,

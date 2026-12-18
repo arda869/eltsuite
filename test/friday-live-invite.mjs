@@ -32,7 +32,9 @@ try {
   await page.getByRole('textbox', { name: 'Task title', exact: true }).waitFor();
   await page.locator('.mode-btn').click();
   await page.getByRole('menuitemradio', { name: /Teaching/ }).click();
-  await page.getByRole('button', { name: 'Project QR' }).click();
+  // Teaching has one top bar (SOW-002, 1.20): Project QR is in its Show menu.
+  await page.locator('.suite-topbar').getByRole('button', { name: 'Show', exact: true }).click();
+  await page.getByRole('menu', { name: 'Show' }).getByRole('menuitem', { name: 'Project QR' }).click();
   await page.getByRole('dialog', { name: /Invite learners/ }).locator('img').waitFor();
   await page.waitForFunction(() => document.fullscreenElement?.classList.contains('join-projector'), null, { timeout: 5000 });
   if (process.env.FRIDAY_SCREENSHOTS) await page.screenshot({ path: 'outputs/friday-live-invite/lesson-qr.png' });

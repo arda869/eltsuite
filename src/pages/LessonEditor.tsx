@@ -82,10 +82,13 @@ import { roleIn } from '../lib/coteach';
 import { WorksheetDialog } from '../components/WorksheetDialog';
 import { RecapDialog } from '../components/Recap';
 import { Chevron } from '../components/Chevron';
+import { useMenuKeys } from '../components/menuKeys';
 import { IconBtn, UiIcon } from '../components/UiIcon';
 import { NotesEditor, NotesView } from '../editor/NotesEditor';
 import { ModeMenu, type Mode } from '../components/ModeMenu';
-import { canPrint, canTryAsLearner, lessonModeOf } from '../lib/lessonMode';
+import { canPrint, canTryAsLearner, modeOfItem } from '../lib/lessonMode';
+import { switchLessonMode } from '../lib/lessonModeSwitch';
+import { LessonModeSwitch } from '../components/LessonModeSwitch';
 import { ViewAsLearner } from '../components/ViewAsLearner';
 import { Avatar } from '../components/avatars';
 import { ClassAvatarsContext, useLearnerAvatars } from '../lib/avatars';
@@ -164,7 +167,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
   const [classItem, setItem] = useState<Item | null | undefined>(undefined);
   const fileItem = useMemo(() => (file ? ({ id: file.id, title: file.title, type: 'lesson', order: 0 } as unknown as Item) : undefined), [file?.id, file?.title]); // eslint-disable-line react-hooks/exhaustive-deps
   const item = file ? fileItem : classItem;
-  const lessonMode = lessonModeOf(item, file);
+  // Online or face-to-face (lib/lessonMode); null for homework, exams and practice, which keep every option.
+  const lessonMode = file ? modeOfItem(file) : modeOfItem(item);
   const [rawTasks, setTasks] = useState<Task[]>([]);
   const [loadedTaskScope, setLoadedTaskScope] = useState('');
   const [groupsOpen, setGroupsOpen] = useState(false);
@@ -518,6 +522,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
     setInkMode('off');
     setTimerMenu(false);
     setActivityOpen(false);
+    setShowOpen(false);
   }, [editWhileTeaching]); // eslint-disable-line react-hooks/exhaustive-deps
   const startTimer = (secs: number) => {
     setTimerMenu(false);
@@ -673,6 +678,19 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
     document.addEventListener('keydown', esc);
     return () => (document.removeEventListener('mousedown', close), document.removeEventListener('keydown', esc));
   }, [activityOpen]);
+  // Show ▾ in the teaching bar: Project QR, full screen and where the live answers are.
+  const [showOpen, setShowOpen] = useState(false);
+  const showRef = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (!showOpen) return;
+    const close = (e: MouseEvent) => showRef.current && !showRef.current.contains(e.target as Node) && setShowOpen(false);
+    document.addEventListener('mousedown', close);
+    return () => document.removeEventListener('mousedown', close);
+  }, [showOpen]);
+  const activityMenuRef = useRef<HTMLDivElement>(null);
+  const showMenuRef = useRef<HTMLDivElement>(null);
+  useMenuKeys(activityMenuRef, activityOpen, () => setActivityOpen(false));
+  useMenuKeys(showMenuRef, showOpen, () => setShowOpen(false));
   const [showGrid, setShowGrid] = useState(false);
   // Teacher notes for the selected task (only the teacher can read them).
   const [notes, setNotes] = useState('');
@@ -1212,6 +1230,116 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
               popoutBlocked={popoutBlocked}
             />
           ) : null;
+  // Teaching has one top bar (board 09): the class's tools sit in it, between the video room and the
+  // mode menu, only on the teaching screen (not while editing during a live lesson).
+  const teachScreen = teachingHere && !preview && !editWhileTeaching;
+  // Full screen puts the top bar away, so the class's tools sit in a strip over the task until it comes back.
+  const teachOverTask = teachScreen && fullscreen && present;
+  const timerOn = !!(live?.timer && (live.timer.up || live.timer.endsAt > Date.now()));
+  const syncLabel = live?.sync ? (live.syncRoom ? `${activeSet?.groups.find((g) => g.id === live.syncRoom)?.name ?? 'Room'} follows you` : 'Class follows you') : 'Sync class';
+  const teachStatus = teachScreen ? (
+    <>
+      <span className="save-state tb-online" role="status">
+        <span className="live-dot" aria-hidden="true" />
+        {inLesson.length} of {c?.learnerCount ?? 0} in this lesson
+      </span>
+      {(hands.length > 0 || stuckN > 0) && (
+        <span className="tb-signals">
+          {hands.length > 0 && (
+            <span className="hands" data-tip={hands.map((h) => h.name).join(', ')} aria-label={`${hands.length} ${hands.length === 1 ? 'hand' : 'hands'} up: ${hands.map((h) => h.name).join(', ')}`}>
+              <Icon name="wave" size="15" /> {hands.length}
+            </span>
+          )}
+          {stuckN > 0 && (
+            <span className="hands stuck" data-tip={Object.values(signals).filter((x) => x.stuck).map((x) => x.name).join(', ') + ' · stuck'}>
+              <Icon name="question" size="15" /> {stuckN}
+            </span>
+          )}
+        </span>
+      )}
+    </>
+  ) : null;
+  const teachTools = teachScreen ? (
+    <span className="tb-teach" role="group" aria-label="Teaching tools">
+      <button type="button" className={'tb-sync' + (live?.sync ? ' on' : '')} aria-pressed={!!live?.sync} aria-label={syncLabel} onClick={toggleSync} data-tip={live?.sync ? tr('Learners follow you from task to task. Click to let them move freely (S)') : 'Bring everyone to the task you’re on, and keep them with you (S)'}>
+        <UiIcon name="sync" size={16} />
+        <span className="tbar-label">{syncLabel}</span>
+      </button>
+      {activeSet && fam.length > 1 && (
+        <NSelect className="sync-who" value={live?.syncRoom ?? ''} aria-label="Who follows you" onChange={(e) => syncWho(e.target.value || null)}>
+          <option value="">Whole class</option>
+          {activeSet.groups.map((g) => (
+            <option key={g.id} value={g.id}>
+              {g.name}
+            </option>
+          ))}
+        </NSelect>
+      )}
+      <span className="timer-ctl" ref={timerRef}>
+        <IconBtn icon="timer" label="Timer (T)" active={timerMenu || timerOn} onClick={() => setTimerMenu((v) => !v)} />
+        {timerMenu && <TimerMenu running={timerOn} onStart={startTimer} onCountUp={startCountUp} onAdd={() => addTime(60)} onStop={stopTimer} up={!!live?.timer?.up} />}
+      </span>
+      <span className="menu-anchor" ref={activityRef}>
+        {picking ? (
+          <span className="picking-name">{picking}</span>
+        ) : (
+          <button type="button" className={'tb-more' + (activityOpen || live?.poll?.open || live?.liveQuiz ? ' on' : '')} aria-haspopup="menu" aria-expanded={activityOpen} aria-label="Activities" onClick={() => setActivityOpen((v) => !v)} data-tip={tr('Pick a learner, poll, game, announcement')}>
+            <UiIcon name="pick" size={16} />
+            <span className="tbar-label">Activities</span>
+            <Chevron open={activityOpen} />
+          </button>
+        )}
+        {activityOpen && (
+          <div className="menu tb-menu" role="menu" aria-label="Activities" ref={activityMenuRef}>
+            <button role="menuitem" onClick={() => (setActivityOpen(false), pickLearner())}>
+              <UiIcon name="pick" /> Pick a learner
+            </button>
+            <button role="menuitem" onClick={() => (setActivityOpen(false), setPollOpen(true))}>
+              <UiIcon name="poll" /> Quick poll{live?.poll?.open ? ' · open' : ''}
+            </button>
+            <button role="menuitem" onClick={() => (setActivityOpen(false), setAnnouncing(true))}>
+              <UiIcon name="announce" /> Announcement
+            </button>
+          </div>
+        )}
+      </span>
+      {/* Show: what the class sees. Full screen hides the side panels so the task fills the screen. */}
+      <span className="menu-anchor hide-phone" ref={showRef}>
+        <button type="button" className={'tb-more' + (showOpen || present || popout ? ' on' : '')} aria-haspopup="menu" aria-expanded={showOpen} aria-label="Show" onClick={() => setShowOpen((v) => !v)} data-tip="Project QR, full screen and live answers">
+          <UiIcon name={present ? 'fullscreenOff' : 'fullscreen'} size={16} />
+          <span className="tbar-label">Show</span>
+          <Chevron open={showOpen} />
+        </button>
+        {showOpen && (
+          <div className="menu tb-menu" role="menu" aria-label="Show" ref={showMenuRef}>
+            {c && (
+              <button role="menuitem" onClick={() => (setShowOpen(false), setProjectQr(true))}>
+                <UiIcon name="present" /> Project QR
+              </button>
+            )}
+            <button role="menuitem" onClick={() => (setShowOpen(false), void changeMode(present ? 'teach' : 'present'))}>
+              <UiIcon name={present ? 'fullscreenOff' : 'fullscreen'} /> {present ? 'Leave full screen' : 'Full screen'}
+              <kbd>{present ? 'Esc' : 'F'}</kbd>
+            </button>
+            {present && (
+              <button role="menuitemcheckbox" aria-checked={showGrid} onClick={() => (setShowOpen(false), setShowGrid((v) => !v))}>
+                <UiIcon name="answers" /> Live answers
+              </button>
+            )}
+            {popout ? (
+              <button role="menuitem" onClick={() => (setShowOpen(false), dock())}>
+                <UiIcon name="back" /> Dock live answers
+              </button>
+            ) : (
+              <button role="menuitem" onClick={() => (setShowOpen(false), popOut())}>
+                <UiIcon name="open" /> Open live answers in a separate window
+              </button>
+            )}
+          </div>
+        )}
+      </span>
+    </span>
+  ) : null;
   if (item?.type === 'flashcards') return <FlashItemTeacher c={c} item={item} />;
   const saveState = <span className={'save-state ' + status} role="status">{status === 'saving' ? 'Saving…' : status === 'waiting' ? 'Waiting for connection' : status === 'error' ? 'Not saved' : status === 'unsaved' ? 'Unsaved changes' : 'Saved'}{(status === 'error' || status === 'waiting') && <button type="button" className="btn small-btn" onClick={() => void flush()}>Retry save</button>}</span>;
   return (
@@ -1237,10 +1365,12 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
           <span aria-hidden="true">/</span>
           <span className="here">{item?.title ?? '…'}</span>
         </nav>
-          {saveState}
+          {teachScreen ? <>{!teachOverTask && teachStatus}{status !== 'saved' && saveState}</> : saveState}
         <span className="icon-row tb-icons">
         {c && !viewer && <TeacherLiveVideo c={c} live={live} teachingHere={teachingHere} groupSets={groupSets} itemId={itemId} />}
-        {!preview && <details className="lesson-support-tools" ref={aiMenuRef}><summary aria-label="AI tools" data-tip="AI tools"><AiMark /> <span className="tbar-label">AI tools</span></summary><div className="lesson-support-actions" onClick={(e) => { if ((e.target as Element).closest('button') && aiMenuRef.current) aiMenuRef.current.open = false; }}>{mode === 'edit' && !boardView && <><AiButton className="btn small-btn" disabled={!aiPilot || viewer || teachingHere} data-tip="Describe a task and we’ll make it, ready for you to check. It goes at the end of the lesson." onClick={() => void insertAt(null, 'ai')}>Make a task with AI</AiButton><LessonTools classId={classId} itemId={itemId} taskId={task?.id} enabled={aiPilot} contextKey={JSON.stringify([rawTasks,c?.level,c?.learningProfile,item?.title])} beforeOpen={async()=>{if(await flush()===false)throw Error('Save failed');}} onApplied={id=>{if(id&&id!==selected)setSelected(id);else setTaskTry(n=>n+1);}}/><LearnerInsights classId={classId} itemId={itemId} taskId={task?.id} beforeOpen={async()=>{if(await flush()===false)throw Error("Save your activity before reviewing learner readiness.");}} /></>}
+        {!teachOverTask && teachTools}
+        {/* While teaching, AI tools move into ••• (board 09). */}
+        {!preview && !teachScreen && <details className="lesson-support-tools" ref={aiMenuRef}><summary aria-label="AI tools" data-tip="AI tools"><AiMark /> <span className="tbar-label">AI tools</span></summary><div className="lesson-support-actions" onClick={(e) => { if ((e.target as Element).closest('button') && aiMenuRef.current) aiMenuRef.current.open = false; }}>{mode === 'edit' && !boardView && <><AiButton className="btn small-btn" disabled={!aiPilot || viewer || teachingHere} data-tip="Describe a task and we’ll make it, ready for you to check. It goes at the end of the lesson." onClick={() => void insertAt(null, 'ai')}>Make a task with AI</AiButton><LessonTools classId={classId} itemId={itemId} taskId={task?.id} enabled={aiPilot} contextKey={JSON.stringify([rawTasks,c?.level,c?.learningProfile,item?.title])} beforeOpen={async()=>{if(await flush()===false)throw Error('Save failed');}} onApplied={id=>{if(id&&id!==selected)setSelected(id);else setTaskTry(n=>n+1);}}/><LearnerInsights classId={classId} itemId={itemId} taskId={task?.id} beforeOpen={async()=>{if(await flush()===false)throw Error("Save your activity before reviewing learner readiness.");}} /></>}
           <AiButton className="btn small-btn" data-tip="Talk through this lesson with your teaching companion in a small chat window." onClick={()=>dockOpen('teaching-coach',false,{lessonContext:{classId,itemId,taskId:task?.id||''}})}>Discuss with Teacher’s Companion</AiButton></div></details>}
         {!viewer && mode === 'edit' && !teachingHere && item?.type === 'lesson' && <LessonSuiteScriptMenu onTask={() => openSuiteStructure('task')} onLesson={() => openSuiteStructure('activity')} disabledTask={!task} disabledLesson={!tasks.length} />}
         {NOTEBOOK && <IconBtn icon="notebook" label="Class notebook" active={nbOpen} onClick={() => setNbOpen(true)} />}
@@ -1256,6 +1386,18 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
               <button role="menuitem" className="hide-phone" onClick={() => (setExportOpen(false), openShortcuts(teachingHere ? 'teaching' : 'writing'))}>
                 Keyboard shortcuts
               </button>
+              {teachScreen && (
+                <>
+                  <span className="menu-sep" aria-hidden="true" />
+                  <span className="menu-label">AI tools</span>
+                  <button role="menuitem" onClick={() => (setExportOpen(false), dockOpen('teaching-coach', false, { lessonContext: { classId, itemId, taskId: task?.id || '' } }))}>
+                    Discuss with Teacher’s Companion
+                    <span className="hint" style={{ display: 'block' }}>
+                      Talk through this lesson in a small chat window
+                    </span>
+                  </button>
+                </>
+              )}
               <span className="menu-sep" aria-hidden="true" />
               <span className="menu-label">Export</span>
               {item?.type === 'lesson' && c && (
@@ -1283,6 +1425,15 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
                 } catch(e) { void tell(e instanceof Error ? e.message : 'The offline lesson could not be downloaded. Please try again.'); }
                 finally { setOfflineBusy(false); }
               }}>Offline lesson<span className="hint" style={{display:'block'}}>Download an HTML lesson to present without internet</span></button></>}
+              {/* An online lesson isn't printed: say how to print it, rather than leaving Worksheet… out unexplained. */}
+              {lessonMode === 'online' && (
+                <button role="menuitem" disabled>
+                  Worksheet…
+                  <span className="hint" style={{ display: 'block' }}>
+                    To print it, make the lesson face-to-face under its title
+                  </span>
+                </button>
+              )}
             </div>
           )}
         </div>
@@ -1349,7 +1500,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
       {item === null && <p className="placeholder">We couldn’t find this lesson.</p>}
 
       {item && (
-        <LessonEditorShell context={isFile ? 'lesson' : 'class'} fileId={file?.id} panels={panels} resizeLeft={!present} resizeRight={suiteStructure !== 'task' && !present && !preview && !!task && !!draft} className={'lesson-layout' + (present ? ' present' : '') + (fullscreen && present ? ' fullscreen' : '') + panels.cls + (suiteStructure === 'task' ? ' suite-task-mode no-right' : '')} outline={<nav className="task-list" aria-label="Tasks">
+        <LessonEditorShell context={isFile ? 'lesson' : 'class'} fileId={file?.id} panels={panels} resizeLeft={!present} resizeRight={suiteStructure !== 'task' && !present && !preview && !!task && !!draft} className={'lesson-layout' + (teachScreen ? ' teaching' : '') + (present ? ' present' : '') + (fullscreen && present ? ' fullscreen' : '') + panels.cls + (suiteStructure === 'task' ? ' suite-task-mode no-right' : '')} outline={<nav className="task-list" aria-label="Tasks">
             {panels.compact && <button className="btn small-btn compact-panel-close" onClick={panels.toggleLeft}>Close task list</button>}
             <textarea
               className="lesson-title"
@@ -1364,6 +1515,14 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
               onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), e.currentTarget.blur())}
               onBlur={(e) => { const title = e.target.value.replace(/\s+/g, ' ').trim(); if (!title || title === item.title) return; void (isFile ? updateDoc(doc(db, 'sharedDocs', itemId), { title }) : updateItem(classId, itemId, { title })); }}
             />
+            {/* How the lesson is taught: one switch, like paged and pageless. Nothing in the lesson changes. */}
+            {lessonMode && !phone && (
+              <LessonModeSwitch
+                mode={lessonMode}
+                disabled={viewer || preview || teachingHere}
+                onSwitch={(to) => void switchLessonMode(file ? { fileId: file.id } : { classId, itemId }, lessonMode, to).catch(() => tell('We couldn’t switch the lesson just now. Check your connection and try again. Nothing in it has changed.'))}
+              />
+            )}
             {tasks.map((t, i) => (<Fragment key={t.id}>
               {!viewer&&!teachingHere&&!preview&&!isVariant(t)&&<TaskInsert label={'Insert before '+t.title} ai={aiPilot&&!isFile} hub open={openTaskInsert===t.id} onOpenChange={open=>setOpenTaskInsert(open?t.id:null)} onChoose={(kind, placement)=>void insertAt(placement === 'end' ? null : t.id,kind)}/>}
               <div
@@ -1573,81 +1732,11 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
             </LessonSettingsTabs></aside>
           )}</>}>
 <div className="center-col">
+          {teachOverTask && <div className="teach-bar teach-over-task">{teachTools}<span className="tb-status">{teachStatus}</span></div>}
           <div className="panel-toggles">
             <PanelToggle side="left" open={panels.left} onClick={panels.toggleLeft} label="the task list" />
             {!preview && suiteStructure !== 'task' && <PanelToggle side="right" open={panels.right} onClick={panels.toggleRight} label={teachingHere ? 'the live answers' : 'the task settings'} />}
           </div>
-          {/* The teaching tools show only on the teaching screen: not while editing during a live lesson. */}
-          {teachingHere && !preview && !editWhileTeaching && (
-            <div className="session-strip teach-bar" aria-label="Teaching tools">
-              <span className="tb-group" aria-label="The class">
-                <button type="button" className={'tb-sync' + (live?.sync ? ' on' : '')} onClick={toggleSync} data-tip={live?.sync ? tr('Learners follow you from task to task. Click to let them move freely (S)') : 'Bring everyone to the task you’re on, and keep them with you (S)'}>
-                  <UiIcon name="sync" />
-                  {live?.sync ? (live.syncRoom ? `${activeSet?.groups.find((g) => g.id === live.syncRoom)?.name ?? 'Room'} follows you` : 'Class follows you') : 'Sync class'}
-                </button>
-                {activeSet && fam.length > 1 && (
-                  <NSelect className="sync-who" value={live?.syncRoom ?? ''} aria-label="Who follows you" onChange={(e) => syncWho(e.target.value || null)}>
-                    <option value="">Whole class</option>
-                    {activeSet.groups.map((g) => (
-                      <option key={g.id} value={g.id}>
-                        {g.name}
-                      </option>
-                    ))}
-                  </NSelect>
-                )}
-              </span>
-              <span className="tb-group" aria-label="Screen">
-                <span className="timer-ctl" ref={timerRef}>
-                  <IconBtn icon="timer" label="Timer (T)" active={timerMenu || !!(live?.timer && (live.timer.up || live.timer.endsAt > Date.now()))} onClick={() => setTimerMenu((v) => !v)} />
-                  {timerMenu && <TimerMenu running={!!live?.timer && (live.timer.up || live.timer.endsAt > Date.now())} onStart={startTimer} onCountUp={startCountUp} onAdd={() => addTime(60)} onStop={stopTimer} up={!!live?.timer?.up} />}
-                </span>
-              </span>
-              <span className="tb-group menu-anchor" ref={activityRef}>
-                {picking ? (
-                  <span className="picking-name">{picking}</span>
-                ) : (
-                  <button type="button" className={'tb-more' + (activityOpen || live?.poll?.open || live?.liveQuiz ? ' on' : '')} aria-haspopup="menu" aria-expanded={activityOpen} onClick={() => setActivityOpen((v) => !v)} data-tip={tr('Pick a learner, poll, game, announcement')}>
-                    Activities
-                    <Chevron open={activityOpen} />
-                  </button>
-                )}
-                {activityOpen && (
-                  <div className="menu tb-menu" role="menu">
-                    <button role="menuitem" onClick={() => (setActivityOpen(false), pickLearner())}>
-                      <UiIcon name="pick" /> Pick a learner
-                    </button>
-                    <button role="menuitem" onClick={() => (setActivityOpen(false), setPollOpen(true))}>
-                      <UiIcon name="poll" /> Quick poll{live?.poll?.open ? ' · open' : ''}
-                    </button>
-                    <button role="menuitem" onClick={() => (setActivityOpen(false), setAnnouncing(true))}>
-                      <UiIcon name="announce" /> Announcement
-                    </button>
-                  </div>
-                )}
-              </span>
-              {/* Full screen: the side panels hide and the task fills the screen, for sharing it with the class. */}
-              <span className="tb-group hide-phone">
-                {c && <button type="button" className="btn small-btn" onClick={() => setProjectQr(true)}>Project QR</button>}
-                {popout && <button type="button" className="btn small-btn" onClick={dock}>Dock live answers</button>}
-                {present && <IconBtn icon="answers" label="Live answers" active={showGrid} onClick={() => setShowGrid((v) => !v)} />}
-                <IconBtn icon={present ? 'fullscreenOff' : 'fullscreen'} label={present ? 'Leave full screen (Esc)' : 'Full screen (F)'} active={present} onClick={() => changeMode(present ? 'teach' : 'present')} />
-              </span>
-              {(hands.length > 0 || stuckN > 0) && (
-                <span className="tb-signals">
-                  {hands.length > 0 && (
-                    <span className="hands" data-tip={hands.map((h) => h.name).join(', ')}>
-                      <Icon name="wave" size="15" /> {hands.length}
-                    </span>
-                  )}
-                  {stuckN > 0 && (
-                    <span className="hands stuck" data-tip={Object.values(signals).filter((x) => x.stuck).map((x) => x.name).join(', ') + ' · stuck'}>
-                      <Icon name="question" size="15" /> {stuckN}
-                    </span>
-                  )}
-                </span>
-              )}
-            </div>
-          )}
           <main data-lesson-style={lessonStyleOf(c)} data-activity-number={tasks.filter(t => t.kind !== 'section').findIndex(t => t.id === task?.id) + 1 || undefined} className={'task-frame' + (opening ? ' is-opening' : '')} style={{ ['--ts' as string]: TEXT_SCALE[profile?.textSize ?? 'M'] }} aria-busy={!!opening}>
             {opening && !(sheet && mode === 'edit') && (
               <div className="frame-veil" role="status">

@@ -1849,7 +1849,8 @@ const J = {
 
   'Friday wishes: AI edit review, spelling scope and companion window': async(b)=>{
     const s=await session(b,{owner:true});
-    await s.p.evaluate(({classId,itemId})=>{const fs=JSON.parse(localStorage.getItem('mockfs')),root='classes/'+classId+'/items/'+itemId+'/tasks/';for(const k of Object.keys(fs))if(k.startsWith(root))delete fs[k];fs[root+'friday']={kind:'task',title:'Friday activity',instructions:'',content:{type:'doc',content:[{type:'paragraph',content:[{type:'text',text:'I '},{type:'gap',attrs:{id:'typed',answers:[]}},{type:'text',text:' at home.'}]},{type:'mcq',attrs:{id:'choice',prompt:'Where?',options:['Home','School'],correct:-1}}]},order:0,hidden:false,locked:false};fs[root+'friday/private/key']={typed:{kind:'gap',answers:['work']},choice:{kind:'mcq',correct:0}};localStorage.setItem('mockfs',JSON.stringify(fs));},s.demo);
+    // An offline lesson is for teaching in the room: older lessons are online now (SOW-002), so this one is face-to-face.
+    await s.p.evaluate(({classId,itemId})=>{const fs=JSON.parse(localStorage.getItem('mockfs')),root='classes/'+classId+'/items/'+itemId+'/tasks/';fs['classes/'+classId+'/items/'+itemId].mode='f2f';for(const k of Object.keys(fs))if(k.startsWith(root))delete fs[k];fs[root+'friday']={kind:'task',title:'Friday activity',instructions:'',content:{type:'doc',content:[{type:'paragraph',content:[{type:'text',text:'I '},{type:'gap',attrs:{id:'typed',answers:[]}},{type:'text',text:' at home.'}]},{type:'mcq',attrs:{id:'choice',prompt:'Where?',options:['Home','School'],correct:-1}}]},order:0,hidden:false,locked:false};fs[root+'friday/private/key']={typed:{kind:'gap',answers:['work']},choice:{kind:'mcq',correct:0}};localStorage.setItem('mockfs',JSON.stringify(fs));},s.demo);
     await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
     await s.p.getByRole('tab',{name:'Task',exact:true}).click();
     if(await s.p.locator('.question-spelling-toggle').count()!==1)throw Error('Choice question has an irrelevant spelling setting');
@@ -2981,11 +2982,12 @@ const J = {
     if(s.errors.length)throw Error(s.errors.join('; '));
     return s;
   },
-  'Learner versions: the page shows the version you select, its mark starts the instruction line, and Refer to offers Learner B in any task once one task has it': async (b) => {
+  'Learner versions: the page shows the version you select, its mark starts the instruction line, All versions makes one PDF, and Refer to offers Learner B in any task once one task has it': async (b) => {
     const s=await session(b);const p=s.p;
     await p.setViewportSize({width:1500,height:950});
     const demo=await p.evaluate(async()=>(await import('/test/public-shots-seed.ts')).seedPublicShots());
-    await p.evaluate(({classId,itemId})=>{const fs=JSON.parse(localStorage.getItem('mockfs'));const pre=`classes/${classId}/items/${itemId}/tasks/`;
+    // Printing is for face-to-face lessons: older lessons are online now (SOW-002), so this one is face-to-face.
+    await p.evaluate(({classId,itemId})=>{const fs=JSON.parse(localStorage.getItem('mockfs'));const pre=`classes/${classId}/items/${itemId}/tasks/`;fs[`classes/${classId}/items/${itemId}`].mode='f2f';
       const keys=Object.keys(fs).filter(k=>k.startsWith(pre)&&k.split('/').length===6&&fs[k].kind!=='section'&&!fs[k].family).sort((a,b)=>fs[a].order-fs[b].order);
       const main=keys[0].split('/').pop();const m=fs[keys[0]];m.family=main;m.variant='A';m.variants=['vB'];
       fs[pre+'vB']={...m,variants:undefined,variant:'B',family:main,order:m.order+0.5,instructions:'Learner B reads this one.',content:{type:'doc',content:[{type:'paragraph',content:[{type:'text',text:'Only learner B sees this sentence.'}]}]}};
@@ -3008,6 +3010,30 @@ const J = {
     if(await ws.getByRole('radio',{name:'Worksheet B',exact:true}).getAttribute('aria-checked')!=='true')throw Error('Printing should start on Worksheet B when B is chosen');
     await ws.getByRole('radio',{name:'Worksheet A',exact:true}).click();
     await axe(p,'Worksheet A and B',A11Y_FOUND);
+    // All versions sits beside the worksheets and makes one PDF: Worksheet A, then B from a new page (SOW-002, 3.17).
+    await ws.getByRole('radio',{name:'All versions',exact:true}).click();
+    await ws.getByText(/One file with Worksheets A and B\. Each version starts on a new page, with its letter and its own answer key\./).waitFor();
+    if(!await ws.getByRole('button',{name:'Word file (.docx)'}).isDisabled())throw Error('Word should make one worksheet at a time, not all versions');
+    // In All versions the list has one line for each activity, with its letters: no version is left looking unticked.
+    const lines=await ws.locator('.ws-tasks label').evaluateAll(ls=>ls.map(l=>({text:l.textContent.trim(),on:l.querySelector('input').checked})));
+    if(lines.some(l=>!l.on))throw Error('All versions lists versions that look left out: '+JSON.stringify(lines));
+    const both=ws.locator('.ws-tasks label').filter({hasText:/ · A and B$/});
+    if(await both.count()!==3||lines.length!==3)throw Error('All versions should list each activity once, with its letters: '+JSON.stringify(lines));
+    // Unticking an activity leaves it out of every version.
+    await ws.locator('.ws-tasks label').filter({hasText:/^What do you think\? · A and B$/}).locator('input').uncheck();
+    await ws.getByRole('button',{name:'PDF',exact:true}).click();
+    const pv=p.locator('.pv');await pv.waitFor({timeout:60000});
+    if(!/All versions/.test(await pv.locator('.dp-title').inputValue()))throw Error('The PDF is not named for all versions: '+await pv.locator('.dp-title').inputValue());
+    const [dl]=await Promise.all([p.waitForEvent('download'),pv.getByRole('button',{name:'Download',exact:true}).click()]);
+    const bytes=[...readFileSync(await dl.path())];
+    const pdfPages=await p.evaluate(async(b)=>{const {openPdf}=await import('/src/pdf/pdfData.ts');const pdf=await openPdf(new Uint8Array(b));const out=[];
+      for(let n=1;n<=pdf.numPages;n++){const c=await (await pdf.getPage(n)).getTextContent();out.push(c.items.map(i=>i.str).join(' ').replace(/\s+/g,' '));}return out;},bytes);
+    const startA=pdfPages.findIndex(t=>/Worksheet A/.test(t)&&!/Answer key/.test(t)),startB=pdfPages.findIndex(t=>/Worksheet B/.test(t)&&!/Answer key/.test(t));
+    if(startA<0||startB<=startA)throw Error('The PDF should hold Worksheet A, then Worksheet B from a new page: '+pdfPages.map(t=>t.slice(0,60)).join(' | '));
+    if(!pdfPages.slice(startB).join(' ').includes('Only learner B sees this sentence.')||pdfPages.slice(startA,startB).join(' ').includes('Only learner B sees this sentence.'))throw Error('Each version in the PDF should hold its own tasks');
+    if(pdfPages.join(' ').includes('The second B sentence.'))throw Error('An activity unticked in All versions is still in the PDF');
+    await pv.getByRole('button',{name:'Close',exact:true}).click();await p.getByRole('button',{name:'Close without saving',exact:true}).click();await pv.waitFor({state:'hidden'});
+    await ws.getByRole('radio',{name:'Worksheet A',exact:true}).click();
     await p.keyboard.press('Escape');await ws.waitFor({state:'hidden'}).catch(async()=>{await ws.getByRole('button',{name:'Cancel'}).click().catch(()=>p.mouse.click(5,5));});
     await p.locator('.task-row').first().click();
     await p.waitForFunction(()=>![...document.querySelectorAll('.sh-hit > div')].some(e=>e.shadowRoot?.textContent?.includes('Only learner B sees this sentence.')),null,{timeout:10000}).catch(()=>{throw Error('Selecting the main task still shows Version B')});
@@ -3607,15 +3633,316 @@ const J = {
     if (await f2f.locator('.lf-header-view [role=radio]:text-is("As a learner")').count()) throw new Error('A face-to-face lesson has no As a learner view.');
     await f2f.getByRole('radio', { name: 'Paper', exact: true }).click();
     await see(f2f, 'button:text-is("Print or PDF")', 'Print or PDF in a face-to-face lesson');
-    // The mode can be changed later, in the Lesson menu.
-    await f2f.locator('.lf-lesson-menu').click();
-    await f2f.getByRole('menuitem', { name: /^Online lesson/ }).click();
+    // The mode is switched later with one control, under the lesson's title (SOW-002: no copy of it
+    // in the Lesson menu any more).
+    if (await f2f.locator('.lf-lesson-menu').count()) {
+      await f2f.locator('.lf-lesson-menu').click();
+      if (await f2f.getByRole('menuitem', { name: /^(✓ )?(Online|Face-to-face) lesson/ }).count()) throw new Error('The Lesson menu should not repeat the online or face-to-face switch.');
+      await f2f.keyboard.press('Escape');
+    }
+    await f2f.locator('.lesson-mode-switch').getByRole('radio', { name: 'Online', exact: true }).click();
     await see(f2f, '.lf-header-view [role=radio]:text-is("As a learner")', 'As a learner after switching to online');
     await f2f.close();
     await s.p.goto(`${BASE}/my-files`);
     await s.p.getByRole('radio', { name: 'List', exact: true }).click();
     await see(s.p, '.ma-lrow:has-text("Online lesson") .file-ic.ls-online', 'the online lesson icon in My Files');
     await axe(s.p, 'Lesson modes in My Files', A11Y_FOUND);
+    return s;
+  },
+  'Lesson modes: an older lesson is online, one switch changes its icon in the class, search and Shared with me, and Undo puts it back': async (b) => {
+    const s = await session(b);
+    const { classId, itemId } = s.demo;
+    const title = 'Present perfect: experiences';
+    // An older lesson (no mode), an older share, a face-to-face share and one of my own shares.
+    await s.p.evaluate(({ classId, itemId, title }) => {
+      const fs = JSON.parse(localStorage.getItem('mockfs'));
+      delete fs[`classes/${classId}/items/${itemId}`].mode;
+      const share = (id, owner, item, people, src = {}) => ({ owner, ownerName: owner === 'teacher1' ? 'Arda' : 'Lena Park', kind: 'lesson', title: item.title, mode: 'people', people, src, item, count: 3, at: Date.now() - 6e4, updated: Date.now() - 6e4 });
+      fs['shares/sh-older'] = share('sh-older', 't-lena', { title: 'An older shared lesson', type: 'lesson' }, ['teacher1']);
+      fs['shares/sh-room'] = share('sh-room', 't-lena', { title: 'A face-to-face shared lesson', type: 'lesson', mode: 'f2f' }, ['teacher1']);
+      fs['shares/sh-own'] = share('sh-own', 'teacher1', { title, type: 'lesson' }, ['t-lena'], { classId, itemId });
+      localStorage.setItem('mockfs', JSON.stringify(fs));
+    }, { classId, itemId, title });
+    // In the class, the older lesson shows the screen: it is online.
+    await s.p.goto(`${BASE}/class/${classId}`);
+    await see(s.p, `a.title:has-text("${title}") .item-mode-ic.m-online`, 'the online icon on the older lesson in the class');
+    // Search, open in this tab, shows the screen too.
+    await s.p.getByRole('button', { name: 'Search everything' }).click();
+    await s.p.locator('.sp-input').fill('Present perfect experiences');
+    const hit = `.sp-group[aria-label="Lessons"] .sp-row:has-text("${title}")`;
+    await see(s.p, `${hit} .sp-ico[data-icon="lessonOnline"]`, 'the online icon in search', 30000);
+    // Switch it in the editor, in another tab: one control, and nothing in the lesson changes.
+    const [ed] = await Promise.all([s.ctx.waitForEvent('page'), s.p.evaluate((to) => void window.open(to, '_blank'), `/class/${classId}/lesson/${itemId}`)]);
+    await ed.waitForLoadState();
+    const sw = ed.locator('.lesson-mode-switch');
+    await sw.waitFor();
+    if ((await sw.getByRole('radio', { name: 'Online', exact: true }).getAttribute('aria-checked')) !== 'true') throw new Error('An older lesson should open as online.');
+    // An online lesson is not printed, and ••• says how to print it rather than leaving Worksheet… out unexplained.
+    await ed.locator('.suite-topbar').getByRole('button', { name: /^More/ }).click();
+    const sheetItem = ed.getByRole('menuitem', { name: /^Worksheet…/ });
+    await sheetItem.waitFor();
+    if (!(await sheetItem.isDisabled()) || !/face-to-face/.test(await sheetItem.textContent())) throw new Error('In an online lesson Worksheet… should be greyed out and say to make the lesson face-to-face.');
+    const looks = await ed.evaluate(() => { const items = [...document.querySelectorAll('.menu [role="menuitem"]')]; const off = items.find((b) => b.disabled); const on = items.find((b) => !b.disabled); return { off: getComputedStyle(off).color, on: getComputedStyle(on).color, cursor: getComputedStyle(off).cursor }; });
+    if (looks.off === looks.on || looks.cursor === 'pointer') throw new Error(`A greyed-out menu item should look greyed out, not like the others (${JSON.stringify(looks)}).`);
+    await ed.keyboard.press('Escape');
+    const tasksBefore = await ed.evaluate(({ classId, itemId }) => Object.keys(JSON.parse(localStorage.getItem('mockfs'))).filter((k) => k.startsWith(`classes/${classId}/items/${itemId}/tasks/`)).length, { classId, itemId });
+    await sw.getByRole('radio', { name: 'Face-to-face', exact: true }).click();
+    await see(ed, '.undo-toast:has-text("This lesson is face-to-face now")', 'the switched message with Undo');
+    // Undo puts it back, and the switch shows online again.
+    await ed.locator('.undo-toast-btn').click();
+    await ed.waitForFunction(() => document.querySelector('.lesson-mode-switch [data-mode="online"]')?.getAttribute('aria-checked') === 'true');
+    // Switch again with the keyboard: the arrow keys move between the two.
+    await sw.getByRole('radio', { name: 'Online', exact: true }).focus();
+    await ed.keyboard.press('ArrowRight');
+    await ed.waitForFunction(() => document.querySelector('.lesson-mode-switch [data-mode="f2f"]')?.getAttribute('aria-checked') === 'true');
+    const after = await ed.evaluate(({ classId, itemId }) => { const fs = JSON.parse(localStorage.getItem('mockfs')); return { mode: fs[`classes/${classId}/items/${itemId}`].mode, tasks: Object.keys(fs).filter((k) => k.startsWith(`classes/${classId}/items/${itemId}/tasks/`)).length, share: fs['shares/sh-own']?.item?.mode }; }, { classId, itemId });
+    if (after.mode !== 'f2f') throw new Error('The lesson should be saved as face-to-face: ' + JSON.stringify(after));
+    if (after.tasks !== tasksBefore) throw new Error(`Switching should keep every task (${tasksBefore} before, ${after.tasks} after).`);
+    // The search already open in the first tab shows the board straight away.
+    await see(s.p, `${hit} .sp-ico[data-icon="lessonF2f"]`, 'the face-to-face icon in the open search, at once');
+    await s.p.keyboard.press('Escape');
+    await ed.close();
+    // Shared with me: the older share is online, the other face-to-face; my own share follows the switch.
+    await s.p.goto(`${BASE}/my-files?show=shared`);
+    await see(s.p, '.al-row:has-text("An older shared lesson") .file-ic.ls-online', 'the online icon on an older shared lesson');
+    await see(s.p, '.al-row:has-text("A face-to-face shared lesson") .file-ic.ls-f2f', 'the face-to-face icon on a shared lesson');
+    // The row says it in words too, as My Files does, for anyone who cannot see the icon.
+    await see(s.p, '.al-row:has-text("An older shared lesson") .al-meta:has-text("Online lesson")', 'the words Online lesson on an older shared lesson');
+    await see(s.p, '.al-row:has-text("A face-to-face shared lesson") .al-meta:has-text("Face-to-face lesson")', 'the words Face-to-face lesson on a shared lesson');
+    await s.p.getByRole('tab', { name: /^Shared by me/ }).click();
+    await see(s.p, `.al-row:has-text("${title}") .file-ic.ls-f2f`, 'my shared lesson shows face-to-face after the switch', 20000);
+    await axe(s.p, 'Shared with me lesson icons', A11Y_FOUND);
+    return s;
+  },
+  'Lesson modes on a phone: the switch in the class list fits the screen and switches the lesson, with Undo (SOW-002, 3.14)': async (b) => {
+    const s = await session(b); const p = s.p;
+    const { classId, itemId } = s.demo;
+    const title = 'Present perfect: experiences';
+    await p.setViewportSize({ width: 390, height: 844 });
+    await p.goto(`${BASE}/class/${classId}`);
+    const row = p.locator('li.item', { has: p.locator(`a.title:has-text("${title}")`) }).first();
+    await see(p, `a.title:has-text("${title}") .item-mode-ic.m-online`, 'the online icon on the lesson, on a phone');
+    await row.locator('.when-chip, [aria-label="Set when it happens"]').first().click();
+    const sw = row.locator('.lesson-mode-switch');
+    await sw.waitFor();
+    // Every part of the row that opens stays on the screen: the date, the switch and the video link.
+    const off = await row.locator('.item-extra').evaluate((x) => [x, ...x.querySelectorAll('input, .lesson-mode-switch, .lesson-mode-switch button')].map((e) => { const r = e.getBoundingClientRect(); return { what: e.className || e.type, left: Math.round(r.left), right: Math.round(r.right) }; }).filter((r) => r.left < 0 || r.right > innerWidth));
+    if (off.length) throw new Error('On a phone the online or face-to-face switch runs off the screen: ' + JSON.stringify(off));
+    if (await p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)) throw new Error('The class page scrolls sideways on a phone with the switch open.');
+    await sw.getByRole('radio', { name: 'Face-to-face', exact: true }).click();
+    await see(p, '.undo-toast:has-text("This lesson is face-to-face now")', 'the switched message with Undo, on a phone');
+    await see(p, `a.title:has-text("${title}") .item-mode-ic.m-f2f`, 'the board icon as soon as the lesson is switched, on a phone');
+    if ((await p.evaluate((k) => JSON.parse(localStorage.getItem('mockfs'))[k]?.mode, `classes/${classId}/items/${itemId}`)) !== 'f2f') throw new Error('The lesson should be saved as face-to-face.');
+    await axe(p, 'Lesson mode switch in the class list on a phone', A11Y_FOUND);
+    await p.locator('.undo-toast-btn').click();
+    await see(p, `a.title:has-text("${title}") .item-mode-ic.m-online`, 'the screen icon again after Undo, on a phone');
+    return s;
+  },
+  'Recording and Video editors: one top bar in board order, every control 36 px, one filled button, menus with the one chevron (SOW-002, 1.20)': async (b) => {
+    const s = await session(b); const p = s.p;
+    await p.setViewportSize({ width: 1440, height: 900 });
+    const demo = await p.evaluate(async () => (await import('/test/public-shots-seed.ts')).seedPublicShots());
+    // Zones in order: where you are, the tools, a hairline, then your things; nothing runs off the bar.
+    const zones = () => p.evaluate(() => {
+      const bar = document.querySelector('.sx-bar'), x = (sel) => bar.querySelector(sel)?.getBoundingClientRect();
+      const tools = [...bar.querySelectorAll('.sx-tools > .sx-tool')].map((t) => ({ name: t.getAttribute('aria-label'), h: Math.round(t.getBoundingClientRect().height), primary: t.classList.contains('primary'), menu: t.getAttribute('aria-haspopup') === 'menu' }));
+      return { mark: x('.suite-mark')?.left, name: x('.sx-name')?.left, tools: x('.sx-tools')?.left, dv: x('.sx-dv')?.left, yours: x('.sx-yours')?.left, right: x('.sx-yours')?.right, w: innerWidth, app: bar.querySelector('.suite-mark b')?.textContent, list: tools, yoursN: bar.querySelectorAll('.sx-yours > *').length };
+    });
+    const check = (z, what) => {
+      if (![z.mark, z.name, z.tools, z.dv, z.yours].every((v, i, a) => typeof v === 'number' && (!i || v > a[i - 1]))) throw Error(`${what}: the bar is not in board order: ${JSON.stringify(z)}`);
+      if (z.right > z.w) throw Error(`${what}: your things run off the bar`);
+      if (z.list.some((t) => t.h !== 36)) throw Error(`${what}: every tool should be 36 px high: ${JSON.stringify(z.list)}`);
+      if (z.list.filter((t) => t.primary).length !== 1) throw Error(`${what}: one main action is filled`);
+    };
+    await p.goto(`${BASE}/studio/video/new`);
+    await p.locator('.sx-tools').waitFor();
+    const video = await zones();
+    check(video, 'Video editor');
+    if (video.app !== 'Video editor' || video.list.map((t) => t.name).join('|') !== 'Shortcuts|Save project|Export|Done' || !video.list[3].primary || !video.list[2].menu) throw Error('Video editor tools: ' + JSON.stringify(video));
+    // Where you are: the save state sits by the video's name, not halfway across the bar.
+    const statusGap = await p.evaluate(() => {
+      const input = document.querySelector('.sx-bar .sx-name'), cs = getComputedStyle(input), c = document.createElement('canvas').getContext('2d');
+      c.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+      const textEnd = input.getBoundingClientRect().left + parseFloat(cs.paddingLeft) + c.measureText(input.value).width;
+      const next = (document.querySelector('.sx-bar .vx-test-badge') ?? document.querySelector('.sx-bar .vx-status')).getBoundingClientRect();
+      return Math.round(next.left - textEnd);
+    });
+    if (statusGap > 24) throw Error(`The Video editor's save state is ${statusGap} px from the video's name, not beside it`);
+    await p.getByRole('button', { name: 'Shortcuts', exact: true }).click();
+    await p.getByRole('dialog', { name: /keyboard shortcuts/i }).waitFor();
+    await p.keyboard.press('Escape');
+    await axe(p, 'Video editor top bar', A11Y_FOUND);
+    await p.goto(`${BASE}/studio/sound/x?class=${demo.classId}&media=${demo.mediaId}`);
+    await p.locator('.sx-tools').waitFor({ timeout: 30000 });
+    const sound = await zones();
+    check(sound, 'Recording editor');
+    if (sound.app !== 'Recordings' || sound.list.map((t) => t.name).join('|') !== 'Shortcuts|Script|Record|Make with AI|Save|More: save as, save the script, discard') throw Error('Recording editor tools: ' + JSON.stringify(sound.list));
+    // Record ▾ opens under its button, its chevron turns, and nothing in it is lost.
+    const record = p.locator('.sx-tools').getByRole('button', { name: 'Record', exact: true });
+    await record.click();
+    await p.getByRole('menuitem', { name: 'Record with others' }).waitFor();
+    if (!await record.locator('.ui-chevron.is-open').count() || await record.getAttribute('aria-expanded') !== 'true') throw Error('The Record chevron does not turn while its menu is open');
+    await p.keyboard.press('Escape');
+    await p.waitForFunction(() => document.querySelector('.sx-tools [aria-label="Record"]')?.getAttribute('aria-expanded') === 'false');
+    await p.locator('.sx-tools').getByRole('button', { name: /^More/ }).click();
+    for (const name of ['Save as a new recording', 'Save script', 'Discard']) await p.getByRole('menuitem', { name }).waitFor();
+    await p.keyboard.press('Escape');
+    await axe(p, 'Recording editor top bar', A11Y_FOUND);
+    // Narrower windows and tablets: labels give way to icons, and every control stays on the bar, in order.
+    const fits = async (what) => {
+      for (const width of [1100, 820, 700]) {
+        await p.setViewportSize({ width, height: 900 });
+        await p.waitForTimeout(150);
+        const z = await zones();
+        check(z, `${what} at ${width} px`);
+        const bad = await p.evaluate(() => {
+          const all = [...document.querySelectorAll('.sx-bar .suite-mark, .sx-bar .sx-name, .sx-bar .sx-tools > *, .sx-bar .sx-yours > *')].filter((e) => e.getBoundingClientRect().width > 0);
+          const box = all.map((e) => { const r = e.getBoundingClientRect(); return { what: e.getAttribute('aria-label') || e.className, left: Math.round(r.left), right: Math.round(r.right) }; });
+          return box.filter((r, i) => r.left < 0 || r.right > innerWidth || (i && r.left < box[i - 1].right - 1));
+        });
+        if (bad.length) throw Error(`${what} at ${width} px: controls run off the bar or sit on each other: ${JSON.stringify(bad)}`);
+      }
+      // A phone says the editor needs a bigger screen. Opened anyway, the bar wraps and nothing is out of reach.
+      await p.setViewportSize({ width: 390, height: 844 });
+      await p.getByRole('button', { name: 'Open it anyway', exact: true }).click();
+      await p.locator('.sx-tools').waitFor({ timeout: 30000 });
+      const off = await p.evaluate(() => [...document.querySelectorAll('.sx-bar .suite-mark, .sx-bar .sx-name, .sx-bar .sx-tools > *, .sx-bar .sx-yours > *')].filter((e) => e.getBoundingClientRect().width > 0).map((e) => { const r = e.getBoundingClientRect(); return { what: e.getAttribute('aria-label') || e.className, left: Math.round(r.left), right: Math.round(r.right), covered: !e.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)) }; }).filter((r) => r.left < 0 || r.right > innerWidth || r.covered));
+      if (off.length) throw Error(`${what} on a phone: controls are out of reach: ${JSON.stringify(off)}`);
+      await p.setViewportSize({ width: 1440, height: 900 });
+    };
+    await fits('Recording editor');
+    await p.goto(`${BASE}/studio/video/new`);
+    await p.locator('.sx-tools').waitFor();
+    await fits('Video editor');
+    return s;
+  },
+  'Teach live: one top bar holds Sync class, the timer, Activities and Show, AI tools move into ••• and the keys still work (SOW-002, 1.20)': async (b) => {
+    const s = await session(b); const p = s.p;
+    await p.setViewportSize({ width: 1440, height: 900 });
+    await p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
+    await p.locator('.mode-btn').click();
+    await p.getByRole('menuitemradio', { name: /Teaching/ }).click();
+    const bar = p.locator('.suite-topbar');
+    await bar.getByRole('group', { name: 'Teaching tools' }).waitFor();
+    // One bar: nothing of the old second row is left under it.
+    if (await p.locator('.teach-bar, .session-strip').count()) throw Error('Teaching still has a second row of tools');
+    for (const [role, name] of [['button', 'Sync class'], ['button', 'Timer (T)'], ['button', 'Activities'], ['button', 'Show']]) {
+      const c = bar.getByRole(role, { name, exact: true });
+      if (!await c.count()) throw Error(`${name} is not in the top bar while teaching`);
+      const h = await c.evaluate((e) => Math.round(e.getBoundingClientRect().height));
+      if (h !== 36) throw Error(`${name} is ${h} px high in the top bar, not 36`);
+    }
+    await bar.getByText(/^\d+ of \d+ in this lesson$/).waitFor();
+    // Zones: where you are, then the class's tools, then the mode menu, then your things.
+    const order = await p.evaluate(() => { const x = (sel) => document.querySelector('.suite-topbar ' + sel)?.getBoundingClientRect().left ?? -1; return [x('.crumbs'), x('.tb-online'), x('.tb-sync'), x('.timer-ctl'), x('.tb-teach .menu-anchor'), x('.mode-btn'), x('.sp-launch')]; });
+    if (order.some((v) => v < 0) || order.some((v, i) => i && v <= order[i - 1])) throw Error('The teaching bar is not in board order: ' + order.join(', '));
+    const overflow = await p.evaluate(() => [...document.querySelector('.suite-topbar').querySelectorAll('*')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && r.right > innerWidth + 1; }).map((e) => e.className).slice(0, 3));
+    if (overflow.length) throw Error('The teaching bar runs off the screen: ' + overflow.join(', '));
+    // On a laptop the tools' labels give way to icons before the lesson's name is cut short.
+    for (const width of [1366, 1280, 1200]) {
+      await p.setViewportSize({ width, height: 900 });
+      await p.waitForTimeout(150);
+      const cut = await p.evaluate(() => { const c = document.querySelector('.suite-topbar .crumbs'); return c.scrollWidth - c.clientWidth; });
+      if (cut > 1) throw Error(`At ${width} px the teaching bar cuts ${cut} px off where you are (the class and lesson name)`);
+      const off = await p.evaluate(() => [...document.querySelector('.suite-topbar').querySelectorAll('*')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && r.right > innerWidth + 1; }).map((e) => e.className).slice(0, 3));
+      if (off.length) throw Error(`At ${width} px the teaching bar runs off the screen: ` + off.join(', '));
+      for (const name of ['Sync class', 'Timer (T)', 'Activities', 'Show']) if (!await bar.getByRole('button', { name, exact: true }).isVisible()) throw Error(`${name} is not in the teaching bar at ${width} px`);
+    }
+    // On a phone the tools are icons and nothing, the place name included, hangs off the screen.
+    await p.setViewportSize({ width: 390, height: 844 });
+    await p.waitForTimeout(150);
+    const offPhone = await p.evaluate(() => [...document.querySelector('.suite-topbar').querySelectorAll('*')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && r.height && getComputedStyle(e).visibility !== 'hidden' && r.right > innerWidth + 1; }).map((e) => e.getAttribute('aria-label') || e.className).slice(0, 3));
+    if (offPhone.length) throw Error('On a phone the teaching bar runs off the screen: ' + offPhone.join(', '));
+    for (const name of ['Sync class', 'Timer (T)', 'Activities']) if (!await bar.getByRole('button', { name, exact: true }).isVisible()) throw Error(`${name} is not in the teaching bar on a phone`);
+    await p.setViewportSize({ width: 1440, height: 900 });
+    // AI tools move into ••• while teaching.
+    if (await bar.locator('.lesson-support-tools').count()) throw Error('AI tools should move into ••• while teaching');
+    await bar.getByRole('button', { name: /^More/ }).click();
+    await p.getByRole('menuitem', { name: /Discuss with Teacher’s Companion/ }).waitFor();
+    await p.keyboard.press('Escape');
+    // Show: Project QR, full screen and the live answers' window, with keys.
+    await bar.getByRole('button', { name: 'Show', exact: true }).click();
+    const show = p.getByRole('menu', { name: 'Show' });
+    for (const name of ['Project QR', 'Full screen', 'Open live answers in a separate window']) await show.getByRole('menuitem', { name: new RegExp('^' + name) }).waitFor();
+    await p.keyboard.press('ArrowDown');
+    if (!await show.evaluate((m) => m.contains(document.activeElement) && document.activeElement.getAttribute('role') === 'menuitem')) throw Error('Arrow keys do not move through the Show menu');
+    await p.keyboard.press('Escape');
+    await show.waitFor({ state: 'hidden' });
+    await axe(p, 'Teaching top bar', A11Y_FOUND);
+    // The keys still work: S syncs the class, T opens the timer.
+    const liveKey = `classes/${s.demo.classId}/live/state`;
+    await p.locator('.frame-head').first().click({ position: { x: 4, y: 4 } });
+    await p.keyboard.press('s');
+    await p.waitForFunction((k) => JSON.parse(localStorage.getItem('mockfs'))[k]?.sync === true, liveKey, { timeout: 5000 }).catch(() => { throw Error('S does not sync the class from the top bar'); });
+    await bar.getByRole('button', { name: 'Class follows you', exact: true }).waitFor();
+    await p.keyboard.press('t');
+    await bar.locator('.timer-ctl .timer-menu').waitFor({ timeout: 4000 }).catch(() => { throw Error('T does not open the timer in the top bar'); });
+    await p.keyboard.press('Escape');
+    // Activities still offers every classroom tool.
+    await bar.getByRole('button', { name: 'Activities', exact: true }).click();
+    for (const name of ['Pick a learner', 'Quick poll', 'Announcement']) await p.getByRole('menu', { name: 'Activities' }).getByRole('menuitem', { name: new RegExp('^' + name) }).waitFor();
+    await p.keyboard.press('Escape');
+    // Back to editing: the class's tools leave, AI tools come back.
+    await p.locator('.mode-btn').click();
+    await p.getByRole('menuitemradio', { name: /Editing/ }).click();
+    await bar.locator('.lesson-support-tools').waitFor();
+    if (await bar.getByRole('group', { name: 'Teaching tools' }).count()) throw Error('The teaching tools stay in the bar while editing');
+    // A phone keeps one bar too, with icons.
+    await p.setViewportSize({ width: 390, height: 844 });
+    await p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
+    await p.locator('.mode-btn').click();
+    await p.getByRole('menuitemradio', { name: /Teaching/ }).click();
+    await bar.getByRole('group', { name: 'Teaching tools' }).waitFor();
+    if (await p.locator('.teach-bar, .session-strip').count()) throw Error('A phone still has a second row while teaching');
+    const phoneOff = await p.evaluate(() => { const a = document.querySelector('.suite-topbar .avatar')?.getBoundingClientRect(); return a ? Math.round(a.right - innerWidth) : 99; });
+    if (phoneOff > 0) throw Error(`Your menu is cut off on a phone while teaching (${phoneOff} px)`);
+    return s;
+  },
+  'Teach live: full screen keeps Sync class, the timer, Activities and Show over the task, and they go back to the top bar after (SOW-002, 1.20)': async (b) => {
+    const s = await session(b); const p = s.p;
+    await p.setViewportSize({ width: 1440, height: 900 });
+    await p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
+    await p.locator('.mode-btn').click();
+    await p.getByRole('menuitemradio', { name: /Teaching/ }).click();
+    await p.locator('.suite-topbar').getByRole('group', { name: 'Teaching tools' }).waitFor();
+    await p.locator('.frame-head').first().click({ position: { x: 4, y: 4 } });
+    await p.keyboard.press('f');
+    await p.locator('.lesson-layout.fullscreen').waitFor({ timeout: 5000 }).catch(() => { throw Error('F does not open full screen while teaching'); });
+    // The top bar steps aside in full screen. The class’s tools must not go with it.
+    const tools = p.getByRole('group', { name: 'Teaching tools' });
+    await tools.waitFor({ timeout: 4000 }).catch(() => { throw Error('Full screen hides Sync class, the timer, Activities and Show'); });
+    if (await tools.count() !== 1) throw Error('The teaching tools are on the page twice in full screen');
+    for (const name of ['Sync class', 'Timer (T)', 'Activities', 'Show']) {
+      const c = tools.getByRole('button', { name, exact: true });
+      if (!await c.isVisible().catch(() => false)) throw Error(`${name} cannot be seen in full screen`);
+      const h = await c.evaluate((e) => Math.round(e.getBoundingClientRect().height));
+      if (h !== 36) throw Error(`${name} is ${h} px high in full screen, not 36`);
+    }
+    if (!await p.getByText(/^\d+ of \d+ in this lesson$/).isVisible()) throw Error('Full screen no longer says how many learners are in the lesson');
+    const liveKey = `classes/${s.demo.classId}/live/state`;
+    await tools.getByRole('button', { name: 'Sync class', exact: true }).click();
+    await p.waitForFunction((k) => JSON.parse(localStorage.getItem('mockfs'))[k]?.sync === true, liveKey, { timeout: 5000 }).catch(() => { throw Error('Sync class does nothing in full screen'); });
+    await p.locator('.frame-head').first().click({ position: { x: 4, y: 4 } });
+    await p.keyboard.press('t');
+    await tools.locator('.timer-menu').waitFor({ timeout: 4000 }).catch(() => { throw Error('T does not open the timer in full screen'); });
+    // Esc leaves full screen, so the menus are closed with their own buttons here.
+    await tools.getByRole('button', { name: 'Timer (T)', exact: true }).click();
+    await tools.locator('.timer-menu').waitFor({ state: 'detached' });
+    await tools.getByRole('button', { name: 'Activities', exact: true }).click();
+    for (const name of ['Pick a learner', 'Quick poll', 'Announcement']) await p.getByRole('menu', { name: 'Activities' }).getByRole('menuitem', { name: new RegExp('^' + name) }).waitFor();
+    await tools.getByRole('button', { name: 'Activities', exact: true }).click();
+    await p.getByRole('menu', { name: 'Activities' }).waitFor({ state: 'detached' });
+    // Show offers the way back, and the live answers that only full screen has.
+    await tools.getByRole('button', { name: 'Show', exact: true }).click();
+    const show = p.getByRole('menu', { name: 'Show' });
+    await show.getByRole('menuitemcheckbox', { name: /^Live answers/ }).waitFor();
+    const menuOff = await show.evaluate((m) => { const r = m.getBoundingClientRect(); return r.left < 0 || r.right > innerWidth || r.bottom > innerHeight; });
+    if (menuOff) throw Error('The Show menu runs off the screen in full screen');
+    await axe(p, 'Teaching in full screen', A11Y_FOUND);
+    await show.getByRole('menuitem', { name: /^Leave full screen/ }).click();
+    await p.locator('.lesson-layout.fullscreen').waitFor({ state: 'detached', timeout: 5000 }).catch(() => { throw Error('Leave full screen does not leave it'); });
+    await p.locator('.suite-topbar').getByRole('group', { name: 'Teaching tools' }).waitFor({ timeout: 4000 }).catch(() => { throw Error('The teaching tools do not go back to the top bar after full screen'); });
+    if (await p.locator('.teach-bar, .session-strip').count()) throw Error('A second row of tools stays after leaving full screen');
     return s;
   },
   'Games retired: an old Game element shows its questions as an ordinary list, and lessons offer no Games': async (b) => {

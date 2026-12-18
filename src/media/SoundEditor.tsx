@@ -1,7 +1,5 @@
 import './session-window.css';
 import { AiMark } from '../components/AiMark';
-import { HelpMenu } from '../help/HelpMenu';
-import { MessagesButton } from '../components/MessagesButton';
 import { RecordingTranscript } from './RecordingTranscript';
 import { effectCaption, recordingScript } from '../lib/recordingScript';
 import { expandSavedSongScript, songScriptLines } from '../lib/songScript';
@@ -15,7 +13,6 @@ import { createPortal } from 'react-dom';
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 // Record with others opens the Record together window; it loads only when asked for.
 const RecordTogether = lazy(() => import('../pages/StudioSession').then((m) => ({ default: m.RecordTogether })));
-const MenuChevron = () => <svg className="sx-chev" width="10" height="6" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 import { bufferOf, decodeSound, peakIndex, rangePeak, reduceEcho, toMono, type NoiseLevel, type PeakIndex } from '../lib/sound';
 import { samplesOf, sfxSamples, useMySfx, type MySfx } from '../lib/sfxAudio';
 import { clipEnd, clipLen, mixdown, projectLen, renderClip, SFX, stackRows, VOICE_FX, type Clip, type Line, type Project, type Track, type VoiceFx } from '../lib/mix';
@@ -27,7 +24,11 @@ import { useAuth } from '../lib/auth';
 import { newId } from '../lib/tasks';
 import { askText, ask } from '../lib/ask';
 import { SuiteMark } from '../components/Wordmark';
-import { openMenu, openMenuAt, type MenuItem } from '../components/ContextMenu';
+import { SUITE_APPS } from '../components/AppGrid';
+import { EditorBarYours, EditorTool } from './EditorBar';
+
+const RECORDINGS_COLOR = SUITE_APPS.find((a) => a.k === 'recordings')?.color ?? '#a8473a';
+import { openMenu, type MenuItem } from '../components/ContextMenu';
 import { UiIcon } from '../components/UiIcon';
 import { SuggestionInput } from '../components/SuggestionInput';
 
@@ -1253,49 +1254,38 @@ export function SoundEditor({ source, classId, onSaved, onBack, backLabel, folde
           if (hasSound && !(await ask('Leave the Recording editor? Anything you haven’t saved goes.', { ok: 'Leave editor', cancel: 'Keep editing' }))) return;
           onBack();
         }}>
-          <SuiteMark app="Recording editor" color="#e9a77d" dark />
+          <SuiteMark app="Recordings" color={RECORDINGS_COLOR} iconKey="recordings" dark />
         </a>
         <span className="sx-sep" aria-hidden="true" />
         <input ref={nameRef} className="sx-name" size={Math.max(18, title.length + 2)} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Name the recording" aria-label="Name" />
-        <span style={{ flex: 1 }} />
         {transcribing && <span className="sx-transcribing" role="status"><AiMark active size={18} /> Drafting an editable script…</span>}
         {error && <span className="hint warn">{error}</span>}
-        <span className="sx-acts">
-          <MessagesButton />
-          <HelpMenu />
-          <button type="button" className="sx-act" onClick={() => setTranscriptOpen(!transcriptOpen)} aria-expanded={transcriptOpen}><UiIcon name="script" size={18} /><span>Script</span></button>
-          <button type="button" className={'sx-act sx-menu-btn' + (rec ? ' on' : '')} aria-haspopup="menu" onClick={(e) => rec ? stopRec() : openMenuAt(e.currentTarget, [
-            { label: 'Record', icon: 'mic', hint: 'R', onClick: () => void startRec() },
-            { label: 'Record with others', icon: 'groups', onClick: () => { stop(); setTogether(true); } },
-          ])}>
-            <UiIcon name="mic" size={18} /><span>{rec ? 'Stop' : 'Record'}</span>{!rec && <MenuChevron />}
-          </button>
-          <button type="button" className="sx-act sx-menu-btn" aria-haspopup="menu" disabled={!!rec} onClick={(e) => openMenuAt(e.currentTarget, [
+        <span className="sx-fill" />
+        {/* What you can do here (board 09): Shortcuts, Script, Record ▾, Make with AI ▾, Save, then •••. */}
+        <span className="sx-tools">
+          <EditorTool iconOnly icon="keyboard" label="Shortcuts" tip="Shortcuts (?)" active={keysOpen} expanded={keysOpen} onClick={() => setKeysOpen((v) => !v)} />
+          <EditorTool icon="script" label="Script" active={transcriptOpen} expanded={transcriptOpen} onClick={() => setTranscriptOpen(!transcriptOpen)} />
+          {rec ? (
+            <EditorTool icon="mic" label="Stop" tip="Stop recording" active className="sx-tool-rec" onClick={stopRec} />
+          ) : (
+            <EditorTool icon="mic" label="Record" tip="Record (R), or record with others" menu={() => [
+              { label: 'Record', icon: 'mic', hint: 'R', onClick: () => void startRec() },
+              { label: 'Record with others', icon: 'groups', onClick: () => { stop(); setTogether(true); } },
+            ]} />
+          )}
+          <EditorTool iconNode={<AiMark size={16} />} label="Make with AI" tip="Make speech or a song with AI" disabled={!!rec} menu={() => [
             { label: 'Make speech', icon: 'discuss', onClick: () => { stop(); setSpeechOpen(true); } },
             { label: 'Make song', icon: 'music', onClick: () => { stop(); setSongOpen(true); } },
-          ])}>
-            <AiMark size={18}/><span>Make with AI</span><MenuChevron />
-          </button>
-          <button type="button" className={'sx-act' + (keysOpen ? ' on' : '')} onClick={() => setKeysOpen((v) => !v)} aria-expanded={keysOpen}>
-            <UiIcon name="help" size={18} />
-            <span>Shortcuts</span>
-          </button>
-          <button type="button" className="sx-act" onClick={onBack} data-tip={backLabel}>
-            <UiIcon name="trash" size={18} />
-            <span>Discard</span>
-          </button>
-          {onSaveScript && <button type="button" className="sx-act" disabled={scriptSaving || transcribing || !!rec} onClick={() => void saveScriptOnly()}><UiIcon name="script" size={18} /><span>{scriptSaving ? 'Saving…' : 'Save script'}</span></button>}
-          {replace && (
-            <button type="button" className="sx-act" onClick={() => setSaveAsk('new')} disabled={!hasSound || transcribing || !!rec}>
-              <UiIcon name="copyall" size={18} />
-              <span>Save as</span>
-            </button>
-          )}
-          <button type="button" className="sx-act primary" onClick={() => setSaveAsk(replace ? 'replace' : 'new')} disabled={!hasSound || transcribing || !!rec}>
-            <UiIcon name="check" size={18} />
-            <span>Save</span>
-          </button>
+          ]} />
+          <EditorTool primary icon="check" label="Save" disabled={!hasSound || transcribing || !!rec} onClick={() => setSaveAsk(replace ? 'replace' : 'new')} />
+          <EditorTool iconOnly icon="more" label="More: save as, save the script, discard" menu={() => [
+            ...(replace ? [{ label: 'Save as a new recording', icon: 'copyall', disabled: !hasSound || transcribing || !!rec, onClick: () => setSaveAsk('new') }] : []),
+            ...(onSaveScript ? [{ label: scriptSaving ? 'Saving…' : 'Save script', icon: 'script', disabled: scriptSaving || transcribing || !!rec, onClick: () => void saveScriptOnly() }] : []),
+            ...(replace || onSaveScript ? (['sep'] as const) : []),
+            { label: 'Discard', icon: 'trash', danger: true, onClick: onBack },
+          ]} />
         </span>
+        <EditorBarYours />
         {keysOpen && (
           <div className="sx-keys" role="dialog" aria-label="Shortcuts">
             <span className="sx-keys-h">

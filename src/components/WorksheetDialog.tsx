@@ -7,7 +7,7 @@ import { db } from '../lib/firebase';
 import { flattenWithSections, lessonDocx, saveBlob, type Paper, type WsItem } from '../lib/worksheet';
 import { sheetPictures, sheetSounds } from '../lib/sheetMedia';
 import { lessonStyleOf } from '../lib/lessonStyle';
-import { worksheetHtml } from '../lib/worksheetHtml';
+import { allVersionsHtml, worksheetHtml } from '../lib/worksheetHtml';
 import { theme } from '../lib/themes';
 import { coverMarkup } from './Covers';
 import { Loader } from './Loader';
@@ -110,9 +110,33 @@ export function WorksheetDialog({ classId, itemId, letter: startLetter = 'A', on
   const versioned = (lesson?.tasks ?? []).some(isVar) && letters.length > 1;
   const [letter, setLetter] = useState(startLetter);
   const idsFor = (L: string) => new Set(visible.filter(({ t }) => isVar(t) ? versionLetter(t.variant) === L : L === 'A' || !visible.some(({ t: v }) => isVar(v) && v.family === t.id && versionLetter(v.variant) === L)).map((x) => x.i));
-  const ids = picked ?? (versioned ? idsFor(letter) : new Set(visible.filter(({t}) => !isVar(t)).map((x) => x.i)));
-  const wsTitle = lesson ? (versioned ? `${lesson.title} · Worksheet ${letter}` : lesson.title) : '';
+  // All versions: one file with Worksheet A, B, C… one after another, each from a new page. The
+  // tasks ticked below count for every version: an activity ticked in one version is in them all.
+  const ALL = 'all';
+  const all = versioned && letter === ALL;
+  const ids = picked ?? (versioned ? idsFor(all ? 'A' : letter) : new Set(visible.filter(({t}) => !isVar(t)).map((x) => x.i)));
+  const wsTitle = lesson ? (all ? `${lesson.title} · All versions` : versioned ? `${lesson.title} · Worksheet ${letter}` : lesson.title) : '';
   const chosen = () => flattenWithSections(lesson!.tasks, ids, lessonStyleOf(cls));
+  const familyOf = (t: ExportTask) => (isVar(t) ? t.family! : t.id ?? '');
+  const versionsNow = () => {
+    const families = new Set(visible.filter(({ i }) => ids.has(i)).map(({ t }) => familyOf(t)));
+    return letters
+      .map((L) => ({ letter: L, items: flattenWithSections(lesson!.tasks, new Set([...idsFor(L)].filter((i) => families.has(familyOf(lesson!.tasks[i])))), lessonStyleOf(cls)) }))
+      .filter((v) => v.items.some((x) => x.kind === 'task'));
+  };
+  // In All versions the list has one line for each activity, with the letters it comes in: a tick counts
+  // for every version, so no version is left looking unticked.
+  const rowsOf = (fam: string) => visible.filter(({ t }) => familyOf(t) === fam);
+  const activities = all ? visible.filter(({ t }, n) => visible.findIndex(({ t: o }) => familyOf(o) === familyOf(t)) === n).map(({ t }) => {
+    const fam = familyOf(t), rows = rowsOf(fam);
+    const ls = [...new Set(rows.map(({ t: r }) => (isVar(r) ? versionLetter(r.variant) : 'A')).filter(Boolean))].sort();
+    return { fam, title: (rows.find(({ t: r }) => !isVar(r)) ?? rows[0]).t.title, letters: ls.length > 1 ? ls.join(', ').replace(/, ([^,]*)$/, ' and $1') : '', on: rows.some(({ i }) => ids.has(i)) };
+  }) : [];
+  const toggleActivity = (fam: string) => setPicked((p) => {
+    const n = new Set(p ?? ids), mine = rowsOf(fam).map((x) => x.i);
+    if (mine.some((i) => n.has(i))) mine.forEach((i) => n.delete(i)); else mine.forEach((i) => n.add(i));
+    return n;
+  });
 
   const [cover, setCover] = useState('');
   useEffect(() => {
@@ -121,14 +145,25 @@ export function WorksheetDialog({ classId, itemId, letter: startLetter = 'A', on
   const pictures = (items: WsItem[]) => sheetPictures(media, items);
   const sounds = (items: WsItem[]) => sheetSounds(media, items, theme(cls?.themeColor).accent, itemId);
   const hasMedia = !!lesson && JSON.stringify(lesson.tasks).includes('"type":"media"');
-  const print = async () => {
+  // The pages to print or make a PDF of: this worksheet, or every version of it one after another.
+  const sheetHtml = async () => {
+    if (all) {
+      const versions = versionsNow();
+      const every = versions.flatMap((v) => v.items);
+      const [media, snd] = await Promise.all([pictures(every), sounds(every)]);
+      return allVersionsHtml(lesson!.title, versions, { ...look(), cover, origin: location.origin, media, sounds: snd });
+    }
     const tasks = chosen();
+    const [media, snd] = await Promise.all([pictures(tasks), sounds(tasks)]);
+    return worksheetHtml(wsTitle, tasks, { ...look(), cover, origin: location.origin, media, sounds: snd });
+  };
+  const print = async () => {
     // Open the window straight away (inside the click), then fill it once the pictures are read.
     const w = window.open('', '_blank');
     if (!w) return setBusy('Your browser blocked the print window. Allow pop-ups for this site.');
-    const [media, snd] = await Promise.all([pictures(tasks), sounds(tasks)]);
+    const html = await sheetHtml();
     (w as unknown as { __autoPrint: boolean }).__autoPrint = true; // the page prints itself once it is laid out
-    w.document.write(worksheetHtml(wsTitle, tasks, { ...look(), cover, origin: location.origin, media, sounds: snd }));
+    w.document.write(html);
     w.document.close();
     w.focus();
   };
@@ -138,9 +173,7 @@ export function WorksheetDialog({ classId, itemId, letter: startLetter = 'A', on
     setExportError('');
     setBusy('Making the PDF…');
     try {
-      const tasks = chosen();
-      const [media, snd] = await Promise.all([pictures(tasks), sounds(tasks)]);
-      const bytes = await worksheetPdf(worksheetHtml(wsTitle, tasks, { ...look(), cover, origin: location.origin, media, sounds: snd }), paper);
+      const bytes = await worksheetPdf(await sheetHtml(), paper);
       setPreview({ bytes, name: pdfName(wsTitle, cls?.name, isExam ? 'Exam' : 'Worksheet', key && 'with answers') });
       setBusy('');
     } catch (e) {
@@ -192,14 +225,27 @@ export function WorksheetDialog({ classId, itemId, letter: startLetter = 'A', on
                       Worksheet {L}
                     </button>
                   ))}
+                  <button type="button" role="radio" aria-checked={all} className={all ? 'on' : ''} onClick={() => (setLetter(ALL), setPicked(null))}>
+                    All versions
+                  </button>
                 </span>
-                <span className="hint">Worksheet {letter} has every activity’s {letter} version. Activities without one print their A version.</span>
+                <span className="hint">
+                  {all
+                    ? `One file with Worksheets ${letters.join(', ').replace(/, ([^,]*)$/, ' and $1')}. Each version starts on a new page, with its letter${key ? ' and its own answer key' : ''}. Word makes one worksheet at a time.`
+                    : `Worksheet ${letter} has every activity’s ${letter} version. Activities without one print their A version.`}
+                </span>
               </div>
             )}
             <div className="field" style={{ gap: 6 }}>
               <span>Tasks</span>{!versioned && visible.some(({t}) => isVar(t)) && <span className="hint">The main version is selected by default. Select the version your learners need. Selecting several prints each as a separate activity.</span>}
               <div className="aud-pick ws-tasks">
-                {visible.map(({ t, i }) => (
+                {all && activities.map((a) => (
+                  <label key={a.fam} className="pop-check">
+                    <input type="checkbox" checked={a.on} onChange={() => toggleActivity(a.fam)} />
+                    {a.title}{a.letters ? ' · ' + a.letters : ''}
+                  </label>
+                ))}
+                {!all && visible.map(({ t, i }) => (
                   <label key={i} className="pop-check">
                     <input type="checkbox" checked={ids.has(i)} onChange={() => setPicked((p) => { const n = new Set(p ?? ids); if (n.has(i)) n.delete(i); else n.add(i); return n; })} />
                     {t.title}{t.variant ? ' · ' + t.variant : ''}
@@ -263,7 +309,7 @@ export function WorksheetDialog({ classId, itemId, letter: startLetter = 'A', on
               <button type="button" className="btn" onClick={onClose}>
                 Close
               </button>
-              <button type="button" className="btn" disabled={!ids.size || !!busy} onClick={docx}>
+              <button type="button" className="btn" disabled={!ids.size || !!busy || all} onClick={docx} data-tip={all ? 'Word makes one worksheet at a time. Choose a worksheet above.' : undefined}>
                 Word file (.docx)
               </button>
               <button type="button" className="btn" disabled={!ids.size || !!busy} onClick={print}>
