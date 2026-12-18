@@ -64,4 +64,17 @@
 .document-check-write { display: flex; flex-direction: column; gap: 4px; }
 .document-find.document-check .document-check-write label { margin: 0; font-size: 12px; }
 .document-find.document-check .document-check-write input { height: 30px; min-height: 30px; }
+/* View → Line focus (LineFocus.tsx). */
+.lfo-shade { position: fixed; top: 0; height: 100vh; z-index: 30; pointer-events: none; }
+.lfo-shade > span { position: absolute; left: 0; right: 0; background: rgba(28, 25, 21, .58); }
+.lfo-band { position: absolute; left: 0; right: 0; box-shadow: inset 0 2px 0 var(--accent, #c8764a), inset 0 -2px 0 var(--accent, #c8764a); }
+.lfo-bar { --control-h: 30px; position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 41; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; max-width: calc(100vw - 16px); box-sizing: border-box; padding: 4px 4px 4px 12px; border: 1px solid var(--hair-strong); border-radius: 12px; background: var(--paper); color: var(--ink); box-shadow: 0 12px 30px -12px rgba(0, 0, 0, .4); font: 13px var(--sans); }
+.lfo-title { font-weight: 600; white-space: nowrap; }
+.lfo-seg { display: inline-flex; height: 30px; border: 1px solid var(--hair-strong); border-radius: 8px; overflow: hidden; }
+.lfo-seg button { height: 28px; padding: 0 12px; border: 0; background: var(--paper); color: var(--ink); font: 13px var(--sans); cursor: pointer; }
+.lfo-seg button + button { border-left: 1px solid var(--hair); }
+.lfo-seg button.on { background: color-mix(in srgb, var(--accent, #c8764a) 12%, var(--paper)); color: var(--accent-text, var(--ink)); font-weight: 600; }
+.lfo-seg button:focus-visible { outline: 2px solid var(--accent, #c8764a); outline-offset: -2px; }
+.lfo-hint { color: var(--muted); font-size: 12px; }
+@media print { .lfo-shade, .lfo-bar { display: none !important; } }
 .ps-running .btn { align-self: flex-start; }
