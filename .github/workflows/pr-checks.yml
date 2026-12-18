@@ -170,6 +170,11 @@ jobs:
         run: |
           node --test test/flash-cards.test.mjs
           node test/flash-cards.mjs
+      - name: Flashcards made from a lesson, checked by the teacher (Firebase simulated)
+        timeout-minutes: 10
+        run: |
+          node --test test/flash-drafts.test.mjs
+          node test/flash-make.mjs
 
       - name: Applied Linguistics teacher journey (Firebase simulated)
         timeout-minutes: 8
