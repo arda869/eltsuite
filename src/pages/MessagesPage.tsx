@@ -1078,7 +1078,7 @@ function CopyElement({ c, m, onClose }: { c: Chat; m: Msg; onClose: () => void }
       const id = await addTask(toClass, toItem, order, 'task', { title: `From ${m.name.split(' ')[0]}`, instructions: '', content: remap(full, map) as JSONContent });
       navigate(`/class/${toClass}/lesson/${toItem}?task=${id}`);
     } catch (e) {
-      console.error(e);setError('Could not copy the element. Check your connection and try again.');
+      console.error(e);setError('We couldn’t copy that just now. Check your connection and try again.');
       setBusy(false);
     }
   };

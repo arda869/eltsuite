@@ -1477,14 +1477,14 @@ function MoveDialog({ uid, folders, names, count, from, onClose, onMove }: { uid
     const path = to ? `${to}/${clean}` : clean;
     if (all.includes(path)) return setError('That folder already exists.');
     setBusy(true);setError('');
-    try {await addFolder(uid,path);setMade(current => [...current,path]);setTo(path);setCreating(false);setName('');} catch {setError('Could not create the folder. Try again.');} finally {setBusy(false);}
+    try {await addFolder(uid,path);setMade(current => [...current,path]);setTo(path);setCreating(false);setName('');} catch {setError('We couldn’t make the folder. Try again.');} finally {setBusy(false);}
   };
   return <Window kicker="My Files" title={count === 1 ? 'Move to a folder' : `Move ${count} items to a folder`} label="Move" onClose={onClose} closeDisabled={busy} size="md" steady className="wn-dest ma-move-win"
     head={<>{names.slice(0,3).map((n, i) => <span key={i} className="wn-chip ma-move-chip">{n}</span>)}{names.length > 3 && <span className="wn-chip ma-move-chip">and {names.length - 3} more</span>}</>}
     note={<>Move to <b>My Files{to ? ` / ${to}` : ''}</b></>}
     actions={<><button type="button" className="btn" disabled={busy} onClick={onClose}>Cancel</button><button type="button" className="btn primary" disabled={busy || (from !== null && to === from)} onClick={() => onMove(to)}>Move here</button></>}>
     <DestinationPicker label="Folders" items={[{id:'',label:'Personal files',detail:'My Files',icon:'archive'},...all.map(folder => ({id:folder,label:leafOf(folder),detail:'My Files / ' + folder,icon:'folder'}))]} selected={to} onSelect={setTo} breadcrumbs={<>My Files{to ? ' / ' + to : ''}</>} onNewFolder={() => {setCreating(true);setError('');}}/>
-    {creating && <div className="field"><span>New folder in {to || 'My Files'}</span><div className="row-between" style={{gap:8}}><input autoFocus aria-label="New folder name" value={name} maxLength={80} disabled={busy} onChange={event => setName(event.target.value)} onKeyDown={event => {if(event.key === 'Enter'){event.preventDefault();void create();}}}/><button type="button" className="btn" disabled={busy || !name.trim()} onClick={() => void create()}>{busy ? 'Creating…' : 'Create'}</button></div></div>}
+    {creating && <div className="field"><span>New folder in {to || 'My Files'}</span><div className="row-between" style={{gap:8}}><input autoFocus aria-label="New folder name" value={name} maxLength={80} disabled={busy} onChange={event => setName(event.target.value)} onKeyDown={event => {if(event.key === 'Enter'){event.preventDefault();void create();}}}/><button type="button" className="btn" disabled={busy || !name.trim()} onClick={() => void create()}>{busy ? 'Making…' : 'Make folder'}</button></div></div>}
     {error && <p className="error" role="alert">{error}</p>}
   </Window>;
 }

@@ -160,7 +160,7 @@ export function RecapDialog({ c, item, items, onClose }: { c: ClassDoc; item: It
         </button>
           {cur && (
           <>
-            <button type="button" className="btn" disabled={saving} onClick={async () => {setSaving(true);try {await keepComment();setMsg('Draft saved.');}catch {setMsg('Could not save the draft. Try again.');}finally {setSaving(false);}}}>{saving ? 'Saving…' : 'Save draft'}</button>
+            <button type="button" className="btn" disabled={saving} onClick={async () => {setSaving(true);try {await keepComment();setMsg('Draft saved.');}catch {setMsg('We couldn’t save the draft. Try again.');}finally {setSaving(false);}}}>{saving ? 'Saving…' : 'Save draft'}</button>
             <button type="button" className="btn" onClick={parent} title="A private read-only link for a parent. No sign-in needed.">
               Parent link
             </button>
