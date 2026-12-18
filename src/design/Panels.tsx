@@ -10,7 +10,7 @@ import { isLine, textHeight } from './render';
 import { nameOf } from './Drawers';
 import { mmToPx, pxToMm, paperMm } from './units';
 import { SAFE_MM } from './checks';
-import { matchesStyle, STYLE_KEYS, styleProps, stylesOf } from './styles';
+import { canUnlock, matchesStyle, STYLE_KEYS, styleProps, stylesOf } from './styles';
 import { FigureProps } from './FigureProps';
 
 // The settings for what's selected, or for the page when nothing is.
@@ -190,7 +190,7 @@ export function Props({ cx }: { cx: Ctx }) {
           <label className="dz-checkrow">
             <input type="checkbox" checked={sel.every((e) => e.fixed)} onChange={(ev) => set(ev.target.checked ? { fixed: true } : { fixed: undefined }, 'fixed')} /> Fixed in copies
           </label>
-        ) : sel.some((e) => e.fixed) ? (
+        ) : sel.some((e) => !canUnlock(e, cx.meta)) ? (
           <p className="hint dz-fixed-note">Fixed by the template. It stays where the template puts it.</p>
         ) : null}
 

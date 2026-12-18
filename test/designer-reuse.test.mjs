@@ -72,10 +72,13 @@ test('D06 · a template copied for a teacher: new ids, fixed things locked, and 
   assert.equal(new Set(g.map((e) => e.group)).size, 1);
   assert.notEqual(g[0].group, 'g', 'groups get new ids');
   assert.deepEqual(c.media, ['logo']);
-  // Only the template itself can unlock a fixed thing.
-  assert.equal(D.canUnlock(logos[0], {}), false);
-  assert.equal(D.canUnlock(logos[0], { template: { name: 'Unit pages', at: 1 } }), true);
-  assert.equal(D.canUnlock(c.els[0], {}), true);
+  // In a copy (it remembers the template it came from) a fixed thing stays locked; the template
+  // itself can unlock it, and so can its owner after they stop sharing it as a template.
+  const copyMeta = { from: { file: 't', title: 'Unit pages', at: 1 } };
+  assert.equal(D.canUnlock(logos[0], copyMeta), false);
+  assert.equal(D.canUnlock(logos[0], { ...copyMeta, template: { name: 'Unit pages', at: 1 } }), true);
+  assert.equal(D.canUnlock(logos[0], {}), true, 'the former template is its owner’s to change');
+  assert.equal(D.canUnlock(c.els[0], copyMeta), true);
   // The template changing later is noticed, never copied over.
   assert.equal(D.templateChanged({ file: 't', title: 'Unit pages', at: 10 }, { name: 'Unit pages', at: 20 }), true);
   assert.equal(D.templateChanged({ file: 't', title: 'Unit pages', at: 20 }, { name: 'Unit pages', at: 20 }), false);
@@ -147,6 +150,8 @@ test('D08 · a saved version is every page and thing, kept in parts, and opens a
   const s = D.snapshot(pages, els, { accent: '#3667a6', styles: { st: { name: 'X' } }, template: { name: 'no', at: 1 } });
   assert.equal(s.els.length, 2, 'things on pages that have gone aren’t kept');
   assert.equal(s.meta.template, undefined, 'a version keeps the look, not the sharing');
+  const ofCopy = D.snapshot(pages, els, { from: { file: 't', title: 'Unit pages', at: 1 } });
+  assert.deepEqual(ofCopy.meta.from, { file: 't', title: 'Unit pages', at: 1 }, 'a version of a copy still knows its template, so fixed things stay fixed in a copy of it');
   const parts = D.packVersion(s);
   assert.ok(parts.length >= 2 && parts.every((p) => p.length <= D.PART_CHARS), 'long words are kept in parts');
   const back = D.unpackVersion(parts);

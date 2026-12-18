@@ -12,7 +12,7 @@ import type { Ctx } from './Editor';
 import { PagePreview } from './DzWindow';
 import { clean, elsCol, ensureFont, FONTS, loadPicture, metaRef, pagesCol, saveMeta, storePicture, TEXT_STYLES, type DMeta, type DPage, type El, type Logo, type Palette, type TStyle, type TypePair } from './model';
 import { addPages, saveAsNewDesign } from './saveCopy';
-import { BASE_STYLES, copyTemplate, hasText, restyle, styleFrom, styleKey, styleProps, stylesOf, templateChanged, applyPair } from './styles';
+import { BASE_STYLES, canUnlock, copyTemplate, hasText, restyle, styleFrom, styleKey, styleProps, stylesOf, templateChanged, applyPair } from './styles';
 import { Colour } from './Panels';
 
 // Styles (D06): text styles, colour palettes, type pairs and logos, kept with the design. A design its
@@ -85,7 +85,7 @@ export function StylesDrawer({ cx }: { cx: Ctx }) {
     if (textSel.length) {
       const ps: Record<string, Partial<El>> = {};
       for (const e of textSel) {
-        if (e.fixed && !cx.meta.template) continue;
+        if (!canUnlock(e, cx.meta)) continue;
         const p: Partial<El> = { ...styleProps(s), style: k };
         if (e.t === 'text') p.h = cx.heightOf({ ...e, ...p } as El);
         ps[e.id] = p;

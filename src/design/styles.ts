@@ -76,8 +76,10 @@ export const styleKey = (name: string, taken: Record<string, unknown>) => {
 
 // ------------------------------------------------------------------ team templates
 
-// A fixed thing can only be unlocked in the template itself; in a copy it stays where its owner put it.
-export const canUnlock = (e: El, meta: Pick<DMeta, 'template'>) => !e.fixed || !!meta.template;
+// A fixed thing stays where the template's owner put it in a copy (a design that remembers the
+// template it came from). In the template itself it can be changed, and so it can once its owner stops
+// sharing it as a template.
+export const canUnlock = (e: El, meta: Pick<DMeta, 'template' | 'from'>) => !e.fixed || !!meta.template || !meta.from;
 
 // A template's pages, copied for a teacher: new ids for every page, thing and group, fixed things
 // locked, and the pictures they use listed so they can be copied into the teacher's own file.

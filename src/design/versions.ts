@@ -6,7 +6,7 @@ import type { DMeta, DPage, El } from './model';
 // every page and thing as they were, under a name. It is never put back over the design; it opens as
 // a new copy, so the latest design is always intact.
 
-export type Snapshot = { pages: DPage[]; els: El[]; meta: Pick<DMeta, 'accent' | 'print' | 'styles' | 'palettes' | 'pairs' | 'logos'> };
+export type Snapshot = { pages: DPage[]; els: El[]; meta: Pick<DMeta, 'accent' | 'print' | 'styles' | 'palettes' | 'pairs' | 'logos' | 'from'> };
 export type VersionInfo = { id: string; name: string; at: number; by: string; byName: string; pages: number; things: number; parts: number };
 
 // A database record holds up to 1 MB: a version is kept in parts small enough for any words.
@@ -17,7 +17,7 @@ export function snapshot(pages: DPage[], els: El[], meta: DMeta): Snapshot {
   return JSON.parse(JSON.stringify({
     pages: [...pages].sort((a, b) => a.order - b.order),
     els: els.filter((e) => keep.has(e.page)),
-    meta: { accent: meta.accent, print: meta.print, styles: meta.styles, palettes: meta.palettes, pairs: meta.pairs, logos: meta.logos },
+    meta: { accent: meta.accent, print: meta.print, styles: meta.styles, palettes: meta.palettes, pairs: meta.pairs, logos: meta.logos, from: meta.from },
   }));
 }
 
