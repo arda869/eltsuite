@@ -8721,12 +8721,12 @@ html:has(.msg), body:has(.msg) { overflow: hidden; overscroll-behavior: none; he
 
 /* In teaching view, the reading and question columns own their scrolling. */
 @media(min-width:901px){
-  .classes-shell .lesson-layout:has(.teach-bar){overflow:hidden;min-height:0}
-  .classes-shell .lesson-layout:has(.teach-bar)>.center-col{min-width:0;min-height:0;overflow:hidden}
-  .classes-shell .lesson-layout:has(.teach-bar) .task-frame{min-height:0}
-  .classes-shell .lesson-layout:has(.teach-bar) .frame-body:has(.task-columns.separate){display:flex;flex-direction:column;overflow:hidden;min-height:0}
-  .classes-shell .lesson-layout:has(.teach-bar) .task-columns.separate{flex:1;min-height:0;height:auto;align-items:stretch;overflow:hidden}
-  .classes-shell .lesson-layout:has(.teach-bar) .task-columns.separate>.col{min-width:0;min-height:0;height:auto;max-height:none;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;overflow-wrap:anywhere}
+  .classes-shell .lesson-layout.teaching{overflow:hidden;min-height:0}
+  .classes-shell .lesson-layout.teaching>.center-col{min-width:0;min-height:0;overflow:hidden}
+  .classes-shell .lesson-layout.teaching .task-frame{min-height:0}
+  .classes-shell .lesson-layout.teaching .frame-body:has(.task-columns.separate){display:flex;flex-direction:column;overflow:hidden;min-height:0}
+  .classes-shell .lesson-layout.teaching .task-columns.separate{flex:1;min-height:0;height:auto;align-items:stretch;overflow:hidden}
+  .classes-shell .lesson-layout.teaching .task-columns.separate>.col{min-width:0;min-height:0;height:auto;max-height:none;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;overflow-wrap:anywhere}
 }
 
 /* Resources uses the available canvas while retaining room for focus rings. */
@@ -9427,6 +9427,28 @@ details[open] > summary.chevron-after::after { transform: rotate(180deg); }
 @media (max-width: 1179px) {
   .suite-topbar :is(.tbar-label, .lesson-script-label, .sp-launch-label, .sp-launch kbd) { display: none; }
   .suite-topbar .sp-launch { width: 36px; padding: 0; justify-content: center; }
+}
+/* 1.20 Teaching has one top bar (board 09): how many learners are in the lesson sits by its name, and Sync
+   class, the timer, Activities and Show sit with the other tools. Labels give way to icons when narrow. */
+.suite-topbar .tb-online { display: inline-flex; align-items: center; gap: 6px; }
+.suite-topbar .tb-signals { flex: none; margin-left: 0; }
+.suite-topbar .tb-teach { display: inline-flex; align-items: center; gap: 8px; flex: none; }
+.suite-topbar .tb-teach :is(.tb-sync, .tb-more) { height: 36px; min-height: 36px; box-sizing: border-box; gap: 8px; padding: 0 12px; white-space: nowrap; }
+.suite-topbar .tb-teach :is(.sync-who, .picking-name) { height: 36px; box-sizing: border-box; }
+.suite-topbar .tb-menu { min-width: 240px; }
+.suite-topbar .tb-menu button { white-space: nowrap; }
+.tb-menu kbd { margin-left: auto; padding-left: 16px; font: 600 11px var(--sans); color: var(--muted); }
+/* While teaching, the video room's note gives way to the class's tools (its name stays as a tooltip). */
+@media (max-width: 1599px) { .suite-topbar:has(.tb-teach) .vc-soon .vc-pending-label { display: none; } }
+.suite-topbar:has(.tb-teach) .crumbs { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 1179px) { .suite-topbar .tb-teach :is(.tb-sync, .tb-more) { padding: 0 10px; } }
+@media (max-width: 900px) { .suite-topbar .tb-online { display: none; } }
+@media (max-width: 640px) {
+  .suite-topbar .tb-teach { gap: 4px; }
+  .suite-topbar .tb-teach .tbar-label { display: none; }
+  .suite-topbar .tb-teach :is(.tb-sync, .tb-more) { width: 36px; padding: 0; justify-content: center; }
+  .suite-topbar .tb-teach .tb-more .ui-chevron { display: none; }
+  .suite-topbar .tb-teach .sync-who { max-width: 96px; }
 }
 
 /* Classes list: today first (board 17 B) */

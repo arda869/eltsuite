@@ -3657,6 +3657,71 @@ const J = {
     await axe(s.p, 'Shared with me lesson icons', A11Y_FOUND);
     return s;
   },
+  'Teach live: one top bar holds Sync class, the timer, Activities and Show, AI tools move into ••• and the keys still work (SOW-002, 1.20)': async (b) => {
+    const s = await session(b); const p = s.p;
+    await p.setViewportSize({ width: 1440, height: 900 });
+    await p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
+    await p.locator('.mode-btn').click();
+    await p.getByRole('menuitemradio', { name: /Teaching/ }).click();
+    const bar = p.locator('.suite-topbar');
+    await bar.getByRole('group', { name: 'Teaching tools' }).waitFor();
+    // One bar: nothing of the old second row is left under it.
+    if (await p.locator('.teach-bar, .session-strip').count()) throw Error('Teaching still has a second row of tools');
+    for (const [role, name] of [['button', 'Sync class'], ['button', 'Timer (T)'], ['button', 'Activities'], ['button', 'Show']]) {
+      const c = bar.getByRole(role, { name, exact: true });
+      if (!await c.count()) throw Error(`${name} is not in the top bar while teaching`);
+      const h = await c.evaluate((e) => Math.round(e.getBoundingClientRect().height));
+      if (h !== 36) throw Error(`${name} is ${h} px high in the top bar, not 36`);
+    }
+    await bar.getByText(/^\d+ of \d+ in this lesson$/).waitFor();
+    // Zones: where you are, then the class's tools, then the mode menu, then your things.
+    const order = await p.evaluate(() => { const x = (sel) => document.querySelector('.suite-topbar ' + sel)?.getBoundingClientRect().left ?? -1; return [x('.crumbs'), x('.tb-online'), x('.tb-sync'), x('.timer-ctl'), x('.tb-teach .menu-anchor'), x('.mode-btn'), x('.sp-launch')]; });
+    if (order.some((v) => v < 0) || order.some((v, i) => i && v <= order[i - 1])) throw Error('The teaching bar is not in board order: ' + order.join(', '));
+    const overflow = await p.evaluate(() => [...document.querySelector('.suite-topbar').querySelectorAll('*')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && r.right > innerWidth + 1; }).map((e) => e.className).slice(0, 3));
+    if (overflow.length) throw Error('The teaching bar runs off the screen: ' + overflow.join(', '));
+    // AI tools move into ••• while teaching.
+    if (await bar.locator('.lesson-support-tools').count()) throw Error('AI tools should move into ••• while teaching');
+    await bar.getByRole('button', { name: /^More/ }).click();
+    await p.getByRole('menuitem', { name: /Discuss with Teacher’s Companion/ }).waitFor();
+    await p.keyboard.press('Escape');
+    // Show: Project QR, full screen and the live answers' window, with keys.
+    await bar.getByRole('button', { name: 'Show', exact: true }).click();
+    const show = p.getByRole('menu', { name: 'Show' });
+    for (const name of ['Project QR', 'Full screen', 'Open live answers in a separate window']) await show.getByRole('menuitem', { name: new RegExp('^' + name) }).waitFor();
+    await p.keyboard.press('ArrowDown');
+    if (!await show.evaluate((m) => m.contains(document.activeElement) && document.activeElement.getAttribute('role') === 'menuitem')) throw Error('Arrow keys do not move through the Show menu');
+    await p.keyboard.press('Escape');
+    await show.waitFor({ state: 'hidden' });
+    await axe(p, 'Teaching top bar', A11Y_FOUND);
+    // The keys still work: S syncs the class, T opens the timer.
+    const liveKey = `classes/${s.demo.classId}/live/state`;
+    await p.locator('.frame-head').first().click({ position: { x: 4, y: 4 } });
+    await p.keyboard.press('s');
+    await p.waitForFunction((k) => JSON.parse(localStorage.getItem('mockfs'))[k]?.sync === true, liveKey, { timeout: 5000 }).catch(() => { throw Error('S does not sync the class from the top bar'); });
+    await bar.getByRole('button', { name: 'Class follows you', exact: true }).waitFor();
+    await p.keyboard.press('t');
+    await bar.locator('.timer-ctl .timer-menu').waitFor({ timeout: 4000 }).catch(() => { throw Error('T does not open the timer in the top bar'); });
+    await p.keyboard.press('Escape');
+    // Activities still offers every classroom tool.
+    await bar.getByRole('button', { name: 'Activities', exact: true }).click();
+    for (const name of ['Pick a learner', 'Quick poll', 'Announcement']) await p.getByRole('menu', { name: 'Activities' }).getByRole('menuitem', { name: new RegExp('^' + name) }).waitFor();
+    await p.keyboard.press('Escape');
+    // Back to editing: the class's tools leave, AI tools come back.
+    await p.locator('.mode-btn').click();
+    await p.getByRole('menuitemradio', { name: /Editing/ }).click();
+    await bar.locator('.lesson-support-tools').waitFor();
+    if (await bar.getByRole('group', { name: 'Teaching tools' }).count()) throw Error('The teaching tools stay in the bar while editing');
+    // A phone keeps one bar too, with icons.
+    await p.setViewportSize({ width: 390, height: 844 });
+    await p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
+    await p.locator('.mode-btn').click();
+    await p.getByRole('menuitemradio', { name: /Teaching/ }).click();
+    await bar.getByRole('group', { name: 'Teaching tools' }).waitFor();
+    if (await p.locator('.teach-bar, .session-strip').count()) throw Error('A phone still has a second row while teaching');
+    const phoneOff = await p.evaluate(() => { const a = document.querySelector('.suite-topbar .avatar')?.getBoundingClientRect(); return a ? Math.round(a.right - innerWidth) : 99; });
+    if (phoneOff > 0) throw Error(`Your menu is cut off on a phone while teaching (${phoneOff} px)`);
+    return s;
+  },
   'Games retired: an old Game element shows its questions as an ordinary list, and lessons offer no Games': async (b) => {
     const s = await session(b);
     await s.p.evaluate(({ classId, itemId }) => {
