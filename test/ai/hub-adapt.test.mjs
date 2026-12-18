@@ -30,6 +30,13 @@ test('only words are offered for change: text, item words, options and answers, 
   assert.ok(paths.includes('1/content/content/0/content/0/attrs/title'));
   assert.ok(paths.includes('1/content/content/0/content/1/attrs/options/1'));
   assert.ok(!paths.some(path => /\/(id|activityItemId|kind|mode)$/.test(path)));
+  // The review names each change so a teacher can find it in the activity.
+  const labels = Object.fromEntries(hubAdaptFields(edition.sections).map(field => [field.path, field.label]));
+  assert.equal(labels['1/content/content/0/content/0/attrs/title'], 'Question 1');
+  assert.equal(labels['1/content/content/0/content/1/attrs/options/1'], 'Question 2 · option 2');
+  assert.equal(labels['1/content/content/0/attrs/instruction'], 'Instructions');
+  assert.equal(labels['0/content/content/1/content/1/attrs/answers/0'], 'Answer 1');
+  assert.equal(hubAdaptFields(hubAdaptSections(null, { nodeId: OTP002_FIND_SOMEONE })).find(field => field.path.endsWith('/content/2/attrs/title')).label, 'Prompt 3');
   assert.equal(canAdaptSections(edition.sections), true);
   assert.equal(canAdaptSections([{ title: 'Only notes', audience: 'teacher', instructions: 'x', content: { type: 'doc', content: [] } }]), false);
   assert.throws(() => hubAdaptInput([{ title: 'Long', audience: 'learner', instructions: '', content: { type: 'doc', content: Array.from({ length: 400 }, () => p('x'.repeat(120))) } }]), /too long to adapt/);

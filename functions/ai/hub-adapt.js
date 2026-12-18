@@ -16,6 +16,8 @@ export const OTP002_FIND_SOMEONE = 'otp-002-find-someone';
 const TEXT_ATTRS = { title: 'Item', question: 'Question', followUp: 'Follow-up', match: 'Match', call: 'Call', useful: 'Useful language', instruction: 'Instructions', instr: 'Instructions', paperInstr: 'Paper instructions', prompt: 'Prompt', label: 'Label', hint: 'Hint', model: 'Model answer', lowLabel: 'Low end', highLabel: 'High end' };
 const LIST_ATTRS = { taboo: 'Taboo word', options: 'Option', accepted: 'Accepted answer', answers: 'Answer' };
 const SETTING_ATTRS = { useful: 'Useful language', lowLabel: 'Low end', highLabel: 'High end', listenerTask: 'Listener task' };
+// What one item of an activity is called in the review, so a teacher can find it: “Prompt 3”, “Question 2”.
+const ITEM_NAMES = { findSomeone: 'Prompt', survey: 'Question', cue: 'Card', taboo: 'Card', board: 'Square', bingo: 'Square', dominoes: 'Domino', memory: 'Pair', strips: 'Strip', opinion: 'Statement', speaking: 'Prompt', guessChart: 'Question' };
 
 /**
  * Every piece of text an adaptation may change, with a path into the sections and a label for the review.
@@ -24,14 +26,17 @@ const SETTING_ATTRS = { useful: 'Useful language', lowLabel: 'Low end', highLabe
 export function hubAdaptFields(sections) {
   const out = [];
   const push = (section, path, text, label) => { if (typeof text === 'string' && text.trim()) out.push({ section, path, text, label }); };
-  const walk = (section, node, path) => {
+  // `item` is the numbered item of a communicative activity the node belongs to (“Prompt 3”), if any.
+  const walk = (section, node, path, item = '') => {
     if (!node || typeof node !== 'object') return;
-    if (node.type === 'text') push(section, `${path}/text`, node.text, 'Text');
+    const named = label => item ? (label === 'Item' ? item : `${item} · ${label.toLowerCase()}`) : label;
+    if (node.type === 'text') push(section, `${path}/text`, node.text, item || 'Text');
     const attrs = node.attrs && typeof node.attrs === 'object' ? node.attrs : {};
-    for (const [key, label] of Object.entries(TEXT_ATTRS)) push(section, `${path}/attrs/${key}`, attrs[key], label);
-    for (const [key, label] of Object.entries(LIST_ATTRS)) if (Array.isArray(attrs[key])) attrs[key].forEach((value, n) => push(section, `${path}/attrs/${key}/${n}`, value, label));
+    for (const [key, label] of Object.entries(TEXT_ATTRS)) push(section, `${path}/attrs/${key}`, attrs[key], named(label));
+    for (const [key, label] of Object.entries(LIST_ATTRS)) if (Array.isArray(attrs[key])) attrs[key].forEach((value, n) => push(section, `${path}/attrs/${key}/${n}`, value, named(`${label} ${n + 1}`)));
     if (attrs.settings && typeof attrs.settings === 'object') for (const [key, label] of Object.entries(SETTING_ATTRS)) push(section, `${path}/attrs/settings/${key}`, attrs.settings[key], label);
-    if (Array.isArray(node.content)) node.content.forEach((child, n) => walk(section, child, `${path}/content/${n}`));
+    const activity = node.type === 'communicativeActivity';
+    if (Array.isArray(node.content)) node.content.forEach((child, n) => walk(section, child, `${path}/content/${n}`, activity ? `${ITEM_NAMES[attrs.kind] ?? 'Item'} ${n + 1}` : item));
   };
   (sections ?? []).forEach((section, i) => {
     push(i, `${i}/title`, section.title, 'Title');

@@ -9,7 +9,7 @@
 .hub-adapt-group label { display:flex; align-items:center; gap:8px; min-height:30px; color:#4b4941; font:700 12px var(--sans); cursor:pointer; }
 .hub-adapt-group input { width:16px; height:16px; margin:0; accent-color:#68763c; }
 .hub-adapt-diff { display:grid; gap:4px; min-height:30px; padding-top:6px; font:400 13px/1.45 var(--serif, Georgia, serif); }
-.hub-adapt-diff del { color:#8b8478; text-decoration-color:#c9a594; }
+.hub-adapt-diff del { color:#6b655c; text-decoration-color:#c9a594; }
 .hub-adapt-diff > span > span { color:#a9a49d; font-family:var(--sans); }
 .hub-adapt-diff ins { color:#2f4a17; text-decoration:none; background:#eef3df; border-radius:4px; padding:0 4px; }
 .rh-adapt-parts { margin:0; padding:0; list-style:none; display:grid; gap:8px; width:min(100%,360px); text-align:left; }
@@ -17,5 +17,6 @@
 :root[data-theme='dark'] .hub-adapt-group li,:root[data-theme='dark'] .rh-adapt-parts li { background:#2c2e29; border-color:#45473f; }
 :root[data-theme='dark'] .hub-adapt-group li.off { background:#25261f; }
 :root[data-theme='dark'] .hub-adapt-diff ins { color:#d7e6b5; background:#3a4528; }
+:root[data-theme='dark'] .hub-adapt-diff del { color:#b4ada0; }
 :root[data-theme='dark'] .hub-adapt-group label { color:inherit; }
 @media (max-width:640px) { .hub-adapt-group li { grid-template-columns:1fr; gap:4px; } .hub-adapt-review { padding:12px; } }

@@ -148,7 +148,7 @@
 .rh-class-card span:nth-child(2) { flex:1; min-width:0; }
 .rh-class-card b,.rh-class-card small { display:block; }
 .rh-class-card b { overflow:hidden; font:700 13px var(--sans); text-overflow:ellipsis; white-space:nowrap; }
-.rh-class-card small { margin-top:3px; color:#848277; font:500 11px var(--sans); }
+.rh-class-card small { margin-top:3px; color:#66645a; font:500 11px var(--sans); }
 .rh-radio { flex:none; width:17px; height:17px; border:1.5px solid #b7b7a8; border-radius:50%; }
 .rh-class-card.selected .rh-radio { border:5px solid #7d883e; background:#fff; }
 .rh-copy-class-summary { display:flex; align-items:center; gap:10px; margin-bottom:18px; padding:10px 11px; border:1px solid #d8dec1; border-radius:11px; background:#f3f6e9; }
