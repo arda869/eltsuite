@@ -177,11 +177,19 @@ try {
       samePage: cards.length === 2 && cards[0].closest('.page') === cards[1].closest('.page'),
       spill: cards.filter(x => { const r = box(x), page = box(x.closest('.page')); return r.right > page.right + 1 || r.bottom > page.bottom + 1; }).length,
       text: document.body.innerText,
+      // House style for cut-out cards: each card has its own dashed border, and both are the same size.
+      dashed: cards.map(x => getComputedStyle(x).borderTopStyle),
+      sizes: cards.map(x => [Math.round(box(x).width), Math.round(box(x).height)]),
+      // A task with one question has no number (as on screen).
+      numbers: [...document.querySelectorAll('.page .cal-p-title .qn')].length,
     };
   });
   assert.equal(paper.cards, 2); assert.deepEqual(paper.roles, ['Learner A', 'Learner B']); assert.deepEqual(paper.free, [A.length, B.length]);
   assert.ok(paper.order, 'A on top, the cut line, then B'); assert.ok(paper.samePage); assert.equal(paper.spill, 0);
   assert.match(paper.text, /Both learners are free: Wednesday, 4 pm to 5 pm/);
+  assert.deepEqual(paper.dashed, ['dashed', 'dashed'], 'two separate cut-out cards, each with a dashed border');
+  assert.deepEqual(paper.sizes[0], paper.sizes[1], 'the two cards are the same size');
+  assert.equal(paper.numbers, 0, 'a task with one question has no number on paper');
   await out.locator('.page', { has: out.locator('.cal-pp-card') }).first().screenshot({ path: `${SHOTS}/4.21-calendar-paper.png` });
   await out.close();
   pass('4.21 prints two cards to cut apart, and the key names the one shared time');

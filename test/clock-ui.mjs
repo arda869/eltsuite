@@ -83,6 +83,8 @@ try {
   await t.locator('.ck-node').nth(2).getByRole('slider', { name: 'Answer clock: minute hand' }).focus();
   await t.keyboard.press('ArrowRight');
   await t.locator('.ck-node').nth(2).getByText('quarter to nine', { exact: true }).waitFor();
+  // The typed time follows the hands (it updates just after the words, so wait for it).
+  await answer.evaluate(el => new Promise((done, fail) => { const end = Date.now() + 10000; const poll = () => el.value === '8:45' ? done() : Date.now() > end ? fail(new Error(`The answer box shows ${el.value}`)) : setTimeout(poll, 50); poll(); }));
   assert.equal(await answer.inputValue(), '8:45');
   await t.waitForFunction(({ classId, itemId, taskId }) => JSON.parse(localStorage.getItem('mockfs'))[`classes/${classId}/items/${itemId}/tasks/${taskId}/private/key`]?.['ck-quarter']?.answer === '8:45', d);
   const saved = await stored();
@@ -167,6 +169,15 @@ try {
   assert.equal(/8:45|quarter to nine \(/.test(paper.first), false, 'the answers are not on the learners’ page');
   assert.match(paper.all, /7:30 \(half past seven\)/); assert.match(paper.all, /8:45 \(quarter to nine\)/);
   await out.locator('.page').first().screenshot({ path: `${SHOTS}/4.16-clock-paper.png` });
+  // A task with one Set the time question has no number for it, on paper as on screen.
+  const lone = await t.evaluate(async ({ content }) => {
+    const { flattenTask } = await import('/src/lib/worksheet.ts'), { worksheetHtml } = await import('/src/lib/worksheetHtml.ts');
+    const one = content.filter(n => n.type === 'clock' && n.attrs?.mode !== 'show').slice(0, 1).map(n => ({ ...n, attrs: { ...n.attrs, answer: '8:45' } }));
+    return worksheetHtml('One clock', [{ kind: 'task', task: flattenTask({ title: 'One clock', instructions: 'Draw the hands.', content: { type: 'doc', content: one } }) }], { header: true, key: true, paper: 'A4', columns: 1 });
+  }, { content: CONTENT });
+  await out.setContent(lone, { waitUntil: 'domcontentloaded' }); await out.waitForFunction(() => window.__laidOut, null, { timeout: 30000 });
+  assert.equal(await out.locator('.page .ck-p-prompt .qn').count(), 0, 'a lone Set the time question has no number');
+  assert.match(await out.evaluate(() => document.body.innerText), /8:45 \(quarter to nine\)/);
   await out.close();
   pass('4.16 the clocks print, with the times in the answer key');
 

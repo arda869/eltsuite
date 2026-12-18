@@ -215,7 +215,7 @@ export const CalendarNode = Node.create({
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 /** The printed calendar: hairline rows, the day names in the label face, blanks as lines to write on. */
 const SCISSORS = '<span class="scissors"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.6 7.6 20 18M8.6 16.4 20 6"/></svg></span>';
-/** Find a time together on paper: Learner A's card on top, Learner B's below, a dashed line to cut between. */
+/** Find a time together on paper: two cut-out cards (dashed, the same size), Learner A's on top, scissors between. */
 function pairPaperHtml(a: CalAttrs, title: string): string {
   const days = calDays(a), times = calTimes(a), free = pairFree(a);
   const card = (role: 'A' | 'B') => `<div class="cal-pp-card"><p class="cal-pp-head"><b class="cal-pp-role">Learner ${role}</b> Find a time to meet your partner for ${pairLength(a.step)}. Ask and answer. Don’t show your partner this card.</p><table class="cal-p-week"><thead><tr><th></th>${days.map(d => `<th>${esc(a.view === 'day' ? d.label : d.short)}</th>`).join('')}</tr></thead><tbody>${times.map(t => `<tr><th>${esc(timeLabel(t))}</th>${days.map((_, i) => free[role].includes(slotId(i, t)) ? '<td class="cal-pp-free">Free</td>' : '<td class="cal-pp-busy">Busy</td>').join('')}</tr>`).join('')}</tbody></table><p class="cal-pp-write">We agreed: <span></span></p></div>`;

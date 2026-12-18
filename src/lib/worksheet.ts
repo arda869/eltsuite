@@ -833,6 +833,18 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
       only.label = '';
     }
   }
+  // The same for a calendar or a Set the time clock, which carry their own number.
+  if (n === 1 && (answers.length === 0 || (answers.length === 1 && answers[0].n === 1 && answers[0].label === undefined))) {
+    const all: Block[] = [];
+    const gather = (bs: Block[]) => bs.forEach((b) => (all.push(b), (b.kind === 'callout' || b.kind === 'subtask') && gather(b.blocks), b.kind === 'panels' && b.panels.forEach((p) => gather(p.blocks))));
+    gather(blocks);
+    const numbered = all.filter((b): b is Extract<Block, { kind: 'calendar' | 'clock' }> => (b.kind === 'calendar' || b.kind === 'clock') && b.n === 1);
+    const others = all.some((b) => (b.kind === 'p' && b.runs.some((r) => r.num !== undefined)) || b.kind === 'match');
+    if (numbered.length === 1 && !others) {
+      delete numbered[0].n;
+      if (answers[0]) answers[0].label = '';
+    }
+  }
   if (glossary.length) blocks.push({ kind: 'glossary', items: glossary.map(({ word, d }) => ({ word: word.trim(), d })) });
   const icon = lessonStyle === 'young' ? youngIcon(t.print?.icon && t.print.icon !== 'same' ? t.print.icon : t.ylIcon, t.content) : null;
   return { ...(t.identity ? { identity: t.identity } : {}), ...(t.id ? {id:t.id} : {}), ...(t.family ? {family:t.family} : {}), ...(online.length ? { online: [...new Set(online)] } : {}), ...(icon ? { icon } : {}), title: t.title, variant: t.variant ?? undefined, instructions: paperInstr || t.instructions, ...(instrRuns?.length ? { instrRuns } : {}), ...(t.notes?.trim() ? { notes: t.notes.trim() } : {}), ...(mediaUsed.length ? { media: mediaUsed } : {}), blocks, answers, marks, ...(activities.length ? { activities, activityBlocks } : {}), ...(cutouts.length ? { cutouts } : {}) };
