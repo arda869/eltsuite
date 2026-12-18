@@ -163,6 +163,7 @@ try {
   await teacher.getByRole('menuitemradio', { name: /As a learner/ }).click();
   await teacher.getByText('No maze yet. In Editing, choose “Make the maze”.', { exact: true }).waitFor();
   assert.equal(await teacher.locator('.ca-mz-sq').count(), 0, 'a maze that isn’t made shows no squares');
+  await shot(teacher, '4.04-maze-not-made');
 
   step = 'open as a learner';
   await Promise.all([teacher.goto(`${base}/class/${demo.classId}/lesson/${demo.itemId}?as=teacher`), learner.goto(`${base}/learn/${demo.itemId}?as=Mia`)]);
