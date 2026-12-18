@@ -335,7 +335,7 @@ export function ActivityStage({ config: c, state: s, selfId, teacher = false, se
     case 'speaking':
       inner = <SimpleTimer config={c} teacher={teacher} />;
       break;
-    case 'sealedBids': case 'compareAccounts': case 'findPartner': case 'caseConference':
+    case 'sealedBids': case 'compareAccounts': case 'findPartner': case 'caseConference': case 'backToBoard': case 'pairedCrossword': case 'hangman':
       inner = <PairStage c={c} s={s} selfId={selfId} teacher={teacher} canAct={canAct} send={send} body={body} picture={picture => <SpotPicture picture={picture} />} avatar={avatar} Private={Private} Wait={Wait} />;
       break;
   }

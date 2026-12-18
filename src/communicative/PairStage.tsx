@@ -3,6 +3,8 @@ import { plainText, type ActivityConfig, type ActivityItem, type ActivityPicture
 import { budgetOf, isEvidence, type PairKind } from './pairModel';
 import { accountWords, allHandedIn, matchOf, sameAccount, teamName, teamOf, type Auction, type AuctionLot } from './pairActivities';
 import type { ActivityAction, ActivityState } from './state';
+import { isGameKind } from './gameModel';
+import { GameRoomsSummary, TeamGameStage } from './TeamGameStage';
 import './pair-activities.css';
 
 // The live screens for sealed bids, compare two accounts, find your partner and case conference.
@@ -23,6 +25,7 @@ const list = (names: string[]) => names.length < 2 ? names.join('') : `${names.s
 const stars = (n: number) => `${n} ${n === 1 ? 'star' : 'stars'}`;
 
 export function PairStage(props: PairStageProps) {
+  if (isGameKind(props.c.kind)) return <TeamGameStage {...props} />;
   switch (props.c.kind as PairKind) {
     case 'sealedBids': return <SealedBids {...props} />;
     case 'compareAccounts': return <CompareAccounts {...props} />;
@@ -258,6 +261,7 @@ function CaseConference({ c, s, selfId, teacher, canAct, send, body, avatar, Pri
 /** The teacher's look across groups: each group's record or how far the accounts match. */
 export function PairRoomsSummary({ rooms }: { rooms: { id: string; name: string; config: ActivityConfig; state: ActivityState }[] }) {
   const kind = rooms[0]?.config.kind;
+  if (kind && isGameKind(kind)) return <GameRoomsSummary rooms={rooms} />;
   if (kind === 'caseConference') return <div className="ca-pair-rooms" aria-label="Every group’s decision">{rooms.map(r => <section key={r.id}><h4>{r.name}</h4>
     {r.state.caseRecord ? <><p className="ca-pair-decision">{r.state.caseRecord.decision}</p><p className="ca-pair-reasons">{r.state.caseRecord.reasons}</p><small>{r.state.submitted ? 'Everyone agrees.' : `${r.state.agreed.length} of ${r.state.people.length} agree.`}</small></> : <p className="hint">No decision yet.</p>}</section>)}</div>;
   if (kind === 'compareAccounts') return <div className="ca-pair-rooms" aria-label="Every pair’s accounts">{rooms.map(r => {

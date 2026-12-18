@@ -1,0 +1,77 @@
+/* Back to the board, paired crossword and hangman (SOW-007, part 2). The app's own tokens only, as in
+   activities.css and pair-activities.css. Heights 36 px (30 px small); spacing 4, 8, 12, 16, 24, 32, 48. */
+
+/* Back to the board: the board everyone but the guesser can see */
+.ca-tg-board { display: flex; flex-direction: column; align-items: center; gap: 16px; margin-bottom: 12px; padding: 32px 24px 48px; border-radius: 12px; background: linear-gradient(160deg, #2f4a40, #233a32); color: #f4f1ea; text-align: center; box-shadow: inset 0 0 0 8px #5b4a37; }
+.ca-tg-board > small { display: inline-flex; align-items: center; gap: 8px; font: 600 13px var(--sans); color: rgba(244,241,234,.85); }
+.ca-tg-word { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.ca-tg-word > span { font: 500 clamp(36px, 7vw, 72px)/1.1 var(--serif); letter-spacing: .01em; overflow-wrap: anywhere; }
+.ca-tg-word img, .ca-tg-word .pic { width: min(320px, 100%) !important; height: auto !important; max-height: 220px; aspect-ratio: 4 / 3; border-radius: 8px; object-fit: cover; }
+.ca-tg-guesser { flex-direction: row; align-items: center; gap: 8px; margin: 0 0 0 auto; }
+.ca-tg-guesser select { min-width: 160px; }
+.ca-tg-scores { margin-top: 12px; }
+.ca-tg-turns { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; padding: 0; }
+.ca-tg-turns li { display: inline-flex; align-items: baseline; gap: 8px; min-height: 30px; padding: 4px 12px; border-radius: 99px; background: var(--surface); font: 500 14px var(--serif); }
+.ca-tg-turns li small { font: 600 12px var(--sans); color: var(--muted); }
+.ca-tg-turns li.ok { background: color-mix(in srgb, var(--right) 12%, var(--paper)); }
+.ca-tg-turns li.ok small { color: var(--right); }
+.ca-tg-guessing { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; padding: 32px 24px; border-radius: 12px; background: var(--ca-charcoal); color: #fff; text-align: center; }
+.ca-tg-guessing b { font: 500 28px/1.2 var(--serif); }
+.ca-tg-guessing span { font: 400 15px/1.45 var(--sans); color: rgba(255,255,255,.85); }
+.ca-tg-explain { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 24px 16px; text-align: center; }
+.ca-tg-explain > small { font: 600 13px var(--sans); color: var(--muted); }
+.ca-tg-explain .ca-tg-word > span { font-size: 40px; color: var(--ink); }
+
+/* Paired crossword */
+.ca-tg-cw-lead { margin: 0 0 12px; font: 400 15px/1.45 var(--sans); }
+.ca-tg-cw { margin-bottom: 12px; padding: 16px; border-radius: 12px; background: var(--paper); border: 1px solid var(--hair); }
+.ca-tg-cw .pq-cw-head:empty { display: none; }
+.ca-tg-cw .pq-cw-cell b.given { color: var(--ink); font: 600 17px var(--serif); }
+.ca-tg-cw .pq-cw-cell:has(b.given) { background: var(--surface); }
+.ca-tg-cw .pq-cw-list button { min-height: 30px; }
+.ca-tg-cw-people { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; margin: 0 0 12px; padding: 0; }
+.ca-tg-cw-people li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 36px; padding: 8px 12px; border-radius: 12px; background: var(--paper); border: 1px solid var(--hair); }
+.ca-tg-cw-people b { font: 700 14px var(--sans); }
+.ca-tg-cw-people small { margin-left: auto; font: 500 13px var(--sans); color: var(--muted); }
+
+/* Hangman */
+.ca-tg-hang-main { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 24px; align-items: start; margin-bottom: 12px; padding: 24px; border-radius: 12px; background: var(--paper); border: 1px solid var(--hair); }
+.ca-tg-gallows { width: 100%; max-width: 200px; height: auto; }
+.ca-tg-gallows path { fill: none; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.ca-tg-gallows .frame { stroke: var(--muted); }
+.ca-tg-gallows .on { stroke: var(--ink); }
+.ca-tg-gallows .off { stroke: var(--hair); stroke-width: 3; }
+.ca-tg-hang-word { min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+.ca-tg-letters { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: flex-end; min-height: 48px; }
+.ca-tg-letter { display: inline-grid; place-items: end center; width: 36px; height: 44px; border-bottom: 3px solid var(--ink); font: 500 32px/1 var(--serif); text-transform: uppercase; color: var(--ink); }
+.ca-tg-space { width: 16px; }
+.ca-tg-clue { margin: 0; font: 400 15px/1.45 var(--sans); color: var(--muted); }
+.ca-tg-clue span { color: var(--ink); font-weight: 600; }
+.ca-tg-clue-pic { max-width: 240px; }
+.ca-tg-clue-pic img { width: 100% !important; height: auto !important; max-height: 180px; border-radius: 8px; object-fit: cover; }
+.ca-tg-keys { display: grid; grid-template-columns: repeat(13, minmax(0, 36px)); gap: 8px; }
+.ca-tg-key { position: relative; display: grid; place-items: center; height: 36px; padding: 0; border: 1px solid var(--hair-strong); border-radius: 8px; background: var(--paper); color: var(--ink); font: 700 14px var(--sans); cursor: pointer; }
+.ca-tg-key:hover:not(:disabled) { border-color: var(--accent); }
+.ca-tg-key:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ca-tg-key:disabled { cursor: default; }
+.ca-tg-key.good { background: color-mix(in srgb, var(--right) 14%, var(--paper)); border-color: transparent; color: var(--right); }
+.ca-tg-key.bad { background: transparent; border-color: transparent; color: var(--faint, var(--muted)); text-decoration: line-through; }
+.ca-tg-key.mine { background: var(--accent); border-color: var(--accent); color: #fff; }
+.ca-tg-key.asked { border-color: var(--accent); }
+.ca-tg-key small { position: absolute; top: -8px; right: -8px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 99px; background: var(--accent); color: #fff; font: 700 11px/18px var(--sans); }
+
+@media (max-width: 640px) {
+  .ca-tg-board { padding: 24px 16px 32px; box-shadow: inset 0 0 0 6px #5b4a37; }
+  .ca-tg-guesser { margin-left: 0; width: 100%; }
+  .ca-tg-guesser select { flex: 1; min-width: 0; }
+  .ca-tg-hang-main { grid-template-columns: 1fr; gap: 12px; padding: 16px; }
+  .ca-tg-gallows { max-width: 132px; margin: 0 auto; }
+  .ca-tg-letters { justify-content: center; gap: 8px; }
+  .ca-tg-letter { width: 28px; height: 36px; font-size: 26px; }
+  .ca-tg-clue { text-align: center; }
+  .ca-tg-clue-pic { margin: 0 auto; }
+  .ca-tg-keys { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+  .ca-tg-key { height: 36px; }
+  .ca-tg-cw { padding: 12px 8px; }
+  .ca-tg-cw-people { grid-template-columns: 1fr; }
+}
