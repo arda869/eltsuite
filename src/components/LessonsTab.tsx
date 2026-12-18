@@ -286,22 +286,6 @@ function ItemRow({ c, item, list, topics, onResults, data }: { c: ClassDoc; item
             : (item.taskCount ?? 0) > 0 ? ` · ${item.taskCount} ${item.taskCount === 1 ? 'task' : 'tasks'}` : ' · no tasks yet'}
         </span>
       </span>
-      <span className="item-state">
-        {need.mark > 0 && <Link className="state-chip wait" data-need="mark" to={open + (need.taskId ? `?task=${encodeURIComponent(need.taskId)}` : '')}>{need.mark} to mark</Link>}
-        {need.corrections > 0 && <Link className="state-chip wait" data-need="corrections" to={open + (need.taskId ? `?task=${encodeURIComponent(need.taskId)}` : '')}>{need.corrections} {need.corrections === 1 ? 'correction' : 'corrections'}</Link>}
-        {here.length > 0 && (
-          <span className="item-here" data-tip={here.map((p) => p.name).join(', ')}>
-            <span className="online-dot" aria-hidden="true" />{here.length} here now
-            <span className="sr-only">: {here.map((p) => p.name).join(', ')}</span>
-          </span>
-        )}
-        {showProgress && progress && (
-          <span className="item-progress" role="img" aria-label={`Done by ${progress.done} of ${progress.of} ${progress.of === 1 ? 'learner' : 'learners'}`}>
-            <span className="item-bar" aria-hidden="true"><i style={{ width: `${Math.round((progress.done / progress.of) * 100)}%` }} /></span>
-            <span aria-hidden="true">Done {progress.done} of {progress.of}</span>
-          </span>
-        )}
-      </span>
       <span className="item-move">
         <button type="button" className="icon-btn" aria-label="Move up" title="Move up" disabled={i <= 0} onClick={() => move(-1)}>
           ↑
@@ -317,6 +301,24 @@ function ItemRow({ c, item, list, topics, onResults, data }: { c: ClassDoc; item
           ))}
           <option value="">Not in a topic</option>
         </NSelect>
+      </span>
+      {/* After the move buttons (which only show on hover and vary in width), so the state sits
+          next to the row's own buttons on every row, whatever its topic. */}
+      <span className="item-state">
+        {need.mark > 0 && <Link className="state-chip wait" data-need="mark" to={open + (need.taskId ? `?task=${encodeURIComponent(need.taskId)}` : '')}>{need.mark} to mark</Link>}
+        {need.corrections > 0 && <Link className="state-chip wait" data-need="corrections" to={open + (need.taskId ? `?task=${encodeURIComponent(need.taskId)}` : '')}>{need.corrections} {need.corrections === 1 ? 'correction' : 'corrections'}</Link>}
+        {here.length > 0 && (
+          <span className="item-here" data-tip={here.map((p) => p.name).join(', ')}>
+            <span className="online-dot" aria-hidden="true" />{here.length} here now
+            <span className="sr-only">: {here.map((p) => p.name).join(', ')}</span>
+          </span>
+        )}
+        {showProgress && progress && (
+          <span className="item-progress" role="img" aria-label={`Done by ${progress.done} of ${progress.of} ${progress.of === 1 ? 'learner' : 'learners'}`}>
+            <span className="item-bar" aria-hidden="true"><i style={{ width: `${Math.round((progress.done / progress.of) * 100)}%` }} /></span>
+            <span aria-hidden="true">Done {progress.done} of {progress.of}</span>
+          </span>
+        )}
       </span>
       <span className="status">{msg || [item.hidden ? 'Hidden from learners' : '', item.locked ? 'Locked' : ''].filter(Boolean).join(' · ')}</span>
       <WhenChip item={item} open={scheduling} onToggle={() => setScheduling((v) => !v)} />
@@ -475,11 +477,16 @@ export function LessonsTab({ c, topics, items, learners, onTab, onResults }: { c
   const presence = usePresence(c.id);
   const teaches = !!user && (c.teacherId === user.uid || c.coTeachers?.[user.uid]?.role === 'co');
   useWaitingInStep(c.id, answers, items, teaches);
-  const data = useMemo<RowData>(() => {
+  const work = useMemo(() => {
     const byLearner = new Map<string, AnswerDoc[]>();
     for (const a of answers) byLearner.set(a.learnerId, [...(byLearner.get(a.learnerId) ?? []), a]);
-    return { answers, byLearner, learnerIds: (learners ?? []).map((l) => l.id), online: presence.filter(isOnline) };
-  }, [answers, learners, presence]);
+    return { answers, byLearner, learnerIds: (learners ?? []).map((l) => l.id) };
+  }, [answers, learners]);
+  // Who is online is worked out on every render: usePresence redraws every 20 seconds, so a
+  // learner who has gone (no heartbeat, no new snapshot) drops off without a reload.
+  const online = presence.filter(isOnline);
+  const onlineKey = online.map((p) => `${p.id}:${p.itemId}`).join(',');
+  const data = useMemo<RowData>(() => ({ ...work, online }), [work, onlineKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="lessons-layout">

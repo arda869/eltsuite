@@ -43,6 +43,8 @@ try {
     fs[`classes/${demo.classId}/items/${ITEM}/tasks/${TASK}`] = { kind: 'task', title: 'Write a postcard', instructions: 'Write to a friend about a trip.', order: 0, hidden: false, locked: false,
       content: { type: 'doc', content: [{ type: 'writing', attrs: { id: 'w1', minWords: 0 } }] } };
     fs[`classes/${demo.classId}/items/${ITEM}/tasks/${TASK}/private/key`] = { w1: { kind: 'writing', model: '' } };
+    // Another homework, in no topic, so rows in two topics show a state.
+    fs[`classes/${demo.classId}/items/needs-diary`] = { ...base, topicId: null, type: 'homework', title: 'A diary for a week', order: 91, hidden: false, locked: false, taskCount: 1, schedule: null, due: null };
     localStorage.setItem('mockfs', JSON.stringify(fs));
     const mia = Object.entries(fs).find(([k, v]) => k.startsWith(`classes/${demo.classId}/members/`) && v.displayName === 'Mia Chan');
     return { ...demo, miaUid: mia[0].split('/').pop() };
@@ -102,6 +104,15 @@ try {
   assert.match(await row.locator('.item-here').textContent(), /Mia Chan/, 'who is here is named for screen readers');
   await teacher.locator('.class-rail .rail-learners li.is-online').filter({ hasText: 'Mia Chan' }).waitFor();
   await teacher.locator('.class-rail .rail-needs').filter({ hasText: 'correction waiting' }).waitFor();
+  // The state sits next to the row's own buttons in every topic: nothing (such as the move
+  // buttons that show on hover, whose width follows the topic's name) comes between them.
+  const gaps = await teacher.locator('.item').evaluateAll((rows) => rows.filter((r) => r.querySelector('.item-state')?.childElementCount).map((r) => {
+    const state = r.querySelector('.item-state').getBoundingClientRect();
+    const status = r.querySelector('.status').getBoundingClientRect();
+    return { id: r.id, gap: Math.round(status.left - state.right) };
+  }));
+  assert.ok(gaps.length >= 2, 'rows in more than one topic show a state: ' + JSON.stringify(gaps));
+  assert.ok(gaps.every((g) => g.gap >= 0 && g.gap <= 16), 'each row’s state sits next to its own buttons: ' + JSON.stringify(gaps));
   await axeOurs(teacher, 'Class page');
   // The kind changes from the row's menu, not a dropdown on every row.
   assert.equal(await teacher.locator('.item .sel.type-pick').count(), 0);
@@ -129,7 +140,31 @@ try {
   await teacher.waitForFunction(({ cid, TASK }) => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).some(([k, v]) => k.startsWith(`classes/${cid}/answers/${TASK}_`) && v.responses?.w1 === 'An older postcard.' && v.waiting === true && v.toMark?.[0] === 'w1'), { cid: demo.classId, TASK });
   await teacher.goto(base + '/classes');
   await teacher.waitForFunction((cid) => [...document.querySelectorAll('.class-card')].some((c) => c.querySelector(`a[href="/class/${cid}"]`) && c.querySelector('.th-need.wait[data-need="mark"]')?.textContent?.replace(/\s+/g, ' ').trim() === '1 to mark'), demo.classId);
-  console.log('PASS: live counts of work to mark and corrections on the Classes list, none when nothing waits; class page rows show kind, progress, marking and who is here; older answers are counted. Firebase simulated.');
+  // Who is here drops off when a learner goes, without a reload: no heartbeat for over a minute.
+  const quiet = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const watch = await quiet.newPage();
+  watch.setDefaultTimeout(30000);
+  await watch.clock.install();
+  await watch.goto(base + '/dev.html?seed');
+  await watch.waitForFunction(() => !!window.__mockReady);
+  await watch.evaluate(() => window.__mockReady);
+  await watch.waitForFunction(() => !!localStorage.getItem('mockdemo'));
+  const fresh = await watch.evaluate(async () => {
+    const d = JSON.parse(localStorage.getItem('mockdemo'));
+    const fs = JSON.parse(localStorage.getItem('mockfs'));
+    const [k, v] = Object.entries(fs).find(([k, v]) => k.startsWith(`classes/${d.classId}/members/`) && v.displayName === 'Mia Chan');
+    const { setDoc, doc, serverTimestamp } = await import('/test/mock/firestore.ts');
+    await setDoc(doc({}, 'classes', d.classId, 'presence', k.split('/').pop()), { name: 'Mia Chan', learnerId: v.learnerId, itemId: d.itemId, taskId: '', avatar: '', at: serverTimestamp() });
+    return d;
+  });
+  await watch.goto(`${base}/class/${fresh.classId}`);
+  await watch.locator(`#item-${fresh.itemId} .item-here`).filter({ hasText: '1 here now' }).waitFor();
+  await watch.locator('.class-rail .rail-learners li.is-online').filter({ hasText: 'Mia Chan' }).waitFor();
+  await watch.clock.fastForward(120000);
+  await watch.locator('.item-here').waitFor({ state: 'detached', timeout: 5000 });
+  assert.equal(await watch.locator('.class-rail .rail-learners li.is-online').count(), 0, 'the online dot goes too');
+  await quiet.close();
+  console.log('PASS: live counts of work to mark and corrections on the Classes list, none when nothing waits; class page rows show kind, progress, marking and who is here; older answers are counted; the state sits by each row’s buttons; who is here drops off when a learner goes. Firebase simulated.');
 } catch (e) {
   console.log(await teacher?.locator('body').innerText().catch(() => ''));
   throw e;
