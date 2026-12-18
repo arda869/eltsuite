@@ -1,4 +1,5 @@
 import { DestinationPicker } from '../components/WorkWindows';
+import { Window } from '../components/Window';
 import { copySharedMaterial } from '../lib/copySharedMaterial';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
@@ -350,25 +351,18 @@ function CopyOut({ sh, tasks, onClose }: { sh: Share; tasks: SharedTask[]; onClo
     }
   }
   return (
-    <div className="scrim" onClick={onClose}>
-      <div className="dialog" role="dialog" aria-label="Make my own copy" onClick={(e) => e.stopPropagation()}>
-        <h2 style={{ margin: 0 }}>Make my own copy</h2>
+    <Window kicker="Shared with you" title="Make my own copy" label="Make my own copy" onClose={onClose} closeDisabled={!!busy} size="md" steady className="wn-dest"
+      note={busy ? <span role="status">{busy}</span> : undefined}
+      actions={<>
+        <button type="button" className="btn" onClick={onClose} disabled={!!busy}>Cancel</button>
+        <button type="button" className="btn primary" disabled={!!busy || (destination === 'class' && (!toClass || (needLesson && !toItem)))} onClick={go}>Copy</button>
+      </>}>
         <span className="hint">Your copy is yours to change. Shared documents inside it are copied too.</span>
         <div className="library-task-list" role="group" aria-label="Copy destination"><button type="button" className="library-task-row" aria-pressed={destination === 'files'} onClick={() => setDestination('files')}><UiIcon name="folder" size={24}/><span><strong>My Files</strong><small>{sh.kind === 'media' ? 'Save the media to your personal files.' : sh.kind === 'doc' ? 'A document you can edit and share yourself.' : 'A lesson file you can keep, edit and use in any class.'}</small></span><span aria-hidden="true">{destination === 'files' ? '✓' : ''}</span></button>{sh.kind !== 'media' && <button type="button" className="library-task-row" aria-pressed={destination === 'class'} onClick={() => setDestination('class')}><UiIcon name="groups" size={24}/><span><strong>A class</strong><small>{sh.kind === 'lesson' ? 'Copy into a class, hidden until you show it.' : 'Add to a lesson in one of your classes.'}</small></span><span aria-hidden="true">{destination === 'class' ? '✓' : ''}</span></button>}</div>
         {destination === 'class' && <DestinationPicker label={stage === 'class' ? 'Classes' : 'Lessons'} items={stage === 'class' ? classes.map(item => ({id:item.id,label:item.name,icon:'groups'})) : lessons.map(item => ({id:item.id,label:item.title,icon:'lesson'}))} selected={stage === 'class' ? toClass : toItem} onSelect={id => {if(stage === 'class'){setToClass(id);if(needLesson)setStage('lesson');}else setToItem(id);}} breadcrumbs={stage === 'class' ? 'Your classes' : classes.find(item => item.id === toClass)?.name} onBack={stage === 'lesson' ? () => setStage('class') : undefined} empty={stage === 'class' ? 'Make a class first, or choose My Files.' : 'No lessons in this class yet.'}/>}
         <div className="destination-summary"><strong>{sh.title}</strong><br/>Copy to {destination === 'files' ? 'My Files' : `${classes.find(item => item.id === toClass)?.name || 'a class'}${needLesson ? ' / ' + (lessons.find(item => item.id === toItem)?.title || 'a lesson') : ''}`}. The original stays unchanged.</div>
-        {err && <span className="error">{err}</span>}
-        <span style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', alignItems: 'center' }}>
-          {busy && <span className="hint">{busy}</span>}
-          <button className="btn" onClick={onClose}>
-            Cancel
-          </button>
-          <button className="btn primary" disabled={!!busy || (destination === 'class' && (!toClass || (needLesson && !toItem)))} onClick={go}>
-            Copy
-          </button>
-        </span>
-      </div>
-    </div>
+        {err && <span className="error" role="alert">{err}</span>}
+    </Window>
   );
 }
 

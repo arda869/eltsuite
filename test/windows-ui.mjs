@@ -206,7 +206,29 @@ try {
   assert.equal(await newButton.evaluate((el) => el === document.activeElement), true, 'Focus goes back to + New');
   pass('New message: people grouped by class, chosen count, Escape, focus back');
 
-  // 6. A phone: windows are sheets with the whole width.
+  // 6. Move files: the files moving as chips under the title, the folders, the place at the foot.
+  await p.goto(base + '/archive');
+  await p.locator('.ma-card').first().waitFor({ timeout: 60000 });
+  // The first of your own files (a class's lessons can't be moved).
+  const moveItem = p.getByRole('menuitem', { name: 'Move to…', exact: true });
+  for (let i = 0; i < Math.min(12, await p.locator('.ma-card').count()); i++) {
+    await p.locator('.ma-card').nth(i).click({ button: 'right' });
+    await p.getByRole('menuitem').first().waitFor();
+    if (await moveItem.count()) break;
+    await p.keyboard.press('Escape');
+  }
+  await moveItem.click();
+  const move = p.getByRole('dialog', { name: 'Move' });
+  await move.getByRole('heading', { name: 'Move to a folder' }).waitFor();
+  await move.locator('.ma-move-chip').first().waitFor();
+  await move.getByText('Move to', { exact: false }).last().waitFor();
+  assert.equal(await move.getByRole('button', { name: 'Move here' }).count(), 1);
+  await shot(p, '5.03-move-files');
+  await p.keyboard.press('Escape');
+  await move.waitFor({ state: 'detached' });
+  pass('Move files: chips, folders, the place at the foot, Escape');
+
+  // 7. A phone: windows are sheets with the whole width.
   const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, reducedMotion: 'reduce' });
   const q = await phone.newPage();
   q.setDefaultTimeout(20000);

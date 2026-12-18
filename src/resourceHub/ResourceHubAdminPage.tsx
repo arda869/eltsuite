@@ -6,6 +6,7 @@ import { Loader } from '../components/Loader';
 import { INTERACTION_PATTERNS, MultiSelect, interactionList, interactionText } from '../components/MultiSelect';
 import { Select } from '../components/Select';
 import { DestinationPicker } from '../components/WorkWindows';
+import { Window } from '../components/Window';
 import { useAuth } from '../lib/auth';
 import { useSuper } from '../lib/admin';
 import { db } from '../lib/firebase';
@@ -57,15 +58,13 @@ function LessonPicker({ uid, current, title, action, onPick, onClose }: { uid: s
     try { await onPick({ id: file.id, title: file.title }); }
     catch (cause) { setError(`We couldn’t link that lesson just now. ${friendlyError(cause)}`); setBusy(false); }
   };
-  return <div className="scrim" onClick={() => !busy && onClose()}>
-    <div className="dialog rhe-link-dialog" role="dialog" aria-label={title} onClick={event => event.stopPropagation()}>
-      <h2>{title}</h2>
+  return <Window kicker="Resource Hub" title={title} label={title} onClose={onClose} closeDisabled={busy} size="md" steady className="wn-dest rhe-link-win"
+    note={<Link to="/files">Open My Files</Link>}
+    actions={<><button type="button" className="btn" disabled={busy} onClick={onClose}>Cancel</button><button type="button" className="btn primary" disabled={!chosen || busy || chosen === current} onClick={() => void pick()}>{busy ? 'Linking…' : action}</button></>}>
       <p className="rhe-card-intro">Choose one of your lessons in My Files. You change the lesson there, in the lesson editor. The Resource Hub keeps the copy you publish.</p>
       <DestinationPicker label="Your lessons" loading={mine === null} items={lessons.map(file => ({ id: file.id, label: file.title || 'Untitled lesson', detail: file.id === current ? 'Linked now' : 'Lesson in My Files', icon: 'lesson' }))} selected={chosen} onSelect={setChosen} empty="No lessons in My Files yet. Make a lesson in My Files, then link it here." />
       {error && <p className="rhe-error" role="alert">{error}</p>}
-      <div className="row rhe-link-actions"><Link className="btn" to="/files">Open My Files</Link><span className="grow" /><button type="button" className="btn" disabled={busy} onClick={onClose}>Cancel</button><button type="button" className="btn primary" disabled={!chosen || busy || chosen === current} onClick={() => void pick()}>{busy ? 'Linking…' : action}</button></div>
-    </div>
-  </div>;
+  </Window>;
 }
 
 function EditorIndex({ uid }: { uid: string }) {

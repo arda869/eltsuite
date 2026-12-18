@@ -1083,24 +1083,17 @@ function CopyElement({ c, m, onClose }: { c: Chat; m: Msg; onClose: () => void }
     }
   };
   return (
-    <div className="scrim" onClick={onClose}>
-      <div className="dialog" role="dialog" aria-label="Copy to a lesson" onClick={(e) => e.stopPropagation()}>
-        <h2 style={{ margin: 0 }}>Copy to a lesson</h2>
+    <Window kicker="Messages" title="Copy to a lesson" label="Copy to a lesson" onClose={onClose} closeDisabled={busy} size="md" steady className="wn-dest"
+      actions={<>
+        <button type="button" className="btn" onClick={onClose} disabled={busy}>Cancel</button>
+        <button type="button" className="btn primary" disabled={busy || !toItem} onClick={go}>{busy ? 'Copying…' : 'Copy'}</button>
+      </>}>
         <span className="hint">The message becomes a new task in the lesson you choose, with its answers.</span>
         <DestinationPicker label={stage === 'class' ? 'Classes' : 'Lessons'} items={stage === 'class' ? classes.map(item => ({id:item.id,label:item.name,icon:'groups'})) : lessons.map(item => ({id:item.id,label:item.title,detail:classes.find(cls => cls.id === toClass)?.name,icon:'lesson'}))} selected={stage === 'class' ? toClass : toItem} onSelect={id => {if(stage === 'class'){setToClass(id);setStage('lesson');}else setToItem(id);}} breadcrumbs={stage === 'class' ? 'Your classes' : <>Your classes / {classes.find(item => item.id === toClass)?.name}</>} onBack={stage === 'lesson' ? () => setStage('class') : undefined}/>
         <label className="field"><span>Position in lesson</span><NSelect value={position} onChange={event => setPosition(event.target.value as 'start'|'end')} aria-label="Position in lesson"><option value="end">At the end</option><option value="start">At the start</option></NSelect></label>
         <div className="destination-summary">{classes.find(item => item.id === toClass)?.name || 'Choose a class'} / {lessons.find(item => item.id === toItem)?.title || 'Choose a lesson'} · {position === 'start' ? 'First task' : 'Last task'}</div>
         {error && <p className="error" role="alert">{error}</p>}
-        <span className="sh-foot">
-          <button type="button" className="btn" onClick={onClose}>
-            Cancel
-          </button>
-          <button type="button" className="btn primary" disabled={busy || !toItem} onClick={go}>
-            {busy ? 'Copying…' : 'Copy'}
-          </button>
-        </span>
-      </div>
-    </div>
+    </Window>
   );
 }
 

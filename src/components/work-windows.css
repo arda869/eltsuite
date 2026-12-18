@@ -53,3 +53,10 @@
 .hub-pick__part { cursor: pointer; }
 .hub-pick__part input { width: 18px; height: 18px; accent-color: var(--accent); }
 .library-task-row small { display: block; margin-top: 4px; color: var(--muted); }
+
+/* Destination windows on the shared window (board 08, picker pattern): one size; the list fills it. */
+.wn.wn-dest { --wn-h: 620px; }
+.wn-dest .destination-picker { flex: 1 1 auto; }
+.wn-dest .destination-list { flex: 1 1 auto; max-height: none; }
+.ma-move-win .wn-head-more .ma-move-chip { cursor: default; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-block; line-height: 28px; }
+.jw-link-win .wn-pages .wn-page { min-height: 0; }
