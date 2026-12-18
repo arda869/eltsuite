@@ -1,6 +1,7 @@
 // Flashcards worth paying for on their own (SOW-003, part 2), in the running app (the mock in test/mock):
 //   1 cards take the lesson's language marks, and show them in every way to study, on the classroom
 //     screen and on printed cards
+//   1b the marks show in Review and in Listen and write too
 //   2 IPA first on a side is shown, never the answer to write
 //   3 the teacher hides words of the example as the gap and sees what learners get before saving;
 //     learners see the sentence with that gap and write the words
@@ -48,16 +49,20 @@ async function teacher(browser, { voice = false, viewport = { width: 1440, heigh
   const errors = [];
   ctx.on('page', (pg) => pg.on('pageerror', (e) => errors.push('Crash: ' + e.message)));
   const p = await ctx.newPage();
-  // The first page after the server starts can reload once while Vite prepares its modules.
+  // The first pages after the server starts can reload while Vite prepares its modules.
+  let demo;
   for (let i = 0; ; i++) {
     try {
       await p.goto(`${base}/dev.html?seed&as=teacher`);
       await p.waitForFunction(async () => { if (!window.__mockReady) return false; await window.__mockReady; return true; }, null, { timeout: 180000 });
+      await p.waitForFunction(() => !!localStorage.getItem('mockdemo'), null, { timeout: 30000 });
+      demo = await p.evaluate(() => JSON.parse(localStorage.getItem('mockdemo')));
       break;
-    } catch (e) { if (i >= 2) throw e; }
+    } catch (e) {
+      if (i >= 5) throw e;
+      await new Promise((r) => setTimeout(r, 1500));
+    }
   }
-  await p.waitForFunction(() => !!localStorage.getItem('mockdemo'), null, { timeout: 30000 });
-  const demo = await p.evaluate(() => JSON.parse(localStorage.getItem('mockdemo')));
   return { ctx, p, errors, demo };
 }
 const shot = async (p, name) => { if (shots) await p.screenshot({ path: `${shots}/${name}.png` }); };
@@ -293,6 +298,45 @@ const cases = {
     assert.equal(await s.p.locator('.st-learn-top .hint').innerText(), '1 of 1');
   },
 
+  async '1b marks show in Review and in Listen and write too'(s) {
+    const id = await seedSet(s.p, 'Phrasal verbs', WORDS, FIELDS);
+    await openSet(s.p, id);
+    await s.p.getByRole('tab', { name: 'Study', exact: true }).click();
+    // Review: nothing is due in a new set, so the new cards are started. The prompt and the answer keep their marks.
+    await mode(s.p, 'Review').click();
+    await s.p.getByRole('button', { name: 'Start 4 new cards', exact: true }).click();
+    let asked = 0, answered = 0;
+    for (let i = 0; i < 4; i++) {
+      await s.p.locator('.st-rev-card .st-prompt-t').first().waitFor();
+      asked += await s.p.locator('.st-rev-card > .st-prompt .pr-ss, .st-rev-card > .st-prompt .pr-pl, .st-rev-card > .st-prompt .pr-sd, .st-rev-card > .st-prompt-l .pr-ss, .st-rev-card > .st-prompt-l .pr-sd').count();
+      await s.p.getByRole('button', { name: 'Show the answer', exact: true }).click();
+      await s.p.locator('.st-rev-back').waitFor();
+      const marks = await s.p.locator('.st-rev-back .pr-ss, .st-rev-back .pr-pl, .st-rev-back .pr-sd').count();
+      if (marks && !answered) await shot(s.p, 'marks-review');
+      answered += marks;
+      await s.p.keyboard.press('3');
+    }
+    assert.ok(asked + answered >= 2, 'the marked card keeps its marks in Review, asked and answered');
+    assert.ok(answered, 'the answer side keeps its marks in Review');
+    // Listen and write: the voice reads the expression; the hint is the meaning, with its weak vowel marked.
+    await s.p.getByRole('button', { name: 'All ways to study' }).click();
+    await mode(s.p, 'Spell').click();
+    let hinted = 0;
+    for (let i = 0; i < 4; i++) {
+      await s.p.waitForFunction((n) => window.__spoken.length > n, i);
+      const said = await s.p.evaluate(() => window.__spoken.at(-1));
+      if (said === 'put off') {
+        await s.p.locator('.st-spell-hint .pr-sd').waitFor();
+        hinted++;
+        await shot(s.p, 'marks-listen-and-write');
+      }
+      await write(s.p, said);
+      assert.equal((await s.p.locator('.st-fb strong').first().innerText()).trim(), 'Right', `“${said}” is right: the answer is the plain words`);
+      await s.p.getByRole('button', { name: 'Continue', exact: true }).click();
+    }
+    assert.equal(hinted, 1, 'the hint keeps its mark in Listen and write');
+  },
+
   async '4b with an English voice, Listen and write reads every card'(s) {
     const id = await seedSet(s.p, 'A voice', WORDS.slice(1).map((c) => ({ f: { word: c.f.word, meaning: c.f.meaning } })), FIELDS);
     await openSet(s.p, id);
@@ -338,7 +382,7 @@ let failed = 0;
 try {
   for (const [name, run] of Object.entries(cases)) {
     if (only && !name.toLowerCase().includes(only)) continue;
-    const s = await teacher(browser, { voice: name.startsWith('4b') });
+    const s = await teacher(browser, { voice: /^(1b|4b)/.test(name) });
     try {
       await run(s);
       if (s.errors.length) throw Error(s.errors.join('\n'));

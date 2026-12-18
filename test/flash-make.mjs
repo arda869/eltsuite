@@ -3,12 +3,19 @@
 //     the ones to keep, edits and merges; only ticked drafts become cards, in the teacher's words; a
 //     rejected draft is not in the set or in a class's copy of it
 //   2 Make cards from selection shows each draft beside the sentence it came from
+//   3 Ask AI drafts chunks from a short request, with the credit cost on the button; nothing is added
+//     until the teacher ticks it in the same check; a picture comes with its credit
+//   4 Fill with AI suggests meanings, examples and a chunk for the teacher's own cards; only the ticked
+//     suggestions are added, and the teacher's own words stay
+// The AI job is the test stand-in (test/mock/functions.ts), which runs the real job's checks.
 // Run: node test/flash-make.mjs               (starts Vite on FLASH_PORT, 5303 by default)
 //      node test/flash-make.mjs --only=lesson  (cases whose name includes the words)
 //      node test/flash-make.mjs --shots=DIR    (also saves screenshots of each finished state in DIR)
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { deflateSync } from 'node:zlib';
 import { tmpdir } from 'node:os';
 import { chromium } from 'playwright';
 
@@ -33,17 +40,33 @@ async function teacher(browser, viewport = { width: 1440, height: 900 }) {
   const errors = [];
   ctx.on('page', (pg) => pg.on('pageerror', (e) => errors.push('Crash: ' + e.message)));
   const p = await ctx.newPage();
-  // The first page after the server starts can reload once while Vite prepares its modules.
+  // The first pages after the server starts can reload while Vite prepares its modules.
+  let demo;
   for (let i = 0; ; i++) {
     try {
       await p.goto(`${base}/dev.html?seed&as=teacher`);
       await p.waitForFunction(async () => { if (!window.__mockReady) return false; await window.__mockReady; return true; }, null, { timeout: 180000 });
+      await p.waitForFunction(() => !!localStorage.getItem('mockdemo'), null, { timeout: 30000 });
+      demo = await p.evaluate(() => JSON.parse(localStorage.getItem('mockdemo')));
       break;
-    } catch (e) { if (i >= 2) throw e; }
+    } catch (e) {
+      if (i >= 5) throw e;
+      await new Promise((r) => setTimeout(r, 1500));
+    }
   }
-  await p.waitForFunction(() => !!localStorage.getItem('mockdemo'), null, { timeout: 30000 });
-  const demo = await p.evaluate(() => JSON.parse(localStorage.getItem('mockdemo')));
   return { ctx, p, errors, demo };
+}
+// The open window has no accessibility problems (axe-core, WCAG 2 A and AA), once it has faded in.
+const AXE = await readFile(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
+async function accessible(p, name) {
+  await p.addScriptTag({ content: AXE });
+  const found = await p.evaluate(async () => {
+    const finite = document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity);
+    await Promise.race([Promise.allSettled(finite.map((a) => a.finished)), new Promise((r) => setTimeout(r, 2000))]);
+    const res = await window.axe.run({ include: [['.scrim']] }, { resultTypes: ['violations'], runOnly: ['wcag2a', 'wcag2aa'] });
+    return res.violations.map((v) => `${v.id} (${v.nodes.length}): ${v.help} at ${v.nodes.slice(0, 3).map((x) => x.target.join(' ')).join('; ')}`);
+  });
+  assert.deepEqual(found, [], `${name} has accessibility problems`);
 }
 const shot = async (p, name) => { if (shots) await p.screenshot({ path: `${shots}/${name}.png` }); };
 const phoneShot = async (p, name) => {
@@ -82,6 +105,49 @@ async function seedLesson(s, tasks = LESSON) {
     const { createLessonFromImport } = await import('/src/lib/transfer.ts');
     return createLessonFromImport(classId, null, 'Travel plans', tasks.map((x, i) => ({ ...x, line: i })));
   }, { classId: s.demo.classId, tasks });
+}
+// A set of the teacher's own: each card is the fields it holds.
+const look = { style: 'classic', font: 'serif', size: 'm', pic: 'top', align: 'center' };
+const FIELDS = { fields: [{ id: 'word', name: 'Expression', type: 'text' }, { id: 'meaning', name: 'Meaning', type: 'text' }, { id: 'example', name: 'Example', type: 'text' }], front: ['word'], back: ['meaning', 'example'], look, answers: 'whole' };
+async function seedSet(p, title, cards) {
+  return p.evaluate(async ({ title, cards, flash }) => {
+    const { doc, setDoc, serverTimestamp } = await import('/test/mock/firestore.ts');
+    const id = 'set' + Math.random().toString(36).slice(2, 9);
+    await setDoc(doc({}, 'sharedDocs/' + id), { kind: 'flash', owner: 'teacher1', ownerName: 'Arda', title, path: '', docKey: 'k' + id, members: {}, memberIds: [], createdAt: serverTimestamp(), updatedAt: serverTimestamp(), flash });
+    for (const [i, c] of cards.entries()) await setDoc(doc({}, `sharedDocs/${id}/cards/c${i}`), { order: i, ...c });
+    return id;
+  }, { title, cards, flash: FIELDS });
+}
+// AI is offered to teachers it has been turned on for.
+const aiOn = (p) => p.evaluate(async () => { const { doc, setDoc } = await import('/test/mock/firestore.ts'); await setDoc(doc({}, 'aiPilot/teacher1'), { enabled: true }); });
+async function openSet(p, id) {
+  await p.goto(`${base}/doc/${id}`);
+  await p.locator('.fs-bar').waitFor({ timeout: 30000 });
+}
+// Wikimedia Commons, answered here: two pictures for any search, drawn on the spot. Nothing leaves the machine.
+const CRC = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
+const crc = (buf) => { let c = 0xffffffff; for (const b of buf) c = CRC[(c ^ b) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+const chunk = (type, data) => { const head = Buffer.alloc(8); head.writeUInt32BE(data.length, 0); head.write(type, 4, 'latin1'); const tail = Buffer.alloc(4); tail.writeUInt32BE(crc(Buffer.concat([head.subarray(4), data])), 0); return Buffer.concat([head, data, tail]); };
+// A small PNG of a suitcase in one colour on a pale ground.
+function PIC([r, g, b]) {
+  const w = 300, h = 200, raw = Buffer.alloc((w * 3 + 1) * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const body = x >= 85 && x < 215 && y >= 70 && y < 160, band = body && y >= 104 && y < 112, handle = x >= 125 && x < 175 && y >= 48 && y < 70 && !(x >= 133 && x < 167 && y >= 56);
+    const c = band || handle ? [91, 70, 54] : body ? [r, g, b] : [239, 231, 220];
+    raw.set(c, y * (w * 3 + 1) + 1 + x * 3);
+  }
+  const head = Buffer.alloc(13); head.writeUInt32BE(w, 0); head.writeUInt32BE(h, 4); head.set([8, 2, 0, 0, 0], 8);
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', head), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
+}
+async function commons(ctx) {
+  const searched = [];
+  await ctx.route('https://commons.wikimedia.org/w/api.php**', (route) => {
+    searched.push(new URL(route.request().url()).searchParams.get('gsrsearch'));
+    const page = (id, name, who, file) => ({ pageid: id, title: `File:${name}.jpg`, index: id, imageinfo: [{ url: `https://upload.wikimedia.org/${file}`, thumburl: `https://upload.wikimedia.org/${file}`, width: 600, height: 400, mime: 'image/jpeg', extmetadata: { ObjectName: { value: name }, Artist: { value: who }, LicenseShortName: { value: 'CC BY-SA 4.0' } } }] });
+    route.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ query: { pages: { 1: page(1, 'Packed suitcase', 'A. Traveller', 'one.jpg'), 2: page(2, 'Suitcase on a bed', 'B. Walker', 'two.jpg') } } }) });
+  });
+  await ctx.route('https://upload.wikimedia.org/**', (route) => route.fulfill({ contentType: 'image/png', headers: { 'access-control-allow-origin': '*' }, body: PIC(route.request().url().includes('one') ? [184, 98, 58] : [79, 122, 107]) }));
+  return searched;
 }
 const fs = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('mockfs') || '{}'));
 const cardsOf = async (p, set) => Object.entries(await fs(p)).filter(([k]) => k.startsWith(`sharedDocs/${set}/cards/`)).map(([, v]) => v).sort((a, b) => a.order - b.order);
@@ -130,6 +196,7 @@ const cases = {
     await row(dlg, 'itinerary').locator('input[type=checkbox]').check();
     await row(dlg, 'itinerary').getByLabel('Meaning').fill('your plan for a trip, day by day');
     assert.match(await dlg.locator('.dr-count').innerText(), /^3 of 6 ticked/);
+    await accessible(s.p, 'The check of cards from a lesson');
     await shot(s.p, 'lesson-drafts-ticked');
     await phoneShot(s.p, 'lesson-drafts-ticked-phone');
     await dlg.getByLabel('Name of the new set').fill('Travel plans: words');
@@ -198,6 +265,133 @@ const cases = {
     const before = Object.keys(await fs(s.p)).filter((k) => /\/cards\//.test(k)).length;
     await dlg.getByRole('button', { name: 'Cancel', exact: true }).click();
     assert.equal(Object.keys(await fs(s.p)).filter((k) => /\/cards\//.test(k)).length, before, 'closing the check adds nothing');
+  },
+
+  async '3 Ask AI: chunks from a short request, the cost on the button, nothing added until it is ticked'(s) {
+    const searched = await commons(s.ctx);
+    const id = await seedSet(s.p, 'A weekend away', []);
+    // Where AI isn't offered to a teacher, there is no Ask AI.
+    await openSet(s.p, id);
+    await s.p.locator('.fsx-start-c', { hasText: 'Paste a list' }).waitFor();
+    assert.equal(await s.p.locator('.fsx-start-c', { hasText: 'Ask AI' }).count(), 0);
+    await aiOn(s.p);
+    const start = s.p.locator('.fsx-start-c', { hasText: 'Ask AI' });
+    await start.waitFor();
+    assert.equal(await start.locator('.ai-credit').getAttribute('title'), 'Uses 1 AI credit', 'the cost shows where the teacher starts');
+    await shot(s.p, 'ai-ask-start');
+    await start.click();
+    const ask = s.p.getByRole('dialog', { name: 'Ask AI for cards' });
+    const go = ask.getByRole('button', { name: 'Draft the cards' });
+    assert.ok(await go.isDisabled(), 'nothing to send yet');
+    assert.equal(await go.locator('.ai-credit').getAttribute('title'), 'Uses 1 AI credit', 'the cost is on the button before it runs');
+    assert.equal(await s.p.evaluate(() => localStorage.getItem('mockFlashcardRuns')), null, 'opening the window spends nothing');
+    await ask.getByLabel('What should the cards teach?').fill('Travel phrases for a weekend away, with examples');
+    await ask.getByLabel('How many cards').selectOption('8');
+    await accessible(s.p, 'Ask AI for cards');
+    await shot(s.p, 'ai-ask-cost-before-it-runs');
+    await phoneShot(s.p, 'ai-ask-cost-before-it-runs-phone');
+    await go.click();
+    // The same check as cards from a lesson.
+    const dlg = s.p.getByRole('dialog', { name: 'Check the cards AI drafted' });
+    await dlg.locator('.dr-row').first().waitFor();
+    assert.deepEqual(await s.p.evaluate(() => JSON.parse(localStorage.getItem('mockFlashcardDrafts'))), { action: 'ask', level: 'B1', request: 'Travel phrases for a weekend away, with examples', count: 8 }, 'only the request, the level and the number are sent');
+    const words = await dlg.locator('.dr-row').evaluateAll((rows) => rows.map((r) => r.querySelector('input.fs-in').value));
+    assert.deepEqual(words, ['pack a suitcase', 'check in online', 'miss a flight', 'set off early', 'Would you mind …?'], 'chunks only: the single word and the repeat are not offered');
+    assert.equal(await dlg.locator('.dr-row input[type=checkbox]:checked').count(), 0, 'nothing is accepted for the teacher');
+    assert.equal(await dlg.getByRole('button', { name: /Tick all/ }).count(), 0, 'AI drafts are accepted one by one');
+    assert.equal((await cardsOf(s.p, id)).length, 0, 'nothing is in the set yet');
+    assert.equal((await dlg.locator('.dr-row').first().locator('.dr-see .st-cue').innerText()).trim(), 'I always ________ the night before.');
+    await shot(s.p, 'ai-ask-drafts-to-check');
+    // Keep two, in the teacher's words, one with a picture.
+    const pack = row(dlg, 'pack a suitcase');
+    await pack.locator('input[type=checkbox]').check();
+    await pack.getByLabel('Meaning').fill('put what you need for a trip in your bag');
+    assert.equal(searched.length, 0, 'no picture search until the teacher asks for one');
+    await pack.getByRole('button', { name: 'Find a picture: “open suitcase clothes”' }).click();
+    await pack.getByRole('button', { name: 'Use this picture: Packed suitcase' }).click();
+    await pack.locator('.dr-pic img').waitFor();
+    assert.match(await pack.locator('.dr-pic .hint').innerText(), /“Packed suitcase” by A\. Traveller, CC BY-SA 4\.0, via Wikimedia Commons/);
+    assert.equal(searched.length, 1);
+    await row(dlg, 'miss a flight').locator('input[type=checkbox]').check();
+    await accessible(s.p, 'The check of cards AI drafted');
+    await shot(s.p, 'ai-ask-two-accepted-with-picture');
+    await dlg.getByRole('button', { name: 'Add 2 cards', exact: true }).click();
+    await dlg.getByText('2 cards are in “A weekend away”. The drafts you didn’t tick weren’t added.').waitFor();
+    const cards = await cardsOf(s.p, id);
+    assert.deepEqual(cards.map((c) => c.f.word), ['pack a suitcase', 'miss a flight']);
+    assert.equal(cards[0].f.meaning, 'put what you need for a trip in your bag', 'the teacher’s wording');
+    assert.deepEqual(cards[0].gap, { field: 'example', text: 'pack a suitcase', at: 9 });
+    assert.match(cards[0].f.pic, /^data:image\/jpeg;base64,/, 'the picture is copied into the card: learners fetch nothing from Wikimedia');
+    assert.match(cards[0].credit, /Packed suitcase.*Wikimedia Commons/);
+    assert.ok(!cards[1].credit && !cards[1].f.pic);
+    assert.ok(!JSON.stringify(cards).includes('check in online'), 'a draft that wasn’t ticked is nowhere in the set');
+    assert.equal(await s.p.evaluate(() => localStorage.getItem('mockFlashcardRuns')), '1', 'one run, one credit');
+    await dlg.getByRole('button', { name: 'Done', exact: true }).click();
+    // The set shows the cards, and who made the picture.
+    await s.p.locator('.fsx-row', { hasText: 'pack a suitcase' }).locator('img.fsx-pic').waitFor();
+    assert.match(await s.p.locator('.fsx-credits').innerText(), /Picture credits\. “Packed suitcase” by A\. Traveller/);
+    await shot(s.p, 'ai-ask-the-set-with-credit');
+  },
+
+  async '4 Fill with AI: suggestions beside the teacher’s cards; only ticked ones are added, their own words stay'(s) {
+    await commons(s.ctx);
+    const id = await seedSet(s.p, 'Unit 4 phrases', [
+      { f: { word: 'decision' } },
+      { f: { word: 'put off', meaning: 'move to a later date' } },
+      { f: { word: 'look after', example: 'Could you look after my plants in August?' } },
+    ]);
+    await aiOn(s.p);
+    await openSet(s.p, id);
+    await s.p.getByRole('button', { name: 'Fill with AI' }).click();
+    const fill = s.p.getByRole('dialog', { name: 'Fill with AI' });
+    await fill.getByText('3 cards have something missing.', { exact: false }).waitFor();
+    const go = fill.getByRole('button', { name: 'Suggest for 3 cards' });
+    assert.equal(await go.locator('.ai-credit').getAttribute('title'), 'Uses 1 AI credit', 'the cost is on the button before it runs');
+    await accessible(s.p, 'Fill with AI');
+    await shot(s.p, 'ai-fill-cost-before-it-runs');
+    await go.click();
+    const dlg = s.p.getByRole('dialog', { name: 'Check what AI suggests' });
+    await dlg.locator('.dr-row').first().waitFor();
+    const sent = await s.p.evaluate(() => JSON.parse(localStorage.getItem('mockFlashcardDrafts')));
+    assert.deepEqual(sent, { action: 'fill', level: 'B1', want: ['meaning', 'example', 'picture'], cards: [
+      { id: 'c0', expression: 'decision', meaning: '', example: '' },
+      { id: 'c1', expression: 'put off', meaning: 'move to a later date', example: '' },
+      { id: 'c2', expression: 'look after', meaning: '', example: 'Could you look after my plants in August?' },
+    ] }, 'only the cards’ words, the level and what to suggest are sent');
+    assert.equal(await dlg.locator('.dr-row').count(), 3);
+    assert.equal(await dlg.locator('.dr-row input[type=checkbox]:checked').count(), 0, 'nothing is accepted for the teacher');
+    const before = await cardsOf(s.p, id);
+    assert.deepEqual(before.map((c) => c.f), [{ word: 'decision' }, { word: 'put off', meaning: 'move to a later date' }, { word: 'look after', example: 'Could you look after my plants in August?' }], 'the cards haven’t changed');
+    // Each suggestion sits beside the teacher's card; their own words are shown as they are.
+    const decision = dlg.locator('.dr-row').nth(0), putOff = dlg.locator('.dr-row').nth(1), lookAfter = dlg.locator('.dr-row').nth(2);
+    assert.match(await decision.locator('.dr-kicker').innerText(), /Your card/i);
+    assert.match(await decision.locator('.dr-note').innerText(), /Easier to learn as a chunk: make a decision\./, 'a single word gets a chunk to take or leave');
+    assert.equal(await decision.getByLabel('Expression').inputValue(), 'decision', 'the teacher’s word stays until they choose the chunk');
+    assert.equal(await putOff.getByLabel(/^Meaning/).inputValue(), 'move to a later date', 'the teacher’s meaning, not AI’s');
+    assert.equal(await putOff.locator('.dr-f', { hasText: 'Meaning' }).locator('.dr-ai').count(), 0);
+    assert.equal(await putOff.locator('.dr-f', { hasText: 'Example' }).locator('.dr-ai').count(), 1, 'the example is marked as suggested');
+    assert.equal(await lookAfter.getByLabel(/^Example/).inputValue(), 'Could you look after my plants in August?', 'the teacher’s example, not AI’s');
+    await shot(s.p, 'ai-fill-suggestions-beside-cards');
+    // Take the chunk and its suggestions; take the meaning for “look after”; leave “put off” alone.
+    await decision.getByRole('button', { name: 'Use the chunk' }).click();
+    await decision.locator('input[type=checkbox]').check();
+    await lookAfter.locator('input[type=checkbox]').check();
+    assert.match(await dlg.locator('.dr-count').innerText(), /^2 of 3 ticked/);
+    await accessible(s.p, 'The check of what AI suggests');
+    await shot(s.p, 'ai-fill-two-accepted');
+    await phoneShot(s.p, 'ai-fill-two-accepted-phone');
+    await dlg.getByRole('button', { name: 'Add to 2 cards', exact: true }).click();
+    await dlg.getByText('2 cards have what you ticked. Nothing else in the set changed.').waitFor();
+    const after = await cardsOf(s.p, id);
+    assert.deepEqual(after[0].f, { word: 'make a decision', meaning: 'choose what to do after thinking about it', example: 'I can’t make a decision about the job.' });
+    assert.deepEqual(after[0].gap, { field: 'example', text: 'make a decision', at: 8 }, 'the new example hides the expression');
+    assert.deepEqual(after[1], before[1], '“put off” wasn’t ticked: its suggested example was not added');
+    assert.deepEqual(after[2].f, { word: 'look after', meaning: 'take care of someone or something', example: 'Could you look after my plants in August?' });
+    assert.equal(after.length, 3, 'no card was added');
+    assert.equal(await s.p.evaluate(() => localStorage.getItem('mockFlashcardRuns')), '1', 'one run, one credit');
+    await dlg.getByRole('button', { name: 'Done', exact: true }).click();
+    await s.p.locator('.fsx-row', { hasText: 'make a decision' }).waitFor();
+    await shot(s.p, 'ai-fill-the-set-after');
   },
 };
 

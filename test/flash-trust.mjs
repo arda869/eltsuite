@@ -38,10 +38,20 @@ async function teacher(browser, viewport = { width: 1300, height: 900 }) {
   const errors = [];
   ctx.on('page', (pg) => pg.on('pageerror', (e) => errors.push('Crash: ' + e.message)));
   const p = await ctx.newPage();
-  await p.goto(`${base}/dev.html?seed&as=teacher`);
-  await p.waitForFunction(async () => { if (!window.__mockReady) return false; await window.__mockReady; return true; }, null, { timeout: 180000 });
-  await p.waitForFunction(() => !!localStorage.getItem('mockdemo'), null, { timeout: 30000 });
-  const demo = await p.evaluate(() => JSON.parse(localStorage.getItem('mockdemo')));
+  // The first pages after the server starts can reload while Vite prepares its modules.
+  let demo;
+  for (let i = 0; ; i++) {
+    try {
+      await p.goto(`${base}/dev.html?seed&as=teacher`);
+      await p.waitForFunction(async () => { if (!window.__mockReady) return false; await window.__mockReady; return true; }, null, { timeout: 180000 });
+      await p.waitForFunction(() => !!localStorage.getItem('mockdemo'), null, { timeout: 30000 });
+      demo = await p.evaluate(() => JSON.parse(localStorage.getItem('mockdemo')));
+      break;
+    } catch (e) {
+      if (i >= 5) throw e;
+      await new Promise((r) => setTimeout(r, 1500));
+    }
+  }
   return { ctx, p, errors, demo };
 }
 
