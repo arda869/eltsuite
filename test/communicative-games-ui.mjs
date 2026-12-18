@@ -117,7 +117,11 @@ try {
   await shot(t, '4.19-snap-teacher');
   // Leo and Sara both tap Snap; the server judges who was first.
   const pile = s.snapPile.length;
-  await Promise.all([b.getByRole('button', { name: 'Snap', exact: true }).click(), c.getByRole('button', { name: 'Snap', exact: true }).click()]);
+  // Both buttons are ready, then both are tapped at once. A tap that lands after the pile has gone finds the
+  // button off, as on a real phone: that learner was too late.
+  const snaps = [b, c].map(q => q.getByRole('button', { name: 'Snap', exact: true }));
+  for (const q of [b, c]) await q.locator('.sn-snap:not([disabled])').waitFor();
+  await Promise.all(snaps.map(button => button.evaluate(x => x.click())));
   await until('snap', 's.snapLast && s.snapLast.ok', null);
   s = await room('snap');
   const winner = byUid[s.snapLast.by];
