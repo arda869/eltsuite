@@ -15,7 +15,7 @@ export type DeckUse = { ways: Mode[]; who: DeckWho; ask: 'back' | 'front' };
 // The words match the communicative activities' “Play with” choice: the same thing, the same words.
 export const WHO: { k: DeckWho; label: string; about: string }[] = [
   { k: 'class', label: 'Whole class', about: 'You show the cards on the board and the class answers together.' },
-  { k: 'groups', label: 'Pairs or groups', about: 'One device for each pair or group. Learners take turns to ask and answer.' },
+  { k: 'groups', label: 'Pairs or groups', about: 'One device for each pair or group. Learners take turns to ask and answer. Their practice stays on that device, so it isn’t in any learner’s progress.' },
   { k: 'individual', label: 'Individual learners', about: 'Each learner studies on their own device. You see how each one is doing.' },
 ];
 

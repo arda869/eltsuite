@@ -7,7 +7,7 @@ import { addItem, type Item } from '../lib/classes';
 import { plainOf, type Card, type FlashConfig } from '../lib/flash';
 import { UiIcon } from '../components/UiIcon';
 import { onBackdrop } from '../lib/ask';
-import { known, learning, play, sidesOf, canSpeak, useProgress } from './study';
+import { known, learning, play, sidesOf, canSpeak, strengthOf, useProgress } from './study';
 import { MODES, type Mode } from './Modes';
 import { takeDeck, WAYS, type DeckUse } from './deck';
 
@@ -115,7 +115,7 @@ export function WordList({ set, cfg, cards, onOpen }: { set: string; cfg: FlashC
       {cards.map((c) => {
         const s = sidesOf(cfg, c);
         const p = progress[c.id];
-        const strength = !p ? 0 : Math.min(1, (p.box + (p.seen ? 0.5 : 0)) / 5);
+        const strength = strengthOf(p);
         const pic = picField ? (typeof c.f[picField.id] === 'string' ? (c.f[picField.id] as string) : '') : s.frontPic || s.backPic || '';
         const rec = audioField ? (typeof c.f[audioField.id] === 'string' ? (c.f[audioField.id] as string) : '') : '';
         return (

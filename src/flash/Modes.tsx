@@ -6,7 +6,7 @@ import { ask } from '../lib/ask';
 import type { Card, FlashConfig } from '../lib/flash';
 import { FlashCard } from './FlashSet';
 import {
-  canSpeak, check, choices, due, known, learning, makeTest, normalise, play, promptOf, shuffle, sidesOf,
+  canSpeak, check, choices, due, known, learning, makeTest, normalise, play, promptOf, saidKnown, shuffle, sidesOf, summarise,
   useProgress, type Accent, type ProgressAt, type ProgressScope, type Ask, type CardProgress, type Progress, type Question, type Sides, type Study, type Verdict,
 } from './study';
 import { choiceOutcome, matchOutcome, ruleFor, trueFalseOutcome, writtenOutcome, type AnswerRule, type Outcome } from './scoring';
@@ -49,9 +49,9 @@ export function StudyHub({ set, cfg, cards, owner, start = null, modes, at, scop
   const [optsOpen, setOptsOpen] = useState(false);
   const pool = useMemo(() => (opts.starred ? cards.filter((c) => study.progress[c.id]?.star) : cards), [cards, opts.starred, study.progress]);
   const counts = useMemo(() => {
-    let k = 0, l = 0, d = 0, s = 0;
-    for (const c of cards) { const p = study.progress[c.id]; if (known(p)) k++; else if (learning(p)) l++; if (p?.seen && due(p)) d++; if (p?.star) s++; }
-    return { known: k, learning: l, fresh: cards.length - k - l, due: d, starred: s };
+    let k = 0, l = 0, d = 0, s = 0, said = 0;
+    for (const c of cards) { const p = study.progress[c.id]; if (known(p)) k++; else { if (learning(p)) l++; if (saidKnown(p)) said++; } if (p?.seen && due(p)) d++; if (p?.star) s++; }
+    return { known: k, learning: l, fresh: cards.length - k - l, due: d, starred: s, said };
   }, [cards, study.progress]);
   if (!cards.length) return <div className="ma-empty"><strong>No cards yet</strong><span className="hint">Add cards in Cards or Table, then come back to study them.</span></div>;
   const props = { set, cfg, cards: pool, all: cards, study, opts };
@@ -89,6 +89,12 @@ export function StudyHub({ set, cfg, cards, owner, start = null, modes, at, scop
           <li><i className="n" />{counts.fresh} not started</li>
           {counts.starred > 0 && <li><UiIcon name="star" size={12} />{counts.starred} starred</li>}
         </ul>
+        {counts.said > 0 && (() => {
+          // Saying “I know it” is the learner's own judgement; answering right twice makes a card known.
+          const ways = list.filter((m) => ['learn', 'write', 'spell', 'test'].includes(m.k)).map((m) => m.label);
+          const where = ways.length > 1 ? `${ways.slice(0, -1).join(', ')} or ${ways[ways.length - 1]}` : ways[0];
+          return <p className="hint st-said">You said you know {counts.said === 1 ? '1 card' : `${counts.said} cards`}.{where ? ` Answer ${counts.said === 1 ? 'it' : 'each one'} right twice in ${where} to make ${counts.said === 1 ? 'it' : 'them'} known.` : ''}</p>;
+        })()}
         </div>
         {counts.due > 0 && list.some((m) => m.k === 'review') && <button type="button" className="btn primary" onClick={() => setMode('review')}>Review {counts.due} due {counts.due === 1 ? 'card' : 'cards'}</button>}
       </section>
@@ -703,11 +709,11 @@ function Review({ cfg, cards, study, opts }: ModeProps) {
 // ------------------------------------------------------------------ the owner's view of progress
 
 function WhoStudies({ set, total }: { set: string; total: number }) {
-  const [rows, setRows] = useState<{ id: string; name: string; known: number; learning: number; at: number }[] | null>(null);
+  const [rows, setRows] = useState<{ id: string; name: string; known: number; learning: number; said: number; helped: number; alone: number; at: number }[] | null>(null);
   useEffect(() => onSnapshot(collection(db, 'sharedDocs', set, 'study'), (s) => setRows(s.docs.map((d) => {
     const cards = (d.data().cards ?? {}) as Progress;
-    const list = Object.values(cards);
-    return { id: d.id, name: String(d.data().name || 'Someone'), known: list.filter(known).length, learning: list.filter(learning).length, at: Number(d.data().updatedAt || 0) };
+    const m = summarise(cards, Object.keys(cards));
+    return { id: d.id, name: String(d.data().name || 'Someone'), known: m.known, learning: m.learning, said: m.confidence, helped: m.assisted, alone: m.unaided, at: Number(d.data().updatedAt || 0) };
   }).sort((a, b) => b.at - a.at)), () => setRows([])), [set]);
   if (!rows?.length) return null;
   return (
@@ -718,7 +724,7 @@ function WhoStudies({ set, total }: { set: string; total: number }) {
           <li key={r.id}>
             <span className="st-who-n">{r.name}</span>
             <span className="st-bar small" aria-hidden="true"><i className="k" style={{ width: `${(r.known / Math.max(1, total)) * 100}%` }} /><i className="l" style={{ width: `${(r.learning / Math.max(1, total)) * 100}%` }} /></span>
-            <span className="hint">{r.known} known · {r.learning} still learning</span>
+            <span className="hint">{r.known} known · {r.learning} still learning<br />Said they know {r.said} · right with help {r.helped} · right on their own {r.alone}</span>
           </li>
         ))}
       </ul>

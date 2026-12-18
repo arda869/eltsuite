@@ -8,9 +8,9 @@ import { downloadCsv } from '../lib/survey';
 import { UiIcon } from '../components/UiIcon';
 import { FlashCard } from './FlashSet';
 import { MODES, StudyHub } from './Modes';
-import { known, learning, sidesOf, type Progress } from './study';
+import { known, learning, sidesOf, summarise, type Progress } from './study';
 import { answersToCheck } from './scoring';
-import { deckDocId, mySets, takeDeck, useOf, WAYS, WHO, whoLabel, type Deck, type DeckUse, type SetChoice } from './deck';
+import { deckDocId, mySets, takeDeck, useOf, WAYS, WHO, whoLabel, type Deck, type DeckUse, type DeckWho, type SetChoice } from './deck';
 import './modes.css';
 
 // One setup and one player for a flashcard set brought into a lesson (an element) or into a class
@@ -163,10 +163,12 @@ export function DeckSetup({ deck, use: useIn, onDeck, onUse }: { deck: Deck | nu
 }
 
 // Each learner's progress on a deck in a class, for the teacher: who has opened it and when, how many
-// cards they know, the ways they used, the words that are hardest for them and for the class, and who
-// hasn't started. Only the class's teachers read deckProgress (firestore.rules).
+// cards they know, how they answered (what they said they know, right with help, right on their own:
+// three separate numbers of cards), the ways they used, the words that are hardest for them and for
+// the class, and who hasn't started. Progress saved before answers were kept this way is labelled as
+// earlier progress. Only the class's teachers read deckProgress (firestore.rules).
 type DeckRow = { id: string; uid: string; learnerId: string; name: string; cards: Progress; updatedAt: number; firstAt: number; lastAt: number; modes: Record<string, number> };
-export function DeckResults({ classId, deckKey, cfg, cards }: { classId: string; deckKey: string; cfg: FlashConfig; cards: Card[] }) {
+export function DeckResults({ classId, deckKey, cfg, cards, who }: { classId: string; deckKey: string; cfg: FlashConfig; cards: Card[]; who?: DeckWho }) {
   const [rows, setRows] = useState<DeckRow[] | null>(null);
   const [roster, setRoster] = useState<{ id: string; uid: string; name: string }[] | null>(null);
   useEffect(() => onSnapshot(query(collection(db, 'classes', classId, 'deckProgress'), where('deckKey', '==', deckKey)),
@@ -196,6 +198,7 @@ export function DeckResults({ classId, deckKey, cfg, cards }: { classId: string;
   const named = rows.map((r) => ({ ...r, name: roster.find((l) => (r.learnerId && l.id === r.learnerId) || (r.uid && l.uid === r.uid))?.name ?? r.name })).sort((a, b) => a.name.localeCompare(b.name));
   const total = cards.length || 1;
   const knownOf = (r: DeckRow) => ids.filter((id) => known(r.cards[id])).length;
+  const sumOf = (r: DeckRow) => summarise(r.cards, ids);
   const hardFor = (r: DeckRow) => Object.entries(r.cards).filter(([id, p]) => ids.includes(id) && (p.wrong ?? 0) > 0).sort((a, b) => (b[1].wrong ?? 0) - (a[1].wrong ?? 0)).slice(0, 2).map(([id]) => front(id));
   const modesOf = (r: DeckRow) => MODES.filter((m) => r.modes[m.k]).map((m) => m.label);
   const started = new Set(rows.flatMap((r) => [r.uid, r.learnerId]).filter(Boolean));
@@ -204,14 +207,16 @@ export function DeckResults({ classId, deckKey, cfg, cards }: { classId: string;
   const done = rows.filter((r) => knownOf(r) === cards.length).length;
   const csv = () => {
     const cell = (v: string | number) => /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v);
-    const lines = [['Learner', 'First opened', 'Last opened', 'Cards known', 'Cards', 'Ways used', 'Hardest for them'],
-      ...named.map((r) => [r.name, r.firstAt ? new Date(r.firstAt).toISOString().slice(0, 10) : '', r.lastAt ? new Date(r.lastAt).toISOString().slice(0, 10) : '', knownOf(r), cards.length, modesOf(r).join('; '), hardFor(r).join('; ')]),
-      ...notStarted.map((l) => [l.name, '', '', 0, cards.length, '', ''])];
+    const lines = [['Learner', 'First opened', 'Last opened', 'Cards known', 'Said they know', 'Right with help', 'Right on their own', 'Earlier progress', 'Marked right themselves', 'Nearly right', 'Not answered', 'Cards', 'Ways used', 'Hardest for them'],
+      ...named.map((r) => { const m = sumOf(r); return [r.name, r.firstAt ? new Date(r.firstAt).toISOString().slice(0, 10) : '', r.lastAt ? new Date(r.lastAt).toISOString().slice(0, 10) : '', m.known, m.confidence, m.assisted, m.unaided, m.earlier, m.override, m.near, m.skipped, cards.length, modesOf(r).join('; '), hardFor(r).join('; ')]; }),
+      ...notStarted.map((l) => [l.name, '', '', 0, 0, 0, 0, 0, 0, 0, 0, cards.length, '', ''])];
     downloadCsv('Flashcard progress', lines.map((l) => l.map(cell).join(',')).join('\n'));
   };
+  const groups = who === 'groups' && <p className="deck-note">Pairs and groups share one device, so their practice isn’t saved to any learner. To see each learner here, set the cards for individual learners.</p>;
   if (!rows.length) {
     return (
       <div className="ma-empty">
+        {groups}
         <strong>No one has studied these cards yet</strong>
         <span className="hint">{roster.length ? `${roster.length === 1 ? 'Your learner appears' : `All ${roster.length} learners appear`} here as they start, with how many cards they know.` : 'Learners appear here as they start, with how many cards they know.'}</span>
       </div>
@@ -227,12 +232,14 @@ export function DeckResults({ classId, deckKey, cfg, cards }: { classId: string;
         </ul>
         <button type="button" className="btn small-btn" onClick={csv}>Download as CSV</button>
       </div>
+      {groups}
       <div className="deck-main">
+        <div className="deck-tablewrap">
         <table className="deck-table">
-          <thead><tr><th scope="col">Learner</th><th scope="col">Last opened</th><th scope="col">Cards known</th><th scope="col">Ways used</th><th scope="col">Hardest for them</th></tr></thead>
+          <thead><tr><th scope="col">Learner</th><th scope="col">Last opened</th><th scope="col">Cards known</th><th scope="col" className="deck-num">Said they know</th><th scope="col" className="deck-num">Right with help</th><th scope="col" className="deck-num">Right on their own</th><th scope="col">Ways used</th><th scope="col">Hardest for them</th></tr></thead>
           <tbody>
             {named.map((r) => {
-              const k = knownOf(r), l = ids.filter((id) => learning(r.cards[id])).length;
+              const m = sumOf(r), k = m.known, l = ids.filter((id) => learning(r.cards[id])).length;
               return (
                 <tr key={r.id}>
                   <th scope="row" className="deck-name">{r.name}</th>
@@ -242,7 +249,11 @@ export function DeckResults({ classId, deckKey, cfg, cards }: { classId: string;
                       <span className="st-bar" aria-hidden="true"><i className="k" style={{ width: `${(k / total) * 100}%` }} /><i className="l" style={{ width: `${(l / total) * 100}%` }} /></span>
                       <span className="deck-n">{k} of {cards.length}</span>
                     </span>
+                    {m.earlier > 0 && <span className="deck-earlier">Earlier progress: {m.earlier} {m.earlier === 1 ? 'card' : 'cards'}</span>}
                   </td>
+                  <td className="deck-num" data-k="Said they know">{m.confidence}</td>
+                  <td className="deck-num" data-k="Right with help">{m.assisted}</td>
+                  <td className="deck-num" data-k="Right on their own">{m.unaided}</td>
                   <td className="deck-ways">{modesOf(r).join(', ') || <span className="hint">None yet</span>}</td>
                   <td className="deck-hardfor">{hardFor(r).join(', ') || <span className="hint">None</span>}</td>
                 </tr>
@@ -250,6 +261,11 @@ export function DeckResults({ classId, deckKey, cfg, cards }: { classId: string;
             })}
           </tbody>
         </table>
+        <div className="deck-foot">
+          <p className="hint">A card is known when it has been answered right twice in a row in Learn, Write, Spell or Test. “I know it” in Flashcards and the ratings in Review count as Said they know. Right with help means choices were on screen or the answer had been shown. The numbers are cards.</p>
+          {named.some((r) => sumOf(r).earlier > 0) && <p className="hint">Earlier progress was saved before ELT Suite kept how each card was answered. It counts in Cards known as it was saved, but we can’t say whether it was with help or on their own.</p>}
+        </div>
+        </div>
         <aside className="deck-side">
           {hardest.length > 0 && (
             <div className="deck-hard">
@@ -309,7 +325,7 @@ export function DeckPlayer({ deck, use: useIn, deckKey, classId, teacher, previe
             <button type="button" role="tab" aria-selected={tab === 'learner'} className={tab === 'learner' ? 'on' : ''} onClick={() => setTab('learner')}>As a learner</button>
           </span>
         </div>
-        {tab === 'progress' ? <DeckResults classId={classId} deckKey={deckKey} cfg={deck.cfg} cards={deck.cards} /> : <>{note}{hub('preview')}</>}
+        {tab === 'progress' ? <DeckResults classId={classId} deckKey={deckKey} cfg={deck.cfg} cards={deck.cards} who={use.who} /> : <>{note}{hub('preview')}</>}
       </div>
     );
   }

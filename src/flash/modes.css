@@ -464,3 +464,17 @@ a.fsx-pill.on:hover { background: color-mix(in srgb, var(--accent) 22%, var(--ca
 .fs-ce-alts label > span { flex: none; }
 .fs-ce-alts .fs-in { flex: 1; min-width: 0; height: 30px; padding: 4px 8px; font-size: 13px; }
 .fs-ce-alts .hint { font-size: 12px; }
+
+/* The teacher's report: how each learner answered, as separate numbers (DeckResults). */
+.deck-tablewrap { min-width: 0; overflow-x: auto; }
+.deck-table th.deck-num, .deck-table td.deck-num { text-align: right; padding-right: 16px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.deck-table thead th.deck-num { white-space: normal; max-width: 88px; line-height: 1.25; }
+.deck-earlier { display: block; margin-top: 4px; font: 12px var(--sans); color: var(--muted); }
+.deck-foot { display: flex; flex-direction: column; gap: 4px; margin-top: 12px; }
+.deck-foot p { margin: 0; font-size: 12.5px; }
+.deck-results > .deck-note { margin: 0; }
+@media (max-width: 600px) {
+  .deck-table td.deck-num { text-align: left; padding-right: 0; }
+  .deck-table td.deck-num::before { content: attr(data-k) ": "; color: var(--muted); }
+}
+.st-said { margin: 8px 0 0; font-size: 13px; }

@@ -10,7 +10,7 @@ import { applyAttempt, blank, type Attempt, type Progress } from './evidence';
 // that person and the set's owner read, or with a class (deck.ts), and mirrored on the device so
 // studying works offline and before the first save.
 
-export { BOXES, earlier, known, learning, saidKnown, statusOf, summarise, type CardProgress, type Progress } from './evidence';
+export { BOXES, earlier, known, learning, saidKnown, statusOf, strengthOf, summarise, type CardProgress, type Progress, type Summary } from './evidence';
 
 // Whose progress this is. own: the signed-in person's (saved where `at` says). group: a pair or group
 // sharing one device: kept on that device only, apart from the signed-in learner's own record.

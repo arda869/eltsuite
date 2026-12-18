@@ -9,7 +9,8 @@
 //   6 Review opened ten cards when two were due
 // and that an older set's answers with parts are shown to its teacher before the new rule applies (7),
 // and that practice in pairs or groups, a teacher's preview and the next learner on a shared device
-// never change a learner's record (8).
+// never change a learner's record (8), and that the teacher's report keeps the kinds of evidence
+// apart and labels earlier progress (9).
 // Run: node test/flash-trust.mjs            (starts Vite on FLASH_PORT, 5303 by default)
 //      node test/flash-trust.mjs --only=near (cases whose name includes the words)
 import assert from 'node:assert/strict';
@@ -280,6 +281,52 @@ const cases = {
     assert.equal(JSON.stringify(after.find(([k]) => k === own[0][0])?.[1].cards), miaRecord, 'the teacher’s preview changed Mia’s record');
     // Leo only opened the cards: his record notes that, with no answers.
     assert.ok(after.filter(([k]) => k !== own[0][0]).every(([, v]) => !Object.keys(v.cards ?? {}).length), 'another record has answers');
+  },
+
+  async '9 The teacher’s report keeps what learners said, answers with help and answers on their own apart, and labels earlier progress'(s) {
+    const words = [['take off', 'leave the ground'], ['look after', 'take care of'], ['give up', 'stop trying']];
+    const set = await seedSet(s.p, 'Report', words, WHOLE);
+    const classId = s.demo.classId;
+    const itemId = await s.p.evaluate(async ({ set, classId }) => {
+      const { takeDeck } = await import('/src/flash/deck.ts');
+      const { addItem } = await import('/src/lib/classes.ts');
+      return addItem(classId, null, 'Report', 0, 'flashcards', null, { deck: await takeDeck(set), deckUse: { ways: ['flashcards', 'learn', 'write'], who: 'individual', ask: 'back' } });
+    }, { set, classId });
+    await s.p.evaluate(async ({ classId, itemId }) => {
+      const { doc, setDoc } = await import('/test/mock/firestore.ts');
+      const { applyAttempt } = await import('/src/flash/evidence.ts');
+      const fs = JSON.parse(localStorage.getItem('mockfs'));
+      const uidOf = (name) => Object.entries(fs).find(([k, v]) => k.startsWith('users/') && v.role === 'learner' && String(v.displayName).startsWith(name))[0].split('/')[1];
+      const learnerOf = (uid) => fs['users/' + uid].learnerId ?? '';
+      const save = (uid, cards) => setDoc(doc({}, `classes/${classId}/deckProgress/i_${itemId}_${uid}`), { uid, learnerId: learnerOf(uid), deckKey: 'i_' + itemId, name: '', cards, updatedAt: Date.now(), firstAt: Date.now(), lastAt: Date.now(), modes: { learn: Date.now() } });
+      // Mia studied before answers were kept one by one: box 2 was known.
+      const day = 86_400_000, then = Date.now() - 5 * day;
+      await save(uidOf('Mia'), { c0: { box: 2, due: then + 3 * day, right: 2, wrong: 0, seen: 2, last: then } });
+      // Leo: said he knows c0; chose and then wrote c1 on his own; wrote c2 after its answer was shown.
+      let c0, c1, c2;
+      c0 = applyAttempt(c0, { id: 'a1', card: 'c0', mode: 'flashcards', kind: 'self', dir: 'back', help: 'none', out: 'know' });
+      c1 = applyAttempt(c1, { id: 'a2', card: 'c1', mode: 'learn', kind: 'choice', dir: 'back', help: 'choices', out: 'right' });
+      c1 = applyAttempt(c1, { id: 'a3', card: 'c1', mode: 'learn', kind: 'written', dir: 'back', help: 'none', out: 'right' });
+      c2 = applyAttempt(c2, { id: 'a4', card: 'c2', mode: 'write', kind: 'written', dir: 'front', help: 'none', out: 'wrong' });
+      c2 = applyAttempt(c2, { id: 'a5', card: 'c2', mode: 'write', kind: 'written', dir: 'front', help: 'answer', out: 'right' });
+      await save(uidOf('Leo'), JSON.parse(JSON.stringify({ c0, c1, c2 })));
+    }, { classId, itemId });
+    await s.p.goto(`${base}/class/${classId}/lesson/${itemId}`);
+    const row = (name) => s.p.locator('.deck-table tbody tr', { hasText: name });
+    await row('Leo').waitFor();
+    const cells = async (name) => (await row(name).locator('td').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim());
+    const leo = await cells('Leo'), mia = await cells('Mia');
+    // Last opened, Cards known, Said they know, Right with help, Right on their own, …
+    assert.match(leo[1], /^1 of 3/, 'Leo knows the one card he chose and then wrote: ' + leo[1]);
+    assert.deepEqual(leo.slice(2, 5), ['1', '2', '1'], 'Leo: said 1, with help 2, on his own 1');
+    assert.match(mia[1], /^1 of 3 Earlier progress: 1 card$/, 'Mia’s earlier progress shows, labelled: ' + mia[1]);
+    assert.deepEqual(mia.slice(2, 5), ['0', '0', '0'], 'earlier progress is not counted as any kind of answer');
+    await s.p.getByText('Earlier progress was saved before ELT Suite kept how each card was answered').waitFor();
+    const [dl] = await Promise.all([s.p.waitForEvent('download'), s.p.getByRole('button', { name: 'Download as CSV', exact: true }).click()]);
+    const csv = (await (await import('node:fs/promises')).readFile(await dl.path(), 'utf8')).replace(/^\uFEFF/, '').split('\n');
+    assert.match(csv[0], /^Learner,First opened,Last opened,Cards known,Said they know,Right with help,Right on their own,Earlier progress,/);
+    assert.match(csv.find((l) => l.startsWith('Leo')) ?? '', /^Leo[^,]*,[^,]*,[^,]*,1,1,2,1,0,/);
+    assert.match(csv.find((l) => l.startsWith('Mia')) ?? '', /^Mia[^,]*,[^,]*,[^,]*,1,0,0,0,1,/);
   },
 };
 

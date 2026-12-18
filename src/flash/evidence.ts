@@ -144,6 +144,13 @@ export function statusOf(p?: CardProgress): Status {
 }
 export const known = (p?: CardProgress) => statusOf(p) === 'known';
 export const learning = (p?: CardProgress) => statusOf(p) === 'learning';
+// How full a card's bar is in the word list: known is full; one right answer is half.
+export function strengthOf(p?: CardProgress): number {
+  const st = statusOf(p);
+  if (st === 'new') return 0;
+  if (st === 'known') return 1;
+  return (p!.ev ? p!.ev.streak : p!.box) >= 1 ? 0.5 : 0.2;
+}
 // The learner said they know it, and hasn't shown it twice yet.
 export const saidKnown = (p?: CardProgress) => !!p?.ev && p.ev.self === 1;
 
