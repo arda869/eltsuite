@@ -30,10 +30,10 @@ export function printPairActivity(c: ActivityConfig, o: ActivityPrintOptions, k:
       const sheet = `<div class="pa-pair-sheet">
         <div class="pa-pair-head"><span class="pa-label">Team</span><span class="pa-pair-name"></span><span class="pa-label">Opening balance</span><span class="pa-chip">${budget}</span></div>
         <p class="pa-pair-rule">You have ${budget} points. Buy the sentences you think are correct. Write a whole number for each bid, or 0 to pass. Keep your bid covered until your teacher reveals all the bids.</p>
-        <table class="pa-pair-budget"><thead><tr><th class="n"></th><th>Sentence</th><th class="w">Bid</th><th class="w">Paid</th><th class="w">Left</th></tr></thead><tbody>${rows}</tbody></table>
+        <table class="pa-pair-budget"><thead><tr><th class="n">Lot</th><th>Sentence</th><th class="w">Bid</th><th class="w">Paid</th><th class="w">Left</th></tr></thead><tbody>${rows}</tbody></table>
         <h3 class="pa-pair-h">Check your purchases</h3>
         <p class="pa-pair-rule">The highest bid buys the sentence. A tie goes to the team that bid first. Each correct sentence you buy earns one star.</p>
-        <p class="pa-pair-rule">Write one incorrect sentence you bought correctly.</p>${lines(2)}
+        <p class="pa-pair-rule">Choose an incorrect sentence you bought. Write it correctly.</p>${lines(2)}
         <p class="pa-pair-stars"><span class="pa-label">Stars earned</span><span class="pa-answer-line"></span></p>
       </div>`;
       return Array.from({ length: sheets }, () => k.piece(sheet, 'Team budget sheet'));

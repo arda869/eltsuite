@@ -18,7 +18,7 @@
 .pa-pair-budget th { padding: 1.6mm 2mm; border-bottom: .9pt solid var(--ink); font: 700 7.5pt Karla, sans-serif; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); text-align: left; }
 .pa-pair-budget td { padding: 2.4mm 2mm; border-bottom: .5pt solid #d6d3cd; vertical-align: bottom; break-inside: avoid; }
 .pa-pair-budget tr { break-inside: avoid; }
-.pa-pair-budget .n { width: 6mm; font: 700 9pt Karla, sans-serif; color: var(--accent-ink); vertical-align: top; }
+.pa-pair-budget .n { width: 9mm; font: 700 9pt Karla, sans-serif; color: var(--accent-ink); vertical-align: top; }
 .pa-pair-budget td.s { font: 400 10.2pt/1.45 Fraunces, serif; vertical-align: top; }
 .pa-pair-budget td.s .pa-picture { width: 24mm; height: 18mm; margin: 0 0 1.4mm; }
 .pa-pair-budget .w { width: 17mm; }

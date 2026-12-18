@@ -5,8 +5,8 @@ import test from 'node:test';
 import { build } from 'esbuild';
 
 Error.stackTraceLimit = 0;
-const bundle = await build({ stdin: { contents: "export * from './src/communicative/engine.ts'; export * from './src/communicative/results.ts';", resolveDir: process.cwd() }, bundle: true, write: false, format: 'esm', platform: 'node' });
-const { initialActivity, transition, validateActivity, stateForLearner, configForLearner, activityResult, sealRoomState, unsealRoomState, accountWords, sameAccount, dealPartners, pairJoin, pairShareBlocked, ACTIVITY_KINDS, PAIR_PERSONAL_COMMANDS, auctionOutcome } = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].text).toString('base64'));
+const bundle = await build({ stdin: { contents: "export * from './src/communicative/engine.ts'; export * from './src/communicative/results.ts'; export { printActivity } from './src/communicative/print.ts';", resolveDir: process.cwd() }, bundle: true, write: false, format: 'esm', platform: 'node' });
+const { initialActivity, transition, validateActivity, stateForLearner, configForLearner, activityResult, sealRoomState, unsealRoomState, accountWords, sameAccount, dealPartners, pairJoin, pairShareBlocked, ACTIVITY_KINDS, PAIR_PERSONAL_COMMANDS, auctionOutcome, printActivity } = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].text).toString('base64'));
 
 const teacher = { id: 'teacher', teacher: true };
 const as = id => ({ id, teacher: false });
@@ -114,6 +114,19 @@ test('4.08 a tie reads the same for the teacher and the learners: two sentences,
   assert.equal(auctionOutcome(c, s, lot, 'blue'), 'Red bought it for 60. A tie at 60. Red bid first.');
   const none = { ...lot, winner: null, paid: 0, tie: [] };
   assert.equal(auctionOutcome(c, s, none), 'Nobody bought this sentence.');
+});
+
+test('4.08 one team budget sheet per team prints the lot table and the rewrite line, with no answers', () => {
+  const pieces = printActivity(auction({ printCards: 3 }));
+  assert.equal(pieces.length, 3, 'one sheet for each team');
+  for (const { html, label } of pieces) {
+    assert.equal(label, 'Team budget sheet');
+    const headings = [...html.matchAll(/<th[^>]*>([^<]*)<\/th>/g)].map(m => m[1]);
+    assert.deepEqual(headings, ['Lot', 'Sentence', 'Bid', 'Paid', 'Left']);
+    assert.match(html, /Opening balance<\/span><span class="pa-chip">300</);
+    assert.match(html, /Check your purchases/); assert.match(html, /Choose an incorrect sentence you bought\. Write it correctly\./); assert.match(html, /Stars earned/);
+    for (const lot of lots) { assert.ok(html.includes(lot.title), 'each sentence is on the sheet'); if (lot.correction) assert.ok(!html.includes(lot.correction), 'no correction on a learners’ sheet'); }
+  }
 });
 
 test('4.08 no sale, a correct purchase earns a star, a spent budget and the end of the auction', () => {
