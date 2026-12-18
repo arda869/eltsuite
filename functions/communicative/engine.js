@@ -1,6 +1,184 @@
 // Generated from src/communicative. Run node scripts/sync-communicative-engine.mjs.
+// src/communicative/passWrite.ts
+var PASS_LINES = { min: 2, max: 12, standard: 6 };
+var PASS_LINE_LENGTH = 240;
+var passLines = (c) => {
+  const n = Number(c.settings.passLines ?? PASS_LINES.standard);
+  return Number.isInteger(n) ? Math.min(PASS_LINES.max, Math.max(PASS_LINES.min, n)) : PASS_LINES.standard;
+};
+var starterOf = (c, n) => {
+  const starters = c.items.map((item) => item.title.trim()).filter(Boolean);
+  return starters.length ? starters[n % starters.length] : "";
+};
+function validatePassWrite(c) {
+  const n = c.settings.passLines;
+  return n !== void 0 && (!Number.isInteger(n) || n < PASS_LINES.min || n > PASS_LINES.max) ? [{ field: "passLines", message: `Choose ${PASS_LINES.min} to ${PASS_LINES.max} lines for each story.` }] : [];
+}
+function startPassWrite(c, s) {
+  s.passOrder = s.people.map((p) => p.id);
+  s.stories = s.passOrder.map((_, n) => ({ id: `story-${n + 1}`, starter: starterOf(c, n), lines: [] }));
+  s.passed = [];
+  s.round = 0;
+  s.completed = [];
+}
+function heldStory(s, learnerId) {
+  const order = s.passOrder ?? [], at = order.indexOf(learnerId);
+  if (at < 0 || !s.stories?.length) return void 0;
+  return s.stories[((at - s.round) % order.length + order.length) % order.length];
+}
+var passWriteFinished = (c, s) => !!s.passOrder && s.round >= passLines(c);
+function nextRound(c, s) {
+  s.round++;
+  s.passed = [];
+  if (passWriteFinished(c, s)) s.completed = [...s.passOrder ?? []];
+}
+function writeLine(c, s, actorId, text, round) {
+  if (!s.passOrder?.includes(actorId)) throw new Error("These stories started before you joined. You\u2019ll see them all at the end.");
+  if (passWriteFinished(c, s)) throw new Error("All the stories are finished.");
+  if (round !== s.round) throw new Error("The stories have moved on. Read your new line.");
+  if (s.passed?.includes(actorId)) throw new Error("You\u2019ve passed this story on. Wait for the next one.");
+  const line = typeof text === "string" ? text.replace(/\s+/g, " ").trim() : "";
+  if (!line) throw new Error("Write your line first.");
+  if (line.length > PASS_LINE_LENGTH) throw new Error(`Keep your line to ${PASS_LINE_LENGTH} characters.`);
+  const story = heldStory(s, actorId);
+  story.lines.push({ by: actorId, text: line });
+  s.passed = [...s.passed ?? [], actorId];
+  if (s.passOrder.every((id) => s.passed.includes(id))) nextRound(c, s);
+}
+function passStoriesOn(c, s) {
+  if (!s.passOrder) throw new Error("Start the activity first.");
+  if (passWriteFinished(c, s)) throw new Error("All the stories are finished.");
+  nextRound(c, s);
+}
+function passWriteForLearner(c, s, out, learnerId) {
+  out.passed = (s.passed ?? []).filter((id) => id === learnerId);
+  if (s.phase === "revealed") return;
+  const held = !passWriteFinished(c, s) ? heldStory(s, learnerId) : void 0;
+  const last = held?.lines.at(-1);
+  out.stories = held ? [{ id: held.id, starter: last ? "" : held.starter, lines: last ? [{ by: last.by === learnerId ? learnerId : "", text: last.text }] : [], hidden: Math.max(0, held.lines.length - 1) + (last && held.starter ? 1 : 0) }] : [];
+}
+
+// src/communicative/tiles.ts
+var tileGrid = (c) => {
+  const rows = c.settings.tileRows ?? 3, cols = c.settings.tileCols ?? 3;
+  const ok = (n) => n === 2 || n === 3 || n === 4;
+  return ok(rows) && ok(cols) ? { rows, cols } : { rows: 3, cols: 3 };
+};
+var tilePairsNeeded = (rows, cols) => rows * (cols - 1) + (rows - 1) * cols;
+var norm = (v) => v.trim().toLocaleLowerCase().replace(/\s+/g, " ");
+function validateTiles(c) {
+  const out = [], { rows, cols } = tileGrid(c), need = tilePairsNeeded(rows, cols);
+  if (c.items.length !== need) out.push({ field: "items", message: `A ${rows} \xD7 ${cols} set of tiles needs ${need} pairs. You have ${c.items.length}.` });
+  c.items.forEach((item, n) => {
+    if (!item.title.trim() || !item.match?.trim()) out.push({ field: `items.${n}.match`, message: `Pair ${n + 1} needs a word on both sides.` });
+  });
+  return out;
+}
+function turned(edges, turns) {
+  const k = (turns % 4 + 4) % 4;
+  return [0, 1, 2, 3].map((i) => edges[(i - k + 4) % 4] ?? "");
+}
+function solvedTiles(c) {
+  const { rows, cols } = tileGrid(c), tiles = Array.from({ length: rows * cols }, () => ["", "", "", ""]);
+  let k = 0;
+  const place = (a, aSide, b, bSide) => {
+    const item = c.items[k], flip = k % 2 === 1;
+    k++;
+    if (!item) return;
+    tiles[a][aSide] = (flip ? item.match : item.title)?.trim() ?? "";
+    tiles[b][bSide] = (flip ? item.title : item.match)?.trim() ?? "";
+  };
+  for (let r = 0; r < rows; r++) for (let col = 0; col < cols; col++) {
+    const at = r * cols + col;
+    if (col < cols - 1) place(at, 1, at + 1, 3);
+    if (r < rows - 1) place(at, 2, at + cols, 0);
+  }
+  return tiles;
+}
+function dealTiles(c, random) {
+  const { rows, cols } = tileGrid(c), count = rows * cols, tileMap = {};
+  for (let at = 0; at < count; at++) {
+    let id = "";
+    for (let tries = 0; tries < 32 && (!id || tileMap[id]); tries++) id = "t" + Math.floor(random() * 4294967295).toString(36) + Math.floor(random() * 4294967295).toString(36);
+    if (tileMap[id]) throw new Error("Shuffle the tiles again.");
+    tileMap[id] = { at, offset: Math.floor(Math.max(0, Math.min(0.999999, random())) * 4) };
+  }
+  const ids = Object.keys(tileMap), places = [...ids];
+  for (let i = places.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.max(0, Math.min(0.999999, random())) * (i + 1));
+    [places[i], places[j]] = [places[j], places[i]];
+  }
+  return { tileMap, tilePlaces: places, tileTurns: Object.fromEntries(ids.map((id) => [id, 0])), tileChecks: {} };
+}
+function tileFaces(c, s) {
+  const fromItems = c.items.filter((item) => item.tileEdges?.length === 4);
+  if (fromItems.length) return Object.fromEntries(fromItems.map((item) => [item.id, item.tileEdges]));
+  const solved = solvedTiles(c);
+  return Object.fromEntries(Object.entries(s.tileMap ?? {}).map(([id, t]) => [id, turned(solved[t.at] ?? ["", "", "", ""], t.offset)]));
+}
+var shownEdges = (faces, s, id) => turned(faces[id] ?? ["", "", "", ""], s.tileTurns?.[id] ?? 0);
+function touchingEdges(rows, cols) {
+  const out = [];
+  for (let r = 0; r < rows; r++) for (let col = 0; col < cols; col++) {
+    const at = r * cols + col;
+    if (col < cols - 1) out.push({ key: `h${r}-${col}`, a: at, aSide: 1, b: at + 1, bSide: 3 });
+    if (r < rows - 1) out.push({ key: `v${r}-${col}`, a: at, aSide: 2, b: at + cols, bSide: 0 });
+  }
+  return out;
+}
+function checkTileEdges(c, s) {
+  const { rows, cols } = tileGrid(c), faces = tileFaces(c, s), places = s.tilePlaces ?? [];
+  const pairs = new Set(c.items.flatMap((item) => [`${norm(item.title)}\0${norm(item.match ?? "")}`, `${norm(item.match ?? "")}\0${norm(item.title)}`]));
+  return Object.fromEntries(touchingEdges(rows, cols).map((e) => {
+    const a = shownEdges(faces, s, places[e.a])[e.aSide], b = shownEdges(faces, s, places[e.b])[e.bSide];
+    return [e.key, !!a.trim() && !!b.trim() && pairs.has(`${norm(a)}\0${norm(b)}`)];
+  }));
+}
+function moveTile(s, tileId, to) {
+  const places = s.tilePlaces ?? [], from = places.indexOf(String(tileId));
+  if (from < 0 || !Number.isInteger(to) || to < 0 || to >= places.length) throw new Error("Choose a tile and a place on the grid.");
+  const next = [...places];
+  [next[from], next[to]] = [next[to], next[from]];
+  s.tilePlaces = next;
+  clearCheck(s);
+}
+function turnTile(s, tileId) {
+  if (!s.tilePlaces?.includes(String(tileId))) throw new Error("Choose a tile to turn.");
+  s.tileTurns = { ...s.tileTurns, [String(tileId)]: ((s.tileTurns?.[String(tileId)] ?? 0) + 1) % 4 };
+  clearCheck(s);
+}
+var clearCheck = (s) => {
+  s.checked = false;
+  s.correct = null;
+  s.tileChecks = {};
+};
+function checkTiles(c, s) {
+  s.tileChecks = checkTileEdges(c, s);
+  s.checked = true;
+  s.correct = Object.values(s.tileChecks).every(Boolean);
+  if (s.correct) s.completed = s.people.map((p) => p.id);
+}
+function solveTiles(c, s) {
+  const places = [], turns = {};
+  for (const [id, t] of Object.entries(s.tileMap ?? {})) {
+    places[t.at] = id;
+    turns[id] = (4 - t.offset) % 4;
+  }
+  if (places.length) {
+    s.tilePlaces = places;
+    s.tileTurns = turns;
+    s.tileChecks = checkTileEdges(c, s);
+    s.checked = true;
+    s.correct = true;
+  }
+}
+function tilesForLearner(c, s) {
+  const faces = tileFaces(c, s);
+  return Object.keys(faces).sort().map((id) => ({ id, title: "", tileEdges: faces[id] }));
+}
+
 // src/communicative/model.ts
-var ACTIVITY_KINDS = ["board", "bingo", "dominoes", "memory", "strips", "cue", "survey", "findSomeone", "ranking", "opinion", "spot", "taboo", "speaking", "guessChart", "languageMaze", "logicGrid", "formFill"];
+var ACTIVITY_KINDS = ["board", "bingo", "dominoes", "memory", "strips", "cue", "survey", "findSomeone", "ranking", "opinion", "spot", "taboo", "speaking", "guessChart", "languageMaze", "logicGrid", "formFill", "passWrite", "tiles"];
 var ACTIVITY_LABELS = {
   board: "Board game",
   bingo: "Bingo",
@@ -18,7 +196,9 @@ var ACTIVITY_LABELS = {
   guessChart: "Guess my answers",
   languageMaze: "Language maze",
   logicGrid: "Logic grid",
-  formFill: "Real-world form completion"
+  formFill: "Real-world form completion",
+  passWrite: "Pass and write",
+  tiles: "Four-sided tiles"
 };
 var ACTIVITY_COLOURS = [
   { v: "class", label: "Class colour" },
@@ -36,7 +216,7 @@ function validateActivity(c) {
   if (new Set(c.items.map((i) => i.id)).size !== c.items.length || c.items.some((i) => !i.id)) issue("items", "Give each item its own identifier.");
   c.items.forEach((i, n) => {
     const hasRichPicture = (nodes = []) => nodes.some((n2) => ["picture", "image"].includes(n2.type ?? "") && !!n2.attrs?.src || ["phonCard", "ipa"].includes(n2.type ?? "") && !!(n2.attrs?.sound || n2.attrs?.text) || hasRichPicture(n2.content));
-    if (c.kind !== "speaking" && !i.title.trim() && !plainText(i.content) && !hasRichPicture(i.content) && !i.picture?.src) issue(`items.${n}`, `Add text or a picture to item ${n + 1}.`);
+    if (c.kind !== "speaking" && c.kind !== "passWrite" && !i.title.trim() && !plainText(i.content) && !hasRichPicture(i.content) && !i.picture?.src) issue(`items.${n}`, `Add text or a picture to item ${n + 1}.`);
     if (i.matchPicture?.src && !i.matchPicture.alt.trim()) issue(`items.${n}.matchPicture`, `Describe the matching picture in pair ${n + 1}.`);
     if (i.picture?.src && !i.picture.alt.trim()) issue(`items.${n}.picture`, `Describe the picture in item ${n + 1}.`);
   });
@@ -103,6 +283,8 @@ function validateActivity(c) {
       if (["tick", "choice"].includes(item.fieldKind ?? "") && ((item.options?.length ?? 0) < 2 || item.options?.some((x) => !x.trim()) || new Set(item.options).size !== item.options?.length)) issue(`items.${n}.options`, "Add at least two different options for each choice or tick-box field.");
     });
   }
+  if (c.kind === "passWrite") out.push(...validatePassWrite(c));
+  if (c.kind === "tiles") out.push(...validateTiles(c));
   return out;
 }
 var mazeStart = (c) => c.settings.mazeStart || c.items[0]?.id || "";
@@ -113,7 +295,7 @@ function mazeAdjacent(c, from, to) {
   const dx = Math.abs(a % cols - b % cols), dy = Math.abs(Math.floor(a / cols) - Math.floor(b / cols));
   return c.settings.mazeDiagonal ? Math.max(dx, dy) === 1 : dx + dy === 1;
 }
-var hasActivityKey = (c) => c.settings.hasAnswerKey ?? (c.kind === "languageMaze" || ["strips", "dominoes", "memory", "bingo", "spot", "guessChart"].includes(c.kind) || c.kind === "logicGrid" && !!c.settings.logicSolution?.length || c.kind === "formFill" && c.items.some((i) => i.accepted?.some((a) => a.trim())));
+var hasActivityKey = (c) => c.settings.hasAnswerKey ?? (c.kind === "languageMaze" || ["strips", "dominoes", "memory", "bingo", "spot", "guessChart", "tiles"].includes(c.kind) || c.kind === "logicGrid" && !!c.settings.logicSolution?.length || c.kind === "formFill" && c.items.some((i) => i.accepted?.some((a) => a.trim())));
 function plainText(nodes = []) {
   return nodes.map((n) => n.text ?? plainText(n.content)).join(" ").replace(/\s+/g, " ").trim();
 }
@@ -127,7 +309,7 @@ function configFromNode(node) {
     id: String(attrs.id ?? ""),
     kind,
     instruction: String(attrs.instruction ?? ""),
-    settings: { mode: "class", ...["ranking", "opinion", "cue", "findSomeone", "survey", "speaking"].includes(kind) ? { noCorrectAnswer: true } : {}, ...attrs.settings },
+    settings: { mode: "class", ...["ranking", "opinion", "cue", "findSomeone", "survey", "speaking", "passWrite"].includes(kind) ? { noCorrectAnswer: true } : {}, ...attrs.settings },
     items: (node.content ?? []).map((card, n) => ({
       ...card.attrs,
       id: String(card.attrs?.activityItemId ?? `${attrs.id}:${n}`),
@@ -501,7 +683,7 @@ function shuffle(list, seed) {
   if (a.length > 1 && a.every((x, i) => x === list[i])) a.push(a.shift());
   return a;
 }
-var norm = (s) => String(s ?? "").normalize("NFKC").replace(/[‘’‚‛′`´ʼʹ＇]/g, "'").replace(/[“”„‟″«»＂]/g, '"').toLowerCase().replace(/\s+/g, " ").trim().replace(/[.!?,;:]+$/, "").trim();
+var norm2 = (s) => String(s ?? "").normalize("NFKC").replace(/[‘’‚‛′`´ʼʹ＇]/g, "'").replace(/[“”„‟″«»＂]/g, '"').toLowerCase().replace(/\s+/g, " ").trim().replace(/[.!?,;:]+$/, "").trim();
 var words = (s) => String(s ?? "").trim().split(/\s+/).filter(Boolean);
 var clean2 = (l) => Array.isArray(l) ? l.map((x) => String(x ?? "").trim()).filter(Boolean) : [];
 function tokenise(text) {
@@ -662,7 +844,7 @@ function splitPack(t, d, id) {
       const toks = words(d.sentence);
       const wrong = words(d.wrong);
       let at = -1;
-      for (let i = 0; i + wrong.length <= toks.length && wrong.length; i++) if (wrong.every((w, k) => norm(w) === norm(toks[i + k]))) at = i, i = toks.length;
+      for (let i = 0; i + wrong.length <= toks.length && wrong.length; i++) if (wrong.every((w, k) => norm2(w) === norm2(toks[i + k]))) at = i, i = toks.length;
       const range = at < 0 ? [] : wrong.map((_, k) => at + k);
       return { pub: { toks }, key: { range, fixes: clean2(d.fixes) } };
     }
@@ -717,7 +899,7 @@ function splitPack(t, d, id) {
       return { pub: { say: d.sentence ?? "", replays: Number(d.replays) || 2, accent: d.accent ?? "RP", count: words(d.sentence ?? "").length }, key: { sentence: d.sentence ?? "" } };
     case "pairs": {
       const items = (d.items ?? []).map((it) => ({ say: String(it.say ?? "").trim(), options: clean2(it.options).sort() })).filter((it) => it.say && it.options.length > 1);
-      return { pub: { items: items.map((it, i) => ({ say: it.say, options: shuffle(it.options, id + i) })), accent: d.accent ?? "RP" }, key: { map: items.map((it, i) => shuffle(it.options, id + i).findIndex((o) => norm(o) === norm(it.say))) } };
+      return { pub: { items: items.map((it, i) => ({ say: it.say, options: shuffle(it.options, id + i) })), accent: d.accent ?? "RP" }, key: { map: items.map((it, i) => shuffle(it.options, id + i).findIndex((o) => norm2(o) === norm2(it.say))) } };
     }
     case "crossword": {
       const { placed, rows, cols } = layoutCrossword(d.words ?? []);
@@ -914,7 +1096,8 @@ function initialActivity(c, people, random = Math.random) {
     opinions: {},
     found: {},
     startedAt: null,
-    endsAt: null
+    endsAt: null,
+    ...c.kind === "tiles" ? dealTiles(c, random) : {}
   };
 }
 var currentPerson = (s) => s.people[s.turn % Math.max(1, s.people.length)];
@@ -977,6 +1160,7 @@ function transition(c, state, a, actor, now, random = Math.random) {
         s.assignments = Object.fromEntries(s.people.map((p, n) => [p.id, [items[n % items.length].id]]));
       }
       if (c.kind === "spot") s.assignments = Object.fromEntries(s.people.map((p, n) => [p.id, [String(n % 2)]]));
+      if (c.kind === "passWrite") startPassWrite(c, s);
       break;
     case "reset":
       teacherOnly();
@@ -991,6 +1175,7 @@ function transition(c, state, a, actor, now, random = Math.random) {
         s.checked = true;
       }
       if (c.kind === "memory") s.faceUp = [...s.deck];
+      if (c.kind === "tiles") solveTiles(c, s);
       break;
     case "end":
       teacherOnly();
@@ -1159,6 +1344,10 @@ function transition(c, state, a, actor, now, random = Math.random) {
       break;
     case "check":
       running();
+      if (c.kind === "tiles") {
+        checkTiles(c, s);
+        break;
+      }
       if (!["strips", "dominoes"].includes(c.kind)) throw new Error("This activity has no order to check.");
       s.checked = true;
       s.correct = c.kind === "dominoes" ? checkDominoes(c.items, s.order) : s.order.every((id, n) => id === c.items[n].id);
@@ -1367,6 +1556,24 @@ function transition(c, state, a, actor, now, random = Math.random) {
       s.startedAt = now;
       s.endsAt = now + (c.settings.seconds ?? 60) * 1e3;
       break;
+    case "passLine":
+      running();
+      if (c.kind !== "passWrite" || actor.teacher || !member) throw new Error("Open your story first.");
+      writeLine(c, s, actor.id, a.text, a.round);
+      break;
+    case "passOn":
+      teacherOnly();
+      running();
+      if (c.kind !== "passWrite") throw new Error("Use the controls for this activity.");
+      passStoriesOn(c, s);
+      break;
+    case "moveTile":
+    case "turnTile":
+      running();
+      if (c.kind !== "tiles") throw new Error("Use the controls for this activity.");
+      if (a.type === "moveTile") moveTile(s, a.tileId, a.to);
+      else turnTile(s, a.tileId);
+      break;
     default:
       throw new Error("Choose an available action.");
   }
@@ -1408,6 +1615,8 @@ function stateForLearner(c, s, learnerId) {
   if (c.kind === "survey") out.surveyResults = Object.fromEntries(c.items.filter((item) => s.answers[learnerId]?.[item.id]).map((item) => [item.id, surveyCounts(s, item.id)]));
   if (c.kind === "opinion" && !opinionsShown(c, s, learnerId)) out.opinions = s.opinions[learnerId] ? { [learnerId]: s.opinions[learnerId] } : {};
   else if (c.kind === "opinion" && c.settings.showNames === false) out.opinions = Object.fromEntries(Object.values(s.opinions).map((v, n) => [`anonymous-${n}`, v]));
+  if (c.kind === "passWrite") passWriteForLearner(c, s, out, learnerId);
+  delete out.tileMap;
   if (c.kind === "bingo") {
     const visibility = learnerCallVisibility(c);
     out.currentCall = visibility === "current" ? s.currentCall : null;
@@ -1447,6 +1656,8 @@ function configForLearner(c, s, learnerId) {
       return { ...item, title: tile.left, picture: tile.leftPicture, content: [], match: void 0, matchPicture: void 0, dominoRight: { text: tile.right, ...tile.rightPicture ? { picture: tile.rightPicture } : {} } };
     });
   }
+  if (c.kind === "tiles") out.items = tilesForLearner(c, s);
+  if (c.kind === "passWrite" && s.phase !== "revealed") out.items = [];
   if (c.kind === "strips" && s.phase !== "revealed") out.items = s.order.map((id) => out.items.find((item) => item.id === id)).filter(Boolean);
   if (s.phase === "revealed") return out;
   if (c.kind === "cue") out.items = out.items.filter((i) => s.assignments[learnerId]?.includes(i.id));

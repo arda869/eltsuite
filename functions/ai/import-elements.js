@@ -40,7 +40,8 @@ export function importRequirements(elements=[]){
   if(e.kind.startsWith('ca-')){
    const kind=e.kind.slice(3),cards=d.cards??[];
    if(kind==='spot'&&(cards.length!==2||cards.some(card=>!card.picture)||!d.differences?.length))return [...explicit,'Spot the difference: add both pictures and mark differences before starting.'];
-   if(cards.some(card=>!card.title?.trim()&&!card.text?.trim()&&!card.picture))return [...explicit,'Complete the empty communicative cards before starting.'];
+   if(kind!=='passWrite'&&cards.some(card=>!card.title?.trim()&&!card.text?.trim()&&!card.picture))return [...explicit,'Complete the empty communicative cards before starting.'];
+   if(kind==='tiles'){const rows=d.tileRows??3,cols=d.tileCols??3,need=rows*(cols-1)+(rows-1)*cols;if(cards.length!==need||cards.some(card=>!card.title?.trim()||!card.match?.trim()))return [...explicit,`Four-sided tiles: a ${rows} × ${cols} grid needs ${need} complete pairs before starting.`];}
    if(['dominoes','memory'].includes(kind)&&cards.some(card=>!card.match&&!card.matchPicture))return [...explicit,'Add the matching half of each pair before starting.'];
    if(kind==='bingo'&&cards.length<=d.gridSize*d.gridSize)return [...explicit,'Add more Bingo items than spaces on the card before starting.'];
    if(kind==='languageMaze'&&(!d.mazePath?.length||d.mazePath.some(n=>n<0||n>=cards.length)))return [...explicit,'Language maze: choose the correct path from Start to Finish before starting.'];
@@ -82,7 +83,7 @@ export function nativeImportedElements(elements=[],prefix='import',{addBank=true
   else if(e.kind==='speaking')nodes=[...paragraphs(e.prompt),{type:'speakingPractice',attrs:{id,...d,contextSeeded:true,contextApplied:true,feedbackMode:'task',focusOptions:[d.focus],lessonId:''}}];
   else if(e.kind.startsWith('ca-')){
    const kind=e.kind.slice(3),settings={mode:'class'};
-   for(const field of ['boardStyle','boardCentre','mover','learnerCalls','gridSize','layout','lowLabel','highLabel','seconds','timerDirection','timerFor','timerSize','colours','pinsVisible','pinMove','memoryLayout','mazeCols','mazeDiagonal','logicRows','logicColumns','logicSolution','formTitle','formColumns'])if(d[field]!==undefined)settings[field]=d[field];
+   for(const field of ['boardStyle','boardCentre','mover','learnerCalls','gridSize','layout','lowLabel','highLabel','seconds','timerDirection','timerFor','timerSize','colours','pinsVisible','pinMove','memoryLayout','mazeCols','mazeDiagonal','logicRows','logicColumns','logicSolution','formTitle','formColumns','passLines','tileRows','tileCols'])if(d[field]!==undefined)settings[field]=d[field];
    if(kind==='languageMaze')settings.mazePath=(d.mazePath??[]).map(n=>id+'_card'+n);
    if(kind==='spot')settings.differences=(d.differences??[]).map((difference,n)=>({id:id+'_difference'+n,...difference}));
    nodes=[{type:'communicativeActivity',attrs:{id,kind,instruction:d.instruction,settings},content:d.cards.map((card,n)=>communicativeCard(card,id,kind,n))}];

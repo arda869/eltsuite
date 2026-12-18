@@ -34,6 +34,8 @@ export function gridColumns(kind: ActivityKind): GridColumn[] {
     case 'formFill': return [main('Field label', 'For example: First name'), { key: 'fieldKind', label: 'Type', width: '150px', options: [{ value: 'short', label: 'Short answer' }, { value: 'long', label: 'Long answer' }, { value: 'tick', label: 'Tick boxes' }, { value: 'choice', label: 'Choose one' }, { value: 'rating', label: 'Rating' }, { value: 'date', label: 'Date' }], get: i => i.fieldKind ?? 'short' }, { key: 'options', label: 'Options', placeholder: 'Separated by ;', get: i => (i.options ?? []).join('; ') }, { key: 'accepted', label: 'Answer key (optional)', placeholder: 'Alternatives separated by |', get: i => (i.accepted ?? []).join(' | ') }];
     case 'guessChart': return [main('Write…', 'the name of a food you’re trying to cut down on')];
     case 'opinion': return [main('Statement', 'Something to agree or disagree with')];
+    case 'passWrite': return [main('Opening line (optional)', 'The door was open when we arrived.')];
+    case 'tiles': return [main('Word', 'go'), text('match', 'Matching word', 'went')];
     case 'taboo': return [main('Word', 'The word to describe'), { key: 'taboo', label: 'Taboo words', width: '1.6fr', placeholder: 'Up to five, separated by ,', get: i => (i.taboo ?? []).join(', ') }];
     default: return [];
   }

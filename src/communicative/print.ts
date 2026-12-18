@@ -1,3 +1,5 @@
+import { passLines } from './passWrite';
+import { solvedTiles, tileGrid, turned } from './tiles';
 import { ACTIVITY_LABELS, BOARD_RULE, BOARD_H, BOARD_W, FREE_BOARDS, chartBurst, chartInstruction, chartSpots, boardSpots, ringSector, boardSpecialLabel, boardSpecialIcon, mazeStart, mazeFinish, bingoCards, boardArt, boardLayout, boardMoverOf, boardStyleOf, dominoTiles, plainText, shuffled, type ActivityConfig, type ActivityItem, type Participant } from './model';
 
 const esc = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]!);
@@ -110,6 +112,20 @@ export function printActivity(c: ActivityConfig, o: ActivityPrintOptions = {}): 
         const field = kind === 'tick' || kind === 'choice' ? `<div class="pa-form-options">${(item.options ?? []).map(option => `<span><i class="pa-tick-box ${kind === 'choice' ? 'round' : ''}"></i>${esc(option)}</span>`).join('')}</div>` : kind === 'rating' ? `<div class="pa-form-options">${[1, 2, 3, 4, 5].map(n => `<span class="pa-rating">${n}</span>`).join('')}</div>` : `<div class="pa-form-answer ${kind === 'long' ? 'long' : ''}">${kind === 'date' ? '<span>DD / MM / YYYY</span>' : ''}</div>`;
         return `<div class="pa-form-field ${item.fullWidth || kind === 'long' ? 'full' : ''}">${picture(item, o)}<b>${esc(item.title)}${item.required === false ? ' (optional)' : ''}</b>${item.question ? `<small>${esc(item.question)}</small>` : ''}${field}</div>`;
       }).join('')}</div>`, c.settings.formTitle || 'Form completion'));
+    case 'passWrite': {
+      // A folded-paper sheet for each opening line: numbered writing bands with a fold line between them.
+      const count = passLines(c), rows = count > 8 ? 1 : 2;
+      const starters = c.items.map(item => item.title.trim()).filter(Boolean);
+      const sheet = (starter: string) => `<div class="pa-pass" style="--pa-pass-rows:${rows}"><p class="pa-pass-how"><b class="pa-label">Pass and write</b> Read the last line. Write the next one. Fold the paper back so only your line shows, then pass it on.</p>${starter ? `<p class="pa-pass-starter">${esc(starter)}</p>` : ''}${Array.from({ length: count }, (_, n) => `${n || starter ? '<div class="pa-fold" aria-hidden="true"><span>Fold</span></div>' : ''}<div class="pa-pass-band"><b>${n + 1}</b><span class="pa-pass-lines">${'<i></i>'.repeat(rows)}</span></div>`).join('')}</div>`;
+      return (starters.length ? starters : ['']).map(starter => piece(sheet(starter), 'Pass and write'));
+    }
+    case 'tiles': {
+      // Square tiles with a word on each edge, mixed up and turned, to cut out. The outside edges stay blank.
+      const { cols } = tileGrid(c), solved = solvedTiles(c);
+      const tiles = shuffled(solved, random).map(edges => turned(edges, Math.floor(random() * 4)));
+      const tile = (edges: string[]) => card(`<span class="pa-tile-face">${edges.map((word, side) => `<span class="pa-tile-edge s${side}">${esc(word)}</span>`).join('')}</span>`, 'pa-tile');
+      return chunks(tiles, cols * 4).map(group => piece(`<div class="pa-tiles" style="--pa-tile:${cols > 3 ? 42 : 52}mm">${grid(group.map(tile), cols)}</div>`, 'Four-sided tiles', true));
+    }
     case 'spot': {
       const versions = c.settings.versions ?? [];
       // Images are measured by the existing worksheet paginator. Each labelled half is indivisible.

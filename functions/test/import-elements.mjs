@@ -26,7 +26,7 @@ const EDITOR_TO_IMPORT = {
   'pq-crossword': 'pq-crossword', 'pq-wordsearch': 'pq-wordsearch', 'pq-snake': 'pq-snake',
   'tt-analysis': 'tt-analysis', 'tt-plan': 'tt-plan', 'tt-loop': 'tt-loop', 'tt-rehearsal': 'tt-rehearsal', 'tt-exam': 'tt-exam',
   'tt-reflection': 'tt-reflection',
-  ...Object.fromEntries(['board','bingo','dominoes','memory','strips','cue','survey','findSomeone','ranking','opinion','spot','taboo','speaking','guessChart','languageMaze','logicGrid','formFill'].map(kind=>['communicative-'+kind,'ca-'+kind])),
+  ...Object.fromEntries(['board','bingo','dominoes','memory','strips','cue','survey','findSomeone','ranking','opinion','spot','taboo','speaking','guessChart','languageMaze','logicGrid','formFill','passWrite','tiles'].map(kind=>['communicative-'+kind,'ca-'+kind])),
 };
 
 test('every editor element maps to an import kind that exists', () => {
@@ -35,7 +35,7 @@ test('every editor element maps to an import kind that exists', () => {
 });
 
 test('AI import and Create with AI convert every communicative kind into editable native cards', () => {
-  const kinds=['board','bingo','dominoes','memory','strips','cue','survey','findSomeone','ranking','opinion','spot','taboo','speaking','guessChart','languageMaze','logicGrid','formFill'];
+  const kinds=['board','bingo','dominoes','memory','strips','cue','survey','findSomeone','ranking','opinion','spot','taboo','speaking','guessChart','languageMaze','logicGrid','formFill','passWrite','tiles'];
   for(const kind of kinds){
     const element=newImportElement('ca-'+kind,'');
     element.data.instruction='';
@@ -46,6 +46,7 @@ test('AI import and Create with AI convert every communicative kind into editabl
     }));
     if(kind==='languageMaze'){element.data.mazeCols=2;element.data.mazePath=[0,1,3];}
     if(kind==='logicGrid'){element.data.logicRows=['Mia','Leo'];element.data.logicColumns=['Cinema','Beach'];element.data.logicSolution=[0,1];}
+    if(kind==='tiles'){element.data.tileRows=2;element.data.tileCols=2;element.data.cards=element.data.cards.slice(0,4);}
     if(kind==='spot'){
       element.data.cards.forEach((card,n)=>{card.picture=`https://example.com/picture-${n}.png`;card.alt=`Picture ${n+1}`;});
       element.data.differences=[{x:30,y:40,radius:5,label:'Changed object'}];
