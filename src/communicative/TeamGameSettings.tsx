@@ -22,6 +22,13 @@ export function gameNewActivity<T extends { attrs: Record<string, unknown> & { s
   return { ...node, attrs: { ...node.attrs, settings }, content: Array.from({ length: count }, card) };
 }
 
+/** A paired crossword with a Crossword element's words and clues: the way in from the Crossword's own editor. */
+export function pairedCrosswordFromWords(words: readonly { word?: string; clue?: string }[]) {
+  const node = gameNewActivity('pairedCrossword', { type: 'communicativeActivity', attrs: { id: newId(), kind: 'pairedCrossword', instruction: '', settings: {} }, content: [] as unknown[] });
+  const cards = words.filter(w => w.word?.trim()).map(w => ({ type: 'pickCard', attrs: { title: w.word!.trim(), activityItemId: newId(), clue: w.clue?.trim() ?? '' }, content: [{ type: 'paragraph' }] }));
+  return cards.length ? { ...node, content: cards } : node;
+}
+
 const main = (label: string, placeholder: string): GridColumn => ({ key: 'title', label, placeholder, width: '1.2fr', get: i => i.title ?? '' });
 const clue = (label: string, placeholder: string): GridColumn => ({ key: 'clue', label, placeholder, width: '2fr', get: i => i.clue ?? '' });
 /** The item grid's columns for these games. */
