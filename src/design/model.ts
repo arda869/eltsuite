@@ -105,6 +105,13 @@ export type El = {
   decorative?: boolean;
   // Making in bulk: the table column that fills this thing (its words, or its picture).
   field?: string;
+  // A named text style (D06): changing the style changes every text box that uses it.
+  style?: string;
+  // Fixed by a team template's owner (D06): locked in every copy, and only unlocked in the template.
+  fixed?: boolean;
+  // A picture with its background taken away (D10): the original picture and the mask kept, so the
+  // cut-out can be changed again or the original put back.
+  cut?: { src: string; iw: number; ih: number; mask?: string };
 };
 
 // A scene's backdrop (`scene`, drawn in the house style behind everything), where its floor meets the
@@ -115,7 +122,21 @@ export type DPage = { id: string; order: number; w: number; h: number; bg: strin
 // Print settings for the whole design: the unit guides are shown in, whether they show or are locked,
 // and the safe print area (mm from each edge) shown on the page and used by the checks.
 export type PrintSettings = { unit?: 'mm' | 'px'; guidesHidden?: boolean; guidesLocked?: boolean; safe?: number; showSafe?: boolean };
-export type DMeta = { accent?: string; aiStyle?: string; aiReference?: string; type?: 'image' | 'storyboard'; charMedia?: Record<string, string>; print?: PrintSettings };
+// Styles and a team's kit (D06): named text styles, colour palettes, type pairs and logos. A design
+// its owner shares as a team template (`template`) offers its pages and its kit to everyone it is
+// shared with; a copy remembers where it came from (`from`) and is never changed by the template.
+export type TStyle = { name: string; font?: string; size?: number; bold?: boolean; italic?: boolean; underline?: boolean; color?: string; lh?: number; ls?: number; upper?: boolean; align?: 'left' | 'center' | 'right' };
+export type Palette = { name: string; colours: string[] };
+export type TypePair = { name: string; heading: string; body: string };
+export type Logo = { name: string; img: string; w: number; h: number };
+export type DMeta = {
+  accent?: string; aiStyle?: string; aiReference?: string; type?: 'image' | 'storyboard'; charMedia?: Record<string, string>; print?: PrintSettings;
+  styles?: Record<string, TStyle>; palettes?: Palette[]; pairs?: TypePair[]; logos?: Logo[];
+  template?: { name: string; about?: string; at: number };
+  from?: { file: string; title: string; at: number };
+  // Where pages brought in from a PDF came from (D09): the original stays as its own file.
+  pdfSources?: { file?: string; title: string; at: number }[];
+};
 export type ArtView = 'front' | 'tql' | 'left' | 'tqr' | 'right' | 'back';
 export const VIEWS: { k: ArtView; name: string; short: string }[] = [
   { k: 'left', name: 'Left profile', short: 'L' },
