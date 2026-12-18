@@ -4,6 +4,7 @@ const data={
  chart:{...newImportElement('chart').data,title:'Weekly travel',categories:['Walking','Cycling'],series:[{name:'Journeys',values:[6,3]}]},
  map:{...newImportElement('map').data,title:'The town',items:[{...newImportElement('map').data.items[0],kind:'building',label:'Library',x:0.3,y:0.5,w:0.1,h:0.2,rotation:0}]},
  calendar:{...newImportElement('calendar').data,title:'Weekly plans',view:'week',from:9,to:17},
+ 'calendar-pair':{title:'Find a time together',days:5,from:14,to:18,freeA:['0@14:00','2@16:00','4@15:00'],freeB:['1@15:00','2@16:00','3@14:00']},
  clock:{mode:'set',time:'',prompt:'Show half past three.',answer:'3:30'},
  'survey-scored':{title:'Are you a planner?',questions:[{type:'single',prompt:'You have a free Saturday. What do you do?',options:['I see what happens.','I have a plan.'],points:[1,2],max:2,low:'',high:''},{type:'scale',prompt:'How often do you arrive early?',options:[],points:[1,2,3,4,5],max:5,low:'Never',high:'Always'}],results:[{from:2,to:4,name:'The free spirit',text:'You decide on the day.'},{from:5,to:7,name:'The planner',text:'You like to know what’s coming.'}]},
  cuecards:{cards:[{kicker:'Learner A',title:'The walk',text:'Agree on a meeting place.',points:['Where?'],close:'Explain why.',note:''}]},

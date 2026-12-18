@@ -457,6 +457,10 @@ export const taskCatalogue = [
     "description": "Learners fill in times on a calendar, choose from a list, or add their own events. Mix locked examples with blanks; accept more than one answer, or review an open plan. A shared group calendar is optional."
   },
   {
+    "key": "calendar-pair",
+    "description": "Two learners each see only their own week. They ask and answer, suggest times and both confirm the one time they are free. Two cards print, one for each learner."
+  },
+  {
     "key": "clock",
     "description": "Learners move the hands of a clock to show the time you ask for. The hour hand moves with the minutes, as on a real clock. Add the answer and the app checks it, or leave it out and read each learner’s time yourself."
   },

@@ -55,6 +55,7 @@ export function importRequirements(elements=[]){
    if(kind==='formFill'&&cards.some(card=>['tick','choice'].includes(card.fieldKind)&&card.options?.length<2))return [...explicit,'Form completion: give choice and tick-box fields at least two options.'];
    if(kind==='survey'&&cards.some(card=>card.options.length<2||card.options.some(option=>!option.trim())))return [...explicit,'Give each survey question at least two answers before starting.'];
   }
+  if(e.kind==='calendar-pair'&&d.freeA.filter(x=>d.freeB.includes(x)).length!==1)return [...explicit,'Find a time together: give both learners free times, with exactly one time when both are free, before making this task visible.'];
   if(e.kind==='collab'&&e.data.scope==='group')return [...explicit,'Shared document: create the class groups or choose whole-class collaboration before making this task visible.'];
   return explicit;
  }))];
@@ -151,6 +152,11 @@ export function nativeImportedElements(elements=[],prefix='import',{addBank=true
    const step=d.slots.some(x=>/:30$/.test(x.time))?30:60;const pad=n=>String(n).padStart(2,'0');
    const slots=d.slots.map((x,k)=>({id:`${id}_c${k}`,day:x.day,time:d.view==='month'?'':(/^\d{2}:\d{2}$/.test(x.time)?x.time:`${pad(d.from)}:00`),text:x.blank?'':x.text,...(x.blank?{blank:true,answers:x.answers.filter(a=>a.trim())}:{})}));
    nodes=[...paragraphs(e.prompt),{type:'calendar',attrs:{id:id+'_cal',title:d.title,view:d.view,start:'',days:d.days,weekday:0,from:d.from,to:Math.max(d.to,d.from+1),step,mode:slots.some(x=>x.blank)?'slots':'read',shared:false,review:false,slots,expect:[]}}];
+  }else if(e.kind==='calendar-pair'){
+   // Find a time together: a Calendar question in slots mode with each learner's free times.
+   // splitKey moves the two weeks to the teacher-only activities document.
+   const A=[...new Set(d.freeA)],B=[...new Set(d.freeB)],step=[...A,...B].some(x=>/:30$/.test(x))?30:60;
+   nodes=[...paragraphs(e.prompt),{type:'calendar',attrs:{id:id+'_cal',title:d.title,view:'week',start:'',days:d.days,weekday:0,from:d.from,to:Math.max(d.to,d.from+1),step,mode:'slots',shared:false,review:false,slots:[],expect:[],pair:{free:{A,B}}}}];
   }
   else if(e.kind==='clock'){
    // The clock (src/lib/clock.ts). "set" is a Set the time question; its answer stays in the node for splitKey.
