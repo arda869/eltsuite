@@ -1,0 +1,89 @@
+/* Language maze: squares with walls, and the ways out of the square you're on (board 18 E).
+   The arrows sit on the open sides, on the line between two squares, so they never cover a word.
+   Only the app's tokens, so dark mode follows. */
+.ca-mz { display: grid; gap: 12px; container: ca-mz / inline-size; }
+.ca-mz > .hint { margin: 0; }
+.ca-mz-say { margin: 0; font: 400 18px/1.4 var(--serif); color: var(--ink); }
+.ca-mz-say b { font-weight: 600; }
+
+.ca-mz-board { position: relative; max-width: calc(var(--mz-cols, 5) * 168px + 8px); padding: 4px; border-radius: 16px; outline: none; }
+.ca-mz-board:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
+
+.ca-mz-grid { --mz-wall: var(--ink); --mz-line: var(--hair); display: grid; grid-template-columns: repeat(var(--mz-cols, 5), minmax(0, 1fr)); grid-auto-rows: minmax(100px, auto);
+  position: relative; background: var(--paper); border-radius: 6px; }
+.ca-mz-grid.walled { box-shadow: 0 0 0 3px var(--mz-wall); }
+.ca-mz-grid.open-grid { box-shadow: 0 0 0 1px var(--hair-strong); border-radius: 12px; overflow: visible; }
+
+.ca-mz-sq { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 0; margin: 0; padding: 20px 24px;
+  border: 0; background: transparent; color: var(--ink); text-align: center; font: 500 17px/1.3 var(--serif); overflow-wrap: break-word; hyphens: auto; transition: background-color .3s var(--ca-ease, ease); }
+button.ca-mz-sq { cursor: pointer; }
+/* Inside lines: a hairline where you can pass, a wall where you can't. */
+.ca-mz-sq.o-t::before, .ca-mz-sq.w-t::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 1px; background: var(--mz-line); pointer-events: none; }
+.ca-mz-sq.o-l::after, .ca-mz-sq.w-l::after { content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 1px; background: var(--mz-line); pointer-events: none; }
+.ca-mz-sq.w-t::before { top: -1.5px; left: -1.5px; right: -1.5px; height: 3px; background: var(--mz-wall); z-index: 1; }
+.ca-mz-sq.w-l::after { left: -1.5px; top: -1.5px; bottom: -1.5px; width: 3px; background: var(--mz-wall); z-index: 1; }
+.ca-mz-sq.closed { background: color-mix(in srgb, var(--ink) 7%, var(--paper)); }
+
+.ca-mz-word { display: block; max-width: 100%; }
+.ca-mz-word p { margin: 0; }
+.ca-mz-end { font: 700 10px/1.2 var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--accent-text); }
+.ca-mz-step { position: absolute; top: 6px; left: 8px; font: 600 11px var(--sans); color: var(--accent-text); }
+
+/* The way so far: tinted squares, joined through their openings. */
+.ca-mz-sq.on { background: color-mix(in srgb, var(--accent) 10%, var(--paper)); }
+.ca-mz-sq.here { z-index: 3; background: color-mix(in srgb, var(--accent) 17%, var(--paper)); box-shadow: inset 0 0 0 2px var(--accent); }
+.ca-mz-sq.peek { outline: 2px dashed var(--accent); outline-offset: -7px; }
+.ca-mz-sq.won { background: color-mix(in srgb, var(--accent) 24%, var(--paper)); }
+.ca-mz-link { position: absolute; z-index: 2; left: calc(50% + var(--x) * 50%); top: calc(50% + var(--y) * 50%); width: 22px; height: 6px; border-radius: 3px; background: var(--accent);
+  transform: translate(-50%, -50%) rotate(calc(var(--a) - 90deg)); }
+.ca-mz-facing { position: absolute; top: 8px; right: 8px; width: 14px; height: 14px; background: var(--accent); transform: rotate(var(--a));
+  clip-path: polygon(50% 0, 100% 62%, 64% 62%, 64% 100%, 36% 100%, 36% 62%, 0 62%); }
+
+/* The arrows: round, white, an accent ring and a slow pulse. The way back is small and grey. */
+.ca-mz-way { position: absolute; z-index: 4; left: calc(50% + var(--x) * 50%); top: calc(50% + var(--y) * 50%); width: 36px; height: 36px; margin: -18px 0 0 -18px; padding: 0;
+  display: grid; place-items: center; border-radius: 50%; border: 2px solid var(--accent); background: var(--paper); color: var(--accent-text); cursor: pointer;
+  box-shadow: 0 1px 2px rgba(0,0,0,.08), 0 6px 16px -6px rgba(0,0,0,.28); transition: transform .16s var(--ca-ease, ease), box-shadow .16s, background-color .16s, color .16s; }
+.ca-mz-way svg { width: 18px; height: 18px; transform: rotate(var(--a)); }
+.ca-mz-way::after { content: ''; position: absolute; inset: -4px; border-radius: 50%; border: 2px solid var(--accent); opacity: 0; animation: ca-mz-pulse 2.6s ease-out infinite; pointer-events: none; }
+.ca-mz-way:hover, .ca-mz-way:focus-visible { transform: translateY(-2px) scale(1.06); background: var(--accent); color: #fff; box-shadow: 0 2px 4px rgba(0,0,0,.1), 0 10px 22px -8px rgba(0,0,0,.35); outline: none; }
+.ca-mz-way:focus-visible { box-shadow: 0 0 0 3px var(--paper), 0 0 0 5px var(--accent); }
+.ca-mz-way.back { width: 26px; height: 26px; margin: -13px 0 0 -13px; border-color: var(--hair-strong); color: var(--muted); box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+.ca-mz-way.back svg { width: 14px; height: 14px; }
+.ca-mz-way.back::after { display: none; }
+.ca-mz-way.back:hover, .ca-mz-way.back:focus-visible { background: var(--paper); color: var(--ink); border-color: var(--muted); }
+.ca-mz-way.tried { border-color: var(--hair-strong); background: color-mix(in srgb, var(--ink) 8%, var(--paper)); color: var(--soft); cursor: not-allowed; animation: ca-mz-shake .32s ease-in-out 1; }
+.ca-mz-way.tried::after { display: none; }
+.ca-mz-way.tried:hover, .ca-mz-way.tried:focus-visible { transform: none; background: color-mix(in srgb, var(--ink) 8%, var(--paper)); color: var(--soft); }
+@keyframes ca-mz-pulse { 0% { transform: scale(.92); opacity: .5; } 70% { transform: scale(1.45); opacity: 0; } 100% { opacity: 0; } }
+@keyframes ca-mz-shake { 20% { translate: -4px 0; } 40% { translate: 4px 0; } 60% { translate: -3px 0; } 80% { translate: 2px 0; } }
+
+.ca-mz-rules { display: flex; flex-wrap: wrap; gap: 8px; }
+.ca-mz-rules span { display: inline-flex; align-items: center; gap: 8px; min-height: 30px; padding: 0 12px; border-radius: 999px; background: var(--tint); font: 500 13px var(--sans); color: var(--ink); }
+.ca-mz-rules b { font: 600 14px var(--serif); color: var(--accent-text); }
+
+/* On a phone: the squares are too small for arrows beside the words, so big buttons under the maze do the job. */
+.ca-mz-ways { display: none; }
+.ca-mz-ways .btn { min-height: 48px; justify-content: flex-start; gap: 12px; padding: 8px 16px; text-align: left; background: var(--paper); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 45%, var(--hair-strong)); border: 0; }
+.ca-mz-ways .btn i { display: inline-grid; flex: none; width: 20px; height: 20px; color: var(--accent-text); transform: rotate(var(--a)); }
+.ca-mz-ways .btn i svg { width: 20px; height: 20px; }
+.ca-mz-ways .btn.back { box-shadow: inset 0 0 0 1px var(--hair-strong); color: var(--muted); }
+.ca-mz-ways .btn.back i { color: var(--muted); }
+.ca-mz-ways .btn.tried { opacity: .55; }
+.ca-mz-wrong { color: var(--wrong); font-weight: 600; }
+.ca-mz-done { color: var(--right); font-weight: 600; }
+
+/* Narrow: a phone, or the maze in a narrow panel. */
+@container ca-mz (max-width: 600px) {
+  .ca-mz-grid { grid-auto-rows: minmax(64px, auto); }
+  .ca-mz-sq { padding: 16px 4px 12px; font-size: 13.5px; hyphens: manual; }
+  .ca-mz-end { font-size: 8.5px; }
+  .ca-mz-step { top: 3px; left: 4px; font-size: 10px; }
+  .ca-mz-link { width: 14px; height: 4px; }
+  .ca-mz-way { display: none; }
+  .ca-mz-ways { display: grid; gap: 8px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ca-mz-way::after { animation: none; }
+  .ca-mz-way.tried { animation: none; }
+  .ca-mz-way, .ca-mz-sq { transition: none; }
+}

@@ -231,3 +231,15 @@ export function countWaysOut(l: Pick<MazeLayout, 'rows' | 'cols' | 'cells' | 'op
   visit(start, new Set([start]));
   return ways;
 }
+
+/** The activity settings for a laid-out maze whose cells hold item ids: the maze, and the private way out. */
+export function mazeSettingsOf(l: MazeLayout) {
+  const path = l.route.map(i => l.cells[i]!);
+  const maze: MazeSettings = { v: 1, kind: l.kind ?? 'words', rows: l.rows, cols: l.cols, seed: l.seed ?? 1, cells: [...l.cells], open: [...l.open], ...(l.kind === 'sounds' ? { heading: l.heading ?? 0, sounds: [...(l.sounds ?? [])] } : {}) };
+  return { maze, mazePath: path, mazeStart: path[0], mazeFinish: path.at(-1)!, mazeCols: l.cols };
+}
+
+/** The saved maze as a layout again, with its way out (from the private path). */
+export function layoutOf(m: MazeSettings, path: string[]): MazeLayout {
+  return { rows: m.rows, cols: m.cols, cells: [...m.cells], open: [...m.open], route: path.map(id => m.cells.indexOf(id)), kind: m.kind, seed: m.seed, ...(m.kind === 'sounds' ? { heading: m.heading, sounds: m.sounds && [...m.sounds] } : {}) };
+}

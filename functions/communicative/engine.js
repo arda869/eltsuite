@@ -97,6 +97,9 @@ function mazeProblems(l, o = {}) {
   }
   return out;
 }
+function layoutOf(m, path) {
+  return { rows: m.rows, cols: m.cols, cells: [...m.cells], open: [...m.open], route: path.map((id) => m.cells.indexOf(id)), kind: m.kind, seed: m.seed, ...m.kind === "sounds" ? { heading: m.heading, sounds: m.sounds && [...m.sounds] } : {} };
+}
 
 // src/communicative/model.ts
 var ACTIVITY_KINDS = ["board", "bingo", "dominoes", "memory", "strips", "cue", "survey", "findSomeone", "ranking", "opinion", "spot", "taboo", "speaking", "guessChart", "languageMaze", "logicGrid", "formFill"];
@@ -229,8 +232,7 @@ function mazeAdjacent(c, from, to) {
   return c.settings.mazeDiagonal ? Math.max(dx, dy) === 1 : dx + dy === 1;
 }
 function mazeLayoutOf(c) {
-  const m = c.settings.maze;
-  return { rows: m.rows, cols: m.cols, cells: m.cells, open: m.open, route: (c.settings.mazePath ?? []).map((id) => m.cells.indexOf(id)), kind: m.kind, heading: m.heading, sounds: m.sounds, seed: m.seed };
+  return layoutOf(c.settings.maze, c.settings.mazePath ?? []);
 }
 function mazeGrid(c) {
   const m = c.settings.maze;

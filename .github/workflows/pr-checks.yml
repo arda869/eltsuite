@@ -78,6 +78,7 @@ jobs:
           node test/communicative-model.mjs
           node test/communicative-spot-authoring.mjs
           node test/communicative-ungraded.mjs
+          node --test test/maze.test.mjs
           npx --yes firebase-tools@14 emulators:exec --only firestore --config firebase.communicative.json --project demo-communicative "node test/communicative-rules.mjs && node test/communicative-service.mjs && node test/communicative-pictures.mjs && node test/communicative-space.mjs"
       - name: Live classroom security boundaries
         run: |
@@ -115,6 +116,8 @@ jobs:
         run: node test/pdf-ocr.mjs
       - name: Communicative teacher and learner journeys and print exports (Firebase simulated)
         run: node test/communicative-suite.mjs
+      - name: Language maze arrows, maze maker and map editor pens (Firebase simulated)
+        run: node test/maze-ui.mjs
       - name: Save communicative failure evidence
         if: failure()
         uses: actions/upload-artifact@v4

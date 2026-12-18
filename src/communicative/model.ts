@@ -1,5 +1,5 @@
 import type { JSONContent } from '@tiptap/react';
-import { mazeProblems, neighbours, openKey, type MazeLayout, type MazeSettings } from './maze';
+import { layoutOf, mazeProblems, neighbours, openKey, type MazeLayout, type MazeSettings } from './maze';
 
 export const ACTIVITY_KINDS = ['board', 'bingo', 'dominoes', 'memory', 'strips', 'cue', 'survey', 'findSomeone', 'ranking', 'opinion', 'spot', 'taboo', 'speaking', 'guessChart', 'languageMaze', 'logicGrid', 'formFill'] as const;
 export type ActivityKind = typeof ACTIVITY_KINDS[number];
@@ -132,8 +132,7 @@ export function mazeAdjacent(c: ActivityConfig, from: string, to: string): boole
 }
 /** A walled maze's layout, with the way out (when the teacher's copy has it) as squares. */
 export function mazeLayoutOf(c: ActivityConfig): MazeLayout {
-  const m = c.settings.maze!;
-  return { rows: m.rows, cols: m.cols, cells: m.cells, open: m.open, route: (c.settings.mazePath ?? []).map(id => m.cells.indexOf(id)), kind: m.kind, heading: m.heading, sounds: m.sounds, seed: m.seed };
+  return layoutOf(c.settings.maze!, c.settings.mazePath ?? []);
 }
 export type MazeWay = { to: number; dx: number; dy: number };
 /** The maze as squares, for the screen: a walled maze's own layout, or an older maze's cells in grid

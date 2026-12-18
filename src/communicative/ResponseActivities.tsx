@@ -1,23 +1,9 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { hasActivityKey, mazeFinish, mazeStart, type ActivityConfig, type ActivityItem } from './model';
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
+import { hasActivityKey, type ActivityConfig, type ActivityItem } from './model';
+export { LanguageMaze } from './MazeBoard';
 import type { ActivityAction, ActivityState } from './state';
 
 type Props = { c: ActivityConfig; s: ActivityState; person: string; teacher: boolean; canAct: boolean; send: (a: ActivityAction) => void; body: (i: ActivityItem) => ReactNode };
-
-export function LanguageMaze({ c, s, person, teacher, canAct, send, body }: Props) {
-  const path = s.phase === 'revealed' ? c.settings.mazePath ?? [] : s.paths?.[person] ?? [];
-  const result = s.responseChecks?.[person], cols = c.settings.mazeCols ?? 5;
-  const grid = useRef<HTMLDivElement>(null);
-  return <div className="ca-maze-wrap"><p className="hint">Start at Start. Move to touching cells{c.settings.mazeDiagonal ? ', including diagonals' : ' above, below, left or right'}. Select an earlier step to go back.</p>
-    <div ref={grid} className="ca-maze" style={{ '--maze-cols': cols } as CSSProperties} aria-label="Language maze">{c.items.map((item, n) => {
-      const selected = path.includes(item.id), start = item.id === mazeStart(c), finish = item.id === mazeFinish(c);
-      return <button key={item.id} type="button" data-maze-cell={n} className={`${selected ? 'on' : ''} ${result?.fields[item.id] === false ? 'wrong' : ''}`} aria-pressed={selected} disabled={!canAct || teacher} onClick={() => send({ type: 'mazeStep', itemId: item.id })} onKeyDown={e => {
-        const step = ({ ArrowLeft: -1, ArrowRight: 1, ArrowUp: -cols, ArrowDown: cols } as Record<string, number>)[e.key];
-        if (step === undefined) return; e.preventDefault(); const to = n + step;
-        if (to >= 0 && to < c.items.length && (Math.abs(step) !== 1 || Math.floor(to / cols) === Math.floor(n / cols))) grid.current?.querySelector<HTMLButtonElement>(`[data-maze-cell="${to}"]`)?.focus();
-      }}>{(start || finish) && <small>{start ? 'Start' : 'Finish'}</small>}<span>{body(item)}</span>{selected && <span className="ca-maze-step" aria-label={`Step ${path.indexOf(item.id) + 1}`}>{path.indexOf(item.id) + 1}</span>}</button>;
-    })}</div><div className="ca-response-footer"><span role="status">{result?.message || `${path.length} ${path.length === 1 ? 'step' : 'steps'} taken`}</span>{!teacher && <button className="btn small-btn" type="button" disabled={!canAct || !path.length} onClick={() => send({ type: 'mazeRestart' })}>Start again</button>}</div></div>;
-}
 
 export function LogicGrid({ c, s, person, teacher, canAct, send, body }: Props) {
   const marks = s.logicMarks?.[person] ?? {}, result = s.responseChecks?.[person], revealed = s.phase === 'revealed';
