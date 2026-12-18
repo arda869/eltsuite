@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'react';
 import { addRows, plainOf, type Card, type CardValue, type FlashConfig } from '../lib/flash';
 import { closeUnlessTyped, onBackdrop } from '../lib/ask';
-import { sidesOf } from './study';
+import type { JSONContent } from '@tiptap/react';
+import { rolesOf, sidesOf, type Cue } from './sides';
+import { hasMarks, isDoc } from './text';
 import { brandMark } from '../lib/brand';
 
 // Import: paste a word list from anywhere (a spreadsheet, a document, another flashcard site) and
@@ -92,22 +94,47 @@ export function ImportCards({ set, cfg, count, onClose, quizlet }: { set: string
 // ------------------------------------------------------------------ print
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+// Language marks print the way a worksheet prints them: the print engine's own drawing and styles,
+// loaded only when a card has marks.
+type Marks = { html: (doc: JSONContent) => string; css: string };
+async function marksFor(cfg: FlashConfig, cards: Card[], accent: string): Promise<Marks | null> {
+  const ex = rolesOf(cfg).example;
+  const marked = cards.some((c) => Object.values(c.f).some((v) => isDoc(v) && hasMarks(v)) || (ex && c.f[ex]));
+  if (!marked) return null;
+  const [{ flattenTask }, { marksHtml, marksCss }] = await Promise.all([import('../lib/worksheet'), import('../lib/worksheetHtml')]);
+  return { html: (doc) => marksHtml(flattenTask({ title: '', content: doc } as Parameters<typeof flattenTask>[0])), css: marksCss(accent) };
+}
 export function printCards(cfg: FlashConfig, cards: Card[], title: string, how: 'cards' | 'list', accent = '#975f40') {
   // Opened at once, while the click still counts, then filled once the logo is ready.
   const w = window.open('', '_blank');
   if (!w) return false;
-  void brandMark().catch(() => null).then((brand) => writeCards(w, cfg, cards, title, how, accent, brand?.dataUrl ?? ''));
+  void Promise.all([brandMark().catch(() => null), marksFor(cfg, cards, accent).catch(() => null)]).then(([brand, marks]) => writeCards(w, cfg, cards, title, how, accent, brand?.dataUrl ?? '', marks));
   return true;
 }
-function writeCards(w: Window, cfg: FlashConfig, cards: Card[], title: string, how: 'cards' | 'list', accent: string, logo: string) {
+function writeCards(w: Window, cfg: FlashConfig, cards: Card[], title: string, how: 'cards' | 'list', accent: string, logo: string, marks: Marks | null) {
   const mark = logo ? `<img class="brand" src="${logo}" alt="ELT Suite">` : '';
   const per = 8; // two across, four down on A4
+  const ex = rolesOf(cfg).example;
+  const words = (v: CardValue | undefined) => (marks && isDoc(v) && hasMarks(v) ? marks.html(v) : esc(plainOf(v ?? null).trim()));
+  const cueHtml = (cue: Cue) => (marks ? marks.html(cue.doc) : esc(cue.text)).replace(/_{4,}/g, '<span class="gap"></span>');
+  // Each side as the card shows it: the picture, the words (marked), IPA, and the example with its gap
+  // on the side that asks for the expression, or with the expression in bold on the side that shows it.
   const side = (c: Card, s: 'front' | 'back') => {
     const x = sidesOf(cfg, c);
     const pic = s === 'front' ? x.frontPic : x.backPic;
-    const extra = (s === 'front' ? cfg.front : cfg.back).map((id) => cfg.fields.find((f) => f.id === id)).filter((f) => f && (f.type === 'ipa' || f.type === 'text' || f.type === 'rich')).map((f) => plainOf(c.f[f!.id] ?? null).trim()).filter(Boolean);
-    const [lead, ...rest] = extra;
-    return `${pic ? `<img src="${esc(pic)}" alt="">` : ''}${lead ? `<b>${esc(lead)}</b>` : ''}${rest.map((t) => `<span>${esc(t)}</span>`).join('')}`;
+    const lead = s === 'front' ? x.frontField : x.backField;
+    const cue = s === 'front' ? x.frontCue : x.backCue;
+    const fields = (s === 'front' ? cfg.front : cfg.back).map((id) => cfg.fields.find((f) => f.id === id)).filter((f) => f && (f.type === 'ipa' || f.type === 'text' || f.type === 'rich') && plainOf(c.f[f.id] ?? null).trim());
+    const parts = fields.map((f) => {
+      if (f!.id === ex && cue) return `<span class="ex">${cueHtml(cue)}</span>`;
+      if (f!.type === 'ipa') return `<span class="ipa">/${esc(plainOf(c.f[f!.id] ?? null).replace(/^\/|\/$/g, ''))}/</span>`;
+      return f!.id === lead ? `<b>${words(c.f[f!.id])}</b>` : `<span>${words(c.f[f!.id])}</span>`;
+    });
+    if (cue && ex && !fields.some((f) => f!.id === ex)) parts.push(`<span class="ex">${cueHtml(cue)}</span>`);
+    // The words first, as before: the lead field leads even when another field comes before it.
+    const at = parts.findIndex((p) => p.startsWith('<b>'));
+    if (at > 0) parts.unshift(parts.splice(at, 1)[0]);
+    return `${pic ? `<img src="${esc(pic)}" alt="">` : ''}${parts.join('')}`;
   };
   const pages: string[] = [];
   if (how === 'cards') {
@@ -120,7 +147,7 @@ function writeCards(w: Window, cfg: FlashConfig, cards: Card[], title: string, h
       pages.push(`<section class="sheet backs"><div class="grid">${backs.map((c) => `<div class="card${c ? '' : ' empty'}">${c ? side(c, 'back') : ''}</div>`).join('')}</div></section>`);
     }
   } else {
-    pages.push(`<section class="list"><header><span class="k">Flashcards</span><h1>${esc(title)}</h1><span class="name">Name ________________________</span><span class="chip">${mark}</span></header><ol>${cards.map((c) => { const x = sidesOf(cfg, c); return `<li><b>${esc(x.front)}</b><span>${esc(x.back)}</span></li>`; }).join('')}</ol></section>`);
+    pages.push(`<section class="list"><header><span class="k">Flashcards</span><h1>${esc(title)}</h1><span class="name">Name ________________________</span><span class="chip">${mark}</span></header><ol>${cards.map((c) => { const x = sidesOf(cfg, c); return `<li><b>${x.frontField ? words(c.f[x.frontField]) : esc(x.front)}</b><span>${x.backField ? words(c.f[x.backField]) : esc(x.back)}</span></li>`; }).join('')}</ol></section>`);
   }
   w.document.write(`<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(title)}</title>
 <style>
@@ -131,7 +158,10 @@ body{margin:0;font:10.2pt/1.5 Fraunces,Georgia,serif;color:#262420}
 .sheet{position:relative;width:210mm;height:297mm;padding:12mm;page-break-after:always;break-after:page}
 .grid{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:repeat(4,1fr);height:100%;gap:0}
 .card{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2mm;padding:6mm;border:0.3mm dashed #a9a49d;text-align:center;overflow:hidden}
-.card b{font:600 18pt/1.2 Fraunces,Georgia,serif}.card span{font-size:11pt;color:#66615b}
+.card b{font:600 18pt/1.2 Fraunces,Georgia,serif}.card > span{font-size:11pt;color:#66615b}
+.card .ex{color:#262420;font-size:10.2pt;line-height:1.5}.card .ex b{font:inherit;font-weight:700}
+.gap{display:inline-block;width:18mm;border-bottom:0.3mm solid #262420;vertical-align:-0.4mm}
+.ipa{font-family:'Noto Sans','Charis SIL','Doulos SIL','Lucida Sans Unicode','Segoe UI',sans-serif}
 .card img{max-width:60%;max-height:32mm;object-fit:contain;border-radius:2mm}
 .card.empty{border-color:transparent}
 .cut{position:absolute;left:5mm;top:10mm;font-style:normal;color:${accent};font-size:11pt}
@@ -147,6 +177,6 @@ body{margin:0;font:10.2pt/1.5 Fraunces,Georgia,serif;color:#262420}
 .list li::before{content:counter(n);font:800 9pt Karla,Arial,sans-serif;color:${accent}}
 .list li span{color:#66615b}
 @media screen{body{background:#e6e4e0}.sheet,.list{margin:8mm auto;background:#fff;box-shadow:0 1mm 4mm rgba(0,0,0,.12)}}
-</style></head><body>${pages.join('')}<script>document.fonts.ready.then(()=>setTimeout(()=>print(),200))</script></body></html>`);
+</style>${marks ? `<style>${marks.css}</style>` : ''}</head><body>${pages.join('')}<script>document.fonts.ready.then(()=>setTimeout(()=>print(),200))</script></body></html>`);
   w.document.close();
 }
