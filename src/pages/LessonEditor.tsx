@@ -120,6 +120,8 @@ import { TaskAudience } from '../components/TaskAudience';
 import { ExamSettings } from '../components/ExamSettings';
 import { PollDialog } from '../components/Poll';
 import { endQuiz } from '../lib/quiz';
+import { decksIn, RaceBoard, RaceSetup } from '../flash/RaceHost';
+import { endRace, useRace } from '../flash/raceLive';
 import { NotebookDrawer, SelectionNote } from '../components/NotebookDrawer';
 // The class notebook is switched off for now; its parts stay for later.
 const NOTEBOOK = false as boolean;
@@ -180,6 +182,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
   const [boardPageLocal, setBoardPageLocal] = useState('');
   const [inkMode, setInkMode] = useState<InkMode>('off');
   const [pollOpen, setPollOpen] = useState(false);
+  const [raceOpen, setRaceOpen] = useState(false);
   const [nbOpen, setNbOpen] = useState(false);
   const [nbPrefill, setNbPrefill] = useState<Prefill | null>(null);
   const [nbFocus, setNbFocus] = useState<string | null>(null);
@@ -454,6 +457,10 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
   const presence = usePresence(cls, teachingHere);
   const online = presence.filter(isOnline).sort((a, b) => a.name.localeCompare(b.name));
   const inLesson = online.filter((p) => p.itemId === itemId);
+  // Flashcards race: the sets in this lesson, and the learners in it now (else the class list).
+  const race = useRace(isFile ? '' : classId);
+  const raceDecks = useMemo(() => decksIn(tasks), [tasks]);
+  const racePeople = useMemo(() => (inLesson.length ? inLesson.map((p) => ({ id: p.learnerId, name: p.name })) : classmates).filter((p) => p.id), [inLesson, classmates]);
   const onTask = (taskId: string) => inLesson.filter((p) => p.taskId === taskId).length;
   // Class settings → While teaching.
   const seeLearners = c?.teaching?.seeLearners !== false;
@@ -818,7 +825,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
     setEditWhileTeaching(false);
     setPreview(false);
     setBoardView(false);
-    if (teachingHere) await setLive(classId, { teaching: false, sync: false, board: null });
+    // A Flashcards race ends with the lesson, so phones go back to it.
+    if (teachingHere) { await setLive(classId, { teaching: false, sync: false, board: null }); void endRace(classId).catch(() => {}); }
     else
       await setLive(classId, {
         sync: false,
@@ -1361,6 +1369,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
         <NotebookDrawer open={nbOpen} onClose={() => (setNbOpen(false), setNbPrefill(null), setNbFocus(null))} classId={classId} c={c} me={{ uid: user.uid, name: (user.displayName || 'Teacher').split(' ')[0], teacher: true }} items={nbItems} topics={nbTopics} roster={classmates} prefill={nbPrefill} onPrefillDone={() => setNbPrefill(null)} focus={nbFocus} context={{ itemId, taskId: selected }} />
       )}
       {pollOpen && <PollDialog classId={classId} poll={live?.poll} onClose={() => setPollOpen(false)} />}
+      {raceOpen && !race && <RaceSetup classId={classId} itemId={itemId} decks={raceDecks} people={racePeople} onClose={() => setRaceOpen(false)} onStarted={() => setRaceOpen(false)} />}
+      {race && mineLive && <RaceBoard classId={classId} race={race} decks={raceDecks} people={racePeople} />}
       {groupsOpen && (
         <GroupsDialog
           classId={classId}
@@ -1633,7 +1643,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
                 {picking ? (
                   <span className="picking-name">{picking}</span>
                 ) : (
-                  <button type="button" className={'tb-more' + (activityOpen || live?.poll?.open || live?.liveQuiz ? ' on' : '')} aria-haspopup="menu" aria-expanded={activityOpen} onClick={() => setActivityOpen((v) => !v)} data-tip={tr('Pick a learner, poll, game, announcement')}>
+                  <button type="button" className={'tb-more' + (activityOpen || live?.poll?.open || live?.liveQuiz || race ? ' on' : '')} aria-haspopup="menu" aria-expanded={activityOpen} onClick={() => setActivityOpen((v) => !v)} data-tip={tr('Pick a learner, poll, game, announcement')}>
                     Activities
                     <Chevron open={activityOpen} />
                   </button>
@@ -1645,6 +1655,9 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
                     </button>
                     <button role="menuitem" onClick={() => (setActivityOpen(false), setPollOpen(true))}>
                       <UiIcon name="poll" /> Quick poll{live?.poll?.open ? ' · open' : ''}
+                    </button>
+                    <button role="menuitem" onClick={() => (setActivityOpen(false), setRaceOpen(true))}>
+                      <UiIcon name="cards" /> Flashcards race{race ? ' · on' : ''}
                     </button>
                     <button role="menuitem" onClick={() => (setActivityOpen(false), setAnnouncing(true))}>
                       <UiIcon name="announce" /> Announcement

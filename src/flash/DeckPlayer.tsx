@@ -229,12 +229,30 @@ export function DeckPlayer({ deck, use: useIn, deckKey, classId, teacher, previe
   const goal = use.goal ? <p className="deck-goal"><span className="st-k">Goal</span> {use.goal}</p> : null;
 
   if (use.who === 'class') {
-    if (teacher) return <div className="deck-play">{badge}{goal}<p className="deck-note">Show this on the board. Ask the class, then turn the card over.</p>{hub('board')}<PictureCredits cards={deck.cards} /></div>;
+    const board = <><p className="deck-note">{use.race ? 'To race with these cards, choose Activities, then Flashcards race while you teach live. Until then, show them on the board.' : 'Show this on the board. Ask the class, then turn the card over.'}</p>{hub('board')}<PictureCredits cards={deck.cards} /></>;
+    // Cards for a race: each learner's race answers are in their flashcard records, so the teacher
+    // can see them here beside the board.
+    if (teacher && use.race && classId) {
+      return (
+        <div className="deck-play">
+          <div className="deck-tabs">
+            {badge}
+            <span className="seg small-seg" role="tablist" aria-label="Flashcards view">
+              <button type="button" role="tab" aria-selected={tab === 'progress'} className={tab === 'progress' ? 'on' : ''} onClick={() => setTab('progress')}>Learners’ progress</button>
+              <button type="button" role="tab" aria-selected={tab === 'learner'} className={tab === 'learner' ? 'on' : ''} onClick={() => setTab('learner')}>On the board</button>
+            </span>
+          </div>
+          {goal}
+          {tab === 'progress' ? <DeckResults classId={classId} deckKey={deckKey} cfg={deck.cfg} cards={deck.cards} use={use} title={title || deck.title} closed={closed} /> : board}
+        </div>
+      );
+    }
+    if (teacher) return <div className="deck-play">{badge}{goal}{board}</div>;
     return (
       <div className="deck-play">
         {badge}
         {goal}
-        <p className="deck-note">Your teacher shows these cards to the class. Look at the board and answer together. You can turn the cards over here too.</p>
+        <p className="deck-note">{use.race ? 'Your teacher runs a race with these cards in class. When it starts, the questions come to your phone. You can turn the cards over here to get ready.' : 'Your teacher shows these cards to the class. Look at the board and answer together. You can turn the cards over here too.'}</p>
         <div className="deck-grid">{deck.cards.map((c) => <FlipOne key={c.id} cfg={deck.cfg} card={c} />)}</div>
         <PictureCredits cards={deck.cards} />
       </div>

@@ -8,7 +8,9 @@ export type RaceTeam = { name: string; color: string; members: string[] }; // me
 // What phones are sent: the card, what it shows and the answers to choose from. Which answer is
 // right is not sent until the teacher's screen shows it.
 export type RaceQuestion = { card: string; prompt: string; pic?: string; options: string[] };
-export type RaceAnswer = { v: string; t: number };
+// l is the learner who answered, as their phone says; the teacher's screen counts it only for a
+// learner on the class list who is in a team.
+export type RaceAnswer = { v: string; t: number; l?: string };
 export type RaceState = {
   id: string;             // one race: each learner's answers are saved once under it
   deckKey: string;        // the flashcard records the answers go to (deck.ts)

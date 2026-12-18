@@ -19,6 +19,8 @@ import { UiIcon } from '../components/UiIcon';
 import { LiveWho } from '../components/LiveWho';
 import { recordMistakes } from '../lib/mistakes';
 import { LearnerQuizBanner } from '../quiz/LearnerQuizBanner';
+import { RacePhone } from '../flash/RacePhone';
+import { useRace } from '../flash/raceLive';
 import { NotebookDrawer, SelectionNote } from '../components/NotebookDrawer';
 // The class notebook is switched off for now; its parts stay for later.
 const NOTEBOOK = false as boolean;
@@ -223,6 +225,8 @@ export function LearnerLesson() {
   const synced = !selfPaced && ((isSynced(live, itemId) && !live?.syncRoom) || !!roomTarget);
   const syncTo = entryFor(roomTarget ?? live?.taskId)?.id;
   const liveHere = isLive(live) && live?.itemId === itemId;
+  // A Flashcards race the teacher started in this live lesson: the questions come to this screen.
+  const race = useRace(classId);
   const boardOpen = liveHere && !!live?.board?.open;
   const [onBoard, setOnBoard] = useState(false);
   const [boardNote, setBoardNote] = useState(false);
@@ -580,6 +584,7 @@ export function LearnerLesson() {
       {live?.liveQuiz && Date.now() - (live.liveQuiz.at || 0) < 4 * 3600 * 1000 && <LearnerQuizBanner quiz={live.liveQuiz} />}
       <LearnerLiveVideo c={c} live={live} myRoomId={myRoom?.id} itemId={itemId} />
       {NOTEBOOK && nbMe && <NotebookDrawer open={nbOpen} onClose={() => (setNbOpen(false), setNbPrefill(null), setNbFocus(null))} classId={classId} c={c} me={nbMe} items={nbItems.filter((i) => !i.topicId || nbTopics.some((t) => t.id === i.topicId))} topics={nbTopics} prefill={nbPrefill} onPrefillDone={() => setNbPrefill(null)} focus={nbFocus} context={{ itemId, taskId: current }} />}
+      {liveHere && race && user && learnerId && <RacePhone classId={classId} race={race} uid={user.uid} learnerId={learnerId} />}
       {liveHere && live?.poll && user && <PollCard classId={classId} poll={live.poll} me={{ uid: user.uid, learnerId, name: profile?.role === 'learner' ? profile.displayName : '' }} />}
       {liveHere && (
         <div className="live-float">

@@ -697,3 +697,6 @@ a.fsx-pill.on:hover { background: color-mix(in srgb, var(--accent) 22%, var(--ca
 .fsx-words .fsx-credits { margin: 0; padding: 12px 16px; }
 @media (max-width: 720px) { .dr-pics, .dr-pic { margin-left: 0; } }
 .fs-credit { display: block; font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; }
+
+/* The note above a Flashcards race element in the lesson editor (FlashDeckNode). */
+.deck-race-note { margin: 0 0 8px; }

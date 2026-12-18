@@ -126,6 +126,9 @@ export function DeckResults({ classId, deckKey, cfg, cards, use, title, closed }
         {who === 'groups' ? <>
           <strong>Pairs and groups aren’t shown here</strong>
           <span className="hint">They share one device, so their practice isn’t saved to any learner. To see each learner here, set the cards for individual learners.</span>
+        </> : use.race && who === 'class' ? <>
+          <strong>No race with these cards yet</strong>
+          <span className="hint">Race in Teach live: choose Activities, then Flashcards race. Each learner’s answers appear here, as race answers.</span>
         </> : <>
           <strong>No one has studied these cards yet</strong>
           <span className="hint">{roster.length ? `${roster.length === 1 ? 'Your learner appears' : `All ${roster.length} learners appear`} here as they start, with how many cards they know.` : 'Learners appear here as they start, with how many cards they know.'}</span>
