@@ -986,12 +986,12 @@ ${sheetCss(opts)}
     var numbered = pagesEl.querySelectorAll('.page:not(.cut-page):not(.key-page)');
     for (var p = 0; p < numbered.length; p++) numbered[p].querySelector('.pn').textContent = (p + 1) + ' / ' + numbered.length;
     var keyPages = pagesEl.querySelectorAll('.key-page');
-    for (var kp = 0; kp < keyPages.length; kp++) keyPages[kp].querySelector('.pn').textContent = 'Teacher ' + (kp + 1) + ' / ' + keyPages.length;
+    for (var kp = 0; kp < keyPages.length; kp++) keyPages[kp].querySelector('.pn').textContent = ${JSON.stringify(opts.learner ? 'Key ' : 'Teacher ')} + (kp + 1) + ' / ' + keyPages.length;
     var cutPages = pagesEl.querySelectorAll('.cut-page .pn');
     for (var q = 0; q < cutPages.length; q++) cutPages[q].style.display = 'none';
     var all = pagesEl.querySelectorAll('.page').length;
     var cutN = pagesEl.querySelectorAll('.cut-page').length;
-    document.getElementById('status').textContent = numbered.length + (numbered.length === 1 ? ' page' : ' pages') + (keyPages.length ? ' + ' + keyPages.length + ' for the teacher' : '') + (cutN ? ' + ' + cutN + ' to cut out' : '');
+    document.getElementById('status').textContent = numbered.length + (numbered.length === 1 ? ' page' : ' pages') + (keyPages.length ? ' + ' + keyPages.length + ${JSON.stringify(opts.learner ? ' for the answer key' : ' for the teacher')} : '') + (cutN ? ' + ' + cutN + ' to cut out' : '');
     void all;
     // The first pass starts image loading. Its pages are replaced once images and fonts are ready,
     // so PDF capture must wait for the final pass for every lesson style.

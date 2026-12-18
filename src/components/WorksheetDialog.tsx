@@ -109,7 +109,7 @@ export function WorksheetDialog({ classId, itemId, letter: startLetter = 'A', le
   }, [classId, itemId]);
   const isExam = item?.type === 'exam' && !learner;
   const withKey = key && (!learner || learner.key);
-  const look = () => ({ lessonStyle: lessonStyleOf(cls), mono, header, key: withKey, notes: notes && !learner, qr, paper, columns, size, clear, exam: isExam, marks: isExam && marks, accent: theme(cls?.themeColor).accent, className: cls?.name ?? '', level: cls?.level ?? '' });
+  const look = () => ({ lessonStyle: lessonStyleOf(cls), mono, header, key: withKey, notes: notes && !learner, qr, paper, columns, size, clear, exam: isExam, marks: isExam && marks, accent: theme(cls?.themeColor).accent, className: cls?.name ?? '', level: cls?.level ?? '', learner: !!learner });
   const visible = (lesson?.tasks ?? []).map((t, i) => ({ t, i })).filter(({ t }) => t.kind !== 'section' && !t.hidden && t.print?.show !== 'screen');
   // Learner versions make worksheets: Worksheet A holds every activity's A version, Worksheet B its B
   // version, and so on. An activity with no versions, or without that letter, prints its A version.

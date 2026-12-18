@@ -14,6 +14,14 @@ const base = `http://127.0.0.1:${port}`;
 const shots = process.env.SHOTS_DIR || '';
 if (shots) mkdirSync(shots, { recursive: true });
 const up = () => fetch(base + '/dev.html').then((r) => r.ok, () => false);
+// The mock is seeded and the page has settled. On a cold start Vite reloads the page once while it
+// prepares its modules, which would cut off a seeding step that started too early.
+const ready = async (p) => {
+  const seeded = () => p.waitForFunction(async () => { if (!window.__mockReady) return false; await window.__mockReady; return true; }, null, { timeout: 180000 });
+  await seeded();
+  await p.waitForLoadState('networkidle', { timeout: 60000 }).catch(() => {});
+  await seeded();
+};
 const server = (await up()) ? null : spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--config', 'test/vite.config.ts', '--port', port, '--host', '127.0.0.1'], { stdio: 'ignore', detached: true });
 let browser, teacher, learner;
 const OURS = /ws-dialog|cs-panel-printing|switch-row/;
@@ -33,8 +41,7 @@ try {
   teacher = await ctx.newPage();
   teacher.setDefaultTimeout(30000);
   await teacher.goto(base + '/dev.html?seed');
-  await teacher.waitForFunction(() => !!window.__mockReady);
-  await teacher.evaluate(() => window.__mockReady);
+  await ready(teacher);
   await teacher.waitForFunction(() => !!localStorage.getItem('mockdemo'));
   // A lesson shown to the class, saved the way the editor saves it (answers split into the key),
   // and Mia's answers to it from an earlier visit.
@@ -70,8 +77,7 @@ try {
   learner = await ctx.newPage();
   learner.setDefaultTimeout(30000);
   await learner.goto(base + '/dev.html?as=Mia');
-  await learner.waitForFunction(() => !!window.__mockReady);
-  await learner.evaluate(() => window.__mockReady);
+  await ready(learner);
   await learner.waitForFunction(() => !!sessionStorage.getItem('mockuid') && sessionStorage.getItem('mockuid') !== 'teacher1');
   await learner.goto(`${base}/learn/${ITEM}`);
   const gap = learner.locator('input[aria-label^="Question"]').first();
@@ -185,6 +191,21 @@ try {
   assert.ok(keyed.includes('<div class="unit key">'), 'the answer key prints on its own page');
   assert.match(keyed, /Model: I went to Lisbon last summer\./);
   assert.ok(!keyed.includes('class="mine-text"'), 'a clean copy with the key');
+  // A learner's key pages are their answer key, not pages "for the teacher".
+  assert.ok(keyed.includes('"Key "') && keyed.includes('" for the answer key"'), 'the key pages are named for the learner');
+  assert.ok(!keyed.includes('"Teacher "') && !keyed.includes('" for the teacher"'), 'no “Teacher” pages on a learner’s copy');
+  await dialog.getByRole('radio', { name: 'With my answers' }).click();
+  const both = await printOnce();
+  assert.ok(both.includes('<div class="unit key">') && both.includes('<span class="ex-ans">been</span>'), 'my answers and the key together');
+  if (shots) {
+    const sheet = await ctx.newPage();
+    await sheet.setViewportSize({ width: 900, height: 1270 });
+    await sheet.setContent(both.replace('<head>', `<head><base href="${base}/">`), { waitUntil: 'networkidle' });
+    await sheet.waitForTimeout(800);
+    await sheet.screenshot({ path: `${shots}/note2-printed-with-my-answers-and-key.png`, fullPage: true });
+    await sheet.close();
+  }
+  await dialog.getByRole('radio', { name: 'Without my answers' }).click();
   // A PDF opens in the viewer to download. Learners have no My Files, so it isn't offered, and
   // closing the viewer doesn't ask about saving there.
   await dialog.getByRole('button', { name: 'PDF', exact: true }).click();
@@ -245,6 +266,7 @@ try {
   const teacherSheet = await teacher.evaluate(() => window.__printed[0]);
   assert.ok(teacherSheet.includes('<div class="unit key">') && teacherSheet.includes('Model: I went to Lisbon last summer.'), 'the teacher’s key is complete');
   assert.ok(!teacherSheet.includes('class="mine-text"') && !teacherSheet.includes('class="pick"'), 'no learner’s answers on the teacher’s copy');
+  assert.ok(teacherSheet.includes('"Teacher "') && teacherSheet.includes('" for the teacher"'), 'the teacher’s key pages are still the teacher’s');
   console.log('PASS: Class settings → Printing turns learner printing and the key on and off; a learner prints a lesson with or without their own answers (gaps written in, choices ringed, matching letters, sentences on the lines), gets the key only when allowed, and never for an exam. Firebase simulated.');
 } catch (e) {
   console.log(await learner?.locator('body').innerText().catch(() => ''));
