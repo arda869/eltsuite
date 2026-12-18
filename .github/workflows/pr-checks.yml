@@ -118,6 +118,10 @@ jobs:
         run: node test/communicative-suite.mjs
       - name: Pass and write and four-sided tiles on phones, in the editor and on paper (Firebase simulated)
         run: node test/communicative-writing-puzzles-ui.mjs
+      - name: Clock and Set the time on a phone, in the editor and on paper (Firebase simulated)
+        run: |
+          node --test test/clock.mjs
+          node test/clock-ui.mjs
       - name: Save communicative failure evidence
         if: failure()
         uses: actions/upload-artifact@v4
