@@ -1,0 +1,206 @@
+// Flashcards a teacher can trust. The flashcard research of 13 December 2026 found six ways a score
+// could say more than the learner did; each is reproduced here in the running app (the mock in
+// test/mock), so it can never come back:
+//   1 a skipped true or false item earned a point
+//   2 a phrase such as “now or never” was split into alternatives, so “now” passed
+//   3 a near miss of a different word (dessert for desert) counted as right
+//   4 a wrong answer followed by “I was right” was saved as two attempts
+//   5 one “I know it” tap counted as more learning than choosing and then writing the answer
+//   6 Review opened ten cards when two were due
+// Run: node test/flash-trust.mjs            (starts Vite on FLASH_PORT, 5303 by default)
+//      node test/flash-trust.mjs --only=near (cases whose name includes the words)
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { chromium } from 'playwright';
+
+const port = Number(process.env.FLASH_PORT || 5303), base = `http://127.0.0.1:${port}`;
+const only = process.argv.find((a) => a.startsWith('--only='))?.slice(7).toLowerCase();
+
+async function up() {
+  if (await fetch(base).then((r) => r.ok, () => false)) return null;
+  const vite = spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--config', 'test/vite.config.ts', '--port', String(port), '--strictPort', '--host', '127.0.0.1'], { stdio: 'pipe', detached: true });
+  for (let i = 0; i < 240; i++) {
+    if (await fetch(base).then((r) => r.ok, () => false)) return vite;
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  throw Error('The test server did not start');
+}
+
+// A signed-in teacher in a fresh mock, as in test/smoke.mjs.
+async function teacher(browser, viewport = { width: 1300, height: 900 }) {
+  const ctx = await browser.newContext({ viewport });
+  const errors = [];
+  ctx.on('page', (pg) => pg.on('pageerror', (e) => errors.push('Crash: ' + e.message)));
+  const p = await ctx.newPage();
+  await p.goto(`${base}/dev.html?seed&as=teacher`);
+  await p.waitForFunction(async () => { if (!window.__mockReady) return false; await window.__mockReady; return true; }, null, { timeout: 180000 });
+  await p.waitForFunction(() => !!localStorage.getItem('mockdemo'), null, { timeout: 30000 });
+  const demo = await p.evaluate(() => JSON.parse(localStorage.getItem('mockdemo')));
+  return { ctx, p, errors, demo };
+}
+
+// A flashcard set owned by the teacher: cards are [front, back, alternatives?]. `flash` is the set's
+// card design; leave it out for a set made before answers were whole phrases.
+async function seedSet(p, title, cards, flash) {
+  return p.evaluate(async ({ title, cards, flash }) => {
+    const { doc, setDoc, serverTimestamp } = await import('/test/mock/firestore.ts');
+    const id = 'set' + Math.random().toString(36).slice(2, 9);
+    await setDoc(doc({}, 'sharedDocs/' + id), { kind: 'flash', owner: 'teacher1', ownerName: 'Arda', title, path: '', docKey: 'k' + id, members: {}, memberIds: [], createdAt: serverTimestamp(), updatedAt: serverTimestamp(), ...(flash ? { flash } : {}) });
+    for (const [i, c] of cards.entries()) await setDoc(doc({}, `sharedDocs/${id}/cards/c${i}`), { order: i, f: { word: c[0], meaning: c[1] }, ...(c[2] ? { alts: c[2] } : {}) });
+    return id;
+  }, { title, cards, flash });
+}
+// New sets keep answers whole: alternatives are listed by the teacher.
+const WHOLE = { fields: [{ id: 'word', name: 'Front', type: 'text' }, { id: 'meaning', name: 'Back', type: 'text' }], front: ['word'], back: ['meaning'], look: { style: 'classic', font: 'serif', size: 'm', pic: 'top', align: 'center' }, answers: 'whole' };
+
+const progressOf = (p, set, uid = 'teacher1') => p.evaluate(({ set, uid }) => JSON.parse(localStorage.getItem('mockfs') || '{}')[`sharedDocs/${set}/study/${uid}`]?.cards ?? {}, { set, uid });
+async function openSet(s, id) {
+  await s.p.goto(`${base}/doc/${id}`);
+  await s.p.locator('.fsx-tiles').waitFor({ timeout: 30000 });
+}
+async function tile(s, name) {
+  await s.p.locator(`.fsx-tile:has(strong:text-is("${name}"))`).click();
+}
+// Write: the meaning is shown and the word is written.
+async function write(s, typed) {
+  await s.p.getByLabel('Your answer').fill(typed);
+  await s.p.getByRole('button', { name: 'Check', exact: true }).click();
+  await s.p.locator('.st-fb').waitFor();
+}
+
+const cases = {
+  async '1 A skipped true or false item earns no point and no move up in review'(s) {
+    const id = await seedSet(s.p, 'Travel', [['take off', 'leave the ground'], ['look after', 'take care of'], ['put off', 'move to a later time'], ['give up', 'stop trying']], WHOLE);
+    await openSet(s, id);
+    await tile(s, 'Test');
+    for (const k of ['Multiple choice', 'Written', 'Matching']) await s.p.getByRole('checkbox', { name: k, exact: true }).uncheck();
+    // Every statement shown is false (another card's meaning), as Math.random never falls under a half.
+    await s.p.evaluate(() => { Math.random = () => 0.9; });
+    await s.p.getByRole('button', { name: 'Start the test', exact: true }).click();
+    await s.p.locator('.st-tq').first().waitFor();
+    assert.equal(await s.p.locator('.st-tq').count(), 4, 'four true or false questions');
+    await s.p.getByRole('button', { name: 'Check my answers', exact: true }).click();
+    const score = (await s.p.locator('.st-score-n').innerText()).trim();
+    assert.equal(score, '0%', 'four blank answers must score nothing, got ' + score);
+    const cards = await progressOf(s.p, id);
+    for (const [cid, p] of Object.entries(cards)) assert.equal(p.box ?? 0, 0, `card ${cid} moved up in review after a blank answer`);
+  },
+
+  async '2 “now or never” is one answer, and teacher-approved alternatives count'(s) {
+    const id = await seedSet(s.p, 'Phrases', [['now or never', 'the last chance to do something']], WHOLE);
+    await openSet(s, id);
+    await tile(s, 'Write');
+    await write(s, 'now');
+    const fb = (await s.p.locator('.st-fb strong').first().innerText()).trim();
+    assert.notEqual(fb, 'Right', '“now” is not “now or never”');
+    assert.equal((await progressOf(s.p, id)).c0?.right ?? 0, 0, '“now” earned a point for “now or never”');
+    const id2 = await seedSet(s.p, 'Spelling', [['colour', 'what you see in a rainbow', { word: ['color'] }]], WHOLE);
+    await openSet(s, id2);
+    await tile(s, 'Write');
+    await write(s, 'color');
+    assert.equal((await s.p.locator('.st-fb strong').first().innerText()).trim(), 'Right', 'the alternative the teacher listed is right');
+    assert.equal((await progressOf(s.p, id2)).c0?.right, 1);
+  },
+
+  async '3 A near miss of a different word gets no credit as recall'(s) {
+    const id = await seedSet(s.p, 'Places', [['desert', 'a hot, dry place with a lot of sand']], WHOLE);
+    await openSet(s, id);
+    await tile(s, 'Write');
+    await write(s, 'dessert');
+    const c = (await progressOf(s.p, id)).c0 ?? {};
+    assert.equal(c.right ?? 0, 0, '“dessert” was counted right for “desert”');
+    assert.equal(c.box ?? 0, 0, '“dessert” moved “desert” up in review');
+    await s.p.getByRole('button', { name: 'Continue', exact: true }).click();
+    // The card is asked again: it is not done.
+    await s.p.getByLabel('Your answer').waitFor({ timeout: 5000 });
+  },
+
+  async '4 “I was right” changes the one attempt it follows'(s) {
+    const id = await seedSet(s.p, 'Phrases', [['look forward to', 'be pleased about something that will happen']], WHOLE);
+    await openSet(s, id);
+    await tile(s, 'Write');
+    await write(s, 'can’t wait for');
+    await s.p.getByRole('button', { name: 'I was right', exact: true }).click();
+    await s.p.waitForTimeout(300);
+    const c = (await progressOf(s.p, id)).c0 ?? {};
+    assert.equal(c.seen, 1, 'one answer was saved as ' + c.seen + ' attempts');
+    assert.equal(c.right, 1);
+    assert.equal(c.wrong ?? 0, 0, 'the overridden answer still counts as wrong');
+  },
+
+  async '5 One “I know it” tap counts for no more than choosing and writing the answer'(s) {
+    const words = [['take off', 'leave the ground'], ['look after', 'take care of'], ['give up', 'stop trying']];
+    const a = await seedSet(s.p, 'Tap', words, WHOLE);
+    const b = await seedSet(s.p, 'Learn', words, WHOLE);
+    await openSet(s, a);
+    await tile(s, 'Flashcards');
+    await s.p.locator('.st-sort-b.know').click();
+    await s.p.waitForTimeout(400);
+    await s.p.getByRole('button', { name: 'All ways to study' }).click();
+    const tapped = await s.p.locator('.st-legend').innerText();
+    await openSet(s, b);
+    await tile(s, 'Learn');
+    const meaning = Object.fromEntries(words);
+    for (let n = 0; n < 12; n++) {
+      if (await s.p.getByText('You’ve learnt every card').isVisible()) break;
+      if (await s.p.getByRole('button', { name: 'Next round', exact: true }).isVisible()) { await s.p.getByRole('button', { name: 'Next round', exact: true }).click(); continue; }
+      const word = (await s.p.locator('.st-prompt-t').innerText()).trim();
+      if (await s.p.locator('.st-opt').first().isVisible()) await s.p.locator('.st-opt', { hasText: meaning[word] }).click();
+      else { await s.p.getByLabel('Your answer').fill(meaning[word]); await s.p.getByRole('button', { name: 'Check', exact: true }).click(); }
+      await s.p.getByRole('button', { name: 'Continue', exact: true }).click();
+    }
+    await s.p.getByText('You’ve learnt every card').waitFor();
+    await s.p.getByRole('button', { name: 'All ways to study' }).click();
+    const learnt = await s.p.locator('.st-legend').innerText();
+    const n = (t) => Number(/(\d+) known/.exec(t)?.[1] ?? NaN);
+    assert.ok(n(tapped) <= n(learnt), `one tap (${tapped.replace(/\s+/g, ' ')}) counted for more than choosing and writing (${learnt.replace(/\s+/g, ' ')})`);
+    assert.equal(n(tapped), 0, 'one “I know it” tap is not a known card');
+    assert.equal(n(learnt), 3, 'choosing and then writing each answer right makes it known');
+  },
+
+  async '6 With two cards due and twelve new, Review opens the two'(s) {
+    const words = Array.from({ length: 14 }, (_, i) => [`word ${i + 1}`, `meaning ${i + 1}`]);
+    const id = await seedSet(s.p, 'Review', words, WHOLE);
+    await s.p.evaluate(async (id) => {
+      const { doc, setDoc } = await import('/test/mock/firestore.ts');
+      const old = Date.now() - 2 * 86_400_000;
+      const p = { box: 1, due: Date.now() - 60_000, right: 1, wrong: 0, seen: 1, last: old };
+      await setDoc(doc({}, `sharedDocs/${id}/study/teacher1`), { cards: { c0: p, c1: p }, name: 'Arda', updatedAt: old });
+    }, id);
+    await openSet(s, id);
+    await s.p.locator('.fsx-due').click();
+    await s.p.getByRole('button', { name: 'Show the answer', exact: true }).waitFor();
+    let prompts = 0;
+    for (; prompts < 12; prompts++) {
+      if (!(await s.p.getByRole('button', { name: 'Show the answer', exact: true }).isVisible())) break;
+      await s.p.getByRole('button', { name: 'Show the answer', exact: true }).click();
+      await s.p.locator('.st-rate-b.good').click();
+    }
+    assert.equal(prompts, 2, `Review opened ${prompts} cards when 2 were due`);
+    // New cards are a separate choice once the due cards are done.
+    await s.p.getByRole('button', { name: /new cards/ }).waitFor({ timeout: 5000 });
+  },
+};
+
+const server = await up();
+const browser = await chromium.launch({ executablePath: process.env.SMOKE_BROWSER_PATH || undefined });
+const failed = [];
+try {
+  const s = await teacher(browser);
+  for (const [name, run] of Object.entries(cases)) {
+    if (only && !name.toLowerCase().includes(only)) continue;
+    try {
+      await run(s);
+      if (s.errors.length) throw Error(s.errors.splice(0).join('\n'));
+      console.log('ok   ' + name);
+    } catch (e) {
+      failed.push(name);
+      console.log('FAIL ' + name + '\n     ' + String(e.message).split('\n')[0]);
+    }
+  }
+} finally {
+  await browser.close();
+  if (server) process.kill(-server.pid);
+}
+if (failed.length) { console.log(`\n${failed.length} failed`); process.exit(1); }
+console.log('\nFlashcard scores: every case passed.');
