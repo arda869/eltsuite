@@ -7,10 +7,11 @@ import { drawPage, type Env } from './render';
 
 // A Designer window: the shared ELT Suite window (`.scrim > .dialog`, WinHead) with Designer's icon.
 // A click on the backdrop or Escape closes it, unless it is busy. The keyboard stays inside it while
-// it is open, and goes back to where it was when it closes.
+// it is open, and goes back to where it was when it closes. What happened (made, or what went wrong)
+// is said in `status`, beside the buttons, so it is in view however long the window is.
 export const DESIGNER_COLOUR = '#6d5bd0';
 const FOCUSABLE = 'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex="0"]';
-export function DzWindow({ id, title, sub, onClose, busy, className = '', actions, children }: { id: string; title: ReactNode; sub?: ReactNode; onClose: () => void; busy?: boolean; className?: string; actions: ReactNode; children: ReactNode }) {
+export function DzWindow({ id, title, sub, onClose, busy, className = '', actions, status, children }: { id: string; title: ReactNode; sub?: ReactNode; onClose: () => void; busy?: boolean; className?: string; actions: ReactNode; status?: ReactNode; children: ReactNode }) {
   const close = () => !busy && onClose();
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -46,7 +47,7 @@ export function DzWindow({ id, title, sub, onClose, busy, className = '', action
       <div ref={box} className={'dialog dz-win ' + className} role="dialog" aria-modal="true" aria-labelledby={id} tabIndex={-1} onKeyDown={trap}>
         <WinHead id={id} kicker="Designer" title={title} sub={sub} icon={<AppGlyph glyph={APP_MARKS.design} size={22} />} color={DESIGNER_COLOUR} onClose={close} closeDisabled={busy} />
         <div className="dz-win-body">{children}</div>
-        <div className="dialog-actions">{actions}</div>
+        <div className="dialog-actions">{status ? <div className="dz-win-status">{status}</div> : null}{actions}</div>
       </div>
     </div>
   );

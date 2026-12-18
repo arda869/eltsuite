@@ -520,6 +520,9 @@ html:root .dialog.dz-win.dz-small { width: min(480px, 100%); }
 .dz-win-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .dz-win .btn { min-height: 36px; }
 .dz-win .btn.small-btn { min-height: 30px; height: 30px; padding: 0 12px; font-size: 13px; }
+/* What happened, beside the buttons: in view however far the window has been scrolled. */
+.dz-win-status { flex: 1 1 280px; min-width: 0; margin-right: auto; display: flex; flex-direction: column; gap: 4px; text-align: left; font: 14px/1.45 var(--sans); color: var(--dz-ink); }
+.dz-win-status p { margin: 0; }
 
 /* Sizes to choose from, each a small drawing of its shape. */
 .dz-sizes { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px !important; }
@@ -645,6 +648,8 @@ html:root .dialog.dz-win.dz-small { width: min(480px, 100%); }
   html:root .dialog.dz-win { max-height: calc(100dvh - 12px); }
   html:root .dialog.dz-win > .dialog-actions:last-child { bottom: calc(-20px - env(safe-area-inset-bottom)); margin: 4px -20px calc(-20px - env(safe-area-inset-bottom)); padding: 12px 20px calc(16px + env(safe-area-inset-bottom)); border-radius: 0; flex-wrap: nowrap; }
   html:root .dialog.dz-win > .dialog-actions .btn { flex: 1 1 0; min-width: 0; padding: 0 12px; justify-content: center; }
+  html:root .dialog.dz-win > .dialog-actions:last-child:has(> .dz-win-status) { flex-wrap: wrap; }
+  .dz-win-status { flex: 1 1 100%; }
   .dz-win .win-sub { font-size: 13.5px; }
   .dz-sub-opts { margin-left: 0; }
   .dz-warn-list ul { max-height: none; }

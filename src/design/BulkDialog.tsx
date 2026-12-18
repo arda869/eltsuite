@@ -153,6 +153,7 @@ export function BulkDialog({ cx, onClose }: { cx: Ctx; onClose: () => void }) {
       onClose={onClose}
       busy={!!busy}
       className="dz-bulk"
+      status={note || error ? <>{note && <p role="status">{note}</p>}{error && <p className="error" role="alert">{error}</p>}</> : null}
       actions={<><button type="button" className="btn" onClick={onClose} disabled={!!busy}>{counts.made ? 'Close' : 'Cancel'}</button><button type="button" className="btn primary" disabled={!counts.ready || !!busy} onClick={() => void make()}>{busy || (counts.ready === 1 ? 'Make 1 card' : counts.ready ? `Make ${counts.ready} cards` : 'Make the cards')}</button></>}
     >
       {!fields.length ? (
@@ -239,8 +240,6 @@ export function BulkDialog({ cx, onClose }: { cx: Ctx; onClose: () => void }) {
           </div>
         </div>
       )}
-      {note && <p className="dz-win-note" role="status">{note}</p>}
-      {error && <p className="error" role="alert">{error}</p>}
     </DzWindow>
   );
 }

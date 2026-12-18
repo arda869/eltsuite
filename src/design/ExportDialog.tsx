@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Ctx } from './Editor';
 import { DzWindow, PagePreview } from './DzWindow';
 import { pagePrintBox, parseRange, pickPages, pixelSize, rangeText, sizeText, type Format } from './exportPlan';
@@ -87,7 +87,12 @@ export function ExportDialog({ cx, onClose }: { cx: Ctx; onClose: () => void }) 
     void Promise.all(list.map(async (f) => [f, await fontWorks(f, fontTry > 0)] as const)).then((r) => on && setBadFonts(r.filter(([, ok]) => !ok).map(([f]) => f)));
     return () => void (on = false);
   }, [fontsUsed, fontTry]);
-  const problems = (missing.length || badFonts.length) && !anyway;
+  const problems = (missing.length > 0 || badFonts.length > 0) && !anyway;
+  // What stops the download is brought into view, so the button never greys out without a reason on screen.
+  const problemBox = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (problems) problemBox.current?.scrollIntoView({ block: 'nearest' });
+  }, [problems]);
 
   // An estimate of the file's size: the first page made as it will be, times the number of pages.
   const settings = `${key}|${format}|${scale}|${transparent}|${quality}|${pdfKind}|${bleed}|${marks}|${copy}`;
@@ -108,7 +113,7 @@ export function ExportDialog({ cx, onClose }: { cx: Ctx; onClose: () => void }) 
     ? (() => {
         const b = pagePrintBox(first, print ? bleed : 0, print && marks);
         const [w, h] = b.trimMm;
-        return `${w} × ${h} mm${print ? (bleed ? `, ${bleed} mm bleed` : '') + (marks ? ', crop marks' : '') + ', 300 dpi' : ''}`;
+        return `${w} × ${h} mm${print ? (bleed ? `, ${bleed} mm bleed` : '') + (marks ? ', crop marks' : '') + ', 300 dots per inch' : ''}`;
       })()
     : (() => {
         const s = pixelSize(first, scale);
@@ -143,7 +148,8 @@ export function ExportDialog({ cx, onClose }: { cx: Ctx; onClose: () => void }) 
       onClose={onClose}
       busy={!!busy}
       className="dz-export"
-      actions={<><button type="button" className="btn" onClick={onClose} disabled={!!busy}>Cancel</button><button type="button" className="btn primary" disabled={!picked.length || !!busy || !!problems || !!rangeError} onClick={() => void go()}>{busy || (format === 'pdf' ? 'Download the PDF' : picked.length > 1 ? 'Download the ZIP' : 'Download the picture')}</button></>}
+      status={error ? <p className="error" role="alert">{error}</p> : null}
+      actions={<><button type="button" className="btn" onClick={onClose} disabled={!!busy}>Cancel</button><button type="button" className="btn primary" disabled={!picked.length || !!busy || problems || !!rangeError} onClick={() => void go()}>{busy || (format === 'pdf' ? 'Download the PDF' : picked.length > 1 ? 'Download the ZIP' : 'Download the picture')}</button></>}
     >
       <div className="dz-win-cols">
         <div className="dz-win-form">
@@ -222,8 +228,8 @@ export function ExportDialog({ cx, onClose }: { cx: Ctx; onClose: () => void }) 
           </ul>
         </div>
       </div>
-      {!!problems && (
-        <div className="dz-problem" role="alert">
+      {problems && (
+        <div ref={problemBox} className="dz-problem" role="alert">
           {missing.length > 0 && <p>{missing.length === 1 ? `A picture hasn’t loaded (${missing[0]}). It would be missing from the download.` : `${missing.length} pictures haven’t loaded (${missing.slice(0, 3).join(', ')}${missing.length > 3 ? '…' : ''}). They would be missing from the download.`}</p>}
           {badFonts.length > 0 && <p>{badFonts.length === 1 ? `The font “${badFonts[0]}” couldn’t load, so its words would be in a standard font.` : `The fonts ${badFonts.map((f) => `“${f}”`).join(', ')} couldn’t load, so their words would be in a standard font.`}</p>}
           <div className="dz-problem-acts">
@@ -232,7 +238,6 @@ export function ExportDialog({ cx, onClose }: { cx: Ctx; onClose: () => void }) 
           </div>
         </div>
       )}
-      {error && <p className="error" role="alert">{error}</p>}
     </DzWindow>
   );
 }

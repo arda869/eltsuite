@@ -83,6 +83,7 @@ export function ResizeDialog({ cx, measure, onClose }: { cx: Ctx; measure: Param
       onClose={onClose}
       busy={busy}
       className="dz-resize"
+      status={error ? <p className="error" role="alert">{error}</p> : null}
       actions={<><button type="button" className="btn" onClick={onClose} disabled={busy}>Cancel</button><button type="button" className="btn primary" disabled={!copy || busy || !user} onClick={() => void make()}>{busy ? 'Making the copy…' : 'Make the copy'}</button></>}
     >
       <div className="dz-win-cols">
@@ -151,7 +152,6 @@ export function ResizeDialog({ cx, measure, onClose }: { cx: Ctx; measure: Param
           )}
         </div>
       </div>
-      {error && <p className="error" role="alert">{error}</p>}
     </DzWindow>
   );
 }
