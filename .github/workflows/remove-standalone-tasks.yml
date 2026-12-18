@@ -2,7 +2,8 @@ name: Remove old standalone tasks
 
 # Standalone tasks are retired: every task lives in a lesson. This deletes the old ones from the live
 # site with scripts/remove-standalone-tasks.mjs. Run it once to preview (it only counts), read the
-# counts, then run it again with the box ticked. Deleting can't be undone.
+# counts, then run it again with the box ticked and the number of standalone tasks the preview found.
+# If the delete finds another number, it changes nothing. Deleting can't be undone.
 
 on:
   workflow_dispatch:
@@ -12,6 +13,11 @@ on:
         required: true
         type: boolean
         default: false
+      tasks_in_preview:
+        description: 'When deleting: the number of standalone tasks the preview found. If the delete finds another number, it changes nothing.'
+        required: false
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -49,13 +55,25 @@ jobs:
           GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-sa.json
           CLEANUP_SUMMARY_ONLY: '1'
           DELETE_TASKS: ${{ inputs.delete_tasks }}
+          TASKS_IN_PREVIEW: ${{ inputs.tasks_in_preview }}
         run: |
           set -o pipefail
-          if [ "$DELETE_TASKS" = 'true' ]; then mode='--confirm'; title='Delete old standalone tasks'; else mode=''; title='Preview: nothing is changed'; fi
-          echo "asked=${mode:-preview}" >> "$GITHUB_OUTPUT"
+          mode=()
+          if [ "$DELETE_TASKS" = 'true' ]; then
+            if ! [[ "$TASKS_IN_PREVIEW" =~ ^[0-9]{1,9}$ ]]; then
+              echo '::error::To delete, give the number of standalone tasks the preview found. Nothing was changed.'
+              printf '### Nothing was changed\nTo delete, give the number of standalone tasks the preview found.\n' >> "$GITHUB_STEP_SUMMARY"
+              exit 1
+            fi
+            mode=(--confirm "--expect=$TASKS_IN_PREVIEW")
+            title='Delete old standalone tasks'
+          else
+            title='Preview: nothing is changed'
+          fi
+          echo "asked=${mode[0]:-preview}" >> "$GITHUB_OUTPUT"
           printf '### %s\n```\n' "$title" >> "$GITHUB_STEP_SUMMARY"
           status=0
-          node scripts/remove-standalone-tasks.mjs $mode 2>&1 | tee -a "$GITHUB_STEP_SUMMARY" || status=$?
+          node scripts/remove-standalone-tasks.mjs "${mode[@]}" 2>&1 | tee -a "$GITHUB_STEP_SUMMARY" || status=$?
           printf '```\n' >> "$GITHUB_STEP_SUMMARY"
           exit "$status"
       # After a delete, look again. This step fails if a standalone task or a link to one is left.

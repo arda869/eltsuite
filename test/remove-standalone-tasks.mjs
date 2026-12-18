@@ -467,7 +467,8 @@ const COUNT_LINES = [
   /^Standalone tasks with no lesson task linked to them: \d+\.$/,
   /^Lesson tasks looked at: \d+ \(\d+ in class lessons, \d+ in lesson files, \d+ in shared copies\)\.$/,
   /^Compared \d+ lesson task\(s\) before and after: only the link changed\.$/,
-  /^Nothing was changed\. Run again with --confirm to delete\. This can’t be undone\.$/,
+  /^Nothing was changed\. To delete, run again with --confirm --expect=(\d+) \(on GitHub: tick the box and give \1\)\. This can’t be undone\.$/,
+  /^Stopped: this run found \d+ standalone task\(s\), not the \d+ expected\. Nothing was changed\. Run the preview again and read its counts before deleting\.$/,
   /^Standalone tasks left: \d+\.$/,
   /^Lesson tasks still linked to a standalone task: \d+ \(\d+ in class lessons, \d+ in lesson files, \d+ in shared copies\)\.$/,
   /^Something is left\. Nothing was changed\. Run the delete again, then check again\.$/,
@@ -518,7 +519,7 @@ try {
   // Wrong arguments: nothing runs.
   {
     const before = await seed();
-    for (const args of [['--delete'], ['--confirm', '--check'], ['--confirm', 'extra']]) {
+    for (const args of [['--delete'], ['--confirm', '--check'], ['--confirm', 'extra'], ['--expect=5'], ['--check', '--expect=5'], ['--confirm', '--expect=five'], ['--confirm', '--expect='], ['--confirm', '--expect=-5'], ['--confirm', '--expect=5 '], ['--confirm', '--expect=1e3'], ['--confirm', '--expect=5', '--expect=6'], ['--confirm', '--expect=5', '--expect=5'], ['--confirm', '--confirm'], ['--confirm', '--expect=1234567890']]) {
       const r = run(args);
       assert.equal(r.status, 2, `${args.join(' ')} should be refused.`);
     }
@@ -569,10 +570,24 @@ try {
     assert.ok(r.stdout.includes(UNLINKED), r.stdout);
     assert.ok(r.stdout.includes(LOOKED_AT), r.stdout);
     countsOnly(r, 'preview, counts only');
+    assert.match(r.stdout, /^Nothing was changed\. To delete, run again with --confirm --expect=5 \(on GitHub: tick the box and give 5\)\. This can’t be undone\.$/m);
     assert.deepEqual(await dump(), before);
     pass('With CLEANUP_SUMMARY_ONLY=1 the preview prints counts only: no ids, names or titles');
 
-    r = run(['--confirm']);
+    // The delete acts only on what the preview counted: any other number and it changes nothing.
+    for (const expect of ['0', '4', '6', '05000', '999999999']) {
+      for (const summary of [true, false]) {
+        r = run(['--confirm', `--expect=${expect}`], { summary });
+        assert.equal(r.status, 1, r.out);
+        assert.ok(r.stderr.includes(`Stopped: this run found 5 standalone task(s), not the ${Number(expect)} expected. Nothing was changed. Run the preview again and read its counts before deleting.`), r.out);
+        assert.equal(/Deleted|Cleared|Before it stopped|link {2}|task {2}/.test(r.out), false, r.out);
+        if (summary) countsOnly(r, `delete expecting ${expect}`);
+        assert.deepEqual(await dump(), before);
+      }
+    }
+    pass('A delete given another number than the preview found stops before it changes anything');
+
+    r = run(['--confirm', '--expect=5']);
     assert.equal(r.status, 0, r.out);
     assert.ok(r.stdout.includes(`Deleted 5 standalone task(s) from 3 teacher(s), with 6 record(s) under them. Cleared ${LINKS} link(s) of ${LINKS} found: ${PLACES}; 1 of them to a standalone task that was already gone.`), r.stdout);
     assert.ok(r.stdout.includes(LEFT_ALONE), r.stdout);

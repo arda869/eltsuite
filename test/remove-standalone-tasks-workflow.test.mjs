@@ -97,7 +97,10 @@ test('it starts only by hand, only from main, and waits its turn with the deploy
   assert.match(input, /^ {6}delete_tasks:$/m);
   assert.match(input, /^ {8}type: boolean$/m);
   assert.match(input, /^ {8}default: false$/m, 'Left alone, the box is unticked.');
-  assert.equal(input.match(/^ {6}\S/gm).length, 1, 'One input: the box.');
+  assert.deepEqual(input.match(/^ {6}\S.*$/gm), ['      delete_tasks:', '      tasks_in_preview:'], 'Two inputs: the box, and the number the preview found.');
+  const count = input.slice(input.indexOf('      tasks_in_preview:'));
+  assert.match(count, /^ {8}type: string$/m);
+  assert.match(count, /^ {8}default: ''$/m, 'Left alone, no number is given, so nothing can be deleted.');
   assert.deepEqual(block('permissions'), ['  contents: read']);
   assert.equal(/\bwrite\b/.test(block('permissions').join()), false);
   assert.deepEqual(block('concurrency'), ['  group: firebase-production', '  cancel-in-progress: false']);
@@ -131,6 +134,10 @@ test('the steps come in order: the key, the script, the check, and the key remov
   assert.equal(act.run.match(/--confirm/g).length, 1, 'One place in it can ask for a delete.');
   assert.equal(text.match(/--confirm/g).length, 2, 'Beyond that, --confirm is named only where the check asks whether a delete was run.');
   assert.equal(act.env.DELETE_TASKS, '${{ inputs.delete_tasks }}');
+  // The number reaches the shell as a variable, never pasted into its text.
+  assert.equal(act.env.TASKS_IN_PREVIEW, '${{ inputs.tasks_in_preview }}');
+  assert.equal(text.match(/inputs\.tasks_in_preview/g).length, 1);
+  assert.equal(text.match(/inputs\.delete_tasks/g).length, 1);
 });
 
 test('the deploy key is in one step, is never printed, and is removed even after a failure', () => {
@@ -177,14 +184,31 @@ test('left unticked it can only preview; only the ticked box deletes', () => {
   const unset = shell({ ...act, run: 'unset DELETE_TASKS\n' + act.run });
   assert.deepEqual(unset.calls, [SCRIPT], 'With no box at all the script must only preview.');
   assert.deepEqual(unset.outputs, { asked: 'preview' });
-  const ticked = shell(act, { DELETE_TASKS: 'true' });
+  // A number given with the box unticked changes nothing: it is still a preview.
+  const numberOnly = shell(act, { DELETE_TASKS: 'false', TASKS_IN_PREVIEW: '12' });
+  assert.deepEqual(numberOnly.calls, [SCRIPT]);
+  assert.deepEqual(numberOnly.outputs, { asked: 'preview' });
+  done(numberOnly);
+  // Ticked, it needs the number the preview found, as plain digits: without it the script never runs.
+  for (const value of [undefined, '', ' 12', '12 ', '12\n', '-1', '+1', '1e3', '0x10', 'twelve', '12 --check', '12; true', '$(echo 12)', '1234567890']) {
+    const r = shell(act, { DELETE_TASKS: 'true', ...(value === undefined ? {} : { TASKS_IN_PREVIEW: value }) });
+    assert.equal(r.status, 1, `With ${JSON.stringify(value)} as the number the step must fail.`);
+    assert.deepEqual(r.calls, [], `With ${JSON.stringify(value)} as the number the script must not run.`);
+    assert.deepEqual(r.outputs, {}, 'Nothing was run, so nothing is checked.');
+    assert.match(r.summary, /^### Nothing was changed$/m);
+    done(r);
+  }
+  const ticked = shell(act, { DELETE_TASKS: 'true', TASKS_IN_PREVIEW: '12' });
   assert.equal(ticked.status, 0, ticked.out);
-  assert.deepEqual(ticked.calls, [`${SCRIPT} --confirm`]);
+  assert.deepEqual(ticked.calls, [`${SCRIPT} --confirm --expect=12`]);
+  const zero = shell(act, { DELETE_TASKS: 'true', TASKS_IN_PREVIEW: '0' });
+  assert.deepEqual(zero.calls, [`${SCRIPT} --confirm --expect=0`]);
+  done(zero);
   assert.match(ticked.summary, /^### Delete old standalone tasks$/m);
   // Exactly the value the check step waits for: a delete is always followed by the check.
   assert.deepEqual(ticked.outputs, { asked: '--confirm' });
   // And it is said before the script runs, so a delete that fails half-way has still said so.
-  const failed = shell(act, { DELETE_TASKS: 'true' }, { stub: 1 });
+  const failed = shell(act, { DELETE_TASKS: 'true', TASKS_IN_PREVIEW: '12' }, { stub: 1 });
   assert.equal(failed.status, 1);
   assert.deepEqual(failed.outputs, { asked: '--confirm' });
   done(failed);
@@ -216,7 +240,9 @@ test('the script can change the database in two places only, never builds a path
   assert.deepEqual(code.match(/deps\('[^']+'\)/g), ["deps('firebase-admin/app')", "deps('firebase-admin/firestore')"]);
   // Nothing from outside steers it but these, and none of them widens what it touches.
   assert.deepEqual([...new Set(code.match(/process\.env\.[A-Z_]+/g))].sort(), ['process.env.CLEANUP_SUMMARY_ONLY', 'process.env.FIRESTORE_EMULATOR_HOST', 'process.env.GCLOUD_PROJECT', 'process.env.GITHUB_ACTIONS']);
-  assert.ok(code.includes("const CONFIRM = args.includes('--confirm');") && code.includes("if (args.some((a) => a !== '--confirm' && a !== '--check') || (CONFIRM && CHECK)) {"));
+  assert.ok(code.includes("const CONFIRM = args.includes('--confirm');") && code.includes("if (args.some((a) => a !== '--confirm' && a !== '--check' && a !== EXPECT) || (CONFIRM && CHECK) || (EXPECT && !CONFIRM) || args.length !== new Set(args).size) {"));
+  // A number given to the delete is checked before anything is changed.
+  assert.ok(code.indexOf('tally.tasks !== EXPECTED') > 0 && code.indexOf('tally.tasks !== EXPECTED') < code.indexOf('await clearLink('), 'The number is checked before the first link is cleared.');
 
   const checks = readFileSync(new URL('../.github/workflows/pr-checks.yml', import.meta.url), 'utf8');
   assert.ok(checks.includes("emulators:exec --only firestore --project demo-remove-standalone-tasks 'node test/remove-standalone-tasks.mjs'"), 'The emulator test must stay in the pull request checks.');
@@ -225,7 +251,7 @@ test('the script can change the database in two places only, never builds a path
 });
 
 test("the script's result is the step's result, and what it printed is on the summary page", () => {
-  for (const [step, args, env] of [[act, [SCRIPT], { DELETE_TASKS: 'false' }], [act, [`${SCRIPT} --confirm`], { DELETE_TASKS: 'true' }], [check, [`${SCRIPT} --check`], {}]]) {
+  for (const [step, args, env] of [[act, [SCRIPT], { DELETE_TASKS: 'false' }], [act, [`${SCRIPT} --confirm --expect=12`], { DELETE_TASKS: 'true', TASKS_IN_PREVIEW: '12' }], [check, [`${SCRIPT} --check`], {}]]) {
     for (const stub of [0, 1, 2, 137]) {
       const r = shell(step, env, { stub });
       assert.equal(r.status, stub, `The step must end as the script ended (${stub}).`);

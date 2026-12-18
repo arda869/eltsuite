@@ -5,6 +5,10 @@
 //   node scripts/remove-standalone-tasks.mjs --confirm  deletes it. This can't be undone.
 //   node scripts/remove-standalone-tasks.mjs --check    what is left (changes nothing). Fails if anything is.
 //
+// With --confirm, --expect=N is the number of standalone tasks the preview found. If the run finds
+// another number, it stops before it changes anything, so it can only delete what someone has
+// counted and read. The GitHub workflow always asks for it.
+//
 // It deletes the record at exactly users/{uid}/libTasks/{id}, with the records under it, and nothing
 // else. A collection called libTasks anywhere else is left alone and counted.
 //
@@ -46,8 +50,10 @@ const { getFirestore, FieldValue, FieldPath } = deps('firebase-admin/firestore')
 const args = process.argv.slice(2);
 const CONFIRM = args.includes('--confirm');
 const CHECK = args.includes('--check');
-if (args.some((a) => a !== '--confirm' && a !== '--check') || (CONFIRM && CHECK)) {
-  console.error('Use --confirm to delete, --check to see what is left, or nothing to preview.');
+const EXPECT = args.find((a) => /^--expect=\d{1,9}$/.test(a));
+const EXPECTED = EXPECT ? Number(EXPECT.slice('--expect='.length)) : null;
+if (args.some((a) => a !== '--confirm' && a !== '--check' && a !== EXPECT) || (CONFIRM && CHECK) || (EXPECT && !CONFIRM) || args.length !== new Set(args).size) {
+  console.error('Use --confirm to delete (with --expect=N, the number of standalone tasks the preview found), --check to see what is left, or nothing to preview.');
   process.exit(2);
 }
 // On GitHub the log is kept and others can read it, so there it is counts only whatever is asked.
@@ -96,6 +102,9 @@ class Stop extends Error {
     this.where = where;
   }
 }
+
+// The delete run found a different number of standalone tasks from the one it was given. Already said.
+class Mismatch extends Error {}
 
 // users/{uid}/libTasks/{id}, and nothing else.
 function standalone(ref) {
@@ -194,6 +203,12 @@ try {
   tally.tasks = tasks.length;
   tally.teachers = new Set(tasks.map((d) => d.ref.parent.parent.id)).size;
   tally.otherLibTasks = others.length;
+  // The delete acts only on what the preview counted. Nothing has been changed yet.
+  if (CONFIRM && EXPECTED !== null && tally.tasks !== EXPECTED) {
+    console.error(`Stopped: this run found ${tally.tasks} standalone task(s), not the ${EXPECTED} expected. Nothing was changed. Run the preview again and read its counts before deleting.`);
+    process.exitCode = 1;
+    throw new Mismatch();
+  }
 
   doing = 'looking for linked lesson tasks';
   const links = [];
@@ -273,14 +288,16 @@ try {
     console.log(looked);
     console.log(leftAlone);
     if (CONFIRM) console.log(`Compared ${tally.cleared} lesson task(s) before and after: only the link changed.`);
-    else console.log('Nothing was changed. Run again with --confirm to delete. This can’t be undone.');
+    else console.log(`Nothing was changed. To delete, run again with --confirm --expect=${tally.tasks} (on GitHub: tick the box and give ${tally.tasks}). This can’t be undone.`);
   }
 } catch (e) {
   process.exitCode = 1;
-  if (e instanceof Stop) console.error(`Stopped: ${e.message}${SUMMARY_ONLY ? '' : `  ${e.where}`}`);
+  if (e instanceof Mismatch) {
+    // Said above; nothing was changed.
+  } else if (e instanceof Stop) console.error(`Stopped: ${e.message}${SUMMARY_ONLY ? '' : `  ${e.where}`}`);
   else if (SUMMARY_ONLY) console.error(`Stopped while ${doing}: error ${codeOf(e)}.`);
   else console.error(`Stopped while ${doing}:`, e);
-  console.error(soFar(e instanceof Stop));
+  if (!(e instanceof Mismatch)) console.error(soFar(e instanceof Stop));
 } finally {
   // Close the connection so the run ends here, as scripts/remove-slides-storyboards.mjs does.
   try {
