@@ -132,6 +132,9 @@ export function LearnerLesson() {
     return () => {
       window.removeEventListener('online', reconnect);
       window.removeEventListener('offline', disconnect);
+      // Leaving the lesson saves what is still waiting, so the answers are there on any
+      // device when the learner comes back. The local draft stays until the save lands.
+      void saves.flushAll();
       saves.dispose();
     };
   }, [saves]);

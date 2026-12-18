@@ -156,6 +156,8 @@ jobs:
         run: node --test test/class-needs.test.mjs && node scripts/sync-learning-core.mjs --check
       - name: Classes list counts and class page rows (Firebase simulated)
         run: node test/classes-needs-ui.mjs
+      - name: Learners find their answers when they go back to a lesson (Firebase simulated)
+        run: node test/learner-answers-return-ui.mjs
       - name: Task insertion and spelling journey (Firebase simulated)
         run: node test/tuesday-teaching-ui.mjs
       - name: Gallery, table controls and print layout (Firebase simulated)

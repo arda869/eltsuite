@@ -31,7 +31,9 @@ try {
   teacher = await ctx.newPage();
   teacher.setDefaultTimeout(30000);
   await teacher.goto(base + '/dev.html?seed');
-  await teacher.waitForFunction(async () => !!window.__mockReady && (await window.__mockReady, !!localStorage.getItem('mockdemo')));
+  await teacher.waitForFunction(() => !!window.__mockReady);
+  await teacher.evaluate(() => window.__mockReady);
+  await teacher.waitForFunction(() => !!localStorage.getItem('mockdemo'));
   // A homework with one long answer to write, shown to the class.
   const demo = await teacher.evaluate(async ({ ITEM, TASK }) => {
     const demo = JSON.parse(localStorage.getItem('mockdemo'));
@@ -56,7 +58,9 @@ try {
   learner = await ctx.newPage();
   learner.setDefaultTimeout(30000);
   await learner.goto(base + '/dev.html?as=Mia');
-  await learner.waitForFunction(async () => !!window.__mockReady && (await window.__mockReady, !!sessionStorage.getItem('mockuid') && sessionStorage.getItem('mockuid') !== 'teacher1'));
+  await learner.waitForFunction(() => !!window.__mockReady);
+  await learner.evaluate(() => window.__mockReady);
+  await learner.waitForFunction(() => !!sessionStorage.getItem('mockuid') && sessionStorage.getItem('mockuid') !== 'teacher1');
   await learner.goto(`${base}/learn/${ITEM}`);
   await learner.getByPlaceholder('Write your answer here').fill('Dear Sam, we went to the coast and swam every morning. The town was quiet and the food was great.');
   await learner.getByRole('button', { name: 'Hand in', exact: true }).click();
