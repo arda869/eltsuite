@@ -43,7 +43,13 @@ let current = 'setup', checks = 0;
 const pass = label => { assert.deepEqual(errors, []); checks++; console.log('PASS', label); };
 async function fitsPhone(p) {
   await p.evaluate(() => Promise.all(document.getAnimations().filter(x => x.effect?.getTiming().iterations !== Infinity).map(x => x.finished.catch(() => {}))));
-  const wide = await p.evaluate(() => [...document.querySelectorAll('.ca, .ca *')].filter(x => { const r = x.getBoundingClientRect(); return r.width > 1 && (r.right > innerWidth + 1 || r.left < -1); }).map(x => `${x.tagName}.${String(x.className).slice(0, 40)}`));
+  // A screen that is still sliding into place can be caught part-way, so look again for a moment before failing.
+  let wide = [];
+  for (let tries = 0; tries < 10; tries++) {
+    wide = await p.evaluate(() => [...document.querySelectorAll('.ca, .ca *')].filter(x => { const r = x.getBoundingClientRect(); return r.width > 1 && (r.right > innerWidth + 1 || r.left < -1); }).map(x => `${x.tagName}.${String(x.className).slice(0, 40)}`));
+    if (!wide.length) break;
+    await p.waitForTimeout(250);
+  }
   assert.deepEqual(wide, [], 'the activity fits a 390 px phone screen');
 }
 async function stable(p) { await p.waitForFunction(() => ![...document.querySelectorAll('.ca button')].some(x => /…$/.test(x.textContent ?? ''))); await p.waitForTimeout(200); }

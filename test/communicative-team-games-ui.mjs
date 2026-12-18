@@ -20,7 +20,13 @@ const shot = (p, name, options = {}) => p.screenshot({ path: `${SHOTS}/${name}.p
 // Learners use phones: nothing in an activity may reach past the edge of the screen.
 async function fitsPhone(p) {
   await p.evaluate(() => Promise.all(document.getAnimations().filter(x => x.effect?.getTiming().iterations !== Infinity).map(x => x.finished.catch(() => {}))));
-  const wide = await p.evaluate(() => [...document.querySelectorAll('.ca, .ca *')].filter(x => { const r = x.getBoundingClientRect(); return r.width > 1 && (r.right > innerWidth + 1 || r.left < -1); }).map(x => `${x.tagName}.${String(x.className).slice(0, 40)} ${Math.round(x.getBoundingClientRect().left)}–${Math.round(x.getBoundingClientRect().right)} of ${innerWidth}, scrollX ${scrollX}`));
+  // A screen that is still sliding into place can be caught part-way, so look again for a moment before failing.
+  let wide = [];
+  for (let tries = 0; tries < 10; tries++) {
+    wide = await p.evaluate(() => [...document.querySelectorAll('.ca, .ca *')].filter(x => { const r = x.getBoundingClientRect(); return r.width > 1 && (r.right > innerWidth + 1 || r.left < -1); }).map(x => `${x.tagName}.${String(x.className).slice(0, 40)} ${Math.round(x.getBoundingClientRect().left)}–${Math.round(x.getBoundingClientRect().right)} of ${innerWidth}, scrollX ${scrollX}`));
+    if (!wide.length) break;
+    await p.waitForTimeout(250);
+  }
   assert.deepEqual(wide, [], 'the activity fits a 390 px phone screen');
 }
 // A screenshot scrolled to the part that matters. The page never moves sideways on a phone.
@@ -297,8 +303,25 @@ try {
   await out.locator('.page:has(.pa-tg-grid)').nth(0).screenshot({ path: `${SHOTS}/4.13-paired-crossword-print-a.png` });
   await out.locator('.page:has(.pa-tg-grid)').nth(1).screenshot({ path: `${SHOTS}/4.13-paired-crossword-print-b.png` });
   await out.locator('.page:has(.pa-tg-hang)').first().screenshot({ path: `${SHOTS}/4.14-hangman-print.png` });
+  // With the answer key, the teacher gets the hangman words and both crossword halves there, and only there.
+  const keyed = await t.evaluate(async () => {
+    const { pairFixture } = await import('/test/communicative-pair-fixtures.ts'), { ACTIVITY_LABELS } = await import('/src/communicative/model.ts');
+    const { flattenTask } = await import('/src/lib/worksheet.ts'), { worksheetHtml } = await import('/src/lib/worksheetHtml.ts');
+    const items = ['backToBoard', 'pairedCrossword', 'hangman'].map(kind => ({ kind: 'task', task: flattenTask({ title: ACTIVITY_LABELS[kind], instructions: 'Play with your class.', content: { type: 'doc', content: [pairFixture(kind)] } }) }));
+    return worksheetHtml('Games for pairs, groups and teams', items, { media: {}, header: true, key: true, paper: 'A4', columns: 1, accent: '#5b8881', className: 'Synthetic test class', level: 'B1' });
+  });
+  await out.setContent(keyed, { waitUntil: 'domcontentloaded' }); await out.waitForFunction(() => window.__laidOut, { timeout: 30000 });
+  const key = await out.evaluate(() => ({
+    key: [...document.querySelectorAll('.unit.key')].map(x => x.innerText).join('\n'),
+    hang: [...document.querySelectorAll('.page')].filter(p => p.querySelector('.pa-tg-hang')).map(p => p.innerText).join('\n'),
+  }));
+  assert.match(key.key, /Words\s*1 airport, 2 ice cream, 3 ticket/, 'the hangman words are in the answer key');
+  for (const w of wordsOn('across')) assert.match(key.key, new RegExp(`Across \\(A\\)[^\\n]*\\b${w.word}\\b`, 'i'));
+  for (const w of wordsOn('down')) assert.match(key.key, new RegExp(`Down \\(B\\)[^\\n]*\\b${w.word}\\b`, 'i'));
+  assert.doesNotMatch(key.hang, /airport|ice cream|ticket/i, 'the hangman sheet still never shows a word');
+  await out.locator('.page:has(.unit.key)').first().screenshot({ path: `${SHOTS}/4.14-hangman-answer-key.png` });
   await out.close();
-  pass('the word list, separate A and B grids and the hangman sheet print in the house style');
+  pass('the word list, separate A and B grids and the hangman sheet print in the house style, with the words in the answer key');
 
   // Editor: the Add gallery offers all three, and each one opens ready to fill in.
   current = 'editor';
@@ -334,8 +357,14 @@ try {
   await node.getByLabel('Wrong guesses allowed').waitFor();
   // The list opens a moment after the click, so wait for its options before reading them.
   const playWith = t.getByRole('listbox', { name: 'Play with' }).getByRole('option');
-  await node.getByRole('button', { name: 'Play with', exact: true }).click();
-  await playWith.first().waitFor();
+  // The editor can still be settling after the insert, so a click may land before the button is ready: try again.
+  for (let tries = 0; ; tries++) {
+    const button = node.getByRole('button', { name: 'Play with', exact: true });
+    await button.scrollIntoViewIfNeeded(); await button.click();
+    if (await playWith.first().waitFor({ timeout: 3000 }).then(() => true, () => false)) break;
+    if (tries === 3) throw new Error('The Play with list did not open.');
+    await t.keyboard.press('Escape');
+  }
   assert.deepEqual(await playWith.allInnerTexts(), ['Whole class', 'Pairs or groups', 'Individual learners'], 'hangman offers the class, groups and learners on their own');
   await t.keyboard.press('Escape');
   await node.scrollIntoViewIfNeeded();
