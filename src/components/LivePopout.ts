@@ -8,6 +8,16 @@ type PopoutOptions = { title?: string; width?: number; height?: number; classNam
 export const POPOUT_SIZES: PopoutSize[] = ['compact', 'standard', 'wide'];
 /** The layout follows the window's real size, so a window the teacher drags smaller turns compact too. */
 export function popoutLayout(width: number, height: number): PopoutSize { return height < 200 || width < 300 ? 'compact' : width >= 720 ? 'wide' : 'standard'; }
+/**
+ * Where live answers go. The teacher’s own window is never part of what learners see; the page is, while it is
+ * presented or while the teacher shares their screen in a call. Then the page keeps them off it.
+ */
+export function liveAnswersPlace({ present, popped, sharing }: { present: boolean; popped: boolean; sharing: boolean }): { render: boolean; page: 'panel' | 'window-note' | 'share-note' | 'nothing' } {
+  if (popped) return { render: true, page: present || sharing ? 'nothing' : 'window-note' };
+  if (present) return { render: false, page: 'nothing' };
+  if (sharing) return { render: false, page: 'share-note' };
+  return { render: true, page: 'panel' };
+}
 const storedSize = (key?: string): PopoutSize | null => { try { const value = key ? localStorage.getItem(`elt.popoutSize.${key}`) : null; return value === 'compact' || value === 'standard' || value === 'wide' ? value : null; } catch { return null; } };
 
 // The portal keeps the original React state, live callbacks and permissions.
@@ -69,6 +79,8 @@ export function useLivePopout(sessionKey: string, { title = 'Live teaching contr
     try { if (sizeKey) localStorage.setItem(`elt.popoutSize.${sizeKey}`, next); } catch { /* private browsing */ }
     const other = current.current;
     if (other && !other.closed && sizes) { try { other.resizeTo(sizes[next].width, sizes[next].height); } catch { /* the browser keeps its size */ } }
+    // The layout follows the choice at once, even where the browser won’t resize the window; dragging it re-measures.
+    if (other && !other.closed) other.document.body.dataset.size = next;
     setLayout(next);
   }, [sizeKey, sizes]);
   useEffect(() => {

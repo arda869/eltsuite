@@ -113,7 +113,7 @@ import { PaperPane } from '../lessons/PaperPane';
 import { useSheet } from '../lessons/useSheet';
 import { firstPage, LessonBoard } from '../components/LessonBoard';
 import { LivePanel } from '../components/LivePanel';
-import { useLivePopout } from '../components/LivePopout';
+import { liveAnswersPlace, useLivePopout } from '../components/LivePopout';
 import { LIVE_POPOUT_SIZES, PopoutSizeSwitch } from '../components/PopoutSizeSwitch';
 import { useEngine } from '../lib/callEngine';
 import { JoinProjector } from '../components/JoinProjector';
@@ -1211,8 +1211,10 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
                 </div>
               </div>
   ) : null;
-  // Presenting is what learners see, so live answers open in their own window there, never on the shared screen.
-  const livePanel = task && draft && teachingHere && !editWhileTeaching && !preview && previewKey && (!present || !!popout) ? (
+  // Presenting, or sharing the screen in a call, is what learners see: live answers stay in the teacher’s own window then.
+  const liveReady = !!(task && draft && teachingHere && !editWhileTeaching && !preview && previewKey);
+  const livePlace = liveAnswersPlace({ present, popped: !!popout, sharing: sharingScreen });
+  const livePanel = task && draft && previewKey && liveReady && livePlace.render ? (
             <LivePanel
               classId={classId}
               taskId={task.id}
@@ -1505,7 +1507,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
               </div>
             </Fragment>))}
             {!viewer&&!teachingHere&&!preview&&<TaskInsert label="Add at the end" text="Add a task" ai={aiPilot&&!isFile} hub open={openTaskInsert==='end'} onOpenChange={open=>setOpenTaskInsert(open?'end':null)} onChoose={kind=>void insertAt(null,kind)}/>}
-          </nav>} settings={<>{livePanel && (popout ? <aside className="task-side live-panel live-popout-placeholder"><span className="live-popout-note"><b>Live answers are in their own window.</b> Move it to your other screen. Docking brings it back here, at the same place.</span><button type="button" className="btn small-btn" onClick={() => popout?.window.focus()}>Show the window</button><button type="button" className="btn small-btn" onClick={dock}>Dock back</button></aside> : sharingScreen ? <aside className="task-side live-panel live-popout-placeholder" aria-label="Live answers"><span className="live-popout-note"><b>Live answers are hidden while you share your screen.</b> Learners can’t see them. Open them in their own window to keep watching.</span><button type="button" className="btn small-btn" onClick={() => void popOut()}>Open in a separate window</button></aside> : livePanel)}
+          </nav>} settings={<>{liveReady && (livePlace.page === 'window-note' ? <aside className="task-side live-panel live-popout-placeholder"><span className="live-popout-note"><b>Live answers are in their own window.</b> Move it to your other screen. Docking brings it back here, at the same place.</span><button type="button" className="btn small-btn" onClick={() => popout?.window.focus()}>Show the window</button><button type="button" className="btn small-btn" onClick={dock}>Dock back</button></aside> : livePlace.page === 'share-note' ? <aside className="task-side live-panel live-popout-placeholder" aria-label="Live answers"><span className="live-popout-note"><b>Live answers are hidden while you share your screen.</b> Learners can’t see them. Open them in their own window to keep watching.</span><button type="button" className="btn small-btn" onClick={() => void popOut()}>Open in a separate window</button></aside> : livePlace.page === 'panel' ? livePanel : null)}
 {task && draft && viewer && (
             <aside className="task-side" aria-label="Viewing">
               <span className="eyebrow">Viewing</span>

@@ -140,7 +140,7 @@ jobs:
         run: node test/inline-pdf-audit.mjs
       - name: December editor, activity and A4 regression checks
         run: |
-          node --test test/a4-fit-model.test.mjs test/suite-script.test.mjs test/suite-script-apply.test.mjs test/suite-script-export.test.mjs test/suite-script-copy.test.mjs test/suite-script-resolve.test.mjs test/suite-script-own-ai.test.mjs
+          node --test test/a4-fit-model.test.mjs test/suite-script.test.mjs test/suite-script-apply.test.mjs test/suite-script-export.test.mjs test/suite-script-copy.test.mjs test/suite-script-resolve.test.mjs test/suite-script-own-ai.test.mjs test/live-answers-place.test.mjs
           node test/communicative-december.mjs
           node test/a4-fit-ui.mjs
           node test/suite-script-structure-ui.mjs
