@@ -483,6 +483,7 @@ section.dz-row, .dz-row-wait { margin: 4px 0 18px; min-height: 236px; }
    (.scrim > .dialog, WinHead), with Designer's colour. Controls are 36 px; spacing 4 to 32 px. */
 html:root .dialog.dz-win { width: min(880px, 100%); max-height: calc(100dvh - 52px); overflow: auto; outline: none; }
 html:root .dialog.dz-win.dz-export { width: min(960px, 100%); }
+html:root .dialog.dz-win.dz-bulk { width: min(1080px, 100%); }
 html:root .dialog.dz-win.dz-small { width: min(480px, 100%); }
 .dz-win { --dz: #6d5bd0; --dz-soft: color-mix(in srgb, var(--dz) 12%, #fff); --dz-line: rgba(38, 36, 32, 0.12); --dz-ink: #262420; --dz-muted: #625d56; --dz-panel: #fff; }
 .dz-win-body { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
@@ -500,6 +501,7 @@ html:root .dialog.dz-win.dz-small { width: min(480px, 100%); }
 .dz-win .dz-field { font-size: 13px; }
 .dz-win .dz-field input, .dz-win .dz-field select, .dz-win .dz-field textarea { min-height: 36px; box-sizing: border-box; }
 .dz-win .dz-field textarea { font: 14px/1.45 var(--sans); resize: vertical; width: 100%; }
+.dz-win textarea.dz-bulk-paste { height: 120px; min-height: 72px; max-height: 240px; font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre; overflow: auto; }
 .dz-win .dz-field-row, .dz-win .dz-radios > label.dz-field-row { flex-direction: row; align-items: center; gap: 12px; }
 .dz-stack { display: flex; flex-direction: column; gap: 4px; }
 .dz-win .dz-field-row > span { flex: 0 0 auto; min-width: 112px; }
@@ -564,6 +566,25 @@ html:root .dialog.dz-win.dz-small { width: min(480px, 100%); }
 .dz-problem p { margin: 0; }
 .dz-problem-acts { display: flex; gap: 8px; flex-wrap: wrap; }
 
+/* Making in bulk: every row, with its state. Rows already made can't be changed. */
+.dz-bulk-rows { display: flex; flex-direction: column; gap: 8px; }
+.dz-bulk-sum { margin: 0; font: 600 13px var(--sans); color: var(--dz-muted); }
+.dz-bulk-scroll { max-height: 300px; overflow: auto; border-radius: 12px; box-shadow: inset 0 0 0 1px var(--dz-line); }
+.dz-bulk-scroll table { width: 100%; border-collapse: collapse; font: 13px var(--sans); }
+.dz-bulk-scroll th, .dz-bulk-scroll td { padding: 4px 8px; border-bottom: 1px solid var(--dz-line); text-align: left; vertical-align: top; }
+.dz-bulk-scroll thead th { position: sticky; top: 0; z-index: 1; background: #f6f5f2; font: 800 11px var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--dz-muted); padding: 8px; }
+.dz-bulk-scroll tbody th { width: 40px; font: 600 12px var(--sans); color: var(--dz-muted); padding-top: 12px; }
+.dz-bulk-scroll td input { width: 100%; min-width: 96px; height: 30px; box-sizing: border-box; padding: 0 8px; border-radius: 6px; border: 1px solid transparent; background: transparent; font: 13px var(--sans); color: var(--dz-ink); }
+.dz-bulk-scroll td input:hover:not(:disabled), .dz-bulk-scroll td input:focus { border-color: var(--dz-line); background: #fff; outline: none; }
+.dz-bulk-scroll td input:focus { box-shadow: 0 0 0 2px var(--dz); }
+.dz-bulk-scroll td input:disabled { color: var(--dz-muted); }
+.dz-bulk-scroll tr.s-attention { background: #fbf4e6; }
+.dz-bulk-scroll td small { display: block; margin-top: 4px; max-width: 260px; color: #7a4b16; line-height: 1.4; }
+.dz-chip { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 999px; font: 700 11.5px var(--sans); white-space: nowrap; margin-top: 4px; }
+.dz-chip.ready { background: #e3f0e4; color: #2f6b3c; }
+.dz-chip.attention { background: #f6e2c4; color: #7a4b16; }
+.dz-chip.made { background: #ebe8f8; color: #4d3fa6; }
+
 /* Page settings: margins and guides, and the guides on the page. */
 .dz-num.wide .dz-num-l { width: auto; min-width: 72px; padding: 0 4px 0 12px; text-align: left; font-weight: 600; white-space: nowrap; }
 .dz-num.wide input { text-align: right; }
@@ -622,4 +643,20 @@ html:root .dialog.dz-win.dz-small { width: min(480px, 100%); }
   .dz-win .win-sub { font-size: 13.5px; }
   .dz-sub-opts { margin-left: 0; }
   .dz-warn-list ul { max-height: none; }
+  /* Each row of the table is a card: its number and state first, then its cells, one under another. */
+  .dz-bulk-scroll { max-height: none; overflow: visible; box-shadow: none; border-radius: 0; }
+  .dz-bulk-scroll table, .dz-bulk-scroll tbody { display: block; }
+  .dz-bulk-scroll thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .dz-bulk-scroll tbody { display: flex; flex-direction: column; gap: 8px; }
+  .dz-bulk-scroll tbody tr { display: grid; grid-template-columns: auto 1fr; gap: 4px 8px; align-items: start; padding: 12px; border-radius: 12px; box-shadow: inset 0 0 0 1px var(--dz-line); }
+  .dz-bulk-scroll tbody th, .dz-bulk-scroll tbody td { display: block; padding: 0; border: 0; }
+  .dz-bulk-scroll tbody th { width: auto; padding: 3px 0 0; font-size: 13px; text-transform: none; letter-spacing: 0; }
+  .dz-bulk-scroll tbody th::before { content: 'Row '; }
+  .dz-bulk-scroll td.dz-bulk-state { order: -1; grid-column: 2; justify-self: start; }
+  .dz-bulk-scroll tbody th { order: -2; }
+  .dz-bulk-scroll td.dz-bulk-state .dz-chip { margin-top: 0; }
+  .dz-bulk-scroll td.dz-bulk-state small { max-width: none; }
+  .dz-bulk-scroll td[data-label] { grid-column: 1 / -1; }
+  .dz-bulk-scroll td[data-label]::before { content: attr(data-label); display: block; margin: 4px 0 2px; font: 600 12px var(--sans); color: var(--dz-muted); }
+  .dz-bulk-scroll td input { height: 36px; border-color: var(--dz-line); background: #fff; }
 }

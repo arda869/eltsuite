@@ -550,6 +550,7 @@ function PageProps({ cx }: { cx: Ctx }) {
         <Colour label="Background" value={p.bg || '#ffffff'} onChange={(c) => cx.setPage({ bg: c })} accent={cx.accent} />
         <div className="dz-guide-add">
           <button type="button" className="btn" onClick={() => cx.openWin('resize')}>Make a resized copy…</button>
+          <button type="button" className="btn" onClick={() => cx.openWin('bulk')}>Make in bulk…</button>
         </div>
       </Sec>
       <MarginsAndGuides cx={cx} />

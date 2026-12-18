@@ -26,6 +26,7 @@ import { FACES, POSES, THINGS } from './art/art';
 import { CharacterBar } from './CharacterBar';
 import { ResizeDialog } from './ResizeDialog';
 import { ExportDialog } from './ExportDialog';
+import { BulkDialog } from './BulkDialog';
 import { pageDescription, safeArea, SAFE_MM } from './checks';
 import type { Measure } from './textFit';
 import { fmtMm } from './units';
@@ -1128,6 +1129,7 @@ export function DesignFile({ d, canEdit, toolSlot }: { d: SharedDoc; canEdit: bo
     { label: 'Move down', icon: 'next', disabled: i === (pages?.length ?? 1) - 1, onClick: () => void movePage(p, 1) },
     'sep',
     { label: 'Make a resized copy…', icon: 'copyall', hint: 'a new file', onClick: () => (setPageId(p.id), setWin('resize')) },
+    { label: 'Make in bulk…', icon: 'table', hint: 'one page for each row', onClick: () => (setPageId(p.id), setWin('bulk')) },
     // On a phone the page's settings (size, margins and guides) open as a sheet from here.
     ...(phone ? [{ label: mode === 'storyboard' ? 'Panel settings' : 'Page settings', icon: 'settings', hint: 'size, margins and guides', onClick: () => (setPageId(p.id), setSelIds([]), setDrawer(null), setPropsOpen(true)) } as MenuItem] : []),
     'sep',
@@ -1536,6 +1538,7 @@ export function DesignFile({ d, canEdit, toolSlot }: { d: SharedDoc; canEdit: bo
       <p className="sr-only" role="status" aria-live="polite">{said}</p>
       {win === 'resize' && <ResizeDialog cx={cx} measure={measure} onClose={() => setWin('')} />}
       {win === 'export' && <ExportDialog cx={cx} onClose={() => setWin('')} />}
+      {win === 'bulk' && <BulkDialog cx={cx} onClose={() => setWin('')} />}
     </div>
   );
 }
