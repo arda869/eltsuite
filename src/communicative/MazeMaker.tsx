@@ -57,7 +57,7 @@ const labelOf = (d: MazeDraft) => { const words = new Map([...d.path, ...d.wrong
 
 const CHECKS: { check: MazeCheck; label: (d: MazeDraft) => string }[] = [
   { check: 'route', label: d => d.kind === 'sounds' ? `One way out, through all ${d.path.length} phrases in order, each turn matching its sound` : `One way out, through all ${d.path.length} words in order` },
-  { check: 'wrong', label: d => `All ${d.wrong.length} wrong ${d.wrong.length === 1 ? 'turn leads' : 'turns lead'} to dead ends` },
+  { check: 'wrong', label: d => d.wrong.length === 1 ? 'The wrong turn leads to a dead end' : d.wrong.length ? `All ${d.wrong.length} wrong turns lead to dead ends` : 'Every wrong turn leads to a dead end' },
   { check: 'words', label: () => 'Every word is in the maze once' },
   { check: 'fit', label: () => 'Fits on one A4 page with the instruction' },
 ];
