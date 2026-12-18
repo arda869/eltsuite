@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ClipboardEvent, type InputHTMLAttributes, type KeyboardEvent, type MouseEvent } from 'react';
 import { plainText, type ActivityItem, type ActivityKind } from './model';
+import { pairGridColumns } from './PairActivitySettings';
 
 // The items of an activity as a small spreadsheet: type, press Tab to move on, Enter to go down, and paste
 // straight from Excel or Google Sheets (many rows and columns at once). Select several cells with Shift or by
@@ -35,7 +36,7 @@ export function gridColumns(kind: ActivityKind): GridColumn[] {
     case 'guessChart': return [main('Write…', 'the name of a food you’re trying to cut down on')];
     case 'opinion': return [main('Statement', 'Something to agree or disagree with')];
     case 'taboo': return [main('Word', 'The word to describe'), { key: 'taboo', label: 'Taboo words', width: '1.6fr', placeholder: 'Up to five, separated by ,', get: i => (i.taboo ?? []).join(', ') }];
-    default: return [];
+    default: return pairGridColumns(kind);
   }
 }
 
