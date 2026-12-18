@@ -37,7 +37,7 @@ function validatePairActivity(c, issue) {
     c.items.forEach((item, n) => {
       if (!item.match?.trim() && !item.matchPicture?.src) issue(`items.${n}.match`, `Pair ${n + 1} needs its other half. Add the partner\u2019s card under \u201CPairs\u201D.`);
     });
-    if (new Set(c.items.map((item) => `${textOf(item).toLowerCase()}\0${(item.match ?? "").trim().toLowerCase()}`)).size !== c.items.length) issue("items", "Make each pair different, so every card has one right partner.");
+    if (new Set(c.items.map((item) => [textOf(item).toLowerCase(), item.picture?.src ?? "", (item.match ?? "").trim().toLowerCase(), item.matchPicture?.src ?? ""].join("\0"))).size !== c.items.length) issue("items", "Make each pair different, so every card has one right partner.");
     if (c.settings.mode === "individual") issue("mode", "Learners look for a partner among their classmates. Choose Whole class, or Pairs or groups.");
   }
   if (c.kind === "caseConference") {

@@ -215,6 +215,14 @@ test('4.10 everyone gets one private half; a match counts only when both confirm
   assert.equal(teacherReopen.partners.matches.length, 0);
 });
 
+test('4.10 pairs made only of pictures are valid when the pictures differ', () => {
+  const pic = n => ({ src: `https://example.com/half-${n}.png`, alt: `Half ${n}` });
+  const c = { ...partnerCards(), items: [1, 2, 3].map(n => ({ id: 'p' + n, title: '', match: '', picture: pic(n), matchPicture: pic(n + 10) })) };
+  assert.deepEqual(validateActivity(c), []);
+  const same = { ...c, items: c.items.map(item => ({ ...item, picture: pic(1), matchPicture: pic(11) })) };
+  assert.ok(validateActivity(same).some(issue => /each pair different/.test(issue.message)));
+});
+
 test('4.10 an odd number makes one group of three, and a late learner gets the missing half', () => {
   const c = partnerCards();
   const five = six.slice(0, 5);
