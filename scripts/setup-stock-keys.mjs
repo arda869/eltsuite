@@ -5,6 +5,9 @@
 //
 // The deploy runs this after the server functions are deployed, so it can read the callable's real
 // runtime identity (.github/workflows/deploy.yml, "Prepare the stock key slots").
+// adminStockKeys sets no serviceAccount of its own, so that identity is the project's default
+// runtime account, which most functions share, as the AI routing lab's keys are. Giving the stock
+// callables their own account would narrow this; it is left for when stock search is built.
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import { STOCK_SECRETS } from '../functions/stock/services.js';
