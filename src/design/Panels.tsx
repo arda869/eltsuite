@@ -549,7 +549,8 @@ function PageProps({ cx }: { cx: Ctx }) {
         </div>
         <Colour label="Background" value={p.bg || '#ffffff'} onChange={(c) => cx.setPage({ bg: c })} accent={cx.accent} />
         <div className="dz-guide-add">
-          <button type="button" className="btn" onClick={() => cx.openWin('resize')}>Make a resized copy…</button>
+          {/* A resized copy is a new file, and only teachers make files. */}
+          {!cx.learnerUser && <button type="button" className="btn" onClick={() => cx.openWin('resize')}>Make a resized copy…</button>}
           <button type="button" className="btn" onClick={() => cx.openWin('bulk')}>Make in bulk…</button>
         </div>
       </Sec>

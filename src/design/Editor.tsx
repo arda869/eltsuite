@@ -1128,7 +1128,8 @@ export function DesignFile({ d, canEdit, toolSlot }: { d: SharedDoc; canEdit: bo
     { label: 'Move up', icon: 'prev', disabled: i === 0, onClick: () => void movePage(p, -1) },
     { label: 'Move down', icon: 'next', disabled: i === (pages?.length ?? 1) - 1, onClick: () => void movePage(p, 1) },
     'sep',
-    { label: 'Make a resized copy…', icon: 'copyall', hint: 'a new file', onClick: () => (setPageId(p.id), setWin('resize')) },
+    // A resized copy is a new file, and only teachers make files.
+    ...(isLearnerEmail(auth.currentUser?.email) ? [] : [{ label: 'Make a resized copy…', icon: 'copyall', hint: 'a new file', onClick: () => (setPageId(p.id), setWin('resize')) } as MenuItem]),
     { label: 'Make in bulk…', icon: 'table', hint: 'one page for each row', onClick: () => (setPageId(p.id), setWin('bulk')) },
     // On a phone the page's settings (size, margins and guides) open as a sheet from here.
     ...(phone ? [{ label: mode === 'storyboard' ? 'Panel settings' : 'Page settings', icon: 'settings', hint: 'size, margins and guides', onClick: () => (setPageId(p.id), setSelIds([]), setDrawer(null), setPropsOpen(true)) } as MenuItem] : []),
