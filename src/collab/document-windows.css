@@ -30,4 +30,23 @@
 .ps-dialog .ps-body { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding-right: 3px; }
 .ps-dialog .ps-foot,.ps-dialog .ps-tabs,.ps-dialog h2 { flex: none; }
 @media (max-width: 520px) { .document-find.document-find { grid-template-columns: minmax(0,1fr); } .document-find .document-find-navigation,.document-find .document-find-actions { justify-content: flex-end; } }
+/* Find and replace: options, formatting filters, special characters (DocumentEditingTools.tsx). */
+.document-find.document-find > label:not(.document-find-case), .document-find-more > label { align-items: stretch; }
+.document-find-more > summary { display: flex; align-items: center; gap: 8px; list-style: none; }
+.document-find-more > summary::-webkit-details-marker { display: none; }
+.document-find-more[open] > summary .ui-chevron.is-side { transform: none; }
+.document-find-on { margin-left: auto; padding: 0 8px; border-radius: 8px; background: color-mix(in srgb, var(--accent, #c8764a) 14%, var(--paper)); color: var(--accent-text, var(--ink)); font-weight: 600; }
+.document-find .document-find-options { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; }
+.document-find .document-find-options > label { flex-direction: row; align-items: center; gap: 8px; margin: 0; font-size: 12px; }
+.document-find .document-find-error { color: var(--danger, #b3261e); }
+.document-find .document-find-preview { grid-column: 1 / -1; margin: 0; font-size: 12px; color: var(--muted); }
+.document-find-format { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; }
+.document-find-format > span { width: 100%; color: var(--muted); }
+.document-find-more .document-find-chip { display: inline-flex; flex-direction: row; justify-content: flex-start; align-items: center; gap: 4px; margin: 0; }
+.document-find-note { margin: 4px 0 8px; color: var(--muted); font-size: 12px; }
+.document-find-codes { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-bottom: 8px; }
+.document-find.document-find .document-find-codes button { display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 0 8px; text-align: left; border-color: var(--hair); }
+.document-find-codes code { min-width: 44px; font: 600 12px/1 ui-monospace, Consolas, monospace; color: var(--accent-text, var(--ink)); }
+.document-find-codes span { color: var(--ink); }
+@media (max-width: 520px) { .document-find .document-find-options, .document-find-codes { grid-template-columns: 1fr; } }
 .ps-running .btn { align-self: flex-start; }
