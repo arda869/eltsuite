@@ -3,13 +3,13 @@ import { compareVersions } from './comparison.js';
 import { HttpsError } from 'firebase-functions/v2/https';
 import { FieldValue } from 'firebase-admin/firestore';
 const randomInt = (min, max) => { if (max === undefined) { max = min; min = 0; } const range = max - min, limit = Math.floor(4294967296 / range) * range, buffer = new Uint32Array(1); do { globalThis.crypto.getRandomValues(buffer); } while (buffer[0] >= limit); return min + buffer[0] % range; };
-import { configFromNode, configForLearner, initialActivity, stateForLearner, transition, validateActivity, bingoCards, oppositePairs, withRoll } from './engine.js';
+import { configFromNode, configForLearner, initialActivity, stateForLearner, transition, validateActivity, bingoCards, oppositePairs, withRoll, PAIR_PERSONAL_COMMANDS, pairJoin, sealRoomState, unsealRoomState, hasSealedPart } from './engine.js';
 
 const validId = id => typeof id === 'string' && /^[A-Za-z0-9_-]{1,150}$/.test(id);
 const teacherOf = (c, uid) => c.teacherId === uid || c.coTeachers?.[uid]?.role === 'co';
 const deny = () => new HttpsError('permission-denied', 'This activity is not available to you.');
 const clone = value => JSON.parse(JSON.stringify(value));
-const personalCommands = new Set(['answer','opinion','summary','found','mark','claim','agree','mazeStep','mazeRestart','logicMark','clue','checkResponse','finishResponse','submitForm']);
+const personalCommands = new Set(['answer','opinion','summary','found','mark','claim','agree','mazeStep','mazeRestart','logicMark','clue','checkResponse','finishResponse','submitForm', ...PAIR_PERSONAL_COMMANDS]);
 const changed = () => new HttpsError('aborted', 'The activity changed. Wait for the update, then try again.');
 
 
@@ -36,6 +36,22 @@ function writeViews(tx, run, roomId, room, context) {
     roomId, roomName: room.name, config: projectPictures(configForLearner(room.config, room.state, p.id),context), state: stateForLearner(room.config, room.state, p.id),
     pending: false,
   }));
+}
+
+// Sealed bids: the amounts are kept in sealed/{roomId}, which no browser can read (no rule allows it),
+// until the teacher reveals them. The canonical room, which teachers can read, holds who has bid.
+const sealedRef = (run, roomId) => run.collection('sealed').doc(roomId);
+async function readSealed(tx, run, rooms) {
+  const wanted = rooms.filter(r => r.data && hasSealedPart(r.data.config));
+  if (!wanted.length) return;
+  const snaps = await tx.getAll(...wanted.map(r => sealedRef(run, r.id)));
+  wanted.forEach((r, n) => { r.data.state = unsealRoomState(r.data.config, r.data.state, snaps[n].data()); });
+}
+function writeRoom(tx, ref, run, roomId, room, context) {
+  const { state, sealed } = sealRoomState(room.config, room.state);
+  tx.set(ref, clone({ ...room, state }));
+  if (sealed) tx.set(sealedRef(run, roomId), clone(sealed));
+  writeViews(tx, run, roomId, room, context);
 }
 
 export async function runCommunicativeActivity(db, auth, data, now = Date.now()) {
@@ -81,12 +97,12 @@ export async function runCommunicativeActivity(db, auth, data, now = Date.now())
       const oldRooms = existing.get('roomIds') ?? [];
       const oldSnapshots = oldRooms.length ? await tx.getAll(...oldRooms.map(id => a.run.collection('rooms').doc(id))) : [];
       for (const uid of new Set([...oldSnapshots.flatMap(s => (s.get('state.people') ?? []).map(p => p.id)), ...(existing.get('unassigned') ?? []).map(p => p.id)])) if (!people.some(p => p.id === uid)) tx.delete(a.run.collection('views').doc(uid));
-      for (const roomId of oldRooms) if (!rooms.some(r => r.id === roomId)) tx.delete(a.run.collection('rooms').doc(roomId));
+      for (const roomId of oldRooms) if (!rooms.some(r => r.id === roomId)) { tx.delete(a.run.collection('rooms').doc(roomId)); tx.delete(sealedRef(a.run, roomId)); }
       for (const room of rooms) {
         let state = initialActivity(config, room.people);
         state = transition(config, state, { type: 'start' }, { id: a.uid, teacher: true }, now);
         const value = { name: room.name, config, state };
-        tx.set(a.run.collection('rooms').doc(room.id), clone(value)); writeViews(tx, a.run, room.id, value,a.context);
+        writeRoom(tx, a.run.collection('rooms').doc(room.id), a.run, room.id, value, a.context);
       }
       for (const p of people.filter(p => !distributed.has(p.id))) tx.set(a.run.collection('views').doc(p.id), { pending: true, message: 'Your teacher will choose a group for you.' });
       tx.set(a.run, { itemId: data.itemId, taskId: data.taskId, activityId: data.activityId, groupSetId, roomIds: rooms.map(r => r.id), unassigned: people.filter(p => !distributed.has(p.id)), updatedAt: FieldValue.serverTimestamp() });
@@ -124,12 +140,14 @@ export async function runCommunicativeActivity(db, auth, data, now = Date.now())
         return { shown: true };
       }
       if (!['reveal', 'end', 'reset'].includes(data.command?.type)) throw deny();
-      for (const snap of snapshots) {
-        const room = snap.data();
+      const loaded = snapshots.map(snap => ({ id: snap.id, data: snap.data() }));
+      await readSealed(tx, a.run, loaded);
+      for (const [n, snap] of snapshots.entries()) {
+        const room = loaded[n].data;
         if (data.revisions?.[snap.id] !== room.state.seq) throw new HttpsError('aborted', 'A group has updated. Wait for the update, then try again.');
         room.state = transition(room.config, room.state, data.command, { id: a.uid, teacher: true }, now);
         if (new TextEncoder().encode(JSON.stringify(room)).length > 950000) throw new HttpsError('resource-exhausted','This activity has reached its shared response limit. Keep extra details short, or use smaller groups.');
-    tx.set(snap.ref, clone(room)); writeViews(tx, a.run, snap.id, room,a.context);
+    writeRoom(tx, snap.ref, a.run, snap.id, room, a.context);
       }
       tx.update(a.run, { updatedAt: FieldValue.serverTimestamp() });
       return { updated: snapshots.length };
@@ -172,6 +190,7 @@ export async function runCommunicativeActivity(db, auth, data, now = Date.now())
       if (!roomIds.includes(data.roomId)) throw deny();
       const to = snapshots.find(s => s.id === data.roomId), room = to?.data();
       if (!room) throw deny();
+      await readSealed(tx, a.run, [{ id: data.roomId, data: room }]);
       if (snapshots.some(s => s.get('state.people')?.some(p => p.id === data.learnerUid))) throw new HttpsError('failed-precondition', 'This learner already has a group. Reset the activity to change its groups.');
       const p = { id: data.learnerUid, learnerId: person.id, name: String(person.get('displayName') || 'Learner') };
       if (room.config.settings.teamScoring) {
@@ -189,7 +208,8 @@ export async function runCommunicativeActivity(db, auth, data, now = Date.now())
       }
       if (room.config.kind === 'cue' && room.config.items.length) room.state.assignments[p.id] = [room.config.items[(room.state.people.length - 1) % room.config.items.length].id];
       if (room.config.kind === 'spot') room.state.assignments[p.id] = [String((room.state.people.length - 1) % 2)];
-      room.state.seq++; tx.set(to.ref, clone(room)); writeViews(tx, a.run, data.roomId, room,a.context);
+      pairJoin(room.config, room.state, p);
+      room.state.seq++; writeRoom(tx, to.ref, a.run, data.roomId, room, a.context);
       tx.update(a.run, { unassigned: (meta.get('unassigned') ?? []).filter(p => p.id !== data.learnerUid), updatedAt: FieldValue.serverTimestamp() });
     });
     return { joined: true };
@@ -200,6 +220,7 @@ export async function runCommunicativeActivity(db, auth, data, now = Date.now())
     if (!meta.exists || !snap.exists || !(meta.get('roomIds') ?? []).includes(data.roomId)) throw deny();
     const room = snap.data();
     if (!a.teacher && !room.state.people.some(p => p.id === a.uid)) throw deny();
+    await readSealed(tx, a.run, [{ id: data.roomId, data: room }]);
     const personal = !a.teacher && personalCommands.has(data.command.type);
     const actorRevision = room.state.actorRevisions?.[a.uid] ?? 0;
     const hasPersonalEnvelope = data.expectedStartedAt !== undefined || data.expectedActorRevision !== undefined || data.expectedOrder !== undefined;
@@ -223,7 +244,7 @@ export async function runCommunicativeActivity(db, auth, data, now = Date.now())
     catch (e) { throw new HttpsError('failed-precondition', e.message || 'Try the next step.'); }
     if (personal) room.state.actorRevisions = {...room.state.actorRevisions, [a.uid]: actorRevision + 1};
     if (new TextEncoder().encode(JSON.stringify(room)).length > 950000) throw new HttpsError('resource-exhausted','This activity has reached its shared response limit. Keep extra details short, or use smaller groups.');
-    tx.set(snap.ref, clone(room)); writeViews(tx, a.run, data.roomId, room,a.context);
+    writeRoom(tx, snap.ref, a.run, data.roomId, room, a.context);
     tx.update(a.run, { updatedAt: FieldValue.serverTimestamp() });
     return { seq: room.state.seq };
   });
