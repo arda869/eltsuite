@@ -299,9 +299,13 @@ export function transition(c: ActivityConfig, state: ActivityState, a: ActivityA
       running(); if (c.kind !== 'languageMaze' || !member || !itemExists(a.itemId)) throw new Error('Choose a cell in your maze.');
       const path = s.paths?.[actor.id] ?? [], key = c.settings.mazePath ?? [];
       if (path.includes(a.itemId)) { s.paths = { ...s.paths, [actor.id]: path.slice(0, path.indexOf(a.itemId) + 1) }; s.completed = (s.completed ?? []).filter(id => id !== actor.id); if (s.responseChecks) delete s.responseChecks[actor.id]; break; }
-      const correct = a.itemId === key[path.length] && (!path.length ? a.itemId === mazeStart(c) : mazeAdjacent(c, path.at(-1)!, a.itemId));
-      s.responseChecks = { ...s.responseChecks, [actor.id]: { correct: null, fields: { [a.itemId]: correct }, message: correct ? '' : 'Try another touching cell.' } };
-      if (correct) { s.paths = { ...s.paths, [actor.id]: [...path, a.itemId] }; if (a.itemId === mazeFinish(c)) { s.completed = [...new Set([...(s.completed ?? []), actor.id])]; s.responseChecks[actor.id] = { correct: true, fields: {}, message: 'You reached Finish.' }; } }
+      // Before the first step the learner stands on Start, so a move from Start takes Start as the first step.
+      const from = path.length ? path : a.itemId !== mazeStart(c) && mazeAdjacent(c, mazeStart(c), a.itemId) ? [mazeStart(c)] : [];
+      const correct = a.itemId === key[from.length] && (!from.length ? a.itemId === mazeStart(c) : mazeAdjacent(c, from.at(-1)!, a.itemId));
+      // Wrong turns tried from this square stay marked until the learner moves on the right way.
+      const tried = correct ? {} : Object.fromEntries(Object.entries(s.responseChecks?.[actor.id]?.fields ?? {}).filter(([, v]) => v === false));
+      s.responseChecks = { ...s.responseChecks, [actor.id]: { correct: null, fields: correct ? { [a.itemId]: true } : { ...tried, [a.itemId]: false }, message: correct ? '' : c.settings.maze?.kind === 'sounds' ? 'Not that way. Say it again and listen for the sound.' : 'Not that way. Try another way.' } };
+      if (correct) { s.paths = { ...s.paths, [actor.id]: [...from, a.itemId] }; if (a.itemId === mazeFinish(c)) { s.completed = [...new Set([...(s.completed ?? []), actor.id])]; s.responseChecks[actor.id] = { correct: true, fields: {}, message: 'You reached Finish.' }; } }
       break;
     }
     case 'logicMark': {
@@ -415,7 +419,7 @@ export function stateForLearner(c: ActivityConfig, s: ActivityState, learnerId: 
 export function configForLearner(c: ActivityConfig, s: ActivityState, learnerId: string): ActivityConfig {
   const out = structuredClone(c);
   out.settings.hasAnswerKey = hasActivityKey(c);
-  if (s.phase !== 'revealed') { delete out.settings.mazePath; delete out.settings.logicSolution; out.items = out.items.map(({ accepted: _key, ...item }) => { void _key; return item; }); }
+  if (s.phase !== 'revealed') { delete out.settings.mazePath; delete out.settings.maze?.sounds; delete out.settings.logicSolution; out.items = out.items.map(({ accepted: _key, ...item }) => { void _key; return item; }); }
   out.items=out.items.map(item=>({...item,...(item.content?{content:splitKey({type:'doc',content:item.content}).content.content}:{})}));
   if (c.kind === 'bingo') {
     const visibility = learnerCallVisibility(c);
