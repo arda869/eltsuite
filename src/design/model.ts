@@ -100,12 +100,22 @@ export type El = {
   gap?: number;
   // Editable chart, table or map. Designer owns the visual; Classes owns its questions.
   figure?: Figure;
+  // What a picture shows, for people who can't see it; or that it is only decoration.
+  alt?: string;
+  decorative?: boolean;
+  // Making in bulk: the table column that fills this thing (its words, or its picture).
+  field?: string;
 };
 
 // A scene's backdrop (`scene`, drawn in the house style behind everything), where its floor meets the
 // wall (`horizon`, as a part of the page's height) and a caption for the panel in a story.
-export type DPage = { id: string; order: number; w: number; h: number; bg: string; name?: string; scene?: string; horizon?: number; caption?: string };
-export type DMeta = { accent?: string; aiStyle?: string; aiReference?: string; type?: 'image' | 'storyboard'; charMedia?: Record<string, string> };
+// Guides stay on the page while you work (page pixels from the left and from the top); they are never
+// drawn in a download. A page made in bulk remembers the template it came from and its row's name.
+export type DPage = { id: string; order: number; w: number; h: number; bg: string; name?: string; scene?: string; horizon?: number; caption?: string; guides?: { x?: number[]; y?: number[] }; bulk?: { from: string; key: string; row?: number } };
+// Print settings for the whole design: the unit guides are shown in, whether they show or are locked,
+// and the safe print area (mm from each edge) shown on the page and used by the checks.
+export type PrintSettings = { unit?: 'mm' | 'px'; guidesHidden?: boolean; guidesLocked?: boolean; safe?: number; showSafe?: boolean };
+export type DMeta = { accent?: string; aiStyle?: string; aiReference?: string; type?: 'image' | 'storyboard'; charMedia?: Record<string, string>; print?: PrintSettings };
 export type ArtView = 'front' | 'tql' | 'left' | 'tqr' | 'right' | 'back';
 export const VIEWS: { k: ArtView; name: string; short: string }[] = [
   { k: 'left', name: 'Left profile', short: 'L' },
@@ -138,22 +148,8 @@ export const saveMeta = (id: string, m: DMeta) => setDoc(metaRef(id), clean(m), 
 
 // ------------------------------------------------------------------ sizes
 
-export const MM = 96 / 25.4;
-export type SizeKey = 'a4' | 'a4l' | 'a5' | 'a3' | 'letter' | 'slide' | 'square' | 'story' | 'card' | 'banner';
-export const SIZES: { k: SizeKey; name: string; about: string; w: number; h: number }[] = [
-  { k: 'a4', name: 'Portrait (A4)', about: '210 × 297 mm', w: 794, h: 1123 },
-  { k: 'a4l', name: 'A4 landscape', about: '297 × 210 mm', w: 1123, h: 794 },
-  { k: 'a5', name: 'Small portrait (A5)', about: '148 × 210 mm', w: 559, h: 794 },
-  { k: 'a3', name: 'A3 poster', about: '297 × 420 mm', w: 1123, h: 1587 },
-  { k: 'letter', name: 'US Letter', about: '8.5 × 11 in', w: 816, h: 1056 },
-  { k: 'slide', name: 'Slide', about: '16:9, for the board', w: 1280, h: 720 },
-  { k: 'square', name: 'Square post', about: '1080 × 1080', w: 1080, h: 1080 },
-  { k: 'story', name: 'Phone story', about: '1080 × 1920', w: 1080, h: 1920 },
-  { k: 'card', name: 'Flashcard', about: 'A6, 148 × 105 mm', w: 559, h: 397 },
-  { k: 'banner', name: 'Classroom banner', about: '3:1, for the wall', w: 1500, h: 500 },
-];
-// Paper sizes are A4 (and A3 for posters); Letter and A5 stay listed only so older pages keep their name.
-export const PICK_SIZES = SIZES.filter((s) => s.k !== 'letter' && s.k !== 'a5');
+export { MM } from './units';
+export { SIZES, PICK_SIZES, type SizeKey } from './units';
 
 // ------------------------------------------------------------------ fonts
 
