@@ -19,11 +19,11 @@
 .pa-tg-tally { display: block; height: 14mm; border: .5pt solid #a9a49d; border-radius: 1.6mm; }
 
 /* Paired crossword: a grid for each half */
-.pa-tg-grid { display: grid; gap: 0; width: max-content; margin: 2mm auto 5mm; break-inside: avoid; }
-.pa-tg-grid > span { position: relative; box-sizing: border-box; }
-.pa-tg-grid > span.on { border: .6pt solid #a9a49d; margin: 0 -.6pt -.6pt 0; background: #fff; }
-.pa-tg-grid i { position: absolute; top: .4mm; left: .6mm; font: 700 5.6pt/1 Karla, sans-serif; font-style: normal; color: #66615b; }
-.pa-tg-grid b { display: grid; place-items: center; height: 100%; font: 500 calc(var(--pa-cell) * 1.45) / 1 Fraunces, serif; color: var(--ink); }
+.pa-tg-grid { border-collapse: collapse; width: auto; margin: 2mm auto 5mm; break-inside: avoid; }
+.pa-tg-grid td { position: relative; box-sizing: border-box; width: var(--pa-cell); height: var(--pa-cell); padding: 0; text-align: center; vertical-align: middle; }
+.pa-tg-grid td.on { border: .7pt solid #a9a49d; background: #fff; }
+.pa-tg-grid i { position: absolute; top: .5mm; left: .7mm; font: 700 5.6pt/1 Karla, sans-serif; font-style: normal; color: #66615b; }
+.pa-tg-grid b { font: 500 calc(var(--pa-cell) * .56) / 1 Fraunces, serif; color: var(--ink); }
 .pa-tg-clues { display: grid; grid-template-columns: 1fr 1fr; gap: 0 8mm; break-inside: avoid; }
 .pa-tg-clues ol { list-style: none; margin: 0; padding: 0; }
 .pa-tg-clues li { display: flex; gap: 2.4mm; margin: 0 0 1.8mm; break-inside: avoid; }

@@ -37,12 +37,13 @@ export function printTeamGame(c: ActivityConfig, o: ActivityPrintOptions, k: Pai
       const inGrid = new Set(slots.flatMap(slotCells));
       return (['a', 'b'] as const).map(role => {
         const given = givenCells({ rows, cols, slots }, role, words), mine = sideOf(role), theirs = role === 'a' ? 'down' : 'across';
-        const grid = `<div class="pa-tg-grid" style="grid-template-columns:repeat(${cols},${cell}mm);grid-auto-rows:${cell}mm;--pa-cell:${cell}mm">${Array.from({ length: rows * cols }, (_, i) => {
-          const key = `${Math.floor(i / cols)},${i % cols}`;
-          if (!inGrid.has(key)) return '<span class="off"></span>';
+        // A table with collapsed borders, so every line between squares prints once, at the same weight.
+        const grid = `<table class="pa-tg-grid" style="--pa-cell:${cell}mm"><tbody>${Array.from({ length: rows }, (_, r) => `<tr>${Array.from({ length: cols }, (_, col) => {
+          const key = `${r},${col}`;
+          if (!inGrid.has(key)) return '<td class="off"></td>';
           const n = numbers.get(key);
-          return `<span class="on">${n ? `<i>${n}</i>` : ''}${given[key] ? `<b>${esc(given[key])}</b>` : ''}</span>`;
-        }).join('')}</div>`;
+          return `<td class="on">${n ? `<i>${n}</i>` : ''}${given[key] ? `<b>${esc(given[key])}</b>` : ''}</td>`;
+        }).join('')}</tr>`).join('')}</tbody></table>`;
         const own = slots.filter(s => s.dir === mine).sort((x, y) => x.n - y.n).map(s => { const item = c.items.find(i => i.id === s.item); return `<li><span class="n">${s.n}</span><div><b>${esc(words[s.item])}</b>${item?.clue?.trim() ? ` <span>${esc(item.clue)}</span>` : ''}</div></li>`; }).join('');
         const other = slots.filter(s => s.dir !== mine).sort((x, y) => x.n - y.n).map(s => `<li><span class="n">${s.n}</span><div>${s.len} letters</div></li>`).join('');
         return k.piece(`<div class="pa-pair-sheet pa-tg-sheet">
