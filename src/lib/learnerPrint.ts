@@ -15,9 +15,9 @@ import type { Responses } from './questions';
 export type PaperAnswer = { text?: string; picks?: number[]; rows?: string[] };
 export type PaperAnswers = Record<string, PaperAnswer>;
 
-// What the class lets its learners print. Never an exam.
-export function learnerPrinting(c: Pick<ClassDoc, 'printing'> | null | undefined, item: Pick<Item, 'type'> | null | undefined): { print: boolean; key: boolean } {
-  const print = c?.printing?.learners === true && !!item && item.type !== 'exam' && item.type !== 'flashcards';
+// What the class lets its learners print. Never an exam, and nothing in a locked lesson.
+export function learnerPrinting(c: Pick<ClassDoc, 'printing'> | null | undefined, item: (Pick<Item, 'type'> & { locked?: boolean }) | null | undefined): { print: boolean; key: boolean } {
+  const print = c?.printing?.learners === true && !!item && item.type !== 'exam' && item.type !== 'flashcards' && !item.locked;
   return { print, key: print && c?.printing?.key === true };
 }
 

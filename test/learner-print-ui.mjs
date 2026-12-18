@@ -176,6 +176,17 @@ try {
   assert.ok(keyed.includes('<div class="unit key">'), 'the answer key prints on its own page');
   assert.match(keyed, /Model: I went to Lisbon last summer\./);
   assert.ok(!keyed.includes('class="mine-text"'), 'a clean copy with the key');
+  // A PDF opens in the viewer to download. Learners have no My Files, so it isn't offered, and
+  // closing the viewer doesn't ask about saving there.
+  await dialog.getByRole('button', { name: 'PDF', exact: true }).click();
+  const viewer = learner.locator('.pv[role="dialog"]');
+  await viewer.waitFor({ timeout: 60000 });
+  assert.match(await viewer.getAttribute('aria-label'), /Holiday stories · Demo class · Worksheet · with the answer key/, 'the file name says the key is in it');
+  await viewer.getByRole('button', { name: 'Download', exact: true }).waitFor();
+  assert.equal(await viewer.getByRole('button', { name: /Save in My Files/ }).count(), 0, 'no My Files for learners');
+  await viewer.getByRole('button', { name: 'Close', exact: true }).click();
+  await viewer.waitFor({ state: 'detached' });
+  assert.equal(await learner.getByRole('dialog', { name: /isn’t saved in My Files/ }).count(), 0);
   if (shots) {
     await learner.setViewportSize({ width: 390, height: 844 });
     await learner.waitForTimeout(300);

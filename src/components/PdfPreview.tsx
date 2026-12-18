@@ -9,9 +9,11 @@ import { openPdf, pageSizes, saveFilePdf } from '../pdf/pdfData';
 import { ShareDialog } from '../pages/DocPage';
 
 // A PDF that was just made, in a viewer: download it, or save it in My Files, and once it is
-// saved, share it or copy its link. Leaving without saving asks first.
+// saved, share it or copy its link. Leaving without saving asks first. Learners have no My Files,
+// so they download it (a learner printing a lesson from their class, or a Collab document).
 export function PdfPreview({ bytes, name, onClose, onDownload }: { bytes: Uint8Array; name: string; onClose: () => void; onDownload?: () => void }) {
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
+  const canSave = profile?.role !== 'learner';
   const [title, setTitle] = useState(name);
   const [busy, setBusy] = useState(false);
   const [id, setId] = useState('');
@@ -25,7 +27,7 @@ export function PdfPreview({ bytes, name, onClose, onDownload }: { bytes: Uint8A
     return () => URL.revokeObjectURL(u);
   }, [bytes]);
   const leave = async () => {
-    if (!id && !(await ask('This PDF isn’t saved in My Files. You can make it again at any time.', { ok: 'Close without saving', cancel: 'Keep it open' }))) return;
+    if (canSave && !id && !(await ask('This PDF isn’t saved in My Files. You can make it again at any time.', { ok: 'Close without saving', cancel: 'Keep it open' }))) return;
     onClose();
   };
   // The browser's back button closes the viewer, as it would a page, instead of leaving the lesson
@@ -102,13 +104,19 @@ export function PdfPreview({ bytes, name, onClose, onDownload }: { bytes: Uint8A
         </span>
         <span className="pv-names">
           <input className="dp-title" value={title} onChange={(e) => setTitle(e.target.value)} aria-label="File name" disabled={!!id} />
-          <span className="dp-sub">{id ? 'Saved in My Files' : 'Not saved yet'}</span>
+          <span className="dp-sub">{id ? 'Saved in My Files' : canSave ? 'Not saved yet' : 'Download it to keep it'}</span>
         </span>
         <span className="dp-acts">
-          <button type="button" className="dp-ib" onClick={download} aria-label="Download" data-tip="Download the PDF">
-            <UiIcon name="import" size={16} />
-          </button>
-          {!id ? (
+          {canSave ? (
+            <button type="button" className="dp-ib" onClick={download} aria-label="Download" data-tip="Download the PDF">
+              <UiIcon name="import" size={16} />
+            </button>
+          ) : (
+            <button type="button" className="btn primary dp-share" onClick={download}>
+              <UiIcon name="import" size={15} /> Download
+            </button>
+          )}
+          {!canSave ? null : !id ? (
             <button type="button" className="btn primary dp-share" disabled={busy} onClick={() => void save()}>
               <UiIcon name="archive" size={15} /> {busy ? 'Saving…' : 'Save in My Files'}
             </button>

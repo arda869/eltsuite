@@ -150,7 +150,7 @@ export function WorksheetDialog({ classId, itemId, letter: startLetter = 'A', le
       const tasks = chosen();
       const [media, snd] = await Promise.all([pictures(tasks), sounds(tasks)]);
       const bytes = await worksheetPdf(worksheetHtml(wsTitle, tasks, { ...look(), cover, origin: location.origin, media, sounds: snd }), paper);
-      setPreview({ bytes, name: pdfName(wsTitle, cls?.name, isExam ? 'Exam' : 'Worksheet', learner && mine && 'with my answers', withKey && 'with answers') });
+      setPreview({ bytes, name: pdfName(wsTitle, cls?.name, isExam ? 'Exam' : 'Worksheet', learner && mine && 'with my answers', withKey && (learner ? 'with the answer key' : 'with answers')) });
       setBusy('');
     } catch (e) {
       console.error(e);

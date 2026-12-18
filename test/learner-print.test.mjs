@@ -28,6 +28,7 @@ test('only a class that allows it lets learners print, and never an exam', () =>
   assert.deepEqual(learnerPrinting({}, { type: 'lesson' }), { print: false, key: false });
   assert.deepEqual(learnerPrinting({ printing: { learners: true } }, { type: 'homework' }), { print: true, key: false });
   assert.deepEqual(learnerPrinting({ printing: { key: true } }, { type: 'lesson' }), { print: false, key: false }, 'the key alone does not turn printing on');
+  assert.deepEqual(learnerPrinting(on, { type: 'lesson', locked: true }), { print: false, key: false }, 'a locked lesson has nothing to print');
   assert.deepEqual(learnerPrinting(on, { type: 'practice' }), { print: true, key: true });
   assert.deepEqual(learnerPrinting(on, { type: 'exam' }), { print: false, key: false }, 'exams never print');
   assert.deepEqual(learnerPrinting(on, null), { print: false, key: false });
