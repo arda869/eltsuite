@@ -45,6 +45,7 @@ try {
     await addTask(d.classId, d.itemId, 1, 'task', { title: 'Linking sounds maze', instructions: 'Say the phrases out loud.', content: sounds.content });
     await addTask(d.classId, d.itemId, 2, 'task', { title: 'Maze to make', instructions: 'Find the way out.', content: { type: 'doc', content: [{ type: 'paragraph' }] } });
     const { communicativeFixture } = await import('/test/communicative-fixtures.ts');
+    await addTask(d.classId, d.itemId, 4, 'task', { title: 'Blank maze', instructions: 'Find the way.', content: { type: 'doc', content: [{ type: 'communicativeActivity', attrs: { id: 'maze-blank', kind: 'languageMaze', instruction: '', settings: { mode: 'class' } }, content: [{ type: 'pickCard', attrs: { activityItemId: 'blank-1', title: '' }, content: [{ type: 'paragraph' }] }] }] } });
     await addTask(d.classId, d.itemId, 3, 'task', { title: 'Older maze', instructions: 'Find the way.', content: { type: 'doc', content: [communicativeFixture('languageMaze')] } });
     return { ...d, words: words.route, wrong: words.wrongWords, sounds: sounds.route };
   });
@@ -145,6 +146,13 @@ try {
   assert.ok(said.length === 4 && (await sound.getByRole('list', { name: 'Checks' }).innerText()).includes('each turn matching its sound'));
   await shot(teacher, '4.05-sound-maze-maker');
   await sound.getByRole('button', { name: 'Cancel', exact: true }).click();
+
+  step = 'a maze not made yet';
+  await teacher.getByRole('button', { name: /Blank maze(?:$|\s)/ }).first().click();
+  await teacher.locator('.mode-btn').click();
+  await teacher.getByRole('menuitemradio', { name: /As a learner/ }).click();
+  await teacher.getByText('No maze yet. In Editing, choose “Make the maze”.', { exact: true }).waitFor();
+  assert.equal(await teacher.locator('.ca-mz-sq').count(), 0, 'a maze that isn’t made shows no squares');
 
   step = 'open as a learner';
   await Promise.all([teacher.goto(`${base}/class/${demo.classId}/lesson/${demo.itemId}?as=teacher`), learner.goto(`${base}/learn/${demo.itemId}?as=Mia`)]);

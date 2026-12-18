@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
-import { mazeFinish, mazeGrid, mazeStart, type ActivityConfig, type ActivityItem, type MazeWay } from './model';
+import { isBlankMaze, mazeFinish, mazeGrid, mazeStart, type ActivityConfig, type ActivityItem, type MazeWay } from './model';
 import { SOUND_TURNS, TURN_WORDS, headingOf, turnOf, type MazeSound } from './maze';
 import type { ActivityAction, ActivityState } from './state';
 import './maze.css';
@@ -36,7 +36,12 @@ type Props = { c: ActivityConfig; s: ActivityState; person: string; teacher: boo
 
 // A learner stands on a square and chooses a way with the arrows on its open sides (or the arrow keys,
 // then Enter). A wrong turn shakes and greys out; they stay where they are and try again.
-export function LanguageMaze({ c, s, person, teacher, canAct, send, body }: Props) {
+export function LanguageMaze(props: Props) {
+  // A maze added but not made yet: say so, instead of a lone Start square.
+  if (isBlankMaze(props.c)) return <div className="ca-maze-wrap ca-mz"><p className="hint ca-mz-none">{props.teacher ? 'No maze yet. In Editing, choose “Make the maze”.' : 'This maze isn’t ready yet.'}</p></div>;
+  return <MazePlay {...props} />;
+}
+function MazePlay({ c, s, person, teacher, canAct, send, body }: Props) {
   const grid = mazeGrid(c), m = c.settings.maze, sounds = m?.kind === 'sounds';
   const revealed = s.phase === 'revealed';
   const path = revealed ? c.settings.mazePath ?? [] : s.paths?.[person] ?? [];
