@@ -20,10 +20,12 @@ export type CalAttrs = {
   id: string; title: string; view: CalView; start: string; days: number; weekday: number;
   from: number; to: number; step: number; mode: CalMode; shared: boolean; review: boolean;
   slots: CalSlot[]; expect: CalExpect[]; feedback?: string; hint?: string; noCorrectAnswer?: boolean;
+  // Find a time together (slots mode): each learner's free times. Learners' copies keep an empty marker.
+  pair?: { free?: { A?: string[]; B?: string[] }; off?: boolean } | null; // off: set aside while another mode is chosen
 };
 export type CalEvent = { id: string; day: number; time: string; text: string };
-export type CalResponse = { cal: { s: Record<string, string>; e: CalEvent[] } };
-export type CalKey = { kind: 'calendar'; slots: Record<string, string[]>; expect: CalExpect[]; review: boolean; examples?: Record<string, { text: string; answers: string[] }> };
+export type CalResponse = { cal: { s: Record<string, string>; e: CalEvent[]; a?: string } }; // a: the time a pair agreed
+export type CalKey = { kind: 'calendar'; slots: Record<string, string[]>; expect: CalExpect[]; review: boolean; examples?: Record<string, { text: string; answers: string[] }>; pair?: boolean };
 
 export const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 export const SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -74,14 +76,17 @@ export const slotLabel = (a: CalAttrs, day: number, time: string) => { const d =
 
 export const calResponse = (r: unknown): CalResponse['cal'] => {
   const v = r && typeof r === 'object' && !Array.isArray(r) ? (r as Partial<CalResponse>).cal : undefined;
-  return { s: v?.s && typeof v.s === 'object' ? v.s : {}, e: Array.isArray(v?.e) ? v!.e : [] };
+  return { s: v?.s && typeof v.s === 'object' ? v.s : {}, e: Array.isArray(v?.e) ? v!.e : [], ...(typeof v?.a === 'string' && v.a ? { a: v.a } : {}) };
 };
-export const calAnswered = (r: unknown) => { const v = calResponse(r); return Object.values(v.s).some(x => String(x ?? '').trim()) || v.e.some(e => e.text.trim()); };
+export const calAnswered = (r: unknown) => { const v = calResponse(r); return Object.values(v.s).some(x => String(x ?? '').trim()) || v.e.some(e => e.text.trim()) || !!v.a; };
 
 /** Scoring: one point for each blank with a known answer, and for each agreed event in create mode. */
 export function scoreCalendar(k: CalKey, r: unknown): { got: number; max: number } {
   if (k.review) return { got: 0, max: 0 };
   const v = calResponse(r);
+  // Find a time together: one point when both learners have confirmed the same free time.
+  // The server checks the agreement itself; the answer only carries what it recorded.
+  if (k.pair) return { got: v.a ? 1 : 0, max: 1 };
   let got = 0, max = 0;
   for (const [id, answers] of Object.entries(k.slots)) {
     const valid = answers.filter(x => x.trim());
@@ -102,10 +107,12 @@ export function scoreCalendar(k: CalKey, r: unknown): { got: number; max: number
 export function calendarKeyText(a: CalAttrs, k: CalKey): string {
   const parts = Object.entries(k.slots).filter(([, v]) => v.some(x => x.trim())).map(([id, v]) => { const s = a.slots.find(x => x.id === id); return `${s ? slotLabel(a, s.day, s.time) : 'Slot'}: ${v.filter(x => x.trim()).join(' / ')}`; });
   for (const ex of k.expect) parts.push(`${ex.at.map(at => slotLabel(a, at.day, at.time)).join(' or ')}${ex.answers.some(x => x.trim()) ? `: ${ex.answers.filter(x => x.trim()).join(' / ')}` : ''}`);
+  if (k.pair) return '';
   return k.review ? 'Open: review what learners agree.' : parts.join('; ');
 }
 export function calendarResponseText(a: CalAttrs, r: unknown): string {
   const v = calResponse(r);
+  if (v.a) { const [d, t] = v.a.split('@'); return `Agreed: ${slotLabel(a, Number(d), t ?? '')}`; }
   return [...Object.entries(v.s).filter(([, x]) => String(x).trim()).map(([, x]) => String(x)), ...v.e.filter(e => e.text.trim()).map(e => `${slotLabel(a, e.day, e.time)}: ${e.text}`)].join('; ');
 }
 

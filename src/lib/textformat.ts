@@ -92,13 +92,18 @@ function block(n: JSONContent, out: string[], listPrefix = '') {
       packExport(a.kind, a.data ?? {}, out);
       return;
     case 'survey': {
-      out.push(`[[survey anonymous=${a.anonymous ? 'yes' : 'no'}${a.title ? ` title="${String(a.title).replace(/"/g, "'")}"` : ''}]]`);
+      // A scored questionnaire adds scored=yes, a "points:" line under a question and a "result:" line for each score range.
+      const scored = a.mode === 'scored';
+      const flat = (v: unknown) => String(v ?? '').replace(/\s*\|\s*/g, ' / ').replace(/\s+/g, ' ').trim();
+      out.push(`[[survey anonymous=${a.anonymous ? 'yes' : 'no'}${scored ? ' scored=yes' : ''}${a.title ? ` title="${String(a.title).replace(/"/g, "'")}"` : ''}]]`);
       (a.questions ?? []).forEach((q: any) => {
         out.push(q.prompt || '…');
         if (q.type === 'scale') out.push(`scale: 1-${q.max ?? 5} | ${q.low ?? ''} | ${q.high ?? ''}`);
         else if (q.type === 'single' || q.type === 'multi' || q.type === 'rank') out.push(`${q.type === 'single' ? 'choice' : q.type}: ${(q.options ?? []).join(' | ')}`);
         else if (q.type !== 'text') out.push(q.type);
+        if (scored && q.type !== 'text' && q.type !== 'rank' && Array.isArray(q.points) && q.points.length) out.push(`points: ${q.points.join(' | ')}`);
       });
+      if (scored) (Array.isArray(a.profiles) ? a.profiles : []).forEach((p: any) => out.push(`result: ${p.from} to ${p.to} | ${flat(p.name)} | ${flat(p.text)}`));
       out.push('[[/survey]]', '');
       return;
     }
@@ -570,7 +575,23 @@ export function importLesson(text: string): ImportResult {
           // A question line, optionally followed by a type line (scale:, choice:, multi:, rank:, emoji, thumbs, text).
           const qs: Record<string, unknown>[] = [];
           const typeLine = /^(scale|choice|multi|rank|emoji|thumbs|text)\b:?\s*(.*)$/i;
+          // scored=yes: a "points:" line gives the points for the question above, and each "result:" line a score range.
+          const scoredSurvey = /^(yes|true)$/i.test(a.scored ?? '');
+          const ranges: Record<string, unknown>[] = [];
           content.filter(Boolean).forEach((x, k) => {
+            if (scoredSurvey && /^points:/i.test(x)) {
+              const last = qs[qs.length - 1];
+              if (!last || !last.typed) return void errors.push({ line: at(k), message: `“${x}” must come after its question and the line with its answers` });
+              last.points = x.replace(/^points:\s*/i, '').split('|').map((y) => Math.round(Number(y.trim()))).filter((y) => Number.isFinite(y));
+              return;
+            }
+            if (scoredSurvey && /^result:/i.test(x)) {
+              const parts = x.replace(/^result:\s*/i, '').split('|').map((y) => y.trim());
+              const r = /^(-?\d+)(?:\s*(?:to|–|-)\s*(-?\d+))?$/i.exec(parts[0] ?? '');
+              if (!r) return void errors.push({ line: at(k), message: `“${x}” needs its scores first, for example: result: 5 to 8 | The planner | You like to plan.` });
+              ranges.push({ id: newId(), from: Number(r[1]), to: Number(r[2] ?? r[1]), name: parts[1] ?? '', text: parts.slice(2).join(' | ') });
+              return;
+            }
             const m = typeLine.exec(x);
             if (!m) return void qs.push({ id: newId(), type: 'text', prompt: x });
             const last = qs[qs.length - 1];
@@ -584,7 +605,7 @@ export function importLesson(text: string): ImportResult {
           });
           qs.forEach((q) => delete q.typed);
           if (!qs.length) errors.push({ line: start + 1, message: '[[survey]] has no questions' });
-          body.push({ type: 'survey', attrs: { id: 's' + newId(), title: a.title ?? '', anonymous: /^(yes|true)$/i.test(a.anonymous ?? ''), questions: qs } });
+          body.push({ type: 'survey', attrs: { id: 's' + newId(), title: a.title ?? '', anonymous: /^(yes|true)$/i.test(a.anonymous ?? ''), questions: qs, ...(scoredSurvey ? { mode: 'scored', profiles: ranges } : {}) } });
           break;
         }
         case 'fix':

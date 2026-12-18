@@ -4,6 +4,9 @@ const data={
  chart:{...newImportElement('chart').data,title:'Weekly travel',categories:['Walking','Cycling'],series:[{name:'Journeys',values:[6,3]}]},
  map:{...newImportElement('map').data,title:'The town',items:[{...newImportElement('map').data.items[0],kind:'building',label:'Library',x:0.3,y:0.5,w:0.1,h:0.2,rotation:0}]},
  calendar:{...newImportElement('calendar').data,title:'Weekly plans',view:'week',from:9,to:17},
+ 'calendar-pair':{title:'Find a time together',days:5,from:14,to:18,freeA:['0@14:00','2@16:00','4@15:00'],freeB:['1@15:00','2@16:00','3@14:00']},
+ clock:{mode:'set',time:'',prompt:'Show half past three.',answer:'3:30'},
+ 'survey-scored':{title:'Are you a planner?',questions:[{type:'single',prompt:'You have a free Saturday. What do you do?',options:['I see what happens.','I have a plan.'],points:[1,2],max:2,low:'',high:''},{type:'scale',prompt:'How often do you arrive early?',options:[],points:[1,2,3,4,5],max:5,low:'Never',high:'Always'}],results:[{from:2,to:4,name:'The free spirit',text:'You decide on the day.'},{from:5,to:7,name:'The planner',text:'You like to know what’s coming.'}]},
  cuecards:{cards:[{kicker:'Learner A',title:'The walk',text:'Agree on a meeting place.',points:['Where?'],close:'Explain why.',note:''}]},
  panels:{look:'panels',cols:1,panels:[{alt:'A café',badge:'09:00',bubble:'',reply:false,lines:['Alex: I [[work/study]] here.']}]},
  'pq-snake':{words:[{word:'river',clue:'Water'},{word:'forest',clue:'Trees'}],decoys:'door',from:''},
@@ -37,7 +40,7 @@ const data={
  'tt-custom':{title:'Observation notes',fields:[{label:'Evidence observed',kind:'long',hint:'Record what happened, not an interpretation.',value:''}]}
 };
 for(const kind of ['analysis','plan','observe','loop','rehearsal','exam','reflection'])data['tt-'+kind]={title:'Teacher development',mode:'complete',fields:[]};
-for(const kind of ['board','bingo','dominoes','memory','strips','cue','survey','findSomeone','ranking','opinion','spot','taboo','speaking','guessChart','languageMaze','logicGrid','formFill','sealedBids','compareAccounts','findPartner','caseConference','backToBoard','pairedCrossword','hangman']){
+for(const kind of ['board','bingo','dominoes','memory','strips','cue','survey','findSomeone','ranking','opinion','spot','taboo','speaking','guessChart','languageMaze','logicGrid','formFill','sealedBids','compareAccounts','findPartner','caseConference','backToBoard','pairedCrossword','hangman','passWrite','tiles','snap','counters']){
  const value=newImportElement('ca-'+kind).data;
  value.cards=value.cards.map((card,n)=>({...card,title:'Card '+(n+1),text:'Discuss this place.',...('match'in card?{match:'Matching place '+(n+1)}:{}),...('options'in card?{options:['Yes','No']}:{}),...('picture'in card&&kind==='spot'?{picture:'https://example.com/spot-'+n+'.png',alt:'Version '+(n+1)}:{})}));
  if(kind==='spot')value.differences=[{x:35,y:45,radius:5,label:'Changed sign'}];
@@ -49,6 +52,7 @@ for(const kind of ['board','bingo','dominoes','memory','strips','cue','survey','
  if(kind==='caseConference')value.cards=value.cards.map((card,n)=>({...card,cardType:n?'role':'evidence'}));
  if(kind==='pairedCrossword')value.cards=value.cards.map((card,n)=>({...card,title:['airport','train','port','taxi','rail','bike'][n%6]+(n>5?String.fromCharCode(97+n):''),clue:'A word about travel.'}));
  if(kind==='hangman')value.cards=value.cards.map(card=>({...card,clue:'A place in town.'}));
+ if(kind==='counters'){value.cards[0].special='start';value.cards.at(-1).special='finish';}
  data['ca-'+kind]=value;
 }
 export const importElements=Object.fromEntries(Object.entries(data).map(([kind,value])=>[kind,{...newImportElement(kind),prompt:['gap','lettergap','wordform','drop','dropdown','subst'].includes(kind)?'Yesterday, we ___ to school.':'Complete the source activity.',reason:'Matches the response requested in the source.',data:value}]));

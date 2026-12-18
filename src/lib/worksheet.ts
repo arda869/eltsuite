@@ -1,6 +1,8 @@
 import { refreshRefs, refTargets, refText, resolveRef, type RefAttrs } from './identity';
 import { configFromNode, type ActivityConfig } from '../communicative/model';
 import { gameAnswerKey } from '../communicative/gameModel';
+import { tilesKeyText } from '../communicative/tiles';
+import { snapKeyText } from '../communicative/snap';
 import { CRITERIA, DEVELOPMENT_FORMS, RATINGS, TT_KINDS, type TTKind, type TTField } from '../training/formDefinitions';
 import { studioDefinition } from '../coach/studioForms';
 import { credit } from './brand';
@@ -10,6 +12,10 @@ import { panelsAttrs } from './picturePanels';
 import type { Figure } from '../design/figures';
 import { paperPlacement, PIC_PAPER_MM, type PaperPlacement } from './paperPlacement';
 import { calAttrs, calDays, calendarKeyText, scoreCalendar, type CalSlot } from './calendar';
+import { isPair, pairFree, pairShared, pairSlotLabel } from './calendarPair';
+import { clockAttrs, clockKeyText, formatTime, parseTime, timeWords } from './clock';
+import { isScored, optionLetter } from './surveyScore';
+import { scoredForm, scorePaperLines, type FormScore } from './surveyPaper';
 import { listLabel } from './listLabel';
 import { dropSourceNumbers, olStarts } from './olNumbers';
 import type { JSONContent } from '@tiptap/react';
@@ -83,11 +89,12 @@ export type Block =
   | { kind: 'callout'; label: string; tone: string; symbol: string; style: string; blocks: Block[]; box?: Record<string, unknown> }
   | { kind: 'glossary'; items: { word: string; d: DefData }[] }
   | { kind: 'dict'; word: string; d: DefData }
-  | { kind: 'form'; title?: string; peer?: boolean; items: FormItem[] }
+  | { kind: 'form'; title?: string; peer?: boolean; items: FormItem[]; score?: FormScore }
   | { kind: 'draw'; prompt?: string }
   | { kind: 'timeline'; a: TlAttrs }
   | { kind: 'figure'; figure: Figure; caption: string }
   | { kind: 'calendar'; attrs: Record<string, unknown>; n?: number }
+  | { kind: 'clock'; attrs: Record<string, unknown>; n?: number }
   | { kind: 'snake'; letters: string }
   | { kind: 'cue'; attrs: Record<string, unknown> }
   | { kind: 'panels'; look: 'panels' | 'bubbles'; cols: number; panels: { badge: string; bubble: string; reply: boolean; blocks: Block[] }[] }
@@ -96,7 +103,8 @@ export type Block =
   | { kind: 'subtask'; letter: string; text: string; blocks: Block[] };
 
 // Self-reflection, peer feedback and surveys on paper.
-export type FormItem = { type: 'stars' | 'faces' | 'thumbs' | 'scale' | 'choice' | 'checklist' | 'rank' | 'text'; prompt: string; options?: string[]; points?: number; low?: string; high?: string };
+// letters: a scored questionnaire's choices carry a, b, c, so learners can find their points in the key.
+export type FormItem = { type: 'stars' | 'faces' | 'thumbs' | 'scale' | 'choice' | 'checklist' | 'rank' | 'text'; prompt: string; options?: string[]; points?: number; low?: string; high?: string; letters?: boolean };
 // titleRuns: the title with its language marks (a flashcard's front), printed in place of the plain title.
 export type CutCard = { title: string; blocks: Block[]; titleRuns?: Run[] };
 export type WsTask = { identity?: import('./identity').ActivityIdentity | null; family?: string | null; activityBlocks?: Record<string, Block[]>; activities?: ActivityConfig[]; id?: string; variant?: string; online?: string[]; icon?: YoungAction | null; title: string; instructions?: string; instrRuns?: Run[]; notes?: string; media?: string[]; blocks: Block[]; answers: { n: number; label?: string; text: string }[]; marks: number; cutouts?: { mode: string; symbol: string; cards: CutCard[] }[] };
@@ -643,6 +651,10 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
         // Hangman words and both crossword halves go to the answer key, for the teacher only.
         for (const entry of gameAnswerKey(config)) answers.push({ n: 0, ...entry });
         for (const item of config.items) activityBlocks[item.id] = flattenTask({title: '',content: {type: 'doc',content: item.content ?? []}},lessonStyle).blocks;
+        // Four-sided tiles: the pairs that should touch go in the answer key.
+        if (config.kind === 'tiles') { const text = tilesKeyText(config); if (text) answers.push({ n: 0, label: 'Tiles', text }); }
+        // Snap: the groups of matching cards.
+        if (config.kind === 'snap') { const text = snapKeyText(config); if (text) answers.push({ n: 0, label: 'Snap', text }); }
         return;
       }
       case 'randomPick': {
@@ -688,6 +700,13 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
         return;
       }
       case 'survey': {
+        // A scored questionnaire: the questions, then the key learners add their own score up with.
+        // Nothing goes to the answer key and there are no marks: a personal answer can't be wrong.
+        if (isScored(a)) {
+          const form = scoredForm(a);
+          if (form.items.length) cur.push({ kind: 'form', title: String(a.title ?? ''), items: form.items, score: form.score });
+          return;
+        }
         const MAP: Record<string, FormItem['type']> = { scale: 'scale', emoji: 'faces', thumbs: 'thumbs', single: 'choice', multi: 'checklist', rank: 'rank', text: 'text' };
         const items = ((a.questions ?? a.items ?? []) as { type: string; prompt: string; options?: string[]; max?: number; low?: string; high?: string }[]).map((q) => ({ type: MAP[q.type] ?? 'text', prompt: String(q.prompt ?? ''), options: q.options, points: q.max, low: q.low, high: q.high }));
         if (items.length) cur.push({ kind: 'form', title: String(a.title ?? ''), items });
@@ -719,12 +738,24 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
         const cal = calAttrs(a);
         if (cal.mode !== 'read') {
           n++;
-          const key = { kind: 'calendar' as const, slots: Object.fromEntries(cal.slots.filter((x: CalSlot) => x.blank && !x.example).map((x: CalSlot) => [x.id, x.answers ?? []])), expect: cal.expect, review: cal.review };
-          const text = calendarKeyText(cal, key);
+          const key = { kind: 'calendar' as const, slots: Object.fromEntries(cal.slots.filter((x: CalSlot) => x.blank && !x.example).map((x: CalSlot) => [x.id, x.answers ?? []])), expect: cal.expect, review: cal.review, ...(isPair(cal) ? { pair: true } : {}) };
+          const shared = isPair(cal) ? pairShared(pairFree(cal)) : [];
+          const text = isPair(cal) ? (shared.length === 1 ? `Both learners are free: ${pairSlotLabel(cal, shared[0])}` : '') : calendarKeyText(cal, key);
           if (text) answers.push({ n, text });
           marks += scoreCalendar(key, undefined).max;
           cur.push({ kind: 'calendar', attrs: { ...a, slots: cal.slots.map((x: CalSlot) => (x.blank && !x.example ? { ...x, answers: [] } : x)), expect: [] }, n });
         } else cur.push({ kind: 'calendar', attrs: a });
+        return;
+      }
+      case 'clock': {
+        // Set the time is numbered like any question; learners draw the hands and the time goes to the answer key.
+        const ck = clockAttrs(a);
+        if (ck.mode === 'set') {
+          n++;
+          const text = a.noCorrectAnswer ? '' : clockKeyText({ kind: 'clock', answer: ck.answer });
+          if (text) { answers.push({ n, text }); marks += 1; }
+          cur.push({ kind: 'clock', attrs: { ...a, answer: '' }, n });
+        } else cur.push({ kind: 'clock', attrs: a });
         return;
       }
       case 'chart':
@@ -834,6 +865,18 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
     if (!example && holders.length === 1 && !all.some((b) => b.kind === 'match')) {
       holders[0].runs = holders[0].runs.filter((r) => r.num !== only.n);
       only.label = '';
+    }
+  }
+  // The same for a calendar or a Set the time clock, which carry their own number.
+  if (n === 1 && (answers.length === 0 || (answers.length === 1 && answers[0].n === 1 && answers[0].label === undefined))) {
+    const all: Block[] = [];
+    const gather = (bs: Block[]) => bs.forEach((b) => (all.push(b), (b.kind === 'callout' || b.kind === 'subtask') && gather(b.blocks), b.kind === 'panels' && b.panels.forEach((p) => gather(p.blocks))));
+    gather(blocks);
+    const numbered = all.filter((b): b is Extract<Block, { kind: 'calendar' | 'clock' }> => (b.kind === 'calendar' || b.kind === 'clock') && b.n === 1);
+    const others = all.some((b) => (b.kind === 'p' && b.runs.some((r) => r.num !== undefined)) || b.kind === 'match');
+    if (numbered.length === 1 && !others) {
+      delete numbered[0].n;
+      if (answers[0]) answers[0].label = '';
     }
   }
   if (glossary.length) blocks.push({ kind: 'glossary', items: glossary.map(({ word, d }) => ({ word: word.trim(), d })) });
@@ -976,9 +1019,10 @@ export async function lessonDocx(title: string, items: WsItem[], opts: Options):
           else if (it.type === 'faces') line('☹      😐      ☺');
           else if (it.type === 'thumbs') line('👍      👎');
           else if (it.type === 'scale') ends(Array.from({ length: Math.max(2, Math.min(10, it.points ?? 5)) }, (_, k) => `${k + 1} ☐`).join('   '));
-          else if (it.type === 'choice' || it.type === 'checklist' || it.type === 'rank') (it.options ?? []).filter(Boolean).forEach((o) => line(`${it.type === 'choice' ? '○' : it.type === 'checklist' ? '☐' : '____'}  ${o}`));
+          else if (it.type === 'choice' || it.type === 'checklist' || it.type === 'rank') (it.options ?? []).filter(Boolean).forEach((o, k) => line(`${it.type === 'choice' ? '○' : it.type === 'checklist' ? '☐' : '____'}  ${it.letters ? optionLetter(k) + '  ' : ''}${o}`));
           else out.push(new Paragraph({ keepNext: kn, keepLines: true, indent: { left: 360 }, children: [new TextRun({ text: '\u00A0'.repeat(80), underline: {} })] }), new Paragraph({ keepNext: kn, keepLines: true, indent: { left: 360 }, children: [new TextRun({ text: '\u00A0'.repeat(80), underline: {} })] }));
         });
+        if (b.score) for (const l of scorePaperLines(b.score)) out.push(new Paragraph({ keepNext: kn, keepLines: true, spacing: l.heading ? { before: 160, after: 40 } : { after: 30 }, children: [new TextRun({ text: l.text, bold: !!l.heading, font: l.heading ? SANS : SERIF, ...(l.heading ? { size: S(16) } : {}) })] }));
       } else if (b.kind === 'media') {
         const info = opts.sounds?.[b.id];
         const kind = b.game ? 'Scan to play · Sign in with your class account' : b.video ? 'Scan to watch' : 'Scan to listen';
@@ -1068,6 +1112,11 @@ export async function lessonDocx(title: string, items: WsItem[], opts: Options):
         const days = calDays(cal);
         const lines = cal.slots.map((x) => `${days[x.day]?.label ?? ''} ${x.time}: ${x.blank && !x.example ? '__________' : x.example ? x.answers?.[0] ?? x.text : x.text}`);
         out.push(new Paragraph({ keepNext: kn, keepLines: true, children: [label('CALENDAR  '), new TextRun({ text: [cal.title, ...lines].filter(Boolean).join(' — '), font: SERIF })] }));
+      } else if (b.kind === 'clock') {
+        const ck = clockAttrs(b.attrs);
+        const t = parseTime(ck.time);
+        const what = ck.mode === 'set' ? 'Draw the hands.' : t ? `${formatTime(t)} (${timeWords(t)})` : '';
+        out.push(new Paragraph({ keepNext: kn, keepLines: true, children: [label('CLOCK  '), new TextRun({ text: [b.n ? `${b.n}. ${ck.prompt}` : ck.prompt, what].filter(Boolean).join(' — '), font: SERIF })] }));
       }       else if (b.kind === 'figure') {
         const f = b.figure;
         const detail = f.kind === 'chart' ? [f.title, f.categories.join(', ')].filter(Boolean).join(' — ') : [f.title, f.items.map((i) => i.label).filter(Boolean).join(' · ')].filter(Boolean).join(' — ');

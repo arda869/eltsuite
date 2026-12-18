@@ -1,4 +1,8 @@
 import { neighbours, openKey } from './maze';
+import { passLines } from './passWrite';
+import { snapGroup, snapQuestion, snapRule } from './snap';
+import { counterCols, counterCount, counterLabel, counterLines, counterRules } from './counters';
+import { solvedTiles, tileGrid, turned } from './tiles';
 import { ACTIVITY_LABELS, BOARD_RULE, BOARD_H, BOARD_W, FREE_BOARDS, chartBurst, chartInstruction, chartSpots, boardSpots, ringSector, boardSpecialLabel, boardSpecialIcon, mazeStart, mazeFinish, bingoCards, boardArt, boardLayout, boardMoverOf, boardStyleOf, dominoTiles, plainText, shuffled, type ActivityConfig, type ActivityItem, type Participant } from './model';
 import { printPairActivity } from './pairPrint';
 
@@ -133,6 +137,39 @@ export function printActivity(c: ActivityConfig, o: ActivityPrintOptions = {}): 
         const field = kind === 'tick' || kind === 'choice' ? `<div class="pa-form-options">${(item.options ?? []).map(option => `<span><i class="pa-tick-box ${kind === 'choice' ? 'round' : ''}"></i>${esc(option)}</span>`).join('')}</div>` : kind === 'rating' ? `<div class="pa-form-options">${[1, 2, 3, 4, 5].map(n => `<span class="pa-rating">${n}</span>`).join('')}</div>` : `<div class="pa-form-answer ${kind === 'long' ? 'long' : ''}">${kind === 'date' ? '<span>DD / MM / YYYY</span>' : ''}</div>`;
         return `<div class="pa-form-field ${item.fullWidth || kind === 'long' ? 'full' : ''}">${picture(item, o)}<b>${esc(item.title)}${item.required === false ? ' (optional)' : ''}</b>${item.question ? `<small>${esc(item.question)}</small>` : ''}${field}</div>`;
       }).join('')}</div>`, c.settings.formTitle || 'Form completion'));
+    case 'passWrite': {
+      // A folded-paper sheet for each opening line: numbered writing bands with a fold line between them.
+      const count = passLines(c), rows = count > 8 ? 1 : 2;
+      const starters = c.items.map(item => item.title.trim()).filter(Boolean);
+      const sheet = (starter: string) => `<div class="pa-pass" style="--pa-pass-rows:${rows}"><p class="pa-pass-how"><b class="pa-label">Pass and write</b> Read the last line. Write the next one. Fold the paper back so only your line shows, then pass it on.</p>${starter ? `<p class="pa-pass-starter">${esc(starter)}</p>` : ''}${Array.from({ length: count }, (_, n) => `${n || starter ? '<div class="pa-fold" aria-hidden="true"><span>Fold</span></div>' : ''}<div class="pa-pass-band"><b>${n + 1}</b><span class="pa-pass-lines">${'<i></i>'.repeat(rows)}</span></div>`).join('')}</div>`;
+      return (starters.length ? starters : ['']).map(starter => piece(sheet(starter), 'Pass and write'));
+    }
+    case 'tiles': {
+      // Square tiles with a word on each edge, mixed up and turned, to cut out. The outside edges stay blank.
+      const { cols } = tileGrid(c), solved = solvedTiles(c);
+      const tiles = shuffled(solved, random).map(edges => turned(edges, Math.floor(random() * 4)));
+      const tile = (edges: string[]) => card(`<span class="pa-tile-face">${edges.map((word, side) => `<span class="pa-tile-edge pa-e${side}">${esc(word)}</span>`).join('')}</span>`, 'pa-tile');
+      return chunks(tiles, cols * 4).map(group => piece(`<div class="pa-tiles" style="--pa-tile:${cols > 3 ? 42 : 52}mm">${grid(group.map(tile), cols)}</div>`, 'Four-sided tiles', true));
+    }
+    case 'snap': {
+      // One card for each word, mixed up, to cut out. The rules go on the first sheet, so they travel with the cards.
+      const cards = shuffled(c.items.flatMap(item => snapGroup(item)), random).map(word => card(`<span>${esc(word)}</span>`, 'pa-snap-card'));
+      const how = `<p class="pa-pass-how"><b class="pa-label">Snap</b> Deal the cards face down. Take turns to turn one over onto the pile. ${esc(snapQuestion(c))} The first to say “Snap” wins the pile. ${esc(snapRule(c))}</p>`;
+      return chunks(cards, 20).map((group, n) => piece(`${n === 0 ? how : ''}${grid(group, 4)}`, 'Snap cards', true));
+    }
+    case 'counters': {
+      // The board on one page, with its lines and the rules under it, then the counters to cut out.
+      const cols = counterCols(c), rows = Math.ceil(c.items.length / cols);
+      const W = cols * 40, H = rows * 28, at = (n: number) => ({ x: (n % cols) * 40 + 20, y: Math.floor(n / cols) * 28 + 14 });
+      const index = new Map(c.items.map((item, n) => [item.id, n]));
+      const lines = counterLines(c).map(([a, b]) => { const p = at(index.get(a)!), q = at(index.get(b)!); return `<line x1="${p.x}" y1="${p.y}" x2="${q.x}" y2="${q.y}"/>`; }).join('');
+      const spaces = c.items.map((item, n) => { const p = at(n); return `<div class="pa-ct-space ${item.special ? 'special' : ''}" style="left:${((p.x - 17) / W * 100).toFixed(3)}%;top:${((p.y - 11) / H * 100).toFixed(3)}%;width:${(34 / W * 100).toFixed(3)}%;height:${(22 / H * 100).toFixed(3)}%"><b class="n">${n + 1}</b>${picture(item, o)}<span>${esc(counterLabel(item) || plainText(item.content))}</span></div>`; }).join('');
+      const board = `<div class="pa-ct" style="aspect-ratio:${W}/${H};--pa-ct-font:${c.items.length > 20 ? '8' : '9.2'}pt"><svg class="pa-ct-lines" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${lines}</svg>${spaces}</div>`;
+      const rules = `<ol class="pa-ct-rules">${counterRules(c).map(rule => `<li>${esc(rule)}</li>`).join('')}</ol>`;
+      const each = counterCount(c), shapes = ['circle', 'square', 'diamond', 'triangle', 'star', 'hexagon'];
+      const counters = Array.from({ length: 6 }, (_, p) => Array.from({ length: each }, (_, k) => `<i class="pa-ct-counter ${shapes[p]}" aria-label="Counter ${p + 1}">${each > 1 ? k + 1 : ''}</i>`).join('')).map(set => `<div class="pa-ct-set">${set}</div>`).join('');
+      return [piece(`${board}${rules}`, 'Counters on a board'), piece(`<div class="pa-ct-cut"><p class="pa-pass-how">Cut out one set for each player.</p><div class="pa-ct-sets">${counters}</div></div>`, 'Counters', true)];
+    }
     case 'spot': {
       const versions = c.settings.versions ?? [];
       // Images are measured by the existing worksheet paginator. Each labelled half is indivisible.

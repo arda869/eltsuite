@@ -13,6 +13,22 @@ export const taskCatalogue = [
     "description": "Complete a practical form such as a booking or application. The teacher chooses the field types and checks."
   },
   {
+    "key": "activity-passWrite",
+    "description": "A story moves from learner to learner. Each reads only the last line and writes the next. You show the whole stories at the end."
+  },
+  {
+    "key": "activity-tiles",
+    "description": "Square tiles with a word on each edge. Learners move and turn them until every touching edge makes a pair."
+  },
+  {
+    "key": "activity-snap",
+    "description": "Cards turn over for everyone at once. The first learner to call Snap on a matching pair wins the pile. You group the cards and choose what a wrong call costs."
+  },
+  {
+    "key": "activity-counters",
+    "description": "Learners move counters along the lines of a board. A counter moves only when the group accepts the language. You choose the lines, what happens on a full space and how to win."
+  },
+  {
     "key": "activity-board",
     "description": "Learners take turns rolling a die, moving along the board and answering the prompt on their square. Add text or pictures and choose special squares."
   },
@@ -257,6 +273,10 @@ export const taskCatalogue = [
     "description": "Ratings, faces, choices, ranking or open answers. Anonymous if you want. Results as live charts you can share."
   },
   {
+    "key": "survey-scored",
+    "description": "A questionnaire about the learner: “Are you a planner?” You give points to each answer and a description to each score range. Learners see their result. No answer is marked wrong."
+  },
+  {
     "key": "reflect",
     "description": "Learners rate how they did: stars, faces, scales or a can-do list. Answers come to you."
   },
@@ -435,6 +455,18 @@ export const taskCatalogue = [
   {
     "key": "calendar-q",
     "description": "Learners fill in times on a calendar, choose from a list, or add their own events. Mix locked examples with blanks; accept more than one answer, or review an open plan. A shared group calendar is optional."
+  },
+  {
+    "key": "calendar-pair",
+    "description": "Two learners each see only their own week. They ask and answer, suggest times and both confirm the one time they are free. Two cards print, one for each learner."
+  },
+  {
+    "key": "clock",
+    "description": "Learners move the hands of a clock to show the time you ask for. The hour hand moves with the minutes, as on a real clock. Add the answer and the app checks it, or leave it out and read each learner’s time yourself."
+  },
+  {
+    "key": "clock-show",
+    "description": "An analogue clock set to any time, for telling the time and talking about routines. Numbers on the face and the digital time are up to you."
   },
   {
     "key": "panels",

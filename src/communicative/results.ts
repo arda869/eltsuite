@@ -1,6 +1,8 @@
 import { hasActivityKey, plainText, type ActivityConfig } from './model';
 import type { ActivityState } from './state';
 import { pairResult } from './pairActivities';
+import { linesBy, passLines } from './passWrite';
+import { tileGrid, tilePairsNeeded } from './tiles';
 
 export type ActivityResult = { status: 'finished' | 'playing' | 'notStarted'; done: number; total: number; correct: boolean | null; details: { label: string; value: string; correct?: boolean }[] };
 
@@ -59,6 +61,29 @@ export function activityResult(c: ActivityConfig, s: ActivityState, person: stri
       total = c.items.length; done = s.cardIndex; finished = s.phase === 'ended'; details.push({ label: 'Score', value: String(s.scores[s.people.find(p => p.id === person)?.teamId ?? person] ?? 0) }); break;
     case 'speaking':
       total = 1; done = Number(finished); details.push({ label: 'Timer', value: 'Each device runs its own timer.' }); break;
+    case 'passWrite': {
+      // Every line keeps its writer: the teacher sees each learner's lines, story by story.
+      const mine = linesBy(s, person);
+      total = passLines(c); done = mine.length; finished = finished || s.round >= total;
+      mine.forEach(({ story, n }) => details.push({ label: `${story.id.replace('story-', 'Story ')} · line ${n + 1}`, value: story.lines[n].text })); break;
+    }
+    case 'tiles': {
+      const { rows, cols } = tileGrid(c), checks = Object.values(s.tileChecks ?? {});
+      total = tilePairsNeeded(rows, cols); done = checks.filter(Boolean).length; finished = s.correct === true; correct = s.checked ? s.correct : null;
+      if (s.checked) details.push({ label: 'Matching edges', value: `${done} of ${total}`, correct: s.correct === true }); break;
+    }
+    case 'snap': {
+      // Cards won, and wrong calls. Snap has no right answer to mark, only a game to finish.
+      const turned = s.snapTurned ?? 0; total = Math.max(1, turned + (s.snapLeft ?? 0)); done = turned; finished = s.phase === 'ended' || s.phase === 'revealed';
+      details.push({ label: 'Cards won', value: String(s.scores[s.people.find(p => p.id === person)?.teamId ?? person] ?? 0) });
+      if (s.snapWrong?.[person]) details.push({ label: 'Wrong calls', value: String(s.snapWrong[person]) }); break;
+    }
+    case 'counters': {
+      const moves = s.scores[s.people.find(p => p.id === person)?.teamId ?? person] ?? 0;
+      total = 1; done = Number(s.counterWinner === person); finished = s.phase === 'ended';
+      details.push({ label: 'Accepted moves', value: String(moves) });
+      if (s.counterWinner) details.push({ label: 'Winner', value: s.people.find(p => p.id === s.counterWinner)?.name ?? 'A player', correct: s.counterWinner === person }); break;
+    }
     default: { const r = pairResult(c, s, person, title); done = r.done; total = r.total; finished = r.finished; correct = r.correct; details.push(...r.details); }
   }
   if (check) correct = check.correct;

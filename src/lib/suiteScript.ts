@@ -2,6 +2,7 @@ import { prettyCommand } from './suiteScriptPretty';
 import type { JSONContent } from '@tiptap/react';
 import { suiteScriptSafeMeta, suiteScriptValidMeta } from './suiteScriptMeta';
 import { calAttrs, calDays, calTimes, WEEKDAYS, type CalSlot } from './calendar';
+import { isPair, pairFree, pairSlots } from './calendarPair';
 import { BRIEF_KINDS, briefNode, briefOf, makeCommand } from './mediaBrief';
 
 // SuiteScript is deliberately plain text. The first line is the opt-in marker;
@@ -358,12 +359,13 @@ function calendarCommand(node: JSONContent): string {
     `mode: ${encoded(a.mode)}`, ...(a.shared ? ['shared: true'] : []), ...(a.review ? ['review: true'] : []),
     ...(node.attrs?.spellingOverride ? ['spellingOverride: true'] : []), ...(node.attrs?.noCorrectAnswer ? ['noCorrectAnswer: true'] : []),
     `slots: [\n${a.slots.map(slot).join(',\n')}\n  ]`,
+    ...(isPair(a) ? [`pair: ${encoded({ free: pairFree(a) })}`] : []),
     ...(a.expect.length ? [`teacherOnly: { agreed: [\n${a.expect.map(ex => `    { at: [${ex.at.map(at => `{ day: ${encoded(dayName(a, at.day))}${a.view !== 'month' ? `, time: ${encoded(at.time)}` : ''} }`).join(', ')}]${ex.answers.some(v => v.trim()) ? `, answers: ${encoded(ex.answers.filter(v => v.trim()))}` : ''} }`).join(',\n')}\n  ] }`] : [])];
   return `@calendar(\n  ${fields.join(',\n  ')}\n)`;
 }
 function calendarNode(args: ReturnType<typeof parseArgs>): JSONContent {
   if (args.positional.length) throw new Error('@calendar uses named fields.');
-  const allowed = new Set(['title', 'view', 'start', 'days', 'weekday', 'from', 'to', 'step', 'mode', 'shared', 'review', 'spellingOverride', 'noCorrectAnswer', 'slots', 'teacherOnly']);
+  const allowed = new Set(['title', 'view', 'start', 'days', 'weekday', 'from', 'to', 'step', 'mode', 'shared', 'review', 'spellingOverride', 'noCorrectAnswer', 'slots', 'teacherOnly', 'pair']);
   const n = args.named;
   const unknown = Object.keys(n).find(key => !allowed.has(key));
   if (unknown) throw new Error(`@calendar has an unknown field: ${unknown}.`);
@@ -436,7 +438,23 @@ function calendarNode(args: ReturnType<typeof parseArgs>): JSONContent {
     if (!Array.isArray(x.at) || !x.at.length) throw new Error(`${at} needs at: a list of one or more { day, time }.`);
     return { id: 'suiteScript', at: x.at.map((p, k) => { const v = p as Record<string, unknown>; return { day: dayIndex(v?.day, `${at}, choice ${k + 1}`), time: timeOf(v?.time, `${at}, choice ${k + 1}`) }; }), answers: words(x.answers, `${at} answers`) ?? [] };
   });
-  return { type: 'calendar', attrs: { ...base, spellingOverride: !!n.spellingOverride, noCorrectAnswer: !!n.noCorrectAnswer, id: 'suiteScript', title: (n.title as string | undefined) ?? '', shared: !!n.shared, review: !!n.review, slots, expect } };
+  // Find a time together: each learner's free times, as "day@HH:MM" (Monday or the first column is 0).
+  let pair: { free: { A: string[]; B: string[] } } | undefined;
+  if (n.pair !== undefined) {
+    const p = n.pair as Record<string, unknown>, free = p?.free as Record<string, unknown> | undefined;
+    if (!p || typeof p !== 'object' || Array.isArray(p) || Object.keys(p).some(key => key !== 'free') || !free || typeof free !== 'object' || Object.keys(free).some(key => key !== 'A' && key !== 'B')) throw new Error('@calendar pair takes free: { A: [...], B: [...] }.');
+    if (mode !== 'slots' || view === 'month') throw new Error('@calendar pair needs mode: "slots" and a day or week view.');
+    const valid = new Set(pairSlots(base));
+    const list = (role: 'A' | 'B') => {
+      const v = words(free[role] ?? [], `@calendar pair ${role}`)!;
+      const wrong = v.find(x => !valid.has(x));
+      if (wrong) throw new Error(`@calendar pair ${role} has ${JSON.stringify(wrong)}, which is not on this calendar. Use "day@HH:MM", with 0 for the first day, like "${[...valid][0]}".`);
+      if (new Set(v).size !== v.length) throw new Error(`@calendar pair ${role} lists a time twice.`);
+      return v;
+    };
+    pair = { free: { A: list('A'), B: list('B') } };
+  }
+  return { type: 'calendar', attrs: { ...base, spellingOverride: !!n.spellingOverride, noCorrectAnswer: !!n.noCorrectAnswer, id: 'suiteScript', title: (n.title as string | undefined) ?? '', shared: !!n.shared, review: !!n.review, slots, expect, pair: pair ?? null } };
 }
 
 const TIMELINE_KINDS = new Set(['event', 'point', 'wave', 'period', 'repeat', 'arrow', 'question']);

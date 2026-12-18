@@ -99,15 +99,16 @@ function scorePack(e, r) {
 // src/lib/calendar.ts
 var calResponse = (r) => {
   const v = r && typeof r === "object" && !Array.isArray(r) ? r.cal : void 0;
-  return { s: v?.s && typeof v.s === "object" ? v.s : {}, e: Array.isArray(v?.e) ? v.e : [] };
+  return { s: v?.s && typeof v.s === "object" ? v.s : {}, e: Array.isArray(v?.e) ? v.e : [], ...typeof v?.a === "string" && v.a ? { a: v.a } : {} };
 };
 var calAnswered = (r) => {
   const v = calResponse(r);
-  return Object.values(v.s).some((x) => String(x ?? "").trim()) || v.e.some((e) => e.text.trim());
+  return Object.values(v.s).some((x) => String(x ?? "").trim()) || v.e.some((e) => e.text.trim()) || !!v.a;
 };
 function scoreCalendar(k, r) {
   if (k.review) return { got: 0, max: 0 };
   const v = calResponse(r);
+  if (k.pair) return { got: v.a ? 1 : 0, max: 1 };
   let got = 0, max = 0;
   for (const [id, answers] of Object.entries(k.slots)) {
     const valid = answers.filter((x) => x.trim());
@@ -125,9 +126,26 @@ function scoreCalendar(k, r) {
   return { got, max };
 }
 
+// src/lib/clock.ts
+var DAY = 720;
+function parseTime(value) {
+  const m = /^\s*(\d{1,2}):(\d{2})\s*$/.exec(String(value ?? ""));
+  if (!m) return null;
+  const h = Number(m[1]), min = Number(m[2]);
+  if (h > 24 || min > 59) return null;
+  return { h: h % 12, m: min };
+}
+var toMinutes = (t) => ((t.h % 12 * 60 + t.m) % DAY + DAY) % DAY;
+function scoreClock(k, r) {
+  const want = parseTime(k.answer);
+  if (!want) return { got: 0, max: 0 };
+  const given = parseTime(r);
+  return { got: given && toMinutes(given) === toMinutes(want) ? 1 : 0, max: 1 };
+}
+
 // src/lib/questions.ts
-var QUESTION_TYPES = ["gap", "mcq", "choice", "match", "dropgap", "order", "writing", "reflect", "upload", "pq", "tt", "calendar"];
-var isQuestion = (n) => !!n.attrs?.id && !n.attrs?.example && QUESTION_TYPES.includes(n.type ?? "") && !(n.type === "pq" && n.attrs?.kind === "speaking") && !(n.type === "tt" && n.attrs?.mode !== "complete") && !(n.type === "calendar" && (n.attrs?.mode ?? "read") === "read");
+var QUESTION_TYPES = ["gap", "mcq", "choice", "match", "dropgap", "order", "writing", "reflect", "upload", "pq", "tt", "calendar", "clock"];
+var isQuestion = (n) => !!n.attrs?.id && !n.attrs?.example && QUESTION_TYPES.includes(n.type ?? "") && !(n.type === "pq" && n.attrs?.kind === "speaking") && !(n.type === "tt" && n.attrs?.mode !== "complete") && !(n.type === "calendar" && (n.attrs?.mode ?? "read") === "read") && !(n.type === "clock" && n.attrs?.mode === "show");
 function pickState(r) {
   if (Array.isArray(r)) return { h: r.filter((x) => typeof x === "number"), b: [] };
   if (r && typeof r === "object" && Array.isArray(r.h)) return { h: r.h, b: r.b ?? [] };
@@ -213,6 +231,8 @@ function scoreQuestion(entry, r) {
       return scorePack(entry, r);
     case "calendar":
       return scoreCalendar(entry, r);
+    case "clock":
+      return scoreClock(entry, r);
   }
 }
 function toMarkIds(qs, key, responses) {

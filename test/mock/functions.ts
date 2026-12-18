@@ -374,6 +374,9 @@ export const httpsCallable = (_app: unknown, name: string) => async (d: any) => 
     const content = task.restricted ? (await getDoc(doc(db, `${taskPath}/private/body`))).data()?.content : task.content;
     const key = (await getDoc(doc(db, `${taskPath}/private/key`))).data() ?? {};
     const qs = questionIds(content, answer.responses ?? {});
+    // As on the server: Find a time together is scored from the pair's recorded agreement.
+    const [{ agreedPairResponses }, { adminDb }] = await Promise.all([import('../../functions/learning/calendar-pair-answers.js'), import('./quiz-admin')]);
+    const scored = { ...(answer.responses ?? {}), ...(await agreedPairResponses(adminDb.doc(`classes/${d.classId}`), d.taskId, uid, key)) };
     if (d.action === 'reset') {
       const kept: Record<string, unknown> = {};
       if (!d.all) for (const q of qs) {
@@ -384,7 +387,7 @@ export const httpsCallable = (_app: unknown, name: string) => async (d: any) => 
       return { data: { key: null, checked: false, responses: kept } };
     }
     const toMark = toMarkIds(qs, key, answer.responses ?? {});
-    if (!answer.checked) await setDoc(doc(db, answerPath), { ...scoreTask(qs, key, answer.responses ?? {}), toMark, waiting: waitingFlag({ toMark, marks: answer.marks, corrections: answer.corrections }), ungradedIds: Object.keys(key).filter(id=>key[id]?.ungraded), checked: true, submittedAt: Date.now(), attempts: (answer.attempts ?? 0) + 1 }, { merge: true });
+    if (!answer.checked) await setDoc(doc(db, answerPath), { ...scoreTask(qs, key, scored), toMark, waiting: waitingFlag({ toMark, marks: answer.marks, corrections: answer.corrections }), ungradedIds: Object.keys(key).filter(id=>key[id]?.ungraded), checked: true, submittedAt: Date.now(), attempts: (answer.attempts ?? 0) + 1 }, { merge: true });
     return { data: { key, checked: true } };
   }
   if (name === 'resubmitCorrection') {

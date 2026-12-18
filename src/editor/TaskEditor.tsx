@@ -27,6 +27,7 @@ import { keyFor } from '../lib/shortcuts';
 import { newTimeline, TimelineNode } from './Timeline';
 import { ChartNode, MapNode, newChart, newMap } from './FigureNodes';
 import { CalendarNode, newCalendar } from './CalendarNode';
+import { ClockNode, newClock } from './ClockNode';
 import { CueCardsNode, newCueCards } from './CueCards';
 import { MediaBriefNode } from './MediaBrief';
 import { newPicturePanels, PicturePanelNode, PicturePanelsNode } from './PicturePanels';
@@ -92,7 +93,7 @@ import { SymNode, SymbolTool } from './Symbols';
 import { BoardNode, newBoard } from './BoardNode';
 import { DrawBoardNode, newDrawBoard } from './DrawBoard';
 import { newPack, PackNode } from './PackNode';
-import { newSurvey, SurveyNode } from './SurveyNode';
+import { newScoredSurvey, newSurvey, SurveyNode } from './SurveyNode';
 import { FlashDeckNode, newFlashDeck } from './FlashDeckNode';
 import { INLINE } from '../flash/deck';
 import { BankLinkNode } from './BankLink';
@@ -178,6 +179,9 @@ export const COMMANDS: Cmd[] = [
     { key: 'map', label: 'Map', hint: 'A plan of a town, a building or a room, with roads, places, symbols and labels', group: 'Text', run: (e) => e.chain().focus().insertContent([newMap(), { type: 'paragraph' }]).run() },
     { key: 'calendar', label: 'Calendar', hint: 'A day, a week or a month to read and talk about, with real dates or an undated week', group: 'Text', run: (e) => e.chain().focus().insertContent([newCalendar(), { type: 'paragraph' }]).run() },
     { key: 'calendar-q', label: 'Calendar question', hint: 'Learners fill in times on a calendar, or add their own events: arrange a meeting, plan a week', group: 'Questions', run: (e) => e.chain().focus().insertContent([{ ...newCalendar(), attrs: { ...newCalendar().attrs, mode: 'slots' } }, { type: 'paragraph' }]).run() },
+    { key: 'calendar-pair', label: 'Find a time together', hint: 'Two learners each see only their own week, ask and answer, and agree the one time they are both free', group: 'Questions', run: (e) => e.chain().focus().insertContent([{ ...newCalendar(), attrs: { ...newCalendar().attrs, title: 'Find a time together', mode: 'slots', from: 14, to: 18, pair: { free: { A: ['0@14:00', '0@17:00', '1@15:00', '2@16:00', '3@14:00', '3@17:00', '4@15:00'], B: ['0@15:00', '1@14:00', '1@17:00', '2@14:00', '2@16:00', '3@15:00', '4@16:00'] } } } }, { type: 'paragraph' }]).run() },
+    { key: 'clock', label: 'Set the time', hint: 'Learners move the hands of a clock to show a time. The hour hand moves with the minutes', group: 'Questions', run: (e) => e.chain().focus().insertContent([newClock('set'), { type: 'paragraph' }]).run() },
+    { key: 'clock-show', label: 'Clock', hint: 'An analogue clock that shows a time, to read and talk about', group: 'Text', run: (e) => e.chain().focus().insertContent([newClock('show'), { type: 'paragraph' }]).run() },
   { key: 'drawboard', label: 'Board', hint: 'A drawing board: draw, write and add pictures, live in class', group: 'Blocks', run: (e) => e.chain().focus().insertContent([newDrawBoard(), { type: 'paragraph' }]).run() },
   { key: 'pq-fix', label: 'Find and fix the mistake', hint: 'Learners tap the wrong word, then correct it', group: 'Questions', run: (e) => e.chain().focus().insertContent([newPack('fix' as PackKind), { type: 'paragraph' }]).run() },
   { key: 'pq-categorise', label: 'Categorise', hint: 'Sort words into labelled columns', group: 'Questions', run: (e) => e.chain().focus().insertContent([newPack('categorise' as PackKind), { type: 'paragraph' }]).run() },
@@ -195,6 +199,7 @@ export const COMMANDS: Cmd[] = [
   { key: 'pq-wordsearch', label: 'Word search', hint: 'Find the words that match the clues', group: 'Questions', run: (e) => e.chain().focus().insertContent([newPack('wordsearch' as PackKind), { type: 'paragraph' }]).run() },
   { key: 'pq-snake', label: 'Word snake', hint: 'Find words hidden in a long line of letters that winds across the page', group: 'Questions', run: (e) => e.chain().focus().insertContent([newPack('snake' as PackKind), { type: 'paragraph' }]).run() },
   { key: 'survey', label: 'Survey', hint: 'Ratings, faces, choices, ranking or open answers; anonymous if you like', group: 'Questions', run: (e) => e.chain().focus().insertContent([newSurvey(), { type: 'paragraph' }]).run() },
+  { key: 'survey-scored', label: 'Scored questionnaire', hint: 'Answers carry points and each score range has a description. Nothing is marked wrong', group: 'Questions', run: (e) => e.chain().focus().insertContent([newScoredSurvey(), { type: 'paragraph' }]).run() },
   // Flashcards: the plain element and one for each way to use the cards (src/flash/deck.ts, INLINE).
   ...INLINE.map((k): Cmd => ({ key: k.key, label: k.label, hint: k.hint, group: 'Questions', run: (e) => e.chain().focus().insertContent([newFlashDeck(k.key), { type: 'paragraph' }]).run() })),
   { key: 'drawcard', label: 'Draw a card', hint: 'Learners draw a random card from a pile', group: 'Questions', run: (e) => e.chain().focus().insertContent([newRandomPick('cards'), { type: 'paragraph' }]).run() },
@@ -290,8 +295,8 @@ export const SUITE_TYPES: SuiteScriptTypes = Object.fromEntries([
   ['gap', 'gap'], ['gap:letters', 'lettergap'], ['gap:stem', 'wordform'],
   ['choice:radio', 'radio'], ['choice:dropdown', 'dropdown'], ['choice:truefalse', 'truefalse'], ['choice:notgiven', 'notgiven'],
   ['match', 'match'], ['dropgap', 'drop'], ['wordbank', 'bank'], ['order', 'order'],
-  ['writing', 'writing'], ['collab', 'collab'], ['upload', 'upload'], ['survey', 'survey'],
-  ['reflect:self', 'reflect'], ['reflect:peer', 'peer'], ['board:board', 'board'], ['board:postits', 'postits'],
+  ['writing', 'writing'], ['collab', 'collab'], ['upload', 'upload'], ['survey', 'survey'], ['survey:scored', 'survey-scored'],
+  ['clock:set', 'clock'], ['clock:show', 'clock-show'], ['reflect:self', 'reflect'], ['reflect:peer', 'peer'], ['board:board', 'board'], ['board:postits', 'postits'],
   ...COMMUNICATIVE_INSERTS.map(command => [`communicativeActivity:${command.key.slice('activity-'.length)}`, command.key]),
   ...COMMANDS.filter(command => command.key.startsWith('pq-')).map(command => [`pq:${command.key.slice(3)}`, command.key]),
 ].map(([nodeType, commandKey]) => [nodeType, suiteCommandLabel(commandKey)]).filter((entry): entry is [string, string] => !!entry[1]));
@@ -434,7 +439,7 @@ function ListStart({ editor }: { editor: Editor }) {
 // A block from "+ Add…" goes after the bullet list (or, for big blocks, after the box) the cursor is in,
 // rather than inside a bullet point.
 const INLINE_KEYS = ['subst', 'phonchart', 'phoncard', 'phonhow', 'dialogue', 'gap', 'lettergap', 'wordform', 'dropdown', 'drop', 'stress', 'ipa', 'heading', 'list', 'numbered', 'quote'];
-const TOP_ONLY = ['pdf', 'chart', 'map', 'calendar', 'cuecards', 'panels', 'panels-bubbles', 'calendar-q', 'tt-analysis', 'tt-plan', 'tt-observe', 'tt-loop', 'tt-rehearsal', 'tt-exam', 'tt-reflection', 'tt-org', 'column', 'dictcut', 'drawcard', 'wheel', 'boxes', 'board', 'postits', 'reveal', 'linkcard', 'drawboard', 'media', 'upload', 'collab', 'timeline', 'storyboard', ...DG_KINDS.map((k) => 'dg-' + k)];
+const TOP_ONLY = ['pdf', 'chart', 'map', 'calendar', 'clock', 'clock-show', 'cuecards', 'panels', 'panels-bubbles', 'calendar-q', 'calendar-pair', 'tt-analysis', 'tt-plan', 'tt-observe', 'tt-loop', 'tt-rehearsal', 'tt-exam', 'tt-reflection', 'tt-org', 'column', 'dictcut', 'drawcard', 'wheel', 'boxes', 'board', 'postits', 'reveal', 'linkcard', 'drawboard', 'media', 'upload', 'collab', 'timeline', 'storyboard', ...DG_KINDS.map((k) => 'dg-' + k)];
 export function placeForBlock(e: Editor, c: { key: string; group: string }) {
   if (INLINE_KEYS.includes(c.key)) return;
   const { $from } = e.state.selection;
@@ -635,6 +640,7 @@ export function TaskEditor({ content, onChange, places = [], classmates = [], cl
       jsonClip(ChartNode, 'div', 'data-chart-figure'),
       jsonClip(MapNode, 'div', 'data-map-figure'),
       jsonClip(CalendarNode, 'div', 'data-calendar'),
+      jsonClip(ClockNode, 'div', 'data-clock'),
       jsonClip(CueCardsNode, 'div', 'data-cue-cards'),
       jsonClip(MediaBriefNode, 'span', 'data-media-brief'),
       PicturePanelsNode,

@@ -1,13 +1,18 @@
 import type { JSONContent } from '@tiptap/react';
 import { layoutOf, mazeProblems, neighbours, openKey, type MazeLayout, type MazeSettings } from './maze';
 import { PAIR_KEYED, PAIR_KINDS, PAIR_LABELS, validatePairActivity, type PairItemFields, type PairSettings } from './pairModel';
+import { validatePassWrite } from './passWrite';
+import { validateTiles } from './tiles';
+import { validateSnap } from './snap';
+import { validateCounters } from './counters';
 
-export const ACTIVITY_KINDS = ['board', 'bingo', 'dominoes', 'memory', 'strips', 'cue', 'survey', 'findSomeone', 'ranking', 'opinion', 'spot', 'taboo', 'speaking', 'guessChart', 'languageMaze', 'logicGrid', 'formFill', ...PAIR_KINDS] as const;
+export const ACTIVITY_KINDS = ['board', 'bingo', 'dominoes', 'memory', 'strips', 'cue', 'survey', 'findSomeone', 'ranking', 'opinion', 'spot', 'taboo', 'speaking', 'guessChart', 'languageMaze', 'logicGrid', 'formFill', 'passWrite', 'tiles', 'snap', 'counters', ...PAIR_KINDS] as const;
 export type ActivityKind = typeof ACTIVITY_KINDS[number];
 export const ACTIVITY_LABELS: Record<ActivityKind, string> = {
   board: 'Board game', bingo: 'Bingo', dominoes: 'Dominoes', memory: 'Pelmanism', strips: 'Strip story', cue: 'Cue cards',
   survey: 'Survey', findSomeone: 'Find someone who', ranking: 'Ranking', opinion: 'Opinion line', spot: 'Spot the difference', taboo: 'Taboo cards', speaking: 'Timer', guessChart: 'Guess my answers', languageMaze: 'Language maze', logicGrid: 'Logic grid', formFill: 'Real-world form completion',
   ...PAIR_LABELS,
+  passWrite: 'Pass and write', tiles: 'Four-sided tiles', snap: 'Snap', counters: 'Counters on a board',
 };
 export type ActivityPicture = { src: string; alt: string; fit?: 'cover' | 'contain'; position?: string; bw?: string }; // bw: a black-and-white version for black-and-white prints
 export type ActivityItem = {
@@ -17,6 +22,7 @@ export type ActivityItem = {
   special?: 'start' | 'finish' | 'back' | 'miss' | 'again'; move?: number;
   question?: string; followUp?: string; options?: string[];
   fieldKind?: 'short' | 'long' | 'tick' | 'choice' | 'rating' | 'date'; accepted?: string[]; required?: boolean; fullWidth?: boolean;
+  tileEdges?: string[]; // four-sided tiles, on a learner's device: the tile's words, top, right, bottom, left
 } & PairItemFields;
 export type Difference = { id: string; x: number; y: number; radius: number; label: string };
 // Colours for the activity's game pieces. 'class' follows the class colour, as before.
@@ -42,6 +48,14 @@ export type ActivitySettings = {
   logicRows?: string[]; logicColumns?: string[]; logicSolution?: number[];
   formTitle?: string; formColumns?: 1 | 2; hasAnswerKey?: boolean;
   boardCentre?: string; // a free board's question in the middle, such as "Do you…?" or "Tell us about…"
+  passLines?: number; // pass and write: lines in each story
+  tileRows?: 2 | 3 | 4; tileCols?: 2 | 3 | 4; // four-sided tiles: the solved grid
+  snapPenalty?: 'card' | 'wait' | 'none'; snapQuestion?: string; // Snap: what a wrong call costs, and what learners decide ("Same meaning?")
+  // Counters on a board: columns of spaces, how spaces link (with the teacher's own lines as "idA|idB"),
+  // what happens on an occupied space, how to win, counters each and who accepts a move.
+  counterCols?: number; counterLinks?: 'touching' | 'diagonal' | 'own'; counterLines?: string[];
+  counterOccupied?: 'block' | 'share' | 'bump'; counterWin?: 'finish' | 'all' | 'points'; counterPoints?: number;
+  counterCount?: 1 | 2 | 3; counterAccept?: 'most' | 'all' | 'teacher';
 } & PairSettings;
 export type ActivityConfig = { id: string; kind: ActivityKind; instruction: string; items: ActivityItem[]; settings: ActivitySettings };
 export type Participant = { id: string; name: string; learnerId?: string; teamId?: string };
@@ -55,7 +69,7 @@ export function validateActivity(c: ActivityConfig): ActivityIssue[] {
   if (new Set(c.items.map(i => i.id)).size !== c.items.length || c.items.some(i => !i.id)) issue('items', 'Give each item its own identifier.');
   c.items.forEach((i, n) => {
     const hasRichPicture=(nodes:JSONContent[]=[]):boolean=>nodes.some(n=>(['picture','image'].includes(n.type??'')&&!!n.attrs?.src)||(['phonCard','ipa'].includes(n.type??'')&&!!(n.attrs?.sound||n.attrs?.text))||hasRichPicture(n.content));
-    if (c.kind !== 'speaking' && !i.title.trim() && !plainText(i.content) && !hasRichPicture(i.content) && !i.picture?.src) issue(`items.${n}`, `Add text or a picture to item ${n + 1}.`);
+    if (c.kind !== 'speaking' && c.kind !== 'passWrite' && c.kind !== 'snap' && c.kind !== 'counters' && !i.title.trim() && !plainText(i.content) && !hasRichPicture(i.content) && !i.picture?.src) issue(`items.${n}`, `Add text or a picture to item ${n + 1}.`);
     if (i.matchPicture?.src && !i.matchPicture.alt.trim()) issue(`items.${n}.matchPicture`, `Describe the matching picture in pair ${n + 1}.`);
     if (i.picture?.src && !i.picture.alt.trim()) issue(`items.${n}.picture`, `Describe the picture in item ${n + 1}.`);
   });
@@ -119,6 +133,10 @@ export function validateActivity(c: ActivityConfig): ActivityIssue[] {
     c.items.forEach((item, n) => { if (['tick', 'choice'].includes(item.fieldKind ?? '') && ((item.options?.length ?? 0) < 2 || item.options?.some(x => !x.trim()) || new Set(item.options).size !== item.options?.length)) issue(`items.${n}.options`, 'Add at least two different options for each choice or tick-box field.'); });
   }
   validatePairActivity(c, issue);
+  if (c.kind === 'passWrite') out.push(...validatePassWrite(c));
+  if (c.kind === 'tiles') out.push(...validateTiles(c));
+  if (c.kind === 'snap') out.push(...validateSnap(c));
+  if (c.kind === 'counters') out.push(...validateCounters(c));
   return out;
 }
 
@@ -161,7 +179,7 @@ export function mazeGrid(c: ActivityConfig): { rows: number; cols: number; cells
     return out;
   } };
 }
-export const hasActivityKey = (c: ActivityConfig) => c.settings.hasAnswerKey ?? (c.kind === 'languageMaze' || ['strips', 'dominoes', 'memory', 'bingo', 'spot', 'guessChart'].includes(c.kind) || PAIR_KEYED.includes(c.kind) || c.kind === 'logicGrid' && !!c.settings.logicSolution?.length || c.kind === 'formFill' && c.items.some(i => i.accepted?.some(a => a.trim())));
+export const hasActivityKey = (c: ActivityConfig) => c.settings.hasAnswerKey ?? (c.kind === 'languageMaze' || ['strips', 'dominoes', 'memory', 'bingo', 'spot', 'guessChart', 'tiles'].includes(c.kind) || PAIR_KEYED.includes(c.kind) || c.kind === 'logicGrid' && !!c.settings.logicSolution?.length || c.kind === 'formFill' && c.items.some(i => i.accepted?.some(a => a.trim())));
 
 export function plainText(nodes: JSONContent[] = []): string {
   return nodes.map(n => n.text ?? plainText(n.content)).join(' ').replace(/\s+/g, ' ').trim();
@@ -178,7 +196,7 @@ export function configFromNode(node: JSONContent): ActivityConfig {
   const kind = ACTIVITY_KINDS.includes(attrs.kind) ? attrs.kind as ActivityKind : 'cue';
   const config: ActivityConfig = {
     id: String(attrs.id ?? ''), kind, instruction: String(attrs.instruction ?? ''),
-    settings: { mode: 'class', ...(['ranking', 'opinion', 'cue', 'findSomeone', 'survey', 'speaking'].includes(kind) ? { noCorrectAnswer: true } : {}), ...attrs.settings },
+    settings: { mode: 'class', ...(['ranking', 'opinion', 'cue', 'findSomeone', 'survey', 'speaking', 'passWrite'].includes(kind) ? { noCorrectAnswer: true } : {}), ...attrs.settings },
     items: (node.content ?? []).map((card, n) => ({
       ...card.attrs, id: String(card.attrs?.activityItemId ?? `${attrs.id}:${n}`), title: String(card.attrs?.title || plainText(card.content)), content: card.content, // an empty title falls back to the card's text
     })),

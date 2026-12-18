@@ -372,3 +372,47 @@ table.pa-fsw td {height:var(--pa-row-height,15.5mm);}
 .pa-form-options > span { display: inline-flex; align-items: center; gap: 1.8mm; }
 .pa-form-options > .pa-rating { width: 6mm; height: 6mm; border: .7pt solid var(--ink); border-radius: 50%; justify-content: center; font: 600 9pt Karla, sans-serif; }
 .pa-logic li .pa-picture, .pa-form-field .pa-picture { display: block; width: 24mm; height: 16mm; margin: 0 0 1.5mm; }
+
+/* Pass and write: a folded-paper sheet. Numbered bands of ruled lines 7.4mm apart, a dashed fold line between. */
+.pa-pass { display: flex; flex-direction: column; }
+.pa-pass-how { margin: 0 0 4mm; font: 500 8.4pt/1.45 Karla, sans-serif; color: var(--muted); }
+.pa-pass-how .pa-label { margin-right: 1.6mm; }
+.pa-pass-starter { margin: 0; padding: 0 0 2.4mm 9mm; font: 400 10.2pt/1.5 Fraunces, serif; border-bottom: .5pt solid var(--hair); }
+.pa-pass-band { display: flex; align-items: flex-end; gap: 3mm; break-inside: avoid; }
+.pa-pass-band > b { flex: none; width: 6mm; font: 800 9pt/1 Karla, sans-serif; color: var(--accent-ink); padding-bottom: 1.2mm; }
+.pa-pass-lines { flex: 1; display: flex; flex-direction: column; }
+.pa-pass-lines i { display: block; height: 7.4mm; border-bottom: .5pt solid #a9a49d; }
+.pa-fold { position: relative; height: 6mm; margin: 0 0 0 9mm; border-bottom: .9pt dashed #6f6a64; }
+.pa-fold span { position: absolute; right: 0; bottom: -2.2mm; padding-left: 1.6mm; background: #fff; font: 700 6.4pt/1 Karla, sans-serif; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+
+/* Four-sided tiles: equal squares with a dashed cut line, a word on each edge reading from the outside in. */
+.pa-tiles .pa-cut-grid { grid-template-columns: repeat(var(--pa-cols,3), var(--pa-tile,52mm)); justify-content: center; }
+.pa-cut-grid > .cut-card.pa-tile { position: relative; width: var(--pa-tile,52mm); height: var(--pa-tile,52mm); min-height: 0; padding: 0; border: .9pt dashed #6f6a64; margin: -.45pt 0 0 -.45pt; }
+.pa-tile-face { position: absolute; inset: 0; }
+.pa-tile-edge { position: absolute; left: 50%; top: 50%; width: calc(var(--pa-tile,52mm) - 16mm); text-align: center; font: 500 10pt/1.2 Fraunces, serif; color: #262420; overflow-wrap: anywhere; }
+.pa-tile-edge.pa-e0 { transform: translate(-50%, -50%) translateY(calc(var(--pa-tile,52mm) / -2 + 5.4mm)); }
+.pa-tile-edge.pa-e1 { transform: translate(-50%, -50%) rotate(90deg) translateY(calc(var(--pa-tile,52mm) / -2 + 5.4mm)); }
+.pa-tile-edge.pa-e2 { transform: translate(-50%, -50%) rotate(180deg) translateY(calc(var(--pa-tile,52mm) / -2 + 5.4mm)); }
+.pa-tile-edge.pa-e3 { transform: translate(-50%, -50%) rotate(270deg) translateY(calc(var(--pa-tile,52mm) / -2 + 5.4mm)); }
+
+/* Snap: word cards to cut out */
+.pa-cut-grid > .cut-card.pa-snap-card { min-height: 26mm; align-items: center; justify-content: center; text-align: center; font: 400 11pt/1.3 Fraunces, serif; padding: 3mm; }
+
+/* Counters on a board: spaces on a grid, joined by lines, with the rules under it */
+.pa-ct { position: relative; width: 100%; max-height: 196mm; margin: 0 auto 5mm; break-inside: avoid; }
+.pa-ct-lines { position: absolute; inset: 0; width: 100%; height: 100%; }
+.pa-ct-lines line { stroke: #a9a49d; stroke-width: 1.6pt; vector-effect: non-scaling-stroke; }
+.pa-ct-space { position: absolute; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1mm; padding: 2mm; border: .7pt solid #a9a49d; border-radius: 3mm; background: #fff; text-align: center; font: 400 var(--pa-ct-font, 9.2pt)/1.25 Fraunces, serif; color: var(--ink); overflow: hidden; }
+.pa-ct-space.special { border: 1.2pt solid var(--accent); font: 800 9pt/1.2 Karla, sans-serif; text-transform: uppercase; letter-spacing: .04em; color: var(--accent-ink); }
+.pa-ct-space .n { position: absolute; top: 1.2mm; left: 1.6mm; font: 800 6.8pt/1 Karla, sans-serif; color: var(--accent-ink); }
+.pa-ct-space .pa-picture { max-height: 55%; max-width: 80%; }
+.pa-ct-rules { margin: 0; padding: 3mm 4mm 3mm 9mm; border-left: 1.2mm solid var(--accent); background: #f6f5f2; font: 400 9.4pt/1.5 Fraunces, serif; break-inside: avoid; }
+.pa-ct-sets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6mm; }
+.pa-ct-set { display: flex; gap: 4mm; justify-content: center; padding: 4mm; border: .9pt dashed #6f6a64; }
+.pa-ct-counter { display: inline-flex; align-items: center; justify-content: center; width: 14mm; height: 14mm; border: 1pt solid var(--ink); font: 800 8pt/1 Karla, sans-serif; font-style: normal; color: var(--ink); }
+.pa-ct-counter.circle { border-radius: 50%; }
+.pa-ct-counter.square { border-radius: 1.5mm; }
+.pa-ct-counter.diamond { border: 0; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); background: var(--accent); color: #fff; }
+.pa-ct-counter.triangle { border: 0; clip-path: polygon(50% 0, 100% 100%, 0 100%); background: var(--accent); color: #fff; padding-top: 3mm; box-sizing: border-box; }
+.pa-ct-counter.star { border: 0; clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); background: #262420; color: #fff; }
+.pa-ct-counter.hexagon { border: 0; clip-path: polygon(25% 3%, 75% 3%, 100% 50%, 75% 97%, 25% 97%, 0 50%); background: #d6d3cd; }

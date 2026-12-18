@@ -124,15 +124,15 @@ function layoutSnake(items, decoys, seed) {
   const pool = (own.length ? own : DECOYS).filter(safe);
   for (let attempt = 0; attempt < 60; attempt++) {
     const rand = seeded(seed + ":" + attempt);
-    const pick = (list) => list[Math.floor(rand() * list.length)];
+    const pick2 = (list) => list[Math.floor(rand() * list.length)];
     const order = uniq.map((w) => ({ w, r: rand() })).sort((a, b) => a.r - b.r).map((x) => x.w);
     const deck = pool.map((w) => ({ w, r: rand() })).sort((x, y) => x.r - y.r).map((x) => x.w);
     let used = -1;
     let letters2 = "";
     const placed2 = [];
     const filler = () => {
-      if (attempt > 40 || !pool.length) return Array.from({ length: 1 + Math.floor(rand() * 3) }, () => pick(ODD.split(""))).join("");
-      const tease = rand() < 0.22 ? pick(uniq).word : "";
+      if (attempt > 40 || !pool.length) return Array.from({ length: 1 + Math.floor(rand() * 3) }, () => pick2(ODD.split(""))).join("");
+      const tease = rand() < 0.22 ? pick2(uniq).word : "";
       if (tease.length > 3) return tease.slice(0, Math.max(2, tease.length - 1 - Math.floor(rand() * 2)));
       used = (used + 1) % deck.length;
       return deck[used];
@@ -527,8 +527,464 @@ function validatePairActivity(c, issue) {
   }
 }
 
+// src/communicative/passWrite.ts
+var PASS_LINES = { min: 2, max: 12, standard: 6 };
+var PASS_LINE_LENGTH = 240;
+var passLines = (c) => {
+  const n = Number(c.settings.passLines ?? PASS_LINES.standard);
+  return Number.isInteger(n) ? Math.min(PASS_LINES.max, Math.max(PASS_LINES.min, n)) : PASS_LINES.standard;
+};
+var starterOf = (c, n) => {
+  const starters = c.items.map((item) => item.title.trim()).filter(Boolean);
+  return starters.length ? starters[n % starters.length] : "";
+};
+function validatePassWrite(c) {
+  const n = c.settings.passLines, out = [];
+  if (n !== void 0 && (!Number.isInteger(n) || n < PASS_LINES.min || n > PASS_LINES.max)) out.push({ field: "passLines", message: `Choose ${PASS_LINES.min} to ${PASS_LINES.max} lines for each story.` });
+  c.items.forEach((item, k) => {
+    if (item.picture?.src && !item.title.trim()) out.push({ field: `items.${k}.title`, message: `Write opening line ${k + 1} in words. Pass and write shows words, not pictures.` });
+  });
+  return out;
+}
+function startPassWrite(c, s) {
+  s.passOrder = s.people.map((p) => p.id);
+  s.stories = s.passOrder.map((_, n) => ({ id: `story-${n + 1}`, starter: starterOf(c, n), lines: [] }));
+  s.passed = [];
+  s.round = 0;
+  s.completed = [];
+}
+function heldStory(s, learnerId) {
+  const order = s.passOrder ?? [], at = order.indexOf(learnerId);
+  if (at < 0 || !s.stories?.length) return void 0;
+  return s.stories[((at - s.round) % order.length + order.length) % order.length];
+}
+var passWriteFinished = (c, s) => !!s.passOrder && s.round >= passLines(c);
+function nextRound(c, s) {
+  s.round++;
+  s.passed = [];
+  if (passWriteFinished(c, s)) s.completed = [...s.passOrder ?? []];
+}
+function writeLine(c, s, actorId, text, round) {
+  if (!s.passOrder?.includes(actorId)) throw new Error("These stories started before you joined. You\u2019ll see them all at the end.");
+  if (passWriteFinished(c, s)) throw new Error("All the stories are finished.");
+  if (round !== s.round) throw new Error("The stories have moved on. Read your new line.");
+  if (s.passed?.includes(actorId)) throw new Error("You\u2019ve passed this story on. Wait for the next one.");
+  const line = typeof text === "string" ? text.replace(/\s+/g, " ").trim() : "";
+  if (!line) throw new Error("Write your line first.");
+  if (line.length > PASS_LINE_LENGTH) throw new Error(`Keep your line to ${PASS_LINE_LENGTH} characters.`);
+  const story = heldStory(s, actorId);
+  story.lines.push({ by: actorId, text: line });
+  s.passed = [...s.passed ?? [], actorId];
+  if (s.passOrder.every((id) => s.passed.includes(id))) nextRound(c, s);
+}
+function passStoriesOn(c, s) {
+  if (!s.passOrder) throw new Error("Start the activity first.");
+  if (passWriteFinished(c, s)) throw new Error("All the stories are finished.");
+  nextRound(c, s);
+}
+function passWriteForLearner(c, s, out, learnerId) {
+  out.passed = (s.passed ?? []).filter((id) => id === learnerId);
+  if (s.phase === "revealed") return;
+  const held = !passWriteFinished(c, s) ? heldStory(s, learnerId) : void 0;
+  const last = held?.lines.at(-1);
+  out.stories = held ? [{ id: held.id, starter: last ? "" : held.starter, lines: last ? [{ by: last.by === learnerId ? learnerId : "", text: last.text }] : [], hidden: Math.max(0, held.lines.length - 1) + (last && held.starter ? 1 : 0) }] : [];
+}
+
+// src/communicative/tiles.ts
+var tileGrid = (c) => {
+  const rows = c.settings.tileRows ?? 3, cols = c.settings.tileCols ?? 3;
+  const ok = (n) => n === 2 || n === 3 || n === 4;
+  return ok(rows) && ok(cols) ? { rows, cols } : { rows: 3, cols: 3 };
+};
+var tilePairsNeeded = (rows, cols) => rows * (cols - 1) + (rows - 1) * cols;
+var norm3 = (v) => v.trim().toLocaleLowerCase().replace(/\s+/g, " ");
+function validateTiles(c) {
+  const out = [], { rows, cols } = tileGrid(c), need = tilePairsNeeded(rows, cols);
+  if (c.items.length !== need) out.push({ field: "items", message: `A ${rows} \xD7 ${cols} set of tiles needs ${need} pairs. You have ${c.items.length}.` });
+  c.items.forEach((item, n) => {
+    if (!item.title.trim() || !item.match?.trim()) out.push({ field: `items.${n}.match`, message: `Pair ${n + 1} needs a word on both sides.` });
+  });
+  return out;
+}
+function turned(edges, turns) {
+  const k = (turns % 4 + 4) % 4;
+  return [0, 1, 2, 3].map((i) => edges[(i - k + 4) % 4] ?? "");
+}
+function solvedTiles(c) {
+  const { rows, cols } = tileGrid(c), tiles = Array.from({ length: rows * cols }, () => ["", "", "", ""]);
+  let k = 0;
+  const place = (a, aSide, b, bSide) => {
+    const item = c.items[k], flip = k % 2 === 1;
+    k++;
+    if (!item) return;
+    tiles[a][aSide] = (flip ? item.match : item.title)?.trim() ?? "";
+    tiles[b][bSide] = (flip ? item.title : item.match)?.trim() ?? "";
+  };
+  for (let r = 0; r < rows; r++) for (let col = 0; col < cols; col++) {
+    const at = r * cols + col;
+    if (col < cols - 1) place(at, 1, at + 1, 3);
+    if (r < rows - 1) place(at, 2, at + cols, 0);
+  }
+  return tiles;
+}
+function dealTiles(c, random) {
+  const { rows, cols } = tileGrid(c), count = rows * cols, tileMap = {};
+  for (let at = 0; at < count; at++) {
+    let id = "";
+    for (let tries = 0; tries < 32 && (!id || tileMap[id]); tries++) id = "t" + Math.floor(random() * 4294967295).toString(36) + Math.floor(random() * 4294967295).toString(36);
+    if (tileMap[id]) throw new Error("Shuffle the tiles again.");
+    tileMap[id] = { at, offset: Math.floor(Math.max(0, Math.min(0.999999, random())) * 4) };
+  }
+  const ids = Object.keys(tileMap), places = [...ids];
+  for (let i = places.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.max(0, Math.min(0.999999, random())) * (i + 1));
+    [places[i], places[j]] = [places[j], places[i]];
+  }
+  return { tileMap, tilePlaces: places, tileTurns: Object.fromEntries(ids.map((id) => [id, 0])), tileChecks: {} };
+}
+function tileFaces(c, s) {
+  const fromItems = c.items.filter((item) => item.tileEdges?.length === 4);
+  if (fromItems.length) return Object.fromEntries(fromItems.map((item) => [item.id, item.tileEdges]));
+  const solved = solvedTiles(c);
+  return Object.fromEntries(Object.entries(s.tileMap ?? {}).map(([id, t]) => [id, turned(solved[t.at] ?? ["", "", "", ""], t.offset)]));
+}
+var shownEdges = (faces, s, id) => turned(faces[id] ?? ["", "", "", ""], s.tileTurns?.[id] ?? 0);
+function touchingEdges(rows, cols) {
+  const out = [];
+  for (let r = 0; r < rows; r++) for (let col = 0; col < cols; col++) {
+    const at = r * cols + col;
+    if (col < cols - 1) out.push({ key: `h${r}-${col}`, a: at, aSide: 1, b: at + 1, bSide: 3 });
+    if (r < rows - 1) out.push({ key: `v${r}-${col}`, a: at, aSide: 2, b: at + cols, bSide: 0 });
+  }
+  return out;
+}
+function checkTileEdges(c, s) {
+  const { rows, cols } = tileGrid(c), faces = tileFaces(c, s), places = s.tilePlaces ?? [];
+  const pairs = new Set(c.items.flatMap((item) => [`${norm3(item.title)}\0${norm3(item.match ?? "")}`, `${norm3(item.match ?? "")}\0${norm3(item.title)}`]));
+  return Object.fromEntries(touchingEdges(rows, cols).map((e) => {
+    const a = shownEdges(faces, s, places[e.a])[e.aSide], b = shownEdges(faces, s, places[e.b])[e.bSide];
+    return [e.key, !!a.trim() && !!b.trim() && pairs.has(`${norm3(a)}\0${norm3(b)}`)];
+  }));
+}
+function moveTile(s, tileId, to) {
+  const places = s.tilePlaces ?? [], from = places.indexOf(String(tileId));
+  if (from < 0 || !Number.isInteger(to) || to < 0 || to >= places.length) throw new Error("Choose a tile and a place on the grid.");
+  const next = [...places];
+  [next[from], next[to]] = [next[to], next[from]];
+  s.tilePlaces = next;
+  clearCheck(s);
+}
+function turnTile(s, tileId) {
+  if (!s.tilePlaces?.includes(String(tileId))) throw new Error("Choose a tile to turn.");
+  s.tileTurns = { ...s.tileTurns, [String(tileId)]: ((s.tileTurns?.[String(tileId)] ?? 0) + 1) % 4 };
+  clearCheck(s);
+}
+var clearCheck = (s) => {
+  s.checked = false;
+  s.correct = null;
+  s.tileChecks = {};
+};
+function checkTiles(c, s) {
+  s.tileChecks = checkTileEdges(c, s);
+  s.checked = true;
+  s.correct = Object.values(s.tileChecks).every(Boolean);
+  if (s.correct) s.completed = s.people.map((p) => p.id);
+}
+function solveTiles(c, s) {
+  const places = [], turns = {};
+  for (const [id, t] of Object.entries(s.tileMap ?? {})) {
+    places[t.at] = id;
+    turns[id] = (4 - t.offset) % 4;
+  }
+  if (places.length) {
+    s.tilePlaces = places;
+    s.tileTurns = turns;
+    s.tileChecks = checkTileEdges(c, s);
+    s.checked = true;
+    s.correct = true;
+  }
+}
+function tilesForLearner(c, s) {
+  const faces = tileFaces(c, s);
+  return Object.keys(faces).sort().map((id) => ({ id, title: "", tileEdges: faces[id] }));
+}
+
+// src/communicative/snap.ts
+var snapPenalty = (c) => c.settings.snapPenalty === "wait" || c.settings.snapPenalty === "none" ? c.settings.snapPenalty : "card";
+var SNAP_CARDS = { min: 6, max: 80 };
+var norm4 = (v) => v.trim().toLocaleLowerCase().replace(/\s+/g, " ");
+var snapGroup = (item) => [item.title, ...item.options ?? []].map((v) => v.trim()).filter(Boolean);
+var snapCardCount = (c) => c.items.reduce((n, item) => n + snapGroup(item).length, 0);
+function validateSnap(c) {
+  const out = [], seen = /* @__PURE__ */ new Map();
+  if (c.items.length < 2) out.push({ field: "items", message: "Add at least two groups of cards." });
+  if (!c.items.some((item) => snapGroup(item).length >= 2)) out.push({ field: "items", message: "Give at least one group two or more matching cards." });
+  const count = snapCardCount(c);
+  if (count < SNAP_CARDS.min || count > SNAP_CARDS.max) out.push({ field: "items", message: `Use ${SNAP_CARDS.min} to ${SNAP_CARDS.max} cards. You have ${count}.` });
+  c.items.forEach((item, n) => {
+    if (!item.title.trim()) out.push({ field: `items.${n}.title`, message: `Write the first card in group ${n + 1}.` });
+    for (const card of snapGroup(item)) {
+      const was = seen.get(norm4(card));
+      if (was !== void 0 && !out.some((o) => o.field === "items.same")) out.push({ field: "items.same", message: `\u201C${card}\u201D is in more than one place. Give every card its own words.` });
+      seen.set(norm4(card), n);
+    }
+  });
+  const p = c.settings.snapPenalty;
+  if (p !== void 0 && !["card", "wait", "none"].includes(p)) out.push({ field: "snapPenalty", message: "Choose what a wrong Snap costs." });
+  return out;
+}
+function dealSnap(c, random) {
+  const r = () => Math.max(0, Math.min(0.999999, random()));
+  const snapCards = {};
+  const left = {};
+  c.items.forEach((item) => {
+    for (const text of snapGroup(item)) {
+      let id = "";
+      for (let tries = 0; tries < 32 && (!id || snapCards[id]); tries++) id = "c" + Math.floor(r() * 4294967295).toString(36) + Math.floor(r() * 4294967295).toString(36);
+      if (snapCards[id]) throw new Error("Shuffle the cards again.");
+      snapCards[id] = { text, group: item.id };
+      (left[item.id] ??= []).push(id);
+    }
+  });
+  for (const ids of Object.values(left)) for (let i = ids.length - 1; i > 0; i--) {
+    const j = Math.floor(r() * (i + 1));
+    [ids[i], ids[j]] = [ids[j], ids[i]];
+  }
+  const deck = [];
+  const total = Object.keys(snapCards).length;
+  let last = "";
+  while (deck.length < total) {
+    const groups = Object.keys(left).filter((g2) => left[g2].length);
+    const same = last && left[last]?.length && r() < 0.36;
+    const others = groups.filter((g2) => g2 !== last);
+    const pool = same ? [last] : others.length ? others : groups;
+    const weights = pool.map((g2) => left[g2].length), sum = weights.reduce((a, b) => a + b, 0);
+    let pick2 = r() * sum, g = pool[0];
+    for (let k = 0; k < pool.length; k++) {
+      pick2 -= weights[k];
+      if (pick2 < 0) {
+        g = pool[k];
+        break;
+      }
+    }
+    deck.push(left[g].pop());
+    last = g;
+  }
+  return { snapCards, snapDeck: deck, snapPile: [], snapTurned: 0, snapLeft: deck.length, snapLast: null, snapOut: [], snapWrong: {} };
+}
+var groupOf = (s, id) => id ? s.snapCards?.[id]?.group : void 0;
+function snapMatches(s) {
+  const pile = s.snapPile ?? [];
+  if (pile.length < 2) return false;
+  const a = groupOf(s, pile[pile.length - 1].id), b = groupOf(s, pile[pile.length - 2].id);
+  return !!a && a === b;
+}
+function turnSnapCard(s) {
+  const deck = s.snapDeck ?? [];
+  if (!deck.length) throw new Error("Every card has turned over.");
+  const id = deck[0], card = s.snapCards?.[id];
+  if (!card) throw new Error("Shuffle the cards again.");
+  s.snapDeck = deck.slice(1);
+  s.snapPile = [...s.snapPile ?? [], { id, text: card.text }];
+  s.snapTurned = (s.snapTurned ?? 0) + 1;
+  s.snapLeft = s.snapDeck.length;
+  if (!s.snapDeck.length && !snapMatches(s)) s.phase = "ended";
+}
+function callSnap(c, s, who, scoreId, at, nameOf) {
+  if (!Number.isInteger(at)) throw new Error("Wait for the next card.");
+  if (s.snapLast?.ok && s.snapLast.at === at) throw new Error(`Too late. ${nameOf(s.snapLast.by)} called Snap first.`);
+  if (at !== s.snapTurned) throw new Error("Too late. Another card has turned over.");
+  if (s.snapOut?.includes(who)) throw new Error("You sit out until someone wins the pile.");
+  if (snapMatches(s)) {
+    const pile = s.snapPile ?? [];
+    s.scores = { ...s.scores, [scoreId]: (s.scores[scoreId] ?? 0) + pile.length };
+    s.snapLast = { by: who, ok: true, at, cards: pile.slice(-2).map((card) => card.text) };
+    s.snapPile = [];
+    s.snapOut = [];
+    if (!(s.snapDeck ?? []).length) s.phase = "ended";
+    return;
+  }
+  const penalty = snapPenalty(c);
+  s.snapWrong = { ...s.snapWrong, [who]: (s.snapWrong?.[who] ?? 0) + 1 };
+  if (penalty === "card" && (s.scores[scoreId] ?? 0) > 0) s.scores = { ...s.scores, [scoreId]: s.scores[scoreId] - 1 };
+  if (penalty === "wait") s.snapOut = [.../* @__PURE__ */ new Set([...s.snapOut ?? [], who])];
+  s.snapLast = { by: who, ok: false, at, penalty };
+}
+function snapForLearner(out) {
+  delete out.snapDeck;
+  delete out.snapCards;
+}
+
+// src/communicative/counters.ts
+var COUNTER_SPACES = { min: 4, max: 36 };
+var COUNTER_LINKS = [
+  { v: "touching", label: "Spaces side by side", rule: "Move along a line to a space next to yours, across or up and down." },
+  { v: "diagonal", label: "Side by side and corner to corner", rule: "Move along a line to any space next to yours, corners too." },
+  { v: "own", label: "Only the lines you draw", rule: "Move along one of the lines to a linked space." }
+];
+var COUNTER_OCCUPIED = [
+  { v: "block", label: "Nobody can move there", rule: "You can\u2019t move to a space with a counter on it." },
+  { v: "share", label: "Counters share the space", rule: "Counters can share a space." },
+  { v: "bump", label: "The counter there goes back to Start", rule: "Move onto another player\u2019s counter and it goes back to Start." }
+];
+var COUNTER_WIN = [
+  { v: "finish", label: "First counter to reach Finish" },
+  { v: "all", label: "First to get all their counters to Finish" },
+  { v: "points", label: "First to a number of accepted moves" }
+];
+var COUNTER_ACCEPT = [
+  { v: "most", label: "Most of the group", rule: "The move counts when most of the group accept it." },
+  { v: "all", label: "Everyone in the group", rule: "The move counts when everyone in the group accepts it." },
+  { v: "teacher", label: "The teacher", rule: "The move counts when your teacher accepts it." }
+];
+var pick = (v, list, fallback) => list.some((x) => x.v === v) ? v : fallback;
+var counterLinks = (c) => pick(c.settings.counterLinks, COUNTER_LINKS, "touching");
+var counterOccupied = (c) => pick(c.settings.counterOccupied, COUNTER_OCCUPIED, "block");
+var counterWin = (c) => pick(c.settings.counterWin, COUNTER_WIN, "finish");
+var counterAccept = (c) => pick(c.settings.counterAccept, COUNTER_ACCEPT, "most");
+var counterCount = (c) => {
+  const n = Number(c.settings.counterCount ?? 1);
+  return n === 2 || n === 3 ? n : 1;
+};
+var counterTarget = (c) => {
+  const n = Number(c.settings.counterPoints ?? 5);
+  return Number.isInteger(n) && n >= 2 && n <= 50 ? n : 5;
+};
+var counterCols = (c) => {
+  const n = Number(c.settings.counterCols);
+  return Number.isInteger(n) && n >= 2 && n <= 6 ? n : Math.min(6, Math.max(2, Math.ceil(Math.sqrt(c.items.length))));
+};
+var counterSpot = (c, n) => ({ row: Math.floor(n / counterCols(c)), col: n % counterCols(c) });
+var lineKey = (a, b) => a < b ? `${a}|${b}` : `${b}|${a}`;
+function counterLines(c) {
+  const ids = c.items.map((i) => i.id), mode = counterLinks(c);
+  if (mode === "own") {
+    const known = new Set(ids), out2 = /* @__PURE__ */ new Map();
+    for (const line of c.settings.counterLines ?? []) {
+      const [a, b] = String(line).split("|");
+      if (a && b && a !== b && known.has(a) && known.has(b)) out2.set(lineKey(a, b), [a, b]);
+    }
+    return [...out2.values()];
+  }
+  const out = [];
+  ids.forEach((a, n) => ids.forEach((b, k) => {
+    if (k <= n) return;
+    const p = counterSpot(c, n), q = counterSpot(c, k), dr = Math.abs(p.row - q.row), dc = Math.abs(p.col - q.col);
+    if (mode === "diagonal" ? Math.max(dr, dc) === 1 : dr + dc === 1) out.push([a, b]);
+  }));
+  return out;
+}
+function linkedTo(c, id) {
+  return counterLines(c).flatMap(([a, b]) => a === id ? [b] : b === id ? [a] : []);
+}
+var startSpaces = (c) => {
+  const s = c.items.filter((i) => i.special === "start").map((i) => i.id);
+  return s.length ? s : c.items.slice(0, 1).map((i) => i.id);
+};
+var finishSpaces = (c) => c.items.filter((i) => i.special === "finish").map((i) => i.id);
+function validateCounters(c) {
+  const out = [];
+  if (c.items.length < COUNTER_SPACES.min || c.items.length > COUNTER_SPACES.max) out.push({ field: "items", message: `Use ${COUNTER_SPACES.min} to ${COUNTER_SPACES.max} spaces. You have ${c.items.length}.` });
+  if (!c.items.some((i) => i.special === "start")) out.push({ field: "items", message: "Make one space Start." });
+  if (counterWin(c) !== "points" && !finishSpaces(c).length) out.push({ field: "items", message: "Make one space Finish, or win by accepted moves." });
+  c.items.forEach((item, n) => {
+    if (!item.special && !item.title.trim() && !item.picture?.src) out.push({ field: `items.${n}.title`, message: `Write the language for space ${n + 1}, or add a picture.` });
+  });
+  if (c.settings.counterPoints !== void 0 && counterTarget(c) !== c.settings.counterPoints) out.push({ field: "counterPoints", message: "Choose 2 to 50 accepted moves to win." });
+  if (counterWin(c) !== "points" && finishSpaces(c).length && c.items.some((i) => i.special === "start")) {
+    const seen = new Set(startSpaces(c)), todo = [...seen];
+    while (todo.length) for (const next of linkedTo(c, todo.pop())) if (!seen.has(next)) {
+      seen.add(next);
+      todo.push(next);
+    }
+    if (!finishSpaces(c).some((id) => seen.has(id))) out.push({ field: "counterLines", message: "Join the spaces with lines so a counter can get from Start to Finish." });
+  } else if (counterLines(c).length === 0 && c.items.length) out.push({ field: "counterLines", message: "Draw at least one line between two spaces." });
+  return out;
+}
+var countersOf = (c, playerId) => Array.from({ length: counterCount(c) }, (_, n) => `${playerId}:${n + 1}`);
+var ownerOf = (counter) => counter.slice(0, counter.lastIndexOf(":"));
+var startFor = (c, s, playerId) => {
+  const starts = startSpaces(c), n = Math.max(0, s.people.findIndex((p) => p.id === playerId));
+  return starts[n % starts.length] ?? "";
+};
+function counterPlaces(c, s) {
+  const out = {};
+  for (const p of s.people) for (const id of countersOf(c, p.id)) out[id] = s.counters?.[id] ?? startFor(c, s, p.id);
+  return out;
+}
+function startCounters(c, people) {
+  return { counters: counterPlaces(c, { people, counters: {} }), counterMove: null, counterLast: null, counterWinner: null };
+}
+function counterTargets(c, s, counter) {
+  const places = counterPlaces(c, s), at = places[counter], owner = ownerOf(counter);
+  if (!at || counterWin(c) === "all" && finishSpaces(c).includes(at)) return [];
+  const rule = counterOccupied(c);
+  return linkedTo(c, at).filter((to) => {
+    const there = Object.entries(places).filter(([id, where]) => where === to && id !== counter).map(([id]) => id);
+    if (!there.length || rule === "share") return true;
+    if (rule === "block") return false;
+    return there.every((id) => ownerOf(id) !== owner);
+  });
+}
+function proposeCounter(c, s, mover, counter, to, seq) {
+  if (typeof counter !== "string" || typeof to !== "string" || ownerOf(counter) !== mover || !countersOf(c, mover).includes(counter)) throw new Error("Choose one of your counters.");
+  if (s.counterMove && Object.keys(s.counterMove.votes).length) throw new Error("Wait for the group to answer.");
+  if (!counterTargets(c, s, counter).includes(to)) throw new Error("Choose a space this counter can move to.");
+  s.counterMove = { id: seq, by: mover, counter, from: counterPlaces(c, s)[counter], to, votes: {} };
+}
+var counterVoters = (s, mover) => s.people.filter((p) => p.id !== mover).map((p) => p.id);
+function voteCounter(c, s, voter, teacher, moveId, accept) {
+  const move = s.counterMove;
+  if (!move || move.id !== moveId) throw new Error("That move has changed. Look at the board again.");
+  if (typeof accept !== "boolean") throw new Error("Accept the move, or choose Not yet.");
+  let decided = null;
+  if (teacher) decided = accept;
+  else {
+    if (voter === move.by) throw new Error("Your group decides about your move.");
+    move.votes = { ...move.votes, [voter]: accept };
+    const voters = counterVoters(s, move.by), rule = counterAccept(c);
+    const yes = voters.filter((id) => move.votes[id] === true).length, no = voters.filter((id) => move.votes[id] === false).length;
+    if (rule === "all") decided = no > 0 ? false : yes === voters.length ? true : null;
+    else if (rule === "most") decided = yes * 2 > voters.length ? true : (voters.length - no) * 2 <= voters.length ? false : null;
+  }
+  if (decided === null) return null;
+  settleCounter(c, s, decided);
+  return decided;
+}
+function settleCounter(c, s, ok) {
+  const move = s.counterMove;
+  s.counterMove = null;
+  if (!ok) {
+    s.counterLast = { by: move.by, counter: move.counter, to: move.to, ok: false };
+    return;
+  }
+  const places = counterPlaces(c, s), bumped = [];
+  if (counterOccupied(c) === "bump") {
+    for (const [id, where] of Object.entries(places)) if (where === move.to && ownerOf(id) !== move.by) {
+      places[id] = startFor(c, s, ownerOf(id));
+      bumped.push(id);
+    }
+  }
+  places[move.counter] = move.to;
+  s.counters = places;
+  const owner = s.people.find((p) => p.id === move.by), scoreId = owner?.teamId ?? move.by;
+  s.scores = { ...s.scores, [scoreId]: (s.scores[scoreId] ?? 0) + 1 };
+  s.counterLast = { by: move.by, counter: move.counter, to: move.to, ok: true, ...bumped.length ? { bumped } : {} };
+  const finish = finishSpaces(c), win = counterWin(c);
+  const won = win === "points" ? s.scores[scoreId] >= counterTarget(c) : win === "all" ? countersOf(c, move.by).every((id) => finish.includes(places[id])) : finish.includes(move.to);
+  if (won) {
+    s.counterWinner = move.by;
+    s.phase = "ended";
+  }
+}
+function cancelCounter(s, who, teacher) {
+  if (!s.counterMove) throw new Error("There is no move to take back.");
+  if (!teacher && s.counterMove.by !== who) throw new Error("Only the player who chose the move can take it back.");
+  s.counterMove = null;
+}
+
 // src/communicative/model.ts
-var ACTIVITY_KINDS = ["board", "bingo", "dominoes", "memory", "strips", "cue", "survey", "findSomeone", "ranking", "opinion", "spot", "taboo", "speaking", "guessChart", "languageMaze", "logicGrid", "formFill", ...PAIR_KINDS];
+var ACTIVITY_KINDS = ["board", "bingo", "dominoes", "memory", "strips", "cue", "survey", "findSomeone", "ranking", "opinion", "spot", "taboo", "speaking", "guessChart", "languageMaze", "logicGrid", "formFill", "passWrite", "tiles", "snap", "counters", ...PAIR_KINDS];
 var ACTIVITY_LABELS = {
   board: "Board game",
   bingo: "Bingo",
@@ -547,7 +1003,11 @@ var ACTIVITY_LABELS = {
   languageMaze: "Language maze",
   logicGrid: "Logic grid",
   formFill: "Real-world form completion",
-  ...PAIR_LABELS
+  ...PAIR_LABELS,
+  passWrite: "Pass and write",
+  tiles: "Four-sided tiles",
+  snap: "Snap",
+  counters: "Counters on a board"
 };
 var ACTIVITY_COLOURS = [
   { v: "class", label: "Class colour" },
@@ -565,7 +1025,7 @@ function validateActivity(c) {
   if (new Set(c.items.map((i) => i.id)).size !== c.items.length || c.items.some((i) => !i.id)) issue("items", "Give each item its own identifier.");
   c.items.forEach((i, n) => {
     const hasRichPicture = (nodes = []) => nodes.some((n2) => ["picture", "image"].includes(n2.type ?? "") && !!n2.attrs?.src || ["phonCard", "ipa"].includes(n2.type ?? "") && !!(n2.attrs?.sound || n2.attrs?.text) || hasRichPicture(n2.content));
-    if (c.kind !== "speaking" && !i.title.trim() && !plainText(i.content) && !hasRichPicture(i.content) && !i.picture?.src) issue(`items.${n}`, `Add text or a picture to item ${n + 1}.`);
+    if (c.kind !== "speaking" && c.kind !== "passWrite" && c.kind !== "snap" && c.kind !== "counters" && !i.title.trim() && !plainText(i.content) && !hasRichPicture(i.content) && !i.picture?.src) issue(`items.${n}`, `Add text or a picture to item ${n + 1}.`);
     if (i.matchPicture?.src && !i.matchPicture.alt.trim()) issue(`items.${n}.matchPicture`, `Describe the matching picture in pair ${n + 1}.`);
     if (i.picture?.src && !i.picture.alt.trim()) issue(`items.${n}.picture`, `Describe the picture in item ${n + 1}.`);
   });
@@ -647,6 +1107,10 @@ function validateActivity(c) {
     });
   }
   validatePairActivity(c, issue);
+  if (c.kind === "passWrite") out.push(...validatePassWrite(c));
+  if (c.kind === "tiles") out.push(...validateTiles(c));
+  if (c.kind === "snap") out.push(...validateSnap(c));
+  if (c.kind === "counters") out.push(...validateCounters(c));
   return out;
 }
 var isBlankMaze = (c) => c.kind === "languageMaze" && !c.settings.maze && !c.settings.mazePath?.length && c.items.length <= 1 && c.items.every((i) => !i.title.trim());
@@ -682,7 +1146,7 @@ function mazeGrid(c) {
     return out;
   } };
 }
-var hasActivityKey = (c) => c.settings.hasAnswerKey ?? (c.kind === "languageMaze" || ["strips", "dominoes", "memory", "bingo", "spot", "guessChart"].includes(c.kind) || PAIR_KEYED.includes(c.kind) || c.kind === "logicGrid" && !!c.settings.logicSolution?.length || c.kind === "formFill" && c.items.some((i) => i.accepted?.some((a) => a.trim())));
+var hasActivityKey = (c) => c.settings.hasAnswerKey ?? (c.kind === "languageMaze" || ["strips", "dominoes", "memory", "bingo", "spot", "guessChart", "tiles"].includes(c.kind) || PAIR_KEYED.includes(c.kind) || c.kind === "logicGrid" && !!c.settings.logicSolution?.length || c.kind === "formFill" && c.items.some((i) => i.accepted?.some((a) => a.trim())));
 function plainText(nodes = []) {
   return nodes.map((n) => n.text ?? plainText(n.content)).join(" ").replace(/\s+/g, " ").trim();
 }
@@ -696,7 +1160,7 @@ function configFromNode(node) {
     id: String(attrs.id ?? ""),
     kind,
     instruction: String(attrs.instruction ?? ""),
-    settings: { mode: "class", ...["ranking", "opinion", "cue", "findSomeone", "survey", "speaking"].includes(kind) ? { noCorrectAnswer: true } : {}, ...attrs.settings },
+    settings: { mode: "class", ...["ranking", "opinion", "cue", "findSomeone", "survey", "speaking", "passWrite"].includes(kind) ? { noCorrectAnswer: true } : {}, ...attrs.settings },
     items: (node.content ?? []).map((card, n) => ({
       ...card.attrs,
       id: String(card.attrs?.activityItemId ?? `${attrs.id}:${n}`),
@@ -993,6 +1457,78 @@ function ringSector(index, count) {
 var boardSpecialLabel = (item) => item.special === "back" ? `Go back ${item.move ?? 2}` : item.special === "miss" ? "Miss a turn" : item.special === "again" ? "Roll again" : item.special === "start" ? "Start" : item.special === "finish" ? "Finish" : "";
 var boardSpecialIcon = (item) => item.special === "back" ? "\u21B6" : item.special === "miss" ? "II" : item.special === "again" ? "\u21BB" : item.special === "start" ? "\u25B6\uFE0E" : item.special === "finish" ? "\u2691" : "";
 
+// src/lib/calendar.ts
+var newId = () => Math.random().toString(36).slice(2, 10);
+var WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+var SHORT = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+var newCalendar = () => ({
+  type: "calendar",
+  attrs: { id: newId(), title: "", view: "week", start: "", days: 5, weekday: 0, from: 9, to: 17, step: 60, mode: "read", shared: false, review: false, slots: [], expect: [] }
+});
+var calAttrs = (a) => ({
+  ...newCalendar().attrs,
+  ...a ?? {},
+  slots: Array.isArray(a?.slots) ? a.slots : [],
+  expect: Array.isArray(a?.expect) ? a.expect : []
+});
+var pad = (n) => String(n).padStart(2, "0");
+var parseDate = (s) => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+  return m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])) : null;
+};
+var addDays = (d, n) => new Date(d.getTime() + n * 864e5);
+var weekdayOf = (d) => (d.getUTCDay() + 6) % 7;
+function calDays(a) {
+  const start = parseDate(a.start);
+  if (a.view === "month") {
+    if (start) {
+      const first = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), 1));
+      const gridStart = addDays(first, -weekdayOf(first));
+      return Array.from({ length: 42 }, (_, i) => {
+        const d = addDays(gridStart, i);
+        return { label: `${WEEKDAYS[weekdayOf(d)]} ${d.getUTCDate()}`, short: String(d.getUTCDate()), date: d, outside: d.getUTCMonth() !== first.getUTCMonth() };
+      });
+    }
+    return Array.from({ length: 35 }, (_, i) => ({ label: `Week ${Math.floor(i / 7) + 1}, ${WEEKDAYS[i % 7]}`, short: String(i + 1) }));
+  }
+  const count = a.view === "day" ? 1 : Math.max(1, Math.min(7, a.days || 5));
+  return Array.from({ length: count }, (_, i) => {
+    if (start) {
+      const d = addDays(start, i);
+      return { label: d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }), short: d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }), date: d };
+    }
+    const w = a.view === "day" ? (a.weekday || 0) % 7 : i % 7;
+    return { label: WEEKDAYS[w], short: SHORT[w] };
+  });
+}
+function calTimes(a) {
+  if (a.view === "month") return [""];
+  const step = a.step === 30 ? 30 : 60;
+  const out = [];
+  for (let m = Math.max(0, a.from) * 60; m < Math.min(24, Math.max(a.from + 1, a.to)) * 60; m += step) out.push(`${pad(Math.floor(m / 60))}:${pad(m % 60)}`);
+  return out;
+}
+var timeLabel = (t) => {
+  if (!t) return "";
+  const [h, m] = t.split(":").map(Number);
+  const hh = h % 12 || 12;
+  return `${hh}${m ? "." + pad(m) : ""} ${h < 12 ? "am" : "pm"}`;
+};
+
+// src/lib/clock.ts
+function parseTime(value) {
+  const m = /^\s*(\d{1,2}):(\d{2})\s*$/.exec(String(value ?? ""));
+  if (!m) return null;
+  const h = Number(m[1]), min = Number(m[2]);
+  if (h > 24 || min > 59) return null;
+  return { h: h % 12, m: min };
+}
+var formatTime = (t) => `${t.h === 0 ? 12 : t.h}:${String(t.m).padStart(2, "0")}`;
+var normaliseTime = (value) => {
+  const t = parseTime(value);
+  return t ? formatTime(t) : "";
+};
+
 // src/lib/questions.ts
 function shuffle2(list, seed) {
   let h = 2166136261;
@@ -1012,6 +1548,7 @@ function shuffle2(list, seed) {
   return a;
 }
 var splitWords = (s) => s.trim().split(/\s+/).filter(Boolean);
+var pairOn = (a) => a.mode === "slots" && !!a.pair && typeof a.pair === "object" && a.pair.off !== true;
 function splitKey(content, keepActivities = false) {
   const key = {};
   const activities = {};
@@ -1088,6 +1625,10 @@ function splitKey(content, keepActivities = false) {
           if (slot.example && answers?.length) visible.text = answers[0];
           return visible;
         }), expect: [] };
+        if (pairOn(a)) key[id].pair = true;
+      } else if (n.type === "clock" && a.mode !== "show") {
+        key[id] = { kind: "clock", answer: normaliseTime(a.answer) };
+        out.attrs = { ...a, answer: "" };
       } else if (n.type === "writing") {
         key[id] = { kind: "writing", model: a.model ?? "" };
         out.attrs = { id, minWords: a.minWords ?? null, maxWords: a.maxWords ?? null, rich: !!a.rich, spellcheck: !!a.spellcheck, points: a.points ?? 5, genre: a.genre ?? "", rubric: a.rubric ?? "none", criteria: a.criteria ?? [] };
@@ -1105,6 +1646,10 @@ function splitKey(content, keepActivities = false) {
           out.attrs = rest;
         }
       }
+    }
+    if (n.type === "calendar" && id && a.pair && typeof a.pair === "object" && !keepActivities) {
+      activities["cal-" + id] = { type: "calendarPair", attrs: { id, free: { A: [...a.pair.free?.A ?? []], B: [...a.pair.free?.B ?? []] }, ...pairOn(a) ? {} : { off: true } } };
+      out.attrs = { ...out.attrs ?? a, pair: pairOn(a) ? {} : null };
     }
     if (n.content) out.content = n.content.map(walk);
     return out;
@@ -1835,7 +2380,10 @@ function initialActivity(c, people, random = Math.random) {
     opinions: {},
     found: {},
     startedAt: null,
-    endsAt: null
+    endsAt: null,
+    ...c.kind === "tiles" ? dealTiles(c, random) : {},
+    ...c.kind === "snap" ? dealSnap(c, random) : {},
+    ...c.kind === "counters" ? startCounters(c, people) : {}
   };
 }
 var currentPerson = (s) => s.people[s.turn % Math.max(1, s.people.length)];
@@ -1899,6 +2447,7 @@ function transition(c, state, a, actor, now, random = Math.random) {
       }
       if (c.kind === "spot") s.assignments = Object.fromEntries(s.people.map((p, n) => [p.id, [String(n % 2)]]));
       pairStart(c, s, random);
+      if (c.kind === "passWrite") startPassWrite(c, s);
       break;
     case "reset":
       teacherOnly();
@@ -1913,6 +2462,7 @@ function transition(c, state, a, actor, now, random = Math.random) {
         s.checked = true;
       }
       if (c.kind === "memory") s.faceUp = [...s.deck];
+      if (c.kind === "tiles") solveTiles(c, s);
       break;
     case "end":
       teacherOnly();
@@ -2081,6 +2631,10 @@ function transition(c, state, a, actor, now, random = Math.random) {
       break;
     case "check":
       running();
+      if (c.kind === "tiles") {
+        checkTiles(c, s);
+        break;
+      }
       if (!["strips", "dominoes"].includes(c.kind)) throw new Error("This activity has no order to check.");
       s.checked = true;
       s.correct = c.kind === "dominoes" ? checkDominoes(c.items, s.order) : s.order.every((id, n) => id === c.items[n].id);
@@ -2291,6 +2845,63 @@ function transition(c, state, a, actor, now, random = Math.random) {
       s.startedAt = now;
       s.endsAt = now + (c.settings.seconds ?? 60) * 1e3;
       break;
+    case "passLine":
+      running();
+      if (c.kind !== "passWrite" || actor.teacher || !member) throw new Error("Open your story first.");
+      writeLine(c, s, actor.id, a.text, a.round);
+      break;
+    case "passOn":
+      teacherOnly();
+      running();
+      if (c.kind !== "passWrite") throw new Error("Use the controls for this activity.");
+      passStoriesOn(c, s);
+      break;
+    case "moveTile":
+    case "turnTile":
+      running();
+      if (c.kind !== "tiles") throw new Error("Use the controls for this activity.");
+      if (a.type === "moveTile") moveTile(s, a.tileId, a.to);
+      else turnTile(s, a.tileId);
+      break;
+    case "snapTurn":
+      running();
+      if (c.kind !== "snap") throw new Error("Use the controls for this activity.");
+      ownTurn();
+      turnSnapCard(s);
+      advance();
+      break;
+    case "snap": {
+      running();
+      if (c.kind !== "snap" || actor.teacher || !member) throw new Error("Only players can call Snap.");
+      const who = state.people.find((p) => p.id === actor.id);
+      callSnap(c, s, actor.id, who.teamId ?? actor.id, a.at, (id) => s.people.find((p) => p.id === id)?.name ?? "Someone");
+      break;
+    }
+    case "counterPropose": {
+      running();
+      if (c.kind !== "counters") throw new Error("Use the controls for this activity.");
+      ownTurn();
+      proposeCounter(c, s, currentPerson(s).id, a.counter, a.to, state.seq + 1);
+      break;
+    }
+    case "counterVote": {
+      running();
+      if (c.kind !== "counters" || !actor.teacher && !member) throw new Error("Use the controls for this activity.");
+      if (voteCounter(c, s, actor.id, actor.teacher, a.moveId, a.accept) !== null && s.phase === "running") advance();
+      break;
+    }
+    case "counterCancel":
+      running();
+      if (c.kind !== "counters") throw new Error("Use the controls for this activity.");
+      cancelCounter(s, actor.id, actor.teacher);
+      break;
+    case "counterPass":
+      running();
+      if (c.kind !== "counters") throw new Error("Use the controls for this activity.");
+      ownTurn();
+      if (s.counterMove) throw new Error("Wait for the group to answer.");
+      advance();
+      break;
     default:
       if (!pairTransition(c, state, s, a, actor)) throw new Error("Choose an available action.");
   }
@@ -2332,6 +2943,9 @@ function stateForLearner(c, s, learnerId) {
   if (c.kind === "survey") out.surveyResults = Object.fromEntries(c.items.filter((item) => s.answers[learnerId]?.[item.id]).map((item) => [item.id, surveyCounts(s, item.id)]));
   if (c.kind === "opinion" && !opinionsShown(c, s, learnerId)) out.opinions = s.opinions[learnerId] ? { [learnerId]: s.opinions[learnerId] } : {};
   else if (c.kind === "opinion" && c.settings.showNames === false) out.opinions = Object.fromEntries(Object.values(s.opinions).map((v, n) => [`anonymous-${n}`, v]));
+  if (c.kind === "passWrite") passWriteForLearner(c, s, out, learnerId);
+  delete out.tileMap;
+  if (c.kind === "snap") snapForLearner(out);
   if (c.kind === "bingo") {
     const visibility = learnerCallVisibility(c);
     out.currentCall = visibility === "current" ? s.currentCall : null;
@@ -2373,6 +2987,9 @@ function configForLearner(c, s, learnerId) {
       return { ...item, title: tile.left, picture: tile.leftPicture, content: [], match: void 0, matchPicture: void 0, dominoRight: { text: tile.right, ...tile.rightPicture ? { picture: tile.rightPicture } : {} } };
     });
   }
+  if (c.kind === "tiles") out.items = tilesForLearner(c, s);
+  if (c.kind === "passWrite" && s.phase !== "revealed") out.items = [];
+  if (c.kind === "snap" && s.phase !== "revealed") out.items = [];
   if (c.kind === "strips" && s.phase !== "revealed") out.items = s.order.map((id) => out.items.find((item) => item.id === id)).filter(Boolean);
   pairConfigForLearner(c, s, learnerId, out);
   if (s.phase === "revealed") return out;
@@ -2419,6 +3036,87 @@ function nextRoller(c, state) {
 function opinionsShown(c, s, learnerId) {
   return s.phase === "revealed" || c.settings.pinsVisible === "always" || c.settings.pinsVisible === "after" && !!s.opinions[learnerId];
 }
+
+// src/lib/calendarPair.ts
+var PAIR_STALE = "The suggested time has changed. Check the new time.";
+var ROLES = ["A", "B"];
+var strings = (v) => Array.isArray(v) ? v.filter((x) => typeof x === "string") : [];
+var isPair = (a) => !!a && a.mode === "slots" && !!a.pair && typeof a.pair === "object" && a.pair.off !== true;
+function pairFree(a) {
+  const p = a?.pair ?? {};
+  return { A: strings(p.free?.A), B: strings(p.free?.B) };
+}
+var slotId = (day, time) => `${day}@${time}`;
+function parseSlot(id) {
+  const m = /^(\d{1,2})@(\d{2}:\d{2})$/.exec(id);
+  return m ? { day: Number(m[1]), time: m[2] } : null;
+}
+var pairSlots = (a) => a.view === "month" ? [] : calDays(a).flatMap((_, d) => calTimes(a).map((t) => slotId(d, t)));
+var pairShared = (free) => free.A.filter((x) => free.B.includes(x));
+var pairGrid = (a) => ({ view: a.view, start: a.start, days: a.days, weekday: a.weekday, from: a.from, to: a.to, step: a.step === 30 ? 30 : 60 });
+var NUMBERS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
+function pairIssues(a, free = pairFree(a)) {
+  if (a.view === "month") return ["Use a day or week view for Find a time together."];
+  const slots = new Set(pairSlots(a));
+  const out = [];
+  for (const role of ROLES) {
+    const list = free[role];
+    if (list.some((x) => !slots.has(x))) out.push(`Learner ${role}\u2019s week has a free time outside the calendar. Choose the free times again.`);
+    else if (new Set(list).size !== list.length) out.push(`Learner ${role}\u2019s week lists a free time twice. Choose the free times again.`);
+  }
+  if (out.length) return out;
+  const shared = pairShared(free).length;
+  if (shared === 0) return ["There is no time when both learners are free. Change one of the weeks."];
+  if (shared > 1) return [`There are ${NUMBERS[shared] ?? shared} possible times. Leave one time free for both learners.`];
+  return [];
+}
+function pairSlotLabel(a, id) {
+  const s = parseSlot(id);
+  if (!s) return "";
+  const [h, m] = s.time.split(":").map(Number);
+  const end = h * 60 + m + (a.step === 30 ? 30 : 60);
+  const day = calDays(a)[s.day]?.label ?? `Day ${s.day + 1}`;
+  return `${day}, ${timeLabel(s.time)} to ${end >= 1440 ? "midnight" : timeLabel(`${pad(Math.floor(end / 60))}:${pad(end % 60)}`)}`;
+}
+var pairLength = (step) => step === 30 ? "half an hour" : "an hour";
+var newPairState = () => ({ revision: 0, offer: null, confirmed: [], done: false, agreed: "" });
+function pairState(v) {
+  const s = v && typeof v === "object" ? v : {};
+  const offer = s.offer && (s.offer.by === "A" || s.offer.by === "B") && typeof s.offer.slot === "string" ? { by: s.offer.by, slot: s.offer.slot } : null;
+  return { revision: Number.isInteger(s.revision) ? Number(s.revision) : 0, offer, confirmed: strings(s.confirmed).filter((r) => r === "A" || r === "B"), done: s.done === true, agreed: typeof s.agreed === "string" ? s.agreed : "" };
+}
+function pairStep(state, free, role, step) {
+  if (role !== "A" && role !== "B") throw new Error("This task isn\u2019t available to you.");
+  const s = pairState(state);
+  if (step.action === "confirm" && s.offer?.slot === step.slot && s.confirmed.includes(role) && step.revision === s.revision) return s;
+  if (s.done) throw new Error("You\u2019ve already agreed a time.");
+  if (step.revision !== s.revision) throw new Error(PAIR_STALE);
+  if (step.action === "offer") {
+    if (!free[role].includes(step.slot)) throw new Error("Choose a time when you\u2019re free.");
+    return { ...s, offer: { by: role, slot: step.slot }, confirmed: [], revision: s.revision + 1 };
+  }
+  if (step.action === "confirm") {
+    if (!s.offer || s.offer.slot !== step.slot) throw new Error(PAIR_STALE);
+    if (!free[role].includes(step.slot)) throw new Error("You\u2019re busy then. Suggest another time.");
+    const confirmed = [...s.confirmed, role];
+    const done = ROLES.every((r) => confirmed.includes(r));
+    return { ...s, confirmed, done, agreed: done ? step.slot : "" };
+  }
+  throw new Error("Choose a time, then try again.");
+}
+function pairView(a, free, state, role, partner) {
+  const s = pairState(state);
+  return { role, partner, free: [...free[role]], offer: s.offer, revision: s.revision, confirmed: [...s.confirmed], done: s.done, agreed: s.agreed, grid: pairGrid(a) };
+}
+function pairSignature(a, free) {
+  const text = JSON.stringify([pairGrid(a), free.A, free.B]);
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  return h.toString(36);
+}
 export {
   ACTIVITY_COLOURS,
   ACTIVITY_KINDS,
@@ -2431,6 +3129,8 @@ export {
   FREE_BOARDS,
   PAIR_PERSONAL_COMMANDS,
   PAIR_REVEAL_LABEL,
+  PAIR_STALE,
+  ROLES,
   accountWords,
   allHandedIn,
   auctionOutcome,
@@ -2445,6 +3145,7 @@ export {
   boardSpots,
   boardSquares,
   boardStyleOf,
+  calAttrs,
   chartBurst,
   chartInstruction,
   chartShape,
@@ -2459,6 +3160,7 @@ export {
   hasSealedPart,
   initialActivity,
   isBlankMaze,
+  isPair,
   learnerCallVisibility,
   lotText,
   matchOf,
@@ -2467,24 +3169,38 @@ export {
   mazeGrid,
   mazeLayoutOf,
   mazeStart,
+  newPairState,
   nextRoller,
   opinionsShown,
   oppositePairs,
   pairConfigForLearner,
+  pairFree,
+  pairGrid,
+  pairIssues,
   pairJoin,
   pairKindLabel,
+  pairLength,
   pairResult,
   pairShareBlocked,
+  pairShared,
+  pairSignature,
+  pairSlotLabel,
+  pairSlots,
   pairStart,
+  pairState,
   pairStateForLearner,
+  pairStep,
   pairTransition,
+  pairView,
   parseItemList,
+  parseSlot,
   plainText,
   ringSector,
   sameAccount,
   sameActivityPictureFrame,
   sealRoomState,
   shuffled,
+  slotId,
   stateForLearner,
   surveyCounts,
   teamName,

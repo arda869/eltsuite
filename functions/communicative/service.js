@@ -1,5 +1,6 @@
 import {projectPictures,readActivityPicture,rehomePictures} from './pictures.js';
 import { compareVersions } from './comparison.js';
+import { runCalendarPair } from './calendarPair.js';
 import { HttpsError } from 'firebase-functions/v2/https';
 import { FieldValue } from 'firebase-admin/firestore';
 const randomInt = (min, max) => { if (max === undefined) { max = min; min = 0; } const range = max - min, limit = Math.floor(4294967296 / range) * range, buffer = new Uint32Array(1); do { globalThis.crypto.getRandomValues(buffer); } while (buffer[0] >= limit); return min + buffer[0] % range; };
@@ -9,7 +10,7 @@ const validId = id => typeof id === 'string' && /^[A-Za-z0-9_-]{1,150}$/.test(id
 const teacherOf = (c, uid) => c.teacherId === uid || c.coTeachers?.[uid]?.role === 'co';
 const deny = () => new HttpsError('permission-denied', 'This activity is not available to you.');
 const clone = value => JSON.parse(JSON.stringify(value));
-const personalCommands = new Set(['answer','opinion','summary','found','mark','claim','agree','mazeStep','mazeRestart','logicMark','clue','checkResponse','finishResponse','submitForm', ...PAIR_PERSONAL_COMMANDS]);
+const personalCommands = new Set(['answer','opinion','summary','found','mark','claim','agree','mazeStep','mazeRestart','logicMark','clue','checkResponse','finishResponse','submitForm', 'passLine','snap','counterVote', ...PAIR_PERSONAL_COMMANDS]);
 const changed = () => new HttpsError('aborted', 'The activity changed. Wait for the update, then try again.');
 
 
@@ -58,6 +59,9 @@ export async function runCommunicativeActivity(db, auth, data, now = Date.now())
   const a = await access(db, auth, data ?? {});
   const op = data.op ?? 'command';
   if(op==='picture')return readActivityPicture(db,a,data);
+  if (op === 'calendarPair') return runCalendarPair(db, a, data, now);
+  // A Find a time together calendar keeps its pair records here too; they are not live activity rooms.
+  if (/^cal-/.test(a.context.activityId)) throw new HttpsError('invalid-argument', 'Use Find a time together for this calendar.');
   if (['previewVersions','compareVersions','hideVersions'].includes(op)) return compareVersions(db,a,data);
   if (op === 'prepare') {
     if (!a.teacher) throw deny();

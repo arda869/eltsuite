@@ -19,14 +19,14 @@ const EDITOR_TO_IMPORT = {
   flashdeck: 'flashdeck', drawcard: 'drawcard', wheel: 'wheel', boxes: 'boxes', speaking: 'speaking', dialogue: 'dialogue', textbox: 'boxedText',
   info: 'boxedText', heading: 'heading', list: 'list', numbered: 'list', quote: 'quote', reveal: 'reveal', table: 'table',
   ipa: 'ipa', stress: 'stress', subst: 'subst', phonchart: 'phonchart', phoncard: 'phoncard', phonhow: 'phoncard',
-  dictcut: 'dictcut', linkcard: 'linkcard', image: 'picture', chart: 'chart', map: 'map', calendar: 'calendar', 'calendar-q': 'calendar', cuecards: 'cuecards', panels: 'panels', 'panels-bubbles': 'panels',
+  dictcut: 'dictcut', linkcard: 'linkcard', image: 'picture', chart: 'chart', map: 'map', calendar: 'calendar', 'calendar-q': 'calendar', 'calendar-pair': 'calendar-pair', clock: 'clock', 'clock-show': 'clock', 'survey-scored': 'survey-scored', cuecards: 'cuecards', panels: 'panels', 'panels-bubbles': 'panels',
   'pq-fix': 'pq-fix', 'pq-categorise': 'pq-categorise', 'pq-transform': 'pq-transform', 'pq-highlight': 'pq-highlight',
   'pq-sentences': 'pq-sentences', 'pq-label': 'pq-label', 'pq-odd': 'pq-odd', 'pq-gapped': 'pq-gapped',
   'pq-matching': 'pq-matching', 'pq-speaking': 'pq-speaking', 'pq-dictation': 'pq-dictation', 'pq-pairs': 'pq-pairs',
   'pq-crossword': 'pq-crossword', 'pq-wordsearch': 'pq-wordsearch', 'pq-snake': 'pq-snake',
   'tt-analysis': 'tt-analysis', 'tt-plan': 'tt-plan', 'tt-loop': 'tt-loop', 'tt-rehearsal': 'tt-rehearsal', 'tt-exam': 'tt-exam',
   'tt-reflection': 'tt-reflection',
-  ...Object.fromEntries(['board','bingo','dominoes','memory','strips','cue','survey','findSomeone','ranking','opinion','spot','taboo','speaking','guessChart','languageMaze','logicGrid','formFill','sealedBids','compareAccounts','findPartner','caseConference','backToBoard','pairedCrossword','hangman'].map(kind=>['communicative-'+kind,'ca-'+kind])),
+  ...Object.fromEntries(['board','bingo','dominoes','memory','strips','cue','survey','findSomeone','ranking','opinion','spot','taboo','speaking','guessChart','languageMaze','logicGrid','formFill','sealedBids','compareAccounts','findPartner','caseConference','backToBoard','pairedCrossword','hangman','passWrite','tiles','snap','counters'].map(kind=>['communicative-'+kind,'ca-'+kind])),
 };
 
 test('every editor element maps to an import kind that exists', () => {
@@ -35,7 +35,7 @@ test('every editor element maps to an import kind that exists', () => {
 });
 
 test('AI import and Create with AI convert every communicative kind into editable native cards', () => {
-  const kinds=['board','bingo','dominoes','memory','strips','cue','survey','findSomeone','ranking','opinion','spot','taboo','speaking','guessChart','languageMaze','logicGrid','formFill','sealedBids','compareAccounts','findPartner','caseConference','backToBoard','pairedCrossword','hangman'];
+  const kinds=['board','bingo','dominoes','memory','strips','cue','survey','findSomeone','ranking','opinion','spot','taboo','speaking','guessChart','languageMaze','logicGrid','formFill','sealedBids','compareAccounts','findPartner','caseConference','backToBoard','pairedCrossword','hangman','passWrite','tiles','snap','counters'];
   for(const kind of kinds){
     const element=newImportElement('ca-'+kind,'');
     element.data.instruction='';
@@ -46,6 +46,9 @@ test('AI import and Create with AI convert every communicative kind into editabl
     }));
     if(kind==='languageMaze'){element.data.mazeCols=2;element.data.mazePath=[0,1,3];}
     if(kind==='logicGrid'){element.data.logicRows=['Mia','Leo'];element.data.logicColumns=['Cinema','Beach'];element.data.logicSolution=[0,1];}
+    if(kind==='tiles'){element.data.tileRows=2;element.data.tileCols=2;element.data.cards=element.data.cards.slice(0,4);}
+    if(kind==='snap')element.data.cards.forEach((card,n)=>{card.match=`match ${n}; pair ${n}`;});
+    if(kind==='counters'){element.data.cards=Array.from({length:6},(_,n)=>({title:n===0?'Start':n===5?'Finish':'Say a word '+n,text:'',picture:'',alt:'',special:n===0?'start':n===5?'finish':'',move:1}));element.data.counterCols=3;}
     if(kind==='spot'){
       element.data.cards.forEach((card,n)=>{card.picture=`https://example.com/picture-${n}.png`;card.alt=`Picture ${n+1}`;});
       element.data.differences=[{x:30,y:40,radius:5,label:'Changed object'}];

@@ -45,6 +45,12 @@ export function checkImportElements(elements,training){
    if(words.some(w=>w.length<2||w.length>16)||new Set(words).size!==words.length)throw Error('Puzzle answers need distinct words, 2–16 letters long.');
   }
   if(['reflect','peer'].includes(e.kind)&&d.items.some(v=>['choice','checklist'].includes(v.type)&&v.options.length<2))throw Error('Reflection choices need at least two options.');
+  if(e.kind==='clock'&&[d.time,d.answer].some(v=>v.trim()&&!/^\s*(?:[01]?\d|2[0-4]):[0-5]\d\s*$/.test(v)))throw Error('Clock times look like 7:30 or 15:45.');
+  if(e.kind==='survey-scored'){
+   if(d.questions.some(v=>v.type!=='scale'&&(v.options.length<2||new Set(v.options).size!==v.options.length)))throw Error('Questionnaire choices need distinct options.');
+   if(d.questions.some(v=>v.points.length&&v.points.length!==(v.type==='scale'?v.max:v.options.length)))throw Error('Give one points value for each answer, in order.');
+   if(d.results.some(r=>!r.name.trim()&&!r.text.trim()))throw Error('Each score range needs a name or a description.');
+  }
   if(e.kind==='survey'&&d.questions.some(v=>['single','multi','rank'].includes(v.type)&&(v.options.length<2||new Set(v.options).size!==v.options.length)))throw Error('Survey choices need distinct options.');
   if(e.kind.startsWith('tt-')&&(e.kind==='tt-custom'||d.mode==='complete')&&d.fields.some(f=>f.value.trim()))throw Error('Keep trainee answer fields blank; put model answers in teacher-only notes.');
   if(e.kind.startsWith('tt-')&&e.kind!=='tt-custom'&&d.fields.some(f=>!/^[_a-zA-Z][_a-zA-Z0-9.\-]{0,79}$/.test(f.name)||['__proto__','constructor','prototype'].includes(f.name)))throw Error('Use a valid native training field name.');

@@ -20,6 +20,7 @@ import { CueCardsView } from '../editor/CueCards';
 import { PanelFrame, PanelsGrid } from '../editor/PicturePanels';
 import { FigureBlock } from '../editor/FigureNodes';
 import { CalendarQuestion } from '../editor/CalendarNode';
+import { ClockQuestion } from '../editor/ClockNode';
 import { DiagramFrame, cellStyles, type DgAttrs, type DgKind } from '../editor/Diagram';
 import { LetterGap } from './LetterGap';
 import { PicFrame } from '../editor/Picture';
@@ -206,9 +207,12 @@ function useNarrow() {
   }, []);
   return n;
 }
-const questionsIn = (n: JSONContent): string[] => [...(n.attrs?.id && QTYPES.includes(n.type ?? '') ? [n.attrs.id as string] : []), ...(n.content ?? []).flatMap(questionsIn)];
+const questionsIn = (n: JSONContent): string[] => [...(n.attrs?.id && QTYPES.includes(n.type ?? '') && !readOnlyClock(n) ? [n.attrs.id as string] : []), ...(n.content ?? []).flatMap(questionsIn)];
 
-const QTYPES = ['gap', 'mcq', 'choice', 'match', 'dropgap', 'order', 'writing', 'pq'];
+const QTYPES = ['gap', 'mcq', 'choice', 'match', 'dropgap', 'order', 'writing', 'pq', 'clock', 'calendar'];
+// A clock that only shows a time is something to read, not a question.
+// A clock to read, or a calendar to read, is not a question and takes no number (as on paper).
+const readOnlyClock = (n: JSONContent) => (n.type === 'clock' && n.attrs?.mode === 'show') || (n.type === 'calendar' && (n.attrs?.mode ?? 'read') === 'read');
 // Reflection blocks are answered but not numbered.
 
 export function TaskRenderer({ content: contentIn, responses: responsesIn, onChange, results: resultsIn, checkedQuestionIds, checkedSubTasks, checkingSubTask, onCheckSubTask, disabled, hideAnswers, layout = 'single', colScroll = 'separate', revealed: revealedIn, flags, onToggleFlag, shared, onSharedDraw, onSharedReset, teacher, onOpenTask, onOpenNotebook, taskState, classmates, selfId, received, classId, itemId, taskId, boardMe, teacherMarks, writingReview, liveHere, asExample, reviewAllParts }: Props) {
@@ -275,6 +279,7 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
       else if (e.kind === 'match') out[id] = e.map;
       else if (e.kind === 'drop' || e.kind === 'order') out[id] = e.answer;
       else if (e.kind === 'pack') out[id] = answerFromKey(e) as Responses[string];
+      else if (e.kind === 'clock') out[id] = e.answer;
     }
     return out;
   }, [penKey, responsesIn]);
@@ -314,7 +319,7 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
       return;
     }
     if (node.attrs?.example && QTYPES.includes(node.type ?? '')) hasExample = true;
-    if (node.attrs?.id && !node.attrs.example && QTYPES.includes(node.type ?? '') && !(node.type === 'pq' && node.attrs.kind === 'speaking')) {
+    if (node.attrs?.id && !node.attrs.example && QTYPES.includes(node.type ?? '') && !(node.type === 'pq' && node.attrs.kind === 'speaking') && !readOnlyClock(node)) {
       numbers[node.attrs.id] = asExample ? 0 : n + 1;
       if (!asExample) n += node.type === 'match' ? Math.max(1, (node.attrs.left ?? node.attrs.pairs ?? []).length) : node.type === 'pq' && node.attrs.kind === 'matching' ? Math.max(1, (node.attrs.data?.statements ?? []).length) : 1;
       line?.push(node.attrs.id);
@@ -1336,6 +1341,26 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
             result={res?.kind === 'calendar' ? res : !inPen(id) && rev?.kind === 'calendar' ? rev : null}
             hideAnswers={hideAnswers}
             me={boardMe}
+            num={asQuestion ? num(id) : undefined}
+            pair={{ classId: boardMe?.classId ?? classId, itemId: boardMe?.itemId ?? itemId, taskId: boardMe?.taskId ?? taskId, teacher: !!teacher || !!boardMe?.teacher }}
+          />
+        );
+      }
+      case 'clock': {
+        const id = node.attrs?.id as string;
+        const res = results?.[id];
+        const rev = revealed?.[id];
+        const asQuestion = node.attrs?.mode !== 'show';
+        return (
+          <ClockQuestion
+            key={key + (asQuestion ? pf(id) : '')}
+            attrs={node.attrs ?? {}}
+            value={responses[id]}
+            onChange={asQuestion ? (v) => onChange?.(id, v) : undefined}
+            disabled={!asQuestion || lockedId(id)}
+            result={res?.kind === 'clock' ? res : !inPen(id) && rev?.kind === 'clock' ? rev : null}
+            revealed={res?.kind !== 'clock' && !inPen(id) && rev?.kind === 'clock'}
+            hideAnswers={hideAnswers}
             num={asQuestion ? num(id) : undefined}
           />
         );

@@ -6,7 +6,11 @@ const p=text=>({type:'paragraph',content:textNodes(text)});
 const answerLine=(text,id)=>{const content=[];let k=0;String(text||'').split(/(\[\[[^\]]+\]\])/).forEach(part=>{const m=/^\[\[([^\]]+)\]\]$/.exec(part);if(m)content.push({type:'gap',attrs:{id:`${id}_g${k++}`,answers:m[1].split('/').map(x=>x.trim()).filter(Boolean),caseSensitive:false}});else if(part)content.push({type:'text',text:part});});return {type:'paragraph',content};};
 const paragraphs=text=>String(text||'').split(/\n\s*\n/).filter(Boolean).map(p);
 const communicativePicture=(src,alt)=>src?{src,alt:alt||'Activity picture'}:undefined;
+// Snap cards arrive as a card and the cards that match it (“;” between them); counters use the board card shape.
+const snapCards=cards=>cards.map(card=>[card.title,...String(card.match??'').split(';')].map(x=>String(x??'').trim()).filter(Boolean));
 function communicativeCard(card,id,kind,index){
+ if(kind==='snap')card={...card,options:String(card.match??'').split(';').map(x=>x.trim()).filter(Boolean),match:''};
+ if(kind==='counters'){const {move,...rest}=card;card={...rest,special:['start','finish'].includes(card.special)?card.special:''};}
  const {title,text,picture,alt,matchPicture,matchAlt,...extra}=card;
  const content=[...paragraphs(text)];
  if(picture)content.push({type:'paragraph',content:[{type:'picture',attrs:{src:picture,alt:alt||title||'Activity picture',size:'m',mark:''}}]});
@@ -40,7 +44,10 @@ export function importRequirements(elements=[]){
   if(e.kind.startsWith('ca-')){
    const kind=e.kind.slice(3),cards=d.cards??[];
    if(kind==='spot'&&(cards.length!==2||cards.some(card=>!card.picture)||!d.differences?.length))return [...explicit,'Spot the difference: add both pictures and mark differences before starting.'];
-   if(cards.some(card=>!card.title?.trim()&&!card.text?.trim()&&!card.picture))return [...explicit,'Complete the empty communicative cards before starting.'];
+   if(kind!=='passWrite'&&cards.some(card=>!card.title?.trim()&&!card.text?.trim()&&!card.picture))return [...explicit,'Complete the empty communicative cards before starting.'];
+   if(kind==='snap'&&(snapCards(cards).flat().length<6||!snapCards(cards).some(group=>group.length>1)))return [...explicit,'Snap: add at least six cards, with at least two that match, before starting.'];
+   if(kind==='counters'&&(cards.length>36||!cards.some(card=>card.special==='start')||(d.counterWin!=='points'&&!cards.some(card=>card.special==='finish'))))return [...explicit,'Counters on a board: use up to 36 spaces, with a Start space and a Finish space, before starting.'];
+   if(kind==='tiles'){const rows=d.tileRows??3,cols=d.tileCols??3,need=rows*(cols-1)+(rows-1)*cols;if(cards.length!==need||cards.some(card=>!card.title?.trim()||!card.match?.trim()))return [...explicit,`Four-sided tiles: a ${rows} × ${cols} grid needs ${need} complete pairs before starting.`];}
    if(['dominoes','memory','findPartner'].includes(kind)&&cards.some(card=>!card.match&&!card.matchPicture))return [...explicit,'Add the matching half of each pair before starting.'];
    if(kind==='bingo'&&cards.length<=d.gridSize*d.gridSize)return [...explicit,'Add more Bingo items than spaces on the card before starting.'];
    if(kind==='languageMaze'&&(!d.mazePath?.length||d.mazePath.some(n=>n<0||n>=cards.length)))return [...explicit,'Language maze: choose the correct path from Start to Finish before starting.'];
@@ -52,6 +59,7 @@ export function importRequirements(elements=[]){
    if(kind==='pairedCrossword'&&cards.filter(card=>String(card.title??'').replace(/[^\p{L}]/gu,'').length>=2).length<2)return [...explicit,'Paired crossword: add at least two words that share a letter before starting.'];
    if(kind==='hangman'&&cards.some(card=>!/[a-z]/i.test(String(card.title??'').normalize('NFD'))))return [...explicit,'Hangman: write a word on each card before starting.'];
   }
+  if(e.kind==='calendar-pair'&&d.freeA.filter(x=>d.freeB.includes(x)).length!==1)return [...explicit,'Find a time together: give both learners free times, with exactly one time when both are free, before making this task visible.'];
   if(e.kind==='collab'&&e.data.scope==='group')return [...explicit,'Shared document: create the class groups or choose whole-class collaboration before making this task visible.'];
   return explicit;
  }))];
@@ -81,12 +89,18 @@ export function nativeImportedElements(elements=[],prefix='import',{addBank=true
   else if(e.kind==='drawboard')nodes=[{type:'drawBoard',attrs:{id,prompt:e.prompt}}];
   else if(e.kind==='collab')nodes=[...paragraphs(e.prompt),{type:'collab',attrs:{id,docKey:id,kind:'doc',title:d.title,scope:d.scope,groupSet:'',modes:['edit','suggest','comment'],display:'expand',download:true,start:{type:'doc',content:paragraphs(d.start)}}}];
   else if(e.kind==='survey')nodes=[...paragraphs(e.prompt),{type:'survey',attrs:{id,title:d.title,anonymous:d.anonymous,questions:d.questions.map((v,j)=>({...v,id:id+'_s'+j}))}}];
+  else if(e.kind==='survey-scored'){
+   // A scored questionnaire (src/lib/surveyScore.ts): the survey element with points and score ranges.
+   // Personal answers are never right or wrong, so nothing goes to the answer key. Anonymous, as the Add command makes it.
+   const questions=d.questions.map((v,j)=>({id:id+'_s'+j,type:v.type,prompt:v.prompt,...(v.type==='scale'?{max:v.max,low:v.low,high:v.high}:{options:v.options}),...(v.points.length?{points:v.points}:{})}));
+   nodes=[...paragraphs(e.prompt),{type:'survey',attrs:{id,title:d.title,anonymous:true,mode:'scored',questions,profiles:d.results.map((r,j)=>({id:id+'_p'+j,from:Math.min(r.from,r.to),to:Math.max(r.from,r.to),name:r.name,text:r.text}))}}];
+  }
   else if(e.kind==='flashdeck')nodes=[...paragraphs(e.prompt),{type:'flashDeck',attrs:{id,deck:{setId:'',title:'Flashcards',cfg:{fields:[{id:'word',name:'Front',type:'text'},{id:'meaning',name:'Back',type:'text'}],front:['word'],back:['meaning'],look:{style:'classic',font:'serif',size:'m',pic:'top',align:'center'}},cards:d.cards.map((c,j)=>({id:id+'_c'+j,order:j,f:{word:c.front,meaning:c.back}})),copiedAt:0},use:{ways:['flashcards','match'],who:'individual',ask:'back'}}}];
   else if(['drawcard','wheel','boxes'].includes(e.kind))nodes=[...paragraphs(e.prompt),{type:'randomPick',attrs:{id,mode:e.kind==='drawcard'?'cards':e.kind,repeat:d.repeat,play:'own',whoDraws:'teacher'},content:d.cards.map(c=>({type:'pickCard',attrs:{title:c.title},content:paragraphs(c.text)}))}];
   else if(e.kind==='speaking')nodes=[...paragraphs(e.prompt),{type:'speakingPractice',attrs:{id,...d,contextSeeded:true,contextApplied:true,feedbackMode:'task',focusOptions:[d.focus],lessonId:''}}];
   else if(e.kind.startsWith('ca-')){
    const kind=e.kind.slice(3),settings={mode:['compareAccounts','caseConference','pairedCrossword'].includes(kind)?'groups':'class',...(['compareAccounts','caseConference'].includes(kind)?{noCorrectAnswer:true}:{})};
-   for(const field of ['boardStyle','boardCentre','mover','learnerCalls','gridSize','layout','lowLabel','highLabel','seconds','timerDirection','timerFor','timerSize','colours','pinsVisible','pinMove','memoryLayout','mazeCols','mazeDiagonal','logicRows','logicColumns','logicSolution','formTitle','formColumns','budget','teamScoring','caseQuestion','caseOptions','lives'])if(d[field]!==undefined)settings[field]=d[field];
+   for(const field of ['boardStyle','boardCentre','mover','learnerCalls','gridSize','layout','lowLabel','highLabel','seconds','timerDirection','timerFor','timerSize','colours','pinsVisible','pinMove','memoryLayout','mazeCols','mazeDiagonal','logicRows','logicColumns','logicSolution','formTitle','formColumns','budget','teamScoring','caseQuestion','caseOptions','lives','passLines','tileRows','tileCols','snapPenalty','counterCols','counterOccupied','counterWin','counterAccept'])if(d[field]!==undefined)settings[field]=d[field];
    if(kind==='languageMaze')settings.mazePath=(d.mazePath??[]).map(n=>id+'_card'+n);
    if(kind==='spot')settings.differences=(d.differences??[]).map((difference,n)=>({id:id+'_difference'+n,...difference}));
    nodes=[{type:'communicativeActivity',attrs:{id,kind,instruction:d.instruction,settings},content:d.cards.map((card,n)=>communicativeCard(card,id,kind,n))}];
@@ -142,6 +156,17 @@ export function nativeImportedElements(elements=[],prefix='import',{addBank=true
    const step=d.slots.some(x=>/:30$/.test(x.time))?30:60;const pad=n=>String(n).padStart(2,'0');
    const slots=d.slots.map((x,k)=>({id:`${id}_c${k}`,day:x.day,time:d.view==='month'?'':(/^\d{2}:\d{2}$/.test(x.time)?x.time:`${pad(d.from)}:00`),text:x.blank?'':x.text,...(x.blank?{blank:true,answers:x.answers.filter(a=>a.trim())}:{})}));
    nodes=[...paragraphs(e.prompt),{type:'calendar',attrs:{id:id+'_cal',title:d.title,view:d.view,start:'',days:d.days,weekday:0,from:d.from,to:Math.max(d.to,d.from+1),step,mode:slots.some(x=>x.blank)?'slots':'read',shared:false,review:false,slots,expect:[]}}];
+  }else if(e.kind==='calendar-pair'){
+   // Find a time together: a Calendar question in slots mode with each learner's free times.
+   // splitKey moves the two weeks to the teacher-only activities document.
+   const A=[...new Set(d.freeA)],B=[...new Set(d.freeB)],step=[...A,...B].some(x=>/:30$/.test(x))?30:60;
+   nodes=[...paragraphs(e.prompt),{type:'calendar',attrs:{id:id+'_cal',title:d.title,view:'week',start:'',days:d.days,weekday:0,from:d.from,to:Math.max(d.to,d.from+1),step,mode:'slots',shared:false,review:false,slots:[],expect:[],pair:{free:{A,B}}}}];
+  }
+  else if(e.kind==='clock'){
+   // The clock (src/lib/clock.ts). "set" is a Set the time question; its answer stays in the node for splitKey.
+   const time=v=>{const m=/^\s*(\d{1,2}):(\d{2})\s*$/.exec(v??'');if(!m||Number(m[1])>24||Number(m[2])>59)return '';return `${Number(m[1])%12||12}:${m[2]}`;};
+   const set=d.mode==='set',shown=time(set?d.answer:d.time);
+   nodes=[...paragraphs(e.prompt),{type:'clock',attrs:{...(set?attrs:{id}),mode:set?'set':'show',time:set?'12:00':shown||'12:00',prompt:d.prompt,answer:set?shown:'',step:shown&&Number(shown.slice(-2))%5?1:5,numbers:true,digital:false}}];
   }
   else if(e.kind==='panels')nodes=[...paragraphs(e.prompt),{type:'picturePanels',attrs:{id:id+'_pp',look:d.look,cols:d.cols||Math.min(4,d.panels.length)},content:d.panels.map((x,k)=>({type:'picturePanel',attrs:{badge:x.badge||'',bubble:x.bubble||'',reply:!!x.reply},content:[...(x.alt?[{type:'paragraph',content:[{type:'text',text:'Picture: '+x.alt}]}]:[]),...(x.lines??[]).map((l,j)=>answerLine(l,`${id}_p${k}_${j}`)),...(!x.alt&&!(x.lines??[]).length?[p('')]:[])]}))}];
   else if(e.kind==='cuecards')nodes=[...paragraphs(e.prompt),{type:'cueCards',attrs:{id:id+'_cue',layout:'cards',print:'inline',cards:d.cards.map((c,k)=>({id:`${id}_k${k}`,kicker:c.kicker||'',title:c.title||'',text:c.text,points:(c.points??[]).filter(p=>p.trim()),close:c.close||'',note:c.note||''}))}}];

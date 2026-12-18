@@ -1,6 +1,7 @@
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { questionIds, scoreQuestion, toMarkIds } from './question-core.js';
+import { agreedPairResponses } from './calendar-pair-answers.js';
 
 // True while the teacher has long answers to read or corrections to look at. The Classes
 // list asks for these answers only (src/lib/needs.ts keeps the same rule).
@@ -36,6 +37,7 @@ export async function assessTaskForLearner(db, auth, data, now = Date.now()) {
   }
   const content = t.restricted ? (await taskRef.collection('private').doc('body').get()).get('content') : t.content;
   const key = (await taskRef.collection('private').doc('key').get()).data() ?? {};
+  const agreed = await agreedPairResponses(root, taskId, uid, key);
   const picks = [];
   const visit = node => {
     if (node?.type === 'randomPick' && node.attrs?.play === 'class' && node.attrs?.id) picks.push(String(node.attrs.id));
@@ -58,6 +60,7 @@ export async function assessTaskForLearner(db, auth, data, now = Date.now()) {
         || answer.get('learnerId') !== member.get('learnerId')) throw denied();
     const responses = answer.get('responses') ?? {};
     const questionResponses = { ...responses, ...sharedPicks };
+    const scored = { ...responses, ...agreed };
     const questions = questionIds(content, questionResponses);
     if (!scope && parts.length && !answer.get('checked')) {
       const partQuestions = parts.map(part => questionIds(part, questionResponses));
@@ -71,7 +74,7 @@ export async function assessTaskForLearner(db, auth, data, now = Date.now()) {
       if (!answer.get('checked') || t.afterCheck !== 'retry' || scope) throw denied();
       const kept = {};
       if (!all) for (const q of questions) {
-        const score = scoreQuestion(key[q.id], responses[q.id]) ?? { got: 0, max: 0 };
+        const score = scoreQuestion(key[q.id], scored[q.id]) ?? { got: 0, max: 0 };
         if (score.max === 0 || score.got === score.max || q.type === 'writing')
           if (Object.hasOwn(responses, q.id)) kept[q.id] = responses[q.id];
       }
@@ -80,7 +83,7 @@ export async function assessTaskForLearner(db, auth, data, now = Date.now()) {
     }
     if (!answer.get('checked')) {
       const total = questions.reduce((sum, q) => {
-        const score = scoreQuestion(key[q.id], responses[q.id]) ?? { got: 0, max: 0 };
+        const score = scoreQuestion(key[q.id], scored[q.id]) ?? { got: 0, max: 0 };
         return { score: sum.score + score.got, total: sum.total + score.max };
       }, { score: 0, total: 0 });
       const toMark = toMarkIds(questions, key, responses);
