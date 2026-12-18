@@ -32,6 +32,9 @@ const viewOf = async (d, uid) => (await getDoc(doc(client(uid), viewPath(d, uid)
 const command = async (d, actor, action, roomId = 'class') => run(db, actor, { ...d, op: 'command', roomId, expectedSeq: (await roomData(d, roomId)).state.seq, command: action });
 const envelope = (state, uid) => ({ expectedSeq: state.seq, expectedStartedAt: state.startedAt, expectedActorRevision: state.actorRevisions?.[uid] ?? 0 });
 const personal = (d, uid, action, state, roomId = 'class') => run(db, as(uid), { ...d, op: 'command', roomId, ...envelope(state, uid), command: action });
+// “Share screen with class” puts one learner's view where every learner in the class can read it.
+const share = (d, learnerUid, roomId = 'class') => run(db, teacher, { ...d, op: 'spotlight', roomId, learnerUid, confirmPrivate: true });
+const sharedScreen = async uid => (await getDoc(doc(client(uid), 'classes/pairs/live/state'))).data()?.spotlight ?? null;
 async function source(kind, edit = () => {}) {
   const node = communicativeFixture(kind); edit(node);
   await root.collection('items').doc('lesson').collection('tasks').doc('task').collection('private').doc('activities').set({ nodes: { [node.attrs.id]: node } }, { merge: true });
@@ -122,6 +125,9 @@ try {
     for (const other of room.config.items.filter(i => i.id !== own.item)) for (const text of [other.title, other.match]) assert.ok(!JSON.stringify(view).includes(`"${text}"`), `${text} stays off ${uid}’s device`);
   }
   pass('Find your partner: each view holds one card, never another learner’s');
+  for (const [uid] of learners) await assert.rejects(() => share(partners, uid), /own card/);
+  assert.equal(await sharedScreen('b2'), null);
+  pass('A learner’s card can’t be shared with the class before the matches are shown');
   const ids = learners.map(([uid]) => uid), holder = uid => room.state.partners.cards[uid];
   const partnerOf = uid => ids.find(id => id !== uid && holder(id).item === holder(uid).item);
   const me = ids.find(partnerOf), mine = partnerOf(me);
@@ -143,6 +149,9 @@ try {
     assert.deepEqual(Object.keys(view.state.assignments), [uid]);
   }
   pass('Case conference: each learner’s view has the evidence and their own role only');
+  for (const [uid, , group] of learners) await assert.rejects(() => share(conference, uid, group), /own role/);
+  assert.equal(await sharedScreen('b2'), null);
+  pass('A learner’s role can’t be shared with the class before the roles are shown');
   await command(conference, as('r1'), { type: 'caseRecord', decision: 'Hire Maya', reasons: 'She can start on Monday.', version: 0 }, 'red');
   await command(conference, as('r2'), { type: 'caseAgree', version: 1 }, 'red');
   const record = (await roomData(conference, 'red')).state;
@@ -156,12 +165,124 @@ try {
   for (const [n, value] of ['At seven.', 'The park.', 'Pizza.'].entries()) await command(accounts, as('r1'), { type: 'account', itemId: 'item-' + n, value }, 'red');
   await command(accounts, as('r1'), { type: 'handIn' }, 'red');
   assert.doesNotMatch(JSON.stringify(await viewOf(accounts, 'r2')), /At seven|Pizza/);
+  for (const uid of ['r1', 'r2']) await assert.rejects(() => share(accounts, uid, 'red'), /one learner’s answers/);
+  assert.equal(await sharedScreen('r2'), null, 'no account reached the class before both handed in');
   for (const [n, value] of ['At eight.', 'The park.', 'Pasta.'].entries()) await command(accounts, as('r2'), { type: 'account', itemId: 'item-' + n, value }, 'red');
   await command(accounts, as('r2'), { type: 'handIn' }, 'red');
   const both = await viewOf(accounts, 'r2');
   assert.equal(both.state.answers.r1['item-0'], 'At seven.');
   assert.doesNotMatch(JSON.stringify(await viewOf(accounts, 'b1')), /At seven|At eight/);
   pass('Compare two accounts: the partner’s account arrives only after both hand in, and never in another pair');
+  await share(accounts, 'r1', 'red');
+  assert.equal((await sharedScreen('b1')).activity.state.answers.r1['item-0'], 'At seven.');
+  await root.collection('live').doc('state').update({ spotlight: null });
+  pass('An account can’t be shared with the class until the pair has handed in; then it can');
+
+  // 4.12 Back to the board: the guesser's device never has the word; only the teacher scores.
+  const boardGame = await source('backToBoard');
+  await run(db, teacher, { ...boardGame, op: 'prepare' });
+  room = await roomData(boardGame);
+  const boardWords = room.config.items.map(i => i.title);
+  const checkBoard = async () => {
+    const state = (await roomData(boardGame)).state, current = room.config.items[state.board.at].title;
+    for (const [uid] of learners) {
+      const view = JSON.stringify(await viewOf(boardGame, uid));
+      for (const word of boardWords) {
+        const shown = view.includes(`"${word}"`);
+        if (uid === state.board.guesser || word !== current) assert.ok(!shown, `${word} stays off ${uid}’s device`);
+        else assert.ok(shown, `${uid} sees the word to explain`);
+      }
+    }
+    return state;
+  };
+  let boardState = await checkBoard();
+  const firstGuesser = boardState.board.guesser;
+  for (const uid of ['teacher', 'r1']) await assertFails(getDoc(doc(uid === 'teacher' ? outsider : client(uid), `classes/pairs/activities/task_${boardGame.activityId}/rooms/class`)));
+  pass('Back to the board: the guesser’s view has no word, the others only the word to explain, and the room stays with the teacher');
+  for (const [uid] of learners.filter(([uid]) => uid !== firstGuesser)) await assert.rejects(() => share(boardGame, uid), /guesser would see it/);
+  assert.equal(await sharedScreen(firstGuesser), null);
+  await share(boardGame, firstGuesser);
+  const onEveryDevice = JSON.stringify(await sharedScreen(firstGuesser));
+  for (const word of boardWords) assert.ok(!onEveryDevice.includes(`"${word}"`), `${word} is not in the shared screen`);
+  await root.collection('live').doc('state').update({ spotlight: null });
+  pass('Only the guesser’s screen can be shared with the class, and it has no word');
+  await assert.rejects(() => command(boardGame, as('b1'), { type: 'boardGot', at: 0 }), /Your teacher keeps the score/);
+  await assert.rejects(() => command(boardGame, as(firstGuesser), { type: 'boardGuesser', to: 'b2' }), /Your teacher chooses who guesses/);
+  await command(boardGame, teacher, { type: 'boardGot', at: 0 });
+  boardState = await checkBoard();
+  assert.notEqual(boardState.board.guesser, firstGuesser);
+  assert.equal(Object.values(boardState.board.scores).reduce((a, b) => a + b, 0), 1);
+  await command(boardGame, teacher, { type: 'boardSkip', at: 1 });
+  await command(boardGame, teacher, { type: 'boardGuesser', to: 'b2' });
+  boardState = await checkBoard();
+  assert.equal(boardState.board.guesser, 'b2');
+  assert.deepEqual(boardState.board.turns.map(t => t.result), ['got', 'skipped']);
+  pass('Only the teacher scores, skips and changes the guesser; the new guesser’s view loses the word at once');
+
+  // 4.13 Paired crossword, in the class groups: A has the across words, B the down words, until the reveal.
+  const crossword = await source('pairedCrossword');
+  await run(db, teacher, { ...crossword, op: 'prepare' });
+  const titleOf = new Map((await roomData(crossword, 'red')).config.items.map(i => [i.id, i.title]));
+  for (const [uid, , group] of learners) {
+    const groupRoom = await roomData(crossword, group), role = groupRoom.state.crossword.roles[uid];
+    const mine = groupRoom.state.crossword.slots.filter(slot => slot.dir === (role === 'a' ? 'across' : 'down')).map(slot => slot.item);
+    const view = await viewOf(crossword, uid), text = JSON.stringify(view);
+    assert.deepEqual(Object.keys(view.state.crossword.roles), [uid]);
+    assert.deepEqual(view.config.items.map(i => i.id).sort(), mine.sort());
+    for (const [id, word] of titleOf) assert.equal(text.includes(`"${word}"`), mine.includes(id), `${word} on ${uid}’s device`);
+  }
+  pass('Paired crossword: learner A’s view has only the across words, learner B’s only the down words');
+  for (const [uid, , group] of learners) await assert.rejects(() => share(crossword, uid, group), /half of the crossword/);
+  assert.equal(await sharedScreen('r1'), null);
+  const redRoom = (await roomData(crossword, 'red')).state, aLearner = Object.keys(redRoom.crossword.roles).find(id => redRoom.crossword.roles[id] === 'a');
+  const bLearner = Object.keys(redRoom.crossword.roles).find(id => id !== aLearner);
+  const cellsOf = dir => redRoom.crossword.slots.filter(slot => slot.dir === dir).flatMap(slot => Array.from({ length: slot.len }, (_, n) => dir === 'across' ? `${slot.row},${slot.col + n}` : `${slot.row + n},${slot.col}`));
+  const openCell = cellsOf('down').find(cell => !cellsOf('across').includes(cell));
+  await personal(crossword, aLearner, { type: 'cwFill', cells: { [openCell]: 'Q' } }, redRoom, 'red');
+  assert.equal((await roomData(crossword, 'red')).state.answers[aLearner][openCell], 'Q');
+  assert.doesNotMatch(JSON.stringify((await viewOf(crossword, bLearner)).state.answers ?? {}), /"Q"/);
+  pass('What a learner types stays in their own view');
+  await command(crossword, teacher, { type: 'reveal' }, 'red');
+  const revealed = JSON.stringify(await viewOf(crossword, aLearner));
+  for (const word of titleOf.values()) assert.ok(revealed.includes(`"${word}"`), `${word} after the reveal`);
+  const blueRoom = (await roomData(crossword, 'blue')).state, blueView = await viewOf(crossword, 'b1');
+  assert.equal(blueView.config.items.length, blueRoom.crossword.slots.filter(slot => slot.dir === (blueRoom.crossword.roles.b1 === 'a' ? 'across' : 'down')).length);
+  pass('After the teacher shows both halves, the pair sees every word; another pair still has only its own half');
+  await assert.rejects(() => share(crossword, 'b1', 'blue'), /half of the crossword/);
+  await share(crossword, aLearner, 'red');
+  assert.equal((await sharedScreen('b1')).activity.config.items.length, titleOf.size);
+  await root.collection('live').doc('state').update({ spotlight: null });
+  pass('Half a crossword can’t be shared with the class; after the reveal the whole one can');
+
+  // 4.14 Hangman, whole class: the word reaches devices only once it is finished.
+  const hang = await source('hangman');
+  await run(db, teacher, { ...hang, op: 'prepare' });
+  const noWords = async (words) => { for (const [uid] of learners) { const text = JSON.stringify(await viewOf(hang, uid)); for (const word of words) assert.ok(!text.toLowerCase().includes(word), `${word} stays off ${uid}’s device`); } };
+  await noWords(['airport', 'ice cream', 'ticket']);
+  let hangView = await viewOf(hang, 'r1');
+  assert.equal(hangView.state.hangman.pattern.length, 7);
+  assert.equal(hangView.config.items[0].clue, 'A place where planes land.');
+  pass('Hangman: learners get the clue and the letter spaces, never the word');
+  const hangState = (await roomData(hang)).state;
+  await personal(hang, 'r1', { type: 'hangSuggest', letter: 'R', at: 0 }, hangState);
+  await personal(hang, 'b1', { type: 'hangSuggest', letter: 'T', at: 0 }, hangState);
+  assert.deepEqual(Object.keys((await viewOf(hang, 'r1')).state.hangman.suggestions), ['r1']);
+  assert.equal(Object.keys((await roomData(hang)).state.hangman.suggestions).length, 2);
+  await assert.rejects(() => command(hang, as('r2'), { type: 'hangGuess', letter: 'A', at: 0 }), /Suggest a letter/);
+  pass('In class mode learners suggest letters, see only their own suggestion, and can’t play one');
+  await share(hang, 'r1');
+  const hangShared = JSON.stringify(await sharedScreen('b2')).toLowerCase();
+  for (const word of ['airport', 'ice cream', 'ticket']) assert.ok(!hangShared.includes(word), `${word} is not in the shared screen`);
+  await root.collection('live').doc('state').update({ spotlight: null });
+  pass('A shared hangman screen has the letter spaces and the clue, never the word');
+  await command(hang, teacher, { type: 'hangGuess', letter: 'R', at: 0 });
+  hangView = await viewOf(hang, 'b2');
+  assert.deepEqual(hangView.state.hangman.pattern, ['', '', 'r', '', '', 'r', '']);
+  await noWords(['airport']);
+  await command(hang, teacher, { type: 'hangShow', at: 0 });
+  assert.ok(JSON.stringify(await viewOf(hang, 'b2')).includes('"airport"'));
+  await noWords(['ice cream', 'ticket']);
+  pass('The teacher’s letter fills the spaces; the word arrives when it is shown, and the next words stay away');
   console.log(`${checks} pair activity service and payload checks passed.`);
 } finally {
   await deleteApp(app); await env.cleanup();
