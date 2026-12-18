@@ -23,3 +23,24 @@
 .rll-signal{display:inline-flex;align-items:center;gap:4px;padding:3px 6px;border-radius:6px;background:#f8ede5;color:#8b5236;font:700 11px var(--sans);white-space:nowrap}
 .rll-person{flex-wrap:wrap}
 @media(max-width:700px){.rll-session-user{gap:5px}.rll-session-user .btn{padding:6px 8px}.rll-session .task-frame{min-height:320px}}
+/* The teacher's slim live bar (board 08, row 44): one 48 px line instead of a large header. */
+.rll-wrap.rll-wrap-bar{padding-top:16px}
+.rll-livebar{display:flex;align-items:center;gap:12px;min-height:48px;margin-bottom:16px;padding:8px 8px 8px 16px;border-radius:12px;background:var(--rll-ink);color:#fff;font:700 13.5px var(--sans);flex-wrap:wrap;box-sizing:border-box}
+.rll-livebar-state{display:inline-flex;align-items:center;gap:8px;flex:none}
+.rll-livebar-state i{width:8px;height:8px;border-radius:50%;background:#e46a5a;box-shadow:0 0 0 4px rgba(228,106,90,.25)}
+.rll-livebar.lobby .rll-livebar-state i{background:#e2b65a;box-shadow:0 0 0 4px rgba(226,182,90,.25)}
+.rll-livebar.ended .rll-livebar-state i,.rll-livebar.loading .rll-livebar-state i{background:#a9a49d;box-shadow:none}
+.rll-livebar-what{display:flex;align-items:baseline;gap:8px;min-width:0;flex:0 1 auto;overflow:hidden}
+.rll-livebar-what h1{margin:0;font:700 14px var(--sans);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rll-livebar-what small{font:500 12.5px var(--sans);color:#cfc9c0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rll-livebar-code{font:800 15px var(--mono,monospace);letter-spacing:.08em;flex:none}
+.rll-livebar-people{display:inline-flex;align-items:center;gap:8px;color:#cfc9c0;font-weight:600;flex:none}
+.rll-livebar-faces{display:inline-flex}
+.rll-livebar-faces span{display:grid;place-items:center;width:24px;height:24px;margin-left:-4px;border-radius:50%;border:2px solid var(--rll-ink);background:#529c9b;color:#fff;font:800 10px var(--sans)}
+.rll-livebar-faces span:first-child{margin-left:0}
+.rll-livebar-faces span:nth-child(2){background:#d98f63}.rll-livebar-faces span:nth-child(3){background:#738dc0}.rll-livebar-faces span:nth-child(4){background:#a07bac}.rll-livebar-faces span:nth-child(5){background:#83a47d}
+.rll-livebar-gap{flex:1}
+.rll-livebar-btn{display:inline-flex;align-items:center;height:30px;padding:0 12px;border:1px solid #ffffff44;border-radius:8px;background:transparent;color:#fff;font:700 12.5px var(--sans);text-decoration:none;cursor:pointer;white-space:nowrap}
+.rll-livebar-btn:hover{background:#ffffff1a}
+.rll-livebar-btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+@media(max-width:650px){.rll-livebar{padding:8px 12px;gap:8px}.rll-livebar-what small{display:none}.rll-livebar-gap{flex-basis:100%;height:0}}
