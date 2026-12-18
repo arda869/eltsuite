@@ -3783,6 +3783,17 @@ const J = {
     if (order.some((v) => v < 0) || order.some((v, i) => i && v <= order[i - 1])) throw Error('The teaching bar is not in board order: ' + order.join(', '));
     const overflow = await p.evaluate(() => [...document.querySelector('.suite-topbar').querySelectorAll('*')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && r.right > innerWidth + 1; }).map((e) => e.className).slice(0, 3));
     if (overflow.length) throw Error('The teaching bar runs off the screen: ' + overflow.join(', '));
+    // On a laptop the tools' labels give way to icons before the lesson's name is cut short.
+    for (const width of [1366, 1280, 1200]) {
+      await p.setViewportSize({ width, height: 900 });
+      await p.waitForTimeout(150);
+      const cut = await p.evaluate(() => { const c = document.querySelector('.suite-topbar .crumbs'); return c.scrollWidth - c.clientWidth; });
+      if (cut > 1) throw Error(`At ${width} px the teaching bar cuts ${cut} px off where you are (the class and lesson name)`);
+      const off = await p.evaluate(() => [...document.querySelector('.suite-topbar').querySelectorAll('*')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && r.right > innerWidth + 1; }).map((e) => e.className).slice(0, 3));
+      if (off.length) throw Error(`At ${width} px the teaching bar runs off the screen: ` + off.join(', '));
+      for (const name of ['Sync class', 'Timer (T)', 'Activities', 'Show']) if (!await bar.getByRole('button', { name, exact: true }).isVisible()) throw Error(`${name} is not in the teaching bar at ${width} px`);
+    }
+    await p.setViewportSize({ width: 1440, height: 900 });
     // AI tools move into ••• while teaching.
     if (await bar.locator('.lesson-support-tools').count()) throw Error('AI tools should move into ••• while teaching');
     await bar.getByRole('button', { name: /^More/ }).click();
