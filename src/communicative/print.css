@@ -379,7 +379,7 @@ table.pa-fsw td {height:var(--pa-row-height,15.5mm);}
 .pa-cut-grid > .cut-card.pa-tile { position: relative; width: var(--pa-tile,52mm); height: var(--pa-tile,52mm); min-height: 0; padding: 0; border: .9pt dashed #6f6a64; margin: -.45pt 0 0 -.45pt; }
 .pa-tile-face { position: absolute; inset: 0; }
 .pa-tile-edge { position: absolute; left: 50%; top: 50%; width: calc(var(--pa-tile,52mm) - 16mm); text-align: center; font: 500 10pt/1.2 Fraunces, serif; color: #262420; overflow-wrap: anywhere; }
-.pa-tile-edge.s0 { transform: translate(-50%, -50%) translateY(calc(var(--pa-tile,52mm) / -2 + 5.4mm)); }
-.pa-tile-edge.s1 { transform: translate(-50%, -50%) rotate(90deg) translateY(calc(var(--pa-tile,52mm) / -2 + 5.4mm)); }
-.pa-tile-edge.s2 { transform: translate(-50%, -50%) rotate(180deg) translateY(calc(var(--pa-tile,52mm) / -2 + 5.4mm)); }
-.pa-tile-edge.s3 { transform: translate(-50%, -50%) rotate(270deg) translateY(calc(var(--pa-tile,52mm) / -2 + 5.4mm)); }
+.pa-tile-edge.pa-e0 { transform: translate(-50%, -50%) translateY(calc(var(--pa-tile,52mm) / -2 + 5.4mm)); }
+.pa-tile-edge.pa-e1 { transform: translate(-50%, -50%) rotate(90deg) translateY(calc(var(--pa-tile,52mm) / -2 + 5.4mm)); }
+.pa-tile-edge.pa-e2 { transform: translate(-50%, -50%) rotate(180deg) translateY(calc(var(--pa-tile,52mm) / -2 + 5.4mm)); }
+.pa-tile-edge.pa-e3 { transform: translate(-50%, -50%) rotate(270deg) translateY(calc(var(--pa-tile,52mm) / -2 + 5.4mm)); }

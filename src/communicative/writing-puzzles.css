@@ -8,9 +8,8 @@
 .pw-hidden i { display: block; height: 12px; border-radius: 6px; background: var(--hair); }
 .pw-last { margin: 0; padding: 12px 16px; border-left: 3px solid var(--accent); border-radius: 0 12px 12px 0; background: var(--tint); font: 400 17px/1.5 var(--serif); color: var(--ink); }
 .pw-last small { display: block; margin-bottom: 4px; font: 700 11px var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
-.pw-write textarea { width: 100%; box-sizing: border-box; min-height: 96px; padding: 12px; border: 1px solid var(--hair-strong, var(--hair)); border-radius: 12px; background: var(--paper); color: var(--ink); font: 400 16px/1.5 var(--serif); resize: vertical; }
+.pw-write textarea { width: 100%; box-sizing: border-box; padding: 12px; border: 1px solid var(--hair-strong, var(--hair)); border-radius: 12px; background: var(--paper); color: var(--ink); font: 400 16px/1.5 var(--serif); resize: vertical; }
 .pw-count { justify-self: end; margin-top: -8px; font: 500 12px var(--sans); color: var(--muted); }
-.pw-pass { background: var(--ink); border-color: var(--ink); }
 .pw-passed { margin: 0; font: 400 15px/1.5 var(--sans); color: var(--muted); }
 .pw-note { margin: 0; font: 400 13px var(--sans); color: var(--muted); text-align: center; }
 .pw-teacher { display: grid; gap: 12px; }
@@ -28,25 +27,33 @@
 .pw-story li { display: grid; gap: 2px; font: 400 15px/1.5 var(--serif); color: var(--ink); }
 .pw-story li small { font: 600 11px var(--sans); color: var(--muted); }
 
-/* Four-sided tiles: a grid of square tiles, a word on each edge facing out. */
-.tl { display: grid; gap: 12px; }
-.tl-grid { position: relative; display: grid; gap: 0; width: min(100%, calc(var(--cols) * 148px)); margin: 0 auto; }
-.tl-row { display: grid; grid-template-columns: repeat(var(--cols), 1fr); }
-.tl-cell { position: relative; aspect-ratio: 1; container-type: inline-size; }
-.tl-tile { position: absolute; inset: 2px; padding: 0; border: 1.5px solid var(--hair-strong, var(--hair)); border-radius: 10px; background: var(--paper); color: var(--ink); cursor: grab; overflow: hidden; transition: box-shadow .15s, border-color .15s; }
-.tl-tile:hover:not(:disabled) { border-color: var(--accent); }
-.tl-tile:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
-.tl-tile.picked { border-color: var(--accent); box-shadow: 0 0 0 3px var(--tint), 0 8px 18px #0000001f; z-index: 1; }
-.tl-tile.lift { opacity: .5; }
-.tl-face { position: absolute; inset: 0; transition: transform .22s cubic-bezier(.2,.8,.2,1); }
-@media (prefers-reduced-motion: reduce) { .tl-face { transition: none; } }
-.tl-edge { position: absolute; left: 50%; top: 50%; width: calc(100% - 36px); text-align: center; font: 500 clamp(11px, 11cqw, 16px)/1.15 var(--serif); overflow-wrap: anywhere; pointer-events: none; }
-.tl-edge.s0 { transform: translate(-50%, -50%) translateY(calc(-50cqw + 16px)); }
-.tl-edge.s1 { transform: translate(-50%, -50%) rotate(90deg) translateY(calc(-50cqw + 16px)); }
-.tl-edge.s2 { transform: translate(-50%, -50%) rotate(180deg) translateY(calc(-50cqw + 16px)); }
-.tl-edge.s3 { transform: translate(-50%, -50%) rotate(270deg) translateY(calc(-50cqw + 16px)); }
-.tl-turn { position: absolute; right: 8px; bottom: 8px; z-index: 2; display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%; background: var(--accent); color: #fff; cursor: pointer; box-shadow: 0 2px 6px #00000033; }
-.tl-turn:disabled { opacity: .5; cursor: default; }
-.tl-mark { position: absolute; z-index: 3; display: grid; place-items: center; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; font: 700 13px/1 var(--sans); color: #fff; pointer-events: none; }
-.tl-mark.ok { background: var(--right); }
-.tl-mark.no { background: var(--wrong); }
+/* Four-sided tiles: a grid of square tiles, a word on each edge. The face turns with the tile; a word that
+   would read upside down turns over, so top and bottom words read across and side words read upwards. */
+.ft { display: grid; gap: 12px; }
+.ft-grid { position: relative; display: grid; gap: 0; width: min(100%, calc(var(--cols) * 148px)); margin: 0 auto; }
+.ft-row { display: grid; grid-template-columns: repeat(var(--cols), 1fr); }
+.ft-cell { position: relative; aspect-ratio: 1; container-type: inline-size; }
+.ft-tile { position: absolute; inset: 2px; padding: 0; border: 1.5px solid var(--hair-strong, var(--hair)); border-radius: 8px; background: var(--paper); color: var(--ink); cursor: grab; overflow: hidden; transition: box-shadow .15s, border-color .15s; }
+.ft-tile:hover:not(:disabled) { border-color: var(--accent); }
+.ft-tile:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; z-index: 1; }
+.ft-tile.picked { border-color: var(--accent); background: var(--tint); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 24%, transparent); z-index: 1; }
+.ft-tile.lift { opacity: .5; }
+.ft-face { position: absolute; inset: 0; transition: transform .22s cubic-bezier(.2,.8,.2,1); }
+.ft-edge { position: absolute; left: 50%; top: 50%; width: calc(100% - 32px); text-align: center; font: 500 clamp(11px, 11cqw, 16px)/1.15 var(--serif); overflow-wrap: anywhere; pointer-events: none; }
+.ft-edge.ft-e0 { transform: translate(-50%, -50%) translateY(calc(-50cqw + 16px)); }
+.ft-edge.ft-e1 { transform: translate(-50%, -50%) rotate(90deg) translateY(calc(-50cqw + 16px)); }
+.ft-edge.ft-e2 { transform: translate(-50%, -50%) rotate(180deg) translateY(calc(-50cqw + 16px)); }
+.ft-edge.ft-e3 { transform: translate(-50%, -50%) rotate(270deg) translateY(calc(-50cqw + 16px)); }
+.ft-word { display: inline-block; transition: transform .22s cubic-bezier(.2,.8,.2,1); }
+.ft-word.flip { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) { .ft-face, .ft-word { transition: none; } }
+.ft-mark { position: absolute; z-index: 3; display: grid; place-items: center; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; font: 700 11px/1 var(--sans); color: #fff; pointer-events: none; }
+.ft-mark.ok { background: var(--right); }
+.ft-mark.no { background: var(--wrong); }
+.ft-tools { display: flex; flex-wrap: wrap; gap: 8px; width: min(100%, calc(var(--cols, 3) * 148px)); margin: 0 auto; }
+.ft-tools .btn { height: 48px; border-radius: 12px; font-size: 15px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.ft-turn { flex: 1 1 140px; }
+.ft-check { flex: 2 1 180px; }
+.ft > [role="status"] { margin: 0; text-align: center; }
+/* On a phone the reactions bar floats over the foot of the page: leave room to bring the buttons clear of it. */
+@media (max-width: 560px) { .ft, .pw-sheet { margin-bottom: 64px; } }

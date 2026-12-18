@@ -29,7 +29,7 @@ function LearnerLine({ story, round, total, passed, selfId, canAct, send }: { st
     {shown && <blockquote className={`pw-last ${mine ? 'mine' : ''}`}><small>{mine ? 'Your line' : last ? 'The last line' : 'The opening line'}</small>{shown}</blockquote>}
     {passed
       ? <p className="pw-passed" role="status">Wait for the next story. It will appear here when everyone has passed theirs on.</p>
-      : <><label className="pw-write"><span className="sr-only">Your line</span><textarea rows={3} maxLength={PASS_LINE_LENGTH} placeholder="Write your line…" value={draft} disabled={!canAct} onChange={e => setDraft(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); pass(); } }} /></label>
+      : <><label className="pw-write"><span className="sr-only">Your line</span><textarea rows={3} data-rows="3" maxLength={PASS_LINE_LENGTH} placeholder="Write your line…" value={draft} disabled={!canAct} onChange={e => setDraft(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); pass(); } }} /></label>
         <span className="pw-count" aria-live="off">{draft.length} / {PASS_LINE_LENGTH}</span>
         <button type="button" className="btn primary ca-go pw-pass" disabled={!canAct || !draft.trim()} onClick={pass}>Pass it on</button></>}
     <p className="pw-note">Earlier lines stay hidden until the end.</p>

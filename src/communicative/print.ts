@@ -123,7 +123,7 @@ export function printActivity(c: ActivityConfig, o: ActivityPrintOptions = {}): 
       // Square tiles with a word on each edge, mixed up and turned, to cut out. The outside edges stay blank.
       const { cols } = tileGrid(c), solved = solvedTiles(c);
       const tiles = shuffled(solved, random).map(edges => turned(edges, Math.floor(random() * 4)));
-      const tile = (edges: string[]) => card(`<span class="pa-tile-face">${edges.map((word, side) => `<span class="pa-tile-edge s${side}">${esc(word)}</span>`).join('')}</span>`, 'pa-tile');
+      const tile = (edges: string[]) => card(`<span class="pa-tile-face">${edges.map((word, side) => `<span class="pa-tile-edge pa-e${side}">${esc(word)}</span>`).join('')}</span>`, 'pa-tile');
       return chunks(tiles, cols * 4).map(group => piece(`<div class="pa-tiles" style="--pa-tile:${cols > 3 ? 42 : 52}mm">${grid(group.map(tile), cols)}</div>`, 'Four-sided tiles', true));
     }
     case 'spot': {

@@ -350,7 +350,7 @@ export function ActivityStage({ config: c, state: s, selfId, teacher = false, se
     <div ref={progressRoot} ><div className={'ca-stage-main gb-host' + (opening ? ' gb-is-opening' : '')}>{opening && <GameBoxOpening config={c} />}{!teacher && s.phase === 'ready' ? <GameBox config={c} note="Keep this activity open. It will start here."><GameBoxWaiting>Waiting for your teacher to start</GameBoxWaiting></GameBox> : inner}{!teacher && ['cue', 'speaking'].includes(c.kind) && running && <button type="button" className="btn small-btn ca-go" disabled={busy || s.completed?.includes(selfId)} onClick={() => send({ type: 'finishResponse' })}>{s.completed?.includes(selfId) ? 'Finished' : 'I’ve finished'}</button>}</div>{teacher && side && createPortal(<ProgressPanel config={c} state={s} selected={respondent} onSelect={setInspected} />, side)}</div>
     {s.phase === 'ended' && <p role="status">This activity has ended.</p>}
     {Object.keys(s.scores).length > 0 && c.settings.scoring !== false && <div className="tq-board" aria-label="Scores">{Object.entries(s.scores).map(([id, score]) => <p key={id}>{s.people.find(p => p.id === id)?.name ?? c.settings.teamNames?.[id] ?? id}: <b>{score}</b></p>)}</div>}
-    <span className="sr-only" aria-live="polite">{s.phase}. {active ? `${active.name}’s turn.` : ''}{s.submitted ? 'Everyone has agreed.' : ''}</span>
+    <span className="sr-only" aria-live="polite">{s.phase}. {active && !['passWrite', 'tiles'].includes(c.kind) ? `${active.name}’s turn.` : ''}{s.submitted ? 'Everyone has agreed.' : ''}</span>
 
   </section></MediaClass.Provider>;
 }
