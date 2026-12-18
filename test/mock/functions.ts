@@ -114,6 +114,48 @@ export const httpsCallable = (_app: unknown, name: string) => async (d: any) => 
     state.credentials[d.provider] = { stored: d.action !== 'deleteCredential', connected: d.action !== 'deleteCredential', status: d.action === 'deleteCredential' ? 'missing' : 'verified', checkedAt: Date.now() }; persist();
     return { data: state.credentials[d.provider] };
   }
+  if (name === 'adminStockKeys') {
+    // Stand-in for functions/stock/keys.js. A key starting "fixture-good" works, "fixture-offline"
+    // can't reach the service, anything else is refused. Like the server, only the facts are kept
+    // (set, last four, checked): the key itself never reaches browser storage.
+    const { getAuth } = await import('./auth');
+    const email = (getAuth().currentUser?.email ?? '').toLowerCase();
+    if (!email) throw Object.assign(Error('Sign in first.'), { code: 'functions/unauthenticated' });
+    if (email !== 'ardanurioglu@gmail.com' && !(await getDoc(doc(db, 'superAdmins', email))).exists()) throw Object.assign(Error('Only super admins can look after stock keys.'), { code: 'functions/permission-denied' });
+    const services = [
+      { id: 'pexels', name: 'Pexels', gives: 'Pictures and videos', keyUrl: 'https://www.pexels.com/api/' },
+      { id: 'pixabay', name: 'Pixabay', gives: 'Pictures, illustrations and videos', keyUrl: 'https://pixabay.com/api/docs/' },
+    ];
+    const state: Record<string, { set: boolean; last4: string; checkedAt: number | null }> = JSON.parse(localStorage.getItem('mockStockKeys') || '{}');
+    const problem = (code: string, reason: string, message: string) => Object.assign(Error(message), { code: 'functions/' + code, details: { reason } });
+    const store = localStorage.getItem('mockStockStore') === 'unavailable' ? 'unavailable' : 'ready';
+    const row = (s: typeof services[number]) => ({ ...s, ...(state[s.id] ?? { set: false, last4: '', checkedAt: null }), store });
+    const publish = async () => {
+      localStorage.setItem('mockStockKeys', JSON.stringify(state));
+      await setDoc(doc(db, 'admin', 'stock'), { services: Object.fromEntries(services.map((s) => { const { set, last4, checkedAt } = row(s); return [s.id, { set, last4, checkedAt }]; })), updatedAt: Date.now() });
+    };
+    if (localStorage.getItem('mockStockStatusFails') === 'yes') throw problem('unavailable', 'offline', 'internal');
+    if ((d?.action ?? 'status') === 'status') return { data: { services: services.map(row), safeSearch: true } };
+    const service = services.find((s) => s.id === d.service);
+    if (!service) throw problem('invalid-argument', 'invalid', 'Choose one of the stock services.');
+    await new Promise((r) => setTimeout(r, Number(localStorage.getItem('mockStockDelay') || 400)));
+    if (d.action === 'remove') {
+      if (store === 'unavailable') throw problem('failed-precondition', 'store', 'We couldn’t remove this key from the server just now, so it’s still in use. Try again in a few minutes.');
+      state[service.id] = { set: false, last4: '', checkedAt: null };
+      await publish();
+      return { data: { service: row(service) } };
+    }
+    if (d.action !== 'save') throw problem('invalid-argument', 'invalid', 'Choose what to do with the stock keys.');
+    const key = typeof d.key === 'string' ? d.key.trim() : '';
+    if (!key) throw problem('invalid-argument', 'empty', 'Paste the key first.');
+    if (key.length < 16 || key.length > 200 || !/^[\x21-\x7e]+$/.test(key)) throw problem('invalid-argument', 'invalid', 'That doesn’t look like a whole key. Copy it again and paste all of it.');
+    if (key.startsWith('fixture-offline')) throw problem('unavailable', 'unreachable', `We couldn’t reach ${service.name} to check this key, so nothing was saved. Try again in a few minutes.`);
+    if (!key.startsWith('fixture-good')) throw problem('failed-precondition', 'refused', 'This key couldn’t search the stock library. Check it and try again.');
+    if (store === 'unavailable') throw problem('failed-precondition', 'store', `We couldn’t keep this key safely on the server, so nothing was saved. The server’s key store for ${service.name} isn’t ready yet. It’s set up each time ELT Suite is deployed: run the “Deploy to Firebase” workflow on GitHub again, then try once more.`);
+    state[service.id] = { set: true, last4: key.slice(-4), checkedAt: Number(localStorage.getItem('mockStockNow')) || Date.now() };
+    await publish();
+    return { data: { service: row(service) } };
+  }
   // Small browser-only fixture for the standalone Resource Hub live journey.
   if (name === 'resourceLessonLive' && localStorage.getItem('rll.fixture')) {
     const state = JSON.parse(localStorage.getItem('rll.fixture')!) as any;

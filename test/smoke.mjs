@@ -5441,6 +5441,135 @@ const J = {
     await p.screenshot({ path: 'outputs/ai-routing-lab/phone.png', fullPage: true });
     return s;
   },
+  'Super Admin Stock keys: check and save, change, remove, and only for super admins': async (b) => {
+    // The mock callable (test/mock/functions.ts) accepts keys starting "fixture-good", can't reach
+    // the service for "fixture-offline" and refuses anything else. No real service is called.
+    const GOOD = 'fixture-good-pexels-key-0000-7f2c', CHANGED = 'fixture-good-pexels-new-0000-9a9a', OTHER = 'fixture-good-pixabay-key-0000-ab12';
+    const s = await session(b);
+    const p = s.p;
+    await p.evaluate(() => {
+      const fs = JSON.parse(localStorage.getItem('mockfs'));
+      fs['superAdmins/teacher@example.com'] = { name: 'Arda', by: 'x', byName: 'The owner', at: Date.now() };
+      localStorage.setItem('mockfs', JSON.stringify(fs));
+      localStorage.setItem('mockStockStatusFails', 'yes');
+    });
+    // Found from the jump-to list by a service's name.
+    await p.goto(`${BASE}/admin`);
+    await p.getByRole('textbox', { name: 'Jump to a page in Super Admin' }).fill('pixabay');
+    await see(p, '.hq-nav-i:has-text("Stock")', 'the Stock page found by a service’s name');
+    await p.getByRole('textbox', { name: 'Jump to a page in Super Admin' }).press('Enter');
+    await see(p, 'h1:has-text("Stock pictures, videos, sounds and music")', 'the Stock page');
+    // Status can't load: say so and offer Try again.
+    await p.getByRole('alert').filter({ hasText: 'We couldn’t load the stock keys just now. Check your connection and try again.' }).waitFor();
+    await p.evaluate(() => localStorage.removeItem('mockStockStatusFails'));
+    await p.getByRole('button', { name: 'Try again', exact: true }).click();
+    const row = (id) => p.locator(`.hq-stock-row[data-service="${id}"]`);
+    await row('pexels').waitFor();
+    await see(p, 'text=Each service needs its own key. Teachers see stock only for the services with a key.', 'the line under the heading');
+    await see(p, 'text=Stock search isn’t switched on for teachers yet. Keys you save here will be ready when it is.', 'the honest line about teachers');
+    await see(p, 'text=Safe search is on for every teacher.', 'the safe search line');
+    await see(p, 'text=Sound effects come from our own library and music from Make song. They need no key.', 'the sounds and music row');
+    if (await p.locator('.hq-stock [role="switch"], .hq-stock input[type="checkbox"]').count()) throw Error('Safe search must not have a switch');
+    for (const [id, gives, href] of [['pexels', 'Pictures and videos', 'https://www.pexels.com/api/'], ['pixabay', 'Pictures, illustrations and videos', 'https://pixabay.com/api/docs/']]) {
+      await row(id).getByText(gives, { exact: true }).waitFor();
+      await row(id).getByText('No key yet', { exact: true }).waitFor();
+      const link = row(id).getByRole('link');
+      if (await link.getAttribute('href') !== href || await link.getAttribute('target') !== '_blank') throw Error(id + ' needs a plain link to get a key, in a new tab');
+      const field = row(id).getByLabel(id === 'pexels' ? 'Pexels key' : 'Pixabay key', { exact: true });
+      if (await field.getAttribute('type') !== 'password' || await field.getAttribute('autocomplete') !== 'off' || await field.inputValue() !== '' || await field.getAttribute('placeholder') !== 'Paste the key') throw Error(id + ' key field must be an empty password field with autocomplete off');
+    }
+    await axe(p, 'Super Admin: stock keys, no keys', A11Y_FOUND);
+    const pexels = row('pexels'), field = pexels.getByLabel('Pexels key', { exact: true });
+    // Show and hide the key.
+    await field.fill('fixture-refused-key-0000-zzzz');
+    await pexels.getByRole('button', { name: 'Show the Pexels key' }).click();
+    if (await field.getAttribute('type') !== 'text') throw Error('Show did not show the key');
+    await pexels.getByRole('button', { name: 'Hide the Pexels key' }).click();
+    if (await field.getAttribute('type') !== 'password') throw Error('Hide did not hide the key');
+    // A refused key: Checking… then the message, and nothing saved.
+    await pexels.getByRole('button', { name: 'Check and save', exact: true }).click();
+    await pexels.getByRole('button', { name: 'Checking…', exact: true }).waitFor();
+    await pexels.getByRole('alert').filter({ hasText: 'This key couldn’t search the stock library. Check it and try again.' }).waitFor();
+    await pexels.getByText('No key yet', { exact: true }).waitFor({ state: 'hidden' });
+    await axe(p, 'Super Admin: stock keys, refused key', A11Y_FOUND);
+    // The service can't be reached: a different message.
+    await field.fill('fixture-offline-key-0000-0000');
+    await field.press('Enter');
+    await pexels.getByRole('alert').filter({ hasText: 'We couldn’t reach Pexels to check this key, so nothing was saved. Try again in a few minutes.' }).waitFor();
+    if (await p.evaluate(() => JSON.parse(localStorage.getItem('mockfs'))['admin/stock']?.services?.pexels?.set)) throw Error('A key that was not checked must not be saved');
+    // A good key, with the keyboard alone: type it and press Enter.
+    await field.fill(GOOD);
+    await field.press('Enter');
+    await pexels.locator('.hq-stock-dots code', { hasText: '7f2c' }).waitFor();
+    const today = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
+    await pexels.getByText('Checked on ' + today, { exact: true }).waitFor();
+    await p.locator('.hq-toast[role="status"]', { hasText: 'The Pexels key works and is saved.' }).waitFor();
+    if (await pexels.getByLabel('Pexels key', { exact: true }).count()) throw Error('The field should go once the key is saved');
+    if (!(await pexels.locator('.hq-stock-dots').innerText()).includes('••••')) throw Error('A saved key shows as dots');
+    if (await p.evaluate(() => document.activeElement?.getAttribute('aria-label')) !== 'Change the Pexels key') throw Error('After saving, focus should rest on Change');
+    const stored = await p.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }));
+    if (stored.includes(GOOD) || stored.includes(GOOD.slice(0, -4))) throw Error('A key reached browser storage');
+    const facts = await p.evaluate(() => JSON.parse(localStorage.getItem('mockfs'))['admin/stock']);
+    if (JSON.stringify(facts).includes('fixture') || facts.services.pexels.last4 !== '7f2c' || facts.services.pexels.set !== true) throw Error('admin/stock must hold only set, last four and checked: ' + JSON.stringify(facts));
+    await axe(p, 'Super Admin: stock keys, one saved', A11Y_FOUND);
+    // Change: the field comes back empty and focused; Escape keeps the old key.
+    await pexels.getByRole('button', { name: 'Change the Pexels key' }).click();
+    if (await p.evaluate(() => document.activeElement?.getAttribute('placeholder')) !== 'Paste the key') throw Error('Change should put focus in the empty field');
+    await p.keyboard.press('Escape');
+    await pexels.locator('.hq-stock-dots code', { hasText: '7f2c' }).waitFor();
+    await pexels.getByRole('button', { name: 'Change the Pexels key' }).click();
+    await pexels.getByLabel('Pexels key', { exact: true }).fill(CHANGED);
+    await pexels.getByRole('button', { name: 'Check and save', exact: true }).click();
+    await pexels.locator('.hq-stock-dots code', { hasText: '9a9a' }).waitFor();
+    // The other service too.
+    await row('pixabay').getByLabel('Pixabay key', { exact: true }).fill(OTHER);
+    await row('pixabay').getByRole('button', { name: 'Check and save', exact: true }).click();
+    await row('pixabay').locator('.hq-stock-dots code', { hasText: 'ab12' }).waitFor();
+    await p.reload();
+    await row('pixabay').locator('.hq-stock-dots code', { hasText: 'ab12' }).waitFor();
+    await row('pexels').locator('.hq-stock-dots code', { hasText: '9a9a' }).waitFor();
+    // Remove asks first, with the app's own confirmation.
+    await row('pexels').getByRole('button', { name: 'Remove the Pexels key' }).click();
+    const confirm = p.getByRole('dialog', { name: 'Remove this key?' });
+    await confirm.locator('.ask-head', { hasText: /^Remove this key\?$/ }).waitFor();
+    await confirm.getByText('Teachers won’t find stock from this service until a key is added again. What they’ve already used stays. You can’t undo this.', { exact: true }).waitFor();
+    await axe(p, 'Super Admin: stock keys, remove confirmation', A11Y_FOUND);
+    await confirm.getByRole('button', { name: 'Cancel' }).click();
+    await row('pexels').locator('.hq-stock-dots code', { hasText: '9a9a' }).waitFor();
+    await row('pexels').getByRole('button', { name: 'Remove the Pexels key' }).click();
+    await confirm.getByRole('button', { name: 'Remove key', exact: true }).click();
+    await row('pexels').getByText('No key yet', { exact: true }).waitFor();
+    await p.locator('.hq-toast[role="status"]', { hasText: 'The Pexels key is removed.' }).waitFor();
+    if (await p.evaluate(() => JSON.parse(localStorage.getItem('mockfs'))['admin/stock'].services.pexels.set) !== false) throw Error('admin/stock should say Pexels has no key');
+    // Found through Search everything.
+    await p.getByRole('button', { name: 'Search everything' }).click();
+    const q = p.getByRole('combobox', { name: 'Search everything' });
+    await q.fill('pexels key');
+    const hit = p.locator('.sp-row', { hasText: 'Stock' }).filter({ hasText: 'Super Admin' });
+    await hit.first().waitFor();
+    await q.press('Escape');
+    // A phone: nothing runs off the side.
+    await p.setViewportSize({ width: 390, height: 844 });
+    await p.reload();
+    await p.getByRole('button', { name: 'Open it anyway' }).click();
+    await row('pixabay').locator('.hq-stock-dots code', { hasText: 'ab12' }).waitFor();
+    const wide = await p.evaluate(() => ({ width: document.documentElement.scrollWidth, viewport: innerWidth }));
+    if (wide.width > wide.viewport + 2) throw Error('The Stock page overflows a phone screen: ' + JSON.stringify(wide));
+    await axe(p, 'Super Admin: stock keys on a phone', A11Y_FOUND);
+    // A teacher who isn't a super admin can't open the page, and the callable refuses them.
+    const t = await session(b);
+    await t.p.goto(`${BASE}/admin?tab=stock`);
+    await see(t.p, 'text=Super Admin is only for the super admins of ELT Suite', 'the page closed to a teacher');
+    if (await t.p.locator('.hq-stock').count()) throw Error('A teacher must not see the Stock page');
+    const refused = await t.p.evaluate(async () => {
+      const { httpsCallable } = await import('/test/mock/functions.ts');
+      try { await httpsCallable({}, 'adminStockKeys')({ action: 'status' }); return 'answered'; } catch (e) { return e.code; }
+    });
+    if (refused !== 'functions/permission-denied') throw Error('The stock keys callable must refuse a teacher: ' + refused);
+    if (t.errors.length) s.errors.push(...t.errors);
+    await t.ctx.close();
+    return s;
+  },
   'Guide: open it from the apps and answer a question': async (b) => {
     const s = await session(b);
     await s.p.goto(`${BASE}/classes`);
