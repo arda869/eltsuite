@@ -49,6 +49,8 @@ export function importRequirements(elements=[]){
    if(kind==='survey'&&cards.some(card=>card.options.length<2||card.options.some(option=>!option.trim())))return [...explicit,'Give each survey question at least two answers before starting.'];
    if(kind==='sealedBids'&&cards.some(card=>card.verdict==='incorrect'&&!card.correction?.trim()))return [...explicit,'Sealed bids: give the correct version of each incorrect sentence before starting.'];
    if(kind==='caseConference'&&(!cards.some(card=>card.cardType==='evidence')||cards.filter(card=>card.cardType!=='evidence').length<2))return [...explicit,'Case conference: add the evidence and at least two roles before starting.'];
+   if(kind==='pairedCrossword'&&cards.filter(card=>String(card.title??'').replace(/[^\p{L}]/gu,'').length>=2).length<2)return [...explicit,'Paired crossword: add at least two words that share a letter before starting.'];
+   if(kind==='hangman'&&cards.some(card=>!/[a-z]/i.test(String(card.title??'').normalize('NFD'))))return [...explicit,'Hangman: write a word on each card before starting.'];
   }
   if(e.kind==='collab'&&e.data.scope==='group')return [...explicit,'Shared document: create the class groups or choose whole-class collaboration before making this task visible.'];
   return explicit;
@@ -83,8 +85,8 @@ export function nativeImportedElements(elements=[],prefix='import',{addBank=true
   else if(['drawcard','wheel','boxes'].includes(e.kind))nodes=[...paragraphs(e.prompt),{type:'randomPick',attrs:{id,mode:e.kind==='drawcard'?'cards':e.kind,repeat:d.repeat,play:'own',whoDraws:'teacher'},content:d.cards.map(c=>({type:'pickCard',attrs:{title:c.title},content:paragraphs(c.text)}))}];
   else if(e.kind==='speaking')nodes=[...paragraphs(e.prompt),{type:'speakingPractice',attrs:{id,...d,contextSeeded:true,contextApplied:true,feedbackMode:'task',focusOptions:[d.focus],lessonId:''}}];
   else if(e.kind.startsWith('ca-')){
-   const kind=e.kind.slice(3),settings={mode:['compareAccounts','caseConference'].includes(kind)?'groups':'class',...(['compareAccounts','caseConference'].includes(kind)?{noCorrectAnswer:true}:{})};
-   for(const field of ['boardStyle','boardCentre','mover','learnerCalls','gridSize','layout','lowLabel','highLabel','seconds','timerDirection','timerFor','timerSize','colours','pinsVisible','pinMove','memoryLayout','mazeCols','mazeDiagonal','logicRows','logicColumns','logicSolution','formTitle','formColumns','budget','teamScoring','caseQuestion','caseOptions'])if(d[field]!==undefined)settings[field]=d[field];
+   const kind=e.kind.slice(3),settings={mode:['compareAccounts','caseConference','pairedCrossword'].includes(kind)?'groups':'class',...(['compareAccounts','caseConference'].includes(kind)?{noCorrectAnswer:true}:{})};
+   for(const field of ['boardStyle','boardCentre','mover','learnerCalls','gridSize','layout','lowLabel','highLabel','seconds','timerDirection','timerFor','timerSize','colours','pinsVisible','pinMove','memoryLayout','mazeCols','mazeDiagonal','logicRows','logicColumns','logicSolution','formTitle','formColumns','budget','teamScoring','caseQuestion','caseOptions','lives'])if(d[field]!==undefined)settings[field]=d[field];
    if(kind==='languageMaze')settings.mazePath=(d.mazePath??[]).map(n=>id+'_card'+n);
    if(kind==='spot')settings.differences=(d.differences??[]).map((difference,n)=>({id:id+'_difference'+n,...difference}));
    nodes=[{type:'communicativeActivity',attrs:{id,kind,instruction:d.instruction,settings},content:d.cards.map((card,n)=>communicativeCard(card,id,kind,n))}];

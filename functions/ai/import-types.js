@@ -37,8 +37,12 @@ const communicativeFields={
  compareAccounts:{cards:list(obj(cardBase),1,20)},
  findPartner:{cards:list(obj({...cardBase,match:short,matchPicture:short,matchAlt:short}),2,50)},
  caseConference:{cards:list(obj({...cardBase,cardType:choice('evidence','role')}),3,30),caseQuestion:short,caseOptions:list(word,0,8)},
+ // Team games: words the class explains to a guesser, a crossword in two halves, and hangman. The word is the card's title.
+ backToBoard:{cards:list(obj(cardBase),1,30),teamScoring:bool},
+ pairedCrossword:{cards:list(obj({...cardBase,clue:short}),1,30)},
+ hangman:{cards:list(obj({...cardBase,clue:short}),1,30),lives:integer(3,10)},
 };
-const communicativeLabels={board:'Board game',bingo:'Bingo',dominoes:'Dominoes',memory:'Pelmanism',strips:'Strip story',cue:'Cue cards',survey:'Communicative survey',findSomeone:'Find someone who',ranking:'Ranking',opinion:'Opinion line',spot:'Spot the difference',taboo:'Taboo cards',speaking:'Speaking timer',guessChart:'Guess my answers',languageMaze:'Language maze',logicGrid:'Logic grid',formFill:'Real-world form completion',sealedBids:'Sealed bids',compareAccounts:'Compare two accounts',findPartner:'Find your partner',caseConference:'Case conference'};
+const communicativeLabels={board:'Board game',bingo:'Bingo',dominoes:'Dominoes',memory:'Pelmanism',strips:'Strip story',cue:'Cue cards',survey:'Communicative survey',findSomeone:'Find someone who',ranking:'Ranking',opinion:'Opinion line',spot:'Spot the difference',taboo:'Taboo cards',speaking:'Speaking timer',guessChart:'Guess my answers',languageMaze:'Language maze',logicGrid:'Logic grid',formFill:'Real-world form completion',sealedBids:'Sealed bids',compareAccounts:'Compare two accounts',findPartner:'Find your partner',caseConference:'Case conference',backToBoard:'Back to the board',pairedCrossword:'Paired crossword',hangman:'Hangman'};
 const entries=[
  ['text','Text or reading','Keep a passage or instruction in its original place.',{text:required}],
  ['boxedText','Boxed text','Preserve a visibly bordered or shaded group of source text as an editable box, including its instructions and bullets.',{style:choice('box','info'),tone:choice('grey','mist','sand','sage','sky','rose'),label:short,text:required}],
