@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { doc, onSnapshot, setDoc } from 'firebase/firestore';
 import { auth, db } from '../lib/firebase';
 import { plainOf, type Card, type FlashConfig, type Field } from '../lib/flash';
+import { normalise } from './scoring';
 
 // Study progress for one person and one set: which cards they know, which they starred and when each
 // is due again. Kept in sharedDocs/{set}/study/{uid}, which only that person and the set's owner read,
@@ -102,20 +103,23 @@ export const due = (p: CardProgress | undefined, now = Date.now()) => !p || p.se
 // ------------------------------------------------------------------ the two sides as text
 
 const TEXTY: Field['type'][] = ['text', 'rich', 'ipa'];
-export type Sides = { front: string; back: string; frontPic?: string; backPic?: string; frontAudio?: string; backAudio?: string };
+// frontField and backField say which field gave the text, so its accepted alternatives can be found.
+export type Sides = { front: string; back: string; frontPic?: string; backPic?: string; frontAudio?: string; backAudio?: string; frontField?: string; backField?: string };
 export function sidesOf(cfg: FlashConfig, card: Card): Sides {
-  const pick = (ids: string[], type: Field['type'][]) => {
+  const find = (ids: string[], type: Field['type'][]): [string, string] => {
     for (const id of ids) {
       const f = cfg.fields.find((x) => x.id === id);
       if (!f || !type.includes(f.type)) continue;
       const v = card.f[id];
       const t = f.type === 'image' || f.type === 'audio' ? (typeof v === 'string' ? v : '') : plainOf(v ?? null).trim();
-      if (t) return t;
+      if (t) return [t, id];
     }
-    return '';
+    return ['', ''];
   };
+  const pick = (ids: string[], type: Field['type'][]) => find(ids, type)[0];
+  const [front, frontField] = find(cfg.front, TEXTY), [back, backField] = find(cfg.back, TEXTY);
   return {
-    front: pick(cfg.front, TEXTY), back: pick(cfg.back, TEXTY),
+    front, back, frontField: frontField || undefined, backField: backField || undefined,
     frontPic: pick(cfg.front, ['image']) || undefined, backPic: pick(cfg.back, ['image']) || undefined,
     frontAudio: pick(cfg.front, ['audio']) || undefined, backAudio: pick(cfg.back, ['audio']) || undefined,
   };
@@ -123,25 +127,8 @@ export function sidesOf(cfg: FlashConfig, card: Card): Sides {
 
 // ------------------------------------------------------------------ checking a typed answer
 
-export const normalise = (s: string) => s.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[’']/g, "'").replace(/\([^)]*\)/g, ' ').replace(/[^\p{L}\p{N}' ]+/gu, ' ').replace(/\s+/g, ' ').trim();
-function distance(a: string, b: string) {
-  const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
-  for (let j = 1; j <= b.length; j++) d[0][j] = j;
-  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
-  return d[a.length][b.length];
-}
-export type Verdict = 'right' | 'close' | 'wrong';
-// Any of the answers split by “/”, “;” or “,” counts. A small slip (one letter in five) is “close”:
-// it counts as right, and the correct spelling is shown.
-export function check(typed: string, answer: string, strict = false): Verdict {
-  const t = normalise(typed);
-  if (!t) return 'wrong';
-  const options = [answer, ...answer.split(/[\/;,]| or /)].map(normalise).filter(Boolean);
-  if (options.includes(t)) return 'right';
-  if (strict) return 'wrong';
-  const near = options.some((o) => o.length > 3 && distance(t, o) <= Math.max(1, Math.floor(o.length / 5)));
-  return near ? 'close' : 'wrong';
-}
+// The rules live in scoring.ts, apart from the screens.
+export { check, normalise, ruleFor, type Verdict } from './scoring';
 
 // ------------------------------------------------------------------ questions
 
@@ -154,7 +141,7 @@ export type Question =
   | { kind: 'match'; cards: Card[]; left: { id: string; text: string; pic?: string }[]; right: { id: string; text: string }[] };
 
 // The prompt shows one side; the answer is the other. With ask = 'front', learners answer with the front.
-export function promptOf(s: Sides, ask: Ask): Sides { return ask === 'back' ? s : { front: s.back, back: s.front, frontPic: s.backPic, backPic: s.frontPic, frontAudio: s.backAudio, backAudio: s.frontAudio }; }
+export function promptOf(s: Sides, ask: Ask): Sides { return ask === 'back' ? s : { front: s.back, back: s.front, frontPic: s.backPic, backPic: s.frontPic, frontAudio: s.backAudio, backAudio: s.frontAudio, frontField: s.backField, backField: s.frontField }; }
 export function choices(cfg: FlashConfig, card: Card, pool: Card[], ask: Ask, n = 4): string[] {
   const answer = promptOf(sidesOf(cfg, card), ask).back;
   const others = shuffle(pool.filter((c) => c.id !== card.id).map((c) => promptOf(sidesOf(cfg, c), ask).back).filter((t) => t && normalise(t) !== normalise(answer)));

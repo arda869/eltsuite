@@ -150,6 +150,7 @@
 .st-tq { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 16px 24px 24px; border-radius: 16px; background: var(--paper); box-shadow: 0 0 0 1px var(--hair); }
 .st-tq.ok { box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--right) 60%, var(--paper)); }
 .st-tq.no { box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--wrong) 60%, var(--paper)); }
+.st-tq.skip { box-shadow: 0 0 0 1.5px var(--hair-strong); }
 .st-tq .st-options { width: 100%; }
 .st-tq .st-write-in { width: 100%; }
 .st-tq .seg { min-width: 200px; }

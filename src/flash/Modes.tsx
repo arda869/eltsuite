@@ -9,6 +9,7 @@ import {
   canSpeak, check, choices, due, known, learning, makeTest, normalise, play, promptOf, shuffle, sidesOf,
   useProgress, type Accent, type ProgressAt, type Ask, type CardProgress, type Progress, type Question, type Sides, type Verdict,
 } from './study';
+import { choiceOutcome, matchOutcome, ruleFor, trueFalseOutcome, writtenOutcome, type AnswerRule, type Outcome } from './scoring';
 import { Ring } from './Hero';
 import './modes.css';
 
@@ -246,12 +247,12 @@ function Flashcards({ cfg, cards, study, opts }: ModeProps) {
 
 // ------------------------------------------------------------------ answering
 
-function Written({ answer, onDone, hint }: { answer: string; onDone: (v: Verdict, typed: string) => void; hint?: string }) {
+function Written({ answer, rule, onDone, hint }: { answer: string; rule: AnswerRule; onDone: (v: Verdict, typed: string) => void; hint?: string }) {
   const [t, setT] = useState('');
   const ref = useRef<HTMLInputElement>(null);
   useEffect(() => ref.current?.focus(), [answer]);
   return (
-    <form className="st-write" onSubmit={(e) => (e.preventDefault(), onDone(check(t, answer), t))}>
+    <form className="st-write" onSubmit={(e) => (e.preventDefault(), onDone(check(t, answer, rule), t))}>
       <input ref={ref} className="fs-in st-write-in" value={t} onChange={(e) => setT(e.target.value)} aria-label="Your answer" placeholder="Write your answer" autoComplete="off" autoCapitalize="off" spellCheck={false} />
       <button type="submit" className="btn primary">Check</button>
       <button type="button" className="btn link small" onClick={() => onDone('wrong', '')}>I don’t know</button>
@@ -262,11 +263,12 @@ function Written({ answer, onDone, hint }: { answer: string; onDone: (v: Verdict
 function Feedback({ verdict, answer, typed, onNext, onOverride }: { verdict: Verdict; answer: string; typed?: string; onNext: () => void; onOverride?: () => void }) {
   const ref = useRef<HTMLButtonElement>(null);
   useEffect(() => ref.current?.focus(), []);
-  const right = verdict !== 'wrong';
+  // A near miss is shown with the difference, but it isn't right: it may be a different word.
+  const right = verdict === 'right';
   return (
     <div className={'st-fb ' + (right ? 'ok' : 'no')} role="status">
-      <strong>{verdict === 'right' ? 'Right' : verdict === 'close' ? 'Nearly. Check the spelling.' : typed ? 'Not quite' : 'Here’s the answer'}</strong>
-      {(verdict !== 'right') && <span className="st-fb-a">{typed && verdict === 'wrong' && <><s>{typed}</s> </>}<b>{answer}</b></span>}
+      <strong>{verdict === 'right' ? 'Right' : verdict === 'close' ? 'Nearly. Look at the difference, then try it again later.' : typed ? 'Not quite' : 'Here’s the answer'}</strong>
+      {!right && <span className="st-fb-a">{typed && verdict === 'wrong' && <><s>{typed}</s> </>}<b>{answer}</b></span>}
       <span className="st-fb-acts">
         {!right && typed && onOverride && <button type="button" className="btn link small" onClick={onOverride}>I was right</button>}
         <button ref={ref} type="button" className="btn primary" onClick={onNext}>Continue</button>
@@ -316,11 +318,12 @@ function Learn({ cfg, cards, all, study, opts }: ModeProps) {
   const answerWith = (right: boolean, extra: { typed?: string; picked?: string; verdict?: Verdict }) => {
     if (!card) return;
     if (kind === 'written' || !right) study.mark(card.id, right);
-    setFb({ verdict: extra.verdict ?? (right ? 'right' : 'wrong'), typed: extra.typed, picked: extra.picked, next: right ? (kind === 'choice' ? 1 : 2) : Math.max(0, st - 1) });
+    // A near miss is written again, later: it is neither learnt nor sent back to the choice.
+    setFb({ verdict: extra.verdict ?? (right ? 'right' : 'wrong'), typed: extra.typed, picked: extra.picked, next: right ? (kind === 'choice' ? 1 : 2) : extra.verdict === 'close' ? st : Math.max(0, st - 1) });
   };
   const advance = () => {
     if (!card || !fb) return;
-    const right = fb.verdict !== 'wrong';
+    const right = fb.verdict === 'right';
     const log = { right: right ? [...roundLog.right, card.id] : roundLog.right, wrong: right ? roundLog.wrong : [...roundLog.wrong, card.id] };
     setStage((x) => ({ ...x, [card.id]: fb.next }));
     setFb(null);
@@ -353,7 +356,8 @@ function Learn({ cfg, cards, all, study, opts }: ModeProps) {
         <Prompt s={s} accent={opts.accent} label={kind === 'choice' ? 'Choose the answer' : 'Write the answer'} />
         {kind === 'choice'
           ? <Options options={opt} answer={s.back} picked={fb?.picked ?? null} onPick={(o) => answerWith(normalise(o) === normalise(s.back), { picked: o })} />
-          : !fb && <Written answer={s.back} onDone={(v, typed) => answerWith(v !== 'wrong', { typed, verdict: v })} />}
+          : !fb && <Written answer={s.back} rule={ruleFor(cfg, card, s.backField)} onDone={(v, typed) => answerWith(v === 'right', { typed, verdict: v })} />}
+        {fb?.verdict === 'close' && fb.typed && <Letters typed={fb.typed} answer={s.back} />}
         {fb && <Feedback verdict={fb.verdict} answer={s.back} typed={fb.typed} onNext={advance} onOverride={kind === 'written' ? () => { study.mark(card.id, true); setFb({ verdict: 'right', next: 2 }); } : undefined} />}
       </div>
     </div>
@@ -380,7 +384,7 @@ function Write({ cfg, cards, study, opts }: ModeProps) {
   if (!card || !s) return <Done title={`${firstRight} of ${usable.length} right first time`} actions={<button type="button" className="btn primary" onClick={() => (setQueue(shuffle(usable).map((c) => c.id)), setFirstTry({}), setFb(null))}>Write them again</button>}><p className="st-done-p">Right. Next time, try Spell to hear the words too.</p></Done>;
   const next = () => {
     if (!fb) return;
-    const right = fb.verdict !== 'wrong';
+    const right = fb.verdict === 'right';
     setQueue((q) => (right ? q.slice(1) : [...q.slice(1), q[0]]));
     setFb(null);
   };
@@ -391,7 +395,7 @@ function Write({ cfg, cards, study, opts }: ModeProps) {
         <span className="st-q-tools"><StarButton on={!!study.progress[card.id]?.star} onClick={() => study.star(card.id)} /></span>
         <Prompt s={s} accent={opts.accent} label="Write the word" />
         {!fb
-          ? <Written answer={s.back} hint="Capital letters and accents don’t matter." onDone={(v, typed) => { const right = v !== 'wrong'; study.mark(card.id, right); setFirstTry((f) => (card.id in f ? f : { ...f, [card.id]: right })); setFb({ verdict: v, typed }); }} />
+          ? <Written answer={s.back} rule={ruleFor(cfg, card, s.backField)} hint="Capital letters and accents don’t matter." onDone={(v, typed) => { const right = v === 'right'; study.mark(card.id, right); setFirstTry((f) => (card.id in f ? f : { ...f, [card.id]: right })); setFb({ verdict: v, typed }); }} />
           : <>
             {fb.verdict === 'close' && fb.typed && <Letters typed={fb.typed} answer={s.back} />}
             <Feedback verdict={fb.verdict} answer={s.back} typed={fb.typed} onNext={next} onOverride={() => { study.mark(card.id, true); setFirstTry((f) => ({ ...f, [card.id]: true })); setFb({ verdict: 'right', typed: fb.typed }); }} />
@@ -424,40 +428,52 @@ function Test({ cfg, cards, study, opts }: ModeProps) {
       </div>
     );
   }
-  const verdictOf = (q: Question, n: number): boolean => {
-    if (q.kind === 'match') return q.left.every((l) => matchPick[l.id] === l.id);
-    const a = answers[n] ?? '';
-    if (q.kind === 'truefalse') return (a === 'true') === q.isTrue;
-    if (q.kind === 'choice') return normalise(a) === normalise(q.answer);
-    return check(a, q.answer) !== 'wrong';
+  // One outcome for each question gives the score, the answer review and the progress. A blank is
+  // skipped: no point, and the card doesn't move in review.
+  const outcomeOf = (q: Question, n: number): Outcome => {
+    if (q.kind === 'match') {
+      const each = q.left.map((l) => matchOutcome(matchPick[l.id], l.id));
+      return each.every((o) => o === 'right') ? 'right' : each.every((o) => o === 'skipped') ? 'skipped' : 'wrong';
+    }
+    const a = answers[n];
+    if (q.kind === 'truefalse') return trueFalseOutcome(a, q.isTrue);
+    if (q.kind === 'choice') return choiceOutcome(a, q.answer);
+    return writtenOutcome(a, q.answer, ruleFor(cfg, q.card, q.prompt.backField));
   };
-  const score = done ? test.reduce((s, q, n) => s + (verdictOf(q, n) ? 1 : 0), 0) : 0;
+  const outcomes = done ? test.map(outcomeOf) : [];
+  const score = outcomes.filter((o) => o === 'right').length;
+  const skipped = outcomes.filter((o) => o === 'skipped').length;
   const finish = () => {
     setDone(true);
-    test.forEach((q, n) => { if (q.kind === 'match') q.left.forEach((l) => study.mark(l.id, matchPick[l.id] === l.id)); else study.mark(q.card.id, verdictOf(q, n)); });
+    test.forEach((q, n) => {
+      if (q.kind === 'match') q.left.forEach((l) => { const o = matchOutcome(matchPick[l.id], l.id); if (o !== 'skipped') study.mark(l.id, o === 'right'); });
+      else { const o = outcomeOf(q, n); if (o !== 'skipped') study.mark(q.card.id, o === 'right'); }
+    });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
   return (
     <div className="st-test">
       {done && (
-        <div className="st-score" role="status"><span className="st-score-n">{Math.round((score / test.length) * 100)}%</span><span><b>{score}</b> of {test.length} right. {score === test.length ? 'Every answer is right.' : 'The right answers are shown under each question.'}</span>
+        <div className="st-score" role="status"><span className="st-score-n">{Math.round((score / test.length) * 100)}%</span><span><b>{score}</b> of {test.length} right.{skipped ? ` ${skipped} not answered.` : ''} {score === test.length ? 'Every answer is right.' : 'The right answers are shown under each question.'}</span>
           <span className="st-done-a"><button type="button" className="btn primary" onClick={() => setTest(null)}>Make a new test</button></span></div>
       )}
       {done && (() => {
         const word = (q: Question) => (q.kind === 'match' ? '' : sidesOf(cfg, q.card).front);
         const plain = test.map((q, n) => ({ q, n })).filter(({ q }) => q.kind !== 'match');
-        const ok = plain.filter(({ q, n }) => verdictOf(q, n)).map(({ q }) => word(q));
-        const no = plain.filter(({ q, n }) => !verdictOf(q, n)).map(({ q }) => word(q));
+        const ok = plain.filter(({ n }) => outcomes[n] === 'right').map(({ q }) => word(q));
+        const no = plain.filter(({ n }) => outcomes[n] === 'wrong' || outcomes[n] === 'near').map(({ q }) => word(q));
+        const blank = plain.filter(({ n }) => outcomes[n] === 'skipped').map(({ q }) => word(q));
         return (
           <div className="st-review-g" aria-label="Your answers by word">
-            <section><h3>To practise <span className="hint">{no.length}</span></h3>{no.length ? <ul>{no.map((w, i) => <li key={i}>{w}</li>)}</ul> : <p className="hint">Nothing. Every word was right.</p>}</section>
+            <section><h3>To practise <span className="hint">{no.length}</span></h3>{no.length ? <ul>{no.map((w, i) => <li key={i}>{w}</li>)}</ul> : <p className="hint">{blank.length ? 'Nothing you answered was wrong.' : 'Nothing. Every word was right.'}</p>}</section>
             <section><h3>Right <span className="hint">{ok.length}</span></h3>{ok.length ? <ul>{ok.map((w, i) => <li key={i}>{w}</li>)}</ul> : <p className="hint">None yet. Try Learn first, then test again.</p>}</section>
+            {blank.length > 0 && <section><h3>Not answered <span className="hint">{blank.length}</span></h3><ul>{blank.map((w, i) => <li key={i}>{w}</li>)}</ul></section>}
           </div>
         );
       })()}
       <ol className="st-test-list">
         {test.map((q, n) => (
-          <li key={n} className={'st-tq' + (done ? (verdictOf(q, n) ? ' ok' : ' no') : '')}>
+          <li key={n} className={'st-tq' + (done ? (outcomes[n] === 'right' ? ' ok' : outcomes[n] === 'skipped' ? ' skip' : ' no') : '')}>
             <span className="st-k">{n + 1} of {test.length} · {q.kind === 'truefalse' ? 'True or false' : q.kind === 'choice' ? 'Multiple choice' : q.kind === 'written' ? 'Written' : 'Matching'}</span>
             {q.kind === 'match' ? (
               <div className="st-tmatch">
@@ -487,13 +503,13 @@ function Test({ cfg, cards, study, opts }: ModeProps) {
                   </div>
                 )}
                 {q.kind === 'written' && <input className="fs-in st-write-in" value={answers[n] ?? ''} disabled={done} onChange={(e) => setAnswers({ ...answers, [n]: e.target.value })} aria-label={`Answer ${n + 1}`} placeholder="Write your answer" autoComplete="off" spellCheck={false} />}
-                {done && !verdictOf(q, n) && <span className="st-right-a">{q.kind === 'truefalse' ? (q.isTrue ? <>The answer is <b>true</b>.</> : <>The answer is <b>false</b>. It’s <b>{q.answer}</b>.</>) : <>Answer: <b>{q.answer}</b></>}</span>}
+                {done && outcomes[n] !== 'right' && <span className="st-right-a">{outcomes[n] === 'skipped' ? 'Not answered. ' : outcomes[n] === 'near' ? 'Nearly, but the spelling is different. ' : ''}{q.kind === 'truefalse' ? (q.isTrue ? <>The answer is <b>true</b>.</> : <>The answer is <b>false</b>. It’s <b>{q.answer}</b>.</>) : <>Answer: <b>{q.answer}</b></>}</span>}
               </>
             )}
           </li>
         ))}
       </ol>
-      {!done && <div className="st-test-end"><span className="hint">{Object.keys(answers).length} of {test.filter((q) => q.kind !== 'match').length} answered</span><button type="button" className="btn primary" onClick={finish}>Check my answers</button></div>}
+      {!done && <div className="st-test-end"><span className="hint">{Object.values(answers).filter((a) => a.trim()).length} of {test.filter((q) => q.kind !== 'match').length} answered</span><button type="button" className="btn primary" onClick={finish}>Check my answers</button></div>}
     </div>
   );
 }
@@ -572,7 +588,7 @@ function Spell({ cfg, cards, study, opts }: ModeProps) {
           <button type="button" className={'btn small-btn' + (slow ? ' on' : '')} onClick={() => (setSlow(true), say(0.6))}>Slower</button>
         </div>
         {(s.back || s.backPic) && <div className="st-spell-hint">{s.backPic && <img src={s.backPic} alt="" className="st-pic" />}<span>{s.back}</span></div>}
-        {!fb ? <Written answer={s.front} onDone={(v, typed) => { const ok = check(typed, s.front, true) === 'right'; study.mark(c.id, ok); if (ok) setScore((x) => x + 1); setFb({ verdict: ok ? 'right' : typed ? (v === 'close' ? 'close' : 'wrong') : 'wrong', typed }); }} />
+        {!fb ? <Written answer={s.front} rule={ruleFor(cfg, c, s.frontField)} onDone={(v, typed) => { const ok = check(typed, s.front, ruleFor(cfg, c, s.frontField, true)) === 'right'; study.mark(c.id, ok); if (ok) setScore((x) => x + 1); setFb({ verdict: ok ? 'right' : typed ? (v === 'close' ? 'close' : 'wrong') : 'wrong', typed }); }} />
           : <>
             {fb.typed && fb.verdict !== 'right' && <Letters typed={fb.typed} answer={s.front} />}
             <Feedback verdict={fb.verdict === 'close' ? 'wrong' : fb.verdict} answer={s.front} typed={fb.typed} onNext={() => (setFb(null), setSlow(false), setI(i + 1))} />

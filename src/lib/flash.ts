@@ -12,9 +12,13 @@ export type FieldType = 'text' | 'rich' | 'ipa' | 'image' | 'audio' | 'tag';
 export type Field = { id: string; name: string; type: FieldType };
 export type FlashStyle = 'classic' | 'index' | 'bold' | 'slate' | 'polaroid' | 'minimal' | 'pastel' | 'kraft' | 'night';
 export type FlashLook = { style: FlashStyle; font: 'serif' | 'sans' | 'rounded'; size: 's' | 'm' | 'l'; pic: 'top' | 'full' | 'side'; align: 'center' | 'left' };
-export type FlashConfig = { fields: Field[]; front: string[]; back: string[]; look: FlashLook };
+// answers: 'whole' means a typed answer is the whole text on the card, and other ways of writing it
+// are listed by the teacher (Card.alts). Sets made before that keep splitting answers on “/”, “;”,
+// “,” and “ or ” until the teacher checks them (scoring.ts).
+export type FlashConfig = { fields: Field[]; front: string[]; back: string[]; look: FlashLook; answers?: 'whole' };
 export type CardValue = string | JSONContent | null;
-export type Card = { id: string; order: number; f: Record<string, CardValue> };
+// alts: other answers the teacher accepts, for each field (“color” beside “colour”).
+export type Card = { id: string; order: number; f: Record<string, CardValue>; alts?: Record<string, string[]> };
 
 export const FIELD_TYPES: { k: FieldType; label: string; about: string }[] = [
   { k: 'text', label: 'Text', about: 'A word, a meaning, a translation' },
@@ -89,6 +93,7 @@ export async function addCard(setId: string, order: number, f: Record<string, Ca
 }
 export const setCell = (setId: string, cardId: string, field: string, v: CardValue) => updateDoc(doc(cardsCol(setId), cardId), { [`f.${field}`]: v });
 export const removeCard = (setId: string, cardId: string) => deleteDoc(doc(cardsCol(setId), cardId));
+export const setAlts = (setId: string, cardId: string, field: string, alts: string[]) => updateDoc(doc(cardsCol(setId), cardId), { [`alts.${field}`]: alts });
 export async function addRows(setId: string, start: number, rows: Record<string, CardValue>[]) {
   for (let i = 0; i < rows.length; i += 400) {
     const b = writeBatch(db);
