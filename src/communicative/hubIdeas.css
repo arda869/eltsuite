@@ -1,0 +1,63 @@
+/* Ideas from the Resource Hub (tracker 4.03, board 21 C): a quiet button in the activity's header and a
+   drawer on the right. Heights 30 px, spacing from the 4/8/12/16/24 scale. */
+.ca-hub-ideas, .mcq-tools > .ca-hub-ideas { margin-left: auto; display: inline-flex; border: 0; cursor: pointer; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border-radius: 8px;
+  background: color-mix(in srgb, var(--accent) 8%, transparent); color: var(--muted); font: 600 12px var(--sans); letter-spacing: 0; text-transform: none; }
+.ca-hub-ideas:hover, .ca-hub-ideas:focus-visible, .mcq-tools > .ca-hub-ideas:hover, .mcq-tools > .ca-hub-ideas:focus-visible { color: var(--ink); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.mcq-tools > .ca-hub-ideas + button { margin-left: 0 !important; }
+.ca-hub-ideas-n { color: var(--accent-text, var(--accent)); font-weight: 700; }
+.ca-hub-used { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 8px 0; padding: 8px 12px; border-radius: 8px;
+  background: color-mix(in srgb, var(--accent) 7%, var(--paper)); color: var(--ink); font: 500 13px/1.4 var(--sans); }
+.ca-hub-used .btn { height: 30px; }
+.ca-hub-failed { background: #fbeee4; color: #7a3f2a; }
+:root[data-theme='dark'] .ca-hub-failed { background: #4a3328; color: #f1c3a8; }
+
+.hub-ideas-back { position: fixed; inset: 0; z-index: 1300; display: flex; justify-content: flex-end; background: rgba(28, 26, 23, .28); }
+.hub-ideas { display: flex; flex-direction: column; width: min(440px, 100%); height: 100%; overflow: auto; background: var(--paper); box-shadow: -16px 0 48px rgba(0, 0, 0, .18); }
+.hub-ideas-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 12px; padding: 16px 16px 12px 24px; background: var(--paper); }
+.hub-ideas-head h2 { flex: 1; margin: 0; font: 600 20px/1.3 var(--serif); }
+.hub-ideas-close { width: 30px; padding: 0; justify-content: center; font-size: 18px; }
+.hub-ideas-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0 24px 12px; border-bottom: 1px solid var(--hair); }
+.hub-ideas-chip { height: 30px; padding: 0 12px; border: 1px solid var(--hair-strong); border-radius: 99px; background: var(--paper); color: var(--ink); font: 700 12px var(--sans); cursor: pointer; }
+.hub-ideas-chip[aria-pressed='true'] { border-color: var(--ink); background: var(--ink); color: var(--paper); }
+.hub-ideas-list { margin: 0; padding: 0; list-style: none; }
+.hub-ideas-list > li { border-bottom: 1px solid var(--hair); }
+.hub-ideas-list > li.on { background: color-mix(in srgb, var(--accent) 6%, var(--paper)); }
+.hub-idea-pick { display: grid; gap: 4px; width: 100%; padding: 16px 24px 12px; border: 0; background: transparent; color: inherit; text-align: left; cursor: pointer; }
+.hub-idea-pick:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.hub-idea-top { display: flex; align-items: baseline; gap: 12px; }
+.hub-idea-top b { flex: 1; font: 600 16px/1.35 var(--serif); }
+.hub-idea-chips { display: flex; gap: 4px; flex: none; }
+.hub-idea-chips span { padding: 2px 8px; border-radius: 6px; background: var(--tint, #f1eee8); color: var(--muted); font: 600 11px/1.6 var(--sans); }
+.hub-idea-preview { color: var(--muted); font: 400 14px/1.5 var(--serif); }
+.hub-idea-actions { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 24px 16px; }
+.hub-idea-actions .btn { display: inline-flex; align-items: center; gap: 6px; }
+.hub-idea-full { margin: 0 24px 16px; padding: 12px 16px; border: 1px solid var(--hair); border-radius: 12px; background: var(--paper); font: 400 14px/1.5 var(--serif); }
+.hub-idea-full ol { display: grid; gap: 4px; margin: 0; padding-left: 24px; }
+.hub-idea-full li::marker { color: var(--accent-text, var(--accent)); font: 700 12px var(--sans); }
+.hub-idea-full small { display: block; color: var(--muted); font: 400 12px var(--sans); }
+.hub-idea-instr { margin: 0 0 8px; color: var(--muted); }
+.hub-idea-useful { margin: 8px 0 0; }
+.hub-idea-useful b { margin-right: 8px; color: var(--muted); font: 800 10px var(--sans); letter-spacing: .1em; text-transform: uppercase; }
+.hub-ideas-empty, .hub-ideas-foot { margin: 0; padding: 16px 24px; }
+.hub-ideas-foot { margin-top: auto; border-top: 1px solid var(--hair); }
+
+.hub-ideas-adapt { display: flex; flex-direction: column; gap: 16px; padding: 8px 24px 24px; }
+.hub-ideas-adapt h3 { margin: 4px 0; font: 600 18px/1.3 var(--serif); }
+.hub-ideas-adapt .hint { margin: 0; }
+.hub-ideas-back-link { align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; }
+.hub-ideas-changes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.hub-ideas-changes button { display: grid; gap: 2px; padding: 8px 12px; border: 1px solid var(--hair-strong); border-radius: 10px; background: var(--paper); color: var(--ink); text-align: left; cursor: pointer; }
+.hub-ideas-changes button b { font: 700 13px var(--sans); }
+.hub-ideas-changes button small { color: var(--muted); font: 400 12px var(--sans); }
+.hub-ideas-changes button[aria-pressed='true'] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--paper)); box-shadow: inset 0 0 0 1px var(--accent); }
+.hub-ideas-field { display: grid; gap: 4px; font: 600 12px var(--sans); }
+.hub-ideas-field textarea { padding: 8px 12px; border: 1px solid var(--hair-strong); border-radius: 8px; font: 400 14px/1.45 var(--sans); resize: vertical; }
+.hub-ideas-summary { margin: 0; font: 400 14px/1.5 var(--serif); }
+.hub-ideas-adapt .hub-adapt-review { max-height: none; padding: 0; }
+.hub-ideas-adapt .hub-adapt-group li { grid-template-columns: 1fr; gap: 4px; }
+.hub-ideas-adapt-foot { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 12px; margin: 0 -24px -24px; padding: 12px 24px; border-top: 1px solid var(--hair); background: var(--paper); }
+.hub-ideas-cost { flex: 1 1 200px; }
+@media (max-width: 520px) {
+  .hub-ideas-changes { grid-template-columns: 1fr; }
+  .hub-idea-top { flex-direction: column; gap: 4px; }
+}

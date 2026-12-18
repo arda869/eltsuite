@@ -6,6 +6,7 @@ import { useAuth } from '../lib/auth';
 import { db } from '../lib/firebase';
 import type { HubActivity } from './catalog';
 import type { HubResourceEdition } from './hubEditorData';
+import { cleanSuits } from './classFit';
 
 type AuthoredPart = { id: string; title: string; audience: 'learner' | 'teacher'; lines: string[] };
 const inlineText = (node: JSONContent | null | undefined): string => node ? [node.text ?? '', ...(node.content ?? []).map(inlineText)].join('') : '';
@@ -40,6 +41,8 @@ export function publishedResourceToActivity(edition: HubResourceEdition): HubAct
     ...(edition.description ? { description: edition.description } : {}),
     ...(edition.leadIn ? { leadIn: edition.leadIn } : {}),
     authoredParts,
+    ...(edition.suits ? { suits: cleanSuits(edition.suits) } : {}),
+    editionId: edition.id,
   } as HubActivity;
 }
 

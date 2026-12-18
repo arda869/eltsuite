@@ -413,3 +413,25 @@ html:root .shell.rh-app-shell > .topbar.suite-topbar { width:calc(100% + var(--s
 .rh-quick-finds button:disabled { opacity: 0.55; cursor: default; }
 .rh-quick-finds strong { font-size: 15px; }
 .rh-quick-finds span { font-size: 13px; color: var(--muted); }
+
+/* Which of the teacher's classes an activity fits (tracker 3.06, board 16 B). Green for a fit, warm when not quite. */
+.rh-card-fit { display:flex; align-items:flex-start; gap:8px; margin:0; padding:8px 16px; border-top:1px solid #eeece5; color:#4f6b2a; font:700 12px/1.4 var(--sans); }
+.rh-card-fit svg { flex:none; margin-top:2px; }
+.rh-card-fit small { color:var(--rh-muted); font-weight:500; font-size:12px; }
+.rh-card-fit.near,.rh-card-fit.no { color:#9a4b23; }
+:root[data-theme='dark'] .rh-card-fit { color:#b9cf8c; border-color:#45473f; }
+:root[data-theme='dark'] .rh-card-fit.near,:root[data-theme='dark'] .rh-card-fit.no { color:#e7a37c; }
+/* The activity page: each class and whether it fits (board 16 D). */
+.rh-fit-panel { display:grid; gap:12px; padding:16px; border:1px solid #e2e5cf; border-radius:12px; background:#f6f7ec; }
+.rh-fit-panel h2 { margin:0; font:700 14px var(--sans) !important; letter-spacing:0 !important; }
+.rh-fit-panel ul { display:grid; gap:8px; margin:0; padding:0; list-style:none; }
+.rh-fit-panel li { display:grid; grid-template-columns:16px minmax(0,1fr); gap:8px; align-items:start; font:500 13px/1.45 var(--sans); }
+.rh-fit-panel li svg { margin-top:3px; }
+.rh-fit-panel li b { font-weight:700; }
+.rh-fit-panel li.fits { color:#3f5a1f; }
+.rh-fit-panel li.near,.rh-fit-panel li.no { color:#8a4320; }
+.rh-fit-panel li span small { display:block; color:var(--rh-muted); font-size:12px; font-weight:500; }
+.rh-fit-panel p { margin:0; color:var(--rh-muted); font:500 12px/1.5 var(--sans); }
+:root[data-theme='dark'] .rh-fit-panel { background:#30332a; border-color:#45473f; }
+:root[data-theme='dark'] .rh-fit-panel li.fits { color:#b9cf8c; }
+:root[data-theme='dark'] .rh-fit-panel li.near,:root[data-theme='dark'] .rh-fit-panel li.no { color:#e7a37c; }

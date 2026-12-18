@@ -4,6 +4,7 @@ import { db } from '../lib/firebase';
 import type { HubCollectionId } from './catalog';
 import { generatedAnswerLines, withGeneratedAnswerKey } from './hubAnswerKey';
 import { removePublicCard, visitorFlagsOf, writePublicCard } from './hubPublicShelf';
+import { cleanSuits } from './classFit';
 
 /** Draft and public editions live in different collections. Public reads never expose draft text. */
 export type HubEditorState = 'draft' | 'in-review';
@@ -27,6 +28,8 @@ export type HubResourceDraft = {
   sourceHash?: string;
   /** Teacher-facing details: what the activity is, and how to lead in to it. */
   description?: string; leadIn?: string;
+  /** Which kinds of class it suits, as an editor checked them. Missing: not checked yet (tracker 3.06). */
+  suits?: import('./classFit').HubSuits | null;
 };
 export type HubResourceEdition = Omit<HubResourceDraft, 'state' | 'publishedRevision' | 'publishedAt' | 'authorUid' | 'updatedAt' | 'sourceReview' | 'openToVisitors' | 'onHomeAt' | 'sourceFile' | 'sourceHash'> & { edition: number; publishedAt: number; publishedBy: string };
 export type HubCollectionDraft = { id: HubCollectionId; title: string; promise: string; cover: string; accent: string; paperAccent: string; headerImage: string; visible?: boolean; state: HubEditorState; revision: number; publishedRevision: number | null; publishedAt: number | null; updatedAt: number; authorUid: string };
@@ -161,7 +164,7 @@ export async function publishResource(id: string, expectedRevision: number, uid:
       if (prior.exists() && (prior.data().collectionId !== draft.collectionId || (prior.data().resourceType ?? 'activity') !== (draft.resourceType ?? 'activity') || (draft.resourceType !== 'lesson' && String(prior.data().number).padStart(3, '0') !== draft.number.padStart(3, '0')))) throw new Error('A published resource’s type, collection and number cannot change. Make a new resource instead.');
     }
     const publishedAt = Date.now();
-    const edition: HubResourceEdition = { id: draft.id, resourceType: draft.resourceType ?? 'activity', collectionId: draft.collectionId, number: draft.number, title: draft.title, summary: draft.summary, focus: draft.focus, ...(draft.aim ? { aim: draft.aim } : {}), level: draft.level, minutes: draft.minutes, interaction: draft.interaction, prep: draft.prep, mode: draft.mode, energy: draft.energy, ...(draft.lessonStyle && draft.lessonStyle !== 'adult' ? { lessonStyle: draft.lessonStyle } : {}), ...(draft.description?.trim() ? { description: draft.description.trim() } : {}), ...(draft.leadIn?.trim() ? { leadIn: draft.leadIn.trim() } : {}), sections: draft.sourceFile ? draft.sections : withGeneratedAnswerKey(draft.sections), revision: draft.revision, edition: draft.revision, publishedAt, publishedBy: uid };
+    const edition: HubResourceEdition = { id: draft.id, resourceType: draft.resourceType ?? 'activity', collectionId: draft.collectionId, number: draft.number, title: draft.title, summary: draft.summary, focus: draft.focus, ...(draft.aim ? { aim: draft.aim } : {}), level: draft.level, minutes: draft.minutes, interaction: draft.interaction, prep: draft.prep, mode: draft.mode, energy: draft.energy, ...(draft.lessonStyle && draft.lessonStyle !== 'adult' ? { lessonStyle: draft.lessonStyle } : {}), ...(draft.description?.trim() ? { description: draft.description.trim() } : {}), ...(draft.leadIn?.trim() ? { leadIn: draft.leadIn.trim() } : {}), ...(draft.suits ? { suits: cleanSuits(draft.suits) } : {}), sections: draft.sourceFile ? draft.sections : withGeneratedAnswerKey(draft.sections), revision: draft.revision, edition: draft.revision, publishedAt, publishedBy: uid };
     tx.set(publicRef(id), edition);
     writePublicCard(tx, edition, visitorFlagsOf(draft));
     if (claimRef) tx.set(claimRef, { resourceId: draft.id, collectionId: draft.collectionId, number: draft.number });

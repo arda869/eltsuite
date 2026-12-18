@@ -52,7 +52,7 @@ jobs:
       - name: Material import saves reviewed tasks hidden
         run: npx --yes firebase-tools@14 emulators:exec --only firestore --config firebase.ai-usage.json --project demo-material-import 'node test/ai/materials-integration.mjs'
       - name: Resource Hub draft, edition and shelf access
-        run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-resource-hub 'node test/resource-hub-access.mjs' && node --test test/resource-hub-metrics.mjs test/resource-lesson-live.mjs
+        run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-resource-hub 'node test/resource-hub-access.mjs' && node --test test/resource-hub-metrics.mjs test/resource-lesson-live.mjs test/hub-fit.test.mjs test/hub-ideas.test.mjs
       - name: Companion reminder retry and shutdown
         run: node test/companion-reminders.mjs
       - name: Collab tab stops and indentation
@@ -156,6 +156,12 @@ jobs:
           node test/communicative-december.mjs
           node test/a4-fit-ui.mjs
           node test/suite-script-structure-ui.mjs
+
+      - name: Resource Hub fits each class, Adapt for my class and Hub ideas in tasks (Firebase and AI simulated)
+        run: node test/hub-fit-ui.mjs
+
+      - name: Find someone who, surveys and cue cards as a summary in the task, taught live (Firebase simulated)
+        run: node test/communicative-summary.mjs
 
       - name: Multi-page worksheet PDF and Designer figure exports
         run: node test/worksheet-multipage.mjs && node test/worksheet-picture-width.mjs

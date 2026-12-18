@@ -548,6 +548,8 @@ button.ca-die.ready:hover { transform: translateY(-2px) rotate(-4deg); }
 .ca-head-row { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-bottom: 8px; }
 .ca-head-row .ca-you { display: inline; margin: 0; padding: 0; border-radius: 0; background: none; color: var(--muted); font: 500 12px var(--sans); }
 .ca-head-row .ca-you::before { content: '·'; margin-right: 10px; color: var(--faint); }
+/* On a phone the names sit under the activity's name, so the dot between them goes. */
+@media (max-width: 640px) { .ca-head-row > .eyebrow { flex-basis: 100%; } .ca-head-row .ca-you::before { content: none; } }
 
 /* ---------- One picture shape across all activities ---------- */
 .ca .ca-pic, .ca :is(.ca-strip-text, .ca-prompt-text, .ca-cell, .ca-mcard, .ca-sq, .ca-call-now) img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 10px; }
@@ -579,7 +581,7 @@ button.ca-die.ready:hover { transform: translateY(-2px) rotate(-4deg); }
 .ca-paper.is-full { position: fixed; inset: 16px; z-index: 400; padding: 14px 16px 16px; border-radius: 16px; background: var(--paper); box-shadow: 0 0 0 100vmax rgba(30, 26, 20, .45), 0 24px 64px rgba(30, 26, 20, .3); }
 .ca-paper.is-full .ca-paper-frame { flex: 1; min-height: 0; }
 /* At rest (clicked away): the activity as it looks when teaching; click to edit again. */
-.ca-editor-node.ca-at-rest > :not(.ca-rest):not(.mcq-tools) { display: none !important; }
+.ca-editor-node.ca-at-rest > :not(.ca-rest):not(.mcq-tools):not(.ca-sum-head) { display: none !important; }
 .ca-rest { position: relative; cursor: pointer; border-radius: 16px; }
 .ca-rest-stage { pointer-events: none; }
 .ca-rest-edit { position: absolute; top: 10px; right: 10px; padding: 4px 10px; border-radius: 99px; background: var(--ink); color: var(--paper); font: 600 12px var(--sans); opacity: 0; transition: opacity .15s; }

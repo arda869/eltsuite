@@ -493,6 +493,14 @@ const J = {
       // A new activity still has empty items; moving on must not swap its picture for a line of text.
       await atEnd('Next line');
       const node = s.p.locator('.ca-editor-node').last();
+      // Cue cards rest as a short summary inside the task (tracker 4.07): it stays when the cursor moves on, and names what is left.
+      if (kind === 'Cue cards') {
+        await node.locator('.ca-rest.ca-sum').waitFor();
+        if (!(await node.locator('.ca-sum-name').isVisible())) throw Error(`${kind}: the summary went when the cursor moved on.`);
+        if (!/to finish$/.test(await node.locator('.ca-sum-chips .warm').innerText())) throw Error(`${kind}: what is missing is not named in the summary.`);
+        if (!(await node.locator('.ca-sum-empty').innerText()).startsWith('Nothing written yet.')) throw Error(`${kind}: an empty summary should say how to fill it.`);
+        continue;
+      }
       await node.locator('.ca-rest .ca-rest-stage').waitFor();
       if (!(await node.locator('.ca-rest-stage').isVisible())) throw Error(`${kind}: the picture went when the cursor moved on.`);
       if (!(await node.locator('.ca-rest-missing').innerText()).startsWith('Still to do:')) throw Error(`${kind}: what is missing is not named under the picture.`);
