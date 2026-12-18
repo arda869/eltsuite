@@ -15,6 +15,8 @@ export type Issue = { id: string; rule: Rule; title: string; fix: string; from?:
 
 // Link text that says nothing about where the link goes.
 export const UNCLEAR_LINK = /^(?:click here|click|here|more|read more|learn more|link|this link|this|go|open|see here)?$/iu;
+// Link text that is only a web address: a screen reader spells it out and it says nothing.
+export const BARE_ADDRESS = /^(?:(?:https?:\/\/|www\.)\S+|[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}(?:\/\S*)?)$/iu;
 
 // The checks, in document order. Never changes what it is given.
 export function reviewBlocks(blocks: readonly CheckBlock[]): Issue[] {
@@ -28,7 +30,7 @@ export function reviewBlocks(blocks: readonly CheckBlock[]): Issue[] {
       level = b.level;
     }
     if (b.kind === 'table' && b.dataTable && !b.headerRow && !b.headerColumn) issues.push({ ...at, rule: 'table', title: 'A table has no headings', fix: 'Identify the row or column headings.' });
-    if (b.kind === 'link' && UNCLEAR_LINK.test(b.text.trim())) issues.push({ ...at, rule: 'link', title: b.text.trim() ? `The link “${b.text.trim()}” doesn’t say where it goes` : 'A link has no words', fix: 'Describe where this link goes.', text: b.text });
+    if (b.kind === 'link' && (UNCLEAR_LINK.test(b.text.trim()) || BARE_ADDRESS.test(b.text.trim()))) issues.push({ ...at, rule: 'link', title: b.text.trim() ? `The link “${b.text.trim()}” doesn’t say where it goes` : 'A link has no words', fix: 'Describe where this link goes.', text: b.text });
     if (b.kind === 'text') {
       const ratio = contrastRatio(b.colour, b.background);
       if (ratio !== null && ratio < (b.large ? 3 : 4.5)) issues.push({ ...at, rule: 'contrast', title: 'Text is hard to read against its background', fix: `Use a darker colour. These colours have a contrast of ${ratio.toFixed(1)} to 1; ${b.large ? 'large text needs 3' : 'text needs 4.5'} to 1.`, ratio, text: b.text });

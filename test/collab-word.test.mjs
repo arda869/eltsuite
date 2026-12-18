@@ -194,6 +194,11 @@ test('tables with heading rows or columns, small tables and clear links pass', (
   assert.equal(W.reviewBlocks([{ id: 'x', kind: 'image', alt: '   ' }]).length, 1, 'spaces are not a description');
 });
 
+test('a link that is only a web address doesn’t say where it goes', () => {
+  for (const text of ['https://example.org/unit-4', 'http://example.org', 'www.example.org/market', ' example.org ']) assert.equal(W.reviewBlocks([{ id: 'u', kind: 'link', text, href: 'https://example.org' }]).length, 1, text);
+  assert.deepEqual(W.reviewBlocks([{ id: 'v', kind: 'link', text: 'The market page on example.org', href: 'https://example.org' }]), [], 'words around an address are fine');
+});
+
 test('low contrast text, with the WCAG thresholds for normal and large text', () => {
   assert.equal(W.contrastRatio('#000', '#fff'), 21);
   assert.equal(W.contrastRatio('#ffffff', '#ffffff'), 1);
