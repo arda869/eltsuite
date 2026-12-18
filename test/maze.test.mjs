@@ -195,3 +195,24 @@ test('older mazes without walls keep working, and move from Start with arrows to
   s = act(c, s, { type: 'mazeStep', itemId: 'i4' });
   assert.deepEqual(s.paths.a, ['i0', 'i1']); assert.equal(s.responseChecks.a.fields.i4, false);
 });
+
+test('a maze dropped or pasted as editor content (not through our clip) keeps its squares joined to its new card ids', async () => {
+  const pm = await build({ stdin: { contents: "export { FreshIds } from './src/editor/clipboard.ts'; export { Schema, Fragment, Slice } from '@tiptap/pm/model';", resolveDir: process.cwd() }, bundle: true, write: false, format: 'esm', platform: 'node', logLevel: 'error', plugins: [{ name: 'ids', setup(b) { b.onResolve({ filter: /\/tasks$/ }, () => ({ path: 'copy-id', namespace: 'fixture' })); b.onLoad({ filter: /.*/, namespace: 'fixture' }, () => ({ contents: 'let n=0; export const newId=()=>`pasted-${++n}`;', loader: 'js' })); } }] });
+  const { FreshIds, Schema, Fragment, Slice } = await import('data:text/javascript;base64,' + Buffer.from(pm.outputFiles[0].text).toString('base64'));
+  const schema = new Schema({ nodes: {
+    doc: { content: 'block+' }, text: { group: 'inline' }, paragraph: { group: 'block', content: 'inline*' },
+    communicativeActivity: { group: 'block', content: 'pickCard+', attrs: { id: { default: null }, kind: { default: 'board' }, instruction: { default: '' }, settings: { default: {} } } },
+    pickCard: { content: 'paragraph+', attrs: { activityItemId: { default: null }, title: { default: '' } } },
+  } });
+  const c = activity();
+  const node = schema.nodeFromJSON({ type: 'communicativeActivity', attrs: { id: c.id, kind: c.kind, instruction: '', settings: c.settings }, content: c.items.map(item => ({ type: 'pickCard', attrs: { activityItemId: item.id, title: item.title }, content: [{ type: 'paragraph' }] })) });
+  const [plugin] = FreshIds.config.addProseMirrorPlugins.call({});
+  const out = plugin.props.transformPasted(new Slice(Fragment.from(node), 0, 0), { dragging: null });
+  const copied = configFromNode(out.content.firstChild.toJSON());
+  assert.notEqual(copied.id, c.id, 'a pasted copy is a separate activity');
+  assert.ok(copied.items.every(i => !c.items.some(o => o.id === i.id)), 'with new card ids');
+  assert.deepEqual(validateActivity(copied), [], 'and its maze still points at its own cards');
+  assert.deepEqual(copied.settings.maze.open, c.settings.maze.open);
+  // Moving by dragging keeps every id.
+  assert.equal(plugin.props.transformPasted(new Slice(Fragment.from(node), 0, 0), { dragging: { move: true } }).content.firstChild.attrs.id, c.id);
+});
