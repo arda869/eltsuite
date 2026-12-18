@@ -106,10 +106,15 @@ export function useProgress(set: string, at?: ProgressAt, scope: ProgressScope =
     first.current = firstAt;
     void setDoc(ref(), { ...(at.extra ?? {}), name: auth.currentUser?.displayName ?? '', firstAt, lastAt: now, ...(mode ? { modes: { [mode]: now } } : {}) }, { merge: true }).catch(() => {});
   };
+  // Whether the device copy has been compared with the saved record since it was opened.
+  const synced = useRef(false);
   useEffect(() => {
     first.current = null;
+    synced.current = false;
     if (!uid) return;
-    return onSnapshot(ref(), (s) => {
+    // Metadata changes too, so the first answer from the server (not the device's cache) is seen
+    // even when it brings no change: that is when answers kept only on this device are sent.
+    return onSnapshot(ref(), { includeMetadataChanges: true }, (s) => {
       if (first.current === null) {
         first.current = Number(s.data()?.firstAt ?? 0);
         const waiting = pending.current;
@@ -119,13 +124,22 @@ export function useProgress(set: string, at?: ProgressAt, scope: ProgressScope =
       const remote = (s.data()?.cards ?? {}) as Progress;
       // The newer record of each card wins, so a device that studied offline keeps its answers.
       const merged: Progress = { ...remote };
-      for (const [id, p] of Object.entries(latest.current)) if (!merged[id] || (p.last ?? 0) > (merged[id].last ?? 0)) merged[id] = p;
+      const ahead: Progress = {};
+      for (const [id, p] of Object.entries(latest.current)) if (!merged[id] || (p.last ?? 0) > (merged[id].last ?? 0)) merged[id] = ahead[id] = p;
       latest.current = merged;
       setProgress(merged);
       writeLocal(set, who, merged);
       // The best Test score of this device and the saved record, and the later test.
-      const scores = mergeTest(testNow.current, (s.data()?.test ?? null) as TestScore | null);
+      const saved = (s.data()?.test ?? null) as TestScore | null;
+      const scores = mergeTest(testNow.current, saved);
       if (JSON.stringify(scores) !== JSON.stringify(testNow.current)) { testNow.current = scores; setTest(scores); writeTest(set, who, scores); }
+      // Answers this device kept while its saves didn't arrive (it was offline and the tab was
+      // closed, for example) go to the saved record once it is back, so the teacher sees them too.
+      if (!synced.current && !s.metadata?.fromCache) {
+        synced.current = true;
+        const late = Object.keys(ahead).length > 0, test = scores && JSON.stringify(scores) !== JSON.stringify(saved);
+        if (late || test) void setDoc(ref(), { ...(at?.extra ?? {}), ...(late ? { cards: clean(ahead) } : {}), ...(test ? { test: scores } : {}), name: auth.currentUser?.displayName ?? '', updatedAt: Date.now() }, { merge: true }).catch(() => {});
+      }
     }, () => { /* no access to save progress: the device copy is used */ });
   }, [set, uid, where, who]); // eslint-disable-line react-hooks/exhaustive-deps
   // Practice time: the gaps between one tap or key and the next (classReport.ts), sent in small
