@@ -49,4 +49,19 @@
 .document-find-codes code { min-width: 44px; font: 600 12px/1 ui-monospace, Consolas, monospace; color: var(--accent-text, var(--ink)); }
 .document-find-codes span { color: var(--ink); }
 @media (max-width: 520px) { .document-find .document-find-options, .document-find-codes { grid-template-columns: 1fr; } }
+/* Accessibility check (AccessibilityPanel.tsx): the same side window as Find and replace. */
+.document-find.document-check { display: flex; flex-direction: column; gap: 8px; width: min(400px, calc(100vw - 32px)); }
+.document-check .document-find-heading { margin-bottom: 0; }
+.document-check-summary, .document-check-note, .document-check-done { margin: 0; font-size: 13px; }
+.document-check-note, .document-check-done { color: var(--muted); }
+.document-check-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.document-check-item { display: flex; flex-direction: column; gap: 4px; padding: 8px 12px; border: 1px solid var(--hair); border-left: 3px solid var(--accent, #c8764a); border-radius: 8px; }
+.document-check-item > span { color: var(--muted); font-size: 12px; }
+.document-check-item q { font-size: 12px; color: var(--ink); }
+.document-check-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.document-find.document-check .document-check-actions button { min-height: 30px; height: 30px; padding: 0 8px; font-size: 12px; }
+.document-find.document-check .document-check-actions button.primary { background: var(--accent, #c8764a); border-color: var(--accent, #c8764a); color: var(--on-accent, #fff); }
+.document-check-write { display: flex; flex-direction: column; gap: 4px; }
+.document-find.document-check .document-check-write label { margin: 0; font-size: 12px; }
+.document-find.document-check .document-check-write input { height: 30px; min-height: 30px; }
 .ps-running .btn { align-self: flex-start; }

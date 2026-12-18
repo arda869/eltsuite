@@ -1,0 +1,115 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { Editor } from '@tiptap/react';
+import { yUndoPluginKey } from 'y-prosemirror';
+import { textColor } from '../editor/TextColor';
+import { highlightBg } from '../editor/Highlight';
+import { checkBlocks, reviewBlocks, type Issue } from './accessibilityCheck';
+import './document-windows.css';
+
+// Tools → Check accessibility: the checks (accessibilityCheck.ts) in a side window, each with Go to
+// and a suggested fix. Anyone who can open the document can see the checks; only people who can
+// edit can make the fixes, and that is checked again when a fix is chosen.
+export function useAccessibilityCheck(editor: Editor | null, canFix: () => boolean, page: { colour?: string; pt?: number }) {
+  const [open, setOpen] = useState(false);
+  return {
+    open: () => setOpen(true),
+    panel: open && editor && <AccessibilityPanel editor={editor} canFix={canFix} page={page} onClose={() => { setOpen(false); editor.commands.focus(); }} />,
+  };
+}
+
+// A colour the check can read: CSS variables are read from the page the text is on.
+function resolve(c: string | undefined, el: Element): string | null {
+  if (!c) return null;
+  const v = /^var\((--[\w-]+)\)$/.exec(c.trim());
+  if (!v) return c;
+  return getComputedStyle(el).getPropertyValue(v[1]).trim() || null;
+}
+
+function AccessibilityPanel({ editor, canFix, page, onClose }: { editor: Editor; canFix: () => boolean; page: { colour?: string; pt?: number }; onClose: () => void }) {
+  const [revision, setRevision] = useState(0);
+  const [writing, setWriting] = useState<{ id: string; text: string } | null>(null);
+  const [done, setDone] = useState('');
+  const box = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const update = () => setRevision((n) => n + 1);
+    editor.on('update', update);
+    return () => { editor.off('update', update); };
+  }, [editor]);
+  useEffect(() => { box.current?.querySelector<HTMLElement>('button, [tabindex]')?.focus(); }, []);
+  const issues = useMemo<Issue[]>(() => {
+    const dom = editor.view.dom;
+    return reviewBlocks(checkBlocks(editor.state.doc as never, {
+      colour: (k) => resolve(textColor(k), dom),
+      highlight: (k) => resolve(highlightBg(k), dom),
+      page: page.colour && /^#[0-9a-f]{6}$/i.test(page.colour) ? page.colour : '#ffffff',
+      pt: page.pt,
+    }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editor, revision, page.colour, page.pt]);
+  const editable = canFix();
+  const goTo = (i: Issue) => {
+    if (i.from === undefined) return;
+    const node = editor.state.doc.nodeAt(i.from);
+    const chain = editor.chain().focus();
+    if (node && !node.isText && (node.isAtom || node.type.name === 'table')) chain.setNodeSelection(i.from); else chain.setTextSelection({ from: i.from + (node?.isTextblock ? 1 : 0), to: i.to !== undefined ? i.to - (node?.isTextblock ? 1 : 0) : i.from });
+    chain.scrollIntoView().run();
+  };
+  // Every fix is one step to undo, and checked against who can edit when it is chosen.
+  const fix = (change: () => boolean | void, said: string) => {
+    if (!canFix() || !editor.isEditable) { setDone('Only people who can edit this document can make changes.'); return; }
+    const undo = yUndoPluginKey.getState(editor.state)?.undoManager;
+    undo?.stopCapturing();
+    if (change() !== false) setDone(said);
+    undo?.stopCapturing();
+    setWriting(null);
+  };
+  const setAttrs = (pos: number, attrs: Record<string, unknown>) => { const n = editor.state.doc.nodeAt(pos); if (!n) return false; editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, { ...n.attrs, ...attrs })); return true; };
+  const describe = (i: Issue, text: string) => fix(() => setAttrs(i.from!, { alt: text.trim().slice(0, 300), decorative: false }), 'Description added.');
+  const relink = (i: Issue, text: string) => fix(() => {
+    const t = text.trim();
+    if (!t || i.from === undefined || i.to === undefined) return false;
+    const marks = editor.state.doc.resolve(i.from + 1).marks();
+    editor.view.dispatch(editor.state.tr.replaceWith(i.from, i.to, editor.schema.text(t, marks)));
+  }, 'Link words changed.');
+  const headingRow = (i: Issue) => fix(() => {
+    const table = editor.state.doc.nodeAt(i.from!);
+    if (!table) return false;
+    const tr = editor.state.tr, row = table.child(0);
+    let pos = i.from! + 2;
+    row.forEach((cell) => { tr.setNodeMarkup(pos, editor.schema.nodes.tableHeader, cell.attrs); pos += cell.nodeSize; });
+    editor.view.dispatch(tr);
+  }, 'The first row is now headings.');
+  const level = (i: Issue) => fix(() => setAttrs(i.from!, { level: i.level }), `Changed to heading ${i.level}.`);
+  const plainColour = (i: Issue) => fix(() => { editor.view.dispatch(editor.state.tr.removeMark(i.from!, i.to!, editor.schema.marks.textColor).removeMark(i.from!, i.to!, editor.schema.marks.highlight)); }, 'Text colour set back to the usual colour.');
+  const count = issues.length;
+  return <section ref={box} className="document-find document-check" role="dialog" aria-label="Accessibility check" onKeyDown={(e) => { if (e.key === 'Escape' && !(e.target as HTMLElement).closest('input')) { e.preventDefault(); onClose(); } }}>
+    <div className="document-find-heading"><strong>Accessibility check</strong><button type="button" aria-label="Close accessibility check" onClick={onClose}>×</button></div>
+    <p className="document-check-summary" role="status">{count ? `${count} ${count === 1 ? 'thing' : 'things'} to check in this tab.` : 'Nothing to fix in this tab. Pictures are described, headings go in order, links say where they go, tables have headings and text is easy to read.'}</p>
+    {!editable && count > 0 && <p className="document-check-note">You can see what to check. Only people who can edit can make the changes.</p>}
+    {done && <p className="document-check-done" role="status">{done}</p>}
+    <ul className="document-check-list">
+      {issues.map((i) => (
+        <li key={i.id} className={'document-check-item rule-' + i.rule}>
+          <strong>{i.title}</strong>
+          <span>{i.fix}</span>
+          {i.text && i.rule !== 'link' && <q>{i.text.length > 60 ? i.text.slice(0, 60) + '…' : i.text}</q>}
+          {writing?.id === i.id ? (
+            <form className="document-check-write" onSubmit={(e) => { e.preventDefault(); (i.rule === 'image' ? describe : relink)(i, writing.text); }}>
+              <label>{i.rule === 'image' ? 'Describe the picture' : 'Words for the link'}<input autoFocus value={writing.text} maxLength={300} onChange={(e) => setWriting({ id: i.id, text: e.target.value })} onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setWriting(null); } }} /></label>
+              <span className="document-check-actions"><button type="button" onClick={() => setWriting(null)}>Cancel</button><button type="submit" className="primary" disabled={!writing.text.trim()}>Save</button></span>
+            </form>
+          ) : (
+            <span className="document-check-actions">
+              <button type="button" onClick={() => goTo(i)}>Go to</button>
+              {editable && i.rule === 'image' && <><button type="button" onClick={() => setWriting({ id: i.id, text: '' })}>Describe it…</button><button type="button" onClick={() => fix(() => setAttrs(i.from!, { decorative: true, alt: '' }), 'Marked as decorative. Screen readers will skip it.')}>Mark as decorative</button></>}
+              {editable && i.rule === 'heading' && i.level && <button type="button" onClick={() => level(i)}>Make it heading {i.level}</button>}
+              {editable && i.rule === 'table' && <button type="button" onClick={() => headingRow(i)}>Make the first row headings</button>}
+              {editable && i.rule === 'link' && <button type="button" onClick={() => setWriting({ id: i.id, text: '' })}>Change the words…</button>}
+              {editable && i.rule === 'contrast' && <button type="button" onClick={() => plainColour(i)}>Use the usual colour</button>}
+            </span>
+          )}
+        </li>
+      ))}
+    </ul>
+  </section>;
+}
