@@ -60,6 +60,9 @@ try {
   });
   assert.ok(covered, 'the SuiteScript window covers the site header and footer');
   for (const name of ['Pop out SuiteScript', 'Close SuiteScript']) assert.equal(await editor.getByRole('button', { name }).count(), 1, name);
+  // One height in the toolbar row: 30 px, the small size, icons in 30 px squares.
+  const bar = await editor.locator('.ss-source__toolbar').first().evaluate(row => [...row.querySelectorAll('button')].filter(b => b.offsetParent).map(b => ({ name: b.getAttribute('aria-label') || b.textContent.trim(), h: Math.round(b.getBoundingClientRect().height), w: Math.round(b.getBoundingClientRect().width), icon: !b.textContent.trim() })));
+  for (const control of bar) { assert.equal(control.h, 30, `${control.name} is 30 px high`); if (control.icon) assert.equal(control.w, 30, `${control.name} is square`); }
   assert.equal(await editor.locator('.ss-minimap').count(), 1, 'the minimap is shown');
   assert.ok(await editor.getByRole('button', { name: /^Collapse line \d+$/ }).count() > 0, 'commands fold');
   await source.click();
@@ -134,6 +137,8 @@ try {
   await shot(popup, '4.29-suitescript-wide');
   await sizes.getByRole('radio', { name: 'Compact' }).click();
   assert.equal(await sizes.getByRole('radio', { name: 'Compact' }).getAttribute('aria-checked'), 'true');
+  // The layout follows the choice at once, even where the browser keeps the window’s size.
+  await popup.waitForFunction(() => document.body.dataset.size === 'compact');
   assert.equal(await page.evaluate(() => localStorage.getItem('elt.popoutSize.suitescript')), 'compact', 'the size is remembered');
   await popup.setViewportSize({ width: 400, height: 112 });
   await popup.waitForFunction(() => document.body.dataset.size === 'compact');
@@ -265,6 +270,49 @@ try {
   await page.evaluate(() => localStorage.removeItem('elt.popoutSize.live'));
   await win.getByRole('button', { name: 'Dock live answers' }).click();
   await page.getByRole('button', { name: 'Open in a separate window' }).waitFor();
+  // Presenting is what learners see: live answers leave the page, and the toolbar opens them in their own window.
+  await page.locator('.live-panel').first().waitFor();
+  await page.getByRole('button', { name: 'Full screen (F)' }).click();
+  await page.getByRole('button', { name: 'Live answers in their own window' }).waitFor();
+  assert.equal(await page.locator('.live-panel, .lp-status').count(), 0, 'no live answers on the presented screen');
+  const [presentWin] = await Promise.all([context.waitForEvent('page'), page.getByRole('button', { name: 'Live answers in their own window' }).click()]);
+  await presentWin.locator('.lp-status').waitFor();
+  await presentWin.getByRole('button', { name: 'Dock live answers' }).click();
+  // The whole task on paper: the window covers the page, so the task as it prints shows beside the code and follows it.
+  await page.goto(`${base}/class/${scene.classId}/lesson/${scene.lessonId}?task=${scene.room}&as=teacher`);
+  await page.getByRole('radio', { name: 'Paper: the lesson as printed pages' }).click();
+  await page.getByRole('button', { name: 'Room problems', exact: false }).first().click();
+  await page.getByRole('button', { name: 'SuiteScript', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Edit selected task as SuiteScript…' }).click();
+  const paperEditor = page.getByRole('region', { name: 'Edit task as SuiteScript' });
+  const paperSource = paperEditor.getByRole('textbox', { name: 'SuiteScript source' });
+  await paperSource.waitFor();
+  await page.waitForFunction(() => document.querySelector('textarea[aria-label="SuiteScript source"]')?.value.includes('The shower is cold.'));
+  await paperEditor.getByRole('complementary', { name: 'Paper preview' }).waitFor();
+  await paperSource.fill((await paperSource.inputValue()).replace('The shower is cold.', 'The shower is freezing.'));
+  await page.waitForFunction(() => [...document.querySelectorAll('.sss-preview .sh-task-preview__paper > div')].some(el => el.shadowRoot?.textContent?.includes('The shower is freezing.')));
+  await paperEditor.getByRole('button', { name: 'Paper preview' }).click();
+  assert.equal(await paperEditor.getByRole('complementary', { name: 'Paper preview' }).count(), 0, 'the preview can be hidden');
+  await paperEditor.getByRole('button', { name: 'Paper preview' }).click();
+  await paperEditor.getByRole('button', { name: 'Close SuiteScript' }).click();
+  await paperEditor.waitFor({ state: 'detached' });
+
+  // “Nothing (for a new task)”: the review adds an empty task; if the answer isn’t used, the empty task goes again.
+  const taskCount = () => page.evaluate(async ({ classId, lessonId }) => { const { getDocs, collection } = await import('/test/mock/firestore.ts'); return (await getDocs(collection({}, 'classes', classId, 'items', lessonId, 'tasks'))).size; }, scene);
+  const tasksBefore = await taskCount();
+  await page.locator('summary[aria-label="AI tools"]').first().click();
+  await page.getByRole('button', { name: 'Use your own AI…' }).click();
+  const fresh = page.getByRole('dialog', { name: 'Use your own AI' });
+  await fresh.getByRole('radio', { name: /Nothing/ }).check();
+  await fresh.getByRole('textbox', { name: 'Paste the AI’s whole answer here' }).fill('```\nSuiteScript v1\n@task(\n  title: "Lost luggage",\n  kind: "task"\n)\n@content()\nYour bag isn’t here. Ask for help.\n@endtask()\n```');
+  await fresh.getByRole('button', { name: 'Review in SuiteScript' }).click();
+  const freshReview = page.getByRole('dialog', { name: 'Review your AI’s answer' });
+  await freshReview.waitFor();
+  assert.equal(await taskCount(), tasksBefore + 1, 'an empty task waits for the answer');
+  await freshReview.getByRole('button', { name: 'Dismiss' }).click();
+  await page.getByRole('region', { name: 'Edit task as SuiteScript' }).getByRole('button', { name: 'Close SuiteScript' }).click();
+  await page.waitForFunction(async ({ scene, count }) => { const { getDocs, collection } = await import('/test/mock/firestore.ts'); return (await getDocs(collection({}, 'classes', scene.classId, 'items', scene.lessonId, 'tasks'))).size === count; }, { scene, count: tasksBefore });
+
   assert.deepEqual(errors, []);
   console.log('PASS SuiteScript window: dock, Find, completion, minimap, problems, Fix with AI side by side, pop-out sizes, and Use your own AI from AI tools and the right-click menu. Browser with mocked Firebase.');
 } finally {
