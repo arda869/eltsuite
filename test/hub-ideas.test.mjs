@@ -132,6 +132,10 @@ test('the summary kinds, their header chips and the ready line', () => {
   const short = m.configFromNode(activity('f', 'findSomeone', [card('a', 'went out'), card('b', '')]));
   assert.equal(m.hasItemWords(short), true);
   assert.equal(m.hasItemWords(m.configFromNode(activity('f', 'findSomeone', [card('a', '')]))), false);
+  // A card with only a picture in its own text counts: the summary lists it and the activity opens at rest.
+  const pictured = m.configFromNode(activity('c', 'cue', [{ type: 'pickCard', attrs: { activityItemId: 'p', title: '' }, content: [{ type: 'paragraph', content: [{ type: 'picture', attrs: { src: 'data:image/png;base64,AAAA' } }] }] }, card('q', '')]));
+  assert.deepEqual(pictured.items.map(m.itemHasContent), [true, false]);
+  assert.equal(m.hasItemWords(pictured), true);
   const line = m.readyLine(short, m.validateActivity(short));
   assert.equal(line.ready, false);
   assert.match(line.text, /^Add text or a picture to item 2\. And 1 more thing to finish\.$/);

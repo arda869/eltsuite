@@ -1,6 +1,7 @@
 // The short summary of Find someone who, surveys and cue cards inside the task (tracker 4.07, board 10):
 // which kinds have it, what the header chips say and the line at the foot while editing.
-import type { ActivityConfig, ActivityIssue, ActivityKind } from './model';
+import type { JSONContent } from '@tiptap/core';
+import type { ActivityConfig, ActivityIssue, ActivityItem, ActivityKind } from './model';
 
 /** What an activity's items are called, for counts and status lines: “6 prompts”, “1 question”. */
 export function itemNoun(kind: ActivityKind, count: number): string {
@@ -14,8 +15,13 @@ export function itemWord(kind: ActivityKind, count = 2): string {
 
 export const SUMMARY_KINDS: readonly ActivityKind[] = ['findSomeone', 'survey', 'cue'];
 export const isSummaryKind = (kind: ActivityKind) => SUMMARY_KINDS.includes(kind);
+/** A picture or a sound inside a card's own text. A card can hold only that, with no words. */
+const hasPictureOrSound = (nodes: JSONContent[] = []): boolean => nodes.some(node => (['picture', 'image'].includes(node.type ?? '') && !!node.attrs?.src) || (['phonCard', 'ipa'].includes(node.type ?? '') && !!(node.attrs?.sound || node.attrs?.text)) || hasPictureOrSound(node.content));
+/** Whether an item has anything for learners yet: words, its picture, or a picture or sound in its text.
+ *  The same test the activity's own check uses for “Add text or a picture”. */
+export const itemHasContent = (item: ActivityItem) => !!item.title.trim() || !!item.picture?.src || hasPictureOrSound(item.content);
 /** Whether any item has words or a picture yet. A new, empty activity opens ready to edit; one with items opens as its summary. */
-export const hasItemWords = (c: ActivityConfig) => c.items.some(item => !!item.title.trim() || !!item.picture?.src);
+export const hasItemWords = (c: ActivityConfig) => c.items.some(itemHasContent);
 const MODES = { class: 'Whole class', groups: 'Pairs or groups', individual: 'Individual learners' } as const;
 
 /** What the header says about how it is set up: the number of items, who plays, and the kind's own choices. */

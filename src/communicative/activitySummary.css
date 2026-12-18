@@ -23,11 +23,13 @@
 .ca-sum-n { flex: none; min-width: 16px; color: var(--accent-text, var(--accent)); font: 700 12px var(--sans); }
 .ca-sum-words { display: grid; gap: 2px; min-width: 0; }
 .ca-sum-title { color: var(--ink); font: 400 16px/1.4 var(--serif); overflow-wrap: anywhere; }
+.ca-sum-title.ca-sum-quiet { color: var(--muted); font: 400 14px/1.4 var(--sans); }
 .ca-sum-words small { color: var(--muted); font: 400 12px/1.4 var(--sans); }
 .ca-sum-pic { flex: none; align-self: center; width: 40px; height: 40px; border-radius: 6px; background: var(--tint, #f1eee8); }
-.ca-sum-empty { margin: 12px 0 8px; color: var(--muted); font: 400 14px/1.5 var(--sans); }
-.ca-sum-more { margin: 8px 0 0; color: var(--muted); font: 400 13px var(--sans); }
-.ca-sum-useful { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 12px 0 0; color: var(--ink); font: 400 15px/1.45 var(--serif); }
+/* Stronger than the lesson's own paragraph spacing (.doc .ProseMirror p), so these keep theirs. */
+.ca-sum-body.ca-sum-body > p.ca-sum-empty { margin: 12px 0 8px; color: var(--muted); font: 400 14px/1.5 var(--sans); }
+.ca-sum-body.ca-sum-body > p.ca-sum-more { margin: 8px 0 0; color: var(--muted); font: 400 13px var(--sans); }
+.ca-sum-body.ca-sum-body > p.ca-sum-useful { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 16px 0 0; color: var(--ink); font: 400 15px/1.45 var(--serif); }
 .ca-sum-useful b { flex: none; color: var(--muted); font: 800 10px var(--sans); letter-spacing: .12em; text-transform: uppercase; }
 
 .ca-sum-section { margin: 0; color: var(--accent-text); font: 700 12px var(--sans); letter-spacing: .12em; text-transform: uppercase; }

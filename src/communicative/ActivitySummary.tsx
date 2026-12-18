@@ -11,7 +11,7 @@ import { UiIcon } from '../components/UiIcon';
 import { openMenuAt } from '../components/ContextMenu';
 import './activitySummary.css';
 import { ACTIVITY_LABELS, plainText, type ActivityConfig, type ActivityIssue, type ActivityItem, type ActivityKind } from './model';
-import { itemWord, summaryChips } from './summary';
+import { itemHasContent, itemWord, summaryChips } from './summary';
 
 const KIND_ICON: Partial<Record<ActivityKind, string>> = { findSomeone: 'groups', survey: 'poll', cue: 'pick' };
 /** How many items show before “and 4 more”. */
@@ -57,7 +57,7 @@ const CARD_TYPES: Record<string, string> = { character: 'Character', secret: 'Se
 
 /** What learners will see, at rest (board 10, 3 and 4). Before there are any items, how to add them. */
 export function SummaryBody({ c, classId, ideas = 0, editable = true }: { c: ActivityConfig; classId: string; ideas?: number; editable?: boolean }) {
-  const items = c.items.filter(item => item.title.trim() || item.picture?.src);
+  const items = c.items.filter(itemHasContent);
   const shown = items.slice(0, SHOWN);
   if (!items.length) return <div className="ca-sum-body"><p className="ca-sum-empty">Nothing written yet.{editable ? ` Choose Edit to add your ${itemWord(c.kind)}${ideas ? ', or start from Ideas from the Resource Hub' : ''}.` : ''}</p></div>;
   const useful = (c.settings.useful ?? '').split(/\n+|\s+·\s+/).map(line => line.trim()).filter(Boolean);
@@ -68,7 +68,7 @@ export function SummaryBody({ c, classId, ideas = 0, editable = true }: { c: Act
         <span className="ca-sum-n">{n + 1}</span>
         {item.picture?.src && <ItemPicture classId={classId} item={item} />}
         <span className="ca-sum-words">
-          <span className="ca-sum-title">{item.title}</span>
+          {item.title.trim() ? <span className="ca-sum-title">{item.title}</span> : !item.picture?.src && <span className="ca-sum-title ca-sum-quiet">A picture or sound, no words</span>}
           {c.kind === 'survey' && !!item.options?.length && <small>{item.options.join(' · ')}</small>}
           {c.kind === 'cue' && <small>{[CARD_TYPES[item.cardType ?? 'character'], text && text !== item.title ? text : ''].filter(Boolean).join(' · ')}</small>}
         </span>
