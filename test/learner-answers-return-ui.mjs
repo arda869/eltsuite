@@ -10,6 +10,14 @@ const port = process.env.RETURN_UI_PORT || '5247';
 const shots = process.env.SHOTS_DIR || '';
 const base = `http://127.0.0.1:${port}`;
 const up = () => fetch(base + '/dev.html').then((r) => r.ok, () => false);
+// The mock is seeded and the page has settled. On a cold start Vite reloads the page once while it
+// prepares its modules, which would cut off a seeding step that started too early.
+const ready = async (p) => {
+  const seeded = () => p.waitForFunction(async () => { if (!window.__mockReady) return false; await window.__mockReady; return true; }, null, { timeout: 180000 });
+  await seeded();
+  await p.waitForLoadState('networkidle', { timeout: 60000 }).catch(() => {});
+  await seeded();
+};
 const server = (await up()) ? null : spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--config', 'test/vite.config.ts', '--port', port, '--host', '127.0.0.1'], { stdio: 'ignore', detached: true });
 let browser, teacher, learner;
 const gaps = (p) => p.locator('.frame-body input[aria-label^="Question"], .task-body input[aria-label^="Question"], main input[aria-label^="Question"]');
@@ -21,8 +29,7 @@ try {
   teacher = await ctx.newPage();
   teacher.setDefaultTimeout(30000);
   await teacher.goto(base + '/dev.html?seed');
-  await teacher.waitForFunction(() => !!window.__mockReady);
-  await teacher.evaluate(() => window.__mockReady);
+  await ready(teacher);
   await teacher.waitForFunction(() => !!localStorage.getItem('mockdemo'));
   // Two lessons shown to the class, each with one gap fill.
   const ids = await teacher.evaluate(async () => {
@@ -47,8 +54,7 @@ try {
   learner = await ctx.newPage();
   learner.setDefaultTimeout(30000);
   await learner.goto(base + '/dev.html?as=Mia');
-  await learner.waitForFunction(() => !!window.__mockReady);
-  await learner.evaluate(() => window.__mockReady);
+  await ready(learner);
   await learner.waitForFunction(() => !!sessionStorage.getItem('mockuid') && sessionStorage.getItem('mockuid') !== 'teacher1');
   const home = async () => {
     // Leave through the app, as a learner does, not by reloading the page.

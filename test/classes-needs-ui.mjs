@@ -12,6 +12,14 @@ const base = `http://127.0.0.1:${port}`;
 const shots = process.env.SHOTS_DIR || '';
 if (shots) mkdirSync(shots, { recursive: true });
 const up = () => fetch(base + '/dev.html').then((r) => r.ok, () => false);
+// The mock is seeded and the page has settled. On a cold start Vite reloads the page once while it
+// prepares its modules, which would cut off a seeding step that started too early.
+const ready = async (p) => {
+  const seeded = () => p.waitForFunction(async () => { if (!window.__mockReady) return false; await window.__mockReady; return true; }, null, { timeout: 180000 });
+  await seeded();
+  await p.waitForLoadState('networkidle', { timeout: 60000 }).catch(() => {});
+  await seeded();
+};
 const server = (await up()) ? null : spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--config', 'test/vite.config.ts', '--port', port, '--host', '127.0.0.1'], { stdio: 'ignore', detached: true });
 let browser, teacher, learner;
 // WCAG A and AA problems in the parts this change adds.
@@ -31,8 +39,7 @@ try {
   teacher = await ctx.newPage();
   teacher.setDefaultTimeout(30000);
   await teacher.goto(base + '/dev.html?seed');
-  await teacher.waitForFunction(() => !!window.__mockReady);
-  await teacher.evaluate(() => window.__mockReady);
+  await ready(teacher);
   await teacher.waitForFunction(() => !!localStorage.getItem('mockdemo'));
   // A homework with one long answer to write, shown to the class.
   const demo = await teacher.evaluate(async ({ ITEM, TASK }) => {
@@ -60,8 +67,7 @@ try {
   learner = await ctx.newPage();
   learner.setDefaultTimeout(30000);
   await learner.goto(base + '/dev.html?as=Mia');
-  await learner.waitForFunction(() => !!window.__mockReady);
-  await learner.evaluate(() => window.__mockReady);
+  await ready(learner);
   await learner.waitForFunction(() => !!sessionStorage.getItem('mockuid') && sessionStorage.getItem('mockuid') !== 'teacher1');
   await learner.goto(`${base}/learn/${ITEM}`);
   await learner.getByPlaceholder('Write your answer here').fill('Dear Sam, we went to the coast and swam every morning. The town was quiet and the food was great.');
@@ -167,8 +173,7 @@ try {
   watch.setDefaultTimeout(30000);
   await watch.clock.install();
   await watch.goto(base + '/dev.html?seed');
-  await watch.waitForFunction(() => !!window.__mockReady);
-  await watch.evaluate(() => window.__mockReady);
+  await ready(watch);
   await watch.waitForFunction(() => !!localStorage.getItem('mockdemo'));
   const fresh = await watch.evaluate(async () => {
     const d = JSON.parse(localStorage.getItem('mockdemo'));
