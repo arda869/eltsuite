@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { OWN_AI_CHATS, ownAiCopy, ownAiCopyLabel, ownAiFit, ownAiFixRequest, ownAiFoundText, readOwnAiAnswer, type OwnAiAnswer, type OwnAiSend } from '../lib/suiteScriptOwnAi';
 import type { SuiteScriptTypes } from '../lib/suiteScript';
@@ -52,7 +52,21 @@ export function OwnAiWindow({ options, guide, load, title = '', labels, useLabel
     load(send).then(value => { if (live) setMaterial(current => ({ ...current, [send]: value })); }, cause => { if (live) setLoadError(cause instanceof Error ? cause.message : 'We couldn’t get this ready to copy. Try again.'); });
     return () => { live = false; };
   }, [send]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { dialog.current?.querySelector<HTMLElement>('textarea')?.focus(); }, []);
+  // Focus starts in the request and goes back to what opened the window when it closes.
+  useEffect(() => {
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    dialog.current?.querySelector<HTMLElement>('textarea')?.focus();
+    return () => { if (opener?.isConnected) opener.focus(); };
+  }, []);
+  // Tab stays inside the window while it is open.
+  const keepFocus = (event: KeyboardEvent<HTMLElement>) => {
+    if (event.key !== 'Tab' || !dialog.current) return;
+    const stops = [...dialog.current.querySelectorAll<HTMLElement>('a[href], button:not(:disabled), textarea, input:not(:disabled)')].filter(node => node.offsetParent !== null && !(node instanceof HTMLInputElement && node.type === 'radio' && !node.checked));
+    if (!stops.length) return;
+    const first = stops[0], last = stops[stops.length - 1];
+    if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+    else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+  };
   const ready = send === 'nothing' || material[send] !== undefined;
   const copy = ownAiCopy({ request, guide: guideText, send, material: material[send] ?? '', title: send === 'task' || send === 'text' ? title : '' });
   const write = async (part: 'whole' | 'first' | 'second') => {
@@ -73,7 +87,7 @@ export function OwnAiWindow({ options, guide, load, title = '', labels, useLabel
   };
   const sent = options.find(option => option.send === send);
   return createPortal(<div className="own-ai-overlay" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
-    <section ref={dialog} className="own-ai" role="dialog" aria-modal="true" aria-labelledby={`${id}-title`} onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); onClose(); } }}>
+    <section ref={dialog} className="own-ai" role="dialog" aria-modal="true" aria-labelledby={`${id}-title`} onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); onClose(); } else keepFocus(event); }}>
       <header className="own-ai__head">
         <div><small>SuiteScript</small><h2 id={`${id}-title`}>Use your own AI</h2><p>Change {send === 'lesson' ? 'this lesson' : send === 'text' ? 'this text' : send === 'nothing' ? 'a new task' : 'this task'} in ChatGPT, Claude, Gemini, Copilot or any AI chat. Copy what it needs, then paste its answer back here.</p></div>
         <button type="button" className="own-ai__x" aria-label="Close" onClick={onClose}><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg></button>
