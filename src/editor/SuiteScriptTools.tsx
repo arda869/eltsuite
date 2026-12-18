@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { AiButton } from '../components/AiMark';
 import './suite-script-tools.css';
 
 const paths: Record<string, string> = {
@@ -23,6 +24,11 @@ const paths: Record<string, string> = {
   down: 'm6 9 6 6 6-6',
   right: 'm9 6 6 6-6 6',
   up: 'm6 15 6-6 6 6',
+  minimap: 'M4 4h16v16H4zM15 4v16M17 7h1M17 10h1M17 13h1',
+  compact: 'M3 10h18v5H3z',
+  standard: 'M7 3h10v18H7z',
+  wide: 'M2 5h20v14H2zM12 5v14',
+  ownai: 'M4 5h11v8H8l-4 3zM20 9v8l-3-2h-5v-2',
   preview: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0',
 };
 export function SuiteScriptIcon({ name, size = 17 }: { name: string; size?: number }) {
@@ -36,6 +42,25 @@ export function SuiteScriptPalette({ actions, onClose }: { actions: SuiteScriptA
   const run = (action?: SuiteScriptAction) => { if (!action || action.disabled) return; onClose(); action.run(); };
   return <div className="ss-tools-overlay" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}><section className="ss-command-palette" role="dialog" aria-modal="true" aria-label="SuiteScript command palette" onKeyDown={event => { if (event.key === 'Escape') { event.preventDefault(); onClose(); } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') { event.preventDefault(); setSelected(index => (index + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % Math.max(1, items.length)); } else if (event.key === 'Enter') { event.preventDefault(); run(items[selected]); } }}><input autoFocus type="search" aria-label="Find a SuiteScript command" placeholder="Find a command…" value={query} onChange={event => { setQuery(event.target.value); setSelected(0); }} /><div role="listbox" aria-label="Commands">{items.map((action, index) => <button key={action.id} type="button" role="option" aria-selected={index === selected} disabled={action.disabled} onClick={() => run(action)}><span>{action.label}</span><kbd>{action.shortcut}</kbd></button>)}{!items.length && <p>No matching commands</p>}</div></section></div>;
 }
-export function SuiteScriptRecovery({ problems, onContinue, onRestore, onClose, closing = false, onRepair }: { problems: string[]; onContinue: () => void; onRestore: () => void; onClose: () => void; closing?: boolean; onRepair?: () => void }) {
-  return <div className="ss-tools-overlay"><section className="ss-recovery" role="dialog" aria-modal="true" aria-label="SuiteScript needs a correction"><h3>Keep the lesson working</h3><p>The lesson still uses the last working version. This unfinished code and its undo history stay available when you reopen SuiteScript.</p><ul>{problems.slice(0, 5).map((problem, index) => <li key={index}>{problem}</li>)}</ul><div><button type="button" onClick={onContinue}>Keep editing</button><button type="button" onClick={onRestore}>Restore last working version</button>{onRepair && <button type="button" onClick={onRepair}>Review an AI fix</button>}{closing && <button type="button" onClick={onClose}>Close SuiteScript</button>}</div></section></div>;
+/**
+ * The problem window: what happened, where, and what to do. It reassures that the text is safe.
+ * Fix with AI shows its credit before anything is sent.
+ */
+export function SuiteScriptRecovery({ problems, onContinue, onRestore, onClose, closing = false, onRepair, onGo }: { problems: string[]; onContinue: () => void; onRestore: () => void; onClose: () => void; closing?: boolean; onRepair?: () => void; onGo?: (line: number) => void }) {
+  const rows = problems.map(problem => { const match = problem.match(/^Line (\d+):\s*(.*)$/s); return match ? { line: Number(match[1]), text: match[2] } : { line: 0, text: problem }; });
+  const lines = new Set(rows.filter(row => row.line).map(row => row.line)).size;
+  const first = rows.find(row => row.line)?.line;
+  return <div className="ss-tools-overlay"><section className="ss-recovery" role="dialog" aria-modal="true" aria-label="SuiteScript needs a correction">
+    <header><span className="ss-recovery__icon" aria-hidden="true">!</span><div><h3>{lines ? `We couldn’t read ${lines === 1 ? '1 line' : `${lines} lines`}` : 'We couldn’t update the lesson'}</h3><p>Everything else is saved to the lesson. Learners still see the last working version.</p></div></header>
+    <ol className="ss-recovery__lines">{rows.slice(0, 6).map((row, index) => <li key={index}><span className="ss-recovery__line">{row.line ? `Line ${row.line}` : 'Script'}</span><span>{row.text}</span></li>)}</ol>
+    <p className="ss-recovery__safe"><span aria-hidden="true">✓</span> Your text is still here. Nothing has been deleted.</p>
+    <footer>
+      {onRepair && <AiButton type="button" className="ss-recovery__fix" credits={1} onClick={onRepair}>Fix with AI</AiButton>}
+      {first && onGo && <button type="button" onClick={() => onGo(first)}>Go to line {first}</button>}
+      <button type="button" onClick={onRestore}>Restore last working version</button>
+      <span className="ss-recovery__gap" />
+      {closing && <button type="button" onClick={onClose}>Close SuiteScript</button>}
+      <button type="button" onClick={onContinue}>Keep editing</button>
+    </footer>
+  </section></div>;
 }

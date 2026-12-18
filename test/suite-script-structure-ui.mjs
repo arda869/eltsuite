@@ -82,7 +82,8 @@ try {
   await source.fill(working.slice(0, -1));
   const syntaxRecovery = dialog.getByRole('dialog', { name: 'SuiteScript needs a correction' });
   await syntaxRecovery.waitFor();
-  assert.equal(await syntaxRecovery.getByRole('button', { name: 'Review an AI fix' }).count(), 1);
+  // The board names this button “Fix with AI”; it shows its one credit before anything is sent.
+  assert.equal(await syntaxRecovery.getByRole('button', { name: /^Fix with AI/ }).count(), 1);
   await syntaxRecovery.getByRole('button', { name: 'Restore last working version' }).click();
   assert.equal(await source.inputValue(), working);
   await dialog.getByRole('button', { name: 'Close SuiteScript' }).click();

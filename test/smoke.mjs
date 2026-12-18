@@ -2774,7 +2774,8 @@ const J = {
     await p.getByRole('button',{name:'SuiteScript',exact:true}).click();
     await p.getByRole('menuitem',{name:/Edit lesson as SuiteScript/}).click();
     const code=p.locator('textarea.ss-source__textarea');await code.waitFor();await p.waitForTimeout(800);
-    if(await p.getByText('Keep the lesson working').count())throw Error('SuiteScript says the lesson’s own code is wrong: '+(await p.locator('.ss-recovery, [role=dialog]').last().innerText()).slice(0,200));
+    // The problem window’s heading now says what went wrong (“We couldn’t read …”), so look for the window itself.
+    if(await p.getByRole('dialog',{name:'SuiteScript needs a correction'}).count())throw Error('SuiteScript says the lesson’s own code is wrong: '+(await p.locator('.ss-recovery, [role=dialog]').last().innerText()).slice(0,200));
     const status=await p.locator('.ss-source__status button').first().innerText();
     if(/problem/.test(status))throw Error('SuiteScript opens with '+status);
     // The code scrolls with its line numbers.
