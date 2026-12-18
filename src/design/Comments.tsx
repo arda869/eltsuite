@@ -160,7 +160,7 @@ export function CommentsDrawer({ cx }: { cx: Ctx }) {
               {cx.canComment && !c.done && (
                 <form className="dz-cm-replyf" onSubmit={(e) => (e.preventDefault(), void send(reply[c.id] ?? '', { parent: c.id }).then((ok) => ok && setReply((m) => ({ ...m, [c.id]: '' }))))}>
                   <input value={reply[c.id] ?? ''} onChange={(e) => setReply((m) => ({ ...m, [c.id]: e.target.value }))} placeholder="Reply" aria-label={`Reply to ${c.name}`} />
-                  <button type="submit" className="btn small-btn" disabled={!(reply[c.id] ?? '').trim()}>Reply</button>
+                  <button type="submit" className="btn" disabled={!(reply[c.id] ?? '').trim()}>Reply</button>
                 </form>
               )}
               <div className="dz-cm-acts">
