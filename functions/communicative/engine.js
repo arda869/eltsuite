@@ -1237,7 +1237,7 @@ function gameResult(c, s, person, title) {
       details.push({ label: "Half", value: role === "a" ? "Learner A: the across words" : "Learner B: the down words" });
       for (const slot of theirs) {
         const typed = slotCells(slot).map((k) => given[k] ?? cells[k] ?? "\xB7").join("");
-        details.push({ label: `${slot.n} ${slot.dir}: ${title(slot.item)}`, value: typed, correct: right.includes(slot) });
+        details.push({ label: `${slot.n} ${slot.dir}`, value: typed, correct: right.includes(slot) });
       }
     }
   }

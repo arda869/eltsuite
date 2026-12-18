@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Crossword } from '../components/PackRender';
 import type { PackKey } from '../lib/pack';
 import { NSelect } from '../components/Select';
 import type { ActivityConfig, ActivityItem } from './model';
-import { ALPHABET, livesOf, sideOf, slotCells, wordOf, type GameKind } from './gameModel';
+import { ALPHABET, livesOf, sideOf, slotCells, wordOf, type CrosswordSlot, type GameKind } from './gameModel';
 import { cellsToFill, crosswordAnswer, givenCells, wordsRight, type CrosswordGame, type HangmanGame } from './teamGames';
 import type { PairStageProps } from './PairStage';
 import type { ActivityState } from './state';
@@ -84,7 +84,6 @@ function BackToBoard(props: PairStageProps) {
 
 /* ---------- 4.13 Paired crossword ---------- */
 type CwClue = { n: number; dir: string; row: number; col: number; len: number; clue: string };
-const roleName = (role: 'a' | 'b') => role === 'a' ? 'Learner A' : 'Learner B';
 
 function PairedCrossword(props: PairStageProps) {
   const { c, s, selfId, teacher, canAct, send, avatar, Wait } = props;
@@ -106,10 +105,10 @@ function PairedCrossword(props: PairStageProps) {
   const revealed = s.phase === 'revealed';
   const words = Object.fromEntries(c.items.map(i => [i.id, wordOf(i)]));
   const clueOf = (id: string) => c.items.find(i => i.id === id)?.clue?.trim() ?? '';
-  const data = (own: 'a' | 'b' | null, ask = 'Ask your partner') => ({ rows: cw.rows, cols: cw.cols, clues: cw.slots.map((slot): CwClue => {
-    const mine = own === null || slot.dir === sideOf(own) || revealed;
-    return { n: slot.n, dir: slot.dir, row: slot.row, col: slot.col, len: slot.len, clue: mine ? [words[slot.item]?.toUpperCase(), clueOf(slot.item)].filter(Boolean).join(' · ') : ask };
-  }) });
+  // A clue line gives the word and its clue only where this screen may show them; otherwise it says who to ask.
+  const data = (shown: (slot: CrosswordSlot) => boolean, ask: (slot: CrosswordSlot) => string) => ({ rows: cw.rows, cols: cw.cols, clues: cw.slots.map((slot): CwClue =>
+    ({ n: slot.n, dir: slot.dir, row: slot.row, col: slot.col, len: slot.len, clue: shown(slot) ? [words[slot.item]?.toUpperCase(), clueOf(slot.item)].filter(Boolean).join(' · ') : ask(slot) })) });
+  const grid = { '--cw-cols': cw.cols } as CSSProperties;
   const answerKey = (): PackKey => { const key = crosswordAnswer(c, cw); return { kind: 'pack', t: 'crossword', k: { layout: cw.slots.map(slot => ({ word: slotCells(slot).map(k => key[k] ?? '').join(''), clue: '', row: slot.row, col: slot.col, dir: slot.dir })) } }; };
 
   if (teacher) {
@@ -123,7 +122,8 @@ function PairedCrossword(props: PairStageProps) {
         return <li key={p.id}>{avatar(p, 24)}<b>{p.name}</b><span className="ca-pair-tag">{r === 'a' ? 'A · across' : 'B · down'}</span><small>{right} of {theirs} {theirs === 1 ? 'word' : 'words'} right</small>{s.completed?.includes(p.id) && <span className="ca-pair-tag done">Finished</span>}</li>;
       })}</ul>
       {(['a', 'b'] as const).every(r => byRole(r).length) ? null : <p className="hint" role="note">Everyone has the same half. Add a learner to the group, or restart with pairs.</p>}
-      <div className="ca-tg-cw"><Crossword id={`cw-${c.id}-host`} data={data(null)} value={{}} given={revealed || showKey ? key : {}} locked num={() => null} /></div>
+      <div className="ca-tg-cw" style={grid}><Crossword id={`cw-${c.id}-host`} data={data(() => revealed || showKey, slot => slot.dir === 'across' ? 'Learner A explains this word' : 'Learner B explains this word')} value={{}} given={revealed || showKey ? key : {}} locked num={() => null} /></div>
+      {!revealed && !showKey && <p className="hint">The words stay off this screen, so you can show it on the board. Tick Show answers to see them.</p>}
     </div>;
   }
 
@@ -133,10 +133,10 @@ function PairedCrossword(props: PairStageProps) {
   const given = givenCells(cw, role, words);
   const open = cellsToFill(cw, role), filled = open.filter(k => cells[k]).length, done = s.completed?.includes(selfId);
   return <div className="ca-tg-cw-host learner">
-    <div className="ca-pair-bar"><b>You’re {roleName(role).toLowerCase()}</b><span className="ca-pair-tag open">{role === 'a' ? 'The across words' : 'The down words'}</span></div>
+    <div className="ca-pair-bar"><b>You’re learner {role.toUpperCase()}</b><span className="ca-pair-tag open">{role === 'a' ? 'The across words' : 'The down words'}</span></div>
     {revealed ? <p className="ca-tg-cw-lead" role="status">Your teacher is showing both halves. Green letters are right.</p>
       : <p className="ca-tg-cw-lead">Explain your {sideOf(role)} words to {partnerName} without saying them. Write in the {role === 'a' ? 'down' : 'across'} words {partners.length === 1 ? `${partnerName} explains` : 'your partner explains'}.</p>}
-    <div className="ca-tg-cw"><Crossword id={`cw-${c.id}`} data={data(role, partners.length === 1 ? `Ask ${partnerName}` : 'Ask your partner')} value={revealed ? { ...cells, ...given } : cells} given={revealed ? undefined : given} onChange={v => setCells(Object.fromEntries(Object.entries(v as Record<string, string>).filter(([k, x]) => open.includes(k) && x)))} locked={!canAct} result={revealed ? answerKey() : null} num={() => null} /></div>
+    <div className="ca-tg-cw" style={grid}><Crossword id={`cw-${c.id}`} data={data(slot => revealed || slot.dir === sideOf(role), () => partners.length === 1 ? `Ask ${partnerName}` : 'Ask your partner')} value={revealed ? { ...cells, ...given } : cells} given={revealed ? undefined : given} onChange={v => setCells(Object.fromEntries(Object.entries(v as Record<string, string>).filter(([k, x]) => open.includes(k) && x)))} locked={!canAct} result={revealed ? answerKey() : null} num={() => null} /></div>
     {!revealed && <div className="ca-pair-foot"><p role="status">{filled} of {open.length} squares filled.{changed ? ' Saving…' : ''}</p>
       <button type="button" className="btn primary" disabled={!canAct || done} onClick={() => send({ type: 'cwDone' })}>{done ? 'Finished' : 'We’ve finished'}</button></div>}
     {done && !revealed && <p className="hint" role="status">Your teacher will show both halves.</p>}
@@ -145,6 +145,7 @@ function PairedCrossword(props: PairStageProps) {
 
 /* ---------- 4.14 Hangman ---------- */
 const MODE: Record<ActivityConfig['settings']['mode'], string> = { class: 'Whole class', groups: 'Pairs or groups', individual: 'On your own' };
+const TEACHER_MODE: typeof MODE = { ...MODE, individual: 'Each learner on their own' };
 
 /** The gallows, with the figure drawn one part at a time as the wrong guesses run out. */
 export function Gallows({ wrong, lives }: { wrong: number; lives: number }) {
@@ -175,7 +176,7 @@ function Hangman(props: PairStageProps) {
   };
   const canMoveOn = !playing && !hg.done && (teacher || learnerPlays);
   return <div className={`ca-tg-hang ${teacher ? '' : 'learner'}`}>
-    <div className="ca-pair-bar"><b>Word {Math.min(hg.at + 1, total)} of {total}</b><span className="ca-pair-tag">{MODE[mode]}</span>{!playing && <span className={`ca-pair-tag ${hg.status === 'won' ? 'done' : 'no'}`}>{hg.status === 'won' ? 'Guessed' : hg.status === 'lost' ? 'Not guessed' : 'Shown'}</span>}</div>
+    <div className="ca-pair-bar"><b>Word {Math.min(hg.at + 1, total)} of {total}</b><span className="ca-pair-tag">{(teacher ? TEACHER_MODE : MODE)[mode]}</span>{!playing && <span className={`ca-pair-tag ${hg.status === 'won' ? 'done' : 'no'}`}>{hg.status === 'won' ? 'Guessed' : hg.status === 'lost' ? 'Not guessed' : 'Shown'}</span>}</div>
     <div className="ca-tg-hang-main">
       <Gallows wrong={hg.wrong.length} lives={lives} />
       <div className="ca-tg-hang-word">
