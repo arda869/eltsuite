@@ -7,6 +7,7 @@
 // paper shots are one A4 page. Alt text for each lives in src/public/shots.ts.
 import { chromium } from 'playwright';
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { PRONUNCIATION } from './public-shots-lesson.js';
 
 const BASE = process.env.BASE || 'http://127.0.0.1:5197';
 const only = process.argv.slice(2).filter((a) => !a.startsWith('--'));
@@ -118,28 +119,14 @@ const shots = {
     await go('/collab', 1500);
     await p.getByRole('button', { name: '+ New document' }).click(); await p.waitForTimeout(1500);
     const id = await p.evaluate(() => Object.keys(JSON.parse(localStorage.mockfs)).filter((k) => /^sharedDocs\/[^/]+$/.test(k)).pop().split('/')[1]);
-    await p.evaluate(async (id) => { const { updateDoc, doc } = await import('/test/mock/firestore.ts'); await updateDoc(doc({}, 'sharedDocs', id), { title: 'Expressing opinions: pronunciation' }); }, id);
+    await p.evaluate(async ({ id, title }) => { const { updateDoc, doc } = await import('/test/mock/firestore.ts'); await updateDoc(doc({}, 'sharedDocs', id), { title }); }, { id, title: PRONUNCIATION.title });
     await go('/doc/' + id, 1500); await p.waitForFunction(() => document.querySelector('.ProseMirror')?.editor);
-    await p.evaluate(() => {
+    // The marks a teacher draws on the board, kept with the lesson (test/public-shots-lesson.js).
+    await p.evaluate((content) => {
       const ed = document.querySelector('.ProseMirror').editor;
-      const big = { type: 'fontStyle', attrs: { pt: 36 } };
-      const t = (text, ...marks) => ({ type: 'text', text, marks: [big, ...marks] });
-      // The marks a teacher draws on the board (Cambridge UK): opinion /əˈpɪnjən/, idea /aɪˈdɪə/.
-      // Kept to four kinds, one size each: a dot over the stressed syllable of opinion and idea, a
-      // fall-rise over opinion (the thought isn't finished), the weak vowel in a, and good‿idea linked.
-      const stress = { type: 'sstress', attrs: { l: 'strong', s: 'dot' } };
-      const tone = { type: 'inton', attrs: { t: 'fallrise', s: 'arrow' } };
-      const schwa = { type: 'speechSound', attrs: { k: 'schwa', s: 'top' } }; // a weak vowel, said /ə/
-      const link = { type: 'plink', attrs: { k: 'link', s: 'under' } }; // consonant to vowel, in place of the space
-      ed.commands.setContent({ type: 'doc', content: [
-        { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Giving your opinion' }] },
-        { type: 'paragraph', content: [{ type: 'text', text: 'Listen and repeat. Notice the stress, the intonation, the weak sound and the linking.' }] },
-        // In my o·PIN·ion↗, it’s a GOOD‿i·DE·a: /ə/ in a.
-        { type: 'paragraph', content: [t('In my '), t('o', tone), t('pin', tone, stress), t('ion', tone), t(', it’s '), t('a', schwa), t(' good'), link, t('i'), t('de', stress), t('a.')] },
-        { type: 'paragraph', content: [{ type: 'text', text: 'opinion ' }, { type: 'ipa', attrs: { text: 'əˈpɪnjən', accent: 'RP' } }, { type: 'text', text: '    idea ' }, { type: 'ipa', attrs: { text: 'aɪˈdɪə', accent: 'RP' } }] },
-      ] });
+      ed.commands.setContent(content);
       ed.commands.blur();
-    });
+    }, PRONUNCIATION.content);
     await p.waitForTimeout(1500);
     return p.screenshot();
   },

@@ -3,6 +3,7 @@ async function openPlanning(p){const details=p.locator('.lesson-support-tools');
 async function blankTask(p){const gap=p.locator('.task-insert').last();await gap.locator('summary').click();await p.getByRole('dialog',{name:'Add a task'}).getByRole('button',{name:'New task',exact:true}).click();}
 import {documentChrome,highlightJourney} from './tuesday-latest.mjs';
 import {documentSharing} from './document-sharing.mjs';
+import {standaloneLinksGone} from './standalone-links-gone.mjs';
 import {resourcesLayout,fieldCut} from './resources-layout.mjs';
 import {chooseSelect} from './select.mjs';
 import {tuesdayForms,tuesdayCoach,tuesdayLinks} from './tuesday.mjs';
@@ -1352,6 +1353,7 @@ const J = {
   'Tuesday wishlist: available inline forms and separate sheets':async b=>{const s=await session(b,{owner:true});await tuesdayForms(s,BASE,newFile,axe,A11Y_FOUND);return s;},
   'Tuesday wishlist: internal document and classroom links persist':async b=>{const s=await session(b,{owner:true});await tuesdayLinks(s,BASE,newFile,axe,A11Y_FOUND);return s;},
   'Document sharing: organisation links, revocation and signed-out return':async b=>{const s=await session(b,{owner:true});await documentSharing(s,BASE,axe,A11Y_FOUND);return s;},
+  'Old standalone tasks gone: a lesson task that was linked to one opens with its content in the editor, on paper, in Teaching, as a learner, in a lesson file, in the Resource Hub copy, in a shared copy and from search':async b=>{const s=await session(b);await standaloneLinksGone(s,BASE);return s;},
   'Tuesday wishlist: text-only Teacher’s Companion':async b=>{const s=await session(b,{owner:true});await tuesdayCoach(s,BASE,axe,A11Y_FOUND);return s;},
   'Tuesday latest: document menus, citation style and matching controls':async b=>{const s=await session(b,{owner:true});await documentChrome(s,BASE,newFile,axe,A11Y_FOUND);return s;},
   'Tuesday latest: highlight dialogue authoring, save and learner feedback':async b=>{const s=await session(b);await highlightJourney(s,BASE,axe,A11Y_FOUND);return s;},
@@ -2649,6 +2651,42 @@ const J = {
       await p.keyboard.press('Escape');
       if(await nav.isVisible())throw Error('Escape does not close the menu');
     }
+    if(errors.length)throw Error(errors.join('; '));return {ctx,errors};
+  },
+  // SOW-011 2.02: the school enquiry address is the one in the code (PublicSite.tsx SCHOOLS, the schools
+  // page and the For schools data page). Arda confirms it; this only checks every way there mails it.
+  'Public homepage footer: For schools opens an email to the school enquiry address, on a laptop and a phone, and the For schools pages email the same address': async (b) => {
+    const ADDRESS='arda@eltsuite.com',errors=[];
+    const ctx=await b.newContext({viewport:{width:1440,height:900}});
+    // Each click on an email link is noted, then kept from opening a mail app in the test browser.
+    await ctx.addInitScript(()=>{window.__mail=[];addEventListener('click',e=>{const a=e.target instanceof Element&&e.target.closest('a[href^="mailto:"]');if(!a)return;window.__mail.push({href:a.getAttribute('href'),prevented:e.defaultPrevented,target:a.target});e.preventDefault();});});
+    const p=await ctx.newPage();p.on('pageerror',e=>errors.push(e.message));
+    const mails=async(link,subject,where)=>{
+      const href=await link.getAttribute('href'),url=new URL(href);
+      if(url.protocol!=='mailto:'||decodeURIComponent(url.pathname)!==ADDRESS)throw Error(where+' does not email '+ADDRESS+': '+href);
+      if(subject!==undefined&&(url.searchParams.get('subject')??'')!==subject)throw Error(where+' has the subject “'+url.searchParams.get('subject')+'”');
+      const before=p.url();await link.click();
+      const sent=await p.evaluate(()=>window.__mail.splice(0));
+      if(sent.length!==1||sent[0].href!==href)throw Error(where+' did not open an email when clicked');
+      if(sent[0].prevented)throw Error('The page stops '+where+' from opening an email');
+      if(sent[0].target)throw Error(where+' opens a new window instead of an email');
+      if(p.url()!==before)throw Error(where+' leaves the page');
+    };
+    const footerLink=()=>p.getByRole('navigation',{name:'Footer'}).getByRole('link',{name:'For schools',exact:true});
+    for(const width of [1440,390]){
+      await p.setViewportSize({width,height:width>400?900:844});
+      await p.goto(BASE+'/');await footerLink().scrollIntoViewIfNeeded();
+      if(!await footerLink().isVisible())throw Error('For schools is not in the footer at '+width);
+      await mails(footerLink(),'ELT Suite for schools','For schools in the footer at '+width);
+    }
+    await p.setViewportSize({width:1440,height:900});
+    // The schools page, from Professional learning, and the For schools data page.
+    await p.goto(BASE+'/professional-learning');
+    await p.getByRole('link',{name:'For schools and teaching teams'}).click();await p.waitForURL(BASE+'/schools');
+    await mails(p.locator('main').getByRole('link',{name:'Email us'}),'','Email us on the schools page');
+    await p.goto(BASE+'/data-processing');
+    const data=p.locator('main a[href^="mailto:"]');await data.first().waitFor();
+    for(const [i,link] of (await data.all()).entries())await mails(link,undefined,'Email link '+(i+1)+' on For schools: how we handle data');
     if(errors.length)throw Error(errors.join('; '));return {ctx,errors};
   },
   'Public home: the hero in the spec’s words, one activity three ways, and Tools that speak ELT as real tabs and a swipe on a phone': async (b) => {
