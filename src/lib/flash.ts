@@ -24,7 +24,8 @@ export type { CardValue };
 // where they start in the sentence, so the right ones are hidden when the words come twice.
 export type CardGap = { field: string; text: string; at?: number };
 // alts: other answers the teacher accepts, for each field (“color” beside “colour”).
-export type Card = { id: string; order: number; f: Record<string, CardValue>; alts?: Record<string, string[]>; gap?: CardGap };
+// credit: who made the card's picture and its licence, when it came from Wikimedia Commons.
+export type Card = { id: string; order: number; f: Record<string, CardValue>; alts?: Record<string, string[]>; gap?: CardGap; credit?: string };
 
 export const FIELD_TYPES: { k: FieldType; label: string; about: string }[] = [
   { k: 'text', label: 'Text', about: 'A word, a meaning, a translation' },
@@ -116,10 +117,23 @@ export async function addRows(setId: string, start: number, rows: Record<string,
   return addCards(setId, start, rows.map((f) => ({ f })));
 }
 // Cards with their gap, as made from a lesson or drafted by AI and checked by the teacher.
-export async function addCards(setId: string, start: number, rows: { f: Record<string, CardValue>; gap?: CardGap; alts?: Record<string, string[]> }[]) {
+export async function addCards(setId: string, start: number, rows: { f: Record<string, CardValue>; gap?: CardGap; alts?: Record<string, string[]>; credit?: string }[]) {
   for (let i = 0; i < rows.length; i += 400) {
     const b = writeBatch(db);
-    rows.slice(i, i + 400).forEach(({ f, gap, alts }, k) => b.set(doc(cardsCol(setId), newId()), { order: start + i + k, f, ...(gap ? { gap } : {}), ...(alts ? { alts } : {}) }));
+    rows.slice(i, i + 400).forEach(({ f, gap, alts, credit }, k) => b.set(doc(cardsCol(setId), newId()), { order: start + i + k, f, ...(gap ? { gap } : {}), ...(alts ? { alts } : {}), ...(credit ? { credit } : {}) }));
+    await b.commit();
+  }
+}
+// Suggestions the teacher accepted for cards they already have: the fields that change, a gap for a
+// new example and the picture's credit, each card in one write.
+export async function patchCards(setId: string, patches: { id: string; f?: Record<string, CardValue>; gap?: CardGap; credit?: string }[]) {
+  for (let i = 0; i < patches.length; i += 400) {
+    const b = writeBatch(db);
+    patches.slice(i, i + 400).forEach(({ id, f, gap, credit }) => b.update(doc(cardsCol(setId), id), {
+      ...Object.fromEntries(Object.entries(f ?? {}).map(([k, v]) => [`f.${k}`, v])),
+      ...(gap ? { gap } : {}),
+      ...(credit !== undefined ? { credit: credit || deleteField() } : {}),
+    }));
     await b.commit();
   }
 }

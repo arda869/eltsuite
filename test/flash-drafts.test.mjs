@@ -149,3 +149,65 @@ test('sentences split at their ends, and small words still count', () => {
   assert.equal(D.normal('“A book.”'), 'a book');
   assert.notEqual(D.normal('a book'), D.normal('book a room'));
 });
+
+// ---------------------------------------------------------------- drafts and suggestions from AI
+
+const SET = { fields: [{ id: 'word', name: 'Expression', type: 'text' }, { id: 'meaning', name: 'Meaning', type: 'text' }, { id: 'example', name: 'Example', type: 'text' }], front: ['word'], back: ['meaning', 'example'], look: { style: 'classic', font: 'serif', size: 'm', pic: 'top', align: 'center' }, answers: 'whole' };
+const marked = { type: 'doc', content: [p(t('put '), t('off', [{ type: 'sstress', attrs: { l: 'strong', s: 'dot' } }]))] };
+const MINE = [
+  { id: 'a', order: 0, f: { word: 'decision' } },
+  { id: 'b', order: 1, f: { word: marked, meaning: 'move to a later date' } },
+  { id: 'c', order: 2, f: { word: 'look after', example: 'Could you look after my plants?' }, gap: { field: 'example', text: 'look after', at: 10 } },
+  { id: 'd', order: 3, f: { word: '' } },
+];
+
+test('cards AI drafted start unticked, with the expression as the gap and words to find a picture', () => {
+  const ds = D.draftsFromAi([{ expression: ' pack a suitcase ', meaning: 'fill a bag for a trip', example: 'I always pack a suitcase the night before.', picture: 'open suitcase' }, { expression: 'Pack a suitcase', meaning: 'fill a bag for a trip', example: '' }, { expression: '', meaning: 'nothing' }]);
+  assert.equal(ds.length, 2, 'a draft with no words is dropped');
+  assert.deepEqual([ds[0].from, ds[0].keep, ds[0].expression, ds[0].hide, ds[0].find], ['ai', false, 'pack a suitcase', 'pack a suitcase', 'open suitcase']);
+  assert.equal(ds[1].dupOf, ds[0].id, 'a repeat is marked like any other');
+  assert.equal(D.gappedOf(ds[0]), 'I always ________ the night before.');
+  assert.deepEqual(D.rowsOf(ds, D.configFor(ds).places), [], 'nothing becomes a card until it is ticked');
+});
+
+test('Fill with AI sends only the words of cards that lack something', () => {
+  assert.deepEqual(D.fillable(SET, MINE), [
+    { id: 'a', expression: 'decision', meaning: '', example: '' },
+    { id: 'b', expression: 'put off', meaning: 'move to a later date', example: '' },
+    { id: 'c', expression: 'look after', meaning: '', example: 'Could you look after my plants?' },
+  ], 'plain words, no marks, and not the card with no words');
+  assert.equal(D.fillable(SET, MINE, 2).length, 2);
+  const full = [{ id: 'z', order: 0, f: { word: 'x y', meaning: 'm', example: 'x y here', pic: 'https://upload.wikimedia.org/p.jpg' } }];
+  assert.deepEqual(D.fillable({ ...SET, fields: [...SET.fields, { id: 'pic', name: 'Picture', type: 'image' }] }, full), [], 'a card with everything is left alone');
+});
+
+test('suggestions fill only what a card lacks, and only ticked ones change it', () => {
+  const got = [
+    { id: 'a', chunk: 'make a decision', meaning: 'choose what to do', example: 'I can’t make a decision about the job.', picture: 'crossroads' },
+    { id: 'b', chunk: '', meaning: 'AI’s meaning', example: 'We had to put off the trip.', picture: '' },
+    { id: 'c', chunk: '', meaning: 'take care of', example: 'AI’s example', picture: '' },
+    { id: 'nope', chunk: '', meaning: 'x', example: 'y', picture: '' },
+  ];
+  const ds = D.fillDrafts(SET, MINE, got);
+  assert.deepEqual(ds.map((d) => d.cardId), ['a', 'b', 'c'], 'only the teacher’s own cards');
+  assert.ok(ds.every((d) => !d.keep), 'nothing is accepted for the teacher');
+  const [a, b, c] = ds;
+  assert.deepEqual([a.expression, a.chunk, a.meaning, a.ai, a.find], ['decision', 'make a decision', 'choose what to do', ['meaning', 'example'], 'crossroads']);
+  assert.deepEqual([b.meaning, b.ai], ['move to a later date', ['example']], 'the teacher’s meaning is shown, not AI’s');
+  assert.deepEqual([c.example, c.ai], ['Could you look after my plants?', ['meaning']], 'the teacher’s example is shown, not AI’s');
+  const { places } = D.configFor(ds, SET);
+  assert.deepEqual(D.patchesOf(ds, places, SET, MINE), [], 'nothing changes until a suggestion is ticked');
+  // The teacher takes the chunk for the first card and ticks it and the second.
+  const kept = [{ ...a, expression: a.chunk, hide: a.chunk, keep: true, picture: 'https://upload.wikimedia.org/x.jpg', credit: '“Crossroads” by A. Walker, CC BY 4.0, via Wikimedia Commons.' }, { ...b, keep: true }, c];
+  const fitted = D.configFor(kept.filter((d) => d.keep), SET);
+  assert.equal(fitted.places.picture, 'pic', 'the set gets a place for the picture');
+  const patches = D.patchesOf(kept, fitted.places, SET, MINE);
+  assert.deepEqual(patches, [
+    { id: 'a', f: { word: 'make a decision', meaning: 'choose what to do', example: 'I can’t make a decision about the job.', pic: 'https://upload.wikimedia.org/x.jpg' }, gap: { field: 'example', text: 'make a decision', at: 8 }, credit: '“Crossroads” by A. Walker, CC BY 4.0, via Wikimedia Commons.' },
+    { id: 'b', f: { example: 'We had to put off the trip.' }, gap: { field: 'example', text: 'put off', at: 10 } },
+  ]);
+  assert.ok(!('word' in patches[1].f) && !('meaning' in patches[1].f), 'marked words and the teacher’s meaning are not rewritten');
+  // A set that leaves examples out is not given any.
+  const noEx = D.fillDrafts({ ...SET, roles: { example: null } }, MINE, got);
+  assert.ok(noEx.every((d) => !d.ai?.includes('example')));
+});

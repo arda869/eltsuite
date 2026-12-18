@@ -31,6 +31,12 @@ export type CardDraft = {
   // Another draft (or a card already in the set) with the same words and meaning.
   dupOf?: string;
   inSet?: boolean;
+  // Fill with AI: the teacher's card the suggestions are for, which parts AI wrote, the chunk it
+  // suggests in place of a single word, and the words to look for a picture with.
+  cardId?: string;
+  ai?: ('meaning' | 'example')[];
+  chunk?: string;
+  find?: string;
 };
 
 export const FROM_LABEL: Record<DraftFrom, string> = {
@@ -299,13 +305,14 @@ export function configFor(kept: CardDraft[], base?: FlashConfig): { cfg: FlashCo
 }
 
 // The kept drafts as card rows, in the teacher's words: never a rejected draft, never a repeat.
-export function rowsOf(drafts: CardDraft[], places: Places): { f: Record<string, CardValue>; gap?: CardGap; alts?: Record<string, string[]> }[] {
+export function rowsOf(drafts: CardDraft[], places: Places): { f: Record<string, CardValue>; gap?: CardGap; alts?: Record<string, string[]>; credit?: string }[] {
   return drafts.filter((d) => d.keep && !d.dupOf && !d.inSet && squash(d.expression)).map((d) => {
     const f: Record<string, CardValue> = { [places.target]: d.expression.trim() };
     if (places.meaning && d.meaning.trim()) f[places.meaning] = d.meaning.trim();
     if (places.example && d.example.trim()) f[places.example] = d.example.trim();
     if (places.ipa && d.ipa?.trim()) f[places.ipa] = d.ipa.trim().replace(/^\/|\/$/g, '');
-    if (places.picture && d.picture) f[places.picture] = d.picture;
+    const pictured = !!(places.picture && d.picture);
+    if (pictured) f[places.picture!] = d.picture!;
     let gap: CardGap | undefined;
     const ex = d.example.trim();
     if (places.example && ex && d.hide?.trim()) {
@@ -313,8 +320,91 @@ export function rowsOf(drafts: CardDraft[], places: Places): { f: Record<string,
       if (at && ex.slice(at.start, at.end).trim()) gap = { field: places.example, text: ex.slice(at.start, at.end), at: at.start };
     }
     const alts = (d.alts ?? []).map(squash).filter((a) => a && normal(a) !== normal(d.expression));
-    return { f, ...(gap ? { gap } : {}), ...(alts.length ? { alts: { [places.target]: alts } } : {}) };
+    return { f, ...(gap ? { gap } : {}), ...(alts.length ? { alts: { [places.target]: alts } } : {}), ...(pictured && d.credit ? { credit: d.credit } : {}) };
   });
+}
+
+// ------------------------------------------------------------------ drafts and suggestions from AI
+
+// Cards AI drafted from a request. None is kept until the teacher ticks it.
+export function draftsFromAi(cards: { expression: string; meaning: string; example: string; picture?: string }[]): CardDraft[] {
+  return markDuplicates(cards.filter((c) => squash(c.expression)).map((c) => ({
+    id: nextId(), from: 'ai' as const, keep: false,
+    expression: squash(c.expression), meaning: squash(c.meaning), example: squash(c.example), hide: squash(c.expression),
+    ...(squash(c.picture ?? '') ? { find: squash(c.picture ?? '') } : {}),
+  })));
+}
+
+const wordsOn = (cfg: FlashConfig, c: Card) => {
+  const r = rolesOf(cfg);
+  const pic = cfg.fields.find((f) => f.type === 'image')?.id;
+  return {
+    expression: r.target ? plainOf(c.f[r.target], { ipa: false }).trim() : '',
+    meaning: r.meaning ? plainOf(c.f[r.meaning], { ipa: false }).trim() : '',
+    example: r.example ? plainOf(c.f[r.example], { ipa: false }).trim() : '',
+    picture: pic && typeof c.f[pic] === 'string' ? (c.f[pic] as string) : '',
+  };
+};
+
+// The cards Fill with AI can help: they have their words, and no meaning, example or picture yet.
+// Only these words are sent; a set that leaves examples out is not asked for them.
+export function fillable(cfg: FlashConfig, cards: Card[], max = 30): { id: string; expression: string; meaning: string; example: string }[] {
+  const noExample = cfg.roles?.example === null;
+  return cards.map((c) => ({ id: c.id, ...wordsOn(cfg, c) }))
+    .filter((w) => w.expression && (!w.meaning || (!noExample && !w.example) || !w.picture))
+    .slice(0, max)
+    .map(({ id, expression, meaning, example }) => ({ id, expression, meaning, example }));
+}
+
+// AI's suggestions for the teacher's own cards, as drafts to check: the card's words as they are, with
+// what was suggested only where the card had nothing.
+export function fillDrafts(cfg: FlashConfig, cards: Card[], got: { id: string; chunk?: string; meaning?: string; example?: string; picture?: string }[]): CardDraft[] {
+  const noExample = cfg.roles?.example === null;
+  const out: CardDraft[] = [];
+  for (const g of got) {
+    const card = cards.find((c) => c.id === g.id);
+    if (!card) continue;
+    const w = wordsOn(cfg, card);
+    if (!w.expression) continue;
+    const meaning = w.meaning ? '' : squash(g.meaning ?? '');
+    const example = w.example || noExample ? '' : squash(g.example ?? '');
+    const find = w.picture ? '' : squash(g.picture ?? '');
+    const chunk = squash(g.chunk ?? '');
+    if (!meaning && !example && !find && !chunk) continue;
+    const ai: CardDraft['ai'] = [...(meaning ? ['meaning' as const] : []), ...(example ? ['example' as const] : [])];
+    out.push({
+      id: nextId(), from: 'ai', keep: false, cardId: card.id,
+      expression: w.expression, meaning: w.meaning || meaning, example: w.example || example,
+      hide: card.gap?.text || w.expression, source: w.meaning ? `${w.expression}: ${w.meaning}` : w.expression,
+      ...(ai.length ? { ai } : {}), ...(chunk ? { chunk } : {}), ...(find ? { find } : {}),
+    });
+  }
+  return out;
+}
+
+// What the ticked suggestions change on the teacher's cards: only words that differ from the card's
+// own, so marks on a card's text and anything the teacher left alone stay as they are.
+export function patchesOf(drafts: CardDraft[], places: Places, cfg: FlashConfig, cards: Card[]): { id: string; f?: Record<string, CardValue>; gap?: CardGap; credit?: string }[] {
+  const out: { id: string; f?: Record<string, CardValue>; gap?: CardGap; credit?: string }[] = [];
+  for (const d of drafts) {
+    const card = d.keep && d.cardId ? cards.find((c) => c.id === d.cardId) : undefined;
+    if (!card || !squash(d.expression)) continue;
+    const was = wordsOn(cfg, card);
+    const f: Record<string, CardValue> = {};
+    if (d.expression.trim() !== was.expression) f[places.target] = d.expression.trim();
+    if (places.meaning && d.meaning.trim() && d.meaning.trim() !== was.meaning) f[places.meaning] = d.meaning.trim();
+    const ex = d.example.trim();
+    if (places.example && ex && ex !== was.example) f[places.example] = ex;
+    if (places.picture && d.picture && d.picture !== was.picture) f[places.picture] = d.picture;
+    let gap: CardGap | undefined;
+    if (places.example && ex && !card.gap) {
+      const at = findWords(ex, (d.hide ?? d.expression).trim()) ?? findWords(ex, d.expression.trim());
+      if (at && ex.slice(at.start, at.end).trim()) gap = { field: places.example, text: ex.slice(at.start, at.end), at: at.start };
+    }
+    const credit = places.picture && d.picture && d.picture !== was.picture ? d.credit ?? '' : undefined;
+    if (Object.keys(f).length || gap || credit !== undefined) out.push({ id: card.id, ...(Object.keys(f).length ? { f } : {}), ...(gap ? { gap } : {}), ...(credit !== undefined ? { credit } : {}) });
+  }
+  return out;
 }
 
 // What a set already holds, for spotting repeats: its words and meanings.
