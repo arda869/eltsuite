@@ -34,6 +34,8 @@ const NODE = { type: 'calendar', attrs: { id: 'ui-cal', title: 'Find a time toge
 async function fitsPhone(p) {
   const wide = await p.evaluate(() => [...document.querySelectorAll('.cal-pair, .cal-pair *')].filter(x => { const r = x.getBoundingClientRect(); return r.width > 1 && !x.closest('.cal-grid') && (r.right > innerWidth + 1 || r.left < -1); }).map(x => `${x.tagName}.${String(x.className).slice(0, 40)}`));
   assert.deepEqual(wide, [], 'Find a time together fits a 390 px phone screen');
+  const grid = await p.locator('.cal-pair .cal-grid').first().evaluate(x => ({ scroll: x.scrollWidth, width: x.clientWidth, tags: [...x.querySelectorAll('.cal-free small')].filter(t => { const c = getComputedStyle(t.parentElement); return t.getBoundingClientRect().right > t.parentElement.getBoundingClientRect().right - parseFloat(c.borderRightWidth) - parseFloat(c.paddingRight) + 0.5; }).length }));
+  assert.ok(grid.scroll <= grid.width + 1, `a five-day week fits without scrolling sideways (${grid.scroll} > ${grid.width})`); assert.equal(grid.tags, 0, 'labels stay inside their cells');
 }
 const focus = (p, selector = '.cal-pair') => p.locator(selector).first().evaluate(x => x.scrollIntoView({ block: 'start' }));
 
@@ -98,7 +100,7 @@ try {
   await b.locator('.cal-pair-offer', { hasText: /Mia.* suggests/ }).waitFor();
   assert.match(await b.locator('.cal-pair-panel').innerText(), /You’re busy then\. Choose a free time and suggest it\./);
   assert.equal(await b.getByRole('button', { name: 'Confirm time' }).count(), 0);
-  await focus(b, '.cal-pair-panel'); await shot(b, '4.21-calendar-learner-b-busy');
+  await fitsPhone(b); await focus(b, '.cal-pair-panel'); await shot(b, '4.21-calendar-learner-b-busy');
   // Leo is busy, so he suggests Wednesday at 4 pm without saying why.
   await b.getByRole('button', { name: 'Wednesday, 4 pm to 5 pm, free' }).click();
   await b.getByRole('button', { name: 'Suggest Wednesday, 4 pm to 5 pm' }).click();
