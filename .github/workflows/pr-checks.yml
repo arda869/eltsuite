@@ -122,6 +122,8 @@ jobs:
         run: node test/communicative-writing-puzzles-ui.mjs
       - name: Snap and counters on a board on phones, in the editor and on paper (Firebase simulated)
         run: node test/communicative-games-ui.mjs
+      - name: Find a time together on phones, in the editor and on paper (Firebase simulated)
+        run: node test/calendar-pair-ui.mjs
       - name: Clock and Set the time on a phone, in the editor and on paper (Firebase simulated)
         run: |
           node --test test/clock.mjs
