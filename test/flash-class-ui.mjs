@@ -7,6 +7,11 @@
 //   5 one action reminds only the learners who haven't started
 //   6 the hardest phrases count learners, and chosen phrases become a quiz or a pair task saved as a
 //     new lesson draft with exactly those phrases, no names or scores; Cancel changes nothing
+//   7 Add to the task has a Flashcards group: each way to use the cards is its own element, and a
+//     learner's Match pairs go to their record as game answers, apart from recall
+//   8 Flashcards race in Teach live: teams on the classroom screen, questions on learners' phones,
+//     each learner's answers saved as race answers and shown in the teacher's progress view
+//   9 Race turns on one device for each team are not added to the learner signed in
 // Run: node test/flash-class-ui.mjs               (starts Vite on FLASH_PORT, 5303 by default)
 //      node test/flash-class-ui.mjs --only=remind (cases whose name includes the words)
 //      node test/flash-class-ui.mjs --shots=DIR   (also saves screenshots of each finished state in DIR)
@@ -157,6 +162,34 @@ const clean = (t) => t.replace(/\s+/g, ' ').trim();
 const rowOf = (p, name) => p.locator('.deck-table tbody tr', { has: p.locator('.deck-name-n', { hasText: new RegExp('^' + name) }) });
 
 const TRAVEL = [['itinerary', 'a plan of a journey'], ['boarding pass', 'the card you show to get on a plane'], ['customs', 'where bags are checked at a border'], ['delay', 'when something is late'], ['aisle seat', 'a seat next to the walkway'], ['luggage', 'the bags you travel with']];
+
+
+// A lesson in the demo class with one task holding a flashcard set as a lesson element.
+const lessonWith = (s, set, title, use) => s.p.evaluate(async ({ set, classId, title, use }) => {
+  const { takeDeck } = await import('/src/flash/deck.ts');
+  const { addItem } = await import('/src/lib/classes.ts');
+  const { addTask } = await import('/src/lib/tasks.ts');
+  const item = await addItem(classId, null, title, 0, 'lesson');
+  const el = 'd' + Math.random().toString(36).slice(2, 9);
+  await addTask(classId, item, 0, 'task', { title: 'Words for the trip', instructions: '', content: { type: 'doc', content: [{ type: 'flashDeck', attrs: { id: el, deck: await takeDeck(set), use } }, { type: 'paragraph' }] } });
+  return { item, key: 'n_' + el };
+}, { set, classId: s.demo.classId, title, use });
+const teach = async (s, item) => {
+  await s.p.goto(`${base}/class/${s.demo.classId}/lesson/${item}`);
+  await s.p.locator('.mode-btn').click();
+  await s.p.getByRole('menuitemradio', { name: /Teaching/ }).click();
+  await s.p.waitForFunction((k) => JSON.parse(localStorage.getItem('mockfs'))[k]?.teaching === true, `classes/${s.demo.classId}/live/state`);
+};
+const raceNow = (p, c) => p.evaluate((c) => JSON.parse(localStorage.getItem('mockrtdb') || '{}').sessions?.[c]?.race ?? null, c);
+const startRaceUi = async (s, who) => {
+  await s.p.getByRole('button', { name: /^Activities/ }).click();
+  await s.p.getByRole('menuitem', { name: /Flashcards race/ }).click();
+  const dlg = s.p.getByRole('dialog', { name: 'Flashcards race' });
+  await dlg.waitFor();
+  await dlg.getByRole('radio', { name: who, exact: true }).click();
+  await dlg.getByLabel('Teams').selectOption('2');
+  return dlg;
+};
 
 const cases = {
   async '1 Giving a set to a class: the teacher chooses what counts as done and writes a one-sentence goal'(s) {
@@ -534,6 +567,185 @@ const cases = {
     for (const w of ['boarding pass', 'customs', 'delay']) assert.ok(!all2.includes(w), `the pair task has no “${w}”`);
     for (const n of names) assert.ok(!all2.includes(n), `the pair task names ${n}`);
     await s.p.getByRole('button', { name: 'Close', exact: true }).click();
+  },
+  async '7 Add to the task has a Flashcards group, and Match pairs are saved as game answers'(s) {
+    const set = await seedSet(s.p, 'Inline words', TRAVEL);
+    await s.p.goto(`${base}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
+    const editor = s.p.locator('.task-editor .ProseMirror').first();
+    await editor.waitFor({ timeout: 60000 });
+    await s.p.locator('.frame-veil').waitFor({ state: 'hidden' }).catch(() => {});
+    await editor.click();
+    await editor.press(await s.p.evaluate(() => navigator.platform.startsWith('Mac') ? 'Meta+ArrowDown' : 'Control+End'));
+    await s.p.getByRole('button', { name: 'Everything you can add, with pictures' }).first().click();
+    await s.p.getByRole('navigation', { name: 'Groups' }).getByRole('button', { name: /^Flashcards/ }).click();
+    const titles = await s.p.locator('.gallery-card .gallery-title').allInnerTexts();
+    assert.deepEqual(titles, ['Flashcards', 'Turn the cards over', 'Match the cards', 'Choose, then write', 'Write the word', 'Listen and write', 'Flashcards test', 'Flashcards race']);
+    await shot(s.p, '3.03-flashcards-group-in-add-to-the-task');
+    await s.p.locator('.gallery-card', { has: s.p.locator('.gallery-title', { hasText: /^Match the cards$/ }) }).click();
+    const node = s.p.locator('.deck-node').last();
+    await node.locator('.block-label', { hasText: 'Match the cards' }).waitFor();
+    await node.locator('.deck-pick-b', { hasText: 'Inline words' }).click();
+    await node.locator('.deck-head', { hasText: '6 cards' }).waitFor();
+    const attrs = await editor.evaluate((el) => el.editor.getJSON().content.filter((n) => n.type === 'flashDeck').pop()?.attrs);
+    assert.deepEqual(attrs.use.ways, ['match'], 'the element starts with Match only');
+    assert.equal(attrs.use.who, 'individual');
+    await node.scrollIntoViewIfNeeded();
+    await shot(s.p, '3.03-match-the-cards-element-in-a-lesson');
+    // Take the element out again, so the demo lesson is as it was.
+    await node.getByRole('button', { name: 'Remove', exact: true }).first().click();
+    // A learner in a lesson with the element goes straight into Match. Each pair is a game answer.
+    const { item, key } = await lessonWith(s, set, 'Match lesson', { ways: ['match'], who: 'individual', ask: 'back' });
+    const mia = await as(s, 'Mia', `/learn/${item}`, PHONE);
+    try {
+      await mia.getByText('Match the pairs', { exact: true }).waitFor({ timeout: 60000 });
+      await mia.getByRole('button', { name: 'Start', exact: true }).click();
+      await mia.locator('.st-match').waitFor();
+      await shot(mia, '3.03-match-element-as-a-learner-phone');
+      for (const [w, m] of TRAVEL.slice(0, 2)) {
+        await mia.locator('.st-tile', { hasText: new RegExp('^' + w + '$') }).first().click();
+        await mia.locator('.st-tile', { hasText: new RegExp('^' + m + '$') }).first().click();
+      }
+      await mia.waitForTimeout(600);
+    } finally { await mia.close(); }
+    const rec = await recordOf(s.p, s.demo.classId, key, 'Mia');
+    assert.ok(rec, 'Mia’s record is saved in the class');
+    const games = Object.values(rec.cards).reduce((n, p) => n + (p.ev?.game?.r ?? 0), 0);
+    assert.equal(games, 2, 'two pairs, two game answers');
+    for (const p of Object.values(rec.cards)) {
+      assert.ok(!p.ev?.unaided?.r && !p.ev?.assisted?.r, 'a game answer is not recall');
+      assert.equal(p.box ?? 0, 0, 'a game answer moves nothing in Review');
+    }
+  },
+
+  async '8 Flashcards race in Teach live: teams on the classroom screen, questions on phones, answers saved as race answers'(s) {
+    const set = await seedSet(s.p, 'Race words', TRAVEL);
+    const c = s.demo.classId;
+    const { item, key } = await lessonWith(s, set, 'Race lesson', { ways: ['flashcards', 'match'], who: 'class', ask: 'back', race: true });
+    const mia = await as(s, 'Mia', `/learn/${item}`, PHONE);
+    const leo = await as(s, 'Leo', `/learn/${item}`, PHONE);
+    try {
+      await teach(s, item);
+      // The learners are in the lesson before the teams are made.
+      await s.p.waitForFunction(() => document.body.innerText.match(/(\d+) of \d+ in this lesson/)?.[1] >= 2, null, { timeout: 60000 }).catch(() => {});
+      const dlg = await startRaceUi(s, 'Each learner on their phone');
+      await dlg.getByText('Each learner answers. A team scores the share of its members who are right.').waitFor();
+      await accessible(s.p, 'Setting up a race', '.race-setup');
+      await shot(s.p, '3.03-race-setup');
+      await dlg.getByRole('button', { name: 'Start the race', exact: true }).click();
+      const screen = s.p.locator('.race-screen');
+      await screen.waitFor();
+      let r = await raceNow(s.p, c);
+      assert.equal(r.deckKey, key);
+      assert.ok(Object.keys(r.teams).length >= 1, 'the learners in the lesson are in teams');
+      assert.ok(r.qs.every((q) => !('answer' in q) && !('right' in q)), 'phones are not sent the answers');
+      assert.ok(!r.right);
+      // Make sure Mia and Leo are in different teams, whatever the mix.
+      const learnerIds = await s.p.evaluate(() => { const fs = JSON.parse(localStorage.getItem('mockfs')); return Object.fromEntries(Object.entries(fs).filter(([k, v]) => k.startsWith('users/') && v.role === 'learner').map(([, v]) => [String(v.displayName).split(' ')[0], v.learnerId])); });
+      const teams = Object.entries(r.teams);
+      const inTeam = (id) => teams.find(([, t]) => (t.members ?? []).includes(id));
+      if (!inTeam(learnerIds.Mia) || !inTeam(learnerIds.Leo) || inTeam(learnerIds.Mia)[0] === inTeam(learnerIds.Leo)[0]) {
+        await s.p.evaluate(async ({ c, a, b }) => { const { patchRace } = await import('/src/flash/raceLive.ts'); await patchRace(c, { teams: { t0: { name: 'Orange', color: '#c9772f', members: [a] }, t1: { name: 'Blue', color: '#2f5fa8', members: [b] } } }); }, { c, a: learnerIds.Mia, b: learnerIds.Leo });
+      }
+      await mia.getByText(/^You’re in team /).waitFor({ timeout: 30000 });
+      await screen.getByRole('button', { name: 'Ask the first question', exact: true }).waitFor();
+      await shot(s.p, '3.03-race-teams-on-the-classroom-screen');
+      await shot(mia, '3.03-race-team-on-a-phone');
+      await screen.getByRole('button', { name: 'Ask the first question', exact: true }).click();
+      r = await raceNow(s.p, c);
+      const q = r.qs[0];
+      const right = TRAVEL.find(([w]) => w === q.prompt)[1];
+      const wrong = q.options.find((o) => o !== right);
+      await mia.locator('.rp-big', { hasText: q.prompt }).waitFor();
+      await shot(s.p, '3.03-race-question-on-the-classroom-screen');
+      await accessible(mia, 'A race question on a phone', '.race-phone');
+      await mia.getByRole('button', { name: new RegExp(right + '$') }).click();
+      await mia.getByText('Your answer is in. Wait for the others.').waitFor();
+      await shot(mia, '3.03-race-question-on-a-phone');
+      await leo.getByRole('button', { name: new RegExp(wrong.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$') }).click();
+      // Everyone in a team has answered: the answer shows by itself (or the teacher shows it).
+      await s.p.waitForTimeout(800);
+      if ((await raceNow(s.p, c)).phase === 'question') await screen.getByRole('button', { name: 'Show the answer', exact: true }).click();
+      await screen.getByText(`The answer is “${right}”.`).waitFor();
+      await mia.getByText('Right.', { exact: true }).waitFor();
+      await leo.getByText(`Not this time. The answer is “${right}”.`).waitFor();
+      await shot(s.p, '3.03-race-answer-and-scores');
+      await shot(mia, '3.03-race-right-on-a-phone');
+      // Each learner's answer is in their own record, as a race answer: nothing else moved.
+      await s.p.waitForTimeout(600);
+      // The stand-in for Firestore keeps the whole store in one browser entry, so two tabs saving at
+      // the same moment can lose one write (the real service keeps both). A phone that opens the
+      // race again saves the same answer again, once, under the same id: that is used here.
+      for (const [name, pg] of [['Mia', mia], ['Leo', leo]]) {
+        if (await recordOf(s.p, c, key, name)) continue;
+        await pg.reload();
+        await pg.locator('.rp-say').waitFor({ timeout: 60000 });
+        await s.p.waitForTimeout(800);
+      }
+      const recM = await recordOf(s.p, c, key, 'Mia'), recL = await recordOf(s.p, c, key, 'Leo');
+      assert.deepEqual(recM.cards[q.card].ev.race, { r: 1, w: 0 });
+      assert.deepEqual(recL.cards[q.card].ev.race, { r: 0, w: 1 });
+      for (const p of [recM.cards[q.card], recL.cards[q.card]]) {
+        assert.ok(!p.ev.unaided?.r && !p.ev.assisted?.r, 'a race answer is not recall');
+        assert.equal(p.box ?? 0, 0, 'a race answer moves nothing in Review');
+      }
+      assert.equal(recM.cards[q.card].log.at(-1).src, 'race');
+      // On to the end.
+      for (let n = 1; ; n++) {
+        const now = await raceNow(s.p, c);
+        if (now.i + 1 >= now.qs.length) { await screen.getByRole('button', { name: 'See the results', exact: true }).click(); break; }
+        await screen.getByRole('button', { name: 'Next question', exact: true }).click();
+        await screen.getByRole('button', { name: 'Show the answer', exact: true }).click();
+        await screen.getByRole('button', { name: /^(Next question|See the results)$/ }).waitFor();
+        if (n > 20) throw Error('the race never ended');
+      }
+      await screen.locator('.race-podium').waitFor();
+      await mia.getByText(/^Your team came /).waitFor();
+      await shot(s.p, '3.03-race-results');
+      await shot(mia, '3.03-race-results-on-a-phone');
+      await screen.getByRole('button', { name: 'Close the race', exact: true }).click();
+      await screen.waitFor({ state: 'hidden' });
+      assert.equal(await raceNow(s.p, c), null, 'the race is over');
+      await mia.locator('.race-phone').waitFor({ state: 'hidden' });
+      // The teacher's progress view of the race element has each learner's race answers, apart.
+      const deck = s.p.locator('.deck-play').first();
+      await deck.getByRole('tab', { name: 'Learners’ progress' }).click();
+      await deck.locator('th', { hasText: 'Race and games' }).waitFor();
+      assert.match(clean(await rowOf(s.p, 'Mia').innerText()), /Race: 1 of 1 right/);
+      assert.match(clean(await rowOf(s.p, 'Leo').innerText()), /Race: 0 of 1 right/);
+      await deck.scrollIntoViewIfNeeded();
+      await shot(s.p, '3.03-race-answers-in-the-teachers-progress-view');
+    } finally { await mia.close(); await leo.close(); await s.p.evaluate(async (c) => { const { endRace } = await import('/src/flash/raceLive.ts'); await endRace(c); }, c); }
+  },
+
+  async '9 Race turns on one device for each team are not added to the learner signed in'(s) {
+    const set = await seedSet(s.p, 'Team race words', TRAVEL);
+    const c = s.demo.classId;
+    const { item, key } = await lessonWith(s, set, 'Team race lesson', { ways: ['flashcards'], who: 'class', ask: 'back', race: true });
+    const mia = await as(s, 'Mia', `/learn/${item}`, PHONE);
+    try {
+      await teach(s, item);
+      const dlg = await startRaceUi(s, 'One device for each team');
+      await dlg.getByText('Turns on a shared device aren’t added to any learner’s progress.', { exact: false }).waitFor();
+      await dlg.getByRole('button', { name: 'Start the race', exact: true }).click();
+      const screen = s.p.locator('.race-screen');
+      await screen.waitFor();
+      const miaId = await s.p.evaluate(() => Object.values(JSON.parse(localStorage.getItem('mockfs'))).find((v) => v.role === 'learner' && String(v.displayName).startsWith('Mia')).learnerId);
+      await s.p.evaluate(async ({ c, a }) => { const { patchRace } = await import('/src/flash/raceLive.ts'); await patchRace(c, { teams: { t0: { name: 'Orange', color: '#c9772f', members: [a] }, t1: { name: 'Blue', color: '#2f5fa8', members: ['nobody'] } } }); }, { c, a: miaId });
+      await mia.getByText('Sit with your team. One of you answers for the team.').waitFor({ timeout: 30000 });
+      await screen.getByRole('button', { name: 'Ask the first question', exact: true }).click();
+      const r = await raceNow(s.p, c);
+      const right = TRAVEL.find(([w]) => w === r.qs[0].prompt)[1];
+      await mia.getByRole('button', { name: new RegExp(right + '$') }).click();
+      await s.p.waitForTimeout(600);
+      if ((await raceNow(s.p, c)).phase === 'question') await screen.getByRole('button', { name: 'Show the answer', exact: true }).click();
+      await mia.getByText('Right.', { exact: true }).waitFor();
+      await s.p.waitForTimeout(600);
+      assert.equal(await recordOf(s.p, c, key, 'Mia'), undefined, 'nothing is saved to Mia for a team’s turn');
+      assert.ok((await raceNow(s.p, c)).scores.t0 > 0, 'the team still scores');
+      await screen.getByRole('button', { name: 'End the race', exact: true }).click();
+      await s.p.getByRole('button', { name: 'End the race', exact: true }).last().click();
+      await screen.waitFor({ state: 'hidden' });
+    } finally { await mia.close(); await s.p.evaluate(async (c) => { const { endRace } = await import('/src/flash/raceLive.ts'); await endRace(c); }, c); }
   },
 };
 
