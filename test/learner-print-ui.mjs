@@ -59,7 +59,8 @@ try {
     const fs = JSON.parse(localStorage.getItem('mockfs'));
     const cid = demo.classId;
     const item = fs[`classes/${cid}/items/${demo.itemId}`];
-    fs[`classes/${cid}/items/${ITEM}`] = { ...item, type: 'lesson', title: 'Holiday stories', order: 95, hidden: false, locked: false, taskCount: 1, schedule: null };
+    // A face-to-face lesson: the teacher's Worksheet… is for lessons that are printed (src/lib/lessonMode.ts).
+    fs[`classes/${cid}/items/${ITEM}`] = { ...item, type: 'lesson', mode: 'f2f', title: 'Holiday stories', order: 95, hidden: false, locked: false, taskCount: 1, schedule: null };
     fs[`classes/${cid}/items/${ITEM}/tasks/${TASK}`] = { kind: 'task', title: 'Past simple', instructions: 'Complete the sentences.', order: 0, hidden: false, locked: false, content };
     fs[`classes/${cid}/items/${ITEM}/tasks/${TASK}/private/key`] = key;
     const [path, mia] = Object.entries(fs).find(([k, v]) => k.startsWith(`classes/${cid}/members/`) && v.displayName === 'Mia Chan');
