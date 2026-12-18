@@ -34,10 +34,19 @@ const open: HTMLElement[] = [];
 export function useWindowKeys(box: RefObject<HTMLElement | null>, onClose: () => void, { initial, enabled = true }: { initial?: string; enabled?: boolean } = {}) {
   const close = useRef(onClose);
   close.current = onClose;
+  // What had focus before the window opened, read while it is first drawn (a field inside with
+  // autoFocus takes focus before effects run).
+  const before = useRef<HTMLElement | null>(null);
+  const shown = useRef(false);
+  if (enabled && !shown.current) {
+    const now = typeof document !== 'undefined' ? document.activeElement : null;
+    before.current = now instanceof HTMLElement && now !== document.body && !box.current?.contains(now) ? now : null;
+  }
+  shown.current = enabled;
   useEffect(() => {
     const el = box.current;
     if (!enabled || !el) return;
-    const previous = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
+    const previous = before.current;
     open.push(el);
     const frame = window.requestAnimationFrame(() => {
       if (el.contains(document.activeElement)) return;
@@ -220,7 +229,11 @@ export function WinRail<K extends string>({ items, value, onChange, label, numbe
   const ref = useRef<HTMLElement>(null);
   const move = (to: number) => {
     const live = items.filter((i) => !i.disabled);
-    const at = live.findIndex((i) => i.k === value);
+    // From the tab that has focus (or the one chosen).
+    const focused = (document.activeElement as HTMLElement | null)?.closest?.('[role="tab"]');
+    const tabs = Array.from(ref.current?.querySelectorAll('[role="tab"]') ?? []);
+    const from = focused && tabs.includes(focused) ? items[tabs.indexOf(focused)]?.k : value;
+    const at = live.findIndex((i) => i.k === from);
     const next = live[(to === Infinity ? live.length - 1 : to === -Infinity ? 0 : (at + to + live.length) % live.length)];
     if (!next) return;
     onChange(next.k);
@@ -328,7 +341,7 @@ export function Avatar({ name, seed, kind, size = 28 }: { name: string; seed?: s
   for (const ch of key) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   const bg = kind === 'email' ? '#6f6a63' : FACE_COLOURS[h % FACE_COLOURS.length];
   return (
-    <span className="pp-av" style={{ background: bg, width: size, height: size, fontSize: Math.round(size * 0.38) }} aria-hidden="true">
+    <span className="wpp-av" style={{ background: bg, width: size, height: size, fontSize: Math.round(size * 0.38) }} aria-hidden="true">
       {kind === 'email' ? '@' : kind === 'chat' ? <UiIcon name="message" size={Math.round(size * 0.55)} /> : kind === 'class' ? <UiIcon name="groups" size={Math.round(size * 0.55)} /> : initialsOf(name)}
     </span>
   );
@@ -338,10 +351,10 @@ export function Avatar({ name, seed, kind, size = 28 }: { name: string; seed?: s
  * whatever goes on the right (a role, what they can do). */
 export function PersonRow({ face, name, sub, right, kind, seed }: { face?: ReactNode; name: ReactNode; sub?: ReactNode; right?: ReactNode; kind?: PersonOption['kind']; seed?: string }) {
   return (
-    <div className="pp-row">
-      <span className="pp-face">{face ?? <Avatar name={typeof name === 'string' ? name : seed ?? '?'} seed={seed} kind={kind} />}</span>
-      <span className="pp-who"><b>{name}</b>{sub && <span>{sub}</span>}</span>
-      {right && <span className="pp-right">{right}</span>}
+    <div className="wpp-row">
+      <span className="wpp-face">{face ?? <Avatar name={typeof name === 'string' ? name : seed ?? '?'} seed={seed} kind={kind} />}</span>
+      <span className="wpp-who"><b>{name}</b>{sub && <span>{sub}</span>}</span>
+      {right && <span className="wpp-right">{right}</span>}
     </div>
   );
 }
@@ -351,10 +364,10 @@ export function PersonRow({ face, name, sub, right, kind, seed }: { face?: React
  * chips in the field; Backspace in an empty field takes the last one off. Up and Down move through
  * the list, Enter chooses. With `emails`, an email address can be typed, or a list of them pasted.
  *  - inline (default): the list is always under the field, with a tick by the people chosen.
- *  - popup: the list opens under the field while it is in use (the Share window).
+ *  - popup: the list opens under the field when it is clicked or typed in (the Share window).
  *  - single: choosing one person is the whole job (no chips): a mention, a classmate.
  */
-export function PeoplePicker({ options, picked = [], onPick, onUnpick, label = 'Search a name, class or email', placeholder = 'Search a name, class or email…', emails, emailOption, popup, single, loading, empty, autoFocus, field, max = popup ? 8 : 200, initialQuery = '' }: {
+export function PeoplePicker({ options, picked = [], onPick, onUnpick, label = 'Search a name, class or email', placeholder = 'Search a name, class or email…', emails, emailOption, popup, single, loading, empty, autoFocus, field, max = popup ? 8 : 200, initialQuery = '', groupToggle }: {
   options: PersonOption[];
   picked?: PersonOption[];
   onPick: (p: PersonOption) => void;
@@ -373,6 +386,8 @@ export function PeoplePicker({ options, picked = [], onPick, onUnpick, label = '
   field?: ReactNode;
   max?: number;
   initialQuery?: string;
+  /** Everyone (or None) beside each group's heading: a whole class at once. */
+  groupToggle?: boolean;
 }) {
   const [q, setQ] = useState(initialQuery);
   const [hi, setHi] = useState(0);
@@ -414,12 +429,21 @@ export function PeoplePicker({ options, picked = [], onPick, onUnpick, label = '
   }
   const optionId = (p: PersonOption) => `${listId}-${p.key.replace(/[^\w-]/g, '_')}`;
   const list = (
-    <div className={'pp-list' + (popup ? ' pp-pop' : '')} id={listId} role="listbox" aria-label={label} aria-multiselectable={!single && !popup ? true : undefined}>
-      {loading && !found.length && <p className="pp-empty" role="status">One moment…</p>}
-      {!loading && !found.length && <p className="pp-empty">{s ? <>No one found for “{q.trim()}”.{emails ? ' Type a whole email address to add someone new.' : ''}</> : empty ?? 'No one to choose yet.'}</p>}
+    <div className={'wpp-list' + (popup ? ' wpp-pop' : '')} id={listId} role="listbox" aria-label={label} aria-multiselectable={!single && !popup ? true : undefined}>
+      {loading && !found.length && <p className="wpp-empty" role="status">One moment…</p>}
+      {!loading && !found.length && <p className="wpp-empty">{s ? <>No one found for “{q.trim()}”.{emails ? ' Type a whole email address to add someone new.' : ''}</> : empty ?? 'No one to choose yet.'}</p>}
       {groups.map((g, gi) => (
-        <div key={g.name + gi} className="pp-grp" role="group" aria-label={g.name || undefined}>
-          {g.name && <span className="pp-grp-h" aria-hidden="true">{g.name}</span>}
+        <div key={g.name + gi} className="wpp-grp" role="group" aria-label={g.name || undefined}>
+          {g.name && (
+            <span className="wpp-grp-h">
+              <span aria-hidden="true">{g.name}</span>
+              {groupToggle && !single && !popup && g.rows.filter((r) => !r.disabled).length > 1 && (() => {
+                const rows = g.rows.filter((r) => !r.disabled);
+                const all = rows.every((r) => chosen.has(r.key));
+                return <button type="button" className="wpp-grp-all" onClick={() => rows.forEach((r) => (all ? onUnpick?.(r.key) : !chosen.has(r.key) && onPick(r)))} aria-label={`${all ? 'Choose no one in' : 'Choose everyone in'} ${g.name}`}>{all ? 'None' : 'Everyone'}</button>;
+              })()}
+            </span>
+          )}
           {g.rows.map((p) => {
             const i = found.indexOf(p);
             const on = chosen.has(p.key);
@@ -430,12 +454,12 @@ export function PeoplePicker({ options, picked = [], onPick, onUnpick, label = '
                 role="option"
                 aria-selected={single || popup ? i === at : on}
                 aria-disabled={p.disabled || undefined}
-                className={'pp-opt' + (i === at ? ' hi' : '') + (on ? ' on' : '') + (p.disabled ? ' off' : '')}
+                className={'wpp-opt' + (i === at ? ' hi' : '') + (on ? ' on' : '') + (p.disabled ? ' off' : '')}
                 onMouseDown={(e) => e.preventDefault()}
                 onMouseMove={() => setHi(i)}
                 onClick={() => choose(p)}
               >
-                <PersonRow face={p.face} name={p.name} sub={p.sub} kind={p.kind} seed={p.key} right={<>{p.meta}{!single && !popup && <span className="pp-tick" aria-hidden="true">{on ? <UiIcon name="check" size={15} /> : null}</span>}</>} />
+                <PersonRow face={p.face} name={p.name} sub={p.sub} kind={p.kind} seed={p.key} right={<>{p.meta}{!single && !popup && <span className="wpp-tick" aria-hidden="true">{on ? <UiIcon name="check" size={15} /> : null}</span>}</>} />
               </div>
             );
           })}
@@ -444,13 +468,13 @@ export function PeoplePicker({ options, picked = [], onPick, onUnpick, label = '
     </div>
   );
   return (
-    <div className={'pp' + (popup ? ' pp-popup' : '') + (single ? ' pp-single' : '')}>
-      <div className="pp-field" onMouseDown={(e) => { if (e.target === e.currentTarget) { e.preventDefault(); input.current?.focus(); } }}>
-        <span className="pp-search" aria-hidden="true"><UiIcon name="search" size={16} /></span>
+    <div className={'wpp' + (popup ? ' wpp-popup' : '') + (single ? ' wpp-single' : '')}>
+      <div className="wpp-field" onMouseDown={(e) => { if (e.target === e.currentTarget) { e.preventDefault(); input.current?.focus(); } }}>
+        <span className="wpp-search" aria-hidden="true"><UiIcon name="search" size={16} /></span>
         {!single && picked.map((p) => (
-          <span key={p.key} className="pp-chip">
-            {p.face ? <span className="pp-chip-face">{p.face}</span> : <Avatar name={p.name} seed={p.key} kind={p.kind} size={22} />}
-            <span className="pp-chip-name">{p.name}</span>
+          <span key={p.key} className="wpp-chip">
+            {p.face ? <span className="wpp-chip-face">{p.face}</span> : <Avatar name={p.name} seed={p.key} kind={p.kind} size={22} />}
+            <span className="wpp-chip-name">{p.name}</span>
             {onUnpick && <button type="button" aria-label={`Remove ${p.name}`} onClick={() => { onUnpick(p.key); input.current?.focus(); }}><WinCloseIcon /></button>}
           </span>
         ))}
@@ -469,7 +493,8 @@ export function PeoplePicker({ options, picked = [], onPick, onUnpick, label = '
           autoComplete="off"
           spellCheck={false}
           onChange={(e) => { setQ(e.target.value); setOpen(true); }}
-          onFocus={() => setOpen(true)}
+          onFocus={() => { if (!popup) setOpen(true); }}
+          onClick={() => setOpen(true)}
           onBlur={() => { if (popup) window.setTimeout(() => setOpen(false), 120); }}
           onPaste={(e: ReactClipboardEvent<HTMLInputElement>) => {
             if (!emails) return;
@@ -492,7 +517,7 @@ export function PeoplePicker({ options, picked = [], onPick, onUnpick, label = '
             }
           }}
         />
-        {field && <span className="pp-field-end">{field}</span>}
+        {field && <span className="wpp-field-end">{field}</span>}
       </div>
       {shown && list}
     </div>

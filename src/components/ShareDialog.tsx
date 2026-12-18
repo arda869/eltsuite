@@ -70,7 +70,7 @@ export function ShareDialog({ what, onClose }: { what: ShareWhat; onClose: () =>
       <AddPeople
         placeholder="Add colleagues"
         loading={colleagues === null}
-        options={(colleagues ?? []).map((c) => ({ key: c.id, name: c.name }))}
+        options={(colleagues ?? []).filter((c) => !people.includes(c.id)).map((c) => ({ key: c.id, name: c.name, sub: 'Colleague' }))}
         picked={[]}
         onPick={(o) => { setPeople((p) => (p.includes(o.key) ? p : [...p, o.key])); setMode('people'); }}
         onUnpick={() => {}}
