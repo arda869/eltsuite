@@ -10,8 +10,8 @@ import { ask, tell } from '../lib/ask';
 import type { SharedDoc } from '../lib/sharedDocs';
 import { openMenu, openMenuAt, type MenuItem } from '../components/ContextMenu';
 import { UiIcon } from '../components/UiIcon';
-import { clean, elsCol, ensureFont, loadPicture, pagesCol, saveMeta, storePicture, useDesign, VIEWS, type ArtView, type DPage, type El } from './model';
-import { artKey, bounds, corners, drawPage, hit, isLine, labelEnd, sceneKey, textBox, textHeight, type View } from './render';
+import { clean, elsCol, ensureFont, loadPicture, pagesCol, saveMeta, storePicture, useDesign, VIEWS, type ArtView, type DPage, type El, type PrintSettings } from './model';
+import { artKey, bounds, corners, drawPage, hit, isLine, labelEnd, layoutText, sceneKey, textBox, textHeight, type View } from './render';
 import { artImage, qrImage, sceneImage } from './assets';
 import { useEdits } from './useHistory';
 import type { Tpl } from './templates';
@@ -24,6 +24,7 @@ import { bubbleFor, settle, standAt, standsOnGround } from './scene';
 import { dragging, isOurs, type Payload } from './dnd';
 import { FACES, POSES, THINGS } from './art/art';
 import { CharacterBar } from './CharacterBar';
+import type { Measure } from './textFit';
 import './design.css';
 
 export type Tool = 'select' | 'hand' | 'pen' | 'marker' | 'highlighter' | 'eraser' | 'label' | 'magic' | 'crop';
@@ -70,7 +71,19 @@ export type Ctx = {
   // Something dragged from a drawer and dropped on the page.
   drop: (p: Payload, at: { x: number; y: number }) => Promise<void>;
   speak: (who: El, kind?: 'speech' | 'thought') => void;
+  // print and checks (5.02)
+  print: PrintSettings;
+  setPrint: (p: Partial<PrintSettings>) => void;
+  openWin: (w: Win) => void;
+  // Goes to a thing: its page, selected, in view, and said aloud.
+  reveal: (id: string) => void;
+  failed: Set<string>; // pictures that couldn't load
+  retryPictures: () => void;
+  measure: Measure;
+  grey: boolean;
+  setGrey: (on: boolean) => void;
 };
+export type Win = '' | 'resize' | 'export' | 'bulk';
 export type PictureOpts = {
   into?: string; // the frame (on any page) to fill
   credit?: string;
@@ -132,6 +145,18 @@ export function DesignFile({ d, canEdit, toolSlot }: { d: SharedDoc; canEdit: bo
   const [ghost, setGhost] = useState<{ x: number; y: number; w: number; h: number; scene: boolean } | null>(null);
   const accent = meta.accent ?? '#c8764a';
   const [fontTick, setFontTick] = useState(0);
+  // Print tools (5.02): the window open, greyscale, the guides and safe area, pictures that failed.
+  const [win, setWin] = useState<Win>('');
+  const [grey, setGrey] = useState(false);
+  const [failed, setFailed] = useState<Set<string>>(() => new Set());
+  const [picTry, setPicTry] = useState(0);
+  const [said, setSaid] = useState('');
+  const print = useMemo(() => meta.print ?? {}, [meta.print]);
+  const setPrint = useCallback((p: Partial<PrintSettings>) => void saveMeta(d.id, { print: { ...print, ...p } }).catch(() => {}), [d.id, print]);
+  const measure = useCallback<Measure>((e, w) => {
+    const r = layoutText(e, w);
+    return { lines: r.lines, lh: r.lh };
+  }, [fontTick]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Pictures, people and things, and QR codes, loaded as they're needed.
   const [imgs, setImgs] = useState<Map<string, CanvasImageSource>>(() => new Map());
@@ -152,17 +177,23 @@ export function DesignFile({ d, canEdit, toolSlot }: { d: SharedDoc; canEdit: bo
     const uniq = [...new Map(need).entries()];
     if (!uniq.length) return;
     let on = true;
-    void Promise.all(uniq.map(([k, f]) => f().then((im) => [k, im] as const, () => null))).then((got) => {
+    void Promise.all(uniq.map(([k, f]) => f().then((im) => [k, im] as const, () => [k, null] as const))).then((got) => {
       if (!on) return;
       setImgs((m) => {
         const n = new Map(m);
-        for (const g of got) if (g) n.set(g[0], g[1]);
+        for (const [k, im] of got) if (im) n.set(k, im);
         return n;
+      });
+      // Pictures that couldn't load: downloads and the checks say so, and can try again.
+      setFailed((f) => {
+        const n = new Set(f);
+        for (const [k, im] of got) im ? n.delete(k) : n.add(k);
+        return n.size === f.size && [...n].every((k) => f.has(k)) ? f : n;
       });
     });
     return () => void (on = false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [els, pages, accent, d.id]);
+  }, [els, pages, accent, d.id, picTry]);
   // Fonts on the page, before drawing with them.
   const fonts = useMemo(() => [...new Set(els.map((e) => e.font).filter(Boolean) as string[])].sort().join('|'), [els]);
   useEffect(() => {
@@ -517,6 +548,32 @@ export function DesignFile({ d, canEdit, toolSlot }: { d: SharedDoc; canEdit: bo
   const shown = useMemo(() => here.filter((e) => !e.hidden), [here, view]);
   useEffect(() => setSelIds((ids) => ids.filter((id) => shown.some((e) => e.id === id))), [view]); // eslint-disable-line react-hooks/exhaustive-deps
   const topAt = (x: number, y: number) => [...shown].reverse().find((e) => hit(e, x, y, 3 / zoom));
+
+  // Going to a thing from a warning (D04): its page, selected, scrolled into view and said aloud.
+  const [revealing, setRevealing] = useState('');
+  const reveal = useCallback((id: string) => {
+    const e = els.find((x) => x.id === id);
+    if (!e) return;
+    setPageId(e.page);
+    setSelIds([id]);
+    setRevealing(id);
+    if (phone) setDrawer(null); // on a phone the sheet would cover it
+    const n = (pages ?? []).findIndex((p) => p.id === e.page) + 1;
+    const words = (e.text ?? '').trim().replace(/\s+/g, ' ');
+    setSaid(`Selected ${words ? `“${words.slice(0, 40)}”` : e.name || 'it'}, on page ${n}.`);
+  }, [els, pages, phone]);
+  useEffect(() => {
+    if (!revealing) return;
+    const e = here.find((x) => x.id === revealing);
+    const s = scroller.current;
+    const c = canvas.current;
+    if (!e || !s || !c) return;
+    const r = c.getBoundingClientRect();
+    const sr = s.getBoundingClientRect();
+    const b = bounds([e]);
+    s.scrollTo({ left: Math.max(0, r.left - sr.left + s.scrollLeft + (b.x + b.w / 2) * zoom - s.clientWidth / 2), top: Math.max(0, r.top - sr.top + s.scrollTop + (b.y + b.h / 2) * zoom - s.clientHeight / 2), behavior: 'smooth' });
+    setRevealing('');
+  }, [revealing, here, zoom]);
 
   // Snapping to the page's edges and middle, and to other things' edges and middles.
   const snap = (b: { x: number; y: number; w: number; h: number }, skip: Set<string>, alt: boolean) => {
@@ -944,6 +1001,7 @@ export function DesignFile({ d, canEdit, toolSlot }: { d: SharedDoc; canEdit: bo
 
   const keys = useRef<(e: KeyboardEvent) => void>(() => {});
   keys.current = (e: KeyboardEvent) => {
+    if (win) return; // a window is open over the page
     const t = e.target as HTMLElement;
     if (t.closest('input:not([type=range]):not([type=checkbox]), textarea, select, [contenteditable="true"], [role=menu], .scrim')) {
       if (e.key === 'Escape' && editing) setEditing('');
@@ -1111,6 +1169,15 @@ export function DesignFile({ d, canEdit, toolSlot }: { d: SharedDoc; canEdit: bo
         ungroup,
         drop,
         speak,
+        print,
+        setPrint,
+        openWin: setWin,
+        reveal,
+        failed,
+        retryPictures: () => (setFailed(new Set()), setPicTry((n) => n + 1)),
+        measure,
+        grey,
+        setGrey,
       }
     : null;
 
@@ -1172,7 +1239,7 @@ export function DesignFile({ d, canEdit, toolSlot }: { d: SharedDoc; canEdit: bo
           </aside>
         )}
         <main
-          className={'dz-stage' + (over ? ' drop-on' : '')}
+          className={'dz-stage' + (over ? ' drop-on' : '') + (grey ? ' grey' : '')}
           onDragEnter={(e) => {
             if (!canEdit || !(isOurs(e) || e.dataTransfer.types.includes('Files'))) return;
             e.preventDefault();
@@ -1382,6 +1449,7 @@ export function DesignFile({ d, canEdit, toolSlot }: { d: SharedDoc; canEdit: bo
         )}
       </div>
       <div className="dz-figure-modal-root" />
+      <p className="sr-only" role="status" aria-live="polite">{said}</p>
     </div>
   );
 }
