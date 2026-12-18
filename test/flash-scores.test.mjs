@@ -204,3 +204,13 @@ test('each Review button says what it means and when the card comes back', () =>
   assert.equal(F.comesBack(undefined, 'good', now), 'tomorrow');
   assert.deepEqual([0, 0.4, 1, 2, 7, 16, 35].map((d) => F.whenLabel(now + d * DAY, now)), ['today', 'today', 'tomorrow', 'in 2 days', 'in a week', 'in 16 days', 'in 5 weeks']);
 });
+
+test('a test with no questions has no score, not a division by zero', () => {
+  // A set whose cards have nothing to ask made a test of no questions, and 0 of 0 became NaN%.
+  assert.equal(F.testPercent(0, 0), null);
+  assert.equal(F.testPercent(3, 0), null);
+  assert.equal(F.testPercent(0, 4), 0);
+  assert.equal(F.testPercent(3, 4), 75);
+  assert.equal(F.testPercent(4, 4), 100);
+  assert.ok([[0, 0], [1, 0], [0, 5], [5, 5]].every(([r, a]) => F.testPercent(r, a) === null || Number.isFinite(F.testPercent(r, a))));
+});

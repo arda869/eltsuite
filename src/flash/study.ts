@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { deleteField, doc, increment, onSnapshot, setDoc } from 'firebase/firestore';
 import { auth, db } from '../lib/firebase';
 import type { Card, FlashConfig } from '../lib/flash';
-import { promptOf, showsFront, sidesOf, type Ask, type Sides } from './sides';
+import { askable, promptOf, sidesOf, type Ask, type Sides } from './sides';
 import { normalise } from './scoring';
 import { applyAttempt, blank, type Attempt, type Progress } from './evidence';
 import { mergeTest, practised, withTest, type TestScore } from './classReport';
@@ -236,7 +236,7 @@ export function choices(cfg: FlashConfig, card: Card, pool: Card[], ask: Ask, n 
 }
 
 export function makeTest(cfg: FlashConfig, cards: Card[], opts: { count: number; kinds: Question['kind'][]; ask: Ask }): Question[] {
-  const usable = cards.filter((c) => { const s = promptOf(sidesOf(cfg, c), opts.ask); return showsFront(s) && s.back; });
+  const usable = askable(cfg, cards, opts.ask);
   const picked = shuffle(usable).slice(0, Math.min(opts.count, usable.length));
   const kinds = opts.kinds.filter((k) => k !== 'match');
   const out: Question[] = [];

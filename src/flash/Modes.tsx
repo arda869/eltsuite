@@ -10,7 +10,8 @@ import {
   useProgress, useVoice, withGap, type Accent, type ProgressAt, type ProgressScope, type Ask, type Progress, type Question, type Sides, type Study, type Verdict,
 } from './study';
 import { CueLine, IpaLine, MarksOf, Words } from './CardText';
-import { choiceOutcome, matchOutcome, ruleFor, trueFalseOutcome, writtenOutcome, type AnswerRule, type Outcome } from './scoring';
+import { askable } from './sides';
+import { choiceOutcome, matchOutcome, ruleFor, testPercent, trueFalseOutcome, writtenOutcome, type AnswerRule, type Outcome } from './scoring';
 import { sessionId, type Attempt, type Help, type Played, type PromptKind } from './evidence';
 import { BUCKET_LABEL, inBucket, leftToDo, type Bucket, type DoneRule } from './classReport';
 import { comesBack, NEW_PER_SESSION, RATINGS, reviewPlan, whenLabel } from './review';
@@ -516,6 +517,9 @@ function Test({ cfg, cards, all, study, opts }: ModeProps) {
   const [answers, setAnswers] = useState<Record<number, string>>({});
   const [matchPick, setMatchPick] = useState<Record<string, string>>({});
   const [done, setDone] = useState(false);
+  // A test needs cards with something to ask and an answer: without them it would have no questions.
+  const usable = useMemo(() => askable(cfg, cards, opts.ask).length, [cfg, cards, opts.ask]);
+  if (!usable) return <div className="ma-empty"><strong>Test needs words on both sides of the cards</strong></div>;
   if (!test) {
     const kinds = (Object.keys(setup.kinds) as Question['kind'][]).filter((k) => setup.kinds[k]);
     return (
@@ -527,7 +531,7 @@ function Test({ cfg, cards, all, study, opts }: ModeProps) {
             <label key={k} className="st-check"><input type="checkbox" checked={setup.kinds[k]} disabled={k === 'match' && cards.length < 4} onChange={(e) => setSetup({ ...setup, kinds: { ...setup.kinds, [k]: e.target.checked } })} /> {l}</label>
           ))}
         </fieldset>
-        <button type="button" className="btn primary" disabled={!kinds.length || !setup.count} onClick={() => (setTest(makeTest(cfg, cards, { count: setup.count, kinds, ask: opts.ask })), setAnswers({}), setMatchPick({}), setDone(false))}>Start the test</button>
+        <button type="button" className="btn primary" disabled={!kinds.length || !setup.count} onClick={() => { const made = makeTest(cfg, cards, { count: setup.count, kinds, ask: opts.ask }); if (!made.length) return; setTest(made); setAnswers({}); setMatchPick({}); setDone(false); }}>Start the test</button>
       </div>
     );
   }
@@ -557,13 +561,14 @@ function Test({ cfg, cards, all, study, opts }: ModeProps) {
     // The score is kept too: in a class, a Test score can be what counts as done. It counts when
     // the test asked about enough of the whole set (classReport.ts).
     const right = test.filter((q, n) => outcomeOf(q, n) === 'right').length;
-    study.scored((right / test.length) * 100, test.reduce((sum, q) => sum + (q.kind === 'match' ? q.cards.length : 1), 0), all.length);
+    const pct = testPercent(right, test.length);
+    if (pct !== null) study.scored(pct, test.reduce((sum, q) => sum + (q.kind === 'match' ? q.cards.length : 1), 0), all.length);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
   return (
     <div className="st-test">
       {done && (
-        <div className="st-score" role="status"><span className="st-score-n">{Math.round((score / test.length) * 100)}%</span><span><b>{score}</b> of {test.length} right.{skipped ? ` ${skipped} not answered.` : ''} {score === test.length ? 'Every answer is right.' : 'The right answers are shown under each question.'}</span>
+        <div className="st-score" role="status"><span className="st-score-n">{Math.round(testPercent(score, test.length) ?? 0)}%</span><span><b>{score}</b> of {test.length} right.{skipped ? ` ${skipped} not answered.` : ''} {score === test.length ? 'Every answer is right.' : 'The right answers are shown under each question.'}</span>
           <span className="st-done-a"><button type="button" className="btn primary" onClick={() => setTest(null)}>Make a new test</button></span></div>
       )}
       {done && (() => {

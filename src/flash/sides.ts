@@ -225,6 +225,8 @@ export function promptOf(s: Sides, ask: Ask): Sides {
 }
 // Whether the front has anything to show as a prompt.
 export const showsFront = (s: Sides) => !!(s.front || s.frontPic || s.frontAudio || s.frontIpa || s.frontCue);
+// The cards a question can be made from: something to show, and an answer to give.
+export const askable = (cfg: FlashConfig, cards: Card[], ask: Ask) => cards.filter((c) => { const s = promptOf(sidesOf(cfg, c), ask); return showsFront(s) && !!s.back; });
 // Whether a card has something on both sides, so it can be asked about either way. A card brought into
 // a class without its pictures (a large set) can be left with an empty side.
 export const bothSides = (cfg: FlashConfig, card: Card) => { const s = sidesOf(cfg, card); return showsFront(s) && showsFront(promptOf(s, 'front')); };

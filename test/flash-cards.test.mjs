@@ -196,3 +196,14 @@ test('the preview shows the exact prompt, sound and answer for each way', () => 
   const flip = F.previewOf(OLDER, putOff, 'flashcards', 'back', true);
   assert.deepEqual([flip.prompt, flip.answer, flip.ipa], ['put off', 'postpone', 'ˌpʊt ˈɒf']);
 });
+
+test('a Test is made only from cards with something to ask and an answer', () => {
+  // Cards with only a front, or only IPA on the back, give a test nothing to ask: no cards are askable,
+  // so Test says what it needs instead of scoring 0 of 0.
+  const frontOnly = [{ ...card({ word: 'put off' }), id: 'f1' }, { ...card({ word: 'look after' }), id: 'f2', order: 1 }];
+  assert.deepEqual(F.askable(OLDER, frontOnly, 'back'), []);
+  const ipaOnly = [card({ word: 'put off', ipa: 'ˌpʊt ˈɒf' })];
+  assert.deepEqual(F.askable(OLDER, ipaOnly, 'back'), []);
+  assert.deepEqual(F.askable(OLDER, [putOff, ...frontOnly], 'back').map((c) => c.id), ['c1']);
+  assert.equal(F.askable(OLDER, [putOff], 'front').length, 1, 'asked the other way round, the meaning is shown and the word is the answer');
+});

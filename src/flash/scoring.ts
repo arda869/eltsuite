@@ -93,3 +93,6 @@ export function answersToCheck(cfg: FlashConfig, cards: Pick<Card, 'id' | 'f'>[]
   }
   return out;
 }
+
+// A test's score in per cent. A test with no questions has no score (not 0/0).
+export const testPercent = (right: number, asked: number): number | null => (asked > 0 ? (Math.max(0, Math.min(right, asked)) / asked) * 100 : null);
