@@ -444,3 +444,23 @@ a.fsx-pill.on:hover { background: color-mix(in srgb, var(--accent) 22%, var(--ca
 .st-review-g h3 { display: flex; align-items: baseline; gap: 8px; margin: 0 0 8px; font: 800 11px var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent-text); }
 .st-review-g ul { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 4px 12px; font: 600 15px var(--serif); color: var(--ink); }
 .st-review-g p { margin: 0; }
+
+/* An older set's answers to check, and other answers on a card (AnswerCheck.tsx). */
+.fsx-check { display: flex; align-items: center; gap: 16px; margin: 0 0 16px; padding: 12px 16px; border: 1px solid var(--hair); border-left: 3px solid var(--accent, #c8764a); border-radius: 12px; background: var(--paper); }
+.fsx-check > span { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; }
+.fsx-check strong { font: 700 14px var(--sans); }
+.fsx-checkdlg { width: min(640px, calc(100vw - 32px)); }
+.fsx-check-l { list-style: none; margin: 12px 0; padding: 0; max-height: min(52vh, 480px); overflow: auto; border-top: 1px solid var(--hair); }
+.fsx-check-l li { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--hair); }
+.fsx-check-t { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; }
+.fsx-check-t strong { font: 500 16px var(--serif); }
+.fsx-check-l .seg { flex: none; }
+@media (max-width: 560px) {
+  .fsx-check { flex-direction: column; align-items: stretch; }
+  .fsx-check-l li { flex-direction: column; align-items: stretch; }
+}
+.fs-ce-alts { display: flex; flex-direction: column; gap: 4px; margin: -4px 0 0; }
+.fs-ce-alts label { display: flex; align-items: center; gap: 8px; font: 600 11.5px var(--sans); color: var(--muted); }
+.fs-ce-alts label > span { flex: none; }
+.fs-ce-alts .fs-in { flex: 1; min-width: 0; height: 30px; padding: 4px 8px; font-size: 13px; }
+.fs-ce-alts .hint { font-size: 12px; }

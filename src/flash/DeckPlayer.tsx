@@ -9,6 +9,7 @@ import { UiIcon } from '../components/UiIcon';
 import { FlashCard } from './FlashSet';
 import { MODES, StudyHub } from './Modes';
 import { known, learning, sidesOf, type Progress } from './study';
+import { answersToCheck } from './scoring';
 import { deckDocId, mySets, takeDeck, useOf, WAYS, WHO, whoLabel, type Deck, type DeckUse, type SetChoice } from './deck';
 import './modes.css';
 
@@ -91,6 +92,7 @@ export function DeckSetup({ deck, use: useIn, onDeck, onUse }: { deck: Deck | nu
         </div>
       )}
       {deck?.trimmed && !choosing && <p className="hint deck-warn">This set is large, so pictures and recordings saved in it were left out. Cards keep their words and any web addresses.</p>}
+      {deck?.setId && !choosing && answersToCheck(deck.cfg, deck.cards).length > 0 && <p className="hint deck-warn">Some answers in this set have more than one part, so learners can still type just one part. Open the set to check them, then copy it again.</p>}
       {choosing && (
         <div className="deck-pick">
           <span className="seg small-seg" role="radiogroup" aria-label="Flashcard set">

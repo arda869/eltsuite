@@ -1,5 +1,5 @@
 import { NSelect } from '../components/Select';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import type { JSONContent } from '@tiptap/react';
 import { TaskRenderer } from '../components/TaskRenderer';
 import { TaskEditor } from '../editor/TaskEditor';
@@ -11,6 +11,7 @@ import { doc, updateDoc } from 'firebase/firestore';
 import { auth, db } from '../lib/firebase';
 import { StudyHub } from './Modes';
 import { ImportCards, printCards } from './ImportPrint';
+import { AlsoRight, AnswerNotice } from './AnswerCheck';
 import { ModeTiles, SetHead, ShareDialog, StartSet, useSharedIn, WordList } from './SetPage';
 import { useProgress } from './study';
 import type { Mode } from './Modes';
@@ -167,10 +168,13 @@ function CardEditor({ set, cfg, card, n, onClose }: { set: string; cfg: FlashCon
       <div className="fs-ce-face" key={side}>
         {on.length ? (
           on.map((f, i) => (
-            <label key={f.id} className="fs-ce-field">
-              <span>{f.name}</span>
-              <FieldInput field={f} v={card.f[f.id] ?? null} onSave={(v) => void setCell(set, card.id, f.id, v)} autoFocus={i === 0} />
-            </label>
+            <Fragment key={f.id}>
+              <label className="fs-ce-field">
+                <span>{f.name}</span>
+                <FieldInput field={f} v={card.f[f.id] ?? null} onSave={(v) => void setCell(set, card.id, f.id, v)} autoFocus={i === 0} />
+              </label>
+              {f.type === 'text' && <AlsoRight set={set} cfg={cfg} card={card} field={f.id} />}
+            </Fragment>
           ))
         ) : (
           <span className="hint">Nothing on this side yet: choose in Design the cards, or in the table.</span>
@@ -553,6 +557,7 @@ export function FlashSet({ d, canEdit }: { d: SharedDoc & { flash?: Partial<Flas
             )}
           </span>
             ) : null} />
+          {canEdit && <AnswerNotice set={d.id} cfg={cur} cards={cards} />}
           {cards.length > 0 && <ModeTiles set={d.id} cards={cards} onStudy={study} />}
         </>
       )}

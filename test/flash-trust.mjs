@@ -7,6 +7,7 @@
 //   4 a wrong answer followed by “I was right” was saved as two attempts
 //   5 one “I know it” tap counted as more learning than choosing and then writing the answer
 //   6 Review opened ten cards when two were due
+// and that an older set's answers with parts are shown to its teacher before the new rule applies (7).
 // Run: node test/flash-trust.mjs            (starts Vite on FLASH_PORT, 5303 by default)
 //      node test/flash-trust.mjs --only=near (cases whose name includes the words)
 import assert from 'node:assert/strict';
@@ -179,6 +180,38 @@ const cases = {
     assert.equal(prompts, 2, `Review opened ${prompts} cards when 2 were due`);
     // New cards are a separate choice once the due cards are done.
     await s.p.getByRole('button', { name: /new cards/ }).waitFor({ timeout: 5000 });
+  },
+
+  async '7 An older set shows its teacher the answers with parts before the new rule applies'(s) {
+    const id = await seedSet(s.p, 'Older set', [['big / large', 'the opposite of small'], ['now or never', 'the last chance to do something'], ['take off', 'leave the ground']]);
+    await openSet(s, id);
+    const notice = s.p.locator('.fsx-check');
+    await notice.waitFor();
+    assert.match(await notice.innerText(), /2 answers have more than one part/);
+    await notice.getByRole('button', { name: 'Check the answers', exact: true }).click();
+    const dlg = s.p.getByRole('dialog', { name: 'Check answers with more than one part' });
+    await dlg.waitFor();
+    // The first guess: a slash lists other ways to say it; “or” is part of one phrase.
+    assert.equal(await dlg.getByRole('radiogroup', { name: 'How learners answer “big / large”' }).getByRole('radio', { name: 'Any part is right' }).getAttribute('aria-checked'), 'true');
+    assert.equal(await dlg.getByRole('radiogroup', { name: 'How learners answer “now or never”' }).getByRole('radio', { name: 'Only the whole answer' }).getAttribute('aria-checked'), 'true');
+    await dlg.getByRole('button', { name: 'Use these answers', exact: true }).click();
+    await notice.waitFor({ state: 'detached' });
+    const fs = await s.p.evaluate((id) => JSON.parse(localStorage.getItem('mockfs') || '{}'), id);
+    assert.equal(fs[`sharedDocs/${id}`].flash?.answers, 'whole', 'the set now takes answers whole');
+    assert.deepEqual(fs[`sharedDocs/${id}/cards/c0`].alts?.word, ['big', 'large'], 'each part of “big / large” is right');
+    assert.equal(fs[`sharedDocs/${id}/cards/c1`].alts, undefined, '“now or never” has no other answers');
+    assert.equal(fs[`sharedDocs/${id}/cards/c0`].f.word, 'big / large', 'the words on the card do not change');
+    await tile(s, 'Write');
+    const typed = { 'the opposite of small': 'big', 'the last chance to do something': 'now', 'leave the ground': 'take off' };
+    const verdicts = {};
+    for (let n = 0; n < 3; n++) {
+      const meaning = (await s.p.locator('.st-prompt-t').innerText()).trim();
+      await write(s, typed[meaning]);
+      verdicts[typed[meaning]] = (await s.p.locator('.st-fb strong').first().innerText()).trim();
+      await s.p.getByRole('button', { name: 'Continue', exact: true }).click();
+    }
+    assert.equal(verdicts.big, 'Right', '“big” is right for “big / large”');
+    assert.notEqual(verdicts.now, 'Right', '“now” is not right for “now or never”');
   },
 };
 

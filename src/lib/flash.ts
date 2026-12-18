@@ -94,6 +94,17 @@ export async function addCard(setId: string, order: number, f: Record<string, Ca
 export const setCell = (setId: string, cardId: string, field: string, v: CardValue) => updateDoc(doc(cardsCol(setId), cardId), { [`f.${field}`]: v });
 export const removeCard = (setId: string, cardId: string) => deleteDoc(doc(cardsCol(setId), cardId));
 export const setAlts = (setId: string, cardId: string, field: string, alts: string[]) => updateDoc(doc(cardsCol(setId), cardId), { [`alts.${field}`]: alts });
+// The teacher's check of a set made before answers were taken whole (src/flash/scoring.ts): where
+// any part of an answer is right, its parts become other answers; then the set takes answers whole.
+// The set changes rule last, so a check cut short leaves it as it was.
+export async function checkAnswers(setId: string, anyPart: { card: string; field: string; alts: string[] }[]) {
+  for (let i = 0; i < anyPart.length; i += 400) {
+    const b = writeBatch(db);
+    anyPart.slice(i, i + 400).forEach((a) => b.update(doc(cardsCol(setId), a.card), { [`alts.${a.field}`]: a.alts }));
+    await b.commit();
+  }
+  await updateDoc(doc(db, 'sharedDocs', setId), { 'flash.answers': 'whole' });
+}
 export async function addRows(setId: string, start: number, rows: Record<string, CardValue>[]) {
   for (let i = 0; i < rows.length; i += 400) {
     const b = writeBatch(db);
