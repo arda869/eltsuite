@@ -44,6 +44,7 @@ jobs:
           chmod 600 "$RUNNER_TEMP/firebase-sa.json"
       # Counts only: no teacher, task or lesson is named in the log or on the run's summary page.
       - name: Preview or delete old standalone tasks
+        id: act
         env:
           GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-sa.json
           CLEANUP_SUMMARY_ONLY: '1'
@@ -51,14 +52,16 @@ jobs:
         run: |
           set -o pipefail
           if [ "$DELETE_TASKS" = 'true' ]; then mode='--confirm'; title='Delete old standalone tasks'; else mode=''; title='Preview: nothing is changed'; fi
+          echo "asked=${mode:-preview}" >> "$GITHUB_OUTPUT"
           printf '### %s\n```\n' "$title" >> "$GITHUB_STEP_SUMMARY"
           status=0
           node scripts/remove-standalone-tasks.mjs $mode 2>&1 | tee -a "$GITHUB_STEP_SUMMARY" || status=$?
           printf '```\n' >> "$GITHUB_STEP_SUMMARY"
           exit "$status"
       # After a delete, look again. This step fails if a standalone task or a link to one is left.
+      # It follows what the step above was asked to do, not the box, so a delete is always checked.
       - name: Check nothing is left
-        if: ${{ inputs.delete_tasks }}
+        if: steps.act.outputs.asked == '--confirm'
         env:
           GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-sa.json
           CLEANUP_SUMMARY_ONLY: '1'

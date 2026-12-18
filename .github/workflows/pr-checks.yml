@@ -72,8 +72,6 @@ jobs:
         run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-ordinary-media-script-privacy 'node test/media-script-access.mjs'
       - name: Learner discussion timeline and access
         run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-learning-timeline 'node functions/test/learner-discussion-timeline.mjs'
-      - name: Removing old standalone tasks deletes only them and leaves lessons as they were
-        run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-remove-standalone-tasks 'node test/remove-standalone-tasks.mjs'
       - name: Communicative activity contracts and server boundaries
         run: |
           node scripts/sync-communicative-engine.mjs --check
@@ -171,3 +169,26 @@ jobs:
 
       - name: Smoke and accessibility checks
         run: npm run a11y
+
+  # On its own, beside the job above: that one is close to its time limit, and this takes a few minutes.
+  # It installs what .github/workflows/remove-standalone-tasks.yml installs, in the same way.
+  standalone-tasks:
+    name: Removing old standalone tasks
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: functions/package-lock.json
+      - run: npm ci --prefix functions --ignore-scripts
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Removing old standalone tasks deletes only them and leaves lessons as they were
+        run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-remove-standalone-tasks 'node test/remove-standalone-tasks.mjs'
+      - name: The workflow that removes old standalone tasks runs on main only, previews unless asked and removes its key
+        run: node --test test/remove-standalone-tasks-workflow.test.mjs
