@@ -1,13 +1,15 @@
 import type { JSONContent } from '@tiptap/react';
 import { validatePassWrite } from './passWrite';
 import { validateTiles } from './tiles';
+import { validateSnap } from './snap';
+import { validateCounters } from './counters';
 
-export const ACTIVITY_KINDS = ['board', 'bingo', 'dominoes', 'memory', 'strips', 'cue', 'survey', 'findSomeone', 'ranking', 'opinion', 'spot', 'taboo', 'speaking', 'guessChart', 'languageMaze', 'logicGrid', 'formFill', 'passWrite', 'tiles'] as const;
+export const ACTIVITY_KINDS = ['board', 'bingo', 'dominoes', 'memory', 'strips', 'cue', 'survey', 'findSomeone', 'ranking', 'opinion', 'spot', 'taboo', 'speaking', 'guessChart', 'languageMaze', 'logicGrid', 'formFill', 'passWrite', 'tiles', 'snap', 'counters'] as const;
 export type ActivityKind = typeof ACTIVITY_KINDS[number];
 export const ACTIVITY_LABELS: Record<ActivityKind, string> = {
   board: 'Board game', bingo: 'Bingo', dominoes: 'Dominoes', memory: 'Pelmanism', strips: 'Strip story', cue: 'Cue cards',
   survey: 'Survey', findSomeone: 'Find someone who', ranking: 'Ranking', opinion: 'Opinion line', spot: 'Spot the difference', taboo: 'Taboo cards', speaking: 'Timer', guessChart: 'Guess my answers', languageMaze: 'Language maze', logicGrid: 'Logic grid', formFill: 'Real-world form completion',
-  passWrite: 'Pass and write', tiles: 'Four-sided tiles',
+  passWrite: 'Pass and write', tiles: 'Four-sided tiles', snap: 'Snap', counters: 'Counters on a board',
 };
 export type ActivityPicture = { src: string; alt: string; fit?: 'cover' | 'contain'; position?: string; bw?: string }; // bw: a black-and-white version for black-and-white prints
 export type ActivityItem = {
@@ -44,6 +46,12 @@ export type ActivitySettings = {
   boardCentre?: string; // a free board's question in the middle, such as "Do you…?" or "Tell us about…"
   passLines?: number; // pass and write: lines in each story
   tileRows?: 2 | 3 | 4; tileCols?: 2 | 3 | 4; // four-sided tiles: the solved grid
+  snapPenalty?: 'card' | 'wait' | 'none'; snapQuestion?: string; // Snap: what a wrong call costs, and what learners decide ("Same meaning?")
+  // Counters on a board: columns of spaces, how spaces link (with the teacher's own lines as "idA|idB"),
+  // what happens on an occupied space, how to win, counters each and who accepts a move.
+  counterCols?: number; counterLinks?: 'touching' | 'diagonal' | 'own'; counterLines?: string[];
+  counterOccupied?: 'block' | 'share' | 'bump'; counterWin?: 'finish' | 'all' | 'points'; counterPoints?: number;
+  counterCount?: 1 | 2 | 3; counterAccept?: 'most' | 'all' | 'teacher';
 };
 export type ActivityConfig = { id: string; kind: ActivityKind; instruction: string; items: ActivityItem[]; settings: ActivitySettings };
 export type Participant = { id: string; name: string; learnerId?: string; teamId?: string };
@@ -57,7 +65,7 @@ export function validateActivity(c: ActivityConfig): ActivityIssue[] {
   if (new Set(c.items.map(i => i.id)).size !== c.items.length || c.items.some(i => !i.id)) issue('items', 'Give each item its own identifier.');
   c.items.forEach((i, n) => {
     const hasRichPicture=(nodes:JSONContent[]=[]):boolean=>nodes.some(n=>(['picture','image'].includes(n.type??'')&&!!n.attrs?.src)||(['phonCard','ipa'].includes(n.type??'')&&!!(n.attrs?.sound||n.attrs?.text))||hasRichPicture(n.content));
-    if (c.kind !== 'speaking' && c.kind !== 'passWrite' && !i.title.trim() && !plainText(i.content) && !hasRichPicture(i.content) && !i.picture?.src) issue(`items.${n}`, `Add text or a picture to item ${n + 1}.`);
+    if (c.kind !== 'speaking' && c.kind !== 'passWrite' && c.kind !== 'snap' && c.kind !== 'counters' && !i.title.trim() && !plainText(i.content) && !hasRichPicture(i.content) && !i.picture?.src) issue(`items.${n}`, `Add text or a picture to item ${n + 1}.`);
     if (i.matchPicture?.src && !i.matchPicture.alt.trim()) issue(`items.${n}.matchPicture`, `Describe the matching picture in pair ${n + 1}.`);
     if (i.picture?.src && !i.picture.alt.trim()) issue(`items.${n}.picture`, `Describe the picture in item ${n + 1}.`);
   });
@@ -111,6 +119,8 @@ export function validateActivity(c: ActivityConfig): ActivityIssue[] {
   }
   if (c.kind === 'passWrite') out.push(...validatePassWrite(c));
   if (c.kind === 'tiles') out.push(...validateTiles(c));
+  if (c.kind === 'snap') out.push(...validateSnap(c));
+  if (c.kind === 'counters') out.push(...validateCounters(c));
   return out;
 }
 

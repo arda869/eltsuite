@@ -6,7 +6,7 @@ import './gameBox.css';
 // Board 24: before an activity starts it is a game box on a table, with the ELT Suite mark on the lid.
 // Teachers start it; learners wait. When it starts, the lid lifts, the pieces come out and the box goes.
 
-type Art = 'board' | 'bingo' | 'dominoes' | 'memory' | 'strips' | 'cards' | 'survey' | 'tags' | 'ranking' | 'opinion' | 'spot' | 'taboo' | 'timer' | 'chart' | 'maze' | 'grid' | 'form' | 'fold' | 'tiles';
+type Art = 'board' | 'bingo' | 'dominoes' | 'memory' | 'strips' | 'cards' | 'survey' | 'tags' | 'ranking' | 'opinion' | 'spot' | 'taboo' | 'timer' | 'chart' | 'maze' | 'grid' | 'form' | 'fold' | 'tiles' | 'snap' | 'counters';
 const KINDS: Record<ActivityKind, { skill: string; colour: string; art: Art }> = {
   board: { skill: 'Speaking', colour: '#b5603f', art: 'board' },
   bingo: { skill: 'Listening', colour: '#3f6f8f', art: 'bingo' },
@@ -27,6 +27,8 @@ const KINDS: Record<ActivityKind, { skill: string; colour: string; art: Art }> =
   formFill: { skill: 'Writing', colour: '#6b5d4f', art: 'form' },
   passWrite: { skill: 'Writing', colour: '#5f6b4a', art: 'fold' },
   tiles: { skill: 'Matching', colour: '#4a5f7a', art: 'tiles' },
+  snap: { skill: 'Matching', colour: '#3f7a73', art: 'snap' },
+  counters: { skill: 'Speaking', colour: '#7a5a3f', art: 'counters' },
 };
 const PALETTE: Record<Exclude<ActivityColours, 'class'>, string> = { coral: '#c9654a', ocean: '#3d6f9f', forest: '#3f7a57', plum: '#7a4f93', sunshine: '#b88420', slate: '#5b6b7a' };
 const SHORT: Partial<Record<ActivityKind, string>> = { formFill: 'Real-world form' };
@@ -66,6 +68,10 @@ const ART: Record<Art, (c: string) => string> = {
   fold: c => `${[0, 1, 2].map(i => `<path d="M${52 + i * 3} ${8 + i * 9}h${56 - i * 6}l-3 7h-${50 - i * 6}z" fill="${c}" opacity="${.45 + i * .15}"/>`).join('')}<rect x="58" y="36" width="44" height="28" rx="2" fill="${c}"/><path d="M64 46h32M64 54h22" stroke="#fff8" stroke-width="2.5" stroke-linecap="round"/><path d="M110 58l14-22 5 3-14 22-6 3z" fill="${c}" opacity=".7"/>`,
   // Four square tiles, one turning.
   tiles: c => `${[[48, 6], [80, 6], [48, 38]].map(([x, y]) => `<rect x="${x}" y="${y}" width="30" height="30" rx="3" fill="${c}"/><path d="M${x + 9} ${y + 5}h12M${x + 25} ${y + 9}v12M${x + 9} ${y + 25}h12M${x + 5} ${y + 9}v12" stroke="#fff8" stroke-width="2" stroke-linecap="round"/>`).join('')}<g transform="rotate(14 97 53)"><rect x="82" y="38" width="30" height="30" rx="3" fill="${c}" opacity=".75"/></g><path d="M122 22a14 14 0 1 1-8-10" fill="none" stroke="${c}" stroke-width="2.6" stroke-linecap="round"/><path d="M110 6l5 6-7 3z" fill="${c}"/>`,
+  // Two cards face up, the second turning, with a burst for Snap.
+  snap: c => `<rect x="44" y="10" width="34" height="48" rx="4" fill="${c}" opacity=".55"/><g transform="rotate(8 99 34)"><rect x="82" y="10" width="34" height="48" rx="4" fill="${c}"/></g><path d="M52 26h18M52 34h12M90 28h18M90 36h12" stroke="#fff8" stroke-width="2.5" stroke-linecap="round"/><path d="M124 10l3 7 7-2-4 6 6 4-8 1 1 7-5-5-5 5 1-7-8-1 6-4-4-6 7 2z" fill="${c}" opacity=".8"/>`,
+  // Round spaces joined by lines, with two counters and a dashed move.
+  counters: c => `<path d="M52 18L86 12L120 22M52 18L60 50L100 54L86 12M100 54L120 22" stroke="${c}" stroke-width="2.5" opacity=".5" fill="none"/>${[[52, 18], [86, 12], [120, 22], [60, 50], [100, 54]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="8" fill="#fff" stroke="${c}" stroke-width="2.5"/>`).join('')}<circle cx="52" cy="18" r="4.5" fill="${c}"/><circle cx="100" cy="54" r="4.5" fill="${c}" opacity=".6"/><path d="M56 12Q70 2 82 10" stroke="${c}" stroke-width="2" stroke-dasharray="3 3" fill="none"/>`,
   form: c => `<rect x="54" y="6" width="52" height="58" rx="3" fill="${c}"/>${[0, 1, 2, 3].map(i => `<rect x="60" y="${14 + i * 12}" width="40" height="7" rx="1.5" fill="#fff5"/>`).join('')}<path d="M110 52l14-22 5 3-14 22-6 3z" fill="${c}" opacity=".7"/>`,
 };
 

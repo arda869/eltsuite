@@ -71,6 +71,18 @@ export function activityResult(c: ActivityConfig, s: ActivityState, person: stri
       total = tilePairsNeeded(rows, cols); done = checks.filter(Boolean).length; finished = s.correct === true; correct = s.checked ? s.correct : null;
       if (s.checked) details.push({ label: 'Matching edges', value: `${done} of ${total}`, correct: s.correct === true }); break;
     }
+    case 'snap': {
+      // Cards won, and wrong calls. Snap has no right answer to mark, only a game to finish.
+      const turned = s.snapTurned ?? 0; total = Math.max(1, turned + (s.snapLeft ?? 0)); done = turned; finished = s.phase === 'ended' || s.phase === 'revealed';
+      details.push({ label: 'Cards won', value: String(s.scores[s.people.find(p => p.id === person)?.teamId ?? person] ?? 0) });
+      if (s.snapWrong?.[person]) details.push({ label: 'Wrong calls', value: String(s.snapWrong[person]) }); break;
+    }
+    case 'counters': {
+      const moves = s.scores[s.people.find(p => p.id === person)?.teamId ?? person] ?? 0;
+      total = 1; done = Number(s.counterWinner === person); finished = s.phase === 'ended';
+      details.push({ label: 'Accepted moves', value: String(moves) });
+      if (s.counterWinner) details.push({ label: 'Winner', value: s.people.find(p => p.id === s.counterWinner)?.name ?? 'A player', correct: s.counterWinner === person }); break;
+    }
   }
   if (check) correct = check.correct;
   if (!hasActivityKey(c)) correct = null;

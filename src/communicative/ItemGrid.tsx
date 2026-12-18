@@ -36,6 +36,8 @@ export function gridColumns(kind: ActivityKind): GridColumn[] {
     case 'opinion': return [main('Statement', 'Something to agree or disagree with')];
     case 'passWrite': return [main('Opening line (optional)', 'The door was open when we arrived.')];
     case 'tiles': return [main('Word', 'go'), text('match', 'Matching word', 'went')];
+    case 'snap': return [main('Card', 'look after'), { key: 'options', label: 'Cards that match it', width: '1.6fr', placeholder: 'take care of; mind', get: i => (i.options ?? []).join('; ') }];
+    case 'counters': return [main('Space', 'The language learners use there'), { key: 'special', label: 'Start or Finish', width: '150px', options: [{ value: '', label: 'Ordinary space' }, { value: 'start', label: 'Start' }, { value: 'finish', label: 'Finish' }], get: i => i.special === 'start' || i.special === 'finish' ? i.special : '' }];
     case 'taboo': return [main('Word', 'The word to describe'), { key: 'taboo', label: 'Taboo words', width: '1.6fr', placeholder: 'Up to five, separated by ,', get: i => (i.taboo ?? []).join(', ') }];
     default: return [];
   }

@@ -1,6 +1,8 @@
 import {splitKey} from '../lib/questions';
 import { passWriteForLearner, passStoriesOn, startPassWrite, writeLine, type PassStory } from './passWrite';
 import { checkTiles, dealTiles, moveTile, solveTiles, tilesForLearner, turnTile } from './tiles';
+import { callSnap, dealSnap, snapForLearner, turnSnapCard, type SnapCall, type SnapCard } from './snap';
+import { cancelCounter, proposeCounter, startCounters, voteCounter, type CounterMove, type CounterResult } from './counters';
 import { bingoCards, bingoClaim, checkDominoes, dominoTiles, shuffled, validateActivity, type ActivityConfig, type Participant, boardJumps, boardStyleOf, boardMoverOf, mazeStart, mazeFinish, mazeAdjacent, hasActivityKey } from './model';
 
 export type ActivityState = {
@@ -37,6 +39,12 @@ export type ActivityState = {
   // Four-sided tiles: each tile's solved place and hidden turn (teacher only), where each tile lies, its turns,
   // and the last check of every touching edge.
   tileMap?: Record<string, { at: number; offset: number }>; tilePlaces?: string[]; tileTurns?: Record<string, number>; tileChecks?: Record<string, boolean>;
+  // Snap: every card and its group, and the deck still to turn (teacher only); the pile everyone sees, how many
+  // cards have turned and are left, the last call, who sits out and wrong calls.
+  snapCards?: Record<string, { text: string; group: string }>; snapDeck?: string[]; snapPile?: SnapCard[]; snapTurned?: number; snapLeft?: number;
+  snapLast?: SnapCall | null; snapOut?: string[]; snapWrong?: Record<string, number>;
+  // Counters on a board: where each counter is, the move waiting for the group, the last decision and the winner.
+  counters?: Record<string, string>; counterMove?: CounterMove | null; counterLast?: CounterResult | null; counterWinner?: string | null;
 };
 export type ActivityAction =
   | { type: 'start' | 'reveal' | 'end' | 'reset' | 'settle' | 'nextTurn' | 'claim' | 'agree' | 'check' | 'skip' | 'gotIt' | 'swap' | 'timerElapsed' }
@@ -61,7 +69,12 @@ export type ActivityAction =
   | { type: 'passLine'; text: string; round: number }
   | { type: 'passOn' }
   | { type: 'moveTile'; tileId: string; to: number }
-  | { type: 'turnTile'; tileId: string };
+  | { type: 'turnTile'; tileId: string }
+  | { type: 'snapTurn' }
+  | { type: 'snap'; at: number }
+  | { type: 'counterPropose'; counter: string; to: string }
+  | { type: 'counterVote'; moveId: number; accept: boolean }
+  | { type: 'counterCancel' | 'counterPass' };
 export type ActivityActor = { id: string; teacher: boolean };
 
 export function initialActivity(c: ActivityConfig, people: Participant[], random: () => number = Math.random): ActivityState {
@@ -77,6 +90,8 @@ export function initialActivity(c: ActivityConfig, people: Participant[], random
     faceUp: [], won: {}, deckMap, deck: c.kind === 'memory' ? shuffled(Object.keys(deckMap), random) : [],
     assignments: {}, cardIndex: 0, round: 0, answers: {}, details: {}, opinions: {}, found: {}, startedAt: null, endsAt: null,
     ...(c.kind === 'tiles' ? dealTiles(c, random) : {}),
+    ...(c.kind === 'snap' ? dealSnap(c, random) : {}),
+    ...(c.kind === 'counters' ? startCounters(c, people) : {}),
   };
 }
 
@@ -389,6 +404,32 @@ export function transition(c: ActivityConfig, state: ActivityState, a: ActivityA
       running(); if (c.kind !== 'tiles') throw new Error('Use the controls for this activity.');
       if (a.type === 'moveTile') moveTile(s, a.tileId, a.to); else turnTile(s, a.tileId);
       break;
+    case 'snapTurn':
+      // The player whose turn it is turns the next card over (or the teacher does), for everyone at once.
+      running(); if (c.kind !== 'snap') throw new Error('Use the controls for this activity.');
+      ownTurn(); turnSnapCard(s); advance(); break;
+    case 'snap': {
+      running(); if (c.kind !== 'snap' || actor.teacher || !member) throw new Error('Only players can call Snap.');
+      const who = state.people.find(p => p.id === actor.id)!;
+      callSnap(c, s, actor.id, who.teamId ?? actor.id, a.at, id => s.people.find(p => p.id === id)?.name ?? 'Someone');
+      break;
+    }
+    case 'counterPropose': {
+      running(); if (c.kind !== 'counters') throw new Error('Use the controls for this activity.');
+      ownTurn(); proposeCounter(c, s, currentPerson(s)!.id, a.counter, a.to, state.seq + 1); break;
+    }
+    case 'counterVote': {
+      running(); if (c.kind !== 'counters' || (!actor.teacher && !member)) throw new Error('Use the controls for this activity.');
+      if (voteCounter(c, s, actor.id, actor.teacher, a.moveId, a.accept) !== null && s.phase === 'running') advance();
+      break;
+    }
+    case 'counterCancel':
+      running(); if (c.kind !== 'counters') throw new Error('Use the controls for this activity.');
+      cancelCounter(s, actor.id, actor.teacher); break;
+    case 'counterPass':
+      // No space to move to, or nothing to say: the turn moves on.
+      running(); if (c.kind !== 'counters') throw new Error('Use the controls for this activity.');
+      ownTurn(); if (s.counterMove) throw new Error('Wait for the group to answer.'); advance(); break;
     default:
       throw new Error('Choose an available action.');
   }
@@ -430,6 +471,7 @@ export function stateForLearner(c: ActivityConfig, s: ActivityState, learnerId: 
   else if (c.kind === 'opinion' && c.settings.showNames === false) out.opinions = Object.fromEntries(Object.values(s.opinions).map((v, n) => [`anonymous-${n}`, v]));
   if (c.kind === 'passWrite') passWriteForLearner(c, s, out, learnerId);
   delete out.tileMap;
+  if (c.kind === 'snap') snapForLearner(out);
   if (c.kind === 'bingo') {
     const visibility = learnerCallVisibility(c);
     out.currentCall = visibility === 'current' ? s.currentCall : null;
@@ -463,6 +505,8 @@ export function configForLearner(c: ActivityConfig, s: ActivityState, learnerId:
   }
   if (c.kind === 'tiles') out.items = tilesForLearner(c, s);
   if (c.kind === 'passWrite' && s.phase !== 'revealed') out.items = [];
+  // Snap: learners see the turned cards (in the state), never the groups, until the teacher shows them.
+  if (c.kind === 'snap' && s.phase !== 'revealed') out.items = [];
   if (c.kind==='strips'&&s.phase!=='revealed') out.items=s.order.map(id=>out.items.find(item=>item.id===id)!).filter(Boolean);
   if (s.phase === 'revealed') return out;
   if (c.kind === 'cue') out.items = out.items.filter(i => s.assignments[learnerId]?.includes(i.id));

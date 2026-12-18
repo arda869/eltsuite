@@ -2,6 +2,7 @@ import { NSelect } from '../components/Select';
 import { mazeAdjacent, type ActivityConfig, type ActivitySettings } from './model';
 import { PASS_LINES, passLines } from './passWrite';
 import { TILE_GRIDS, tileGrid, tilePairsNeeded } from './tiles';
+import { CounterSettings, SnapSettings } from './GameSettings';
 
 export function ResponseSettings({ config: c, update }: { config: ActivityConfig; update: (patch: Partial<ActivitySettings>) => void }) {
   if (c.kind === 'languageMaze') {
@@ -18,5 +19,7 @@ export function ResponseSettings({ config: c, update }: { config: ActivityConfig
     const { rows, cols } = tileGrid(c), need = tilePairsNeeded(rows, cols);
     return <><label className="ca-setting">Tiles<NSelect value={`${rows}x${cols}`} onChange={e => { const [r, k] = e.target.value.split('x').map(Number) as [2 | 3 | 4, 2 | 3 | 4]; update({ tileRows: r, tileCols: k }); }}>{[...TILE_GRIDS, ...(TILE_GRIDS.some(([r, k]) => r === rows && k === cols) ? [] : [[rows, cols] as const])].map(([r, k]) => <option key={`${r}x${k}`} value={`${r}x${k}`}>{r} × {k} · {tilePairsNeeded(r, k)} pairs</option>)}</NSelect></label><p className="hint">Each pair goes on two touching edges. The outside edges stay blank. This grid takes {need} pairs{c.items.length !== need ? `. You have ${c.items.length}` : ''}.</p></>;
   }
+  if (c.kind === 'snap') return <SnapSettings config={c} update={update} />;
+  if (c.kind === 'counters') return <CounterSettings config={c} update={update} />;
   return null;
 }
