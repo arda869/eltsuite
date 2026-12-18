@@ -27,9 +27,9 @@ export const activitySchema = obj({ title: text, rationale: text, differentiatio
 }), 1, 20) });
 // Task creation can use the same native, typed elements as worksheet import. Source-only
 // picture crops and invented external links are excluded; pictures use mediaPlan instead.
-// The clock is import-only for now: the creation contract is within 150 bytes of its request
-// allowance (test/ai/compact-schema.test.mjs), and one more element kind does not fit.
-const IMPORT_ONLY = ['picture', 'linkcard', 'investigation', 'clock'];
+// The clock and the scored questionnaire are import-only for now: the creation contract is within
+// 150 bytes of its request allowance (test/ai/compact-schema.test.mjs), and one more element kind does not fit.
+const IMPORT_ONLY = ['picture', 'linkcard', 'investigation', 'clock', 'survey-scored'];
 export function taskCreationSchema(training = false) {
   const schema = structuredClone(activitySchema);
   const excluded = new Set(IMPORT_ONLY);

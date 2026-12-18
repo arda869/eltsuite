@@ -78,6 +78,12 @@ export function nativeImportedElements(elements=[],prefix='import',{addBank=true
   else if(e.kind==='drawboard')nodes=[{type:'drawBoard',attrs:{id,prompt:e.prompt}}];
   else if(e.kind==='collab')nodes=[...paragraphs(e.prompt),{type:'collab',attrs:{id,docKey:id,kind:'doc',title:d.title,scope:d.scope,groupSet:'',modes:['edit','suggest','comment'],display:'expand',download:true,start:{type:'doc',content:paragraphs(d.start)}}}];
   else if(e.kind==='survey')nodes=[...paragraphs(e.prompt),{type:'survey',attrs:{id,title:d.title,anonymous:d.anonymous,questions:d.questions.map((v,j)=>({...v,id:id+'_s'+j}))}}];
+  else if(e.kind==='survey-scored'){
+   // A scored questionnaire (src/lib/surveyScore.ts): the survey element with points and score ranges.
+   // Personal answers are never right or wrong, so nothing goes to the answer key. Anonymous, as the Add command makes it.
+   const questions=d.questions.map((v,j)=>({id:id+'_s'+j,type:v.type,prompt:v.prompt,...(v.type==='scale'?{max:v.max,low:v.low,high:v.high}:{options:v.options}),...(v.points.length?{points:v.points}:{})}));
+   nodes=[...paragraphs(e.prompt),{type:'survey',attrs:{id,title:d.title,anonymous:true,mode:'scored',questions,profiles:d.results.map((r,j)=>({id:id+'_p'+j,from:Math.min(r.from,r.to),to:Math.max(r.from,r.to),name:r.name,text:r.text}))}}];
+  }
   else if(e.kind==='flashdeck')nodes=[...paragraphs(e.prompt),{type:'flashDeck',attrs:{id,deck:{setId:'',title:'Flashcards',cfg:{fields:[{id:'word',name:'Front',type:'text'},{id:'meaning',name:'Back',type:'text'}],front:['word'],back:['meaning'],look:{style:'classic',font:'serif',size:'m',pic:'top',align:'center'}},cards:d.cards.map((c,j)=>({id:id+'_c'+j,order:j,f:{word:c.front,meaning:c.back}})),copiedAt:0},use:{ways:['flashcards','match'],who:'individual',ask:'back'}}}];
   else if(['drawcard','wheel','boxes'].includes(e.kind))nodes=[...paragraphs(e.prompt),{type:'randomPick',attrs:{id,mode:e.kind==='drawcard'?'cards':e.kind,repeat:d.repeat,play:'own',whoDraws:'teacher'},content:d.cards.map(c=>({type:'pickCard',attrs:{title:c.title},content:paragraphs(c.text)}))}];
   else if(e.kind==='speaking')nodes=[...paragraphs(e.prompt),{type:'speakingPractice',attrs:{id,...d,contextSeeded:true,contextApplied:true,feedbackMode:'task',focusOptions:[d.focus],lessonId:''}}];
