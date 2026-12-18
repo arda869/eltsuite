@@ -148,8 +148,19 @@ const recordOf = async (p, classId, deckKey, learner) => {
 async function as(s, name, path, viewport) {
   const page = await s.ctx.newPage();
   if (viewport) await page.setViewportSize(viewport);
-  await page.goto(`${base}/dev.html?as=${name}`);
-  await page.waitForFunction(async () => !!window.__mockReady && (await window.__mockReady, sessionStorage.getItem('mockuid') !== 'teacher1'));
+  // Signed in as the learner: a learner's id, not the teacher's and not none (which would open the
+  // public site). Under load the sign-in page can finish before it has found the learner: try again.
+  for (let i = 0; ; i++) {
+    await page.goto(`${base}/dev.html?as=${name}`);
+    const ok = await page.waitForFunction(async () => {
+      if (!window.__mockReady) return false;
+      await window.__mockReady;
+      const u = sessionStorage.getItem('mockuid');
+      return !!u && u !== 'teacher1';
+    }, null, { timeout: 30000 }).then(() => true, () => false);
+    if (ok) break;
+    if (i >= 2) throw Error(`${name} could not be signed in on the test page`);
+  }
   if (path) await page.goto(base + path);
   return page;
 }
@@ -597,7 +608,10 @@ const cases = {
     const { item, key } = await lessonWith(s, set, 'Match lesson', { ways: ['match'], who: 'individual', ask: 'back' });
     const mia = await as(s, 'Mia', `/learn/${item}`, PHONE);
     try {
-      await mia.getByText('Match the pairs', { exact: true }).waitFor({ timeout: 60000 });
+      await mia.getByText('Match the pairs', { exact: true }).waitFor({ timeout: 60000 }).catch(async (e) => {
+        const state = await mia.evaluate(({ c, item }) => { const fs = JSON.parse(localStorage.getItem('mockfs') || '{}'); const uid = sessionStorage.getItem('mockuid'); return { url: location.pathname, uid, user: !!fs['users/' + uid], item: !!fs[`classes/${c}/items/${item}`] }; }, { c: s.demo.classId, item }).catch((x) => String(x));
+        throw Error(`${e.message}\nMia’s phone: ${JSON.stringify(state)} ${(await mia.locator('body').innerText().catch(() => '')).slice(0, 200)}`);
+      });
       await mia.getByRole('button', { name: 'Start', exact: true }).click();
       await mia.locator('.st-match').waitFor();
       await shot(mia, '3.03-match-element-as-a-learner-phone');
@@ -646,7 +660,10 @@ const cases = {
       if (!inTeam(learnerIds.Mia) || !inTeam(learnerIds.Leo) || inTeam(learnerIds.Mia)[0] === inTeam(learnerIds.Leo)[0]) {
         await s.p.evaluate(async ({ c, a, b }) => { const { patchRace } = await import('/src/flash/raceLive.ts'); await patchRace(c, { teams: { t0: { name: 'Orange', color: '#c9772f', members: [a] }, t1: { name: 'Blue', color: '#2f5fa8', members: [b] } } }); }, { c, a: learnerIds.Mia, b: learnerIds.Leo });
       }
-      await mia.getByText(/^You’re in team /).waitFor({ timeout: 30000 });
+      await mia.getByText(/^You’re in team /).waitFor({ timeout: 30000 }).catch(async (e) => {
+        const seen = (await mia.locator('body').innerText().catch(() => '')).slice(0, 600);
+        throw Error(`${e.message}\nMia’s phone: ${seen}\nRace: ${JSON.stringify(await raceNow(s.p, c))}\nIds: ${JSON.stringify(learnerIds)}`);
+      });
       await screen.getByRole('button', { name: 'Ask the first question', exact: true }).waitFor();
       await shot(s.p, '3.03-race-teams-on-the-classroom-screen');
       await shot(mia, '3.03-race-team-on-a-phone');
@@ -712,7 +729,8 @@ const cases = {
       await deck.locator('th', { hasText: 'Race and games' }).waitFor();
       assert.match(clean(await rowOf(s.p, 'Mia').innerText()), /Race: 1 of 1 right/);
       assert.match(clean(await rowOf(s.p, 'Leo').innerText()), /Race: 0 of 1 right/);
-      await deck.scrollIntoViewIfNeeded();
+      // The table scrolls sideways beside the not-started list: bring the race column into the picture.
+      await deck.locator('td[data-k="Race and games"]').first().scrollIntoViewIfNeeded();
       await shot(s.p, '3.03-race-answers-in-the-teachers-progress-view');
     } finally { await mia.close(); await leo.close(); await s.p.evaluate(async (c) => { const { endRace } = await import('/src/flash/raceLive.ts'); await endRace(c); }, c); }
   },
@@ -753,19 +771,21 @@ const server = await up();
 const browser = await chromium.launch({ executablePath: process.env.SMOKE_BROWSER_PATH || undefined });
 const failed = [];
 try {
-  const s = await teacher(browser);
   for (const [name, run] of Object.entries(cases)) {
     if (only && !name.toLowerCase().includes(only)) continue;
+    // Each case starts from a fresh mock: the stand-in for Firestore keeps the whole store in one
+    // browser entry that every tab rewrites, and it slows down as earlier cases fill it.
+    const s = await teacher(browser);
     try {
       await run(s);
       if (s.errors.length) throw Error(s.errors.splice(0).join('\n'));
       console.log('ok   ' + name);
     } catch (e) {
       failed.push(name);
-      console.log('FAIL ' + name + '\n     ' + String(e.message).split('\n').slice(0, 6).join('\n     '));
+      console.log('FAIL ' + name + '\n     ' + String(e.message).split('\n').slice(0, 12).join('\n     '));
       await s.p.screenshot({ path: `${tmpdir()}/flash-class-fail-${name.slice(0, 2).trim()}.png` }).catch(() => {});
-      for (const pg of s.ctx.pages().slice(1)) await pg.close().catch(() => {});
-      await s.p.setViewportSize({ width: 1440, height: 900 }).catch(() => {});
+    } finally {
+      await s.ctx.close().catch(() => {});
     }
   }
 } finally {
