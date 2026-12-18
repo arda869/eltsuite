@@ -52,12 +52,29 @@ async function teacher(browser, viewport = { width: 1300, height: 900 }) {
       await new Promise((r) => setTimeout(r, 1500));
     }
   }
+  // The dev server can reload the page once just after the first seed: wait for that to settle.
+  await p.waitForTimeout(3000);
+  await p.waitForLoadState('load');
+  await p.waitForFunction(async () => { if (!window.__mockReady) return false; await window.__mockReady; return true; }, null, { timeout: 60000 });
+  // Leave the page that seeds, so a later reload can't start the mock afresh under the test.
+  await p.goto(`${base}/`);
+  await p.waitForFunction(async () => { if (!window.__mockReady) return false; await window.__mockReady; return true; }, null, { timeout: 60000 });
   return { ctx, p, errors, demo };
 }
 
 // A flashcard set owned by the teacher: cards are [front, back, alternatives?]. `flash` is the set's
 // card design; leave it out for a set made before answers were whole phrases.
 async function seedSet(p, title, cards, flash) {
+  // The app can reload once while a slow machine opens its modules: try again once it is back.
+  for (let i = 0; ; i++) {
+    try { return await seedOnce(p, title, cards, flash); } catch (e) {
+      if (i >= 2 || !/Execution context was destroyed|navigation/.test(String(e.message))) throw e;
+      await p.waitForLoadState('load');
+      await p.waitForFunction(async () => { if (!window.__mockReady) return false; await window.__mockReady; return true; }, null, { timeout: 60000 });
+    }
+  }
+}
+function seedOnce(p, title, cards, flash) {
   return p.evaluate(async ({ title, cards, flash }) => {
     const { doc, setDoc, serverTimestamp } = await import('/test/mock/firestore.ts');
     const id = 'set' + Math.random().toString(36).slice(2, 9);
