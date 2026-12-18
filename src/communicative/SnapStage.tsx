@@ -23,7 +23,7 @@ export function Snap({ c, s, selfId, teacher, canAct, send }: Props) {
   </div>;
   if (s.phase === 'revealed') return <SnapGroups c={c} />;
   return <div className="sn">
-    <span className="sn-kicker">{total ? `Card ${Math.min(turned, total)} of ${total}` : 'No cards'}</span>
+    <span className="sn-kicker">{!total ? 'No cards' : turned ? `Card ${Math.min(turned, total)} of ${total}` : `${total} ${total === 1 ? 'card' : 'cards'}`}</span>
     <h4 className="sn-head">{snapQuestion(c)} Tap Snap.</h4>
     <div className="sn-cards" aria-live="polite">
       {card(under?.text, 'Card underneath', false)}

@@ -86,6 +86,8 @@ try {
   assert.equal(mia.state.snapDeck, undefined); assert.equal(mia.state.snapCards, undefined); assert.deepEqual(mia.config.items, []);
   for (const word of GROUPS.flat()) assert.ok(!JSON.stringify(mia).includes(`"${word}"`), `Mia’s device has no unturned card (“${word}”)`);
   pass('4.19 learners’ devices hold no deck and no groups');
+  // Before the first card turns over, the kicker counts the deck rather than saying “Card 0”.
+  assert.equal(await learners[0].locator('.sn-kicker').innerText(), `${GROUPS.flat().length} CARDS`.toUpperCase());
   let matched = false;
   for (let k = 0; k < GROUPS.flat().length && !matched; k++) {
     const p = turnPage(s), seq = s.seq;
