@@ -37,11 +37,14 @@ async function shotAt(p, name, selector) {
 async function stable(p) { await p.waitForFunction(() => ![...document.querySelectorAll('.ca button')].some(x => /…$/.test(x.textContent ?? ''))); await p.waitForTimeout(200); }
 const text = p => p.locator('.ca').first().innerText();
 
+// Task titles a teacher might write. Each is unique, so its button in the task list can be found by name.
+const TITLES = { board: 'Around town', crossword: 'Getting around', 'hangman class': 'Hangman with the class', 'hangman group': 'Hangman in groups', 'hangman alone': 'Hangman on your own' };
+
 try {
   await t.goto(BASE + '/dev.html?seed&as=teacher');
   await t.waitForFunction(async () => { if (!window.__mockReady) return false; await window.__mockReady; return !!localStorage.getItem('mockdemo'); }, null, { timeout: 180000 });
   await t.waitForLoadState('networkidle');
-  const d = await t.evaluate(async () => {
+  const d = await t.evaluate(async titles => {
     const d = JSON.parse(localStorage.getItem('mockdemo')), fs = await import('/test/mock/firestore.ts'), { addTask } = await import('/src/lib/tasks.ts'), { pairFixture } = await import('/test/communicative-pair-fixtures.ts');
     const prefix = `classes/${d.classId}/items/${d.itemId}/tasks/`, store = JSON.parse(localStorage.getItem('mockfs'));
     for (const k of Object.keys(store)) if (k.startsWith(prefix)) await fs.deleteDoc(fs.doc({}, k));
@@ -56,11 +59,11 @@ try {
     for (const [n, [kind, name, settings]] of tasks.entries()) {
       const node = pairFixture(kind);
       node.attrs = { ...node.attrs, id: 'fixture-' + name.replace(' ', '-'), settings: { ...node.attrs.settings, ...settings } };
-      await addTask(d.classId, d.itemId, n, 'task', { title: 'Verify ' + name, instructions: 'Play with your class.', content: { type: 'doc', content: [node] } });
+      await addTask(d.classId, d.itemId, n, 'task', { title: titles[name], instructions: 'Play with your class.', content: { type: 'doc', content: [node] } });
     }
     await addTask(d.classId, d.itemId, 10, 'task', { title: 'Add a game here', content: { type: 'doc', content: [{ type: 'paragraph' }] } });
     return d;
-  });
+  }, TITLES);
   const groups = id => t.evaluate(async ({ classId, id }) => { const fs = await import('/test/mock/firestore.ts'); await fs.setDoc(fs.doc({}, `classes/${classId}/live/state`), { groupSetId: id }, { merge: true }); }, { classId: d.classId, id });
   // What the server keeps for one learner's device: their view of an activity, as stored.
   const viewOf = (name, uid) => t.evaluate(({ classId, name, uid }) => JSON.stringify(Object.entries(JSON.parse(localStorage.getItem('mockfs'))).find(([k]) => k.startsWith(`classes/${classId}/activities/`) && k.includes(`fixture-${name}/views/`) && k.endsWith('/' + uid))?.[1] ?? null), { classId: d.classId, name, uid });
@@ -73,7 +76,7 @@ try {
       // On a phone the task list folds away once a task is open.
       const toggle = p.locator('.mobile-task-toggle[aria-expanded="false"]');
       if (await toggle.isVisible()) await toggle.click();
-      await p.getByRole('button', { name: new RegExp('Verify ' + name + '(?:$|\\s)') }).first().click();
+      await p.getByRole('button', { name: new RegExp(TITLES[name] + '(?:$|\\s)') }).first().click();
     }
     await t.getByRole('button', { name: 'Start the activity', exact: true }).click();
     await a.locator('.ca-kind-' + kind).waitFor(); await b.locator('.ca-kind-' + kind).waitFor();

@@ -16,6 +16,9 @@ const t = await ctx.newPage(), a = await ctx.newPage(), b = await ctx.newPage(),
 for (const p of [t, a, b]) p.on('pageerror', e => errors.push(e.message));
 for (const p of [a, b]) await p.setViewportSize({ width: 390, height: 844 });
 let current = 'setup', checks = 0;
+// Task titles a teacher might write. Each is unique, so its button in the task list can be found by name.
+const TITLES = { sealedBids: 'Would you buy this sentence?', compareAccounts: 'Our evening out', findPartner: 'Make or do?', caseConference: 'Who gets the café job?' };
+const titleRe = kind => new RegExp(TITLES[kind].replace(/[?.]/g, '\\$&') + '(?:$|\\s)');
 const pass = label => { assert.deepEqual(errors, []); checks++; console.log('PASS', label); };
 const shot = (p, name, options = {}) => p.screenshot({ path: `${SHOTS}/${name}.png`, ...options });
 // Learners use phones: nothing in an activity may reach past the edge of the screen.
@@ -28,6 +31,7 @@ async function fitsPhone(p) {
 async function phoneShot(p, name, selector) {
   // Scroll down to it only: the page never moves sideways on a phone.
   await p.locator(selector).first().evaluate(x => { x.scrollIntoView({ block: 'start' }); for (let el = x; el; el = el.parentElement) el.scrollLeft = 0; window.scrollTo(0, window.scrollY); });
+  await p.evaluate(() => Promise.all(document.getAnimations().filter(x => x.effect?.getTiming().iterations !== Infinity).map(x => x.finished.catch(() => {}))));
   await p.waitForTimeout(150); await shot(p, name);
 }
 async function stable(p) { await p.waitForFunction(() => ![...document.querySelectorAll('.ca button')].some(x => /…$/.test(x.textContent ?? ''))); await p.waitForTimeout(200); }
@@ -36,7 +40,7 @@ try {
   await t.goto(BASE + '/dev.html?seed&as=teacher');
   await t.waitForFunction(async () => { if (!window.__mockReady) return false; await window.__mockReady; return !!localStorage.getItem('mockdemo'); }, null, { timeout: 180000 });
   await t.waitForLoadState('networkidle');
-  const d = await t.evaluate(async () => {
+  const d = await t.evaluate(async titles => {
     const d = JSON.parse(localStorage.getItem('mockdemo')), fs = await import('/test/mock/firestore.ts'), { addTask } = await import('/src/lib/tasks.ts'), { pairFixture } = await import('/test/communicative-pair-fixtures.ts');
     const prefix = `classes/${d.classId}/items/${d.itemId}/tasks/`, store = JSON.parse(localStorage.getItem('mockfs'));
     for (const k of Object.keys(store)) if (k.startsWith(prefix)) await fs.deleteDoc(fs.doc({}, k));
@@ -51,11 +55,11 @@ try {
     for (const [n, kind] of kinds.entries()) {
       const node = pairFixture(kind);
       if (kind === 'sealedBids') node.attrs.settings = { ...node.attrs.settings, teamScoring: true };
-      await addTask(d.classId, d.itemId, n, 'task', { title: 'Verify ' + kind, instructions: 'Work with your partner.', content: { type: 'doc', content: [node] } });
+      await addTask(d.classId, d.itemId, n, 'task', { title: titles[kind], instructions: 'Work with your partner.', content: { type: 'doc', content: [node] } });
     }
-    await addTask(d.classId, d.itemId, 10, 'task', { title: 'Online note check', content: { type: 'doc', content: [{ type: 'paragraph' }] } });
+    await addTask(d.classId, d.itemId, 10, 'task', { title: 'Mingle warm-up', content: { type: 'doc', content: [{ type: 'paragraph' }] } });
     return d;
-  });
+  }, TITLES);
   const groups = id => t.evaluate(async ({ classId, id }) => { const fs = await import('/test/mock/firestore.ts'); await fs.setDoc(fs.doc({}, `classes/${classId}/live/state`), { groupSetId: id }, { merge: true }); }, { classId: d.classId, id });
   await Promise.all([t.goto(`${BASE}/class/${d.classId}/lesson/${d.itemId}?as=teacher`), a.goto(`${BASE}/learn/${d.itemId}?as=Mia`), b.goto(`${BASE}/learn/${d.itemId}?as=Leo`)]);
   await t.locator('.mode-btn').click(); await t.getByRole('menuitemradio', { name: /Teaching/ }).click();
@@ -65,7 +69,7 @@ try {
       // On a phone the task list folds away once a task is open.
       const toggle = p.locator('.mobile-task-toggle[aria-expanded="false"]');
       if (await toggle.isVisible()) await toggle.click();
-      await p.getByRole('button', { name: new RegExp('Verify ' + kind + '(?:$|\\s)') }).first().click();
+      await p.getByRole('button', { name: titleRe(kind) }).first().click();
     }
     await t.getByRole('button', { name: 'Start the activity', exact: true }).click();
     await a.locator('.ca-kind-' + kind).waitFor(); await b.locator('.ca-kind-' + kind).waitFor();
@@ -82,6 +86,7 @@ try {
   await phoneShot(a, '4.08-sealed-bids-learner-bid', '.ca-kind-sealedBids');
   await bid(b, 70);
   await t.getByText('2 of 2 teams have bid', { exact: false }).waitFor();
+  assert.deepEqual(await t.locator('.ca-pair-chip.in .sr-only').allTextContents().then(x => x.map(v => v.trim())), ['has bid', 'has bid'], 'a screen reader hears who has bid, not a tick');
   assert.doesNotMatch(await text(a), /\b70\b/, 'Mia must not see the Blue team’s bid before the reveal');
   assert.doesNotMatch(await text(b), /\b50\b/, 'Leo must not see the Red team’s bid before the reveal');
   assert.doesNotMatch(await t.locator('.ca-pair-bids').innerText(), /\b(50|70)\b/, 'the teacher sees who has bid, not the amounts');
@@ -156,14 +161,19 @@ try {
   }
   await a.getByRole('radio', { name: 'Hire Maya', exact: true }).check();
   await a.getByLabel('Our reasons').fill('She has café experience and can start on Monday.');
+  await fitsPhone(a);
+  await phoneShot(a, '4.11-case-conference-learner', '.ca-pair-roles');
   await a.getByRole('button', { name: 'Save our decision', exact: true }).click(); await stable(a);
+  // Leo reads the saved decision, with who has agreed so far, before he agrees.
+  await b.getByRole('button', { name: 'I agree', exact: true }).waitFor();
+  await b.getByText(/Mia Chan agrees\. Written by Mia Chan\./).waitFor();
+  await fitsPhone(b);
+  await phoneShot(b, '4.11-case-conference-learner-decision', '.ca-pair-case-record');
   await b.getByRole('button', { name: 'I agree', exact: true }).click(); await stable(b);
   await a.getByText('Everyone agrees.', { exact: true }).waitFor();
   await t.getByText('She has café experience', { exact: false }).first().waitFor();
   pass('4.11 each learner sees the evidence and only their own role; the decision, reasons and who agreed are saved');
   for (const p of [a, b]) await fitsPhone(p);
-  await phoneShot(a, '4.11-case-conference-learner', '.ca-kind-caseConference');
-  await phoneShot(a, '4.11-case-conference-learner-decision', '.ca-pair-case-record');
   await shot(t, '4.11-case-conference-teacher');
 
   // Paper: team budget sheets and the other papers, in the worksheet house style, with no answers.
@@ -196,7 +206,7 @@ try {
   await t.evaluate(async ({ classId, itemId }) => { const fs = await import('/test/mock/firestore.ts'); await fs.updateDoc(fs.doc({}, `classes/${classId}/items/${itemId}`), { mode: 'online' }); }, d);
   await t.goto(`${BASE}/class/${d.classId}/lesson/${d.itemId}?as=teacher`);
   await t.locator('.mode-btn').click(); await t.getByRole('menuitemradio', { name: /Editing/ }).click();
-  await t.getByRole('button', { name: 'Online note check', exact: false }).first().click();
+  await t.getByRole('button', { name: 'Mingle warm-up', exact: false }).first().click();
   await t.locator('.task-editor').first().waitFor(); await t.waitForLoadState('networkidle');
   await t.locator('.task-editor .ProseMirror').first().focus();
   const trigger = t.getByRole('button', { name: 'Everything you can add, with pictures', exact: true }).first(), dialog = t.getByRole('dialog', { name: 'Add to the task' });
