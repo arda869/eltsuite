@@ -105,7 +105,7 @@ try {
   await p.getByLabel('Search activities').fill('weekend');
   const weekend = p.locator('.rh-activity-card', { hasText: 'Weekend stories' }).first();
   await weekend.waitFor();
-  assert.equal((await weekend.locator('.rh-card-fit').innerText()).replace(/\s+/g, ' ').trim(), 'Not for one-to-one for Marta · Fits B1 Tuesday and A2 Teens');
+  assert.equal((await weekend.locator('.rh-card-fit').innerText()).replace(/\s+/g, ' ').trim(), 'Marta: not for one-to-one · Fits B1 Tuesday and A2 Teens');
   await p.getByLabel('Search activities').fill('');
 
   // The activity page lists each class, the picked one first.

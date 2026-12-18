@@ -58,9 +58,11 @@ test('the card line names the picked class first, then the others that fit, or s
   assert.equal(fitLine(both, classes, 'a').text, 'Fits A2 Teens and B1 Tuesday');
   const line = fitLine(both, classes, 'm');
   assert.equal(line.tone, 'no');
-  assert.equal(line.text, 'Not for one-to-one for Marta · Fits B1 Tuesday and A2 Teens');
-  assert.equal(fitLine({ level: 'B2', suits: {} }, classes, 't').text, 'Level a little high for B1 Tuesday · Fits Marta');
+  assert.equal(line.text, 'Marta: not for one-to-one · Fits B1 Tuesday and A2 Teens');
+  assert.equal(fitLine({ level: 'B2', suits: {} }, classes, 't').text, 'B1 Tuesday: level a little high · Fits Marta');
   assert.equal(fitLine({ level: 'B2', suits: {} }, classes, 't').tone, 'near');
+  // The class comes first, so every reason reads the same way: “B1 Tuesday: for one-to-one”, never “For one-to-one for B1 Tuesday”.
+  assert.equal(fitLine({ level: 'B1', suits: { sizes: ['one'] } }, [tuesday], 't').text, 'B1 Tuesday: for one-to-one');
   assert.equal(fitLine({ level: 'B1' }, classes, 't').unchecked, true);
   assert.equal(fitLine({ level: 'B1' }, [], 't'), null);
   assert.equal(fitLine({ level: 'B1' }, [cls('tr', 'Trainees', 'B1', { kind: 'training' })], 'tr'), null);

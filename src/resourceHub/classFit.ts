@@ -93,7 +93,7 @@ export function classNames(names: string[]): string {
 
 export type FitLine = { tone: 'fits' | 'near' | 'no'; text: string; unchecked: boolean; fitting: string[] };
 
-/** The line on an activity card: the class picked first. “Fits B1 Tuesday”, or the reason it doesn't,
+/** The line on an activity card: the class picked first. “Fits B1 Tuesday”, or why not (“B1 Tuesday: level a little high”),
  *  then the other classes it does fit. Null when the teacher has no language class to match. */
 export function fitLine(activity: FitActivity, classes: FitClass[], pickedId?: string): FitLine | null {
   const language = classes.filter(c => c.kind !== 'training');
@@ -103,7 +103,8 @@ export function fitLine(activity: FitActivity, classes: FitClass[], pickedId?: s
   const unchecked = !isChecked(activity.suits);
   const mine = classFit(activity, picked);
   if (mine.fit === 'yes') return { tone: 'fits', text: `Fits ${classNames(fitting)}`, unchecked, fitting };
-  const why = `${mine.reason} for ${picked.name}`;
+  // The class first, then the reason, so every reason reads the same way: “Marta: not for one-to-one”.
+  const why = `${picked.name}: ${mine.reason.charAt(0).toLowerCase()}${mine.reason.slice(1)}`;
   return { tone: mine.fit, text: fitting.length ? `${why} · Fits ${classNames(fitting)}` : why, unchecked, fitting };
 }
 
