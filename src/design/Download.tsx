@@ -17,7 +17,8 @@ const classReturn = (value: string | null) => {
 };
 
 // Export image artwork or save a reusable picture in My Files.
-export function DownloadMenu({ cx, beforeReturn }: { cx: Ctx; beforeReturn?: () => Promise<boolean> }) {
+// `onChoose` opens "Choose pages and format" (ExportDialog), for teachers.
+export function DownloadMenu({ cx, beforeReturn, onChoose }: { cx: Ctx; beforeReturn?: () => Promise<boolean>; onChoose?: () => void }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState('');
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -126,6 +127,11 @@ export function DownloadMenu({ cx, beforeReturn }: { cx: Ctx; beforeReturn?: () 
             <button type="button" role="menuitem" onClick={() => void run('Making the PDF…', () => downloadPdf(cx.pages, cx.els, env, name, [{view:'all',learner:false,label:''}]))}>
               <strong>PDF</strong><span>Everything, as you see it</span>
             </button>
+            {!cx.learnerUser && onChoose && (
+              <button type="button" role="menuitem" onClick={() => (setOpen(false), onChoose())}>
+                <strong>Choose pages and format…</strong><span>Some pages, a ZIP of pictures, or a file for a print shop</span>
+              </button>
+            )}
           </div>
         </>
       )}

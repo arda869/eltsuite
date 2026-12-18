@@ -482,6 +482,7 @@ section.dz-row, .dz-row-wait { margin: 4px 0 18px; min-height: 236px; }
    Windows for a resized copy, choosing pages and format, and making in bulk: the shared window
    (.scrim > .dialog, WinHead), with Designer's colour. Controls are 36 px; spacing 4 to 32 px. */
 html:root .dialog.dz-win { width: min(880px, 100%); max-height: calc(100dvh - 52px); overflow: auto; outline: none; }
+html:root .dialog.dz-win.dz-export { width: min(960px, 100%); }
 html:root .dialog.dz-win.dz-small { width: min(480px, 100%); }
 .dz-win { --dz: #6d5bd0; --dz-soft: color-mix(in srgb, var(--dz) 12%, #fff); --dz-line: rgba(38, 36, 32, 0.12); --dz-ink: #262420; --dz-muted: #625d56; --dz-panel: #fff; }
 .dz-win-body { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
@@ -540,6 +541,29 @@ html:root .dialog.dz-win.dz-small { width: min(480px, 100%); }
 .dz-warn-list small { display: block; color: var(--dz-muted); }
 .dz-warn-list > span { color: #2f6b3c; font-weight: 600; }
 
+/* Choosing pages: the pages in the download are drawn; the others only say so. */
+.dz-sel-sum { margin: 0; display: flex; flex-direction: column; gap: 2px; font: 13px/1.45 var(--sans); color: var(--dz-muted); }
+.dz-sel-sum strong { font: 700 15px var(--sans); color: var(--dz-ink); }
+.dz-thumbs { list-style: none; margin: 0; padding: 12px; display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 12px; max-height: 360px; overflow: auto; border-radius: 14px; background: #efede8; box-shadow: inset 0 0 0 1px var(--dz-line); }
+.dz-thumbs label { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px; border-radius: 10px; cursor: pointer; }
+.dz-thumbs li.on label { background: #fff; box-shadow: 0 0 0 2px var(--dz); }
+.dz-thumbs input { position: absolute; top: 8px; left: 8px; z-index: 1; accent-color: var(--dz); width: 16px; height: 16px; }
+.dz-thumb-out { display: grid; place-items: center; width: 72px; max-height: 92px; padding: 4px; border-radius: 3px; border: 1.5px dashed #c9c4bc; font: 11px/1.3 var(--sans); color: var(--dz-muted); text-align: center; }
+.dz-thumb-name { font: 600 12px var(--sans); color: var(--dz-ink); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dz-pick-range { display: flex !important; align-items: center !important; flex-wrap: wrap; }
+.dz-pick-range input[type='text'] { flex: 1; min-width: 120px; height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--dz-line); font: 14px var(--sans); color: var(--dz-ink); }
+.dz-pick-range input[aria-invalid='true'] { border-color: #b64a3c; }
+.dz-seg-row { flex-direction: row !important; flex-wrap: wrap; }
+.dz-seg-row legend { width: 100%; }
+.dz-win .dz-radios > .dz-seg-opt { position: relative; flex: 1; justify-content: center; align-items: center; height: 36px; border-radius: 10px; border: 1px solid var(--dz-line); font: 700 13px var(--sans); }
+.dz-win .dz-radios > .dz-seg-opt input { position: absolute; opacity: 0; inset: 0; margin: 0; }
+.dz-seg-opt.on { border-color: var(--dz); background: var(--dz-soft); box-shadow: inset 0 0 0 1px var(--dz); }
+.dz-seg-opt:focus-within { outline: 2px solid var(--dz); outline-offset: 2px; }
+.dz-sub-opts { display: flex; flex-direction: column; gap: 12px; margin: 4px 0 0 24px; padding: 12px; border-radius: 12px; background: #f6f5f2; }
+.dz-problem { display: flex; flex-direction: column; gap: 8px; padding: 12px 16px; border-radius: 12px; background: #fbeeea; box-shadow: inset 0 0 0 1px #ebc5bc; font: 14px/1.45 var(--sans); color: var(--dz-ink); }
+.dz-problem p { margin: 0; }
+.dz-problem-acts { display: flex; gap: 8px; flex-wrap: wrap; }
+
 /* Page settings: margins and guides, and the guides on the page. */
 .dz-num.wide .dz-num-l { width: auto; min-width: 72px; padding: 0 4px 0 12px; text-align: left; font-weight: 600; white-space: nowrap; }
 .dz-num.wide input { text-align: right; }
@@ -569,6 +593,7 @@ html:root .dialog.dz-win.dz-small { width: min(480px, 100%); }
   .dz-win-cols { grid-template-columns: 1fr; }
   .dz-sizes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .dz-win .dz-field-row { flex-wrap: wrap; }
+  .dz-thumbs { max-height: 220px; }
 }
 /* On a phone the window is a sheet from the bottom; its buttons stay in reach, side by side. */
 @media (max-width: 600px) {
@@ -576,5 +601,6 @@ html:root .dialog.dz-win.dz-small { width: min(480px, 100%); }
   html:root .dialog.dz-win > .dialog-actions:last-child { bottom: calc(-20px - env(safe-area-inset-bottom)); margin: 4px -20px calc(-20px - env(safe-area-inset-bottom)); padding: 12px 20px calc(16px + env(safe-area-inset-bottom)); border-radius: 0; flex-wrap: nowrap; }
   html:root .dialog.dz-win > .dialog-actions .btn { flex: 1 1 0; min-width: 0; padding: 0 12px; justify-content: center; }
   .dz-win .win-sub { font-size: 13.5px; }
+  .dz-sub-opts { margin-left: 0; }
   .dz-warn-list ul { max-height: none; }
 }

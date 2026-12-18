@@ -25,6 +25,7 @@ import { dragging, isOurs, type Payload } from './dnd';
 import { FACES, POSES, THINGS } from './art/art';
 import { CharacterBar } from './CharacterBar';
 import { ResizeDialog } from './ResizeDialog';
+import { ExportDialog } from './ExportDialog';
 import { safeArea, SAFE_MM } from './checks';
 import type { Measure } from './textFit';
 import { fmtMm } from './units';
@@ -1260,7 +1261,7 @@ export function DesignFile({ d, canEdit, toolSlot }: { d: SharedDoc; canEdit: bo
         </div>
         <span className="dz-grow" />
         {canEdit ? <span className={'dz-saved' + (edits.failed ? ' bad' : '')} role="status">{edits.failed ? <>Not saved. <button type="button" className="btn small-btn" onClick={() => void edits.retry()}>Retry save</button></> : edits.saving ? 'Saving…' : 'Saved'}</span> : <span className="dz-saved">You can look at this design and download it</span>}
-        <DownloadMenu cx={cx} beforeReturn={async () => { edits.flush(); return edits.retry(); }} />
+        <DownloadMenu cx={cx} beforeReturn={async () => { edits.flush(); return edits.retry(); }} onChoose={() => setWin('export')} />
       </>;
         return toolSlot ? createPortal(<div className="dz-top dz-top-in">{tools}</div>, toolSlot) : <div className="dz-top">{tools}</div>;
       })()}
@@ -1532,6 +1533,7 @@ export function DesignFile({ d, canEdit, toolSlot }: { d: SharedDoc; canEdit: bo
       <div className="dz-figure-modal-root" />
       <p className="sr-only" role="status" aria-live="polite">{said}</p>
       {win === 'resize' && <ResizeDialog cx={cx} measure={measure} onClose={() => setWin('')} />}
+      {win === 'export' && <ExportDialog cx={cx} onClose={() => setWin('')} />}
     </div>
   );
 }
