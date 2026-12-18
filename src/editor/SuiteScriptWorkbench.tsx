@@ -129,6 +129,13 @@ export function SuiteScriptFind({ value, from = 0, selection, onSelect, onReplac
   const findField = useRef<HTMLInputElement>(null), replaceField = useRef<HTMLInputElement>(null);
   useEffect(() => { (focusReplace ? replaceField : findField).current?.focus(); }, [focusReplace]);
   const matches = useMemo(() => findMatches(value, query, from, matchCase, wholeWord), [value, query, from, matchCase, wholeWord]);
+  // As you type, the first match from the cursor on is selected, so the count reads “1 of 3” at once.
+  useEffect(() => {
+    if (!query || !matches.length) return;
+    const [start] = selection();
+    const index = Math.max(0, matches.findIndex(([a]) => a >= start));
+    setCurrent(index); onSelect(matches[index][0], matches[index][1]);
+  }, [query, matchCase, wholeWord]); // eslint-disable-line react-hooks/exhaustive-deps
   const go = (reverse = false) => {
     if (!matches.length) return;
     const [start] = selection();
@@ -195,7 +202,14 @@ export function explainProblems(source: string, messages: string[]): SuiteScript
   const lines = source.split('\n');
   return problemsOf(messages).map((problem, index) => {
     if (!problem.line || !/not valid JSON|in JSON at position|JSON input/.test(problem.text)) return problem;
-    const line = problemFocus(source, [messages[index]]).find(found => found !== problem.line) ?? problem.line;
+    let line = problemFocus(source, [messages[index]]).find(found => found !== problem.line) ?? problem.line;
+    // A short value (“yes”, “no”) is quoted without its context: look for it in the rest of the command.
+    if (!/:\s*(yes|no)\b/i.test(lines[line - 1] ?? '') && /"(yes|no)" is not valid JSON/i.test(problem.text)) {
+      for (let at = problem.line - 1; at < Math.min(lines.length, problem.line + 40); at++) {
+        if (/:\s*(yes|no)\b/i.test(lines[at])) { line = at + 1; break; }
+        if (at > problem.line - 1 && /^\s*\)\s*$/.test(lines[at])) break;
+      }
+    }
     const piece = (lines[line - 1] ?? '').trim();
     const word = /:\s*(yes|no)\b/i.exec(piece)?.[1];
     return { line, text: word ? `“${word}” isn’t a value SuiteScript knows. Use true or false.` : `SuiteScript can’t read this line${piece ? `: ${piece.slice(0, 80)}` : ''}. Check its quotes, commas and brackets.` };

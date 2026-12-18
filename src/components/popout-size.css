@@ -6,7 +6,8 @@
 .ss-source .popout-size { border-color: #3a4752; }
 
 /* Live answers: compact keeps the counts only, standard and wide keep everything. */
-.live-popout-controls { display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
+html:root .live-popout-head.live-popout-controls { display: flex; align-items: center; justify-content: flex-end; gap: 4px; padding: 4px 8px; }
+html:root .live-popout-head .popout-size { display: inline-flex; flex-direction: row; width: auto; margin-right: auto; }
 body[data-size="compact"] .live-popout-shell .live-panel > :not(.lp-status) { display: none; }
 body[data-size="compact"] .live-popout-shell .live-panel { padding: 8px 12px; overflow: hidden; }
 body[data-size="compact"] .live-popout-shell .live-popout-head { padding: 4px 8px; }
@@ -16,9 +17,10 @@ body[data-size="wide"] .live-popout-shell .task-side.live-panel { padding-inline
 .ss-mini { display: none; }
 body[data-size="compact"] .ss-source > :not(.ss-mini), body[data-size="compact"] .sss-dialog > .ss-source > :not(.ss-mini) { display: none !important; }
 body[data-size="compact"] .ss-mini { display: flex; align-items: center; gap: 8px; height: 100dvh; padding: 0 12px; background: #1b232b; color: #dce6e8; font: 12px var(--sans, Karla, Arial, sans-serif); }
-.ss-mini__state { display: flex; flex-direction: column; gap: 2px; min-width: 0; margin-right: auto; }
+.ss-mini__state { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; overflow: hidden; }
+.ss-mini .popout-size { flex: none; }
 .ss-mini__state strong { overflow: hidden; color: #f4f7f8; font: 700 13px var(--sans, Karla, Arial, sans-serif); text-overflow: ellipsis; white-space: nowrap; }
-.ss-mini__state span { color: #9fb0ba; white-space: nowrap; }
+.ss-mini__state > span { overflow: hidden; color: #9fb0ba; text-overflow: ellipsis; white-space: nowrap; }
 .ss-mini__state .is-error { color: #f0a59d; }
 .ss-mini__state .is-ready { color: #9ccaa9; }
 .ss-mini button:not([role="radio"]) { display: inline-grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: #cbd5db; cursor: pointer; }

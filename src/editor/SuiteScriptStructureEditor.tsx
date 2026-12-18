@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom';
 import { auth } from '../lib/firebase';
 import { useLivePopout } from '../components/LivePopout';
 import { SuiteScriptIcon, SuiteScriptPalette, SuiteScriptRecovery, type SuiteScriptAction } from './SuiteScriptTools';
-import { SuiteScriptRepair } from './SuiteScriptRepair';
+import { SuiteScriptAnswerReview, SuiteScriptRepair } from './SuiteScriptRepair';
 import { SuiteScriptFind, SuiteScriptIdentity, SuiteScriptMini, SuiteScriptMinimap, SuiteScriptProblems, SuiteScriptWindowControls, explainProblems, problemText, useHostAttributes } from './SuiteScriptWorkbench';
 import { SUITE_POPOUT_SIZES } from '../components/PopoutSizeSwitch';
 import { A4FitPanel } from './A4FitPanel';
@@ -29,6 +29,8 @@ type Props = {
   applyBundle: (bundle: SuiteScriptBundle, ids: string[]) => Promise<void>;
   inline?: boolean;
   onPreview?: (bundle: SuiteScriptBundle | null) => void;
+  /** An answer from the teacher’s own AI, shown side by side once the script opens. Nothing changes until it is used. */
+  proposal?: string | null;
   onClose: () => void;
 };
 type LineIssue = { line: number; text: string };
@@ -88,9 +90,11 @@ type DraftSession = { source: string; lastGood: string; history: string[]; index
 const sessions = new Map<string, DraftSession>();
 
 /** Structural autosave uses the host's permission and optimistic concurrency checks. */
-export function SuiteScriptStructureEditor({ kind, title, rows, classId, fileId, sharedMetadata = false, loadSource, applyBundle, inline = false, onPreview, onClose }: Props) {
+export function SuiteScriptStructureEditor({ kind, title, rows, classId, fileId, sharedMetadata = false, loadSource, applyBundle, inline = false, onPreview, proposal = null, onClose }: Props) {
   const groups = useMemo(() => suiteScriptScopeGroups(rows), [rows]);
   const [repairOpen, setRepairOpen] = useState(false);
+  const [answer, setAnswer] = useState<string | null>(null);
+  const proposalShown = useRef(false);
   const repairDestination = classId ? { kind: 'class' as const, classId } : fileId ? { kind: 'file' as const, fileId } : { kind: 'resourceHub' as const };
   const [choices, setChoices] = useState<Record<string, string>>(() => Object.fromEntries(groups.map(group => [group.id, group.options[0].id])));
   const [ids, setIds] = useState<string[]>([]);
@@ -250,6 +254,8 @@ export function SuiteScriptStructureEditor({ kind, title, rows, classId, fileId,
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
+    // Back to what is already saved (an undo, or a fix that restores it): nothing is waiting to save.
+    if (!loading && valid && !saveError && source === lastGood.current) { setSaving(false); return; }
     if (loading || !valid || source === lastGood.current || saveError) return;
     setSaving(true);
     saveTimer.current = window.setTimeout(() => { void save(source).catch(() => {}); }, 250);
@@ -258,10 +264,14 @@ export function SuiteScriptStructureEditor({ kind, title, rows, classId, fileId,
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [source, valid, loading]);
   useEffect(() => {
-    if (loading || !actionError || actionError === dismissedError || recovery || repairOpen) return;
+    if (loading || loadError || !proposal || proposalShown.current) return;
+    proposalShown.current = true; setAnswer(normalize(proposal));
+  }, [loading, loadError, proposal]);
+  useEffect(() => {
+    if (loading || !actionError || actionError === dismissedError || recovery || repairOpen || answer !== null) return;
     const timer = window.setTimeout(() => setRecovery('idle'), PROBLEM_WINDOW_DELAY);
     return () => window.clearTimeout(timer);
-  }, [source, loading, actionError, dismissedError, recovery, repairOpen]);
+  }, [source, loading, actionError, dismissedError, recovery, repairOpen, answer]);
   useLayoutEffect(() => {
     const pane = codePane.current; if (!pane) return;
     const observer = new ResizeObserver(() => setCodeWidth(pane.clientWidth)); observer.observe(pane); setCodeWidth(pane.clientWidth);
@@ -340,6 +350,7 @@ export function SuiteScriptStructureEditor({ kind, title, rows, classId, fileId,
         else if (event.altKey && key === 'z') { event.preventDefault(); setWrap(current => !current); }
         else if (modifier && ['f', 'h'].includes(key)) { event.preventDefault(); setFindReplace(key === 'h'); setFindOpen(true); }
         else if (modifier && key === 'g') { event.preventDefault(); const line = window.prompt(`Go to line (1–${sourceLines.length})`, String(currentLine)); if (line) goToLine(Math.max(1, Math.min(sourceLines.length, Number(line) || 1))); }
+        else if (event.key === 'Escape' && answer !== null) { event.preventDefault(); setAnswer(null); }
         else if (event.key === 'Escape' && !recovery && !paletteOpen) { event.preventDefault(); if (findOpen) setFindOpen(false); else if (inspector) setInspector(null); else void close(); }
       }}>
         {popout && <SuiteScriptMini kind={kind === 'task' ? 'Whole task' : 'Whole lesson'} title={title} state={actionError ? `${problems.length} ${problems.length === 1 ? 'problem' : 'problems'}` : saving ? 'Saving…' : 'Saved'} error={!!actionError} where={`Ln ${currentLine} · ${kind === 'task' ? rows[0]?.version || 'Selected task' : `${ids.length} tasks`}`} size={popSize} onSize={resizePop} onDock={dock} onClose={() => void close()} closeLabel="Close SuiteScript" />}
@@ -391,6 +402,7 @@ export function SuiteScriptStructureEditor({ kind, title, rows, classId, fileId,
         <div className="ss-source__status"><button type="button" className={actionError ? 'is-error' : 'is-ready'} aria-expanded={problemsOpen} onClick={() => setProblemsOpen(open => !open)}>{actionError ? `${problems.length} problem${problems.length === 1 ? '' : 's'}` : saving ? 'Saving…' : 'Saved'}</button><span>Ln {currentLine}</span><span title={scopeMessage}>{kind === 'task' ? rows[0]?.version || 'Selected task' : `${ids.length} tasks`}</span><span className="ss-source__version">SuiteScript v1</span></div>
         {paletteOpen && <SuiteScriptPalette actions={actions} onClose={() => setPaletteOpen(false)} />}
         {recovery && !repairOpen && <SuiteScriptRecovery problems={explainProblems(source, problems).map(problemText)} closing={recovery === 'close'} onGo={line => { setDismissedError(actionError); setRecovery(null); goToLine(line); }} onRepair={issues.length ? () => { setRecovery(null); setRepairOpen(true); } : undefined} onContinue={() => { setDismissedError(actionError); setRecovery(null); textarea.current?.focus(); }} onRestore={() => { setEditorValue(lastGood.current); setRecovery(null); }} onClose={() => { rememberSession(); onClose(); }} />}
+        {answer !== null && <SuiteScriptAnswerReview before={source} after={answer} onUse={() => setEditorValue(answer, 0)} onClose={() => setAnswer(null)} />}
         {repairOpen && <SuiteScriptRepair source={source} problems={problems} scope={kind} destination={repairDestination} validate={candidate => { const checked = parseSuiteScriptBundle(candidate, SUITE_TYPES); if (checked.errors.length || checked.bundle?.kind !== kind || checked.bundle.kind === 'activity' && checked.bundle.activity.tasks.length !== ids.length) throw new Error(`The proposed repair still has problems: ${checked.errors.join(' ') || 'The task scope changed.'}`); }} onApply={candidate => setEditorValue(candidate)} onClose={() => setRepairOpen(false)} />}
       </div>
     </section>
