@@ -282,6 +282,7 @@ try {
   await page.getByRole('button', { name: 'Full screen (F)' }).click();
   await page.getByRole('button', { name: 'Live answers in their own window' }).waitFor();
   assert.equal(await page.locator('.live-panel, .lp-status').count(), 0, 'no live answers on the presented screen');
+  await shot(page, '4.29-present');
   const [presentWin] = await Promise.all([context.waitForEvent('page'), page.getByRole('button', { name: 'Live answers in their own window' }).click()]);
   await presentWin.locator('.lp-status').waitFor();
   await presentWin.getByRole('button', { name: 'Dock live answers' }).click();
@@ -298,6 +299,7 @@ try {
   await paperEditor.getByRole('complementary', { name: 'Paper preview' }).waitFor();
   await paperSource.fill((await paperSource.inputValue()).replace('The shower is cold.', 'The shower is freezing.'));
   await page.waitForFunction(() => [...document.querySelectorAll('.sss-preview .sh-task-preview__paper > div')].some(el => el.shadowRoot?.textContent?.includes('The shower is freezing.')));
+  await shot(page, '4.27-paper-preview');
   await paperEditor.getByRole('button', { name: 'Paper preview' }).click();
   assert.equal(await paperEditor.getByRole('complementary', { name: 'Paper preview' }).count(), 0, 'the preview can be hidden');
   await paperEditor.getByRole('button', { name: 'Paper preview' }).click();
