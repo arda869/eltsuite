@@ -17,7 +17,7 @@ export function savedPageDefault(): Partial<Layout> | null {
 // Page setup, as in Google Docs: Pages or Pageless; orientation, paper size and page colour;
 // exact margins on each side, in centimetres or inches; and the text and header defaults.
 // Nothing changes until OK.
-export function PageSetupDialog({ layout, onApply, onClose }: { layout: Layout; onApply: (p: Partial<Layout>) => void; onClose: () => void }) {
+export function PageSetupDialog({ layout, onApply, onClose, onRunning }: { layout: Layout; onApply: (p: Partial<Layout>) => void; onClose: () => void; onRunning?: () => void }) {
   const [d, setD] = useState<Layout>(() => ({ ...layout, margin: marginsOf(layout) }));
   const [unit, setUnit] = useState<Unit>(() => { try { return localStorage.getItem('cd.marginUnit') === 'in' ? 'in' : 'cm'; } catch { return 'cm'; } });
   const [saved, setSaved] = useState(false);
@@ -99,8 +99,12 @@ export function PageSetupDialog({ layout, onApply, onClose }: { layout: Layout; 
                 <label className="ps-field"><span>Size</span><NSelect className="ps-sel" aria-label="Default font size" value={d.pt} onChange={(e) => set({ pt: Number(e.target.value) })}>{[9, 10, 11, 12, 14, 16, 18].map((n) => <option key={n} value={n}>{n} pt</option>)}</NSelect></label>
                 <label className="ps-field"><span>Line spacing</span><NSelect className="ps-sel" aria-label="Line spacing" value={d.lineSpacing} onChange={(e) => set({ lineSpacing: Number(e.target.value) })}>{[1, 1.15, 1.5, 2, 2.5, 3].map((n) => <option key={n} value={n}>{n === 1 ? 'Single' : n === 2 ? 'Double' : String(n)}</option>)}</NSelect></label>
                 <label className="ps-field"><span>Columns</span><NSelect className="ps-sel" aria-label="Document columns" value={d.columns} onChange={(e) => set({ columns: Number(e.target.value) })}>{[1, 2, 3].map((n) => <option key={n} value={n}>{n}</option>)}</NSelect></label>
-                <label className="ps-field ps-wide"><span>Header</span><input className="ps-text" maxLength={160} value={d.header} onChange={(e) => set({ header: e.target.value })} placeholder="For example: Unit 4 · B1" /></label>
-                <label className="ps-field ps-wide"><span>Footer</span><input className="ps-text" maxLength={160} value={d.footer} onChange={(e) => set({ footer: e.target.value })} /></label>
+                {/* Headers and footers are written on the page itself (Insert → Header and footer).
+                    Where the page can't be written on, the two boxes stay. */}
+                {onRunning ? <div className="ps-field ps-wide ps-running"><span>Header and footer</span><button type="button" className="btn" onClick={() => { if (!tooBig) { ok(); onRunning(); } }}>Write them on the page</button></div> : <>
+                  <label className="ps-field ps-wide"><span>Header</span><input className="ps-text" maxLength={160} value={d.header} onChange={(e) => set({ header: e.target.value })} placeholder="For example: Unit 4 · B1" /></label>
+                  <label className="ps-field ps-wide"><span>Footer</span><input className="ps-text" maxLength={160} value={d.footer} onChange={(e) => set({ footer: e.target.value })} /></label>
+                </>}
                 <label className="ps-check"><input type="checkbox" checked={d.pageNumbers} onChange={(e) => set({ pageNumbers: e.target.checked })} />Page numbers</label>
                 {d.pageNumbers && <label className="ps-field"><span>Start at</span><input className="ps-num" type="number" min={1} max={9999} value={d.pageNumberStart} onChange={(e) => set({ pageNumberStart: Math.max(1, Math.min(9999, Number(e.target.value) || 1)) })} /></label>}
               </div>

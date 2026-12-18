@@ -30,3 +30,4 @@
 .ps-dialog .ps-body { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding-right: 3px; }
 .ps-dialog .ps-foot,.ps-dialog .ps-tabs,.ps-dialog h2 { flex: none; }
 @media (max-width: 520px) { .document-find.document-find { grid-template-columns: minmax(0,1fr); } .document-find .document-find-navigation,.document-find .document-find-actions { justify-content: flex-end; } }
+.ps-running .btn { align-self: flex-start; }
