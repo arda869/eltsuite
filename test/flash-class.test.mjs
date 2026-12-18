@@ -57,13 +57,13 @@ test('a Test score counts only when the test asked about enough of the set', () 
   assert.equal(F.testNeeds(4), 4);
   assert.equal(F.testNeeds(24), 10);
   // 3 questions on a set of 24: kept as the latest score, never the best.
-  let t = F.withTest(null, 3, 3, 24, now);
+  let t = F.withTest(null, 100, 3, 24, now);
   assert.deepEqual(t, { best: 0, last: 100, n: 3, at: now });
-  t = F.withTest(t, 8, 10, 24, now + 1);
+  t = F.withTest(t, 80, 10, 24, now + 1);
   assert.deepEqual(t, { best: 80, last: 80, n: 10, at: now + 1 });
-  t = F.withTest(t, 5, 10, 24, now + 2);
+  t = F.withTest(t, 50, 10, 24, now + 2);
   assert.deepEqual(t, { best: 80, last: 50, n: 10, at: now + 2 }, 'a worse test later doesn’t take the best score away');
-  assert.equal(F.withTest(null, 0, 0, 4, now).last, 0);
+  assert.deepEqual(F.withTest(null, 100, 0, 4, now), { best: 0, last: 100, n: 0, at: now }, 'a test that asked nothing is never the best');
   // Two copies (this device and the saved record): the best of both and the later test.
   assert.deepEqual(F.mergeTest({ best: 60, last: 60, n: 10, at: 5 }, { best: 90, last: 40, n: 10, at: 9 }), { best: 90, last: 40, n: 10, at: 9 });
   assert.deepEqual(F.mergeTest(null, { best: 90, last: 40, n: 10, at: 9 }), { best: 90, last: 40, n: 10, at: 9 });

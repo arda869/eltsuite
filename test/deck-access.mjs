@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
-import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { doc, getDoc, increment, setDoc } from 'firebase/firestore';
 
 // Flashcard progress in a class: each learner writes only their own record for a deck; the teacher
 // reads every learner's; other learners read none.
@@ -27,10 +27,22 @@ try {
   // Opening the set and each way of studying is recorded for the teacher's view.
   await assertSucceeds(setDoc(mine, { uid: 'learner', learnerId: 'L1', deckKey: 'i_item1', name: 'Ana', lastAt: 3, firstAt: 1, modes: { learn: 3 } }, { merge: true }));
   await assertFails(setDoc(mine, { uid: 'learner', deckKey: 'i_item1', modes: 'learn' }, { merge: true }));
+  // Practice time (added up as they study) and Test scores are kept in the same record.
+  await assertSucceeds(setDoc(mine, { uid: 'learner', learnerId: 'L1', deckKey: 'i_item1', time: increment(42000) }, { merge: true }));
+  await assertSucceeds(setDoc(mine, { uid: 'learner', learnerId: 'L1', deckKey: 'i_item1', time: increment(18000) }, { merge: true }));
+  await assertSucceeds(setDoc(mine, { uid: 'learner', learnerId: 'L1', deckKey: 'i_item1', name: 'Ana', updatedAt: 4, test: { best: 80, last: 80, n: 1, at: 4 } }, { merge: true }));
+  await assertFails(setDoc(mine, { uid: 'learner', deckKey: 'i_item1', time: 'long' }, { merge: true }));
+  await assertFails(setDoc(mine, { uid: 'learner', deckKey: 'i_item1', time: increment(-9999999) }, { merge: true }));
+  await assertFails(setDoc(mine, { uid: 'learner', deckKey: 'i_item1', test: 100 }, { merge: true }));
+  await assertFails(setDoc(doc(other, 'classes', 'class1', 'deckProgress', 'i_item1_learner'), { uid: 'learner', deckKey: 'i_item1', time: increment(1000) }, { merge: true }));
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const kept = (await getDoc(doc(ctx.firestore(), 'classes', 'class1', 'deckProgress', 'i_item1_learner'))).data();
+    if (kept.time !== 60000 || kept.test?.best !== 80 || !kept.cards?.c1 || !kept.cards?.c2) throw Error('Practice time, the Test score and the cards should all be kept: ' + JSON.stringify(kept));
+  });
   await assertSucceeds(getDoc(doc(teacher, 'classes', 'class1', 'deckProgress', 'i_item1_learner')));
   await assertFails(getDoc(doc(other, 'classes', 'class1', 'deckProgress', 'i_item1_learner')));
   await assertFails(setDoc(doc(other, 'classes', 'class1', 'deckProgress', 'i_item1_learner'), { ...record, uid: 'other' }));
-  console.log('Flashcard progress in a class (cards, when it was opened, the ways used) is each learner’s own, and the teacher reads it.');
+  console.log('Flashcard progress in a class (cards, when it was opened, the ways used, practice time and Test scores) is each learner’s own, and the teacher reads it.');
 } finally {
   await env.cleanup();
 }

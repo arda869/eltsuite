@@ -27,12 +27,13 @@ export type TestScore = { best: number; last: number; n: number; at: number };
 // One learner's record on a deck, as it is saved (classes/{class}/deckProgress).
 export type LearnerRecord = { cards: Progress; firstAt?: number; lastAt?: number; time?: number; test?: TestScore | null };
 
-// A finished test, added to the scores kept. A test on too few of the cards is kept as the latest
-// score but can't be the best: three easy questions don't finish a set of twenty.
-export function withTest(was: TestScore | null | undefined, right: number, asked: number, cards: number, now = Date.now()): TestScore {
-  const pct = asked > 0 ? Math.round((right / asked) * 100) : 0;
-  const counts = asked >= testNeeds(cards);
-  return { best: Math.max(was?.best ?? 0, counts ? pct : 0), last: pct, n: asked, at: now };
+// A finished test, added to the scores kept: its score as a percentage, and how many of the set's
+// cards it asked about. A test on too few of the cards is kept as the latest score but can't be the
+// best: three easy questions don't finish a set of twenty.
+export function withTest(was: TestScore | null | undefined, pct: number, asked: number, cards: number, now = Date.now()): TestScore {
+  const score = Math.max(0, Math.min(100, Math.round(pct) || 0));
+  const counts = asked > 0 && asked >= testNeeds(cards);
+  return { best: Math.max(was?.best ?? 0, counts ? score : 0), last: score, n: asked, at: now };
 }
 // Two copies of the scores (this device and the saved record): the best of both, and the later test.
 export function mergeTest(a: TestScore | null | undefined, b: TestScore | null | undefined): TestScore | null {

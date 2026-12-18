@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { deleteField, doc, onSnapshot, setDoc } from 'firebase/firestore';
+import { deleteField, doc, increment, onSnapshot, setDoc } from 'firebase/firestore';
 import { auth, db } from '../lib/firebase';
 import type { Card, FlashConfig } from '../lib/flash';
 import { promptOf, showsFront, sidesOf, type Ask, type Sides } from './sides';
 import { normalise } from './scoring';
 import { applyAttempt, blank, type Attempt, type Progress } from './evidence';
+import { mergeTest, practised, withTest, type TestScore } from './classReport';
 
 // Study progress for one person and one set: every answer as an attempt (evidence.ts), which cards
 // they starred and when each comes back in Review. Kept in sharedDocs/{set}/study/{uid}, which only
@@ -38,6 +39,15 @@ function writeLocal(set: string, who: string | null, p: Progress) {
   if (!who) return;
   try { localStorage.setItem(`${legacyKey(set)}::${who}`, JSON.stringify(p)); } catch { /* full or private: fine */ }
 }
+// The Test scores kept for a person on a set, beside their cards on the device.
+function readTest(set: string, who: string | null): TestScore | null {
+  if (!who) return null;
+  try { return JSON.parse(localStorage.getItem(`${legacyKey(set)}::${who}::test`) || 'null') as TestScore | null; } catch { return null; }
+}
+function writeTest(set: string, who: string | null, t: TestScore | null) {
+  if (!who) return;
+  try { if (t) localStorage.setItem(`${legacyKey(set)}::${who}::test`, JSON.stringify(t)); else localStorage.removeItem(`${legacyKey(set)}::${who}::test`); } catch { /* full or private: fine */ }
+}
 // Firestore keeps no empty values.
 const clean = <T,>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 
@@ -54,6 +64,15 @@ export type Study = {
   star: (id: string) => void;
   reset: (ids?: string[]) => void;
   opened: (mode?: string) => void;
+  // The Test scores kept: the best one that counted and the latest. In a class a Test score can be
+  // what counts as done (classReport.ts).
+  test: TestScore | null;
+  // A finished test: its score as a percentage, how many cards it asked about, and how many the set has.
+  scored: (pct: number, asked: number, cards: number) => void;
+  // A tap or a key while studying. Practice time is the gaps between them, saved with a class.
+  active: () => void;
+  // Studying stopped (the way was closed, or the screen was hidden): save the time so far.
+  rest: () => void;
 };
 
 export function useProgress(set: string, at?: ProgressAt, scope: ProgressScope = 'own'): Study {
@@ -63,11 +82,15 @@ export function useProgress(set: string, at?: ProgressAt, scope: ProgressScope =
   const latest = useRef(progress);
   // Another person, set or scope on the same screen starts from their own record.
   const [shownFor, setShownFor] = useState(`${set}::${who}`);
+  const [test, setTest] = useState<TestScore | null>(() => readTest(set, who));
+  const testNow = useRef(test);
   if (shownFor !== `${set}::${who}`) {
     const p = readLocal(set, who);
     setShownFor(`${set}::${who}`);
     setProgress(p);
     latest.current = p;
+    testNow.current = readTest(set, who);
+    setTest(testNow.current);
   } else latest.current = progress;
   const uid = scope === 'own' && at !== null ? signedIn : undefined;
   const path = at ? at.path : ['sharedDocs', set, 'study', uid ?? ''];
@@ -100,8 +123,27 @@ export function useProgress(set: string, at?: ProgressAt, scope: ProgressScope =
       latest.current = merged;
       setProgress(merged);
       writeLocal(set, who, merged);
+      // The best Test score of this device and the saved record, and the later test.
+      const scores = mergeTest(testNow.current, (s.data()?.test ?? null) as TestScore | null);
+      if (JSON.stringify(scores) !== JSON.stringify(testNow.current)) { testNow.current = scores; setTest(scores); writeTest(set, who, scores); }
     }, () => { /* no access to save progress: the device copy is used */ });
   }, [set, uid, where, who]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Practice time: the gaps between one tap or key and the next (classReport.ts), sent in small
+  // parts and added to the saved time, so two devices or two tabs never overwrite each other.
+  const clock = useRef({ last: 0, unsent: 0 });
+  const sendTime = () => {
+    const ms = Math.round(clock.current.unsent);
+    if (!uid || !at || ms < 1000) return;
+    clock.current.unsent = 0;
+    void setDoc(ref(), { ...(at.extra ?? {}), time: increment(ms) }, { merge: true }).catch(() => { clock.current.unsent += ms; });
+  };
+  const tick = () => {
+    const now = Date.now();
+    if (clock.current.last) clock.current.unsent += practised(clock.current.last, now);
+    clock.current.last = now;
+  };
+  // Time not sent yet goes when the person, set or place changes, and when the screen closes.
+  useEffect(() => () => { tick(); clock.current.last = 0; sendTime(); }, [set, uid, where]); // eslint-disable-line react-hooks/exhaustive-deps
   const save = (patch: Progress, remote: Record<string, unknown> = patch) => {
     const next = { ...latest.current, ...patch };
     latest.current = next;
@@ -112,6 +154,16 @@ export function useProgress(set: string, at?: ProgressAt, scope: ProgressScope =
   return {
     progress,
     who,
+    test,
+    scored: (pct, asked, cards) => {
+      const next = withTest(testNow.current, pct, asked, cards);
+      testNow.current = next;
+      setTest(next);
+      writeTest(set, who, next);
+      if (uid) void setDoc(ref(), { ...(at?.extra ?? {}), test: next, name: auth.currentUser?.displayName ?? '', updatedAt: Date.now() }, { merge: true }).catch(() => {});
+    },
+    active: () => { tick(); if (clock.current.unsent >= 20_000) sendTime(); },
+    rest: () => { tick(); clock.current.last = 0; sendTime(); },
     record: (a) => save(clean({ [a.card]: applyAttempt(latest.current[a.card], a) })),
     star: (id) => { const p = { ...blank(), ...latest.current[id] }; save(clean({ [id]: { ...p, star: !p.star, last: Date.now() } })); },
     // When the learner opened the set, and each way of studying they used: for the teacher's view in a
@@ -130,6 +182,13 @@ export function useProgress(set: string, at?: ProgressAt, scope: ProgressScope =
         remote[id] = { ...patch[id], ev: deleteField(), log: deleteField(), was: deleteField() };
       }
       save(patch, remote);
+      // Starting again with the whole set clears the Test scores too.
+      if (!ids || ids.length >= Object.keys(latest.current).length) {
+        testNow.current = null;
+        setTest(null);
+        writeTest(set, who, null);
+        if (uid) void setDoc(ref(), { ...(at?.extra ?? {}), test: deleteField() }, { merge: true }).catch(() => {});
+      }
     },
   };
 }
