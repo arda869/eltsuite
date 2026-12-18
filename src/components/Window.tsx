@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState, type ClipboardEvent as ReactClipboardEvent, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type ClipboardEvent as ReactClipboardEvent, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { UiIcon } from './UiIcon';
 
@@ -180,6 +180,9 @@ export type WindowProps = {
   hidden?: boolean;
   /** A click outside closes it (true), or does nothing (false: windows holding unsaved work). */
   outsideCloses?: boolean;
+  /** A click outside the window, for a window that does something other than close (it replaces
+   * `outsideCloses`). */
+  onOutsideClick?: (e: ReactMouseEvent<HTMLDivElement>) => void;
   /** The window is a form: Enter in a field submits. */
   onSubmit?: () => void;
   /** Something pasted anywhere in the window (a screenshot, say). */
@@ -191,7 +194,7 @@ export type WindowProps = {
   children?: ReactNode;
 };
 
-export function Window({ title, kicker, sub, icon, color, label, onClose, closeDisabled, size = 'md', steady, note, actions, footer, head, headActions, initial, hidden, outsideCloses = true, onSubmit, onPaste, bare, className = '', bodyClassName = '', children }: WindowProps) {
+export function Window({ title, kicker, sub, icon, color, label, onClose, closeDisabled, size = 'md', steady, note, actions, footer, head, headActions, initial, hidden, outsideCloses = true, onOutsideClick, onSubmit, onPaste, bare, className = '', bodyClassName = '', children }: WindowProps) {
   const box = useRef<HTMLElement | null>(null);
   const id = useId();
   const close = () => { if (!closeDisabled) onClose(); };
@@ -215,7 +218,7 @@ export function Window({ title, kicker, sub, icon, color, label, onClose, closeD
     </>
   );
   return createPortal(
-    <div className={'wn-back' + (hidden ? ' wn-hidden' : '')} role="presentation" onMouseDown={(e) => { if (outsideCloses && e.target === e.currentTarget) close(); }}>
+    <div className={'wn-back' + (hidden ? ' wn-hidden' : '')} role="presentation" onMouseDown={(e) => { if (!onOutsideClick && outsideCloses && e.target === e.currentTarget) close(); }} onClick={onOutsideClick && ((e) => { if (e.target === e.currentTarget) onOutsideClick(e); })}>
       {onSubmit
         ? <form {...props} noValidate onSubmit={(e: FormEvent) => { e.preventDefault(); onSubmit(); }}>{inner}</form>
         : <section {...props}>{inner}</section>}

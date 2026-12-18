@@ -245,3 +245,14 @@ html:root :is(.menu, .ctx-menu, .sx-menu, .document-menu-popup, .fm-menu, .lt-me
   .wn-see { border-left: 0; border-top: 1px solid var(--hair); }
   .wn-toast { white-space: normal; }
 }
+
+/* Add to the task (editor/InsertGallery.tsx) is a shared window: the search under the title, the
+   groups down the left, the cards on the right; one size whatever the group holds. */
+.wn.gallery { --wn-w: 1040px; --wn-h: 820px; }
+.wn.gallery > .wn-head-more .gallery-head { flex: 1; min-width: 0; }
+.wn.gallery > .wn-head-more input { height: var(--control-h); }
+.wn.gallery > .wn-head-more .btn { height: var(--control-h); }
+.wn.gallery > .wn-body { overflow: hidden; padding-top: 16px; }
+.wn.gallery .gallery-main { max-height: none; overflow: auto; }
+.wn.gallery .gallery-nav { min-height: 0; overflow: auto; }
+@media (max-width: 640px) { .wn.gallery > .wn-body { overflow-y: auto; } }
