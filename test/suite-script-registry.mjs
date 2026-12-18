@@ -53,7 +53,7 @@ try {
         if (!text.startsWith('SuiteScript v1\n')) throw Error('missing plain-text header');
         const parsed = window.parseSuiteScript(String(text), labels); // plain-text-only intermediary
         if (parsed.errors.length) throw Error(parsed.errors.join('; '));
-        const compare = ['timeline', 'chart', 'map', 'calendar', 'calendar-q'].includes(name) ? withoutGeneratedIds : value => value;
+        const compare = ['timeline', 'chart', 'map', 'calendar', 'calendar-q', 'calendar-pair'].includes(name) ? withoutGeneratedIds : value => value;
         if (!same(compare(content), compare(parsed.content))) throw Error(`changed JSON; original=${JSON.stringify(content).slice(0, 260)}; parsed=${JSON.stringify(parsed.content).slice(0, 260)}; source=${text.slice(0, 220)}`);
         const valid = editor.schema.nodeFromJSON({ type: 'doc', content: parsed.content });
         valid.check();
@@ -134,8 +134,8 @@ try {
   assert.equal(result.labels, 58, 'native type registry changed; review the labelled matrix');
   assert.deepEqual(result.unlabelled, [], 'every registered native type must serialize with its menu label');
   assert.deepEqual(result.issues, []);
-  assert.equal(catalog.length, 132, 'review changes to the Add catalogue');
-  assert.equal(result.gallery.passed.length, 122, 'every static Add starter must fit the real task schema');
+  assert.equal(catalog.length, 133, 'review changes to the Add catalogue');
+  assert.equal(result.gallery.passed.length, 123, 'every static Add starter must fit the real task schema');
   assert.deepEqual(result.gallery.issues, []);
   assert.equal(questionCatalog.length, 66, 'review changes to the question picker');
   for (const item of questionCatalog) {
