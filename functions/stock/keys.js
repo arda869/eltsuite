@@ -26,9 +26,15 @@ const KEY_MIN = 16, KEY_MAX = 200, INPUT_MAX = 2000;
 // details.reason tells the screen which of its own lines to show.
 const problem = (code, reason, message) => new HttpsError(code, message, { reason });
 const notWhole = () => problem('invalid-argument', 'invalid', 'That doesn’t look like a whole key. Copy it again and paste all of it.');
-const storeProblem = (service, saving) => problem('failed-precondition', 'store', saving
-  ? `We couldn’t keep this key safely on the server, so nothing was saved. The server’s key store for ${service.name} isn’t ready yet. It’s set up each time ELT Suite is deployed: run the “Deploy to Firebase” workflow on GitHub again, then try once more.`
-  : `We couldn’t remove this key from the server just now, so it’s still in use. Try again in a few minutes.`);
+// When the key store won't take a change. 'unavailable' is a passing fault (the store or the
+// server's identity didn't answer), and the change may or may not have gone through. Anything else
+// means set-up hasn't finished: the slot isn't there yet, or the server isn't allowed to use it
+// (new permissions can take a few minutes to work).
+const STORE_NOT_READY = 'Saving keys isn’t set up on the server yet, so nothing was saved. Run “Deploy to Firebase” on GitHub again to set it up, then try once more. If it has just run, wait a few minutes first.';
+const storeProblem = (error) => error?.code === 'unavailable'
+  ? problem('unavailable', 'store-unreachable', 'We couldn’t reach the server’s key store just now, so the key may not be saved. Try again in a few minutes.')
+  : problem('failed-precondition', 'store', STORE_NOT_READY);
+const removeProblem = () => problem('unavailable', 'store', 'We couldn’t remove this key just now. Try again in a few minutes.');
 
 const NO_KEY = Object.freeze({ set: false, last4: '', checkedAt: null });
 // The only three facts about a key that ever leave the server.
@@ -86,7 +92,11 @@ async function look(db, service, deps) {
   if (leased(state)) return row(service, factsOf(state));
   let meta;
   try { meta = await (deps.secretMetadata || secretMetadata)(service.secret, deps.secretFetchImpl); }
-  catch (error) { note('Stock key store could not be read', service, error); return row(service, factsOf(state), 'unavailable'); }
+  catch (error) {
+    note('Stock key store could not be read', service, error);
+    // 'unreachable' passes by itself; 'unavailable' waits for set-up (see storeProblem).
+    return row(service, factsOf(state), error?.code === 'unavailable' ? 'unreachable' : 'unavailable');
+  }
   // A disabled version can't be read, so for teachers it is no key.
   const usable = meta.stored === true && meta.status !== 'storage_error';
   if (usable && state.set === true && state.secretVersion === meta.version) return row(service, factsOf(state));
@@ -126,22 +136,34 @@ export async function stockKeys(db, auth, data = {}, deps = {}) {
       if (answer !== 'ok') throw problem('unavailable', 'unreachable', `We couldn’t reach ${service.name} to check this key, so nothing was saved. Try again in a few minutes.`);
       let saved;
       try { saved = await (deps.storeSecret || storeSecret)(service.secret, key, deps.secretFetchImpl); }
-      catch (error) { note('Stock key could not be saved', service, error); throw storeProblem(service, true); }
+      catch (error) { note('Stock key could not be saved', service, error); throw storeProblem(error); }
+      // The key is saved from here on, so never say otherwise. If the server's own note can't be
+      // written, status repairs it from the key store; admin/stock and the audit line are best
+      // effort, and the next status puts admin/stock right.
       const checkedAt = Date.now(), facts = { set: true, last4: key.slice(-4), checkedAt };
-      await ref.set({ ...facts, secretVersion: saved?.version ?? null, updatedBy: auth.uid, updatedAt: checkedAt }, { merge: true });
-      await publish(db, services);
-      await db.collection(AUDIT).add({ action: 'save', service: service.id, at: checkedAt, by: auth.uid });
+      try { await ref.set({ ...facts, secretVersion: saved?.version ?? null, updatedBy: auth.uid, updatedAt: checkedAt }, { merge: true }); }
+      catch (error) {
+        note('Stock key saved, but its note could not be written', service, error);
+        throw problem('unknown', 'unconfirmed', 'The key works and is saved, but we couldn’t finish updating this page. Reload the page to see it.');
+      }
+      await publish(db, services).catch((error) => note('Stock key facts could not be published', service, error));
+      await db.collection(AUDIT).add({ action: 'save', service: service.id, at: checkedAt, by: auth.uid }).catch((error) => note('Stock key change could not be recorded', service, error));
       return { service: row(service, facts) };
     });
   }
 
   return withLock(db, service, async (ref) => {
     try { await (deps.destroySecret || destroySecret)(service.secret, deps.secretFetchImpl); }
-    catch (error) { note('Stock key could not be removed', service, error); throw storeProblem(service, false); }
+    catch (error) { note('Stock key could not be removed', service, error); throw removeProblem(); }
+    // The key is gone from here on. As with a save, the notes after it never undo that.
     const at = Date.now();
-    await ref.set({ ...NO_KEY, secretVersion: null, updatedBy: auth.uid, updatedAt: at }, { merge: true });
-    await publish(db, services);
-    await db.collection(AUDIT).add({ action: 'remove', service: service.id, at, by: auth.uid });
+    try { await ref.set({ ...NO_KEY, secretVersion: null, updatedBy: auth.uid, updatedAt: at }, { merge: true }); }
+    catch (error) {
+      note('Stock key removed, but its note could not be written', service, error);
+      throw problem('unknown', 'unconfirmed', 'The key is removed, but we couldn’t finish updating this page. Reload the page to see it.');
+    }
+    await publish(db, services).catch((error) => note('Stock key facts could not be published', service, error));
+    await db.collection(AUDIT).add({ action: 'remove', service: service.id, at, by: auth.uid }).catch((error) => note('Stock key change could not be recorded', service, error));
     return { service: row(service, { ...NO_KEY }) };
   });
 }

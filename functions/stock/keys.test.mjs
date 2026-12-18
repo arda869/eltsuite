@@ -112,6 +112,7 @@ function setup(options = {}) {
   const call = (data, auth = owner) => stockKeys(db, auth, data, { secretFetchImpl: sm.fetchImpl, fetchImpl: stock.fetchImpl, checkOptions: { timeoutMs: 200 } });
   return { db, sm, stock, call };
 }
+const STORE_NOT_READY = 'Saving keys isn’t set up on the server yet, so nothing was saved. Run “Deploy to Firebase” on GitHub again to set it up, then try once more. If it has just run, wait a few minutes first.';
 const rejectsWith = (promise, reason) => assert.rejects(promise, (error) => { assert.equal(error.details?.reason, reason, error.message); return true; });
 
 // ------------------------------------------------------------------ the list of services
@@ -160,6 +161,17 @@ test('Pixabay check asks with safe search on and tells a refused key from an unr
   assert.equal(await checkPixabay(GOOD, reply(200, '<html>', undefined)), 'unreachable', 'a 200 that is not JSON is not a working key');
   for (const status of [429, 500, 503]) assert.equal(await checkPixabay(GOOD, reply(status, 'busy', {})), 'unreachable', String(status));
   assert.equal(await checkPixabay(GOOD, async () => { throw new TypeError('fetch failed'); }), 'unreachable');
+});
+
+test('a Pixabay key with & or # stays one parameter, and safe search stays on', async () => {
+  let asked;
+  const odd = 'abcdefghijklmnop&safesearch=false#';
+  await checkPixabay(odd, async (url) => { asked = new URL(url); return { status: 200, json: async () => ({}) }; });
+  assert.equal(asked.searchParams.get('key'), odd);
+  assert.deepEqual(asked.searchParams.getAll('key'), [odd]);
+  assert.deepEqual(asked.searchParams.getAll('safesearch'), ['true']);
+  assert.equal(asked.searchParams.get('q'), 'classroom');
+  assert.equal(asked.hash, '');
 });
 
 test('a check that takes too long is stopped and counts as unreachable', async () => {
@@ -225,10 +237,11 @@ test('when the server may not read its key store, status still answers and says 
     const { call } = setup({ secretManager: { forbidden: ['ELT_STOCK_PIXABAY_API_KEY'] } });
     const status = await call({ action: 'status' });
     assert.equal(status.services[0].store, 'ready');
-    assert.equal(status.services[1].store, 'unavailable');
+    assert.equal(status.services[1].store, 'unavailable', 'not allowed to read: set-up has not finished');
     assert.equal(status.services[1].set, false);
+    // Can't reach the key store at all: a passing fault, told apart from set-up not finished.
     const down = setup({ secretManager: { down: true } });
-    assert.deepEqual((await down.call({ action: 'status' })).services.map((s) => s.store), ['unavailable', 'unavailable']);
+    assert.deepEqual((await down.call({ action: 'status' })).services.map((s) => s.store), ['unreachable', 'unreachable']);
   } finally { log.restore(); }
   assert.ok(log.lines.some((line) => line.includes('Stock key store could not be read')));
 });
@@ -342,8 +355,7 @@ test('if the key slot doesn’t exist yet, or the server may not add to it, the 
       const { call, db } = setup({ secretManager });
       await assert.rejects(call({ action: 'save', service: 'pexels', key: GOOD }), (error) => {
         assert.equal(error.details.reason, 'store');
-        assert.match(error.message, /^We couldn’t keep this key safely on the server, so nothing was saved\./);
-        assert.match(error.message, /run the “Deploy to Firebase” workflow on GitHub again/);
+        assert.equal(error.message, STORE_NOT_READY);
         return true;
       });
       assert.equal(db.documents.has(STOCK_FACTS_DOCUMENT), false);
@@ -378,9 +390,103 @@ test('when a key can’t be removed it stays shown as saved', async () => {
     const failing = async (url, init) => (url.includes(':destroy') ? { ok: false, status: 500, json: async () => ({}) } : sm.fetchImpl(url, init));
     await assert.rejects(stockKeys(db, owner, { action: 'remove', service: 'pexels' }, { secretFetchImpl: failing }), (error) => {
       assert.equal(error.details.reason, 'store');
-      assert.equal(error.message, 'We couldn’t remove this key from the server just now, so it’s still in use. Try again in a few minutes.');
+      assert.equal(error.message, 'We couldn’t remove this key just now. Try again in a few minutes.');
+      assert.doesNotMatch(error.message, /still in use/, 'a remove that stopped half-way may have taken the key out of use');
       return true;
     });
     assert.equal(facts(db).services.pexels.set, true);
+  } finally { log.restore(); }
+});
+
+// ------------------------------------------------------------------ a save that is only half done
+test('a key store that can’t be reached is not reported as “nothing was saved”', async () => {
+  // The address may have been reached before the connection dropped, so the server can't know.
+  const log = captureLogs();
+  try {
+    const { db, sm, stock } = setup();
+    let posts = 0;
+    const dropping = async (url, init = {}) => {
+      if (url.endsWith(':addVersion')) { posts++; await sm.fetchImpl(url, init); throw new TypeError('fetch failed'); }
+      return sm.fetchImpl(url, init);
+    };
+    await assert.rejects(stockKeys(db, owner, { action: 'save', service: 'pexels', key: GOOD }, { secretFetchImpl: dropping, fetchImpl: stock.fetchImpl }), (error) => {
+      assert.equal(error.code, 'unavailable');
+      assert.equal(error.details.reason, 'store-unreachable');
+      assert.equal(error.message, 'We couldn’t reach the server’s key store just now, so the key may not be saved. Try again in a few minutes.');
+      assert.doesNotMatch(error.message, /nothing was saved/);
+      return true;
+    });
+    assert.equal(posts, 1);
+    // The truth is in the key store, and status says so.
+    const [pexels] = (await stockKeys(db, owner, { action: 'status' }, { secretFetchImpl: sm.fetchImpl })).services;
+    assert.equal(pexels.set, true);
+  } finally { log.restore(); }
+});
+
+test('if the key is saved but a note after it can’t be written, the screen hears the key is saved', async () => {
+  const log = captureLogs();
+  try {
+    // The server's own note fails: say the key is saved and to reload.
+    const { db, sm, stock } = setup();
+    const set = db.doc;
+    let failNote = true;
+    db.doc = (path) => {
+      const target = set(path);
+      if (path !== 'stockKeyState/pexels') return target;
+      return { ...target, async set(value, options) { if (failNote && value.secretVersion) throw Error('Firestore unavailable'); return target.set(value, options); } };
+    };
+    await assert.rejects(stockKeys(db, owner, { action: 'save', service: 'pexels', key: GOOD }, { secretFetchImpl: sm.fetchImpl, fetchImpl: stock.fetchImpl }), (error) => {
+      assert.equal(error.details.reason, 'unconfirmed');
+      assert.equal(error.message, 'The key works and is saved, but we couldn’t finish updating this page. Reload the page to see it.');
+      return true;
+    });
+    assert.equal(sm.value('ELT_STOCK_PEXELS_API_KEY'), GOOD);
+    failNote = false;
+    // The lease was let go, and status shows a key is there.
+    const [pexels] = (await stockKeys(db, owner, { action: 'status' }, { secretFetchImpl: sm.fetchImpl })).services;
+    assert.equal(pexels.set, true);
+
+    // admin/stock or the audit line fails: the key is saved and the save still succeeds.
+    const second = setup();
+    second.db.collection = () => ({ async add() { throw Error('Firestore unavailable'); } });
+    const saved = await stockKeys(second.db, owner, { action: 'save', service: 'pixabay', key: GOOD }, { secretFetchImpl: second.sm.fetchImpl, fetchImpl: second.stock.fetchImpl });
+    assert.equal(saved.service.set, true);
+    assert.equal(saved.service.last4, '7f2c');
+    const third = setup();
+    const transaction = third.db.runTransaction.bind(third.db);
+    let publishing = false;
+    third.db.runTransaction = (work) => transaction(async (t) => {
+      const get = t.get;
+      return work({ ...t, get: (target) => { if (target.path === STOCK_FACTS_DOCUMENT && publishing) throw Error('Firestore unavailable'); return get(target); } });
+    });
+    publishing = true;
+    const again = await stockKeys(third.db, owner, { action: 'save', service: 'pixabay', key: GOOD }, { secretFetchImpl: third.sm.fetchImpl, fetchImpl: third.stock.fetchImpl });
+    assert.equal(again.service.set, true);
+    publishing = false;
+    // The next status puts admin/stock right.
+    await stockKeys(third.db, owner, { action: 'status' }, { secretFetchImpl: third.sm.fetchImpl });
+    assert.deepEqual(facts(third.db).services.pixabay.last4, '7f2c');
+  } finally { log.restore(); }
+  assert.equal(allText(log.lines).includes(GOOD), false);
+});
+
+test('if the key is removed but the note after it can’t be written, the screen hears it is removed', async () => {
+  const log = captureLogs();
+  try {
+    const { db, sm, stock } = setup();
+    await stockKeys(db, owner, { action: 'save', service: 'pexels', key: GOOD }, { secretFetchImpl: sm.fetchImpl, fetchImpl: stock.fetchImpl });
+    const doc = db.doc;
+    db.doc = (path) => {
+      const target = doc(path);
+      return path === 'stockKeyState/pexels' ? { ...target, async set(value, options) { if (value.set === false) throw Error('Firestore unavailable'); return target.set(value, options); } } : target;
+    };
+    await assert.rejects(stockKeys(db, owner, { action: 'remove', service: 'pexels' }, { secretFetchImpl: sm.fetchImpl }), (error) => {
+      assert.equal(error.details.reason, 'unconfirmed');
+      assert.equal(error.message, 'The key is removed, but we couldn’t finish updating this page. Reload the page to see it.');
+      return true;
+    });
+    assert.equal(sm.value('ELT_STOCK_PEXELS_API_KEY'), null);
+    db.doc = doc;
+    assert.equal((await stockKeys(db, owner, { action: 'status' }, { secretFetchImpl: sm.fetchImpl })).services[0].set, false);
   } finally { log.restore(); }
 });
