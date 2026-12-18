@@ -3657,6 +3657,49 @@ const J = {
     await axe(s.p, 'Shared with me lesson icons', A11Y_FOUND);
     return s;
   },
+  'Recording and Video editors: one top bar in board order, every control 36 px, one filled button, menus with the one chevron (SOW-002, 1.20)': async (b) => {
+    const s = await session(b); const p = s.p;
+    await p.setViewportSize({ width: 1440, height: 900 });
+    const demo = await p.evaluate(async () => (await import('/test/public-shots-seed.ts')).seedPublicShots());
+    // Zones in order: where you are, the tools, a hairline, then your things; nothing runs off the bar.
+    const zones = () => p.evaluate(() => {
+      const bar = document.querySelector('.sx-bar'), x = (sel) => bar.querySelector(sel)?.getBoundingClientRect();
+      const tools = [...bar.querySelectorAll('.sx-tools > .sx-tool')].map((t) => ({ name: t.getAttribute('aria-label'), h: Math.round(t.getBoundingClientRect().height), primary: t.classList.contains('primary'), menu: t.getAttribute('aria-haspopup') === 'menu' }));
+      return { mark: x('.suite-mark')?.left, name: x('.sx-name')?.left, tools: x('.sx-tools')?.left, dv: x('.sx-dv')?.left, yours: x('.sx-yours')?.left, right: x('.sx-yours')?.right, w: innerWidth, app: bar.querySelector('.suite-mark b')?.textContent, list: tools, yoursN: bar.querySelectorAll('.sx-yours > *').length };
+    });
+    const check = (z, what) => {
+      if (![z.mark, z.name, z.tools, z.dv, z.yours].every((v, i, a) => typeof v === 'number' && (!i || v > a[i - 1]))) throw Error(`${what}: the bar is not in board order: ${JSON.stringify(z)}`);
+      if (z.right > z.w) throw Error(`${what}: your things run off the bar`);
+      if (z.list.some((t) => t.h !== 36)) throw Error(`${what}: every tool should be 36 px high: ${JSON.stringify(z.list)}`);
+      if (z.list.filter((t) => t.primary).length !== 1) throw Error(`${what}: one main action is filled`);
+    };
+    await p.goto(`${BASE}/studio/video/new`);
+    await p.locator('.sx-tools').waitFor();
+    const video = await zones();
+    check(video, 'Video editor');
+    if (video.app !== 'Video editor' || video.list.map((t) => t.name).join('|') !== 'Shortcuts|Save project|Export|Done' || !video.list[3].primary || !video.list[2].menu) throw Error('Video editor tools: ' + JSON.stringify(video));
+    await p.getByRole('button', { name: 'Shortcuts', exact: true }).click();
+    await p.getByRole('dialog', { name: /keyboard shortcuts/i }).waitFor();
+    await p.keyboard.press('Escape');
+    await axe(p, 'Video editor top bar', A11Y_FOUND);
+    await p.goto(`${BASE}/studio/sound/x?class=${demo.classId}&media=${demo.mediaId}`);
+    await p.locator('.sx-tools').waitFor({ timeout: 30000 });
+    const sound = await zones();
+    check(sound, 'Recording editor');
+    if (sound.app !== 'Recordings' || sound.list.map((t) => t.name).join('|') !== 'Shortcuts|Script|Record|Make with AI|Save|More: save as, save the script, discard') throw Error('Recording editor tools: ' + JSON.stringify(sound.list));
+    // Record ▾ opens under its button, its chevron turns, and nothing in it is lost.
+    const record = p.locator('.sx-tools').getByRole('button', { name: 'Record', exact: true });
+    await record.click();
+    await p.getByRole('menuitem', { name: 'Record with others' }).waitFor();
+    if (!await record.locator('.ui-chevron.is-open').count() || await record.getAttribute('aria-expanded') !== 'true') throw Error('The Record chevron does not turn while its menu is open');
+    await p.keyboard.press('Escape');
+    await p.waitForFunction(() => document.querySelector('.sx-tools [aria-label="Record"]')?.getAttribute('aria-expanded') === 'false');
+    await p.locator('.sx-tools').getByRole('button', { name: /^More/ }).click();
+    for (const name of ['Save as a new recording', 'Save script', 'Discard']) await p.getByRole('menuitem', { name }).waitFor();
+    await p.keyboard.press('Escape');
+    await axe(p, 'Recording editor top bar', A11Y_FOUND);
+    return s;
+  },
   'Teach live: one top bar holds Sync class, the timer, Activities and Show, AI tools move into ••• and the keys still work (SOW-002, 1.20)': async (b) => {
     const s = await session(b); const p = s.p;
     await p.setViewportSize({ width: 1440, height: 900 });

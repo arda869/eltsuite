@@ -22,6 +22,7 @@ import { useMyOrg } from "../lib/admin";
 import { useColleagues } from "../lib/sharing";
 import { appAt, setAppFavicon } from "../components/AppGrid";
 import { SuiteMark } from "../components/Wordmark";
+import { EditorBarYours, EditorTool } from "../media/EditorBar";
 import { mediaDoc } from "../lib/media";
 import {
   archiveAdd,
@@ -798,51 +799,43 @@ export function VideoEditor({ initialFile, classId, onSaved, onBack }: Props) {
               ? "New project"
               : "Saved"}
         </span>
-        <span className="sx-acts">
-          <VideoButton
-            className="sx-act"
+        <span className="sx-fill" />
+        {/* What you can do here (board 09): Shortcuts, Save, Export ▾ (Export, Add to library), Done. */}
+        <span className="sx-tools">
+          <EditorTool
+            iconOnly
             icon="videoKeyboard"
-            shortcut="?"
+            label="Shortcuts"
+            tip="Shortcuts (?)"
             onClick={() => setShowShortcuts(true)}
-          >
-            Shortcuts
-          </VideoButton>
-          <VideoButton
-            className="sx-act primary"
-            icon="check"
-            aria-label="Save project"
-            shortcut="⌘/Ctrl S"
+          />
+          <EditorTool
+            icon="videoSave"
+            label="Save"
+            name="Save project"
+            tip="Save project (⌘/Ctrl S)"
             disabled={!ready || locked}
             onClick={() => void save()}
-          >
-            Save
-          </VideoButton>
-          <VideoButton
+          />
+          <EditorTool
+            icon="export"
+            label="Export"
+            tip="Export the video, or add it to your library"
             disabled={!ready || locked || !duration(p)}
-            onClick={() => void exportVideo(false)}
-            className="sx-act"
-            aria-label="Export video"
-          >
-            Export
-          </VideoButton>
-          <VideoButton
-            disabled={!ready || locked || !duration(p)}
-            onClick={() => void exportVideo(true)}
-            className="sx-act"
-            icon="archive"
-            aria-label="Save finished video"
-          >
-            Add to library
-          </VideoButton>
-          <VideoButton
-            className="sx-act"
-            icon="prev"
-            onClick={finish}
+            menu={() => [
+              { label: "Export video", icon: "export", hint: "⌘/Ctrl E", onClick: () => void exportVideo(false) },
+              { label: "Add to library", icon: "archive", onClick: () => void exportVideo(true) },
+            ]}
+          />
+          <EditorTool
+            primary
+            label="Done"
+            tip="Leave the Video editor"
             disabled={locked}
-          >
-            Done
-          </VideoButton>
+            onClick={finish}
+          />
         </span>
+        <EditorBarYours />
       </header>
       {(message || libraryError) && (
         <div role="status" className="vx-message">
