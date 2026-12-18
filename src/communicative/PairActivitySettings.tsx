@@ -6,6 +6,8 @@ import { newId } from '../lib/tasks';
 import { plainText, type ActivityConfig, type ActivityItem, type ActivitySettings } from './model';
 import { DEFAULT_BUDGET, PAIR_MODES, isPairKind, type PairKind } from './pairModel';
 import type { GridColumn } from './ItemGrid';
+import { isGameKind } from './gameModel';
+import { GAME_DEFAULTS, GameActivitySettings, gameGridColumns, gameNewActivity } from './TeamGameSettings';
 import './pair-activities.css';
 
 // The editor's part for sealed bids, compare two accounts, find your partner and case conference:
@@ -15,7 +17,7 @@ import './pair-activities.css';
 export const PairCardAttributes = Extension.create({
   name: 'pairCardAttributes',
   addGlobalAttributes() {
-    return [{ types: ['pickCard'], attributes: { verdict: { default: null }, correction: { default: '' }, note: { default: '' } } }];
+    return [{ types: ['pickCard'], attributes: { verdict: { default: null }, correction: { default: '' }, note: { default: '' }, clue: { default: '' } } }];
   },
 });
 
@@ -24,14 +26,16 @@ export const PAIR_DEFAULTS: Record<PairKind, string> = {
   compareAccounts: 'Answer the questions on your own. Then compare your accounts with your partner.',
   findPartner: 'Read your card. Walk around and find the learner with the other half.',
   caseConference: 'Read the evidence and your role. Agree on one decision as a group.',
+  ...GAME_DEFAULTS,
 };
 
 const MODE_LABEL: Record<ActivitySettings['mode'], string> = { class: 'Whole class', groups: 'Pairs or groups', individual: 'Individual learners' };
-const MODE_NOTE: Partial<Record<PairKind, string>> = { sealedBids: 'Whole class, bidding in teams or alone', compareAccounts: 'Pairs or groups: each pair compares its own accounts' };
+const MODE_NOTE: Partial<Record<PairKind, string>> = { sealedBids: 'Whole class, bidding in teams or alone', compareAccounts: 'Pairs or groups: each pair compares its own accounts', backToBoard: 'Whole class, one guesser at a time' };
 
 /** A new activity's first cards, ready to fill in. */
 export function pairNewActivity<T extends { attrs: Record<string, unknown> & { settings: Record<string, unknown> }; content: unknown[] }>(kind: string, node: T): T {
   if (!isPairKind(kind)) return node;
+  if (isGameKind(kind)) return gameNewActivity(kind, node);
   const card = (attrs: Record<string, unknown> = {}) => ({ type: 'pickCard', attrs: { title: '', activityItemId: newId(), ...attrs }, content: [{ type: 'paragraph' }] });
   const settings = { ...node.attrs.settings, mode: PAIR_MODES[kind][0], noCorrectAnswer: kind === 'compareAccounts' || kind === 'caseConference' };
   const content = kind === 'sealedBids' ? Array.from({ length: 6 }, () => card({ verdict: null }))
@@ -51,7 +55,7 @@ export function pairGridColumns(kind: string): GridColumn[] {
     case 'findPartner': return [main('Card', 'First half'), text('match', 'Matching half', 'Second half')];
     case 'caseConference': return [main('Card title', 'For example: Café owner'), { key: 'cardType', label: 'Type', width: '170px', options: [{ value: 'evidence', label: 'Evidence for everyone' }, { value: 'role', label: 'Role' }], get: i => i.cardType === 'evidence' ? 'evidence' : 'role' }, { key: 'text', label: 'Card text', width: '2fr', placeholder: 'What the learner reads', get: i => plainText(i.content) }];
   }
-  return [];
+  return gameGridColumns(kind);
 }
 
 /** The settings beside the activity in the editor. */
@@ -72,6 +76,7 @@ export function PairActivitySettings({ config: c, update }: { config: ActivityCo
       <label className="ca-setting">The question for each group<input value={c.settings.caseQuestion ?? ''} maxLength={300} placeholder="For example: Who should get the job?" onChange={e => update({ caseQuestion: e.target.value })} /></label>
       <label className="ca-setting">Decisions to choose from (optional)<textarea rows={3} value={options} placeholder={'One on each line, for example:\nHire Maya\nHire Tom'} onChange={e => setOptions(e.target.value)} onBlur={() => update({ caseOptions: options.split('\n').map(x => x.trim()).filter(Boolean) })} /><small>Leave this empty and each group writes its own decision.</small></label>
     </>}
+    <GameActivitySettings config={c} update={update} />
   </>;
 }
 
