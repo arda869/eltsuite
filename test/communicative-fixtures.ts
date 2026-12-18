@@ -1,8 +1,11 @@
 import type { JSONContent } from '@tiptap/react';
 import { ACTIVITY_KINDS, ACTIVITY_LABELS, type ActivityKind } from '../src/communicative/model';
+import { isPairKind } from '../src/communicative/pairModel';
+import { pairFixture } from './communicative-pair-fixtures';
 export { ACTIVITY_KINDS, ACTIVITY_LABELS };
 const image=(b=false)=>'data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="640" height="480" viewBox="0 0 640 480"><rect width="640" height="480" fill="#f5efe0"/><path d="M0 360h640v120H0z" fill="#8aa897"/><rect x="260" y="180" width="120" height="120" fill="${b?'#9b674b':'#517a93'}"/><circle cx="120" cy="100" r="35" fill="#cba452"/></svg>`);
 export function communicativeFixture(kind: ActivityKind):JSONContent {
+ if (isPairKind(kind)) return pairFixture(kind);
  const count=kind==='languageMaze'?20:kind==='formFill'?4:kind==='board'?12:kind==='bingo'?10:kind==='findSomeone'?6:kind==='ranking'||kind==='guessChart'?4:kind==='spot'?2:kind==='opinion'||kind==='survey'||kind==='speaking'?1:3;
  const titles:Partial<Record<ActivityKind,string[]>>={dominoes:['harbour','tram','market'],memory:['harbour','tram','market'],strips:['First, choose a place.','Next, buy a ticket.','Finally, enjoy the trip.'],cue:['Museum organiser','Gallery organiser','Park organiser'],survey:['How do you travel to class?'],opinion:['Every neighbourhood should have a car-free street.'],speaking:['Describe a place you would like to visit.'],spot:['Learner A','Learner B'],taboo:['harbour','tram','market']};
  const matches=['a safe place for boats','a vehicle that runs on tracks','a place to buy fresh food'];
