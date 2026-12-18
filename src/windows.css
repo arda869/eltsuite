@@ -110,7 +110,8 @@ html:root .cd-save-status.error { color: var(--wrong); background: color-mix(in 
 .wn-note { flex: 1 1 160px; min-width: 0; font: 13px/1.45 var(--sans); color: var(--muted); }
 .wn-acts { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; margin-left: auto; }
 .wn-foot .btn, .wn-acts .btn { height: var(--control-h); min-height: var(--control-h); padding: 0 16px; border-radius: 10px; font-weight: 600; }
-.wn-foot .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; min-width: 96px; }
+.wn-foot .btn.primary { background: color-mix(in srgb, var(--accent) 72%, #000); border-color: color-mix(in srgb, var(--accent) 72%, #000); color: #fff; min-width: 96px; }
+.wn-foot .btn.primary:not(:disabled):hover { background: color-mix(in srgb, var(--accent) 64%, #000); }
 .wn-foot .btn.primary:disabled { opacity: .5; }
 .wn-label { margin: 0; font: 800 10.5px/1.3 var(--sans); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
 .wn-body .field > span:first-child, .wn-field-label { font: 800 10.5px/1.3 var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }

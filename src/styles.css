@@ -3087,7 +3087,7 @@ body.resizing iframe { pointer-events: none; }
 .tb-group { display: inline-flex; align-items: center; gap: 4px; padding-right: 8px; border-right: 1px solid var(--hair); }
 .tb-group:last-of-type { border-right: 0; }
 .tb-sync { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 14px 0 10px; border-radius: 10px; border: 1px solid var(--accent); background: var(--card); color: var(--accent-text); font: 600 13px var(--sans); cursor: pointer; }
-.tb-sync.on { background: var(--accent); color: #fff; }
+.tb-sync.on { background: color-mix(in srgb, var(--accent) 72%, #000); border-color: color-mix(in srgb, var(--accent) 72%, #000); color: #fff; }
 .tb-more { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--hair); background: var(--card); font: 500 13px var(--sans); color: var(--ink); cursor: pointer; }
 .tb-more.on, .tb-more:hover { border-color: color-mix(in srgb, var(--accent) 45%, transparent); background: var(--tint); color: var(--accent-text); }
 .tb-menu { top: calc(100% + 6px); left: 0; right: auto; min-width: 210px; }
