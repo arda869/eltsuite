@@ -332,8 +332,11 @@ try {
   const node = t.locator('.ca-editor-node').last(); await node.waitFor();
   if (await node.locator('.ca-rest').isVisible()) await node.locator('.ca-rest').dispatchEvent('mousedown');
   await node.getByLabel('Wrong guesses allowed').waitFor();
+  // The list opens a moment after the click, so wait for its options before reading them.
+  const playWith = t.getByRole('listbox', { name: 'Play with' }).getByRole('option');
   await node.getByRole('button', { name: 'Play with', exact: true }).click();
-  assert.deepEqual(await t.getByRole('listbox', { name: 'Play with' }).getByRole('option').allInnerTexts(), ['Whole class', 'Pairs or groups', 'Individual learners'], 'hangman offers the class, groups and learners on their own');
+  await playWith.first().waitFor();
+  assert.deepEqual(await playWith.allInnerTexts(), ['Whole class', 'Pairs or groups', 'Individual learners'], 'hangman offers the class, groups and learners on their own');
   await t.keyboard.press('Escape');
   await node.scrollIntoViewIfNeeded();
   await shot(t, '4.14-hangman-editor');
