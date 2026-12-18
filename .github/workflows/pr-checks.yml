@@ -122,6 +122,11 @@ jobs:
         run: |
           node --test test/clock.mjs
           node test/clock-ui.mjs
+      - name: Scored questionnaires on phones, in the editor, in results and on paper (Firebase simulated)
+        run: |
+          node --test test/survey-score.mjs
+          node test/survey-score-ui.mjs
+          npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-survey-access 'node test/survey-access.mjs'
       - name: Save communicative failure evidence
         if: failure()
         uses: actions/upload-artifact@v4
