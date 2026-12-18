@@ -105,12 +105,18 @@ function PairedCrossword(props: PairStageProps) {
   const sentAt = useRef(-1), revision = s.actorRevisions?.[selfId] ?? 0;
   useEffect(() => { setCells(s.answers[selfId] ?? {}); sentAt.current = -1; }, [c.id, s.phase, selfId]); // eslint-disable-line react-hooks/exhaustive-deps
   // Letters save a moment after typing stops, one save at a time, so nothing typed is lost.
+  // A save that hasn't come back as a new revision after a few seconds didn't arrive, so it goes again.
   const changed = JSON.stringify(cells) !== JSON.stringify(server);
+  const [retry, setRetry] = useState(0);
   useEffect(() => {
-    if (teacher || !changed || !canAct || sentAt.current === revision) return;
-    const t = window.setTimeout(() => { sentAt.current = revision; send({ type: 'cwFill', cells }); }, 700);
+    if (teacher || !changed || !canAct) return;
+    const waiting = sentAt.current === revision;
+    const t = window.setTimeout(() => {
+      if (waiting) { sentAt.current = -1; setRetry(n => n + 1); }
+      else { sentAt.current = revision; send({ type: 'cwFill', cells }); }
+    }, waiting ? 4000 : 700);
     return () => window.clearTimeout(t);
-  }, [cells, changed, canAct, revision, teacher]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [cells, changed, canAct, revision, teacher, retry]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!cw) return <Wait title="Waiting for your half">Your teacher will start the activity.</Wait>;
   const revealed = s.phase === 'revealed';
   const words = Object.fromEntries(c.items.map(i => [i.id, wordOf(i)]));
