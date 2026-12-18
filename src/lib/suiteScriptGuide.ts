@@ -135,7 +135,7 @@ Cue cards (title is the card’s name; the paragraph is what the learner reads):
     ]
   }
 )
-Card fields by kind: board (winding path 4 to 100 squares, snakes and ladders 10 to 100, spiral 12 to 40, race track, circular ring and squares round the edge 12 to 36, ring of bubbles 8 to 24; the first has special "start" and the last "finish"; others may have special "back" with move, "miss" or "again"), bingo (the word; call is what the caller says; more cards than squares on a card), dominoes and memory (the first half; match is the other half), strips (in the correct order, at least two), cue (title, cardType "character", "secret", "opinion" or "problem", useful), survey (options), findSomeone (question, followUp), ranking (4 to 12 items), opinion (statements), guessChart (4 to 12 prompts), taboo (taboo: up to five words). Spot the difference and Timer need pictures or settings chosen in ELT Suite: insert them there and leave a sentence in the task saying so.
+Card fields by kind: board (winding path 4 to 100 squares, snakes and ladders 10 to 100, spiral 12 to 40, race track, circular ring and squares round the edge 12 to 36, ring of bubbles 8 to 24; the first has special "start" and the last "finish"; others may have special "back" with move, "miss" or "again"), bingo (the word; call is what the caller says; more cards than squares on a card), dominoes and memory (the first half; match is the other half), strips (in the correct order, at least two), cue (title, cardType "character", "secret", "opinion" or "problem", useful), survey (options), findSomeone (question, followUp), ranking (4 to 12 items), opinion (statements), guessChart (4 to 12 prompts), taboo (taboo: up to five words), passWrite (each card is an opening line and may be left empty; settings passLines, 2 to 12, is how many lines each learner-written story gets), tiles (the first word; match is its pair; settings tileRows and tileCols, 2 to 4; a grid needs rows × (cols − 1) + cols × (rows − 1) pairs, so 3 × 3 takes exactly 12). Spot the difference and Timer need pictures or settings chosen in ELT Suite: insert them there and leave a sentence in the task saying so.
 
 COMPLEX NATIVE ELEMENTS
 The editor inserts complete, editable templates for the catalogue entries. For a complex element, use its actual template from the editor; do not improvise Tiptap node types or required fields. A single @element(data: { ... }) or @question(type: "<exact displayed name>", data: { ... }) can span multiple source lines. Keep teacher-only values in their private fields. The editor generates internal element IDs; omit them from teacher-facing timeline code.
@@ -276,6 +276,11 @@ ${SUITE_SCRIPT_HEADER}
   review: true,
   slots: []
 )
+
+Clock (a clock to read, or a Set the time question where learners move the hands; the hour hand moves with the minutes):
+@question(type: "Set the time", data: {"type":"clock","attrs":{"id":"new","mode":"set","prompt":"Show half past seven.","answer":"7:30","step":5,"numbers":true,"digital":false}})
+@question(type: "Clock", data: {"type":"clock","attrs":{"id":"new","mode":"show","time":"9:15","prompt":"What time does the film start?","numbers":true,"digital":false}})
+Times are on a twelve-hour face: "7:30", "12:05". answer is the answer key and is optional: leave it "" when any time is acceptable and the teacher reads each learner’s clock. step is 5 (the minute hand moves in fives) or 1. digital: true also shows the time in figures. Give each clock "id": "new": ELT Suite replaces it with a real ID when the teacher pastes.
 
 MEDIA AND LINKS
 An authorised file uses a permanent typed reference such as @audio("ELTSUITE-6042-9173-8562-3460"). The reference identifies an exact file, not a share link or a filename. Image, video, PDF and Collab references follow the same rule. The receiving teacher and learner audience must already be allowed to use the item. Keep alt text and captions separate from the ID.
