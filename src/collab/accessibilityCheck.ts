@@ -24,7 +24,7 @@ export function reviewBlocks(blocks: readonly CheckBlock[]): Issue[] {
   let level = 0;
   for (const b of blocks) {
     const at = { id: b.id, from: b.from, to: b.to };
-    if (b.kind === 'image' && !b.decorative && !b.alt?.trim()) issues.push({ ...at, rule: 'image', title: 'A picture has no description', fix: 'Add alternative text or mark this image as decorative.' });
+    if (b.kind === 'image' && !b.decorative && !b.alt?.trim()) issues.push({ ...at, rule: 'image', title: 'A picture has no description', fix: 'Describe it for people who can’t see it, or mark it as decorative.' });
     if (b.kind === 'heading') {
       if (b.level > level + 1) issues.push({ ...at, rule: 'heading', title: `Heading ${b.level} comes after ${level ? `heading ${level}` : 'the title'}`, fix: 'Check the skipped heading level.', level: level + 1, text: b.text });
       level = b.level;

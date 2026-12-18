@@ -116,6 +116,7 @@ try {
   await d.evaluate(() => { const ed = document.querySelector('.ProseMirror').editor; ed.commands.insertContentAt(ed.state.doc.content.size, [{ type: 'image', attrs: { src: 'data:image/gif;base64,R0lGODlhAQABAAAAACw=', alt: '' } }, { type: 'image', attrs: { src: 'data:image/gif;base64,R0lGODlhAQABAAAAACw=', alt: '', decorative: true } }]); });
   await menuPick(d, 'Tools', 'Check accessibility…');
   await check.getByText('1 thing to check in this tab.').waitFor();
+  await shot(d, '5.01-accessibility-check');
   await check.getByRole('button', { name: 'Describe it…' }).click();
   await check.getByRole('textbox', { name: 'Describe the picture' }).fill('A fruit stall in the square');
   await check.getByRole('button', { name: 'Save', exact: true }).click();
@@ -213,6 +214,22 @@ try {
   assert.equal(await tableMenu.getByRole('menuitemradio', { name: 'Repeat heading rows on each page', exact: true }).getAttribute('aria-checked'), 'true');
   await shot(d, '5.01-table-menu');
   await d.keyboard.press('Escape');
+
+  // 9. On a phone the nine menus wrap onto two rows and the toolbar sits under them.
+  // (The tabs and outline were open on the laptop; on a phone they start hidden.)
+  await d.getByRole('button', { name: 'Hide tabs and outline' }).click();
+  await d.setViewportSize({ width: 390, height: 844 });
+  await d.waitForTimeout(800);
+  await d.evaluate(() => { window.scrollTo(0, 0); document.querySelectorAll('.dp.k-doc').forEach((e) => { e.scrollTop = 0; }); });
+  const ph = d;
+  const phone = await ph.evaluate(() => {
+    const menus = [...document.querySelectorAll('.document-menubar > span > [role=menuitem]')].map((m) => m.getBoundingClientRect());
+    const bar = document.querySelector('.document-menubar').getBoundingClientRect(), tools = document.querySelector('.cd-bar')?.getBoundingClientRect();
+    return { rows: new Set(menus.map((r) => Math.round(r.top))).size, inside: menus.every((r) => r.right <= innerWidth + 1), clear: !tools || tools.top >= bar.bottom - 1 };
+  });
+  assert.ok(phone.rows <= 2 && phone.inside, 'phone: the menus fit in two rows');
+  assert.ok(phone.clear, 'phone: the toolbar never covers the menus');
+  await shot(ph, '5.01-phone-menus');
 
   assert.deepEqual(errors, []);
   console.log('PASS first-build worksheet (Pages view, print, PDF and Word), accessibility check, find and replace, line focus, Search the menus, header on the page, Table menu');
