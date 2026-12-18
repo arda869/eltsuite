@@ -1,5 +1,6 @@
 import { refreshRefs, refTargets, refText, resolveRef, type RefAttrs } from './identity';
 import { configFromNode, type ActivityConfig } from '../communicative/model';
+import { tilesKeyText } from '../communicative/tiles';
 import { CRITERIA, DEVELOPMENT_FORMS, RATINGS, TT_KINDS, type TTKind, type TTField } from '../training/formDefinitions';
 import { studioDefinition } from '../coach/studioForms';
 import { credit } from './brand';
@@ -620,6 +621,8 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
       case 'communicativeActivity': {
         const config = configFromNode(node); activities.push(config);
         for (const item of config.items) activityBlocks[item.id] = flattenTask({title: '',content: {type: 'doc',content: item.content ?? []}},lessonStyle).blocks;
+        // Four-sided tiles: the pairs that should touch go in the answer key.
+        if (config.kind === 'tiles') { const text = tilesKeyText(config); if (text) answers.push({ n: 0, label: 'Tiles', text }); }
         return;
       }
       case 'randomPick': {

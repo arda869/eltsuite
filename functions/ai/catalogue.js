@@ -13,6 +13,14 @@ export const taskCatalogue = [
     "description": "Complete a practical form such as a booking or application. The teacher chooses the field types and checks."
   },
   {
+    "key": "activity-passWrite",
+    "description": "A story moves from learner to learner. Each reads only the last line and writes the next. You show the whole stories at the end."
+  },
+  {
+    "key": "activity-tiles",
+    "description": "Square tiles with a word on each edge. Learners move and turn them until every touching edge makes a pair."
+  },
+  {
     "key": "activity-board",
     "description": "Learners take turns rolling a die, moving along the board and answering the prompt on their square. Add text or pictures and choose special squares."
   },
