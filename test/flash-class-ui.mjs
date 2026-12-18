@@ -58,11 +58,14 @@ async function teacher(browser, viewport = { width: 1440, height: 900 }) {
     }
   }
   // Leave the seeding page, so a reload while Vite prepares more modules can't seed again, and open
-  // the class once so those modules are ready before the first case.
+  // the class once so those modules are ready before the first case. A reload that came first seeded a
+  // new class, so the class is read again once the seeding page is left.
+  await p.waitForTimeout(3000);
   for (let i = 0; ; i++) {
     try {
       await p.goto(`${base}/dev.html?as=teacher`);
       await p.waitForFunction(async () => !!window.__mockReady && (await window.__mockReady, true));
+      demo = await p.evaluate(() => JSON.parse(localStorage.getItem('mockdemo')));
       await p.goto(`${base}/class/${demo.classId}`);
       await p.getByRole('button', { name: /Add lesson, homework, exam, practice or flashcards/ }).first().waitFor({ timeout: 60000 });
       break;
