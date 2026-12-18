@@ -50,15 +50,21 @@ function trim(cards: Card[]): { cards: Card[]; trimmed: boolean } {
   return { cards: out, trimmed: true };
 }
 
-export async function takeDeck(setId: string): Promise<Deck> {
+// A whole set as it is now: its name, its card design (older sets keep the fields they had) and every card.
+export async function readSet(setId: string): Promise<{ title: string; cfg: FlashConfig; cards: Card[] }> {
   const d = await getDoc(doc(db, 'sharedDocs', setId));
   if (!d.exists()) throw new Error('missing');
   const data = d.data() as { title?: string; flash?: Partial<FlashConfig> };
   const s = await getDocs(query(collection(db, 'sharedDocs', setId, 'cards'), orderBy('order')));
   const all = s.docs.map((x) => ({ id: x.id, ...(x.data() as Omit<Card, 'id'>) }));
   const legacy = all.some((c) => ['pic', 'ipa', 'example', 'audio'].some((k) => c.f[k] !== undefined && c.f[k] !== null && c.f[k] !== ''));
-  const { cards, trimmed } = trim(all.map(({ id, order, f, alts, gap }) => ({ id, order, f, ...(alts ? { alts } : {}), ...(gap ? { gap } : {}) })));
-  return { setId, title: data.title || 'Flashcards', cfg: configOf(data.flash, legacy && !data.flash), cards, copiedAt: Date.now(), ...(trimmed ? { trimmed } : {}) };
+  return { title: data.title || 'Flashcards', cfg: configOf(data.flash, legacy && !data.flash), cards: all.map(({ id, order, f, alts, gap }) => ({ id, order, f, ...(alts ? { alts } : {}), ...(gap ? { gap } : {}) })) };
+}
+
+export async function takeDeck(setId: string): Promise<Deck> {
+  const set = await readSet(setId);
+  const { cards, trimmed } = trim(set.cards);
+  return { setId, title: set.title, cfg: set.cfg, cards, copiedAt: Date.now(), ...(trimmed ? { trimmed } : {}) };
 }
 
 export type SetChoice = { id: string; title: string; updatedAt: number };

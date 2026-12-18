@@ -116,10 +116,10 @@ export async function addRows(setId: string, start: number, rows: Record<string,
   return addCards(setId, start, rows.map((f) => ({ f })));
 }
 // Cards with their gap, as made from a lesson or drafted by AI and checked by the teacher.
-export async function addCards(setId: string, start: number, rows: { f: Record<string, CardValue>; gap?: CardGap }[]) {
+export async function addCards(setId: string, start: number, rows: { f: Record<string, CardValue>; gap?: CardGap; alts?: Record<string, string[]> }[]) {
   for (let i = 0; i < rows.length; i += 400) {
     const b = writeBatch(db);
-    rows.slice(i, i + 400).forEach(({ f, gap }, k) => b.set(doc(cardsCol(setId), newId()), { order: start + i + k, f, ...(gap ? { gap } : {}) }));
+    rows.slice(i, i + 400).forEach(({ f, gap, alts }, k) => b.set(doc(cardsCol(setId), newId()), { order: start + i + k, f, ...(gap ? { gap } : {}), ...(alts ? { alts } : {}) }));
     await b.commit();
   }
 }
