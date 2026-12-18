@@ -395,6 +395,13 @@ test('Designer reuse tools: styles and team templates, layers and pages, version
       await design.keyboard.press('Alt+ArrowUp');
       await design.waitForFunction(async ({ root, z0 }) => { const m = await import('/test/mock/firestore.ts'); return (await m.getDoc(m.doc({}, root + '/dels/photo'))).data().z > z0; }, { root, z0 });
       await design.getByText(/Harbour market photo moved to \d+ of \d+, counting from the front/).first().waitFor();
+      await design.waitForFunction(() => /Harbour market photo/.test(document.activeElement?.textContent ?? ''), null, { timeout: 5000 });
+      // And again: the keyboard is still on the photo, so it keeps moving.
+      const z1 = (await els()).photo.z;
+      await design.keyboard.press('Alt+ArrowUp');
+      await design.waitForFunction(async ({ root, z1 }) => { const m = await import('/test/mock/firestore.ts'); return (await m.getDoc(m.doc({}, root + '/dels/photo'))).data().z > z1; }, { root, z1 });
+      await design.keyboard.press('Alt+ArrowDown');
+      await design.waitForFunction(async ({ root, z1 }) => { const m = await import('/test/mock/firestore.ts'); return (await m.getDoc(m.doc({}, root + '/dels/photo'))).data().z === z1; }, { root, z1 });
       await shot(design, '5.02-D07-layers-find-rename');
       await axeClean(design, '.dz-drawer', 'the Layers drawer');
 
