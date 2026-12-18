@@ -27,7 +27,7 @@ import { PDF_NODES, ToolButtons, ToolOptions, pdfStore, setPdfTool, toolHint, us
 import type { Editor } from '@tiptap/core';
 import { filePdfInfo, type PageSize } from './pdfData';
 import { PdfThumb, getPdf, setPdfSpread } from './PdfStack';
-import { pageHasText, readScannedPages, stopOcr, useOcr } from './ocr';
+import { pageHasText, readPage, readScannedPages, saveOcrPage, stopOcr, useOcr } from './ocr';
 import { findHits, forgetTexts, markHits, pageTexts, type Hit } from './pdfSearch';
 import { changePages, pagesToNewFile, parsePages, type PageOp } from './pageTools';
 import { openMenuAt } from '../components/ContextMenu';
@@ -71,6 +71,7 @@ function Inner({ d, canEdit, canComment, me, session }: { d: SharedDoc; canEdit:
   const [ocrMsg, setOcrMsg] = useState('');
   const ocrStop = useRef(false);
   const [exportError, setExportError] = useState('');
+  const [exportNote, setExportNote] = useState('');
   const [pageBusy, setPageBusy] = useState('');
   const [zoom, setZoomRaw] = useState(1);
   // Zooming keeps the middle of what you see in the middle, across and down.
@@ -338,7 +339,24 @@ function Inner({ d, canEdit, canComment, me, session }: { d: SharedDoc; canEdit:
     setExportError('');
     try {
       const [{ annotatedPdf, savePdf, printPdf: openForPrint }, { loadPdf }] = await Promise.all([import('./pdfExport'), import('./pdfData')]);
-      const bytes = await annotatedPdf(await loadPdf(src, '', revNow), editor, { answers: !hasKey || showKey, ocr });
+      // A downloaded PDF is always searchable: scanned pages not read yet are read now, here on this
+      // computer, and their words go in as invisible text. What is read is kept for next time.
+      const words = { ...ocr };
+      if (how === 'download' && toRead.length) {
+        try {
+          const pdf = await getPdf(src, '', revNow);
+          for (const [k, n] of toRead.entries()) {
+            setExportNote(`Reading scanned page ${k + 1} of ${toRead.length}, so you can search the PDF…`);
+            words[n] = await readPage(pdf, n);
+            if (canEdit) void saveOcrPage(d.id, n, words[n]).catch(() => { /* read again next time */ });
+          }
+        } catch (e) {
+          console.error(e); // the PDF is still made; pages not read have no hidden text
+        } finally {
+          setExportNote('');
+        }
+      }
+      const bytes = await annotatedPdf(await loadPdf(src, '', revNow), editor, { answers: !hasKey || showKey, ocr: words });
       if (how === 'download') savePdf(bytes, d.title || 'PDF');
       else openForPrint(bytes);
     } catch (e) {
@@ -434,6 +452,7 @@ function Inner({ d, canEdit, canComment, me, session }: { d: SharedDoc; canEdit:
         </div>
       )}
       {exportError && <p className="rll-error pdff-err" role="alert">{exportError}</p>}
+      {exportNote && <p className="hint pdff-err" role="status">{exportNote}</p>}
       {canEdit && (ocrRun || toRead.length > 0 || ocrMsg) && (
         <div className="pdff-ocr" role="status">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 9h8M8 12h8M8 15h5" /></svg>

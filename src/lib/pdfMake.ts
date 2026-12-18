@@ -1,5 +1,8 @@
 // A worksheet as a real PDF: the worksheet page is laid out in a hidden frame, exactly as it
-// prints, then each page is drawn onto a PDF page of the same paper size.
+// prints, then each page is drawn onto a PDF page of the same paper size. Every word on the page is
+// also written over the picture in invisible type (pdfText.ts), so the PDF can be searched and its
+// text selected and copied, like the printed worksheet saved as a PDF.
+import { drawTextLayer, textLayerWords } from './pdfText';
 
 export async function worksheetPdf(html: string, paper: 'A4' | 'Letter' | 'A5' = 'A4'): Promise<Uint8Array> {
   const [{ jsPDF }, h2i] = await Promise.all([import('jspdf'), import('html-to-image')]);
@@ -67,6 +70,7 @@ export async function worksheetPdf(html: string, paper: 'A4' | 'Letter' | 'A5' =
       if (!(await usableJpeg(jpg))) throw new Error(`Worksheet page ${i + 1} could not be drawn. No PDF was saved; please try again.`);
       if (i) pdf.addPage();
       pdf.addImage(jpg, 'JPEG', 0, 0, size[0], size[1]);
+      drawTextLayer(pdf, textLayerWords(pages[i]), { ml: 0, mt: 0, k: size[0] / r.width, from: 0, unitPt: 72 / 25.4 });
     }
     return new Uint8Array(pdf.output('arraybuffer'));
   } finally {

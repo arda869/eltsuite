@@ -1,10 +1,12 @@
 import type { Editor } from '@tiptap/core';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { MARK_COLORS, inkColor } from './colours';
+import { latin, textLayerWords, type LayerWord } from '../lib/pdfText';
 
 // The PDF as it looks in ELT Suite: the original pages, untouched and sharp, with the highlights and
-// drawings drawn on as shapes and each text box as a crisp picture where it sits. Answer boxes are
-// left out unless asked for.
+// drawings drawn on as shapes and each text box as a crisp picture where it sits, with its words
+// written over it in invisible type so they can be searched and copied. Answer boxes are left out
+// unless asked for.
 
 const hexRgb = (hex: string): [number, number, number] => {
   const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})/i.exec(hex) ?? ['', 'ff', 'ff', '00'];
@@ -48,6 +50,8 @@ export async function annotatedPdf(bytes: Uint8Array, editor: Editor, opts: Expo
     return r === 90 || r === 270 ? { width: height, height: width } : { width, height };
   };
   const jobs: Promise<void>[] = [];
+  // A text box's words, for the invisible text drawn over its picture.
+  const boxWords: { page: ReturnType<typeof pageAt>; x: number; top: number; k: number; H: number; words: LayerWord[] }[] = [];
   const shapes: { page: ReturnType<typeof pageAt>; W: number; H: number; a: Record<string, unknown> }[] = [];
   b.forEach((child, offset) => {
     const a = child.attrs as Record<string, unknown>;
@@ -79,11 +83,21 @@ export async function annotatedPdf(bytes: Uint8Array, editor: Editor, opts: Expo
         const w = Number(a.w) * W;
         const h = w * (rect.height / rect.width);
         page.drawImage(img, { x: Number(a.x) * W, y: H - Number(a.y) * H - h, width: w, height: h });
+        boxWords.push({ page, x: Number(a.x) * W, top: H - Number(a.y) * H, k: w / rect.width, H, words: textLayerWords(box) });
       })());
     }
     void offset;
   });
   await Promise.all(jobs);
+  if (boxWords.some((b) => b.words.length)) {
+    const font = await pdf.embedFont(StandardFonts.Helvetica);
+    for (const { page, x, top, k, words } of boxWords)
+      for (const w of words) {
+        const t = latin(w.t);
+        if (!t) continue;
+        try { page.drawText(t, { x: x + w.x * k, y: top - (w.y + w.h * 0.8) * k, size: Math.max(2, w.h * k * 0.78), font, opacity: 0 }); } catch { /* a character the font can't show */ }
+      }
+  }
   // Shapes and stamps, as vector shapes in the pen colour.
   if (shapes.length) {
     const bold = await pdf.embedFont(StandardFonts.HelveticaBold);

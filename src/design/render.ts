@@ -16,6 +16,7 @@ export type Env = {
   skip?: string; // the thing being typed in
   page?: DPage;
   all?: El[]; // everything on the page, for the word bank
+  trace?: (e: El) => void; // told as each thing is drawn (pageText)
 };
 
 export const INK = '#262420';
@@ -647,6 +648,7 @@ function drawLines(ctx: CanvasRenderingContext2D, e: El) {
 }
 
 export function drawEl(ctx: CanvasRenderingContext2D, e: El, env: Env, nums: Map<string, number>) {
+  env.trace?.(e);
   ctx.save();
   ctx.globalAlpha = e.opacity ?? 1;
   if (e.t === 'label') {
@@ -735,6 +737,49 @@ export function pageCanvas(page: DPage, els: El[], env: Env, scale = 2) {
   c.height = Math.round(page.h * scale);
   drawPage(c.getContext('2d')!, page, els, { ...env, editing: false, skip: undefined }, scale);
   return c;
+}
+
+// The words a page shows, where they show, for the hidden text that makes a PDF searchable. The
+// page is drawn as for a download (the same view, the same learner's copy) and every line of text it
+// draws is noted, in page pixels, along its baseline. A cover hides what is under it, so words under
+// a cover drawn later are left out: hiding an answer still hides it in the PDF.
+export type PageWord = { t: string; x: number; y: number; w: number; h: number; angle: number };
+export function pageText(page: DPage, els: El[], env: Env): PageWord[] {
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(page.w));
+  c.height = Math.max(1, Math.round(page.h));
+  const ctx = c.getContext('2d')!;
+  const said: (PageWord & { order: number; cx: number; cy: number })[] = [];
+  const covers: { order: number; at: [number, number][] }[] = [];
+  let order = 0;
+  const draw = ctx.fillText.bind(ctx);
+  ctx.fillText = (text: string, x: number, y: number, maxWidth?: number) => {
+    draw(text, x, y, maxWidth);
+    const t = String(text).trim();
+    if (!t) return;
+    const m = ctx.getTransform();
+    const size = Number(/(\d+(?:\.\d+)?)px/.exec(ctx.font)?.[1] ?? 16);
+    const natural = ctx.measureText(String(text)).width;
+    const wd = maxWidth !== undefined && natural > maxWidth ? maxWidth : natural;
+    const left = ctx.textAlign === 'center' ? x - wd / 2 : ctx.textAlign === 'right' || ctx.textAlign === 'end' ? x - wd : x;
+    const base = { top: 0.8, hanging: 0.8, middle: 0.35, alphabetic: 0, ideographic: -0.2, bottom: -0.2 }[ctx.textBaseline] ?? 0;
+    const by = y + base * size;
+    const sx = Math.hypot(m.a, m.b), sy = Math.hypot(m.c, m.d);
+    const px = m.a * left + m.c * by + m.e, py = m.b * left + m.d * by + m.f;
+    const mid = [left + wd / 2, by - size * 0.35];
+    const h = size * sy;
+    said.push({ t, x: px, y: py - h * 0.8, w: wd * sx, h, angle: -(Math.atan2(m.b, m.a) * 180) / Math.PI, order, cx: m.a * mid[0] + m.c * mid[1] + m.e, cy: m.b * mid[0] + m.d * mid[1] + m.f });
+  };
+  drawPage(ctx, page, els, { ...env, editing: false, skip: undefined, trace: (e) => { order++; if (e.t === 'cover') covers.push({ order, at: corners(e) }); } }, 1);
+  const inside = (pt: [number, number], poly: [number, number][]) => {
+    let hit = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const [xi, yi] = poly[i], [xj, yj] = poly[j];
+      if (yi > pt[1] !== yj > pt[1] && pt[0] < ((xj - xi) * (pt[1] - yi)) / (yj - yi) + xi) hit = !hit;
+    }
+    return hit;
+  };
+  return said.filter((w) => !covers.some((cv) => cv.order > w.order && inside([w.cx, w.cy], cv.at))).map(({ t, x, y, w, h, angle }) => ({ t, x, y, w, h, angle }));
 }
 
 // The box a thing covers on the page, turned with it: for picking things and drawing handles.

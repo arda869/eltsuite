@@ -1,5 +1,6 @@
 import type { DPage, El } from './model';
-import { pageCanvas, type Env } from './render';
+import { pageCanvas, pageText, type Env } from './render';
+import { drawTextLayer } from '../lib/pdfText';
 import { brandMark, credit } from '../lib/brand';
 
 // ------------------------------------------------------------------ removing a background
@@ -133,6 +134,8 @@ async function buildPdf(pages: DPage[], els: El[], env: Env, name: string, copie
       else pdf.addPage([w, h], o);
       const c = await stampBrand(pageCanvas(p, els, { ...env, view: cp.view, learner: cp.learner }, 2.5));
       pdf.addImage(c.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, w, h, undefined, 'FAST');
+      // The words on the page, hidden over the picture, so the PDF can be searched and copied.
+      drawTextLayer(pdf, pageText(p, els, { ...env, view: cp.view, learner: cp.learner }), { ml: 0, mt: 0, k: PT, from: 0 });
     }
   pdf?.setProperties({ title: name, author: credit().by, creator: 'ELT Suite' });
   return pdf;
@@ -178,15 +181,17 @@ export async function downloadCards(pages: DPage[], els: El[], env: Env, name: s
   let first = true;
   for (const p of pages) {
     const c = pageCanvas(p, els, env, 2.5);
+    const words = pageText(p, els, env);
     const pw = c.width / cols;
     const ph = c.height / rows;
-    const pieces: HTMLCanvasElement[] = [];
+    const pieces: (HTMLCanvasElement & { from?: { x: number; y: number } })[] = [];
     for (let r = 0; r < rows; r++)
       for (let k = 0; k < cols; k++) {
-        const pc = document.createElement('canvas');
+        const pc: HTMLCanvasElement & { from?: { x: number; y: number } } = document.createElement('canvas');
         pc.width = Math.round(pw);
         pc.height = Math.round(ph);
         pc.getContext('2d')!.drawImage(c, k * pw, r * ph, pw, ph, 0, 0, pc.width, pc.height);
+        pc.from = { x: (k * p.w) / cols, y: (r * p.h) / rows }; // where the piece was, in page pixels
         pieces.push(pc);
       }
     if (shuffle) pieces.sort(() => Math.random() - 0.5);
@@ -207,6 +212,10 @@ export async function downloadCards(pages: DPage[], els: El[], env: Env, name: s
       const x = m + (at % per) * (cw + gap);
       const y = m + Math.floor(at / per) * (ch + gap);
       pdf.addImage(pc.toDataURL('image/jpeg', 0.9), 'JPEG', x, y, cw, ch, undefined, 'FAST');
+      // The piece's own words, hidden over it, so the cards can be searched too.
+      const kk = cw / (p.w / cols), f = pc.from!;
+      const own = words.filter((w) => { const cx = w.x + w.w / 2, cy = w.y + w.h / 2; return cx >= f.x && cx < f.x + p.w / cols && cy >= f.y && cy < f.y + p.h / rows; });
+      drawTextLayer(pdf, own, { ml: x - f.x * kk, mt: y, k: kk, from: f.y, unitPt: 72 / 25.4 });
       pdf.setLineDashPattern([2, 1.5], 0);
       pdf.setDrawColor(150, 145, 138);
       pdf.setLineWidth(0.3);
