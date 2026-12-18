@@ -62,10 +62,17 @@ export function PagesWindow({ cx, onClose }: { cx: Ctx; onClose: () => void }) {
     if (n >= cx.pages.length) return setError('A design needs at least one page. Leave one page unchosen.');
     if (!(await ask(`Delete ${n === 1 ? 'this page' : `these ${n} pages`}? Everything on ${n === 1 ? 'it' : 'them'} goes too. You can’t undo this.`, { ok: n === 1 ? 'Delete the page' : 'Delete the pages' }))) return;
     await run(async () => {
+      // The pages go in one step; their things follow in parts (a save holds up to 500 changes).
+      // A thing whose page has gone is never shown, so a part that fails leaves nothing on screen.
       const b = writeBatch(db);
-      cx.els.filter((e) => chosen.includes(e.page)).forEach((e) => b.delete(doc(elsCol(cx.d.id), e.id)));
       chosen.forEach((id) => b.delete(doc(pagesCol(cx.d.id), id)));
       await b.commit();
+      const gone = cx.els.filter((e) => chosen.includes(e.page));
+      for (let i = 0; i < gone.length; i += 400) {
+        const part = writeBatch(db);
+        gone.slice(i, i + 400).forEach((e) => part.delete(doc(elsCol(cx.d.id), e.id)));
+        await part.commit().catch(() => {});
+      }
       const left = cx.pages.filter((p) => !chosen.includes(p.id));
       await order(left.map((p) => p.id));
       cx.goPage(left[0].id);
