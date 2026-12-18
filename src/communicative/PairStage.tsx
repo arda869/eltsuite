@@ -37,7 +37,7 @@ export function PairStage(props: PairStageProps) {
 
 /* ---------- 4.08 Sealed bids ---------- */
 const STEP: Record<Auction['step'], string> = { ready: 'Bidding not open yet', open: 'Bidding open', closed: 'Bidding closed', revealed: 'Bids revealed' };
-const bidText = (amount: number | null) => amount === null ? '—' : amount === 0 ? 'Pass' : String(amount);
+const bidText = (amount: number | null) => amount === null ? 'No bid' : amount === 0 ? 'Pass' : String(amount);
 
 function Verdict({ item, correct }: { item: ActivityItem; correct: boolean }) {
   return <div className={`ca-pair-verdict ${correct ? 'ok' : 'no'}`}><b>{correct ? 'Correct sentence' : 'Incorrect sentence'}</b>
@@ -73,7 +73,7 @@ function SealedBids({ c, s, selfId, teacher, canAct, send, body, Wait }: PairSta
           </div>
           {(lot || now) && <div className="ca-pair-chips">{au.teams.map(t => {
             const amount = lot?.bids.find(b => b.team === t)?.amount ?? null, sent = au.submitted.includes(t);
-            return <span key={t} className={`ca-pair-chip ${lot ? (lot.winner === t ? 'won' : '') : sent ? 'in' : ''}`} title={`${name(t)}: ${lot ? bidText(amount) : sent ? 'has bid' : 'not yet'}`}><small>{name(t)}</small>{lot ? bidText(amount) : sent ? '✓' : '…'}</span>;
+            return <span key={t} className={`ca-pair-chip ${lot ? (lot.winner === t ? 'won' : '') : sent ? 'in' : ''}`} title={`${name(t)}: ${lot ? bidText(amount) : sent ? 'has bid' : 'not yet'}`}><small>{name(t)}</small>{lot ? bidText(amount) : <><span aria-hidden="true">{sent ? '✓' : '…'}</span><span className="sr-only">{sent ? ' has bid' : ' not yet'}</span></>}</span>;
           })}</div>}
           {tag && <span className={`ca-pair-tag ${lot ? 'done' : 'open'}`}>{tag}</span>}
         </li>;
