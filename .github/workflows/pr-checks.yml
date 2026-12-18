@@ -175,6 +175,10 @@ jobs:
         run: |
           node --test test/flash-drafts.test.mjs
           node test/flash-make.mjs
+      - name: Flashcards in a class, who is done, reuse and the race (Firebase simulated)
+        timeout-minutes: 12
+        run: |
+          node --test test/flash-class.test.mjs
 
       - name: Applied Linguistics teacher journey (Firebase simulated)
         timeout-minutes: 8

@@ -12,6 +12,10 @@
 //
 // Records made before attempts were kept have box, right, wrong and seen only. They still show, as
 // earlier progress whose kind isn't known: known by their box, as they always were.
+//
+// Answers given in a Flashcards race (Teach live) or a flashcard game (Match) are play, not study.
+// They are saved in the same record with their own label (src) and their own tally, and nothing
+// else moves: not the review box, not the answers with help or on their own, not what is known.
 
 export type PromptKind = 'self' | 'choice' | 'truefalse' | 'written' | 'spell' | 'match';
 export type Direction = 'back' | 'front';
@@ -19,7 +23,9 @@ export type Help = 'none' | 'choices' | 'answer';
 export type SelfOutcome = 'know' | 'learning' | 'again' | 'hard' | 'good' | 'easy';
 export type AnswerOutcome = 'right' | 'wrong' | 'near' | 'skipped';
 export type AttemptOutcome = AnswerOutcome | SelfOutcome;
-export type Attempt = { id: string; card: string; mode: string; kind: PromptKind; dir: Direction; help: Help; out: AttemptOutcome; ov?: boolean };
+// Where an answer was given when it wasn't ordinary study: a race in Teach live, or a game.
+export type Played = 'race' | 'game';
+export type Attempt = { id: string; card: string; mode: string; kind: PromptKind; dir: Direction; help: Help; out: AttemptOutcome; ov?: boolean; src?: Played };
 export type LoggedAttempt = Omit<Attempt, 'card' | 'ov'> & { at: number; ov?: true; b0: number; s0: number };
 
 export type Tally = { r: number; w: number };
@@ -34,6 +40,8 @@ export type Evidence = {
   self?: 0 | 1;     // the learner's latest judgement
   first?: AnswerOutcome; // the first answer to this card (not the learner's judgement), and its attempt
   firstId?: string;
+  race?: Tally;     // answers in a Flashcards race: kept apart from all of the above
+  game?: Tally;     // pairs in a flashcard game (Match): kept apart too
 };
 export type Earlier = { box: number; right: number; wrong: number; seen: number };
 export type CardProgress = {
@@ -105,6 +113,18 @@ export function applyAttempt(p0: CardProgress | undefined, a: Attempt, now = Dat
   // one changes only the tallies.
   const latest = !prev || at === log.length - 1;
   const b0 = prev && latest ? prev.b0 : box, s0 = prev && latest ? prev.s0 : streak;
+  // A race or a game: its own tally, and nothing else changes. The card stays where it was in
+  // Review, and is no more known, helped or unaided than before.
+  if (a.src) {
+    const t: Tally = { r: 0, w: 0, ...(ev[a.src] ?? {}) };
+    const score = (o: AttemptOutcome, n: 1 | -1) => { if (o === 'right') t.r += n; else if (o !== 'skipped') t.w += n; };
+    if (prev) score(prev.out, -1);
+    score(a.out, 1);
+    ev[a.src] = { r: Math.max(0, t.r), w: Math.max(0, t.w) };
+    const played: LoggedAttempt = { id: a.id, at: prev?.at ?? now, mode: a.mode, kind: a.kind, dir: a.dir, help: a.help, out: a.out, src: a.src, b0: box, s0: streak };
+    if (prev) log[at] = played; else log.push(played);
+    return { ...p, last: now, ev, log: log.slice(-LOG_MAX), ...(was ? { was } : {}) };
+  }
   // A blank is kept in the tallies but doesn't count as seeing the card: it stays new, or as it was.
   if (prev) {
     tally(ev, prev, -1);
@@ -156,9 +176,10 @@ export const saidKnown = (p?: CardProgress) => !!p?.ev && p.ev.self === 1;
 
 // One learner's progress on a set, for the teacher and the learner: the three kinds of evidence as
 // separate numbers of cards, and how many cards have earlier progress.
-export type Summary = { known: number; learning: number; fresh: number; confidence: number; assisted: number; unaided: number; earlier: number; override: number; near: number; skipped: number };
+// race and game are answers (not cards): how many were right, and how many were given.
+export type Summary = { known: number; learning: number; fresh: number; confidence: number; assisted: number; unaided: number; earlier: number; override: number; near: number; skipped: number; race: Tally; game: Tally };
 export function summarise(cards: Progress, ids: string[]): Summary {
-  const s: Summary = { known: 0, learning: 0, fresh: 0, confidence: 0, assisted: 0, unaided: 0, earlier: 0, override: 0, near: 0, skipped: 0 };
+  const s: Summary = { known: 0, learning: 0, fresh: 0, confidence: 0, assisted: 0, unaided: 0, earlier: 0, override: 0, near: 0, skipped: 0, race: { r: 0, w: 0 }, game: { r: 0, w: 0 } };
   for (const id of ids) {
     const p = cards[id];
     const st = statusOf(p);
@@ -172,6 +193,7 @@ export function summarise(cards: Progress, ids: string[]): Summary {
     s.override += ev.override;
     s.near += ev.near;
     s.skipped += ev.skipped;
+    for (const k of ['race', 'game'] as const) { s[k].r += ev[k]?.r ?? 0; s[k].w += ev[k]?.w ?? 0; }
   }
   return s;
 }

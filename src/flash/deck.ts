@@ -2,6 +2,7 @@ import { collection, doc, getDoc, getDocs, orderBy, query, where } from 'firebas
 import { auth, db } from '../lib/firebase';
 import { configOf, type Card, type FlashConfig } from '../lib/flash';
 import type { Mode } from './Modes';
+import { cleanDone, GOAL_MAX, type DoneRule } from './classReport';
 
 // A flashcard set brought into a lesson or a class. The cards are copied in, so learners in the
 // class can study them without the set being shared with them. The teacher can copy the set again
@@ -10,7 +11,11 @@ import type { Mode } from './Modes';
 
 export type DeckWho = 'class' | 'groups' | 'individual';
 export type Deck = { setId: string; title: string; cfg: FlashConfig; cards: Card[]; copiedAt: number; trimmed?: boolean };
-export type DeckUse = { ways: Mode[]; who: DeckWho; ask: 'back' | 'front' };
+// What counts as done for a set given to a class, and the one sentence that says what it is for.
+// race marks cards put in a lesson for a Flashcards race in Teach live (any cards in a live lesson
+// can be raced; this only says so up front).
+export type DeckUse = { ways: Mode[]; who: DeckWho; ask: 'back' | 'front'; done?: DoneRule; goal?: string; race?: boolean };
+export { DEFAULT_DONE, GOAL_MAX, type DoneRule } from './classReport';
 
 // The words match the communicative activities' “Play with” choice: the same thing, the same words.
 export const WHO: { k: DeckWho; label: string; about: string }[] = [
@@ -36,7 +41,11 @@ export const DEFAULT_USE: DeckUse = { ways: ['flashcards', 'match'], who: 'indiv
 export const useOf = (u?: Partial<DeckUse> | null): DeckUse => {
   const who = u?.who ?? DEFAULT_USE.who;
   const ways = (u?.ways ?? DEFAULT_USE.ways).filter((w) => WAYS.some((x) => x.k === w) && forWho(w, who));
-  return { ...DEFAULT_USE, ...(u ?? {}), ways: ways.length ? ways : DEFAULT_USE.ways };
+  const kept = ways.length ? ways : DEFAULT_USE.ways;
+  const goal = typeof u?.goal === 'string' ? u.goal.trim().slice(0, GOAL_MAX) : '';
+  const { done: _d, goal: _g, ...rest } = u ?? {};
+  // A Test score can only be what counts as done while Test is one of the ways.
+  return { ...DEFAULT_USE, ...rest, ways: kept, done: cleanDone(u?.done, kept.includes('test')), ...(goal ? { goal } : {}) };
 };
 export const wayLabel = (m: Mode) => WAYS.find((w) => w.k === m)?.label ?? m;
 export const whoLabel = (w: DeckWho) => WHO.find((x) => x.k === w)?.label ?? w;
