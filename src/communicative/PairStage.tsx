@@ -47,6 +47,8 @@ function Verdict({ item, correct }: { item: ActivityItem; correct: boolean }) {
 }
 
 function SealedBids({ c, s, selfId, teacher, canAct, send, body, Wait }: PairStageProps) {
+  // Typing stays open while an earlier answer is saving, so nothing typed is lost.
+  const typing = s.phase === 'running' && !teacher;
   const au = s.auction;
   const [amount, setAmount] = useState('');
   const [showKey, setShowKey] = useState(false);
@@ -94,7 +96,7 @@ function SealedBids({ c, s, selfId, teacher, canAct, send, body, Wait }: PairSta
   else if (au.step === 'ready') step = <Wait title="Bidding isn’t open yet">Read the sentence with your team. Is it correct?</Wait>;
   else if (au.step === 'open' && !own) step = <form className="ca-pair-bid" onSubmit={submit}>
     <label htmlFor={`bid-${c.id}`}>{teamWord === 'You' ? 'Your bid' : 'Your team’s bid'}</label>
-    <div className="ca-pair-bid-row"><input id={`bid-${c.id}`} type="number" inputMode="numeric" min={0} max={wallet.left} step={1} value={amount} onChange={e => setAmount(e.target.value)} disabled={!canAct} />
+    <div className="ca-pair-bid-row"><input id={`bid-${c.id}`} type="number" inputMode="numeric" min={0} max={wallet.left} step={1} value={amount} onChange={e => setAmount(e.target.value)} disabled={!typing} />
       <button type="submit" className="btn primary" disabled={!canAct || !valid}>{teamWord === 'You' ? 'Send my bid' : 'Send our bid'}</button></div>
     <p className="hint">{teamWord === 'You' ? 'One bid for each sentence.' : 'Agree with your team first. One bid for each team.'} A bid of 0 is a pass. You have {wallet.left} points.</p>
   </form>;
@@ -135,6 +137,8 @@ function AccountsSideBySide({ c, s, selfId, body }: PairStageProps) {
 
 function CompareAccounts(props: PairStageProps) {
   const { c, s, selfId, teacher, canAct, send, body, Wait } = props;
+  // Typing stays open while an earlier answer is saving, so nothing typed is lost.
+  const typing = s.phase === 'running' && !teacher;
   const [values, setValues] = useState<Record<string, string>>(s.answers[selfId] ?? {});
   useEffect(() => setValues(s.answers[selfId] ?? {}), [c.id, s.phase, selfId]); // eslint-disable-line react-hooks/exhaustive-deps
   const handedIn = s.completed ?? [], waitingFor = s.people.filter(p => !handedIn.includes(p.id));
@@ -152,7 +156,7 @@ function CompareAccounts(props: PairStageProps) {
   return <form className="ca-pair-acc-form" onSubmit={e => { e.preventDefault(); if (canAct && complete) send({ type: 'handIn', values }); }}>
     <p className="hint">Answer on your own. Your partner can’t see your answers until you both hand in.</p>
     {c.items.map((item, n) => <div key={item.id} className="ca-pair-field"><label htmlFor={`acc-${c.id}-${item.id}`}><span className="ca-pair-n">{n + 1}</span><span className="ca-pair-q">{body(item)}</span></label>
-      <textarea id={`acc-${c.id}-${item.id}`} rows={2} maxLength={1000} value={values[item.id] ?? ''} disabled={!canAct} onChange={e => setValues(v => ({ ...v, [item.id]: e.target.value }))} onBlur={() => { if ((values[item.id] ?? '') !== (s.answers[selfId]?.[item.id] ?? '')) send({ type: 'account', itemId: item.id, value: values[item.id] ?? '' }); }} /></div>)}
+      <textarea id={`acc-${c.id}-${item.id}`} rows={2} maxLength={1000} value={values[item.id] ?? ''} disabled={!typing} onChange={e => setValues(v => ({ ...v, [item.id]: e.target.value }))} onBlur={() => { if ((values[item.id] ?? '') !== (s.answers[selfId]?.[item.id] ?? '')) send({ type: 'account', itemId: item.id, value: values[item.id] ?? '' }); }} /></div>)}
     <button type="submit" className="btn primary ca-go" disabled={!canAct || !complete} onMouseDown={e => e.preventDefault()}>Hand in my account</button>
     {!complete && <p className="hint">Answer every question to hand in.</p>}
   </form>;
@@ -203,6 +207,8 @@ function FindPartner({ c, s, selfId, teacher, canAct, send, picture, avatar, Pri
 
 /* ---------- 4.11 Case conference ---------- */
 function CaseConference({ c, s, selfId, teacher, canAct, send, body, avatar, Private, Wait }: PairStageProps) {
+  // Typing stays open while an earlier answer is saving, so nothing typed is lost.
+  const typing = s.phase === 'running' && !teacher;
   const record = s.caseRecord ?? null, options = c.settings.caseOptions ?? [];
   const [editing, setEditing] = useState(false);
   const [decision, setDecision] = useState(record?.decision ?? '');
@@ -221,9 +227,9 @@ function CaseConference({ c, s, selfId, teacher, canAct, send, body, avatar, Pri
       <small>{s.submitted ? 'Everyone agrees.' : `${list(agreedNames)} ${agreedNames.length === 1 && agreedNames[0] !== 'You' ? 'agrees' : 'agree'}. Written by ${nameOf(s, record.by, selfId)}.`}</small></div>
   </div>;
   const form = <form className="ca-pair-case-form" onSubmit={e => { e.preventDefault(); if (canAct) send({ type: 'caseRecord', decision, reasons, version: record?.version ?? 0 }); }}>
-    {options.length ? <fieldset><legend>Our decision</legend><div className="ca-pair-options">{options.map(o => <label key={o}><input type="radio" name={`case-${c.id}`} value={o} checked={decision === o} disabled={!canAct} onChange={() => setDecision(o)} /><span>{o}</span></label>)}</div></fieldset>
-      : <label className="ca-pair-field">Our decision<input type="text" maxLength={300} value={decision} disabled={!canAct} onChange={e => setDecision(e.target.value)} /></label>}
-    <label className="ca-pair-field">Our reasons<textarea rows={3} maxLength={2000} value={reasons} disabled={!canAct} onChange={e => setReasons(e.target.value)} placeholder="Give at least one reason…" /></label>
+    {options.length ? <fieldset><legend>Our decision</legend><div className="ca-pair-options">{options.map(o => <label key={o}><input type="radio" name={`case-${c.id}`} value={o} checked={decision === o} disabled={!typing} onChange={() => setDecision(o)} /><span>{o}</span></label>)}</div></fieldset>
+      : <label className="ca-pair-field">Our decision<input type="text" maxLength={300} value={decision} disabled={!typing} onChange={e => setDecision(e.target.value)} /></label>}
+    <label className="ca-pair-field">Our reasons<textarea rows={3} maxLength={2000} value={reasons} disabled={!typing} onChange={e => setReasons(e.target.value)} placeholder="Give at least one reason…" /></label>
     <div className="ca-pair-actions">{record && <button type="button" className="btn small-btn" onClick={() => { setEditing(false); setDecision(record.decision); setReasons(record.reasons); }}>Keep the saved decision</button>}
       <button type="submit" className="btn primary" disabled={!canAct || !decision.trim() || !reasons.trim()}>Save our decision</button></div>
     {record && <p className="hint">Saving a new decision asks everyone to agree again.</p>}
