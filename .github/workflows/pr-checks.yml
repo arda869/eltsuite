@@ -85,6 +85,10 @@ jobs:
           npx --yes firebase-tools@14 emulators:exec --only database --project demo-phase2-security 'node test/security-phase2-rtdb.mjs && node test/collab-comment-rules.mjs'
       - name: Per-user AI allowances and admin security
         run: npx --yes firebase-tools@14 emulators:exec --only firestore,auth --config firebase.ai-usage.json --project demo-ai-allowances "node test/ai/feature-usage-integration.mjs"
+      - name: Stock keys stay on the server (stand-in services and Google Cloud)
+        run: node --test functions/stock/*.test.mjs test/stock-keys-setup.test.mjs
+      - name: Stock key facts hold no key and only the server writes them
+        run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-stock-keys 'node test/stock-keys-access.mjs'
       - name: Private coaching history and durable replies
         run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-coach-history "node test/coach-history-access.mjs && node test/coach-history-service.mjs"
       - name: Applied Linguistics contracts and corpus adapter
@@ -109,6 +113,8 @@ jobs:
         run: node --test test/public-examples.test.mjs
       - name: Build and type check
         run: npm run build
+      - name: The built app holds no stock key
+        run: node test/stock-keys-bundle.mjs dist
       - name: Build The Information Gap
         run: npm run build:information-gap
       - name: Install Chromium
