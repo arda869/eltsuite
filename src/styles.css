@@ -8940,6 +8940,8 @@ body .dp .cd-main.has-nav.has-nav .dn { padding-left: max(12px, calc(var(--page-
 .pdff-ocr-bar { flex: 0 0 160px; height: 6px; border-radius: 99px; background: var(--surface, #eee); overflow: hidden; }
 .pdff-ocr-bar i { display: block; height: 100%; background: var(--accent, #c8764a); transition: width .3s; }
 .pdff-err { margin: 8px 16px 0; }
+/* While scanned pages are read for a download: what is happening, and the way to download now. */
+.pdff-reading { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 
 /* PDF search. Every control in the row is 32px high. */
 .pdff-find { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 8px 16px 0; padding: 6px 10px; border: 1px solid var(--hair); border-radius: 12px; background: var(--paper); color: var(--muted); }
