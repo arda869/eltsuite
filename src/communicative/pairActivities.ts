@@ -1,5 +1,7 @@
 import { plainText, shuffled, type ActivityConfig, type ActivityItem, type Participant } from './model';
 import { budgetOf, isEvidence, PAIR_LABELS, type PairKind } from './pairModel';
+import { isGameKind } from './gameModel';
+import { GAME_PERSONAL_COMMANDS, GAME_REVEAL_LABEL, gameConfigForLearner, gameJoin, gameResult, gameStart, gameStateForLearner, gameTransition, type GameAction, type GameState } from './teamGames';
 import type { ActivityActor, ActivityState } from './state';
 
 // The rules of sealed bids, compare two accounts, find your partner and case conference. They run inside
@@ -18,7 +20,7 @@ export type PartnerCard = { item: string; side: 'a' | 'b' };
 export type PartnerMatch = { id: string; people: string[]; correct?: boolean; at: number };
 export type Partners = { cards: Record<string, PartnerCard>; proposals: Record<string, string>; matches: PartnerMatch[] };
 export type CaseRecord = { decision: string; reasons: string; by: string; version: number };
-export type PairState = { auction?: Auction; partners?: Partners; caseRecord?: CaseRecord | null };
+export type PairState = { auction?: Auction; partners?: Partners; caseRecord?: CaseRecord | null } & GameState;
 
 export type PairAction =
   | { type: 'bidStep'; step: 'open' | 'close' | 'reveal' | 'next' }
@@ -29,12 +31,13 @@ export type PairAction =
   | { type: 'propose'; to: string }
   | { type: 'reopenMatch'; matchId?: string }
   | { type: 'caseRecord'; decision: string; reasons: string; version: number }
-  | { type: 'caseAgree'; version: number };
+  | { type: 'caseAgree'; version: number }
+  | GameAction;
 const PAIR_ACTIONS = ['bidStep', 'bid', 'account', 'handIn', 'changeAccount', 'withdrawProposal', 'propose', 'reopenMatch', 'caseRecord', 'caseAgree'];
 /** A learner's own moves. They may be sent from a slightly older screen: the rules below check them against the current state. */
-export const PAIR_PERSONAL_COMMANDS: string[] = ['bid', 'account', 'handIn', 'changeAccount', 'propose', 'withdrawProposal', 'reopenMatch', 'caseRecord', 'caseAgree'];
+export const PAIR_PERSONAL_COMMANDS: string[] = ['bid', 'account', 'handIn', 'changeAccount', 'propose', 'withdrawProposal', 'reopenMatch', 'caseRecord', 'caseAgree', ...GAME_PERSONAL_COMMANDS];
 /** The teacher's “show everything” button for each activity. Sealed bids has its own steps instead. */
-export const PAIR_REVEAL_LABEL: Partial<Record<PairKind, string>> = { compareAccounts: 'Show all accounts', findPartner: 'Show all matches', caseConference: 'Show all roles' };
+export const PAIR_REVEAL_LABEL: Partial<Record<PairKind, string>> = { compareAccounts: 'Show all accounts', findPartner: 'Show all matches', caseConference: 'Show all roles', ...GAME_REVEAL_LABEL };
 
 // Teams come from the learner's place in the class groups (set by the server from the signed-in learner).
 // Without teams, each learner bids for themselves.
@@ -70,6 +73,7 @@ export function pairStart(c: ActivityConfig, s: ActivityState, random: () => num
     s.assignments = roles.length ? Object.fromEntries(s.people.map((p, n) => [p.id, [roles[n % roles.length].id]])) : {};
     s.caseRecord = null; s.agreed = []; s.submitted = false;
   }
+  gameStart(c, s);
 }
 
 /** A learner who joins after the start gets a card, a role or a team budget, as if they had been there. */
@@ -88,6 +92,7 @@ export function pairJoin(c: ActivityConfig, s: ActivityState, person: Participan
     if (roles.length) s.assignments[person.id] = [roles[(s.people.length - 1) % roles.length].id];
     s.submitted = false;
   }
+  gameJoin(c, s, person);
 }
 
 function settle(c: ActivityConfig, au: Auction): void {
@@ -104,7 +109,7 @@ function settle(c: ActivityConfig, au: Auction): void {
 
 /** Runs one of these activities' own moves on `s` (already a copy of `state`). False when the move is not one of theirs. */
 export function pairTransition(c: ActivityConfig, state: ActivityState, s: ActivityState, a: { type: string }, actor: ActivityActor): boolean {
-  if (!PAIR_ACTIONS.includes(a.type)) return false;
+  if (!PAIR_ACTIONS.includes(a.type)) return gameTransition(c, state, s, a, actor);
   const act = a as PairAction, member = state.people.some(p => p.id === actor.id);
   const running = () => { if (state.phase !== 'running') throw new Error('Wait for your teacher to start.'); };
   const only = (kind: PairKind) => { if (c.kind !== kind) throw new Error('Use the controls for this activity.'); };
@@ -249,9 +254,11 @@ export function pairStateForLearner(c: ActivityConfig, s: ActivityState, learner
     };
   }
   if (c.kind === 'caseConference' && s.phase === 'revealed') out.assignments = structuredClone(s.assignments);
+  gameStateForLearner(c, s, learnerId, out);
 }
 
 export function pairConfigForLearner(c: ActivityConfig, s: ActivityState, learnerId: string, out: ActivityConfig): void {
+  gameConfigForLearner(c, s, learnerId, out);
   if (s.phase === 'revealed') return;
   if (c.kind === 'sealedBids') {
     const settled = new Set((s.auction?.ledger ?? []).map(l => l.lot));
@@ -296,6 +303,7 @@ export const sameAccount = (values: readonly string[]) => values.length < 2 || v
 
 /** Teacher progress for these activities: the same shape as every other activity's result. */
 export function pairResult(c: ActivityConfig, s: ActivityState, person: string, title: (id: string | undefined) => string) {
+  if (isGameKind(c.kind)) return gameResult(c, s, person, title);
   const details: { label: string; value: string; correct?: boolean }[] = [];
   let done = 0, total = 1, finished = false, correct: boolean | null = null;
   const names = (ids: string[]) => ids.map(id => s.people.find(p => p.id === id)?.name ?? 'Learner').join(', ');

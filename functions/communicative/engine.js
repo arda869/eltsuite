@@ -1,23 +1,398 @@
 // Generated from src/communicative. Run node scripts/sync-communicative-engine.mjs.
+// src/lib/snake.ts
+var clean = (w) => String(w ?? "").toUpperCase().replace(/[^A-ZÀ-ÖØ-Þ]/g, "");
+function seeded(seed) {
+  let h = 2166136261;
+  for (const ch of seed) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  return () => {
+    h += 1831565813;
+    let t = h;
+    t = Math.imul(t ^ t >>> 15, t | 1);
+    t ^= t + Math.imul(t ^ t >>> 7, t | 61);
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+var DECOYS = ["MY", "HELLO", "ARE", "THE", "BOOK", "NAME", "FROM", "AND", "HER", "YOU", "RED", "SUN", "BIG", "PEN", "CUP", "TOP", "DOG", "BUS", "MILK", "BLUE", "DESK", "TREE", "FISH", "LAMP"];
+var ODD = "BCDFGJKLMPQVXZ";
+function layoutSnake(items, decoys, seed) {
+  const words2 = items.map((x) => ({ word: clean(x.word), clue: String(x.clue ?? "") })).filter((x) => x.word.length > 1);
+  const uniq = words2.filter((w, i) => words2.findIndex((x) => x.word === w.word) === i);
+  const own = String(decoys ?? "").split(/[\s,;/|]+/).map(clean).filter((w) => w.length > 1);
+  const safe = (d) => !uniq.some((w) => d.includes(w.word) || w.word.includes(d));
+  const pool = (own.length ? own : DECOYS).filter(safe);
+  for (let attempt = 0; attempt < 60; attempt++) {
+    const rand = seeded(seed + ":" + attempt);
+    const pick = (list) => list[Math.floor(rand() * list.length)];
+    const order = uniq.map((w) => ({ w, r: rand() })).sort((a, b) => a.r - b.r).map((x) => x.w);
+    const deck = pool.map((w) => ({ w, r: rand() })).sort((x, y) => x.r - y.r).map((x) => x.w);
+    let used = -1;
+    let letters2 = "";
+    const placed2 = [];
+    const filler = () => {
+      if (attempt > 40 || !pool.length) return Array.from({ length: 1 + Math.floor(rand() * 3) }, () => pick(ODD.split(""))).join("");
+      const tease = rand() < 0.22 ? pick(uniq).word : "";
+      if (tease.length > 3) return tease.slice(0, Math.max(2, tease.length - 1 - Math.floor(rand() * 2)));
+      used = (used + 1) % deck.length;
+      return deck[used];
+    };
+    letters2 += filler();
+    for (const w of order) {
+      placed2.push({ start: letters2.length, word: w.word, clue: w.clue });
+      letters2 += w.word;
+      letters2 += filler();
+      if (rand() < 0.35) letters2 += filler();
+    }
+    if (placed2.every((p) => letters2.indexOf(p.word) === p.start && letters2.lastIndexOf(p.word) === p.start)) {
+      const back = items.map((x) => clean(x.word));
+      placed2.sort((a, b) => back.indexOf(a.word) - back.indexOf(b.word));
+      return { letters: letters2, placed: placed2 };
+    }
+  }
+  let letters = "Q";
+  const placed = uniq.map((w) => {
+    const p = { start: letters.length, word: w.word, clue: w.clue };
+    letters += w.word + "Z";
+    return p;
+  });
+  return { letters, placed };
+}
+
+// src/lib/pack.ts
+function shuffle(list, seed) {
+  let h = 2166136261;
+  for (const ch of seed) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  const rand = () => {
+    h += 1831565813;
+    let t = h;
+    t = Math.imul(t ^ t >>> 15, t | 1);
+    t ^= t + Math.imul(t ^ t >>> 7, t | 61);
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+  const a = [...list];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  if (a.length > 1 && a.every((x, i) => x === list[i])) a.push(a.shift());
+  return a;
+}
+var norm = (s) => String(s ?? "").normalize("NFKC").replace(/[‘’‚‛′`´ʼʹ＇]/g, "'").replace(/[“”„‟″«»＂]/g, '"').toLowerCase().replace(/\s+/g, " ").trim().replace(/[.!?,;:]+$/, "").trim();
+var words = (s) => String(s ?? "").trim().split(/\s+/).filter(Boolean);
+var clean2 = (l) => Array.isArray(l) ? l.map((x) => String(x ?? "").trim()).filter(Boolean) : [];
+function tokenise(text) {
+  const toks = [];
+  const groups = [];
+  const re = /\{\{([^}]*)\}\}/g;
+  let last = 0;
+  const push = (s) => words(s).forEach((w) => toks.push(w));
+  for (const m of text.matchAll(re)) {
+    push(text.slice(last, m.index));
+    const g = [];
+    words(m[1]).forEach((w) => (g.push(toks.length), toks.push(w)));
+    if (g.length) groups.push(g);
+    last = m.index + m[0].length;
+  }
+  push(text.slice(last));
+  return { toks, groups };
+}
+var cleanWord = (w) => String(w ?? "").toUpperCase().replace(/[^A-ZÀ-ÿ]/g, "");
+function layoutCrossword(items) {
+  const ws = items.map((x) => ({ word: cleanWord(x.word), clue: String(x.clue ?? "") })).filter((x) => x.word.length > 1).sort((a, b) => b.word.length - a.word.length);
+  if (!ws.length) return { placed: [], rows: 0, cols: 0 };
+  const grid = /* @__PURE__ */ new Map();
+  const placed = [];
+  const at = (r, c) => grid.get(r + "," + c);
+  const put = (p) => {
+    for (let i = 0; i < p.word.length; i++) grid.set((p.dir === "across" ? p.row : p.row + i) + "," + (p.dir === "across" ? p.col + i : p.col), p.word[i]);
+    placed.push(p);
+  };
+  const fits = (word, row, col, dir) => {
+    let crosses = 0;
+    for (let i = 0; i < word.length; i++) {
+      const r = dir === "across" ? row : row + i;
+      const c = dir === "across" ? col + i : col;
+      const cur = at(r, c);
+      if (cur && cur !== word[i]) return -1;
+      if (cur) crosses++;
+      else {
+        if (dir === "across" && (at(r - 1, c) || at(r + 1, c))) return -1;
+        if (dir === "down" && (at(r, c - 1) || at(r, c + 1))) return -1;
+      }
+    }
+    const br = dir === "across" ? row : row - 1;
+    const bc = dir === "across" ? col - 1 : col;
+    const ar = dir === "across" ? row : row + word.length;
+    const ac = dir === "across" ? col + word.length : col;
+    if (at(br, bc) || at(ar, ac)) return -1;
+    return crosses;
+  };
+  put({ word: ws[0].word, clue: ws[0].clue, row: 0, col: 0, dir: "across" });
+  const leftovers = [];
+  for (const w of ws.slice(1)) {
+    let best = null;
+    let bestScore = 0;
+    for (const p of placed) {
+      for (let i = 0; i < p.word.length; i++) {
+        for (let j = 0; j < w.word.length; j++) {
+          if (p.word[i] !== w.word[j]) continue;
+          const dir = p.dir === "across" ? "down" : "across";
+          const row = p.dir === "across" ? p.row - j : p.row + i;
+          const col = p.dir === "across" ? p.col + i : p.col - j;
+          const sc = fits(w.word, row, col, dir);
+          if (sc > bestScore) bestScore = sc, best = { word: w.word, clue: w.clue, row, col, dir };
+        }
+      }
+    }
+    if (best) put(best);
+    else leftovers.push(w);
+  }
+  let bottom = Math.max(...placed.map((p) => p.dir === "down" ? p.row + p.word.length : p.row + 1));
+  const left = Math.min(...placed.map((p) => p.col));
+  for (const w of leftovers) {
+    bottom += 1;
+    put({ word: w.word, clue: w.clue, row: bottom, col: left, dir: "across" });
+    bottom += 1;
+  }
+  const minR = Math.min(...placed.map((p) => p.row));
+  const minC = Math.min(...placed.map((p) => p.col));
+  for (const p of placed) p.row -= minR, p.col -= minC;
+  const starts = [...new Set(placed.map((p) => p.row + "," + p.col))].sort((a, b) => {
+    const [ar, ac] = a.split(",").map(Number);
+    const [br, bc] = b.split(",").map(Number);
+    return ar - br || ac - bc;
+  });
+  for (const p of placed) p.n = starts.indexOf(p.row + "," + p.col) + 1;
+  const rows = Math.max(...placed.map((p) => p.dir === "down" ? p.row + p.word.length : p.row + 1));
+  const cols = Math.max(...placed.map((p) => p.dir === "across" ? p.col + p.word.length : p.col + 1));
+  return { placed, rows, cols };
+}
+var DIRS = [[0, 1], [1, 0], [1, 1], [-1, 1], [0, -1], [-1, 0], [-1, -1], [1, -1]];
+function layoutWordSearch(items, seed) {
+  const ws = items.map((x) => ({ word: cleanWord(x.word), clue: String(x.clue ?? "") })).filter((x) => x.word.length > 1).sort((a, b) => b.word.length - a.word.length);
+  const longest = Math.max(0, ...ws.map((w) => w.word.length));
+  const size = Math.max(8, Math.min(16, Math.max(longest, Math.ceil(Math.sqrt(ws.reduce((n, w) => n + w.word.length, 0) * 2.2)))));
+  let h = 2166136261;
+  for (const ch of seed) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  const rand = () => {
+    h += 1831565813;
+    let t = h;
+    t = Math.imul(t ^ t >>> 15, t | 1);
+    t ^= t + Math.imul(t ^ t >>> 7, t | 61);
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+  const cells = Array(size * size).fill("");
+  const placed = [];
+  for (const w of ws) {
+    if (w.word.length > size) continue;
+    let done = false;
+    for (let tries = 0; tries < 200 && !done; tries++) {
+      const [dr, dc] = DIRS[Math.floor(rand() * (tries < 100 ? 4 : 8))];
+      const row = Math.floor(rand() * size);
+      const col = Math.floor(rand() * size);
+      const er = row + dr * (w.word.length - 1);
+      const ec = col + dc * (w.word.length - 1);
+      if (er < 0 || er >= size || ec < 0 || ec >= size) continue;
+      let ok = true;
+      for (let i = 0; i < w.word.length && ok; i++) {
+        const cur = cells[(row + dr * i) * size + col + dc * i];
+        if (cur && cur !== w.word[i]) ok = false;
+      }
+      if (!ok) continue;
+      for (let i = 0; i < w.word.length; i++) cells[(row + dr * i) * size + col + dc * i] = w.word[i];
+      placed.push({ word: w.word, clue: w.clue, row, col, dir: `${dr},${dc}` });
+      done = true;
+    }
+  }
+  if (placed.length !== ws.length) {
+    const n = Math.max(8, longest, ws.length), grid = Array(n * n).fill(""), all = [];
+    const rows = shuffle(ws.map((_, i) => i), seed + "_fallback");
+    for (const [i, w] of ws.entries()) {
+      const reverse = rand() < 0.5, start = Math.floor(rand() * (n - w.word.length + 1));
+      const col = reverse ? start + w.word.length - 1 : start, dc = reverse ? -1 : 1;
+      for (let k = 0; k < w.word.length; k++) grid[rows[i] * n + col + dc * k] = w.word[k];
+      all.push({ word: w.word, clue: w.clue, row: rows[i], col, dir: "0," + dc });
+    }
+    const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+    for (let i = 0; i < grid.length; i++) if (!grid[i]) grid[i] = alphabet[Math.floor(rand() * 26)];
+    return { grid, size: n, placed: all };
+  }
+  const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+  for (let i = 0; i < cells.length; i++) if (!cells[i]) cells[i] = letters[Math.floor(rand() * 26)];
+  return { grid: cells, size, placed };
+}
+function highlightScript(text) {
+  const toks = [], groups = [], turns = [];
+  for (const line of text.split(/\r?\n/).filter((x) => x.trim())) {
+    const match = /^\s*([^:{}\n]{1,60}):\s*(.*)$/.exec(line);
+    const part = tokenise(match ? match[2] : line), start = toks.length;
+    toks.push(...part.toks);
+    groups.push(...part.groups.map((g) => g.map((i) => i + start)));
+    turns.push({ speaker: match?.[1].trim() || "", start, end: toks.length });
+  }
+  return { toks, groups, turns };
+}
+function splitPack(t, d, id) {
+  switch (t) {
+    case "fix": {
+      const toks = words(d.sentence);
+      const wrong = words(d.wrong);
+      let at = -1;
+      for (let i = 0; i + wrong.length <= toks.length && wrong.length; i++) if (wrong.every((w, k) => norm(w) === norm(toks[i + k]))) at = i, i = toks.length;
+      const range = at < 0 ? [] : wrong.map((_, k) => at + k);
+      return { pub: { toks }, key: { range, fixes: clean2(d.fixes) } };
+    }
+    case "categorise": {
+      const cats = (d.cats ?? []).map((c) => ({ name: String(c.name ?? ""), items: clean2(c.items).sort() }));
+      const all = cats.flatMap((c, ci) => c.items.map((w) => ({ w, ci })));
+      const mixed = shuffle(all, id);
+      return { pub: { cats: cats.map((c) => c.name), items: mixed.map((x) => x.w) }, key: { map: mixed.map((x) => x.ci) } };
+    }
+    case "transform":
+      return { pub: { first: d.first ?? "", keyWord: String(d.keyWord ?? "").toUpperCase(), before: d.before ?? "", after: d.after ?? "", min: d.min ?? null, max: d.max ?? null }, key: { answers: clean2(d.answers) } };
+    case "highlight": {
+      const script = d.format === "dialogue" || d.format !== "text" && String(d.text ?? "").split(/\r?\n/).filter((line) => /^\s*[^:{}\n]{1,60}:\s*\S/.test(line)).length >= 2 ? highlightScript(d.text ?? "") : null;
+      const { toks, groups } = script ?? tokenise(d.text ?? "");
+      return { pub: { instruction: d.instruction ?? "", toks, penalty: !!d.penalty, ...script ? { format: "dialogue", turns: script.turns } : {} }, key: { groups: groups.map((tokens) => ({ tokens })), penalty: !!d.penalty } };
+    }
+    case "sentences": {
+      const items = clean2(d.items);
+      const order = shuffle(items.map((_, i) => i), id);
+      return { pub: { items: order.map((i) => items[i]) }, key: { order: items.map((_, i) => order.indexOf(i)) } };
+    }
+    case "label": {
+      const pts = (d.points ?? []).filter((p) => String(p.label ?? "").trim());
+      const labels = shuffle([...pts.map((p) => p.label.trim()), ...clean2(d.extras).sort()], id);
+      const used = /* @__PURE__ */ new Set();
+      const map = pts.map((p) => {
+        const i = labels.findIndex((l, k) => l === p.label.trim() && !used.has(k));
+        used.add(i);
+        return i;
+      });
+      return { pub: { image: d.image ?? "", ...d.imageSize ? { imageSize: d.imageSize } : {}, points: pts.map((p) => ({ x: p.x, y: p.y })), labels }, key: { map } };
+    }
+    case "odd": {
+      const ws = (d.words ?? []).map((w) => String(w ?? "").trim());
+      const keep = ws.map((w, i) => ({ w, i })).filter((x) => x.w).sort((a, b) => a.w < b.w ? -1 : a.w > b.w ? 1 : a.i - b.i);
+      const mixed = shuffle(keep, id);
+      return { pub: { words: mixed.map((x) => x.w), reason: !!d.reason }, key: { odd: mixed.findIndex((x) => x.i === d.odd) } };
+    }
+    case "gapped": {
+      const removed = (d.removed ?? []).map((x) => String(x ?? "").trim());
+      const extras = clean2(d.extras).sort();
+      const opts = shuffle([...removed.map((r, i) => ({ r, i })), ...extras.map((r) => ({ r, i: -1 }))].filter((x) => x.r), id);
+      return { pub: { text: d.text ?? "", options: opts.map((x) => x.r), gaps: removed.length }, key: { map: removed.map((_, i) => opts.findIndex((x) => x.i === i)) } };
+    }
+    case "matching": {
+      const st = (d.statements ?? []).filter((s) => String(s.text ?? "").trim());
+      return { pub: { options: d.options ?? [], names: d.names ?? [], statements: st.map((s) => s.text) }, key: { map: st.map((s) => s.answer) } };
+    }
+    case "speaking":
+      return { pub: d, key: null };
+    case "dictation":
+      return { pub: { say: d.sentence ?? "", replays: Number(d.replays) || 2, accent: d.accent ?? "RP", count: words(d.sentence ?? "").length }, key: { sentence: d.sentence ?? "" } };
+    case "pairs": {
+      const items = (d.items ?? []).map((it) => ({ say: String(it.say ?? "").trim(), options: clean2(it.options).sort() })).filter((it) => it.say && it.options.length > 1);
+      return { pub: { items: items.map((it, i) => ({ say: it.say, options: shuffle(it.options, id + i) })), accent: d.accent ?? "RP" }, key: { map: items.map((it, i) => shuffle(it.options, id + i).findIndex((o) => norm(o) === norm(it.say))) } };
+    }
+    case "crossword": {
+      const { placed, rows, cols } = layoutCrossword(d.words ?? []);
+      return { pub: { rows, cols, clues: placed.map((p) => ({ n: p.n, dir: p.dir, row: p.row, col: p.col, len: p.word.length, clue: p.clue })) }, key: { words: placed.map((p) => p.word), layout: placed } };
+    }
+    case "wordsearch": {
+      const { grid, size, placed } = layoutWordSearch(d.words ?? [], id);
+      return { pub: { grid, size, clues: placed.map((p) => ({ clue: p.clue, len: p.word.length })) }, key: { placed: placed.map((p) => ({ row: p.row, col: p.col, dir: p.dir, word: p.word })) } };
+    }
+    case "snake": {
+      const { letters, placed } = layoutSnake(d.words ?? [], d.decoys ?? "", id);
+      return { pub: { letters, count: placed.length, clues: placed.some((p) => p.clue.trim()) ? placed.map((p) => ({ clue: p.clue, len: p.word.length })) : [] }, key: { placed: placed.map((p) => ({ start: p.start, word: p.word, clue: p.clue })), decoys: d.decoys ?? "" } };
+    }
+  }
+}
+
+// src/communicative/gameModel.ts
+var GAME_KINDS = ["backToBoard", "pairedCrossword", "hangman"];
+var GAME_LABELS = { backToBoard: "Back to the board", pairedCrossword: "Paired crossword", hangman: "Hangman" };
+var isGameKind = (kind) => GAME_KINDS.includes(kind);
+var DEFAULT_LIVES = 6;
+var MIN_LIVES = 3;
+var MAX_LIVES = 10;
+var livesOf = (c) => c.settings.lives ?? DEFAULT_LIVES;
+var GAME_MODES = { backToBoard: ["class"], pairedCrossword: ["groups", "class"], hangman: ["class", "groups", "individual"] };
+var GAME_KEYED = ["pairedCrossword", "hangman"];
+var wordOf = (item) => (item?.title ?? "").replace(/\s+/g, " ").trim();
+var letterKey = (ch) => {
+  const k = ch.normalize("NFD").replace(/\p{M}/gu, "").toUpperCase();
+  return /^[A-Z]/.test(k) ? k[0] : "";
+};
+var ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
+var lettersIn = (word) => [...new Set([...word.normalize("NFC")].map(letterKey).filter(Boolean))];
+var hangmanPattern = (word, guessed) => [...word.normalize("NFC")].map((ch) => {
+  const k = letterKey(ch);
+  return !k || guessed.includes(k) ? ch : "";
+});
+var hangmanSolved = (word, guessed) => lettersIn(word).every((k) => guessed.includes(k));
+var crosswordLetters = (word) => String(word ?? "").toUpperCase().replace(/[^A-ZÀ-ÿ]/g, "");
+function crosswordOf(items) {
+  const { placed, rows, cols } = layoutCrossword(items.map((item) => ({ word: wordOf(item), clue: item.id })));
+  return { rows, cols, slots: placed.map((p) => ({ item: p.clue, n: p.n ?? 0, dir: p.dir === "down" ? "down" : "across", row: p.row, col: p.col, len: p.word.length })) };
+}
+var slotCells = (slot) => Array.from({ length: slot.len }, (_, i) => slot.dir === "across" ? `${slot.row},${slot.col + i}` : `${slot.row + i},${slot.col}`);
+var sideOf = (role) => role === "a" ? "across" : "down";
+function validateTeamGame(c, issue) {
+  if (!isGameKind(c.kind)) return;
+  const modes = GAME_MODES[c.kind];
+  if (c.kind === "backToBoard") {
+    if (c.items.length < 1 || c.items.length > 100) issue("items", "Use between 1 and 100 words.");
+    c.items.forEach((item, n) => {
+      if (!wordOf(item)) issue(`items.${n}`, `Write the word for card ${n + 1}. The guesser never sees it.`);
+    });
+    if (c.settings.mode !== "class") issue("mode", "Back to the board is played by the whole class. Choose Whole class.");
+  }
+  if (c.kind === "pairedCrossword") {
+    if (c.items.length < 2 || c.items.length > 30) issue("items", "Use between 2 and 30 words.");
+    c.items.forEach((item, n) => {
+      if (crosswordLetters(wordOf(item)).length < 2) issue(`items.${n}`, `Word ${n + 1} needs at least two letters.`);
+    });
+    const keys = c.items.map((item) => crosswordLetters(wordOf(item)));
+    if (new Set(keys).size !== keys.length) issue("items", "Use each word once.");
+    const { slots } = crosswordOf(c.items);
+    if (c.items.length >= 2 && (!slots.some((s) => s.dir === "across") || !slots.some((s) => s.dir === "down"))) issue("items", "Add words that share letters, so the crossword has words across and down. Learner A explains the across words, learner B the down words.");
+    if (!modes.includes(c.settings.mode)) issue("mode", "A paired crossword is for partners. Choose Pairs or groups, or Whole class.");
+  }
+  if (c.kind === "hangman") {
+    if (c.items.length < 1 || c.items.length > 50) issue("items", "Use between 1 and 50 words.");
+    c.items.forEach((item, n) => {
+      const word = wordOf(item);
+      if (!lettersIn(word).length) issue(`items.${n}`, `Word ${n + 1} needs at least one letter from A to Z.`);
+      else if (word.length > 40) issue(`items.${n}`, `Keep word ${n + 1} to 40 characters.`);
+    });
+    const lives = livesOf(c);
+    if (!Number.isInteger(lives) || lives < MIN_LIVES || lives > MAX_LIVES) issue("lives", `Choose from ${MIN_LIVES} to ${MAX_LIVES} wrong guesses.`);
+  }
+}
+
 // src/communicative/pairModel.ts
-var PAIR_KINDS = ["sealedBids", "compareAccounts", "findPartner", "caseConference"];
+var PAIR_KINDS = ["sealedBids", "compareAccounts", "findPartner", "caseConference", ...GAME_KINDS];
 var PAIR_LABELS = {
   sealedBids: "Sealed bids",
   compareAccounts: "Compare two accounts",
   findPartner: "Find your partner",
-  caseConference: "Case conference"
+  caseConference: "Case conference",
+  ...GAME_LABELS
 };
 var isPairKind = (kind) => PAIR_KINDS.includes(kind);
 var DEFAULT_BUDGET = 300;
 var budgetOf = (c) => c.settings.budget ?? DEFAULT_BUDGET;
 var isEvidence = (item) => item.cardType === "evidence";
-var PAIR_KEYED = ["sealedBids", "findPartner"];
+var PAIR_KEYED = ["sealedBids", "findPartner", ...GAME_KEYED];
+var PAIR_MODES = { sealedBids: ["class"], compareAccounts: ["groups"], findPartner: ["class", "groups"], caseConference: ["groups", "class"], ...GAME_MODES };
 var textOf = (item) => {
   const walk = (nodes = []) => nodes.map((n) => n.text ?? walk(n.content)).join(" ");
   return (item.title || walk(item.content)).replace(/\s+/g, " ").trim();
 };
 function validatePairActivity(c, issue) {
   if (!isPairKind(c.kind)) return;
+  if (isGameKind(c.kind)) return validateTeamGame(c, issue);
   if (c.kind === "sealedBids") {
     const budget = budgetOf(c);
     if (!Number.isSafeInteger(budget) || budget < 1 || budget > 1e5) issue("budget", "Choose an opening budget from 1 to 100,000 points.");
@@ -477,316 +852,6 @@ function ringSector(index, count) {
 var boardSpecialLabel = (item) => item.special === "back" ? `Go back ${item.move ?? 2}` : item.special === "miss" ? "Miss a turn" : item.special === "again" ? "Roll again" : item.special === "start" ? "Start" : item.special === "finish" ? "Finish" : "";
 var boardSpecialIcon = (item) => item.special === "back" ? "\u21B6" : item.special === "miss" ? "II" : item.special === "again" ? "\u21BB" : item.special === "start" ? "\u25B6\uFE0E" : item.special === "finish" ? "\u2691" : "";
 
-// src/lib/snake.ts
-var clean = (w) => String(w ?? "").toUpperCase().replace(/[^A-ZÀ-ÖØ-Þ]/g, "");
-function seeded(seed) {
-  let h = 2166136261;
-  for (const ch of seed) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
-  return () => {
-    h += 1831565813;
-    let t = h;
-    t = Math.imul(t ^ t >>> 15, t | 1);
-    t ^= t + Math.imul(t ^ t >>> 7, t | 61);
-    return ((t ^ t >>> 14) >>> 0) / 4294967296;
-  };
-}
-var DECOYS = ["MY", "HELLO", "ARE", "THE", "BOOK", "NAME", "FROM", "AND", "HER", "YOU", "RED", "SUN", "BIG", "PEN", "CUP", "TOP", "DOG", "BUS", "MILK", "BLUE", "DESK", "TREE", "FISH", "LAMP"];
-var ODD = "BCDFGJKLMPQVXZ";
-function layoutSnake(items, decoys, seed) {
-  const words2 = items.map((x) => ({ word: clean(x.word), clue: String(x.clue ?? "") })).filter((x) => x.word.length > 1);
-  const uniq = words2.filter((w, i) => words2.findIndex((x) => x.word === w.word) === i);
-  const own = String(decoys ?? "").split(/[\s,;/|]+/).map(clean).filter((w) => w.length > 1);
-  const safe = (d) => !uniq.some((w) => d.includes(w.word) || w.word.includes(d));
-  const pool = (own.length ? own : DECOYS).filter(safe);
-  for (let attempt = 0; attempt < 60; attempt++) {
-    const rand = seeded(seed + ":" + attempt);
-    const pick = (list) => list[Math.floor(rand() * list.length)];
-    const order = uniq.map((w) => ({ w, r: rand() })).sort((a, b) => a.r - b.r).map((x) => x.w);
-    const deck = pool.map((w) => ({ w, r: rand() })).sort((x, y) => x.r - y.r).map((x) => x.w);
-    let used = -1;
-    let letters2 = "";
-    const placed2 = [];
-    const filler = () => {
-      if (attempt > 40 || !pool.length) return Array.from({ length: 1 + Math.floor(rand() * 3) }, () => pick(ODD.split(""))).join("");
-      const tease = rand() < 0.22 ? pick(uniq).word : "";
-      if (tease.length > 3) return tease.slice(0, Math.max(2, tease.length - 1 - Math.floor(rand() * 2)));
-      used = (used + 1) % deck.length;
-      return deck[used];
-    };
-    letters2 += filler();
-    for (const w of order) {
-      placed2.push({ start: letters2.length, word: w.word, clue: w.clue });
-      letters2 += w.word;
-      letters2 += filler();
-      if (rand() < 0.35) letters2 += filler();
-    }
-    if (placed2.every((p) => letters2.indexOf(p.word) === p.start && letters2.lastIndexOf(p.word) === p.start)) {
-      const back = items.map((x) => clean(x.word));
-      placed2.sort((a, b) => back.indexOf(a.word) - back.indexOf(b.word));
-      return { letters: letters2, placed: placed2 };
-    }
-  }
-  let letters = "Q";
-  const placed = uniq.map((w) => {
-    const p = { start: letters.length, word: w.word, clue: w.clue };
-    letters += w.word + "Z";
-    return p;
-  });
-  return { letters, placed };
-}
-
-// src/lib/pack.ts
-function shuffle(list, seed) {
-  let h = 2166136261;
-  for (const ch of seed) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
-  const rand = () => {
-    h += 1831565813;
-    let t = h;
-    t = Math.imul(t ^ t >>> 15, t | 1);
-    t ^= t + Math.imul(t ^ t >>> 7, t | 61);
-    return ((t ^ t >>> 14) >>> 0) / 4294967296;
-  };
-  const a = [...list];
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(rand() * (i + 1));
-    [a[i], a[j]] = [a[j], a[i]];
-  }
-  if (a.length > 1 && a.every((x, i) => x === list[i])) a.push(a.shift());
-  return a;
-}
-var norm = (s) => String(s ?? "").normalize("NFKC").replace(/[‘’‚‛′`´ʼʹ＇]/g, "'").replace(/[“”„‟″«»＂]/g, '"').toLowerCase().replace(/\s+/g, " ").trim().replace(/[.!?,;:]+$/, "").trim();
-var words = (s) => String(s ?? "").trim().split(/\s+/).filter(Boolean);
-var clean2 = (l) => Array.isArray(l) ? l.map((x) => String(x ?? "").trim()).filter(Boolean) : [];
-function tokenise(text) {
-  const toks = [];
-  const groups = [];
-  const re = /\{\{([^}]*)\}\}/g;
-  let last = 0;
-  const push = (s) => words(s).forEach((w) => toks.push(w));
-  for (const m of text.matchAll(re)) {
-    push(text.slice(last, m.index));
-    const g = [];
-    words(m[1]).forEach((w) => (g.push(toks.length), toks.push(w)));
-    if (g.length) groups.push(g);
-    last = m.index + m[0].length;
-  }
-  push(text.slice(last));
-  return { toks, groups };
-}
-var cleanWord = (w) => String(w ?? "").toUpperCase().replace(/[^A-ZÀ-ÿ]/g, "");
-function layoutCrossword(items) {
-  const ws = items.map((x) => ({ word: cleanWord(x.word), clue: String(x.clue ?? "") })).filter((x) => x.word.length > 1).sort((a, b) => b.word.length - a.word.length);
-  if (!ws.length) return { placed: [], rows: 0, cols: 0 };
-  const grid = /* @__PURE__ */ new Map();
-  const placed = [];
-  const at = (r, c) => grid.get(r + "," + c);
-  const put = (p) => {
-    for (let i = 0; i < p.word.length; i++) grid.set((p.dir === "across" ? p.row : p.row + i) + "," + (p.dir === "across" ? p.col + i : p.col), p.word[i]);
-    placed.push(p);
-  };
-  const fits = (word, row, col, dir) => {
-    let crosses = 0;
-    for (let i = 0; i < word.length; i++) {
-      const r = dir === "across" ? row : row + i;
-      const c = dir === "across" ? col + i : col;
-      const cur = at(r, c);
-      if (cur && cur !== word[i]) return -1;
-      if (cur) crosses++;
-      else {
-        if (dir === "across" && (at(r - 1, c) || at(r + 1, c))) return -1;
-        if (dir === "down" && (at(r, c - 1) || at(r, c + 1))) return -1;
-      }
-    }
-    const br = dir === "across" ? row : row - 1;
-    const bc = dir === "across" ? col - 1 : col;
-    const ar = dir === "across" ? row : row + word.length;
-    const ac = dir === "across" ? col + word.length : col;
-    if (at(br, bc) || at(ar, ac)) return -1;
-    return crosses;
-  };
-  put({ word: ws[0].word, clue: ws[0].clue, row: 0, col: 0, dir: "across" });
-  const leftovers = [];
-  for (const w of ws.slice(1)) {
-    let best = null;
-    let bestScore = 0;
-    for (const p of placed) {
-      for (let i = 0; i < p.word.length; i++) {
-        for (let j = 0; j < w.word.length; j++) {
-          if (p.word[i] !== w.word[j]) continue;
-          const dir = p.dir === "across" ? "down" : "across";
-          const row = p.dir === "across" ? p.row - j : p.row + i;
-          const col = p.dir === "across" ? p.col + i : p.col - j;
-          const sc = fits(w.word, row, col, dir);
-          if (sc > bestScore) bestScore = sc, best = { word: w.word, clue: w.clue, row, col, dir };
-        }
-      }
-    }
-    if (best) put(best);
-    else leftovers.push(w);
-  }
-  let bottom = Math.max(...placed.map((p) => p.dir === "down" ? p.row + p.word.length : p.row + 1));
-  const left = Math.min(...placed.map((p) => p.col));
-  for (const w of leftovers) {
-    bottom += 1;
-    put({ word: w.word, clue: w.clue, row: bottom, col: left, dir: "across" });
-    bottom += 1;
-  }
-  const minR = Math.min(...placed.map((p) => p.row));
-  const minC = Math.min(...placed.map((p) => p.col));
-  for (const p of placed) p.row -= minR, p.col -= minC;
-  const starts = [...new Set(placed.map((p) => p.row + "," + p.col))].sort((a, b) => {
-    const [ar, ac] = a.split(",").map(Number);
-    const [br, bc] = b.split(",").map(Number);
-    return ar - br || ac - bc;
-  });
-  for (const p of placed) p.n = starts.indexOf(p.row + "," + p.col) + 1;
-  const rows = Math.max(...placed.map((p) => p.dir === "down" ? p.row + p.word.length : p.row + 1));
-  const cols = Math.max(...placed.map((p) => p.dir === "across" ? p.col + p.word.length : p.col + 1));
-  return { placed, rows, cols };
-}
-var DIRS = [[0, 1], [1, 0], [1, 1], [-1, 1], [0, -1], [-1, 0], [-1, -1], [1, -1]];
-function layoutWordSearch(items, seed) {
-  const ws = items.map((x) => ({ word: cleanWord(x.word), clue: String(x.clue ?? "") })).filter((x) => x.word.length > 1).sort((a, b) => b.word.length - a.word.length);
-  const longest = Math.max(0, ...ws.map((w) => w.word.length));
-  const size = Math.max(8, Math.min(16, Math.max(longest, Math.ceil(Math.sqrt(ws.reduce((n, w) => n + w.word.length, 0) * 2.2)))));
-  let h = 2166136261;
-  for (const ch of seed) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
-  const rand = () => {
-    h += 1831565813;
-    let t = h;
-    t = Math.imul(t ^ t >>> 15, t | 1);
-    t ^= t + Math.imul(t ^ t >>> 7, t | 61);
-    return ((t ^ t >>> 14) >>> 0) / 4294967296;
-  };
-  const cells = Array(size * size).fill("");
-  const placed = [];
-  for (const w of ws) {
-    if (w.word.length > size) continue;
-    let done = false;
-    for (let tries = 0; tries < 200 && !done; tries++) {
-      const [dr, dc] = DIRS[Math.floor(rand() * (tries < 100 ? 4 : 8))];
-      const row = Math.floor(rand() * size);
-      const col = Math.floor(rand() * size);
-      const er = row + dr * (w.word.length - 1);
-      const ec = col + dc * (w.word.length - 1);
-      if (er < 0 || er >= size || ec < 0 || ec >= size) continue;
-      let ok = true;
-      for (let i = 0; i < w.word.length && ok; i++) {
-        const cur = cells[(row + dr * i) * size + col + dc * i];
-        if (cur && cur !== w.word[i]) ok = false;
-      }
-      if (!ok) continue;
-      for (let i = 0; i < w.word.length; i++) cells[(row + dr * i) * size + col + dc * i] = w.word[i];
-      placed.push({ word: w.word, clue: w.clue, row, col, dir: `${dr},${dc}` });
-      done = true;
-    }
-  }
-  if (placed.length !== ws.length) {
-    const n = Math.max(8, longest, ws.length), grid = Array(n * n).fill(""), all = [];
-    const rows = shuffle(ws.map((_, i) => i), seed + "_fallback");
-    for (const [i, w] of ws.entries()) {
-      const reverse = rand() < 0.5, start = Math.floor(rand() * (n - w.word.length + 1));
-      const col = reverse ? start + w.word.length - 1 : start, dc = reverse ? -1 : 1;
-      for (let k = 0; k < w.word.length; k++) grid[rows[i] * n + col + dc * k] = w.word[k];
-      all.push({ word: w.word, clue: w.clue, row: rows[i], col, dir: "0," + dc });
-    }
-    const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-    for (let i = 0; i < grid.length; i++) if (!grid[i]) grid[i] = alphabet[Math.floor(rand() * 26)];
-    return { grid, size: n, placed: all };
-  }
-  const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-  for (let i = 0; i < cells.length; i++) if (!cells[i]) cells[i] = letters[Math.floor(rand() * 26)];
-  return { grid: cells, size, placed };
-}
-function highlightScript(text) {
-  const toks = [], groups = [], turns = [];
-  for (const line of text.split(/\r?\n/).filter((x) => x.trim())) {
-    const match = /^\s*([^:{}\n]{1,60}):\s*(.*)$/.exec(line);
-    const part = tokenise(match ? match[2] : line), start = toks.length;
-    toks.push(...part.toks);
-    groups.push(...part.groups.map((g) => g.map((i) => i + start)));
-    turns.push({ speaker: match?.[1].trim() || "", start, end: toks.length });
-  }
-  return { toks, groups, turns };
-}
-function splitPack(t, d, id) {
-  switch (t) {
-    case "fix": {
-      const toks = words(d.sentence);
-      const wrong = words(d.wrong);
-      let at = -1;
-      for (let i = 0; i + wrong.length <= toks.length && wrong.length; i++) if (wrong.every((w, k) => norm(w) === norm(toks[i + k]))) at = i, i = toks.length;
-      const range = at < 0 ? [] : wrong.map((_, k) => at + k);
-      return { pub: { toks }, key: { range, fixes: clean2(d.fixes) } };
-    }
-    case "categorise": {
-      const cats = (d.cats ?? []).map((c) => ({ name: String(c.name ?? ""), items: clean2(c.items).sort() }));
-      const all = cats.flatMap((c, ci) => c.items.map((w) => ({ w, ci })));
-      const mixed = shuffle(all, id);
-      return { pub: { cats: cats.map((c) => c.name), items: mixed.map((x) => x.w) }, key: { map: mixed.map((x) => x.ci) } };
-    }
-    case "transform":
-      return { pub: { first: d.first ?? "", keyWord: String(d.keyWord ?? "").toUpperCase(), before: d.before ?? "", after: d.after ?? "", min: d.min ?? null, max: d.max ?? null }, key: { answers: clean2(d.answers) } };
-    case "highlight": {
-      const script = d.format === "dialogue" || d.format !== "text" && String(d.text ?? "").split(/\r?\n/).filter((line) => /^\s*[^:{}\n]{1,60}:\s*\S/.test(line)).length >= 2 ? highlightScript(d.text ?? "") : null;
-      const { toks, groups } = script ?? tokenise(d.text ?? "");
-      return { pub: { instruction: d.instruction ?? "", toks, penalty: !!d.penalty, ...script ? { format: "dialogue", turns: script.turns } : {} }, key: { groups: groups.map((tokens) => ({ tokens })), penalty: !!d.penalty } };
-    }
-    case "sentences": {
-      const items = clean2(d.items);
-      const order = shuffle(items.map((_, i) => i), id);
-      return { pub: { items: order.map((i) => items[i]) }, key: { order: items.map((_, i) => order.indexOf(i)) } };
-    }
-    case "label": {
-      const pts = (d.points ?? []).filter((p) => String(p.label ?? "").trim());
-      const labels = shuffle([...pts.map((p) => p.label.trim()), ...clean2(d.extras).sort()], id);
-      const used = /* @__PURE__ */ new Set();
-      const map = pts.map((p) => {
-        const i = labels.findIndex((l, k) => l === p.label.trim() && !used.has(k));
-        used.add(i);
-        return i;
-      });
-      return { pub: { image: d.image ?? "", ...d.imageSize ? { imageSize: d.imageSize } : {}, points: pts.map((p) => ({ x: p.x, y: p.y })), labels }, key: { map } };
-    }
-    case "odd": {
-      const ws = (d.words ?? []).map((w) => String(w ?? "").trim());
-      const keep = ws.map((w, i) => ({ w, i })).filter((x) => x.w).sort((a, b) => a.w < b.w ? -1 : a.w > b.w ? 1 : a.i - b.i);
-      const mixed = shuffle(keep, id);
-      return { pub: { words: mixed.map((x) => x.w), reason: !!d.reason }, key: { odd: mixed.findIndex((x) => x.i === d.odd) } };
-    }
-    case "gapped": {
-      const removed = (d.removed ?? []).map((x) => String(x ?? "").trim());
-      const extras = clean2(d.extras).sort();
-      const opts = shuffle([...removed.map((r, i) => ({ r, i })), ...extras.map((r) => ({ r, i: -1 }))].filter((x) => x.r), id);
-      return { pub: { text: d.text ?? "", options: opts.map((x) => x.r), gaps: removed.length }, key: { map: removed.map((_, i) => opts.findIndex((x) => x.i === i)) } };
-    }
-    case "matching": {
-      const st = (d.statements ?? []).filter((s) => String(s.text ?? "").trim());
-      return { pub: { options: d.options ?? [], names: d.names ?? [], statements: st.map((s) => s.text) }, key: { map: st.map((s) => s.answer) } };
-    }
-    case "speaking":
-      return { pub: d, key: null };
-    case "dictation":
-      return { pub: { say: d.sentence ?? "", replays: Number(d.replays) || 2, accent: d.accent ?? "RP", count: words(d.sentence ?? "").length }, key: { sentence: d.sentence ?? "" } };
-    case "pairs": {
-      const items = (d.items ?? []).map((it) => ({ say: String(it.say ?? "").trim(), options: clean2(it.options).sort() })).filter((it) => it.say && it.options.length > 1);
-      return { pub: { items: items.map((it, i) => ({ say: it.say, options: shuffle(it.options, id + i) })), accent: d.accent ?? "RP" }, key: { map: items.map((it, i) => shuffle(it.options, id + i).findIndex((o) => norm(o) === norm(it.say))) } };
-    }
-    case "crossword": {
-      const { placed, rows, cols } = layoutCrossword(d.words ?? []);
-      return { pub: { rows, cols, clues: placed.map((p) => ({ n: p.n, dir: p.dir, row: p.row, col: p.col, len: p.word.length, clue: p.clue })) }, key: { words: placed.map((p) => p.word), layout: placed } };
-    }
-    case "wordsearch": {
-      const { grid, size, placed } = layoutWordSearch(d.words ?? [], id);
-      return { pub: { grid, size, clues: placed.map((p) => ({ clue: p.clue, len: p.word.length })) }, key: { placed: placed.map((p) => ({ row: p.row, col: p.col, dir: p.dir, word: p.word })) } };
-    }
-    case "snake": {
-      const { letters, placed } = layoutSnake(d.words ?? [], d.decoys ?? "", id);
-      return { pub: { letters, count: placed.length, clues: placed.some((p) => p.clue.trim()) ? placed.map((p) => ({ clue: p.clue, len: p.word.length })) : [] }, key: { placed: placed.map((p) => ({ start: p.start, word: p.word, clue: p.clue })), decoys: d.decoys ?? "" } };
-    }
-  }
-}
-
 // src/lib/questions.ts
 function shuffle2(list, seed) {
   let h = 2166136261;
@@ -916,10 +981,282 @@ function splitKey(content, keepActivities = false) {
   return { content: fillBanks(pub), key, activities };
 }
 
+// src/communicative/teamGames.ts
+var GAME_ACTIONS = ["boardGot", "boardSkip", "boardGuesser", "cwFill", "cwDone", "hangGuess", "hangSuggest", "hangShow", "hangSkip", "hangNext"];
+var GAME_PERSONAL_COMMANDS = ["cwFill", "cwDone", "hangGuess", "hangSuggest", "hangNext"];
+var GAME_REVEAL_LABEL = { pairedCrossword: "Show both halves" };
+var teamOfPerson = (s, id) => {
+  const p = s.people.find((x) => x.id === id);
+  return p ? p.teamId ?? p.id : "";
+};
+function guesserOrder(people) {
+  const teams = /* @__PURE__ */ new Map();
+  for (const p of people) {
+    const t = p.teamId ?? p.id;
+    teams.set(t, [...teams.get(t) ?? [], p.id]);
+  }
+  const lists = [...teams.values()], out = [];
+  for (let n = 0; n < Math.max(0, ...lists.map((l) => l.length)); n++) for (const list of lists) if (list[n]) out.push(list[n]);
+  return out;
+}
+function nextGuesser(people, current) {
+  const order = guesserOrder(people), at = order.indexOf(current);
+  return order[(at + 1) % Math.max(1, order.length)] ?? "";
+}
+function cellsToFill(cw, role) {
+  const mine = new Set(cw.slots.filter((s) => s.dir === sideOf(role)).flatMap(slotCells));
+  return [...new Set(cw.slots.filter((s) => s.dir !== sideOf(role)).flatMap(slotCells))].filter((k) => !mine.has(k));
+}
+function givenCells(cw, role, words2) {
+  const out = {};
+  for (const slot of cw.slots.filter((s) => s.dir === sideOf(role))) {
+    const letters = [...crosswordLetters(words2[slot.item] ?? "")];
+    slotCells(slot).forEach((k, i) => {
+      if (letters[i]) out[k] = letters[i];
+    });
+  }
+  return out;
+}
+function crosswordAnswer(c, cw) {
+  const words2 = wordsOf(c);
+  return { ...givenCells(cw, "a", words2), ...givenCells(cw, "b", words2) };
+}
+var sameLetter = (a = "", b = "") => !!a && !!b && (letterKey(a) || a) === (letterKey(b) || b);
+var wordsOf = (c) => Object.fromEntries(c.items.map((i) => [i.id, wordOf(i)]));
+function wordsRight(c, cw, role, cells = {}) {
+  const key = crosswordAnswer(c, cw), given = new Set(Object.keys(givenCells(cw, role, wordsOf(c))));
+  return cw.slots.filter((s) => s.dir !== sideOf(role) && slotCells(s).every((k) => given.has(k) || sameLetter(cells[k], key[k])));
+}
+function roleForJoiner(cw) {
+  const roles = Object.values(cw.roles);
+  return roles.filter((r) => r === "b").length < roles.filter((r) => r === "a").length ? "b" : "a";
+}
+function hangmanAt(c, at, results) {
+  const item = c.items[at];
+  return { at, item: item?.id ?? "", guessed: [], wrong: [], pattern: hangmanPattern(wordOf(item), []), status: "playing", suggestions: {}, results, done: !item };
+}
+function finishWord(c, hg, result) {
+  hg.status = result === "won" ? "won" : result === "lost" ? "lost" : "shown";
+  hg.suggestions = {};
+  hg.pattern = [...wordOf(c.items[hg.at]).normalize("NFC")];
+  hg.results = [...hg.results.filter((r) => r.item !== hg.item), { item: hg.item, result, wrong: hg.wrong.length }];
+  if (hg.at >= c.items.length - 1) hg.done = true;
+}
+function gameStart(c, s) {
+  if (c.kind === "backToBoard") s.board = { at: 0, guesser: guesserOrder(s.people)[0] ?? "", turns: [], scores: {}, done: !c.items.length };
+  if (c.kind === "pairedCrossword") s.crossword = { ...crosswordOf(c.items), roles: Object.fromEntries(s.people.map((p, n) => [p.id, n % 2 ? "b" : "a"])) };
+  if (c.kind === "hangman") s.hangman = hangmanAt(c, 0, []);
+}
+function gameJoin(c, s, person) {
+  if (c.kind === "pairedCrossword" && s.crossword && !s.crossword.roles[person.id]) s.crossword.roles[person.id] = roleForJoiner(s.crossword);
+  if (c.kind === "backToBoard" && s.board && !s.board.guesser) s.board.guesser = person.id;
+}
+function gameTransition(c, state, s, a, actor) {
+  if (!GAME_ACTIONS.includes(a.type)) return false;
+  const act = a, member = state.people.some((p) => p.id === actor.id);
+  const running = () => {
+    if (state.phase !== "running") throw new Error("Wait for your teacher to start.");
+  };
+  const only = (kind) => {
+    if (c.kind !== kind) throw new Error("Use the controls for this activity.");
+  };
+  const teacher = (message) => {
+    if (!actor.teacher) throw new Error(message);
+  };
+  const learner = () => {
+    if (actor.teacher || !member) throw new Error("Only learners in this activity can do this.");
+  };
+  switch (act.type) {
+    case "boardGot":
+    case "boardSkip": {
+      only("backToBoard");
+      teacher("Your teacher keeps the score.");
+      running();
+      const b = s.board;
+      if (!b) throw new Error("Start the activity first.");
+      if (b.done) throw new Error("That was the last word.");
+      if (act.at !== b.at) throw new Error("The board has moved on to another word.");
+      const item = c.items[b.at], team = teamOfPerson(state, b.guesser) || b.guesser, got = act.type === "boardGot";
+      if (!item) throw new Error("That was the last word.");
+      b.turns.push({ item: item.id, guesser: b.guesser, team, result: got ? "got" : "skipped" });
+      if (got) b.scores[team] = (b.scores[team] ?? 0) + 1;
+      b.at++;
+      if (b.at >= c.items.length) b.done = true;
+      else if (got && c.settings.guesserChange !== "teacher") b.guesser = nextGuesser(state.people, b.guesser);
+      return true;
+    }
+    case "boardGuesser": {
+      only("backToBoard");
+      teacher("Your teacher chooses who guesses.");
+      running();
+      const b = s.board;
+      if (!b) throw new Error("Start the activity first.");
+      if (act.to !== void 0 && !state.people.some((p) => p.id === act.to)) throw new Error("Choose a learner in this activity.");
+      b.guesser = act.to ?? nextGuesser(state.people, b.guesser);
+      return true;
+    }
+    case "cwFill":
+    case "cwDone": {
+      only("pairedCrossword");
+      running();
+      learner();
+      const cw = s.crossword, role = cw?.roles[actor.id];
+      if (!cw || !role) throw new Error("Wait for your teacher to give you your half.");
+      if (act.type === "cwFill") {
+        if (!act.cells || typeof act.cells !== "object" || Array.isArray(act.cells)) throw new Error("Type a letter in a square.");
+        const open = new Set(cellsToFill(cw, role)), cells = {};
+        for (const [k, v] of Object.entries(act.cells)) {
+          if (!open.has(k)) continue;
+          const letter = typeof v === "string" ? v.normalize("NFC").toUpperCase().slice(0, 1) : "";
+          if (/^[A-ZÀ-ÖØ-Þ]$/.test(letter)) cells[k] = letter;
+        }
+        s.answers[actor.id] = cells;
+      } else s.completed = [.../* @__PURE__ */ new Set([...s.completed ?? [], actor.id])];
+      return true;
+    }
+    case "hangGuess":
+    case "hangSuggest": {
+      only("hangman");
+      running();
+      const hg = s.hangman, mode = c.settings.mode;
+      if (!hg) throw new Error("Wait for your teacher to start.");
+      if (act.type === "hangGuess" && !actor.teacher) {
+        learner();
+        if (mode === "class") throw new Error("Suggest a letter. Your teacher chooses which one to play.");
+      }
+      if (act.type === "hangSuggest") {
+        learner();
+        if (mode !== "class") throw new Error("Choose a letter to play it.");
+      }
+      if (act.at !== hg.at) throw new Error("The word has changed. Look at the new word.");
+      if (hg.status !== "playing") throw new Error("This word is finished. Wait for the next one.");
+      const letter = letterKey(String(act.letter ?? ""));
+      if (!ALPHABET.includes(letter)) throw new Error("Choose a letter from A to Z.");
+      if (act.type === "hangSuggest") {
+        if (hg.guessed.includes(letter)) throw new Error("That letter has been tried. Choose another one.");
+        if (hg.suggestions[actor.id] === letter) delete hg.suggestions[actor.id];
+        else hg.suggestions[actor.id] = letter;
+        return true;
+      }
+      if (hg.guessed.includes(letter)) return true;
+      const word = wordOf(c.items[hg.at]);
+      hg.guessed.push(letter);
+      hg.by = actor.id;
+      hg.suggestions = {};
+      if (!lettersIn(word).includes(letter)) hg.wrong.push(letter);
+      hg.pattern = hangmanPattern(word, hg.guessed);
+      if (hangmanSolved(word, hg.guessed)) finishWord(c, hg, "won");
+      else if (hg.wrong.length >= livesOf(c)) finishWord(c, hg, "lost");
+      return true;
+    }
+    case "hangShow":
+    case "hangSkip": {
+      only("hangman");
+      teacher("Your teacher runs the game.");
+      running();
+      const hg = s.hangman;
+      if (!hg) throw new Error("Start the activity first.");
+      if (act.at !== hg.at) throw new Error("The word has changed. Look at the new word.");
+      if (hg.status !== "playing") throw new Error("This word is finished. Choose Next word.");
+      finishWord(c, hg, act.type === "hangShow" ? "shown" : "skipped");
+      if (act.type === "hangSkip" && hg.at < c.items.length - 1) s.hangman = hangmanAt(c, hg.at + 1, hg.results);
+      return true;
+    }
+    case "hangNext": {
+      only("hangman");
+      running();
+      if (!actor.teacher) {
+        learner();
+        if (c.settings.mode === "class") throw new Error("Your teacher moves on to the next word.");
+      }
+      const hg = s.hangman;
+      if (!hg) throw new Error("Start the activity first.");
+      if (act.at !== hg.at) return true;
+      if (hg.status === "playing") throw new Error("Finish this word first.");
+      if (hg.at >= c.items.length - 1) {
+        hg.done = true;
+        return true;
+      }
+      s.hangman = hangmanAt(c, hg.at + 1, hg.results);
+      return true;
+    }
+  }
+  return false;
+}
+function gameStateForLearner(c, s, learnerId, out) {
+  if (c.kind === "pairedCrossword" && s.crossword) {
+    const role = s.crossword.roles[learnerId];
+    out.crossword = {
+      rows: s.crossword.rows,
+      cols: s.crossword.cols,
+      slots: s.crossword.slots.map((x) => ({ ...x })),
+      roles: role ? { [learnerId]: role } : {},
+      partners: role ? Object.entries(s.crossword.roles).filter(([id, r]) => id !== learnerId && r !== role).map(([id]) => id) : []
+    };
+  }
+  if (c.kind === "hangman" && s.hangman) out.hangman = { ...structuredClone(s.hangman), suggestions: s.hangman.suggestions[learnerId] ? { [learnerId]: s.hangman.suggestions[learnerId] } : {} };
+}
+function gameConfigForLearner(c, s, learnerId, out) {
+  if (s.phase === "revealed") return;
+  if (c.kind === "backToBoard") {
+    const b = s.board;
+    if (b?.done) return;
+    const now = c.items[b?.at ?? 0]?.id;
+    out.items = !b || b.guesser === learnerId ? [] : out.items.filter((item) => item.id === now);
+  }
+  if (c.kind === "pairedCrossword") {
+    const cw = s.crossword, role = cw?.roles[learnerId];
+    const own = new Set(cw && role ? cw.slots.filter((x) => x.dir === sideOf(role)).map((x) => x.item) : []);
+    out.items = out.items.filter((item) => own.has(item.id));
+  }
+  if (c.kind === "hangman") {
+    const hg = s.hangman, finished = new Set((hg?.results ?? []).map((r) => r.item));
+    if (hg && hg.status !== "playing") finished.add(hg.item);
+    out.items = out.items.filter((item) => finished.has(item.id) || item.id === hg?.item).map((item) => finished.has(item.id) ? item : { id: item.id, title: "", content: [], ...item.clue ? { clue: item.clue } : {}, ...item.picture ? { picture: item.picture } : {} });
+  }
+}
+function gameResult(c, s, person, title) {
+  const details = [];
+  let done = 0, total = c.items.length || 1, finished = false, correct = null;
+  if (c.kind === "backToBoard") {
+    const b = s.board, team = teamOfPerson(s, person);
+    done = b?.turns.length ?? 0;
+    finished = !!b?.done;
+    if (c.settings.teamNames?.[team]) details.push({ label: "Team", value: c.settings.teamNames[team] });
+    details.push({ label: "Points", value: String(b?.scores[team] ?? 0) });
+    for (const t of b?.turns ?? []) if (t.guesser === person) details.push({ label: title(t.item), value: t.result === "got" ? "Guessed it" : "Skipped", correct: t.result === "got" });
+  }
+  if (c.kind === "pairedCrossword") {
+    const cw = s.crossword, role = cw?.roles[person];
+    if (cw && role) {
+      const theirs = cw.slots.filter((x) => x.dir !== sideOf(role)), right = wordsRight(c, cw, role, s.answers[person]), given = givenCells(cw, role, wordsOf(c)), cells = s.answers[person] ?? {};
+      total = theirs.length || 1;
+      done = right.length;
+      finished = !!s.completed?.includes(person) || done === theirs.length;
+      correct = finished ? done === theirs.length : null;
+      details.push({ label: "Half", value: role === "a" ? "Learner A: the across words" : "Learner B: the down words" });
+      for (const slot of theirs) {
+        const typed = slotCells(slot).map((k) => given[k] ?? cells[k] ?? "\xB7").join("");
+        details.push({ label: `${slot.n} ${slot.dir}: ${title(slot.item)}`, value: typed, correct: right.includes(slot) });
+      }
+    }
+  }
+  if (c.kind === "hangman") {
+    const hg = s.hangman;
+    done = hg?.results.length ?? 0;
+    finished = !!hg?.done && hg.status !== "playing";
+    const label = { won: "Guessed", lost: "Not guessed", shown: "Shown", skipped: "Skipped" };
+    for (const r of hg?.results ?? []) details.push({ label: title(r.item), value: `${label[r.result]}${r.wrong ? ` \xB7 ${r.wrong} wrong` : ""}`, correct: r.result === "won" });
+    const tried = hg?.results ?? [];
+    if (tried.length) correct = finished ? tried.every((r) => r.result === "won") : null;
+  }
+  return { done, total, finished, correct, details };
+}
+
 // src/communicative/pairActivities.ts
 var PAIR_ACTIONS = ["bidStep", "bid", "account", "handIn", "changeAccount", "withdrawProposal", "propose", "reopenMatch", "caseRecord", "caseAgree"];
-var PAIR_PERSONAL_COMMANDS = ["bid", "account", "handIn", "changeAccount", "propose", "withdrawProposal", "reopenMatch", "caseRecord", "caseAgree"];
-var PAIR_REVEAL_LABEL = { compareAccounts: "Show all accounts", findPartner: "Show all matches", caseConference: "Show all roles" };
+var PAIR_PERSONAL_COMMANDS = ["bid", "account", "handIn", "changeAccount", "propose", "withdrawProposal", "reopenMatch", "caseRecord", "caseAgree", ...GAME_PERSONAL_COMMANDS];
+var PAIR_REVEAL_LABEL = { compareAccounts: "Show all accounts", findPartner: "Show all matches", caseConference: "Show all roles", ...GAME_REVEAL_LABEL };
 var teamOf = (s, personId) => {
   const p = s.people.find((x) => x.id === personId);
   return p ? p.teamId ?? p.id : "";
@@ -960,6 +1297,7 @@ function pairStart(c, s, random) {
     s.agreed = [];
     s.submitted = false;
   }
+  gameStart(c, s);
 }
 function pairJoin(c, s, person) {
   if (c.kind === "sealedBids" && s.auction) {
@@ -979,6 +1317,7 @@ function pairJoin(c, s, person) {
     if (roles.length) s.assignments[person.id] = [roles[(s.people.length - 1) % roles.length].id];
     s.submitted = false;
   }
+  gameJoin(c, s, person);
 }
 function settle(c, au) {
   const item = c.items[au.lot];
@@ -995,7 +1334,7 @@ function settle(c, au) {
   if (au.lot >= c.items.length - 1) au.done = true;
 }
 function pairTransition(c, state, s, a, actor) {
-  if (!PAIR_ACTIONS.includes(a.type)) return false;
+  if (!PAIR_ACTIONS.includes(a.type)) return gameTransition(c, state, s, a, actor);
   const act = a, member = state.people.some((p) => p.id === actor.id);
   const running = () => {
     if (state.phase !== "running") throw new Error("Wait for your teacher to start.");
@@ -1177,8 +1516,10 @@ function pairStateForLearner(c, s, learnerId, out) {
     };
   }
   if (c.kind === "caseConference" && s.phase === "revealed") out.assignments = structuredClone(s.assignments);
+  gameStateForLearner(c, s, learnerId, out);
 }
 function pairConfigForLearner(c, s, learnerId, out) {
+  gameConfigForLearner(c, s, learnerId, out);
   if (s.phase === "revealed") return;
   if (c.kind === "sealedBids") {
     const settled = new Set((s.auction?.ledger ?? []).map((l) => l.lot));
@@ -1218,6 +1559,7 @@ function accountWords(text, others) {
 }
 var sameAccount = (values) => values.length < 2 || values.every((v) => v.split(/\s+/).map(wordKey).filter(Boolean).join(" ") === values[0].split(/\s+/).map(wordKey).filter(Boolean).join(" "));
 function pairResult(c, s, person, title) {
+  if (isGameKind(c.kind)) return gameResult(c, s, person, title);
   const details = [];
   let done = 0, total = 1, finished = false, correct = null;
   const names = (ids) => ids.map((id) => s.people.find((p) => p.id === id)?.name ?? "Learner").join(", ");

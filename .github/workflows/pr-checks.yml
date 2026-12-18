@@ -78,7 +78,7 @@ jobs:
           node test/communicative-model.mjs
           node test/communicative-spot-authoring.mjs
           node test/communicative-ungraded.mjs
-          node --test test/communicative-pairs.test.mjs functions/test/import-elements.mjs
+          node --test test/communicative-pairs.test.mjs test/communicative-team-games.test.mjs functions/test/import-elements.mjs
           npx --yes firebase-tools@14 emulators:exec --only firestore --config firebase.communicative.json --project demo-communicative "node test/communicative-rules.mjs && node test/communicative-service.mjs && node test/communicative-pictures.mjs && node test/communicative-space.mjs && node test/communicative-pairs-service.mjs"
       - name: Live classroom security boundaries
         run: |

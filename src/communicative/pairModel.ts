@@ -1,31 +1,34 @@
 import type { ActivityConfig, ActivityItem } from './model';
+import { GAME_KEYED, GAME_KINDS, GAME_LABELS, GAME_MODES, isGameKind, validateTeamGame, type GameItemFields, type GameSettings } from './gameModel';
 
 // Classroom activities for pairs, groups and teams (SOW-007): sealed bids, compare two accounts,
-// find your partner and case conference. Their kinds, card fields, settings and checks live here, so the
-// shared activity model only lists them. This file imports nothing at run time from the model.
+// find your partner and case conference, then back to the board, paired crossword and hangman (gameModel.ts).
+// Their kinds, card fields, settings and checks live here, so the shared activity model only lists them.
+// This file imports nothing at run time from the model.
 
-export const PAIR_KINDS = ['sealedBids', 'compareAccounts', 'findPartner', 'caseConference'] as const;
+export const PAIR_KINDS = ['sealedBids', 'compareAccounts', 'findPartner', 'caseConference', ...GAME_KINDS] as const;
 export type PairKind = typeof PAIR_KINDS[number];
 export const PAIR_LABELS: Record<PairKind, string> = {
   sealedBids: 'Sealed bids', compareAccounts: 'Compare two accounts', findPartner: 'Find your partner', caseConference: 'Case conference',
+  ...GAME_LABELS,
 };
 export const isPairKind = (kind: string): kind is PairKind => (PAIR_KINDS as readonly string[]).includes(kind);
 
 /** Card fields only these activities use. A sealed-bids lot is correct or incorrect; an incorrect one has its correction. */
-export type PairItemFields = { verdict?: 'correct' | 'incorrect' | null; correction?: string; note?: string };
+export type PairItemFields = { verdict?: 'correct' | 'incorrect' | null; correction?: string; note?: string } & GameItemFields;
 /** budget: each team's opening points (sealed bids). caseQuestion and caseOptions: the decision a case conference makes. */
-export type PairSettings = { budget?: number; caseQuestion?: string; caseOptions?: string[] };
+export type PairSettings = { budget?: number; caseQuestion?: string; caseOptions?: string[] } & GameSettings;
 
 export const DEFAULT_BUDGET = 300;
 export const budgetOf = (c: ActivityConfig) => c.settings.budget ?? DEFAULT_BUDGET;
 /** A case conference card is shared evidence, or a role (any other card type, so older cards are roles). */
 export const isEvidence = (item: Pick<ActivityItem, 'cardType'>) => item.cardType === 'evidence';
 /** Activities with a key: a lot is right or wrong, a pair matches or not. The others have no correct answer. */
-export const PAIR_KEYED: readonly string[] = ['sealedBids', 'findPartner'];
+export const PAIR_KEYED: readonly string[] = ['sealedBids', 'findPartner', ...GAME_KEYED];
 /** How each activity is played when it is added: the whole class, or pairs and groups. */
-export const pairMode = (kind: PairKind): 'class' | 'groups' => kind === 'compareAccounts' || kind === 'caseConference' ? 'groups' : 'class';
-/** The ways each activity can be played. None of them works for learners on their own. */
-export const PAIR_MODES: Record<PairKind, ('class' | 'groups')[]> = { sealedBids: ['class'], compareAccounts: ['groups'], findPartner: ['class', 'groups'], caseConference: ['groups', 'class'] };
+export const pairMode = (kind: PairKind): 'class' | 'groups' | 'individual' => PAIR_MODES[kind][0];
+/** The ways each activity can be played. Only hangman works for learners on their own. */
+export const PAIR_MODES: Record<PairKind, ('class' | 'groups' | 'individual')[]> = { sealedBids: ['class'], compareAccounts: ['groups'], findPartner: ['class', 'groups'], caseConference: ['groups', 'class'], ...GAME_MODES };
 const textOf = (item: ActivityItem): string => {
   const walk = (nodes: ActivityItem['content'] = []): string => nodes.map(n => n.text ?? walk(n.content)).join(' ');
   return (item.title || walk(item.content)).replace(/\s+/g, ' ').trim();
@@ -33,6 +36,7 @@ const textOf = (item: ActivityItem): string => {
 
 export function validatePairActivity(c: ActivityConfig, issue: (field: string, message: string) => void): void {
   if (!isPairKind(c.kind)) return;
+  if (isGameKind(c.kind)) return validateTeamGame(c, issue);
   if (c.kind === 'sealedBids') {
     const budget = budgetOf(c);
     if (!Number.isSafeInteger(budget) || budget < 1 || budget > 100000) issue('budget', 'Choose an opening budget from 1 to 100,000 points.');
