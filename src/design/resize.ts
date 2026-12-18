@@ -2,6 +2,7 @@ import type { DPage, El } from './model';
 import { bounds } from './geometry';
 import { clippedLines, hasWords, wordsHeight, type Measure } from './textFit';
 import { SIZES } from './units';
+import { mediaOf } from './styles';
 
 // A resized copy (D01): the pages fitted into a new size, every thing scaled by the same amount so
 // nothing is stretched (faces, diagrams and charts keep their shape), with new ids. Nothing here
@@ -140,8 +141,8 @@ export function resizedCopy(pages: DPage[], els: El[], o: ResizeOptions): Resize
       const b = bounds([e]);
       const offPoint = e.t === 'label' && e.ax != null && (e.ax < -0.5 || e.ax > W + 0.5 || (e.ay ?? 0) < -0.5 || (e.ay ?? 0) > H + 0.5);
       if (!cut.length && (b.x < -0.5 || b.y < -0.5 || b.x + b.w > W + 0.5 || b.y + b.h > H + 0.5 || offPoint)) warnings.push({ page: page.id, id: e.id, rule: 'outside' });
-      if (e.t === 'image' && e.img) media.add(e.img);
-      if (e.t === 'figure' && e.figure?.kind === 'map' && e.figure.backgroundImage) media.add(e.figure.backgroundImage);
+      // Its pictures, a cut-out's original and mask included, are copied into the new file.
+      for (const m of mediaOf(e)) media.add(m);
       outEls.push(e);
     }
   });

@@ -72,6 +72,13 @@ test('D01 · a square page becomes an A4 copy: arrow on its subject, chart value
   assert.equal(by('map').rot, 30);
 });
 
+test('D01 · a cut-out picture keeps its original and its mask in a resized copy', () => {
+  const page = { id: 'cp', order: 0, w: 1080, h: 1080, bg: '#ffffff' };
+  const pic = { id: 'ball', page: 'cp', t: 'image', z: 1, x: 100, y: 100, w: 400, h: 300, img: 'cutpng', iw: 400, ih: 300, cut: { src: 'source', iw: 400, ih: 300, mask: 'maskpng' } };
+  const copy = D.resizedCopy([page], [pic], { w: 794, h: 1123, minText: 12, fill: false, newId: ids(), measure });
+  assert.deepEqual(copy.media.sort(), ['cutpng', 'maskpng', 'source'], 'the original picture and its mask travel with the copy, so it can be put back');
+});
+
 test('D01 · text never shrinks below the smallest size; every line that would be cut off is reported', () => {
   const copy = D.resizedCopy([square], squareEls, { w: 1280, h: 720, minText: 22, fill: false, newId: ids(), measure });
   const k = 720 / 1080;
