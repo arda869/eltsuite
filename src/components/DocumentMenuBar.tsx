@@ -4,7 +4,11 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { useDismiss } from '../lib/useDismiss';
 import { useMenuKeys } from './menuKeys';
 import { MenuSearch, ShortcutList } from './MenuSearch';
-export type DocumentMenuCommand = { label: string; run: () => void; disabled?: boolean; checked?: boolean; hint?: string; icon?: string; danger?: boolean };
+import { isMac, keyLabel, composing } from '../lib/keys';
+// One list of commands drives the menus, their keyboard shortcuts and Help → Search the menus:
+// `keys` are other words that find a command, and `shortcut` ("Mod+Shift+H") is a key the menu bar
+// itself runs the command on, checking `disabled` at that moment, as clicking it would.
+export type DocumentMenuCommand = { label: string; run: () => void; disabled?: boolean; checked?: boolean; hint?: string; icon?: string; danger?: boolean; keys?: string[]; shortcut?: string };
 // A sub-menu: opens to the side on hover, click or →, and closes with ← or Escape.
 export type DocumentSubmenu = { label: string; icon?: string; items: DocumentMenuItem[]; disabled?: boolean };
 export type DocumentMenuItem = DocumentMenuCommand | DocumentSubmenu | 'sep';
@@ -27,16 +31,41 @@ export function ItemIcon({ item }: { item: DocumentMenuCommand | DocumentSubmenu
 }
 // Commands with an icon of their own in CommandIcons; anything else keeps the icon it asks for.
 const commandKnown = (label: string) => !!commandKey(label) && CommandIcon({ label }) !== null;
-export function DocumentMenuBar({ menus: given }: { menus: { label: string; items: DocumentMenuItem[] }[] }) {
+// Does a key press match "Mod+Shift+H"? Mod is ⌘ on a Mac and Ctrl elsewhere.
+export function comboMatches(e: KeyboardEvent, combo: string): boolean {
+  const parts = combo.split('+'), key = parts.pop()!.toLowerCase();
+  const want = { mod: parts.includes('Mod'), alt: parts.includes('Alt'), shift: parts.includes('Shift'), ctrl: parts.includes('Ctrl') };
+  const mod = isMac ? e.metaKey : e.ctrlKey;
+  if (mod !== want.mod || e.altKey !== want.alt || e.shiftKey !== want.shift || (isMac && e.ctrlKey !== want.ctrl)) return false;
+  const code = e.code.toLowerCase();
+  return e.key.toLowerCase() === key || code === `key${key}` || code === `digit${key}`;
+}
+// A command's shortcut as people read it: its own hint, or the shortcut the menu bar runs.
+const withHints = (items: DocumentMenuItem[]): DocumentMenuItem[] => items.map((i) => (i === 'sep' ? i : isSubmenu(i) ? { ...i, items: withHints(i.items) } : i.shortcut && !i.hint ? { ...i, hint: keyLabel(i.shortcut) } : i));
+export function DocumentMenuBar({ menus: raw, help = [] }: { menus: { label: string; items: DocumentMenuItem[] }[]; help?: DocumentMenuItem[] }) {
   // Help, as in Google Docs: search every command by name (Alt+/), and the keyboard shortcuts.
   const [search, setSearch] = useState(false);
   const [keys, setKeys] = useState(false);
+  const given = raw.map((m) => ({ ...m, items: withHints(m.items) }));
   const menus = [...given, { label: 'Help', items: [
-    { label: 'Search the menus', icon: 'search', hint: 'Alt+/', run: () => setSearch(true) },
-    { label: 'Keyboard shortcuts', icon: 'settings', run: () => setKeys(true) },
+    { label: 'Search the menus', icon: 'search', hint: 'Alt+/', keys: ['find a command', 'command search'], run: () => setSearch(true) },
+    { label: 'Keyboard shortcuts', icon: 'settings', keys: ['keys'], run: () => setKeys(true) },
+    ...withHints(help),
   ] as DocumentMenuItem[] }];
+  const live = useRef(menus);
+  live.current = menus;
   useEffect(() => {
-    const key = (e: KeyboardEvent) => { if (e.altKey && !e.ctrlKey && !e.metaKey && (e.key === '/' || e.code === 'Slash')) { e.preventDefault(); setSearch(true); } };
+    const key = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || composing(e)) return;
+      if (e.altKey && !e.ctrlKey && !e.metaKey && (e.key === '/' || e.code === 'Slash')) { e.preventDefault(); setSearch(true); return; }
+      // The commands' own shortcuts, from the same list as the menus.
+      for (const { item } of flatCommands(live.current)) {
+        if (!item.shortcut || !comboMatches(e, item.shortcut)) continue;
+        e.preventDefault();
+        if (!item.disabled) item.run();
+        return;
+      }
+    };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
   }, []);
@@ -108,8 +137,8 @@ export function DocumentMenuBar({ menus: given }: { menus: { label: string; item
       </div>}
       {active === i && sub && <Flyout key={sub.key} at={sub} close={() => setActive(null)} back={() => { sub.from.focus({ preventScroll: true }); setSub(null); }} />}
     </span>)}
-    {search && <MenuSearch menus={given} onClose={() => setSearch(false)} />}
-    {keys && <ShortcutList menus={given} onClose={() => setKeys(false)} />}
+    {search && <MenuSearch menus={menus} onClose={() => setSearch(false)} />}
+    {keys && <ShortcutList menus={menus} onClose={() => setKeys(false)} />}
   </div>;
 }
 
