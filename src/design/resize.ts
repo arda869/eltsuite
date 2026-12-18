@@ -25,6 +25,18 @@ export type ResizeWarning = { page: string; id: string; rule: 'clip' | 'outside'
 export type ResizedCopy = { pages: DPage[]; els: El[]; warnings: ResizeWarning[]; media: string[] };
 
 const SCALED = ['w', 'h', 'size', 'radius', 'sw', 'outline', 'border', 'gap', 'amount'] as const;
+// What a thing is drawn with when it has no size of its own (the same numbers as render.ts). They
+// scale with the page too, so a cover hides as much of what is under it on a larger page as it did
+// before, writing lines keep their share of the box, and a drawn line keeps its weight.
+function implied(e: El): Partial<Record<(typeof SCALED)[number], number>> {
+  if (e.t === 'cover') {
+    const mode = e.mode ?? 'blur';
+    return { radius: 8, ...(mode === 'blur' ? { amount: 14 } : mode === 'pixel' ? { amount: 16 } : {}) };
+  }
+  if (e.t === 'lines') return { gap: 28, sw: 1 };
+  if (e.t === 'path') return { sw: 6 };
+  return {};
+}
 const round = (n: number) => Math.round(n * 100) / 100;
 const okSide = (n: number) => Number.isInteger(n) && n >= MIN_SIDE && n <= MAX_SIDE;
 
@@ -95,7 +107,11 @@ export function resizedCopy(pages: DPage[], els: El[], o: ResizeOptions): Resize
       const down = flat && source.y <= 1 && source.y + source.h >= p.h - 1;
       e.x = round(dx + source.x * k);
       e.y = round(dy + source.y * k);
-      for (const prop of SCALED) if (Number.isFinite(source[prop])) (e as Record<string, unknown>)[prop] = round((source[prop] as number) * k);
+      const drawnWith = k === 1 ? {} : implied(source);
+      for (const prop of SCALED) {
+        const from = Number.isFinite(source[prop]) ? (source[prop] as number) : drawnWith[prop];
+        if (from != null) (e as Record<string, unknown>)[prop] = round(from * k);
+      }
       if (Number.isFinite(source.ax)) e.ax = round(dx + source.ax! * k);
       if (Number.isFinite(source.ay)) e.ay = round(dy + source.ay! * k);
       if (o.fill) {

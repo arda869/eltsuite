@@ -124,6 +124,35 @@ test('D01 · an empty page, a rotated thing, refused ids and sizes', () => {
   assert.deepEqual(D.RESIZE_SIZES.map((s) => s.k), ['a4', 'a4l', 'a3', 'square', 'slide']);
 });
 
+test('D01 · a cover hides as much on a larger page: blur, pixels, writing lines and drawn lines scale from their usual sizes', () => {
+  const page = { id: 'p', order: 0, w: 794, h: 1123, bg: '#fff' };
+  const els = [
+    { id: 'blur', page: 'p', t: 'cover', z: 1, x: 100, y: 100, w: 300, h: 80 },
+    { id: 'pix', page: 'p', t: 'cover', mode: 'pixel', z: 2, x: 100, y: 200, w: 300, h: 80 },
+    { id: 'own', page: 'p', t: 'cover', mode: 'blur', amount: 30, radius: 0, z: 3, x: 100, y: 300, w: 300, h: 80 },
+    { id: 'plain', page: 'p', t: 'cover', mode: 'solid', z: 4, x: 100, y: 400, w: 300, h: 80 },
+    { id: 'lines', page: 'p', t: 'lines', z: 5, x: 100, y: 500, w: 500, h: 140 },
+    { id: 'pen', page: 'p', t: 'path', z: 6, x: 100, y: 700, w: 200, h: 100, pts: [0, 0, 0.5, 1, 1, 0.5] },
+  ];
+  // A4 to A3: every length grows by the same amount (about 1.414).
+  const a3 = D.resizedCopy([page], els, { w: 1123, h: 1587, minText: 12, fill: false, newId: ids(), measure });
+  const k = Math.min(1123 / 794, 1587 / 1123);
+  const near = (got, want) => assert.ok(Math.abs(got - want) < 0.01, `${got} is not ${want}`);
+  const [blur, pix, own, plain, lines, pen] = a3.els;
+  near(blur.amount, 14 * k); near(blur.radius, 8 * k);
+  near(pix.amount, 16 * k);
+  near(own.amount, 30 * k); assert.equal(own.radius, 0);
+  assert.equal(plain.amount, undefined, 'a plain cover has no strength to scale');
+  near(lines.gap, 28 * k); near(lines.sw, k);
+  near(pen.sw, 6 * k);
+  // The blur is the same share of the cover's height as before, so the answer is hidden as well as it was.
+  near(blur.amount / blur.h, 14 / 80);
+  // The same size again changes nothing, and the source is never touched.
+  const same = D.resizedCopy([page], els, { w: 794, h: 1123, minText: 12, fill: false, newId: ids(), measure });
+  assert.equal(same.els[0].amount, undefined); assert.equal(same.els[4].gap, undefined);
+  assert.equal(els[0].amount, undefined); assert.equal(els[4].gap, undefined);
+});
+
 // ------------------------------------------------------------------ D02 print boxes and bleed
 
 test('D02 · an A4 page trims to 210 × 297 mm; a 3 mm bleed adds 3 mm each side; crop marks stay outside the bleed', () => {
