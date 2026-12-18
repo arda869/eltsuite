@@ -12,13 +12,13 @@ export type Section = { title: string; blurb: string; keys: string[] };
 
 const SECTIONS: Section[] = [
   { title: 'Communicative activities', blurb: 'Discuss, compare and play together, in class or in groups.', keys: ['activity-board','activity-bingo','activity-dominoes','activity-memory','activity-cue','activity-survey','activity-findSomeone','activity-ranking','activity-opinion','activity-spot','activity-taboo','activity-speaking','activity-guessChart','activity-languageMaze','activity-logicGrid','activity-formFill','activity-passWrite','activity-tiles'] },
-  { title: 'Questions checked by the app', blurb: 'Learners answer, press Check, and see what was right. One point each unless you say otherwise.', keys: ['gap', 'lettergap', 'wordform', 'dropdown', 'radio', 'truefalse', 'notgiven', 'match', 'drop', 'bank', 'order', 'pq-fix', 'pq-transform', 'pq-highlight', 'pq-categorise', 'pq-sentences', 'pq-gapped', 'pq-matching', 'pq-label', 'pq-odd'] },
+  { title: 'Questions checked by the app', blurb: 'Learners answer, press Check, and see what was right. One point each unless you say otherwise.', keys: ['gap', 'lettergap', 'wordform', 'dropdown', 'radio', 'truefalse', 'notgiven', 'match', 'drop', 'bank', 'order', 'pq-fix', 'pq-transform', 'pq-highlight', 'pq-categorise', 'pq-sentences', 'pq-gapped', 'pq-matching', 'pq-label', 'pq-odd', 'clock'] },
   { title: 'Listening and pronunciation', blurb: 'Your own recordings and videos, with karaoke scripts, and tasks the browser reads aloud.', keys: ['media', 'inline-video', 'pq-dictation', 'pq-pairs', 'ipa', 'stress', 'phonchart', 'phoncard', 'phonhow'] },
   { title: 'Puzzles and games', blurb: 'For warmers, revision and a change of pace.', keys: ['flashdeck', 'pq-crossword', 'pq-wordsearch', 'pq-snake', 'drawcard', 'wheel', 'boxes'] },
   { title: 'Speaking, writing and reflection', blurb: 'Open answers you read or the class shares. The long answer is the one you mark.', keys: ['speaking', 'writing', 'upload', 'pq-speaking', 'survey', 'reflect', 'peer', 'board', 'postits', 'calendar-q'] },
   { title: 'Collaboration tools', blurb: 'Live, together: a shared document or a drawing board, for the whole class, each group or each learner.', keys: ['collab', 'drawboard'] },
   { title: 'Diagrams', blurb: 'What you draw on the board: mind maps, Venn diagrams, clines, flow charts and more. Any box can hold a gap, a choice or any question.', keys: ['dg-mind', 'dg-venn', 'dg-compare', 'dg-cline', 'dg-flow', 'dg-steps', 'dg-cycle', 'dg-tree', 'dg-quad', 'dg-pyramid'] },
-  { title: 'Text and layout', blurb: 'Reading texts, boxes, media and structure.', keys: ['subtask', 'dialogue', 'cuecards', 'panels', 'panels-bubbles', 'timeline', 'chart', 'map', 'calendar', 'textbox', 'info', 'reveal', 'image', 'pdf', 'linkcard', 'dictcut', 'subst', 'table', 'heading', 'list', 'numbered', 'quote', 'column'] },
+  { title: 'Text and layout', blurb: 'Reading texts, boxes, media and structure.', keys: ['subtask', 'dialogue', 'cuecards', 'panels', 'panels-bubbles', 'timeline', 'chart', 'map', 'calendar', 'clock-show', 'textbox', 'info', 'reveal', 'image', 'pdf', 'linkcard', 'dictcut', 'subst', 'table', 'heading', 'list', 'numbered', 'quote', 'column'] },
   { title: 'Teacher training', blurb: 'For teacher training courses: language analysis, lesson plans and loop input. Shown in teacher training classes.', keys: ['tt-analysis', 'tt-plan', 'tt-loop', 'tt-rehearsal', 'tt-exam', 'tt-reflection', 'tt-org'] },
   { title: 'Lesson boxes', blurb: 'Ready-made boxes for aims, rules, tips, useful language and more, with sample content to edit.', keys: ['b-aims', 'b-useful', 'b-dialogue', 'b-rule', 'b-notice', 'b-tip', 'b-watch', 'b-wordbox', 'b-glossary', 'b-pron', 'b-discuss', 'b-didyouknow', 'b-note', 'b-cando'] },
 ];
@@ -26,7 +26,7 @@ const SECTIONS: Section[] = [
 // The toolbar's Questions shortcut uses the same cards and previews as Add to the task,
 // but shows only learner questions. Supporting elements and teaching tools stay in the full gallery.
 export const QUESTION_SECTIONS: Section[] = [
-  { title: 'Answer and check', blurb: 'Questions learners answer and check in the task.', keys: ['gap', 'lettergap', 'wordform', 'dropdown', 'radio', 'truefalse', 'notgiven', 'match', 'drop', 'order', 'pq-fix', 'pq-transform', 'pq-highlight', 'pq-categorise', 'pq-sentences', 'pq-gapped', 'pq-matching', 'pq-label', 'pq-odd'] },
+  { title: 'Answer and check', blurb: 'Questions learners answer and check in the task.', keys: ['gap', 'lettergap', 'wordform', 'dropdown', 'radio', 'truefalse', 'notgiven', 'match', 'drop', 'order', 'pq-fix', 'pq-transform', 'pq-highlight', 'pq-categorise', 'pq-sentences', 'pq-gapped', 'pq-matching', 'pq-label', 'pq-odd', 'clock'] },
   { title: 'Listening and speaking', blurb: 'Questions learners answer by listening or speaking.', keys: ['pq-dictation', 'pq-pairs', 'pq-speaking'] },
   { title: 'Puzzles', blurb: 'Word questions with a puzzle format.', keys: ['pq-crossword', 'pq-wordsearch', 'pq-snake'] },
   { title: 'Writing and reflection', blurb: 'Open answers and responses for the teacher to review.', keys: ['writing', 'reflect', 'peer', 'survey', 'calendar-q'] },
@@ -145,6 +145,8 @@ const ABOUT: Record<string, string> = {
   map: 'A plan of a town, a building or a room: roads, rivers, places, symbols, compass and letter markers. Good for directions and describing places.',
   calendar: 'A day, a week or a month, with real dates or an undated practice week. Add events for learners to read, compare and talk about.',
   'calendar-q': 'Learners fill in times on a calendar, choose from a list, or add their own events. Mix locked examples with blanks; accept more than one answer, or review an open plan. A shared group calendar is optional.',
+  clock: 'Learners move the hands of a clock to show the time you ask for. The hour hand moves with the minutes, as on a real clock. Add the answer and the app checks it, or leave it out and read each learner’s time yourself.',
+  'clock-show': 'An analogue clock set to any time, for telling the time and talking about routines. Numbers on the face and the digital time are up to you.',
   panels: 'Pictures in a row, each with a clock-style time badge and what is said under it. Put gaps or choices in the words, as in “What time is it?” tasks. Choose how many go across.',
   'panels-bubbles': 'Pictures with a speech bubble each (“Good morning!”) and a “You” line under them for the learner’s reply.',
   cuecards: 'Speaking prompts that look like real cards: a topic, a prompt, points to talk about and a last line. Lay them all out or deal them as a deck, one at a time. On paper they print in place or as cut-out cards.',
@@ -219,6 +221,19 @@ function CalendarPreview({ blank = false }: { blank?: boolean }) {
     <text x="21" y="38" fill="currentColor" fontSize="10">Class</text>
     {blank ? <path d="M78 38h41" stroke="currentColor" strokeDasharray="3 2" /> : <text x="77" y="38" fill="currentColor" fontSize="10">Lunch</text>}
   </svg>;
+}
+
+// A clock face at ten past ten; the question shows the hand being moved.
+function ClockPreview({ ask = false }: { ask?: boolean }) {
+  const face = <svg viewBox="0 0 64 64" width="58" height="58" aria-hidden="true">
+    <circle cx="32" cy="32" r="29" fill="var(--paper)" stroke="currentColor" strokeWidth="2" />
+    {Array.from({ length: 12 }, (_, i) => { const a = i * Math.PI / 6; return <line key={i} x1={32 + Math.sin(a) * 24} y1={32 - Math.cos(a) * 24} x2={32 + Math.sin(a) * 27} y2={32 - Math.cos(a) * 27} stroke="currentColor" strokeWidth={i % 3 ? 1 : 2} />; })}
+    <line x1="32" y1="32" x2="19.2" y2="23.4" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" />
+    <line x1="32" y1="32" x2="50.2" y2="21.5" stroke="var(--accent)" strokeWidth="2.4" strokeLinecap="round" />
+    {ask && <circle cx="47.6" cy="23" r="4" fill="var(--paper)" stroke="var(--accent)" strokeWidth="2" />}
+    <circle cx="32" cy="32" r="2.6" fill="currentColor" />
+  </svg>;
+  return <span className="gl-two">{face}<span className="gl-col">{ask ? <><Sent>Show ten past ten.</Sent><Chip on>10:10</Chip></> : <><Sent>What time is it?</Sent><Sent><Gap w={60} /></Sent></>}</span></span>;
 }
 
 const PREVIEW: Record<string, () => ReactNode> = {
@@ -632,6 +647,8 @@ const PREVIEW: Record<string, () => ReactNode> = {
   cuecards: () => <svg className="gl-tl" viewBox="0 0 200 70" aria-hidden="true" dangerouslySetInnerHTML={{ __html: '<g transform="rotate(-5 60 36)"><rect x="18" y="8" width="84" height="56" rx="5" fill="#fffdf7" stroke="rgba(0,0,0,.12)"/><rect x="18" y="8" width="84" height="4" rx="2" fill="var(--accent)"/><rect x="26" y="19" width="26" height="6" rx="3" fill="var(--gl-tint)"/><path d="M26 33h56M30 41h40M30 48h46M30 55h34" stroke="currentColor" stroke-width="2.2" opacity=".45"/></g><g transform="rotate(4 140 36)"><rect x="98" y="8" width="84" height="56" rx="5" fill="#fffdf7" stroke="rgba(0,0,0,.12)"/><rect x="98" y="8" width="84" height="4" rx="2" fill="var(--accent)"/><rect x="106" y="19" width="26" height="6" rx="3" fill="var(--gl-tint)"/><path d="M106 33h60M110 41h44M110 48h38M110 55h48" stroke="currentColor" stroke-width="2.2" opacity=".45"/></g>' }} />,
   calendar: () => <CalendarPreview />,
   'calendar-q': () => <CalendarPreview blank />,
+  clock: () => <ClockPreview ask />,
+  'clock-show': () => <ClockPreview />,
   chart: () => <svg className="gl-tl" viewBox="0 0 200 70" aria-hidden="true">
     <path d="M18 8v52h170" fill="none" stroke="currentColor" />
     {[22,37,29,46].map((h,i) => <rect key={i} x={30+i*40} y={59-h} width="24" height={h} fill="var(--gl-tint)" stroke="currentColor" />)}

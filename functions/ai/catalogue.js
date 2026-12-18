@@ -445,6 +445,14 @@ export const taskCatalogue = [
     "description": "Learners fill in times on a calendar, choose from a list, or add their own events. Mix locked examples with blanks; accept more than one answer, or review an open plan. A shared group calendar is optional."
   },
   {
+    "key": "clock",
+    "description": "Learners move the hands of a clock to show the time you ask for. The hour hand moves with the minutes, as on a real clock. Add the answer and the app checks it, or leave it out and read each learner’s time yourself."
+  },
+  {
+    "key": "clock-show",
+    "description": "An analogue clock set to any time, for telling the time and talking about routines. Numbers on the face and the digital time are up to you."
+  },
+  {
     "key": "panels",
     "description": "Pictures in a row, each with a clock-style time badge and what is said under it. Put gaps or choices in the words, as in “What time is it?” tasks. Choose how many go across."
   },
