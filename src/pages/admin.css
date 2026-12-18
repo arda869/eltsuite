@@ -627,3 +627,6 @@ textarea.hq-in { height: auto; padding: 10px 12px; line-height: 1.5; resize: ver
   .hq-stock-row { grid-template-columns: minmax(0, 1fr); }
   .hq-stock-line .btn { flex: 1 1 auto; }
 }
+/* While a change runs, buttons keep focus (aria-disabled) but look and act held. */
+.hq-stock .btn[aria-disabled='true'] { opacity: 0.5; cursor: default; }
+.hq-stock-field .hq-in[aria-busy='true'] { color: var(--muted); }
