@@ -150,3 +150,6 @@ html:root .dialog.dz-win.dz-cutout { width: min(1080px, 100%); }
 @media (max-width: 860px) {
   .dz-pg.grid { height: 44px; width: 32px; }
 }
+
+/* A hidden layer reads as hidden without fading below readable contrast. */
+.dz-layers li.off .dz-lname { opacity: 1; color: var(--dz-muted); font-style: italic; }

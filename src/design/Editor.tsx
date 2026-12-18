@@ -1356,7 +1356,7 @@ export function DesignFile({ d, canEdit, canComment = canEdit, toolSlot }: { d: 
         </div>
         <span className="dz-grow" />
         <button type="button" className={'dz-ib dz-topb' + (drawer === 'comments' ? ' on' : '')} aria-pressed={drawer === 'comments'} onClick={() => (setPropsOpen(false), setDrawer(drawer === 'comments' ? null : 'comments'))} data-tip="Comments" aria-label={`Comments${openComments ? `, ${openComments} open` : ''}`}>
-          <UiIcon name="message" size={18} />
+          <UiIcon name="discuss" size={18} />
           {openComments > 0 && <span className="dz-count" aria-hidden="true">{openComments}</span>}
         </button>
         {canEdit && (

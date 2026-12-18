@@ -46,6 +46,7 @@ const canvasOf = (w: number, h: number) => {
   c.height = Math.max(1, Math.round(h));
   return c;
 };
+const many = (n: number, one: string, more: string) => `${n} ${n === 1 ? one : more}`;
 const blobOf = (c: HTMLCanvasElement, type = 'image/png') => new Promise<Blob>((r, j) => c.toBlob((b) => (b ? r(b) : j(new Error('blob'))), type, 0.9));
 const hex = (c: number[]) => '#' + c.slice(0, 3).map((v) => Math.round(v).toString(16).padStart(2, '0')).join('');
 
@@ -346,9 +347,9 @@ export function PdfImportDialog({ cx, onClose, onDone }: { cx: Ctx; onClose: () 
       >
         <section className="dz-pdf-sum" aria-label="What changes">
           <ul>
-            <li><strong>{plans.reduce((s, p) => s + p.texts, 0)}</strong> text boxes you can change</li>
-            <li><strong>{plans.reduce((s, p) => s + p.pictures.length, 0)}</strong> pictures you can move</li>
-            <li><strong>{plans.reduce((s, p) => s + p.keptWords, 0)}</strong> groups of words kept as part of the page picture, because what’s behind them isn’t plain</li>
+            <li>{(() => { const n = plans.reduce((s, p) => s + p.texts, 0); return <><strong>{n}</strong> {n === 1 ? 'text box' : 'text boxes'} you can change</>; })()}</li>
+            <li>{(() => { const n = plans.reduce((s, p) => s + p.pictures.length, 0); return <><strong>{n}</strong> {n === 1 ? 'picture' : 'pictures'} you can move</>; })()}</li>
+            <li>{(() => { const n = plans.reduce((s, p) => s + p.keptWords, 0); return <><strong>{n}</strong> {n === 1 ? 'group' : 'groups'}</>; })()} of words kept as part of the page picture, because what’s behind them isn’t plain</li>
           </ul>
           <p className="dz-win-note">Lines, tables, drawings and anything else stay as a picture of the page behind, locked, so the page looks the same. The original page is kept as a hidden layer you can show to compare.</p>
           {plans.some((p) => p.scanned) && <p className="dz-win-note">{plans.filter((p) => p.scanned).map((p) => `Page ${p.n}`).join(', ')} {plans.filter((p) => p.scanned).length === 1 ? 'is a scan' : 'are scans'}, so the words stay part of the picture.</p>}
@@ -389,8 +390,8 @@ export function PdfImportDialog({ cx, onClose, onDone }: { cx: Ctx; onClose: () 
                 <figcaption>Page {p.n}, the PDF</figcaption>
               </figure>
               <figure>
-                <PagePreview page={{ id: 'p', order: 0, w: p.w, h: p.h, bg: '#fff' }} els={pageEls(p).map((e) => ({ ...e, page: 'p' }))} env={env(p)} max={260} label={`Page ${p.n} in your design, with ${p.texts} text boxes and ${p.pictures.length} pictures to change`} />
-                <figcaption>In your design: {p.texts} text, {p.pictures.length} pictures</figcaption>
+                <PagePreview page={{ id: 'p', order: 0, w: p.w, h: p.h, bg: '#fff' }} els={pageEls(p).map((e) => ({ ...e, page: 'p' }))} env={env(p)} max={260} label={`Page ${p.n} in your design, with ${many(p.texts, 'text box', 'text boxes')} and ${many(p.pictures.length, 'picture', 'pictures')} to change`} />
+                <figcaption>In your design: {many(p.texts, 'text box', 'text boxes')}, {many(p.pictures.length, 'picture', 'pictures')}</figcaption>
               </figure>
             </li>
           ))}
