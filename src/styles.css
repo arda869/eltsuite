@@ -9500,7 +9500,8 @@ details[open] > summary.chevron-after::after { transform: rotate(180deg); }
 .rail-stats b { font-size: 20px; font-weight: 700; }
 .rail-stats span { font-size: 12px; color: var(--muted); }
 @media (max-width: 1000px) { .lessons-layout { grid-template-columns: 1fr; } .class-rail { position: static; } }
-@media (max-width: 760px) { .class-hero .ch-text { padding: 16px 16px 0; } .class-hero .ch-cover { -webkit-mask-image: none; mask-image: none; } }
+/* On a phone the cover sits above the title again (the two columns above would squeeze the name). */
+@media (max-width: 760px) { .class-hero { grid-template-columns: minmax(0, 1fr); } .class-hero .ch-text { padding: 16px 16px 0; } .class-hero .ch-cover { -webkit-mask-image: none; mask-image: none; } }
 
 /* Learner home: My words (board 17 D) */
 .lh-words-due { display: flex; align-items: center; gap: 12px; }
@@ -9562,7 +9563,9 @@ details[open] > summary.chevron-after::after { transform: rotate(180deg); }
 .item.is-hidden .kind-tile { opacity: 0.6; }
 .item-menu .kind-choice { display: flex; align-items: center; gap: 8px; }
 .item-menu .kind-choice.on { font-weight: 600; background: var(--selected); }
-.item-state { display: inline-flex; align-items: center; gap: 8px; flex: 0 1 auto; min-width: 0; flex-wrap: wrap; }
+/* The state takes the room left on the row and wraps inside it, so the row's own buttons never
+   drop to a line of their own. */
+.item-state { display: inline-flex; align-items: center; justify-content: flex-end; gap: 4px 8px; flex: 2 1 0; min-width: 0; flex-wrap: wrap; }
 .item-state:empty { display: none; }
 .state-chip { display: inline-flex; align-items: center; height: 24px; padding: 0 8px; border-radius: 6px; font: 600 12px var(--sans); text-decoration: none; white-space: nowrap; }
 .state-chip.wait { background: color-mix(in srgb, #c8764a 16%, var(--paper)); color: color-mix(in srgb, #8c4a2a 80%, var(--ink)); }
@@ -9578,5 +9581,5 @@ details[open] > summary.chevron-after::after { transform: rotate(180deg); }
 :root[data-theme='dark'] .state-chip.wait { color: #f0c3a8; }
 @media (max-width: 700px) {
   .lessons .indent { padding-left: 0; }
-  .item-state { order: 8; flex-basis: 100%; padding-left: 48px; }
+  .item-state { order: 8; flex-basis: 100%; justify-content: flex-start; padding-left: 48px; }
 }
