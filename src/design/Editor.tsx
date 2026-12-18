@@ -10,7 +10,7 @@ import { ask, tell } from '../lib/ask';
 import type { SharedDoc } from '../lib/sharedDocs';
 import { openMenu, openMenuAt, type MenuItem } from '../components/ContextMenu';
 import { UiIcon } from '../components/UiIcon';
-import { clean, elsCol, ensureFont, loadPicture, pagesCol, saveMeta, storePicture, useDesign, VIEWS, type ArtView, type DPage, type El, type PrintSettings } from './model';
+import { clean, elsCol, ensureFont, loadPicture, pagesCol, saveMeta, storePicture, useDesign, VIEWS, type ArtView, type DMeta, type DPage, type El, type PrintSettings } from './model';
 import { artKey, bounds, corners, drawPage, hit, isLine, labelEnd, layoutText, sceneKey, textBox, textHeight, type View } from './render';
 import { artImage, qrImage, sceneImage } from './assets';
 import { useEdits } from './useHistory';
@@ -30,7 +30,14 @@ import { BulkDialog } from './BulkDialog';
 import { pageDescription, safeArea, SAFE_MM } from './checks';
 import type { Measure } from './textFit';
 import { fmtMm } from './units';
+import { canUnlock } from './styles';
+import { PagesWindow } from './PagesWindow';
+import { PdfImportDialog } from './PdfImportDialog';
+import { CutoutDialog } from './CutoutDialog';
+import { CommentPins, useDesignComments } from './Comments';
+import { anchorFor, type Anchor } from './versions';
 import './design.css';
+import './reuse.css';
 
 export type Tool = 'select' | 'hand' | 'pen' | 'marker' | 'highlighter' | 'eraser' | 'label' | 'magic' | 'crop';
 
@@ -87,8 +94,24 @@ export type Ctx = {
   measure: Measure;
   grey: boolean;
   setGrey: (on: boolean) => void;
+  // styles, templates, versions and comments (5.02 D06–D10)
+  meta: DMeta;
+  setMeta: (m: Partial<DMeta>) => Promise<void>;
+  owner: boolean; // the file is the signed-in teacher's own
+  canComment: boolean;
+  say: (words: string) => void;
+  heightOf: (e: El) => number; // a text box's height for its words
+  placing: boolean; // the next click on the page places a comment
+  setPlacing: (on: boolean) => void;
+  draft: Anchor | null; // where a new comment is being written
+  setDraft: (a: Anchor | null) => void;
+  openThread: string;
+  setOpenThread: (id: string) => void;
+  openDrawer: (k: DrawerKey | null) => void;
+  cutOf: string;
+  setCutOf: (id: string) => void;
 };
-export type Win = '' | 'resize' | 'export' | 'bulk';
+export type Win = '' | 'resize' | 'export' | 'bulk' | 'pages' | 'pdf' | 'cutout';
 export type PictureOpts = {
   into?: string; // the frame (on any page) to fill
   credit?: string;
@@ -102,10 +125,24 @@ const SNAP = 6;
 const HANDLES: [number, number][] = [[-1, -1], [0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0]];
 const keepRatio = (e: El) => e.t === 'image' || e.t === 'art' || e.t === 'qr' || e.t === 'figure' || (e.t === 'shape' && (e.shape === 'star' || e.shape === 'heart'));
 
-export function DesignFile({ d, canEdit, toolSlot }: { d: SharedDoc; canEdit: boolean; toolSlot?: HTMLElement | null }) {
+export function DesignFile({ d, canEdit, canComment = canEdit, toolSlot }: { d: SharedDoc; canEdit: boolean; canComment?: boolean; toolSlot?: HTMLElement | null }) {
   const { pages, els: server, meta } = useDesign(d.id);
   const edits = useEdits(d.id, server);
-  const { live, setLive, flush, commit, patch } = edits;
+  const { live, setLive, flush, commit } = edits;
+  // Things a team template's owner fixed stay locked in a copy (D06): nothing here unlocks them.
+  const guard = useCallback((patches: Record<string, Partial<El>>) => {
+    if (meta.template) return patches;
+    const out: Record<string, Partial<El>> = {};
+    for (const [id, p] of Object.entries(patches)) {
+      const e = server.find((x) => x.id === id);
+      if (e && !canUnlock(e, meta) && 'locked' in p && !p.locked) {
+        const { locked: _locked, ...rest } = p;
+        if (Object.keys(rest).length) out[id] = rest;
+      } else out[id] = p;
+    }
+    return out;
+  }, [meta, server]);
+  const patch = useCallback((patches: Record<string, Partial<El>>, key?: string) => edits.patch(guard(patches), key), [edits.patch, guard]); // eslint-disable-line react-hooks/exhaustive-deps
   const els = useMemo(() => {
     const merged = new Map(server.map(e => [e.id, e]));
     for (const [id, value] of Object.entries(edits.recovery)) {
@@ -129,7 +166,7 @@ export function DesignFile({ d, canEdit, toolSlot }: { d: SharedDoc; canEdit: bo
     m.addEventListener('change', f);
     return () => m.removeEventListener('change', f);
   }, []);
-  const [drawer, setDrawer] = useState<DrawerKey | null>(() => (typeof window !== 'undefined' && window.matchMedia('(max-width: 860px)').matches ? null : 'templates'));
+  const [drawer, setDrawer] = useState<DrawerKey | null>(() => (!canEdit || (typeof window !== 'undefined' && window.matchMedia('(max-width: 860px)').matches) ? null : 'templates'));
   // Scenes, charts and maps are no longer made in Designer (charts and maps are inline elements in lessons
   // now). Older designs that have them still open and draw them.
   const [propsOpen, setPropsOpen] = useState(false);
@@ -158,6 +195,22 @@ export function DesignFile({ d, canEdit, toolSlot }: { d: SharedDoc; canEdit: bo
   const [said, setSaid] = useState('');
   const print = useMemo(() => meta.print ?? {}, [meta.print]);
   const setPrint = useCallback((p: Partial<PrintSettings>) => void saveMeta(d.id, { print: { ...print, ...p } }).catch(() => {}), [d.id, print]);
+  // Comments (D08): placing one, the one being written, the thread open in the drawer.
+  const [placing, setPlacing] = useState(false);
+  const [draft, setDraft] = useState<Anchor | null>(null);
+  const [openThread, setOpenThread] = useState('');
+  const [cutOf, setCutOf] = useState('');
+  const comments = useDesignComments(d.id);
+  const openComments = comments.filter((c) => !c.parent && !c.done).length;
+  const owner = !!auth.currentUser && d.owner === auth.currentUser.uid;
+  const setMeta = useCallback((m: Partial<DMeta>) => saveMeta(d.id, m as DMeta), [d.id]);
+  // A team template that its owner changes says so (D06), so copies made before can tell the teacher.
+  // The copies themselves are never changed.
+  useEffect(() => {
+    if (!meta.template || !owner || !edits.canUndo) return;
+    const t = window.setTimeout(() => void saveMeta(d.id, { template: { ...meta.template!, at: Date.now() } }).catch(() => {}), 4000);
+    return () => window.clearTimeout(t);
+  }, [server, pages]); // eslint-disable-line react-hooks/exhaustive-deps
   const measure = useCallback<Measure>((e, w) => {
     const r = layoutText(e, w);
     return { lines: r.lines, lh: r.lh };
@@ -231,13 +284,15 @@ export function DesignFile({ d, canEdit, toolSlot }: { d: SharedDoc; canEdit: bo
     [page, here, commit],
   );
   const remove = useCallback(
-    (ids: string[]) => {
+    (all: string[]) => {
+      const ids = all.filter((id) => { const e = server.find((x) => x.id === id); return !e || canUnlock(e, meta); });
+      if (!ids.length) return;
       const after: Record<string, null> = {};
       for (const id of ids) after[id] = null;
       commit(after);
       setSelIds((s) => s.filter((x) => !ids.includes(x)));
     },
-    [commit],
+    [commit, server, meta],
   );
 
   // A picture added: stored in the file, and put in the frame chosen, the frame selected, or the middle.
@@ -719,6 +774,16 @@ export function DesignFile({ d, canEdit, toolSlot }: { d: SharedDoc; canEdit: bo
       const s = scroller.current!;
       return begin(ev, { k: 'pan', sx: ev.clientX, sy: ev.clientY, l: s.scrollLeft, t: s.scrollTop });
     }
+    // A comment goes on the thing clicked, or on the page there (D08).
+    if (placing) {
+      const t = topAt(p.x, p.y);
+      setDraft(anchorFor(page.id, p, t, (pages ?? []).indexOf(page) + 1));
+      setPlacing(false);
+      setOpenThread('');
+      setDrawer('comments');
+      setSaid(t ? `Comment on ${t.name || (t.text ?? '').slice(0, 40) || 'the thing you chose'}.` : 'Comment on the page.');
+      return;
+    }
     if (!canEdit) return;
     if (tool === 'pen' || tool === 'marker' || tool === 'highlighter') {
       setStroke([p.x, p.y, ev.pressure || 0.5]);
@@ -745,7 +810,8 @@ export function DesignFile({ d, canEdit, toolSlot }: { d: SharedDoc; canEdit: bo
         const blob = await new Promise<Blob>((r) => out.toBlob((b) => r(b!), 'image/png'));
         try {
           const s = await storePicture(d.id, blob);
-          patch({ [t.id]: { img: s.id, iw: s.w, ih: s.h } });
+          // The first original is kept, so the picture can always be put back (D10).
+          patch({ [t.id]: { img: s.id, iw: s.w, ih: s.h, cut: t.cut?.src ? { src: t.cut.src, iw: t.cut.iw, ih: t.cut.ih } : { src: t.img!, iw: t.iw ?? im.naturalWidth, ih: t.ih ?? im.naturalHeight } } });
         } catch {
           void tell('We couldn’t change that picture. Try a smaller one.');
         }
@@ -987,9 +1053,11 @@ export function DesignFile({ d, canEdit, toolSlot }: { d: SharedDoc; canEdit: bo
   // Right-click: what you can do with the thing under the pointer, or with the page.
   const onMenu = (ev: React.MouseEvent) => {
     ev.preventDefault();
-    if (!canEdit || !page) return;
+    if (!page) return;
     const p = toPage(ev);
     const t = topAt(p.x, p.y);
+    const commentHere = { label: t ? 'Comment on this' : 'Comment here', icon: 'message', onClick: () => (setDraft(anchorFor(page.id, p, t, (pages ?? []).indexOf(page) + 1)), setOpenThread(''), setDrawer('comments')) } as MenuItem;
+    if (!canEdit) return canComment ? openMenu(ev, [commentHere]) : undefined;
     const paste = { label: 'Paste', icon: 'copyall', hint: 'Ctrl+V', disabled: !clip.current.length, onClick: () => pasteClip() } as MenuItem;
     if (!t) {
       setSelIds([]);
@@ -999,6 +1067,7 @@ export function DesignFile({ d, canEdit, toolSlot }: { d: SharedDoc; canEdit: bo
         'sep',
         { label: 'Add text here', icon: 'edit', hint: 'T', onClick: () => void add([{ t: 'text', text: 'Add some text', font: 'Fraunces', size: 28, color: '#262420', lh: 1.4, x: Math.round(p.x), y: Math.round(p.y), w: 360, h: textHeight({ text: 'Add some text', font: 'Fraunces', size: 28, lh: 1.4 }, 360) }], { edit: true }) },
         { label: 'Add a label pointing here', icon: 'tag', onClick: () => void add([{ t: 'label', text: 'word', ax: p.x, ay: p.y, x: p.x < page.w - 220 ? p.x + 70 : p.x - 230, y: p.y - 20, w: 160, h: 40, font: 'Fraunces', size: 18 }], { edit: true }) },
+        commentHere,
       ]);
     }
     const ids = selIds.includes(t.id) ? selIds : withGroups([t.id]);
@@ -1011,12 +1080,14 @@ export function DesignFile({ d, canEdit, toolSlot }: { d: SharedDoc; canEdit: bo
       ...(one && (one.t === 'text' || one.t === 'label' || (one.t === 'shape' && !isLine(one.shape))) ? [{ label: 'Type', icon: 'pen', hint: 'Enter', onClick: () => setEditing(one.id) } as MenuItem] : []),
       ...(one?.t === 'image' && one.img ? [{ label: 'Crop', icon: 'edit', onClick: () => setCropOf(one.id) } as MenuItem] : []),
       ...(one?.t === 'image' ? [{ label: one.img ? 'Change the picture…' : 'Add a picture…', icon: 'picture', onClick: () => ((frameFor.current = one.id), frameIn.current?.click()) } as MenuItem] : []),
+      ...(one?.t === 'image' && one.img && !one.locked ? [{ label: 'Cut out the subject…', icon: 'cut', onClick: () => (setCutOf(one.id), setWin('cutout')) } as MenuItem] : []),
       ...(person ? [{ label: 'Add a speech bubble', icon: 'discuss', onClick: () => speak(one) } as MenuItem, { label: 'Add a thought bubble', icon: 'message', onClick: () => speak(one, 'thought') } as MenuItem] : []),
       ...(one && (one.t === 'art' || one.char) ? [{ label: one.ground ? 'Let it float' : 'Stand it on the ground', icon: one.ground ? 'check' : 'ground', hint: 'sized by how far away it is', onClick: () => patch({ [one.id]: { ground: !one.ground, fit: false } }) } as MenuItem] : []),
       { label: 'Cut', icon: 'cut', hint: 'Ctrl+X', disabled:!list.some(x=>!x.locked), onClick: () => {const movable=list.filter(x=>!x.locked);copy(movable);remove(movable.map(x=>x.id));} },
       { label: 'Copy', icon: 'copyall', hint: 'Ctrl+C', onClick: () => copy(list) },
       paste,
       { label: 'Duplicate', icon: 'duplicate', hint: 'Ctrl+D', onClick: duplicate },
+      ...(one ? [commentHere] : []),
       ...(list.length > 1 && !list.every((e) => e.group && e.group === list[0].group) ? [{ label: 'Group', icon: 'groups', hint: 'Ctrl+G', onClick: group } as MenuItem] : []),
       ...(list.some((e) => e.group) ? [{ label: 'Ungroup', icon: 'ungroup', hint: 'Ctrl+Shift+G', onClick: ungroup } as MenuItem] : []),
       'sep',
@@ -1025,7 +1096,7 @@ export function DesignFile({ d, canEdit, toolSlot }: { d: SharedDoc; canEdit: bo
       { label: 'Send backward', icon: 'prev', hint: '[', onClick: () => zIndex('down') },
       { label: 'Send to back', icon: 'layerDown', hint: 'Ctrl+[', onClick: () => zIndex('bottom') },
       'sep',
-      { label: list.every((e) => e.locked) ? 'Unlock' : 'Lock in place', icon: list.every((e) => e.locked) ? 'unlock' : 'lock', onClick: () => all((e) => ({ locked: !list.every((x) => x.locked) || undefined, ...(e.locked ? {} : {}) })) },
+      { label: list.every((e) => e.locked) ? 'Unlock' : 'Lock in place', icon: list.every((e) => e.locked) ? 'unlock' : 'lock', hint: list.some((e) => !canUnlock(e, meta)) ? 'fixed by the template' : undefined, disabled: list.every((e) => e.locked) && list.some((e) => !canUnlock(e, meta)), onClick: () => all(() => ({ locked: !list.every((x) => x.locked) || undefined })) },
       { label: 'Hide', icon: 'hide', onClick: () => all(() => ({ hidden: true })) },
       { label: 'Only learner A sees it', icon: list.every((e) => e.ver === 'A') ? 'check' : 'learnerA', onClick: () => all(() => ({ ver: 'A' })) },
       { label: 'Only learner B sees it', icon: list.every((e) => e.ver === 'B') ? 'check' : 'learnerB', onClick: () => all(() => ({ ver: 'B' })) },
@@ -1053,6 +1124,7 @@ export function DesignFile({ d, canEdit, toolSlot }: { d: SharedDoc; canEdit: bo
   const keys = useRef<(e: KeyboardEvent) => void>(() => {});
   keys.current = (e: KeyboardEvent) => {
     if (win) return; // a window is open over the page
+    if (placing && e.key === 'Escape') return setPlacing(false);
     const t = e.target as HTMLElement;
     if (t.closest('input:not([type=range]):not([type=checkbox]), textarea, select, [contenteditable="true"], [role=menu], .scrim')) {
       if (e.key === 'Escape' && editing) setEditing('');
@@ -1127,6 +1199,7 @@ export function DesignFile({ d, canEdit, toolSlot }: { d: SharedDoc; canEdit: bo
     { label: 'Make a spot-the-difference copy', icon: 'storyboard', hint: 'the same page, to change', onClick: () => void dupPage(p, 'Picture B') },
     { label: 'Move up', icon: 'prev', disabled: i === 0, onClick: () => void movePage(p, -1) },
     { label: 'Move down', icon: 'next', disabled: i === (pages?.length ?? 1) - 1, onClick: () => void movePage(p, 1) },
+    { label: 'See all pages…', icon: 'board', hint: 'choose several to move or copy', onClick: () => setWin('pages') },
     'sep',
     // A resized copy is a new file, and only teachers make files.
     ...(isLearnerEmail(auth.currentUser?.email) ? [] : [{ label: 'Make a resized copy…', icon: 'copyall', hint: 'a new file', onClick: () => (setPageId(p.id), setWin('resize')) } as MenuItem]),
@@ -1140,7 +1213,11 @@ export function DesignFile({ d, canEdit, toolSlot }: { d: SharedDoc; canEdit: bo
     const pid = newId() + newId();
     const b = writeBatch(db);
     b.set(doc(pagesCol(d.id), pid), clean({ w: p.w, h: p.h, bg: p.bg, name: name ?? p.name, order: p.order + 0.5, scene: p.scene, horizon: p.horizon, caption: p.caption }));
-    for (const e of els.filter((x) => x.page === p.id)) b.set(doc(elsCol(d.id), newId() + newId()), clean({ ...e, id: undefined, page: pid }));
+    const groups = new Map<string, string>();
+    for (const e of els.filter((x) => x.page === p.id)) {
+      if (e.group && !groups.has(e.group)) groups.set(e.group, newId());
+      b.set(doc(elsCol(d.id), newId() + newId()), clean({ ...e, id: undefined, page: pid, group: e.group ? groups.get(e.group) : undefined }));
+    }
     await b.commit();
     const all = [...(pages ?? []), { id: pid, order: p.order + 0.5 } as DPage].sort((a, x) => a.order - x.order);
     const b2 = writeBatch(db);
@@ -1235,6 +1312,21 @@ export function DesignFile({ d, canEdit, toolSlot }: { d: SharedDoc; canEdit: bo
         measure,
         grey,
         setGrey,
+        meta,
+        setMeta,
+        owner,
+        canComment,
+        say: setSaid,
+        heightOf: (e: El) => textHeight(e, e.w),
+        placing,
+        setPlacing,
+        draft,
+        setDraft,
+        openThread,
+        setOpenThread,
+        openDrawer: setDrawer,
+        cutOf,
+        setCutOf,
       }
     : null;
 
@@ -1263,7 +1355,16 @@ export function DesignFile({ d, canEdit, toolSlot }: { d: SharedDoc; canEdit: bo
           </button>
         </div>
         <span className="dz-grow" />
-        {canEdit ? <span className={'dz-saved' + (edits.failed ? ' bad' : '')} role="status">{edits.failed ? <>Not saved. <button type="button" className="btn small-btn" onClick={() => void edits.retry()}>Retry save</button></> : edits.saving ? 'Saving…' : 'Saved'}</span> : <span className="dz-saved">You can look at this design and download it</span>}
+        <button type="button" className={'dz-ib dz-topb' + (drawer === 'comments' ? ' on' : '')} aria-pressed={drawer === 'comments'} onClick={() => (setPropsOpen(false), setDrawer(drawer === 'comments' ? null : 'comments'))} data-tip="Comments" aria-label={`Comments${openComments ? `, ${openComments} open` : ''}`}>
+          <UiIcon name="message" size={18} />
+          {openComments > 0 && <span className="dz-count" aria-hidden="true">{openComments}</span>}
+        </button>
+        {canEdit && (
+          <button type="button" className={'dz-ib dz-topb' + (drawer === 'versions' ? ' on' : '')} aria-pressed={drawer === 'versions'} onClick={() => (setPropsOpen(false), setDrawer(drawer === 'versions' ? null : 'versions'))} data-tip="Versions" aria-label="Versions">
+            <UiIcon name="history" size={18} />
+          </button>
+        )}
+        {canEdit ? <span className={'dz-saved' + (edits.failed ? ' bad' : '')} role="status">{edits.failed ? <>Not saved. <button type="button" className="btn small-btn" onClick={() => void edits.retry()}>Retry save</button></> : edits.saving ? 'Saving…' : 'Saved'}</span> : <span className="dz-saved">{canComment ? 'You can look at this design, comment on it and download it' : 'You can look at this design and download it'}</span>}
         <DownloadMenu cx={cx} beforeReturn={async () => { edits.flush(); return edits.retry(); }} onChoose={() => setWin('export')} />
       </>;
         return toolSlot ? createPortal(<div className="dz-top dz-top-in">{tools}</div>, toolSlot) : <div className="dz-top">{tools}</div>;
@@ -1278,6 +1379,7 @@ export function DesignFile({ d, canEdit, toolSlot }: { d: SharedDoc; canEdit: bo
               ['ai', 'AI images', <path key="ai" d="M4 5h16v14H4zM4 15l5-5 6 6M16 7v4M14 9h4" />],
               ['pictures', 'Pictures', <path key="p" d="M4 5.5h16v13H4zM4 16l5-5 4 4 2.5-2.5L20 17M15.5 9.5h.01" />],
               ['draw', 'Draw', <path key="d" d="M4 20l4-1L19 8a2.1 2.1 0 0 0-3-3L5 16zM14 7l3 3" />],
+              ['styles', 'Styles', <path key="s" d="M12 3.5a8.5 8.5 0 1 0 0 17c1.2 0 1.8-.8 1.8-1.7 0-1.3-1.2-1.6-1.2-2.7 0-.9.7-1.6 1.6-1.6h2.3A4 4 0 0 0 20.5 10.5C20.5 6.6 16.7 3.5 12 3.5zM7.5 11h.01M10 7.5h.01M14.5 7.5h.01" />],
               ['layers', 'Layers', <path key="l" d="M12 3 3 8l9 5 9-5zM3 13l9 5 9-5M3 17.5l9 5 9-5" />],
               ['check', 'Check', <path key="c" d="M12 3.5 4.5 6.5v5c0 4.3 3.1 7.9 7.5 9 4.4-1.1 7.5-4.7 7.5-9v-5zM8.6 12.2l2.4 2.4 4.6-4.8" />],
             ] as [DrawerKey, string, JSX.Element][]
@@ -1290,8 +1392,8 @@ export function DesignFile({ d, canEdit, toolSlot }: { d: SharedDoc; canEdit: bo
             </button>
           ))}
         </nav>}
-        {canEdit && (
-          <aside className="dz-drawer" aria-label={drawer === 'check' ? 'Check before printing' : 'Add to the page'} hidden={!drawer}>
+        {(canEdit || drawer === 'comments') && (
+          <aside className="dz-drawer" aria-label={drawer === 'check' ? 'Check before printing' : drawer === 'comments' ? 'Comments' : drawer === 'versions' ? 'Versions' : drawer === 'styles' ? 'Styles' : 'Add to the page'} hidden={!drawer}>
             <Drawer k={drawer} cx={cx} onClose={() => setDrawer(null)} onAiOpen={()=>setDrawer('ai')}/>
             {phone && <button type="button" className="dz-sheet-scrim" aria-label="Close" onClick={() => setDrawer(null)} />}
           </aside>
@@ -1394,6 +1496,7 @@ export function DesignFile({ d, canEdit, toolSlot }: { d: SharedDoc; canEdit: bo
                     const h = here.find((e) => e.id === hover);
                     return h ? <span className="dz-hover" style={{ left: h.x * z, top: h.y * z, width: h.w * z, height: h.h * z, transform: `rotate(${h.t === 'label' ? 0 : h.rot ?? 0}deg)` }} /> : null;
                   })()}
+                  <CommentPins cx={cx} comments={comments} z={z} />
                   {canEdit && !here.length && !page.scene && (
                     <div className="dz-empty">
                       <strong>{mode === 'storyboard' ? 'This panel is empty' : 'This page is empty'}</strong>
@@ -1514,13 +1617,19 @@ export function DesignFile({ d, canEdit, toolSlot }: { d: SharedDoc; canEdit: bo
               </button>
             </div>
           )}
+          {placing && (
+            <div className="dz-toolnote" role="status">
+              Click the thing or the place on the page to comment on.
+              <button type="button" onClick={() => setPlacing(false)}>Cancel</button>
+            </div>
+          )}
           {tool !== 'select' && tool !== 'hand' && (
             <div className="dz-toolnote" role="status">
               {tool === 'label' ? 'Click on the picture where the label should point.' : tool === 'magic' ? 'Click the colour to take away. Hold Shift to take it away everywhere in the picture.' : tool === 'eraser' ? 'Click or drag over drawings to rub them out.' : 'Draw on the page. Hold the pen down and move.'}
               <button type="button" onClick={() => setTool('select')}>Done</button>
             </div>
           )}
-          <Pages cx={cx} onMenu={pageMenu} onNew={() => void newPage()} />
+          <Pages cx={cx} onMenu={pageMenu} onNew={() => void newPage()} onGrid={() => setWin('pages')} />
           <input ref={frameIn} type="file" accept="image/*" hidden onChange={(e) => (e.target.files?.[0] && void addPicture(e.target.files[0], { into: frameFor.current, name: e.target.files[0].name.replace(/\.[a-z0-9]+$/i, '') }), (e.target.value = ''))} />
         </main>
         {canEdit && (
@@ -1540,6 +1649,9 @@ export function DesignFile({ d, canEdit, toolSlot }: { d: SharedDoc; canEdit: bo
       {win === 'resize' && <ResizeDialog cx={cx} measure={measure} onClose={() => setWin('')} />}
       {win === 'export' && <ExportDialog cx={cx} onClose={() => setWin('')} />}
       {win === 'bulk' && <BulkDialog cx={cx} onClose={() => setWin('')} />}
+      {win === 'pages' && <PagesWindow cx={cx} onClose={() => setWin('')} />}
+      {win === 'pdf' && <PdfImportDialog cx={cx} onClose={() => setWin('')} onDone={(first) => (setWin(''), setPageId(first), setSelIds([]))} />}
+      {win === 'cutout' && cutOf && <CutoutDialog cx={cx} id={cutOf} onClose={() => (setWin(''), setCutOf(''))} />}
     </div>
   );
 }
@@ -1637,7 +1749,7 @@ function TextEdit({ e, z, onChange, onDone, accent }: { e: El; z: number; onChan
   );
 }
 
-function Pages({ cx, onMenu, onNew }: { cx: Ctx; onMenu: (p: DPage, i: number) => MenuItem[]; onNew: () => void }) {
+function Pages({ cx, onMenu, onNew, onGrid }: { cx: Ctx; onMenu: (p: DPage, i: number) => MenuItem[]; onNew: () => void; onGrid: () => void }) {
   const [thumbs, setThumbs] = useState<Record<string, string>>({});
   useEffect(() => {
     const t = setTimeout(() => {
@@ -1676,6 +1788,11 @@ function Pages({ cx, onMenu, onNew }: { cx: Ctx; onMenu: (p: DPage, i: number) =
           )}
         </div>
       ))}
+      {cx.canEdit && cx.pages.length > 1 && (
+        <button type="button" className="dz-pg grid" onClick={onGrid} aria-label="See all pages" data-tip="See all pages">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" /></svg>
+        </button>
+      )}
       {cx.canEdit && (
         <button type="button" className="dz-pg add" onClick={onNew} aria-label={cx.mode === 'storyboard' ? 'Add a panel' : 'Add a page'} data-tip={cx.mode === 'storyboard' ? 'Add a panel' : 'Add a page'}>
           <span>+</span>

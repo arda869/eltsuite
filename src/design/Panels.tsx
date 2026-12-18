@@ -1,13 +1,16 @@
 import { NSelect } from '../components/Select';
+import { deleteField, doc, updateDoc } from 'firebase/firestore';
+import { db } from '../lib/firebase';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { openMenuAt } from '../components/ContextMenu';
 import type { Ctx } from './Editor';
-import { FONTS, MM, PICK_SIZES, SIZES, SWATCHES, VIEWS, ensureFont, type ArtView, type El, type Fx } from './model';
+import { FONTS, MM, PICK_SIZES, SIZES, SWATCHES, VIEWS, clean, ensureFont, metaRef, type ArtView, type El, type Fx } from './model';
 import { SCENES } from './art/scenes';
 import { isLine, textHeight } from './render';
 import { nameOf } from './Drawers';
 import { mmToPx, pxToMm, paperMm } from './units';
 import { SAFE_MM } from './checks';
+import { matchesStyle, STYLE_KEYS, styleProps, stylesOf } from './styles';
 import { FigureProps } from './FigureProps';
 
 // The settings for what's selected, or for the page when nothing is.
@@ -57,7 +60,7 @@ function Num({ label, value, onChange, step = 1, min, max, unit, aria, wide, dis
   );
 }
 
-function Slider({ label, value, min, max, onChange, fmt }: { label: string; value: number; min: number; max: number; onChange: (v: number) => void; fmt?: (v: number) => string }) {
+export function Slider({ label, value, min, max, onChange, fmt }: { label: string; value: number; min: number; max: number; onChange: (v: number) => void; fmt?: (v: number) => string }) {
   return (
     <label className="dz-slider">
       <span>{label}</span>
@@ -109,7 +112,7 @@ export function Colour({ label, value, onChange, accent, none }: { label: string
   );
 }
 
-function Seg<T extends string>({ value, options, onChange, label }: { value: T; options: [T, ReactNode, string][]; onChange: (v: T) => void; label: string }) {
+export function Seg<T extends string>({ value, options, onChange, label }: { value: T; options: [T, ReactNode, string][]; onChange: (v: T) => void; label: string }) {
   return (
     <div className="dz-seg wide" role="radiogroup" aria-label={label}>
       {options.map(([k, n, tip]) => (
@@ -183,6 +186,13 @@ export function Props({ cx }: { cx: Ctx }) {
           </div>
         )}
         <Slider label="See-through" value={Math.round((1 - (one?.opacity ?? 1)) * 100)} min={0} max={95} onChange={(v) => live({ opacity: 1 - v / 100 }, 'opacity')} fmt={(v) => v + '%'} />
+        {cx.meta.template ? (
+          <label className="dz-checkrow">
+            <input type="checkbox" checked={sel.every((e) => e.fixed)} onChange={(ev) => set(ev.target.checked ? { fixed: true } : { fixed: undefined }, 'fixed')} /> Fixed in copies
+          </label>
+        ) : sel.some((e) => e.fixed) ? (
+          <p className="hint dz-fixed-note">Fixed by the template. It stays where the template puts it.</p>
+        ) : null}
 
       </Sec>
       {one?.t === 'image' && <PictureProps cx={cx} e={one} set={set} live={live} />}
@@ -281,8 +291,30 @@ type SetFn = (p: Partial<El>, key?: string) => void;
 
 function TextProps({ cx, e, set, live }: { cx: Ctx; e: El; set: SetFn; live: SetFn }) {
   const reH = (p: Partial<El>) => (e.t === 'text' ? { ...p, h: textHeight({ ...e, ...p }, e.w) } : p);
+  const styles = stylesOf(cx.meta);
+  const st = e.style ? styles[e.style] : undefined;
   return (
     <Sec title="Text">
+      <label className="dz-field">
+        <span>Style</span>
+        <NSelect
+          value={st ? e.style : ''}
+          onChange={(ev) => {
+            const k = ev.target.value;
+            if (!k) return set({ style: undefined }, 'style');
+            set(reH({ ...clean(styleProps(styles[k])), ...Object.fromEntries(STYLE_KEYS.filter((x) => styles[k][x] === undefined).map((x) => [x, undefined])), style: k }), 'style');
+          }}
+        >
+          <option value="">No style</option>
+          {Object.entries(styles).map(([k, x]) => <option key={k} value={k}>{x.name}</option>)}
+        </NSelect>
+      </label>
+      {st && !matchesStyle(e, st) && (
+        <p className="hint dz-st-off">
+          Changed from {st.name}.{' '}
+          <button type="button" className="btn link small" onClick={() => set(reH({ ...clean(styleProps(st)), ...Object.fromEntries(STYLE_KEYS.filter((x) => st[x] === undefined).map((x) => [x, undefined])) }), 'style')}>Match the style</button>
+        </p>
+      )}
       <FontPick value={e.font ?? 'Fraunces'} onChange={(f) => set(reH({ font: f }))} />
       <div className="dz-row">
         <Num label="Size" value={e.size ?? 22} min={4} max={400} onChange={(v) => set(reH({ size: v }), 'fsize')} />
@@ -378,6 +410,15 @@ function PictureProps({ cx, e, set, live }: { cx: Ctx; e: El; set: SetFn; live: 
               {cx.tool === 'magic' ? 'Done' : 'Take away the background'}
             </button>
           </div>
+          <div className="dz-row">
+            <button type="button" className="btn" onClick={() => (cx.setCutOf(e.id), cx.openWin('cutout'))} disabled={!!e.locked}>Cut out the subject…</button>
+          </div>
+          {e.cut && (
+            <div className="dz-row">
+              <button type="button" className="btn" onClick={() => (set({ img: e.cut!.src, iw: e.cut!.iw, ih: e.cut!.ih, cut: undefined }, 'uncut-' + Date.now()), cx.say('The original picture is back.'))} disabled={!!e.locked}>Put the original picture back</button>
+            </div>
+          )}
+          <p className="hint">Take away the background clicks away one colour. Cut out the subject finds what’s in front and lets you brush the edges.</p>
         </Sec>
       )}
     </>
@@ -555,6 +596,7 @@ function PageProps({ cx }: { cx: Ctx }) {
         </div>
       </Sec>
       <MarginsAndGuides cx={cx} />
+      {cx.owner && !cx.learnerUser && cx.mode !== 'storyboard' && <TeamTemplateProps cx={cx} />}
       <Sec title="Accent colour">
         <p className="hint">The shared colour used by illustrations and labels.</p>
         <Colour label="Accent" value={cx.accent} onChange={cx.setAccent} accent={cx.accent} />
@@ -572,3 +614,61 @@ function PageProps({ cx }: { cx: Ctx }) {
     </div>
   );
 }
+
+// A design its owner shares as a team template (D06). Everyone it is shared with can add its pages to
+// their own designs or make their own copy; what they make is theirs, and changing the template never
+// changes it. Things ticked “Fixed in copies” stay locked in every copy.
+function TeamTemplateProps({ cx }: { cx: Ctx }) {
+  const t = cx.meta.template;
+  const [name, setName] = useState(t?.name ?? cx.d.title ?? '');
+  const [about, setAbout] = useState(t?.about ?? '');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  useEffect(() => (setName(t?.name ?? cx.d.title ?? ''), setAbout(t?.about ?? '')), [t?.name, t?.about, cx.d.title]);
+  const fixed = cx.els.filter((e) => e.fixed).length;
+  const run = async (f: () => Promise<unknown>) => {
+    setBusy(true);
+    setError('');
+    try {
+      await f();
+    } catch {
+      setError('We couldn’t save that just now. Check your connection and try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  const share = () => run(async () => {
+    await cx.setMeta({ template: { name: name.trim() || cx.d.title || 'Team template', about: about.trim() || undefined, at: Date.now() } });
+    await updateDoc(doc(db, 'sharedDocs', cx.d.id), { teamTemplate: true });
+    cx.say('This design is now a team template.');
+  });
+  const stop = () => run(async () => {
+    await updateDoc(doc(db, 'sharedDocs', cx.d.id), { teamTemplate: false });
+    await updateDoc(metaRef(cx.d.id), { template: deleteField() });
+    cx.say('This design is no longer a team template. Copies already made stay as they are.');
+  });
+  const keep = () => t && (name.trim() !== t.name || about.trim() !== (t.about ?? '')) && void run(() => cx.setMeta({ template: { ...t, name: name.trim() || t.name, about: about.trim() || undefined, at: Date.now() } }));
+  return (
+    <Sec title="Team template" open={!!t}>
+      <p className="hint">{t ? 'Colleagues you share this design with can add its pages to their own designs or make their own copy. Their copies are theirs: changing this design doesn’t change them.' : 'Share this design with colleagues as a starting point. They can add its pages or make their own copy, and their copies are theirs.'}</p>
+      <label className="dz-field">
+        <span>Name</span>
+        <input value={name} onChange={(e) => setName(e.target.value)} onBlur={keep} maxLength={60} />
+      </label>
+      <label className="dz-field">
+        <span>What it’s for</span>
+        <input value={about} onChange={(e) => setAbout(e.target.value)} onBlur={keep} maxLength={120} placeholder="Like: our end-of-unit test" />
+      </label>
+      {t && <p className="hint">{fixed ? `${fixed === 1 ? '1 thing is' : `${fixed} things are`} fixed in copies.` : 'Nothing is fixed yet.'} Select a thing, like a logo, and tick “Fixed in copies” to keep it as it is in every copy.</p>}
+      {error && <p className="error" role="alert">{error}</p>}
+      <div className="dz-row">
+        {t ? (
+          <button type="button" className="btn" onClick={() => void stop()} disabled={busy}>Stop sharing as a template</button>
+        ) : (
+          <button type="button" className="btn primary" onClick={() => void share()} disabled={busy}>Share as a team template</button>
+        )}
+      </div>
+    </Sec>
+  );
+}
+

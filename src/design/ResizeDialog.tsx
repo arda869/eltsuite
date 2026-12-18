@@ -61,7 +61,7 @@ export function ResizeDialog({ cx, measure, onClose }: { cx: Ctx; measure: Param
     setError('');
     try {
       const title = `${cx.d.title || 'Design'} – ${sizeName}`;
-      setMade(await saveAsNewDesign({ uid: user.uid, name: profile?.displayName || user.displayName || 'Teacher' }, title, { id: cx.d.id, meta: { accent: cx.accent, print: cx.print } }, copy));
+      setMade(await saveAsNewDesign({ uid: user.uid, name: profile?.displayName || user.displayName || 'Teacher' }, title, { id: cx.d.id, meta: { ...cx.meta, accent: cx.accent, print: cx.print } }, copy));
     } catch {
       setError('We couldn’t make the copy just now. Check your connection and try again. Your design is unchanged.');
     } finally {

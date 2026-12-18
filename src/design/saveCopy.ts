@@ -32,11 +32,12 @@ export async function saveAsNewDesign(me: { uid: string; name: string }, title: 
   const written: DocumentReference[] = [];
   try {
     const b = writeBatch(db);
-    b.set(metaRef(id), clean({ type: 'image', accent: from.meta.accent, print: from.meta.print }), { merge: true });
+    const m = from.meta;
+    b.set(metaRef(id), clean({ type: 'image', accent: m.accent, print: m.print, styles: m.styles, palettes: m.palettes, pairs: m.pairs, logos: m.logos, from: m.from }), { merge: true });
     b.update(doc(db, 'sharedDocs', id), { designType: 'image' });
     await b.commit();
     written.push(metaRef(id));
-    for (const m of copy.media) {
+    for (const m of new Set([...copy.media, ...(from.meta.logos ?? []).map((l) => l.img)])) {
       const s = await getDoc(mediaDoc('doc:' + from.id, m));
       if (!s.exists()) continue; // a missing picture stays missing, as it was
       const r = mediaDoc('doc:' + id, m);
