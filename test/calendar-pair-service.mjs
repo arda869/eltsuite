@@ -103,6 +103,13 @@ try {
   assert.deepEqual((await view('ana')).calendarPair.free, B);
   check('A new assignment starts a new agreement with the new roles');
 
+  // The pair record is not a live activity room: the other activity commands are refused with a message,
+  // never run against it (a learner's command, or the teacher's reveal, start or share).
+  await rejects(run(db, as('ana'), { ...base, op: 'command', roomId: 'pairs_p1', command: { type: 'answer' }, expectedSeq: 0 }), /Find a time together/);
+  for (const op of ['allRooms', 'prepare', 'spotlight', 'join']) await rejects(run(db, as('teacher'), { ...base, op, command: { type: 'reveal' }, revisions: {}, roomId: 'pairs_p1', learnerUid: 'ana', replace: true }), /Find a time together/);
+  assert.equal((await view('ana')).calendarPair.role, 'B');
+  check('Other activity commands are refused for a Find a time together calendar, and the views stay as they were');
+
   // A teacher who switches the question to another way to answer keeps both weeks, set aside.
   await task.collection('private').doc('activities').set({ nodes: { 'cal-cal1': { type: 'calendarPair', attrs: { id: 'cal1', free: { A, B }, off: true } } } });
   await rejects(run(db, as('ben'), base), /Save the lesson/);

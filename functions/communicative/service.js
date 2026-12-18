@@ -44,6 +44,8 @@ export async function runCommunicativeActivity(db, auth, data, now = Date.now())
   const op = data.op ?? 'command';
   if(op==='picture')return readActivityPicture(db,a,data);
   if (op === 'calendarPair') return runCalendarPair(db, a, data, now);
+  // A Find a time together calendar keeps its pair records here too; they are not live activity rooms.
+  if (/^cal-/.test(a.context.activityId)) throw new HttpsError('invalid-argument', 'Use Find a time together for this calendar.');
   if (['previewVersions','compareVersions','hideVersions'].includes(op)) return compareVersions(db,a,data);
   if (op === 'prepare') {
     if (!a.teacher) throw deny();
