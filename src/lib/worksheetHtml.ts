@@ -4,6 +4,7 @@ import { identityCss, identityHtml, refHtml, versionLetter, versionSignHtml } fr
 import { printActivity } from '../communicative/print';
 import activityPrintCss from '../communicative/print.css?raw';
 import pairPrintCss from '../communicative/pair-print.css?raw';
+import teamGamesPrintCss from '../communicative/team-games-print.css?raw';
 import { youngSheetCss } from './youngWorksheet';
 import { examSheetCss } from './examWorksheet';
 import { numberingCss, themeWorksheetCss } from './themeWorksheet';
@@ -545,6 +546,7 @@ ${themeWorksheetCss(opts.lessonStyle)}
 ${numberingCss(opts.lessonStyle)}
 ${activityPrintCss}
 ${pairPrintCss}
+${teamGamesPrintCss}
 ${opts.mono ? MONO_CSS : ''}
 ${opts.mono && opts.lessonStyle === 'young' ? YOUNG_MONO_CSS : ''}
 `;

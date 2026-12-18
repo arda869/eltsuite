@@ -1,6 +1,8 @@
 import { plainText, type ActivityConfig, type ActivityItem } from './model';
 import { budgetOf, isEvidence, type PairKind } from './pairModel';
 import type { ActivityPrintOptions, ActivityPrintPiece } from './print';
+import { isGameKind } from './gameModel';
+import { printTeamGame } from './teamGamePrint';
 
 // Paper versions of sealed bids, compare two accounts, find your partner and case conference, in the
 // worksheet house style (pair-print.css): Karla labels, Fraunces learner text, one accent, drawn answer space.
@@ -19,6 +21,7 @@ const lines = (n: number) => `<div class="pa-summary-lines pa-pair-lines">${'<sp
 const chunks = <T,>(items: T[], size: number): T[][] => Array.from({ length: Math.ceil(items.length / size) }, (_, n) => items.slice(n * size, (n + 1) * size));
 
 export function printPairActivity(c: ActivityConfig, o: ActivityPrintOptions, k: PairPrintKit): ActivityPrintPiece[] {
+  if (isGameKind(c.kind)) return printTeamGame(c, o, k);
   switch (c.kind as PairKind) {
     case 'sealedBids': {
       // One budget sheet for each team: the sentences, a bid, what was paid and what is left.
