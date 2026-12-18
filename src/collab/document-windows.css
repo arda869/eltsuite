@@ -64,6 +64,27 @@
 .document-check-write { display: flex; flex-direction: column; gap: 4px; }
 .document-find.document-check .document-check-write label { margin: 0; font-size: 12px; }
 .document-find.document-check .document-check-write input { height: 30px; min-height: 30px; }
+/* Format → Paragraph (ParagraphDialog.tsx): the Page setup window, steady at the height of its taller page. */
+.pgr-dialog.ps-dialog.ps-dialog { height: auto; width: min(620px, calc(100vw - 32px)); }
+.pgr-body { gap: 16px; }
+.pgr-pages { display: grid; }
+.pgr-page { grid-area: 1 / 1; display: flex; flex-direction: column; gap: 16px; }
+.pgr-page[hidden] { display: flex; visibility: hidden; }
+.pgr-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.pgr-grid .pgr-wide { grid-column: span 2; }
+.pgr-check { display: flex; align-items: flex-start; gap: 12px; padding: 8px 0; font: 14px var(--sans); }
+.pgr-check input { flex: none; margin-top: 3px; }
+.pgr-check > span { display: flex; flex-direction: column; gap: 2px; }
+.pgr-check small { color: var(--muted); font-size: 12.5px; }
+.pgr-preview { display: flex; flex-direction: column; gap: 4px; }
+.pgr-preview-label { font: 600 12.5px var(--sans); color: var(--muted); }
+.pgr-sheet { position: relative; padding: 12px 16px; border: 1px solid var(--hair-strong); border-radius: 4px; background: #fff; color: #262420; overflow: hidden; height: 132px; box-sizing: border-box; }
+.pgr-sheet p { margin: 0; font: 6.5px/1.45 Georgia, serif; }
+.pgr-sheet .pgr-other { color: #a9a49d; }
+.pgr-sheet .pgr-this { color: #262420; }
+.pgr-break { display: block; margin: -4px 0 4px; border-bottom: 1px dashed var(--accent, #c8764a); color: var(--accent-text, #975f40); font: 600 9px var(--sans); font-style: normal; text-align: center; }
+@media (max-width: 560px) { .pgr-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
 /* View → Line focus (LineFocus.tsx). */
 .lfo-shade { position: fixed; top: 0; height: 100vh; z-index: 30; pointer-events: none; }
 .lfo-shade > span { position: absolute; left: 0; right: 0; background: rgba(28, 25, 21, .58); }
