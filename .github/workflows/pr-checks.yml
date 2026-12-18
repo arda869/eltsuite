@@ -111,6 +111,8 @@ jobs:
         run: node scripts/sync-import-question-core.mjs --check
       - name: Build and type check
         run: npm run build
+      - name: The built app holds no stock key
+        run: node test/stock-keys-bundle.mjs dist
       - name: Build The Information Gap
         run: npm run build:information-gap
       - name: Install Chromium
