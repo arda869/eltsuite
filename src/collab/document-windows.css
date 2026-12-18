@@ -8,6 +8,9 @@ html:root :is(.mention-head, .document-find) .win-x { width: 30px; height: 30px;
 .mention-face i { position: absolute; right: -1px; bottom: -1px; width: 9px; height: 9px; border: 2px solid var(--paper); border-radius: 50%; background: #23784f; }
 .document-find.document-find { width: min(460px,calc(100vw - 32px)); padding: 12px; display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px 12px; border-radius: 12px; }
 .document-find > .document-find-heading { grid-column: 1 / -1; }
+/* Board 08, row 39: the pinned ruler of Pages view (z-index 55) never runs over the top of Find and
+   replace, the accessibility check or version history. The menus (80) still open over them. */
+.document-find.document-find { z-index: 60; }
 .document-find.document-find input:not([type="checkbox"]), .document-find.document-find select { min-height: 32px; height: 32px; padding-top: 3px; padding-bottom: 3px; min-width: 0; flex: 1; }
 .document-find .document-find-navigation { gap: 4px; font-size: 12px; }
 .document-find.document-find button { min-height: 30px; font-size: 12px; }

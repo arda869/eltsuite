@@ -138,6 +138,12 @@ try {
   await status.filter({ hasText: '1 of 2 matches' }).waitFor();
   await find.getByRole('textbox', { name: 'Replace with', exact: true }).fill('(year)');
   await find.getByText('Replace all changes 2 matches. You can undo it in one step.').waitFor();
+  // Board 08, row 39: no ruler over the top of the window (Pages view keeps its ruler pinned).
+  const covered = await d.evaluate(() => {
+    const w = document.querySelector('.document-find-bar').getBoundingClientRect();
+    return [0.1, 0.5, 0.9].map((x) => document.elementFromPoint(w.left + w.width * x, w.top + 4)).filter((el) => !el?.closest('.document-find-bar')).map((el) => el?.className);
+  });
+  assert.deepEqual(covered, [], 'nothing covers the top of Find and replace');
   await shot(d, '5.01-find-replace');
   const before = await d.evaluate(() => document.querySelector('.ProseMirror').editor.getText());
   await find.getByRole('button', { name: 'Replace all', exact: true }).click();
