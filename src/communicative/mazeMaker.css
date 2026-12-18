@@ -62,6 +62,7 @@ html:root .mm-chips input { flex: 1; min-width: 140px; height: 30px; padding: 0 
 .mm-preview button.ca-mz-sq:focus-visible { outline: 2px solid var(--accent-text); outline-offset: -4px; z-index: 3; }
 .mm-preview .ca-mz-sq.on { background: color-mix(in srgb, var(--right) 12%, var(--paper)); }
 .mm-preview .ca-mz-sq.on .ca-mz-step { color: color-mix(in srgb, var(--right) 80%, var(--ink)); }
+.mm-preview .ca-mz-sq.on .ca-mz-end { color: color-mix(in srgb, var(--right) 55%, var(--ink)); }
 .mm-preview .ca-mz-sq.picked { box-shadow: inset 0 0 0 3px var(--accent); z-index: 2; }
 .mm-preview .ca-mz-sq.problem { background: color-mix(in srgb, var(--wrong) 13%, var(--paper)); box-shadow: inset 0 0 0 2px var(--wrong); }
 .mm-preview.old .ca-mz-grid { opacity: .55; }

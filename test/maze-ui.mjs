@@ -3,8 +3,11 @@
 // MAZE_SHOTS=<folder> also saves screenshots. MAZE_PORT changes the port (5306).
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { chromium } from 'playwright';
+
+const require = createRequire(import.meta.url);
 
 const port = Number(process.env.MAZE_PORT || 5306), base = `http://127.0.0.1:${port}`;
 const shots = process.env.MAZE_SHOTS;
@@ -13,6 +16,12 @@ const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--conf
 let browser, step = 'setup';
 const errors = [];
 const shot = async (page, name, options = {}) => { if (shots) await page.screenshot({ path: `${shots}/${name}.png`, ...options }); };
+// Accessibility (WCAG 2 A and AA) of one part of the page.
+const axe = async (page, selector, where) => {
+  if (!await page.evaluate(() => !!window.axe)) await page.addScriptTag({ content: readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8') });
+  const found = await page.evaluate(async s => (await window.axe.run(s, { resultTypes: ['violations'], runOnly: ['wcag2a', 'wcag2aa'] })).violations.map(v => `${v.id}: ${v.nodes.slice(0, 3).map(n => n.target.join(' ')).join(', ')}`), selector);
+  assert.deepEqual(found, [], `accessibility problems ${where}`);
+};
 const overlaps = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 
 try {
@@ -82,6 +91,7 @@ try {
   assert.ok(await add.isEnabled(), 'the maze can be added once every check passes');
   assert.equal(await maker.locator('.mm-grid .ca-mz-sq.on').count(), 7, 'the way out is marked, square by square');
   await shot(teacher, '4.05-make-maze-checked');
+  await axe(teacher, '.mm-dialog', 'in Make a maze');
 
   step = 'a change that breaks the maze';
   const square = n => maker.locator('.mm-grid .ca-mz-sq.on').filter({ has: teacher.locator('.ca-mz-step', { hasText: new RegExp(`^${n}$`) }) });
@@ -185,6 +195,7 @@ try {
     assert.ok(size === 36 || size === 26, `arrows are 36 px (or 26 px for the way back), not ${size}`);
   }
   await shot(learner, '4.04-maze-arrows');
+  await axe(learner, '.ca-mz', 'in the learner’s maze');
 
   step = 'a wrong turn';
   const route = demo.words;
@@ -208,6 +219,7 @@ try {
   assert.equal(await maze.locator('.ca-mz-sq.here .ca-mz-word').innerText(), route[at], 'a wrong turn keeps the learner where they were');
   await learner.waitForTimeout(400);
   await shot(learner, '4.04-maze-wrong-turn');
+  await axe(learner, '.ca-mz', 'after a wrong turn');
   await tried.click({ force: true });
   await status.getByText('You tried that way. Try another way.', { exact: true }).waitFor();
 
@@ -238,6 +250,7 @@ try {
   assert.equal(await arrows.count(), 0, 'no arrows once you reach Finish');
   assert.equal(await maze.locator('.ca-mz-sq.on').count(), route.length, 'the way you came stays visible');
   await shot(learner, '4.04-maze-finished');
+  await axe(learner, '.ca-mz', 'at Finish');
   await maze.getByRole('button', { name: 'Start again', exact: true }).click();
   await status.getByText('You are on ‘went’.', { exact: false }).waitFor();
 
@@ -252,6 +265,7 @@ try {
   await learner.evaluate(() => scrollBy(0, -120));
   await learner.waitForTimeout(200);
   await shot(learner, '4.04-maze-phone');
+  await axe(learner, '.ca-mz', 'on a phone');
   await phoneWays.filter({ hasText: `‘${route[1]}’` }).click();
   await status.getByText(`You are on ‘${route[1]}’.`, { exact: false }).waitFor();
   await learner.setViewportSize({ width: 1440, height: 900 });
@@ -265,6 +279,10 @@ try {
   const turn = await maze.getByRole('button', { name: new RegExp(`, to ‘${demo.sounds[1]}’$`) }).first().getAttribute('aria-label');
   assert.match(turn, /^(Go straight on|Turn left|Turn right), to /, 'sound maze arrows say the turn');
   await shot(learner, '4.04-sound-maze');
+  await axe(learner, '.ca-mz', 'in a sound maze');
+  await learner.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
+  await axe(learner, '.ca-mz', 'in a sound maze in dark mode');
+  await learner.evaluate(() => { delete document.documentElement.dataset.theme; });
   assert.deepEqual(errors, []);
   console.log('PASS maze arrows, wrong turn and retry, arrow keys, Finish and Start again, phone buttons, sound maze');
 } catch (e) {
