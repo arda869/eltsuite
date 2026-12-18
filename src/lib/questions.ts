@@ -356,6 +356,12 @@ export const isCorrect = (entry: KeyEntry | undefined, r: Response) => {
   return s.max > 0 && s.got === s.max;
 };
 
+// Long answers the teacher still has to read: written, answered and not set as "no correct
+// answer". The assessment service keeps these ids on the answer when a learner checks.
+export function toMarkIds(qs: QRef[], key: AnswerKey, responses: Responses): string[] {
+  return qs.filter((q) => q.type === 'writing' && !key[q.id]?.ungraded && isAnswered(responses[q.id])).map((q) => q.id);
+}
+
 export function scoreTask(qs: QRef[], key: AnswerKey, responses: Responses) {
   let got = 0;
   let max = 0;

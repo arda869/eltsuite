@@ -327,7 +327,7 @@ export const httpsCallable = (_app: unknown, name: string) => async (d: any) => 
     if (!existing) throw Error('This exam is not available to you.');
     const submittedMs = Date.now();
     await setDoc(doc(db, path), { submittedMs }, { merge: true });
-    if (d.scope.startsWith('i_')) await setDoc(doc(db, `classes/${d.classId}/answers/__exam_${d.scope.slice(2)}_${uid}`), { learnerUid: uid, learnerId: existing.learnerId, itemId: d.scope.slice(2), taskId: '__exam__', responses: {}, checked: false, examSubmittedMs: submittedMs });
+    if (d.scope.startsWith('i_')) await setDoc(doc(db, `classes/${d.classId}/answers/__exam_${d.scope.slice(2)}_${uid}`), { learnerUid: uid, learnerId: existing.learnerId, itemId: d.scope.slice(2), taskId: '__exam__', responses: {}, checked: false, examSubmittedMs: submittedMs, waiting: true });
     return { data: { submittedMs } };
   }
   if (name === 'assessTask') {
@@ -338,7 +338,8 @@ export const httpsCallable = (_app: unknown, name: string) => async (d: any) => 
     const answer = (await getDoc(doc(db, answerPath))).data();
     const task = (await getDoc(doc(db, taskPath))).data();
     if (!uid || !answer || !task || answer.learnerUid !== uid) throw Error('This task is not available to you.');
-    const { questionIds, scoreTask, scoreQuestion } = await import('../../src/lib/questions');
+    const { questionIds, scoreTask, scoreQuestion, toMarkIds } = await import('../../src/lib/questions');
+    const { waitingFlag } = await import('../../src/lib/needs');
     const content = task.restricted ? (await getDoc(doc(db, `${taskPath}/private/body`))).data()?.content : task.content;
     const key = (await getDoc(doc(db, `${taskPath}/private/key`))).data() ?? {};
     const qs = questionIds(content, answer.responses ?? {});
@@ -348,10 +349,11 @@ export const httpsCallable = (_app: unknown, name: string) => async (d: any) => 
         const s = scoreQuestion(key[q.id], answer.responses?.[q.id]);
         if ((s.max > 0 && s.got === s.max) || q.type === 'writing') if (q.id in (answer.responses ?? {})) kept[q.id] = answer.responses[q.id];
       }
-      await setDoc(doc(db, answerPath), { responses: kept, checked: false, checkedParts: [], score: 0, total: 0 }, { merge: true });
+      await setDoc(doc(db, answerPath), { responses: kept, checked: false, checkedParts: [], score: 0, total: 0, toMark: [], waiting: waitingFlag({ corrections: answer.corrections }) }, { merge: true });
       return { data: { key: null, checked: false, responses: kept } };
     }
-    if (!answer.checked) await setDoc(doc(db, answerPath), { ...scoreTask(qs, key, answer.responses ?? {}), ungradedIds: Object.keys(key).filter(id=>key[id]?.ungraded), checked: true, submittedAt: Date.now(), attempts: (answer.attempts ?? 0) + 1 }, { merge: true });
+    const toMark = toMarkIds(qs, key, answer.responses ?? {});
+    if (!answer.checked) await setDoc(doc(db, answerPath), { ...scoreTask(qs, key, answer.responses ?? {}), toMark, waiting: waitingFlag({ toMark, marks: answer.marks, corrections: answer.corrections }), ungradedIds: Object.keys(key).filter(id=>key[id]?.ungraded), checked: true, submittedAt: Date.now(), attempts: (answer.attempts ?? 0) + 1 }, { merge: true });
     return { data: { key, checked: true } };
   }
   if (name === 'resubmitCorrection') {
@@ -360,7 +362,7 @@ export const httpsCallable = (_app: unknown, name: string) => async (d: any) => 
     const path = `classes/${d.classId}/answers/${d.taskId}_${uid}`;
     const answer = (await getDoc(doc(db, path))).data();
     if (!uid || answer?.corrections?.[d.questionId]?.status !== 'open') throw Error('This correction is not available to you.');
-    await setDoc(doc(db, path), { corrections: { ...answer.corrections, [d.questionId]: { ...answer.corrections[d.questionId], status: 'resubmitted', at: Date.now() } } }, { merge: true });
+    await setDoc(doc(db, path), { corrections: { ...answer.corrections, [d.questionId]: { ...answer.corrections[d.questionId], status: 'resubmitted', at: Date.now() } }, waiting: true }, { merge: true });
     return { data: { saved: true } };
   }
   if (name === 'communicativeActivity') {
@@ -398,7 +400,8 @@ export const httpsCallable = (_app: unknown, name: string) => async (d: any) => 
     const parts: any[] = [];
     const walk = (node: any) => { if (node?.type === 'subTask') parts.push(node); node?.content?.forEach(walk); };
     walk(content);
-    const { questionIds, isAnswered, scoreTask } = await import('../../src/lib/questions');
+    const { questionIds, isAnswered, scoreTask, toMarkIds } = await import('../../src/lib/questions');
+    const { waitingFlag } = await import('../../src/lib/needs');
     const questionResponses = { ...(answer.responses ?? {}) };
     const sharedPicks: string[] = [];
     const findSharedPicks = (node: any) => { if (node?.type === 'randomPick' && node.attrs?.play === 'class' && node.attrs?.id) sharedPicks.push(String(node.attrs.id)); node?.content?.forEach(findSharedPicks); };
@@ -415,7 +418,7 @@ export const httpsCallable = (_app: unknown, name: string) => async (d: any) => 
     const key = Object.fromEntries(Object.entries(fullKey).filter(([id]) => visibleIds.has(id)));
     localStorage.setItem('lastSubtaskKey', JSON.stringify(key));
     const complete = groups.filter((g) => g.qs.length).every((g) => checkedParts.includes(g.id));
-    if (d.action === 'check') await setDoc(doc(db, answerPath), { checkedParts, ...(complete ? { checked: true, ...scoreTask(all, fullKey, answer.responses ?? {}), submittedAt: Date.now(), attempts: (answer.attempts ?? 0) + 1 } : {}) }, { merge: true });
+    if (d.action === 'check') await setDoc(doc(db, answerPath), { checkedParts, ...(complete ? { checked: true, ...scoreTask(all, fullKey, answer.responses ?? {}), toMark: toMarkIds(all, fullKey, answer.responses ?? {}), waiting: waitingFlag({ toMark: toMarkIds(all, fullKey, answer.responses ?? {}), marks: answer.marks, corrections: answer.corrections }), submittedAt: Date.now(), attempts: (answer.attempts ?? 0) + 1 } : {}) }, { merge: true });
     return { data: { checkedParts, key, complete } };
   }
   if(name==='deleteAccount'){if(localStorage.getItem('mockDeleteError'))throw Error(localStorage.getItem('mockDeleteError')!);localStorage.setItem('mockDeleteRequest',JSON.stringify(d));return {data:{accepted:true}};}

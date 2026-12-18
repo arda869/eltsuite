@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { initializeApp, deleteApp } from 'firebase/app';
 import { getFirestore, connectFirestoreEmulator, collection, doc, setDoc, updateDoc, getDoc, getDocs, query, where, terminate, increment, serverTimestamp, runTransaction, writeBatch } from 'firebase/firestore';
-import { assessTaskForLearner, runExamForLearner } from '../functions/learning/assessment.js';
+import { assessTaskForLearner, resubmitCorrectionForLearner, runExamForLearner } from '../functions/learning/assessment.js';
 import { checkSubTaskForLearner } from '../functions/learning/check-subtask.js';
 import { syncClassAccess } from '../functions/learning/class-access.js';
 import { resolveLearner } from '../functions/learning/join.js';
@@ -295,7 +295,57 @@ try {
   const handIn = await admin.doc('classes/c1/answers/__exam_exam_learner').get();
   assert.equal(handIn.get('examSubmittedMs'), 3000, 'an exam hand-in is visible to progress screens before marking');
   assert.equal(handIn.get('checked'), false, 'hand-in does not release an answer key');
+  assert.equal(handIn.get('waiting'), true, 'a handed-in exam waits for the teacher');
   console.log('Server assessment and exam ownership checks passed.');
+
+  // Work that waits for the teacher carries a flag the Classes list can ask for (SOW-004).
+  await admin.doc('classes/c1/items/i1/tasks/twrite').set({ kind: 'task', hidden: false, locked: false,
+    content: { type: 'doc', content: [{ type: 'writing', attrs: { id: 'w1' } }, { type: 'gap', attrs: { id: 'g1' } }] } });
+  await admin.doc('classes/c1/items/i1/tasks/twrite/private/key').set({ w1: { kind: 'writing', model: '' }, g1: { kind: 'gap', answers: ['went'] } });
+  await admin.doc('classes/c1/answers/twrite_learner').set({ learnerUid: 'learner', learnerId: 'one', itemId: 'i1', taskId: 'twrite',
+    responses: { w1: 'I went to the park.', g1: 'go' }, checked: false });
+  await assessTaskForLearner(admin, { uid: 'learner' }, { classId: 'c1', itemId: 'i1', taskId: 'twrite' });
+  const toRead = (await admin.doc('classes/c1/answers/twrite_learner').get()).data();
+  assert.deepEqual(toRead.toMark, ['w1'], 'checking keeps the long answers to read');
+  assert.equal(toRead.waiting, true);
+  const waitingNow = await getDocs(query(collection(teacher, 'classes/c1/answers'), where('waiting', '==', true)));
+  assert.deepEqual(new Set(waitingNow.docs.map(d => d.id)), new Set(['twrite_learner', '__exam_exam_learner']));
+  await denied('learner cannot set the waiting flag', () => updateDoc(timedAnswer, { waiting: true }));
+  await denied('learner cannot add long answers to read', () => updateDoc(timedAnswer, { toMark: ['w1'] }));
+  await denied('view-only co-teacher cannot change the waiting flag', () => updateDoc(doc(viewer, 'classes/c1/answers/twrite_learner'), { waiting: false }));
+  await denied('the waiting flag is true or false', () => updateDoc(doc(teacher, 'classes/c1/answers/twrite_learner'), { waiting: 'later' }));
+  await denied('teacher still cannot change a score', () => updateDoc(doc(teacher, 'classes/c1/answers/twrite_learner'), { score: 10, waiting: false }));
+  await updateDoc(doc(teacher, 'classes/c1/answers/twrite_learner'), { 'marks.w1': { score: 4, comment: 'Good' }, waiting: false });
+  await updateDoc(doc(teacher, 'classes/c1/answers/twrite_learner'), { 'corrections.g1': { status: 'open', at: 1 } });
+  await resubmitCorrectionForLearner(admin, { uid: 'learner' }, { classId: 'c1', taskId: 'twrite', questionId: 'g1' });
+  assert.equal((await admin.doc('classes/c1/answers/twrite_learner').get()).get('waiting'), true, 'a correction sent back waits');
+  await updateDoc(doc(teacher, 'classes/c1/answers/__exam_exam_learner'), { waiting: false });
+  await updateDoc(doc(teacher, 'classes/c1/answers/t1_learner'), { toMark: [], waiting: false });
+
+  // Learners print the answer key only when their class allows it, and never for an exam (SOW-004).
+  await admin.doc('classes/c1/items/i1/tasks/tprint').set({ kind: 'task', hidden: false, locked: false, content: { type: 'doc', content: [{ type: 'gap', attrs: { id: 'p1' } }] } });
+  await admin.doc('classes/c1/items/i1/tasks/tprint/private/key').set({ p1: { kind: 'gap', answers: ['printed'] } });
+  await admin.doc('classes/c1/items/exam/tasks/tprint').set({ kind: 'task', hidden: false, locked: false, content: { type: 'doc', content: [{ type: 'gap', attrs: { id: 'p1' } }] } });
+  await admin.doc('classes/c1/items/exam/tasks/tprint/private/key').set({ p1: { kind: 'gap', answers: ['exam answer'] } });
+  await admin.doc('classes/c1/items/i1/tasks/texam').set({ kind: 'task', hidden: false, locked: false, exam: { minutes: 10 }, content: { type: 'doc', content: [] } });
+  await admin.doc('classes/c1/items/i1/tasks/texam/private/key').set({ p1: { kind: 'gap', answers: ['exam task answer'] } });
+  const printKey = doc(learner, 'classes/c1/items/i1/tasks/tprint/private/key');
+  await denied('learner cannot read an unchecked key by default', () => getDoc(printKey));
+  await admin.doc('classes/c1').update({ printing: { learners: true, key: false } });
+  await denied('printing lessons does not open the answer key', () => getDoc(printKey));
+  await admin.doc('classes/c1').update({ printing: { learners: false, key: true } });
+  await denied('the key setting needs printing turned on', () => getDoc(printKey));
+  await admin.doc('classes/c1').update({ printing: { learners: true, key: true } });
+  assert.equal((await getDoc(printKey)).data()?.p1?.answers?.[0], 'printed', 'learner can print the key when the class allows it');
+  await denied('an exam key never prints for learners', () => getDoc(doc(learner, 'classes/c1/items/exam/tasks/tprint/private/key')));
+  await denied('an exam task key never prints for learners', () => getDoc(doc(learner, 'classes/c1/items/i1/tasks/texam/private/key')));
+  await denied('another class cannot read the key', () => getDoc(doc(outsider, 'classes/c1/items/i1/tasks/tprint/private/key')));
+  await admin.doc('classes/c1/items/i1/tasks/tprint').update({ hidden: true });
+  await denied('a hidden task key stays closed', () => getDoc(printKey));
+  await admin.doc('classes/c1/items/i1/tasks/tprint').update({ hidden: false });
+  await admin.doc('classes/c1').update({ printing: { learners: false, key: false } });
+  await denied('turning printing off closes the key again', () => getDoc(printKey));
+  console.log('Waiting work and learner printing checks passed.');
   console.log('Phase 2 Firestore security rules passed.');
 } finally {
   for (const { app, db } of clients) { await terminate(db); await deleteApp(app); }

@@ -48,6 +48,7 @@ export type Run = {
   num?: number;
   ql?: string; // the question's printed label when it isn't its number: a, b for two questions in one numbered line
   ol?: string; // an option letter (A, B, C) in front of an option
+  picked?: number[]; // options or stack: the ones a learner chose, ringed on their own copy
   bold?: boolean;
   italic?: boolean;
   u?: boolean; // underline
@@ -73,8 +74,8 @@ export type Run = {
 export type Block =
   | { kind: 'p'; runs: Run[]; n?: number; heading?: boolean; list?: 'bullet' | 'number'; mark?: string; align?: 'center' | 'right' }
   | { kind: 'box'; words: string[]; label: string }
-  | { kind: 'match'; left: string[]; right: string[]; n: number }
-  | { kind: 'lines'; n: number; count: number; prompt?: string }
+  | { kind: 'match'; left: string[]; right: string[]; n: number; mine?: string[] }
+  | { kind: 'lines'; n: number; count: number; prompt?: string; text?: string } // text: a learner's own answer, written on the lines
   | { kind: 'table'; rows: string[][]; head?: boolean; structure?: { header: boolean; colspan: number; rowspan: number }[][]; cells?: Run[][][] }
   | { kind: 'note'; text: string }
   | { kind: 'pagebreak' }
@@ -103,7 +104,7 @@ export type Paper = 'A4' | 'Letter' | 'A5';
 export type MediaMap = Record<string, { data: string; w: number; h: number }>;
 // Sounds and videos: a QR code that opens them, and their script for the answer key.
 export type MediaInfo = { url: string; svg: string; png: string; title: string; video: boolean; script: string[] };
-export type Options = { lessonStyle?: import('./lessonStyle').LessonStyle; header: boolean; collectionName?: string; fitReportId?: string; mono?: boolean; key: boolean; notes?: boolean; media?: MediaMap; sounds?: Record<string, MediaInfo>; qr?: boolean; taskIds?: string[]; paper?: Paper; accent?: string; className?: string; level?: string; columns?: 1 | 2; marks?: boolean; exam?: boolean; cover?: string; origin?: string; size?: 'standard' | 'large' | 'xl'; clear?: boolean };
+export type Options = { lessonStyle?: import('./lessonStyle').LessonStyle; header: boolean; collectionName?: string; fitReportId?: string; mono?: boolean; key: boolean; notes?: boolean; media?: MediaMap; sounds?: Record<string, MediaInfo>; qr?: boolean; taskIds?: string[]; paper?: Paper; accent?: string; className?: string; level?: string; columns?: 1 | 2; marks?: boolean; exam?: boolean; cover?: string; origin?: string; size?: 'standard' | 'large' | 'xl'; clear?: boolean; learner?: boolean }; // learner: a learner's own copy (its key pages are not "for the teacher")
 
 const abc = (x: string, y: string) => x.localeCompare(y, undefined, { sensitivity: 'base' });
 // The same order every time for the same words (a jumbled sentence stays jumbled the same way).
@@ -129,6 +130,8 @@ const ONLINE: Record<string, string> = { mcq: 'Quiz', reveal: 'Reveal', phonChar
 
 export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').LessonStyle = 'adult'): WsTask {
   t = { ...t, content: dropSourceNumbers(t.content) };
+  // A learner printing their own copy with their answers written in (learnerPrint.ts).
+  const own = (id: unknown) => (t.mine && typeof id === 'string' ? t.mine[id] : undefined);
   const blocks: Block[] = [];
   const activities: ActivityConfig[] = [];
   const activityBlocks: Record<string, Block[]> = {};
@@ -211,15 +214,20 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
             marks++;
             answers.push({ n, text: correct.map((i) => opts[i]).filter(Boolean).join(', ') });
             const printable = opts.map((option, index) => ({ text: option.trim(), index })).filter(option => option.text);
-            if (a.display === 'radio') out.push({ num: n }, { stack: printable.map(option => `${LET[option.index]}  ${option.text}`) });
-            else out.push({ num: n }, { options: printable.map(option => option.text) });
+            const picks = own(a.id)?.picks ?? [];
+            const picked = printable.map((option, k) => (picks.includes(option.index) ? k : -1)).filter((k) => k >= 0);
+            const chosen = picked.length ? { picked } : {};
+            if (a.display === 'radio') out.push({ num: n }, { stack: printable.map(option => `${LET[option.index]}  ${option.text}`), ...chosen });
+            else out.push({ num: n }, { options: printable.map(option => option.text), ...chosen });
             break;
           }
           {
           n++;
           marks++;
           answers.push({ n, text: (a.answers ?? []).join(' / ') });
-          if (a.letters && a.pattern) out.push({ num: n }, { letters: String(a.pattern) });
+          const said = own(a.id)?.text;
+          if (said) out.push({ num: n }, { t: said, italic: true, u: true, ex: true });
+          else if (a.letters && a.pattern) out.push({ num: n }, { letters: String(a.pattern) });
           else out.push({ num: n }, { blank: GAP[String(t.print?.gap)] ?? averageGapWidth });
           if (a.stem) out.push({ t: ' ' }, { t: String(a.stem), bold: true, kw: true, stem: true }, { t: ' ' });
           break;
@@ -232,7 +240,9 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
           n++;
           marks++;
           answers.push({ n, text: a.answer ?? '' });
-          out.push({ num: n }, { blank: GAP[String(t.print?.gap)] ?? averageGapWidth });
+          const said = own(a.id)?.text;
+          if (said) out.push({ num: n }, { t: said, italic: true, u: true, ex: true });
+          else out.push({ num: n }, { blank: GAP[String(t.print?.gap)] ?? averageGapWidth });
           break;
         }
         case 'inlineMedia':
@@ -374,20 +384,24 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
         return;
       case 'match': {
         // Each row is a question, numbered on from the questions before it, as on screen.
-        const pairs: { left: string; right: string }[] = a.pairs ?? [];
+        // A learner's copy without the key has the two sides as they saw them, and no pairs.
+        const open = !Array.isArray(a.pairs) && Array.isArray(a.left);
+        const pairs: { left: string; right: string }[] = open ? (a.left as unknown[]).map((left) => ({ left: String(left ?? ''), right: '' })) : a.pairs ?? [];
         const extras: string[] = a.extras ?? [];
-        const right = [...pairs.map((p) => p.right), ...extras].sort(abc);
+        const right = open ? ((a.right ?? []) as unknown[]).map(String).filter((x) => x.trim()).sort(abc) : [...pairs.map((p) => p.right), ...extras].sort(abc);
         const first = n + 1;
         n += Math.max(1, pairs.length);
         marks += pairs.length;
-        answers.push({ n: first, ...(pairs.length > 1 ? { label: `${first}–${first + pairs.length - 1}` } : {}), text: pairs.map((p, i) => `${first + i} ${LET[right.indexOf(p.right)]}`).join(', ') });
-        cur.push({ kind: 'match', n: first, left: pairs.map((p) => p.left), right });
+        answers.push({ n: first, ...(pairs.length > 1 ? { label: `${first}–${first + pairs.length - 1}` } : {}), text: open ? '' : pairs.map((p, i) => `${first + i} ${LET[right.indexOf(p.right)]}`).join(', ') });
+        const rows = own(a.id)?.rows;
+        cur.push({ kind: 'match', n: first, left: pairs.map((p) => p.left), right, ...(rows ? { mine: pairs.map((_, i) => (rows[i] && right.includes(rows[i]) ? LET[right.indexOf(rows[i])] : '')) } : {}) });
         return;
       }
       case 'mcq': {
         n++;
         const options: string[] = Array.isArray(a.options) ? a.options : [];
-        cur.push({ kind: 'p', runs: [{ num: n }, { t: String(a.prompt || 'Choose an answer.') }, { stack: options.map((option, i) => `${UP[i]}  ${option}`) }], list, mark });
+        const picks = own(a.id)?.picks ?? [];
+        cur.push({ kind: 'p', runs: [{ num: n }, { t: String(a.prompt || 'Choose an answer.') }, { stack: options.map((option, i) => `${UP[i]}  ${option}`), ...(picks.length ? { picked: picks } : {}) }], list, mark });
         if (options[a.correct]) answers.push({ n, text: options[a.correct] });
         return;
       }
@@ -471,9 +485,11 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
         n++;
         marks++;
         answers.push({ n, text: a.sentence ?? '' });
-        const words = seeded(String(a.sentence ?? '').split(/\s+/), String(a.sentence ?? ''));
+        // Without the key a learner's copy has the words as they were mixed for them.
+        const words = a.sentence || !Array.isArray(a.words) ? seeded(String(a.sentence ?? '').split(/\s+/), String(a.sentence ?? '')) : (a.words as unknown[]).map(String);
         cur.push({ kind: 'p', runs: [{ num: n }, { t: words.join(' / '), italic: true }] });
-        cur.push({ kind: 'lines', n, count: 1 });
+        const said = own(a.id)?.text;
+        cur.push({ kind: 'lines', n, count: 1, ...(said ? { text: said } : {}) });
         return;
       }
       case 'writing': {
@@ -487,7 +503,9 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
         const prompt = min && max ? `${min}–${max} words` : min ? `at least ${min} words` : max ? `up to ${max} words` : undefined;
         // The teacher can choose the number of lines, or none (learners write on their own paper).
         const want = t.print?.lines;
-        if (want === 0) {
+        const said = own(a.id)?.text;
+        if (said) cur.push({ kind: 'lines', n, count: typeof want === 'number' && want > 0 ? want : 1, prompt, text: said });
+        else if (want === 0) {
           if (prompt) cur.push({ kind: 'note', text: prompt });
         } else cur.push({ kind: 'lines', n, count: typeof want === 'number' ? want : Math.min(14, Math.max(5, Math.ceil(((words as number) || 100) / 12))), prompt });
         return;
@@ -503,7 +521,8 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
           return;
         }
         n++;
-        const { pub, key } = splitPack(kind, d, 'ws');
+        // A learner's copy without the key is already split: print it as they see it.
+        const { pub, key } = a.printPub ? { pub: d, key: null } : splitPack(kind, d, 'ws');
         if (key) answers.push({ n, text: packAnswerText({ kind: 'pack', t: kind, k: key }, pub) });
         if (key) marks += Math.max(1, scorePack({ kind: 'pack', t: kind, k: key }, undefined).max);
         const pre: Run = { num: n };

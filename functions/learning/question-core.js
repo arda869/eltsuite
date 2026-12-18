@@ -215,8 +215,12 @@ function scoreQuestion(entry, r) {
       return scoreCalendar(entry, r);
   }
 }
+function toMarkIds(qs, key, responses) {
+  return qs.filter((q) => q.type === "writing" && !key[q.id]?.ungraded && isAnswered(responses[q.id])).map((q) => q.id);
+}
 export {
   isAnswered,
   questionIds,
-  scoreQuestion
+  scoreQuestion,
+  toMarkIds
 };

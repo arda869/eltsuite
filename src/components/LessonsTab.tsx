@@ -1,3 +1,4 @@
+import { UiIcon } from './UiIcon';
 import { modeOfItem } from '../lib/lessonMode';
 import { switchLessonMode } from '../lib/lessonModeSwitch';
 import { LessonModeIcon, LessonModeSwitch } from './LessonModeSwitch';
@@ -6,7 +7,7 @@ import { DeckSetup } from '../flash/DeckPlayer';
 import { DEFAULT_USE, type Deck, type DeckUse } from '../flash/deck';
 import { ask, tell } from '../lib/ask';
 import { ShareDialog } from './ShareDialog';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { CopyDialog } from './CopyDialog';
 import { RecapDialog } from './Recap';
@@ -15,6 +16,18 @@ import { addItem, addTopic, deleteItem, deleteTopic, renameTopic, updateItem, up
 import { Chevron } from './Chevron';
 import type { Learner } from '../lib/learners';
 import { tr } from '../lib/terms';
+import { useAuth } from '../lib/auth';
+import { itemProgress, useClassAnswers } from '../lib/reports';
+import { isOnline, usePresence, type Presence } from '../lib/presence';
+import { classNeeds, itemNeeds } from '../lib/needs';
+import { useWaitingInStep } from '../lib/waitingSync';
+import type { AnswerDoc } from '../lib/tasks';
+
+// The kind of each item, shown as an icon tile and named in the line under its title.
+const KIND_LABEL: Record<Item['type'], string> = { lesson: 'Lesson', homework: 'Homework', exam: 'Exam', practice: 'Practice', flashcards: 'Flashcards' };
+const KIND_ICON: Record<Item['type'], string> = { lesson: 'board', homework: 'notebook', exam: 'check', practice: 'task', flashcards: 'bank' };
+const ITEM_KINDS = ['lesson', 'homework', 'exam', 'practice'] as const;
+type RowData = { answers: AnswerDoc[]; byLearner: Map<string, AnswerDoc[]>; learnerIds: string[]; online: Presence[] };
 
 const EYE = (
   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
@@ -218,7 +231,7 @@ function WhenChip({ item, open, onToggle }: { item: Item; open: boolean; onToggl
   );
 }
 
-function ItemRow({ c, item, list, topics, onResults }: { c: ClassDoc; item: Item; list: Item[]; topics: Topic[]; onResults?: (item: Item) => void }) {
+function ItemRow({ c, item, list, topics, onResults, data }: { c: ClassDoc; item: Item; list: Item[]; topics: Topic[]; onResults?: (item: Item) => void; data: RowData }) {
   const [copying, setCopying] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [recap, setRecap] = useState(false);
@@ -253,24 +266,28 @@ function ItemRow({ c, item, list, topics, onResults }: { c: ClassDoc; item: Item
       setBusy(false);
     }
   };
+  // What the learners have done, what waits for marking and who has it open now.
+  const need = itemNeeds(data.answers, item);
+  const progress = item.type === 'flashcards' ? null : itemProgress(item, data.byLearner, data.learnerIds);
+  const here = data.online.filter((p) => p.itemId === item.id);
+  const open = `/class/${c.id}/lesson/${item.id}`;
+  const showProgress = !!progress && progress.of > 0 && (progress.done + progress.started > 0 || (!item.hidden && item.type !== 'lesson'));
   return (
-    <li id={'item-' + item.id} className={'item' + (item.hidden ? ' is-hidden' : '')}>
+    <li id={'item-' + item.id} className={'item' + (item.hidden ? ' is-hidden' : '')} data-type={item.type}>
       {sharing && <ShareDialog what={{ kind: 'lesson', title: item.title, src: { classId: c.id, itemId: item.id }, item: Object.fromEntries(Object.entries(item).filter(([k, v]) => v !== undefined && !['id', 'createdAt', 'updatedAt', 'teachingAt'].includes(k))) }} onClose={() => setSharing(false)} />}
       {copying && <CopyDialog kind="lesson" fromClass={c.id} itemId={item.id} title={item.title} onClose={() => setCopying(false)} onDone={setMsg} />}
-      {item.type === 'flashcards' ? <span className="type type-badge">Flashcards</span> : (
-      <NSelect className="type type-pick" data-type={item.type} value={item.type} aria-label="Type" title="Lesson, homework, exam or practice" onChange={(e) => updateItem(c.id, item.id, { type: e.target.value as Item['type'] })}>
-        <option value="lesson">Lesson</option>
-        <option value="homework">Homework</option>
-        <option value="exam">Exam</option>
-        <option value="practice">Practice</option>
-      </NSelect>
-      )}
-      <Link to={`/class/${c.id}/lesson/${item.id}`} className="title">
-        {modeOfItem(item) && <LessonModeIcon mode={modeOfItem(item)!} />}
-        {item.title}
-        {item.type === 'flashcards' ? <span className="item-meta">{item.deck?.cards.length ?? 0} {item.deck?.cards.length === 1 ? 'card' : 'cards'}</span>
-          : (item.taskCount ?? 0) > 0 && <span className="item-meta">{item.taskCount} {item.taskCount === 1 ? 'task' : 'tasks'}</span>}
-      </Link>
+      <span className="kind-tile" data-type={item.type} aria-hidden="true"><UiIcon name={KIND_ICON[item.type]} size={16} /></span>
+      <span className="item-main">
+        <Link to={open} className="title">
+          {modeOfItem(item) && <LessonModeIcon mode={modeOfItem(item)!} />}
+          {item.title}
+        </Link>
+        <span className="item-sub">
+          <span className="item-kind">{KIND_LABEL[item.type]}</span>
+          {item.type === 'flashcards' ? ` · ${item.deck?.cards.length ?? 0} ${item.deck?.cards.length === 1 ? 'card' : 'cards'}`
+            : (item.taskCount ?? 0) > 0 ? ` · ${item.taskCount} ${item.taskCount === 1 ? 'task' : 'tasks'}` : ' · no tasks yet'}
+        </span>
+      </span>
       <span className="item-move">
         <button type="button" className="icon-btn" aria-label="Move up" title="Move up" disabled={i <= 0} onClick={() => move(-1)}>
           ↑
@@ -286,6 +303,24 @@ function ItemRow({ c, item, list, topics, onResults }: { c: ClassDoc; item: Item
           ))}
           <option value="">Not in a topic</option>
         </NSelect>
+      </span>
+      {/* After the move buttons (which only show on hover and vary in width), so the state sits
+          next to the row's own buttons on every row, whatever its topic. */}
+      <span className="item-state">
+        {need.mark > 0 && <Link className="state-chip wait" data-need="mark" to={open + (need.taskId ? `?task=${encodeURIComponent(need.taskId)}` : '')}>{need.mark} to mark</Link>}
+        {need.corrections > 0 && <Link className="state-chip wait" data-need="corrections" to={open + (need.taskId ? `?task=${encodeURIComponent(need.taskId)}` : '')}>{need.corrections} {need.corrections === 1 ? 'correction' : 'corrections'}</Link>}
+        {here.length > 0 && (
+          <span className="item-here" data-tip={here.map((p) => p.name).join(', ')}>
+            <span className="online-dot" aria-hidden="true" />{here.length} here now
+            <span className="sr-only">: {here.map((p) => p.name).join(', ')}</span>
+          </span>
+        )}
+        {showProgress && progress && (
+          <span className="item-progress" role="img" aria-label={`Done by ${progress.done} of ${progress.of} ${progress.of === 1 ? 'learner' : 'learners'}`}>
+            <span className="item-bar" aria-hidden="true"><i style={{ width: `${Math.round((progress.done / progress.of) * 100)}%` }} /></span>
+            <span aria-hidden="true">Done {progress.done} of {progress.of}</span>
+          </span>
+        )}
       </span>
       <span className="status">{msg || [item.hidden ? 'Hidden from learners' : '', item.locked ? 'Locked' : ''].filter(Boolean).join(' · ')}</span>
       <WhenChip item={item} open={scheduling} onToggle={() => setScheduling((v) => !v)} />
@@ -313,6 +348,18 @@ function ItemRow({ c, item, list, topics, onResults }: { c: ClassDoc; item: Item
         </button>
         {menu && (
           <div className="menu item-menu" role="menu">
+            {item.type !== 'flashcards' && (
+              <>
+                <span className="menu-label" role="presentation">Kind</span>
+                {ITEM_KINDS.map((t) => (
+                  <button key={t} role="menuitemradio" aria-checked={item.type === t} className={'kind-choice' + (item.type === t ? ' on' : '')} onClick={() => (setMenu(false), item.type !== t && void updateItem(c.id, item.id, { type: t }))}>
+                    <span className="kind-tile small" data-type={t} aria-hidden="true"><UiIcon name={KIND_ICON[t]} size={14} /></span>
+                    {KIND_LABEL[t]}
+                  </button>
+                ))}
+                <span className="menu-sep" aria-hidden="true" />
+              </>
+            )}
             {item.type === 'flashcards' ? null : item.type === 'lesson' ? (
               <button role="menuitem" onClick={() => (setMenu(false), setRecap(true))}>
                 Lesson recap…
@@ -422,6 +469,22 @@ export function LessonsTab({ c, topics, items, learners, onTab, onResults }: { c
   const byTopic = (id: string | null) => items.filter((i) => (i.topicId ?? null) === id).sort((a, b) => a.order - b.order);
   const unsorted = items.filter((i) => !i.topicId || !topics.some((t) => t.id === i.topicId)).sort((a, b) => a.order - b.order);
   const nextOrder = (list: { order: number }[]) => (list.length ? Math.max(...list.map((x) => x.order)) + 1 : 0);
+  // Learners' answers and who is here now, for each row and the side panel.
+  const { user } = useAuth();
+  const answers = useClassAnswers(c.id);
+  const presence = usePresence(c.id);
+  const teaches = !!user && (c.teacherId === user.uid || c.coTeachers?.[user.uid]?.role === 'co');
+  useWaitingInStep(c.id, answers, items, teaches);
+  const work = useMemo(() => {
+    const byLearner = new Map<string, AnswerDoc[]>();
+    for (const a of answers) byLearner.set(a.learnerId, [...(byLearner.get(a.learnerId) ?? []), a]);
+    return { answers, byLearner, learnerIds: (learners ?? []).map((l) => l.id) };
+  }, [answers, learners]);
+  // Who is online is worked out on every render: usePresence redraws every 20 seconds, so a
+  // learner who has gone (no heartbeat, no new snapshot) drops off without a reload.
+  const online = presence.filter(isOnline);
+  const onlineKey = online.map((p) => `${p.id}:${p.itemId}`).join(',');
+  const data = useMemo<RowData>(() => ({ ...work, online }), [work, onlineKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="lessons-layout">
@@ -476,7 +539,7 @@ export function LessonsTab({ c, topics, items, learners, onTab, onResults }: { c
             </div>
             <ul className="items">
               {list.map((i) => (
-                <ItemRow key={i.id} c={c} item={i} list={list} topics={sortedTopics} onResults={onResults} />
+                <ItemRow key={i.id} c={c} item={i} list={list} topics={sortedTopics} onResults={onResults} data={data} />
               ))}
             </ul>
             <div className="indent">
@@ -493,7 +556,7 @@ export function LessonsTab({ c, topics, items, learners, onTab, onResults }: { c
           </div>
           <ul className="items">
             {unsorted.map((i) => (
-              <ItemRow key={i.id} c={c} item={i} list={unsorted} topics={sortedTopics} onResults={onResults} />
+              <ItemRow key={i.id} c={c} item={i} list={unsorted} topics={sortedTopics} onResults={onResults} data={data} />
             ))}
           </ul>
           <div className="indent">
@@ -507,7 +570,7 @@ export function LessonsTab({ c, topics, items, learners, onTab, onResults }: { c
         <span className="hint">or <Link to={`/resource-hub?classId=${encodeURIComponent(c.id)}`}>bring one from the Resource Hub</Link></span>
       </div>
     </div>
-    <ClassRail c={c} items={items} learners={learners ?? []} onTab={onTab} />
+    <ClassRail c={c} items={items} learners={learners ?? []} onTab={onTab} data={data} />
     </div>
   );
 }
@@ -538,12 +601,17 @@ function UpNext({ c, items }: { c: ClassDoc; items: Item[] }) {
 }
 
 // The side panel: what needs you, the learners and this month in numbers. Each opens its page.
-function ClassRail({ c, items, learners, onTab }: { c: ClassDoc; items: Item[]; learners: Learner[]; onTab?: (tab: 'learners' | 'reports' | 'discussion') => void }) {
+function ClassRail({ c, items, learners, onTab, data }: { c: ClassDoc; items: Item[]; learners: Learner[]; onTab?: (tab: 'learners' | 'reports' | 'discussion') => void; data: RowData }) {
   const now = Date.now();
   const empty = items.filter((i) => i.type !== 'flashcards' && !i.taskCount);
   const unplanned = items.filter((i) => i.type === 'lesson' && !i.schedule?.at && !i.hidden);
   const dueSoon = items.filter((i) => (i.type === 'homework' || i.type === 'exam') && i.due && i.due > now && i.due < now + 7 * 86400000);
   const needs: { n: number; text: string; go: () => void }[] = [];
+  const waits = classNeeds(data.answers, items);
+  const firstWaiting = (kind: 'mark' | 'corrections') => items.find((i) => itemNeeds(data.answers, i)[kind] > 0);
+  const scrollTo = (i?: Item) => i && document.getElementById('item-' + i.id)?.scrollIntoView({ block: 'center' });
+  if (waits.mark) needs.push({ n: waits.mark, text: waits.mark === 1 ? `answer to mark in “${firstWaiting('mark')?.title ?? ''}”` : 'answers to mark', go: () => scrollTo(firstWaiting('mark')) });
+  if (waits.corrections) needs.push({ n: waits.corrections, text: waits.corrections === 1 ? 'correction waiting' : 'corrections waiting', go: () => scrollTo(firstWaiting('corrections')) });
   if (!learners.length) needs.push({ n: 0, text: 'No learners yet. Share the class code.', go: () => onTab?.('learners') });
   if (empty.length) needs.push({ n: empty.length, text: empty.length === 1 ? `“${empty[0].title}” has no tasks yet` : 'items with no tasks yet', go: () => document.getElementById('item-' + empty[0].id)?.scrollIntoView({ block: 'center' }) });
   if (dueSoon.length) needs.push({ n: dueSoon.length, text: dueSoon.length === 1 ? `“${dueSoon[0].title}” is due this week` : 'pieces of work due this week', go: () => onTab?.('reports') });
@@ -578,12 +646,16 @@ function ClassRail({ c, items, learners, onTab }: { c: ClassDoc; items: Item[]; 
         </h2>
         {learners.length ? (
           <ul className="rail-learners">
-            {learners.slice(0, 8).map((l) => (
-              <li key={l.id}>
-                <span className="rail-face" aria-hidden="true">{l.displayName.trim().charAt(0).toUpperCase()}</span>
-                {l.displayName}
-              </li>
-            ))}
+            {[...learners].sort((a, b) => Number(data.online.some((p) => p.learnerId === b.id)) - Number(data.online.some((p) => p.learnerId === a.id))).slice(0, 8).map((l) => {
+              const on = data.online.some((p) => p.learnerId === l.id);
+              return (
+                <li key={l.id} className={on ? 'is-online' : undefined}>
+                  <span className="rail-face" aria-hidden="true">{l.displayName.trim().charAt(0).toUpperCase()}{on && <span className="online-dot" />}</span>
+                  {l.displayName}
+                  {on && <span className="sr-only"> (online now)</span>}
+                </li>
+              );
+            })}
             {learners.length > 8 && <li className="hint">and {learners.length - 8} more</li>}
           </ul>
         ) : (

@@ -13,6 +13,7 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 import type { JSONContent } from '@tiptap/react';
+import { waitingFlag } from './needs';
 import { db } from './firebase';
 import { hasUnresolvedActivities, splitKey, type AnswerKey, type Responses } from './questions';
 import type { Audience, Dist } from './groups';
@@ -152,10 +153,19 @@ export async function loadKey(classId: string, itemId: string, taskId: string): 
 
 export type Mark = { score: number | null; max?: number; comment: string; crit?: Record<string, number | null> }; // crit: score per rubric criterion
 export type Correction = { status: 'open' | 'resubmitted' | 'approved'; before?: string; at: number };
-export type AnswerDoc = { ungradedIds?: string[]; learnerUid: string; learnerId: string; itemId: string; taskId: string; responses: Responses; checked: boolean; checkedParts?: string[]; score?: number; total?: number; marks?: Record<string, Mark>; corrections?: Record<string, Correction>; submittedAt?: number; examSubmittedMs?: number; late?: boolean; attempts?: number; updatedAt?: { toMillis: () => number } };
+export type AnswerDoc = { ungradedIds?: string[]; learnerUid: string; learnerId: string; itemId: string; taskId: string; responses: Responses; checked: boolean; checkedParts?: string[]; score?: number; total?: number; marks?: Record<string, Mark>; corrections?: Record<string, Correction>; submittedAt?: number; examSubmittedMs?: number; late?: boolean; attempts?: number; updatedAt?: { toMillis: () => number }; toMark?: string[]; waiting?: boolean };
+
+// The answer's "waiting" flag follows each mark and correction, so the Classes list counts
+// only what still needs the teacher (src/lib/needs.ts).
+const waitingPatch = (a: AnswerDoc | undefined, next: Pick<AnswerDoc, 'marks' | 'corrections'>) => {
+  if (!a) return {};
+  const waiting = waitingFlag({ toMark: a.toMark, marks: next.marks ?? a.marks, corrections: next.corrections ?? a.corrections });
+  return waiting === !!a.waiting ? {} : { waiting };
+};
 
 export async function setCorrection(classId: string, taskId: string, learnerUid: string, qid: string, c: Correction) {
-  await updateDoc(answerRef(classId, taskId, learnerUid), { [`corrections.${qid}`]: c });
+  const a = (await getDoc(answerRef(classId, taskId, learnerUid)).catch(() => null))?.data() as AnswerDoc | undefined;
+  await updateDoc(answerRef(classId, taskId, learnerUid), { [`corrections.${qid}`]: c, ...waitingPatch(a, { corrections: { ...(a?.corrections ?? {}), [qid]: c } }) });
 }
 
 // The teacher's mark and comment for a long answer.
@@ -166,7 +176,8 @@ export async function saveMark(classId: string, taskId: string, learnerUid: stri
     const key = await getDoc(keyRef(classId, itemId, taskId));
     if (key.data()?.[qid]?.ungraded) mark = { score: null, comment: mark.comment };
   }
-  await updateDoc(answerRef(classId, taskId, learnerUid), { [`marks.${qid}`]: mark });
+  const a = answer.data() as AnswerDoc | undefined;
+  await updateDoc(answerRef(classId, taskId, learnerUid), { [`marks.${qid}`]: mark, ...waitingPatch(a, { marks: { ...(a?.marks ?? {}), [qid]: mark } }) });
   if (mark.score !== null || mark.comment.trim()) noteFeature('assessment', classId + ':' + taskId + ':' + learnerUid);
 }
 

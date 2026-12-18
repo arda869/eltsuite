@@ -166,6 +166,14 @@ jobs:
 
       - name: Spelling and scoped teaching controls
         run: node --test test/spelling.test.mjs test/coach/*.test.mjs
+      - name: Classes show what needs the teacher (work to mark, corrections)
+        run: node --test test/class-needs.test.mjs && node scripts/sync-learning-core.mjs --check
+      - name: Classes list counts and class page rows (Firebase simulated)
+        run: node test/classes-needs-ui.mjs
+      - name: Learners find their answers when they go back to a lesson (Firebase simulated)
+        run: node test/learner-answers-return-ui.mjs
+      - name: Learners print lessons when the class allows it (Firebase simulated)
+        run: node --test test/learner-print.test.mjs && node test/learner-print-ui.mjs
       - name: Task insertion and spelling journey (Firebase simulated)
         run: node test/tuesday-teaching-ui.mjs
       - name: Gallery, table controls and print layout (Firebase simulated)

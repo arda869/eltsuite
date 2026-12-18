@@ -56,6 +56,8 @@ export type ClassDoc = {
   kind?: ClassKind; // a language class, or a teacher training course
   org?: string; // the organisation it belongs to
   terms?: { learner?: string; learners?: string; teacher?: string; teachers?: string }; // what the class calls its people
+  // Learners may print a lesson as a worksheet; key: and its answer key (firestore.rules reads this).
+  printing?: { learners?: boolean; key?: boolean };
 };
 
 // Messaging for learners: off; only with teachers; in groups the teacher makes; freely with each other.
@@ -141,7 +143,7 @@ export async function createClass(teacherId: string, input: { name: string; leve
   throw new Error('We couldn’t find a free class code. Try again.');
 }
 
-export async function updateClass(c: ClassDoc, patch: Partial<Pick<ClassDoc, 'spelling' | 'name' | 'trainingProfile' | 'learningProfile' | 'level' | 'themeColor' | 'lessonStyle' | 'meeting' | 'status' | 'codes' | 'notebook' | 'cover' | 'teaching' | 'messaging' | 'profile' | 'accounts' | 'nicknames' | 'learnerTools' | 'liveAudio' | 'kind' | 'terms' | 'dates'>>) {
+export async function updateClass(c: ClassDoc, patch: Partial<Pick<ClassDoc, 'spelling' | 'name' | 'trainingProfile' | 'learningProfile' | 'level' | 'themeColor' | 'lessonStyle' | 'meeting' | 'status' | 'codes' | 'notebook' | 'cover' | 'teaching' | 'messaging' | 'profile' | 'accounts' | 'nicknames' | 'learnerTools' | 'liveAudio' | 'kind' | 'terms' | 'dates' | 'printing'>>) {
   const batch = writeBatch(db);
   batch.update(doc(db, 'classes', c.id), patch);
   if (patch.name) batch.update(doc(db, 'classCodes', c.classCode), { className: patch.name });

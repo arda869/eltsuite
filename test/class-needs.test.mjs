@@ -1,0 +1,87 @@
+// What a class shows as waiting for the teacher: work to mark and corrections (SOW-004, 3.08 and 3.09).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { answerNeeds, classNeeds, itemNeeds, needsLabels, waitingChange, waitingFlag } from '../src/lib/needs.ts';
+import { questionIds, toMarkIds } from '../functions/learning/question-core.js';
+import { waitingFor } from '../functions/learning/assessment.js';
+
+const lesson = { id: 'i1', type: 'lesson' };
+const exam = { id: 'ex', type: 'exam', examReleased: false };
+const answer = (over = {}) => ({ itemId: 'i1', taskId: 't1', learnerId: 'one', checked: true, toMark: ['w1'], ...over });
+
+test('long answers to read are written, answered and graded questions', () => {
+  const content = { type: 'doc', content: [
+    { type: 'gap', attrs: { id: 'g1' } },
+    { type: 'writing', attrs: { id: 'w1' } },
+    { type: 'writing', attrs: { id: 'w2' } },
+    { type: 'writing', attrs: { id: 'w3' } },
+  ] };
+  const key = { g1: { kind: 'gap', answers: ['go'] }, w1: { kind: 'writing', model: '' }, w2: { kind: 'writing', model: '' }, w3: { kind: 'writing', model: '', ungraded: true } };
+  const responses = { g1: 'went', w1: 'I went to the park.', w2: '', w3: 'Free writing' };
+  assert.deepEqual(toMarkIds(questionIds(content, responses), key, responses), ['w1']);
+  const rich = { w1: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'A rich answer' }] }] } };
+  assert.deepEqual(toMarkIds(questionIds(content, rich), key, rich), ['w1']);
+  assert.deepEqual(toMarkIds(questionIds(content, {}), key, {}), [], 'nothing written, nothing to mark');
+});
+
+test('the stored flag follows marks and corrections, the same on the server and in the app', () => {
+  const cases = [
+    [['w1'], {}, {}, true],
+    [['w1'], { w1: { score: 4, comment: '' } }, {}, false],
+    [['w1'], { w1: { score: null, comment: 'Good start' } }, {}, true],
+    [[], {}, { g1: { status: 'resubmitted', at: 1 } }, true],
+    [[], {}, { g1: { status: 'open', at: 1 } }, false],
+    [[], {}, { g1: { status: 'approved', at: 1 } }, false],
+    [undefined, undefined, undefined, false],
+  ];
+  for (const [toMark, marks, corrections, want] of cases) {
+    assert.equal(waitingFlag({ toMark, marks, corrections }), want);
+    assert.equal(waitingFor(toMark, marks, corrections), want);
+  }
+});
+
+test('an answer waits for marking only once checked, and a correction once sent back', () => {
+  assert.deepEqual(answerNeeds(answer(), lesson), { mark: true, corrections: 0 });
+  assert.deepEqual(answerNeeds(answer({ checked: false }), lesson), { mark: false, corrections: 0 }, 'still being written');
+  assert.deepEqual(answerNeeds(answer({ marks: { w1: { score: 3, comment: '' } } }), lesson), { mark: false, corrections: 0 });
+  assert.deepEqual(answerNeeds(answer({ toMark: [], corrections: { a: { status: 'resubmitted', at: 1 }, b: { status: 'resubmitted', at: 2 } } }), lesson), { mark: false, corrections: 2 });
+  assert.deepEqual(answerNeeds(answer(), null), { mark: false, corrections: 0 }, 'a deleted lesson asks nothing');
+  assert.deepEqual(answerNeeds(answer({ toMark: undefined }), lesson), { mark: false, corrections: 0 }, 'older answers are read as nothing to mark until reconciled');
+});
+
+test('a handed-in exam waits until its results are released', () => {
+  const handIn = { itemId: 'ex', taskId: '__exam__', learnerId: 'one', checked: false, examSubmittedMs: 5 };
+  assert.equal(answerNeeds(handIn, exam).mark, true);
+  assert.equal(answerNeeds(handIn, { ...exam, examReleased: true }).mark, false);
+  assert.equal(answerNeeds({ ...handIn, examSubmittedMs: undefined }, exam).mark, false);
+});
+
+test('a class adds up its waiting work, and a lesson names the first task to open', () => {
+  const answers = [
+    answer(),
+    answer({ learnerId: 'two', taskId: 't2' }),
+    answer({ learnerId: 'three', marks: { w1: { score: 5, comment: '' } } }),
+    answer({ learnerId: 'four', toMark: [], corrections: { g: { status: 'resubmitted', at: 1 } } }),
+    answer({ itemId: 'gone' }),
+    { itemId: 'ex', taskId: '__exam__', learnerId: 'one', checked: false, examSubmittedMs: 5 },
+  ];
+  assert.deepEqual(classNeeds(answers, [lesson, exam]), { mark: 3, corrections: 1 });
+  assert.deepEqual(classNeeds(answers, { i1: lesson }), { mark: 2, corrections: 1 }, 'items can come as a map');
+  assert.deepEqual(itemNeeds(answers, lesson), { mark: 2, corrections: 1, taskId: 't1' });
+  assert.deepEqual(itemNeeds(answers, exam), { mark: 1, corrections: 0, taskId: null });
+  assert.deepEqual(classNeeds([], [lesson]), { mark: 0, corrections: 0 });
+});
+
+test('labels show only what waits', () => {
+  assert.deepEqual(needsLabels({ mark: 0, corrections: 0, join: 0 }), []);
+  assert.deepEqual(needsLabels({ mark: 2, corrections: 1, join: 3 }).map((l) => l.text), ['2 to mark', '1 correction', '3 requests to join']);
+  assert.deepEqual(needsLabels({ corrections: 3, join: 1 }).map((l) => l.text), ['3 corrections', '1 request to join']);
+});
+
+test('the teacher’s page writes the flag only when it is out of step', () => {
+  assert.equal(waitingChange(answer(), lesson), true, 'older answer without the flag');
+  assert.equal(waitingChange(answer({ waiting: true }), lesson), null);
+  assert.equal(waitingChange(answer({ waiting: true, marks: { w1: { score: 1, comment: '' } } }), lesson), false);
+  assert.equal(waitingChange({ itemId: 'ex', taskId: '__exam__', learnerId: 'one', checked: false, examSubmittedMs: 5, waiting: true }, { ...exam, examReleased: true }), false);
+  assert.equal(waitingChange(answer({ waiting: true }), null), null, 'leave answers to a removed lesson alone');
+});
