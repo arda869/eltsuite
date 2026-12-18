@@ -1,0 +1,188 @@
+// SOW-005 in the mock app: Hub cards show which of the teacher's classes an activity fits (3.06), editors
+// set what it suits, and Adapt for my class works on every Hub activity it can handle, with the cost shown
+// first and each change reviewed before anything is added to a lesson (3.07).
+// node test/hub-fit-ui.mjs                 starts its own mock app
+// BASE=http://127.0.0.1:5305 SHOTS=dir node test/hub-fit-ui.mjs   uses a running one and saves screenshots
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { chromium } from 'playwright';
+
+const port = Number(process.env.HUB_FIT_PORT || 5294);
+const base = process.env.BASE || `http://127.0.0.1:${port}`;
+const shots = process.env.SHOTS || '';
+const server = process.env.BASE ? null : spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--config', 'test/vite.config.ts', '--port', String(port), '--strictPort', '--host', '127.0.0.1'], { stdio: 'pipe' });
+let browser;
+const errors = [];
+const shot = async (target, name) => { if (shots) await target.screenshot({ path: `${shots}/${name}.png` }); };
+
+// Each session has its own browser context: two pages of the mock app in one context share (and overwrite) its stored data.
+async function seeded({ pilot = true, superAdmin = false, phone = false } = {}) {
+  const context = await browser.newContext(phone ? { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true } : { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
+  const p = await context.newPage();
+  p.on('pageerror', error => errors.push(error.message));
+  await p.goto(`${base}/dev.html?seed&as=teacher`);
+  await p.waitForFunction(async () => { if (!window.__mockReady) return false; await window.__mockReady; return !!localStorage.mockdemo; }, null, { timeout: 180000 });
+  await p.waitForLoadState('networkidle');
+  await p.waitForFunction(() => !!localStorage.mockdemo);
+  const demo = await p.evaluate(async ({ pilot }) => {
+    const demo = JSON.parse(localStorage.mockdemo);
+    const seed = await import('/test/hub-fit-seed.ts');
+    await seed.seedFitClasses(demo.classId);
+    await seed.seedFitHub({ pilot });
+    return demo;
+  }, { pilot });
+  if (superAdmin) await p.evaluate(() => { const fs = JSON.parse(localStorage.getItem('mockfs')); fs['superAdmins/teacher@example.com'] = { name: 'Editor', by: 'x', byName: 'The owner', at: Date.now() }; localStorage.setItem('mockfs', JSON.stringify(fs)); });
+  return { p, demo, context };
+}
+const fitText = async (p, title) => (await p.locator('.rh-picked .rh-activity-card', { hasText: title }).locator('.rh-card-fit').innerText()).replace(/\s+/g, ' ').trim();
+
+try {
+  if (server) {
+    let ready = false;
+    for (let attempt = 0; attempt < 160; attempt++) { if (await fetch(base).then(response => response.ok, () => false)) { ready = true; break; } await new Promise(resolve => setTimeout(resolve, 250)); }
+    assert(ready, 'The mock app must start');
+  }
+  browser = await chromium.launch({ executablePath: process.env.SMOKE_BROWSER_PATH || undefined });
+  // 3.06: the class picked in For your classes comes first on every card's fit line.
+  const { p, demo, context } = await seeded();
+  await p.goto(`${base}/resource-hub`);
+  await p.getByRole('heading', { name: 'For your classes' }).waitFor();
+  await p.getByRole('radio', { name: /^B1 Tuesday/ }).click();
+  await p.locator('.rh-picked .rh-activity-card', { hasText: 'Weekend stories' }).waitFor();
+  assert.equal(await fitText(p, 'Weekend stories'), 'Fits B1 Tuesday and A2 Teens');
+  assert.equal(await fitText(p, 'Class habits survey'), 'Fits B1 Tuesday');
+  assert.equal(await fitText(p, 'At the hotel desk'), 'Fits B1 Tuesday and Marta');
+  assert.match(await p.locator('.rh-picked p').first().innerText(), /B1 · 12 learners · Adults · General English/);
+  await p.locator('.rh-picked').scrollIntoViewIfNeeded();
+  await shot(p.locator('.rh-picked'), '3.06-hub-cards-b1-tuesday');
+  // Another class changes the line: why not, then the classes it does fit.
+  await p.getByRole('radio', { name: /^Marta/ }).click();
+  await p.locator('.rh-picked .rh-activity-card', { hasText: 'Should cities ban cars?' }).waitFor();
+  assert.equal(await fitText(p, 'At the hotel desk'), 'Fits Marta and B1 Tuesday');
+  // An activity no editor has checked matches on the level only, and says so.
+  assert.equal(await fitText(p, 'Should cities ban cars?'), 'Fits Marta · Suitability not checked yet');
+  await shot(p.locator('.rh-picked'), '3.06-hub-cards-marta');
+  // Search results carry the same line: a one-to-one class can't do a mingle.
+  await p.getByLabel('Search activities').fill('weekend');
+  const weekend = p.locator('.rh-activity-card', { hasText: 'Weekend stories' }).first();
+  await weekend.waitFor();
+  assert.equal((await weekend.locator('.rh-card-fit').innerText()).replace(/\s+/g, ' ').trim(), 'Not for one-to-one for Marta · Fits B1 Tuesday and A2 Teens');
+  await p.getByLabel('Search activities').fill('');
+
+  // The activity page lists each class, the picked one first.
+  await p.goto(`${base}/resource-hub?activity=otg-064`);
+  const panel = p.locator('.rh-fit-panel');
+  await panel.waitFor();
+  assert.equal(await panel.locator('h2').innerText(), 'Fits Marta');
+  assert.match(await panel.innerText(), /B1 Tuesday · Level a little high/);
+  assert.match(await panel.innerText(), /A2 Teens · Level too high/);
+  assert.match(await panel.innerText(), /Adapt for my class can make it B1/);
+  assert.match(await panel.innerText(), /Suitability not checked yet/);
+  await shot(p.locator('.rh-detail-aside'), '3.06-activity-fit-panel');
+
+  // 3.07: Adapt for my class is on every Hub activity it can handle, not only the first kit.
+  for (const id of ['otp-002', 'otg-061', 'otg-062', 'otg-063', 'otg-064']) {
+    await p.goto(`${base}/resource-hub?activity=${id}`);
+    await p.getByRole('button', { name: '✦ Adapt for my class' }).waitFor({ timeout: 20000 }).catch(() => { throw Error(`Adapt for my class is missing on ${id}`); });
+  }
+  await p.goto(`${base}/resource-hub?activity=otg-062`);
+  await p.getByRole('button', { name: '✦ Adapt for my class' }).click();
+  const dialog = p.getByRole('dialog', { name: 'Class habits survey' });
+  await dialog.waitFor();
+  await dialog.getByRole('button', { name: /^A A2 Teens/ }).click();
+  // A class below the activity's level starts with “Make it A2” chosen, and the cost shows before anything runs.
+  assert.equal(await dialog.getByRole('button', { name: /^Make it A2/ }).getAttribute('aria-pressed'), 'true');
+  assert.match(await dialog.locator('.rh-adapt-cost').innerText(), /Uses 1 AI credit\. Nothing runs until you press Suggest adaptation\./);
+  const suggest = dialog.getByRole('button', { name: /Suggest adaptation/ });
+  assert.match(await suggest.innerText(), /1/);
+  await shot(dialog, '3.07-adapt-cost-before');
+  await p.evaluate(() => localStorage.setItem('mockHubAdapt', JSON.stringify({
+    title: 'Class habits survey · A2', changeSummary: 'Shorter questions about school and home for A2 learners. The survey works the same way.',
+    changes: [
+      { path: '0/content/content/0/attrs/instruction', before: 'Ask five classmates. Record their answers, then describe the results.', after: 'Ask five classmates. Tick their answers. Then say what most people do.' },
+      { path: '0/content/content/0/content/0/attrs/title', before: 'How do you get to work or class?', after: 'How do you get to school?' },
+      { path: '0/content/content/0/content/1/attrs/options/0', before: 'Before 7', after: 'Before 7 o’clock' },
+      { path: '0/content/content/0/content/2/attrs/title', before: 'How often do you cook dinner?', after: 'How often do you help at home?' },
+    ],
+  })));
+  await suggest.click();
+  await dialog.locator('.hub-adapt-review').waitFor();
+  const request = await p.evaluate(() => JSON.parse(localStorage.getItem('mockAiLastRequest')));
+  assert.deepEqual([request.action, request.editionId, request.quickChanges, request.classId], ['resourceAdapt', 'fit-habits', ['level'], 'fit-teens']);
+  assert.match(await dialog.locator('.hub-adapt-count').innerText(), /4 changes, all kept/);
+  // Nothing is in the class yet: the teacher reviews first, and leaves one change out.
+  const before = await p.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('mockfs'))).filter(key => key.startsWith('classes/fit-teens/items/')).length);
+  assert.equal(before, 0);
+  await dialog.getByRole('checkbox', { name: /Keep the change to “Before 7”/ }).uncheck();
+  assert.match(await dialog.locator('.hub-adapt-count').innerText(), /3 of 4 changes kept/);
+  await shot(dialog, '3.07-adapt-review');
+  await dialog.getByRole('button', { name: 'Add it to the class' }).click();
+  await dialog.getByText('Ready in A2 Teens').waitFor();
+  const added = await p.evaluate(() => { const fs = JSON.parse(localStorage.getItem('mockfs')); return Object.entries(fs).filter(([key]) => /^classes\/fit-teens\/items\/[^/]+\/tasks\//.test(key)).map(([, value]) => JSON.stringify(value)).join(' '); });
+  assert.match(added, /How do you get to school\?/);
+  assert.match(added, /How often do you help at home\?/);
+  assert.match(added, /Before 7"/, 'the change the teacher left out is not applied');
+  assert.doesNotMatch(added, /Before 7 o’clock/);
+  const hub = await p.evaluate(() => JSON.stringify(JSON.parse(localStorage.getItem('mockfs'))['resourceHubPublished/fit-habits']));
+  assert.match(hub, /How do you get to work or class\?/, 'the Hub activity is unchanged');
+  await shot(dialog, '3.07-adapt-added');
+
+  await context.close();
+
+  // Phone: the fit line wraps under the card, nothing spills sideways.
+  const { p: pp, context: phone } = await seeded({ phone: true });
+  await pp.goto(`${base}/resource-hub`);
+  await pp.getByRole('heading', { name: 'For your classes' }).waitFor();
+  await pp.getByRole('radio', { name: /^B1 Tuesday/ }).click();
+  const phoneCard = pp.locator('.rh-picked .rh-activity-card', { hasText: 'Weekend stories' });
+  await phoneCard.waitFor();
+  await phoneCard.scrollIntoViewIfNeeded();
+  const spill = await pp.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  assert.ok(spill <= 1, `The Hub spills ${spill}px sideways on a phone`);
+  await shot(phoneCard, '3.06-hub-card-phone');
+  await phone.close();
+
+  // Editors set what an activity suits in Publishing; Save keeps it on the draft and Publish copies it.
+  const editor = await seeded({ superAdmin: true });
+  await editor.p.evaluate(() => {
+    const fs = JSON.parse(localStorage.getItem('mockfs'));
+    fs['sharedDocs/fitl'] = { owner: 'teacher1', ownerName: 'Editor', title: 'Weekend stories', kind: 'lesson', standaloneLesson: true, docKey: 'fitl-key', members: {}, memberIds: [], createdAt: Date.now(), updatedAt: Date.now() };
+    fs['sharedDocs/fitl/tasks/t1'] = { order: 0, kind: 'task', title: 'Find someone who', instructions: 'Stand up and ask.', hidden: false, locked: false, content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Did you go to the cinema?' }] }] } };
+    fs['resourceHubDrafts/fitd'] = { id: 'fitd', title: 'Weekend stories', resourceType: 'activity', collectionId: 'otg', number: '070', summary: 'Find classmates who did each thing.', focus: 'Past simple questions', level: 'A2–B1', minutes: 20, interaction: 'Whole class', prep: 'No prep', mode: 'Face-to-face and online', energy: 2, state: 'draft', revision: 1, publishedRevision: null, publishedAt: null, sections: [], authorUid: 'teacher1', updatedAt: Date.now(), sourceFile: 'fitl' };
+    localStorage.setItem('mockfs', JSON.stringify(fs));
+  });
+  await editor.p.goto(`${base}/resource-hub/admin/fitd`);
+  const field = editor.p.locator('.rhe-suits-field');
+  await field.waitFor();
+  assert.match(await field.innerText(), /Not checked yet/);
+  await field.getByRole('button', { name: /^Learners:/ }).click();
+  await editor.p.getByRole('option', { name: 'Adults' }).click();
+  await editor.p.getByRole('option', { name: 'Teenagers' }).click();
+  await editor.p.keyboard.press('Escape');
+  await field.getByRole('button', { name: /^Class size:/ }).click();
+  await editor.p.getByRole('option', { name: 'Small groups (2–6)' }).click();
+  await editor.p.getByRole('option', { name: 'Classes of 7 or more' }).click();
+  await editor.p.keyboard.press('Escape');
+  assert.equal(await field.getByRole('checkbox').isChecked(), true, 'choosing a kind of class marks it checked');
+  await field.scrollIntoViewIfNeeded();
+  await shot(field, '3.06-editor-suits');
+  await editor.p.getByRole('button', { name: 'Save', exact: true }).click();
+  await editor.p.getByText('Saved.').waitFor();
+  const saved = await editor.p.evaluate(() => JSON.parse(localStorage.getItem('mockfs'))['resourceHubDrafts/fitd'].suits);
+  assert.deepEqual(saved, { learners: ['adults', 'teens'], sizes: ['small', 'large'] });
+  await editor.context.close();
+
+  // Without the AI pilot, the button stays away, as before.
+  const plain = await seeded({ pilot: false });
+  await plain.p.goto(`${base}/resource-hub?activity=otg-062`);
+  await plain.p.getByRole('button', { name: /Copy tasks to a Class/ }).waitFor();
+  assert.equal(await plain.p.getByRole('button', { name: '✦ Adapt for my class' }).count(), 0);
+  void demo;
+  await plain.context.close();
+
+  assert.deepEqual(errors, []);
+  console.log('Hub fit and adapt: passed');
+} finally {
+  await browser?.close();
+  server?.kill();
+}

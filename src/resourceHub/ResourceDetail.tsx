@@ -18,6 +18,7 @@ import { recordResourceMetric } from './usageMetrics';
 import { useNavigate } from 'react-router-dom';
 import { lessonLiveApi } from './lessonLiveApi';
 import { ClassFitPanel } from './ClassFitPanel';
+import { canAdaptActivity } from './hubAdapt';
 import type { FitClass } from './classFit';
 
 type Zoom = 'fit' | 'width' | '100';
@@ -118,7 +119,8 @@ export function ResourceDetail({ activity, collection: collectionOverride, onBac
   };
   const [dialog, setDialog] = useState<'print' | 'copy' | 'adapt' | null>(null);
   const aiEnabled = useAiPilot();
-  const canAdapt = aiEnabled && activity.id === 'otp-002';
+  // Every activity Adapt for my class can handle, not only the first kit (tracker 3.07).
+  const canAdapt = aiEnabled && canAdaptActivity(activity);
   const collection = collectionOverride ?? collectionFor(activity.collectionId);
   const previewCount = previewPages.length;
   const ready = activity.status === 'ready' && previewCount > 0;

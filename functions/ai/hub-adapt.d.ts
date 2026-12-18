@@ -1,0 +1,16 @@
+export type HubAdaptSection = { id?: string; title?: string; audience?: 'learner' | 'teacher'; kind?: string; instructions?: string; printInstructions?: string; instrDoc?: unknown; content?: unknown };
+export type HubAdaptField = { section: number; path: string; text: string; label: string };
+export type HubAdaptChange = { path: string; section: number; label: string; before: string; after: string };
+export const HUB_ADAPT_LIMIT: number;
+export const HUB_ADAPT_MAX_CHANGES: number;
+export const OTP002_FIND_SOMEONE: string;
+export function hubAdaptFields(sections: HubAdaptSection[]): HubAdaptField[];
+export function hubAdaptInput(sections: HubAdaptSection[]): { sections: unknown[]; fields: { path: string; label: string; text: string }[] };
+export function canAdaptSections(sections: HubAdaptSection[] | undefined | null): boolean;
+export function findActivityNode(node: unknown, nodeId: string): { type: string; attrs: Record<string, unknown>; content?: unknown[] } | null;
+export function hubAdaptSections(edition: { sections?: HubAdaptSection[] } | null, options?: { nodeId?: string }): HubAdaptSection[] | null;
+export function otp002FindSomeoneNode(): { type: 'communicativeActivity'; attrs: { id: string; kind: string; instruction: string; settings: Record<string, unknown> }; content: { type: 'pickCard'; attrs: Record<string, unknown>; content: unknown[] }[] };
+export function checkHubAdaptation(sections: HubAdaptSection[], value: unknown): { title: string; changeSummary: string; changes: HubAdaptChange[] };
+export function applyHubChanges<T extends HubAdaptSection>(sections: T[], changes: { path: string; after: string }[]): T[];
+export const HUB_ADAPT_SCHEMA: Record<string, unknown>;
+export const HUB_ADAPT_INSTRUCTIONS: string;

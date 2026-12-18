@@ -145,6 +145,9 @@ jobs:
           node test/a4-fit-ui.mjs
           node test/suite-script-structure-ui.mjs
 
+      - name: Resource Hub fits each class, Adapt for my class and Hub ideas in tasks (Firebase and AI simulated)
+        run: node test/hub-fit-ui.mjs
+
       - name: Multi-page worksheet PDF and Designer figure exports
         run: node test/worksheet-multipage.mjs && node test/worksheet-picture-width.mjs
       - name: Saved coaching history and pinned panel (AI and Firebase simulated)

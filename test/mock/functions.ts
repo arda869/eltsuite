@@ -573,6 +573,21 @@ export const httpsCallable = (_app: unknown, name: string) => async (d: any) => 
     return {data:result};
   }
   localStorage.setItem('mockAiLastRequest',JSON.stringify(d));
+  // Adapt for my class on a published Hub activity, or one communicative activity in it (tracker 3.07, 4.03).
+  // The answer comes from localStorage.mockHubAdapt ({ title, changeSummary, changes }) and is checked the way the server checks it.
+  if (d.action === 'resourceAdapt' && (d.editionId !== undefined || d.nodeId !== undefined)) {
+    const { hubAdaptSections, checkHubAdaptation } = await import('../../functions/ai/hub-adapt.js');
+    const edition = d.editionId ? (await getDoc(doc(db, 'resourceHubPublished', d.editionId))).data() : null;
+    if (d.editionId && !edition) throw Error('This activity isn’t in the Resource Hub any more.');
+    const sections = hubAdaptSections(edition as any, { nodeId: d.nodeId });
+    if (!sections) throw Error('We couldn’t find that activity in the Resource Hub.');
+    await new Promise(resolve => setTimeout(resolve, 250));
+    const fixture = JSON.parse(localStorage.getItem('mockHubAdapt') || 'null');
+    if (!fixture) throw Error('The adaptation could not be prepared. Your original activity is unchanged. Start a new request to try again.');
+    const checked = checkHubAdaptation(sections, fixture);
+    localStorage.setItem('mockHubAdaptCalls', String(Number(localStorage.getItem('mockHubAdaptCalls') || '0') + 1));
+    return { data: { status: 'completed', adaptation: { kind: 'edition', title: checked.title || edition?.title || '', changeSummary: checked.changeSummary, changes: checked.changes.map(({ path, before, after }) => ({ path, before, after })) } } };
+  }
   if(d.action==='memories') return {data:{memories:[{id:'a:q',name:'Alex',text:'I visited Rome last year.',item:'Travel stories',task:'Your experience'}]}};
   const store = JSON.parse(localStorage.getItem('mockAiDrafts') || '{}');
   if(d.action==='mediaStatus') return {data:{media:[]}};

@@ -1,0 +1,21 @@
+/* Before and after for Adapt for my class (tracker 3.07) and Ideas from the Resource Hub (4.03). */
+.hub-adapt-review { display:grid; gap:16px; max-height:500px; overflow:auto; padding:16px; }
+.hub-adapt-count { margin:0; color:var(--muted, #66615b); font:600 12px var(--sans); }
+.hub-adapt-group h5 { margin:0 0 8px; color:#93543d; font:800 11px var(--sans); letter-spacing:.05em; text-transform:uppercase; }
+.hub-adapt-group ul { display:grid; gap:8px; margin:0; padding:0; list-style:none; }
+.hub-adapt-group li { display:grid; grid-template-columns:132px minmax(0,1fr); gap:12px; align-items:start; padding:8px 12px; border:1px solid #e4e0d6; border-radius:10px; background:#fff; }
+.hub-adapt-group li.off { background:#f6f4ef; }
+.hub-adapt-group li.off ins { color:var(--muted, #66615b); text-decoration:line-through; }
+.hub-adapt-group label { display:flex; align-items:center; gap:8px; min-height:30px; color:#4b4941; font:700 12px var(--sans); cursor:pointer; }
+.hub-adapt-group input { width:16px; height:16px; margin:0; accent-color:#68763c; }
+.hub-adapt-diff { display:grid; gap:4px; min-height:30px; padding-top:6px; font:400 13px/1.45 var(--serif, Georgia, serif); }
+.hub-adapt-diff del { color:#8b8478; text-decoration-color:#c9a594; }
+.hub-adapt-diff > span > span { color:#a9a49d; font-family:var(--sans); }
+.hub-adapt-diff ins { color:#2f4a17; text-decoration:none; background:#eef3df; border-radius:4px; padding:0 4px; }
+.rh-adapt-parts { margin:0; padding:0; list-style:none; display:grid; gap:8px; width:min(100%,360px); text-align:left; }
+.rh-adapt-parts li { padding:8px 12px; border:1px solid #e5e0d4; border-radius:8px; background:#fff; font:500 13px var(--sans); }
+:root[data-theme='dark'] .hub-adapt-group li,:root[data-theme='dark'] .rh-adapt-parts li { background:#2c2e29; border-color:#45473f; }
+:root[data-theme='dark'] .hub-adapt-group li.off { background:#25261f; }
+:root[data-theme='dark'] .hub-adapt-diff ins { color:#d7e6b5; background:#3a4528; }
+:root[data-theme='dark'] .hub-adapt-group label { color:inherit; }
+@media (max-width:640px) { .hub-adapt-group li { grid-template-columns:1fr; gap:4px; } .hub-adapt-review { padding:12px; } }
