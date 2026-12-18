@@ -72,6 +72,8 @@ jobs:
         run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-ordinary-media-script-privacy 'node test/media-script-access.mjs'
       - name: Learner discussion timeline and access
         run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-learning-timeline 'node functions/test/learner-discussion-timeline.mjs'
+      - name: Removing old standalone tasks deletes only them and leaves lessons as they were
+        run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-remove-standalone-tasks 'node test/remove-standalone-tasks.mjs'
       - name: Communicative activity contracts and server boundaries
         run: |
           node scripts/sync-communicative-engine.mjs --check
