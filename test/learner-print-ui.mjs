@@ -109,6 +109,15 @@ try {
 
   // Mia gets the Print button without reloading, changes an answer, and prints.
   await printBtn.waitFor();
+  if (shots) {
+    await learner.waitForTimeout(500);
+    await learner.screenshot({ path: `${shots}/note2-learner-print-button.png` });
+    await learner.setViewportSize({ width: 390, height: 844 });
+    await printBtn.scrollIntoViewIfNeeded();
+    await learner.waitForTimeout(500);
+    await learner.screenshot({ path: `${shots}/note2-learner-print-button-phone.png` });
+    await learner.setViewportSize({ width: 1440, height: 900 });
+  }
   await gap.fill('been');
   await learner.evaluate(() => {
     window.__printed = [];
@@ -184,6 +193,10 @@ try {
   assert.match(await viewer.getAttribute('aria-label'), /Holiday stories · Demo class · Worksheet · with the answer key/, 'the file name says the key is in it');
   await viewer.getByRole('button', { name: 'Download', exact: true }).waitFor();
   assert.equal(await viewer.getByRole('button', { name: /Save in My Files/ }).count(), 0, 'no My Files for learners');
+  if (shots) {
+    await learner.waitForTimeout(800);
+    await learner.screenshot({ path: `${shots}/note2-learner-pdf-download.png` });
+  }
   await viewer.getByRole('button', { name: 'Close', exact: true }).click();
   await viewer.waitFor({ state: 'detached' });
   assert.equal(await learner.getByRole('dialog', { name: /isn’t saved in My Files/ }).count(), 0);
@@ -191,6 +204,13 @@ try {
     await learner.setViewportSize({ width: 390, height: 844 });
     await learner.waitForTimeout(300);
     await learner.screenshot({ path: `${shots}/note2-learner-print-dialog-phone.png` });
+    // The viewer as it opens on a phone.
+    await dialog.getByRole('button', { name: 'PDF', exact: true }).click();
+    await viewer.waitFor({ timeout: 60000 });
+    await learner.waitForTimeout(800);
+    await learner.screenshot({ path: `${shots}/note2-learner-pdf-download-phone.png` });
+    await viewer.getByRole('button', { name: 'Close', exact: true }).click();
+    await viewer.waitFor({ state: 'detached' });
     await learner.setViewportSize({ width: 1440, height: 900 });
   }
   await dialog.getByRole('button', { name: 'Close', exact: true }).click();

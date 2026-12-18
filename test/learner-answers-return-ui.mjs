@@ -7,6 +7,7 @@ import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
 
 const port = process.env.RETURN_UI_PORT || '5247';
+const shots = process.env.SHOTS_DIR || '';
 const base = `http://127.0.0.1:${port}`;
 const up = () => fetch(base + '/dev.html').then((r) => r.ok, () => false);
 const server = (await up()) ? null : spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--config', 'test/vite.config.ts', '--port', port, '--host', '127.0.0.1'], { stdio: 'ignore', detached: true });
@@ -16,7 +17,7 @@ const values = (p) => gaps(p).evaluateAll((els) => els.map((e) => e.value));
 try {
   for (let i = 0; i < 120 && !(await up()); i++) await new Promise((r) => setTimeout(r, 500));
   browser = await chromium.launch({ executablePath: process.env.SMOKE_BROWSER_PATH || undefined });
-  const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 } });
+  const ctx = await browser.newContext(shots ? { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 } : { viewport: { width: 1280, height: 860 } });
   teacher = await ctx.newPage();
   teacher.setDefaultTimeout(30000);
   await teacher.goto(base + '/dev.html?seed');
@@ -109,6 +110,13 @@ try {
   await open('Trips we remember', ids.a);
   await learner.waitForFunction(() => [...document.querySelectorAll('input[aria-label^="Question"]')].map((e) => e.value).join() === 'been,went');
   assert.deepEqual(await values(learner), ['been', 'went']);
+  if (shots) {
+    await learner.waitForTimeout(500);
+    await learner.screenshot({ path: `${shots}/note1-answers-return.png` });
+    await learner.setViewportSize({ width: 390, height: 844 });
+    await learner.waitForTimeout(500);
+    await learner.screenshot({ path: `${shots}/note1-answers-return-phone.png` });
+  }
   console.log('PASS: answers stay when a learner goes back to an earlier lesson (saved with the class, not only in the browser), a checked task stays checked, and an archived class keeps every answer. Firebase simulated.');
 } catch (e) {
   console.log(await learner?.locator('body').innerText().catch(() => ''));

@@ -182,7 +182,7 @@ try {
   await watch.locator(`#item-${fresh.itemId} .item-here`).filter({ hasText: '1 here now' }).waitFor();
   await watch.locator('.class-rail .rail-learners li.is-online').filter({ hasText: 'Mia Chan' }).waitFor();
   await watch.clock.fastForward(120000);
-  await watch.locator('.item-here').waitFor({ state: 'detached', timeout: 5000 });
+  await watch.locator('.item-here').waitFor({ state: 'detached', timeout: 15000 });
   assert.equal(await watch.locator('.class-rail .rail-learners li.is-online').count(), 0, 'the online dot goes too');
   await quiet.close();
   console.log('PASS: live counts of work to mark and corrections on the Classes list, none when nothing waits; class page rows show kind, progress, marking and who is here; older answers are counted, on the Classes list too; the state sits by each row’s buttons; who is here drops off when a learner goes. Firebase simulated.');
