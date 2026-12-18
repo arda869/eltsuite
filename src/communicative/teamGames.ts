@@ -9,15 +9,15 @@ import type { ActivityActor, ActivityState } from './state';
 // before it is finished.
 
 export type BoardTurn = { item: string; guesser: string; team: string; result: 'got' | 'skipped' };
-/** Back to the board: the word now on the board (`at`), who is guessing, every word so far and the points. */
-export type BoardGame = { at: number; guesser: string; turns: BoardTurn[]; scores: Record<string, number>; done: boolean };
+/** Back to the board: the word now on the board (`at`), who is guessing, every word so far and the points. `total`: how many words there are, since a learner's device holds only the word on the board. */
+export type BoardGame = { at: number; guesser: string; turns: BoardTurn[]; scores: Record<string, number>; done: boolean; total?: number };
 /** Paired crossword: the grid (no letters) and each learner's half. A learner's own view keeps only their own half and who has the other one. */
 export type CrosswordGame = CrosswordLayout & { roles: Record<string, 'a' | 'b'>; partners?: string[] };
 export type HangmanResult = { item: string; result: 'won' | 'lost' | 'shown' | 'skipped'; wrong: number };
-/** Hangman: the word now (`at`, `item`), the letters tried, the word as learners see it and the words so far. */
+/** Hangman: the word now (`at`, `item`), the letters tried, the word as learners see it and the words so far. `total`: how many words there are, since a learner's device never holds the words to come. */
 export type HangmanGame = {
   at: number; item: string; guessed: string[]; wrong: string[]; pattern: string[]; status: 'playing' | 'won' | 'lost' | 'shown';
-  suggestions: Record<string, string>; results: HangmanResult[]; done: boolean; by?: string;
+  suggestions: Record<string, string>; results: HangmanResult[]; done: boolean; by?: string; total?: number;
 };
 export type GameState = { board?: BoardGame; crossword?: CrosswordGame; hangman?: HangmanGame };
 
@@ -87,7 +87,7 @@ function roleForJoiner(cw: CrosswordGame): 'a' | 'b' {
 
 function hangmanAt(c: ActivityConfig, at: number, results: HangmanResult[]): HangmanGame {
   const item = c.items[at];
-  return { at, item: item?.id ?? '', guessed: [], wrong: [], pattern: hangmanPattern(wordOf(item), []), status: 'playing', suggestions: {}, results, done: !item };
+  return { at, item: item?.id ?? '', guessed: [], wrong: [], pattern: hangmanPattern(wordOf(item), []), status: 'playing', suggestions: {}, results, done: !item, total: c.items.length };
 }
 function finishWord(c: ActivityConfig, hg: HangmanGame, result: HangmanResult['result']) {
   hg.status = result === 'won' ? 'won' : result === 'lost' ? 'lost' : 'shown';
@@ -100,7 +100,7 @@ function finishWord(c: ActivityConfig, hg: HangmanGame, result: HangmanResult['r
 /* ---------- Start, join and moves ---------- */
 
 export function gameStart(c: ActivityConfig, s: ActivityState): void {
-  if (c.kind === 'backToBoard') s.board = { at: 0, guesser: guesserOrder(s.people)[0] ?? '', turns: [], scores: {}, done: !c.items.length };
+  if (c.kind === 'backToBoard') s.board = { at: 0, guesser: guesserOrder(s.people)[0] ?? '', turns: [], scores: {}, done: !c.items.length, total: c.items.length };
   if (c.kind === 'pairedCrossword') s.crossword = { ...crosswordOf(c.items), roles: Object.fromEntries(s.people.map((p, n) => [p.id, n % 2 ? 'b' : 'a'])) };
   if (c.kind === 'hangman') s.hangman = hangmanAt(c, 0, []);
 }

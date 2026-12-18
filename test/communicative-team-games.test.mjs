@@ -231,6 +231,20 @@ test('4.14 in groups or on their own, learners play letters and move on themselv
   }
 });
 
+test('4.12–4.14 every screen counts all the words, though a learner’s device holds only some of them', () => {
+  const c = board();
+  let s = start(c, people);
+  assert.equal(s.board.total, words.length);
+  assert.equal(stateForLearner(c, s, 'mia').board.total, words.length, 'the guesser, who has no cards');
+  assert.equal(stateForLearner(c, s, 'leo').board.total, words.length, 'an explainer, who has one');
+  const h = hangman();
+  s = start(h, people);
+  assert.equal(configForLearner(h, s, 'mia').items.length, 1);
+  assert.equal(stateForLearner(h, s, 'mia').hangman.total, hangWords.length);
+  s = act(h, s, { type: 'hangSkip', at: 0 });
+  assert.equal(stateForLearner(h, s, 'mia').hangman.total, hangWords.length, 'and on the next word');
+});
+
 test('4.12–4.14 a reset starts the game again from the first word', () => {
   const c = hangman();
   let s = start(c, people);

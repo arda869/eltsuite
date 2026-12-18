@@ -43,7 +43,7 @@ function BackToBoard(props: PairStageProps) {
   const { c, s, selfId, teacher, canAct, send, picture, avatar, Private, Wait } = props;
   const b = s.board;
   if (!b) return <Wait title="Waiting for the first word">Your teacher will start the game.</Wait>;
-  const total = c.items.length, guesser = s.people.find(p => p.id === b.guesser);
+  const total = b.total ?? c.items.length, guesser = s.people.find(p => p.id === b.guesser);
   const where = <><b>{b.done ? `All ${plural(total, 'word')} played` : `Word ${b.at + 1} of ${total}`}</b>{guesser && !b.done && <span className="ca-pair-tag open">{guesser.id === selfId ? 'You’re guessing' : `${guesser.name} is guessing`}</span>}</>;
   const word = (item: ActivityItem | undefined) => item ? <div className="ca-tg-word">{item.picture?.src ? picture(item.picture) : null}{wordOf(item) && <span>{wordOf(item)}</span>}</div> : null;
   const history = b.turns.length > 0 && <ol className="ca-tg-turns" aria-label="Words so far">{b.turns.map((t, n) => {
@@ -162,7 +162,7 @@ function Hangman(props: PairStageProps) {
   if (!hg) return <Wait title="Waiting for the first word">Your teacher will start the game.</Wait>;
   const mode = c.settings.mode, lives = livesOf(c), left = Math.max(0, lives - hg.wrong.length);
   const item = c.items.find(i => i.id === hg.item), clue = item?.clue?.trim();
-  const playing = hg.status === 'playing', total = c.items.length;
+  const playing = hg.status === 'playing', total = hg.total ?? c.items.length;
   const learnerPlays = !teacher && mode !== 'class';
   const tally = Object.values(hg.suggestions).reduce<Record<string, number>>((t, l) => ({ ...t, [l]: (t[l] ?? 0) + 1 }), {});
   const mine = hg.suggestions[selfId];

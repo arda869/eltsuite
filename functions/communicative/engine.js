@@ -1033,7 +1033,7 @@ function roleForJoiner(cw) {
 }
 function hangmanAt(c, at, results) {
   const item = c.items[at];
-  return { at, item: item?.id ?? "", guessed: [], wrong: [], pattern: hangmanPattern(wordOf(item), []), status: "playing", suggestions: {}, results, done: !item };
+  return { at, item: item?.id ?? "", guessed: [], wrong: [], pattern: hangmanPattern(wordOf(item), []), status: "playing", suggestions: {}, results, done: !item, total: c.items.length };
 }
 function finishWord(c, hg, result) {
   hg.status = result === "won" ? "won" : result === "lost" ? "lost" : "shown";
@@ -1043,7 +1043,7 @@ function finishWord(c, hg, result) {
   if (hg.at >= c.items.length - 1) hg.done = true;
 }
 function gameStart(c, s) {
-  if (c.kind === "backToBoard") s.board = { at: 0, guesser: guesserOrder(s.people)[0] ?? "", turns: [], scores: {}, done: !c.items.length };
+  if (c.kind === "backToBoard") s.board = { at: 0, guesser: guesserOrder(s.people)[0] ?? "", turns: [], scores: {}, done: !c.items.length, total: c.items.length };
   if (c.kind === "pairedCrossword") s.crossword = { ...crosswordOf(c.items), roles: Object.fromEntries(s.people.map((p, n) => [p.id, n % 2 ? "b" : "a"])) };
   if (c.kind === "hangman") s.hangman = hangmanAt(c, 0, []);
 }
