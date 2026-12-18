@@ -467,7 +467,13 @@ service cloud.firestore {
                       || (get(/databases/$(database)/documents/classes/$(classId)/items/$(itemId)).data.get('type', 'lesson') == 'exam'
                           && get(/databases/$(database)/documents/classes/$(classId)/items/$(itemId)).data.get('examReleased', false) == true)
                       || get(/databases/$(database)/documents/classes/$(classId)/live/state).data.get('revealed', {}).get(taskId, 0) != 0
-                      || get(/databases/$(database)/documents/classes/$(classId)/live/state).data.get('revealedQs', {}).get(taskId, []).size() > 0));
+                      || get(/databases/$(database)/documents/classes/$(classId)/live/state).data.get('revealedQs', {}).get(taskId, []).size() > 0
+                      // The teacher lets this class print lessons with the answer key (Class settings,
+                      // Printing). Never for an exam or an exam task.
+                      || (classData(classId).get('printing', {}).get('learners', false) == true
+                          && classData(classId).get('printing', {}).get('key', false) == true
+                          && get(/databases/$(database)/documents/classes/$(classId)/items/$(itemId)/tasks/$(taskId)).data.get('exam', null) == null
+                          && get(/databases/$(database)/documents/classes/$(classId)/items/$(itemId)).data.get('type', 'lesson') != 'exam')));
             allow write: if teachesClass(classId) || editsItem(classId, itemId);
           }
         }
@@ -519,8 +525,11 @@ service cloud.firestore {
             || (validEngagement(request.resource.data)
               && request.resource.data.engagement.activeMs >= resource.data.get('engagement', {}).get('activeMs', 0)
               && request.resource.data.engagement.activeMs <= resource.data.get('engagement', {}).get('activeMs', 0) + 3600000));
-        // The teacher only adds marks and comments.
-        allow update: if teachesClass(classId) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['marks', 'corrections']);
+        // The teacher only adds marks and comments, and keeps the "waiting" flag (and the list
+        // of long answers to read, for answers checked before it was kept) in step with them.
+        allow update: if teachesClass(classId) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['marks', 'corrections', 'waiting', 'toMark'])
+          && request.resource.data.get('waiting', false) is bool
+          && (!('toMark' in request.resource.data) || (request.resource.data.toMark is list && request.resource.data.toMark.size() <= 500));
         allow delete: if teachesClass(classId);
       }
 

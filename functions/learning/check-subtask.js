@@ -1,6 +1,7 @@
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
-import { isAnswered, questionIds, scoreQuestion } from './question-core.js';
+import { isAnswered, questionIds, scoreQuestion, toMarkIds } from './question-core.js';
+import { waitingFor } from './assessment.js';
 
 const subTasksOf = (content) => {
   const found = [];
@@ -82,7 +83,8 @@ export async function checkSubTaskForLearner(db, auth, data, now = Date.now()) {
           const s = scoreQuestion(fullKey[q.id], Object.hasOwn(checkedResponses, q.id) ? checkedResponses[q.id] : responses[q.id]);
           return { score: sum.score + s.got, total: sum.total + s.max };
         }, { score: 0, total: 0 });
-        Object.assign(update, totals, { checked: true, submittedAt: now, attempts: (answer.get('attempts') ?? 0) + 1 });
+        const toMark = toMarkIds(allQuestions, fullKey, responses);
+        Object.assign(update, totals, { toMark, waiting: waitingFor(toMark, answer.get('marks'), answer.get('corrections')), checked: true, submittedAt: now, attempts: (answer.get('attempts') ?? 0) + 1 });
       }
       tx.update(answerRef, update);
     }
