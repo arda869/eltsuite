@@ -1,7 +1,7 @@
 // All versions in one PDF (SOW-002, 3.17): Worksheet A, then B, then C, each starting on a new page
 // with its letter, its own page numbers and its own answer key. Worksheet PDFs, and the Resource Hub
 // print packs made from them, carry the words as hidden text, so they can be searched and copied
-// (pdfText.ts).
+// (pdfText.ts). So do Resource Hub kits made of page pictures (read on the device) and Collab documents.
 // Run: node test/worksheet-all-versions.mjs (STYLE_BASE=http://localhost:5302 to use a running Vite).
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -132,4 +132,21 @@ try {
     assert.deepEqual(kit.steps, Array.from({ length: kit.learner }, (_, i) => `${i + 1}/${kit.learner}`), 'each page is read once, however many copies, and the reading is reported as it goes');
   } finally { await kitPdf.destroy(); }
   console.log('PASS: a Resource Hub kit made of page pictures has its words read and kept as searchable text');
+
+  // A Collab document's PDF is a picture of each page too: every page keeps its own words.
+  const collab = await page.evaluate(async () => {
+    const { htmlToPdf } = await import('/src/lib/folderExport.ts');
+    const lines = Array.from({ length: 60 }, (_, i) => `<p>Line ${i + 1} of the long reading about the lighthouse keeper.</p>`).join('');
+    return Array.from(await htmlToPdf('<h1>Harbour walk</h1><p>The ferry leaves the old harbour at nine.</p>' + lines, null, undefined, 'Harbour walk'));
+  });
+  const collabPdf = await getDocument({ data: new Uint8Array(collab), useSystemFonts: true }).promise;
+  try {
+    assert(collabPdf.numPages >= 2, 'the long Collab document runs over more than one page');
+    const texts = [];
+    for (let n = 1; n <= collabPdf.numPages; n++) texts.push(await textOf(collabPdf, n));
+    assert(/The ferry leaves the old harbour at nine\./.test(texts[0]), 'A Collab PDF can be searched: ' + texts[0].slice(0, 120));
+    assert(texts.every((t) => /of the long reading about the lighthouse keeper/.test(t)), 'Every page of a Collab PDF keeps its words');
+    for (const n of [1, 30, 60]) assert.equal(texts.filter((t) => new RegExp(`Line ${n} of the long`).test(t)).length, 1, `line ${n} is in the Collab PDF once, on its own page`);
+  } finally { await collabPdf.destroy(); }
+  console.log('PASS: a Collab document PDF has selectable, searchable text on every page');
 } finally { await browser?.close(); server?.kill('SIGTERM'); }
