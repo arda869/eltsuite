@@ -72,7 +72,7 @@ export function ScoreRanges({ questions, profiles, onChange }: { questions: Surv
         </div>
       ))}
       <button type="button" className="btn link small" style={{ alignSelf: 'flex-start' }} disabled={profiles.length >= MAX_PROFILES} onClick={add}>
-        + Score range
+        Add a score range
       </button>
       {issues.length > 0 && (
         <ul className="sv-range-issues" role="status">
