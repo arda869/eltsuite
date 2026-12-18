@@ -186,7 +186,8 @@ try {
     await mia.locator('.ca-wait').waitFor({ state: 'hidden' });
     if (k.kind === 'findSomeone') {
       await mia.getByRole('button', { name: 'Add a name', exact: true }).first().click();
-      await mia.getByRole('button', { name: /^Leo/ }).click();
+      // The classmate is picked from the Choose a classmate window's list.
+      await mia.getByRole('dialog', { name: 'Choose a classmate' }).getByRole('option', { name: /Leo/ }).click();
       await t.locator('.ca-class-summary').getByText(/Leo/).first().waitFor();
     } else if (k.kind === 'survey') {
       await Promise.all([mia.getByRole('radio', { name: 'Bus', exact: true }).first().click(), leo.getByRole('radio', { name: 'Walk', exact: true }).first().click()]);
