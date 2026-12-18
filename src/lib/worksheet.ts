@@ -11,6 +11,7 @@ import { panelsAttrs } from './picturePanels';
 import type { Figure } from '../design/figures';
 import { paperPlacement, PIC_PAPER_MM, type PaperPlacement } from './paperPlacement';
 import { calAttrs, calDays, calendarKeyText, scoreCalendar, type CalSlot } from './calendar';
+import { isPair, pairFree, pairShared, pairSlotLabel } from './calendarPair';
 import { clockAttrs, clockKeyText, formatTime, parseTime, timeWords } from './clock';
 import { isScored, optionLetter } from './surveyScore';
 import { scoredForm, scorePaperLines, type FormScore } from './surveyPaper';
@@ -703,8 +704,9 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
         const cal = calAttrs(a);
         if (cal.mode !== 'read') {
           n++;
-          const key = { kind: 'calendar' as const, slots: Object.fromEntries(cal.slots.filter((x: CalSlot) => x.blank && !x.example).map((x: CalSlot) => [x.id, x.answers ?? []])), expect: cal.expect, review: cal.review };
-          const text = calendarKeyText(cal, key);
+          const key = { kind: 'calendar' as const, slots: Object.fromEntries(cal.slots.filter((x: CalSlot) => x.blank && !x.example).map((x: CalSlot) => [x.id, x.answers ?? []])), expect: cal.expect, review: cal.review, ...(isPair(cal) ? { pair: true } : {}) };
+          const shared = isPair(cal) ? pairShared(pairFree(cal)) : [];
+          const text = isPair(cal) ? (shared.length === 1 ? `Both learners are free: ${pairSlotLabel(cal, shared[0])}` : '') : calendarKeyText(cal, key);
           if (text) answers.push({ n, text });
           marks += scoreCalendar(key, undefined).max;
           cur.push({ kind: 'calendar', attrs: { ...a, slots: cal.slots.map((x: CalSlot) => (x.blank && !x.example ? { ...x, answers: [] } : x)), expect: [] }, n });

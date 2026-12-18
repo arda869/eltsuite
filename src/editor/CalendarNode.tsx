@@ -19,40 +19,23 @@ import './calendar.css';
 // open-ended version is reviewed rather than marked. A shared group calendar is optional.
 // Each Learner A/B version is its own task, so each learner's clues stay in their own version.
 
-// The grid ------------------------------------------------------------------------------
-
-type CellProps = { day: number; time: string };
-function Grid({ a, renderCell, className = '' }: { a: CalAttrs; renderCell: (c: CellProps) => React.ReactNode; className?: string }) {
-  const days = calDays(a), times = calTimes(a);
-  if (a.view === 'month') {
-    return (
-      <div className={'cal-grid cal-month ' + className} role="grid" aria-label={a.title || 'Calendar'}>
-        {SHORT.map(d => <span key={d} className="cal-dow" role="columnheader">{d}</span>)}
-        {days.map((d, i) => <div key={i} className={'cal-cell cal-mcell' + (d.outside ? ' outside' : '')} role="gridcell" aria-label={d.label}><span className="cal-date">{d.short}</span>{renderCell({ day: i, time: '' })}</div>)}
-      </div>
-    );
-  }
-  return (
-    <div className={'cal-grid cal-' + a.view + ' ' + className} role="grid" aria-label={a.title || 'Calendar'} style={{ ['--cal-cols' as string]: days.length }}>
-      <span className="cal-corner" />
-      {days.map((d, i) => <span key={i} className="cal-dow" role="columnheader" title={d.label}>{a.view === 'day' ? d.label : d.short}</span>)}
-      {times.map(t => (
-        <div key={t} className="cal-row" role="row">
-          <span className="cal-time" role="rowheader">{timeLabel(t)}</span>
-          {days.map((d, i) => <div key={i} className="cal-cell" role="gridcell" aria-label={`${d.label}, ${timeLabel(t)}`}>{renderCell({ day: i, time: t })}</div>)}
-        </div>
-      ))}
-    </div>
-  );
-}
+import { Grid, type CellProps } from './CalendarGrid';
+import { CalendarPair, PairWeeks, type PairContext } from './CalendarPair';
+import { isPair, pairFree, pairIssues, pairLength, pairShared, pairSlotLabel, slotId } from '../lib/calendarPair';
 const slotsAt = <T extends { day: number; time: string }>(slots: T[], c: CellProps): T[] => slots.filter(s => s.day === c.day && (s.time === c.time || (!c.time && !s.time)));
 
 // Learners ----------------------------------------------------------------------------
 
-export function CalendarQuestion({ attrs, value, onChange, disabled, result, hideAnswers, me, num }: {
+type QuestionProps = {
   attrs: Record<string, unknown>; value: unknown; onChange?: (v: CalResponse) => void; disabled?: boolean;
-  result?: CalKey | null; hideAnswers?: boolean; me?: BoardMe; num?: React.ReactNode;
-}) {
+  result?: CalKey | null; hideAnswers?: boolean; me?: BoardMe; num?: React.ReactNode; pair?: PairContext;
+};
+export function CalendarQuestion(props: QuestionProps) {
+  // Find a time together has its own learner view: one private week per learner.
+  if (isPair(props.attrs)) return <CalendarPair attrs={props.attrs} value={props.value} onChange={props.onChange} disabled={props.disabled} ctx={props.pair} num={props.num} />;
+  return <CalendarSlots {...props} />;
+}
+function CalendarSlots({ attrs, value, onChange, disabled, result, hideAnswers, me, num }: QuestionProps) {
   const a = calAttrs(attrs);
   const v = calResponse(value);
   const [adding, setAdding] = useState<CellProps | null>(null);
@@ -120,6 +103,7 @@ function CalendarView({ node, updateAttributes, deleteNode, editor, getPos, sele
   const addAt = (c: CellProps) => { const s: CalSlot = { id: newId(), day: c.day, time: c.time, text: '', blank: a.mode === 'slots', locked: true }; setSlots([...a.slots, s]); setSel(s.id); };
   const days = useMemo(() => calDays(a), [a.view, a.start, a.days, a.weekday]); // eslint-disable-line react-hooks/exhaustive-deps
   const times = calTimes(a);
+  const pair = isPair(a);
   const cell = (c: CellProps) => (
     <>
       {slotsAt(a.slots, c).map(s => (
@@ -138,15 +122,17 @@ function CalendarView({ node, updateAttributes, deleteNode, editor, getPos, sele
         <Grip editor={editor} getPos={getPos} />
         <span className="block-label">Calendar</span>
         <span className="seg small-seg" role="radiogroup" aria-label="What learners do">
-          {([['read', 'Read only'], ['slots', 'Fill the slots'], ['create', 'Add events']] as const).map(([k, l]) => <button key={k} type="button" role="radio" aria-checked={a.mode === k} className={a.mode === k ? 'on' : ''} onClick={() => set({ mode: k })}>{l}</button>)}
+          {([['read', 'Read only'], ['slots', 'Fill the slots'], ['create', 'Add events']] as const).map(([k, l]) => <button key={k} type="button" role="radio" aria-checked={a.mode === k && !pair} className={a.mode === k && !pair ? 'on' : ''} onClick={() => set({ mode: k, pair: a.pair ? { free: pairFree(a), off: true } : null })}>{l}</button>)}
+          <button type="button" role="radio" aria-checked={pair} className={pair ? 'on' : ''} onClick={() => set({ mode: 'slots', view: a.view === 'month' ? 'week' : a.view, pair: { free: pairFree(a) } })}>Find a time together</button>
         </span>
         <button type="button" className="remove" style={{ marginLeft: 'auto' }} onClick={deleteNode}>Remove</button>
       </div>
       <input className="cal-title-in" value={a.title} placeholder="Title, for example: My week" aria-label="Calendar title" onChange={e => set({ title: e.target.value })} onKeyDown={stop} />
       <div className="cal-settings">
-        <label>View<NSelect value={a.view} onChange={e => set({ view: e.target.value as CalView })}><option value="day">Day</option><option value="week">Week</option><option value="month">Month</option></NSelect></label>
+        <label>View<NSelect value={a.view} onChange={e => set({ view: e.target.value as CalView })}><option value="day">Day</option><option value="week">Week</option>{!pair && <option value="month">Month</option>}</NSelect></label>
         <label>Dates<NSelect value={a.start ? 'dated' : 'undated'} onChange={e => set({ start: e.target.value === 'dated' ? new Date().toISOString().slice(0, 10) : '' })}><option value="undated">{a.view === 'month' ? 'Undated (five weeks)' : 'Undated practice week'}</option><option value="dated">Real dates</option></NSelect></label>
         {a.start && <label>{a.view === 'month' ? 'Month of' : 'Starts on'}<input type="date" value={a.start} onChange={e => set({ start: e.target.value })} onKeyDown={stop} /></label>}
+        {pair && <label className="cal-pair-len">Meeting<span>{pairLength(a.step)}, one slot</span></label>}
         {a.view === 'week' && <label>Days<NSelect value={String(a.days)} onChange={e => set({ days: Number(e.target.value) })}><option value="5">Five (Monday to Friday)</option><option value="7">Seven</option></NSelect></label>}
         {a.view === 'day' && !a.start && <label>Day<NSelect value={String(a.weekday)} onChange={e => set({ weekday: Number(e.target.value) })}>{WEEKDAYS.map((d, i) => <option key={d} value={i}>{d}</option>)}</NSelect></label>}
         {a.view !== 'month' && <>
@@ -163,6 +149,7 @@ function CalendarView({ node, updateAttributes, deleteNode, editor, getPos, sele
           <button type="button" role="tab" aria-selected={tab === 'key'} className={tab === 'key' ? 'on' : ''} onClick={() => setTab('key')}>Agreed times (answer key)</button>
         </span>
       )}
+      {pair ? <PairSetup a={a} onChange={free => set({ pair: { free } })} /> : <>
       <Grid a={a} renderCell={cell} className="cal-editing" />
       {slot && tab === 'setup' ? (
         <div className="cal-slot-edit">
@@ -195,7 +182,20 @@ function CalendarView({ node, updateAttributes, deleteNode, editor, getPos, sele
       ) : (
         <span className="hint cal-hint">{a.mode === 'read' ? 'Click + to add an event. Learners see the calendar as it is.' : a.mode === 'slots' ? 'Click + to add an event or a blank. Blanks can accept more than one answer, or offer choices.' : 'Click + to add a locked example. Learners add their own events at any time.'}</span>
       )}
+      </>}
     </NodeViewWrapper>
+  );
+}
+
+/** Find a time together: the two weeks, where they meet, and what still needs changing. */
+function PairSetup({ a, onChange }: { a: CalAttrs; onChange: (free: { A: string[]; B: string[] }) => void }) {
+  const free = pairFree(a), issues = pairIssues(a, free), shared = pairShared(free);
+  return (
+    <>
+      <span className="hint cal-hint">Click a time to make it free or busy for each learner. Leave exactly one time when both are free. Each learner sees only their own week, and the pair is done when both confirm the same time.</span>
+      <PairWeeks a={a} onChange={onChange} />
+      <p className={'cal-pair-check' + (issues.length ? ' issue' : '')} role="status">{issues.length ? issues[0] : `Both learners are free on ${pairSlotLabel(a, shared[0])}. That’s the time they should agree.`}</p>
+    </>
   );
 }
 
@@ -204,7 +204,7 @@ export const CalendarNode = Node.create({
   group: 'block',
   atom: true,
   draggable: true,
-  addAttributes: () => Object.fromEntries(Object.entries(newCalendar().attrs).map(([k, v]) => [k, { default: v }])),
+  addAttributes: () => ({ ...Object.fromEntries(Object.entries(newCalendar().attrs).map(([k, v]) => [k, { default: v }])), pair: { default: null } }),
   parseHTML: () => [{ tag: 'div[data-calendar]' }],
   renderHTML: ({ HTMLAttributes }) => ['div', mergeAttributes(HTMLAttributes, { 'data-calendar': '' })],
   addNodeView: () => ReactNodeViewRenderer(CalendarView),
@@ -214,6 +214,14 @@ export const CalendarNode = Node.create({
 
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 /** The printed calendar: hairline rows, the day names in the label face, blanks as lines to write on. */
+const SCISSORS = '<span class="scissors"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.6 7.6 20 18M8.6 16.4 20 6"/></svg></span>';
+/** Find a time together on paper: Learner A's card on top, Learner B's below, a dashed line to cut between. */
+function pairPaperHtml(a: CalAttrs, title: string): string {
+  const days = calDays(a), times = calTimes(a), free = pairFree(a);
+  const card = (role: 'A' | 'B') => `<div class="cal-pp-card"><p class="cal-pp-head"><b class="cal-pp-role">Learner ${role}</b> Find a time to meet your partner for ${pairLength(a.step)}. Ask and answer. Don’t show your partner this card.</p><table class="cal-p-week"><thead><tr><th></th>${days.map(d => `<th>${esc(a.view === 'day' ? d.label : d.short)}</th>`).join('')}</tr></thead><tbody>${times.map(t => `<tr><th>${esc(timeLabel(t))}</th>${days.map((_, i) => free[role].includes(slotId(i, t)) ? '<td class="cal-pp-free">Free</td>' : '<td class="cal-pp-busy">Busy</td>').join('')}</tr>`).join('')}</tbody></table><p class="cal-pp-write">We agreed: <span></span></p></div>`;
+  return `<div class="cal-p cal-pp">${title}${card('A')}<div class="cal-pp-cut" aria-hidden="true">${SCISSORS}</div>${card('B')}</div>`;
+}
+
 export function calendarPaperHtml(attrs: Record<string, unknown>, n?: number): string {
   const a = calAttrs(attrs);
   const days = calDays(a), times = calTimes(a);
@@ -221,6 +229,7 @@ export function calendarPaperHtml(attrs: Record<string, unknown>, n?: number): s
     ? `<span class="cal-p-blank">${s.options?.length ? `<small>${esc(s.options.join(' / '))}</small>` : ''}</span>`
     : `<span class="cal-p-ev${s.example ? ' ex' : ''}">${esc(s.example ? s.answers?.[0] ?? s.text : s.text)}</span>`).join('');
   const title = a.title || n ? `<p class="cal-p-title">${n ? `<b class="qn">${n}</b> ` : ''}${esc(a.title)}</p>` : '';
+  if (isPair(a) && a.view !== 'month') return pairPaperHtml(a, title);
   if (a.view === 'month') {
     return `<div class="cal-p">${title}<table class="cal-p-month"><thead><tr>${SHORT.map(d => `<th>${d}</th>`).join('')}</tr></thead><tbody>${Array.from({ length: days.length / 7 }, (_, w) => `<tr>${days.slice(w * 7, w * 7 + 7).map((d, i) => `<td class="${d.outside ? 'out' : ''}"><b>${esc(d.short)}</b>${cell(w * 7 + i, '')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
   }

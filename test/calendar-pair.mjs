@@ -2,10 +2,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { build } from 'esbuild';
+import { newImportElement } from '../functions/ai/import-types.js';
+import { nativeImportedElements } from '../functions/ai/import-elements.js';
+import { checkImportElements } from '../functions/ai/import-validation.js';
 
-const bundle = await build({ stdin: { contents: "export * from './src/lib/calendarPair.ts'; export * from './src/lib/calendar.ts'; export { splitKey, mergeKey, scoreQuestion, isAnswered, questionIds } from './src/lib/questions.ts';", resolveDir: process.cwd(), loader: 'ts' }, bundle: true, write: false, format: 'esm', platform: 'node' });
+const bundle = await build({ stdin: { contents: "export * from './src/lib/calendarPair.ts'; export * from './src/lib/calendar.ts'; export { splitKey, mergeKey, scoreQuestion, isAnswered, questionIds } from './src/lib/questions.ts'; export { toSuiteScript, parseSuiteScript } from './src/lib/suiteScript.ts';", resolveDir: process.cwd(), loader: 'ts' }, bundle: true, write: false, format: 'esm', platform: 'node' });
 const m = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].text).toString('base64'));
-const { calAttrs, pairIssues, pairSlots, pairShared, pairStep, pairView, newPairState, pairSlotLabel, pairSignature, PAIR_STALE, splitKey, mergeKey, scoreQuestion, isAnswered, questionIds } = m;
+const { toSuiteScript, parseSuiteScript, calAttrs, pairIssues, pairSlots, pairShared, pairStep, pairView, newPairState, pairSlotLabel, pairSignature, PAIR_STALE, splitKey, mergeKey, scoreQuestion, isAnswered, questionIds } = m;
 
 // The sample week: Monday to Friday, 2 pm to 6 pm, one hour; Wednesday at 4 pm is the only shared hour.
 const A = ['0@14:00', '0@17:00', '1@15:00', '2@16:00', '3@14:00', '3@17:00', '4@15:00'];
@@ -76,6 +79,13 @@ test('saving keeps both weeks out of the learners’ copy and the answer key, an
   assert.deepEqual(activities['cal-cal1'].attrs.free, free);
   const teacherKey = { ...key, 'cal-cal1': { kind: 'activity', node: activities['cal-cal1'] } };
   assert.deepEqual(mergeKey(pub, teacherKey).content[0].attrs.pair, { free });
+  // Weeks set aside while the teacher tries another mode stay with the teacher, in every mode.
+  for (const mode of ['slots', 'read', 'create']) {
+    const off = splitKey({ type: 'doc', content: [{ type: 'calendar', attrs: { ...attrs(), mode, pair: { free, off: true } } }] });
+    assert.equal(off.content.content[0].attrs.pair, null); assert.equal(off.key.cal1?.pair, undefined);
+    for (const slot of [...A, ...B]) assert.ok(!JSON.stringify(off.content).includes(slot), `${mode}: ${slot} stays out of the learners’ copy`);
+    assert.deepEqual(mergeKey(off.content, { ...off.key, 'cal-cal1': { kind: 'activity', node: off.activities['cal-cal1'] } }).content[0].attrs.pair, { free, off: true });
+  }
   // An ordinary slots calendar is unchanged.
   const plain = splitKey({ type: 'doc', content: [{ type: 'calendar', attrs: calAttrs({ id: 'c2', mode: 'slots', slots: [{ id: 's', day: 0, time: '09:00', text: '', blank: true, answers: ['Gym'] }] }) }] });
   assert.equal(plain.key.c2.pair, undefined); assert.equal(plain.content.content[0].attrs.pair, undefined); assert.deepEqual(plain.activities, {});
@@ -89,4 +99,31 @@ test('scoring: one point once both have confirmed, recorded by the server', () =
   assert.equal(isAnswered({ cal: { s: {}, e: [] } }), false);
   const { content: pub } = splitKey({ type: 'doc', content: [{ type: 'calendar', attrs: attrs() }] });
   assert.deepEqual(questionIds(pub, {}).map(q => q.id), ['cal1']);
+});
+
+test('import makes a Find a time together question whose weeks stay with the teacher', () => {
+  const e = newImportElement('calendar-pair');
+  Object.assign(e.data, { title: 'Find a time together', days: 5, from: 14, to: 18, freeA: A, freeB: B });
+  assert.deepEqual(checkImportElements([e], false).filter(x => /Find a time/.test(x)), []);
+  const made = nativeImportedElements([e], 'imp');
+  const cal = made.content.find(n => n.type === 'calendar');
+  assert.equal(cal.attrs.mode, 'slots'); assert.deepEqual(cal.attrs.pair, {});
+  assert.deepEqual(Object.values(made.activities)[0].attrs.free, free);
+  assert.equal(made.key[cal.attrs.id].pair, true);
+  for (const slot of [...A, ...B]) assert.ok(!JSON.stringify(made.content).includes(slot) && !JSON.stringify(made.key).includes(slot));
+  e.data.freeB = B.filter(x => x !== '2@16:00');
+  assert.ok(checkImportElements([e], false).some(x => /exactly one time when both are free/.test(x)));
+});
+
+test('SuiteScript writes and reads the pair, and refuses times that aren’t on the calendar', () => {
+  const content = [{ type: 'calendar', attrs: { ...attrs(), id: 'suiteScript', spellingOverride: false, noCorrectAnswer: false } }];
+  const text = toSuiteScript(content);
+  assert.match(text, /pair: \{"free":\{"A":\["0@14:00"/);
+  const parsed = parseSuiteScript(text);
+  assert.deepEqual(parsed.errors, []);
+  assert.deepEqual(parsed.content[0].attrs.pair, { free });
+  const plain = parseSuiteScript(toSuiteScript([{ type: 'calendar', attrs: { ...calAttrs({ id: 'suiteScript', mode: 'slots' }), spellingOverride: false, noCorrectAnswer: false, pair: null } }]));
+  assert.equal(plain.content[0].attrs.pair, null);
+  assert.match(parseSuiteScript(text.replace('"0@14:00"', '"6@14:00"')).errors.join(' '), /not on this calendar/);
+  assert.match(parseSuiteScript(text.replace('mode: "slots"', 'mode: "read"')).errors.join(' '), /needs mode: "slots"/);
 });

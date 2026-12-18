@@ -62,6 +62,9 @@ export const splitWords = (s: string) => s.trim().split(/\s+/).filter(Boolean);
 
 // Splitting: editor content (with answers) -> public content + key ------------------
 
+// A Calendar question set up as Find a time together (weeks set aside with off stay with the teacher).
+const pairOn = (a: Record<string, any>) => a.mode === 'slots' && !!a.pair && typeof a.pair === 'object' && a.pair.off !== true; // eslint-disable-line @typescript-eslint/no-explicit-any
+
 export function splitKey(content: JSONContent, keepActivities = false): { content: JSONContent; key: AnswerKey; activities: Record<string, JSONContent> } {
   const key: AnswerKey = {};
   const activities: Record<string, JSONContent> = {};
@@ -146,15 +149,7 @@ export function splitKey(content: JSONContent, keepActivities = false): { conten
           if (slot.example && answers?.length) visible.text = answers[0];
           return visible;
         }), expect: [] };
-        // Find a time together: both weeks go to the teacher-only activities document, never the key,
-        // which learners can read after checking. Each learner's device is sent only their own week.
-        if (a.mode === 'slots' && a.pair && typeof a.pair === 'object') {
-          (key[id] as CalKey).pair = true;
-          if (!keepActivities) {
-            activities['cal-' + id] = { type: 'calendarPair', attrs: { id, free: { A: [...(a.pair.free?.A ?? [])], B: [...(a.pair.free?.B ?? [])] } } };
-            out.attrs.pair = {};
-          }
-        }
+        if (pairOn(a)) (key[id] as CalKey).pair = true;
       } else if (n.type === 'clock' && a.mode !== 'show') {
         // Set the time: learners get the clock; the time they should set stays in the key.
         key[id] = { kind: 'clock', answer: normaliseTime(a.answer) };
@@ -178,6 +173,13 @@ export function splitKey(content: JSONContent, keepActivities = false): { conten
           out.attrs = rest;
         }
       }
+    }
+    // Find a time together: both weeks go to the teacher-only activities document, never the key,
+    // which learners can read after checking. Each learner's device is sent only their own week.
+    // Weeks set aside (another calendar mode) are kept there too, so switching back keeps them.
+    if (n.type === 'calendar' && id && a.pair && typeof a.pair === 'object' && !keepActivities) {
+      activities['cal-' + id] = { type: 'calendarPair', attrs: { id, free: { A: [...(a.pair.free?.A ?? [])], B: [...(a.pair.free?.B ?? [])] }, ...(pairOn(a) ? {} : { off: true }) } };
+      out.attrs = { ...(out.attrs ?? a), pair: pairOn(a) ? {} : null };
     }
     if (n.content) out.content = n.content.map(walk);
     return out;
@@ -223,7 +225,6 @@ export function mergeKey(content: JSONContent, key: AnswerKey): JSONContent {
       if (n.type === 'order' && k.kind === 'order') out.attrs = { id: a.id, sentence: k.answer };
       if (n.type === 'writing' && k.kind === 'writing') out.attrs = { ...a, model: k.model };
       if (n.type === 'calendar' && k.kind === 'calendar') out.attrs = { ...a, slots: ((a.slots ?? []) as CalSlot[]).map((x) => (k.examples?.[x.id] ? { ...x, ...k.examples[x.id] } : k.slots[x.id] ? { ...x, answers: k.slots[x.id] } : x)), expect: k.expect, review: k.review };
-      if (n.type === 'calendar' && k.kind === 'calendar' && k.pair) { const p = key['cal-' + a.id]; if (p?.kind === 'activity' && p.node.attrs?.free) out.attrs = { ...out.attrs, pair: { free: structuredClone(p.node.attrs.free) } }; }
       if (n.type === 'clock' && k.kind === 'clock') out.attrs = { ...a, answer: k.answer };
       if (n.type === 'pq' && k.kind === 'pack') out.attrs = { id: a.id, kind: a.kind, data: mergePack(a.kind as PackKind, a.data ?? {}, k.k) };
       out.attrs = { ...out.attrs, feedback: k.feedback ?? '', hint: k.hint ?? '' };
@@ -231,6 +232,7 @@ export function mergeKey(content: JSONContent, key: AnswerKey): JSONContent {
       if (a.spellingOverride === true) out.attrs.spellingOverride = true;
     }
     if (n.type === 'wordbank') out.attrs = { extras: a.extras ?? [] };
+    if (n.type === 'calendar' && a.id) { const p = key['cal-' + a.id]; if (p?.kind === 'activity' && p.node.attrs?.free) out.attrs = { ...(out.attrs ?? a), pair: { free: structuredClone(p.node.attrs.free), ...(p.node.attrs.off ? { off: true } : {}) } }; }
     if (n.content) out.content = n.content.map(walk);
     return out;
   };

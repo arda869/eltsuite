@@ -22,7 +22,7 @@ export const ROLES: PairRole[] = ['A', 'B'];
 
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
 /** True for a Calendar question set up as Find a time together. */
-export const isPair = (a: Record<string, unknown> | CalAttrs | undefined): boolean => !!a && a.mode === 'slots' && !!a.pair && typeof a.pair === 'object';
+export const isPair = (a: Record<string, unknown> | CalAttrs | undefined): boolean => !!a && a.mode === 'slots' && !!a.pair && typeof a.pair === 'object' && (a.pair as { off?: boolean }).off !== true;
 /** The two weeks, as the teacher set them (empty in learners' copies). */
 export function pairFree(a: Record<string, unknown> | CalAttrs | undefined): PairFree {
   const p = (a?.pair ?? {}) as { free?: Partial<PairFree> };

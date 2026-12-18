@@ -29,7 +29,7 @@ export async function runCalendarPair(db, a, data, now = Date.now()) {
   if (!/^cal-[A-Za-z0-9_-]{1,140}$/.test(activityId)) throw new HttpsError('invalid-argument', 'Choose a calendar in a saved lesson.');
   const source = await a.taskRef.collection('private').doc('activities').get();
   const node = source.get('nodes')?.[activityId];
-  if (node?.type !== 'calendarPair') throw new HttpsError('failed-precondition', 'Save the lesson before learners find a time.');
+  if (node?.type !== 'calendarPair' || node.attrs?.off === true) throw new HttpsError('failed-precondition', 'Save the lesson before learners find a time.');
   const task = await a.taskRef.get();
   const content = task.get('restricted') ? (await a.taskRef.collection('private').doc('body').get()).get('content') : task.get('content');
   let found = null;

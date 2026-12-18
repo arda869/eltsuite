@@ -1289,6 +1289,7 @@ function shuffle2(list, seed) {
   return a;
 }
 var splitWords = (s) => s.trim().split(/\s+/).filter(Boolean);
+var pairOn = (a) => a.mode === "slots" && !!a.pair && typeof a.pair === "object" && a.pair.off !== true;
 function splitKey(content, keepActivities = false) {
   const key = {};
   const activities = {};
@@ -1365,13 +1366,7 @@ function splitKey(content, keepActivities = false) {
           if (slot.example && answers?.length) visible.text = answers[0];
           return visible;
         }), expect: [] };
-        if (a.mode === "slots" && a.pair && typeof a.pair === "object") {
-          key[id].pair = true;
-          if (!keepActivities) {
-            activities["cal-" + id] = { type: "calendarPair", attrs: { id, free: { A: [...a.pair.free?.A ?? []], B: [...a.pair.free?.B ?? []] } } };
-            out.attrs.pair = {};
-          }
-        }
+        if (pairOn(a)) key[id].pair = true;
       } else if (n.type === "clock" && a.mode !== "show") {
         key[id] = { kind: "clock", answer: normaliseTime(a.answer) };
         out.attrs = { ...a, answer: "" };
@@ -1392,6 +1387,10 @@ function splitKey(content, keepActivities = false) {
           out.attrs = rest;
         }
       }
+    }
+    if (n.type === "calendar" && id && a.pair && typeof a.pair === "object" && !keepActivities) {
+      activities["cal-" + id] = { type: "calendarPair", attrs: { id, free: { A: [...a.pair.free?.A ?? []], B: [...a.pair.free?.B ?? []] }, ...pairOn(a) ? {} : { off: true } } };
+      out.attrs = { ...out.attrs ?? a, pair: pairOn(a) ? {} : null };
     }
     if (n.content) out.content = n.content.map(walk);
     return out;
@@ -2115,7 +2114,7 @@ function opinionsShown(c, s, learnerId) {
 var PAIR_STALE = "The suggested time has changed. Check the new time.";
 var ROLES = ["A", "B"];
 var strings = (v) => Array.isArray(v) ? v.filter((x) => typeof x === "string") : [];
-var isPair = (a) => !!a && a.mode === "slots" && !!a.pair && typeof a.pair === "object";
+var isPair = (a) => !!a && a.mode === "slots" && !!a.pair && typeof a.pair === "object" && a.pair.off !== true;
 function pairFree(a) {
   const p = a?.pair ?? {};
   return { A: strings(p.free?.A), B: strings(p.free?.B) };

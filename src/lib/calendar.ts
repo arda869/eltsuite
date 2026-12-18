@@ -21,7 +21,7 @@ export type CalAttrs = {
   from: number; to: number; step: number; mode: CalMode; shared: boolean; review: boolean;
   slots: CalSlot[]; expect: CalExpect[]; feedback?: string; hint?: string; noCorrectAnswer?: boolean;
   // Find a time together (slots mode): each learner's free times. Learners' copies keep an empty marker.
-  pair?: { free?: { A?: string[]; B?: string[] } };
+  pair?: { free?: { A?: string[]; B?: string[] }; off?: boolean } | null; // off: set aside while another mode is chosen
 };
 export type CalEvent = { id: string; day: number; time: string; text: string };
 export type CalResponse = { cal: { s: Record<string, string>; e: CalEvent[]; a?: string } }; // a: the time a pair agreed

@@ -209,9 +209,10 @@ function useNarrow() {
 }
 const questionsIn = (n: JSONContent): string[] => [...(n.attrs?.id && QTYPES.includes(n.type ?? '') && !readOnlyClock(n) ? [n.attrs.id as string] : []), ...(n.content ?? []).flatMap(questionsIn)];
 
-const QTYPES = ['gap', 'mcq', 'choice', 'match', 'dropgap', 'order', 'writing', 'pq', 'clock'];
+const QTYPES = ['gap', 'mcq', 'choice', 'match', 'dropgap', 'order', 'writing', 'pq', 'clock', 'calendar'];
 // A clock that only shows a time is something to read, not a question.
-const readOnlyClock = (n: JSONContent) => n.type === 'clock' && n.attrs?.mode === 'show';
+// A clock to read, or a calendar to read, is not a question and takes no number (as on paper).
+const readOnlyClock = (n: JSONContent) => (n.type === 'clock' && n.attrs?.mode === 'show') || (n.type === 'calendar' && (n.attrs?.mode ?? 'read') === 'read');
 // Reflection blocks are answered but not numbered.
 
 export function TaskRenderer({ content: contentIn, responses: responsesIn, onChange, results: resultsIn, checkedQuestionIds, checkedSubTasks, checkingSubTask, onCheckSubTask, disabled, hideAnswers, layout = 'single', colScroll = 'separate', revealed: revealedIn, flags, onToggleFlag, shared, onSharedDraw, onSharedReset, teacher, onOpenTask, onOpenNotebook, taskState, classmates, selfId, received, classId, itemId, taskId, boardMe, teacherMarks, writingReview, liveHere, asExample, reviewAllParts }: Props) {
@@ -1341,6 +1342,7 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
             hideAnswers={hideAnswers}
             me={boardMe}
             num={asQuestion ? num(id) : undefined}
+            pair={{ classId: boardMe?.classId ?? classId, itemId: boardMe?.itemId ?? itemId, taskId: boardMe?.taskId ?? taskId, teacher: !!teacher || !!boardMe?.teacher }}
           />
         );
       }
