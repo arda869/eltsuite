@@ -57,7 +57,7 @@ export async function takeDeck(setId: string): Promise<Deck> {
   const s = await getDocs(query(collection(db, 'sharedDocs', setId, 'cards'), orderBy('order')));
   const all = s.docs.map((x) => ({ id: x.id, ...(x.data() as Omit<Card, 'id'>) }));
   const legacy = all.some((c) => ['pic', 'ipa', 'example', 'audio'].some((k) => c.f[k] !== undefined && c.f[k] !== null && c.f[k] !== ''));
-  const { cards, trimmed } = trim(all.map(({ id, order, f, alts }) => ({ id, order, f, ...(alts ? { alts } : {}) })));
+  const { cards, trimmed } = trim(all.map(({ id, order, f, alts, gap }) => ({ id, order, f, ...(alts ? { alts } : {}), ...(gap ? { gap } : {}) })));
   return { setId, title: data.title || 'Flashcards', cfg: configOf(data.flash, legacy && !data.flash), cards, copiedAt: Date.now(), ...(trimmed ? { trimmed } : {}) };
 }
 

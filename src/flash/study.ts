@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { deleteField, doc, onSnapshot, setDoc } from 'firebase/firestore';
 import { auth, db } from '../lib/firebase';
-import { plainOf, type Card, type FlashConfig, type Field } from '../lib/flash';
+import type { Card, FlashConfig } from '../lib/flash';
+import { promptOf, showsFront, sidesOf, type Ask, type Sides } from './sides';
 import { normalise } from './scoring';
 import { applyAttempt, blank, type Attempt, type Progress } from './evidence';
 
@@ -135,30 +136,10 @@ export function useProgress(set: string, at?: ProgressAt, scope: ProgressScope =
 
 // Which cards are due in Review is decided in one place: reviewPlan in review.ts.
 
-// ------------------------------------------------------------------ the two sides as text
+// ------------------------------------------------------------------ the two sides
 
-const TEXTY: Field['type'][] = ['text', 'rich', 'ipa'];
-// frontField and backField say which field gave the text, so its accepted alternatives can be found.
-export type Sides = { front: string; back: string; frontPic?: string; backPic?: string; frontAudio?: string; backAudio?: string; frontField?: string; backField?: string };
-export function sidesOf(cfg: FlashConfig, card: Card): Sides {
-  const find = (ids: string[], type: Field['type'][]): [string, string] => {
-    for (const id of ids) {
-      const f = cfg.fields.find((x) => x.id === id);
-      if (!f || !type.includes(f.type)) continue;
-      const v = card.f[id];
-      const t = f.type === 'image' || f.type === 'audio' ? (typeof v === 'string' ? v : '') : plainOf(v ?? null).trim();
-      if (t) return [t, id];
-    }
-    return ['', ''];
-  };
-  const pick = (ids: string[], type: Field['type'][]) => find(ids, type)[0];
-  const [front, frontField] = find(cfg.front, TEXTY), [back, backField] = find(cfg.back, TEXTY);
-  return {
-    front, back, frontField: frontField || undefined, backField: backField || undefined,
-    frontPic: pick(cfg.front, ['image']) || undefined, backPic: pick(cfg.back, ['image']) || undefined,
-    frontAudio: pick(cfg.front, ['audio']) || undefined, backAudio: pick(cfg.back, ['audio']) || undefined,
-  };
-}
+// What each side shows and asks for is decided in sides.ts, apart from the screens.
+export { listenOf, listening, previewOf, promptOf, revealed, rolesOf, showsFront, sidesOf, targetFirst, withGap, type Ask, type Cue, type Listen, type Sides } from './sides';
 
 // ------------------------------------------------------------------ checking a typed answer
 
@@ -168,15 +149,12 @@ export { check, normalise, ruleFor, type Verdict } from './scoring';
 // ------------------------------------------------------------------ questions
 
 export const shuffle = <T,>(a: T[]) => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
-export type Ask = 'back' | 'front';
 export type Question =
   | { kind: 'choice'; card: Card; prompt: Sides; answer: string; options: string[] }
   | { kind: 'written'; card: Card; prompt: Sides; answer: string }
   | { kind: 'truefalse'; card: Card; prompt: Sides; shown: string; answer: string; isTrue: boolean }
   | { kind: 'match'; cards: Card[]; left: { id: string; text: string; pic?: string }[]; right: { id: string; text: string }[] };
 
-// The prompt shows one side; the answer is the other. With ask = 'front', learners answer with the front.
-export function promptOf(s: Sides, ask: Ask): Sides { return ask === 'back' ? s : { front: s.back, back: s.front, frontPic: s.backPic, backPic: s.frontPic, frontAudio: s.backAudio, backAudio: s.frontAudio, frontField: s.backField, backField: s.frontField }; }
 export function choices(cfg: FlashConfig, card: Card, pool: Card[], ask: Ask, n = 4): string[] {
   const answer = promptOf(sidesOf(cfg, card), ask).back;
   const others = shuffle(pool.filter((c) => c.id !== card.id).map((c) => promptOf(sidesOf(cfg, c), ask).back).filter((t) => t && normalise(t) !== normalise(answer)));
@@ -185,7 +163,7 @@ export function choices(cfg: FlashConfig, card: Card, pool: Card[], ask: Ask, n 
 }
 
 export function makeTest(cfg: FlashConfig, cards: Card[], opts: { count: number; kinds: Question['kind'][]; ask: Ask }): Question[] {
-  const usable = cards.filter((c) => { const s = promptOf(sidesOf(cfg, c), opts.ask); return (s.front || s.frontPic || s.frontAudio) && s.back; });
+  const usable = cards.filter((c) => { const s = promptOf(sidesOf(cfg, c), opts.ask); return showsFront(s) && s.back; });
   const picked = shuffle(usable).slice(0, Math.min(opts.count, usable.length));
   const kinds = opts.kinds.filter((k) => k !== 'match');
   const out: Question[] = [];
@@ -215,8 +193,17 @@ export function makeTest(cfg: FlashConfig, cards: Card[], opts: { count: number;
 // ------------------------------------------------------------------ reading aloud
 
 let voices: SpeechSynthesisVoice[] = [];
-if (typeof speechSynthesis !== 'undefined') { voices = speechSynthesis.getVoices(); speechSynthesis.addEventListener?.('voiceschanged', () => { voices = speechSynthesis.getVoices(); }); }
+const heard = new Set<() => void>();
+if (typeof speechSynthesis !== 'undefined') { voices = speechSynthesis.getVoices(); speechSynthesis.addEventListener?.('voiceschanged', () => { voices = speechSynthesis.getVoices(); heard.forEach((f) => f()); }); }
 export const canSpeak = () => typeof speechSynthesis !== 'undefined';
+// Whether this device has an English voice to read cards aloud. Voices arrive a moment after the page
+// opens, so the answer can change once.
+export const hasVoice = () => canSpeak() && (voices.length ? voices : (voices = speechSynthesis.getVoices())).some((v) => /^en([-_]|$)/i.test(v.lang));
+export function useVoice() {
+  const [on, setOn] = useState(hasVoice);
+  useEffect(() => { const f = () => setOn(hasVoice()); heard.add(f); f(); return () => void heard.delete(f); }, []);
+  return on;
+}
 export type Accent = 'en-GB' | 'en-US' | 'en-AU';
 export function speak(text: string, accent: Accent = 'en-GB', rate = 1) {
   if (!canSpeak() || !text.trim()) return;
@@ -225,7 +212,7 @@ export function speak(text: string, accent: Accent = 'en-GB', rate = 1) {
   u.lang = accent;
   u.rate = rate;
   const v = voices.find((x) => x.lang === accent) ?? voices.find((x) => x.lang.startsWith('en'));
-  if (v) u.voice = v;
+  if (v) try { u.voice = v; } catch { /* a voice this browser can't use: its default voice reads instead */ }
   speechSynthesis.speak(u);
 }
 export function play(textOrAudio: { text?: string; audio?: string }, accent: Accent, rate = 1) {
