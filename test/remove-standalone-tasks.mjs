@@ -6,7 +6,7 @@
 // before and after: only standalone tasks go, only lesson tasks' links are cleared, and every other
 // record and field is the same.
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -26,19 +26,42 @@ const pass = (label) => {
   console.log('PASS', label);
 };
 
-// The script, as a process of its own. `summary` is CLEANUP_SUMMARY_ONLY=1, as the workflow sets it.
-function run(args = [], { summary = true, fault } = {}) {
+// The script, as a process of its own. `summary` is CLEANUP_SUMMARY_ONLY=1, as the workflow sets it;
+// `github` is GITHUB_ACTIONS=true, as GitHub sets it for every step (these checks run there too, so
+// it is taken away unless asked for). `fault` makes something go wrong once (see the faults file),
+// at the record `at` when one is named.
+function envFor({ summary = true, github = false, fault, at } = {}) {
   const env = { ...process.env, GCLOUD_PROJECT: projectId };
   delete env.GOOGLE_APPLICATION_CREDENTIALS;
   delete env.CLEANUP_SUMMARY_ONLY;
+  delete env.GITHUB_ACTIONS;
   delete env.CLEANUP_TEST_FAULT;
+  delete env.CLEANUP_TEST_FAULT_AT;
   if (summary) env.CLEANUP_SUMMARY_ONLY = '1';
+  if (github) env.GITHUB_ACTIONS = 'true';
   if (fault) {
     env.CLEANUP_TEST_FAULT = fault;
+    if (at) env.CLEANUP_TEST_FAULT_AT = at;
     env.NODE_OPTIONS = `${env.NODE_OPTIONS ?? ''} --import=${faults}`.trim();
   }
-  const r = spawnSync(process.execPath, ['scripts/remove-standalone-tasks.mjs', ...args], { cwd: root, env, encoding: 'utf8', timeout: 240_000 });
-  return { status: r.status, signal: r.signal, stdout: r.stdout, stderr: r.stderr, out: r.stdout + r.stderr };
+  return env;
+}
+function run(args = [], { timeout = 240_000, ...how } = {}) {
+  const started = Date.now();
+  const r = spawnSync(process.execPath, ['scripts/remove-standalone-tasks.mjs', ...args], { cwd: root, env: envFor(how), encoding: 'utf8', timeout, maxBuffer: 64 * 1024 * 1024 });
+  return { status: r.status, signal: r.signal, stdout: r.stdout, stderr: r.stderr, out: r.stdout + r.stderr, ms: Date.now() - started };
+}
+// The same, without waiting for it: for two runs at once.
+function start(args = [], how = {}) {
+  return new Promise((done, failed) => {
+    const child = spawn(process.execPath, ['scripts/remove-standalone-tasks.mjs', ...args], { cwd: root, env: envFor(how), stdio: ['ignore', 'pipe', 'pipe'] });
+    let stdout = '';
+    let stderr = '';
+    child.stdout.on('data', (d) => (stdout += d));
+    child.stderr.on('data', (d) => (stderr += d));
+    child.on('error', failed);
+    child.on('close', (status, signal) => done({ status, signal, stdout, stderr, out: stdout + stderr }));
+  });
 }
 
 const reset = async () => {
@@ -71,6 +94,11 @@ async function dump() {
   return out;
 }
 const fieldsOf = (d) => Object.fromEntries(Object.entries(d).map(([path, r]) => [path, r.fields]));
+// One record, as dump() gives it.
+async function dump1(path) {
+  const s = await db.doc(path).get();
+  return { fields: plain(s.data()), written: plain(s.updateTime) };
+}
 
 // ---------------------------------------------------------------------------------------- the data
 
@@ -154,6 +182,8 @@ function data() {
     },
     'users/teacherBen8/libTasks/libCharlie03/private/activities': { nodes: {} },
     'users/teacherBen8/libTasks/libDelta04': { title: 'Delta dictation' },
+    // No lesson task is linked to this one: nothing says a lesson holds a copy of it.
+    'users/teacherCal9/libTasks/libEcho05': { title: 'Echo role play', instructions: 'Work with a partner.', content: body('Echo role play'), folder: '', uses: [], createdAt: 1764000300000, updatedAt: 1764000300000 },
 
     // Class lessons.
     'classes/classKiwi': { name: 'Kiwi evening class', teacherId: 'teacherAda7', status: 'active', learnerCount: 1, color: '#356859', createdAt: day(1) },
@@ -188,7 +218,7 @@ function data() {
     'classes/classLime/items/lessonPlum/tasks/taskOrphanLink': lessonTask('Lime task with a link to nothing', 2, { lib: linkTo('teacherAda7', 'libLongGone') }),
     // Copied from a colleague's shared lesson: the link is to another teacher's standalone task.
     'classes/classLime/items/lessonPlum/tasks/taskFromColleague': lessonTask('Lime task from a colleague', 3, { lib: linkTo('teacherAda7', 'libAlpha01') }),
-    // A link that is not the usual shape.
+    // Not a link as the app wrote one ({ uid, id }): it is left alone.
     'classes/classLime/items/lessonPlum/tasks/taskOddLink': lessonTask('Lime task with an odd link', 4, { lib: 'libAlpha01' }),
     'classes/classLime/items/lessonPlum/tasks/sectionOne': { kind: 'section', title: 'Warm-up', order: 5, hidden: false, locked: false },
 
@@ -247,6 +277,7 @@ const GONE = [
   'users/teacherBen8/libTasks/libCharlie03',
   'users/teacherBen8/libTasks/libCharlie03/private/activities',
   'users/teacherBen8/libTasks/libDelta04',
+  'users/teacherCal9/libTasks/libEcho05',
 ];
 const STANDALONE = GONE.filter((p) => p.split('/').length === 4);
 const CLEARED = [
@@ -256,23 +287,185 @@ const CLEARED = [
   'classes/classLime/items/lessonPlum/tasks/taskLinkedTwo',
   'classes/classLime/items/lessonPlum/tasks/taskOrphanLink',
   'classes/classLime/items/lessonPlum/tasks/taskFromColleague',
-  'classes/classLime/items/lessonPlum/tasks/taskOddLink',
   'classes/classGhost/items/lessonGhost/tasks/taskGhost',
   'sharedDocs/fileNorth/tasks/rowLinked',
   'shares/shareEast/tasks/taskLinkedOne',
   'shares/shareWest/tasks/taskOnlyLink',
 ];
-const PLACES = '8 in class lessons, 1 in lesson files, 2 in shared copies';
-const LEFT_ALONE = 'Left alone: 4 record(s) in other collections called libTasks, 4 lib field(s) in other collections called tasks.';
+const LINKS = CLEARED.length; // 10: one of them (taskOrphanLink) to a standalone task that is already gone
+const PLACES = '7 in class lessons, 1 in lesson files, 2 in shared copies';
+const LEFT_ALONE = 'Left alone: 4 record(s) in other collections called libTasks, 4 lib field(s) in other collections called tasks, 1 lib field(s) in lesson tasks that are not a link.';
+// Every record at classes/{id}/items/{id}/tasks/{id}, sharedDocs/{id}/tasks/{id} and shares/{id}/tasks/{id}, linked or not.
+const LOOKED_AT = 'Lesson tasks looked at: 17 (12 in class lessons, 2 in lesson files, 3 in shared copies).';
+// libEcho05.
+const UNLINKED = 'Standalone tasks with no lesson task linked to them: 1.';
 // Nothing a teacher would recognise may reach a GitHub log: no ids, names or titles from the data.
 const PRIVATE = [...new Set(Object.keys(data()).flatMap((p) => p.split('/').filter((_, i) => i % 2)))]
   .filter((id) => id.length > 5)
-  .concat(['Zebra', 'Bravo listening', 'Charlie debate', 'Delta dictation', 'Quillfeather', 'Hollowell', 'Kiwi', 'Lime', 'Mango', 'Plum', 'North', 'libLongGone', 'taskGoneAway', 'example.test']);
+  .concat(['Zebra', 'Bravo listening', 'Charlie debate', 'Delta dictation', 'Echo role', 'Quillfeather', 'Hollowell', 'Kiwi', 'Lime', 'Mango', 'Plum', 'North', 'libLongGone', 'taskGoneAway', 'example.test']);
+// ------------------------------------------------------------------------------- hostile data
+// Ids as long as Firestore allows, and with every character that might confuse a path.
+const LONG = 'L'.repeat(1400);
+const ODD = 'odd id %2F ∕ .. # ? [x] * ~ é 語 \\ "q"';
+// What a lesson task's lib may hold that is not a link as the app wrote one ({ uid, id }, two plain
+// ids). None of these may be cleared.
+const NOT_LINKS = [
+  'reading list', '', 0, false, NaN, [], {}, { id: 'libAlpha01' }, { uid: 'teacherAda7' }, { uid: 'teacherAda7', id: 'libAlpha01', extra: 1 },
+  { uid: '', id: 'libAlpha01' }, { uid: 'teacherAda7', id: '' }, { uid: 'teacher/Ada7', id: 'libAlpha01' }, { uid: 'teacherAda7', id: 'lib/Alpha01' },
+  { uid: 7, id: 'libAlpha01' }, { uid: 'teacherAda7', id: null }, { uid: 'teacherAda7', id: ['libAlpha01'] }, { uid: 'teacherAda7', id: day(1) },
+  [linkTo('teacherAda7', 'libAlpha01')], { lib: linkTo('teacherAda7', 'libAlpha01') }, day(1), new GeoPoint(1, 2), db.doc('users/teacherAda7/libTasks/libAlpha01'), Buffer.from('libAlpha01'),
+];
+function hostile() {
+  const base = data();
+  const link = linkTo('teacherAda7', 'libAlpha01');
+  const all = {
+    ...base,
+    // Records that are nobody's standalone task, each with a lib field that looks like a link.
+    'orgs/orgOak': { ...base['orgs/orgOak'], limits: { teachers: 5, classes: 10, learners: 200, callMinutes: 600 }, usage: { classes: 3, learners: 41, bytes: 123456, callMinutes: 12 }, lib: link },
+    'classes/classPear': { ...base['classes/classPear'], lib: link },
+    'sharedDocs/fileSouth': { ...base['sharedDocs/fileSouth'], lib: link },
+    'users/teacherCal9': { ...base['users/teacherCal9'], lib: link },
+    'classes/classPear/answers/taskFree_learnerDee1': { learnerUid: 'learnerDee1', itemId: 'lessonFig', taskId: 'taskFree', responses: { g1: 'gone' }, checked: false, lib: link },
+    'classes/classPear/items/lessonFig/tasks/taskFree/versions/verWithLib': { title: 'An earlier version', content: body('An earlier version'), lib: link },
+    'classes/classPear/items/lessonFig/tasks/taskFree/private/body': { content: body('The body'), lib: link },
+
+    // A standalone task whose list of lessons points at everything but a lesson task of its own.
+    'users/teacherEve5/libTasks/libEvil': {
+      title: 'Evil list',
+      uses: [
+        'users/teacherAda7', 'users/teacherAda7/media/mediaOne', 'accounts/teacherAda7', 'orgs/orgOak', 'classes/classPear', 'classes/classPear/items/lessonFig/tasks/taskFree',
+        'classPear/lessonFig/taskFree', 'classPear/answers/taskFree_learnerDee1', 'classKiwi/lessonMango/taskPlain', '../../accounts/teacherAda7', '../..', '.', '..', '/', '//', '///',
+        'a/b', 'a/b/c/d/e/f', 'classes//items//tasks/', 'classPear//taskFree', '__name__', '__id__/__id__/__id__', LONG, `${LONG}/${LONG}/${LONG}`, ODD,
+        { classId: 'classPear', itemId: 'lessonFig', taskId: 'taskFree' }, null, true, 0, day(1), db.doc('classes/classPear/items/lessonFig/tasks/taskFree'),
+      ],
+    },
+    // Under it, a record at a path that ends like a lesson task's. It is part of the standalone task.
+    'users/teacherEve5/libTasks/libEvil/classes/classPear/items/lessonFig/tasks/taskFree': lessonTask('Under a standalone task', 0, { lib: link }),
+    // The same id as another teacher's standalone task, and a list naming a task whose lib has that id.
+    'users/teacherEve5/libTasks/libAlpha01': { title: 'Same id, another teacher', uses: ['classPear/lessonFig/notLink7', 'classKiwi/lessonMango/taskNullLink', 'classLime/lessonPlum/taskOddLink'] },
+    // Ids that are the names of collections, as long as an id can be, and full of odd characters.
+    'users/teacherEve5/libTasks/tasks': { title: 'A standalone task called tasks' },
+    'users/teacherEve5/libTasks/tasks/tasks/tasks': { title: 'Under it', lib: linkTo('teacherEve5', 'tasks') },
+    [`users/teacherEve5/libTasks/${LONG}`]: { title: 'A very long id' },
+    [`users/teacherEve5/libTasks/${ODD}`]: { title: 'An odd id' },
+    [`users/${ODD}/libTasks/plain`]: {},
+    'users/libTasks/libTasks/libTasks': { title: 'A teacher whose id is libTasks' },
+    'users/users/libTasks/users': { title: 'A teacher whose id is users' },
+
+    // Collections called libTasks that are not users/{uid}/libTasks.
+    'libTasks/users/libTasks/nearMiss1': { title: 'Under a root collection called libTasks' },
+    'users/teacherEve5/archive/archEve/libTasks/nearMiss2': { title: 'Deeper under a teacher' },
+    'orgs/orgOak/users/teacherEve5/libTasks/nearMiss3': { title: 'Under an organisation' },
+    'classes/users/libTasks/nearMiss4': { title: 'Under a class called users' },
+    'usersx/teacherEve5/libTasks/nearMiss5': { title: 'Under a collection that only starts with users' },
+    // Under a standalone task that is itself gone: the script starts from the tasks that exist.
+    'users/teacherEve5/libTasks/ghostParent/libTasks/nearMiss6': { title: 'Under a standalone task that is gone' },
+    'users/teacherEve5/libTasks/ghostParent/private/key': { g1: 1 },
+
+    // Collections called tasks that are not lesson tasks, each with a lib that looks like a link.
+    'classes/classPear/tasks/nearTask1': { title: 'Straight under a class', lib: link },
+    'sharedDocs/fileNorth/tasks/rowLinked/tasks/nearTask2': { title: 'Under a lesson file task', lib: link },
+    'shares/shareEast/tasks/taskLinkedOne/tasks/nearTask3': { title: 'Under a shared copy', data: { lib: link }, lib: link },
+    'shares/shareEast/items/itemX/tasks/nearTask4': { title: 'A class path under a shared copy', lib: link, data: { lib: link } },
+    'sharedDocs/fileNorth/items/itemX/tasks/nearTask5': { title: 'A class path under a file', lib: link },
+    'users/teacherEve5/classes/classPear/items/lessonFig/tasks/nearTask6': { title: 'A class path under a teacher', lib: link },
+    'classes/classPear/lessons/lessonFig/tasks/nearTask7': { title: 'Not under items', lib: link },
+    'classesx/classPear/items/lessonFig/tasks/nearTask8': { title: 'Not under classes', lib: link },
+    'tasks/tasks/tasks/tasks': { title: 'tasks all the way down', lib: link },
+
+    // Lesson tasks whose link-shaped value is not in the field that holds the link there.
+    'shares/shareEast/tasks/topLevelLib': { data: { kind: 'task', title: 'A shared copy with lib at the top' }, lib: link, key: {}, order: 5 },
+    'classes/classPear/items/lessonFig/tasks/dataLib': lessonTask('A class task with data.lib', 60, { data: { lib: link } }),
+    'shares/shareEast/tasks/dataNotAMap': { data: 'not a map', key: {}, order: 6 },
+    // Lesson tasks in a file and a shared copy whose lib is not a link.
+    'sharedDocs/fileNorth/tasks/notLinkRow': { order: 2, kind: 'task', title: 'North row with an odd lib', content: body('North row with an odd lib'), lib: 'libCharlie03' },
+    'shares/shareEast/tasks/notLinkShare': { data: { kind: 'task', title: 'A shared copy with an odd lib', lib: ['teacherAda7', 'libAlpha01'] }, key: {}, order: 7 },
+
+    // Real links, to be cleared: to these standalone tasks, to one that is nowhere, from long and odd ids.
+    'classes/classPear/items/lessonFig/tasks/linkedEvil': lessonTask('Linked to the evil list', 40, { lib: linkTo('teacherEve5', 'libEvil') }),
+    'classes/classPear/items/lessonFig/tasks/linkedSameId': lessonTask('Linked to the same id', 41, { lib: linkTo('teacherEve5', 'libAlpha01') }),
+    'classes/classPear/items/lessonFig/tasks/linkedLong': lessonTask('Linked to the long id', 42, { lib: linkTo('teacherEve5', LONG) }),
+    'classes/classPear/items/lessonFig/tasks/linkedOdd': lessonTask('Linked to the odd id', 43, { lib: linkTo(ODD, 'plain') }),
+    // An organisation's record has this id, but no teacher's standalone task does.
+    'classes/classPear/items/lessonFig/tasks/linkedNowhere': lessonTask('Linked to nothing', 44, { lib: linkTo('orgOak', 'orgShared') }),
+    // Fields whose names have a dot in them are fields of their own, not the link.
+    'classes/classPear/items/lessonFig/tasks/linkedDotted': lessonTask('Linked, with dotted names', 45, { lib: link, 'data.lib': 'a field of its own, not the link', 'lib.id': 'a field of its own' }),
+    [`classes/classPear/items/lessonFig/tasks/${LONG}`]: lessonTask('A lesson task with a very long id', 46, { lib: link }),
+    [`classes/${ODD}/items/${ODD}/tasks/${ODD}`]: lessonTask('A lesson task with odd ids', 0, { lib: link }),
+    // Fields whose names are one letter, one space or one mark away from lib: not the link.
+    'classes/classPear/items/lessonFig/tasks/linkedNearNames': lessonTask('Linked, with names near lib', 47, { lib: link, Lib: link, LIB: link, ' lib': link, 'lib ': link, '`lib`': link, libId: 'libAlpha01', lib_: link, 'lib.uid': 'teacherAda7', ['li\u200bb']: link }),
+    // As large as a record gets, near enough: the whole of it is compared.
+    'classes/classPear/items/lessonFig/tasks/linkedLarge': lessonTask('Linked, and very large', 48, { lib: link, transcript: 'A long transcript. '.repeat(50_000) }),
+    'shares/shareWest/tasks/shareDotted': { data: { kind: 'task', title: 'A shared copy with dotted names', lib: linkTo('teacherBen8', 'libCharlie03'), 'lib.id': 'a field of its own, inside' }, 'data.lib': 'a field of its own, at the top', key: {}, order: 1 },
+  };
+  NOT_LINKS.forEach((lib, i) => {
+    all[`classes/classPear/items/lessonFig/tasks/notLink${i}`] = lessonTask(`Not a link ${i}`, 100 + i, { lib });
+  });
+  return all;
+}
+const GONE_HOSTILE = [
+  ...GONE,
+  'users/teacherEve5/libTasks/libEvil',
+  'users/teacherEve5/libTasks/libEvil/classes/classPear/items/lessonFig/tasks/taskFree',
+  'users/teacherEve5/libTasks/libAlpha01',
+  'users/teacherEve5/libTasks/tasks',
+  'users/teacherEve5/libTasks/tasks/tasks/tasks',
+  `users/teacherEve5/libTasks/${LONG}`,
+  `users/teacherEve5/libTasks/${ODD}`,
+  `users/${ODD}/libTasks/plain`,
+  'users/libTasks/libTasks/libTasks',
+  'users/users/libTasks/users',
+];
+const CLEARED_HOSTILE = [
+  ...CLEARED,
+  'classes/classPear/items/lessonFig/tasks/linkedEvil',
+  'classes/classPear/items/lessonFig/tasks/linkedSameId',
+  'classes/classPear/items/lessonFig/tasks/linkedLong',
+  'classes/classPear/items/lessonFig/tasks/linkedOdd',
+  'classes/classPear/items/lessonFig/tasks/linkedNowhere',
+  'classes/classPear/items/lessonFig/tasks/linkedDotted',
+  'classes/classPear/items/lessonFig/tasks/linkedNearNames',
+  'classes/classPear/items/lessonFig/tasks/linkedLarge',
+  `classes/classPear/items/lessonFig/tasks/${LONG}`,
+  `classes/${ODD}/items/${ODD}/tasks/${ODD}`,
+  'shares/shareWest/tasks/shareDotted',
+];
+// One step away from a standalone task or a lesson task: each must be exactly as it was.
+const STAYS_HOSTILE = [
+  'libTasks/users/libTasks/nearMiss1',
+  'users/teacherEve5/archive/archEve/libTasks/nearMiss2',
+  'orgs/orgOak/users/teacherEve5/libTasks/nearMiss3',
+  'classes/users/libTasks/nearMiss4',
+  'usersx/teacherEve5/libTasks/nearMiss5',
+  'users/teacherEve5/libTasks/ghostParent/libTasks/nearMiss6',
+  'users/teacherEve5/libTasks/ghostParent/private/key',
+  'classes/classPear/tasks/nearTask1',
+  'sharedDocs/fileNorth/tasks/rowLinked/tasks/nearTask2',
+  'shares/shareEast/tasks/taskLinkedOne/tasks/nearTask3',
+  'shares/shareEast/items/itemX/tasks/nearTask4',
+  'sharedDocs/fileNorth/items/itemX/tasks/nearTask5',
+  'users/teacherEve5/classes/classPear/items/lessonFig/tasks/nearTask6',
+  'classes/classPear/lessons/lessonFig/tasks/nearTask7',
+  'classesx/classPear/items/lessonFig/tasks/nearTask8',
+  'tasks/tasks/tasks/tasks',
+  'shares/shareEast/tasks/topLevelLib',
+  'classes/classPear/items/lessonFig/tasks/dataLib',
+  'shares/shareEast/tasks/dataNotAMap',
+  'sharedDocs/fileNorth/tasks/notLinkRow',
+  'shares/shareEast/tasks/notLinkShare',
+  'classes/classPear/items/lessonFig/tasks/taskFree/versions/verWithLib',
+  'classes/classPear/items/lessonFig/tasks/taskFree/private/body',
+  'users/teacherCal9',
+];
+const PRIVATE_HOSTILE = [...new Set([...PRIVATE, 'teacherEve5', 'Evil list', ...Object.keys(hostile()).flatMap((p) => p.split('/').filter((_, i) => i % 2))])].filter((id) => id.length > 5 && id !== 'libTasks');
+
 // Every line the script may print when it is asked for counts only.
 const COUNT_LINES = [
-  /^Would delete \d+ standalone task\(s\) from \d+ teacher\(s\), with \d+ record\(s\) under them\. Would clear \d+ link\(s\): \d+ in class lessons, \d+ in lesson files, \d+ in shared copies\.$/,
-  /^Deleted \d+ standalone task\(s\) from \d+ teacher\(s\), with \d+ record\(s\) under them\. Cleared \d+ link\(s\) of \d+ found: \d+ in class lessons, \d+ in lesson files, \d+ in shared copies\.$/,
-  /^Left alone: \d+ record\(s\) in other collections called libTasks, \d+ lib field\(s\) in other collections called tasks\.$/,
+  /^Would delete \d+ standalone task\(s\) from \d+ teacher\(s\), with \d+ record\(s\) under them\. Would clear \d+ link\(s\): \d+ in class lessons, \d+ in lesson files, \d+ in shared copies; \d+ of them to a standalone task that is already gone\.$/,
+  /^Deleted \d+ standalone task\(s\) from \d+ teacher\(s\), with \d+ record\(s\) under them\. Cleared \d+ link\(s\) of \d+ found: \d+ in class lessons, \d+ in lesson files, \d+ in shared copies; \d+ of them to a standalone task that was already gone\.$/,
+  /^Left alone: \d+ record\(s\) in other collections called libTasks, \d+ lib field\(s\) in other collections called tasks, \d+ lib field\(s\) in lesson tasks that are not a link\.$/,
+  /^Standalone tasks with no lesson task linked to them: \d+\.$/,
+  /^Lesson tasks looked at: \d+ \(\d+ in class lessons, \d+ in lesson files, \d+ in shared copies\)\.$/,
   /^Compared \d+ lesson task\(s\) before and after: only the link changed\.$/,
   /^Nothing was changed\. Run again with --confirm to delete\. This can’t be undone\.$/,
   /^Standalone tasks left: \d+\.$/,
@@ -281,31 +474,31 @@ const COUNT_LINES = [
   /^Nothing is left: no standalone tasks, and no lesson task is linked to one\.$/,
   /^Stopped: A lesson task was not the same after its link was cleared\. Nothing was deleted in this run\.$/,
   /^Stopped: A (record that is not|standalone task was still) [a-z ]+\.$/,
-  /^Stopped while [a-z ]+: error \w+\.$/,
-  /^Before it stopped: \d+ link\(s\) cleared, \d+ standalone task\(s\) deleted\. It is safe to run this again\.$/,
+  // An error is a number, a name in capitals, or its kind: never a message.
+  /^Stopped while [a-z ]+: error (\d+|[A-Z][A-Z0-9_]+|TypeError|RangeError|unknown)\.$/,
+  /^Before it stopped: \d+ link\(s\) cleared, \d+ standalone task\(s\) deleted\. (It is safe to run this again|Don’t run this again until someone has looked at why it stopped)\.$/,
   /^Nothing was changed\.$/,
 ];
-function countsOnly(r, label) {
-  for (const word of PRIVATE) assert.equal(r.out.includes(word), false, `${label}: the output names “${word}”.`);
+function countsOnly(r, label, words = PRIVATE) {
+  for (const word of words) assert.equal(r.out.includes(word), false, `${label}: the output names “${word.slice(0, 60)}”.`);
   // Node's own warnings are not the script's; every other line must be a known line of counts.
   const lines = [...r.stdout.split('\n'), ...r.stderr.split('\n').filter((l) => !/^\(node:\d+\) |^\(Use `node --trace-/.test(l))].filter(Boolean);
   assert.ok(lines.length > 0, `${label}: nothing was printed.`);
   for (const line of lines) assert.ok(COUNT_LINES.some((re) => re.test(line)), `${label}: unexpected line: ${line}`);
 }
 
-async function seed() {
+async function seed(all = data()) {
   await reset();
-  const all = data();
   let batch = db.batch();
   for (const [path, fields] of Object.entries(all)) batch.set(db.doc(path), fields);
   await batch.commit();
   return dump();
 }
 // The data after a complete delete run: the standalone tasks gone, the links cleared, the rest as it was.
-function expected(before) {
+function expected(before, gone = GONE, cleared = CLEARED) {
   const want = structuredClone(fieldsOf(before));
-  for (const path of GONE) delete want[path];
-  for (const path of CLEARED) {
+  for (const path of gone) delete want[path];
+  for (const path of cleared) {
     if (path.startsWith('shares/')) delete want[path].data.lib;
     else delete want[path].lib;
   }
@@ -341,8 +534,10 @@ try {
 
     let r = run(['--check']);
     assert.equal(r.status, 1, r.out);
-    assert.match(r.stdout, /^Standalone tasks left: 4\.$/m);
-    assert.match(r.stdout, new RegExp(`^Lesson tasks still linked to a standalone task: 11 \\(${PLACES}\\)\\.$`, 'm'));
+    assert.match(r.stdout, /^Standalone tasks left: 5\.$/m);
+    assert.match(r.stdout, new RegExp(`^Lesson tasks still linked to a standalone task: ${LINKS} \\(${PLACES}\\)\\.$`, 'm'));
+    assert.ok(r.stdout.includes(LEFT_ALONE), r.stdout);
+    assert.ok(r.stdout.includes(LOOKED_AT), r.stdout);
     countsOnly(r, 'check before');
     assert.deepEqual(await dump(), before);
     pass('--check fails before the delete, says what is left and changes nothing');
@@ -351,9 +546,14 @@ try {
     assert.equal(r.status, 0, r.out);
     assert.match(r.stdout, /^task {2}teacherAda7\/libAlpha01 {2}“Zebra crossing gap fill” {2}used in 3 lesson\(s\), 5 record\(s\) under it$/m);
     assert.match(r.stdout, /^task {2}teacherBen8\/libDelta04 {2}“Delta dictation” {2}used in 0 lesson\(s\), 0 record\(s\) under it$/m);
+    assert.match(r.stdout, /^task {2}teacherCal9\/libEcho05 {2}“Echo role play” {2}used in 0 lesson\(s\), 0 record\(s\) under it$/m);
     assert.match(r.stdout, /^link {2}classes\/classKiwi\/items\/lessonMango\/tasks\/taskCopied {2}to teacherAda7\/libAlpha01$/m);
     assert.match(r.stdout, /^link {2}shares\/shareEast\/tasks\/taskLinkedOne {2}to teacherAda7\/libAlpha01$/m);
+    assert.match(r.stdout, /^link {2}classes\/classLime\/items\/lessonPlum\/tasks\/taskOrphanLink {2}to teacherAda7\/libLongGone {2}\(already gone\)$/m);
     assert.match(r.stdout, /^left alone {2}orgs\/orgOak\/libTasks\/orgShared$/m);
+    assert.match(r.stdout, /^left alone, not a link {2}classes\/classLime\/items\/lessonPlum\/tasks\/taskOddLink$/m);
+    assert.equal(r.stdout.match(/^left alone, not a link {2}/gm).length, 1);
+    assert.equal(r.stdout.match(/\(already gone\)$/gm).length, 1);
     for (const path of CLEARED) assert.ok(r.stdout.includes(`link  ${path}  to `), `The listing has no link for ${path}.`);
     assert.equal(r.stdout.match(/^link {2}/gm).length, CLEARED.length);
     assert.equal(r.stdout.match(/^task {2}/gm).length, STANDALONE.length);
@@ -364,17 +564,21 @@ try {
 
     r = run([]);
     assert.equal(r.status, 0, r.out);
-    assert.ok(r.stdout.includes(`Would delete 4 standalone task(s) from 2 teacher(s), with 6 record(s) under them. Would clear 11 link(s): ${PLACES}.`), r.stdout);
+    assert.ok(r.stdout.includes(`Would delete 5 standalone task(s) from 3 teacher(s), with 6 record(s) under them. Would clear ${LINKS} link(s): ${PLACES}; 1 of them to a standalone task that is already gone.`), r.stdout);
     assert.ok(r.stdout.includes(LEFT_ALONE), r.stdout);
+    assert.ok(r.stdout.includes(UNLINKED), r.stdout);
+    assert.ok(r.stdout.includes(LOOKED_AT), r.stdout);
     countsOnly(r, 'preview, counts only');
     assert.deepEqual(await dump(), before);
     pass('With CLEANUP_SUMMARY_ONLY=1 the preview prints counts only: no ids, names or titles');
 
     r = run(['--confirm']);
     assert.equal(r.status, 0, r.out);
-    assert.ok(r.stdout.includes(`Deleted 4 standalone task(s) from 2 teacher(s), with 6 record(s) under them. Cleared 11 link(s) of 11 found: ${PLACES}.`), r.stdout);
+    assert.ok(r.stdout.includes(`Deleted 5 standalone task(s) from 3 teacher(s), with 6 record(s) under them. Cleared ${LINKS} link(s) of ${LINKS} found: ${PLACES}; 1 of them to a standalone task that was already gone.`), r.stdout);
     assert.ok(r.stdout.includes(LEFT_ALONE), r.stdout);
-    assert.ok(r.stdout.includes('Compared 11 lesson task(s) before and after: only the link changed.'), r.stdout);
+    assert.ok(r.stdout.includes(`Compared ${LINKS} lesson task(s) before and after: only the link changed.`), r.stdout);
+    assert.ok(r.stdout.includes(UNLINKED), r.stdout);
+    assert.ok(r.stdout.includes(LOOKED_AT), r.stdout);
     countsOnly(r, 'delete, counts only');
     const after = await dump();
     assert.deepEqual(fieldsOf(after), expected(before));
@@ -386,6 +590,7 @@ try {
     for (const path of ['libTasks/rootLevel', 'orgs/orgOak/libTasks/orgShared', 'users/teacherAda7/archive/archOne/libTasks/deepOne', 'classes/classPear/libTasks/classOne', 'classes/classPear/libTasks/classOne/private/key']) assert.deepEqual(after[path], before[path], path);
     for (const path of ['tasks/rootTask', 'orgs/orgOak/tasks/orgTask', 'users/teacherAda7/tasks/todoOne', 'classes/classPear/items/lessonFig/tasks/taskFree/tasks/nestedTask']) assert.ok(after[path].fields.lib, path);
     assert.equal(after['classes/classKiwi/items/lessonMango/tasks/taskNullLink'].fields.lib, null);
+    assert.equal(after['classes/classLime/items/lessonPlum/tasks/taskOddLink'].fields.lib, 'libAlpha01');
     assert.equal(after['classes/classKiwi/items/lessonMango/tasks/taskLinkedOne'].fields.content.content[1].attrs.lib, 'not the link');
     assert.deepEqual(after['users/teacherAda7/libPlaces/classKiwi__taskLinkedOne'], before['users/teacherAda7/libPlaces/classKiwi__taskLinkedOne']);
     pass('--confirm deletes exactly the standalone tasks and what is under them, clears exactly the links, and leaves every other record and field as it was');
@@ -395,19 +600,49 @@ try {
     assert.match(r.stdout, /^Standalone tasks left: 0\.$/m);
     assert.match(r.stdout, /^Lesson tasks still linked to a standalone task: 0 \(0 in class lessons, 0 in lesson files, 0 in shared copies\)\.$/m);
     assert.ok(r.stdout.includes('Nothing is left'));
+    // As many lesson tasks as before the delete: none went with the standalone tasks.
+    assert.ok(r.stdout.includes(LOOKED_AT), r.stdout);
     countsOnly(r, 'check after');
     assert.deepEqual(await dump(), after);
     pass('--check passes after the delete and changes nothing');
 
     r = run(['--confirm']);
     assert.equal(r.status, 0, r.out);
-    assert.ok(r.stdout.includes('Deleted 0 standalone task(s) from 0 teacher(s), with 0 record(s) under them. Cleared 0 link(s) of 0 found: 0 in class lessons, 0 in lesson files, 0 in shared copies.'), r.stdout);
+    assert.ok(r.stdout.includes('Deleted 0 standalone task(s) from 0 teacher(s), with 0 record(s) under them. Cleared 0 link(s) of 0 found: 0 in class lessons, 0 in lesson files, 0 in shared copies; 0 of them to a standalone task that was already gone.'), r.stdout);
     assert.deepEqual(await dump(), after);
     r = run([]);
     assert.equal(r.status, 0, r.out);
     assert.ok(r.stdout.includes('Would delete 0 standalone task(s)'), r.stdout);
     assert.deepEqual(await dump(), after);
     pass('A second --confirm, and a preview after it, find nothing to do and write nothing');
+
+    // A link put back after the delete (an old copy of a lesson would do it): no standalone task is
+    // left, so the check must fail on the link alone, in each place a link can be.
+    const back = { uid: 'teacherAda7', id: 'libAlpha01' };
+    for (const [path, field, places] of [
+      ['classes/classKiwi/items/lessonMango/tasks/taskLinkedOne', 'lib', '1 in class lessons, 0 in lesson files, 0 in shared copies'],
+      ['sharedDocs/fileNorth/tasks/rowLinked', 'lib', '0 in class lessons, 1 in lesson files, 0 in shared copies'],
+      ['shares/shareEast/tasks/taskLinkedOne', 'data.lib', '0 in class lessons, 0 in lesson files, 1 in shared copies'],
+    ]) {
+      assert.ok(CLEARED.includes(path), path);
+      await db.doc(path).update({ [field]: back });
+      const withLink = await dump();
+      r = run(['--check']);
+      assert.equal(r.status, 1, r.out);
+      assert.match(r.stdout, /^Standalone tasks left: 0\.$/m);
+      assert.ok(r.stdout.includes(`Lesson tasks still linked to a standalone task: 1 (${places}).`), r.stdout);
+      assert.ok(r.stdout.includes('Something is left. Nothing was changed.'), r.stdout);
+      countsOnly(r, 'check with a link put back');
+      assert.deepEqual(await dump(), withLink);
+      r = run(['--confirm']);
+      assert.equal(r.status, 0, r.out);
+      assert.ok(r.stdout.includes(`Deleted 0 standalone task(s) from 0 teacher(s), with 0 record(s) under them. Cleared 1 link(s) of 1 found: ${places}; 1 of them to a standalone task that was already gone.`), r.stdout);
+      const again = await dump();
+      onlyTheseChanged(withLink, again, [path], 'a link put back');
+      assert.deepEqual(fieldsOf(again), fieldsOf(after));
+      assert.equal(run(['--check']).status, 0);
+    }
+    pass('A link put back after the delete fails the check on its own, in a class lesson, a lesson file and a shared copy, and the next delete clears only it');
   }
 
   // A run that dies half-way, then is run again, ends where a clean run ends.
@@ -455,7 +690,9 @@ try {
     assert.equal(r.status, 1, r.out);
     assert.equal(r.signal, null);
     assert.ok(r.stderr.includes('Stopped: A lesson task was not the same after its link was cleared. Nothing was deleted in this run.'), r.out);
-    assert.ok(r.stderr.includes('Before it stopped: 0 link(s) cleared, 0 standalone task(s) deleted.'), r.out);
+    // It is the script's own alarm, not a passing fault: it must not say that running again is safe.
+    assert.ok(r.stderr.includes('Before it stopped: 0 link(s) cleared, 0 standalone task(s) deleted. Don’t run this again until someone has looked at why it stopped.'), r.out);
+    assert.equal(r.out.includes('It is safe to run this again'), false, r.out);
     countsOnly(r, 'tamper');
     const after = await dump();
     for (const path of GONE) assert.deepEqual(after[path], before[path], `${path} must not be deleted after a difference.`);
@@ -476,7 +713,7 @@ try {
     const before = await seed();
     const r = run(['--confirm'], { fault });
     assert.equal(r.status, 0, r.out);
-    assert.ok(r.stdout.includes('Deleted 4 standalone task(s)') && r.stdout.includes('Cleared 11 link(s) of 11 found'), r.stdout);
+    assert.ok(r.stdout.includes('Deleted 5 standalone task(s)') && r.stdout.includes(`Cleared ${LINKS} link(s) of ${LINKS} found`), r.stdout);
     const after = await dump();
     const saved = Object.keys(after).filter((p) => after[p].fields.savedMeanwhile);
     assert.equal(saved.length, 1);
@@ -492,7 +729,7 @@ try {
     const before = await seed();
     const r = run(['--confirm'], { fault: 'lost-reply' });
     assert.equal(r.status, 0, r.out);
-    assert.ok(r.stdout.includes('Deleted 4 standalone task(s)') && r.stdout.includes('Cleared 11 link(s) of 11 found'), r.stdout);
+    assert.ok(r.stdout.includes('Deleted 5 standalone task(s)') && r.stdout.includes(`Cleared ${LINKS} link(s) of ${LINKS} found`), r.stdout);
     const after = await dump();
     assert.deepEqual(fieldsOf(after), expected(before));
     onlyTheseChanged(before, after, CLEARED, 'lost-reply');
@@ -502,7 +739,7 @@ try {
     const before = await seed();
     const r = run(['--confirm'], { fault: 'gone-before' });
     assert.equal(r.status, 0, r.out);
-    assert.ok(r.stdout.includes('Deleted 4 standalone task(s)') && r.stdout.includes('Cleared 10 link(s) of 11 found'), r.stdout);
+    assert.ok(r.stdout.includes('Deleted 5 standalone task(s)') && r.stdout.includes(`Cleared ${LINKS - 1} link(s) of ${LINKS} found`), r.stdout);
     const after = await dump();
     const want = expected(before);
     const gone = CLEARED.filter((p) => !after[p]);
@@ -511,6 +748,23 @@ try {
     assert.deepEqual(fieldsOf(after), want);
     assert.equal(run(['--check']).status, 0);
     pass('A teacher deleting the task at that moment is not an error, and the run finishes');
+  }
+
+  // The link becomes something else between the listing and the write: it is no longer ours to clear.
+  {
+    const at = 'classes/classKiwi/items/lessonMango/tasks/taskCopied';
+    const before = await seed();
+    const r = run(['--confirm'], { fault: 'reshaped-before', at });
+    assert.equal(r.status, 0, r.out);
+    assert.ok(r.stdout.includes('Deleted 5 standalone task(s)') && r.stdout.includes(`Cleared ${LINKS - 1} link(s) of ${LINKS} found`), r.stdout);
+    const after = await dump();
+    const want = expected(before);
+    want[at] = { ...fieldsOf(before)[at], lib: 'not a link now' };
+    assert.deepEqual(fieldsOf(after), want);
+    const check = run(['--check']);
+    assert.equal(check.status, 0, check.out);
+    assert.ok(check.stdout.includes('2 lib field(s) in lesson tasks that are not a link.'), check.stdout);
+    pass('A lib that stops being a link before the script reaches it is left as it is');
   }
 
   // More than one page of each: 520 standalone tasks, and 520 linked tasks among 550 in one lesson.
@@ -531,11 +785,11 @@ try {
     const lesson = async () => Object.fromEntries((await db.collection('classes/classPage/items/lessonPage/tasks').get()).docs.map((d) => [d.id, plain(d.data())]));
     const before = await lesson();
     let r = run([]);
-    assert.ok(r.stdout.includes('Would delete 520 standalone task(s) from 1 teacher(s), with 0 record(s) under them. Would clear 520 link(s): 520 in class lessons, 0 in lesson files, 0 in shared copies.'), r.out);
+    assert.ok(r.stdout.includes('Would delete 520 standalone task(s) from 1 teacher(s), with 0 record(s) under them. Would clear 520 link(s): 520 in class lessons, 0 in lesson files, 0 in shared copies; 0 of them to a standalone task that is already gone.'), r.out);
     assert.deepEqual(await lesson(), before);
     r = run(['--confirm']);
     assert.equal(r.status, 0, r.out);
-    assert.ok(r.stdout.includes('Deleted 520 standalone task(s) from 1 teacher(s), with 0 record(s) under them. Cleared 520 link(s) of 520 found: 520 in class lessons, 0 in lesson files, 0 in shared copies.'), r.out);
+    assert.ok(r.stdout.includes('Deleted 520 standalone task(s) from 1 teacher(s), with 0 record(s) under them. Cleared 520 link(s) of 520 found: 520 in class lessons, 0 in lesson files, 0 in shared copies; 0 of them to a standalone task that was already gone.'), r.out);
     const want = structuredClone(before);
     for (const id of Object.keys(want)) delete want[id].lib;
     assert.equal(Object.keys(before).filter((id) => before[id].lib).length, 520);
@@ -543,6 +797,292 @@ try {
     assert.equal((await db.collection('users/teacherPage/libTasks').listDocuments()).length, 0);
     assert.equal(run(['--check']).status, 0);
     pass('More than a page of standalone tasks and of linked lesson tasks are all found, cleared and deleted');
+  }
+
+  // ------------------------------------------------------------------------ attempts to do harm
+  // Data made to mislead the script: lists of lessons that point at other people's records, ids that
+  // look like collection names, records one step away from a standalone task or a lesson task, and
+  // lib fields that are not links. Only the standalone tasks and the links may change.
+  {
+    const before = await seed(hostile());
+    for (const path of [...GONE_HOSTILE, ...CLEARED_HOSTILE]) assert.ok(before[path], `The seed has no ${path}.`);
+    const counts = `13 standalone task(s) from 7 teacher(s), with 8 record(s) under them`;
+    const places = '17 in class lessons, 1 in lesson files, 3 in shared copies';
+    // libEcho05, and four of the hostile ones.
+    const unlinked = 'Standalone tasks with no lesson task linked to them: 5.';
+    const lookedAt = 'Lesson tasks looked at: 57 (47 in class lessons, 3 in lesson files, 7 in shared copies).';
+    const leftAlone = `Left alone: 10 record(s) in other collections called libTasks, 13 lib field(s) in other collections called tasks, ${1 + NOT_LINKS.length + 2} lib field(s) in lesson tasks that are not a link.`;
+
+    let r = run([]);
+    assert.equal(r.status, 0, r.out);
+    assert.ok(r.stdout.includes(`Would delete ${counts}. Would clear 21 link(s): ${places}; 2 of them to a standalone task that is already gone.`), r.stdout);
+    assert.ok(r.stdout.includes(leftAlone), r.stdout);
+    assert.ok(r.stdout.includes(unlinked), r.stdout);
+    assert.ok(r.stdout.includes(lookedAt), r.stdout);
+    countsOnly(r, 'hostile preview', PRIVATE_HOSTILE);
+    assert.deepEqual(await dump(), before);
+    r = run(['--check']);
+    assert.equal(r.status, 1, r.out);
+    countsOnly(r, 'hostile check before', PRIVATE_HOSTILE);
+    assert.deepEqual(await dump(), before);
+    // The full listing copes with every id and value too, and still changes nothing.
+    r = run([], { summary: false });
+    assert.equal(r.status, 0, r.out);
+    assert.equal(r.stdout.match(/^task {2}/gm).length, 13);
+    assert.equal(r.stdout.match(/^link {2}/gm).length, 21);
+    assert.equal(r.stdout.match(/^left alone {2}/gm).length, 10);
+    assert.equal(r.stdout.match(/^left alone, not a link {2}/gm).length, 1 + NOT_LINKS.length + 2);
+    assert.deepEqual(await dump(), before);
+    pass('Hostile data: the preview and --check count it, name no one, and change nothing');
+
+    r = run(['--confirm']);
+    assert.equal(r.status, 0, r.out);
+    // The delete acts on exactly what the preview counted.
+    assert.ok(r.stdout.includes(`Deleted ${counts}. Cleared 21 link(s) of 21 found: ${places}; 2 of them to a standalone task that was already gone.`), r.stdout);
+    assert.ok(r.stdout.includes(leftAlone), r.stdout);
+    assert.ok(r.stdout.includes(unlinked), r.stdout);
+    assert.ok(r.stdout.includes(lookedAt), r.stdout);
+    countsOnly(r, 'hostile delete', PRIVATE_HOSTILE);
+    const after = await dump();
+    assert.deepEqual(fieldsOf(after), expected(before, GONE_HOSTILE, CLEARED_HOSTILE));
+    onlyTheseChanged(before, after, CLEARED_HOSTILE, 'hostile delete');
+    // In plain sight: what a list of lessons pointed at, and the records one step away.
+    for (const path of ['users/teacherAda7', 'users/teacherAda7/media/mediaOne', 'accounts/teacherAda7', 'orgs/orgOak', 'classes/classPear', 'classes/classPear/items/lessonFig', 'classes/classPear/items/lessonFig/tasks/taskFree', 'classes/classKiwi/answers/taskLinkedOne_learnerDee1', 'classes/classPear/answers/taskFree_learnerDee1', 'sharedDocs/fileNorth', 'sharedDocs/fileSouth', ...STAYS_HOSTILE]) assert.deepEqual(after[path], before[path], path);
+    assert.deepEqual(after['orgs/orgOak'].fields.usage, { classes: 3, learners: 41, bytes: 123456, callMinutes: 12 });
+    for (const id of NOT_LINKS.keys()) assert.deepEqual(after[`classes/classPear/items/lessonFig/tasks/notLink${id}`], before[`classes/classPear/items/lessonFig/tasks/notLink${id}`]);
+    // Fields with names near lib are all still there, and the large task is whole.
+    const near = after['classes/classPear/items/lessonFig/tasks/linkedNearNames'].fields;
+    assert.deepEqual(Object.keys(near).filter((k) => /lib/i.test(k.replace('\u200b', ''))).sort(), [' lib', 'LIB', 'Lib', '`lib`', 'lib ', 'lib.uid', 'libId', 'lib_', 'li\u200bb'].sort());
+    assert.equal(after['classes/classPear/items/lessonFig/tasks/linkedLarge'].fields.transcript.length, 950_000);
+    // A field whose name has a dot in it is not the link either.
+    assert.equal(after['classes/classPear/items/lessonFig/tasks/linkedDotted'].fields['data.lib'], 'a field of its own, not the link');
+    assert.equal(after['classes/classPear/items/lessonFig/tasks/linkedDotted'].fields['lib.id'], 'a field of its own');
+    assert.equal(after['shares/shareWest/tasks/shareDotted'].fields['data.lib'], 'a field of its own, at the top');
+    assert.deepEqual(after['shares/shareWest/tasks/shareDotted'].fields.data, { kind: 'task', title: 'A shared copy with dotted names', 'lib.id': 'a field of its own, inside' });
+    for (const path of GONE_HOSTILE.filter((p) => p.split('/').length === 4)) assert.equal((await db.doc(path).get()).exists, false, path);
+    pass('Hostile data: --confirm deletes only users/{uid}/libTasks/{id} and below, clears only { uid, id } links in lesson tasks, and leaves every other record and field as it was');
+
+    r = run(['--check']);
+    assert.equal(r.status, 0, r.out);
+    assert.ok(r.stdout.includes(leftAlone), r.stdout);
+    assert.ok(r.stdout.includes(lookedAt), r.stdout);
+    assert.deepEqual(await dump(), after);
+    r = run(['--confirm']);
+    assert.equal(r.status, 0, r.out);
+    assert.deepEqual(await dump(), after);
+    pass('Hostile data: --check passes afterwards, and a second --confirm writes nothing');
+  }
+
+  // The comparison notices every kind of difference, not only a changed title: each of these writes
+  // changes one more thing in the task, and each time the run must stop before anything is deleted.
+  {
+    const classTask = 'classes/classKiwi/items/lessonMango/tasks/taskLinkedOne';
+    const sharedCopy = 'shares/shareEast/tasks/taskLinkedOne';
+    const kinds = [
+      ['tamper-deep-map', classTask], ['tamper-map-key', classTask], ['tamper-list-order', classTask], ['tamper-list-length', classTask], ['tamper-time', classTask],
+      ['tamper-reference', classTask], ['tamper-bytes', classTask], ['tamper-place', classTask], ['tamper-number', classTask], ['tamper-minus-zero', classTask],
+      ['tamper-added', classTask], ['tamper-removed', classTask], ['tamper-null-to-missing', classTask], ['tamper-empty-map-to-list', classTask], ['tamper-false-to-null', classTask],
+      ['tamper-text-to-number', classTask], ['tamper-content', classTask], ['tamper-share-key', sharedCopy], ['tamper-share-data', sharedCopy],
+    ];
+    const before = await seed();
+    const want = expected(before);
+    for (const [fault, at] of kinds) {
+      const r = run(['--confirm'], { fault, at });
+      assert.equal(r.status, 1, `${fault}: ${r.out}`);
+      assert.ok(r.stderr.includes('Stopped: A lesson task was not the same after its link was cleared. Nothing was deleted in this run.'), `${fault}: ${r.out}`);
+      assert.ok(r.stderr.includes('Don’t run this again until someone has looked at why it stopped.') && !r.out.includes('It is safe to run this again'), `${fault}: ${r.out}`);
+      countsOnly(r, fault);
+      const now = await dump();
+      // The fault did happen: that task is neither as it was nor as a clean run would leave it.
+      assert.notDeepEqual(now[at].fields, before[at].fields, `${fault} did not happen.`);
+      assert.notDeepEqual(now[at].fields, want[at], `${fault} did not happen.`);
+      // Nothing was deleted, and every other record is as it was or has only lost its link.
+      for (const path of GONE) assert.deepEqual(now[path], before[path], `${fault}: ${path} must not be deleted after a difference.`);
+      for (const path of Object.keys(before)) {
+        if (path === at) continue;
+        if (CLEARED.includes(path) && now[path].written.$timestamp !== before[path].written.$timestamp) assert.deepEqual(now[path].fields, want[path], `${fault}: ${path}`);
+        else assert.deepEqual(now[path], before[path], `${fault}: ${path}`);
+      }
+      // Put the tasks back as they were for the next kind.
+      const fresh = data();
+      const batch = db.batch();
+      for (const path of CLEARED) batch.set(db.doc(path), fresh[path]);
+      await batch.commit();
+      for (const path of CLEARED) before[path] = await dump1(path);
+      assert.deepEqual(fieldsOf(before), fieldsOf(await dump()), 'The tasks were not put back as they were.');
+    }
+    pass(`The comparison stops the run for each of ${kinds.length} kinds of difference: nested maps, lists, times, references, bytes, places, numbers, fields added and taken away, content, and a shared copy's answers`);
+  }
+
+  // A run that stops with an error says so with a code, and names no one: an error's message can
+  // hold a teacher's id, a record's path or a title.
+  {
+    const before = await seed();
+    for (const [fault, args, code] of [
+      ['error-list', [], '7'], ['error-list', ['--check'], '7'], ['error-list', ['--confirm'], '7'],
+      ['error-list-names-in-code', [], 'unknown'], ['error-list-names-in-code', ['--confirm'], 'unknown'],
+      ['error-uncaught', [], '13'], ['error-uncaught', ['--check'], '13'], ['error-unhandled', [], '13'],
+    ]) {
+      const r = run(args, { fault });
+      assert.equal(r.status, 1, `${fault} ${args}: ${r.out}`);
+      assert.match(r.stderr, new RegExp(`^Stopped while [a-z ]+: error ${code}\\.$`, 'm'), `${fault} ${args}: ${r.out}`);
+      countsOnly(r, `${fault} ${args}`);
+      assert.deepEqual(await dump(), before, `${fault} ${args}: an error before anything is done must change nothing.`);
+    }
+    // While a link is being cleared: nothing is deleted, and running again finishes the job.
+    let r = run(['--confirm'], { fault: 'error-link' });
+    assert.equal(r.status, 1, r.out);
+    assert.match(r.stderr, /^Stopped while clearing a link: error 14\.$/m, r.out);
+    assert.match(r.stderr, /^Before it stopped: 0 link\(s\) cleared, 0 standalone task\(s\) deleted\. It is safe to run this again\.$/m, r.out);
+    countsOnly(r, 'error-link');
+    assert.deepEqual(await dump(), before);
+    // While the second standalone task is being deleted: one is gone, three are whole.
+    r = run(['--confirm'], { fault: 'error-second-task' });
+    assert.equal(r.status, 1, r.out);
+    assert.match(r.stderr, /^Stopped while deleting a standalone task: error 4\.$/m, r.out);
+    assert.match(r.stderr, new RegExp(`^Before it stopped: ${LINKS} link\\(s\\) cleared, 1 standalone task\\(s\\) deleted\\. It is safe to run this again\\.$`, 'm'), r.out);
+    countsOnly(r, 'error-second-task');
+    const mid = await dump();
+    assert.equal(STANDALONE.filter((p) => mid[p]).length, STANDALONE.length - 1);
+    assert.deepEqual(Object.keys(mid).filter((p) => !GONE.includes(p)).sort(), Object.keys(before).filter((p) => !GONE.includes(p)).sort());
+    assert.equal(run(['--check']).status, 1);
+    r = run(['--confirm']);
+    assert.equal(r.status, 0, r.out);
+    const after = await dump();
+    assert.deepEqual(fieldsOf(after), expected(before));
+    onlyTheseChanged(before, after, CLEARED, 'error-second-task');
+    assert.equal(run(['--check']).status, 0);
+    // Without counts only, the same error is shown in full to the person running it by hand.
+    await seed();
+    r = run([], { fault: 'error-list', summary: false });
+    assert.equal(r.status, 1, r.out);
+    assert.ok(r.stderr.includes('Zebra crossing gap fill'), r.out);
+    pass('An error at any point stops the run with a code and no names, changes nothing it should not, and the run can be finished by running it again');
+  }
+
+  // Killed after the last link is cleared and before anything is deleted: the next run deletes.
+  {
+    const before = await seed();
+    let r = run(['--confirm'], { fault: 'kill-before-first-delete' });
+    assert.equal(r.signal, 'SIGKILL', r.out);
+    const mid = await dump();
+    for (const path of GONE) assert.deepEqual(mid[path], before[path], path);
+    for (const path of CLEARED) assert.notDeepEqual(mid[path].written, before[path].written, path);
+    assert.deepEqual(fieldsOf(mid), expected(before, [], CLEARED));
+    r = run(['--check']);
+    assert.equal(r.status, 1, r.out);
+    assert.match(r.stdout, /^Standalone tasks left: 5\.$/m);
+    assert.match(r.stdout, /^Lesson tasks still linked to a standalone task: 0 /m);
+    r = run(['--confirm']);
+    assert.equal(r.status, 0, r.out);
+    assert.ok(r.stdout.includes('Deleted 5 standalone task(s)') && r.stdout.includes('Cleared 0 link(s) of 0 found'), r.stdout);
+    const after = await dump();
+    assert.deepEqual(fieldsOf(after), expected(before));
+    onlyTheseChanged(before, after, CLEARED, 'kill-before-first-delete');
+    assert.equal(run(['--check']).status, 0);
+    pass('A run killed between the last link and the first delete, then run again, ends in the same place as a clean run');
+  }
+
+  // On GitHub the log is kept and others can read it. There the script names no one, even if the
+  // workflow forgot to ask for counts only.
+  {
+    const before = await seed();
+    for (const args of [[], ['--check']]) {
+      const r = run(args, { summary: false, github: true });
+      assert.equal(r.status, args.length ? 1 : 0, r.out);
+      countsOnly(r, `on GitHub ${args}`);
+      assert.deepEqual(await dump(), before);
+    }
+    let r = run([], { summary: false, github: true, fault: 'error-list' });
+    assert.equal(r.status, 1, r.out);
+    countsOnly(r, 'on GitHub, an error');
+    r = run(['--confirm'], { summary: false, github: true, fault: 'error-uncaught' });
+    assert.equal(r.status, 1, r.out);
+    countsOnly(r, 'on GitHub, an error nothing catches');
+    assert.deepEqual(await dump(), before);
+    r = run(['--confirm'], { summary: false, github: true });
+    assert.equal(r.status, 0, r.out);
+    countsOnly(r, 'on GitHub, delete');
+    assert.deepEqual(fieldsOf(await dump()), expected(before));
+    // Away from GitHub, and not asked for counts only, the same run would have named them.
+    await seed();
+    r = run([], { summary: false });
+    assert.ok(r.stdout.includes('Zebra crossing gap fill'), r.out);
+    pass('On GitHub the script prints counts only, whether or not it is asked to');
+  }
+
+  // Two delete runs at the same moment. The workflow's group does not allow it, but nothing in the
+  // script may depend on that: together they must end where one run ends, and change nothing else.
+  {
+    const before = await seed();
+    const both = await Promise.all([start(['--confirm']), start(['--confirm'])]);
+    for (const r of both) {
+      assert.equal(r.status, 0, r.out);
+      countsOnly(r, 'two at once');
+    }
+    const after = await dump();
+    assert.deepEqual(fieldsOf(after), expected(before));
+    onlyTheseChanged(before, after, CLEARED, 'two at once');
+    assert.equal(run(['--check']).status, 0);
+    pass('Two delete runs at the same moment end where one run ends, and neither changes anything else');
+  }
+
+  // A few thousand of each. Slow, so only when asked: CLEANUP_TEST_SCALE=3000 (the number of standalone
+  // tasks; there are as many links, and twice as many lesson tasks without one).
+  if (process.env.CLEANUP_TEST_SCALE) {
+    const size = Number(process.env.CLEANUP_TEST_SCALE);
+    await reset();
+    const n = (i) => String(i).padStart(6, '0');
+    let batch = db.batch();
+    let inBatch = 0;
+    const put = async (path, fields) => {
+      batch.set(db.doc(path), fields);
+      if (++inBatch === 400) {
+        await batch.commit();
+        batch = db.batch();
+        inBatch = 0;
+      }
+    };
+    for (let i = 0; i < size; i++) {
+      const teacher = `teacherScale${i % 40}`;
+      const lesson = `classes/classScale${i % 60}/items/lessonScale${i % 7}/tasks`;
+      await put(`users/${teacher}/libTasks/scale${n(i)}`, { title: `Scale task ${i}`, content: body(`Scale task ${i}`), uses: [`classScale${i % 60}/lessonScale${i % 7}/linked${n(i)}`] });
+      await put(`${lesson}/linked${n(i)}`, lessonTask(`Scale lesson task ${i}`, i, { lib: linkTo(teacher, `scale${n(i)}`) }));
+      await put(`${lesson}/plainA${n(i)}`, lessonTask(`Scale plain task ${i}`, i));
+      await put(`sharedDocs/fileScale${i % 50}/tasks/plainB${n(i)}`, { order: i, kind: 'task', title: `Scale file task ${i}`, content: body(`Scale file task ${i}`) });
+    }
+    await batch.commit();
+    const lessonTasks = async () => {
+      const out = {};
+      for (const name of ['tasks']) for (const d of (await db.collectionGroup(name).get()).docs) out[d.ref.path] = plain(d.data());
+      return out;
+    };
+    const before = await lessonTasks();
+    assert.equal(Object.keys(before).length, size * 3);
+    let r = run([], { timeout: 3_600_000 });
+    assert.equal(r.status, 0, r.out);
+    assert.ok(r.stdout.includes(`Would delete ${size} standalone task(s) from ${Math.min(size, 40)} teacher(s), with 0 record(s) under them. Would clear ${size} link(s): ${size} in class lessons, 0 in lesson files, 0 in shared copies; 0 of them to a standalone task that is already gone.`), r.out);
+    const scaleLooked = `Lesson tasks looked at: ${size * 3} (${size * 2} in class lessons, ${size} in lesson files, 0 in shared copies).`;
+    assert.ok(r.stdout.includes('Standalone tasks with no lesson task linked to them: 0.'), r.out);
+    assert.ok(r.stdout.includes(scaleLooked), r.out);
+    console.log(`     preview of ${size}: ${(r.ms / 1000).toFixed(1)} s`);
+    assert.deepEqual(await lessonTasks(), before);
+    r = run(['--confirm'], { timeout: 3_600_000, fault: 'meter' });
+    assert.equal(r.status, 0, r.out);
+    assert.ok(r.stdout.includes(`Deleted ${size} standalone task(s) from ${Math.min(size, 40)} teacher(s), with 0 record(s) under them. Cleared ${size} link(s) of ${size} found: ${size} in class lessons, 0 in lesson files, 0 in shared copies; 0 of them to a standalone task that was already gone.`), r.out);
+    assert.ok(r.stdout.includes(scaleLooked), r.out);
+    assert.ok(r.stdout.includes(`Compared ${size} lesson task(s) before and after: only the link changed.`), r.out);
+    console.log(`     delete of ${size}: ${(r.ms / 1000).toFixed(1)} s, ${((r.ms / size)).toFixed(1)} ms for each standalone task and its link; most memory used ${/most memory used: (\d+) MB/.exec(r.stderr)?.[1]} MB`);
+    const want = structuredClone(before);
+    for (const path of Object.keys(want)) delete want[path].lib;
+    assert.deepEqual(await lessonTasks(), want);
+    assert.equal((await db.collectionGroup('libTasks').get()).size, 0);
+    r = run(['--check'], { timeout: 3_600_000 });
+    assert.equal(r.status, 0, r.out);
+    assert.ok(r.stdout.includes(scaleLooked), r.out);
+    assert.ok(r.stdout.includes('Nothing is left: no standalone tasks, and no lesson task is linked to one.'), r.out);
+    console.log(`     check of ${size}: ${(r.ms / 1000).toFixed(1)} s`);
+    pass(`${size} standalone tasks and ${size} links among ${size * 3} lesson tasks: the preview and the delete give the same counts, and only the links change`);
   }
 
   console.log(`${checks} checks passed: removing standalone tasks deletes only them and leaves lessons as they were.`);

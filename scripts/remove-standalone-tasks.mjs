@@ -13,9 +13,12 @@
 // task's list of lessons (uses): a copied task, a version of a task and a colleague's shared copy all
 // carry the link without being on that list. So a link is cleared in a class lesson
 // (classes/{id}/items/{id}/tasks/{id}), in a lesson file (sharedDocs/{id}/tasks/{id}) and in a shared
-// copy (shares/{id}/tasks/{id}, where it is data.lib). A lib field anywhere else is left alone and
-// counted. Each task is read before and after, and every other field must be the same; if one is not,
-// the script stops there.
+// copy (shares/{id}/tasks/{id}, where it is data.lib). A link is lib exactly as the app wrote it:
+// { uid, id }, the teacher and their standalone task. Every standalone task goes in the same run, so
+// a link points at one this run deletes or at one that is already gone; the second kind is counted
+// apart. A lib field that is anything else, or anywhere else, is left alone and counted. Each task is
+// read before and after, and every other field must be the same; if one is not, the script stops
+// there.
 //
 // Every link is cleared before any standalone task is deleted, and the records under a task go before
 // the task itself. A run that stops half-way can be run again; so can one that finished.
@@ -24,7 +27,13 @@
 // files (users/{uid}/media, users/{uid}/activityMedia), which lessons use too. Folder places
 // (users/{uid}/libPlaces) are about lesson tasks, not standalone ones.
 //
-// With CLEANUP_SUMMARY_ONLY=1 it prints counts only: no teacher, task or lesson is named.
+// Every run also says how many lesson tasks it looked at, so the number before the delete can be set
+// beside the number after it, and how many standalone tasks have no lesson task linked to them: a
+// lesson may still hold a copy of one of those, but nothing says so, and deleting it may delete the
+// only copy.
+//
+// With CLEANUP_SUMMARY_ONLY=1 it prints counts only: no teacher, task or lesson is named, not even
+// when it stops on an error. On GitHub it is always counts only, because the log is kept there.
 // Run it with the deploy key (GOOGLE_APPLICATION_CREDENTIALS), like the other scripts; with
 // FIRESTORE_EMULATOR_HOST set it uses the emulator instead and needs no key. The space each teacher
 // uses is recounted by scripts/space.mjs on its next run.
@@ -41,16 +50,44 @@ if (args.some((a) => a !== '--confirm' && a !== '--check') || (CONFIRM && CHECK)
   console.error('Use --confirm to delete, --check to see what is left, or nothing to preview.');
   process.exit(2);
 }
-const SUMMARY_ONLY = process.env.CLEANUP_SUMMARY_ONLY === '1';
+// On GitHub the log is kept and others can read it, so there it is counts only whatever is asked.
+const SUMMARY_ONLY = process.env.CLEANUP_SUMMARY_ONLY === '1' || process.env.GITHUB_ACTIONS === 'true';
+const PAGE = 500;
+const PLACES = { classes: 'class lessons', files: 'lesson files', shares: 'shared copies' };
+const tally = { tasks: 0, teachers: 0, under: 0, unlinked: 0, links: 0, gone: 0, cleared: 0, deleted: 0, otherLibTasks: 0, otherLinks: 0, notLinks: 0 };
+const linksIn = { classes: 0, files: 0, shares: 0 };
+const lookedAt = { classes: 0, files: 0, shares: 0 };
+let doing = 'starting';
+
+// What went wrong, without a word of anyone's data: a number, a name in capitals such as ECONNRESET,
+// or the kind of error. A message can hold a record's path, so a message is never printed here.
+function codeOf(e) {
+  if (Number.isInteger(e?.code)) return String(e.code);
+  if (typeof e?.code === 'string' && /^[A-Z][A-Z0-9_]{1,39}$/.test(e.code)) return e.code;
+  return e instanceof TypeError ? 'TypeError' : e instanceof RangeError ? 'RangeError' : 'unknown';
+}
+// What a run that stopped had done by then. An error from the network or the service can be met by
+// running again. A stop the script chose itself (Stop, below) means something it holds to be
+// impossible has happened: someone must look before anything more is done.
+const soFar = (chosen) =>
+  !CONFIRM
+    ? 'Nothing was changed.'
+    : `Before it stopped: ${tally.cleared} link(s) cleared, ${tally.deleted} standalone task(s) deleted. ${chosen ? 'Don’t run this again until someone has looked at why it stopped.' : 'It is safe to run this again.'}`;
+// Counts only means counts only, even for an error nothing below catches. Set before anything that
+// could fail, the key and the connection included.
+if (SUMMARY_ONLY) {
+  for (const kind of ['uncaughtException', 'unhandledRejection']) {
+    process.on(kind, (e) => {
+      console.error(`Stopped while ${doing}: error ${codeOf(e)}.`);
+      console.error(soFar(false));
+      process.exit(1);
+    });
+  }
+}
 const app = process.env.FIRESTORE_EMULATOR_HOST
   ? initializeApp({ projectId: process.env.GCLOUD_PROJECT || 'demo-remove-standalone-tasks' })
   : initializeApp({ credential: applicationDefault(), projectId: 'lesson-lit' });
 const db = getFirestore();
-const PAGE = 500;
-const PLACES = { classes: 'class lessons', files: 'lesson files', shares: 'shared copies' };
-const tally = { tasks: 0, teachers: 0, under: 0, links: 0, cleared: 0, deleted: 0, otherLibTasks: 0, otherLinks: 0 };
-const linksIn = { classes: 0, files: 0, shares: 0 };
-let doing = 'starting';
 
 // A reason to stop. `what` names no one; `where` is the record, shown only in the full listing.
 class Stop extends Error {
@@ -64,6 +101,12 @@ class Stop extends Error {
 function standalone(ref) {
   const p = ref.path.split('/');
   return p.length === 4 && p[0] === 'users' && p[2] === 'libTasks';
+}
+// A link, as the app wrote it: lib is { uid, id }, two plain ids and nothing more.
+function linkOf(lib) {
+  const id = (v) => typeof v === 'string' && v !== '' && !v.includes('/');
+  if (lib === null || typeof lib !== 'object' || Object.getPrototypeOf(lib) !== Object.prototype) return null;
+  return Object.keys(lib).length === 2 && id(lib.uid) && id(lib.id) ? { uid: lib.uid, id: lib.id } : null;
 }
 // Where a lesson task lives, and the field that holds its link there.
 function lessonTask(ref) {
@@ -98,6 +141,8 @@ async function clearLink(ref) {
     if (!before.exists) return false;
     // No link now. It was this script's write only if an earlier try got through after all.
     if (before.get(at.field) == null) return !!sent && isDeepStrictEqual(before.data(), sent);
+    // Not a link any more: it is not this script's to clear.
+    if (!linkOf(before.get(at.field))) return false;
     const want = before.data();
     if (at.field === 'lib') delete want.lib;
     else delete want.data.lib;
@@ -152,28 +197,47 @@ try {
 
   doing = 'looking for linked lesson tasks';
   const links = [];
+  const notLinks = [];
+  const linkedTo = new Set();
   for await (const d of every('tasks', 'lib', 'data.lib')) {
     const at = lessonTask(d.ref);
     if (!at) {
       if (d.get('lib') != null && !goesWithATask(d.ref)) tally.otherLinks++;
       continue;
     }
+    lookedAt[at.place]++;
     const lib = d.get(at.field);
     if (lib == null) continue;
-    links.push({ ref: d.ref, to: `${lib.uid ?? '?'}/${lib.id ?? '?'}` });
+    const to = linkOf(lib);
+    if (!to) {
+      tally.notLinks++;
+      notLinks.push(d.ref);
+      continue;
+    }
+    const target = `users/${to.uid}/libTasks/${to.id}`;
+    const gone = !found.has(target);
+    if (gone) tally.gone++;
+    else linkedTo.add(target);
+    links.push({ ref: d.ref, to: `${to.uid}/${to.id}${gone ? '  (already gone)' : ''}` });
     linksIn[at.place]++;
   }
   tally.links = links.length;
-  const where = Object.entries(PLACES).map(([k, name]) => `${linksIn[k]} in ${name}`).join(', ');
-  const leftAlone = `Left alone: ${tally.otherLibTasks} record(s) in other collections called libTasks, ${tally.otherLinks} lib field(s) in other collections called tasks.`;
+  tally.unlinked = tasks.filter((d) => !linkedTo.has(d.ref.path)).length;
+  const places = (n) => Object.entries(PLACES).map(([k, name]) => `${n[k]} in ${name}`).join(', ');
+  const where = places(linksIn);
+  const looked = `Lesson tasks looked at: ${lookedAt.classes + lookedAt.files + lookedAt.shares} (${places(lookedAt)}).`;
+  const leftAlone = `Left alone: ${tally.otherLibTasks} record(s) in other collections called libTasks, ${tally.otherLinks} lib field(s) in other collections called tasks, ${tally.notLinks} lib field(s) in lesson tasks that are not a link.`;
 
   if (CHECK) {
     if (!SUMMARY_ONLY) {
       for (const d of tasks) console.log(`task  ${d.ref.path}`);
       for (const l of links) console.log(`link  ${l.ref.path}`);
+      for (const d of others) console.log(`left alone  ${d.ref.path}`);
+      for (const ref of notLinks) console.log(`left alone, not a link  ${ref.path}`);
     }
     console.log(`Standalone tasks left: ${tally.tasks}.`);
     console.log(`Lesson tasks still linked to a standalone task: ${tally.links} (${where}).`);
+    console.log(looked);
     console.log(leftAlone);
     if (tally.tasks || tally.links) {
       console.log('Something is left. Nothing was changed. Run the delete again, then check again.');
@@ -198,10 +262,15 @@ try {
       if ((await d.ref.get()).exists || (await d.ref.listCollections()).length) throw new Stop('A standalone task was still there after it was deleted.', d.ref.path);
       tally.deleted++;
     }
-    if (!SUMMARY_ONLY) for (const d of others) console.log(`left alone  ${d.ref.path}`);
+    if (!SUMMARY_ONLY) {
+      for (const d of others) console.log(`left alone  ${d.ref.path}`);
+      for (const ref of notLinks) console.log(`left alone, not a link  ${ref.path}`);
+    }
 
-    if (CONFIRM) console.log(`Deleted ${tally.deleted} standalone task(s) from ${tally.teachers} teacher(s), with ${tally.under} record(s) under them. Cleared ${tally.cleared} link(s) of ${tally.links} found: ${where}.`);
-    else console.log(`Would delete ${tally.tasks} standalone task(s) from ${tally.teachers} teacher(s), with ${tally.under} record(s) under them. Would clear ${tally.links} link(s): ${where}.`);
+    if (CONFIRM) console.log(`Deleted ${tally.deleted} standalone task(s) from ${tally.teachers} teacher(s), with ${tally.under} record(s) under them. Cleared ${tally.cleared} link(s) of ${tally.links} found: ${where}; ${tally.gone} of them to a standalone task that was already gone.`);
+    else console.log(`Would delete ${tally.tasks} standalone task(s) from ${tally.teachers} teacher(s), with ${tally.under} record(s) under them. Would clear ${tally.links} link(s): ${where}; ${tally.gone} of them to a standalone task that is already gone.`);
+    console.log(`Standalone tasks with no lesson task linked to them: ${tally.unlinked}.`);
+    console.log(looked);
     console.log(leftAlone);
     if (CONFIRM) console.log(`Compared ${tally.cleared} lesson task(s) before and after: only the link changed.`);
     else console.log('Nothing was changed. Run again with --confirm to delete. This can’t be undone.');
@@ -209,10 +278,14 @@ try {
 } catch (e) {
   process.exitCode = 1;
   if (e instanceof Stop) console.error(`Stopped: ${e.message}${SUMMARY_ONLY ? '' : `  ${e.where}`}`);
-  else if (SUMMARY_ONLY) console.error(`Stopped while ${doing}: error ${e?.code ?? e?.name ?? 'unknown'}.`);
+  else if (SUMMARY_ONLY) console.error(`Stopped while ${doing}: error ${codeOf(e)}.`);
   else console.error(`Stopped while ${doing}:`, e);
-  if (CONFIRM) console.error(`Before it stopped: ${tally.cleared} link(s) cleared, ${tally.deleted} standalone task(s) deleted. It is safe to run this again.`);
-  else console.error('Nothing was changed.');
+  console.error(soFar(e instanceof Stop));
 } finally {
-  await deleteApp(app);
+  // Close the connection so the run ends here, as scripts/remove-slides-storyboards.mjs does.
+  try {
+    await db.terminate();
+  } finally {
+    await deleteApp(app);
+  }
 }
