@@ -53,11 +53,11 @@
 .dz-pg.grid:hover { border-color: var(--dz); color: var(--dz); }
 html:root .dialog.dz-win.dz-pagesw { width: min(1080px, 100%); }
 .dz-pagesw-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-/* One height for everything in the bar: its buttons and the drop-down. */
-.dz-pagesw-bar { --control-h: 36px; --control-sm: 36px; }
-.dz-pagesw-bar .btn, .dz-pagesw-bar .sel { box-sizing: border-box; height: 36px; min-height: 36px; max-height: 36px; }
+/* One height for everything in the bar: its small buttons and the drop-down, all 30 px. */
+.dz-win .dz-pagesw-bar .btn, .dz-win .dz-pagesw-bar .sel { box-sizing: border-box; height: 30px; min-height: 30px; max-height: 30px; font-size: 13px; }
 .dz-pagesw-n { margin-right: auto; font: 600 13px var(--sans); color: var(--dz-muted); }
 .dz-pagesw-to { display: inline-flex; align-items: center; gap: 8px; }
+.dz-pagesw-to > .nsel { display: inline-flex; align-items: center; height: 30px; min-height: 30px; }
 .dz-pagesw-to .nsel, .dz-pagesw-to select { min-height: 36px; }
 .dz-pagesw-grid { max-height: min(520px, 60vh); grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); }
 .dz-pagesw-pv .dz-preview { display: block; border-radius: 4px; box-shadow: 0 0 0 1px var(--dz-line); background: #fff; }
