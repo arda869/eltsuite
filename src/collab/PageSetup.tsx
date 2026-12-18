@@ -63,7 +63,7 @@ export function PageSetupDialog({ layout, onApply, onClose, onRunning }: { layou
   const colour = PAGE_COLOURS.find((c) => (d.pageColour || '') === c.v)?.label ?? 'White';
   return (
     <SteadyDialog<Part>
-      kicker="Page setup"
+      kicker="Collab"
       title="Page setup"
       label="Page setup"
       className="ps-win"

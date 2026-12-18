@@ -295,7 +295,7 @@ try {
   await settings.getByLabel('Class name', { exact: true }).fill('Demo class, evenings');
   await settings.getByText('You have unsaved changes.').waitFor();
   await p.keyboard.press('Escape');
-  await settings.getByText('Close without saving? Your changes to this class will be lost.').waitFor();
+  await settings.getByText('Close without saving? Your changes to this class go. You can’t undo this.').waitFor();
   await p.keyboard.press('Escape');
   await settings.getByRole('button', { name: 'Save changes', exact: true }).waitFor();
   assert.equal(await settings.getByLabel('Class name', { exact: true }).inputValue(), 'Demo class, evenings', 'Escape twice keeps the changes');

@@ -168,7 +168,7 @@ function MaterialImportPanel({classId,itemId,creationType='lesson',onClose,onDon
  </Window>;
 }
 export function TaskStartChoice({onBlank,onImport,onClose}:{onBlank:()=>void;onImport:()=>void;onClose:()=>void}){
- return <Window kicker="Add a task" title="Add a task" sub="Start with a blank task, or rebuild a task you already have." size="sm" onClose={onClose} actions={<><button type="button" className="btn" onClick={onClose}>Cancel</button><ImportMaterialsButton onClick={onImport}/><button type="button" className="btn primary" onClick={onBlank}><UiIcon name="plus"/> Start blank</button></>} bare/>;
+ return <Window kicker="Lesson" title="Add a task" sub="Start with a blank task, or rebuild a task you already have." size="sm" onClose={onClose} actions={<><button type="button" className="btn" onClick={onClose}>Cancel</button><ImportMaterialsButton onClick={onImport}/><button type="button" className="btn primary" onClick={onBlank}><UiIcon name="plus"/> Start blank</button></>} bare/>;
 }
 
 export const MaterialImport = teacherPanel(MaterialImportPanel);

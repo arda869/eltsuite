@@ -135,7 +135,7 @@ export function ClassSettingsDialog({ c, onClose }: { c: ClassDoc; onClose: () =
       kicker="Class settings" title={c.name} label="Class settings" size="lg" steady className="cs-dialog" bodyClassName="wn-split"
       onClose={() => (leaving ? setLeaving(false) : tryClose())} closeDisabled={busy} onSubmit={() => void submit()}
       note={leaving
-        ? <span className="cs-foot-msg" role="alert">Close without saving? Your changes to this class will be lost.</span>
+        ? <span className="cs-foot-msg" role="alert">Close without saving? Your changes to this class go. You can’t undo this.</span>
         : error ? <span className="error cs-foot-msg" role="alert">{error}</span> : dirty ? 'You have unsaved changes.' : undefined}
       actions={leaving ? (
         <>
