@@ -2976,6 +2976,13 @@ const J = {
     await ws.getByRole('radio',{name:'All versions',exact:true}).click();
     await ws.getByText(/One file with Worksheet A and B\. Each version starts on a new page, with its letter and its own answer key\./).waitFor();
     if(!await ws.getByRole('button',{name:'Word file (.docx)'}).isDisabled())throw Error('Word should make one worksheet at a time, not all versions');
+    // In All versions the list has one line for each activity, with its letters: no version is left looking unticked.
+    const lines=await ws.locator('.ws-tasks label').evaluateAll(ls=>ls.map(l=>({text:l.textContent.trim(),on:l.querySelector('input').checked})));
+    if(lines.some(l=>!l.on))throw Error('All versions lists versions that look left out: '+JSON.stringify(lines));
+    const both=ws.locator('.ws-tasks label').filter({hasText:/ · A and B$/});
+    if(await both.count()!==3||lines.length!==3)throw Error('All versions should list each activity once, with its letters: '+JSON.stringify(lines));
+    // Unticking an activity leaves it out of every version.
+    await ws.locator('.ws-tasks label').filter({hasText:/^What do you think\? · A and B$/}).locator('input').uncheck();
     await ws.getByRole('button',{name:'PDF',exact:true}).click();
     const pv=p.locator('.pv');await pv.waitFor({timeout:60000});
     if(!/All versions/.test(await pv.locator('.dp-title').inputValue()))throw Error('The PDF is not named for all versions: '+await pv.locator('.dp-title').inputValue());
@@ -2986,6 +2993,7 @@ const J = {
     const startA=pdfPages.findIndex(t=>/Worksheet A/.test(t)&&!/Answer key/.test(t)),startB=pdfPages.findIndex(t=>/Worksheet B/.test(t)&&!/Answer key/.test(t));
     if(startA<0||startB<=startA)throw Error('The PDF should hold Worksheet A, then Worksheet B from a new page: '+pdfPages.map(t=>t.slice(0,60)).join(' | '));
     if(!pdfPages.slice(startB).join(' ').includes('Only learner B sees this sentence.')||pdfPages.slice(startA,startB).join(' ').includes('Only learner B sees this sentence.'))throw Error('Each version in the PDF should hold its own tasks');
+    if(pdfPages.join(' ').includes('The second B sentence.'))throw Error('An activity unticked in All versions is still in the PDF');
     await pv.getByRole('button',{name:'Close',exact:true}).click();await p.getByRole('button',{name:'Close without saving',exact:true}).click();await pv.waitFor({state:'hidden'});
     await ws.getByRole('radio',{name:'Worksheet A',exact:true}).click();
     await p.keyboard.press('Escape');await ws.waitFor({state:'hidden'}).catch(async()=>{await ws.getByRole('button',{name:'Cancel'}).click().catch(()=>p.mouse.click(5,5));});

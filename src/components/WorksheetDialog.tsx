@@ -124,6 +124,19 @@ export function WorksheetDialog({ classId, itemId, letter: startLetter = 'A', on
       .map((L) => ({ letter: L, items: flattenWithSections(lesson!.tasks, new Set([...idsFor(L)].filter((i) => families.has(familyOf(lesson!.tasks[i])))), lessonStyleOf(cls)) }))
       .filter((v) => v.items.some((x) => x.kind === 'task'));
   };
+  // In All versions the list has one line for each activity, with the letters it comes in: a tick counts
+  // for every version, so no version is left looking unticked.
+  const rowsOf = (fam: string) => visible.filter(({ t }) => familyOf(t) === fam);
+  const activities = all ? visible.filter(({ t }, n) => visible.findIndex(({ t: o }) => familyOf(o) === familyOf(t)) === n).map(({ t }) => {
+    const fam = familyOf(t), rows = rowsOf(fam);
+    const ls = [...new Set(rows.map(({ t: r }) => (isVar(r) ? versionLetter(r.variant) : 'A')).filter(Boolean))].sort();
+    return { fam, title: (rows.find(({ t: r }) => !isVar(r)) ?? rows[0]).t.title, letters: ls.length > 1 ? ls.join(', ').replace(/, ([^,]*)$/, ' and $1') : '', on: rows.some(({ i }) => ids.has(i)) };
+  }) : [];
+  const toggleActivity = (fam: string) => setPicked((p) => {
+    const n = new Set(p ?? ids), mine = rowsOf(fam).map((x) => x.i);
+    if (mine.some((i) => n.has(i))) mine.forEach((i) => n.delete(i)); else mine.forEach((i) => n.add(i));
+    return n;
+  });
 
   const [cover, setCover] = useState('');
   useEffect(() => {
@@ -226,7 +239,13 @@ export function WorksheetDialog({ classId, itemId, letter: startLetter = 'A', on
             <div className="field" style={{ gap: 6 }}>
               <span>Tasks</span>{!versioned && visible.some(({t}) => isVar(t)) && <span className="hint">The main version is selected by default. Select the version your learners need. Selecting several prints each as a separate activity.</span>}
               <div className="aud-pick ws-tasks">
-                {visible.map(({ t, i }) => (
+                {all && activities.map((a) => (
+                  <label key={a.fam} className="pop-check">
+                    <input type="checkbox" checked={a.on} onChange={() => toggleActivity(a.fam)} />
+                    {a.title}{a.letters ? ' · ' + a.letters : ''}
+                  </label>
+                ))}
+                {!all && visible.map(({ t, i }) => (
                   <label key={i} className="pop-check">
                     <input type="checkbox" checked={ids.has(i)} onChange={() => setPicked((p) => { const n = new Set(p ?? ids); if (n.has(i)) n.delete(i); else n.add(i); return n; })} />
                     {t.title}{t.variant ? ' · ' + t.variant : ''}
