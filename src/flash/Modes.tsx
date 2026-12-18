@@ -6,11 +6,12 @@ import { ask } from '../lib/ask';
 import type { Card, FlashConfig } from '../lib/flash';
 import { FlashCard } from './FlashSet';
 import {
-  canSpeak, check, choices, due, known, learning, makeTest, normalise, play, promptOf, saidKnown, shuffle, sidesOf, summarise,
-  useProgress, type Accent, type ProgressAt, type ProgressScope, type Ask, type CardProgress, type Progress, type Question, type Sides, type Study, type Verdict,
+  canSpeak, check, choices, known, learning, makeTest, normalise, play, promptOf, saidKnown, shuffle, sidesOf, summarise,
+  useProgress, type Accent, type ProgressAt, type ProgressScope, type Ask, type Progress, type Question, type Sides, type Study, type Verdict,
 } from './study';
 import { choiceOutcome, matchOutcome, ruleFor, trueFalseOutcome, writtenOutcome, type AnswerRule, type Outcome } from './scoring';
 import { sessionId, type Attempt, type Help, type PromptKind } from './evidence';
+import { comesBack, NEW_PER_SESSION, RATINGS, reviewPlan, whenLabel } from './review';
 import { Ring } from './Hero';
 import './modes.css';
 
@@ -31,6 +32,8 @@ export const MODES: { k: Mode; label: string; about: string; icon: string }[] = 
 type Opts = { ask: Ask; starred: boolean; accent: Accent; audio: boolean };
 const OPTS_KEY = 'll.flashStudy';
 const readOpts = (): Opts => { try { return { ask: 'back', starred: false, accent: 'en-GB', audio: false, ...JSON.parse(localStorage.getItem(OPTS_KEY) || '{}') }; } catch { return { ask: 'back', starred: false, accent: 'en-GB', audio: false }; } };
+// The study options as last chosen, so the set page counts due cards as Review will open them.
+export const studyOptions = readOpts;
 
 const Speaker = ({ size = 16 }: { size?: number }) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" /><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" /></svg>;
 const Chev = () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>;
@@ -49,10 +52,12 @@ export function StudyHub({ set, cfg, cards, owner, start = null, modes, at, scop
   const [optsOpen, setOptsOpen] = useState(false);
   const pool = useMemo(() => (opts.starred ? cards.filter((c) => study.progress[c.id]?.star) : cards), [cards, opts.starred, study.progress]);
   const counts = useMemo(() => {
-    let k = 0, l = 0, d = 0, s = 0, said = 0;
-    for (const c of cards) { const p = study.progress[c.id]; if (known(p)) k++; else { if (learning(p)) l++; if (saidKnown(p)) said++; } if (p?.seen && due(p)) d++; if (p?.star) s++; }
-    return { known: k, learning: l, fresh: cards.length - k - l, due: d, starred: s, said };
-  }, [cards, study.progress]);
+    let k = 0, l = 0, s = 0, said = 0;
+    for (const c of cards) { const p = study.progress[c.id]; if (known(p)) k++; else { if (learning(p)) l++; if (saidKnown(p)) said++; } if (p?.star) s++; }
+    // The same rule as the cards Review opens: due now, among starred cards when only those are studied.
+    const plan = reviewPlan(cards, study.progress, { starred: opts.starred });
+    return { known: k, learning: l, fresh: cards.length - k - l, due: plan.due.length, next: plan.next, starred: s, said };
+  }, [cards, study.progress, opts.starred]);
   if (!cards.length) return <div className="ma-empty"><strong>No cards yet</strong><span className="hint">Add cards in Cards or Table, then come back to study them.</span></div>;
   const props = { set, cfg, cards: pool, all: cards, study, opts };
   if (mode) {
@@ -103,7 +108,7 @@ export function StudyHub({ set, cfg, cards, owner, start = null, modes, at, scop
           <button key={m.k} type="button" className={'st-mode m-' + m.k} onClick={() => setMode(m.k)} disabled={m.k === 'spell' && !canSpeak() && !cfg.fields.some((f) => f.type === 'audio')}>
             <span className="st-mode-ic"><UiIcon name={m.icon} size={18} /></span>
             <strong>{m.label}</strong>
-            <span>{m.k === 'review' ? `${counts.due ? `${counts.due} due today.` : 'Nothing due today.'} Cards come back just before you’d forget them.` : m.about}</span>
+            <span>{m.k === 'review' ? `${counts.due ? `${counts.due} due now.` : counts.next ? `Nothing due now. The next card comes back ${whenLabel(counts.next)}.` : 'Nothing due now.'} Cards come back just before you’d forget them.` : m.about}</span>
           </button>
         ))}
       </div>
@@ -659,36 +664,57 @@ function Letters({ typed, answer }: { typed: string; answer: string }) {
 
 // ------------------------------------------------------------------ review (spaced repetition)
 
+// Review opens the cards that are due, and only those (reviewPlan: the same rule as every count of
+// due cards). “Again” brings a card back later in the same review. New cards are a separate choice,
+// offered when the due cards are done or when nothing is due. Each button says what it means and
+// when the card comes back.
 function Review({ cfg, cards, study, opts }: ModeProps) {
   const attempt = useAttempts(study, 'review', opts.ask);
-  const [ids] = useState(() => {
-    const now = Date.now();
-    const dueCards = cards.filter((c) => { const p = study.progress[c.id]; return p?.seen && due(p, now); });
-    const fresh = cards.filter((c) => !study.progress[c.id]?.seen).slice(0, Math.max(0, 10 - dueCards.length));
-    return shuffle([...dueCards, ...fresh]).map((c) => c.id);
-  });
+  // cards is already the starred cards when the learner studies starred cards only.
+  const [plan] = useState(() => reviewPlan(cards, study.progress));
+  const [queue, setQueue] = useState<string[]>(() => shuffle(plan.due).map((c) => c.id));
+  const [phase, setPhase] = useState<'due' | 'new'>('due');
   const [i, setI] = useState(0);
   const [shown, setShown] = useState(false);
-  const c = cards.find((x) => x.id === ids[i]);
+  const c = cards.find((x) => x.id === queue[i]);
   const s = c ? promptOf(sidesOf(cfg, c), opts.ask) : null;
   useEffect(() => { if (opts.audio && s) play({ text: shown ? s.back : s.front, audio: shown ? s.backAudio : s.frontAudio }, opts.accent); }, [i, shown]); // eslint-disable-line react-hooks/exhaustive-deps
-  const rate = (r: 'again' | 'hard' | 'good' | 'easy') => { if (!c) return; attempt(c.id, 'self', 'none', r); setShown(false); setI(i + 1); };
+  const rate = (r: (typeof RATINGS)[number]['k']) => {
+    if (!c) return;
+    attempt(c.id, 'self', 'none', r);
+    if (r === 'again') setQueue((q) => [...q, c.id]);
+    setShown(false);
+    setI(i + 1);
+  };
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement).closest('input, textarea, select')) return;
+      if (!c) return;
       if (!shown && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); setShown(true); }
-      else if (shown && ['1', '2', '3', '4'].includes(e.key)) rate((['again', 'hard', 'good', 'easy'] as const)[+e.key - 1]);
+      else if (shown && ['1', '2', '3', '4'].includes(e.key)) rate(RATINGS[+e.key - 1].k);
     };
     window.addEventListener('keydown', k);
     return () => window.removeEventListener('keydown', k);
   });
-  if (!ids.length) return <Done title="Nothing to review today" actions={null}><p className="st-done-p">Cards come back here when they’re due. Study new cards with Flashcards or Learn.</p></Done>;
-  if (!c || !s) return <Done title="That’s today’s review done" actions={null}><p className="st-done-p">You reviewed {ids.length} {ids.length === 1 ? 'card' : 'cards'}. They’ll come back when they’re due.</p></Done>;
-  const next = (p?: CardProgress) => { const box = p?.box ?? 0; return ['today', 'tomorrow', 'in 3 days', 'in a week', 'in 2 weeks', 'in a month'][Math.min(5, box)]; };
+  if (!c || !s) {
+    const now = reviewPlan(cards, study.progress);
+    const fresh = now.fresh.slice(0, NEW_PER_SESSION);
+    const startNew = fresh.length ? <button type="button" className="btn primary" onClick={() => (setQueue(shuffle(fresh).map((x) => x.id)), setI(0), setShown(false), setPhase('new'))}>Start {fresh.length === 1 ? '1 new card' : `${fresh.length} new cards`}</button> : null;
+    const again = now.due.length ? <button type="button" className="btn" onClick={() => (setQueue(shuffle(now.due).map((x) => x.id)), setI(0), setShown(false), setPhase('due'))}>Review {now.due.length === 1 ? 'the card that’s due' : `the ${now.due.length} cards that are due`}</button> : null;
+    const nextTime = now.next ? ` The next card comes back ${whenLabel(now.next)}.` : '';
+    const reviewed = new Set(queue).size;
+    if (!queue.length) return <Done title="Nothing to review now" actions={<>{startNew}</>}><p className="st-done-p">Cards come back here when they’re due.{nextTime}{fresh.length ? ' You can start new cards here, one at a time.' : ''}</p></Done>;
+    return (
+      <Done title={phase === 'new' ? 'That’s the new cards done' : 'That’s today’s review done'} actions={<>{again}{startNew}</>}>
+        <p className="st-done-p">You {phase === 'new' ? 'studied' : 'reviewed'} {reviewed === 1 ? '1 card' : `${reviewed} cards`}. They’ll come back when they’re due.{now.due.length ? '' : nextTime}</p>
+      </Done>
+    );
+  }
   const p = study.progress[c.id];
+  const left = queue.length - i;
   return (
     <div className="st-review">
-      <div className="st-learn-top"><div className="st-meter" aria-hidden="true"><i style={{ width: `${(i / ids.length) * 100}%` }} /></div><span className="hint">{ids.length - i} left today</span></div>
+      <div className="st-learn-top"><div className="st-meter" aria-hidden="true"><i style={{ width: `${(i / queue.length) * 100}%` }} /></div><span className="hint">{phase === 'new' ? `${left} new ${left === 1 ? 'card' : 'cards'} left` : `${left} left today`}</span></div>
       <div className="st-q st-rev-card">
         <span className="st-q-tools"><StarButton on={!!p?.star} onClick={() => study.star(c.id)} /></span>
         <Prompt s={s} accent={opts.accent} />
@@ -697,9 +723,14 @@ function Review({ cfg, cards, study, opts }: ModeProps) {
       </div>
       {shown && (
         <div className="st-rate" role="group" aria-label="How well did you know it?">
-          {([['again', 'Again', 'today'], ['hard', 'Hard', 'tomorrow'], ['good', 'Good', next({ ...(p ?? { box: 0 }), box: (p?.box ?? 0) + 1 } as CardProgress)], ['easy', 'Easy', next({ ...(p ?? { box: 0 }), box: (p?.box ?? 0) + 2 } as CardProgress)]] as const).map(([k, l, when], n) => (
-            <button key={k} type="button" className={'st-rate-b ' + k} onClick={() => rate(k)}><strong>{l}</strong><span>{when}</span><kbd>{n + 1}</kbd></button>
-          ))}
+          {RATINGS.map((r, n) => {
+            const when = comesBack(p, r.k);
+            return (
+              <button key={r.k} type="button" className={'st-rate-b ' + r.k} aria-label={`${r.label}: ${r.means}. Comes back ${when}.`} onClick={() => rate(r.k)}>
+                <strong>{r.label}</strong><span className="st-rate-m">{r.means}</span><span className="st-rate-w">Back {when}</span><kbd>{n + 1}</kbd>
+              </button>
+            );
+          })}
         </div>
       )}
     </div>

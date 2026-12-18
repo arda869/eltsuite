@@ -10,7 +10,8 @@
 // and that an older set's answers with parts are shown to its teacher before the new rule applies (7),
 // and that practice in pairs or groups, a teacher's preview and the next learner on a shared device
 // never change a learner's record (8), and that the teacher's report keeps the kinds of evidence
-// apart and labels earlier progress (9).
+// apart and labels earlier progress (9), and that Review keeps to starred cards, says when each card
+// comes back and brings Again back in the same review (10).
 // Run: node test/flash-trust.mjs            (starts Vite on FLASH_PORT, 5303 by default)
 //      node test/flash-trust.mjs --only=near (cases whose name includes the words)
 import assert from 'node:assert/strict';
@@ -327,6 +328,46 @@ const cases = {
     assert.match(csv[0], /^Learner,First opened,Last opened,Cards known,Said they know,Right with help,Right on their own,Earlier progress,/);
     assert.match(csv.find((l) => l.startsWith('Leo')) ?? '', /^Leo[^,]*,[^,]*,[^,]*,1,1,2,1,0,/);
     assert.match(csv.find((l) => l.startsWith('Mia')) ?? '', /^Mia[^,]*,[^,]*,[^,]*,1,0,0,0,1,/);
+  },
+
+  async '10 Review keeps to starred cards, says when each card comes back, and brings Again back in the same review'(s) {
+    const words = [['take off', 'leave the ground'], ['look after', 'take care of'], ['give up', 'stop trying'], ['put off', 'move to a later time']];
+    const id = await seedSet(s.p, 'Starred review', words, WHOLE);
+    await s.p.evaluate(async (id) => {
+      const { doc, setDoc } = await import('/test/mock/firestore.ts');
+      const day = 86_400_000, now = Date.now();
+      const due = { box: 1, due: now - 60_000, right: 1, wrong: 0, seen: 1, last: now - 2 * day };
+      await setDoc(doc({}, `sharedDocs/${id}/study/teacher1`), { cards: { c0: { ...due, star: true }, c1: due, c2: { box: 2, due: now + 3 * day, right: 2, wrong: 0, seen: 2, last: now - day, star: true } }, name: 'Arda', updatedAt: now });
+      localStorage.setItem('ll.flashStudy', JSON.stringify({ starred: true }));
+    }, id);
+    try {
+      await openSet(s, id);
+      await s.p.waitForTimeout(300);
+      assert.match(await s.p.locator('.fsx-modes-k').innerText(), /1 due now/i, 'only the starred card that is due is counted');
+      await s.p.locator('.fsx-due').click();
+      await s.p.getByRole('button', { name: 'Show the answer', exact: true }).click();
+      assert.equal((await s.p.locator('.st-prompt-t').first().innerText()).trim(), 'take off', 'Review opened the starred card');
+      const buttons = (await s.p.locator('.st-rate-b').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim());
+      assert.deepEqual(buttons, [
+        'Again I didn’t know it Back later in this review 1',
+        'Hard I got it, but it took time Back tomorrow 2',
+        'Good I got it Back in 3 days 3',
+        'Easy I knew it at once Back in a week 4',
+      ]);
+      await s.p.locator('.st-rate-b.again').click();
+      // Again: the same card comes back in this review.
+      await s.p.getByRole('button', { name: 'Show the answer', exact: true }).click();
+      assert.equal((await s.p.locator('.st-prompt-t').first().innerText()).trim(), 'take off', 'the card rated Again came back');
+      await s.p.locator('.st-rate-b.good').click();
+      await s.p.getByText('That’s today’s review done').waitFor();
+      assert.equal(await s.p.getByRole('button', { name: /new card/ }).count(), 0, 'no starred card is new, so no new cards are offered');
+      await s.p.getByRole('button', { name: 'All ways to study' }).click();
+      // Again then Good starts the card over in the first box, so it comes back tomorrow.
+      const tileText = (await s.p.locator('.st-mode.m-review').innerText()).replace(/\s+/g, ' ');
+      assert.match(tileText, /Nothing due now\. The next card comes back tomorrow\./, tileText);
+    } finally {
+      await s.p.evaluate(() => localStorage.removeItem('ll.flashStudy'));
+    }
   },
 };
 

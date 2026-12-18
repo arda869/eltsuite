@@ -133,8 +133,7 @@ export function useProgress(set: string, at?: ProgressAt, scope: ProgressScope =
   };
 }
 
-// Due in Review: the cards answered before whose time has come (review.ts says which come first).
-export const due = (p: { seen: number; due: number } | undefined, now = Date.now()) => !p || p.seen === 0 || p.due <= now;
+// Which cards are due in Review is decided in one place: reviewPlan in review.ts.
 
 // ------------------------------------------------------------------ the two sides as text
 

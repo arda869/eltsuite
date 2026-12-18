@@ -8,7 +8,8 @@ import { plainOf, type Card, type FlashConfig } from '../lib/flash';
 import { UiIcon } from '../components/UiIcon';
 import { onBackdrop } from '../lib/ask';
 import { known, learning, play, sidesOf, canSpeak, strengthOf, useProgress } from './study';
-import { MODES, type Mode } from './Modes';
+import { MODES, studyOptions, type Mode } from './Modes';
+import { reviewPlan } from './review';
 import { takeDeck, WAYS, type DeckUse } from './deck';
 
 // The top of a flashcard set (board 19 C): its name and where it is shared, the ways to study as
@@ -75,11 +76,13 @@ export function SetHead({ set, title, cards, canEdit, shared, onShare, onPrint, 
 
 export function ModeTiles({ set, cards, onStudy }: { set: string; cards: Card[]; onStudy: (m: Mode) => void }) {
   const { progress } = useProgress(set);
-  let k = 0, l = 0, d = 0;
-  for (const c of cards) { const p = progress[c.id]; if (known(p)) k++; else if (learning(p)) l++; if (p?.seen && p.due <= Date.now()) d++; }
+  let k = 0, l = 0;
+  for (const c of cards) { const p = progress[c.id]; if (known(p)) k++; else if (learning(p)) l++; }
+  // The same rule as the cards Review opens, starred cards only when the learner studies those.
+  const d = reviewPlan(cards, progress, { starred: studyOptions().starred }).due.length;
   return (
     <nav className="fsx-modes" aria-label="Ways to study">
-      <span className="fsx-modes-k">How to study{k + l ? ` · ${k} of ${cards.length} known` : ''}{d ? ` · ${d} due today` : ''}{d > 0 && <button type="button" className="fsx-due" onClick={() => onStudy('review')}>Review them</button>}</span>
+      <span className="fsx-modes-k">How to study{k + l ? ` · ${k} of ${cards.length} known` : ''}{d ? ` · ${d} due now` : ''}{d > 0 && <button type="button" className="fsx-due" onClick={() => onStudy('review')}>Review them</button>}</span>
       <div className="fsx-tiles">
         {TILE_MODES.map((m) => {
           const meta = MODES.find((x) => x.k === m)!;
