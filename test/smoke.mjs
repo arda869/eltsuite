@@ -3644,6 +3644,8 @@ const J = {
     const sheetItem = ed.getByRole('menuitem', { name: /^Worksheet…/ });
     await sheetItem.waitFor();
     if (!(await sheetItem.isDisabled()) || !/face-to-face/.test(await sheetItem.textContent())) throw new Error('In an online lesson Worksheet… should be greyed out and say to make the lesson face-to-face.');
+    const looks = await ed.evaluate(() => { const items = [...document.querySelectorAll('.menu [role="menuitem"]')]; const off = items.find((b) => b.disabled); const on = items.find((b) => !b.disabled); return { off: getComputedStyle(off).color, on: getComputedStyle(on).color, cursor: getComputedStyle(off).cursor }; });
+    if (looks.off === looks.on || looks.cursor === 'pointer') throw new Error(`A greyed-out menu item should look greyed out, not like the others (${JSON.stringify(looks)}).`);
     await ed.keyboard.press('Escape');
     const tasksBefore = await ed.evaluate(({ classId, itemId }) => Object.keys(JSON.parse(localStorage.getItem('mockfs'))).filter((k) => k.startsWith(`classes/${classId}/items/${itemId}/tasks/`)).length, { classId, itemId });
     await sw.getByRole('radio', { name: 'Face-to-face', exact: true }).click();
