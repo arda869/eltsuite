@@ -5461,8 +5461,11 @@ const J = {
     await see(p, 'h1:has-text("Stock pictures, videos, sounds and music")', 'the Stock page');
     // Status can't load: say so and offer Try again.
     await p.getByRole('alert').filter({ hasText: 'We couldn’t load the stock keys just now. Check your connection and try again.' }).waitFor();
-    await p.evaluate(() => localStorage.removeItem('mockStockStatusFails'));
+    await p.evaluate(() => { localStorage.removeItem('mockStockStatusFails'); localStorage.setItem('mockStockStatusDelay', '1500'); });
     await p.getByRole('button', { name: 'Try again', exact: true }).click();
+    // Loading says so.
+    await p.locator('.hq-stock-wait[role="status"]', { hasText: /^One moment…$/ }).waitFor();
+    await p.evaluate(() => localStorage.removeItem('mockStockStatusDelay'));
     const row = (id) => p.locator(`.hq-stock-row[data-service="${id}"]`);
     await row('pexels').waitFor();
     await see(p, 'text=Each service needs its own key. Teachers see stock only for the services with a key.', 'the line under the heading');
@@ -5480,6 +5483,11 @@ const J = {
     }
     await axe(p, 'Super Admin: stock keys, no keys', A11Y_FOUND);
     const pexels = row('pexels'), field = pexels.getByLabel('Pexels key', { exact: true });
+    const focused = () => p.evaluate(() => document.activeElement?.getAttribute('aria-label') || document.activeElement?.getAttribute('placeholder') || document.activeElement?.textContent?.trim() || document.activeElement?.tagName);
+    // Check and save with nothing pasted: say so, and keep focus in the field.
+    await pexels.getByRole('button', { name: 'Check and save', exact: true }).click();
+    await pexels.getByRole('alert').filter({ hasText: /^Paste the key first\.$/ }).waitFor();
+    if (await focused() !== 'Paste the key') throw Error('With nothing pasted, focus should go to the field: ' + await focused());
     // Show and hide the key.
     await field.fill('fixture-refused-key-0000-zzzz');
     await pexels.getByRole('button', { name: 'Show the Pexels key' }).click();
@@ -5489,13 +5497,22 @@ const J = {
     // A refused key: Checking… then the message, and nothing saved.
     await pexels.getByRole('button', { name: 'Check and save', exact: true }).click();
     await pexels.getByRole('button', { name: 'Checking…', exact: true }).waitFor();
+    if (await focused() !== 'Checking…') throw Error('While the key is checked, focus should stay on the button: ' + await focused());
     await pexels.getByRole('alert').filter({ hasText: 'This key couldn’t search the stock library. Check it and try again.' }).waitFor();
+    // Focus goes back to the field, ready to paste again.
+    await p.waitForFunction(() => document.activeElement?.getAttribute('placeholder') === 'Paste the key');
     await pexels.getByText('No key yet', { exact: true }).waitFor({ state: 'hidden' });
     await axe(p, 'Super Admin: stock keys, refused key', A11Y_FOUND);
     // The service can't be reached: a different message.
     await field.fill('fixture-offline-key-0000-0000');
     await field.press('Enter');
     await pexels.getByRole('alert').filter({ hasText: 'We couldn’t reach Pexels to check this key, so nothing was saved. Try again in a few minutes.' }).waitFor();
+    await p.waitForFunction(() => document.activeElement?.getAttribute('placeholder') === 'Paste the key');
+    // Too short to be a whole key.
+    await field.fill('fixture-short');
+    await field.press('Enter');
+    await pexels.getByRole('alert').filter({ hasText: 'That doesn’t look like a whole key. Copy it again and paste all of it.' }).waitFor();
+    await p.waitForFunction(() => document.activeElement?.getAttribute('placeholder') === 'Paste the key');
     if (await p.evaluate(() => JSON.parse(localStorage.getItem('mockfs'))['admin/stock']?.services?.pexels?.set)) throw Error('A key that was not checked must not be saved');
     // A good key, with the keyboard alone: type it and press Enter.
     await field.fill(GOOD);
@@ -5548,6 +5565,48 @@ const J = {
     const hit = p.locator('.sp-row', { hasText: 'Stock' }).filter({ hasText: 'Super Admin' });
     await hit.first().waitFor();
     await q.press('Escape');
+    // A remove that fails keeps the key shown, and focus on Remove.
+    await p.evaluate(() => localStorage.setItem('mockStockRemoveFails', 'yes'));
+    await row('pixabay').getByRole('button', { name: 'Remove the Pixabay key' }).click();
+    await confirm.getByRole('button', { name: 'Remove key', exact: true }).click();
+    await row('pixabay').getByRole('alert').filter({ hasText: /^We couldn’t remove this key just now\. Try again in a few minutes\.$/ }).waitFor();
+    await row('pixabay').locator('.hq-stock-dots code', { hasText: 'ab12' }).waitFor();
+    if (await focused() !== 'Remove the Pixabay key') throw Error('After a failed remove, focus should stay on Remove: ' + await focused());
+    await p.evaluate(() => localStorage.removeItem('mockStockRemoveFails'));
+    // Saving keys isn't set up on the server yet: one plain message in a row, and nothing saved.
+    await p.evaluate(() => localStorage.setItem('mockStockStore', 'unavailable'));
+    await p.reload();
+    const notReady = 'Saving keys isn’t set up on the server yet. Run “Deploy to Firebase” on GitHub again to set it up. If it has just run, wait a few minutes, then reload this page.';
+    await row('pexels').locator('.hq-stock-warn', { hasText: notReady }).waitFor();
+    await axe(p, 'Super Admin: stock keys, saving not set up yet', A11Y_FOUND);
+    await row('pexels').getByLabel('Pexels key', { exact: true }).fill(GOOD);
+    await row('pexels').getByRole('button', { name: 'Check and save', exact: true }).click();
+    await row('pexels').getByRole('alert').filter({ hasText: 'Saving keys isn’t set up on the server yet, so nothing was saved. Run “Deploy to Firebase” on GitHub again to set it up, then try once more. If it has just run, wait a few minutes first.' }).waitFor();
+    if (await row('pexels').locator('.hq-stock-warn').count()) throw Error('A row shows one message at a time');
+    if (await p.evaluate(() => JSON.parse(localStorage.getItem('mockfs'))['admin/stock'].services.pexels.set) !== false) throw Error('Nothing may be saved while the key store isn’t ready');
+    // The key store didn't answer just now: a different note, and a save that can't promise either way.
+    await p.evaluate(() => localStorage.setItem('mockStockStore', 'unreachable'));
+    await p.reload();
+    await row('pexels').locator('.hq-stock-warn', { hasText: 'We couldn’t reach the server’s key store just now, so this row may be out of date. Reload the page in a few minutes.' }).waitFor();
+    await row('pexels').getByLabel('Pexels key', { exact: true }).fill(GOOD);
+    await row('pexels').getByRole('button', { name: 'Check and save', exact: true }).click();
+    await row('pexels').getByRole('alert').filter({ hasText: 'We couldn’t reach the server’s key store just now, so the key may not be saved. Try again in a few minutes.' }).waitFor();
+    if ((await p.locator('.hq-stock').innerText()).includes('nothing was saved')) throw Error('An unsure save must not say nothing was saved');
+    await p.evaluate(() => localStorage.removeItem('mockStockStore'));
+    // A key put in the key store outside this page: saved, not checked here.
+    await p.evaluate(() => localStorage.setItem('mockStockByHand', 'pexels'));
+    await p.reload();
+    await row('pexels').getByText('A key is saved', { exact: true }).waitFor();
+    await row('pexels').getByText('Not checked here yet. Choose Change and paste it again to check it.', { exact: true }).waitFor();
+    await row('pexels').getByRole('button', { name: 'Remove the Pexels key' }).click();
+    await confirm.getByRole('button', { name: 'Remove key', exact: true }).click();
+    await row('pexels').getByText('No key yet', { exact: true }).waitFor();
+    // Signed in on someone's behalf: the server refuses, and the page says why instead of blaming the connection.
+    await p.evaluate(() => localStorage.setItem('mockStockProxy', 'yes'));
+    await p.reload();
+    await p.getByRole('alert').filter({ hasText: 'Only super admins signed in to their own account, with a confirmed email address, can see the stock keys. Sign out, then sign in again as yourself.' }).waitFor();
+    if (await p.getByRole('button', { name: 'Try again', exact: true }).count()) throw Error('Trying again can’t help a refused sign-in');
+    await p.evaluate(() => localStorage.removeItem('mockStockProxy'));
     // A phone: nothing runs off the side.
     await p.setViewportSize({ width: 390, height: 844 });
     await p.reload();

@@ -118,29 +118,43 @@ export const httpsCallable = (_app: unknown, name: string) => async (d: any) => 
     // Stand-in for functions/stock/keys.js. A key starting "fixture-good" works, "fixture-offline"
     // can't reach the service, anything else is refused. Like the server, only the facts are kept
     // (set, last four, checked): the key itself never reaches browser storage.
+    // Switches for the journeys: mockStockStore ('unavailable' = set-up not finished, 'unreachable'
+    // = the key store didn't answer), mockStockStatusDelay, mockStockStatusFails, mockStockDelay,
+    // mockStockRemoveFails, mockStockByHand (a service id whose key was added outside the page) and
+    // mockStockProxy (a sign-in on someone's behalf, which the server refuses).
     const { getAuth } = await import('./auth');
-    const email = (getAuth().currentUser?.email ?? '').toLowerCase();
+    const user = getAuth().currentUser as { email?: string | null; emailVerified?: boolean } | null;
+    const email = (user?.email ?? '').toLowerCase();
     if (!email) throw Object.assign(Error('Sign in first.'), { code: 'functions/unauthenticated' });
-    if (email !== 'ardanurioglu@gmail.com' && !(await getDoc(doc(db, 'superAdmins', email))).exists()) throw Object.assign(Error('Only super admins can look after stock keys.'), { code: 'functions/permission-denied' });
+    // As isGenerationAdmin: no sign-in on someone's behalf, a confirmed email, then the owner or superAdmins/{email}.
+    const denied = () => Object.assign(Error('Only super admins can look after stock keys.'), { code: 'functions/permission-denied' });
+    if (localStorage.getItem('mockStockProxy') === 'yes' || user?.emailVerified === false) throw denied();
+    if (email !== 'ardanurioglu@gmail.com' && !(await getDoc(doc(db, 'superAdmins', email))).exists()) throw denied();
     const services = [
       { id: 'pexels', name: 'Pexels', gives: 'Pictures and videos', keyUrl: 'https://www.pexels.com/api/' },
       { id: 'pixabay', name: 'Pixabay', gives: 'Pictures, illustrations and videos', keyUrl: 'https://pixabay.com/api/docs/' },
     ];
     const state: Record<string, { set: boolean; last4: string; checkedAt: number | null }> = JSON.parse(localStorage.getItem('mockStockKeys') || '{}');
     const problem = (code: string, reason: string, message: string) => Object.assign(Error(message), { code: 'functions/' + code, details: { reason } });
-    const store = localStorage.getItem('mockStockStore') === 'unavailable' ? 'unavailable' : 'ready';
+    const store = (['unavailable', 'unreachable'] as const).find((x) => x === localStorage.getItem('mockStockStore')) ?? 'ready';
+    const byHand = localStorage.getItem('mockStockByHand');
+    if (byHand && !state[byHand]?.set) state[byHand] = { set: true, last4: '', checkedAt: null };
     const row = (s: typeof services[number]) => ({ ...s, ...(state[s.id] ?? { set: false, last4: '', checkedAt: null }), store });
     const publish = async () => {
       localStorage.setItem('mockStockKeys', JSON.stringify(state));
       await setDoc(doc(db, 'admin', 'stock'), { services: Object.fromEntries(services.map((s) => { const { set, last4, checkedAt } = row(s); return [s.id, { set, last4, checkedAt }]; })), updatedAt: Date.now() });
     };
     if (localStorage.getItem('mockStockStatusFails') === 'yes') throw problem('unavailable', 'offline', 'internal');
-    if ((d?.action ?? 'status') === 'status') return { data: { services: services.map(row), safeSearch: true } };
+    if ((d?.action ?? 'status') === 'status') {
+      await new Promise((r) => setTimeout(r, Number(localStorage.getItem('mockStockStatusDelay') || 0)));
+      return { data: { services: services.map(row), safeSearch: true } };
+    }
     const service = services.find((s) => s.id === d.service);
     if (!service) throw problem('invalid-argument', 'invalid', 'Choose one of the stock services.');
     await new Promise((r) => setTimeout(r, Number(localStorage.getItem('mockStockDelay') || 400)));
     if (d.action === 'remove') {
-      if (store === 'unavailable') throw problem('failed-precondition', 'store', 'We couldn’t remove this key from the server just now, so it’s still in use. Try again in a few minutes.');
+      if (store !== 'ready' || localStorage.getItem('mockStockRemoveFails') === 'yes') throw problem('unavailable', 'store', 'We couldn’t remove this key just now. Try again in a few minutes.');
+      if (byHand === service.id) localStorage.removeItem('mockStockByHand');
       state[service.id] = { set: false, last4: '', checkedAt: null };
       await publish();
       return { data: { service: row(service) } };
@@ -151,7 +165,9 @@ export const httpsCallable = (_app: unknown, name: string) => async (d: any) => 
     if (key.length < 16 || key.length > 200 || !/^[\x21-\x7e]+$/.test(key)) throw problem('invalid-argument', 'invalid', 'That doesn’t look like a whole key. Copy it again and paste all of it.');
     if (key.startsWith('fixture-offline')) throw problem('unavailable', 'unreachable', `We couldn’t reach ${service.name} to check this key, so nothing was saved. Try again in a few minutes.`);
     if (!key.startsWith('fixture-good')) throw problem('failed-precondition', 'refused', 'This key couldn’t search the stock library. Check it and try again.');
-    if (store === 'unavailable') throw problem('failed-precondition', 'store', `We couldn’t keep this key safely on the server, so nothing was saved. The server’s key store for ${service.name} isn’t ready yet. It’s set up each time ELT Suite is deployed: run the “Deploy to Firebase” workflow on GitHub again, then try once more.`);
+    if (store === 'unavailable') throw problem('failed-precondition', 'store', 'Saving keys isn’t set up on the server yet, so nothing was saved. Run “Deploy to Firebase” on GitHub again to set it up, then try once more. If it has just run, wait a few minutes first.');
+    if (store === 'unreachable') throw problem('unavailable', 'store-unreachable', 'We couldn’t reach the server’s key store just now, so the key may not be saved. Try again in a few minutes.');
+    if (byHand === service.id) localStorage.removeItem('mockStockByHand');
     state[service.id] = { set: true, last4: key.slice(-4), checkedAt: Number(localStorage.getItem('mockStockNow')) || Date.now() };
     await publish();
     return { data: { service: row(service) } };
