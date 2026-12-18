@@ -131,13 +131,13 @@ try {
     'image: opens the picture picker',
   ]);
   assert.equal(result.tested.length, result.menuCount - result.unsupported.length + 3, 'each instantiable menu command and three native fixtures must round-trip');
-  assert.equal(result.labels, 55, 'native type registry changed; review the labelled matrix');
+  assert.equal(result.labels, 58, 'native type registry changed; review the labelled matrix');
   assert.deepEqual(result.unlabelled, [], 'every registered native type must serialize with its menu label');
   assert.deepEqual(result.issues, []);
-  assert.equal(catalog.length, 129, 'review changes to the Add catalogue');
-  assert.equal(result.gallery.passed.length, 119, 'every static Add starter must fit the real task schema');
+  assert.equal(catalog.length, 132, 'review changes to the Add catalogue');
+  assert.equal(result.gallery.passed.length, 122, 'every static Add starter must fit the real task schema');
   assert.deepEqual(result.gallery.issues, []);
-  assert.equal(questionCatalog.length, 64, 'review changes to the question picker');
+  assert.equal(questionCatalog.length, 67, 'review changes to the question picker');
   for (const item of questionCatalog) {
     const add = catalog.find(entry => entry.key === item.key);
     assert.ok(add, `${item.key} is not in Add`);
