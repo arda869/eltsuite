@@ -161,6 +161,20 @@ try {
   await d.waitForTimeout(200);
   assert.equal(await d.evaluate(() => document.querySelector('.dp.k-doc')?.scrollTop ?? 0), scrollBefore, 'Escape gives back the scroll');
 
+  // Leaving line focus never makes the text editable for someone who can no longer edit it: here the
+  // mode changes to Viewing while they read (as when a teacher locks a class document).
+  await menuPick(d, 'View', 'Line focus', 'One line');
+  await bar.waitFor();
+  await d.getByRole('button', { name: /Document mode/ }).click();
+  await d.getByRole('option', { name: /Viewing/ }).click();
+  await d.waitForTimeout(300);
+  await bar.getByRole('button', { name: 'Leave line focus' }).click();
+  await bar.waitFor({ state: 'detached' });
+  assert.equal(await d.evaluate(() => document.querySelector('.ProseMirror')?.editor?.isEditable ?? false), false, 'line focus gives back editing only to someone who can still edit');
+  await d.getByRole('button', { name: /Document mode/ }).click();
+  await d.getByRole('option', { name: /Editing/ }).click();
+  await d.waitForFunction(() => document.querySelector('.ProseMirror')?.editor?.isEditable);
+
   // 6. Search the menus finds “keep with next”, which opens Paragraph on its page breaks.
   await d.keyboard.press('Alt+/');
   await d.keyboard.type('keep with next');

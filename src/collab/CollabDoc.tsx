@@ -455,7 +455,9 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   const a11y = useAccessibilityCheck(editor, () => canEditNow.current && !!editor?.isEditable, { colour: layout.pageColour, pt: layout.pt });
   // View → Line focus: reading the text a few lines at a time, on this screen only.
   const focusRoot = useCallback(() => (eff === 'view' ? viewEl : (editor?.view.dom as HTMLElement | undefined) ?? null), [eff, viewEl, editor]);
-  const lineFocus = useLineFocus(editor, focusRoot);
+  const canWriteNow = useRef(false);
+  canWriteNow.current = eff !== 'view';
+  const lineFocus = useLineFocus(editor, focusRoot, () => canWriteNow.current);
   // Format → Paragraph.
   const [paragraphOpen, setParagraphOpen] = useState<false | 'indents' | 'breaks'>(false);
   // Comments: clicking highlighted words opens their thread; Ctrl+Alt+M (⌘⌥M) comments on the selection.

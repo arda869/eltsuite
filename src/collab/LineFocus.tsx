@@ -55,7 +55,9 @@ function rest(root: HTMLElement | null, on: boolean) {
   for (const el of parts) if (el) { if (on) el.setAttribute('inert', ''); else el.removeAttribute('inert'); }
 }
 
-export function useLineFocus(editor: Editor | null, rootOf: () => HTMLElement | null) {
+// `canWrite` says, when line focus ends, whether this person may still type: their access may have
+// changed while they were reading, so the editor is never made editable again from what it was.
+export function useLineFocus(editor: Editor | null, rootOf: () => HTMLElement | null, canWrite: () => boolean = () => true) {
   const [size, setSize] = useState<FocusSize | 0>(0);
   const saved = useRef<{ from: number; to: number; top: number; scroller: HTMLElement; editable: boolean } | null>(null);
   const start = useCallback((n: FocusSize | 0) => {
@@ -74,7 +76,7 @@ export function useLineFocus(editor: Editor | null, rootOf: () => HTMLElement | 
       rest(rootOf(), false);
       if (editor && !editor.isDestroyed) {
         editor.unregisterPlugin(READING);
-        if (s.editable) editor.setEditable(true, false);
+        if (s.editable && canWrite()) editor.setEditable(true, false);
         const max = editor.state.doc.content.size;
         try { editor.commands.setTextSelection({ from: Math.min(s.from, max), to: Math.min(s.to, max) }); } catch { /* the text changed */ }
         editor.view.focus();
@@ -82,11 +84,12 @@ export function useLineFocus(editor: Editor | null, rootOf: () => HTMLElement | 
       requestAnimationFrame(() => { s.scroller.scrollTop = s.top; });
     }
     setSize(n);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editor, rootOf]);
   useEffect(() => () => {
     if (!saved.current) return;
     rest(rootOf(), false);
-    if (editor && !editor.isDestroyed) { editor.unregisterPlugin(READING); if (saved.current.editable) editor.setEditable(true, false); }
+    if (editor && !editor.isDestroyed) { editor.unregisterPlugin(READING); if (saved.current.editable && canWrite()) editor.setEditable(true, false); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editor]);
   return { size, set: start, overlay: size ? <FocusOverlay size={size} rootOf={rootOf} onSize={(n) => start(n)} onClose={() => start(0)} /> : null };
