@@ -1,6 +1,57 @@
 // Generated from src/communicative. Run node scripts/sync-communicative-engine.mjs.
+// src/communicative/pairModel.ts
+var PAIR_KINDS = ["sealedBids", "compareAccounts", "findPartner", "caseConference"];
+var PAIR_LABELS = {
+  sealedBids: "Sealed bids",
+  compareAccounts: "Compare two accounts",
+  findPartner: "Find your partner",
+  caseConference: "Case conference"
+};
+var isPairKind = (kind) => PAIR_KINDS.includes(kind);
+var DEFAULT_BUDGET = 300;
+var budgetOf = (c) => c.settings.budget ?? DEFAULT_BUDGET;
+var isEvidence = (item) => item.cardType === "evidence";
+var PAIR_KEYED = ["sealedBids", "findPartner"];
+var textOf = (item) => {
+  const walk = (nodes = []) => nodes.map((n) => n.text ?? walk(n.content)).join(" ");
+  return (item.title || walk(item.content)).replace(/\s+/g, " ").trim();
+};
+function validatePairActivity(c, issue) {
+  if (!isPairKind(c.kind)) return;
+  if (c.kind === "sealedBids") {
+    const budget = budgetOf(c);
+    if (!Number.isSafeInteger(budget) || budget < 1 || budget > 1e5) issue("budget", "Choose an opening budget from 1 to 100,000 points.");
+    if (c.items.length < 1 || c.items.length > 30) issue("items", "Use between 1 and 30 sentences.");
+    c.items.forEach((item, n) => {
+      if (item.verdict !== "correct" && item.verdict !== "incorrect") issue(`items.${n}.verdict`, `Say whether sentence ${n + 1} is correct or incorrect.`);
+      if (item.verdict === "incorrect" && !item.correction?.trim()) issue(`items.${n}.correction`, `Write the correct version of sentence ${n + 1}.`);
+    });
+    if (c.settings.mode !== "class") issue("mode", "Sealed bids is played by the whole class in teams. Choose Whole class.");
+  }
+  if (c.kind === "compareAccounts") {
+    if (c.items.length < 1 || c.items.length > 20) issue("items", "Use between 1 and 20 questions.");
+    if (c.settings.mode !== "groups") issue("mode", "Partners compare their own accounts. Choose Pairs or groups.");
+  }
+  if (c.kind === "findPartner") {
+    if (c.items.length < 2 || c.items.length > 50) issue("items", "Add between 2 and 50 pairs.");
+    c.items.forEach((item, n) => {
+      if (!item.match?.trim() && !item.matchPicture?.src) issue(`items.${n}.match`, `Pair ${n + 1} needs its other half. Add the partner\u2019s card under \u201CPairs\u201D.`);
+    });
+    if (new Set(c.items.map((item) => `${textOf(item).toLowerCase()}\0${(item.match ?? "").trim().toLowerCase()}`)).size !== c.items.length) issue("items", "Make each pair different, so every card has one right partner.");
+    if (c.settings.mode === "individual") issue("mode", "Learners look for a partner among their classmates. Choose Whole class, or Pairs or groups.");
+  }
+  if (c.kind === "caseConference") {
+    if (!c.items.some(isEvidence)) issue("items", "Add at least one piece of evidence for everyone to read.");
+    if (c.items.filter((item) => !isEvidence(item)).length < 2) issue("items", "Add at least two roles, one for each learner in a group.");
+    const options = c.settings.caseOptions ?? [];
+    if (options.some((x) => !x.trim()) || new Set(options.map((x) => x.trim())).size !== options.length) issue("caseOptions", "Make each possible decision different, without blank lines.");
+    if (options.length === 1) issue("caseOptions", "Give at least two possible decisions, or none for a free answer.");
+    if (c.settings.mode === "individual") issue("mode", "A case conference is a group decision. Choose Pairs or groups, or Whole class.");
+  }
+}
+
 // src/communicative/model.ts
-var ACTIVITY_KINDS = ["board", "bingo", "dominoes", "memory", "strips", "cue", "survey", "findSomeone", "ranking", "opinion", "spot", "taboo", "speaking", "guessChart", "languageMaze", "logicGrid", "formFill"];
+var ACTIVITY_KINDS = ["board", "bingo", "dominoes", "memory", "strips", "cue", "survey", "findSomeone", "ranking", "opinion", "spot", "taboo", "speaking", "guessChart", "languageMaze", "logicGrid", "formFill", ...PAIR_KINDS];
 var ACTIVITY_LABELS = {
   board: "Board game",
   bingo: "Bingo",
@@ -18,7 +69,8 @@ var ACTIVITY_LABELS = {
   guessChart: "Guess my answers",
   languageMaze: "Language maze",
   logicGrid: "Logic grid",
-  formFill: "Real-world form completion"
+  formFill: "Real-world form completion",
+  ...PAIR_LABELS
 };
 var ACTIVITY_COLOURS = [
   { v: "class", label: "Class colour" },
@@ -103,6 +155,7 @@ function validateActivity(c) {
       if (["tick", "choice"].includes(item.fieldKind ?? "") && ((item.options?.length ?? 0) < 2 || item.options?.some((x) => !x.trim()) || new Set(item.options).size !== item.options?.length)) issue(`items.${n}.options`, "Add at least two different options for each choice or tick-box field.");
     });
   }
+  validatePairActivity(c, issue);
   return out;
 }
 var mazeStart = (c) => c.settings.mazeStart || c.items[0]?.id || "";
@@ -113,7 +166,7 @@ function mazeAdjacent(c, from, to) {
   const dx = Math.abs(a % cols - b % cols), dy = Math.abs(Math.floor(a / cols) - Math.floor(b / cols));
   return c.settings.mazeDiagonal ? Math.max(dx, dy) === 1 : dx + dy === 1;
 }
-var hasActivityKey = (c) => c.settings.hasAnswerKey ?? (c.kind === "languageMaze" || ["strips", "dominoes", "memory", "bingo", "spot", "guessChart"].includes(c.kind) || c.kind === "logicGrid" && !!c.settings.logicSolution?.length || c.kind === "formFill" && c.items.some((i) => i.accepted?.some((a) => a.trim())));
+var hasActivityKey = (c) => c.settings.hasAnswerKey ?? (c.kind === "languageMaze" || ["strips", "dominoes", "memory", "bingo", "spot", "guessChart"].includes(c.kind) || PAIR_KEYED.includes(c.kind) || c.kind === "logicGrid" && !!c.settings.logicSolution?.length || c.kind === "formFill" && c.items.some((i) => i.accepted?.some((a) => a.trim())));
 function plainText(nodes = []) {
   return nodes.map((n) => n.text ?? plainText(n.content)).join(" ").replace(/\s+/g, " ").trim();
 }
@@ -863,6 +916,341 @@ function splitKey(content, keepActivities = false) {
   return { content: fillBanks(pub), key, activities };
 }
 
+// src/communicative/pairActivities.ts
+var PAIR_ACTIONS = ["bidStep", "bid", "account", "handIn", "changeAccount", "withdrawProposal", "propose", "reopenMatch", "caseRecord", "caseAgree"];
+var PAIR_PERSONAL_COMMANDS = ["bid", "account", "handIn", "changeAccount", "propose", "withdrawProposal", "reopenMatch", "caseRecord", "caseAgree"];
+var PAIR_REVEAL_LABEL = { compareAccounts: "Show all accounts", findPartner: "Show all matches", caseConference: "Show all roles" };
+var teamOf = (s, personId) => {
+  const p = s.people.find((x) => x.id === personId);
+  return p ? p.teamId ?? p.id : "";
+};
+var teamName = (c, s, team) => c.settings.teamNames?.[team] ?? s.people.find((p) => p.id === team)?.name ?? "Team";
+var teamsOf = (c, people) => {
+  const named = Object.keys(c.settings.teamNames ?? {}), all = [...new Set(people.map((p) => p.teamId ?? p.id))];
+  return [...named.filter((t) => all.includes(t)), ...all.filter((t) => !named.includes(t))];
+};
+var matchOf = (p, personId) => p?.matches.find((m) => m.people.includes(personId));
+var allHandedIn = (s) => s.people.length > 0 && s.people.every((p) => s.completed?.includes(p.id));
+function matchCorrect(p, people) {
+  const cards = people.map((id) => p.cards[id]);
+  return cards.every(Boolean) && cards.every((card) => card.item === cards[0].item) && new Set(cards.map((card) => card.side)).size === 2;
+}
+function dealPartners(c, people, random = Math.random) {
+  const order = shuffled(people.map((p) => p.id), random), items = shuffled(c.items.map((i) => i.id), random), cards = {};
+  if (!items.length) return cards;
+  const pairs = Math.floor(order.length / 2);
+  for (let n = 0; n < pairs; n++) {
+    const item = items[n % items.length];
+    cards[order[2 * n]] = { item, side: "a" };
+    cards[order[2 * n + 1]] = { item, side: "b" };
+  }
+  if (order.length % 2) cards[order[order.length - 1]] = { item: items[0], side: pairs ? "b" : "a" };
+  return cards;
+}
+function pairStart(c, s, random) {
+  if (c.kind === "sealedBids") {
+    const teams = teamsOf(c, s.people);
+    s.auction = { lot: 0, step: "ready", teams, balances: Object.fromEntries(teams.map((t) => [t, { left: budgetOf(c), stars: 0 }])), submitted: [], bids: [], ledger: [], done: false };
+  }
+  if (c.kind === "findPartner") s.partners = { cards: dealPartners(c, s.people, random), proposals: {}, matches: [] };
+  if (c.kind === "caseConference") {
+    const roles = shuffled(c.items.filter((i) => !isEvidence(i)), random);
+    s.assignments = roles.length ? Object.fromEntries(s.people.map((p, n) => [p.id, [roles[n % roles.length].id]])) : {};
+    s.caseRecord = null;
+    s.agreed = [];
+    s.submitted = false;
+  }
+}
+function pairJoin(c, s, person) {
+  if (c.kind === "sealedBids" && s.auction) {
+    const team = person.teamId ?? person.id;
+    if (!s.auction.balances[team]) {
+      s.auction.teams.push(team);
+      s.auction.balances[team] = { left: budgetOf(c), stars: 0 };
+    }
+  }
+  if (c.kind === "findPartner" && s.partners && c.items.length) {
+    const cards = Object.values(s.partners.cards), count = (item, side) => cards.filter((x) => x.item === item && x.side === side).length;
+    const lonely = c.items.find((i) => count(i.id, "a") !== count(i.id, "b"));
+    s.partners.cards[person.id] = lonely ? { item: lonely.id, side: count(lonely.id, "a") > count(lonely.id, "b") ? "b" : "a" } : { item: (c.items.find((i) => !count(i.id, "a")) ?? c.items[0]).id, side: "a" };
+  }
+  if (c.kind === "caseConference") {
+    const roles = c.items.filter((i) => !isEvidence(i));
+    if (roles.length) s.assignments[person.id] = [roles[(s.people.length - 1) % roles.length].id];
+    s.submitted = false;
+  }
+}
+function settle(c, au) {
+  const item = c.items[au.lot];
+  if (!item || au.ledger.some((l) => l.n === au.lot)) throw new Error("These bids are already revealed.");
+  const positive = au.bids.filter((b) => b.amount > 0), top = Math.max(0, ...positive.map((b) => b.amount));
+  const tied = positive.filter((b) => b.amount === top).sort((x, y) => x.at - y.at), winner = tied[0] ?? null, correct = item.verdict === "correct";
+  if (winner) {
+    const balance = au.balances[winner.team];
+    balance.left -= winner.amount;
+    if (correct) balance.stars++;
+  }
+  au.ledger.push({ lot: item.id, n: au.lot, winner: winner?.team ?? null, paid: winner?.amount ?? 0, correct, tie: tied.length > 1 ? tied.map((b) => b.team) : [], bids: au.teams.map((team) => ({ team, amount: au.bids.find((b) => b.team === team)?.amount ?? null })) });
+  au.step = "revealed";
+  if (au.lot >= c.items.length - 1) au.done = true;
+}
+function pairTransition(c, state, s, a, actor) {
+  if (!PAIR_ACTIONS.includes(a.type)) return false;
+  const act = a, member = state.people.some((p) => p.id === actor.id);
+  const running = () => {
+    if (state.phase !== "running") throw new Error("Wait for your teacher to start.");
+  };
+  const only = (kind) => {
+    if (c.kind !== kind) throw new Error("Use the controls for this activity.");
+  };
+  const learner = () => {
+    if (actor.teacher || !member) throw new Error("Only learners in this activity can do this.");
+  };
+  const nameOf = (id) => state.people.find((p) => p.id === id)?.name ?? "That learner";
+  switch (act.type) {
+    case "bidStep": {
+      only("sealedBids");
+      if (!actor.teacher) throw new Error("Your teacher runs the auction.");
+      running();
+      const au = s.auction;
+      if (!au) throw new Error("Start the activity first.");
+      if (act.step === "open") {
+        if (au.step !== "ready") throw new Error(au.step === "open" ? "Bidding is already open." : "Move on to the next sentence first.");
+        au.step = "open";
+      } else if (act.step === "close") {
+        if (au.step !== "open") throw new Error("Open bidding first.");
+        au.step = "closed";
+      } else if (act.step === "reveal") {
+        if (au.step === "revealed") throw new Error("These bids are already revealed.");
+        if (au.step !== "closed") throw new Error("Close bidding before you reveal the bids.");
+        settle(c, au);
+      } else if (act.step === "next") {
+        if (au.step !== "revealed") throw new Error("Reveal the bids first.");
+        if (au.lot >= c.items.length - 1) throw new Error("That was the last sentence.");
+        au.lot++;
+        au.step = "ready";
+        au.bids = [];
+        au.submitted = [];
+      } else throw new Error("Choose an available action.");
+      return true;
+    }
+    case "bid": {
+      only("sealedBids");
+      running();
+      if (actor.teacher) throw new Error("Teachers run the auction. Only learners can bid.");
+      learner();
+      const au = s.auction;
+      if (!au) throw new Error("Wait for your teacher to start.");
+      if (act.lot !== au.lot) throw new Error("The auction has moved on. Look at the sentence on your screen now.");
+      if (au.step === "ready") throw new Error("Wait for your teacher to open bidding.");
+      if (au.step !== "open") throw new Error("Bidding has closed for this sentence.");
+      const team = teamOf(state, actor.id);
+      if (!au.balances[team]) {
+        au.teams.push(team);
+        au.balances[team] = { left: budgetOf(c), stars: 0 };
+      }
+      const left = au.balances[team].left;
+      if (!Number.isSafeInteger(act.amount) || act.amount < 0 || act.amount > left) throw new Error(`Bid a whole number from 0 to ${left}. A bid of 0 is a pass.`);
+      const sent = au.bids.find((b) => b.team === team);
+      if (sent) {
+        if (sent.amount === act.amount) return true;
+        throw new Error("Your team has already sent its bid for this sentence.");
+      }
+      au.bids.push({ team, amount: act.amount, by: actor.id, at: state.seq + 1 });
+      au.submitted = au.teams.filter((t) => au.bids.some((b) => b.team === t));
+      return true;
+    }
+    case "account": {
+      only("compareAccounts");
+      running();
+      learner();
+      if (!c.items.some((i) => i.id === act.itemId) || typeof act.value !== "string" || act.value.length > 1e3) throw new Error("Write an answer of up to 1,000 characters.");
+      if (s.completed?.includes(actor.id)) throw new Error("You\u2019ve handed in your account. Choose Change my answers to edit it.");
+      s.answers[actor.id] = { ...s.answers[actor.id], [act.itemId]: act.value };
+      return true;
+    }
+    case "handIn": {
+      only("compareAccounts");
+      running();
+      learner();
+      if (c.items.some((i) => !s.answers[actor.id]?.[i.id]?.trim())) throw new Error("Answer every question before you hand in.");
+      s.completed = [.../* @__PURE__ */ new Set([...s.completed ?? [], actor.id])];
+      return true;
+    }
+    case "changeAccount": {
+      only("compareAccounts");
+      running();
+      learner();
+      if (allHandedIn(state)) throw new Error("Everyone has handed in, so the accounts are side by side now.");
+      s.completed = (s.completed ?? []).filter((id) => id !== actor.id);
+      return true;
+    }
+    case "propose": {
+      only("findPartner");
+      running();
+      learner();
+      const p = s.partners;
+      if (!p) throw new Error("Wait for your teacher to start.");
+      if (act.to === actor.id || !state.people.some((x) => x.id === act.to)) throw new Error("Choose a classmate.");
+      const mine = matchOf(p, actor.id), theirs = matchOf(p, act.to), odd = state.people.length % 2 === 1;
+      if (mine) {
+        if (p.proposals[act.to] !== actor.id || theirs || !odd || mine.people.length >= 3) throw new Error("You already have a partner. Choose Not a match to look again.");
+        mine.people.push(act.to);
+        delete p.proposals[act.to];
+        mine.correct = matchCorrect(p, mine.people);
+        mine.at = state.seq + 1;
+        return true;
+      }
+      if (theirs && !(odd && theirs.people.length < 3)) throw new Error(`${nameOf(act.to)} already has a partner.`);
+      p.proposals[actor.id] = act.to;
+      if (!theirs && p.proposals[act.to] === actor.id) {
+        delete p.proposals[act.to];
+        delete p.proposals[actor.id];
+        const people = [act.to, actor.id];
+        p.matches.push({ id: `m${state.seq + 1}`, people, correct: matchCorrect(p, people), at: state.seq + 1 });
+      }
+      return true;
+    }
+    case "withdrawProposal": {
+      only("findPartner");
+      running();
+      learner();
+      if (s.partners) delete s.partners.proposals[actor.id];
+      return true;
+    }
+    case "reopenMatch": {
+      only("findPartner");
+      running();
+      const p = s.partners, m = actor.teacher ? p?.matches.find((x) => x.id === act.matchId) : matchOf(p, actor.id);
+      if (!actor.teacher) learner();
+      if (!p || !m) throw new Error("There is no match to open again.");
+      p.matches = p.matches.filter((x) => x !== m);
+      for (const id of m.people) delete p.proposals[id];
+      return true;
+    }
+    case "caseRecord": {
+      only("caseConference");
+      running();
+      learner();
+      if (act.version !== (s.caseRecord?.version ?? 0)) throw new Error("Someone in your group has just changed the record. Read it again, then save.");
+      const decision = String(act.decision ?? "").trim().slice(0, 300), reasons = String(act.reasons ?? "").trim().slice(0, 2e3), options = c.settings.caseOptions ?? [];
+      if (!decision) throw new Error("Write your group\u2019s decision.");
+      if (options.length && !options.includes(decision)) throw new Error("Choose one of the decisions.");
+      if (!reasons) throw new Error("Give at least one reason.");
+      s.caseRecord = { decision, reasons, by: actor.id, version: (s.caseRecord?.version ?? 0) + 1 };
+      s.agreed = [actor.id];
+      s.submitted = s.people.every((x) => s.agreed.includes(x.id));
+      return true;
+    }
+    case "caseAgree": {
+      only("caseConference");
+      running();
+      learner();
+      if (!s.caseRecord) throw new Error("Wait for your group to write a decision.");
+      if (act.version !== s.caseRecord.version) throw new Error("The record has changed. Read it again before you agree.");
+      s.agreed = s.agreed.includes(actor.id) ? s.agreed.filter((id) => id !== actor.id) : [...s.agreed, actor.id];
+      s.submitted = s.people.every((x) => s.agreed.includes(x.id));
+      return true;
+    }
+  }
+  return false;
+}
+function pairStateForLearner(c, s, learnerId, out) {
+  if (c.kind === "sealedBids" && s.auction) {
+    const team = teamOf(s, learnerId);
+    out.auction = { ...structuredClone(s.auction), bids: s.auction.bids.filter((b) => b.team === team).map((b) => ({ ...b })) };
+  }
+  if (c.kind === "compareAccounts") {
+    out.completed = [...s.completed ?? []];
+    if (s.phase === "revealed" || allHandedIn(s)) out.answers = structuredClone(s.answers);
+  }
+  if (c.kind === "findPartner" && s.partners && s.phase !== "revealed") {
+    const p = s.partners, mine = matchOf(p, learnerId), visible = /* @__PURE__ */ new Set([learnerId, ...mine?.people ?? []]);
+    out.partners = {
+      cards: Object.fromEntries(Object.entries(p.cards).filter(([id]) => visible.has(id)).map(([id, card]) => [id, { ...card }])),
+      proposals: Object.fromEntries(Object.entries(p.proposals).filter(([from, to]) => from === learnerId || to === learnerId)),
+      matches: p.matches.map((m) => m.people.includes(learnerId) ? structuredClone(m) : { id: m.id, people: [...m.people], at: m.at })
+    };
+  }
+  if (c.kind === "caseConference" && s.phase === "revealed") out.assignments = structuredClone(s.assignments);
+}
+function pairConfigForLearner(c, s, learnerId, out) {
+  if (s.phase === "revealed") return;
+  if (c.kind === "sealedBids") {
+    const settled = new Set((s.auction?.ledger ?? []).map((l) => l.lot));
+    out.items = out.items.map((item) => settled.has(item.id) ? item : { ...item, verdict: null, correction: "", note: "" });
+  }
+  if (c.kind === "findPartner") {
+    const p = s.partners, mine = matchOf(p, learnerId);
+    const visible = [learnerId, ...mine?.people ?? []].map((id) => p?.cards[id]).filter((card) => !!card);
+    out.items = out.items.filter((item) => visible.some((card) => card.item === item.id)).map((item) => {
+      const a = visible.some((card) => card.item === item.id && card.side === "a"), b = visible.some((card) => card.item === item.id && card.side === "b");
+      return { ...item, ...!a ? { title: "", content: [], picture: void 0 } : {}, ...!b ? { match: "", matchPicture: void 0 } : {} };
+    });
+  }
+  if (c.kind === "caseConference") {
+    const own = new Set(s.assignments[learnerId] ?? []);
+    out.items = out.items.filter((item) => isEvidence(item) || own.has(item.id));
+  }
+}
+function sealRoomState(c, s) {
+  if (c.kind !== "sealedBids" || !s.auction) return { state: s, sealed: null };
+  return { state: { ...s, auction: { ...s.auction, bids: [] } }, sealed: { lot: s.auction.lot, bids: structuredClone(s.auction.bids) } };
+}
+function unsealRoomState(c, s, sealed) {
+  if (c.kind !== "sealedBids" || !s.auction) return s;
+  const bids = sealed && sealed.lot === s.auction.lot && Array.isArray(sealed.bids) ? sealed.bids : [];
+  return { ...s, auction: { ...s.auction, bids: structuredClone(bids) } };
+}
+var hasSealedPart = (c) => c.kind === "sealedBids";
+var wordKey = (word) => word.toLocaleLowerCase().replace(/[’‘]/g, "'").replace(/[^\p{L}\p{N}']+/gu, "");
+var bag = (text) => new Set(text.split(/\s+/).map(wordKey).filter(Boolean));
+function accountWords(text, others) {
+  const sets = others.map(bag);
+  return text.split(/(\s+)/).filter(Boolean).map((part) => {
+    const key = wordKey(part);
+    return { text: part, different: !!key && sets.some((set) => !set.has(key)) };
+  });
+}
+var sameAccount = (values) => values.length < 2 || values.every((v) => v.split(/\s+/).map(wordKey).filter(Boolean).join(" ") === values[0].split(/\s+/).map(wordKey).filter(Boolean).join(" "));
+function pairResult(c, s, person, title) {
+  const details = [];
+  let done = 0, total = 1, finished = false, correct = null;
+  const names = (ids) => ids.map((id) => s.people.find((p) => p.id === id)?.name ?? "Learner").join(", ");
+  if (c.kind === "sealedBids") {
+    const au = s.auction, team = teamOf(s, person);
+    total = c.items.length || 1;
+    done = au?.ledger.length ?? 0;
+    finished = !!au?.done;
+    details.push({ label: "Team", value: teamName(c, s, team) });
+    if (au?.balances[team]) details.push({ label: "Points left", value: String(au.balances[team].left) }, { label: "Stars", value: String(au.balances[team].stars) });
+    for (const lot of au?.ledger ?? []) if (lot.winner === team) details.push({ label: title(lot.lot), value: `Bought for ${lot.paid}`, correct: lot.correct });
+  }
+  if (c.kind === "compareAccounts") {
+    total = c.items.length || 1;
+    done = c.items.filter((i) => s.answers[person]?.[i.id]?.trim()).length;
+    finished = !!s.completed?.includes(person);
+    for (const item of c.items) if (s.answers[person]?.[item.id]) details.push({ label: title(item.id), value: s.answers[person][item.id] });
+  }
+  if (c.kind === "findPartner") {
+    const card = s.partners?.cards[person], m = matchOf(s.partners, person), item = c.items.find((i) => i.id === card?.item);
+    done = Number(!!m);
+    finished = !!m;
+    correct = m ? !!m.correct : null;
+    if (item && card) details.push({ label: "Card", value: card.side === "a" ? item.title || plainText(item.content) : item.match || item.matchPicture?.alt || "Picture" });
+    if (m) details.push({ label: "Partner", value: names(m.people.filter((id) => id !== person)), correct: !!m.correct });
+  }
+  if (c.kind === "caseConference") {
+    done = Number(s.agreed.includes(person));
+    finished = !!s.submitted;
+    for (const id of s.assignments[person] ?? []) details.push({ label: "Role", value: title(id) });
+    if (s.caseRecord) details.push({ label: "Decision", value: s.caseRecord.decision }, { label: "Reasons", value: s.caseRecord.reasons }, { label: "Agreed", value: names(s.agreed) || "Nobody yet" });
+  }
+  return { done, total, finished, correct, details };
+}
+var pairKindLabel = (kind) => PAIR_LABELS[kind];
+var lotText = (item) => item ? item.title || plainText(item.content) : "";
+
 // src/communicative/state.ts
 function initialActivity(c, people, random = Math.random) {
   const deckMap = {};
@@ -977,6 +1365,7 @@ function transition(c, state, a, actor, now, random = Math.random) {
         s.assignments = Object.fromEntries(s.people.map((p, n) => [p.id, [items[n % items.length].id]]));
       }
       if (c.kind === "spot") s.assignments = Object.fromEntries(s.people.map((p, n) => [p.id, [String(n % 2)]]));
+      pairStart(c, s, random);
       break;
     case "reset":
       teacherOnly();
@@ -1368,7 +1757,7 @@ function transition(c, state, a, actor, now, random = Math.random) {
       s.endsAt = now + (c.settings.seconds ?? 60) * 1e3;
       break;
     default:
-      throw new Error("Choose an available action.");
+      if (!pairTransition(c, state, s, a, actor)) throw new Error("Choose an available action.");
   }
   if (!actor.teacher) s.actorRevisions = { ...s.actorRevisions, [actor.id]: (state.actorRevisions?.[actor.id] ?? 0) + 1 };
   s.seq = state.seq + 1;
@@ -1413,6 +1802,7 @@ function stateForLearner(c, s, learnerId) {
     out.currentCall = visibility === "current" ? s.currentCall : null;
     out.called = visibility === "list" ? [...s.called] : visibility === "current" && s.currentCall ? [s.currentCall] : [];
   }
+  pairStateForLearner(c, s, learnerId, out);
   return out;
 }
 function configForLearner(c, s, learnerId) {
@@ -1448,6 +1838,7 @@ function configForLearner(c, s, learnerId) {
     });
   }
   if (c.kind === "strips" && s.phase !== "revealed") out.items = s.order.map((id) => out.items.find((item) => item.id === id)).filter(Boolean);
+  pairConfigForLearner(c, s, learnerId, out);
   if (s.phase === "revealed") return out;
   if (c.kind === "cue") out.items = out.items.filter((i) => s.assignments[learnerId]?.includes(i.id));
   if (c.kind === "taboo") out.items = currentPerson(s)?.id === learnerId ? out.items.slice(s.cardIndex, s.cardIndex + 1) : [];
@@ -1502,6 +1893,10 @@ export {
   BOARD_W,
   CHART_SHAPES,
   FREE_BOARDS,
+  PAIR_PERSONAL_COMMANDS,
+  PAIR_REVEAL_LABEL,
+  accountWords,
+  allHandedIn,
   bingoCards,
   bingoClaim,
   boardArt,
@@ -1521,24 +1916,40 @@ export {
   configForLearner,
   configFromNode,
   currentPerson,
+  dealPartners,
   dominoTiles,
   hasActivityKey,
+  hasSealedPart,
   initialActivity,
   learnerCallVisibility,
+  lotText,
+  matchOf,
   mazeAdjacent,
   mazeFinish,
   mazeStart,
   nextRoller,
   opinionsShown,
   oppositePairs,
+  pairConfigForLearner,
+  pairJoin,
+  pairKindLabel,
+  pairResult,
+  pairStart,
+  pairStateForLearner,
+  pairTransition,
   parseItemList,
   plainText,
   ringSector,
+  sameAccount,
   sameActivityPictureFrame,
+  sealRoomState,
   shuffled,
   stateForLearner,
   surveyCounts,
+  teamName,
+  teamOf,
   transition,
+  unsealRoomState,
   validateActivity,
   withRoll
 };

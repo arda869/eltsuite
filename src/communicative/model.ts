@@ -1,20 +1,22 @@
 import type { JSONContent } from '@tiptap/react';
+import { PAIR_KEYED, PAIR_KINDS, PAIR_LABELS, validatePairActivity, type PairItemFields, type PairSettings } from './pairModel';
 
-export const ACTIVITY_KINDS = ['board', 'bingo', 'dominoes', 'memory', 'strips', 'cue', 'survey', 'findSomeone', 'ranking', 'opinion', 'spot', 'taboo', 'speaking', 'guessChart', 'languageMaze', 'logicGrid', 'formFill'] as const;
+export const ACTIVITY_KINDS = ['board', 'bingo', 'dominoes', 'memory', 'strips', 'cue', 'survey', 'findSomeone', 'ranking', 'opinion', 'spot', 'taboo', 'speaking', 'guessChart', 'languageMaze', 'logicGrid', 'formFill', ...PAIR_KINDS] as const;
 export type ActivityKind = typeof ACTIVITY_KINDS[number];
 export const ACTIVITY_LABELS: Record<ActivityKind, string> = {
   board: 'Board game', bingo: 'Bingo', dominoes: 'Dominoes', memory: 'Pelmanism', strips: 'Strip story', cue: 'Cue cards',
   survey: 'Survey', findSomeone: 'Find someone who', ranking: 'Ranking', opinion: 'Opinion line', spot: 'Spot the difference', taboo: 'Taboo cards', speaking: 'Timer', guessChart: 'Guess my answers', languageMaze: 'Language maze', logicGrid: 'Logic grid', formFill: 'Real-world form completion',
+  ...PAIR_LABELS,
 };
 export type ActivityPicture = { src: string; alt: string; fit?: 'cover' | 'contain'; position?: string; bw?: string }; // bw: a black-and-white version for black-and-white prints
 export type ActivityItem = {
   id: string; title: string; content?: JSONContent[]; picture?: ActivityPicture; matchPicture?: ActivityPicture;
   dominoRight?: {text:string;picture?:ActivityPicture}; match?: string; call?: string; useful?: string; taboo?: string[];
-  cardType?: 'character' | 'secret' | 'opinion' | 'problem';
+  cardType?: 'character' | 'secret' | 'opinion' | 'problem' | 'evidence' | 'role';
   special?: 'start' | 'finish' | 'back' | 'miss' | 'again'; move?: number;
   question?: string; followUp?: string; options?: string[];
   fieldKind?: 'short' | 'long' | 'tick' | 'choice' | 'rating' | 'date'; accepted?: string[]; required?: boolean; fullWidth?: boolean;
-};
+} & PairItemFields;
 export type Difference = { id: string; x: number; y: number; radius: number; label: string };
 // Colours for the activity's game pieces. 'class' follows the class colour, as before.
 export type ActivityColours = 'class' | 'coral' | 'ocean' | 'forest' | 'plum' | 'sunshine' | 'slate';
@@ -38,7 +40,7 @@ export type ActivitySettings = {
   logicRows?: string[]; logicColumns?: string[]; logicSolution?: number[];
   formTitle?: string; formColumns?: 1 | 2; hasAnswerKey?: boolean;
   boardCentre?: string; // a free board's question in the middle, such as "Do you…?" or "Tell us about…"
-};
+} & PairSettings;
 export type ActivityConfig = { id: string; kind: ActivityKind; instruction: string; items: ActivityItem[]; settings: ActivitySettings };
 export type Participant = { id: string; name: string; learnerId?: string; teamId?: string };
 export type ActivityIssue = { field: string; message: string };
@@ -103,6 +105,7 @@ export function validateActivity(c: ActivityConfig): ActivityIssue[] {
     if (!c.items.length || c.items.length > 30) issue('items', 'Use between 1 and 30 fields.');
     c.items.forEach((item, n) => { if (['tick', 'choice'].includes(item.fieldKind ?? '') && ((item.options?.length ?? 0) < 2 || item.options?.some(x => !x.trim()) || new Set(item.options).size !== item.options?.length)) issue(`items.${n}.options`, 'Add at least two different options for each choice or tick-box field.'); });
   }
+  validatePairActivity(c, issue);
   return out;
 }
 
@@ -114,7 +117,7 @@ export function mazeAdjacent(c: ActivityConfig, from: string, to: string): boole
   const dx = Math.abs(a % cols - b % cols), dy = Math.abs(Math.floor(a / cols) - Math.floor(b / cols));
   return c.settings.mazeDiagonal ? Math.max(dx, dy) === 1 : dx + dy === 1;
 }
-export const hasActivityKey = (c: ActivityConfig) => c.settings.hasAnswerKey ?? (c.kind === 'languageMaze' || ['strips', 'dominoes', 'memory', 'bingo', 'spot', 'guessChart'].includes(c.kind) || c.kind === 'logicGrid' && !!c.settings.logicSolution?.length || c.kind === 'formFill' && c.items.some(i => i.accepted?.some(a => a.trim())));
+export const hasActivityKey = (c: ActivityConfig) => c.settings.hasAnswerKey ?? (c.kind === 'languageMaze' || ['strips', 'dominoes', 'memory', 'bingo', 'spot', 'guessChart'].includes(c.kind) || PAIR_KEYED.includes(c.kind) || c.kind === 'logicGrid' && !!c.settings.logicSolution?.length || c.kind === 'formFill' && c.items.some(i => i.accepted?.some(a => a.trim())));
 
 export function plainText(nodes: JSONContent[] = []): string {
   return nodes.map(n => n.text ?? plainText(n.content)).join(' ').replace(/\s+/g, ' ').trim();
