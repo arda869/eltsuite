@@ -1,4 +1,5 @@
 import { DestinationPicker } from '../components/WorkWindows';
+import { PeoplePicker, Window, type PersonOption } from '../components/Window';
 import '../components/message-windows.css';
 import {CoachConversation} from '../coach/CoachConversation';
 import {AiMark} from '../components/AiMark';
@@ -229,46 +230,34 @@ export function MessagesPage() {
   );
 }
 
-function PeoplePicker({ dir, picked, onToggle, exclude = [] }: { dir: Directory; picked: Person[]; onToggle: (p: Person) => void; exclude?: string[] }) {
-  const [q, setQ] = useState('');
-  const s = q.trim().toLowerCase();
+// Choosing people to write to: the shared people picker (board 08, rows 27 and 31), with each class
+// as a group (Everyone or None beside its name) and the role and class under each name.
+function ChatPeople({ dir, picked, onToggle, exclude = [] }: { dir: Directory; picked: Person[]; onToggle: (p: Person) => void; exclude?: string[] }) {
+  const byKey = new Map<string, Person>();
+  const options: PersonOption[] = [];
+  for (const g of dir.groups) for (const p of g.people) {
+    if (exclude.includes(p.key)) continue;
+    byKey.set(p.key, p);
+    options.push({ key: p.key, name: p.name, sub: `${p.role === 'teacher' ? 'Teacher' : 'Learner'} · ${g.label}`, group: g.label });
+  }
+  const chosen = picked.map((p) => ({ key: p.key, name: p.name }));
   return (
-    <div className="msg-pick">
-      <input aria-label="Search names" className="ma-search" type="search" autoFocus value={q} placeholder="Search names" onChange={(e) => setQ(e.target.value)} />
-      <div className="msg-pick-list">
-        {dir.groups.map((g) => {
-          const people = g.people.filter((p) => !exclude.includes(p.key) && (!s || p.name.toLowerCase().includes(s)));
-          if (!people.length) return null;
-          const all = people.every((p) => picked.some((x) => x.key === p.key));
-          return (
-            <div key={g.id} className="msg-pick-g">
-              <span className="msg-pick-h">
-                <span className="eyebrow">{g.label}</span>
-                {people.length > 1 && (
-                  <button type="button" className="btn link small" onClick={() => people.forEach((p) => (all ? picked.some((x) => x.key === p.key) : !picked.some((x) => x.key === p.key)) && onToggle(p))}>
-                    {all ? 'None' : 'Everyone'}
-                  </button>
-                )}
-              </span>
-              {people.map((p) => {
-                const on = picked.some((x) => x.key === p.key);
-                return (
-                  <label key={p.key} className={'sh-person' + (on ? ' on' : '')}>
-                    <input type="checkbox" checked={on} onChange={() => onToggle(p)} />
-                    <span className="sh-av">{initial(p.name)}</span>
-                    <span className="sh-pt">
-                      <b>{p.name}</b>
-                      <span className="hint">{p.role === 'teacher' ? 'Teacher' : 'Learner'}</span>
-                    </span>
-                  </label>
-                );
-              })}
-            </div>
-          );
-        })}
-        {dir.loading ? <span className="hint" role="status">Finding people from your classes…</span> : dir.error ? <span className="error" role="alert">{dir.error} <button type="button" className="btn link small" onClick={dir.retry}>Try again</button></span> : dir.groups.every((g) => !g.people.length) && <span className="hint">There’s no one to write to yet.</span>}
-      </div>
-    </div>
+    <>
+      <PeoplePicker
+        label="Search names"
+        placeholder="Search a name or class…"
+        options={options}
+        picked={chosen}
+        groupToggle
+        autoFocus
+        loading={dir.loading}
+        onPick={(o) => { const p = byKey.get(o.key); if (p && !picked.some((x) => x.key === p.key)) onToggle(p); }}
+        onUnpick={(k) => { const p = picked.find((x) => x.key === k); if (p) onToggle(p); }}
+        empty={dir.groups.every((g) => !g.people.length) ? 'There’s no one to write to yet.' : 'Everyone here is already in the chat.'}
+      />
+      {dir.loading && <span className="hint" role="status">Finding people from your classes…</span>}
+      {dir.error && <span className="error" role="alert">{dir.error} <button type="button" className="btn link small" onClick={dir.retry}>Try again</button></span>}
+    </>
   );
 }
 
@@ -292,38 +281,39 @@ export function NewChat({ dir, onClose, onOpen, group = false }: { dir: Director
       setBusy(false);
     }
   };
+  const heading = group ? 'New group' : 'New message';
   return (
-    <div className="scrim" onClick={onClose}>
-      <div className="dialog msg-new" role="dialog" aria-label="New message" onClick={(e) => e.stopPropagation()}>
-        <h2 style={{ margin: 0 }}>{group ? 'New group' : 'New message'}</h2>
-        {!group && <button type="button" className="msg-self-row" disabled={busy} onClick={() => void ((setBusy(true), openChat(dir.me, [])).then(onOpen).catch(() => (setErr('We couldn’t start the chat. Try again.'), setBusy(false))))}>
-          <span className="msg-av self"><UiIcon name="pen" size={15} /></span>
-          <span className="sh-pt">
-            <b>Notes to self</b>
-            <span className="hint">Jot things down, save links and materials for later</span>
-          </span>
-        </button>}
-        <PeoplePicker dir={dir} picked={picked} onToggle={toggle} />
-        {(group || picked.length > 1) && (
-          <label className="field">
-            Group name
-            <input aria-label={picked.map((p) => p.name.split(' ')[0]).join(', ')} value={title} placeholder={picked.map((p) => p.name.split(' ')[0]).join(', ')} onChange={(e) => setTitle(e.target.value)} />
-          </label>
-        )}
-        {classes.size > 1 && <span className="error">Put learners from one class in a chat at a time.</span>}
-        {err && <span className="error">{err}</span>}
-        {busy && <span className="hint" role="status">Opening the chat…</span>}
-        <span className="sh-foot">
-          <span className="hint">{picked.length ? `${picked.length} chosen${picked.length > 1 ? ' · a group' : group ? ' · choose at least two' : ''}` : group ? 'Choose at least two people' : ''}</span>
-          <button type="button" className="btn" onClick={onClose}>
-            Cancel
-          </button>
-          <button type="button" className="btn primary" disabled={picked.length < (group ? 2 : 1) || busy || classes.size > 1} onClick={go}>
-            {picked.length > 1 ? 'Start the group' : 'Start'}
-          </button>
+    <Window
+      kicker="Messages"
+      title={heading}
+      label={heading}
+      onClose={onClose}
+      size="md"
+      steady
+      className="msg-new-win"
+      note={busy ? <span role="status">Opening the chat…</span> : picked.length ? `${picked.length} chosen${picked.length > 1 ? ' · a group' : group ? ' · choose at least two' : ''}` : group ? 'Choose at least two people' : 'Choose one person, or more for a group'}
+      actions={<>
+        <button type="button" className="btn" onClick={onClose}>Cancel</button>
+        <button type="button" className="btn primary" disabled={picked.length < (group ? 2 : 1) || busy || classes.size > 1} onClick={go}>{picked.length > 1 ? 'Start the group' : 'Start'}</button>
+      </>}
+    >
+      {!group && <button type="button" className="msg-self-row" disabled={busy} onClick={() => void ((setBusy(true), openChat(dir.me, [])).then(onOpen).catch(() => (setErr('We couldn’t start the chat. Try again.'), setBusy(false))))}>
+        <span className="msg-av self"><UiIcon name="pen" size={15} /></span>
+        <span className="sh-pt">
+          <b>Notes to self</b>
+          <span className="hint">Jot things down, save links and materials for later</span>
         </span>
-      </div>
-    </div>
+      </button>}
+      <ChatPeople dir={dir} picked={picked} onToggle={toggle} />
+      {(group || picked.length > 1) && (
+        <label className="field">
+          <span>Group name</span>
+          <input aria-label={picked.map((p) => p.name.split(' ')[0]).join(', ') || 'Group name'} value={title} placeholder={picked.map((p) => p.name.split(' ')[0]).join(', ')} onChange={(e) => setTitle(e.target.value)} />
+        </label>
+      )}
+      {classes.size > 1 && <span className="error" role="alert">Put learners from one class in a chat at a time.</span>}
+      {err && <span className="error" role="alert">{err}</span>}
+    </Window>
   );
 }
 
@@ -931,13 +921,13 @@ function GroupSettings({ c, me, dir, onLeave }: { c: Chat; me: Person; dir: Dire
       </span>
       {adding ? (
         <>
-          <PeoplePicker dir={dir} picked={adding} exclude={c.members} onToggle={(p) => setAdding((x) => (x!.some((y) => y.key === p.key) ? x!.filter((y) => y.key !== p.key) : [...x!, p]))} />
+          <ChatPeople dir={dir} picked={adding} exclude={c.members} onToggle={(p) => setAdding((x) => (x!.some((y) => y.key === p.key) ? x!.filter((y) => y.key !== p.key) : [...x!, p]))} />
           <span className="sh-foot">
             <button type="button" className="btn" onClick={() => setAdding(null)}>
               Cancel
             </button>
             <button type="button" className="btn primary" disabled={!adding.length} onClick={() => (addToGroup(c, adding), setAdding(null))}>
-              Add {adding.length || ''}
+              {adding.length === 1 ? 'Add 1 person' : adding.length ? `Add ${adding.length} people` : 'Add people'}
             </button>
           </span>
         </>

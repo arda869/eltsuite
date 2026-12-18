@@ -10,3 +10,10 @@
 .share-material-grid .it-t b { overflow-wrap: anywhere; }
 .share-material-tick { align-self: start; color: var(--accent-text); font-size: 18px; }
 @media (max-width: 520px) { .share-material-grid.it-list { grid-template-columns: minmax(0,1fr); } }
+
+/* New message and New group on the shared window (MessagesPage NewChat). */
+.wn.msg-new-win { --wn-h: 640px; }
+.msg-new-win .wn-body { gap: 12px; }
+.msg-new-win .wpp { flex: 1; }
+.msg-new-win .wpp-list { flex: 1; }
+.chat-settings .wpp-list { max-height: 320px; }
