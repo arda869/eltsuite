@@ -13,12 +13,21 @@ import { useColleagues } from '../lib/sharing';
 import { usePublishedHubResources } from '../resourceHub/usePublishedHubResources';
 import { kvGet, kvSet } from './kv';
 import { indexed, type Entry, type Indexed } from './engine';
+import { MODE_ICON, modeOfItem, type LessonMode } from '../lib/lessonMode';
+import { onModeChange } from '../lib/lessonModeSwitch';
 
 // Everything search looks through, for the person signed in. Names come from what the app already
 // loads. The words inside messages and documents are kept in the browser (kv.ts) and topped up with
 // only what is new since last time, so the first search is quick and later ones instant.
 
 const ms = (t: unknown) => (t && typeof (t as { toMillis?: () => number }).toMillis === 'function' ? (t as { toMillis: () => number }).toMillis() : typeof t === 'number' ? t : 0);
+// A lesson shows how it is taught: a screen for online, a board for face-to-face.
+// Its mode's name also finds it (“face-to-face”) without being shown.
+const lessonIcon = (x: { type?: unknown; ltype?: unknown; mode?: unknown }, otherwise: string) => {
+  const m = modeOfItem(x as { type?: string; ltype?: string; mode?: unknown });
+  return m ? MODE_ICON[m] : otherwise;
+};
+const modeKeys = (icon: string) => (icon === MODE_ICON.online ? 'online' : icon === MODE_ICON.f2f ? 'face-to-face f2f' : undefined);
 const DOC_ICON: Record<string, string> = { doc: 'collab', flash: 'cards', pd: 'reading', lesson: 'classes', pdf: 'pdf', design: 'design', game: 'games', file: 'archive' };
 const GUIDE: [string, string][] = [['start', 'One place for all your teaching'], ['blend', 'Teach your way: choose your blend'], ['lessons', 'Lessons and tasks'], ['questions', 'Question types'], ['notation', 'Language notation'], ['live', 'Teaching live'], ['games', 'Games and activities'], ['progress', 'Marking and progress'], ['studio', 'Studio: record and edit sound'], ['print', 'PDFs, printing and worksheets'], ['files', 'My Files and their apps'], ['week', 'Timetable and Rooms'], ['share', 'Colleagues and Messages'], ['org', 'Running an organisation']];
 // Each setting, opening straight to its part of Settings.
@@ -115,6 +124,10 @@ export function useSearchIndex(active: boolean): { entries: Indexed[]; status: s
   const [msgEntries, setMsgEntries] = useState<Entry[]>([]);
   const [textOf, setTextOf] = useState<Record<string, string>>({});
   const [classEntries, setClassEntries] = useState<Entry[]>([]);
+  // A lesson switched online or face-to-face while search is open (or in another tab) shows its new
+  // icon at once, without fetching every class again.
+  const [switched, setSwitched] = useState<Record<string, LessonMode>>({});
+  useEffect(() => onModeChange(({ at, mode }) => setSwitched((m) => ({ ...m, ['fileId' in at ? 'doc:' + at.fileId : `lesson:${at.classId}:${at.itemId}`]: mode }))), []);
   const [busy, setBusy] = useState<string[]>([]);
   const work = (k: string, on: boolean) => setBusy((b) => (on ? [...new Set([...b, k])] : b.filter((x) => x !== k)));
 
@@ -199,7 +212,7 @@ export function useSearchIndex(active: boolean): { entries: Indexed[]; status: s
         const x = it.data();
         if (x.deletedAt || x.kind === 'topic') continue;
         const outline = Array.isArray(x.lockedTaskOutlines) ? x.lockedTaskOutlines.map((o: { title?: string }) => o.title ?? '').join(' · ') : '';
-        out.push({ key: `lesson:${c.id}:${it.id}`, group: 'Lessons', title: String(x.title || 'Lesson'), sub: [cls.name, topicName.get(x.topicId) ?? '', x.type && x.type !== 'lesson' ? String(x.type) : ''].filter(Boolean).join(' · '), text: outline, to: `/class/${c.id}/lesson/${it.id}`, at: Number(x.updatedAt) || Number(x.createdAt) || undefined, icon: 'lesson' });
+        out.push({ key: `lesson:${c.id}:${it.id}`, group: 'Lessons', title: String(x.title || 'Lesson'), sub: [cls.name, topicName.get(x.topicId) ?? '', x.type && x.type !== 'lesson' ? String(x.type) : ''].filter(Boolean).join(' · '), text: outline, to: `/class/${c.id}/lesson/${it.id}`, at: Number(x.updatedAt) || Number(x.createdAt) || undefined, icon: lessonIcon(x, 'lesson'), keys: modeKeys(lessonIcon(x, 'lesson')) });
       }
       for (const l of learners?.docs ?? []) {
         const x = l.data();
@@ -224,7 +237,7 @@ export function useSearchIndex(active: boolean): { entries: Indexed[]; status: s
         for (const [t, tab, about] of ORG_PAGES) out.push({ key: `oa:${o.id}:${tab}`, group: 'Admin', title: t, sub: `${o.name} · Organisation admin`, keys: about, to: `/org-admin?org=${encodeURIComponent(o.id)}&tab=${tab}`, icon: 'groups' });
         for (const [tuid, t] of Object.entries(o.teachers)) out.push({ key: `oat:${o.id}:${tuid}`, group: 'Admin', title: t.name || t.email, sub: `Teacher at ${o.name}`, keys: [t.email, t.title].filter(Boolean).join(' '), to: `/org-admin?org=${encodeURIComponent(o.id)}&tab=teachers&q=${encodeURIComponent(t.email || t.name)}`, icon: 'person' });
       }
-      for (const d of allDocs) out.push({ key: 'doc:' + d.id, group: 'Files', title: d.title || 'Untitled', sub: [KIND_LABEL[d.kind] ?? 'File', d.owner !== uid ? `from ${d.ownerName}` : '', d.path || d.folder || ''].filter(Boolean).join(' · '), text: [textOf[d.id], d.file?.name].filter(Boolean).join('\n'), to: `/doc/${d.id}`, at: ms(d.updatedAt) || ms(d.createdAt), icon: DOC_ICON[d.kind] ?? 'archive' });
+      for (const d of allDocs) out.push({ key: 'doc:' + d.id, group: 'Files', title: d.title || 'Untitled', sub: [KIND_LABEL[d.kind] ?? 'File', d.owner !== uid ? `from ${d.ownerName}` : '', d.path || d.folder || ''].filter(Boolean).join(' · '), text: [textOf[d.id], d.file?.name].filter(Boolean).join('\n'), to: `/doc/${d.id}`, at: ms(d.updatedAt) || ms(d.createdAt), icon: d.kind === 'lesson' ? lessonIcon(d, DOC_ICON.lesson) : DOC_ICON[d.kind] ?? 'archive', keys: d.kind === 'lesson' ? modeKeys(lessonIcon(d, '')) : undefined });
       for (const a of archive ?? []) if (!a.deletedAt) out.push({ key: 'arc:' + a.id, group: 'Files', title: a.name, sub: ['My Files', a.kind === 'audio' ? 'Recording' : a.kind, a.folder].filter(Boolean).join(' · '), text: [a.tags.join(' '), (a.script ?? []).map((l) => l.text).join(' '), scriptOf[a.id]].filter(Boolean).join('\n'), to: a.kind === 'audio' && a.home && !a.link ? `/studio/sound/${a.id}` : `/my-files?q=${encodeURIComponent(a.name)}`, at: a.updatedAt || a.createdAt, icon: a.kind === 'audio' ? 'recordings' : 'archive' });
       const hubList = [...HUB_ACTIVITIES.filter((a) => a.status === 'ready'), ...(hub.items ?? [])];
       const seen = new Set<string>();
@@ -233,7 +246,7 @@ export function useSearchIndex(active: boolean): { entries: Indexed[]; status: s
         seen.add(a.id);
         out.push({ key: 'hub:' + a.id, group: 'Resource Hub', title: a.title, sub: [a.level, `${a.minutes} min`, a.interaction].filter(Boolean).join(' · '), text: [a.summary, a.focus, a.tags.join(' '), a.worksheet.join(' ')].join('\n'), to: `/resource-hub?activity=${encodeURIComponent(a.id)}`, at: a.publishedAt, icon: 'resourcehub' });
       }
-      out.push(...classEntries, ...videoEntries);
+      out.push(...classEntries.map((e) => (switched[e.key] && e.icon !== 'lesson' ? { ...e, icon: MODE_ICON[switched[e.key]], keys: modeKeys(MODE_ICON[switched[e.key]]) } : e)), ...videoEntries);
     }
     for (const c of chats ?? []) {
       const people = Object.entries(c.names).filter(([k]) => k !== me).map(([, v]) => v);
@@ -241,7 +254,7 @@ export function useSearchIndex(active: boolean): { entries: Indexed[]; status: s
     }
     out.push(...msgEntries);
     return out.map(indexed);
-  }, [teacher, allDocs, textOf, archive, scriptOf, videoEntries, hub.items, classEntries, chats, msgEntries, me, uid, colleagues, isSuper, adminOrgs, allTeachers]);
+  }, [teacher, allDocs, textOf, archive, scriptOf, videoEntries, hub.items, classEntries, switched, chats, msgEntries, me, uid, colleagues, isSuper, adminOrgs, allTeachers]);
 
   const status = busy.length ? `Still looking through your ${busy.join(', ')}…` : '';
   return { entries, status };

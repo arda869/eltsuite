@@ -17,6 +17,7 @@ import { allTeacherClasses, canEdit } from '../lib/coteach';
 import { theme } from '../lib/themes';
 import type { ClassDoc } from '../lib/classes';
 import { hasCollab } from '../lib/copy';
+import { lessonModeOf, modeOfItem } from '../lib/lessonMode';
 import { Loader } from '../components/Loader';
 import { UiIcon } from '../components/UiIcon';
 import { CopyDialog } from '../components/CopyDialog';
@@ -245,7 +246,7 @@ function DocCard({ d, shared, folders }: { d: SharedDoc; shared: boolean; folder
     <a href={`/doc/${d.id}`} target="_blank" rel="noopener" className={'al-doc fd-doc k-' + d.kind} onContextMenu={(e) => menu.length && openMenu(e, menu)}>
       <span className={'al-doc-art k-' + d.kind}>
         {d.kind === 'flash' || d.kind === 'pd' || d.kind === 'lesson' ? (
-          <DocIcon kind={d.kind} />
+          <DocIcon kind={d.kind} sub={d.kind === 'lesson' ? modeOfItem(d) ?? undefined : undefined} />
         ) : false ? (
           null
         ) : (
@@ -551,7 +552,7 @@ export function ArchiveShared({ uid }: { uid: string }) {
         <div className="al-list">
           {list.map((s) => (
             <div key={s.id} className="al-row" style={{ ['--cc' as string]: 'var(--accent)' }}>
-              <FileIcon kind={(s.kind ?? 'lesson') as FileKind} size={30} label={false} />
+              <FileIcon kind={(s.kind ?? 'lesson') as FileKind} size={30} label={false} sub={(s.kind ?? 'lesson') === 'lesson' ? (s.item ? modeOfItem(s.item) : lessonModeOf({ mode: s.lessonMode })) ?? undefined : undefined} />
               <span className="al-main">
                 <Link to={`/s/${s.id}`} className="al-title">
                   {s.title}

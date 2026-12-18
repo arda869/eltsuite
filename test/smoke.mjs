@@ -3587,6 +3587,60 @@ const J = {
     await axe(s.p, 'Lesson modes in My Files', A11Y_FOUND);
     return s;
   },
+  'Lesson modes: an older lesson is online, one switch changes its icon in the class, search and Shared with me, and Undo puts it back': async (b) => {
+    const s = await session(b);
+    const { classId, itemId } = s.demo;
+    const title = 'Present perfect: experiences';
+    // An older lesson (no mode), an older share, a face-to-face share and one of my own shares.
+    await s.p.evaluate(({ classId, itemId, title }) => {
+      const fs = JSON.parse(localStorage.getItem('mockfs'));
+      delete fs[`classes/${classId}/items/${itemId}`].mode;
+      const share = (id, owner, item, people, src = {}) => ({ owner, ownerName: owner === 'teacher1' ? 'Arda' : 'Lena Park', kind: 'lesson', title: item.title, mode: 'people', people, src, item, count: 3, at: Date.now() - 6e4, updated: Date.now() - 6e4 });
+      fs['shares/sh-older'] = share('sh-older', 't-lena', { title: 'An older shared lesson', type: 'lesson' }, ['teacher1']);
+      fs['shares/sh-room'] = share('sh-room', 't-lena', { title: 'A face-to-face shared lesson', type: 'lesson', mode: 'f2f' }, ['teacher1']);
+      fs['shares/sh-own'] = share('sh-own', 'teacher1', { title, type: 'lesson' }, ['t-lena'], { classId, itemId });
+      localStorage.setItem('mockfs', JSON.stringify(fs));
+    }, { classId, itemId, title });
+    // In the class, the older lesson shows the screen: it is online.
+    await s.p.goto(`${BASE}/class/${classId}`);
+    await see(s.p, `a.title:has-text("${title}") .item-mode-ic.m-online`, 'the online icon on the older lesson in the class');
+    // Search, open in this tab, shows the screen too.
+    await s.p.getByRole('button', { name: 'Search everything' }).click();
+    await s.p.locator('.sp-input').fill('Present perfect experiences');
+    const hit = `.sp-group[aria-label="Lessons"] .sp-row:has-text("${title}")`;
+    await see(s.p, `${hit} .sp-ico[data-icon="lessonOnline"]`, 'the online icon in search', 30000);
+    // Switch it in the editor, in another tab: one control, and nothing in the lesson changes.
+    const [ed] = await Promise.all([s.ctx.waitForEvent('page'), s.p.evaluate((to) => void window.open(to, '_blank'), `/class/${classId}/lesson/${itemId}`)]);
+    await ed.waitForLoadState();
+    const sw = ed.locator('.lesson-mode-switch');
+    await sw.waitFor();
+    if ((await sw.getByRole('radio', { name: 'Online', exact: true }).getAttribute('aria-checked')) !== 'true') throw new Error('An older lesson should open as online.');
+    const tasksBefore = await ed.evaluate(({ classId, itemId }) => Object.keys(JSON.parse(localStorage.getItem('mockfs'))).filter((k) => k.startsWith(`classes/${classId}/items/${itemId}/tasks/`)).length, { classId, itemId });
+    await sw.getByRole('radio', { name: 'Face-to-face', exact: true }).click();
+    await see(ed, '.undo-toast:has-text("This lesson is face-to-face now")', 'the switched message with Undo');
+    // Undo puts it back, and the switch shows online again.
+    await ed.locator('.undo-toast-btn').click();
+    await ed.waitForFunction(() => document.querySelector('.lesson-mode-switch [data-mode="online"]')?.getAttribute('aria-checked') === 'true');
+    // Switch again with the keyboard: the arrow keys move between the two.
+    await sw.getByRole('radio', { name: 'Online', exact: true }).focus();
+    await ed.keyboard.press('ArrowRight');
+    await ed.waitForFunction(() => document.querySelector('.lesson-mode-switch [data-mode="f2f"]')?.getAttribute('aria-checked') === 'true');
+    const after = await ed.evaluate(({ classId, itemId }) => { const fs = JSON.parse(localStorage.getItem('mockfs')); return { mode: fs[`classes/${classId}/items/${itemId}`].mode, tasks: Object.keys(fs).filter((k) => k.startsWith(`classes/${classId}/items/${itemId}/tasks/`)).length, share: fs['shares/sh-own']?.item?.mode }; }, { classId, itemId });
+    if (after.mode !== 'f2f') throw new Error('The lesson should be saved as face-to-face: ' + JSON.stringify(after));
+    if (after.tasks !== tasksBefore) throw new Error(`Switching should keep every task (${tasksBefore} before, ${after.tasks} after).`);
+    // The search already open in the first tab shows the board straight away.
+    await see(s.p, `${hit} .sp-ico[data-icon="lessonF2f"]`, 'the face-to-face icon in the open search, at once');
+    await s.p.keyboard.press('Escape');
+    await ed.close();
+    // Shared with me: the older share is online, the other face-to-face; my own share follows the switch.
+    await s.p.goto(`${BASE}/my-files?show=shared`);
+    await see(s.p, '.al-row:has-text("An older shared lesson") .file-ic.ls-online', 'the online icon on an older shared lesson');
+    await see(s.p, '.al-row:has-text("A face-to-face shared lesson") .file-ic.ls-f2f', 'the face-to-face icon on a shared lesson');
+    await s.p.getByRole('tab', { name: /^Shared by me/ }).click();
+    await see(s.p, `.al-row:has-text("${title}") .file-ic.ls-f2f`, 'my shared lesson shows face-to-face after the switch', 20000);
+    await axe(s.p, 'Shared with me lesson icons', A11Y_FOUND);
+    return s;
+  },
   'Games retired: an old Game element shows its questions as an ordinary list, and lessons offer no Games': async (b) => {
     const s = await session(b);
     await s.p.evaluate(({ classId, itemId }) => {

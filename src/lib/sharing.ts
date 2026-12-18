@@ -7,6 +7,7 @@ import { mediaDoc } from './media';
 import { mediaIds, remap } from './fullcopy';
 import { copySoundStems, archiveAdd, archiveGet, loadTeacherManifestStrict, setManifestScript, type ArchiveItem } from './archive';
 import { newId } from './tasks';
+import { modeOfItem } from './lessonMode';
 
 // Colleagues and sharing. Teachers connect through an invitation link (never by searching
 // names). A teacher shares a lesson, a task, a shared document or a piece of media as a
@@ -28,6 +29,7 @@ export type Share = {
   notes?: boolean; // teacher notes included
   src: { classId?: string; itemId?: string; taskId?: string; docKey?: string; docKind?: 'doc' | 'slides'; archiveId?: string };
   item?: DocumentData; // a lesson's settings
+  lessonMode?: string; // kept with a link someone opened, so the list shows a screen or a board
   archive?: Partial<ArchiveItem>; // a piece of media
   count?: number;
   at?: number;
@@ -176,7 +178,7 @@ export function useSharedWithMe(uid?: string) {
   const seen = new Set(direct.map((d) => d.id));
   return [...direct, ...opened.filter((o) => !seen.has(o.id))].sort((x, y) => (y.updated ?? y.at ?? 0) - (x.updated ?? x.at ?? 0));
 }
-export const rememberShare = (uid: string, s: Share) => setDoc(doc(db, 'users', uid, 'received', s.id), { owner: s.owner, title: s.title, kind: s.kind, ownerName: s.ownerName, about: s.about ?? '', at: Date.now(), updated: s.updated ?? 0 }).catch(() => {});
+export const rememberShare = (uid: string, s: Share) => setDoc(doc(db, 'users', uid, 'received', s.id), { owner: s.owner, title: s.title, kind: s.kind, ownerName: s.ownerName, about: s.about ?? '', at: Date.now(), updated: s.updated ?? 0, ...(s.kind === 'lesson' && modeOfItem(s.item) ? { lessonMode: modeOfItem(s.item) } : {}) }).catch(() => {});
 export const forgetShare = (uid: string, id: string) => deleteDoc(doc(db, 'users', uid, 'received', id)).catch(() => {});
 
 export async function readShare(id: string): Promise<Share | 'denied' | null> {

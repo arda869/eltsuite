@@ -12,7 +12,9 @@ import './search.css';
 
 const ORDER: Group[] = ['Apps', 'Files', 'Lessons', 'Classes', 'Learners', 'Colleagues', 'Chats', 'Messages', 'Resource Hub', 'Settings', 'Admin', 'Help'];
 const FILTERS: { k: Group | 'all'; label: string }[] = [{ k: 'all', label: 'Everything' }, { k: 'Files', label: 'Files' }, { k: 'Messages', label: 'Messages' }, { k: 'Lessons', label: 'Lessons' }, { k: 'Classes', label: 'Classes' }, { k: 'Learners', label: 'Learners' }, { k: 'Colleagues', label: 'Colleagues' }, { k: 'Resource Hub', label: 'Resource Hub' }, { k: 'Settings', label: 'Settings' }, { k: 'Admin', label: 'Admin' }, { k: 'Help', label: 'Help' }];
-const ICON: Record<string, string> = { collab: 'edit', slides: 'present', cards: 'board', reading: 'notebook', pdf: 'annotate', games: 'quiz', recordings: 'mic', lesson: 'task', person: 'person', folder: 'folder', help: 'help', settings: 'settings', lock: 'lock', groups: 'groups', message: 'message', classes: 'classes', design: 'design', archive: 'archive' };
+// A lesson's icon says how it is taught; screen readers hear it too.
+const MODE_SAID: Record<string, string> = { lessonOnline: ', online lesson', lessonF2f: ', face-to-face lesson' };
+const ICON: Record<string, string> = { collab: 'edit', slides: 'present', cards: 'board', reading: 'notebook', pdf: 'annotate', games: 'quiz', recordings: 'mic', lesson: 'task', lessonOnline: 'lessonOnline', lessonF2f: 'lessonF2f', person: 'person', folder: 'folder', help: 'help', settings: 'settings', lock: 'lock', groups: 'groups', message: 'message', classes: 'classes', design: 'design', archive: 'archive' };
 const APP_KEYS = new Set(['games', 'home', 'classes', 'files', 'resourcehub', 'collab', 'development', 'pdf', 'design', 'video', 'recordings', 'messages', 'colleagues', 'superadmin', 'orgadmin', 'timetable', 'guide', 'rooms']);
 const PER_GROUP = 5;
 const when = (t?: number) => {
@@ -107,9 +109,9 @@ export function SearchPalette({ onClose, initial = '' }: { onClose: () => void; 
                 const i = n;
                 return (
                   <div key={h.e.key} id={`sp-${i}`} role="option" aria-selected={sel === i} className="sp-row" onMouseMove={() => sel !== i && setSel(i)} onClick={() => go(h)}>
-                    <span className="sp-ico" aria-hidden="true">{APP_KEYS.has(h.e.icon) && (h.e.group === 'Apps' || h.e.group === 'Resource Hub') ? <AppLogo k={h.e.icon} size={26} /> : <UiIcon name={ICON[h.e.icon] ?? 'archive'} size={16} />}</span>
+                    <span className="sp-ico" aria-hidden="true" data-icon={h.e.icon}>{APP_KEYS.has(h.e.icon) && (h.e.group === 'Apps' || h.e.group === 'Resource Hub') ? <AppLogo k={h.e.icon} size={26} /> : <UiIcon name={ICON[h.e.icon] ?? 'archive'} size={16} />}</span>
                     <span className="sp-main">
-                      <span className="sp-title"><Mark text={h.e.title} q={words} /></span>
+                      <span className="sp-title"><Mark text={h.e.title} q={words} />{MODE_SAID[h.e.icon] && <span className="sr-only">{MODE_SAID[h.e.icon]}</span>}</span>
                       {h.snippet ? <span className="sp-snip">{h.snippet.before}<mark>{h.snippet.match}</mark>{h.snippet.after}</span> : h.e.sub ? <span className="sp-sub">{h.e.sub}</span> : null}
                       {h.snippet && h.e.sub && <span className="sp-sub">{h.e.sub}</span>}
                     </span>
