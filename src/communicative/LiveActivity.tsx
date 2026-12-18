@@ -12,7 +12,7 @@ import { ActivityStage, RoomOverview } from './ActivityStage';
 import { GameBox, GameBoxOpening, GameBoxWaiting, StartIcon, useOpening } from './GameBox';
 import { ACTIVITY_LABELS, configFromNode, type ActivityConfig, type ActivityItem } from './model';
 import type { ActivityAction, ActivityState } from './state';
-import { PAIR_PERSONAL_COMMANDS } from './pairActivities';
+import { PAIR_PERSONAL_COMMANDS, pairShareBlocked } from './pairActivities';
 import { PairRoomsSummary } from './PairStage';
 
 type Room = { id: string; name: string; config: ActivityConfig; state: ActivityState };
@@ -74,6 +74,8 @@ export function LiveActivity({ node, classId, itemId, taskId, teacher, renderIte
         ...(personal ? {expectedStartedAt: state.startedAt, expectedActorRevision: state.actorRevisions?.[user?.uid ?? ''] ?? 0, ...(action.type==='agree' ? {expectedOrder: [...state.order]} : {})} : {}) });
     }
   };
+  // A shared screen reaches every device, so a screen with something still private can't be shared yet.
+  const shareBlocked = room ? pairShareBlocked(room.config, room.state, room.state.people.some(p => p.id === screenPerson) ? screenPerson : room.state.people[0]?.id ?? '') : null;
   if (!classId || !itemId || !taskId) return <div className="ca"><span className="eyebrow">{ACTIVITY_LABELS[config.kind]}</span><p>{config.instruction}</p><p className="hint">Save this activity in a class lesson to play it live. You can try it in its editor.</p></div>;
   if (teacher) return <div className="ca-live-host">
     {error && <p role="alert" className="ca-error">{error}{connectionFailed&&<button type="button" className="btn small-btn" onClick={()=>setSubscriptionTry(n=>n+1)}>Reconnect</button>}</p>}
@@ -88,7 +90,7 @@ export function LiveActivity({ node, classId, itemId, taskId, teacher, renderIte
       {config.kind === 'opinion' && <button type="button" className="btn" disabled={busy} onClick={() => void request({op:'pairOpinions'})}>Pair opposite views</button>}
       {rooms.length > 1 && <PairRoomsSummary rooms={rooms} />}
       {config.kind === 'ranking' && rooms.length > 1 && <div className="ca-ranking-comparison">{rooms.map(r => <section key={r.id}><h4>{r.name}</h4><ol>{r.state.order.map(id => <li key={id}>{r.config.items.find(i => i.id === id)?.title}</li>)}</ol><p>{r.state.agreed.length} of {r.state.people.length} agreed</p></section>)}</div>}
-      <div className="ca-share-screen"><label className="ca-setting">Learner’s screen<select value={room.state.people.some(p=>p.id===screenPerson)?screenPerson:room.state.people[0]?.id??''} onChange={e=>setScreenPerson(e.target.value)}>{room.state.people.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label><button type="button" className="btn small-btn" disabled={busy} onClick={()=>void request({op:'spotlight',roomId:room.id,learnerUid:screenPerson||room.state.people[0]?.id,confirmPrivate:true})}>{['cue','spot','taboo'].includes(config.kind)&&room.state.phase!=='revealed'?'Share private screen with class':'Share screen with class'}</button>{['cue','spot','taboo'].includes(config.kind)&&room.state.phase!=='revealed'&&<p className="hint">This makes the selected learner’s private card or picture visible to everyone in the class.</p>}</div>
+      <div className="ca-share-screen"><label className="ca-setting">Learner’s screen<select value={room.state.people.some(p=>p.id===screenPerson)?screenPerson:room.state.people[0]?.id??''} onChange={e=>setScreenPerson(e.target.value)}>{room.state.people.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label><button type="button" className="btn small-btn" disabled={busy||!!shareBlocked} onClick={()=>void request({op:'spotlight',roomId:room.id,learnerUid:screenPerson||room.state.people[0]?.id,confirmPrivate:true})}>{['cue','spot','taboo'].includes(config.kind)&&room.state.phase!=='revealed'?'Share private screen with class':'Share screen with class'}</button>{['cue','spot','taboo'].includes(config.kind)&&room.state.phase!=='revealed'&&<p className="hint">This makes the selected learner’s private card or picture visible to everyone in the class.</p>}{shareBlocked&&<p className="hint" role="note">{shareBlocked}</p>}</div>
       <ActivityStage classId={classId} config={room.config} state={room.state} selfId={user?.uid ?? ''} teacher send={send} busy={busy} renderItem={renderItem} />
       <button type="button" className="btn small-btn" disabled={busy} onClick={() => void request({ op: 'prepare', replace: true })}>Restart with the current groups</button>
     </div>}

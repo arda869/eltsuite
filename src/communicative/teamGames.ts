@@ -243,6 +243,17 @@ export function gameConfigForLearner(c: ActivityConfig, s: ActivityState, learne
   }
 }
 
+/**
+ * Why one learner's screen can't be shown to the whole class yet, or null when it can. Sharing a screen
+ * sends that learner's own view to every device, so it must hold nothing the others may not see.
+ */
+export function gameShareBlocked(c: ActivityConfig, s: ActivityState, learnerId: string): string | null {
+  if (s.phase === 'revealed') return null;
+  if (c.kind === 'backToBoard' && s.board && !s.board.done && s.board.guesser !== learnerId) return 'This screen shows the word on the board, so the guesser would see it. You can share the guesser’s screen.';
+  if (c.kind === 'pairedCrossword' && s.crossword?.roles[learnerId]) return 'This screen shows one learner’s half of the crossword. Choose Show both halves first.';
+  return null;
+}
+
 /* ---------- Teacher progress ---------- */
 
 export function gameResult(c: ActivityConfig, s: ActivityState, person: string, title: (id: string | undefined) => string) {

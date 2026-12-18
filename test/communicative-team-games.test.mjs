@@ -7,7 +7,7 @@ import { build } from 'esbuild';
 Error.stackTraceLimit = 0;
 const bundle = await build({ stdin: { contents: "export * from './src/communicative/engine.ts'; export * from './src/communicative/results.ts'; export * from './src/communicative/teamGames.ts'; export * from './src/communicative/gameModel.ts';", resolveDir: process.cwd() }, bundle: true, write: false, format: 'esm', platform: 'node' });
 const m = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].text).toString('base64'));
-const { initialActivity, transition, validateActivity, stateForLearner, configForLearner, activityResult, ACTIVITY_KINDS, ACTIVITY_LABELS, PAIR_PERSONAL_COMMANDS, PAIR_REVEAL_LABEL, guesserOrder, crosswordOf, cellsToFill, givenCells, crosswordAnswer, hangmanPattern, letterKey } = m;
+const { initialActivity, transition, validateActivity, stateForLearner, configForLearner, activityResult, ACTIVITY_KINDS, ACTIVITY_LABELS, PAIR_PERSONAL_COMMANDS, PAIR_REVEAL_LABEL, pairShareBlocked, guesserOrder, crosswordOf, cellsToFill, givenCells, crosswordAnswer, hangmanPattern, letterKey } = m;
 
 const teacher = { id: 'teacher', teacher: true };
 const as = id => ({ id, teacher: false });
@@ -243,6 +243,31 @@ test('4.12–4.14 every screen counts all the words, though a learner’s device
   assert.equal(stateForLearner(h, s, 'mia').hangman.total, hangWords.length);
   s = act(h, s, { type: 'hangSkip', at: 0 });
   assert.equal(stateForLearner(h, s, 'mia').hangman.total, hangWords.length, 'and on the next word');
+});
+
+test('4.12–4.13 a screen with the word or a half can’t be shared with the class before the reveal', () => {
+  const c = board();
+  let s = start(c, people);
+  assert.equal(pairShareBlocked(c, s, 'mia'), null, 'the guesser’s screen has no word, so it can be shared');
+  assert.match(pairShareBlocked(c, s, 'leo'), /guesser would see it/);
+  s = act(c, s, { type: 'boardGuesser', to: 'sam' });
+  assert.equal(pairShareBlocked(c, s, 'sam'), null);
+  assert.match(pairShareBlocked(c, s, 'leo'), /guesser would see it/);
+  s = act(c, s, { type: 'boardGuesser', to: 'leo' });
+  assert.equal(pairShareBlocked(c, s, 'leo'), null);
+  assert.match(pairShareBlocked(c, s, 'mia'), /guesser would see it/);
+  for (let n = 0; n < words.length; n++) s = act(c, s, { type: 'boardGot', at: n });
+  assert.equal(pairShareBlocked(c, s, 'mia'), null, 'after the last word the list is no secret');
+
+  const x = crossword(), pair = people.slice(0, 2);
+  s = start(x, pair);
+  for (const who of ['mia', 'leo']) assert.match(pairShareBlocked(x, s, who), /half of the crossword/);
+  s = act(x, s, { type: 'reveal' });
+  for (const who of ['mia', 'leo']) assert.equal(pairShareBlocked(x, s, who), null, 'both halves are out');
+
+  const h = hangman();
+  s = start(h, people);
+  assert.equal(pairShareBlocked(h, s, 'mia'), null, 'a hangman screen never holds the word');
 });
 
 test('4.12–4.14 a reset starts the game again from the first word', () => {

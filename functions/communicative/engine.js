@@ -1215,6 +1215,12 @@ function gameConfigForLearner(c, s, learnerId, out) {
     out.items = out.items.filter((item) => finished.has(item.id) || item.id === hg?.item).map((item) => finished.has(item.id) ? item : { id: item.id, title: "", content: [], ...item.clue ? { clue: item.clue } : {}, ...item.picture ? { picture: item.picture } : {} });
   }
 }
+function gameShareBlocked(c, s, learnerId) {
+  if (s.phase === "revealed") return null;
+  if (c.kind === "backToBoard" && s.board && !s.board.done && s.board.guesser !== learnerId) return "This screen shows the word on the board, so the guesser would see it. You can share the guesser\u2019s screen.";
+  if (c.kind === "pairedCrossword" && s.crossword?.roles[learnerId]) return "This screen shows one learner\u2019s half of the crossword. Choose Show both halves first.";
+  return null;
+}
 function gameResult(c, s, person, title) {
   const details = [];
   let done = 0, total = c.items.length || 1, finished = false, correct = null;
@@ -1537,6 +1543,13 @@ function pairConfigForLearner(c, s, learnerId, out) {
     const own = new Set(s.assignments[learnerId] ?? []);
     out.items = out.items.filter((item) => isEvidence(item) || own.has(item.id));
   }
+}
+function pairShareBlocked(c, s, learnerId) {
+  if (s.phase === "revealed") return null;
+  if (c.kind === "compareAccounts" && !allHandedIn(s)) return "This screen shows one learner\u2019s answers. Wait until everyone has handed in, or choose Show all accounts.";
+  if (c.kind === "findPartner" && s.partners?.cards[learnerId]) return "This screen shows a learner\u2019s own card. Choose Show all matches first.";
+  if (c.kind === "caseConference" && s.assignments[learnerId]?.length) return "This screen shows a learner\u2019s own role. Choose Show all roles first.";
+  return gameShareBlocked(c, s, learnerId);
 }
 function sealRoomState(c, s) {
   if (c.kind !== "sealedBids" || !s.auction) return { state: s, sealed: null };
@@ -2280,6 +2293,7 @@ export {
   pairJoin,
   pairKindLabel,
   pairResult,
+  pairShareBlocked,
   pairStart,
   pairStateForLearner,
   pairTransition,

@@ -3,7 +3,7 @@ import { compareVersions } from './comparison.js';
 import { HttpsError } from 'firebase-functions/v2/https';
 import { FieldValue } from 'firebase-admin/firestore';
 const randomInt = (min, max) => { if (max === undefined) { max = min; min = 0; } const range = max - min, limit = Math.floor(4294967296 / range) * range, buffer = new Uint32Array(1); do { globalThis.crypto.getRandomValues(buffer); } while (buffer[0] >= limit); return min + buffer[0] % range; };
-import { configFromNode, configForLearner, initialActivity, stateForLearner, transition, validateActivity, bingoCards, oppositePairs, withRoll, PAIR_PERSONAL_COMMANDS, pairJoin, sealRoomState, unsealRoomState, hasSealedPart } from './engine.js';
+import { configFromNode, configForLearner, initialActivity, stateForLearner, transition, validateActivity, bingoCards, oppositePairs, withRoll, PAIR_PERSONAL_COMMANDS, pairJoin, pairShareBlocked, sealRoomState, unsealRoomState, hasSealedPart } from './engine.js';
 
 const validId = id => typeof id === 'string' && /^[A-Za-z0-9_-]{1,150}$/.test(id);
 const teacherOf = (c, uid) => c.teacherId === uid || c.coTeachers?.[uid]?.role === 'co';
@@ -133,6 +133,9 @@ export async function runCommunicativeActivity(db, auth, data, now = Date.now())
         if (!selected) throw new HttpsError('failed-precondition','Choose a learner’s screen to share.');
         if(room.config.kind==='opinion'&&room.state.phase!=='revealed')throw new HttpsError('failed-precondition','Reveal the positions before sharing this screen.');
         if(['cue','spot','taboo'].includes(room.config.kind)&&room.state.phase!=='revealed'&&data.confirmPrivate!==true)throw new HttpsError('failed-precondition','Use Share private screen to make this learner’s card visible to the class.');
+        // A shared screen reaches every device, so it may not carry a bid, card, role, word or half that is still private.
+        const privateStill=pairShareBlocked(room.config,room.state,selected.id);
+        if(privateStill)throw new HttpsError('failed-precondition',privateStill);
         const config=projectPictures(configForLearner(room.config,room.state,selected.id),a.context),state=stateForLearner(room.config,room.state,selected.id);
         const spotlight={taskId:data.taskId,qid:data.activityId,text:room.name,at:now,activity:{config,state,selfId:room.config.kind==='opinion'&&room.config.settings.showNames===false?'':selected.id,classId:data.classId}};
         if(new TextEncoder().encode(JSON.stringify(spotlight)).length>850000)throw new HttpsError('resource-exhausted','This screen is too large to share. Use uploaded pictures or shorter cards.');

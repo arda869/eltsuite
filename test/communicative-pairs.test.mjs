@@ -6,7 +6,7 @@ import { build } from 'esbuild';
 
 Error.stackTraceLimit = 0;
 const bundle = await build({ stdin: { contents: "export * from './src/communicative/engine.ts'; export * from './src/communicative/results.ts';", resolveDir: process.cwd() }, bundle: true, write: false, format: 'esm', platform: 'node' });
-const { initialActivity, transition, validateActivity, stateForLearner, configForLearner, activityResult, sealRoomState, unsealRoomState, accountWords, sameAccount, dealPartners, pairJoin, ACTIVITY_KINDS, PAIR_PERSONAL_COMMANDS } = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].text).toString('base64'));
+const { initialActivity, transition, validateActivity, stateForLearner, configForLearner, activityResult, sealRoomState, unsealRoomState, accountWords, sameAccount, dealPartners, pairJoin, pairShareBlocked, ACTIVITY_KINDS, PAIR_PERSONAL_COMMANDS } = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].text).toString('base64'));
 
 const teacher = { id: 'teacher', teacher: true };
 const as = id => ({ id, teacher: false });
@@ -291,4 +291,36 @@ test('4.11 the group’s decision, reasons and who agreed are saved', () => {
   s = act(c, s, { type: 'caseRecord', decision: 'Hire Tom', reasons: 'Cheaper.', version: 1 }, as('b'));
   assert.deepEqual(s.agreed, ['b']); assert.equal(s.submitted, false);
   assert.throws(() => act(c, s, { type: 'caseRecord', decision: 'Hire Tom', reasons: 'x', version: 2 }, teacher), /Only learners/);
+});
+
+test('4.09–4.11 a learner’s own answers, card or role can’t be shared with the class before the reveal', () => {
+  const a = accounts();
+  let s = start(a, pair);
+  assert.match(pairShareBlocked(a, s, 'a'), /one learner’s answers/);
+  for (const who of ['a', 'b']) {
+    for (const itemId of ['q1', 'q2']) s = act(a, s, { type: 'account', itemId, value: 'At eight.' }, as(who));
+    if (who === 'a') { s = act(a, s, { type: 'handIn' }, as('a')); assert.match(pairShareBlocked(a, s, 'a'), /one learner’s answers/, 'Ben has not handed in yet'); }
+  }
+  s = act(a, s, { type: 'handIn' }, as('b'));
+  assert.equal(pairShareBlocked(a, s, 'a'), null, 'the accounts are side by side now');
+
+  const f = partnerCards();
+  s = start(f, six);
+  for (const p of six) assert.match(pairShareBlocked(f, s, p.id), /own card/);
+  s = act(f, s, { type: 'reveal' }, teacher);
+  for (const p of six) assert.equal(pairShareBlocked(f, s, p.id), null);
+
+  const k = caseFile();
+  s = start(k, group);
+  for (const p of group) assert.match(pairShareBlocked(k, s, p.id), /own role/);
+  s = act(k, s, { type: 'reveal' }, teacher);
+  for (const p of group) assert.equal(pairShareBlocked(k, s, p.id), null);
+
+  // Sealed bids: the amounts are never in the room a screen is shared from, so there is nothing to hold back.
+  const b = auction();
+  s = host(b, start(b, teamPeople), 'open');
+  s = bid(b, s, 'red1', 120);
+  const { state: shared } = sealRoomState(b, s);
+  assert.equal(pairShareBlocked(b, shared, 'red1'), null);
+  assert.doesNotMatch(json(stateForLearner(b, shared, 'red1')), /120/, 'the screen that would be shared holds no bid');
 });

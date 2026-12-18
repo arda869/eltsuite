@@ -1,7 +1,7 @@
 import { plainText, shuffled, type ActivityConfig, type ActivityItem, type Participant } from './model';
 import { budgetOf, isEvidence, PAIR_LABELS, type PairKind } from './pairModel';
 import { isGameKind } from './gameModel';
-import { GAME_PERSONAL_COMMANDS, GAME_REVEAL_LABEL, gameConfigForLearner, gameJoin, gameResult, gameStart, gameStateForLearner, gameTransition, type GameAction, type GameState } from './teamGames';
+import { GAME_PERSONAL_COMMANDS, GAME_REVEAL_LABEL, gameConfigForLearner, gameJoin, gameResult, gameShareBlocked, gameStart, gameStateForLearner, gameTransition, type GameAction, type GameState } from './teamGames';
 import type { ActivityActor, ActivityState } from './state';
 
 // The rules of sealed bids, compare two accounts, find your partner and case conference. They run inside
@@ -276,6 +276,20 @@ export function pairConfigForLearner(c: ActivityConfig, s: ActivityState, learne
     const own = new Set(s.assignments[learnerId] ?? []);
     out.items = out.items.filter(item => isEvidence(item) || own.has(item.id));
   }
+}
+
+/**
+ * Why one learner's screen can't be shown to the whole class yet, or null when it can. “Share screen with
+ * class” sends that learner's own view to every device, so before the reveal it would give away a card,
+ * a role, an account, the word on the board or half a crossword. The live service refuses it.
+ * (A sealed bid is never in a shared screen: the amounts are not in the room the service shares from.)
+ */
+export function pairShareBlocked(c: ActivityConfig, s: ActivityState, learnerId: string): string | null {
+  if (s.phase === 'revealed') return null;
+  if (c.kind === 'compareAccounts' && !allHandedIn(s)) return 'This screen shows one learner’s answers. Wait until everyone has handed in, or choose Show all accounts.';
+  if (c.kind === 'findPartner' && s.partners?.cards[learnerId]) return 'This screen shows a learner’s own card. Choose Show all matches first.';
+  if (c.kind === 'caseConference' && s.assignments[learnerId]?.length) return 'This screen shows a learner’s own role. Choose Show all roles first.';
+  return gameShareBlocked(c, s, learnerId);
 }
 
 // The host's canonical room keeps no sealed amounts. They live in a server-only document until the
