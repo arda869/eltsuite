@@ -1425,6 +1425,15 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
                 } catch(e) { void tell(e instanceof Error ? e.message : 'The offline lesson could not be downloaded. Please try again.'); }
                 finally { setOfflineBusy(false); }
               }}>Offline lesson<span className="hint" style={{display:'block'}}>Download an HTML lesson to present without internet</span></button></>}
+              {/* An online lesson isn't printed: say how to print it, rather than leaving Worksheet… out unexplained. */}
+              {lessonMode === 'online' && (
+                <button role="menuitem" disabled>
+                  Worksheet…
+                  <span className="hint" style={{ display: 'block' }}>
+                    To print it, make the lesson face-to-face under its title
+                  </span>
+                </button>
+              )}
             </div>
           )}
         </div>

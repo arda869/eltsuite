@@ -1502,7 +1502,7 @@ function Print() {
           <label className="gu-tog">
             <input type="checkbox" checked={logo} onChange={(e) => setLogo(e.target.checked)} /> Your organisation’s logo
           </label>
-          <p className="gu-say">{word ? 'In a lesson: ⋯ → Download as Word. Change it in Word, Pages or Google Docs; the gaps and timelines come too.' : 'In a lesson: ⋯ → Print as a worksheet. Choose the tasks, then your printer or “Save as PDF”.'}</p>
+          <p className="gu-say">{word ? 'In a face-to-face lesson: ⋯ → Worksheet… → Word file. Change it in Word, Pages or Google Docs; the gaps and timelines come too.' : 'In a face-to-face lesson: ⋯ → Worksheet… Choose the tasks, then your printer or “Save as PDF”. An online lesson switches to face-to-face under its title.'}</p>
         </Try>
       </div>
       <Steps

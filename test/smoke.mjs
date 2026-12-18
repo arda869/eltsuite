@@ -3639,6 +3639,12 @@ const J = {
     const sw = ed.locator('.lesson-mode-switch');
     await sw.waitFor();
     if ((await sw.getByRole('radio', { name: 'Online', exact: true }).getAttribute('aria-checked')) !== 'true') throw new Error('An older lesson should open as online.');
+    // An online lesson is not printed, and ••• says how to print it rather than leaving Worksheet… out unexplained.
+    await ed.locator('.suite-topbar').getByRole('button', { name: /^More/ }).click();
+    const sheetItem = ed.getByRole('menuitem', { name: /^Worksheet…/ });
+    await sheetItem.waitFor();
+    if (!(await sheetItem.isDisabled()) || !/face-to-face/.test(await sheetItem.textContent())) throw new Error('In an online lesson Worksheet… should be greyed out and say to make the lesson face-to-face.');
+    await ed.keyboard.press('Escape');
     const tasksBefore = await ed.evaluate(({ classId, itemId }) => Object.keys(JSON.parse(localStorage.getItem('mockfs'))).filter((k) => k.startsWith(`classes/${classId}/items/${itemId}/tasks/`)).length, { classId, itemId });
     await sw.getByRole('radio', { name: 'Face-to-face', exact: true }).click();
     await see(ed, '.undo-toast:has-text("This lesson is face-to-face now")', 'the switched message with Undo');
