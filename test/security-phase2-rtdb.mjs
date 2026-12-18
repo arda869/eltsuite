@@ -54,7 +54,26 @@ try {
   await assertFails(get(ref(attacker, 'collabAccess/file1')));
   await env.withSecurityRulesDisabled(async ctx => { await set(ref(ctx.database(), 'collabAccess/file1/read/viewer'), null); });
   await assertFails(get(ref(viewer, 'collab/file1')));
+  // Flashcards race: only the class's teachers run it; a learner writes only their own answer, once,
+  // while a question is open.
+  const learner = env.authenticatedContext('learner').database();
+  const race = { id: 'r1', deckKey: 'n_d1', phase: 'lobby', i: 0, qs: [{ card: 'c1', prompt: 'a plan of a journey', options: ['itinerary', 'customs'] }] };
+  await assertFails(set(ref(learner, 'sessions/c1/race'), race));
+  await assertFails(set(ref(attacker, 'sessions/c1/race/phase'), 'question'));
+  await assertSucceeds(set(ref(owner, 'sessions/c1/race'), race));
+  await assertSucceeds(get(ref(learner, 'sessions/c1/race')));
+  await assertFails(set(ref(learner, 'sessions/c1/race/answers/learner/q0'), { v: 'itinerary', t: 1, l: 'L1' }));
+  await assertSucceeds(set(ref(co, 'sessions/c1/race/phase'), 'question'));
+  await assertFails(set(ref(learner, 'sessions/c1/race/answers/someone/q0'), { v: 'itinerary', t: 1, l: 'L2' }));
+  await assertFails(set(ref(learner, 'sessions/c1/race/right'), 'itinerary'));
+  await assertFails(set(ref(learner, 'sessions/c1/race/scores/t0'), 999));
+  await assertSucceeds(set(ref(learner, 'sessions/c1/race/answers/learner/q0'), { v: 'itinerary', t: 1, l: 'L1' }));
+  await assertFails(set(ref(learner, 'sessions/c1/race/answers/learner/q0'), { v: 'customs', t: 2, l: 'L1' }));
+  await assertSucceeds(set(ref(owner, 'sessions/c1/race/phase'), 'reveal'));
+  await assertFails(set(ref(learner, 'sessions/c1/race/answers/learner/q1'), { v: 'customs', t: 3, l: 'L1' }));
+  await assertSucceeds(set(ref(owner, 'sessions/c1/race'), null));
   console.log('Live class ownership and co-teacher permission checks passed.');
+  console.log('Flashcards race: teachers run it, and each learner answers once, for themselves, while a question is open.');
 } finally {
   await env.cleanup();
 }

@@ -54,6 +54,16 @@
         },
         "play": {
           ".write": "auth != null && (root.child('classOwners').child($classId).val() === auth.uid || root.child('classTeachers').child($classId).child(auth.uid).val() === true)"
+        },
+        "race": {
+          ".write": "auth != null && (root.child('classOwners').child($classId).val() === auth.uid || root.child('classTeachers').child($classId).child(auth.uid).val() === true)",
+          "answers": {
+            "$uid": {
+              "$q": {
+                ".write": "auth != null && auth.uid === $uid && !data.exists() && newData.child('v').isString() && newData.child('t').isNumber() && root.child('sessions').child($classId).child('race').child('phase').val() === 'question'"
+              }
+            }
+          }
         }
       }
     },
