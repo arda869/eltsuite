@@ -9,8 +9,14 @@ import type { ActivityActor, ActivityState } from './state';
 // before it is finished.
 
 export type BoardTurn = { item: string; guesser: string; team: string; result: 'got' | 'skipped' };
-/** Back to the board: the word now on the board (`at`), who is guessing, every word so far and the points. `total`: how many words there are, since a learner's device holds only the word on the board. */
-export type BoardGame = { at: number; guesser: string; turns: BoardTurn[]; scores: Record<string, number>; done: boolean; total?: number };
+/**
+ * Back to the board: the word now on the board (`at`), who is guessing, every word so far and the points.
+ * `total`: how many words there are, since a learner's device holds only the word on the board.
+ * `shown`: false while the word is covered: at the start, after each word that is guessed and whenever the
+ * teacher changes the guesser, so no word goes up before the guesser has turned away. A skip keeps the same
+ * guesser, so the next word shows straight away. Games started before this have no `shown`, and their word is showing.
+ */
+export type BoardGame = { at: number; guesser: string; turns: BoardTurn[]; scores: Record<string, number>; done: boolean; total?: number; shown?: boolean };
 /** Paired crossword: the grid (no letters) and each learner's half. A learner's own view keeps only their own half and who has the other one. */
 export type CrosswordGame = CrosswordLayout & { roles: Record<string, 'a' | 'b'>; partners?: string[] };
 export type HangmanResult = { item: string; result: 'won' | 'lost' | 'shown' | 'skipped'; wrong: number };
@@ -22,13 +28,13 @@ export type HangmanGame = {
 export type GameState = { board?: BoardGame; crossword?: CrosswordGame; hangman?: HangmanGame };
 
 export type GameAction =
-  | { type: 'boardGot' | 'boardSkip'; at: number }
+  | { type: 'boardShow' | 'boardGot' | 'boardSkip'; at: number }
   | { type: 'boardGuesser'; to?: string }
   | { type: 'cwFill'; cells: Record<string, string> }
   | { type: 'cwDone' }
   | { type: 'hangGuess' | 'hangSuggest'; letter: string; at: number }
   | { type: 'hangShow' | 'hangSkip' | 'hangNext'; at: number };
-export const GAME_ACTIONS = ['boardGot', 'boardSkip', 'boardGuesser', 'cwFill', 'cwDone', 'hangGuess', 'hangSuggest', 'hangShow', 'hangSkip', 'hangNext'];
+export const GAME_ACTIONS = ['boardShow', 'boardGot', 'boardSkip', 'boardGuesser', 'cwFill', 'cwDone', 'hangGuess', 'hangSuggest', 'hangShow', 'hangSkip', 'hangNext'];
 /** A learner's own moves. They may come from a slightly older screen: the rules check them against the state now. */
 export const GAME_PERSONAL_COMMANDS = ['cwFill', 'cwDone', 'hangGuess', 'hangSuggest', 'hangNext'];
 export const GAME_REVEAL_LABEL: Partial<Record<GameKind, string>> = { pairedCrossword: 'Show both halves' };
@@ -49,6 +55,8 @@ export function nextGuesser(people: readonly Participant[], current: string): st
   const order = guesserOrder(people), at = order.indexOf(current);
   return order[(at + 1) % Math.max(1, order.length)] ?? '';
 }
+/** Whether the word is up for the class to explain. Covered, it reaches no learner's device. */
+export const boardShowing = (b: Pick<BoardGame, 'shown' | 'done'> | undefined) => !!b && !b.done && b.shown !== false;
 
 /* ---------- Paired crossword ---------- */
 
@@ -100,7 +108,7 @@ function finishWord(c: ActivityConfig, hg: HangmanGame, result: HangmanResult['r
 /* ---------- Start, join and moves ---------- */
 
 export function gameStart(c: ActivityConfig, s: ActivityState): void {
-  if (c.kind === 'backToBoard') s.board = { at: 0, guesser: guesserOrder(s.people)[0] ?? '', turns: [], scores: {}, done: !c.items.length, total: c.items.length };
+  if (c.kind === 'backToBoard') s.board = { at: 0, guesser: guesserOrder(s.people)[0] ?? '', turns: [], scores: {}, done: !c.items.length, total: c.items.length, shown: false };
   if (c.kind === 'pairedCrossword') s.crossword = { ...crosswordOf(c.items), roles: Object.fromEntries(s.people.map((p, n) => [p.id, n % 2 ? 'b' : 'a'])) };
   if (c.kind === 'hangman') s.hangman = hangmanAt(c, 0, []);
 }
@@ -120,6 +128,15 @@ export function gameTransition(c: ActivityConfig, state: ActivityState, s: Activ
   const teacher = (message: string) => { if (!actor.teacher) throw new Error(message); };
   const learner = () => { if (actor.teacher || !member) throw new Error('Only learners in this activity can do this.'); };
   switch (act.type) {
+    case 'boardShow': {
+      only('backToBoard'); teacher('Your teacher shows the word.'); running();
+      const b = s.board;
+      if (!b) throw new Error('Start the activity first.');
+      if (b.done) throw new Error('That was the last word.');
+      if (act.at !== b.at) throw new Error('The board has moved on to another word.');
+      b.shown = true;
+      return true;
+    }
     case 'boardGot': case 'boardSkip': {
       only('backToBoard'); teacher('Your teacher keeps the score.'); running();
       const b = s.board;
@@ -128,11 +145,16 @@ export function gameTransition(c: ActivityConfig, state: ActivityState, s: Activ
       if (act.at !== b.at) throw new Error('The board has moved on to another word.');
       const item = c.items[b.at], team = teamOfPerson(state, b.guesser) || b.guesser, got = act.type === 'boardGot';
       if (!item) throw new Error('That was the last word.');
+      if (got && b.shown === false) throw new Error('Show the word first.');
       b.turns.push({ item: item.id, guesser: b.guesser, team, result: got ? 'got' : 'skipped' });
       if (got) b.scores[team] = (b.scores[team] ?? 0) + 1;
       b.at++;
       if (b.at >= c.items.length) b.done = true;
-      else if (got && c.settings.guesserChange !== 'teacher') b.guesser = nextGuesser(state.people, b.guesser);
+      else if (got) {
+        // After a word is guessed the next one waits, covered: the next learner turns away, or the teacher chooses someone else.
+        if (c.settings.guesserChange !== 'teacher') b.guesser = nextGuesser(state.people, b.guesser);
+        b.shown = false;
+      }
       return true;
     }
     case 'boardGuesser': {
@@ -140,7 +162,17 @@ export function gameTransition(c: ActivityConfig, state: ActivityState, s: Activ
       const b = s.board;
       if (!b) throw new Error('Start the activity first.');
       if (act.to !== undefined && !state.people.some(p => p.id === act.to)) throw new Error('Choose a learner in this activity.');
-      b.guesser = act.to ?? nextGuesser(state.people, b.guesser);
+      const to = act.to ?? nextGuesser(state.people, b.guesser);
+      if (to === b.guesser || b.done) { b.guesser = to; return true; }
+      // The new guesser has seen a word that is showing, so it is skipped and the next one waits, covered.
+      if (b.shown !== false) {
+        const item = c.items[b.at];
+        if (item) b.turns.push({ item: item.id, guesser: b.guesser, team: teamOfPerson(state, b.guesser) || b.guesser, result: 'skipped' });
+        b.at++;
+        if (b.at >= c.items.length) b.done = true;
+      }
+      b.guesser = to;
+      if (!b.done) b.shown = false;
       return true;
     }
     case 'cwFill': case 'cwDone': {
@@ -225,9 +257,9 @@ export function gameConfigForLearner(c: ActivityConfig, s: ActivityState, learne
   if (c.kind === 'backToBoard') {
     const b = s.board;
     if (b?.done) return;
-    // The guesser gets no word at all. Everyone else gets only the word on the board now.
+    // The guesser gets no word at all. Everyone else gets only the word on the board now, once it is showing.
     const now = c.items[b?.at ?? 0]?.id;
-    out.items = !b || b.guesser === learnerId ? [] : out.items.filter(item => item.id === now);
+    out.items = !b || !boardShowing(b) || b.guesser === learnerId ? [] : out.items.filter(item => item.id === now);
   }
   if (c.kind === 'pairedCrossword') {
     const cw = s.crossword, role = cw?.roles[learnerId];
@@ -249,7 +281,7 @@ export function gameConfigForLearner(c: ActivityConfig, s: ActivityState, learne
  */
 export function gameShareBlocked(c: ActivityConfig, s: ActivityState, learnerId: string): string | null {
   if (s.phase === 'revealed') return null;
-  if (c.kind === 'backToBoard' && s.board && !s.board.done && s.board.guesser !== learnerId) return 'This screen shows the word on the board, so the guesser would see it. You can share the guesser’s screen.';
+  if (c.kind === 'backToBoard' && boardShowing(s.board) && s.board!.guesser !== learnerId) return 'This screen shows the word on the board, so the guesser would see it. You can share the guesser’s screen.';
   if (c.kind === 'pairedCrossword' && s.crossword?.roles[learnerId]) return 'This screen shows one learner’s half of the crossword. Choose Show both halves first.';
   return null;
 }

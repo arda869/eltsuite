@@ -178,18 +178,18 @@ try {
   await root.collection('live').doc('state').update({ spotlight: null });
   pass('An account can’t be shared with the class until the pair has handed in; then it can');
 
-  // 4.12 Back to the board: the guesser's device never has the word; only the teacher scores.
+  // 4.12 Back to the board: the guesser's device never has the word; only the teacher shows it and scores.
   const boardGame = await source('backToBoard');
   await run(db, teacher, { ...boardGame, op: 'prepare' });
   room = await roomData(boardGame);
   const boardWords = room.config.items.map(i => i.title);
   const checkBoard = async () => {
-    const state = (await roomData(boardGame)).state, current = room.config.items[state.board.at].title;
+    const state = (await roomData(boardGame)).state, current = room.config.items[state.board.at].title, covered = state.board.shown === false;
     for (const [uid] of learners) {
       const view = JSON.stringify(await viewOf(boardGame, uid));
       for (const word of boardWords) {
         const shown = view.includes(`"${word}"`);
-        if (uid === state.board.guesser || word !== current) assert.ok(!shown, `${word} stays off ${uid}’s device`);
+        if (covered || uid === state.board.guesser || word !== current) assert.ok(!shown, `${word} stays off ${uid}’s device`);
         else assert.ok(shown, `${uid} sees the word to explain`);
       }
     }
@@ -197,6 +197,13 @@ try {
   };
   let boardState = await checkBoard();
   const firstGuesser = boardState.board.guesser;
+  assert.equal(boardState.board.shown, false);
+  await assert.rejects(() => command(boardGame, as('b1'), { type: 'boardShow', at: 0 }), /Your teacher shows the word/);
+  await assert.rejects(() => command(boardGame, teacher, { type: 'boardGot', at: 0 }), /Show the word first/);
+  pass('Back to the board: the word starts covered, on no learner’s device, and only the teacher can show it');
+  await command(boardGame, teacher, { type: 'boardShow', at: 0 });
+  boardState = await checkBoard();
+  assert.equal(boardState.board.shown, true);
   for (const uid of ['teacher', 'r1']) await assertFails(getDoc(doc(uid === 'teacher' ? outsider : client(uid), `classes/pairs/activities/task_${boardGame.activityId}/rooms/class`)));
   pass('Back to the board: the guesser’s view has no word, the others only the word to explain, and the room stays with the teacher');
   for (const [uid] of learners.filter(([uid]) => uid !== firstGuesser)) await assert.rejects(() => share(boardGame, uid), /guesser would see it/);
@@ -210,14 +217,24 @@ try {
   await assert.rejects(() => command(boardGame, as(firstGuesser), { type: 'boardGuesser', to: 'b2' }), /Your teacher chooses who guesses/);
   await command(boardGame, teacher, { type: 'boardGot', at: 0 });
   boardState = await checkBoard();
-  assert.notEqual(boardState.board.guesser, firstGuesser);
+  const secondGuesser = boardState.board.guesser;
+  assert.notEqual(secondGuesser, firstGuesser);
+  assert.equal(boardState.board.shown, false, 'the next word waits until the new guesser has turned away');
   assert.equal(Object.values(boardState.board.scores).reduce((a, b) => a + b, 0), 1);
+  await command(boardGame, teacher, { type: 'boardShow', at: 1 });
   await command(boardGame, teacher, { type: 'boardSkip', at: 1 });
-  await command(boardGame, teacher, { type: 'boardGuesser', to: 'b2' });
   boardState = await checkBoard();
-  assert.equal(boardState.board.guesser, 'b2');
-  assert.deepEqual(boardState.board.turns.map(t => t.result), ['got', 'skipped']);
-  pass('Only the teacher scores, skips and changes the guesser; the new guesser’s view loses the word at once');
+  assert.deepEqual([boardState.board.guesser, boardState.board.at, boardState.board.shown], [secondGuesser, 2, true], 'a skip keeps the guesser, so the next word shows');
+  // The third word is showing, so the learner who takes over has seen it: it is skipped and the fourth waits, covered.
+  const thirdGuesser = secondGuesser === 'b2' ? 'b1' : 'b2';
+  await command(boardGame, teacher, { type: 'boardGuesser', to: thirdGuesser });
+  boardState = await checkBoard();
+  assert.equal(boardState.board.guesser, thirdGuesser);
+  assert.deepEqual(boardState.board.turns.map(t => t.result), ['got', 'skipped', 'skipped']);
+  assert.deepEqual([boardState.board.at, boardState.board.shown], [3, false]);
+  await command(boardGame, teacher, { type: 'boardShow', at: 3 });
+  boardState = await checkBoard();
+  pass('Only the teacher scores, skips and changes the guesser; a new guesser never gets a word they could have seen');
 
   // 4.13 Paired crossword, in the class groups: A has the across words, B the down words, until the reveal.
   const crossword = await source('pairedCrossword');

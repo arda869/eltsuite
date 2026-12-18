@@ -51,16 +51,26 @@ function BackToBoard(props: PairStageProps) {
     return <li key={n} className={t.result === 'got' ? 'ok' : ''}><span>{item ? wordOf(item) || item.picture?.alt : 'Word'}</span><small>{t.result === 'got' ? `Guessed by ${nameOf(s, t.guesser, teacher ? '' : selfId)}` : 'Skipped'}</small></li>;
   })}</ol>;
 
+  // The word stays covered until the teacher shows it, so it never goes up while the guesser can still see the board.
+  const covered = !b.done && b.shown === false, first = !b.turns.length;
+
   if (teacher) {
     const item = c.items[b.at];
     return <div className="ca-tg-board-host">
       <div className="ca-pair-bar">{where}{!b.done && <label className="ca-setting ca-tg-guesser">Guesser<NSelect value={b.guesser} disabled={!canAct} onChange={e => send({ type: 'boardGuesser', to: e.target.value })}>{s.people.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</NSelect></label>}</div>
-      {b.done ? <p className="ca-pair-end" role="status">That was the last word.</p> : <>
+      {b.done ? <p className="ca-pair-end" role="status">That was the last word.</p> : covered ? <>
+        <div className="ca-tg-board covered" aria-label="The board">
+          <small>{guesser ? <>{avatar(guesser, 24)}{guesser.name} is guessing {first ? 'first' : 'next'}.</> : 'Choose who guesses.'}</small>
+          <div className="ca-tg-cover"><b>The word is covered</b><span>Show it when {guesser?.name ?? 'the guesser'} is sitting with their back to the board.</span></div>
+        </div>
+        <div className="ca-pair-foot"><p>No one sees the word until you show it. {c.settings.guesserChange === 'teacher' ? 'The guesser stays the same until you choose another.' : 'After each word that’s guessed, the next learner guesses.'} You can choose another guesser now.</p>
+          <button type="button" className="btn primary" disabled={!canAct || !guesser} onClick={() => send({ type: 'boardShow', at: b.at })}>Show the word</button></div>
+      </> : <>
         <div className="ca-tg-board" aria-label="The word on the board">
           <small>{guesser ? <>{avatar(guesser, 24)}{guesser.name} is guessing. Explain the word without saying it.</> : 'Explain the word without saying it.'}</small>
           {word(item)}
         </div>
-        <div className="ca-pair-foot"><p>The guesser’s phone never shows the word. {c.settings.guesserChange === 'teacher' ? 'The guesser stays the same until you choose another.' : 'After a word is guessed, the next learner guesses. A skip keeps the same guesser.'}</p>
+        <div className="ca-pair-foot"><p>The guesser’s phone never shows the word. A skip keeps the same guesser. If you choose another guesser now, this word is skipped, as they’ve seen it.</p>
           <button type="button" className="btn" disabled={!canAct} onClick={() => send({ type: 'boardSkip', at: b.at })}>Skip</button>
           <button type="button" className="btn primary" disabled={!canAct} onClick={() => send({ type: 'boardGot', at: b.at })}>{guesser ? `${guesser.name} got it` : 'Got it'}</button></div>
       </>}
@@ -69,14 +79,14 @@ function BackToBoard(props: PairStageProps) {
     </div>;
   }
 
-  // A learner's view holds only the word on the board now, and none for the guesser.
-  const guessing = b.guesser === selfId, item = b.done ? undefined : c.items[0];
+  // A learner's view holds only the word on the board now, and none for the guesser or while it is covered.
+  const guessing = b.guesser === selfId, item = b.done || covered ? undefined : c.items[0];
   return <div className="ca-tg-board-host learner">
     <div className="ca-pair-bar">{where}</div>
     {b.done ? <p className="ca-pair-end" role="status">That was the last word.</p>
-      : guessing ? <div className="ca-tg-guessing" role="status"><b>You’re guessing</b><span>Sit with your back to the board. Listen to your class and say the word.</span></div>
+      : guessing ? <div className="ca-tg-guessing" role="status"><b>{covered ? (first ? 'You’re guessing first' : 'You’re guessing next') : 'You’re guessing'}</b><span>Sit with your back to the board. Listen to your class and say the word.</span></div>
         : item ? <Private label={`${guesser?.name ?? 'The guesser'} can’t see this`}><div className="ca-tg-explain"><small>Explain this word to {guesser?.name ?? 'the guesser'}. Don’t say it.</small>{word(item)}</div></Private>
-          : <Wait title="Waiting for the next word">Your teacher will put a word on the board.</Wait>}
+          : <Wait title="Waiting for the next word">{guesser ? `Your teacher will show it when ${guesser.name} is ready.` : 'Your teacher will put a word on the board.'}</Wait>}
     <Scores c={c} s={s} selfId={selfId} />
     {b.done && history}
   </div>;

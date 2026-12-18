@@ -4,6 +4,9 @@
 /* Back to the board: the board everyone but the guesser can see */
 .ca-tg-board { display: flex; flex-direction: column; align-items: center; gap: 16px; margin-bottom: 12px; padding: 32px 24px 48px; border-radius: 12px; background: linear-gradient(160deg, #2f4a40, #233a32); color: #f4f1ea; text-align: center; box-shadow: inset 0 0 0 8px #5b4a37; }
 .ca-tg-board > small { display: inline-flex; align-items: center; gap: 8px; font: 600 13px var(--sans); color: rgba(244,241,234,.85); }
+.ca-tg-cover { display: flex; flex-direction: column; align-items: center; gap: 8px; max-width: 480px; padding: 24px; border-radius: 8px; border: 2px dashed rgba(244,241,234,.45); }
+.ca-tg-cover b { font: 500 28px/1.2 var(--serif); }
+.ca-tg-cover span { font: 400 15px/1.45 var(--sans); color: rgba(244,241,234,.85); }
 .ca-tg-word { display: flex; flex-direction: column; align-items: center; gap: 12px; }
 .ca-tg-word > span { font: 500 clamp(36px, 7vw, 72px)/1.1 var(--serif); letter-spacing: .01em; overflow-wrap: anywhere; }
 .ca-tg-word img, .ca-tg-word .pic { width: min(320px, 100%) !important; height: auto !important; max-height: 220px; aspect-ratio: 4 / 3; border-radius: 8px; object-fit: cover; }

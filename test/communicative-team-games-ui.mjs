@@ -92,8 +92,27 @@ try {
     }
     return g;
   }
-  await t.locator('.ca-tg-board').getByText('umbrella', { exact: true }).waitFor();
-  const first = await boardPrivacy('umbrella');
+  // Until the teacher shows it, the word is on no screen: not the board, not a phone, not a view the server keeps.
+  async function boardCovered(nth, next) {
+    await t.locator('.ca-tg-board.covered').getByText('The word is covered', { exact: true }).waitFor();
+    const g = await guesserNow(), e = other[g];
+    await page[g].getByText(`You’re guessing ${nth}`, { exact: true }).waitFor();
+    await page[e].getByText('Waiting for the next word', { exact: true }).waitFor();
+    assert.doesNotMatch(await t.locator('.ca-kind-backToBoard').innerText(), new RegExp(next, 'i'), `“${next}” stays off the board until the teacher shows it`);
+    for (const who of [g, e]) {
+      const seen = await page[who].locator('body').innerText(), kept = await viewOf('board', uid[who]);
+      for (const w of words) { assert.doesNotMatch(seen, new RegExp(w, 'i'), `${who} can’t see “${w}” while the word is covered`); assert.doesNotMatch(kept, new RegExp(w, 'i'), `${who}’s device has no “${w}” while the word is covered`); }
+    }
+    return g;
+  }
+  const showWord = async word => { await t.getByRole('button', { name: 'Show the word', exact: true }).click(); await stable(t); await t.locator('.ca-tg-board').getByText(word, { exact: true }).waitFor(); };
+  const first = await boardCovered('first', 'umbrella');
+  for (const p of [a, b]) await fitsPhone(p);
+  await shotAt(t, '4.12-back-to-the-board-teacher-covered', '.ca-kind-backToBoard');
+  await shotAt(page[other[first]], '4.12-back-to-the-board-waiting-phone', '.ca-kind-backToBoard');
+  assert.equal(await t.getByRole('button', { name: /got it$/ }).count(), 0, 'there is nothing to score until the word is showing');
+  await showWord('umbrella');
+  assert.equal(await boardPrivacy('umbrella'), first);
   for (const p of [a, b]) await fitsPhone(p);
   await shotAt(page[first], '4.12-back-to-the-board-guesser-phone', '.ca-kind-backToBoard');
   await shotAt(page[other[first]], '4.12-back-to-the-board-explainer-phone', '.ca-kind-backToBoard');
@@ -105,20 +124,26 @@ try {
   await t.getByText('This screen shows the word on the board, so the guesser would see it.', { exact: false }).waitFor();
   await screenOf(first);
   assert.ok(await shareButton.isEnabled(), 'the guesser’s screen has no word, so it can be shared');
-  pass('4.12 the guesser’s screen never shows the word; everyone else sees it');
-  assert.equal(await page[first].getByRole('button', { name: /got it|Skip/ }).count(), 0, 'learners have no scoring buttons');
+  pass('4.12 the guesser’s screen never shows the word; everyone else sees it once the teacher shows it');
+  assert.equal(await page[first].getByRole('button', { name: /got it|Skip|Show the word/ }).count(), 0, 'learners have no scoring buttons');
   await t.getByRole('button', { name: new RegExp(`^${first} .*got it$`) }).click(); await stable(t);
-  await t.locator('.ca-tg-board').getByText('library', { exact: true }).waitFor();
-  assert.equal(await boardPrivacy('library'), other[first], 'a word guessed passes the turn to the next learner');
+  // The turn passes on, and the next word waits until the new guesser has turned away.
+  assert.equal(await boardCovered('next', 'library'), other[first], 'a word guessed passes the turn to the next learner');
   await t.locator('.ca-tg-scores').getByText('1', { exact: true }).first().waitFor();
+  await showWord('library');
+  assert.equal(await boardPrivacy('library'), other[first]);
   await t.getByRole('button', { name: 'Skip', exact: true }).click(); await stable(t);
   await t.locator('.ca-tg-board').getByText('pharmacy', { exact: true }).waitFor();
-  assert.equal(await boardPrivacy('pharmacy'), other[first], 'a skip keeps the same guesser');
+  assert.equal(await boardPrivacy('pharmacy'), other[first], 'a skip keeps the same guesser, so the next word shows straight away');
+  // The new guesser has seen “pharmacy”, so it is skipped and the next word waits, covered.
   await t.getByRole('button', { name: 'Guesser', exact: true }).click(); await t.getByRole('listbox', { name: 'Guesser' }).getByRole('option', { name: new RegExp('^' + first) }).click(); await stable(t);
-  assert.equal(await boardPrivacy('pharmacy'), first, 'the teacher changes the guesser');
-  await t.getByText(new RegExp(`^Guessed by ${first}`)).waitFor(); await t.getByText('Skipped', { exact: true }).first().waitFor();
+  assert.equal(await boardCovered('next', 'bakery'), first, 'the teacher changes the guesser');
+  await showWord('bakery');
+  assert.equal(await boardPrivacy('bakery'), first);
+  await t.getByText(new RegExp(`^Guessed by ${first}`)).waitFor();
+  assert.equal(await t.locator('.ca-tg-turns').getByText('Skipped', { exact: true }).count(), 2, 'the skipped word and the one the new guesser had seen');
   await shotAt(t, '4.12-back-to-the-board-teacher-scores', '.ca-kind-backToBoard');
-  pass('4.12 the teacher scores, skips and changes the guesser');
+  pass('4.12 the teacher scores, skips and changes the guesser, and a new guesser never gets a word they have seen');
 
   // 4.13 Paired crossword: A has the across words, B the down words, on the same grid, until the reveal.
   await groups('pairs-ui');

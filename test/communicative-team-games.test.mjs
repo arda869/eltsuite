@@ -20,6 +20,9 @@ const teams = people.map((p, n) => ({ ...p, teamId: n % 2 ? 'blue' : 'red' }));
 
 const words = ['umbrella', 'library', 'pharmacy', 'bakery'];
 const board = (settings = {}) => ({ id: 'btb', kind: 'backToBoard', instruction: '', items: words.map((title, n) => ({ id: `w${n}`, title })), settings: { mode: 'class', ...settings } });
+// A new word waits, covered, until the teacher shows it.
+const show = (c, s) => s.board.shown === false ? act(c, s, { type: 'boardShow', at: s.board.at }) : s;
+const got = (c, s) => { const t = show(c, s); return act(c, t, { type: 'boardGot', at: t.board.at }); };
 
 test('4.12–4.14 the three games are registered activity kinds with their labels', () => {
   for (const kind of ['backToBoard', 'pairedCrossword', 'hangman']) assert.ok(ACTIVITY_KINDS.includes(kind), kind);
@@ -27,7 +30,7 @@ test('4.12–4.14 the three games are registered activity kinds with their label
   assert.equal(ACTIVITY_LABELS.pairedCrossword, 'Paired crossword');
   assert.equal(ACTIVITY_LABELS.hangman, 'Hangman');
   for (const type of ['cwFill', 'cwDone', 'hangGuess', 'hangSuggest', 'hangNext']) assert.ok(PAIR_PERSONAL_COMMANDS.includes(type), type);
-  for (const type of ['boardGot', 'boardSkip', 'boardGuesser', 'hangShow', 'hangSkip']) assert.ok(!PAIR_PERSONAL_COMMANDS.includes(type), `${type} is the teacher’s`);
+  for (const type of ['boardShow', 'boardGot', 'boardSkip', 'boardGuesser', 'hangShow', 'hangSkip']) assert.ok(!PAIR_PERSONAL_COMMANDS.includes(type), `${type} is the teacher’s`);
   assert.equal(PAIR_REVEAL_LABEL.pairedCrossword, 'Show both halves');
 });
 
@@ -42,7 +45,9 @@ test('4.12 the guesser never receives the word; everyone else gets only the word
   const c = board();
   let s = start(c, people);
   assert.equal(s.board.guesser, 'mia');
+  const none = (state, why) => { for (const p of people) for (const word of words) assert.doesNotMatch(json(configForLearner(c, state, p.id)) + json(stateForLearner(c, state, p.id)), new RegExp(word, 'i'), `${why}: ${p.id}’s device has no “${word}”`); };
   for (let n = 0; n < words.length; n++) {
+    if (s.board.shown === false) { none(s, 'while the word is covered'); s = act(c, s, { type: 'boardShow', at: n }); }
     const guesser = s.board.guesser;
     const own = configForLearner(c, s, guesser), view = stateForLearner(c, s, guesser);
     assert.deepEqual(own.items, [], 'the guesser has no cards');
@@ -56,37 +61,78 @@ test('4.12 the guesser never receives the word; everyone else gets only the word
   assert.equal(configForLearner(c, s, 'mia').items.length, words.length);
 });
 
-test('4.12 the teacher scores, skips and changes the guesser; learners cannot', () => {
+test('4.12 a word goes up only when the teacher shows it, so a new guesser never sees their own word', () => {
   const c = board();
   let s = start(c, people);
+  assert.equal(s.board.shown, false, 'the first word starts covered, so the teacher can choose who guesses first');
+  assert.deepEqual(configForLearner(c, s, 'leo').items, [], 'no explainer has it yet');
+  assert.throws(() => act(c, s, { type: 'boardShow', at: 0 }, as('leo')), /teacher/);
+  assert.throws(() => act(c, s, { type: 'boardGot', at: 0 }), /Show the word first/);
+  // Choosing another guesser while the word is covered costs nothing.
+  s = act(c, s, { type: 'boardGuesser', to: 'ana' });
+  assert.deepEqual([s.board.guesser, s.board.at, s.board.turns.length, s.board.shown], ['ana', 0, 0, false]);
+  s = act(c, s, { type: 'boardShow', at: 0 });
+  assert.deepEqual(configForLearner(c, s, 'leo').items.map(i => i.title), [words[0]]);
+  assert.deepEqual(configForLearner(c, s, 'ana').items, []);
+  // Leo has now seen “umbrella”. Making Leo the guesser skips it, and the next word waits, covered.
+  s = act(c, s, { type: 'boardGuesser', to: 'leo' });
+  assert.deepEqual(s.board.turns, [{ item: 'w0', guesser: 'ana', team: 'ana', result: 'skipped' }]);
+  assert.deepEqual([s.board.guesser, s.board.at, s.board.shown], ['leo', 1, false]);
+  for (const p of people) assert.deepEqual(configForLearner(c, s, p.id).items, [], `${p.id} has no word while it is covered`);
+  s = act(c, s, { type: 'boardShow', at: 1 });
+  assert.deepEqual(configForLearner(c, s, 'leo').items, [], 'the new guesser never gets the new word');
+  assert.deepEqual(configForLearner(c, s, 'ana').items.map(i => i.title), [words[1]]);
+  // Choosing the learner who is already guessing changes nothing.
+  const same = act(c, s, { type: 'boardGuesser', to: 'leo' });
+  assert.deepEqual([same.board.at, same.board.shown, same.board.turns.length], [1, true, 1]);
+  // A game that was running before words were covered keeps its word showing.
+  const older = start(c, people); delete older.board.shown;
+  assert.deepEqual(configForLearner(c, older, 'leo').items.map(i => i.title), [words[0]]);
+  assert.equal(act(c, older, { type: 'boardGot', at: 0 }).board.scores.mia, 1);
+  // Changing the guesser on the last word ends the game.
+  let end = start(c, people);
+  for (let n = 0; n < words.length - 1; n++) end = got(c, end);
+  end = show(c, end);
+  end = act(c, end, { type: 'boardGuesser', to: end.board.guesser === 'mia' ? 'leo' : 'mia' });
+  assert.ok(end.board.done);
+  assert.equal(end.board.turns.at(-1).result, 'skipped');
+});
+
+test('4.12 the teacher scores, skips and changes the guesser; learners cannot', () => {
+  const c = board();
+  let s = show(c, start(c, people));
   assert.throws(() => act(c, s, { type: 'boardGot', at: 0 }, as('leo')), /teacher/);
   assert.throws(() => act(c, s, { type: 'boardGuesser', to: 'leo' }, as('leo')), /teacher/);
   s = act(c, s, { type: 'boardGot', at: 0 });
   assert.deepEqual(s.board.scores, { mia: 1 });
   assert.equal(s.board.guesser, 'leo', 'a word guessed passes the turn on');
+  assert.equal(s.board.shown, false, 'and the next word waits until the new guesser has turned away');
   assert.throws(() => act(c, s, { type: 'boardGot', at: 0 }), /moved on/, 'a second click on the same word counts once');
+  assert.throws(() => act(c, s, { type: 'boardShow', at: 0 }), /moved on/);
+  s = act(c, s, { type: 'boardShow', at: 1 });
   s = act(c, s, { type: 'boardSkip', at: 1 });
   assert.equal(s.board.guesser, 'leo', 'a skip keeps the same guesser');
   assert.equal(s.board.turns[1].result, 'skipped');
+  assert.equal(s.board.shown, true, 'the guesser has not moved, so the next word shows straight away');
   s = act(c, s, { type: 'boardGuesser', to: 'sam' });
   assert.equal(s.board.guesser, 'sam');
   s = act(c, s, { type: 'boardGuesser' });
   assert.equal(s.board.guesser, 'mia', 'Next guesser goes round the class');
   assert.throws(() => act(c, s, { type: 'boardGuesser', to: 'nobody' }), /Choose a learner/);
-  // The teacher can keep one guesser until they change it.
+  // The teacher can keep one guesser until they change it. The next word still waits, so they can choose another first.
   const fixed = board({ guesserChange: 'teacher' });
-  let t = start(fixed, people);
-  t = act(fixed, t, { type: 'boardGot', at: 0 });
+  let t = got(fixed, start(fixed, people));
   assert.equal(t.board.guesser, 'mia');
+  assert.equal(t.board.shown, false);
+  t = act(fixed, t, { type: 'boardGuesser', to: 'ana' });
+  assert.deepEqual([t.board.guesser, t.board.at, t.board.turns.length], ['ana', 1, 1], 'no word is lost');
 });
 
 test('4.12 with teams, points go to the guesser’s team and the turn alternates between teams', () => {
   const c = board({ teamScoring: true, teamNames: { red: 'Red', blue: 'Blue' } });
   assert.deepEqual(guesserOrder(teams), ['mia', 'leo', 'ana', 'sam']);
   let s = start(c, teams);
-  s = act(c, s, { type: 'boardGot', at: 0 });
-  s = act(c, s, { type: 'boardGot', at: 1 });
-  s = act(c, s, { type: 'boardGot', at: 2 });
+  for (let n = 0; n < 3; n++) s = got(c, s);
   assert.deepEqual(s.board.scores, { red: 2, blue: 1 });
   const result = activityResult(c, s, 'ana');
   assert.ok(result.details.some(d => d.label === 'Team' && d.value === 'Red'));
@@ -248,15 +294,17 @@ test('4.12–4.14 every screen counts all the words, though a learner’s device
 test('4.12–4.13 a screen with the word or a half can’t be shared with the class before the reveal', () => {
   const c = board();
   let s = start(c, people);
+  assert.equal(pairShareBlocked(c, s, 'leo'), null, 'while the word is covered no screen has it');
+  s = show(c, s);
   assert.equal(pairShareBlocked(c, s, 'mia'), null, 'the guesser’s screen has no word, so it can be shared');
   assert.match(pairShareBlocked(c, s, 'leo'), /guesser would see it/);
-  s = act(c, s, { type: 'boardGuesser', to: 'sam' });
+  s = show(c, act(c, s, { type: 'boardGuesser', to: 'sam' }));
   assert.equal(pairShareBlocked(c, s, 'sam'), null);
   assert.match(pairShareBlocked(c, s, 'leo'), /guesser would see it/);
-  s = act(c, s, { type: 'boardGuesser', to: 'leo' });
+  s = show(c, act(c, s, { type: 'boardGuesser', to: 'leo' }));
   assert.equal(pairShareBlocked(c, s, 'leo'), null);
   assert.match(pairShareBlocked(c, s, 'mia'), /guesser would see it/);
-  for (let n = 0; n < words.length; n++) s = act(c, s, { type: 'boardGot', at: n });
+  while (!s.board.done) s = got(c, s);
   assert.equal(pairShareBlocked(c, s, 'mia'), null, 'after the last word the list is no secret');
 
   const x = crossword(), pair = people.slice(0, 2);

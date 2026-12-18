@@ -37,13 +37,15 @@ try {
  });
  await Promise.all([t.goto(`${BASE}/class/${d.classId}/lesson/${d.itemId}?as=teacher`),a.goto(`${BASE}/learn/${d.itemId}?as=Mia`)]);await t.locator('.mode-btn').click();await t.getByRole('menuitemradio',{name:/Teaching/}).click();
  for(const kind of d.kinds){
-  current=kind;for(const p of [t,a])await p.getByRole('button',{name:new RegExp('Pictures '+kind+'(?:$|\\s)')}).first().click();await t.getByRole('button',{name:'Start the activity',exact:true}).click();await a.locator('.ca-kind-'+kind).waitFor();if(kind==='sealedBids')await t.getByRole('button',{name:'Open bidding',exact:true}).click();await a.locator('.ca-wait').waitFor({state:'hidden'});
-  if(kind==='memory')await a.locator('.ca-mcard').first().click();
-  if(kind==='backToBoard'&&await a.getByText('You’re guessing',{exact:true}).first().isVisible()){
-   // The guesser gets no picture of the word. Choose another guesser, so this learner explains and sees it.
-   assert.equal(await a.locator('.ca-kind-backToBoard img').count(),0);
-   await t.getByRole('button',{name:'Guesser',exact:true}).click();await t.getByRole('listbox',{name:'Guesser'}).getByRole('option').filter({hasNotText:/^Mia/}).first().click();
+  current=kind;for(const p of [t,a])await p.getByRole('button',{name:new RegExp('Pictures '+kind+'(?:$|\\s)')}).first().click();await t.getByRole('button',{name:'Start the activity',exact:true}).click();await a.locator('.ca-kind-'+kind).waitFor();if(kind==='sealedBids')await t.getByRole('button',{name:'Open bidding',exact:true}).click();
+  if(kind==='backToBoard'){
+   // The word is covered until the teacher shows it, and the guesser gets no picture of it. So this learner explains.
+   await a.locator('.ca-tg-guessing, .ca-wait').first().waitFor();assert.equal(await a.locator('.ca-kind-backToBoard img').count(),0);
+   if(await a.locator('.ca-tg-guessing').isVisible()){await t.getByRole('button',{name:'Guesser',exact:true}).click();await t.getByRole('listbox',{name:'Guesser'}).getByRole('option').filter({hasNotText:/^Mia/}).first().click();await a.locator('.ca-wait').waitFor();}
+   await t.getByRole('button',{name:'Show the word',exact:true}).click();
   }
+  await a.locator('.ca-wait').waitFor({state:'hidden'});
+  if(kind==='memory')await a.locator('.ca-mcard').first().click();
   if(kind==='speaking')await a.locator('.ca-timer').waitFor();
   else await a.waitForFunction(kind=>[...document.querySelectorAll('.ca-kind-'+kind+' img')].some(i=>i.complete&&i.naturalWidth>0),kind);
   if(kind==='bingo'){

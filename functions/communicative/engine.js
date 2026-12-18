@@ -982,7 +982,7 @@ function splitKey(content, keepActivities = false) {
 }
 
 // src/communicative/teamGames.ts
-var GAME_ACTIONS = ["boardGot", "boardSkip", "boardGuesser", "cwFill", "cwDone", "hangGuess", "hangSuggest", "hangShow", "hangSkip", "hangNext"];
+var GAME_ACTIONS = ["boardShow", "boardGot", "boardSkip", "boardGuesser", "cwFill", "cwDone", "hangGuess", "hangSuggest", "hangShow", "hangSkip", "hangNext"];
 var GAME_PERSONAL_COMMANDS = ["cwFill", "cwDone", "hangGuess", "hangSuggest", "hangNext"];
 var GAME_REVEAL_LABEL = { pairedCrossword: "Show both halves" };
 var teamOfPerson = (s, id) => {
@@ -1003,6 +1003,7 @@ function nextGuesser(people, current) {
   const order = guesserOrder(people), at = order.indexOf(current);
   return order[(at + 1) % Math.max(1, order.length)] ?? "";
 }
+var boardShowing = (b) => !!b && !b.done && b.shown !== false;
 function cellsToFill(cw, role) {
   const mine = new Set(cw.slots.filter((s) => s.dir === sideOf(role)).flatMap(slotCells));
   return [...new Set(cw.slots.filter((s) => s.dir !== sideOf(role)).flatMap(slotCells))].filter((k) => !mine.has(k));
@@ -1043,7 +1044,7 @@ function finishWord(c, hg, result) {
   if (hg.at >= c.items.length - 1) hg.done = true;
 }
 function gameStart(c, s) {
-  if (c.kind === "backToBoard") s.board = { at: 0, guesser: guesserOrder(s.people)[0] ?? "", turns: [], scores: {}, done: !c.items.length, total: c.items.length };
+  if (c.kind === "backToBoard") s.board = { at: 0, guesser: guesserOrder(s.people)[0] ?? "", turns: [], scores: {}, done: !c.items.length, total: c.items.length, shown: false };
   if (c.kind === "pairedCrossword") s.crossword = { ...crosswordOf(c.items), roles: Object.fromEntries(s.people.map((p, n) => [p.id, n % 2 ? "b" : "a"])) };
   if (c.kind === "hangman") s.hangman = hangmanAt(c, 0, []);
 }
@@ -1067,6 +1068,17 @@ function gameTransition(c, state, s, a, actor) {
     if (actor.teacher || !member) throw new Error("Only learners in this activity can do this.");
   };
   switch (act.type) {
+    case "boardShow": {
+      only("backToBoard");
+      teacher("Your teacher shows the word.");
+      running();
+      const b = s.board;
+      if (!b) throw new Error("Start the activity first.");
+      if (b.done) throw new Error("That was the last word.");
+      if (act.at !== b.at) throw new Error("The board has moved on to another word.");
+      b.shown = true;
+      return true;
+    }
     case "boardGot":
     case "boardSkip": {
       only("backToBoard");
@@ -1078,11 +1090,15 @@ function gameTransition(c, state, s, a, actor) {
       if (act.at !== b.at) throw new Error("The board has moved on to another word.");
       const item = c.items[b.at], team = teamOfPerson(state, b.guesser) || b.guesser, got = act.type === "boardGot";
       if (!item) throw new Error("That was the last word.");
+      if (got && b.shown === false) throw new Error("Show the word first.");
       b.turns.push({ item: item.id, guesser: b.guesser, team, result: got ? "got" : "skipped" });
       if (got) b.scores[team] = (b.scores[team] ?? 0) + 1;
       b.at++;
       if (b.at >= c.items.length) b.done = true;
-      else if (got && c.settings.guesserChange !== "teacher") b.guesser = nextGuesser(state.people, b.guesser);
+      else if (got) {
+        if (c.settings.guesserChange !== "teacher") b.guesser = nextGuesser(state.people, b.guesser);
+        b.shown = false;
+      }
       return true;
     }
     case "boardGuesser": {
@@ -1092,7 +1108,19 @@ function gameTransition(c, state, s, a, actor) {
       const b = s.board;
       if (!b) throw new Error("Start the activity first.");
       if (act.to !== void 0 && !state.people.some((p) => p.id === act.to)) throw new Error("Choose a learner in this activity.");
-      b.guesser = act.to ?? nextGuesser(state.people, b.guesser);
+      const to = act.to ?? nextGuesser(state.people, b.guesser);
+      if (to === b.guesser || b.done) {
+        b.guesser = to;
+        return true;
+      }
+      if (b.shown !== false) {
+        const item = c.items[b.at];
+        if (item) b.turns.push({ item: item.id, guesser: b.guesser, team: teamOfPerson(state, b.guesser) || b.guesser, result: "skipped" });
+        b.at++;
+        if (b.at >= c.items.length) b.done = true;
+      }
+      b.guesser = to;
+      if (!b.done) b.shown = false;
       return true;
     }
     case "cwFill":
@@ -1202,7 +1230,7 @@ function gameConfigForLearner(c, s, learnerId, out) {
     const b = s.board;
     if (b?.done) return;
     const now = c.items[b?.at ?? 0]?.id;
-    out.items = !b || b.guesser === learnerId ? [] : out.items.filter((item) => item.id === now);
+    out.items = !b || !boardShowing(b) || b.guesser === learnerId ? [] : out.items.filter((item) => item.id === now);
   }
   if (c.kind === "pairedCrossword") {
     const cw = s.crossword, role = cw?.roles[learnerId];
@@ -1217,7 +1245,7 @@ function gameConfigForLearner(c, s, learnerId, out) {
 }
 function gameShareBlocked(c, s, learnerId) {
   if (s.phase === "revealed") return null;
-  if (c.kind === "backToBoard" && s.board && !s.board.done && s.board.guesser !== learnerId) return "This screen shows the word on the board, so the guesser would see it. You can share the guesser\u2019s screen.";
+  if (c.kind === "backToBoard" && boardShowing(s.board) && s.board.guesser !== learnerId) return "This screen shows the word on the board, so the guesser would see it. You can share the guesser\u2019s screen.";
   if (c.kind === "pairedCrossword" && s.crossword?.roles[learnerId]) return "This screen shows one learner\u2019s half of the crossword. Choose Show both halves first.";
   return null;
 }
