@@ -1,6 +1,7 @@
 import './work-windows.css';
 import '../ai/review-windows.css';
 import { copyText } from '../lib/copyText';
+import { Window } from './Window';
 import { useEffect, useMemo, useState } from 'react';
 import { getDocs, orderBy, query } from 'firebase/firestore';
 import { Link } from 'react-router-dom';
@@ -149,22 +150,50 @@ export function RecapDialog({ c, item, items, onClose }: { c: ClassDoc; item: It
     }
   };
   return (
-    <div className="scrim" onClick={onClose}>
-      <div className="dialog wide recap-dialog" role="dialog" aria-label="Lesson recap" onClick={(e) => e.stopPropagation()}>
-        <div className="row-between">
-          <h2 style={{ margin: 0 }}>Recap · {item.title}</h2>
-          <span className="hint">
-            {shared} of {list.length} shared
-          </span>
-        </div>
+    <Window
+      kicker="Lesson recap" title={item.title} label="Lesson recap" size="xl" steady className="recap-dialog" bodyClassName="wn-assist"
+      onClose={onClose}
+      note={msg ? <span role="status">{msg}</span> : drafts && list.length ? `${shared} of ${list.length} shared` : undefined}
+      actions={<>
+        <button type="button" className="btn" onClick={onClose}>
+          Close
+        </button>
+          {cur && (
+          <>
+            <button type="button" className="btn" disabled={saving} onClick={async () => {setSaving(true);try {await keepComment();setMsg('Draft saved.');}catch {setMsg('Could not save the draft. Try again.');}finally {setSaving(false);}}}>{saving ? 'Saving…' : 'Save draft'}</button>
+            <button type="button" className="btn" onClick={parent} title="A private read-only link for a parent. No sign-in needed.">
+              Parent link
+            </button>
+            {saved(cur)?.token && (
+              <button type="button" className="btn link small" onClick={() => revokeParentLink(c.id, saved(cur)!).then(() => (setLink(''), setMsg('The parent link no longer works.')))}>
+                Stop the link
+              </button>
+            )}
+            {saved(cur)?.status === 'shared' ? (
+              <button type="button" className="btn" onClick={unshare}>
+                Unshare
+              </button>
+            ) : (
+              <button type="button" className="btn" onClick={() => share(false)}>
+                Share with {cur.name.split(' ')[0]}
+              </button>
+            )}
+          </>
+        )}
+        <button type="button" className="btn primary" disabled={!list.length} onClick={() => share(true)}>
+          Share with everyone
+        </button>
+
+      </>}>
+      <div className="wn-ask">
         {drafts && list.length > 0 && <div className="recap-overview"><span><strong>{list.filter(recap => recap.minutes !== null).length}</strong> with recorded attendance</span><span><strong>{list.filter(recap => recap.minutes === null).length}</strong> to check</span><span><strong>{list.length}</strong> recaps</span></div>}
         {list.some(recap => recap.minutes === null) && <div className="recap-attendance-check"><p>No attendance was recorded for {list.filter(recap => recap.minutes === null).map(recap => recap.name).join(', ')}. They may have worked offline. Check before sharing.</p><label><input type="checkbox" checked={checkedAttendance} onChange={event => setCheckedAttendance(event.target.checked)}/>I’ve checked who attended</label></div>}
         {!drafts ? (
           <span className="hint">Putting the recaps together…</span>
         ) : !list.length ? (
-          <span className="hint">No learners in this class yet.</span>
+          <span className="hint">No learners in this class yet. Share your class code and they’ll appear here as they join.</span>
         ) : (
-          <div className="recap-grid">
+          <>
             <ul className="recap-people" role="tablist" aria-label="Learners">
               {list.map((r) => (
                 <li key={r.id}>
@@ -183,48 +212,24 @@ export function RecapDialog({ c, item, items, onClose }: { c: ClassDoc; item: It
                   <span>Your comment for {cur.name.split(' ')[0]}</span>
                   <textarea value={comment} rows={3} placeholder="For example: Great work on the past simple today. Watch the -ed endings in your writing." onChange={(e) => setComment(e.target.value)} onBlur={keepComment} />
                 </label>
-                <div className="recap-preview">
-                  <RecapView r={{ ...cur, comment }} />
-                </div>
+                {link && (
+                  <input readOnly value={link} onFocus={(e) => e.target.select()} aria-label="Parent link" />
+                )}
               </div>
             )}
-          </div>
+          </>
         )}
-        {msg && <span className="hint" role="status">{msg}</span>}
-        {link && (
-          <input readOnly value={link} onFocus={(e) => e.target.select()} aria-label="Parent link" />
-        )}
-        <span style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
-          <button type="button" className="btn" onClick={onClose}>
-            Close
-          </button>
-          {cur && (
-            <>
-              <button type="button" className="btn" disabled={saving} onClick={async () => {setSaving(true);try {await keepComment();setMsg('Draft saved.');}catch {setMsg('Could not save the draft. Try again.');}finally {setSaving(false);}}}>{saving ? 'Saving…' : 'Save draft'}</button>
-              <button type="button" className="btn" onClick={parent} title="A private read-only link for a parent. No sign-in needed.">
-                Parent link
-              </button>
-              {saved(cur)?.token && (
-                <button type="button" className="btn link small" onClick={() => revokeParentLink(c.id, saved(cur)!).then(() => (setLink(''), setMsg('The parent link no longer works.')))}>
-                  Stop the link
-                </button>
-              )}
-              {saved(cur)?.status === 'shared' ? (
-                <button type="button" className="btn" onClick={unshare}>
-                  Unshare
-                </button>
-              ) : (
-                <button type="button" className="btn" onClick={() => share(false)}>
-                  Share with {cur.name.split(' ')[0]}
-                </button>
-              )}
-            </>
-          )}
-          <button type="button" className="btn primary" disabled={!list.length} onClick={() => share(true)}>
-            Share with everyone
-          </button>
-        </span>
       </div>
-    </div>
+      <section className="wn-see" aria-label="How the learner sees it">
+        <h3 className="wn-label">{cur ? `How ${cur.name.split(' ')[0]} sees it` : 'How the learner sees it'}</h3>
+        {cur ? (
+          <div className="recap-preview">
+            <RecapView r={{ ...cur, comment }} />
+          </div>
+        ) : (
+          <p className="wn-see-empty">The recap appears here as the learner will see it.</p>
+        )}
+      </section>
+    </Window>
   );
 }

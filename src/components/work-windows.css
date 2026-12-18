@@ -60,3 +60,9 @@
 .wn-dest .destination-list { flex: 1 1 auto; max-height: none; }
 .ma-move-win .wn-head-more .ma-move-chip { cursor: default; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-block; line-height: 28px; }
 .jw-link-win .wn-pages .wn-page { min-height: 0; }
+/* Lesson recap is a shared window (components/Window.tsx): the learners and your comment on the
+   left, the recap as the learner sees it on the right. */
+.wn.recap-dialog { --wn-h: 760px; }
+.recap-dialog .recap-people { flex: none; max-height: 208px; }
+.recap-dialog .recap-overview, .recap-dialog .recap-attendance-check { flex: none; }
+.recap-dialog .recap-preview { flex: none; max-height: none; overflow: visible; background: var(--paper); }

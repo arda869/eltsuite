@@ -1,4 +1,7 @@
-.ann-dialog.ann-dialog { width: min(900px,calc(100vw - 32px)); max-height: 86dvh; }
+/* Announcement is a shared window (components/Window.tsx): what you write on the left, how learners
+   see it on the right, Send in the footer. */
+.wn.ann-dialog { --wn-w: 900px; width: min(var(--wn-w), 100%); }
+.ann-dialog .ann-history { flex: none; }
 .ann-layout { display: grid; grid-template-columns: minmax(0,1.45fr) minmax(240px,1fr); gap: 22px; }
 .ann-composer { min-width: 0; display: flex; flex-direction: column; gap: 12px; }
 .ann-quick { display: flex; flex-wrap: wrap; gap: 6px; }
