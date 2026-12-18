@@ -179,6 +179,7 @@ jobs:
         timeout-minutes: 12
         run: |
           node --test test/flash-class.test.mjs
+          node test/flash-class-ui.mjs
 
       - name: Applied Linguistics teacher journey (Firebase simulated)
         timeout-minutes: 8
