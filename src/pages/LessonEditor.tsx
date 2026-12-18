@@ -85,7 +85,9 @@ import { Chevron } from '../components/Chevron';
 import { IconBtn, UiIcon } from '../components/UiIcon';
 import { NotesEditor, NotesView } from '../editor/NotesEditor';
 import { ModeMenu, type Mode } from '../components/ModeMenu';
-import { canPrint, canTryAsLearner, lessonModeOf } from '../lib/lessonMode';
+import { canPrint, canTryAsLearner, modeOfItem } from '../lib/lessonMode';
+import { switchLessonMode } from '../lib/lessonModeSwitch';
+import { LessonModeSwitch } from '../components/LessonModeSwitch';
 import { ViewAsLearner } from '../components/ViewAsLearner';
 import { Avatar } from '../components/avatars';
 import { ClassAvatarsContext, useLearnerAvatars } from '../lib/avatars';
@@ -164,7 +166,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
   const [classItem, setItem] = useState<Item | null | undefined>(undefined);
   const fileItem = useMemo(() => (file ? ({ id: file.id, title: file.title, type: 'lesson', order: 0 } as unknown as Item) : undefined), [file?.id, file?.title]); // eslint-disable-line react-hooks/exhaustive-deps
   const item = file ? fileItem : classItem;
-  const lessonMode = lessonModeOf(item, file);
+  // Online or face-to-face (lib/lessonMode); null for homework, exams and practice, which keep every option.
+  const lessonMode = file ? modeOfItem(file) : modeOfItem(item);
   const [rawTasks, setTasks] = useState<Task[]>([]);
   const [loadedTaskScope, setLoadedTaskScope] = useState('');
   const [groupsOpen, setGroupsOpen] = useState(false);
@@ -1364,6 +1367,14 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
               onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), e.currentTarget.blur())}
               onBlur={(e) => { const title = e.target.value.replace(/\s+/g, ' ').trim(); if (!title || title === item.title) return; void (isFile ? updateDoc(doc(db, 'sharedDocs', itemId), { title }) : updateItem(classId, itemId, { title })); }}
             />
+            {/* How the lesson is taught: one switch, like paged and pageless. Nothing in the lesson changes. */}
+            {lessonMode && !phone && (
+              <LessonModeSwitch
+                mode={lessonMode}
+                disabled={viewer || preview || teachingHere}
+                onSwitch={(to) => void switchLessonMode(file ? { fileId: file.id } : { classId, itemId }, lessonMode, to).catch(() => tell('We couldn’t switch the lesson just now. Check your connection and try again. Nothing in it has changed.'))}
+              />
+            )}
             {tasks.map((t, i) => (<Fragment key={t.id}>
               {!viewer&&!teachingHere&&!preview&&!isVariant(t)&&<TaskInsert label={'Insert before '+t.title} ai={aiPilot&&!isFile} hub open={openTaskInsert===t.id} onOpenChange={open=>setOpenTaskInsert(open?t.id:null)} onChoose={(kind, placement)=>void insertAt(placement === 'end' ? null : t.id,kind)}/>}
               <div

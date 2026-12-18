@@ -1847,7 +1847,8 @@ const J = {
 
   'Friday wishes: AI edit review, spelling scope and companion window': async(b)=>{
     const s=await session(b,{owner:true});
-    await s.p.evaluate(({classId,itemId})=>{const fs=JSON.parse(localStorage.getItem('mockfs')),root='classes/'+classId+'/items/'+itemId+'/tasks/';for(const k of Object.keys(fs))if(k.startsWith(root))delete fs[k];fs[root+'friday']={kind:'task',title:'Friday activity',instructions:'',content:{type:'doc',content:[{type:'paragraph',content:[{type:'text',text:'I '},{type:'gap',attrs:{id:'typed',answers:[]}},{type:'text',text:' at home.'}]},{type:'mcq',attrs:{id:'choice',prompt:'Where?',options:['Home','School'],correct:-1}}]},order:0,hidden:false,locked:false};fs[root+'friday/private/key']={typed:{kind:'gap',answers:['work']},choice:{kind:'mcq',correct:0}};localStorage.setItem('mockfs',JSON.stringify(fs));},s.demo);
+    // An offline lesson is for teaching in the room: older lessons are online now (SOW-002), so this one is face-to-face.
+    await s.p.evaluate(({classId,itemId})=>{const fs=JSON.parse(localStorage.getItem('mockfs')),root='classes/'+classId+'/items/'+itemId+'/tasks/';fs['classes/'+classId+'/items/'+itemId].mode='f2f';for(const k of Object.keys(fs))if(k.startsWith(root))delete fs[k];fs[root+'friday']={kind:'task',title:'Friday activity',instructions:'',content:{type:'doc',content:[{type:'paragraph',content:[{type:'text',text:'I '},{type:'gap',attrs:{id:'typed',answers:[]}},{type:'text',text:' at home.'}]},{type:'mcq',attrs:{id:'choice',prompt:'Where?',options:['Home','School'],correct:-1}}]},order:0,hidden:false,locked:false};fs[root+'friday/private/key']={typed:{kind:'gap',answers:['work']},choice:{kind:'mcq',correct:0}};localStorage.setItem('mockfs',JSON.stringify(fs));},s.demo);
     await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
     await s.p.getByRole('tab',{name:'Task',exact:true}).click();
     if(await s.p.locator('.question-spelling-toggle').count()!==1)throw Error('Choice question has an irrelevant spelling setting');
@@ -2947,7 +2948,8 @@ const J = {
     const s=await session(b);const p=s.p;
     await p.setViewportSize({width:1500,height:950});
     const demo=await p.evaluate(async()=>(await import('/test/public-shots-seed.ts')).seedPublicShots());
-    await p.evaluate(({classId,itemId})=>{const fs=JSON.parse(localStorage.getItem('mockfs'));const pre=`classes/${classId}/items/${itemId}/tasks/`;
+    // Printing is for face-to-face lessons: older lessons are online now (SOW-002), so this one is face-to-face.
+    await p.evaluate(({classId,itemId})=>{const fs=JSON.parse(localStorage.getItem('mockfs'));const pre=`classes/${classId}/items/${itemId}/tasks/`;fs[`classes/${classId}/items/${itemId}`].mode='f2f';
       const keys=Object.keys(fs).filter(k=>k.startsWith(pre)&&k.split('/').length===6&&fs[k].kind!=='section'&&!fs[k].family).sort((a,b)=>fs[a].order-fs[b].order);
       const main=keys[0].split('/').pop();const m=fs[keys[0]];m.family=main;m.variant='A';m.variants=['vB'];
       fs[pre+'vB']={...m,variants:undefined,variant:'B',family:main,order:m.order+0.5,instructions:'Learner B reads this one.',content:{type:'doc',content:[{type:'paragraph',content:[{type:'text',text:'Only learner B sees this sentence.'}]}]}};
@@ -3569,9 +3571,14 @@ const J = {
     if (await f2f.locator('.lf-header-view [role=radio]:text-is("As a learner")').count()) throw new Error('A face-to-face lesson has no As a learner view.');
     await f2f.getByRole('radio', { name: 'Paper', exact: true }).click();
     await see(f2f, 'button:text-is("Print or PDF")', 'Print or PDF in a face-to-face lesson');
-    // The mode can be changed later, in the Lesson menu.
-    await f2f.locator('.lf-lesson-menu').click();
-    await f2f.getByRole('menuitem', { name: /^Online lesson/ }).click();
+    // The mode is switched later with one control, under the lesson's title (SOW-002: no copy of it
+    // in the Lesson menu any more).
+    if (await f2f.locator('.lf-lesson-menu').count()) {
+      await f2f.locator('.lf-lesson-menu').click();
+      if (await f2f.getByRole('menuitem', { name: /^(✓ )?(Online|Face-to-face) lesson/ }).count()) throw new Error('The Lesson menu should not repeat the online or face-to-face switch.');
+      await f2f.keyboard.press('Escape');
+    }
+    await f2f.locator('.lesson-mode-switch').getByRole('radio', { name: 'Online', exact: true }).click();
     await see(f2f, '.lf-header-view [role=radio]:text-is("As a learner")', 'As a learner after switching to online');
     await f2f.close();
     await s.p.goto(`${BASE}/my-files`);

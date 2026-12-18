@@ -1,9 +1,10 @@
-import { UiIcon } from './UiIcon';
-import { MODE_LABEL, type LessonMode } from '../lib/lessonMode';
+import { modeOfItem } from '../lib/lessonMode';
+import { switchLessonMode } from '../lib/lessonModeSwitch';
+import { LessonModeIcon, LessonModeSwitch } from './LessonModeSwitch';
 import { NSelect } from './Select';
 import { DeckSetup } from '../flash/DeckPlayer';
 import { DEFAULT_USE, type Deck, type DeckUse } from '../flash/deck';
-import { ask } from '../lib/ask';
+import { ask, tell } from '../lib/ask';
 import { ShareDialog } from './ShareDialog';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
@@ -265,7 +266,7 @@ function ItemRow({ c, item, list, topics, onResults }: { c: ClassDoc; item: Item
       </NSelect>
       )}
       <Link to={`/class/${c.id}/lesson/${item.id}`} className="title">
-        {item.type === 'lesson' && item.mode && <span className={'item-mode-ic m-' + item.mode} role="img" aria-label={MODE_LABEL[item.mode]} data-tip={MODE_LABEL[item.mode]}><UiIcon name={item.mode === 'online' ? 'present' : 'print'} size={14} /></span>}
+        {modeOfItem(item) && <LessonModeIcon mode={modeOfItem(item)!} />}
         {item.title}
         {item.type === 'flashcards' ? <span className="item-meta">{item.deck?.cards.length ?? 0} {item.deck?.cards.length === 1 ? 'card' : 'cards'}</span>
           : (item.taskCount ?? 0) > 0 && <span className="item-meta">{item.taskCount} {item.taskCount === 1 ? 'task' : 'tasks'}</span>}
@@ -361,12 +362,8 @@ function ItemRow({ c, item, list, topics, onResults }: { c: ClassDoc; item: Item
             />
           </label>
           {item.type === 'lesson' && (
-            <span className="seg small-seg item-mode" role="radiogroup" aria-label="How it is taught">
-              {(['online', 'f2f'] as LessonMode[]).map((m) => (
-                <button key={m} type="button" role="radio" aria-checked={item.mode === m} className={item.mode === m ? 'on' : ''} onClick={() => updateItem(c.id, item.id, { mode: m })}>
-                  {MODE_LABEL[m]}
-                </button>
-              ))}
+            <span className="item-mode">
+              <LessonModeSwitch mode={modeOfItem(item)!} onSwitch={(to) => void switchLessonMode({ classId: c.id, itemId: item.id }, modeOfItem(item)!, to).catch(() => tell('We couldn’t switch the lesson just now. Check your connection and try again. Nothing in it has changed.'))} />
             </span>
           )}
           {item.type === 'lesson' && item.schedule?.at && (
@@ -529,7 +526,7 @@ function UpNext({ c, items }: { c: ClassDoc; items: Item[] }) {
     <section className="upnext" aria-label="Up next">
       <span className="upnext-text">
         <span className="eyebrow">Up next · {dayTime(next.schedule!.at)}</span>
-        <Link className="upnext-title" to={`/class/${c.id}/lesson/${next.id}`}>{next.mode && <span className={'item-mode-ic m-' + next.mode} role="img" aria-label={MODE_LABEL[next.mode]}><UiIcon name={next.mode === 'online' ? 'present' : 'print'} size={16} /></span>}{next.title}</Link>
+        <Link className="upnext-title" to={`/class/${c.id}/lesson/${next.id}`}>{modeOfItem(next) && <LessonModeIcon mode={modeOfItem(next)!} size={16} />}{next.title}</Link>
         <span className="hint">{tasksLine(next)}</span>
       </span>
       <span className="upnext-actions">

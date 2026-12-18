@@ -40,7 +40,7 @@ import { MAX_FILE, downloadAnyFile, extOf, isWord, saveAnyFile, saveStart } from
 import { FileIcon, FolderIcon } from '../components/FileIcon';
 import { ask, tell } from '../lib/ask';
 import { showUndo } from '../components/UndoToast';
-import { canPrint, lessonModeOf, MODE_LABEL, type LessonMode } from '../lib/lessonMode';
+import { canPrint, modeOfItem, MODE_LABEL, type LessonMode } from '../lib/lessonMode';
 import { uploadPicture, type PicQuality } from '../editor/PackNode';
 
 const FolderPane = lazy(() => import('./LibraryPage').then((m) => ({ default: m.FolderPane })));
@@ -84,8 +84,10 @@ const entryOfLesson = (l: ClassLesson): Entry => ({ key: `l:${l.classId}/${l.ite
 const entryOfHandIn = (h: HandIn): Entry => ({ key: `h:${h.classId}/${h.id}`, kind: h.type.startsWith('image/') ? 'image' : h.type.startsWith('audio/') ? 'audio' : h.type.startsWith('video/') ? 'video' : 'pdf', name: h.name, folder: `${CLASSES}/${h.className.replace(/\//g, '-')}/Handed in/${h.learner.replace(/\//g, '-')}`, at: h.at, size: 0, hand: h });
 const inClasses = (f: string) => f === CLASSES || f.startsWith(CLASSES + '/');
 const dlName = (d: SharedDoc) => { const x = extOf(d.file?.name ?? ''); return !x || d.title.toLowerCase().endsWith('.' + x) ? d.title : `${d.title}.${x}`; };
-const kindOf = (e: Entry) => { const m = e.kind === 'lesson' ? lessonModeOf(e.cls, e.doc) : undefined; return m ? `${MODE_LABEL[m]} lesson` : kindName(e.kind); };
-const subOf = (e: Entry) => (e.doc?.kind === 'file' ? extOf(e.doc.file?.name ?? e.doc.title) || 'file' : e.kind === 'lesson' ? lessonModeOf(e.cls, e.doc) : undefined);
+// A lesson is online or face-to-face (online when it was made before modes); homework, exams and practice have no mode.
+const modeOfEntry = (e: Entry) => (e.kind !== 'lesson' ? null : e.cls ? modeOfItem(e.cls) : modeOfItem(e.doc));
+const kindOf = (e: Entry) => { const m = modeOfEntry(e); return m ? `${MODE_LABEL[m]} lesson` : kindName(e.kind); };
+const subOf = (e: Entry) => (e.doc?.kind === 'file' ? extOf(e.doc.file?.name ?? e.doc.title) || 'file' : e.kind === 'lesson' ? modeOfEntry(e) ?? undefined : undefined);
 const entryOfDoc = (d: SharedDoc): Entry => ({ key: 'd:' + d.id, kind: d.kind as Kind, name: d.title, folder: d.path ?? '', at: d.updatedAt?.toMillis?.() ?? d.createdAt?.toMillis?.() ?? 0, size: d.size ?? 0, doc: d });
 const entryOfItem = (i: ArchiveItem): Entry => ({ key: i.id, kind: i.kind, name: i.name, folder: i.folder, at: i.createdAt, size: spaceOf(i), item: i });
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -599,12 +601,12 @@ export function MediaArchive() {
     if (en.cls)
       return [
         { label: 'Open', icon: 'fullscreen', onClick: () => openE(en) },
-        ...(canPrint(en.cls.mode) ? [{ label: 'Download offline HTML', icon: 'import', onClick: () => void downloadOffline(en) } as MenuItem, { label: 'Export as a worksheet…', icon: 'import', onClick: () => setExporting(en.cls!) } as MenuItem] : []),
+        ...(canPrint(modeOfItem(en.cls)) ? [{ label: 'Download offline HTML', icon: 'import', onClick: () => void downloadOffline(en) } as MenuItem, { label: 'Export as a worksheet…', icon: 'import', onClick: () => setExporting(en.cls!) } as MenuItem] : []),
         { label: 'Share with a colleague…', icon: 'person', onClick: () => (setLessonWarned(false), setSharingLesson(en.cls!)) },
       ];
     if (en.doc)
       return [
-        ...(en.doc.kind==='lesson'&&canPrint(en.doc.mode)?[{label:'Download offline HTML',icon:'import',onClick:()=>void downloadOffline(en)} as MenuItem]:[]),
+        ...(en.doc.kind==='lesson'&&canPrint(modeOfItem(en.doc))?[{label:'Download offline HTML',icon:'import',onClick:()=>void downloadOffline(en)} as MenuItem]:[]),
         ...(en.doc.kind === 'file'
           ? ([
               { label: 'Download', icon: 'import', onClick: () => openE(en) },
@@ -1042,7 +1044,7 @@ export function MediaArchive() {
                   {classLessons.withMe.map((l) => (
                     <a key={l.classId + l.itemId} href={`/class/${l.classId}/lesson/${l.itemId}`} target="_blank" rel="noopener" className="al-doc fd-doc k-lesson">
                       <span className="al-doc-art k-lesson">
-                        <FileIcon kind="lesson" size={40} />
+                        <FileIcon kind="lesson" size={40} sub={modeOfItem(l) ?? undefined} />
                       </span>
                       <span className="al-doc-t">
                         <b>{l.title}</b>
@@ -1283,7 +1285,7 @@ export function MediaArchive() {
               </button>
             </div>
             <div className="lt-preview dd" onDoubleClick={() => openE(oneEntry)} title="Double-click to edit the lesson">
-              <FileIcon kind="lesson" size={56} />
+              <FileIcon kind="lesson" size={56} sub={modeOfItem(oneEntry.cls) ?? undefined} />
               <b className="lt-preview-t">{oneEntry.cls.title}</b>
               <span className="ld-where">
                 <span className="hint">Where it is</span>
@@ -1331,7 +1333,7 @@ export function MediaArchive() {
               <button type="button" className="btn small-btn primary" onClick={() => openE(oneEntry)}>
                 <UiIcon name="fullscreen" size={14} /> Open
               </button>
-              {oneEntry.doc.kind === 'lesson' && canPrint(oneEntry.doc.mode) && <button className="btn small-btn" onClick={()=>void downloadOffline(oneEntry)}>Download offline HTML</button>}
+              {oneEntry.doc.kind === 'lesson' && canPrint(modeOfItem(oneEntry.doc)) && <button className="btn small-btn" onClick={()=>void downloadOffline(oneEntry)}>Download offline HTML</button>}
               <button type="button" className="btn small-btn" onClick={() => setSharing(oneEntry.doc!)}>
                 <UiIcon name="person" size={14} /> Share
               </button>

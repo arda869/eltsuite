@@ -1,4 +1,4 @@
-import { MODE_LABEL, type LessonMode } from '../lib/lessonMode';
+import { canTryAsLearner, modeOfItem, type LessonMode } from '../lib/lessonMode';
 import { Suspense, lazy, useEffect, useState } from 'react';
 import type { JSONContent } from '@tiptap/react';
 import { collection, doc, getDocs, onSnapshot, orderBy, query, setDoc, updateDoc, writeBatch } from 'firebase/firestore';
@@ -194,9 +194,8 @@ export function FileLessonMenu({ d, canEdit, hasTasks, hasCommunicative, beforeL
   };
   return <>
     <button type="button" className="btn small-btn lf-lesson-menu" aria-haspopup="menu" onClick={event => openMenuAt(event.currentTarget, [
-      ...(['online', 'f2f'] as LessonMode[]).map(m => ({ label: `${d.mode === m ? '✓ ' : ''}${MODE_LABEL[m]} lesson`, icon: m === 'online' ? 'present' : 'print', hint: m === 'online' ? 'taught with ELT Suite' : 'printed or offline', disabled: !canEdit, onClick: () => void updateDoc(doc(db, 'sharedDocs', d.id), { mode: m }) })),
-      'sep' as const,
-      ...(standaloneLive && d.mode !== 'f2f' ? [{ label: liveBusy ? 'Starting…' : 'Invite learners', icon: 'groups', hint: hasCommunicative && !liveInvite ? 'Teach communicative activities live from a Class lesson' : 'live, with a code or QR code', disabled: liveBusy || !hasTasks || (hasCommunicative && !liveInvite), onClick: () => void startLive() }, { label: 'Teaching history', icon: 'history', onClick: () => navigate(`/lesson-file/${encodeURIComponent(d.id)}/history`) }, 'sep' as const] : []),
+      // Online or face-to-face is switched under the lesson's title, in the editor (one control).
+      ...(standaloneLive && canTryAsLearner(modeOfItem(d)) ? [{ label: liveBusy ? 'Starting…' : 'Invite learners', icon: 'groups', hint: hasCommunicative && !liveInvite ? 'Teach communicative activities live from a Class lesson' : 'live, with a code or QR code', disabled: liveBusy || !hasTasks || (hasCommunicative && !liveInvite), onClick: () => void startLive() }, { label: 'Teaching history', icon: 'history', onClick: () => navigate(`/lesson-file/${encodeURIComponent(d.id)}/history`) }, 'sep' as const] : []),
       { label: 'Add to a class…', icon: 'classes', disabled: !hasTasks, onClick: () => setAdding(true) },
       { label: 'Visual style…', icon: 'design', hint: { adult: 'Adult', exam: 'Exam Prep', young: 'Young learner' }[style], disabled: !canEdit, onClick: () => setStyling(true) },
       'sep' as const,
