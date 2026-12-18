@@ -2144,7 +2144,8 @@ const J = {
     await map.getByRole('group', { name: 'Symbol categories' }).getByRole('button', { name: 'Nature and water' }).click();
     if (await map.getByRole('group', { name: 'Symbol categories' }).count() || !await categories.evaluate(element => element === document.activeElement)) throw Error('Choosing a symbol category did not return focus to its control');
     await categories.click();
-    await map.locator('.dz-map-inspector > strong').first().click();
+    // Outside the categories: the side panel's heading (it sits in a row with the button that folds the panel).
+    await map.locator('.dz-map-inspector .dz-map-panel-heading > strong').first().click();
     if (await map.getByRole('group', { name: 'Symbol categories' }).count()) throw Error('Symbol categories stayed open after an outside click');
     await map.getByRole('group', { name: 'Browse map symbols' }).getByRole('button', { name: 'All', exact: true }).click();
     await design.waitForFunction(() => {
