@@ -533,3 +533,42 @@ a.fsx-pill.on:hover { background: color-mix(in srgb, var(--accent) 22%, var(--ca
 .deck-preview-w dd { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
 .deck-preview-w dd .st-cue { flex-basis: 100%; font-size: 15px; }
 .deck-preview-pic { width: 48px; height: 48px; object-fit: cover; border-radius: 6px; }
+
+/* Card drafts to check (DraftReview.tsx): each draft beside where it came from. */
+.dialog.dr { width: min(960px, calc(100vw - 32px)); max-height: calc(100vh - 48px); display: flex; flex-direction: column; gap: 12px; }
+.dr-dest { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.dr-dest .seg { flex: 0 0 auto; }
+.dr-dest .seg button { flex: 0 0 auto; padding: 0 12px; }
+.dr-dest .fs-in { height: 36px; min-width: 240px; }
+.dr-list { list-style: none; margin: 0; padding: 0; overflow: auto; min-height: 0; flex: 1 1 auto; display: flex; flex-direction: column; gap: 8px; }
+.dr-row { display: grid; grid-template-columns: 24px minmax(0, 1fr) minmax(0, 1.3fr); gap: 12px; align-items: start; padding: 12px; border: 1px solid var(--hair); border-radius: 12px; background: var(--paper); }
+.dr-row.on { border-color: color-mix(in srgb, var(--accent) 45%, var(--hair)); box-shadow: inset 3px 0 0 var(--accent); }
+.dr-row.dup { background: var(--surface); }
+.dr-keep { display: flex; justify-content: center; padding-top: 4px; }
+.dr-keep input { width: 16px; height: 16px; }
+.dr-src { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.dr-kicker { font: 700 11px/1.3 var(--sans); letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+.dr-sentence { font: 400 15px/1.5 var(--serif); color: var(--ink); }
+.dr-sentence mark { background: color-mix(in srgb, var(--accent) 16%, transparent); color: inherit; border-radius: 4px; padding: 0 2px; }
+.dr-card { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.dr-f { display: grid; grid-template-columns: 104px minmax(0, 1fr); align-items: center; gap: 8px; font: 600 12px var(--sans); color: var(--muted); }
+.dr-f .fs-in { height: 30px; font: 400 14px var(--sans); color: var(--ink); }
+.dr-see { display: grid; grid-template-columns: 104px minmax(0, 1fr); align-items: start; gap: 8px; font: 600 12px var(--sans); color: var(--muted); }
+.dr-see .st-cue { font-size: 15px; padding: 4px 8px; }
+.dr-pic { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.dr-pic img { width: 64px; height: 48px; object-fit: cover; border-radius: 6px; border: 1px solid var(--hair); }
+.dr-note { font: 400 12.5px/1.45 var(--sans); color: var(--muted); }
+.dr-acts { flex-wrap: wrap; align-items: center; }
+.dr-count { margin-right: auto; }
+@media (max-width: 720px) {
+  .dr-row { grid-template-columns: 24px minmax(0, 1fr); }
+  .dr-card { grid-column: 2; }
+  .dr-f, .dr-see { grid-template-columns: 1fr; gap: 4px; }
+}
+/* On a phone the sheet's buttons sit on one line under the count, clear of the bottom edge. */
+@media (max-width: 600px) {
+  :root .dialog.dr > .dr-acts:last-child { bottom: calc(-20px - env(safe-area-inset-bottom)); margin: 4px -20px calc(-20px - env(safe-area-inset-bottom)); padding: 12px 20px calc(16px + env(safe-area-inset-bottom)); border-radius: 0; gap: 8px; }
+  .dr-acts .dr-count { flex-basis: 100%; order: -1; margin: 0; }
+  .dr-acts .btn.primary { margin-left: auto; }
+  .dr-dest .fs-in { min-width: 0; flex: 1 1 100%; }
+}
