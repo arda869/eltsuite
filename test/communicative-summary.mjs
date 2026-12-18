@@ -109,6 +109,8 @@ try {
     const order = await node.evaluate(element => [...element.children].map(child => child.className.split(' ')[0]).filter(name => ['ca-sum-head', 'ca-grid-wrap', 'ca-editor', 'ca-more-fold', 'ca-sum-ready'].includes(name)));
     assert.deepEqual(order, ['ca-sum-head', 'ca-grid-wrap', 'ca-editor', 'ca-more-fold', 'ca-sum-ready']);
     assert.equal(await node.locator('.ca-grid-head b').textContent(), k.grid);
+    // Same words for the same thing: the count over the items says what the header chip says (“10 prompts”, not “10 items”).
+    assert.equal(await node.locator('.ca-grid-head .hint').textContent(), k.chips[0], `${k.label}: the items' count matches the header`);
     // The Settings heading looks like the items' heading above it: same type, same letter-spacing.
     const look = selector => node.locator(selector).first().evaluate(element => { const style = getComputedStyle(element); return [style.font, style.letterSpacing, style.textTransform, style.color].join(' | '); });
     assert.equal(await look('.ca-sum-section'), await look('.ca-grid-head b'), `${k.label}: the Settings heading matches the items' heading`);

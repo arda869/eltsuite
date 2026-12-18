@@ -192,7 +192,7 @@ try {
   // The class is B1, so the B1 ideas come first: the B2 one is a press away.
   const chip = drawer.getByRole('button', { name: 'B1', exact: true });
   assert.equal(await chip.getAttribute('aria-pressed'), 'true');
-  assert.equal(await drawer.locator('.hub-ideas-filters .hint').innerText(), '2 find someone who activities at B1');
+  assert.equal(await drawer.locator('.hub-ideas-filters .hint').innerText(), '2 activities at B1');
   assert.deepEqual(await drawer.locator('.hub-idea-top b').allInnerTexts(), ['Have You Ever…?', 'Weekend stories']);
   await chip.click();
   assert.equal(await chip.getAttribute('aria-pressed'), 'false');
@@ -232,6 +232,11 @@ try {
   // Escape closes the drawer and returns to the button.
   await ideasButton.click();
   await drawer.waitFor();
+  // The drawer is modal: Tab and Shift+Tab go round inside it and never reach the lesson behind.
+  for (const key of ['Shift+Tab', ...Array(12).fill('Tab')]) {
+    await t.keyboard.press(key);
+    assert.equal(await t.evaluate(() => !!document.activeElement?.closest('.hub-ideas')), true, `${key} keeps focus in the drawer`);
+  }
   await t.keyboard.press('Escape');
   await drawer.waitFor({ state: 'detached' });
   assert.equal(await t.evaluate(() => document.activeElement?.classList.contains('ca-hub-ideas')), true);

@@ -46,7 +46,18 @@ export function HubIdeasDrawer({ kind, ideas, own = 0, classId, lessonId, onUse,
   }, [classId]);
   useEffect(() => {
     panel.current?.querySelector<HTMLElement>('.hub-ideas-close')?.focus();
-    const key = (event: KeyboardEvent) => { if (event.key !== 'Escape' || busy) return; event.stopPropagation(); if (adapting) setAdapting(null); else onClose(); };
+    const key = (event: KeyboardEvent) => {
+      // The drawer is modal: Tab goes round inside it, never to the lesson behind.
+      if (event.key === 'Tab' && panel.current) {
+        const all = Array.from(panel.current.querySelectorAll<HTMLElement>('button:not(:disabled), textarea:not(:disabled), input:not(:disabled), [tabindex="0"]'));
+        if (!all.length) return;
+        const at = all.indexOf(document.activeElement as HTMLElement);
+        if (event.shiftKey && at <= 0) { event.preventDefault(); all[all.length - 1].focus(); }
+        else if (!event.shiftKey && (at === -1 || at === all.length - 1)) { event.preventDefault(); all[0].focus(); }
+        return;
+      }
+      if (event.key !== 'Escape' || busy) return; event.stopPropagation(); if (adapting) setAdapting(null); else onClose();
+    };
     window.addEventListener('keydown', key, true);
     return () => window.removeEventListener('keydown', key, true);
   }, [adapting, busy, onClose]);
@@ -66,7 +77,7 @@ export function HubIdeasDrawer({ kind, ideas, own = 0, classId, lessonId, onUse,
       {adapting && cls ? <AdaptIdea idea={adapting} cls={cls} lessonId={lessonId} busy={busy} setBusy={setBusy} onBack={() => setAdapting(null)} onUse={node => onUse(adapting, node, true)} /> : <>
         <div className="hub-ideas-filters">
           {level && <button type="button" className="hub-ideas-chip" aria-pressed={filtered} onClick={() => setLevelOn(!filtered)} title={filtered ? `Showing ${level} first. Press to see every level.` : `Show ${level} only`}>{level}</button>}
-          <span className="hint">{shown.length === 1 ? `1 ${label.toLowerCase()} activity` : `${shown.length} ${label.toLowerCase()} activities`}{filtered && level ? ` at ${level}` : ''}</span>
+          <span className="hint">{shown.length === 1 ? '1 activity' : `${shown.length} activities`}{filtered && level ? ` at ${level}` : ''}</span>
         </div>
         {shown.length ? <ul className="hub-ideas-list">{shown.map(idea => {
           const on = idea.key === open?.key;
@@ -82,7 +93,7 @@ export function HubIdeasDrawer({ kind, ideas, own = 0, classId, lessonId, onUse,
             </div>}
             {on && preview === idea.key && <IdeaPreview kind={kind} node={idea.node} />}
           </li>;
-        })}</ul> : <p className="hint hub-ideas-empty">No {label.toLowerCase()} activities at {level} yet. Press {level} to see every level.</p>}
+        })}</ul> : <p className="hint hub-ideas-empty">Nothing at {level} yet. Press {level} to see every level.</p>}
         <p className="hint hub-ideas-foot">{replaces ? `The ${itemWord(kind)} here work as a set, so the Hub’s take the place of yours. Everything stays editable, and Undo puts yours back.`
           : own > 0 ? `Use this puts the Hub’s ${itemWord(kind)} first and keeps yours after them. Everything stays editable, and Undo puts it back.`
             : `Use this puts the Hub’s ${itemWord(kind)} in your activity. Everything stays editable, and Undo puts it back.`}</p>
