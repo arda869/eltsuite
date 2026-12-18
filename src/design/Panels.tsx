@@ -479,6 +479,9 @@ function PageProps({ cx }: { cx: Ctx }) {
           <Num label="H" value={p.h} unit="px" min={64} max={8192} onChange={(v) => cx.setPage({ h: Math.round(v) })} />
         </div>
         <Colour label="Background" value={p.bg || '#ffffff'} onChange={(c) => cx.setPage({ bg: c })} accent={cx.accent} />
+        <div className="dz-guide-add">
+          <button type="button" className="btn" onClick={() => cx.openWin('resize')}>Make a resized copy…</button>
+        </div>
       </Sec>
       <Sec title="Accent colour">
         <p className="hint">The shared colour used by illustrations and labels.</p>

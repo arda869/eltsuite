@@ -477,3 +477,81 @@ section.dz-row, .dz-row-wait { margin: 4px 0 18px; min-height: 236px; }
 .dz-zpct:hover { background: color-mix(in srgb, var(--dz-ink) 7%, transparent); }
 .dz-zsep { width: 1px; height: 20px; margin: 0 2px; background: var(--dz-line); }
 @media (max-width: 860px) { .dz-zr { display: none; } .dz-zoombar { right: 10px; bottom: 10px; } }
+
+/* ------------------------------------------------------------------ print tools (5.02)
+   Windows for a resized copy, choosing pages and format, and making in bulk: the shared window
+   (.scrim > .dialog, WinHead), with Designer's colour. Controls are 36 px; spacing 4 to 32 px. */
+html:root .dialog.dz-win { width: min(880px, 100%); max-height: calc(100dvh - 52px); overflow: auto; outline: none; }
+html:root .dialog.dz-win.dz-small { width: min(480px, 100%); }
+.dz-win { --dz: #6d5bd0; --dz-soft: color-mix(in srgb, var(--dz) 12%, #fff); --dz-line: rgba(38, 36, 32, 0.12); --dz-ink: #262420; --dz-muted: #625d56; --dz-panel: #fff; }
+.dz-win-body { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.dz-win-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 1fr); gap: 24px; align-items: start; }
+.dz-win-form { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.dz-win-side { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.dz-win-note { margin: 0; font: 15px/1.55 var(--serif); color: var(--ink); }
+.dz-win fieldset { border: 0; margin: 0; padding: 0; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.dz-win legend { padding: 0; margin-bottom: 8px; font: 800 11px var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--dz-muted); }
+.dz-win .dz-radios > label { display: flex; align-items: flex-start; gap: 8px; font: 14px/1.4 var(--sans); color: var(--dz-ink); cursor: pointer; }
+.dz-win .dz-radios > label > input[type='radio'] { margin-top: 2px; accent-color: var(--dz); width: 16px; height: 16px; flex: none; }
+.dz-win label small, .dz-win .dz-check small { display: block; font: 12.5px/1.4 var(--sans); color: var(--dz-muted); font-weight: 400; }
+.dz-win .dz-check { display: flex; align-items: flex-start; gap: 8px; padding: 0; font: 600 14px/1.4 var(--sans); color: var(--dz-ink); }
+.dz-win .dz-check input { margin-top: 2px; flex: none; accent-color: var(--dz); width: 16px; height: 16px; }
+.dz-win .dz-field { font-size: 13px; }
+.dz-win .dz-field input, .dz-win .dz-field select, .dz-win .dz-field textarea { min-height: 36px; box-sizing: border-box; }
+.dz-win .dz-field textarea { font: 14px/1.45 var(--sans); resize: vertical; width: 100%; }
+.dz-win .dz-field-row, .dz-win .dz-radios > label.dz-field-row { flex-direction: row; align-items: center; gap: 12px; }
+.dz-stack { display: flex; flex-direction: column; gap: 4px; }
+.dz-win .dz-field-row > span { flex: 0 0 auto; min-width: 112px; }
+.dz-win .dz-field-row > select, .dz-win .dz-field-row > input:not([type='range']) { flex: 1; min-width: 0; height: 36px; }
+.dz-win .dz-field-row > input[type='number'] { flex: 0 0 96px; }
+.dz-win .dz-field-row > input[type='range'] { flex: 1; accent-color: var(--dz); }
+.dz-win .dz-field-row > em { font: 13px var(--sans); font-style: normal; color: var(--dz-muted); }
+.dz-win .dz-nums { grid-template-columns: 1fr 1fr; gap: 8px; }
+.dz-win .dz-nums .hint { grid-column: 1 / -1; margin: 0; }
+.dz-win .dz-num { height: 36px; padding-left: 12px; gap: 8px; font: 600 13px var(--sans); color: var(--dz-muted); }
+.dz-win .dz-num input { font-size: 14px; }
+.dz-win .hint { margin: 0; font: 13px/1.45 var(--sans); color: var(--dz-muted); }
+.dz-win .error { margin: 0; }
+.dz-win-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.dz-win .btn { min-height: 36px; }
+.dz-win .btn.small-btn { min-height: 30px; height: 30px; padding: 0 12px; font-size: 13px; }
+
+/* Sizes to choose from, each a small drawing of its shape. */
+.dz-sizes { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px !important; }
+.dz-sizes legend { grid-column: 1 / -1; }
+.dz-size { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 12px; border-radius: 12px; border: 1px solid var(--dz-line); background: var(--dz-panel); cursor: pointer; min-height: 96px; }
+.dz-size:hover { border-color: color-mix(in srgb, var(--dz) 50%, var(--dz-line)); }
+.dz-size.on { border-color: var(--dz); box-shadow: inset 0 0 0 1px var(--dz); background: var(--dz-soft); }
+.dz-size:focus-within { outline: 2px solid var(--dz); outline-offset: 2px; }
+.dz-size input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.dz-size-shape { display: block; height: 32px; max-width: 48px; border-radius: 3px; border: 1.5px solid currentColor; color: var(--dz-muted); margin-bottom: 4px; }
+.dz-size.on .dz-size-shape { color: var(--dz); background: #fff; }
+.dz-size-shape.custom { width: 32px; border-style: dashed; }
+.dz-size strong { font: 600 14px var(--sans); color: var(--dz-ink); }
+.dz-size small { font: 12px var(--sans); color: var(--dz-muted); }
+
+/* The preview, with the page drawn as it will be. */
+.dz-preview-box { margin: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 220px; padding: 16px; border-radius: 14px; background: #efede8; box-shadow: inset 0 0 0 1px var(--dz-line); }
+.dz-preview { display: block; background: #fff; box-shadow: 0 6px 18px -8px rgba(38, 36, 32, .4), 0 0 0 1px rgba(38, 36, 32, .06); }
+.dz-preview-box figcaption { font: 600 12.5px var(--sans); color: var(--dz-muted); text-align: center; }
+.dz-warn-list { display: flex; flex-direction: column; gap: 4px; padding: 12px 16px; border-radius: 12px; background: #fbf4e6; box-shadow: inset 0 0 0 1px #ecd9b0; font: 13.5px/1.45 var(--sans); color: var(--dz-ink); }
+.dz-warn-list ul { margin: 4px 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; max-height: 208px; overflow: auto; }
+.dz-warn-list ul:focus-visible { outline: 2px solid var(--dz); outline-offset: 2px; border-radius: 6px; }
+.dz-warn-list small { display: block; color: var(--dz-muted); }
+.dz-warn-list > span { color: #2f6b3c; font-weight: 600; }
+.dz-guide-add { display: flex; flex-direction: column; gap: 8px; }
+.dz-guide-add .btn { justify-content: center; height: 36px; min-height: 36px; padding: 0 12px; font-size: 14px; }
+
+@media (max-width: 760px) {
+  .dz-win-cols { grid-template-columns: 1fr; }
+  .dz-sizes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dz-win .dz-field-row { flex-wrap: wrap; }
+}
+/* On a phone the window is a sheet from the bottom; its buttons stay in reach, side by side. */
+@media (max-width: 600px) {
+  html:root .dialog.dz-win { max-height: calc(100dvh - 12px); }
+  html:root .dialog.dz-win > .dialog-actions:last-child { bottom: calc(-20px - env(safe-area-inset-bottom)); margin: 4px -20px calc(-20px - env(safe-area-inset-bottom)); padding: 12px 20px calc(16px + env(safe-area-inset-bottom)); border-radius: 0; flex-wrap: nowrap; }
+  html:root .dialog.dz-win > .dialog-actions .btn { flex: 1 1 0; min-width: 0; padding: 0 12px; justify-content: center; }
+  .dz-win .win-sub { font-size: 13.5px; }
+  .dz-warn-list ul { max-height: none; }
+}

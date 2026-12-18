@@ -24,6 +24,7 @@ import { bubbleFor, settle, standAt, standsOnGround } from './scene';
 import { dragging, isOurs, type Payload } from './dnd';
 import { FACES, POSES, THINGS } from './art/art';
 import { CharacterBar } from './CharacterBar';
+import { ResizeDialog } from './ResizeDialog';
 import type { Measure } from './textFit';
 import './design.css';
 
@@ -1077,6 +1078,8 @@ export function DesignFile({ d, canEdit, toolSlot }: { d: SharedDoc; canEdit: bo
     { label: 'Move up', icon: 'prev', disabled: i === 0, onClick: () => void movePage(p, -1) },
     { label: 'Move down', icon: 'next', disabled: i === (pages?.length ?? 1) - 1, onClick: () => void movePage(p, 1) },
     'sep',
+    { label: 'Make a resized copy…', icon: 'copyall', hint: 'a new file', onClick: () => (setPageId(p.id), setWin('resize')) },
+    'sep',
     { label: mode === 'storyboard' ? 'Delete the panel' : 'Delete the page', icon: 'trash', danger: true, disabled: (pages?.length ?? 0) < 2, onClick: () => void delPage(p) },
   ];
   const dupPage = async (p: DPage, name?: string) => {
@@ -1450,6 +1453,7 @@ export function DesignFile({ d, canEdit, toolSlot }: { d: SharedDoc; canEdit: bo
       </div>
       <div className="dz-figure-modal-root" />
       <p className="sr-only" role="status" aria-live="polite">{said}</p>
+      {win === 'resize' && <ResizeDialog cx={cx} measure={measure} onClose={() => setWin('')} />}
     </div>
   );
 }
