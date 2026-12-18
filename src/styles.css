@@ -3174,6 +3174,12 @@ textarea.lesson-title { display: block; width: 100%; resize: none; overflow: hid
 .when-chip.past { color: var(--soft); }
 .item-menu { right: 0; left: auto; min-width: 210px; }
 .item-extra { padding-left: 84px; gap: 10px; }
+/* On a phone the opened row wraps under the title, so the date, the online or face-to-face switch and the
+   video link all stay on the screen. */
+@media (max-width: 640px) {
+  .item-extra { padding-left: 0; gap: 8px; flex-wrap: wrap; min-width: 0; }
+  .item-extra .item-link { flex: 1 1 200px; min-width: 0; }
+}
 
 /* Class page header: name and code on the left, the cover on the right (like the learner home) */
 .class-hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 44%); min-height: 156px; background: var(--card, #fff); border: 1px solid var(--hair); border-radius: 18px; overflow: hidden; }

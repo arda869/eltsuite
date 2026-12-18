@@ -3657,6 +3657,30 @@ const J = {
     await axe(s.p, 'Shared with me lesson icons', A11Y_FOUND);
     return s;
   },
+  'Lesson modes on a phone: the switch in the class list fits the screen and switches the lesson, with Undo (SOW-002, 3.14)': async (b) => {
+    const s = await session(b); const p = s.p;
+    const { classId, itemId } = s.demo;
+    const title = 'Present perfect: experiences';
+    await p.setViewportSize({ width: 390, height: 844 });
+    await p.goto(`${BASE}/class/${classId}`);
+    const row = p.locator('li.item', { has: p.locator(`a.title:has-text("${title}")`) }).first();
+    await see(p, `a.title:has-text("${title}") .item-mode-ic.m-online`, 'the online icon on the lesson, on a phone');
+    await row.locator('.when-chip, [aria-label="Set when it happens"]').first().click();
+    const sw = row.locator('.lesson-mode-switch');
+    await sw.waitFor();
+    // Every part of the row that opens stays on the screen: the date, the switch and the video link.
+    const off = await row.locator('.item-extra').evaluate((x) => [x, ...x.querySelectorAll('input, .lesson-mode-switch, .lesson-mode-switch button')].map((e) => { const r = e.getBoundingClientRect(); return { what: e.className || e.type, left: Math.round(r.left), right: Math.round(r.right) }; }).filter((r) => r.left < 0 || r.right > innerWidth));
+    if (off.length) throw new Error('On a phone the online or face-to-face switch runs off the screen: ' + JSON.stringify(off));
+    if (await p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)) throw new Error('The class page scrolls sideways on a phone with the switch open.');
+    await sw.getByRole('radio', { name: 'Face-to-face', exact: true }).click();
+    await see(p, '.undo-toast:has-text("This lesson is face-to-face now")', 'the switched message with Undo, on a phone');
+    await see(p, `a.title:has-text("${title}") .item-mode-ic.m-f2f`, 'the board icon as soon as the lesson is switched, on a phone');
+    if ((await p.evaluate((k) => JSON.parse(localStorage.getItem('mockfs'))[k]?.mode, `classes/${classId}/items/${itemId}`)) !== 'f2f') throw new Error('The lesson should be saved as face-to-face.');
+    await axe(p, 'Lesson mode switch in the class list on a phone', A11Y_FOUND);
+    await p.locator('.undo-toast-btn').click();
+    await see(p, `a.title:has-text("${title}") .item-mode-ic.m-online`, 'the screen icon again after Undo, on a phone');
+    return s;
+  },
   'Recording and Video editors: one top bar in board order, every control 36 px, one filled button, menus with the one chevron (SOW-002, 1.20)': async (b) => {
     const s = await session(b); const p = s.p;
     await p.setViewportSize({ width: 1440, height: 900 });
