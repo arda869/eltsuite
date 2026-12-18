@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import './document-windows.css';
+import { PeoplePicker, WinCloseIcon, initialsOf, type PersonOption } from '../components/Window';
 import { Extension, Node, mergeAttributes } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type Editor, type JSONContent, type NodeViewProps } from '@tiptap/react';
 
@@ -210,26 +211,28 @@ export const insertBlock = (editor: Editor, key: string) => {
 // Choose someone who has this document open or has opened it.
 export type MentionPerson = { uid: string; name: string; color: string; online?: boolean };
 export function PersonPicker({ people, onPick, onClose, anchor, initialQuery = '' }: { people: MentionPerson[]; onPick: (person: MentionPerson) => void; onClose: () => void; anchor?: {left:number;top:number;bottom?:number}; initialQuery?: string }) {
-  const [q,setQ] = useState(initialQuery), [active,setActive] = useState(0);
+  // “Add a person” uses the shared people picker (board 08, row 27) in a small window by the text:
+  // type to find, Up and Down, Enter adds; Escape clears the search, then closes.
   const ref = useRef<HTMLDivElement>(null);
   const [place,setPlace] = useState({left:24,top:80});
   useEffect(() => {
     const selection = window.getSelection();
     const rect = anchor ?? (selection?.rangeCount ? selection.getRangeAt(0).getBoundingClientRect() : undefined);
-    setPlace({left:Math.max(12,Math.min(rect?.left || window.innerWidth / 2 - 160,window.innerWidth - 332)),top:Math.max(12,Math.min((rect?.bottom ?? rect?.top ?? 80) + 6,window.innerHeight - 330))});
+    setPlace({left:Math.max(12,Math.min(rect?.left || window.innerWidth / 2 - 170,window.innerWidth - 352)),top:Math.max(12,Math.min((rect?.bottom ?? rect?.top ?? 80) + 6,window.innerHeight - 380))});
   }, [anchor?.left,anchor?.top,anchor?.bottom]);
   useEffect(() => {
     const outside = (event: PointerEvent) => { if (!ref.current?.contains(event.target as globalThis.Node)) onClose(); };
     document.addEventListener('pointerdown',outside);
     return () => document.removeEventListener('pointerdown',outside);
   }, [onClose]);
-  const list = people.filter(person => person.name.toLocaleLowerCase().includes(q.trim().toLocaleLowerCase())).sort((a,b) => Number(!!b.online) - Number(!!a.online) || a.name.localeCompare(b.name));
-  const selected = Math.min(active,Math.max(0,list.length - 1));
+  const sorted = [...people].sort((a,b) => Number(!!b.online) - Number(!!a.online) || a.name.localeCompare(b.name));
+  const options: PersonOption[] = sorted.map((person) => ({ key: person.uid, name: person.name, sub: person.online ? 'Here now' : 'Opened this document', face: <span className="wpp-av mention-face" style={{ background: person.color, width: 28, height: 28, fontSize: 11 }} aria-hidden="true">{initialsOf(person.name)}{person.online && <i />}</span> }));
   return createPortal(<div ref={ref} className="mention-picker" role="dialog" aria-label="Add a person" style={place} onKeyDown={event => {
-    if (event.key === 'Escape') {event.preventDefault();event.stopPropagation();onClose();}
-    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {event.preventDefault();setActive(index => list.length ? (index + (event.key === 'ArrowDown' ? 1 : list.length - 1)) % list.length : 0);}
-    if (event.key === 'Enter' && list[selected]) {event.preventDefault();onPick(list[selected]);}
-  }}><div className="mention-search"><span aria-hidden="true">@</span><input type="search" autoFocus placeholder="Find a name" aria-label="Find a name" role="combobox" aria-autocomplete="list" aria-controls="mention-options" aria-expanded="true" aria-activedescendant={list[selected] ? `mention-${list[selected].uid}` : undefined} value={q} onChange={event => {setQ(event.target.value);setActive(0);}}/><button type="button" aria-label="Close person picker" onClick={onClose}>×</button></div><div className="mention-options" id="mention-options" role="listbox" aria-label="People">{list.map((person,index) => <button type="button" role="option" aria-selected={index === selected} id={`mention-${person.uid}`} className={'mention-option' + (index === selected ? ' active' : '')} key={person.uid} onMouseMove={() => setActive(index)} onClick={() => onPick(person)}><span className="mention-avatar" style={{background:person.color}} aria-hidden="true">{person.name.slice(0,1).toUpperCase()}{person.online && <i/>}</span><span><strong>{person.name}</strong><small>{person.online ? 'Here now' : 'Opened this document'}</small></span>{index === selected && <span className="mention-return" aria-hidden="true">↵</span>}</button>)}{!list.length && <p className="hint">{people.length ? `Nobody called “${q}” has opened this document.` : 'People appear here once they have opened this document.'}</p>}</div></div>,document.body);
+    if (event.key === 'Escape' && !event.defaultPrevented) {event.preventDefault();event.stopPropagation();onClose();}
+  }}>
+    <div className="mention-head"><span className="win-kicker">Add a person</span><button type="button" className="win-x" aria-label="Close person picker" onClick={onClose}><WinCloseIcon /></button></div>
+    <PeoplePicker single autoFocus label="Find a name" placeholder="Find a name…" initialQuery={initialQuery} options={options} onPick={(o) => { const person = people.find((x) => x.uid === o.key); if (person) onPick(person); }} empty={people.length ? 'No one to choose yet.' : 'People appear here once they have opened this document.'} />
+  </div>,document.body);
 }
 
 export const EXTRA_NODES = [DateChip, PersonChip, Bookmark, ParagraphSpacing];
