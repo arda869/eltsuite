@@ -3660,6 +3660,9 @@ const J = {
     await s.p.goto(`${BASE}/my-files?show=shared`);
     await see(s.p, '.al-row:has-text("An older shared lesson") .file-ic.ls-online', 'the online icon on an older shared lesson');
     await see(s.p, '.al-row:has-text("A face-to-face shared lesson") .file-ic.ls-f2f', 'the face-to-face icon on a shared lesson');
+    // The row says it in words too, as My Files does, for anyone who cannot see the icon.
+    await see(s.p, '.al-row:has-text("An older shared lesson") .al-meta:has-text("Online lesson")', 'the words Online lesson on an older shared lesson');
+    await see(s.p, '.al-row:has-text("A face-to-face shared lesson") .al-meta:has-text("Face-to-face lesson")', 'the words Face-to-face lesson on a shared lesson');
     await s.p.getByRole('tab', { name: /^Shared by me/ }).click();
     await see(s.p, `.al-row:has-text("${title}") .file-ic.ls-f2f`, 'my shared lesson shows face-to-face after the switch', 20000);
     await axe(s.p, 'Shared with me lesson icons', A11Y_FOUND);

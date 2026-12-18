@@ -17,7 +17,7 @@ import { allTeacherClasses, canEdit } from '../lib/coteach';
 import { theme } from '../lib/themes';
 import type { ClassDoc } from '../lib/classes';
 import { hasCollab } from '../lib/copy';
-import { lessonModeOf, modeOfItem } from '../lib/lessonMode';
+import { lessonModeOf, modeOfItem, MODE_LABEL } from '../lib/lessonMode';
 import { Loader } from '../components/Loader';
 import { UiIcon } from '../components/UiIcon';
 import { CopyDialog } from '../components/CopyDialog';
@@ -550,15 +550,18 @@ export function ArchiveShared({ uid }: { uid: string }) {
         </div>
       ) : (
         <div className="al-list">
-          {list.map((s) => (
+          {list.map((s) => {
+            // A shared lesson says online or face-to-face in its icon and in words, as My Files does.
+            const taught = (s.kind ?? 'lesson') === 'lesson' ? (s.item ? modeOfItem(s.item) : lessonModeOf({ mode: s.lessonMode })) : null;
+            return (
             <div key={s.id} className="al-row" style={{ ['--cc' as string]: 'var(--accent)' }}>
-              <FileIcon kind={(s.kind ?? 'lesson') as FileKind} size={30} label={false} sub={(s.kind ?? 'lesson') === 'lesson' ? (s.item ? modeOfItem(s.item) : lessonModeOf({ mode: s.lessonMode })) ?? undefined : undefined} />
+              <FileIcon kind={(s.kind ?? 'lesson') as FileKind} size={30} label={false} sub={taught ?? undefined} />
               <span className="al-main">
                 <Link to={`/s/${s.id}`} className="al-title">
                   {s.title}
                 </Link>
                 <span className="al-meta">
-                  <span>{SKIND[s.kind ?? 'lesson'].label}</span>
+                  <span>{taught ? `${MODE_LABEL[taught]} lesson` : SKIND[s.kind ?? 'lesson'].label}</span>
                   {tab === 'in' ? (
                     <span>from {s.ownerName}</span>
                   ) : (
@@ -585,7 +588,8 @@ export function ArchiveShared({ uid }: { uid: string }) {
                 )}
               </span>
             </div>
-          ))}
+            );
+          })}
         </div>
       )}
       {managing && <ShareDialog what={{ kind: managing.kind, title: managing.title, src: managing.src, item: managing.item, archive: managing.archive }} onClose={() => setManaging(null)} />}
