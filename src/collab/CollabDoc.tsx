@@ -803,7 +803,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
           { label: 'Show paragraph marks', checked: !!marksKey.getState(editor.state), run: () => editor.view.dispatch(editor.state.tr.setMeta(marksKey, !marksKey.getState(editor.state))) },
           { label: 'Show comments and suggestions', checked: showSide, run: () => setSide(showSide ? 'none' : 'notes') },
           'sep',
-          { label: 'Line focus', icon: 'lineFocus', items: ([[0, 'Off'], [1, 'One line'], [3, 'Three lines'], [5, 'Five lines']] as const).map(([n, label]) => ({ label, checked: lineFocus.size === n, keys: ['reading view', 'reading ruler', 'focus'], run: () => lineFocus.set(n) })) },
+          { label: 'Line focus', icon: 'lineFocus', items: ([[0, 'Off'], [1, 'One line'], [3, 'Three lines'], [5, 'Five lines']] as const).map(([n, label]) => ({ label, checked: lineFocus.size === n, keys: ['reading view', 'reading ruler', 'focus', 'read slowly'], run: () => lineFocus.set(n) })) },
           { label: 'Full screen', icon: 'fullscreen', hint: 'F11', run: () => { const el = document.documentElement; if (document.fullscreenElement) void document.exitFullscreen(); else void el.requestFullscreen?.().catch(() => tell('Your browser didn’t allow full screen. Try F11.')); } },
         ] },
         { label: 'Insert', items: [
@@ -857,7 +857,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
             { label: 'Reset paragraph styles', icon: 'resetStyles', disabled: !layout.styles || !Object.keys(layout.styles).length, run: () => setLayout({ styles: {} }) },
           ] },
           'sep',
-          { label: 'Paragraph…', icon: 'paragraph', disabled: !writing, keys: ['keep with next', 'keep lines together', 'widow', 'orphan', 'page break before', 'indents', 'spacing', 'line and page breaks'], run: () => setParagraphOpen('indents') },
+          { label: 'Paragraph…', icon: 'paragraph', disabled: !writing, keys: ['keep with next', 'keep heading', 'keep lines together', 'widow', 'orphan', 'page break before', 'indents', 'spacing', 'line and page breaks'], run: () => setParagraphOpen('indents') },
           { label: 'Align and indent', icon: 'align', disabled: !writing, items: [
             ...(['left', 'center', 'right', 'justify'] as const).map((a) => ({ label: a === 'center' ? 'Align centre' : a === 'justify' ? 'Justify' : 'Align ' + a, icon: 'align' + (a === 'center' ? 'Centre' : a[0].toUpperCase() + a.slice(1)), hint: keyLabel(`Mod+Shift+${{ left: 'L', center: 'E', right: 'R', justify: 'J' }[a]}`), run: () => { editor.chain().focus().setTextAlign(a).run(); } })),
             'sep' as const,

@@ -163,7 +163,6 @@ try {
 
   // 6. Search the menus finds “keep with next”, which opens Paragraph on its page breaks.
   await d.keyboard.press('Alt+/');
-  const search = d.getByRole('dialog').filter({ has: d.getByRole('combobox') }).first();
   await d.keyboard.type('keep with next');
   await d.getByRole('option', { name: /Paragraph…/ }).first().waitFor();
   await d.keyboard.press('Enter');
@@ -172,7 +171,11 @@ try {
   await para.getByRole('checkbox', { name: /Keep with next/ }).waitFor();
   await shot(d, '5.01-paragraph-breaks');
   await para.getByRole('button', { name: 'Cancel' }).click();
-  void search;
+  // Everyday words find a command too: “read slowly” finds Line focus.
+  await d.keyboard.press('Alt+/');
+  await d.keyboard.type('read slowly');
+  await d.getByRole('option', { name: /Three lines/ }).first().waitFor();
+  await d.keyboard.press('Escape');
 
   // 7. The header is written on the page itself.
   await menuPick(d, 'Insert', 'Header and footer', 'Header');
