@@ -13,10 +13,14 @@ import { StudyHub } from './Modes';
 import { ImportCards, printCards } from './ImportPrint';
 import { AlsoRight, AnswerNotice } from './AnswerCheck';
 import { ModeTiles, SetHead, ShareDialog, StartSet, useSharedIn, WordList } from './SetPage';
-import { useProgress } from './study';
+import { useProgress, useVoice } from './study';
+import { InstrEditor } from '../editor/InstrEditor';
+import { CueLine, Words } from './CardText';
+import { cutDoc, findWords, gapOf, lineOf, listening, revealed, rolesOf, sidesOf, wordy, type Cue, type Sides } from './sides';
+import { isDoc } from './text';
 import type { Mode } from './Modes';
 import { UiIcon } from '../components/UiIcon';
-import { sizeOfCards, addCard, addRows, configOf, FIELD_TYPES, imageToData, plainOf, removeCard, reorder, saveConfig, setCell, STYLES, tagsOf, useCards, type Card, type CardValue, type Field, type FieldType, type FlashConfig, type FlashLook } from '../lib/flash';
+import { sizeOfCards, addCard, addRows, configOf, FIELD_TYPES, imageToData, plainOf, removeCard, reorder, saveConfig, setCell, setGap, STYLES, tagsOf, useCards, type Card, type CardValue, type Field, type FieldType, type FlashConfig, type FlashLook } from '../lib/flash';
 import { newId } from '../lib/tasks';
 import '../lib/extras.css';
 import { Chevron } from '../components/Chevron';
@@ -41,10 +45,15 @@ function Value({ field, v, big }: { field: Field; v: CardValue; big?: boolean })
   if (field.type === 'tag') return <span className="fc-tags">{tagsOf(v).map((t) => <span key={t} className="fc-tag">{t}</span>)}</span>;
   if (field.type === 'ipa') return <span className="fc-ipa">/{String(v).replace(/^\/|\/$/g, '')}/</span>;
   if (field.type === 'rich' && typeof v === 'object') return <span className="fc-rich"><TaskRenderer content={v as JSONContent} responses={{}} disabled /></span>;
+  // Words with language marks (word stress, weak forms, linking…), as the lesson shows them.
+  if (field.type === 'text' && isDoc(v)) return <span className={'fc-text fc-marked f-' + field.id}><TaskRenderer content={v} responses={{}} disabled /></span>;
   return <span className={'fc-text f-' + field.id}>{plainOf(v)}</span>;
 }
 
-function Face({ cfg, card, side, big }: { cfg: FlashConfig; card: Card; side: 'front' | 'back'; big?: boolean }) {
+// cue is the example as this side shows it: with the gap on the side that asks for the expression, with
+// the expression in bold on the side that shows it. A gap the teacher chose shows even when the
+// example is kept on the other side.
+function Face({ cfg, card, side, big, cue, exId }: { cfg: FlashConfig; card: Card; side: 'front' | 'back'; big?: boolean; cue?: Cue; exId?: string }) {
   const ids = side === 'front' ? cfg.front : cfg.back;
   const fields = ids.map((id) => cfg.fields.find((f) => f.id === id)).filter(Boolean) as Field[];
   const pic = fields.find((f) => f.type === 'image' && card.f[f.id]);
@@ -55,22 +64,28 @@ function Face({ cfg, card, side, big }: { cfg: FlashConfig; card: Card; side: 'f
       {pic && <span className="fc-pic">{<Value field={pic} v={card.f[pic.id]} big={big} />}</span>}
       <span className="fc-body">
         {rest.map((f) => (
-          <span key={f.id} className={'fc-field t-' + f.type + (f === first ? ' lead' : '')}>
-            <Value field={f} v={card.f[f.id]} big={big} />
+          <span key={f.id} className={'fc-field t-' + f.type + (f === first ? ' lead' : '') + (f.id === exId && cue ? ' fc-ex' : '')}>
+            {f.id === exId && cue ? <CueLine cue={cue} /> : <Value field={f} v={card.f[f.id]} big={big} />}
           </span>
         ))}
+        {cue && exId && !ids.includes(exId) && <span className="fc-field t-text fc-ex"><CueLine cue={cue} /></span>}
       </span>
     </span>
   );
 }
 
-export function FlashCard({ cfg, card, flipped, onFlip, big }: { cfg: FlashConfig; card: Card; flipped: boolean; onFlip?: () => void; big?: boolean }) {
+// sides and exId are given when the card is shown the other way round (Flashcards with “Answer with
+// the front”): the faces swap, the example and its gap stay with the card's own roles.
+export function FlashCard({ cfg, card, flipped, onFlip, big, sides, exId }: { cfg: FlashConfig; card: Card; flipped: boolean; onFlip?: () => void; big?: boolean; sides?: Sides; exId?: string }) {
   const l = cfg.look;
+  const s = sides ?? sidesOf(cfg, card);
+  const ex = exId ?? rolesOf(cfg).example;
   return (
     <span className={`fc s-${l.style} font-${l.font} size-${l.size} pic-${l.pic} al-${l.align}` + (flipped ? ' flipped' : '') + (big ? ' big' : '')} onClick={onFlip} role="button" tabIndex={0} aria-label={flipped ? 'Back of the card. Show the front' : 'Front of the card. Turn it over'} onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onFlip?.())}>
       <span className="fc-in">
-        <Face cfg={cfg} card={card} side="front" big={big} />
-        <Face cfg={cfg} card={card} side="back" big={big} />
+        <Face cfg={cfg} card={card} side="front" big={big} cue={s.frontCue} exId={ex} />
+        {/* The back is seen after the front: a gap there would hide words the learner has just read. */}
+        <Face cfg={cfg} card={card} side="back" big={big} cue={revealed(s.backCue)} exId={ex} />
       </span>
     </span>
   );
@@ -129,10 +144,35 @@ function MediaInput({ field, v, onSave }: { field: Field; v: CardValue; onSave: 
   );
 }
 
+// A text field with the lesson editor's language marks (src/editor/InstrEditor.tsx, its marks only).
+// The value stays plain text until a mark is added; then it is the marked document, and its words
+// are still what learners type.
+function MarkedInput({ field, v, onSave, autoFocus }: { field: Field; v: CardValue; onSave: (v: CardValue) => void; autoFocus?: boolean }) {
+  const pending = useRef<CardValue | undefined>(undefined);
+  const timer = useRef(0);
+  const save = useRef(onSave);
+  save.current = onSave;
+  const flush = () => {
+    window.clearTimeout(timer.current);
+    if (pending.current === undefined) return;
+    const x = pending.current;
+    pending.current = undefined;
+    save.current(x);
+  };
+  useEffect(() => () => flush(), []); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <span className="fs-marked">
+      <InstrEditor tools="marks" label={field.name} autoFocus={autoFocus} doc={isDoc(v) ? v : null} text={typeof v === 'string' ? v : ''} placeholder="Write here. Select words to mark stress, weak forms, linking…" onBlur={flush}
+        onChange={(d, text) => { pending.current = d ?? text; window.clearTimeout(timer.current); timer.current = window.setTimeout(flush, 700); }} />
+    </span>
+  );
+}
+
 function FieldInput({ field, v, onSave, autoFocus }: { field: Field; v: CardValue; onSave: (v: CardValue) => void; autoFocus?: boolean }) {
   const [t, setT] = useState(typeof v === 'string' ? v : plainOf(v));
   useEffect(() => setT(typeof v === 'string' ? v : plainOf(v)), [v]);
   if (field.type === 'image' || field.type === 'audio') return <MediaInput field={field} v={v} onSave={onSave} />;
+  if (field.type === 'text') return <MarkedInput field={field} v={v} onSave={onSave} autoFocus={autoFocus} />;
   if (field.type === 'ipa') return <IpaField value={t} onChange={(x) => (setT(x), onSave(x))} />;
   if (field.type === 'rich')
     return (
@@ -143,12 +183,81 @@ function FieldInput({ field, v, onSave, autoFocus }: { field: Field; v: CardValu
   return <input className="fs-in" value={t} autoFocus={autoFocus} placeholder={field.type === 'tag' ? 'Unit 3, verbs' : undefined} onChange={(e) => setT(e.target.value)} onBlur={() => t !== (typeof v === 'string' ? v : '') && onSave(t)} onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} />;
 }
 
+// A field's name and its input. A text field has a toolbar of its own, so it is a group, not a label:
+// a click on the name must not press a button in it.
+function FieldRow({ f, small, children }: { f: Field; small?: boolean; children: React.ReactNode }) {
+  const cls = 'fs-ce-field' + (small ? ' small' : '');
+  if (f.type === 'text' || f.type === 'rich') return <div className={cls} role="group" aria-label={f.name}><span>{f.name}</span>{children}</div>;
+  return <label className={cls}><span>{f.name}</span>{children}</label>;
+}
+
+// The gap in the example: the teacher selects words in the sentence and hides them. Learners asked for
+// the expression see the sentence with that gap and write the words. What they see is shown before
+// the gap is saved. Without a gap, the expression is hidden wherever it is in the example.
+function GapPicker({ set, cfg, card }: { set: string; cfg: FlashConfig; card: Card }) {
+  const r = rolesOf(cfg);
+  const ex = r.example!;
+  const line = lineOf(card.f[ex]);
+  const g = gapOf(card, ex);
+  const target = r.target ? plainOf(card.f[r.target] ?? null) : '';
+  const auto = !g && target ? findWords(line, target) : null;
+  const [draft, setDraft] = useState<{ text: string; at?: number } | null>(null);
+  if (!line.trim()) return null;
+  const hit = draft ? findWords(line, draft.text, draft.at) : g ? { start: g.start, end: g.end } : auto;
+  const preview = hit ? cutDoc(card.f[ex], hit.start, hit.end, 'gap') : null;
+  const seen = preview ? <span className="fs-gap-line"><Words t={lineOf(preview)} doc={preview} /></span> : null;
+  const pick = () => {
+    const sel = window.getSelection();
+    const text = sel?.toString().replace(/\s+/g, ' ').trim() ?? '';
+    if (!sel || !text) return void tell('Select the words in the example first, then hide them.');
+    // Where the selected words start in the sentence, so the right ones are hidden when they come twice.
+    let at: number | undefined;
+    const root = (sel.anchorNode instanceof Element ? sel.anchorNode : sel.anchorNode?.parentElement)?.closest('.ProseMirror');
+    if (root && sel.rangeCount) {
+      const before = document.createRange();
+      before.selectNodeContents(root);
+      before.setEnd(sel.getRangeAt(0).startContainer, sel.getRangeAt(0).startOffset);
+      at = before.toString().length;
+    }
+    setDraft({ text, at });
+  };
+  const save = () => {
+    if (!draft || !hit) return;
+    void setGap(set, card.id, { field: ex, text: line.slice(hit.start, hit.end), at: hit.start });
+    setDraft(null);
+  };
+  return (
+    <div className="fs-gap" role="group" aria-label="The gap in the example">
+      {draft ? (
+        <>
+          <label className="fs-gap-words"><span>Words to hide</span><input className="fs-in" value={draft.text} onChange={(e) => setDraft({ text: e.target.value })} /></label>
+          <span className="fs-gap-see"><span className="hint">Learners see</span>{seen ?? <span className="hint">Those words aren’t in the example.</span>}</span>
+          <span className="fs-gap-acts">
+            <button type="button" className="btn small-btn" onClick={() => setDraft(null)}>Cancel</button>
+            <button type="button" className="btn small-btn primary" disabled={!hit} onClick={save}>Save the gap</button>
+          </span>
+        </>
+      ) : (
+        <>
+          <span className="fs-gap-see"><span className="hint">{g ? <>Gap: <b>{g.text}</b>. Learners see</> : auto ? 'The expression is hidden in the example. Learners see' : 'No gap yet'}</span>{seen}</span>
+          <span className="fs-gap-acts">
+            <button type="button" className="btn small-btn" onMouseDown={(e) => e.preventDefault()} onClick={pick}>Hide the selected words</button>
+            {g && <button type="button" className="btn link small" onClick={() => void setGap(set, card.id, null)}>Remove the gap</button>}
+          </span>
+          {!g && <span className="hint">Select words in the example, then hide them. Learners asked for the expression see the sentence with that gap.</span>}
+        </>
+      )}
+    </div>
+  );
+}
+
 // Editing a card right where it is: the card opens up with its fields, front or back, in place.
 function CardEditor({ set, cfg, card, n, onClose }: { set: string; cfg: FlashConfig; card: Card; n: number; onClose: () => void }) {
   const [side, setSide] = useState<'front' | 'back'>('front');
   const ids = side === 'front' ? cfg.front : cfg.back;
   const on = ids.map((id) => cfg.fields.find((f) => f.id === id)).filter(Boolean) as Field[];
   const off = cfg.fields.filter((f) => !cfg.front.includes(f.id) && !cfg.back.includes(f.id));
+  const ex = rolesOf(cfg).example;
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     ref.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
@@ -169,11 +278,11 @@ function CardEditor({ set, cfg, card, n, onClose }: { set: string; cfg: FlashCon
         {on.length ? (
           on.map((f, i) => (
             <Fragment key={f.id}>
-              <label className="fs-ce-field">
-                <span>{f.name}</span>
+              <FieldRow f={f}>
                 <FieldInput field={f} v={card.f[f.id] ?? null} onSave={(v) => void setCell(set, card.id, f.id, v)} autoFocus={i === 0} />
-              </label>
-              {f.type === 'text' && <AlsoRight set={set} cfg={cfg} card={card} field={f.id} />}
+              </FieldRow>
+              {f.type === 'text' && f.id !== ex && <AlsoRight set={set} cfg={cfg} card={card} field={f.id} />}
+              {f.id === ex && <GapPicker set={set} cfg={cfg} card={card} />}
             </Fragment>
           ))
         ) : (
@@ -183,10 +292,12 @@ function CardEditor({ set, cfg, card, n, onClose }: { set: string; cfg: FlashCon
       {off.length > 0 && (
         <div className="fs-ce-more">
           {off.map((f) => (
-            <label key={f.id} className="fs-ce-field small">
-              <span>{f.name}</span>
-              <FieldInput field={f} v={card.f[f.id] ?? null} onSave={(v) => void setCell(set, card.id, f.id, v)} />
-            </label>
+            <Fragment key={f.id}>
+              <FieldRow f={f} small>
+                <FieldInput field={f} v={card.f[f.id] ?? null} onSave={(v) => void setCell(set, card.id, f.id, v)} />
+              </FieldRow>
+              {f.id === ex && <GapPicker set={set} cfg={cfg} card={card} />}
+            </Fragment>
           ))}
         </div>
       )}
@@ -265,7 +376,7 @@ function Table({ set, cfg, cards, canEdit, onChange }: { set: string; cfg: Flash
               <td className="fs-n">{r + 1}</td>
               {cfg.fields.map((f, k) => (
                 <td key={f.id} className={'t-' + f.type}>
-                  {textual(f) && canEdit ? (
+                  {textual(f) && canEdit && !isDoc(c.f[f.id]) ? (
                     <Cell v={plainOf(c.f[f.id] ?? null)} ipa={f.type === 'ipa'} onSave={(v) => void setCell(set, c.id, f.id, v)} onPaste={(e) => void paste(e, r, k)} />
                   ) : (
                     <button type="button" className="fs-cell-btn" onClick={() => canEdit && setEdit({ card: c, field: f })}>
@@ -428,7 +539,54 @@ function Cell({ v, ipa, onSave, onPaste }: { v: string; ipa?: boolean; onSave: (
 
 // ------------------------------------------------------------------ design: fields, sides, look
 
-function Design({ cfg, onChange, sample }: { cfg: FlashConfig; onChange: (c: FlashConfig) => void; sample?: Card }) {
+// What learners are asked: which field is the expression they write, its meaning and the example. IPA
+// and recordings are explained, with what this device can do for listening.
+function Asks({ cfg, onChange, cards }: { cfg: FlashConfig; onChange: (c: FlashConfig) => void; cards: Card[] }) {
+  const r = rolesOf(cfg);
+  const voice = useVoice();
+  const heard = listening(cfg, cards, voice);
+  const texts = cfg.fields.filter((f) => wordy(f));
+  // Firestore keeps no undefined: a role set back to the default is left out.
+  const setRole = (k: 'target' | 'meaning' | 'example', id: string) => {
+    const roles: Record<string, string | null> = { ...(cfg.roles ?? {}) };
+    if (id) roles[k] = id;
+    else if (k === 'example') roles[k] = null;
+    else delete roles[k];
+    onChange({ ...cfg, roles });
+  };
+  const pick = (k: 'target' | 'meaning' | 'example', label: string, none?: string) => (
+    <label className="fs-ask">
+      <span>{label}</span>
+      <NSelect value={r[k] ?? ''} onChange={(e) => setRole(k, e.target.value)} aria-label={label}>
+        {none !== undefined && <option value="">{none}</option>}
+        {texts.filter((f) => k === 'target' || f.id !== r.target).map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+      </NSelect>
+    </label>
+  );
+  const ipa = cfg.fields.find((f) => f.id === r.ipa);
+  const audio = cfg.fields.find((f) => f.id === r.audio);
+  const addExample = () => {
+    const id = cfg.fields.some((f) => f.id === 'example') ? 'f' + newId().slice(0, 6) : 'example';
+    onChange({ ...cfg, fields: [...cfg.fields, { id, name: 'Example', type: 'text' }], back: [...cfg.back, id], roles: { ...(cfg.roles ?? {}), example: id } });
+  };
+  return (
+    <section className="fs-asks" aria-label="What learners are asked">
+      <div className="fs-panel-head"><b>What learners are asked</b></div>
+      {texts.length ? pick('target', 'The expression learners write') : <span className="hint">Add a text field for the words learners write.</span>}
+      {texts.length > 1 && pick('meaning', 'Its meaning')}
+      {texts.length > 1 ? pick('example', 'Example sentence', 'No example') : null}
+      {cfg.fields.length < 12 && !r.example && <button type="button" className="btn small-btn" onClick={addExample}>+ Add an example field</button>}
+      <ul className="fs-ask-notes">
+        <li>{r.example ? 'When the expression is the answer, learners see the example with a gap. Choose the words to hide on each card.' : 'With an example sentence, learners can see the expression in use and fill a gap.'}</li>
+        <li>{ipa ? <><b>{ipa.name}</b> shows the IPA beside the expression. It’s never the answer to write.</> : 'Add a Phonemic script field to show IPA. It’s never the answer to write.'}</li>
+        <li>{audio ? <><b>{audio.name}</b>: {heard.recorded === 1 ? '1 card has' : `${heard.recorded} cards have`} a recording. </> : 'No recording field. '}
+          {voice ? 'Cards without a recording are read by a voice on this device in Listen and write.' : <>This device has no English voice, so Listen and write uses recordings only{heard.on ? '' : <> and is off for this set</>}.</>}</li>
+      </ul>
+    </section>
+  );
+}
+
+function Design({ cfg, onChange, sample, cards = [] }: { cfg: FlashConfig; onChange: (c: FlashConfig) => void; sample?: Card; cards?: Card[] }) {
   const setField = (id: string, p: Partial<Field>) => onChange({ ...cfg, fields: cfg.fields.map((f) => (f.id === id ? { ...f, ...p } : f)) });
   const side = (id: string, s: 'front' | 'back' | 'none') =>
     onChange({ ...cfg, front: s === 'front' ? [...cfg.front.filter((x) => x !== id), id] : cfg.front.filter((x) => x !== id), back: s === 'back' ? [...cfg.back.filter((x) => x !== id), id] : cfg.back.filter((x) => x !== id) });
@@ -482,6 +640,7 @@ function Design({ cfg, onChange, sample }: { cfg: FlashConfig; onChange: (c: Fla
         </button>
       )}
       <span className="hint">Hidden fields stay in the set for games and the table, but not on the cards.</span>
+      <Asks cfg={cfg} onChange={onChange} cards={cards} />
       <div className="fs-panel-head">
         <b>How the cards look</b>
       </div>
@@ -558,7 +717,7 @@ export function FlashSet({ d, canEdit }: { d: SharedDoc & { flash?: Partial<Flas
           </span>
             ) : null} />
           {canEdit && <AnswerNotice set={d.id} cfg={cur} cards={cards} />}
-          {cards.length > 0 && <ModeTiles set={d.id} cards={cards} onStudy={study} />}
+          {cards.length > 0 && <ModeTiles set={d.id} cfg={cur} cards={cards} onStudy={study} />}
         </>
       )}
       <div className="fs-bar">
@@ -569,7 +728,7 @@ export function FlashSet({ d, canEdit }: { d: SharedDoc & { flash?: Partial<Flas
             ['table', 'Table'],
             ['study', 'Study'],
           ] as const).map(([k, l]) => (
-            <button key={k} type="button" role="tab" aria-selected={view === k} className={view === k ? 'on' : ''} onClick={() => setView(k)}>
+            <button key={k} type="button" role="tab" aria-selected={view === k} className={view === k ? 'on' : ''} onClick={() => (setView(k), k !== 'cards' && setDesign(false))}>
               {l}
             </button>
           ))}
@@ -603,7 +762,7 @@ export function FlashSet({ d, canEdit }: { d: SharedDoc & { flash?: Partial<Flas
           {view === 'table' && <Table set={d.id} cfg={cur} cards={shown} canEdit={canEdit} onChange={change} />}
           {view === 'study' && <StudyHub key={start.n} start={start.mode} set={d.id} cfg={cur} cards={cards} owner={d.owner === auth.currentUser?.uid} />}
         </div>
-        {view === 'cards' && design && <Design cfg={cur} onChange={change} sample={cards[0]} />}
+        {view === 'cards' && design && <Design cfg={cur} onChange={change} sample={cards[0]} cards={cards} />}
       </div>
       {importing && <ImportCards set={d.id} cfg={cur} count={cards.length} quizlet={quizlet} onClose={() => (setImporting(false), setQuizlet(false))} />}
       {sharing && <ShareDialog set={d.id} title={d.title} onClose={() => setSharing(false)} />}
