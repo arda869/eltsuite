@@ -2974,7 +2974,7 @@ const J = {
     await axe(p,'Worksheet A and B',A11Y_FOUND);
     // All versions sits beside the worksheets and makes one PDF: Worksheet A, then B from a new page (SOW-002, 3.17).
     await ws.getByRole('radio',{name:'All versions',exact:true}).click();
-    await ws.getByText(/One file with Worksheet A and B\. Each version starts on a new page, with its letter and its own answer key\./).waitFor();
+    await ws.getByText(/One file with Worksheets A and B\. Each version starts on a new page, with its letter and its own answer key\./).waitFor();
     if(!await ws.getByRole('button',{name:'Word file (.docx)'}).isDisabled())throw Error('Word should make one worksheet at a time, not all versions');
     // In All versions the list has one line for each activity, with its letters: no version is left looking unticked.
     const lines=await ws.locator('.ws-tasks label').evaluateAll(ls=>ls.map(l=>({text:l.textContent.trim(),on:l.querySelector('input').checked})));

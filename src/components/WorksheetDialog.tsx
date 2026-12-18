@@ -231,7 +231,7 @@ export function WorksheetDialog({ classId, itemId, letter: startLetter = 'A', on
                 </span>
                 <span className="hint">
                   {all
-                    ? `One file with Worksheet ${letters.join(', ').replace(/, ([^,]*)$/, ' and $1')}. Each version starts on a new page, with its letter${key ? ' and its own answer key' : ''}. Word makes one worksheet at a time.`
+                    ? `One file with Worksheets ${letters.join(', ').replace(/, ([^,]*)$/, ' and $1')}. Each version starts on a new page, with its letter${key ? ' and its own answer key' : ''}. Word makes one worksheet at a time.`
                     : `Worksheet ${letter} has every activity’s ${letter} version. Activities without one print their A version.`}
                 </span>
               </div>
