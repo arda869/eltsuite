@@ -201,8 +201,20 @@ html:root body:has(.wn-back) :is(.sel-list, .ask-scrim) { z-index: 1470; }
 .pg-mark { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; font: 700 13px var(--sans); }
 .pg-right { background: color-mix(in srgb, var(--right) 16%, var(--paper)); color: var(--right); }
 .pg-wrong { background: color-mix(in srgb, var(--wrong) 14%, var(--paper)); color: var(--wrong); }
-.pg-open, .pg-part { background: var(--surface); color: var(--muted); }
+.pg-open { background: var(--surface); color: var(--muted); }
+.pg-part { background: color-mix(in srgb, var(--accent) 14%, var(--paper)); color: var(--accent-text); }
 .pg-none { color: var(--muted); }
+/* The grid: a row for each learner, a column for each activity; choose a mark to see the answer. */
+.pgt-wrap { flex: none; display: flex; flex-direction: column; gap: 8px; min-width: 0; overflow-x: auto; }
+.pgt { width: 100%; border-collapse: collapse; font: 13.5px/1.35 var(--sans); }
+.pgt th, .pgt td { padding: 8px; border-bottom: 1px solid var(--hair); text-align: center; vertical-align: middle; }
+.pgt thead th { font: 700 11.5px/1.3 var(--sans); letter-spacing: 0; text-transform: none; color: var(--muted); max-width: 140px; }
+.pgt th:first-child, .pgt td:first-child { text-align: left; }
+.pgt tbody th { font: 600 13.5px/1.35 var(--sans); letter-spacing: 0; text-transform: none; color: var(--ink); white-space: nowrap; }
+.pgt-cell { display: inline-grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 8px; background: none; cursor: pointer; }
+.pgt-cell:hover { background: color-mix(in srgb, var(--accent) 12%, var(--paper)); }
+.pgt-cell:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 1px; }
+.pgt-legend { margin: 0; font: 12px/1.5 var(--sans); color: var(--muted); }
 
 /* Toast: a small green message at the bottom centre. It never takes focus. */
 .wn-toast-wrap { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); z-index: 6000; transform: translateX(-50%); pointer-events: none; }

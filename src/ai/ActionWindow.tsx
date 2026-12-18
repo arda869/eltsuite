@@ -1,8 +1,11 @@
 import type { ReactNode } from 'react';
-import { VideoDialog } from '../video/VideoDialog';
-import { AiHeader } from './kit';
+import { AiMark } from '../components/AiMark';
+import { AssistWindow } from '../components/Window';
 import './review-windows.css';
 
-export function AIActionWindow({title,lede,header,children,onClose,onMinimise,minimised,closeDisabled=false}:{title:string;lede?:string;header?:ReactNode;children:ReactNode;onClose:()=>void;onMinimise:()=>void;minimised:boolean;closeDisabled?:boolean}) {
-  return <VideoDialog portal minimised={minimised} name={title} onClose={()=>{if(!closeDisabled)onClose();}}><div className="lesson-tool-dialog ai-action-window"><AiHeader title={title} lede={lede} onClose={onClose} onMinimise={onMinimise} closeDisabled={closeDisabled}>{header}</AiHeader><div className="ai-action-body">{children}</div></div></VideoDialog>;
+/** An AI window on the shared layout (board 08): what to change on the left, the draft on the
+ * right, the cost and the main buttons in the footer. Nothing changes until the teacher applies. */
+export function AIActionWindow({title,lede,header,ask,see,seeLabel,note,actions,onClose,onMinimise,minimised,closeDisabled=false,kicker='With AI',className=''}:{title:string;lede?:string;header?:ReactNode;ask:ReactNode;see:ReactNode;seeLabel?:ReactNode;note?:ReactNode;actions?:ReactNode;onClose:()=>void;onMinimise:()=>void;minimised:boolean;closeDisabled?:boolean;kicker?:string;className?:string}) {
+  return <AssistWindow kicker={<span className="ai-action-kicker"><AiMark size={14}/>{kicker}</span>} title={title} label={title} sub={lede} onClose={onClose} closeDisabled={closeDisabled} onMinimise={onMinimise} minimised={minimised} outsideCloses={false}
+    className={'lesson-tool-dialog ai-action-window '+className} ask={<>{header}{ask}</>} see={see} seeLabel={seeLabel} note={note} actions={actions}/>;
 }

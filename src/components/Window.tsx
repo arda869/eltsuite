@@ -182,12 +182,16 @@ export type WindowProps = {
   outsideCloses?: boolean;
   /** The window is a form: Enter in a field submits. */
   onSubmit?: () => void;
+  /** Something pasted anywhere in the window (a screenshot, say). */
+  onPaste?: (e: ReactClipboardEvent<HTMLElement>) => void;
+  /** Leave out the body (a window that is only its title and buttons). */
+  bare?: boolean;
   className?: string;
   bodyClassName?: string;
-  children: ReactNode;
+  children?: ReactNode;
 };
 
-export function Window({ title, kicker, sub, icon, color, label, onClose, closeDisabled, size = 'md', steady, note, actions, footer, head, headActions, initial, hidden, outsideCloses = true, onSubmit, className = '', bodyClassName = '', children }: WindowProps) {
+export function Window({ title, kicker, sub, icon, color, label, onClose, closeDisabled, size = 'md', steady, note, actions, footer, head, headActions, initial, hidden, outsideCloses = true, onSubmit, onPaste, bare, className = '', bodyClassName = '', children }: WindowProps) {
   const box = useRef<HTMLElement | null>(null);
   const id = useId();
   const close = () => { if (!closeDisabled) onClose(); };
@@ -200,19 +204,20 @@ export function Window({ title, kicker, sub, icon, color, label, onClose, closeD
     'aria-labelledby': label ? undefined : id + 't',
     'aria-label': label,
     onKeyDown,
+    onPaste,
   } as const;
   const inner = (
     <>
       <WinHead id={id + 't'} title={title} kicker={kicker} sub={sub} icon={icon} color={color} onClose={close} closeDisabled={closeDisabled}>{headActions}</WinHead>
       {head && <div className="wn-head-more">{head}</div>}
-      <div className={'wn-body ' + bodyClassName}>{children}</div>
+      {!bare && <div className={'wn-body ' + bodyClassName}>{children}</div>}
       {footer ?? ((note || actions) && <WinFoot note={note}>{actions}</WinFoot>)}
     </>
   );
   return createPortal(
     <div className={'wn-back' + (hidden ? ' wn-hidden' : '')} role="presentation" onMouseDown={(e) => { if (outsideCloses && e.target === e.currentTarget) close(); }}>
       {onSubmit
-        ? <form {...props} onSubmit={(e: FormEvent) => { e.preventDefault(); onSubmit(); }}>{inner}</form>
+        ? <form {...props} noValidate onSubmit={(e: FormEvent) => { e.preventDefault(); onSubmit(); }}>{inner}</form>
         : <section {...props}>{inner}</section>}
     </div>,
     document.body,
@@ -225,7 +230,7 @@ export type WinPlace<K extends string> = { k: K; label: string; about?: string; 
 
 /** The list down the left of a picker window or a steady dialog: one line each saying what it holds.
  * Up and Down (and Home, End) move and choose; it is a vertical tab list. */
-export function WinRail<K extends string>({ items, value, onChange, label, numbered, idFor }: { items: WinPlace<K>[]; value: K; onChange: (k: K) => void; label: string; numbered?: boolean; idFor?: (k: K) => string }) {
+export function WinRail<K extends string>({ items, value, onChange, label, numbered, idFor, tabIdFor }: { items: WinPlace<K>[]; value: K; onChange: (k: K) => void; label: string; numbered?: boolean; idFor?: (k: K) => string; tabIdFor?: (k: K) => string }) {
   const ref = useRef<HTMLElement>(null);
   const move = (to: number) => {
     const live = items.filter((i) => !i.disabled);
@@ -247,7 +252,7 @@ export function WinRail<K extends string>({ items, value, onChange, label, numbe
       move(step);
     }}>
       {items.map((s, i) => (
-        <button key={s.k} type="button" role="tab" id={idFor ? idFor(s.k) + '-tab' : undefined} aria-controls={idFor ? idFor(s.k) : undefined} aria-selected={s.k === value} tabIndex={s.k === value ? 0 : -1} disabled={s.disabled} className={'wn-ri' + (s.k === value ? ' on' : '')} onClick={() => onChange(s.k)}>
+        <button key={s.k} type="button" role="tab" id={tabIdFor ? tabIdFor(s.k) : idFor ? idFor(s.k) + '-tab' : undefined} aria-controls={idFor ? idFor(s.k) : undefined} aria-selected={s.k === value} tabIndex={s.k === value ? 0 : -1} disabled={s.disabled} className={'wn-ri' + (s.k === value ? ' on' : '')} onClick={() => onChange(s.k)}>
           {numbered ? <span className="wn-ri-n" aria-hidden="true">{i + 1}</span> : s.icon ? <span className="wn-ri-ic" aria-hidden="true"><UiIcon name={s.icon} size={17} /></span> : null}
           <span className="wn-ri-t"><b>{s.label}</b>{s.about && <small>{s.about}</small>}</span>
         </button>
@@ -531,7 +536,7 @@ export type ProgressMark = 'right' | 'wrong' | 'open' | 'none' | 'part';
  * are shown with no mark. */
 export const MARK_LABEL: Record<ProgressMark, string> = { right: 'Right', wrong: 'Needs another look', open: 'Open answer, not marked', none: 'Not started', part: 'Partly right' };
 export function ProgressMarkIcon({ mark }: { mark: ProgressMark }) {
-  return <span className={'pg-mark pg-' + mark} aria-hidden="true">{mark === 'right' ? '✓' : mark === 'wrong' ? '×' : mark === 'open' || mark === 'part' ? '–' : '·'}</span>;
+  return <span className={'pg-mark pg-' + mark} aria-hidden="true">{mark === 'right' ? '✓' : mark === 'wrong' ? '×' : mark === 'part' ? '~' : mark === 'open' ? '–' : '·'}</span>;
 }
 
 // ------------------------------------------------------------------ toast
