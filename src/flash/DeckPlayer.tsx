@@ -11,6 +11,7 @@ import { MODES, StudyHub } from './Modes';
 import { known, learning, sidesOf, summarise, type Progress } from './study';
 import { answersToCheck } from './scoring';
 import { deckDocId, forWho, mySets, takeDeck, useOf, WAYS, WHO, whoLabel, type Deck, type DeckUse, type DeckWho, type SetChoice } from './deck';
+import { DeckPreview, ListenNote } from './DeckPreview';
 import './modes.css';
 
 // One setup and one player for a flashcard set brought into a lesson (an element) or into a class
@@ -40,6 +41,7 @@ export function DeckSetup({ deck, use: useIn, onDeck, onUse }: { deck: Deck | nu
   const [text, setText] = useState('');
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
+  const [preview, setPreview] = useState(false);
   useEffect(() => { if (choosing && !sets) void mySets().then((l) => { setSets(l); if (!l.length) setHow('make'); }, () => setSets([])); }, [choosing, sets]);
   const rows = splitCards(text);
   async function make() {
@@ -141,7 +143,7 @@ export function DeckSetup({ deck, use: useIn, onDeck, onUse }: { deck: Deck | nu
               return (
                 <label key={w.k} className={'deck-way' + (use.ways.includes(w.k) ? ' on' : '') + (can ? '' : ' off')}>
                   <input type="checkbox" checked={use.ways.includes(w.k)} disabled={!can || (use.ways.length === 1 && use.ways.includes(w.k))} onChange={() => toggle(w.k)} />
-                  <span><strong>{w.label}</strong><span className="hint">{can ? w.about : 'For individual learners only: each learner’s cards come back on their own days.'}</span></span>
+                  <span><strong>{w.label}</strong><span className="hint">{can ? w.about : 'For individual learners only: each learner’s cards come back on their own days.'}{can && w.k === 'spell' && <> <ListenNote deck={deck} /></>}</span></span>
                 </label>
               );
             })}
@@ -159,6 +161,11 @@ export function DeckSetup({ deck, use: useIn, onDeck, onUse }: { deck: Deck | nu
               <button type="button" role="radio" aria-checked={use.ask === 'front'} className={use.ask === 'front' ? 'on' : ''} onClick={() => onUse({ ...use, ask: 'front' })}>The front</button>
             </span>
           </label>
+          <span className="deck-preview-row">
+            <button type="button" className="btn small-btn" onClick={() => setPreview(true)}><UiIcon name="videoEye" size={14} /> Preview what learners get</button>
+            <span className="hint">The prompt, the sound and the answer of each card, in each way you chose.</span>
+          </span>
+          {preview && <DeckPreview deck={deck} use={use} onClose={() => setPreview(false)} />}
         </>
       )}
     </div>
