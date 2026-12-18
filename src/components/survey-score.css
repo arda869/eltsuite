@@ -37,7 +37,7 @@
 
 /* Teacher: how many learners in each range, and each learner's result when names are kept */
 .sv-profile-bars .sv-bar-label small { color: var(--soft); font-variant-numeric: tabular-nums; }
-.sv-scores { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; font-size: 13px; }
+.sv-scores { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; font-size: 13px; }
 .sv-scores li { display: grid; grid-template-columns: minmax(0, 1fr) 40px minmax(0, 1fr); align-items: center; gap: 12px; min-height: 30px; padding: 4px 0; border-top: 1px solid var(--hair); }
 .sv-scores li:first-child { border-top: 0; }
 .sv-scores b { text-align: right; font-variant-numeric: tabular-nums; }

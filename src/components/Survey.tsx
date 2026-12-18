@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { downloadCsv, FACES, optionsOf, PROFILE_KEY, shareResults, submitSurvey, summarise, summariseScored, THUMBS, toCsv, useMySurvey, useResponses, useSharedResults, type QResult, type SurveyAnswer, type SurveyQ, type Summary } from '../lib/survey';
 import { cleanProfiles, isScored, profileFor, rangeText, surveyScore, type SurveyProfile } from '../lib/surveyScore';
 import './survey-score.css';
@@ -191,13 +191,15 @@ export function ProfileBars({ profiles, r }: { profiles: SurveyProfile[]; r?: QR
   );
 }
 
-export function ResultsView({ questions, summary, profiles }: { questions: SurveyQ[]; summary: Summary; profiles?: SurveyProfile[] }) {
+// who: for the teacher of a questionnaire that keeps names, each learner's result, under the ranges.
+export function ResultsView({ questions, summary, profiles, who }: { questions: SurveyQ[]; summary: Summary; profiles?: SurveyProfile[]; who?: ReactNode }) {
   return (
     <div className="sv-results">
       {profiles && summary[PROFILE_KEY] && (
         <div className="sv-res-q">
           <span className="sv-q-prompt">Results</span>
           <ProfileBars profiles={profiles} r={summary[PROFILE_KEY]} />
+          {who}
         </div>
       )}
       {questions.map((q, i) => (
@@ -346,21 +348,27 @@ export function TeacherResults({ classId, surveyId, questions, anonymous, title,
           CSV
         </button>
       </span>
-      <ResultsView questions={questions} summary={summary} profiles={profiles} />
-      {profiles && !anonymous && responses.length > 0 && (
-        <ul className="sv-scores" aria-label="Each learner’s result">
-          {responses.map((r) => {
-            const t = surveyScore(questions, r.answers), p = t.complete ? profileFor(profiles, t.score) : null;
-            return (
-              <li key={r.id}>
-                <span>{r.name || 'A learner'}</span>
-                <b>{t.complete ? t.score : '–'}</b>
-                <span>{t.complete ? p?.name.trim() || 'No range' : 'Not finished'}</span>
-              </li>
-            );
-          })}
-        </ul>
-      )}
+      <ResultsView
+        questions={questions}
+        summary={summary}
+        profiles={profiles}
+        who={
+          profiles && !anonymous && responses.length > 0 ? (
+            <ul className="sv-scores" aria-label="Each learner’s result">
+              {responses.map((r) => {
+                const t = surveyScore(questions, r.answers), p = t.complete ? profileFor(profiles, t.score) : null;
+                return (
+                  <li key={r.id}>
+                    <span>{r.name || 'A learner'}</span>
+                    <b>{t.complete ? t.score : '–'}</b>
+                    <span>{t.complete ? p?.name.trim() || 'No range' : 'Not finished'}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : undefined
+        }
+      />
       {profiles && anonymous && <span className="hint">Anonymous: you see how many learners are in each range, not who.</span>}
       {!profiles && !anonymous && responses.length > 0 && <span className="hint sv-who">From {responses.map((r) => (r.name ?? '').split(' ')[0]).filter(Boolean).join(', ')}</span>}
     </div>
