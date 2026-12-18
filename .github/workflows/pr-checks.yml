@@ -116,6 +116,8 @@ jobs:
         run: node test/pdf-ocr.mjs
       - name: Communicative teacher and learner journeys and print exports (Firebase simulated)
         run: node test/communicative-suite.mjs
+      - name: Pass and write and four-sided tiles on phones, in the editor and on paper (Firebase simulated)
+        run: node test/communicative-writing-puzzles-ui.mjs
       - name: Save communicative failure evidence
         if: failure()
         uses: actions/upload-artifact@v4
