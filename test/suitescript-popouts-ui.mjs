@@ -162,6 +162,12 @@ try {
   const own = page.getByRole('dialog', { name: 'Use your own AI' });
   await own.waitFor();
   assert.equal(await own.getByRole('radio', { name: /This task/ }).isChecked(), true, 'this task is the default');
+  // Keyboard: Tab stays inside the window.
+  await own.getByRole('textbox', { name: 'Say what you want' }).focus();
+  for (let i = 0; i < 24; i++) {
+    await page.keyboard.press(i % 6 === 5 ? 'Shift+Tab' : 'Tab');
+    assert.equal(await page.evaluate(() => document.activeElement?.closest('[role="dialog"]')?.getAttribute('aria-labelledby') ? 'inside' : document.activeElement?.outerHTML.slice(0, 120)), 'inside', 'focus stays in Use your own AI');
+  }
   await own.getByRole('textbox', { name: 'Say what you want' }).fill('Add two more problems. B1 adults, 20 minutes.');
   const copyButton = own.getByRole('button', { name: 'Copy for your AI' });
   await copyButton.click();
@@ -216,6 +222,7 @@ try {
   const body = page.locator('.task-editor .ProseMirror').first();
   await body.click({ button: 'right' });
   const menu = page.getByRole('menu');
+  await menu.getByRole('menuitem', { name: /Use your own AI…/ }).waitFor();
   const items = await menu.getByRole('menuitem').allInnerTexts();
   const copyAt = items.findIndex(item => item.startsWith('Copy as SuiteScript')), ownAt = items.findIndex(item => item.startsWith('Use your own AI…'));
   assert.ok(copyAt >= 0 && ownAt === copyAt + 1, 'Use your own AI… sits beside Copy as SuiteScript');
