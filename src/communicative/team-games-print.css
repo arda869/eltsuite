@@ -1,0 +1,48 @@
+/* =====================================================================================
+   Paper for back to the board, paired crossword and hangman (.pa-tg-), with pair-print.css.
+   The worksheet house style: Karla labels and numbers, Fraunces for what learners read and write,
+   the one accent used sparingly, warm grey hairlines, drawn answer space. mm and pt only.
+   ===================================================================================== */
+.pa-tg-sheet .pa-pair-head .pa-soft { flex: 1; text-align: right; }
+
+/* Back to the board: the word list and the points */
+.pa-tg-words { width: 100%; border-collapse: collapse; margin: 0 0 2mm; }
+.pa-tg-words th { padding: 1.6mm 2mm; border-bottom: .9pt solid var(--ink); font: 700 7.5pt Karla, sans-serif; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); text-align: left; }
+.pa-tg-words td { padding: 2.2mm 2mm; border-bottom: .5pt solid #d6d3cd; vertical-align: middle; }
+.pa-tg-words tr { break-inside: avoid; }
+.pa-tg-words .n { width: 6mm; font: 700 9pt Karla, sans-serif; color: var(--accent-ink); }
+.pa-tg-words td.s { font: 500 12pt/1.3 Fraunces, serif; }
+.pa-tg-words td.s .pa-picture { width: 18mm; height: 13mm; margin: 0 3mm 0 0; vertical-align: middle; }
+.pa-tg-words .w { width: 20mm; text-align: center; }
+.pa-tg-points { display: grid; grid-template-columns: repeat(auto-fit, minmax(60mm, 1fr)); gap: 4mm 8mm; }
+.pa-tg-points > div { display: flex; flex-direction: column; gap: 1.6mm; break-inside: avoid; }
+.pa-tg-tally { display: block; height: 14mm; border: .5pt solid #a9a49d; border-radius: 1.6mm; }
+
+/* Paired crossword: a grid for each half */
+.pa-tg-grid { border-collapse: collapse; width: auto; margin: 2mm auto 5mm; break-inside: avoid; }
+.pa-tg-grid td { position: relative; box-sizing: border-box; width: var(--pa-cell); height: var(--pa-cell); padding: 0; text-align: center; vertical-align: middle; }
+.pa-tg-grid td.on { border: .7pt solid #a9a49d; background: #fff; }
+.pa-tg-grid i { position: absolute; top: .5mm; left: .7mm; font: 700 5.6pt/1 Karla, sans-serif; font-style: normal; color: #66615b; }
+.pa-tg-grid b { font: 500 calc(var(--pa-cell) * .56) / 1 Fraunces, serif; color: var(--ink); }
+.pa-tg-clues { display: grid; grid-template-columns: 1fr 1fr; gap: 0 8mm; break-inside: avoid; }
+.pa-tg-clues ol { list-style: none; margin: 0; padding: 0; }
+.pa-tg-clues li { display: flex; gap: 2.4mm; margin: 0 0 1.8mm; break-inside: avoid; }
+.pa-tg-clues .n { flex: none; width: 5mm; font: 700 9pt/1.5 Karla, sans-serif; color: var(--accent-ink); }
+.pa-tg-clues b { font: 600 10.2pt/1.5 Fraunces, serif; letter-spacing: .04em; }
+.pa-tg-clues span:not(.n) { color: #66615b; }
+
+/* Hangman: one panel for each word */
+.pa-tg-hang { position: relative; display: grid; grid-template-columns: 22mm minmax(0, 1fr); gap: 5mm; align-items: start; margin: 0 0 4mm; padding: 4mm 4mm 3mm; border: .5pt solid #d6d3cd; border-radius: 2mm; break-inside: avoid; }
+.pa-tg-hang > .pa-chip { position: absolute; top: -2.5mm; left: 3mm; }
+.pa-tg-gallows { width: 22mm; height: 20mm; }
+.pa-tg-gallows path { fill: none; stroke: #66615b; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.pa-tg-dashes { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 2.4mm; min-height: 8mm; margin: 0 0 2.4mm; }
+.pa-tg-dashes .dash { width: 6mm; height: 7mm; border-bottom: .9pt solid var(--ink); }
+.pa-tg-dashes .gap { width: 4mm; }
+.pa-tg-dashes .mark { font: 500 13pt/1 Fraunces, serif; }
+.pa-tg-clue { margin: 0 0 2mm; font: 400 10.2pt/1.5 Fraunces, serif; }
+.pa-tg-clue .pa-label { margin-right: 1.6mm; }
+.pa-tg-hang .pa-picture { width: 26mm; height: 19mm; margin: 0 0 2mm; }
+.pa-tg-tried { display: flex; align-items: flex-end; gap: 2.4mm; margin: 0; }
+.pa-tg-tried .pa-answer-line { flex: 1; border-bottom-color: #a9a49d; }
+.pa-tg-sheet .pa-tg-hang:last-child { margin-bottom: 0; }

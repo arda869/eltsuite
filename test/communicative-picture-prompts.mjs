@@ -1,7 +1,7 @@
 // Every valid picture-only prompt must remain usable on teacher, learner and paper surfaces.
 import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
-const BASE='http://localhost:5197';
+const BASE=process.env.BASE_URL??'http://localhost:5197';
 const browser=await chromium.launch({headless:true,...(process.platform==='darwin'?{channel:'chrome'}:{})});
 const ctx=await browser.newContext({viewport:{width:1440,height:1000}}),t=await ctx.newPage(),a=await ctx.newPage();
 let current='setup';
@@ -14,11 +14,21 @@ try {
   chart.content[0].attrs.title='';
   chart.content[0].attrs.picture={src:'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="120" height="90"/>'),alt:'Synthetic picture'};
   if(!validateActivity(configFromNode(chart)).some(issue=>issue.field==='items.0.title'))throw Error('Guess my answers must reject a picture without a written prompt');
-  d.kinds=ACTIVITY_KINDS.filter(kind=>kind!=='guessChart');
+  // Back to the board, Paired crossword and Hangman are played with a word, so a card with only a picture is not valid.
+  // Back to the board and Hangman show a picture beside the word, so they are checked below with both.
+  const wordGames=['backToBoard','pairedCrossword','hangman'];
+  for(const kind of wordGames){
+   const node=communicativeFixture(kind);node.content.forEach(item=>{item.attrs.title='';item.attrs.picture=chart.content[0].attrs.picture;item.content=[{type:'paragraph'}];});
+   if(!validateActivity(configFromNode(node)).some(issue=>issue.field==='items.0'))throw Error(kind+' must reject a picture without a word');
+  }
+  d.kinds=ACTIVITY_KINDS.filter(kind=>kind!=='guessChart'&&kind!=='pairedCrossword');
+  // Compare two accounts and Case conference are played in the class groups.
+  const roster=Object.keys(JSON.parse(localStorage.getItem('mockfs'))).filter(k=>k.startsWith(`classes/${d.classId}/learners/`)).map(k=>k.split('/').pop());
+  await fs.setDoc(fs.doc({},`classes/${d.classId}/groupSets/pictures`),{name:'Pictures',groups:[{id:'all',name:'Everyone',members:roster}]});await fs.setDoc(fs.doc({},`classes/${d.classId}/live/state`),{groupSetId:'pictures'},{merge:true});
   for(const [n,kind]of d.kinds.entries()){
    const node=communicativeFixture(kind);node.content.forEach((item,i)=>{
     const src='data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="120" height="90"><rect width="120" height="90" fill="hsl(${i*57},40%,50%)"/><circle cx="60" cy="45" r="20" fill="white"/></svg>`);
-    item.attrs.picture={src,alt:`Synthetic ${kind} picture ${i+1}`,fit:'contain'};item.content=[{type:'paragraph'}];if(!item.attrs.special)item.attrs.title='';if(['memory','dominoes'].includes(kind)){item.attrs.match='';item.attrs.matchPicture={src,alt:`Synthetic matching picture ${i+1}`,fit:'contain'};}
+    item.attrs.picture={src,alt:`Synthetic ${kind} picture ${i+1}`,fit:'contain'};item.content=[{type:'paragraph'}];if(!item.attrs.special&&!wordGames.includes(kind))item.attrs.title='';if(['memory','dominoes','findPartner'].includes(kind)){item.attrs.match='';item.attrs.matchPicture={src,alt:`Synthetic matching picture ${i+1}`,fit:'contain'};}
    });
    const config=configFromNode(node),issues=validateActivity(config);if(issues.length)throw Error(kind+': '+JSON.stringify(issues));const paper=printActivity(config).map(p=>p.html).join('');if(kind!=='speaking'&&!paper.includes('Synthetic '+kind+' picture'))throw Error(kind+' omitted picture on paper');
    await addTask(d.classId,d.itemId,n,'task',{title:'Pictures '+kind,instructions:'Use the pictures.',content:{type:'doc',content:[node]}});
@@ -27,7 +37,14 @@ try {
  });
  await Promise.all([t.goto(`${BASE}/class/${d.classId}/lesson/${d.itemId}?as=teacher`),a.goto(`${BASE}/learn/${d.itemId}?as=Mia`)]);await t.locator('.mode-btn').click();await t.getByRole('menuitemradio',{name:/Teaching/}).click();
  for(const kind of d.kinds){
-  current=kind;for(const p of [t,a])await p.getByRole('button',{name:new RegExp('Pictures '+kind+'(?:$|\\s)')}).first().click();await t.getByRole('button',{name:'Start the activity',exact:true}).click();await a.locator('.ca-kind-'+kind).waitFor();await a.locator('.ca-wait').waitFor({state:'hidden'});
+  current=kind;for(const p of [t,a])await p.getByRole('button',{name:new RegExp('Pictures '+kind+'(?:$|\\s)')}).first().click();await t.getByRole('button',{name:'Start the activity',exact:true}).click();await a.locator('.ca-kind-'+kind).waitFor();if(kind==='sealedBids')await t.getByRole('button',{name:'Open bidding',exact:true}).click();
+  if(kind==='backToBoard'){
+   // The word is covered until the teacher shows it, and the guesser gets no picture of it. So this learner explains.
+   await a.locator('.ca-tg-guessing, .ca-wait').first().waitFor();assert.equal(await a.locator('.ca-kind-backToBoard img').count(),0);
+   if(await a.locator('.ca-tg-guessing').isVisible()){await t.getByRole('button',{name:'Guesser',exact:true}).click();await t.getByRole('listbox',{name:'Guesser'}).getByRole('option').filter({hasNotText:/^Mia/}).first().click();await a.locator('.ca-wait').waitFor();}
+   await t.getByRole('button',{name:'Show the word',exact:true}).click();
+  }
+  await a.locator('.ca-wait').waitFor({state:'hidden'});
   if(kind==='memory')await a.locator('.ca-mcard').first().click();
   if(kind==='speaking')await a.locator('.ca-timer').waitFor();
   else await a.waitForFunction(kind=>[...document.querySelectorAll('.ca-kind-'+kind+' img')].some(i=>i.complete&&i.naturalWidth>0),kind);
@@ -36,6 +53,6 @@ try {
   }
   if(kind==='cue'){await t.getByRole('button',{name:'Give everyone the same card'}).click();const labels=await t.getByRole('listbox',{name:'Give everyone the same card'}).getByRole('option').allTextContents();assert.ok(labels.length>3);for(const label of labels)assert.ok(label.trim(),'Card choice must be named');await t.keyboard.press('Escape');}
   if(kind==='findSomeone')assert.match(await t.locator('.ca-class-summary').innerText(),/Synthetic findSomeone picture/);
-  console.log('PASS picture-only '+kind+': '+(kind==='speaking'?'timer-only learner view':'decoded learner prompt')+', teacher controls and print markup');
+  console.log('PASS '+(['backToBoard','hangman'].includes(kind)?'picture with its word ':'picture-only ')+kind+': '+(kind==='speaking'?'timer-only learner view':'decoded learner prompt')+', teacher controls and print markup');
  }
 } catch(e){console.error('Picture-only case failed:',current);throw e;} finally{await browser.close();}

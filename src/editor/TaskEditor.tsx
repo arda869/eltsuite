@@ -4,6 +4,7 @@ import { PageBreak } from '../collab/DocumentStructure';
 import { dropSourceNumbers } from '../lib/olNumbers';
 import {savePrivateActivityPicture} from '../communicative/privatePictures';
 import { CommunicativeActivity, ActivityCardAttributes, COMMUNICATIVE_INSERTS } from '../communicative/ActivityEditor';
+import { PairCardAttributes } from '../communicative/PairActivitySettings';
 import { GameNode } from '../quiz/LegacyGameNode';
 import { GameBlock } from '../quiz/GameBlockNode';
 import { InvestigationNode } from '../linguistics/InvestigationNode';
@@ -621,6 +622,7 @@ export function TaskEditor({ content, onChange, places = [], classmates = [], cl
       RandomPick,
       PickCard,
       ActivityCardAttributes,
+      PairCardAttributes,
       jsonClip(CommunicativeActivity, 'div', 'data-communicative-activity').extend({renderHTML:({node})=>['div',{'data-communicative-activity':'','data-attrs':JSON.stringify(node.attrs)},0]}),
       Definition,
       Highlight,

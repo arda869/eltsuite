@@ -1,4 +1,5 @@
 import {splitKey} from '../lib/questions';
+import { pairConfigForLearner, pairStart, pairStateForLearner, pairTransition, type PairAction, type PairState } from './pairActivities';
 import { bingoCards, bingoClaim, checkDominoes, dominoTiles, shuffled, validateActivity, type ActivityConfig, type Participant, boardJumps, boardStyleOf, boardMoverOf, mazeStart, mazeFinish, mazeAdjacent, hasActivityKey } from './model';
 
 export type ActivityState = {
@@ -30,7 +31,7 @@ export type ActivityState = {
   hands?: Record<string, string[]>; line?: string[]; finished?: string[];
   // Dominoes on your own: each learner's own line.
   lines?: Record<string, string[]>;
-};
+} & PairState;
 export type ActivityAction =
   | { type: 'start' | 'reveal' | 'end' | 'reset' | 'settle' | 'nextTurn' | 'claim' | 'agree' | 'check' | 'skip' | 'gotIt' | 'swap' | 'timerElapsed' }
   | { type: 'roll'; die: number; coin?: 'heads' | 'tails' }
@@ -50,7 +51,8 @@ export type ActivityAction =
   | { type: 'mazeRestart' | 'checkResponse' | 'finishResponse' }
   | { type: 'logicMark'; row: number; col: number }
   | { type: 'clue'; itemId: string }
-  | { type: 'submitForm'; values: Record<string, string> };
+  | { type: 'submitForm'; values: Record<string, string> }
+  | PairAction;
 export type ActivityActor = { id: string; teacher: boolean };
 
 export function initialActivity(c: ActivityConfig, people: Participant[], random: () => number = Math.random): ActivityState {
@@ -127,6 +129,7 @@ export function transition(c: ActivityConfig, state: ActivityState, a: ActivityA
         s.assignments = Object.fromEntries(s.people.map((p, n) => [p.id, [items[n % items.length].id]]));
       }
       if (c.kind === 'spot') s.assignments = Object.fromEntries(s.people.map((p, n) => [p.id, [String(n % 2)]]));
+      pairStart(c, s, random);
       break;
     case 'reset': teacherOnly(); s = initialActivity(c, s.people, random); break;
     case 'reveal': teacherOnly(); s.phase = 'revealed'; if(['strips','dominoes'].includes(c.kind)){s.order=c.items.map(i=>i.id);s.correct=true;s.checked=true;}if(c.kind==='memory')s.faceUp=[...s.deck];break;
@@ -370,7 +373,7 @@ export function transition(c: ActivityConfig, state: ActivityState, a: ActivityA
       if (!['speaking', 'taboo'].includes(c.kind) || !['running', 'ended'].includes(s.phase)) throw new Error('Start the speaking turns first.');
       advance(); s.round++; s.phase = 'running'; s.startedAt = now; s.endsAt = now + (c.settings.seconds ?? 60) * 1000; break;
     default:
-      throw new Error('Choose an available action.');
+      if (!pairTransition(c, state, s, a, actor)) throw new Error('Choose an available action.');
   }
   if (!actor.teacher) s.actorRevisions = { ...s.actorRevisions, [actor.id]: (state.actorRevisions?.[actor.id] ?? 0) + 1 };
   s.seq = state.seq + 1;
@@ -413,6 +416,7 @@ export function stateForLearner(c: ActivityConfig, s: ActivityState, learnerId: 
     out.currentCall = visibility === 'current' ? s.currentCall : null;
     out.called = visibility === 'list' ? [...s.called] : visibility === 'current' && s.currentCall ? [s.currentCall] : [];
   }
+  pairStateForLearner(c, s, learnerId, out);
   return out;
 }
 
@@ -440,6 +444,7 @@ export function configForLearner(c: ActivityConfig, s: ActivityState, learnerId:
     out.items=s.order.map(id=>out.items.find(item=>item.id===id)!).filter(Boolean).map(item=>{const tile=tiles.find(t=>t.id===item.id)!;return {...item,title:tile.left,picture:tile.leftPicture,content:[],match:undefined,matchPicture:undefined,dominoRight:{text:tile.right,...(tile.rightPicture?{picture:tile.rightPicture}:{})}};});
   }
   if (c.kind==='strips'&&s.phase!=='revealed') out.items=s.order.map(id=>out.items.find(item=>item.id===id)!).filter(Boolean);
+  pairConfigForLearner(c, s, learnerId, out);
   if (s.phase === 'revealed') return out;
   if (c.kind === 'cue') out.items = out.items.filter(i => s.assignments[learnerId]?.includes(i.id));
   if (c.kind === 'taboo') out.items = currentPerson(s)?.id === learnerId ? out.items.slice(s.cardIndex, s.cardIndex + 1) : [];

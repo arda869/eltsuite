@@ -1,5 +1,6 @@
 import { hasActivityKey, plainText, type ActivityConfig } from './model';
 import type { ActivityState } from './state';
+import { pairResult } from './pairActivities';
 
 export type ActivityResult = { status: 'finished' | 'playing' | 'notStarted'; done: number; total: number; correct: boolean | null; details: { label: string; value: string; correct?: boolean }[] };
 
@@ -58,6 +59,7 @@ export function activityResult(c: ActivityConfig, s: ActivityState, person: stri
       total = c.items.length; done = s.cardIndex; finished = s.phase === 'ended'; details.push({ label: 'Score', value: String(s.scores[s.people.find(p => p.id === person)?.teamId ?? person] ?? 0) }); break;
     case 'speaking':
       total = 1; done = Number(finished); details.push({ label: 'Timer', value: 'Each device runs its own timer.' }); break;
+    default: { const r = pairResult(c, s, person, title); done = r.done; total = r.total; finished = r.finished; correct = r.correct; details.push(...r.details); }
   }
   if (check) correct = check.correct;
   if (!hasActivityKey(c)) correct = null;

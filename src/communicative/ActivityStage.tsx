@@ -13,6 +13,8 @@ import { NSelect } from '../components/Select';
 import { DominoTable } from './Dominoes';
 import { Die3D, FreeBoard, Pawns } from './BoardPieces';
 import { GuessChart } from './GuessChart';
+import { PairStage } from './PairStage';
+import { PAIR_REVEAL_LABEL } from './pairActivities';
 import { useImageSrc } from '../editor/PackNode';
 import { ACTIVITY_LABELS, BOARD_RULE, FREE_BOARDS, boardArt, boardLayout, boardMoverOf, boardStyleOf, boardSpecialLabel, boardSpecialIcon, dominoTiles, plainText, type ActivityConfig, type ActivityPicture, type ActivityItem, type Participant } from './model';
 import { GameBox, GameBoxOpening, GameBoxWaiting, useOpening } from './GameBox';
@@ -334,11 +336,14 @@ export function ActivityStage({ config: c, state: s, selfId, teacher = false, se
     case 'speaking':
       inner = <SimpleTimer config={c} teacher={teacher} />;
       break;
+    case 'sealedBids': case 'compareAccounts': case 'findPartner': case 'caseConference': case 'backToBoard': case 'pairedCrossword': case 'hangman':
+      inner = <PairStage c={c} s={s} selfId={selfId} teacher={teacher} canAct={canAct} send={send} body={body} picture={picture => <SpotPicture picture={picture} />} avatar={avatar} Private={Private} Wait={Wait} />;
+      break;
   }
   // A one-line timer is just the timer: no frame, no header, no waiting for the teacher to press Start.
   if (c.kind === 'speaking' && c.settings.timerSize === 'inline') return <section className={`ca ca-kind-speaking ca-inline ca-pal-${c.settings.colours ?? 'class'}`} aria-label={ACTIVITY_LABELS[c.kind]}><SimpleTimer config={c} teacher={teacher} /></section>;
   return <MediaClass.Provider value={classId}><section ref={flipBox} className={`ca ca-kind-${c.kind} ca-pal-${c.settings.colours ?? 'class'}`} aria-label={ACTIVITY_LABELS[c.kind]}>
-    {teacher && <div className="ca-run"><span className={`ca-state ${running ? 'live' : ''}`}><i aria-hidden="true" />{s.phase === 'ready' ? 'Ready' : running ? 'Running' : s.phase === 'revealed' ? 'Comparing' : 'Ended'}</span><button type="button" className="btn small-btn" disabled={busy} onClick={() => send({ type: 'reset' })}>Reset</button>{running && <button type="button" className="btn small-btn" disabled={busy} onClick={() => send({ type: 'end' })}>End</button>}{(!running||['cue','spot','opinion','strips','dominoes','memory','bingo','ranking','languageMaze','logicGrid','formFill'].includes(c.kind))&&<button type="button" className="btn primary ca-next" disabled={busy} onClick={() => send({ type: s.phase === 'ready' ? 'start' : running ? 'reveal' : 'reset' })}>{s.phase === 'ready' ? 'Start' : running ? (['cue','spot'].includes(c.kind)?'Compare versions':c.kind==='opinion'?'Reveal positions':['strips','dominoes'].includes(c.kind)?'Show correct order':c.kind==='memory'?'Reveal cards':c.kind==='bingo'?'Reveal calls':c.kind==='ranking'?'Compare rankings':'Show results') : 'Play again'}</button>}{c.kind === 'taboo' && s.phase !== 'ready' && <button type="button" className="btn" disabled={busy} onClick={() => send({ type: 'swap' })}>Swap roles</button>}</div>}
+    {teacher && <div className="ca-run"><span className={`ca-state ${running ? 'live' : ''}`}><i aria-hidden="true" />{s.phase === 'ready' ? 'Ready' : running ? 'Running' : s.phase === 'revealed' ? 'Comparing' : 'Ended'}</span><button type="button" className="btn small-btn" disabled={busy} onClick={() => send({ type: 'reset' })}>Reset</button>{running && <button type="button" className="btn small-btn" disabled={busy} onClick={() => send({ type: 'end' })}>End</button>}{(!running||['cue','spot','opinion','strips','dominoes','memory','bingo','ranking','languageMaze','logicGrid','formFill'].includes(c.kind)||c.kind in PAIR_REVEAL_LABEL)&&<button type="button" className="btn primary ca-next" disabled={busy} onClick={() => send({ type: s.phase === 'ready' ? 'start' : running ? 'reveal' : 'reset' })}>{s.phase === 'ready' ? 'Start' : running ? (['cue','spot'].includes(c.kind)?'Compare versions':c.kind==='opinion'?'Reveal positions':['strips','dominoes'].includes(c.kind)?'Show correct order':c.kind==='memory'?'Reveal cards':c.kind==='bingo'?'Reveal calls':c.kind==='ranking'?'Compare rankings':PAIR_REVEAL_LABEL[c.kind as keyof typeof PAIR_REVEAL_LABEL]??'Show results') : 'Play again'}</button>}{c.kind === 'taboo' && s.phase !== 'ready' && <button type="button" className="btn" disabled={busy} onClick={() => send({ type: 'swap' })}>Swap roles</button>}</div>}
     <div className="ca-head ca-head-row"><span className="eyebrow accent">{ACTIVITY_LABELS[c.kind]}</span><span className="ca-you">{teacher ? 'Teacher view' : <>With {s.people.filter(p => p.id !== selfId).map(p => p.name).join(', ') || 'your class'}</>}</span>{c.settings.noCorrectAnswer && <span className="ca-nca">No correct answer</span>}</div>
         {error && <p role="alert" className="ca-error">{error}</p>}
     {turn}

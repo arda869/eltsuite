@@ -644,7 +644,8 @@ function Pairs({ id, data, value, onChange, result, locked, num, hideAnswers }: 
 }
 
 // Crossword: the clues, and a grid to type letters into.
-function Crossword({ id, data, value, onChange, result, locked, num, hideAnswers }: Props) {
+// Also the paired crossword's grid (src/communicative): there `given` holds the letters a learner's own words put in the grid.
+export function Crossword({ id, data, value, onChange, result, locked, num, hideAnswers, given }: Pick<Props, 'id' | 'data' | 'value' | 'onChange' | 'result' | 'locked' | 'num' | 'hideAnswers'> & { given?: Record<string, string> }) {
   const rows: number = data.rows ?? 0;
   const cols: number = data.cols ?? 0;
   const clues: { n: number; dir: string; row: number; col: number; len: number; clue: string }[] = data.clues ?? [];
@@ -663,11 +664,17 @@ function Crossword({ id, data, value, onChange, result, locked, num, hideAnswers
   const answerCells = result ? (Object.fromEntries((result.k.layout ?? []).flatMap((p: Placed) => Array.from({ length: p.word.length }, (_, i) => [(p.dir === 'across' ? p.row : p.row + i) + ',' + (p.dir === 'across' ? p.col + i : p.col), p.word[i]]))) as Record<string, string>) : {};
   const ok = (k: string) => (cells[k] ?? '').toUpperCase() === (answerCells[k] ?? '').toUpperCase();
   const move = (r: number, c: number, dir: string, step: number) => {
-    const nr = dir === 'across' ? r : r + step;
-    const nc = dir === 'across' ? c + step : c;
-    const next = document.querySelector<HTMLInputElement>(`[data-cw="${id}"] input[data-rc="${nr},${nc}"]`);
-    next?.focus();
-    next?.select();
+    // Squares with a given letter have nothing to type, so the cursor goes past them.
+    for (let n = 1; n <= Math.max(rows, cols); n++) {
+      const nr = dir === 'across' ? r : r + step * n;
+      const nc = dir === 'across' ? c + step * n : c;
+      if (!given?.[nr + ',' + nc]) {
+        const next = document.querySelector<HTMLInputElement>(`[data-cw="${id}"] input[data-rc="${nr},${nc}"]`);
+        next?.focus();
+        next?.select();
+        return;
+      }
+    }
   };
   return (
     <div className="pq-cw" data-cw={id}>
@@ -686,6 +693,8 @@ function Crossword({ id, data, value, onChange, result, locked, num, hideAnswers
                 {g.n && <i className="pq-cw-n">{g.n}</i>}
                 {result ? (
                   <b className={ok(k) ? '' : 'pen'}>{cells[k] ?? ''}</b>
+                ) : given?.[k] ? (
+                  <b className="given" aria-label={`Row ${r + 1}, column ${c + 1}: ${given[k]}`}>{given[k]}</b>
                 ) : (
                   <input
                     data-rc={k}

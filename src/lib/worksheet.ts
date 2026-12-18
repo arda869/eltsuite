@@ -1,5 +1,6 @@
 import { refreshRefs, refTargets, refText, resolveRef, type RefAttrs } from './identity';
 import { configFromNode, type ActivityConfig } from '../communicative/model';
+import { gameAnswerKey } from '../communicative/gameModel';
 import { CRITERIA, DEVELOPMENT_FORMS, RATINGS, TT_KINDS, type TTKind, type TTField } from '../training/formDefinitions';
 import { studioDefinition } from '../coach/studioForms';
 import { credit } from './brand';
@@ -639,6 +640,8 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
       }
       case 'communicativeActivity': {
         const config = configFromNode(node); activities.push(config);
+        // Hangman words and both crossword halves go to the answer key, for the teacher only.
+        for (const entry of gameAnswerKey(config)) answers.push({ n: 0, ...entry });
         for (const item of config.items) activityBlocks[item.id] = flattenTask({title: '',content: {type: 'doc',content: item.content ?? []}},lessonStyle).blocks;
         return;
       }

@@ -20,6 +20,7 @@ import { NoteFields } from './NoteFields';
 import { Grip } from './nodes';
 import { ExampleToggle } from './ExampleToggle';
 import { PIC_QUALITY, shrinkPicture as shrink, type PicQuality } from '../lib/picturePrepare';
+import { pairedCrosswordFromWords } from '../communicative/TeamGameSettings';
 export { PIC_QUALITY, preparePicture } from '../lib/picturePrepare';
 export type { PicQuality } from '../lib/picturePrepare';
 
@@ -656,6 +657,16 @@ function PackView(props: NodeViewProps) {
   const kind = node.attrs.kind as PackKind;
   const d: Data = node.attrs.data ?? newPackData(kind);
   const set = (p: Data) => updateAttributes({ data: { ...d, ...p } });
+  // The paired option of a crossword: the same words as a Paired crossword activity, added under this one.
+  // Offered where activities can be added, and not inside another activity.
+  const pairedAt = () => {
+    const pos = getPos();
+    if (kind !== 'crossword' || typeof pos !== 'number' || !editor.schema.nodes.communicativeActivity) return null;
+    const $pos = editor.state.doc.resolve(pos);
+    for (let depth = $pos.depth; depth > 0; depth--) if ($pos.node(depth).type.name === 'communicativeActivity') return null;
+    return pos + node.nodeSize;
+  };
+  const makePaired = () => { const at = pairedAt(); if (at !== null) editor.chain().focus().insertContentAt(at, [pairedCrosswordFromWords(d.words ?? []), { type: 'paragraph' }]).run(); };
   return (
     <NodeViewWrapper className={'block-node q-block pq-node' + (selected ? ' is-selected' : '')} contentEditable={false} data-kind={kind}>
       <div className={'mcq-tools' + (node.attrs.example ? ' is-example' : '')}>
@@ -668,6 +679,7 @@ function PackView(props: NodeViewProps) {
       </div>
       <div className="pq-edit">
         <Editor kind={kind} d={d} set={set} />
+        {pairedAt() !== null && <div className="pq-row pq-paired"><button type="button" className="btn small-btn" onClick={makePaired}>Make a paired crossword</button><span className="hint">Adds a Paired crossword below with these words. Learner A gets the across words and learner B the down words.</span></div>}
       </div>
       {kind !== 'speaking' && <><NoCorrectAnswer on={!!node.attrs.noCorrectAnswer} onChange={v => updateAttributes({ noCorrectAnswer: v })} /><NoteFields hint={node.attrs.hint ?? ''} feedback={node.attrs.feedback ?? ''} onSave={(p) => updateAttributes(p)} /></>}
     </NodeViewWrapper>

@@ -90,6 +90,7 @@ import { ModeMenu, type Mode } from '../components/ModeMenu';
 import { canPrint, canTryAsLearner, modeOfItem } from '../lib/lessonMode';
 import { switchLessonMode } from '../lib/lessonModeSwitch';
 import { LessonModeSwitch } from '../components/LessonModeSwitch';
+import { LessonModeContext } from '../lib/lessonModeContext';
 import { ViewAsLearner } from '../components/ViewAsLearner';
 import { Avatar } from '../components/avatars';
 import { ClassAvatarsContext, useLearnerAvatars } from '../lib/avatars';
@@ -1434,6 +1435,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
   return (
     <ClassAvatarsContext.Provider value={classAvatars}>
     <RefsContext.Provider value={refsValue}>
+    <LessonModeContext.Provider value={lessonMode ?? undefined}>
     <div className={isFile ? 'classes-shell lesson-file-shell' : 'shell wide classes-shell'} data-lesson-style={lessonStyleOf(c)} data-coach-task-id={task?.id ?? ''} data-spelling={JSON.stringify([c?.spelling])} style={{ ['--accent' as string]: th.accent, ['--accent-text' as string]: th.text }}>
       {isFile && file && headerSlot && createPortal(<div className="lf-header-controls">
         {saveState}
@@ -2099,6 +2101,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
       )}
       {idOpen && task && <IdentityDialog value={task.identity} used={lessonIdentities(tasks)} onSave={(v, scope) => void saveIdentity(v, scope)} onClose={() => setIdOpen(false)} />}
     </div>
+    </LessonModeContext.Provider>
     </RefsContext.Provider>
     </ClassAvatarsContext.Provider>
   );
