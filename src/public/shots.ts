@@ -44,7 +44,7 @@ export const HOME = {
   paper: { ...SHOTS.h1Paper, crop: [0, 0, 1240, 1100], size: [1240, 1755] } as Shot,
   t1: cut(SHOTS.t1, 280, 150, 780, 400),
   t2: cut(SHOTS.t2, 250, 70, 900, 562),
-  t3: cut(SHOTS.t3, 20, 230, 1400, 350),
+  t3: cut(SHOTS.t3, 20, 254, 1400, 350),
   t4: cut(SHOTS.t4, 240, 64, 1020, 637),
   t5: cut(SHOTS.t5, 560, 40, 880, 550),
   t6: cut(SHOTS.t6, 190, 80, 1060, 640),

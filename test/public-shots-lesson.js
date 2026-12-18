@@ -46,7 +46,10 @@ export const BOARD = {
   ] },
 };
 
-// A true information gap: each learner has what the other is missing.
+// A true information gap, both ways. Both learners have every name and topic, so they can ask
+// “What does Sam think about working from home? Why?”. Each has two people’s opinions and reasons
+// and asks about the other two. An opinion and its reason go missing together: a reason such as
+// “too noisy” would give its opinion away.
 const HEAD = ['Name', 'Topic', 'Opinion', 'Reason'];
 const PEOPLE = [
   ['Sam', 'working from home', 'likes it', 'no long journey'],
@@ -54,15 +57,14 @@ const PEOPLE = [
   ['Tom', 'online shopping', 'loves it', 'quick and easy'],
   ['Lena', 'school uniforms', 'thinks they’re a good idea', 'everyone looks the same'],
 ];
-const MISSING_A = { Sam: 3, Priya: 2, Tom: 1, Lena: 3 };
-const MISSING_B = { Sam: 2, Priya: 3, Tom: 2, Lena: 1 };
-const sheet = (who, missing) => ({ type: 'doc', content: [
+const ASKS_ABOUT = { A: ['Sam', 'Tom'], B: ['Priya', 'Lena'] };
+const sheet = (who) => ({ type: 'doc', content: [
   p(text(`You are Learner ${who}. Your partner has the missing information. Ask questions, then write the answers.`)),
-  p(text('Ask: ', [{ type: 'bold' }]), text('What does Sam think about…? Why?')),
-  { type: 'table', content: [row(true, ...HEAD), ...PEOPLE.map((person) => row(false, ...person.map((v, i) => (i === missing[person[0]] ? [gap(`${who}-${person[0]}-${i}`, v)] : v))))] },
+  p(text('Ask: ', [{ type: 'bold' }]), text(`What does ${ASKS_ABOUT[who][0]} think about…? Why?`)),
+  { type: 'table', content: [row(true, ...HEAD), ...PEOPLE.map((person) => row(false, ...person.map((v, i) => (i >= 2 && ASKS_ABOUT[who].includes(person[0]) ? [gap(`${who}-${person[0]}-${i}`, v)] : v))))] },
 ] });
-export const GAP_A = { title: 'What do they think?', instructions: 'Work in pairs. Don’t show your page. Ask and answer to complete the table.', family: 'gap', variant: 'Learner A', content: sheet('A', MISSING_A) };
-export const GAP_B = { ...GAP_A, variant: 'Learner B', content: sheet('B', MISSING_B) };
+export const GAP_A = { title: 'What do they think?', instructions: 'Work in pairs. Don’t show your page. Ask and answer to complete the table.', family: 'gap', variant: 'Learner A', content: sheet('A') };
+export const GAP_B = { ...GAP_A, variant: 'Learner B', content: sheet('B') };
 
 export const LESSON = { title: 'Expressing opinions', tasks: [PHRASES, BOARD, GAP_A, GAP_B] };
 
