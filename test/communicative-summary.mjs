@@ -109,6 +109,9 @@ try {
     const order = await node.evaluate(element => [...element.children].map(child => child.className.split(' ')[0]).filter(name => ['ca-sum-head', 'ca-grid-wrap', 'ca-editor', 'ca-more-fold', 'ca-sum-ready'].includes(name)));
     assert.deepEqual(order, ['ca-sum-head', 'ca-grid-wrap', 'ca-editor', 'ca-more-fold', 'ca-sum-ready']);
     assert.equal(await node.locator('.ca-grid-head b').textContent(), k.grid);
+    // The Settings heading looks like the items' heading above it: same type, same letter-spacing.
+    const look = selector => node.locator(selector).first().evaluate(element => { const style = getComputedStyle(element); return [style.font, style.letterSpacing, style.textTransform, style.color].join(' | '); });
+    assert.equal(await look('.ca-sum-section'), await look('.ca-grid-head b'), `${k.label}: the Settings heading matches the items' heading`);
     assert.equal(await node.locator('.ca-more-fold').evaluate(fold => fold.open), false, 'More for each card is closed until needed');
     assert.equal(await node.locator('.ca-sum-ready .ok').innerText(), 'Ready to start');
     assert.equal((await node.locator('.ca-sum-ready').innerText()).replace('Ready to start', '').trim(), k.ready);

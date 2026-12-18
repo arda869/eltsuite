@@ -32,7 +32,8 @@
 .ca-sum-body.ca-sum-body > p.ca-sum-useful { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 16px 0 0; color: var(--ink); font: 400 15px/1.45 var(--serif); }
 .ca-sum-useful b { flex: none; color: var(--muted); font: 800 10px var(--sans); letter-spacing: .12em; text-transform: uppercase; }
 
-.ca-sum-section { margin: 0; color: var(--accent-text); font: 700 12px var(--sans); letter-spacing: .12em; text-transform: uppercase; }
+/* Not a paragraph: the lesson's own paragraph spacing and reading letter-spacing stay out of it, as for the items' heading. */
+.ca-sum-kind .ca-sum-section { margin: 0; color: var(--accent-text); font: 700 12px var(--sans); letter-spacing: .12em; text-transform: uppercase; }
 .ca-sum-kind > .ca-grid-wrap { margin-top: 8px; }
 .ca-more-fold { margin: 12px 0 0; border-top: 1px solid var(--hair); }
 .ca-more-fold > summary { list-style: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-height: 36px; padding-top: 8px; cursor: pointer; color: var(--ink); font: 600 13px var(--sans); }

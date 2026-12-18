@@ -265,7 +265,7 @@ function ActivityEditorView({ node, editor, getPos, updateAttributes, deleteNode
     {ideasOpen && ideas && <HubIdeasDrawer kind={c.kind} ideas={ideas} own={ownItems(node.toJSON()).length} classId={classId} lessonId={lessonId} onUse={applyIdea} onClose={() => { setIdeasOpen(false); ideasButton.current?.focus(); }} />}
     {summary && active && gridBlock}
     <div className={'ca-editor' + (onPaper ? ' on-paper' : '')} contentEditable={false}>
-      {summary && <p className="ca-sum-section">Settings</p>}
+      {summary && <div className="ca-sum-section">Settings</div>}
       <div className="ca-editor-side">
         {!summary && colours}
         <label className="ca-setting">Play with<NSelect value={c.settings.mode} onChange={e => settings({ mode: e.target.value as ActivitySettings['mode'] })}><option value="class">Whole class</option><option value="groups">Pairs or groups</option><option value="individual">Individual learners</option></NSelect></label>
