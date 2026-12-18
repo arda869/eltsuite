@@ -42,15 +42,18 @@ try {
   check('No pairs yet: Ana waits and sees no week');
   await root.collection('live').doc('state').set({ groupSetId: 'pairs' });
 
-  await run(db, as('ana'), { ...base, role: 'B' }); // a role in the request is ignored
+  const answer = await run(db, as('ana'), { ...base, role: 'B' }); // a role in the request is ignored
   const ana = await view('ana'), ben = await view('ben');
+  // The answer to the call carries the caller's own view and nothing of the partner's week.
+  assert.deepEqual(answer.view, ana);
+  for (const slot of onlyB) assert.ok(!JSON.stringify(answer).includes(slot), `the answer to Ana must not hold Ben’s free time ${slot}`);
   assert.equal(ana.calendarPair.role, 'A'); assert.deepEqual(ana.calendarPair.free, A); assert.equal(ana.calendarPair.partner, 'Ben');
   assert.equal(ben.calendarPair.role, 'B'); assert.deepEqual(ben.calendarPair.free, B);
   for (const slot of onlyB) assert.ok(!JSON.stringify(ana).includes(slot), `Ana’s view must not hold Ben’s free time ${slot}`);
   for (const slot of onlyA) assert.ok(!JSON.stringify(ben).includes(slot), `Ben’s view must not hold Ana’s free time ${slot}`);
-  check('The role comes from the class pair; each view holds only that learner’s week');
+  check('The role comes from the class pair; each view, and the answer to the call, holds only that learner’s week');
 
-  await run(db, as('cara'), base);
+  assert.deepEqual((await run(db, as('cara'), base)).view, await view('cara'));
   assert.equal((await view('cara')).pending, true); assert.equal((await view('cara')).calendarPair, undefined);
   check('A learner without a partner waits and sees no week');
   await rejects(run(db, as('stranger'), base), /not available/);
@@ -99,5 +102,10 @@ try {
   assert.deepEqual([swapped.role, swapped.done, swapped.revision, swapped.offer], ['A', false, 0, null]); assert.deepEqual(swapped.free, A);
   assert.deepEqual((await view('ana')).calendarPair.free, B);
   check('A new assignment starts a new agreement with the new roles');
+
+  // A teacher who switches the question to another way to answer keeps both weeks, set aside.
+  await task.collection('private').doc('activities').set({ nodes: { 'cal-cal1': { type: 'calendarPair', attrs: { id: 'cal1', free: { A, B }, off: true } } } });
+  await rejects(run(db, as('ben'), base), /Save the lesson/);
+  check('Weeks set aside by the teacher open for nobody');
   console.log(`${checks} Find a time together checks passed`);
 } finally { await env.cleanup(); await deleteApp(app); }

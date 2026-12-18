@@ -63,15 +63,17 @@ try {
   for (const slot of A.filter(x => !B.includes(x))) assert.ok(!JSON.stringify(pub).includes(slot), `the learners’ copy and key must not hold ${slot}`);
   pass('4.21 saving keeps both weeks in the teacher-only document');
 
-  await Promise.all([t.goto(`${BASE}/class/${d.classId}/lesson/${d.itemId}?as=teacher`), a.goto(`${BASE}/learn/${d.itemId}?as=Mia`), b.goto(`${BASE}/learn/${d.itemId}?as=Leo`), c.goto(`${BASE}/learn/${d.itemId}?as=Sara`)]);
-  for (const p of learners) {
+  // One phone at a time: the Firebase stand-in keeps everything in one localStorage entry,
+  // and tabs that write it at the same moment can lose each other's writes.
+  await t.goto(`${BASE}/class/${d.classId}/lesson/${d.itemId}?as=teacher`); await t.waitForLoadState('networkidle');
+  for (const [p, name, ready] of [[a, 'Mia', '.cal-pair-brief'], [b, 'Leo', '.cal-pair-brief'], [c, 'Sara', '.cal-pair-note']]) {
+    await p.goto(`${BASE}/learn/${d.itemId}?as=${name}`);
     const toggle = p.locator('.mobile-task-toggle[aria-expanded="false"]');
     if (await toggle.isVisible().catch(() => false)) await toggle.click();
     const open = p.getByRole('button', { name: new RegExp(TITLE) }).first();
     if (await open.isVisible().catch(() => false)) await open.click();
+    await p.locator(ready).waitFor(); await p.waitForLoadState('networkidle');
   }
-  await a.locator('.cal-pair-brief').waitFor(); await b.locator('.cal-pair-brief').waitFor();
-  await c.locator('.cal-pair-note').waitFor();
   assert.match(await a.locator('.cal-pair-brief').innerText(), /Learner A[\s\S]*meet Leo/i);
   assert.match(await b.locator('.cal-pair-brief').innerText(), /Learner B[\s\S]*meet Mia/i);
   assert.match(await c.locator('.cal-pair-note').innerText(), /Your teacher will put you with a partner\./);
@@ -117,7 +119,17 @@ try {
   assert.match(await t.locator('.cal-pair-rooms').innerText(), /Agreed: Wednesday, 4 pm to 5 pm/);
   await focus(t, '.cal-pair'); await shot(t, '4.21-calendar-teacher');
   // The agreed time is in Mia's answer, so checking gives her the point.
-  await a.waitForFunction(({ classId, uid }) => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).some(([k, v]) => k.startsWith(`classes/${classId}/answers/`) && k.endsWith('_' + uid) && v.responses?.['ui-cal']?.cal?.a === '2@16:00'), { classId: d.classId, uid: d.uids.Mia });
+  const answered = (timeout) => a.waitForFunction(({ classId, uid }) => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).some(([k, v]) => k.startsWith(`classes/${classId}/answers/`) && k.endsWith('_' + uid) && v.responses?.['ui-cal']?.cal?.a === '2@16:00'), { classId: d.classId, uid: d.uids.Mia }, { timeout });
+  // Mia and Leo save their answers at the same moment. The stand-in can lose one of two writes made in the
+  // same instant from two tabs (Firestore can't); then opening the task again puts the agreed time back.
+  if (!await answered(20000).then(() => true, () => false)) {
+    await a.reload(); await a.waitForLoadState('networkidle');
+    const toggle = a.locator('.mobile-task-toggle[aria-expanded="false"]');
+    if (await toggle.isVisible().catch(() => false)) await toggle.click();
+    const open = a.getByRole('button', { name: new RegExp(TITLE) }).first();
+    if (await open.isVisible().catch(() => false)) await open.click();
+    await a.locator('.cal-pair-panel.done').waitFor(); await answered(60000);
+  }
   pass('4.21 both confirm the same free time: both see it, the answer has it, and the teacher sees one agreed pair');
 
   // The editor: Find a time together beside the other calendar modes, the two weeks, the one shared time.

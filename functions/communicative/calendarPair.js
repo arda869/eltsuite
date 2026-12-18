@@ -51,7 +51,8 @@ export async function runCalendarPair(db, a, data, now = Date.now()) {
       tx.set(a.run, { itemId: a.context.itemId, taskId: a.context.taskId, activityId, kind: 'calendarPair', updatedAt: FieldValue.serverTimestamp() }, { merge: true });
       tx.set(views.doc(a.uid), view);
     });
-    return { pending: true };
+    // The caller's own view also comes back with the answer, so their screen never waits on the listener.
+    return { pending: true, view };
   }
   const learners = await Promise.all(ROLES.map(r => a.root.collection('learners').doc(place.ids[r]).get()));
   const people = Object.fromEntries(ROLES.map((r, i) => [r, { uid: learners[i].get('authUid'), name: String(learners[i].get('displayName') || 'your partner') }]));
@@ -70,11 +71,9 @@ export async function runCalendarPair(db, a, data, now = Date.now()) {
     }
     tx.set(a.run, { itemId: a.context.itemId, taskId: a.context.taskId, activityId, kind: 'calendarPair', updatedAt: FieldValue.serverTimestamp() }, { merge: true });
     tx.set(roomRef, clone({ name: place.group.name || 'Pair', generation, learners: place.ids, names: { A: people.A.name, B: people.B.name }, state, updatedAt: now }));
-    for (const r of ROLES) {
-      if (!validId(people[r].uid)) continue;
-      const partner = people[r === 'A' ? 'B' : 'A'].name;
-      tx.set(views.doc(people[r].uid), clone({ pending: false, calendarPair: pairView(grid, free, state, r, partner) }));
-    }
-    return { revision: state.revision, done: state.done };
+    const viewOf = r => clone({ pending: false, calendarPair: pairView(grid, free, state, r, people[r === 'A' ? 'B' : 'A'].name) });
+    for (const r of ROLES) if (validId(people[r].uid)) tx.set(views.doc(people[r].uid), viewOf(r));
+    // Only the caller's own view: never the partner's week.
+    return { revision: state.revision, done: state.done, view: viewOf(place.role) };
   });
 }

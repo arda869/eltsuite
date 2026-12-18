@@ -6,6 +6,7 @@ import { useAuth } from '../lib/auth';
 import { calAttrs, calResponse, type CalAttrs, type CalResponse } from '../lib/calendar';
 import { pairFree, pairLength, pairShared, pairSlotLabel, pairState, slotId, type PairRole, type PairView } from '../lib/calendarPair';
 import { Grid } from './CalendarGrid';
+import { Chevron } from '../components/Chevron';
 
 // Find a time together (a Calendar question in slots mode). Each learner sees only their own
 // week, from their own view document, which the activity service writes. Suggestions and
@@ -66,12 +67,16 @@ function PairTeacher({ a, ctx }: { a: CalAttrs; ctx: PairContext }) {
 type ViewDoc = { pending?: boolean; message?: string; calendarPair?: PairView };
 function PairLearner({ a, ctx, value, onChange, disabled }: { a: CalAttrs; ctx: PairContext; value: unknown; onChange?: (v: CalResponse) => void; disabled?: boolean }) {
   const { user } = useAuth();
-  const [view, setView] = useState<ViewDoc | null>(null);
+  const [live, setLive] = useState<ViewDoc | null>(null);
+  // The view the service sent back when this learner opened the task: shown until the live document arrives.
+  const [opened, setOpened] = useState<ViewDoc | null>(null);
+  const view = live ?? opened;
   const [pick, setPick] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
   const [preview, setPreview] = useState(false);
+  const [help, setHelp] = useState(false);
   const base = { classId: ctx.classId, itemId: ctx.itemId, taskId: ctx.taskId, activityId: 'cal-' + a.id, op: 'calendarPair' };
   useEffect(() => {
     if (!user?.uid) return;
@@ -81,8 +86,10 @@ function PairLearner({ a, ctx, value, onChange, disabled }: { a: CalAttrs; ctx: 
     call({ ...base, action: 'open' }).then(r => {
       if (!alive) return;
       // A teacher looking at the task as a learner has no pair of their own: show a sample week.
-      if ((r.data as { ready?: boolean } | null)?.ready) { setPreview(true); return; }
-      stop = onSnapshot(doc(runOf(ctx, a.id), 'views', user.uid), s => setView((s.data() as ViewDoc) ?? null), () => setError('We couldn’t open your week. Check your connection and try again.'));
+      const data = r.data as { ready?: boolean; view?: ViewDoc } | null;
+      if (data?.ready) { setPreview(true); return; }
+      setOpened(data?.view ?? null);
+      stop = onSnapshot(doc(runOf(ctx, a.id), 'views', user.uid), s => setLive((s.data() as ViewDoc) ?? null), () => setError('We couldn’t open your week. Check your connection and try again.'));
     }).catch(e => alive && setError(message(e)));
     return () => { alive = false; stop(); };
   }, [user?.uid, ctx.classId, ctx.taskId, a.id, attempt]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -141,7 +148,7 @@ function PairLearner({ a, ctx, value, onChange, disabled }: { a: CalAttrs; ctx: 
         )}
         {error && <p className="cal-pair-error" role="alert">{error}</p>}
       </div>
-      <details className="cal-pair-help"><summary>Useful language</summary><ul><li>Could we meet on …?</li><li>I’m busy then. How about …?</li><li>So that’s … for {pairLength(grid.step)}. Is that right?</li></ul></details>
+      <details className="cal-pair-help" onToggle={e => setHelp((e.currentTarget as HTMLDetailsElement).open)}><summary><Chevron side open={help} />Useful language</summary><ul><li>Could we meet on …?</li><li>I’m busy then. How about …?</li><li>So that’s … for {pairLength(grid.step)}. Is that right?</li></ul></details>
     </>
   );
 }
