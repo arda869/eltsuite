@@ -1968,11 +1968,13 @@ const J = {
     await design.locator('.dz-lname').filter({hasText: 'Map'}).click();
     await design.getByRole('button', { name: 'Edit map and symbols' }).click();
     const map = design.getByRole('dialog', { name: 'Edit map' });
-    await map.getByText('Layout and reference image', { exact: true }).click();
+    // The map editor's tools are a rail down the left; each opens its section beside it (board 08, row 36).
+    await map.getByRole('tab', { name: 'Layout', exact: true }).click();
     await map.locator('input[type=file]').setInputFiles({ name: 'reference.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==', 'base64') });
     await map.getByRole('button', { name: 'Remove image' }).waitFor();
     await chooseSelect(design, map.getByRole('button', { name: 'Fit', exact: true }), 'cover');
     await axe(design, 'Designer map editor', A11Y_FOUND);
+    await map.getByRole('tab', { name: 'Symbols', exact: true }).click();
     await map.getByRole('searchbox', { name: 'Search map symbols' }).fill('café');
     await map.getByRole('button', { name: 'Café, drag onto map or click to select' }).click();
     const mapCanvas = map.getByLabel('Editable map canvas');
@@ -2117,8 +2119,10 @@ const J = {
     if (process.env.MAP_PHONE_SCREENSHOT) await design.getByRole('button', { name: 'Settings', exact: true }).click();
     await design.getByRole('button', { name: 'Edit map and symbols' }).click();
     const map = design.getByRole('dialog', { name: 'Edit map' });
-    if (await map.getByRole('button', { name: 'Select and move' }).count() !== 1 || await map.getByRole('button', { name: 'Save map' }).count() !== 1) throw Error('Map tools and Save are not immediately available');
+    if (await map.getByRole('tab', { name: 'Select', exact: true }).count() !== 1 || await map.getByRole('button', { name: 'Save map' }).count() !== 1) throw Error('Map tools and Save are not immediately available');
     await map.getByRole('status').filter({ hasText: 'No changes to save' }).waitFor();
+    // The tools are a rail down the left; each opens its section beside it (board 08, row 36).
+    await map.getByRole('tab', { name: 'Symbols', exact: true }).click();
     if (await map.getByRole('group', { name: 'Symbol appearance', exact: true }).getByRole('button', { name: 'Plain' }).getAttribute('aria-pressed') !== 'true') throw Error('New map symbols do not start with the plain background');
     const categories = map.locator('.dz-symbol-browse-toggle');
     await categories.click();
@@ -2129,7 +2133,7 @@ const J = {
     await map.getByRole('group', { name: 'Symbol categories' }).getByRole('button', { name: 'Nature and water' }).click();
     if (await map.getByRole('group', { name: 'Symbol categories' }).count() || !await categories.evaluate(element => element === document.activeElement)) throw Error('Choosing a symbol category did not return focus to its control');
     await categories.click();
-    await map.getByRole('button', { name: 'Select and move' }).click();
+    await map.locator('.dz-map-inspector > strong').first().click();
     if (await map.getByRole('group', { name: 'Symbol categories' }).count()) throw Error('Symbol categories stayed open after an outside click');
     await map.getByRole('group', { name: 'Browse map symbols' }).getByRole('button', { name: 'All', exact: true }).click();
     await design.waitForFunction(() => {
@@ -2140,7 +2144,7 @@ const J = {
       return inner.left >= outer.left - 1 && inner.right <= outer.right + 1 && inner.top >= outer.top - 1 && inner.bottom <= outer.bottom + 1 && center.scrollHeight <= center.clientHeight + 2;
     });
     if (process.env.MAP_PHONE_SCREENSHOT) await map.screenshot({ path: process.env.MAP_PHONE_SCREENSHOT.replace(/\.png$/, '-fit.png') });
-    await map.getByText('Layout and reference image', { exact: true }).click();
+    await map.getByRole('tab', { name: 'Layout', exact: true }).click();
     const starterNames = await map.locator('.dz-map-start-list button b').allTextContents();
     const presets = await design.evaluate(async () => (await import('/src/design/figureTemplates.ts')).MAP_PRESETS.map(p => p.name));
     if (presets.length !== 13) throw Error('Expected thirteen ready-made maps');
@@ -2148,8 +2152,7 @@ const J = {
       if (!starterNames.includes(name)) throw Error(`Ready-made map layout is missing: ${name}`);
     }
     if (await map.locator('.dz-map-start-list canvas:visible').count() !== starterNames.length) throw Error('A ready-made map layout has no visual preview');
-    await map.getByText('Layout and reference image', { exact: true }).click();
-    await map.getByText('Add places', { exact: true }).click();
+    await map.getByRole('tab', { name: 'Places', exact: true }).click();
     await map.getByRole('button', { name: 'Building', exact: true }).click();
     const canvas = map.getByLabel('Editable map canvas');
     const box = await canvas.boundingBox();
@@ -2163,7 +2166,7 @@ const J = {
     await map.getByRole('status').filter({ hasText: 'Unsaved changes' }).waitFor();
     await map.getByRole('textbox', { name: 'Name this map object' }).fill('Library');
     await map.getByRole('textbox', { name: 'Name this map object' }).press('Enter');
-    await map.getByText('Add places', { exact: true }).click();
+    await map.getByRole('tab', { name: 'Lines', exact: true }).click();
     await map.getByRole('button', { name: 'Road', exact: true }).click();
     await clickMap(.19, .68);
     await clickMap(.42, .65);
@@ -2177,7 +2180,7 @@ const J = {
     await map.getByText('Exact position and size').click();
     await map.getByRole('spinbutton', { name: 'Width (%)' }).fill('25');
     await map.getByRole('spinbutton', { name: 'Rotation (°)' }).fill('20');
-    await map.getByText('Letters and names', { exact: true }).click();
+    await map.getByRole('tab', { name: 'Letters', exact: true }).click();
     await map.getByRole('button', { name: 'Add next letter (A)' }).click();
     await clickMap(.77, .32);
     await map.getByRole('textbox', { name: 'Name this map object' }).press('Enter');
@@ -2190,6 +2193,7 @@ const J = {
     await map.getByRole('textbox', { name: 'Name this map object' }).fill('North gate');
     await map.getByRole('textbox', { name: 'Name this map object' }).press('Enter');
     await map.getByRole('spinbutton', { name: 'Rotation (°)' }).fill('15');
+    await map.getByRole('tab', { name: 'Lines', exact: true }).click();
     await map.getByRole('button', { name: 'Footpath', exact: true }).click();
     await clickMap(.13, .29);
     await clickMap(.4, .36, ['Shift']);
@@ -2209,6 +2213,7 @@ const J = {
     await map.getByRole('button', { name: 'Redo map change' }).click();
     await map.locator('.dz-layer-main').filter({ hasText: 'Road' }).click();
     await map.getByRole('spinbutton', { name: 'Rotation (°)' }).fill('40');
+    await map.getByRole('tab', { name: 'Symbols', exact: true }).click();
     await map.getByRole('searchbox', { name: 'Search map symbols' }).fill('café');
     const cafeSymbol = map.getByRole('button', { name: 'Café, drag onto map or click to select' });
     if (process.env.MAP_PHONE_SCREENSHOT) { await cafeSymbol.click(); await clickMap(.72, .53); }
@@ -2228,7 +2233,7 @@ const J = {
     await map.locator('.dz-layer-main').filter({ hasText: 'Café' }).click();
     if (process.env.MAP_SCREENSHOT) {
       await map.getByRole('searchbox', { name: 'Search map symbols' }).fill('');
-      await map.getByText('Symbols', { exact: true }).scrollIntoViewIfNeeded();
+      await map.locator('.dz-map-fly-title').filter({ hasText: 'Symbols' }).scrollIntoViewIfNeeded();
       await map.locator('.dz-symbol-results').evaluate(element => { element.scrollTop = 0; });
       await map.locator('.dz-map-inspector').evaluate(element => { element.scrollTop = 0; });
       await map.screenshot({ path: process.env.MAP_SCREENSHOT });
