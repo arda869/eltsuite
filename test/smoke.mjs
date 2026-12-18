@@ -2651,6 +2651,42 @@ const J = {
     }
     if(errors.length)throw Error(errors.join('; '));return {ctx,errors};
   },
+  // SOW-011 2.02: the school enquiry address is the one in the code (PublicSite.tsx SCHOOLS, the schools
+  // page and the For schools data page). Arda confirms it; this only checks every way there mails it.
+  'Public homepage footer: For schools opens an email to the school enquiry address, on a laptop and a phone, and the For schools pages email the same address': async (b) => {
+    const ADDRESS='arda@eltsuite.com',errors=[];
+    const ctx=await b.newContext({viewport:{width:1440,height:900}});
+    // Each click on an email link is noted, then kept from opening a mail app in the test browser.
+    await ctx.addInitScript(()=>{window.__mail=[];addEventListener('click',e=>{const a=e.target instanceof Element&&e.target.closest('a[href^="mailto:"]');if(!a)return;window.__mail.push({href:a.getAttribute('href'),prevented:e.defaultPrevented,target:a.target});e.preventDefault();});});
+    const p=await ctx.newPage();p.on('pageerror',e=>errors.push(e.message));
+    const mails=async(link,subject,where)=>{
+      const href=await link.getAttribute('href'),url=new URL(href);
+      if(url.protocol!=='mailto:'||decodeURIComponent(url.pathname)!==ADDRESS)throw Error(where+' does not email '+ADDRESS+': '+href);
+      if(subject!==undefined&&(url.searchParams.get('subject')??'')!==subject)throw Error(where+' has the subject “'+url.searchParams.get('subject')+'”');
+      const before=p.url();await link.click();
+      const sent=await p.evaluate(()=>window.__mail.splice(0));
+      if(sent.length!==1||sent[0].href!==href)throw Error(where+' did not open an email when clicked');
+      if(sent[0].prevented)throw Error('The page stops '+where+' from opening an email');
+      if(sent[0].target)throw Error(where+' opens a new window instead of an email');
+      if(p.url()!==before)throw Error(where+' leaves the page');
+    };
+    const footerLink=()=>p.getByRole('navigation',{name:'Footer'}).getByRole('link',{name:'For schools',exact:true});
+    for(const width of [1440,390]){
+      await p.setViewportSize({width,height:width>400?900:844});
+      await p.goto(BASE+'/');await footerLink().scrollIntoViewIfNeeded();
+      if(!await footerLink().isVisible())throw Error('For schools is not in the footer at '+width);
+      await mails(footerLink(),'ELT Suite for schools','For schools in the footer at '+width);
+    }
+    await p.setViewportSize({width:1440,height:900});
+    // The schools page, from Professional learning, and the For schools data page.
+    await p.goto(BASE+'/professional-learning');
+    await p.getByRole('link',{name:'For schools and teaching teams'}).click();await p.waitForURL(BASE+'/schools');
+    await mails(p.locator('main').getByRole('link',{name:'Email us'}),'','Email us on the schools page');
+    await p.goto(BASE+'/data-processing');
+    const data=p.locator('main a[href^="mailto:"]');await data.first().waitFor();
+    for(const [i,link] of (await data.all()).entries())await mails(link,undefined,'Email link '+(i+1)+' on For schools: how we handle data');
+    if(errors.length)throw Error(errors.join('; '));return {ctx,errors};
+  },
   'Public home: the hero in the spec’s words, one activity three ways, and Tools that speak ELT as real tabs and a swipe on a phone': async (b) => {
     const ctx=await b.newContext({viewport:{width:1440,height:900},reducedMotion:'reduce'}),p=await ctx.newPage(),errors=[];
     p.on('pageerror',e=>errors.push(e.message));
