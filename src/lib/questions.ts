@@ -2,6 +2,7 @@ import { mergePack, scorePack, splitPack, type PackKey, type PackKind } from './
 // Question types: what is public, what goes into the answer key, and how answers are scored.
 import type { JSONContent } from '@tiptap/react';
 import { calAnswered, scoreCalendar, type CalExpect, type CalKey, type CalSlot } from './calendar';
+import { normaliseTime, scoreClock, type ClockKey } from './clock';
 
 export type KeyEntry = (
   | { kind: 'gap'; answers: string[]; cs?: boolean }
@@ -15,13 +16,14 @@ export type KeyEntry = (
   | { kind: 'brief'; brief: Record<string, unknown> } // an asset still to be made: its brief stays teacher-only
   | PackKey
   | CalKey
+  | ClockKey
 ) & { feedback?: string; hint?: string; ungraded?: boolean };
 export type AnswerKey = Record<string, KeyEntry>;
 export type Response = string | number | number[] | JSONContent | null | undefined;
 export type Responses = Record<string, Response>;
 
-export const QUESTION_TYPES = ['gap', 'mcq', 'choice', 'match', 'dropgap', 'order', 'writing', 'reflect', 'upload', 'pq', 'tt', 'calendar'] as const;
-export const isQuestion = (n: JSONContent) => !!n.attrs?.id && !n.attrs?.example && (QUESTION_TYPES as readonly string[]).includes(n.type ?? '') && !(n.type === 'pq' && n.attrs?.kind === 'speaking') && !(n.type === 'tt' && n.attrs?.mode !== 'complete') && !(n.type === 'calendar' && (n.attrs?.mode ?? 'read') === 'read');
+export const QUESTION_TYPES = ['gap', 'mcq', 'choice', 'match', 'dropgap', 'order', 'writing', 'reflect', 'upload', 'pq', 'tt', 'calendar', 'clock'] as const;
+export const isQuestion = (n: JSONContent) => !!n.attrs?.id && !n.attrs?.example && (QUESTION_TYPES as readonly string[]).includes(n.type ?? '') && !(n.type === 'pq' && n.attrs?.kind === 'speaking') && !(n.type === 'tt' && n.attrs?.mode !== 'complete') && !(n.type === 'calendar' && (n.attrs?.mode ?? 'read') === 'read') && !(n.type === 'clock' && n.attrs?.mode === 'show');
 export function questionAcceptsTypedAnswer(type: string): boolean {
  return ['gap','writing','tt','pq:fix','pq:transform','pq:dictation','pq:crossword'].includes(type);
 }
@@ -144,6 +146,10 @@ export function splitKey(content: JSONContent, keepActivities = false): { conten
           if (slot.example && answers?.length) visible.text = answers[0];
           return visible;
         }), expect: [] };
+      } else if (n.type === 'clock' && a.mode !== 'show') {
+        // Set the time: learners get the clock; the time they should set stays in the key.
+        key[id] = { kind: 'clock', answer: normaliseTime(a.answer) };
+        out.attrs = { ...a, answer: '' };
       } else if (n.type === 'writing') {
         key[id] = { kind: 'writing', model: a.model ?? '' };
         out.attrs = { id, minWords: a.minWords ?? null, maxWords: a.maxWords ?? null, rich: !!a.rich, spellcheck: !!a.spellcheck, points: a.points ?? 5, genre: a.genre ?? '', rubric: a.rubric ?? 'none', criteria: a.criteria ?? [] };
@@ -208,6 +214,7 @@ export function mergeKey(content: JSONContent, key: AnswerKey): JSONContent {
       if (n.type === 'order' && k.kind === 'order') out.attrs = { id: a.id, sentence: k.answer };
       if (n.type === 'writing' && k.kind === 'writing') out.attrs = { ...a, model: k.model };
       if (n.type === 'calendar' && k.kind === 'calendar') out.attrs = { ...a, slots: ((a.slots ?? []) as CalSlot[]).map((x) => (k.examples?.[x.id] ? { ...x, ...k.examples[x.id] } : k.slots[x.id] ? { ...x, answers: k.slots[x.id] } : x)), expect: k.expect, review: k.review };
+      if (n.type === 'clock' && k.kind === 'clock') out.attrs = { ...a, answer: k.answer };
       if (n.type === 'pq' && k.kind === 'pack') out.attrs = { id: a.id, kind: a.kind, data: mergePack(a.kind as PackKind, a.data ?? {}, k.k) };
       out.attrs = { ...out.attrs, feedback: k.feedback ?? '', hint: k.hint ?? '' };
       if (k.ungraded === true) out.attrs.noCorrectAnswer = true;
@@ -348,6 +355,8 @@ export function scoreQuestion(entry: KeyEntry | undefined, r: Response): { got: 
       return scorePack(entry, r as never);
     case 'calendar':
       return scoreCalendar(entry, r);
+    case 'clock':
+      return scoreClock(entry, r);
   }
 }
 

@@ -10,6 +10,7 @@ import { panelsAttrs } from './picturePanels';
 import type { Figure } from '../design/figures';
 import { paperPlacement, PIC_PAPER_MM, type PaperPlacement } from './paperPlacement';
 import { calAttrs, calDays, calendarKeyText, scoreCalendar, type CalSlot } from './calendar';
+import { clockAttrs, clockKeyText, formatTime, parseTime, timeWords } from './clock';
 import { listLabel } from './listLabel';
 import { dropSourceNumbers, olStarts } from './olNumbers';
 import type { JSONContent } from '@tiptap/react';
@@ -87,6 +88,7 @@ export type Block =
   | { kind: 'timeline'; a: TlAttrs }
   | { kind: 'figure'; figure: Figure; caption: string }
   | { kind: 'calendar'; attrs: Record<string, unknown>; n?: number }
+  | { kind: 'clock'; attrs: Record<string, unknown>; n?: number }
   | { kind: 'snake'; letters: string }
   | { kind: 'cue'; attrs: Record<string, unknown> }
   | { kind: 'panels'; look: 'panels' | 'bubbles'; cols: number; panels: { badge: string; bubble: string; reply: boolean; blocks: Block[] }[] }
@@ -696,6 +698,17 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
         } else cur.push({ kind: 'calendar', attrs: a });
         return;
       }
+      case 'clock': {
+        // Set the time is numbered like any question; learners draw the hands and the time goes to the answer key.
+        const ck = clockAttrs(a);
+        if (ck.mode === 'set') {
+          n++;
+          const text = a.noCorrectAnswer ? '' : clockKeyText({ kind: 'clock', answer: ck.answer });
+          if (text) { answers.push({ n, text }); marks += 1; }
+          cur.push({ kind: 'clock', attrs: { ...a, answer: '' }, n });
+        } else cur.push({ kind: 'clock', attrs: a });
+        return;
+      }
       case 'chart':
       case 'map':
         // Drawn as a picture on paper, the same drawing learners see on screen.
@@ -1037,6 +1050,11 @@ export async function lessonDocx(title: string, items: WsItem[], opts: Options):
         const days = calDays(cal);
         const lines = cal.slots.map((x) => `${days[x.day]?.label ?? ''} ${x.time}: ${x.blank && !x.example ? '__________' : x.example ? x.answers?.[0] ?? x.text : x.text}`);
         out.push(new Paragraph({ keepNext: kn, keepLines: true, children: [label('CALENDAR  '), new TextRun({ text: [cal.title, ...lines].filter(Boolean).join(' — '), font: SERIF })] }));
+      } else if (b.kind === 'clock') {
+        const ck = clockAttrs(b.attrs);
+        const t = parseTime(ck.time);
+        const what = ck.mode === 'set' ? 'Draw the hands.' : t ? `${formatTime(t)} (${timeWords(t)})` : '';
+        out.push(new Paragraph({ keepNext: kn, keepLines: true, children: [label('CLOCK  '), new TextRun({ text: [b.n ? `${b.n}. ${ck.prompt}` : ck.prompt, what].filter(Boolean).join(' — '), font: SERIF })] }));
       }       else if (b.kind === 'figure') {
         const f = b.figure;
         const detail = f.kind === 'chart' ? [f.title, f.categories.join(', ')].filter(Boolean).join(' — ') : [f.title, f.items.map((i) => i.label).filter(Boolean).join(' · ')].filter(Boolean).join(' — ');

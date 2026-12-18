@@ -916,6 +916,20 @@ function splitPack(t, d, id) {
   }
 }
 
+// src/lib/clock.ts
+function parseTime(value) {
+  const m = /^\s*(\d{1,2}):(\d{2})\s*$/.exec(String(value ?? ""));
+  if (!m) return null;
+  const h = Number(m[1]), min = Number(m[2]);
+  if (h > 24 || min > 59) return null;
+  return { h: h % 12, m: min };
+}
+var formatTime = (t) => `${t.h === 0 ? 12 : t.h}:${String(t.m).padStart(2, "0")}`;
+var normaliseTime = (value) => {
+  const t = parseTime(value);
+  return t ? formatTime(t) : "";
+};
+
 // src/lib/questions.ts
 function shuffle2(list, seed) {
   let h = 2166136261;
@@ -1011,6 +1025,9 @@ function splitKey(content, keepActivities = false) {
           if (slot.example && answers?.length) visible.text = answers[0];
           return visible;
         }), expect: [] };
+      } else if (n.type === "clock" && a.mode !== "show") {
+        key[id] = { kind: "clock", answer: normaliseTime(a.answer) };
+        out.attrs = { ...a, answer: "" };
       } else if (n.type === "writing") {
         key[id] = { kind: "writing", model: a.model ?? "" };
         out.attrs = { id, minWords: a.minWords ?? null, maxWords: a.maxWords ?? null, rich: !!a.rich, spellcheck: !!a.spellcheck, points: a.points ?? 5, genre: a.genre ?? "", rubric: a.rubric ?? "none", criteria: a.criteria ?? [] };
