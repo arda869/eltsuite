@@ -144,6 +144,7 @@ const P: Record<string, ReactNode> = {
   hr: <><path d="M3.5 12h17" strokeWidth="2" /><path d="M6 7h12M6 17h8" strokeOpacity=".4" /></>,
   lineSpacing: <><path d="M11 6h9.5M11 12h9.5M11 18h9.5" /><path d="M5.5 5v14M3.5 7l2-2 2 2M3.5 17l2 2 2-2" /></>,
   wordCount: <><path d="M4 7h10M4 12h7M4 17h9" /><path d="M16.5 10.5h4M16 14h4.5M17.5 9l-1 7M20 9l-1 7" /></>,
+  cards: <><rect x="3.5" y="8" width="13" height="11" rx="1.6" /><path d="M7.5 5h11.4a1.6 1.6 0 0 1 1.6 1.6V15" /><path d="M7 13.5h6" strokeOpacity=".45" /></>,
 };
 
 export function UiIcon({ name, size = 18 }: { name: string; size?: number }) {

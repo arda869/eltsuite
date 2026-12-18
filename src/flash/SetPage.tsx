@@ -165,7 +165,7 @@ export function StartSet({ onPaste, onQuizlet }: { onPaste: () => void; onQuizle
           <span>Export the set from Quizlet, then paste the text here. The words and meanings come with it.</span>
         </button>
       </div>
-      <p className="hint">You can also add cards one by one with + Add a card, or paste rows into the table.</p>
+      <p className="hint">You can also add cards one by one with + Add a card, or paste rows into the table. To make cards from a lesson, open it and choose Make flashcards… in its More menu.</p>
     </section>
   );
 }

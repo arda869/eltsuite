@@ -29,9 +29,10 @@ import { PresenterNotes, usePresenterNotes } from '../components/PresenterNotes'
 import { InstrEditor, InstrView } from '../editor/InstrEditor';
 import { InstructionPair } from '../editor/InstructionPair';
 import { Loader } from '../components/Loader';
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { draftsFromLesson, draftsFromSelection, type CardDraft } from '../flash/drafts';
 import { doc, getDoc, getDocs, writeBatch, onSnapshot, orderBy, query, updateDoc } from 'firebase/firestore';
 import type { SharedDoc } from '../lib/sharedDocs';
 import { FileLessonMenu, hasCommunicativeActivity } from '../lessons/LessonFile';
@@ -143,6 +144,8 @@ const PEOPLE = svg(<><circle cx="9" cy="8" r="3" /><path d="M3 20c0-3.3 2.7-6 6-
 const TRASH = svg(<><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></>);
 
 type Draft = { title: string; instructions: string; instrDoc?: JSONContent | null; content: JSONContent };
+// The check before cards are made from the lesson (src/flash/DraftReview.tsx), loaded when it opens.
+const DraftReview = lazy(() => import('../flash/DraftReview'));
 
 // One lesson editor. In a class (/class/:classId/lesson/:itemId) it is the whole screen; for a lesson file
 // in My Files (`file`) the file page keeps its own top bar and this editor's controls go into it. A lesson
@@ -615,6 +618,21 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
     }
   };
   const [recapOpen, setRecapOpen] = useState(false);
+  const [cardDrafts, setCardDrafts] = useState<{ heading: string; drafts: CardDraft[] } | null>(null);
+  const navigate = useNavigate();
+  // Flashcards from the lesson: every task's gap answers, word bank, glossary and definitions, with the
+  // open task as it is now (saved or not). Answers are kept apart from a task's words, so each task's
+  // key is read first: without it a gap has no answer to make a card from.
+  const lessonCards = async () => {
+    const list = tasks.filter((t) => t.kind !== 'section' && !isVariant(t));
+    const whole = await Promise.all(list.map(async (t) => {
+      if (t.id === task?.id && draft) return { title: draft.title || t.title, content: draft.content };
+      if (!t.content) return { title: t.title, content: null };
+      const key = await loadKey(classId, itemId, t.id).catch(() => ({} as AnswerKey));
+      return { title: t.title, content: mergeKey(t.content, key) };
+    }));
+    setCardDrafts({ heading: 'Make flashcards from this lesson', drafts: draftsFromLesson(whole) });
+  };
   const exportRef = useRef<HTMLDivElement>(null);
   // The AI tools menu closes when a tool is picked, on a click elsewhere and on Escape.
   const aiMenuRef = useRef<HTMLDetailsElement>(null);
@@ -1160,6 +1178,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
                     taskContext={draft.instructions}
                     taskTitle={draft.title}
                     onNotebook={NOTEBOOK ? (word, sentence) => toNotebook({ type: 'vocab', word, example: sentence }) : undefined}
+                    onFlashcards={viewer ? undefined : (sel) => setCardDrafts({ heading: 'Make cards from your selection', drafts: draftsFromSelection(sel.slice, sel.text, sel.block, sel.near, draft.title || task.title) })}
                     places={linkPlaces}
                   /></LessonTaskSurface>
                 </div>
@@ -1256,6 +1275,14 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
               <button role="menuitem" className="hide-phone" onClick={() => (setExportOpen(false), openShortcuts(teachingHere ? 'teaching' : 'writing'))}>
                 Keyboard shortcuts
               </button>
+              {!viewer && mode === 'edit' && (
+                <button role="menuitem" onClick={() => (setExportOpen(false), void lessonCards())}>
+                  Make flashcards…
+                  <span className="hint" style={{ display: 'block' }}>
+                    From the word bank, gap answers, glossary and definitions
+                  </span>
+                </button>
+              )}
               <span className="menu-sep" aria-hidden="true" />
               <span className="menu-label">Export</span>
               {item?.type === 'lesson' && c && (
@@ -1891,6 +1918,11 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
       {announcing && <AnnounceDialog classId={classId} roster={classmates} onClose={() => setAnnouncing(false)} />}
       {worksheet && <WorksheetDialog classId={classId} itemId={itemId} letter={lessonLetter} onClose={() => setWorksheet(false)} />}
       {recapOpen && c && item && <RecapDialog c={c} item={item} items={nbItems} onClose={() => setRecapOpen(false)} />}
+      {cardDrafts && (
+        <Suspense fallback={null}>
+          <DraftReview heading={cardDrafts.heading} drafts={cardDrafts.drafts} from="lesson" defaultName={item?.title ? `${item.title}: words` : 'Words from the lesson'} onClose={() => setCardDrafts(null)} onOpenSet={(id) => navigate(`/doc/${id}`)} />
+        </Suspense>
+      )}
       {idOpen && task && <IdentityDialog value={task.identity} used={lessonIdentities(tasks)} onSave={(v, scope) => void saveIdentity(v, scope)} onClose={() => setIdOpen(false)} />}
     </div>
     </RefsContext.Provider>

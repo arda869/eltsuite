@@ -70,7 +70,7 @@ export function EditorContextMenu({
   host: HTMLElement | null;
   onDefinition: () => void;
   onLink: () => void;
-  actions: { gap?: (t: string) => void; drop?: (t: string) => void; choice?: (t: string) => void; stress: (t: string) => void; ipa: () => void; notebook?: (t: string, sentence: string) => void };
+  actions: { gap?: (t: string) => void; drop?: (t: string) => void; choice?: (t: string) => void; stress: (t: string) => void; ipa: () => void; notebook?: (t: string, sentence: string) => void; flashcards?: (t: string) => void };
 }) {
   const [at, setAt] = useState<{ x: number; y: number } | null>(null);
   const ref = useRef<HTMLDivElement>(null);
@@ -229,6 +229,7 @@ export function EditorContextMenu({
     { label: editor.isActive('lessonLink') || editor.isActive('link') ? 'Change link' : linkLabel, icon: 'link', run: run(onLink), show: has || editor.isActive('lessonLink') || editor.isActive('link') },
     { label: editor.isActive('definition') ? 'Edit definition' : 'Add a definition', icon: 'definition', hint: short, run: run(onDefinition), show: has || editor.isActive('definition') },
     { label: 'Add to the class notebook', icon: 'notebook', hint: short, run: run(() => actions.notebook?.(text, editor.state.doc.textBetween(editor.state.selection.$from.start(), editor.state.selection.$from.end(), ' '))), show: has && !!actions.notebook },
+    { label: 'Make cards from selection', icon: 'cards', run: run(() => actions.flashcards?.(text)), show: has && !!actions.flashcards },
     'sep',
     { label: 'Text', icon: 'text', show: has, items: [
       { label: 'Bold', icon: 'bold', hint: keyLabel('Mod+B'), run: run(() => editor.chain().focus().toggleBold().run()) },
