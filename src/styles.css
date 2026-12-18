@@ -9519,6 +9519,8 @@ details[open] > summary.chevron-after::after { transform: rotate(180deg); }
   :is(.suite-topbar, .teach-over-task) .tb-teach :is(.tb-sync, .tb-more) { width: 36px; padding: 0; justify-content: center; }
   :is(.suite-topbar, .teach-over-task) .tb-teach .tb-more .ui-chevron { display: none; }
   :is(.suite-topbar, .teach-over-task) .tb-teach .sync-who { max-width: 96px; }
+  /* The class's tools take the room: the place name, squeezed to a sliver past the edge, gives way. */
+  html:root .suite-topbar:has(.tb-teach) > .crumbs { display: none; }
 }
 
 /* Classes list: today first (board 17 B) */

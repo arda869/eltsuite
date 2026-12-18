@@ -3802,6 +3802,12 @@ const J = {
       if (off.length) throw Error(`At ${width} px the teaching bar runs off the screen: ` + off.join(', '));
       for (const name of ['Sync class', 'Timer (T)', 'Activities', 'Show']) if (!await bar.getByRole('button', { name, exact: true }).isVisible()) throw Error(`${name} is not in the teaching bar at ${width} px`);
     }
+    // On a phone the tools are icons and nothing, the place name included, hangs off the screen.
+    await p.setViewportSize({ width: 390, height: 844 });
+    await p.waitForTimeout(150);
+    const offPhone = await p.evaluate(() => [...document.querySelector('.suite-topbar').querySelectorAll('*')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && r.height && getComputedStyle(e).visibility !== 'hidden' && r.right > innerWidth + 1; }).map((e) => e.getAttribute('aria-label') || e.className).slice(0, 3));
+    if (offPhone.length) throw Error('On a phone the teaching bar runs off the screen: ' + offPhone.join(', '));
+    for (const name of ['Sync class', 'Timer (T)', 'Activities']) if (!await bar.getByRole('button', { name, exact: true }).isVisible()) throw Error(`${name} is not in the teaching bar on a phone`);
     await p.setViewportSize({ width: 1440, height: 900 });
     // AI tools move into ••• while teaching.
     if (await bar.locator('.lesson-support-tools').count()) throw Error('AI tools should move into ••• while teaching');
