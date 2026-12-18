@@ -1,5 +1,6 @@
 import {projectPictures,readActivityPicture,rehomePictures} from './pictures.js';
 import { compareVersions } from './comparison.js';
+import { runCalendarPair } from './calendarPair.js';
 import { HttpsError } from 'firebase-functions/v2/https';
 import { FieldValue } from 'firebase-admin/firestore';
 const randomInt = (min, max) => { if (max === undefined) { max = min; min = 0; } const range = max - min, limit = Math.floor(4294967296 / range) * range, buffer = new Uint32Array(1); do { globalThis.crypto.getRandomValues(buffer); } while (buffer[0] >= limit); return min + buffer[0] % range; };
@@ -42,6 +43,7 @@ export async function runCommunicativeActivity(db, auth, data, now = Date.now())
   const a = await access(db, auth, data ?? {});
   const op = data.op ?? 'command';
   if(op==='picture')return readActivityPicture(db,a,data);
+  if (op === 'calendarPair') return runCalendarPair(db, a, data, now);
   if (['previewVersions','compareVersions','hideVersions'].includes(op)) return compareVersions(db,a,data);
   if (op === 'prepare') {
     if (!a.teacher) throw deny();

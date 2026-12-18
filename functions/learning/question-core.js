@@ -99,15 +99,16 @@ function scorePack(e, r) {
 // src/lib/calendar.ts
 var calResponse = (r) => {
   const v = r && typeof r === "object" && !Array.isArray(r) ? r.cal : void 0;
-  return { s: v?.s && typeof v.s === "object" ? v.s : {}, e: Array.isArray(v?.e) ? v.e : [] };
+  return { s: v?.s && typeof v.s === "object" ? v.s : {}, e: Array.isArray(v?.e) ? v.e : [], ...typeof v?.a === "string" && v.a ? { a: v.a } : {} };
 };
 var calAnswered = (r) => {
   const v = calResponse(r);
-  return Object.values(v.s).some((x) => String(x ?? "").trim()) || v.e.some((e) => e.text.trim());
+  return Object.values(v.s).some((x) => String(x ?? "").trim()) || v.e.some((e) => e.text.trim()) || !!v.a;
 };
 function scoreCalendar(k, r) {
   if (k.review) return { got: 0, max: 0 };
   const v = calResponse(r);
+  if (k.pair) return { got: v.a ? 1 : 0, max: 1 };
   let got = 0, max = 0;
   for (const [id, answers] of Object.entries(k.slots)) {
     const valid = answers.filter((x) => x.trim());

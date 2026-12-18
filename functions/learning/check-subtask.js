@@ -1,6 +1,7 @@
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { isAnswered, questionIds, scoreQuestion } from './question-core.js';
+import { agreedPairResponses } from './calendar-pair-answers.js';
 
 const subTasksOf = (content) => {
   const found = [];
@@ -48,6 +49,7 @@ export async function checkSubTaskForLearner(db, auth, data, now = Date.now()) {
   }));
   const keySnap = await taskRef.collection('private').doc('key').get();
   const fullKey = keySnap.data() ?? {};
+  const agreed = await agreedPairResponses(root, taskId, uid, fullKey);
   // The answer, checked part list, and frozen responses must come from one transaction. Two
   // simultaneous part checks then retry against the latest state instead of losing one another.
   return db.runTransaction(async tx => {
@@ -79,7 +81,7 @@ export async function checkSubTaskForLearner(db, auth, data, now = Date.now()) {
       const update = { checkedParts, checkedResponses, ungradedIds: Object.keys(fullKey).filter(id => fullKey[id]?.ungraded), updatedAt: FieldValue.serverTimestamp() };
       if (complete) {
         const totals = allQuestions.reduce((sum, q) => {
-          const s = scoreQuestion(fullKey[q.id], Object.hasOwn(checkedResponses, q.id) ? checkedResponses[q.id] : responses[q.id]);
+          const s = scoreQuestion(fullKey[q.id], Object.hasOwn(agreed, q.id) ? agreed[q.id] : Object.hasOwn(checkedResponses, q.id) ? checkedResponses[q.id] : responses[q.id]);
           return { score: sum.score + s.got, total: sum.total + s.max };
         }, { score: 0, total: 0 });
         Object.assign(update, totals, { checked: true, submittedAt: now, attempts: (answer.get('attempts') ?? 0) + 1 });

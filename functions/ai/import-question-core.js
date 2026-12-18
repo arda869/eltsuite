@@ -471,6 +471,13 @@ function splitKey(content, keepActivities = false) {
           if (slot.example && answers?.length) visible.text = answers[0];
           return visible;
         }), expect: [] };
+        if (a.mode === "slots" && a.pair && typeof a.pair === "object") {
+          key[id].pair = true;
+          if (!keepActivities) {
+            activities["cal-" + id] = { type: "calendarPair", attrs: { id, free: { A: [...a.pair.free?.A ?? []], B: [...a.pair.free?.B ?? []] } } };
+            out.attrs.pair = {};
+          }
+        }
       } else if (n.type === "clock" && a.mode !== "show") {
         key[id] = { kind: "clock", answer: normaliseTime(a.answer) };
         out.attrs = { ...a, answer: "" };
@@ -531,6 +538,10 @@ function mergeKey(content, key) {
       if (n.type === "order" && k.kind === "order") out.attrs = { id: a.id, sentence: k.answer };
       if (n.type === "writing" && k.kind === "writing") out.attrs = { ...a, model: k.model };
       if (n.type === "calendar" && k.kind === "calendar") out.attrs = { ...a, slots: (a.slots ?? []).map((x) => k.examples?.[x.id] ? { ...x, ...k.examples[x.id] } : k.slots[x.id] ? { ...x, answers: k.slots[x.id] } : x), expect: k.expect, review: k.review };
+      if (n.type === "calendar" && k.kind === "calendar" && k.pair) {
+        const p = key["cal-" + a.id];
+        if (p?.kind === "activity" && p.node.attrs?.free) out.attrs = { ...out.attrs, pair: { free: structuredClone(p.node.attrs.free) } };
+      }
       if (n.type === "clock" && k.kind === "clock") out.attrs = { ...a, answer: k.answer };
       if (n.type === "pq" && k.kind === "pack") out.attrs = { id: a.id, kind: a.kind, data: mergePack(a.kind, a.data ?? {}, k.k) };
       out.attrs = { ...out.attrs, feedback: k.feedback ?? "", hint: k.hint ?? "" };

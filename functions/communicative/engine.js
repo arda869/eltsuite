@@ -1198,6 +1198,64 @@ function splitPack(t, d, id) {
   }
 }
 
+// src/lib/calendar.ts
+var newId = () => Math.random().toString(36).slice(2, 10);
+var WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+var SHORT = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+var newCalendar = () => ({
+  type: "calendar",
+  attrs: { id: newId(), title: "", view: "week", start: "", days: 5, weekday: 0, from: 9, to: 17, step: 60, mode: "read", shared: false, review: false, slots: [], expect: [] }
+});
+var calAttrs = (a) => ({
+  ...newCalendar().attrs,
+  ...a ?? {},
+  slots: Array.isArray(a?.slots) ? a.slots : [],
+  expect: Array.isArray(a?.expect) ? a.expect : []
+});
+var pad = (n) => String(n).padStart(2, "0");
+var parseDate = (s) => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+  return m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])) : null;
+};
+var addDays = (d, n) => new Date(d.getTime() + n * 864e5);
+var weekdayOf = (d) => (d.getUTCDay() + 6) % 7;
+function calDays(a) {
+  const start = parseDate(a.start);
+  if (a.view === "month") {
+    if (start) {
+      const first = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), 1));
+      const gridStart = addDays(first, -weekdayOf(first));
+      return Array.from({ length: 42 }, (_, i) => {
+        const d = addDays(gridStart, i);
+        return { label: `${WEEKDAYS[weekdayOf(d)]} ${d.getUTCDate()}`, short: String(d.getUTCDate()), date: d, outside: d.getUTCMonth() !== first.getUTCMonth() };
+      });
+    }
+    return Array.from({ length: 35 }, (_, i) => ({ label: `Week ${Math.floor(i / 7) + 1}, ${WEEKDAYS[i % 7]}`, short: String(i + 1) }));
+  }
+  const count = a.view === "day" ? 1 : Math.max(1, Math.min(7, a.days || 5));
+  return Array.from({ length: count }, (_, i) => {
+    if (start) {
+      const d = addDays(start, i);
+      return { label: d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }), short: d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }), date: d };
+    }
+    const w = a.view === "day" ? (a.weekday || 0) % 7 : i % 7;
+    return { label: WEEKDAYS[w], short: SHORT[w] };
+  });
+}
+function calTimes(a) {
+  if (a.view === "month") return [""];
+  const step = a.step === 30 ? 30 : 60;
+  const out = [];
+  for (let m = Math.max(0, a.from) * 60; m < Math.min(24, Math.max(a.from + 1, a.to)) * 60; m += step) out.push(`${pad(Math.floor(m / 60))}:${pad(m % 60)}`);
+  return out;
+}
+var timeLabel = (t) => {
+  if (!t) return "";
+  const [h, m] = t.split(":").map(Number);
+  const hh = h % 12 || 12;
+  return `${hh}${m ? "." + pad(m) : ""} ${h < 12 ? "am" : "pm"}`;
+};
+
 // src/lib/clock.ts
 function parseTime(value) {
   const m = /^\s*(\d{1,2}):(\d{2})\s*$/.exec(String(value ?? ""));
@@ -1307,6 +1365,13 @@ function splitKey(content, keepActivities = false) {
           if (slot.example && answers?.length) visible.text = answers[0];
           return visible;
         }), expect: [] };
+        if (a.mode === "slots" && a.pair && typeof a.pair === "object") {
+          key[id].pair = true;
+          if (!keepActivities) {
+            activities["cal-" + id] = { type: "calendarPair", attrs: { id, free: { A: [...a.pair.free?.A ?? []], B: [...a.pair.free?.B ?? []] } } };
+            out.attrs.pair = {};
+          }
+        }
       } else if (n.type === "clock" && a.mode !== "show") {
         key[id] = { kind: "clock", answer: normaliseTime(a.answer) };
         out.attrs = { ...a, answer: "" };
@@ -2045,6 +2110,87 @@ function nextRoller(c, state) {
 function opinionsShown(c, s, learnerId) {
   return s.phase === "revealed" || c.settings.pinsVisible === "always" || c.settings.pinsVisible === "after" && !!s.opinions[learnerId];
 }
+
+// src/lib/calendarPair.ts
+var PAIR_STALE = "The suggested time has changed. Check the new time.";
+var ROLES = ["A", "B"];
+var strings = (v) => Array.isArray(v) ? v.filter((x) => typeof x === "string") : [];
+var isPair = (a) => !!a && a.mode === "slots" && !!a.pair && typeof a.pair === "object";
+function pairFree(a) {
+  const p = a?.pair ?? {};
+  return { A: strings(p.free?.A), B: strings(p.free?.B) };
+}
+var slotId = (day, time) => `${day}@${time}`;
+function parseSlot(id) {
+  const m = /^(\d{1,2})@(\d{2}:\d{2})$/.exec(id);
+  return m ? { day: Number(m[1]), time: m[2] } : null;
+}
+var pairSlots = (a) => a.view === "month" ? [] : calDays(a).flatMap((_, d) => calTimes(a).map((t) => slotId(d, t)));
+var pairShared = (free) => free.A.filter((x) => free.B.includes(x));
+var pairGrid = (a) => ({ view: a.view, start: a.start, days: a.days, weekday: a.weekday, from: a.from, to: a.to, step: a.step === 30 ? 30 : 60 });
+var NUMBERS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
+function pairIssues(a, free = pairFree(a)) {
+  if (a.view === "month") return ["Use a day or week view for Find a time together."];
+  const slots = new Set(pairSlots(a));
+  const out = [];
+  for (const role of ROLES) {
+    const list = free[role];
+    if (list.some((x) => !slots.has(x))) out.push(`Learner ${role}\u2019s week has a free time outside the calendar. Choose the free times again.`);
+    else if (new Set(list).size !== list.length) out.push(`Learner ${role}\u2019s week lists a free time twice. Choose the free times again.`);
+  }
+  if (out.length) return out;
+  const shared = pairShared(free).length;
+  if (shared === 0) return ["There is no time when both learners are free. Change one of the weeks."];
+  if (shared > 1) return [`There are ${NUMBERS[shared] ?? shared} possible times. Leave one time free for both learners.`];
+  return [];
+}
+function pairSlotLabel(a, id) {
+  const s = parseSlot(id);
+  if (!s) return "";
+  const [h, m] = s.time.split(":").map(Number);
+  const end = h * 60 + m + (a.step === 30 ? 30 : 60);
+  const day = calDays(a)[s.day]?.label ?? `Day ${s.day + 1}`;
+  return `${day}, ${timeLabel(s.time)} to ${end >= 1440 ? "midnight" : timeLabel(`${pad(Math.floor(end / 60))}:${pad(end % 60)}`)}`;
+}
+var pairLength = (step) => step === 30 ? "half an hour" : "an hour";
+var newPairState = () => ({ revision: 0, offer: null, confirmed: [], done: false, agreed: "" });
+function pairState(v) {
+  const s = v && typeof v === "object" ? v : {};
+  const offer = s.offer && (s.offer.by === "A" || s.offer.by === "B") && typeof s.offer.slot === "string" ? { by: s.offer.by, slot: s.offer.slot } : null;
+  return { revision: Number.isInteger(s.revision) ? Number(s.revision) : 0, offer, confirmed: strings(s.confirmed).filter((r) => r === "A" || r === "B"), done: s.done === true, agreed: typeof s.agreed === "string" ? s.agreed : "" };
+}
+function pairStep(state, free, role, step) {
+  if (role !== "A" && role !== "B") throw new Error("This task isn\u2019t available to you.");
+  const s = pairState(state);
+  if (step.action === "confirm" && s.offer?.slot === step.slot && s.confirmed.includes(role) && step.revision === s.revision) return s;
+  if (s.done) throw new Error("You\u2019ve already agreed a time.");
+  if (step.revision !== s.revision) throw new Error(PAIR_STALE);
+  if (step.action === "offer") {
+    if (!free[role].includes(step.slot)) throw new Error("Choose a time when you\u2019re free.");
+    return { ...s, offer: { by: role, slot: step.slot }, confirmed: [], revision: s.revision + 1 };
+  }
+  if (step.action === "confirm") {
+    if (!s.offer || s.offer.slot !== step.slot) throw new Error(PAIR_STALE);
+    if (!free[role].includes(step.slot)) throw new Error("You\u2019re busy then. Suggest another time.");
+    const confirmed = [...s.confirmed, role];
+    const done = ROLES.every((r) => confirmed.includes(r));
+    return { ...s, confirmed, done, agreed: done ? step.slot : "" };
+  }
+  throw new Error("Choose a time, then try again.");
+}
+function pairView(a, free, state, role, partner) {
+  const s = pairState(state);
+  return { role, partner, free: [...free[role]], offer: s.offer, revision: s.revision, confirmed: [...s.confirmed], done: s.done, agreed: s.agreed, grid: pairGrid(a) };
+}
+function pairSignature(a, free) {
+  const text = JSON.stringify([pairGrid(a), free.A, free.B]);
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  return h.toString(36);
+}
 export {
   ACTIVITY_COLOURS,
   ACTIVITY_KINDS,
@@ -2055,6 +2201,8 @@ export {
   BOARD_W,
   CHART_SHAPES,
   FREE_BOARDS,
+  PAIR_STALE,
+  ROLES,
   bingoCards,
   bingoClaim,
   boardArt,
@@ -2066,6 +2214,7 @@ export {
   boardSpots,
   boardSquares,
   boardStyleOf,
+  calAttrs,
   chartBurst,
   chartInstruction,
   chartShape,
@@ -2077,18 +2226,33 @@ export {
   dominoTiles,
   hasActivityKey,
   initialActivity,
+  isPair,
   learnerCallVisibility,
   mazeAdjacent,
   mazeFinish,
   mazeStart,
+  newPairState,
   nextRoller,
   opinionsShown,
   oppositePairs,
+  pairFree,
+  pairGrid,
+  pairIssues,
+  pairLength,
+  pairShared,
+  pairSignature,
+  pairSlotLabel,
+  pairSlots,
+  pairState,
+  pairStep,
+  pairView,
   parseItemList,
+  parseSlot,
   plainText,
   ringSector,
   sameActivityPictureFrame,
   shuffled,
+  slotId,
   stateForLearner,
   surveyCounts,
   transition,
