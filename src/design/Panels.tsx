@@ -25,7 +25,7 @@ function Sec({ title, children, open = true }: { title: string; children: ReactN
   );
 }
 
-function Num({ label, value, onChange, step = 1, min, max, unit, aria, wide }: { label: string; value: number; onChange: (v: number) => void; step?: number; min?: number; max?: number; unit?: string; aria?: string; wide?: boolean }) {
+function Num({ label, value, onChange, step = 1, min, max, unit, aria, wide, disabled }: { label: string; value: number; onChange: (v: number) => void; step?: number; min?: number; max?: number; unit?: string; aria?: string; wide?: boolean; disabled?: boolean }) {
   const [v, setV] = useState(String(Math.round(value * 10) / 10));
   useEffect(() => setV(String(Math.round(value * 10) / 10)), [value]);
   const start = useRef<{ x: number; v: number } | null>(null);
@@ -38,14 +38,14 @@ function Num({ label, value, onChange, step = 1, min, max, unit, aria, wide }: {
     <label className={'dz-num' + (wide ? ' wide' : '')}>
       <span
         className="dz-num-l"
-        onPointerDown={(e) => ((start.current = { x: e.clientX, v: value }), (e.target as HTMLElement).setPointerCapture(e.pointerId))}
+        onPointerDown={(e) => !disabled && ((start.current = { x: e.clientX, v: value }), (e.target as HTMLElement).setPointerCapture(e.pointerId))}
         onPointerMove={(e) => start.current && onChange(Math.max(min ?? -Infinity, Math.min(max ?? Infinity, Math.round((start.current.v + (e.clientX - start.current.x) * step) * 10) / 10)))}
         onPointerUp={() => (start.current = null)}
         title="Drag to change"
       >
         {label}
       </span>
-      <input value={v} inputMode="decimal" onChange={(e) => setV(e.target.value)} onBlur={(e) => done(e.target.value)} onKeyDown={(e) => {
+      <input value={v} inputMode="decimal" disabled={disabled} onChange={(e) => setV(e.target.value)} onBlur={(e) => done(e.target.value)} onKeyDown={(e) => {
         if (e.key === 'Enter') done((e.target as HTMLInputElement).value);
         if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
           e.preventDefault();
@@ -478,7 +478,7 @@ function MarginsAndGuides({ cx }: { cx: Ctx }) {
       </div>
       {(['x', 'y'] as const).flatMap((axis) => guides[axis].map((g, i) => (
         <div key={axis + i} className="dz-guide-row">
-          <Num wide label={axis === 'x' ? 'Down' : 'Across'} aria={`Guide ${axis === 'x' ? 'down the page' : 'across the page'}, ${unit === 'mm' ? 'mm' : 'pixels'} from the ${axis === 'x' ? 'left' : 'top'}`} value={show(g)} unit={unit} min={0} max={show(axis === 'x' ? p.w : p.h)} step={unit === 'mm' ? 0.5 : 1} onChange={(v) => put(axis, guides[axis].map((x, k) => (k === i ? back(v) : x)))} />
+          <Num wide disabled={!cx.canEdit || !!pr.guidesLocked} label={axis === 'x' ? 'Down' : 'Across'} aria={`Guide ${axis === 'x' ? 'down the page' : 'across the page'}, ${unit === 'mm' ? 'mm' : 'pixels'} from the ${axis === 'x' ? 'left' : 'top'}`} value={show(g)} unit={unit} min={0} max={show(axis === 'x' ? p.w : p.h)} step={unit === 'mm' ? 0.5 : 1} onChange={(v) => put(axis, guides[axis].map((x, k) => (k === i ? back(v) : x)))} />
           <button type="button" className="dz-ib" disabled={!cx.canEdit || !!pr.guidesLocked} onClick={() => put(axis, guides[axis].filter((_, k) => k !== i))} aria-label={`Remove the guide ${axis === 'x' ? 'down the page' : 'across the page'} at ${show(g)} ${unit}`} data-tip="Remove the guide">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
           </button>
