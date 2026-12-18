@@ -110,6 +110,8 @@ import { useSheet } from '../lessons/useSheet';
 import { firstPage, LessonBoard } from '../components/LessonBoard';
 import { LivePanel } from '../components/LivePanel';
 import { useLivePopout } from '../components/LivePopout';
+import { LIVE_POPOUT_SIZES, PopoutSizeSwitch } from '../components/PopoutSizeSwitch';
+import { useEngine } from '../lib/callEngine';
 import { JoinProjector } from '../components/JoinProjector';
 import { drawShared, useSharedPicks } from '../lib/picks';
 import { useClassmates } from '../lib/learners';
@@ -644,7 +646,9 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
   const panels = usePanels('ll.teacherPanels', 1100);
   const [present, setPresent] = useState(false);
   const [projectQr, setProjectQr] = useState(false);
-  const { popout, popOut, dock, blocked: popoutBlocked } = useLivePopout(`${classId}-${itemId}`);
+  const { popout, popOut, dock, blocked: popoutBlocked, size: popoutSize, resize: resizePopout } = useLivePopout(`${classId}-${itemId}`, { sizes: LIVE_POPOUT_SIZES, sizeKey: 'live' });
+  // While the teacher shares their screen in a call, the docked live answers stay off it.
+  const sharingScreen = useEngine().sharing;
   useEffect(() => { if (!teachingHere) dock(); }, [teachingHere, dock]);
   // The separate window's own title says what it shows, for the taskbar and window switcher.
   useEffect(() => { if (popout) popout.window.document.title = `Live answers · ${task?.title || 'Task'} · ELT Suite`; }, [popout, task?.title]);
@@ -673,7 +677,6 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
     document.addEventListener('keydown', esc);
     return () => (document.removeEventListener('mousedown', close), document.removeEventListener('keydown', esc));
   }, [activityOpen]);
-  const [showGrid, setShowGrid] = useState(false);
   // Teacher notes for the selected task (only the teacher can read them).
   const [notes, setNotes] = useState('');
   const [notesDoc, setNotesDoc] = useState<JSONContent | null>(null);
@@ -1165,7 +1168,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
                 </div>
               </div>
   ) : null;
-  const livePanel = task && draft && teachingHere && !editWhileTeaching && !preview && previewKey && (!present || showGrid || !!popout) ? (
+  // Presenting is what learners see, so live answers open in their own window there, never on the shared screen.
+  const livePanel = task && draft && teachingHere && !editWhileTeaching && !preview && previewKey && (!present || !!popout) ? (
             <LivePanel
               classId={classId}
               taskId={task.id}
@@ -1326,7 +1330,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
       {projectQr && c && item && <JoinProjector className={c.name} classCode={c.classCode} classId={classId} lesson={{ id: itemId, title: item.title }} onClose={() => setProjectQr(false)} />}
       {popout && livePanel && createPortal(
         <div className="shell wide classes-shell live-popout-shell" style={{ ['--accent' as string]: th.accent, ['--accent-text' as string]: th.text }}>
-          <div className="live-popout-head live-popout-controls"><button type="button" onClick={dock} aria-label="Dock live answers" title="Dock live answers"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M14 4v16M11 9l-3 3 3 3M8 12h6"/></svg></button><button type="button" onClick={dock} aria-label="Close live answers window" title="Close window"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div>
+          <div className="live-popout-head live-popout-controls"><PopoutSizeSwitch value={popoutSize} onChange={resizePopout} /><button type="button" onClick={dock} aria-label="Dock live answers" title="Dock live answers"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M14 4v16M11 9l-3 3 3 3M8 12h6"/></svg></button><button type="button" onClick={dock} aria-label="Close live answers window" title="Close window"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div>
           {livePanel}
         </div>, popout.target)}
 
@@ -1458,7 +1462,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
               </div>
             </Fragment>))}
             {!viewer&&!teachingHere&&!preview&&<TaskInsert label="Add at the end" text="Add a task" ai={aiPilot&&!isFile} hub open={openTaskInsert==='end'} onOpenChange={open=>setOpenTaskInsert(open?'end':null)} onChoose={kind=>void insertAt(null,kind)}/>}
-          </nav>} settings={<>{livePanel && (popout ? <aside className="task-side live-panel live-popout-placeholder"><span className="live-popout-note"><b>Live answers are in their own window.</b> Move it to your other screen. Docking brings it back here, at the same place.</span><button type="button" className="btn small-btn" onClick={() => popout?.window.focus()}>Show the window</button><button type="button" className="btn small-btn" onClick={dock}>Dock back</button></aside> : livePanel)}
+          </nav>} settings={<>{livePanel && (popout ? <aside className="task-side live-panel live-popout-placeholder"><span className="live-popout-note"><b>Live answers are in their own window.</b> Move it to your other screen. Docking brings it back here, at the same place.</span><button type="button" className="btn small-btn" onClick={() => popout?.window.focus()}>Show the window</button><button type="button" className="btn small-btn" onClick={dock}>Dock back</button></aside> : sharingScreen ? <aside className="task-side live-panel live-popout-placeholder" aria-label="Live answers"><span className="live-popout-note"><b>Live answers are hidden while you share your screen.</b> Learners can’t see them. Open them in their own window to keep watching.</span><button type="button" className="btn small-btn" onClick={() => void popOut()}>Open in a separate window</button></aside> : livePanel)}
 {task && draft && viewer && (
             <aside className="task-side" aria-label="Viewing">
               <span className="eyebrow">Viewing</span>
@@ -1629,7 +1633,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
               <span className="tb-group hide-phone">
                 {c && <button type="button" className="btn small-btn" onClick={() => setProjectQr(true)}>Project QR</button>}
                 {popout && <button type="button" className="btn small-btn" onClick={dock}>Dock live answers</button>}
-                {present && <IconBtn icon="answers" label="Live answers" active={showGrid} onClick={() => setShowGrid((v) => !v)} />}
+                {present && <IconBtn icon="answers" label="Live answers in their own window" active={!!popout} onClick={() => { if (popout) popout.window.focus(); else void popOut(); }} />}
                 <IconBtn icon={present ? 'fullscreenOff' : 'fullscreen'} label={present ? 'Leave full screen (Esc)' : 'Full screen (F)'} active={present} onClick={() => changeMode(present ? 'teach' : 'present')} />
               </span>
               {(hands.length > 0 || stuckN > 0) && (
