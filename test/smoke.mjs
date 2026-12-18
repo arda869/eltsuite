@@ -2944,7 +2944,7 @@ const J = {
     if(s.errors.length)throw Error(s.errors.join('; '));
     return s;
   },
-  'Learner versions: the page shows the version you select, its mark starts the instruction line, and Refer to offers Learner B in any task once one task has it': async (b) => {
+  'Learner versions: the page shows the version you select, its mark starts the instruction line, All versions makes one PDF, and Refer to offers Learner B in any task once one task has it': async (b) => {
     const s=await session(b);const p=s.p;
     await p.setViewportSize({width:1500,height:950});
     const demo=await p.evaluate(async()=>(await import('/test/public-shots-seed.ts')).seedPublicShots());
@@ -2972,6 +2972,22 @@ const J = {
     if(await ws.getByRole('radio',{name:'Worksheet B',exact:true}).getAttribute('aria-checked')!=='true')throw Error('Printing should start on Worksheet B when B is chosen');
     await ws.getByRole('radio',{name:'Worksheet A',exact:true}).click();
     await axe(p,'Worksheet A and B',A11Y_FOUND);
+    // All versions sits beside the worksheets and makes one PDF: Worksheet A, then B from a new page (SOW-002, 3.17).
+    await ws.getByRole('radio',{name:'All versions',exact:true}).click();
+    await ws.getByText(/One file with Worksheet A and B\. Each version starts on a new page, with its letter and its own answer key\./).waitFor();
+    if(!await ws.getByRole('button',{name:'Word file (.docx)'}).isDisabled())throw Error('Word should make one worksheet at a time, not all versions');
+    await ws.getByRole('button',{name:'PDF',exact:true}).click();
+    const pv=p.locator('.pv');await pv.waitFor({timeout:60000});
+    if(!/All versions/.test(await pv.locator('.dp-title').inputValue()))throw Error('The PDF is not named for all versions: '+await pv.locator('.dp-title').inputValue());
+    const [dl]=await Promise.all([p.waitForEvent('download'),pv.getByRole('button',{name:'Download',exact:true}).click()]);
+    const bytes=[...readFileSync(await dl.path())];
+    const pdfPages=await p.evaluate(async(b)=>{const {openPdf}=await import('/src/pdf/pdfData.ts');const pdf=await openPdf(new Uint8Array(b));const out=[];
+      for(let n=1;n<=pdf.numPages;n++){const c=await (await pdf.getPage(n)).getTextContent();out.push(c.items.map(i=>i.str).join(' ').replace(/\s+/g,' '));}return out;},bytes);
+    const startA=pdfPages.findIndex(t=>/Worksheet A/.test(t)&&!/Answer key/.test(t)),startB=pdfPages.findIndex(t=>/Worksheet B/.test(t)&&!/Answer key/.test(t));
+    if(startA<0||startB<=startA)throw Error('The PDF should hold Worksheet A, then Worksheet B from a new page: '+pdfPages.map(t=>t.slice(0,60)).join(' | '));
+    if(!pdfPages.slice(startB).join(' ').includes('Only learner B sees this sentence.')||pdfPages.slice(startA,startB).join(' ').includes('Only learner B sees this sentence.'))throw Error('Each version in the PDF should hold its own tasks');
+    await pv.getByRole('button',{name:'Close',exact:true}).click();await p.getByRole('button',{name:'Close without saving',exact:true}).click();await pv.waitFor({state:'hidden'});
+    await ws.getByRole('radio',{name:'Worksheet A',exact:true}).click();
     await p.keyboard.press('Escape');await ws.waitFor({state:'hidden'}).catch(async()=>{await ws.getByRole('button',{name:'Cancel'}).click().catch(()=>p.mouse.click(5,5));});
     await p.locator('.task-row').first().click();
     await p.waitForFunction(()=>![...document.querySelectorAll('.sh-hit > div')].some(e=>e.shadowRoot?.textContent?.includes('Only learner B sees this sentence.')),null,{timeout:10000}).catch(()=>{throw Error('Selecting the main task still shows Version B')});

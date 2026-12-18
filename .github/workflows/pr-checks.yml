@@ -97,7 +97,7 @@ jobs:
           npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-observation "node functions/observations/integration.mjs"
       - name: Video editor and storyboard checks
         run: node --test test/video-model.test.mjs test/video-provider.test.mjs test/video-inline.test.mjs
-      - name: Lesson modes and all-versions worksheets
+      - name: Lesson mode rules
         run: node --test test/lesson-modes.test.mjs
       - name: Video access rules and service checks
         run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-video-editor "node test/video-access.mjs"
@@ -149,6 +149,8 @@ jobs:
 
       - name: Multi-page worksheet PDF and Designer figure exports
         run: node test/worksheet-multipage.mjs && node test/worksheet-picture-width.mjs
+      - name: All versions in one PDF and searchable PDF exports
+        run: node test/worksheet-all-versions.mjs && node test/designer-pdf-text.mjs
       - name: Saved coaching history and pinned panel (AI and Firebase simulated)
         run: node test/coach-history-ui.mjs
 

@@ -332,6 +332,8 @@ html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 body { margin: 0; color: var(--ink); font: ${small ? '9pt' : '10.2pt'}/1.5 Fraunces, Georgia, serif; }
 .page { width: var(--pw); height: var(--ph); overflow: hidden; display: flex; flex-direction: column; background: #fff; position: relative; break-after: page; }
 .page:last-child { break-after: auto; }
+/* All versions in one file: each version is a group of pages; every page but the very last breaks. */
+.ws-part { display: contents; } .ws-part:not(:last-child) > .page:last-child { break-after: page; }
 @media screen { body { background: #e6e4e0; padding: 20px 0 40px; } .page { margin: 0 auto 18px; box-shadow: 0 8px 26px rgba(0,0,0,.14); } .toolbar { width: var(--pw); margin: 0 auto 14px; display: flex; justify-content: flex-end; align-items: center; gap: 10px; font: 13px Karla, sans-serif; color: #66615b; } .toolbar button { font: 700 13px Karla, sans-serif; padding: 9px 16px; border-radius: 10px; border: 0; background: var(--accent); color: #fff; cursor: pointer; } }
 @media print { .toolbar { display: none; } body { background: #fff; } }
 /* Safari and every iPhone or iPad browser keep their own page margins and print the address and date in
@@ -628,6 +630,18 @@ export function sheetParts(title: string, items: WsItem[], opts: Options) {
 }
 
 export function worksheetHtml(title: string, items: WsItem[], opts: Options) {
+  return sheetDocument(title, [{ title, items, sfx: '' }], opts);
+}
+
+// Every learner version in one file: Worksheet A, then Worksheet B, and so on. Each version is a
+// whole worksheet of its own (its pages, its answer key, its cards to cut out), starts on a new page
+// with its letter in the header band and the footer, and has its own page numbers.
+export function allVersionsHtml(title: string, versions: { letter: string; items: WsItem[] }[], opts: Options) {
+  if (versions.length === 1) return worksheetHtml(`${title} · Worksheet ${versions[0].letter}`, versions[0].items, opts);
+  return sheetDocument(`${title} · All versions`, versions.map((v) => ({ title: `${title} · Worksheet ${v.letter}`, items: v.items, sfx: '-' + v.letter.replace(/[^A-Za-z0-9]/g, '') })), opts);
+}
+
+function sheetDocument(docTitle: string, parts: { title: string; items: WsItem[]; sfx: string }[], opts: Options) {
   MEDIA = opts.media ?? {};
   MONO = !!opts.mono;
   SOUNDS = opts.sounds ?? {};
@@ -640,6 +654,27 @@ export function worksheetHtml(title: string, items: WsItem[], opts: Options) {
   const brandName = org?.name ?? '';
   const cols = opts.lessonStyle === 'exam' ? 1 : opts.columns ?? 2;
   const marks = !!opts.marks;
+  const collectionName = opts.collectionName || '';
+  const level = collectionLevel(opts.level);
+  const pack = packArtOf(collectionName);
+  const collectionArt = pack ? packSvg(pack, opts.level, !!opts.mono) : usesOpenFloor(collectionName) ? openFloorSvg(opts.level) : '';
+  const kicker = [opts.className, opts.level].filter(Boolean).join(' · ');
+  // A published pack: no class name; the pack, “by ELT Suite” and the level on the chip.
+  const packChip = pack ? `<div class="pchip" style="--pc:${packColour(opts.level, !!opts.mono)}">${level ? `<span class="lvl">${esc(level)}</span>` : ''}<span class="nm"><span class="pk">${esc(collectionName)}</span><span class="by">by ${MARK(opts.mono ? '#3b3833' : '#d98f63')}<b>ELT Suite</b></span></span></div>` : '';
+  const band = (heading: string) => `
+    <header class="band" style="--level:${collectionLevelColour(opts.level)}">
+      <div class="band-left">
+        ${opts.header ? `<div class="namebox"><span>Name</span></div>` : '<div class="namebox empty"></div>'}
+        <div class="band-title">${collectionName && !pack ? `<span class="collection-name">${esc(collectionName)}</span>` : ''}<h1>${esc(heading)}</h1></div>
+      </div>
+      <div class="band-right">
+        <div class="band-cover">${collectionArt || plainColours(opts.cover ?? '', accent)}</div>
+        ${packChip || `<div class="brand">${collectionName && level ? `<span class="collection-level">${esc(level)}</span>` : ''}${brandLogo ? `<img class="org-logo" src="${brandLogo}" alt="${esc(brandName)}">` : logo(opts.mono ? '#1d1b18' : accent)}<span class="kicker">${esc(kicker || 'Worksheet')}</span></div>`}
+      </div>
+    </header>`;
+  // One worksheet's templates. A single worksheet keeps the plain ids; each version in a file of
+  // all versions has its own (u-main-B, band-main-B…), which the layout script reads in turn.
+  const part = (title: string, items: WsItem[], sfx: string) => {
   const tasks = items.filter((i): i is { kind: 'task'; task: WsTask } => i.kind === 'task').map((i) => i.task);
 
   const roleFamilies = new Map<string, WsTask[]>();
@@ -708,42 +743,27 @@ export function worksheetHtml(title: string, items: WsItem[], opts: Options) {
 
   const activityPages = tasks.flatMap(t => (t.activities ?? []).flatMap(c => printActivity(c, { mono: MONO, media: MEDIA, renderItem: item => (t.activityBlocks?.[item.id] ?? []).map(block).join('') }).map(piece => `<section data-cut="${piece.cutout ? '1' : '0'}" data-label="${esc(piece.label)}">${piece.html}</section>`)));
   for (const family of roleFamilies.values()) activityPages.push(`<section data-cut="1" data-label="Task versions"><div class="pa-versions pa-task-versions">${family.map((t,n) => `<section class="pa-version"><h3 class="pa-role">${versionSignHtml(versionLetter(t.variant) || String.fromCharCode(65+n))}Version ${esc(t.variant || String.fromCharCode(65+n))}</h3>${taskUnit({...t,variant:undefined},tasks.indexOf(t)+1,marks)}${(t.activities ?? []).flatMap(c=>printActivity(c,{media:MEDIA})).map(p=>p.html).join('')}</section>`).join('')}</div></section>`);
-  const collectionName = opts.collectionName || '';
-  const level = collectionLevel(opts.level);
-  const pack = packArtOf(collectionName);
-  const collectionArt = pack ? packSvg(pack, opts.level, !!opts.mono) : usesOpenFloor(collectionName) ? openFloorSvg(opts.level) : '';
-  const kicker = [opts.className, opts.level].filter(Boolean).join(' · ');
-  // A published pack: no class name; the pack, “by ELT Suite” and the level on the chip.
-  const packChip = pack ? `<div class="pchip" style="--pc:${packColour(opts.level, !!opts.mono)}">${level ? `<span class="lvl">${esc(level)}</span>` : ''}<span class="nm"><span class="pk">${esc(collectionName)}</span><span class="by">by ${MARK(opts.mono ? '#3b3833' : '#d98f63')}<b>ELT Suite</b></span></span></div>` : '';
-  const band = (heading: string) => `
-    <header class="band" style="--level:${collectionLevelColour(opts.level)}">
-      <div class="band-left">
-        ${opts.header ? `<div class="namebox"><span>Name</span></div>` : '<div class="namebox empty"></div>'}
-        <div class="band-title">${collectionName && !pack ? `<span class="collection-name">${esc(collectionName)}</span>` : ''}<h1>${esc(heading)}</h1></div>
-      </div>
-      <div class="band-right">
-        <div class="band-cover">${collectionArt || plainColours(opts.cover ?? '', accent)}</div>
-        ${packChip || `<div class="brand">${collectionName && level ? `<span class="collection-level">${esc(level)}</span>` : ''}${brandLogo ? `<img class="org-logo" src="${brandLogo}" alt="${esc(brandName)}">` : logo(opts.mono ? '#1d1b18' : accent)}<span class="kicker">${esc(kicker || 'Worksheet')}</span></div>`}
-      </div>
-    </header>`;
   // Every page: the class and lesson, who made it, and the note that the content is theirs and ELT Suite
   // is only the tool, small, as a footnote.
   const foot = `<footer class="foot"><span class="foot-l"><span>${esc([opts.className, title].filter(Boolean).join(' · '))} · ${esc(credit().by)}</span><span class="foot-note">${esc(credit().note)}</span></span><span class="pn"></span></footer>`;
+  return `<template id="u-main${sfx}">${units.join('')}</template>
+<template id="cards${sfx}">${cardSets.join('')}</template>
+<template id="activity-pages${sfx}">${activityPages.join('')}</template>
+<template id="band-cards${sfx}">${band(title + ' · Cards to cut out')}</template>
+<template id="u-key${sfx}">${keyUnits.join('')}</template>
+<template id="band-main${sfx}">${band(title)}</template>
+<template id="band-key${sfx}">${band(title + (opts.key && opts.notes ? ' · Answer key and notes' : opts.key ? ' · Answer key' : ' · Teacher’s notes'))}</template>
+<template id="foot${sfx}">${foot}</template>`;
+  };
+  const templates = parts.map((p) => part(p.title, p.items, p.sfx)).join('\n');
 
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(title)}</title>${opts.clear ? '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&display=block">' : ''}
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(docTitle)}</title>${opts.clear ? '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&display=block">' : ''}
 <style>
 ${sheetCss(opts)}
 </style></head><body>
 <div class="toolbar"><span id="status">Laying out the pages…</span><button onclick="window.print()">Print or save as PDF</button></div>
 <div id="pages"></div>
-<template id="u-main">${units.join('')}</template>
-<template id="cards">${cardSets.join('')}</template>
-<template id="activity-pages">${activityPages.join('')}</template>
-<template id="band-cards">${band(title + ' · Cards to cut out')}</template>
-<template id="u-key">${keyUnits.join('')}</template>
-<template id="band-main">${band(title)}</template>
-<template id="band-key">${band(title + (opts.key && opts.notes ? ' · Answer key and notes' : opts.key ? ' · Answer key' : ' · Teacher’s notes'))}</template>
-<template id="foot">${foot}</template>
+${templates}
 <script>
 (function () {
   var ua = navigator.userAgent;
@@ -753,11 +773,14 @@ ${sheetCss(opts)}
 })();
 (function () {
   var COLS = ${cols};
-  var pagesEl = document.getElementById('pages');
+  // One worksheet, or every version of it: each version's templates end in its own suffix.
+  var PARTS = ${JSON.stringify(parts.map((p) => p.sfx))}, SFX = PARTS[0];
+  function byId(id) { return document.getElementById(id + SFX); }
+  var rootEl = document.getElementById('pages'), pagesEl = rootEl;
   function newPage(bandId) {
     var page = document.createElement('div');
     page.className = bandId === 'band-key' ? 'page key-page' : 'page';
-    page.innerHTML = document.getElementById(bandId).innerHTML + '<div class="cols"></div>' + document.getElementById('foot').innerHTML;
+    page.innerHTML = byId(bandId).innerHTML + '<div class="cols"></div>' + byId('foot').innerHTML;
     var wrap = page.querySelector('.cols');
     var cols = [];
     for (var i = 0; i < COLS; i++) { var c = document.createElement('div'); c.className = 'col'; wrap.appendChild(c); cols.push(c); }
@@ -832,7 +855,7 @@ ${sheetCss(opts)}
     }
   }
   function flow(templateId, bandId) {
-    var units = Array.prototype.slice.call(document.getElementById(templateId).content.children).map(function (n) { return n.cloneNode(true); });
+    var units = Array.prototype.slice.call(byId(templateId).content.children).map(function (n) { return n.cloneNode(true); });
     if (!units.length) return;
     var cols = newPage(bandId), ci = 0;
     function nextCol() { ci++; if (ci >= cols.length) { cols = newPage(bandId); ci = 0; } }
@@ -885,7 +908,7 @@ ${sheetCss(opts)}
   function cardPage(head) {
     var page = document.createElement('div');
     page.className = 'page cut-page';
-    page.innerHTML = document.getElementById('band-cards').innerHTML + '<div class="cut-wrap"><div class="cut-head"><span class="scissors"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.6 7.6 20 18M8.6 16.4 20 6"/></svg></span><span class="cut-ex"></span></div><div class="cut-grid"></div></div>' + document.getElementById('foot').innerHTML;
+    page.innerHTML = byId('band-cards').innerHTML + '<div class="cut-wrap"><div class="cut-head"><span class="scissors"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.6 7.6 20 18M8.6 16.4 20 6"/></svg></span><span class="cut-ex"></span></div><div class="cut-grid"></div></div>' + byId('foot').innerHTML;
     page.querySelector('.cut-ex').textContent = head;
     pagesEl.appendChild(page);
     return page.querySelector('.cut-grid');
@@ -914,7 +937,7 @@ ${sheetCss(opts)}
     }
   }
   function layoutActivities() {
-    var pieces = document.getElementById('activity-pages').content.children;
+    var pieces = byId('activity-pages').content.children;
     for (var i = 0; i < pieces.length; i++) {
       var piece = pieces[i], cols = newPage(piece.dataset.cut === '1' ? 'band-cards' : 'band-main');
       var first = cols[0], page = first.closest('.page');
@@ -958,12 +981,17 @@ ${sheetCss(opts)}
     }
   }
   function layout(preparing) {
-    pagesEl.innerHTML = '';
+    rootEl.innerHTML = '';
+    var total = { pages: 0, key: 0, cut: 0 };
+    for (var part = 0; part < PARTS.length; part++) {
+    SFX = PARTS[part];
+    // Each version has its own pages, so it starts on a new page and is numbered on its own.
+    if (PARTS.length > 1) { pagesEl = document.createElement('div'); pagesEl.className = 'ws-part'; pagesEl.setAttribute('data-version', SFX.slice(1)); rootEl.appendChild(pagesEl); }
     // The worksheet, then the answer key, then the cards to cut out: always last, and not numbered.
     flow('u-main', 'band-main');
     layoutActivities();
     flow('u-key', 'band-key');
-    var sets = document.getElementById('cards').content.children;
+    var sets = byId('cards').content.children;
     for (var si = 0; si < sets.length; si++) layoutCards(sets[si]);
     ${opts.lessonStyle === 'young' ? `// A final split may advance to an unused column. Do not print an empty trailing sheet.
     Array.prototype.slice.call(pagesEl.querySelectorAll('.page:not(.cut-page)')).forEach(function (page) {
@@ -977,10 +1005,10 @@ ${sheetCss(opts)}
     for (var kp = 0; kp < keyPages.length; kp++) keyPages[kp].querySelector('.pn').textContent = 'Teacher ' + (kp + 1) + ' / ' + keyPages.length;
     var cutPages = pagesEl.querySelectorAll('.cut-page .pn');
     for (var q = 0; q < cutPages.length; q++) cutPages[q].style.display = 'none';
-    var all = pagesEl.querySelectorAll('.page').length;
-    var cutN = pagesEl.querySelectorAll('.cut-page').length;
-    document.getElementById('status').textContent = numbered.length + (numbered.length === 1 ? ' page' : ' pages') + (keyPages.length ? ' + ' + keyPages.length + ' for the teacher' : '') + (cutN ? ' + ' + cutN + ' to cut out' : '');
-    void all;
+    total.pages += numbered.length; total.key += keyPages.length; total.cut += pagesEl.querySelectorAll('.cut-page').length;
+    }
+    pagesEl = rootEl;
+    document.getElementById('status').textContent = (PARTS.length > 1 ? PARTS.length + ' versions · ' : '') + total.pages + (total.pages === 1 ? ' page' : ' pages') + (total.key ? ' + ' + total.key + ' for the teacher' : '') + (total.cut ? ' + ' + total.cut + ' to cut out' : '');
     // The first pass starts image loading. Its pages are replaced once images and fonts are ready,
     // so PDF capture must wait for the final pass for every lesson style.
     if (preparing) return;
