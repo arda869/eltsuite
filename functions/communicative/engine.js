@@ -90,7 +90,7 @@ function mazeProblems(l, o = {}) {
       const text = (o.label ?? ((k) => k))(cells[i]).trim();
       const longest = Math.max(...text.split(/\s+/).map((w) => w.length));
       if (longest > perLine || text.length > perLine * lines) {
-        out.push({ check: "fit", message: `${word(i)} is too long for a square on paper. Use a shorter phrase or a smaller size.`, squares: [i] });
+        out.push({ check: "fit", message: `${word(i)} is too long for a square on paper. Use a shorter phrase${cols > 5 ? ", or choose Small for bigger squares" : ""}.`, squares: [i] });
         break;
       }
     }

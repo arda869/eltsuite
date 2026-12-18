@@ -202,7 +202,7 @@ export function mazeProblems(l: MazeLayout, o: { label?: (key: string) => string
     for (const i of active) {
       const text = (o.label ?? ((k: string) => k))(cells[i]!).trim();
       const longest = Math.max(...text.split(/\s+/).map(w => w.length));
-      if (longest > perLine || text.length > perLine * lines) { out.push({ check: 'fit', message: `${word(i)} is too long for a square on paper. Use a shorter phrase or a smaller size.`, squares: [i] }); break; }
+      if (longest > perLine || text.length > perLine * lines) { out.push({ check: 'fit', message: `${word(i)} is too long for a square on paper. Use a shorter phrase${cols > 5 ? ', or choose Small for bigger squares' : ''}.`, squares: [i] }); break; }
     }
   }
   return out;

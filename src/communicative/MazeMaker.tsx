@@ -56,7 +56,7 @@ function laidOut(d: MazeDraft): { draft: MazeDraft; error: string } {
 const labelOf = (d: MazeDraft) => { const words = new Map([...d.path, ...d.wrong].map(w => [w.id, w.text])); return (id: string) => words.get(id) ?? ''; };
 
 const CHECKS: { check: MazeCheck; label: (d: MazeDraft) => string }[] = [
-  { check: 'route', label: d => d.kind === 'sounds' ? `One way out, through all ${d.path.length} phrases in order, each turn matching its sound` : `One way out, through all ${d.path.length} words in order` },
+  { check: 'route', label: d => { const all = d.path.length === 2 ? 'both' : `all ${d.path.length}`; return d.kind === 'sounds' ? `One way out, through ${all} phrases in order, each turn matching its sound` : `One way out, through ${all} words in order`; } },
   { check: 'wrong', label: d => d.wrong.length === 1 ? 'The wrong turn leads to a dead end' : d.wrong.length ? `All ${d.wrong.length} wrong turns lead to dead ends` : 'Every wrong turn leads to a dead end' },
   { check: 'words', label: () => 'Every word is in the maze once' },
   { check: 'fit', label: () => 'Fits on one A4 page with the instruction' },

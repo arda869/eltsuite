@@ -98,3 +98,5 @@ html:root .mm-dialog > .dialog-actions.mm-foot { flex: none; position: static; d
   .mm-foot .hint { display: none; }
   .mm-rows li { grid-template-columns: 24px minmax(0, 1fr) 140px 24px; }
 }
+/* The box around the words shows the focus; the typing line inside it doesn't draw a second ring. */
+html:root .mm-chips input:focus, html:root .mm-chips input:focus-visible { border: 0; outline: none; box-shadow: none; }

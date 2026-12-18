@@ -75,6 +75,9 @@ test('after each edit the maze is checked again, and each problem is named plain
   // Too long for a square on paper.
   const long = { ...l, cells: l.cells.map(c => c === 'drank' ? 'drank a really extraordinarily refreshing glass of homemade lemonade yesterday afternoon with friends' : c) };
   assert.equal(mazeProblems(long, { label, fit: true }).at(-1).check, 'fit');
+  assert.match(mazeProblems(long, { label, fit: true }).at(-1).message, /is too long for a square on paper\. Use a shorter phrase\.$/, 'Small is already the biggest square');
+  const wide = makeMaze({ ...maze, rows: 6, cols: 8 }, 7), wideLong = { ...wide, cells: wide.cells.map(c => c === 'drank' ? 'drank extraordinarily' : c) };
+  assert.match(mazeProblems(wideLong, { label, fit: true }).at(-1).message, /Use a shorter phrase, or choose Small for bigger squares\.$/);
   assert.deepEqual(mazeProblems(l, { label, fit: true }), []);
 });
 
