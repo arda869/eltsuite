@@ -20,6 +20,22 @@
 .st-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; flex: 1; margin: 0; padding: 0; list-style: none; font: 14px var(--sans); color: var(--muted); }
 .st-legend li { display: inline-flex; align-items: center; gap: 8px; }
 .st-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; }
+/* A count opens the cards behind it (“6 still learning” → those six, and “Practise these 6”). */
+.st-count { display: inline-flex; align-items: center; gap: 8px; min-height: 30px; padding: 0; border: 0; background: none; color: inherit; font: inherit; }
+button.st-count { padding: 0 8px; margin: 0 -8px; border-radius: 8px; color: var(--ink); font-weight: 600; text-decoration: underline; text-decoration-color: var(--hair-strong); text-underline-offset: 3px; cursor: pointer; }
+button.st-count:hover, button.st-count.on { background: var(--surface); }
+button.st-count:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.st-left { margin: 0; }
+.st-bucket { padding: 16px; border-radius: 14px; background: var(--paper); box-shadow: 0 0 0 1px var(--hair); }
+.st-bucket header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 8px; }
+.st-bucket h3 { margin: 0; font: 800 11px var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent-text); }
+.st-bucket h3 .hint { margin-left: 8px; font: 600 12px var(--sans); letter-spacing: 0; text-transform: none; }
+.st-bucket-a { display: inline-flex; flex-wrap: wrap; gap: 8px; }
+.st-bucket ul { margin: 0; padding: 0; list-style: none; }
+.st-bucket li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4px 16px; align-items: baseline; padding: 8px 0; border-top: 1px solid var(--hair); overflow-wrap: anywhere; }
+.st-bucket-f { font: 600 16px/1.4 var(--serif); color: var(--ink); }
+.st-bucket-b { font: 15px/1.4 var(--serif); color: var(--muted); }
+@media (max-width: 560px) { .st-bucket li { grid-template-columns: minmax(0, 1fr); } .st-bucket-a { width: 100%; } .st-bucket-a .btn { flex: 1; } }
 
 /* the ways to study */
 .st-modes { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
@@ -487,6 +503,89 @@ a.fsx-pill.on:hover { background: color-mix(in srgb, var(--accent) 22%, var(--ca
 .st-rate-b .st-rate-m { color: var(--ink); font-size: 12.5px; line-height: 1.3; text-align: center; }
 .st-rate-b .st-rate-w { color: var(--muted); font-size: 12px; }
 .deck-way.off { opacity: 0.6; }
+
+/* What counts as done, and the goal (DeckSetup); the goal above the cards (DeckPlayer). */
+.deck-done-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.deck-done-pct { display: inline-flex; align-items: center; gap: 8px; font: 600 13px var(--sans); color: var(--ink); }
+.deck-done-pct select { height: 30px; }
+.deck-goal-in { display: flex; flex-direction: column; gap: 4px; font: 600 13px var(--sans); color: var(--ink); }
+.deck-goal-in .hint { font-weight: 400; }
+.deck-goal-in input { height: 36px; font: 400 14px var(--sans); }
+.deck-goal { margin: 0; padding: 12px 16px; border-radius: 12px; background: color-mix(in srgb, var(--accent) 7%, var(--paper)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 30%, var(--hair)); font: 600 17px/1.4 var(--serif); color: var(--ink); overflow-wrap: anywhere; }
+.deck-goal .st-k { margin-right: 8px; vertical-align: 1px; }
+.deck-play > .deck-goal { box-sizing: border-box; width: 100%; max-width: 760px; margin: 0 auto; }
+.deck-page-done { margin: 0 0 8px; }
+
+/* The teacher's view of a set in a class (ClassResults.tsx). */
+:root .shell.deck-shell.classes-shell > main.deck-page { width: min(1200px, 100%); max-width: 1200px; }
+.deck-sum { align-items: stretch; }
+.deck-sum ul { flex: 1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; border-radius: 14px; background: var(--paper); box-shadow: 0 0 0 1px var(--hair); overflow: hidden; }
+.deck-sum li { display: flex; flex-direction: column; gap: 4px; padding: 16px; border-left: 1px solid var(--hair); font: 13px/1.35 var(--sans); color: var(--muted); }
+.deck-sum li:first-child { border-left: 0; }
+.deck-sum li b { font: 600 24px/1.1 var(--serif); color: var(--ink); }
+.deck-sum-r { white-space: normal; }
+@media (max-width: 700px) { .deck-sum ul { grid-template-columns: repeat(2, minmax(0, 1fr)); } .deck-sum li:nth-child(odd) { border-left: 0; } .deck-sum li:nth-child(n + 3) { border-top: 1px solid var(--hair); } }
+.deck-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.deck-table tbody th.deck-name { white-space: normal; overflow: visible; max-width: 200px; padding-top: 8px; padding-bottom: 8px; }
+.deck-name-n { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.deck-status { display: inline-flex; align-items: center; height: 20px; margin-top: 4px; padding: 0 8px; border-radius: 999px; font: 700 11px var(--sans); white-space: nowrap; }
+.deck-status.done { background: color-mix(in srgb, var(--right) 16%, var(--paper)); color: var(--ink); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--right) 55%, transparent); }
+.deck-status.started { background: color-mix(in srgb, var(--accent) 12%, var(--paper)); color: var(--accent-text); }
+.deck-status.none { background: var(--surface); color: var(--muted); box-shadow: inset 0 0 0 1px var(--hair-strong); }
+.deck-test { display: block; margin-top: 4px; font: 400 12px var(--sans); color: var(--muted); }
+.deck-row-none td { color: var(--muted); }
+.deck-table td.deck-time { min-width: 72px; }
+.deck-table td.deck-played { min-width: 112px; font: 12.5px/1.4 var(--sans); }
+.deck-played span { display: block; white-space: nowrap; }
+.deck-main { grid-template-columns: minmax(0, 1fr) 264px; }
+@media (max-width: 860px) { .deck-main { grid-template-columns: minmax(0, 1fr); } }
+.deck-hard li { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.deck-hard li span:first-child { overflow-wrap: anywhere; }
+.deck-hard li .hint { flex: none; font-size: 12.5px; white-space: nowrap; }
+.deck-hard-n { margin: 8px 0 12px; font-size: 12.5px; }
+.deck-hard .btn { max-width: 100%; }
+.deck-remind { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin-top: 12px; }
+.deck-remind .hint { font-size: 12.5px; }
+.ma-empty .deck-remind { align-items: center; }
+.deck-pickbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; min-height: 36px; margin-bottom: 8px; }
+.deck-words td.deck-tick { width: 32px; padding-right: 8px; }
+.deck-words td.deck-tick input { width: 16px; height: 16px; accent-color: var(--accent-text); }
+.deck-table tbody th.deck-word { font-weight: 400; text-transform: none; letter-spacing: normal; padding-top: 8px; padding-bottom: 8px; max-width: 320px; overflow-wrap: anywhere; }
+.deck-word-f { display: block; font: 600 16px/1.35 var(--serif); color: var(--ink); }
+.deck-word-b { display: block; font: 13px/1.4 var(--sans); color: var(--muted); }
+.deck-words .deck-known { min-width: 128px; max-width: 200px; }
+.deck-missed { font: 13px var(--sans); white-space: nowrap; }
+@media (max-width: 600px) {
+  .deck-table tr.deck-row-none { opacity: 0.85; }
+  .deck-table td.deck-played::before, .deck-words td[data-k]::before { content: attr(data-k) ": "; color: var(--muted); }
+  .deck-played span { display: inline; margin-right: 8px; }
+  .deck-words tr { grid-template-columns: 32px minmax(0, 1fr); }
+  .deck-words td[data-k] { grid-column: 2; }
+  .deck-missed { white-space: normal; }
+}
+
+/* A task for the next lesson from chosen phrases (ReuseDialog.tsx). */
+.deck-reuse { width: min(880px, calc(100vw - 32px)); max-height: calc(100vh - 64px); overflow: auto; display: flex; flex-direction: column; gap: 12px; }
+.deck-reuse h2 { margin: 0; font: 600 20px var(--serif); }
+.deck-reuse > .hint { margin: 0; }
+.deck-reuse > .seg { align-self: flex-start; }
+.deck-reuse-cols { display: grid; grid-template-columns: minmax(0, 280px) minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 720px) { .deck-reuse-cols { grid-template-columns: minmax(0, 1fr); } }
+.deck-reuse-list { margin: 0; padding: 0; border: 0; min-width: 0; }
+.deck-reuse-list legend { padding: 0; margin-bottom: 8px; font: 600 13px var(--sans); color: var(--ink); }
+.deck-reuse-list legend .hint { margin-left: 8px; font-weight: 400; }
+.deck-reuse-list ul { list-style: none; margin: 0; padding: 0; max-height: 360px; overflow: auto; border: 1px solid var(--hair); border-radius: 12px; background: var(--paper); }
+.deck-reuse-list li { border-top: 1px solid var(--hair); }
+.deck-reuse-list li:first-child { border-top: 0; }
+.deck-reuse-list label { display: flex; align-items: flex-start; gap: 8px; min-height: 36px; padding: 8px 12px; box-sizing: border-box; cursor: pointer; }
+.deck-reuse-list input { margin-top: 3px; accent-color: var(--accent-text); }
+.deck-reuse-list label > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.deck-reuse-list b { font: 600 15px/1.35 var(--serif); color: var(--ink); }
+.deck-reuse-preview { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.deck-reuse-task { padding: 16px; border: 1px solid var(--hair); border-radius: 12px; background: var(--paper); max-height: 400px; overflow: auto; }
+.deck-reuse-task h3 { margin: 0 0 4px; font: 600 18px var(--serif); color: var(--ink); }
+.deck-reuse-instr { margin: 0 0 12px; font: 14px/1.5 var(--sans); color: var(--muted); }
+.deck-reuse-problems { margin: 0; padding: 12px 16px 12px 32px; border-radius: 12px; background: var(--surface); font: 14px/1.5 var(--sans); color: var(--ink); }
 
 /* Card words with their language marks (CardText.tsx): the lesson's own rendering, kept on one line. */
 .fc-x, .fc-marked { display: inline; }

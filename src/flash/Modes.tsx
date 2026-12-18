@@ -11,7 +11,8 @@ import {
 } from './study';
 import { CueLine, IpaLine, MarksOf, Words } from './CardText';
 import { choiceOutcome, matchOutcome, ruleFor, trueFalseOutcome, writtenOutcome, type AnswerRule, type Outcome } from './scoring';
-import { sessionId, type Attempt, type Help, type PromptKind } from './evidence';
+import { sessionId, type Attempt, type Help, type Played, type PromptKind } from './evidence';
+import { BUCKET_LABEL, inBucket, leftToDo, type Bucket, type DoneRule } from './classReport';
 import { comesBack, NEW_PER_SESSION, RATINGS, reviewPlan, whenLabel } from './review';
 import { Ring } from './Hero';
 import './modes.css';
@@ -41,12 +42,31 @@ const Chev = () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" s
 
 // The ways to study a set. A deck in a lesson or a class passes the ways its teacher chose (modes),
 // where progress is saved (at), whose it is (scope: a pair or group, or a teacher's preview, never
-// changes a learner's record) and which side learners answer with (ask).
-export function StudyHub({ set, cfg, cards, owner, start = null, modes, at, scope = 'own', ask: askAs, title }: { set: string; cfg: FlashConfig; cards: Card[]; owner: boolean; start?: Mode | null; modes?: Mode[]; at?: ProgressAt; scope?: ProgressScope; ask?: Ask; title?: string }) {
+// changes a learner's record) and which side learners answer with (ask). In a class it also passes
+// what counts as done, so the learner sees what is left.
+// The way “Practise these” opens: one that asks for answers first, so cards can become known.
+const PRACTISE_WITH: Mode[] = ['learn', 'write', 'flashcards', 'spell', 'test', 'match', 'review'];
+export function StudyHub({ set, cfg, cards, owner, start = null, modes, at, scope = 'own', ask: askAs, title, done }: { set: string; cfg: FlashConfig; cards: Card[]; owner: boolean; start?: Mode | null; modes?: Mode[]; at?: ProgressAt; scope?: ProgressScope; ask?: Ask; title?: string; done?: DoneRule }) {
   const study = useProgress(set, at, scope);
   const [mode, setMode] = useState<Mode | null>(start ?? (modes?.length === 1 ? modes[0] : null));
   // Opening the set, then each way of studying, is noted for the teacher (in a class only).
   useEffect(() => { study.opened(mode ?? undefined); }, [mode]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Practice time: the taps and keys while a way of studying is open (saved with a class only).
+  useEffect(() => {
+    if (!mode) return;
+    const on = () => study.active();
+    const hidden = () => { if (document.visibilityState === 'hidden') study.rest(); };
+    const leave = () => study.rest();
+    on();
+    window.addEventListener('pointerdown', on, true);
+    window.addEventListener('keydown', on, true);
+    document.addEventListener('visibilitychange', hidden);
+    window.addEventListener('pagehide', leave);
+    return () => { window.removeEventListener('pointerdown', on, true); window.removeEventListener('keydown', on, true); document.removeEventListener('visibilitychange', hidden); window.removeEventListener('pagehide', leave); study.rest(); };
+  }, [mode]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The cards behind a count (“6 still learning”), open as a list, and the ones being practised.
+  const [bucket, setBucket] = useState<Bucket | null>(null);
+  const [subset, setSubset] = useState<{ b: Bucket; ids: string[] } | null>(null);
   const [opts, setOptsState] = useState<Opts>(() => ({ ...readOpts(), ...(askAs ? { ask: askAs } : {}) }));
   const list = modes ? MODES.filter((m) => modes.includes(m.k)) : MODES;
   const setOpts = (o: Partial<Opts>) => setOptsState((cur) => { const n = { ...cur, ...o }; try { localStorage.setItem(OPTS_KEY, JSON.stringify(n)); } catch { /* fine */ } return n; });
@@ -54,7 +74,7 @@ export function StudyHub({ set, cfg, cards, owner, start = null, modes, at, scop
   // Listen and write uses each card's recording, else a voice on this device; with neither it is off and says why.
   const voice = useVoice();
   const heard = useMemo(() => listening(cfg, cards, voice), [cfg, cards, voice]);
-  const pool = useMemo(() => (opts.starred ? cards.filter((c) => study.progress[c.id]?.star) : cards), [cards, opts.starred, study.progress]);
+  const pool = useMemo(() => (subset ? cards.filter((c) => subset.ids.includes(c.id)) : opts.starred ? cards.filter((c) => study.progress[c.id]?.star) : cards), [cards, opts.starred, study.progress, subset]);
   const counts = useMemo(() => {
     let k = 0, l = 0, s = 0, said = 0;
     for (const c of cards) { const p = study.progress[c.id]; if (known(p)) k++; else { if (learning(p)) l++; if (saidKnown(p)) said++; } if (p?.star) s++; }
@@ -69,9 +89,9 @@ export function StudyHub({ set, cfg, cards, owner, start = null, modes, at, scop
       <MarksOf cfg={cfg} cards={cards}>
       <div className="st">
         <div className="st-top">
-          <button type="button" className="btn small-btn" onClick={() => (setMode(null), canSpeak() && speechSynthesis.cancel())}><UiIcon name="back" size={14} /> {list.length === 1 ? 'Your progress' : 'All ways to study'}</button>
+          <button type="button" className="btn small-btn" onClick={() => (setMode(null), setSubset(null), canSpeak() && speechSynthesis.cancel())}><UiIcon name="back" size={14} /> {list.length === 1 ? 'Your progress' : 'All ways to study'}</button>
           <strong className="st-mode-name">{MODES.find((m) => m.k === mode)?.label}</strong>
-          {opts.starred && <span className="st-pill"><UiIcon name="star" size={12} /> Starred only</span>}
+          {subset ? <span className="st-pill">{BUCKET_LABEL[subset.b]}: {subset.ids.length === 1 ? '1 card' : `${subset.ids.length} cards`}</span> : opts.starred && <span className="st-pill"><UiIcon name="star" size={12} /> Starred only</span>}
         </div>
         {!pool.length ? <div className="ma-empty"><strong>No starred cards</strong><span className="hint">Star cards while you study, or turn off Starred only.</span></div>
           : mode === 'flashcards' ? <Flashcards {...props} />
@@ -86,6 +106,16 @@ export function StudyHub({ set, cfg, cards, owner, start = null, modes, at, scop
     );
   }
   const pct = (n: number) => `${cards.length ? (n / cards.length) * 100 : 0}%`;
+  // “Practise these 6”: the cards behind the count, in a way that asks for answers when there is one.
+  const practise = (b: Bucket, ids: string[]) => {
+    const can = list.filter((m) => !(m.k === 'spell' && !heard.on)).map((m) => m.k);
+    const way = PRACTISE_WITH.find((m) => can.includes(m) && (m !== 'review' || can.length === 1)) ?? can[0];
+    if (!way) return;
+    setSubset({ b, ids });
+    setBucket(null);
+    setMode(way);
+  };
+  const inOpen = bucket ? inBucket(cards, study.progress, bucket) : [];
   return (
     <MarksOf cfg={cfg} cards={cards}>
     <div className="st st-hub">
@@ -95,12 +125,16 @@ export function StudyHub({ set, cfg, cards, owner, start = null, modes, at, scop
         {title && <span className="st-deck-t">{title}</span>}
         <h3>{counts.known === cards.length ? 'You know every card' : counts.known + counts.learning ? 'Your progress' : 'Ready when you are'}</h3>
         <div className="st-bar" aria-hidden="true"><i className="k" style={{ width: pct(counts.known) }} /><i className="l" style={{ width: pct(counts.learning) }} /></div>
+        {/* Each count opens the cards behind it, to look at or to practise just those. */}
         <ul className="st-legend">
-          <li><i className="k" />{counts.known} known</li>
-          <li><i className="l" />{counts.learning} still learning</li>
-          <li><i className="n" />{counts.fresh} not started</li>
+          {([['known', 'k', counts.known, 'known'], ['learning', 'l', counts.learning, 'still learning'], ['new', 'n', counts.fresh, 'not started']] as const).map(([b, cls, n, label]) => (
+            <li key={b}>{n > 0
+              ? <button type="button" className={'st-count' + (bucket === b ? ' on' : '')} aria-expanded={bucket === b} aria-controls="st-bucket" onClick={() => setBucket(bucket === b ? null : b)}><i className={cls} />{n} {label}</button>
+              : <span className="st-count"><i className={cls} />{n} {label}</span>}</li>
+          ))}
           {counts.starred > 0 && <li><UiIcon name="star" size={12} />{counts.starred} starred</li>}
         </ul>
+        {done && done.k !== 'opened' && <p className="hint st-left">{leftToDo(done, { cards: study.progress, test: study.test }, cards.map((c) => c.id))}</p>}
         {counts.said > 0 && (() => {
           // Saying “I know it” is the learner's own judgement; answering right twice makes a card known.
           const ways = list.filter((m) => ['learn', 'write', 'spell', 'test'].includes(m.k)).map((m) => m.label);
@@ -110,6 +144,18 @@ export function StudyHub({ set, cfg, cards, owner, start = null, modes, at, scop
         </div>
         {counts.due > 0 && list.some((m) => m.k === 'review') && <button type="button" className="btn primary" onClick={() => setMode('review')}>Review {counts.due} due {counts.due === 1 ? 'card' : 'cards'}</button>}
       </section>
+      {bucket && inOpen.length > 0 && (
+        <section id="st-bucket" className="st-bucket" aria-label={`${BUCKET_LABEL[bucket]}: ${inOpen.length === 1 ? '1 card' : `${inOpen.length} cards`}`}>
+          <header>
+            <h3>{BUCKET_LABEL[bucket]} <span className="hint">{inOpen.length === 1 ? '1 card' : `${inOpen.length} cards`}</span></h3>
+            <span className="st-bucket-a">
+              <button type="button" className="btn primary" onClick={() => practise(bucket, inOpen.map((c) => c.id))}>{inOpen.length === 1 ? 'Practise this card' : `Practise these ${inOpen.length}`}</button>
+              <button type="button" className="btn" onClick={() => setBucket(null)}>Close</button>
+            </span>
+          </header>
+          <ul>{inOpen.map((c) => { const x = sidesOf(cfg, c); return <li key={c.id}><span className="st-bucket-f">{x.front ? <Words t={x.front} doc={x.frontDoc} /> : 'A picture card'}</span><span className="st-bucket-b"><Words t={x.back} /></span></li>; })}</ul>
+        </section>
+      )}
       <div className="st-modes">
         {list.map((m) => (
           <button key={m.k} type="button" className={'st-mode m-' + m.k} onClick={() => setMode(m.k)} disabled={m.k === 'spell' && !heard.on}>
@@ -159,11 +205,12 @@ type ModeProps = { set: string; cfg: FlashConfig; cards: Card[]; all: Card[]; st
 // Each answer on a screen is one attempt (evidence.ts) with an id made from the session, so “I was
 // right” changes the attempt it follows instead of adding another. dir is the side the learner
 // answers with.
+// src labels an answer given in a game (Match): it is kept apart, and never counts as recall.
 function useAttempts(study: Study, mode: Mode, dir: Ask) {
   const sid = useRef(sessionId());
   const n = useRef(0);
-  return (card: string, kind: PromptKind, help: Help, out: Attempt['out']): Attempt => {
-    const a: Attempt = { id: `${sid.current}.${++n.current}`, card, mode, kind, dir, help, out };
+  return (card: string, kind: PromptKind, help: Help, out: Attempt['out'], src?: Played): Attempt => {
+    const a: Attempt = { id: `${sid.current}.${++n.current}`, card, mode, kind, dir, help, out, ...(src ? { src } : {}) };
     study.record(a);
     return a;
   };
@@ -462,7 +509,7 @@ function Write({ cfg, cards, study, opts }: ModeProps) {
 
 // ------------------------------------------------------------------ test
 
-function Test({ cfg, cards, study, opts }: ModeProps) {
+function Test({ cfg, cards, all, study, opts }: ModeProps) {
   const attempt = useAttempts(study, 'test', opts.ask);
   const [setup, setSetup] = useState({ count: Math.min(20, cards.length), kinds: { truefalse: true, choice: true, written: true, match: cards.length >= 4 } as Record<Question['kind'], boolean> });
   const [test, setTest] = useState<Question[] | null>(null);
@@ -507,6 +554,10 @@ function Test({ cfg, cards, study, opts }: ModeProps) {
       if (q.kind === 'match') q.left.forEach((l) => attempt(l.id, 'match', 'choices', matchOutcome(matchPick[l.id], l.id)));
       else attempt(q.card.id, q.kind, q.kind === 'written' ? 'none' : 'choices', outcomeOf(q, n));
     });
+    // The score is kept too: in a class, a Test score can be what counts as done. It counts when
+    // the test asked about enough of the whole set (classReport.ts).
+    const right = test.filter((q, n) => outcomeOf(q, n) === 'right').length;
+    study.scored((right / test.length) * 100, test.reduce((sum, q) => sum + (q.kind === 'match' ? q.cards.length : 1), 0), all.length);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
   return (
@@ -575,7 +626,8 @@ function Test({ cfg, cards, study, opts }: ModeProps) {
 // ------------------------------------------------------------------ match
 
 // A best time is kept for each person on the device (a teacher's preview keeps it only while open).
-// Match is practice against the clock: it never counts as knowing a card.
+// Match is practice against the clock: it never counts as knowing a card. Each pair is kept in the
+// learner's record as a game answer, apart from answers given while studying.
 function readBest(set: string, who: string | null): number {
   if (!who) return 0;
   try {
@@ -604,6 +656,7 @@ function Match({ set, cfg, cards, study, opts }: ModeProps) {
   const [now, setNow] = useState(Date.now());
   const [finishedAt, setFinishedAt] = useState<number | null>(null);
   const [best, setBest] = useState(() => readBest(set, study.who));
+  const played = useAttempts(study, 'match', opts.ask);
   const finished = finishedAt !== null;
   // Freeze the clock on the last pair. Display and compare the same tenths we save.
   const time = start ? Math.round(((finishedAt ?? now) - start + penalty * 1000) / 100) / 10 : 0;
@@ -622,11 +675,12 @@ function Match({ set, cfg, cards, study, opts }: ModeProps) {
     if (!sel) return setSel(key);
     const a = tiles.find((t) => t.key === sel)!, b = tiles.find((t) => t.key === key)!;
     if (a.id === b.id) {
+      played(a.id, 'match', 'choices', 'right', 'game');
       if (gone.length + 2 === tiles.length) setFinishedAt(Date.now());
       setGone((g) => [...g, a.key, b.key]);
       setSel(null);
     }
-    else { setBad([a.key, b.key]); setPenalty((p) => p + 1); setSel(null); window.setTimeout(() => setBad([]), 450); }
+    else { played(a.id, 'match', 'choices', 'wrong', 'game'); setBad([a.key, b.key]); setPenalty((p) => p + 1); setSel(null); window.setTimeout(() => setBad([]), 450); }
   };
   return (
     <div className="st-match">

@@ -7,6 +7,7 @@ import { lessonStyleOf } from '../lib/lessonStyle';
 import { theme } from '../lib/themes';
 import { DeckPlayer, DeckSetup } from './DeckPlayer';
 import { useOf, wayLabel } from './deck';
+import { doneLabel } from './classReport';
 import './modes.css';
 
 // A flashcard item in Classes, beside lessons, homework and exams. The teacher sets it up and sees
@@ -34,6 +35,7 @@ export function FlashItemTeacher({ c, item }: { c: ClassDoc | null; item: Item }
           <span className="kicker">Flashcards{item.due ? ` · due ${due(item.due)}` : ''}</span>
           <h1>{item.title}</h1>
           <p className="hint">{use.ways.map(wayLabel).join(' · ')}{item.hidden ? ' · hidden from learners' : ''}</p>
+          {use.who === 'individual' && <p className="hint deck-page-done">Done means {doneLabel(use.done ?? { k: 'known' })}.</p>}
           <button type="button" className={'btn small-btn' + (setup ? ' on' : '')} aria-expanded={setup} onClick={() => setSetup((v) => !v)}>{setup ? 'Done' : 'Change the set or how it’s used'}</button>
         </header>
         {error && <p className="error" role="alert">{error}</p>}
@@ -42,7 +44,7 @@ export function FlashItemTeacher({ c, item }: { c: ClassDoc | null; item: Item }
             <DeckSetup deck={item.deck ?? null} use={item.deckUse ?? null} onDeck={(d) => void save({ deck: d, ...(item.deckUse ? {} : { deckUse: use }) })} onUse={(u) => void save({ deckUse: u })} />
           </section>
         )}
-        {c && <DeckPlayer deck={item.deck ?? null} use={use} deckKey={'i_' + item.id} classId={c.id} teacher />}
+        {c && <DeckPlayer deck={item.deck ?? null} use={use} deckKey={'i_' + item.id} classId={c.id} teacher title={item.title} closed={item.hidden ? 'These cards are hidden from learners. Show them first, then send a reminder.' : item.locked ? 'These cards are locked. Unlock them first, then send a reminder.' : ''} />}
       </main>
     </div>
   );
