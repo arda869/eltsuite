@@ -1,39 +1,74 @@
 import { useEffect, useRef, useState } from 'react';
-import { doc, onSnapshot, setDoc } from 'firebase/firestore';
+import { deleteField, doc, onSnapshot, setDoc } from 'firebase/firestore';
 import { auth, db } from '../lib/firebase';
 import { plainOf, type Card, type FlashConfig, type Field } from '../lib/flash';
 import { normalise } from './scoring';
+import { applyAttempt, blank, type Attempt, type Progress } from './evidence';
 
-// Study progress for one person and one set: which cards they know, which they starred and when each
-// is due again. Kept in sharedDocs/{set}/study/{uid}, which only that person and the set's owner read,
-// and mirrored on the device so studying works offline and before the first save.
+// Study progress for one person and one set: every answer as an attempt (evidence.ts), which cards
+// they starred and when each comes back in Review. Kept in sharedDocs/{set}/study/{uid}, which only
+// that person and the set's owner read, or with a class (deck.ts), and mirrored on the device so
+// studying works offline and before the first save.
 
-export type CardProgress = { box: number; due: number; right: number; wrong: number; seen: number; star?: boolean; last?: number };
-export type Progress = Record<string, CardProgress>;
-export const BOXES = 5;
-// Days until a card in each box is due again (the Leitner system). Box 0 is “still learning”.
-const GAP_DAYS = [0, 1, 3, 7, 16, 35];
-const DAY = 86_400_000;
-const blank = (): CardProgress => ({ box: 0, due: 0, right: 0, wrong: 0, seen: 0 });
+export { BOXES, earlier, known, learning, saidKnown, statusOf, summarise, type CardProgress, type Progress } from './evidence';
 
-const localKey = (set: string) => 'll.study.' + set;
-function readLocal(set: string): Progress {
-  try { return JSON.parse(localStorage.getItem(localKey(set)) || '{}') as Progress; } catch { return {}; }
+// Whose progress this is. own: the signed-in person's (saved where `at` says). group: a pair or group
+// sharing one device: kept on that device only, apart from the signed-in learner's own record.
+// preview: a teacher trying the cards: kept in memory only, and gone when the screen closes.
+export type ProgressScope = 'own' | 'group' | 'preview';
+
+// The device copy is kept apart for each person, so on a shared computer one learner's answers never
+// show as another's. Progress saved before that had one copy for the set: only progress with no
+// account takes it over, as a signed-in person's own record is the saved one.
+const legacyKey = (set: string) => 'll.study.' + set;
+export function scopeOf(scope: ProgressScope, uid?: string): string | null {
+  if (scope === 'preview') return null;
+  return scope === 'group' ? `g:${uid ?? 'anon'}` : uid ? `u:${uid}` : 'd:anon';
 }
-function writeLocal(set: string, p: Progress) {
-  try { localStorage.setItem(localKey(set), JSON.stringify(p)); } catch { /* full or private: fine */ }
+function readLocal(set: string, who: string | null): Progress {
+  if (!who) return {};
+  try {
+    const v = localStorage.getItem(`${legacyKey(set)}::${who}`);
+    if (v) return JSON.parse(v) as Progress;
+    return who === 'd:anon' ? (JSON.parse(localStorage.getItem(legacyKey(set)) || '{}') as Progress) : {};
+  } catch { return {}; }
 }
+function writeLocal(set: string, who: string | null, p: Progress) {
+  if (!who) return;
+  try { localStorage.setItem(`${legacyKey(set)}::${who}`, JSON.stringify(p)); } catch { /* full or private: fine */ }
+}
+// Firestore keeps no empty values.
+const clean = <T,>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 
 // Where progress is saved. By default with the set (sharedDocs/{set}/study/{uid}); a deck brought
-// into a class saves in the class instead (see deck.ts); null keeps it on this device only (a preview).
+// into a class saves in the class instead (see deck.ts); null keeps it on this device only.
 export type ProgressAt = { path: string[]; extra?: Record<string, unknown> } | null;
 
-export function useProgress(set: string, at?: ProgressAt): { progress: Progress; mark: (id: string, right: boolean, opts?: { strong?: boolean; hard?: boolean }) => void; star: (id: string) => void; reset: (ids?: string[]) => void; opened: (mode?: string) => void } {
-  const [progress, setProgress] = useState<Progress>(() => readLocal(set));
-  const latest = useRef(progress);
-  latest.current = progress;
+export type Study = {
+  progress: Progress;
+  // Who the device copy belongs to (scopeOf), or null in a preview.
+  who: string | null;
+  // Add one answer, or change it: an attempt recorded again with the same id replaces it.
+  record: (a: Attempt) => void;
+  star: (id: string) => void;
+  reset: (ids?: string[]) => void;
+  opened: (mode?: string) => void;
+};
+
+export function useProgress(set: string, at?: ProgressAt, scope: ProgressScope = 'own'): Study {
   const signedIn = auth.currentUser?.uid;
-  const uid = at === null ? undefined : signedIn;
+  const who = scopeOf(scope, signedIn);
+  const [progress, setProgress] = useState<Progress>(() => readLocal(set, who));
+  const latest = useRef(progress);
+  // Another person, set or scope on the same screen starts from their own record.
+  const [shownFor, setShownFor] = useState(`${set}::${who}`);
+  if (shownFor !== `${set}::${who}`) {
+    const p = readLocal(set, who);
+    setShownFor(`${set}::${who}`);
+    setProgress(p);
+    latest.current = p;
+  } else latest.current = progress;
+  const uid = scope === 'own' && at !== null ? signedIn : undefined;
   const path = at ? at.path : ['sharedDocs', set, 'study', uid ?? ''];
   const where = path.join('/');
   const ref = () => doc(db, where);
@@ -48,6 +83,7 @@ export function useProgress(set: string, at?: ProgressAt): { progress: Progress;
     void setDoc(ref(), { ...(at.extra ?? {}), name: auth.currentUser?.displayName ?? '', firstAt, lastAt: now, ...(mode ? { modes: { [mode]: now } } : {}) }, { merge: true }).catch(() => {});
   };
   useEffect(() => {
+    first.current = null;
     if (!uid) return;
     return onSnapshot(ref(), (s) => {
       if (first.current === null) {
@@ -60,26 +96,23 @@ export function useProgress(set: string, at?: ProgressAt): { progress: Progress;
       // The newer record of each card wins, so a device that studied offline keeps its answers.
       const merged: Progress = { ...remote };
       for (const [id, p] of Object.entries(latest.current)) if (!merged[id] || (p.last ?? 0) > (merged[id].last ?? 0)) merged[id] = p;
+      latest.current = merged;
       setProgress(merged);
-      writeLocal(set, merged);
+      writeLocal(set, who, merged);
     }, () => { /* no access to save progress: the device copy is used */ });
-  }, [set, uid, where]); // eslint-disable-line react-hooks/exhaustive-deps
-  const save = (patch: Progress) => {
+  }, [set, uid, where, who]); // eslint-disable-line react-hooks/exhaustive-deps
+  const save = (patch: Progress, remote: Record<string, unknown> = patch) => {
     const next = { ...latest.current, ...patch };
     latest.current = next;
     setProgress(next);
-    writeLocal(set, next);
-    if (uid) void setDoc(ref(), { ...(at?.extra ?? {}), cards: patch, name: auth.currentUser?.displayName ?? '', updatedAt: Date.now() }, { merge: true }).catch(() => {});
+    writeLocal(set, who, next);
+    if (uid) void setDoc(ref(), { ...(at?.extra ?? {}), cards: remote, name: auth.currentUser?.displayName ?? '', updatedAt: Date.now() }, { merge: true }).catch(() => {});
   };
   return {
     progress,
-    mark: (id, right, opts) => {
-      const p = { ...blank(), ...latest.current[id] };
-      const box = opts?.hard ? Math.max(1, p.box) : right ? Math.min(BOXES, p.box + (opts?.strong ? 2 : 1)) : 0;
-      const now = Date.now();
-      save({ [id]: { ...p, box, due: now + (opts?.hard ? 1 : GAP_DAYS[box]) * DAY, right: p.right + (right ? 1 : 0), wrong: p.wrong + (right ? 0 : 1), seen: p.seen + 1, last: now } });
-    },
-    star: (id) => { const p = { ...blank(), ...latest.current[id] }; save({ [id]: { ...p, star: !p.star, last: Date.now() } }); },
+    who,
+    record: (a) => save(clean({ [a.card]: applyAttempt(latest.current[a.card], a) })),
+    star: (id) => { const p = { ...blank(), ...latest.current[id] }; save(clean({ [id]: { ...p, star: !p.star, last: Date.now() } })); },
     // When the learner opened the set, and each way of studying they used: for the teacher's view in a
     // class. Only where progress is kept with a class (the teacher reads deckProgress).
     opened: (mode) => {
@@ -87,18 +120,21 @@ export function useProgress(set: string, at?: ProgressAt): { progress: Progress;
       if (first.current === null) pending.current = { mode };
       else writeOpened(mode);
     },
+    // Starting again clears the answers too, in the saved record as well as on the device.
     reset: (ids) => {
       const now = Date.now();
-      const patch: Progress = {};
-      for (const id of ids ?? Object.keys(latest.current)) patch[id] = { ...blank(), star: latest.current[id]?.star, last: now };
-      save(patch);
+      const patch: Progress = {}, remote: Record<string, unknown> = {};
+      for (const id of ids ?? Object.keys(latest.current)) {
+        patch[id] = { ...blank(), star: !!latest.current[id]?.star, last: now };
+        remote[id] = { ...patch[id], ev: deleteField(), log: deleteField(), was: deleteField() };
+      }
+      save(patch, remote);
     },
   };
 }
 
-export const known = (p?: CardProgress) => !!p && p.box >= 2;
-export const learning = (p?: CardProgress) => !!p && p.seen > 0 && p.box < 2;
-export const due = (p: CardProgress | undefined, now = Date.now()) => !p || p.seen === 0 || p.due <= now;
+// Due in Review: the cards answered before whose time has come (review.ts says which come first).
+export const due = (p: { seen: number; due: number } | undefined, now = Date.now()) => !p || p.seen === 0 || p.due <= now;
 
 // ------------------------------------------------------------------ the two sides as text
 

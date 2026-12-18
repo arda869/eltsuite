@@ -7,9 +7,10 @@ import type { Card, FlashConfig } from '../lib/flash';
 import { FlashCard } from './FlashSet';
 import {
   canSpeak, check, choices, due, known, learning, makeTest, normalise, play, promptOf, shuffle, sidesOf,
-  useProgress, type Accent, type ProgressAt, type Ask, type CardProgress, type Progress, type Question, type Sides, type Verdict,
+  useProgress, type Accent, type ProgressAt, type ProgressScope, type Ask, type CardProgress, type Progress, type Question, type Sides, type Study, type Verdict,
 } from './study';
 import { choiceOutcome, matchOutcome, ruleFor, trueFalseOutcome, writtenOutcome, type AnswerRule, type Outcome } from './scoring';
+import { sessionId, type Attempt, type Help, type PromptKind } from './evidence';
 import { Ring } from './Hero';
 import './modes.css';
 
@@ -35,9 +36,10 @@ const Speaker = ({ size = 16 }: { size?: number }) => <svg width={size} height={
 const Chev = () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>;
 
 // The ways to study a set. A deck in a lesson or a class passes the ways its teacher chose (modes),
-// where progress is saved (at) and which side learners answer with (ask).
-export function StudyHub({ set, cfg, cards, owner, start = null, modes, at, ask: askAs, title }: { set: string; cfg: FlashConfig; cards: Card[]; owner: boolean; start?: Mode | null; modes?: Mode[]; at?: ProgressAt; ask?: Ask; title?: string }) {
-  const study = useProgress(set, at);
+// where progress is saved (at), whose it is (scope: a pair or group, or a teacher's preview, never
+// changes a learner's record) and which side learners answer with (ask).
+export function StudyHub({ set, cfg, cards, owner, start = null, modes, at, scope = 'own', ask: askAs, title }: { set: string; cfg: FlashConfig; cards: Card[]; owner: boolean; start?: Mode | null; modes?: Mode[]; at?: ProgressAt; scope?: ProgressScope; ask?: Ask; title?: string }) {
+  const study = useProgress(set, at, scope);
   const [mode, setMode] = useState<Mode | null>(start ?? (modes?.length === 1 ? modes[0] : null));
   // Opening the set, then each way of studying, is noted for the teacher (in a class only).
   useEffect(() => { study.opened(mode ?? undefined); }, [mode]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -133,7 +135,22 @@ export function StudyHub({ set, cfg, cards, owner, start = null, modes, at, ask:
   );
 }
 
-type ModeProps = { set: string; cfg: FlashConfig; cards: Card[]; all: Card[]; study: ReturnType<typeof useProgress>; opts: Opts };
+type ModeProps = { set: string; cfg: FlashConfig; cards: Card[]; all: Card[]; study: Study; opts: Opts };
+
+// Each answer on a screen is one attempt (evidence.ts) with an id made from the session, so “I was
+// right” changes the attempt it follows instead of adding another. dir is the side the learner
+// answers with.
+function useAttempts(study: Study, mode: Mode, dir: Ask) {
+  const sid = useRef(sessionId());
+  const n = useRef(0);
+  return (card: string, kind: PromptKind, help: Help, out: Attempt['out']): Attempt => {
+    const a: Attempt = { id: `${sid.current}.${++n.current}`, card, mode, kind, dir, help, out };
+    study.record(a);
+    return a;
+  };
+}
+// A written answer's outcome: a near miss is shown and asked again, never credited.
+const writtenOut = (v: Verdict, typed: string): Attempt['out'] => (v === 'right' ? 'right' : v === 'close' && typed ? 'near' : 'wrong');
 
 function StarButton({ on, onClick }: { on: boolean; onClick: () => void }) {
   return <button type="button" className={'st-star' + (on ? ' on' : '')} aria-pressed={on} aria-label={on ? 'Starred. Remove the star' : 'Star this card'} title={on ? 'Starred' : 'Star'} onClick={(e) => (e.stopPropagation(), onClick())}><UiIcon name="star" size={16} /></button>;
@@ -159,6 +176,7 @@ function Done({ title, children, actions, art }: { title: string; children?: Rea
 // ------------------------------------------------------------------ flashcards
 
 function Flashcards({ cfg, cards, study, opts }: ModeProps) {
+  const attempt = useAttempts(study, 'flashcards', opts.ask);
   const [order, setOrder] = useState(() => cards.map((c) => c.id));
   const [i, setI] = useState(0);
   const [flip, setFlip] = useState(false);
@@ -173,7 +191,8 @@ function Flashcards({ cfg, cards, study, opts }: ModeProps) {
   const next = (d = 1) => { setFlip(false); setI((x) => Math.max(0, Math.min(list.length, x + d))); };
   const sort = (know: boolean) => {
     if (!c || fly) return;
-    study.mark(c.id, know, { strong: know });
+    // The learner's own judgement: confidence, kept apart from answers.
+    attempt(c.id, 'self', 'none', know ? 'know' : 'learning');
     setRound((r) => ({ know: [...r.know.filter((x) => x !== c.id), ...(know ? [c.id] : [])], learn: [...r.learn.filter((x) => x !== c.id), ...(know ? [] : [c.id])] }));
     // The card leaves to its side, then the next one comes up from the pile.
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return next();
@@ -298,13 +317,16 @@ function Options({ options, answer, picked, onPick }: { options: string[]; answe
 // answer sends it back a step. Rounds of seven, with the cards still to learn first.
 function Learn({ cfg, cards, all, study, opts }: ModeProps) {
   const ROUND = 7;
+  const attempt = useAttempts(study, 'learn', opts.ask);
+  // Cards whose answer was shown after a miss in this session: writing them later is with help.
+  const shownAnswer = useRef(new Set<string>());
   const enoughForChoice = all.length >= 3;
   const [stage, setStage] = useState<Record<string, number>>(() => Object.fromEntries(cards.map((c) => [c.id, known(study.progress[c.id]) ? 1 : 0])));
   const [queue, setQueue] = useState<string[]>([]);
   const [pos, setPos] = useState(0);
   const [roundNo, setRoundNo] = useState(1);
   // The new stage is kept with the feedback and applied on Continue, so the question doesn't change under it.
-  const [fb, setFb] = useState<{ verdict: Verdict; typed?: string; picked?: string; next: number } | null>(null);
+  const [fb, setFb] = useState<{ verdict: Verdict; typed?: string; picked?: string; next: number; a?: Attempt } | null>(null);
   const [roundLog, setRoundLog] = useState<{ right: string[]; wrong: string[] }>({ right: [], wrong: [] });
   const [between, setBetween] = useState<{ right: string[]; wrong: string[] } | null>(null);
   const left = cards.filter((c) => (stage[c.id] ?? 0) < 2);
@@ -317,9 +339,14 @@ function Learn({ cfg, cards, all, study, opts }: ModeProps) {
   useEffect(() => { if (opts.audio && s && !fb) play({ text: s.front, audio: s.frontAudio }, opts.accent); }, [card?.id, kind]); // eslint-disable-line react-hooks/exhaustive-deps
   const answerWith = (right: boolean, extra: { typed?: string; picked?: string; verdict?: Verdict }) => {
     if (!card) return;
-    if (kind === 'written' || !right) study.mark(card.id, right);
+    // A choice is answered with help (the answer is on screen); writing it is with help only after
+    // the answer was shown for a miss.
+    const a = kind === 'choice'
+      ? attempt(card.id, 'choice', 'choices', right ? 'right' : 'wrong')
+      : attempt(card.id, 'written', shownAnswer.current.has(card.id) ? 'answer' : 'none', writtenOut(extra.verdict ?? (right ? 'right' : 'wrong'), extra.typed ?? ''));
+    if (!right) shownAnswer.current.add(card.id);
     // A near miss is written again, later: it is neither learnt nor sent back to the choice.
-    setFb({ verdict: extra.verdict ?? (right ? 'right' : 'wrong'), typed: extra.typed, picked: extra.picked, next: right ? (kind === 'choice' ? 1 : 2) : extra.verdict === 'close' ? st : Math.max(0, st - 1) });
+    setFb({ verdict: extra.verdict ?? (right ? 'right' : 'wrong'), typed: extra.typed, picked: extra.picked, next: right ? (kind === 'choice' ? 1 : 2) : extra.verdict === 'close' ? st : Math.max(0, st - 1), a });
   };
   const advance = () => {
     if (!card || !fb) return;
@@ -358,7 +385,7 @@ function Learn({ cfg, cards, all, study, opts }: ModeProps) {
           ? <Options options={opt} answer={s.back} picked={fb?.picked ?? null} onPick={(o) => answerWith(normalise(o) === normalise(s.back), { picked: o })} />
           : !fb && <Written answer={s.back} rule={ruleFor(cfg, card, s.backField)} onDone={(v, typed) => answerWith(v === 'right', { typed, verdict: v })} />}
         {fb?.verdict === 'close' && fb.typed && <Letters typed={fb.typed} answer={s.back} />}
-        {fb && <Feedback verdict={fb.verdict} answer={s.back} typed={fb.typed} onNext={advance} onOverride={kind === 'written' ? () => { study.mark(card.id, true); setFb({ verdict: 'right', next: 2 }); } : undefined} />}
+        {fb && <Feedback verdict={fb.verdict} answer={s.back} typed={fb.typed} onNext={advance} onOverride={kind === 'written' && fb.a ? () => { study.record({ ...fb.a!, ov: true }); setFb({ verdict: 'right', next: 2 }); } : undefined} />}
       </div>
     </div>
   );
@@ -371,10 +398,13 @@ function Learn({ cfg, cards, all, study, opts }: ModeProps) {
 function Write({ cfg, cards, study, opts }: ModeProps) {
   // Write always answers with the other side from the one asked: by default the word for the meaning.
   const ask: Ask = opts.ask === 'back' ? 'front' : 'back';
+  const attempt = useAttempts(study, 'write', ask);
+  // Cards whose answer was shown after a miss: when they come back, they are answered with help.
+  const shownAnswer = useRef(new Set<string>());
   const usable = useMemo(() => shuffle(cards.filter((c) => { const s = sidesOf(cfg, c); return s.front && s.back; })), [cards]); // eslint-disable-line react-hooks/exhaustive-deps
   const [queue, setQueue] = useState<string[]>(() => usable.map((c) => c.id));
   const [firstTry, setFirstTry] = useState<Record<string, boolean>>({});
-  const [fb, setFb] = useState<{ verdict: Verdict; typed: string } | null>(null);
+  const [fb, setFb] = useState<{ verdict: Verdict; typed: string; a?: Attempt } | null>(null);
   const card = usable.find((c) => c.id === queue[0]);
   const s = card ? promptOf(sidesOf(cfg, card), ask) : null;
   useEffect(() => { if (opts.audio && s && !fb) play({ text: s.front, audio: s.frontAudio }, opts.accent); }, [card?.id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -395,10 +425,10 @@ function Write({ cfg, cards, study, opts }: ModeProps) {
         <span className="st-q-tools"><StarButton on={!!study.progress[card.id]?.star} onClick={() => study.star(card.id)} /></span>
         <Prompt s={s} accent={opts.accent} label="Write the word" />
         {!fb
-          ? <Written answer={s.back} rule={ruleFor(cfg, card, s.backField)} hint="Capital letters and accents don’t matter." onDone={(v, typed) => { const right = v === 'right'; study.mark(card.id, right); setFirstTry((f) => (card.id in f ? f : { ...f, [card.id]: right })); setFb({ verdict: v, typed }); }} />
+          ? <Written answer={s.back} rule={ruleFor(cfg, card, s.backField)} hint="Capital letters and accents don’t matter." onDone={(v, typed) => { const right = v === 'right'; const a = attempt(card.id, 'written', shownAnswer.current.has(card.id) ? 'answer' : 'none', writtenOut(v, typed)); if (!right) shownAnswer.current.add(card.id); setFirstTry((f) => (card.id in f ? f : { ...f, [card.id]: right })); setFb({ verdict: v, typed, a }); }} />
           : <>
             {fb.verdict === 'close' && fb.typed && <Letters typed={fb.typed} answer={s.back} />}
-            <Feedback verdict={fb.verdict} answer={s.back} typed={fb.typed} onNext={next} onOverride={() => { study.mark(card.id, true); setFirstTry((f) => ({ ...f, [card.id]: true })); setFb({ verdict: 'right', typed: fb.typed }); }} />
+            <Feedback verdict={fb.verdict} answer={s.back} typed={fb.typed} onNext={next} onOverride={fb.a ? () => { study.record({ ...fb.a!, ov: true }); setFirstTry((f) => ({ ...f, [card.id]: true })); setFb({ verdict: 'right', typed: fb.typed }); } : undefined} />
           </>}
       </div>
     </div>
@@ -408,6 +438,7 @@ function Write({ cfg, cards, study, opts }: ModeProps) {
 // ------------------------------------------------------------------ test
 
 function Test({ cfg, cards, study, opts }: ModeProps) {
+  const attempt = useAttempts(study, 'test', opts.ask);
   const [setup, setSetup] = useState({ count: Math.min(20, cards.length), kinds: { truefalse: true, choice: true, written: true, match: cards.length >= 4 } as Record<Question['kind'], boolean> });
   const [test, setTest] = useState<Question[] | null>(null);
   const [answers, setAnswers] = useState<Record<number, string>>({});
@@ -446,8 +477,10 @@ function Test({ cfg, cards, study, opts }: ModeProps) {
   const finish = () => {
     setDone(true);
     test.forEach((q, n) => {
-      if (q.kind === 'match') q.left.forEach((l) => { const o = matchOutcome(matchPick[l.id], l.id); if (o !== 'skipped') study.mark(l.id, o === 'right'); });
-      else { const o = outcomeOf(q, n); if (o !== 'skipped') study.mark(q.card.id, o === 'right'); }
+      // Choices, true or false and matching are answered with help on screen; written with none. A
+      // blank is kept as not answered: no point, and the card doesn't move in Review.
+      if (q.kind === 'match') q.left.forEach((l) => attempt(l.id, 'match', 'choices', matchOutcome(matchPick[l.id], l.id)));
+      else attempt(q.card.id, q.kind, q.kind === 'written' ? 'none' : 'choices', outcomeOf(q, n));
     });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -516,7 +549,21 @@ function Test({ cfg, cards, study, opts }: ModeProps) {
 
 // ------------------------------------------------------------------ match
 
-function Match({ set, cfg, cards, opts }: ModeProps) {
+// A best time is kept for each person on the device (a teacher's preview keeps it only while open).
+// Match is practice against the clock: it never counts as knowing a card.
+function readBest(set: string, who: string | null): number {
+  if (!who) return 0;
+  try {
+    const key = `ll.matchBest.${set}::${who}`, old = 'll.matchBest.' + set;
+    const v = localStorage.getItem(key);
+    if (v) return Number(v) || 0;
+    // A best time saved before times were kept for each person goes to the first person to play here.
+    const was = who.startsWith('g:') ? null : localStorage.getItem(old);
+    if (was) { localStorage.setItem(key, was); localStorage.removeItem(old); return Number(was) || 0; }
+  } catch { /* fine */ }
+  return 0;
+}
+function Match({ set, cfg, cards, study, opts }: ModeProps) {
   const PAIRS = 6;
   const deal = () => {
     const pick = shuffle(cards.filter((c) => { const s = promptOf(sidesOf(cfg, c), opts.ask); return (s.front || s.frontPic) && s.back; })).slice(0, PAIRS);
@@ -530,16 +577,17 @@ function Match({ set, cfg, cards, opts }: ModeProps) {
   const [penalty, setPenalty] = useState(0);
   const [now, setNow] = useState(Date.now());
   const [finishedAt, setFinishedAt] = useState<number | null>(null);
-  const best = Number(localStorage.getItem('ll.matchBest.' + set) || 0);
+  const [best, setBest] = useState(() => readBest(set, study.who));
   const finished = finishedAt !== null;
   // Freeze the clock on the last pair. Display and compare the same tenths we save.
   const time = start ? Math.round(((finishedAt ?? now) - start + penalty * 1000) / 100) / 10 : 0;
   useEffect(() => { if (!start || finished) return; const t = window.setInterval(() => setNow(Date.now()), 100); return () => window.clearInterval(t); }, [start, finished]);
   useEffect(() => {
     if (finished && (!best || time < best)) {
-      try { localStorage.setItem('ll.matchBest.' + set, String(time)); } catch { /* fine */ }
+      setBest(time);
+      if (study.who) try { localStorage.setItem(`ll.matchBest.${set}::${study.who}`, String(time)); } catch { /* fine */ }
     }
-  }, [finished, best, time, set]);
+  }, [finished, best, time, set, study.who]);
   if (tiles.length < 4) return <div className="ma-empty"><strong>Match needs at least two cards with words on both sides</strong></div>;
   if (!start) return <Done title="Match the pairs" actions={<button type="button" className="btn primary" onClick={() => (setStart(Date.now()), setNow(Date.now()))}>Start</button>}><p className="st-done-p">Match each word with its pair as quickly as you can. A wrong match adds a second.{best ? ` Your best time is ${best.toFixed(1)} seconds.` : ''}</p></Done>;
   if (finished) return <Done title={`${time.toFixed(1)} seconds`} actions={<button type="button" className="btn primary" onClick={() => (setTiles(deal()), setGone([]), setSel(null), setPenalty(0), setFinishedAt(null), setStart(Date.now()), setNow(Date.now()))}>Play again</button>}><p className="st-done-p">{!best || time <= best ? 'That’s your best time.' : `Your best time is ${best.toFixed(1)} seconds.`}</p></Done>;
@@ -567,6 +615,7 @@ function Match({ set, cfg, cards, opts }: ModeProps) {
 // ------------------------------------------------------------------ spell
 
 function Spell({ cfg, cards, study, opts }: ModeProps) {
+  const attempt = useAttempts(study, 'spell', 'front');
   // Learners hear the word on the front and write it. The back is the hint.
   const usable = useMemo(() => shuffle(cards.filter((c) => { const s = sidesOf(cfg, c); return s.front && (canSpeak() || s.frontAudio); })), [cards]); // eslint-disable-line react-hooks/exhaustive-deps
   const [i, setI] = useState(0);
@@ -588,7 +637,7 @@ function Spell({ cfg, cards, study, opts }: ModeProps) {
           <button type="button" className={'btn small-btn' + (slow ? ' on' : '')} onClick={() => (setSlow(true), say(0.6))}>Slower</button>
         </div>
         {(s.back || s.backPic) && <div className="st-spell-hint">{s.backPic && <img src={s.backPic} alt="" className="st-pic" />}<span>{s.back}</span></div>}
-        {!fb ? <Written answer={s.front} rule={ruleFor(cfg, c, s.frontField)} onDone={(v, typed) => { const ok = check(typed, s.front, ruleFor(cfg, c, s.frontField, true)) === 'right'; study.mark(c.id, ok); if (ok) setScore((x) => x + 1); setFb({ verdict: ok ? 'right' : typed ? (v === 'close' ? 'close' : 'wrong') : 'wrong', typed }); }} />
+        {!fb ? <Written answer={s.front} rule={ruleFor(cfg, c, s.frontField)} onDone={(v, typed) => { const ok = check(typed, s.front, ruleFor(cfg, c, s.frontField, true)) === 'right'; attempt(c.id, 'spell', 'none', ok ? 'right' : writtenOut(v, typed)); if (ok) setScore((x) => x + 1); setFb({ verdict: ok ? 'right' : typed ? (v === 'close' ? 'close' : 'wrong') : 'wrong', typed }); }} />
           : <>
             {fb.typed && fb.verdict !== 'right' && <Letters typed={fb.typed} answer={s.front} />}
             <Feedback verdict={fb.verdict === 'close' ? 'wrong' : fb.verdict} answer={s.front} typed={fb.typed} onNext={() => (setFb(null), setSlow(false), setI(i + 1))} />
@@ -605,6 +654,7 @@ function Letters({ typed, answer }: { typed: string; answer: string }) {
 // ------------------------------------------------------------------ review (spaced repetition)
 
 function Review({ cfg, cards, study, opts }: ModeProps) {
+  const attempt = useAttempts(study, 'review', opts.ask);
   const [ids] = useState(() => {
     const now = Date.now();
     const dueCards = cards.filter((c) => { const p = study.progress[c.id]; return p?.seen && due(p, now); });
@@ -616,7 +666,7 @@ function Review({ cfg, cards, study, opts }: ModeProps) {
   const c = cards.find((x) => x.id === ids[i]);
   const s = c ? promptOf(sidesOf(cfg, c), opts.ask) : null;
   useEffect(() => { if (opts.audio && s) play({ text: shown ? s.back : s.front, audio: shown ? s.backAudio : s.frontAudio }, opts.accent); }, [i, shown]); // eslint-disable-line react-hooks/exhaustive-deps
-  const rate = (r: 'again' | 'hard' | 'good' | 'easy') => { if (!c) return; study.mark(c.id, r !== 'again', { strong: r === 'easy', hard: r === 'hard' }); setShown(false); setI(i + 1); };
+  const rate = (r: 'again' | 'hard' | 'good' | 'easy') => { if (!c) return; attempt(c.id, 'self', 'none', r); setShown(false); setI(i + 1); };
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement).closest('input, textarea, select')) return;

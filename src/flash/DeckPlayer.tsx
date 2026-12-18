@@ -270,18 +270,22 @@ export function DeckResults({ classId, deckKey, cfg, cards }: { classId: string;
 }
 const listNames = (n: string[]) => (n.length <= 1 ? n.join('') : n.length <= 4 ? `${n.slice(0, -1).join(', ')} and ${n[n.length - 1]}` : `${n.slice(0, 3).join(', ')} and ${n.length - 3} more`);
 
-// What learners see, and the teacher's view of it. Outside a class (a lesson file, the editor's
-// preview) progress stays on the device.
-export function DeckPlayer({ deck, use: useIn, deckKey, classId, teacher }: { deck: Deck | null; use: Partial<DeckUse> | null; deckKey: string; classId?: string; teacher?: boolean }) {
+// What learners see, and the teacher's view of it. Only a learner studying on their own in a class
+// saves to their record there. Pairs and groups sharing one device keep their progress on that
+// device, apart from anyone's record. A teacher's preview (the editor, As a learner, the board, a
+// lesson file) is kept only while it is open.
+export function DeckPlayer({ deck, use: useIn, deckKey, classId, teacher, preview }: { deck: Deck | null; use: Partial<DeckUse> | null; deckKey: string; classId?: string; teacher?: boolean; preview?: boolean }) {
   const { user, profile } = useAuth();
   const use = useOf(useIn);
   const [tab, setTab] = useState<'progress' | 'learner'>('progress');
   if (!deck) return teacher ? <div className="ma-empty"><strong>No flashcard set yet</strong><span className="hint">Choose a set in the lesson editor to bring its cards in.</span></div> : null;
   if (!deck.cards.length) return <div className="ma-empty"><strong>No cards in this set yet</strong><span className="hint">{teacher ? 'Add cards to the set, then copy it again.' : 'Your teacher will add the cards.'}</span></div>;
   const uid = user?.uid;
-  const learnerId = profile?.role === 'learner' ? profile.learnerId : '';
-  const at = classId && uid && !teacher ? { path: ['classes', classId, 'deckProgress', deckDocId(deckKey, uid)], extra: { uid, learnerId, deckKey } } : null;
-  const hub = (key: string) => <StudyHub key={key} set={`deck.${deckKey}`} cfg={deck.cfg} cards={deck.cards} owner={false} modes={use.ways} at={key === 'learner' ? at : null} ask={use.ask} title={deck.title} />;
+  const learner = profile?.role === 'learner' && !teacher && !preview;
+  const learnerId = learner ? profile.learnerId : '';
+  const at = classId && uid && learner && use.who === 'individual' ? { path: ['classes', classId, 'deckProgress', deckDocId(deckKey, uid)], extra: { uid, learnerId, deckKey } } : null;
+  const scope = teacher || preview ? 'preview' : use.who === 'groups' ? 'group' : 'own';
+  const hub = (key: string) => <StudyHub key={key} set={`deck.${deckKey}`} cfg={deck.cfg} cards={deck.cards} owner={false} modes={use.ways} at={key === 'learner' ? at : null} scope={key === 'learner' ? scope : 'preview'} ask={use.ask} title={deck.title} />;
   const badge = <span className="deck-badge"><UiIcon name="groups" size={13} /> {whoLabel(use.who)}</span>;
 
   if (use.who === 'class') {

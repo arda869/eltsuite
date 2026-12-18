@@ -21,7 +21,7 @@ function FlashDeckView({ node, updateAttributes, deleteNode, editor, getPos, sel
         <button type="button" className="remove" style={{ marginLeft: 'auto' }} onClick={deleteNode}>Remove</button>
       </div>
       {preview && deck
-        ? <DeckPlayer deck={deck} use={use} deckKey={'n_' + (node.attrs.id ?? 'preview')} />
+        ? <DeckPlayer deck={deck} use={use} deckKey={'n_' + (node.attrs.id ?? 'preview')} preview />
         : <DeckSetup deck={deck} use={use} onDeck={(d) => updateAttributes({ deck: d, ...(node.attrs.use ? {} : { use: DEFAULT_USE }) })} onUse={(u) => updateAttributes({ use: u })} />}
     </NodeViewWrapper>
   );

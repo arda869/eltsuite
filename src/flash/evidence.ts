@@ -1,0 +1,174 @@
+// What a learner's answers show, kept apart from the screens and from browser code so it can be
+// tested on its own (test/flash-evidence.test.mjs).
+//
+// Every answer is one attempt with a stable id: the card, where it was asked (the mode), the kind of
+// prompt, which side the learner answered with, any help they had, and the outcome. Three kinds of
+// evidence are kept apart:
+//   confidence  the learner's own judgement: “I know it”, “Still learning” and the Review ratings
+//   assisted    answers given with help: choices on screen, or the answer seen earlier in the session
+//   unaided     answers written or spelt with no help
+// The review box only schedules when a card comes back. A card is known when it has been answered
+// right twice in a row (not counting the learner's own judgement), as board 19 set out.
+//
+// Records made before attempts were kept have box, right, wrong and seen only. They still show, as
+// earlier progress whose kind isn't known: known by their box, as they always were.
+
+export type PromptKind = 'self' | 'choice' | 'truefalse' | 'written' | 'spell' | 'match';
+export type Direction = 'back' | 'front';
+export type Help = 'none' | 'choices' | 'answer';
+export type SelfOutcome = 'know' | 'learning' | 'again' | 'hard' | 'good' | 'easy';
+export type AnswerOutcome = 'right' | 'wrong' | 'near' | 'skipped';
+export type AttemptOutcome = AnswerOutcome | SelfOutcome;
+export type Attempt = { id: string; card: string; mode: string; kind: PromptKind; dir: Direction; help: Help; out: AttemptOutcome; ov?: boolean };
+export type LoggedAttempt = Omit<Attempt, 'card' | 'ov'> & { at: number; ov?: true; b0: number; s0: number };
+
+export type Tally = { r: number; w: number };
+export type Evidence = {
+  conf: Tally;      // the learner's own judgement: r “I know it”, Hard, Good, Easy; w “Still learning”, Again
+  assisted: Tally;  // with help
+  unaided: Tally;   // with no help, as marked (answers the learner overrode are counted apart)
+  near: number;     // near misses: shown, never credited
+  skipped: number;  // blanks
+  override: number; // answers the learner marked right with “I was right”
+  streak: number;   // answers right in a row; two make a card known
+  self?: 0 | 1;     // the learner's latest judgement
+  first?: AnswerOutcome; // the first answer to this card (not the learner's judgement), and its attempt
+  firstId?: string;
+};
+export type Earlier = { box: number; right: number; wrong: number; seen: number };
+export type CardProgress = {
+  box: number; due: number; right: number; wrong: number; seen: number; star?: boolean; last?: number;
+  ev?: Evidence; log?: LoggedAttempt[]; was?: Earlier;
+};
+export type Progress = Record<string, CardProgress>;
+
+export const BOXES = 5;
+// Days until a card in each box comes back (the Leitner system). Box 0 is “still learning”.
+export const GAP_DAYS = [0, 1, 3, 7, 16, 35];
+export const DAY = 86_400_000;
+// Each card keeps its latest few attempts (enough to change one with “I was right”); the tallies keep
+// the rest. Kept short so a large set's progress stays well inside one saved record.
+export const LOG_MAX = 3;
+
+export const blank = (): CardProgress => ({ box: 0, due: 0, right: 0, wrong: 0, seen: 0 });
+const noEvidence = (): Evidence => ({ conf: { r: 0, w: 0 }, assisted: { r: 0, w: 0 }, unaided: { r: 0, w: 0 }, near: 0, skipped: 0, override: 0, streak: 0 });
+
+export const isSelf = (k: PromptKind) => k === 'self';
+const selfYes = (o: AttemptOutcome) => o === 'know' || o === 'hard' || o === 'good' || o === 'easy';
+// Which evidence an attempt gives.
+export function kindOf(a: Pick<Attempt, 'kind' | 'help' | 'ov'>): 'confidence' | 'assisted' | 'unaided' {
+  if (a.kind === 'self') return 'confidence';
+  if (a.help === 'none' && (a.kind === 'written' || a.kind === 'spell')) return 'unaided';
+  return 'assisted';
+}
+// Right for the totals and the box: a right answer, an answer the learner overrode, or a positive judgement.
+export const countsRight = (a: Pick<Attempt, 'out' | 'ov'>) => a.out === 'right' || !!a.ov || selfYes(a.out);
+const countsWrong = (a: Pick<Attempt, 'out' | 'ov'>) => !a.ov && (a.out === 'wrong' || a.out === 'near' || a.out === 'learning' || a.out === 'again');
+
+// When the card comes back after this attempt. A skipped item changes nothing.
+export function schedule(box: number, a: Pick<Attempt, 'out' | 'ov'>, now: number, due: number): { box: number; due: number } {
+  if (a.out === 'skipped') return { box, due };
+  if (a.out === 'hard') return { box: Math.max(1, box), due: now + DAY };
+  if (a.out === 'easy') { const b = Math.min(BOXES, box + 2); return { box: b, due: now + GAP_DAYS[b] * DAY }; }
+  if (countsRight(a)) { const b = Math.min(BOXES, box + 1); return { box: b, due: now + GAP_DAYS[b] * DAY }; }
+  return { box: 0, due: now };
+}
+function nextStreak(s: number, a: Pick<Attempt, 'kind' | 'out' | 'ov'>) {
+  if (a.kind === 'self' || a.out === 'skipped') return s;
+  return a.out === 'right' || a.ov ? s + 1 : 0;
+}
+function tally(ev: Evidence, a: Pick<Attempt, 'kind' | 'help' | 'out' | 'ov'>, n: 1 | -1) {
+  if (a.out === 'skipped') { ev.skipped += n; return; }
+  if (a.kind === 'self') {
+    if (selfYes(a.out)) ev.conf.r += n; else ev.conf.w += n;
+    return;
+  }
+  if (a.ov) { ev.override += n; return; }
+  if (a.out === 'near') { ev.near += n; return; }
+  const t = kindOf(a) === 'unaided' ? ev.unaided : ev.assisted;
+  if (a.out === 'right') t.r += n; else t.w += n;
+}
+
+// Add one attempt to a card's progress. Recording an attempt again with the same id changes it
+// instead of adding another: “I was right” after a wrong answer is one attempt with a flag.
+export function applyAttempt(p0: CardProgress | undefined, a: Attempt, now = Date.now()): CardProgress {
+  const p: CardProgress = { ...blank(), ...p0 };
+  const ev: Evidence = p.ev ? { ...noEvidence(), ...p.ev, conf: { ...p.ev.conf }, assisted: { ...p.ev.assisted }, unaided: { ...p.ev.unaided } } : noEvidence();
+  // The first attempt kept this way: what came before is earlier progress.
+  const was = p.ev || p.was ? p.was : p.seen || p.right || p.wrong ? { box: p.box, right: p.right, wrong: p.wrong, seen: p.seen } : undefined;
+  const log = [...(p.log ?? [])];
+  let { box, due, right, wrong, seen } = p;
+  let streak = ev.streak;
+  const at = log.findIndex((x) => x.id === a.id);
+  const prev = at >= 0 ? log[at] : null;
+  // A changed attempt that is the card's latest is worked out again from where it started; an older
+  // one changes only the tallies.
+  const latest = !prev || at === log.length - 1;
+  const b0 = prev && latest ? prev.b0 : box, s0 = prev && latest ? prev.s0 : streak;
+  // A blank is kept in the tallies but doesn't count as seeing the card: it stays new, or as it was.
+  if (prev) {
+    tally(ev, prev, -1);
+    if (countsRight(prev)) right--; else if (countsWrong(prev)) wrong--;
+    if (prev.out !== 'skipped') seen--;
+  }
+  tally(ev, a, 1);
+  if (countsRight(a)) right++; else if (countsWrong(a)) wrong++;
+  if (a.out !== 'skipped') seen++;
+  if (latest) {
+    ({ box, due } = schedule(b0, a, now, p.due));
+    streak = nextStreak(s0, a);
+  }
+  ev.streak = streak;
+  if (a.kind === 'self' && a.out !== 'skipped') ev.self = selfYes(a.out) ? 1 : 0;
+  const outcome: AnswerOutcome = a.ov ? 'right' : (a.out as AnswerOutcome);
+  if (a.kind !== 'self' && a.out !== 'skipped' && (!ev.first || ev.firstId === a.id)) { ev.first = outcome; ev.firstId = a.id; }
+  const entry: LoggedAttempt = { id: a.id, at: prev?.at ?? now, mode: a.mode, kind: a.kind, dir: a.dir, help: a.help, out: a.out, b0, s0, ...(a.ov ? { ov: true as const } : {}) };
+  if (prev) log[at] = entry; else log.push(entry);
+  return { ...p, box, due, right, wrong, seen: Math.max(0, seen), last: now, ev, log: log.slice(-LOG_MAX), ...(was ? { was } : {}) };
+}
+
+// ------------------------------------------------------------------ reading progress
+
+// Earlier progress: saved before attempts were kept, so how each answer was given isn't known.
+export const earlier = (p?: CardProgress) => !!p && (!!p.was || (!p.ev && p.seen > 0));
+const answered = (ev: Evidence) => ev.assisted.r + ev.assisted.w + ev.unaided.r + ev.unaided.w + ev.near + ev.override;
+
+export type Status = 'known' | 'learning' | 'new';
+export function statusOf(p?: CardProgress): Status {
+  if (!p || !p.seen) return 'new';
+  if (!p.ev) return p.box >= 2 ? 'known' : 'learning';
+  if (p.ev.streak >= 2) return 'known';
+  // Known in earlier progress, and not answered since.
+  if (!answered(p.ev) && (p.was?.box ?? 0) >= 2) return 'known';
+  return 'learning';
+}
+export const known = (p?: CardProgress) => statusOf(p) === 'known';
+export const learning = (p?: CardProgress) => statusOf(p) === 'learning';
+// The learner said they know it, and hasn't shown it twice yet.
+export const saidKnown = (p?: CardProgress) => !!p?.ev && p.ev.self === 1;
+
+// One learner's progress on a set, for the teacher and the learner: the three kinds of evidence as
+// separate numbers of cards, and how many cards have earlier progress.
+export type Summary = { known: number; learning: number; fresh: number; confidence: number; assisted: number; unaided: number; earlier: number; override: number; near: number; skipped: number };
+export function summarise(cards: Progress, ids: string[]): Summary {
+  const s: Summary = { known: 0, learning: 0, fresh: 0, confidence: 0, assisted: 0, unaided: 0, earlier: 0, override: 0, near: 0, skipped: 0 };
+  for (const id of ids) {
+    const p = cards[id];
+    const st = statusOf(p);
+    if (st === 'known') s.known++; else if (st === 'learning') s.learning++; else s.fresh++;
+    if (earlier(p)) s.earlier++;
+    const ev = p?.ev;
+    if (!ev) continue;
+    if (ev.self === 1) s.confidence++;
+    if (ev.assisted.r > 0) s.assisted++;
+    if (ev.unaided.r > 0) s.unaided++;
+    s.override += ev.override;
+    s.near += ev.near;
+    s.skipped += ev.skipped;
+  }
+  return s;
+}
+
+// Each screen that asks questions makes its attempt ids from one session id, so an attempt keeps
+// its id when it is changed (“I was right”) and two sessions never share one.
+export const sessionId = () => Math.random().toString(36).slice(2, 8);

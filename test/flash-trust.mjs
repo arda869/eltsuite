@@ -7,7 +7,9 @@
 //   4 a wrong answer followed by “I was right” was saved as two attempts
 //   5 one “I know it” tap counted as more learning than choosing and then writing the answer
 //   6 Review opened ten cards when two were due
-// and that an older set's answers with parts are shown to its teacher before the new rule applies (7).
+// and that an older set's answers with parts are shown to its teacher before the new rule applies (7),
+// and that practice in pairs or groups, a teacher's preview and the next learner on a shared device
+// never change a learner's record (8).
 // Run: node test/flash-trust.mjs            (starts Vite on FLASH_PORT, 5303 by default)
 //      node test/flash-trust.mjs --only=near (cases whose name includes the words)
 import assert from 'node:assert/strict';
@@ -212,6 +214,72 @@ const cases = {
     }
     assert.equal(verdicts.big, 'Right', '“big” is right for “big / large”');
     assert.notEqual(verdicts.now, 'Right', '“now” is not right for “now or never”');
+  },
+
+  async '8 Pairs or groups, a teacher’s preview and the next learner on a shared device never change a learner’s record'(s) {
+    const words = [['take off', 'leave the ground'], ['look after', 'take care of'], ['give up', 'stop trying']];
+    const meaning = Object.fromEntries(words.map(([w, m]) => [m, w]));
+    const set = await seedSet(s.p, 'Shared device', words, WHOLE);
+    const classId = s.demo.classId;
+    const itemId = await s.p.evaluate(async ({ set, classId }) => {
+      const { takeDeck } = await import('/src/flash/deck.ts');
+      const { addItem } = await import('/src/lib/classes.ts');
+      return addItem(classId, null, 'Shared device', 0, 'flashcards', null, { deck: await takeDeck(set), deckUse: { ways: ['flashcards', 'write'], who: 'groups', ask: 'back' } });
+    }, { set, classId });
+    const fs = () => s.p.evaluate(() => JSON.parse(localStorage.getItem('mockfs') || '{}'));
+    const records = async () => Object.entries(await fs()).filter(([k]) => k.startsWith(`classes/${classId}/deckProgress/i_${itemId}_`));
+    const as = async (name) => {
+      const p = await s.ctx.newPage();
+      await p.goto(`${base}/dev.html?as=${name}`);
+      await p.waitForFunction(async () => !!window.__mockReady && (await window.__mockReady, sessionStorage.getItem('mockuid') !== 'teacher1'));
+      await p.goto(`${base}/learn/${itemId}`);
+      return p;
+    };
+    const writeAll = async (p) => {
+      await p.locator('.st-mode:has(strong:text-is("Write"))').click();
+      for (let n = 0; n < words.length; n++) {
+        const m = (await p.locator('.st-prompt-t').innerText()).trim();
+        await p.getByLabel('Your answer').fill(meaning[m]);
+        await p.getByRole('button', { name: 'Check', exact: true }).click();
+        await p.getByRole('button', { name: 'Continue', exact: true }).click();
+      }
+      await p.getByText(/right first time/).waitFor();
+      await p.getByRole('button', { name: 'All ways to study' }).click();
+    };
+    const legend = (p) => p.locator('.st-legend').innerText().then((t) => t.replace(/\s+/g, ' '));
+    // A pair on Mia's device: their answers stay on the device, apart from Mia's record.
+    const mia = await as('Mia');
+    await mia.getByText('Work with your partner or group on one device').waitFor();
+    await writeAll(mia);
+    assert.equal((await records()).length, 0, 'a pair’s practice was saved to the signed-in learner’s record');
+    // The teacher changes the cards to individual learners: Mia starts from her own record, not the pair's.
+    await s.p.evaluate(async ({ classId, itemId }) => {
+      const { doc, updateDoc } = await import('/test/mock/firestore.ts');
+      await updateDoc(doc({}, `classes/${classId}/items/${itemId}`), { 'deckUse.who': 'individual' });
+    }, { classId, itemId });
+    await mia.reload();
+    await mia.locator('.st-legend').waitFor();
+    assert.match(await legend(mia), /3 not started/, 'the pair’s answers showed as Mia’s own');
+    await writeAll(mia);
+    const own = await records();
+    assert.equal(own.length, 1, 'Mia’s own answers are saved in the class');
+    const miaRecord = JSON.stringify(own[0][1].cards);
+    assert.equal(Object.values(own[0][1].cards).filter((c) => c.ev?.unaided?.r === 1).length, 3, 'each card has one answer written right with no help');
+    await mia.close();
+    // Leo signs in on the same device: Mia's answers don't show as his.
+    const leo = await as('Leo');
+    await leo.locator('.st-legend').waitFor();
+    assert.match(await legend(leo), /3 not started/, 'Mia’s answers showed for Leo on the same device');
+    await leo.close();
+    // The teacher tries the cards as a learner: nobody's record changes.
+    await s.p.goto(`${base}/class/${classId}/lesson/${itemId}`);
+    await s.p.getByRole('tab', { name: 'As a learner', exact: true }).click();
+    await writeAll(s.p);
+    const after = await records();
+    assert.ok(!after.some(([k]) => k.endsWith('_teacher1')), 'the teacher’s preview made a record in the class');
+    assert.equal(JSON.stringify(after.find(([k]) => k === own[0][0])?.[1].cards), miaRecord, 'the teacher’s preview changed Mia’s record');
+    // Leo only opened the cards: his record notes that, with no answers.
+    assert.ok(after.filter(([k]) => k !== own[0][0]).every(([, v]) => !Object.keys(v.cards ?? {}).length), 'another record has answers');
   },
 };
 
