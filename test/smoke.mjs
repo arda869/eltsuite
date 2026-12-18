@@ -3875,12 +3875,19 @@ const J = {
     await d.getByRole('menuitem', { name: 'Page setup…', exact: true }).click();
     const setup = d.getByRole('dialog', { name: 'Page setup' });
     await setup.getByText('Text, header and footer').click();
-    await setup.getByRole('textbox', { name: 'Header', exact: true }).fill('Research notes');
-    await setup.getByRole('textbox', { name: 'Footer', exact: true }).fill('Seminar');
     await setup.getByRole('checkbox', { name: 'Page numbers', exact: true }).check();
     await setup.getByRole('spinbutton', { name: 'Start at', exact: true }).fill('4');
     await setup.getByRole('button', { name: 'Apply page setup', exact: true }).click();
+    // Headers and footers are written on the page itself (SOW-010), not in Page setup boxes.
+    await menuPick(d, 'Insert', 'Header and footer', 'Header');
+    const header = d.getByRole('textbox', { name: 'Header', exact: true });
+    await header.fill('Research notes');
+    await header.press('Enter');
     await see(d, '.pg-running-header:has-text("Research notes")', 'the page header');
+    await menuPick(d, 'Insert', 'Header and footer', 'Footer');
+    const footer = d.getByRole('textbox', { name: 'Footer', exact: true });
+    await footer.fill('Seminar');
+    await footer.press('Enter');
     await see(d, '.pg-running-footer:has-text("Seminar")', 'the page footer');
     await d.getByRole('menuitem', { name: 'File', exact: true }).click();
     await d.getByRole('menuitem', { name: 'Version history…', exact: true }).click();

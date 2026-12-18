@@ -57,6 +57,8 @@ jobs:
         run: node test/companion-reminders.mjs
       - name: Collab tab stops and indentation
         run: node test/doc-tabs.mjs
+      - name: Collab page breaks, find and replace, accessibility check and line focus
+        run: node --test test/collab-word.test.mjs
       - name: Standalone lesson live teaching journey (Firebase simulated)
         run: |
           npx playwright install --with-deps chromium
@@ -156,6 +158,8 @@ jobs:
         run: node test/tuesday-teaching-ui.mjs
       - name: Gallery, table controls and print layout (Firebase simulated)
         run: node test/friday-wishes-ui.mjs
+      - name: Collab first-build worksheet in Pages view, print, PDF and Word (Firebase simulated)
+        run: node test/collab-word-ui.mjs
       - name: Downloaded offline lesson and karaoke
         run: node test/offline-lesson-ui.mjs
       - name: Audio script visibility journey (Firebase simulated)
