@@ -539,8 +539,31 @@ html:root .dialog.dz-win.dz-small { width: min(480px, 100%); }
 .dz-warn-list ul:focus-visible { outline: 2px solid var(--dz); outline-offset: 2px; border-radius: 6px; }
 .dz-warn-list small { display: block; color: var(--dz-muted); }
 .dz-warn-list > span { color: #2f6b3c; font-weight: 600; }
+
+/* Page settings: margins and guides, and the guides on the page. */
+.dz-num.wide .dz-num-l { width: auto; min-width: 72px; padding: 0 4px 0 12px; text-align: left; font-weight: 600; white-space: nowrap; }
+.dz-num.wide input { text-align: right; }
+.dz-guide-head { display: flex; align-items: center; gap: 12px; margin-top: 4px; }
+.dz-guide-head .dz-sub { margin: 0; flex: 1; }
+.dz-guide-head .dz-seg.wide { width: 112px; flex: none; }
+.dz-guide-row { display: flex; align-items: center; gap: 4px; }
+.dz-guide-row .dz-num { flex: 1; min-width: 0; }
 .dz-guide-add { display: flex; flex-direction: column; gap: 8px; }
 .dz-guide-add .btn { justify-content: center; height: 36px; min-height: 36px; padding: 0 12px; font-size: 14px; }
+.dz-sec-b > .dz-checkrow { min-height: 24px; }
+.dz-sec-b > .hint.dz-tight { margin: 0; }
+.dz-safe { position: absolute; pointer-events: none; border: 1.5px dashed rgba(182, 74, 60, .7); box-sizing: border-box; }
+.dz-pguide { position: absolute; z-index: 3; touch-action: none; }
+.dz-pguide::after { content: ''; position: absolute; background: #2f7a9a; }
+.dz-pguide.v { top: 0; bottom: 0; width: 9px; margin-left: -4px; cursor: ew-resize; }
+.dz-pguide.v::after { top: 0; bottom: 0; left: 4px; width: 1px; }
+.dz-pguide.h { left: 0; right: 0; height: 9px; margin-top: -4px; cursor: ns-resize; }
+.dz-pguide.h::after { left: 0; right: 0; top: 4px; height: 1px; }
+.dz-pguide.locked { pointer-events: none; }
+.dz-pguide.locked::after { opacity: .55; }
+.dz-pguide.off::after { background: #b64a3c; }
+.dz-pguide:focus-visible { outline: none; }
+.dz-pguide:focus-visible::after { box-shadow: 0 0 0 2px rgba(47, 122, 154, .35); }
 
 @media (max-width: 760px) {
   .dz-win-cols { grid-template-columns: 1fr; }

@@ -25,7 +25,9 @@ import { dragging, isOurs, type Payload } from './dnd';
 import { FACES, POSES, THINGS } from './art/art';
 import { CharacterBar } from './CharacterBar';
 import { ResizeDialog } from './ResizeDialog';
+import { safeArea, SAFE_MM } from './checks';
 import type { Measure } from './textFit';
+import { fmtMm } from './units';
 import './design.css';
 
 export type Tool = 'select' | 'hand' | 'pen' | 'marker' | 'highlighter' | 'eraser' | 'label' | 'magic' | 'crop';
@@ -576,11 +578,57 @@ export function DesignFile({ d, canEdit, toolSlot }: { d: SharedDoc; canEdit: bo
     setRevealing('');
   }, [revealing, here, zoom]);
 
+  // The page's guides (D02): dragged to move, dragged off the page to remove. Locked guides stay put.
+  const [guideAt, setGuideAt] = useState<{ axis: 'x' | 'y'; i: number; at: number } | null>(null);
+  const saveGuides = (axis: 'x' | 'y', list: number[]) => page && setPageP({ guides: { x: page.guides?.x ?? [], y: page.guides?.y ?? [], [axis]: list } });
+  const startGuide = (ev: RPE<HTMLElement>, axis: 'x' | 'y', i: number) => {
+    if (!page || !canEdit || print.guidesLocked) return;
+    ev.stopPropagation();
+    ev.preventDefault();
+    const move = (m: PointerEvent) => {
+      const p = toPage(m);
+      setGuideAt({ axis, i, at: Math.round((axis === 'x' ? p.x : p.y) * 10) / 10 });
+    };
+    const up = (m: PointerEvent) => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      const p = toPage(m);
+      const at = Math.round((axis === 'x' ? p.x : p.y) * 10) / 10;
+      const list = [...(page.guides?.[axis] ?? [])];
+      if (at < 0 || at > (axis === 'x' ? page.w : page.h)) list.splice(i, 1);
+      else list[i] = at;
+      saveGuides(axis, list);
+      setGuideAt(null);
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+  };
+  const guideKey = (ev: React.KeyboardEvent<HTMLElement>, axis: 'x' | 'y', i: number) => {
+    if (!page || !canEdit || print.guidesLocked) return;
+    const list = [...(page.guides?.[axis] ?? [])];
+    const step = ev.shiftKey ? 10 : 1;
+    if (ev.key === 'Delete' || ev.key === 'Backspace') list.splice(i, 1);
+    else if ((axis === 'x' && ev.key === 'ArrowLeft') || (axis === 'y' && ev.key === 'ArrowUp')) list[i] = Math.max(0, list[i] - step);
+    else if ((axis === 'x' && ev.key === 'ArrowRight') || (axis === 'y' && ev.key === 'ArrowDown')) list[i] = Math.min(axis === 'x' ? page.w : page.h, list[i] + step);
+    else return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    saveGuides(axis, list);
+  };
+  const guideText = (px: number) => ((print.unit ?? 'mm') === 'mm' ? `${fmtMm(px)} mm` : `${Math.round(px)} px`);
+
   // Snapping to the page's edges and middle, and to other things' edges and middles.
   const snap = (b: { x: number; y: number; w: number; h: number }, skip: Set<string>, alt: boolean) => {
     if (!page || alt) return { dx: 0, dy: 0, gx: [] as number[], gy: [] as number[] };
     const xs = [0, page.w / 2, page.w];
     const ys = [0, page.h / 2, page.h];
+    // The page's own guides, and the safe area's edges when it shows.
+    if (!print.guidesHidden) (xs.push(...(page.guides?.x ?? [])), ys.push(...(page.guides?.y ?? [])));
+    if (print.showSafe) {
+      const sa = safeArea(page, print.safe ?? SAFE_MM);
+      xs.push(sa.x, sa.x + sa.w);
+      ys.push(sa.y, sa.y + sa.h);
+    }
     for (const e of shown)
       if (!skip.has(e.id)) {
         const o = bounds([e]);
@@ -1079,6 +1127,8 @@ export function DesignFile({ d, canEdit, toolSlot }: { d: SharedDoc; canEdit: bo
     { label: 'Move down', icon: 'next', disabled: i === (pages?.length ?? 1) - 1, onClick: () => void movePage(p, 1) },
     'sep',
     { label: 'Make a resized copy…', icon: 'copyall', hint: 'a new file', onClick: () => (setPageId(p.id), setWin('resize')) },
+    // On a phone the page's settings (size, margins and guides) open as a sheet from here.
+    ...(phone ? [{ label: mode === 'storyboard' ? 'Panel settings' : 'Page settings', icon: 'settings', hint: 'size, margins and guides', onClick: () => (setPageId(p.id), setSelIds([]), setDrawer(null), setPropsOpen(true)) } as MenuItem] : []),
     'sep',
     { label: mode === 'storyboard' ? 'Delete the panel' : 'Delete the page', icon: 'trash', danger: true, disabled: (pages?.length ?? 0) < 2, onClick: () => void delPage(p) },
   ];
@@ -1306,6 +1356,34 @@ export function DesignFile({ d, canEdit, toolSlot }: { d: SharedDoc; canEdit: bo
                   {guides.y.map((g) => (
                     <span key={'gy' + g} className="dz-guide h" style={{ top: g * z }} />
                   ))}
+                  {/* The safe area: things outside it may be cut off by a printer. */}
+                  {print.showSafe && (() => {
+                    const sa = safeArea(page, print.safe ?? SAFE_MM);
+                    return <span className="dz-safe" style={{ left: sa.x * z, top: sa.y * z, width: sa.w * z, height: sa.h * z }} aria-hidden="true" />;
+                  })()}
+                  {/* The page's own guides, kept with the page. */}
+                  {!print.guidesHidden && (['x', 'y'] as const).flatMap((axis) => (page.guides?.[axis] ?? []).map((g, i) => {
+                    const at = guideAt && guideAt.axis === axis && guideAt.i === i ? guideAt.at : g;
+                    const off = at < 0 || at > (axis === 'x' ? page.w : page.h);
+                    return (
+                      <span
+                        key={axis + i}
+                        className={'dz-pguide ' + (axis === 'x' ? 'v' : 'h') + (print.guidesLocked || !canEdit ? ' locked' : '') + (off ? ' off' : '')}
+                        style={axis === 'x' ? { left: at * z } : { top: at * z }}
+                        role="separator"
+                        aria-orientation={axis === 'x' ? 'vertical' : 'horizontal'}
+                        aria-label={`Guide ${axis === 'x' ? 'down the page' : 'across the page'} at ${guideText(at)}`}
+                        aria-valuenow={Math.round(at)}
+                        aria-valuemin={0}
+                        aria-valuemax={Math.round(axis === 'x' ? page.w : page.h)}
+                        aria-valuetext={guideText(at)}
+                        tabIndex={print.guidesLocked || !canEdit ? -1 : 0}
+                        data-tip={print.guidesLocked ? undefined : off ? 'Let go to remove the guide' : `${guideText(at)}. Drag it off the page to remove it`}
+                        onPointerDown={(ev) => startGuide(ev, axis, i)}
+                        onKeyDown={(ev) => guideKey(ev, axis, i)}
+                      />
+                    );
+                  }))}
                   {hover && !selIds.includes(hover) && !drag.current && (() => {
                     const h = here.find((e) => e.id === hover);
                     return h ? <span className="dz-hover" style={{ left: h.x * z, top: h.y * z, width: h.w * z, height: h.h * z, transform: `rotate(${h.t === 'label' ? 0 : h.rot ?? 0}deg)` }} /> : null;

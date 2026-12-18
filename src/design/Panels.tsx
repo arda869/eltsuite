@@ -6,6 +6,8 @@ import { FONTS, MM, PICK_SIZES, SIZES, SWATCHES, VIEWS, ensureFont, type ArtView
 import { SCENES } from './art/scenes';
 import { isLine, textHeight } from './render';
 import { nameOf } from './Drawers';
+import { mmToPx, pxToMm, paperMm } from './units';
+import { SAFE_MM } from './checks';
 import { FigureProps } from './FigureProps';
 
 // The settings for what's selected, or for the page when nothing is.
@@ -23,7 +25,7 @@ function Sec({ title, children, open = true }: { title: string; children: ReactN
   );
 }
 
-function Num({ label, value, onChange, step = 1, min, max, unit }: { label: string; value: number; onChange: (v: number) => void; step?: number; min?: number; max?: number; unit?: string }) {
+function Num({ label, value, onChange, step = 1, min, max, unit, aria, wide }: { label: string; value: number; onChange: (v: number) => void; step?: number; min?: number; max?: number; unit?: string; aria?: string; wide?: boolean }) {
   const [v, setV] = useState(String(Math.round(value * 10) / 10));
   useEffect(() => setV(String(Math.round(value * 10) / 10)), [value]);
   const start = useRef<{ x: number; v: number } | null>(null);
@@ -33,7 +35,7 @@ function Num({ label, value, onChange, step = 1, min, max, unit }: { label: stri
     onChange(Math.max(min ?? -Infinity, Math.min(max ?? Infinity, n)));
   };
   return (
-    <label className="dz-num">
+    <label className={'dz-num' + (wide ? ' wide' : '')}>
       <span
         className="dz-num-l"
         onPointerDown={(e) => ((start.current = { x: e.clientX, v: value }), (e.target as HTMLElement).setPointerCapture(e.pointerId))}
@@ -49,7 +51,7 @@ function Num({ label, value, onChange, step = 1, min, max, unit }: { label: stri
           e.preventDefault();
           onChange(Math.max(min ?? -Infinity, Math.min(max ?? Infinity, value + (e.key === 'ArrowUp' ? 1 : -1) * step * (e.shiftKey ? 10 : 1))));
         }
-      }} aria-label={label} />
+      }} aria-label={aria ?? label} />
       {unit && <em>{unit}</em>}
     </label>
   );
@@ -430,6 +432,53 @@ function ArtProps({ cx, e, set }: { cx: Ctx; e: El; set: SetFn }) {
 
 // ------------------------------------------------------------------ the page
 
+// Margins and guides (D02): guides in mm or pixels that stay with the page, and the safe area.
+// Bleed and crop marks are only for a print shop's PDF, so they are chosen when downloading.
+function MarginsAndGuides({ cx }: { cx: Ctx }) {
+  const p = cx.page;
+  const pr = cx.print;
+  const unit = pr.unit ?? 'mm';
+  const [w, h] = paperMm(p);
+  const guides = { x: p.guides?.x ?? [], y: p.guides?.y ?? [] };
+  const put = (axis: 'x' | 'y', list: number[]) => cx.setPage({ guides: { ...guides, [axis]: list } });
+  const show = (px: number) => (unit === 'mm' ? Math.round(pxToMm(px) * 10) / 10 : Math.round(px));
+  const back = (v: number) => (unit === 'mm' ? Math.round(mmToPx(v) * 10) / 10 : v);
+  const any = guides.x.length > 0 || guides.y.length > 0;
+  return (
+    <Sec title="Margins and guides">
+      <p className="hint dz-tight">Prints at {w} × {h} mm.</p>
+      <label className="dz-checkrow">
+        <input type="checkbox" checked={!!pr.showSafe} onChange={(e) => cx.setPrint({ showSafe: e.target.checked })} /> Show the safe area
+      </label>
+      <Num wide label="Safe area" aria="Safe area from the edge, in mm" value={pr.safe ?? SAFE_MM} unit="mm" min={0} max={30} step={0.5} onChange={(v) => cx.setPrint({ safe: v })} />
+      <p className="hint dz-tight">Printers may cut off what’s nearer the edge than this.</p>
+      <div className="dz-guide-head">
+        <span className="dz-sub">Guides</span>
+        <Seg label="Guide units" value={unit} options={[['mm', 'mm', 'Millimetres'], ['px', 'px', 'Pixels']]} onChange={(u) => cx.setPrint({ unit: u })} />
+      </div>
+      {(['x', 'y'] as const).flatMap((axis) => guides[axis].map((g, i) => (
+        <div key={axis + i} className="dz-guide-row">
+          <Num wide label={axis === 'x' ? 'Down' : 'Across'} aria={`Guide ${axis === 'x' ? 'down the page' : 'across the page'}, ${unit === 'mm' ? 'mm' : 'pixels'} from the ${axis === 'x' ? 'left' : 'top'}`} value={show(g)} unit={unit} min={0} max={show(axis === 'x' ? p.w : p.h)} step={unit === 'mm' ? 0.5 : 1} onChange={(v) => put(axis, guides[axis].map((x, k) => (k === i ? back(v) : x)))} />
+          <button type="button" className="dz-ib" disabled={!cx.canEdit || !!pr.guidesLocked} onClick={() => put(axis, guides[axis].filter((_, k) => k !== i))} aria-label={`Remove the guide ${axis === 'x' ? 'down the page' : 'across the page'} at ${show(g)} ${unit}`} data-tip="Remove the guide">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+          </button>
+        </div>
+      )))}
+      <div className="dz-guide-add">
+        <button type="button" className="btn" disabled={!cx.canEdit || !!pr.guidesLocked} onClick={() => (pr.guidesHidden && cx.setPrint({ guidesHidden: false }), put('x', [...guides.x, Math.round(p.w / 2)]))}>Add a guide down</button>
+        <button type="button" className="btn" disabled={!cx.canEdit || !!pr.guidesLocked} onClick={() => (pr.guidesHidden && cx.setPrint({ guidesHidden: false }), put('y', [...guides.y, Math.round(p.h / 2)]))}>Add a guide across</button>
+      </div>
+      {any && (
+        <>
+          <label className="dz-checkrow"><input type="checkbox" checked={!!pr.guidesHidden} onChange={(e) => cx.setPrint({ guidesHidden: e.target.checked })} /> Hide guides</label>
+          <label className="dz-checkrow"><input type="checkbox" checked={!!pr.guidesLocked} onChange={(e) => cx.setPrint({ guidesLocked: e.target.checked })} /> Lock guides</label>
+        </>
+      )}
+      <p className="hint dz-tight">Guides stay with the page and never print. Things snap to them as you move them. For a print shop, Download can add bleed and crop marks to a PDF.</p>
+    </Sec>
+  );
+}
+
 function PageProps({ cx }: { cx: Ctx }) {
   const p = cx.page;
   const imageSizes = PICK_SIZES;
@@ -483,6 +532,7 @@ function PageProps({ cx }: { cx: Ctx }) {
           <button type="button" className="btn" onClick={() => cx.openWin('resize')}>Make a resized copy…</button>
         </div>
       </Sec>
+      <MarginsAndGuides cx={cx} />
       <Sec title="Accent colour">
         <p className="hint">The shared colour used by illustrations and labels.</p>
         <Colour label="Accent" value={cx.accent} onChange={cx.setAccent} accent={cx.accent} />
