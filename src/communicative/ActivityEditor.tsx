@@ -110,8 +110,10 @@ function ActivityEditorView({ node, editor, getPos, updateAttributes, deleteNode
   useEffect(() => {
     if (!active) return;
     const away = (e: MouseEvent) => { const t = e.target as HTMLElement; if (wrap.current && !wrap.current.contains(t) && !t.closest('.ca-preview-back, .hub-ideas-back, .sel-list, .ctx-menu, [role=menu], .scrim, .dialog')) setActive(false); };
-    document.addEventListener('mousedown', away);
-    return () => document.removeEventListener('mousedown', away);
+    // Listen from the next turn: the press that made this activity (a choice in the / menu) is still
+    // on its way up to the document, and must not put the new activity at rest.
+    const listen = setTimeout(() => document.addEventListener('mousedown', away));
+    return () => { clearTimeout(listen); document.removeEventListener('mousedown', away); };
   }, [active]);
   // Make a maze: open at once for a maze just added from the menu.
   const [making, setMaking] = useState<MazeDraft | null>(() => c.kind === 'languageMaze' && MAKE_MAZE_NOW.has(c.id) ? mazeDraftOf(c) : null);
