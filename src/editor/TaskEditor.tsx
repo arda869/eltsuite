@@ -95,7 +95,7 @@ import { DrawBoardNode, newDrawBoard } from './DrawBoard';
 import { newPack, PackNode } from './PackNode';
 import { newScoredSurvey, newSurvey, SurveyNode } from './SurveyNode';
 import { FlashDeckNode, newFlashDeck } from './FlashDeckNode';
-import { INLINE } from '../flash/deck';
+import { INLINE, inlineKind, type InlineKind } from '../flash/deck';
 import { BankLinkNode } from './BankLink';
 import type { PackKind } from '../lib/pack';
 import { Mention, MentionMenu, useMentionMenu } from './Mention';
@@ -125,6 +125,9 @@ function insertDropGap(e: Editor) {
 }
 
 export type Cmd = { key: string; label: string; hint: string; group: 'Questions' | 'Text' | 'Blocks' | 'More' | 'Basic' | 'Media' | 'Writing' | 'Language' | 'Training'; run: (e: Editor) => void };
+
+const FLASHDECK_CMD: Cmd = { key: 'flashdeck', label: inlineKind('flashdeck')!.label, hint: inlineKind('flashdeck')!.hint, group: 'Questions', run: (e) => e.chain().focus().insertContent([newFlashDeck(), { type: 'paragraph' }]).run() };
+const flashPreset = (k: InlineKind): Cmd => ({ ...FLASHDECK_CMD, key: k.key, label: k.label, hint: k.hint, run: (e) => e.chain().focus().insertContent([newFlashDeck(k.key), { type: 'paragraph' }]).run() });
 
 const BLOCK_CMDS: Cmd[] = BLOCKS.map((b) => ({ key: 'b-' + b.key, label: b.label, hint: b.hint, group: 'Blocks', run: (e) => e.chain().focus().insertContent([...b.make(), { type: 'paragraph' }]).run() }));
 
@@ -200,8 +203,10 @@ export const COMMANDS: Cmd[] = [
   { key: 'pq-snake', label: 'Word snake', hint: 'Find words hidden in a long line of letters that winds across the page', group: 'Questions', run: (e) => e.chain().focus().insertContent([newPack('snake' as PackKind), { type: 'paragraph' }]).run() },
   { key: 'survey', label: 'Survey', hint: 'Ratings, faces, choices, ranking or open answers; anonymous if you like', group: 'Questions', run: (e) => e.chain().focus().insertContent([newSurvey(), { type: 'paragraph' }]).run() },
   { key: 'survey-scored', label: 'Scored questionnaire', hint: 'Answers carry points and each score range has a description. Nothing is marked wrong', group: 'Questions', run: (e) => e.chain().focus().insertContent([newScoredSurvey(), { type: 'paragraph' }]).run() },
-  // Flashcards: the plain element and one for each way to use the cards (src/flash/deck.ts, INLINE).
-  ...INLINE.map((k): Cmd => ({ key: k.key, label: k.label, hint: k.hint, group: 'Questions', run: (e) => e.chain().focus().insertContent([newFlashDeck(k.key), { type: 'paragraph' }]).run() })),
+  // Flashcards: the element (src/flash/deck.ts), then the same element started with one way to use the
+  // cards (INLINE). Import makes the element; the teacher can change its ways.
+  FLASHDECK_CMD,
+  ...INLINE.filter((k) => k.key !== 'flashdeck').map(flashPreset),
   { key: 'drawcard', label: 'Draw a card', hint: 'Learners draw a random card from a pile', group: 'Questions', run: (e) => e.chain().focus().insertContent([newRandomPick('cards'), { type: 'paragraph' }]).run() },
   { key: 'wheel', label: 'Spin the wheel', hint: 'The same cards on a wheel learners spin', group: 'Questions', run: (e) => e.chain().focus().insertContent([newRandomPick('wheel'), { type: 'paragraph' }]).run() },
   { key: 'boxes', label: 'Open a box', hint: 'The same cards hidden in boxes learners open', group: 'Questions', run: (e) => e.chain().focus().insertContent([newRandomPick('boxes'), { type: 'paragraph' }]).run() },

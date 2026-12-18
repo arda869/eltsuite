@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState, type MouseEvent as ReactMouseEvent, type 
 import { createPortal } from 'react-dom';
 import { favAdds, onFavs, toggleFav } from '../lib/slashUse';
 import { Chevron } from '../components/Chevron';
-import { INLINE } from '../flash/deck';
+import { INLINE, inlineKind } from '../flash/deck';
 import { PAIR_ABOUT, PAIR_GALLERY_KEYS, pairPreviews } from '../communicative/pairGallery';
 
 // A window that shows every element you can put in a task, in groups, each with a short
@@ -96,7 +96,10 @@ const ABOUT: Record<string, string> = {
   'pq-crossword': 'A crossword built from your words and clues. Learners type the letters; one point per word.',
   'pq-wordsearch': 'A grid of letters. Learners read each clue and drag across the word.',
   'pq-snake': 'Words hidden in one long line of letters that winds across the page, among other words. Learners circle each word they find. Clues are optional; 1 point per word.',
-  ...Object.fromEntries(INLINE.map((k) => [k.key, k.about])),
+  // The flashcards element is named here so the AI's catalogue (functions/ai/catalogue.js) keeps it;
+  // the other flashcard kinds are the same element with other ways chosen.
+  flashdeck: inlineKind('flashdeck')!.about,
+  ...Object.fromEntries(INLINE.filter((k) => k.key !== 'flashdeck').map((k) => [k.key, k.about])),
   drawcard: 'A pile of cards with your content on each. Learners draw one at random. Good for speaking prompts.',
   wheel: 'The same cards on a wheel learners spin.',
   boxes: 'The same cards hidden behind boxes learners open.',
