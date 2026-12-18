@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState, type MouseEvent as ReactMouseEvent, type 
 import { createPortal } from 'react-dom';
 import { favAdds, onFavs, toggleFav } from '../lib/slashUse';
 import { Chevron } from '../components/Chevron';
+import { PAIR_ABOUT, PAIR_GALLERY_KEYS, pairPreviews } from '../communicative/pairGallery';
 
 // A window that shows every element you can put in a task, in groups, each with a short
 // explanation and a picture of what learners see. The / menu stays for quick typing.
@@ -11,7 +12,7 @@ export type GalleryCmd = { key: string; label: string; hint: string };
 export type Section = { title: string; blurb: string; keys: string[] };
 
 const SECTIONS: Section[] = [
-  { title: 'Communicative activities', blurb: 'Discuss, compare and play together, in class or in groups.', keys: ['activity-board','activity-bingo','activity-dominoes','activity-memory','activity-cue','activity-survey','activity-findSomeone','activity-ranking','activity-opinion','activity-spot','activity-taboo','activity-speaking','activity-guessChart','activity-languageMaze','activity-logicGrid','activity-formFill'] },
+  { title: 'Communicative activities', blurb: 'Discuss, compare and play together, in class or in groups.', keys: ['activity-board','activity-bingo','activity-dominoes','activity-memory','activity-cue','activity-survey','activity-findSomeone','activity-ranking','activity-opinion','activity-spot','activity-taboo','activity-speaking','activity-guessChart','activity-languageMaze','activity-logicGrid','activity-formFill',...PAIR_GALLERY_KEYS] },
   { title: 'Questions checked by the app', blurb: 'Learners answer, press Check, and see what was right. One point each unless you say otherwise.', keys: ['gap', 'lettergap', 'wordform', 'dropdown', 'radio', 'truefalse', 'notgiven', 'match', 'drop', 'bank', 'order', 'pq-fix', 'pq-transform', 'pq-highlight', 'pq-categorise', 'pq-sentences', 'pq-gapped', 'pq-matching', 'pq-label', 'pq-odd'] },
   { title: 'Listening and pronunciation', blurb: 'Your own recordings and videos, with karaoke scripts, and tasks the browser reads aloud.', keys: ['media', 'inline-video', 'pq-dictation', 'pq-pairs', 'ipa', 'stress', 'phonchart', 'phoncard', 'phonhow'] },
   { title: 'Puzzles and games', blurb: 'For warmers, revision and a change of pace.', keys: ['flashdeck', 'pq-crossword', 'pq-wordsearch', 'pq-snake', 'drawcard', 'wheel', 'boxes'] },
@@ -837,6 +838,9 @@ const PREVIEW: Record<string, () => ReactNode> = {
     </span>
   ),
 };
+
+Object.assign(PREVIEW, pairPreviews({ Box, Sent, Chip }));
+Object.assign(ABOUT, PAIR_ABOUT);
 
 // Every insertable element has an illustrative preview, including document-only
 // commands. These are schematic native UI previews, not decorative stock images.
