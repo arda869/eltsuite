@@ -284,9 +284,11 @@ try {
   await p.getByRole('menuitem', { name: 'Class settings', exact: true }).click();
   const settings = p.getByRole('dialog', { name: 'Class settings' });
   const settingTabs = settings.getByRole('tab');
-  assert.deepEqual(await settingTabs.allInnerTexts().then((t) => t.map((x) => x.trim())), ['About', 'Looks', 'Online meeting', 'Live', 'People', 'Writing']);
+  // Other work adds sections after these (Printing), so the list is checked from its start.
+  const settingNames = await settingTabs.allInnerTexts().then((t) => t.map((x) => x.trim()));
+  assert.deepEqual(settingNames.slice(0, 6), ['About', 'Looks', 'Online meeting', 'Live', 'People', 'Writing']);
   const settingHeights = [];
-  for (let i = 0; i < 6; i++) { await settingTabs.nth(i).click(); assert.equal(await settings.getByRole('tabpanel').filter({ visible: true }).count(), 1); settingHeights.push(Math.round((await settings.boundingBox()).height)); }
+  for (let i = 0; i < settingNames.length; i++) { await settingTabs.nth(i).click(); assert.equal(await settings.getByRole('tabpanel').filter({ visible: true }).count(), 1); settingHeights.push(Math.round((await settings.boundingBox()).height)); }
   assert.equal(new Set(settingHeights).size, 1, 'Class settings keeps one height: ' + settingHeights.join(', '));
   await settingTabs.nth(0).click();
   await shot(p, '5.03-class-settings');
@@ -300,7 +302,7 @@ try {
   await settings.getByRole('button', { name: 'Cancel', exact: true }).click();
   await settings.getByRole('button', { name: 'Close without saving', exact: true }).click();
   await settings.waitFor({ state: 'detached' });
-  pass('Class settings: six sections, one height, unsaved changes ask first');
+  pass('Class settings: every section, one height, unsaved changes ask first');
 
   // 10. Announcement: what you write on the left, how learners see it on the right.
   await classActions.click();
