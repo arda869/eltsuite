@@ -29,7 +29,11 @@ import { PollCard } from '../components/Poll';
 import { examScope, fmt, startExam, submitExam, timeLeft, useMyRun } from '../lib/exam';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { doc, onSnapshot, query, setDoc, where } from 'firebase/firestore';
+import { doc, getDoc, onSnapshot, query, setDoc, where } from 'firebase/firestore';
+import { WorksheetDialog, type LearnerCopy } from '../components/WorksheetDialog';
+import { learnerPaper, learnerPrinting, paperAnswers } from '../lib/learnerPrint';
+import { mergeKey } from '../lib/questions';
+import type { ExportTask } from '../lib/textformat';
 import { db } from '../lib/firebase';
 import { useAuth } from '../lib/auth';
 import type { ClassDoc, Item } from '../lib/classes';
@@ -309,6 +313,28 @@ export function LearnerLesson() {
   }, [classId, itemId, current, user, saves]);
 
   const task = item?.locked ? undefined : tasks.find((t) => t.id === current);
+  // Printing a lesson as a worksheet, when the class lets learners (Class settings → Printing).
+  const printing = learnerPrinting(c, item);
+  const [printOpen, setPrintOpen] = useState(false);
+  const printCopy: LearnerCopy = {
+    key: printing.key,
+    load: async () => {
+      const out: ExportTask[] = [];
+      for (const t of tasks) {
+        if (t.locked) continue;
+        if (t.kind === 'section') {
+          out.push({ id: t.id, title: t.title, kind: 'section', content: { type: 'doc' } });
+          continue;
+        }
+        // What the learner wrote: this task as it is now, others as last saved.
+        const mine = t.id === current ? responses : saves.latest(t.id) ?? (user ? ((await getDoc(answerRef(classId, t.id, user.uid)).catch(() => null))?.data() as AnswerDoc | undefined)?.responses ?? {} : {});
+        // The key only when the class allows it. Never for an exam task.
+        const key = printing.key && !t.exam ? await loadKey(classId, itemId, t.id).catch(() => null) : null;
+        out.push({ id: t.id, family: null, variant: null, print: t.print ?? null, ylIcon: t.ylIcon, title: t.title, instructions: t.instructions, instrDoc: t.instrDoc ?? null, layout: t.layout, kind: t.kind, exam: t.exam ?? null, content: learnerPaper(t.content ?? { type: 'doc' }, key ? (content) => mergeKey(content, key) : null), mine: paperAnswers(t.content, mine) });
+      }
+      return { title: item?.title ?? 'Lesson', tasks: out };
+    },
+  };
   // References inside tasks find their activity by its anchor; the link opens the version this
   // learner has. A target the learner can't see yet shows its name without a link.
   const refsValue = useMemo(() => {
@@ -574,6 +600,7 @@ export function LearnerLesson() {
           {c?.meeting?.url && c.meeting.visibility === 'always' && <IconLink icon="call" label="Join the call" href={c.meeting.url} />}
           <IconLink icon="discuss" label="Class discussion" to="/discuss" />
           {NOTEBOOK && <IconBtn icon="notebook" label="Notebook" active={nbOpen} onClick={() => setNbOpen(true)} />}
+          {printing.print && <IconBtn icon="print" label="Print this lesson" onClick={() => setPrintOpen(true)} />}
           <MessagesButton />
           <TextSizeControl />
         </span>
@@ -890,6 +917,7 @@ export function LearnerLesson() {
         </main>
         </div>
       </div>
+      {printOpen && printing.print && <WorksheetDialog classId={classId} itemId={itemId} learner={printCopy} onClose={() => setPrintOpen(false)} />}
     </div>
     </RefsContext.Provider>
     </ClassAvatarsContext.Provider>

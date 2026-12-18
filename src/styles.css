@@ -283,6 +283,11 @@ a.btn.primary { color: #ffffff; }
 :is(.switch-row input[type='checkbox'], input[type='checkbox'].switch) { appearance: none; -webkit-appearance: none; flex: none; width: 42px; height: 24px; margin: 0; border-radius: 99px; cursor: pointer; background: radial-gradient(circle at 12px 12px, #fff 8.5px, transparent 9.5px), color-mix(in srgb, var(--ink) 16%, var(--paper)); transition: background-color .18s; }
 :is(.switch-row input[type='checkbox'], input[type='checkbox'].switch):checked { background: radial-gradient(circle at 30px 12px, #fff 8.5px, transparent 9.5px), var(--accent); }
 :is(.switch-row input[type='checkbox'], input[type='checkbox'].switch):focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
+/* A switch that waits for another one (Class settings → Printing: the key needs printing on). */
+.switch-row.off { cursor: default; }
+:is(.switch-row input[type='checkbox'], input[type='checkbox'].switch):disabled { cursor: not-allowed; opacity: .5; }
+/* Inside a dialog's field the switch keeps its own size (the field rule widens inputs to 100%). */
+:root .dialog .field .switch-row input[type='checkbox'] { width: 42px; min-width: 42px; height: 24px; padding: 0; border: 0; }
 .right-push { margin-left: auto; }
 
 /* Editor */

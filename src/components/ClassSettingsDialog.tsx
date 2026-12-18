@@ -33,7 +33,7 @@ export function meetingProvider(url: string) {
 }
 
 export function ClassSettingsDialog({ c, onClose }: { c: ClassDoc; onClose: () => void }) {
-  const sections = [{id:'about',label:'About',icon:'info'},{id:'looks',label:'Looks',icon:'design'},{id:'meeting',label:'Online meeting',icon:'video'},{id:'live',label:'Live',icon:'present'},{id:'people',label:'People',icon:'groups'},{id:'writing',label:'Writing',icon:'pen'}];
+  const sections = [{id:'about',label:'About',icon:'info'},{id:'looks',label:'Looks',icon:'design'},{id:'meeting',label:'Online meeting',icon:'video'},{id:'live',label:'Live',icon:'present'},{id:'people',label:'People',icon:'groups'},{id:'writing',label:'Writing',icon:'pen'},{id:'printing',label:'Printing',icon:'print'}];
   const [section,setSection] = useState('about');
   const [trainingProfile,setTrainingProfile]=useState(profileFromClass(c.trainingProfile,c.level));
   const [learningProfile,setLearningProfile]=useState(c.learningProfile ?? defaultProfile);
@@ -69,6 +69,9 @@ export function ClassSettingsDialog({ c, onClose }: { c: ClassDoc; onClose: () =
   const [kind, setKind] = useState<'language' | 'training'>(c.kind ?? 'language');
   const [terms, setTerms] = useState<Terms>(() => termsOf(c));
   const [liveAudio, setLiveAudio] = useState<LiveAudioMode>(c.liveAudio ?? 'self');
+  // Learners printing lessons as worksheets, and the answer key with them. Both start off.
+  const [printLearners, setPrintLearners] = useState(c.printing?.learners === true);
+  const [printKey, setPrintKey] = useState(c.printing?.key === true);
   const [learners, setLearners] = useState<{ id: string; name: string }[] | null>(null);
   useEffect(() => {
     if (names !== 'nick' || learners) return;
@@ -101,6 +104,7 @@ export function ClassSettingsDialog({ c, onClose }: { c: ClassDoc; onClose: () =
     liveAudio,
     kind,
     terms,
+    printing: { learners: printLearners, key: printLearners && printKey },
     meeting: link ? { url: link, meetingId: meetingId.trim(), passcode: passcode.trim(), visibility } : null,
     codes: codes.filter((x) => x.code.trim()).map((x) => ({ code: x.code.trim().slice(0, 6), meaning: x.meaning.trim().slice(0, 60) })),
   });
@@ -383,6 +387,26 @@ export function ClassSettingsDialog({ c, onClose }: { c: ClassDoc; onClose: () =
           )}
         </div>
         <SpellingFields label="Class spelling" value={spelling} onChange={setSpelling} inherit/>
+        </section>
+        <section className="cs-panel" role="tabpanel" id="cs-panel-printing" aria-labelledby="cs-nav-printing" hidden={section !== 'printing'}>
+        <h3 className="cs-sec">Printing</h3>
+        <div className="field">
+          <span>{tr('What learners can print')}</span>
+          <label className="switch-row">
+            <span>
+              {tr('Learners can print lessons')}
+              <span className="hint">{tr('A Print button in each lesson makes a worksheet, like yours. Learners choose whether their answers are on it. Exams never print.')}</span>
+            </span>
+            <input type="checkbox" checked={printLearners} onChange={() => setPrintLearners((v) => !v)} />
+          </label>
+          <label className={'switch-row' + (printLearners ? '' : ' off')}>
+            <span>
+              {tr('Learners can print the answer key')}
+              <span className="hint">{printLearners ? tr('The key prints on its own page, so learners can see the answers before they check their work.') : tr('Turn on printing lessons first.')}</span>
+            </span>
+            <input type="checkbox" checked={printLearners && printKey} disabled={!printLearners} onChange={() => setPrintKey((v) => !v)} />
+          </label>
+        </div>
         </section></div></div>
         <div className="cs-foot">
           {leaving ? (

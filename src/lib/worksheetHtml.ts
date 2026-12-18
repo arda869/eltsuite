@@ -62,9 +62,10 @@ function runs(rs: Run[]): string {
       if (r.ol) return `<b class="ml">${esc(r.ol)}</b>`;
       if (r.letters) return `<span class="lgp">${r.letters.split(' ').map((w) => `<span class="lgp-w">${Array.from(w).map((c) => (c === '_' ? '<i></i>' : `<b>${esc(c)}</b>`)).join('')}</span>`).join('')}</span>`;
       if (r.blank) return `<span class="blank" style="width:${Math.min(8, Math.max(2.6, r.blank * 0.2)).toFixed(1)}em"></span>`;
-      if (r.options) return `<span class="opts">${r.options.map(esc).join(' / ')}</span>`;
+      // A learner's own copy rings the options they chose.
+      if (r.options) return `<span class="opts">${r.options.map((o, i) => (r.picked?.includes(i) ? `<span class="pick">${esc(o)}</span>` : esc(o))).join(' / ')}</span>`;
       if (r.stack) {
-        stack = `<span class="stack">${r.stack.map((o) => `<span>${esc(o).replace(/^(\w)\s+/, '<b class="ml">$1</b>')}</span>`).join('')}</span>`;
+        stack = `<span class="stack">${r.stack.map((o, i) => `<span>${esc(o).replace(/^(\w)\s+/, '<b class="ml">$1</b>').replace(/^(<b class="ml">\w<\/b>)?([\s\S]*)$/, (_, letter = '', rest) => letter + (r.picked?.includes(i) ? `<span class="pick">${rest}</span>` : rest))}</span>`).join('')}</span>`;
         return '';
       }
       if (r.ipa) return `<span class="ipa">${r.ipa.show ? `<span class="ipa-acc">${r.ipa.accent === 'GA' ? 'US' : 'UK'}</span>` : ''}/${esc(r.ipa.text)}/</span>`;
@@ -222,11 +223,17 @@ function block(b: Block): string {
       return `<p class="note">${esc(b.text.replace(/^\[|\]$/g, ''))}</p>`;
     case 'box':
       return `<div class="wordbox">${b.words.map((w) => `<span>${esc(w)}</span>`).join('')}</div>`;
-    case 'lines':
-      return `<div class="lines">${b.prompt ? `<span class="lines-hint">${esc(b.prompt)}</span>` : ''}${'<span class="line"></span>'.repeat(b.count)}</div>`;
+    case 'lines': {
+      const hint = b.prompt ? `<span class="lines-hint">${esc(b.prompt)}</span>` : '';
+      if (!b.text) return `<div class="lines">${hint}${'<span class="line"></span>'.repeat(b.count)}</div>`;
+      // A learner's own answer, written on the lines: enough lines for what they wrote.
+      const paras = b.text.split('\n');
+      const need = paras.reduce((sum, p) => sum + Math.max(1, Math.ceil(p.length / 78)), 0);
+      return `<div class="lines">${hint}<div class="lines-mine"><span class="mine-text">${paras.map(esc).join('<br>')}</span>${'<span class="line"></span>'.repeat(Math.max(b.count, need))}</div></div>`;
+    }
     case 'match': {
       const n = Math.max(b.left.length, b.right.length);
-      return `<div class="match">${Array.from({ length: n }, (_, i) => `<span class="m-l">${b.left[i] ? `<b class="qn">${b.n ? b.n + i : i + 1}</b><span class="m-t">${esc(b.left[i])}</span><span class="m-ans"></span>` : ''}</span><span class="m-r">${b.right[i] ? `<b class="ml">${LET[i]}</b>${esc(b.right[i])}` : ''}</span>`).join('')}</div>`;
+      return `<div class="match">${Array.from({ length: n }, (_, i) => `<span class="m-l">${b.left[i] ? `<b class="qn">${b.n ? b.n + i : i + 1}</b><span class="m-t">${esc(b.left[i])}</span><span class="m-ans">${b.mine?.[i] ? `<span class="m-mine">${esc(b.mine[i])}</span>` : ''}</span>` : ''}</span><span class="m-r">${b.right[i] ? `<b class="ml">${LET[i]}</b>${esc(b.right[i])}` : ''}</span>`).join('')}</div>`;
     }
     case 'table': {
       // Sorting into columns: labelled columns with room to write, as on screen.
@@ -513,6 +520,11 @@ p:has(> .pic ~ .pic ~ .pic) > .pic:not(.pic-full), div:has(> .pic ~ .pic ~ .pic)
 .pic-label { position: absolute; top: 1.2mm; left: 1.2mm; min-width: 3.8mm; height: 3.8mm; padding: 0 1mm; display: grid; place-items: center; border-radius: 999px; background: var(--accent); color: #fff; font: 700 6.4pt/1 Karla, sans-serif; box-shadow: 0 0 0 .35mm #fff; }
 
 .ex-ans { display: inline-block; min-width: 10mm; padding: 0 1mm; border-bottom: .6pt solid #2f2c29; font-style: italic; color: #2f5fa8; }
+/* A learner's own copy: their answers in the same written-in look as an example's answer. */
+.pick, .stack .pick { display: inline; padding: 0 1mm; border: .6pt solid #2f5fa8; border-radius: 99px; color: #2f5fa8; font-style: italic; }
+.m-mine { display: block; text-align: center; font-style: italic; color: #2f5fa8; }
+.lines-mine { position: relative; }
+.mine-text { position: absolute; left: 1mm; right: 0; top: 1.5mm; line-height: 7.4mm; font-style: italic; color: #2f5fa8; }
 
 .lgp { display: inline; } .lgp-w { display: inline-flex; align-items: flex-end; gap: .9mm; margin-right: 2.6mm; white-space: nowrap; vertical-align: -.1em; }
 .lgp-w i { display: inline-block; width: 2.6mm; height: 1em; border-bottom: .7pt solid #2f2c29; }
