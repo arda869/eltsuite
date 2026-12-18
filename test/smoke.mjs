@@ -3722,6 +3722,32 @@ const J = {
     for (const name of ['Save as a new recording', 'Save script', 'Discard']) await p.getByRole('menuitem', { name }).waitFor();
     await p.keyboard.press('Escape');
     await axe(p, 'Recording editor top bar', A11Y_FOUND);
+    // Narrower windows and tablets: labels give way to icons, and every control stays on the bar, in order.
+    const fits = async (what) => {
+      for (const width of [1100, 820, 700]) {
+        await p.setViewportSize({ width, height: 900 });
+        await p.waitForTimeout(150);
+        const z = await zones();
+        check(z, `${what} at ${width} px`);
+        const bad = await p.evaluate(() => {
+          const all = [...document.querySelectorAll('.sx-bar .suite-mark, .sx-bar .sx-name, .sx-bar .sx-tools > *, .sx-bar .sx-yours > *')].filter((e) => e.getBoundingClientRect().width > 0);
+          const box = all.map((e) => { const r = e.getBoundingClientRect(); return { what: e.getAttribute('aria-label') || e.className, left: Math.round(r.left), right: Math.round(r.right) }; });
+          return box.filter((r, i) => r.left < 0 || r.right > innerWidth || (i && r.left < box[i - 1].right - 1));
+        });
+        if (bad.length) throw Error(`${what} at ${width} px: controls run off the bar or sit on each other: ${JSON.stringify(bad)}`);
+      }
+      // A phone says the editor needs a bigger screen. Opened anyway, the bar wraps and nothing is out of reach.
+      await p.setViewportSize({ width: 390, height: 844 });
+      await p.getByRole('button', { name: 'Open it anyway', exact: true }).click();
+      await p.locator('.sx-tools').waitFor({ timeout: 30000 });
+      const off = await p.evaluate(() => [...document.querySelectorAll('.sx-bar .suite-mark, .sx-bar .sx-name, .sx-bar .sx-tools > *, .sx-bar .sx-yours > *')].filter((e) => e.getBoundingClientRect().width > 0).map((e) => { const r = e.getBoundingClientRect(); return { what: e.getAttribute('aria-label') || e.className, left: Math.round(r.left), right: Math.round(r.right), covered: !e.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)) }; }).filter((r) => r.left < 0 || r.right > innerWidth || r.covered));
+      if (off.length) throw Error(`${what} on a phone: controls are out of reach: ${JSON.stringify(off)}`);
+      await p.setViewportSize({ width: 1440, height: 900 });
+    };
+    await fits('Recording editor');
+    await p.goto(`${BASE}/studio/video/new`);
+    await p.locator('.sx-tools').waitFor();
+    await fits('Video editor');
     return s;
   },
   'Teach live: one top bar holds Sync class, the timer, Activities and Show, AI tools move into ••• and the keys still work (SOW-002, 1.20)': async (b) => {
