@@ -45,6 +45,26 @@ export const slotCells = (slot: Pick<CrosswordSlot, 'dir' | 'row' | 'col' | 'len
 /** Learner A has the across words, learner B the down words. */
 export const sideOf = (role: 'a' | 'b'): 'across' | 'down' => role === 'a' ? 'across' : 'down';
 
+/**
+ * What a game adds to the printed answer key, for the teacher. Learners' hangman sheets have only dashes,
+ * so the words go here; the paired crossword's words are on two separate sheets, so both halves go here.
+ * Back to the board needs nothing: its word list is a sheet of its own.
+ */
+export function gameAnswerKey(c: Pick<ActivityConfig, 'kind' | 'items'>): { label: string; text: string }[] {
+  if (c.kind === 'hangman') {
+    const words = c.items.map(wordOf).filter(Boolean);
+    return words.length ? [{ label: words.length === 1 ? 'Word' : 'Words', text: words.map((w, n) => `${n + 1} ${w}`).join(', ') }] : [];
+  }
+  if (c.kind === 'pairedCrossword') {
+    const { slots } = crosswordOf(c.items), words = Object.fromEntries(c.items.map(i => [i.id, crosswordLetters(wordOf(i))]));
+    return (['across', 'down'] as const).flatMap(dir => {
+      const these = slots.filter(s => s.dir === dir).sort((x, y) => x.n - y.n);
+      return these.length ? [{ label: dir === 'across' ? 'Across (A)' : 'Down (B)', text: these.map(s => `${s.n} ${words[s.item]}`).join(', ') }] : [];
+    });
+  }
+  return [];
+}
+
 export function validateTeamGame(c: ActivityConfig, issue: (field: string, message: string) => void): void {
   if (!isGameKind(c.kind)) return;
   const modes: readonly string[] = GAME_MODES[c.kind];

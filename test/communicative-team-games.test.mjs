@@ -327,3 +327,18 @@ test('4.12–4.14 a reset starts the game again from the first word', () => {
   s = act(c, s, { type: 'start' });
   assert.deepEqual(s.hangman.guessed, []);
 });
+
+test('4.13–4.14 the printed answer key gives the teacher the hangman words and both crossword halves', () => {
+  const { gameAnswerKey } = m;
+  const hm = hangman(), hk = gameAnswerKey(hm);
+  assert.deepEqual(hk.map(k => k.label), ['Words']);
+  assert.equal(hk[0].text, hm.items.map((item, n) => `${n + 1} ${item.title}`).join(', '));
+  assert.deepEqual(gameAnswerKey({ ...hm, items: hm.items.slice(0, 1) }).map(k => k.label), ['Word']);
+  const cw = crossword(), layout = crosswordOf(cw.items), ck = gameAnswerKey(cw);
+  assert.deepEqual(ck.map(k => k.label), ['Across (A)', 'Down (B)']);
+  for (const slot of layout.slots) {
+    const entry = ck[slot.dir === 'across' ? 0 : 1].text, word = cw.items.find(i => i.id === slot.item).title.toUpperCase().replace(/[^A-Z]/g, '');
+    assert.ok(entry.includes(`${slot.n} ${word}`), `${slot.n} ${slot.dir} ${word} is in the key`);
+  }
+  assert.deepEqual(gameAnswerKey(board()), [], 'back to the board prints its own word list instead');
+});
