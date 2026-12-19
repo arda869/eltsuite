@@ -164,11 +164,12 @@ try {
   await teacher.locator('.lf-ai-tools > summary').click();
   await teacher.getByRole('button', { name: 'Discuss with Teacher’s Companion' }).waitFor();
   await teacher.locator('.lf-ai-tools > summary').click();
-  await teacher.getByRole('radio', { name: 'Paper' }).click();
+  await teacher.evaluate(()=>(localStorage.setItem('ll.sheetView','1'),window.dispatchEvent(new CustomEvent('elt:lesson-view',{detail:'paper'}))));
   await teacher.locator('.lesson-file-shell .sh-split').waitFor();
-  await teacher.getByRole('radio', { name: /As a learner/ }).click();
+  await teacher.getByRole('button', { name: 'As a learner', exact: true }).click();
   await teacher.locator('.lesson-file-shell .task-frame').waitFor();
-  await teacher.getByRole('radio', { name: 'Screen' }).click();
+  await teacher.getByRole('button', { name: 'As a learner', exact: true }).click();
+  await teacher.evaluate(()=>(localStorage.setItem('ll.sheetView',''),window.dispatchEvent(new CustomEvent('elt:lesson-view',{detail:'screen'}))));
   await teacher.locator('.lesson-file-shell .task-frame .frame-inner').waitFor();
   const editorLayout = await teacher.evaluate(() => {
     const task = document.querySelector('.lesson-file-shell main.task-frame')?.getBoundingClientRect();
@@ -252,7 +253,7 @@ try {
   assert.equal(await blockedReason.isVisible(), true, 'the full live limitation is visible beside the Lesson control');
   assert.equal(await blockedReason.evaluate(el => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight), true, 'the live limitation is not clipped');
   await teacher.keyboard.press('Escape');
-  await teacher.getByRole('radio', { name: /As a learner/ }).click();
+  await teacher.getByRole('button', { name: 'As a learner', exact: true }).click();
   await teacher.locator('.lesson-file-shell .task-frame .ca-cue').waitFor();
   assert.equal(await teacher.locator('.lesson-file-shell .task-frame .ca-cue').count(), 1, 'learner preview shows only one assigned cue card');
   assert.equal(await teacher.locator('.lesson-file-shell .task-frame .ca-deal').count(), 0, 'learner preview has no teacher card-dealing controls');

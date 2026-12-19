@@ -2775,7 +2775,7 @@ const J = {
     const p=s.p;
     await p.goto(`${BASE}/class/${demo.classId}/lesson/${demo.itemId}`);
     await p.locator('.frame-body .ProseMirror').first().waitFor();
-    const screen=p.getByRole('radio',{name:/^Screen/});if((await screen.getAttribute('aria-checked'))!=='true')await screen.click();
+    await p.locator('.task-list').first().waitFor().then(()=>p.evaluate(()=>(localStorage.setItem('ll.sheetView',''),window.dispatchEvent(new CustomEvent('elt:lesson-view',{detail:'screen'})))));
     await p.locator('.task-list .task-row').nth(1).click();
     await p.locator('.instr-wrap .ProseMirror').first().waitFor();
     // A link in the instruction: select “Task 1” and link it to the first task.
@@ -2922,7 +2922,7 @@ const J = {
     const demo=await p.evaluate(async()=>(await import('/test/public-shots-seed.ts')).seedPublicShots());
     await p.goto(`${BASE}/class/${demo.classId}/lesson/${demo.itemId}`);
     await p.locator('.frame-body .ProseMirror').first().waitFor();
-    const screen=p.getByRole('radio',{name:/^Screen/});if((await screen.getAttribute('aria-checked'))!=='true')await screen.click();
+    await p.locator('.task-list').first().waitFor().then(()=>p.evaluate(()=>(localStorage.setItem('ll.sheetView',''),window.dispatchEvent(new CustomEvent('elt:lesson-view',{detail:'screen'})))));
     if(await p.getByRole('button',{name:'Edit task'}).count())await p.getByRole('button',{name:'Edit task'}).first().click();
     await p.locator('.ProseMirror[aria-label=Task]').first().evaluate(el=>{el.editor.chain().focus('end').insertContent({type:'paragraph',content:[{type:'picture',attrs:{src:'/shots/h1-laptop.webp',w:300}}]}).run();});
     const pic=p.locator('.pic-node .pic').last();await pic.scrollIntoViewIfNeeded();await pic.click();
@@ -3029,7 +3029,7 @@ const J = {
     await p.locator('.task-row').first().click();
     await p.waitForFunction(()=>![...document.querySelectorAll('.sh-hit > div')].some(e=>e.shadowRoot?.textContent?.includes('Only learner B sees this sentence.')),null,{timeout:10000}).catch(()=>{throw Error('Selecting the main task still shows Version B')});
     // A task with no versions can still refer to Learner B.
-    await p.getByRole('radio',{name:/^Screen/}).click();
+    await p.locator('.task-list').first().waitFor().then(()=>p.evaluate(()=>(localStorage.setItem('ll.sheetView',''),window.dispatchEvent(new CustomEvent('elt:lesson-view',{detail:'screen'})))));
     await p.locator('.task-row').filter({hasText:'What do you think?'}).first().click();
     await p.locator('.instr-wrap .ProseMirror').first().click();await p.keyboard.press('End');
     await p.locator('.instr-bar').first().getByRole('button',{name:'Refer to another activity or to Learner A or B'}).click();
