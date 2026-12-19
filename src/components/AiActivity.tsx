@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { AiMark } from './AiMark';
 
-type Activity = { id: string; title: string; detail: string; active: boolean; error?: string; progress?: number; open: () => void };
+// docked: shown in the corner. Work whose own window is showing its progress is not shown twice.
+type Activity = { id: string; title: string; detail: string; active: boolean; docked: boolean; error?: string; progress?: number; open: () => void };
 let snapshot: Activity[] = [];
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach(fn => fn());
@@ -13,8 +14,10 @@ function remove(id: string) { if (!snapshot.some(a => a.id === id)) return; snap
 // request is made when returning to it. Work is deliberately scoped to this page.
 // A panel never hides itself: it stays open with its progress until the teacher presses Minimise.
 // Active work is still listed in the corner, which also keeps a link click from leaving the page.
-export function useAiActivity({ active, title, detail = '', error = '', progress, enabled = true, retainResult = false, onOpen }: {
-  active: boolean; title: string; detail?: string; error?: string; progress?: number; enabled?: boolean; retainResult?: boolean; onOpen?: () => void;
+export function useAiActivity({ active, title, detail = '', error = '', progress, enabled = true, retainResult = false, inWindow = false, onOpen }: {
+  active: boolean; title: string; detail?: string; error?: string; progress?: number; enabled?: boolean; retainResult?: boolean;
+  /** True while the caller's own window or page is showing this work's progress. The corner lists it only once that is minimised or hidden. */
+  inWindow?: boolean; onOpen?: () => void;
 }) {
   const id = useId(), wasActive = useRef(false), callback = useRef(onOpen);
   const [minimised,setMinimised] = useState(false);
@@ -24,13 +27,13 @@ export function useAiActivity({ active, title, detail = '', error = '', progress
   useEffect(() => {
     if (!enabled) { remove(id); wasActive.current=false; hiddenPanel.current=false; setMinimised(false); return; }
     if (active) {
-      put({id,title,detail,active:true,progress,open:restore});
+      put({id,title,detail,active:true,docked:!inWindow||hiddenPanel.current,progress,open:restore});
     } else if (wasActive.current) {
-      if(hiddenPanel.current||retainResult)put({id,title,detail:error?'Open the result to retry. Your existing work is kept.':'Ready to review.',active:false,error,open:restore});
+      if(hiddenPanel.current||retainResult)put({id,title,detail:error?'Open the result to retry. Your existing work is kept.':'Ready to review.',active:false,docked:true,error,open:restore});
       else remove(id);
     }
     wasActive.current=active;
-  },[active,title,detail,error,progress,enabled,retainResult,id,restore]);
+  },[active,title,detail,error,progress,enabled,retainResult,inWindow,id,restore]);
   useEffect(() => () => remove(id),[id]);
   useEffect(() => {
     if (!active) return;
@@ -38,11 +41,13 @@ export function useAiActivity({ active, title, detail = '', error = '', progress
     window.addEventListener('beforeunload',warn);
     return () => window.removeEventListener('beforeunload',warn);
   },[active]);
-  return { minimised, minimise: () => { hiddenPanel.current=true; setMinimised(true); put({id,title,detail:active?detail:error?'Open the result to retry. Your existing work is kept.':'Ready to review.',active,error,progress,open:restore}); }, restore };
+  return { minimised, minimise: () => { hiddenPanel.current=true; setMinimised(true); put({id,title,detail:active?detail:error?'Open the result to retry. Your existing work is kept.':'Ready to review.',active,docked:true,error,progress,open:restore}); }, restore };
 }
 
 export function AiActivityDock() {
-  const activities = useSyncExternalStore(subscribe,() => snapshot,() => snapshot);
+  const all = useSyncExternalStore(subscribe,() => snapshot,() => snapshot);
+  // Work in a window that is open shows its progress there; the corner lists only the rest.
+  const activities = all.filter(a => a.docked);
   const [compact,setCompact] = useState(false);
   const [destination,setDestination] = useState('');
   const ref = useRef<HTMLDivElement>(null);
@@ -52,12 +57,15 @@ export function AiActivityDock() {
     // A non-modal top-layer popover stays usable above an editor's native dialog.
     // It never makes the rest of the page inert or takes the teacher's focus.
     el.setAttribute('popover','manual');
-    if (activities.length) { try { if (!el.matches(':popover-open')) el.showPopover?.(); } catch {} }
-    else { try { el.hidePopover?.(); } catch {} setDestination(''); setCompact(false); }
-  },[activities.length]);
+    if (activities.length||destination) { try { if (!el.matches(':popover-open')) el.showPopover?.(); } catch {} }
+    else { try { el.hidePopover?.(); } catch {} setCompact(false); }
+    if (!all.some(x => x.active)&&!activities.length) setDestination('');
+  },[activities.length,destination,all]);
   const active = activities.filter(a => a.active).length;
+  // Any running work, shown here or in its own window, keeps a link click from leaving the page.
+  const running = all.some(a => a.active);
   useEffect(()=>{
-    if(!active)return;
+    if(!running)return;
     const guard=(event:MouseEvent)=>{
       if(event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
       const link=(event.target as Element)?.closest<HTMLAnchorElement>('a[href]');
@@ -68,7 +76,7 @@ export function AiActivityDock() {
     };
     document.addEventListener('click',guard,true);
     return()=>document.removeEventListener('click',guard,true);
-  },[active]);
+  },[running]);
   useEffect(()=>{
     if(!active)return;
     const shrink=(event:FocusEvent)=>{
@@ -77,8 +85,8 @@ export function AiActivityDock() {
     document.addEventListener('focusin',shrink);
     return()=>document.removeEventListener('focusin',shrink);
   },[active]);
-  return <div ref={ref} className={'ai-activity-dock'+(!activities.length?' is-empty':'')} role="region" aria-label="AI activity">
-    <header><AiMark active={active>0}/><strong>{active?'AI is working':'Ready to review'}</strong><button type="button" aria-label={compact?'Expand AI activity':'Minimise AI activity'} aria-expanded={!compact} onClick={() => setCompact(v=>!v)}>{compact?'+':'−'}</button></header>
+  return <div ref={ref} className={'ai-activity-dock'+(!activities.length&&!destination?' is-empty':'')} role="region" aria-label="AI activity">
+    <header><AiMark active={active>0}/><strong>{active||running?'AI is working':'Ready to review'}</strong><button type="button" aria-label={compact?'Expand AI activity':'Minimise AI activity'} aria-expanded={!compact} onClick={() => setCompact(v=>!v)}>{compact?'+':'−'}</button></header>
     {!compact&&<>{destination&&<div className="ai-navigation-note" role="status"><strong>Keep this work open</strong><p>Open the other page in a new tab while this finishes.</p><a className="btn small-btn" href={destination} target="_blank" rel="noopener noreferrer">Open in a new tab</a><button type="button" className="btn link" onClick={()=>setDestination('')}>Keep working here</button></div>}<div className="ai-activity-list">{activities.map(a=><section key={a.id} className={'ai-activity-item'+(a.error?' has-error':'')}>
       <div><AiMark active={a.active}/><strong>{a.title}</strong>{!a.active&&<span className="ai-activity-state">{a.error?'Needs attention':'Ready'}</span>}</div>
       <p role="status">{a.error||a.detail}</p>

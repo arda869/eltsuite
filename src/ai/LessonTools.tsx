@@ -54,7 +54,7 @@ function LessonToolDialogPanel({classId,itemId,taskId,mode,onClose,onApplied,onB
  useEffect(()=>{if(!busy)return;const warn=(e:BeforeUnloadEvent)=>{e.preventDefault();e.returnValue='';};window.addEventListener('beforeunload',warn);return()=>window.removeEventListener('beforeunload',warn);},[busy]);
  const mediaPending=media.some(a=>a.status==='queued'||a.status==='running');
  const ideasPending=!!pending&&pending.step==='ideas'&&!result;
- const activity=useAiActivity({active:busy||mediaPending||ideasPending,title:labels[mode],detail:mediaPending?'Preparing activity media…':'Preparing your draft…',error});
+ const activity=useAiActivity({inWindow:true,active:busy||mediaPending||ideasPending,title:labels[mode],detail:mediaPending?'Preparing activity media…':'Preparing your draft…',error});
  useEffect(()=>{if(!pending||busy||!mediaPending&&!ideasPending)return;const timer=window.setInterval(()=>{void call({action:'taskToolsStatus',classId,itemId,requestId:pending.id}).then(r=>accept(r.data)).catch(()=>setError('Could not refresh preparation progress. Use Check progress.'));},4000);return()=>window.clearInterval(timer);},[mediaPending,pending?.id,busy,ideasPending]); // eslint-disable-line react-hooks/exhaustive-deps
  const start=async(step:'ideas'|'generate')=>{
   if(busy)return;

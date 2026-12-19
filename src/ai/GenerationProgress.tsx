@@ -6,7 +6,7 @@ import { AiSteps } from '../components/AiSteps';
 const STAGES: [string, string][] = [['context', 'Reading your class details'], ['outline', 'Shaping the outline'], ['plan', 'Writing and checking the teaching plan'], ['activities', 'Making and checking the activities'], ['create', 'Saving it in Classes'], ['media', 'Preparing pictures and recordings']];
 
 export function GenerationProgress({action,useEvidence,evidenceCount,media=[],backHref}:{action:string;useEvidence:boolean;evidenceCount:number;backHref?:string;media?:{title:string;kind:string;status:string;completedLines:number;totalLines:number}[]}) {
-  useAiActivity({active:true,title:"Lesson workspace",detail:action==='media'?'Preparing pictures and recordings…':'Preparing your teaching materials…'});
+  useAiActivity({inWindow:true,active:true,title:"Lesson workspace",detail:action==='media'?'Preparing pictures and recordings…':'Preparing your teaching materials…'});
   const generating=['outline','plan','activities'].includes(action);
   const at=STAGES.findIndex(([id])=>id===action);
   const title=at<0?'Updating your private workspace…':STAGES[at][1]+'…';

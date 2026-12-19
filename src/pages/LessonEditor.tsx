@@ -1442,10 +1442,10 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
   const actionTiles: ActionTile[] = [
     ...(editing ? [
       { id: 'make', icon: 'plus', name: 'Make a task with AI', what: 'Describe a task and we’ll make it for you to check.', disabled: !aiPilot || viewer || teachingHere, why: !aiPilot ? 'AI needs to be switched on for your account.' : undefined, onClick: () => void insertAt(null, 'ai') },
-      { id: 'edit', icon: 'edit', name: 'Edit with AI', what: 'Change the selected task’s wording, instructions or questions.', disabled: !aiPilot || viewer || !task, why: !task ? 'Select a task first.' : undefined, onClick: () => openTool('edit') },
-      { id: 'answers', icon: 'answers', name: 'Fill in the answer key', what: 'Add missing answers. The answers you wrote stay.', disabled: !aiPilot || viewer, onClick: () => openTool('answers') },
-      { id: 'differentiate', icon: 'groups', name: 'Differentiate activity', what: 'Make a version with more support or more challenge.', disabled: !aiPilot || viewer || !task, why: !task ? 'Select a task first.' : undefined, onClick: () => openTool('differentiate') },
-      { id: 'next', icon: 'next', name: 'Suggest next activity', what: 'Get two ideas for what comes next, then make one.', disabled: !aiPilot || viewer, onClick: () => openTool('next') },
+      { id: 'edit', icon: 'edit', name: 'Edit with AI', what: 'Change the selected task’s wording, instructions or questions.', disabled: viewer || !task, why: !task ? 'Select a task first.' : undefined, onClick: () => openTool('edit') },
+      { id: 'answers', icon: 'answers', name: 'Fill in the answer key', what: 'Add missing answers. The answers you wrote stay.', disabled: viewer, onClick: () => openTool('answers') },
+      { id: 'differentiate', icon: 'groups', name: 'Differentiate activity', what: 'Make a version with more support or more challenge.', disabled: viewer || !task, why: !task ? 'Select a task first.' : undefined, onClick: () => openTool('differentiate') },
+      { id: 'next', icon: 'next', name: 'Suggest next activity', what: 'Get two ideas for what comes next, then make one.', disabled: viewer, onClick: () => openTool('next') },
       { id: 'insights', icon: 'quiz', name: 'How learners are doing', what: 'See how learners did, with ideas for what to do next.', disabled: viewer, onClick: () => setInsightsOpen(true) },
     ] as ActionTile[] : []),
     { id: 'companion', icon: 'discuss', name: 'Discuss with Teacher’s Companion', what: 'Talk this lesson through in a small chat window.', onClick: () => dockOpen('teaching-coach', false, { lessonContext: { classId, itemId, taskId: task?.id || '' } }) },

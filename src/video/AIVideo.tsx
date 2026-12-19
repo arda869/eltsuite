@@ -78,7 +78,7 @@ export function AIVideo({
     }),
     [busy, setBusy] = useState("");
   const [failure,setFailure]=useState('');
-  useAiActivity({active:!!busy||scenes.some(s=>s.status==='working'),error:failure,title:'Video scene',detail:busy?'Preparing your scene…':'Creating video…',retainResult:!visible||mode==='brief',onOpen:()=>{setMode('prompt');onOpen?.();}});
+  useAiActivity({active:!!busy||scenes.some(s=>s.status==='working'),error:failure,title:'Video scene',detail:busy?'Preparing your scene…':'Creating video…',retainResult:!visible||mode==='brief',inWindow:visible&&mode!=='brief',onOpen:()=>{setMode('prompt');onOpen?.();}});
   const timer = useRef(0);
   const startingUsed = useRef<VideoAsset | null>(null);
   useEffect(() => {

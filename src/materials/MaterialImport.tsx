@@ -49,7 +49,7 @@ function MaterialImportPanel({classId,itemId,creationType='lesson',onClose,onDon
  const [sourceStep,setSourceStep]=useState(0);
  const [wholeSource,setWholeSource]=useState<MaterialSource|null>(null);
  const file=useRef<HTMLInputElement>(null),keyFile=useRef<HTMLInputElement>(null),mounted=useRef(true),reading=useRef<AbortController|null>(null);
- const activity=useAiActivity({active:!!busy&&!busy.endsWith(' locally'),title:'Import materials',detail:busy,error});
+ const activity=useAiActivity({inWindow:true,active:!!busy&&!busy.endsWith(' locally'),title:'Import materials',detail:busy,error});
  const storageKey=`material-import:${classId}:${itemId||'new'}`;
  useEffect(()=>{mounted.current=true;try{const id=sessionStorage.getItem(storageKey);if(id){setRequestId(id);setRecover(true);}}catch{}return()=>{mounted.current=false;reading.current?.abort();reading.current=null;};},[storageKey]);
  useEffect(()=>{if(!source&&!answerKey&&!paste&&!rebuilt&&!busy)return;const warn=(e:BeforeUnloadEvent)=>{e.preventDefault();e.returnValue='';};window.addEventListener('beforeunload',warn);return()=>window.removeEventListener('beforeunload',warn);},[source,answerKey,paste,rebuilt,busy]);

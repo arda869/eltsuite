@@ -86,7 +86,7 @@ export function SongComposer({open,onClose,onInsert}:{open:boolean;onClose:()=>v
   };
   useEffect(()=>{if(!open||!brief.lesson||(lessonInfo?.reference.classId===brief.lesson.classId&&lessonInfo?.reference.itemId===brief.lesson.itemId))return;let active=true;setLessonBusy(true);setLessonError('');loadSongLesson(brief.lesson).then(info=>{if(active)setLessonInfo(info);}).catch(()=>{if(active){setLessonInfo(null);setLessonError('The linked lesson is unavailable. Choose another lesson or unlink it.');}}).finally(()=>{if(active)setLessonBusy(false);});return()=>{active=false;};},[open,brief.lesson?.classId,brief.lesson?.itemId]);
   const generating=!!busy&&busy!=='insert';
-  const activity=useAiActivity({active:generating||stemState?.status==='working',title:'Classroom song',detail:busy==='lyrics'?'Writing your lyrics…':generating?'Creating your song…':'Separating vocals and backing…',error:error||stemState?.error,progress:stemState?.status==='working'?stemState.progress:undefined,enabled:open});
+  const activity=useAiActivity({inWindow:true,active:generating||stemState?.status==='working',title:'Classroom song',detail:busy==='lyrics'?'Writing your lyrics…':generating?'Creating your song…':'Separating vocals and backing…',error:error||stemState?.error,progress:stemState?.status==='working'?stemState.progress:undefined,enabled:open});
   useEffect(()=>{if(open&&!activity.minimised){if(!dialog.current?.open)dialog.current?.showModal();}else{dialog.current?.close();if(!open)audio.current?.pause();}},[open,activity.minimised]);
   useEffect(()=>{if(generating)dialog.current?.querySelector('.song-content')?.scrollTo({top:0});},[generating]);
   const signature=JSON.stringify(brief),valid=!!brief.audience&&!!brief.style.trim()&&!!brief.language.trim();

@@ -59,7 +59,7 @@
 :root:has(.sx,.vx) .ai-activity-dock { --paper:#24211e; --surface:#302c28; --ink:#ece8e1; --muted:#b4aaa0; --hair:#ffffff18; --hair-strong:#ffffff30; --accent-text:#e9a77d; color-scheme:dark; }
 .ai-activity-dock.is-empty { display:none; }
 .ai-activity-dock>header { display:flex; gap:9px; align-items:center; padding:12px 14px; }
-.ai-activity-dock>header>button { margin-left:auto; width:28px; height:28px; border:0; border-radius:8px; background:var(--surface); color:var(--ink); cursor:pointer; }
+.ai-activity-dock>header>button { margin-left:auto; width:30px; height:30px; display:inline-grid; place-items:center; border:0; border-radius:8px; background:var(--surface); color:var(--ink); cursor:pointer; }
 .ai-activity-list { display:grid; max-height:42dvh; overflow:auto; }
 .ai-activity-item { padding:12px 14px; border-top:1px solid var(--hair); }
 .ai-activity-item>div:first-child { display:flex; align-items:center; gap:8px; }

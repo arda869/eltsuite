@@ -73,7 +73,7 @@ function SpeechComposerPanel({ open, onInsert, onClose }: { open: boolean; onIns
   }, [open]);
   const voices = voiceOptions?.voices || [];
   const voiceUnavailable = voicesLoading || !!voiceError || !voices.length;
-  const activity=useAiActivity({active:aiBusy||!!busy&&!busy.startsWith('preview:'),title:'Speech and dialogue',detail:aiBusy?'Drafting your dialogue…':'Creating your recording…',error,enabled:open});
+  const activity=useAiActivity({inWindow:true,active:aiBusy||!!busy&&!busy.startsWith('preview:'),title:'Speech and dialogue',detail:aiBusy?'Drafting your dialogue…':'Creating your recording…',error,enabled:open});
   useEffect(() => { if (open&&!activity.minimised) {if(!dialog.current?.open)dialog.current?.showModal();} else dialog.current?.close(); }, [open,activity.minimised]);
   const change = (id: string, patch: Partial<Utterance>) => setLines(rows => rows.map(l => l.id === id ? { ...l, ...patch } : l));
   const speakerOf = (l: Utterance) => speakers.find(s => s.id === l.speaker)!;
