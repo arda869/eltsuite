@@ -1345,8 +1345,12 @@ export function DesignFile({ d, canEdit, canComment = canEdit, toolSlot }: { d: 
   return (
     <div className="dz" data-tool={tool}>
       {(() => {
-        // Undo, zoom, saved and Download sit in the page's own header when there is room for them.
+        // In the page's own bar, one shape for every file: Saved by the title, then undo, comments, •••
+        // (version history) and Download; Share follows in the bar.
+        const saved = canEdit ? <span className={'dz-saved' + (edits.failed ? ' bad' : '')} role="status">{edits.failed ? <>Not saved. <button type="button" className="btn small-btn" onClick={() => void edits.retry()}>Retry save</button></> : edits.saving ? 'Saving…' : 'Saved'}</span> : <span className="dz-saved">{canComment ? 'You can look at this design, comment on it and download it' : 'You can look at this design and download it'}</span>;
         const tools = <>
+        {saved}
+        <span className="dz-grow" />
         <div className="dz-group">
           <button type="button" className="dz-ib" onClick={edits.undo} disabled={!edits.canUndo} data-tip="Undo (Ctrl+Z)" aria-label="Undo">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M9 14 4 9l5-5" /><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" /></svg>
@@ -1355,17 +1359,15 @@ export function DesignFile({ d, canEdit, canComment = canEdit, toolSlot }: { d: 
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="m15 14 5-5-5-5" /><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13" /></svg>
           </button>
         </div>
-        <span className="dz-grow" />
         <button type="button" className={'dz-ib dz-topb' + (drawer === 'comments' ? ' on' : '')} aria-pressed={drawer === 'comments'} onClick={() => (setPropsOpen(false), setDrawer(drawer === 'comments' ? null : 'comments'))} data-tip="Comments" aria-label={`Comments${openComments ? `, ${openComments} open` : ''}`}>
           <UiIcon name="discuss" size={18} />
           {openComments > 0 && <span className="dz-count" aria-hidden="true">{openComments}</span>}
         </button>
         {canEdit && (
-          <button type="button" className={'dz-ib dz-topb' + (drawer === 'versions' ? ' on' : '')} aria-pressed={drawer === 'versions'} onClick={() => (setPropsOpen(false), setDrawer(drawer === 'versions' ? null : 'versions'))} data-tip="Versions" aria-label="Versions">
-            <UiIcon name="history" size={18} />
+          <button type="button" className={'dz-ib dz-topb dz-more' + (drawer === 'versions' ? ' on' : '')} aria-haspopup="menu" data-tip="More" aria-label="More" onClick={(e) => openMenuAt(e.currentTarget, [{ label: 'Version history', icon: 'history', hint: drawer === 'versions' ? 'Open' : undefined, onClick: () => (setPropsOpen(false), setDrawer(drawer === 'versions' ? null : 'versions')) }])}>
+            <UiIcon name="more" size={18} />
           </button>
         )}
-        {canEdit ? <span className={'dz-saved' + (edits.failed ? ' bad' : '')} role="status">{edits.failed ? <>Not saved. <button type="button" className="btn small-btn" onClick={() => void edits.retry()}>Retry save</button></> : edits.saving ? 'Saving…' : 'Saved'}</span> : <span className="dz-saved">{canComment ? 'You can look at this design, comment on it and download it' : 'You can look at this design and download it'}</span>}
         <DownloadMenu cx={cx} beforeReturn={async () => { edits.flush(); return edits.retry(); }} onChoose={() => setWin('export')} />
       </>;
         return toolSlot ? createPortal(<div className="dz-top dz-top-in">{tools}</div>, toolSlot) : <div className="dz-top">{tools}</div>;

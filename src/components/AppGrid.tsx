@@ -1,9 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
 import { useSuper, useAppOn, useOrgs } from '../lib/admin';
 
-// The apps in the suite, from the nine-dot button: one account, every app.
+// The apps in the suite: one account, every app.
 // Glyphs are SVG markup shared by the launcher, top-bar logo, tab favicon, sign-in orbit and Guide.
 
 type App = { k: string; glyph: string; name: string; short?: string; group: 'teach' | 'make' | 'share' | 'develop' | 'help' | 'run'; about: string; to?: string; soon?: boolean; teacher?: boolean; color: string; icon: JSX.Element };
@@ -86,15 +84,8 @@ export function AppLogo({ k, size = 30 }: { k: string; size?: number }) {
   );
 }
 
-// Teaching first, then the apps you make and keep materials in, then where ideas come from (Resource
-// Hub's activities, the Companion's thinking), then people. Every group fills whole rows of two, so no
-// app sits on its own. Help and running ELT Suite sit at the bottom, smaller.
-const GROUPS: [App['group'], string][] = [
-  ['teach', 'Teach and organise'],
-  ['make', 'Make and keep materials'],
-  ['develop', 'Ideas and development'],
-  ['share', 'People'],
-];
+// Teaching first, then the apps you make and keep materials in, then where ideas come from, then people.
+// Help and running ELT Suite come last.
 const ORDER = ['home', 'classes', 'timetable', 'rooms', 'collab', 'design', 'pdf', 'recordings', 'video', 'files', 'resourcehub', 'development', 'messages', 'colleagues', 'guide', 'superadmin', 'orgadmin'];
 const rank = (k: string) => (ORDER.indexOf(k) + 1 || 99);
 
@@ -144,105 +135,16 @@ export function setAppFavicon(a: { color: string; glyph: string } | null) {
   link.href = 'data:image/svg+xml,' + encodeURIComponent(svg);
 }
 
-export function AppGrid() {
-  const { profile } = useAuth();
-  const [open, setOpen] = useState(false);
-  const [search, setSearch] = useState('');
-  const ref = useRef<HTMLDivElement>(null);
-  const searchRef = useRef<HTMLInputElement>(null);
-  const buttonRef = useRef<HTMLButtonElement>(null);
-  const location = useLocation();
-  const ME = 'apps';
-  useEffect(() => setOpen(false), [location.pathname]);
-  useEffect(() => {
-    if (!open) return;
-    const small = window.matchMedia('(max-width: 700px)').matches;
-    if (!small) searchRef.current?.focus();
-    const previousOverflow = document.body.style.overflow;
-    if (small) document.body.style.overflow = 'hidden';
-    return () => { if (small) document.body.style.overflow = previousOverflow; };
-  }, [open]);
-  // Only one menu at the top is open at a time: opening one closes the other.
-  useEffect(() => {
-    if (!open) return;
-    window.dispatchEvent(new CustomEvent('top-menu', { detail: ME }));
-    const other = (e: Event) => (e as CustomEvent).detail !== ME && setOpen(false);
-    window.addEventListener('top-menu', other);
-    return () => window.removeEventListener('top-menu', other);
-  }, [open]);
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && setOpen(false);
-    const esc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') { setOpen(false); buttonRef.current?.focus(); }
-    };
-    document.addEventListener('mousedown', close);
-    document.addEventListener('keydown', esc, true);
-    return () => (document.removeEventListener('mousedown', close), document.removeEventListener('keydown', esc, true));
-  }, [open]);
-  const { user } = useAuth();
+// The apps this person can open, in the suite's order. The account menu lists them: there is no
+// separate Apps button, and Home, Search (Ctrl+K) and this list reach every app.
+export function useSuiteApps() {
+  const { user, profile } = useAuth();
   const teacher = profile?.role === 'teacher';
   const on = useAppOn();
   // Super Admin is for super admins; Organisation admin, for the admins of an organisation.
   const owner = useSuper() === true;
   const adminOf = useOrgs(false, teacher ? user?.email : null);
   const show = (k: string) => (k === 'home' ? true : k === 'superadmin' ? owner : k === 'orgadmin' ? !!adminOf?.length : on(k));
-  const apps = APPS.filter((a) => (teacher || (!a.teacher && !a.soon)) && show(a.k) && `${a.name} ${a.about}`.toLowerCase().includes(search.toLowerCase()));
-  return (
-    <div className="apps" ref={ref}>
-      <button ref={buttonRef} type="button" className="apps-btn" aria-label="Apps" aria-expanded={open} aria-controls={open ? 'suite-apps-menu' : undefined} data-tip="Apps" onClick={() => {setOpen((o) => !o);setSearch('');}}>
-        <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
-          {[3, 10, 17].flatMap((y) => [3, 10, 17].map((x) => <circle key={`${x}${y}`} cx={x} cy={y} r="1.9" fill="currentColor" />))}
-        </svg>
-      </button>
-      {open && (
-        <>
-        <button type="button" className="apps-scrim" aria-label="Close apps menu" onClick={() => setOpen(false)} />
-        <div id="suite-apps-menu" className="apps-pop" aria-label="Apps">
-          <div className="apps-pop-head">
-            <div><span className="apps-eyebrow">ELT Suite</span><h2>Apps</h2></div>
-            <button type="button" className="apps-close" aria-label="Close apps menu" onClick={() => {setOpen(false);buttonRef.current?.focus();}}>×</button>
-          </div>
-          <label className="apps-search"><span className="sr-only">Find an app</span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.7"/><path d="m16 16 4.5 4.5"/></svg><input ref={searchRef} type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Find an app" /></label>
-          <div className="apps-scroll">
-          {!apps.length&&<p className="apps-empty">No apps match your search.</p>}
-          <div role="menu" aria-label="Applications">
-          {GROUPS.map(([g, label]) => {
-            const list = apps.filter((a) => a.group === g && a.to).sort((x, y) => rank(x.k) - rank(y.k));
-            if (!list.length) return null;
-            const head = g === 'teach' && !teacher ? 'Learning' : label;
-            return (
-              <section role="group" key={g} className="apps-g" aria-label={head}>
-                <span className="apps-h">{head}</span>
-                <div className="apps-row">
-                  {list.map((a) => (
-                    <Link role="menuitem" key={a.k} to={a.to!} draggable={false} onDragStart={(e) => e.preventDefault()} className="app-tile" style={{ ['--app' as string]: a.color }} aria-label={a.name} data-tip={a.about} onMouseEnter={() => warmApp(a.k)} onFocus={() => warmApp(a.k)} onTouchStart={() => warmApp(a.k)} onClick={() => setOpen(false)}>
-                      <span className="app-ico">{a.icon}</span>
-                      <span className="app-tile-copy"><b className={a.k === 'development' ? 'app-name-wrap' : undefined}>{a.short ?? a.name}</b><small>{a.about}</small></span>
-                    </Link>
-                  ))}
-                </div>
-              </section>
-            );
-          })}
-          {(() => {
-            const foot = apps.filter((a) => (a.group === 'help' || a.group === 'run') && a.to).sort((x, y) => rank(x.k) - rank(y.k));
-            return foot.length ? (
-              <div className="apps-foot">
-                {foot.map((a) => (
-                  <Link role="menuitem" key={a.k} to={a.to!} draggable={false} onDragStart={(e) => e.preventDefault()} className="apps-chip" style={{ ['--app' as string]: a.color }} aria-label={a.name} data-tip={a.about} onMouseEnter={() => warmApp(a.k)} onFocus={() => warmApp(a.k)} onTouchStart={() => warmApp(a.k)} onClick={() => setOpen(false)}>
-                    <span className="apps-chip-ic">{a.icon}</span>
-                    {a.short ?? a.name}
-                  </Link>
-                ))}
-              </div>
-            ) : null;
-          })()}
-          </div>
-          </div>
-        </div>
-        </>
-      )}
-    </div>
-  );
+  const groupRank = (g: App['group']) => ['teach', 'make', 'develop', 'share', 'help', 'run'].indexOf(g);
+  return APPS.filter((a) => a.to && (teacher || (!a.teacher && !a.soon)) && show(a.k)).sort((x, y) => groupRank(x.group) - groupRank(y.group) || rank(x.k) - rank(y.k)).map((a) => ({ ...a, warm: () => warmApp(a.k) }));
 }

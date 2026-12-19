@@ -456,7 +456,7 @@ test('Designer reuse tools: styles and team templates, layers and pages, version
 
     await step('D08 · a saved version opens as a copy; a comment follows its thing, keeps its page when the thing goes, and is never in a download', async () => {
       // Versions.
-      await design.getByRole('button', { name: 'Versions' }).click();
+      await design.getByRole('button', { name: 'More', exact: true }).click(); await design.getByRole('menuitem', { name: /^Version history/ }).click();
       const drawer = design.locator('.dz-drawer');
       await drawer.getByLabel('Name of the version').fill('Before the trip');
       await drawer.getByRole('button', { name: 'Save a version' }).click();

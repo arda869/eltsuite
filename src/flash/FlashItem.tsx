@@ -23,13 +23,7 @@ export function FlashItemTeacher({ c, item }: { c: ClassDoc | null; item: Item }
   const save = (patch: Partial<Item>) => updateItem(c?.id ?? '', item.id, patch).catch(() => setError('We couldn’t save that just now. Check your connection and try again.'));
   return (
     <div className="shell classes-shell deck-shell" data-lesson-style={lessonStyleOf(c)} style={{ ['--accent' as string]: th.accent, ['--accent-text' as string]: th.text }}>
-      <TopBar>
-        <nav aria-label="Breadcrumb" className="crumbs">
-          <Link to={`/class/${c?.id ?? ''}`}>{c?.name ?? 'Class'}</Link>
-          <span aria-hidden="true">/</span>
-          <span className="here">{item.title}</span>
-        </nav>
-      </TopBar>
+      <TopBar file title={item.title} path={[{ label: 'Classes', to: '/classes' }, { label: c?.name ?? 'Class', to: `/class/${c?.id ?? ''}` }]} />
       <main className="deck-page">
         <header className="deck-page-h">
           <span className="kicker">Flashcards{item.due ? ` · due ${due(item.due)}` : ''}</span>

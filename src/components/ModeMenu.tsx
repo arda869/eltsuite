@@ -13,7 +13,7 @@ const LABEL: Record<Mode, { icon: string; label: string }> = {
   preview: { icon: 'revealAll', label: 'As a learner' },
 };
 
-export function ModeMenu({ mode, live, online = 0, onMode, onEnd, endLabel, viewAs, children, noEdit, noTeach, noPreview }: { noEdit?: boolean; noTeach?: boolean; noPreview?: boolean; mode: Mode; live: boolean; online?: number; onMode: (m: Mode) => void; onEnd: () => void; endLabel?: string; viewAs?: ReactNode; children?: ReactNode }) {
+export function ModeMenu({ mode, live, online = 0, onMode, onEnd, endLabel, viewAs, children, noEdit, noTeach, noPreview, primary }: { primary?: boolean; noEdit?: boolean; noTeach?: boolean; noPreview?: boolean; mode: Mode; live: boolean; online?: number; onMode: (m: Mode) => void; onEnd: () => void; endLabel?: string; viewAs?: ReactNode; children?: ReactNode }) {
   const [open, setOpen] = useState(false);
   const [asOpen, setAsOpen] = useState(false);
   const [confirm, setConfirm] = useState(false);
@@ -32,12 +32,13 @@ export function ModeMenu({ mode, live, online = 0, onMode, onEnd, endLabel, view
   const toggle = () => (live ? (online > 0 ? setConfirm(true) : finish()) : pick('teach'));
   return (
     <div className="menu-anchor mode-menu" ref={ref}>
-      <button type="button" className={'mode-btn m-' + mode + (live ? ' live' : '')} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+      <button type="button" className={'mode-btn m-' + mode + (live ? ' live' : '') + (primary ? ' is-primary' : '')} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
         {live && <span className="live-dot" aria-hidden="true" />}
-        <UiIcon name={cur.icon} />
+        <UiIcon name={primary ? 'sync' : cur.icon} />
+        {/* In a lesson's bar the button is the lesson's main action: Teach live. Editing and As a learner have their own places. */}
         <span className="mode-label">
-          {cur.label}
-          {live && mode === 'edit' ? ' · live' : ''}
+          {primary ? (live ? 'Teaching live' : 'Teach live') : cur.label}
+          {!primary && live && mode === 'edit' ? ' · live' : ''}
         </span>
         <Chevron open={open} className="mode-caret" />
       </button>

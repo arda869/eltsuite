@@ -172,7 +172,7 @@ export function IconBtn({ icon, label, active, className = '', badge, ...rest }:
 }
 
 // The same look for a link (to another page) or an outside address.
-export function IconLink({ icon, label, to, href, badge, active }: { icon: string; label: string; to?: string; href?: string; badge?: ReactNode; active?: boolean }) {
+export function IconLink({ icon, label, to, href, badge, active, current }: { icon: string; label: string; to?: string; href?: string; badge?: ReactNode; active?: boolean; current?: boolean }) {
   const cls = 'icon-tool' + (active ? ' on' : '');
   const inner = (
     <>
@@ -185,7 +185,7 @@ export function IconLink({ icon, label, to, href, badge, active }: { icon: strin
       {inner}
     </a>
   ) : (
-    <Link className={cls} to={to ?? '/'} aria-label={label} data-tip={label}>
+    <Link className={cls} to={to ?? '/'} aria-label={label} data-tip={label} aria-current={current ? 'page' : undefined}>
       {inner}
     </Link>
   );

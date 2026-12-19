@@ -767,14 +767,14 @@ export function VideoEditor({ initialFile, classId, onSaved, onBack }: Props) {
         <Link
           to="/my-files"
           className="sx-suite"
-          aria-label="Leave the Video editor"
-          data-tip="Leave the Video editor"
+          aria-label="Back to My Files"
+          data-tip="Back to My Files"
           onClick={(e) => {
             e.preventDefault();
             finish();
           }}
         >
-          <SuiteMark app="Video editor" color="#487d87" iconKey="video" dark />
+          <SuiteMark app="Video editor" color="#487d87" iconKey="video" dark path="My Files" back />
         </Link>
         <span className="sx-sep" />
         <input
@@ -801,7 +801,7 @@ export function VideoEditor({ initialFile, classId, onSaved, onBack }: Props) {
               : "Saved"}
         </span>
         <span className="sx-fill" />
-        {/* What you can do here (board 09): Shortcuts, Save, Export ▾ (Export, Add to library), Done. */}
+        {/* What you can do here: Shortcuts, Save, Export ▾ (Export, Add to library). The mark at the left leaves. */}
         <span className="sx-tools">
           <EditorTool
             iconOnly
@@ -819,6 +819,7 @@ export function VideoEditor({ initialFile, classId, onSaved, onBack }: Props) {
             onClick={() => void save()}
           />
           <EditorTool
+            primary
             icon="export"
             label="Export"
             tip="Export the video, or add it to your library"
@@ -827,13 +828,6 @@ export function VideoEditor({ initialFile, classId, onSaved, onBack }: Props) {
               { label: "Export video", icon: "export", hint: "⌘/Ctrl E", onClick: () => void exportVideo(false) },
               { label: "Add to library", icon: "archive", onClick: () => void exportVideo(true) },
             ]}
-          />
-          <EditorTool
-            primary
-            label="Done"
-            tip="Leave the Video editor"
-            disabled={locked}
-            onClick={finish}
           />
         </span>
         <EditorBarYours />

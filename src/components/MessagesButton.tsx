@@ -22,12 +22,16 @@ function MessagesButtonAt({ path, routed = true }: { path: string; routed?: bool
   const unread = useUnread(!isProxyTab() ? me : undefined);
   const open = !!useListAt();
   const away = useMessagesHidden();
-  if (!me || away || isProxyTab() || path.startsWith('/messages')) return null;
+  const here = path.startsWith('/messages');
+  if (!me || (away && !here) || isProxyTab()) return null;
   const label = unread ? `Messages · ${unread} new` : 'Messages';
   const badge = unread ? <span className="icon-badge">{unread}</span> : null;
   return (
     <span className="pml">
-      {phone ? (
+      {/* On the Messages page itself, the button shows where you are. */}
+      {here ? (
+        <IconLink icon="message" label={label} {...(routed ? { to: '/messages' } : { href: '/messages' })} badge={badge} active current />
+      ) : phone ? (
         <IconLink icon="message" label={label} {...(routed ? { to: '/messages' } : { href: '/messages' })} badge={badge} />
       ) : (
         <IconBtn icon="message" label={label} badge={badge} className="msgs-btn" aria-expanded={open} aria-haspopup="dialog" onClick={(e) => toggleMessagesList(e.currentTarget)} />

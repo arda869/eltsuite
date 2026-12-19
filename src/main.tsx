@@ -5,6 +5,7 @@ import { AppError, watchChunkErrors } from './components/AppError';
 import { FirestoreRecovery } from './components/FirestoreRecovery';
 import { watchFirestoreCacheFailures } from './lib/firestoreRecovery';
 import { AskHost } from './lib/ask';
+import { SearchHost } from './search/SearchLauncher';
 import { UndoHost } from './components/UndoToast';
 import { ToastHost } from './components/Window';
 import { MenuHost } from './components/ContextMenu';
@@ -361,6 +362,7 @@ createRoot(document.getElementById('root')!).render(
           <LiveStartWatch />
         </Suspense>
         <AskHost />
+        <SearchHost />
         <UndoHost />
         <ToastHost />
         <MenuHost />

@@ -1,12 +1,10 @@
 import { AccessRow, AddPeople, GeneralAccess, RoleMenu, ShareShell } from '../components/ShareShell';
 import { HelpMenu } from '../help/HelpMenu';
 import { MessagesButton } from '../components/MessagesButton';
-import { TopBar } from '../components/TopBar';
+import { AccountMenu, AppMark, TopBar } from '../components/TopBar';
 import { tell } from '../lib/ask';
 import { OrgLogo } from '../components/OrgLook';
 import { PdfFile } from '../pdf/PdfFile';
-import { Mark } from '../components/Wordmark';
-import { AppLogo } from '../components/AppGrid';
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
@@ -131,6 +129,8 @@ export function DocPage() {
   // The top-left is the app this file belongs to, as on every screen.
   const home = inDesigner ? { k: 'design', to: '/design', name: 'Designer' } : kind === 'doc' ? { k: 'collab', to: '/collab', name: 'Collab' } : kind === 'pdf' ? { k: 'pdf', to: '/pdf', name: 'PDF' } : { k: 'files', to: '/my-files?s=docs', name: 'My Files' };
   const props = { docKey, title, modes, teacher, me: { uid, name }, classId, mediaSpace: lesson ? classId : 'doc:' + d!.id, display: 'inline' as const, canDownload: true };
+  // After the path, for anyone but the owner: whose file it is and what they can do with it.
+  const note = lesson ? `${qs.get('cn') ? qs.get('cn') + ' · ' : ''}Shared with the class` : !teacher && d ? <span className="dp-sub">{`${d.ownerName}’s ${KIND_LABEL[kind].toLowerCase()} · ${ROLES.find((r) => r.k === role)?.label.toLowerCase()}`}</span> : undefined;
   // The page title, large at the top of the canvas, as in Loop.
   const heading = canRename ? (
     <textarea className="dp-h1" rows={1} value={title} placeholder="Untitled" onChange={(e) => setTitle(e.target.value.replace(/\n/g, ''))} onBlur={() => title.trim() !== d!.title && void renameDoc(d!.id, title).catch((e) => { setTitle(d!.title); void tell(e.message); })} onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), (e.target as HTMLTextAreaElement).blur())} aria-label="Title" ref={(el) => { if (el) { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; } }} />
@@ -140,14 +140,11 @@ export function DocPage() {
   return (
     <div className={'dp k-' + kind}>
       {kind === 'lesson' ? (
-        <TopBar>
-          <nav aria-label="Breadcrumb" className="crumbs lf-crumbs">
-            {canRename ? (
-              <input className="lf-crumb-title" value={title} onChange={(e) => setTitle(e.target.value)} onBlur={() => title.trim() !== d!.title && void renameDoc(d!.id, title)} onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} aria-label="Title" />
-            ) : (
-              <span className="here lf-crumb-title" title={title}>{title || KIND_LABEL[kind]}</span>
-            )}
-          </nav>
+        <TopBar file app="files" path={lesson ? [] : [{ label: 'My Files', to: '/my-files' }]} note={note} title={canRename ? (
+            <input className="dp-title" size={Math.max(6, title.length + 2)} value={title} onChange={(e) => setTitle(e.target.value)} onBlur={() => title.trim() !== d!.title && void renameDoc(d!.id, title)} onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} aria-label="Title" />
+          ) : (
+            <span className="dp-title ro">{title || KIND_LABEL[kind]}</span>
+          )}>
           <span ref={setLessonSlot} className="dp-lesson-slot" />
           <span className="lf-topbar-actions">
             <span ref={setLessonViewSlot} className="lf-view-slot" />
@@ -157,27 +154,14 @@ export function DocPage() {
         </TopBar>
       ) : (
       <header className="dp-bar">
-{/* The top-left logo is the app this file belongs to, and goes to that app's start, as in every top bar. */}
-<Link to={profile?.role === 'learner' ? '/' : home.to} className="dp-home" aria-label={profile?.role === 'learner' ? 'Back to ELT Suite Home' : `Back to ${home.name}`} data-tip={profile?.role === 'learner' ? 'Home' : home.name}>
-          {profile?.role === 'learner' ? <Mark size={28} /> : <AppLogo k={home.k} size={28} />}
-        </Link>
-        <OrgLogo />
-        <span className="dp-kind" aria-hidden="true"><DocIcon kind={kind} /></span>
-        <span className="dp-names">
-          {canRename ? (
+        {/* The top left, built as in every bar: the app's icon goes up one step, the path is above the title. */}
+        <AppMark file app={home.k} path={[{ label: home.name, to: home.to }]} note={note} title={canRename ? (
             <input className="dp-title" size={Math.max(6, title.length + 2)} value={title} onChange={(e) => setTitle(e.target.value)} onBlur={() => title.trim() !== d!.title && void renameDoc(d!.id, title)} onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} aria-label="Title" />
           ) : (
             <span className="dp-title ro">{title || KIND_LABEL[kind]}</span>
-          )}
-          <span className="dp-sub">
-            {kind === 'pd' && <>Reading Journal · </>}
-            {lesson ? `${qs.get('cn') ? qs.get('cn') + ' · ' : ''}Shared with the class` : teacher ? (others ? `Shared with ${others} ${others === 1 ? 'person' : 'people'}` : 'Only you') : `${d!.ownerName}’s ${KIND_LABEL[kind].toLowerCase()} · ${ROLES.find((r) => r.k === role)?.label.toLowerCase()}`}
-            {d?.classes && Object.keys(d.classes).length > 0 && ` · in ${Object.values(d.classes).map((c) => c.name).join(', ')}`}
-          </span>
-        </span>
+          )} />
+        <OrgLogo />
         <span className="dp-acts">
-          <MessagesButton />
-          <HelpMenu />
           {kind === 'doc' && <span ref={setSlot} className="dp-slot" />}
           {kind === 'design' && role === 'edit' && <span ref={setSlot} className="dp-slot dp-dz-slot" />}
           {d && role && ['flash', 'lesson', 'pdf'].includes(kind) && <FileComments d={d} role={role} me={{ uid, name }} />}
@@ -186,7 +170,9 @@ export function DocPage() {
               <UiIcon name={others || d.link ? 'groups' : 'lock'} size={15} /> Share
             </button>
           )}
-
+          <MessagesButton />
+          <HelpMenu />
+          <AccountMenu />
         </span>
       </header>
       )}
