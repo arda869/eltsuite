@@ -288,7 +288,7 @@ const ALL_COMMANDS: Cmd[] = [
   { key: 'numbered', label: 'Numbered list', hint: 'A list with numbers', group: 'Text', run: (e) => e.chain().focus().toggleOrderedList().run() },
   {
     key: 'image',
-    label: 'Image',
+    label: 'Picture',
     hint: 'Upload pictures or use a web address; label them 1, 2, 3 or a, b, c',
     group: 'Text',
     run: () => void window.dispatchEvent(new CustomEvent('ll:add-picture')),

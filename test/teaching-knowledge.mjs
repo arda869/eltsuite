@@ -36,7 +36,8 @@ try {
  assert.equal(await card.getByLabel('Meaning',{exact:true}).inputValue(),'My own explanation.');
  assert.equal(await card.getByLabel('Example sentence',{exact:true}).inputValue(),'We sat on the river bank.');
  await card.getByLabel('Meaning',{exact:true}).fill('The land beside a river.');
- await p.locator('.dcut-node').getByRole('button',{name:'Done',exact:true}).click();
+ // No Done button: Escape (or a click away) keeps the card and shows it as learners see it.
+ await p.keyboard.press('Escape');await p.locator('.dcut-edit').waitFor({state:'detached'});
  await p.waitForTimeout(1200);
  await p.reload();await p.getByRole('button',{name:/1 A walk by the river/}).click();
  await p.locator('.dcut').filter({hasText:'The land beside a river.'}).waitFor();

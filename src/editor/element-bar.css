@@ -65,3 +65,4 @@
 .ProseMirror.has-el-bar .ca-editor-node > .mcq-tools > .block-label,
 .ProseMirror.has-el-bar .ca-editor-node > .mcq-tools > .btn.small-btn:last-child { display: none; }
 .ProseMirror.has-el-bar .ca-editor-node > .mcq-tools:not(:has(.ca-hub-ideas)) { display: none; }
+.el-panel .ap-chip { box-sizing: border-box; height: 36px; }

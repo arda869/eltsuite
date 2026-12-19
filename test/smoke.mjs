@@ -1420,8 +1420,8 @@ const J = {
     const gallery=s.p.getByRole('dialog',{name:'Add to the task',exact:true});
     await gallery.getByRole('textbox',{name:'Search',exact:true}).fill('Dialogue');
     await gallery.getByRole('button',{name:/^Dialogue/}).first().waitFor();
-    await gallery.getByRole('textbox',{name:'Search',exact:true}).fill('Image');
-    await gallery.getByRole('button',{name:/^Image/}).first().click();
+    await gallery.getByRole('textbox',{name:'Search',exact:true}).fill('Picture');
+    await gallery.getByRole('button',{name:/^Picture Upload/}).first().click();
     const pictures=s.p.getByRole('dialog',{name:'Add pictures',exact:true});
     await pictures.getByRole('textbox',{name:'Description shown below the picture'}).fill('The shapes are');
     await pictures.getByRole('tab',{name:'Upload',exact:true}).click();
