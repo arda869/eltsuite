@@ -1,7 +1,9 @@
 import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
 import { useEffect, useRef, useState } from 'react';
-import { Grip } from './nodes';
+import { updateKeep } from './keepSelected';
+import { registerElement, type ElementProps } from './elementKinds';
+import { ElementPanel, PCheck, PField, PHint, PSeg } from './ElementPanel';
 import { usePopPos } from './usePopPos';
 import { useEditorClass } from './context';
 import { MAX_AUDIO_BYTES, playAudio, saveAudio, speak } from '../lib/media';
@@ -68,7 +70,7 @@ export function IpaText({ text, accent, showAccent, listen }: { text: string; ac
   const can = listen && ((listen.mode === 'voice' && listen.say?.trim()) || (listen.mode === 'audio' && listen.audioId));
   if (!can)
     return (
-      <span className="ipa" lang="en-fonipa" title={accent === 'GA' ? 'Standard American' : 'British (RP)'}>
+      <span className="ipa" lang="en-fonipa" title={accent === 'GA' ? 'American (GA)' : 'British (RP)'}>
         {inner}
       </span>
     );
@@ -199,107 +201,127 @@ export function Chart({ accent, onPick }: { accent: Accent; onPick: (s: string) 
   );
 }
 
-function IpaView({ node, updateAttributes, selected, editor, getPos }: NodeViewProps) {
+function IpaView(p: NodeViewProps) {
+  const { node, selected } = p;
   const text: string = node.attrs.text ?? '';
   const accent = (node.attrs.accent ?? 'RP') as Accent;
   const showAccent = !!node.attrs.showAccent;
   const listen = (node.attrs.listen ?? 'off') as Listen['mode'];
-  const say: string = node.attrs.say ?? '';
-  const { classId } = useEditorClass();
-  // The word just before the IPA, used as the default for the computer voice.
-  const wordBefore = () => {
-    const pos = typeof getPos === 'function' ? getPos() : undefined;
-    if (typeof pos !== 'number') return '';
-    const $p = editor.state.doc.resolve(pos);
-    const before = $p.parent.textBetween(0, $p.parentOffset, ' ', ' ').trim();
-    return before.split(/\s+/).pop()?.replace(/[^\p{L}'’-]/gu, '') ?? '';
-  };
-  const [open, setOpen] = useState(!text);
+  // The transcription is typed between its slashes, in the sentence; the phonemic chart opens under it
+  // as a keyboard while you type. Accent is in the bar, listening in Settings (IpaPanel).
+  const [fresh, setFresh] = useState(!text);
+  const [focused, setFocused] = useState(false);
+  const editing = selected || fresh || focused;
   const ref = useRef<HTMLSpanElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  const popStyle = usePopPos(ref, open, 440);
-
+  const clicked = useRef(false);
+  const popStyle = usePopPos(ref, focused, 440);
   useEffect(() => {
-    if (open) window.setTimeout(() => inputRef.current?.focus(), 30);
-  }, [open]);
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as globalThis.Node) && setOpen(false);
-    document.addEventListener('mousedown', close);
-    return () => document.removeEventListener('mousedown', close);
-  });
-
+    if (!editing) return;
+    const t = window.setTimeout(() => {
+      if ((fresh || clicked.current) && inputRef.current && document.activeElement !== inputRef.current) inputRef.current.focus();
+      clicked.current = false;
+    }, 20);
+    return () => window.clearTimeout(t);
+  }, [editing, fresh]);
+  const set = (v: string) => updateKeep(p, { text: v });
   // Insert a symbol where the cursor is in the input.
-  const insert = (s: string) => {
+  const insert = (sym: string) => {
     const el = inputRef.current;
     const a = el?.selectionStart ?? text.length;
     const b = el?.selectionEnd ?? text.length;
-    const next = text.slice(0, a) + s + text.slice(b);
-    updateAttributes({ text: next });
+    set(text.slice(0, a) + sym + text.slice(b));
     window.setTimeout(() => {
       el?.focus();
-      el?.setSelectionRange(a + s.length, a + s.length);
+      el?.setSelectionRange(a + sym.length, a + sym.length);
     }, 0);
   };
-
   return (
     <NodeViewWrapper as="span" className={'ipa-node' + (selected ? ' is-selected' : '')} ref={ref}>
-      <Grip editor={editor} getPos={getPos} />
-      <span className="ipa-chip" contentEditable={false} onClick={() => setOpen(true)} title="Edit IPA">
-        {text ? <IpaText text={text} accent={accent} showAccent={showAccent} /> : <span className="stress-empty">IPA</span>}
-        {text && listen !== 'off' && <span className="ipa-has-audio" title="Learners can listen">{SPEAKER}</span>}
-      </span>
-      {open && (
-        <span className="gap-pop ipa-pop" contentEditable={false} style={popStyle}>
-          <span className="ipa-pop-head">
-            <span className="pop-type">IPA</span>
-            <span className="seg small-seg" role="radiogroup" aria-label="Accent">
-              {(['RP', 'GA'] as const).map((a) => (
-                <button key={a} type="button" role="radio" aria-checked={accent === a} className={accent === a ? 'on' : ''} onClick={() => updateAttributes({ accent: a })}>
-                  {a === 'RP' ? 'British (RP)' : 'Standard American'}
-                </button>
-              ))}
-            </span>
-          </span>
+      {editing ? (
+        <span
+          className="ipa-chip is-editing"
+          contentEditable={false}
+          onFocus={() => setFocused(true)}
+          onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as globalThis.Node)) { setFocused(false); setFresh(false); } }}
+        >
           <span className="ipa-input">
             <span className="ipa-slash">/</span>
-            <input aria-label="Transcription" ref={inputRef} value={text} placeholder="tap the symbols below" onChange={(e) => updateAttributes({ text: e.target.value })} onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), setOpen(false))} spellCheck={false} />
+            <input aria-label="Transcription" ref={inputRef} value={text} size={Math.max(6, text.length + 1)} placeholder="type or tap" spellCheck={false} onChange={(e) => set(e.target.value)} onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                setFresh(false);
+                const pos = p.getPos();
+                if (typeof pos === 'number') p.editor.chain().focus().setTextSelection(pos + node.nodeSize).run();
+              }
+              if (e.key !== 'Escape') e.stopPropagation();
+            }} />
             <span className="ipa-slash">/</span>
           </span>
-          <Chart accent={accent} onPick={insert} />
-          <span className="ipa-listen">
-            <span className="ipa-cap">Learners can listen</span>
-            <span className="seg small-seg" role="radiogroup" aria-label="Listening">
-              {([
-                ['off', 'Off'],
-                ['voice', 'Computer voice'],
-                ...(classId ? ([['audio', 'My recording']] as const) : []),
-              ] as const).map(([k, l]) => (
-                <button key={k} type="button" role="radio" aria-checked={listen === k} className={listen === k ? 'on' : ''} onClick={() => updateAttributes({ listen: k, ...(k === 'voice' && !say ? { say: wordBefore() } : {}) })}>
-                  {l}
-                </button>
-              ))}
+          {focused && (
+            <span className="ipa-keys" style={popStyle} onMouseDown={(e) => e.preventDefault()}>
+              <Chart accent={accent} onPick={insert} />
             </span>
-            {listen === 'voice' && (
-              <span className="ipa-say">
-                <input aria-label="The word or phrase to say" value={say} placeholder="The word or phrase to say" onChange={(e) => updateAttributes({ say: e.target.value })} />
-                <button type="button" className="btn small-btn" disabled={!say.trim()} onClick={() => speak(say, accent)}>
-                  ▶ Try it
-                </button>
-              </span>
-            )}
-            {listen === 'audio' && <Recorder classId={classId} audioId={node.attrs.audioId || undefined} accent={accent} onSaved={(id) => updateAttributes({ audioId: id })} />}
-            {listen !== 'off' && <span className="hint">Learners tap the transcription to hear it.</span>}
-          </span>
-          <label className="ipa-show">
-            <input type="checkbox" checked={showAccent} onChange={() => updateAttributes({ showAccent: !showAccent })} />
-            Show {accentLabel(accent)} before the transcription
-          </label>
+          )}
+        </span>
+      ) : (
+        <span className="ipa-chip" contentEditable={false} onMouseDown={() => { clicked.current = true; }} title="Click to type the transcription">
+          {text ? <IpaText text={text} accent={accent} showAccent={showAccent} /> : <span className="stress-empty">IPA</span>}
+          {text && listen !== 'off' && <span className="ipa-has-audio" title="Learners can listen">{SPEAKER}</span>}
         </span>
       )}
     </NodeViewWrapper>
   );
 }
+
+// IPA's Settings: what learners hear, and the accent label.
+function IpaPanel({ editor, node, pos, update }: ElementProps) {
+  const { classId } = useEditorClass();
+  const accent = (node.attrs.accent ?? 'RP') as Accent;
+  const listen = (node.attrs.listen ?? 'off') as Listen['mode'];
+  const say: string = node.attrs.say ?? '';
+  // The word just before the IPA, used as the default for the computer voice.
+  const wordBefore = () => {
+    const $p = editor.state.doc.resolve(pos);
+    const before = $p.parent.textBetween(0, $p.parentOffset, ' ', ' ').trim();
+    return before.split(/\s+/).pop()?.replace(/[^\p{L}'’-]/gu, '') ?? '';
+  };
+  return (
+    <ElementPanel
+      sound={
+        <>
+          <PSeg
+            label="Learners can listen"
+            value={listen}
+            options={[['off', 'Off'], ['voice', 'Computer voice'], ...(classId ? ([['audio', 'My recording']] as const) : [])] as [Listen['mode'], string][]}
+            set={(k) => update({ listen: k, ...(k === 'voice' && !say ? { say: wordBefore() } : {}) })}
+          />
+          {listen === 'voice' && (
+            <>
+              <PField label="The word or phrase to say" value={say} placeholder="The word or phrase to say" set={(v) => update({ say: v })} />
+              <button type="button" className="btn small-btn" disabled={!say.trim()} onClick={() => speak(say, accent)}>
+                Try it
+              </button>
+            </>
+          )}
+          {listen === 'audio' && <Recorder classId={classId} audioId={node.attrs.audioId || undefined} accent={accent} onSaved={(id) => update({ audioId: id })} />}
+          {listen !== 'off' && <PHint>Learners tap the transcription to hear it.</PHint>}
+        </>
+      }
+      more={<PCheck on={!!node.attrs.showAccent} set={(v) => update({ showAccent: v })}>Show the accent ({accentLabel(accent)}) before the transcription</PCheck>}
+      moreOpen={!!node.attrs.showAccent}
+    />
+  );
+}
+
+export const ACCENT_NAMES: Record<Accent, string> = { RP: 'British (RP)', GA: 'American (GA)' };
+registerElement('ipa', {
+  name: 'IPA',
+  choices: ({ node, update }) => [
+    { type: 'seg', label: 'Accent', value: node.attrs.accent ?? 'RP', options: (['RP', 'GA'] as const).map((a) => ({ value: a, label: ACCENT_NAMES[a] })), set: (v) => update({ accent: v }) },
+  ],
+  Panel: IpaPanel,
+});
 
 export const Ipa = Node.create({
   name: 'ipa',
@@ -361,7 +383,7 @@ export function IpaField({ value, onChange, word }: { value: string; onChange: (
           <span className="seg small-seg" role="radiogroup" aria-label="Accent">
             {(['RP', 'GA'] as const).map((a) => (
               <button key={a} type="button" role="radio" aria-checked={accent === a} className={accent === a ? 'on' : ''} onClick={() => setAccent(a)}>
-                {a === 'RP' ? 'British (RP)' : 'Standard American'}
+                {a === 'RP' ? 'British (RP)' : 'American (GA)'}
               </button>
             ))}
           </span>

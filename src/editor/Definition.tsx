@@ -146,8 +146,8 @@ export function DefinitionPop({ editor, open, onClose }: { editor: Editor; open:
     const down = (e: MouseEvent) => {
       if (!aiBusy && ref.current && !ref.current.contains(e.target as Node)) save();
     };
-    // Escape, also from inside a field: close this panel only and go back to the text.
-    const key = (e: KeyboardEvent) => e.key === 'Escape' && (e.preventDefault(), e.stopPropagation(), onClose(), editor.commands.focus());
+    // Escape, also from inside a field: close this panel only, keep what was typed and go back to the text.
+    const key = (e: KeyboardEvent) => e.key === 'Escape' && !aiBusy && (e.preventDefault(), e.stopPropagation(), save());
     document.addEventListener('mousedown', down);
     document.addEventListener('keydown', key, true);
     return () => {
@@ -191,16 +191,13 @@ export function DefinitionPop({ editor, open, onClose }: { editor: Editor; open:
             {g.fields.map(field)}
           </div>
         ))}
-      <div className="def-pop-foot">
-        {existing && (
+      {existing && (
+        <div className="def-pop-foot">
           <button type="button" className="btn link small" onClick={remove}>
-            Remove definition
+            Delete definition
           </button>
-        )}
-        <button type="button" className="btn small-btn primary" disabled={aiBusy} style={{ marginLeft: 'auto' }} onClick={save}>
-          Done
-        </button>
-      </div>
+        </div>
+      )}
     </div>
   );
 }

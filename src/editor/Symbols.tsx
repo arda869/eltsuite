@@ -2,6 +2,9 @@ import { Mark, mergeAttributes, Node } from '@tiptap/core';
 import '../lib/extras.css';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps, type Editor } from '@tiptap/react';
 import { usePopPos } from './usePopPos';
+import { registerElement } from './elementKinds';
+import { ElementPanel } from './ElementPanel';
+import { OPEN_MARK } from './markClicks';
 import { useEffect, useRef, useState } from 'react';
 
 // Small marks used in language teaching: + − ? in a box, parts of speech in a circle, etc.
@@ -238,29 +241,26 @@ export function SymbolPicker({ onPick, onClose }: { onPick: (a: SymAttrs) => voi
   );
 }
 
-function SymView({ node, updateAttributes, selected }: NodeViewProps) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLSpanElement>(null);
-  const popStyle = usePopPos(ref, open, 370);
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as globalThis.Node) && setOpen(false);
-    document.addEventListener('mousedown', close);
-    return () => document.removeEventListener('mousedown', close);
-  }, [open]);
+// A symbol in the text: click it, and its bar sets its colour; Settings holds the full picker.
+function SymView({ node, selected }: NodeViewProps) {
   return (
-    <NodeViewWrapper as="span" className={'emo-node' + (selected ? ' is-selected' : '')} ref={ref}>
-      <span contentEditable={false} className="emo-chip" onClick={() => setOpen(true)}>
+    <NodeViewWrapper as="span" className={'emo-node' + (selected ? ' is-selected' : '')}>
+      <span contentEditable={false} className="emo-chip">
         <Sym {...(node.attrs as SymAttrs)} />
       </span>
-      {open && (
-        <span className="gap-pop sym-pop" contentEditable={false} style={popStyle}>
-          <SymbolPicker onPick={(a) => updateAttributes(a)} onClose={() => setOpen(false)} />
-        </span>
-      )}
     </NodeViewWrapper>
   );
 }
+const TONES = [
+  { value: 'ink', label: 'Text colour' },
+  { value: 'accent', label: 'Class colour' },
+  { value: 'soft', label: 'Grey' },
+];
+registerElement('sym', {
+  name: 'Symbol',
+  choices: ({ node, update }) => [{ type: 'seg', label: 'Colour', value: node.attrs.tone ?? 'ink', options: TONES, set: (v) => update({ tone: v }) }],
+  Panel: ({ update }) => <ElementPanel look={<SymbolPicker onPick={(a) => update(a)} onClose={() => {}} />} />,
+});
 
 export function SymbolTool({ editor }: { editor: Editor }) {
   const [open, setOpen] = useState(false);
@@ -275,6 +275,13 @@ export function SymbolTool({ editor }: { editor: Editor }) {
   const [, tick] = useState(0);
   const ref = useRef<HTMLSpanElement>(null);
   const popStyle = usePopPos(ref, open, 370);
+  // Clicking labelled words opens this panel for their label (MarkClicks).
+  useEffect(() => {
+    const dom = editor.view.dom;
+    const show = (e: Event) => (e as CustomEvent<string>).detail === 'glabel' && setOpen(true);
+    dom.addEventListener(OPEN_MARK, show);
+    return () => dom.removeEventListener(OPEN_MARK, show);
+  }, [editor]);
   useEffect(() => {
     if (!open) return;
     const close = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as globalThis.Node) && setOpen(false);

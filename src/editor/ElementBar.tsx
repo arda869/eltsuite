@@ -7,7 +7,8 @@ import { Chevron } from '../components/Chevron';
 import { Select } from '../components/Select';
 import { BlockMenu, restoreSelection } from './BlockMenu';
 import { DOTS, dragInline } from './nodes';
-import { elementKind, elementName, kindFlag, type ElementProps } from './elementKinds';
+import { elementKind, elementName, kindFlag, OPEN_SETTINGS, type ElementProps } from './elementKinds';
+export { openElementSettings } from './elementKinds';
 import './element-bar.css';
 
 // One bar for every element in a task. Click an element (a gap, a picture, a table, a text box,
@@ -17,11 +18,6 @@ import './element-bar.css';
 // up, Move down, Delete). Changes are kept as they are made: a click away or Escape closes Settings,
 // a second Escape puts the element down.
 
-const OPEN_SETTINGS = 'll:element-settings';
-/** Open an element's Settings, for example when it is new and still empty. */
-export function openElementSettings(editor: Editor, pos: number) {
-  window.setTimeout(() => editor.view.dom.dispatchEvent(new CustomEvent(OPEN_SETTINGS, { detail: pos })), 0);
-}
 
 // The room above the page that bars and panels keep clear of: under the app's top bar.
 function roof(): number {

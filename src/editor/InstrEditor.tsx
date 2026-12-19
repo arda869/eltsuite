@@ -32,6 +32,8 @@ import { LANG_MARKS } from './langMarks';
 import { ProsodyTool } from './Prosody';
 import { SymNode, SymbolTool } from './Symbols';
 import { useToolGate } from '../lib/toolbarPrefs';
+import { ElementBar } from './ElementBar';
+import { MarkClicks, useMarkPanels } from './markClicks';
 
 // The task instruction as rich text: bold, colour, highlight, a definition on a word, IPA, word stress.
 // One line (Shift + Enter for a new line). The plain text is kept beside it for exports and search.
@@ -60,6 +62,7 @@ export function InstrEditor({ places = [], doc, text, classId: givenClass, lesso
   const onBlurRef = useRef(onBlur);
   onBlurRef.current = onBlur;
   const [defOpen, setDefOpen] = useState(false);
+  const [wrapHost, setWrapHost] = useState<HTMLDivElement | null>(null);
   const [linkOpen, setLinkOpen] = useState(false);
   const gate = useToolGate();
   const editor = useEditor({
@@ -77,6 +80,7 @@ export function InstrEditor({ places = [], doc, text, classId: givenClass, lesso
       Link.configure({ openOnClick: false, autolink: true, protocols: ['https'], HTMLAttributes: { target: '_blank', rel: 'noopener noreferrer' } }),
       LessonLink,
       ActivityRefNode,
+      MarkClicks,
       Placeholder.configure({ placeholder }),
     ],
     content: doc ?? plainDoc(text),
@@ -113,6 +117,7 @@ export function InstrEditor({ places = [], doc, text, classId: givenClass, lesso
     },
   });
   editorRef.current = editor;
+  useMarkPanels(editor, setDefOpen, setLinkOpen);
   useEffect(() => {
     if (!editor) return;
     const copy = () => {
@@ -151,7 +156,7 @@ export function InstrEditor({ places = [], doc, text, classId: givenClass, lesso
   };
   // In a lesson task, the instruction's bar sits in the row of the task's own formatting bar while you
   // write the instruction (that bar hides meanwhile), so the two never overlap.
-  const wrapRef = useRef<HTMLDivElement>(null);
+  const wrapRef = useRef<HTMLDivElement | null>(null);
   const overTaskBar = () => {
     const wrap = wrapRef.current;
     if (!wrap) return;
@@ -176,7 +181,7 @@ export function InstrEditor({ places = [], doc, text, classId: givenClass, lesso
     ]);
   };
   return (
-    <EditorClassContext.Provider value={{...ctx,classId:givenClass || ctx.classId,lessonId:givenLesson || ctx.lessonId}}><div className="instr-wrap" ref={wrapRef} onFocus={overTaskBar} onContextMenu={openSourceMenu}>
+    <EditorClassContext.Provider value={{...ctx,classId:givenClass || ctx.classId,lessonId:givenLesson || ctx.lessonId}}><div className="instr-wrap" ref={(el) => { wrapRef.current = el; if (el !== wrapHost) setWrapHost(el); }} onFocus={overTaskBar} onContextMenu={openSourceMenu}>
       <EditorContent editor={editor} className="task-instr input" style={sourceMode ? { display: 'none' } : undefined} />
       <div className="ne-bar instr-bar" role="toolbar" aria-label={`${label} formatting`} style={sourceMode ? { display: 'none' } : undefined}>
         {B('B', editor.isActive('bold'), () => editor.chain().focus().toggleBold().run(), 'Bold')}
@@ -207,6 +212,7 @@ export function InstrEditor({ places = [], doc, text, classId: givenClass, lesso
         {all && B(REF_TOOL_FACE, editor.isActive('activityRef'), () => void insertActivityRef(editor), 'Refer to another activity or to Learner A or B')}
       </div>
       <DefinitionPop editor={editor} open={defOpen} onClose={() => setDefOpen(false)} />
+      {!sourceMode && <ElementBar editor={editor} host={wrapHost} space={givenClass || ctx.classId} />}
       {!sourceMode && <LinkPop editor={editor} open={linkOpen} onClose={() => setLinkOpen(false)} places={places} />}
       {copyToast && <Toast message={copyToast} onDismiss={() => setCopyToast('')} />}
       {sourceMode && <SuiteScriptSourceEditor

@@ -1,7 +1,8 @@
 import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
 import { useEffect, useRef, useState } from 'react';
-import { usePopPos } from './usePopPos';
+import { updateKeep } from './keepSelected';
+import { registerElement } from './elementKinds';
 import '../lib/extras.css';
 
 // A substitution slot: the words that can go in one place of a sentence, stacked between two
@@ -26,54 +27,65 @@ export function SubstSlot({ options, lines = 'both' }: { options: string[]; line
   );
 }
 
-function SubstView({ node, updateAttributes, selected }: NodeViewProps) {
+function SubstView(p: NodeViewProps) {
+  const { node, selected } = p;
   const options: string[] = node.attrs.options ?? [];
-  const [open, setOpen] = useState(options.length === 0);
+  // The words are typed in place, one on each line, stacked as learners see them.
+  const [fresh, setFresh] = useState(options.length === 0);
+  const [focused, setFocused] = useState(false);
+  const editing = selected || fresh || focused;
   const [text, setText] = useState(options.join('\n'));
-  const ref = useRef<HTMLSpanElement>(null);
+  const joined = options.join('\n');
+  useEffect(() => {
+    if (!focused) setText(joined);
+  }, [joined, focused]);
   const inputRef = useRef<HTMLTextAreaElement>(null);
-  const popStyle = usePopPos(ref, open, 300);
+  const clicked = useRef(false);
   useEffect(() => {
-    if (open) window.setTimeout(() => inputRef.current?.focus(), 30);
-  }, [open]);
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as globalThis.Node) && setOpen(false);
-    document.addEventListener('mousedown', close);
-    return () => document.removeEventListener('mousedown', close);
-  });
+    if (!editing) return;
+    const t = window.setTimeout(() => {
+      if ((fresh || clicked.current) && inputRef.current && document.activeElement !== inputRef.current) inputRef.current.focus();
+      clicked.current = false;
+    }, 20);
+    return () => window.clearTimeout(t);
+  }, [editing, fresh]);
   const set = (v: string) => {
     setText(v);
-    updateAttributes({ options: v.split('\n').map((s) => s.trim()).filter(Boolean) });
+    updateKeep(p, { options: v.split('\n').map((s) => s.trim()).filter(Boolean) });
   };
+  const rows = Math.max(2, text.split('\n').length);
   return (
-    <NodeViewWrapper as="span" className={'sub-node' + (selected ? ' is-selected' : '')} ref={ref}>
-      <span contentEditable={false} onClick={() => setOpen(true)} title="Edit the options">
-        <SubstSlot options={options} lines={node.attrs.lines} />
-      </span>
-      {open && (
-        <span className="gap-pop sub-pop" contentEditable={false} style={popStyle}>
-          <span className="pop-type">Substitution slot</span>
-          <label className="pop-field">
-            <span>The words that can go here, one on each line</span>
-            <textarea ref={inputRef} rows={4} value={text} placeholder={'Lisbon\nIstanbul\nHong Kong'} onChange={(e) => set(e.target.value)} onKeyDown={(e) => (e.stopPropagation(), e.key === 'Escape' && setOpen(false))} />
-          </label>
-          <span className="pop-field">
-            <span>Lines</span>
-            <span className="seg small-seg" role="radiogroup" aria-label="Lines">
-              {SUBST_LINES.map(([k, l]) => (
-                <button key={k} type="button" role="radio" aria-checked={(node.attrs.lines ?? 'both') === k} className={(node.attrs.lines ?? 'both') === k ? 'on' : ''} onClick={() => updateAttributes({ lines: k })}>
-                  {l}
-                </button>
-              ))}
-            </span>
-          </span>
-          <span className="hint">Learners see them stacked in the middle of the sentence.</span>
+    <NodeViewWrapper as="span" className={'sub-node' + (selected ? ' is-selected' : '')}>
+      {editing ? (
+        <span className={'subs subs-' + (node.attrs.lines ?? 'both') + ' is-editing'} contentEditable={false}>
+          <textarea
+            ref={inputRef}
+            className="subs-in"
+            aria-label="The words that can go here, one on each line"
+            rows={rows}
+            value={text}
+            placeholder={'Lisbon\nIstanbul\nHong Kong'}
+            onFocus={() => setFocused(true)}
+            onBlur={() => { setFocused(false); setFresh(false); }}
+            onChange={(e) => set(e.target.value)}
+            onKeyDown={(e) => e.key !== 'Escape' && e.stopPropagation()}
+          />
+        </span>
+      ) : (
+        <span contentEditable={false} onMouseDown={() => { clicked.current = true; }} title="Click to change the words">
+          <SubstSlot options={options} lines={node.attrs.lines} />
         </span>
       )}
     </NodeViewWrapper>
   );
 }
+
+registerElement('subst', {
+  name: 'Substitution slot',
+  choices: ({ node, update }) => [
+    { type: 'seg', label: 'Lines', value: node.attrs.lines ?? 'both', options: SUBST_LINES.map(([k, l]) => ({ value: k, label: l === 'Both' ? 'Both lines' : l })), set: (v) => update({ lines: v }) },
+  ],
+});
 
 export const Subst = Node.create({
   name: 'subst',

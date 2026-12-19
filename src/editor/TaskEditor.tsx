@@ -36,6 +36,7 @@ import { TableHandles } from './TableHandles';
 import { BlockHandles } from './BlockMenu';
 import { ElementBar, hasElementBar } from './ElementBar';
 import './elementsText';
+import { MarkClicks, useMarkPanels } from './markClicks';
 import { clipHtml, freshIds, readClip, type Clip } from '../lib/clip';
 import { carryMedia, remap } from '../lib/fullcopy';
 import { getHTMLFromFragment } from '@tiptap/core';
@@ -277,7 +278,7 @@ const ALL_COMMANDS: Cmd[] = [
     },
   },
   { key: 'tt-loop', label: 'Loop input: step back', hint: 'What you just modelled, and why; trainees open it after', group: 'Text', run: (e) => e.chain().focus().insertContent([newTT('loop'), { type: 'paragraph' }]).run() },
-  { key: 'phonchart', label: 'Phonemic chart', hint: 'The sounds of English, British or American; tap to hear', group: 'Text', run: (e) => e.chain().focus().insertContent(newPhonChart()).run() },
+  { key: 'phonchart', label: 'Phonemic chart', hint: 'The sounds of English, British or American; tap to hear', group: 'Text', run: (e) => e.chain().focus().insertContent([{ type: 'paragraph', content: [newPhonChart()] }, { type: 'paragraph' }]).run() },
   { key: 'phoncard', label: 'Sound card', hint: 'One sound, in its colour, with an example word', group: 'Text', run: (e) => e.chain().focus().insertContent(newPhonCard('sound')).run() },
   { key: 'phonhow', label: 'How a sound is made', hint: 'Place and manner, or tongue and lips, for one sound', group: 'Text', run: (e) => e.chain().focus().insertContent(newPhonCard('how')).run() },
   { key: 'subst', label: 'Substitution slot', hint: 'Words that can go in one place, stacked between two lines', group: 'Text', run: (e) => e.chain().focus().insertContent({ type: 'subst', attrs: { options: [] } }).run() },
@@ -626,6 +627,7 @@ export function TaskEditor({ content, onChange, places = [], classmates = [], cl
       DialogueNode,
       DialogueLine,
       Mention,
+      MarkClicks,
       ...(handles ? [TrailingLine] : []),
       RevealBox,
       SubTask,
@@ -823,6 +825,7 @@ export function TaskEditor({ content, onChange, places = [], classmates = [], cl
   const [defOpen, setDefOpen] = useState(false);
   const [linkOpen, setLinkOpen] = useState(false);
   const mention = useMentionMenu(editor, classmates, !classId.startsWith('chat:'));
+  useMarkPanels(editor, setDefOpen, setLinkOpen);
   // Editor shortcuts: ⌘K link, Alt+↑/↓ move the current block (the same in shared documents).
   useEditorKeys(editor, () => {
     if (!editor || (editor.state.selection.empty && !editor.isActive('lessonLink') && !editor.isActive('link'))) return false;

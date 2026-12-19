@@ -47,3 +47,9 @@ export const elementName = (node: PMNode) => {
   return !k ? '' : typeof k.name === 'function' ? k.name(node) : k.name;
 };
 export const kindFlag = (flag: ElementKind['example'], node: PMNode) => (typeof flag === 'function' ? flag(node) : !!flag);
+
+export const OPEN_SETTINGS = 'll:element-settings';
+/** Open an element's Settings, for example when it is new and still empty. */
+export function openElementSettings(editor: Editor, pos: number) {
+  window.setTimeout(() => editor.view.dom.dispatchEvent(new CustomEvent(OPEN_SETTINGS, { detail: pos })), 0);
+}

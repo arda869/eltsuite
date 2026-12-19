@@ -1,8 +1,9 @@
 import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
 import { useEffect, useRef, useState } from 'react';
-import { Grip } from './nodes';
-import { usePopPos } from './usePopPos';
+import { updateKeep } from './keepSelected';
+import { registerElement } from './elementKinds';
+import { ElementPanel, PHint, PSeg } from './ElementPanel';
 
 // A word with its stressed syllable marked: bold, a small box above it, or slightly bigger.
 
@@ -27,68 +28,90 @@ export function StressedWord({ syllables, stressed, style }: { syllables: string
   );
 }
 
-function StressView({ node, updateAttributes, selected, editor, getPos }: NodeViewProps) {
+function StressView(p: NodeViewProps) {
+  const { node, selected } = p;
   const syllables: string[] = node.attrs.syllables ?? [];
-  const [open, setOpen] = useState(syllables.length === 0);
-  const [text, setText] = useState(syllables.join('·'));
-  const ref = useRef<HTMLSpanElement>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
-  const popStyle = usePopPos(ref, open, 310);
   const style = (node.attrs.style ?? 'box') as StressStyle;
   const stressed = Number(node.attrs.stressed ?? 0);
-
+  // The word is typed in place, with dots between syllables; the stressed syllable and the look are
+  // chosen in its bar.
+  const [fresh, setFresh] = useState(syllables.length === 0);
+  const [focused, setFocused] = useState(false);
+  const editing = selected || fresh || focused;
+  const [text, setText] = useState(syllables.join('·'));
+  const inputRef = useRef<HTMLInputElement>(null);
+  const clicked = useRef(false);
+  const joined = syllables.join('·');
   useEffect(() => {
-    if (open) window.setTimeout(() => inputRef.current?.focus(), 30);
-  }, [open]);
+    if (!focused) setText(joined);
+  }, [joined, focused]);
   useEffect(() => {
-    if (!open) return;
-    const close = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as globalThis.Node) && setOpen(false);
-    document.addEventListener('mousedown', close);
-    return () => document.removeEventListener('mousedown', close);
-  });
-
+    if (!editing) return;
+    const t = window.setTimeout(() => {
+      if ((fresh || clicked.current) && inputRef.current && document.activeElement !== inputRef.current) inputRef.current.focus();
+      clicked.current = false;
+    }, 20);
+    return () => window.clearTimeout(t);
+  }, [editing, fresh]);
   const setWord = (v: string) => {
     setText(v);
     const parts = splitSyllables(v);
-    updateAttributes({ syllables: parts, stressed: Math.min(stressed, Math.max(0, parts.length - 1)) });
+    updateKeep(p, { syllables: parts, stressed: Math.min(stressed, Math.max(0, parts.length - 1)) });
   };
-
   return (
-    <NodeViewWrapper as="span" className={'stress-node' + (selected ? ' is-selected' : '')} ref={ref}>
-      <Grip editor={editor} getPos={getPos} />
-      <span className="stress-chip" contentEditable={false} onClick={() => setOpen(true)} title="Edit word stress">
-        {syllables.length ? <StressedWord syllables={syllables} stressed={stressed} style={style} /> : <span className="stress-empty">word stress</span>}
-      </span>
-      {open && (
-        <span className="gap-pop stress-pop" contentEditable={false} style={popStyle}>
-          <span className="pop-type">Word stress</span>
-          <label className="pop-field">
-            <span>Word, with a dot between syllables</span>
-            <input ref={inputRef} value={text} placeholder="pho·to·graph" onChange={(e) => setWord(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), setOpen(false))} />
-          </label>
-          <span className="hint">Type . or - between syllables. Then tap the stressed syllable.</span>
-          {syllables.length > 0 && (
-            <span className="stress-pick" role="radiogroup" aria-label="Stressed syllable">
-              {syllables.map((s, i) => (
-                <button key={i} type="button" role="radio" aria-checked={i === stressed} className={i === stressed ? 'on' : ''} onClick={() => updateAttributes({ stressed: i })}>
-                  {s}
-                </button>
-              ))}
-            </span>
-          )}
-          <span className="seg small-seg" role="radiogroup" aria-label="How to show the stress">
-            {STRESS_STYLES.map((st) => (
-              <button key={st.key} type="button" role="radio" aria-checked={style === st.key} className={style === st.key ? 'on' : ''} onClick={() => updateAttributes({ style: st.key })}>
-                {st.label}
-              </button>
-            ))}
-          </span>
-          <span className="hint">The same style is used every time, so learners always read it the same way.</span>
+    <NodeViewWrapper as="span" className={'stress-node' + (selected ? ' is-selected' : '')}>
+      {editing ? (
+        <span className="stress-chip is-editing" contentEditable={false}>
+          <input
+            ref={inputRef}
+            className="gap-in"
+            aria-label="Word, with a dot between syllables"
+            value={text}
+            size={Math.max(8, text.length + 1)}
+            placeholder="pho·to·graph"
+            onFocus={() => setFocused(true)}
+            onBlur={() => { setFocused(false); setFresh(false); }}
+            onChange={(e) => setWord(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                setFresh(false);
+                const pos = p.getPos();
+                if (typeof pos === 'number') p.editor.chain().focus().setTextSelection(pos + node.nodeSize).run();
+              }
+              if (e.key !== 'Escape') e.stopPropagation();
+            }}
+          />
+        </span>
+      ) : (
+        <span className="stress-chip" contentEditable={false} onMouseDown={() => { clicked.current = true; }} title="Click to change the word">
+          {syllables.length ? <StressedWord syllables={syllables} stressed={stressed} style={style} /> : <span className="stress-empty">word stress</span>}
         </span>
       )}
     </NodeViewWrapper>
   );
 }
+
+registerElement('stress', {
+  name: 'Word stress',
+  choices: ({ node, update }) => {
+    const syl: string[] = node.attrs.syllables ?? [];
+    return syl.length > 1
+      ? [{ type: 'seg', label: 'Stressed syllable', value: String(node.attrs.stressed ?? 0), options: syl.map((x, i) => ({ value: String(i), label: x, tip: 'The stressed syllable' })), set: (v) => update({ stressed: Number(v) }) }]
+      : [];
+  },
+  Panel: ({ node, update }) => (
+    <ElementPanel
+      answer={<PHint>Type the word in place with . or - between syllables, then choose the stressed syllable in the bar.</PHint>}
+      look={
+        <>
+          <PSeg label="How to show the stress" value={(node.attrs.style ?? 'box') as StressStyle} options={STRESS_STYLES.map((x) => ({ value: x.key, label: x.label }))} set={(v) => update({ style: v })} />
+          <PHint>Use the same look every time, so learners always read it the same way.</PHint>
+        </>
+      }
+    />
+  ),
+});
 
 export const Stress = Node.create({
   name: 'stress',

@@ -1,4 +1,6 @@
 import { newIpa, type Accent } from './Ipa';
+import { registerElement } from './elementKinds';
+import { OPEN_MARK } from './markClicks';
 import { newStress } from './Stress';
 import { Mark, mergeAttributes, Node } from '@tiptap/core';
 import type { Editor } from '@tiptap/react';
@@ -42,6 +44,14 @@ export const LINKS: { k: LinkKind; label: string; show: string; hint: string }[]
   { k: 'pause', label: 'Short pause', show: '|', hint: 'Between thought groups' },
   { k: 'stop', label: 'Long pause', show: '||', hint: 'At the end of an idea' },
 ];
+// A linking or pause mark gets a bar of its own, so it can be changed after it is placed.
+registerElement('plink', {
+  name: (n) => LINKS.find((l) => l.k === n.attrs.k)?.label ?? 'Linking',
+  choices: ({ node, update }) => [
+    { type: 'select', label: 'Kind of mark', value: node.attrs.k ?? 'link', options: LINKS.map((l) => ({ value: l.k, label: l.label })), set: (v) => update({ k: v }) },
+    ...(node.attrs.k === 'pause' || node.attrs.k === 'stop' ? [] : [{ type: 'seg' as const, label: 'Arc', value: node.attrs.s === 'over' ? 'over' : 'under', options: [{ value: 'under', label: 'Below' }, { value: 'over', label: 'Above' }], set: (v: string) => update({ s: v }) }]),
+  ],
+});
 const CHANGES = ['ʔ', 'ɾ', 'm', 'ŋ', 'p', 'k', 'ʃ', 'ʒ', 'tʃ', 'dʒ'];
 
 // ------------------------------------------------------------------ marks and the linking node
@@ -237,6 +247,13 @@ export function ProsodyTool({ editor }: { editor: Editor }) {
   const [, tick] = useState(0);
   const ref = useRef<HTMLSpanElement>(null);
   const popStyle = usePopPos(ref, open, 340);
+  // Clicking words with a pronunciation mark opens this panel for them (MarkClicks).
+  useEffect(() => {
+    const dom = editor.view.dom;
+    const show = (e: Event) => ['sstress', 'inton', 'speechSound'].includes((e as CustomEvent<string>).detail) && setOpen(true);
+    dom.addEventListener(OPEN_MARK, show);
+    return () => dom.removeEventListener(OPEN_MARK, show);
+  }, [editor]);
   useEffect(() => {
     if (!open) return;
     setLooks(looksIn(editor));
@@ -325,7 +342,7 @@ export function ProsodyTool({ editor }: { editor: Editor }) {
               <button type="button" className="pro-b" onMouseDown={keep} onClick={() => (setOpen(false), editor.chain().focus().insertContent(newPhonCard('how')).run())}>
                 <span className="pro-ic">◐</span> How it is made
               </button>
-              <button type="button" className="pro-b" onMouseDown={keep} onClick={() => (setOpen(false), editor.chain().focus().insertContent(newPhonChart()).run())}>
+              <button type="button" className="pro-b" onMouseDown={keep} onClick={() => (setOpen(false), editor.chain().focus().insertContent([{ type: 'paragraph', content: [newPhonChart()] }, { type: 'paragraph' }]).run())}>
                 <span className="pro-ic">▦</span> Phonemic chart
               </button>
             </span>
@@ -413,20 +430,6 @@ export function ProsodyTool({ editor }: { editor: Editor }) {
               <input className="pro-to" value={to} placeholder="other" maxLength={4} disabled={empty} onChange={(e) => setTo(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && to.trim() && (e.preventDefault(), mark('speechSound', { k: 'change', s: 'top', to: to.trim() }))} aria-label="Another sound" />
             </span>
             {seg('drop', [{ k: 'cross', label: 'Crossed out' }, { k: 'bracket', label: 'In brackets' }], 'Dropped sounds')}
-          </span>
-          <span className="pro-sec">
-            <span className="pro-h">The sounds of English</span>
-            <span className="pro-row">
-              <button type="button" className="pro-b" onMouseDown={keep} onClick={() => (editor.chain().focus().insertContent(newPhonChart()).run(), setOpen(false))}>
-                <b className="pro-glyph">iː</b>Chart
-              </button>
-              <button type="button" className="pro-b" onMouseDown={keep} onClick={() => (editor.chain().focus().insertContent(newPhonCard('sound')).run(), setOpen(false))}>
-                <b className="pro-glyph">/ʃ/</b>Sound card
-              </button>
-              <button type="button" className="pro-b" onMouseDown={keep} onClick={() => (editor.chain().focus().insertContent(newPhonCard('how')).run(), setOpen(false))}>
-                <b className="pro-glyph">◔</b>How it is made
-              </button>
-            </span>
           </span>
           <span className="hint">Each kind of mark looks the same everywhere in this task, so learners always read it the same way.</span>
         </span>

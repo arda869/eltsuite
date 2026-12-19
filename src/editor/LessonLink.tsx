@@ -59,9 +59,14 @@ export function LinkPop({ editor, open, onClose, places }: { editor: Editor; ope
 
   useEffect(() => {
     if (!open) return;
-    const down = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && !(e.target as Element).closest?.('.sel-list') && onClose();
-    // Escape closes this panel only, and the cursor goes back to the text.
-    const key = (e: KeyboardEvent) => e.key === 'Escape' && (e.preventDefault(), e.stopPropagation(), onClose(), editor.commands.focus());
+    // A web address typed but not added yet is kept when the panel closes.
+    const keepWeb = () => {
+      const u = url.trim();
+      if (tab === 'web' && /^https:\/\//i.test(u) && u !== (editor.getAttributes('link').href ?? '')) editor.chain().extendMarkRange('lessonLink').unsetMark('lessonLink').setLink({ href: u }).run();
+    };
+    const down = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && !(e.target as Element).closest?.('.sel-list') && (keepWeb(), onClose());
+    // Escape closes this panel only, keeps the address, and the cursor goes back to the text.
+    const key = (e: KeyboardEvent) => e.key === 'Escape' && (e.preventDefault(), e.stopPropagation(), keepWeb(), onClose(), editor.commands.focus());
     document.addEventListener('mousedown', down);
     document.addEventListener('keydown', key, true);
     return () => {
@@ -112,7 +117,7 @@ export function LinkPop({ editor, open, onClose, places }: { editor: Editor; ope
             </button>
             {editor.isActive('link') && (
               <button type="button" className="btn link small" onClick={() => (editor.chain().focus().extendMarkRange('link').unsetLink().run(), onClose())}>
-                Remove web link
+                Delete link
               </button>
             )}
           </span>
@@ -149,7 +154,7 @@ export function LinkPop({ editor, open, onClose, places }: { editor: Editor; ope
             onClose();
           }}
         >
-          Remove link
+          Delete link
         </button>
       )}
     </div>
