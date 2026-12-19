@@ -8,6 +8,7 @@ import { Grip } from './nodes';
 import { speakingCall } from '../speaking/api';
 import { SpeakingActivity } from '../speaking/SpeakingActivity';
 import type { SpeakingConfig } from '../speaking/types';
+import { deleteWithUndo } from './deleteWithUndo';
 export default function SpeakingEditor({node,updateAttributes,deleteNode,editor,getPos}:NodeViewProps){
   const {classId,classmates,lessonId,taskContext,taskTitle}=useEditorClass();const a=node.attrs as SpeakingConfig;
   const [busy,setBusy]=useState(false),[message,setMessage]=useState(''),[monitor,setMonitor]=useState(false),[preview,setPreview]=useState(false);
@@ -19,7 +20,7 @@ export default function SpeakingEditor({node,updateAttributes,deleteNode,editor,
   const change=(patch:Partial<SpeakingConfig>)=>{updateAttributes({...patch,contextSeeded:false});setMessage('Save these changes to update the learner task.');};
   const save=async(enabled=true)=>{setBusy(true);setMessage('');try{await speakingCall({action:'configure',classId,activityId:a.id,config:{...a,lessonId:lessonId||a.lessonId||''},enabled});setFocusDirty(false);setMessage(enabled?'AI conversation saved and ready for learners.':'New attempts paused.');}catch(e){setMessage((e as Error).message);}finally{setBusy(false);}};
   return <NodeViewWrapper className="block-node speaking-node" contentEditable={false}>
-    <div className="mcq-tools"><Grip editor={editor} getPos={getPos}/><span className="block-label">AI conversation</span><button type="button" className="remove" onClick={deleteNode}>Remove</button></div>
+    <div className="mcq-tools"><Grip editor={editor} getPos={getPos}/><span className="block-label">AI conversation</span><button type="button" className="remove" onClick={() => deleteWithUndo(deleteNode, editor)}>Delete</button></div>
     <section className="speak-setup"><div className="speak-heading"><span className="speak-kicker">A CONVERSATION FOR EVERY LEARNER</span><span className="speak-duration">AI partner</span></div><h3>Give them a reason to speak.</h3><p>The activity supplies the situation. Review the roles and lesson focus, then let everyone practise at once.</p>
       <label>Task title<input value={a.title} maxLength={120} onChange={e=>change({title:e.target.value})}/></label>
       <label>The situation<textarea aria-label="The situation" value={a.scenario} maxLength={1500} rows={3} onChange={e=>change({scenario:e.target.value})}/></label>

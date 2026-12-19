@@ -2,6 +2,7 @@ import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
 import { useState, type ReactNode } from 'react';
 import { Grip } from './nodes';
+import { deleteWithUndo } from './deleteWithUndo';
 
 // A box that stays closed until a learner opens it: hints, model answers, "Notice" answers.
 
@@ -12,8 +13,8 @@ function RevealView({ node, updateAttributes, deleteNode, editor, getPos, select
         <Grip editor={editor} getPos={getPos} />
         <span className="pop-type">Reveal box</span>
         <input aria-label="Button text, e.g. Show the answer" className="reveal-label-input" value={node.attrs.label ?? ''} placeholder="Button text, e.g. Show the answer" onChange={(e) => updateAttributes({ label: e.target.value })} />
-        <button type="button" className="remove" onClick={deleteNode}>
-          Remove
+        <button type="button" className="remove" onClick={() => deleteWithUndo(deleteNode, editor)}>
+          Delete
         </button>
       </div>
       <NodeViewContent className="reveal-ed-body" />

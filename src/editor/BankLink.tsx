@@ -4,6 +4,7 @@ import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tip
 import { useBankPages } from '../lib/notebookPages';
 import { useEditorClass } from './context';
 import { Grip } from './nodes';
+import { deleteWithUndo } from './deleteWithUndo';
 
 // A card in the task that opens a grammar or vocabulary bank page in the notebook.
 export const BOOK_ICON = (
@@ -23,8 +24,8 @@ function BankLinkView({ node, updateAttributes, deleteNode, editor, getPos, sele
       <div className="mcq-tools">
         <Grip editor={editor} getPos={getPos} />
         <span className="block-label">{bank === 'vocab' ? 'Vocabulary bank link' : 'Grammar bank link'}</span>
-        <button type="button" className="remove" style={{ marginLeft: 'auto' }} onClick={deleteNode}>
-          Remove
+        <button type="button" className="remove" style={{ marginLeft: 'auto' }} onClick={() => deleteWithUndo(deleteNode, editor)}>
+          Delete
         </button>
       </div>
       <div className="bl-edit">

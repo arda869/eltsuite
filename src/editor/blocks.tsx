@@ -10,6 +10,7 @@ import { NoteFields } from './NoteFields';
 import { Grip } from './nodes';
 import { ExampleToggle } from './ExampleToggle';
 import { CAMBRIDGE, criteriaOf, GENRES, genreLabel, maxOf, type Criterion } from '../lib/rubric';
+import { deleteWithUndo } from './deleteWithUndo';
 
 const LETTERS = 'abcdefghijklmnop';
 
@@ -40,8 +41,8 @@ function BlockHead({ label, onRemove, p }: { label: string; onRemove: () => void
       </span>
       {'noCorrectAnswer' in (p.node.attrs ?? {}) && <NoCorrectAnswer on={!!p.node.attrs.noCorrectAnswer} onChange={v => p.updateAttributes({ noCorrectAnswer: v })} />}
       {'example' in (p.node.attrs ?? {}) && <ExampleToggle on={!!p.node.attrs.example} onChange={(v) => p.updateAttributes({ example: v })} />}
-      <button type="button" onClick={onRemove}>
-        Remove
+      <button type="button" onClick={() => deleteWithUndo(onRemove, p.editor)}>
+        Delete
       </button>
     </div>
   );

@@ -24,7 +24,7 @@ type HeaderProps = {
 
 /** One header for the activity, the same at rest and while editing (board 10, 1 and 2). */
 export function SummaryHeader({ c, issues, active, editor, getPos, ideas, onPreview, onEdit, onDone, onRemove }: HeaderProps) {
-  const more = (el: HTMLElement) => openMenuAt(el, [{ label: 'Remove', icon: 'trash', danger: true, onClick: onRemove }]);
+  const more = (el: HTMLElement) => openMenuAt(el, [{ label: 'Delete', icon: 'trash', danger: true, onClick: onRemove }]);
   const editable = editor.isEditable;
   return <div className="ca-sum-head" contentEditable={false}>
     <Grip editor={editor} getPos={getPos} />

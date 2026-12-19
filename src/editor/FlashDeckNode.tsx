@@ -5,6 +5,7 @@ import { newId } from '../lib/tasks';
 import { DeckPlayer, DeckSetup } from '../flash/DeckPlayer';
 import { DEFAULT_USE, inlineKind, inlineLabel, type Deck, type DeckUse } from '../flash/deck';
 import { Grip } from './nodes';
+import { deleteWithUndo } from './deleteWithUndo';
 
 // A flashcard set brought into a task. The teacher chooses the set, how learners use the cards
 // and who works together; learners get the player (see TaskRenderer).
@@ -18,7 +19,7 @@ function FlashDeckView({ node, updateAttributes, deleteNode, editor, getPos, sel
         <Grip editor={editor} getPos={getPos} />
         <span className="block-label">{inlineLabel(use)}</span>
         {deck && <button type="button" className={'btn small-btn' + (preview ? ' on' : '')} aria-pressed={preview} onClick={() => setPreview((v) => !v)}>As a learner</button>}
-        <button type="button" className="remove" style={{ marginLeft: 'auto' }} onClick={deleteNode}>Remove</button>
+        <button type="button" className="remove" style={{ marginLeft: 'auto' }} onClick={() => deleteWithUndo(deleteNode, editor)}>Delete</button>
       </div>
       {preview && deck
         ? <DeckPlayer deck={deck} use={use} deckKey={'n_' + (node.attrs.id ?? 'preview')} preview />

@@ -7,6 +7,7 @@ import { newQ, TEMPLATES, TYPE_LABELS, type SurveyQ, type SurveyType } from '../
 import { Grip } from './nodes';
 import { cleanProfiles, isScored, isScoredType } from '../lib/surveyScore';
 import { PointsInput, ScoreRanges, StepPoints } from './SurveyScoring';
+import { deleteWithUndo } from './deleteWithUndo';
 
 // A survey in a task: rating scales, faces, thumbs, choices, ranking and open answers.
 // With “Score the answers” on it is a scored questionnaire: answers carry points, and each score range has a
@@ -37,8 +38,8 @@ function SurveyView({ node, updateAttributes, deleteNode, editor, getPos, select
             </option>
           ))}
         </NSelect>
-        <button type="button" className="remove" style={{ marginLeft: 'auto' }} onClick={deleteNode}>
-          Remove
+        <button type="button" className="remove" style={{ marginLeft: 'auto' }} onClick={() => deleteWithUndo(deleteNode, editor)}>
+          Delete
         </button>
       </div>
       <input aria-label="Title (optional), for example: How was today’s lesson?" className="r-title" value={node.attrs.title ?? ''} placeholder="Title (optional), for example: How was today’s lesson?" onKeyDown={stop} onChange={(e) => updateAttributes({ title: e.target.value })} />

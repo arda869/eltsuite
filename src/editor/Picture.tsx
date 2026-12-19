@@ -24,6 +24,7 @@ import { UiIcon } from '../components/UiIcon';
 import { AddWindow } from '../components/AddWindow';
 import { FileBrowser } from '../components/FileBrowser';
 import { leaveSelectedNode } from './insertAfter';
+import { deleteWithUndo } from './deleteWithUndo';
 
 // A picture in a task: uploaded from the computer (or pasted), or from a web address. Pictures sit in
 // the line, so several in a row line up side by side. Each can carry a label
@@ -548,8 +549,8 @@ function PictureView({ node, updateAttributes, deleteNode, selected, editor, get
               Crop and colour
             </button>
             <span style={{ flex: 1 }} />
-            <button type="button" className="btn link small" onClick={deleteNode}>
-              Remove
+            <button type="button" className="btn link small" onClick={() => deleteWithUndo(deleteNode, editor)}>
+              Delete
             </button>
           </span>
         </span>

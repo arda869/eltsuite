@@ -3,6 +3,7 @@ import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Grip } from './nodes';
+import { deleteWithUndo } from './deleteWithUndo';
 
 // A container for reading texts and model answers, shown in one of several styles.
 
@@ -234,8 +235,8 @@ function TextBoxView({ node, updateAttributes, deleteNode, selected, editor, get
             ))}
           </span>
         )}
-        <button type="button" className="remove" onClick={deleteNode}>
-          Remove
+        <button type="button" className="remove" onClick={() => deleteWithUndo(deleteNode, editor)}>
+          Delete
         </button>
       </div>
       <BoxFrame attrs={attrs} editable onMeta={(p) => updateAttributes(p)}>

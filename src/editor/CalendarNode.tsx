@@ -22,6 +22,7 @@ import './calendar.css';
 import { Grid, type CellProps } from './CalendarGrid';
 import { CalendarPair, PairWeeks, type PairContext } from './CalendarPair';
 import { isPair, pairFree, pairIssues, pairLength, pairShared, pairSlotLabel, slotId } from '../lib/calendarPair';
+import { deleteWithUndo } from './deleteWithUndo';
 const slotsAt = <T extends { day: number; time: string }>(slots: T[], c: CellProps): T[] => slots.filter(s => s.day === c.day && (s.time === c.time || (!c.time && !s.time)));
 
 // Learners ----------------------------------------------------------------------------
@@ -125,7 +126,7 @@ function CalendarView({ node, updateAttributes, deleteNode, editor, getPos, sele
           {([['read', 'Read only'], ['slots', 'Fill the slots'], ['create', 'Add events']] as const).map(([k, l]) => <button key={k} type="button" role="radio" aria-checked={a.mode === k && !pair} className={a.mode === k && !pair ? 'on' : ''} onClick={() => set({ mode: k, pair: a.pair ? { free: pairFree(a), off: true } : null })}>{l}</button>)}
           <button type="button" role="radio" aria-checked={pair} className={pair ? 'on' : ''} onClick={() => set({ mode: 'slots', view: a.view === 'month' ? 'week' : a.view, pair: { free: pairFree(a) } })}>Find a time together</button>
         </span>
-        <button type="button" className="remove" style={{ marginLeft: 'auto' }} onClick={deleteNode}>Remove</button>
+        <button type="button" className="remove" style={{ marginLeft: 'auto' }} onClick={() => deleteWithUndo(deleteNode, editor)}>Delete</button>
       </div>
       <input className="cal-title-in" value={a.title} placeholder="Title, for example: My week" aria-label="Calendar title" onChange={e => set({ title: e.target.value })} onKeyDown={stop} />
       <div className="cal-settings">

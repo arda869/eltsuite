@@ -8,6 +8,7 @@ import { Grip } from './nodes';
 import { newId } from '../lib/tasks';
 import { blankCue, cueAttrs, type CueAttrs, type CueCard } from '../lib/cueCards';
 import './cue-cards.css';
+import { deleteWithUndo } from './deleteWithUndo';
 
 export * from '../lib/cueCards';
 
@@ -92,7 +93,7 @@ function CueCardsEditor({ node, updateAttributes, deleteNode, editor, getPos, se
         <Grip editor={editor} getPos={getPos} />
         <span className="block-label">Cue cards</span>
         <button type="button" className={'btn small' + (tab === 'edit' ? '' : ' ghost')} onClick={() => setTab(tab === 'edit' ? 'look' : 'edit')}>{tab === 'edit' ? 'Done' : 'Edit the cards'}</button>
-        <button type="button" className="remove" style={{ marginLeft: 'auto' }} onClick={deleteNode}>Remove</button>
+        <button type="button" className="remove" style={{ marginLeft: 'auto' }} onClick={() => deleteWithUndo(deleteNode, editor)}>Delete</button>
       </div>
       {tab === 'edit' && <div className="cue-settings">
         <span className="seg small-seg" role="radiogroup" aria-label="On screen">

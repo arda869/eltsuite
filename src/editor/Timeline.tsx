@@ -5,6 +5,7 @@ import { useRef, useState } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { Grip } from './nodes';
 import { newId } from '../lib/tasks';
+import { deleteWithUndo } from './deleteWithUndo';
 
 // A timeline for teaching tenses: a line from the past to the future with NOW on it, and
 // marks on it: a single event (×), a point, an action in progress (a wavy line), a period
@@ -220,8 +221,8 @@ function TimelineView({ node, updateAttributes, deleteNode, editor, getPos, sele
             </option>
           ))}
         </NSelect>
-        <button type="button" className="remove" style={{ marginLeft: 'auto' }} onClick={deleteNode}>
-          Remove
+        <button type="button" className="remove" style={{ marginLeft: 'auto' }} onClick={() => deleteWithUndo(deleteNode, editor)}>
+          Delete
         </button>
       </div>
       <input aria-label="Title, for example: Present perfect" className="tl-title-in" value={a.title} placeholder="Title, for example: Present perfect" onChange={(e) => updateAttributes({ title: e.target.value })} onKeyDown={stop} />

@@ -7,6 +7,7 @@ import { translationsFor, useMyLangs } from '../lib/langs';
 import { DefinitionImage } from './DefinitionImage';
 import { DefinitionAI } from './DefinitionAI';
 import '../lib/extras.css';
+import { deleteWithUndo } from './deleteWithUndo';
 
 // A dictionary entry that looks cut out of a printed dictionary page and stuck into the task.
 // The same fields as a definition; only the ones filled in are shown.
@@ -97,8 +98,8 @@ function EditView({ node, updateAttributes, deleteNode, editor, getPos, selected
         <button type="button" className="btn link small" style={{ marginLeft: 'auto' }} onClick={() => setOpen((o) => !o)}>
           {open ? 'Done' : 'Edit'}
         </button>
-        <button type="button" className="remove" onClick={deleteNode}>
-          Remove
+        <button type="button" className="remove" onClick={() => deleteWithUndo(deleteNode, editor)}>
+          Delete
         </button>
       </div>
       {open && (

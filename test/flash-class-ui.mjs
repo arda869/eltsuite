@@ -594,7 +594,7 @@ const cases = {
     await node.scrollIntoViewIfNeeded();
     await shot(s.p, '3.03-match-the-cards-element-in-a-lesson');
     // Take the element out again, so the demo lesson is as it was.
-    await node.getByRole('button', { name: 'Remove', exact: true }).first().click();
+    await node.getByRole('button', { name: 'Delete', exact: true }).first().click();
     // A learner in a lesson with the element goes straight into Match. Each pair is a game answer.
     const { item, key } = await lessonWith(s, set, 'Match lesson', { ways: ['match'], who: 'individual', ask: 'back' });
     const mia = await as(s, 'Mia', `/learn/${item}`, PHONE);

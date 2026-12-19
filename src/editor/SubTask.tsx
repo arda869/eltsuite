@@ -3,6 +3,7 @@ import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, type NodeViewP
 import type { JSONContent } from '@tiptap/react';
 import { useState, useSyncExternalStore } from 'react';
 import { Grip } from './nodes';
+import { deleteWithUndo } from './deleteWithUndo';
 
 // Sub-tasks inside a task: a, b, c. Each has its own instruction line and its own content. On screen,
 // learners see sub-task a first and open the next one with a small button; on paper they are all there,
@@ -40,8 +41,8 @@ function SubTaskView({ node, updateAttributes, deleteNode, editor, getPos, selec
         }}>
           On paper
         </button>
-        <button type="button" className="remove" onClick={deleteNode}>
-          Remove
+        <button type="button" className="remove" onClick={() => deleteWithUndo(deleteNode, editor)}>
+          Delete
         </button>
       </div>
       {paperOpen && (

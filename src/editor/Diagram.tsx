@@ -8,6 +8,7 @@ import { TextSelection } from '@tiptap/pm/state';
 import type { Editor } from '@tiptap/core';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { BRANCHING, DEEP_MAX, endOfBranch, layoutOf, placeStyle, type DCell, type Layout } from './diagramTree';
+import { deleteWithUndo } from './deleteWithUndo';
 
 // Diagrams teachers draw on the board: a mind map, a Venn diagram, a T-chart, a cline, a flow
 // chart, a cycle, a tree, four squares and a pyramid. Every box is ordinary text, so it can hold
@@ -394,8 +395,8 @@ function DiagramView({ node, updateAttributes, editor, getPos, deleteNode, selec
               </button>
             )}
             {editable && (
-              <button type="button" className="btn link small" onClick={deleteNode}>
-                Remove
+              <button type="button" className="btn link small" onClick={() => deleteWithUndo(deleteNode, editor)}>
+                Delete
               </button>
             )}
           </div>

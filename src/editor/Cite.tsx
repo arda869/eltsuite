@@ -10,6 +10,7 @@ import { allSources, Ref, type ReadSource } from '../pd/PdReading';
 // Citations in a document, from the teacher's PD reading, and the reference list made from them.
 
 import { useCiteStyle } from '../lib/citeContext';
+import { deleteWithUndo } from './deleteWithUndo';
 export { CiteStyleContext, useCiteStyle } from '../lib/citeContext';
 
 const strip = (s: ReadSource | Source): Source => {
@@ -56,7 +57,7 @@ function CiteView({ node, updateAttributes, deleteNode, selected, editor }: Node
             <input type="checkbox" checked={!!node.attrs.narrative} onChange={(e) => updateAttributes({ narrative: e.target.checked })} />
             The author is part of the sentence: {inText(src, style, node.attrs.page, true, num)}
           </label>
-          <button type="button" className="btn link small" onClick={deleteNode}>
+          <button type="button" className="btn link small" onClick={() => deleteWithUndo(deleteNode, editor)}>
             Remove the citation
           </button>
         </span>

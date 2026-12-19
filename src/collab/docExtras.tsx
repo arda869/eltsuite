@@ -4,6 +4,7 @@ import './document-windows.css';
 import { PeoplePicker, WinCloseIcon, initialsOf, type PersonOption } from '../components/Window';
 import { Extension, Node, mergeAttributes } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type Editor, type JSONContent, type NodeViewProps } from '@tiptap/react';
+import { deleteWithUndo } from '../editor/deleteWithUndo';
 
 // Collab's Insert and Format additions, as in Google Docs: a date chip, a person chip, bookmarks,
 // special characters, building blocks, and spacing for each paragraph.
@@ -81,7 +82,7 @@ function BookmarkView({ node, editor, updateAttributes, deleteNode }: NodeViewPr
           {editor.isEditable ? <input className="dx-in" defaultValue={node.attrs.label} placeholder="Name the bookmark" aria-label="Bookmark name" autoFocus onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') { updateAttributes({ label: (e.target as HTMLInputElement).value.trim().slice(0, 80) }); setOpen(false); } if (e.key === 'Escape') setOpen(false); }} onBlur={(e) => updateAttributes({ label: e.target.value.trim().slice(0, 80) })} /> : <b>{node.attrs.label || 'Bookmark'}</b>}
           <span className="dx-pop-row">
             <button type="button" className="btn small-btn" onClick={copy}>Copy link</button>
-            {editor.isEditable && <button type="button" className="btn link small" onClick={() => deleteNode()}>Remove</button>}
+            {editor.isEditable && <button type="button" className="btn link small" onClick={() => deleteWithUndo(deleteNode, editor)}>Delete</button>}
           </span>
         </span>
       )}

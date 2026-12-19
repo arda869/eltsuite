@@ -98,9 +98,9 @@ try {
     await preview.waitFor();
     await preview.getByRole('button', { name: 'Close', exact: true }).click();
     assert.ok(await node.evaluate(element => element.classList.contains('ca-at-rest')), 'previewing does not open the card');
-    // ••• holds Remove.
+    // ••• holds Delete.
     await node.getByRole('button', { name: `More for this ${k.label.toLowerCase()}` }).click();
-    await t.getByRole('menuitem', { name: 'Remove' }).waitFor();
+    await t.getByRole('menuitem', { name: 'Delete' }).waitFor();
     await t.keyboard.press('Escape');
 
     // Edit: the items first, then the settings, then what is left to do.

@@ -4820,7 +4820,8 @@ li > .dialogue, li > .dialogue-node { margin: 0 0 6px; }
 .dialogue-node { position: relative; }
 .dlg-tools { position: absolute; left: auto; right: 0; bottom: 100%; z-index: 7; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: max-content; max-width: 100%; padding: 4px 8px 4px 4px; border-radius: 12px; background: var(--paper); box-shadow: 0 0 0 1px var(--hair), 0 6px 18px rgba(51, 48, 44, .12); font: 12px var(--sans); color: var(--muted); opacity: 0; pointer-events: none; transition: opacity .12s; }
 .dialogue-node:hover .dlg-tools, .dialogue-node:focus-within .dlg-tools, .dlg-tools:hover { opacity: 1; pointer-events: auto; transition-delay: 0s; }
-.dlg-tools { transition: opacity .15s .35s; }
+/* The shared hover timing (hoverTiming.ts): hide 300 ms after the pointer leaves, fade over 120 ms. */
+.dlg-tools { transition: opacity .12s .3s; }
 .dlg-tools::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 10px; }
 .dlg-tools .remove { margin-left: 4px; border: 0; background: none; font: 600 11px var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--soft); cursor: pointer; }
 .dlg-names { display: inline-flex; align-items: center; gap: 4px; }
