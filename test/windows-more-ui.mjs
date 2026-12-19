@@ -29,6 +29,11 @@ const signIn = async (page) => {
   await page.waitForFunction(() => !!localStorage.getItem('mockdemo'), null, { timeout: 30000 });
   await page.goto(base + '/dev.html?colleagues&as=teacher');
   await page.waitForFunction(() => localStorage.getItem('mockcolleagues') === '1', null, { timeout: 180000 });
+  // The first pages after the server starts can reload while Vite prepares its modules: let that
+  // settle, then leave the seeding pages so a reload can't seed again under the test.
+  await page.waitForTimeout(3000);
+  await page.goto(base + '/dev.html?as=teacher');
+  await ready(page);
   await page.evaluate(async (owner) => {
     const all = JSON.parse(localStorage.getItem('mockauth')); all.teacher1.email = owner; localStorage.setItem('mockauth', JSON.stringify(all));
     const { doc, setDoc } = await import('/test/mock/firestore.ts'); await setDoc(doc({}, 'aiPilot', 'teacher1'), { enabled: true });
