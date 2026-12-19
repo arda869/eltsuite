@@ -294,7 +294,7 @@ try {
   await presentWin.getByRole('button', { name: 'Dock live answers' }).click();
   // The whole task on paper: the window covers the page, so the task as it prints shows beside the code and follows it.
   await page.goto(`${base}/class/${scene.classId}/lesson/${scene.lessonId}?task=${scene.room}&as=teacher`);
-  await page.evaluate(()=>window.dispatchEvent(new CustomEvent('elt:lesson-view',{detail:'paper'})));
+  await page.locator('.task-list').first().waitFor().then(()=>page.evaluate(()=>(localStorage.setItem('ll.sheetView','1'),window.dispatchEvent(new CustomEvent('elt:lesson-view',{detail:'paper'})))));
   await page.getByRole('button', { name: 'Room problems', exact: false }).first().click();
   await page.getByRole('button', { name: 'SuiteScript', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Edit selected task as SuiteScript…' }).click();
