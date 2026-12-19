@@ -110,6 +110,7 @@ import { PDF_NODES, setPdfQuestions } from '../pdf/PdfNodes';
 import { openMenu } from '../components/ContextMenu';
 import { currentOrg } from '../lib/admin';
 import { PdfPick } from '../pdf/PdfPick';
+import { leaveSelectedNode } from './insertAfter';
 
 // Adds a drag-and-drop gap, and a word bank above the paragraph if the task has none yet.
 function insertDropGap(e: Editor) {
@@ -131,7 +132,7 @@ const flashPreset = (k: InlineKind): Cmd => ({ ...FLASHDECK_CMD, key: k.key, lab
 
 const BLOCK_CMDS: Cmd[] = BLOCKS.map((b) => ({ key: 'b-' + b.key, label: b.label, hint: b.hint, group: 'Blocks', run: (e) => e.chain().focus().insertContent([...b.make(), { type: 'paragraph' }]).run() }));
 
-export const COMMANDS: Cmd[] = [
+const ALL_COMMANDS: Cmd[] = [
   ...COMMUNICATIVE_INSERTS,
   { key: 'gap', label: 'Gap fill', hint: 'A blank inside a sentence', group: 'Questions', run: (e) => e.chain().focus().insertContent(newGap()).run() },
   { key: 'lettergap', label: 'Letter gaps', hint: 'One line per letter, for a word or a whole sentence', group: 'Questions', run: (e) => e.chain().focus().insertContent({ ...newGap(), attrs: { ...newGap().attrs, letters: true } }).run() },
@@ -294,6 +295,8 @@ export const COMMANDS: Cmd[] = [
   { key: 'quote', label: 'Quote', hint: 'Set a passage apart', group: 'Text', run: (e) => e.chain().focus().toggleBlockquote().run() },
   ...BLOCK_CMDS,
 ];
+// Every way of adding (the Add window, /, the question list) adds after a selected part, never in its place.
+export const COMMANDS: Cmd[] = ALL_COMMANDS.map((c) => ({ ...c, run: (e: Editor) => { leaveSelectedNode(e); c.run(e); } }));
 // The names come from the same registry as the teacher's insertion menu.
 const suiteCommandLabel = (key: string) => COMMANDS.find(command => command.key === key)?.label;
 export const SUITE_TYPES: SuiteScriptTypes = Object.fromEntries([
@@ -446,6 +449,7 @@ function ListStart({ editor }: { editor: Editor }) {
 const INLINE_KEYS = ['subst', 'phonchart', 'phoncard', 'phonhow', 'dialogue', 'gap', 'lettergap', 'wordform', 'dropdown', 'drop', 'stress', 'ipa', 'heading', 'list', 'numbered', 'quote'];
 const TOP_ONLY = ['pdf', 'chart', 'map', 'calendar', 'clock', 'clock-show', 'cuecards', 'panels', 'panels-bubbles', 'calendar-q', 'calendar-pair', 'tt-analysis', 'tt-plan', 'tt-observe', 'tt-loop', 'tt-rehearsal', 'tt-exam', 'tt-reflection', 'tt-org', 'column', 'dictcut', 'drawcard', 'wheel', 'boxes', 'board', 'postits', 'reveal', 'linkcard', 'drawboard', 'media', 'upload', 'collab', 'timeline', 'storyboard', ...DG_KINDS.map((k) => 'dg-' + k)];
 export function placeForBlock(e: Editor, c: { key: string; group: string }) {
+  leaveSelectedNode(e);
   if (INLINE_KEYS.includes(c.key)) return;
   const { $from } = e.state.selection;
   let target = 0;
@@ -917,7 +921,7 @@ export function TaskEditor({ content, onChange, places = [], classmates = [], cl
             ['heading', BTN('Heading', editor.isActive('heading'), () => editor.chain().focus().toggleHeading({ level: 3 }).run(), TOOL_FACE.heading)],
             ['bullets', BTN('Bulleted list', editor.isActive('bulletList'), () => editor.chain().focus().toggleBulletList().run(), ICON_LIST)],
             ['numbers', BTN('Numbered list', editor.isActive('orderedList'), () => editor.chain().focus().toggleOrderedList().run(), ICON_OL)],
-            ['table', BTN('Insert a table', editor.isActive('table'), () => editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(), TOOL_FACE.table)],
+            ['table', BTN('Insert a table', editor.isActive('table'), () => (leaveSelectedNode(editor), editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()), TOOL_FACE.table)],
             [
               'definition',
               BTN(
@@ -1010,7 +1014,7 @@ export function TaskEditor({ content, onChange, places = [], classmates = [], cl
         )}
       </div>
       {!sourceMode && picOpen && editor && <PictureDialog editor={editor} classId={classId} initialDesignId={initialDesignId} returnTo={designerReturnTo} onClose={() => { setPicOpen(false); if (initialDesignId) onDesignHandoffDone?.(); }} />}
-      {!sourceMode && pdfOpen && editor && <PdfPick classId={classId} onClose={() => setPdfOpen(false)} onPick={(n) => (setPdfOpen(false), editor.chain().focus().insertContent([n, { type: 'paragraph' }]).run())} />}
+      {!sourceMode && pdfOpen && editor && <PdfPick classId={classId} onClose={() => setPdfOpen(false)} onPick={(n) => (setPdfOpen(false), leaveSelectedNode(editor), editor.chain().focus().insertContent([n, { type: 'paragraph' }]).run())} />}
       {!sourceMode && questionAnchor && <QuestionDropdown
         anchor={questionAnchor}
         commands={COMMANDS.filter(c => QUESTION_SECTIONS.some(s => s.keys.includes(c.key)))}

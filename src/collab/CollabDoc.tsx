@@ -35,6 +35,7 @@ import { HighlightTool } from '../editor/Highlight';
 import { docCommands, DOC_GROUPS, docSections, DOC_NODES, PRON_KEYS, PIC_EVENT, addPictures, pickPictures } from './docKit';
 import { PictureDialog } from '../editor/Picture';
 import { SlashMenu, useSlash, SUITE_TYPES } from '../editor/TaskEditor';
+import { leaveSelectedNode } from '../editor/insertAfter';
 import { isSuiteScript, parseSuiteScript, suiteScriptMessageSafe, toSuiteScript } from '../lib/suiteScript';
 import { suiteScriptCopyNodes } from '../lib/suiteScriptCopy';
 import { resolveSuiteScriptContent } from '../lib/suiteScriptResolve';
@@ -584,7 +585,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   );
   const writing = eff === 'edit' || eff === 'suggest';
   // Insert → Table and Table → Insert table: one list of sizes.
-  const tableSizes = [2, 3, 4, 5].map((cols) => ({ label: `${cols} columns × 3 rows`, icon: 'table', run: () => { editor.chain().focus().insertTable({ rows: 3, cols, withHeaderRow: true }).run(); } }));
+  const tableSizes = [2, 3, 4, 5].map((cols) => ({ label: `${cols} columns × 3 rows`, icon: 'table', run: () => { (leaveSelectedNode(editor), editor).chain().focus().insertTable({ rows: 3, cols, withHeaderRow: true }).run(); } }));
   // The table the cursor is in, for the Table menu.
   const table = (() => { const $f = editor.state.selection.$from; for (let d = $f.depth; d > 0; d--) if ($f.node(d).type.name === 'table') return $f.node(d); return null; })();
   const headingRow = !!table && table.childCount > 0 && table.child(0).childCount > 0 && Array.from({ length: table.child(0).childCount }, (_, i) => table.child(0).child(i)).every((c) => c.type.name === 'tableHeader');
@@ -640,7 +641,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
       <span className="pb-g">
         {B(<UiIcon name="link" size={15} />, editor.isActive('link'), () => setLinkOpen(true), `Link (${keyLabel('Mod+K')})`, editor.state.selection.empty && !editor.isActive('link'))}
         {B(<UiIcon name="picture" size={15} />, false, () => pickPictures(editor), 'Picture')}
-        {B(<SV d="M4 5h16v14H4zM4 10h16M10 10v9" />, editor.isActive('table'), () => editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(), 'Table')}
+        {B(<SV d="M4 5h16v14H4zM4 10h16M10 10v9" />, editor.isActive('table'), () => (leaveSelectedNode(editor), editor).chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(), 'Table')}
       </span>
       <span className="pb-g">
         {gate('definition') !== 'hide' && B(<span className="ne-def">Aa</span>, editor.isActive('definition'), () => setDefOpen(true), 'Definition: select a word, then add its meaning', editor.state.selection.empty && !editor.isActive('definition'))}
@@ -966,7 +967,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
               { left: 'Align left', center: 'Centre', right: 'Align right', justify: 'Justify' }[a],
             ),
           )}
-          {gate('table') !== 'hide' && B(<UiIcon name="task" size={14} />, editor.isActive('table'), () => editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(), 'Insert a table')}
+          {gate('table') !== 'hide' && B(<UiIcon name="task" size={14} />, editor.isActive('table'), () => (leaveSelectedNode(editor), editor).chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(), 'Insert a table')}
           {B(<UiIcon name="picture" size={14} />, false, () => pickPictures(editor), 'Insert a picture')}
           {profileTeacher && <CiteTool editor={editor} />}
           <span className="ne-sep" aria-hidden="true" />
