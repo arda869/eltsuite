@@ -1,8 +1,6 @@
 import { ElementBar, hasElementBar } from '../editor/ElementBar';
 import '../editor/elementsText';
 import '../editor/elementsMore';
-// Tables and lists keep a document's own tools.
-const DOC_OWN_TOOLS = ['table', 'orderedList'] as const;
 import { Toast } from '../components/Window';
 import { DocumentMenuBar } from '../components/DocumentMenuBar';
 import { useDocumentTools } from './DocumentEditingTools';
@@ -83,6 +81,9 @@ import { yXmlFragmentToProsemirrorJSON } from 'y-prosemirror';
 import { PdfPreview } from '../components/PdfPreview';
 import { splitKey, type Responses } from '../lib/questions';
 import { documentSearchCard } from '../coach/documentIndex';
+
+// Tables and lists keep a document's own tools.
+const DOC_OWN_TOOLS = ['table', 'orderedList'] as const;
 
 // A document the class writes together, live: everyone's cursor and name, editing,
 // suggesting (changes others accept or reject) and comments, as in Google Docs.
