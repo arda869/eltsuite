@@ -65,12 +65,12 @@ export async function standaloneLinksGone(s, base) {
 
   // Paper: the lesson as printed pages.
   await p.goto(`${base}/class/${classId}/lesson/${itemId}`);
-  await p.getByRole('radio', { name: 'Paper: the lesson as printed pages' }).click();
+  await p.evaluate(()=>window.dispatchEvent(new CustomEvent('elt:lesson-view',{detail:'paper'})));
   for (const t of TASKS) {
     try { await p.waitForFunction((value) => [...document.querySelectorAll('.sh-hit > div')].some((el) => el.shadowRoot?.textContent?.includes(value)), t.sentence, { timeout: 30000 }); }
     catch { throw Error(`Paper: the page does not show ${t.title} (“${t.sentence}”).`); }
   }
-  await p.getByRole('radio', { name: 'Screen: the lesson on screen' }).click();
+  await p.evaluate(()=>window.dispatchEvent(new CustomEvent('elt:lesson-view',{detail:'screen'})));
 
   // Teaching.
   await p.locator('.mode-btn').click();

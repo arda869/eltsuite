@@ -386,7 +386,8 @@ const J = {
     if (await s.p.locator('.msgs-btn, .dock-faces, .dock-bar .dock-win').count()) throw Error('Messages should hide while you teach live.');
     await s.p.goto(`${BASE}/rooms`);
     await s.p.waitForLoadState('networkidle');
-    if (await s.p.locator('.msgs-btn, .dock-faces, .dock-bar .dock-win').count()) throw Error('Messages should hide in Rooms.');
+    // Rooms is a place like any other: Messages is in its bar.
+    if (!await s.p.locator('.suite-topbar .msgs-btn').count()) throw Error('Rooms should have the Messages button in its bar.');
     return s;
   },
   'Confirmations name what goes, end “You can’t undo this.” and the button names the action': async b => {
@@ -926,7 +927,7 @@ const J = {
       return d;
     });
     await s.p.goto(`${BASE}/class/${demo.classId}/lesson/${demo.itemId}?as=teacher`);
-    await s.p.getByRole('radio', { name: 'Paper: the lesson as printed pages' }).click();
+    await s.p.evaluate(()=>window.dispatchEvent(new CustomEvent('elt:lesson-view',{detail:'paper'})));
     await s.p.getByRole('button', { name: 'SuiteScript source check', exact: false }).first().click();
     const field = s.p.locator('.task-editor .ProseMirror').first();
     await field.waitFor();
@@ -1509,7 +1510,7 @@ const J = {
     if(labels.join(',')!=='1,2,3')throw Error('Editor picture numbers are not sequential: '+labels);
     const tops=await s.p.locator('.task-editor .pic-caption').evaluateAll(xs=>xs.map(x=>x.getBoundingClientRect().top));
     if(Math.max(...tops)-Math.min(...tops)>2)throw Error('Picture descriptions are not aligned: '+tops);
-    await s.p.getByRole('radio',{name:'Paper: the lesson as printed pages'}).click();
+    await s.p.evaluate(()=>window.dispatchEvent(new CustomEvent('elt:lesson-view',{detail:'paper'})));
     await s.p.locator('.sh-left .sh-hit').first().waitFor();
     const sheetCaptions=await s.p.evaluate(()=>{
       const root=document.querySelector('.sh-left .sh-hit > div')?.shadowRoot;
@@ -1519,11 +1520,11 @@ const J = {
     if(Math.max(...sheetCaptions.map(c=>c.box.top))-Math.min(...sheetCaptions.map(c=>c.box.top))>2)throw Error('Worksheet picture descriptions are not aligned: '+JSON.stringify(sheetCaptions));
     if(sheetCaptions.some(c=>parseFloat(c.style.font)<16||c.style.color!=='rgb(57, 53, 47)'))throw Error('Worksheet picture descriptions are too faint: '+JSON.stringify(sheetCaptions));
     await s.p.locator('.sh-left').screenshot({path:'outputs/picture-worksheet-preview.png'});
-    await s.p.getByRole('radio',{name:'Screen: the lesson on screen'}).click();
+    await s.p.evaluate(()=>window.dispatchEvent(new CustomEvent('elt:lesson-view',{detail:'screen'})));
     await s.p.locator('.task-editor .pic-caption').first().fill('A longer picture description that wraps onto several lines');
     const wrappedTops=await s.p.locator('.task-editor .pic-caption').evaluateAll(xs=>xs.map(x=>x.getBoundingClientRect().top));
     if(Math.max(...wrappedTops)-Math.min(...wrappedTops)>2)throw Error('Wrapped descriptions start at different heights: '+wrappedTops);
-    await s.p.getByRole('radio',{name:'Paper: the lesson as printed pages'}).click();
+    await s.p.evaluate(()=>window.dispatchEvent(new CustomEvent('elt:lesson-view',{detail:'paper'})));
     const boxes=await s.p.locator('.task-editor .pic-caption').evaluateAll(xs=>xs.map(x=>({caption:x.getBoundingClientRect().toJSON(),wrapper:x.closest('.node-picture').getBoundingClientRect().toJSON()})));
     for(let i=0;i<boxes.length;i++){
       const {caption,wrapper}=boxes[i];

@@ -27,7 +27,7 @@ export async function liveAnswerMemory(session, base) {
   const {p, ctx} = session;
   const data = await p.evaluate(async () => (await import('/test/landing-seed.ts')).seedLanding());
   await p.goto(base + '/class/' + data.classId + '/lesson/' + data.itemId);
-  await p.getByRole('button', {name:'Editing',exact:true}).click();
+  await p.locator('.mode-btn').click();
   await p.getByRole('menuitemradio', {name:/Teaching/}).click();
   await p.evaluate(async data => {
     const {addGroupSet} = await import('/src/lib/groups.ts');
