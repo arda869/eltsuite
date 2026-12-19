@@ -131,11 +131,11 @@ try {
     'image: opens the picture picker',
   ]);
   assert.equal(result.tested.length, result.menuCount - result.unsupported.length + 3, 'each instantiable menu command and three native fixtures must round-trip');
-  assert.equal(result.labels, 58, 'native type registry changed; review the labelled matrix');
+  assert.equal(result.labels, 65, 'native type registry changed; review the labelled matrix');
   assert.deepEqual(result.unlabelled, [], 'every registered native type must serialize with its menu label');
   assert.deepEqual(result.issues, []);
   assert.equal(catalog.length, 140, 'review changes to the Add catalogue');
-  assert.equal(result.gallery.passed.length, 122, 'every static Add starter must fit the real task schema');
+  assert.equal(result.gallery.passed.length, 130, 'every static Add starter must fit the real task schema');
   assert.deepEqual(result.gallery.issues, []);
   assert.equal(questionCatalog.length, 73, 'review changes to the question picker');
   for (const item of questionCatalog) {
