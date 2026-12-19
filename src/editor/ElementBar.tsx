@@ -101,9 +101,9 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
 
   // The panel belongs to one element: it closes when another is chosen.
   const shownPos = useRef<number | null>(null);
+  shownPos.current = pos;
   useEffect(() => {
     if (panel !== null && pos !== panel) setPanel(null);
-    shownPos.current = pos;
   });
 
   useEffect(() => {
@@ -197,13 +197,21 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
 
   // Follow the element as the page scrolls or the text moves.
   const [place, setPlace] = useState<{ top: number; left: number; hide: boolean } | null>(null);
-  const measure = useCallback(() => {
+  const tries = useRef(0);
+  const measure = useCallback((): void => {
     const p = shownPos.current;
     const bar = barRef.current;
     if (p === null || !bar) return setPlace(null);
     const dom = editor.view.nodeDOM(p) as HTMLElement | null;
-    const r = dom?.getBoundingClientRect?.();
-    if (!r || (!r.width && !r.height)) return setPlace(null);
+    // A node view's outer box can be empty (display: contents) or not laid out yet: use what is inside it,
+    // and look again on the next frame.
+    let r = dom?.getBoundingClientRect?.();
+    if (dom && r && !r.width && !r.height) r = (dom.querySelector('[data-node-view-wrapper]') ?? dom.firstElementChild)?.getBoundingClientRect() ?? r;
+    if (!r || (!r.width && !r.height)) {
+      if (tries.current++ < 30) requestAnimationFrame(() => measure());
+      return setPlace(null);
+    }
+    tries.current = 0;
     const top0 = roof();
     const h = bar.offsetHeight || 36;
     const w = bar.offsetWidth || 200;
