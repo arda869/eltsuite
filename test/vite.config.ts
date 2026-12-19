@@ -13,6 +13,16 @@ const FONTS = fs.readdirSync(path.join(here, 'fonts')).filter((f) => f.endsWith(
 const harness = (): Plugin => ({
   name: 'harness',
   configureServer(s) {
+    // Reopening each saved investigation can exhaust the browser’s request limit.
+    // Only reuse source modules after validation on the fixed CI fixture for this check.
+    if (process.env.CI && s.config.server.port === 5201) {
+      s.middlewares.use((req, res, next) => {
+        if (req.url?.startsWith('/src/') && req.headers['if-none-match']) {
+          res.setHeader('Cache-Control', 'private, max-age=300');
+        }
+        next();
+      });
+    }
     s.middlewares.use('/_fonts', (req, res) => {
       const f = path.join(here, 'fonts', path.basename(req.url ?? ''));
       if (fs.existsSync(f)) {
