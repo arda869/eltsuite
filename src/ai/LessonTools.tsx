@@ -2,6 +2,7 @@ import { LocalActivityMode } from '../communicative/LocalActivity';
 import { NSelect } from '../components/Select';
 import { teacherPanel } from '../ai/teacherPanel';
 import { AiButton } from '../components/AiMark';
+import { AiSteps } from '../components/AiSteps';
 import { AiActions, AiDraft, AiExamples, AiField, AiMore, AiNotice, AiUses, AiWorking } from './kit';
 import { creditNote } from '../components/Window';
 import { useAiActivity } from '../components/AiActivity';
@@ -90,6 +91,7 @@ function LessonToolDialogPanel({classId,itemId,taskId,mode,onClose,onApplied,onB
   {!pending&&!busy&&!ready&&<AiButton className="btn primary" disabled={mode!=='answers'&&!selected&&!direction.trim()} credits={1} onClick={()=>void start('generate')}>{mode==='edit'?'Preview changes':mode==='answers'?'Fill in missing answers':mode==='differentiate'?'Make the version':'Make the activity'}</AiButton>}
   {ready&&!appliedRequest&&<button type="button" className="btn primary" disabled={!applyReady} onClick={()=>void apply()}>{applyLabel}</button>}
  </>;
+ const jobSteps=mode==='answers'?['Reading the lesson','Solving each question','Checking the answers']:['Reading the lesson','Writing the activity','Checking it and solving the key'];
  const waiting=!busy&&!error&&!result&&!pending&&!appliedRequest;
  return <LocalActivityMode.Provider value={true}><AIActionWindow title={onBlank?'Make an activity':labels[mode]} lede={onBlank?'Start blank, import material, or get ideas for the next activity.':lede} onClose={onClose} onMinimise={activity.minimise} minimised={activity.minimised} closeDisabled={busy}
   note={busy?'Working… Your lesson stays as it is until you apply the result.':ready?(appliedRequest?'Changes applied.':'Nothing changes until you apply.'):pending?'Your draft is saved.':startNote}
@@ -116,9 +118,10 @@ function LessonToolDialogPanel({classId,itemId,taskId,mode,onClose,onApplied,onB
  {appliedRequest&&<AiNotice kind="info" action={()=>void undo()} actionLabel={busy?'Undoing…':'Undo changes'} actionDisabled={busy}>Changes applied. You can undo them here while the activity remains unchanged. The original is also in its saved versions.</AiNotice>}
  {waiting&&<p className="wn-see-empty">{mode==='answers'?'The answers we find appear here for you to check.':mode==='edit'?'Your changes appear here, beside the activity as it is now.':'Your draft appears here.'} Nothing changes until you apply.</p>}
  {result?.ideas&&!ready&&<div className="lesson-tool-ideas" role="group" aria-label="Suggested options">{result.ideas.map((idea,i)=><button key={i} type="button" aria-pressed={selected===idea} className={'lesson-tool-idea '+(selected===idea?'selected':'')} disabled={busy} onClick={()=>setSelected(idea)}><small>{idea.kind==='support'?'More support':idea.kind==='challenge'?'More challenge':'Option '+(i+1)}</small><strong>{idea.title}</strong><span>{idea.reason}</span><span className="lesson-tool-idea-direction">{idea.direction}</span></button>)}</div>}
- {busy&&<AiWorking title={result&&ready?'Saving your reviewed changes…':pending?.step==='ideas'||(!pending&&mode!=='answers'&&!selected&&!direction.trim())?'Thinking of options…':'Preparing your draft…'} detail="Your lesson stays unchanged until you apply the result. You can minimise this panel while you work." steps={mode==='answers'?['Reading the lesson','Solving each question','Checking the answers']:['Reading the lesson','Writing the activity','Checking it and solving the key']} />}
+ {busy&&<AiWorking title={result&&ready?'Saving your reviewed changes…':pending?.step==='ideas'||(!pending&&mode!=='answers'&&!selected&&!direction.trim())?'Thinking of options…':'Preparing your draft…'} detail="Your lesson stays unchanged until you apply the result. You can minimise this panel while you work." steps={jobSteps} step={1} />}
  {pending&&!busy&&!result&&<AiNotice kind="info" action={()=>void recover()} actionLabel="Check progress">{pending.step==='ideas'?'Options are still being prepared in the background. This panel updates when they’re ready.':'Your draft is saved and still being prepared.'}</AiNotice>}
- {error&&<AiNotice kind="error" action={retry} actionDisabled={busy}>{error}</AiNotice>}
+ {error&&!busy&&<AiSteps state="error" title="This didn’t finish" error={error} steps={jobSteps} step={1} onRetry={retry} />}
+ {ready&&!busy&&!appliedRequest&&!error&&<AiSteps state="done" title="Your draft is ready" detail="Check it below. Nothing changes until you apply it." steps={jobSteps} />}
  {result?.issues?.map((issue,i)=><AiNotice kind="info" key={i}>{issue}</AiNotice>)}
  {result?.entries&&<AiDraft title={`${result.entries.length} missing ${result.entries.length===1?'answer':'answers'} prepared`} note="Existing answers stay unchanged. Uncheck suggestions you don’t want, and edit any answer before adding it.">
   <details className="answer-existing"><summary>Existing answers · kept as they are</summary>{originals.map(task=><section key={task.id}><strong>{task.title}</strong><ul>{Object.entries(task.key).filter(([,key])=>hasAnswer(key)).map(([id,key])=><li key={id}>{answerText(key as unknown as Record<string,unknown>,questionIn(task.content,id))}</li>)}</ul></section>)}</details>

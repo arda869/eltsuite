@@ -30,8 +30,10 @@ const paths: Record<string, string> = {
   wide: 'M2 5h20v14H2zM12 5v14',
   ownai: 'M4 5h11v8H8l-4 3zM20 9v8l-3-2h-5v-2',
   preview: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0',
+  file: 'M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6',
 };
 export function SuiteScriptIcon({ name, size = 17 }: { name: string; size?: number }) {
+  if (name === 'more') return <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>;
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={paths[name] ?? paths.task} /></svg>;
 }
 export type SuiteScriptAction = { id: string; label: string; shortcut?: string; run: () => void; disabled?: boolean };

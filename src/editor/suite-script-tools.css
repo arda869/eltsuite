@@ -4,7 +4,9 @@
 .ss-command-palette [role=listbox] { display: grid; padding-top: 8px; }
 .ss-command-palette button { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 38px; padding: 8px 10px; border: 0; border-radius: 6px; background: transparent; color: inherit; text-align: left; cursor: pointer; }
 .ss-command-palette button[aria-selected=true] { background: #51405f; }
-.ss-command-palette kbd { color: #c2b5cf; font: 11px ui-monospace, monospace; }
+/* Key labels: light text on their own dark key, at least 7:1 on the palette and on a chosen row (WCAG AA and more). */
+.ss-command-palette kbd { flex: none; min-width: 0; height: 22px; padding: 0 7px; border: 1px solid #8a7b99; border-bottom-width: 2px; border-radius: 5px; background: #1c1922; color: #f4eff9; font: 600 11.5px ui-monospace, monospace; letter-spacing: 0; }
+.ss-command-palette button[aria-selected=true] kbd { border-color: #b4a3c4; background: #2a2433; }
 .ss-popout-body { margin: 0; background: #201d27; }
 .ss-popout-body #live-popout-root { height: 100dvh; }
 .ss-popout-body .ss-source, .ss-popout-body .sss-dialog, .ss-popout-body .sss-inline { width: 100%; height: 100dvh; max-height: none; border: 0; border-radius: 0; }

@@ -48,8 +48,9 @@ try {
   await page.getByRole('button', { name: 'Room problems', exact: false }).first().click();
 
   // 4.27: the window covers the page; only Pop out and Close at the top right; Find, folding, minimap, problems.
-  await page.getByRole('button', { name: 'SuiteScript', exact: true }).click();
-  await page.getByRole('menuitem', { name: 'Edit selected task as SuiteScript…' }).click();
+  // The SuiteScript button opens the whole lesson; a single task opens from its editor’s menu.
+  await page.locator('.task-editor .ProseMirror').first().click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Edit whole task as SuiteScript' }).click();
   const editor = page.getByRole('region', { name: 'Edit task as SuiteScript' });
   const source = editor.getByRole('textbox', { name: 'SuiteScript source' });
   await source.waitFor();
@@ -296,8 +297,9 @@ try {
   await page.goto(`${base}/class/${scene.classId}/lesson/${scene.lessonId}?task=${scene.room}&as=teacher`);
   await page.getByRole('radio', { name: 'Paper: the lesson as printed pages' }).click();
   await page.getByRole('button', { name: 'Room problems', exact: false }).first().click();
-  await page.getByRole('button', { name: 'SuiteScript', exact: true }).click();
-  await page.getByRole('menuitem', { name: 'Edit selected task as SuiteScript…' }).click();
+  // The SuiteScript button opens the whole lesson; a single task opens from its editor’s menu.
+  await page.locator('.task-editor .ProseMirror').first().click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Edit whole task as SuiteScript' }).click();
   const paperEditor = page.getByRole('region', { name: 'Edit task as SuiteScript' });
   const paperSource = paperEditor.getByRole('textbox', { name: 'SuiteScript source' });
   await paperSource.waitFor();
