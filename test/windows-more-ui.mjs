@@ -115,7 +115,7 @@ try {
   await pdf.waitFor({ state: 'detached' });
   pass('Add a PDF: the picker, Tab inside, Escape');
   await intoTask(p);
-  await fromGallery('Image', 'Add picture');
+  await fromGallery('Picture', 'Add picture');
   const pictures = p.getByRole('dialog', { name: 'Add pictures', exact: true });
   await pictures.getByRole('tab').first().waitFor();
   await shot(p, '5.03-add-pictures');

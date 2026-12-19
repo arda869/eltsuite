@@ -1,7 +1,8 @@
 import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
-import { useEffect, useRef, useState } from 'react';
-import { usePopPos } from './usePopPos';
+import { useState } from 'react';
+import { registerElement, type ElementProps } from './elementKinds';
+import { ElementPanel, PHint } from './ElementPanel';
 import { CHARTS, findSound, howMade, KIND_NAME, type Accent, type Phoneme } from '../lib/phonemes';
 import { playSound } from '../lib/phonAudio';
 import { auth } from '../lib/firebase';
@@ -274,100 +275,81 @@ function Picker({ accent, value, onPick }: { accent: Accent; value?: string; onP
   );
 }
 
-function AccentSeg({ v, set }: { v: Accent; set: (a: Accent) => void }) {
-  return (
-    <span className="seg small-seg" role="radiogroup" aria-label="Accent">
-      {(['RP', 'GA'] as const).map((a) => (
-        <button key={a} type="button" role="radio" aria-checked={v === a} className={v === a ? 'on' : ''} onClick={() => set(a)}>
-          {CHARTS[a].name}
-        </button>
-      ))}
-    </span>
-  );
-}
+const keepAccent = (a: string) => {
+  try {
+    localStorage.setItem('ll.phAccent', a);
+  } catch {
+    /* fine */
+  }
+};
+const ACCENT_CHOICE = (node: ElementProps['node'], update: ElementProps['update']) => ({
+  type: 'seg' as const,
+  label: 'Accent',
+  value: node.attrs.accent === 'GA' ? 'GA' : 'RP',
+  options: (['RP', 'GA'] as const).map((a) => ({ value: a, label: CHARTS[a].name })),
+  set: (v: string) => (keepAccent(v), update({ accent: v })),
+});
 
-function usePop(initial: boolean) {
-  const [open, setOpen] = useState(initial);
-  const ref = useRef<HTMLSpanElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as globalThis.Node) && setOpen(false);
-    document.addEventListener('mousedown', close);
-    return () => document.removeEventListener('mousedown', close);
-  }, [open]);
-  return { open, setOpen, ref };
-}
-
-function ChartView({ node, updateAttributes, selected }: NodeViewProps) {
-  const { open, setOpen, ref } = usePop(false);
-  // The settings open under the Edit button, not above the whole chart.
-  const btn = useRef<HTMLButtonElement>(null);
-  const style = usePopPos(btn, open, 330);
+// A phonemic chart is a block of its own: it sits on its own line, and its bar sets the accent and
+// which sounds it shows.
+function ChartView({ node, selected }: NodeViewProps) {
   const a = node.attrs as { accent: Accent; part: ChartPart; by: string };
   return (
-    <NodeViewWrapper as="span" className={'ph-node' + (selected ? ' is-selected' : '')} ref={ref}>
-      <span contentEditable={false} onDoubleClick={() => setOpen(true)}>
+    <NodeViewWrapper as="span" className={'ph-node ph-chart-node' + (selected ? ' is-selected' : '')}>
+      <span contentEditable={false}>
         <PhonChart accent={a.accent} part={a.part} by={a.by} />
-        <button ref={btn} type="button" className="ph-edit" onClick={() => setOpen((o) => !o)} aria-label="Chart settings">
-          Edit
-        </button>
       </span>
-      {open && (
-        <span className="gap-pop ph-pop" contentEditable={false} style={style}>
-          <span className="pop-type">Phonemic chart</span>
-          <AccentSeg v={a.accent} set={(v) => updateAttributes({ accent: v })} />
-          <span className="seg small-seg" role="radiogroup" aria-label="Which sounds">
-            {([
-              ['all', 'All'],
-              ['vowels', 'Vowels'],
-              ['diphs', 'Diphthongs'],
-              ['cons', 'Consonants'],
-            ] as const).map(([k, l]) => (
-              <button key={k} type="button" role="radio" aria-checked={a.part === k} className={a.part === k ? 'on' : ''} onClick={() => updateAttributes({ part: k })}>
-                {l}
-              </button>
-            ))}
-          </span>
-          <span className="hint">Learners tap a sound to hear it.</span>
-        </span>
-      )}
     </NodeViewWrapper>
   );
 }
+registerElement('phonChart', {
+  name: 'Phonemic chart',
+  choices: ({ node, update }) => [
+    ACCENT_CHOICE(node, update),
+    {
+      type: 'seg',
+      label: 'Which sounds',
+      value: node.attrs.part ?? 'all',
+      options: [
+        { value: 'all', label: 'All' },
+        { value: 'vowels', label: 'Vowels' },
+        { value: 'diphs', label: 'Diphthongs' },
+        { value: 'cons', label: 'Consonants' },
+      ],
+      set: (v) => update({ part: v }),
+    },
+  ],
+});
 
-function CardView({ node, updateAttributes, selected }: NodeViewProps) {
+function CardView({ node, selected }: NodeViewProps) {
   const a = node.attrs as { sound: string; accent: Accent; kind: CardKind; by: string };
-  const { open, setOpen, ref } = usePop(!a.sound);
-  const style = usePopPos(ref, open, 330);
   const p = a.sound ? findSound(a.accent, a.sound) : undefined;
   return (
-    <NodeViewWrapper as="span" className={'ph-node' + (selected ? ' is-selected' : '')} ref={ref}>
+    <NodeViewWrapper as="span" className={'ph-node' + (selected ? ' is-selected' : '')}>
       <span contentEditable={false}>
         {p ? <SoundCard p={p} accent={a.accent} by={a.by} kind={a.kind} /> : <span className="ph-card ph-empty">Choose a sound</span>}
-        <button type="button" className="ph-edit" onClick={() => setOpen((o) => !o)} aria-label="Card settings">
-          Edit
-        </button>
       </span>
-      {open && (
-        <span className="gap-pop ph-pop" contentEditable={false} style={style}>
-          <span className="pop-type">Sound card</span>
-          <AccentSeg v={a.accent} set={(v) => updateAttributes({ accent: v })} />
-          <span className="seg small-seg" role="radiogroup" aria-label="Card">
-            {([
-              ['sound', 'The sound'],
-              ['how', 'How it is made'],
-            ] as const).map(([k, l]) => (
-              <button key={k} type="button" role="radio" aria-checked={a.kind === k} className={a.kind === k ? 'on' : ''} onClick={() => updateAttributes({ kind: k })}>
-                {l}
-              </button>
-            ))}
-          </span>
-          <Picker accent={a.accent} value={a.sound} onPick={(s) => updateAttributes({ sound: s.id })} />
-        </span>
-      )}
     </NodeViewWrapper>
   );
 }
+registerElement('phonCard', {
+  name: (n) => (n.attrs.kind === 'how' ? 'How a sound is made' : 'Sound card'),
+  choices: ({ node, update }) => [
+    ACCENT_CHOICE(node, update),
+    { type: 'seg', label: 'Card', value: node.attrs.kind === 'how' ? 'how' : 'sound', options: [{ value: 'sound', label: 'The sound' }, { value: 'how', label: 'How it is made' }], set: (v) => update({ kind: v }) },
+  ],
+  empty: (n) => !n.attrs.sound,
+  Panel: ({ node, update }) => (
+    <ElementPanel
+      sound={
+        <>
+          <PHint>Choose the sound for the card.</PHint>
+          <Picker accent={node.attrs.accent === 'GA' ? 'GA' : 'RP'} value={node.attrs.sound} onPick={(s) => update({ sound: s.id })} />
+        </>
+      }
+    />
+  ),
+});
 
 const attrs = (o: Record<string, string>) => () => Object.fromEntries(Object.entries(o).map(([k, d]) => [k, { default: d }]));
 export const PhonChartNode = Node.create({

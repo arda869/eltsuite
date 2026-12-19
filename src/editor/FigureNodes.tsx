@@ -2,8 +2,6 @@ import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { NSelect } from '../components/Select';
-import { Grip } from './nodes';
 import { newId } from '../lib/tasks';
 import { drawFigure, type ChartFigure, type Figure, type MapFigure } from '../design/figures';
 import { blankChart, blankMap, CHART_PRESETS, cloneFigure, MAP_PRESETS } from '../design/figureTemplates';
@@ -13,7 +11,7 @@ import type { El } from '../design/model';
 import type { Ctx } from '../design/Editor';
 import '../design/figures.css';
 import './figure-nodes.css';
-import { deleteWithUndo } from './deleteWithUndo';
+import { elementAct, registerElement, useElementAct } from './elementKinds';
 
 // Charts and maps as their own elements in a task, a lesson, a Collab document or a Resource Hub
 // resource. They use the same drawing as Designer, so they are sharp on screen and on paper.
@@ -73,35 +71,16 @@ export function FigureBlock({ figure, caption }: { figure?: Figure; caption?: st
 const asEl = (figure: Figure) => ({ id: 'inline', t: 'figure', figure } as unknown as El);
 const inlineCtx = { d: { id: '' }, imgs: new Map() } as unknown as Ctx;
 
-function FigureView({ node, updateAttributes, deleteNode, editor, getPos, selected }: NodeViewProps) {
+function FigureView({ node, updateAttributes, editor, getPos, selected }: NodeViewProps) {
   const kind = node.type.name as 'chart' | 'map';
   const figure = node.attrs.figure as Figure | undefined;
   const fig = figure && figure.kind === kind ? figure : kind === 'chart' ? blankChart() : blankMap();
   const [editing, setEditing] = useState(false);
-  const presets = kind === 'chart' ? CHART_PRESETS : MAP_PRESETS;
+  useElementAct(getPos, { edit: () => setEditing(true) });
   const set = (patch: Partial<El>) => { if (patch.figure) updateAttributes({ figure: cloneFigure(patch.figure as Figure) }); };
   const stop = (e: React.KeyboardEvent) => e.stopPropagation();
-  const name = kind === 'chart' ? 'Chart' : 'Map';
   return (
     <NodeViewWrapper className={'block-node fig-node' + (selected ? ' is-selected' : '')} contentEditable={false}>
-      <div className="mcq-tools">
-        <Grip editor={editor} getPos={getPos} />
-        <span className="block-label">{name}</span>
-        {kind === 'chart' && (
-          <NSelect value={(fig as ChartFigure).chart} aria-label="Chart type" onChange={(e) => updateAttributes({ figure: { ...fig, chart: e.target.value as ChartFigure['chart'] } })}>
-            <option value="bars">Bar chart</option>
-            <option value="lines">Line graph</option>
-            <option value="pie">Pie chart</option>
-            <option value="table">Table</option>
-          </NSelect>
-        )}
-        <NSelect value="" aria-label={`Start from a ready-made ${kind}`} onChange={(e) => { const p = presets.find((x) => x.id === e.target.value); if (p) updateAttributes({ figure: cloneFigure(p.figure) }); }}>
-          <option value="">Start from a ready-made {kind}…</option>
-          {presets.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-        </NSelect>
-        {editor.isEditable && <button type="button" className="btn small-btn fig-edit" onClick={() => setEditing(true)}>{kind === 'chart' ? 'Edit the data' : 'Edit the map'}</button>}
-        <button type="button" className="remove" style={{ marginLeft: 'auto' }} onClick={() => deleteWithUndo(deleteNode, editor)}>Delete</button>
-      </div>
       <button type="button" className="fig-preview" onClick={() => editor.isEditable && setEditing(true)} aria-label={`Edit this ${kind}`}>
         <FigureCanvas figure={fig} />
       </button>
@@ -135,3 +114,20 @@ const figureNode = (name: 'chart' | 'map') => Node.create({
 
 export const ChartNode = figureNode('chart');
 export const MapNode = figureNode('map');
+
+for (const kind of ['chart', 'map'] as const)
+  registerElement(kind, {
+    name: kind === 'chart' ? 'Chart' : 'Map',
+    choices: ({ node, pos, update }) => {
+      const figure = node.attrs.figure as Figure | undefined;
+      const fig = figure && figure.kind === kind ? figure : kind === 'chart' ? blankChart() : blankMap();
+      const presets = kind === 'chart' ? CHART_PRESETS : MAP_PRESETS;
+      return [
+        ...(kind === 'chart'
+          ? [{ type: 'select' as const, label: 'Chart type', value: (fig as ChartFigure).chart, options: [{ value: 'bars', label: 'Bar chart' }, { value: 'lines', label: 'Line graph' }, { value: 'pie', label: 'Pie chart' }, { value: 'table', label: 'Table' }], set: (v: string) => update({ figure: { ...fig, chart: v as ChartFigure['chart'] } }) }]
+          : []),
+        { type: 'button' as const, label: kind === 'chart' ? 'Edit the data' : 'Edit the map', run: () => elementAct(pos, 'edit') },
+        { type: 'select' as const, label: `Start from a ready-made ${kind}`, value: '', options: [{ value: '', label: `Start from a ready-made ${kind}…` }, ...presets.map((p) => ({ value: p.id, label: p.name }))], set: (v: string) => { const p = presets.find((x) => x.id === v); if (p) update({ figure: cloneFigure(p.figure) }); } },
+      ];
+    },
+  });

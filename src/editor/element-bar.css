@@ -1,0 +1,65 @@
+/* One bar and one Settings panel for every element in a task (src/editor/ElementBar.tsx).
+   The bar is built like the instruction's bar (.instr-bar): 36 px tall, 26 px buttons, no pointer. */
+.el-bar { width: max-content; max-width: calc(100vw - 16px); position: fixed; z-index: 61; box-sizing: border-box; display: flex; align-items: center; gap: 2px; height: 36px; padding: 4px; border: 1px solid var(--hair-strong); border-radius: 10px; background: var(--paper); box-shadow: 0 4px 16px rgba(30, 26, 20, .12); font: 400 12px var(--sans); color: var(--ink); white-space: nowrap; overflow-x: auto; scrollbar-width: none; }
+.el-bar::-webkit-scrollbar { display: none; }
+.el-bar .ne-btn { height: 26px; min-width: 26px; padding: 0 8px; display: inline-flex; align-items: center; justify-content: center; gap: 4px; flex: none; border-radius: 6px; font: 600 12px var(--sans); color: var(--muted); }
+.el-bar .ne-btn:hover:not(:disabled) { background: var(--surface); color: var(--ink); }
+.el-bar .ne-btn.on { background: var(--tint, var(--surface)); color: var(--accent-text, var(--ink)); }
+.el-bar .ne-btn:disabled { opacity: .4; cursor: default; }
+.el-grip { flex: none; display: inline-grid; place-items: center; width: 22px; height: 26px; border-radius: 6px; color: var(--soft); cursor: grab; touch-action: none; }
+.el-grip:hover, .el-grip:focus-visible { background: var(--surface); color: var(--ink); }
+.el-name { flex: none; padding: 0 8px 0 4px; font-weight: 700; color: var(--ink); }
+.el-bseg { flex: none; display: inline-flex; align-items: center; gap: 1px; height: 26px; border-radius: 7px; background: var(--surface); }
+.el-bseg .ne-btn { font-weight: 500; }
+.el-bseg .ne-btn.on { background: var(--paper); color: var(--ink); font-weight: 700; box-shadow: 0 1px 2px rgba(51, 48, 44, .14); }
+.el-bar .sel.el-bsel { flex: none; height: 26px; min-height: 26px; padding: 0 8px; border-radius: 6px; font-size: 12px; }
+.el-settings .ui-chevron { margin-left: 2px; }
+.el-more { font-size: 16px !important; letter-spacing: .04em; }
+.el-bar .el-toggle.on { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent-text, var(--accent)); }
+
+.el-panel { position: fixed; z-index: 62; box-sizing: border-box; width: 360px; max-width: calc(100vw - 16px); overflow: auto; overscroll-behavior: contain; padding: 4px 16px 12px; border: 1px solid var(--hair-strong); border-radius: 12px; background: var(--paper); box-shadow: 0 10px 30px rgba(30, 26, 20, .16); font: 400 13px var(--sans); color: var(--ink); text-align: left; white-space: normal; }
+.el-sec { padding: 12px 0 0; }
+.el-sec + .el-sec { margin-top: 12px; border-top: 1px solid var(--hair); }
+.el-sec-title { margin: 0 0 8px; font: 700 12px var(--sans); letter-spacing: 0; text-transform: none; color: var(--muted); }
+.el-sec-body { display: flex; flex-direction: column; gap: 8px; }
+.el-more-toggle { display: flex; align-items: center; justify-content: space-between; width: 100%; height: 36px; padding: 0; border: 0; background: transparent; font: 700 12px var(--sans); color: var(--muted); cursor: pointer; }
+.el-sec-more { padding-top: 0; }
+.el-sec-more .el-sec-body { padding-bottom: 4px; }
+.el-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.el-label { font-size: 12px; color: var(--muted); }
+.el-panel input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="range"]):not(.sel-q), .el-panel .sel, .el-panel select { box-sizing: border-box; width: 100%; height: 36px; min-height: 36px; padding: 0 10px; border: 1px solid var(--hair-strong); border-radius: 8px; background: var(--paper); font: 400 13px var(--sans); color: var(--ink); }
+.el-panel textarea { box-sizing: border-box; width: 100%; min-height: 72px; padding: 8px 10px; border: 1px solid var(--hair-strong); border-radius: 8px; font: 400 13px var(--sans); color: var(--ink); resize: vertical; }
+.el-panel .btn, .el-panel .small-btn { box-sizing: border-box; height: 36px; min-height: 36px; }
+.el-panel .el-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.el-panel .el-row > .el-field { flex: 1 1 120px; }
+.el-check { display: flex; align-items: center; gap: 10px; min-height: 36px; font-size: 13px; color: var(--ink); cursor: pointer; }
+.el-check input { width: 16px; height: 16px; margin: 0; flex: none; accent-color: var(--ink); }
+.el-seg { box-sizing: border-box; display: flex; gap: 2px; height: 36px; padding: 2px; border-radius: 8px; background: var(--surface); }
+.el-seg button { flex: 1 1 auto; min-width: 0; height: 32px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; font: 500 12px var(--sans); color: var(--muted); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.el-seg button.on { background: var(--paper); color: var(--ink); font-weight: 700; box-shadow: 0 1px 2px rgba(51, 48, 44, .12); }
+.el-hint { margin: 0; font-size: 12px; line-height: 1.45; color: var(--muted); }
+.el-panel .error { font-size: 12px; }
+
+/* Short content is typed where learners see it: answers in the gap, IPA between its slashes. */
+.gap-chip.is-editing, .drop-chip.is-editing { padding: 0 2px; background: var(--paper-soft, var(--surface)); border-bottom: 1.5px solid var(--accent); }
+.gap-in { box-sizing: content-box; height: 1.4em; min-width: 4ch; max-width: 40ch; padding: 0 2px; border: 0; background: transparent; font: inherit; color: var(--right, var(--ink)); text-align: center; outline: none; }
+.ipa-chip.is-editing { display: inline-flex; align-items: center; background: var(--surface); }
+.ipa-chip.is-editing .ipa-input { display: inline-flex; border-bottom: 1.5px solid var(--accent); padding-bottom: 0; }
+.ipa-chip.is-editing .ipa-input input { box-sizing: content-box; height: 1.4em; min-width: 4ch; border: 0; padding: 0 2px; background: transparent; font: 1em var(--ipa-font, var(--serif)); color: var(--ink); outline: none; }
+.ipa-keys { box-sizing: border-box; width: 440px; max-width: calc(100vw - 16px); padding: 12px; border: 1px solid var(--hair-strong); border-radius: 12px; background: var(--paper); box-shadow: 0 10px 30px rgba(30, 26, 20, .16); font-family: var(--sans); line-height: 1.3; }
+.el-panel .el-swatches { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.el-panel .el-swatches .hl-sw, .el-panel .el-swatches .hl-none { width: 28px; height: 28px; }
+/* A phonemic chart is a block: on a line of its own, full width. */
+.ph-chart-node { display: block; }
+.stress-chip.is-editing { border-bottom: 1.5px solid var(--accent); background: var(--surface); }
+.subs.is-editing { vertical-align: middle; }
+.subs-in { box-sizing: border-box; display: block; min-width: 10ch; padding: 2px 6px; border: 0; background: var(--surface); font: inherit; line-height: 1.35; resize: none; outline: none; }
+/* A sound or video in a line shows as a chip while you edit; learners see the player. */
+.im-chip { display: inline-flex; align-items: center; gap: 4px; max-width: 240px; height: 26px; padding: 0 8px; margin: 0 2px; vertical-align: middle; border: 1px solid var(--hair-strong); border-radius: 13px; background: var(--surface); font: 500 13px var(--sans); color: var(--ink); cursor: pointer; text-indent: 0; }
+.im-chip .im-chip-t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.im-chip.is-selected { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* Where the element bar shows, it carries each element's one grip; older heads drop theirs. */
+.ProseMirror.has-el-bar .grip { display: none; }
+/* Random pick keeps its own insides; its name, Show as and Delete move to the bar. */
+.ProseMirror.has-el-bar .pick-node > .pick-tools { display: none; }
+.el-panel .ap-chip { box-sizing: border-box; height: 36px; }

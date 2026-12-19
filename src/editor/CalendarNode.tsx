@@ -2,7 +2,6 @@ import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
 import { useMemo, useState } from 'react';
 import { NSelect } from '../components/Select';
-import { Grip } from './nodes';
 import { newId } from '../lib/tasks';
 import { normalise } from '../lib/questions';
 import { calAttrs, calDays, calResponse, calTimes, newCalendar, pad, SHORT, slotLabel, timeLabel, WEEKDAYS, type CalAttrs, type CalKey, type CalResponse, type CalSlot, type CalView } from '../lib/calendar';
@@ -22,7 +21,7 @@ import './calendar.css';
 import { Grid, type CellProps } from './CalendarGrid';
 import { CalendarPair, PairWeeks, type PairContext } from './CalendarPair';
 import { isPair, pairFree, pairIssues, pairLength, pairShared, pairSlotLabel, slotId } from '../lib/calendarPair';
-import { deleteWithUndo } from './deleteWithUndo';
+import { registerElement } from './elementKinds';
 const slotsAt = <T extends { day: number; time: string }>(slots: T[], c: CellProps): T[] => slots.filter(s => s.day === c.day && (s.time === c.time || (!c.time && !s.time)));
 
 // Learners ----------------------------------------------------------------------------
@@ -92,7 +91,7 @@ function CalendarSlots({ attrs, value, onChange, disabled, result, hideAnswers, 
 
 const list = (s: string) => s.split(/[,;\n]/).map(x => x.trim()).filter(Boolean);
 
-function CalendarView({ node, updateAttributes, deleteNode, editor, getPos, selected }: NodeViewProps) {
+function CalendarView({ node, updateAttributes, selected }: NodeViewProps) {
   const a = calAttrs(node.attrs);
   const [sel, setSel] = useState<string | null>(null);
   const [tab, setTab] = useState<'setup' | 'key'>('setup');
@@ -119,15 +118,6 @@ function CalendarView({ node, updateAttributes, deleteNode, editor, getPos, sele
   );
   return (
     <NodeViewWrapper className={'block-node cal-node' + (selected ? ' is-selected' : '')} contentEditable={false}>
-      <div className="mcq-tools">
-        <Grip editor={editor} getPos={getPos} />
-        <span className="block-label">Calendar</span>
-        <span className="seg small-seg" role="radiogroup" aria-label="What learners do">
-          {([['read', 'Read only'], ['slots', 'Fill the slots'], ['create', 'Add events']] as const).map(([k, l]) => <button key={k} type="button" role="radio" aria-checked={a.mode === k && !pair} className={a.mode === k && !pair ? 'on' : ''} onClick={() => set({ mode: k, pair: a.pair ? { free: pairFree(a), off: true } : null })}>{l}</button>)}
-          <button type="button" role="radio" aria-checked={pair} className={pair ? 'on' : ''} onClick={() => set({ mode: 'slots', view: a.view === 'month' ? 'week' : a.view, pair: { free: pairFree(a) } })}>Find a time together</button>
-        </span>
-        <button type="button" className="remove" style={{ marginLeft: 'auto' }} onClick={() => deleteWithUndo(deleteNode, editor)}>Delete</button>
-      </div>
       <input className="cal-title-in" value={a.title} placeholder="Title, for example: My week" aria-label="Calendar title" onChange={e => set({ title: e.target.value })} onKeyDown={stop} />
       <div className="cal-settings">
         <label>View<NSelect value={a.view} onChange={e => set({ view: e.target.value as CalView })}><option value="day">Day</option><option value="week">Week</option>{!pair && <option value="month">Month</option>}</NSelect></label>
@@ -236,3 +226,20 @@ export function calendarPaperHtml(attrs: Record<string, unknown>, n?: number): s
   }
   return `<div class="cal-p">${title}<table class="cal-p-week"><thead><tr><th></th>${days.map(d => `<th>${esc(a.view === 'day' ? d.label : d.short)}</th>`).join('')}</tr></thead><tbody>${times.map(t => `<tr><th>${esc(timeLabel(t))}</th>${days.map((_, i) => `<td>${cell(i, t)}</td>`).join('')}</tr>`).join('')}</tbody></table>${a.mode === 'create' ? '<p class="cal-p-how">Write your events in the calendar.</p>' : ''}</div>`;
 }
+
+registerElement('calendar', {
+  name: 'Calendar',
+  choices: ({ node, update }) => {
+    const a = calAttrs(node.attrs);
+    const pair = isPair(a);
+    return [
+      {
+        type: 'seg',
+        label: 'What learners do',
+        value: pair ? 'pair' : a.mode,
+        options: [{ value: 'read', label: 'Read only' }, { value: 'slots', label: 'Fill the slots' }, { value: 'create', label: 'Add events' }, { value: 'pair', label: 'Find a time together' }],
+        set: (v) => update(v === 'pair' ? { mode: 'slots', view: a.view === 'month' ? 'week' : a.view, pair: { free: pairFree(a) } } : { mode: v, pair: a.pair ? { free: pairFree(a), off: true } : null }),
+      },
+    ];
+  },
+});

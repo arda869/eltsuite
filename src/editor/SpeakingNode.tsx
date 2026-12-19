@@ -2,6 +2,7 @@ import { mergeAttributes, Node, type Editor } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
 import { lazy, Suspense } from 'react';
 import { newId } from '../lib/tasks';
+import { registerElement } from './elementKinds';
 const SpeakingEditor=lazy(()=>import('./SpeakingEditor'));
 function SpeakingView(props:NodeViewProps){return <Suspense fallback={<NodeViewWrapper contentEditable={false}>Opening AI conversation…</NodeViewWrapper>}><SpeakingEditor {...props}/></Suspense>;}
 export const SpeakingBlock=Node.create({name:'speakingPractice',group:'block',atom:true,draggable:true,
@@ -13,3 +14,5 @@ export const newSpeaking=(editor?:Editor)=>{
   const text=editor?.state.doc.textBetween(0,editor.state.doc.content.size,'\n','').trim().slice(0,1400)||'';
   return {type:'speakingPractice',attrs:{id:newId(),contextSeeded:true,feedbackMode:'task',title:'AI conversation',scenario:text,focus:'Achieve the communicative goal in the activity. Respond to your partner and clarify meaning when needed.',learnerRole:'The learner taking part in this activity',partnerRole:'The other person in this activity'}};
 };
+
+registerElement('speakingPractice', { name: 'AI conversation' });

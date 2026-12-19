@@ -1,7 +1,6 @@
 import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
-import { Grip } from './nodes';
-import { deleteWithUndo } from './deleteWithUndo';
+import { registerElement } from './elementKinds';
 
 // A web link shown as a card: YouTube videos with their picture, audio files with a player,
 // anything else as a page card. Opens in a new tab.
@@ -52,16 +51,9 @@ export function LinkCardView({ url, title, note }: { url: string; title: string;
   );
 }
 
-function EditView({ node, updateAttributes, deleteNode, editor, getPos, selected }: NodeViewProps) {
+function EditView({ node, updateAttributes, selected }: NodeViewProps) {
   return (
     <NodeViewWrapper className={'block-node lc-node' + (selected ? ' is-selected' : '')} contentEditable={false}>
-      <div className="mcq-tools">
-        <Grip editor={editor} getPos={getPos} />
-        <span className="block-label">Link card</span>
-        <button type="button" className="remove" style={{ marginLeft: 'auto' }} onClick={() => deleteWithUndo(deleteNode, editor)}>
-          Delete
-        </button>
-      </div>
       <div className="lc-fields">
         <input value={node.attrs.url} aria-label="Web address" type="url" inputMode="url" autoComplete="off" autoCapitalize="off" spellCheck={false} placeholder="https://… (YouTube, an audio file or any web page)" onChange={(e) => updateAttributes({ url: e.target.value })} />
         <input value={node.attrs.title} aria-label="Title (optional)" placeholder="Title (optional)" onChange={(e) => updateAttributes({ title: e.target.value })} />
@@ -83,3 +75,5 @@ export const LinkCard = Node.create({
   renderHTML: ({ HTMLAttributes }) => ['div', mergeAttributes(HTMLAttributes, { 'data-link-card': '' })],
   addNodeView: () => ReactNodeViewRenderer(EditView),
 });
+
+registerElement('linkCard', { name: 'Link card' });

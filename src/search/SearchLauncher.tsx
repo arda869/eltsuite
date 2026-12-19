@@ -21,7 +21,10 @@ function SearchHostOn() {
   useEffect(() => { if (open !== null) markStep('search'); }, [open]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (comboOf(e) === keyFor('search')) { e.preventDefault(); setOpen((o) => (o === null ? '' : null)); }
+      if (comboOf(e) !== keyFor('search')) return;
+      // In text being edited (a task, a document), the editor takes Ctrl/⌘K for a link first.
+      if (e.defaultPrevented) return;
+      e.preventDefault(); setOpen((o) => (o === null ? '' : null));
     };
     const ask = (e: Event) => setOpen(String((e as CustomEvent<string>).detail ?? ''));
     window.addEventListener('keydown', key);

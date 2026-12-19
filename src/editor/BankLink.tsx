@@ -3,8 +3,7 @@ import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
 import { useBankPages } from '../lib/notebookPages';
 import { useEditorClass } from './context';
-import { Grip } from './nodes';
-import { deleteWithUndo } from './deleteWithUndo';
+import { registerElement } from './elementKinds';
 
 // A card in the task that opens a grammar or vocabulary bank page in the notebook.
 export const BOOK_ICON = (
@@ -14,20 +13,13 @@ export const BOOK_ICON = (
   </svg>
 );
 
-function BankLinkView({ node, updateAttributes, deleteNode, editor, getPos, selected }: NodeViewProps) {
+function BankLinkView({ node, updateAttributes, selected }: NodeViewProps) {
   const { classId } = useEditorClass();
   const pages = useBankPages(classId);
   const bank = (node.attrs.bank ?? 'grammar') as 'grammar' | 'vocab';
   const list = pages.filter((p) => p.bank === bank);
   return (
     <NodeViewWrapper className={'block-node banklink-node' + (selected ? ' is-selected' : '')} contentEditable={false}>
-      <div className="mcq-tools">
-        <Grip editor={editor} getPos={getPos} />
-        <span className="block-label">{bank === 'vocab' ? 'Vocabulary bank link' : 'Grammar bank link'}</span>
-        <button type="button" className="remove" style={{ marginLeft: 'auto' }} onClick={() => deleteWithUndo(deleteNode, editor)}>
-          Delete
-        </button>
-      </div>
       <div className="bl-edit">
         <NSelect aria-label="Bank page" value={node.attrs.entryId ?? ''} onChange={(e) => updateAttributes({ entryId: e.target.value, title: list.find((p) => p.id === e.target.value)?.title ?? '' })}>
           <option value="">Choose a page…</option>
@@ -72,3 +64,5 @@ export const BankLinkNode = Node.create({
   addNodeView: () => ReactNodeViewRenderer(BankLinkView),
 });
 export const newBankLink = (bank: 'grammar' | 'vocab') => ({ type: 'bankLink', attrs: { bank, entryId: '', title: '', label: '' } });
+
+registerElement('bankLink', { name: (n) => (n.attrs.bank === 'vocab' ? 'Vocabulary bank link' : 'Grammar bank link') });

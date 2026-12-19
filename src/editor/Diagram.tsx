@@ -8,7 +8,7 @@ import { TextSelection } from '@tiptap/pm/state';
 import type { Editor } from '@tiptap/core';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { BRANCHING, DEEP_MAX, endOfBranch, layoutOf, placeStyle, type DCell, type Layout } from './diagramTree';
-import { deleteWithUndo } from './deleteWithUndo';
+import { registerElement } from './elementKinds';
 
 // Diagrams teachers draw on the board: a mind map, a Venn diagram, a T-chart, a cline, a flow
 // chart, a cycle, a tree, four squares and a pyramid. Every box is ordinary text, so it can hold
@@ -329,7 +329,7 @@ function branchAt(editor: Editor) {
 
 
 // ------------------------------------------------------------------ in the editor
-function DiagramView({ node, updateAttributes, editor, getPos, deleteNode, selected }: NodeViewProps) {
+function DiagramView({ node, updateAttributes, editor, getPos, selected }: NodeViewProps) {
   const a = node.attrs as DgAttrs;
   const kind = (DG[a.kind] ? a.kind : 'mind') as DgKind;
   const spec = DG[kind];
@@ -392,11 +392,6 @@ function DiagramView({ node, updateAttributes, editor, getPos, deleteNode, selec
             {editable && spec.add && n < spec.max && (
               <button type="button" className="btn small-btn" onClick={add}>
                 + Add a {spec.add}
-              </button>
-            )}
-            {editable && (
-              <button type="button" className="btn link small" onClick={() => deleteWithUndo(deleteNode, editor)}>
-                Delete
               </button>
             )}
           </div>
@@ -497,3 +492,5 @@ export const DiagramNode = Node.create({
   renderHTML: ({ HTMLAttributes }) => ['div', mergeAttributes(HTMLAttributes, { 'data-diagram': '' }), 0],
   addNodeView: () => ReactNodeViewRenderer(DiagramView),
 });
+
+registerElement('diagram', { name: 'Diagram', within: true });

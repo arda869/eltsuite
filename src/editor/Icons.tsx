@@ -1,4 +1,6 @@
 import { mergeAttributes, Node } from '@tiptap/core';
+import { registerElement } from './elementKinds';
+import { ElementPanel } from './ElementPanel';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps, type Editor } from '@tiptap/react';
 import { usePopPos } from './usePopPos';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -84,29 +86,20 @@ export const ICON_TONES = [
   { key: 'soft', label: 'Grey' },
 ];
 
-function IconView({ node, updateAttributes, selected }: NodeViewProps) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLSpanElement>(null);
-  const popStyle = usePopPos(ref, open, 340);
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as globalThis.Node) && setOpen(false);
-    document.addEventListener('mousedown', close);
-    return () => document.removeEventListener('mousedown', close);
-  }, [open]);
+function IconView({ node, selected }: NodeViewProps) {
   return (
-    <NodeViewWrapper as="span" className={'emo-node' + (selected ? ' is-selected' : '')} ref={ref}>
-      <span contentEditable={false} onClick={() => setOpen(true)} className="emo-chip">
+    <NodeViewWrapper as="span" className={'emo-node' + (selected ? ' is-selected' : '')}>
+      <span contentEditable={false} className="emo-chip">
         <Icon name={node.attrs.name} tone={node.attrs.tone} />
       </span>
-      {open && (
-        <span className="gap-pop emo-pop" contentEditable={false} style={popStyle}>
-          <IconGrid tone={node.attrs.tone} current={node.attrs.name} onPick={(name) => updateAttributes({ name })} onTone={(tone) => updateAttributes({ tone })} />
-        </span>
-      )}
     </NodeViewWrapper>
   );
 }
+registerElement('icon', {
+  name: 'Icon',
+  choices: ({ node, update }) => [{ type: 'seg', label: 'Colour', value: node.attrs.tone ?? 'ink', options: ICON_TONES.map((t) => ({ value: t.key, label: t.label })), set: (v) => update({ tone: v }) }],
+  Panel: ({ node, update }) => <ElementPanel look={<IconGrid tone={node.attrs.tone} current={node.attrs.name} onPick={(name) => update({ name })} />} />,
+});
 
 export function IconGrid({ current, tone = 'ink', onPick, onTone }: { current?: string; tone?: string; onPick: (k: string) => void; onTone?: (t: string) => void }) {
   const groups = [...new Set(ICONS.map((i) => i.group))];
@@ -151,7 +144,7 @@ export function IconTool({ editor }: { editor: Editor }) {
   }, [open]);
   return (
     <span className="hl-tool" ref={ref}>
-      <button type="button" className="tool" title="Add an emoji" aria-label="Add an emoji" onMouseDown={(e) => e.preventDefault()} onClick={() => setOpen((o) => !o)}>
+      <button type="button" className="tool" title="Add an icon" aria-label="Add an icon" onMouseDown={(e) => e.preventDefault()} onClick={() => setOpen((o) => !o)}>
         <Icon name="smile" size="16" />
       </button>
       {open && (

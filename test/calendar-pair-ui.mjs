@@ -142,6 +142,8 @@ try {
   await e.locator('.cal-node').or(edit).first().waitFor();
   if (await edit.isVisible()) await edit.click();
   await e.locator('.cal-node .cal-pair-edit').waitFor();
+  // The calendar's modes are in its bar, which shows once the calendar is clicked.
+  await e.locator('.cal-node .cal-pair-check').click();
   assert.equal(await e.getByRole('radio', { name: 'Find a time together' }).getAttribute('aria-checked'), 'true');
   assert.match(await e.locator('.cal-pair-check').innerText(), /Both learners are free on Wednesday, 4 pm to 5 pm\./);
   await e.locator('.cal-node').evaluate(x => x.scrollIntoView({ block: 'start' })); await e.waitForTimeout(300);

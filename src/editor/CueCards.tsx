@@ -4,11 +4,12 @@
 import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
 import { useState } from 'react';
-import { Grip } from './nodes';
 import { newId } from '../lib/tasks';
 import { blankCue, cueAttrs, type CueAttrs, type CueCard } from '../lib/cueCards';
 import './cue-cards.css';
-import { deleteWithUndo } from './deleteWithUndo';
+import { registerElement } from './elementKinds';
+import { useWorking } from './keepSelected';
+import { ElementPanel, PSeg } from './ElementPanel';
 
 export * from '../lib/cueCards';
 
@@ -80,29 +81,16 @@ export function CueCardsView({ attrs }: { attrs: Record<string, unknown> }) {
 
 // ---- Editing -------------------------------------------------------------------------------------
 
-function CueCardsEditor({ node, updateAttributes, deleteNode, editor, getPos, selected }: NodeViewProps) {
+function CueCardsEditor({ node, updateAttributes, selected }: NodeViewProps) {
   const a = cueAttrs(node.attrs);
-  const [tab, setTab] = useState<'edit' | 'look'>('look');
+  const [working, focusProps] = useWorking(selected);
+  const tab = working ? 'edit' : 'look';
   const set = (p: Partial<CueAttrs>) => updateAttributes(p);
   const patch = (i: number, p: Partial<CueCard>) => set({ cards: a.cards.map((c, k) => (k === i ? { ...c, ...p } : c)) });
   const stop = (e: React.KeyboardEvent) => e.stopPropagation();
   const move = (i: number, d: number) => { const cards = [...a.cards]; const [c] = cards.splice(i, 1); cards.splice(i + d, 0, c); set({ cards }); };
   return (
-    <NodeViewWrapper className={'block-node cue-node' + (selected ? ' is-selected' : '')} contentEditable={false}>
-      <div className="mcq-tools">
-        <Grip editor={editor} getPos={getPos} />
-        <span className="block-label">Cue cards</span>
-        <button type="button" className={'btn small' + (tab === 'edit' ? '' : ' ghost')} onClick={() => setTab(tab === 'edit' ? 'look' : 'edit')}>{tab === 'edit' ? 'Done' : 'Edit the cards'}</button>
-        <button type="button" className="remove" style={{ marginLeft: 'auto' }} onClick={() => deleteWithUndo(deleteNode, editor)}>Delete</button>
-      </div>
-      {tab === 'edit' && <div className="cue-settings">
-        <span className="seg small-seg" role="radiogroup" aria-label="On screen">
-          {([['cards', 'All the cards'], ['deck', 'A deck, one at a time']] as const).map(([k, l]) => <button key={k} type="button" role="radio" aria-checked={a.layout === k} className={a.layout === k ? 'on' : ''} onClick={() => set({ layout: k })}>{l}</button>)}
-        </span>
-        <span className="seg small-seg" role="radiogroup" aria-label="On paper">
-          {([['inline', 'Print in place'], ['cutout', 'Print as cut-out cards']] as const).map(([k, l]) => <button key={k} type="button" role="radio" aria-checked={a.print === k} className={a.print === k ? 'on' : ''} onClick={() => set({ print: k })}>{l}</button>)}
-        </span>
-      </div>}
+    <NodeViewWrapper className={'block-node cue-node' + (selected ? ' is-selected' : '')} contentEditable={false} {...focusProps}>
       {tab === 'look' ? <CueCardsView attrs={node.attrs} /> : (
         <div className="cue-edit-list">
           {a.cards.map((c, i) => (
@@ -142,3 +130,12 @@ export const CueCardsNode = Node.create({
   addNodeView: () => ReactNodeViewRenderer(CueCardsEditor),
 });
 
+registerElement('cueCards', {
+  name: 'Cue cards',
+  choices: ({ node, update }) => [
+    { type: 'seg', label: 'On screen', value: cueAttrs(node.attrs).layout, options: [{ value: 'cards', label: 'All the cards' }, { value: 'deck', label: 'A deck, one at a time' }], set: (v) => update({ layout: v }) },
+  ],
+  Panel: ({ node, update }) => (
+    <ElementPanel paper={<PSeg label="On paper" value={cueAttrs(node.attrs).print} options={[['inline', 'Print in place'], ['cutout', 'Print as cut-out cards']] as const} set={(v) => update({ print: v })} />} />
+  ),
+});

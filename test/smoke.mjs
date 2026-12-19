@@ -687,16 +687,17 @@ const J = {
     const before = await printed();
     if (!before.cls.includes('pic-s') || before.style) throw Error('An old picture no longer prints at its screen size: ' + JSON.stringify(before));
     await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/pic-paper`);
-    await s.p.locator('.pic-node').first().click();
-    const pop = s.p.locator('.pic-pop');
+    await s.p.locator('.pic-node .pic').first().click();
+    await s.p.locator('.el-bar').getByRole('button', { name: 'Settings' }).click();
+    const pop = s.p.locator('.el-panel');
     if (await pop.getByRole('radio', { name: 'Small' }).count()) throw Error('The picture still offers Small, Medium and Large.');
     const sizeFor = pop.getByRole('radiogroup', { name: 'Size for' });
     if (await sizeFor.getByRole('radio', { name: 'Screen' }).getAttribute('aria-checked') !== 'true') throw Error('The picture size does not open on Screen.');
     const set = async (group, name, v) => { const f = pop.getByRole('group', { name: group }).getByRole('spinbutton', { name }); await f.fill(String(v)); await f.press('Enter'); };
     const frame = s.p.locator('.pic-node .pic').first();
-    // The tabs and the width and height boxes are one height (30 px, small).
-    const heights = await pop.evaluate((el) => [...el.querySelectorAll('.seg, .pic-dim input')].map((x) => Math.round(x.getBoundingClientRect().height)));
-    if (heights.some((h) => h !== 30)) throw Error('The picture settings are not all 30 px high: ' + heights.join(', '));
+    // The tabs and the width and height boxes are one height (36 px, like every Settings panel).
+    const heights = await pop.evaluate((el) => [...el.querySelectorAll('.el-seg, .pic-dim input')].map((x) => Math.round(x.getBoundingClientRect().height)));
+    if (heights.some((h) => h !== 36)) throw Error('The picture settings are not all 36 px high: ' + heights.join(', '));
     // On screen: a width and a height. The height crops the picture; it never stretches.
     await set('Size on screen', 'Width', 240);
     await set('Size on screen', 'Height', 80);
@@ -1424,7 +1425,7 @@ const J = {
     const gallerySearch=gallery.getByRole('searchbox',{name:'Search what you can add',exact:true});
     await gallerySearch.fill('Dialogue');
     await gallery.getByRole('option',{name:/^Add dialogue/}).first().waitFor();
-    await gallerySearch.fill('Image');
+    await gallerySearch.fill('Picture');
     await gallery.getByRole('option',{name:'Add picture',exact:true}).first().click();
     const pictures=s.p.getByRole('dialog',{name:'Add pictures',exact:true});
     await pictures.getByRole('textbox',{name:'Description shown below the picture'}).fill('The shapes are');
@@ -2040,8 +2041,9 @@ const J = {
     const fitted = await s.p.locator('.pic-node img').first().evaluate(img => ({ width: img.naturalWidth, height: img.naturalHeight }));
     if (fitted.width <= fitted.height * 1.2) throw Error('Figure-only Designer page kept excessive square-page margins');
     if (!await s.p.locator('.pic-node .pic-l').first().count()) throw Error('Designer visual did not use the selected Large size');
-    await s.p.locator('.pic-node').first().click();
-    const sizeSettings = s.p.locator('.pic-pop');
+    await s.p.locator('.pic-node .pic').first().click();
+    await s.p.locator('.el-bar').getByRole('button', { name: 'Settings' }).click();
+    const sizeSettings = s.p.locator('.el-panel');
     const widthField = sizeSettings.getByRole('group', { name: 'Size on screen' }).getByRole('spinbutton', { name: 'Width' });
     await widthField.fill('180');
     await widthField.press('Enter');
@@ -2075,7 +2077,9 @@ const J = {
     await returned.getByRole('radio', { name: 'Medium' }).click();
     await returned.getByRole('button', { name: /Insert page 1/i }).click();
     await returned.waitFor({ state: 'detached' });
-    await design.locator('.pic-node').last().click();
+    // The Designer source is in the picture’s Settings, under More.
+    const pictureMore = async () => { await design.locator('.pic-node .pic').last().click(); await design.locator('.el-bar').getByRole('button', { name: 'Settings' }).click(); await design.locator('.el-panel').getByRole('button', { name: 'More' }).click(); };
+    await pictureMore();
     const editSource = design.getByRole('link', { name: 'Edit source in Designer' });
     await editSource.waitFor();
     const sourceUrl = new URL(await editSource.getAttribute('href'), BASE);
@@ -2085,7 +2089,7 @@ const J = {
     if (!content.includes(`"designerId":"${id}"`)) throw Error('Designer source was not saved with the Class picture');
     await design.reload();
     await design.locator('.task-pick').last().click();
-    await design.locator('.pic-node').last().click();
+    await pictureMore();
     await design.getByRole('link', { name: 'Edit source in Designer' }).last().waitFor();
     const printedHandoff = await design.evaluate(async value => {
       const { flattenTask } = await import('/src/lib/worksheet.ts');
@@ -2933,10 +2937,11 @@ const J = {
     if(await p.getByRole('button',{name:'Edit task'}).count())await p.getByRole('button',{name:'Edit task'}).first().click();
     await p.locator('.ProseMirror[aria-label=Task]').first().evaluate(el=>{el.editor.chain().focus('end').insertContent({type:'paragraph',content:[{type:'picture',attrs:{src:'/shots/h1-laptop.webp',w:300}}]}).run();});
     const pic=p.locator('.pic-node .pic').last();await pic.scrollIntoViewIfNeeded();await pic.click();
-    const pop=p.locator('.pic-pop');await pop.waitFor();await p.waitForTimeout(300);
+    await p.locator('.el-bar').getByRole('button',{name:'Settings'}).click();
+    const pop=p.locator('.el-panel');await pop.waitFor();await p.waitForTimeout(300);
     const box=await pop.evaluate(e=>{const r=e.getBoundingClientRect();const bar=document.querySelector('.topbar')?.getBoundingClientRect();return {top:r.top,bottom:r.bottom,scroll:e.scrollHeight-e.clientHeight,bar:bar?bar.bottom:0,vh:innerHeight};});
     if(box.top<box.bar||box.bottom>box.vh||box.scroll>2)throw Error('The picture settings are cut off: '+JSON.stringify(box));
-    await pop.getByRole('radio',{name:'Centre'}).click();await p.waitForTimeout(300);
+    await p.locator('.el-bar').getByRole('radio',{name:'Centre'}).click();await p.waitForTimeout(300);
     const mid=await p.evaluate(()=>{const e=document.querySelector('.ProseMirror[aria-label=Task]').getBoundingClientRect();const q=[...document.querySelectorAll('.pic-node .pic')].pop().getBoundingClientRect();return Math.abs((q.left+q.width/2)-(e.left+e.width/2));});
     if(mid>24)throw Error(`Centre leaves the picture ${Math.round(mid)}px off the middle`);
     if(s.errors.length)throw Error(s.errors.join('; '));
@@ -3039,8 +3044,9 @@ const J = {
     await p.locator('.task-row').filter({hasText:'What do you think?'}).first().click();
     await p.locator('.instr-wrap .ProseMirror').first().click();await p.keyboard.press('End');
     await p.locator('.instr-bar').first().getByRole('button',{name:'Refer to another activity or to Learner A or B'}).click();
-    const pop=p.getByRole('dialog',{name:'Refer to'});await pop.waitFor();
-    await pop.getByRole('tab',{name:'A learner version'}).click();
+    // The new reference opens its Settings; what it refers to is chosen in its bar.
+    const pop=p.getByRole('dialog',{name:'Reference settings'});await pop.waitFor();
+    await p.locator('.el-bar').getByRole('radio',{name:'A learner version'}).click();
     await pop.getByRole('button',{name:/Learner B/}).first().waitFor({timeout:4000}).catch(()=>{throw Error('Refer to does not offer Learner B in a task without versions')});
     if(s.errors.length)throw Error(s.errors.join('; '));
     return s;
@@ -4883,7 +4889,8 @@ const J = {
     if (process.env.DECK_SHOTS) await s.p.locator('.deck-node').screenshot({ path: process.env.DECK_SHOTS + '/node.png' });
     const node = await editor.evaluate(el => el.editor.getJSON().content.find(n => n.type === 'flashDeck')?.attrs);
     if (node?.deck?.cards?.length !== 4 || node.deck.title !== 'Weather words' || node.use?.who !== 'class' || !node.use.ways.includes('test')) throw Error('The lesson element did not keep the set and choices: ' + JSON.stringify(node?.use));
-    await s.p.locator('.deck-node').getByRole('button', { name: 'As a learner', exact: true }).click();
+    // “As a learner” is in the flashcards’ bar, which shows while you work in them.
+    await s.p.locator('.el-bar').getByRole('button', { name: 'As a learner', exact: true }).click();
     await see(s.p, '.deck-node .deck-grid .fc', 'the learner’s view of whole-class cards in the editor');
     await axe(s.p, 'Flashcards in a lesson', A11Y_FOUND);
     return s;

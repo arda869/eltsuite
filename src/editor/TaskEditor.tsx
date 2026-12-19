@@ -20,7 +20,6 @@ import {QUESTION_TYPES} from '../lib/questions';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import { tell } from '../lib/ask';
 import { createPortal } from 'react-dom';
-import { zoomOf } from '../lib/zoom';
 import { resolveSuiteScriptContent } from '../lib/suiteScriptResolve';
 import { suiteScriptCopyNodes } from '../lib/suiteScriptCopy';
 import { keyLabel } from '../lib/keys';
@@ -35,11 +34,15 @@ import { newPicturePanels, PicturePanelNode, PicturePanelsNode } from './Picture
 import { DG, DG_KINDS, DiagramCell, DiagramNode, newDiagram } from './Diagram';
 import { TableHandles } from './TableHandles';
 import { BlockHandles } from './BlockMenu';
+import { ElementBar, hasElementBar } from './ElementBar';
+import './elementsText';
+import './elementsMore';
+import { MarkClicks, useMarkPanels } from './markClicks';
 import { clipHtml, freshIds, readClip, type Clip } from '../lib/clip';
 import { carryMedia, remap } from '../lib/fullcopy';
 import { getHTMLFromFragment } from '@tiptap/core';
 import type { EditorView } from '@tiptap/pm/view';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { EditorContent, useEditor, type Editor, type JSONContent } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import Image from '@tiptap/extension-image';
@@ -81,7 +84,6 @@ import Link from '@tiptap/extension-link';
 import OrderedList from '@tiptap/extension-ordered-list';
 import ListItem from '@tiptap/extension-list-item';
 import { DialogueLine, DialogueNode, insertDialogue } from './Dialogue';
-import { listLabel, parseListStart } from '../lib/listLabel';
 import { EditorContextMenu } from './ContextMenu';
 import { Picture, PictureDialog, insertPictures } from './Picture';
 import { preparePicture, uploadPicture } from './PackNode';
@@ -99,7 +101,7 @@ import { INLINE, inlineKind, type InlineKind } from '../flash/deck';
 import { BankLinkNode } from './BankLink';
 import type { PackKind } from '../lib/pack';
 import { Mention, MentionMenu, useMentionMenu } from './Mention';
-import { CELL_COLORS, cellBg } from './tableStyle';
+import { cellBg } from './tableStyle';
 import { LessonLink, LinkPop, type LinkPlace } from './LessonLink';
 import { ActivityRefNode, insertActivityRef, REF_TOOL_FACE } from './ActivityRef';
 import { PickCard, RandomPick, newRandomPick } from './RandomPick';
@@ -279,7 +281,7 @@ const ALL_COMMANDS: Cmd[] = [
     },
   },
   { key: 'tt-loop', label: 'Loop input: step back', hint: 'What you just modelled, and why; trainees open it after', group: 'Text', run: (e) => e.chain().focus().insertContent([newTT('loop'), { type: 'paragraph' }]).run() },
-  { key: 'phonchart', label: 'Phonemic chart', hint: 'The sounds of English, British or American; tap to hear', group: 'Text', run: (e) => e.chain().focus().insertContent(newPhonChart()).run() },
+  { key: 'phonchart', label: 'Phonemic chart', hint: 'The sounds of English, British or American; tap to hear', group: 'Text', run: (e) => e.chain().focus().insertContent([{ type: 'paragraph', content: [newPhonChart()] }, { type: 'paragraph' }]).run() },
   { key: 'phoncard', label: 'Sound card', hint: 'One sound, in its colour, with an example word', group: 'Text', run: (e) => e.chain().focus().insertContent(newPhonCard('sound')).run() },
   { key: 'phonhow', label: 'How a sound is made', hint: 'Place and manner, or tongue and lips, for one sound', group: 'Text', run: (e) => e.chain().focus().insertContent(newPhonCard('how')).run() },
   { key: 'subst', label: 'Substitution slot', hint: 'Words that can go in one place, stacked between two lines', group: 'Text', run: (e) => e.chain().focus().insertContent({ type: 'subst', attrs: { options: [] } }).run() },
@@ -288,7 +290,7 @@ const ALL_COMMANDS: Cmd[] = [
   { key: 'numbered', label: 'Numbered list', hint: 'A list with numbers', group: 'Text', run: (e) => e.chain().focus().toggleOrderedList().run() },
   {
     key: 'image',
-    label: 'Image',
+    label: 'Picture',
     hint: 'Upload pictures or use a web address; label them 1, 2, 3 or a, b, c',
     group: 'Text',
     run: () => void window.dispatchEvent(new CustomEvent('ll:add-picture')),
@@ -437,39 +439,6 @@ export const cellAttrs = {
   align: { default: '', parseHTML: (el: HTMLElement) => el.getAttribute('data-align') || '', renderHTML: (a: { align: string }) => (a.align ? { 'data-align': a.align, style: `text-align: ${a.align}` } : {}) },
 };
 
-// "Start at" for a numbered list: type 4, d, D, iv or IV.
-function ListStart({ editor }: { editor: Editor }) {
-  const a = editor.getAttributes('orderedList');
-  const type = (a.listType as string) ?? '1';
-  const cur = listLabel((a.start as number) ?? 1, type);
-  const [v, setV] = useState(cur);
-  useEffect(() => setV(cur), [cur]);
-  const apply = (refocus: boolean) => {
-    const p = parseListStart(v, type);
-    if (!p) return setV(cur);
-    const chain = refocus ? editor.chain().focus() : editor.chain();
-    chain.updateAttributes('orderedList', p).run();
-  };
-  return (
-    <input
-      className="tb-start"
-      aria-label="Start numbering at"
-      data-tip="Type a number or letter: 4, d, D, iv or IV"
-      value={v}
-      size={4}
-      onChange={(e) => setV(e.target.value)}
-      onBlur={() => apply(false)}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter') {
-          e.preventDefault();
-          apply(true);
-        }
-        if (e.key === 'Escape') setV(cur);
-      }}
-    />
-  );
-}
-
 // The Add window's Go to rows in a lesson: the Notes pane, Add a task and AI open in the lesson
 // (LessonEditor listens for ll:add-goto); symbols, emoji and definitions are this toolbar's own.
 function lessonGoTo(editor: Editor, close: () => void, definition: () => void) {
@@ -529,31 +498,6 @@ export function placeForBlock(e: Editor, c: { key: string; group: string }) {
   if (!target) return;
   const after = $from.after(target);
   e.chain().insertContentAt(after, { type: 'paragraph' }).setTextSelection(after + 1).run();
-}
-
-// The bar for a table or a numbered list floats just under the table or list the caret is in, over
-// what follows, so nothing on the page moves when it appears.
-function UnderBlock({ editor, host, type, children }: { editor: Editor; host: HTMLElement | null; type: 'table' | 'orderedList'; children: React.ReactNode }) {
-  const [top, setTop] = useState<number | null>(null);
-  useLayoutEffect(() => {
-    if (!host) return;
-    const place = () => {
-      const { $from } = editor.state.selection;
-      let pos = -1;
-      for (let d = $from.depth; d > 0; d--) if ($from.node(d).type.name === type) { pos = $from.before(d); break; }
-      const dom = pos >= 0 ? (editor.view.nodeDOM(pos) as HTMLElement | null) : null;
-      if (!dom?.getBoundingClientRect) return setTop(null);
-      const z = zoomOf(host);
-      const next = (dom.getBoundingClientRect().bottom - host.getBoundingClientRect().top) / z + 6;
-      setTop((old) => (old !== null && Math.abs(old - next) < 0.5 ? old : next));
-    };
-    place();
-    editor.on('transaction', place);
-    window.addEventListener('resize', place);
-    return () => { editor.off('transaction', place); window.removeEventListener('resize', place); };
-  }, [editor, host, type]);
-  if (!host || top === null) return null;
-  return createPortal(<div className="under-block" style={{ top }}>{children}</div>, host);
 }
 
 // The face of each toolbar button, for the toolbar settings, which show the same bar.
@@ -749,6 +693,7 @@ export function TaskEditor({ content, onChange, places = [], classmates = [], cl
       DialogueNode,
       DialogueLine,
       Mention,
+      MarkClicks,
       ...(handles ? [TrailingLine] : []),
       RevealBox,
       SubTask,
@@ -945,6 +890,7 @@ export function TaskEditor({ content, onChange, places = [], classmates = [], cl
   const [defOpen, setDefOpen] = useState(false);
   const [linkOpen, setLinkOpen] = useState(false);
   const mention = useMentionMenu(editor, classmates, !classId.startsWith('chat:'));
+  useMarkPanels(editor, setDefOpen, setLinkOpen);
   // Editor shortcuts: ⌘K link, Alt+↑/↓ move the current block (the same in shared documents).
   useEditorKeys(editor, () => {
     if (!editor || (editor.state.selection.empty && !editor.isActive('lessonLink') && !editor.isActive('link'))) return false;
@@ -1130,77 +1076,11 @@ export function TaskEditor({ content, onChange, places = [], classmates = [], cl
           }}
         />
       )}
-      {!sourceMode && editor.isActive('orderedList') && (
-        <UnderBlock editor={editor} host={host} type="orderedList"><div className="table-bar" role="toolbar" aria-label="Numbered list">
-          <span className="tb-group">
-            <span className="tb-label">Numbering</span>
-            {(
-              [
-                ['1', '1, 2, 3'],
-                ['a', 'a, b, c'],
-                ['A', 'A, B, C'],
-                ['i', 'i, ii, iii'],
-                ['I', 'I, II, III'],
-              ] as const
-            ).map(([k, l]) => BTN('Numbering ' + l, (editor.getAttributes('orderedList').listType ?? '1') === k, () => editor.chain().focus().updateAttributes('orderedList', { listType: k }).run(), l))}
-          </span>
-          <span className="tb-group">
-            <span className="tb-label">Start at</span>
-            <ListStart editor={editor} />
-          </span>
-        </div></UnderBlock>
-      )}
-      {!sourceMode && editor.isActive('table') && (
-        <UnderBlock editor={editor} host={host} type="table"><div className="table-bar" role="toolbar" aria-label="Table">
-          <span className="tb-group">
-            <span className="tb-label">Row</span>
-            {BTN('Add row above', false, () => editor.chain().focus().addRowBefore().run(), '+ Above')}
-            {BTN('Add row below', false, () => editor.chain().focus().addRowAfter().run(), '+ Below')}
-            {BTN('Delete row', false, () => editor.chain().focus().deleteRow().run(), 'Delete')}
-          </span>
-          <span className="tb-group">
-            <span className="tb-label">Column</span>
-            {BTN('Add column left', false, () => editor.chain().focus().addColumnBefore().run(), '+ Left')}
-            {BTN('Add column right', false, () => editor.chain().focus().addColumnAfter().run(), '+ Right')}
-            {BTN('Delete column', false, () => editor.chain().focus().deleteColumn().run(), 'Delete')}
-          </span>
-          <span className="tb-group">
-            {BTN('Header row', false, () => editor.chain().focus().toggleHeaderRow().run(), 'Header row')}
-            {editor.can().mergeCells() && BTN('Merge the selected cells', false, () => editor.chain().focus().mergeCells().run(), 'Merge cells')}
-            {editor.can().splitCell() && BTN('Split this cell back into separate cells', false, () => editor.chain().focus().splitCell().run(), 'Split cell')}
-            {!editor.can().mergeCells() && !editor.can().splitCell() && <span className="tb-hint">Drag across cells to merge them</span>}
-          </span>
-          <span className="tb-group">
-            <span className="tb-label">Lines</span>
-            {(['all', 'rows', 'none'] as const).map((l) =>
-              BTN(l === 'all' ? 'Show all lines' : l === 'rows' ? 'Lines between rows only' : 'Hide the lines', (editor.getAttributes('table').lines ?? 'all') === l, () => editor.chain().focus().updateAttributes('table', { lines: l }).run(), l === 'all' ? 'All' : l === 'rows' ? 'Rows' : 'None'),
-            )}
-          </span>
-          <span className="tb-group">
-            <span className="tb-label">Cell colour</span>
-            <span className="hl-swatches">
-              {CELL_COLORS.map((c) => (
-                <button key={c.key} type="button" title={c.label} className={'hl-sw' + ((editor.getAttributes('tableCell').bg || editor.getAttributes('tableHeader').bg) === c.key ? ' on' : '')} style={{ background: c.bg }} onMouseDown={(e) => e.preventDefault()} onClick={() => editor.chain().focus().setCellAttribute('bg', c.key).run()} />
-              ))}
-              <button type="button" className="hl-none" title="No colour" onMouseDown={(e) => e.preventDefault()} onClick={() => editor.chain().focus().setCellAttribute('bg', '').run()}>
-                ×
-              </button>
-            </span>
-          </span>
-          <span className="tb-group">
-            {BTN('Align left', (editor.getAttributes('tableCell').align || editor.getAttributes('tableHeader').align || 'left') === 'left', () => editor.chain().focus().setCellAttribute('align', 'left').run(), 'Left')}
-            {BTN('Centre', (editor.getAttributes('tableCell').align || editor.getAttributes('tableHeader').align) === 'center', () => editor.chain().focus().setCellAttribute('align', 'center').run(), 'Centre')}
-            {BTN('Striped rows', !!editor.getAttributes('table').striped, () => editor.chain().focus().updateAttributes('table', { striped: !editor.getAttributes('table').striped }).run(), 'Striped')}
-          </span>
-          <span className="tb-group" style={{ marginLeft: 'auto' }}>
-            {BTN('Delete table', false, () => editor.chain().focus().deleteTable().run(), 'Delete table')}
-          </span>
-        </div></UnderBlock>
-      )}
       <div className="editor-host" ref={setHost} style={sourceMode ? { display: 'none' } : undefined}>
         <EditorContent editor={editor} className="doc" />
         <TableInsert editor={editor} host={host} />
-        {handles && <BlockHandles editor={editor} host={host} space={classId} />}
+        {handles && <BlockHandles editor={editor} host={host} space={classId} elements={hasElementBar} />}
+        {handles && !sourceMode && <ElementBar editor={editor} host={host} space={classId} />}
         {handles && <TableHandles editor={editor} host={host} />}
         {!sourceMode && <DefinitionPop editor={editor} open={defOpen} onClose={() => setDefOpen(false)} />}
         {!sourceMode && <MentionMenu menu={mention} />}

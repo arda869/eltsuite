@@ -1,9 +1,9 @@
 import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
 import type { JSONContent } from '@tiptap/react';
-import { useState, useSyncExternalStore } from 'react';
-import { Grip } from './nodes';
-import { deleteWithUndo } from './deleteWithUndo';
+import { useSyncExternalStore } from 'react';
+import { registerElement } from './elementKinds';
+import { ElementPanel, PField, PHint } from './ElementPanel';
 
 // Sub-tasks inside a task: a, b, c. Each has its own instruction line and its own content. On screen,
 // learners see sub-task a first and open the next one with a small button; on paper they are all there,
@@ -22,33 +22,21 @@ function letterAt(doc: NodeViewProps['editor']['state']['doc'], pos: number) {
   return subLetter(n);
 }
 
-function SubTaskView({ node, updateAttributes, deleteNode, editor, getPos, selected }: NodeViewProps) {
+function SubTaskView({ node, updateAttributes, editor, getPos, selected }: NodeViewProps) {
   const pos = typeof getPos === 'function' ? getPos() : 0;
   const letter = letterAt(editor.state.doc, pos ?? 0);
-  // An instruction for paper: "Circle the right word" where the screen says "Tap the right word".
-  const [paperOpen, setPaperOpen] = useState(!!node.attrs.paperInstr);
   return (
     <NodeViewWrapper className={'subtask-node' + (selected ? ' is-selected' : '')}>
       <div className="st-ed-head" contentEditable={false}>
-        <Grip editor={editor} getPos={getPos} />
         <b className="st-l" aria-label={`Sub-task ${letter}`}>
           {letter}
         </b>
         <input aria-label={`Instruction for sub-task ${letter}`} className="st-instr-input" value={node.attrs.instr ?? ''} placeholder="The instruction for this part" onChange={(e) => updateAttributes({ instr: e.target.value })} />
-        <button type="button" className={'st-paper-btn' + (paperOpen ? ' on' : '')} aria-expanded={paperOpen} data-tip="A different instruction for this part on paper" onClick={() => {
-          if (paperOpen) updateAttributes({ paperInstr: '' });
-          setPaperOpen(!paperOpen);
-        }}>
-          On paper
-        </button>
-        <button type="button" className="remove" onClick={() => deleteWithUndo(deleteNode, editor)}>
-          Delete
-        </button>
       </div>
-      {paperOpen && (
+      {!!node.attrs.paperInstr && (
         <div className="st-paper-row" contentEditable={false}>
           <span className="st-paper-k">On paper</span>
-          <input aria-label={`Instruction on paper for sub-task ${letter}`} className="st-instr-input st-paper-input" value={node.attrs.paperInstr ?? ''} placeholder="For example: Circle the right word." onChange={(e) => updateAttributes({ paperInstr: e.target.value })} />
+          <span className="st-paper-text">{node.attrs.paperInstr}</span>
         </div>
       )}
       <NodeViewContent className="st-ed-body" />
@@ -119,3 +107,19 @@ export function NextSub({ subs, i }: { subs: JSONContent[]; i: number }) {
     </button>
   );
 }
+
+// An instruction for paper: “Circle the right word” where the screen says “Tap the right word”.
+registerElement('subTask', {
+  name: 'Sub-task',
+  within: true,
+  Panel: ({ node, update }) => (
+    <ElementPanel
+      paper={
+        <>
+          <PField label="Instruction on paper" aria="Instruction on paper for this sub-task" value={(node.attrs.paperInstr as string) ?? ''} placeholder="For example: Circle the right word." set={(v) => update({ paperInstr: v })} />
+          <PHint>Leave it empty to print the same instruction as on screen.</PHint>
+        </>
+      }
+    />
+  ),
+});

@@ -1,7 +1,9 @@
 import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type Editor, type NodeViewProps } from '@tiptap/react';
-import { useEffect, useRef, useState } from 'react';
-import { usePopPos } from './usePopPos';
+import { useEffect, useState } from 'react';
+import { NodeSelection } from '@tiptap/pm/state';
+import { openElementSettings, registerElement, type ElementProps } from './elementKinds';
+import { ElementPanel, PHint } from './ElementPanel';
 import { RefChip, useRefs } from '../components/Identity';
 import { refSnap, refText, resolveRef, type RefAttrs } from '../lib/identity';
 
@@ -10,15 +12,10 @@ import { refSnap, refText, resolveRef, type RefAttrs } from '../lib/identity';
 // comes from the lesson each time, by the target's stable anchor; a target that has gone is
 // marked and the teacher is told.
 
-function ActivityRefView({ node, updateAttributes, deleteNode, selected, editor }: NodeViewProps) {
+function ActivityRefView({ node, updateAttributes, selected, editor, getPos }: NodeViewProps) {
   const a = node.attrs as RefAttrs & { fresh?: boolean };
-  const { targets, versions, here } = useRefs();
+  const { targets } = useRefs();
   const view = resolveRef(a, targets);
-  const [open, setOpen] = useState(!!a.fresh);
-  const [tab, setTab] = useState<'activity' | 'version'>(a.kind === 'version' ? 'version' : targets?.some((t) => t.anchor !== here) ? 'activity' : 'version');
-  const [q, setQ] = useState('');
-  const ref = useRef<HTMLSpanElement>(null);
-  const pos = usePopPos(ref, open, 300);
   // Keep the last label with the reference, for places that have no lesson to look at.
   useEffect(() => {
     if (!editor.isEditable || !targets) return;
@@ -26,56 +23,54 @@ function ActivityRefView({ node, updateAttributes, deleteNode, selected, editor 
     // After this render: updating the node while React renders it makes it flush in the middle.
     if (s && JSON.stringify(s) !== JSON.stringify(a.snap ?? null)) queueMicrotask(() => { try { updateAttributes({ snap: s }); } catch { /* removed meanwhile */ } });
   }, [view.label, view.n, view.icon, view.colour, view.version]); // eslint-disable-line react-hooks/exhaustive-deps
+  // A new reference is selected with its Settings open, to choose what it refers to.
   useEffect(() => {
-    if (a.fresh) queueMicrotask(() => { try { updateAttributes({ fresh: false }); } catch { /* removed meanwhile */ } });
+    if (!a.fresh) return;
+    queueMicrotask(() => {
+      try {
+        const pos = getPos();
+        if (typeof pos !== 'number') return;
+        const tr = editor.state.tr.setNodeMarkup(pos, undefined, { ...node.attrs, fresh: false });
+        tr.setSelection(NodeSelection.create(tr.doc, pos));
+        editor.view.dispatch(tr);
+        editor.view.focus();
+        openElementSettings(editor, pos);
+      } catch { /* removed meanwhile */ }
+    });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    if (!open) return;
-    const down = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as globalThis.Node) && close();
-    const key = (e: KeyboardEvent) => e.key === 'Escape' && (e.preventDefault(), e.stopPropagation(), close());
-    document.addEventListener('mousedown', down);
-    document.addEventListener('keydown', key, true);
-    return () => (document.removeEventListener('mousedown', down), document.removeEventListener('keydown', key, true));
-  });
-  // A reference left without a target when its picker closes is removed.
-  const close = () => {
-    setOpen(false);
-    if (!a.anchor && a.kind !== 'version') deleteNode();
-    else editor.commands.focus();
-  };
-  const choose = (patch: RefAttrs) => {
-    const next = { ...a, ...patch };
-    updateAttributes({ ...patch, snap: refSnap(resolveRef(next, targets)) });
-    setOpen(false);
-    editor.commands.focus();
-  };
+  return (
+    <NodeViewWrapper as="span" className="aref-node">
+      <span contentEditable={false}>
+        <RefChip view={view} editing={selected} />
+      </span>
+    </NodeViewWrapper>
+  );
+}
+
+// What a reference points at: another activity in the lesson, or a learner version.
+function RefPanel({ node, update }: ElementProps) {
+  const a = node.attrs as RefAttrs;
+  const { targets, versions, here } = useRefs();
+  const view = resolveRef(a, targets);
+  const [q, setQ] = useState('');
+  const tab = a.kind === 'version' ? 'version' : 'activity';
+  const choose = (patch: RefAttrs) => update({ ...patch, snap: refSnap(resolveRef({ ...a, ...patch }, targets)) });
   const list = (targets ?? []).filter((t) => t.anchor !== here && `${t.n} ${t.title} ${t.identity?.name ?? ''}`.toLowerCase().includes(q.trim().toLowerCase()));
   const letters = versions.length ? versions : ['A', 'B'];
   return (
-    <NodeViewWrapper as="span" className="aref-node" ref={ref} data-drag-handle>
-      <span contentEditable={false}>
-        <RefChip view={view} editing={selected || open} onClick={editor.isEditable ? () => setOpen((o) => !o) : undefined} />
-      </span>
-      {open && (
-        <span className="def-pop link-pop aref-pop" contentEditable={false} style={{ position: 'fixed', ...pos }} role="dialog" aria-label="Refer to">
-          <span className="pop-type">Refer to</span>
-          {view.missing && <p className="aref-warn">“{refText(view)}” is no longer in this lesson. Choose another activity or remove the reference.</p>}
-          <span className="seg small-seg" role="tablist" aria-label="Refer to">
-            <button type="button" role="tab" aria-selected={tab === 'activity'} className={tab === 'activity' ? 'on' : ''} onClick={() => setTab('activity')}>
-              An activity
-            </button>
-            <button type="button" role="tab" aria-selected={tab === 'version'} className={tab === 'version' ? 'on' : ''} onClick={() => setTab('version')}>
-              A learner version
-            </button>
-          </span>
+    <ElementPanel
+      answer={
+        <>
+          {view.missing && a.anchor && <p className="aref-warn">“{refText(view)}” is no longer in this lesson. Choose another activity or delete the reference.</p>}
+          {!a.anchor && tab === 'activity' && <PHint>Choose the activity this refers to.</PHint>}
           {tab === 'activity' && (
             <>
-              {(targets?.length ?? 0) > 6 && <input className="link-search" type="search" aria-label="Find an activity" autoFocus value={q} placeholder="Find an activity" onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.stopPropagation()} />}
+              {(targets?.length ?? 0) > 6 && <input className="link-search" type="search" aria-label="Find an activity" value={q} placeholder="Find an activity" onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.stopPropagation()} />}
               <span className="link-list">
                 {!targets && <span className="hint">Save this activity in a lesson to refer to its other activities.</span>}
                 {targets && list.length === 0 && <span className="hint">No other activities in this lesson yet.</span>}
                 {list.map((t) => (
-                  <button key={t.anchor} type="button" className={'link-item' + (a.kind !== 'version' && a.anchor === t.anchor ? ' on' : '')} onClick={() => choose({ kind: 'activity', anchor: t.anchor, version: '' })}>
+                  <button key={t.anchor} type="button" className={'link-item' + (a.anchor === t.anchor ? ' on' : '')} onClick={() => choose({ kind: 'activity', anchor: t.anchor, version: '' })}>
                     <span className="n">{t.n}</span>
                     <span>
                       <RefChip view={resolveRef({ kind: 'activity', anchor: t.anchor }, targets)} />
@@ -89,21 +84,32 @@ function ActivityRefView({ node, updateAttributes, deleteNode, selected, editor 
           {tab === 'version' && (
             <span className="link-list">
               {letters.map((v) => (
-                <button key={v} type="button" className={'link-item' + (a.kind === 'version' && a.version === v ? ' on' : '')} onClick={() => choose({ kind: 'version', version: v, anchor: '' })}>
+                <button key={v} type="button" className={'link-item' + (a.version === v ? ' on' : '')} onClick={() => choose({ kind: 'version', version: v, anchor: '' })}>
                   <RefChip view={resolveRef({ kind: 'version', version: v }, targets)} />
                 </button>
               ))}
               <span className="hint">Shows only the sign and name. Learners never see another version’s content.</span>
             </span>
           )}
-          <button type="button" className="btn link small" style={{ alignSelf: 'flex-start' }} onClick={() => (deleteNode(), editor.commands.focus())}>
-            Remove reference
-          </button>
-        </span>
-      )}
-    </NodeViewWrapper>
+        </>
+      }
+    />
   );
 }
+
+registerElement('activityRef', {
+  name: 'Reference',
+  choices: ({ node, update }) => [
+    {
+      type: 'seg',
+      label: 'Refer to',
+      value: node.attrs.kind === 'version' ? 'version' : 'activity',
+      options: [{ value: 'activity', label: 'An activity' }, { value: 'version', label: 'A learner version' }],
+      set: (v) => update(v === 'version' ? { kind: 'version', version: node.attrs.version || 'A', anchor: '' } : { kind: 'activity', version: '' }),
+    },
+  ],
+  Panel: RefPanel,
+});
 
 export const ActivityRefNode = Node.create({
   name: 'activityRef',

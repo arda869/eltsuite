@@ -23,6 +23,7 @@ import { UiIcon } from '../components/UiIcon';
 import { useEditorClass } from './context';
 import { BRIEF_KINDS, briefCost, briefLabel, briefMissing, briefOf, IMAGE_SIZES, IMAGE_STYLES, KIND_NAME, sfxKey, type BriefKind, type MediaBrief, type RecordingBrief, type SongBrief } from '../lib/mediaBrief';
 import './media-brief.css';
+import { elementAct, registerElement, useElementAct } from './elementKinds';
 
 const RATE = 24000;
 const ICON: Record<BriefKind, string> = { image: 'picture', recording: 'mic', song: 'music', sound: 'bell' };
@@ -288,6 +289,7 @@ export function BriefDialog({ brief, onBrief, onUse, onClose }: { brief: MediaBr
 
 function BriefView({ node, updateAttributes, editor, getPos, selected }: NodeViewProps) {
   const [open, setOpen] = useState(false);
+  useElementAct(getPos, { open: () => setOpen(true) });
   const { classId } = useEditorClass();
   const { user } = useAuth();
   const b = briefOf(node.attrs.brief as Record<string, unknown>);
@@ -316,7 +318,7 @@ function BriefView({ node, updateAttributes, editor, getPos, selected }: NodeVie
   };
   return (
     <NodeViewWrapper as="span" className={'mb-chip k-' + b.kind + (selected ? ' is-selected' : '')} contentEditable={false}>
-      <button type="button" className="mb-chip-btn" onClick={() => setOpen(true)} title="Open the brief">
+      <button type="button" className="mb-chip-btn" onDoubleClick={() => setOpen(true)} title="Double-click to open the brief">
         <UiIcon name={ICON[b.kind as BriefKind]} />
         <span className="mb-chip-l">{briefLabel(b)}</span>
         <span className="mb-chip-tag">To make{b.kind === 'image' && b.variant ? ` · ${b.variant}` : ''}</span>
@@ -340,3 +342,8 @@ export const MediaBriefNode = Node.create({
 });
 
 export { BRIEF_KINDS };
+
+registerElement('mediaBrief', {
+  name: (n) => KIND_NAME[briefOf(n.attrs.brief as Record<string, unknown>).kind as BriefKind] + ' to make',
+  choices: ({ pos }) => [{ type: 'button', label: 'Open the brief', run: () => elementAct(pos, 'open') }],
+});

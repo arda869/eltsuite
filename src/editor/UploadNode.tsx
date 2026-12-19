@@ -1,16 +1,14 @@
-import { NoCorrectAnswer } from './NoCorrectAnswer';
-import { NSelect } from '../components/Select';
 import { tell } from '../lib/ask';
 import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
 import { useEffect, useRef, useState } from 'react';
-import { Grip } from './nodes';
 import { newId } from '../lib/tasks';
 import { auth } from '../lib/firebase';
 import { formatBytes } from '../lib/archive';
 import { acceptFor, allowed, canPreview, FILE_KINDS, fileUrl, kindOf, removeFile, sendFile, shrinkPhoto, SIZES, type FileKind, type SentFile } from '../lib/uploads';
 import { UiIcon } from '../components/UiIcon';
-import { deleteWithUndo } from './deleteWithUndo';
+import { registerElement, type ElementProps } from './elementKinds';
+import { ElementPanel, PCheck, PHint } from './ElementPanel';
 
 // "File upload": learners hand in files (a photo of their notes, a Word document, a recording,
 // a short video). The teacher chooses which kinds, how large and how many.
@@ -181,64 +179,16 @@ export function UploadBox({ classId, a, value, onChange, disabled, sample }: { c
   );
 }
 
-function UploadView({ node, updateAttributes, deleteNode, editor, getPos, selected }: NodeViewProps) {
+function UploadView({ node, updateAttributes, selected }: NodeViewProps) {
   const a = node.attrs as UploadAttrs;
-  const kinds = a.kinds ?? [];
-  const toggle = (k: FileKind) => {
-    if (k === 'any') return updateAttributes({ kinds: kinds.includes('any') ? [] : ['any'] });
-    const next = kinds.filter((x) => x !== 'any');
-    updateAttributes({ kinds: next.includes(k) ? next.filter((x) => x !== k) : [...next, k] });
-  };
   return (
     <NodeViewWrapper className={'block-node up-node' + (selected ? ' is-selected' : '')} contentEditable={false}>
-      <div className="mcq-tools"><NoCorrectAnswer on={!!node.attrs.noCorrectAnswer} onChange={v => updateAttributes({ noCorrectAnswer: v })} />
-        <Grip editor={editor} getPos={getPos} />
-        <span className="block-label">File upload</span>
-        <button type="button" className="remove" style={{ marginLeft: 'auto' }} onClick={() => deleteWithUndo(deleteNode, editor)}>
-          Delete
-        </button>
-      </div>
       <div className="up-settings">
-        <div className="md-set">
-          <span>Learners can send</span>
-          <span className="up-kinds">
-            {FILE_KINDS.map((k) => (
-              <button key={k.k} type="button" className={'ap-chip' + (kinds.includes(k.k) ? ' on' : '')} onClick={() => toggle(k.k)} title={k.about}>
-                {k.label}
-              </button>
-            ))}
-          </span>
-        </div>
-        <label className="md-set">
-          <span>Largest file</span>
-          <NSelect value={a.maxMB} onChange={(e) => updateAttributes({ maxMB: Number(e.target.value) })}>
-            {SIZES.map((s) => (
-              <option key={s} value={s}>
-                {s} MB
-              </option>
-            ))}
-          </NSelect>
-        </label>
-        <label className="md-set">
-          <span>Files per learner</span>
-          <NSelect value={a.maxFiles} onChange={(e) => updateAttributes({ maxFiles: Number(e.target.value) })}>
-            {[1, 2, 3, 4, 5, 10].map((n) => (
-              <option key={n} value={n}>
-                {n === 1 ? 'One file' : `Up to ${n}`}
-              </option>
-            ))}
-          </NSelect>
-        </label>
-        <label className="check-row up-shrink">
-          <input type="checkbox" checked={a.shrink} onChange={(e) => updateAttributes({ shrink: e.target.checked })} />
-          Make photos smaller before sending
-        </label>
         <label className="md-set up-note-set">
           <span>Note for learners</span>
           <input value={a.note} onChange={(e) => updateAttributes({ note: e.target.value })} onKeyDown={(e) => e.stopPropagation()} placeholder="For example: Upload a photo of your mind map" />
         </label>
       </div>
-      <span className="hint">{a.maxMB >= 10 ? 'Large files use up the free space quickly; most homework fits in 5 MB.' : 'On the free plan, smaller files are better. Photos shrink to under 1 MB.'}</span>
       <UploadBox classId="" a={a} sample disabled />
     </NodeViewWrapper>
   );
@@ -263,3 +213,47 @@ export const UploadBlock = Node.create({
 });
 
 export const newUpload = () => ({ type: 'upload', attrs: { id: newId(), kinds: ['documents', 'pictures'], maxMB: 5, maxFiles: 1, shrink: true, note: '' } });
+
+function UploadPanel({ node, update }: ElementProps) {
+  const a = node.attrs as UploadAttrs;
+  const kinds = a.kinds ?? [];
+  const toggle = (k: FileKind) => {
+    if (k === 'any') return update({ kinds: kinds.includes('any') ? [] : ['any'] });
+    const next = kinds.filter((x) => x !== 'any');
+    update({ kinds: next.includes(k) ? next.filter((x) => x !== k) : [...next, k] });
+  };
+  return (
+    <ElementPanel
+      answer={
+        <>
+          <div className="el-field">
+            <span className="el-label">Learners can send</span>
+            <span className="el-row up-kinds">
+              {FILE_KINDS.map((k) => (
+                <button key={k.k} type="button" className={'ap-chip' + (kinds.includes(k.k) ? ' on' : '')} aria-pressed={kinds.includes(k.k)} onClick={() => toggle(k.k)} data-tip={k.about}>
+                  {k.label}
+                </button>
+              ))}
+            </span>
+          </div>
+          <label className="el-field">
+            <span className="el-label">Largest file</span>
+            <select value={a.maxMB} onChange={(e) => update({ maxMB: Number(e.target.value) })}>
+              {SIZES.map((s) => <option key={s} value={s}>{s} MB</option>)}
+            </select>
+          </label>
+          <PHint>{a.maxMB >= 10 ? 'Large files use up the free space quickly; most homework fits in 5 MB.' : 'On the free plan, smaller files are better. Photos shrink to under 1 MB.'}</PHint>
+          <label className="el-field">
+            <span className="el-label">Files per learner</span>
+            <select value={a.maxFiles} onChange={(e) => update({ maxFiles: Number(e.target.value) })}>
+              {[1, 2, 3, 4, 5, 10].map((n) => <option key={n} value={n}>{n === 1 ? 'One file' : `Up to ${n}`}</option>)}
+            </select>
+          </label>
+          <PCheck on={!!a.shrink} set={(v) => update({ shrink: v })}>Make photos smaller before sending</PCheck>
+        </>
+      }
+    />
+  );
+}
+
+registerElement('upload', { name: 'File upload', Panel: UploadPanel, noAnswer: (n) => !!n.attrs.noCorrectAnswer });

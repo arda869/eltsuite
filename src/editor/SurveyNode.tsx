@@ -4,55 +4,22 @@ import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
 import { newId } from '../lib/tasks';
 import { newQ, TEMPLATES, TYPE_LABELS, type SurveyQ, type SurveyType } from '../lib/survey';
-import { Grip } from './nodes';
 import { cleanProfiles, isScored, isScoredType } from '../lib/surveyScore';
 import { PointsInput, ScoreRanges, StepPoints } from './SurveyScoring';
-import { deleteWithUndo } from './deleteWithUndo';
+import { registerElement } from './elementKinds';
+import { ElementPanel, PCheck, PHint } from './ElementPanel';
 
 // A survey in a task: rating scales, faces, thumbs, choices, ranking and open answers.
 // With “Score the answers” on it is a scored questionnaire: answers carry points, and each score range has a
 // name and a description that learners see as their result. No answer is ever marked wrong.
-function SurveyView({ node, updateAttributes, deleteNode, editor, getPos, selected }: NodeViewProps) {
+function SurveyView({ node, updateAttributes, selected }: NodeViewProps) {
   const qs: SurveyQ[] = node.attrs.questions ?? [];
   const setQ = (i: number, p: Partial<SurveyQ>) => updateAttributes({ questions: qs.map((q, k) => (k === i ? { ...q, ...p } : q)) });
   const stop = (e: React.KeyboardEvent) => e.stopPropagation();
   const scored = isScored(node.attrs), profiles = cleanProfiles(node.attrs.profiles);
   return (
     <NodeViewWrapper className={'block-node sv-node' + (selected ? ' is-selected' : '')} contentEditable={false}>
-      <div className="mcq-tools">
-        <Grip editor={editor} getPos={getPos} />
-        <span className="block-label">{scored ? 'Scored questionnaire' : 'Survey'}</span>
-        <NSelect
-          className="sv-template"
-          value=""
-          aria-label="Start from a template"
-          onChange={async (e) => {
-            const t = TEMPLATES.find((x) => x.key === e.target.value);
-            if (t && (!qs.some((q) => q.prompt) || (await ask('Replace the questions with the template? The questions you have now go. You can’t undo this.', { ok: 'Use the template' })))) updateAttributes({ title: t.title, questions: t.questions(), ...(t.profiles ? { mode: 'scored', profiles: t.profiles() } : {}) });
-          }}
-        >
-          <option value="">Templates…</option>
-          {TEMPLATES.map((t) => (
-            <option key={t.key} value={t.key}>
-              {t.label}
-            </option>
-          ))}
-        </NSelect>
-        <button type="button" className="remove" style={{ marginLeft: 'auto' }} onClick={() => deleteWithUndo(deleteNode, editor)}>
-          Delete
-        </button>
-      </div>
       <input aria-label="Title (optional), for example: How was today’s lesson?" className="r-title" value={node.attrs.title ?? ''} placeholder="Title (optional), for example: How was today’s lesson?" onKeyDown={stop} onChange={(e) => updateAttributes({ title: e.target.value })} />
-      <label className="r-share">
-        <input type="checkbox" checked={!!node.attrs.anonymous} onChange={() => updateAttributes({ anonymous: !node.attrs.anonymous })} />
-        Anonymous
-        <span className="hint">You see the answers but not who gave them. This can’t be changed once learners answer.</span>
-      </label>
-      <label className="r-share">
-        <input type="checkbox" checked={scored} onChange={() => updateAttributes({ mode: scored ? 'survey' : 'scored' })} />
-        Score the answers
-        <span className="hint">Give points to answers and say what each score range means. Learners see their result. No answer is marked wrong.</span>
-      </label>
       <div className="sv-edit">
         {qs.map((q, i) => (
           <div key={q.id} className="sv-edit-q">
@@ -154,5 +121,39 @@ export const newScoredSurvey = () => ({
     id: 's' + newId(), title: '', anonymous: true, mode: 'scored',
     questions: [0, 1].map(() => ({ ...newQ('single', ''), options: ['', '', ''], points: [1, 2, 3] })),
     profiles: [[2, 3], [4, 4], [5, 6]].map(([from, to]) => ({ id: newId(), from, to, name: '', text: '' })),
+  },
+});
+
+registerElement('survey', {
+  name: (n) => (isScored(n.attrs) ? 'Scored questionnaire' : 'Survey'),
+  choices: ({ node, update }) => {
+    const qs: SurveyQ[] = node.attrs.questions ?? [];
+    return [
+      {
+        type: 'select',
+        label: 'Start from a template',
+        value: '',
+        options: [{ value: '', label: 'Templates…' }, ...TEMPLATES.map((t) => ({ value: t.key, label: t.label }))],
+        set: async (v) => {
+          const t = TEMPLATES.find((x) => x.key === v);
+          if (t && (!qs.some((q) => q.prompt) || (await ask('Replace the questions with the template? The questions you have now go. You can’t undo this.', { ok: 'Use the template' })))) update({ title: t.title, questions: t.questions(), ...(t.profiles ? { mode: 'scored', profiles: t.profiles() } : {}) });
+        },
+      },
+    ];
+  },
+  Panel: ({ node, update }) => {
+    const scored = isScored(node.attrs);
+    return (
+      <ElementPanel
+        answer={
+          <>
+            <PCheck on={!!node.attrs.anonymous} set={(v) => update({ anonymous: v })}>Anonymous</PCheck>
+            <PHint>You see the answers but not who gave them. This can’t be changed once learners answer.</PHint>
+            <PCheck on={scored} set={(v) => update({ mode: v ? 'scored' : 'survey' })}>Score the answers</PCheck>
+            <PHint>Give points to answers and say what each score range means. Learners see their result. No answer is marked wrong.</PHint>
+          </>
+        }
+      />
+    );
   },
 });
