@@ -111,9 +111,12 @@ try {
   await shot(t, '4.16-clock-gallery');
   await gallery.locator('.gallery-card:has([data-preview="clock"])').click();
   await gallery.waitFor({ state: 'detached' });
-  await t.locator('.ck-node').nth(3).getByText('Set the time', { exact: true }).waitFor();
+  // Its name and Delete are in its element bar (the ⋯ menu).
   await t.locator('.ck-node').nth(3).getByText('No answer yet. Learners’ times won’t be marked.').waitFor();
-  await t.locator('.ck-node').nth(3).getByRole('button', { name: 'Delete', exact: true }).click();
+  await t.locator('.ck-node').nth(3).click({ position: { x: 4, y: 4 } });
+  await t.locator('.el-bar .el-name').getByText('Set the time', { exact: true }).waitFor();
+  await t.locator('.el-bar .el-more').click();
+  await t.getByRole('menuitem', { name: 'Delete', exact: true }).click();
   await t.locator('.ck-node').nth(3).waitFor({ state: 'detached' });
   await t.waitForFunction(({ classId, itemId, taskId }) => JSON.stringify(JSON.parse(localStorage.getItem('mockfs'))[`classes/${classId}/items/${itemId}/tasks/${taskId}`].content).split('"type":"clock"').length === 4, d);
   pass('4.16 the Add window has the clock and Set the time, and adds one to the task');
