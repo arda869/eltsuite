@@ -100,7 +100,9 @@ export function Ruler({ width, zoom, margins, onChange, canEdit, editor, tabs = 
 
   // Tab stops, from the left margin.
   const sorted = [...tabs].sort((p, q) => p - q);
-  const addTab = (e: React.PointerEvent) => {
+  // A double-click adds a tab stop, so a stray click on the ruler changes nothing. A press on the
+  // ruler never takes the caret out of the text.
+  const addTab = (e: React.MouseEvent) => {
     if (!canEdit || !onTabs || e.button !== 0) return;
     const x = snap(xOf(e) - m.left);
     if (x <= 0 || x >= textW) return;
@@ -153,7 +155,7 @@ export function Ruler({ width, zoom, margins, onChange, canEdit, editor, tabs = 
     </span>
   );
   return (
-    <div className={'pg-ruler' + (canEdit ? ' can-edit' : '')} ref={ref} style={{ width: width * k }} aria-label="Ruler" onPointerDown={addTab} data-tip={canEdit && onTabs && !drag ? 'Click to add a tab stop' : undefined}>
+    <div className={'pg-ruler' + (canEdit ? ' can-edit' : '')} ref={ref} style={{ width: width * k }} aria-label="Ruler" onMouseDown={(e) => e.preventDefault()} onDoubleClick={addTab} data-tip={canEdit && onTabs && !drag ? 'Double-click to add a tab stop' : undefined}>
       <span className="pg-ruler-off" style={{ left: 0, width: m.left * k }} />
       <span className="pg-ruler-off" style={{ right: 0, width: m.right * k }} />
       {ticks.filter((t) => k >= 0.7 || t.kind !== 'q').map((t, i) => (
