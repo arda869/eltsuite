@@ -174,8 +174,20 @@ function useCaretInside(editor: NodeViewProps['editor'], getPos: NodeViewProps['
 function TextBoxView({ node, updateAttributes, deleteNode, selected, editor, getPos }: NodeViewProps) {
   const attrs = node.attrs as BoxAttrs;
   const caret = useCaretInside(editor, getPos, node);
+  // With no room above the box (it is first in the task, right under the formatting bar), its
+  // settings float just under the box instead, so they never cover the formatting bar.
+  const wrap = useRef<HTMLDivElement>(null);
+  const [below, setBelow] = useState(false);
+  const room = () => {
+    const el = wrap.current;
+    if (!el) return;
+    const bar = el.closest('.task-editor')?.querySelector(':scope > .toolbar');
+    const limit = bar ? bar.getBoundingClientRect().bottom : 0;
+    setBelow(el.getBoundingClientRect().top - limit < 44);
+  };
+  useLayoutEffect(() => { if (selected || caret) room(); }, [selected, caret]);
   return (
-    <NodeViewWrapper className={'tbox-node' + (selected ? ' is-selected' : '') + (caret ? ' has-caret' : '')}>
+    <NodeViewWrapper ref={wrap} onFocus={room} className={'tbox-node' + (selected ? ' is-selected' : '') + (caret ? ' has-caret' : '') + (below ? ' tools-below' : '')}>
       <div className="tbox-tools" contentEditable={false}>
         <Grip editor={editor} getPos={getPos} />
         <span className="pop-type">{attrs.style === 'info' ? 'Information box' : 'Text box'}</span>
