@@ -4,10 +4,13 @@ import { familyOf, LEVELS, ROLE_NAMES, type Audience, type Dist, type GroupSet }
 import { definedFields } from '../lib/definedFields';
 import { setTaskFlags, type Task } from '../lib/tasks';
 import { Chevron } from './Chevron';
+import { Avatar } from './avatars';
+import { useClassAvatars } from '../lib/avatars';
 
 type Person = { id: string; name: string };
 
-// Task settings: who sees the task, its versions, and how the versions are given out.
+// Task settings: the grouping learners work in, who sees the task, its versions, and how the versions
+// are given out.
 export function TaskAudience({
   classId,
   itemId,
@@ -30,7 +33,7 @@ export function TaskAudience({
   choices: Record<string, string>;
   onMakeVersion: (label: string) => void;
   onOpen: (id: string) => void;
-  onOpenGroups: () => void;
+  onOpenGroups: (start?: string) => void;
   // A lesson file (My Files): no class list or groups, so everyone sees the task and versions are
   // given out the same way to everyone until the lesson is used in a class.
   file?: boolean;
@@ -43,7 +46,7 @@ export function TaskAudience({
   const setD = (next: Partial<Dist>) => setTaskFlags(classId, itemId, main.id, { dist: definedFields({ ...d, ...next }) });
   const levels = fam.some((f) => f.variant && LEVELS.includes(f.variant));
   const [learnerOpen, setLearnerOpen] = useState(false);
-  const firstSet = sets[0]?.id;
+  const firstSet = (main.grouping && sets.some((s) => s.id === main.grouping) ? main.grouping : undefined) ?? sets[0]?.id;
   const labelOf = (f: Task) => f.variant || 'A';
   const nextLabel = () => {
     if (levels) return LEVELS.find((l) => !fam.some((f) => f.variant === l)) ?? `Level ${fam.length + 1}`;
@@ -71,7 +74,7 @@ export function TaskAudience({
         ))}
       </NSelect>
     ) : (
-      <button type="button" className="btn small-btn" onClick={onOpenGroups}>
+      <button type="button" className="btn small-btn" onClick={() => onOpenGroups('new')}>
         Make groups first
       </button>
     );
@@ -83,8 +86,34 @@ export function TaskAudience({
     return (set?.groups ?? []).some((group) => (a.groupIds ?? []).includes(group.id) && group.members.includes(person.id));
   });
 
+  const grouping = main.grouping && sets.some((s) => s.id === main.grouping) ? main.grouping : null;
+  // Choosing a grouping also sets the group set that groups and versions use, so one choice does both.
+  const pickGrouping = (id: string | null) => setTaskFlags(classId, itemId, main.id, definedFields({
+    grouping: id,
+    audience: id && a.mode === 'groups' && a.groupSetId !== id ? definedFields({ ...a, groupSetId: id, groupIds: [] }) : undefined,
+    dist: id && (d.mode === 'room' || d.mode === 'role') && d.groupSetId !== id ? definedFields({ ...d, groupSetId: id, roomMap: {} }) : undefined,
+  }));
+  const versionName = (f: Task) => (levels || !/^[A-Z]$/.test(labelOf(f)) ? labelOf(f) : `Version ${labelOf(f)}`);
+
   return (
     <div className="aud">
+      {file ? (
+        <div className="grp-cards">
+          <GroupingCard on title="Whole class" sub="Everyone who joins" groups={[]} names={{}} />
+          <span className="hint">In a class, you can choose a saved grouping, like pairs or groups of three.</span>
+        </div>
+      ) : (
+        <div className="grp-cards" role="radiogroup" aria-label="Groupings">
+          <GroupingCard on={!grouping} title="Whole class" sub={`${roster.length} ${roster.length === 1 ? 'learner' : 'learners'}`} groups={[{ id: 'all', name: '', members: roster.map((r) => r.id) }]} names={Object.fromEntries(roster.map((r) => [r.id, r.name]))} onPick={() => void pickGrouping(null)} />
+          {sets.map((set) => (
+            <GroupingCard key={set.id} on={grouping === set.id} title={set.name} sub={`${set.groups.length} ${set.groups.length === 1 ? 'group' : 'groups'}`} groups={set.groups} names={Object.fromEntries(roster.map((r) => [r.id, r.name]))} onPick={() => void pickGrouping(set.id)} onEdit={() => onOpenGroups(set.id)} />
+          ))}
+          <button type="button" className="grp-card grp-card--new" onClick={() => onOpenGroups('new')}>
+            <span aria-hidden="true">+</span> Make a grouping
+          </button>
+        </div>
+      )}
+
       <h2>Who sees this</h2>
       {file ? (
         <>
@@ -158,7 +187,7 @@ export function TaskAudience({
             Make version B
           </button>
           <button type="button" className="btn small-btn" onClick={() => onMakeVersion('Challenge')} title="Makes this task Standard and adds a Challenge version. Add Easier next.">
-            Make level versions
+            Differentiate the activity
           </button>
         </div>
       )}
@@ -178,7 +207,13 @@ export function TaskAudience({
             <option value="room">Per room</option>
             <option value="role">Per person in each room (role cards)</option>
             <option value="choose">Learners choose{levels ? ' their level' : ''}</option>
+            <option value="random">At random</option>
           </NSelect>
+          {d.mode === 'random' && (
+            <span className="aud-random">
+              {fam.length === 2 ? `Half the class, chosen at random, gets ${versionName(fam[1]).replace(/^Version /, 'version ')}.` : `The class is split at random between the ${fam.length} versions.`}
+            </span>
+          )}
           {d.mode === 'same' && <div className="aud-pick">Everyone gets {versionPick(d.sameId, (id) => setD({ sameId: id }), 'Version for everyone')}</div>}
           {(d.mode === 'room' || d.mode === 'role') && <div className="aud-pick">{setPick(d.groupSetId, (id) => setD({ groupSetId: id, roomMap: {} }))}</div>}
           {d.mode === 'room' && dSet && (
@@ -235,6 +270,33 @@ export function TaskAudience({
           {(d.mode === 'room' || d.mode === 'role') && <span className="hint">Learners who aren’t in a group get {levels ? labelOf(main) : `Version ${labelOf(main)}`}.</span>}
         </>
       )}
+    </div>
+  );
+}
+
+// One saved grouping as a card: its name, how many groups, and each group's learners as pictures.
+function GroupingCard({ on, title, sub, groups, names, onPick, onEdit }: { on: boolean; title: string; sub: string; groups: { id: string; name: string; members: string[] }[]; names: Record<string, string>; onPick?: () => void; onEdit?: () => void }) {
+  const { byLearner } = useClassAvatars();
+  const shown = groups.slice(0, 4);
+  return (
+    <div className={'grp-card' + (on ? ' on' : '')}>
+      {/* Without a choice to make (a lesson file), the card only says who does the task. */}
+      {(() => { const Pick = onPick ? 'button' : 'div'; return (
+      <Pick {...(onPick ? { type: 'button' as const, role: 'radio', 'aria-checked': on, onClick: onPick } : {})} className="grp-card__pick">
+        <span className="grp-card__head"><b>{title}</b><span className="hint">{sub}</span></span>
+        {shown.map((g) => (
+          <span key={g.id} className="grp-card__group">
+            {g.name && <span className="grp-card__name">{g.name}</span>}
+            <span className="grp-card__faces">
+              {g.members.slice(0, g.name ? 4 : 8).map((m) => <span key={m} className="grp-card__face" title={names[m] ?? ''}><Avatar k={byLearner[m]} name={names[m] ?? '?'} size={22} /></span>)}
+              {g.members.length > (g.name ? 4 : 8) && <span className="grp-card__more">+{g.members.length - (g.name ? 4 : 8)}</span>}
+              {!g.members.length && <span className="hint">{g.name ? 'No one yet' : 'No learners yet'}</span>}
+            </span>
+          </span>
+        ))}
+        {groups.length > shown.length && <span className="hint">and {groups.length - shown.length} more {groups.length - shown.length === 1 ? 'group' : 'groups'}</span>}
+      </Pick>); })()}
+      {onEdit && <button type="button" className="btn link small grp-card__edit" aria-label={`Edit ${title}`} onClick={onEdit}>Edit</button>}
     </div>
   );
 }

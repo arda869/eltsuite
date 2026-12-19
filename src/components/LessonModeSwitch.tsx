@@ -48,3 +48,15 @@ export function LessonModeSwitch({ mode, onSwitch, disabled }: { mode: LessonMod
     </span>
   );
 }
+
+// In the lesson editor: one quiet line near the top saying how the lesson is taught, with Change.
+// Changing it also changes the view: an online lesson shows on screen, a face-to-face one on paper.
+export function LessonModeLine({ mode, onSwitch, disabled }: { mode: LessonMode; onSwitch: (to: LessonMode) => void; disabled?: boolean }) {
+  return (
+    <p className="lesson-mode-line" data-mode={mode}>
+      <UiIcon name={MODE_ICON[mode]} size={14} />
+      <span>{mode === 'online' ? 'Online lesson' : 'Face-to-face lesson'}</span>
+      {!disabled && <button type="button" className="btn link small lesson-mode-line__change" aria-label={`Change to ${MODE_LABEL[otherMode(mode)].toLowerCase()}`} data-tip={MODE_ABOUT[otherMode(mode)]} onClick={() => onSwitch(otherMode(mode))}>Change</button>}
+    </p>
+  );
+}

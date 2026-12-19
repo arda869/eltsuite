@@ -8,3 +8,7 @@
 .task-list > .lesson-mode-switch { display: flex; margin: 0 8px 12px; }
 .task-list > .lesson-mode-switch button { flex: 1; }
 .item-mode .lesson-mode-switch { height: 30px; }
+/* The quiet line under the lesson's title in the editor: the mode, then Change. */
+.lesson-mode-line { display: flex; align-items: center; gap: 8px; min-height: 30px; margin: 0 12px 12px; color: var(--muted); font-size: 12.5px; }
+.lesson-mode-line .ui-icon { color: var(--accent); flex: 0 0 auto; }
+.lesson-mode-line__change { font-size: 12.5px; }

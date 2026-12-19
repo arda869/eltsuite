@@ -19,7 +19,7 @@ export { bodyRef } from './privateBodyRef';
 export type Group = { id: string; name: string; members: string[] };
 export type GroupSet = { id: string; name: string; groups: Group[]; createdAt?: unknown };
 export type Audience = { mode: 'all' | 'groups' | 'learners'; groupSetId?: string; groupIds?: string[]; learnerIds?: string[] };
-export type DistMode = 'same' | 'room' | 'role' | 'choose';
+export type DistMode = 'same' | 'room' | 'role' | 'choose' | 'random';
 export type Dist = { mode: DistMode; groupSetId?: string; sameId?: string; roomMap?: Record<string, string>; roleMap?: string[]; canChange?: boolean };
 
 export const LEVELS = ['Easier', 'Standard', 'Challenge'];
@@ -91,6 +91,13 @@ function audienceIds(a: Audience | undefined, sets: GroupSet[]): string[] | null
   return (set?.groups ?? []).filter((g) => (a.groupIds ?? []).includes(g.id)).flatMap((g) => g.members);
 }
 
+// A steady number from a string (FNV-1a), for a random-looking but repeatable order.
+function mixId(text: string) {
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+  return h >>> 0;
+}
+
 // Who may open each task: taskId -> learner ids, or null for everyone.
 export function resolveAccess(tasks: Task[], sets: GroupSet[], roster: string[]): Record<string, string[] | null> {
   const out: Record<string, string[] | null> = {};
@@ -107,6 +114,14 @@ export function resolveAccess(tasks: Task[], sets: GroupSet[], roster: string[])
     const give: Record<string, string[]> = Object.fromEntries(fam.map((f) => [f.id, []]));
     if (d.mode === 'choose') {
       for (const f of fam) out[f.id] = aud;
+      continue;
+    }
+    if (d.mode === 'random') {
+      // Chosen at random but steady: each learner's place comes from their id and the task's, so the
+      // split stays the same every time it is worked out, and the versions get equal shares.
+      const order = roster.filter(inAud).map((lid) => [lid, mixId(lid + ':' + t.id)] as const).sort((x, y) => x[1] - y[1] || x[0].localeCompare(y[0]));
+      order.forEach(([lid], i) => give[fam[i % fam.length].id].push(lid));
+      for (const f of fam) out[f.id] = give[f.id];
       continue;
     }
     const set = sets.find((s) => s.id === d.groupSetId);

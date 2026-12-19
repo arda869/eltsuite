@@ -729,12 +729,12 @@ const J = {
       const fs = JSON.parse(localStorage.getItem('mockfs'));
       fs['aiPilot/teacher1'] = { enabled: true };
       fs[`classes/${c}/items/paper-ai`] = { ...fs[`classes/${c}/items/${item}`], title: 'Paper words', type: 'lesson', order: 92, hidden: false, locked: false, taskCount: 1 };
-      fs[`classes/${c}/items/paper-ai/tasks/t1`] = { kind: 'task', title: 'Choose the word', instructions: 'Click the right word.', order: 0, hidden: false, locked: false,
+      // A task that already has its own paper line (Differentiate instruction is gone from the task).
+      fs[`classes/${c}/items/paper-ai/tasks/t1`] = { kind: 'task', title: 'Choose the word', instructions: 'Click the right word.', order: 0, hidden: false, locked: false, print: { instr: 'Choose the word.' },
         content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Private sentence about Mia. ' }, { type: 'gap', attrs: { id: 'g1', answers: ['went'] } }] }] } };
       localStorage.setItem('mockfs', JSON.stringify(fs));
     }, { c: s.demo.classId, item: s.demo.itemId });
     await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/paper-ai`);
-    await s.p.getByRole('button', { name: 'Differentiate instruction' }).click();
     await s.p.getByRole('button', { name: 'Write it for paper' }).click();
     const suggestion = s.p.locator('.instr-pair__suggest');
     await see(s.p, '.instr-pair__suggest', 'the paper suggestion');
@@ -762,26 +762,11 @@ const J = {
     await s.p.waitForTimeout(1500);
     // Nothing about the instruction is left in the right-hand panel.
     if (await s.p.getByText('A different instruction on paper').count()) throw Error('The paper instruction is still in the right-hand panel.');
-    // One instruction by default; the paper line opens right under it, labelled.
+    // One instruction by default, and no Differentiate instruction button any more (owner, December).
     if (await s.p.locator('.instr-pair__paper').count()) throw Error('A paper line shows before it was asked for.');
-    // The button sits at the end of the instruction's own line, so the task keeps its room.
-    const [lineBox, toggleBox] = await Promise.all([s.p.locator('.frame-head .instr-pair__line').first().boundingBox(), s.p.getByRole('button', { name: 'Differentiate instruction', exact: true }).boundingBox()]);
-    if (!lineBox || !toggleBox || toggleBox.y > lineBox.y + lineBox.height || toggleBox.x < lineBox.x + lineBox.width) throw Error('Differentiate instruction takes a line of its own.');
-    await s.p.getByRole('button', { name: 'Differentiate instruction', exact: true }).click();
-    const labels = await s.p.locator('.frame-head .instr-pair__label').allInnerTexts();
-    if (labels.map(l => l.trim().toLowerCase()).join(',') !== 'screen,paper') throw Error('The two instructions are not labelled Screen and Paper: ' + labels);
-    const [screenBox, paperBox] = await Promise.all([s.p.locator('.frame-head .instr-pair__line').first().boundingBox(), s.p.locator('.frame-head .instr-pair__paper').boundingBox()]);
-    if (!screenBox || !paperBox || paperBox.y < screenBox.y + screenBox.height - 1 || paperBox.y - (screenBox.y + screenBox.height) > 12 || Math.abs(paperBox.x - screenBox.x) > 2) throw Error('The paper instruction is not right under the screen one.');
-    await s.p.locator('.instr-pair__paper .ProseMirror').click();
-    await s.p.keyboard.type('Write your answers in the gaps.');
-    await s.p.waitForFunction(() => JSON.stringify(localStorage.getItem('mockfs')).includes('Write your answers in the gaps.'), null, { timeout: 15000 });
-    await s.p.reload();
-    await s.p.locator('.instr-pair__paper').filter({ hasText: 'Write your answers in the gaps.' }).waitFor();
-    // Going back to one instruction asks first, then clears the paper line.
-    await s.p.getByRole('button', { name: 'Same on paper', exact: true }).click();
-    await s.p.getByRole('button', { name: 'Use the same', exact: true }).click();
-    await s.p.locator('.instr-pair__paper').waitFor({ state: 'detached' });
-    // Lesson files use the same control.
+    if (await s.p.getByRole('button', { name: 'Differentiate instruction', exact: true }).count()) throw Error('Differentiate instruction should be gone from the task.');
+    // A task that has its own paper instruction shows it right under the screen one, labelled. Lesson
+    // files use the same control.
     const lessonId = 'paper-instruction-file';
     await s.p.evaluate(id => {
       const fs = JSON.parse(localStorage.getItem('mockfs'));
@@ -791,6 +776,20 @@ const J = {
     }, lessonId);
     await s.p.goto(`${BASE}/doc/${lessonId}`);
     await s.p.locator('.instr-pair__paper').filter({ hasText: 'Write the missing words.' }).waitFor();
+    const labels = await s.p.locator('.frame-head .instr-pair__label').allInnerTexts();
+    if (labels.map(l => l.trim().toLowerCase()).join(',') !== 'screen,paper') throw Error('The two instructions are not labelled Screen and Paper: ' + labels);
+    const [screenBox, paperBox] = await Promise.all([s.p.locator('.frame-head .instr-pair__line').first().boundingBox(), s.p.locator('.frame-head .instr-pair__paper').boundingBox()]);
+    if (!screenBox || !paperBox || paperBox.y < screenBox.y + screenBox.height - 1 || paperBox.y - (screenBox.y + screenBox.height) > 12 || Math.abs(paperBox.x - screenBox.x) > 2) throw Error('The paper instruction is not right under the screen one.');
+    await s.p.locator('.instr-pair__paper .ProseMirror').click();
+    await s.p.keyboard.press('End');
+    await s.p.keyboard.type(' Write your answers in the gaps.');
+    await s.p.waitForFunction(() => JSON.stringify(localStorage.getItem('mockfs')).includes('Write your answers in the gaps.'), null, { timeout: 15000 });
+    await s.p.reload();
+    await s.p.locator('.instr-pair__paper').filter({ hasText: 'Write your answers in the gaps.' }).waitFor();
+    // Going back to one instruction asks first, then clears the paper line.
+    await s.p.getByRole('button', { name: 'Same on paper', exact: true }).click();
+    await s.p.getByRole('button', { name: 'Use the same', exact: true }).click();
+    await s.p.locator('.instr-pair__paper').waitFor({ state: 'detached' });
     return s;
   },
   'Monday navigation: sidebar hover stays stable and app search works': async b=>{
@@ -1705,6 +1704,9 @@ const J = {
     await editor.click();
     await s.p.waitForFunction(()=>document.querySelector('.frame-inner .ProseMirror')?.getAttribute('spellcheck')==='true');
     await s.p.getByRole('tab',{name:'Task',exact:true}).click();
+    // The spelling line says what the class does; Change it for this task opens the questions.
+    await s.p.locator('.spell-line:has-text("Your class doesn’t check spelling.")').waitFor();
+    await s.p.getByRole('button',{name:'Change it for this task',exact:true}).click();
     const exception=s.p.getByRole('checkbox',{name:'Override class spelling for question 1'});
     await exception.check();
     await s.p.waitForFunction(({classId,itemId,taskId})=>JSON.stringify(JSON.parse(localStorage.getItem('mockfs'))[`classes/${classId}/items/${itemId}/tasks/${taskId}`]?.content).includes('"spellingOverride":true'),{...s.demo,taskId});
@@ -1836,6 +1838,7 @@ const J = {
     await s.p.evaluate(({classId,itemId})=>{const fs=JSON.parse(localStorage.getItem('mockfs')),root='classes/'+classId+'/items/'+itemId+'/tasks/';fs['classes/'+classId+'/items/'+itemId].mode='f2f';for(const k of Object.keys(fs))if(k.startsWith(root))delete fs[k];fs[root+'friday']={kind:'task',title:'Friday activity',instructions:'',content:{type:'doc',content:[{type:'paragraph',content:[{type:'text',text:'I '},{type:'gap',attrs:{id:'typed',answers:[]}},{type:'text',text:' at home.'}]},{type:'mcq',attrs:{id:'choice',prompt:'Where?',options:['Home','School'],correct:-1}}]},order:0,hidden:false,locked:false};fs[root+'friday/private/key']={typed:{kind:'gap',answers:['work']},choice:{kind:'mcq',correct:0}};localStorage.setItem('mockfs',JSON.stringify(fs));},s.demo);
     await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
     await s.p.getByRole('tab',{name:'Task',exact:true}).click();
+    await s.p.getByRole('button',{name:'Change it for this task',exact:true}).click();
     if(await s.p.locator('.question-spelling-toggle').count()!==1)throw Error('Choice question has an irrelevant spelling setting');
     await openPlanning(s.p);
     await s.p.getByRole('button',{name:'Discuss with Teacher’s Companion',exact:true}).click();
@@ -3635,7 +3638,7 @@ const J = {
       if (await f2f.getByRole('menuitem', { name: /^(✓ )?(Online|Face-to-face) lesson/ }).count()) throw new Error('The Lesson menu should not repeat the online or face-to-face switch.');
       await f2f.keyboard.press('Escape');
     }
-    await f2f.locator('.lesson-mode-switch').getByRole('radio', { name: 'Online', exact: true }).click();
+    await f2f.locator('.lesson-mode-line').getByRole('button', { name: 'Change to online', exact: true }).click();
     await see(f2f, '.lf-topbar-actions button[aria-label="As a learner"]', 'As a learner after switching to online');
     await f2f.close();
     await s.p.goto(`${BASE}/my-files`);
@@ -3669,9 +3672,10 @@ const J = {
     // Switch it in the editor, in another tab: one control, and nothing in the lesson changes.
     const [ed] = await Promise.all([s.ctx.waitForEvent('page'), s.p.evaluate((to) => void window.open(to, '_blank'), `/class/${classId}/lesson/${itemId}`)]);
     await ed.waitForLoadState();
-    const sw = ed.locator('.lesson-mode-switch');
+    // One quiet line under the title says how the lesson is taught, with Change.
+    const sw = ed.locator('.lesson-mode-line');
     await sw.waitFor();
-    if ((await sw.getByRole('radio', { name: 'Online', exact: true }).getAttribute('aria-checked')) !== 'true') throw new Error('An older lesson should open as online.');
+    if ((await sw.getAttribute('data-mode')) !== 'online' || !(await sw.innerText()).includes('Online lesson')) throw new Error('An older lesson should open as online.');
     // An online lesson is not printed, and ••• says how to print it rather than leaving Worksheet… out unexplained.
     await ed.locator('.suite-topbar').getByRole('button', { name: /^More/ }).click();
     const sheetItem = ed.getByRole('menuitem', { name: /^Worksheet…/ });
@@ -3681,15 +3685,17 @@ const J = {
     if (looks.off === looks.on || looks.cursor === 'pointer') throw new Error(`A greyed-out menu item should look greyed out, not like the others (${JSON.stringify(looks)}).`);
     await ed.keyboard.press('Escape');
     const tasksBefore = await ed.evaluate(({ classId, itemId }) => Object.keys(JSON.parse(localStorage.getItem('mockfs'))).filter((k) => k.startsWith(`classes/${classId}/items/${itemId}/tasks/`)).length, { classId, itemId });
-    await sw.getByRole('radio', { name: 'Face-to-face', exact: true }).click();
-    await see(ed, '.undo-toast:has-text("This lesson is face-to-face now")', 'the switched message with Undo');
-    // Undo puts it back, and the switch shows online again.
+    await sw.getByRole('button', { name: 'Change to face-to-face', exact: true }).click();
+    await see(ed, '.undo-toast:has-text("This lesson is face-to-face now. You can print it as a worksheet.")', 'the switched message with Undo');
+    // Face-to-face shows the lesson on paper.
+    await see(ed, '.sh-split', 'the paper view after switching to face-to-face');
+    // Undo puts it back, and the line says online again.
     await ed.locator('.undo-toast-btn').click();
-    await ed.waitForFunction(() => document.querySelector('.lesson-mode-switch [data-mode="online"]')?.getAttribute('aria-checked') === 'true');
-    // Switch again with the keyboard: the arrow keys move between the two.
-    await sw.getByRole('radio', { name: 'Online', exact: true }).focus();
-    await ed.keyboard.press('ArrowRight');
-    await ed.waitForFunction(() => document.querySelector('.lesson-mode-switch [data-mode="f2f"]')?.getAttribute('aria-checked') === 'true');
+    await ed.waitForFunction(() => document.querySelector('.lesson-mode-line')?.getAttribute('data-mode') === 'online');
+    // Switch again with the keyboard: Change is a button, so Enter works.
+    await sw.getByRole('button', { name: 'Change to face-to-face', exact: true }).focus();
+    await ed.keyboard.press('Enter');
+    await ed.waitForFunction(() => document.querySelector('.lesson-mode-line')?.getAttribute('data-mode') === 'f2f');
     const after = await ed.evaluate(({ classId, itemId }) => { const fs = JSON.parse(localStorage.getItem('mockfs')); return { mode: fs[`classes/${classId}/items/${itemId}`].mode, tasks: Object.keys(fs).filter((k) => k.startsWith(`classes/${classId}/items/${itemId}/tasks/`)).length, share: fs['shares/sh-own']?.item?.mode }; }, { classId, itemId });
     if (after.mode !== 'f2f') throw new Error('The lesson should be saved as face-to-face: ' + JSON.stringify(after));
     if (after.tasks !== tasksBefore) throw new Error(`Switching should keep every task (${tasksBefore} before, ${after.tasks} after).`);
@@ -5539,7 +5545,10 @@ const J = {
     await s.p.click('.ma-card');
     await axe(s.p, 'Organisation library', A11Y_FOUND);
     await s.p.click('.ma-selbar button:has-text("Copy to a class")');
-    const [c] = await Promise.all([s.ctx.waitForEvent('page', { timeout: 15000 }), s.p.click('.dialog button:has-text("Demo")')]);
+    // Choose the class, then the window's button adds the lesson to it.
+    const addWin = s.p.getByRole('dialog', { name: /to a class/ });
+    await addWin.getByRole('radio', { name: /Demo/ }).click();
+    const [c] = await Promise.all([s.ctx.waitForEvent('page', { timeout: 15000 }), addWin.getByRole('button', { name: /^Add to Demo/ }).click()]);
     await see(c, 'text=Exam', 'the exam in the class');
     return s;
   },

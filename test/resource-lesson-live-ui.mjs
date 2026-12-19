@@ -133,18 +133,8 @@ try {
   assert.equal(await teacher.locator('.lf-start-live').count(), 0, 'Live lesson initiation belongs under Lesson, without a duplicate button');
   assert.ok(shell && outline && Math.abs(outline.y + outline.height - (shell.y + shell.height)) <= 2, `the lesson outline should fill its available height above Messages: ${JSON.stringify({shell,outline})}`);
   assert.ok(settings && outline && Math.abs(settings.y - outline.y) <= 1, 'the task settings rail aligns with the task list');
-  await teacher.getByRole('tab', { name: 'Layout', exact: true }).click();
-  await teacher.getByRole('button', { name: 'Split into two columns' }).waitFor();
-  await teacher.getByRole('button', { name: 'Split into two columns' }).click();
-  await teacher.getByRole('radiogroup', { name: 'Column widths' }).waitFor();
-  await teacher.getByRole('radio', { name: 'Wide left' }).click();
-  await teacher.getByRole('radio', { name: 'Scroll together' }).click();
-  await teacher.getByRole('radio', { name: 'Wide left', checked: true }).waitFor();
-  await teacher.getByRole('radio', { name: 'Scroll together', checked: true }).waitFor();
-  await teacher.reload();
-  await teacher.getByRole('tab', { name: 'Layout', exact: true }).click();
-  assert.equal(await teacher.getByRole('radio', { name: 'Wide left' }).getAttribute('aria-checked'), 'true', 'column widths persist after reload');
-  assert.equal(await teacher.getByRole('radio', { name: 'Scroll together' }).getAttribute('aria-checked'), 'true', 'column scrolling persists after reload');
+  // Columns come from the “Next column” line in the task; the task settings have no Layout tab (owner, December).
+  assert.equal(await teacher.getByRole('tab', { name: 'Layout', exact: true }).count(), 0, 'the task settings have no Layout tab');
   await teacher.getByRole('tab', { name: 'On paper', exact: true }).click();
   await teacher.locator('.lesson-file-shell .task-side .sh-paperbar').waitFor();
   await teacher.setViewportSize({ width: 900, height: 800 });

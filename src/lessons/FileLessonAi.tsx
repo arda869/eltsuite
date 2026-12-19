@@ -136,7 +136,7 @@ export function FileLessonAi({ fileId, selectedTaskId, beforeOpen, onApplied, on
           onRetry={draftFailed ? () => { setRequestId(''); setError(''); setDraftFailed(false); localStorage.removeItem(storageKey); } : undefined} retryLabel="Start a new draft" />}
         {result && <div className="lf-ai-review">
           {result.title && <h3>{result.title}</h3>}
-          {result.instructions && <p>{result.instructions}</p>}
+          {result.instructions && <p className="lf-ai-review__instr">{result.instructions}</p>}
           {result.summary && <p>{result.summary}</p>}
           {result.content && <TaskRenderer content={result.content} responses={{}} disabled teacher reviewAllParts revealed={result.key} classId={'user:' + fileId} />}
           {result.entries && <ul>{result.entries.map((entry, index) => <li key={index}>Task {entry.taskId}, question {entry.questionId}: {JSON.stringify(entry.key)}{entry.reason && ` — ${entry.reason}`}</li>)}</ul>}

@@ -7,9 +7,10 @@ type Person = { id: string; name: string };
 
 // Group sets for a class: make them at random, by level or by hand, and drag learners between rooms.
 // Inside a room, the order gives each learner's role (A, B, C…) for role cards.
-export function GroupsDialog({ classId, roster, sets, activeId, onActivate, onClose }: { classId: string; roster: Person[]; sets: GroupSet[]; activeId?: string | null; onActivate?: (id: string | null) => void; onClose: () => void }) {
-  const [sel, setSel] = useState<string | null>(activeId ?? sets[0]?.id ?? null);
-  const [making, setMaking] = useState(!sets.length);
+// `start`: the set to open first, or 'new' to start making one (from a task's Groupings).
+export function GroupsDialog({ classId, roster, sets, activeId, onActivate, onClose, start }: { classId: string; roster: Person[]; sets: GroupSet[]; activeId?: string | null; onActivate?: (id: string | null) => void; onClose: () => void; start?: string }) {
+  const [sel, setSel] = useState<string | null>((start && start !== 'new' ? start : null) ?? activeId ?? sets[0]?.id ?? null);
+  const [making, setMaking] = useState(!sets.length || start === 'new');
   const set = sets.find((s) => s.id === sel);
   useEffect(() => {
     if (!sel && sets.length) setSel(sets[0].id);
@@ -17,16 +18,16 @@ export function GroupsDialog({ classId, roster, sets, activeId, onActivate, onCl
 
   return (
     <div className="scrim" onClick={onClose}>
-      <div className="dialog groups-dialog" role="dialog" aria-label="Groups" onClick={(e) => e.stopPropagation()}>
+      <div className="dialog groups-dialog" role="dialog" aria-label="Groupings" onClick={(e) => e.stopPropagation()}>
         <div className="gd-head">
-          <h2 style={{ margin: 0 }}>Groups</h2>
+          <h2 style={{ margin: 0 }}>Groupings</h2>
           <span className="hint">Saved ways to split the class. Name rooms to match your Zoom breakout rooms.</span>
           <button type="button" className="icon-btn gd-close" aria-label="Close" onClick={onClose}>
             ×
           </button>
         </div>
         <div className="gd-body">
-          <nav className="gd-sets" aria-label="Group sets">
+          <nav className="gd-sets" aria-label="Saved groupings">
             {sets.map((s) => (
               <button key={s.id} type="button" className={'gd-set' + (s.id === sel && !making ? ' on' : '')} onClick={() => (setSel(s.id), setMaking(false))}>
                 <span>{s.name}</span>
@@ -37,7 +38,7 @@ export function GroupsDialog({ classId, roster, sets, activeId, onActivate, onCl
               </button>
             ))}
             <button type="button" className={'btn dashed' + (making ? ' on' : '')} onClick={() => setMaking(true)}>
-              + New set
+              + Make a grouping
             </button>
           </nav>
           <div className="gd-main">
@@ -54,7 +55,7 @@ export function GroupsDialog({ classId, roster, sets, activeId, onActivate, onCl
             ) : set ? (
               <SetEditor key={set.id} classId={classId} set={set} roster={roster} active={set.id === activeId} onActivate={onActivate} onDeleted={() => setSel(null)} />
             ) : (
-              <p className="hint">Make a group set to start.</p>
+              <p className="hint">Make a grouping to start.</p>
             )}
           </div>
         </div>

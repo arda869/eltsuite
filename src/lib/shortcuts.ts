@@ -56,7 +56,7 @@ export const lockCodesNow = () => COMMANDS.map((c) => (mine[c.id] || c.def).spli
 const TAKEN: Record<string, string> = {
   'Mod+B': 'bold', 'Mod+I': 'italic', 'Mod+U': 'underline', 'Mod+Z': 'undo', 'Mod+Y': 'redo', 'Mod+Shift+Z': 'redo', 'Mod+C': 'copy', 'Mod+V': 'paste',
   'Mod+X': 'cut', 'Mod+A': 'select all', 'Mod+/': 'the shortcuts list', 'Mod+S': 'save', 'Mod+P': 'print', 'Mod+F': 'find', 'Mod+Enter': 'a page break or send',
-  'Mod+D': 'microphone in calls', 'Mod+E': 'camera in calls', 'Mod+Alt+M': 'a comment',
+  'Mod+D': 'microphone in calls', 'Mod+E': 'camera in calls', 'Mod+Alt+M': 'a comment', 'Mod+Alt+N': 'adding an empty task in a lesson',
 };
 
 // A key press as a combo: "Mod+Shift+K", "G", "?".
