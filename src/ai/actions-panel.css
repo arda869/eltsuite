@@ -1,0 +1,15 @@
+/* The Actions panel: tiles for the AI jobs on a lesson. Spacing from 4, 8, 12, 16, 24. */
+.actions-panel { box-sizing: border-box; width: 100%; }
+.actions-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.actions-tile { box-sizing: border-box; display: flex; align-items: flex-start; gap: 12px; min-height: 72px; padding: 12px; border: 1px solid var(--hair); border-radius: 12px; background: var(--paper); color: var(--ink); text-align: left; font: inherit; cursor: pointer; transition: border-color .12s ease, background .12s ease; }
+.actions-tile:hover:not(:disabled) { border-color: var(--accent-text); background: var(--paper-soft); }
+.actions-tile:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
+.actions-tile:disabled { cursor: default; opacity: .62; }
+.actions-tile-icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 9px; background: var(--surface); color: var(--accent-text); }
+.actions-tile-text { display: grid; gap: 4px; min-width: 0; }
+.actions-tile-text strong { font: 600 14px/1.3 var(--sans); }
+.actions-tile-text span { font: 12.5px/1.4 var(--sans); color: var(--muted); }
+.actions-footnote { margin: 12px 0 0; font: 12.5px/1.45 var(--sans); color: var(--muted); }
+/* In the top bar's Actions menu the panel is wider than the old list. */
+.lesson-support-tools .lesson-support-actions:has(> .actions-panel) { width: min(560px, calc(100vw - 24px)) !important; max-height: min(75dvh, 560px) !important; padding: 12px !important; }
+@media (max-width: 600px) { .actions-grid { grid-template-columns: 1fr; } }

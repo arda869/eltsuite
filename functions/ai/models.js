@@ -33,6 +33,12 @@ for (const [id, model] of Object.entries(TEXT_MODELS)) {
 }
 export const DEFAULT_TEXT_MODEL = 'gpt-6.1-sol';
 
+// Slower models make single tasks, not whole lessons: a whole lesson is many long calls in a row,
+// and on these it can run past the time a teacher can wait. Flagged here, never named in copy.
+export const SLOW_TEXT_MODELS = new Set(['gpt-6.2-astra', 'claude-fable-5-2', 'claude-opus-5-5', 'deepseek-v4-pro']);
+for (const id of SLOW_TEXT_MODELS) if (TEXT_MODELS[id]) TEXT_MODELS[id].slow = true;
+export const isSlowModel = id => SLOW_TEXT_MODELS.has(id);
+
 // Media choices are separate from the text budget. Only implemented adapters are
 // registered here; voice, picture and song usage retain their existing quotas.
 export const MEDIA_MODELS = {
@@ -160,6 +166,12 @@ const reviewActions = new Set(['review', 'editorial_repair', 'lesson_revision', 
 // of blind pairs, never wrong where the default was right, and faster). Record
 // each pass here with its date and result; until then the job stays on its
 // default model, whatever route was saved.
+// Jobs that only ever work on a whole lesson (the lesson assistant). Super Admin → AI routing does
+// not offer a slower model for them, and a slower route saved before is set aside when they run.
+export const WHOLE_LESSON_ACTIONS = new Set(['outline', 'plan', 'lesson_revision']);
+// Jobs that make a single task in one place and a whole lesson in another. A slower model saved
+// for one of these makes single tasks; whole lessons run on the job's default.
+export const SHARED_LESSON_ACTIONS = new Set(['activities', 'review', 'editorial_repair']);
 export const GATED_ACTIONS = new Set(['activities', 'review', 'editorial_repair', 'task_edit', 'task_keys']);
 export const PROVEN_MODELS = {
   // activities: [{ model: 'example-model', tested: 'YYYY-MM-DD', result: '93% no worse, 0 regressions, faster' }],
@@ -168,6 +180,7 @@ export const TEXT_ACTIONS = actions.map(([id, label, detail, group]) => ({
   id, label, detail, group, modality: 'text', defaultModel: JOB_MODEL[id],
   defaultReasoningEffort: reviewActions.has(id) ? 'medium' : 'low',
   ...(GATED_ACTIONS.has(id) ? { gated: true } : {}),
+  ...(WHOLE_LESSON_ACTIONS.has(id) ? { wholeLesson: true } : SHARED_LESSON_ACTIONS.has(id) ? { tasksOnlyOnSlow: true } : {}),
   // DeepSeek image token accounting has not been verified for this integration.
   // Keep visual jobs on adapters with a preflight token budget for pictures.
   // Read when asked, so a recorded pass takes effect without other changes.
@@ -220,6 +233,14 @@ export function modelFor(name, requested, routes = {}) {
   const chosen = saved ?? action?.defaultModel ?? requested ?? DEFAULT_TEXT_MODEL;
   if (!Object.hasOwn(TEXT_MODELS, chosen)) throw Error('The AI model is not supported.');
   return chosen;
+}
+
+// For a whole lesson (generate with scope 'lesson'), a job routed to a slower model runs on its
+// default instead, with the default's thinking level. Single tasks keep the saved route.
+export function lessonRouting(name, settings = {}) {
+  const { routes, thinking } = provenRouting(settings);
+  if (Object.hasOwn(routes, name) && SLOW_TEXT_MODELS.has(routes[name])) { delete routes[name]; delete thinking[name]; }
+  return { routes, thinking };
 }
 
 export function reasoningFor(name, model, thinking = {}) {

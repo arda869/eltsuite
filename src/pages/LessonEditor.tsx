@@ -6,10 +6,11 @@ import { LocalActivityMode, LocalLearnerPreviewMode } from '../communicative/Loc
 import { TeacherVersionComparison } from '../communicative/VersionComparison';
 import { questionAcceptsTypedAnswer } from '../lib/questions';
 import { dockOpen } from '../components/ChatDock';
-import { AiMark, AiButton } from '../components/AiMark';
+import { AiMark } from '../components/AiMark';
 import { TaskInsert } from '../components/TaskInsert';
 import { LearnerInsights } from '../ai/LearnerInsights';
-import { LessonTools, LessonToolDialog } from '../ai/LessonTools';
+import { LessonToolDialog } from '../ai/LessonTools';
+import { ActionsPanel, type ActionTile } from '../ai/ActionsPanel';
 import { MaterialImport } from '../materials/MaterialImport';
 import { useAiPilot } from '../ai/pilot';
 import { lessonStyleOf } from '../lib/lessonStyle';
@@ -703,6 +704,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
   const exportRef = useRef<HTMLDivElement>(null);
   // The AI tools menu closes when a tool is picked, on a click elsewhere and on Escape.
   const aiMenuRef = useRef<HTMLDetailsElement>(null);
+  const [actionTool, setActionTool] = useState<'edit' | 'answers' | 'differentiate' | 'next' | null>(null);
+  const [insightsOpen, setInsightsOpen] = useState(false);
   useEffect(() => {
     const away = (e: Event) => { const d = aiMenuRef.current; if (d?.open && !(e.target instanceof Node && d.contains(e.target))) d.open = false; };
     const esc = (e: KeyboardEvent) => { const d = aiMenuRef.current; if (e.key === 'Escape' && d?.open) { d.open = false; d.querySelector('summary')?.focus(); } };
@@ -1431,6 +1434,21 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
     </span>
   ) : null;
   if (item?.type === 'flashcards') return <FlashItemTeacher c={c} item={item} />;
+  // The Actions panel (top bar): one tile for each AI job on this lesson. Each opens its own window.
+  const openTool = (tool: 'edit' | 'answers' | 'differentiate' | 'next') => void flush().then(ok => { if (ok !== false) setActionTool(tool); });
+  const editing = mode === 'edit' && !boardView;
+  const actionTiles: ActionTile[] = [
+    ...(editing ? [
+      { id: 'make', icon: 'plus', name: 'Make a task with AI', what: 'Describe a task and we’ll make it for you to check.', disabled: !aiPilot || viewer || teachingHere, why: !aiPilot ? 'AI needs to be switched on for your account.' : undefined, onClick: () => void insertAt(null, 'ai') },
+      { id: 'edit', icon: 'edit', name: 'Edit with AI', what: 'Change the selected task’s wording, instructions or questions.', disabled: !aiPilot || viewer || !task, why: !task ? 'Select a task first.' : undefined, onClick: () => openTool('edit') },
+      { id: 'answers', icon: 'answers', name: 'Fill in the answer key', what: 'Add missing answers. The answers you wrote stay.', disabled: !aiPilot || viewer, onClick: () => openTool('answers') },
+      { id: 'differentiate', icon: 'groups', name: 'Differentiate activity', what: 'Make a version with more support or more challenge.', disabled: !aiPilot || viewer || !task, why: !task ? 'Select a task first.' : undefined, onClick: () => openTool('differentiate') },
+      { id: 'next', icon: 'next', name: 'Suggest next activity', what: 'Get two ideas for what comes next, then make one.', disabled: !aiPilot || viewer, onClick: () => openTool('next') },
+      { id: 'insights', icon: 'quiz', name: 'How learners are doing', what: 'See how learners did, with ideas for what to do next.', disabled: viewer, onClick: () => setInsightsOpen(true) },
+    ] as ActionTile[] : []),
+    { id: 'companion', icon: 'discuss', name: 'Discuss with Teacher’s Companion', what: 'Talk this lesson through in a small chat window.', onClick: () => dockOpen('teaching-coach', false, { lessonContext: { classId, itemId, taskId: task?.id || '' } }) },
+    ...(mode === 'edit' && !viewer && !teachingHere && !phone ? [{ id: 'own-ai', icon: 'copyall', name: 'Use your own AI…', what: 'Copy this task for the AI chat you use, then bring its answer back.', onClick: openOwnAi }] : []),
+  ];
   const saveState = <span className={'save-state ' + status} role="status">{status === 'saving' ? 'Saving…' : status === 'waiting' ? 'Waiting for connection' : status === 'error' ? 'Not saved' : status === 'unsaved' ? 'Unsaved changes' : 'Saved'}{(status === 'error' || status === 'waiting') && <button type="button" className="btn small-btn" onClick={() => void flush()}>Retry save</button>}</span>;
   return (
     <ClassAvatarsContext.Provider value={classAvatars}>
@@ -1461,8 +1479,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
         {c && !viewer && <TeacherLiveVideo c={c} live={live} teachingHere={teachingHere} groupSets={groupSets} itemId={itemId} />}
         {!teachOverTask && teachTools}
         {/* While teaching, AI tools move into ••• (board 09). */}
-        {!preview && !teachScreen && <details className="lesson-support-tools" ref={aiMenuRef}><summary aria-label="AI tools" data-tip="AI tools"><AiMark /> <span className="tbar-label">AI tools</span></summary><div className="lesson-support-actions" onClick={(e) => { if ((e.target as Element).closest('button') && aiMenuRef.current) aiMenuRef.current.open = false; }}>{mode === 'edit' && !boardView && <><AiButton className="btn small-btn" disabled={!aiPilot || viewer || teachingHere} data-tip="Describe a task and we’ll make it, ready for you to check. It goes at the end of the lesson." onClick={() => void insertAt(null, 'ai')}>Make a task with AI</AiButton><LessonTools classId={classId} itemId={itemId} taskId={task?.id} enabled={aiPilot} contextKey={JSON.stringify([rawTasks,c?.level,c?.learningProfile,item?.title])} beforeOpen={async()=>{if(await flush()===false)throw Error('Save failed');}} onApplied={id=>{if(id&&id!==selected)setSelected(id);else setTaskTry(n=>n+1);}}/><LearnerInsights classId={classId} itemId={itemId} taskId={task?.id} beforeOpen={async()=>{if(await flush()===false)throw Error("Save your activity before reviewing learner readiness.");}} /></>}
-          <AiButton className="btn small-btn" data-tip="Talk through this lesson with your teaching companion in a small chat window." onClick={()=>dockOpen('teaching-coach',false,{lessonContext:{classId,itemId,taskId:task?.id||''}})}>Discuss with Teacher’s Companion</AiButton>{mode === 'edit' && !viewer && !teachingHere && !phone && <><hr className="lesson-support-sep" /><button type="button" className="btn small-btn" data-tip="Copy this task for the AI chat you already use, then bring its answer back." onClick={openOwnAi}>Use your own AI…</button></>}</div></details>}
+        {!preview && !teachScreen && <details className="lesson-support-tools" ref={aiMenuRef}><summary aria-label="Actions" data-tip="Actions"><AiMark /> <span className="tbar-label">Actions</span></summary><div className="lesson-support-actions"><ActionsPanel tiles={actionTiles} onChosen={() => { if (aiMenuRef.current) aiMenuRef.current.open = false; }} footnote={mode === 'edit' && !boardView && !task ? 'Select a task to edit it, differentiate it or check how learners did on it.' : undefined} /></div></details>}
         {!viewer && mode === 'edit' && !teachingHere && item?.type === 'lesson' && <LessonSuiteScriptMenu onTask={() => openSuiteStructure('task')} onLesson={() => openSuiteStructure('activity')} onOwnAi={phone ? undefined : openOwnAi} disabledTask={!task} disabledLesson={!tasks.length} />}
         {NOTEBOOK && <IconBtn icon="notebook" label="Class notebook" active={nbOpen} onClick={() => setNbOpen(true)} />}
         <div className="menu-anchor" ref={exportRef}>
@@ -2057,6 +2074,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
           }}
         />
       )}
+      {actionTool && <LessonToolDialog classId={classId} itemId={itemId} taskId={task?.id} mode={actionTool} onClose={() => setActionTool(null)} onApplied={id => { if (id && id !== selected) setSelected(id); else setTaskTry(n => n + 1); }} />}
+      {!preview && !teachScreen && mode === 'edit' && !boardView && <LearnerInsights classId={classId} itemId={itemId} taskId={task?.id} isOpen={insightsOpen} onOpenChange={setInsightsOpen} beforeOpen={async () => { if (await flush() === false) throw Error('Save your activity before reviewing learner readiness.'); }} />}
       {suiteStructureError && <div className="toasts" role="alert"><div className="toast">{suiteStructureError}<button type="button" className="btn small-btn" onClick={() => setSuiteStructureError('')}>Close</button></div></div>}
       {suiteStructure === 'activity' && <SuiteScriptStructureEditor kind="activity" title={item?.title || 'Lesson'} rows={suiteRows} {...(file ? { fileId: file.id } : { classId })} loadSource={ids => loadSuiteStructure('activity', ids)} applyBundle={applySuiteStructure} proposal={suiteProposal} onClose={() => { setSuiteStructure(null); setSuiteTaskPreview(null); setSuiteProposal(null); }} />}
       {ownAi && <OwnAiWindow

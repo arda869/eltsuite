@@ -32,7 +32,9 @@ import { defineString } from 'firebase-functions/params';
 import { getFirestore, Timestamp, FieldValue } from 'firebase-admin/firestore';
 import { createHash } from 'node:crypto';
 import { canPlan, validateBrief, validate, checkSequence, outlineSchema, planSchema, reviewSchema, generationSchema } from './contract.js';
-import { generate, teachingInstructions } from './provider.js';
+import { generate as generateAny, teachingInstructions } from './provider.js';
+// Everything here makes a whole lesson: a slower model saved for one of its jobs is set aside for it.
+const generate = args => generateAny({ ...args, scope: 'lesson' });
 import { checkModel, isPilotTeacher, reserveBudget, settleBudget } from './budget.js';
 
 import { requestReadiness } from '../learning/reports.js';

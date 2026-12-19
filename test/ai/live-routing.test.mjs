@@ -105,3 +105,29 @@ test('media actions keep compatible provider choices and their deployed defaults
   assert.equal(Object.values(TEXT_MODELS).filter(model => model.family === 'DeepSeek' && model.provider === 'Google Cloud').length, 2);
   assert.equal(Object.values(TEXT_MODELS).filter(model => model.family === 'DeepSeek' && model.provider === 'DeepSeek').length, 2);
 });
+
+test('slower models make single tasks only: whole lessons never run on them', async () => {
+  const { SLOW_TEXT_MODELS, WHOLE_LESSON_ACTIONS, SHARED_LESSON_ACTIONS, lessonRouting } = await import('../../functions/ai/models.js');
+  const { liveRoutingFor } = await import('../../functions/ai/live-routing.js');
+  const slow = [...SLOW_TEXT_MODELS];
+  assert.ok(slow.length > 0);
+  for (const id of slow) assert.equal(TEXT_MODELS[id].slow, true, id);
+  // No default is slow, so falling back to a default always gives a whole lesson a model that can make it.
+  for (const action of TEXT_ACTIONS) assert.ok(!SLOW_TEXT_MODELS.has(action.defaultModel), action.id);
+  for (const id of WHOLE_LESSON_ACTIONS) assert.equal(TEXT_ACTIONS.find(entry => entry.id === id).wholeLesson, true, id);
+  for (const id of SHARED_LESSON_ACTIONS) assert.equal(TEXT_ACTIONS.find(entry => entry.id === id).tasksOnlyOnSlow, true, id);
+  // A slower route is set aside for a whole lesson, with its thinking level; other routes stay.
+  assert.deepEqual(lessonRouting('plan', { routes: { plan: slow[0], outline: gemini }, thinking: { plan: 'high', outline: 'low' } }), { routes: { outline: gemini }, thinking: { outline: 'low' } });
+  for (const model of slow) {
+    const db = dbWith(() => ({ routes: { plan: model, task_ideas: model }, thinking: {} }));
+    assert.equal((await liveRoutingFor('plan', null, { db, scope: 'lesson' })).model, JOB_MODEL.plan, model);
+    // The same model still makes single tasks.
+    assert.equal((await liveRoutingFor('task_ideas', null, { db })).model, model);
+  }
+  // A faster saved route is kept for a whole lesson.
+  assert.equal((await liveRoutingFor('plan', null, { db: dbWith(() => ({ routes: { plan: gemini } })), scope: 'lesson' })).model, gemini);
+  // Every call the lesson assistant makes is a whole-lesson call.
+  const { readFileSync } = await import('node:fs');
+  const source = readFileSync(new URL('../../functions/ai/assistant.js', import.meta.url), 'utf8');
+  assert.match(source, /const generate = args => generateAny\(\{ \.\.\.args, scope: 'lesson' \}\);/);
+});

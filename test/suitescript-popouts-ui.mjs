@@ -157,7 +157,7 @@ try {
   await editor.waitFor({ state: 'detached' });
 
   // 4.30: Use your own AI. Copy the request, the guide and the task; open a chat; bring the answer back.
-  await page.locator('summary[aria-label="AI tools"]').first().click();
+  await page.locator('summary[aria-label="Actions"]').first().click();
   await page.getByRole('button', { name: 'Use your own AI…' }).click();
   const own = page.getByRole('dialog', { name: 'Use your own AI' });
   await own.waitFor();
@@ -233,7 +233,7 @@ try {
   await page.getByRole('dialog', { name: 'Use your own AI' }).waitFor({ state: 'detached' });
 
   // Phone width: the window fills the screen and its choices stack.
-  await page.locator('summary[aria-label="AI tools"]').first().click();
+  await page.locator('summary[aria-label="Actions"]').first().click();
   await page.getByRole('button', { name: 'Use your own AI…' }).click();
   const phoneWindow = page.getByRole('dialog', { name: 'Use your own AI' });
   await phoneWindow.waitFor();
@@ -315,7 +315,7 @@ try {
   // “Nothing (for a new task)”: the review adds an empty task; if the answer isn’t used, the empty task goes again.
   const taskCount = () => page.evaluate(async ({ classId, lessonId }) => { const { getDocs, collection } = await import('/test/mock/firestore.ts'); return (await getDocs(collection({}, 'classes', classId, 'items', lessonId, 'tasks'))).size; }, scene);
   const tasksBefore = await taskCount();
-  await page.locator('summary[aria-label="AI tools"]').first().click();
+  await page.locator('summary[aria-label="Actions"]').first().click();
   await page.getByRole('button', { name: 'Use your own AI…' }).click();
   const fresh = page.getByRole('dialog', { name: 'Use your own AI' });
   await fresh.getByRole('radio', { name: /Nothing/ }).check();
@@ -329,7 +329,7 @@ try {
   await page.waitForFunction(async ({ scene, count }) => { const { getDocs, collection } = await import('/test/mock/firestore.ts'); return (await getDocs(collection({}, 'classes', scene.classId, 'items', scene.lessonId, 'tasks'))).size === count; }, { scene, count: tasksBefore });
 
   assert.deepEqual(errors, []);
-  console.log('PASS SuiteScript window: dock, Find, completion, minimap, problems, Fix with AI side by side, pop-out sizes, and Use your own AI from AI tools and the right-click menu. Browser with mocked Firebase.');
+  console.log('PASS SuiteScript window: dock, Find, completion, minimap, problems, Fix with AI side by side, pop-out sizes, and Use your own AI from Actions and the right-click menu. Browser with mocked Firebase.');
 } finally {
   await browser?.close();
   try { process.kill(-server.pid, 'SIGTERM'); } catch { server.kill('SIGTERM'); }

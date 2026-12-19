@@ -1,0 +1,38 @@
+/* The one progress card for AI actions (AiSteps). Spacing from 4, 8, 12, 16, 24. */
+.ai-steps { box-sizing: border-box; margin: 16px 0 0; padding: 16px; border: 1px solid var(--hair); border-radius: 12px; background: var(--paper-soft); color: var(--ink); font: 14px/1.5 var(--sans); }
+.ai-steps:first-child { margin-top: 0; }
+.ai-steps-head { display: flex; align-items: flex-start; gap: 12px; }
+.ai-steps-mark { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 999px; color: var(--accent-text); }
+.ai-steps[data-state=done] .ai-steps-mark { background: var(--accent-text); color: var(--paper); }
+.ai-steps[data-state=error] .ai-steps-mark { background: var(--wrong); color: var(--paper); }
+.ai-steps-text { flex: 1; min-width: 0; }
+.ai-steps-text strong { display: block; font: 600 15px/1.35 var(--sans); color: var(--ink); padding-top: 4px; }
+.ai-steps-text p { margin: 4px 0 0; font: 13px/1.5 var(--sans); color: var(--muted); }
+.ai-steps-time { flex: none; padding-top: 8px; font: 600 12px/1 var(--sans); color: var(--muted); font-variant-numeric: tabular-nums; }
+.ai-steps-list { list-style: none; margin: 12px 0 0 40px; padding: 0; display: grid; gap: 8px; font: 13.5px/1.4 var(--sans); color: var(--muted); }
+.ai-steps-list li { position: relative; display: flex; align-items: center; gap: 8px; }
+/* A thin line joins each step to the next. */
+.ai-steps-list li:not(:last-child)::after { content: ''; position: absolute; left: 8px; top: 20px; width: 2px; height: 8px; border-radius: 1px; background: var(--hair-strong); }
+.ai-steps-list li[data-step=done]:not(:last-child)::after { background: var(--accent-text); }
+.ai-steps-dot { box-sizing: border-box; flex: none; display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 999px; border: 1.5px solid var(--hair-strong); background: var(--paper); color: var(--paper); }
+.ai-steps-list li[data-step=done] { color: var(--ink); }
+.ai-steps-list li[data-step=done] .ai-steps-dot { border-color: var(--accent-text); background: var(--accent-text); }
+.ai-steps-list li[data-step=now] { color: var(--ink); font-weight: 600; }
+.ai-steps-list li[data-step=now] .ai-steps-dot { border: 2px solid var(--hair-strong); border-top-color: var(--accent-text); border-right-color: var(--accent-text); animation: ai-steps-spin .9s linear infinite; }
+.ai-steps-list li[data-step=failed] { color: var(--wrong); font-weight: 600; }
+.ai-steps-list li[data-step=failed] .ai-steps-dot { border-color: var(--wrong); background: var(--wrong); }
+.ai-steps-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.ai-steps-slow { margin: 12px 0 0 40px; font: 13px/1.5 var(--sans); color: var(--ink); }
+.ai-steps-error { margin: 12px 0 0 40px; font: 14px/1.5 var(--sans); color: var(--ink); }
+.ai-steps[data-state=error] { border-color: color-mix(in srgb, var(--wrong) 45%, transparent); }
+.ai-steps > :not(.ai-steps-head, .ai-steps-list, .ai-steps-slow, .ai-steps-error, .ai-steps-actions) { margin-left: 40px; }
+.ai-steps-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0 40px; }
+@keyframes ai-steps-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .ai-steps-list li[data-step=now] .ai-steps-dot { animation: none; border-color: var(--accent-text); } }
+@media (max-width: 600px) { .ai-steps { padding: 12px; } .ai-steps-list, .ai-steps-slow, .ai-steps-error, .ai-steps-actions, .ai-steps > :not(.ai-steps-head, .ai-steps-list, .ai-steps-slow, .ai-steps-error, .ai-steps-actions) { margin-left: 0; } }
+/* The lesson assistant keeps its card in view at the foot of the page while it works. */
+.ai-generation-steps { position: sticky; bottom: 16px; z-index: 3; margin-top: 24px; }
+.ai-generation-steps .ai-steps { background: var(--paper); box-shadow: 0 8px 24px var(--shadow); }
+.ai-generation-steps .ai-media-checklist { margin: 12px 0 0 40px; padding: 0 0 0 16px; font-size: 13px; }
+.ai-generation-steps .ai-generation-context { font: 13px/1.5 var(--sans); color: var(--muted); }
+@media (max-width: 600px) { .ai-generation-steps { position: static; } }

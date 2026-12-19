@@ -1,8 +1,9 @@
 // The shared parts of every AI interface in ELT Suite: how a panel introduces itself, how it says
 // what it reads, how it offers examples, how it looks while working, how it reports a problem and
 // how it presents a draft. Features keep their own calls and logic and compose these.
-import { useEffect, useId, useState, type ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import { AiMark } from '../components/AiMark';
+import { AiSteps } from '../components/AiSteps';
 import './kit.css';
 
 /** The one sentence about allowances, used wherever generation is charged. */
@@ -59,21 +60,9 @@ export function AiMore({ summary, children, open }: { summary: string; children:
   return <details className="aik-more" open={open}><summary>{summary}</summary><div className="aik-more-body">{children}</div></details>;
 }
 
-/** The working state: what is happening, how long it has been, and that nothing is lost. */
-export function AiWorking({ title, detail = 'Your work stays as it is until you use the result.', steps, step, slowAfter = 90, slowNote = 'This is taking longer than usual. We’re still waiting; you don’t need to start again.', children }: { title: string; detail?: ReactNode; steps?: string[]; step?: number; slowAfter?: number; slowNote?: string; children?: ReactNode }) {
-  const [seconds, setSeconds] = useState(0);
-  useEffect(() => { setSeconds(0); const t = window.setInterval(() => setSeconds(s => s + 1), 1000); return () => window.clearInterval(t); }, [title]);
-  return <div className="aik-working" role="status" aria-live="polite">
-    <AiMark active size={28} />
-    <div className="aik-working-text">
-      <strong>{title}</strong>
-      {detail && <p>{detail}</p>}
-      {steps && steps.length > 0 && <ol className="aik-steps" aria-label="Steps">{steps.map((s, i) => <li key={s} data-state={step === undefined ? 'todo' : i < step ? 'done' : i === step ? 'now' : 'todo'}>{s}</li>)}</ol>}
-      {seconds >= slowAfter && <p className="aik-slow">{slowNote}</p>}
-      {children}
-    </div>
-    <span className="aik-elapsed" aria-hidden="true">{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}</span>
-  </div>;
+/** The working state: the shared step card (AiSteps), with what is happening and that nothing is lost. */
+export function AiWorking({ title, detail = 'Your work stays as it is until you use the result.', steps, step, slowAfter = 90, slowNote, onStop, children }: { title: string; detail?: ReactNode; steps?: string[]; step?: number; slowAfter?: number; slowNote?: string; onStop?: () => void; children?: ReactNode }) {
+  return <AiSteps title={title} detail={detail} steps={steps} step={step} slowAfter={slowAfter} slowNote={slowNote} onStop={onStop}>{children}</AiSteps>;
 }
 
 /** A problem, a note or a success, in the house voice: what happened, what to do, work is safe. */

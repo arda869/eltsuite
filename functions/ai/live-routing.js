@@ -1,5 +1,5 @@
 import { getFirestore } from 'firebase-admin/firestore';
-import { modelFor, reasoningFor, mediaModelFor, provenRouting, TEXT_ACTIONS } from './models.js';
+import { modelFor, reasoningFor, mediaModelFor, provenRouting, lessonRouting, TEXT_ACTIONS } from './models.js';
 import { GenerationError } from './errors.js';
 
 export const LIVE_ROUTING_DOCUMENT = 'aiRouting/settings';
@@ -12,9 +12,10 @@ export async function liveModelFor(name, requested, { db } = {}) {
 
 // Model and reasoning come from the same snapshot, so an admin save cannot mix
 // a new model with the previous model's thinking level in a running request.
-export async function liveRoutingFor(name, requested, { db } = {}) {
+// scope 'lesson': the job is part of making a whole lesson, which a slower model does not do.
+export async function liveRoutingFor(name, requested, { db, scope } = {}) {
   const resolve = saved => {
-    const settings = provenRouting(saved);
+    const settings = scope === 'lesson' ? lessonRouting(name, saved) : provenRouting(saved);
     const model = modelFor(name, requested, settings.routes);
     return { model, effort: reasoningFor(name, model, settings.thinking) };
   };
