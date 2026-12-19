@@ -5566,7 +5566,10 @@ const J = {
     await s.p.click('.ma-card');
     await axe(s.p, 'Organisation library', A11Y_FOUND);
     await s.p.click('.ma-selbar button:has-text("Copy to a class")');
-    const [c] = await Promise.all([s.ctx.waitForEvent('page', { timeout: 15000 }), s.p.click('.dialog button:has-text("Demo")')]);
+    // Choose the class, then the window's button adds the lesson to it.
+    const addWin = s.p.getByRole('dialog', { name: /to a class/ });
+    await addWin.getByRole('radio', { name: /Demo/ }).click();
+    const [c] = await Promise.all([s.ctx.waitForEvent('page', { timeout: 15000 }), addWin.getByRole('button', { name: /^Add to Demo/ }).click()]);
     await see(c, 'text=Exam', 'the exam in the class');
     return s;
   },
