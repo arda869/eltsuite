@@ -643,7 +643,7 @@ const SLASH: El[] = [
     ),
   },
   {
-    k: 'Multiple choice in line', g: 'Questions', h: 'go / goes / going · learners circle one', mark: 'auto',
+    k: 'Multiple choice · in the sentence', g: 'Questions', h: 'go / goes / going · learners circle one', mark: 'auto',
     learners: 'Tap the right form inside the sentence, the way they would circle it on paper.',
     view: () => (
       <p className="gu-el-p">She <span className="gu-el-pill">go</span> <span className="gu-el-pill on">goes</span> <span className="gu-el-pill">going</span> to work by bike.</p>
@@ -671,7 +671,7 @@ const SLASH: El[] = [
     ),
   },
   {
-    k: 'Word order', g: 'Questions', h: 'Put the words in the right order', mark: 'auto',
+    k: 'Put in order', g: 'Questions', h: 'Put the words in the right order', mark: 'auto',
     learners: 'Tap the words in order to build the sentence; tap one again to take it back.',
     view: () => (
       <div className="gu-el-col">
@@ -683,7 +683,7 @@ const SLASH: El[] = [
     ),
   },
   {
-    k: 'Long answer', g: 'Questions', h: 'Writing with a word count; you mark it', mark: 'you',
+    k: 'Writing', g: 'Speaking and writing', h: 'Writing with a word count; you mark it', mark: 'you',
     learners: 'Write in a box that counts their words, then hand it in. You mark it with codes and comments.',
     view: () => (
       <div className="gu-el-col">
@@ -693,7 +693,7 @@ const SLASH: El[] = [
     ),
   },
   {
-    k: 'Dialogue', g: 'Text', h: 'A and B, with gaps and choices inside', mark: 'auto',
+    k: 'Dialogue', g: 'Texts, sound and video', h: 'A and B, with gaps and choices inside', mark: 'auto',
     learners: 'Read the conversation, fill its gaps, and read it aloud with a partner.',
     view: () => (
       <p className="gu-el-p">
@@ -704,7 +704,7 @@ const SLASH: El[] = [
     ),
   },
   {
-    k: 'Timeline', g: 'Language', h: 'A tense timeline: events, periods, arrows', mark: 'show',
+    k: 'Timeline', g: 'Pictures and diagrams', h: 'A tense timeline: events, periods, arrows', mark: 'show',
     learners: 'See when things happen. You can turn it into a task: learners place the cross themselves.',
     view: () => (
       <svg viewBox="0 0 260 70" className="gu-el-svg" aria-hidden="true">
@@ -718,7 +718,7 @@ const SLASH: El[] = [
     ),
   },
   {
-    k: 'Sound or video', g: 'Media', h: 'Record, upload or link, with a karaoke script', mark: 'show',
+    k: 'Sound or video', g: 'Texts, sound and video', h: 'Record, upload or link, with a karaoke script', mark: 'show',
     learners: 'Listen, and follow the script as each line lights up. Slow it down, or hear a line again.',
     view: () => (
       <div className="gu-el-col">
@@ -732,7 +732,7 @@ const SLASH: El[] = [
     ),
   },
   {
-    k: 'Phonemic chart', g: 'Language', h: 'The sounds of English; tap to hear', mark: 'show',
+    k: 'Sounds', g: 'Words and pronunciation', h: 'The sounds of English; tap to hear', mark: 'show',
     learners: 'Tap a sound to hear it, with an example word. Good for pointing at sounds while you teach.',
     view: () => (
       <span className="gu-el-chart">
@@ -743,7 +743,7 @@ const SLASH: El[] = [
     ),
   },
   {
-    k: 'Board', g: 'Blocks', h: 'A drawing board, live in class', mark: 'show',
+    k: 'Message board', g: 'Speaking and writing', h: 'A drawing board, live in class', mark: 'show',
     learners: 'Draw and write on the same board as you and their classmates, live.',
     view: () => (
       <svg viewBox="0 0 260 90" className="gu-el-svg" aria-hidden="true">
@@ -756,7 +756,7 @@ const SLASH: El[] = [
     ),
   },
   {
-    k: 'Post-it wall', g: 'Questions', h: 'Learners stick notes on a shared wall', mark: 'show',
+    k: 'Message board · sticky notes', g: 'Speaking and writing', h: 'Learners stick notes on a shared wall', mark: 'show',
     learners: 'Add a note to the wall; everyone sees the notes appear, and you can move them into groups.',
     view: () => (
       <span className="gu-el-wall">
@@ -767,7 +767,7 @@ const SLASH: El[] = [
     ),
   },
   {
-    k: 'Crossword', g: 'Questions', h: 'Made from words and clues', mark: 'auto',
+    k: 'Crossword', g: 'Games and puzzles', h: 'Made from words and clues', mark: 'auto',
     learners: 'Fill the crossword from the clues. It’s made for you from a list of words.',
     view: () => (
       <span className="gu-el-cross" aria-hidden="true">

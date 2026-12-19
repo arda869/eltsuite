@@ -97,9 +97,9 @@ try {
   // The Add window offers both: a clock to read, and Set the time.
   current = 'gallery';
   await t.locator('.task-editor .ProseMirror > p').last().click();
-  await t.getByRole('button', { name: 'Everything you can add, with pictures', exact: true }).click();
+  await t.locator('.task-editor .tb-add').click();
   const gallery = t.getByRole('dialog', { name: 'Add to the task', exact: true });
-  await gallery.getByRole('textbox', { name: 'Search', exact: true }).fill('clock');
+  await gallery.getByRole('searchbox', { name: 'Search what you can add' }).fill('clock');
   await gallery.locator('.gallery-card:has([data-preview="clock"])').waitFor();
   await gallery.locator('.gallery-card:has([data-preview="clock-show"])').waitFor();
   await t.waitForTimeout(300);

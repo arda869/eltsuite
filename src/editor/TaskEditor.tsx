@@ -57,7 +57,7 @@ import { ProsodyTool } from './Prosody';
 import { LANG_MARKS } from './langMarks';
 import { newPhonCard, newPhonChart } from './Phonemes';
 import { TTNode, newTT, newTTCustom, useTrainingClass } from '../training/Training';
-import { noteSlash, topSlash } from '../lib/slashUse';
+import { favAdds, noteAdd, noteSlash, recentAdds, topSlash } from '../lib/slashUse';
 import { useToolGate } from '../lib/toolbarPrefs';
 import { composing } from '../lib/keys';
 import { useEditorKeys } from './editorKeys';
@@ -105,7 +105,9 @@ import { ActivityRefNode, insertActivityRef, REF_TOOL_FACE } from './ActivityRef
 import { PickCard, RandomPick, newRandomPick } from './RandomPick';
 import { TextBox, newTextBox } from './TextBox';
 import { ColumnBreak, DropGap, Match, Order, WordBank, Writing, newColumnBreak, newDropGap, newMatch, newOrder, newWordBank, newWriting } from './blocks';
-import { InsertGallery, QuestionDropdown, QUESTION_SECTIONS } from './InsertGallery';
+import { InsertGallery } from './InsertGallery';
+import { addLine, addName, cardOfKey, everyday, suggestFor, type AddGroupId, type AddHost } from './addCatalogue';
+import { searchAdds } from './addSearch';
 import { PDF_NODES, setPdfQuestions } from '../pdf/PdfNodes';
 import { openMenu } from '../components/ContextMenu';
 import { currentOrg } from '../lib/admin';
@@ -310,11 +312,14 @@ export const PDF_Q_KEYS = ['gap', 'lettergap', 'wordform', 'radio', 'dropdown', 
 setPdfQuestions(PDF_Q_KEYS.map((k) => COMMANDS.find((c) => c.key === k)).filter((c): c is Cmd => !!c));
 
 // Writing that is not a task (an email): only text tools, no questions or task elements.
-const MORE: Cmd = { key: '__more', label: 'Show all', hint: 'Everything you can add', group: 'More', run: () => {} };
+const MORE: Cmd = { key: '__more', label: 'Everything you can add…', hint: 'Opens the Add window, with pictures and search', group: 'More', run: () => {} };
+// The names and lines teachers see come from the Add window's catalogue (addCatalogue.ts); the
+// command labels stay as they are, because SuiteScript reads them.
+const shownAs = (c: Cmd): Cmd => (cardOfKey(c.key) ? { ...c, label: addName(c.key, c.label), hint: addLine(c.key, c.hint) } : c);
 // The order of the groups in every / menu (lessons show Questions, Text, Blocks; documents Basic to Training).
 const GROUP_RANK: Cmd['group'][] = ['Basic', 'Media', 'Writing', 'Language', 'Questions', 'Text', 'Blocks', 'Training', 'More'];
 const TEXT_ONLY = ['inline-video', 'stress', 'ipa', 'subst', 'phonchart', 'phoncard', 'phonhow', 'heading', 'list', 'numbered', 'quote', 'table', 'textbox', 'info', 'dialogue'];
-export function useSlash(editor: Editor | null, extra: Cmd[] = [], textOnly = false, training = false, only?: (c: Cmd) => boolean) {
+export function useSlash(editor: Editor | null, extra: Cmd[] = [], textOnly = false, training = false, only?: (c: Cmd) => boolean, onAll?: (query: string) => void, host: AddHost = 'lesson') {
   const [state, setState] = useState<{ query: string; from: number; to: number; top: number; left: number; above: number } | null>(null);
   const [index, setIndex] = useState(0);
   const [all, setAll] = useState(false);
@@ -369,22 +374,42 @@ export function useSlash(editor: Editor | null, extra: Cmd[] = [], textOnly = fa
       const q = state.query.trim();
       // In the order the menu shows them (by group), so the arrow keys go down the list as seen.
       const shown = (l: Cmd[]) => l.map((c, i) => [c, i] as const).sort((a, b) => GROUP_RANK.indexOf(a[0].group) - GROUP_RANK.indexOf(b[0].group) || a[1] - b[1]).map(([c]) => c);
-      if (q) return shown(fit.filter((c) => (c.label + ' ' + c.key).toLowerCase().includes(q)));
-      // Just "/": the teacher's three most used, then "Show all".
-      if (!all && fit.length > 4) return [...topSlash(fit, 3), MORE];
-      return shown(fit);
+      const byKey = new Map(fit.map((c) => [c.key, c] as const));
+      if (all) return shown(fit).map(shownAs);
+      if (q) {
+        // The same search as the Add window: teachers' words, best first.
+        const hits = searchAdds(q, { has: (k) => byKey.has(k) }).hits.flatMap((h) => (h.type === 'card' && byKey.has(h.key) ? [byKey.get(h.key)!] : []));
+        // Things the catalogue doesn't hold (a PDF's own tools) are found by their names.
+        const rest = fit.filter((c) => !cardOfKey(c.key) && !hits.includes(c) && (c.label + ' ' + c.key).toLowerCase().includes(q));
+        const found = [...hits, ...rest].slice(0, 12).map(shownAs);
+        return found.length ? [...found, MORE] : [];
+      }
+      // Just "/": favourites, then what was used last, then the everyday things; then the window.
+      if (fit.length <= 4) return shown(fit).map(shownAs);
+      const start = [...favAdds(), ...recentAdds(), ...topSlash(fit, 3).map((c) => c.key), ...everyday(host).map((c) => c.kinds.find((x) => byKey.has(x.key))?.key ?? '')]
+        .filter((k, i, l) => k && byKey.has(k) && l.indexOf(k) === i)
+        .slice(0, 8);
+      return [...start.map((k) => shownAs(byKey.get(k)!)), MORE];
     },
-    [state, editor, extra, textOnly, all, training, only],
+    [state, editor, extra, textOnly, all, training, only, host],
   );
 
   const choose = (c: Cmd) => {
     if (!editor || !state) return;
     if (c.key === MORE.key) {
-      setAll(true);
-      setIndex(0);
+      if (!onAll) {
+        setAll(true);
+        setIndex(0);
+        return;
+      }
+      // The typed word goes with it, into the window's search.
+      editor.chain().focus().deleteRange({ from: state.from, to: state.to }).run();
+      setState(null);
+      onAll(state.query);
       return;
     }
     noteSlash(c.key);
+    noteAdd(c.key);
     editor.chain().focus().deleteRange({ from: state.from, to: state.to }).run();
     c.run(editor);
     setState(null);
@@ -439,6 +464,45 @@ function ListStart({ editor }: { editor: Editor }) {
       }}
     />
   );
+}
+
+// The Add window's Go to rows in a lesson: the Notes pane, Add a task and AI open in the lesson
+// (LessonEditor listens for ll:add-goto); symbols, emoji and definitions are this toolbar's own.
+function lessonGoTo(editor: Editor, close: () => void, definition: () => void) {
+  const tool = (label: string) => () => { close(); window.setTimeout(() => editor.view.dom.closest('.task-editor')?.querySelector<HTMLButtonElement>(`.toolbar button[aria-label="${label}"]`)?.click(), 0); };
+  const lesson = (id: string) => () => { close(); window.dispatchEvent(new CustomEvent('ll:add-goto', { detail: id })); };
+  return [
+    { id: 'teacher-s-notes', run: lesson('teacher-s-notes') },
+    { id: 'a-new-task', run: lesson('a-new-task') },
+    { id: 'make-a-task-with-ai', run: lesson('make-a-task-with-ai') },
+    { id: 'symbols-and-grammar-labels', run: tool('Symbols and grammar labels') },
+    { id: 'emoji', run: tool('Add an emoji') },
+    { id: 'definition-for-a-word', run: () => { close(); if (editor.state.selection.empty) void tell('Select a word or phrase first, then add its definition.'); else definition(); } },
+  ];
+}
+// What the task already holds, for Suggested here.
+function addPlaceSuggest(editor: Editor, has: (k: string) => boolean) {
+  const nodes = new Set<string>();
+  editor.state.doc.descendants((n) => { nodes.add(n.type.name); });
+  return suggestFor({ nodes }, has);
+}
+// Why a thing can't go where the cursor is (the same rules as the "/" menu), or null.
+function blockedHere(editor: Editor, key: string): string | null {
+  const $from = editor.state.selection.$from;
+  let inTable = false, inActivity = false, inBox = false;
+  for (let d = 1; d <= $from.depth; d++) {
+    const name = $from.node(d).type.name;
+    if (name === 'table') inTable = true;
+    else if (name === 'communicativeActivity') inActivity = true;
+    else if (name !== 'bulletList' && name !== 'orderedList' && name !== 'listItem') inBox = true;
+  }
+  if (!inTable && !inActivity && !inBox) return null;
+  if (key === 'column' || ['drawcard', 'wheel', 'boxes', 'board', 'postits', 'reveal', 'linkcard', 'dictcut'].includes(key) || key.startsWith('b-')) {
+    if (inTable) return 'This can’t go inside a table.';
+    if (inActivity) return 'This can’t go inside an activity’s card.';
+    return 'This can’t go inside a box.';
+  }
+  return null;
 }
 
 // A block from "+ Add…" goes after the bullet list (or, for big blocks, after the box) the cursor is in,
@@ -825,7 +889,9 @@ export function TaskEditor({ content, onChange, places = [], classmates = [], cl
 
   const training = useTrainingClass(classId);
   // A custom predicate filters the supplied catalogue, so retain the standard commands too.
-  const slash = useSlash(editor, COMMANDS, textOnly, training, c=>!classId.startsWith('chat:')||!c.key.startsWith('activity-'));
+  const addHost: AddHost = classId.startsWith('chat:') ? 'message' : 'lesson';
+  const [gallery, setGallery] = useState<null | { start?: AddGroupId; query?: string }>(null);
+  const slash = useSlash(editor, COMMANDS, textOnly, training, c=>!classId.startsWith('chat:')||!c.key.startsWith('activity-'), (query) => setGallery({ query }), addHost);
   const toolPlace = useToolGate();
   // The extra tools are out by default; closing them is remembered on this device.
   const [moreOpen, setMoreOpenState] = useState(() => {
@@ -845,9 +911,6 @@ export function TaskEditor({ content, onChange, places = [], classmates = [], cl
       }
       return n;
     });
-  const [gallery, setGallery] = useState(false);
-  const [questionAnchor, setQuestionAnchor] = useState<HTMLElement | null>(null);
-  const questionButtonRef = useRef<HTMLButtonElement>(null);
   const [host, setHost] = useState<HTMLDivElement | null>(null);
   const [defOpen, setDefOpen] = useState(false);
   const [linkOpen, setLinkOpen] = useState(false);
@@ -957,14 +1020,13 @@ export function TaskEditor({ content, onChange, places = [], classmates = [], cl
                     'questions',
                     <button
                       key="q"
-                      ref={questionButtonRef}
                       type="button"
                       className="tool tb-qs"
                       aria-haspopup="dialog"
-                      aria-expanded={!!questionAnchor}
+                      aria-expanded={gallery?.start === 'questions'}
                       aria-label="Questions" data-tip="Questions: gaps, choices, matching and more"
                       onMouseDown={(e) => e.preventDefault()}
-                      onClick={(e) => { const anchor = e.currentTarget; setGallery(false); setQuestionAnchor(current => current === anchor ? null : anchor); }}
+                      onClick={() => setGallery({ start: 'questions' })}
                     >
                       {TOOL_FACE.questions}
                     </button>,
@@ -974,7 +1036,12 @@ export function TaskEditor({ content, onChange, places = [], classmates = [], cl
             ['icons', <IconTool key="i" editor={editor} />],
             ['symbols', <SymbolTool key="s" editor={editor} />],
             ['pron', <ProsodyTool key="p" editor={editor} />],
-            ...(!textOnly ? ([['add', BTN('Everything you can add, with pictures', false, () => { setQuestionAnchor(null); setGallery(true); }, TOOL_FACE.add)]] as [string, React.ReactNode][]) : []),
+            ...(!textOnly ? ([['add', (
+              <button key="add" type="button" className="tool tb-add" aria-haspopup="dialog" aria-expanded={!!gallery && !gallery.start} data-tip="Everything you can add. You can also type / in the text." onMouseDown={(e) => e.preventDefault()} onClick={() => setGallery({})}>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+                Add
+              </button>
+            )]] as [string, React.ReactNode][]) : []),
           ];
           const shown = tools.filter(([k]) => toolPlace(k) === 'show');
           const more = tools.filter(([k]) => toolPlace(k) === 'more');
@@ -1011,23 +1078,19 @@ export function TaskEditor({ content, onChange, places = [], classmates = [], cl
       </div>
       {!sourceMode && picOpen && editor && <PictureDialog editor={editor} classId={classId} initialDesignId={initialDesignId} returnTo={designerReturnTo} onClose={() => { setPicOpen(false); if (initialDesignId) onDesignHandoffDone?.(); }} />}
       {!sourceMode && pdfOpen && editor && <PdfPick classId={classId} onClose={() => setPdfOpen(false)} onPick={(n) => (setPdfOpen(false), editor.chain().focus().insertContent([n, { type: 'paragraph' }]).run())} />}
-      {!sourceMode && questionAnchor && <QuestionDropdown
-        anchor={questionAnchor}
-        commands={COMMANDS.filter(c => QUESTION_SECTIONS.some(s => s.keys.includes(c.key)))}
-        onClose={() => setQuestionAnchor(null)}
-        onPick={(key) => {
-          setQuestionAnchor(null);
-          const c = COMMANDS.find(x => x.key === key);
-          if (c) window.setTimeout(() => { placeForBlock(editor, c); c.run(editor); }, 0);
-        }}
-      />}
       {!sourceMode && gallery && (
         <InsertGallery
           commands={COMMANDS.filter(c=>!classId.startsWith('chat:')||!c.key.startsWith('activity-')).filter((c) => training || !c.key.startsWith('tt-'))}
-          onClose={() => setGallery(false)}
-          onQuestions={() => { setGallery(false); setQuestionAnchor(questionButtonRef.current); }}
+          host={addHost}
+          start={gallery.start}
+          query={gallery.query}
+          where={addHost === 'message' ? 'It goes where your cursor is.' : taskTitle ? `It goes where your cursor is, in “${taskTitle}”.` : 'It goes where your cursor is.'}
+          goto={addHost === 'lesson' ? lessonGoTo(editor, () => setGallery(null), () => setDefOpen(true)) : []}
+          suggest={addPlaceSuggest(editor, (k) => COMMANDS.some((c) => c.key === k))}
+          blocked={(k) => blockedHere(editor, k)}
+          onClose={() => setGallery(null)}
           onPick={(key) => {
-            setGallery(false);
+            setGallery(null);
             const c = COMMANDS.find((x) => x.key === key);
             if (c)
               window.setTimeout(() => {
@@ -1119,6 +1182,7 @@ export function TaskEditor({ content, onChange, places = [], classmates = [], cl
           onDefinition={() => setDefOpen(true)}
           onLink={() => setLinkOpen(true)}
           extra={teacherRef.current ? [
+            ...(!textOnly ? [{ label: 'Add…', icon: 'plus', run: () => { setDefOpen(false); setLinkOpen(false); setGallery({}); } }] : []),
             ...(suiteScriptEnabled && onSuiteScriptTask ? [{ label: 'Edit whole task as SuiteScript', icon: 'suiteScript', run: () => { setDefOpen(false); setLinkOpen(false); onSuiteScriptTask(); } }] : []),
             ...(suiteScriptEnabled && !classId.startsWith('chat:') ? [{ label: onSuiteScriptTask ? 'Edit this text as SuiteScript' : 'Edit as SuiteScript', icon: 'suiteScript', run: () => { setDefOpen(false); setLinkOpen(false); setSourceMode(true); } }] : []),
             { label: 'Copy as SuiteScript', icon: 'copyall', hint: keyLabel(keyFor('copy-suite-script')), run: () => void copySuiteScript() },
@@ -1248,7 +1312,7 @@ export function SlashMenu({ editor, slash, groups }: { editor: Editor; slash: Sl
               if (!list.length) return null;
               return (
                 <div key={g}>
-                  {g !== 'More' && <span className="slash-group">{groups?.find((x) => x.k === g)?.label ?? (g === 'Blocks' ? 'Lesson boxes' : g === 'Top' ? 'You use these most' : g)}</span>}
+                  {g !== 'More' && <span className="slash-group">{groups?.find((x) => x.k === g)?.label ?? (g === 'Blocks' ? 'Lesson boxes' : g === 'Top' ? (slash.state?.query.trim() ? 'Matches' : 'Start here') : g)}</span>}
                   {list.map((c) => {
                     const i = slash.items.indexOf(c);
                     return (

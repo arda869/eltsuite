@@ -128,9 +128,9 @@ try {
     await taskButton(t, n).click();
     await t.locator('.task-editor').first().waitFor(); await t.waitForLoadState('networkidle');
     await t.locator('.task-editor .ProseMirror').first().evaluate(el => el.editor.commands.focus('end'));
-    const trigger = t.getByRole('button', { name: 'Everything you can add, with pictures', exact: true }).first(), dialog = t.getByRole('dialog', { name: 'Add to the task' });
+    const trigger = t.locator('.task-editor .tb-add').first(), dialog = t.getByRole('dialog', { name: 'Add to the task' });
     await trigger.click(); if (!await dialog.isVisible()) await trigger.click();
-    await dialog.getByRole('textbox', { name: 'Search' }).fill(label);
+    await dialog.getByRole('searchbox', { name: 'Search what you can add' }).fill(label);
     await dialog.locator('.gallery-card').filter({ hasText: label }).first().click();
     await t.locator('.ca-editor-node').last().waitFor();
     // The cards a teacher would type are put in through the editor itself, so the lesson's own saving stores them.

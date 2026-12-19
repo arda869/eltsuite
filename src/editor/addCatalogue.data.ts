@@ -1,0 +1,3151 @@
+// Generated from the SOW-016 final map (final-map.json): the groups, cards, kinds, lines and
+// search words of the Add window. Edit here when a card is added; addCatalogue.ts reads it.
+import type { AddCardData, AddGroupData, AddGoToData } from './addCatalogue';
+
+export const GROUP_DATA: AddGroupData[] = [
+ {
+  "id": "questions",
+  "name": "Questions",
+  "rail": "The app checks the answers",
+  "line": "Learners answer. The app checks.",
+  "see": "To label a diagram instead, see Pictures and diagrams.",
+  "seeGroup": "pictures",
+  "icon": "check",
+  "only": ""
+ },
+ {
+  "id": "texts",
+  "name": "Texts, sound and video",
+  "rail": "Read, listen and watch",
+  "line": "Things for learners to read, listen to and watch.",
+  "see": "Questions about a text or a recording are in Questions.",
+  "seeGroup": "questions",
+  "icon": "script",
+  "only": ""
+ },
+ {
+  "id": "speaking",
+  "name": "Speaking and writing",
+  "rail": "Answers you hear or read",
+  "line": "Open answers. You listen, read or mark.",
+  "see": "Pair and group activities are in Communicative activities.",
+  "seeGroup": "communicative",
+  "icon": "discuss",
+  "only": ""
+ },
+ {
+  "id": "communicative",
+  "name": "Communicative activities",
+  "rail": "Pairs, groups, the whole class",
+  "line": "Pairs, groups and the whole class talk and find out.",
+  "see": "Games such as Taboo and Bingo are in Games and puzzles.",
+  "seeGroup": "games",
+  "icon": "groups",
+  "only": ""
+ },
+ {
+  "id": "games",
+  "name": "Games and puzzles",
+  "rail": "For warmers and revision",
+  "line": "Games for pairs, groups and teams, and puzzles.",
+  "see": "Flashcards are in Words and pronunciation.",
+  "seeGroup": "words",
+  "icon": "pick",
+  "only": ""
+ },
+ {
+  "id": "words",
+  "name": "Words and pronunciation",
+  "rail": "Flashcards, word boxes, sounds",
+  "line": "Words to learn and the sounds of English.",
+  "see": "Crosswords and word searches are in Games and puzzles.",
+  "seeGroup": "games",
+  "icon": "ipa",
+  "only": ""
+ },
+ {
+  "id": "pictures",
+  "name": "Pictures and diagrams",
+  "rail": "Also charts, maps, calendars",
+  "line": "Things to look at, label and talk about.",
+  "see": "Sound and video are in Texts, sound and video.",
+  "seeGroup": "texts",
+  "icon": "picture",
+  "only": ""
+ },
+ {
+  "id": "boxes",
+  "name": "Boxes and layout",
+  "rail": "Headings, tables, boxes",
+  "line": "Rules, tips, tables and the shape of the page.",
+  "see": "A box of words for the task is Word box, in Words and pronunciation.",
+  "seeGroup": "words",
+  "icon": "table",
+  "only": ""
+ },
+ {
+  "id": "teacher",
+  "name": "Teacher development",
+  "rail": "For training courses",
+  "line": "Plans, analysis and reflection, for training courses and for you.",
+  "see": "",
+  "seeGroup": "",
+  "icon": "classes",
+  "only": "Only in teacher training classes (lessons) and for teachers in Collab."
+ }
+];
+
+export const CARD_DATA: AddCardData[] = [
+ {
+  "id": "gap-fill",
+  "group": "questions",
+  "name": "Gap fill",
+  "line": "Learners fill the gaps, by typing or from a word bank.",
+  "who": "",
+  "paper": "",
+  "onPaper": "Gaps print as lines, the word bank as pills.",
+  "words": [
+   "blank",
+   "cloze",
+   "fill in",
+   "missing word",
+   "word bank",
+   "drag and drop",
+   "letters",
+   "spelling",
+   "stem",
+   "Use of English"
+  ],
+  "old": [],
+  "kinds": [
+   {
+    "key": "gap",
+    "name": "Typed",
+    "line": "Learners type the missing word."
+   },
+   {
+    "key": "drop",
+    "name": "With a word bank",
+    "line": "Learners drag words from a word bank into the gaps."
+   },
+   {
+    "key": "bank",
+    "name": "The word bank itself",
+    "line": "Comes with the first word-bank gap. Searching “word bank” jumps to the one in the task.",
+    "partOf": "drop"
+   },
+   {
+    "key": "lettergap",
+    "name": "One line per letter",
+    "line": "A short line for each letter shows how long the word is."
+   },
+   {
+    "key": "wordform",
+    "name": "Word formation",
+    "line": "Learners change the word in capitals to fit the gap."
+   }
+  ]
+ },
+ {
+  "id": "multiple-choice",
+  "group": "questions",
+  "name": "Multiple choice",
+  "line": "Learners choose the answer, from a list or in the sentence.",
+  "who": "",
+  "paper": "",
+  "onPaper": "As on screen.",
+  "words": [
+   "MCQ",
+   "options",
+   "choose",
+   "circle",
+   "drop-down",
+   "quiz"
+  ],
+  "old": [],
+  "kinds": [
+   {
+    "key": "radio",
+    "name": "As a list",
+    "line": "Options listed under the question."
+   },
+   {
+    "key": "dropdown",
+    "name": "In the sentence",
+    "line": "Options inside the sentence: go, goes or going."
+   }
+  ]
+ },
+ {
+  "id": "true-or-false",
+  "group": "questions",
+  "name": "True or false",
+  "line": "Learners decide if each statement is true or false.",
+  "who": "",
+  "paper": "",
+  "onPaper": "As on screen.",
+  "words": [
+   "T/F",
+   "yes or no",
+   "not given",
+   "doesn’t say",
+   "statements"
+  ],
+  "old": [],
+  "kinds": [
+   {
+    "key": "truefalse",
+    "name": "True or false",
+    "line": "A statement with True and False after it."
+   },
+   {
+    "key": "notgiven",
+    "name": "True, false or not given",
+    "line": "A third choice, for reading tasks."
+   }
+  ]
+ },
+ {
+  "id": "matching",
+  "group": "questions",
+  "name": "Matching",
+  "line": "Learners match the items in two lists.",
+  "who": "",
+  "paper": "",
+  "onPaper": "As on screen.",
+  "words": [
+   "match",
+   "pairs",
+   "connect",
+   "join",
+   "multiple matching",
+   "headings"
+  ],
+  "old": [],
+  "kinds": [
+   {
+    "key": "match",
+    "name": "Pairs",
+    "line": "Learners tap an item, then its partner."
+   },
+   {
+    "key": "pq-matching",
+    "name": "Statements to texts",
+    "line": "Learners match statements to texts or people A, B, C and D."
+   }
+  ]
+ },
+ {
+  "id": "put-in-order",
+  "group": "questions",
+  "name": "Put in order",
+  "line": "Learners put jumbled words or sentences in the right order.",
+  "who": "",
+  "paper": "",
+  "onPaper": "As on screen.",
+  "words": [
+   "word order",
+   "jumbled",
+   "unscramble",
+   "sequence",
+   "order sentences",
+   "paragraphs"
+  ],
+  "old": [
+   "Word order",
+   "Order sentences"
+  ],
+  "kinds": [
+   {
+    "key": "order",
+    "name": "Words in a sentence",
+    "line": "Learners put the words of a sentence in order."
+   },
+   {
+    "key": "pq-sentences",
+    "name": "Sentences or paragraphs",
+    "line": "Learners drag sentences or paragraphs into order."
+   }
+  ]
+ },
+ {
+  "id": "categorise",
+  "group": "questions",
+  "name": "Categorise",
+  "line": "Learners sort words into the groups you name.",
+  "who": "",
+  "paper": "",
+  "onPaper": "As on screen.",
+  "words": [
+   "sort",
+   "groups",
+   "columns",
+   "classify",
+   "countable"
+  ],
+  "old": [],
+  "kinds": [
+   {
+    "key": "pq-categorise",
+    "name": "Categorise",
+    "line": "Learners sort words into the groups you name."
+   }
+  ]
+ },
+ {
+  "id": "odd-one-out",
+  "group": "questions",
+  "name": "Odd one out",
+  "line": "Learners pick the word that doesn’t belong and can say why.",
+  "who": "",
+  "paper": "",
+  "onPaper": "As on screen.",
+  "words": [
+   "doesn’t belong",
+   "different",
+   "vocabulary set"
+  ],
+  "old": [],
+  "kinds": [
+   {
+    "key": "pq-odd",
+    "name": "Odd one out",
+    "line": "Learners pick the word that doesn’t belong and can say why."
+   }
+  ]
+ },
+ {
+  "id": "find-and-fix-the-mistake",
+  "group": "questions",
+  "name": "Find and fix the mistake",
+  "line": "Learners tap the wrong word and type the correction.",
+  "who": "",
+  "paper": "",
+  "onPaper": "As on screen.",
+  "words": [
+   "error correction",
+   "correct the mistake",
+   "proofreading",
+   "wrong word"
+  ],
+  "old": [],
+  "kinds": [
+   {
+    "key": "pq-fix",
+    "name": "Find and fix the mistake",
+    "line": "Learners tap the wrong word and type the correction."
+   }
+  ]
+ },
+ {
+  "id": "key-word-transformation",
+  "group": "questions",
+  "name": "Key word transformation",
+  "line": "Learners rewrite a sentence using the word you give.",
+  "who": "",
+  "paper": "",
+  "onPaper": "As on screen.",
+  "words": [
+   "rewrite",
+   "transformation",
+   "second sentence",
+   "Use of English"
+  ],
+  "old": [],
+  "kinds": [
+   {
+    "key": "pq-transform",
+    "name": "Key word transformation",
+    "line": "Learners rewrite a sentence using the word you give."
+   }
+  ]
+ },
+ {
+  "id": "highlight",
+  "group": "questions",
+  "name": "Highlight",
+  "line": "Learners highlight the words you ask for in a text.",
+  "who": "",
+  "paper": "",
+  "onPaper": "As on screen.",
+  "words": [
+   "underline",
+   "find in the text",
+   "select",
+   "mark",
+   "scan"
+  ],
+  "old": [],
+  "kinds": [
+   {
+    "key": "pq-highlight",
+    "name": "Highlight",
+    "line": "Learners highlight the words you ask for in a text."
+   }
+  ]
+ },
+ {
+  "id": "gapped-text",
+  "group": "questions",
+  "name": "Gapped text",
+  "line": "Learners put the missing sentences back into a text.",
+  "who": "",
+  "paper": "",
+  "onPaper": "As on screen.",
+  "words": [
+   "missing sentences",
+   "sentence insertion",
+   "reading"
+  ],
+  "old": [],
+  "kinds": [
+   {
+    "key": "pq-gapped",
+    "name": "Gapped text",
+    "line": "Learners put the missing sentences back into a text."
+   }
+  ]
+ },
+ {
+  "id": "label-the-picture",
+  "group": "questions",
+  "name": "Label the picture",
+  "line": "Learners drag labels onto the right points of a picture.",
+  "who": "",
+  "paper": "",
+  "onPaper": "As on screen.",
+  "words": [
+   "label",
+   "labels",
+   "label a diagram",
+   "parts of",
+   "drag labels"
+  ],
+  "old": [
+   "Label the image"
+  ],
+  "kinds": [
+   {
+    "key": "pq-label",
+    "name": "Label the picture",
+    "line": "Learners drag labels onto the right points of a picture."
+   }
+  ]
+ },
+ {
+  "id": "reading-text",
+  "group": "texts",
+  "name": "Reading text",
+  "line": "Learners read an article, an email, a web page or a note.",
+  "who": "",
+  "paper": "",
+  "onPaper": "As on screen.",
+  "words": [
+   "text box",
+   "reading",
+   "article",
+   "email",
+   "passage",
+   "story",
+   "message",
+   "model answer",
+   "web page"
+  ],
+  "old": [
+   "Text box"
+  ],
+  "kinds": [
+   {
+    "key": "textbox",
+    "name": "Reading text",
+    "line": "Learners read an article, an email, a web page or a note."
+   }
+  ]
+ },
+ {
+  "id": "dialogue",
+  "group": "texts",
+  "name": "Dialogue",
+  "line": "Learners read or practise a conversation. Gaps work in it.",
+  "who": "",
+  "paper": "",
+  "onPaper": "As on screen.",
+  "words": [
+   "conversation",
+   "script",
+   "role play",
+   "model dialogue",
+   "chat",
+   "A and B"
+  ],
+  "old": [],
+  "kinds": [
+   {
+    "key": "dialogue",
+    "name": "Lines for A and B",
+    "line": "One line under the other, or the speakers side by side."
+   },
+   {
+    "key": "b-dialogue",
+    "name": "Model dialogue",
+    "line": "A model dialogue in speech bubbles, with names."
+   }
+  ]
+ },
+ {
+  "id": "sound-or-video",
+  "group": "texts",
+  "name": "Sound or video",
+  "line": "Learners listen or watch. The script lights up as it plays.",
+  "who": "",
+  "paper": "Paper: QR code",
+  "onPaper": "A QR code that plays it, or the title in brackets.",
+  "words": [
+   "audio",
+   "listening",
+   "recording",
+   "MP3",
+   "podcast",
+   "song",
+   "track",
+   "video",
+   "YouTube",
+   "film",
+   "clip",
+   "karaoke"
+  ],
+  "old": [],
+  "kinds": [
+   {
+    "key": "media",
+    "name": "With a player and a script",
+    "line": "Record, upload or link. On paper it’s a QR code."
+   },
+   {
+    "key": "inline-video",
+    "name": "Small, in the line",
+    "line": "A small video inside a sentence, a table or a dialogue.",
+    "paper": "Paper: a note"
+   }
+  ]
+ },
+ {
+  "id": "dictation",
+  "group": "texts",
+  "name": "Dictation",
+  "line": "Learners listen and type what they hear. The app marks it.",
+  "who": "",
+  "paper": "",
+  "onPaper": "A line saying you read the sentence, and lines to write on.",
+  "words": [
+   "listening",
+   "listen and write",
+   "spelling"
+  ],
+  "old": [],
+  "kinds": [
+   {
+    "key": "pq-dictation",
+    "name": "Dictation",
+    "line": "Learners listen and type what they hear. The app marks it."
+   }
+  ]
+ },
+ {
+  "id": "web-link",
+  "group": "texts",
+  "name": "Web link",
+  "line": "Learners open a web page, a video or a sound file in place.",
+  "who": "",
+  "paper": "Paper: a note",
+  "onPaper": "The title and the address.",
+  "words": [
+   "link",
+   "link card",
+   "URL",
+   "website",
+   "web page",
+   "YouTube"
+  ],
+  "old": [
+   "Link card",
+   "Video or web page"
+  ],
+  "kinds": [
+   {
+    "key": "linkcard",
+    "name": "Web link",
+    "line": "Learners open a web page, a video or a sound file in place."
+   }
+  ]
+ },
+ {
+  "id": "pdf",
+  "group": "texts",
+  "name": "PDF",
+  "line": "Learners work on a PDF page, with gaps and highlights.",
+  "who": "",
+  "paper": "",
+  "onPaper": "As on screen.",
+  "words": [
+   "scan",
+   "coursebook page",
+   "handout",
+   "pages",
+   "file"
+  ],
+  "old": [],
+  "kinds": [
+   {
+    "key": "pdf",
+    "name": "PDF",
+    "line": "Learners work on a PDF page, with gaps and highlights."
+   }
+  ]
+ },
+ {
+  "id": "glossary",
+  "group": "texts",
+  "name": "Glossary",
+  "line": "Learners check the meanings of words from a reading text.",
+  "who": "",
+  "paper": "",
+  "onPaper": "As on screen.",
+  "words": [
+   "word list",
+   "key words",
+   "vocabulary list",
+   "meanings"
+  ],
+  "old": [],
+  "kinds": [
+   {
+    "key": "b-glossary",
+    "name": "Glossary",
+    "line": "Learners check the meanings of words from a reading text."
+   }
+  ]
+ },
+ {
+  "id": "speaking-prompt",
+  "group": "speaking",
+  "name": "Speaking prompt",
+  "line": "Learners talk about photos, questions or a topic card.",
+  "who": "",
+  "paper": "",
+  "onPaper": "As on screen.",
+  "words": [
+   "talk about it",
+   "discussion",
+   "pair work",
+   "lead-in",
+   "warmer",
+   "topic card",
+   "long turn",
+   "timer",
+   "fluency"
+  ],
+  "old": [
+   "Talk about it",
+   "Cue cards",
+   "Timer"
+  ],
+  "kinds": [
+   {
+    "key": "pq-speaking",
+    "name": "Photos and questions",
+    "line": "A card with photos, questions and a timer."
+   },
+   {
+    "key": "b-discuss",
+    "name": "Discussion questions",
+    "line": "Questions for pairs or groups to talk about."
+   },
+   {
+    "key": "cuecards",
+    "name": "Cue cards",
+    "line": "A topic, points to cover and a last line, as cards or a deck."
+   },
+   {
+    "key": "activity-speaking",
+    "name": "Timed talk",
+    "line": "One learner speaks to a timer. Their partner has a listening task."
+   }
+  ]
+ },
+ {
+  "id": "ai-conversation",
+  "group": "speaking",
+  "name": "AI conversation",
+  "line": "Each learner talks with an AI partner.",
+  "who": "On their own",
+  "paper": "Screen only",
+  "onPaper": "The scenario and the roles.",
+  "words": [
+   "chatbot",
+   "speaking practice",
+   "role play",
+   "homework speaking"
+  ],
+  "old": [],
+  "kinds": [
+   {
+    "key": "speaking",
+    "name": "AI conversation",
+    "line": "Each learner talks with an AI partner."
+   }
+  ]
+ },
+ {
+  "id": "writing",
+  "group": "speaking",
+  "name": "Writing",
+  "line": "Learners write a paragraph or more. Lines on paper.",
+  "who": "",
+  "paper": "",
+  "onPaper": "Ruled lines.",
+  "words": [
+   "long answer",
+   "essay",
+   "paragraph",
+   "composition",
+   "lines",
+   "story",
+   "letter",
+   "word count",
+   "rubric"
+  ],
+  "old": [
+   "Long answer"
+  ],
+  "kinds": [
+   {
+    "key": "writing",
+    "name": "Writing",
+    "line": "Learners write a paragraph or more. Lines on paper."
+   }
+  ]
+ },
+ {
+  "id": "shared-document",
+  "group": "speaking",
+  "name": "Shared document",
+  "line": "Learners write together in one document, live.",
+  "who": "",
+  "paper": "Paper: a note",
+  "onPaper": "A short note and six lines.",
+  "words": [
+   "write together",
+   "group writing",
+   "collaborative writing",
+   "Collab"
+  ],
+  "old": [],
+  "kinds": [
+   {
+    "key": "collab",
+    "name": "Shared document",
+    "line": "Learners write together in one document, live."
+   }
+  ]
+ },
+ {
+  "id": "drawing-board",
+  "group": "speaking",
+  "name": "Drawing board",
+  "line": "Learners draw and write on a shared board, live.",
+  "who": "",
+  "paper": "Paper: a note",
+  "onPaper": "A box to draw in.",
+  "words": [
+   "board",
+   "whiteboard",
+   "draw",
+   "sketch",
+   "brainstorm"
+  ],
+  "old": [
+   "Board"
+  ],
+  "kinds": [
+   {
+    "key": "drawboard",
+    "name": "Drawing board",
+    "line": "Learners draw and write on a shared board, live."
+   }
+  ]
+ },
+ {
+  "id": "message-board",
+  "group": "speaking",
+  "name": "Message board",
+  "line": "Learners post messages or sticky notes for the class.",
+  "who": "",
+  "paper": "Paper: a note",
+  "onPaper": "The question and three lines.",
+  "words": [
+   "forum",
+   "discussion",
+   "posts",
+   "post-it",
+   "sticky",
+   "wall",
+   "brainstorm"
+  ],
+  "old": [
+   "Post-it wall"
+  ],
+  "kinds": [
+   {
+    "key": "board",
+    "name": "Messages",
+    "line": "Learners post messages the whole class sees."
+   },
+   {
+    "key": "postits",
+    "name": "Sticky notes",
+    "line": "Learners stick notes on a shared wall."
+   }
+  ]
+ },
+ {
+  "id": "file-upload",
+  "group": "speaking",
+  "name": "File upload",
+  "line": "Learners hand in a photo, a file, a recording or a video.",
+  "who": "",
+  "paper": "Paper: a note",
+  "onPaper": "A short note.",
+  "words": [
+   "hand in",
+   "submit",
+   "homework",
+   "photo of work",
+   "attachment"
+  ],
+  "old": [],
+  "kinds": [
+   {
+    "key": "upload",
+    "name": "File upload",
+    "line": "Learners hand in a photo, a file, a recording or a video."
+   }
+  ]
+ },
+ {
+  "id": "questionnaire",
+  "group": "speaking",
+  "name": "Questionnaire",
+  "line": "Learners give ratings and opinions. You see charts.",
+  "who": "",
+  "paper": "",
+  "onPaper": "A form.",
+  "words": [
+   "survey",
+   "poll",
+   "feedback",
+   "vote",
+   "needs analysis",
+   "anonymous"
+  ],
+  "old": [
+   "Survey"
+  ],
+  "kinds": [
+   {
+    "key": "survey",
+    "name": "Opinions and ratings",
+    "line": "Ratings, faces, choices, ranking or open answers. Anonymous if you like."
+   },
+   {
+    "key": "survey-scored",
+    "name": "Scored questionnaire",
+    "line": "Answers carry points and give each learner a result."
+   }
+  ]
+ },
+ {
+  "id": "reflection",
+  "group": "speaking",
+  "name": "Reflection",
+  "line": "Learners look back on how they did, or tell a classmate.",
+  "who": "",
+  "paper": "",
+  "onPaper": "A form.",
+  "words": [
+   "self-assessment",
+   "exit ticket",
+   "can do",
+   "evaluation",
+   "feedback"
+  ],
+  "old": [],
+  "kinds": [
+   {
+    "key": "reflect",
+    "name": "Self-reflection",
+    "line": "Learners rate how they did with stars, faces or a scale."
+   },
+   {
+    "key": "b-cando",
+    "name": "Can-do checklist",
+    "line": "Learners tick what they can do now. Answers come to you."
+   },
+   {
+    "key": "peer",
+    "name": "Peer feedback",
+    "line": "Learners rate a classmate and can leave a message."
+   }
+  ]
+ },
+ {
+  "id": "citation",
+  "group": "speaking",
+  "name": "Citation",
+  "line": "Cite a source from your Reading Journal, or list them all.",
+  "who": "",
+  "paper": "",
+  "onPaper": "The citation and the reference list, in your style.",
+  "words": [
+   "cite",
+   "reference",
+   "bibliography",
+   "source",
+   "academic writing"
+  ],
+  "old": [],
+  "kinds": [
+   {
+    "key": "cite",
+    "name": "Citation",
+    "line": "One source, in the document’s style."
+   },
+   {
+    "key": "reflist",
+    "name": "Reference list",
+    "line": "Every source you cite."
+   }
+  ]
+ },
+ {
+  "id": "find-someone-who",
+  "group": "communicative",
+  "name": "Find someone who",
+  "line": "Learners find a classmate for each line.",
+  "who": "Whole class",
+  "paper": "",
+  "onPaper": "As on screen.",
+  "words": [
+   "mingle",
+   "icebreaker",
+   "getting to know you",
+   "warmer",
+   "communicative",
+   "communicative activity"
+  ],
+  "old": [],
+  "kinds": [
+   {
+    "key": "activity-findSomeone",
+    "name": "Find someone who",
+    "line": "Learners find a classmate for each line."
+   }
+  ]
+ },
+ {
+  "id": "role-cards",
+  "group": "communicative",
+  "name": "Role cards",
+  "line": "Each learner gets a private card: a role, facts or a goal.",
+  "who": "Pairs or groups",
+  "paper": "",
+  "onPaper": "As on screen.",
+  "words": [
+   "role play",
+   "information gap",
+   "cue cards",
+   "learner A and learner B",
+   "secret",
+   "alibi",
+   "communicative",
+   "communicative activity"
+  ],
+  "old": [
+   "Cue cards"
+  ],
+  "kinds": [
+   {
+    "key": "activity-cue",
+    "name": "Roles and information",
+    "line": "Learners talk to their partners and keep their own card hidden."
+   },
+   {
+    "key": "activity-compareAccounts",
+    "name": "Compare two accounts",
+    "line": "Pairs agree a story, then are asked about it apart."
+   },
+   {
+    "key": "activity-caseConference",
+    "name": "Case conference",
+    "line": "A group with private roles reaches one decision."
+   }
+  ]
+ },
+ {
+  "id": "class-survey",
+  "group": "communicative",
+  "name": "Class survey",
+  "line": "Learners ask the class, count the answers and report.",
+  "who": "Whole class",
+  "paper": "",
+  "onPaper": "As on screen.",
+  "words": [
+   "survey",
+   "poll",
+   "results",
+   "report",
+   "bar chart",
+   "ask your classmates",
+   "communicative",
+   "communicative activity"
+  ],
+  "old": [
+   "Survey"
+  ],
+  "kinds": [
+   {
+    "key": "activity-survey",
+    "name": "Class survey",
+    "line": "Learners ask the class, count the answers and report."
+   }
+  ]
+ },
+ {
+  "id": "opinion-line",
+  "group": "communicative",
+  "name": "Opinion line",
+  "line": "Learners stand between two views and say why.",
+  "who": "Whole class",
+  "paper": "",
+  "onPaper": "As on screen.",
+  "words": [
+   "agree or disagree",
+   "debate",
+   "continuum",
+   "stand on the line",
+   "communicative",
+   "communicative activity"
+  ],
+  "old": [],
+  "kinds": [
+   {
+    "key": "activity-opinion",
+    "name": "Opinion line",
+    "line": "Learners stand between two views and say why."
+   }
+  ]
+ },
+ {
+  "id": "order-and-rank",
+  "group": "communicative",
+  "name": "Order and rank",
+  "line": "Learners agree a ranking, or put a story in order.",
+  "who": "Groups",
+  "paper": "",
+  "onPaper": "As on screen.",
+  "words": [
+   "ranking",
+   "Diamond 9",
+   "priorities",
+   "strip story",
+   "sequencing",
+   "communicative",
+   "communicative activity"
+  ],
+  "old": [
+   "Ranking",
+   "Strip story"
+  ],
+  "kinds": [
+   {
+    "key": "activity-ranking",
+    "name": "Rank by opinion",
+    "line": "A group agrees an order, as a list or a Diamond 9."
+   },
+   {
+    "key": "activity-strips",
+    "name": "Put a story in order",
+    "line": "Learners put the strips of a story in order."
+   }
+  ]
+ },
+ {
+  "id": "spot-the-difference",
+  "group": "communicative",
+  "name": "Spot the difference",
+  "line": "Partners describe their pictures to find what is different.",
+  "who": "Pairs",
+  "paper": "",
+  "onPaper": "As on screen.",
+  "words": [
+   "information gap",
+   "pictures",
+   "describe",
+   "communicative",
+   "communicative activity"
+  ],
+  "old": [],
+  "kinds": [
+   {
+    "key": "activity-spot",
+    "name": "Spot the difference",
+    "line": "Partners describe their pictures to find what is different."
+   }
+  ]
+ },
+ {
+  "id": "guess-my-answers",
+  "group": "communicative",
+  "name": "Guess my answers",
+  "line": "Partners guess what each short answer means.",
+  "who": "Pairs",
+  "paper": "",
+  "onPaper": "As on screen.",
+  "words": [
+   "personal chart",
+   "about me",
+   "getting to know you",
+   "communicative",
+   "communicative activity"
+  ],
+  "old": [],
+  "kinds": [
+   {
+    "key": "activity-guessChart",
+    "name": "Guess my answers",
+    "line": "Partners guess what each short answer means."
+   }
+  ]
+ },
+ {
+  "id": "fill-in-a-form",
+  "group": "communicative",
+  "name": "Fill in a form",
+  "line": "Learners fill in a real form, such as a booking.",
+  "who": "On their own",
+  "paper": "",
+  "onPaper": "As on screen.",
+  "words": [
+   "form",
+   "booking",
+   "application",
+   "real-world",
+   "register",
+   "communicative",
+   "communicative activity"
+  ],
+  "old": [
+   "Real-world form completion"
+  ],
+  "kinds": [
+   {
+    "key": "activity-formFill",
+    "name": "Fill in a form",
+    "line": "Learners fill in a real form, such as a booking."
+   }
+  ]
+ },
+ {
+  "id": "find-your-partner",
+  "group": "communicative",
+  "name": "Find your partner",
+  "line": "Everyone gets a card and finds the classmate it fits.",
+  "who": "Whole class",
+  "paper": "",
+  "onPaper": "As on screen.",
+  "words": [
+   "mingle",
+   "matching cards",
+   "collocations",
+   "communicative",
+   "communicative activity"
+  ],
+  "old": [],
+  "kinds": [
+   {
+    "key": "activity-findPartner",
+    "name": "Find your partner",
+    "line": "Everyone gets a card and finds the classmate it fits."
+   }
+  ]
+ },
+ {
+  "id": "pass-and-write",
+  "group": "communicative",
+  "name": "Pass and write",
+  "line": "A text passes from learner to learner. Each adds a line.",
+  "who": "Groups",
+  "paper": "",
+  "onPaper": "As on screen.",
+  "words": [
+   "chain story",
+   "consequences",
+   "folded paper",
+   "communicative",
+   "communicative activity"
+  ],
+  "old": [],
+  "kinds": [
+   {
+    "key": "activity-passWrite",
+    "name": "Pass and write",
+    "line": "A text passes from learner to learner. Each adds a line."
+   }
+  ]
+ },
+ {
+  "id": "board-game",
+  "group": "games",
+  "name": "Board game",
+  "line": "Learners roll, move and answer a question.",
+  "who": "Groups",
+  "paper": "",
+  "onPaper": "A printed board.",
+  "words": [
+   "dice",
+   "snakes and ladders",
+   "squares",
+   "revision game",
+   "communicative",
+   "communicative activity"
+  ],
+  "old": [],
+  "kinds": [
+   {
+    "key": "activity-board",
+    "name": "Roll and move",
+    "line": "A board with a die or a coin, and special squares."
+   },
+   {
+    "key": "activity-counters",
+    "name": "Counters on a board",
+    "line": "Players choose which counter to move, and where."
+   }
+  ]
+ },
+ {
+  "id": "bingo",
+  "group": "games",
+  "name": "Bingo",
+  "line": "Learners listen to the calls and mark their own card.",
+  "who": "Whole class",
+  "paper": "Paper: cut-out cards",
+  "onPaper": "Cut-out cards.",
+  "words": [
+   "listening game",
+   "cards",
+   "numbers",
+   "communicative",
+   "communicative activity"
+  ],
+  "old": [],
+  "kinds": [
+   {
+    "key": "activity-bingo",
+    "name": "Bingo",
+    "line": "Learners listen to the calls and mark their own card."
+   }
+  ]
+ },
+ {
+  "id": "dominoes",
+  "group": "games",
+  "name": "Dominoes",
+  "line": "Learners match tiles end to end in a chain.",
+  "who": "Pairs or groups",
+  "paper": "Paper: cut-out cards",
+  "onPaper": "Cut-out tiles.",
+  "words": [
+   "tiles",
+   "chain",
+   "matching game",
+   "collocations",
+   "communicative",
+   "communicative activity"
+  ],
+  "old": [],
+  "kinds": [
+   {
+    "key": "activity-dominoes",
+    "name": "Dominoes",
+    "line": "Each tile matches the next tile’s half."
+   },
+   {
+    "key": "activity-tiles",
+    "name": "Four-sided tiles",
+    "line": "Learners turn square tiles until every touching edge matches."
+   }
+  ]
+ },
+ {
+  "id": "pelmanism",
+  "group": "games",
+  "name": "Pelmanism",
+  "line": "Learners turn over two cards at a time to find the pairs.",
+  "who": "Pairs or groups",
+  "paper": "Paper: cut-out cards",
+  "onPaper": "Cut-out cards.",
+  "words": [
+   "memory",
+   "pairs",
+   "matching cards",
+   "concentration",
+   "snap",
+   "communicative",
+   "communicative activity"
+  ],
+  "old": [],
+  "kinds": [
+   {
+    "key": "activity-memory",
+    "name": "Pelmanism",
+    "line": "Hidden cards, two at a time."
+   },
+   {
+    "key": "activity-snap",
+    "name": "Snap",
+    "line": "Cards turn over in order. The first right “Snap” wins."
+   }
+  ]
+ },
+ {
+  "id": "taboo",
+  "group": "games",
+  "name": "Taboo",
+  "line": "Learners describe a word without saying the words under it.",
+  "who": "Teams",
+  "paper": "Paper: cut-out cards",
+  "onPaper": "Cut-out cards.",
+  "words": [
+   "describe",
+   "guess the word",
+   "hot seat",
+   "forbidden words",
+   "communicative",
+   "communicative activity"
+  ],
+  "old": [
+   "Taboo cards"
+  ],
+  "kinds": [
+   {
+    "key": "activity-taboo",
+    "name": "Taboo cards",
+    "line": "A word to describe and words to avoid, with a timer."
+   },
+   {
+    "key": "activity-backToBoard",
+    "name": "Back to the board",
+    "line": "The guesser can’t see the word. Everyone else explains it."
+   }
+  ]
+ },
+ {
+  "id": "language-maze",
+  "group": "games",
+  "name": "Language maze",
+  "line": "Learners find the path through the correct language.",
+  "who": "On their own",
+  "paper": "",
+  "onPaper": "As on screen.",
+  "words": [
+   "maze",
+   "path",
+   "route",
+   "communicative",
+   "communicative activity"
+  ],
+  "old": [],
+  "kinds": [
+   {
+    "key": "activity-languageMaze",
+    "name": "Language maze",
+    "line": "Learners find the path through the correct language."
+   }
+  ]
+ },
+ {
+  "id": "logic-grid",
+  "group": "games",
+  "name": "Logic grid",
+  "line": "Learners use clues to work out which things go together.",
+  "who": "Groups",
+  "paper": "",
+  "onPaper": "As on screen.",
+  "words": [
+   "logic puzzle",
+   "clues",
+   "reasoning",
+   "communicative",
+   "communicative activity"
+  ],
+  "old": [],
+  "kinds": [
+   {
+    "key": "activity-logicGrid",
+    "name": "Logic grid",
+    "line": "Learners use clues to work out which things go together."
+   }
+  ]
+ },
+ {
+  "id": "crossword",
+  "group": "games",
+  "name": "Crossword",
+  "line": "Learners solve a crossword made from your words and clues.",
+  "who": "",
+  "paper": "",
+  "onPaper": "As on screen.",
+  "words": [
+   "puzzle",
+   "clues",
+   "across",
+   "down"
+  ],
+  "old": [],
+  "kinds": [
+   {
+    "key": "pq-crossword",
+    "name": "Crossword",
+    "line": "Learners solve a crossword made from your words and clues."
+   },
+   {
+    "key": "activity-pairedCrossword",
+    "name": "Paired",
+    "line": "Learner A has the across words, learner B the down words.",
+    "words": [
+     "paired",
+     "paired crossword",
+     "A and B"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "word-search",
+  "group": "games",
+  "name": "Word search",
+  "line": "Learners find the hidden words that match your clues.",
+  "who": "",
+  "paper": "",
+  "onPaper": "As on screen.",
+  "words": [
+   "wordsearch",
+   "word snake",
+   "puzzle",
+   "find the words",
+   "letters"
+  ],
+  "old": [
+   "Word snake"
+  ],
+  "kinds": [
+   {
+    "key": "pq-wordsearch",
+    "name": "In a grid",
+    "line": "Learners drag across each word in a grid of letters."
+   },
+   {
+    "key": "pq-snake",
+    "name": "In a line",
+    "line": "Words hidden in one long line of letters."
+   }
+  ]
+ },
+ {
+  "id": "random-pick",
+  "group": "games",
+  "name": "Random pick",
+  "line": "Learners draw a card, spin a wheel or open a box.",
+  "who": "",
+  "paper": "Paper: cut-out cards",
+  "onPaper": "Cut-out cards.",
+  "words": [
+   "wheel",
+   "spinner",
+   "cards",
+   "boxes",
+   "lucky dip",
+   "random",
+   "prompts"
+  ],
+  "old": [],
+  "kinds": [
+   {
+    "key": "drawcard",
+    "name": "Draw a card",
+    "line": "Learners draw one card at random from a pile."
+   },
+   {
+    "key": "wheel",
+    "name": "Spin the wheel",
+    "line": "The same cards on a wheel."
+   },
+   {
+    "key": "boxes",
+    "name": "Open a box",
+    "line": "The same cards hidden behind boxes."
+   }
+  ]
+ },
+ {
+  "id": "hangman",
+  "group": "games",
+  "name": "Hangman",
+  "line": "Learners guess the word letter by letter.",
+  "who": "Whole class",
+  "paper": "",
+  "onPaper": "As on screen.",
+  "words": [
+   "letters",
+   "guess the word",
+   "spelling",
+   "communicative",
+   "communicative activity"
+  ],
+  "old": [],
+  "kinds": [
+   {
+    "key": "activity-hangman",
+    "name": "Hangman",
+    "line": "Learners guess the word letter by letter."
+   }
+  ]
+ },
+ {
+  "id": "sealed-bids",
+  "group": "games",
+  "name": "Sealed bids",
+  "line": "Teams bid in secret, then you show every bid.",
+  "who": "Teams",
+  "paper": "",
+  "onPaper": "As on screen.",
+  "words": [
+   "grammar auction",
+   "auction",
+   "bid",
+   "communicative",
+   "communicative activity"
+  ],
+  "old": [],
+  "kinds": [
+   {
+    "key": "activity-sealedBids",
+    "name": "Sealed bids",
+    "line": "Teams bid in secret, then you show every bid."
+   }
+  ]
+ },
+ {
+  "id": "flashcards",
+  "group": "words",
+  "name": "Flashcards",
+  "line": "Learners study a flashcard set. You see their progress.",
+  "who": "",
+  "paper": "Paper: cut-out cards",
+  "onPaper": "Cut-out cards.",
+  "words": [
+   "vocabulary",
+   "cards",
+   "word cards",
+   "revise",
+   "memorise",
+   "set",
+   "study"
+  ],
+  "old": [],
+  "kinds": [
+   {
+    "key": "flashdeck",
+    "name": "Choose a set",
+    "line": "Bring in a set, then choose how learners use the cards."
+   },
+   {
+    "key": "flash-flip",
+    "name": "Flip",
+    "line": "Learners turn each card and say if they know it."
+   },
+   {
+    "key": "flash-learn",
+    "name": "Learn",
+    "line": "Choice first, then writing. Hard cards come back sooner."
+   },
+   {
+    "key": "flash-write",
+    "name": "Write",
+    "line": "Learners type the answer for each card."
+   },
+   {
+    "key": "flash-spell",
+    "name": "Spell",
+    "line": "Learners hear the word and type it."
+   },
+   {
+    "key": "flash-match",
+    "name": "Match",
+    "line": "Learners pair the cards against the clock."
+   },
+   {
+    "key": "flash-test",
+    "name": "Test",
+    "line": "A short test made from the set."
+   },
+   {
+    "key": "",
+    "name": "Review",
+    "line": "Learners go back over the cards they found hard.",
+    "coming": "SOW-003 3.03"
+   },
+   {
+    "key": "flash-race",
+    "name": "Flashcards race",
+    "line": "Teams race on the classroom screen and answer on phones."
+   }
+  ]
+ },
+ {
+  "id": "definition-card",
+  "group": "words",
+  "name": "Definition card",
+  "line": "Learners see a word with its meaning and examples.",
+  "who": "",
+  "paper": "",
+  "onPaper": "As on screen.",
+  "words": [
+   "dictionary",
+   "meaning",
+   "vocabulary",
+   "definition",
+   "word card"
+  ],
+  "old": [],
+  "kinds": [
+   {
+    "key": "dictcut",
+    "name": "Definition card",
+    "line": "Learners see a word with its meaning and examples."
+   }
+  ]
+ },
+ {
+  "id": "word-box",
+  "group": "words",
+  "name": "Word box",
+  "line": "Learners see the words and phrases for the task in a box.",
+  "who": "",
+  "paper": "",
+  "onPaper": "As on screen.",
+  "words": [
+   "vocabulary box",
+   "key words",
+   "word list"
+  ],
+  "old": [],
+  "kinds": [
+   {
+    "key": "b-wordbox",
+    "name": "Word box",
+    "line": "Learners see the words and phrases for the task in a box."
+   }
+  ]
+ },
+ {
+  "id": "word-stress",
+  "group": "words",
+  "name": "Word stress",
+  "line": "Learners see a word in syllables with the stress marked.",
+  "who": "",
+  "paper": "",
+  "onPaper": "The stressed syllable in bold.",
+  "words": [
+   "syllables",
+   "stress pattern",
+   "pronunciation"
+  ],
+  "old": [],
+  "kinds": [
+   {
+    "key": "stress",
+    "name": "Word stress",
+    "line": "Learners see a word in syllables with the stress marked."
+   }
+  ]
+ },
+ {
+  "id": "ipa-transcription",
+  "group": "words",
+  "name": "IPA transcription",
+  "line": "Learners see a word in phonemic script and can listen to it.",
+  "who": "",
+  "paper": "",
+  "onPaper": "As on screen.",
+  "words": [
+   "phonemic script",
+   "phonetics",
+   "transcription",
+   "symbols",
+   "pronunciation"
+  ],
+  "old": [],
+  "kinds": [
+   {
+    "key": "ipa",
+    "name": "IPA transcription",
+    "line": "Learners see a word in phonemic script and can listen to it."
+   }
+  ]
+ },
+ {
+  "id": "sounds",
+  "group": "words",
+  "name": "Sounds",
+  "line": "Learners see and hear the sounds of English.",
+  "who": "",
+  "paper": "Paper: a note",
+  "onPaper": "A short note that it’s on screen.",
+  "words": [
+   "phoneme",
+   "chart",
+   "vowel",
+   "consonant",
+   "mouth",
+   "sound",
+   "pronunciation"
+  ],
+  "old": [],
+  "kinds": [
+   {
+    "key": "phonchart",
+    "name": "Phonemic chart",
+    "line": "The whole chart, British or American. Tap a sound to hear it."
+   },
+   {
+    "key": "phoncard",
+    "name": "Sound card",
+    "line": "One sound in its colour, with an example word."
+   },
+   {
+    "key": "phonhow",
+    "name": "How a sound is made",
+    "line": "Tongue and lips, or place and manner, for one sound."
+   }
+  ]
+ },
+ {
+  "id": "minimal-pairs",
+  "group": "words",
+  "name": "Minimal pairs",
+  "line": "Learners hear one word and choose it: ship or sheep.",
+  "who": "",
+  "paper": "",
+  "onPaper": "Learners circle the word you say.",
+  "words": [
+   "listening",
+   "sounds",
+   "ship sheep",
+   "pronunciation"
+  ],
+  "old": [],
+  "kinds": [
+   {
+    "key": "pq-pairs",
+    "name": "Minimal pairs",
+    "line": "Learners hear one word and choose it: ship or sheep."
+   }
+  ]
+ },
+ {
+  "id": "pronunciation-box",
+  "group": "words",
+  "name": "Pronunciation box",
+  "line": "A ready-made box with stress, IPA and listening.",
+  "who": "",
+  "paper": "",
+  "onPaper": "As on screen.",
+  "words": [
+   "pronunciation",
+   "drill",
+   "say it"
+  ],
+  "old": [
+   "Pronunciation"
+  ],
+  "kinds": [
+   {
+    "key": "b-pron",
+    "name": "Pronunciation box",
+    "line": "A ready-made box with stress, IPA and listening."
+   }
+  ]
+ },
+ {
+  "id": "picture",
+  "group": "pictures",
+  "name": "Picture",
+  "line": "Learners look at a picture. Crop, label or cover it.",
+  "who": "",
+  "paper": "",
+  "onPaper": "As on screen.",
+  "words": [
+   "image",
+   "photo",
+   "photograph",
+   "illustration",
+   "drawing",
+   "upload",
+   "AI picture"
+  ],
+  "old": [
+   "Image"
+  ],
+  "kinds": [
+   {
+    "key": "image",
+    "name": "Picture",
+    "line": "Learners look at a picture. Crop, label or cover it."
+   }
+  ]
+ },
+ {
+  "id": "picture-panels",
+  "group": "pictures",
+  "name": "Picture panels",
+  "line": "Learners follow pictures in a row, with words under each.",
+  "who": "",
+  "paper": "",
+  "onPaper": "As on screen.",
+  "words": [
+   "picture story",
+   "comic",
+   "cartoon",
+   "sequence",
+   "speech bubbles",
+   "daily routine"
+  ],
+  "old": [
+   "Speech bubbles"
+  ],
+  "kinds": [
+   {
+    "key": "panels",
+    "name": "With times and words",
+    "line": "Each picture has a time and what is said."
+   },
+   {
+    "key": "panels-bubbles",
+    "name": "With speech bubbles",
+    "line": "A speech bubble each, and a line for the learner’s reply."
+   }
+  ]
+ },
+ {
+  "id": "chart",
+  "group": "pictures",
+  "name": "Chart",
+  "line": "Learners read a bar chart, a line graph or a pie chart.",
+  "who": "",
+  "paper": "",
+  "onPaper": "As on screen.",
+  "words": [
+   "graph",
+   "data",
+   "bar chart",
+   "pie chart",
+   "figures",
+   "describe a graph"
+  ],
+  "old": [],
+  "kinds": [
+   {
+    "key": "chart",
+    "name": "Chart",
+    "line": "Learners read a bar chart, a line graph or a pie chart."
+   }
+  ]
+ },
+ {
+  "id": "map",
+  "group": "pictures",
+  "name": "Map",
+  "line": "Learners read a plan of a town, a building or a room.",
+  "who": "",
+  "paper": "",
+  "onPaper": "As on screen.",
+  "words": [
+   "directions",
+   "town plan",
+   "floor plan",
+   "places"
+  ],
+  "old": [],
+  "kinds": [
+   {
+    "key": "map",
+    "name": "Map",
+    "line": "Learners read a plan of a town, a building or a room."
+   }
+  ]
+ },
+ {
+  "id": "calendar",
+  "group": "pictures",
+  "name": "Calendar",
+  "line": "Learners read a day, a week or a month, or fill one in.",
+  "who": "",
+  "paper": "",
+  "onPaper": "As on screen.",
+  "words": [
+   "diary",
+   "timetable",
+   "schedule",
+   "week",
+   "appointment",
+   "arrange a meeting",
+   "dates"
+  ],
+  "old": [
+   "Calendar question"
+  ],
+  "kinds": [
+   {
+    "key": "calendar",
+    "name": "To read and talk about",
+    "line": "Events for learners to read and compare."
+   },
+   {
+    "key": "calendar-q",
+    "name": "Learners fill it in",
+    "line": "Learners add times or events. The app can check them."
+   },
+   {
+    "key": "calendar-pair",
+    "name": "Find a time together",
+    "line": "Two learners each see their own week and agree a time.",
+    "words": [
+     "find a time",
+     "free time",
+     "arrange a meeting"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "timeline",
+  "group": "pictures",
+  "name": "Timeline",
+  "line": "Learners see a tense on a timeline: events, periods and now.",
+  "who": "",
+  "paper": "",
+  "onPaper": "As on screen.",
+  "words": [
+   "tenses",
+   "time line",
+   "present perfect",
+   "past continuous"
+  ],
+  "old": [],
+  "kinds": [
+   {
+    "key": "timeline",
+    "name": "Timeline",
+    "line": "Learners see a tense on a timeline: events, periods and now."
+   }
+  ]
+ },
+ {
+  "id": "mind-map",
+  "group": "pictures",
+  "name": "Mind map",
+  "line": "Learners build ideas around a word or a topic.",
+  "who": "",
+  "paper": "",
+  "onPaper": "As on screen.",
+  "words": [
+   "spidergram",
+   "brainstorm",
+   "word family",
+   "word web",
+   "tree",
+   "categories"
+  ],
+  "old": [],
+  "kinds": [
+   {
+    "key": "dg-mind",
+    "name": "Mind map",
+    "line": "A word in the middle with ideas around it."
+   },
+   {
+    "key": "dg-tree",
+    "name": "Tree",
+    "line": "One idea at the top with branches below."
+   }
+  ]
+ },
+ {
+  "id": "venn-diagram",
+  "group": "pictures",
+  "name": "Venn diagram",
+  "line": "Learners sort what belongs to one, to the other or to both.",
+  "who": "",
+  "paper": "",
+  "onPaper": "As on screen.",
+  "words": [
+   "compare",
+   "similarities",
+   "differences",
+   "two circles"
+  ],
+  "old": [],
+  "kinds": [
+   {
+    "key": "dg-venn",
+    "name": "Venn diagram",
+    "line": "Learners sort what belongs to one, to the other or to both."
+   }
+  ]
+ },
+ {
+  "id": "t-chart",
+  "group": "pictures",
+  "name": "T-chart",
+  "line": "Learners compare things in columns or squares.",
+  "who": "",
+  "paper": "",
+  "onPaper": "As on screen.",
+  "words": [
+   "pros and cons",
+   "for and against",
+   "columns",
+   "compare",
+   "four squares",
+   "quadrant"
+  ],
+  "old": [],
+  "kinds": [
+   {
+    "key": "dg-compare",
+    "name": "T-chart",
+    "line": "Two to four columns: pros and cons, then and now."
+   },
+   {
+    "key": "dg-quad",
+    "name": "Four squares",
+    "line": "Two lines across each other, with a box in each square."
+   }
+  ]
+ },
+ {
+  "id": "flow-chart",
+  "group": "pictures",
+  "name": "Flow chart",
+  "line": "Learners follow steps in order, with arrows between them.",
+  "who": "",
+  "paper": "",
+  "onPaper": "As on screen.",
+  "words": [
+   "process",
+   "steps",
+   "stages",
+   "sequence",
+   "cycle",
+   "life cycle",
+   "summary"
+  ],
+  "old": [
+   "Flow chart down the page",
+   "Cycle"
+  ],
+  "kinds": [
+   {
+    "key": "dg-flow",
+    "name": "Across",
+    "line": "Steps with arrows: a process, a story, instructions."
+   },
+   {
+    "key": "dg-steps",
+    "name": "Down the page",
+    "line": "Sentences in boxes, one under the other."
+   },
+   {
+    "key": "dg-cycle",
+    "name": "Cycle",
+    "line": "Steps that come round again."
+   }
+  ]
+ },
+ {
+  "id": "cline",
+  "group": "pictures",
+  "name": "Cline",
+  "line": "Learners place words on a scale or in levels.",
+  "who": "",
+  "paper": "",
+  "onPaper": "As on screen.",
+  "words": [
+   "scale",
+   "adverbs of frequency",
+   "degree",
+   "levels",
+   "pyramid"
+  ],
+  "old": [],
+  "kinds": [
+   {
+    "key": "dg-cline",
+    "name": "Cline",
+    "line": "A scale between two ends: always … never."
+   },
+   {
+    "key": "dg-pyramid",
+    "name": "Pyramid",
+    "line": "Three to five levels from the top down."
+   }
+  ]
+ },
+ {
+  "id": "clock",
+  "group": "pictures",
+  "name": "Clock",
+  "line": "Learners read a clock face, or set the time.",
+  "who": "",
+  "paper": "",
+  "onPaper": "As on screen.",
+  "words": [
+   "time",
+   "telling the time",
+   "clock face"
+  ],
+  "old": [],
+  "kinds": [
+   {
+    "key": "clock-show",
+    "name": "Show a time",
+    "line": "A clock face showing a time, to read and talk about."
+   },
+   {
+    "key": "clock",
+    "name": "Set the time",
+    "line": "Learners move the hands and send their time."
+   }
+  ]
+ },
+ {
+  "id": "lesson-aims",
+  "group": "boxes",
+  "name": "Lesson aims",
+  "line": "Learners see what they will do in this lesson.",
+  "who": "",
+  "paper": "",
+  "onPaper": "As on screen.",
+  "words": [
+   "objectives",
+   "aims",
+   "goals",
+   "can-do",
+   "in this lesson you will"
+  ],
+  "old": [],
+  "kinds": [
+   {
+    "key": "b-aims",
+    "name": "Lesson aims",
+    "line": "Learners see what they will do in this lesson."
+   }
+  ]
+ },
+ {
+  "id": "grammar-box",
+  "group": "boxes",
+  "name": "Grammar box",
+  "line": "Learners see a rule, a pattern or a mistake to avoid.",
+  "who": "",
+  "paper": "",
+  "onPaper": "As on screen.",
+  "words": [
+   "rule",
+   "grammar",
+   "form",
+   "guided discovery",
+   "common mistake",
+   "language focus",
+   "remember",
+   "notice",
+   "watch out"
+  ],
+  "old": [],
+  "kinds": [
+   {
+    "key": "b-rule",
+    "name": "Remember",
+    "line": "A short rule with its form."
+   },
+   {
+    "key": "b-notice",
+    "name": "Notice",
+    "line": "Examples and a question. The answer is behind a button."
+   },
+   {
+    "key": "b-watch",
+    "name": "Watch out",
+    "line": "A common mistake crossed out, with the right form."
+   }
+  ]
+ },
+ {
+  "id": "information-box",
+  "group": "boxes",
+  "name": "Information box",
+  "line": "Learners see useful language, a tip or a fact in a box.",
+  "who": "",
+  "paper": "",
+  "onPaper": "As on screen.",
+  "words": [
+   "callout",
+   "box",
+   "tip",
+   "note",
+   "useful phrases",
+   "functional language",
+   "exam tip",
+   "culture",
+   "fact"
+  ],
+  "old": [
+   "Callout"
+  ],
+  "kinds": [
+   {
+    "key": "info",
+    "name": "With your own label",
+    "line": "A box with a label and a symbol you choose."
+   },
+   {
+    "key": "b-useful",
+    "name": "Useful language",
+    "line": "Phrases grouped by what they do."
+   },
+   {
+    "key": "b-tip",
+    "name": "Tip",
+    "line": "A study, exam or learning tip."
+   },
+   {
+    "key": "b-didyouknow",
+    "name": "Did you know?",
+    "line": "A fact or a note about culture."
+   },
+   {
+    "key": "b-note",
+    "name": "Note paper",
+    "line": "A sticky note for examples or a list."
+   }
+  ]
+ },
+ {
+  "id": "reveal-box",
+  "group": "boxes",
+  "name": "Reveal box",
+  "line": "Learners press a button to see a hint or an answer.",
+  "who": "",
+  "paper": "",
+  "onPaper": "The box, open.",
+  "words": [
+   "toggle",
+   "hidden",
+   "show the answer",
+   "hint",
+   "spoiler"
+  ],
+  "old": [
+   "Toggle"
+  ],
+  "kinds": [
+   {
+    "key": "reveal",
+    "name": "Reveal box",
+    "line": "Learners press a button to see a hint or an answer."
+   }
+  ]
+ },
+ {
+  "id": "substitution-slot",
+  "group": "boxes",
+  "name": "Substitution slot",
+  "line": "Learners see which words can fill one place in a sentence.",
+  "who": "",
+  "paper": "",
+  "onPaper": "As on screen.",
+  "words": [
+   "substitution table",
+   "pattern",
+   "drill",
+   "sentence frame"
+  ],
+  "old": [],
+  "kinds": [
+   {
+    "key": "subst",
+    "name": "Substitution slot",
+    "line": "Learners see which words can fill one place in a sentence."
+   }
+  ]
+ },
+ {
+  "id": "table",
+  "group": "boxes",
+  "name": "Table",
+  "line": "Learners read or complete a table.",
+  "who": "",
+  "paper": "",
+  "onPaper": "As on screen.",
+  "words": [
+   "grid",
+   "rows",
+   "columns"
+  ],
+  "old": [],
+  "kinds": [
+   {
+    "key": "table",
+    "name": "Table",
+    "line": "Learners read or complete a table."
+   }
+  ]
+ },
+ {
+  "id": "heading",
+  "group": "boxes",
+  "name": "Heading",
+  "line": "A heading inside the task or the document.",
+  "who": "",
+  "paper": "",
+  "onPaper": "As on screen.",
+  "words": [
+   "title",
+   "subtitle",
+   "section"
+  ],
+  "old": [],
+  "kinds": [
+   {
+    "key": "heading",
+    "name": "Heading",
+    "line": "A small heading inside the task."
+   },
+   {
+    "key": "h1",
+    "name": "Heading 1",
+    "line": "A big section heading."
+   },
+   {
+    "key": "h2",
+    "name": "Heading 2",
+    "line": "A medium heading."
+   },
+   {
+    "key": "h3",
+    "name": "Heading 3",
+    "line": "A small heading."
+   },
+   {
+    "key": "text",
+    "name": "Normal text",
+    "line": "Plain writing."
+   }
+  ]
+ },
+ {
+  "id": "list",
+  "group": "boxes",
+  "name": "List",
+  "line": "A list of points, with bullets or numbers.",
+  "who": "",
+  "paper": "",
+  "onPaper": "As on screen.",
+  "words": [
+   "bullets",
+   "numbers",
+   "steps",
+   "to-do",
+   "tick"
+  ],
+  "old": [],
+  "kinds": [
+   {
+    "key": "list",
+    "name": "Bulleted",
+    "line": "A list with bullets."
+   },
+   {
+    "key": "numbered",
+    "name": "Numbered",
+    "line": "A list with numbers."
+   },
+   {
+    "key": "checklist",
+    "name": "Checklist",
+    "line": "Items to tick off."
+   }
+  ]
+ },
+ {
+  "id": "quote",
+  "group": "boxes",
+  "name": "Quote",
+  "line": "A passage set apart from the rest.",
+  "who": "",
+  "paper": "",
+  "onPaper": "As on screen.",
+  "words": [
+   "quotation",
+   "extract",
+   "block quote",
+   "citation",
+   "passage"
+  ],
+  "old": [],
+  "kinds": [
+   {
+    "key": "quote",
+    "name": "Quote",
+    "line": "A passage set apart from the rest."
+   }
+  ]
+ },
+ {
+  "id": "sub-task-a-b-c",
+  "group": "boxes",
+  "name": "Sub-task (a, b, c)",
+  "line": "Learners do the task in parts and open each in turn.",
+  "who": "",
+  "paper": "",
+  "onPaper": "As on screen.",
+  "words": [
+   "part a",
+   "parts",
+   "steps",
+   "stages"
+  ],
+  "old": [],
+  "kinds": [
+   {
+    "key": "subtask",
+    "name": "Sub-task (a, b, c)",
+    "line": "Learners do the task in parts and open each in turn."
+   }
+  ]
+ },
+ {
+  "id": "breaks",
+  "group": "boxes",
+  "name": "Breaks",
+  "line": "What comes next starts a new column or a new page.",
+  "who": "",
+  "paper": "",
+  "onPaper": "Next column: as on screen. Page break: a new page.",
+  "words": [
+   "two columns",
+   "side by side",
+   "new page",
+   "page break",
+   "column break"
+  ],
+  "old": [
+   "Next column",
+   "Page break"
+  ],
+  "kinds": [
+   {
+    "key": "column",
+    "name": "Next column",
+    "line": "What comes next starts the second column."
+   },
+   {
+    "key": "pagebreak",
+    "name": "Page break",
+    "line": "On paper, what comes next starts a new page.",
+    "paper": "Paper only"
+   }
+  ]
+ },
+ {
+  "id": "divider",
+  "group": "boxes",
+  "name": "Divider",
+  "line": "A line between two parts of the document.",
+  "who": "",
+  "paper": "",
+  "onPaper": "As on screen.",
+  "words": [
+   "line",
+   "horizontal line",
+   "rule",
+   "separator"
+  ],
+  "old": [],
+  "kinds": [
+   {
+    "key": "divider",
+    "name": "Divider",
+    "line": "A line between two parts of the document."
+   }
+  ]
+ },
+ {
+  "id": "lesson-plan",
+  "group": "teacher",
+  "name": "Lesson plan",
+  "line": "Aims, assumptions and stages, from a framework such as PPP.",
+  "who": "",
+  "paper": "",
+  "onPaper": "As on screen.",
+  "words": [
+   "plan",
+   "stages",
+   "PPP",
+   "test-teach-test",
+   "task-based"
+  ],
+  "old": [],
+  "kinds": [
+   {
+    "key": "tt-plan",
+    "name": "Aims and stages",
+    "line": "Main and subsidiary aims, then the stages with timing."
+   },
+   {
+    "key": "studio-plan",
+    "name": "Studio form",
+    "line": "A form kept in this document for Teacher’s Companion."
+   },
+   {
+    "key": "block-plan",
+    "name": "Plain outline",
+    "line": "Headings to write under."
+   }
+  ]
+ },
+ {
+  "id": "language-analysis",
+  "group": "teacher",
+  "name": "Language analysis",
+  "line": "Meaning, form and pronunciation, with likely problems.",
+  "who": "",
+  "paper": "",
+  "onPaper": "As on screen.",
+  "words": [
+   "MFP",
+   "concept questions",
+   "CCQs",
+   "anticipated problems"
+  ],
+  "old": [],
+  "kinds": [
+   {
+    "key": "tt-analysis",
+    "name": "Meaning, form and pronunciation",
+    "line": "With concept-checking questions."
+   },
+   {
+    "key": "studio-language",
+    "name": "Studio form",
+    "line": "A form kept in this document for Teacher’s Companion."
+   }
+  ]
+ },
+ {
+  "id": "loop-input-step-back",
+  "group": "teacher",
+  "name": "Loop input: step back",
+  "line": "Trainees open it to see what you modelled, and why.",
+  "who": "",
+  "paper": "",
+  "onPaper": "As on screen.",
+  "words": [
+   "loop input",
+   "modelling",
+   "step back",
+   "trainer",
+   "demonstration"
+  ],
+  "old": [],
+  "kinds": [
+   {
+    "key": "tt-loop",
+    "name": "Loop input: step back",
+    "line": "Trainees open it to see what you modelled, and why."
+   }
+  ]
+ },
+ {
+  "id": "microteaching-rehearsal",
+  "group": "teacher",
+  "name": "Microteaching rehearsal",
+  "line": "Trainees plan a teaching move, rehearse it and try again.",
+  "who": "",
+  "paper": "",
+  "onPaper": "As on screen.",
+  "words": [
+   "microteaching",
+   "rehearse",
+   "peer teaching"
+  ],
+  "old": [],
+  "kinds": [
+   {
+    "key": "tt-rehearsal",
+    "name": "Microteaching rehearsal",
+    "line": "Trainees plan a teaching move, rehearse it and try again."
+   }
+  ]
+ },
+ {
+  "id": "exam-practice-debrief",
+  "group": "teacher",
+  "name": "Exam practice debrief",
+  "line": "Trainees look at what a task asks for and where marks went.",
+  "who": "",
+  "paper": "",
+  "onPaper": "As on screen.",
+  "words": [
+   "exam technique",
+   "debrief",
+   "exam practice",
+   "marks",
+   "review"
+  ],
+  "old": [],
+  "kinds": [
+   {
+    "key": "tt-exam",
+    "name": "Exam practice debrief",
+    "line": "Trainees look at what a task asks for and where marks went."
+   }
+  ]
+ },
+ {
+  "id": "reflective-inquiry",
+  "group": "teacher",
+  "name": "Reflective inquiry",
+  "line": "Trainees study one classroom question and plan what next.",
+  "who": "",
+  "paper": "",
+  "onPaper": "As on screen.",
+  "words": [
+   "action research",
+   "reflection",
+   "inquiry",
+   "classroom question",
+   "plan"
+  ],
+  "old": [],
+  "kinds": [
+   {
+    "key": "tt-reflection",
+    "name": "Reflective inquiry",
+    "line": "Trainees study one classroom question and plan what next."
+   }
+  ]
+ },
+ {
+  "id": "your-organisation-s-forms",
+  "group": "teacher",
+  "name": "Your organisation’s forms",
+  "line": "Forms your organisation made, such as observation forms.",
+  "who": "",
+  "paper": "",
+  "onPaper": "As on screen.",
+  "words": [
+   "observation",
+   "feedback form",
+   "organisation"
+  ],
+  "old": [],
+  "kinds": [
+   {
+    "key": "tt-org",
+    "name": "Your organisation’s forms",
+    "line": "Forms your organisation made, such as observation forms."
+   }
+  ]
+ },
+ {
+  "id": "reflective-journal",
+  "group": "teacher",
+  "name": "Reflective journal",
+  "line": "A page to look back on a lesson.",
+  "who": "",
+  "paper": "",
+  "onPaper": "As on screen.",
+  "words": [
+   "reflection",
+   "journal",
+   "diary"
+  ],
+  "old": [
+   "Reflective journal page"
+  ],
+  "kinds": [
+   {
+    "key": "studio-reflection",
+    "name": "Journal page",
+    "line": "A form kept in this document for Teacher’s Companion."
+   },
+   {
+    "key": "block-reflection",
+    "name": "Lesson reflection",
+    "line": "Headings to write under."
+   }
+  ]
+ },
+ {
+  "id": "reading-log",
+  "group": "teacher",
+  "name": "Reading log",
+  "line": "Notes on something you read for your teaching.",
+  "who": "",
+  "paper": "",
+  "onPaper": "As on screen.",
+  "words": [
+   "professional reading",
+   "article notes",
+   "reading notes"
+  ],
+  "old": [
+   "Professional reading"
+  ],
+  "kinds": [
+   {
+    "key": "studio-reading",
+    "name": "Studio form",
+    "line": "A form kept in this document for Teacher’s Companion."
+   },
+   {
+    "key": "block-reading",
+    "name": "Plain outline",
+    "line": "Headings to write under."
+   }
+  ]
+ },
+ {
+  "id": "research-inquiry",
+  "group": "teacher",
+  "name": "Research inquiry",
+  "line": "A question about your teaching and what you found.",
+  "who": "",
+  "paper": "",
+  "onPaper": "As on screen.",
+  "words": [
+   "research",
+   "inquiry",
+   "action research",
+   "question",
+   "findings"
+  ],
+  "old": [],
+  "kinds": [
+   {
+    "key": "studio-research",
+    "name": "Research inquiry",
+    "line": "A question about your teaching and what you found."
+   }
+  ]
+ },
+ {
+  "id": "corpus-search",
+  "group": "teacher",
+  "name": "Corpus search",
+  "line": "What a corpus shows about a word or a pattern.",
+  "who": "",
+  "paper": "",
+  "onPaper": "As on screen.",
+  "words": [
+   "corpus",
+   "concordance",
+   "collocation",
+   "frequency",
+   "examples"
+  ],
+  "old": [],
+  "kinds": [
+   {
+    "key": "studio-corpus",
+    "name": "Corpus search",
+    "line": "What a corpus shows about a word or a pattern."
+   }
+  ]
+ },
+ {
+  "id": "spoken-discourse",
+  "group": "teacher",
+  "name": "Spoken discourse",
+  "line": "A close look at a stretch of talk.",
+  "who": "",
+  "paper": "",
+  "onPaper": "As on screen.",
+  "words": [
+   "discourse",
+   "transcript",
+   "spoken language",
+   "conversation analysis",
+   "talk"
+  ],
+  "old": [],
+  "kinds": [
+   {
+    "key": "studio-discourse",
+    "name": "Spoken discourse",
+    "line": "A close look at a stretch of talk."
+   }
+  ]
+ },
+ {
+  "id": "observation-notes",
+  "group": "teacher",
+  "name": "Observation notes",
+  "line": "Headings for notes on a lesson you watch.",
+  "who": "",
+  "paper": "",
+  "onPaper": "As on screen.",
+  "words": [
+   "observation",
+   "peer observation",
+   "observe",
+   "lesson notes",
+   "feedback"
+  ],
+  "old": [],
+  "kinds": [
+   {
+    "key": "block-observation",
+    "name": "Observation notes",
+    "line": "Headings for notes on a lesson you watch."
+   }
+  ]
+ },
+ {
+  "id": "meeting-notes",
+  "group": "teacher",
+  "name": "Meeting notes",
+  "line": "Headings for a meeting: who, what was agreed, what next.",
+  "who": "",
+  "paper": "",
+  "onPaper": "As on screen.",
+  "words": [
+   "minutes",
+   "meeting",
+   "agenda",
+   "actions",
+   "notes"
+  ],
+  "old": [],
+  "kinds": [
+   {
+    "key": "block-meeting",
+    "name": "Meeting notes",
+    "line": "Headings for a meeting: who, what was agreed, what next."
+   }
+  ]
+ }
+];
+
+export const GOTO_DATA: AddGoToData[] = [
+ {
+  "id": "teacher-s-notes",
+  "host": "lesson",
+  "name": "Teacher’s notes",
+  "line": "Only you see them. Opens the Notes pane under this task.",
+  "words": [
+   "note",
+   "notes",
+   "teacher notes",
+   "procedure",
+   "answers",
+   "answer key",
+   "instructions for me"
+  ],
+  "tile": true
+ },
+ {
+  "id": "a-new-task",
+  "host": "lesson",
+  "name": "A new task",
+  "line": "Opens Add a task: blank, with AI, imported, or from another lesson.",
+  "words": [
+   "task",
+   "new task",
+   "exercise",
+   "activity",
+   "section",
+   "stage"
+  ],
+  "tile": false
+ },
+ {
+  "id": "make-a-task-with-ai",
+  "host": "lesson",
+  "name": "Make a task with AI",
+  "line": "Opens AI tools in the top bar.",
+  "words": [
+   "AI",
+   "generate",
+   "make with AI",
+   "write it for me"
+  ],
+  "tile": false
+ },
+ {
+  "id": "symbols-and-grammar-labels",
+  "host": "lesson",
+  "name": "Symbols and grammar labels",
+  "line": "Opens the symbols on the toolbar.",
+  "words": [
+   "symbol",
+   "symbols",
+   "arrow",
+   "grammar label",
+   "noun",
+   "verb",
+   "phonetic"
+  ],
+  "tile": false
+ },
+ {
+  "id": "emoji",
+  "host": "lesson",
+  "name": "Emoji",
+  "line": "Opens the emoji on the toolbar.",
+  "words": [
+   "emoji",
+   "smiley",
+   "icon"
+  ],
+  "tile": false
+ },
+ {
+  "id": "definition-for-a-word",
+  "host": "lesson",
+  "name": "Definition for a word",
+  "line": "Select a word first. Opens Add a definition.",
+  "words": [
+   "define",
+   "meaning",
+   "dictionary",
+   "gloss"
+  ],
+  "tile": false
+ },
+ {
+  "id": "header-and-footer",
+  "host": "document",
+  "name": "Header and footer",
+  "line": "Opens Page setup on the header box.",
+  "words": [
+   "header",
+   "footer",
+   "running head",
+   "top of the page"
+  ],
+  "tile": true
+ },
+ {
+  "id": "page-numbers",
+  "host": "document",
+  "name": "Page numbers",
+  "line": "Opens Page setup.",
+  "words": [
+   "page number",
+   "page numbers",
+   "numbering"
+  ],
+  "tile": false
+ },
+ {
+  "id": "page-break",
+  "host": "document",
+  "name": "Page break",
+  "line": "What comes next starts a new page.",
+  "words": [
+   "page break",
+   "new page",
+   "break"
+  ],
+  "tile": true
+ },
+ {
+  "id": "section-break",
+  "host": "document",
+  "name": "Section break",
+  "line": "A new section, with its own layout.",
+  "words": [
+   "section",
+   "section break",
+   "landscape"
+  ],
+  "tile": false
+ },
+ {
+  "id": "footnote",
+  "host": "document",
+  "name": "Footnote",
+  "line": "A note at the foot of the page.",
+  "words": [
+   "footnote",
+   "note",
+   "source note"
+  ],
+  "tile": false
+ },
+ {
+  "id": "table-of-contents",
+  "host": "document",
+  "name": "Table of contents",
+  "line": "A list of the headings, with links.",
+  "words": [
+   "contents",
+   "table of contents",
+   "toc"
+  ],
+  "tile": false
+ },
+ {
+  "id": "comment",
+  "host": "document",
+  "name": "Comment",
+  "line": "A comment on what you selected.",
+  "words": [
+   "comment",
+   "note",
+   "feedback"
+  ],
+  "tile": false
+ },
+ {
+  "id": "link",
+  "host": "document",
+  "name": "Link",
+  "line": "A link on the words you selected.",
+  "words": [
+   "link",
+   "hyperlink",
+   "url"
+  ],
+  "tile": false
+ },
+ {
+  "id": "bookmark",
+  "host": "document",
+  "name": "Bookmark",
+  "line": "A place in the document to link to.",
+  "words": [
+   "bookmark",
+   "anchor"
+  ],
+  "tile": false
+ },
+ {
+  "id": "date",
+  "host": "document",
+  "name": "Date",
+  "line": "Today’s date, or one you choose.",
+  "words": [
+   "date",
+   "today"
+  ],
+  "tile": false
+ },
+ {
+  "id": "person",
+  "host": "document",
+  "name": "Person",
+  "line": "The name of someone in your organisation.",
+  "words": [
+   "person",
+   "mention",
+   "name"
+  ],
+  "tile": false
+ },
+ {
+  "id": "tab",
+  "host": "document",
+  "name": "Tab",
+  "line": "A new tab in this document.",
+  "words": [
+   "tab",
+   "new tab",
+   "page"
+  ],
+  "tile": false
+ },
+ {
+  "id": "special-characters",
+  "host": "document",
+  "name": "Special characters",
+  "line": "Accents, arrows, symbols and money signs.",
+  "words": [
+   "symbol",
+   "character",
+   "accent",
+   "special characters"
+  ],
+  "tile": false
+ },
+ {
+  "id": "symbols-and-grammar-labels",
+  "host": "document",
+  "name": "Symbols and grammar labels",
+  "line": "Opens the symbols on the toolbar.",
+  "words": [
+   "symbols",
+   "grammar label",
+   "arrow"
+  ],
+  "tile": false
+ },
+ {
+  "id": "emoji",
+  "host": "document",
+  "name": "Emoji",
+  "line": "Opens the emoji on the toolbar.",
+  "words": [
+   "emoji",
+   "smiley"
+  ],
+  "tile": false
+ }
+];
+
+export const EVERYDAY_DATA: Record<'lesson' | 'document', string[]> = {
+ "lesson": [
+  "Gap fill",
+  "Multiple choice",
+  "Matching",
+  "Reading text",
+  "Picture",
+  "Sound or video",
+  "Speaking prompt",
+  "Find someone who"
+ ],
+ "document": [
+  "Heading",
+  "List",
+  "Table",
+  "Picture",
+  "Information box",
+  "Reading text",
+  "Web link",
+  "Gap fill"
+ ]
+};

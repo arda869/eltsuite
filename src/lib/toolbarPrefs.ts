@@ -24,7 +24,6 @@ export const TOOLS: { k: string; label: string }[] = [
   { k: 'icons', label: 'Icons' },
   { k: 'symbols', label: 'Symbols and grammar labels' },
   { k: 'pron', label: 'Pronunciation' },
-  { k: 'add', label: '+ Add…' },
 ];
 const KEY = 'll.toolbar';
 let prefs: Record<string, ToolPlace> | null = null;
@@ -90,7 +89,8 @@ export function useToolbarPrefs() {
     listeners.add(setP);
     return () => void listeners.delete(setP);
   }, []);
-  return (k: string): ToolPlace => p[k] ?? DEFAULT_PLACE[k] ?? 'show';
+  // + Add is always on the toolbar: it can't be moved or hidden (SOW-016).
+  return (k: string): ToolPlace => (k === 'add' ? 'show' : p[k] ?? DEFAULT_PLACE[k] ?? 'show');
 }
 // Out of the box: the everyday tools on the bar, the rest behind the › arrow.
 export const DEFAULT_PLACE: Record<string, ToolPlace> = { strike: 'more', table: 'more', definition: 'more', icons: 'more', symbols: 'more' };

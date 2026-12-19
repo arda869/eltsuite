@@ -578,7 +578,7 @@ const cases = {
     await s.p.locator('.frame-veil').waitFor({ state: 'hidden' }).catch(() => {});
     await editor.click();
     await editor.press(await s.p.evaluate(() => navigator.platform.startsWith('Mac') ? 'Meta+ArrowDown' : 'Control+End'));
-    await s.p.getByRole('button', { name: 'Everything you can add, with pictures' }).first().click();
+    await s.p.locator('.task-editor .tb-add').first().click();
     await s.p.getByRole('navigation', { name: 'Groups' }).getByRole('button', { name: /^Flashcards/ }).click();
     const titles = await s.p.locator('.gallery-card .gallery-title').allInnerTexts();
     assert.deepEqual(titles, ['Flashcards', 'Turn the cards over', 'Match the cards', 'Choose, then write', 'Write the word', 'Listen and write', 'Flashcards test', 'Flashcards race']);

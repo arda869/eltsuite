@@ -1,4 +1,4 @@
-// Snapshot of InsertGallery descriptions; the catalogue drift test keeps this complete.
+// Snapshot of the element descriptions (src/editor/elementAbout.ts); the catalogue drift test keeps this complete.
 export const taskCatalogue = [
   {
     "key": "activity-languageMaze",

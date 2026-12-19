@@ -246,7 +246,7 @@ export function EditorContextMenu({
     ] },
     { label: 'Make it a question', icon: 'gap', show: has && !!(actions.gap || actions.drop || actions.choice), items: [
       { label: 'Gap', icon: 'gap', hint: 'answer: ' + short, run: run(() => actions.gap?.(text)), show: !!actions.gap },
-      { label: 'Drag-and-drop gap', icon: 'dragGap', run: run(() => actions.drop?.(text)), show: !!actions.drop },
+      { label: 'Gap with a word bank', icon: 'dragGap', run: run(() => actions.drop?.(text)), show: !!actions.drop },
       { label: 'Multiple choice', icon: 'choice', run: run(() => actions.choice?.(text)), show: !!actions.choice },
     ] },
     'sep',

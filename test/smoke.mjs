@@ -483,7 +483,8 @@ const J = {
     await s.p.waitForFunction(() => !document.body.textContent.includes('One moment'));
     await s.p.waitForTimeout(1500);
     const atEnd = text => s.p.evaluate(t => { const e = document.querySelector('.frame-body .ProseMirror').editor; e.chain().insertContentAt(e.state.doc.content.size, t ? { type: 'paragraph', content: [{ type: 'text', text: t }] } : { type: 'paragraph' }).focus('end').run(); }, text);
-    for (const kind of ['Board game', 'Bingo', 'Cue cards']) {
+    // Cue cards (activity-cue) are called Role cards in the Add window and the "/" menu (SOW-016).
+    for (const kind of ['Board game', 'Bingo', 'Role cards']) {
       const before = await s.p.locator('.ca-editor-node').count();
       if (await s.p.locator('.lesson-task-surface:not(.is-editing)').count()) await s.p.getByRole('button', { name: 'Edit task', exact: true }).click();
       await s.p.locator('.lesson-task-surface.is-editing').waitFor();
@@ -495,7 +496,7 @@ const J = {
       await atEnd('Next line');
       const node = s.p.locator('.ca-editor-node').last();
       // Cue cards rest as a short summary inside the task (tracker 4.07): it stays when the cursor moves on, and names what is left.
-      if (kind === 'Cue cards') {
+      if (kind === 'Role cards') {
         await node.locator('.ca-rest.ca-sum').waitFor();
         if (!(await node.locator('.ca-sum-name').isVisible())) throw Error(`${kind}: the summary went when the cursor moved on.`);
         if (!/to finish$/.test(await node.locator('.ca-sum-chips .warm').innerText())) throw Error(`${kind}: what is missing is not named in the summary.`);
@@ -1427,28 +1428,30 @@ const J = {
   'Lesson editor: visual questions, rich picture descriptions and precise add controls':async b=>{
     const s=await session(b);
     await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
+    // Questions opens the Add window on Questions (SOW-016): one list of questions, not two.
     await s.p.getByRole('button',{name:'Questions',exact:true}).click();
-    const questions=s.p.getByRole('dialog',{name:'Add a question',exact:true});
+    const questions=s.p.getByRole('dialog',{name:'Add to the task',exact:true});
     await questions.waitFor();
     mkdirSync('outputs',{recursive:true});await questions.screenshot({path:'outputs/questions-dropdown-preview.png'});
-    if(await questions.locator('.dialog.gallery,.scrim').count()||await questions.evaluate(el=>el.getBoundingClientRect().width>500))throw Error('Questions opened as a window instead of a dropdown');
-    const columns=await questions.locator('.question-pop-grid').first().evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').filter(Boolean).length);
-    if(columns!==2)throw Error(`Questions should show two columns of picture cards, found ${columns}`);
+    if(await questions.getByRole('tab',{name:'Questions',exact:true}).getAttribute('aria-selected')!=='true')throw Error('Questions did not open the Add window on Questions');
+    const cards=await questions.locator('.add-grid .gallery-cell').count();
+    if(cards<6||cards>12)throw Error(`Questions should show up to 12 picture cards, found ${cards}`);
     if(await questions.getByText('Corpus Explorer').count()||await questions.getByText('Spin the wheel').count())throw Error('Non-question tools appear in Questions');
-    const card=questions.locator('.question-pop-item').first();
-    if(!await card.locator('.gallery-pic').count())throw Error('Question card has no visual preview');
-    const questionSearch=questions.locator('input[aria-label="Search questions"]');
+    const card=questions.locator('.add-grid .gallery-cell').first();
+    if(!await card.locator('.gallery-pic > *').count())throw Error('Question card has no visual preview');
+    const questionSearch=questions.getByRole('searchbox',{name:'Search what you can add',exact:true});
     const qOutline=await questionSearch.evaluate(el=>({width:getComputedStyle(el).outlineWidth,style:getComputedStyle(el).outlineStyle,focus:document.activeElement===el}));
-    if(qOutline.style!=='none')throw Error('Questions search has a duplicate focus outline: '+JSON.stringify(qOutline));
+    if(qOutline.style!=='none'||!qOutline.focus)throw Error('The search should have focus, with one focus ring: '+JSON.stringify(qOutline));
     await questionSearch.fill('Gap fill');
-    await questions.getByRole('button',{name:/^Gap fill/}).click();
+    await questions.getByRole('option',{name:'Add gap fill',exact:true}).click();
     await s.p.locator('.task-editor .gap-node').first().waitFor();
-    await s.p.getByRole('button',{name:'Everything you can add, with pictures',exact:true}).click();
+    await s.p.locator('.task-editor .tb-add').first().click();
     const gallery=s.p.getByRole('dialog',{name:'Add to the task',exact:true});
-    await gallery.getByRole('textbox',{name:'Search',exact:true}).fill('Dialogue');
-    await gallery.getByRole('button',{name:/^Dialogue/}).first().waitFor();
-    await gallery.getByRole('textbox',{name:'Search',exact:true}).fill('Image');
-    await gallery.getByRole('button',{name:/^Image/}).first().click();
+    const gallerySearch=gallery.getByRole('searchbox',{name:'Search what you can add',exact:true});
+    await gallerySearch.fill('Dialogue');
+    await gallery.getByRole('option',{name:/^Add dialogue/}).first().waitFor();
+    await gallerySearch.fill('Image');
+    await gallery.getByRole('option',{name:'Add picture',exact:true}).first().click();
     const pictures=s.p.getByRole('dialog',{name:'Add pictures',exact:true});
     await pictures.getByRole('textbox',{name:'Description shown below the picture'}).fill('The shapes are');
     await pictures.getByRole('tab',{name:'Upload',exact:true}).click();
@@ -1462,9 +1465,9 @@ const J = {
     await s.p.keyboard.press('ControlOrMeta+b');await s.p.keyboard.type(' a blue square');await s.p.keyboard.press('ControlOrMeta+b');
     await caption.locator('strong').filter({hasText:'a blue square'}).waitFor();
     await s.p.getByRole('button',{name:'Questions',exact:true}).click();
-    const inlineQuestions=s.p.getByRole('dialog',{name:'Add a question',exact:true});
-    await inlineQuestions.locator('input[aria-label="Search questions"]').fill('Gap fill');
-    await inlineQuestions.getByRole('button',{name:/^Gap fill/}).click();
+    const inlineQuestions=s.p.getByRole('dialog',{name:'Add to the task',exact:true});
+    await inlineQuestions.getByRole('searchbox',{name:'Search what you can add',exact:true}).fill('Gap fill');
+    await inlineQuestions.getByRole('option',{name:'Add gap fill',exact:true}).click();
     await caption.locator('.gap-node').waitFor();
     await s.p.locator('.task-editor .pic-node').last().screenshot({path:'outputs/picture-description-preview.png'});
     await s.p.waitForFunction(()=>JSON.stringify(localStorage.getItem('mockfs')).includes('The shapes are a red circle and'),null,{timeout:30000});
@@ -2019,10 +2022,10 @@ const J = {
     await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
     await s.p.locator('.task-insert').last().waitFor();
     await blankTask(s.p);
-    await s.p.getByRole('button', { name: 'Everything you can add, with pictures' }).click();
+    await s.p.locator('.task-editor .tb-add').first().click();
     const gallery = s.p.getByRole('dialog', { name: 'Add to the task' });
-    await gallery.getByRole('textbox', { name: 'Search' }).fill('picture');
-    await gallery.locator('.gallery-card:has([data-preview="image"])').click();
+    await gallery.getByRole('searchbox', { name: 'Search what you can add' }).fill('picture');
+    await gallery.getByRole('option', { name: 'Add picture', exact: true }).first().click();
     const pictures = s.p.getByRole('dialog', { name: 'Add pictures' });
     await pictures.getByRole('tab', { name: 'Designer' }).click();
     await pictures.getByRole('radio', { name: 'Large' }).click();

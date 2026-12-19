@@ -209,10 +209,10 @@ try {
   await t.getByRole('button', { name: 'Mingle warm-up', exact: false }).first().click();
   await t.locator('.task-editor').first().waitFor(); await t.waitForLoadState('networkidle');
   await t.locator('.task-editor .ProseMirror').first().focus();
-  const trigger = t.getByRole('button', { name: 'Everything you can add, with pictures', exact: true }).first(), dialog = t.getByRole('dialog', { name: 'Add to the task' });
+  const trigger = t.locator('.task-editor .tb-add').first(), dialog = t.getByRole('dialog', { name: 'Add to the task' });
   await trigger.click(); if (!await dialog.isVisible()) await trigger.click();
   for (const label of ['Sealed bids', 'Compare two accounts', 'Case conference', 'Find your partner']) {
-    await dialog.getByRole('textbox', { name: 'Search' }).fill(label);
+    await dialog.getByRole('searchbox', { name: 'Search what you can add' }).fill(label);
     await dialog.locator('.gallery-card').filter({ hasText: label }).first().waitFor();
   }
   await shot(t, '4.10-find-partner-gallery');

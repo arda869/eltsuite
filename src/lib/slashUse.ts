@@ -106,3 +106,47 @@ export function toggleFav(key: string) {
   const uid = auth.currentUser?.uid;
   if (uid) void setDoc(doc(db, 'users', uid), { favAdds: favs }, { merge: true }).catch(() => {});
 }
+
+// What the teacher added last in the Add window (the last six, newest first), for Recently used.
+// Kept like the favourites: on this device and on their user record.
+const RKEY = 'll.recentAdds';
+let recent: string[] | null = null;
+let recentFor = '';
+export function recentAdds(): string[] {
+  const uid = auth.currentUser?.uid ?? '';
+  if (!recent) {
+    try {
+      recent = JSON.parse(localStorage.getItem(RKEY) || '[]');
+    } catch {
+      recent = [];
+    }
+    if (!Array.isArray(recent)) recent = [];
+  }
+  if (uid && recentFor !== uid) {
+    recentFor = uid;
+    getDoc(doc(db, 'users', uid))
+      .then((s) => {
+        const remote = s.data()?.recentAdds;
+        if (Array.isArray(remote)) {
+          recent = remote.map(String).slice(0, 6);
+          try {
+            localStorage.setItem(RKEY, JSON.stringify(recent));
+          } catch {
+            /* fine */
+          }
+        }
+      })
+      .catch(() => {});
+  }
+  return recent!;
+}
+export function noteAdd(key: string) {
+  recent = [key, ...recentAdds().filter((k) => k !== key)].slice(0, 6);
+  try {
+    localStorage.setItem(RKEY, JSON.stringify(recent));
+  } catch {
+    /* fine */
+  }
+  const uid = auth.currentUser?.uid;
+  if (uid) void setDoc(doc(db, 'users', uid), { recentAdds: recent }, { merge: true }).catch(() => {});
+}

@@ -86,7 +86,7 @@ export function LineAdder({ editor, host }: { editor: Editor; host: HTMLElement 
   };
   return (
     <>
-    <button type="button" className="line-add" style={{ top }} aria-label="Add a line below" data-tip="Add a line below" onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); add(); }} onClick={(e) => { if (e.detail === 0) add(); }} onMouseEnter={keep} onMouseLeave={(e) => !host?.contains(e.relatedTarget as Node) && (later.current = window.setTimeout(() => setTop(null), 1000))}>
+    <button type="button" className="line-add" style={{ top }} aria-label="Add a line below" data-tip="Add a line below. Type / in it to add anything." onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); add(); }} onClick={(e) => { if (e.detail === 0) add(); }} onMouseEnter={keep} onMouseLeave={(e) => !host?.contains(e.relatedTarget as Node) && (later.current = window.setTimeout(() => setTop(null), 1000))}>
       <UiIcon name="plus" />
     </button>
     <span className="line-add-guide" style={{ top: below }} aria-hidden="true" />

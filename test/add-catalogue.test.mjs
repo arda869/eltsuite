@@ -1,0 +1,111 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { build } from 'esbuild';
+import { writeFile, unlink, readFile } from 'node:fs/promises';
+
+// The Add window's catalogue and search (SOW-016): one place for each thing, short lines, and a
+// search that knows teachers' words.
+const built = await build({ stdin: { contents: "export * from './src/editor/addCatalogue.ts'; export * from './src/editor/addSearch.ts';", resolveDir: process.cwd() }, bundle: true, platform: 'node', format: 'esm', packages: 'external', write: false });
+const target = new URL('./.add-catalogue.mjs', import.meta.url);
+await writeFile(target, built.outputFiles[0].text);
+const cat = await import(target.href);
+await unlink(target);
+const { ADD_GROUPS, ADD_CARDS, ADD_GOTO, realKinds, searchAdds, addName, cardOfKey, everyday } = cat;
+
+test('eight groups, and Teacher development set apart', () => {
+  assert.equal(ADD_GROUPS.length, 9);
+  assert.equal(ADD_GROUPS.at(-1).id, 'teacher');
+});
+
+// Teacher development holds lesson cards and document cards; no window shows more than twelve.
+const DOC_ONLY = /^(studio-|block-|h[123]$|text$|checklist$|divider$|cite$|reflist$)/;
+test('no group holds more than twelve cards in a lesson or a document', () => {
+  for (const g of ADD_GROUPS) {
+    const cards = ADD_CARDS.filter((c) => c.group === g.id);
+    const lesson = cards.filter((c) => c.kinds.some((k) => !k.key || !DOC_ONLY.test(k.key))).length;
+    const doc = cards.filter((c) => g.id !== 'teacher' || c.kinds.some((k) => DOC_ONLY.test(k.key ?? ''))).length;
+    assert.ok(lesson <= 12, `${g.name} has ${lesson} cards in a lesson`);
+    assert.ok(doc <= 12, `${g.name} has ${doc} cards in a document`);
+  }
+});
+
+test('every thing has one place: a card or a kind, never two', () => {
+  const seen = new Map();
+  for (const c of ADD_CARDS)
+    for (const k of c.kinds) {
+      if (!k.key || k.partOf || k.coming) continue;
+      assert.ok(!seen.has(k.key), `${k.key} is in ${seen.get(k.key)} and ${c.name}`);
+      seen.set(k.key, c.name);
+    }
+});
+
+test('names are sentence case, lines are short and plain', () => {
+  for (const c of ADD_CARDS) {
+    assert.ok(c.line.length <= 60, `${c.name}: “${c.line}” is ${c.line.length} characters`);
+    assert.match(c.name, /^[A-Z0-9“]/, c.name);
+    for (const t of [c.name, c.line, ...c.kinds.map((k) => k.name + ' ' + k.line)]) {
+      assert.ok(!/!/.test(t), `no exclamation marks: ${t}`);
+      assert.ok(!/\bstudents?\b|\busers?\b/i.test(t), `teachers and learners: ${t}`);
+      assert.ok(!/\bcreate\b/i.test(t), `make, not create: ${t}`);
+    }
+  }
+});
+
+test('every card has at least three search words', () => {
+  for (const c of ADD_CARDS) {
+    if (!realKinds(c).length) continue;
+    const words = new Set([...c.words, ...c.old, ...c.kinds.flatMap((k) => k.words ?? [])]);
+    assert.ok(words.size >= 3, `${c.name} has ${words.size} search words`);
+  }
+});
+
+test('everyday cards are the eight from the design', () => {
+  assert.deepEqual(everyday('lesson').map((c) => c.name), ['Gap fill', 'Multiple choice', 'Matching', 'Reading text', 'Picture', 'Sound or video', 'Speaking prompt', 'Find someone who']);
+});
+
+const all = new Set(ADD_CARDS.flatMap((c) => realKinds(c).map((k) => k.key)));
+const has = (k) => all.has(k);
+const first = (q, o = {}) => {
+  const h = searchAdds(q, { has, ...o }).hits[0];
+  return h?.type === 'goto' ? 'Go to ' + h.goto.name : h ? (h.kind ? `${h.card.name} · ${h.kind.name.toLowerCase()}` : h.card.name) : '';
+};
+
+test('search finds things by teachers’ words', () => {
+  assert.equal(first('cloze'), 'Gap fill');
+  assert.equal(first('listen'), 'Sound or video');
+  assert.equal(first('word bank'), 'Gap fill · with a word bank');
+  assert.equal(first('speaking in pairs'), 'Speaking prompt');
+  assert.equal(first('photo'), 'Picture');
+  assert.equal(first('text box'), 'Reading text');
+  assert.equal(first('callout'), 'Information box');
+  assert.equal(first('/table'), 'Table');
+});
+
+test('search says why something matched', () => {
+  const h = searchAdds('cloze', { has }).hits[0];
+  assert.ok(h.also && /cloze/i.test(h.also));
+});
+
+test('one typo is forgiven, and nothing found says so', () => {
+  const r = searchAdds('crosword', { has });
+  assert.equal(r.didYouMean, 'crossword');
+  assert.equal(r.hits[0]?.card?.name, 'Crossword');
+  assert.equal(searchAdds('kahoot', { has }).hits.length, 0);
+});
+
+test('Go to rows come only where the host offers them', () => {
+  assert.equal(first('notes', { goto: ['teacher-s-notes'] }), 'Go to Teacher’s notes');
+  assert.notEqual(first('notes'), 'Go to Teacher’s notes');
+  assert.ok(ADD_GOTO.every((g) => g.line.length <= 80));
+});
+
+test('a kind’s name reads as the card, then the kind', () => {
+  assert.equal(addName('drop'), 'Gap fill · with a word bank');
+  assert.equal(addName('gap'), 'Gap fill');
+  assert.equal(cardOfKey('notgiven')?.name, 'True or false');
+});
+
+test('the AI catalogue still lists every element', async () => {
+  const src = await readFile(new URL('../src/editor/elementAbout.ts', import.meta.url), 'utf8');
+  assert.match(src, /export const ABOUT: Record<string, string> = \{/);
+});

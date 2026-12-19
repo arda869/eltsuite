@@ -1,7 +1,7 @@
-import { useId, useRef, useState, type ReactNode } from 'react';
+import { useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { UiIcon } from './UiIcon';
-import { WinFoot, WinHead, WinRail, useWindowKeys } from './Window';
+import { WinCloseIcon, WinFoot, WinHead, WinRail, useWindowKeys } from './Window';
 import './add-window.css';
 
 // The picker window (board 08): one window for choosing things to add or a place to put them, across
@@ -11,12 +11,12 @@ import './add-window.css';
 // what is chosen and holds the settings and the main button, which names what happens and how many
 // (“Add 3 pictures”). One fixed size whatever the source. Drop files anywhere on it to upload.
 
-export type AddSource<K extends string> = { k: K; label: string; icon: string; about?: string; disabled?: boolean };
+export type AddSource<K extends string> = { k: K; label: string; icon: string; about?: string; disabled?: boolean; sep?: boolean };
 
-export function AddWindow<K extends string>({ title, kicker, heading, sources, source, onSource, onClose, children, options, status, onDropFiles, wide, head, railLabel = 'Where from', closeDisabled }: {
+export function AddWindow<K extends string>({ title, kicker, heading, sources, source, onSource, onClose, children, options, status, onDropFiles, wide, head, railLabel = 'Where from', closeDisabled, size, search, sub, railFoot, initial, onKey, className = '' }: {
   title: string;
   /** The small words above the title (default: the title). */
-  kicker?: ReactNode;
+  kicker?: ReactNode | null;
   /** A longer title, when the window is about one thing (“Copy “Unit 4” to the library”). */
   heading?: ReactNode;
   sources: AddSource<K>[];
@@ -33,33 +33,60 @@ export function AddWindow<K extends string>({ title, kicker, heading, sources, s
   head?: ReactNode;
   railLabel?: string;
   closeDisabled?: boolean;
+  /** 'large': the Add window, which holds the most (up to 1248 × 720). */
+  size?: 'large';
+  /** A search bar across the top of what you choose from, beside the title. */
+  search?: ReactNode;
+  /** The line under the title. */
+  sub?: ReactNode;
+  /** Under the rail. */
+  railFoot?: ReactNode;
+  /** What gets focus first (default: the chosen place in the rail). */
+  initial?: string;
+  /** Keys first seen by the window's own content; preventDefault keeps them from closing it. */
+  onKey?: (e: ReactKeyboardEvent<HTMLElement>) => void;
+  className?: string;
 }) {
   const [over, setOver] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const id = useId();
   const close = () => { if (!closeDisabled) onClose(); };
-  const onKeyDown = useWindowKeys(box, close, { initial: '.wn-ri.on' });
+  const onKeyDown = useWindowKeys(box, close, { initial: initial ?? (search ? '[data-autofocus]' : '.wn-ri.on') });
   const here = sources.find((s) => s.k === source);
   return createPortal(
     <div className="wn-back aw-back" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && close()}>
       <div
         ref={box}
-        className={'wn steady aw' + (wide ? ' wide' : '') + (over ? ' over' : '')}
+        className={'wn steady aw' + (wide ? ' wide' : '') + (size === 'large' ? ' aw-large' : '') + (search ? ' aw-has-search' : '') + (over ? ' over' : '') + (className ? ' ' + className : '')}
         role="dialog"
         aria-modal="true"
         aria-labelledby={id + 't'}
-        onKeyDown={(e) => { onKeyDown(e); if (e.key !== 'Tab') e.stopPropagation(); }}
+        onKeyDown={(e) => { onKey?.(e); onKeyDown(e); if (e.key !== 'Tab') e.stopPropagation(); }}
         onDragOver={onDropFiles ? (e) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setOver(true); } } : undefined}
         onDragLeave={(e) => { if (!box.current?.contains(e.relatedTarget as Node)) setOver(false); }}
         onDrop={onDropFiles ? (e) => { if (!e.dataTransfer.files.length) return; e.preventDefault(); setOver(false); onDropFiles(Array.from(e.dataTransfer.files)); } : undefined}
         onPaste={onDropFiles ? (e) => { if (e.clipboardData.files.length) { e.preventDefault(); onDropFiles(Array.from(e.clipboardData.files)); } } : undefined}
       >
-        <WinHead id={id + 't'} title={heading ?? title} kicker={kicker ?? title} onClose={close} closeDisabled={closeDisabled} />
+        {search ? (
+          <header className="aw-search-head">
+            <span className="win-titles">
+              <h2 id={id + 't'}>{heading ?? title}</h2>
+              {sub && <span className="win-sub">{sub}</span>}
+            </span>
+            <div className="aw-search">{search}</div>
+            <span className="win-acts">
+              <button type="button" className="win-x" onClick={close} disabled={closeDisabled} aria-label="Close" data-tip="Close (Esc)"><WinCloseIcon /></button>
+            </span>
+          </header>
+        ) : (
+          <WinHead id={id + 't'} title={heading ?? title} kicker={kicker === null ? undefined : kicker ?? title} sub={sub} onClose={close} closeDisabled={closeDisabled} />
+        )}
         {head && <div className="wn-head-more">{head}</div>}
         <div className="wn-body wn-split">
           <div className="aw-rail">
             <WinRail items={sources} value={source} onChange={onSource} label={railLabel} idFor={(k) => `${id}-${k}`} />
             {onDropFiles && <p className="aw-hint">You can drop or paste files anywhere on this window.</p>}
+            {railFoot}
           </div>
           <section className="aw-main" role="tabpanel" id={`${id}-${source}`} aria-labelledby={`${id}-${source}-tab`}>
             <div className="aw-body">{children}</div>

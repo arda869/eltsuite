@@ -249,15 +249,5 @@ export const DOC_GROUPS: { k: Cmd['group']; label: string }[] = [
 ];
 export const PRON_KEYS = ['stress', 'ipa', 'subst', 'phonchart', 'phoncard', 'phonhow'];
 
-type DocSection={title:string;blurb:string;keys:string[]};
-let cachedSections:DocSection[]|undefined;
-export function docSections():DocSection[]{return cachedSections??=[
-{title:'Professional forms',blurb:'Editable forms kept in this document and available to Teacher’s Companion.',keys:STUDIO_FORMS.filter(f=>f.kind!=='observation').map(f=>'studio-'+f.kind)},
-  { title: 'Basic', blurb: 'Headings, lists, checklists, tables and boxes.', keys: ['h1', 'h2', 'h3', 'text', 'list', 'numbered', 'checklist', 'table', 'quote', 'divider', 'info', 'textbox', 'reveal'] },
-  { title: 'Pictures and media', blurb: 'Pictures from your device, videos, web pages, charts, maps and calendars.', keys: ['image', 'inline-video', 'linkcard', 'chart', 'map', 'calendar'] },
-  { title: 'Academic writing', blurb: 'Citations from your Reading Journal and a reference list in the document’s style.', keys: ['cite', 'reflist'] },
-  { title: 'Language', blurb: 'Pronunciation, dictionary entries, dialogues and timelines.', keys: ['stress', 'ipa', 'subst', 'phonchart', 'phoncard', 'phonhow', 'dictcut', 'dialogue', 'timeline', 'cuecards', 'panels', 'panels-bubbles'] },
-  { title: 'Diagrams', blurb: 'What you draw on the board: mind maps, Venn diagrams, clines, flow charts and more. Any box can hold a question.', keys: DG_KINDS.map((k) => 'dg-' + k) },
-  { title: 'Questions', blurb: 'Gaps, choices, matching, word order and every other question a lesson can hold.', keys: COMMANDS.filter((c) => c.group === 'Questions' && !['collab', 'upload', 'board', 'postits'].includes(c.key)).map((c) => c.key) },
-  { title: 'Teacher training', blurb: 'Language analysis, lesson plans and loop input.', keys: ['tt-analysis', 'tt-plan', 'tt-loop', 'tt-org'] },
-];}
+// What the Add window shows for a document comes from the one catalogue (src/editor/addCatalogue.ts).
+
