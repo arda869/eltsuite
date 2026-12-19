@@ -52,10 +52,11 @@ export function useThemePref(): [ThemePref, (p: ThemePref) => void] {
 }
 
 // The three choices, for account menus.
-export function ThemeChoice() {
+/** Light, dark or the device's choice. In a menu (your menu in the bar) the choices are menu items. */
+export function ThemeChoice({ inMenu = false }: { inMenu?: boolean }) {
   const [p, set] = useThemePref();
   return (
-    <span className="theme-choice" role="radiogroup" aria-label="Appearance">
+    <span className="theme-choice" role={inMenu ? 'group' : 'radiogroup'} aria-label="Appearance">
       <span className="hint">Appearance</span>
       <span className="seg small-seg">
         {(
@@ -65,7 +66,7 @@ export function ThemeChoice() {
             ['auto', 'Device'],
           ] as const
         ).map(([k, l]) => (
-          <button key={k} type="button" role="radio" aria-checked={p === k} className={p === k ? 'on' : ''} onClick={() => set(k)}>
+          <button key={k} type="button" role={inMenu ? 'menuitemradio' : 'radio'} aria-checked={p === k} className={p === k ? 'on' : ''} onClick={() => set(k)}>
             {l}
           </button>
         ))}
