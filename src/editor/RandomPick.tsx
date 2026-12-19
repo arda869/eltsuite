@@ -176,9 +176,11 @@ function PickCardView({ node, updateAttributes, deleteNode, editor, getPos }: No
     <NodeViewWrapper className="pick-card-node">
       <div className="pick-card-head" contentEditable={false}>
         <span className="pick-card-n" />
-        <CardField tools="words" className="pick-card-title" label={titleLabel} placeholder={titleLabel} name={typeof pos === 'number' ? `card ${editor.state.doc.resolve(pos).index() + 1}` : 'the card'}
-          doc={node.attrs.titleDoc ?? null} text={node.attrs.title ?? ''}
-          onChange={(doc, text) => updateAttributes({ title: text, titleDoc: doc })} />
+        {/* An activity's cards are typed in the activity's own cards and table, with their marks there. */}
+        {activity ? <input aria-label={titleLabel} className="pick-card-title" value={node.attrs.title ?? ''} placeholder={titleLabel} onChange={(e) => updateAttributes({ title: e.target.value })} />
+          : <CardField tools="words" className="pick-card-title" label={titleLabel} placeholder={titleLabel} name={typeof pos === 'number' ? `card ${editor.state.doc.resolve(pos).index() + 1}` : 'the card'}
+            doc={node.attrs.titleDoc ?? null} text={node.attrs.title ?? ''}
+            onChange={(doc, text) => updateAttributes({ title: text, titleDoc: doc })} />}
         {!only && (
           <button type="button" className="icon-btn" aria-label="Delete card" title="Delete card" onClick={() => deleteWithUndo(deleteNode, editor)}>
             ×

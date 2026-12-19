@@ -1529,6 +1529,16 @@ var normaliseTime = (value) => {
   return t ? formatTime(t) : "";
 };
 
+// src/lib/richWordsKey.ts
+var KEY_FIELDS = ["hint", "feedback", "model"];
+function splitRichWords(attrs) {
+  const all = attrs?.richWords ?? {};
+  const learner = {};
+  const key = {};
+  for (const [k, v] of Object.entries(all)) (KEY_FIELDS.includes(k.split(".")[0]) ? key : learner)[k] = v;
+  return { learner: Object.keys(learner).length ? learner : null, key };
+}
+
 // src/lib/questions.ts
 function shuffle2(list, seed) {
   let h = 2166136261;
@@ -1610,7 +1620,7 @@ function splitKey(content, keepActivities = false) {
       } else if (n.type === "pq") {
         const { pub: pub2, key: k } = splitPack(a.kind, a.data ?? {}, id);
         if (k) key[id] = { kind: "pack", t: a.kind, k };
-        out.attrs = { id, kind: a.kind, data: pub2, ...a.kind === "odd" && a.data?.reason ? { reason: true } : {} };
+        out.attrs = { id, kind: a.kind, data: pub2, ...a.kind === "odd" && a.data?.reason ? { reason: true } : {}, ...a.richWords ? { richWords: a.richWords } : {} };
       } else if (n.type === "calendar" && (a.mode ?? "read") !== "read") {
         const slots = a.slots ?? [];
         key[id] = { kind: "calendar", slots: Object.fromEntries(slots.filter((x) => x.blank && !x.example).map((x) => [x.id, (x.answers ?? []).filter((v) => v.trim())])), expect: a.expect ?? [], review: !!a.review };
@@ -1641,6 +1651,19 @@ function splitKey(content, keepActivities = false) {
         if (a.spellingOverride === true) out.attrs = { ...out.attrs, spellingOverride: true };
         if (a.feedback?.trim()) key[id].feedback = a.feedback.trim();
         if (a.hint?.trim()) key[id].hint = a.hint.trim();
+        if (a.richWords && typeof a.richWords === "object") {
+          const kept = !!out.attrs && "richWords" in out.attrs;
+          const { learner, key: inKey } = splitRichWords(a);
+          const toKey = kept ? inKey : a.richWords;
+          if (Object.keys(toKey).length) key[id].richWords = toKey;
+          if (kept && out.attrs) {
+            if (learner) out.attrs = { ...out.attrs, richWords: learner };
+            else {
+              const { richWords: _r, ...rest } = out.attrs;
+              out.attrs = rest;
+            }
+          }
+        }
         if (out.attrs) {
           const { feedback: _f, hint: _h, ...rest } = out.attrs;
           out.attrs = rest;
