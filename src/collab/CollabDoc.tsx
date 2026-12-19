@@ -41,7 +41,6 @@ import { suiteScriptCopyNodes } from '../lib/suiteScriptCopy';
 import { resolveSuiteScriptContent } from '../lib/suiteScriptResolve';
 import { SuiteScriptSourceEditor } from '../editor/SuiteScriptSourceEditor';
 import { InsertGallery } from '../editor/InsertGallery';
-import { LineAdder } from '../editor/LineAdder';
 import { BlockHandles } from '../editor/BlockMenu';
 import { TableHandles } from '../editor/TableHandles';
 import { TableInsert } from '../editor/TableInsert';
@@ -1069,7 +1068,6 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
               const hostEl = (
                 <div className={'editor-host' + (page ? ' cd-host' : '') + (paged ? ' pg-host' : '')} ref={setHost} hidden={viewing || sourceOpen} data-doc-styles={docKey.replace(/[^\w-]/g, '')}>
                   <EditorContent editor={editor} className={page ? 'doc cd-doc' : undefined} />
-                  {writing && !sourceOpen && <LineAdder editor={editor} host={host} />}
                   {writing && !sourceOpen && <BlockHandles editor={editor} host={host} space={classId} />}
                   {writing && !sourceOpen && <TableHandles editor={editor} host={host} />}
                   {writing && !sourceOpen && <TableInsert editor={editor} host={host} />}

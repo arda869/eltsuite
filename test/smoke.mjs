@@ -1496,8 +1496,9 @@ const J = {
     await paragraph.hover();
     const line=s.p.getByRole('button',{name:'Add a line below',exact:true});
     await line.waitFor();
-    const aligned=await line.evaluate(el=>Math.abs(el.getBoundingClientRect().top+el.getBoundingClientRect().height/2-(el.nextElementSibling?.getBoundingClientRect().top||0))<2);
-    if(!aligned)throw Error('Line plus is not aligned with its insertion guide');
+    // The + sits on the line's first row, just before its six-dot handle, never on top of it.
+    const aligned=await line.evaluate(el=>{const h=el.parentElement.querySelector('.block-handle');if(!h)return false;const a=el.getBoundingClientRect(),b=h.getBoundingClientRect();return Math.abs(a.top+a.height/2-(b.top+b.height/2))<2&&a.right<=b.left+0.5;});
+    if(!aligned)throw Error('Line plus is not beside the block handle on the same line');
     const before=await s.p.locator('.task-editor .ProseMirror > p').count();
     await line.click();
     if(await s.p.locator('.task-editor .ProseMirror > p').count()<=before)throw Error('Line plus was not clickable');

@@ -82,7 +82,6 @@ import ListItem from '@tiptap/extension-list-item';
 import { DialogueLine, DialogueNode, insertDialogue } from './Dialogue';
 import { listLabel, parseListStart } from '../lib/listLabel';
 import { EditorContextMenu } from './ContextMenu';
-import { LineAdder } from './LineAdder';
 import { Picture, PictureDialog, insertPictures } from './Picture';
 import { preparePicture, uploadPicture } from './PackNode';
 import { EditorClassContext } from './context';
@@ -1111,7 +1110,6 @@ export function TaskEditor({ content, onChange, places = [], classmates = [], cl
       <div className="editor-host" ref={setHost} style={sourceMode ? { display: 'none' } : undefined}>
         <EditorContent editor={editor} className="doc" />
         <TableInsert editor={editor} host={host} />
-        {handles && <LineAdder editor={editor} host={host} />}
         {handles && <BlockHandles editor={editor} host={host} space={classId} />}
         {handles && <TableHandles editor={editor} host={host} />}
         {!sourceMode && <DefinitionPop editor={editor} open={defOpen} onClose={() => setDefOpen(false)} />}
