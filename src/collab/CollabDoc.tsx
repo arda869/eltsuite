@@ -1,3 +1,7 @@
+import { ElementBar, hasElementBar } from '../editor/ElementBar';
+import '../editor/elementsText';
+// Tables and lists keep a document's own tools.
+const DOC_OWN_TOOLS = ['table', 'orderedList'] as const;
 import { Toast } from '../components/Window';
 import { DocumentMenuBar } from '../components/DocumentMenuBar';
 import { useDocumentTools } from './DocumentEditingTools';
@@ -1069,7 +1073,8 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
               const hostEl = (
                 <div className={'editor-host' + (page ? ' cd-host' : '') + (paged ? ' pg-host' : '')} ref={setHost} hidden={viewing || sourceOpen} data-doc-styles={docKey.replace(/[^\w-]/g, '')}>
                   <EditorContent editor={editor} className={page ? 'doc cd-doc' : undefined} />
-                  {writing && !sourceOpen && <BlockHandles editor={editor} host={host} space={classId} />}
+                  {writing && !sourceOpen && <BlockHandles editor={editor} host={host} space={classId} elements={(type) => hasElementBar(type, DOC_OWN_TOOLS)} />}
+                  {writing && !sourceOpen && <ElementBar editor={editor} host={host} space={classId} skip={DOC_OWN_TOOLS} />}
                   {writing && !sourceOpen && <TableHandles editor={editor} host={host} />}
                   {writing && !sourceOpen && <TableInsert editor={editor} host={host} />}
                 </div>

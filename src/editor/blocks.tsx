@@ -1,106 +1,117 @@
-import { NoCorrectAnswer } from './NoCorrectAnswer';
 import { NSelect } from '../components/Select';
 import { withRest } from './AtRest';
 import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
 import { useEffect, useRef, useState } from 'react';
 import { newId } from '../lib/tasks';
-import { usePopPos } from './usePopPos';
-import { NoteFields } from './NoteFields';
-import { Grip } from './nodes';
-import { ExampleToggle } from './ExampleToggle';
+import { updateKeep } from './keepSelected';
+import { registerElement, type ElementProps } from './elementKinds';
+import { ElementPanel, PField, PHint, PNotes } from './ElementPanel';
 import { CAMBRIDGE, criteriaOf, GENRES, genreLabel, maxOf, type Criterion } from '../lib/rubric';
-import { deleteWithUndo } from './deleteWithUndo';
 
 const LETTERS = 'abcdefghijklmnop';
 
-function useOutside(open: boolean, ref: React.RefObject<HTMLElement>, onClose: () => void) {
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as globalThis.Node) && onClose();
-    document.addEventListener('mousedown', close);
-    return () => document.removeEventListener('mousedown', close);
-  });
-}
-
-function BlockHead({ label, onRemove, p }: { label: string; onRemove: () => void; p: NodeViewProps }) {
-  return (
-    <div className={'mcq-tools' + (p.node.attrs.example ? ' is-example' : '')}>
-      <Grip editor={p.editor} getPos={p.getPos} />
-      <span
-        className="block-label"
-        onMouseDown={() => {
-          const pos = typeof p.getPos === 'function' ? p.getPos() : undefined;
-          if (typeof pos === 'number') {
-            p.editor.chain().setNodeSelection(pos).run();
-            p.editor.view.focus();
-          }
-        }}
-      >
-        {label}
-      </span>
-      {'noCorrectAnswer' in (p.node.attrs ?? {}) && <NoCorrectAnswer on={!!p.node.attrs.noCorrectAnswer} onChange={v => p.updateAttributes({ noCorrectAnswer: v })} />}
-      {'example' in (p.node.attrs ?? {}) && <ExampleToggle on={!!p.node.attrs.example} onChange={(v) => p.updateAttributes({ example: v })} />}
-      <button type="button" onClick={() => deleteWithUndo(onRemove, p.editor)}>
-        Delete
-      </button>
-    </div>
-  );
-}
-
 // Drag-and-drop gap (word from the word bank) -----------------------------------------
 
-function DropGapView({ node, updateAttributes, selected, editor, getPos }: NodeViewProps) {
-  const [open, setOpen] = useState(!node.attrs.answer);
+function DropGapView(p: NodeViewProps) {
+  const { node, selected } = p;
+  // Like a gap: the word is typed in the gap itself; a new one is ready to type in.
+  const [fresh, setFresh] = useState(!node.attrs.answer);
+  const [focused, setFocused] = useState(false);
+  const editing = selected || fresh || focused;
   const [value, setValue] = useState<string>(node.attrs.answer ?? '');
-  const ref = useRef<HTMLSpanElement>(null);
-  const popStyle = usePopPos(ref, open, 270);
-  const input = useRef<HTMLInputElement>(null);
   useEffect(() => {
-    if (open) window.setTimeout(() => input.current?.focus(), 30);
-  }, [open]);
-  const save = () => {
-    updateAttributes({ answer: value.trim() });
-    setOpen(false);
-  };
-  useOutside(open, ref, save);
+    if (!focused) setValue(node.attrs.answer ?? '');
+  }, [node.attrs.answer, focused]);
+  const input = useRef<HTMLInputElement>(null);
+  const clicked = useRef(false);
+  useEffect(() => {
+    if (!editing) return;
+    const t = window.setTimeout(() => {
+      if ((fresh || clicked.current) && input.current && document.activeElement !== input.current) input.current.focus();
+      clicked.current = false;
+    }, 20);
+    return () => window.clearTimeout(t);
+  }, [editing, fresh]);
+  const commit = (v: string) => v.trim() !== (node.attrs.answer ?? '') && updateKeep(p, { answer: v.trim() });
   return (
-    <NodeViewWrapper as="span" className={'gap-node drop-node' + (selected ? ' is-selected' : '')} ref={ref}>
-      <Grip editor={editor} getPos={getPos} />
-      <span className={'drop-chip' + (node.attrs.answer ? '' : ' empty') + (node.attrs.example ? ' is-example' : '')} contentEditable={false} onClick={() => setOpen(true)} title="Word from the word bank">
-        {node.attrs.answer || 'word'}
-      </span>
-      {open && (
-        <span className="gap-pop" contentEditable={false} style={popStyle} onKeyDown={(e) => e.stopPropagation()}>
-          <span className="pop-type">Drag-and-drop gap</span>
+    <NodeViewWrapper as="span" className={'gap-node drop-node' + (selected ? ' is-selected' : '')}>
+      {editing ? (
+        <span className={'drop-chip is-editing' + (node.attrs.example ? ' is-example' : '')} contentEditable={false}>
           <input
             ref={input}
+            className="gap-in"
             value={value}
+            size={Math.max(6, value.length + 1)}
             aria-label="The word that goes here"
             enterKeyHint="done"
             autoCapitalize="off" autoCorrect="off" autoComplete="off" spellCheck={false}
-            placeholder="The word that goes here"
-            onChange={(e) => setValue(e.target.value)}
+            placeholder="word"
+            onFocus={() => setFocused(true)}
+            onBlur={() => { commit(value); setFocused(false); setFresh(false); }}
+            onChange={(e) => { setValue(e.target.value); commit(e.target.value); }}
             onKeyDown={(e) => {
               if (e.key === 'Enter') {
                 e.preventDefault();
-                save();
+                commit(value);
+                setFresh(false);
+                const pos = p.getPos();
+                if (typeof pos === 'number') p.editor.chain().focus().setTextSelection(pos + node.nodeSize).run();
               }
-              if (e.key === 'Escape') setOpen(false);
+              if (e.key !== 'Escape') e.stopPropagation();
             }}
           />
-          <span className="hint">{node.attrs.example ? 'An example: the word is shown in the gap and isn’t in the word bank.' : 'This word goes into the word bank automatically. Add wrong words to the word bank’s “Extra words”.'}</span>
-          <label className="pop-check">
-            <input type="checkbox" checked={!!node.attrs.example} onChange={() => updateAttributes({ example: !node.attrs.example })} />
-            Example (answer shown, numbered 0, not marked)
-          </label>
-          <NoCorrectAnswer on={!!node.attrs.noCorrectAnswer} onChange={v => updateAttributes({ noCorrectAnswer: v })} />
-          <NoteFields hint={node.attrs.hint ?? ''} feedback={node.attrs.feedback ?? ''} onSave={(p) => updateAttributes(p)} />
+        </span>
+      ) : (
+        <span className={'drop-chip' + (node.attrs.answer ? '' : ' empty') + (node.attrs.example ? ' is-example' : '')} contentEditable={false} onMouseDown={() => { clicked.current = true; }} title="Word from the word bank: click to type it">
+          {node.attrs.answer || 'word'}
         </span>
       )}
     </NodeViewWrapper>
   );
 }
+
+// The words that don't belong, kept on the task's word bank. Drag-and-drop gaps and the bank show the same box.
+function ExtraWords({ editor }: { editor: ElementProps['editor'] }) {
+  let at = -1;
+  let extras: string[] = [];
+  editor.state.doc.descendants((n, pos) => {
+    if (at < 0 && n.type.name === 'wordbank') {
+      at = pos;
+      extras = n.attrs.extras ?? [];
+    }
+  });
+  if (at < 0) return <PHint>This task has no word bank. Add one from the Add window, and its words will come from the gaps.</PHint>;
+  return (
+    <PField
+      label="Extra words in the word bank"
+      aria="Words that don’t belong, separated by commas"
+      value={extras.join(', ')}
+      placeholder="Words that don’t belong, separated by commas"
+      set={(v) => {
+        const n = editor.state.doc.nodeAt(at);
+        if (n?.type.name === 'wordbank') editor.view.dispatch(editor.state.tr.setNodeMarkup(at, undefined, { ...n.attrs, extras: v.split(',').map((x) => x.trim()).filter(Boolean) }));
+      }}
+    />
+  );
+}
+
+registerElement('dropgap', {
+  name: 'Drag-and-drop gap',
+  example: true,
+  noAnswer: true,
+  Panel: ({ editor, node, update }) => (
+    <ElementPanel
+      answer={
+        <>
+          <PHint>{node.attrs.example ? 'An example: the word is shown in the gap and isn’t in the word bank.' : 'Type the word in the gap. It goes into the word bank by itself.'}</PHint>
+          <ExtraWords editor={editor} />
+        </>
+      }
+      help={<PNotes hint={node.attrs.hint ?? ''} feedback={node.attrs.feedback ?? ''} update={update} />}
+    />
+  ),
+});
 
 export const DropGap = Node.create({
   name: 'dropgap',
@@ -118,7 +129,7 @@ export const DropGap = Node.create({
 // Word bank -------------------------------------------------------------------------
 
 function WordBankView(props: NodeViewProps) {
-  const { node, updateAttributes, editor, deleteNode } = props;
+  const { node, editor } = props;
   const [, force] = useState(0);
   useEffect(() => {
     const f = () => force((x) => x + 1);
@@ -132,10 +143,9 @@ function WordBankView(props: NodeViewProps) {
     if (n.type.name === 'dropgap' && n.attrs.answer) answers.push(n.attrs.answer);
   });
   const extras: string[] = node.attrs.extras ?? [];
-  const [extraText, setExtraText] = useState(extras.join(', '));
+  // The bank shows its words as learners see them; extra words are added in its Settings.
   return (
     <NodeViewWrapper className="block-node" contentEditable={false}>
-      <BlockHead label="Word bank" onRemove={deleteNode} p={props} />
       <div className="bank-preview">
         {answers.map((w, i) => (
           <span key={'a' + i} className="bank-chip">
@@ -149,19 +159,14 @@ function WordBankView(props: NodeViewProps) {
         ))}
         {answers.length === 0 && <span className="hint">Add drag-and-drop gaps to the text; their words appear here.</span>}
       </div>
-      <label className="inline-field">
-        Extra words
-        <input aria-label="Words that don’t belong, separated by commas"
-          value={extraText}
-          placeholder="Words that don’t belong, separated by commas"
-          onChange={(e) => setExtraText(e.target.value)}
-          onBlur={() => updateAttributes({ extras: extraText.split(',').map((x) => x.trim()).filter(Boolean) })}
-        />
-      </label>
-      <span className="hint">Learners see these words in alphabetical order.</span>
     </NodeViewWrapper>
   );
 }
+
+registerElement('wordbank', {
+  name: 'Word bank',
+  Panel: ({ editor }) => <ElementPanel answer={<><ExtraWords editor={editor} /><PHint>Learners see these words in alphabetical order.</PHint></>} />,
+});
 
 export const WordBank = Node.create({
   name: 'wordbank',
@@ -180,14 +185,12 @@ export const WordBank = Node.create({
 type Pair = { left: string; right: string };
 
 function MatchView(props: NodeViewProps) {
-  const { node, updateAttributes, deleteNode } = props;
+  const { node, updateAttributes } = props;
   const pairs: Pair[] = node.attrs.pairs ?? [];
   const extras: string[] = node.attrs.extras ?? [];
-  const [extraText, setExtraText] = useState(extras.join(', '));
   const setPair = (i: number, patch: Partial<Pair>) => updateAttributes({ pairs: pairs.map((p, k) => (k === i ? { ...p, ...patch } : p)) });
   return (
     <NodeViewWrapper className="block-node q-block" style={{ ['--rows' as string]: Math.max(1, pairs.length) }} contentEditable={false}>
-      <BlockHead label="Matching" onRemove={deleteNode} p={props} />
       <div className="match-edit">
         {pairs.map((p, i) => (
           <div key={i} className="match-row">
@@ -208,7 +211,6 @@ function MatchView(props: NodeViewProps) {
                 const option = extras.findIndex((value) => value === match);
                 if (option < 0) return;
                 const remaining = extras.filter((_, index) => index !== option);
-                setExtraText(remaining.join(', '));
                 updateAttributes({ extras: remaining });
               }}
               onKeyDown={(e) => {
@@ -227,20 +229,22 @@ function MatchView(props: NodeViewProps) {
           + Add pair
         </button>
       </div>
-      <label className="inline-field">
-        Unpaired right-side options
-        <input aria-label="Unpaired right-side options, separated by commas"
-          value={extraText}
-          placeholder="Options or distractors, separated by commas"
-          onChange={(e) => setExtraText(e.target.value)}
-          onBlur={() => updateAttributes({ extras: extraText.split(',').map((x) => x.trim()).filter(Boolean) })}
-        />
-      </label>
       <span className="hint">Write the pairs in the right order. Learners see the right side shuffled.</span>
-      <NoteFields hint={node.attrs.hint ?? ''} feedback={node.attrs.feedback ?? ''} onSave={(p) => updateAttributes(p)} />
     </NodeViewWrapper>
   );
 }
+
+registerElement('match', {
+  name: 'Matching',
+  example: true,
+  noAnswer: true,
+  Panel: ({ node, update }) => (
+    <ElementPanel
+      answer={<PField label="Extra right-side options" aria="Unpaired right-side options, separated by commas" value={((node.attrs.extras ?? []) as string[]).join(', ')} placeholder="Options or distractors, separated by commas" set={(v) => update({ extras: v.split(',').map((x) => x.trim()).filter(Boolean) })} />}
+      help={<PNotes hint={node.attrs.hint ?? ''} feedback={node.attrs.feedback ?? ''} update={update} />}
+    />
+  ),
+});
 
 export const Match = Node.create({
   name: 'match',
@@ -264,17 +268,22 @@ export const Match = Node.create({
 // Word order -----------------------------------------------------------------------------
 
 function OrderView(props: NodeViewProps) {
-  const { node, updateAttributes, deleteNode } = props;
+  const { node, updateAttributes } = props;
   const sentence: string = node.attrs.sentence ?? '';
   return (
     <NodeViewWrapper className="block-node q-block" contentEditable={false}>
-      <BlockHead label="Word order" onRemove={deleteNode} p={props} />
       <input className="mcq-prompt" value={sentence} placeholder="Type the correct sentence, for example: I have never been to Japan." aria-label="The correct sentence" autoCapitalize="off" autoCorrect="off" autoComplete="off" spellCheck={false} onChange={(e) => updateAttributes({ sentence: e.target.value })} />
       <span className="hint">Learners see the words shuffled and put them back in order.</span>
-      <NoteFields hint={node.attrs.hint ?? ''} feedback={node.attrs.feedback ?? ''} onSave={(p) => updateAttributes(p)} />
     </NodeViewWrapper>
   );
 }
+
+registerElement('order', {
+  name: 'Word order',
+  example: true,
+  noAnswer: true,
+  Panel: ({ node, update }) => <ElementPanel help={<PNotes hint={node.attrs.hint ?? ''} feedback={node.attrs.feedback ?? ''} update={update} />} />,
+});
 
 export const Order = Node.create({
   name: 'order',
@@ -291,11 +300,10 @@ export const Order = Node.create({
 // Long answer ------------------------------------------------------------------------------
 
 function WritingView(props: NodeViewProps) {
-  const { node, updateAttributes, deleteNode } = props;
+  const { node, updateAttributes } = props;
   const num = (v: string) => (v.trim() === '' ? null : Math.max(0, Math.min(2000, parseInt(v, 10) || 0)));
   return (
     <NodeViewWrapper className="block-node q-block" contentEditable={false}>
-      <BlockHead label="Long answer" onRemove={deleteNode} p={props} />
       <div className="writing-edit">
         <label className="inline-field small-field">
           Minimum words
@@ -377,6 +385,9 @@ function WritingView(props: NodeViewProps) {
   );
 }
 
+// Long answers are always marked by you, so they don't offer “No correct answer”.
+registerElement('writing', { name: 'Long answer', example: true });
+
 export const Writing = Node.create({
   name: 'writing',
   group: 'block',
@@ -391,16 +402,14 @@ export const Writing = Node.create({
 
 // Column break (for two-column layouts) ------------------------------------------------------
 
-function ColumnBreakView({ deleteNode, selected }: NodeViewProps) {
+function ColumnBreakView({ selected }: NodeViewProps) {
   return (
     <NodeViewWrapper className={'column-break' + (selected ? ' is-selected' : '')} contentEditable={false}>
       <span>Next column</span>
-      <button type="button" onClick={deleteNode} aria-label="Remove column break">
-        ×
-      </button>
     </NodeViewWrapper>
   );
 }
+registerElement('columnBreak', { name: 'Next column' });
 
 export const ColumnBreak = Node.create({
   name: 'columnBreak',

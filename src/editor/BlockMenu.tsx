@@ -8,6 +8,7 @@ import { HOVER_HIDE_MS } from './hoverTiming';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { freshIds, writeClip } from '../lib/clip';
 import { UiIcon } from '../components/UiIcon';
+import { deleteWithUndo } from './deleteWithUndo';
 
 // What you can do with one part of a task, from its six-dot handle: turn a paragraph into a
 // heading or a list, duplicate, copy, cut, move up or down, delete. Like Notion.
@@ -23,7 +24,9 @@ export function restoreSelection(editor: Editor, saved: SelectionBookmark) {
   } catch { /* the document changed too much: leave the selection as it is */ }
 }
 
-export function BlockMenu({ editor, pos: start, anchor, space, onClose }: { editor: Editor; pos: number; anchor: DOMRect; space: string; onClose: () => void }) {
+// actionsOnly: the ⋯ menu of an element's bar (src/editor/ElementBar.tsx): only Duplicate, Copy, Cut,
+// Move up, Move down and Delete, and Delete says so with Undo.
+export function BlockMenu({ editor, pos: start, anchor, space, onClose, actionsOnly = false }: { editor: Editor; pos: number; anchor: DOMRect; space: string; onClose: () => void; actionsOnly?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState({ left: anchor.left, top: anchor.bottom + 6 });
   const [note, setNote] = useState('');
@@ -128,18 +131,49 @@ export function BlockMenu({ editor, pos: start, anchor, space, onClose }: { edit
     const ok = await writeClip({ v: 1, space, content: [node.toJSON() as JSONContent] }, node.textContent);
     return ok;
   };
-  const del = () => editor.view.dispatch(editor.state.tr.delete(pos, pos + node.nodeSize).scrollIntoView());
+  const del = () => {
+    const gone = () => editor.view.dispatch(editor.state.tr.delete(pos, pos + node.nodeSize).scrollIntoView());
+    if (actionsOnly) deleteWithUndo(gone, editor);
+    else gone();
+  };
+  // An item inside a line (a gap, a picture) moves to the line above or below, at the same place in
+  // it, never past the words next to it.
+  const lineMove = (dir: -1 | 1) => {
+    const $p = editor.state.doc.resolve(pos);
+    const offset = $p.parentOffset;
+    let target: number | null = null;
+    const blockStart = $p.before();
+    const blockEnd = $p.after();
+    editor.state.doc.descendants((n, p) => {
+      if (!n.isTextblock || !n.type.spec.content?.includes('inline')) return true;
+      if (dir < 0 && p < blockStart) target = p + 1 + Math.min(offset, n.content.size);
+      if (dir > 0 && p >= blockEnd && target === null) target = p + 1 + Math.min(offset, n.content.size);
+      return true;
+    });
+    return target;
+  };
+  const moveInline = (dir: -1 | 1) => {
+    const to = lineMove(dir);
+    if (to === null) return;
+    const tr = editor.state.tr.delete(pos, pos + node.nodeSize);
+    const at = tr.mapping.map(to);
+    tr.insert(at, node);
+    tr.setSelection(NodeSelection.create(tr.doc, at));
+    editor.view.dispatch(tr.scrollIntoView());
+  };
   const dup = () => {
     const copyNode = editor.schema.nodeFromJSON(freshIds(node.toJSON() as JSONContent));
     editor.view.dispatch(editor.state.tr.insert(pos + node.nodeSize, copyNode).scrollIntoView());
   };
   const up = () => {
+    if (node.isInline) return moveInline(-1);
     if (!prev) return;
     const tr = editor.state.tr.delete(pos, pos + node.nodeSize).insert(pos - prev.nodeSize, node);
     tr.setSelection(NodeSelection.create(tr.doc, pos - prev.nodeSize));
     editor.view.dispatch(tr.scrollIntoView());
   };
   const down = () => {
+    if (node.isInline) return moveInline(1);
     if (!next) return;
     const after = pos + node.nodeSize;
     const tr = editor.state.tr.delete(after, after + next.nodeSize).insert(pos, next);
@@ -166,7 +200,7 @@ export function BlockMenu({ editor, pos: start, anchor, space, onClose }: { edit
   );
   return createPortal(
     <div ref={ref} className="menu block-menu" role="menu" style={{ left: at.left, top: at.top }} onMouseDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}>
-      {TEXTY.has(node.type.name) && (
+      {!actionsOnly && TEXTY.has(node.type.name) && (
         <>
           <span className="bm-h">Turn into</span>
           <span className="bm-turn">
@@ -201,11 +235,11 @@ export function BlockMenu({ editor, pos: start, anchor, space, onClose }: { edit
       />
       <Item icon={<span className="bm-cut">✂</span>} label="Cut" keys={keyLabel('Mod+X')} onClick={() => void copy().then(() => (del(), onClose()))} />
       <span className="bm-sep" />
-      <Item icon={<span className="bm-arrow">↑</span>} label="Move up" disabled={!prev} onClick={run(up)} />
-      <Item icon={<span className="bm-arrow">↓</span>} label="Move down" disabled={!next} onClick={run(down)} />
-      <Item icon={<span className="bm-sel" />} label="Select" onClick={run(() => (select(), editor.view.focus()))} />
+      <Item icon={<span className="bm-arrow">↑</span>} label="Move up" disabled={node.isInline ? lineMove(-1) === null : !prev} onClick={run(up)} />
+      <Item icon={<span className="bm-arrow">↓</span>} label="Move down" disabled={node.isInline ? lineMove(1) === null : !next} onClick={run(down)} />
+      {!actionsOnly && <Item icon={<span className="bm-sel" />} label="Select" onClick={run(() => (select(), editor.view.focus()))} />}
       <span className="bm-sep" />
-      <Item icon={<UiIcon name="trash" size={15} />} label={node.type.name==='table'?'Delete table':'Delete'} keys="Del" onClick={run(del)} />
+      <Item icon={<UiIcon name="trash" size={15} />} label={node.type.name==='table' && !actionsOnly?'Delete table':'Delete'} keys="Del" onClick={run(del)} />
     </div>,
     document.body,
   );
@@ -215,8 +249,8 @@ export function BlockMenu({ editor, pos: start, anchor, space, onClose }: { edit
 // tables, activities, boxes): drag it to move the part, click it for the menu. On the same line, just
 // before it, a + adds an empty line below the part. Both are placed from one position, so they never
 // overlap. Activities keep their own grips inside as well.
-export function BlockHandles({ editor, host, space }: { editor: Editor; host: HTMLElement | null; space: string }) {
-  const [hover, setHover] = useState<{ pos: number; top: number; left: number; below: number } | null>(null);
+export function BlockHandles({ editor, host, space, elements }: { editor: Editor; host: HTMLElement | null; space: string; /** Parts that have their own grip in an element bar (ElementBar). */ elements?: (type: string) => boolean }) {
+  const [hover, setHover] = useState<{ pos: number; top: number; left: number; below: number; own: boolean } | null>(null);
   const [shown, setShown] = useState(false);
   const [menu, setMenu] = useState<{ pos: number; anchor: DOMRect } | null>(null);
   const hide = useRef(0);
@@ -349,6 +383,8 @@ export function BlockHandles({ editor, host, space }: { editor: Editor; host: HT
       });
       if (pos < 0) return;
       const isTable = editor.state.doc.nodeAt(pos)?.type.name === 'table';
+      // Elements (questions, boxes, tables…) have one grip, in their own bar (ElementBar).
+      const own = !!elements?.(editor.state.doc.nodeAt(pos)?.type.name ?? '');
       keep();
       const r = t.getBoundingClientRect();
       const w = el.getBoundingClientRect();
@@ -362,7 +398,7 @@ export function BlockHandles({ editor, host, space }: { editor: Editor; host: HT
       const top = isTable ? (r.top - w.top) / z - 14 : (r.top - w.top) / z + Math.min(lh, 24, r.height / z) / 2;
       const left = (r.left - w.left) / z - HANDLE_GAP;
       const below = (r.bottom + gap - w.top) / z;
-      setHover((old) => (old && old.pos === pos && Math.abs(old.top - top) < 0.5 && Math.abs(old.left - left) < 0.5 && Math.abs(old.below - below) < 0.5 ? old : { pos, top, left, below }));
+      setHover((old) => (old && old.pos === pos && old.own === own && Math.abs(old.top - top) < 0.5 && Math.abs(old.left - left) < 0.5 && Math.abs(old.below - below) < 0.5 ? old : { pos, top, left, below, own }));
       setShown(true);
     };
     const leave = () => later();
@@ -430,7 +466,7 @@ export function BlockHandles({ editor, host, space }: { editor: Editor; host: HT
             <UiIcon name="plus" />
           </button>
           <span className={'line-add-guide' + cls} style={{ top: hover.below }} aria-hidden="true" />
-          <span
+          {!hover.own && <span
             className={'block-handle' + cls}
             style={{ top: hover.top, left: hover.left }}
             draggable
@@ -448,7 +484,7 @@ export function BlockHandles({ editor, host, space }: { editor: Editor; host: HT
             <svg width="10" height="16" viewBox="0 0 10 16" aria-hidden="true">
               {[3, 8, 13].map((y) => [2.5, 7.5].map((x) => <circle key={`${x}-${y}`} cx={x} cy={y} r="1.4" fill="currentColor" />))}
             </svg>
-          </span>
+          </span>}
         </>
       )}
       {menu && <BlockMenu editor={editor} pos={menu.pos} anchor={menu.anchor} space={space} onClose={() => (setMenu(null), setShown(false))} />}

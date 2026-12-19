@@ -1,0 +1,404 @@
+import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import type { Editor } from '@tiptap/react';
+import { NodeSelection, TextSelection } from '@tiptap/pm/state';
+import type { Node as PMNode } from '@tiptap/pm/model';
+import { Chevron } from '../components/Chevron';
+import { Select } from '../components/Select';
+import { BlockMenu, restoreSelection } from './BlockMenu';
+import { DOTS, dragInline } from './nodes';
+import { elementKind, elementName, kindFlag, type ElementProps } from './elementKinds';
+import './element-bar.css';
+
+// One bar for every element in a task. Click an element (a gap, a picture, a table, a text box,
+// matching…) and this bar shows above it, built like the instruction's bar: the grip (drag it, or
+// click it for the menu), the element's name, its main choices, Example and No correct answer where
+// they apply, Settings (one panel, src/editor/ElementPanel.tsx) and ⋯ (Duplicate, Copy, Cut, Move
+// up, Move down, Delete). Changes are kept as they are made: a click away or Escape closes Settings,
+// a second Escape puts the element down.
+
+const OPEN_SETTINGS = 'll:element-settings';
+/** Open an element's Settings, for example when it is new and still empty. */
+export function openElementSettings(editor: Editor, pos: number) {
+  window.setTimeout(() => editor.view.dom.dispatchEvent(new CustomEvent(OPEN_SETTINGS, { detail: pos })), 0);
+}
+
+// The room above the page that bars and panels keep clear of: under the app's top bar.
+function roof(): number {
+  let top = 8;
+  for (const bar of Array.from(document.querySelectorAll<HTMLElement>('.topbar, .lesson-topbar, .rhl-head, .suite-topbar'))) {
+    const r = bar.getBoundingClientRect();
+    if (r.height && r.top <= 8 && r.bottom > top && r.bottom < window.innerHeight / 3) top = r.bottom + 8;
+  }
+  return top;
+}
+
+type Desc = { node?: PMNode; posBefore?: number; dom?: Node };
+// The innermost element (one with a bar) around a place in the page.
+function elementAt(editor: Editor, el: Node | null, skip: readonly string[]): number | null {
+  const root = editor.view.dom;
+  for (let n: Node | null = el; n && n !== root; n = n.parentNode) {
+    const desc = (n as unknown as { pmViewDesc?: Desc }).pmViewDesc;
+    if (desc?.node && desc.dom === n && hasElementBar(desc.node.type.name, skip)) {
+      try {
+        const pos = desc.posBefore;
+        if (typeof pos === 'number' && editor.state.doc.nodeAt(pos) === desc.node) return pos;
+      } catch {
+        /* not in the document any more */
+      }
+    }
+  }
+  return null;
+}
+
+function fromSelection(editor: Editor, skip: readonly string[]): number | null {
+  const sel = editor.state.selection;
+  if (sel instanceof NodeSelection && hasElementBar(sel.node.type.name, skip)) return sel.from;
+  const $f = sel.$from;
+  for (let d = $f.depth; d > 0; d--) {
+    const type = $f.node(d).type.name;
+    if (elementKind(type)?.within && !skip.includes(type)) return $f.before(d);
+  }
+  return null;
+}
+
+const inside = (el: EventTarget | null, sel: string) => el instanceof Element && !!el.closest(sel);
+const OURS = '.el-bar, .el-panel, .block-menu, .menu, .sel-list, .nsel-pop, [role="listbox"], .modal, .win, .ask, [role="dialog"]';
+
+/** Whether a part has its own bar here (`skip`: kinds this editor gives tools of its own). */
+export const hasElementBar = (type: string, skip: readonly string[] = []) => !!elementKind(type) && !skip.includes(type);
+
+export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor; host: HTMLElement | null; space: string; skip?: readonly string[] }) {
+  const [, redraw] = useReducer((x: number) => x + 1, 0);
+  // The element last clicked or focused in the page (an answer box inside matching, say), which the
+  // editor's own selection doesn't follow.
+  const focusEl = useRef<Node | null>(null);
+  const [away, setAway] = useState(true);
+  const [panel, setPanel] = useState<number | null>(null);
+  const [menu, setMenu] = useState<DOMRect | null>(null);
+  const barRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+
+  const target = (): number | null => {
+    if (away || !editor.isEditable) return null;
+    const sel = editor.state.selection;
+    if (sel instanceof NodeSelection && hasElementBar(sel.node.type.name, skip)) return sel.from;
+    const f = focusEl.current;
+    if (f && f.isConnected && editor.view.dom.contains(f)) {
+      const at = elementAt(editor, f, skip);
+      if (at !== null) return at;
+    }
+    return fromSelection(editor, skip);
+  };
+  const pos = target();
+  const node = pos === null ? null : editor.state.doc.nodeAt(pos);
+  const kind = node ? elementKind(node.type.name) : undefined;
+
+  // The panel belongs to one element: it closes when another is chosen.
+  const shownPos = useRef<number | null>(null);
+  useEffect(() => {
+    if (panel !== null && pos !== panel) setPanel(null);
+    shownPos.current = pos;
+  });
+
+  useEffect(() => {
+    const view = editor.view;
+    const onTr = ({ transaction }: { transaction: { docChanged: boolean; mapping: { map: (p: number) => number } } }) => {
+      if (transaction.docChanged) setPanel((p) => (p === null ? p : transaction.mapping.map(p)));
+      redraw();
+    };
+    const down = (e: MouseEvent) => {
+      const t = e.target as Node;
+      if (inside(t, OURS)) return;
+      if (host?.contains(t)) {
+        focusEl.current = view.dom.contains(t) ? t : null;
+        setAway(false);
+        // A click in the element's own text keeps its panel; anywhere else closes it.
+        const at = view.dom.contains(t) ? elementAt(editor, t, skip) : null;
+        setPanel((p) => (p !== null && at === p ? p : null));
+        redraw();
+        return;
+      }
+      setPanel(null);
+      setAway(true);
+    };
+    const focus = (e: FocusEvent) => {
+      const t = e.target as Node;
+      if (inside(t, OURS)) return;
+      if (t === view.dom) {
+        focusEl.current = null;
+        setAway(false);
+      } else if (view.dom.contains(t)) {
+        focusEl.current = t;
+        setAway(false);
+      }
+      redraw();
+    };
+    const open = (e: Event) => {
+      const p = Number((e as CustomEvent<number>).detail);
+      if (!Number.isFinite(p) || !editor.state.doc.nodeAt(p)) return;
+      setAway(false);
+      setPanel(p);
+    };
+    const keys = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      const t = e.target as Node;
+      const inPanel = panelRef.current?.contains(t);
+      const inEditor = view.dom.contains(t) || barRef.current?.contains(t);
+      if (!inPanel && !inEditor) return;
+      if (panel !== null) {
+        // Escape closes Settings and keeps every change.
+        e.preventDefault();
+        e.stopPropagation();
+        setPanel(null);
+        view.focus();
+        return;
+      }
+      const p = shownPos.current;
+      if (p === null) return;
+      const sel = editor.state.selection;
+      // A second Escape puts the element down: the cursor goes just after it.
+      e.preventDefault();
+      e.stopPropagation();
+      const n = editor.state.doc.nodeAt(p);
+      if (n && sel instanceof NodeSelection) {
+        try {
+          view.dispatch(editor.state.tr.setSelection(TextSelection.near(editor.state.doc.resolve(p + n.nodeSize))));
+        } catch {
+          /* keep it */
+        }
+      }
+      focusEl.current = null;
+      setAway(true);
+      view.focus();
+    };
+    editor.on('transaction', onTr);
+    editor.on('focus', redraw);
+    document.addEventListener('mousedown', down, true);
+    document.addEventListener('focusin', focus);
+    document.addEventListener('keydown', keys, true);
+    view.dom.addEventListener(OPEN_SETTINGS, open);
+    return () => {
+      editor.off('transaction', onTr);
+      editor.off('focus', redraw);
+      document.removeEventListener('mousedown', down, true);
+      document.removeEventListener('focusin', focus);
+      document.removeEventListener('keydown', keys, true);
+      view.dom.removeEventListener(OPEN_SETTINGS, open);
+    };
+  }, [editor, host, panel, skip]);
+
+  // Follow the element as the page scrolls or the text moves.
+  const [place, setPlace] = useState<{ top: number; left: number; hide: boolean } | null>(null);
+  const measure = useCallback(() => {
+    const p = shownPos.current;
+    const bar = barRef.current;
+    if (p === null || !bar) return setPlace(null);
+    const dom = editor.view.nodeDOM(p) as HTMLElement | null;
+    const r = dom?.getBoundingClientRect?.();
+    if (!r || (!r.width && !r.height)) return setPlace(null);
+    const top0 = roof();
+    const h = bar.offsetHeight || 36;
+    const w = bar.offsetWidth || 200;
+    let top = r.top - h - 6;
+    // A tall element whose top has scrolled away keeps its bar at the top of the window.
+    if (top < top0) top = r.bottom + 6 + h < window.innerHeight && r.bottom < top0 + h + 12 ? r.bottom + 6 : top0;
+    const hide = r.bottom < top0 || r.top > window.innerHeight;
+    const left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8));
+    setPlace((o) => (o && o.top === top && o.left === left && o.hide === hide ? o : { top, left, hide }));
+  }, [editor]);
+  useLayoutEffect(() => {
+    measure();
+  });
+  useEffect(() => {
+    window.addEventListener('scroll', measure, true);
+    window.addEventListener('resize', measure);
+    return () => {
+      window.removeEventListener('scroll', measure, true);
+      window.removeEventListener('resize', measure);
+    };
+  }, [measure]);
+
+  // A new element that is still empty opens its Settings by itself.
+  const seen = useRef<PMNode | null>(null);
+  useEffect(() => {
+    if (!node || pos === null || seen.current === node) return;
+    const fresh = seen.current === null || seen.current.type !== node.type;
+    seen.current = node;
+    if (fresh && kind?.empty?.(node) && kind.Panel) setPanel(pos);
+  }, [node, pos, kind]);
+
+  if (pos === null || !node || !kind) return null;
+  const update = (attrs: Record<string, unknown>) => {
+    const now = editor.state.doc.nodeAt(pos);
+    if (!now) return;
+    const was = editor.state.selection;
+    const tr = editor.state.tr.setNodeMarkup(pos, undefined, { ...now.attrs, ...attrs });
+    // An item with no text of its own is replaced when it changes: keep it selected.
+    if (was instanceof NodeSelection && was.from === pos) tr.setSelection(NodeSelection.create(tr.doc, pos));
+    editor.view.dispatch(tr);
+  };
+  const props: ElementProps = { editor, node, pos, update };
+  const name = elementName(node);
+  const choices = kind.choices?.(props) ?? [];
+  const block = node.isBlock;
+  const keep = (e: React.MouseEvent) => {
+    // Clicks in the bar keep the cursor and the selection where they are.
+    if (!(e.target as HTMLElement).closest('input, textarea')) e.preventDefault();
+  };
+  const startDrag = (e: React.DragEvent) => {
+    const view = editor.view;
+    const saved = view.state.selection.getBookmark();
+    const sel = NodeSelection.create(view.state.doc, pos);
+    view.dispatch(view.state.tr.setSelection(sel));
+    const slice = sel.content();
+    const { dom, text } = view.serializeForClipboard(slice);
+    e.dataTransfer.clearData();
+    e.dataTransfer.setData('text/html', dom.innerHTML);
+    e.dataTransfer.setData('text/plain', text);
+    e.dataTransfer.effectAllowed = 'copyMove';
+    const blockDom = view.nodeDOM(pos) as HTMLElement | null;
+    if (blockDom) e.dataTransfer.setDragImage(blockDom, 0, 0);
+    (view as unknown as { dragging: unknown }).dragging = { slice, move: true };
+    const end = () => {
+      window.removeEventListener('dragend', end);
+      if ((view as unknown as { dragging: unknown }).dragging) {
+        (view as unknown as { dragging: unknown }).dragging = null;
+        restoreSelection(editor, saved);
+      }
+    };
+    window.addEventListener('dragend', end);
+  };
+  const Panel = kind.Panel;
+  const settingsOpen = panel === pos && !!Panel;
+  const bar = (
+    <div
+      ref={barRef}
+      className="el-bar"
+      role="toolbar"
+      aria-label={name}
+      style={place ? { top: place.top, left: place.left, visibility: place.hide ? 'hidden' : undefined } : { visibility: 'hidden', top: 0, left: 0 }}
+      onMouseDown={keep}
+    >
+      <span
+        className="el-grip"
+        role="button"
+        tabIndex={0}
+        draggable={block}
+        aria-label={`Move ${name.toLowerCase()}: drag, or press Enter for the menu`}
+        data-tip="Drag to move · click for the menu"
+        onDragStart={block ? startDrag : undefined}
+        onPointerDown={
+          block
+            ? undefined
+            : (e) => {
+                if (e.button !== 0) return;
+                e.preventDefault();
+                const anchor = e.currentTarget.getBoundingClientRect();
+                dragInline(editor, pos, e, () => setMenu(anchor));
+              }
+        }
+        onClick={block ? (e) => setMenu(e.currentTarget.getBoundingClientRect()) : undefined}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            setMenu(e.currentTarget.getBoundingClientRect());
+          }
+        }}
+      >
+        {DOTS}
+      </span>
+      <span className="el-name">{name}</span>
+      {choices.map((c, i) =>
+        c.type === 'seg' ? (
+          <span key={i} className="el-bseg" role="radiogroup" aria-label={c.label}>
+            {c.options.map((o) => (
+              <button key={o.value} type="button" role="radio" aria-checked={c.value === o.value} className={'ne-btn' + (c.value === o.value ? ' on' : '')} data-tip={o.tip} onClick={() => c.set(o.value)}>
+                {o.label}
+              </button>
+            ))}
+          </span>
+        ) : c.type === 'select' ? (
+          <Select key={i} className="el-bsel" label={c.label} value={c.value} options={c.options.map((o) => ({ v: o.value, label: o.label }))} onChange={(v) => c.set(v)} />
+        ) : (
+          <button key={i} type="button" className={'ne-btn' + (c.pressed ? ' on' : '')} aria-pressed={c.pressed} disabled={c.disabled} data-tip={c.tip} onClick={c.run}>
+            {c.label}
+          </button>
+        ),
+      )}
+      {kindFlag(kind.example, node) && (
+        <button type="button" className={'ne-btn el-toggle' + (node.attrs.example ? ' on' : '')} aria-pressed={!!node.attrs.example} data-tip="Example: learners see the answer, and it isn’t marked" onClick={() => update({ example: !node.attrs.example })}>
+          Example
+        </button>
+      )}
+      {kindFlag(kind.noAnswer, node) && (
+        <button type="button" className={'ne-btn el-toggle' + (node.attrs.noCorrectAnswer ? ' on' : '')} aria-pressed={!!node.attrs.noCorrectAnswer} data-tip="Collect answers without marking them right or wrong" onClick={() => update({ noCorrectAnswer: !node.attrs.noCorrectAnswer })}>
+          No correct answer
+        </button>
+      )}
+      {Panel && (
+        <button type="button" className={'ne-btn el-settings' + (settingsOpen ? ' on' : '')} aria-expanded={settingsOpen} aria-haspopup="dialog" onClick={() => setPanel(settingsOpen ? null : pos)}>
+          Settings <Chevron open={settingsOpen} />
+        </button>
+      )}
+      <button type="button" className="ne-btn el-more" aria-label={`More for ${name.toLowerCase()}: duplicate, copy, move or delete`} aria-haspopup="menu" aria-expanded={!!menu} data-tip="Duplicate, copy, move or delete" onClick={(e) => setMenu(menu ? null : e.currentTarget.getBoundingClientRect())}>
+        ⋯
+      </button>
+    </div>
+  );
+  return (
+    <>
+      {createPortal(bar, document.body)}
+      {settingsOpen && Panel && createPortal(<PanelBox key={pos} refBox={panelRef} bar={barRef} name={name}><Panel {...props} /></PanelBox>, document.body)}
+      {menu && <BlockMenu editor={editor} pos={pos} anchor={menu} space={space} actionsOnly onClose={() => setMenu(null)} />}
+    </>
+  );
+}
+
+// The Settings panel's box: 360 px wide, under the bar (or over it), always inside the window and
+// scrolling inside itself when it is taller.
+function PanelBox({ bar, refBox, name, children }: { bar: React.RefObject<HTMLDivElement>; refBox: React.MutableRefObject<HTMLDivElement | null>; name: string; children: React.ReactNode }) {
+  const [at, setAt] = useState<{ top: number; left: number; maxHeight: number } | null>(null);
+  const place = useCallback(() => {
+    const b = bar.current?.getBoundingClientRect();
+    const box = refBox.current;
+    if (!b || !box) return;
+    const top0 = roof();
+    const floor = window.innerHeight - 8;
+    const w = Math.min(360, window.innerWidth - 16);
+    const left = Math.max(8, Math.min(b.left, window.innerWidth - w - 8));
+    const tall = box.scrollHeight;
+    const below = floor - b.bottom - 6;
+    const above = b.top - 6 - top0;
+    let next: { top: number; left: number; maxHeight: number };
+    if (tall <= below || below >= above) next = { top: b.bottom + 6, left, maxHeight: Math.max(120, below) };
+    else next = { top: Math.max(top0, b.top - 6 - Math.min(tall, above)), left, maxHeight: above };
+    setAt((o) => (o && o.top === next.top && o.left === next.left && o.maxHeight === next.maxHeight ? o : next));
+  }, [bar, refBox]);
+  useLayoutEffect(() => {
+    place();
+  });
+  useEffect(() => {
+    const ro = new ResizeObserver(place);
+    if (refBox.current) ro.observe(refBox.current);
+    window.addEventListener('scroll', place, true);
+    window.addEventListener('resize', place);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener('scroll', place, true);
+      window.removeEventListener('resize', place);
+    };
+  }, [place, refBox]);
+  return (
+    <div
+      ref={refBox}
+      className="el-panel"
+      role="dialog"
+      aria-label={`${name} settings`}
+      style={at ? { top: at.top, left: at.left, maxHeight: at.maxHeight } : { visibility: 'hidden', top: 0, left: 0 }}
+      onKeyDown={(e) => e.key !== 'Escape' && e.stopPropagation()}
+    >
+      {children}
+    </div>
+  );
+}

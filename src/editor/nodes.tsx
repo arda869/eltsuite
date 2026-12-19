@@ -1,16 +1,14 @@
-import { NoCorrectAnswer } from './NoCorrectAnswer';
 import { withRest } from './AtRest';
 import { BlockMenu } from './BlockMenu';
 import { useEditorClass } from './context';
-import { ExampleToggle } from './ExampleToggle';
 import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
 import { useEffect, useRef, useState } from 'react';
 import { newId } from '../lib/tasks';
-import { usePopPos } from './usePopPos';
 import { makePattern } from '../components/LetterGap';
-import { NoteFields } from './NoteFields';
-import { deleteWithUndo } from './deleteWithUndo';
+import { updateKeep } from './keepSelected';
+import { registerElement, type ElementProps } from './elementKinds';
+import { ElementPanel, PCheck, PField, PHint, PNotes } from './ElementPanel';
 
 const LETTERS = 'abcdefghij';
 
@@ -21,25 +19,9 @@ export const DOTS = (
   </svg>
 );
 
-// Grip on the left of a question: drag to move it, click to select it (then Backspace deletes it).
-// Inline items (gaps, choices, words) are moved with our own pointer drag so they can go
-// anywhere in a line, not only between lines. Block items use the editor's own dragging.
-export function Grip({ editor, getPos }: { editor: NodeViewProps['editor']; getPos: NodeViewProps['getPos'] }) {
-  const pos0 = () => (typeof getPos === 'function' ? getPos() : undefined);
-  const { classId } = useEditorClass();
-  const [menu, setMenu] = useState<{ pos: number; anchor: DOMRect } | null>(null);
-  const openMenu = (el: Element) => {
-    const p = pos0();
-    if (typeof p === 'number' && editor.isEditable) setMenu({ pos: p, anchor: el.getBoundingClientRect() });
-  };
-  const inline = (() => {
-    const p = pos0();
-    return typeof p === 'number' ? !!editor.state.doc.nodeAt(p)?.isInline : false;
-  })();
-
-  const startInlineDrag = (e: React.PointerEvent) => {
-    const from = pos0();
-    if (typeof from !== 'number') return;
+// Moves an inline item (a gap, a choice, a word) with the pointer, so it can go anywhere in a line, not
+// only between lines. A press that doesn't move selects the item and runs `onClick`.
+export function dragInline(editor: NodeViewProps['editor'], from: number, e: React.PointerEvent, onClick: () => void) {
     const node = editor.state.doc.nodeAt(from);
     if (!node) return;
     const sx = e.clientX;
@@ -48,8 +30,7 @@ export function Grip({ editor, getPos }: { editor: NodeViewProps['editor']; getP
     let target: number | null = null;
     const caret = document.createElement('div');
     caret.className = 'drag-caret';
-    const gripEl = e.currentTarget;
-    const ghost = (e.currentTarget.parentElement?.cloneNode(true) as HTMLElement) ?? document.createElement('span');
+    const ghost = (e.currentTarget.parentElement?.closest('.el-bar') ? ((editor.view.nodeDOM(from) as HTMLElement | null)?.cloneNode(true) as HTMLElement | undefined) : (e.currentTarget.parentElement?.cloneNode(true) as HTMLElement | undefined)) ?? document.createElement('span');
     ghost.classList.add('drag-ghost');
     const move = (ev: PointerEvent) => {
       if (!moving && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 4) return;
@@ -84,7 +65,7 @@ export function Grip({ editor, getPos }: { editor: NodeViewProps['editor']; getP
       if (!moving) {
         editor.chain().setNodeSelection(from).run();
         editor.view.focus();
-        openMenu(gripEl);
+        onClick();
         return;
       }
       if (target === null) return;
@@ -98,6 +79,29 @@ export function Grip({ editor, getPos }: { editor: NodeViewProps['editor']; getP
     };
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
+}
+
+// Grip on the left of a question: drag to move it, click to select it (then Backspace deletes it).
+// Inline items (gaps, choices, words) are moved with our own pointer drag so they can go
+// anywhere in a line, not only between lines. Block items use the editor's own dragging.
+export function Grip({ editor, getPos }: { editor: NodeViewProps['editor']; getPos: NodeViewProps['getPos'] }) {
+  const pos0 = () => (typeof getPos === 'function' ? getPos() : undefined);
+  const { classId } = useEditorClass();
+  const [menu, setMenu] = useState<{ pos: number; anchor: DOMRect } | null>(null);
+  const openMenu = (el: Element) => {
+    const p = pos0();
+    if (typeof p === 'number' && editor.isEditable) setMenu({ pos: p, anchor: el.getBoundingClientRect() });
+  };
+  const inline = (() => {
+    const p = pos0();
+    return typeof p === 'number' ? !!editor.state.doc.nodeAt(p)?.isInline : false;
+  })();
+
+  const startInlineDrag = (e: React.PointerEvent) => {
+    const from = pos0();
+    if (typeof from !== 'number') return;
+    const gripEl = e.currentTarget;
+    dragInline(editor, from, e, () => openMenu(gripEl));
   };
 
   return (
@@ -139,94 +143,111 @@ export function Grip({ editor, getPos }: { editor: NodeViewProps['editor']; getP
 
 // Gap fill ---------------------------------------------------------------------
 
-function GapView({ node, updateAttributes, selected, editor, getPos }: NodeViewProps) {
+function GapView(p: NodeViewProps) {
+  const { node, selected } = p;
   const answers: string[] = node.attrs.answers ?? [];
-  const [open, setOpen] = useState(answers.length === 0);
+  // A new gap is ready to type in at once. Afterwards a click selects it and its answers are typed
+  // where they stand, in the gap; everything else is in Settings (GapPanel), from its bar.
+  const [fresh, setFresh] = useState(answers.length === 0);
+  const [focused, setFocused] = useState(false);
+  const editing = selected || fresh || focused;
   const [value, setValue] = useState(answers.join(' | '));
-  const ref = useRef<HTMLSpanElement>(null);
-  const popStyle = usePopPos(ref, open, 270);
   const inputRef = useRef<HTMLInputElement>(null);
-
+  const joined = answers.join(' | ');
   useEffect(() => {
-    if (open) window.setTimeout(() => inputRef.current?.focus(), 30);
-  }, [open]);
-
+    if (!focused) setValue(joined);
+  }, [joined, focused]);
   useEffect(() => {
-    if (!open) return;
-    const close = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as globalThis.Node)) save();
-    };
-    document.addEventListener('mousedown', close);
-    return () => document.removeEventListener('mousedown', close);
-  });
-
-  function save() {
-    const list = value.split('|').map((s) => s.trim()).filter(Boolean);
+    if (!editing) return;
+    const t = window.setTimeout(() => {
+      const el = inputRef.current;
+      if (!el || document.activeElement === el) return;
+      // A gap selected with the keyboard stays selected; a click or a new gap puts the cursor in it.
+      if (fresh || clickedRef.current) {
+        el.focus();
+        el.setSelectionRange(el.value.length, el.value.length);
+      }
+      clickedRef.current = false;
+    }, 20);
+    return () => window.clearTimeout(t);
+  }, [editing, fresh]);
+  const clickedRef = useRef(false);
+  const commit = (v: string) => {
+    const list = v.split('|').map((x) => x.trim()).filter(Boolean);
     const pattern = node.attrs.letters ? makePattern(list[0] ?? '', !!node.attrs.firstLetter) : undefined;
-    // Closing unchanged settings must not replace inline nodes during another item's click.
-    if (list.length !== answers.length || list.some((answer, n) => answer !== answers[n]) || (pattern !== undefined && pattern !== node.attrs.pattern)) {
-      updateAttributes({ answers: list, ...(pattern !== undefined ? { pattern } : {}) });
+    if (list.length !== answers.length || list.some((a, n) => a !== answers[n]) || (pattern !== undefined && pattern !== node.attrs.pattern)) {
+      updateKeep(p, { answers: list, ...(pattern !== undefined ? { pattern } : {}) });
     }
-    setOpen(false);
-  }
-  const first = () => value.split('|').map((s) => s.trim()).filter(Boolean)[0] ?? '';
-
+  };
+  const leave = () => {
+    const pos = p.getPos();
+    if (typeof pos !== 'number') return;
+    p.editor.chain().focus().setTextSelection(pos + node.nodeSize).run();
+  };
+  const preview = node.attrs.letters && node.attrs.pattern ? <span className="lg-preview">{Array.from(String(node.attrs.pattern)).map((c, i) => (c === '_' ? <i key={i} /> : <b key={i}>{c === ' ' ? '\u00a0' : c}</b>))}</span> : answers.length ? answers.join(' / ') : node.attrs.letters ? 'word or sentence' : 'answer';
   return (
-    <NodeViewWrapper as="span" className={'gap-node' + (selected ? ' is-selected' : '') + (node.attrs.example ? ' is-example' : '')} ref={ref}>
-      <Grip editor={editor} getPos={getPos} />
-      <span className={'gap-chip' + (answers.length ? '' : ' empty')} contentEditable={false} onClick={() => setOpen(true)} title="Edit accepted answers">
-        {node.attrs.letters && node.attrs.pattern ? <span className="lg-preview">{Array.from(String(node.attrs.pattern)).map((c, i) => (c === '_' ? <i key={i} /> : <b key={i}>{c === ' ' ? '\u00a0' : c}</b>))}</span> : answers.length ? answers.join(' / ') : node.attrs.letters ? 'word or sentence' : 'answer'}
-      </span>
-      {node.attrs.stem && <span className="wf-stem" contentEditable={false}>{node.attrs.stem}</span>}
-      {open && (
-        <span className="gap-pop" contentEditable={false} style={popStyle}>
-          <span className="pop-type">Gap fill</span>
+    <NodeViewWrapper as="span" className={'gap-node' + (selected ? ' is-selected' : '') + (editing ? ' is-editing' : '') + (node.attrs.example ? ' is-example' : '')}>
+      {editing ? (
+        <span className="gap-chip is-editing" contentEditable={false}>
           <input
             ref={inputRef}
+            className="gap-in"
             value={value}
+            size={Math.max(6, value.length + 1)}
             aria-label="Right answers, separated by |"
             enterKeyHint="done"
             autoCapitalize="off" autoCorrect="off" autoComplete="off" spellCheck={false}
-            placeholder="have been | 've been"
-            onChange={(e) => setValue(e.target.value)}
+            placeholder="answer | other answer"
+            onFocus={() => setFocused(true)}
+            onBlur={() => { commit(value); setFocused(false); setFresh(false); }}
+            onChange={(e) => { setValue(e.target.value); commit(e.target.value); }}
             onKeyDown={(e) => {
               if (e.key === 'Enter') {
                 e.preventDefault();
-                save();
+                commit(value);
+                setFresh(false);
+                leave();
               }
-              if (e.key === 'Escape') setOpen(false);
-              e.stopPropagation();
+              if (e.key !== 'Escape') e.stopPropagation();
             }}
           />
-          <span className="hint">Separate other accepted answers with |</span>
-          <label className="pop-check">
-            <input type="checkbox" checked={!!node.attrs.caseSensitive} onChange={() => updateAttributes({ caseSensitive: !node.attrs.caseSensitive })} />
-            Capital letters must match
-          </label>
-          <label className="pop-check">
-            <input type="checkbox" checked={!!node.attrs.letters} onChange={() => updateAttributes({ letters: !node.attrs.letters, pattern: !node.attrs.letters ? makePattern(first(), !!node.attrs.firstLetter) : '' })} />
-            One line for each letter (shows how long the answer is)
-          </label>
-          {node.attrs.letters && (
-            <label className="pop-check">
-              <input type="checkbox" checked={!!node.attrs.firstLetter} onChange={() => updateAttributes({ firstLetter: !node.attrs.firstLetter, pattern: makePattern(first(), !node.attrs.firstLetter) })} />
-              Show the first letter of each word
-            </label>
-          )}
-          <label className="pop-check">
-            <input type="checkbox" checked={!!node.attrs.example} onChange={() => updateAttributes({ example: !node.attrs.example })} />
-            Example: learners see the answer, and it isn’t marked
-          </label>
-          <label className="pop-stem">
-            <span>Word formation</span>
-            <input aria-label="Stem word, for example DECIDE" value={node.attrs.stem ?? ''} placeholder="Stem word, for example DECIDE" onChange={(e) => updateAttributes({ stem: e.target.value.toUpperCase() })} onKeyDown={(e) => e.stopPropagation()} />
-          </label>
-          <><NoCorrectAnswer on={!!node.attrs.noCorrectAnswer} onChange={v => updateAttributes({ noCorrectAnswer: v })} /><NoteFields hint={node.attrs.hint ?? ''} feedback={node.attrs.feedback ?? ''} onSave={(p) => updateAttributes(p)} /></>
+        </span>
+      ) : (
+        <span className={'gap-chip' + (answers.length ? '' : ' empty')} contentEditable={false} onMouseDown={() => { clickedRef.current = true; }} title="Click to type the answers">
+          {preview}
         </span>
       )}
+      {node.attrs.stem && <span className="wf-stem" contentEditable={false}>{node.attrs.stem}</span>}
     </NodeViewWrapper>
   );
 }
+
+// A gap's Settings: the answer rules, help, and word formation under More.
+export function GapPanel({ node, update }: ElementProps) {
+  const first = () => ((node.attrs.answers ?? []) as string[])[0] ?? '';
+  return (
+    <ElementPanel
+      answer={
+        <>
+          <PHint>Type the answers in the gap. Put | between other accepted answers.</PHint>
+          <PCheck on={!!node.attrs.caseSensitive} set={(v) => update({ caseSensitive: v })}>Capital letters must match</PCheck>
+          <PCheck on={!!node.attrs.letters} set={(v) => update({ letters: v, pattern: v ? makePattern(first(), !!node.attrs.firstLetter) : '' })}>One line for each letter</PCheck>
+          {node.attrs.letters && <PCheck on={!!node.attrs.firstLetter} set={(v) => update({ firstLetter: v, pattern: makePattern(first(), v) })}>Show the first letter of each word</PCheck>}
+        </>
+      }
+      help={<PNotes hint={node.attrs.hint ?? ''} feedback={node.attrs.feedback ?? ''} update={update} />}
+      more={<PField label="Word formation: the stem word" value={node.attrs.stem ?? ''} placeholder="For example, DECIDE" aria="Stem word, for example DECIDE" set={(v) => update({ stem: v.toUpperCase() })} />}
+      moreOpen={!!node.attrs.stem}
+    />
+  );
+}
+
+registerElement('gap', {
+  name: (n) => (n.attrs.stem ? 'Word formation' : n.attrs.letters ? 'Letter gaps' : 'Gap'),
+  example: true,
+  noAnswer: true,
+  Panel: GapPanel,
+});
 
 export const Gap = Node.create({
   name: 'gap',
@@ -262,21 +283,13 @@ export const Gap = Node.create({
 
 // Multiple choice ------------------------------------------------------------------
 
-function McqView({ node, updateAttributes, selected, deleteNode, editor }: NodeViewProps) {
+function McqView({ node, updateAttributes, selected }: NodeViewProps) {
   const options: string[] = node.attrs.options ?? [];
   const correct: number = node.attrs.correct ?? -1;
   const setOption = (i: number, v: string) => updateAttributes({ options: options.map((o, k) => (k === i ? v : o)) });
 
   return (
     <NodeViewWrapper className={'mcq-node' + (selected ? ' is-selected' : '')} contentEditable={false}>
-      <div className={'mcq-tools' + (node.attrs.example ? ' is-example' : '')}>
-        <span>Multiple choice</span>
-        <ExampleToggle on={!!node.attrs.example} onChange={(v) => updateAttributes({ example: v })} />
-        <NoCorrectAnswer on={!!node.attrs.noCorrectAnswer} onChange={v => updateAttributes({ noCorrectAnswer: v })} />
-        <button type="button" onClick={() => deleteWithUndo(deleteNode, editor)}>
-          Delete
-        </button>
-      </div>
       <input className="mcq-prompt" value={node.attrs.prompt} placeholder="Question" aria-label="Question" onChange={(e) => updateAttributes({ prompt: e.target.value })} />
       <div className="mcq-options">
         {options.map((o, i) => (
@@ -347,6 +360,10 @@ export const Mcq = Node.create({
   },
 });
 
+// Older multiple choice blocks (they can't be added any more) keep their own look on screen and on
+// paper, so they aren't changed into today's multiple choice; they get the same bar as everything else.
+registerElement('mcq', { name: 'Multiple choice (older kind)', example: true, noAnswer: true });
+
 export const newGap = () => ({ type: 'gap', attrs: { id: newId(), answers: [] } });
 export const newMcq = () => ({ type: 'mcq', attrs: { id: newId(), prompt: '', options: ['', '', ''], correct: -1 } });
 
@@ -358,7 +375,9 @@ const DISPLAYS: { key: ChoiceDisplay; label: string }[] = [
   { key: 'radio', label: 'As a list' },
 ];
 
-function ChoiceView({ node, updateAttributes, selected, editor, getPos }: NodeViewProps) {
+function ChoiceView(p: NodeViewProps) {
+  const { node, selected } = p;
+  const updateAttributes = (attrs: Record<string, unknown>) => updateKeep(p, attrs);
   const options: string[] = node.attrs.options ?? [];
   const multi: boolean = !!node.attrs.multi;
   const correctList: number[] = multi ? (Array.isArray(node.attrs.correct) ? node.attrs.correct : []) : typeof node.attrs.correct === 'number' && node.attrs.correct >= 0 ? [node.attrs.correct] : [];
@@ -368,18 +387,29 @@ function ChoiceView({ node, updateAttributes, selected, editor, getPos }: NodeVi
     multi ? updateAttributes({ correct: isRight(i) ? correctList.filter((x) => x !== i) : [...correctList, i] }) : updateAttributes({ correct: i });
   const display: ChoiceDisplay = node.attrs.display ?? 'letters';
   const filled = options.filter((o) => o.trim());
-  const [open, setOpen] = useState(filled.length === 0);
-  const ref = useRef<HTMLSpanElement>(null);
-  const popStyle = usePopPos(ref, open, 330);
+  // New choices are ready to type in. Afterwards a click selects them and puts the cursor in the
+  // option clicked; the settings are in its bar and Settings (ChoicePanel).
+  const [fresh, setFresh] = useState(filled.length === 0);
+  const [focused, setFocused] = useState(false);
+  const open = selected || fresh || focused;
   const inputs = useRef<(HTMLInputElement | null)[]>([]);
   const [focusIndex, setFocusIndex] = useState<number | null>(null);
-  const [showOptFb, setShowOptFb] = useState<boolean>(() => ((node.attrs.optFeedback ?? []) as string[]).some((x) => !!x?.trim()));
+  const clicked = useRef(false);
 
   // Opening puts the cursor at the end of the option that was clicked (the first one otherwise).
   const opening = useRef(0);
   useEffect(() => {
     if (!open) return;
-    window.setTimeout(() => { const el = inputs.current[opening.current] ?? inputs.current[0]; el?.focus(); el?.setSelectionRange(el.value.length, el.value.length); }, 30);
+    const t = window.setTimeout(() => {
+      if (!fresh && !clicked.current) return;
+      clicked.current = false;
+      const el = inputs.current[opening.current] ?? inputs.current[0];
+      if (!el || el === document.activeElement) return;
+      el.focus();
+      el.setSelectionRange(el.value.length, el.value.length);
+    }, 30);
+    return () => window.clearTimeout(t);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   useEffect(() => {
@@ -388,13 +418,6 @@ function ChoiceView({ node, updateAttributes, selected, editor, getPos }: NodeVi
       setFocusIndex(null);
     }
   }, [focusIndex, options.length]);
-
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as globalThis.Node) && setOpen(false);
-    document.addEventListener('mousedown', close);
-    return () => document.removeEventListener('mousedown', close);
-  }, [open]);
 
   const setOption = (i: number, v: string) => updateAttributes({ options: options.map((o, k) => (k === i ? v : o)) });
 
@@ -412,15 +435,20 @@ function ChoiceView({ node, updateAttributes, selected, editor, getPos }: NodeVi
   );
 
   return (
-    <NodeViewWrapper as="span" className={'choice-node' + (selected ? ' is-selected' : '') + ' d-' + display + (node.attrs.example ? ' is-example' : '')} ref={ref}>
-      <Grip editor={editor} getPos={getPos} />
+    <NodeViewWrapper as="span" className={'choice-node' + (selected ? ' is-selected' : '') + ' d-' + display + (node.attrs.example ? ' is-example' : '')}>
       {open ? (
         // The options are typed where they stand, in the sentence or the list, as learners will see them.
-        <span className="choice-chip is-editing" contentEditable={false} onKeyDown={(e) => e.stopPropagation()}>
+        <span
+          className="choice-chip is-editing"
+          contentEditable={false}
+          onFocus={() => setFocused(true)}
+          onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as globalThis.Node)) { setFocused(false); setFresh(false); } }}
+          onKeyDown={(e) => e.key !== 'Escape' && e.stopPropagation()}
+        >
           {options.map((o, i) => (
             <span key={i} className={'c-opt c-opt-edit' + (isRight(i) ? ' right' : '')}>
               {!node.attrs.noCorrectAnswer && (
-                <button type="button" className={'c-mark' + (isRight(i) ? ' right' : '')} title={isRight(i) ? 'Correct answer' : 'Mark as correct'} aria-label={isRight(i) ? `Option ${LETTERS[i]} is correct` : `Mark option ${LETTERS[i]} as correct`} onClick={() => mark(i)}>
+                <button type="button" className={'c-mark' + (isRight(i) ? ' right' : '')} title={isRight(i) ? 'Correct answer' : 'Mark as correct'} aria-label={isRight(i) ? `Option ${LETTERS[i]} is correct` : `Mark option ${LETTERS[i]} as correct`} onMouseDown={(e) => e.preventDefault()} onClick={() => mark(i)}>
                   {display === 'radio' ? <span className="c-radio" /> : LETTERS[i]}
                 </button>
               )}
@@ -452,7 +480,6 @@ function ChoiceView({ node, updateAttributes, selected, editor, getPos }: NodeVi
                     });
                     setFocusIndex(Math.max(0, i - 1));
                   }
-                  if (e.key === 'Escape') setOpen(false);
                 }}
               />
               {display === 'dropdown' && i < options.length - 1 && <span className="c-sep">/</span>}
@@ -460,64 +487,65 @@ function ChoiceView({ node, updateAttributes, selected, editor, getPos }: NodeVi
           ))}
         </span>
       ) : (
-        <span className="choice-chip" contentEditable={false} onClick={(e) => { opening.current = Number((e.target as HTMLElement).closest<HTMLElement>('[data-i]')?.dataset.i ?? 0) || 0; setOpen(true); }} title="Edit choices">
+        <span className="choice-chip" contentEditable={false} onMouseDown={(e) => { clicked.current = true; opening.current = Number((e.target as HTMLElement).closest<HTMLElement>('[data-i]')?.dataset.i ?? 0) || 0; }} title="Click to type the options">
           {summary}
-        </span>
-      )}
-      {open && (
-        // Only the settings: how it shows, feedback, more than one answer, example, hint.
-        <span className="choice-pop" contentEditable={false} style={popStyle} onKeyDown={(e) => e.stopPropagation()}>
-          <span className="pop-type">{multi ? 'Multiple choice · more than one answer' : 'Multiple choice'}</span>
-          <span className="seg" role="radiogroup" aria-label="Show as">
-            {DISPLAYS.map((d) => (
-              <button key={d.key} type="button" role="radio" aria-checked={display === d.key} className={display === d.key ? 'on' : ''} onClick={() => updateAttributes({ display: d.key })}>
-                {d.label}
-              </button>
-            ))}
-          </span>
-          {showOptFb && options.map((o, i) => !isRight(i) && o.trim() && (
-            <label key={i} className="opt-fb-row">
-              <span className="opt-fb-for">{LETTERS[i]} {o}</span>
-              <input
-                className="opt-fb"
-                value={(node.attrs.optFeedback ?? [])[i] ?? ''}
-                placeholder="Feedback if a learner picks this"
-                aria-label={`Feedback for option ${LETTERS[i]}`}
-                onChange={(e) => {
-                  const fb = [...(node.attrs.optFeedback ?? [])];
-                  while (fb.length < options.length) fb.push('');
-                  fb[i] = e.target.value;
-                  updateAttributes({ optFeedback: fb });
-                }}
-              />
-            </label>
-          ))}
-          <button type="button" className="btn link small" style={{ alignSelf: 'flex-start' }} onClick={() => setShowOptFb((v) => !v)}>
-            {showOptFb ? 'Hide feedback for each option' : '+ Feedback for each wrong option'}
-          </button>
-          <label className="check-row">
-            <input
-              type="checkbox"
-              checked={multi}
-              onChange={() => updateAttributes(multi ? { multi: false, correct: correctList[0] ?? -1 } : { multi: true, correct: correctList })}
-            />
-            More than one correct answer
-          </label>
-          <label className="check-row">
-            <input type="checkbox" checked={!!node.attrs.example} onChange={() => updateAttributes({ example: !node.attrs.example })} />
-            Example: learners see the answer, and it isn’t marked
-          </label>
-          <span className="hint">{node.attrs.noCorrectAnswer ? 'Type the options where they are. Enter for the next option.' : 'Type the options where they are. Enter for the next option. Click a letter to mark it correct.'}</span>
-          <><NoCorrectAnswer on={!!node.attrs.noCorrectAnswer} onChange={v => updateAttributes({ noCorrectAnswer: v })} /><NoteFields hint={node.attrs.hint ?? ''} feedback={node.attrs.feedback ?? ''} onSave={(p) => updateAttributes(p)} /></>
-          {!node.attrs.noCorrectAnswer && correctList.length === 0 && filled.length > 0 && <span className="error small">Mark the correct option.</span>}
-          <button type="button" className="btn small-btn" style={{ alignSelf: 'flex-end' }} onClick={() => setOpen(false)}>
-            Done
-          </button>
         </span>
       )}
     </NodeViewWrapper>
   );
 }
+
+// Multiple choice's Settings: more than one answer, and feedback.
+export function ChoicePanel({ node, update }: ElementProps) {
+  const options: string[] = node.attrs.options ?? [];
+  const multi = !!node.attrs.multi;
+  const correctList: number[] = multi ? (Array.isArray(node.attrs.correct) ? node.attrs.correct : []) : typeof node.attrs.correct === 'number' && node.attrs.correct >= 0 ? [node.attrs.correct] : [];
+  const filled = options.filter((o) => o.trim());
+  return (
+    <ElementPanel
+      answer={
+        <>
+          <PHint>{node.attrs.noCorrectAnswer ? 'Type the options where they are. Enter for the next option.' : 'Type the options where they are. Enter for the next option. Click a letter to mark it correct.'}</PHint>
+          <PCheck on={multi} set={() => update(multi ? { multi: false, correct: correctList[0] ?? -1 } : { multi: true, correct: correctList })}>More than one correct answer</PCheck>
+          {!node.attrs.noCorrectAnswer && correctList.length === 0 && filled.length > 0 && <span className="error small">Mark the correct option.</span>}
+        </>
+      }
+      help={
+        <>
+          <PNotes hint={node.attrs.hint ?? ''} feedback={node.attrs.feedback ?? ''} update={update} />
+          {options.map((o, i) => !correctList.includes(i) && o.trim() && (
+            <PField
+              key={i}
+              label={`Feedback if they choose ${LETTERS[i]}: ${o}`}
+              aria={`Feedback for option ${LETTERS[i]}`}
+              value={(node.attrs.optFeedback ?? [])[i] ?? ''}
+              placeholder="Feedback if a learner picks this"
+              set={(v) => {
+                const fb = [...(node.attrs.optFeedback ?? [])];
+                while (fb.length < options.length) fb.push('');
+                fb[i] = v;
+                update({ optFeedback: fb });
+              }}
+            />
+          ))}
+        </>
+      }
+    />
+  );
+}
+
+registerElement('choice', {
+  name: (n) => {
+    const o = ((n.attrs.options ?? []) as string[]).map((x) => x.trim().toLowerCase()).join('|');
+    return o === 'true|false' ? 'True or false' : o === 'true|false|not given' ? 'True, false or not given' : 'Multiple choice';
+  },
+  choices: ({ node, update }) => [
+    { type: 'seg', label: 'Show as', value: node.attrs.display === 'radio' ? 'radio' : 'dropdown', options: DISPLAYS.map((d) => ({ value: d.key, label: d.label })), set: (v) => update({ display: v }) },
+  ],
+  example: true,
+  noAnswer: true,
+  Panel: ChoicePanel,
+});
 
 export const Choice = Node.create({
   name: 'choice',
