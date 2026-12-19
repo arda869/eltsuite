@@ -1,3 +1,4 @@
+import { wokeCardField } from './CardEditor';
 import { markStep } from '../start/steps';
 import {savePrivateActivityPicture,copyPrivateActivityPicture} from './privatePictures';
 import { NSelect } from '../components/Select';
@@ -120,7 +121,8 @@ function ActivityEditorView({ node, editor, getPos, updateAttributes, deleteNode
   const wrap = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!active) return;
-    const away = (e: MouseEvent) => { const t = e.target as HTMLElement; if (wrap.current && !wrap.current.contains(t) && !t.closest('.ca-preview-back, .hub-ideas-back, .sel-list, .ctx-menu, [role=menu], .scrim, .dialog, .wn-back, .undo-toast-wrap')) setActive(false); };
+    // A resting card field turns into its editor on mousedown and marks the press (`wokeCardField`): its words are gone by now, but it is not a click away.
+    const away = (e: MouseEvent) => { const t = e.target as HTMLElement; if (wrap.current && !wokeCardField(e) && !wrap.current.contains(t) && !t.closest('.ca-preview-back, .hub-ideas-back, .sel-list, .ctx-menu, [role=menu], .scrim, .dialog, .wn-back, .undo-toast-wrap')) setActive(false); };
     document.addEventListener('mousedown', away);
     return () => document.removeEventListener('mousedown', away);
   }, [active]);

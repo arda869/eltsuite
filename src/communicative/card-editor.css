@@ -91,3 +91,8 @@
 .cv-card .sf-line { border-radius: 13px 0 0 13px; }
 .cv-card.sf-sq { background: color-mix(in srgb, var(--sf) 10%, var(--paper)); border-color: color-mix(in srgb, var(--sf) 40%, transparent); }
 
+
+/* Where the picture goes, in the picture window: the same small segmented control as elsewhere. */
+.cf-where { display: flex; align-items: center; gap: 8px; flex-direction: row; }
+.cf-where-seg button { display: inline-flex; align-items: center; gap: 6px; }
+.cf-where-seg svg { flex: none; }

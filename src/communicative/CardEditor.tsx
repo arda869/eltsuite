@@ -52,10 +52,13 @@ function useNear(lazy: boolean) {
   }, [near]);
   return { ref, near, focusNow, wake: () => { setFocusNow('end'); setNear(true); }, wakeFocused: () => { setFocusNow(f => f || 'all'); setNear(true); } };
 }
+// Presses that woke a resting field. Its words are replaced at once, so a check of where the press landed would find them gone.
+const woke = new WeakSet<Event>();
+export const wokeCardField = (e: Event) => woke.has(e);
 function StillWords({ doc, text, label, placeholder, fieldAttrs, classId, boxRef, wake, wakeFocused }: { doc: JSONContent | null; text: string; label: string; placeholder: string; fieldAttrs?: Record<string, string>; classId: string; boxRef: React.RefObject<HTMLDivElement>; wake: () => void; wakeFocused: () => void }) {
   const paragraphs = doc?.content?.length ? doc.content : [{ type: 'paragraph', content: text ? [{ type: 'text', text }] : [] }];
   const empty = !text.trim() && !doc;
-  return <div ref={boxRef} className="instr-wrap" onMouseDown={wake}><div className="task-instr input cf-words"><div className="tiptap ProseMirror instr-editor cf-still" role="textbox" aria-label={label} {...fieldAttrs} contentEditable suppressContentEditableWarning onFocus={wakeFocused}>
+  return <div ref={boxRef} className="instr-wrap" onMouseDown={e => { e.preventDefault(); woke.add(e.nativeEvent); wake(); }}><div className="task-instr input cf-words"><div className="tiptap ProseMirror instr-editor cf-still" role="textbox" aria-label={label} {...fieldAttrs} contentEditable suppressContentEditableWarning onFocus={wakeFocused}>
     {paragraphs.map((p, n) => <p key={n} className={empty && n === 0 ? 'is-empty is-editor-empty' : undefined} data-placeholder={empty ? placeholder : undefined}>{p.content?.length ? <RichInline nodes={p.content} classId={classId} /> : <br />}</p>)}
   </div></div></div>;
 }
@@ -68,7 +71,7 @@ const LAYOUT_FACE: Record<PictureLayout, JSX.Element> = {
 
 /** Where the picture goes, in the picture window and in the picture's own small bar. */
 function LayoutChoice({ value, onChange }: { value: PictureLayout; onChange: (v: PictureLayout) => void }) {
-  return <div className="field cf-where"><span>Where it goes</span><span className="cf-where-tiles" role="radiogroup" aria-label="Where the picture goes">{PICTURE_LAYOUTS.map(o => <button key={o.k} type="button" role="radio" aria-checked={value === o.k} className={value === o.k ? 'on' : ''} onClick={() => onChange(o.k)}><i className={'cf-tile cf-tile-' + o.k}><b /><em /><em /></i>{o.label}</button>)}</span></div>;
+  return <div className="field cf-where"><span>Where it goes</span><span className="seg small-seg cf-where-seg" role="radiogroup" aria-label="Where the picture goes">{PICTURE_LAYOUTS.map(o => <button key={o.k} type="button" role="radio" aria-checked={value === o.k} className={value === o.k ? 'on' : ''} onClick={() => onChange(o.k)}>{LAYOUT_FACE[o.k]}{o.label}</button>)}</span></div>;
 }
 
 export function CardField({ tools, doc, text, onChange, label, placeholder, name, picture, onPicture, compact = false, fieldAttrs, onKey, onFocus, className = '', lazy = false }: CardFieldProps) {
@@ -110,18 +113,20 @@ export function CardField({ tools, doc, text, onChange, label, placeholder, name
     const over = bar.getBoundingClientRect().right - Math.min(frame.getBoundingClientRect().right, window.innerWidth - 8);
     if (over > 0) bar.style.left = `${-Math.ceil(over)}px`;
   });
-  // Woken by the keyboard: the new editor takes the focus at once, its words chosen, so typing goes straight in.
+  // Woken by a click or the keyboard: the new editor takes the focus at once. From the keyboard its words are
+  // chosen, so typing goes straight in; from a click the caret goes to the end.
   useLayoutEffect(() => {
-    if (!near || focusNow !== 'all') return;
+    if (!near || !focusNow) return;
     const take = () => {
       const field = box.current?.querySelector<HTMLElement>('.ProseMirror[contenteditable=true]'); if (!field) return;
       field.focus();
       const range = document.createRange(); range.selectNodeContents(field);
+      if (focusNow === 'end') range.collapse(false);
       const selection = window.getSelection(); selection?.removeAllRanges(); selection?.addRange(range);
     };
-    take();
-    // React's development checks set the editor up twice; if the focus fell to the page, take it back.
-    for (const wait of [0, 60]) setTimeout(() => { if (!document.activeElement || document.activeElement === document.body) take(); }, wait);
+    if (focusNow === 'all') take();
+    // React's development checks set the editor up twice; if the focus is not in the field, take it back.
+    for (const wait of [0, 60]) setTimeout(() => { if (!box.current?.contains(document.activeElement)) take(); }, wait);
   }, [near]); // eslint-disable-line react-hooks/exhaustive-deps
   const words = !near ? <StillWords doc={doc} text={text} label={label} placeholder={placeholder ?? ''} fieldAttrs={fieldAttrs} classId={classId} boxRef={nearRef} wake={wake} wakeFocused={wakeFocused} /> : <InstrEditor tools={tools} bar="above" autoFocus={focusNow} label={label} doc={doc} text={text} placeholder={placeholder ?? ''} className="cf-words"
     onChange={onChange} fieldAttrs={fieldAttrs} onKey={onKey} onFocus={() => { keepBarInView(); onFocus?.(); }}
