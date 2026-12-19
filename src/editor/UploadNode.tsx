@@ -256,4 +256,4 @@ function UploadPanel({ node, update }: ElementProps) {
   );
 }
 
-registerElement('upload', { name: 'File upload', Panel: UploadPanel });
+registerElement('upload', { name: 'File upload', Panel: UploadPanel, noAnswer: (n) => !!n.attrs.noCorrectAnswer });

@@ -60,9 +60,6 @@
 .im-chip.is-selected { outline: 2px solid var(--accent); outline-offset: 1px; }
 /* Where the element bar shows, it carries each element's one grip; older heads drop theirs. */
 .ProseMirror.has-el-bar .grip { display: none; }
-/* Random pick and communicative activities keep their own insides; their name and Delete move to the bar. */
+/* Random pick keeps its own insides; its name, Show as and Delete move to the bar. */
 .ProseMirror.has-el-bar .pick-node > .pick-tools { display: none; }
-.ProseMirror.has-el-bar .ca-editor-node > .mcq-tools > .block-label,
-.ProseMirror.has-el-bar .ca-editor-node > .mcq-tools > .btn.small-btn:last-child { display: none; }
-.ProseMirror.has-el-bar .ca-editor-node > .mcq-tools:not(:has(.ca-hub-ideas)) { display: none; }
 .el-panel .ap-chip { box-sizing: border-box; height: 36px; }

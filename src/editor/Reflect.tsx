@@ -228,6 +228,8 @@ export const Reflect = Node.create({
 export const newReflect = (about: 'self' | 'peer' = 'self') => ({ type: 'reflect', attrs: { id: newId(), about, title: '', items: [] } });
 
 registerElement('reflect', {
+  // Older content may have “No correct answer” on: it shows only then, so it can be turned off.
+  noAnswer: (n) => !!n.attrs.noCorrectAnswer,
   name: (n) => ((n.attrs.about ?? 'self') === 'self' ? 'Self-reflection' : 'Peer feedback'),
   choices: ({ node, update }) => [
     { type: 'seg', label: 'About', value: (node.attrs.about as string) || 'self', options: [{ value: 'self', label: 'About themselves' }, { value: 'peer', label: 'About a classmate' }], set: (v) => update({ about: v }) },

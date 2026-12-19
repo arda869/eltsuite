@@ -65,16 +65,22 @@ try {
  await p.addScriptTag({content:readFileSync(require.resolve('axe-core/axe.min.js'),'utf8')});const violations=await p.evaluate(async()=>{const r=await window.axe.run('.ca-editor-node',{runOnly:['wcag2a','wcag2aa']});return r.violations.map(v=>({id:v.id,impact:v.impact,count:v.nodes.length,targets:v.nodes.slice(0,3).map(n=>n.target)}))});assert.deepEqual(violations,[]);console.log('PASS scoped activity axe WCAG2A/2AA: no violations');await p.setViewportSize({width:390,height:844});await p.locator('.ca-editor-node').first().waitFor({state:'hidden'});await p.locator('.ca-kind-board').first().waitFor();console.log('PASS390px uses the app’s phone preview; authoring remains a computer/tablet feature');await p.setViewportSize({width:1440,height:1000});
 
  }
+ // “No correct answer” is a toggle in each question's bar (the bar shows for the element that is selected or being typed in).
+ const barToggle=()=>p.locator('.el-bar').getByRole('button',{name:'No correct answer',exact:true});
+ const pick=async(type,node)=>{if(type==='gap')await node.locator('.gap-chip').click();else if(type==='choice')await node.locator('.choice-chip').click();else await node.click({position:{x:4,y:4}});await barToggle().waitFor();};
  await open('Question settings verification');
- for(const [label,type,selector] of [['Gap fill','gap','.gap-node'],['Multiple choice, as a list','choice','.choice-node'],['Find and fix the mistake','pq','.pq-node'],['Long answer','writing','.q-block:has(.writing-edit)']]){
-  await insert(label);const node=p.locator(selector).last();if(type==='gap')await node.locator('.gap-chip').click();if(type==='choice'){await node.locator('.choice-chip').click();await node.getByLabel('Option a',{exact:true}).fill('Bus');await node.getByLabel('Option b',{exact:true}).fill('Tram');}
-  await node.getByLabel('No correct answer',{exact:true}).check();assert.equal(await node.getByLabel('No correct answer',{exact:true}).isChecked(),true);if(type==='choice')assert.equal(await node.getByText('Mark the correct option.',{exact:true}).count(),0);
-  if(type==='gap')await node.getByLabel('Right answers, separated by |').press('Escape');if(type==='choice')await node.getByRole('button',{name:'Done',exact:true}).click();
+ for(const [label,type,selector] of [['Gap fill','gap','.gap-node'],['Multiple choice, as a list','choice','.choice-node'],['Find and fix the mistake','pq','.pq-node']]){
+  await insert(label);const node=p.locator(selector).last();await pick(type,node);if(type==='choice'){await node.getByLabel('Option a',{exact:true}).fill('Bus');await node.getByLabel('Option b',{exact:true}).fill('Tram');}
+  await barToggle().click();assert.equal(await barToggle().getAttribute('aria-pressed'),'true');if(type==='choice')assert.equal(await node.getByText('Mark the correct option.',{exact:true}).count(),0);
+  await p.keyboard.press('Escape');
   console.log('PASS',type,'No correct answer set in actual editor');
  }
+ // A long answer is the one the teacher marks: its bar has no “No correct answer”.
+ await insert('Long answer');await p.locator('.q-block:has(.writing-edit)').last().click({position:{x:4,y:4}});await p.locator('.el-bar .el-name').getByText('Long answer',{exact:true}).waitFor();assert.equal(await barToggle().count(),0);await p.keyboard.press('Escape');
+ console.log('PASS writing has no No correct answer');
  await p.waitForTimeout(1600);await open('Question settings verification');
- for(const [type,selector] of [['gap','.gap-node'],['choice','.choice-node'],['pq','.pq-node'],['writing','.q-block:has(.writing-edit)']]){if(type==='writing')await p.getByRole('button',{name:'Long answer. Click to change it',exact:true}).last().click();const node=p.locator(selector).last();if(type==='gap')await node.locator('.gap-chip').click();if(type==='choice'){await node.locator('.choice-chip').click();}assert.equal(await node.getByLabel('No correct answer',{exact:true}).isChecked(),true,type+' persisted');if(type==='gap')await node.getByLabel('Right answers, separated by |').press('Escape');if(type==='choice')await node.getByRole('button',{name:'Done',exact:true}).click();}
- console.log('PASS gap, choice, pack and writing No correct answer settings saved and reopened');
+ for(const [type,selector] of [['gap','.gap-node'],['choice','.choice-node'],['pq','.pq-node']]){const node=p.locator(selector).last();await pick(type,node);assert.equal(await barToggle().getAttribute('aria-pressed'),'true',type+' persisted');await p.keyboard.press('Escape');}
+ console.log('PASS gap, choice and pack No correct answer settings saved and reopened');
 
 
  assert.deepEqual(errors,[]);

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Editor } from '@tiptap/react';
-import { NodeSelection, TextSelection } from '@tiptap/pm/state';
+import { NodeSelection, TextSelection, type Transaction } from '@tiptap/pm/state';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { Chevron } from '../components/Chevron';
 import { Select } from '../components/Select';
@@ -111,7 +111,7 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
 
   useEffect(() => {
     const view = editor.view;
-    const onTr = ({ transaction }: { transaction: { docChanged: boolean; doc: PMNode; mapping: { map: (p: number, assoc?: number) => number } } }) => {
+    const onTr = ({ transaction }: { transaction: Transaction }) => {
       // An element changed from its bar or panel is replaced in place: keep its panel on it, wherever
       // text was typed around it.
       const follow = (p: number) => {
@@ -120,6 +120,10 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
         return before !== after && transaction.doc.nodeAt(before) && elementKind(transaction.doc.nodeAt(before)!.type.name) ? before : after;
       };
       if (transaction.docChanged) setPanel((p) => (p === null ? p : follow(p)));
+      // An element just added here (from Add to the task, say) is selected: show its bar, even
+      // though the last click was in the window that added it.
+      const sel = transaction.selection;
+      if (transaction.docChanged && transaction.selectionSet && !transaction.getMeta('y-sync$') && sel instanceof NodeSelection && hasElementBar(sel.node.type.name, skip)) setAway(false);
       redraw();
     };
     const down = (e: MouseEvent) => {

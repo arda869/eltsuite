@@ -386,7 +386,7 @@ function WritingView(props: NodeViewProps) {
 }
 
 // Long answers are always marked by you, so they don't offer “No correct answer”.
-registerElement('writing', { name: 'Long answer', example: true });
+registerElement('writing', { name: 'Long answer', example: true, noAnswer: (n) => !!n.attrs.noCorrectAnswer });
 
 export const Writing = Node.create({
   name: 'writing',
