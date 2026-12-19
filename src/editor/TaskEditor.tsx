@@ -20,6 +20,7 @@ import {QUESTION_TYPES} from '../lib/questions';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import { tell } from '../lib/ask';
 import { createPortal } from 'react-dom';
+import { zoomOf } from '../lib/zoom';
 import { resolveSuiteScriptContent } from '../lib/suiteScriptResolve';
 import { suiteScriptCopyNodes } from '../lib/suiteScriptCopy';
 import { keyLabel } from '../lib/keys';
@@ -38,7 +39,7 @@ import { clipHtml, freshIds, readClip, type Clip } from '../lib/clip';
 import { carryMedia, remap } from '../lib/fullcopy';
 import { getHTMLFromFragment } from '@tiptap/core';
 import type { EditorView } from '@tiptap/pm/view';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { EditorContent, useEditor, type Editor, type JSONContent } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import Image from '@tiptap/extension-image';
@@ -463,6 +464,31 @@ export function placeForBlock(e: Editor, c: { key: string; group: string }) {
   if (!target) return;
   const after = $from.after(target);
   e.chain().insertContentAt(after, { type: 'paragraph' }).setTextSelection(after + 1).run();
+}
+
+// The bar for a table or a numbered list floats just under the table or list the caret is in, over
+// what follows, so nothing on the page moves when it appears.
+function UnderBlock({ editor, host, type, children }: { editor: Editor; host: HTMLElement | null; type: 'table' | 'orderedList'; children: React.ReactNode }) {
+  const [top, setTop] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    if (!host) return;
+    const place = () => {
+      const { $from } = editor.state.selection;
+      let pos = -1;
+      for (let d = $from.depth; d > 0; d--) if ($from.node(d).type.name === type) { pos = $from.before(d); break; }
+      const dom = pos >= 0 ? (editor.view.nodeDOM(pos) as HTMLElement | null) : null;
+      if (!dom?.getBoundingClientRect) return setTop(null);
+      const z = zoomOf(host);
+      const next = (dom.getBoundingClientRect().bottom - host.getBoundingClientRect().top) / z + 6;
+      setTop((old) => (old !== null && Math.abs(old - next) < 0.5 ? old : next));
+    };
+    place();
+    editor.on('transaction', place);
+    window.addEventListener('resize', place);
+    return () => { editor.off('transaction', place); window.removeEventListener('resize', place); };
+  }, [editor, host, type]);
+  if (!host || top === null) return null;
+  return createPortal(<div className="under-block" style={{ top }}>{children}</div>, host);
 }
 
 // The face of each toolbar button, for the toolbar settings, which show the same bar.
@@ -1041,7 +1067,7 @@ export function TaskEditor({ content, onChange, places = [], classmates = [], cl
         />
       )}
       {!sourceMode && editor.isActive('orderedList') && (
-        <div className="table-bar" role="toolbar" aria-label="Numbered list">
+        <UnderBlock editor={editor} host={host} type="orderedList"><div className="table-bar" role="toolbar" aria-label="Numbered list">
           <span className="tb-group">
             <span className="tb-label">Numbering</span>
             {(
@@ -1058,10 +1084,10 @@ export function TaskEditor({ content, onChange, places = [], classmates = [], cl
             <span className="tb-label">Start at</span>
             <ListStart editor={editor} />
           </span>
-        </div>
+        </div></UnderBlock>
       )}
       {!sourceMode && editor.isActive('table') && (
-        <div className="table-bar" role="toolbar" aria-label="Table">
+        <UnderBlock editor={editor} host={host} type="table"><div className="table-bar" role="toolbar" aria-label="Table">
           <span className="tb-group">
             <span className="tb-label">Row</span>
             {BTN('Add row above', false, () => editor.chain().focus().addRowBefore().run(), '+ Above')}
@@ -1105,7 +1131,7 @@ export function TaskEditor({ content, onChange, places = [], classmates = [], cl
           <span className="tb-group" style={{ marginLeft: 'auto' }}>
             {BTN('Delete table', false, () => editor.chain().focus().deleteTable().run(), 'Delete table')}
           </span>
-        </div>
+        </div></UnderBlock>
       )}
       <div className="editor-host" ref={setHost} style={sourceMode ? { display: 'none' } : undefined}>
         <EditorContent editor={editor} className="doc" />
