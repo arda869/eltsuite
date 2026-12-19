@@ -2,7 +2,7 @@ import { HelpMenu } from '../help/HelpMenu';
 import { SearchLauncher } from '../search/SearchLauncher';
 import { isLearnerEmail } from '../lib/learners';
 import { OrgLogo } from './OrgLook';
-import { AppGrid, AppLogo, SUITE_APPS, appAt, setAppFavicon } from './AppGrid';
+import { AppLogo, SUITE_APPS, appAt, setAppFavicon, useSuiteApps } from './AppGrid';
 
 const TILE_ICON: Record<string, string> = { settings: 'settings', notebook: 'notebook' };
 import { pathApp } from './routeApp';
@@ -10,6 +10,7 @@ export { pathApp };
 import { ThemeChoice } from '../lib/theme';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Fragment } from 'react';
 import { useAuth } from '../lib/auth';
 import { Mark } from './Wordmark';
 import { collection, onSnapshot, query, where } from 'firebase/firestore';
@@ -29,7 +30,37 @@ export function initials(name: string) {
   return (parts[0][0] + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase();
 }
 
-export function TopBar({ children }: { children?: ReactNode }) {
+// A place on the way to here: a word in the small line above the title, and where it goes.
+export type Crumb = { label: string; to: string };
+// What the top left says about this place. Left out, it says what the address says: an app's start
+// page is “ELT Suite” above the app's name.
+export type Here = {
+  title?: ReactNode; // the big line: this place's name (a file's title can be an input to rename it)
+  path?: Crumb[]; // the small line: the way here, after ELT Suite. Its last crumb is where the icon goes.
+  file?: boolean; // inside a file or lesson: no Search button (Ctrl+K still opens it)
+  app?: string; // the app whose icon shows, when the address doesn't say (a file in /doc/…)
+  note?: ReactNode; // a few words after the path, such as whose file it is and what you can do
+};
+
+export function TopBar({ children, className, ...here }: { children?: ReactNode; className?: string } & Here) {
+  const { user, profile } = useAuth();
+  return (
+    <header className={'topbar suite-topbar' + (here.file ? ' is-file' : '') + (className ? ' ' + className : '')}>
+      <AppMark {...here} />
+      <OrgLogo />
+      {children}
+      <div className="right">
+        {user && profile && !here.file && <SearchLauncher />}
+        <MessagesButton />
+        <HelpMenu />
+        <AccountMenu />
+      </div>
+    </header>
+  );
+}
+
+// You, at the right of every bar: your status, the apps, settings and signing out.
+export function AccountMenu() {
   const navigate = useNavigate();
   const { user, profile, signOutNow } = useAuth();
   const [open, setOpen] = useState(false);
@@ -48,6 +79,7 @@ export function TopBar({ children }: { children?: ReactNode }) {
   const mine = useStatus(isTeacher && user ? [user.uid] : [])[user?.uid ?? ''];
   const set = useMySet();
   const dot = statusOf(mine ? { ...mine, set } : undefined).dot;
+  const apps = useSuiteApps();
   // Learners sign in with an address made for them: they see their name and class, not that address.
   const learnerAcct = isLearnerEmail(user?.email);
   const name = (learnerAcct ? (profile as { displayName?: string } | null)?.displayName : '') || user?.displayName || (learnerAcct ? 'Learner' : user?.email?.split('@')[0]) || '';
@@ -74,17 +106,10 @@ export function TopBar({ children }: { children?: ReactNode }) {
       document.removeEventListener('keydown', esc);
     };
   }, [open]);
+  if (!user) return null;
 
   return (
-    <header className="topbar suite-topbar">
-      <AppMark />
-      <OrgLogo />
-      {children}
-      <div className="right" ref={ref}>
-        {user && profile && <SearchLauncher />}
-        <MessagesButton />
-        <HelpMenu />
-        <AppGrid />
+    <div className="account-anchor" ref={ref}>
         <button className="avatar" aria-label="Account" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
           {profile?.avatar ? <Avatar k={profile.avatar} size={32} /> : user?.photoURL ? <img src={user.photoURL} alt="" referrerPolicy="no-referrer" /> : initials(name)}
           {isTeacher && mine && <span className={'pz pz-' + dot} aria-hidden="true" />}
@@ -105,22 +130,18 @@ export function TopBar({ children }: { children?: ReactNode }) {
                 ))}
               </div>
             )}
-            <span className="menu-apps show-phone">
-              <Link role="menuitem" className="menu-link" to="/" onClick={() => setOpen(false)}>
-                <UiIcon name="classes" size={15} />
-                Classes
-              </Link>
-              <Link role="menuitem" className="menu-link" to="/messages" onClick={() => setOpen(false)}>
-                <UiIcon name="message" size={15} />
-                Messages
-              </Link>
-              {profile?.role === 'teacher' && (
-                <Link role="menuitem" className="menu-link" to="/my-files" onClick={() => setOpen(false)}>
-                  <UiIcon name="archive" size={15} />
-                  My Files
-                </Link>
-              )}
-            </span>
+            {/* Every app, one step away from any screen: there is no separate Apps button. */}
+            {apps.length > 1 && (
+              <div className="menu-apps-list" role="group" aria-label="Apps">
+                <span className="menu-label">Apps</span>
+                {apps.map((a) => (
+                  <Link key={a.k} role="menuitem" className="menu-link menu-app" to={a.to!} onClick={() => setOpen(false)} onMouseEnter={a.warm} onFocus={a.warm} data-tip={a.about}>
+                    <AppLogo k={a.k} size={20} />
+                    {a.short ?? a.name}
+                  </Link>
+                ))}
+              </div>
+            )}
             <Link role="menuitem" className="menu-link" to="/settings" onClick={() => setOpen(false)}>
               <UiIcon name="settings" size={15} />
               Settings
@@ -149,35 +170,55 @@ export function TopBar({ children }: { children?: ReactNode }) {
             </span>
           </div>
         )}
-      </div>
       {picking && <AvatarPicker classIds={classIds} onClose={() => setPicking(false)} />}
       {installing && <AppSetupDialog onClose={() => setInstalling(false)} />}
-    </header>
+    </div>
   );
 }
 
-// Top left: the app you are in, within ELT Suite. It always goes home.
-function AppMark() {
-  const { pathname } = useLocation();
+// Top left, one way everywhere: the app's icon, then a small line with the way here above this place's
+// name. The icon goes up one step, to the last place in the small line; Home shows ELT Suite's mark.
+export function AppMark({ title, path, file, app: appKey, note }: Here) {
+  const { pathname, state } = useLocation();
   // The tab shows the app's icon, as the page does.
   useEffect(() => {
     const a = appAt(pathname);
     setAppFavicon(a ? { color: a.color, glyph: a.glyph } : null);
   }, [pathname]);
   const { profile } = useAuth();
-  const app = pathApp(pathname);
-  // One rule for the icon: teachers see the icon of the app they are in; learners, who have no apps,
-  // see ELT Suite's own mark. Settings and the notebook are not in the app list, so they get a tile
-  // in the same style.
+  const own = appKey ? SUITE_APPS.find((a) => a.k === appKey) : undefined;
+  const app = own ? { k: own.k, name: own.name, color: own.color, to: own.to ?? '/' } : pathApp(pathname);
+  // Learners, who have no apps, see ELT Suite's own mark and go home. Settings and the notebook are
+  // not in the app list, so they get a tile in the same style.
   const learner = profile?.role === 'learner';
+  const home = pathname === '/';
   const listed = !!app.k && SUITE_APPS.some((a) => a.k === app.k);
+  // A file opened from somewhere says so (“from” in the link's state); otherwise its app's start.
+  const from = (state as { from?: Crumb } | null)?.from;
+  const way: Crumb[] = learner ? [] : path ?? (home || pathname === app.to.split('?')[0] ? [] : [{ label: app.name, to: app.to }]);
+  const trail = from && file && !learner ? [from] : way;
+  const up: Crumb = trail.length ? trail[trail.length - 1] : { label: 'Home', to: '/' };
+  const name = title ?? (home ? 'Home' : app.name);
+  const icon = learner || !app.k || home ? <Mark size={28} /> : listed ? <AppLogo k={app.k} size={28} /> : <span className="app-logo" style={{ width: 28, height: 28 }} aria-hidden="true"><UiIcon name={TILE_ICON[app.k] ?? 'suite'} size={14} /></span>;
+  const back = !home && !learner;
   return (
-    <Link to={app.to} className="suite-mark" style={{ ['--app' as string]: app.color }} aria-label={app.to === '/' ? 'ELT Suite Home' : `ELT Suite ${app.name}: go to the start of ${app.name}`} data-tip={app.to === '/' ? 'Home' : app.name}>
-      {learner || !app.k ? <Mark size={28} /> : listed ? <AppLogo k={app.k} size={28} /> : <span className="app-logo" style={{ width: 28, height: 28 }} aria-hidden="true"><UiIcon name={TILE_ICON[app.k] ?? 'suite'} size={14} /></span>}
-      <span>
-        <span className="suite-k">ELT Suite</span>
-        <b>{app.name}</b>
+    <div className={'suite-mark' + (home ? ' is-home' : '')} style={{ ['--app' as string]: app.color }}>
+      <Link to={learner ? '/' : up.to} className={'suite-icon' + (back ? ' can-back' : '')} aria-label={home || learner ? 'ELT Suite Home' : `Back to ${up.label}`} data-tip={home ? 'Home' : learner ? 'Home' : `Back to ${up.label}`}>
+        {icon}
+        {back && <span className="suite-back" aria-hidden="true"><UiIcon name="back" size={16} /></span>}
+      </Link>
+      <span className="suite-names">
+        <nav className="suite-path" aria-label="Breadcrumb">
+          {trail.length ? trail.map((c, i) => (
+            <Fragment key={c.to + i}>
+              {i > 0 && <span className="suite-sep" aria-hidden="true">·</span>}
+              <Link to={c.to}>{c.label}</Link>
+            </Fragment>
+          )) : home ? <span className="suite-k">ELT Suite</span> : <Link className="suite-k" to="/">ELT Suite</Link>}
+          {note && <span className="suite-note">{note}</span>}
+        </nav>
+        <b className="suite-title">{name}</b>
       </span>
-    </Link>
+    </div>
   );
 }

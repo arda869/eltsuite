@@ -1,8 +1,10 @@
 /* ----------------------------------------------------------------------------------------------
-   The top left of every screen, built one way. Loaded last, so these sizes win over older rules.
-   App screens: the app's icon (28 px), 12 px, then "ELT Suite" small above the app's name.
-   Files (documents, designs, flashcards, journals): the app's icon, 12 px, a tile with the
-   file's kind (28 px), 12 px, then its title above one line about who has it.
+   The top left of every screen, built one way (AppMark in src/components/TopBar.tsx). Loaded last,
+   so these sizes win over older rules.
+   The app's icon (28 px, 12 px from the edge), 12 px, then a small line with the way here (or
+   “ELT Suite” on an app's start page) above this place's name. The icon goes up one step, to the
+   last place in the small line, and shows a back arrow on hover. Home shows ELT Suite's mark.
+   Files use the same mark: the path above the file's title.
    Bars are 64 px high with 12 px at the left edge (--suite-header-height, --suite-gutter).
    ---------------------------------------------------------------------------------------------- */
 
@@ -11,27 +13,70 @@ html:root { --id-icon: 28px; --id-gap: 12px; }
 /* Every bar starts its contents 12 px from the edge */
 html:root .topbar.suite-topbar { padding-inline: var(--suite-gutter, 12px); }
 
-/* An app's name */
-html:root .suite-mark { display: flex; align-items: center; gap: var(--id-gap); padding: 0; margin: 0; border-radius: 10px; }
-html:root .suite-mark > :is(.app-logo, svg:first-child), html:root .wordmark .wm-mark { width: var(--id-icon) !important; height: var(--id-icon) !important; flex: none; }
-html:root .suite-mark > span:not(.app-logo) { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-width: 0; }
-html:root .suite-mark .suite-k { font: 800 9.5px/1 var(--sans); letter-spacing: .14em; text-transform: uppercase; }
-html:root .suite-mark b, html:root .suite-mark b[style], html:root .suite-mark.dark b { font: 500 20px/1.05 var(--serif); letter-spacing: -.01em; }
-html:root :is(a.suite-mark, a:has(> .suite-mark)):focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+/* The mark: icon, then path above name */
+html:root .suite-mark { display: flex; flex-direction: row; align-items: center; gap: var(--id-gap); padding: 0; margin: 0; min-width: 0; flex: 0 1 auto; color: var(--ink); text-decoration: none; }
+html:root .suite-icon { position: relative; display: grid; place-items: center; flex: none; width: var(--id-icon); height: var(--id-icon); border-radius: 8px; color: inherit; text-decoration: none; }
+html:root .suite-icon > :is(.app-logo, svg:first-child), html:root .wordmark .wm-mark { width: var(--id-icon) !important; height: var(--id-icon) !important; flex: none; }
+html:root .suite-back { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 8px; background: var(--app, var(--ink)); color: #fff; opacity: 0; transition: opacity 120ms ease; pointer-events: none; }
+html:root :is(.suite-icon.can-back:is(:hover, :focus-visible), a:is(:hover, :focus-visible) > .suite-mark .suite-icon.can-back) .suite-back { opacity: 1; }
+html:root .suite-icon:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+html:root .suite-names { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-width: 0; }
+html:root .suite-path { display: flex; align-items: center; gap: 4px; min-width: 0; height: 14px; font: 600 11.5px/14px var(--sans); letter-spacing: .01em; color: var(--muted); white-space: nowrap; overflow: hidden; }
+html:root .suite-path :is(a, .suite-k) { font: inherit; letter-spacing: inherit; text-transform: none; color: inherit; text-decoration: none; overflow: hidden; text-overflow: ellipsis; }
+html:root .suite-path a:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 2px; }
+html:root .suite-path a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
+html:root .suite-sep { flex: none; }
+html:root .suite-note { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
+html:root .suite-note::before { content: '·'; margin-right: 4px; }
+html:root .suite-note > .dp-sub { font: inherit; color: inherit; margin: 0; }
+html:root .suite-mark b.suite-title, html:root .suite-mark b.suite-title[style], html:root .suite-mark.dark b.suite-title { display: block; min-width: 0; max-width: 420px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 20px/24px var(--serif); letter-spacing: -.01em; }
+html:root .suite-mark.is-file b.suite-title, html:root .is-file .suite-mark b.suite-title { max-width: 360px; }
+/* A file's title is renamed where it shows */
+html:root .suite-title :is(input.dp-title, .dp-title) { display: block; box-sizing: content-box; height: 22px; min-height: 22px; line-height: 22px; max-width: 100%; margin: 0 0 0 -4px; padding: 0 4px; border: 1px solid transparent; border-radius: 6px; background: transparent; font: inherit; letter-spacing: inherit; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html:root .suite-title input.dp-title:hover { border-color: var(--hair); }
+html:root .suite-title input.dp-title:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; }
 html:root .wordmark { gap: var(--id-gap); }
 
 /* What follows the name keeps the same rhythm */
 html:root .suite-topbar > .crumbs { margin-left: 4px; padding-left: 16px; border-left: 1px solid var(--hair); height: 28px; display: flex; align-items: center; }
 
-/* A file */
+/* The right of every bar: Search on start pages and places, then Messages, Help and you */
+html:root .account-anchor { position: relative; display: inline-flex; align-items: center; flex: none; }
+html:root .account-anchor > .avatar { width: 36px; height: 36px; min-width: 36px; }
+html:root .account-anchor > .menu { top: calc(100% + 6px); right: 0; min-width: 360px; max-width: calc(100vw - 16px); box-sizing: border-box; max-height: calc(100vh - 80px); overflow-y: auto; }
+html:root .menu-apps-list { display: grid; grid-template-columns: 1fr 1fr; gap: 0 4px; padding: 4px 0 8px; margin-bottom: 4px; border-bottom: 1px solid var(--hair); }
+html:root .menu-apps-list > .menu-label { grid-column: 1 / -1; }
+html:root .menu-apps-list > .menu-app { display: flex; align-items: center; gap: 8px; min-height: 30px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html:root .menu-apps-list > .menu-app .app-logo { flex: none; }
+html:root .pml .icon-tool[aria-current='page'] { background: var(--tint, var(--surface)); color: var(--accent-text, var(--ink)); }
+
+/* A file: the same mark, then its tools, primary action last, then Messages, Help and you */
 html:root .dp-bar { gap: var(--id-gap); padding-inline: var(--suite-gutter, 12px); }
-html:root .dp-bar > .dp-home { width: var(--id-icon); height: var(--id-icon); padding: 0; margin: 0; border-radius: 8px; flex: none; }
-html:root .dp-bar > .dp-home :is(.app-logo, svg) { width: var(--id-icon) !important; height: var(--id-icon) !important; }
-html:root .dp-bar > .dp-kind { flex: none; display: grid; place-items: center; width: var(--id-icon); height: var(--id-icon); margin-left: 4px; padding-left: 16px; border-left: 1px solid var(--hair); box-sizing: content-box; }
-html:root .dp-bar > .dp-kind svg { width: 22px; height: 22px; }
-html:root .dp-bar .dp-names { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-width: 0; }
-html:root .dp-bar .dp-names > :is(input.dp-title, .dp-title) { height: 24px; min-height: 24px; padding-block: 0; font: 500 18px/24px var(--serif); letter-spacing: -.01em; color: var(--ink); }
-html:root .dp-bar .dp-sub { margin: 0; font: 12.5px/16px var(--sans); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html:root .dp-bar > .dp-acts { margin-left: auto; gap: 8px; }
+html:root .dp-bar .dp-acts > .dp-slot { display: inline-flex; align-items: center; gap: 8px; }
+
+/* A lesson file: Saved, Actions, SuiteScript, ••• in that order */
+html:root .dp.k-lesson .lf-header-controls > .save-state { order: 0; }
+html:root .dp.k-lesson .lf-header-controls > .lf-ai-tools { order: 1; }
+html:root .dp.k-lesson .lf-header-controls > .lesson-script-menu { order: 2; }
+html:root .dp.k-lesson .lf-header-controls > .lf-lesson-menu { order: 3; }
+/* A design: Saved by the title, then its tools at the right */
+html:root .dp-bar > .dp-acts:has(> .dp-dz-slot) { flex: 1 1 auto; min-width: 0; }
+html:root .dp-bar .dp-acts > .dp-dz-slot { flex: 1 1 auto; min-width: 0; }
+html:root .dp-bar .dp-dz-slot > .dz-top-in { flex: 1 1 auto; display: flex; align-items: center; gap: 8px; min-width: 0; }
+html:root .dp-bar .dp-dz-slot > .dz-top-in > .dz-grow { display: block; flex: 1 1 auto; }
+
+/* The lesson's own buttons: the eye (As a learner), then Add to a class, beside comments and Share */
+html:root .lf-topbar-actions > .lf-view-slot { display: contents; }
+html:root .lf-topbar-actions .as-learner-btn { order: 1; }
+html:root .lf-topbar-actions > :not(.lf-view-slot):not(.dp-share) { order: 2; }
+html:root .lf-topbar-actions .lf-add-class { order: 3; }
+html:root .lf-topbar-actions > .dp-share { order: 4; }
+html:root .as-learner-btn.on { background: #2f2c29; color: #fff; border-color: #2f2c29; }
+
+/* A lesson's main action: Teach live */
+html:root .mode-btn.is-primary:not(.live) { background: var(--accent); border-color: var(--accent); color: var(--on-accent, #fff); }
+html:root .mode-btn.is-primary:not(.live):hover { filter: brightness(.95); }
 
 /* The recording studio */
 html:root .studio-bar { gap: var(--id-gap); }
@@ -39,8 +84,13 @@ html:root .studio-bar > .studio-brand { flex: none; text-decoration: none; color
 html:root .studio-bar > .studio-where { margin-left: 4px; padding-left: 16px; border-left: 1px solid var(--hair); height: 28px; font-size: 14px; color: var(--ink); }
 
 @media (max-width: 700px) {
-  html:root { --id-gap: 10px; }
-  html:root .suite-mark b, html:root .suite-mark b[style], html:root .suite-mark.dark b { font-size: 17px; }
-  html:root .dp-bar > .dp-kind { display: none; }
-  html:root .dp-bar .dp-names > :is(input.dp-title, .dp-title) { font-size: 16px; }
+  html:root { --id-gap: 8px; }
+  html:root .suite-mark b.suite-title, html:root .suite-mark b.suite-title[style], html:root .suite-mark.dark b.suite-title { font-size: 17px; max-width: 46vw; }
+  html:root .suite-path { max-width: 46vw; }
+  html:root .menu-apps-list { grid-template-columns: 1fr; }
+  html:root .account-anchor > .menu { min-width: 0; }
+  /* A file on a phone: the title has its own line, the tools sit under it */
+  html:root .dp > .dp-bar { flex-wrap: wrap; row-gap: 6px; height: auto; min-height: var(--suite-header-height, 64px); max-height: none; overflow: visible; }
+  html:root .dp-bar > .suite-mark { flex: 1 1 100%; }
+  html:root .dp-bar > .dp-acts { flex-wrap: wrap; justify-content: flex-end; }
 }

@@ -8619,7 +8619,7 @@ html:has(.msg), body:has(.msg) { overflow: hidden; overscroll-behavior: none; he
 
 /* Account and app menus: restrained opening and closing transitions.
    Reduced-motion users retain an immediate transition. */
-.topbar .right > .menu, .apps-pop {
+.account-anchor > .menu, .apps-pop {
   transform-origin: top right;
   animation: top-menu-enter 160ms cubic-bezier(.2,.75,.3,1) both;
 }
@@ -8628,7 +8628,7 @@ html:has(.msg), body:has(.msg) { overflow: hidden; overscroll-behavior: none; he
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .topbar .right > .menu, .apps-pop { animation: none; }
+  .account-anchor > .menu, .apps-pop { animation: none; }
 }
 
 /* Keep the full Development Studio name readable in the app launcher. */

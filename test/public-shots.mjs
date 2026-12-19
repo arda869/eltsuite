@@ -39,12 +39,12 @@ const go = async (path, wait = 2500, page = p) => {
 // The editor remembers Screen or Paper; every shot says which it wants.
 const editor = async () => {
   await go(lessonUrl, 2000);
-  const screen = p.getByRole('radio', { name: /^Screen/ });
-  if ((await screen.getAttribute('aria-checked')) !== 'true') { await screen.click(); await p.waitForTimeout(1500); }
+  await p.locator('.task-list').first().waitFor().then(()=>p.evaluate(()=>(localStorage.setItem('ll.sheetView',''),window.dispatchEvent(new CustomEvent('elt:lesson-view',{detail:'screen'})))));
+  await p.waitForTimeout(1500);
   await p.locator('.frame-body .ProseMirror').first().waitFor();
 };
 const task = async (n) => { await p.locator('.task-list .task-row').nth(n).click(); await p.waitForTimeout(1500); };
-const paper = async () => { await p.getByRole('radio', { name: /^Paper/ }).click(); await p.locator('.sh-sheet').first().waitFor(); await p.waitForTimeout(2000); };
+const paper = async () => { await p.locator('.task-list').first().waitFor().then(()=>p.evaluate(()=>(localStorage.setItem('ll.sheetView','1'),window.dispatchEvent(new CustomEvent('elt:lesson-view',{detail:'paper'}))))); await p.locator('.sh-sheet').first().waitFor(); await p.waitForTimeout(2000); };
 const sheet = async (n, page = p) => { const box = await page.locator('.sh-sheet').nth(n).boundingBox(); return page.screenshot({ clip: box }); };
 
 async function toWebp(png, width, quality = 0.86) {

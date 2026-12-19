@@ -32,11 +32,12 @@ import { InstructionPair } from '../editor/InstructionPair';
 import { Loader } from '../components/Loader';
 import { Fragment, lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { draftsFromLesson, draftsFromSelection, type CardDraft } from '../flash/drafts';
 import { doc, getDoc, getDocs, writeBatch, onSnapshot, orderBy, query, updateDoc } from 'firebase/firestore';
 import type { SharedDoc } from '../lib/sharedDocs';
-import { FileLessonMenu, hasCommunicativeActivity } from '../lessons/LessonFile';
+import { LESSON_VIEW_EVENT, type LessonView } from '../lessons/lessonView';
+import { AddToClassButton, FileLessonMenu, hasCommunicativeActivity } from '../lessons/LessonFile';
 import { FileLessonAi, FILE_AI_NEXT } from '../lessons/FileLessonAi';
 import { loadFileSuiteScript, saveFileSuiteScript, type FileSuiteBaseline } from '../lessons/suiteScriptFile';
 import type { JSONContent } from '@tiptap/react';
@@ -687,6 +688,12 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
       /* fine */
     }
   };
+  // Screen or Paper is set by the lesson's own settings (lessonView.ts), not by a switch in the bar.
+  useEffect(() => {
+    const on = (e: Event) => setSheet((e as CustomEvent<LessonView>).detail === 'paper');
+    window.addEventListener(LESSON_VIEW_EVENT, on);
+    return () => window.removeEventListener(LESSON_VIEW_EVENT, on);
+  });
   const [recapOpen, setRecapOpen] = useState(false);
   const [cardDrafts, setCardDrafts] = useState<{ heading: string; drafts: CardDraft[] } | null>(null);
   const navigate = useNavigate();
@@ -1461,21 +1468,13 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
         {saveState}
         {canEdit && <FileLessonAi fileId={file.id} onOwnAi={mode === 'edit' && !phone ? openOwnAi : undefined} selectedTaskId={task && task.kind !== 'section' ? task.id : undefined} beforeOpen={async () => { await flush(); }} onApplied={id => { if (id && id !== 'lesson') { const start = rawTasks.find(t => t.id === 'start'); if (start && id !== 'start' && isBlankTask(start)) void deleteTask(classId, itemId, 'start').catch(() => {}); setSelected(id); } setTaskTry(n => n + 1); }} />}
         {canEdit && mode === 'edit' && <LessonSuiteScriptMenu onLesson={() => openSuiteStructure('activity')} disabled={!tasks.length} />}
-        {sheet && canEdit && mode === 'edit' && canPrint(lessonMode) && <button type="button" className="btn small-btn" onClick={() => void flush().then(ok => { if (ok) setWorksheet(true); })}>Print or PDF</button>}
-        <FileLessonMenu d={file} canEdit={canEdit} hasTasks={tasks.some(t => t.kind !== 'section')} hasCommunicative={tasks.some(t => hasCommunicativeActivity(t.content) || hasCommunicativeActivity(t.instrDoc))} beforeLive={flush} />
+        <FileLessonMenu d={file} canEdit={canEdit} hasTasks={tasks.some(t => t.kind !== 'section')} hasCommunicative={tasks.some(t => hasCommunicativeActivity(t.content) || hasCommunicativeActivity(t.instrDoc))} beforeLive={flush} onWorksheet={canPrint(lessonMode) ? () => void flush().then(ok => { if (ok) setWorksheet(true); }) : undefined} />
       </div>, headerSlot)}
-      {isFile && viewSlot && createPortal(
-        <span className="lf-header-view" role="radiogroup" aria-label="Lesson view">
-          <button type="button" role="radio" aria-checked={mode !== 'preview' && !sheet} className={mode !== 'preview' && !sheet ? 'on' : ''} onClick={() => void changeMode('edit').then(() => setSheet(false))}>Screen</button>
-          <button type="button" role="radio" aria-checked={mode !== 'preview' && sheet} className={mode !== 'preview' && sheet ? 'on' : ''} onClick={() => void changeMode('edit').then(() => setSheet(true))}>Paper</button>
-          {canTryAsLearner(lessonMode) && <button type="button" role="radio" aria-checked={mode === 'preview'} className={mode === 'preview' ? 'on' : ''} onClick={() => void changeMode('preview')}>As a learner</button>}
-        </span>, viewSlot)}
-      {!isFile && <TopBar>
-        <nav aria-label="Breadcrumb" className="crumbs">
-          <Link to={`/class/${classId}`}>{c?.name ?? 'Class'}</Link>
-          <span aria-hidden="true">/</span>
-          <span className="here">{item?.title ?? '…'}</span>
-        </nav>
+      {isFile && file && viewSlot && createPortal(<>
+        {canTryAsLearner(lessonMode) && <IconBtn icon="revealAll" label="As a learner" className="as-learner-btn" active={mode === 'preview'} onClick={() => void changeMode(mode === 'preview' ? 'edit' : 'preview')} />}
+        {profile?.role === 'teacher' && <AddToClassButton d={file} hasTasks={tasks.some(t => t.kind !== 'section')} />}
+      </>, viewSlot)}
+      {!isFile && <TopBar file title={item?.title ?? '…'} path={[{ label: 'Classes', to: '/classes' }, { label: c?.name ?? 'Class', to: `/class/${classId}` }]}>
           {teachScreen ? <>{!teachOverTask && teachStatus}{status !== 'saved' && saveState}</> : saveState}
         <span className="icon-row tb-icons">
         {c && !viewer && <TeacherLiveVideo c={c} live={live} teachingHere={teachingHere} groupSets={groupSets} itemId={itemId} />}
@@ -1558,25 +1557,14 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
         </span>
         <span className="topbar-right">
           {offlineBusy && <span role="status">Preparing offline lesson…</span>}
-          {!viewer && !phone && mode === 'edit' && !teachingHere && (
-            <span className="sh-switch sh-view" role="radiogroup" aria-label="View">
-              <button type="button" role="radio" aria-checked={!sheet} className={!sheet ? 'on' : ''} onClick={() => setSheet(false)} data-tip="The lesson as learners see it on a screen" aria-label="Screen: the lesson on screen">
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="12" rx="2" /><path d="M9 20h6M12 16.5V20" /></svg>
-              </button>
-              <button type="button" role="radio" aria-checked={sheet} className={sheet ? 'on' : ''} onClick={() => setSheet(true)} data-tip="The lesson on paper: A4 pages, one column" aria-label="Paper: the lesson as printed pages">
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M7 3h7.5L19 7.5V21H7z" /><path d="M14.5 3v4.5H19M10 12h6M10 15.5h6M10 9h2" /></svg>
-              </button>
-            </span>
-          )}
-          {sheet && !viewer && !phone && mode === 'edit' && !teachingHere && canPrint(lessonMode) && (
-            <button type="button" className="btn small-btn" onClick={() => void flush().then(ok => { if (ok) setWorksheet(true); })}>
-              Print or PDF
-            </button>
+          {!viewer && !teachingHere && canTryAsLearner(lessonMode) && (
+            <IconBtn icon="revealAll" label="As a learner" className="as-learner-btn" active={mode === 'preview'} onClick={() => void changeMode(mode === 'preview' ? 'edit' : 'preview')} />
           )}
           {viewer ? (
             teachingHere && <span className="hint">{live?.teacherName} is teaching</span>
           ) : (
             <ModeMenu
+              primary
               mode={mode === 'present' ? 'teach' : mode}
               noEdit={phone}
               noTeach={item?.type !== 'lesson'}

@@ -79,7 +79,7 @@ const shots = {
   // Teaching the lesson live: learners' answers to the lead-in question arrive in the live panel.
   async teach() {
     await go(`/class/${demo.classId}/lesson/${demo.itemId}`, 5000);
-    await click('Editing');
+    await click('Teach live');
     await p.getByRole('menuitemradio', { name: /Teaching/ }).click();
     await p.waitForTimeout(800);
     await p.getByRole('switch', { name: 'Start teaching' }).click().catch(() => {});
@@ -139,7 +139,7 @@ const shots = {
   async worksheet() {
     await p.setViewportSize({ width: 1440, height: 900 });
     await go(`/class/${demo.classId}/lesson/${demo.itemId}`, 5000);
-    await p.getByRole('radio', { name: /Paper: the lesson as printed pages/ }).click();
+    await p.locator('.task-list').first().waitFor().then(()=>p.evaluate(()=>(localStorage.setItem('ll.sheetView','1'),window.dispatchEvent(new CustomEvent('elt:lesson-view',{detail:'paper'})))));
     await p.waitForTimeout(3000);
     await quiet();
   },
@@ -148,7 +148,7 @@ const shots = {
   async paper() {
     await p.setViewportSize({ width: 1440, height: 2000 });
     await go(`/class/${demo.classId}/lesson/${demo.itemId}`, 5000);
-    await p.getByRole('radio', { name: /Paper: the lesson as printed pages/ }).click();
+    await p.locator('.task-list').first().waitFor().then(()=>p.evaluate(()=>(localStorage.setItem('ll.sheetView','1'),window.dispatchEvent(new CustomEvent('elt:lesson-view',{detail:'paper'})))));
     await p.waitForTimeout(1500);
     await p.locator('.sh-desk').click({ position: { x: 6, y: 6 } });
     await p.waitForTimeout(1500);
@@ -168,7 +168,7 @@ const shots = {
     // Printing is for face-to-face lessons; older lessons are online.
     await p.evaluate(({ classId, itemId }) => { const fs = JSON.parse(localStorage.getItem('mockfs')); fs[`classes/${classId}/items/${itemId}`].mode = 'f2f'; localStorage.setItem('mockfs', JSON.stringify(fs)); }, demo);
     await go(`/class/${demo.classId}/lesson/${demo.itemId}`, 5000);
-    await p.getByRole('radio', { name: /Paper: the lesson as printed pages/ }).click();
+    await p.locator('.task-list').first().waitFor().then(()=>p.evaluate(()=>(localStorage.setItem('ll.sheetView','1'),window.dispatchEvent(new CustomEvent('elt:lesson-view',{detail:'paper'})))));
     await p.waitForTimeout(1500);
     await click('Print or PDF');
     await p.waitForTimeout(5000);

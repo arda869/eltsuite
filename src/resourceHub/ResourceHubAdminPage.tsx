@@ -42,7 +42,7 @@ export function ResourceHubAdminPage() {
   const [params] = useSearchParams();
   if (isSuper === null) return <Loader full label="Checking Resource Hub access" />;
   if (!user || !isSuper) return <div className="shell rhe-shell"><TopBar /><main className="rhe-denied"><h1>Resource Hub</h1><p>Only ELT Suite super admins can publish to the Resource Hub.</p><Link to="/resource-hub">Back to the Resource Hub</Link></main></div>;
-  return <div className="shell rhe-shell"><TopBar><nav className="rhe-top"><Link to="/resource-hub">Resource Hub</Link><span>/</span><Link to="/resource-hub/admin">Publishing</Link></nav></TopBar><main className="rhe-main">{id ? <LinkedResource key={id} id={id} uid={user.uid} /> : params.get('source') === 'otp-002' ? <StaticKitEditor /> : params.get('collection') ? <CollectionEditor id={params.get('collection') as HubCollectionId} uid={user.uid} /> : <EditorIndex uid={user.uid} />}</main></div>;
+  return <div className="shell rhe-shell"><TopBar title="Publishing" path={[{ label: 'Resource Hub', to: '/resource-hub' }]} /><main className="rhe-main">{id ? <LinkedResource key={id} id={id} uid={user.uid} /> : params.get('source') === 'otp-002' ? <StaticKitEditor /> : params.get('collection') ? <CollectionEditor id={params.get('collection') as HubCollectionId} uid={user.uid} /> : <EditorIndex uid={user.uid} />}</main></div>;
 }
 
 /** Your standalone lessons in My Files, to publish one to the Resource Hub. */

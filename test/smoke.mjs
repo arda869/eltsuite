@@ -298,17 +298,18 @@ const J = {
       const spill = [...top.querySelectorAll('*')].some(e => e.getBoundingClientRect().width && e.getBoundingClientRect().right > innerWidth + 1);
       return { where, off, right, h: Math.round(top.getBoundingClientRect().height), spill };
     }, where);
-    const check = (r, oneLine = true) => {
+    const check = (r, oneLine = true, file = false) => {
       if (r.off.length) throw Error(`${r.where}: every control in the top bar should be 36 px: ${r.off.join(', ')}`);
-      if (r.right.join(' ') !== 'sp-launch pml help-menu apps avatar') throw Error(`${r.where}: the right of the bar should be Search, Messages, Help, Apps, you: ${r.right.join(' ')}`);
+      // Places have Search; inside a file or lesson, only Messages, Help and you (Ctrl+K still searches). No Apps button anywhere.
+      if (r.right.join(' ') !== (file ? 'pml help-menu account-anchor' : 'sp-launch pml help-menu account-anchor')) throw Error(`${r.where}: the right of the bar should be ${file ? '' : 'Search, '}Messages, Help, you: ${r.right.join(' ')}`);
       if (oneLine && r.h > 64) throw Error(`${r.where}: the top bar should be one line, 64 px (${r.h}).`);
       if (r.spill) throw Error(`${r.where}: something in the top bar runs off the screen.`);
     };
     await s.p.goto(`${BASE}/`); await s.p.locator('.suite-topbar .avatar').waitFor(); check(await bar('Home'));
     await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`); await s.p.locator('.frame-body').first().waitFor();
-    const lesson = await bar('Classes lesson'); check(lesson);
+    const lesson = await bar('Classes lesson'); check(lesson, true, true);
     if (await s.p.locator('.suite-topbar .ts-ctl').count()) throw Error('Text size should be in your menu, not a button in the bar.');
-    if (!await s.p.locator('.suite-topbar .crumbs + .save-state').count()) throw Error('Saved should sit beside the lesson name.');
+    if (!await s.p.locator('.suite-topbar .suite-mark + .save-state').count()) throw Error('Saved should sit beside the lesson name.');
     // Text size and reading, from your menu.
     await s.p.locator('.suite-topbar .avatar').click();
     await s.p.getByRole('menuitem', { name: 'Text size and reading' }).click();
@@ -325,8 +326,8 @@ const J = {
     for (const width of [1440, 1024]) {
       await s.p.setViewportSize({ width, height: 900 });
       await s.p.goto(`${BASE}/doc/bar-file`);
-      await s.p.locator('.lf-header-view').waitFor();
-      check(await bar(`Lesson file at ${width}`));
+      await s.p.locator('.lf-header-controls').waitFor();
+      check(await bar(`Lesson file at ${width}`), true, true);
     }
     return s;
   },
@@ -383,7 +384,8 @@ const J = {
     if (await s.p.locator('.msgs-btn, .dock-faces, .dock-bar .dock-win').count()) throw Error('Messages should hide while you teach live.');
     await s.p.goto(`${BASE}/rooms`);
     await s.p.waitForLoadState('networkidle');
-    if (await s.p.locator('.msgs-btn, .dock-faces, .dock-bar .dock-win').count()) throw Error('Messages should hide in Rooms.');
+    // Rooms is a place like any other: Messages is in its bar.
+    await s.p.locator('.suite-topbar .msgs-btn').waitFor({ timeout: 10000 }).catch(() => { throw Error('Rooms should have the Messages button in its bar.'); });
     return s;
   },
   'Confirmations name what goes, end “You can’t undo this.” and the button names the action': async b => {
@@ -803,63 +805,36 @@ const J = {
       if(Math.abs(before.height-after.height)>0.5||Math.abs(titleBefore.width-titleAfter.width)>0.5)throw Error('Hover changed the row or title dimensions');
     }
     await s.p.mouse.move(0,0);
-    const appsButton=s.p.getByRole('button',{name:'Apps',exact:true});
-    const appsHit=await appsButton.evaluate(el=>{const r=el.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;return {x,y,viewport:innerWidth,hit:el===document.elementFromPoint(x,y)||el.contains(document.elementFromPoint(x,y))};});
-    if(!appsHit.hit)throw Error('Apps button is obscured at tablet width: '+JSON.stringify(appsHit));
-    await appsButton.click();
-    await s.p.getByRole('searchbox',{name:'Find an app',exact:true}).fill('companion');
-    await s.p.getByRole('menuitem',{name:'Teacher’s Companion',exact:true}).waitFor();
-    if(await s.p.locator('.apps-pop [role=menuitem]').count()!==1)throw Error('App search did not filter destinations');
-    await s.p.getByRole('searchbox',{name:'Find an app',exact:true}).fill('linguistics');
-    await s.p.getByText('No apps match your search.').waitFor();
-    await axe(s.p,'Filtered application launcher',A11Y_FOUND);
-    await s.p.getByRole('button',{name:'Close apps menu'}).last().click();
+    // There is no Apps button: every app is listed in your menu (the avatar), on every screen.
+    if(await s.p.getByRole('button',{name:'Apps',exact:true}).count())throw Error('The bar still has an Apps button');
+    const accountHit=await s.p.locator('.suite-topbar .avatar').evaluate(el=>{const r=el.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;return {x,y,viewport:innerWidth,hit:el===document.elementFromPoint(x,y)||el.contains(document.elementFromPoint(x,y))};});
+    if(!accountHit.hit)throw Error('Your menu is obscured at tablet width: '+JSON.stringify(accountHit));
+    await s.p.locator('.suite-topbar .avatar').click();
+    const apps=s.p.getByRole('group',{name:'Apps',exact:true});
+    await apps.getByRole('menuitem',{name:'Teacher’s Companion',exact:true}).waitFor();
+    await axe(s.p,'Apps in your menu',A11Y_FOUND);
+    await s.p.keyboard.press('Escape');
     await s.p.goto(BASE+'/');
     for (const width of [320,390]) {
       await s.p.setViewportSize({width,height:720});
-      await s.p.getByRole('button',{name:'Apps',exact:true}).click();
-      const panel=s.p.locator('.apps-pop');
-      await panel.waitFor();
-      const fit=await panel.evaluate((el)=>{const r=el.getBoundingClientRect();return r.left>=-1&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1&&el.scrollWidth<=el.clientWidth+1;});
-      if(!fit)throw Error(`Apps menu does not fit ${width}px phone`);
-      if(await s.p.evaluate(()=>document.body.style.overflow)!=='hidden')throw Error('Page scroll remains active behind mobile apps menu');
-      if(await panel.evaluate(el=>el.scrollTop)>1)throw Error('Apps menu did not open at the first group');
-      const firstGroup=await s.p.locator('.apps-g').first().locator('.apps-h').innerText();
-      if(!['teach and organise','learning'].includes(firstGroup.toLowerCase()))throw Error('Teaching apps are missing from the launcher: '+firstGroup);
-      await s.p.waitForTimeout(250);
-      if(await panel.evaluate(el=>el.scrollTop)>1)throw Error('Apps menu moved away from the first group');
-      const headingFit=await s.p.locator('.apps-g').first().evaluate(el=>{const box=el.getBoundingClientRect(),search=el.closest('.apps-pop').querySelector('.apps-search').getBoundingClientRect(),pop=el.closest('.apps-pop'),menu=el.parentElement,s=getComputedStyle(menu);return {top:box.top,searchBottom:search.bottom,popScroll:pop.scrollTop,scrollTop:el.closest('.apps-scroll').scrollTop,windowScroll:scrollY,htmlScroll:document.documentElement.scrollTop,bodyScroll:document.body.scrollTop,menuTop:menu.getBoundingClientRect().top,menuTranslate:s.translate,menuOffsetParent:menu.offsetParent?.className};});
-      if(headingFit.top<headingFit.searchBottom-2)throw Error('Teaching apps group is hidden above the search field: '+JSON.stringify(headingFit));
-      const search=s.p.getByRole('searchbox',{name:'Find an app',exact:true});await search.focus();
-      const rings=await search.evaluate(el=>({border:getComputedStyle(el).borderWidth,outline:getComputedStyle(el).outlineWidth,parent:getComputedStyle(el.parentElement).borderWidth}));
-      if(rings.border!=='0px'||rings.outline!=='0px'||rings.parent==='0px')throw Error('Apps search has duplicate focus rectangles: '+JSON.stringify(rings));
-      await s.p.screenshot({path:`/tmp/eltsuite-apps-menu-${width}.png`});
-      await axe(s.p,`Apps menu at ${width}px`,A11Y_FOUND);
-      await s.p.getByRole('button',{name:'Close apps menu'}).last().click();
-      if(await s.p.evaluate(()=>document.body.style.overflow)==='hidden')throw Error('Page scroll remains locked after closing apps menu');
+      await s.p.locator('.suite-topbar .avatar').click();
+      const menu=s.p.locator('.account-anchor > .menu');
+      await menu.waitFor();
+      const fit=await menu.evaluate((el)=>{const r=el.getBoundingClientRect();return r.left>=-1&&r.right<=innerWidth+1&&el.scrollWidth<=el.clientWidth+1;});
+      if(!fit)throw Error(`Your menu with the apps does not fit a ${width}px phone`);
+      await axe(s.p,`Apps in your menu at ${width}px`,A11Y_FOUND);
+      await s.p.keyboard.press('Escape');
     }
-    await s.p.evaluate(()=>document.documentElement.dataset.theme='dark');
-    await s.p.getByRole('button',{name:'Apps',exact:true}).click();
-    await s.p.waitForTimeout(250);
-    await s.p.screenshot({path:'/tmp/eltsuite-apps-menu-dark.png'});
-    await axe(s.p,'Apps menu in dark mode',A11Y_FOUND);
-    await s.p.keyboard.press('Escape');
-    if(await s.p.locator('.apps-pop').count())throw Error('Escape did not close the apps menu');
-    await s.p.evaluate(()=>document.documentElement.dataset.theme='light');
-    await s.p.getByRole('button',{name:'Apps',exact:true}).click();
-    await s.p.locator('.apps-scrim').click({position:{x:4,y:4}});
-    if(await s.p.locator('.apps-pop').count())throw Error('Tapping outside did not close the apps menu');
-    await s.p.getByRole('button',{name:'Apps',exact:true}).click();
-    await s.p.getByRole('searchbox',{name:'Find an app',exact:true}).fill('My Files');
-    await s.p.getByRole('menuitem',{name:'My Files',exact:true}).click();
+    await s.p.locator('.suite-topbar .avatar').click();
+    await s.p.getByRole('group',{name:'Apps',exact:true}).getByRole('menuitem',{name:'My Files',exact:true}).click();
     await s.p.waitForURL('**/my-files');
-    if(await s.p.locator('.apps-pop').count())throw Error('Apps menu stayed open after navigation');
+    if(await s.p.locator('.account-anchor > .menu').count())throw Error('Your menu stayed open after going to an app');
     return s;
   },
   'Reserved shortcuts and device choices stay with their teacher': async b => {
     const s = await session(b);
     await s.p.goto(BASE + '/');
-    await s.p.getByRole('button', { name: 'Apps', exact: true }).waitFor();
+    await s.p.getByRole('button', { name: 'Account', exact: true }).waitFor();
     const result = await s.p.evaluate(async () => {
       const shortcuts = await import('/src/lib/shortcuts.ts');
       const status = await import('/src/lib/status.tsx');
@@ -950,7 +925,7 @@ const J = {
       return d;
     });
     await s.p.goto(`${BASE}/class/${demo.classId}/lesson/${demo.itemId}?as=teacher`);
-    await s.p.getByRole('radio', { name: 'Paper: the lesson as printed pages' }).click();
+    await s.p.locator('.task-list').first().waitFor().then(()=>s.p.evaluate(()=>(localStorage.setItem('ll.sheetView','1'),window.dispatchEvent(new CustomEvent('elt:lesson-view',{detail:'paper'})))));
     await s.p.getByRole('button', { name: 'SuiteScript source check', exact: false }).first().click();
     const field = s.p.locator('.task-editor .ProseMirror').first();
     await field.waitFor();
@@ -1534,7 +1509,7 @@ const J = {
     if(labels.join(',')!=='1,2,3')throw Error('Editor picture numbers are not sequential: '+labels);
     const tops=await s.p.locator('.task-editor .pic-caption').evaluateAll(xs=>xs.map(x=>x.getBoundingClientRect().top));
     if(Math.max(...tops)-Math.min(...tops)>2)throw Error('Picture descriptions are not aligned: '+tops);
-    await s.p.getByRole('radio',{name:'Paper: the lesson as printed pages'}).click();
+    await s.p.locator('.task-list').first().waitFor().then(()=>s.p.evaluate(()=>(localStorage.setItem('ll.sheetView','1'),window.dispatchEvent(new CustomEvent('elt:lesson-view',{detail:'paper'})))));
     await s.p.locator('.sh-left .sh-hit').first().waitFor();
     const sheetCaptions=await s.p.evaluate(()=>{
       const root=document.querySelector('.sh-left .sh-hit > div')?.shadowRoot;
@@ -1544,11 +1519,11 @@ const J = {
     if(Math.max(...sheetCaptions.map(c=>c.box.top))-Math.min(...sheetCaptions.map(c=>c.box.top))>2)throw Error('Worksheet picture descriptions are not aligned: '+JSON.stringify(sheetCaptions));
     if(sheetCaptions.some(c=>parseFloat(c.style.font)<16||c.style.color!=='rgb(57, 53, 47)'))throw Error('Worksheet picture descriptions are too faint: '+JSON.stringify(sheetCaptions));
     await s.p.locator('.sh-left').screenshot({path:'outputs/picture-worksheet-preview.png'});
-    await s.p.getByRole('radio',{name:'Screen: the lesson on screen'}).click();
+    await s.p.locator('.task-list').first().waitFor().then(()=>s.p.evaluate(()=>(localStorage.setItem('ll.sheetView',''),window.dispatchEvent(new CustomEvent('elt:lesson-view',{detail:'screen'})))));
     await s.p.locator('.task-editor .pic-caption').first().fill('A longer picture description that wraps onto several lines');
     const wrappedTops=await s.p.locator('.task-editor .pic-caption').evaluateAll(xs=>xs.map(x=>x.getBoundingClientRect().top));
     if(Math.max(...wrappedTops)-Math.min(...wrappedTops)>2)throw Error('Wrapped descriptions start at different heights: '+wrappedTops);
-    await s.p.getByRole('radio',{name:'Paper: the lesson as printed pages'}).click();
+    await s.p.locator('.task-list').first().waitFor().then(()=>s.p.evaluate(()=>(localStorage.setItem('ll.sheetView','1'),window.dispatchEvent(new CustomEvent('elt:lesson-view',{detail:'paper'})))));
     const boxes=await s.p.locator('.task-editor .pic-caption').evaluateAll(xs=>xs.map(x=>({caption:x.getBoundingClientRect().toJSON(),wrapper:x.closest('.node-picture').getBoundingClientRect().toJSON()})));
     for(let i=0;i<boxes.length;i++){
       const {caption,wrapper}=boxes[i];
@@ -2799,7 +2774,7 @@ const J = {
     const p=s.p;
     await p.goto(`${BASE}/class/${demo.classId}/lesson/${demo.itemId}`);
     await p.locator('.frame-body .ProseMirror').first().waitFor();
-    const screen=p.getByRole('radio',{name:/^Screen/});if((await screen.getAttribute('aria-checked'))!=='true')await screen.click();
+    await p.locator('.task-list').first().waitFor().then(()=>p.evaluate(()=>(localStorage.setItem('ll.sheetView',''),window.dispatchEvent(new CustomEvent('elt:lesson-view',{detail:'screen'})))));
     await p.locator('.task-list .task-row').nth(1).click();
     await p.locator('.instr-wrap .ProseMirror').first().waitFor();
     // A link in the instruction: select “Task 1” and link it to the first task.
@@ -2946,7 +2921,7 @@ const J = {
     const demo=await p.evaluate(async()=>(await import('/test/public-shots-seed.ts')).seedPublicShots());
     await p.goto(`${BASE}/class/${demo.classId}/lesson/${demo.itemId}`);
     await p.locator('.frame-body .ProseMirror').first().waitFor();
-    const screen=p.getByRole('radio',{name:/^Screen/});if((await screen.getAttribute('aria-checked'))!=='true')await screen.click();
+    await p.locator('.task-list').first().waitFor().then(()=>p.evaluate(()=>(localStorage.setItem('ll.sheetView',''),window.dispatchEvent(new CustomEvent('elt:lesson-view',{detail:'screen'})))));
     if(await p.getByRole('button',{name:'Edit task'}).count())await p.getByRole('button',{name:'Edit task'}).first().click();
     await p.locator('.ProseMirror[aria-label=Task]').first().evaluate(el=>{el.editor.chain().focus('end').insertContent({type:'paragraph',content:[{type:'picture',attrs:{src:'/shots/h1-laptop.webp',w:300}}]}).run();});
     const pic=p.locator('.pic-node .pic').last();await pic.scrollIntoViewIfNeeded();await pic.click();
@@ -3012,7 +2987,7 @@ const J = {
       localStorage.setItem('mockfs',JSON.stringify(fs));},demo);
     await p.goto(`${BASE}/class/${demo.classId}/lesson/${demo.itemId}`);
     await p.locator('.task-row').first().waitFor();
-    await p.getByRole('radio',{name:/^Paper/}).click();
+    await p.locator('.task-list').first().waitFor().then(()=>p.evaluate(() => (localStorage.setItem('ll.sheetView','1'),window.dispatchEvent(new CustomEvent('elt:lesson-view',{detail:'paper'})))));
     const page=()=>p.evaluate(()=>[...document.querySelectorAll('.sh-hit > div')].map(e=>e.shadowRoot?.textContent||'').join(' '));
     await p.locator('.task-row.variant-row').filter({hasText:'Version B'}).first().click();
     await p.waitForFunction(()=>[...document.querySelectorAll('.sh-hit > div')].some(e=>e.shadowRoot?.textContent?.includes('Only learner B sees this sentence.')),null,{timeout:10000}).catch(()=>{throw Error('Selecting Version B does not show it on the page')});
@@ -3020,7 +2995,7 @@ const J = {
     if(first!=='ws-vsign')throw Error('The B mark is not at the start of the instruction line: '+first);
     // Lesson-wide: with B chosen, the page shows every activity's B version, and printing starts on Worksheet B.
     await p.waitForFunction(()=>[...document.querySelectorAll('.sh-hit > div')].some(e=>e.shadowRoot?.textContent?.includes('The second B sentence.')),null,{timeout:10000}).catch(()=>{throw Error('Choosing B does not show the B version of every activity on the page')});
-    await p.getByRole('button',{name:'Print or PDF',exact:true}).click();
+    await p.getByRole('button',{name:'More: groups, export, shortcuts'}).click();await p.getByRole('menuitem',{name:/^Worksheet/}).click();
     const ws=p.getByRole('dialog',{name:'Worksheet'});await ws.waitFor();
     if(await ws.getByRole('radio',{name:'Worksheet B',exact:true}).getAttribute('aria-checked')!=='true')throw Error('Printing should start on Worksheet B when B is chosen');
     await ws.getByRole('radio',{name:'Worksheet A',exact:true}).click();
@@ -3053,7 +3028,7 @@ const J = {
     await p.locator('.task-row').first().click();
     await p.waitForFunction(()=>![...document.querySelectorAll('.sh-hit > div')].some(e=>e.shadowRoot?.textContent?.includes('Only learner B sees this sentence.')),null,{timeout:10000}).catch(()=>{throw Error('Selecting the main task still shows Version B')});
     // A task with no versions can still refer to Learner B.
-    await p.getByRole('radio',{name:/^Screen/}).click();
+    await p.locator('.task-list').first().waitFor().then(()=>p.evaluate(()=>(localStorage.setItem('ll.sheetView',''),window.dispatchEvent(new CustomEvent('elt:lesson-view',{detail:'screen'})))));
     await p.locator('.task-row').filter({hasText:'What do you think?'}).first().click();
     await p.locator('.instr-wrap .ProseMirror').first().click();await p.keyboard.press('End');
     await p.locator('.instr-bar').first().getByRole('button',{name:'Refer to another activity or to Learner A or B'}).click();
@@ -3549,10 +3524,10 @@ const J = {
     const result = await s.p.locator('#result').innerText();
     if (result.includes('FAIL')) throw new Error(result);
     await s.p.goto(BASE + '/archive');
-    await s.p.getByRole('button', { name: 'Apps', exact: true }).click();
-    await see(s.p, '.apps-pop a[role="menuitem"]:has-text("My Files")', 'My Files in the app launcher');
-    if (await s.p.locator('.apps-pop a[href="/library"]').count()) throw new Error('Organisation library still appears as a separate app.');
-    if (await s.p.locator('.apps-pop a[href="/my-files"]').innerText().then((text) => !text.includes('My Files'))) throw new Error('The My Files app still has its old name.');
+    await s.p.locator('.suite-topbar .avatar').click();
+    await see(s.p, '.menu-apps-list a[role="menuitem"]:has-text("My Files")', 'My Files in the apps in your menu');
+    if (await s.p.locator('.menu-apps-list a[href="/library"]').count()) throw new Error('Organisation library still appears as a separate app.');
+    if (await s.p.locator('.menu-apps-list a[href="/my-files"]').innerText().then((text) => !text.includes('My Files'))) throw new Error('The My Files app still has its old name.');
     await s.p.keyboard.press('Escape');
     await see(s.p, 'nav[aria-label="My Files"] button:has-text("Personal Files")', 'personal files in the sidebar').catch(async (e) => { throw new Error(e.message + ' ' + s.errors.join(';') + ' ' + (await s.p.locator('body').innerText()).slice(0, 1000)); });
     await s.p.getByRole('button', { name: 'Recycle bin', exact: true }).click();
@@ -3596,8 +3571,8 @@ const J = {
     await s.p.goto(BASE + '/library?f=drive-demo');
     await see(s.p, 'nav[aria-label="Harbour School Files"]', 'libraries inside My Files');
     await see(s.p, '.ma-main h1', 'the selected organisation folder');
-    await s.p.getByRole('button', { name: 'Apps', exact: true }).click();
-    if (await s.p.locator('.apps-pop a[href="/library"]').count()) throw new Error('Organisation accounts still have a separate Library app.');
+    await s.p.locator('.suite-topbar .avatar').click();
+    if (await s.p.locator('.menu-apps-list a[href="/library"]').count()) throw new Error('Organisation accounts still have a separate Library app.');
     await s.p.keyboard.press('Escape');
     await axe(s.p, 'Unified Files library', A11Y_FOUND);
     return s;
@@ -3636,18 +3611,23 @@ const J = {
       await s.p.getByRole('button', { name: '+ New', exact: true }).click();
       const [tab] = await Promise.all([s.ctx.waitForEvent('page'), s.p.locator('.ctx-item').filter({ hasText: new RegExp('^' + label) }).click()]);
       await tab.waitForLoadState();
-      await see(tab, '.lf-header-view', 'the lesson views');
+      await see(tab, '.lf-header-controls', 'the lesson’s bar');
       return tab;
     };
     const online = await open('Online lesson');
-    await see(online, '.lf-header-view [role=radio]:text-is("As a learner")', 'As a learner in an online lesson');
-    await online.getByRole('radio', { name: 'Paper', exact: true }).click();
-    if (await online.getByRole('button', { name: 'Print or PDF', exact: true }).count()) throw new Error('An online lesson should not offer Print or PDF.');
+    await see(online, '.lf-topbar-actions button[aria-label="As a learner"]', 'As a learner in an online lesson');
+    // Paper is set by the lesson (no switch in the bar); the worksheet is in •••, only for lessons that are printed.
+    await online.locator('.task-list').first().waitFor().then(()=>online.evaluate(() => (localStorage.setItem('ll.sheetView','1'),window.dispatchEvent(new CustomEvent('elt:lesson-view',{detail:'paper'})))));
+    await online.locator('.lf-lesson-menu').click();
+    if (await online.getByRole('menuitem', { name: /^Worksheet/ }).count()) throw new Error('An online lesson should not offer the worksheet.');
+    await online.keyboard.press('Escape');
     await online.close();
     const f2f = await open('Face-to-face lesson');
-    if (await f2f.locator('.lf-header-view [role=radio]:text-is("As a learner")').count()) throw new Error('A face-to-face lesson has no As a learner view.');
-    await f2f.getByRole('radio', { name: 'Paper', exact: true }).click();
-    await see(f2f, 'button:text-is("Print or PDF")', 'Print or PDF in a face-to-face lesson');
+    if (await f2f.locator('.lf-topbar-actions button[aria-label="As a learner"]').count()) throw new Error('A face-to-face lesson has no As a learner view.');
+    await f2f.locator('.task-list').first().waitFor().then(()=>f2f.evaluate(() => (localStorage.setItem('ll.sheetView','1'),window.dispatchEvent(new CustomEvent('elt:lesson-view',{detail:'paper'})))));
+    await f2f.locator('.lf-lesson-menu').click();
+    await f2f.getByRole('menuitem', { name: /^Worksheet/ }).waitFor();
+    await f2f.keyboard.press('Escape');
     // The mode is switched later with one control, under the lesson's title (SOW-002: no copy of it
     // in the Lesson menu any more).
     if (await f2f.locator('.lf-lesson-menu').count()) {
@@ -3656,7 +3636,7 @@ const J = {
       await f2f.keyboard.press('Escape');
     }
     await f2f.locator('.lesson-mode-switch').getByRole('radio', { name: 'Online', exact: true }).click();
-    await see(f2f, '.lf-header-view [role=radio]:text-is("As a learner")', 'As a learner after switching to online');
+    await see(f2f, '.lf-topbar-actions button[aria-label="As a learner"]', 'As a learner after switching to online');
     await f2f.close();
     await s.p.goto(`${BASE}/my-files`);
     await s.p.getByRole('radio', { name: 'List', exact: true }).click();
@@ -3773,7 +3753,7 @@ const J = {
     await p.locator('.sx-tools').waitFor();
     const video = await zones();
     check(video, 'Video editor');
-    if (video.app !== 'Video editor' || video.list.map((t) => t.name).join('|') !== 'Shortcuts|Save project|Export|Done' || !video.list[3].primary || !video.list[2].menu) throw Error('Video editor tools: ' + JSON.stringify(video));
+    if (video.app !== 'Video editor' || video.list.map((t) => t.name).join('|') !== 'Shortcuts|Save project|Export' || !video.list[2].primary || !video.list[2].menu) throw Error('Video editor tools: ' + JSON.stringify(video));
     // Where you are: the save state sits by the video's name, not halfway across the bar.
     const statusGap = await p.evaluate(() => {
       const input = document.querySelector('.sx-bar .sx-name'), cs = getComputedStyle(input), c = document.createElement('canvas').getContext('2d');
@@ -3849,7 +3829,7 @@ const J = {
     }
     await bar.getByText(/^\d+ of \d+ in this lesson$/).waitFor();
     // Zones: where you are, then the class's tools, then the mode menu, then your things.
-    const order = await p.evaluate(() => { const x = (sel) => document.querySelector('.suite-topbar ' + sel)?.getBoundingClientRect().left ?? -1; return [x('.crumbs'), x('.tb-online'), x('.tb-sync'), x('.timer-ctl'), x('.tb-teach .menu-anchor'), x('.mode-btn'), x('.sp-launch')]; });
+    const order = await p.evaluate(() => { const x = (sel) => document.querySelector('.suite-topbar ' + sel)?.getBoundingClientRect().left ?? -1; return [x('.suite-mark'), x('.tb-online'), x('.tb-sync'), x('.timer-ctl'), x('.tb-teach .menu-anchor'), x('.mode-btn'), x('.help-menu')]; });
     if (order.some((v) => v < 0) || order.some((v, i) => i && v <= order[i - 1])) throw Error('The teaching bar is not in board order: ' + order.join(', '));
     const overflow = await p.evaluate(() => [...document.querySelector('.suite-topbar').querySelectorAll('*')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && r.right > innerWidth + 1; }).map((e) => e.className).slice(0, 3));
     if (overflow.length) throw Error('The teaching bar runs off the screen: ' + overflow.join(', '));
@@ -3857,7 +3837,7 @@ const J = {
     for (const width of [1366, 1280, 1200]) {
       await p.setViewportSize({ width, height: 900 });
       await p.waitForTimeout(150);
-      const cut = await p.evaluate(() => { const c = document.querySelector('.suite-topbar .crumbs'); return c.scrollWidth - c.clientWidth; });
+      const cut = await p.evaluate(() => { const c = document.querySelector('.suite-topbar .suite-title'); return c.scrollWidth - c.clientWidth; });
       if (cut > 1) throw Error(`At ${width} px the teaching bar cuts ${cut} px off where you are (the class and lesson name)`);
       const off = await p.evaluate(() => [...document.querySelector('.suite-topbar').querySelectorAll('*')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && r.right > innerWidth + 1; }).map((e) => e.className).slice(0, 3));
       if (off.length) throw Error(`At ${width} px the teaching bar runs off the screen: ` + off.join(', '));
@@ -4146,7 +4126,7 @@ const J = {
     const title = d.locator('input.dp-title');
     await title.fill('Sound notes');
     await title.press('Enter');
-    const compact = await title.evaluate((el) => el.getBoundingClientRect().width < el.parentElement.getBoundingClientRect().width);
+    const compact = await title.evaluate((el) => el.getBoundingClientRect().width < el.closest('.dp-bar').getBoundingClientRect().width / 2);
     if (!compact) throw new Error('The title input stretches across its header.');
     const text = d.getByRole('textbox', { name: 'Document text', exact: true });
     await text.click();
@@ -4366,7 +4346,7 @@ const J = {
     const title = d.locator('input.dp-title');
     await title.fill('Sound notes');
     await title.press('Enter');
-    const compact = await title.evaluate((el) => el.getBoundingClientRect().width < el.parentElement.getBoundingClientRect().width);
+    const compact = await title.evaluate((el) => el.getBoundingClientRect().width < el.closest('.dp-bar').getBoundingClientRect().width / 2);
     if (!compact) throw new Error('The title input stretches across its header.');
     const text = d.getByRole('textbox', { name: 'Document text', exact: true });
     await text.click();
@@ -6054,8 +6034,8 @@ const J = {
   'Guide: open it from the apps and answer a question': async (b) => {
     const s = await session(b);
     await s.p.goto(`${BASE}/classes`);
-    await s.p.click('.apps-btn');
-    await s.p.click('.apps-pop a[role=menuitem]:has-text("Guide")');
+    await s.p.locator('.suite-topbar .avatar').click();
+    await s.p.click('.menu-apps-list a[role=menuitem]:has-text("Guide")');
     await see(s.p, 'h1:has-text("A little help.")', 'the Guide');
     await axe(s.p, 'Guide', A11Y_FOUND);
     await s.p.getByRole('button', { name: 'Questions', exact: true }).click();
@@ -6630,7 +6610,7 @@ const J = {
     await see(s.p,'#coach-profile-settings','legacy profile link redirects to Settings');
     await s.p.goto(BASE+'/development?section=research');
     await see(s.p,'nav[aria-label="Teacher’s Companion"]','legacy studio link opens Companion');
-    await s.p.getByRole('button',{name:'Apps',exact:true}).click();
+    await s.p.locator('.suite-topbar .avatar').click();
     await s.p.getByRole('menuitem',{name:'Teacher’s Companion',exact:true}).waitFor();
     if(await s.p.getByRole('menuitem',{name:'Development Studio',exact:true}).count()) throw Error('Old studio remains in Apps');
     if(await s.p.getByRole('menuitem',{name:'Reading Journal',exact:true}).count()) throw Error('Reading Journal remains a separate app');

@@ -130,11 +130,7 @@ export function ClassPage() {
 
   return (
     <div className="shell classes-shell" style={style}>
-      <TopBar>
-        <nav aria-label="Breadcrumb" className="crumbs">
-          <span className="here">{c?.name ?? '…'}</span>
-        </nav>
-      </TopBar>
+      <TopBar title={c?.name ?? '…'} path={[{ label: 'Classes', to: '/classes' }]} />
 
       {c === null && (
         <div className="class-missing">

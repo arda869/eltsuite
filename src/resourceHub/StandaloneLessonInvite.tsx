@@ -59,15 +59,16 @@ export function StandaloneLessonInvite({ code, runId, onClose, onViewRoom }: Pro
   };
   return createPortal(<div className="rll-invite-scrim" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
     <section ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="rll-invite-title" className="rll-invite-dialog">
-      <header className="rll-invite-head"><div><span className="rll-invite-kicker">LESSON → INVITE LEARNERS</span><h2 id="rll-invite-title">Invite learners live</h2></div><button ref={closeRef} type="button" className="rll-invite-close" aria-label="Close invitation" onClick={onClose}>×</button></header>
+      <header className="rll-invite-head"><div><span className="rll-invite-kicker">LESSON · LIVE</span><h2 id="rll-invite-title">Invite learners live</h2></div><button ref={closeRef} type="button" className="rll-invite-close" aria-label="Close invitation" onClick={onClose}>×</button></header>
       <div className="rll-invite-body"><p>Your standalone lesson is ready to share. Show the code on a classroom screen or send the link. Learners join with their names.</p>
         <div className="rll-invite-code-card"><div><span>LESSON CODE</span><strong>{code}</strong><small>Use this code to join the live lesson</small></div>{qr ? <img src={qr} alt={`QR code to join lesson ${code}`} /> : <div className="rll-invite-qr-loading" role="status">Preparing QR code…</div>}</div>
         <div className="rll-invite-link"><span>{lessonJoinLink(code)}</span><button type="button" onClick={() => void copyLink()}>{copied ? 'Copied' : 'Copy link'}</button></div>
         {copyError && <p role="alert" className="rll-invite-copy-error">Couldn’t copy the link. You can select it above.</p>}
-        <div className="rll-invite-actions"><a className="rll-invite-primary" href={`/resource-hub/lesson/live/${encodeURIComponent(runId)}?project=1`} target="_blank" rel="noopener noreferrer"><span aria-hidden="true">▣</span> Show on classroom screen</a><button type="button" className="rll-invite-secondary" onClick={onViewRoom}>View room <span aria-hidden="true">→</span></button></div>
+        {/* One action: the code goes large on the classroom screen (a new tab) and this tab opens the lobby. */}
+        <div className="rll-invite-actions"><button type="button" className="rll-invite-primary" data-tip="Shows the code large in a new tab for the classroom screen, and opens the lobby here, where you see who joins" onClick={() => { window.open(`/resource-hub/lesson/live/${encodeURIComponent(runId)}?project=1`, '_blank', 'noopener'); onViewRoom(); }}>Open the classroom screen and lobby</button></div>
         <div className="rll-invite-steps"><h3>What learners see</h3><p><b>1</b> Scan the QR code or open the lesson link.</p><p><b>2</b> Enter a name and join this live lesson.</p></div>
       </div>
-      <footer className="rll-invite-foot"><span><i aria-hidden="true" /> Ready for learners · No class required</span><small>Only people with the code can join</small></footer>
+      <footer className="rll-invite-foot"><span><i aria-hidden="true" /> Ready for learners</span><small>Only people with the code can join</small></footer>
     </section>
   </div>, document.body);
 }

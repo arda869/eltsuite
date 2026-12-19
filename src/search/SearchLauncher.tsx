@@ -2,6 +2,7 @@ import { comboOf, keyFor, label, useKeys } from '../lib/shortcuts';
 import { markStep } from '../start/steps';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { UiIcon } from '../components/UiIcon';
+import { useAuth } from '../lib/auth';
 import './search.css';
 
 const SearchPalette = lazy(() => import('./SearchPalette').then((m) => ({ default: m.SearchPalette })));
@@ -9,10 +10,14 @@ export const OPEN_SEARCH = 'elt-open-search';
 // Anywhere in the app: open search, with words already typed if given.
 export const openSearch = (q = '') => window.dispatchEvent(new CustomEvent(OPEN_SEARCH, { detail: q }));
 
-// The search button in the top bar, and Ctrl+K (⌘K) everywhere.
-export function SearchLauncher() {
+// Ctrl+K (⌘K) everywhere, and the search window, mounted once for the whole app: inside files, where
+// the bar has no Search button, the keys still open it.
+export function SearchHost() {
+  const { user, profile } = useAuth();
+  return user && profile ? <SearchHostOn key={user.uid} /> : null;
+}
+function SearchHostOn() {
   const [open, setOpen] = useState<string | null>(null);
-  const keys = useKeys();
   useEffect(() => { if (open !== null) markStep('search'); }, [open]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -23,14 +28,17 @@ export function SearchLauncher() {
     window.addEventListener(OPEN_SEARCH, ask);
     return () => { window.removeEventListener('keydown', key); window.removeEventListener(OPEN_SEARCH, ask); };
   }, []);
+  return open !== null ? <Suspense fallback={null}><SearchPalette initial={open} onClose={() => setOpen(null)} /></Suspense> : null;
+}
+
+// The search button in the top bar, on start pages and places.
+export function SearchLauncher() {
+  const keys = useKeys();
   return (
-    <>
-      <button type="button" className="sp-launch" onClick={() => setOpen('')} aria-label="Search everything" data-tip={`Search everything (${label(keys.search || 'Mod+K')})`}>
-        <UiIcon name="search" size={16} />
-        <span className="sp-launch-label">Search</span>
-        <kbd>{label(keys.search || 'Mod+K')}</kbd>
-      </button>
-      {open !== null && <Suspense fallback={null}><SearchPalette initial={open} onClose={() => setOpen(null)} /></Suspense>}
-    </>
+    <button type="button" className="sp-launch" onClick={() => openSearch()} aria-label="Search everything" data-tip={`Search everything (${label(keys.search || 'Mod+K')})`}>
+      <UiIcon name="search" size={16} />
+      <span className="sp-launch-label">Search</span>
+      <kbd>{label(keys.search || 'Mod+K')}</kbd>
+    </button>
   );
 }

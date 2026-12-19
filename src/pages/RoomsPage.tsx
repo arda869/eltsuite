@@ -1,11 +1,9 @@
 import { copyText } from '../lib/copyText';
-import { useHideMessages } from '../components/messagesList';
 import { scrollPageTo } from '../lib/pageScroll';
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
 import { TopBar } from '../components/TopBar';
-import { MainNav } from './ColleaguesPage';
 import { useTeacherClasses } from '../lib/coteach';
 import { chatTitle, isSelf, openChat, useChats, type Chat, type Person } from '../lib/chat';
 import { callLinkUrl, callOn, makeCallLink, callStartError, openCall, startChatCall, takeRoom, useOpenCall, type CallKind, type ChatCall } from '../lib/calls';
@@ -43,7 +41,6 @@ function useClock(every = 30000) {
 }
 
 export function RoomsPage() {
-  useHideMessages();
   const { user } = useAuth();
   const uid = user?.uid ?? '';
   const navigate = useNavigate();
@@ -136,9 +133,7 @@ export function RoomsPage() {
 
   return (
     <div className="shell rm-shell">
-      <TopBar>
-        <MainNav on="home" />
-      </TopBar>
+      <TopBar />
       <main className={'rm' + (view === 'home' ? '' : ' rm-sub')}>
         {view === 'history' && <HistoryView logs={logs} ctx={ctx} now={now} />}
         {view === 'call' && <CallDetail id={callId!} logs={logs} ctx={ctx} now={now} />}

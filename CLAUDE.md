@@ -51,9 +51,17 @@ Every new or changed screen follows these. Change them only when the owner asks.
   same (a blank lesson in Classes, standalone lessons and the Resource Hub editor).
 - **The logo goes to the app’s start.** Breadcrumbs name real places, after the app’s name, never
   repeating it.
-- **The top left is built one way** (`src/identity.css`): for teachers, the icon of the app they are in
-  (28 px, 12 px from the edge), then “ELT Suite” small above the app’s name. A file shows its app’s icon,
-  then its kind and title. Learners, the public site and sign-in show the ELT Suite mark.
+- **The top left is built one way** (`AppMark` in `src/components/TopBar.tsx`, `src/identity.css`): for
+  teachers, the icon of the app they are in (28 px, 12 px from the edge), then a small line with the way
+  here above this place’s name. The small line is the path (“Classes · B1 Evening”, “My Files”), or “ELT
+  Suite” on an app’s start page; its crumbs are links. The icon goes up one step, to the last place in
+  the small line (a class lesson to its class, a file to where it was opened from or its app, an app’s
+  start to Home), and shows a back arrow and “Back to …” on hover. Files and lessons use the same mark,
+  with their title as the name. Home, learners, the public site and sign-in show the ELT Suite mark.
+- **The right of the bar is built one way:** start pages and places have Search (Ctrl K), Messages, Help
+  and you; inside files and lessons, Messages, Help and you (Ctrl+K still searches). There is no Apps
+  button: Home, Search and the apps in your menu reach every app. A file’s bar: its Saved state, then its
+  own actions, the main one last (Share, or Teach live in a class lesson).
 - **Same height in a row:** 36 px in bars and panels, 30 px when small. Icons are centred in their tiles.
   Spacing comes from 4, 8, 12, 16, 24, 32, 48 and 64 px.
 - **Paper settings live with the task.** The instruction pair, gaps and writing space are set in the

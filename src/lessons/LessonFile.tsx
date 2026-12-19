@@ -20,7 +20,7 @@ import { lessonLiveApi, type LessonTeacherState } from '../resourceHub/lessonLiv
 import { StandaloneLessonInvite } from '../resourceHub/StandaloneLessonInvite';
 import { openMenuAt } from '../components/ContextMenu';
 import type { ActivityIdentity } from '../lib/identity';
-import { Chevron } from '../components/Chevron';
+import { IconBtn, UiIcon } from '../components/UiIcon';
 
 // A whole lesson kept in Files: sections and tasks, written here, then added to any class as a
 // new lesson. Answers stay with the tasks.
@@ -160,15 +160,14 @@ export function LessonFile({ d, canEdit, headerSlot, viewSlot }: { d: SharedDoc;
   return <Suspense fallback={<div className="dp-msg">Opening the lesson…</div>}><LessonEditor file={d} canEdit={canEdit} headerSlot={headerSlot} viewSlot={viewSlot} /></Suspense>;
 }
 
-// The lesson file's own menu: teaching it live with a code or QR code, adding it to a class, its look,
-// and what it becomes in a class. Only a lesson file has these; a class lesson is taught from its class.
-export function FileLessonMenu({ d, canEdit, hasTasks, hasCommunicative, beforeLive }: { d: SharedDoc; canEdit: boolean; hasTasks: boolean; hasCommunicative: boolean; beforeLive: () => Promise<boolean> }) {
+// The lesson file's ••• menu: teaching it live with a code or QR code, its teaching history, the
+// worksheet, its look, and what it becomes in a class. Adding it to a class is its own button. Only a lesson file has these; a class lesson is taught from its class.
+export function FileLessonMenu({ d, canEdit, hasTasks, hasCommunicative, beforeLive, onWorksheet }: { d: SharedDoc; canEdit: boolean; hasTasks: boolean; hasCommunicative: boolean; beforeLive: () => Promise<boolean>; onWorksheet?: () => void }) {
   const navigate = useNavigate();
   const [liveBusy, setLiveBusy] = useState(false);
   const [liveError, setLiveError] = useState('');
   const [liveInvite, setLiveInvite] = useState<{ runId: string; code: string } | null>(null);
   const [liveInviteOpen, setLiveInviteOpen] = useState(false);
-  const [adding, setAdding] = useState(false);
   const [styling, setStyling] = useState(false);
   useEffect(() => { setLiveInvite(null); setLiveInviteOpen(false); }, [d.id]);
   const fileOrigin = d as SharedDoc & { originClassId?: string; sourceClassId?: string; classId?: string };
@@ -193,19 +192,27 @@ export function FileLessonMenu({ d, canEdit, hasTasks, hasCommunicative, beforeL
     finally { setLiveBusy(false); }
   };
   return <>
-    <button type="button" className="btn small-btn lf-lesson-menu" aria-haspopup="menu" onClick={event => openMenuAt(event.currentTarget, [
+    <IconBtn icon="more" label="More" className="lf-lesson-menu" aria-haspopup="menu" onClick={event => openMenuAt(event.currentTarget, [
       // Online or face-to-face is switched under the lesson's title, in the editor (one control).
       ...(standaloneLive && canTryAsLearner(modeOfItem(d)) ? [{ label: liveBusy ? 'Starting…' : 'Invite learners', icon: 'groups', hint: hasCommunicative && !liveInvite ? 'Teach communicative activities live from a Class lesson' : 'live, with a code or QR code', disabled: liveBusy || !hasTasks || (hasCommunicative && !liveInvite), onClick: () => void startLive() }, { label: 'Teaching history', icon: 'history', onClick: () => navigate(`/lesson-file/${encodeURIComponent(d.id)}/history`) }, 'sep' as const] : []),
-      { label: 'Add to a class…', icon: 'classes', disabled: !hasTasks, onClick: () => setAdding(true) },
+      ...(onWorksheet ? [{ label: 'Worksheet…', icon: 'print', hint: 'Print, PDF or Word, with an answer key', disabled: !hasTasks, onClick: onWorksheet }] : []),
       { label: 'Visual style…', icon: 'design', hint: { adult: 'Adult', exam: 'Exam Prep', young: 'Young learner' }[style], disabled: !canEdit, onClick: () => setStyling(true) },
       'sep' as const,
       ...LESSON_TYPES.map(t => ({ label: `${(d.ltype ?? 'lesson') === t.v ? '✓ ' : ''}In a class, it becomes ${t.label.toLowerCase()}`, icon: 'task', disabled: !canEdit, onClick: () => void updateDoc(doc(db, 'sharedDocs', d.id), { ltype: t.v }) })),
-    ])}>Lesson <Chevron /></button>
+    ])} />
     {standaloneLive && hasCommunicative && !liveInvite && <span className="lf-live-limit" role="note">Live games: teach from a Class lesson</span>}
     {liveError && <span role="alert" className="rll-error">{liveError}</span>}
     {styling && <StyleDialog value={style} onClose={() => setStyling(false)} onSave={(v) => void updateDoc(doc(db, 'sharedDocs', d.id), { lessonStyle: v }).then(() => setStyling(false))} />}
-    {adding && <CopyToClass docId={d.id} title={d.title} type={d.ltype} mode={d.mode} onClose={() => setAdding(false)} />}
     {liveInviteOpen && liveInvite && <StandaloneLessonInvite code={liveInvite.code} runId={liveInvite.runId} onClose={() => setLiveInviteOpen(false)} onViewRoom={() => navigate(`/resource-hub/lesson/live/${encodeURIComponent(liveInvite.runId)}`)} />}
+  </>;
+}
+
+// Add to a class: a button of its own in the lesson file's bar, beside Share.
+export function AddToClassButton({ d, hasTasks }: { d: SharedDoc; hasTasks: boolean }) {
+  const [adding, setAdding] = useState(false);
+  return <>
+    <button type="button" className="btn small-btn lf-add-class" disabled={!hasTasks} data-tip={hasTasks ? 'Copy this lesson into one of your classes' : 'Add a task first'} onClick={() => setAdding(true)}><UiIcon name="classes" size={15} /> Add to a class</button>
+    {adding && <CopyToClass docId={d.id} title={d.title} type={d.ltype} mode={d.mode} onClose={() => setAdding(false)} />}
   </>;
 }
 

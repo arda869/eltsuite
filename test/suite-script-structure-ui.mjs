@@ -100,7 +100,7 @@ try {
   assert.match(JSON.stringify(persisted.plain.task), /Lead in original\./);
   assert.match(JSON.stringify(persisted.a.notes), /Private A note/);
   assert.match(JSON.stringify(persisted.b.notes), /Private B note/);
-  await page.getByRole('radio', { name: 'Paper: the lesson as printed pages' }).click();
+  await page.locator('.task-list').first().waitFor().then(()=>page.evaluate(()=>(localStorage.setItem('ll.sheetView','1'),window.dispatchEvent(new CustomEvent('elt:lesson-view',{detail:'paper'})))));
   await page.getByRole('button', { name: 'Lead in', exact: false }).first().click();
   // The SuiteScript button opens the whole lesson; a single task opens from its editor’s menu.
   await page.locator('.task-editor .ProseMirror').first().click({ button: 'right' });

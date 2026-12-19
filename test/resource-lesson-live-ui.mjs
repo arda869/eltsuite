@@ -118,7 +118,7 @@ try {
     localStorage.setItem('rll.fixture', JSON.stringify(fixture));
   });
   await teacher.goto(`${base}/doc/standalone-file`);
-  await teacher.getByRole('button', { name: 'Lesson', exact: true }).waitFor();
+  await teacher.getByRole('button', { name: 'More', exact: true }).waitFor();
   await teacher.setViewportSize({ width: 1280, height: 800 });
   const header = await teacher.locator('.dp.k-lesson > .suite-topbar').boundingBox();
   const view = await teacher.getByRole('radiogroup', { name: 'Lesson view' }).boundingBox();
@@ -158,17 +158,18 @@ try {
   await teacher.getByRole('button', { name: 'Close task settings' }).click();
   if (screenshots) await teacher.screenshot({ path: `${screenshots}/live-lesson-file-layout-900.png` });
   await teacher.setViewportSize({ width: 1280, height: 850 });
-  await teacher.getByRole('button', { name: 'Lesson', exact: true }).click();
+  await teacher.getByRole('button', { name: 'More', exact: true }).click();
   await teacher.getByRole('menuitem', { name: /Invite learners/ }).waitFor();
   await teacher.keyboard.press('Escape');
   await teacher.locator('.lf-ai-tools > summary').click();
   await teacher.getByRole('button', { name: 'Discuss with Teacher’s Companion' }).waitFor();
   await teacher.locator('.lf-ai-tools > summary').click();
-  await teacher.getByRole('radio', { name: 'Paper' }).click();
+  await teacher.evaluate(()=>(localStorage.setItem('ll.sheetView','1'),window.dispatchEvent(new CustomEvent('elt:lesson-view',{detail:'paper'}))));
   await teacher.locator('.lesson-file-shell .sh-split').waitFor();
-  await teacher.getByRole('radio', { name: /As a learner/ }).click();
+  await teacher.getByRole('button', { name: 'As a learner', exact: true }).click();
   await teacher.locator('.lesson-file-shell .task-frame').waitFor();
-  await teacher.getByRole('radio', { name: 'Screen' }).click();
+  await teacher.getByRole('button', { name: 'As a learner', exact: true }).click();
+  await teacher.evaluate(()=>(localStorage.setItem('ll.sheetView',''),window.dispatchEvent(new CustomEvent('elt:lesson-view',{detail:'screen'}))));
   await teacher.locator('.lesson-file-shell .task-frame .frame-inner').waitFor();
   const editorLayout = await teacher.evaluate(() => {
     const task = document.querySelector('.lesson-file-shell main.task-frame')?.getBoundingClientRect();
@@ -188,11 +189,11 @@ try {
   await teacher.setViewportSize({ width: 390, height: 844 });
   assert.equal(await teacher.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true, 'standalone editor fits a phone without horizontal overflow');
   assert.equal(await teacher.getByRole('radiogroup', { name: 'Lesson view' }).isVisible(), true, 'lesson views stay available on a phone');
-  assert.equal(await teacher.getByRole('button', { name: 'Lesson', exact: true }).isVisible(), true, 'the Lesson menu stays available on a phone');
+  assert.equal(await teacher.getByRole('button', { name: 'More', exact: true }).isVisible(), true, 'the Lesson menu stays available on a phone');
   if (screenshots) await teacher.screenshot({ path: `${screenshots}/live-lesson-file-mobile.png` });
   await teacher.setViewportSize({ width: 1280, height: 850 });
   if (screenshots) await teacher.screenshot({ path: `${screenshots}/live-lesson-file-entry.png` });
-  await teacher.getByRole('button', { name: 'Lesson', exact: true }).click();
+  await teacher.getByRole('button', { name: 'More', exact: true }).click();
   await teacher.getByRole('menuitem', { name: /Invite learners/ }).click();
   const invite = teacher.getByRole('dialog', { name: 'Invite learners live' });
   await invite.getByText('482193', { exact: true }).waitFor();
@@ -212,7 +213,7 @@ try {
   // its cross-tab localStorage fallback before opening the projector tab.
   await teacher.evaluate(() => localStorage.setItem('mockuid', 'teacher1'));
   const projectorPage = context.waitForEvent('page');
-  await invite.getByRole('link', { name: 'Show on classroom screen' }).click();
+  await invite.getByRole('button', { name: 'Open the classroom screen and lobby' }).click();
   const projector = await projectorPage;
   await projector.getByRole('heading', { name: 'Join the lesson.' }).waitFor();
   await projector.getByText('482193', { exact: true }).waitFor();
@@ -220,17 +221,16 @@ try {
   assert.match(await projector.getByRole('img', { name: /QR code to join lesson/ }).getAttribute('src') || '', /^data:image\/png;base64,/, 'projector generates a QR image');
   if (screenshots) await projector.screenshot({ path: `${screenshots}/live-standalone-lesson-projector.png` });
   await projector.close();
-  await invite.getByRole('button', { name: 'View room' }).click();
   await teacher.getByText('482193').waitFor();
   assert.match(teacher.url(), /\/resource-hub\/lesson\/live\/file-run/);
   await teacher.goto(`${base}/doc/class-origin-file`);
   await teacher.locator('.lesson-file-shell .task-list').waitFor();
-  await teacher.getByRole('button', { name: 'Lesson', exact: true }).click();
+  await teacher.getByRole('button', { name: 'More', exact: true }).click();
   assert.equal(await teacher.getByRole('menuitem', { name: /Invite learners/ }).count(), 0);
   await teacher.keyboard.press('Escape');
   await teacher.goto(`${base}/doc/legacy-file`);
   await teacher.locator('.lesson-file-shell .task-list').waitFor();
-  await teacher.getByRole('button', { name: 'Lesson', exact: true }).click();
+  await teacher.getByRole('button', { name: 'More', exact: true }).click();
   assert.equal(await teacher.getByRole('menuitem', { name: /Invite learners/ }).count(), 0);
   await teacher.keyboard.press('Escape');
   await teacher.evaluate(async () => {
@@ -243,7 +243,7 @@ try {
   });
   await teacher.goto(`${base}/doc/standalone-file`);
   await teacher.locator('.lesson-file-shell .task-frame .frame-inner').waitFor();
-  await teacher.getByRole('button', { name: 'Lesson', exact: true }).click();
+  await teacher.getByRole('button', { name: 'More', exact: true }).click();
   const blockedInvite = teacher.getByRole('menuitem', { name: /Invite learners/ });
   assert.equal(await blockedInvite.isDisabled(), true, 'a standalone lesson with communicative cards cannot start an unusable live session');
   await teacher.getByText('Teach communicative activities live from a Class lesson').waitFor();
@@ -253,7 +253,7 @@ try {
   assert.equal(await blockedReason.isVisible(), true, 'the full live limitation is visible beside the Lesson control');
   assert.equal(await blockedReason.evaluate(el => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight), true, 'the live limitation is not clipped');
   await teacher.keyboard.press('Escape');
-  await teacher.getByRole('radio', { name: /As a learner/ }).click();
+  await teacher.getByRole('button', { name: 'As a learner', exact: true }).click();
   await teacher.locator('.lesson-file-shell .task-frame .ca-cue').waitFor();
   assert.equal(await teacher.locator('.lesson-file-shell .task-frame .ca-cue').count(), 1, 'learner preview shows only one assigned cue card');
   assert.equal(await teacher.locator('.lesson-file-shell .task-frame .ca-deal').count(), 0, 'learner preview has no teacher card-dealing controls');
