@@ -10,7 +10,7 @@ import { AiMark } from '../components/AiMark';
 import { TaskInsert } from '../components/TaskInsert';
 import { LearnerInsights } from '../ai/LearnerInsights';
 import { LessonToolDialog } from '../ai/LessonTools';
-import { ActionsPanel, type ActionTile } from '../ai/ActionsPanel';
+import { ActionsPanel, placeActionsMenu, type ActionTile } from '../ai/ActionsPanel';
 import { MaterialImport } from '../materials/MaterialImport';
 import { useAiPilot } from '../ai/pilot';
 import { lessonStyleOf } from '../lib/lessonStyle';
@@ -1544,7 +1544,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
         {c && !viewer && <TeacherLiveVideo c={c} live={live} teachingHere={teachingHere} groupSets={groupSets} itemId={itemId} />}
         {!teachOverTask && teachTools}
         {/* While teaching, AI tools move into ••• (board 09). */}
-        {!preview && !teachScreen && <details className="lesson-support-tools" ref={aiMenuRef}><summary aria-label="Actions" data-tip="Actions"><AiMark /> <span className="tbar-label">Actions</span></summary><div className="lesson-support-actions"><ActionsPanel tiles={actionTiles} onChosen={() => { if (aiMenuRef.current) aiMenuRef.current.open = false; }} footnote={mode === 'edit' && !boardView && !task ? 'Select a task to edit it, differentiate it or check how learners did on it.' : undefined} /></div></details>}
+        {!preview && !teachScreen && <details className="lesson-support-tools" ref={aiMenuRef} onToggle={e => placeActionsMenu(e.currentTarget)}><summary aria-label="Actions" data-tip="Actions"><AiMark /> <span className="tbar-label">Actions</span></summary><div className="lesson-support-actions"><ActionsPanel tiles={actionTiles} onChosen={() => { if (aiMenuRef.current) aiMenuRef.current.open = false; }} footnote={mode === 'edit' && !boardView && !task ? 'Select a task to edit it, differentiate it or check how learners did on it.' : undefined} /></div></details>}
         {!viewer && mode === 'edit' && !teachingHere && item?.type === 'lesson' && <LessonSuiteScriptMenu onLesson={() => openSuiteStructure('activity')} disabled={!tasks.length} />}
         {NOTEBOOK && <IconBtn icon="notebook" label="Class notebook" active={nbOpen} onClick={() => setNbOpen(true)} />}
         <div className="menu-anchor" ref={exportRef}>

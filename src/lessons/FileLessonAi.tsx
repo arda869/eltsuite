@@ -3,7 +3,7 @@ import { getFunctions, httpsCallable } from 'firebase/functions';
 import type { JSONContent } from '@tiptap/react';
 import { AiButton, AiMark } from '../components/AiMark';
 import { AiSteps } from '../components/AiSteps';
-import { ActionsPanel } from '../ai/ActionsPanel';
+import { ActionsPanel, placeActionsMenu } from '../ai/ActionsPanel';
 import { useAiPilot } from '../ai/pilot';
 import { TaskRenderer } from '../components/TaskRenderer';
 import type { AnswerKey } from '../lib/questions';
@@ -97,7 +97,7 @@ export function FileLessonAi({ fileId, selectedTaskId, beforeOpen, onApplied, on
     finally { setBusy(false); }
   };
   return <>
-    <details ref={menu} className="lesson-support-tools lf-ai-tools"><summary aria-label="Actions" data-tip="Actions"><AiMark /> <span className="tbar-label">Actions</span></summary>
+    <details ref={menu} className="lesson-support-tools lf-ai-tools" onToggle={e => placeActionsMenu(e.currentTarget)}><summary aria-label="Actions" data-tip="Actions"><AiMark /> <span className="tbar-label">Actions</span></summary>
       <div className="lesson-support-actions">
         <ActionsPanel onChosen={() => menu.current?.removeAttribute('open')} tiles={[
           ...(Object.keys(labels) as Mode[]).map(key => ({ id: key, icon: tileIcons[key], name: labels[key], what: tileWhat[key], disabled: !enabled || busy || key !== 'next' && !selectedTaskId, why: !enabled ? 'AI needs to be switched on for your account.' : busy ? 'Wait for the draft you started to finish.' : key !== 'next' && !selectedTaskId ? 'Select a task first.' : undefined, onClick: () => open(key) })),
@@ -112,6 +112,7 @@ export function FileLessonAi({ fileId, selectedTaskId, beforeOpen, onApplied, on
       seeLabel={result ? 'Review before applying' : 'Preview'}
       note={busy ? (result ? 'Saving…' : 'Preparing…') : result ? 'Nothing changes until you apply.' : requestId ? 'Your draft is saved.' : mode === 'edit' && !direction.trim() ? 'Describe the changes you want to enable this.' : creditNote(1)}
       actions={<>
+        {/* The one Start a new draft, for a failed draft or one the teacher no longer wants. */}
         {requestId && !result && !busy && <button type="button" className="btn" onClick={() => { setRequestId(''); setError(''); setDraftFailed(false); localStorage.removeItem(storageKey); }}>Start a new draft</button>}
         {result && <button type="button" className="btn" disabled={busy} onClick={() => { setResult(null); setRequestId(''); setError(''); setDraftFailed(false); localStorage.removeItem(storageKey); }}>Revise request or try again</button>}
         {!requestId && !result && <AiButton type="button" credits={1} className="btn primary" disabled={busy || mode === 'edit' && !direction.trim()} onClick={() => void draft()}>{busy ? 'Preparing…' : 'Generate draft'}</AiButton>}
@@ -125,15 +126,15 @@ export function FileLessonAi({ fileId, selectedTaskId, beforeOpen, onApplied, on
         {mode === 'next' && <p className="hint">Describe one activity or a sequence of parts. Include the level, learning aim and duration you want.</p>}
         {mode === 'differentiate' && <Select label="Version" value={variantLabel} options={[{v:'Supported',label:'Supported'},{v:'Stretch',label:'Stretch'}]} disabled={busy || !!requestId} onChange={value => setVariantLabel(value as 'Supported' | 'Stretch')} />}
         <p className="hint">You will review the draft before it changes your lesson.</p>
-        {error && <p role="alert" className="lf-copy-error">{error}</p>}
+        {/* A failed draft shows its problem once, in the progress card beside this. */}
+        {error && !draftFailed && <p role="alert" className="lf-copy-error">{error}</p>}
       </>}
       see={<>
         {!requestId && !result && <p className="wn-see-empty">Your draft appears here. Nothing changes until you apply.</p>}
         {requestId && !result && <AiSteps title={draftFailed ? 'This draft didn’t finish' : mode === 'answers' ? 'Filling in the answers…' : mode === 'edit' ? 'Making your changes…' : 'Making your task…'} state={draftFailed ? 'error' : 'working'}
           error={error || 'This draft didn’t finish. Your lesson is unchanged. Start a new draft to try again.'}
           detail={draftFailed ? undefined : error ? 'We couldn’t check on the draft just now. We’ll try again shortly. Your lesson is unchanged.' : 'It can take a few minutes. You can close this window and come back to it.'}
-          steps={mode === 'answers' ? ['Reading the lesson', 'Solving each question', 'Checking the answers'] : ['Reading the lesson', mode === 'edit' ? 'Rewriting the task' : 'Writing the task', 'Checking it and solving the key']} step={1}
-          onRetry={draftFailed ? () => { setRequestId(''); setError(''); setDraftFailed(false); localStorage.removeItem(storageKey); } : undefined} retryLabel="Start a new draft" />}
+          steps={mode === 'answers' ? ['Reading the lesson', 'Solving each question', 'Checking the answers'] : ['Reading the lesson', mode === 'edit' ? 'Rewriting the task' : 'Writing the task', 'Checking it and solving the key']} step={1} />}
         {result && <div className="lf-ai-review">
           {result.title && <h3>{result.title}</h3>}
           {result.instructions && <p className="lf-ai-review__instr">{result.instructions}</p>}

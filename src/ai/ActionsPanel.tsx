@@ -16,6 +16,20 @@ export type ActionTile = {
 };
 
 /**
+ * Keeps the open Actions menu on the screen. The menu is wider than its button and the button sits on
+ * the left of the bar, so the menu starts at the button and moves left only as far as it must to fit.
+ * Use it as the onToggle of the menu's details.
+ */
+export function placeActionsMenu(menu: HTMLDetailsElement | null) {
+  const panel = menu?.open ? menu.querySelector<HTMLElement>('.lesson-support-actions') : null;
+  if (!menu || !panel) return;
+  panel.style.right = 'auto';
+  panel.style.left = '0px';
+  const from = menu.getBoundingClientRect().left, width = panel.getBoundingClientRect().width, edge = 12;
+  panel.style.left = Math.max(edge - from, Math.min(0, window.innerWidth - edge - width - from)) + 'px';
+}
+
+/**
  * The Actions panel: a grid of tiles for the AI jobs on a lesson. The top bar renders it inside its
  * Actions menu (`LessonEditor`, `FileLessonAi`); choosing a tile closes the menu through onChosen.
  */
