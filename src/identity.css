@@ -90,7 +90,7 @@ html:root .studio-bar > .studio-where { margin-left: 4px; padding-left: 16px; bo
   html:root .menu-apps-list { grid-template-columns: 1fr; }
   html:root .account-anchor > .menu { min-width: 0; }
   /* A file on a phone: the title has its own line, the tools sit under it */
-  html:root .dp-bar { flex-wrap: wrap; row-gap: 6px; }
+  html:root .dp > .dp-bar { flex-wrap: wrap; row-gap: 6px; height: auto; min-height: var(--suite-header-height, 64px); max-height: none; overflow: visible; }
   html:root .dp-bar > .suite-mark { flex: 1 1 100%; }
   html:root .dp-bar > .dp-acts { flex-wrap: wrap; justify-content: flex-end; }
 }
