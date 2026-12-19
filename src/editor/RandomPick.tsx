@@ -5,20 +5,30 @@ import { Grip } from './nodes';
 import { PickStage } from '../components/PickStage';
 import { PICK_COLOURS, PICK_MOTIFS, motifBackground, pickMotif, type PickLook } from '../components/pickLooks';
 import { useState } from 'react';
+import type { JSONContent } from '@tiptap/core';
 import { ItemGrid, type GridChange, type GridColumn } from '../communicative/ItemGrid';
+import { ViewSwitch } from '../communicative/ActivityEditor';
+import { mainWords, wordsParagraph } from '../communicative/richFields';
 import { moveChild } from '../communicative/moveChild';
-import { plainText, type ActivityItem } from '../communicative/model';
+import type { ActivityItem } from '../communicative/model';
 import '../communicative/pieces.css';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { deleteWithUndo } from './deleteWithUndo';
 
 // The cards as a table, the same one the communicative activities use: a name and the words on each card.
-// Pictures, formatting and questions go in the cards themselves (Pictures and formatting).
+// The card text uses the card editor (words and marks). Pictures and questions go in the cards themselves (Cards).
+// The name stays plain: it is drawn on the wheel and the boxes.
 const PICK_COLUMNS = (mode: PickMode): GridColumn[] => [
   { key: 'title', label: mode === 'wheel' ? 'Label on the wheel' : 'Card name', width: '1fr', placeholder: mode === 'wheel' ? 'Optional' : 'Optional, shown after it’s drawn', get: (i) => i.title ?? '' },
-  { key: 'text', label: 'Card text', width: '2fr', placeholder: 'What learners read', get: (i) => plainText(i.content) },
+  { key: 'text', label: 'Card text', width: '2fr', placeholder: 'What learners read', rich: 'words', get: (i) => mainWords(i, true).text, doc: (i) => mainWords(i, true).doc },
 ];
-const plainCard = (n: PMNode) => { let ok = true; n.content.forEach((child) => { if (child.type.name !== 'paragraph') ok = false; else child.content.forEach((t) => { if (!t.isText) ok = false; }); }); return ok; };
+// The card's words go where its first words were; a picture or question it holds stays where it is.
+const withWords = (card: PMNode, words: JSONContent[]): JSONContent[] => {
+  const old = (card.toJSON().content ?? []) as JSONContent[], out: JSONContent[] = [];
+  let placed = false;
+  for (const n of old) { if (wordsParagraph(n)) { if (!placed) out.push(...words); placed = true; } else out.push(n); }
+  return placed ? out : [...words, ...out];
+};
 
 // A small, non-interactive preview of how learners will see it.
 function PickPreview({ mode, look, motif, titles }: { mode: PickMode; look: PickLook; motif: string; titles: string[] }) {
@@ -45,7 +55,9 @@ function RandomPickView(props: NodeViewProps) {
   const repeat = !!node.attrs.repeat;
   const play = node.attrs.play === 'class' ? 'class' : 'own';
   const whoDraws = node.attrs.whoDraws === 'anyone' ? 'anyone' : 'teacher';
-  const [showCards, setShowCards] = useState(false);
+  const [view, setView] = useState<'cards' | 'table'>(() => { try { return localStorage.getItem('ca.itemView') === 'cards' ? 'cards' : 'table'; } catch { return 'table'; } });
+  const showView = (v: 'cards' | 'table') => { setView(v); try { localStorage.setItem('ca.itemView', v); } catch { /* fine */ } };
+  const showCards = view === 'cards';
   const here = () => (typeof getPos === 'function' ? getPos() : undefined);
   const items: ActivityItem[] = node.content.content.map((c, i) => ({ id: String(c.attrs.id ?? i), title: String(c.attrs.title ?? ''), content: c.toJSON().content ?? [] }));
   // The table writes straight into the cards, in one step (one undo).
@@ -58,7 +70,10 @@ function RandomPickView(props: NodeViewProps) {
       for (const ch of [...changes].sort((a, b) => b.row - a.row)) {
         const card = childAt(ch.row); if (!card) continue;
         if (ch.key === 'title') tr.setNodeMarkup(card.at, undefined, { ...card.node.attrs, title: ch.value });
-        else if (ch.key === 'text' && plainCard(card.node)) tr.replaceWith(card.at + 1, card.at + card.node.nodeSize - 1, paragraph.create(null, ch.value ? state.schema.text(ch.value) : null));
+        else if (ch.key === 'text') {
+          const words = ch.doc?.content?.length ? ch.doc.content : [ch.value ? { type: 'paragraph', content: [{ type: 'text', text: ch.value }] } : { type: 'paragraph' }];
+          tr.replaceWith(card.at + 1, card.at + card.node.nodeSize - 1, withWords(card.node, words).map((n) => state.schema.nodeFromJSON(n)));
+        }
       }
       return true;
     });
@@ -134,8 +149,8 @@ function RandomPickView(props: NodeViewProps) {
         <PickPreview mode={mode} look={(node.attrs.look ?? 'graphite') as PickLook} motif={pickMotif(node.attrs.motif)} titles={node.content.content.map((c) => c.attrs.title as string)} />
       </div>
       <div className="ca-grid-wrap" contentEditable={false}>
-        <div className="ca-grid-head"><b>Cards</b><span className="hint">{node.childCount} {node.childCount === 1 ? 'card' : 'cards'}</span><button type="button" className="btn small-btn ca-cards-toggle" aria-expanded={showCards} onClick={() => setShowCards((v) => !v)}>{showCards ? 'Hide pictures and formatting' : 'Pictures and formatting'}</button></div>
-        <ItemGrid columns={PICK_COLUMNS(mode)} items={items} label="Cards" minRows={1} onChange={applyGrid} onRemove={removeRows} onMove={(from, to) => { const pos = here(); if (typeof pos === 'number') moveChild(editor, pos, from, to); }} />
+        <div className="ca-grid-head"><b>Cards</b><span className="hint">{node.childCount} {node.childCount === 1 ? 'card' : 'cards'}</span><ViewSwitch view={view} onView={showView} /></div>
+        {!showCards && <ItemGrid columns={PICK_COLUMNS(mode)} items={items} label="Cards" minRows={1} onChange={applyGrid} onRemove={removeRows} onMove={(from, to) => { const pos = here(); if (typeof pos === 'number') moveChild(editor, pos, from, to); }} noun="card" />}
       </div>
       <NodeViewContent className="pick-cards" />
       {showCards && <div className="pick-foot" contentEditable={false}>

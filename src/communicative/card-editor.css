@@ -1,0 +1,98 @@
+/* One card editor for every card, square and cell (CardEditor.tsx). Its bar is the instruction bar,
+   floating above the field; a picture has its own small bar. Heights: bars 36 px with 26 px buttons,
+   the picture's bar 30 px with 24 px buttons. Spacing from 4, 8, 12, 16, 24. */
+
+.cf { position: relative; display: flex; flex-direction: column; min-width: 0; }
+.cf .instr-wrap { flex: 1; min-width: 0; }
+.cf .cf-words.task-instr { margin: 0; padding: 0; border: 0; background: transparent; box-shadow: none; font: 400 16px/1.38 var(--serif); color: var(--ink); }
+.cf .cf-words .instr-editor { min-height: 1.38em; outline: none; }
+.cf .cf-words .instr-editor p.is-editor-empty:first-child::before { font-weight: 400; font-style: italic; color: color-mix(in srgb, var(--ink) 32%, transparent); }
+.cf-busy { opacity: .7; }
+
+/* The picture, above the words (or beside them, or on its own). */
+.cf-pic { position: relative; margin: 0; overflow: hidden; background: color-mix(in srgb, var(--ink) 4%, var(--paper)); }
+.cf-pic img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.cf-pic-wait { display: block; width: 100%; height: 100%; }
+.cf-beside { flex-direction: row; align-items: flex-start; gap: 12px; }
+.cf-beside .cf-pic { flex: 0 0 40%; align-self: stretch; }
+.cf-only .cf-words { opacity: .55; font-size: 13px !important; }
+
+/* The picture's own bar: where it goes, Replace, Delete. */
+.cf-pic-bar { position: absolute; left: 8px; bottom: 8px; z-index: 3; display: none; align-items: center; gap: 2px; height: 30px; box-sizing: border-box; padding: 0 3px; border: 1px solid var(--hair-strong); border-radius: 8px; background: var(--paper); box-shadow: 0 4px 12px rgba(30, 26, 20, .14); font-family: var(--sans); }
+.cf:focus-within .cf-pic-bar, .cf-pic:hover .cf-pic-bar { display: inline-flex; }
+.cf-pb { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 24px; box-sizing: border-box; padding: 0 4px; border: 0; border-radius: 5px; background: transparent; color: var(--muted); font: 600 12px var(--sans); cursor: pointer; }
+.cf-pb:hover { background: var(--surface); color: var(--ink); }
+.cf-pb.on { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent-text); }
+.cf-pb-text { padding: 0 6px; color: var(--ink); }
+.cf-pb-sep { width: 1px; height: 14px; margin: 0 2px; background: var(--hair-strong); }
+
+/* No picture yet: a dashed place for one while the card is being edited. */
+.cf-slot { display: none; flex-direction: column; align-items: center; justify-content: center; gap: 4px; height: 84px; margin: 0 0 12px; border: 1.5px dashed color-mix(in srgb, var(--accent) 55%, var(--hair-strong)); border-radius: 10px; background: color-mix(in srgb, var(--accent) 6%, var(--paper)); color: var(--accent-text); font: 700 12px var(--sans); cursor: pointer; }
+.cf-slot small { font: 500 11px var(--sans); color: var(--muted); }
+.cf:focus-within > .cf-slot { display: flex; }
+.cf-addpic { display: none; align-items: center; gap: 4px; flex: none; height: 26px; box-sizing: border-box; margin-left: 8px; padding: 0 8px; border: 1.5px dashed color-mix(in srgb, var(--accent) 55%, var(--hair-strong)); border-radius: 7px; background: transparent; color: var(--accent-text); font: 700 11.5px var(--sans); cursor: pointer; }
+.cf:focus-within > .cf-addpic { display: inline-flex; }
+
+/* The Picture button in the bar: the instruction bar's button, with a word and a light accent. */
+.instr-bar .ne-btn.ne-pic { display: inline-flex; align-items: center; gap: 4px; padding: 0 8px 0 6px; color: var(--accent-text); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.instr-bar .ne-btn.ne-pic.on { background: var(--accent); color: #fff; }
+
+/* A table cell: the words in a row, a small picture before them. */
+.cf-compact { flex-direction: row; align-items: center; width: 100%; min-height: 40px; padding: 6px 12px; box-sizing: border-box; }
+.cf-compact .cf-words.task-instr { font-size: 15px; line-height: 1.3; }
+.cf-compact.cf-has-pic .cf-pic { flex: none; width: 44px; height: 32px; margin-right: 10px; border-radius: 6px; box-shadow: 0 0 0 1px rgba(0, 0, 0, .06); overflow: visible; }
+.cf-compact.cf-has-pic .cf-pic img { border-radius: 6px; }
+.cf-compact .cf-pic-bar { left: 0; bottom: auto; top: calc(100% + 4px); }
+.ig:has(.ig-rich) { overflow: visible; }
+.ig:has(.ig-rich) .ig-head { border-radius: 16px 16px 0 0; }
+.ig-cell.ig-rich { align-items: center; }
+.ig-cell.ig-rich:focus-within { z-index: 6; }
+
+/* Cards or Table */
+.ca-grid-head { align-items: center; }
+.ca-grid-head .ca-view-switch { margin-left: auto; }
+.ca-view-switch button { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; font-size: 12px; }
+
+/* The items as cards: four in a row, the number in a small chip, the words in Fraunces. */
+.cv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 16px; }
+.cv-card { position: relative; display: flex; flex-direction: column; min-height: 176px; box-sizing: border-box; border: 1px solid var(--hair-strong); border-radius: 14px; background: var(--paper); transition: border-color .15s, box-shadow .15s; }
+.cv-card:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--hair-strong)); }
+.cv-card:focus-within { z-index: 5; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent), 0 14px 30px -14px rgba(60, 40, 20, .35); }
+.cv-n { position: absolute; left: 12px; top: 12px; z-index: 2; display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 24px; box-sizing: border-box; padding: 0 6px; border-radius: 999px; background: rgba(255, 255, 255, .92); box-shadow: 0 0 0 1px rgba(0, 0, 0, .06); font: 800 11px var(--sans); color: var(--accent-text); }
+.cv-field { display: flex; flex-direction: column; padding: 0 16px; }
+.cv-main { flex: 1; padding-top: 48px; padding-bottom: 16px; }
+.cv-card:has(.cv-main .cf-has-pic) .cv-main { padding-top: 0; }
+.cv-main .cf-has-pic .cf-pic { margin: 0 -16px 12px; height: 92px; border-radius: 13px 13px 0 0; }
+.cv-main .cf-has-pic.cf-beside .cf-pic { margin: 0 0 0 -16px; height: auto; min-height: 120px; border-radius: 13px 0 0 13px; }
+.cv-main .cf-has-pic.cf-beside { padding-top: 0; }
+.cv-main .cf-has-pic.cf-beside .cf-words { padding-top: 40px; }
+.cv-main .cf-has-pic.cf-only .cf-pic { height: 130px; }
+.cv-card:has(.cv-main .cf-has-pic) .cv-n { top: 8px; left: 8px; }
+.cv-main .cf:focus-within > .cf-slot { margin-top: -36px; margin-left: 24px; }
+.cv-more { padding-bottom: 12px; }
+.cv-more .cf .cf-words.task-instr { font-size: 14px; }
+.cv-label { margin-bottom: 4px; font: 700 10.5px var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.cv-many .cv-main .cv-label { margin-top: -4px; }
+.cv-x { position: absolute; right: 8px; top: 8px; z-index: 3; width: 24px; height: 24px; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .92); color: var(--muted); font: 400 16px/1 var(--sans); cursor: pointer; opacity: 0; transition: opacity .12s; }
+.cv-card:hover .cv-x, .cv-card:focus-within .cv-x { opacity: 1; }
+.cv-x:hover { color: var(--wrong, #c0392b); }
+.cv-add { margin-top: 16px; }
+
+.cv-card.sf-sq { justify-content: flex-end; padding: 16px 16px 16px 32px; }
+.cv-card.sf-finish { padding-left: 16px; }
+.cv-card.sf-sq .cv-main { flex: none; padding: 8px 0 0; }
+.cv-card.sf-sq .cf .cf-words.task-instr { font: 600 12px/1.35 var(--sans); color: var(--muted); }
+/* In a card, the bar floats above the whole card, not just its words. */
+.cv-card .cv-main .instr-wrap { position: static; }
+.cv-card .cv-main .instr-bar.instr-bar-above { left: 0; }
+.cv-card.sf-sq .cf .cf-words .instr-editor p.is-editor-empty:first-child::before { font-style: normal; color: var(--muted); }
+.cv-card.sf-sq { overflow: visible; }
+.cv-card .sf-chequer { border-radius: 13px 13px 0 0; }
+.cv-card .sf-line { border-radius: 13px 0 0 13px; }
+.cv-card.sf-sq { background: color-mix(in srgb, var(--sf) 10%, var(--paper)); border-color: color-mix(in srgb, var(--sf) 40%, transparent); }
+
+
+/* Where the picture goes, in the picture window: the same small segmented control as elsewhere. */
+.cf-where { display: flex; align-items: center; gap: 8px; flex-direction: row; }
+.cf-where-seg button { display: inline-flex; align-items: center; gap: 6px; }
+.cf-where-seg svg { flex: none; }

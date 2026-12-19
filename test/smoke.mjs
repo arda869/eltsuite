@@ -1810,10 +1810,10 @@ const J = {
       await s.p.evaluate(t=>document.documentElement.dataset.theme=t,theme);
       // The instruction's formatting bar floats over the page: opening it never moves the task down.
       const bodyTop=await s.p.evaluate(()=>document.querySelector('.frame-body')?.getBoundingClientRect().top);
-      if(width>700){await s.p.locator('.instr-wrap [contenteditable="true"]').click();
-      await s.p.locator('.instr-bar').waitFor({state:'visible'});}
+      if(width>700){await s.p.getByRole('textbox',{name:'Instruction',exact:true}).click();
+      await s.p.getByRole('toolbar',{name:'Instruction formatting',exact:true}).waitFor({state:'visible'});}
       const layout=await s.p.evaluate(before=>{
-        const bar=document.querySelector('.instr-bar'),body=document.querySelector('.frame-body')?.getBoundingClientRect();
+        const bar=document.querySelector('.instr-bar[aria-label="Instruction formatting"]'),body=document.querySelector('.frame-body')?.getBoundingClientRect();
         const headerOffenders=[...document.querySelector('.suite-topbar').children].flatMap(e=>{const r=e.getBoundingClientRect();return r.width&&r.right>innerWidth+1?[`${e.tagName.toLowerCase()}.${String(e.className).replace(/\s+/g,'.')} right=${Math.round(r.right)}`]:[]});
         const barRect=bar?.getBoundingClientRect();
         const moved=!!bar&&!!body&&before!=null&&Math.abs(body.top-before)>1;
@@ -1823,7 +1823,7 @@ const J = {
       },bodyTop);
       if(layout.overlap||layout.overflow||layout.headerOverflow)throw Error(`Editor layout ${theme} ${width}: ${JSON.stringify(layout)}`);
       if(width>700)await s.p.getByRole('textbox',{name:'Task title',exact:true}).click();
-      if(await s.p.locator('.instr-bar').isVisible())throw Error('Instruction toolbar stayed visible after focus left');
+      if(await s.p.getByRole('toolbar',{name:'Instruction formatting',exact:true}).isVisible())throw Error('Instruction toolbar stayed visible after focus left');
       if(width<=1100&&width>700){
         const clipped=await s.p.locator('.panel-toggle').evaluateAll(els=>els.some(el=>{const r=el.getBoundingClientRect();return r.left<0||r.right>innerWidth;}));
         if(clipped)throw Error('Panel handles are clipped by compact gutters');

@@ -3,6 +3,7 @@ import { configFromNode, type ActivityConfig } from '../communicative/model';
 import { gameAnswerKey } from '../communicative/gameModel';
 import { tilesKeyText } from '../communicative/tiles';
 import { snapKeyText } from '../communicative/snap';
+import { richParts, splitInline, LIST_FIELDS } from '../communicative/richFields';
 import { CRITERIA, DEVELOPMENT_FORMS, RATINGS, TT_KINDS, type TTKind, type TTField } from '../training/formDefinitions';
 import { studioDefinition } from '../coach/studioForms';
 import { credit } from './brand';
@@ -107,7 +108,7 @@ export type Block =
 export type FormItem = { type: 'stars' | 'faces' | 'thumbs' | 'scale' | 'choice' | 'checklist' | 'rank' | 'text'; prompt: string; options?: string[]; points?: number; low?: string; high?: string; letters?: boolean };
 // titleRuns: the title with its language marks (a flashcard's front), printed in place of the plain title.
 export type CutCard = { title: string; blocks: Block[]; titleRuns?: Run[] };
-export type WsTask = { identity?: import('./identity').ActivityIdentity | null; family?: string | null; activityBlocks?: Record<string, Block[]>; activities?: ActivityConfig[]; id?: string; variant?: string; online?: string[]; icon?: YoungAction | null; title: string; instructions?: string; instrRuns?: Run[]; notes?: string; media?: string[]; blocks: Block[]; answers: { n: number; label?: string; text: string }[]; marks: number; cutouts?: { mode: string; symbol: string; cards: CutCard[] }[] };
+export type WsTask = { identity?: import('./identity').ActivityIdentity | null; family?: string | null; activityBlocks?: Record<string, Block[]>; activityRuns?: Record<string, Record<string, Run[]>>; activities?: ActivityConfig[]; id?: string; variant?: string; online?: string[]; icon?: YoungAction | null; title: string; instructions?: string; instrRuns?: Run[]; notes?: string; media?: string[]; blocks: Block[]; answers: { n: number; label?: string; text: string }[]; marks: number; cutouts?: { mode: string; symbol: string; cards: CutCard[] }[] };
 export type WsItem = { kind: 'section'; title: string } | { kind: 'task'; task: WsTask };
 export type Paper = 'A4' | 'Letter' | 'A5';
 // Uploaded pictures, read before printing: "media:<id>" → the picture and its size.
@@ -145,6 +146,7 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
   const blocks: Block[] = [];
   const activities: ActivityConfig[] = [];
   const activityBlocks: Record<string, Block[]> = {};
+  const activityRuns: Record<string, Record<string, Run[]>> = {};
   let cur: Block[] = blocks;
   // Numbered lists carry on through the task, so no two questions share a number.
   const listStart = olStarts(t.content);
@@ -650,7 +652,18 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
         const config = configFromNode(node); activities.push(config);
         // Hangman words and both crossword halves go to the answer key, for the teacher only.
         for (const entry of gameAnswerKey(config)) answers.push({ n: 0, ...entry });
-        for (const item of config.items) activityBlocks[item.id] = flattenTask({title: '',content: {type: 'doc',content: item.content ?? []}},lessonStyle).blocks;
+        for (const item of config.items) {
+          activityBlocks[item.id] = flattenTask({title: '',content: {type: 'doc',content: item.content ?? []}},lessonStyle).blocks;
+          // Words with their marks on cards and squares (src/communicative/richFields.ts): each field, and
+          // each part of a list (“options.0”), as runs printed in place of the plain words.
+          const parts = richParts(item, config.kind), out: Record<string, Run[]> = {};
+          for (const [key, nodes] of Object.entries(parts)) {
+            out[key] = runsOf(nodes);
+            const list = LIST_FIELDS[key], plain = key === 'options' ? item.options : key === 'taboo' ? item.taboo : key === 'useful' ? (item.useful ?? '').split('\n').filter(Boolean) : undefined;
+            if (list && plain) splitInline({ type: 'doc', content: [{ type: 'paragraph', content: nodes }] }, list, plain.length)?.forEach((part, n) => { out[`${key}.${n}`] = runsOf(part); });
+          }
+          if (Object.keys(out).length) activityRuns[item.id] = out;
+        }
         // Four-sided tiles: the pairs that should touch go in the answer key.
         if (config.kind === 'tiles') { const text = tilesKeyText(config); if (text) answers.push({ n: 0, label: 'Tiles', text }); }
         // Snap: the groups of matching cards.
@@ -881,7 +894,7 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
   }
   if (glossary.length) blocks.push({ kind: 'glossary', items: glossary.map(({ word, d }) => ({ word: word.trim(), d })) });
   const icon = lessonStyle === 'young' ? youngIcon(t.print?.icon && t.print.icon !== 'same' ? t.print.icon : t.ylIcon, t.content) : null;
-  return { ...(t.identity ? { identity: t.identity } : {}), ...(t.id ? {id:t.id} : {}), ...(t.family ? {family:t.family} : {}), ...(online.length ? { online: [...new Set(online)] } : {}), ...(icon ? { icon } : {}), title: t.title, variant: t.variant ?? undefined, instructions: paperInstr || t.instructions, ...(instrRuns?.length ? { instrRuns } : {}), ...(t.notes?.trim() ? { notes: t.notes.trim() } : {}), ...(mediaUsed.length ? { media: mediaUsed } : {}), blocks, answers, marks, ...(activities.length ? { activities, activityBlocks } : {}), ...(cutouts.length ? { cutouts } : {}) };
+  return { ...(t.identity ? { identity: t.identity } : {}), ...(t.id ? {id:t.id} : {}), ...(t.family ? {family:t.family} : {}), ...(online.length ? { online: [...new Set(online)] } : {}), ...(icon ? { icon } : {}), title: t.title, variant: t.variant ?? undefined, instructions: paperInstr || t.instructions, ...(instrRuns?.length ? { instrRuns } : {}), ...(t.notes?.trim() ? { notes: t.notes.trim() } : {}), ...(mediaUsed.length ? { media: mediaUsed } : {}), blocks, answers, marks, ...(activities.length ? { activities, activityBlocks, ...(Object.keys(activityRuns).length ? { activityRuns } : {}) } : {}), ...(cutouts.length ? { cutouts } : {}) };
 }
 
 // The lesson as printed: section headings followed by their tasks. A section is kept only

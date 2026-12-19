@@ -1,6 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ClipboardEvent, type InputHTMLAttributes, type KeyboardEvent, type MouseEvent } from 'react';
-import { plainText, type ActivityItem, type ActivityKind } from './model';
+import type { Editor, JSONContent } from '@tiptap/react';
+import { plainText, type ActivityItem, type ActivityKind, type ActivityPicture } from './model';
 import { pairGridColumns } from './PairActivitySettings';
+import { fieldDoc, mainWords, ownTitle } from './richFields';
+import { CardField } from './CardEditor';
 
 // The items of an activity as a small spreadsheet: type, press Tab to move on, Enter to go down, and paste
 // straight from Excel or Google Sheets (many rows and columns at once). Select several cells with Shift or by
@@ -11,8 +14,15 @@ export type GridColumn = {
   key: string; label: string; width?: string; placeholder?: string;
   options?: { value: string; label: string }[];
   get: (item: ActivityItem) => string;
+  /** The card editor in the cell: 'card' can hold a picture, 'words' holds words and marks. */
+  rich?: 'card' | 'words';
+  /** The cell's words with their marks (null when plain). */
+  doc?: (item: ActivityItem) => JSONContent | null;
+  /** Where a 'card' cell keeps its picture. */
+  picture?: 'picture' | 'matchPicture';
 };
-export type GridChange = { row: number; key: string; value: string };
+/** doc: the words with their marks; null when plain; left out when only plain words came (a paste). */
+export type GridChange = { row: number; key: string; value: string; doc?: JSONContent | null };
 
 const titleOf = (i: ActivityItem) => i.title ?? '';
 const text = (key: string, label: string, placeholder = '', width = '1fr'): GridColumn => ({ key, label, placeholder, width, get: i => String((i as Record<string, unknown>)[key] ?? '') });
@@ -39,10 +49,34 @@ export function gridColumns(kind: ActivityKind): GridColumn[] {
     case 'tiles': return [main('Word', 'go'), text('match', 'Matching word', 'went')];
     case 'snap': return [main('Card', 'look after'), { key: 'options', label: 'Cards that match it', width: '1.6fr', placeholder: 'take care of; mind', get: i => (i.options ?? []).join('; ') }];
     case 'counters': return [main('Space', 'The language learners use there'), { key: 'special', label: 'Start or Finish', width: '150px', options: [{ value: '', label: 'Ordinary space' }, { value: 'start', label: 'Start' }, { value: 'finish', label: 'Finish' }], get: i => i.special === 'start' || i.special === 'finish' ? i.special : '' }];
+    case 'speaking': return [{ key: 'title', label: 'Prompt title', placeholder: 'Optional, for example: Your last holiday', width: '1fr', get: titleOf }, { key: 'text', label: 'Prompt', width: '2fr', placeholder: 'What learners talk about', get: i => plainText(i.content) }];
     case 'taboo': return [main('Word', 'The word to describe'), { key: 'taboo', label: 'Taboo words', width: '1.6fr', placeholder: 'Up to five, separated by ,', get: i => (i.taboo ?? []).join(', ') }];
     default: return pairGridColumns(kind);
   }
 }
+
+// Which cells use the card editor, and what each holds (src/communicative/richFields.ts). Answer keys,
+// numbers and choices stay as they are: the app checks those letter by letter.
+const WORDS_MAIN: string[] = ['languageMaze', 'backToBoard', 'formFill', 'tiles'];
+const PAIRED = ['dominoes', 'memory', 'findPartner'];
+export function richColumns(kind: ActivityKind | 'pick', cols: GridColumn[]): GridColumn[] {
+  return cols.map((col): GridColumn => {
+    if (col.options || col.rich || col.key === 'move' || col.key === 'accepted') return col;
+    if (col.key === 'title') {
+      if (kind === 'hangman' || kind === 'pairedCrossword') return col; // the word is the answer
+      if (ownTitle(kind) || kind === 'caseConference') return { ...col, rich: 'words', doc: i => fieldDoc(i, 'title') };
+      const words = WORDS_MAIN.includes(kind);
+      return { ...col, rich: words ? 'words' : 'card', ...(words ? {} : { picture: 'picture' as const }), get: i => mainWords(i).text, doc: i => mainWords(i).doc };
+    }
+    if (col.key === 'text') return { ...col, rich: 'card', picture: 'picture', get: i => mainWords(i, true).text, doc: i => mainWords(i, true).doc };
+    if (col.key === 'match' && PAIRED.includes(kind)) return { ...col, rich: 'card', picture: 'matchPicture', doc: i => fieldDoc(i, 'match') };
+    return { ...col, rich: 'words', doc: i => fieldDoc(i, col.key) };
+  });
+}
+/** The picture a card cell shows: its own, or one kept in the card's text from before. */
+export const cellPicture = (col: GridColumn, item?: ActivityItem): ActivityPicture | undefined => !item || !col.picture ? undefined : col.picture === 'matchPicture' ? item.matchPicture ?? undefined : mainWords(item, col.key === 'text').picture;
+/** Start and Finish take words only. */
+export const cellTools = (col: GridColumn, item?: ActivityItem) => col.rich === 'card' && (item?.special === 'start' || item?.special === 'finish') ? 'words' as const : col.rich;
 
 // Clipboard text from a spreadsheet: tab-separated cells, rows on new lines, quoted cells may hold new lines.
 export function parseSheet(raw: string): string[][] {
@@ -62,34 +96,53 @@ export function parseSheet(raw: string): string[][] {
 const sheetText = (rows: string[][]) => rows.map(r => r.map(c => /[\t\n"]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c).join('\t')).join('\n');
 
 type Cell = { r: number; c: number };
-export function ItemGrid({ kind, columns, items, onChange, maxRows = 200, minRows = 1, onRemove, onMove, label = 'Items' }: {
+export function ItemGrid({ kind, columns, items, onChange, maxRows = 200, minRows = 1, onRemove, onMove, label = 'Items', noun = 'row', onPicture }: {
   kind?: ActivityKind; columns?: GridColumn[]; items: ActivityItem[]; maxRows?: number; minRows?: number;
   onChange: (changes: GridChange[], addRows: number) => void; onRemove: (rows: number[]) => void;
   /** Move a row to another place. Without it, rows can't be moved. */
   onMove?: (from: number, to: number) => void; label?: string;
+  /** What a row is called in messages (“Picture pasted into square 6”). */
+  noun?: string;
+  /** A card cell's picture changed. */
+  onPicture?: (row: number, key: 'picture' | 'matchPicture', picture: ActivityPicture | undefined) => void;
 }) {
-  const cols = columns ?? (kind ? gridColumns(kind) : []);
+  const cols = columns ?? (kind ? richColumns(kind, gridColumns(kind)) : []);
   const [dragRow, setDragRow] = useState<number | null>(null), [dropAt, setDropAt] = useState<number | null>(null);
   const [focus, setFocus] = useState<Cell | null>(null), [anchor, setAnchor] = useState<Cell | null>(null);
   const [dragging, setDragging] = useState(false);
-  const grid = useRef<HTMLDivElement>(null), want = useRef<Cell | null>(null);
+  // Cells with words when the table opens (a lesson opened again) wait to make their editors until they come near
+  // the screen, so a task with many activities opens quickly. Empty cells and rows added later make theirs at once.
+  const opening = useRef(true); useEffect(() => { opening.current = false; }, []);
+  const grid = useRef<HTMLDivElement>(null), want = useRef<(Cell & { after?: number }) | null>(null);
   const extending = useRef(false);
   const rows = items.length, board = kind === 'board', canAdd = rows < maxRows;
   const total = rows + (canAdd ? 1 : 0); // the last row is always an empty row to type into
   const sel = focus && anchor ? { r0: Math.min(focus.r, anchor.r), r1: Math.max(focus.r, anchor.r), c0: Math.min(focus.c, anchor.c), c1: Math.max(focus.c, anchor.c) } : null;
   const many = !!sel && (sel.r0 !== sel.r1 || sel.c0 !== sel.c1);
   const inSel = (r: number, c: number) => !!sel && r >= sel.r0 && r <= sel.r1 && c >= sel.c0 && c <= sel.c1;
-  const el = (cell: Cell) => grid.current?.querySelector<HTMLInputElement | HTMLSelectElement>(`[data-cell="${cell.r}:${cell.c}"]`);
+  const el = (cell: Cell) => grid.current?.querySelector<HTMLElement>(`[data-cell="${cell.r}:${cell.c}"]`);
+  // A card cell (an editor, not an input): the caret goes to the end of its words, or they are all chosen.
+  const caretIn = (target: HTMLElement, all: boolean) => {
+    const range = document.createRange(); range.selectNodeContents(target); if (!all) range.collapse(false);
+    const selection = window.getSelection(); selection?.removeAllRanges(); selection?.addRange(range);
+  };
   const go = (cell: Cell, extend = false) => {
     const next = { r: Math.max(0, Math.min(total - 1, cell.r)), c: Math.max(0, Math.min(cols.length - 1, cell.c)) };
     setFocus(next); if (!extend) setAnchor(next);
     extending.current = extend;
-    const target = el(next); if (target) { target.focus(); if (target instanceof HTMLInputElement) target.select(); } else want.current = next;
+    const target = el(next); if (target) { target.focus(); if (target instanceof HTMLInputElement) target.select(); else if (target.isContentEditable) caretIn(target, true); } else want.current = next;
   };
   // A new row appears after typing in the empty row: keep the caret where the teacher was typing.
   useLayoutEffect(() => {
     const cell = want.current; if (!cell) return;
-    const target = el(cell); if (target) { want.current = null; target.focus(); if (target instanceof HTMLInputElement) { const end = target.value.length; target.setSelectionRange(end, end); } }
+    // Wait for the new row itself: before it comes, the row there is another one, about to move.
+    if (cell.after !== undefined && rows <= cell.after) return;
+    const put = (target: HTMLElement) => { target.focus(); if (target instanceof HTMLInputElement) { const end = target.value.length; target.setSelectionRange(end, end); } else if (target.isContentEditable) caretIn(target, false); };
+    const target = el(cell); if (!target) return;
+    want.current = null; put(target);
+    // A new row's card editor can be set up again just after it first appears (React's development checks
+    // do this): if the focus fell to the page, give it back.
+    for (const wait of [0, 60, 200]) setTimeout(() => { if (document.activeElement && document.activeElement !== document.body) return; const again = el(cell); if (again) put(again); }, wait);
   });
   useEffect(() => { const up = () => setDragging(false); window.addEventListener('mouseup', up); return () => window.removeEventListener('mouseup', up); }, []);
 
@@ -101,11 +154,11 @@ export function ItemGrid({ kind, columns, items, onChange, maxRows = 200, minRow
     const kept = changes.filter(ch => ch.row < limit + add);
     if (kept.length) onChange(kept, add);
   };
-  const set = (r: number, c: number, value: string) => {
+  const set = (r: number, c: number, value: string, doc?: JSONContent | null) => {
     if (r >= rows && !value) return;
     const newBoardSquare = board && r >= rows;
-    if (r >= rows) want.current = { r: newBoardSquare ? rows - 1 : r, c };
-    write([{ row: newBoardSquare ? rows - 1 : r, key: cols[c].key, value }], newBoardSquare);
+    if (r >= rows) want.current = { r: newBoardSquare ? rows - 1 : r, c, after: rows };
+    write([{ row: newBoardSquare ? rows - 1 : r, key: cols[c].key, value, ...(doc !== undefined ? { doc } : {}) }], newBoardSquare);
   };
   const clear = () => {
     if (!sel) return; const changes: GridChange[] = [];
@@ -130,22 +183,31 @@ export function ItemGrid({ kind, columns, items, onChange, maxRows = 200, minRow
     for (let r = sel.r0; r <= Math.min(sel.r1, rows - 1); r++) out.push(cols.slice(sel.c0, sel.c1 + 1).map(col => { const v = col.get(items[r]); return col.options?.find(o => o.value === v)?.label ?? v; }));
     e.clipboardData.setData('text/plain', sheetText(out));
   };
+  // The same keys in every cell, an input, a choice or a card editor. Returns true when the key was used.
+  type Keys = { key: string; shiftKey: boolean; altKey: boolean; ctrlKey: boolean; metaKey: boolean; preventDefault: () => void };
+  const keys = (e: Keys, r: number, c: number, at: { start: boolean; end: boolean; empty: boolean; select: boolean }): boolean => {
+    const stop = () => { e.preventDefault(); return true; };
+    if (e.key === 'Tab') { const back = e.shiftKey; const n = r * cols.length + c + (back ? -1 : 1); if (n >= 0 && n < total * cols.length) go({ r: Math.floor(n / cols.length), c: n % cols.length }); return stop(); }
+    if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown') && onMove && r < rows && !fixed(r)) { const to = Math.max(lo, Math.min(hi, r + (e.key === 'ArrowUp' ? -1 : 1))); if (to !== r) { move(r, to); go({ r: to, c }); } return stop(); }
+    if (e.key === 'Enter') { go({ r: r + (e.shiftKey ? -1 : 1), c }); return stop(); }
+    if (e.key === 'ArrowDown' && !(at.select && e.altKey)) { if (at.select && !e.shiftKey) return false; e.shiftKey ? go({ r: (focus?.r ?? r) + 1, c: focus?.c ?? c }, true) : go({ r: r + 1, c }); return stop(); }
+    if (e.key === 'ArrowUp') { if (at.select && !e.shiftKey) return false; e.shiftKey ? go({ r: (focus?.r ?? r) - 1, c: focus?.c ?? c }, true) : go({ r: r - 1, c }); return stop(); }
+    if (e.key === 'ArrowLeft' && (at.start || e.shiftKey && many)) { if (e.shiftKey) { go({ r: focus?.r ?? r, c: (focus?.c ?? c) - 1 }, true); return stop(); } if (c > 0) { go({ r, c: c - 1 }); return stop(); } return false; }
+    if (e.key === 'ArrowRight' && (at.end || e.shiftKey && many)) { if (e.shiftKey) { go({ r: focus?.r ?? r, c: (focus?.c ?? c) + 1 }, true); return stop(); } if (c < cols.length - 1) { go({ r, c: c + 1 }); return stop(); } return false; }
+    if ((e.key === 'Delete' || e.key === 'Backspace') && many) { clear(); return stop(); }
+    if (e.key === 'Escape' && many) { setAnchor({ r, c }); setFocus({ r, c }); return stop(); }
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'a' && at.empty) { setAnchor({ r: 0, c: 0 }); setFocus({ r: Math.max(0, rows - 1), c: cols.length - 1 }); return stop(); }
+    return false;
+  };
   const onKey = (e: KeyboardEvent<HTMLInputElement | HTMLSelectElement>, r: number, c: number) => {
     const input = e.currentTarget instanceof HTMLInputElement ? e.currentTarget : null;
-    const atStart = !input || (input.selectionStart === 0 && input.selectionEnd === 0);
-    const atEnd = !input || (input.selectionStart === input.value.length && input.selectionEnd === input.value.length);
-    if (e.key === 'Tab') { e.preventDefault(); const back = e.shiftKey; const n = r * cols.length + c + (back ? -1 : 1); if (n >= 0 && n < total * cols.length) go({ r: Math.floor(n / cols.length), c: n % cols.length }); }
-    else if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown') && onMove && r < rows && !fixed(r)) { e.preventDefault(); const to = Math.max(lo, Math.min(hi, r + (e.key === 'ArrowUp' ? -1 : 1))); if (to !== r) { move(r, to); go({ r: to, c }); } }
-    else if (e.key === 'Enter') { e.preventDefault(); go({ r: r + (e.shiftKey ? -1 : 1), c }); }
-    else if (e.key === 'ArrowDown' && !(e.currentTarget instanceof HTMLSelectElement && e.altKey)) { if (e.currentTarget instanceof HTMLSelectElement && !e.shiftKey) return; e.preventDefault(); e.shiftKey ? go({ r: (focus?.r ?? r) + 1, c: focus?.c ?? c }, true) : go({ r: r + 1, c }); }
-    else if (e.key === 'ArrowUp') { if (e.currentTarget instanceof HTMLSelectElement && !e.shiftKey) return; e.preventDefault(); e.shiftKey ? go({ r: (focus?.r ?? r) - 1, c: focus?.c ?? c }, true) : go({ r: r - 1, c }); }
-    else if (e.key === 'ArrowLeft' && (atStart || e.shiftKey && many)) { if (e.shiftKey) { e.preventDefault(); go({ r: focus?.r ?? r, c: (focus?.c ?? c) - 1 }, true); } else if (c > 0) { e.preventDefault(); go({ r, c: c - 1 }); } }
-    else if (e.key === 'ArrowRight' && (atEnd || e.shiftKey && many)) { if (e.shiftKey) { e.preventDefault(); go({ r: focus?.r ?? r, c: (focus?.c ?? c) + 1 }, true); } else if (c < cols.length - 1) { e.preventDefault(); go({ r, c: c + 1 }); } }
-    else if ((e.key === 'Delete' || e.key === 'Backspace') && many) { e.preventDefault(); clear(); }
-    else if (e.key === 'Escape' && many) { e.preventDefault(); setAnchor({ r, c }); setFocus({ r, c }); }
-    else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'a' && !input?.value) { e.preventDefault(); setAnchor({ r: 0, c: 0 }); setFocus({ r: Math.max(0, rows - 1), c: cols.length - 1 }); }
+    keys(e, r, c, { start: !input || (input.selectionStart === 0 && input.selectionEnd === 0), end: !input || (input.selectionStart === input.value.length && input.selectionEnd === input.value.length), empty: !input?.value, select: e.currentTarget instanceof HTMLSelectElement });
   };
-  const down = (e: MouseEvent, r: number, c: number) => { if (e.shiftKey && focus) { e.preventDefault(); extending.current = true; setFocus({ r, c }); e.currentTarget.querySelector<HTMLInputElement | HTMLSelectElement>('input, select')?.focus(); return; } setAnchor({ r, c }); setFocus({ r, c }); setDragging(true); };
+  const onEditorKey = (e: globalThis.KeyboardEvent, ed: Editor, r: number, c: number) => {
+    const { from, to, empty } = ed.state.selection, size = ed.state.doc.content.size;
+    return keys(e, r, c, { start: empty && from <= 1, end: empty && to >= size - 1, empty: ed.isEmpty, select: false });
+  };
+  const down = (e: MouseEvent, r: number, c: number) => { if ((e.target as HTMLElement).closest('.instr-bar, .cf-pic-bar, .cf-addpic')) return; if (e.shiftKey && focus) { e.preventDefault(); extending.current = true; setFocus({ r, c }); e.currentTarget.querySelector<HTMLElement>('input, select, [data-cell]')?.focus(); return; } setAnchor({ r, c }); setFocus({ r, c }); setDragging(true); };
   const enter = (r: number, c: number) => { if (dragging) { setFocus({ r, c }); window.getSelection()?.removeAllRanges(); } };
   const removable = rows > minRows;
   // A board's Start and Finish stay where they are; every other row can move between them.
@@ -158,7 +220,7 @@ export function ItemGrid({ kind, columns, items, onChange, maxRows = 200, minRow
     {Array.from({ length: total }, (_, r) => {
       const item = items[r], ghost = !item;
       const canDrag = !!onMove && !!item && !fixed(r);
-      return <div key={item?.id ?? 'new'} className={`ig-row ${ghost ? 'ig-ghost' : ''} ${focus?.r === r ? 'ig-on' : ''} ${dragRow === r ? 'ig-dragging' : ''} ${dropAt === r && dragRow !== null && dragRow !== r ? (dragRow < r ? 'ig-drop-after' : 'ig-drop-before') : ''}`} role="row"
+      return <div key={item?.id ?? `new-${rows}`} className={`ig-row ${ghost ? 'ig-ghost' : ''} ${focus?.r === r ? 'ig-on' : ''} ${dragRow === r ? 'ig-dragging' : ''} ${dropAt === r && dragRow !== null && dragRow !== r ? (dragRow < r ? 'ig-drop-after' : 'ig-drop-before') : ''}`} role="row"
         onDragOver={onMove && dragRow !== null && item && r >= lo && r <= hi ? (e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; if (dropAt !== r) setDropAt(r); } : undefined}
         onDrop={onMove && dragRow !== null ? (e) => { e.preventDefault(); move(dragRow, r); setDragRow(null); setDropAt(null); } : undefined}>
         <span className={`ig-n ${canDrag ? 'ig-grab' : ''}`} role="rowheader" draggable={canDrag || undefined} title={canDrag ? 'Drag to move this row' : undefined}
@@ -168,8 +230,15 @@ export function ItemGrid({ kind, columns, items, onChange, maxRows = 200, minRow
           const value = item ? col.get(item) : '';
           const cls = `ig-cell ${inSel(r, c) && many ? 'ig-sel' : ''} ${focus?.r === r && focus.c === c ? 'ig-focus' : ''} ${col.options ? 'ig-pick' : ''}`;
           const common = { 'data-cell': `${r}:${c}`, 'aria-label': `${col.label}, row ${r + 1}`, onKeyDown: (e: KeyboardEvent<HTMLInputElement | HTMLSelectElement>) => onKey(e, r, c), onFocus: () => { const keep = extending.current || dragging; extending.current = false; if (!(focus?.r === r && focus.c === c)) { setFocus({ r, c }); if (!keep) setAnchor({ r, c }); } } };
-          return <span key={col.key} className={cls} role="gridcell" onMouseDown={e => down(e, r, c)} onMouseEnter={() => enter(r, c)}>
+          const tools = cellTools(col, item), place = `${noun} ${r + 1}`;
+          return <span key={col.key} className={cls + (tools ? ' ig-rich' : '')} role="gridcell" onMouseDown={e => down(e, r, c)} onMouseEnter={() => enter(r, c)}
+            onPasteCapture={tools ? e => { if (!Array.from(e.clipboardData.files).some(f => f.type.startsWith('image/'))) onPaste(e, r, c); } : undefined}>
             {col.options ? <select {...common} value={value} disabled={ghost} onChange={e => set(r, c, e.target.value)}>{col.options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}</select>
+              : tools ? <CardField compact lazy={opening.current && !!value.trim()} tools={tools} name={place} label={`${col.label}, row ${r + 1}`} placeholder={r === 0 || ghost ? col.placeholder : ''} doc={item ? col.doc?.(item) ?? null : null} text={value}
+                  fieldAttrs={{ 'data-cell': `${r}:${c}` }} onFocus={common.onFocus} onKey={(e, ed) => onEditorKey(e, ed, r, c)}
+                  onChange={(doc, text) => set(r, c, text, doc)}
+                  picture={tools === 'card' ? cellPicture(col, item) : undefined}
+                  onPicture={tools === 'card' && col.picture && onPicture && item ? p => onPicture(r, col.picture!, p) : undefined} />
               : <CellInput {...common} value={value} placeholder={r === 0 || ghost ? col.placeholder : ''} disabled={col.key === 'move' && item?.special !== 'back'} onValue={v => set(r, c, v)} onPaste={e => onPaste(e, r, c)} />}
           </span>;
         })}

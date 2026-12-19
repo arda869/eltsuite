@@ -58,6 +58,8 @@ const hexMix = (hex: string, t: number) => {
 const plainColours = (svg: string, accent: string) =>
   svg.replace(/color-mix\(in srgb,\s*var\(--accent\)\s*(\d+)%,\s*(?:white|#fff(?:fff)?)\)/g, (_m, p) => hexMix(accent, Number(p) / 100)).replace(/var\(--accent\)/g, accent);
 
+// A card's words with their marks (bold, colour, IPA, word stress…), printed in place of its plain words.
+const cardWords = (t: WsTask) => (item: { id: string }, key: string) => { const r = t.activityRuns?.[item.id]?.[key]; return r?.length ? runs(r) : ''; };
 function runs(rs: Run[]): string {
   let stack = '';
   const inline = rs
@@ -635,7 +637,7 @@ export function inlineWorksheetHtml(task: WsTask, pictures: Options['media'] = {
   const cards = (task.cutouts ?? []).flatMap(set => set.cards.map(card =>
     `<section class="paper-card"><strong>${card.titleRuns ? runs(card.titleRuns) : esc(card.title)}</strong>${card.blocks.map(block).join('')}</section>`
   ));
-  return `<div class="doc-worksheet">${task.blocks.map(block).join('')}${cards.join('')}${(task.activities ?? []).flatMap(c => printActivity(c, { mono: MONO, media: MEDIA, renderItem: item => (task.activityBlocks?.[item.id] ?? []).map(block).join('') })).map(p => p.html).join('')}</div>`;
+  return `<div class="doc-worksheet">${task.blocks.map(block).join('')}${cards.join('')}${(task.activities ?? []).flatMap(c => printActivity(c, { mono: MONO, media: MEDIA, renderItem: item => (task.activityBlocks?.[item.id] ?? []).map(block).join(''), words: cardWords(task) })).map(p => p.html).join('')}</div>`;
 }
 // A flashcard's words with their language marks (sentence stress, weak forms, linking, word stress,
 // IPA, grammar labels, symbols…), drawn the way a worksheet draws them, and only the styles those marks
@@ -658,7 +660,7 @@ export function sheetParts(title: string, items: WsItem[], opts: Options) {
   const marks = !!opts.marks;
   numberMedia(items);
   let num = 0;
-  const pieces = items.map((it) => (it.kind === 'section' ? `<div class="unit section"><h2>${esc(it.title)}</h2></div>` : taskUnit(it.task, ++num, marks) + (it.task.activities ?? []).flatMap(c => printActivity(c, {mono: MONO, media: MEDIA, renderItem: item => (it.task.activityBlocks?.[item.id] ?? []).map(block).join('')})).map(p => p.html).join('')));
+  const pieces = items.map((it) => (it.kind === 'section' ? `<div class="unit section"><h2>${esc(it.title)}</h2></div>` : taskUnit(it.task, ++num, marks) + (it.task.activities ?? []).flatMap(c => printActivity(c, {mono: MONO, media: MEDIA, renderItem: item => (it.task.activityBlocks?.[item.id] ?? []).map(block).join(''), words: cardWords(it.task)})).map(p => p.html).join('')));
   const html = worksheetHtml(title, items, opts);
   const pick = (id: string) => html.match(new RegExp(`<template id="${id}">([\\s\\S]*?)</template>`))?.[1] ?? '';
   return { css: sheetCss(opts), band: pick('band-main'), foot: pick('foot'), pieces, credit: '' };
@@ -776,8 +778,8 @@ function sheetDocument(docTitle: string, parts: { title: string; items: WsItem[]
     }
   }
 
-  const activityPages = tasks.flatMap(t => (t.activities ?? []).flatMap(c => printActivity(c, { mono: MONO, media: MEDIA, renderItem: item => (t.activityBlocks?.[item.id] ?? []).map(block).join('') }).map(piece => `<section data-cut="${piece.cutout ? '1' : '0'}" data-label="${esc(piece.label)}">${piece.html}</section>`)));
-  for (const family of roleFamilies.values()) activityPages.push(`<section data-cut="1" data-label="Task versions"><div class="pa-versions pa-task-versions">${family.map((t,n) => `<section class="pa-version"><h3 class="pa-role">${versionSignHtml(versionLetter(t.variant) || String.fromCharCode(65+n))}Version ${esc(t.variant || String.fromCharCode(65+n))}</h3>${taskUnit({...t,variant:undefined},tasks.indexOf(t)+1,marks)}${(t.activities ?? []).flatMap(c=>printActivity(c,{media:MEDIA})).map(p=>p.html).join('')}</section>`).join('')}</div></section>`);
+  const activityPages = tasks.flatMap(t => (t.activities ?? []).flatMap(c => printActivity(c, { mono: MONO, media: MEDIA, renderItem: item => (t.activityBlocks?.[item.id] ?? []).map(block).join(''), words: cardWords(t) }).map(piece => `<section data-cut="${piece.cutout ? '1' : '0'}" data-label="${esc(piece.label)}">${piece.html}</section>`)));
+  for (const family of roleFamilies.values()) activityPages.push(`<section data-cut="1" data-label="Task versions"><div class="pa-versions pa-task-versions">${family.map((t,n) => `<section class="pa-version"><h3 class="pa-role">${versionSignHtml(versionLetter(t.variant) || String.fromCharCode(65+n))}Version ${esc(t.variant || String.fromCharCode(65+n))}</h3>${taskUnit({...t,variant:undefined},tasks.indexOf(t)+1,marks)}${(t.activities ?? []).flatMap(c=>printActivity(c,{media:MEDIA,words:cardWords(t)})).map(p=>p.html).join('')}</section>`).join('')}</div></section>`);
   // Every page: the class and lesson, who made it, and the note that the content is theirs and ELT Suite
   // is only the tool, small, as a footnote.
   const foot = `<footer class="foot"><span class="foot-l"><span>${esc([opts.className, title].filter(Boolean).join(' · '))} · ${esc(credit().by)}</span><span class="foot-note">${esc(credit().note)}</span></span><span class="pn"></span></footer>`;
