@@ -379,9 +379,10 @@ export function useSlash(editor: Editor | null, extra: Cmd[] = [], textOnly = fa
       if (q) {
         // The same search as the Add window: teachers' words, best first.
         const hits = searchAdds(q, { has: (k) => byKey.has(k) }).hits.flatMap((h) => (h.type === 'card' && byKey.has(h.key) ? [byKey.get(h.key)!] : []));
-        // Things the catalogue doesn't hold (a PDF's own tools) are found by their names.
-        const rest = fit.filter((c) => !cardOfKey(c.key) && !hits.includes(c) && (c.label + ' ' + c.key).toLowerCase().includes(q));
-        const found = [...hits, ...rest].slice(0, 12).map(shownAs);
+        // Things the catalogue doesn't hold (a PDF's own tools) are found by their names, and anything by its key.
+        const rest = fit.filter((c) => !hits.includes(c) && (c.key.toLowerCase().includes(q) || (!cardOfKey(c.key) && c.label.toLowerCase().includes(q))));
+        const exact = fit.filter((c) => c.key.toLowerCase() === q);
+        const found = [...exact, ...hits, ...rest].filter((c, i, l) => l.indexOf(c) === i).slice(0, 12).map(shownAs);
         return found.length ? [...found, MORE] : [];
       }
       // Just "/": favourites, then what was used last, then the everyday things; then the window.
