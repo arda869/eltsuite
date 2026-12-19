@@ -1,7 +1,7 @@
 import { NSelect } from '../components/Select';
 import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Grip } from './nodes';
 
 // A container for reading texts and model answers, shown in one of several styles.
@@ -151,10 +151,30 @@ export function BoxFrame({ attrs, children: kids, editable, onMeta }: { attrs: B
   }
 }
 
+// Is the caret in this box? Its settings show while you work in it, not whenever the pointer passes over.
+function useCaretInside(editor: NodeViewProps['editor'], getPos: NodeViewProps['getPos'], node: NodeViewProps['node']) {
+  const [inside, setInside] = useState(false);
+  useEffect(() => {
+    const check = () => {
+      const pos = getPos();
+      if (typeof pos !== 'number' || !editor.isEditable) { setInside(false); return; }
+      const { from, to } = editor.state.selection;
+      setInside(editor.isFocused && from > pos && to < pos + node.nodeSize);
+    };
+    check();
+    editor.on('selectionUpdate', check);
+    editor.on('focus', check);
+    editor.on('blur', check);
+    return () => { editor.off('selectionUpdate', check); editor.off('focus', check); editor.off('blur', check); };
+  }, [editor, getPos, node]);
+  return inside;
+}
+
 function TextBoxView({ node, updateAttributes, deleteNode, selected, editor, getPos }: NodeViewProps) {
   const attrs = node.attrs as BoxAttrs;
+  const caret = useCaretInside(editor, getPos, node);
   return (
-    <NodeViewWrapper className={'tbox-node' + (selected ? ' is-selected' : '')}>
+    <NodeViewWrapper className={'tbox-node' + (selected ? ' is-selected' : '') + (caret ? ' has-caret' : '')}>
       <div className="tbox-tools" contentEditable={false}>
         <Grip editor={editor} getPos={getPos} />
         <span className="pop-type">{attrs.style === 'info' ? 'Information box' : 'Text box'}</span>
