@@ -52,7 +52,8 @@ const meets = (a: Box, b: Box) => a.left < b.right && a.right > b.left && a.top 
 // What the Settings panel keeps clear of: the element, and for one in a line of text the sentence it
 // is in (its paragraph), so the words around a gap stay readable.
 function clearOf(dom: HTMLElement | null, r: Box, inline: boolean): Box {
-  if (!inline || !dom) return r;
+  // A picture in a line is a block of its own to the eye: keep clear of it, not of the whole line.
+  if (!inline || !dom || r.height > 64) return r;
   const line = dom.parentElement?.closest('p, li, td, th, h1, h2, h3, h4, .ProseMirror > *');
   const lr = line?.getBoundingClientRect();
   if (!lr || lr.height > window.innerHeight / 3) return { left: r.left, top: r.top - 4, right: r.right, bottom: r.bottom + 4 };
@@ -496,8 +497,9 @@ function PanelBox({ bar, refBox, clear, name, children }: { bar: React.RefObject
     // Beside the element, when neither under nor over it has room for the whole panel.
     const side = c ? Math.max(c.right, b.right) + 8 : 0;
     let next: { top: number; left: number; maxHeight: number };
-    if (tall <= below || (below >= above && below >= 240)) next = { top: low, left, maxHeight: Math.max(120, below) };
-    else if (tall <= above || (above > below && above >= 240)) next = { top: Math.max(ceiling, high - Math.min(tall, above)), left, maxHeight: above };
+    // In full if it can be: under, over, then beside. Otherwise the larger side, with a scroll.
+    if (tall <= below) next = { top: low, left, maxHeight: below };
+    else if (tall <= above) next = { top: high - tall, left, maxHeight: above };
     else if (c && side + w <= window.innerWidth - 8) { const t = Math.max(top0, Math.min(b.top, floor - tall)); next = { top: t, left: side, maxHeight: floor - t }; }
     else next = below >= above ? { top: low, left, maxHeight: Math.max(120, below) } : { top: Math.max(ceiling, high - Math.min(tall, above)), left, maxHeight: above };
     setAt(next);
