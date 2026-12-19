@@ -1,6 +1,7 @@
 import { teacherPanel } from '../ai/teacherPanel';
 import { AiNotice } from '../ai/kit';
-import { AiButton, AiProgress } from '../components/AiMark';
+import { AiButton } from '../components/AiMark';
+import { AiProgress } from '../components/AiSteps';
 import { NSelect } from '../components/Select';
 import { useAiActivity } from '../components/AiActivity';
 import { CharacterLibrary, useCharacters, mentionedCharacters } from './Characters';

@@ -1,4 +1,5 @@
-import { AiButton, AiProgress } from '../components/AiMark';
+import { AiButton } from '../components/AiMark';
+import { AiProgress } from '../components/AiSteps';
 import { useAiActivity } from '../components/AiActivity';
 import { useEffect, useRef, useState } from 'react';
 import { collection, doc, onSnapshot, query, where, limit, orderBy } from 'firebase/firestore';

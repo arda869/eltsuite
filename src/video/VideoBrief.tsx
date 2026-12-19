@@ -1,6 +1,6 @@
 import { NSelect } from '../components/Select';
 
-import { AiProgress } from '../components/AiMark';
+import { AiProgress } from '../components/AiSteps';
 import { useAiActivity } from '../components/AiActivity';
 import { useEffect, useRef, useState } from 'react';
 import { getDoc, doc } from 'firebase/firestore';

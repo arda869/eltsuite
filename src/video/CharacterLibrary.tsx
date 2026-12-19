@@ -1,6 +1,6 @@
 import { NSelect } from '../components/Select';
 import { useAiActivity } from '../components/AiActivity';
-import { AiProgress } from '../components/AiMark';
+import { AiProgress } from '../components/AiSteps';
 import { VideoDialog } from "./VideoDialog";
 import { VideoButton } from "./VideoButton";
 import { doc, updateDoc } from "firebase/firestore";

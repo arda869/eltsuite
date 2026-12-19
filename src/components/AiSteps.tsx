@@ -74,3 +74,8 @@ export function AiSteps({ title, detail, steps = AI_DEFAULT_STEPS, step, state =
     </div>}
   </div>;
 }
+
+// Inline working state: the shared step card, so a long wait never looks stuck.
+export function AiProgress({ label, detail, steps, step, onStop, stopLabel }: { label: string; detail?: string; steps?: string[]; step?: number; onStop?: () => void; stopLabel?: string }) {
+  return <AiSteps title={label} detail={detail} steps={steps} step={step} onStop={onStop} stopLabel={stopLabel} />;
+}

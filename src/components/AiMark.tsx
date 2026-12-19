@@ -1,5 +1,4 @@
 import { useId, type ButtonHTMLAttributes } from 'react';
-import { AiSteps } from './AiSteps';
 
 // One suite-owned mark: a rounded spark with a quiet orbit while work is running.
 export function AiMark({ active = false, size = 20 }: { active?: boolean; size?: number }) {
@@ -26,7 +25,3 @@ export function AiButton({ children, working = false, credits, className = '', .
   return <button {...props} aria-describedby={described} className={'ai-button '+className}><AiMark active={working}/>{children}{credits ? <CreditCost credits={credits} id={id} /> : null}</button>;
 }
 
-// Inline working state: the shared step card, so a long wait never looks stuck.
-export function AiProgress({ label, detail, steps, step, onStop, stopLabel }: { label: string; detail?: string; steps?: string[]; step?: number; onStop?: () => void; stopLabel?: string }) {
-  return <AiSteps title={label} detail={detail} steps={steps} step={step} onStop={onStop} stopLabel={stopLabel} />;
-}
