@@ -132,8 +132,6 @@
 .ca-sq { position: relative; aspect-ratio: 1; border-radius: 12px; background: var(--paper); border: 1px solid rgba(0,0,0,.06); padding: 7px 8px;
   display: flex; flex-direction: column; justify-content: space-between; font: 400 11.5px/1.25 var(--serif); color: var(--ink); }
 .ca-sq b { font: 700 11px var(--sans); color: var(--soft); }
-.ca-sq.start, .ca-sq.finish { background: var(--ca-charcoal); color: #fff; border: 0; font: 700 12px var(--sans); }
-.ca-sq.start b, .ca-sq.finish b { color: var(--accent); }
 .ca-sq.special { background: var(--tint-strong); font: 600 11.5px/1.25 var(--sans); color: var(--accent-text); }
 .ca-sq.here { box-shadow: 0 0 0 2.5px var(--c, var(--accent)); }
 .ca-sq.ladder::after, .ca-sq.snake::after { position: absolute; right: 7px; bottom: 5px; font: 700 13px var(--sans); }
@@ -672,3 +670,8 @@ details.ca-validation > summary { cursor: pointer; font-weight: 600; }
 .ca-move-result { animation: ca-result-in .35s ease-out; }
 @keyframes ca-result-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .ca-die.rolling, .ca-coin.rolling, .ca-move-result { animation: none; filter: none; } }
+
+/* Learners' side: a picture beside the words, or the picture only (the layout chosen in the card editor). */
+:has(> .ca-pic.pl-beside) { display: flex; flex-direction: row; align-items: center; gap: 8px; }
+.ca-pic.pl-beside { width: 40%; flex: none; }
+:has(> .ca-pic.pl-only) > :not(.ca-pic):not(.n):not(.ca-n) { display: none; }

@@ -15,7 +15,9 @@ import { ResponseSettings } from './ResponseSettings';
 import { ActivityStage } from './ActivityStage';
 import { moveChild } from './moveChild';
 import { ActivityPaperPreview } from './PaperPreview';
-import { ItemGrid, gridColumns, type GridChange } from './ItemGrid';
+import { ItemGrid, gridColumns, richColumns, type GridChange } from './ItemGrid';
+import { ItemCards } from './ItemCards';
+import { mainWords, ownTitle } from './richFields';
 import { ACTIVITY_LABELS, ACTIVITY_KINDS, BOARD_RULE, BOARD_SQUARES, boardSquares, boardMoverOf, configFromNode, isBlankMaze, plainText, sameActivityPictureFrame, validateActivity, type ActivityKind, type ActivitySettings, type ActivityItem, ACTIVITY_COLOURS, boardStyleOf } from './model';
 import { MazeMaker, mazeDraftOf, mazeSummary, type MazeDraft } from './MazeMaker';
 import { MazePicture } from './MazeBoard';
@@ -35,7 +37,7 @@ export const ActivityCardAttributes = Extension.create({
   addGlobalAttributes() {
     return [{ types: ['pickCard'], attributes: {
       activityItemId: { default: null }, match: { default: '' }, call: { default: '' }, useful: { default: '' }, taboo: { default: [] },
-      picture: { default: null }, matchPicture: { default: null }, cardType: { default: 'character' }, special: { default: null }, move: { default: 2 },
+      picture: { default: null }, matchPicture: { default: null }, cardType: { default: 'character' }, special: { default: null }, move: { default: 2 }, rich: { default: null },
       question: { default: '' }, followUp: { default: '' }, options: { default: [] }, fieldKind: { default: 'short' }, accepted: { default: [] }, required: { default: true }, fullWidth: { default: false },
     } }];
   },
@@ -96,6 +98,15 @@ function ActivityPicturePicker({item, onChange}: {item: ActivityItem; onChange: 
   </div>;
 }
 
+/** What one item is called: “square 6”, “card 2”. */
+const itemNounOne = (kind: ActivityKind) => kind === 'board' ? 'square' : kind === 'counters' ? 'space' : kind === 'findSomeone' ? 'prompt' : kind === 'survey' || kind === 'compareAccounts' ? 'question' : kind === 'strips' ? 'strip' : kind === 'speaking' ? 'prompt' : kind === 'languageMaze' ? 'square' : kind === 'logicGrid' ? 'clue' : kind === 'formFill' ? 'field' : kind === 'opinion' || kind === 'sealedBids' ? 'sentence' : kind === 'ranking' ? 'item' : 'card';
+const GRID_ICON = <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5" /><rect x="13" y="4" width="7" height="7" rx="1.5" /><rect x="4" y="13" width="7" height="7" rx="1.5" /><rect x="13" y="13" width="7" height="7" rx="1.5" /></svg>;
+const ROWS_ICON = <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>;
+/** Cards or Table: two views of the same items. */
+export function ViewSwitch({ view, onView }: { view: 'cards' | 'table'; onView: (v: 'cards' | 'table') => void }) {
+  return <span className="seg small-seg ca-view-switch" role="radiogroup" aria-label="Show the items as">{([['cards', 'Cards', GRID_ICON], ['table', 'Table', ROWS_ICON]] as const).map(([k, label, icon]) => <button key={k} type="button" role="radio" aria-checked={view === k} className={view === k ? 'on' : ''} onClick={() => onView(k)}>{icon}{label}</button>)}</span>;
+}
+
 function ActivityEditorView({ node, editor, getPos, updateAttributes, deleteNode }: NodeViewProps) {
   useEffect(() => { if (editor.isEditable) markStep('activity'); }, [editor]);
   const c = configFromNode(node.toJSON());
@@ -109,7 +120,7 @@ function ActivityEditorView({ node, editor, getPos, updateAttributes, deleteNode
   const wrap = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!active) return;
-    const away = (e: MouseEvent) => { const t = e.target as HTMLElement; if (wrap.current && !wrap.current.contains(t) && !t.closest('.ca-preview-back, .hub-ideas-back, .sel-list, .ctx-menu, [role=menu], .scrim, .dialog')) setActive(false); };
+    const away = (e: MouseEvent) => { const t = e.target as HTMLElement; if (wrap.current && !wrap.current.contains(t) && !t.closest('.ca-preview-back, .hub-ideas-back, .sel-list, .ctx-menu, [role=menu], .scrim, .dialog, .wn-back, .undo-toast-wrap')) setActive(false); };
     document.addEventListener('mousedown', away);
     return () => document.removeEventListener('mousedown', away);
   }, [active]);
@@ -119,7 +130,10 @@ function ActivityEditorView({ node, editor, getPos, updateAttributes, deleteNode
   const blankMaze = isBlankMaze(c), mazeOwnsItems = c.kind === 'languageMaze' && (!!c.settings.maze || blankMaze);
   const [differencePosition, setDifferencePosition] = useState({x:50,y:50});
   const [error, setError] = useState('');
-  const [showCards, setShowCards] = useState(false);
+  // The items as cards or as a table: two views of the same items, with the same card editor.
+  const [view, setView] = useState<'cards' | 'table'>(() => { try { return localStorage.getItem('ca.itemView') === 'cards' ? 'cards' : 'table'; } catch { return 'table'; } });
+  const showView = (v: 'cards' | 'table') => { setView(v); try { localStorage.setItem('ca.itemView', v); } catch { /* fine */ } };
+  const showCards = view === 'cards';
   const [previewState, setPreviewState] = useState<ReturnType<typeof initialActivity> | null>(null);
   const [previewRole, setPreviewRole] = useState('teacher');
   const { classId, classmates, lessonId } = useEditorClass();
@@ -188,23 +202,53 @@ function ActivityEditorView({ node, editor, getPos, updateAttributes, deleteNode
         const at = index < parent.childCount ? childAt(index)!.at : pos + parent.nodeSize - 1;
         tr.insert(at, Array.from({ length: add }, () => pickCard.create({ activityItemId: newId(), title: '' }, paragraph.create())));
       }
-      // A card holds only plain text (no picture, list or table), so the grid can safely rewrite it.
-      const plain = (n: PMNode) => { let ok = true; n.content.forEach(child => { if (child.type.name !== 'paragraph') ok = false; else child.content.forEach(t => { if (!t.isText) ok = false; }); }); return ok; };
+      // A card's words go in place of the words it had; a picture or question it holds from before stays.
+      const ownName = ownTitle(c.kind) || c.kind === 'caseConference';
+      const para = (v: string): JSONContent => v ? { type: 'paragraph', content: [{ type: 'text', text: v }] } : { type: 'paragraph' };
+      const hasWords = (n: PMNode) => !!mainWords({ title: '', content: n.toJSON().content }, true).text;
       for (const ch of [...changes].sort((a, b) => b.row - a.row)) {
         const card = childAt(ch.row); if (!card) continue;
         const attrs = { ...card.node.attrs }, v = ch.value;
-        let text: string | null = null;
-        if (ch.key === 'title') { if (!attrs.title && c.kind !== 'cue' && plain(card.node)) text = ''; attrs.title = v; }
+        const rich = { ...(attrs.rich ?? {}) } as Record<string, JSONContent>;
+        let words: JSONContent[] | null = null;
+        if (ch.key === 'title') {
+          if (ownName) { if (ch.doc) rich.title = ch.doc; else delete rich.title; }
+          else if (ch.doc) words = ch.doc.content ?? [para(v)];
+          else if (hasWords(card.node) || !attrs.title) words = [para('')];
+          attrs.title = v;
+        }
         else if (ch.key === 'special') { attrs.special = v || null; if (v === 'back' && !attrs.move) attrs.move = 2; }
         else if (ch.key === 'move') attrs.move = Math.max(1, Math.min(99, Number.parseInt(v, 10) || 2));
         else if (ch.key === 'accepted') attrs.accepted = v.split('|').map(x => x.trim()).filter(Boolean);
         else if (ch.key === 'options') attrs.options = v.split(/;|\n/).map(x => x.trim()).filter(Boolean);
         else if (ch.key === 'taboo') attrs.taboo = v.split(/,|;|\n/).map(x => x.trim()).filter(Boolean).slice(0, 5);
         else if (ch.key === 'useful') attrs.useful = v.split(/\s*·\s*|\n/).map(x => x.trim()).filter(Boolean).join('\n');
-        else if (ch.key === 'text') { if (!plain(card.node)) continue; text = v; }
+        else if (ch.key === 'text') words = ch.doc?.content ?? [para(v)];
         else attrs[ch.key] = v;
+        if (!['title', 'text', 'special', 'move', 'accepted'].includes(ch.key)) { if (ch.doc) rich[ch.key] = ch.doc; else delete rich[ch.key]; }
+        attrs.rich = Object.keys(rich).length ? rich : null;
         tr.setNodeMarkup(card.at, undefined, attrs);
-        if (text !== null) { const fresh = childAt(ch.row)!; tr.replaceWith(fresh.at + 1, fresh.at + fresh.node.nodeSize - 1, paragraph.create(null, text ? state.schema.text(text) : null)); }
+        if (words) {
+          const fresh = childAt(ch.row)!, kept = mainWords({ title: '', content: fresh.node.toJSON().content }, true);
+          const next = [...words, ...(kept.inContent ? [kept.inContent] : []), ...kept.rest];
+          try { tr.replaceWith(fresh.at + 1, fresh.at + fresh.node.nodeSize - 1, next.map(n => state.schema.nodeFromJSON(n))); }
+          catch { tr.replaceWith(fresh.at + 1, fresh.at + fresh.node.nodeSize - 1, paragraph.create(null, v ? state.schema.text(v) : null)); }
+        }
+      }
+      return true;
+    });
+    setPreview(false);
+  };
+  // A card's picture: its own, in place of one it held in its text from before.
+  const setPicture = (n: number, key: 'picture' | 'matchPicture', picture: ActivityItem['picture']) => {
+    const at = cardAt(n); if (at === null) return;
+    editor.commands.command(({ tr, state }) => {
+      const card = tr.doc.nodeAt(at); if (!card) return false;
+      tr.setNodeMarkup(at, undefined, { ...card.attrs, [key]: picture ?? null });
+      const json = card.toJSON().content as JSONContent[] | undefined, old = key === 'picture' ? mainWords({ title: '', content: json }, true).inContent : undefined;
+      if (old && json) {
+        const next = json.filter(x => x !== old);
+        tr.replaceWith(at + 1, at + card.nodeSize - 1, (next.length ? next : [{ type: 'paragraph' }]).map(x => state.schema.nodeFromJSON(x)));
       }
       return true;
     });
@@ -289,8 +333,10 @@ function ActivityEditorView({ node, editor, getPos, updateAttributes, deleteNode
   const teachLook = !active && !summary ? (() => { try { return initialActivity(c, people); } catch { return null; } })() : null;
   // The items, as a grid. Find someone who, surveys and cue cards put them first while editing (board 10, 2).
   const colours = <div className="ca-setting ca-colour-setting"><span>Colours</span><span className="ca-swatches" role="radiogroup" aria-label="Colours">{ACTIVITY_COLOURS.map(o => <button key={o.v} type="button" role="radio" aria-checked={(c.settings.colours ?? 'class') === o.v} aria-label={o.label} title={o.label} className={`ca-swatch ca-pal-${o.v} ${(c.settings.colours ?? 'class') === o.v ? 'on' : ''}`} onClick={() => settings({ colours: o.v })} />)}</span></div>;
-  const gridBlock = gridColumns(c.kind).length > 0 && !mazeOwnsItems && <div className="ca-grid-wrap" contentEditable={false}><div className="ca-grid-head"><b>{c.kind === 'board' ? 'Squares' : c.kind === 'findSomeone' ? 'Prompts' : c.kind === 'survey' ? 'Questions' : c.kind === 'cue' ? 'Cards' : ['dominoes', 'memory', 'findPartner', 'tiles'].includes(c.kind) ? 'Pairs' : c.kind === 'passWrite' ? 'Opening lines' : c.kind === 'snap' ? 'Groups of matching cards' : c.kind === 'counters' ? 'Spaces, in reading order' : c.kind === 'strips' ? 'Strips, in the correct order' : 'Items'}</b><span className="hint">{itemNoun(c.kind, c.items.length)}</span>{c.kind === 'languageMaze' && <button type="button" className="btn small-btn" onClick={() => setMaking(mazeDraftOf(c))}>Make a new maze in three steps</button>}<button type="button" className="btn small-btn ca-cards-toggle" aria-expanded={showCards} onClick={() => setShowCards(v => !v)}>{showCards ? 'Hide pictures and formatting' : 'Pictures and formatting'}</button></div><ItemGrid kind={c.kind} items={c.items} maxRows={c.kind === 'board' ? 48 : 200} minRows={c.kind === 'board' ? 12 : 1} onChange={applyGrid} onRemove={removeRows} onMove={(from, to) => { const pos = typeof getPos === 'function' ? getPos() : undefined; if (typeof pos === 'number') { moveChild(editor, pos, from, to); setPreview(false); } }} /></div>;
-  return <NodeViewWrapper ref={wrap} className={`ca ca-editor-node block-node ca-editing-${c.kind} ${summary ? 'ca-sum-kind' : ''} ${(showCards && !mazeOwnsItems) || !gridColumns(c.kind).length ? '' : 'ca-cards-hidden'} ${active ? '' : 'ca-at-rest'}`} onMouseDown={(e: React.MouseEvent) => { if (!active && wrap.current?.contains(e.target as HTMLElement)) setActive(true); }}>
+  const gridBlock = gridColumns(c.kind).length > 0 && !mazeOwnsItems && <div className="ca-grid-wrap" contentEditable={false}><div className="ca-grid-head"><b>{c.kind === 'board' ? 'Squares' : c.kind === 'findSomeone' ? 'Prompts' : c.kind === 'survey' ? 'Questions' : c.kind === 'cue' ? 'Cards' : ['dominoes', 'memory', 'findPartner', 'tiles'].includes(c.kind) ? 'Pairs' : c.kind === 'passWrite' ? 'Opening lines' : c.kind === 'snap' ? 'Groups of matching cards' : c.kind === 'counters' ? 'Spaces, in reading order' : c.kind === 'strips' ? 'Strips, in the correct order' : 'Items'}</b><span className="hint">{itemNoun(c.kind, c.items.length)}</span>{c.kind === 'languageMaze' && <button type="button" className="btn small-btn" onClick={() => setMaking(mazeDraftOf(c))}>Make a new maze in three steps</button>}<ViewSwitch view={view} onView={showView} /></div>{showCards
+    ? <ItemCards columns={richColumns(c.kind, gridColumns(c.kind))} items={c.items} noun={itemNounOne(c.kind)} onChange={(row, key, value, doc) => applyGrid([{ row, key, value, doc }], 0)} onPicture={setPicture} onRemove={n => removeRows([n])} removable={c.items.length > (c.kind === 'board' ? 12 : 1)} fixed={n => c.kind === 'board' && (n === 0 || n === c.items.length - 1)} addLabel={`Add a ${itemNounOne(c.kind)}`} canAdd={c.kind !== 'board' || c.items.length < boardSquares(c.settings.boardStyle).max} onAdd={() => c.kind === 'board' ? resizeBoard(c.items.length + 1) : add()} />
+    : <ItemGrid kind={c.kind} items={c.items} noun={itemNounOne(c.kind)} maxRows={c.kind === 'board' ? 48 : 200} minRows={c.kind === 'board' ? 12 : 1} onChange={applyGrid} onRemove={removeRows} onPicture={setPicture} onMove={(from, to) => { const pos = typeof getPos === 'function' ? getPos() : undefined; if (typeof pos === 'number') { moveChild(editor, pos, from, to); setPreview(false); } }} />}</div>;
+  return <NodeViewWrapper ref={wrap} className={`ca ca-editor-node block-node ca-editing-${c.kind} ${summary ? 'ca-sum-kind' : ''} ${gridColumns(c.kind).length ? 'ca-cards-hidden' : ''} ${active ? '' : 'ca-at-rest'}`} onMouseDown={(e: React.MouseEvent) => { if (!active && wrap.current?.contains(e.target as HTMLElement)) setActive(true); }}>
     {!active && (summary ? <div className="ca-rest ca-sum" contentEditable={false}><SummaryBody c={c} classId={classId} ideas={ideas?.length ?? 0} editable={editor.isEditable} /></div> : <div className="ca-rest" contentEditable={false}>{(() => { const note = <p className="hint">{ACTIVITY_LABELS[c.kind]}: {issues[0]?.message ?? 'Click to edit.'}</p>; return teachLook ? <RestGuard fallback={note}><div className="ca-rest-stage" {...{ inert: '' }}><ActivityStage classId={classId} teacher config={c} state={teachLook} selfId="teacher" send={() => {}} /></div>{issues.length > 0 && <p className="hint ca-rest-missing">Still to do: {issues[0].message}</p>}</RestGuard> : note; })()}<span className="ca-rest-edit">Click to edit</span></div>)}
     {summary ? <SummaryHeader c={c} issues={issues} active={active} editor={editor} getPos={getPos} ideas={editor.isEditable && <HubIdeasButton count={ideas?.length ?? 0} buttonRef={ideasButton} onOpen={() => setIdeasOpen(true)} />} onPreview={paper => { setOnPaper(paper); setPreviewOpen(true); }} onEdit={() => setActive(true)} onDone={() => setActive(false)} onRemove={deleteNode} />
      : <div className="mcq-tools" contentEditable={false}><Grip editor={editor} getPos={getPos} /><span className="block-label">{ACTIVITY_LABELS[c.kind]}</span>{editor.isEditable && <HubIdeasButton count={ideas?.length ?? 0} buttonRef={ideasButton} onOpen={() => setIdeasOpen(true)} />}<button type="button" className="btn small-btn" onClick={deleteNode}>Remove</button></div>}
@@ -360,7 +406,7 @@ function ActivityEditorView({ node, editor, getPos, updateAttributes, deleteNode
       {pictureB && <details className="ca-spot-keys"><summary>Mark a point with the keyboard</summary><div className="ca-crop-controls">{(['x','y'] as const).map((axis,n)=><label key={axis}>{n===0?'Across':'Down'}<input type="range" min="0" max="100" value={differencePosition[axis]} onChange={e=>setDifferencePosition({...differencePosition,[axis]:Number(e.target.value)})}/></label>)}<button className="btn" type="button" onClick={()=>markDifference(differencePosition.x,differencePosition.y)}>Mark this point</button></div></details>}
     </div>}
     <NodeViewContent className="pick-cards ca-rich-items" />
-    <div contentEditable={false} hidden={mazeOwnsItems || (!showCards && gridColumns(c.kind).length > 0 && c.kind !== 'board')}><button className="btn dashed" type="button" disabled={c.kind==='board'&&c.items.length>=boardSquares(c.settings.boardStyle).max} onClick={() => c.kind==='board'?resizeBoard(c.items.length+1):add()}>Add item</button>{c.kind==='board'&&c.items.length>=boardSquares(c.settings.boardStyle).max&&<p className="hint">This board style can have up to {boardSquares(c.settings.boardStyle).max} squares.</p>}</div>
+    <div contentEditable={false} hidden={mazeOwnsItems || (gridColumns(c.kind).length > 0 && (c.kind !== 'board' || showCards))}><button className="btn dashed" type="button" disabled={c.kind==='board'&&c.items.length>=boardSquares(c.settings.boardStyle).max} onClick={() => c.kind==='board'?resizeBoard(c.items.length+1):add()}>Add item</button>{c.kind==='board'&&c.items.length>=boardSquares(c.settings.boardStyle).max&&<p className="hint">This board style can have up to {boardSquares(c.settings.boardStyle).max} squares.</p>}</div>
     {summary && active && (() => { const line = readyLine(c, issues); return <p className="ca-sum-ready" contentEditable={false}><span className={line.ready ? 'ok' : 'warm'}>{line.ready ? 'Ready to start' : 'Still to do'}</span>{line.text}</p>; })()}
   </NodeViewWrapper>;
 }

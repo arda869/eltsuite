@@ -8,7 +8,7 @@ import { zoomOf } from '../lib/zoom';
 import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, type Editor, type NodeViewProps } from '@tiptap/react';
 import { createPortal } from 'react-dom';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useEditorClass } from './context';
 import { PIC_QUALITY, preparePicture, uploadPicture, useImageSrc, type PicQuality } from './PackNode';
 import { usePopPos } from './usePopPos';
@@ -673,7 +673,11 @@ const savedQuality = (): PicQuality => {
   }
 };
 
-export function PictureDialog({ editor, classId, onClose, initialDesignId = '', returnTo = '' }: { editor: Editor; classId: string; onClose: () => void; initialDesignId?: string; returnTo?: string }) {
+// pick: the window for one card's picture (src/communicative/CardEditor.tsx). The picture goes to
+// onPick in place of the task, kept private to the activity, and the card's own options (where the
+// picture goes) take the place of size and label.
+export type PicturePick = { title: string; options: ReactNode; onPick: (src: string, about: { alt: string; credit: string }) => void };
+export function PictureDialog({ editor, classId, onClose, initialDesignId = '', returnTo = '', pick }: { editor?: Editor; classId: string; onClose: () => void; initialDesignId?: string; returnTo?: string; pick?: PicturePick }) {
   const { user } = useAuth();
   const [tab, setTab] = useState<'new' | 'archive' | 'designer' | 'commons' | 'ai'>(initialDesignId ? 'designer' : 'archive');
   const [alt, setAlt] = useState('');
@@ -689,7 +693,7 @@ export function PictureDialog({ editor, classId, onClose, initialDesignId = '', 
   };
   const [mark, setMark] = useState<PicMark>(() => {
     let m: PicMark = '';
-    editor.state.doc.descendants((n) => {
+    editor?.state.doc.descendants((n) => {
       if (n.type.name === 'picture') m = (n.attrs.mark as PicMark) ?? '';
     });
     return m;
@@ -697,6 +701,11 @@ export function PictureDialog({ editor, classId, onClose, initialDesignId = '', 
   const [busy, setBusy] = useState('');
   const [over, setOver] = useState(false);
   const file = useRef<HTMLInputElement>(null);
+  const inActivity = () => !!pick || (!!editor && insideCommunicativeActivity(editor));
+  const place = (srcs: string[], opts: Parameters<typeof insertPictures>[2]) => {
+    if (pick) { if (srcs[0]) pick.onPick(srcs[0], { alt: opts?.alt ?? '', credit: opts?.credit ?? '' }); }
+    else if (editor) insertPictures(editor, srcs, opts);
+  };
   const upload = async (files: FileList | File[]) => {
     const list = Array.from(files).filter((f) => f.type.startsWith('image/'));
     if (!list.length) return;
@@ -706,13 +715,13 @@ export function PictureDialog({ editor, classId, onClose, initialDesignId = '', 
       // In a class the picture is stored with the class. Elsewhere (a document, notes) it sits in the
       // page itself; either way a copy is kept in My files.
       for (const f of list) {
-        if (classId) srcs.push(insideCommunicativeActivity(editor)?await savePrivateActivityPicture(classId,await preparePicture(f,quality)):await uploadPicture(classId,f,quality));
+        if (classId) srcs.push(inActivity()?await savePrivateActivityPicture(classId,await preparePicture(f,quality)):await uploadPicture(classId,f,quality));
         else {
           srcs.push(await imageToData(f, 1100));
           if (user) void uploadPicture('user:' + user.uid, f, quality).catch(() => {});
         }
       }
-      insertPictures(editor, srcs, { size, mark, alt, caption: alt });
+      place(srcs, { size, mark, alt, caption: alt });
       onClose();
     } catch {
       setBusy('We couldn’t upload the picture. Try a smaller one, or a lower quality.');
@@ -727,19 +736,19 @@ export function PictureDialog({ editor, classId, onClose, initialDesignId = '', 
       for (const it of items) {
         let src = '';
         if (it.link) src = it.link;
-        else if (classId) src = insideCommunicativeActivity(editor)?await copyPrivateActivityPicture(classId,it):'media:'+(await mediaIn(user.uid,it,classId));
+        else if (classId) src = inActivity()?await copyPrivateActivityPicture(classId,it):'media:'+(await mediaIn(user.uid,it,classId));
         else if (it.home) src = await imageToData(await (await fetch(await mediaUrl(it.home.classId, it.home.mediaId))).blob(), 1100);
         if (src) { srcs.push(src); designerIds.push(it.designerId || ''); }
       }
-      insertPictures(editor, srcs, { size, mark, alt, caption: alt, designerIds });
+      place(srcs, { size, mark, alt, caption: alt, designerIds });
       onClose();
     } catch {
       setBusy('We couldn’t add that picture.');
     }
   };
   const fromDesign = async (blob:Blob,title:string,credit='',designerId='') => {
-    const src=classId?(insideCommunicativeActivity(editor)?await savePrivateActivityPicture(classId,await preparePicture(blob,quality)):await uploadPicture(classId,blob,quality,title,'',designerId)):await imageToData(blob,1100);
-    insertPictures(editor,[src],{size,mark,alt:alt||title,caption:alt,credit,designerId});onClose();
+    const src=classId?(inActivity()?await savePrivateActivityPicture(classId,await preparePicture(blob,quality)):await uploadPicture(classId,blob,quality,title,'',designerId)):await imageToData(blob,1100);
+    place([src],{size,mark,alt:alt||title,caption:alt,credit,designerId});onClose();
   };
   // A picture copied anywhere (a screenshot, a map, a page) can be pasted while this is open.
   const uploadRef = useRef(upload);
@@ -778,7 +787,7 @@ export function PictureDialog({ editor, classId, onClose, initialDesignId = '', 
     { k: 'commons' as const, label: 'Wikimedia Commons', icon: 'search', about: 'Free photos and drawings, with a credit line added for you.' },
   ];
   return (
-    <AddWindow title="Add pictures" sources={SOURCES} source={tab} onSource={(k) => { setTab(k); setBusy(''); }} onClose={onClose} options={look} status={busy} onDropFiles={(f) => void upload(f)} wide={tab === 'archive'}>
+    <AddWindow title={pick?.title ?? 'Add pictures'} sources={SOURCES} source={tab} onSource={(k) => { setTab(k); setBusy(''); }} onClose={onClose} options={pick ? pick.options : look} status={busy} onDropFiles={(f) => void upload(Array.from(f).slice(0, pick ? 1 : undefined))} wide={tab === 'archive'}>
       {tab === 'new' ? (
         <>
           <div
@@ -797,9 +806,9 @@ export function PictureDialog({ editor, classId, onClose, initialDesignId = '', 
             tabIndex={0}
           >
             <UiIcon name="upload" size={26} />
-            <strong>Choose pictures</strong>
-            <span className="hint">or drop them here, or paste one you copied. Choose several and they sit side by side.</span>
-            <input ref={file} type="file" accept="image/*" multiple hidden onChange={(e) => e.target.files && upload(e.target.files)} />
+            <strong>{pick ? 'Choose a picture' : 'Choose pictures'}</strong>
+            <span className="hint">{pick ? 'or drop it here, or paste one you copied.' : 'or drop them here, or paste one you copied. Choose several and they sit side by side.'}</span>
+            <input ref={file} type="file" accept="image/*" multiple={!pick} hidden onChange={(e) => e.target.files && upload(e.target.files)} />
           </div>
           <div className="field" style={{ gap: 6 }}>
             <span>Quality</span>
@@ -815,7 +824,7 @@ export function PictureDialog({ editor, classId, onClose, initialDesignId = '', 
       ) : tab === 'ai' ? <InlineAiImage onPick={fromDesign} />
         : tab === 'designer' ? <DesignerImages uid={user?.uid} initialSelectedId={initialDesignId} returnTo={returnTo} onPick={fromDesign} />
         : tab === 'commons' ? <CommonsImages onPick={fromDesign} />
-        : <ArchivePicker uid={user?.uid} kind="image" multiple onPick={fromArchive} busy={!!busy} onUpload={() => setTab('new')} />}
+        : <ArchivePicker uid={user?.uid} kind="image" multiple={!pick} onPick={fromArchive} busy={!!busy} onUpload={() => setTab('new')} />}
     </AddWindow>
   );
 }

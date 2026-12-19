@@ -41,15 +41,10 @@
 .ca-board-stage .ca-sq-n { font: 700 clamp(9px, calc(var(--sq) * .11), 12px) var(--sans); color: var(--accent-text); letter-spacing: .04em; }
 .ca-board-stage .ca-sq-text { -webkit-line-clamp: 3; }
 .ca-board-stage .ca-sq .ca-pic { max-height: 44%; border-radius: 8px; }
-.ca-board-stage .ca-board .ca-sq.start, .ca-board-stage .ca-board .ca-sq.finish {
-  justify-content: center; align-items: center; text-align: center; color: #fff;
-  font: 700 clamp(10px, calc(var(--sq) * .13), 14px) var(--sans); letter-spacing: .14em; text-transform: uppercase;
-  background: var(--accent); box-shadow: 0 10px 18px -10px color-mix(in srgb, var(--accent) 70%, #000);
-}
-.ca-board-stage .ca-board .ca-sq.finish { background: linear-gradient(0deg, transparent 0 calc(50% - 6px), rgba(255, 255, 255, .85) calc(50% - 6px) calc(50% + 6px), transparent calc(50% + 6px)), linear-gradient(90deg, transparent 0 calc(50% - 6px), rgba(255, 255, 255, .85) calc(50% - 6px) calc(50% + 6px), transparent calc(50% + 6px)), var(--accent); }
-.ca-board-stage .ca-sq.start .ca-sq-text, .ca-board-stage .ca-sq.finish .ca-sq-text { padding: 3px 9px; border-radius: 6px; background: color-mix(in srgb, var(--accent) 80%, #000); }
+/* Start and Finish: option A (board.css .sf-sq), a light tint with a starting line or a chequered strip. */
 .ca-board-stage .ca-sq.start .ca-sq-n, .ca-board-stage .ca-sq.finish .ca-sq-n { display: none; }
 .ca-board-stage .ca-board .ca-sq.special { background: var(--paper); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 55%, transparent), var(--cp-lift-low); color: var(--accent-text); font-style: italic; }
+.ca-board-stage .ca-board .ca-sq.sf-sq { box-shadow: none; }
 /* The square someone has just landed on lifts and pops, like a drawn card. */
 .ca-board-stage .ca-board .ca-sq.here { transform: translateY(-3px); box-shadow: 0 0 0 2.5px var(--accent), var(--ca-lift); animation: cp-pop .35s var(--ca-ease); }
 .ca-board-stage .ca-board .ca-sq.start.here, .ca-board-stage .ca-board .ca-sq.finish.here { animation: none; }

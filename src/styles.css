@@ -2887,7 +2887,7 @@ a.lc:hover { transform: translateY(-2px); box-shadow: 0 14px 28px -16px rgba(0,0
 .notes-rich { display: flex; flex-direction: column; border: 1px solid var(--hair-strong); border-radius: 10px; background: var(--paper); overflow: hidden; }
 .notes-rich.lp-notes { min-height: 0; padding: 0; background: var(--paper-soft); field-sizing: initial; }
 .notes-rich.notes-input { padding: 0; }
-.notes-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 4px 6px; border-bottom: 1px solid var(--hair); background: var(--paper-soft); }
+.notes-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 4px 6px 3px; border-bottom: 1px solid var(--hair); background: var(--paper-soft); }
 .notes-tools .tool { min-width: 28px; height: 28px; border: 0; border-radius: 6px; background: none; font: 14px var(--serif); color: var(--ink); cursor: pointer; padding: 0 6px; }
 .notes-tools .tool:hover { background: var(--surface); } .notes-tools .tool.on { background: color-mix(in srgb, var(--accent) 14%, var(--paper)); color: var(--accent-text); }
 .notes-body .ProseMirror { min-height: 90px; padding: 8px 12px; font: 14px/1.55 var(--sans); outline: none; }
@@ -2900,7 +2900,7 @@ a.lc:hover { transform: translateY(-2px); box-shadow: 0 14px 28px -16px rgba(0,0
 .notes-rich { display: flex; flex-direction: column; border: 1px solid var(--hair-strong); border-radius: 10px; background: var(--paper); overflow: hidden; }
 .notes-rich.lp-notes { min-height: 0; padding: 0; background: var(--paper-soft); field-sizing: initial; }
 .notes-rich.notes-input { padding: 0; }
-.notes-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 4px 6px; border-bottom: 1px solid var(--hair); background: var(--paper-soft); }
+.notes-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 4px 6px 3px; border-bottom: 1px solid var(--hair); background: var(--paper-soft); }
 .notes-tools .tool { min-width: 28px; height: 28px; border: 0; border-radius: 6px; background: none; font: 14px var(--serif); color: var(--ink); cursor: pointer; padding: 0 6px; }
 .notes-tools .tool:hover { background: var(--surface); } .notes-tools .tool.on { background: color-mix(in srgb, var(--accent) 14%, var(--paper)); color: var(--accent-text); }
 .notes-body .ProseMirror { min-height: 90px; padding: 8px 12px; font: 14px/1.55 var(--sans); outline: none; }
@@ -3289,6 +3289,11 @@ textarea.lesson-title { display: block; width: 100%; resize: none; overflow: hid
 /* The instruction's formatting bar floats under the line while you write it, so nothing below moves. */
 .instr-bar { position: absolute; left: -4px; top: 100%; z-index: 30; display: none; flex-wrap: wrap; align-items: center; gap: 2px; width: max-content; max-width: min(100%, 640px); margin-top: 4px; padding: 3px 4px; border: 1px solid var(--hair-strong); border-radius: 10px; background: var(--paper); box-shadow: 0 4px 16px rgba(30, 26, 20, .12); font-weight: 400; }
 .instr-wrap:focus-within .instr-bar { display: flex; }
+/* One height: the bar is 36 px and every control in it 26 px (the colour, symbol and pronunciation tools too). */
+.instr-bar { flex-wrap: nowrap; height: 36px; box-sizing: border-box; padding-block: 0; }
+.instr-bar .tool, .instr-bar .ne-btn { height: 26px; min-width: 26px; box-sizing: border-box; }
+/* Above the field, for cards and squares: no pointer, 8 px from the field. */
+.instr-bar.instr-bar-above { top: auto; bottom: 100%; left: 0; max-width: none; margin: 0 0 8px; }
 .task-instr.rich .task-body, .task-instr.rich .para { padding: 0; margin: 0; font: inherit; color: inherit; }
 .task-instr.rich .task-body > p, .task-instr.rich p { margin: 0; font: inherit; color: inherit; line-height: inherit; }
 
@@ -3306,7 +3311,7 @@ textarea.lesson-title { display: block; width: 100%; resize: none; overflow: hid
 .pn-fold:hover { background: var(--tint); color: var(--ink); }
 .pn-body { flex: 1; min-height: 0; overflow: auto; padding: 0 14px 12px; font: 14px/1.55 var(--sans); color: var(--ink); }
 .pn-body .notes-rich { border: 0; box-shadow: none; background: transparent; padding: 0; }
-.pn-body .notes-tools { position: sticky; top: 0; z-index: 1; background: var(--card, #fff); padding: 2px 0 6px; }
+.pn-body .notes-tools { position: sticky; top: 0; z-index: 1; background: var(--card, #fff); padding: 2px 0 5px; }
 .pn-body .notes-body .ProseMirror { min-height: 60px; outline: none; font: 14px/1.55 var(--sans); }
 .pn-read { min-height: 100%; cursor: text; border-radius: 8px; }
 .pn-read .notes-view .ProseMirror { font: 14px/1.55 var(--sans); }
@@ -4722,7 +4727,7 @@ body.is-resizing-pic, body.is-resizing-pic * { cursor: ew-resize !important; use
 @keyframes ask-up { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
 
 /* The formatting bar stays at the top of the task while you scroll through it */
-.frame-body .task-editor > .toolbar { position: sticky; top: -16px; z-index: 6; margin: -16px -24px 6px; padding: 8px 24px 4px; background: var(--paper); border-bottom: 1px solid var(--hair); }
+.frame-body .task-editor > .toolbar { position: sticky; top: -16px; z-index: 6; margin: -16px -24px 6px; padding: 4px 24px 3px; /* one row: 4 + 28 + 3 + 1 = 36 px */ background: var(--paper); border-bottom: 1px solid var(--hair); }
 @media (max-width: 640px) { .frame-body .task-editor > .toolbar { top: -14px; margin: -14px -16px 6px; padding: 10px 16px 6px; } }
 
 /* Opening another task: a soft veil with a loader over the old one */

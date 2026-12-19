@@ -6,8 +6,8 @@ import { UiIcon } from '../components/UiIcon';
 import { useAuth } from '../lib/auth';
 import { tell } from '../lib/ask';
 import { Toast } from '../components/Window';
-import { useEffect, useRef, useState } from 'react';
-import { EditorContent, useEditor, type Editor, type JSONContent } from '@tiptap/react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { EditorContent, useEditor, type Editor, type EditorOptions, type JSONContent } from '@tiptap/react';
 import { isSuiteScript, parseSuiteScript, toSuiteScript } from '../lib/suiteScript';
 import { SUITE_TYPES, TOOL_FACE } from './TaskEditor';
 import { LessonLink, LinkPop, type LinkPlace } from './LessonLink';
@@ -45,10 +45,38 @@ const instructionNodes = (nodes: JSONContent[]): JSONContent[] => {
     : node);
 };
 
+// A short signature of the words and their marks, to tell a change made elsewhere (undo, another
+// teacher, a pasted list) from the words this editor has just sent.
+const signature = (doc?: JSONContent | null, text = '') => {
+  if (!doc) return 't:' + text.replace(/\s+/g, ' ').trim();
+  const walk = (n: JSONContent): unknown => [n.type, n.text ?? '', (n.marks ?? []).map((m) => [m.type, m.attrs ?? null]), n.type === 'paragraph' || n.type === 'doc' ? null : n.attrs ?? null, (n.content ?? []).map(walk)];
+  return 'd:' + JSON.stringify(walk(doc));
+};
+
 // tools: 'marks' keeps only the text and language marks (bold, colour, highlight, IPA, word stress,
 // symbols and the pronunciation marks), for short words such as a flashcard's (src/flash/CardTextInput.tsx).
-export function InstrEditor({ places = [], doc, text, classId: givenClass, lessonId: givenLesson, onChange, placeholder = 'Instruction, for example: Complete the sentences.', suiteScriptEnabled = false, suiteScriptAudience = 'private', suiteScriptLearnerSeat = 0, suiteScriptPreviewAudience = 'learner', onSuiteScriptTask, tools = 'all', label = 'Instruction', autoFocus = false, onBlur }: { /** Other tasks in the lesson, for links. */ places?: LinkPlace[]; onSuiteScriptTask?: () => void; doc?: JSONContent | null; text: string; classId?:string; lessonId?:string; onChange: (doc: JSONContent | null, text: string) => void; placeholder?: string; suiteScriptEnabled?: boolean; suiteScriptAudience?: 'private' | 'resourceHub'; suiteScriptLearnerSeat?: number; suiteScriptPreviewAudience?: 'learner' | 'teacher'; tools?: 'all' | 'marks'; label?: string; autoFocus?: boolean; onBlur?: () => void }) {
+// 'words' adds a definition and a link: the bar of every card field (src/communicative/CardEditor.tsx).
+// 'card' adds a Picture button too, for the fields that can hold a picture.
+// bar 'above' floats the bar over the field, as the cards and squares have it.
+export function InstrEditor({ places = [], doc, text, classId: givenClass, lessonId: givenLesson, onChange, placeholder = 'Instruction, for example: Complete the sentences.', suiteScriptEnabled = false, suiteScriptAudience = 'private', suiteScriptLearnerSeat = 0, suiteScriptPreviewAudience = 'learner', onSuiteScriptTask, tools = 'all', label = 'Instruction', autoFocus = false, onBlur, onFocus, bar = 'below', fieldAttrs, onKey, onPicture, pictureOn = false, onPastePictures, className = '' }: { /** Other tasks in the lesson, for links. */ places?: LinkPlace[]; onSuiteScriptTask?: () => void; doc?: JSONContent | null; text: string; classId?:string; lessonId?:string; onChange: (doc: JSONContent | null, text: string) => void; placeholder?: string; suiteScriptEnabled?: boolean; suiteScriptAudience?: 'private' | 'resourceHub'; suiteScriptLearnerSeat?: number; suiteScriptPreviewAudience?: 'learner' | 'teacher'; tools?: 'all' | 'marks' | 'words' | 'card'; label?: string; autoFocus?: boolean | 'all' | 'end'; onBlur?: () => void; onFocus?: () => void;
+  bar?: 'below' | 'above';
+  /** More attributes for the editable field itself (a table cell's place, for example). */
+  fieldAttrs?: Record<string, string>;
+  /** Keys the field's owner handles first (a table moves between cells). Return true when handled. */
+  onKey?: (e: KeyboardEvent, editor: Editor) => boolean;
+  /** The Picture button: opens the picture window for this field. */
+  onPicture?: () => void; pictureOn?: boolean;
+  /** Pictures pasted or dropped into the field. Without it, pictures are not taken here. */
+  onPastePictures?: (files: File[]) => void; className?: string }) {
   const all = tools === 'all';
+  const wordTools = tools === 'words' || tools === 'card';
+  const onKeyRef = useRef(onKey);
+  onKeyRef.current = onKey;
+  const pasteRef = useRef(onPastePictures);
+  pasteRef.current = onPastePictures;
+  const onFocusRef = useRef(onFocus);
+  onFocusRef.current = onFocus;
+  const sent = useRef(signature(doc, text));
   const ctx=useEditorClass();
   const [sourceMode, setSourceMode] = useState(false);
   const [copyToast, setCopyToast] = useState('');
@@ -62,8 +90,13 @@ export function InstrEditor({ places = [], doc, text, classId: givenClass, lesso
   const [defOpen, setDefOpen] = useState(false);
   const [linkOpen, setLinkOpen] = useState(false);
   const gate = useToolGate();
-  const editor = useEditor({
-    extensions: [
+  // The editor's options stay the same object from one render to the next, so a re-render doesn't reset
+  // the editor (setOptions lays the page out again, which is slow with a table full of fields).
+  const live = useRef({ givenClass, classId: ctx.classId, suiteScriptAudience });
+  live.current = { givenClass, classId: ctx.classId, suiteScriptAudience };
+  const [content] = useState(() => doc ?? plainDoc(text));
+  const attrsKey = JSON.stringify(fieldAttrs ?? {});
+  const extensions = useMemo(() => [
       StarterKit.configure({ heading: false, bulletList: false, orderedList: false, listItem: false, blockquote: false, codeBlock: false, code: false, horizontalRule: false }),
       Underline,
       InlineMedia,
@@ -78,13 +111,22 @@ export function InstrEditor({ places = [], doc, text, classId: givenClass, lesso
       LessonLink,
       ActivityRefNode,
       Placeholder.configure({ placeholder }),
-    ],
-    content: doc ?? plainDoc(text),
-    autofocus: autoFocus ? 'end' : false,
-    onBlur: () => onBlurRef.current?.(),
-    editorProps: {
-      attributes: { class: 'instr-editor', 'aria-label': label, role: 'textbox' },
+    ], [placeholder]);
+  const editorProps = useMemo((): EditorOptions['editorProps'] => ({
+      attributes: { class: 'instr-editor', 'aria-label': label, role: 'textbox', ...JSON.parse(attrsKey) as Record<string, string> },
+      // A picture copied anywhere pastes straight into the field (a card's picture), as in the task itself.
+      handleDrop: (_view, event) => {
+        const files = Array.from((event as DragEvent).dataTransfer?.files ?? []).filter((f) => f.type.startsWith('image/'));
+        if (!files.length || !pasteRef.current) return false;
+        event.preventDefault();
+        pasteRef.current(files);
+        return true;
+      },
       handlePaste: (_view, event) => {
+        // A table took the paste already (many cells from a spreadsheet).
+        if (event.defaultPrevented) return true;
+        const pictures = Array.from(event.clipboardData?.files ?? []).filter((f) => f.type.startsWith('image/'));
+        if (pictures.length && pasteRef.current) { event.preventDefault(); pasteRef.current(pictures); return true; }
         const plain = event.clipboardData?.getData('text/plain') ?? '';
         if (!teacherRef.current || !isSuiteScript(plain)) return false;
         event.preventDefault();
@@ -92,7 +134,8 @@ export function InstrEditor({ places = [], doc, text, classId: givenClass, lesso
         if (result.errors.length) { void tell(result.errors.join('\n')); return true; }
         void (async () => {
           try {
-            const classId = givenClass || ctx.classId;
+            const { givenClass, classId: fromLesson, suiteScriptAudience } = live.current;
+            const classId = givenClass || fromLesson;
             const resolved = await resolveSuiteScriptContent(instructionNodes(result.content), suiteScriptAudience === 'resourceHub' ? { mode: 'resourceHub' } : classId && !classId.startsWith('user:') ? { mode: 'class', classId } : { mode: 'private' });
             if (resolved.warnings.length) { void tell(resolved.warnings.join('\n')); return; }
             const inline = resolved.content.flatMap((node, index) => [...(index ? [{ type: 'hardBreak' }] : []), ...(node.content ?? [])]);
@@ -103,16 +146,34 @@ export function InstrEditor({ places = [], doc, text, classId: givenClass, lesso
         return true;
       },
       // One paragraph: Enter does nothing, Shift + Enter makes a line break.
-      handleKeyDown: (_view, e) => e.key === 'Enter' && !e.shiftKey,
-    },
+      handleKeyDown: (_view, e) => (!!editorRef.current && !!onKeyRef.current?.(e, editorRef.current)) || (e.key === 'Enter' && !e.shiftKey),
+    }), [label, attrsKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const editor = useEditor({
+    extensions,
+    content,
+    autofocus: autoFocus === 'all' ? 'all' : autoFocus ? 'end' : false,
+    onBlur: () => onBlurRef.current?.(),
+    onFocus: () => onFocusRef.current?.(),
+    editorProps,
     onUpdate: ({ editor: e }) => {
       const json = e.getJSON();
       const plain = e.getText({ blockSeparator: ' ' }).replace(/\s+/g, ' ').trim();
       // Keep only the plain text when nothing is formatted, so ordinary instructions stay simple.
-      changeRef.current(hasRich(json) ? json : null, plain);
+      const rich = hasRich(json) ? json : null;
+      sent.current = signature(rich, plain);
+      changeRef.current(rich, plain);
     },
   });
   editorRef.current = editor;
+  // The words changed elsewhere (undo in the task, a pasted table, another teacher): show them.
+  const outside = signature(doc, text);
+  useEffect(() => {
+    if (!editor || editor.isDestroyed || outside === sent.current) return;
+    sent.current = outside;
+    const { from, to } = editor.state.selection;
+    editor.commands.setContent(doc ?? plainDoc(text), false);
+    if (editor.isFocused) { const end = editor.state.doc.content.size; editor.commands.setTextSelection({ from: Math.min(from, end), to: Math.min(to, end) }); }
+  }, [editor, outside]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!editor) return;
     const copy = () => {
@@ -129,7 +190,7 @@ export function InstrEditor({ places = [], doc, text, classId: givenClass, lesso
     window.addEventListener('ll:copy-suitescript', copy);
     return () => window.removeEventListener('ll:copy-suitescript', copy);
   }, [editor]);
-  useEffect(() => () => editor?.destroy(), [editor]);
+  // useEditor destroys the editor itself when the field goes (and keeps it through React’s development double mount).
   // ⌘K links the selected words, as in the task itself.
   useEditorKeys(editor, () => {
     if (!editor || (editor.state.selection.empty && !editor.isActive('lessonLink') && !editor.isActive('link'))) return false;
@@ -165,8 +226,8 @@ export function InstrEditor({ places = [], doc, text, classId: givenClass, lesso
   };
   return (
     <EditorClassContext.Provider value={{...ctx,classId:givenClass || ctx.classId,lessonId:givenLesson || ctx.lessonId}}><div className="instr-wrap" onContextMenu={openSourceMenu}>
-      <EditorContent editor={editor} className="task-instr input" style={sourceMode ? { display: 'none' } : undefined} />
-      <div className="ne-bar instr-bar" role="toolbar" aria-label={`${label} formatting`} style={sourceMode ? { display: 'none' } : undefined}>
+      <EditorContent editor={editor} className={'task-instr input' + (className ? ' ' + className : '')} style={sourceMode ? { display: 'none' } : undefined} />
+      <div className={'ne-bar instr-bar' + (bar === 'above' ? ' instr-bar-above' : '')} role="toolbar" aria-label={`${label} formatting`} style={sourceMode ? { display: 'none' } : undefined}>
         {B('B', editor.isActive('bold'), () => editor.chain().focus().toggleBold().run(), 'Bold')}
         {B('I', editor.isActive('italic'), () => editor.chain().focus().toggleItalic().run(), 'Italic')}
         {B('U', editor.isActive('underline'), () => editor.chain().focus().toggleUnderline().run(), 'Underline')}
@@ -174,7 +235,7 @@ export function InstrEditor({ places = [], doc, text, classId: givenClass, lesso
         {all && B(<UiIcon name="video" size={15} />, false, () => editor.chain().focus().insertContent(newInlineMedia()).run(), "Embed a video")}
         {B('▮', editor.isActive('highlight'), () => editor.chain().focus().toggleMark('highlight', { color: 'yellow' }).run(), 'Highlight')}
         <span className="ne-sep" aria-hidden="true" />
-        {all && B(
+        {(all || wordTools) && B(
           <span className="ne-def">Aa</span>,
           editor.isActive('definition'),
           () => {
@@ -187,8 +248,9 @@ export function InstrEditor({ places = [], doc, text, classId: givenClass, lesso
         {B(<span className="ne-stress">Oo</span>, false, () => editor.chain().focus().insertContent(newStress('box')).run(), 'Word stress: mark the stressed syllable')}
         {gate('symbols') !== 'hide' && <SymbolTool editor={editor} />}
         {gate('pron') !== 'hide' && <ProsodyTool editor={editor} />}
-        {all && <span className="ne-sep" aria-hidden="true" />}
-        {all && B(TOOL_FACE.link, editor.isActive('lessonLink') || editor.isActive('link'), () => {
+        {tools === 'card' && onPicture && <><span className="ne-sep" aria-hidden="true" /><button type="button" className={'ne-btn ne-pic' + (pictureOn ? ' on' : '')} data-tip="Add a picture to this card, or paste one" aria-label="Picture" aria-pressed={pictureOn} onMouseDown={(e) => e.preventDefault()} onClick={onPicture}><UiIcon name="picture" size={15} /><span>Picture</span></button></>}
+        {(all || wordTools) && <span className="ne-sep" aria-hidden="true" />}
+        {(all || wordTools) && B(TOOL_FACE.link, editor.isActive('lessonLink') || editor.isActive('link'), () => {
           if (editor.state.selection.empty && !editor.isActive('lessonLink') && !editor.isActive('link')) return void tell('Select the words to link first.');
           setLinkOpen(true);
         }, editor.isActive('lessonLink') || editor.isActive('link') ? 'Change the link' : 'Link the selected words to another task or a web page')}

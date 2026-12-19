@@ -14,7 +14,7 @@ export const ACTIVITY_LABELS: Record<ActivityKind, string> = {
   ...PAIR_LABELS,
   passWrite: 'Pass and write', tiles: 'Four-sided tiles', snap: 'Snap', counters: 'Counters on a board',
 };
-export type ActivityPicture = { src: string; alt: string; fit?: 'cover' | 'contain'; position?: string; bw?: string }; // bw: a black-and-white version for black-and-white prints
+export type ActivityPicture = { src: string; alt: string; fit?: 'cover' | 'contain'; position?: string; bw?: string; layout?: 'above' | 'beside' | 'only' }; // bw: a black-and-white version for black-and-white prints; layout: where it sits on its card (above the words when not set)
 export type ActivityItem = {
   id: string; title: string; content?: JSONContent[]; picture?: ActivityPicture; matchPicture?: ActivityPicture;
   dominoRight?: {text:string;picture?:ActivityPicture}; match?: string; call?: string; useful?: string; taboo?: string[];
@@ -22,6 +22,7 @@ export type ActivityItem = {
   special?: 'start' | 'finish' | 'back' | 'miss' | 'again'; move?: number;
   question?: string; followUp?: string; options?: string[];
   fieldKind?: 'short' | 'long' | 'tick' | 'choice' | 'rating' | 'date'; accepted?: string[]; required?: boolean; fullWidth?: boolean;
+  rich?: Record<string, JSONContent>; // a field's words with their formatting (src/communicative/richFields.ts); the plain words stay in the field
   tileEdges?: string[]; // four-sided tiles, on a learner's device: the tile's words, top, right, bottom, left
 } & PairItemFields;
 export type Difference = { id: string; x: number; y: number; radius: number; label: string };

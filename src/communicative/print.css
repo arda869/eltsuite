@@ -54,8 +54,6 @@
 .pa-board { position: relative; display: grid; grid-template-columns: repeat(6, 1fr); gap: 1.8mm; padding: 3mm; border-radius: 3mm; background: var(--band); }
 .pa-sq { position: relative; aspect-ratio: .88; background: #fff; border-radius: 1.8mm; padding: 1.8mm 2mm 2mm; display: flex; flex-direction: column; justify-content: flex-end; font: 400 9.6pt/1.25 Fraunces, serif; color: var(--ink); }
 .pa-sq .n { position: absolute; top: 1.6mm; left: 1.8mm; font: 800 7pt Karla, sans-serif; color: #a9a49d; }
-.pa-sq.start, .pa-sq.finish { background: var(--ink); color: #fff; font: 800 9pt Karla, sans-serif; letter-spacing: .1em; text-transform: uppercase; }
-.pa-sq.start .n, .pa-sq.finish .n { color: var(--accent); }
 .pa-sq.special { background: var(--tint); font: 700 8pt/1.2 Karla, sans-serif; color: var(--accent-ink); }
 .pa-sq.special::before { content: attr(data-icon); position: absolute; top: 1.2mm; right: 1.8mm; font: 400 11pt Karla, sans-serif; color: var(--accent); }
 .pa-board svg.paths { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
@@ -220,8 +218,6 @@ table.pa-fsw td {height:var(--pa-row-height,15.5mm);}
 .pa-board-spiral .pa-board-art { inset: 5mm; z-index: 0; }
 .pa-board-spiral .pa-sq { position: relative; box-sizing: border-box; aspect-ratio: auto; min-height: 0; z-index: 1; background: transparent !important; border: 0 !important; justify-content: center; align-items: center; text-align: center; font-size: var(--pa-board-font, 9pt); padding: 3mm; }
 .pa-board-spiral .pa-sq .n { top: 2.8mm; left: 3.2mm; font-size: 6pt; }
-.pa-board-spiral .pa-sq.start, .pa-board-spiral .pa-sq.finish { color: #fff; font: 800 9pt Karla, sans-serif; letter-spacing: .12em; text-transform: uppercase; }
-.pa-board-spiral .pa-sq.start .n, .pa-board-spiral .pa-sq.finish .n { display: none; }
 .pa-board-art .sp-edge { fill: none; stroke: #262420; stroke-linejoin: miter; stroke-linecap: round; }
 .pa-board-art .sp-cell { fill: none; stroke-linejoin: miter; stroke-linecap: butt; }
 .pa-board-art .sp-cell.odd { stroke: #fff; } .pa-board-art .sp-cell.even { stroke: color-mix(in srgb, var(--accent) 24%, #fff); }
@@ -230,7 +226,6 @@ table.pa-fsw td {height:var(--pa-row-height,15.5mm);}
 .pa-board-art .sp-div { stroke: #262420; stroke-width: .6pt; vector-effect: non-scaling-stroke; }
 .pa-board-ladders { gap: 0; padding: 0; border: 1.6pt solid #262420; border-radius: 0; background: #fff; }
 .pa-board-ladders .pa-sq { border-radius: 0; border-right: .6pt solid #262420; border-bottom: 1.6pt solid #262420; }
-.pa-board-ladders .pa-sq.start, .pa-board-ladders .pa-sq.finish { background: #fff; color: #262420; font: 800 13pt Karla, sans-serif; justify-content: center; align-items: center; }
 /* The route artwork stays visible across squares, but each prompt and number has a clear
    paper backing so a snake or ladder can never run through the words. */
 .pa-board-ladders .pa-sq > span { position: relative; z-index: 3; width: fit-content; max-width: 100%; padding: .7mm 1.1mm; border-radius: .8mm; background: #fff; }
@@ -240,9 +235,6 @@ table.pa-fsw td {height:var(--pa-row-height,15.5mm);}
 .pa-board-art .sn-body, .pa-board-art .sn-head { fill: #8cc79a; stroke: #262420; stroke-width: .9pt; vector-effect: non-scaling-stroke; }
 .pa-board-art .sn-back { fill: none; stroke: #262420; stroke-width: .045; stroke-dasharray: .07 .07; }
 .pa-board-art .sn-eye { fill: #262420; } .pa-board-art .sn-tongue { fill: none; stroke: #c8352a; stroke-width: .9pt; vector-effect: non-scaling-stroke; }
-/* Start and Finish print solid in the accent (outlined in black and white). */
-.pa-board-snake .pa-sq.start, .pa-board-snake .pa-sq.finish { background: var(--accent); color: #fff; }
-.pa-board-snake .pa-sq.start .n, .pa-board-snake .pa-sq.finish .n { color: #fff; }
 .pa-board-snake .pa-sq:nth-child(even of .pa-sq):not(.special):not(.start):not(.finish) { background: var(--tint); }
 
 .pa-taboo-words span:not(.pa-label) { text-decoration: none !important; }
@@ -279,7 +271,6 @@ table.pa-fsw td {height:var(--pa-row-height,15.5mm);}
 .pa-free-sq .pa-up { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .6mm; width: 100%; height: 100%; padding: 1.2mm; box-sizing: border-box; text-align: center; overflow: hidden; }
 .pa-free-sq.round .pa-up { padding: 14%; }
 .pa-free-sq .n { font: 800 6.5pt Karla, sans-serif; color: var(--accent); }
-.pa-free-sq.start, .pa-free-sq.finish { background: #262420; color: #fff; }
 .pa-free-centre { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); max-width: 46%; text-align: center; font: 700 20pt/1.1 Fraunces, serif; color: #262420; }
 .pa-free-centre.bubble { padding: 3mm 6mm; border: 1.4pt solid #262420; border-radius: 4mm; background: #fff; overflow: visible; }
 .pa-free-centre.bubble::before, .pa-free-centre.bubble::after { content: ''; position: absolute; left: 24%; top: 100%; border-style: solid; border-color: transparent; }
@@ -320,14 +311,15 @@ table.pa-fsw td {height:var(--pa-row-height,15.5mm);}
 .pa-sq { padding-top: 7mm; border: .7pt solid var(--accent-ink); }
 .pa-sq .n { color: var(--accent-ink); }
 .pa-counter-slot { position: absolute; right: 1.4mm; top: 1.3mm; width: 5mm; height: 5mm; border: .5pt solid color-mix(in srgb, var(--accent) 35%, #fff); border-radius: 50%; }
-.pa-sq:is(.start,.finish,.back,.miss,.again) { background: var(--accent-ink); color: #fff; font-family: Karla, sans-serif; font-weight: 600; }
-.pa-sq:is(.start,.finish,.back,.miss,.again) .n { color: #fff; }
+.pa-sq:is(.back,.miss,.again) { background: var(--accent-ink); color: #fff; font-family: Karla, sans-serif; font-weight: 600; }
+.pa-sq:is(.back,.miss,.again) .n { color: #fff; }
 .pa-special-icon { font: 600 17pt/1 Karla, sans-serif; margin: 0 0 1mm; }
 .pa-free-sq .pa-up { position: relative; justify-content: flex-end; padding-top: 7mm; }
 .pa-free-sq.round .pa-up { padding-top: 7mm; }
 .pa-sector { fill: color-mix(in srgb, var(--accent) 10%, #fff); stroke: var(--accent-ink); stroke-width: 2; }
 .pa-sector:nth-child(even) { fill: #fff; }
-.pa-sector:is(.start,.finish,.back,.miss,.again) { fill: var(--accent-ink); }
+.pa-sector:is(.back,.miss,.again) { fill: var(--accent-ink); }
+.pa-sector:is(.start,.finish) { fill: color-mix(in srgb, var(--accent) 10%, #fff); }
 .pa-free-ring .pa-free-sq { background: transparent !important; border: 0 !important; }
 .pa-free-ring .pa-free-centre { max-width: 38%; }
 .pa-free-ring .pa-free-sq .pa-up { padding-inline: .5mm; }
@@ -416,3 +408,30 @@ table.pa-fsw td {height:var(--pa-row-height,15.5mm);}
 .pa-ct-counter.triangle { border: 0; clip-path: polygon(50% 0, 100% 100%, 0 100%); background: var(--accent); color: #fff; padding-top: 3mm; box-sizing: border-box; }
 .pa-ct-counter.star { border: 0; clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); background: #262420; color: #fff; }
 .pa-ct-counter.hexagon { border: 0; clip-path: polygon(25% 3%, 75% 3%, 100% 50%, 75% 97%, 25% 97%, 0 50%); background: #d6d3cd; }
+
+/* Start and Finish (option A, print.ts startFinish): a light accent tint, a dashed starting line and an arrow
+   for Start, a chequered strip for Finish, the word in Karla 800 and a small line under it. In black and white
+   the accent prints in ink. */
+.pa-sq:is(.start,.finish) { --sf: var(--accent-ink); background: color-mix(in srgb, var(--accent) 10%, #fff) !important; border-color: color-mix(in srgb, var(--accent) 45%, #fff); justify-content: center; align-items: center; text-align: center; padding: 2mm; overflow: hidden; }
+.pa-sq:is(.start,.finish) .n { color: var(--sf); }
+.pa-free-ring .pa-free-sq:is(.start,.finish) { background: transparent !important; }
+.pa-board-spiral .pa-sq:is(.start,.finish) .n { display: none; }
+.pa-sq:is(.start,.finish) .pa-counter-slot { display: none; }
+.pa-sf { position: static; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .6mm; color: var(--sf); }
+.pa-sf-line { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-left: 1.2pt dashed var(--sf); margin-left: 2.4mm; }
+.pa-sf-arrow { width: 9mm; height: 4.5mm; fill: none; stroke: var(--sf); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.pa-sf-chequer { position: absolute; left: 0; right: 0; top: 0; height: 3.2mm; background: repeating-conic-gradient(var(--sf) 0 25%, #fff 0 50%) 0 0 / 3.2mm 3.2mm; }
+.pa-sq.finish .n { top: 4.4mm; }
+.pa-sf-word { font: 800 13pt/1 Karla, sans-serif; letter-spacing: .02em; color: var(--sf); }
+.pa-board .pa-sf-word { font-size: calc(var(--pa-board-font, 9.2pt) * 1.45); }
+.pa-sf-small { font: 600 6.8pt/1.2 Karla, sans-serif; color: var(--muted, #66615b); }
+.pa-mono .pa-sq:is(.start,.finish) { --sf: #262420; background: #f3f2ef !important; border-color: #a9a49d; }
+.pa-mono .pa-sector:is(.start,.finish) { fill: #f3f2ef; }
+/* A card's picture beside its words, or on its own (the layout set in the card editor). */
+.cut-card:has(> .pa-picture.pl-beside), .pa-sq:has(> .pa-picture.pl-beside) { display: grid !important; grid-template-columns: 40% minmax(0, 1fr); align-content: start; align-items: center; column-gap: 3mm; }
+:is(.cut-card, .pa-sq):has(> .pa-picture.pl-beside) > * { grid-column: 1 / -1; }
+:is(.cut-card, .pa-sq):has(> .pa-picture.pl-beside) > .pa-picture { grid-column: 1; }
+:is(.cut-card, .pa-sq):has(> .pa-picture.pl-beside) > .pa-picture + * { grid-column: 2; }
+.pa-picture.pl-beside { margin: 0; width: 100%; }
+.cut-card:has(> .pa-picture.pl-only) > :not(.pa-picture):not(.pa-label):not(.n), .pa-sq:has(> .pa-picture.pl-only) > span, td:has(> .pa-picture.pl-only) > :not(.pa-picture) { display: none; }
+.pa-picture.pl-only { height: auto; max-height: 100%; width: 100%; }

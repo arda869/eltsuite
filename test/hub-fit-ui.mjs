@@ -67,7 +67,8 @@ async function openTask(p, title, kind) {
 const promptRows = async node => {
   const rows = await node.locator('.ig-row:not(.ig-head):not(.ig-ghost)').count();
   const out = [];
-  for (let r = 0; r < rows; r++) out.push(await node.locator(`[data-cell="${r}:0"]`).inputValue());
+  // Word cells use the card editor (an editable field, not an input).
+  for (let r = 0; r < rows; r++) out.push(await node.locator(`[data-cell="${r}:0"]`).evaluate(e => e instanceof HTMLInputElement ? e.value : e.innerText.replace(/\n+$/, '')));
   return out;
 };
 // At rest the activity is a summary: its items, numbered.
