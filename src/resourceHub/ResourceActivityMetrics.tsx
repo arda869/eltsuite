@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import { collection, getDocs, type Timestamp } from 'firebase/firestore';
 import { db } from '../lib/firebase';
-import { HUB_ACTIVITIES, HUB_COLLECTIONS } from './catalog';
+import { HUB_COLLECTIONS } from './catalog';
 import type { HubResourceEdition } from './hubEditorData';
 import { openMenuAt } from '../components/ContextMenu';
 import { UiIcon } from '../components/UiIcon';
@@ -17,7 +17,7 @@ const LABEL: Record<Field, string> = { views: 'Opens', downloads: 'PDFs', copies
 type Counts = Record<Field, number>;
 type Metric = { id: string; all: Counts; unique: Counts; teachers: number; days: Record<string, Partial<Counts>>; orgs: Record<string, Partial<Counts>>; lastAt: number };
 type Search = { id: string; term: string; count: number; empty: number; results: number; days: Record<string, number>; lastAt: number };
-type Resource = { activityId: string; edition?: HubResourceEdition; builtIn?: (typeof HUB_ACTIVITIES)[number] };
+type Resource = { activityId: string; edition?: HubResourceEdition };
 
 const PERIODS = [{ k: '7', label: '7 days', days: 7 }, { k: '30', label: '30 days', days: 30 }, { k: '90', label: '90 days', days: 90 }, { k: '365', label: '12 months', days: 365 }, { k: 'all', label: 'All time', days: 0 }] as const;
 type PeriodKey = typeof PERIODS[number]['k'];
@@ -99,24 +99,23 @@ export function ResourceActivityMetrics({ published }: { published: HubResourceE
   const from = days ? dayKey(new Date(Date.now() - (days - 1) * 86400000)) : '';
   const resources = useMemo(() => {
     const map = new Map<string, Resource>();
-    for (const a of HUB_ACTIVITIES.filter((x) => x.id === 'otp-002')) map.set(a.id, { activityId: a.id, builtIn: a });
     for (const e of published ?? []) map.set(activityIdOf(e), { activityId: activityIdOf(e), edition: e });
     for (const m of metrics ?? []) if (!map.has(m.id)) map.set(m.id, { activityId: m.id });
     return map;
   }, [published, metrics]);
   const info = (id: string) => {
     const r = resources.get(id);
-    const e = r?.edition, b = r?.builtIn;
-    const collectionId = e?.collectionId ?? b?.collectionId ?? '';
+    const e = r?.edition;
+    const collectionId = e?.collectionId ?? '';
     return {
-      title: e?.title ?? b?.title ?? id, type: e?.resourceType === 'lesson' || id.startsWith('lesson-') ? 'Lesson' : 'Activity',
+      title: e?.title ?? id, type: e?.resourceType === 'lesson' || id.startsWith('lesson-') ? 'Lesson' : 'Activity',
       collectionId, collection: HUB_COLLECTIONS.find((c) => c.id === collectionId)?.title ?? (collectionId || '—'),
-      number: e?.number ?? b?.number ?? '', level: e?.level ?? b?.level ?? '', minutes: e?.minutes ?? b?.minutes ?? '', interaction: e?.interaction ?? b?.interaction ?? '',
-      prep: e?.prep ?? b?.prep ?? '', mode: e?.mode ?? b?.mode ?? '', energy: e?.energy ?? b?.energy ?? '', focus: e?.focus ?? b?.focus ?? '', summary: e?.summary ?? b?.summary ?? '',
-      sections: e?.sections.length ?? b?.editorSections?.length ?? b?.pages.length ?? '',
+      number: e?.number ?? '', level: e?.level ?? '', minutes: e?.minutes ?? '', interaction: e?.interaction ?? '',
+      prep: e?.prep ?? '', mode: e?.mode ?? '', energy: e?.energy ?? '', focus: e?.focus ?? '', summary: e?.summary ?? '',
+      sections: e?.sections.length ?? '',
       learner: e ? e.sections.filter((s) => s.audience === 'learner').length : '', teacher: e ? e.sections.filter((s) => s.audience === 'teacher').length : '',
       versions: e ? new Set(e.sections.map((s) => s.versionGroup).filter(Boolean)).size : '', types: e ? [...new Set(e.sections.map((s) => s.identity?.name).filter(Boolean))].join('; ') : '',
-      edition: e?.edition ?? '', publishedAt: e?.publishedAt ?? b?.publishedAt ?? 0, tags: b?.tags?.join('; ') ?? '',
+      edition: e?.edition ?? '', publishedAt: e?.publishedAt ?? 0, tags: '',
     };
   };
 

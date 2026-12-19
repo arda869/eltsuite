@@ -4,7 +4,7 @@ import type { JSONContent } from '@tiptap/react';
 import { collection, onSnapshot } from 'firebase/firestore';
 import { useAuth } from '../lib/auth';
 import { db } from '../lib/firebase';
-import type { HubActivity } from './catalog';
+import { isHubCollection, type HubActivity } from './catalog';
 import type { HubResourceEdition } from './hubEditorData';
 import { cleanSuits } from './classFit';
 
@@ -38,6 +38,7 @@ export function publishedResourceToActivity(edition: HubResourceEdition): HubAct
     notes: [...teacherNotes, ...(answerKey.length ? ['Key and suggested answers', ...answerKey] : [])], worksheet,
     editorSections: edition.sections.map(section => ({ ...section })),
     lessonStyle: lessonStyleOf(edition),
+    ...(edition.aim?.trim() ? { aim: edition.aim.trim() } : {}),
     ...(edition.description ? { description: edition.description } : {}),
     ...(edition.leadIn ? { leadIn: edition.leadIn } : {}),
     authoredParts,
@@ -54,7 +55,8 @@ export function usePublishedHubResources(): { items: HubActivity[] | null; error
     setItems(null); setError(undefined);
     if (!user) { setItems([]); return; }
     return onSnapshot(collection(db, 'resourceHubPublished'), snapshot => {
-      setItems(snapshot.docs.map(item => publishedResourceToActivity(item.data() as HubResourceEdition)));
+      // Only what is in one of the Hub's collections: anything filed elsewhere waits in Publishing.
+      setItems(snapshot.docs.map(item => item.data() as HubResourceEdition).filter(edition => isHubCollection(edition.collectionId)).map(publishedResourceToActivity));
       setError(undefined);
     }, cause => { setItems([]); setError(cause.message || 'Published activities could not be loaded.'); });
   }, [user?.uid]); // eslint-disable-line react-hooks/exhaustive-deps

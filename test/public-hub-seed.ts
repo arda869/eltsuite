@@ -12,7 +12,7 @@ const notes = (id: string, ...lines: string[]): HubEditorSection => ({ id, title
 const key = (id: string, ...lines: string[]): HubEditorSection => ({ id, title: 'Answer key', audience: 'teacher', kind: 'answer-key', instructions: '', content: doc_(...lines) as HubEditorSection['content'] });
 
 const day = (d: number) => Date.UTC(2026, 11, d, 9);
-const base = { collectionId: 'otp' as const, energy: 2 as const, revision: 2, edition: 2, publishedBy: 'teacher1' };
+const base = { collectionId: 'upr' as const, energy: 2 as const, revision: 2, edition: 2, publishedBy: 'teacher1' };
 const EDITIONS: [HubResourceEdition, { openToVisitors?: boolean; onHomeAt?: number | null }][] = [
   [{ ...base, id: 'pub-opinions', resourceType: 'activity', number: '051', title: 'Expressing opinions', summary: 'Learn six phrases for giving an opinion, then use them in a board game and an information gap.', focus: 'Giving and responding to opinions', level: 'B1', minutes: 45, interaction: 'Pairs, Small groups', prep: 'Print', mode: 'Face-to-face and online', publishedAt: day(3),
     sections: [notes('n1', 'Lead in: ask two or three learners what they think about working from home.', 'Task 1: learners complete the phrases alone, then check in pairs.', 'Task 2: groups of three or four play the board game. Each answer needs a reason.', 'Task 3: pairs complete the table without showing their page.'), sec('s1', PHRASES), sec('s2', BOARD), sec('s3', GAP_A, { versionGroup: 'gap', versionLabel: 'Learner A' }), sec('s4', GAP_B, { versionGroup: 'gap', versionLabel: 'Learner B' }), key('k1', '1 opinion  2 think  3 agree  4 sure  5 point  6 agree')] }, { openToVisitors: true, onHomeAt: day(3) }],

@@ -2,27 +2,23 @@ import { useCallback, useEffect, useState } from 'react';
 import { doc, onSnapshot, setDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 
-export type NamedHubShelf = { id: string; title: string; activityIds: string[] };
-export type HubState = { savedIds: string[]; basketIds: string[]; followedIds: string[]; recentIds: string[]; namedShelves: NamedHubShelf[] };
-const EMPTY: HubState = { savedIds: [], basketIds: [], followedIds: [], recentIds: [], namedShelves: [] };
+// What a teacher keeps in the Resource Hub: the activities they saved, and the ones they opened last.
+export type HubState = { savedIds: string[]; recentIds: string[] };
+const EMPTY: HubState = { savedIds: [], recentIds: [] };
 const EVENT = 'elt-resource-hub-state';
 const storageKey = (uid?: string) => `elt-resource-hub:v1:${uid || 'guest'}`;
 const cloudRef = (uid: string) => doc(db, 'resourceHubUserState', uid);
 const strings = (value: unknown): string[] => Array.isArray(value) ? [...new Set(value.filter((item): item is string => typeof item === 'string'))] : [];
-const normalize = (raw: Record<string, unknown>): HubState => {
-  const namedShelves: NamedHubShelf[] = Array.isArray(raw.namedShelves) ? raw.namedShelves.filter((item: unknown): item is NamedHubShelf => !!item && typeof item === 'object' && typeof (item as NamedHubShelf).id === 'string' && typeof (item as NamedHubShelf).title === 'string').map((item: NamedHubShelf) => ({ id: item.id, title: item.title, activityIds: strings(item.activityIds) })) : [];
-  return { savedIds: strings(raw.savedIds), basketIds: strings(raw.basketIds), followedIds: strings(raw.followedIds), recentIds: strings(raw.recentIds), namedShelves };
-};
+const normalize = (raw: Record<string, unknown>): HubState => ({ savedIds: strings(raw.savedIds), recentIds: strings(raw.recentIds) });
 
 export function readHubState(uid?: string): HubState {
   if (typeof window === 'undefined') return EMPTY;
   try {
     const stored = window.localStorage.getItem(storageKey(uid));
     if (!stored) {
-      // Keep bookmarks and basket items made in the first Resource Hub version.
+      // Keep bookmarks made in the first Resource Hub version.
       const previousSaved = JSON.parse(window.localStorage.getItem(`rh-shelf:${uid || 'guest'}`) || '[]');
-      const previousBasket = JSON.parse(window.localStorage.getItem(`rh-basket:${uid || 'guest'}`) || '[]');
-      return { ...EMPTY, savedIds: strings(previousSaved), basketIds: strings(previousBasket) };
+      return { ...EMPTY, savedIds: strings(previousSaved) };
     }
     const raw = JSON.parse(stored);
     return normalize(raw);
@@ -66,30 +62,17 @@ export function useHubState(uid?: string) {
         setSyncStatus(snapshot.metadata.hasPendingWrites || snapshot.metadata.fromCache ? 'syncing' : 'synced');
       } else if (!snapshot.metadata.fromCache) {
         const cached = readHubState(uid);
-        const hasSavedData = cached.savedIds.length || cached.basketIds.length || cached.followedIds.length || cached.recentIds.length || cached.namedShelves.length;
+        const hasSavedData = cached.savedIds.length || cached.recentIds.length;
         if (hasSavedData) void setDoc(cloudRef(uid), { ...cached, updatedAt: Date.now() }).catch(error => { console.error('Could not migrate Resource Hub shelves', error); setSyncStatus('error'); });
         else setSyncStatus('synced');
       }
     }, error => { console.error('Could not read Resource Hub shelves', error); setSyncStatus('error'); });
   }, [uid]);
   const update = useCallback((change: (current: HubState) => HubState) => setState(updateHubState(uid, change)), [uid]);
-  const toggle = useCallback((field: 'savedIds' | 'basketIds' | 'followedIds', id: string) => update(current => ({ ...current, [field]: current[field].includes(id) ? current[field].filter(item => item !== id) : [...current[field], id] })), [update]);
   return {
     ...state,
     syncStatus,
-    toggleSaved: (id: string) => toggle('savedIds', id),
-    toggleBasket: (id: string) => toggle('basketIds', id),
-    addToBasket: (id: string) => update(current => current.basketIds.includes(id) ? current : { ...current, basketIds: [...current.basketIds, id] }),
-    removeFromBasket: (id: string) => update(current => ({ ...current, basketIds: current.basketIds.filter(item => item !== id) })),
-    clearBasket: () => update(current => ({ ...current, basketIds: [] })),
-    toggleFollowed: (id: string) => toggle('followedIds', id),
+    toggleSaved: (id: string) => update(current => ({ ...current, savedIds: current.savedIds.includes(id) ? current.savedIds.filter(item => item !== id) : [...current.savedIds, id] })),
     recordViewed: (id: string) => update(current => ({ ...current, recentIds: [id, ...current.recentIds.filter(item => item !== id)].slice(0, 12) })),
-    createShelf: (title: string) => {
-      const id = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `shelf-${Date.now()}`;
-      update(current => ({ ...current, namedShelves: [...current.namedShelves, { id, title: title.trim(), activityIds: [] }] }));
-      return id;
-    },
-    removeShelf: (id: string) => update(current => ({ ...current, namedShelves: current.namedShelves.filter(shelf => shelf.id !== id) })),
-    toggleShelfActivity: (shelfId: string, activityId: string) => update(current => ({ ...current, namedShelves: current.namedShelves.map(shelf => shelf.id !== shelfId ? shelf : { ...shelf, activityIds: shelf.activityIds.includes(activityId) ? shelf.activityIds.filter(id => id !== activityId) : [...shelf.activityIds, activityId] }) })),
   };
 }

@@ -19,11 +19,10 @@ const edition = (id, title, level, ...nodes) => ({ id: `otg-${id}`, editionId: `
 const weekend = activity('hub-fsw', 'findSomeone', [card('a', 'went to the cinema', { question: 'Did you go to the cinema?' }), card('b', 'cooked something new'), card('c', 'met an old friend'), card('d', 'slept in a tent'), card('e', 'played a sport')], { useful: 'Did you…?', showFollowUp: true, turnOrderIds: ['someone-else'] }, 'Ask your classmates.');
 const hub = [edition('061', 'Weekend stories', 'A2–B1', weekend), edition('062', 'Class habits survey', 'B1', activity('hub-survey', 'survey', [card('s', 'How do you get to class?', { options: ['Walk', 'Bus'] })])), edition('064', 'Should cities ban cars?', 'B2', activity('hub-city', 'findSomeone', [card('x', 'thinks buses should be free')])), { ...edition('065', 'Not ready yet', 'B1', activity('draft', 'findSomeone', [card('y', 'draft')])), status: 'outline' }];
 
-test('ideas are the Hub’s ready activities of the same kind, from learner tasks only, with the built-in kit’s mingle', () => {
+test('ideas are the Hub’s ready activities of the same kind, from learner tasks only', () => {
   const ideas = m.hubIdeasFor(hub, 'findSomeone');
-  assert.deepEqual(ideas.map(idea => idea.title), ['Have You Ever…?', 'Weekend stories', 'Should cities ban cars?']);
-  const [kit, first] = ideas;
-  assert.deepEqual([kit.activityId, kit.nodeId, kit.editionId], ['otp-002', 'otp-002-find-someone', undefined]);
+  assert.deepEqual(ideas.map(idea => idea.title), ['Weekend stories', 'Should cities ban cars?']);
+  const [first] = ideas;
   assert.deepEqual([first.activityId, first.editionId, first.nodeId], ['otg-061', 'ed-061', 'hub-fsw']);
   // What Adapt for my class reads: the activity alone, as the server finds it.
   assert.equal(first.sections.length, 1);
@@ -32,19 +31,19 @@ test('ideas are the Hub’s ready activities of the same kind, from learner task
   assert.deepEqual(m.hubIdeasFor(hub, 'cue'), []);
   // Teacher notes never become ideas, and an empty activity isn't offered.
   assert.ok(!ideas.some(idea => idea.nodeId === 'teacher-only'));
-  assert.deepEqual(m.hubIdeasFor([edition('066', 'Empty', 'B1', activity('blank', 'findSomeone', [card('z', '')]))], 'findSomeone').map(idea => idea.title), ['Have You Ever…?']);
+  assert.deepEqual(m.hubIdeasFor([edition('066', 'Empty', 'B1', activity('blank', 'findSomeone', [card('z', '')]))], 'findSomeone').map(idea => idea.title), []);
 });
 
 test('the class level filters ideas; activities without a level fit every class', () => {
   const ideas = m.hubIdeasFor(hub, 'findSomeone');
-  assert.deepEqual(ideas.filter(idea => m.ideaFitsLevel(idea, 'B1')).map(idea => idea.title), ['Have You Ever…?', 'Weekend stories']);
+  assert.deepEqual(ideas.filter(idea => m.ideaFitsLevel(idea, 'B1')).map(idea => idea.title), ['Weekend stories']);
   assert.deepEqual(ideas.filter(idea => m.ideaFitsLevel(idea, 'B2')).map(idea => idea.title), ['Should cities ban cars?']);
-  assert.equal(ideas.filter(idea => m.ideaFitsLevel(idea, '')).length, 3);
-  assert.equal(m.ideaFitsLevel({ ...ideas[1], level: '' }, 'C1'), true);
+  assert.equal(ideas.filter(idea => m.ideaFitsLevel(idea, '')).length, 2);
+  assert.equal(m.ideaFitsLevel({ ...ideas[0], level: '' }, 'C1'), true);
 });
 
 test('the preview shows the first items and how many more', () => {
-  const [, weekendIdea] = m.hubIdeasFor(hub, 'findSomeone');
+  const [weekendIdea] = m.hubIdeasFor(hub, 'findSomeone');
   assert.equal(m.ideaPreview(weekendIdea), '… went to the cinema. … cooked something new. … met an old friend. +2 more');
   assert.equal(m.ideaPreview(m.hubIdeasFor(hub, 'survey')[0]), 'How do you get to class?');
 });

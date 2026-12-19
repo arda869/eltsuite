@@ -35,20 +35,28 @@ try {
   await no('Learner cannot read published resource', getDoc(doc(learner, 'resourceHubPublished', 'edition')));
   await no('Visitor cannot read published resource', getDoc(doc(visitor, 'resourceHubPublished', 'edition')));
   await no('Teacher cannot change published resource', updateDoc(doc(teacher, 'resourceHubPublished', 'edition'), { title: 'Forged' }));
-  await yes('Owner updates built-in source pages', setDoc(doc(owner, 'resourceHubStaticOverrides', 'otp-002'), { title: 'Have You Ever…?' }));
-  await yes('Teacher reads built-in source pages', getDoc(doc(teacher, 'resourceHubStaticOverrides', 'otp-002')));
-  await no('Learner cannot read built-in source pages or answer key', getDoc(doc(learner, 'resourceHubStaticOverrides', 'otp-002')));
-  await no('Visitor cannot read built-in source pages', getDoc(doc(visitor, 'resourceHubStaticOverrides', 'otp-002')));
-  await no('Teacher cannot update built-in source pages', updateDoc(doc(teacher, 'resourceHubStaticOverrides', 'otp-002'), { title: 'Forged' }));
-  await no('Owner cannot create unrelated source overrides', setDoc(doc(owner, 'resourceHubStaticOverrides', 'otp-003'), { title: 'Other' }));
+  // Pick of the week: a super admin chooses it in Publishing; teachers read it.
+  const pick = { activityId: 'upr-001', note: 'It works because the questions are about them.', chosenAt: 1, chosenBy: 'owner' };
+  await yes('Owner sets Pick of the week', setDoc(doc(owner, 'resourceHubSettings', 'pick'), pick));
+  await yes('Teacher reads Pick of the week', getDoc(doc(teacher, 'resourceHubSettings', 'pick')));
+  await no('Learner cannot read Pick of the week', getDoc(doc(learner, 'resourceHubSettings', 'pick')));
+  await no('Visitor cannot read Pick of the week', getDoc(doc(visitor, 'resourceHubSettings', 'pick')));
+  await no('Teacher cannot set Pick of the week', setDoc(doc(teacher, 'resourceHubSettings', 'pick'), { ...pick, note: 'Forged' }));
+  await no('Owner cannot add other Hub settings', setDoc(doc(owner, 'resourceHubSettings', 'other'), pick));
+  await no('Pick of the week holds only its four fields', setDoc(doc(owner, 'resourceHubSettings', 'pick'), { ...pick, extra: true }));
+  // Daily totals of use, for Most used this month: teachers read, nobody writes from a browser.
+  await yes('Teacher reads daily use totals', getDoc(doc(teacher, 'resourceHubUsage', 'upr-001')));
+  await no('Learner cannot read daily use totals', getDoc(doc(learner, 'resourceHubUsage', 'upr-001')));
+  await no('Teacher cannot forge daily use totals', setDoc(doc(teacher, 'resourceHubUsage', 'upr-001'), { days: { '2026-12-01': 99 } }));
+  await no('Owner cannot forge daily use totals', setDoc(doc(owner, 'resourceHubUsage', 'upr-001'), { days: { '2026-12-01': 99 } }));
   await yes('Owner saves immutable edition', setDoc(doc(owner, 'resourceHubPublished', 'edition', 'editions', '1'), { title: 'Published' }));
   await no('Owner cannot edit history', updateDoc(doc(owner, 'resourceHubPublished', 'edition', 'editions', '1'), { title: 'Changed' }));
-  await yes('Owner creates private collection draft', setDoc(doc(owner, 'resourceHubCollectionsDrafts', 'otp'), { title: 'Off the Page' }));
-  await no('Teacher cannot read collection draft', getDoc(doc(teacher, 'resourceHubCollectionsDrafts', 'otp')));
-  await yes('Owner publishes collection edition', setDoc(doc(owner, 'resourceHubCollectionsPublished', 'otp'), { title: 'Off the Page' }));
-  await yes('Teacher reads published collection', getDoc(doc(teacher, 'resourceHubCollectionsPublished', 'otp')));
-  await no('Learner cannot read published collection', getDoc(doc(learner, 'resourceHubCollectionsPublished', 'otp')));
-  await yes('Teacher saves own shelves', setDoc(doc(teacher, 'resourceHubUserState', 'teacher'), { savedIds: ['otp-002'] }));
+  await yes('Owner creates private collection draft', setDoc(doc(owner, 'resourceHubCollectionsDrafts', 'upr'), { title: 'Uncontrolled Practice' }));
+  await no('Teacher cannot read collection draft', getDoc(doc(teacher, 'resourceHubCollectionsDrafts', 'upr')));
+  await yes('Owner publishes collection edition', setDoc(doc(owner, 'resourceHubCollectionsPublished', 'upr'), { title: 'Uncontrolled Practice' }));
+  await yes('Teacher reads published collection', getDoc(doc(teacher, 'resourceHubCollectionsPublished', 'upr')));
+  await no('Learner cannot read published collection', getDoc(doc(learner, 'resourceHubCollectionsPublished', 'upr')));
+  await yes('Teacher saves own shelves', setDoc(doc(teacher, 'resourceHubUserState', 'teacher'), { savedIds: ['upr-001'] }));
   await yes('Teacher reads own shelves', getDoc(doc(teacher, 'resourceHubUserState', 'teacher')));
   await no('Other teacher cannot read shelves', getDoc(doc(other, 'resourceHubUserState', 'teacher')));
   await no('Learner cannot create shelves', setDoc(doc(learner, 'resourceHubUserState', 'learner'), { savedIds: [] }));
@@ -58,6 +66,6 @@ try {
   await no('Owner cannot forge aggregate activity usage', setDoc(doc(owner, 'resourceHubMetrics', 'edition'), { views: 1000 }));
   await no('Teacher cannot forge aggregate activity usage', setDoc(doc(teacher, 'resourceHubMetrics', 'edition'), { views: 1000 }));
   await no('Owner cannot read individual usage records', getDoc(doc(owner, 'resourceHubMetrics', 'edition', 'actors', 'teacher')));
-  assert.equal(checks, 31);
+  assert.equal(checks, 36);
   console.log(`${checks} Resource Hub access checks passed`);
 } finally { await env.cleanup(); }

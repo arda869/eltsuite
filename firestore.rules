@@ -110,9 +110,20 @@ service cloud.firestore {
     }
     match /resourceLessonCodes/{code} { allow read, write: if false; }
     match /resourceLessonJoinLimits/{id} { allow read, write: if false; }
-    match /resourceHubStaticOverrides/{id} {
+    // Daily totals of use (PDFs, Class copies, live teaching) for “Most used this month”. Written by
+    // recordResourceHubMetric only; no names or organisations in them.
+    match /resourceHubUsage/{id} {
       allow read: if isTeacher() || isOwner();
-      allow create, update, delete: if isOwner() && id == 'otp-002';
+      allow write: if false;
+    }
+    // The Hub's Pick of the week, chosen by a super admin in Publishing.
+    match /resourceHubSettings/{id} {
+      allow read: if isTeacher() || isOwner();
+      allow create, update: if isOwner() && id == 'pick'
+        && request.resource.data.keys().hasOnly(['activityId', 'note', 'chosenAt', 'chosenBy'])
+        && request.resource.data.activityId is string && request.resource.data.activityId.size() <= 100
+        && request.resource.data.note is string && request.resource.data.note.size() <= 600;
+      allow delete: if isOwner() && id == 'pick';
     }
     match /resourceHubNumberClaims/{id} {
       allow read, create, update, delete: if isOwner();
@@ -129,7 +140,7 @@ service cloud.firestore {
         allow update, delete: if false;
       }
     }
-    // A teacher's shelves, follows and print basket are private to that account.
+    // A teacher's saved activities and recently opened ones are private to that account.
     match /resourceHubUserState/{uid} {
       allow read, create, update, delete: if isSelf(uid) && isTeacher();
     }

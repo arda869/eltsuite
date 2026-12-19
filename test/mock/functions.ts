@@ -9,6 +9,18 @@ import { suiteScriptExcerpt, validateExcerptResult, spliceExcerpt, excerptChange
 export const getFunctions = () => ({});
 const mediaScriptSessions = new Map<string,number>();
 export const httpsCallable = (_app: unknown, name: string) => async (d: any) => {
+  // Resource Hub figures: only the daily totals teachers read for “Most used this month”.
+  if (name === 'recordResourceHubMetric') {
+    if (['download', 'copy', 'live'].includes(d.kind)) {
+      const ref = doc(db, 'resourceHubUsage', d.activityId);
+      const day = new Date().toISOString().slice(0, 10);
+      const days = { ...((await getDoc(ref)).data()?.days ?? {}) };
+      days[day] = (days[day] ?? 0) + 1;
+      await setDoc(ref, { days, updatedAt: Date.now() });
+    }
+    return { data: { recorded: true } };
+  }
+  if (name === 'recordResourceHubSearch') return { data: { recorded: true } };
   if (name === 'suiteScriptReference') {
     const { getAuth } = await import('./auth');
     const uid = getAuth().currentUser?.uid;

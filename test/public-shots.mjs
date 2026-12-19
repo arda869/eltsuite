@@ -175,7 +175,7 @@ const shots = {
   },
   // D1: the Resource Hub before and after searching for “opinions”.
   async 'd1-before'() { await go('/resource-hub', 2500); return p.screenshot(); },
-  async 'd1-after'() { await go('/resource-hub', 2500); await p.getByRole('searchbox', { name: 'Search activities' }).fill('opinions'); await p.waitForTimeout(1500); await quiet(); return p.screenshot(); },
+  async 'd1-after'() { await go('/resource-hub', 2500); await p.getByRole('searchbox', { name: 'Find an activity' }).fill('opinions'); await p.waitForTimeout(1500); await quiet(); return p.screenshot(); },
   // D2: the task as written, then the assistant's simpler version (as T6).
   async 'd2-before'() { await editor(); await task(0); return p.screenshot(); },
   async 'd2-after'() { return shots.t6(); },

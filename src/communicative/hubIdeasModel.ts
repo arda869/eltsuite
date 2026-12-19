@@ -5,14 +5,14 @@
 // items only work as a set (a board, a story in strips, a maze), the Hub's set takes the place of the
 // teacher's, and the button says so.
 import type { JSONContent } from '@tiptap/react';
-import { HUB_ACTIVITIES, type HubActivity } from '../resourceHub/catalog';
+import type { HubActivity } from '../resourceHub/catalog';
 import { levelsCovered } from '../resourceHub/hubSearch';
-import { OTP002_FIND_SOMEONE, hubAdaptSections, otp002FindSomeoneNode, type HubAdaptSection } from '../../functions/ai/hub-adapt.js';
+import { hubAdaptSections, type HubAdaptSection } from '../../functions/ai/hub-adapt.js';
 import type { ActivityKind } from './model';
 
 export type HubIdea = {
   key: string;
-  /** The Hub activity it comes from (otg-061, lesson-…, otp-002): used for the Hub's figures. */
+  /** The Hub activity it comes from (otg-061, lesson-…): used for the Hub's figures. */
   activityId: string;
   editionId?: string;
   /** The communicative activity's own id inside the Hub activity. Adapt for my class needs it. */
@@ -45,15 +45,10 @@ function activitiesIn(node: JSONContent | undefined, kind: ActivityKind, out: JS
   return out;
 }
 
-/** The ideas for one kind of activity, from the Hub's ready activities and the built-in kit. */
+/** The ideas for one kind of activity, from the Hub's ready activities. */
 export function hubIdeasFor(activities: HubActivity[], kind: ActivityKind): HubIdea[] {
   const out: HubIdea[] = [];
   const published = activities.filter(item => item.status === 'ready');
-  const builtIn = HUB_ACTIVITIES.find(item => item.id === 'otp-002');
-  if (kind === 'findSomeone' && builtIn && builtIn.status === 'ready' && !published.some(item => item.id === builtIn.id)) {
-    const node = otp002FindSomeoneNode() as JSONContent;
-    out.push({ key: `otp-002:${OTP002_FIND_SOMEONE}`, activityId: 'otp-002', nodeId: OTP002_FIND_SOMEONE, title: builtIn.title, level: builtIn.level, minutes: builtIn.minutes, node, sections: hubAdaptSections(null, { nodeId: OTP002_FIND_SOMEONE }) });
-  }
   for (const activity of published) {
     if (!activity.editionId) continue;
     const sections = (activity.editorSections ?? []) as (HubAdaptSection & { content?: JSONContent; instrDoc?: JSONContent })[];

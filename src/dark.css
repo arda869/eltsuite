@@ -136,40 +136,6 @@
 :root[data-theme='dark'] .rhe-drop:focus-within { background: var(--selected); }
 :root[data-theme='dark'] .rhe-identity-actions { background: var(--paper); }
 
-/* resourceHub/hub-secondary.css */
-:root[data-theme='dark'] .rh-secondary-action { background: var(--paper); color: color-mix(in srgb, #5d632b 55%, #fff); border-color: var(--hair); }
-:root[data-theme='dark'] .rh-secondary-action:hover { background: var(--selected); }
-:root[data-theme='dark'] .rh-secondary-card { background: var(--paper); }
-:root[data-theme='dark'] .rh-secondary-pills span { background: color-mix(in srgb, #f4f4eb 22%, var(--paper)); color: var(--muted); }
-:root[data-theme='dark'] .rh-basket-summary,
-:root[data-theme='dark'] .rh-desk-summary { background: var(--paper); border-color: var(--hair); }
-:root[data-theme='dark'] .rh-basket-summary p { color: var(--muted); }
-:root[data-theme='dark'] .rh-empty-glyph { background: color-mix(in srgb, #e9ecd5 22%, var(--paper)); color: color-mix(in srgb, #6c7437 55%, #fff); }
-:root[data-theme='dark'] .rh-create-shelf { background: var(--surface); border-color: var(--hair); }
-:root[data-theme='dark'] .rh-create-shelf label { color: color-mix(in srgb, #575c37 50%, #fff); }
-:root[data-theme='dark'] .rh-create-shelf input { background: var(--paper); border-color: var(--hair); }
-:root[data-theme='dark'] .rh-named-shelf { background: var(--paper); }
-:root[data-theme='dark'] .rh-named-shelf-head { background: var(--paper); }
-:root[data-theme='dark'] .rh-named-shelf-head button { background: var(--paper); color: color-mix(in srgb, #646c31 55%, #fff); border-color: var(--hair); }
-:root[data-theme='dark'] .rh-named-shelf-picker .rh-shelf-remove { color: color-mix(in srgb, #a0533c 50%, #fff); }
-:root[data-theme='dark'] .rh-secondary-section-title>span { background: color-mix(in srgb, #ebeddb 22%, var(--paper)); color: color-mix(in srgb, #59642a 55%, #fff); }
-:root[data-theme='dark'] .rh-shelf-card { background: var(--paper); }
-:root[data-theme='dark'] .rh-shelf-empty { background: var(--paper); border-color: var(--hair); }
-:root[data-theme='dark'] .rh-follow-card { background: var(--paper); }
-:root[data-theme='dark'] .rh-recent-row button { background: var(--paper); }
-:root[data-theme='dark'] .rh-desk-card { background: var(--paper); }
-:root[data-theme='dark'] .rh-desk-class-choice { color: var(--muted); }
-:root[data-theme='dark'] .rh-desk-lesson-head { background: var(--surface); }
-:root[data-theme='dark'] .rh-desk-task-list label { background: var(--paper); }
-:root[data-theme='dark'] .rh-desk-section-icon { background: color-mix(in srgb, #f1f4e7 22%, var(--paper)); color: color-mix(in srgb, #657233 55%, #fff); border-color: var(--hair); }
-:root[data-theme='dark'] .rh-desk-private-icon { background: color-mix(in srgb, #f7eee7 22%, var(--paper)); color: color-mix(in srgb, #915f45 55%, #fff); border-color: var(--hair); }
-:root[data-theme='dark'] .rh-desk-learner,
-:root[data-theme='dark'] .rh-desk-private { background: color-mix(in srgb, #e8ecdb 22%, var(--paper)); color: color-mix(in srgb, #58682d 55%, #fff); }
-:root[data-theme='dark'] .rh-desk-private { background: color-mix(in srgb, #f0e7dd 22%, var(--paper)); color: color-mix(in srgb, #9a583a 55%, #fff); }
-:root[data-theme='dark'] .rh-desk-settings input[type=number] { background: var(--paper); border-color: var(--hair); }
-:root[data-theme='dark'] .rh-desk-summary dt { color: var(--muted); }
-:root[data-theme='dark'] .rh-desk-error { color: color-mix(in srgb, #a44234 50%, #fff); }
-
 /* resourceHub/hub.css */
 :root[data-theme='dark'] .rh-tabs button:hover { background: var(--selected); }
 :root[data-theme='dark'] .rh-text-button:hover,

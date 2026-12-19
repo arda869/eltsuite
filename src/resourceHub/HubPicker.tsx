@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { AddWindow } from '../components/AddWindow';
 import { UiIcon } from '../components/UiIcon';
 import type { ImportedTask } from '../lib/textformat';
-import { HUB_ACTIVITIES, type HubActivity } from './catalog';
+import type { HubActivity } from './catalog';
 import { usePublishedHubResources } from './usePublishedHubResources';
 import { learnerParts, tasksFor } from './resourceTasks';
 import { recordResourceMetric } from './usageMetrics';
@@ -30,9 +30,7 @@ export function HubPicker({ classLevel = '', onClose, onAdd }: { classLevel?: st
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const activities = useMemo(() => {
-    const items = published.items ?? [];
-    const builtIn = HUB_ACTIVITIES.filter(item => item.id === 'otp-002' && !items.some(p => p.id === item.id));
-    return [...builtIn, ...items].filter(item => item.status === 'ready');
+    return (published.items ?? []).filter(item => item.status === 'ready');
   }, [published.items]);
   const words = query.toLocaleLowerCase().split(/\s+/).filter(Boolean);
   const shown = activities.filter(a => (!level || levelMatches(a.level, level)) && words.every(w => [a.title, a.focus, a.level, a.interaction, ...a.tags].join(' ').toLocaleLowerCase().includes(w)));

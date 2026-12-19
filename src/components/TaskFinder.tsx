@@ -7,7 +7,7 @@ import { allTeacherClasses } from '../lib/coteach';
 import { tasksCol } from '../lib/tasks';
 import { theme } from '../lib/themes';
 import type { ImportedTask } from '../lib/textformat';
-import { HUB_ACTIVITIES, type HubActivity } from '../resourceHub/catalog';
+import { isHubCollection, type HubActivity } from '../resourceHub/catalog';
 import { usePublishedHubResources } from '../resourceHub/usePublishedHubResources';
 import { learnerParts, tasksFor } from '../resourceHub/resourceTasks';
 import { TaskRenderer } from './TaskRenderer';
@@ -67,8 +67,8 @@ function useHubRows(): Row[] | null {
   return useMemo(() => {
     if (published.items === null) return null;
     const items = published.items ?? [];
-    const builtIn = HUB_ACTIVITIES.filter(item => item.id === 'otp-002' && !items.some(p => p.id === item.id));
-    return [...builtIn, ...items].filter(a => a.status === 'ready').map(a => {
+    // The same activities the Resource Hub shows: ready, in one of its collections.
+    return items.filter(a => a.status === 'ready' && isHubCollection(a.collectionId)).map(a => {
       const tasks = tasksFor(a, new Set(learnerParts(a).map(p => p.id)));
       // The preview shows the first part learners see (teacher notes come first and stay private).
       const first = tasks.find(t => t.kind !== 'section' && !t.hidden && !!t.content?.content?.length) ?? tasks.find(t => t.kind !== 'section');
