@@ -98,7 +98,7 @@ export function TaskAudience({
   return (
     <div className="aud">
       {file ? (
-        <div className="grp-cards" role="radiogroup" aria-label="Groupings">
+        <div className="grp-cards">
           <GroupingCard on title="Whole class" sub="Everyone who joins" groups={[]} names={{}} />
           <span className="hint">In a class, you can choose a saved grouping, like pairs or groups of three.</span>
         </div>
@@ -280,7 +280,9 @@ function GroupingCard({ on, title, sub, groups, names, onPick, onEdit }: { on: b
   const shown = groups.slice(0, 4);
   return (
     <div className={'grp-card' + (on ? ' on' : '')}>
-      <button type="button" role="radio" aria-checked={on} className="grp-card__pick" onClick={onPick} disabled={!onPick}>
+      {/* Without a choice to make (a lesson file), the card only says who does the task. */}
+      {(() => { const Pick = onPick ? 'button' : 'div'; return (
+      <Pick {...(onPick ? { type: 'button' as const, role: 'radio', 'aria-checked': on, onClick: onPick } : {})} className="grp-card__pick">
         <span className="grp-card__head"><b>{title}</b><span className="hint">{sub}</span></span>
         {shown.map((g) => (
           <span key={g.id} className="grp-card__group">
@@ -293,7 +295,7 @@ function GroupingCard({ on, title, sub, groups, names, onPick, onEdit }: { on: b
           </span>
         ))}
         {groups.length > shown.length && <span className="hint">and {groups.length - shown.length} more {groups.length - shown.length === 1 ? 'group' : 'groups'}</span>}
-      </button>
+      </Pick>); })()}
       {onEdit && <button type="button" className="btn link small grp-card__edit" aria-label={`Edit ${title}`} onClick={onEdit}>Edit</button>}
     </div>
   );

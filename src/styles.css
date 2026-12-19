@@ -1942,7 +1942,7 @@ a.lc:hover { transform: translateY(-2px); box-shadow: 0 14px 28px -16px rgba(0,0
 .grp-card { position: relative; display: flex; border: 1px solid var(--hair); border-radius: 12px; background: var(--paper); }
 .grp-card.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .grp-card__pick { display: flex; flex: 1; flex-direction: column; gap: 8px; min-width: 0; padding: 12px; border: 0; border-radius: 12px; background: transparent; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
-.grp-card__pick:disabled { cursor: default; }
+div.grp-card__pick { cursor: default; }
 .grp-card__head { display: flex; align-items: baseline; gap: 8px; padding-right: 40px; font-size: 13px; }
 .grp-card__head .hint { font-size: 12px; }
 .grp-card__group { display: flex; align-items: center; gap: 8px; min-height: 24px; font-size: 12px; }
