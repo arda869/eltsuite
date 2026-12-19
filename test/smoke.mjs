@@ -223,7 +223,7 @@ const J = {
     if (!editing.length || editing.join() !== resting.join()) throw Error(`Dialogue lines changed size on click-out: ${editing} while editing, ${resting} after.`);
     return s;
   },
-  'Mind maps branch at any depth, choices are typed where they are, and task parts show their answers until you click them': async b => {
+  'Mind maps branch at any depth, choices are typed where they are, and task parts stay editable in a lesson': async b => {
     const s = await session(b);
     const { classId, itemId } = s.demo;
     await s.p.evaluate(({ c, item }) => {
@@ -276,16 +276,14 @@ const J = {
     if (await s.p.locator('.choice-pop input[aria-label^="Option"]').count()) throw Error('The choice panel should hold settings only, not the options.');
     await s.p.keyboard.press('Escape');
 
-    // Matching rests as the learner sees it, with the answers, until you click into it.
+    // In a lesson, matching stays as its editing form while you work elsewhere in the task: nothing folds away.
     // The question and its options are one paragraph: click its first words, not its middle.
     await s.p.getByText('Which sentence talks about an experience?').click({ position: { x: 8, y: 8 } });
     if (await s.p.locator('.choice-pop').count()) throw Error('Clicking out of the choices should close their settings.');
-    const resting = s.p.locator('.ar-lesson').first();
-    await resting.waitFor();
-    if (!await resting.locator('.ar-screen').count()) throw Error('A task part you are not working in should show as the learner sees it.');
-    const never = resting.getByText('never', { exact: true }).first();
-    const nb = await never.boundingBox();
-    await s.p.mouse.click(nb.x + nb.width / 2, nb.y + nb.height / 2);
+    await s.p.waitForTimeout(300);
+    if (await s.p.locator('.frame-body .ar-rest').count()) throw Error('A task part should stay as its editing form in the lesson editor.');
+    const never = s.p.locator('.frame-body input').and(s.p.locator('[value="never"]')).first();
+    await never.click();
     await s.p.waitForFunction(() => document.activeElement?.value === 'never');
     return s;
   },
