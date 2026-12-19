@@ -32,6 +32,33 @@ function roof(): number {
   return top;
 }
 
+type Box = { left: number; top: number; right: number; bottom: number };
+// Bars that the element bar and its Settings must never cover: the task's formatting bar, the
+// instruction's bar and a card field's bar (they show while you write; hidden ones take no room).
+const KEEP_CLEAR = '.task-editor > .toolbar, .instr-bar, .cf-pic-bar';
+function barsInView(mine: readonly (Element | null)[]): Box[] {
+  const out: Box[] = [];
+  for (const el of Array.from(document.querySelectorAll<HTMLElement>(KEEP_CLEAR))) {
+    if (mine.some((m) => m && (m === el || m.contains(el)))) continue;
+    const r = el.getBoundingClientRect();
+    if (!r.width || !r.height || r.bottom <= 0 || r.top >= window.innerHeight) continue;
+    const css = getComputedStyle(el);
+    if (css.visibility === 'hidden' || css.display === 'none' || css.opacity === '0') continue;
+    out.push(r);
+  }
+  return out;
+}
+const meets = (a: Box, b: Box) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+// What the Settings panel keeps clear of: the element, and for one in a line of text the sentence it
+// is in (its paragraph), so the words around a gap stay readable.
+function clearOf(dom: HTMLElement | null, r: Box, inline: boolean): Box {
+  if (!inline || !dom) return r;
+  const line = dom.parentElement?.closest('p, li, td, th, h1, h2, h3, h4, .ProseMirror > *');
+  const lr = line?.getBoundingClientRect();
+  if (!lr || lr.height > window.innerHeight / 3) return { left: r.left, top: r.top - 4, right: r.right, bottom: r.bottom + 4 };
+  return { left: Math.min(lr.left, r.left), top: Math.min(lr.top, r.top), right: Math.max(lr.right, r.right), bottom: Math.max(lr.bottom, r.bottom) };
+}
+
 type Desc = { node?: PMNode; posBefore?: number; dom?: Node };
 // The innermost element (one with a bar) around a place in the page.
 function elementAt(editor: Editor, el: Node | null, skip: readonly string[]): number | null {
@@ -86,6 +113,7 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
   const [menu, setMenu] = useState<DOMRect | null>(null);
   const barRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
+  const clearRef = useRef<Box | null>(null);
 
   const target = (): number | null => {
     if (away || !editor.isEditable) return null;
@@ -129,9 +157,21 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
       if (transaction.docChanged && transaction.selectionSet && !transaction.getMeta('y-sync$') && sel instanceof NodeSelection && hasElementBar(sel.node.type.name, skip)) setAway(false);
       redraw();
     };
+    // A field with an editor of its own inside this one (a card of an activity, say) has its own bar:
+    // this one steps aside, so the two never show at once.
+    const nested = (t: Node) => {
+      const el = t instanceof Element ? t : t.parentElement;
+      const own = el?.closest('.instr-wrap, .ProseMirror');
+      return !!own && own !== view.dom && view.dom.contains(own);
+    };
     const down = (e: MouseEvent) => {
       const t = e.target as Node;
       if (inside(t, OURS)) return;
+      if (nested(t)) {
+        setPanel(null);
+        setAway(true);
+        return;
+      }
       if (host?.contains(t)) {
         focusEl.current = view.dom.contains(t) ? t : null;
         setAway(false);
@@ -147,6 +187,10 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
     const focus = (e: FocusEvent) => {
       const t = e.target as Node;
       if (inside(t, OURS)) return;
+      if (nested(t)) {
+        setAway(true);
+        return;
+      }
       if (t === view.dom) {
         focusEl.current = null;
         setAway(false);
@@ -240,11 +284,22 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
     const top0 = roof();
     const h = bar.offsetHeight || 36;
     const w = bar.offsetWidth || 200;
-    let top = r.top - h - 6;
-    // A tall element whose top has scrolled away keeps its bar at the top of the window.
-    if (top < top0) top = r.bottom + 6 + h < window.innerHeight && r.bottom < top0 + h + 12 ? r.bottom + 6 : top0;
-    const hide = r.bottom < top0 || r.top > window.innerHeight;
     const left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8));
+    // The bar goes above the element, or under it when that would cover the task's bar, the
+    // instruction's bar or the top of the window. It never covers the element itself.
+    const others = barsInView([bar, panelRef.current]);
+    const free = (t: number) => t >= top0 && t + h <= window.innerHeight - 8 && !others.some((o) => meets({ left, top: t, right: left + w, bottom: t + h }, o));
+    const above = r.top - h - 6, under = r.bottom + 6;
+    let top: number;
+    if (free(above)) top = above;
+    else if (free(under)) top = under;
+    else {
+      // A tall element filling the window: the bar keeps to its top edge, just under any bar there.
+      top = Math.max(top0, ...others.filter((o) => o.left < left + w && o.right > left && o.top < top0 + h + 48).map((o) => o.bottom + 6));
+      if (r.top - h - 6 >= top) top = r.top - h - 6;
+    }
+    const hide = r.bottom < top0 || r.top > window.innerHeight;
+    clearRef.current = clearOf(dom, r, !editor.state.doc.nodeAt(p)?.isBlock);
     setPlace({ top: Math.round(top), left: Math.round(left), hide });
   }, [editor]);
   useLayoutEffect(() => {
@@ -389,7 +444,7 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
   return (
     <>
       {createPortal(bar, document.body)}
-      {settingsOpen && Panel && createPortal(<PanelBox key={pos} refBox={panelRef} bar={barRef} name={name}><Panel {...props} /></PanelBox>, document.body)}
+      {settingsOpen && Panel && createPortal(<PanelBox key={pos} refBox={panelRef} bar={barRef} clear={clearRef} name={name}><Panel {...props} /></PanelBox>, document.body)}
       {menu && <BlockMenu editor={editor} pos={pos} anchor={menu} space={space} actionsOnly onClose={() => setMenu(null)} />}
     </>
   );
@@ -397,7 +452,7 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
 
 // The Settings panel's box: 360 px wide, under the bar (or over it), always inside the window and
 // scrolling inside itself when it is taller.
-function PanelBox({ bar, refBox, name, children }: { bar: React.RefObject<HTMLDivElement>; refBox: React.MutableRefObject<HTMLDivElement | null>; name: string; children: React.ReactNode }) {
+function PanelBox({ bar, refBox, clear, name, children }: { bar: React.RefObject<HTMLDivElement>; refBox: React.MutableRefObject<HTMLDivElement | null>; clear: React.MutableRefObject<Box | null>; name: string; children: React.ReactNode }) {
   const [at, setAt0] = useState<{ top: number; left: number; maxHeight: number } | null>(null);
   const atRef = useRef(at);
   const setAt = (next: { top: number; left: number; maxHeight: number }) => {
@@ -415,11 +470,21 @@ function PanelBox({ bar, refBox, name, children }: { bar: React.RefObject<HTMLDi
     const w = Math.min(360, window.innerWidth - 16);
     const left = Math.max(8, Math.min(b.left, window.innerWidth - w - 8));
     const tall = box.scrollHeight;
-    const below = floor - b.bottom - 6;
-    const above = b.top - 6 - top0;
+    // The panel keeps clear of the bar, the element (and the sentence it is in) and the bars of the page.
+    const c = clear.current;
+    const low = Math.max(b.bottom, c?.bottom ?? b.bottom) + 6;
+    const high = Math.min(b.top, c?.top ?? b.top) - 6;
+    const below = floor - low;
+    let ceiling = top0;
+    for (const o of barsInView([bar.current, box])) if (o.bottom <= high && o.left < left + w && o.right > left) ceiling = Math.max(ceiling, o.bottom + 6);
+    const above = high - ceiling;
+    // Beside the element, when neither under nor over it has room for the whole panel.
+    const side = c ? Math.max(c.right, b.right) + 8 : 0;
     let next: { top: number; left: number; maxHeight: number };
-    if (tall <= below || below >= above) next = { top: b.bottom + 6, left, maxHeight: Math.max(120, below) };
-    else next = { top: Math.max(top0, b.top - 6 - Math.min(tall, above)), left, maxHeight: above };
+    if (tall <= below || (below >= above && below >= 240)) next = { top: low, left, maxHeight: Math.max(120, below) };
+    else if (tall <= above || (above > below && above >= 240)) next = { top: Math.max(ceiling, high - Math.min(tall, above)), left, maxHeight: above };
+    else if (c && side + w <= window.innerWidth - 8) { const t = Math.max(top0, Math.min(b.top, floor - tall)); next = { top: t, left: side, maxHeight: floor - t }; }
+    else next = below >= above ? { top: low, left, maxHeight: Math.max(120, below) } : { top: Math.max(ceiling, high - Math.min(tall, above)), left, maxHeight: above };
     setAt(next);
   }, [bar, refBox]);
   useLayoutEffect(() => {
