@@ -756,7 +756,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
       </div>}
       {page && writing && <span className="document-page-setup"><PageTools editor={editor} layout={layout} setLayout={setLayout} part="setup" openRequest={pageSetupRequest} onRunning={eff === 'edit' && !locked ? () => writeRunning('header') : undefined} /></span>}
       {page && writing && profileTeacher && <span className="document-citation"><CiteTool editor={editor} openRequest={citationRequest} /></span>}
-      {page && <DocumentMenuBar menus={[
+      {page && <DocumentMenuBar editor={editor} menus={[
         { label: 'File', items: [
           { label: 'Page setup…', icon: 'pageSetup', disabled: !writing, run: () => setPageSetupRequest((n) => n + 1) },
           ...(onCitationStyle ? [{ label: 'Citation style…', icon: 'cite', run: onCitationStyle }] : []),

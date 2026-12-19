@@ -5,6 +5,8 @@ import { useDismiss } from '../lib/useDismiss';
 import { useMenuKeys } from './menuKeys';
 import { MenuSearch, ShortcutList } from './MenuSearch';
 import { isMac, keyLabel, composing } from '../lib/keys';
+import type { Editor } from '@tiptap/core';
+import { holdSelection } from '../editor/holdSelection';
 // One list of commands drives the menus, their keyboard shortcuts and Help → Search the menus:
 // `keys` are other words that find a command, and `shortcut` ("Mod+Shift+H") is a key the menu bar
 // itself runs the command on, checking `disabled` at that moment, as clicking it would.
@@ -42,7 +44,7 @@ export function comboMatches(e: KeyboardEvent, combo: string): boolean {
 }
 // A command's shortcut as people read it: its own hint, or the shortcut the menu bar runs.
 const withHints = (items: DocumentMenuItem[]): DocumentMenuItem[] => items.map((i) => (i === 'sep' ? i : isSubmenu(i) ? { ...i, items: withHints(i.items) } : i.shortcut && !i.hint ? { ...i, hint: keyLabel(i.shortcut) } : i));
-export function DocumentMenuBar({ menus: raw, help = [] }: { menus: { label: string; items: DocumentMenuItem[] }[]; help?: DocumentMenuItem[] }) {
+export function DocumentMenuBar({ menus: raw, help = [], editor }: { menus: { label: string; items: DocumentMenuItem[] }[]; help?: DocumentMenuItem[]; editor?: Editor | null }) {
   // Help, as in Google Docs: search every command by name (Alt+/), and the keyboard shortcuts.
   const [search, setSearch] = useState(false);
   const [keys, setKeys] = useState(false);
@@ -113,6 +115,9 @@ export function DocumentMenuBar({ menus: raw, help = [] }: { menus: { label: str
       maxHeight,
     });
   }, [active]);
+  // While a menu is open, the text it will act on stays highlighted.
+  const open = active !== null;
+  useEffect(() => (open && editor ? holdSelection(editor) : undefined), [open, editor]);
   const next = (i: number) => (i + menus.length) % menus.length;
   return <div className="document-menubar" style={{top:headerHeight}} role="menubar" aria-label="Document menus" ref={root} onKeyDown={(e) => {
     if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
