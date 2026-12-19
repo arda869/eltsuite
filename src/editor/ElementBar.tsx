@@ -86,6 +86,9 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
 
   const target = (): number | null => {
     if (away || !editor.isEditable) return null;
+    // While its Settings are open, the bar stays on that element, wherever the cursor went.
+    const open = panel !== null ? editor.state.doc.nodeAt(panel) : null;
+    if (open && hasElementBar(open.type.name, skip)) return panel;
     const sel = editor.state.selection;
     if (sel instanceof NodeSelection && hasElementBar(sel.node.type.name, skip)) return sel.from;
     const f = focusEl.current;
@@ -108,8 +111,15 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
 
   useEffect(() => {
     const view = editor.view;
-    const onTr = ({ transaction }: { transaction: { docChanged: boolean; mapping: { map: (p: number) => number } } }) => {
-      if (transaction.docChanged) setPanel((p) => (p === null ? p : transaction.mapping.map(p)));
+    const onTr = ({ transaction }: { transaction: { docChanged: boolean; doc: PMNode; mapping: { map: (p: number, assoc?: number) => number } } }) => {
+      // An element changed from its bar or panel is replaced in place: keep its panel on it, wherever
+      // text was typed around it.
+      const follow = (p: number) => {
+        const before = transaction.mapping.map(p, -1);
+        const after = transaction.mapping.map(p, 1);
+        return before !== after && transaction.doc.nodeAt(before) && elementKind(transaction.doc.nodeAt(before)!.type.name) ? before : after;
+      };
+      if (transaction.docChanged) setPanel((p) => (p === null ? p : follow(p)));
       redraw();
     };
     const down = (e: MouseEvent) => {
@@ -196,7 +206,15 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
   }, [editor, host, panel, skip]);
 
   // Follow the element as the page scrolls or the text moves.
-  const [place, setPlace] = useState<{ top: number; left: number; hide: boolean } | null>(null);
+  const [place, setPlace0] = useState<{ top: number; left: number; hide: boolean } | null>(null);
+  // Only a real move sets state: setting the same place from a layout effect would keep re-rendering.
+  const placeRef = useRef(place);
+  const setPlace = (next: { top: number; left: number; hide: boolean } | null) => {
+    const o = placeRef.current;
+    if (o === next || (o && next && Math.abs(o.top - next.top) < 1.5 && Math.abs(o.left - next.left) < 1.5 && o.hide === next.hide)) return;
+    placeRef.current = next;
+    setPlace0(next);
+  };
   const tries = useRef(0);
   const measure = useCallback((): void => {
     const p = shownPos.current;
@@ -220,7 +238,7 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
     if (top < top0) top = r.bottom + 6 + h < window.innerHeight && r.bottom < top0 + h + 12 ? r.bottom + 6 : top0;
     const hide = r.bottom < top0 || r.top > window.innerHeight;
     const left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8));
-    setPlace((o) => (o && o.top === top && o.left === left && o.hide === hide ? o : { top, left, hide }));
+    setPlace({ top: Math.round(top), left: Math.round(left), hide });
   }, [editor]);
   useLayoutEffect(() => {
     measure();
@@ -373,7 +391,14 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
 // The Settings panel's box: 360 px wide, under the bar (or over it), always inside the window and
 // scrolling inside itself when it is taller.
 function PanelBox({ bar, refBox, name, children }: { bar: React.RefObject<HTMLDivElement>; refBox: React.MutableRefObject<HTMLDivElement | null>; name: string; children: React.ReactNode }) {
-  const [at, setAt] = useState<{ top: number; left: number; maxHeight: number } | null>(null);
+  const [at, setAt0] = useState<{ top: number; left: number; maxHeight: number } | null>(null);
+  const atRef = useRef(at);
+  const setAt = (next: { top: number; left: number; maxHeight: number }) => {
+    const o = atRef.current;
+    if (o && Math.abs(o.top - next.top) < 1.5 && Math.abs(o.left - next.left) < 1.5 && Math.abs(o.maxHeight - next.maxHeight) < 1.5) return;
+    atRef.current = next;
+    setAt0(next);
+  };
   const place = useCallback(() => {
     const b = bar.current?.getBoundingClientRect();
     const box = refBox.current;
@@ -388,7 +413,7 @@ function PanelBox({ bar, refBox, name, children }: { bar: React.RefObject<HTMLDi
     let next: { top: number; left: number; maxHeight: number };
     if (tall <= below || below >= above) next = { top: b.bottom + 6, left, maxHeight: Math.max(120, below) };
     else next = { top: Math.max(top0, b.top - 6 - Math.min(tall, above)), left, maxHeight: above };
-    setAt((o) => (o && o.top === next.top && o.left === next.left && o.maxHeight === next.maxHeight ? o : next));
+    setAt(next);
   }, [bar, refBox]);
   useLayoutEffect(() => {
     place();

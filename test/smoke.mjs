@@ -1421,7 +1421,7 @@ const J = {
     await gallery.getByRole('textbox',{name:'Search',exact:true}).fill('Dialogue');
     await gallery.getByRole('button',{name:/^Dialogue/}).first().waitFor();
     await gallery.getByRole('textbox',{name:'Search',exact:true}).fill('Picture');
-    await gallery.getByRole('button',{name:/^Picture Upload/}).first().click();
+    await gallery.getByRole('button',{name:/^Picture Pictures from your computer/}).first().click();
     const pictures=s.p.getByRole('dialog',{name:'Add pictures',exact:true});
     await pictures.getByRole('textbox',{name:'Description shown below the picture'}).fill('The shapes are');
     await pictures.getByRole('tab',{name:'Upload',exact:true}).click();
@@ -2072,7 +2072,9 @@ const J = {
     await returned.getByRole('radio', { name: 'Medium' }).click();
     await returned.getByRole('button', { name: /Insert page 1/i }).click();
     await returned.waitFor({ state: 'detached' });
-    await design.locator('.pic-node').last().click();
+    // The Designer source is in the picture’s Settings, under More.
+    const pictureMore = async () => { await design.locator('.pic-node .pic').last().click(); await design.locator('.el-bar').getByRole('button', { name: 'Settings' }).click(); await design.locator('.el-panel').getByRole('button', { name: 'More' }).click(); };
+    await pictureMore();
     const editSource = design.getByRole('link', { name: 'Edit source in Designer' });
     await editSource.waitFor();
     const sourceUrl = new URL(await editSource.getAttribute('href'), BASE);
@@ -2082,7 +2084,7 @@ const J = {
     if (!content.includes(`"designerId":"${id}"`)) throw Error('Designer source was not saved with the Class picture');
     await design.reload();
     await design.locator('.task-pick').last().click();
-    await design.locator('.pic-node').last().click();
+    await pictureMore();
     await design.getByRole('link', { name: 'Edit source in Designer' }).last().waitFor();
     const printedHandoff = await design.evaluate(async value => {
       const { flattenTask } = await import('/src/lib/worksheet.ts');
@@ -3038,8 +3040,9 @@ const J = {
     await p.locator('.task-row').filter({hasText:'What do you think?'}).first().click();
     await p.locator('.instr-wrap .ProseMirror').first().click();await p.keyboard.press('End');
     await p.locator('.instr-bar').first().getByRole('button',{name:'Refer to another activity or to Learner A or B'}).click();
-    const pop=p.getByRole('dialog',{name:'Refer to'});await pop.waitFor();
-    await pop.getByRole('tab',{name:'A learner version'}).click();
+    // The new reference opens its Settings; what it refers to is chosen in its bar.
+    const pop=p.getByRole('dialog',{name:'Reference settings'});await pop.waitFor();
+    await p.locator('.el-bar').getByRole('radio',{name:'A learner version'}).click();
     await pop.getByRole('button',{name:/Learner B/}).first().waitFor({timeout:4000}).catch(()=>{throw Error('Refer to does not offer Learner B in a task without versions')});
     if(s.errors.length)throw Error(s.errors.join('; '));
     return s;
@@ -4882,7 +4885,8 @@ const J = {
     if (process.env.DECK_SHOTS) await s.p.locator('.deck-node').screenshot({ path: process.env.DECK_SHOTS + '/node.png' });
     const node = await editor.evaluate(el => el.editor.getJSON().content.find(n => n.type === 'flashDeck')?.attrs);
     if (node?.deck?.cards?.length !== 4 || node.deck.title !== 'Weather words' || node.use?.who !== 'class' || !node.use.ways.includes('test')) throw Error('The lesson element did not keep the set and choices: ' + JSON.stringify(node?.use));
-    await s.p.locator('.deck-node').getByRole('button', { name: 'As a learner', exact: true }).click();
+    // “As a learner” is in the flashcards’ bar, which shows while you work in them.
+    await s.p.locator('.el-bar').getByRole('button', { name: 'As a learner', exact: true }).click();
     await see(s.p, '.deck-node .deck-grid .fc', 'the learner’s view of whole-class cards in the editor');
     await axe(s.p, 'Flashcards in a lesson', A11Y_FOUND);
     return s;

@@ -109,7 +109,7 @@ try {
   await pdf.waitFor({ state: 'detached' });
   pass('Add a PDF: the picker, Tab inside, Escape');
   await p.locator('.frame-inner .ProseMirror').first().click();
-  await fromGallery('Picture', /^Picture Upload/);
+  await fromGallery('Picture', /^Picture Pictures from your computer/);
   const pictures = p.getByRole('dialog', { name: 'Add pictures', exact: true });
   await pictures.getByRole('tab').first().waitFor();
   await shot(p, '5.03-add-pictures');

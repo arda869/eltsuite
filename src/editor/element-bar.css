@@ -1,6 +1,6 @@
 /* One bar and one Settings panel for every element in a task (src/editor/ElementBar.tsx).
    The bar is built like the instruction's bar (.instr-bar): 36 px tall, 26 px buttons, no pointer. */
-.el-bar { position: fixed; z-index: 61; box-sizing: border-box; display: flex; align-items: center; gap: 2px; height: 36px; max-width: calc(100vw - 16px); padding: 4px; border: 1px solid var(--hair-strong); border-radius: 10px; background: var(--paper); box-shadow: 0 4px 16px rgba(30, 26, 20, .12); font: 400 12px var(--sans); color: var(--ink); white-space: nowrap; overflow-x: auto; scrollbar-width: none; }
+.el-bar { width: max-content; max-width: calc(100vw - 16px); position: fixed; z-index: 61; box-sizing: border-box; display: flex; align-items: center; gap: 2px; height: 36px; padding: 4px; border: 1px solid var(--hair-strong); border-radius: 10px; background: var(--paper); box-shadow: 0 4px 16px rgba(30, 26, 20, .12); font: 400 12px var(--sans); color: var(--ink); white-space: nowrap; overflow-x: auto; scrollbar-width: none; }
 .el-bar::-webkit-scrollbar { display: none; }
 .el-bar .ne-btn { height: 26px; min-width: 26px; padding: 0 8px; display: inline-flex; align-items: center; justify-content: center; gap: 4px; flex: none; border-radius: 6px; font: 600 12px var(--sans); color: var(--muted); }
 .el-bar .ne-btn:hover:not(:disabled) { background: var(--surface); color: var(--ink); }
