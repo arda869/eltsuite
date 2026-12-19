@@ -11,6 +11,9 @@ import { BAR_EDITORS, ELEMENT_STATE, elementKind, elementName, kindFlag, OPEN_SE
 export { openElementSettings } from './elementKinds';
 import './element-bar.css';
 
+// The name inside a sentence: “Move gap”, but “Move IPA”.
+const inSentence = (name: string) => name.split(' ').map((w) => (w.length > 1 && w === w.toUpperCase() ? w : w.toLowerCase())).join(' ');
+
 // One bar for every element in a task. Click an element (a gap, a picture, a table, a text box,
 // matching…) and this bar shows above it, built like the instruction's bar: the grip (drag it, or
 // click it for the menu), the element's name, its main choices, Example and No correct answer where
@@ -322,7 +325,7 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
         role="button"
         tabIndex={0}
         draggable={block}
-        aria-label={`Move ${name.toLowerCase()}: drag, or press Enter for the menu`}
+        aria-label={`Move ${inSentence(name)}: drag, or press Enter for the menu`}
         data-tip="Drag to move · click for the menu"
         onDragStart={block ? startDrag : undefined}
         onPointerDown={
@@ -378,7 +381,7 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
           Settings <Chevron open={settingsOpen} />
         </button>
       )}
-      <button type="button" className="ne-btn el-more" aria-label={`More for ${name.toLowerCase()}: duplicate, copy, move or delete`} aria-haspopup="menu" aria-expanded={!!menu} data-tip="Duplicate, copy, move or delete" onClick={(e) => setMenu(menu ? null : e.currentTarget.getBoundingClientRect())}>
+      <button type="button" className="ne-btn el-more" aria-label={`More for ${inSentence(name)}: duplicate, copy, move or delete`} aria-haspopup="menu" aria-expanded={!!menu} data-tip="Duplicate, copy, move or delete" onClick={(e) => setMenu(menu ? null : e.currentTarget.getBoundingClientRect())}>
         ⋯
       </button>
     </div>
