@@ -3293,10 +3293,12 @@ textarea.lesson-title { display: block; width: 100%; resize: none; overflow: hid
 .instr-wrap .instr-editor p { margin: 0; }
 .instr-wrap .instr-editor p.is-editor-empty:first-child::before { content: attr(data-placeholder); color: var(--faint, #b8b3ad); font-weight: 500; float: left; height: 0; pointer-events: none; }
 /* The instruction's formatting bar floats under the line while you write it, so nothing below moves.
-   In a lesson task it floats above the instruction instead, clear of the task's own formatting bar below. */
+   In a lesson task it takes the place of the task's own bar while you write the instruction, so there is
+   only ever one bar (InstrEditor sets --instr-bar-top to the task bar's row). */
 .instr-bar { position: absolute; left: -4px; top: 100%; z-index: 30; display: none; flex-wrap: wrap; align-items: center; gap: 2px; width: max-content; max-width: min(100%, 640px); margin-top: 4px; padding: 3px 4px; border: 1px solid var(--hair-strong); border-radius: 10px; background: var(--paper); box-shadow: 0 4px 16px rgba(30, 26, 20, .12); font-weight: 400; }
 .instr-wrap:focus-within .instr-bar { display: flex; }
-.frame-head .instr-bar { top: auto; bottom: 100%; margin: 0 0 4px; }
+.instr-wrap[data-over-toolbar] .instr-bar { top: var(--instr-bar-top, 100%); margin-top: 0; }
+.frame-inner:has(.frame-head .instr-wrap[data-over-toolbar]:focus-within) .frame-body .task-editor > .toolbar { visibility: hidden; }
 .task-instr.rich .task-body, .task-instr.rich .para { padding: 0; margin: 0; font: inherit; color: inherit; }
 .task-instr.rich .task-body > p, .task-instr.rich p { margin: 0; font: inherit; color: inherit; line-height: inherit; }
 
