@@ -43,7 +43,7 @@ html:root .suite-topbar > .crumbs { margin-left: 4px; padding-left: 16px; border
 /* The right of every bar: Search on start pages and places, then Messages, Help and you */
 html:root .account-anchor { position: relative; display: inline-flex; align-items: center; flex: none; }
 html:root .account-anchor > .avatar { width: 36px; height: 36px; min-width: 36px; }
-html:root .account-anchor > .menu { top: calc(100% + 6px); right: 0; max-height: calc(100vh - 80px); overflow-y: auto; }
+html:root .account-anchor > .menu { top: calc(100% + 6px); right: 0; min-width: 360px; max-width: calc(100vw - 16px); box-sizing: border-box; max-height: calc(100vh - 80px); overflow-y: auto; }
 html:root .menu-apps-list { display: grid; grid-template-columns: 1fr 1fr; gap: 0 4px; padding: 4px 0 8px; margin-bottom: 4px; border-bottom: 1px solid var(--hair); }
 html:root .menu-apps-list > .menu-label { grid-column: 1 / -1; }
 html:root .menu-apps-list > .menu-app { display: flex; align-items: center; gap: 8px; min-height: 30px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -88,4 +88,5 @@ html:root .studio-bar > .studio-where { margin-left: 4px; padding-left: 16px; bo
   html:root .suite-mark b.suite-title, html:root .suite-mark b.suite-title[style], html:root .suite-mark.dark b.suite-title { font-size: 17px; max-width: 46vw; }
   html:root .suite-path { max-width: 46vw; }
   html:root .menu-apps-list { grid-template-columns: 1fr; }
+  html:root .account-anchor > .menu { min-width: 0; }
 }
