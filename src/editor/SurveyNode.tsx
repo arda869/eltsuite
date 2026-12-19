@@ -1,3 +1,4 @@
+import { RichAttrField } from './RichAttrField';
 import { NSelect } from '../components/Select';
 import { ask } from '../lib/ask';
 import { mergeAttributes, Node } from '@tiptap/core';
@@ -44,7 +45,8 @@ function SurveyView({ node, updateAttributes, selected }: NodeViewProps) {
                 </button>
               </span>
             </span>
-            <input aria-label="The question" className="sv-edit-prompt" value={q.prompt} placeholder="The question" onKeyDown={stop} onChange={(e) => setQ(i, { prompt: e.target.value })} />
+            <RichAttrField attrs={node.attrs} field={`prompt.${q.id}`} text={q.prompt} update={updateAttributes} className="el-field-box sv-edit-prompt" label="The question" placeholder="The question"
+              set={(words, richWords) => updateAttributes({ questions: qs.map((x, k) => (k === i ? { ...x, prompt: words } : x)), richWords })} />
             {q.type === 'scale' && (
               <span className="pq-row">
                 <NSelect value={q.max ?? 5} aria-label="Scale" onChange={(e) => setQ(i, { max: Number(e.target.value) })}>

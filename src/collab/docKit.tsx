@@ -49,6 +49,7 @@ import { DropGap, Match, Order, WordBank, Writing } from '../editor/blocks';
 import { PackNode } from '../editor/PackNode';
 import { SurveyNode } from '../editor/SurveyNode';
 import { PickCard, RandomPick } from '../editor/RandomPick';
+import { ElementRichWords } from '../editor/richWords';
 import { Reflect } from '../editor/Reflect';
 import { RemovedStoryboard } from '../editor/RemovedNode';
 import { imageToData } from '../lib/flash';
@@ -139,6 +140,7 @@ export const DOC_NODES = [
   RandomPick,
   PickCard,
   withPaperFace(Reflect),
+  ElementRichWords,
 ];
 
 // Pictures in a document live in the document itself, made small enough to share live.

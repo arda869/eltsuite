@@ -1,3 +1,4 @@
+import { AttrWords } from '../communicative/richText';
 import { ask } from '../lib/ask';
 import { useDraft } from '../lib/drafts';
 import { useMemo, useRef, useState } from 'react';
@@ -246,7 +247,7 @@ export function Board({ attrs, me, preview, demo }: { attrs: BoardAttrs; me?: Bo
           {isNotes ? 'Post-it wall' : 'Message board'}
           {attrs.anonymous && <span className="bd-anon">Anonymous</span>}
         </span>
-        {attrs.prompt && <h3 className="bd-prompt">{attrs.prompt}</h3>}
+        {attrs.prompt && <h3 className="bd-prompt"><AttrWords attrs={attrs as unknown as Record<string, unknown>} field="prompt" text={attrs.prompt} /></h3>}
       </div>
 
       {me && !preview ? (

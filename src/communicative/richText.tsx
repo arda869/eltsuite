@@ -59,3 +59,12 @@ export function listWords(item: Pick<ActivityItem, 'rich'>, field: string, parts
   const rich = splitInline(fieldDoc(item, field), sep, parts.length);
   return parts.map((p, n) => rich ? <RichInline key={n} nodes={rich[n]} classId={classId} /> : p);
 }
+
+/** An element's own field (a note, a question, an option) with its marks when it has them
+ * (src/editor/richWords.ts), else the plain words. */
+export function AttrWords({ attrs, field, text, classId, map }: { attrs: Record<string, unknown> | undefined | null; field: string; text: string; classId?: string; /** Changes the words as they show ({name} becomes a classmate's name). */ map?: (words: string) => string }) {
+  const d = (attrs?.richWords as Record<string, JSONContent> | null | undefined)?.[field];
+  if (!d?.content?.length) return <>{map ? map(text) : text}</>;
+  const swap = (nodes: JSONContent[]): JSONContent[] => nodes.map((n) => (n.type === 'text' && map ? { ...n, text: map(n.text ?? '') } : n.content ? { ...n, content: swap(n.content) } : n));
+  return <RichInline nodes={swap(inlineOf(d))} classId={classId} />;
+}

@@ -3,6 +3,7 @@ import { mergePack, scorePack, splitPack, type PackKey, type PackKind } from './
 import type { JSONContent } from '@tiptap/react';
 import { calAnswered, scoreCalendar, type CalExpect, type CalKey, type CalSlot } from './calendar';
 import { normaliseTime, scoreClock, type ClockKey } from './clock';
+import { splitRichWords } from './richWordsKey';
 
 export type KeyEntry = (
   | { kind: 'gap'; answers: string[]; cs?: boolean }
@@ -17,7 +18,7 @@ export type KeyEntry = (
   | PackKey
   | CalKey
   | ClockKey
-) & { feedback?: string; hint?: string; ungraded?: boolean };
+) & { feedback?: string; hint?: string; ungraded?: boolean; richWords?: Record<string, JSONContent> }; // richWords: the key's fields with their marks (src/editor/richWords.ts)
 export type AnswerKey = Record<string, KeyEntry>;
 export type Response = string | number | number[] | JSONContent | null | undefined;
 export type Responses = Record<string, Response>;
@@ -133,7 +134,7 @@ export function splitKey(content: JSONContent, keepActivities = false): { conten
       } else if (n.type === 'pq') {
         const { pub, key: k } = splitPack(a.kind as PackKind, a.data ?? {}, id);
         if (k) key[id] = { kind: 'pack', t: a.kind, k };
-        out.attrs = { id, kind: a.kind, data: pub, ...(a.kind === 'odd' && a.data?.reason ? { reason: true } : {}) };
+        out.attrs = { id, kind: a.kind, data: pub, ...(a.kind === 'odd' && a.data?.reason ? { reason: true } : {}), ...(a.richWords ? { richWords: a.richWords } : {}) };
       } else if (n.type === 'calendar' && (a.mode ?? 'read') !== 'read') {
         // Learners see the times, the locked events and the choices; the answers stay in the key.
         const slots = (a.slots ?? []) as CalSlot[];
@@ -166,6 +167,18 @@ export function splitKey(content: JSONContent, keepActivities = false): { conten
         if (a.spellingOverride === true) out.attrs = { ...out.attrs, spellingOverride: true };
         if (a.feedback?.trim()) key[id].feedback = a.feedback.trim();
         if (a.hint?.trim()) key[id].hint = a.hint.trim();
+        // Fields with their marks: the key's own (hint, feedback, model) stay with the key; the rest stay
+        // in the task, unless the task's copy is made afresh (matching, word order), when all stay in the key.
+        if (a.richWords && typeof a.richWords === 'object') {
+          const kept = !!out.attrs && 'richWords' in (out.attrs as Record<string, unknown>);
+          const { learner, key: inKey } = splitRichWords(a);
+          const toKey = kept ? inKey : (a.richWords as Record<string, JSONContent>);
+          if (Object.keys(toKey).length) key[id].richWords = toKey;
+          if (kept && out.attrs) {
+            if (learner) out.attrs = { ...out.attrs, richWords: learner };
+            else { const { richWords: _r, ...rest } = out.attrs as Record<string, unknown>; void _r; out.attrs = rest; }
+          }
+        }
         if (out.attrs) {
           const { feedback: _f, hint: _h, ...rest } = out.attrs as Record<string, unknown>;
           void _f;
@@ -228,6 +241,7 @@ export function mergeKey(content: JSONContent, key: AnswerKey): JSONContent {
       if (n.type === 'clock' && k.kind === 'clock') out.attrs = { ...a, answer: k.answer };
       if (n.type === 'pq' && k.kind === 'pack') out.attrs = { id: a.id, kind: a.kind, data: mergePack(a.kind as PackKind, a.data ?? {}, k.k) };
       out.attrs = { ...out.attrs, feedback: k.feedback ?? '', hint: k.hint ?? '' };
+      if (k.richWords && Object.keys(k.richWords).length) out.attrs.richWords = { ...((a.richWords as Record<string, JSONContent> | undefined) ?? {}), ...k.richWords };
       if (k.ungraded === true) out.attrs.noCorrectAnswer = true;
       if (a.spellingOverride === true) out.attrs.spellingOverride = true;
     }

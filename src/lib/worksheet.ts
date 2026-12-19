@@ -3,7 +3,8 @@ import { configFromNode, type ActivityConfig } from '../communicative/model';
 import { gameAnswerKey } from '../communicative/gameModel';
 import { tilesKeyText } from '../communicative/tiles';
 import { snapKeyText } from '../communicative/snap';
-import { richParts, splitInline, LIST_FIELDS } from '../communicative/richFields';
+import { richParts, splitInline, LIST_FIELDS, inlineOf } from '../communicative/richFields';
+import { richWordsOf } from '../editor/richWords';
 import { CRITERIA, DEVELOPMENT_FORMS, RATINGS, TT_KINDS, type TTKind, type TTField } from '../training/formDefinitions';
 import { studioDefinition } from '../coach/studioForms';
 import { credit } from './brand';
@@ -53,6 +54,7 @@ export type Run = {
   blank?: number;
   options?: string[];
   stack?: string[];
+  stackRuns?: (Run[] | null)[]; // the options with their marks, printed in place of the plain ones
   num?: number;
   ql?: string; // the question's printed label when it isn't its number: a, b for two questions in one numbered line
   ol?: string; // an option letter (A, B, C) in front of an option
@@ -287,6 +289,11 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
     }
     return out;
   };
+  // An element's own field with its marks (src/editor/richWords.ts), or its plain words.
+  const richOr = (attrs: Record<string, unknown>, field: string, plain: string): Run[] => {
+    const d = richWordsOf(attrs, field);
+    return d ? runsOf(inlineOf(d)) : [{ t: plain }];
+  };
   const walkRaw = (node: JSONContent, list?: 'bullet' | 'number', mark?: string) => {
     const a = node.attrs ?? {};
     // A whole question as an example: printed as usual, numbered 0, with its answer written in.
@@ -413,7 +420,8 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
         n++;
         const options: string[] = Array.isArray(a.options) ? a.options : [];
         const picks = own(a.id)?.picks ?? [];
-        cur.push({ kind: 'p', runs: [{ num: n }, { t: String(a.prompt || 'Choose an answer.') }, { stack: options.map((option, i) => `${UP[i]}  ${option}`), ...(picks.length ? { picked: picks } : {}) }], list, mark });
+        const marked = options.map((_, i) => (richWordsOf(a, `options.${i}`) ? runsOf(inlineOf(richWordsOf(a, `options.${i}`))) : null));
+        cur.push({ kind: 'p', runs: [{ num: n }, ...richOr(a, 'prompt', String(a.prompt || 'Choose an answer.')), { stack: options.map((option, i) => `${UP[i]}  ${option}`), ...(marked.some(Boolean) ? { stackRuns: marked } : {}), ...(picks.length ? { picked: picks } : {}) }], list, mark });
         if (options[a.correct]) answers.push({ n, text: options[a.correct] });
         return;
       }
@@ -526,7 +534,7 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
         const kind = a.kind as PackKind;
         const d = a.data ?? {};
         if (kind === 'speaking') {
-          cur.push({ kind: 'p', runs: [{ t: 'Speaking: ' + (d.prompt ?? ''), bold: true }] });
+          cur.push({ kind: 'p', runs: [{ t: 'Speaking: ', bold: true }, ...richOr(a, 'prompt', String(d.prompt ?? '')).map((r) => (r.t !== undefined && !r.bold ? { ...r, bold: !richWordsOf(a, 'prompt') } : r))] });
           const imgs = ((d.images ?? []) as unknown[]).map((x) => (typeof x === 'string' ? x : String((x as { src?: string })?.src ?? ''))).filter(Boolean);
           if (imgs.length) cur.push({ kind: 'p', runs: imgs.map((src) => ({ pic: { src, size: String(d.imageSize ?? (imgs.length > 1 ? 'm' : 'l')), label: '' } })) });
           (d.questions ?? []).filter(Boolean).forEach((q: string) => cur.push({ kind: 'p', runs: [{ t: q }], list: 'bullet' }));
@@ -678,7 +686,8 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
           const inner: Block[] = [];
           cur = inner;
           c.content?.forEach((x) => walk(x));
-          cards.push({ title: String(c.attrs?.title || `Card ${i + 1}`), blocks: inner });
+          const named = c.attrs?.title && (c.attrs?.titleDoc as JSONContent | null)?.content?.length ? runsOf(inlineOf(c.attrs.titleDoc as JSONContent)) : null;
+          cards.push({ title: String(c.attrs?.title || `Card ${i + 1}`), blocks: inner, ...(named ? { titleRuns: named } : {}) });
         });
         cur = prev;
         cutouts.push({ mode: String(a.mode ?? 'cards'), symbol: String(a.symbol ?? ''), cards });
@@ -801,7 +810,9 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
       case 'upload': {
         const kinds = (a.kinds ?? []) as string[];
         const what = kinds.includes('any') || !kinds.length ? 'your file' : kinds.map((k) => ({ documents: 'a document', pictures: 'a photo', sound: 'a recording', video: 'a video' })[k] ?? k).join(' or ');
-        cur.push({ kind: 'note', text: `${a.note ? a.note + ' ' : ''}Hand in ${what} in ELT Suite.` });
+        // A note with its marks prints them; the line stays a note otherwise.
+        if (a.note && richWordsOf(a, 'note')) cur.push({ kind: 'p', runs: [...richOr(a, 'note', String(a.note)), { t: ` Hand in ${what} in ELT Suite.`, italic: true }] });
+        else cur.push({ kind: 'note', text: `${a.note ? a.note + ' ' : ''}Hand in ${what} in ELT Suite.` });
         return;
       }
       case 'subTask': {
@@ -829,7 +840,7 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
         if (a.word || Object.keys(a.data ?? {}).length) cur.push({ kind: 'dict', word: String(a.word ?? ''), d: (a.data ?? {}) as DefData });
         return;
       case 'linkCard':
-        if (a.url) cur.push({ kind: 'p', runs: [{ t: '▸ ', bold: true }, { t: String(a.title || a.url), bold: true }, ...(a.title ? [{ t: `  ${a.url}`, italic: true }] : []), ...(a.note ? [{ t: ` · ${a.note}` }] : [])] });
+        if (a.url) cur.push({ kind: 'p', runs: [{ t: '▸ ', bold: true }, { t: String(a.title || a.url), bold: true }, ...(a.title ? [{ t: `  ${a.url}`, italic: true }] : []), ...(a.note ? [{ t: ' · ' }, ...richOr(a, 'note', String(a.note))] : [])] });
         return;
       case 'bankLink':
         cur.push({kind:'note',text:[a.label || a.title || 'Notebook entry',a.bank === 'vocabulary' ? 'Vocabulary bank' : 'Grammar bank'].join(' · ')});

@@ -34,6 +34,8 @@ import { SymNode, SymbolTool } from './Symbols';
 import { useToolGate } from '../lib/toolbarPrefs';
 import { ElementBar } from './ElementBar';
 import { MarkClicks, useMarkPanels } from './markClicks';
+import type { InstrPictures } from './instrPictures';
+import { showUndo } from '../components/UndoToast';
 
 // The task instruction as rich text: bold, colour, highlight, a definition on a word, IPA, word stress.
 // One line (Shift + Enter for a new line). The plain text is kept beside it for exports and search.
@@ -60,7 +62,7 @@ const signature = (doc?: JSONContent | null, text = '') => {
 // 'words' adds a definition and a link: the bar of every card field (src/communicative/CardEditor.tsx).
 // 'card' adds a Picture button too, for the fields that can hold a picture.
 // bar 'above' floats the bar over the field, as the cards and squares have it.
-export function InstrEditor({ places = [], doc, text, classId: givenClass, lessonId: givenLesson, onChange, placeholder = 'Instruction, for example: Complete the sentences.', suiteScriptEnabled = false, suiteScriptAudience = 'private', suiteScriptLearnerSeat = 0, suiteScriptPreviewAudience = 'learner', onSuiteScriptTask, tools = 'all', label = 'Instruction', autoFocus = false, onBlur, onFocus, bar = 'below', fieldAttrs, onKey, onPicture, pictureOn = false, onPastePictures, className = '' }: { /** Other tasks in the lesson, for links. */ places?: LinkPlace[]; onSuiteScriptTask?: () => void; doc?: JSONContent | null; text: string; classId?:string; lessonId?:string; onChange: (doc: JSONContent | null, text: string) => void; placeholder?: string; suiteScriptEnabled?: boolean; suiteScriptAudience?: 'private' | 'resourceHub'; suiteScriptLearnerSeat?: number; suiteScriptPreviewAudience?: 'learner' | 'teacher'; tools?: 'all' | 'marks' | 'words' | 'card'; label?: string; autoFocus?: boolean | 'all' | 'end'; onBlur?: () => void; onFocus?: () => void;
+export function InstrEditor({ places = [], doc, text, classId: givenClass, lessonId: givenLesson, onChange, placeholder = 'Instruction, for example: Complete the sentences.', suiteScriptEnabled = false, suiteScriptAudience = 'private', suiteScriptLearnerSeat = 0, suiteScriptPreviewAudience = 'learner', onSuiteScriptTask, tools = 'all', label = 'Instruction', autoFocus = false, onBlur, onFocus, bar = 'below', fieldAttrs, onKey, onPicture, pictureOn = false, onPastePictures, className = '', pictures }: { /** Other tasks in the lesson, for links. */ places?: LinkPlace[]; onSuiteScriptTask?: () => void; doc?: JSONContent | null; text: string; classId?:string; lessonId?:string; onChange: (doc: JSONContent | null, text: string) => void; placeholder?: string; suiteScriptEnabled?: boolean; suiteScriptAudience?: 'private' | 'resourceHub'; suiteScriptLearnerSeat?: number; suiteScriptPreviewAudience?: 'learner' | 'teacher'; tools?: 'all' | 'marks' | 'words' | 'card'; label?: string; autoFocus?: boolean | 'all' | 'end'; onBlur?: () => void; onFocus?: () => void;
   bar?: 'below' | 'above';
   /** More attributes for the editable field itself (a table cell's place, for example). */
   fieldAttrs?: Record<string, string>;
@@ -68,6 +70,8 @@ export function InstrEditor({ places = [], doc, text, classId: givenClass, lesso
   onKey?: (e: KeyboardEvent, editor: Editor) => boolean;
   /** The Picture button: opens the picture window for this field. */
   onPicture?: () => void; pictureOn?: boolean;
+  /** The task instruction can hold pictures: the picture node and how to save one (given by the lesson editor). */
+  pictures?: InstrPictures;
   /** Pictures pasted or dropped into the field. Without it, pictures are not taken here. */
   onPastePictures?: (files: File[]) => void; className?: string }) {
   const all = tools === 'all';
@@ -99,6 +103,10 @@ export function InstrEditor({ places = [], doc, text, classId: givenClass, lesso
   live.current = { givenClass, classId: ctx.classId, suiteScriptAudience };
   const [content] = useState(() => doc ?? plainDoc(text));
   const attrsKey = JSON.stringify(fieldAttrs ?? {});
+  const overRef = useRef<() => void>(() => {});
+  const wrapRef = useRef<HTMLDivElement | null>(null);
+  const picturesRef = useRef(pictures);
+  picturesRef.current = pictures;
   const extensions = useMemo(() => [
       StarterKit.configure({ heading: false, bulletList: false, orderedList: false, listItem: false, blockquote: false, codeBlock: false, code: false, horizontalRule: false }),
       Underline,
@@ -114,23 +122,27 @@ export function InstrEditor({ places = [], doc, text, classId: givenClass, lesso
       LessonLink,
       ActivityRefNode,
       MarkClicks,
+      // The task instruction can hold a picture in its line (pasted with Ctrl+V, as in the task).
+      ...(all && pictures ? [pictures.node] : []),
       Placeholder.configure({ placeholder }),
-    ], [placeholder]);
+    ], [placeholder, all, pictures]);
   const editorProps = useMemo((): EditorOptions['editorProps'] => ({
       attributes: { class: 'instr-editor', 'aria-label': label, role: 'textbox', ...JSON.parse(attrsKey) as Record<string, string> },
       // A picture copied anywhere pastes straight into the field (a card's picture), as in the task itself.
       handleDrop: (_view, event) => {
         const files = Array.from((event as DragEvent).dataTransfer?.files ?? []).filter((f) => f.type.startsWith('image/'));
-        if (!files.length || !pasteRef.current) return false;
+        const take = pasteRef.current ?? (all && picturesRef.current ? ownPasteRef.current : undefined);
+        if (!files.length || !take) return false;
         event.preventDefault();
-        pasteRef.current(files);
+        take(files);
         return true;
       },
       handlePaste: (_view, event) => {
         // A table took the paste already (many cells from a spreadsheet).
         if (event.defaultPrevented) return true;
-        const pictures = Array.from(event.clipboardData?.files ?? []).filter((f) => f.type.startsWith('image/'));
-        if (pictures.length && pasteRef.current) { event.preventDefault(); pasteRef.current(pictures); return true; }
+        const pics = Array.from(event.clipboardData?.files ?? []).filter((f) => f.type.startsWith('image/'));
+        const take = pasteRef.current ?? (all && picturesRef.current ? ownPasteRef.current : undefined);
+        if (pics.length && take) { event.preventDefault(); take(pics); return true; }
         const plain = event.clipboardData?.getData('text/plain') ?? '';
         if (!teacherRef.current || !isSuiteScript(plain)) return false;
         event.preventDefault();
@@ -166,9 +178,37 @@ export function InstrEditor({ places = [], doc, text, classId: givenClass, lesso
       const rich = hasRich(json) ? json : null;
       sent.current = signature(rich, plain);
       changeRef.current(rich, plain);
+      // The field may have grown (a picture, a new line): its bar follows the task's bar row again.
+      if (wrapRef.current?.dataset.overToolbar !== undefined) requestAnimationFrame(() => overRef.current());
     },
   });
   editorRef.current = editor;
+  // A picture pasted into the task instruction goes in its line, saved with the class's pictures as in the
+  // task itself, and the toast offers it back.
+  const ownPasteRef = useRef<(files: File[]) => void>();
+  ownPasteRef.current = (files: File[]) => void (async () => {
+    const ed = editorRef.current;
+    const cls = live.current.givenClass || live.current.classId;
+    const pictures = picturesRef.current;
+    if (!ed || ed.isDestroyed || !pictures) return;
+    if (!cls) { void tell('Save the lesson in a class before adding a picture. Your words are still here.'); return; }
+    try {
+      const srcs: string[] = [];
+      for (const f of files) srcs.push(await pictures.upload(cls, f));
+      if (ed.isDestroyed) return;
+      ed.chain().focus().insertContent(srcs.map((src) => ({ type: 'picture', attrs: { src, alt: '', size: 's' } }))).run();
+      showUndo(srcs.length > 1 ? 'Pictures pasted into the instruction' : 'Picture pasted into the instruction', () => {
+        if (ed.isDestroyed) return;
+        const tr = ed.state.tr;
+        const at: { pos: number; size: number }[] = [];
+        ed.state.doc.descendants((n, pos) => { if (n.type.name === 'picture' && srcs.includes(String(n.attrs.src))) at.push({ pos, size: n.nodeSize }); });
+        for (const x of at.reverse()) tr.delete(x.pos, x.pos + x.size);
+        ed.view.dispatch(tr);
+      });
+    } catch {
+      void tell('We couldn’t add that picture. Try a smaller one. Your words are still here.');
+    }
+  })();
   // The words changed elsewhere (undo in the task, a pasted table, another teacher): show them.
   const outside = signature(doc, text);
   useEffect(() => {
@@ -217,16 +257,29 @@ export function InstrEditor({ places = [], doc, text, classId: givenClass, lesso
   };
   // In a lesson task, the instruction's bar sits in the row of the task's own formatting bar while you
   // write the instruction (that bar hides meanwhile), so the two never overlap.
-  const wrapRef = useRef<HTMLDivElement | null>(null);
   const overTaskBar = () => {
     const wrap = wrapRef.current;
     if (!wrap) return;
-    const bar = wrap.closest('.frame-head') ? wrap.closest('.frame-inner')?.querySelector<HTMLElement>('.frame-body .task-editor > .toolbar') : null;
+    // A field inside the task itself (an option of a question, say) does the same with its task's bar.
+    // Cards of an activity keep their bar over the card.
+    const inTask = wrap.closest('.ca-editor-node, .pick-node') ? null : wrap.parentElement?.closest<HTMLElement>('.task-editor');
+    const bar = inTask ? inTask.querySelector<HTMLElement>(':scope > .toolbar') : wrap.closest('.frame-head') ? wrap.closest('.frame-inner')?.querySelector<HTMLElement>('.frame-body .task-editor > .toolbar') : null;
     const box = bar?.getBoundingClientRect();
     if (!bar || !box?.height) { delete wrap.dataset.overToolbar; return; }
-    wrap.style.setProperty('--instr-bar-top', `${Math.round(box.top - wrap.getBoundingClientRect().top + (box.height - 36) / 2)}px`);
+    const at = wrap.getBoundingClientRect();
+    wrap.style.setProperty('--instr-bar-top', `${Math.round(box.top - at.top + (box.height - 36) / 2)}px`);
+    if (inTask) wrap.style.setProperty('--instr-bar-left', `${Math.round(box.left - at.left + 8)}px`);
     wrap.dataset.overToolbar = '';
   };
+  overRef.current = overTaskBar;
+  // A picture that loads later makes the field taller too: follow the task's bar row then as well.
+  useEffect(() => {
+    const wrap = wrapHost;
+    if (!wrap || typeof ResizeObserver === 'undefined') return;
+    const watch = new ResizeObserver(() => { if (wrap.dataset.overToolbar !== undefined) overRef.current(); });
+    watch.observe(wrap);
+    return () => watch.disconnect();
+  }, [wrapHost]);
   const openSourceMenu = (event: React.MouseEvent) => {
     const field = (event.target as HTMLElement).closest('.instr-editor') as HTMLElement | null;
     if (!suiteScriptEnabled || !teacherRef.current || !field) return;

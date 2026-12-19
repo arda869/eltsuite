@@ -1,3 +1,4 @@
+import { AttrWords } from '../communicative/richText';
 import type { ReflectAnswer, RItem } from '../editor/Reflect';
 import { useClassAvatars } from '../lib/avatars';
 import { Avatar } from './avatars';
@@ -42,9 +43,10 @@ type Props = {
   pairing?: 'learners' | 'teacher';
   pairedWith?: string; // learnerId the teacher paired this learner with
   readOnlyFrom?: string; // showing feedback someone else gave (name)
+  attrs?: Record<string, unknown>; // the element's own, for questions with their marks (src/editor/richWords.ts)
 };
 
-export function ReflectBlock({ about, title, items, value, onChange, disabled, classmates = [], selfId, pairing = 'learners', pairedWith, readOnlyFrom }: Props) {
+export function ReflectBlock({ about, title, items, value, onChange, disabled, classmates = [], selfId, pairing = 'learners', pairedWith, readOnlyFrom, attrs }: Props) {
   const fixed = about === 'peer' && pairing === 'teacher' && !readOnlyFrom ? classmates.find((c) => c.id === pairedWith) : undefined;
   const raw: ReflectAnswer = value ?? { ratings: {} };
   const avatars = useClassAvatars();
@@ -95,7 +97,7 @@ export function ReflectBlock({ about, title, items, value, onChange, disabled, c
           const r = v.ratings[it.id];
           return (
             <li key={it.id} className="rf-item">
-              <span className="rf-q">{text(it.prompt) || ' '}</span>
+              <span className="rf-q">{it.prompt ? <AttrWords attrs={attrs} field={`prompt.${it.id}`} text={it.prompt} map={text} /> : ' '}</span>
               {it.type === 'stars' && (
                 <span className="rf-stars" role="radiogroup" aria-label={text(it.prompt)}>
                   {[1, 2, 3, 4, 5].map((n) => (

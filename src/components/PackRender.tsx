@@ -1,3 +1,4 @@
+import { AttrWords } from '../communicative/richText';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { diffWords, highlightGroups, packAnswerText, scorePack, type PackKey, type PackKind, type Placed } from '../lib/pack';
 import { speak } from '../lib/media';
@@ -26,6 +27,7 @@ type Props = {
   num: (id: string, offset?: number) => ReactNode;
   classId?: string;
   reason?: boolean;
+  attrs?: Record<string, unknown>; // the element's own, for fields with their marks (src/editor/richWords.ts)
 };
 
 // Tap something, then tap where it goes (drag works too).
@@ -479,7 +481,7 @@ function Matching({ id, data, value, onChange, result, locked, num, hideAnswers 
   );
 }
 
-function Speaking({ data, classId = '' }: Props) {
+function Speaking({ data, classId = '', attrs }: Props) {
   const total: number = data.timer ?? 60;
   const [left, setLeft] = useState(total);
   const [run, setRun] = useState(false);
@@ -500,7 +502,7 @@ function Speaking({ data, classId = '' }: Props) {
   return (
     <div className="pq-speak">
       <span className="eyebrow">Speaking</span>
-      {data.prompt && <p className="pq-speak-prompt">{data.prompt}</p>}
+      {data.prompt && <p className="pq-speak-prompt"><AttrWords attrs={attrs} field="prompt" text={String(data.prompt)} classId={classId} /></p>}
       {imgs.length > 0 && (
         <div className={'pq-photos n' + imgs.length + ' size-' + (data.imageSize ?? 'full')}>
           {imgs.map((src, i) => (

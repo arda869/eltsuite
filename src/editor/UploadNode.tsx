@@ -9,6 +9,8 @@ import { acceptFor, allowed, canPreview, FILE_KINDS, fileUrl, kindOf, removeFile
 import { UiIcon } from '../components/UiIcon';
 import { registerElement, type ElementProps } from './elementKinds';
 import { ElementPanel, PCheck, PHint } from './ElementPanel';
+import { RichAttrField } from './RichAttrField';
+import { AttrWords } from '../communicative/richText';
 
 // "File upload": learners hand in files (a photo of their notes, a Word document, a recording,
 // a short video). The teacher chooses which kinds, how large and how many.
@@ -121,7 +123,7 @@ export function UploadBox({ classId, a, value, onChange, disabled, sample }: { c
   const what = kinds.includes('any') ? 'Any file' : kinds.map((k) => FILE_KINDS.find((x) => x.k === k)?.label).join(', ');
   return (
     <div className={'up' + (disabled ? ' locked' : '')}>
-      {a.note && <p className="up-note">{a.note}</p>}
+      {a.note && <p className="up-note"><AttrWords attrs={a as unknown as Record<string, unknown>} field="note" text={a.note} classId={classId} /></p>}
       {(can || sample) && (
         <div
           className={'up-drop' + (over ? ' over' : '')}
@@ -184,10 +186,10 @@ function UploadView({ node, updateAttributes, selected }: NodeViewProps) {
   return (
     <NodeViewWrapper className={'block-node up-node' + (selected ? ' is-selected' : '')} contentEditable={false}>
       <div className="up-settings">
-        <label className="md-set up-note-set">
-          <span>Note for learners</span>
-          <input value={a.note} onChange={(e) => updateAttributes({ note: e.target.value })} onKeyDown={(e) => e.stopPropagation()} placeholder="For example: Upload a photo of your mind map" />
-        </label>
+        <div className="md-set up-note-set">
+          <span aria-hidden="true">Note for learners</span>
+          <RichAttrField attrs={node.attrs} field="note" update={updateAttributes} className="el-field-box" label="Note for learners" placeholder="For example: Upload a photo of your mind map" />
+        </div>
       </div>
       <UploadBox classId="" a={a} sample disabled />
     </NodeViewWrapper>

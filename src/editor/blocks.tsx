@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { newId } from '../lib/tasks';
 import { updateKeep } from './keepSelected';
 import { registerElement, type ElementProps } from './elementKinds';
+import { RichAttrField } from './RichAttrField';
 import { ElementPanel, PField, PHint, PNotes } from './ElementPanel';
 import { CAMBRIDGE, criteriaOf, GENRES, genreLabel, maxOf, type Criterion } from '../lib/rubric';
 
@@ -108,7 +109,7 @@ registerElement('dropgap', {
           <ExtraWords editor={editor} />
         </>
       }
-      help={<PNotes hint={node.attrs.hint ?? ''} feedback={node.attrs.feedback ?? ''} update={update} />}
+      help={<PNotes attrs={node.attrs} update={update} />}
     />
   ),
 });
@@ -241,7 +242,7 @@ registerElement('match', {
   Panel: ({ node, update }) => (
     <ElementPanel
       answer={<PField label="Extra right-side options" aria="Unpaired right-side options, separated by commas" value={((node.attrs.extras ?? []) as string[]).join(', ')} placeholder="Options or distractors, separated by commas" set={(v) => update({ extras: v.split(',').map((x) => x.trim()).filter(Boolean) })} />}
-      help={<PNotes hint={node.attrs.hint ?? ''} feedback={node.attrs.feedback ?? ''} update={update} />}
+      help={<PNotes attrs={node.attrs} update={update} />}
     />
   ),
 });
@@ -282,7 +283,7 @@ registerElement('order', {
   name: 'Word order',
   example: true,
   noAnswer: true,
-  Panel: ({ node, update }) => <ElementPanel help={<PNotes hint={node.attrs.hint ?? ''} feedback={node.attrs.feedback ?? ''} update={update} />} />,
+  Panel: ({ node, update }) => <ElementPanel help={<PNotes attrs={node.attrs} update={update} />} />,
 });
 
 export const Order = Node.create({
@@ -376,10 +377,10 @@ function WritingView(props: NodeViewProps) {
         </div>
       )}
       {criteriaOf(node.attrs) && <span className="hint">Marked out of {maxOf(criteriaOf(node.attrs)!)}: {criteriaOf(node.attrs)!.map((c) => c.name).join(', ')}.</span>}
-      <label className="inline-field" style={{ alignItems: 'flex-start' }}>
-        Model answer
-        <textarea aria-label="Optional. Learners see it after you mark their writing." rows={3} value={node.attrs.model ?? ''} placeholder="Optional. Learners see it after you mark their writing." onChange={(e) => updateAttributes({ model: e.target.value })} />
-      </label>
+      <div className="inline-field" style={{ alignItems: 'flex-start' }}>
+        <span aria-hidden="true">Model answer</span>
+        <RichAttrField attrs={node.attrs} field="model" update={updateAttributes} className="el-field-box" label="Model answer" placeholder="Optional. Learners see it after you mark their writing." />
+      </div>
       <span className="hint">You mark long answers yourself. They don’t count towards the automatic score.</span>
     </NodeViewWrapper>
   );

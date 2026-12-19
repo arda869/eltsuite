@@ -15,6 +15,8 @@ type Props = {
   mode: Mode;
   repeat: boolean;
   titles: string[]; // one per card
+  /** A card's name with its marks, shown on the card once it's drawn (the wheel and boxes show the plain name). */
+  richTitle?: (i: number) => ReactNode | null;
   state: PickState;
   seq?: number; // changes on every shared draw, so every screen animates
   drawnBy?: string;
@@ -30,7 +32,7 @@ const reduceMotion = () => typeof window !== 'undefined' && window.matchMedia?.(
 const rnd = (n: number) => Math.floor(Math.random() * n);
 const cardName = (titles: string[], i: number) => titles[i]?.trim() || `Card ${i + 1}`;
 
-export function PickStage({ look = 'graphite', motif, mode, repeat, titles, state, seq, drawnBy, canDraw, waitingText, onDraw, onReset, resetAnytime, renderCard }: Props) {
+export function PickStage({ look = 'graphite', motif, mode, repeat, titles, richTitle, state, seq, drawnBy, canDraw, waitingText, onDraw, onReset, resetAnytime, renderCard }: Props) {
   const n = titles.length;
   const drawn: number[] = [];
   for (const x of state.h) if (!drawn.includes(x) && x < n) drawn.push(x);
@@ -72,7 +74,7 @@ export function PickStage({ look = 'graphite', motif, mode, repeat, titles, stat
   const common = { busy, setBusy, revealed, setRevealed, animKey };
   const result =
     shown !== undefined ? (
-      <ResultCard key={'r' + animKey + ':' + shown} title={cardName(titles, shown)} by={drawnBy && shown === current ? drawnBy : undefined} hidden={!revealed} pop={animKey > 0 && shown === current}>
+      <ResultCard key={'r' + animKey + ':' + shown} title={(titles[shown]?.trim() && richTitle?.(shown)) || cardName(titles, shown)} by={drawnBy && shown === current ? drawnBy : undefined} hidden={!revealed} pop={animKey > 0 && shown === current}>
         {renderCard(shown)}
       </ResultCard>
     ) : null;
@@ -118,7 +120,7 @@ export function PickStage({ look = 'graphite', motif, mode, repeat, titles, stat
   );
 }
 
-function ResultCard({ title, by, children, hidden, pop }: { title: string; by?: string; children: ReactNode; hidden?: boolean; pop?: boolean }) {
+function ResultCard({ title, by, children, hidden, pop }: { title: ReactNode; by?: string; children: ReactNode; hidden?: boolean; pop?: boolean }) {
   return (
     <div className={'pk-card' + (pop ? ' pop' : '') + (hidden ? ' is-hidden' : '')} aria-live="polite">
       <div className="pk-card-head">

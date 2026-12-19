@@ -276,6 +276,16 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
     // and look again on the next frame.
     let r = dom?.getBoundingClientRect?.();
     if (dom && r && !r.width && !r.height) r = (dom.querySelector('[data-node-view-wrapper]') ?? dom.firstElementChild)?.getBoundingClientRect() ?? r;
+    // An element in a line (a picture) can be taller than its line box: take all of what it draws.
+    if (dom && r && (r.width || r.height)) {
+      let { left, top, right, bottom } = r;
+      for (const el of [dom.querySelector('[data-node-view-wrapper]'), dom.firstElementChild, dom.querySelector('img, canvas, video, figure')]) {
+        const b = el?.getBoundingClientRect();
+        if (!b || (!b.width && !b.height)) continue;
+        left = Math.min(left, b.left); top = Math.min(top, b.top); right = Math.max(right, b.right); bottom = Math.max(bottom, b.bottom);
+      }
+      if (top !== r.top || bottom !== r.bottom || left !== r.left || right !== r.right) r = new DOMRect(left, top, right - left, bottom - top);
+    }
     if (!r || (!r.width && !r.height)) {
       if (tries.current++ < 30) requestAnimationFrame(() => measure());
       return setPlace(null);
@@ -295,8 +305,13 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
     else if (free(under)) top = under;
     else {
       // A tall element filling the window: the bar keeps to its top edge, just under any bar there.
-      top = Math.max(top0, ...others.filter((o) => o.left < left + w && o.right > left && o.top < top0 + h + 48).map((o) => o.bottom + 6));
-      if (r.top - h - 6 >= top) top = r.top - h - 6;
+      // Start at the top and step under every bar in the way.
+      top = Math.max(top0, r.top - h - 6);
+      for (let n = 0; n < 8; n++) {
+        const hit = others.find((o) => meets({ left, top, right: left + w, bottom: top + h }, o));
+        if (!hit) break;
+        top = hit.bottom + 6;
+      }
     }
     const hide = r.bottom < top0 || r.top > window.innerHeight;
     clearRef.current = clearOf(dom, r, !editor.state.doc.nodeAt(p)?.isBlock);

@@ -3319,6 +3319,9 @@ textarea.lesson-title { display: block; width: 100%; resize: none; overflow: hid
 .instr-wrap:focus-within .instr-bar { display: flex; }
 .instr-wrap[data-over-toolbar] .instr-bar { top: var(--instr-bar-top, 100%); margin-top: 0; }
 .frame-inner:has(.frame-head .instr-wrap[data-over-toolbar]:focus-within) .frame-body .task-editor > .toolbar { visibility: hidden; }
+/* A field inside the task (an option, a note) takes its task's bar row the same way. */
+.task-editor .instr-wrap[data-over-toolbar] .instr-bar { left: var(--instr-bar-left, -4px); bottom: auto; margin: 0; }
+.task-editor:has(.instr-wrap[data-over-toolbar]:focus-within) > .toolbar { visibility: hidden; }
 /* One height: the bar is 36 px and every control in it 26 px (the colour, symbol and pronunciation tools too). */
 .instr-bar { flex-wrap: nowrap; height: 36px; box-sizing: border-box; padding-block: 0; }
 .instr-bar .tool, .instr-bar .ne-btn { height: 26px; min-width: 26px; box-sizing: border-box; }

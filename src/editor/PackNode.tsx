@@ -1,3 +1,4 @@
+import { RichAttrField } from './RichAttrField';
 import {isActivityPicture,resolveActivityPicture} from '../communicative/privatePictures';
 import { NSelect, Select } from '../components/Select';
 import { tell } from '../lib/ask';
@@ -260,7 +261,7 @@ function HighlightFields({d,set}:{d:Data;set:(p:Data)=>void}){
  return <><label className="inline-field">Format<Select label="Highlight format" value={dialogue?'dialogue':'text'} options={[{v:'text',label:'Text'},{v:'dialogue',label:'Dialogue script'}]} onChange={format=>set({format})}/></label><input aria-label="Instruction" className="mcq-prompt" value={d.instruction??''} placeholder="Highlight every past participle." onKeyDown={e=>e.stopPropagation()} onChange={e=>set({instruction:e.target.value})}/><textarea ref={input} aria-label="Text, with the answers in double curly brackets" className="pq-text" rows={dialogue?7:4} value={text} placeholder={dialogue?'Alex: Have you {{seen}} the film?\nSam: Yes, I have {{watched}} it twice.':'I have {{seen}} the film and she has {{read}} the book.'} onSelect={selection} onKeyDown={e=>e.stopPropagation()} onChange={e=>{set({text:e.target.value});setSelected(false);}}/><button type="button" className="btn small-btn" disabled={!selected} onMouseDown={e=>e.preventDefault()} onClick={()=>{const el=input.current;if(!el)return;const a=el.selectionStart,b=el.selectionEnd;set({text:text.slice(0,a)+'{{'+text.slice(a,b)+'}}'+text.slice(b)});setSelected(false);}}>Mark selected answer</button><span className="hint">Select a word or phrase above, then mark it as an answer. You can also put answers in {'{{ }}'}. {count} to find.{dialogue?' Write each speaker’s turn on a new line, starting with their name and a colon.':''}</span><label className="check-row"><input type="checkbox" checked={d.penalty!==false} onChange={()=>set({penalty:d.penalty===false})}/>Wrong selections cost a point</label></>;
 }
 
-function Editor({ kind, d, set }: { kind: PackKind; d: Data; set: (p: Data) => void }) {
+function Editor({ kind, d, set, attrs, update }: { kind: PackKind; d: Data; set: (p: Data) => void; attrs: Record<string, unknown>; update: (p: Record<string, unknown>) => void }) {
   const { classId } = useEditorClass();
   switch (kind) {
     case 'fix': {
@@ -434,7 +435,8 @@ function Editor({ kind, d, set }: { kind: PackKind; d: Data; set: (p: Data) => v
       const imgs: string[] = d.images ?? [];
       return (
         <>
-          <textarea aria-label="Speaking prompt" className="pq-text" rows={2} value={d.prompt ?? ''} placeholder="Compare the two photos and say why people choose these holidays." onKeyDown={(e) => e.stopPropagation()} onChange={(e) => set({ prompt: e.target.value })} />
+          <RichAttrField attrs={attrs} field="prompt" text={d.prompt ?? ''} update={update} className="el-field-box pq-text" label="Speaking prompt" placeholder="Compare the two photos and say why people choose these holidays."
+            set={(words, richWords) => update({ data: { ...d, prompt: words }, richWords })} />
           {[0, 1].map((i) => (
             <PictureField key={i} label={`Photo ${i + 1}`} value={imgs[i] ?? ''} onChange={(v) => set({ images: [0, 1].map((k) => (k === i ? v : imgs[k] ?? '')).filter((x, k) => x || k < 1) })} />
           ))}
@@ -668,7 +670,7 @@ function PackView(props: NodeViewProps) {
   return (
     <NodeViewWrapper className={'block-node q-block pq-node' + (selected ? ' is-selected' : '')} contentEditable={false} data-kind={kind}>
       <div className="pq-edit">
-        <Editor kind={kind} d={d} set={set} />
+        <Editor kind={kind} d={d} set={set} attrs={node.attrs} update={updateAttributes} />
         {pairedAt() !== null && <div className="pq-row pq-paired"><button type="button" className="btn small-btn" onClick={makePaired}>Make a paired crossword</button><span className="hint">Adds a Paired crossword below with these words. Learner A gets the across words and learner B the down words.</span></div>}
       </div>
     </NodeViewWrapper>
@@ -694,5 +696,5 @@ registerElement('pq', {
   example: (n) => n.attrs.kind !== 'speaking',
   noAnswer: (n) => n.attrs.kind !== 'speaking',
   hasPanel: (n) => n.attrs.kind !== 'speaking',
-  Panel: ({ node, update }) => <ElementPanel help={<PNotes hint={node.attrs.hint ?? ''} feedback={node.attrs.feedback ?? ''} update={update} />} />,
+  Panel: ({ node, update }) => <ElementPanel help={<PNotes attrs={node.attrs} update={update} />} />,
 });

@@ -376,6 +376,16 @@ var normaliseTime = (value) => {
   return t ? formatTime(t) : "";
 };
 
+// src/lib/richWordsKey.ts
+var KEY_FIELDS = ["hint", "feedback", "model"];
+function splitRichWords(attrs) {
+  const all = attrs?.richWords ?? {};
+  const learner = {};
+  const key = {};
+  for (const [k, v] of Object.entries(all)) (KEY_FIELDS.includes(k.split(".")[0]) ? key : learner)[k] = v;
+  return { learner: Object.keys(learner).length ? learner : null, key };
+}
+
 // src/lib/questions.ts
 function shuffle2(list, seed) {
   let h = 2166136261;
@@ -488,6 +498,19 @@ function splitKey(content, keepActivities = false) {
         if (a.spellingOverride === true) out.attrs = { ...out.attrs, spellingOverride: true };
         if (a.feedback?.trim()) key[id].feedback = a.feedback.trim();
         if (a.hint?.trim()) key[id].hint = a.hint.trim();
+        if (a.richWords && typeof a.richWords === "object") {
+          const kept = !!out.attrs && "richWords" in out.attrs;
+          const { learner, key: inKey } = splitRichWords(a);
+          const toKey = kept ? inKey : a.richWords;
+          if (Object.keys(toKey).length) key[id].richWords = toKey;
+          if (kept && out.attrs) {
+            if (learner) out.attrs = { ...out.attrs, richWords: learner };
+            else {
+              const { richWords: _r, ...rest } = out.attrs;
+              out.attrs = rest;
+            }
+          }
+        }
         if (out.attrs) {
           const { feedback: _f, hint: _h, ...rest } = out.attrs;
           out.attrs = rest;
@@ -540,6 +563,7 @@ function mergeKey(content, key) {
       if (n.type === "clock" && k.kind === "clock") out.attrs = { ...a, answer: k.answer };
       if (n.type === "pq" && k.kind === "pack") out.attrs = { id: a.id, kind: a.kind, data: mergePack(a.kind, a.data ?? {}, k.k) };
       out.attrs = { ...out.attrs, feedback: k.feedback ?? "", hint: k.hint ?? "" };
+      if (k.richWords && Object.keys(k.richWords).length) out.attrs.richWords = { ...a.richWords ?? {}, ...k.richWords };
       if (k.ungraded === true) out.attrs.noCorrectAnswer = true;
       if (a.spellingOverride === true) out.attrs.spellingOverride = true;
     }

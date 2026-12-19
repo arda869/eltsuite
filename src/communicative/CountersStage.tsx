@@ -3,6 +3,8 @@ import type { ActivityConfig } from './model';
 import { currentPerson, type ActivityAction, type ActivityState } from './state';
 import { counterAccept, counterCols, counterLabel, counterLines, counterPlaces, counterRules, counterTargets, counterVoters, countersOf, ownerOf } from './counters';
 import { Picture } from './ActivityStage';
+import { CounterEnd } from './startFinish';
+import { MainWords } from './richText';
 import './games.css';
 
 type Props = { c: ActivityConfig; s: ActivityState; selfId: string; teacher: boolean; canAct: boolean; send: (action: ActivityAction) => void };
@@ -51,8 +53,9 @@ export function Counters({ c, s, selfId, teacher, canAct, send }: Props) {
         const label = `Space ${n + 1}: ${counterLabel(item)}.${here.length ? ` Counters: ${here.map(k => nameOf(ownerOf(k))).join(', ')}.` : ''}${target ? ' You can move here.' : ''}${move?.to === item.id ? ' The move waiting for the group.' : ''}`;
         return <button type="button" key={item.id} className={`ct-space ${item.special ?? ''} ${target ? 'target' : ''} ${has && myTurn ? 'yours' : ''} ${move?.to === item.id ? 'pending' : ''}`}
           style={{ gridColumn: n % cols + 1, gridRow: Math.floor(n / cols) + 1 }} aria-label={label} disabled={!myTurn || (!target && !has)} onClick={() => tapSpace(item.id)}>
-          <b className="ct-n" aria-hidden="true">{item.special === 'start' ? '▶︎' : item.special === 'finish' ? '⚑' : n + 1}</b>
-          {item.picture?.src && <Picture item={item} />}{(item.special || item.title.trim()) && <span className="ct-text">{counterLabel(item)}</span>}
+          {item.special === 'start' || item.special === 'finish' ? <CounterEnd item={item} special={item.special} /> : <>
+          <b className="ct-n" aria-hidden="true">{n + 1}</b>
+          {item.picture?.src && <Picture item={item} />}{item.title.trim() && <span className="ct-text"><MainWords item={item} text={counterLabel(item)} /></span>}</>}
           {here.length > 0 && <span className="ct-slot" aria-hidden="true">{here.map(k => <i key={k} className={`ct-counter ${k === chosen ? 'chosen' : ''}`} style={{ ['--c' as string]: colourOf(ownerOf(k)) } as CSSProperties}>{initials(s.people.find(p => p.id === ownerOf(k))?.name ?? '?')}{countersOf(c, ownerOf(k)).length > 1 && <sub>{k.slice(k.lastIndexOf(':') + 1)}</sub>}</i>)}</span>}
         </button>;
       })}

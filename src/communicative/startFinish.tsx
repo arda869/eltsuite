@@ -18,3 +18,8 @@ export function StartFinishArt({ special }: { special: 'start' | 'finish' }) {
     : <span className="sf-chequer" aria-hidden="true" />;
 }
 
+
+/** Start or Finish on a counters board, as on the board game (option A): the art, the big word and the small line. */
+export function CounterEnd({ item, special }: { item: Pick<ActivityItem, 'special' | 'title'>; special: 'start' | 'finish' }) {
+  return <><StartFinishArt special={special} /><span className="ct-text sf-text"><span className="sf-word">{special === 'start' ? 'Start' : 'Finish'}</span><small className="sf-small">{startFinishLine(item)}</small></span></>;
+}

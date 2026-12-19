@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Chevron } from '../components/Chevron';
+import { RichAttrField } from './RichAttrField';
 
 // The one Settings panel every element in a task uses (opened from its bar, src/editor/ElementBar.tsx).
 // Its sections always come in this order, and only when the element has something for them.
@@ -94,12 +95,24 @@ export function PField({ label, value, set, placeholder, area = false, rows = 3,
   );
 }
 
-// Hint and feedback, the same for every question.
-export function PNotes({ hint, feedback, update }: { hint: string; feedback: string; update: (p: { hint?: string; feedback?: string }) => void }) {
+// A field learners read, in the one card editor (src/communicative/CardEditor.tsx): words with their
+// marks. The plain words stay in the element's own attribute; the marks go in richWords
+// (src/editor/richWords.ts), so every older reader still has the words.
+export function PRich({ label, field, attrs, update, placeholder, name }: { label: string; field: string; attrs: Record<string, unknown>; update: (p: Record<string, unknown>) => void; placeholder?: string; name?: string }) {
+  return (
+    <div className="el-field el-rich">
+      <span className="el-label">{label}</span>
+      <RichAttrField attrs={attrs} field={field} update={update} label={label} name={name} placeholder={placeholder} />
+    </div>
+  );
+}
+
+// Hint and feedback, the same for every question, with their marks.
+export function PNotes({ attrs, update }: { attrs: Record<string, unknown>; update: (p: Record<string, unknown>) => void }) {
   return (
     <>
-      <PField label="Hint" value={hint} placeholder="Shown when it’s wrong and they can try again" set={(v) => update({ hint: v })} />
-      <PField label="Feedback" value={feedback} placeholder="Shown with the correct answer when it’s wrong" set={(v) => update({ feedback: v })} />
+      <PRich label="Hint" field="hint" attrs={attrs} update={update} placeholder="Shown when it’s wrong and they can try again" />
+      <PRich label="Feedback" field="feedback" attrs={attrs} update={update} placeholder="Shown with the correct answer when it’s wrong" />
     </>
   );
 }

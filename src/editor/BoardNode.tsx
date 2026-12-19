@@ -1,3 +1,4 @@
+import { RichAttrField } from './RichAttrField';
 import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
 import { newId } from '../lib/tasks';
@@ -17,7 +18,7 @@ function BoardView({ node, updateAttributes, selected }: NodeViewProps) {
   );
   return (
     <NodeViewWrapper className={'block-node board-node' + (selected ? ' is-selected' : '')} contentEditable={false}>
-      <input className="r-title" value={a.prompt ?? ''} placeholder="Question or instruction, for example: What would you take to a desert island?" onChange={(e) => updateAttributes({ prompt: e.target.value })} />
+      <RichAttrField attrs={node.attrs} field="prompt" update={updateAttributes} className="el-field-box r-title" label="Question or instruction" placeholder="Question or instruction, for example: What would you take to a desert island?" />
       <div className="board-settings">
         {toggle('replies', 'Replies', 'Learners can reply to a message')}
         {toggle('reactions', 'Reactions', 'Hearts, likes, claps and ideas')}

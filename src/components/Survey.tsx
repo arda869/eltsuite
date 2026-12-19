@@ -1,3 +1,4 @@
+import { AttrWords } from '../communicative/richText';
 import { useEffect, useState, type ReactNode } from 'react';
 import { downloadCsv, FACES, optionsOf, PROFILE_KEY, shareResults, submitSurvey, summarise, summariseScored, THUMBS, toCsv, useMySurvey, useResponses, useSharedResults, type QResult, type SurveyAnswer, type SurveyQ, type Summary } from '../lib/survey';
 import { cleanProfiles, isScored, profileFor, rangeText, surveyScore, type SurveyProfile } from '../lib/surveyScore';
@@ -230,12 +231,12 @@ export function SurveyBlock({ attrs, classId, me, teacher, itemId, taskId }: { a
         <span className="sv-anon">{anonymous ? 'Anonymous' : 'Your name is shown to your teacher'}</span>
       </span>
       {attrs.title && <h3 className="sv-title">{attrs.title}</h3>}
-      {teacher && classId ? <TeacherResults classId={classId} surveyId={attrs.id} questions={questions} anonymous={anonymous} title={attrs.title || (profiles ? 'Questionnaire' : 'Survey')} profiles={profiles} /> : me && classId ? <LearnerSurvey classId={classId} surveyId={attrs.id} questions={questions} anonymous={anonymous} me={me} itemId={itemId} taskId={taskId} profiles={profiles} /> : <PreviewSurvey questions={questions} profiles={profiles} />}
+      {teacher && classId ? <TeacherResults classId={classId} surveyId={attrs.id} questions={questions} anonymous={anonymous} title={attrs.title || (profiles ? 'Questionnaire' : 'Survey')} profiles={profiles} /> : me && classId ? <LearnerSurvey rich={attrs as Record<string, unknown>} classId={classId} surveyId={attrs.id} questions={questions} anonymous={anonymous} me={me} itemId={itemId} taskId={taskId} profiles={profiles} /> : <PreviewSurvey rich={attrs as Record<string, unknown>} questions={questions} profiles={profiles} />}
     </section>
   );
 }
 
-function PreviewSurvey({ questions, profiles }: { questions: SurveyQ[]; profiles?: SurveyProfile[] }) {
+function PreviewSurvey({ questions, profiles, rich }: { questions: SurveyQ[]; profiles?: SurveyProfile[]; rich?: Record<string, unknown> }) {
   const [a, setA] = useState<Record<string, SurveyAnswer>>({});
   const total = profiles ? surveyScore(questions, a) : null;
   return (
@@ -244,7 +245,7 @@ function PreviewSurvey({ questions, profiles }: { questions: SurveyQ[]; profiles
         <div key={q.id} className="sv-q">
           <span className="sv-q-prompt">
             {questions.length > 1 && <span className="pq-n">{i + 1}</span>}
-            {q.prompt}
+            <AttrWords attrs={rich} field={`prompt.${q.id}`} text={q.prompt} />
           </span>
           <SurveyInput q={q} value={a[q.id]} onChange={(v) => setA((x) => ({ ...x, [q.id]: v }))} />
         </div>
@@ -254,7 +255,7 @@ function PreviewSurvey({ questions, profiles }: { questions: SurveyQ[]; profiles
   );
 }
 
-export function LearnerSurvey({ classId, surveyId, questions, anonymous, me, itemId, taskId, onDone, profiles }: { classId: string; surveyId: string; questions: SurveyQ[]; anonymous: boolean; me: Me; itemId?: string; taskId?: string; onDone?: () => void; profiles?: SurveyProfile[] }) {
+export function LearnerSurvey({ classId, surveyId, questions, anonymous, me, itemId, taskId, onDone, profiles, rich }: { /** The survey's own attributes, for questions with their marks. */ rich?: Record<string, unknown>; classId: string; surveyId: string; questions: SurveyQ[]; anonymous: boolean; me: Me; itemId?: string; taskId?: string; onDone?: () => void; profiles?: SurveyProfile[] }) {
   const { done, mine, score: savedScore } = useMySurvey(classId, surveyId, me.uid, anonymous);
   const [a, setA] = useState<Record<string, SurveyAnswer>>({});
   const [editing, setEditing] = useState(false);
@@ -307,7 +308,7 @@ export function LearnerSurvey({ classId, surveyId, questions, anonymous, me, ite
         <div key={q.id} className="sv-q">
           <span className="sv-q-prompt">
             {questions.length > 1 && <span className="pq-n">{i + 1}</span>}
-            {q.prompt}
+            <AttrWords attrs={rich} field={`prompt.${q.id}`} text={q.prompt} />
           </span>
           <SurveyInput q={q} value={a[q.id]} onChange={(v) => setA((x) => ({ ...x, [q.id]: v }))} />
         </div>

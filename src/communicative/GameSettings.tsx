@@ -3,6 +3,7 @@ import { NSelect } from '../components/Select';
 import type { ActivityConfig, ActivitySettings } from './model';
 import { SNAP_PENALTIES, snapCardCount, snapPenalty } from './snap';
 import { COUNTER_ACCEPT, COUNTER_LINKS, COUNTER_OCCUPIED, COUNTER_WIN, counterAccept, counterCols, counterCount, counterLabel, counterLines, counterLinks, counterOccupied, counterTarget, counterWin, lineKey, touchingLines } from './counters';
+import { CounterEnd } from './startFinish';
 import './games.css';
 
 type Props = { config: ActivityConfig; update: (patch: Partial<ActivitySettings>) => void };
@@ -49,7 +50,7 @@ function LineDrawer({ config: c, update }: Props) {
     <div className="ct-board">
       <svg className="ct-lines" viewBox={`0 0 ${cols} ${rows}`} preserveAspectRatio="none" aria-hidden="true">{lines.map(([a, b]) => { const p = at(index(a)), q = at(index(b)); return <line key={a + b} x1={p.x} y1={p.y} x2={q.x} y2={q.y} />; })}</svg>
       {c.items.map((item, n) => <button type="button" key={item.id} className={`ct-space ${item.special ?? ''} ${from === item.id ? 'on' : ''}`} style={{ gridColumn: n % cols + 1, gridRow: Math.floor(n / cols) + 1 }} aria-pressed={from === item.id} aria-label={`Space ${n + 1}: ${counterLabel(item) || 'empty'}. Joined to ${lines.filter(([a, b]) => a === item.id || b === item.id).map(([a, b]) => index(a === item.id ? b : a) + 1).join(', ') || 'no spaces'}.`} onClick={() => choose(item.id)}>
-        <b className="ct-n" aria-hidden="true">{n + 1}</b><span className="ct-text">{counterLabel(item) || '…'}</span>
+        {item.special === 'start' || item.special === 'finish' ? <CounterEnd item={item} special={item.special} /> : <><b className="ct-n" aria-hidden="true">{n + 1}</b><span className="ct-text">{counterLabel(item) || '…'}</span></>}
       </button>)}
     </div>
     <span className="hint">{lines.length} {lines.length === 1 ? 'line' : 'lines'}.</span>

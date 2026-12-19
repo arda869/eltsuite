@@ -8,7 +8,8 @@ import { useState } from 'react';
 import type { JSONContent } from '@tiptap/core';
 import { ItemGrid, type GridChange, type GridColumn } from '../communicative/ItemGrid';
 import { ViewSwitch } from '../communicative/ActivityEditor';
-import { mainWords, wordsParagraph } from '../communicative/richFields';
+import { fieldDoc, mainWords, wordsParagraph } from '../communicative/richFields';
+import { CardField } from './RichAttrField';
 import { moveChild } from '../communicative/moveChild';
 import type { ActivityItem } from '../communicative/model';
 import '../communicative/pieces.css';
@@ -17,9 +18,10 @@ import { deleteWithUndo } from './deleteWithUndo';
 
 // The cards as a table, the same one the communicative activities use: a name and the words on each card.
 // The card text uses the card editor (words and marks). Pictures and questions go in the cards themselves (Cards).
-// The name stays plain: it is drawn on the wheel and the boxes.
+// The name uses the card editor too (words and marks): the card shows them once it's drawn; the wheel
+// and the boxes draw its plain words.
 const PICK_COLUMNS = (mode: PickMode): GridColumn[] => [
-  { key: 'title', label: mode === 'wheel' ? 'Label on the wheel' : 'Card name', width: '1fr', placeholder: mode === 'wheel' ? 'Optional' : 'Optional, shown after it’s drawn', get: (i) => i.title ?? '' },
+  { key: 'title', label: mode === 'wheel' ? 'Label on the wheel' : 'Card name', width: '1fr', placeholder: mode === 'wheel' ? 'Optional' : 'Optional, shown after it’s drawn', rich: 'words', get: (i) => i.title ?? '', doc: (i) => fieldDoc(i, 'title') },
   { key: 'text', label: 'Card text', width: '2fr', placeholder: 'What learners read', rich: 'words', get: (i) => mainWords(i, true).text, doc: (i) => mainWords(i, true).doc },
 ];
 // The card's words go where its first words were; a picture or question it holds stays where it is.
@@ -59,7 +61,7 @@ function RandomPickView(props: NodeViewProps) {
   const showView = (v: 'cards' | 'table') => { setView(v); try { localStorage.setItem('ca.itemView', v); } catch { /* fine */ } };
   const showCards = view === 'cards';
   const here = () => (typeof getPos === 'function' ? getPos() : undefined);
-  const items: ActivityItem[] = node.content.content.map((c, i) => ({ id: String(c.attrs.id ?? i), title: String(c.attrs.title ?? ''), content: c.toJSON().content ?? [] }));
+  const items: ActivityItem[] = node.content.content.map((c, i) => ({ id: String(c.attrs.id ?? i), title: String(c.attrs.title ?? ''), content: c.toJSON().content ?? [], ...(c.attrs.titleDoc ? { rich: { title: c.attrs.titleDoc } } : {}) }));
   // The table writes straight into the cards, in one step (one undo).
   const applyGrid = (changes: GridChange[], add: number) => {
     const pos = here(); if (typeof pos !== 'number') return;
@@ -69,7 +71,7 @@ function RandomPickView(props: NodeViewProps) {
       if (add > 0) { const parent = tr.doc.nodeAt(pos); if (!parent) return false; tr.insert(pos + parent.nodeSize - 1, Array.from({ length: add }, () => pickCard.create({ title: '' }, paragraph.create()))); }
       for (const ch of [...changes].sort((a, b) => b.row - a.row)) {
         const card = childAt(ch.row); if (!card) continue;
-        if (ch.key === 'title') tr.setNodeMarkup(card.at, undefined, { ...card.node.attrs, title: ch.value });
+        if (ch.key === 'title') tr.setNodeMarkup(card.at, undefined, { ...card.node.attrs, title: ch.value, titleDoc: ch.doc === undefined ? null : ch.doc });
         else if (ch.key === 'text') {
           const words = ch.doc?.content?.length ? ch.doc.content : [ch.value ? { type: 'paragraph', content: [{ type: 'text', text: ch.value }] } : { type: 'paragraph' }];
           tr.replaceWith(card.at + 1, card.at + card.node.nodeSize - 1, withWords(card.node, words).map((n) => state.schema.nodeFromJSON(n)));
@@ -174,12 +176,9 @@ function PickCardView({ node, updateAttributes, deleteNode, editor, getPos }: No
     <NodeViewWrapper className="pick-card-node">
       <div className="pick-card-head" contentEditable={false}>
         <span className="pick-card-n" />
-        <input aria-label={titleLabel}
-          className="pick-card-title"
-          value={node.attrs.title ?? ''}
-          placeholder={titleLabel}
-          onChange={(e) => updateAttributes({ title: e.target.value })}
-        />
+        <CardField tools="words" className="pick-card-title" label={titleLabel} placeholder={titleLabel} name={typeof pos === 'number' ? `card ${editor.state.doc.resolve(pos).index() + 1}` : 'the card'}
+          doc={node.attrs.titleDoc ?? null} text={node.attrs.title ?? ''}
+          onChange={(doc, text) => updateAttributes({ title: text, titleDoc: doc })} />
         {!only && (
           <button type="button" className="icon-btn" aria-label="Delete card" title="Delete card" onClick={() => deleteWithUndo(deleteNode, editor)}>
             ×
@@ -196,7 +195,11 @@ export const PickCard = Node.create({
   content: 'block+',
   defining: true,
   isolating: true,
-  addAttributes: () => ({ title: { default: '' } }),
+  addAttributes: () => ({
+    title: { default: '' },
+    // The name's words with their marks (src/communicative/richFields.ts); null when plain. `title` keeps the plain words.
+    titleDoc: { default: null, parseHTML: (el: HTMLElement) => { try { return JSON.parse(el.getAttribute('data-title-doc') || 'null'); } catch { return null; } }, renderHTML: (a: { titleDoc?: unknown }) => (a.titleDoc ? { 'data-title-doc': JSON.stringify(a.titleDoc) } : {}) },
+  }),
   parseHTML: () => [{ tag: 'div[data-pick-card]' }],
   renderHTML: ({ HTMLAttributes }) => ['div', mergeAttributes(HTMLAttributes, { 'data-pick-card': '' }), 0],
   addNodeView: () => ReactNodeViewRenderer(PickCardView),

@@ -1,3 +1,5 @@
+import { RichAttrField } from './RichAttrField';
+import { AttrWords } from '../communicative/richText';
 import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
 import { registerElement } from './elementKinds';
@@ -16,7 +18,7 @@ const host = (u: string) => {
 };
 export const safeUrl = (u: string) => (/^https:\/\//i.test(u.trim()) ? u.trim() : '');
 
-export function LinkCardView({ url, title, note }: { url: string; title: string; note?: string }) {
+export function LinkCardView({ url, title, note, attrs }: { url: string; title: string; note?: string; attrs?: Record<string, unknown> }) {
   const u = safeUrl(url);
   if (!u) return <div className="lc lc-empty">Add an https link</div>;
   const yt = youtubeId(u);
@@ -26,7 +28,7 @@ export function LinkCardView({ url, title, note }: { url: string; title: string;
         <span className="lc-kind">Audio</span>
         <span className="lc-title">{title || host(u)}</span>
         <audio controls preload="none" src={u} />
-        {note && <span className="lc-note">{note}</span>}
+        {note && <span className="lc-note"><AttrWords attrs={attrs} field="note" text={note} /></span>}
       </div>
     );
   return (
@@ -44,7 +46,7 @@ export function LinkCardView({ url, title, note }: { url: string; title: string;
       <span className="lc-text">
         <span className="lc-kind">{yt ? 'Video' : 'Web page'}</span>
         <span className="lc-title">{title || host(u)}</span>
-        {note && <span className="lc-note">{note}</span>}
+        {note && <span className="lc-note"><AttrWords attrs={attrs} field="note" text={note} /></span>}
         <span className="lc-host">{host(u)} ↗</span>
       </span>
     </a>
@@ -57,10 +59,10 @@ function EditView({ node, updateAttributes, selected }: NodeViewProps) {
       <div className="lc-fields">
         <input value={node.attrs.url} aria-label="Web address" type="url" inputMode="url" autoComplete="off" autoCapitalize="off" spellCheck={false} placeholder="https://… (YouTube, an audio file or any web page)" onChange={(e) => updateAttributes({ url: e.target.value })} />
         <input value={node.attrs.title} aria-label="Title (optional)" placeholder="Title (optional)" onChange={(e) => updateAttributes({ title: e.target.value })} />
-        <input value={node.attrs.note} aria-label="A note for learners (optional)" placeholder="A note for learners, e.g. Watch from 1:20 (optional)" onChange={(e) => updateAttributes({ note: e.target.value })} />
+        <RichAttrField attrs={node.attrs} field="note" update={updateAttributes} className="el-field-box lc-note-in" label="A note for learners (optional)" placeholder="A note for learners, for example: Watch from 1:20 (optional)" />
         {node.attrs.url && !safeUrl(node.attrs.url) && <span className="error">The link must start with https://</span>}
       </div>
-      <LinkCardView url={node.attrs.url} title={node.attrs.title} note={node.attrs.note} />
+      <LinkCardView url={node.attrs.url} title={node.attrs.title} note={node.attrs.note} attrs={node.attrs} />
     </NodeViewWrapper>
   );
 }

@@ -72,7 +72,7 @@ function runs(rs: Run[]): string {
       // A learner's own copy rings the options they chose.
       if (r.options) return `<span class="opts">${r.options.map((o, i) => (r.picked?.includes(i) ? `<span class="pick">${esc(o)}</span>` : esc(o))).join(' / ')}</span>`;
       if (r.stack) {
-        stack = `<span class="stack">${r.stack.map((o, i) => `<span>${esc(o).replace(/^(\w)\s+/, '<b class="ml">$1</b>').replace(/^(<b class="ml">\w<\/b>)?([\s\S]*)$/, (_, letter = '', rest) => letter + (r.picked?.includes(i) ? `<span class="pick">${rest}</span>` : rest))}</span>`).join('')}</span>`;
+        stack = `<span class="stack">${r.stack.map((o, i) => `<span>${esc(o).replace(/^(\w)\s+/, '<b class="ml">$1</b>').replace(/^(<b class="ml">\w<\/b>)?([\s\S]*)$/, (_, letter = '', rest) => { const marked = r.stackRuns?.[i]?.length ? ' ' + runs(r.stackRuns[i]) : rest; return letter + (r.picked?.includes(i) ? `<span class="pick">${marked}</span>` : marked); })}</span>`).join('')}</span>`;
         return '';
       }
       if (r.ipa) return `<span class="ipa">${r.ipa.show ? `<span class="ipa-acc">${r.ipa.accent === 'GA' ? 'US' : 'UK'}</span>` : ''}/${esc(r.ipa.text)}/</span>`;

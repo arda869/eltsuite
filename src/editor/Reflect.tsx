@@ -1,3 +1,4 @@
+import { RichAttrField } from './RichAttrField';
 import { NSelect } from '../components/Select';
 import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
@@ -136,7 +137,8 @@ function ReflectView({ node, updateAttributes, selected }: NodeViewProps) {
                   </option>
                 ))}
               </NSelect>
-              <input aria-label="Question" className="r-prompt" value={it.prompt} placeholder="Question" onChange={(e) => patch(i, { prompt: e.target.value })} />
+              <RichAttrField attrs={node.attrs} field={`prompt.${it.id}`} text={it.prompt} update={updateAttributes} className="el-field-box r-prompt" label="Question" placeholder="Question"
+                set={(words, richWords) => updateAttributes({ items: items.map((x, k) => (k === i ? { ...x, prompt: words } : x)), richWords })} />
               <span className="r-move">
                 <button type="button" className="icon-btn" aria-label="Move up" disabled={i === 0} onClick={() => move(i, -1)}>
                   ↑

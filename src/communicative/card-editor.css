@@ -96,3 +96,29 @@
 .cf-where { display: flex; align-items: center; gap: 8px; flex-direction: row; }
 .cf-where-seg button { display: inline-flex; align-items: center; gap: 6px; }
 .cf-where-seg svg { flex: none; }
+
+/* The same field in a task's elements (src/editor/RichAttrField.tsx). An option of a choice sits in its
+   line, as learners see it; its words keep the sentence's font. */
+.c-opt-in-wrap { display: inline-block; vertical-align: baseline; min-width: 6ch; max-width: 100%; }
+.cf.c-opt-in { display: inline-flex; min-width: 6ch; padding: 0 2px; border-bottom: 1px solid var(--hair-strong); }
+.cf.c-opt-in:focus-within { border-bottom-color: var(--accent); }
+.cf.c-opt-in .cf-words.task-instr { font: inherit; color: inherit; }
+.cf.c-opt-in .instr-editor p { margin: 0; }
+/* In the Settings panel the field looks like the panel's other boxes. */
+.el-rich .cf { box-sizing: border-box; min-height: 36px; padding: 7px 10px; border: 1px solid var(--hair-strong); border-radius: 8px; background: var(--paper); }
+.el-rich .cf:focus-within { border-color: var(--accent); }
+.el-rich .cf .cf-words.task-instr { font: 400 13px/1.45 var(--sans); }
+.el-rich .cf .instr-editor p { margin: 0; }
+/* A field in an element (a note, a model answer): a box like the element's other boxes. */
+.cf.el-field-box { box-sizing: border-box; min-height: 36px; padding: 7px 10px; border: 1px solid var(--hair-strong); border-radius: 8px; background: var(--paper); }
+.cf.el-field-box:focus-within { border-color: var(--accent); }
+.cf.el-field-box .cf-words.task-instr { font: 400 14px/1.45 var(--sans); }
+.cf.el-field-box .instr-editor p { margin: 0; }
+/* In the Settings panel a field's bar opens inside its box, above the words, so it never covers the
+   labels around it or runs past the panel. */
+.el-rich .cf .instr-wrap { display: flex; flex-direction: column; }
+.el-rich .cf .instr-bar.instr-bar-above { order: -1; flex-wrap: nowrap; height: 36px; position: static; width: auto; max-width: none; margin: -4px -6px 4px; padding: 0; border: 0; border-bottom: 1px solid var(--hair); border-radius: 0; box-shadow: none; overflow-x: auto; scrollbar-width: none; }
+.el-rich .cf .instr-bar.instr-bar-above::-webkit-scrollbar { display: none; }
+.el-rich .cf strong, .cf.el-field-box strong { font-weight: 700; }
+.el-rich .cf .instr-bar .ne-btn, .el-rich .cf .instr-bar .tool { width: 26px; min-width: 26px; padding: 0; }
+.el-rich .cf .instr-bar.instr-bar-above { gap: 0; }

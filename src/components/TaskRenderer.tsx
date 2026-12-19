@@ -64,6 +64,8 @@ import type { ReflectAnswer, RItem } from '../editor/Reflect';
 import { LINK_ICON } from '../editor/LessonLink';
 import { RefChip, useRefView } from './Identity';
 import type { JSONContent } from '@tiptap/react';
+import { AttrWords, RichInline } from '../communicative/richText';
+import { inlineOf } from '../communicative/richFields';
 import { RichAnswer } from './RichAnswer';
 import { BoxFrame, type BoxAttrs } from '../editor/TextBox';
 import { drawnCards, isAnswered, normalise, pickState, questionIds, scoreQuestion, splitKey, splitWords, textOf, type AnswerKey, type PickState, type Response, type Responses } from '../lib/questions';
@@ -522,7 +524,8 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
     return chosen.includes(i) ? 'wrong' : '';
   };
 
-  const choiceOptions = (id: string, options: string[], multi: boolean, display: string) => {
+  // attrs: the element's own, for options with their marks (src/editor/richWords.ts).
+  const choiceOptions = (id: string, options: string[], multi: boolean, display: string, attrs?: Record<string, unknown>) => {
     const raw = responses[id];
     const chosen: number[] = Array.isArray(raw) ? raw : isAnswered(raw) ? [Number(raw)] : [];
     const entry = results?.[id];
@@ -543,7 +546,7 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
             </span>
           )}
           <span>
-            {o}
+            <AttrWords attrs={attrs} field={`options.${i}`} text={o} classId={classId} />
             {checkedId(id) && optionState(id, i, chosen, correct) === 'right' && <span className="sr-only">{chosen.includes(i) ? ', correct' : ', the right answer'}</span>}
             {checkedId(id) && optionState(id, i, chosen, correct) === 'wrong' && <span className="sr-only">, not right</span>}
           </span>
@@ -587,7 +590,7 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
                   disabled={lockedId(id)}
                   onClick={() => pick(i)}
                 >
-                  {o}
+                  <AttrWords attrs={a} field={`options.${i}`} text={o} classId={classId} />
                   {checkedId(id) && state && <span className="sr-only">{state === 'wrong' ? ', not right' : chosen.includes(i) ? ', correct' : ', the right answer'}</span>}
                 </button>
                 {isOk && TICK}
@@ -603,7 +606,7 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
         <span key={key} className="stacked-choice" data-qid={id} role={multi ? 'group' : 'radiogroup'} aria-label={`Question ${numbers[id]}`}>
           {!leadNum.has(id) && <span className="stack-num">{num(id)}</span>}
           <span className="stack">
-            {choiceOptions(id, options, multi, display)}
+            {choiceOptions(id, options, multi, display, a)}
             {revealChip(node)}
           </span>
         </span>
@@ -611,7 +614,7 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
     return (
       <span key={key} className={'inline-choice d-' + display} data-qid={id} role={multi ? 'group' : 'radiogroup'} aria-label={`Question ${numbers[id]}`}>
         {num(id)}
-        {choiceOptions(id, options, multi, display)}
+        {choiceOptions(id, options, multi, display, a)}
         {revealChip(node)}
       </span>
     );
@@ -623,9 +626,9 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
       <fieldset key={key} className="mcq-q" data-qid={node.attrs?.id}>
         <legend>
           {num(id)}
-          {node.attrs!.prompt}
+          <AttrWords attrs={node.attrs} field="prompt" text={String(node.attrs!.prompt ?? '')} classId={classId} />
         </legend>
-        <div className="opts">{choiceOptions(id, node.attrs!.options ?? [], !!node.attrs!.multi, 'letters')}</div>
+        <div className="opts">{choiceOptions(id, node.attrs!.options ?? [], !!node.attrs!.multi, 'letters', node.attrs)}</div>
       </fieldset>
     );
   };
@@ -949,9 +952,11 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
         const r = responses[id];
         const optText = !hideAnswers && (e.kind === 'mcq' || e.kind === 'multi') && e.optFb ? (Array.isArray(r) ? (r as number[]) : [Number(r)]).map((x) => e.optFb?.[x]).filter((x) => x?.trim()).join(' ') : '';
         const text = hideAnswers ? e.hint : optText || e.feedback;
-        return text ? { id, text } : null;
+        // The hint or feedback with its marks, when the teacher formatted it (src/editor/richWords.ts).
+        const marked = optText ? undefined : e.richWords?.[hideAnswers ? 'hint' : 'feedback'];
+        return text ? { id, text: marked?.content?.length ? <RichInline nodes={inlineOf(marked)} classId={classId} /> : text } : null;
       })
-      .filter(Boolean) as { id: string; text: string }[];
+      .filter(Boolean) as { id: string; text: ReactNode }[];
     if (!notes.length) return null;
     return (
       <div className={'q-notes' + (hideAnswers ? ' hint' : '')}>
@@ -1152,6 +1157,7 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
         const rev = revealed?.[id];
         return (
           <PackQuestion
+            attrs={node.attrs}
             key={key + pf(id)}
             id={id}
             kind={node.attrs?.kind}
@@ -1184,6 +1190,7 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
             motif={node.attrs?.motif}
             repeat={!!node.attrs?.repeat}
             titles={cards.map((c) => (c.attrs?.title as string) ?? '')}
+            richTitle={(i) => { const d = cards[i]?.attrs?.titleDoc as JSONContent | null | undefined; return d?.content?.length ? <RichInline nodes={inlineOf(d)} classId={classId} /> : null; }}
             state={pickOf(node)}
             seq={together ? sp?.seq ?? 0 : undefined}
             drawnBy={together ? sp?.by : undefined}
@@ -1213,9 +1220,10 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
             disabled={lockedId(id)}
             classmates={classmates}
             selfId={selfId}
+            attrs={node.attrs}
           />
           {got.map((f) => (
-            <ReflectBlock key={f.from} about="peer" title="" items={items} value={{ ratings: f.ratings }} disabled readOnlyFrom={f.fromName.split(' ')[0]} />
+            <ReflectBlock key={f.from} about="peer" title="" items={items} value={{ ratings: f.ratings }} disabled readOnlyFrom={f.fromName.split(' ')[0]} attrs={node.attrs} />
           ))}
           </div>
         );
@@ -1289,7 +1297,7 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
           </div>
         ) : null;
       case 'linkCard':
-        return <LinkCardView key={key} url={node.attrs?.url ?? ''} title={node.attrs?.title ?? ''} note={node.attrs?.note} />;
+        return <LinkCardView key={key} url={node.attrs?.url ?? ''} title={node.attrs?.title ?? ''} note={node.attrs?.note} attrs={node.attrs} />;
       case 'mention':
         return <MentionTag key={key} label={node.attrs?.label ?? ''} me={(teacher && node.attrs?.id === 'teacher') || (!!selfId && node.attrs?.id === selfId)} />;
       case 'flashDeck':

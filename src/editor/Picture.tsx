@@ -26,6 +26,7 @@ import { leaveSelectedNode } from './insertAfter';
 import { NodeSelection } from '@tiptap/pm/state';
 import { registerElement, type ElementProps } from './elementKinds';
 import { ElementPanel, PCheck, PField, PHint, PSeg } from './ElementPanel';
+import type { InstrPictures } from './instrPictures';
 
 // A picture in a task: uploaded from the computer (or pasted), or from a web address. Pictures sit in
 // the line, so several in a row line up side by side. Each can carry a label
@@ -617,6 +618,9 @@ export const Picture = Node.create({
 });
 
 // Insert pictures at the cursor. Labels follow the picture before it in the task, if it has one.
+// The task instruction holds pictures too (pasted with Ctrl+V), saved as in the task.
+export const INSTR_PICTURES: InstrPictures = { node: Picture, upload: (classId, file) => uploadPicture(classId, file) };
+
 export function insertPictures(editor: Editor, srcs: string[], opts: { size?: PicSize; mark?: PicMark; alt?: string; caption?: string; credit?: string; designerId?: string; designerIds?: string[] } = {}) {
   let mark: PicMark = opts.mark ?? '';
   if (opts.mark === undefined)

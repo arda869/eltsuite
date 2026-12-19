@@ -9,6 +9,9 @@ import { makePattern } from '../components/LetterGap';
 import { updateKeep } from './keepSelected';
 import { BAR_EDITORS, elementKind, registerElement, type ElementProps } from './elementKinds';
 import { ElementPanel, PCheck, PField, PHint, PNotes } from './ElementPanel';
+import { RichAttrField } from './RichAttrField';
+import { shiftRichList } from './richWords';
+import { AttrWords } from '../communicative/richText';
 
 const LETTERS = 'abcdefghij';
 
@@ -241,7 +244,7 @@ export function GapPanel({ node, update }: ElementProps) {
           {node.attrs.letters && <PCheck on={!!node.attrs.firstLetter} set={(v) => update({ firstLetter: v, pattern: makePattern(first(), v) })}>Show the first letter of each word</PCheck>}
         </>
       }
-      help={<PNotes hint={node.attrs.hint ?? ''} feedback={node.attrs.feedback ?? ''} update={update} />}
+      help={<PNotes attrs={node.attrs} update={update} />}
       more={<PField label="Word formation: the stem word" value={node.attrs.stem ?? ''} placeholder="For example, DECIDE" aria="Stem word, for example DECIDE" set={(v) => update({ stem: v.toUpperCase() })} />}
       moreOpen={!!node.attrs.stem}
     />
@@ -398,7 +401,19 @@ function ChoiceView(p: NodeViewProps) {
   const [fresh, setFresh] = useState(filled.length === 0);
   const [focused, setFocused] = useState(false);
   const open = selected || fresh || focused;
-  const inputs = useRef<(HTMLInputElement | null)[]>([]);
+  const inputs = useRef<(HTMLElement | null)[]>([]);
+  // Each option is a card editor field: the focus goes to its editable words.
+  const field = (i: number) => inputs.current[i]?.querySelector<HTMLElement>('[contenteditable="true"]') ?? null;
+  const focusEnd = (el: HTMLElement | null) => {
+    if (!el) return;
+    el.focus();
+    const r = document.createRange();
+    r.selectNodeContents(el);
+    r.collapse(false);
+    const sel = window.getSelection();
+    sel?.removeAllRanges();
+    sel?.addRange(r);
+  };
   const [focusIndex, setFocusIndex] = useState<number | null>(null);
   const clicked = useRef(false);
 
@@ -409,10 +424,9 @@ function ChoiceView(p: NodeViewProps) {
     const t = window.setTimeout(() => {
       if (!fresh && !clicked.current) return;
       clicked.current = false;
-      const el = inputs.current[opening.current] ?? inputs.current[0];
-      if (!el || el === document.activeElement) return;
-      el.focus();
-      el.setSelectionRange(el.value.length, el.value.length);
+      const el = field(opening.current) ?? field(0);
+      if (!el || el.contains(document.activeElement)) return;
+      focusEnd(el);
     }, 30);
     return () => window.clearTimeout(t);
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -420,19 +434,20 @@ function ChoiceView(p: NodeViewProps) {
 
   useEffect(() => {
     if (focusIndex !== null) {
-      inputs.current[focusIndex]?.focus();
+      const at = focusIndex;
+      // A new option's field is made on this render: give it a frame.
+      requestAnimationFrame(() => focusEnd(field(at)));
       setFocusIndex(null);
     }
   }, [focusIndex, options.length]);
 
-  const setOption = (i: number, v: string) => updateAttributes({ options: options.map((o, k) => (k === i ? v : o)) });
 
   const summary = filled.length ? (
     filled.map((o, i) => (
       <span key={i} data-i={options.indexOf(o)} className={isRight(i) ? 'c-opt right' : 'c-opt'}>
         {display === 'letters' && <span className="c-letter">{LETTERS[i]}</span>}
         {display === 'radio' && <span className="c-radio" />}
-        {o}
+        <AttrWords attrs={node.attrs} field={`options.${options.indexOf(o)}`} text={o} />
         {display === 'dropdown' && i < filled.length - 1 && <span className="c-sep">/</span>}
       </span>
     ))
@@ -458,36 +473,32 @@ function ChoiceView(p: NodeViewProps) {
                   {display === 'radio' ? <span className="c-radio" /> : LETTERS[i]}
                 </button>
               )}
-              <input
-                ref={(el) => {
-                  inputs.current[i] = el;
-                }}
-                className="c-opt-in"
-                value={o}
-                size={Math.max(6, o.length + 1)}
-                placeholder={`Option ${LETTERS[i]}`}
-                aria-label={`Option ${LETTERS[i]}`}
-                enterKeyHint="next"
-                autoCapitalize="off" autoCorrect="off" autoComplete="off" spellCheck={false}
-                onChange={(e) => setOption(i, e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault();
-                    if (i === options.length - 1 && options.length < 8) {
-                      updateAttributes({ options: [...options, ''] });
-                      setFocusIndex(i + 1);
-                    } else if (i < options.length - 1) setFocusIndex(i + 1);
-                  }
-                  if (e.key === 'Backspace' && !o && options.length > 2) {
-                    e.preventDefault();
-                    updateAttributes({
-                      options: options.filter((_, k) => k !== i),
-                      correct: multi ? correctList.filter((x) => x !== i).map((x) => (x > i ? x - 1 : x)) : correct === i ? -1 : correct > i ? correct - 1 : correct,
-                    });
-                    setFocusIndex(Math.max(0, i - 1));
-                  }
-                }}
-              />
+              <span className="c-opt-in-wrap" ref={(el) => { inputs.current[i] = el; }}>
+                <RichAttrField attrs={node.attrs} field={`options.${i}`} text={o} update={updateAttributes} className="c-opt-in"
+                  label={`Option ${LETTERS[i]}`} name={`option ${LETTERS[i]}`} placeholder={`Option ${LETTERS[i]}`}
+                  set={(words, richWords) => updateAttributes({ options: options.map((x, k) => (k === i ? words : x)), richWords })}
+                  onKey={(e) => {
+                    if (e.key === 'Enter' && !e.shiftKey) {
+                      e.preventDefault();
+                      if (i === options.length - 1 && options.length < 8) {
+                        updateAttributes({ options: [...options, ''] });
+                        setFocusIndex(i + 1);
+                      } else if (i < options.length - 1) setFocusIndex(i + 1);
+                      return true;
+                    }
+                    if (e.key === 'Backspace' && !options[i] && options.length > 2) {
+                      e.preventDefault();
+                      updateAttributes({
+                        options: options.filter((_, k) => k !== i),
+                        correct: multi ? correctList.filter((x) => x !== i).map((x) => (x > i ? x - 1 : x)) : correct === i ? -1 : correct > i ? correct - 1 : correct,
+                        richWords: shiftRichList(node.attrs.richWords, 'options', i, -1),
+                      });
+                      setFocusIndex(Math.max(0, i - 1));
+                      return true;
+                    }
+                    return false;
+                  }} />
+              </span>
               {display === 'dropdown' && i < options.length - 1 && <span className="c-sep">/</span>}
             </span>
           ))}
@@ -518,7 +529,7 @@ export function ChoicePanel({ node, update }: ElementProps) {
       }
       help={
         <>
-          <PNotes hint={node.attrs.hint ?? ''} feedback={node.attrs.feedback ?? ''} update={update} />
+          <PNotes attrs={node.attrs} update={update} />
           {options.map((o, i) => !correctList.includes(i) && o.trim() && (
             <PField
               key={i}
