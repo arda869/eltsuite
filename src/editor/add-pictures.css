@@ -1,0 +1,373 @@
+/* ==========================================================================
+   Card pictures: shared styles for the redraws (SOW-016, board 25b).
+   Goes after the .gl-* rules in src/styles.css. It builds on the blocks the
+   pictures already use (Box, Sent, Chip, Gap, Line, Radio, Speaker) and adds
+   a few new ones. Every colour comes from the theme, so nothing here needs a
+   line in dark.css. Sizes are px: the picture box is 221 x 92 with 10 px
+   padding (201 x 72 of content), and 219 x 84 with 8 px in the Questions list.
+   ========================================================================== */
+
+/* ---- 1. Tokens, set once on the picture box ------------------------------
+   Today --gl-tint is only set under .gl-tl, so pictures outside it fall back
+   to black. Set here, every picture has it. */
+.gallery-pic {
+  --gl-tint: color-mix(in srgb, var(--accent) 14%, var(--paper));     /* light accent fill */
+  --gl-tint-2: color-mix(in srgb, var(--accent) 30%, var(--paper));   /* stronger accent fill */
+  --gl-rule: color-mix(in srgb, var(--ink) 58%, transparent);         /* gap lines, form lines */
+  --gl-hair: color-mix(in srgb, var(--ink) 22%, transparent);         /* edges, grid lines */
+  --gl-bar: color-mix(in srgb, var(--ink) 15%, transparent);          /* grey bars for the text around an element */
+  --gl-fill: color-mix(in srgb, var(--ink) 6%, var(--paper));         /* neutral fill */
+  --gl-sheet: color-mix(in srgb, #c8a24c 10%, var(--paper));          /* paper sheets and cards: the theme's paper, warmed */
+  --gl-back: var(--ink);                                              /* card backs, the wheel's rim, the video frame */
+  --gl-on-back: var(--paper);
+  /* the elements' own colours, mixed into the theme so they hold in dark mode */
+  --gl-ai: color-mix(in srgb, #256651 72%, var(--ink));               /* AI conversation */
+  --gl-ai-soft: color-mix(in srgb, #256651 13%, var(--paper));
+  --gl-m: color-mix(in srgb, #3667a6 78%, var(--ink));                /* meaning, single vowels */
+  --gl-f: color-mix(in srgb, #7a4fa3 78%, var(--ink));                /* form, diphthongs */
+  --gl-p: color-mix(in srgb, #a8701f 78%, var(--ink));                /* pronunciation, consonants */
+  --gl-mate-1: color-mix(in srgb, #3d6fb6 80%, var(--ink));           /* a classmate's cursor */
+  --gl-mate-2: color-mix(in srgb, #b8508f 80%, var(--ink));
+}
+:root[data-theme='dark'] .gallery-pic { --gl-back: var(--bg); --gl-on-back: var(--ink); }
+
+/* ---- 2. Fix once, and many pictures improve ------------------------------ */
+/* Gap and form lines follow the theme (they were a fixed #333 and vanished in dark
+   mode), and a written answer is never cut off by its own gap. */
+.gl-gap { border-bottom-color: var(--gl-rule); overflow: visible; }
+.gl-gap.wide { min-width: 0; padding: 0 3px; }
+/* Grey bars follow the theme too. */
+.gl-line { background: var(--gl-bar); }
+.gl-line.faint { background: color-mix(in srgb, var(--ink) 9%, transparent); }
+/* The play button draws its triangle (it typed a character before). */
+.gl-speaker { flex: none; color: var(--paper); vertical-align: middle; position: relative; top: -1px; }
+.gl-speaker svg { width: 9px; height: 9px; margin-left: 1px; fill: currentColor; }
+/* Symbols in the lesson boxes are drawn, 14 px, in the box's accent. */
+.gl-box-label b { color: var(--paper); flex: none; }
+.gl-box-label b svg { width: 9px; height: 9px; }
+/* A box of a label and two or three lines that still clears the edges. */
+.gl-box.tight { gap: 2px; padding: 6px 9px; }
+.gl-box.tight .gl-sent { line-height: 1.42; }
+.gl-box.tight .gl-gap, .gl-sent.t .gl-gap { line-height: 15px; }
+.gl-box.tight.three .gl-sent { line-height: 1.3; font-size: 10.5px; }
+.gl-box.t-plain { background: var(--paper); border-color: var(--gl-hair); }
+.gl-sent.t { line-height: 1.42; }
+.gl-sent.c { text-align: center; }
+.gl-row.nw { flex-wrap: nowrap; }
+.gl-row.c { justify-content: center; }
+.gl-col.c { align-items: center; }
+.gl-col.fit { width: auto; }
+.gl-nw { white-space: nowrap; }
+
+/* ---- 3. New shared blocks ------------------------------------------------ */
+/* A drawing: an SVG the size of the content box, 1 unit = 1 px, that shrinks to fit
+   the smaller box in the Questions list. */
+.gl-draw { display: block; width: 100%; height: auto; max-height: 100%; overflow: visible; color: var(--ink); flex: none; }
+.gl-draw text { font: 10.5px var(--serif); fill: currentColor; }
+.gl-draw .k { font: 600 8.5px var(--sans); letter-spacing: 0.03em; }                              /* a printed label */
+.gl-draw .kc { font: 700 7.5px var(--sans); letter-spacing: 0.1em; text-transform: uppercase; }   /* a small heading */
+.gl-draw .hw { font: 12.5px var(--hand); fill: var(--pen); }                                      /* a learner's writing */
+.gl-draw .mu { fill: var(--muted); }
+.gl-draw .ac { fill: var(--accent-text); }
+.gl-draw .on-ac { fill: var(--paper); }
+.gl-draw .b { font-weight: 600; }
+.gl-draw .i { font-style: italic; }
+
+/* A small drawn icon that sits in a line of text. */
+.gl-ico { width: 1em; height: 1em; flex: none; vertical-align: -0.14em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.gl-ico.fill { fill: currentColor; stroke: none; }
+
+/* A button, as the app draws buttons (never in the handwriting). */
+.gl-btn { display: inline-flex; align-items: center; justify-content: center; gap: 4px; height: 20px; padding: 0 9px; border: 1px solid var(--hair-strong); border-radius: 6px; background: var(--paper); font: 600 10px var(--sans); color: var(--ink); white-space: nowrap; }
+.gl-btn.go { background: var(--accent-text); border-color: transparent; color: var(--paper); }
+.gl-btn.on { border-color: var(--accent); color: var(--accent-text); box-shadow: 0 0 0 1px var(--accent); }
+.gl-btn .gl-ico { width: 10px; height: 10px; }
+
+/* A row that can be dragged: a drawn handle, and one row lifted. */
+.gl-drag { display: flex; align-items: center; gap: 6px; height: 19px; padding: 0 8px 0 5px; border: 1px solid var(--gl-hair); border-radius: 6px; background: var(--paper); font-size: 10.5px; white-space: nowrap; }
+.gl-drag .gl-ico { width: 8px; height: 11px; color: var(--faint); }
+.gl-drag.lift { border-color: var(--accent); box-shadow: 0 3px 8px -3px var(--shadow), 0 0 0 1px var(--accent); transform: translate(8px, -1px) rotate(-1.2deg); position: relative; z-index: 1; }
+.gl-drag b { font: 700 9.5px var(--sans); color: var(--accent-text); }
+.gl-slot { position: relative; height: 19px; border: 1px dashed var(--gl-rule); border-radius: 6px; }
+.gl-slot > .gl-drag { position: absolute; inset: -1px; transform: translate(14px, -5px) rotate(-2deg); }
+
+/* A written mark: the highlighter, a correction above a struck word. */
+.gl-hl { background: var(--gl-tint-2); border-radius: 3px 5px 4px 6px; padding: 1px 3px; margin: 0 -2px; box-decoration-break: clone; }
+.gl-fix { position: relative; display: inline-block; }
+.gl-fix s { text-decoration: line-through; text-decoration-color: var(--accent); text-decoration-thickness: 1.3px; }
+.gl-fix i { position: absolute; left: 50%; bottom: 100%; transform: translate(-50%, 4px); font: normal 13px var(--hand); color: var(--pen); white-space: nowrap; }
+
+/* A sheet of paper or a card, cream in light mode and warm dark in dark mode. */
+.gl-sheet { background: var(--gl-sheet); box-shadow: 0 0 0 1px var(--gl-hair), 0 3px 8px -4px var(--shadow); }
+/* The patterned back of a card, as on the real cards. */
+.gl-cardback { background: repeating-linear-gradient(45deg, transparent 0 4px, color-mix(in srgb, var(--accent) 55%, transparent) 4px 4.7px), repeating-linear-gradient(-45deg, transparent 0 4px, color-mix(in srgb, var(--accent) 55%, transparent) 4px 4.7px), var(--gl-back); box-shadow: inset 0 0 0 2px var(--gl-back), inset 0 0 0 2.8px color-mix(in srgb, var(--accent) 70%, transparent), 0 0 0 1px var(--gl-hair); }
+
+/* ---- 4. One picture each -------------------------------------------------- */
+/* Pelmanism */
+.gl-pairs { display: grid; grid-template-columns: repeat(4, 44px); gap: 5px; }
+.gl-pairs i { height: 31px; border-radius: 5px; display: grid; place-items: center; font: normal 10.5px var(--serif); }
+.gl-pairs i.face { background: var(--paper); box-shadow: 0 0 0 1.2px var(--accent); }
+
+/* Timer */
+.gl-timer-ring { display: flex; align-items: center; gap: 14px; }
+.gl-timer-ring svg { width: 64px; height: 64px; flex: none; }
+.gl-timer-ring text { font: 700 16px var(--sans); fill: var(--ink); }
+
+/* Order and rank */
+.gl-rank { display: grid; grid-template-columns: 16px 118px; gap: 4px 7px; align-items: center; }
+.gl-rank > b { display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: var(--accent); color: var(--paper); font: 700 9px var(--sans); }
+
+/* Flashcards */
+.gl-deck.fit { gap: 6px; }
+.gl-deck.fit .gl-deck-card { width: 112px; height: 40px; font-size: 14px; box-shadow: 0 0 0 1px var(--gl-hair), 4px 3px 0 -1px var(--paper), 4px 3px 0 0 var(--gl-hair); }
+
+/* Draw a card */
+.gl-drawcard { position: relative; width: 168px; height: 66px; }
+.gl-drawcard i { position: absolute; left: 6px; top: 6px; width: 40px; height: 56px; border-radius: 5px; }
+.gl-drawcard i + i { left: 10px; top: 3px; }
+.gl-drawcard i + i + i { left: 14px; top: 0; }
+.gl-drawcard span { position: absolute; left: 62px; top: 5px; width: 100px; height: 56px; border-radius: 6px; background: var(--paper); box-shadow: 0 0 0 1px var(--gl-hair), 0 5px 10px -5px var(--shadow); transform: rotate(3deg); display: grid; place-content: center; text-align: center; font-size: 11px; line-height: 1.35; }
+
+/* Sound card, How a sound is made */
+.gl-sound { display: flex; align-items: center; gap: 12px; padding: 7px 14px 7px 16px; border-radius: 10px; background: color-mix(in srgb, var(--gl-p) 9%, var(--paper)); box-shadow: inset 4px 0 0 var(--gl-p), 0 0 0 1px color-mix(in srgb, var(--gl-p) 28%, transparent); overflow: hidden; }
+.gl-sound > b { font: 400 30px/1 'Lesson IPA', 'Noto Sans', var(--sans); color: var(--gl-p); }
+.gl-sound small { display: block; font: 700 7.5px var(--sans); letter-spacing: 0.1em; text-transform: uppercase; color: var(--gl-p); }
+.gl-sound span span { display: block; font-size: 11px; line-height: 1.45; white-space: nowrap; }
+.gl-listen { display: inline-flex; align-items: center; gap: 3px; height: 15px; margin-top: 2px; padding: 0 8px 0 5px; border-radius: 99px; background: var(--gl-p); color: var(--paper); font: 700 8.5px var(--sans); }
+.gl-listen svg { width: 8px; height: 8px; fill: currentColor; }
+.gl-ipa { font-family: 'Lesson IPA', 'Noto Sans', 'Charis SIL', 'Doulos SIL', serif; }
+
+/* Sound or video */
+.gl-media i { display: grid; place-items: center; width: 20px; height: 20px; color: var(--paper); }
+.gl-media i svg { width: 10px; height: 10px; margin-left: 1px; fill: currentColor; }
+
+/* Video in line, Link card */
+.gl-video { position: relative; flex: none; width: 82px; height: 50px; border-radius: 6px; background: var(--gl-back); box-shadow: 0 0 0 1px var(--gl-hair); display: grid; place-items: center; }
+.gl-video > svg { width: 22px; height: 22px; }
+.gl-video > u { position: absolute; left: 7px; right: 7px; bottom: 6px; height: 2px; border-radius: 2px; background: color-mix(in srgb, var(--gl-on-back) 35%, transparent); }
+.gl-video > u::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 38%; border-radius: 2px; background: var(--accent); }
+.gl-video.thumb { width: 50px; height: 36px; }
+.gl-video.thumb > svg { width: 16px; height: 16px; }
+.gl-link.real { padding: 7px 9px; gap: 10px; border-color: var(--gl-hair); }
+.gl-link.real b { display: block; font: 600 11.5px/1.3 var(--serif); white-space: nowrap; }
+.gl-link.real small { display: block; font: 9.5px var(--sans); color: var(--muted); white-space: nowrap; }
+
+/* AI conversation */
+.gl-ai { display: flex; flex-direction: column; gap: 6px; width: 100%; padding: 7px 9px; border-radius: 9px; background: var(--gl-ai-soft); box-shadow: 0 0 0 1px color-mix(in srgb, var(--gl-ai) 28%, transparent); }
+.gl-ai-say { display: flex; align-items: center; gap: 6px; }
+.gl-ai-say b { flex: none; display: grid; place-items: center; width: 17px; height: 17px; border-radius: 50%; background: var(--gl-ai); color: var(--paper); font: 700 8px var(--sans); }
+.gl-ai-say span { padding: 2px 8px; border-radius: 9px 9px 9px 2px; background: var(--paper); font-size: 10.5px; white-space: nowrap; }
+.gl-ai-live { display: flex; align-items: center; gap: 8px; }
+.gl-mic { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--gl-ai); color: var(--paper); }
+.gl-mic .gl-ico { width: 12px; height: 12px; }
+.gl-mic.ac { background: var(--accent); }
+.gl-wave { display: flex; align-items: center; gap: 2.5px; height: 18px; }
+.gl-wave i { width: 2.5px; border-radius: 2px; background: var(--gl-ai); }
+.gl-ai-live output { margin-left: auto; font: 700 12px var(--sans); color: var(--gl-ai); }
+
+/* Self-reflection, Peer feedback */
+.gl-stars { display: inline-flex; gap: 1px; color: var(--pen); font-size: 0; letter-spacing: 0; vertical-align: -3px; }
+.gl-stars svg { width: 14px; height: 14px; fill: none; stroke: var(--gl-rule); stroke-width: 1.4; stroke-linejoin: round; }
+.gl-stars svg.on { fill: currentColor; stroke: currentColor; }
+.gl-faces { display: inline-flex; gap: 4px; vertical-align: -4px; }
+.gl-faces svg { width: 17px; height: 17px; fill: none; stroke: var(--gl-rule); stroke-width: 1.5; stroke-linecap: round; }
+.gl-faces svg.on { stroke: var(--pen); stroke-width: 1.9; }
+.gl-who { display: inline-flex; align-items: center; gap: 4px; height: 18px; padding: 0 8px 0 2px; border-radius: 99px; border: 1px solid var(--pen); color: var(--pen); font: 600 10px var(--sans); }
+.gl-who b { display: grid; place-items: center; width: 14px; height: 14px; border-radius: 50%; background: var(--pen); color: var(--paper); font: 700 8px var(--sans); }
+.gl-textarea.low { height: 24px; padding: 2px 7px; border-color: var(--gl-hair); }
+
+/* Speaking prompt */
+.gl-photo.mini { width: 46px; height: 34px; flex: none; border-radius: 5px; }
+.gl-photo.sea { background: linear-gradient(#cfe5f0 0 48%, #7fb3cf 48% 76%, #ecd9a8 76%); }
+.gl-photo.sea::after { display: none; }
+.gl-time { font: 700 10.5px var(--sans); color: var(--accent-text); }
+
+/* Shared document */
+.gl-doc { position: relative; width: 100%; font-size: 11px; line-height: 2.5; padding-top: 3px; }
+.gl-doc s { text-decoration-color: var(--wrong); color: var(--muted); }
+.gl-doc ins { text-decoration: none; color: var(--gl-mate-1); border-bottom: 1.2px solid var(--gl-mate-1); }
+.gl-caret { position: relative; display: inline-block; width: 0; height: 13px; border-left: 1.5px solid var(--c); vertical-align: -2px; margin: 0 1px; }
+.gl-caret::after { content: attr(data-name); position: absolute; left: -1.5px; bottom: 100%; padding: 0 4px; border-radius: 3px 3px 3px 0; background: var(--c); color: var(--paper); font: 700 7.5px/11px var(--sans); white-space: nowrap; }
+
+/* Text box, Note paper, Cue cards, Definition card */
+.gl-torn { width: 100%; padding: 7px 11px 12px; font-size: 11px; line-height: 1.5; background: color-mix(in srgb, #c8a24c 15%, var(--paper)); clip-path: polygon(0 0, 100% 0, 100% 86%, 94% 92%, 87% 85%, 79% 94%, 70% 86%, 61% 95%, 52% 87%, 43% 94%, 34% 86%, 25% 95%, 16% 87%, 8% 93%, 0 86%); filter: drop-shadow(0 1px 1.5px var(--shadow)); }
+.gl-notepaper { width: 78px; padding: 7px 10px 8px; transform: rotate(-1.5deg); font-size: 11px; line-height: 1.5; }
+.gl-notepaper span, .gl-dots > span { display: block; position: relative; padding-left: 12px; white-space: nowrap; }
+.gl-notepaper span::before, .gl-dots > span::before { content: ''; position: absolute; left: 1px; top: 50%; width: 4px; height: 4px; margin-top: -2px; border-radius: 50%; background: currentColor; }
+.gl-cue { position: relative; width: 178px; }
+.gl-cue::before { content: ''; position: absolute; inset: 3px -7px -2px 9px; border-radius: 6px; background: var(--gl-sheet); box-shadow: 0 0 0 1px var(--gl-hair); transform: rotate(2.5deg); }
+.gl-cue > span { position: relative; display: block; padding: 8px 11px 7px; border-radius: 6px; border-top: 3px solid var(--accent); transform: rotate(-1deg); }
+.gl-cue em { display: inline-block; margin-right: 6px; padding: 0 6px; border-radius: 99px; background: var(--gl-tint-2); color: var(--accent-text); font: normal 700 7.5px/13px var(--sans); letter-spacing: 0.08em; vertical-align: 1px; }
+.gl-cue b { font: 600 12px var(--serif); }
+.gl-cue u { display: block; margin: 4px 0 3px; border-top: 1px dashed var(--gl-hair); }
+.gl-cue small { display: block; font: 10px/1.4 var(--serif); white-space: nowrap; }
+.gl-cue small.pt { padding-left: 10px; position: relative; }
+.gl-cue small.pt::before { content: ''; position: absolute; left: 1px; top: 5px; width: 4px; height: 4px; border-radius: 50%; background: var(--accent); }
+.gl-dcut.real { width: 168px; gap: 2px; background: var(--gl-sheet); box-shadow: none; filter: drop-shadow(0 1px 2px var(--shadow)); font: 10.5px var(--serif); padding: 9px 12px; }
+.gl-dcut.real b { font-size: 13px; }
+.gl-dcut.real i { color: var(--muted); }
+
+/* Lists */
+.gl-dots { display: flex; flex-direction: column; gap: 2px; font-size: 11.5px; line-height: 1.45; }
+.gl-dots > span::before { background: var(--accent-text); }
+.gl-dots.num { counter-reset: gl-n; }
+.gl-dots.num > span { padding-left: 15px; }
+.gl-dots.num > span::before { content: counter(gl-n) '.'; counter-increment: gl-n; top: 0; margin: 0; width: auto; height: auto; border-radius: 0; background: none; color: var(--accent-text); font: 600 10px/1.65 var(--sans); }
+.gl-checks { display: flex; flex-direction: column; gap: 3px; font-size: 11.5px; }
+.gl-checks span { display: flex; align-items: center; gap: 7px; white-space: nowrap; }
+.gl-checks i { flex: none; display: grid; place-items: center; width: 12px; height: 12px; border-radius: 3px; border: 1.3px solid var(--gl-rule); background: var(--paper); }
+.gl-checks i.on { border-color: var(--accent); background: var(--accent); color: var(--paper); }
+.gl-checks i .gl-ico { width: 9px; height: 9px; stroke-width: 3; }
+.gl-checks span.done { color: var(--muted); }
+
+/* Table */
+.gl-table.real { grid-template-columns: repeat(3, 62px); background: var(--gl-hair); border-color: var(--gl-hair); border-radius: 5px; overflow: hidden; }
+.gl-table.real i { height: 18px; display: grid; place-items: center; font: normal 10.5px var(--serif); }
+.gl-table.real i.h { background: var(--gl-fill); font: 700 8px var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+
+/* Headings (Collab) */
+.gl-head { display: grid; grid-template-columns: auto 1fr; gap: 6px 8px; align-items: center; width: 100%; }
+.gl-head em { justify-self: start; padding: 1px 5px; border-radius: 4px; background: var(--gl-fill); box-shadow: 0 0 0 1px var(--gl-hair); color: var(--muted); font: normal 700 8.5px/13px var(--sans); }
+.gl-head b { font-family: var(--serif); font-weight: 500; line-height: 1.15; white-space: nowrap; }
+.gl-head .gl-lines { grid-column: 2; }
+
+/* Citation */
+.gl-cite { border-radius: 3px; background: var(--gl-tint); box-shadow: 0 0 0 1px var(--gl-tint-2); padding: 0 2px; }
+
+/* Reveal box */
+.gl-open { width: 100%; padding: 4px 9px; border: 1px dashed var(--gl-rule); border-radius: 6px; font-size: 10.5px; text-align: center; white-space: nowrap; }
+
+/* Can-do checklist */
+.gl-cando { display: grid; grid-template-columns: 1fr auto; gap: 7px 8px; align-items: center; width: 100%; font-size: 10.5px; white-space: nowrap; }
+.gl-scale { display: flex; gap: 3px; }
+.gl-scale i { display: grid; place-items: center; width: 14px; height: 14px; border-radius: 50%; border: 1px solid var(--gl-rule); font: normal 600 8px var(--sans); color: var(--muted); }
+.gl-scale i.on { background: var(--pen); border-color: var(--pen); color: var(--paper); }
+.gl-scale-ends { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 6px; margin-bottom: -4px; font: 8px var(--sans); color: var(--muted); }
+
+/* Teacher training and professional forms */
+.gl-tt-card { display: flex; flex-direction: column; gap: 3px; width: 100%; padding: 6px 9px 7px; border-radius: 7px; border-top: 2.5px solid var(--gl-m); background: var(--paper); box-shadow: 0 0 0 1px var(--gl-hair); font-size: 10.5px; }
+.gl-tt-card.p { border-top-color: var(--gl-p); }
+.gl-kc { font: 700 7.5px var(--sans); letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
+.gl-stages { display: grid; grid-template-columns: 1.1fr 1.2fr .7fr; gap: 0 6px; font-size: 10.5px; line-height: 1.45; white-space: nowrap; }
+.gl-stages .gl-kc { padding-bottom: 1px; border-bottom: 1px solid var(--gl-hair); margin-bottom: 1px; }
+.gl-mfp { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px 6px; width: 100%; justify-items: center; font-size: 9.5px; white-space: nowrap; }
+.gl-mfp > b { grid-column: 1 / -1; font: 500 12px var(--serif); margin-bottom: 2px; }
+.gl-mfp i { padding: 1px 7px; border-radius: 99px; color: var(--paper); font: normal 700 8.5px/13px var(--sans); }
+.gl-mfp .m { background: var(--gl-m); } .gl-mfp .f { background: var(--gl-f); } .gl-mfp .p { background: var(--gl-p); }
+.gl-logo { flex: none; width: 16px; height: 16px; border-radius: 4px; background: var(--accent); display: grid; place-items: center; color: var(--paper); }
+.gl-logo .gl-ico { width: 10px; height: 10px; stroke-width: 2.6; }
+.gl-bars { display: flex; width: 100%; height: 20px; border-radius: 5px; overflow: hidden; box-shadow: 0 0 0 1px var(--gl-hair); font: 600 8.5px var(--sans); white-space: nowrap; }
+.gl-bars i { display: grid; place-items: center; font-style: normal; background: var(--gl-tint); border-left: 1px solid var(--gl-hair); }
+.gl-bars i:first-child { border-left: 0; background: var(--gl-fill); }
+.gl-bars i:last-child { background: var(--gl-tint-2); }
+.gl-ruled { display: block; border-bottom: 1px solid var(--gl-hair); line-height: 1.45; white-space: nowrap; }
+.gl-conc { display: grid; grid-template-columns: 1fr auto 1fr; gap: 1px 5px; width: 100%; font-size: 10.5px; line-height: 1.5; white-space: nowrap; }
+.gl-conc span:nth-child(3n + 1) { text-align: right; color: var(--muted); }
+.gl-conc b { font-weight: 600; color: var(--accent-text); }
+.gl-turns { display: grid; grid-template-columns: auto auto 1fr; gap: 2px 6px; align-items: center; width: 100%; font-size: 10.5px; white-space: nowrap; }
+.gl-turns small { font: 8.5px var(--sans); color: var(--muted); font-variant-numeric: tabular-nums; }
+.gl-turns b { display: grid; place-items: center; width: 14px; height: 14px; border-radius: 50%; background: var(--gl-tint-2); color: var(--accent-text); font: 700 8.5px var(--sans); }
+.gl-turns b.b { background: var(--ink); color: var(--paper); }
+
+/* ---- 5. More single pictures (questions and activities) ------------------- */
+.gl-faces svg { color: var(--gl-rule); stroke: currentColor; }
+.gl-faces svg.on { color: var(--pen); }
+.gl-chip b { font: 700 9px var(--sans); color: var(--accent-text); margin-right: 3px; }
+.gl-chip.used { opacity: 0.45; border-style: dashed; }
+.gl-bank.nw { flex-wrap: nowrap; justify-content: center; }
+.gl-bank.nw .gl-chip { font-size: 10px; padding: 1px 6px; margin: 1px; }
+.gl-col.narrow { width: 184px; }
+/* Form fill: a label and a ruled line to write on */
+.gl-form { display: grid; grid-template-columns: auto 1fr; gap: 1px 8px; align-items: end; }
+.gl-form em { font: normal 600 8.5px/14px var(--sans); color: var(--muted); }
+.gl-form i { height: 14px; padding-left: 4px; border-bottom: 1.5px solid var(--gl-rule); font: normal 13px/15px var(--hand); color: var(--pen); white-space: nowrap; }
+/* Find and fix: room above the line for the correction */
+.gl-fixline { padding-top: 12px; font-size: 13px; }
+/* Highlight: the marker pen at the end of the line */
+.gl-hlline { position: relative; padding-right: 20px; }
+.gl-marker { position: absolute; right: -4px; top: -7px; width: 26px; height: 26px; }
+/* Multiple matching: question and its letters on one line */
+.gl-ask { display: grid; grid-template-columns: auto auto; gap: 2px 8px; align-items: center; justify-content: center; }
+.gl-ask .gl-chip { margin: 1px; padding: 1px 6px; }
+
+/* ---- 6. Lesson boxes ------------------------------------------------------ */
+.gl-box .gl-dots { font-size: 11px; gap: 0; line-height: 1.42; padding-left: 2px; }
+.gl-box.tight b { font-weight: 600; }
+.gl-und { text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 1.5px; text-underline-offset: 2.5px; }
+.gl-ask-row { justify-content: space-between; gap: 6px; }
+.gl-ask-row .gl-btn { height: 17px; padding: 0 5px 0 7px; font-size: 9px; gap: 2px; }
+.gl-btn .ui-chevron { width: 10px; height: 10px; flex: none; }
+.gl-wrong { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--wrong); }
+.gl-then { width: 10px; height: 10px; margin-right: 5px; color: var(--muted); }
+.gl-lead { width: 12px; height: 12px; margin-right: 5px; color: var(--accent-text); vertical-align: -2px; }
+.gl-speaker.s { width: 14px; height: 14px; }
+.gl-speaker.s svg { width: 7px; height: 7px; }
+
+/* ---- 7. Text and layout --------------------------------------------------- */
+.gl-cue em { text-transform: uppercase; }
+.gl-quote.real { display: flex; flex-direction: column; gap: 4px; padding: 3px 0 3px 10px; }
+.gl-quote.real i { font-size: 12.5px; white-space: nowrap; }
+.gl-quote.real small { font: 9.5px var(--sans); color: var(--muted); }
+.gl-link.real small .gl-ico { width: 9px; height: 9px; margin-right: 3px; vertical-align: -1px; }
+.ui-chevron.open { transform: rotate(180deg); }
+.gl-revealed { gap: 6px; }
+.gl-open b { font-weight: 600; }
+.gl-picture.fit .gl-photo.wide { width: 108px; height: 46px; max-width: none; }
+.gl-subst { color: var(--ink); font-size: 11.5px; white-space: nowrap; }
+
+/* ---- 8. Teacher training and professional forms --------------------------- */
+.gl-tt-card b { font-weight: 600; }
+.gl-tt-card.org { border-top-color: var(--accent); }
+.gl-field { display: flex; align-items: baseline; gap: 7px; border-bottom: 1px solid var(--gl-hair); padding-bottom: 1px; white-space: nowrap; line-height: 1.4; }
+.gl-field.col { flex-direction: column; align-items: stretch; gap: 0; }
+.gl-field .gl-pen, .gl-ruled .gl-pen { font-size: 12.5px; line-height: 15px; }
+.gl-between { justify-content: space-between; }
+.gl-stepback { display: flex; flex-direction: column; gap: 1px; padding: 3px 7px 4px; border-radius: 5px; background: color-mix(in srgb, var(--gl-p) 9%, var(--paper)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--gl-p) 30%, transparent); white-space: nowrap; }
+.gl-stepback .gl-kc { color: var(--gl-p); }
+.gl-stepback .gl-ico { width: 9px; height: 9px; margin-right: 4px; stroke-width: 2.6; vertical-align: -1px; }
+.gl-timechip { display: inline-flex; align-items: center; gap: 3px; height: 15px; padding: 0 7px 0 5px; border-radius: 99px; border: 1px solid var(--accent); color: var(--accent-text); font: 700 8.5px var(--sans); }
+.gl-timechip .gl-ico { width: 9px; height: 9px; stroke-width: 2.4; }
+.gl-abcd { display: flex; align-items: center; gap: 3px; }
+.gl-abcd em { font: normal 700 8.5px var(--sans); color: var(--accent-text); margin-right: 1px; }
+.gl-abcd i + em { margin-left: 9px; }
+.gl-abcd i { display: grid; place-items: center; width: 13px; height: 13px; border-radius: 50%; border: 1px solid var(--gl-rule); font: normal 600 7.5px var(--sans); color: var(--muted); }
+.gl-abcd i.on { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+.gl-abcd i.x { border-color: var(--wrong); color: var(--wrong); background: color-mix(in srgb, var(--wrong) 12%, var(--paper)); }
+.gl-mfp { grid-template-columns: auto auto auto; justify-content: center; gap: 4px 8px; }
+.gl-mfp > span { font-size: 10px; }
+.gl-page { position: relative; display: flex; flex-direction: column; gap: 4px; width: 100%; padding: 7px 10px 8px; border-radius: 3px; background: var(--paper); box-shadow: 0 0 0 1px var(--gl-hair), 0 3px 8px -4px var(--shadow); font-size: 10.5px; }
+.gl-page.holes { padding-left: 26px; }
+.gl-page.holes::before { content: ''; position: absolute; left: 7px; top: 9px; bottom: 9px; width: 7px; background: radial-gradient(circle, var(--paper-soft) 0 2.6px, var(--gl-rule) 2.7px 3.4px, transparent 3.5px) center top / 7px 33.4% repeat-y; }
+.gl-page.holes::after { content: ''; position: absolute; left: 19px; top: 0; bottom: 0; border-left: 1px solid color-mix(in srgb, var(--accent) 55%, transparent); }
+.gl-barlabels { display: flex; margin-top: -2px; font: 8px var(--sans); color: var(--muted); }
+.gl-barlabels span { text-align: center; }
+.gl-reading { gap: 10px; }
+.gl-bookmark { width: 28px; height: 28px; stroke-width: 1.3; color: var(--accent-text); flex: none; }
+.gl-reading .gl-pen { font-size: 12.5px; }
+.gl-reading .gl-row { gap: 7px; }
+.gl-search { gap: 6px; height: 17px; padding: 0 8px; border: 1px solid var(--gl-hair); border-radius: 99px; background: var(--paper); font-size: 10.5px; }
+.gl-search .gl-ico { width: 10px; height: 10px; color: var(--muted); }
+.gl-search .gl-hint { margin-left: auto; font-size: 8.5px; }
+.gl-turns i { color: var(--muted); }
+
+/* ---- 9. Listening and pronunciation, games --------------------------------- */
+.gl-phon { display: grid; grid-template-columns: repeat(4, 42px); gap: 4px; }
+.gl-phon i { display: grid; justify-items: center; align-content: center; gap: 1px; height: 31px; border-radius: 6px; background: color-mix(in srgb, var(--gl-p) 11%, var(--paper)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--gl-p) 30%, transparent); font: normal 8px/1 var(--sans); color: var(--muted); }
+.gl-phon i b { font: 400 14px/1 'Lesson IPA', 'Noto Sans', var(--sans); color: var(--ink); }
+.gl-phon i.v { background: color-mix(in srgb, var(--gl-m) 11%, var(--paper)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--gl-m) 30%, transparent); }
+.gl-how { gap: 12px; }
+.gl-mouth { width: 60px; height: 60px; flex: none; color: var(--ink); }
+.gl-how b.gl-ipa { font: 400 17px/1 'Lesson IPA', 'Noto Sans', var(--sans); color: var(--gl-p); margin-right: 4px; }
+.gl-tags { display: flex; gap: 4px; }
+.gl-tags span { padding: 0 6px; border-radius: 99px; background: color-mix(in srgb, var(--gl-p) 12%, var(--paper)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--gl-p) 30%, transparent); font: 600 8.5px/14px var(--sans); color: var(--gl-p); }
+.gl-inline-video { gap: 10px; }
+
+/* ---- 10. Add to the document only ------------------------------------------ */
+.gl-head .gl-lines { gap: 4px; }
+.gl-para { width: 100%; font-size: 11.5px; line-height: 1.5; }
+.gl-checks span.done { text-decoration: line-through; text-decoration-color: var(--gl-rule); }
+.gl-inline-video .gl-sent { font-size: 11px; }
+.gl-col.narrow { gap: 3px; }
+.gl-col.narrow .gl-drag { height: 17px; }
+.gl-col.dense { gap: 1px; }
+.gl-col.dense .gl-sent.t { line-height: 1.3; }

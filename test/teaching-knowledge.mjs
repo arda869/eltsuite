@@ -22,8 +22,8 @@ try {
  await p.goto(`${base}/class/${demo.classId}/lesson/${demo.itemId}`);
  await p.locator('.task-list').first().waitFor().then(()=>p.evaluate(()=>(localStorage.setItem('ll.sheetView',''),window.dispatchEvent(new CustomEvent('elt:lesson-view',{detail:'screen'})))));
  await p.getByRole('button',{name:/1 A walk by the river/}).click();
- await p.getByRole('button',{name:'Everything you can add, with pictures',exact:true}).click();
- const gallery=p.getByRole('dialog',{name:'Add to the task',exact:true});await gallery.getByRole('textbox',{name:'Search',exact:true}).fill('Definition card');
+ await p.locator('.task-editor .tb-add').click();
+ const gallery=p.getByRole('dialog',{name:'Add to the task',exact:true});await gallery.getByRole('searchbox', { name: 'Search what you can add' }).fill('Definition card');
  await gallery.getByRole('button',{name:/Definition card A standalone/}).click();
  const card=p.locator('.dcut-edit');await card.getByLabel('Headword',{exact:true}).fill('bank');
  const ai=card.getByRole('region',{name:'Teaching definition with AI'});

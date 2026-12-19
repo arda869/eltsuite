@@ -333,10 +333,10 @@ try {
   await t.getByRole('button', { name: 'Add a game here', exact: false }).first().click();
   await t.locator('.task-editor').first().waitFor(); await t.waitForLoadState('networkidle');
   await t.locator('.task-editor .ProseMirror').first().focus();
-  const trigger = t.getByRole('button', { name: 'Everything you can add, with pictures', exact: true }).first(), dialog = t.getByRole('dialog', { name: 'Add to the task' });
+  const trigger = t.locator('.task-editor .tb-add').first(), dialog = t.getByRole('dialog', { name: 'Add to the task' });
   // 4.13 The Crossword element has the paired option: it adds a Paired crossword with the same words and clues.
   await trigger.click(); if (!await dialog.isVisible()) await trigger.click();
-  await dialog.getByRole('textbox', { name: 'Search' }).fill('Crossword');
+  await dialog.getByRole('searchbox', { name: 'Search what you can add' }).fill('Crossword');
   await dialog.locator('.gallery-card').filter({ has: t.getByText('Crossword', { exact: true }) }).first().click();
   const puzzle = t.locator('.pq-node[data-kind="crossword"]').last(); await puzzle.waitFor();
   const typed = [['airport', 'A place where planes land.'], ['train', 'It runs on rails.'], ['port', 'Ships stop here.']];
@@ -350,7 +350,7 @@ try {
   await t.locator('.task-editor .ProseMirror').first().evaluate(el => el.editor.commands.focus('end'));
   await trigger.click(); if (!await dialog.isVisible()) await trigger.click();
   for (const label of ['Back to the board', 'Paired crossword', 'Hangman']) {
-    await dialog.getByRole('textbox', { name: 'Search' }).fill(label);
+    await dialog.getByRole('searchbox', { name: 'Search what you can add' }).fill(label);
     await dialog.locator('.gallery-card').filter({ hasText: label }).first().waitFor();
   }
   await shot(t, '4.14-hangman-gallery');

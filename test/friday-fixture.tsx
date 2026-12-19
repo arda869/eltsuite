@@ -11,7 +11,7 @@ import {TableHandles} from '../src/editor/TableHandles';
 import {TooltipLayer} from '../src/components/Tooltip';
 import {InsertGallery,hasGalleryPreview} from '../src/editor/InsertGallery';
 import {COMMANDS} from '../src/editor/TaskEditor';
-import {docCommands,docSections} from '../src/collab/docKit';
+import {docCommands} from '../src/collab/docKit';
 import {worksheetHtml} from '../src/lib/worksheetHtml';
 import {lessonDocx} from '../src/lib/worksheet';
 import {unzipSync,strFromU8} from 'fflate';
@@ -35,6 +35,6 @@ function Fixture(){
   setStatus('Checking print preview…');const frame=document.querySelector<HTMLIFrameElement>('#worksheet')!;frame.srcdoc=html;
   setStatus('PASS all gallery previews, typed-answer spelling filter, PDF and Word first sub-task heading');
  }
- return <main style={{padding:70,maxWidth:1000,margin:'auto'}}><h1>Friday editor verification</h1><div style={{transform:'translateZ(0)',overflow:'hidden',height:55,background:'#eee'}}><button data-tip="This explanation must float above every container" style={{margin:10}}>Tooltip target</button><TooltipLayer/></div><button onClick={()=>setGallery(true)}>Add to document</button><button onClick={()=>void verify().catch(e=>setStatus('FAIL '+e.message))}>Verify previews and exports</button><output>{status}</output><p>{picked}</p>{editor&&<div className="editor-host cd-host" ref={setHost} style={{margin:'65px 30px',border:'1px solid #ddd'}}><EditorContent editor={editor}/><BlockHandles editor={editor} host={host} space="test"/><TableHandles editor={editor} host={host}/></div>}<button onClick={()=>editor?.commands.undo()}>Undo</button>{gallery&&<InsertGallery title="Add to document" commands={docCommands()} sections={docSections()} onPick={k=>{setPicked(k);setGallery(false);}} onClose={()=>setGallery(false)}/>}<iframe id="worksheet" title="Worksheet preview" style={{width:'100%',height:450,border:0}}/></main>;
+ return <main style={{padding:70,maxWidth:1000,margin:'auto'}}><h1>Friday editor verification</h1><div style={{transform:'translateZ(0)',overflow:'hidden',height:55,background:'#eee'}}><button data-tip="This explanation must float above every container" style={{margin:10}}>Tooltip target</button><TooltipLayer/></div><button onClick={()=>setGallery(true)}>Add to document</button><button onClick={()=>void verify().catch(e=>setStatus('FAIL '+e.message))}>Verify previews and exports</button><output>{status}</output><p>{picked}</p>{editor&&<div className="editor-host cd-host" ref={setHost} style={{margin:'65px 30px',border:'1px solid #ddd'}}><EditorContent editor={editor}/><BlockHandles editor={editor} host={host} space="test"/><TableHandles editor={editor} host={host}/></div>}<button onClick={()=>editor?.commands.undo()}>Undo</button>{gallery&&<InsertGallery title="Add to document" host="document" commands={docCommands()} onPick={k=>{setPicked(k);setGallery(false);}} onClose={()=>setGallery(false)}/>}<iframe id="worksheet" title="Worksheet preview" style={{width:'100%',height:450,border:0}}/></main>;
 }
 createRoot(document.getElementById('root')!).render(<Fixture/>);

@@ -23,7 +23,7 @@ try {
   await lesson.waitForFunction(() => !!JSON.parse(localStorage.getItem('mockdemo') || '{}').itemId);
   const demo = await lesson.evaluate(() => JSON.parse(localStorage.getItem('mockdemo')));
   await lesson.goto(`${base}/class/${demo.classId}/lesson/${demo.itemId}`);
-  await lesson.getByRole('button', { name: 'Everything you can add, with pictures' }).click();
+  await lesson.locator('.task-editor .tb-add').click();
   await lesson.getByRole('dialog', { name: 'Add to the task' }).getByRole('button', { name: /Listening and pronunciation/ }).click();
   await lesson.getByRole('dialog', { name: 'Add to the task' }).getByRole('button', { name: /Sound or video A sound or video/ }).click();
   const upload = lesson.getByRole('button', { name: 'Upload sound or video' });

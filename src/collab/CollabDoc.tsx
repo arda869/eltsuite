@@ -32,7 +32,8 @@ import CollaborationCursor from '@tiptap/extension-collaboration-cursor';
 import * as Y from 'yjs';
 import { onValue, push, set, update } from 'firebase/database';
 import { HighlightTool } from '../editor/Highlight';
-import { docCommands, DOC_GROUPS, docSections, DOC_NODES, PRON_KEYS, PIC_EVENT, addPictures, pickPictures } from './docKit';
+import { suggestFor } from '../editor/addCatalogue';
+import { docCommands, DOC_GROUPS, DOC_NODES, PRON_KEYS, PIC_EVENT, addPictures, pickPictures } from './docKit';
 import { PictureDialog } from '../editor/Picture';
 import { SlashMenu, useSlash, SUITE_TYPES } from '../editor/TaskEditor';
 import { leaveSelectedNode } from '../editor/insertAfter';
@@ -205,7 +206,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
     try { const v = localStorage.getItem('ll.paperAppearance'); return v === 'white' || v === 'black' ? v : 'auto'; } catch { return 'auto'; }
   });
   const choosePaper = (value: 'auto' | 'white' | 'black') => { setPaperAppearance(value); try { localStorage.setItem('ll.paperAppearance', value); } catch { /* optional preference */ } };
-  const [gallery, setGallery] = useState(false);
+  const [gallery, setGallery] = useState<null | { query?: string }>(null);
   const [sourceOpen, setSourceOpen] = useState(false);
   const sourceScope = useRef<{ from: number; to: number; baseline: string; whole?: boolean } | null>(null);
   const [citationRequest, setCitationRequest] = useState(0);
@@ -397,8 +398,8 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editor, tabKey]);
   // The "/" menu: the lesson editor's elements, without learner tasks.
-  const docCmds = useMemo(() => docCommands().filter((c) => (profileTeacher || (!c.key.startsWith('tt-')&&!c.key.startsWith('studio-'))) && (gate('pron') !== 'hide' || !PRON_KEYS.includes(c.key)) && (profileTeacher || c.key !== 'cite')), [profileTeacher, gate]);
-  const slash = useSlash(editor, docCmds, false, true, () => true);
+  const docCmds = useMemo(() => [...docCommands(), ...BUILDING_BLOCKS.map((b) => ({ key: 'block-' + b.key, label: b.label, hint: b.about, group: 'Training' as const, run: (e: Editor) => insertBlock(e, b.key) }))].filter((c) => profileTeacher || !c.key.startsWith('block-')).filter((c) => (profileTeacher || (!c.key.startsWith('tt-')&&!c.key.startsWith('studio-'))) && (gate('pron') !== 'hide' || !PRON_KEYS.includes(c.key)) && (profileTeacher || c.key !== 'cite')), [profileTeacher, gate]);
+  const slash = useSlash(editor, docCmds, false, true, () => true, (query) => setGallery({ query }), 'document');
   // ⌘K: a link on the selected words; Alt+↑/↓ moves a paragraph, as in lessons.
   useEditorKeys(editor, () => {
     if (!editor || (editor.state.selection.empty && !editor.isActive('link'))) return false;
@@ -542,6 +543,28 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
     setSide('notes');
   };
   commentNow.current = startComment;
+  // The Add window's Go to rows in a document: what the Insert menu does, found by search.
+  const docGoTo = (() => {
+    const go = (f: () => void) => () => { setGallery(null); window.setTimeout(f, 0); };
+    const tool = (label: string) => go(() => document.querySelector<HTMLButtonElement>(`.cd-bar button[aria-label="${label}"], .pb-g button[aria-label="${label}"]`)?.click());
+    const rows: { id: string; run: () => void }[] = [
+      { id: 'page-break', run: go(() => { editor.chain().focus().insertContent({ type: 'docPageBreak' }).run(); }) },
+      { id: 'section-break', run: go(() => { if (!insertDocumentSection(editor, layout.columns)) void tell('Place the cursor in a top-level paragraph to start a new section.'); }) },
+      { id: 'footnote', run: go(() => { editor.chain().focus().insertContent({ type: 'footnote', attrs: { text: '' } }).run(); }) },
+      { id: 'table-of-contents', run: go(() => { editor.chain().focus().insertContent({ type: 'toc' }).run(); }) },
+      { id: 'link', run: go(() => { if (editor.state.selection.empty) void tell('Select the words to link first.'); else setLinkOpen(true); }) },
+      { id: 'bookmark', run: go(() => { editor.chain().focus().insertContent({ type: 'bookmark', attrs: { id: newBookmarkId(), label: editor.state.doc.textBetween(editor.state.selection.from, editor.state.selection.to).slice(0, 80) } }).run(); }) },
+      { id: 'date', run: go(() => { editor.chain().focus().insertContent({ type: 'dateChip', attrs: { date: today() } }).run(); }) },
+      { id: 'person', run: go(() => { personTrigger.current = null; const at = editor.view.coordsAtPos(editor.state.selection.from); setPersonAnchor({ left: at.left, top: at.top, bottom: at.bottom }); setPersonOpen(true); }) },
+      { id: 'special-characters', run: go(() => setCharsOpen(true)) },
+      { id: 'symbols-and-grammar-labels', run: tool('Symbols and grammar labels') },
+      { id: 'emoji', run: tool('Add an emoji') },
+    ];
+    if (page && eff === 'edit' && !locked) rows.push({ id: 'header-and-footer', run: go(() => writeRunning('header')) }, { id: 'page-numbers', run: go(() => writeRunning('footer')) });
+    if (eff === 'edit' && !locked) rows.push({ id: 'tab', run: go(() => { openTab(addTab(session.doc, undefined, tabId)); setNavCollapsed(false); }) });
+    if (canComment) rows.push({ id: 'comment', run: go(() => { if (quote) startComment(); else void tell('Select some text to comment on it.'); }) });
+    return rows;
+  })();
   const postComment = () => {
     const text = draftText.trim();
     if (!text || !draft) return;
@@ -673,8 +696,8 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
       </span>
       <span className="pb-g pb-end">
         {canComment && B(<UiIcon name="discuss" size={15} />, false, startComment, quote ? 'Comment on the selection' : 'Select some text to comment on it', !quote)}
-        <button type="button" className="btn small-btn pb-insert" onMouseDown={(e) => e.preventDefault()} onClick={() => setGallery(true)} data-tip="Everything you can add. You can also type / in the text.">
-          <UiIcon name="plus" size={14} /> Insert
+        <button type="button" className="btn small-btn pb-insert" aria-haspopup="dialog" onMouseDown={(e) => e.preventDefault()} onClick={() => setGallery({})} data-tip="Everything you can add. You can also type / in the text.">
+          <UiIcon name="plus" size={14} /> Add
         </button>
       </span>
     </OverflowToolbar>
@@ -735,11 +758,6 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
           </button>
         )}
         {(teacher || canDownload) && <DownloadMenu teacher={!!teacher} onExport={(kind, o) => (kind === 'word' ? void downloadDocx(editor.getJSON(), title, exportForRole({ ...o, style: citeStyle, layout: page ? layout : undefined }, !!teacher)) : void makePdf({ ...o, style: citeStyle, layout: page ? layout : undefined }))} />}
-        {page && writing && (
-          <button type="button" className="btn small-btn cd-insert" onClick={() => setGallery(true)} data-tip="Everything you can add. You can also type / in the text.">
-            + Insert
-          </button>
-        )}
         
         {page && (
           <button type="button" className={'cd-icon cd-cmt' + (showSide ? ' on' : '')} onClick={() => setSide(showSide ? 'none' : 'notes')} aria-label="Comments and suggestions" data-tip="Comments and suggestions">
@@ -837,7 +855,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
           ...(profileTeacher ? [{ label: 'Cite a source…', icon: 'cite', disabled: !writing, run: () => setCitationRequest((n) => n + 1) }] : []),
           'sep',
           { label: 'Building blocks', icon: 'building', disabled: !writing, items: BUILDING_BLOCKS.map((b) => ({ label: b.label, icon: 'building', run: () => insertBlock(editor, b.key) })) },
-          { label: 'Browse all elements…', icon: 'elements', hint: '/', disabled: !writing, run: () => setGallery(true) },
+          { label: 'Everything you can add…', icon: 'elements', disabled: !writing, run: () => setGallery({}) },
         ] },
         { label: 'Format', items: [
           { label: 'Text', icon: 'text', disabled: !writing, items: [
@@ -994,7 +1012,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
             </>
           )}
           <span style={{ flex: 1 }} />
-          {page && B(<span className="ti-row"><UiIcon name="plus" size={14} /><span>Insert</span></span>, false, () => setGallery(true), 'Everything you can add. You can also type / in the text.')}
+          {B(<span className="ti-row"><UiIcon name="plus" size={14} /><span>Add</span></span>, false, () => setGallery({}), 'Everything you can add. You can also type / in the text.')}
           {page && (
             <span className="cd-wc-wrap">
               {B(<span className="ti-row"><span className="cd-wc-ic">123</span><span>Word count</span></span>, wcOpen, () => setWcOpen((v) => !v), 'How many words, in all and in the selection')}
@@ -1284,7 +1302,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
               void suiteScriptCopyNodes(nodes, me.uid, mediaSpace || classId).then(ready => navigator.clipboard.writeText(toSuiteScript(ready, SUITE_TYPES))).then(() => setCopyToast('SuiteScript copied'), error => void tell(error instanceof Error ? error.message : 'Your browser could not copy SuiteScript.'));
             } },
             ] },
-            { label: 'Insert…', icon: 'insert', hint: '/', run: () => setGallery(true) },
+            { label: 'Add…', icon: 'insert', hint: '/', run: () => setGallery({}) },
           ]}
         />
       )}
@@ -1292,11 +1310,14 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
       {gallery && (
         <InsertGallery
           commands={docCmds}
-          sections={docSections()}
-          title="Add to the document"
-          onClose={() => setGallery(false)}
+          host="document"
+          query={gallery.query}
+          where="It goes where your cursor is."
+          goto={docGoTo}
+          suggest={(() => { const nodes = new Set<string>(); editor.state.doc.descendants((n) => { nodes.add(n.type.name); }); return suggestFor({ nodes, paper: page }, (k) => docCmds.some((c) => c.key === k)); })()}
+          onClose={() => setGallery(null)}
           onPick={(key) => {
-            setGallery(false);
+            setGallery(null);
             const c = docCmds.find((x) => x.key === key);
             if (c) window.setTimeout(() => c.run(editor), 0);
           }}

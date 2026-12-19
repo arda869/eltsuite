@@ -96,8 +96,8 @@ try {
   await p.locator('.frame-inner .ProseMirror').first().click();
   const gallery = p.getByRole('dialog', { name: /^Add to/ });
   const fromGallery = async (search, card) => {
-    await p.getByRole('button', { name: 'Everything you can add, with pictures', exact: true }).first().click();
-    await gallery.getByRole('textbox', { name: 'Search' }).fill(search);
+    await p.locator('.task-editor .tb-add').first().click();
+    await gallery.getByRole('searchbox', { name: 'Search what you can add' }).fill(search);
     await gallery.getByRole('button', { name: card }).first().click();
   };
   await fromGallery('PDF', /^PDF/);

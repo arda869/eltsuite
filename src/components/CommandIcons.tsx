@@ -101,7 +101,7 @@ const BY_LABEL: Record<string, keyof typeof P> = {
   Undo: 'undo', Redo: 'redo', Cut: 'cut', Copy: 'copy', Paste: 'paste', 'Paste without formatting': 'pastePlain', 'Select all': 'selectAll', 'Find and replace': 'find',
   'Page setup': 'pageSetup', 'Version history': 'history', 'Download Word': 'download', 'Download PDF': 'download', Print: 'print',
   'Page break': 'pageBreak', Tab: 'tab', 'Section break': 'section', 'Landscape section from here': 'landscape', 'Header, footer and page numbers': 'headerFooter',
-  'Cite a source': 'cite', 'Browse all elements': 'elements', Picture: 'picture', Table: 'table', Link: 'link', Date: 'date', Person: 'person', Bookmark: 'bookmark',
+  'Cite a source': 'cite', 'Everything you can add': 'elements', 'Browse all elements': 'elements', Picture: 'picture', Table: 'table', Link: 'link', Date: 'date', Person: 'person', Bookmark: 'bookmark',
   'Special characters': 'special', 'Horizontal line': 'line', 'Increase indent': 'indentMore', 'Decrease indent': 'indentLess', 'Copy text formatting': 'paintCopy',
   'Apply text formatting': 'paintApply', Bold: 'bold', Italic: 'italic', Underline: 'underline', 'Align left': 'alignLeft', 'Align centre': 'alignCentre', 'Align center': 'alignCentre',
   'Align right': 'alignRight', 'Align justified': 'alignJustify', Justify: 'alignJustify', Checklist: 'checklist', 'Reset paragraph styles': 'resetStyles', 'Clear text formatting': 'clearFormat',

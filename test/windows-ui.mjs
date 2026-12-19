@@ -340,13 +340,13 @@ try {
   pass('Lesson recap: learners and comment on the left, the recap as the learner sees it on the right');
 
   await p.locator('.frame-inner .ProseMirror').first().click();
-  const galleryButton = p.getByRole('button', { name: 'Everything you can add, with pictures', exact: true }).first();
+  const galleryButton = p.locator('.task-editor .tb-add').first();
   await galleryButton.click();
   const gallery = p.getByRole('dialog', { name: /^Add to/ });
   await gallery.locator('.gallery-card').first().waitFor();
   const galleryHeights = [Math.round((await gallery.boundingBox()).height)];
   await shot(p, '5.03-add-to-the-task');
-  await gallery.getByRole('textbox', { name: 'Search' }).fill('match');
+  await gallery.getByRole('searchbox', { name: 'Search what you can add' }).fill('match');
   await gallery.getByText(/match(es)?$/).first().waitFor();
   galleryHeights.push(Math.round((await gallery.boundingBox()).height));
   assert.equal(new Set(galleryHeights).size, 1, 'Add to the task keeps one height while you search: ' + galleryHeights.join(', '));

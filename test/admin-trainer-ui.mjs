@@ -31,9 +31,9 @@ try {
  await p.getByRole('dialog',{name:'Add a task'}).getByRole('button',{name:'New task',exact:true}).click();
  const taskTitle = 'Present perfect practice';
  await p.getByRole('textbox',{name:'Task title',exact:true}).fill(taskTitle);
- await p.getByRole('button',{name:'Everything you can add, with pictures',exact:true}).click();
+ await p.locator('.task-editor .tb-add').click();
  const gallery = p.getByRole('dialog',{name:'Add to the task',exact:true});
- await gallery.getByRole('textbox',{name:'Search',exact:true}).fill('Language analysis');
+ await gallery.getByRole('searchbox', { name: 'Search what you can add' }).fill('Language analysis');
  await gallery.getByRole('button',{name:/^Language analysis/}).click();
  const target = p.getByRole('textbox',{name:'Target language',exact:true});
  const sentence = 'She has visited London.';

@@ -1092,6 +1092,17 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
     if(snap?.exists()&&isBlankTask(snap.data() as Task))await deleteTask(classId,itemId,blank).catch(()=>{});
   };
   const finishInserted=async(ids:string[],select=true)=>{try{await placeInserted(ids);await dropBlank(ids);if(select&&ids[0])setSelected(ids[0]);}catch{setCopyMsg('The task was added, but its position could not be saved. Drag it into place.');}};
+  // The Add window's Go to rows (SOW-016): Teacher's notes, A new task, Make a task with AI.
+  useEffect(()=>{
+    const go=(e:Event)=>{
+      const id=(e as CustomEvent<string>).detail;
+      if(id==='teacher-s-notes')notesPane.show();
+      else if(id==='a-new-task')setOpenTaskInsert('end');
+      else if(id==='make-a-task-with-ai')void insertAt(null,'ai');
+    };
+    window.addEventListener('ll:add-goto',go);
+    return()=>window.removeEventListener('ll:add-goto',go);
+  });
   const insertAt=async(before:string|null,kind:'blank'|'import'|'ai'|'section'|'lesson'|'hub')=>{
     try {
       if(await flush()===false)return;insertBefore.current=before;

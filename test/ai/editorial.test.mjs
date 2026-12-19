@@ -33,8 +33,8 @@ test('old outlines load; new outlines require concrete activities; malformed opt
  validate(generationSchema(outlineSchema),next);next.stages[0].learnerAction=42;assert.throws(()=>validate(outlineSchema,next));
 });
 test('the AI sees the complete insert catalogue, including timelines and collaboration tools',()=>{
- const source=readFileSync(new URL('../../src/editor/InsertGallery.tsx',import.meta.url),'utf8');
- const section=source.split('const ABOUT: Record<string, string> = {')[1].split('\n};')[0];
+ const source=readFileSync(new URL('../../src/editor/elementAbout.ts',import.meta.url),'utf8');
+ const section=source.split('export const ABOUT: Record<string, string> = {')[1].split('\n};')[0];
  const keys=[...section.matchAll(/^\s*(?:'([^']+)'|(\w+)):/gm)].map(m=>m[1]||m[2]);
  assert.deepEqual(taskCatalogue.map(t=>t.key),keys);
 });

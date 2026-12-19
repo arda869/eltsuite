@@ -1374,20 +1374,22 @@
     {
       "id": "elements",
       "category": "Questions and activities",
-      "title": "Find every lesson element",
+      "title": "Find everything you can add",
       "questions": [
         "What kinds of activities can I add?",
-        "Where is the insert menu?",
-        "How do I use slash commands?"
+        "Where is the Add window?",
+        "How do I use slash commands?",
+        "How do I find a gap fill or a listening task?"
       ],
-      "keywords": "find every lesson element what kinds of activities can i add? where is the insert menu? how do i use slash commands?",
-      "summary": "The element gallery groups questions, media, puzzles, speaking, collaboration, diagrams and layout tools.",
+      "keywords": "find everything you can add what kinds of activities can i add? where is the add window? where is the insert menu? how do i use slash commands? search gap fill listening speaking in pairs favourites",
+      "summary": "The Add window holds everything a task or document can hold, in eight groups, with a picture and one line for each, and a search that knows teachers’ words.",
       "steps": [
-        "Place the cursor in task content and use the element picker or type / to search available elements.",
-        "Open Everything you can add, with pictures for a grouped gallery with explanations and learner-facing examples.",
-        "Choose the element and replace its starter text with your own. Preview it as a learner to check how answers or interactions work."
+        "Place the cursor where the new thing should go, then choose + Add in the toolbar, or type / in the text.",
+        "Search with your own words, such as “cloze”, “listening” or “speaking in pairs”. Each match says why it matched. Or choose a group on the left: Questions, Texts, sound and video, Speaking and writing, and more.",
+        "Things that look alike are one card with kinds, such as Gap fill with a word bank. Choose the card for the usual kind, or its kinds to see them all. Star what you use most: it stays in Start here and comes first when you type /.",
+        "Turn on As a learner to see how it looks on screen and on paper before you add it."
       ],
-      "source": "src/editor/TaskEditor.tsx; src/editor/InsertGallery.tsx",
+      "source": "src/editor/InsertGallery.tsx; src/editor/addCatalogue.ts; src/editor/addSearch.ts; src/editor/TaskEditor.tsx",
       "href": "/classes",
       "action": "Open Classes",
       "app": "classes",
@@ -1397,7 +1399,7 @@
         "learner-preview"
       ],
       "benefit": "",
-      "reviewedAt": "2026-11-01",
+      "reviewedAt": "2026-12-19",
       "verification": "Source reviewed; availability depends on account and device."
     },
     {

@@ -3,6 +3,7 @@ import { doc, getDoc, setDoc } from 'firebase/firestore';
 import type { Editor, JSONContent } from '@tiptap/react';
 import { auth, db } from '../lib/firebase';
 import { AiMark } from '../components/AiMark';
+import { everyday, realKinds } from './addCatalogue';
 import { UiIcon } from '../components/UiIcon';
 import { SuiteScriptMark } from '../components/SuiteScriptMark';
 import { COMMANDS } from './TaskEditor';
@@ -58,14 +59,8 @@ const doneKey = (lesson: string) => 'll.lessonStart.done.' + lesson;
 const isDone = (lesson: string) => { try { return localStorage.getItem(doneKey(lesson)) === '1'; } catch { return false; } };
 const markDone = (lesson: string) => { try { localStorage.setItem(doneKey(lesson), '1'); } catch { /* fine */ } };
 
-const PILLS: { key: string; label: string }[] = [
-  { key: 'gap', label: 'Gap fill' },
-  { key: 'radio', label: 'Multiple choice' },
-  { key: 'match', label: 'Matching' },
-  { key: 'textbox', label: 'Reading text' },
-  { key: 'pq-speaking', label: 'Speaking prompt' },
-  { key: 'activity-findSomeone', label: 'Find someone who' },
-];
+// The everyday things from the Add window (addCatalogue.ts), under the same names.
+const PILLS: { key: string; label: string }[] = everyday('lesson').map((c) => ({ key: realKinds(c)[0]?.key ?? '', label: c.name })).filter((p) => p.key);
 
 type Card = { key: string; title: string; detail: string; icon: ReactNode; run?: () => void };
 

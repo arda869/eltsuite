@@ -128,9 +128,9 @@ try {
   // The Add window has a scored questionnaire of its own.
   current = 'gallery';
   await t.locator('.task-editor .ProseMirror > p').last().click();
-  await t.getByRole('button', { name: 'Everything you can add, with pictures', exact: true }).click();
+  await t.locator('.task-editor .tb-add').click();
   const gallery = t.getByRole('dialog', { name: 'Add to the task', exact: true });
-  await gallery.getByRole('textbox', { name: 'Search', exact: true }).fill('questionnaire');
+  await gallery.getByRole('searchbox', { name: 'Search what you can add' }).fill('questionnaire');
   await gallery.locator('.gallery-card:has([data-preview="survey-scored"])').waitFor();
   await t.waitForTimeout(300);
   await shot(t, '4.18-questionnaire-gallery');

@@ -1,171 +1,23 @@
 import { STUDIO_FORMS } from '../coach/studioForms';
-import { Window } from '../components/Window';
-import { useEffect, useMemo, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
-import { favAdds, onFavs, toggleFav } from '../lib/slashUse';
+import { Fragment, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
+import { favAdds, onFavs, recentAdds, noteAdd, toggleFav } from '../lib/slashUse';
 import { Chevron } from '../components/Chevron';
-import { INLINE, inlineKind } from '../flash/deck';
-import { PAIR_ABOUT, PAIR_GALLERY_KEYS, pairPreviews } from '../communicative/pairGallery';
+import { pairPreviews } from '../communicative/pairGallery';
+import { AddWindow } from '../components/AddWindow';
+import { UiIcon } from '../components/UiIcon';
+import { REDRAWN } from './addPictures';
+import { ADD_CARDS, ADD_GROUPS, ADD_TITLE, TRY_WORDS, addLabel, addName, cardOfKey, everyday, groupOf, hiddenGroups, kindOfKey, liveKinds, paperWord, screenAndPaper, type AddCard, type AddGroupId, type AddHost, type AddKind } from './addCatalogue';
+import { searchAdds, type AddHit } from './addSearch';
+import './add-pictures.css';
+import './add-things.css';
 
-// A window that shows every element you can put in a task, in groups, each with a short
-// explanation and a picture of what learners see. The / menu stays for quick typing.
+// The Add window (SOW-016): everything a task, a document or a message can hold, in eight groups
+// from one catalogue (addCatalogue.ts), opening on Start here. Each card has a picture of the real
+// thing, its name and one line saying what learners do; look-alikes are one card with kinds. The
+// search bar is the way in: it knows teachers' words and says why each thing matched. Built on the
+// shared picker window (AddWindow). The "/" menu stays for quick typing and uses the same names.
 
 export type GalleryCmd = { key: string; label: string; hint: string };
-export type Section = { title: string; blurb: string; keys: string[] };
-
-const SECTIONS: Section[] = [
-  { title: 'Communicative activities', blurb: 'Discuss, compare and play together, in class or in groups.', keys: ['activity-board','activity-bingo','activity-dominoes','activity-memory','activity-cue','activity-survey','activity-findSomeone','activity-ranking','activity-opinion','activity-spot','activity-taboo','activity-speaking','activity-guessChart','activity-languageMaze','activity-logicGrid','activity-formFill','activity-passWrite','activity-tiles','activity-snap','activity-counters',...PAIR_GALLERY_KEYS] },
-  { title: 'Questions checked by the app', blurb: 'Learners answer, press Check, and see what was right. One point each unless you say otherwise.', keys: ['gap', 'lettergap', 'wordform', 'dropdown', 'radio', 'truefalse', 'notgiven', 'match', 'drop', 'bank', 'order', 'pq-fix', 'pq-transform', 'pq-highlight', 'pq-categorise', 'pq-sentences', 'pq-gapped', 'pq-matching', 'pq-label', 'pq-odd', 'clock'] },
-  { title: 'Listening and pronunciation', blurb: 'Your own recordings and videos, with karaoke scripts, and tasks the browser reads aloud.', keys: ['media', 'inline-video', 'pq-dictation', 'pq-pairs', 'ipa', 'stress', 'phonchart', 'phoncard', 'phonhow'] },
-  { title: 'Puzzles and games', blurb: 'For warmers, revision and a change of pace.', keys: ['pq-crossword', 'pq-wordsearch', 'pq-snake', 'drawcard', 'wheel', 'boxes'] },
-  { title: 'Flashcards', blurb: 'One of your flashcard sets in the lesson: all the ways to study, or just one. Each learner’s answers go to their flashcard progress.', keys: INLINE.map((k) => k.key) },
-  { title: 'Speaking, writing and reflection', blurb: 'Open answers you read or the class shares. The long answer is the one you mark.', keys: ['speaking', 'writing', 'upload', 'pq-speaking', 'survey', 'survey-scored', 'reflect', 'peer', 'board', 'postits', 'calendar-q', 'calendar-pair'] },
-  { title: 'Collaboration tools', blurb: 'Live, together: a shared document or a drawing board, for the whole class, each group or each learner.', keys: ['collab', 'drawboard'] },
-  { title: 'Diagrams', blurb: 'What you draw on the board: mind maps, Venn diagrams, clines, flow charts and more. Any box can hold a gap, a choice or any question.', keys: ['dg-mind', 'dg-venn', 'dg-compare', 'dg-cline', 'dg-flow', 'dg-steps', 'dg-cycle', 'dg-tree', 'dg-quad', 'dg-pyramid'] },
-  { title: 'Text and layout', blurb: 'Reading texts, boxes, media and structure.', keys: ['subtask', 'dialogue', 'cuecards', 'panels', 'panels-bubbles', 'timeline', 'chart', 'map', 'calendar', 'clock-show', 'textbox', 'info', 'reveal', 'image', 'pdf', 'linkcard', 'dictcut', 'subst', 'table', 'heading', 'list', 'numbered', 'quote', 'column'] },
-  { title: 'Teacher training', blurb: 'For teacher training courses: language analysis, lesson plans and loop input. Shown in teacher training classes.', keys: ['tt-analysis', 'tt-plan', 'tt-loop', 'tt-rehearsal', 'tt-exam', 'tt-reflection', 'tt-org'] },
-  { title: 'Lesson boxes', blurb: 'Ready-made boxes for aims, rules, tips, useful language and more, with sample content to edit.', keys: ['b-aims', 'b-useful', 'b-dialogue', 'b-rule', 'b-notice', 'b-tip', 'b-watch', 'b-wordbox', 'b-glossary', 'b-pron', 'b-discuss', 'b-didyouknow', 'b-note', 'b-cando'] },
-];
-
-// The toolbar's Questions shortcut uses the same cards and previews as Add to the task,
-// but shows only learner questions. Supporting elements and teaching tools stay in the full gallery.
-export const QUESTION_SECTIONS: Section[] = [
-  { title: 'Answer and check', blurb: 'Questions learners answer and check in the task.', keys: ['gap', 'lettergap', 'wordform', 'dropdown', 'radio', 'truefalse', 'notgiven', 'match', 'drop', 'order', 'pq-fix', 'pq-transform', 'pq-highlight', 'pq-categorise', 'pq-sentences', 'pq-gapped', 'pq-matching', 'pq-label', 'pq-odd', 'clock'] },
-  { title: 'Listening and speaking', blurb: 'Questions learners answer by listening or speaking.', keys: ['pq-dictation', 'pq-pairs', 'pq-speaking'] },
-  { title: 'Puzzles', blurb: 'Word questions with a puzzle format.', keys: ['pq-crossword', 'pq-wordsearch', 'pq-snake'] },
-  { title: 'Writing and reflection', blurb: 'Open answers and responses for the teacher to review.', keys: ['writing', 'reflect', 'peer', 'survey', 'survey-scored', 'calendar-q', 'calendar-pair'] },
-];
-
-// Longer explanations than the / menu hints: what learners do and how it is marked.
-const ABOUT: Record<string, string> = {
-  'activity-languageMaze': 'Follow a path through language choices. The app checks each move against the teacher’s route.',
-  'activity-logicGrid': 'Use clues to match categories. Mark possible and impossible pairs, then check your solution.',
-  'activity-formFill': 'Complete a practical form such as a booking or application. The teacher chooses the field types and checks.',
-  'activity-passWrite': 'A story moves from learner to learner. Each reads only the last line and writes the next. You show the whole stories at the end.',
-  'activity-tiles': 'Square tiles with a word on each edge. Learners move and turn them until every touching edge makes a pair.',
-  'activity-snap': 'Cards turn over for everyone at once. The first learner to call Snap on a matching pair wins the pile. You group the cards and choose what a wrong call costs.',
-  'activity-counters': 'Learners move counters along the lines of a board. A counter moves only when the group accepts the language. You choose the lines, what happens on a full space and how to win.',
-  'activity-board': 'Learners take turns rolling a die, moving along the board and answering the prompt on their square. Add text or pictures and choose special squares.',
-  'activity-bingo': 'Each learner gets a different card from your shared set of items. Draw calls, let learners mark their squares and check a winning claim.',
-  'activity-dominoes': 'Learners arrange tiles into a chain by matching each word or picture to the next tile’s matching half.',
-  'activity-memory': 'Learners take turns turning over two hidden cards to find matching pairs. Each half can use text, a picture or both.',
-  'activity-strips': 'Add a story in its correct order. Learners see shuffled strips and move them into a sequence before checking.',
-  'activity-cue': 'Give learners private roles, information or goals. They talk to their partners while keeping their own cards hidden until you reveal them.',
-  'activity-survey': 'Learners choose answers to your questions, see the class results and write a short summary.',
-  'activity-findSomeone': 'Learners ask classmates questions and record a name beside each prompt. You can ask for an extra detail and limit each name to one use.',
-  'activity-ranking': 'Order and rank: choose a correct sequence for a strip story, or let the group agree on a ranking. Use a list or Diamond 9.',
-  'activity-opinion': 'Learners choose a position between two views. Keep positions private until you reveal them, then compare reasons or pair opposite views.',
-  'activity-spot': 'Give partners different private pictures. They describe what they can see and mark differences before you reveal the answer regions.',
-  'activity-taboo': 'Learners describe a word while avoiding the words underneath. Use a timer and optional scoring for each turn.',
-  'activity-guessChart': 'Learners write short answers in the numbered shapes of a chart. Then they swap charts, guess what each answer is about and ask “Why did you write…?”.',
-  'activity-speaking': 'Give one learner a timed speaking prompt and their partner a listening task. Swap roles for another turn.',
-  'dg-mind': 'A word or topic in the middle with ideas around it. Every box is text, so a branch can be a gap or a choice. Up to eight branches.',
-  'dg-venn': 'Two circles: what belongs only to one, and what they share. Name each circle; learners can fill the parts with gaps or drag words.',
-  'dg-compare': 'A T-chart: two to four columns with titles, for pros and cons, formal and informal, then and now.',
-  'dg-cline': 'A scale between two ends, like always … never or certain … impossible, with points along it. Leave points as gaps for learners to place.',
-  'dg-flow': 'Steps in order with arrows between them: a process, a story, instructions. Up to eight steps.',
-  'dg-cycle': 'Three to six steps going round with arrows: life cycles, routines, the water cycle.',
-  'dg-tree': 'One word or idea at the top with branches below: word families, categories, family trees.',
-  'dg-quad': 'Two lines across each other with a label at each end, and a box in each square: formal or informal, spoken or written.',
-  'dg-steps': 'A flow chart down the page, as in reading exams: sentences in boxes, an arrow between each one. Gaps in the boxes are numbered in order.',
-  'dg-pyramid': 'Three to five levels from the top down: from word to paragraph, a ranking, most to least.',
-  gap: 'A blank inside a sentence. Learners type the missing word. Accept several answers with |; case can matter if you want.',
-  lettergap: 'A gap with one short line for each letter, so learners know how long the word is. Works for a single word or a whole sentence; you can show the first letters.',
-  wordform: 'A gap with the stem word in capitals next to it, Cambridge style: "She is a famous ____ (WRITE)".',
-  dropdown: 'Options inside the sentence, like go / goes / going. Learners circle one. Can have more than one right answer.',
-  radio: 'A question with options listed underneath. Feedback per option and an explanation after checking.',
-  truefalse: 'A statement with True / False after it.',
-  notgiven: 'True, false or not given, for reading tasks.',
-  match: 'Items on the left, matches on the right, shuffled for learners. Tap one, then tap its partner. One point per pair. You can add extra right-hand items as distractors.',
-  drop: 'A gap learners fill by dragging a word from the word bank. Every drag gap in the task shares the bank.',
-  bank: 'The box of words for drag-and-drop gaps. Add extra words that fit nowhere.',
-  order: 'Write the correct sentence; learners see the words jumbled and put them in order.',
-  'pq-fix': 'A sentence with one mistake. Learners tap the wrong word (1 point) and type the correction (1 point).',
-  'pq-transform': 'Key word transformation: a first sentence, a word in capitals, and a second sentence with a gap to complete using that word, within a word limit.',
-  'pq-highlight': 'A passage or dialogue script where learners highlight the words or phrases that match your instruction.',
-  'pq-categorise': 'Words sorted into columns you name, for example countable and uncountable.',
-  'pq-sentences': 'Sentences or paragraphs shown shuffled; learners drag them into order.',
-  'pq-gapped': 'A text with sentences removed. Learners put each removed sentence back, with extra sentences as distractors.',
-  'pq-matching': 'Multiple matching: statements matched to texts or people A, B, C, D.',
-  'pq-label': 'A picture with numbered points. Learners drag labels onto the right points.',
-  'pq-odd': 'A row of words; learners pick the one that doesn’t belong, and can say why.',
-  'pq-dictation': 'Learners press Listen (you set how many times), type the sentence, and see it marked word by word.',
-  'pq-pairs': 'Minimal pairs: learners hear one word and pick it from similar-sounding options, like ship / sheep.',
-  ipa: 'A phonemic transcription with a chart to type it, British or American, and a listen button (computer voice or your recording).',
-  stress: 'A word split into syllables with the stressed one marked.',
-  'pq-crossword': 'A crossword built from your words and clues. Learners type the letters; one point per word.',
-  'pq-wordsearch': 'A grid of letters. Learners read each clue and drag across the word.',
-  'pq-snake': 'Words hidden in one long line of letters that winds across the page, among other words. Learners circle each word they find. Clues are optional; 1 point per word.',
-  // The flashcards element is named here so the AI's catalogue (functions/ai/catalogue.js) keeps it;
-  // the other flashcard kinds are the same element with other ways chosen.
-  flashdeck: inlineKind('flashdeck')!.about,
-  ...Object.fromEntries(INLINE.filter((k) => k.key !== 'flashdeck').map((k) => [k.key, k.about])),
-  drawcard: 'A pile of cards with your content on each. Learners draw one at random. Good for speaking prompts.',
-  wheel: 'The same cards on a wheel learners spin.',
-  boxes: 'The same cards hidden behind boxes learners open.',
-  writing: 'A long answer with a word count and an optional model answer. You mark it, with a Cambridge-style or custom rubric if you like, and correction codes.',
-  collab: 'A shared document, written live like Google Docs: the whole class together, each group, or each learner and then their group. Learners edit, suggest changes or comment; you lock, accept and see who wrote what.',
-  upload: 'Learners hand in files: a photo of their work, a Word or PowerPoint file, a recording or a short video. You choose which kinds, how large and how many, and open each one when you mark.',
-  speaking: 'A private AI conversation for every learner, with a teacher-set time limit, live monitoring and feedback focused on your lesson.',
-  'pq-speaking': 'A speaking card with photos, questions and a timer, for pairs or solo.',
-  survey: 'Ratings, faces, choices, ranking or open answers. Anonymous if you want. Results as live charts you can share.',
-  'survey-scored': 'A questionnaire about the learner: “Are you a planner?” You give points to each answer and a description to each score range. Learners see their result. No answer is marked wrong.',
-  reflect: 'Learners rate how they did: stars, faces, scales or a can-do list. Answers come to you.',
-  peer: 'Learners choose a classmate and rate how they did, with an optional message to them.',
-  board: 'A message board inside the task where learners post and the class reads.',
-  postits: 'A wall of sticky notes learners add to.',
-  textbox: 'A styled box for a reading text, an email, a web page, a note, a speech bubble or paper.',
-  info: 'An information box with a label and a symbol: grammar rules, tips, useful language.',
-  reveal: 'Content hidden behind a button until a learner opens it: hints, answers, extra help.',
-  media: 'A sound or video: record it in the app, upload a sound, or link to YouTube. Add a script that lights up word by word as it plays. Kept in your resources library, and on worksheets as a QR code.',
-  linkcard: 'A card for a YouTube video, an audio file or a web page, played in place.',
-  'tt-analysis': 'Meaning, form and pronunciation of the target language, concept-checking questions, and problems learners may have, with solutions. A model to read, or for trainees to complete.',
-  'tt-plan': 'Main and subsidiary aims, assumptions, and the stages with aims, procedure, interaction and timing. Start from PPP, test-teach-test, task-based, ESA or a skills lesson.',
-  'tt-observe': 'Criteria for planning, language, teaching and learners, rated with evidence, then strengths and action points.',
-  'tt-rehearsal':'Plan a teaching move, rehearse it, record peer evidence and improve it in a second attempt.',
-  'tt-exam':'Analyse task demands, pacing and answer evidence; distinguish a knowledge gap from an exam-technique issue.',
-  'tt-reflection':'Investigate a focused classroom question, consider evidence and alternatives, and plan a measurable follow-up.',
-  'tt-org': 'The forms your organisation made for its teacher training: observation, feedback, planning, with its own questions and ratings.',
-  'tt-loop': 'After you model a technique, trainees open the box to see what you did and why, with questions to discuss.',
-  dictcut: 'A standalone word or phrase with a teaching meaning, examples and useful language details. Draft with AI using the lesson context, then review and edit. Only filled fields are shown.',
-  subst: 'The words that can go in one place of a sentence, stacked between two lines: I want to go to | Lisbon, Istanbul, Hong Kong | this summer.',
-  image: 'Pictures from your computer, your resources library or a web address. Crop them, change the colour, or cover them for learners to reveal.',
-  table: 'A table with a header row. Cells can be coloured and rows striped.',
-  heading: 'A small heading inside the task.',
-  list: 'A bulleted list.',
-  numbered: 'A numbered list, with numbering styles.',
-  quote: 'A passage set apart from the rest.',
-  column: 'Starts the second column of a two-column layout, for example text on the left and questions on the right.',
-  'b-aims': '"In this lesson you will…" with can-do lines.',
-  'b-useful': 'Phrases grouped by function.',
-  'b-dialogue': 'A model dialogue in speech bubbles with speaker names.',
-  'b-rule': 'A short grammar rule with the form.',
-  'b-notice': 'Guided discovery: a question about examples, with the answer in a reveal box.',
-  'b-tip': 'A study, exam or learning tip.',
-  'b-watch': 'A common mistake crossed out, and the correct form.',
-  'b-wordbox': 'Words and phrases for the task in a box.',
-  'b-glossary': 'Meanings of words in a reading text.',
-  'b-pron': 'A pronunciation box with stress, IPA and listening.',
-  'b-discuss': 'Discussion questions for pairs or groups.',
-  'b-didyouknow': 'A culture or fact box.',
-  'b-note': 'A sticky note for examples or a list.',
-  'b-cando': 'An end-of-lesson self-assessment; answers go to you.',
-  dialogue: 'A short conversation: A and B, or real names. One line under the other, or the speakers side by side. Put gaps and choices in the lines, and use it inside a numbered list.',
-  chart: 'A bar chart, line graph, pie chart or table from your own figures. Start from a ready-made chart, then change the data. Sharp on screen and on paper.',
-  map: 'A plan of a town, a building or a room: roads, rivers, places, symbols, compass and letter markers. Good for directions and describing places.',
-  calendar: 'A day, a week or a month, with real dates or an undated practice week. Add events for learners to read, compare and talk about.',
-  'calendar-q': 'Learners fill in times on a calendar, choose from a list, or add their own events. Mix locked examples with blanks; accept more than one answer, or review an open plan. A shared group calendar is optional.',
-  'calendar-pair': 'Two learners each see only their own week. They ask and answer, suggest times and both confirm the one time they are free. Two cards print, one for each learner.',
-  clock: 'Learners move the hands of a clock to show the time you ask for. The hour hand moves with the minutes, as on a real clock. Add the answer and the app checks it, or leave it out and read each learner’s time yourself.',
-  'clock-show': 'An analogue clock set to any time, for telling the time and talking about routines. Numbers on the face and the digital time are up to you.',
-  panels: 'Pictures in a row, each with a clock-style time badge and what is said under it. Put gaps or choices in the words, as in “What time is it?” tasks. Choose how many go across.',
-  'panels-bubbles': 'Pictures with a speech bubble each (“Good morning!”) and a “You” line under them for the learner’s reply.',
-  cuecards: 'Speaking prompts that look like real cards: a topic, a prompt, points to talk about and a last line. Lay them all out or deal them as a deck, one at a time. On paper they print in place or as cut-out cards.',
-  timeline: 'A timeline for teaching tenses: NOW, single events, actions in progress, periods, repeated actions, arrows and “not sure”, each with a label. Start from a ready-made tense and change it.',
-  drawboard: 'A drawing board, live: draw, write and add pictures. One for the whole class, each group or each learner; lock it, show everyone’s cursor, use the pointer.',
-  grammarlink: 'A card that opens a grammar page in the class notebook.',
-  vocablink: 'A card that opens a vocabulary page in the class notebook.',
-};
 
 // Small schematic pictures. They use the same colours as the real elements.
 const Line = ({ w = '100%', faint }: { w?: string; faint?: boolean }) => <span className={'gl-line' + (faint ? ' faint' : '')} style={{ width: w }} />;
@@ -201,7 +53,7 @@ const Radio = ({ on, children }: { on?: boolean; children: ReactNode }) => (
     {children}
   </span>
 );
-const Speaker = () => <span className="gl-speaker">▶</span>;
+const Speaker = () => <span className="gl-speaker"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2 1l7 4-7 4z" /></svg></span>;
 const Grid = ({ cells, cols, dark }: { cells: string[]; cols: number; dark?: boolean }) => (
   <span className="gl-grid" style={{ gridTemplateColumns: `repeat(${cols}, 14px)` }}>
     {cells.map((c, i) => (
@@ -940,7 +792,6 @@ const PREVIEW: Record<string, () => ReactNode> = {
 };
 
 Object.assign(PREVIEW, pairPreviews({ Box, Sent, Chip }));
-Object.assign(ABOUT, PAIR_ABOUT);
 
 // Every insertable element has an illustrative preview, including document-only
 // commands. These are schematic native UI previews, not decorative stock images.
@@ -974,170 +825,412 @@ Object.assign(PREVIEW, {
  research:()=> <Box label="A classroom inquiry"><Sent>Question → evidence → insight</Sent><Line w="85%" faint/></Box>,
 });
 for(const form of STUDIO_FORMS)PREVIEW['studio-'+form.kind]=()=> <Box label={form.name} tone="grey">{form.fields.slice(0,2).map(([key,label])=><Sent key={key}>{label}<Gap w={45}/></Sent>)}</Box>;
-export const hasGalleryPreview = (key:string)=>typeof PREVIEW[key]==='function';
+// ------------------------------------------------------------------ pictures
+
+// New pictures for things that had none of their own (SOW-016 item 9).
+const DRAWN: Record<string, string> = {
+  'activity-strips': '<svg class="gl-draw" viewBox="0 0 201 72" aria-hidden="true"><g><rect x="30" y="4" width="141" height="18" rx="4" fill="var(--paper)" stroke="var(--gl-hair)"/><text x="42" y="17">We bought our tickets.</text></g><g transform="translate(8 -2) rotate(-3 100 37)"><rect x="30" y="27" width="141" height="18" rx="4" fill="var(--gl-tint)" stroke="var(--accent)"/><text x="42" y="40">Then the train was late.</text></g><g><rect x="30" y="50" width="141" height="18" rx="4" fill="var(--paper)" stroke="var(--gl-hair)"/><text x="42" y="63">At last we got home.</text></g><path d="M20 9v4M20 32v4M20 55v4" stroke="var(--gl-rule)" stroke-width="2" stroke-linecap="round"/></svg>',
+  pagebreak: '<svg class="gl-draw" viewBox="0 0 201 72" aria-hidden="true"><rect x="40" y="2" width="121" height="26" rx="2" fill="var(--paper)" stroke="var(--gl-hair)"/><path d="M50 10h90M50 17h70" stroke="var(--gl-bar)" stroke-width="4" stroke-linecap="round"/><path d="M30 36h141" stroke="var(--accent)" stroke-width="1.4" stroke-dasharray="5 4"/><text class="k" x="100.5" y="39.5" text-anchor="middle" fill="var(--accent-text)" style="paint-order:stroke;stroke:var(--paper-soft, var(--paper));stroke-width:6px">New page</text><rect x="40" y="44" width="121" height="26" rx="2" fill="var(--paper)" stroke="var(--gl-hair)"/><path d="M50 53h96M50 60h60" stroke="var(--gl-bar)" stroke-width="4" stroke-linecap="round"/></svg>',
+  'block-plan': '<span class="gl-box t-plain tight"><span class="gl-box-label">Lesson plan</span><span class="gl-sent t"><b>Aims</b></span><span class="gl-sent t">By the end of the lesson, learners can …</span><span class="gl-sent t"><b>Stages</b> · 5 min warmer · 10 min lead-in</span></span>',
+  'block-reflection': '<span class="gl-box t-plain tight"><span class="gl-box-label">Lesson reflection</span><span class="gl-sent t"><b>What went well</b></span><span class="gl-sent t"><b>What to change</b></span><span class="gl-sent t"><b>Next time</b></span></span>',
+  'block-reading': '<span class="gl-box t-plain tight"><span class="gl-box-label">Reading log</span><span class="gl-sent t"><b>Source</b> · Title, author, year</span><span class="gl-sent t"><b>Main ideas</b></span><span class="gl-sent t"><b>For my teaching</b></span></span>',
+  'block-observation': '<span class="gl-box t-plain tight"><span class="gl-box-label">Observation notes</span><span class="gl-sent t"><b>Focus</b> · Instructions</span><span class="gl-sent t">10:05 · Clear model, then pairs.</span><span class="gl-sent t"><b>Next steps</b></span></span>',
+  'block-meeting': '<span class="gl-box t-plain tight"><span class="gl-box-label">Meeting notes</span><span class="gl-sent t"><b>Who came</b> · Ana, Sam, Lee</span><span class="gl-sent t"><b>Agreed</b> · New reading list</span><span class="gl-sent t"><b>Actions</b></span></span>',
+};
+
+/** The picture of one thing (a card's usual kind, or one kind). */
+export function addPicture(key: string): ReactNode {
+  const html = REDRAWN[key] ?? DRAWN[key];
+  if (html) return <span className="gl-fit" dangerouslySetInnerHTML={{ __html: html }} />;
+  return PREVIEW[key]?.() ?? null;
+}
+export const hasGalleryPreview = (key: string) => !!(REDRAWN[key] || DRAWN[key] || PREVIEW[key]);
+
+// ------------------------------------------------------------------ small drawn parts
 
 const Star = ({ on }: { on?: boolean }) => (
-  <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true">
+  <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
     <path d="M12 3.2l2.6 5.5 6 .8-4.4 4.1 1.1 5.9L12 16.6l-5.3 2.9 1.1-5.9L3.4 9.5l6-.8z" fill={on ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
   </svg>
 );
+const Magnifier = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="M15.5 15.5 20 20" /></svg>
+);
+const Cross = () => (
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+);
+const Eye = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" /><circle cx="12" cy="12" r="3" /></svg>
+);
+const Arrow = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+);
 
-function questionPosition(anchor: HTMLElement) {
-  const rect = anchor.getBoundingClientRect();
-  const width = Math.min(500, window.innerWidth - 24);
-  const left = Math.max(12, Math.min(rect.left - 10, window.innerWidth - width - 12));
-  const below = window.innerHeight - rect.bottom - 12;
-  const above = rect.top - 12;
-  const showAbove = below < 300 && above > below;
-  const height = Math.min(640, Math.max(180, showAbove ? above - 6 : below - 6));
-  return { position: 'fixed' as const, left, top: showAbove ? Math.max(12, rect.top - height - 6) : rect.bottom + 6, width, maxHeight: height };
+/** Marks the words of the search in a name. */
+function Marked({ text, words }: { text: string; words: string[] }) {
+  if (!words.length) return <>{text}</>;
+  const low = text.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const on = new Array(text.length).fill(false);
+  for (const w of words) {
+    let i = low.indexOf(w);
+    while (i >= 0) {
+      if (i === 0 || !/[\p{L}\p{N}]/u.test(low[i - 1])) for (let j = i; j < i + w.length && j < on.length; j++) on[j] = true;
+      i = low.indexOf(w, i + 1);
+    }
+  }
+  const out: ReactNode[] = [];
+  let i = 0;
+  while (i < text.length) {
+    let j = i;
+    while (j < text.length && on[j] === on[i]) j++;
+    out.push(on[i] ? <mark key={i}>{text.slice(i, j)}</mark> : text.slice(i, j));
+    i = j;
+  }
+  return <>{out}</>;
 }
 
-// Anchored to the Questions toolbar button: a compact dropdown, using the exact previews
-// from the full Add to the task gallery. The full gallery remains available from + Add.
-export function QuestionDropdown({ anchor, commands, onPick, onClose }: { anchor: HTMLElement; commands: GalleryCmd[]; onPick: (key: string) => void; onClose: () => void }) {
-  const [query, setQuery] = useState('');
-  const [position, setPosition] = useState(() => questionPosition(anchor));
-  const byKey = useMemo(() => Object.fromEntries(commands.map(c => [c.key, c])), [commands]);
-  useEffect(() => {
-    const place = () => setPosition(questionPosition(anchor));
-    const outside = (event: MouseEvent) => {
-      const target = event.target as Node;
-      if (!anchor.contains(target) && !(target instanceof Element && target.closest('.question-pop'))) onClose();
-    };
-    const escape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') { event.preventDefault(); onClose(); anchor.focus(); }
-    };
-    window.addEventListener('resize', place);
-    window.addEventListener('scroll', place, true);
-    document.addEventListener('mousedown', outside);
-    document.addEventListener('keydown', escape);
-    return () => {
-      window.removeEventListener('resize', place);
-      window.removeEventListener('scroll', place, true);
-      document.removeEventListener('mousedown', outside);
-      document.removeEventListener('keydown', escape);
-    };
-  }, [anchor, onClose]);
-  const q = query.trim().toLowerCase();
-  const sections = QUESTION_SECTIONS.map(section => ({ ...section, items: section.keys.map(key => byKey[key]).filter(Boolean).filter(item => !q || `${item.label} ${item.hint} ${ABOUT[item.key] ?? ''}`.toLowerCase().includes(q)) })).filter(section => section.items.length);
-  return createPortal(
-    <div className="question-pop" role="dialog" aria-label="Add a question" style={position}>
-      <div className="question-pop-head">
-        <strong>Questions</strong>
-        <button type="button" className="icon-btn" aria-label="Close questions" onClick={onClose}>×</button>
-      </div>
-      <input aria-label="Search questions" value={query} onChange={event => setQuery(event.target.value)} placeholder="Find a question…" autoFocus />
-      <div className="question-pop-list">
-        {!sections.length && <p className="hint">No questions match.</p>}
-        {sections.map(section => <section key={section.title}>
-          <h3>{section.title}</h3>
-          <div className="question-pop-grid">
-          {section.items.map(item => <button type="button" key={item.key} className="question-pop-item" onClick={() => onPick(item.key)}>
-            <span className="gallery-pic" data-preview={item.key} aria-hidden="true">{PREVIEW[item.key]?.() ?? <Box label={item.label}><Sent>{item.hint}</Sent></Box>}</span>
-            <span className="question-pop-copy"><strong>{item.label}</strong><small>{item.hint}</small></span>
-          </button>)}
-          </div>
-        </section>)}
-      </div>
-    </div>, document.body,
-  );
-}
+const remember = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* fine */ } };
+const recall = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
 
-export function InsertGallery({ commands, onPick, onClose, onQuestions, sections: secs = SECTIONS, title = 'Add to the task' }: { commands: GalleryCmd[]; onPick: (key: string) => void; onClose: () => void; onQuestions?: () => void; sections?: Section[]; title?: string }) {
-  const [q, setQ] = useState('');
-  const byKey = useMemo(() => Object.fromEntries(commands.map((c) => [c.key, c])), [commands]);
+// ------------------------------------------------------------------ the window
+
+type View = { at: 'start' } | { at: 'group'; id: AddGroupId } | { at: 'kinds'; card: string; back: AddGroupId | 'start' };
+export type AddGoToRow = { id: string; run: () => void };
+
+export function InsertGallery({ commands, onPick, onClose, host = 'lesson', title, where, start, query: firstQuery = '', goto = [], suggest = null, blocked }: {
+  /** What can be added here (their keys and run). */
+  commands: GalleryCmd[];
+  onPick: (key: string) => void;
+  onClose: () => void;
+  host?: AddHost;
+  title?: string;
+  /** The line under the title: where the thing goes. */
+  where?: string;
+  /** Open on a group (the toolbar's Questions button opens Questions). */
+  start?: AddGroupId;
+  /** Words already typed (from the “/” menu). */
+  query?: string;
+  /** The Go to rows this place offers, and what each does. */
+  goto?: AddGoToRow[];
+  suggest?: { why: string; keys: string[] } | null;
+  /** Why a key can't go where the cursor is, or null. */
+  blocked?: (key: string) => string | null;
+}) {
+  const id = useId();
+  const keys = useMemo(() => new Set(commands.map((c) => c.key)), [commands]);
+  const has = (k: string) => keys.has(k);
+  const hide = hiddenGroups(host);
+  const cards = useMemo(() => ADD_CARDS.filter((c) => !hide.includes(c.group) && liveKinds(c, (k) => keys.has(k)).length), [keys]); // eslint-disable-line react-hooks/exhaustive-deps
+  const groups = ADD_GROUPS.filter((g) => !hide.includes(g.id) && cards.some((c) => c.group === g.id));
+  const [view, setView] = useState<View>(() => (start && groups.some((g) => g.id === start) ? { at: 'group', id: start } : { at: 'start' }));
+  const [q, setQ] = useState(firstQuery.replace(/^\s*\/+/, ''));
+  const [narrow, setNarrow] = useState<AddGroupId | null>(null);
+  const [active, setActive] = useState(0);
+  const [list, setList] = useState(() => recall('ll.addView') === 'list');
+  const [learner, setLearner] = useState(() => recall('ll.addLearner') === '1');
+  const [peek, setPeek] = useState<string | null>(null);
+  const [paperPeek, setPaperPeek] = useState(false);
   const [favs, setFavs] = useState<string[]>(() => favAdds());
   useEffect(() => onFavs(setFavs), []);
-  // Favourites first, when there are any.
-  const [section, setSection] = useState(() => (favAdds().some((k) => byKey[k]) ? -1 : 0));
-  const query = q.trim().toLowerCase();
-  const favSec: Section = { title: 'Favourites', blurb: 'The elements you starred. Star any element to keep it here.', keys: favs };
-  const sections = [favSec, ...secs].map((s) => ({ ...s, items: s.keys.map((k) => byKey[k]).filter(Boolean).map(c => c.key === 'activity-ranking' ? { ...c, label: 'Order and rank' } : c).filter((c) => !query || `${c.label} ${c.hint} ${ABOUT[c.key] ?? ''}`.toLowerCase().includes(query)) })).filter((s) => s.items.length);
-  // Some editors expose only a subset of the gallery. If the first group has no
-  // available commands, open the first populated group instead of an empty panel.
-  const selectedTitle = section === -1 ? 'Favourites' : secs[section]?.title;
-  const activeTitle = section === -1 || sections.some((s) => s.title === selectedTitle)
-    ? selectedTitle
-    : sections.find((s) => s.title !== 'Favourites')?.title;
-  const shown = query ? sections.filter((s) => s.title !== 'Favourites') : sections.filter((s) => s.title === activeTitle);
-  const closeOrSwitch = (e: ReactMouseEvent<HTMLDivElement>) => {
-    if (onQuestions) {
-      // A click on the Questions toolbar button lands on the gallery scrim.
-      // Look through the scrim so that this one click opens the intended menu.
-      e.currentTarget.style.pointerEvents = 'none';
-      const underneath = document.elementFromPoint(e.clientX, e.clientY);
-      e.currentTarget.style.pointerEvents = '';
-      if (underneath?.closest('button[aria-label="Questions"]')) {
-        onQuestions();
-        return;
-      }
-    }
-    onClose();
+  // Recently used changes only when the window opens.
+  const [recent] = useState(() => recentAdds().filter((k) => keys.has(k)).slice(0, 6));
+  const searchRef = useRef<HTMLInputElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const [focus, setFocus] = useState(0);
+  useEffect(() => { remember('ll.addView', list ? 'list' : 'pictures'); }, [list]);
+  useEffect(() => { remember('ll.addLearner', learner ? '1' : '0'); }, [learner]);
+
+  const gotoIds = goto.map((g) => g.id);
+  const found = useMemo(() => (q.trim() ? searchAdds(q, { has: (k) => keys.has(k), goto: gotoIds, hide }) : null), [q, keys]); // eslint-disable-line react-hooks/exhaustive-deps
+  const hits = found ? found.hits.filter((h) => !narrow || h.group === narrow) : [];
+  useEffect(() => setActive(0), [q, narrow]);
+  // A new page of the window (a card's kinds, or back): focus moves into it, so keys keep working.
+  const lastView = useRef(view);
+  useEffect(() => {
+    setFocus(0);
+    if (lastView.current === view) return;
+    lastView.current = view;
+    const el = document.activeElement;
+    if (el && el !== document.body && bodyRef.current?.closest('.wn')?.contains(el)) return;
+    window.requestAnimationFrame(() => (bodyRef.current?.querySelector<HTMLElement>('.add-back, .gallery-card[tabindex="0"]'))?.focus());
+  }, [view]);
+
+  const add = (key: string) => {
+    if (blocked?.(key)) return;
+    noteAdd(key);
+    onPick(key);
   };
-  return (
-    <Window
-      title={title} label={title} kicker="Add" size="xl" steady className="gallery" onClose={onClose} onOutsideClick={closeOrSwitch}
-      head={<div className="gallery-head">
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search, for example “match” or “listen”" aria-label="Search" autoFocus />
-        {onQuestions && <button type="button" className="btn small-btn" onClick={onQuestions}>Questions</button>}
-      </div>}>
-        <div className="gallery-body">
-          {query ? (
-            <nav className="gallery-nav" aria-label="Matches by group">
-              <span className="hint gallery-found">{shown.reduce((n, sec) => n + sec.items.length, 0) || 'No'} {shown.reduce((n, sec) => n + sec.items.length, 0) === 1 ? 'match' : 'matches'}</span>
-              {shown.map((sec) => (
-                <button key={sec.title} type="button" onClick={() => document.getElementById('gallery-sec-' + sec.title.replace(/\W+/g, '-'))?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
-                  {sec.title}
-                  <span className="hint">{sec.items.length}</span>
-                </button>
-              ))}
-              <button type="button" className="gallery-clear" onClick={() => setQ('')}>
-                Clear the search
-              </button>
-            </nav>
-          ) : (
-            <nav className="gallery-nav" aria-label="Groups">
-              <button type="button" className={'gallery-fav-nav' + (activeTitle === 'Favourites' ? ' on' : '')} onClick={() => setSection(-1)}>
-                <Star on />
-                Favourites
-                <span className="hint">{favs.filter((k) => byKey[k]).length}</span>
-              </button>
-              {secs.map((s, i) => !s.keys.some((k) => byKey[k]) ? null : (
-                <button key={s.title} type="button" className={activeTitle === s.title ? 'on' : ''} onClick={() => setSection(i)}>
-                  {s.title}
-                  <span className="hint">{s.keys.filter((k) => byKey[k]).length}</span>
-                </button>
-              ))}
-              <span className="hint gallery-tip">Tip: type / in the text for the quick menu.</span>
-            </nav>
-          )}
-          <div className="gallery-main">
-            {!shown.length && (section === -1 && !query ? <p className="hint gallery-nofav">Star the elements you use most, with the star on each card, and they appear here and first in the / menu.</p> : <p className="hint">Nothing matches “{q.trim()}”. Try another word, such as “gap”, “picture” or “speak”.</p>)}
-            {shown.map((s) => (
-              <section key={s.title} className="gallery-sec" id={'gallery-sec-' + s.title.replace(/\W+/g, '-')}>
-                <h3>{s.title}</h3>
-                <p className="hint">{s.blurb}</p>
-                <div className="gallery-grid">
-                  {s.items.map((c) => (
-                    <span key={c.key} className="gallery-cell">
-                      <button type="button" className="gallery-card" onClick={() => onPick(c.key)} title="Add this">
-                        <span className="gallery-pic" data-preview={c.key} aria-hidden="true">
-                          {PREVIEW[c.key]?.() ?? <Box label={c.label}><Sent>{c.hint}</Sent></Box>}
-                        </span>
-                        <span className="gallery-title">{c.label}</span>
-                        <span className="gallery-about">{ABOUT[c.key] ?? c.hint}</span>
-                      </button>
-                      <button type="button" className={'gallery-star' + (favs.includes(c.key) ? ' on' : '')} aria-pressed={favs.includes(c.key)} aria-label={favs.includes(c.key) ? `Remove ${c.label} from favourites` : `Add ${c.label} to favourites`} title={favs.includes(c.key) ? 'In your favourites' : 'Add to favourites'} onClick={() => toggleFav(c.key)}>
-                        <Star on={favs.includes(c.key)} />
-                      </button>
+  const usualKey = (c: AddCard) => liveKinds(c, has)[0]?.key ?? '';
+  const runHit = (h: AddHit | undefined) => {
+    if (!h) return;
+    if (h.type === 'goto') { goto.find((g) => g.id === h.goto.id)?.run(); return; }
+    add(h.key);
+  };
+  const hitName = (h: AddHit) => (h.type === 'goto' ? h.goto.name : h.kind ? `${h.card.name} · ${h.kind.name.charAt(0).toLowerCase() + h.kind.name.slice(1)}` : h.card.name);
+
+  const notHereLine = (c: AddCard) => `${c.name} goes in ${c.kinds.some((k) => k.key.startsWith('studio-') || k.key.startsWith('block-') || ['cite', 'reflist', 'h1', 'h2', 'h3', 'text', 'checklist', 'divider'].includes(k.key)) ? 'a document' : 'a lesson'}, not in ${host === 'document' ? 'a document' : host === 'message' ? 'a message' : 'a lesson'}.`;
+
+  // ---------------------------------------------------------------- keys
+
+  const onKey = (e: ReactKeyboardEvent<HTMLElement>) => {
+    const inSearch = e.target === searchRef.current;
+    if (e.key === 'Escape') {
+      if (q) { e.preventDefault(); setQ(''); setNarrow(null); searchRef.current?.focus(); return; }
+      if (view.at === 'kinds') { e.preventDefault(); setView(view.back === 'start' ? { at: 'start' } : { at: 'group', id: view.back }); return; }
+      return;
+    }
+    if (e.key === '/' && !inSearch && !(e.target as HTMLElement).isContentEditable && !(e.target instanceof HTMLInputElement)) {
+      e.preventDefault();
+      searchRef.current?.focus();
+    }
+  };
+  const onSearchKey = (e: ReactKeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter') { e.preventDefault(); if (q.trim()) runHit(hits[active]); return; }
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      if (q.trim()) setActive((a) => Math.min(hits.length - 1, a + 1));
+      else (bodyRef.current?.querySelector<HTMLElement>('[data-roving="0"], .add-pill, .gallery-card:not([tabindex="-1"])'))?.focus();
+      return;
+    }
+    if (e.key === 'ArrowUp' && q.trim()) { e.preventDefault(); setActive((a) => Math.max(0, a - 1)); }
+  };
+  // The grid is one Tab stop: arrow keys move between cards.
+  const onGridKey = (e: ReactKeyboardEvent<HTMLElement>, n: number) => {
+    if (!(e.target as HTMLElement).classList.contains('gallery-card')) return;
+    const grid = e.currentTarget;
+    const cols = Math.max(1, getComputedStyle(grid).gridTemplateColumns.split(' ').filter(Boolean).length);
+    const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowDown' ? (list ? 1 : cols) : e.key === 'ArrowUp' ? (list ? -1 : -cols) : e.key === 'Home' ? -Infinity : e.key === 'End' ? Infinity : 0;
+    if (!step) return;
+    e.preventDefault();
+    if (e.key === 'ArrowUp' && focus < (list ? 1 : cols)) { searchRef.current?.focus(); return; }
+    const next = step === Infinity ? n - 1 : step === -Infinity ? 0 : Math.max(0, Math.min(n - 1, focus + step));
+    setFocus(next);
+    window.requestAnimationFrame(() => grid.querySelectorAll<HTMLElement>('.gallery-card')[next]?.focus());
+  };
+
+  // ---------------------------------------------------------------- parts
+
+  const tags = (c: AddCard, key?: string) => {
+    const t = [c.who, paperWord(c, key)].filter(Boolean);
+    return t.length ? <span className="add-tags">{t.map((x) => <span key={x} className="add-tag">{x}</span>)}</span> : null;
+  };
+
+  /** A card (or a kind, on its card's page). */
+  const card = ({ c, kind, i, usual }: { c: AddCard; kind?: AddKind; i: number; usual?: boolean }) => {
+    const key = kind?.key ?? usualKey(c);
+    const kinds = liveKinds(c, has);
+    const name = kind ? kind.name : c.name;
+    const line = kind ? kind.line : c.line;
+    const no = blocked?.(key) ?? null;
+    const starred = favs.includes(key);
+    const lineId = `${id}-l-${key}`;
+    const stop = i === focus ? 0 : -1;
+    const label = kind ? addLabel(`${c.name} · ${name.charAt(0).toLowerCase() + name.slice(1)}`) : addLabel(c.name);
+    return (
+      <div className={'gallery-cell' + (no ? ' no' : '') + (kinds.length > 1 && !kind ? ' has-kinds' : '')} data-key={key} onMouseEnter={() => setPeek(key)}>
+        <button type="button" className="gallery-card" tabIndex={stop} aria-label={label} aria-describedby={lineId} aria-disabled={no ? true : undefined}
+          onFocus={() => { setFocus(i); setPeek(key); }} onClick={() => (no ? undefined : add(key))}>
+          <span className="gallery-pic" data-preview={key} aria-hidden="true">{addPicture(key)}</span>
+          {list && <span className="add-row-ic" aria-hidden="true"><UiIcon name={groupOf(c.group)?.icon ?? 'plus'} size={16} /></span>}
+          <span className="gallery-title">{name}{usual && <span className="add-usual">Usual</span>}</span>
+          <span className="gallery-about" id={lineId}>{no ? no : <>{!kind && tags(c)}{kind && kind.paper && <span className="add-tags"><span className="add-tag">{kind.paper}</span></span>}{line}</>}</span>
+          {list && <span className="add-row-sp">{screenAndPaper(c, key)}</span>}
+        </button>
+        {!kind && kinds.length > 1 && (
+          <button type="button" className="add-kinds-pill" tabIndex={stop} aria-label={`${c.name}: choose from ${kinds.length} kinds`} onFocus={() => setFocus(i)} onClick={() => setView({ at: 'kinds', card: c.id, back: view.at === 'group' ? view.id : 'start' })}>
+            {kinds.length} kinds <Chevron side size={11} />
+          </button>
+        )}
+        <button type="button" className={'gallery-star' + (starred ? ' on' : '')} tabIndex={stop} aria-pressed={starred} aria-label={`${label} to favourites`.replace(/^Add /, 'Add ')} data-tip={starred ? 'In your favourites' : 'Add to favourites'} onFocus={() => setFocus(i)} onClick={() => toggleFav(key)}>
+          <Star on={starred} />
+        </button>
+      </div>
+    );
+  };
+  const grid = (items: { c: AddCard; kind?: AddKind; usual?: boolean }[], label: string) => (
+    <div className={'add-grid' + (list ? ' is-list' : '')} role="group" aria-label={label} onKeyDown={(e) => onGridKey(e, items.length)}>
+      {items.map((it, i) => <Fragment key={it.kind?.key ?? it.c.id}>{card({ c: it.c, kind: it.kind, usual: it.usual, i })}</Fragment>)}
+    </div>
+  );
+  const pill = (key: string, star?: boolean) => {
+    const c = cardOfKey(key);
+    if (!c) return null;
+    return (
+      <button type="button" key={key} className="add-pill" onClick={() => add(key)} disabled={!!blocked?.(key)} data-tip={blocked?.(key) ?? undefined}>
+        {star && <Star on />}{addName(key, c.name)}
+      </button>
+    );
+  };
+
+  // ---------------------------------------------------------------- what the right side shows
+
+  const switches = (
+    <span className="add-switches">
+      <span className="add-seg" role="group" aria-label="Show as">
+        <button type="button" aria-pressed={!list} onClick={() => setList(false)}>Pictures</button>
+        <button type="button" aria-pressed={list} onClick={() => setList(true)}>List</button>
+      </span>
+      <button type="button" className={'add-eye' + (learner ? ' on' : '')} aria-pressed={learner} onClick={() => setLearner((v) => !v)} data-tip="See it as learners do"><Eye /> As a learner</button>
+    </span>
+  );
+
+  let body: ReactNode;
+  let peekKeys: string[] = [];
+  if (found) {
+    const count = hits.length;
+    peekKeys = hits.filter((h) => h.type === 'card').map((h) => (h as { key: string }).key);
+    body = (
+      <section className="add-search-results" aria-label="Matches">
+        {count > 0 ? (
+          <>
+            {found.didYouMean && <p className="add-dym">Did you mean <button type="button" className="add-chip" onClick={() => setQ(found.didYouMean!)}>{found.didYouMean}</button>?</p>}
+            <ul className="add-results" role="listbox" aria-label="Matches" id={id + '-results'}>
+              {hits.map((h, i) => {
+                const name = hitName(h);
+                const key = h.type === 'card' ? h.key : 'goto-' + h.goto.id;
+                const no = h.type === 'card' ? blocked?.(h.key) ?? null : null;
+                return (
+                  <li key={key + i} role="option" id={`${id}-r-${i}`} aria-selected={i === active} className={'add-result' + (i === active ? ' on' : '') + (no ? ' no' : '') + (h.type === 'goto' ? ' is-goto' : '')}
+                    aria-label={h.type === 'goto' ? `Go to ${h.goto.name}` : addLabel(name)}
+                    onMouseEnter={() => { setActive(i); if (h.type === 'card') setPeek(h.key); }} onMouseDown={(e) => e.preventDefault()} onClick={() => runHit(h)}>
+                    <span className="add-row-ic" aria-hidden="true">{h.type === 'goto' ? <Arrow /> : <UiIcon name={groupOf(h.group)?.icon ?? 'plus'} size={16} />}</span>
+                    <span className="add-result-text">
+                      <b>{h.type === 'goto' && <span className="add-goto">Go to </span>}<Marked text={name} words={found.words} /></b>
+                      <small>{no ?? (h.type === 'card' && h.also ? <>Also called <Marked text={h.also} words={found.words} /></> : h.type === 'goto' ? h.goto.line : h.kind ? h.kind.line : h.card.line)}</small>
                     </span>
-                  ))}
-                </div>
-              </section>
-            ))}
+                    <span className="add-result-group">{h.type === 'goto' ? 'Elsewhere' : groupOf(h.group)?.name}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          </>
+        ) : (
+          <div className="add-none">
+            <p><b>No matches for “{q.trim()}”.</b> Try a shorter word, such as “gap”, “picture” or “speak”, or choose a group on the left.</p>
+            {found.notHere.slice(0, 2).map((c) => <p key={c.id} className="hint">{notHereLine(c)}</p>)}
+            <p className="add-try-row">{['gap', 'picture', 'speak'].map((w) => <button key={w} type="button" className="add-chip" onClick={() => { setQ(w); searchRef.current?.focus(); }}>{w}</button>)}</p>
+            <button type="button" className="btn small-btn" onClick={() => { setQ(''); setNarrow(null); searchRef.current?.focus(); }}>Clear the search</button>
           </div>
-        </div>
-    </Window>
+        )}
+      </section>
+    );
+  } else if (view.at === 'kinds') {
+    const c = ADD_CARDS.find((x) => x.id === view.card)!;
+    const kinds = liveKinds(c, has);
+    const backName = view.back === 'start' ? 'Start here' : groupOf(view.back)?.name ?? 'Back';
+    peekKeys = kinds.map((k) => k.key);
+    body = (
+      <section className="add-sec" aria-label={c.name}>
+        <button type="button" className="add-back" onClick={() => setView(view.back === 'start' ? { at: 'start' } : { at: 'group', id: view.back })}><Chevron side size={12} className="add-back-chev" /> {backName}</button>
+        <header className="add-gh"><span><h3>{c.name}</h3><p>Choose a kind.</p></span>{switches}</header>
+        {grid(kinds.map((k, i) => ({ c, kind: k, usual: i === 0 })), c.name)}
+      </section>
+    );
+  } else if (view.at === 'group') {
+    const g = groupOf(view.id)!;
+    const items = cards.filter((c) => c.group === view.id);
+    peekKeys = items.map(usualKey);
+    const see = g.seeGroup && groups.some((x) => x.id === g.seeGroup) ? g.seeGroup : '';
+    body = (
+      <section className="add-sec" aria-labelledby={id + '-gh'}>
+        <header className="add-gh"><span><h3 id={id + '-gh'}>{g.name}</h3><p>{g.line}</p></span>{switches}</header>
+        {grid(items.map((c) => ({ c })), g.name)}
+        {g.see && see && <p className="add-see"><button type="button" className="link-btn" onClick={() => setView({ at: 'group', id: see as AddGroupId })}>{g.see}</button></p>}
+      </section>
+    );
+  } else {
+    const every = everyday(host).filter((c) => cards.includes(c));
+    const favKeys = favs.filter((k) => keys.has(k) && cardOfKey(k));
+    const sugg = suggest?.keys.filter((k) => keys.has(k)).slice(0, 4) ?? [];
+    peekKeys = every.map(usualKey);
+    body = (
+      <section className="add-sec add-start" aria-label="Start here">
+        <p className="add-try-row"><span className="add-try">Try</span>{TRY_WORDS[host].map((w) => <button key={w} type="button" className="add-chip" onClick={() => { setQ(w); searchRef.current?.focus(); }}>{w}</button>)}</p>
+        {favKeys.length > 0 && <div className="add-shelf"><h3>Your favourites</h3><div className="add-pills">{favKeys.map((k) => pill(k, true))}</div></div>}
+        {recent.length > 0 && <div className="add-shelf"><h3>Recently used</h3><div className="add-pills">{recent.map((k) => pill(k))}</div></div>}
+        {sugg.length > 0 && <div className="add-shelf"><h3>Suggested here <small>{suggest!.why}</small></h3><div className="add-pills">{sugg.map((k) => pill(k))}</div></div>}
+        <header className="add-gh"><span><h3>Everyday</h3><p>{host === 'document' ? 'What most documents need.' : host === 'message' ? 'What you add most often.' : 'What most lessons need.'}</p></span>{switches}</header>
+        {grid(every.map((c) => ({ c })), 'Everyday')}
+        {!favKeys.length && <p className="hint add-star-hint">Star what you use most. It stays here, and comes first when you type /.</p>}
+      </section>
+    );
+  }
+
+  // As a learner: the card under the pointer or the focus.
+  const shownKey = peek && peekKeys.includes(peek) ? peek : found ? (hits[active]?.type === 'card' ? (hits[active] as { key: string }).key : peekKeys[0]) : peekKeys[focus] ?? peekKeys[0];
+  const pc = shownKey ? cardOfKey(shownKey) : undefined;
+  const pk = shownKey ? kindOfKey(shownKey) : undefined;
+  const pkinds = pc ? liveKinds(pc, has) : [];
+  const learnerCol = learner && pc && shownKey ? (
+    <aside className="add-learner" aria-label="As a learner">
+      <span className="add-seg" role="group" aria-label="Show it">
+        <button type="button" aria-pressed={!paperPeek} onClick={() => setPaperPeek(false)}>Screen</button>
+        <button type="button" aria-pressed={paperPeek} onClick={() => setPaperPeek(true)}>Paper</button>
+      </span>
+      <span className={'gallery-pic add-learner-pic' + (paperPeek ? ' is-paper' : '')} aria-hidden="true">{addPicture(shownKey)}</span>
+      <b className="add-learner-name">{addName(shownKey, pc.name)}</b>
+      <p>{pkinds.length > 1 && pk && pkinds[0].key !== shownKey ? pk.line : pc.line}</p>
+      <dl>
+        <dt>On screen</dt><dd>{paperWord(pc, shownKey) === 'Paper only' ? 'Doesn’t show on screen.' : 'As in the picture.'}</dd>
+        <dt>On paper</dt><dd>{paperWord(pc, shownKey) === 'Screen only' ? 'Doesn’t print.' : pc.onPaper}</dd>
+        {pc.words.length > 0 && <><dt>Also called</dt><dd>{[...pc.old, ...pc.words].slice(0, 3).join(', ')}</dd></>}
+        {pkinds.length > 1 && <><dt>Kinds</dt><dd>{pkinds.map((k) => k.name).join(', ')}</dd></>}
+      </dl>
+      <button type="button" className="fb-add" onClick={() => add(shownKey)} disabled={!!blocked?.(shownKey)}>{addLabel(addName(shownKey, pc.name))}</button>
+    </aside>
+  ) : null;
+
+  // ---------------------------------------------------------------- the rail and the search bar
+
+  const counts = new Map<AddGroupId, number>();
+  if (found) for (const h of found.hits) counts.set(h.group, (counts.get(h.group) ?? 0) + 1);
+  const rail = [
+    { k: 'start', label: 'Start here', icon: 'star', about: found ? (found.hits.length ? 'All matches' : 'No matches') : 'Everyday and your favourites' },
+    ...groups.map((g) => ({ k: g.id, label: g.name, icon: g.icon, sep: g.id === 'teacher', about: found ? (counts.get(g.id) ? `${counts.get(g.id)} ${counts.get(g.id) === 1 ? 'match' : 'matches'}` : 'No matches') : g.rail })),
+  ];
+  const railValue = found ? narrow ?? 'start' : view.at === 'group' ? view.id : view.at === 'kinds' ? ADD_CARDS.find((c) => c.id === view.card)?.group ?? 'start' : 'start';
+  const onRail = (k: string) => {
+    if (found) { setNarrow(k === 'start' ? null : (k as AddGroupId)); return; }
+    setView(k === 'start' ? { at: 'start' } : { at: 'group', id: k as AddGroupId });
+  };
+  const n = found?.hits.length ?? 0;
+  const best = hits[active];
+  const status = !found ? '' : !hits.length ? `No matches for “${q.trim()}”.` : `${hits.length} ${hits.length === 1 ? 'match' : 'matches'} for “${q.trim()}”. Enter ${best?.type === 'goto' ? 'goes to' : 'adds'} ${best ? hitName(best) : ''}.`;
+  const search = (
+    <div className={'add-bar' + (q ? ' typing' : '')}>
+      <label htmlFor={id + '-q'} className="sr">Search what you can add</label>
+      <span className="add-bar-mag"><Magnifier /></span>
+      <input ref={searchRef} id={id + '-q'} type="search" enterKeyHint="search" spellCheck={false} autoComplete="off" autoCorrect="off" autoCapitalize="off" data-autofocus
+        placeholder="Search what you can add" value={q} aria-describedby={id + '-qd'} aria-controls={found ? id + '-results' : undefined} aria-activedescendant={found && hits.length ? `${id}-r-${active}` : undefined}
+        onChange={(e) => setQ(e.target.value.replace(/^\/+/, ''))} onKeyDown={onSearchKey} />
+      <span id={id + '-qd'} className="sr">Results appear as you type. Enter adds the first.</span>
+      {!q && <kbd className="add-bar-key" aria-hidden="true">/</kbd>}
+      {q && <span className="add-bar-count" aria-hidden="true">{n ? `${hits.length} ${hits.length === 1 ? 'match' : 'matches'}` : 'No matches'}</span>}
+      {q && <button type="button" className="add-bar-clear" aria-label="Clear the search" onClick={() => { setQ(''); setNarrow(null); searchRef.current?.focus(); }}><Cross /></button>}
+    </div>
+  );
+
+  return (
+    <AddWindow
+      title={title ?? ADD_TITLE[host]}
+      kicker={null}
+      sub={where}
+      size="large"
+      search={search}
+      sources={rail}
+      source={railValue}
+      onSource={onRail}
+      onClose={onClose}
+      railLabel="Groups"
+      railFoot={<p className="aw-hint">Tip: type / in your text to add without opening this window.</p>}
+      onKey={onKey}
+      className={'add-things' + (learner ? ' with-learner' : '') + (list ? ' as-list' : '')}
+      status={status}
+    >
+      <div className="add-body" ref={bodyRef}>
+        <div className="add-main">{body}</div>
+        {learnerCol}
+      </div>
+    </AddWindow>
   );
 }

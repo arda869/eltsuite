@@ -237,7 +237,7 @@ export function Window({ title, kicker, sub, icon, color, label, onClose, closeD
 
 // ------------------------------------------------------------------ the rail of sections or sources
 
-export type WinPlace<K extends string> = { k: K; label: string; about?: string; icon?: string; disabled?: boolean };
+export type WinPlace<K extends string> = { k: K; label: string; about?: string; icon?: string; disabled?: boolean; /** A hairline above it (a set apart group). */ sep?: boolean };
 
 /** The list down the left of a picker window or a steady dialog: one line each saying what it holds.
  * Up and Down (and Home, End) move and choose; it is a vertical tab list. `slim`: icons over short
@@ -266,7 +266,7 @@ export function WinRail<K extends string>({ items, value, onChange, label, numbe
       move(step);
     }}>
       {items.map((s, i) => (
-        <button key={s.k} type="button" role="tab" id={tabIdFor ? tabIdFor(s.k) : idFor ? idFor(s.k) + '-tab' : undefined} aria-controls={idFor ? idFor(s.k) : undefined} aria-selected={s.k === value} tabIndex={s.k === value ? 0 : -1} disabled={s.disabled} aria-label={s.about ? s.label : undefined} aria-describedby={s.about ? `${aboutId}-${i}` : undefined} className={'wn-ri' + (s.k === value ? ' on' : '')} onClick={() => onChange(s.k)}>
+        <button key={s.k} type="button" role="tab" id={tabIdFor ? tabIdFor(s.k) : idFor ? idFor(s.k) + '-tab' : undefined} aria-controls={idFor ? idFor(s.k) : undefined} aria-selected={s.k === value} tabIndex={s.k === value ? 0 : -1} disabled={s.disabled} aria-label={s.about ? s.label : undefined} aria-describedby={s.about ? `${aboutId}-${i}` : undefined} className={'wn-ri' + (s.k === value ? ' on' : '') + (s.sep ? ' sep' : '')} onClick={() => onChange(s.k)}>
           {numbered ? <span className="wn-ri-n" aria-hidden="true">{i + 1}</span> : s.icon ? <span className="wn-ri-ic" aria-hidden="true"><UiIcon name={s.icon} size={slim ? 20 : 17} /></span> : null}
           <span className="wn-ri-t"><b>{s.label}</b>{s.about && <small id={`${aboutId}-${i}`}>{s.about}</small>}</span>
         </button>
