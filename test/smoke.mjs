@@ -4127,7 +4127,7 @@ const J = {
     const title = d.locator('input.dp-title');
     await title.fill('Sound notes');
     await title.press('Enter');
-    const compact = await title.evaluate((el) => el.getBoundingClientRect().width < el.parentElement.getBoundingClientRect().width);
+    const compact = await title.evaluate((el) => el.getBoundingClientRect().width < el.closest('.dp-bar').getBoundingClientRect().width / 2);
     if (!compact) throw new Error('The title input stretches across its header.');
     const text = d.getByRole('textbox', { name: 'Document text', exact: true });
     await text.click();
@@ -4347,7 +4347,7 @@ const J = {
     const title = d.locator('input.dp-title');
     await title.fill('Sound notes');
     await title.press('Enter');
-    const compact = await title.evaluate((el) => el.getBoundingClientRect().width < el.parentElement.getBoundingClientRect().width);
+    const compact = await title.evaluate((el) => el.getBoundingClientRect().width < el.closest('.dp-bar').getBoundingClientRect().width / 2);
     if (!compact) throw new Error('The title input stretches across its header.');
     const text = d.getByRole('textbox', { name: 'Document text', exact: true });
     await text.click();
