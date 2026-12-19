@@ -1,5 +1,4 @@
 import {isActivityPicture,resolveActivityPicture} from '../communicative/privatePictures';
-import { NoCorrectAnswer } from './NoCorrectAnswer';
 import { NSelect, Select } from '../components/Select';
 import { tell } from '../lib/ask';
 import { mergeAttributes, Node } from '@tiptap/core';
@@ -16,12 +15,10 @@ import { ArchivePicker, PIC_SIZES, type PicSize } from './Picture';
 import { isLearnerEmail } from '../lib/learners';
 import { useNotebook } from '../lib/notebook';
 import { useEditorClass } from './context';
-import { NoteFields } from './NoteFields';
-import { Grip } from './nodes';
-import { ExampleToggle } from './ExampleToggle';
 import { PIC_QUALITY, shrinkPicture as shrink, type PicQuality } from '../lib/picturePrepare';
 import { pairedCrosswordFromWords } from '../communicative/TeamGameSettings';
-import { deleteWithUndo } from './deleteWithUndo';
+import { registerElement } from './elementKinds';
+import { ElementPanel, PNotes } from './ElementPanel';
 export { PIC_QUALITY, preparePicture } from '../lib/picturePrepare';
 export type { PicQuality } from '../lib/picturePrepare';
 
@@ -654,7 +651,7 @@ function NotebookWordPicker({ classId, onPick, onClose }: { classId: string; onP
 }
 
 function PackView(props: NodeViewProps) {
-  const { node, updateAttributes, deleteNode, editor, getPos, selected } = props;
+  const { node, updateAttributes, editor, getPos, selected } = props;
   const kind = node.attrs.kind as PackKind;
   const d: Data = node.attrs.data ?? newPackData(kind);
   const set = (p: Data) => updateAttributes({ data: { ...d, ...p } });
@@ -670,19 +667,10 @@ function PackView(props: NodeViewProps) {
   const makePaired = () => { const at = pairedAt(); if (at !== null) editor.chain().focus().insertContentAt(at, [pairedCrosswordFromWords(d.words ?? []), { type: 'paragraph' }]).run(); };
   return (
     <NodeViewWrapper className={'block-node q-block pq-node' + (selected ? ' is-selected' : '')} contentEditable={false} data-kind={kind}>
-      <div className={'mcq-tools' + (node.attrs.example ? ' is-example' : '')}>
-        <Grip editor={editor} getPos={getPos} />
-        <span className="block-label">{PACK_LABELS[kind]}</span>
-        {kind !== 'speaking' && <ExampleToggle on={!!node.attrs.example} onChange={(v) => updateAttributes({ example: v })} />}
-        <button type="button" onClick={() => deleteWithUndo(deleteNode, editor)}>
-          Delete
-        </button>
-      </div>
       <div className="pq-edit">
         <Editor kind={kind} d={d} set={set} />
         {pairedAt() !== null && <div className="pq-row pq-paired"><button type="button" className="btn small-btn" onClick={makePaired}>Make a paired crossword</button><span className="hint">Adds a Paired crossword below with these words. Learner A gets the across words and learner B the down words.</span></div>}
       </div>
-      {kind !== 'speaking' && <><NoCorrectAnswer on={!!node.attrs.noCorrectAnswer} onChange={v => updateAttributes({ noCorrectAnswer: v })} /><NoteFields hint={node.attrs.hint ?? ''} feedback={node.attrs.feedback ?? ''} onSave={(p) => updateAttributes(p)} /></>}
     </NodeViewWrapper>
   );
 }
@@ -700,3 +688,11 @@ export const PackNode = Node.create({
 });
 
 export const newPack = (kind: PackKind) => ({ type: 'pq', attrs: { id: newId(), kind, data: newPackData(kind) } });
+
+registerElement('pq', {
+  name: (n) => PACK_LABELS[n.attrs.kind as PackKind] ?? 'Question',
+  example: (n) => n.attrs.kind !== 'speaking',
+  noAnswer: (n) => n.attrs.kind !== 'speaking',
+  hasPanel: (n) => n.attrs.kind !== 'speaking',
+  Panel: ({ node, update }) => <ElementPanel help={<PNotes hint={node.attrs.hint ?? ''} feedback={node.attrs.feedback ?? ''} update={update} />} />,
+});

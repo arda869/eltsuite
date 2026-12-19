@@ -1,11 +1,9 @@
-import { NSelect } from '../components/Select';
 import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
 import { useRef, useState } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { Grip } from './nodes';
 import { newId } from '../lib/tasks';
-import { deleteWithUndo } from './deleteWithUndo';
+import { registerElement } from './elementKinds';
 
 // A timeline for teaching tenses: a line from the past to the future with NOW on it, and
 // marks on it: a single event (×), a point, an action in progress (a wavy line), a period
@@ -164,7 +162,7 @@ export function TimelineFigure({ a }: { a: TlAttrs }) {
   );
 }
 
-function TimelineView({ node, updateAttributes, deleteNode, editor, getPos, selected }: NodeViewProps) {
+function TimelineView({ node, updateAttributes, selected }: NodeViewProps) {
   const a = node.attrs as TlAttrs;
   const [sel, setSel] = useState<string | null>(null);
   const [drag, setDrag] = useState<TlAttrs | null>(null);
@@ -207,24 +205,6 @@ function TimelineView({ node, updateAttributes, deleteNode, editor, getPos, sele
   const stop = (e: React.KeyboardEvent) => e.stopPropagation();
   return (
     <NodeViewWrapper className={'block-node tl-node' + (selected ? ' is-selected' : '')} contentEditable={false}>
-      <div className="mcq-tools">
-        <Grip editor={editor} getPos={getPos} />
-        <span className="block-label">Timeline</span>
-        <NSelect className="tl-preset" value="" onChange={(e) => {
-          const p = PRESETS.find((x) => x.k === e.target.value);
-          if (p) (updateAttributes({ title: p.title, sentence: p.sentence, now: 600, items: p.items.map((x) => ({ ...x, id: newId(), side: x.side ?? 'above', color: x.color ?? 'accent' })) }), setSel(null));
-        }} aria-label="Start from a tense">
-          <option value="">Start from a tense…</option>
-          {PRESETS.map((p) => (
-            <option key={p.k} value={p.k}>
-              {p.label}
-            </option>
-          ))}
-        </NSelect>
-        <button type="button" className="remove" style={{ marginLeft: 'auto' }} onClick={() => deleteWithUndo(deleteNode, editor)}>
-          Delete
-        </button>
-      </div>
       <input aria-label="Title, for example: Present perfect" className="tl-title-in" value={a.title} placeholder="Title, for example: Present perfect" onChange={(e) => updateAttributes({ title: e.target.value })} onKeyDown={stop} />
       <div className="tl-add" role="toolbar" aria-label="Add to the timeline">
         {KINDS.map((k) => (
@@ -292,4 +272,20 @@ export const TimelineNode = Node.create({
   parseHTML: () => [{ tag: 'div[data-timeline]' }],
   renderHTML: ({ HTMLAttributes }) => ['div', mergeAttributes(HTMLAttributes, { 'data-timeline': '' })],
   addNodeView: () => ReactNodeViewRenderer(TimelineView),
+});
+
+registerElement('timeline', {
+  name: 'Timeline',
+  choices: ({ update }) => [
+    {
+      type: 'select',
+      label: 'Start from a tense',
+      value: '',
+      options: [{ value: '', label: 'Start from a tense…' }, ...PRESETS.map((p) => ({ value: p.k, label: p.label }))],
+      set: (v) => {
+        const p = PRESETS.find((x) => x.k === v);
+        if (p) update({ title: p.title, sentence: p.sentence, now: 600, items: p.items.map((x) => ({ ...x, id: newId(), side: x.side ?? 'above', color: x.color ?? 'accent' })) });
+      },
+    },
+  ],
 });

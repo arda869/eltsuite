@@ -2,8 +2,7 @@ import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
 import { TextSelection } from '@tiptap/pm/state';
 import type { CSSProperties } from 'react';
-import { Grip } from './nodes';
-import { deleteWithUndo } from './deleteWithUndo';
+import { registerElement } from './elementKinds';
 
 // A dialogue: lines said by A and B (or by named people). Each line can hold gaps, choices and
 // anything else that sits in a sentence. One line under the other, or the speakers side by side.
@@ -17,7 +16,7 @@ export const speakerVars = (speakers: string[]) => {
   return { ...Object.fromEntries(list.map((s, i) => [`--s${i}`, JSON.stringify(s || ' ')])), '--dw': longest <= 2 ? '28px' : `calc(${longest} * .55em + 18px)` } as CSSProperties;
 };
 
-function DialogueView({ node, updateAttributes, deleteNode, editor, getPos }: NodeViewProps) {
+function DialogueView({ node, updateAttributes, editor }: NodeViewProps) {
   const speakers: string[] = Array.isArray(node.attrs.speakers) && node.attrs.speakers.length ? node.attrs.speakers : ['A', 'B'];
   const layout: DialogueLayout = node.attrs.layout === 'side' ? 'side' : 'stacked';
   const setSpeaker = (i: number, v: string) => updateAttributes({ speakers: speakers.map((s, k) => (k === i ? v : s)) });
@@ -37,8 +36,6 @@ function DialogueView({ node, updateAttributes, deleteNode, editor, getPos }: No
     <NodeViewWrapper className={'dialogue-node'}>
       {editor.isEditable && (
         <div className="dlg-tools" contentEditable={false}>
-          <Grip editor={editor} getPos={getPos} />
-          <span className="pop-type">Dialogue</span>
           <span className="dlg-names">
             {speakers.map((s, i) => (
               <span key={i} className="dlg-name">
@@ -56,21 +53,6 @@ function DialogueView({ node, updateAttributes, deleteNode, editor, getPos }: No
               </button>
             )}
           </span>
-          <span className="seg small-seg" role="radiogroup" aria-label="Layout">
-            {(
-              [
-                ['stacked', 'One under the other'],
-                ['side', 'Side by side'],
-              ] as const
-            ).map(([k, l]) => (
-              <button key={k} type="button" role="radio" aria-checked={layout === k} className={layout === k ? 'on' : ''} onClick={() => updateAttributes({ layout: k })}>
-                {l}
-              </button>
-            ))}
-          </span>
-          <button type="button" className="remove" onClick={() => deleteWithUndo(deleteNode, editor)}>
-            Delete
-          </button>
         </div>
       )}
       <div className={'dialogue layout-' + layout + ' n' + speakers.length} style={speakerVars(speakers)} onMouseDown={onClick}>
@@ -154,4 +136,12 @@ export const newDialogue = () => ({
   type: 'dialogue',
   attrs: { speakers: ['A', 'B'], layout: 'stacked' },
   content: [{ type: 'dialogueLine', attrs: { who: 0 } }],
+});
+
+registerElement('dialogue', {
+  name: 'Dialogue',
+  within: true,
+  choices: ({ node, update }) => [
+    { type: 'seg', label: 'Layout', value: node.attrs.layout === 'side' ? 'side' : 'stacked', options: [{ value: 'stacked', label: 'One under the other' }, { value: 'side', label: 'Side by side' }], set: (v) => update({ layout: v }) },
+  ],
 });

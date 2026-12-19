@@ -2,6 +2,7 @@ import { mergeAttributes, Node } from '@tiptap/core';
 import type { Editor } from '@tiptap/react';
 import { useEffect, useRef, useState } from 'react';
 import { composing } from '../lib/keys';
+import { registerElement } from './elementKinds';
 
 // @tags for the teacher or a learner. The tagged person sees their tag highlighted.
 export const TEACHER_TAG = 'teacher';
@@ -116,3 +117,5 @@ export function MentionMenu({ menu }: { menu: ReturnType<typeof useMentionMenu> 
     </div>
   );
 }
+
+registerElement('mention', { name: 'Mention' });

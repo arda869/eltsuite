@@ -1,9 +1,8 @@
-import { NSelect } from '../components/Select';
 import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { Grip } from './nodes';
-import { deleteWithUndo } from './deleteWithUndo';
+import { registerElement, type ElementProps } from './elementKinds';
+import { ElementPanel, PSeg } from './ElementPanel';
 
 // A container for reading texts and model answers, shown in one of several styles.
 
@@ -171,7 +170,7 @@ function useCaretInside(editor: NodeViewProps['editor'], getPos: NodeViewProps['
   return inside;
 }
 
-function TextBoxView({ node, updateAttributes, deleteNode, selected, editor, getPos }: NodeViewProps) {
+function TextBoxView({ node, updateAttributes, selected, editor, getPos }: NodeViewProps) {
   const attrs = node.attrs as BoxAttrs;
   const caret = useCaretInside(editor, getPos, node);
   // With no room above the box (it is first in the task, right under the formatting bar), its
@@ -188,69 +187,6 @@ function TextBoxView({ node, updateAttributes, deleteNode, selected, editor, get
   useLayoutEffect(() => { if (selected || caret) room(); }, [selected, caret]);
   return (
     <NodeViewWrapper ref={wrap} onFocus={room} className={'tbox-node' + (selected ? ' is-selected' : '') + (caret ? ' has-caret' : '') + (below ? ' tools-below' : '')}>
-      <div className="tbox-tools" contentEditable={false}>
-        <Grip editor={editor} getPos={getPos} />
-        <span className="pop-type">{attrs.style === 'info' ? 'Information box' : 'Text box'}</span>
-        <NSelect value={attrs.style} onChange={(e) => updateAttributes({ style: e.target.value })} aria-label="Style">
-          {BOX_STYLES.map((s) => (
-            <option key={s.key} value={s.key}>
-              {s.label}
-            </option>
-          ))}
-        </NSelect>
-        {attrs.style === 'info' && (
-          <span className="symbols" role="radiogroup" aria-label="Symbol">
-            {['', ...SYMBOLS].map((sy) => (
-              <button key={sy || 'none'} type="button" role="radio" aria-checked={(attrs.symbol ?? '') === sy} className={(attrs.symbol ?? '') === sy ? 'on' : ''} onClick={() => updateAttributes({ symbol: sy })} title={sy ? `Symbol ${sy}` : 'No symbol'}>
-                {sy || '–'}
-              </button>
-            ))}
-          </span>
-        )}
-        {(
-          <span className="tone-label">Colour</span>
-        )}
-        {(
-          <span className="tones" role="radiogroup" aria-label="Colour">
-            {BOX_TONES.map((t) => (
-              <button key={t.key} type="button" role="radio" aria-checked={attrs.tone === t.key} title={t.label} className={attrs.tone === t.key ? 'on' : ''} style={{ background: t.bg }} onClick={() => updateAttributes({ tone: t.key })} />
-            ))}
-          </span>
-        )}
-        {['box', 'paper', 'browser', 'email', 'notebook'].includes(attrs.style) && (
-          <NSelect value={attrs.numbering ?? 'none'} onChange={(e) => updateAttributes({ numbering: e.target.value })} aria-label="Numbering" title="Numbering for reading texts">
-            <option value="none">No numbering</option>
-            <option value="paras">Paragraph letters</option>
-            <option value="lines">Line numbers</option>
-          </NSelect>
-        )}
-        {!['speech', 'message'].includes(attrs.style) && (
-          <span className="seg small-seg" role="radiogroup" aria-label="Width">
-            {(
-              [
-                ['full', 'Full width'],
-                ['fit', 'Fit the text'],
-              ] as const
-            ).map(([k, l]) => (
-              <button key={k} type="button" role="radio" aria-checked={(attrs.width ?? 'full') === k} className={(attrs.width ?? 'full') === k ? 'on' : ''} onClick={() => updateAttributes({ width: k })} title={k === 'full' ? 'The box reaches the right edge of the page' : 'The box is only as wide as what’s in it'}>
-                {l}
-              </button>
-            ))}
-          </span>
-        )}
-        {(attrs.style === 'speech' || attrs.style === 'message') && (
-          <span className="seg small-seg" role="radiogroup" aria-label="Bubble side">
-            {(['left', 'right'] as const).map((sd) => (
-              <button key={sd} type="button" role="radio" aria-checked={(attrs.side ?? 'left') === sd} className={(attrs.side ?? 'left') === sd ? 'on' : ''} onClick={() => updateAttributes({ side: sd })}>
-                {sd === 'left' ? 'From the left' : 'From the right'}
-              </button>
-            ))}
-          </span>
-        )}
-        <button type="button" className="remove" onClick={() => deleteWithUndo(deleteNode, editor)}>
-          Delete
-        </button>
-      </div>
       <BoxFrame attrs={attrs} editable onMeta={(p) => updateAttributes(p)}>
         <NodeViewContent className="tbox-content" />
       </BoxFrame>
@@ -284,4 +220,55 @@ export const newTextBox = (style: BoxStyle = 'box', tone: BoxTone = 'grey', labe
   type: 'textBox',
   attrs: { style, tone, label, meta: '', side: 'left', symbol },
   content: [{ type: 'paragraph' }],
+});
+
+// The box's Settings: its look. The style is chosen in its bar.
+function TextBoxPanel({ node, update }: ElementProps) {
+  const attrs = node.attrs as BoxAttrs;
+  return (
+    <ElementPanel
+      look={
+        <>
+          {attrs.style === 'info' && (
+            <div className="el-field">
+              <span className="el-label">Symbol</span>
+              <span className="el-seg" role="radiogroup" aria-label="Symbol">
+                {['', ...SYMBOLS].map((sy) => (
+                  <button key={sy || 'none'} type="button" role="radio" aria-checked={(attrs.symbol ?? '') === sy} className={(attrs.symbol ?? '') === sy ? 'on' : ''} onClick={() => update({ symbol: sy })} aria-label={sy ? `Symbol ${sy}` : 'No symbol'}>
+                    {sy || '–'}
+                  </button>
+                ))}
+              </span>
+            </div>
+          )}
+          <div className="el-field">
+            <span className="el-label">Colour</span>
+            <span className="hl-swatches el-swatches" role="radiogroup" aria-label="Colour">
+              {BOX_TONES.map((t) => (
+                <button key={t.key} type="button" role="radio" aria-checked={attrs.tone === t.key} aria-label={t.label} data-tip={t.label} className={'hl-sw' + (attrs.tone === t.key ? ' on' : '')} style={{ background: t.bg }} onClick={() => update({ tone: t.key })} />
+              ))}
+            </span>
+          </div>
+          {['box', 'paper', 'browser', 'email', 'notebook'].includes(attrs.style) && (
+            <PSeg label="Numbering" value={attrs.numbering ?? 'none'} options={[['none', 'None'], ['paras', 'Paragraph letters'], ['lines', 'Line numbers']] as const} set={(v) => update({ numbering: v })} />
+          )}
+          {!['speech', 'message'].includes(attrs.style) && (
+            <PSeg label="Width" value={attrs.width ?? 'full'} options={[['full', 'Full width'], ['fit', 'Fit the text']] as const} set={(v) => update({ width: v })} />
+          )}
+          {(attrs.style === 'speech' || attrs.style === 'message') && (
+            <PSeg label="Bubble side" value={attrs.side ?? 'left'} options={[['left', 'From the left'], ['right', 'From the right']] as const} set={(v) => update({ side: v })} />
+          )}
+        </>
+      }
+    />
+  );
+}
+
+registerElement('textBox', {
+  name: (n) => (n.attrs.style === 'info' ? 'Information box' : 'Text box'),
+  within: true,
+  choices: ({ node, update }) => [
+    { type: 'select', label: 'Style', value: String(node.attrs.style ?? 'box'), options: BOX_STYLES.map((s) => ({ value: s.key, label: s.label })), set: (v) => update({ style: v }) },
+  ],
+  Panel: TextBoxPanel,
 });

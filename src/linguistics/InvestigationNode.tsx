@@ -4,6 +4,7 @@ import {useState} from 'react';
 import {InlineInvestigation} from './InlineInvestigation';
 import {api,FAMILIES,type Embed} from './model';
 import { deleteWithUndo } from '../editor/deleteWithUndo';
+import { registerElement } from '../editor/elementKinds';
 
 // The six language investigation elements (Corpus Explorer, Discourse Analysis, Language
 // Awareness, Pragmatics Lab, Learner Development, Research to Classroom) can no longer be added.
@@ -45,3 +46,5 @@ function View({node,deleteNode,editor,getPos}:NodeViewProps){
   </NodeViewWrapper>;
 }
 export const InvestigationNode=Node.create({name:'investigation',group:'block',atom:true,draggable:true,addAttributes:()=>({id:{default:''},embedId:{default:''},family:{default:''},schemaVersion:{default:1}}),parseHTML:()=>[{tag:'div[data-investigation]'}],renderHTML:({HTMLAttributes})=>['div',mergeAttributes(HTMLAttributes,{'data-investigation':''})],addNodeView:()=>ReactNodeViewRenderer(View)});
+
+registerElement('investigation', { name: 'Language investigation' });

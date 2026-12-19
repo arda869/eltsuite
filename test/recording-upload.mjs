@@ -43,7 +43,10 @@ try {
   await studio.getByRole('button', { name: 'Save', exact: true }).click();
   await studio.getByRole('dialog', { name: 'Save the recording' }).getByRole('button', { name: 'Save', exact: true }).click();
   await studio.getByText('The recording and its script were added to your lesson.').waitFor();
-  await lesson.getByRole('button', { name: 'Edit in Recordings' }).waitFor();
+  // The recording's own actions are in its bar, which shows when it is clicked.
+  await lesson.locator('.md-node .mp-bar').first().waitFor();
+  await lesson.locator('.md-node').first().click({ position: { x: 8, y: 8 } });
+  await lesson.locator('.el-bar').getByRole('button', { name: 'Edit in Recordings' }).waitFor();
   const scripts = await studio.evaluate(() => Object.entries(JSON.parse(localStorage.getItem('mockfs') || '{}')).filter(([key]) => key.includes('/archive/')).map(([, value]) => value.script || []));
   assert(scripts.some(lines => lines.some(line => line.text === 'Reviewed classroom words.')));
   console.log('PASS Saved audio and script return to the open lesson');

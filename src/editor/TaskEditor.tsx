@@ -36,6 +36,7 @@ import { TableHandles } from './TableHandles';
 import { BlockHandles } from './BlockMenu';
 import { ElementBar, hasElementBar } from './ElementBar';
 import './elementsText';
+import './elementsMore';
 import { MarkClicks, useMarkPanels } from './markClicks';
 import { clipHtml, freshIds, readClip, type Clip } from '../lib/clip';
 import { carryMedia, remap } from '../lib/fullcopy';

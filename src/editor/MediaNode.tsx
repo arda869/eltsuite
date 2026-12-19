@@ -1,8 +1,9 @@
-import { NSelect } from '../components/Select';
 import { MediaBlockSchema, InlineMediaSchema } from './mediaSchema';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
 import { useEffect, useRef, useState } from 'react';
-import { Grip } from './nodes';
+import type { Node as PMNode } from '@tiptap/pm/model';
+import { registerElement, type BarChoice, type ElementProps } from './elementKinds';
+import { ElementPanel, PCheck, PField, PHint, PSeg } from './ElementPanel';
 import { useEditorClass } from './context';
 import { archiveGet, archiveUpdate, setManifestScript, type ScriptLine } from '../lib/archive';
 import { updateDoc, doc } from 'firebase/firestore';
@@ -12,7 +13,6 @@ import { MediaDialog, type MediaTab } from '../media/MediaDialog';
 import { recordingEditorUrl } from '../lib/recordingScript';
 import { useAuth } from '../lib/auth';
 import { UiIcon } from '../components/UiIcon';
-import { deleteWithUndo } from './deleteWithUndo';
 
 // A sound or a video in a task, with an optional karaoke script. The media itself lives with the
 // class ("media" is its id there); the script lives with it, and with the archive entry, so it is
@@ -31,12 +31,18 @@ export async function saveScript(uid: string | undefined, classId: string, media
   await archiveUpdate(uid, it, { script: lines });
 }
 
-function MediaView({ node, updateAttributes, deleteNode, editor, getPos, selected }: NodeViewProps) {
+// The Settings panel and the bar ask the view for the windows it keeps (Replace) by this event.
+const MEDIA_ACT = 'll:media-act';
+const mediaAct = (pos: number) => window.dispatchEvent(new CustomEvent(MEDIA_ACT, { detail: { pos } }));
+const mediaSpace = (a: MediaAttrs, classId: string, uid?: string) => classId || a.space || (uid ? `user:${uid}` : '');
+const editMedia = (a: MediaAttrs, space: string) => window.open(a.kind === 'video' ? `/studio/video/new?archive=${encodeURIComponent(a.archiveId)}` : recordingEditorUrl(space, a.media, a.archiveId), '_blank');
+
+function MediaView({ node, updateAttributes, editor, getPos, selected }: NodeViewProps) {
   const { classId } = useEditorClass();
   const { user, profile } = useAuth();
   const a = node.attrs as MediaAttrs;
   const inline = node.type.name === 'inlineMedia';
-  const space = classId || a.space || (user ? `user:${user.uid}` : '');
+  const space = mediaSpace(a, classId, user?.uid);
   const [dialog, setDialog] = useState<MediaTab | null>(null);
   const uploadTarget = useRef('');
   useEffect(() => {
@@ -50,6 +56,13 @@ function MediaView({ node, updateAttributes, deleteNode, editor, getPos, selecte
     };
     return () => channel.close();
   }, [classId, space, updateAttributes]);
+  useEffect(() => {
+    const on = (e: Event) => {
+      if (typeof getPos === 'function' && getPos() === (e as CustomEvent<{ pos: number }>).detail.pos) setDialog('record');
+    };
+    window.addEventListener(MEDIA_ACT, on);
+    return () => window.removeEventListener(MEDIA_ACT, on);
+  }, [getPos]);
   const openUpload = () => {
     const target = crypto.randomUUID();
     const query = new URLSearchParams({ class: space, target });
@@ -60,74 +73,36 @@ function MediaView({ node, updateAttributes, deleteNode, editor, getPos, selecte
   const label = a.kind === 'video' ? 'Video' : 'Recording';
   if (!editor.isEditable) return <NodeViewWrapper as={inline?'span':'div'} className={inline?'inline-media im-'+(a.size||'m'):'task-media'} contentEditable={false}><MediaPlayer inline={inline} classId={space} mediaId={a.media} title={a.title} scriptMode={a.scriptMode} plays={a.plays} teaching={profile?.role==='teacher'} mute={a.mute??[]}/></NodeViewWrapper>;
 
-  return (
-    <NodeViewWrapper as={inline ? 'span' : 'div'} className={(inline ? 'inline-media im-' + (a.size || 'm') : 'block-node') + ' md-node' + (selected ? ' is-selected' : '')} contentEditable={false}>
-      <div className="mcq-tools">
-        <Grip editor={editor} getPos={getPos} />
-        <span className="block-label">{a.media ? label : 'Sound or video'}</span>
-        <button type="button" className="remove" style={{ marginLeft: 'auto' }} onClick={() => deleteWithUndo(deleteNode, editor)}>
-          Delete
+  const start = (
+    <div className="md-start">
+      {(
+        [
+          ['archive', 'folder', 'My Files'],
+          ['upload', 'upload', 'Upload sound or video'],
+          ['record', 'mic', 'Record'],
+          ['link', 'link', 'YouTube or link'],
+        ] as const
+      ).map(([k, icon, l]) => (
+        <button key={k} type="button" className="md-start-btn" onClick={() => k === 'upload' ? openUpload() : setDialog(k)} disabled={!space}>
+          <UiIcon name={icon} size={20} />
+          {l}
         </button>
-      </div>
+      ))}
+      {!space && <span className="hint">Sounds and videos can be added inside a class.</span>}
+    </div>
+  );
+  return (
+    <NodeViewWrapper as={inline ? 'span' : 'div'} className={(inline ? (a.media ? 'im-chip' : 'inline-media im-' + (a.size || 'm')) : 'block-node') + ' md-node' + (selected ? ' is-selected' : '')} contentEditable={false}>
       {!a.media ? (
-        <div className="md-start">
-          {(
-            [
-              ['archive', 'folder', 'My Files'],
-              ['upload', 'upload', 'Upload sound or video'],
-              ['record', 'mic', 'Record'],
-              ['link', 'link', 'YouTube or link'],
-            ] as const
-          ).map(([k, icon, l]) => (
-            <button key={k} type="button" className="md-start-btn" onClick={() => k === 'upload' ? openUpload() : setDialog(k)} disabled={!space}>
-              <UiIcon name={icon} size={20} />
-              {l}
-            </button>
-          ))}
-          {!space && <span className="hint">Sounds and videos can be added inside a class.</span>}
-        </div>
-      ) : (
+        start
+      ) : inline ? (
+        // In a line, a video shows as a small chip while you edit. Learners see the player.
         <>
-          <MediaPlayer inline={inline} classId={space} mediaId={a.media} title={a.title} scriptMode={a.scriptMode} plays={a.plays} teacher mute={a.mute ?? []} onMute={(m) => updateAttributes({ mute: m })} />
-          <div className="md-settings">
-            {inline && <label className="md-set"><span>Size</span><NSelect aria-label="Video size" value={a.size || 'm'} onChange={e => updateAttributes({size:e.target.value})}><option value="s">Small</option><option value="m">Medium</option><option value="l">Large</option><option value="full">Full width</option></NSelect></label>}
-            <label className="md-set">
-              <span>Name</span>
-              <input value={a.title} onChange={(e) => updateAttributes({ title: e.target.value })} onKeyDown={(e) => e.stopPropagation()} placeholder={label} />
-            </label>
-            <label className="md-set">
-              <span>Script</span>
-              <NSelect value={a.scriptMode} onChange={(e) => updateAttributes({ scriptMode: e.target.value })}>
-                {SCRIPT_MODES.map((m) => (
-                  <option key={m.k} value={m.k}>
-                    {m.label}
-                  </option>
-                ))}
-              </NSelect>
-            </label>
-            <label className="md-set">
-              <span>Learners can play it</span>
-              <NSelect value={a.plays} onChange={(e) => updateAttributes({ plays: Number(e.target.value) })}>
-                <option value={0}>As often as they like</option>
-                <option value={1}>Once</option>
-                <option value={2}>Twice</option>
-                <option value={3}>Three times</option>
-              </NSelect>
-            </label>
-            <label className="check-row up-shrink">
-              <input type="checkbox" checked={!!(a as MediaAttrs & { notes?: boolean }).notes} onChange={(e) => updateAttributes({ notes: e.target.checked })} />
-              Comments at moments in it for feedback
-            </label>
-            <span className="md-btns">
-              <button type="button" className="btn small-btn" onClick={() => window.open(a.kind === 'video' ? `/studio/video/new?archive=${encodeURIComponent(a.archiveId)}` : recordingEditorUrl(space, a.media, a.archiveId), '_blank')}>
-                <UiIcon name={a.kind === 'video' ? 'video' : 'script'} size={14} /> {a.kind === 'video' ? 'Edit video' : 'Edit in Recordings'}
-              </button>
-              <button type="button" className="btn small-btn" onClick={() => setDialog('record')}>
-                Replace
-              </button>
-            </span>
-          </div>
+          <UiIcon name={a.kind === 'video' ? 'video' : 'mic'} size={14} />
+          <span className="im-chip-t">{a.title || label}</span>
         </>
+      ) : (
+        <MediaPlayer inline={false} classId={space} mediaId={a.media} title={a.title} scriptMode={a.scriptMode} plays={a.plays} teacher mute={a.mute ?? []} onMute={(m) => updateAttributes({ mute: m })} />
       )}
       {dialog && (
         <MediaDialog
@@ -144,6 +119,51 @@ function MediaView({ node, updateAttributes, deleteNode, editor, getPos, selecte
   );
 }
 
+function MediaPanel({ node, update }: ElementProps) {
+  const a = node.attrs as MediaAttrs & { notes?: boolean };
+  const inline = node.type.name === 'inlineMedia';
+  if (!a.media) return <ElementPanel sound={<PHint>Choose a sound or video first: from My Files, an upload, a recording or a link.</PHint>} />;
+  return (
+    <ElementPanel
+      look={inline && (
+        <PSeg label="Size" value={a.size || 'm'} options={[['s', 'Small'], ['m', 'Medium'], ['l', 'Large'], ['full', 'Full width']] as const} set={(v) => update({ size: v })} />
+      )}
+      sound={
+        <>
+          <PField label="Name" value={a.title} placeholder={a.kind === 'video' ? 'Video' : 'Recording'} set={(v) => update({ title: v })} />
+          <label className="el-field">
+            <span className="el-label">Script</span>
+            <select value={a.scriptMode} onChange={(e) => update({ scriptMode: e.target.value })}>
+              {SCRIPT_MODES.map((m) => <option key={m.k} value={m.k}>{m.label}</option>)}
+            </select>
+          </label>
+          <label className="el-field">
+            <span className="el-label">Learners can play it</span>
+            <select value={a.plays} onChange={(e) => update({ plays: Number(e.target.value) })}>
+              <option value={0}>As often as they like</option>
+              <option value={1}>Once</option>
+              <option value={2}>Twice</option>
+              <option value={3}>Three times</option>
+            </select>
+          </label>
+        </>
+      }
+      more={<PCheck on={!!a.notes} set={(on) => update({ notes: on })}>Comments at moments in it for feedback</PCheck>}
+    />
+  );
+}
+
+function mediaChoices({ node, pos, space }: ElementProps): BarChoice[] {
+  const a = node.attrs as MediaAttrs;
+  if (!a.media) return [];
+  return [
+    { type: 'button', label: a.kind === 'video' ? 'Edit video' : 'Edit in Recordings', run: () => editMedia(a, space || a.space || '') },
+    { type: 'button', label: 'Replace', run: () => mediaAct(pos) },
+  ];
+}
+const mediaName = (node: PMNode) => (!node.attrs.media ? 'Sound or video' : node.attrs.kind === 'video' ? 'Video' : 'Recording');
+registerElement('media', { name: mediaName, choices: mediaChoices, Panel: MediaPanel });
+registerElement('inlineMedia', { name: mediaName, choices: mediaChoices, Panel: MediaPanel });
 export const MediaBlock = MediaBlockSchema.extend({addNodeView:()=>ReactNodeViewRenderer(MediaView)});
 
 export const newMedia = () => ({ type: 'media', attrs: { media: '', archiveId: '', kind: 'audio', title: '', scriptMode: 'karaoke', plays: 0 } });

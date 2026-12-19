@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { NodeSelection } from '@tiptap/pm/state';
 import type { NodeViewProps } from '@tiptap/react';
 
@@ -20,4 +21,17 @@ export function focusedIn(p: Pick<NodeViewProps, 'editor' | 'getPos'>) {
   const pos = typeof p.getPos === 'function' ? p.getPos() : undefined;
   const dom = typeof pos === 'number' ? p.editor.view.nodeDOM(pos) : null;
   return !!(dom instanceof Element && dom.contains(document.activeElement));
+}
+
+// A block shows its editing form while it is selected or while the teacher works in one of its boxes,
+// and shows as learners see it otherwise. No Edit or Done buttons: click away (or Escape) and it rests.
+export function useWorking(selected: boolean, start = false) {
+  const [inside, setInside] = useState(start);
+  const props = {
+    onFocus: () => setInside(true),
+    onBlur: (e: React.FocusEvent<HTMLElement>) => {
+      if (!e.currentTarget.contains(e.relatedTarget as globalThis.Node | null)) setInside(false);
+    },
+  };
+  return [selected || inside, props] as const;
 }

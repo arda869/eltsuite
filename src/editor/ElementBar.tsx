@@ -7,7 +7,7 @@ import { Chevron } from '../components/Chevron';
 import { Select } from '../components/Select';
 import { BlockMenu, restoreSelection } from './BlockMenu';
 import { DOTS, dragInline } from './nodes';
-import { elementKind, elementName, kindFlag, OPEN_SETTINGS, type ElementProps } from './elementKinds';
+import { BAR_EDITORS, ELEMENT_STATE, elementKind, elementName, kindFlag, OPEN_SETTINGS, type ElementProps } from './elementKinds';
 export { openElementSettings } from './elementKinds';
 import './element-bar.css';
 
@@ -66,6 +66,15 @@ export const hasElementBar = (type: string, skip: readonly string[] = []) => !!e
 
 export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor; host: HTMLElement | null; space: string; skip?: readonly string[] }) {
   const [, redraw] = useReducer((x: number) => x + 1, 0);
+  useLayoutEffect(() => {
+    BAR_EDITORS.add(editor);
+    const dom = editor.view.dom as HTMLElement;
+    dom.classList.add('has-el-bar');
+    return () => {
+      BAR_EDITORS.delete(editor);
+      dom.classList.remove('has-el-bar');
+    };
+  }, [editor]);
   // The element last clicked or focused in the page (an answer box inside matching, say), which the
   // editor's own selection doesn't follow.
   const focusEl = useRef<Node | null>(null);
@@ -174,7 +183,9 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
     document.addEventListener('focusin', focus);
     document.addEventListener('keydown', keys, true);
     view.dom.addEventListener(OPEN_SETTINGS, open);
+    window.addEventListener(ELEMENT_STATE, redraw);
     return () => {
+      window.removeEventListener(ELEMENT_STATE, redraw);
       editor.off('transaction', onTr);
       editor.off('focus', redraw);
       document.removeEventListener('mousedown', down, true);
@@ -234,7 +245,7 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
     if (was instanceof NodeSelection && was.from === pos) tr.setSelection(NodeSelection.create(tr.doc, pos));
     editor.view.dispatch(tr);
   };
-  const props: ElementProps = { editor, node, pos, update };
+  const props: ElementProps = { editor, node, pos, space, update };
   const name = elementName(node);
   const choices = kind.choices?.(props) ?? [];
   const block = node.isBlock;
@@ -265,7 +276,7 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
     };
     window.addEventListener('dragend', end);
   };
-  const Panel = kind.Panel;
+  const Panel = kind.Panel && (kind.hasPanel?.(node) ?? true) ? kind.Panel : undefined;
   const settingsOpen = panel === pos && !!Panel;
   const bar = (
     <div

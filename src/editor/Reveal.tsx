@@ -1,21 +1,15 @@
 import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
 import { useState, type ReactNode } from 'react';
-import { Grip } from './nodes';
-import { deleteWithUndo } from './deleteWithUndo';
+import { registerElement } from './elementKinds';
 
 // A box that stays closed until a learner opens it: hints, model answers, "Notice" answers.
 
-function RevealView({ node, updateAttributes, deleteNode, editor, getPos, selected }: NodeViewProps) {
+function RevealView({ node, updateAttributes, selected }: NodeViewProps) {
   return (
     <NodeViewWrapper className={'reveal-node' + (selected ? ' is-selected' : '')}>
       <div className="reveal-ed-head" contentEditable={false}>
-        <Grip editor={editor} getPos={getPos} />
-        <span className="pop-type">Reveal box</span>
         <input aria-label="Button text, e.g. Show the answer" className="reveal-label-input" value={node.attrs.label ?? ''} placeholder="Button text, e.g. Show the answer" onChange={(e) => updateAttributes({ label: e.target.value })} />
-        <button type="button" className="remove" onClick={() => deleteWithUndo(deleteNode, editor)}>
-          Delete
-        </button>
       </div>
       <NodeViewContent className="reveal-ed-body" />
       <span className="hint" contentEditable={false}>
@@ -56,3 +50,5 @@ export function RevealBlock({ label, children }: { label: string; children: Reac
     </div>
   );
 }
+
+registerElement('reveal', { name: 'Reveal box', within: true });

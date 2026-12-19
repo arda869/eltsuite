@@ -1,13 +1,12 @@
 import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
 import { newId } from '../lib/tasks';
-import { Grip } from './nodes';
 import { Board, type BoardAttrs } from '../components/Board';
-import { deleteWithUndo } from './deleteWithUndo';
+import { registerElement } from './elementKinds';
 
 // Message board or post-it wall: learners post live, the class sees it straight away.
 
-function BoardView({ node, updateAttributes, deleteNode, editor, getPos, selected }: NodeViewProps) {
+function BoardView({ node, updateAttributes, selected }: NodeViewProps) {
   const a = node.attrs as BoardAttrs;
   const toggle = (k: 'replies' | 'reactions' | 'anonymous', label: string, hint: string) => (
     <label className="r-share">
@@ -18,21 +17,6 @@ function BoardView({ node, updateAttributes, deleteNode, editor, getPos, selecte
   );
   return (
     <NodeViewWrapper className={'block-node board-node' + (selected ? ' is-selected' : '')} contentEditable={false}>
-      <div className="mcq-tools">
-        <Grip editor={editor} getPos={getPos} />
-        <span className="block-label">{a.mode === 'postits' ? 'Post-it wall' : 'Message board'}</span>
-        <span className="seg small-seg" role="radiogroup" aria-label="Type">
-          <button type="button" role="radio" aria-checked={a.mode !== 'postits'} className={a.mode !== 'postits' ? 'on' : ''} onClick={() => updateAttributes({ mode: 'board' })}>
-            Message board
-          </button>
-          <button type="button" role="radio" aria-checked={a.mode === 'postits'} className={a.mode === 'postits' ? 'on' : ''} onClick={() => updateAttributes({ mode: 'postits' })}>
-            Post-it wall
-          </button>
-        </span>
-        <button type="button" className="remove" style={{ marginLeft: 'auto' }} onClick={() => deleteWithUndo(deleteNode, editor)}>
-          Delete
-        </button>
-      </div>
       <input className="r-title" value={a.prompt ?? ''} placeholder="Question or instruction, for example: What would you take to a desert island?" onChange={(e) => updateAttributes({ prompt: e.target.value })} />
       <div className="board-settings">
         {toggle('replies', 'Replies', 'Learners can reply to a message')}
@@ -71,3 +55,10 @@ export const BoardNode = Node.create({
 });
 
 export const newBoard = (mode: 'board' | 'postits' = 'board') => ({ type: 'board', attrs: { id: newId(), mode, prompt: '', replies: true, reactions: true, anonymous: false } });
+
+registerElement('board', {
+  name: (n) => (n.attrs.mode === 'postits' ? 'Post-it wall' : 'Message board'),
+  choices: ({ node, update }) => [
+    { type: 'seg', label: 'Type', value: node.attrs.mode === 'postits' ? 'postits' : 'board', options: [{ value: 'board', label: 'Message board' }, { value: 'postits', label: 'Post-it wall' }], set: (v) => update({ mode: v }) },
+  ],
+});

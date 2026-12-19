@@ -1,11 +1,9 @@
-import { NoCorrectAnswer } from './NoCorrectAnswer';
 import { NSelect } from '../components/Select';
 import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
 import { newId } from '../lib/tasks';
-import { Grip } from './nodes';
 import { useEditorClass } from './context';
-import { deleteWithUndo } from './deleteWithUndo';
+import { registerElement } from './elementKinds';
 
 // Self-reflection or feedback for a classmate: a short set of rating questions.
 // Not marked; the teacher reads the answers.
@@ -47,7 +45,7 @@ const STARTERS: Record<'self' | 'peer', RItem[]> = {
   ],
 };
 
-function ReflectView({ node, updateAttributes, deleteNode, editor, getPos, selected }: NodeViewProps) {
+function ReflectView({ node, updateAttributes, selected }: NodeViewProps) {
   const about = (node.attrs.about ?? 'self') as 'self' | 'peer';
   const items: RItem[] = node.attrs.items ?? [];
   const pairing = node.attrs.pairing === 'teacher' ? 'teacher' : 'learners';
@@ -79,21 +77,6 @@ function ReflectView({ node, updateAttributes, deleteNode, editor, getPos, selec
 
   return (
     <NodeViewWrapper className={'block-node reflect-node' + (selected ? ' is-selected' : '')} contentEditable={false}>
-      <div className="mcq-tools"><NoCorrectAnswer on={!!node.attrs.noCorrectAnswer} onChange={v => updateAttributes({ noCorrectAnswer: v })} />
-        <Grip editor={editor} getPos={getPos} />
-        <span className="block-label">{about === 'self' ? 'Self-reflection' : 'Peer feedback'}</span>
-        <span className="seg small-seg" role="radiogroup" aria-label="About">
-          <button type="button" role="radio" aria-checked={about === 'self'} className={about === 'self' ? 'on' : ''} onClick={() => updateAttributes({ about: 'self' })}>
-            About themselves
-          </button>
-          <button type="button" role="radio" aria-checked={about === 'peer'} className={about === 'peer' ? 'on' : ''} onClick={() => updateAttributes({ about: 'peer' })}>
-            About a classmate
-          </button>
-        </span>
-        <button type="button" className="remove" style={{ marginLeft: 'auto' }} onClick={() => deleteWithUndo(deleteNode, editor)}>
-          Delete
-        </button>
-      </div>
       <input aria-label={about === 'self' ? 'Title, for example: Look back at the role play' : 'Title, for example: Feedback on your partner’s presentation'} className="r-title" value={node.attrs.title ?? ''} placeholder={about === 'self' ? 'Title, for example: Look back at the role play' : 'Title, for example: Feedback on your partner’s presentation'} onChange={(e) => updateAttributes({ title: e.target.value })} />
       {about === 'peer' && (
         <div className="r-peer-settings">
@@ -243,3 +226,10 @@ export const Reflect = Node.create({
 });
 
 export const newReflect = (about: 'self' | 'peer' = 'self') => ({ type: 'reflect', attrs: { id: newId(), about, title: '', items: [] } });
+
+registerElement('reflect', {
+  name: (n) => ((n.attrs.about ?? 'self') === 'self' ? 'Self-reflection' : 'Peer feedback'),
+  choices: ({ node, update }) => [
+    { type: 'seg', label: 'About', value: (node.attrs.about as string) || 'self', options: [{ value: 'self', label: 'About themselves' }, { value: 'peer', label: 'About a classmate' }], set: (v) => update({ about: v }) },
+  ],
+});

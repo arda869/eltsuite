@@ -54,3 +54,14 @@
 .stress-chip.is-editing { border-bottom: 1.5px solid var(--accent); background: var(--surface); }
 .subs.is-editing { vertical-align: middle; }
 .subs-in { box-sizing: border-box; display: block; min-width: 10ch; padding: 2px 6px; border: 0; background: var(--surface); font: inherit; line-height: 1.35; resize: none; outline: none; }
+/* A sound or video in a line shows as a chip while you edit; learners see the player. */
+.im-chip { display: inline-flex; align-items: center; gap: 4px; max-width: 240px; height: 26px; padding: 0 8px; margin: 0 2px; vertical-align: middle; border: 1px solid var(--hair-strong); border-radius: 13px; background: var(--surface); font: 500 13px var(--sans); color: var(--ink); cursor: pointer; text-indent: 0; }
+.im-chip .im-chip-t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.im-chip.is-selected { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* Where the element bar shows, it carries each element's one grip; older heads drop theirs. */
+.ProseMirror.has-el-bar .grip { display: none; }
+/* Random pick and communicative activities keep their own insides; their name and Delete move to the bar. */
+.ProseMirror.has-el-bar .pick-node > .pick-tools { display: none; }
+.ProseMirror.has-el-bar .ca-editor-node > .mcq-tools > .block-label,
+.ProseMirror.has-el-bar .ca-editor-node > .mcq-tools > .btn.small-btn:last-child { display: none; }
+.ProseMirror.has-el-bar .ca-editor-node > .mcq-tools:not(:has(.ca-hub-ideas)) { display: none; }

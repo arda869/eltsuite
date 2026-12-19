@@ -17,6 +17,7 @@ const STAMPS: ShapeKind[] = ['tick', 'cross', 'signA', 'signB'];
 import { MARK_COLORS, INK_COLORS, inkColor } from './colours';
 import { Chevron } from '../components/Chevron';
 import { deleteWithUndo } from '../editor/deleteWithUndo';
+import { registerElement } from '../editor/elementKinds';
 export { MARK_COLORS, INK_COLORS, inkColor } from './colours';
 // Questions that can go on a page, given by the editor that holds the PDF.
 type QCmd = { key: string; label: string; run: (e: Editor) => void };
@@ -66,7 +67,7 @@ function usePagesOf(e: Editor, getPos: () => number | undefined): PageSize[] {
 }
 const stackOf = (el: Element | null) => el?.closest('.pdf-stack') as HTMLElement | null;
 
-function BlockView({ node, editor, getPos, deleteNode }: NodeViewProps) {
+function BlockView({ node, editor, getPos }: NodeViewProps) {
   const { classId } = useEditorClass();
   const store = useTool(editor);
   const pages = (node.attrs.pages as PageSize[]) ?? [];
@@ -217,9 +218,6 @@ function BlockView({ node, editor, getPos, deleteNode }: NodeViewProps) {
         <span className="pdf-tools" contentEditable={false}>
           <b className="pdf-tools-t">{node.attrs.title || 'PDF'}</b>
           <ToolButtons editor={editor} />
-          <button type="button" className="pdf-tb" onClick={() => deleteWithUndo(deleteNode, editor)} title="Remove the PDF from the task">
-            Delete
-          </button>
         </span>
       )}
       <PdfStack src={node.attrs.src} classId={classId} pages={pages} onDown={down} tool={tool} first={Number(node.attrs.first) || 0} rev={Number(node.attrs.rev) || 0}>
@@ -544,3 +542,5 @@ export const PdfShape = Node.create({
 });
 
 export const PDF_NODES = [PdfBlock, PdfBox, PdfMark, PdfInk, PdfShape];
+
+registerElement('pdfBlock', { name: (n) => String(n.attrs.title || 'PDF'), within: true });

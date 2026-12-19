@@ -10,7 +10,8 @@ import { allSources, Ref, type ReadSource } from '../pd/PdReading';
 // Citations in a document, from the teacher's PD reading, and the reference list made from them.
 
 import { useCiteStyle } from '../lib/citeContext';
-import { deleteWithUndo } from './deleteWithUndo';
+import { registerElement, type ElementProps } from './elementKinds';
+import { ElementPanel, PCheck, PField } from './ElementPanel';
 export { CiteStyleContext, useCiteStyle } from '../lib/citeContext';
 
 const strip = (s: ReadSource | Source): Source => {
@@ -19,7 +20,7 @@ const strip = (s: ReadSource | Source): Source => {
   return JSON.parse(JSON.stringify(rest));
 };
 
-function CiteView({ node, updateAttributes, deleteNode, selected, editor }: NodeViewProps) {
+function CiteView({ node, selected, editor }: NodeViewProps) {
   const style = useCiteStyle();
   const src = node.attrs.src as Source;
   // In a numbered style, the number is the source's place among those cited so far.
@@ -31,37 +32,11 @@ function CiteView({ node, updateAttributes, deleteNode, selected, editor }: Node
     return () => void editor.off('update', f);
   }, [editor, style]);
   const num = isNumbered(style) && src ? citedSources(editor.state.doc, style).findIndex((x) => (x.id || JSON.stringify(x)) === (src.id || JSON.stringify(src))) + 1 || 1 : 1;
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLSpanElement>(null);
-  const pos = usePopPos(ref, open, 300);
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as globalThis.Node) && setOpen(false);
-    document.addEventListener('mousedown', close);
-    return () => document.removeEventListener('mousedown', close);
-  }, [open]);
   return (
-    <NodeViewWrapper as="span" className={'cite-node' + (selected ? ' is-selected' : '')} ref={ref}>
-      <span className="cite" contentEditable={false} onClick={() => setOpen(true)} title={src?.title}>
+    <NodeViewWrapper as="span" className={'cite-node' + (selected ? ' is-selected' : '')}>
+      <span className="cite" contentEditable={false} title={src?.title}>
         {src ? inText(src, style, node.attrs.page, node.attrs.narrative, num) : '(source)'}
       </span>
-      {open && src && (
-        <span className="gap-pop cite-pop" contentEditable={false} style={pos}>
-          <span className="pop-type">Citation</span>
-          <Ref s={src} style={style} />
-          <label className="pop-field">
-            <span>Page</span>
-            <input aria-label="Page or pages" value={node.attrs.page} placeholder="12 or 12–14" onChange={(e) => updateAttributes({ page: e.target.value })} onKeyDown={(e) => e.stopPropagation()} />
-          </label>
-          <label className="check-row">
-            <input type="checkbox" checked={!!node.attrs.narrative} onChange={(e) => updateAttributes({ narrative: e.target.checked })} />
-            The author is part of the sentence: {inText(src, style, node.attrs.page, true, num)}
-          </label>
-          <button type="button" className="btn link small" onClick={() => deleteWithUndo(deleteNode, editor)}>
-            Remove the citation
-          </button>
-        </span>
-      )}
     </NodeViewWrapper>
   );
 }
@@ -213,3 +188,24 @@ export function CiteTool({ editor, openRequest = 0 }: { editor: Editor; openRequ
     </span>
   );
 }
+
+// The citation's Settings: its source, the page and whether the author is part of the sentence.
+function CitePanel({ editor, node, update }: ElementProps) {
+  const style = useCiteStyle();
+  const src = node.attrs.src as Source | null;
+  if (!src) return null;
+  const num = isNumbered(style) ? citedSources(editor.state.doc, style).findIndex((x) => (x.id || JSON.stringify(x)) === (src.id || JSON.stringify(src))) + 1 || 1 : 1;
+  return (
+    <ElementPanel
+      look={
+        <>
+          <div className="el-field"><Ref s={src} style={style} /></div>
+          <PField label="Page" aria="Page or pages" value={String(node.attrs.page ?? '')} placeholder="12 or 12–14" set={(v) => update({ page: v })} />
+          <PCheck on={!!node.attrs.narrative} set={(v) => update({ narrative: v })}>The author is part of the sentence: {inText(src, style, node.attrs.page, true, num)}</PCheck>
+        </>
+      }
+    />
+  );
+}
+registerElement('cite', { name: 'Citation', Panel: CitePanel, hasPanel: (n) => !!n.attrs.src });
+registerElement('refList', { name: 'References' });

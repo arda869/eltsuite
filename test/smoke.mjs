@@ -684,16 +684,17 @@ const J = {
     const before = await printed();
     if (!before.cls.includes('pic-s') || before.style) throw Error('An old picture no longer prints at its screen size: ' + JSON.stringify(before));
     await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/pic-paper`);
-    await s.p.locator('.pic-node').first().click();
-    const pop = s.p.locator('.pic-pop');
+    await s.p.locator('.pic-node .pic').first().click();
+    await s.p.locator('.el-bar').getByRole('button', { name: 'Settings' }).click();
+    const pop = s.p.locator('.el-panel');
     if (await pop.getByRole('radio', { name: 'Small' }).count()) throw Error('The picture still offers Small, Medium and Large.');
     const sizeFor = pop.getByRole('radiogroup', { name: 'Size for' });
     if (await sizeFor.getByRole('radio', { name: 'Screen' }).getAttribute('aria-checked') !== 'true') throw Error('The picture size does not open on Screen.');
     const set = async (group, name, v) => { const f = pop.getByRole('group', { name: group }).getByRole('spinbutton', { name }); await f.fill(String(v)); await f.press('Enter'); };
     const frame = s.p.locator('.pic-node .pic').first();
-    // The tabs and the width and height boxes are one height (30 px, small).
-    const heights = await pop.evaluate((el) => [...el.querySelectorAll('.seg, .pic-dim input')].map((x) => Math.round(x.getBoundingClientRect().height)));
-    if (heights.some((h) => h !== 30)) throw Error('The picture settings are not all 30 px high: ' + heights.join(', '));
+    // The tabs and the width and height boxes are one height (36 px, like every Settings panel).
+    const heights = await pop.evaluate((el) => [...el.querySelectorAll('.el-seg, .pic-dim input')].map((x) => Math.round(x.getBoundingClientRect().height)));
+    if (heights.some((h) => h !== 36)) throw Error('The picture settings are not all 36 px high: ' + heights.join(', '));
     // On screen: a width and a height. The height crops the picture; it never stretches.
     await set('Size on screen', 'Width', 240);
     await set('Size on screen', 'Height', 80);
@@ -2035,8 +2036,9 @@ const J = {
     const fitted = await s.p.locator('.pic-node img').first().evaluate(img => ({ width: img.naturalWidth, height: img.naturalHeight }));
     if (fitted.width <= fitted.height * 1.2) throw Error('Figure-only Designer page kept excessive square-page margins');
     if (!await s.p.locator('.pic-node .pic-l').first().count()) throw Error('Designer visual did not use the selected Large size');
-    await s.p.locator('.pic-node').first().click();
-    const sizeSettings = s.p.locator('.pic-pop');
+    await s.p.locator('.pic-node .pic').first().click();
+    await s.p.locator('.el-bar').getByRole('button', { name: 'Settings' }).click();
+    const sizeSettings = s.p.locator('.el-panel');
     const widthField = sizeSettings.getByRole('group', { name: 'Size on screen' }).getByRole('spinbutton', { name: 'Width' });
     await widthField.fill('180');
     await widthField.press('Enter');
@@ -2928,10 +2930,11 @@ const J = {
     if(await p.getByRole('button',{name:'Edit task'}).count())await p.getByRole('button',{name:'Edit task'}).first().click();
     await p.locator('.ProseMirror[aria-label=Task]').first().evaluate(el=>{el.editor.chain().focus('end').insertContent({type:'paragraph',content:[{type:'picture',attrs:{src:'/shots/h1-laptop.webp',w:300}}]}).run();});
     const pic=p.locator('.pic-node .pic').last();await pic.scrollIntoViewIfNeeded();await pic.click();
-    const pop=p.locator('.pic-pop');await pop.waitFor();await p.waitForTimeout(300);
+    await p.locator('.el-bar').getByRole('button',{name:'Settings'}).click();
+    const pop=p.locator('.el-panel');await pop.waitFor();await p.waitForTimeout(300);
     const box=await pop.evaluate(e=>{const r=e.getBoundingClientRect();const bar=document.querySelector('.topbar')?.getBoundingClientRect();return {top:r.top,bottom:r.bottom,scroll:e.scrollHeight-e.clientHeight,bar:bar?bar.bottom:0,vh:innerHeight};});
     if(box.top<box.bar||box.bottom>box.vh||box.scroll>2)throw Error('The picture settings are cut off: '+JSON.stringify(box));
-    await pop.getByRole('radio',{name:'Centre'}).click();await p.waitForTimeout(300);
+    await p.locator('.el-bar').getByRole('radio',{name:'Centre'}).click();await p.waitForTimeout(300);
     const mid=await p.evaluate(()=>{const e=document.querySelector('.ProseMirror[aria-label=Task]').getBoundingClientRect();const q=[...document.querySelectorAll('.pic-node .pic')].pop().getBoundingClientRect();return Math.abs((q.left+q.width/2)-(e.left+e.width/2));});
     if(mid>24)throw Error(`Centre leaves the picture ${Math.round(mid)}px off the middle`);
     if(s.errors.length)throw Error(s.errors.join('; '));

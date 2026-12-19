@@ -2,12 +2,11 @@ import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
 import { useEffect, useRef, useState } from 'react';
 import { NSelect } from '../components/Select';
-import { Grip } from './nodes';
 import { newId } from '../lib/tasks';
 import { angleOf, clockAttrs, formatTime, handAngles, moveHourHand, moveMinuteHand, newClockAttrs, parseTime, scoreClock, stepTime, timeWords, clockKeyText, type ClockKey, type ClockMode, type ClockTime } from '../lib/clock';
 export * from '../lib/clock';
 import './clock.css';
-import { deleteWithUndo } from './deleteWithUndo';
+import { registerElement } from './elementKinds';
 
 // The clock (4.16): an analogue clock that shows a time, or a "Set the time" question where
 // learners move the hands. The hour hand moves with the minutes, as on a real clock.
@@ -147,7 +146,7 @@ function TimeInput({ value, onChange, label, placeholder }: { value: string; onC
   );
 }
 
-function ClockView({ node, updateAttributes, deleteNode, editor, getPos, selected }: NodeViewProps) {
+function ClockView({ node, updateAttributes, selected }: NodeViewProps) {
   const a = clockAttrs(node.attrs);
   const set = a.mode === 'set';
   const shownText = set ? a.answer : a.time;
@@ -156,16 +155,6 @@ function ClockView({ node, updateAttributes, deleteNode, editor, getPos, selecte
   const stop = (e: React.KeyboardEvent) => e.stopPropagation();
   return (
     <NodeViewWrapper className={'block-node ck-node' + (selected ? ' is-selected' : '')} contentEditable={false}>
-      <div className="mcq-tools">
-        <Grip editor={editor} getPos={getPos} />
-        <span className="block-label">{set ? 'Set the time' : 'Clock'}</span>
-        <span className="seg small-seg" role="radiogroup" aria-label="What learners do">
-          {([['show', 'Show a time'], ['set', 'Learners set the time']] as [ClockMode, string][]).map(([k, l]) => (
-            <button key={k} type="button" role="radio" aria-checked={a.mode === k} className={a.mode === k ? 'on' : ''} onClick={() => updateAttributes({ mode: k, ...(k === 'set' && !a.answer ? { answer: a.time !== '12:00' ? a.time : '' } : {}) })}>{l}</button>
-          ))}
-        </span>
-        <button type="button" className="remove" style={{ marginLeft: 'auto' }} onClick={() => deleteWithUndo(deleteNode, editor)}>Delete</button>
-      </div>
       <input className="ck-prompt-in" value={a.prompt} aria-label="What learners do" placeholder={set ? 'What learners do, for example: Show half past three.' : 'Text above the clock (optional), for example: What time does Sam get up?'} onChange={(e) => updateAttributes({ prompt: e.target.value })} onKeyDown={stop} />
       <div className="ck-edit">
         <div className="ck-wrap">
@@ -198,3 +187,13 @@ export const ClockNode = Node.create({
 
 /** A new clock: "show" for a clock to read, "set" for a Set the time question. */
 export const newClock = (mode: ClockMode) => ({ type: 'clock', attrs: { ...newClockAttrs(mode), id: 'ck' + newId() } });
+
+registerElement('clock', {
+  name: (n) => (clockAttrs(n.attrs).mode === 'set' ? 'Set the time' : 'Clock'),
+  choices: ({ node, update }) => {
+    const a = clockAttrs(node.attrs);
+    return [
+      { type: 'seg', label: 'What learners do', value: a.mode, options: [{ value: 'show', label: 'Show a time' }, { value: 'set', label: 'Learners set the time' }], set: (k) => update({ mode: k, ...(k === 'set' && !a.answer ? { answer: a.time !== '12:00' ? a.time : '' } : {}) }) },
+    ];
+  },
+});

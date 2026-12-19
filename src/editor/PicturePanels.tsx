@@ -5,12 +5,11 @@ import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
 import { TextSelection } from '@tiptap/pm/state';
 import type { ReactNode } from 'react';
-import { NSelect } from '../components/Select';
-import { Grip } from './nodes';
 import { newId } from '../lib/tasks';
 import { panelsAttrs, type PanelLook } from '../lib/picturePanels';
 import './picture-panels.css';
 import { deleteWithUndo } from './deleteWithUndo';
+import { registerElement } from './elementKinds';
 export * from '../lib/picturePanels';
 
 const stop = (e: React.KeyboardEvent) => e.stopPropagation();
@@ -44,26 +43,10 @@ export function PanelsGrid({ attrs, children }: { attrs: Record<string, unknown>
 
 // ---- Editing -------------------------------------------------------------------------------------
 
-function PanelsView({ node, updateAttributes, deleteNode, editor, getPos, selected }: NodeViewProps) {
+function PanelsView({ node, selected }: NodeViewProps) {
   const a = panelsAttrs(node.attrs);
-  const addPanel = () => {
-    const pos = typeof getPos === 'function' ? getPos() : null;
-    if (pos == null) return;
-    const end = pos + node.nodeSize - 1;
-    editor.chain().insertContentAt(end, newPanel(a.look)).run();
-  };
   return (
     <NodeViewWrapper className={'block-node pp-node' + (selected ? ' is-selected' : '')}>
-      <div className="mcq-tools" contentEditable={false}>
-        <Grip editor={editor} getPos={getPos} />
-        <span className="block-label">Picture panels</span>
-        <span className="seg small-seg" role="radiogroup" aria-label="Look">
-          {([['panels', 'Pictures and dialogue'], ['bubbles', 'Speech bubbles and replies']] as const).map(([k, l]) => <button key={k} type="button" role="radio" aria-checked={a.look === k} className={a.look === k ? 'on' : ''} onClick={() => updateAttributes({ look: k })}>{l}</button>)}
-        </span>
-        <label className="inline-field">Across<NSelect value={String(a.cols)} onChange={(e) => updateAttributes({ cols: Number(e.target.value) })}>{[1, 2, 3, 4].map((n) => <option key={n} value={n}>{n}</option>)}</NSelect></label>
-        <button type="button" className="btn small ghost" onClick={addPanel}>Add a panel</button>
-        <button type="button" className="remove" style={{ marginLeft: 'auto' }} onClick={() => deleteWithUndo(deleteNode, editor)}>Delete</button>
-      </div>
       <NodeViewContent className={`pp pp-${a.look}`} style={{ ['--pp-cols' as string]: a.cols }} />
     </NodeViewWrapper>
   );
@@ -89,7 +72,7 @@ function PanelView({ node, updateAttributes, editor, getPos, deleteNode }: NodeV
           <input className="pp-bubble-in" value={bubble} placeholder="Speech bubble (optional)" aria-label="Speech bubble" onChange={(e) => updateAttributes({ bubble: e.target.value })} onKeyDown={stop} />
           <label className="check-row"><input type="checkbox" checked={!!reply} onChange={(e) => updateAttributes({ reply: e.target.checked })} /> “You” reply</label>
           <button type="button" className="btn link small" onClick={addPicture}>Picture</button>
-          {count > 1 && <button type="button" className="pp-x" aria-label="Remove this panel" data-tip="Remove this panel" onClick={() => deleteWithUndo(deleteNode, editor)}>×</button>}
+          {count > 1 && <button type="button" className="pp-x" aria-label="Delete this panel" data-tip="Delete this panel" onClick={() => deleteWithUndo(deleteNode, editor)}>×</button>}
         </div>
       )}
       {(badge || bubble) && <div className="pp-top" contentEditable={false}><TimeBadge text={badge} />{bubble && <span className="pp-bubble">{bubble}</span>}</div>}
@@ -141,4 +124,17 @@ export const PicturePanelsNode = Node.create({
   parseHTML: () => [{ tag: 'div[data-picture-panels]' }],
   renderHTML: ({ HTMLAttributes }) => ['div', mergeAttributes(HTMLAttributes, { 'data-picture-panels': '' }), 0],
   addNodeView: () => ReactNodeViewRenderer(PanelsView),
+});
+
+registerElement('picturePanels', {
+  name: 'Picture panels',
+  within: true,
+  choices: ({ editor, node, pos, update }) => {
+    const a = panelsAttrs(node.attrs);
+    return [
+      { type: 'seg', label: 'Look', value: a.look, options: [{ value: 'panels', label: 'Pictures and dialogue' }, { value: 'bubbles', label: 'Speech bubbles and replies' }], set: (v) => update({ look: v }) },
+      { type: 'select', label: 'Across', value: String(a.cols), options: [1, 2, 3, 4].map((n) => ({ value: String(n), label: `${n} across` })), set: (v) => update({ cols: Number(v) }) },
+      { type: 'button', label: 'Add a panel', run: () => void editor.chain().insertContentAt(pos + node.nodeSize - 1, newPanel(a.look)).run() },
+    ];
+  },
 });

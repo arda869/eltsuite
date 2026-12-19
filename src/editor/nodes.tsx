@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import { newId } from '../lib/tasks';
 import { makePattern } from '../components/LetterGap';
 import { updateKeep } from './keepSelected';
-import { registerElement, type ElementProps } from './elementKinds';
+import { BAR_EDITORS, elementKind, registerElement, type ElementProps } from './elementKinds';
 import { ElementPanel, PCheck, PField, PHint, PNotes } from './ElementPanel';
 
 const LETTERS = 'abcdefghij';
@@ -96,6 +96,11 @@ export function Grip({ editor, getPos }: { editor: NodeViewProps['editor']; getP
     const p = pos0();
     return typeof p === 'number' ? !!editor.state.doc.nodeAt(p)?.isInline : false;
   })();
+  // Where the element bar is shown, it carries the element's one grip.
+  const type = (() => {
+    const p = pos0();
+    return typeof p === 'number' ? editor.state.doc.nodeAt(p)?.type.name ?? '' : '';
+  })();
 
   const startInlineDrag = (e: React.PointerEvent) => {
     const from = pos0();
@@ -104,6 +109,7 @@ export function Grip({ editor, getPos }: { editor: NodeViewProps['editor']; getP
     dragInline(editor, from, e, () => openMenu(gripEl));
   };
 
+  if (type && BAR_EDITORS.has(editor) && elementKind(type)) return null;
   return (
     <>
     <span

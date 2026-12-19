@@ -11,7 +11,6 @@ import { createPortal } from 'react-dom';
 import { useEffect, useRef, useState } from 'react';
 import { useEditorClass } from './context';
 import { PIC_QUALITY, preparePicture, uploadPicture, useImageSrc, type PicQuality } from './PackNode';
-import { usePopPos } from './usePopPos';
 import { listLabel } from '../lib/listLabel';
 import { PIC_PAPER_MM } from '../lib/paperPlacement';
 import { cropStyles, filterCss, PicCover, PictureEditor, type CoverMode, type CoverProps } from './PicEdit';
@@ -24,7 +23,9 @@ import { UiIcon } from '../components/UiIcon';
 import { AddWindow } from '../components/AddWindow';
 import { FileBrowser } from '../components/FileBrowser';
 import { leaveSelectedNode } from './insertAfter';
-import { deleteWithUndo } from './deleteWithUndo';
+import { NodeSelection } from '@tiptap/pm/state';
+import { registerElement, type ElementProps } from './elementKinds';
+import { ElementPanel, PCheck, PField, PHint, PSeg } from './ElementPanel';
 
 // A picture in a task: uploaded from the computer (or pasted), or from a web address. Pictures sit in
 // the line, so several in a row line up side by side. Each can carry a label
@@ -284,52 +285,50 @@ function DimField({ label, unit, value, auto, min, max, onSet }: { label: string
   );
 }
 
-function PictureView({ node, updateAttributes, deleteNode, selected, editor, getPos }: NodeViewProps) {
+// The picture's view asks for two things it keeps on the page: placing a new label, and the crop
+// and colour editor. Its Settings panel (below) asks for them by this event.
+const PIC_ACT = 'll:picture-act';
+const picAct = (pos: number, act: 'place' | 'crop') => window.dispatchEvent(new CustomEvent(PIC_ACT, { detail: { pos, act } }));
+
+// Side by side: a picture on a line of its own can join the picture before it, and a picture
+// sharing a line can go back to a line of its own.
+function picWhere(editor: Editor, pos: number) {
+  if (pos == null || pos < 0) return null;
+  const $p = editor.state.doc.resolve(pos);
+  const d = $p.depth;
+  const para = $p.parent;
+  if (para.type.name !== 'paragraph' || d < 1) return null;
+  // The picture before: in the nearest line above with something in it, past empty lines.
+  const holder = $p.node(d - 1);
+  const i = $p.index(d - 1);
+  let k = i - 1;
+  let at = $p.before(d);
+  while (k >= 0 && holder.child(k).type.name === 'paragraph' && holder.child(k).childCount === 0) at -= holder.child(k).nodeSize, k--;
+  const prev = k >= 0 ? holder.child(k) : null;
+  return { pos, para, start: $p.before(d), end: $p.after(d), joinAt: at - 1, canJoin: para.childCount === 1 && prev?.type.name === 'paragraph' && prev.lastChild?.type.name === 'picture', canSplit: para.childCount > 1 };
+}
+
+function PictureView({ node, updateAttributes, selected, editor, getPos }: NodeViewProps) {
   const { classId } = useEditorClass();
   const a = node.attrs as { w: number; h: number; src: string; alt: string; credit?:string; designerId?:string; size: PicSize; mark: PicMark; crop: string; ar: number; filter: string; cover: CoverMode; grid: number; coverBy: string; pid: string; tags: PicTag[]; bw?: string; generatedBrief?: Record<string, unknown>; align?: string };
-  const [open, setOpen] = useState(false);
   const [briefOpen, setBriefOpen] = useState(false);
   const replacementFile = useRef<HTMLInputElement>(null);
   const [replacementError, setReplacementError] = useState('');
   const [editing, setEditing] = useState(false);
   const ref = useRef<HTMLSpanElement>(null);
-  // Side by side: a picture on a line of its own can join the picture before it, and a picture
-  // sharing a line can go back to a line of its own.
-  const where = () => {
-    const pos = typeof getPos === 'function' ? getPos() : -1;
-    if (pos == null || pos < 0) return null;
-    const $p = editor.state.doc.resolve(pos);
-    const d = $p.depth;
-    const para = $p.parent;
-    if (para.type.name !== 'paragraph' || d < 1) return null;
-    // The picture before: in the nearest line above with something in it, past empty lines.
-    const holder = $p.node(d - 1);
-    const i = $p.index(d - 1);
-    let k = i - 1;
-    let at = $p.before(d);
-    while (k >= 0 && holder.child(k).type.name === 'paragraph' && holder.child(k).childCount === 0) at -= holder.child(k).nodeSize, k--;
-    const prev = k >= 0 ? holder.child(k) : null;
-    return { pos, para, start: $p.before(d), end: $p.after(d), joinAt: at - 1, canJoin: para.childCount === 1 && prev?.type.name === 'paragraph' && prev.lastChild?.type.name === 'picture', canSplit: para.childCount > 1 };
-  };
-  const pl = open ? where() : null;
-  const joinPrev = () => {
-    const p = where();
-    if (!p?.canJoin) return;
-    const tr = editor.state.tr.delete(p.start, p.end).insert(p.joinAt, node);
-    editor.view.dispatch(tr);
-    setOpen(false);
-  };
-  const ownLine = () => {
-    const p = where();
-    if (!p?.canSplit) return;
-    const para = editor.schema.nodes.paragraph.create(null, node);
-    const tr = editor.state.tr.insert(p.end, para).delete(p.pos, p.pos + node.nodeSize);
-    editor.view.dispatch(tr);
-    setOpen(false);
-  };
   // Labels on the picture: "Add a label", then click where it goes.
   const [placing, setPlacing] = useState(false);
   const [newTag, setNewTag] = useState('');
+  useEffect(() => {
+    const on = (e: Event) => {
+      const d = (e as CustomEvent<{ pos: number; act: string }>).detail;
+      if (typeof getPos !== 'function' || getPos() !== d.pos) return;
+      if (d.act === 'place') setPlacing(true);
+      if (d.act === 'crop') setEditing(true);
+    };
+    window.addEventListener(PIC_ACT, on);
+    return () => window.removeEventListener(PIC_ACT, on);
+  }, [getPos]);
   const tags: PicTag[] = Array.isArray(a.tags) ? a.tags : [];
   const setTags = (next: PicTag[]) => updateAttributes({ tags: next });
   const tagEdit: TagEdit | undefined = editor.isEditable
@@ -349,6 +348,13 @@ function PictureView({ node, updateAttributes, deleteNode, selected, editor, get
     setNewTag(id);
     setPlacing(false);
     return true;
+  };
+  // One click selects the picture, so its bar shows above it.
+  const select = () => {
+    const at = typeof getPos === 'function' ? getPos() : undefined;
+    if (typeof at !== 'number' || !editor.isEditable) return;
+    editor.view.dispatch(editor.state.tr.setSelection(NodeSelection.create(editor.state.doc, at)));
+    editor.view.focus();
   };
   // Corner dots: drag to make the picture bigger or smaller.
   const [dragW, setDragW] = useState<number | null>(null);
@@ -378,8 +384,6 @@ function PictureView({ node, updateAttributes, deleteNode, selected, editor, get
     window.addEventListener('pointermove', mv);
     window.addEventListener('pointerup', up);
   };
-  const popRef = useRef<HTMLSpanElement>(null);
-  const popStyle = usePopPos(ref, open, 320, 6, popRef);
   const readLabel = () => { const at = getPos(); return typeof at === 'number' ? pictureLabel(editor.state.doc as never, at, a.mark) : ''; };
   const [label, setLabel] = useState(readLabel);
   useEffect(() => {
@@ -388,36 +392,10 @@ function PictureView({ node, updateAttributes, deleteNode, selected, editor, get
     editor.on('transaction', refresh);
     return () => { editor.off('transaction', refresh); };
   }, [editor, getPos, a.mark]);
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: MouseEvent) => !editing && ref.current && !ref.current.contains(e.target as globalThis.Node) && setOpen(false);
-    document.addEventListener('mousedown', close);
-    return () => document.removeEventListener('mousedown', close);
-  }, [open, editing]);
   const hint = a.cover === 'grid' ? `Covered by ${a.grid || 3} × ${a.grid || 3} boxes` : a.cover === 'tap' ? 'Covered until clicked' : '';
-  const [sizeFor, setSizeFor] = useState<'screen' | 'paper'>('screen');
-  const paper = (node.attrs.print ?? null) as { mm: number; hmm?: number } | null;
-  // The size the picture shows at now, so the fields start from what the teacher sees.
-  const [shown, setShown] = useState({ w: 300, h: 200 });
-  useEffect(() => {
-    if (!open) return;
-    const r = ref.current?.querySelector('.pic')?.getBoundingClientRect();
-    if (r && r.width) setShown({ w: Math.round(r.width), h: Math.round(r.height) });
-  }, [open, a.w, a.h, a.size, a.src]);
-  // The width this picture prints at now, in mm, so a paper width starts there.
-  const screenMm = a.w ? pxToMm(a.w) : ({ s: 28, m: 46, l: 70, full: 180 } as Record<string, number>)[a.size || 'm'] ?? 46;
-  const seg = <K extends string>(list: { k: K; label: string }[], cur: K, set: (k: K) => void, aria: string) => (
-    <span className="seg small-seg" role="radiogroup" aria-label={aria}>
-      {list.map((o) => (
-        <button key={o.k || 'none'} type="button" role="radio" aria-checked={cur === o.k} className={cur === o.k ? 'on' : ''} onClick={() => set(o.k)}>
-          {o.label}
-        </button>
-      ))}
-    </span>
-  );
   return (
     <NodeViewWrapper as="span" className={'pic-node' + (selected ? ' is-selected' : '') + (a.align ? ' pic-align-' + a.align : '')} ref={ref}>
-      <span className={placing ? 'pic-placing' : ''} contentEditable={false} onClick={(e) => place(e) || setOpen(true)} title={placing ? 'Click where the label goes' : 'Picture settings'}>
+      <span className={placing ? 'pic-placing' : ''} contentEditable={false} onClick={(e) => place(e) || select()} title={placing ? 'Click where the label goes' : undefined}>
         <PicFrame src={a.src} alt={a.alt} size={a.size} w={dragW ?? a.w} h={a.h} label={label} classId={classId} crop={a.crop} ar={a.ar} filter={a.filter} coverHint={hint} tags={tags} tagEdit={tagEdit}>
           {editor.isEditable && (['nw', 'ne', 'sw', 'se'] as const).map((c) => <i key={c} className={'pic-corner c-' + c} onPointerDown={(e) => resize(e, c)} onClick={(e) => e.stopPropagation()} aria-hidden="true" />)}
         </PicFrame>
@@ -447,117 +425,113 @@ function PictureView({ node, updateAttributes, deleteNode, selected, editor, get
           }}
         />
       )}
-      {open && (
-        <span ref={popRef} className="gap-pop pic-pop" style={popStyle} contentEditable={false}>
-          <span className="pop-type">Picture</span>
-          <span className="pic-row pic-size-row">
-            <span className="hint">Size</span>
-            <span className="pic-size-for">{seg(SIZE_FOR, sizeFor, setSizeFor, 'Size for')}</span>
-          </span>
+    </NodeViewWrapper>
+  );
+}
+
+// The picture's Settings: its size, label, words on it and description; how it sits, covers, its
+// black-and-white version and crop under More.
+function PicturePanel({ editor, node, pos, update }: ElementProps) {
+  const { classId } = useEditorClass();
+  const a = node.attrs as { w: number; h: number; alt: string; designerId?: string; size: PicSize; mark: PicMark; cover: CoverMode; grid: number; coverBy: string; pid: string; tags: PicTag[]; bw?: string };
+  const [sizeFor, setSizeFor] = useState<'screen' | 'paper'>('screen');
+  const paper = (node.attrs.print ?? null) as { mm: number; hmm?: number } | null;
+  // The size the picture shows at now, so the fields start from what the teacher sees.
+  const r = (editor.view.nodeDOM(pos) as HTMLElement | null)?.querySelector?.('.pic')?.getBoundingClientRect();
+  const shown = r && r.width ? { w: Math.round(r.width), h: Math.round(r.height) } : { w: 300, h: 200 };
+  // The width this picture prints at now, in mm, so a paper width starts there.
+  const screenMm = a.w ? pxToMm(a.w) : ({ s: 28, m: 46, l: 70, full: 180 } as Record<string, number>)[a.size || 'm'] ?? 46;
+  const pl = picWhere(editor, pos);
+  const tags: PicTag[] = Array.isArray(a.tags) ? a.tags : [];
+  const opts = <K extends string>(list: { k: K; label: string }[]) => list.map((o) => ({ value: o.k, label: o.label }));
+  const joinPrev = () => {
+    if (!pl?.canJoin) return;
+    editor.view.dispatch(editor.state.tr.delete(pl.start, pl.end).insert(pl.joinAt, node));
+  };
+  const ownLine = () => {
+    if (!pl?.canSplit) return;
+    const para = editor.schema.nodes.paragraph.create(null, node);
+    editor.view.dispatch(editor.state.tr.insert(pl.end, para).delete(pl.pos, pl.pos + node.nodeSize));
+  };
+  return (
+    <ElementPanel
+      look={
+        <>
+          <PSeg label="Size for" value={sizeFor} options={opts(SIZE_FOR)} set={setSizeFor} />
           {sizeFor === 'screen' ? (
             <span className="pic-dims" role="group" aria-label="Size on screen">
-              <DimField label="Width" unit="px" value={a.w || shown.w} min={40} max={1200} onSet={(v) => updateAttributes({ w: v ?? 0 })} />
-              <DimField label="Height" unit="px" value={a.h || 0} auto={shown.h} min={20} max={1600} onSet={(v) => updateAttributes({ h: v ?? 0 })} />
+              <DimField label="Width" unit="px" value={a.w || shown.w} min={40} max={1200} onSet={(v) => update({ w: v ?? 0 })} />
+              <DimField label="Height" unit="px" value={a.h || 0} auto={shown.h} min={20} max={1600} onSet={(v) => update({ h: v ?? 0 })} />
             </span>
           ) : (
             <>
-              <label className="pic-same">
-                <input type="checkbox" checked={!paper} onChange={(e) => updateAttributes({ print: e.target.checked ? null : { mm: screenMm, ...(a.h ? { hmm: pxToMm(a.h) } : {}) } })} />
-                Same as screen
-              </label>
+              <PCheck on={!paper} set={(on) => update({ print: on ? null : { mm: screenMm, ...(a.h ? { hmm: pxToMm(a.h) } : {}) } })}>Same as screen</PCheck>
               {paper && (
                 <span className="pic-dims" role="group" aria-label="Size on paper">
-                  <DimField label="Width" unit="mm" value={paper.mm || screenMm} min={PIC_PAPER_MM.min} max={PIC_PAPER_MM.max} onSet={(v) => updateAttributes({ print: { ...paper, mm: v ?? screenMm }, placement: null })} />
-                  <DimField label="Height" unit="mm" value={paper.hmm || 0} auto={Math.round((paper.mm || screenMm) * (shown.h / (shown.w || 1)))} min={PIC_PAPER_MM.min} max={260} onSet={(v) => updateAttributes({ print: { mm: paper.mm || screenMm, ...(v ? { hmm: v } : {}) }, placement: null })} />
+                  <DimField label="Width" unit="mm" value={paper.mm || screenMm} min={PIC_PAPER_MM.min} max={PIC_PAPER_MM.max} onSet={(v) => update({ print: { ...paper, mm: v ?? screenMm }, placement: null })} />
+                  <DimField label="Height" unit="mm" value={paper.hmm || 0} auto={Math.round((paper.mm || screenMm) * (shown.h / (shown.w || 1)))} min={PIC_PAPER_MM.min} max={260} onSet={(v) => update({ print: { mm: paper.mm || screenMm, ...(v ? { hmm: v } : {}) }, placement: null })} />
                 </span>
               )}
             </>
           )}
-          <span className="pic-dims-note">{sizeFor === 'paper' && !paper ? 'Prints at the same size as on screen.' : 'Leave the height empty to keep the picture’s shape. A set height crops the picture. It never stretches.'}</span>
-          <span className="pic-row">
-            <span className="hint">Position</span>
-            {seg(ALIGNS, (a.align || '') as '' | 'center' | 'right', (k) => updateAttributes({ align: k }), 'Position')}
-          </span>
+          <PHint>{sizeFor === 'paper' && !paper ? 'Prints at the same size as on screen.' : 'Leave the height empty to keep the picture’s shape. A set height crops the picture. It never stretches.'}</PHint>
+          <PSeg label="Label" value={a.mark || ''} options={opts(PIC_MARKS)} set={(k) => update({ mark: k })} />
+          <div className="el-field">
+            <span className="el-label">Words on it</span>
+            <span className="el-row">
+              <button type="button" className="btn" onClick={() => picAct(pos, 'place')}>Add a label</button>
+              {tags.length > 0 && <span className="el-hint">{tags.length} on the picture. Drag one by its dot to move it.</span>}
+            </span>
+          </div>
+          <PField label="Description for screen readers" value={a.alt ?? ''} placeholder="Describe the picture for screen readers" set={(v) => update({ alt: v })} />
+        </>
+      }
+      more={
+        <>
           {(pl?.canJoin || pl?.canSplit) && (
-            <span className="pic-row">
-              <span className="hint">Place</span>
-              <span className="pic-place">
-                {pl?.canJoin && (
-                  <button type="button" className="btn small-btn" onClick={joinPrev}>
-                    Next to the picture before
-                  </button>
-                )}
-                {pl?.canSplit && (
-                  <button type="button" className="btn small-btn" onClick={ownLine}>
-                    On a line of its own
-                  </button>
-                )}
+            <div className="el-field">
+              <span className="el-label">Place</span>
+              <span className="el-row">
+                {pl?.canJoin && <button type="button" className="btn" onClick={joinPrev}>Next to the picture before</button>}
+                {pl?.canSplit && <button type="button" className="btn" onClick={ownLine}>On a line of its own</button>}
               </span>
-            </span>
+            </div>
           )}
-          <span className="pic-row">
-            <span className="hint">Label</span>
-            {seg(PIC_MARKS, a.mark || '', (k) => updateAttributes({ mark: k }), 'Label')}
-          </span>
-          <span className="pic-row">
-            <span className="hint">Words on it</span>
-            <button type="button" className="btn small-btn" onClick={() => (setPlacing(true), setOpen(false))}>
-              + Add a label
-            </button>
-            {tags.length > 0 && <span className="hint">{tags.length} on the picture · drag one by its dot to move it</span>}
-          </span>
-          <span className="pic-row">
-            <span className="hint">Cover</span>
-            {seg(COVERS, a.cover || '', (k) => updateAttributes({ cover: k, pid: a.pid || newId() }), 'Cover')}
-          </span>
-          {a.cover === 'grid' && (
-            <span className="pic-row">
-              <span className="hint">Boxes</span>
-              {seg(GRIDS, String(a.grid || 3), (k) => updateAttributes({ grid: Number(k) }), 'Boxes')}
-            </span>
-          )}
+          <PSeg label="Cover" value={a.cover || ''} options={opts(COVERS)} set={(k) => update({ cover: k, pid: a.pid || newId() })} />
+          {a.cover === 'grid' && <PSeg label="Boxes" value={String(a.grid || 3)} options={opts(GRIDS)} set={(k) => update({ grid: Number(k) })} />}
           {a.cover && (
-            <span className="pic-row">
-              <span className="hint">Who opens it</span>
-              {seg(
-                [
-                  { k: 'teacher', label: 'You, on the teaching screen' },
-                  { k: 'learner', label: 'Each learner' },
-                ],
-                a.coverBy || 'teacher',
-                (k) => updateAttributes({ coverBy: k }),
-                'Who opens it',
-              )}
-            </span>
+            <PSeg
+              label="Who opens it"
+              value={a.coverBy || 'teacher'}
+              options={[{ value: 'teacher', label: 'You, on the teaching screen' }, { value: 'learner', label: 'Each learner' }]}
+              set={(k) => update({ coverBy: k })}
+            />
           )}
-          <PrintVersionRow classId={classId} bw={String(a.bw ?? '')} activity={insideCommunicativeActivity(editor)} onChange={(bw) => updateAttributes({ bw })} />
-          <span className="pic-row">
-            <span className="hint">Description</span>
-            <button type="button" className="btn small-btn" onClick={() => {
-              const at = typeof getPos === 'function' ? getPos() : undefined;
-              setOpen(false);
-              if (typeof at === 'number') editor.chain().setTextSelection(at + 1 + node.content.size).focus().run();
-            }}>Edit below the picture</button>
+          <PrintVersionRow classId={classId} bw={String(a.bw ?? '')} activity={insideCommunicativeActivity(editor)} onChange={(bw) => update({ bw })} />
+          <span className="el-row">
+            <button type="button" className="btn" onClick={() => picAct(pos, 'crop')}>Crop and colour</button>
           </span>
-          <label className="pic-row">
-            <span className="hint">Screen reader description</span>
-            <input aria-label="Screen reader description" value={a.alt ?? ''} placeholder="Describe the picture for screen readers" onChange={(e) => updateAttributes({ alt: e.target.value })} onKeyDown={(e) => e.stopPropagation()} />
-          </label>
-          {!!a.designerId && /^[A-Za-z0-9_-]{1,100}$/.test(a.designerId) && <span className="pic-row"><span className="hint">Original design</span><a className="btn small-btn" href={designerSourceUrl(a.designerId)} target="_blank" rel="noopener noreferrer">Edit source in Designer</a><small className="hint">Reinsert the picture to use later edits.</small></span>}
-          <span className="pic-row pic-actions">
-            <button type="button" className="btn small-btn" onClick={() => setEditing(true)}>
-              Crop and colour
-            </button>
-            <span style={{ flex: 1 }} />
-            <button type="button" className="btn link small" onClick={() => deleteWithUndo(deleteNode, editor)}>
-              Delete
-            </button>
-          </span>
-        </span>
-      )}
-    </NodeViewWrapper>
+          {!!a.designerId && /^[A-Za-z0-9_-]{1,100}$/.test(a.designerId) && (
+            <div className="el-field">
+              <span className="el-label">Original design</span>
+              <span className="el-row"><a className="btn" href={designerSourceUrl(a.designerId)} target="_blank" rel="noopener noreferrer">Edit source in Designer</a></span>
+              <PHint>Insert the picture again to use later changes.</PHint>
+            </div>
+          )}
+        </>
+      }
+    />
   );
 }
+
+registerElement('picture', {
+  name: 'Picture',
+  within: true,
+  choices: ({ node, update }) => [
+    { type: 'seg', label: 'Position', value: String(node.attrs.align || ''), options: ALIGNS.map((o) => ({ value: o.k, label: o.label })), set: (v) => update({ align: v }) },
+  ],
+  Panel: PicturePanel,
+});
 
 // A second picture for black-and-white printing: a line drawing or a high-contrast version that
 // photocopies well. On screen and in colour prints the colour picture is used.
@@ -577,24 +551,24 @@ function PrintVersionRow({ classId, bw, activity, onChange }: { classId: string;
     }
   };
   return (
-    <span className="pic-row pic-bw-row">
-      <span className="hint">Black-and-white print</span>
+    <div className="el-field pic-bw-row">
+      <span className="el-label">Black-and-white print</span>
       {bw ? (
         <span className="pic-bw">
           {url ? <img src={url} alt="" /> : <span className="pic-bw-wait" />}
           <span className="pic-bw-text">Used when you print in black and white.</span>
-          <button type="button" className="btn small-btn" onClick={() => file.current?.click()}>Change</button>
-          <button type="button" className="btn link small" onClick={() => onChange('')}>Remove</button>
+          <button type="button" className="btn" onClick={() => file.current?.click()}>Change</button>
+          <button type="button" className="btn" onClick={() => onChange('')}>Delete</button>
         </span>
       ) : (
         <span className="pic-bw">
-          <button type="button" className="btn small-btn" onClick={() => file.current?.click()} disabled={!!busy && busy !== '' && busy.endsWith('…')}>Add a black-and-white version</button>
+          <button type="button" className="btn" onClick={() => file.current?.click()} disabled={busy.endsWith('…')}>Add a black-and-white version</button>
           <span className="pic-bw-text">Optional. Without one, black-and-white prints use this picture in grey.</span>
         </span>
       )}
-      {busy && <span className={busy.endsWith('…') ? 'hint' : 'error small'} role="status">{busy}</span>}
+      {busy && <span className={busy.endsWith('…') ? 'el-hint' : 'error small'} role="status">{busy}</span>}
       <input ref={file} type="file" accept="image/*" hidden onChange={(e) => (void add(e.target.files?.[0]), (e.target.value = ''))} />
-    </span>
+    </div>
   );
 }
 

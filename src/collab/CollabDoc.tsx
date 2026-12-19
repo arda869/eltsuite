@@ -1,5 +1,6 @@
 import { ElementBar, hasElementBar } from '../editor/ElementBar';
 import '../editor/elementsText';
+import '../editor/elementsMore';
 // Tables and lists keep a document's own tools.
 const DOC_OWN_TOOLS = ['table', 'orderedList'] as const;
 import { Toast } from '../components/Window';

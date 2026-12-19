@@ -1,4 +1,3 @@
-import { NoCorrectAnswer } from '../editor/NoCorrectAnswer';
 import { TT_KINDS, CRITERIA, RATINGS, DEVELOPMENT_FORMS, type TTKind, type TTFormDef } from './formDefinitions';
 export { TT_KINDS, CRITERIA, type TTField, type TTKind, type TTFormDef } from './formDefinitions';
 import { NSelect } from '../components/Select';
@@ -8,11 +7,10 @@ import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tip
 import { useEffect, useState } from 'react';
 import { addDoc, collection, deleteDoc, doc, onSnapshot, orderBy, query } from 'firebase/firestore';
 import { db } from '../lib/firebase';
-import { Grip } from '../editor/nodes';
 import { newId } from '../lib/tasks';
 import { fmtTime } from '../lib/sound';
 import { useAuth } from '../lib/auth';
-import { deleteWithUndo } from '../editor/deleteWithUndo';
+import { registerElement } from '../editor/elementKinds';
 
 // Teacher training: a language analysis, a lesson plan and an observation form. The trainer
 // fills one in as a model, or leaves it for trainees to complete (their answers come back like
@@ -352,29 +350,12 @@ function TTForm({ kind, title, mode, data, value, onChange, disabled, def }: { k
   );
 }
 
-function TTView({ node, updateAttributes, deleteNode, editor, getPos, selected }: NodeViewProps) {
+function TTView({ node, updateAttributes, editor, selected }: NodeViewProps) {
   const a = node.attrs as { kind: TTKind; title: string; mode: 'model' | 'complete'; data: Data; def?: TTFormDef };
   // In a shared document everyone writes in the same form, so the choice is only for lessons.
   const shared = editor.extensionManager.extensions.some((e) => e.name === 'collaboration');
   return (
     <NodeViewWrapper className={'block-node tt-node' + (selected ? ' is-selected' : '')} contentEditable={false}>
-      <div className="mcq-tools"><NoCorrectAnswer on={!!node.attrs.noCorrectAnswer} onChange={v => updateAttributes({ noCorrectAnswer: v })} />
-        <Grip editor={editor} getPos={getPos} />
-        <span className="block-label">{a.kind === 'custom' ? a.def?.name ?? 'Form' : TT_KINDS.find((k) => k.k === a.kind)?.label}</span>
-        {a.kind !== 'loop' && !shared && <span className="seg small-seg" role="radiogroup" aria-label="How trainees use it">
-          {([
-            ['model', 'A model to read'],
-            ['complete', 'For trainees to complete'],
-          ] as const).map(([k, l]) => (
-            <button key={k} type="button" role="radio" aria-checked={a.mode === k} className={a.mode === k ? 'on' : ''} onClick={() => updateAttributes({ mode: k })}>
-              {l}
-            </button>
-          ))}
-        </span>}
-        <button type="button" className="remove" style={{ marginLeft: 'auto' }} onClick={() => deleteWithUndo(deleteNode, editor)}>
-          Delete
-        </button>
-      </div>
       <input aria-label="Title (optional)" className="tt-title" value={a.title} placeholder="Title (optional)" onChange={(e) => updateAttributes({ title: e.target.value })} onKeyDown={(e) => e.stopPropagation()} />
       {!shared && <span className="hint">{a.kind === 'loop' ? 'Trainees see a closed box; they open it after you model the technique.' : a.mode === 'model' ? 'Fill it in: trainees read it.' : 'Fill in what trainees start with, or leave it empty: each trainee completes their own.'}</span>}
       <div className={'tt k-' + a.kind}>
@@ -466,3 +447,12 @@ export function useTrainingClass(classId?: string) {
   }, [classId]);
   return k === 'training';
 }
+
+registerElement('tt', {
+  name: (n) => (n.attrs.kind === 'custom' ? (n.attrs.def as TTFormDef | undefined)?.name ?? 'Form' : TT_KINDS.find((k) => k.k === n.attrs.kind)?.label ?? 'Form'),
+  noAnswer: true,
+  choices: ({ editor, node, update }) =>
+    node.attrs.kind !== 'loop' && !editor.extensionManager.extensions.some((e) => e.name === 'collaboration')
+      ? [{ type: 'seg', label: 'How trainees use it', value: String(node.attrs.mode ?? 'model'), options: [{ value: 'model', label: 'A model to read' }, { value: 'complete', label: 'For trainees to complete' }], set: (v) => update({ mode: v }) }]
+      : [],
+});

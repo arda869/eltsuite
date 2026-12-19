@@ -3,16 +3,15 @@ import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
 import { newId } from '../lib/tasks';
 import { useAuth } from '../lib/auth';
-import { Grip } from './nodes';
 import { useEditorClass } from './context';
 import { BoardTask, type BoardAttrs2 } from '../components/BoardTask';
 import { useGroupSets } from '../lib/groups';
-import { deleteWithUndo } from './deleteWithUndo';
+import { registerElement } from './elementKinds';
 
 // A drawing board in the task text. The teacher can draw, write and add pictures before class;
 // it is live during the lesson, and the teacher decides who may draw.
 
-function DrawBoardView({ node, updateAttributes, deleteNode, editor, getPos, selected }: NodeViewProps) {
+function DrawBoardView({ node, updateAttributes, selected }: NodeViewProps) {
   const { classId, classmates } = useEditorClass();
   const { user } = useAuth();
   const sets = useGroupSets(classId);
@@ -27,13 +26,6 @@ function DrawBoardView({ node, updateAttributes, deleteNode, editor, getPos, sel
   );
   return (
     <NodeViewWrapper className={'block-node drawboard-node' + (selected ? ' is-selected' : '')} contentEditable={false}>
-      <div className="mcq-tools">
-        <Grip editor={editor} getPos={getPos} />
-        <span className="block-label">Board</span>
-        <button type="button" className="remove" style={{ marginLeft: 'auto' }} onClick={() => deleteWithUndo(deleteNode, editor)}>
-          Delete
-        </button>
-      </div>
       <input className="r-title" value={node.attrs.prompt ?? ''} placeholder="Title or instruction (optional)" onChange={(e) => updateAttributes({ prompt: e.target.value })} />
       <div className="co-settings">
         <div className="md-set">
@@ -99,3 +91,5 @@ export const DrawBoardNode = Node.create({
 });
 
 export const newDrawBoard = () => ({ type: 'drawBoard', attrs: { id: 'b' + newId(), prompt: '' } });
+
+registerElement('drawBoard', { name: 'Board' });

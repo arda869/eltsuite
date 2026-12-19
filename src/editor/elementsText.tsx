@@ -19,22 +19,22 @@ function TablePanel({ editor, node, update }: ElementProps) {
           <div className="el-field">
             <span className="el-label">Rows</span>
             <span className="el-row">
-              <button type="button" className="btn small-btn" onClick={() => run((c) => c.addRowBefore())}>Add above</button>
-              <button type="button" className="btn small-btn" onClick={() => run((c) => c.addRowAfter())}>Add below</button>
-              <button type="button" className="btn small-btn" onClick={() => run((c) => c.deleteRow())}>Delete row</button>
+              <button type="button" className="btn" onClick={() => run((c) => c.addRowBefore())}>Add above</button>
+              <button type="button" className="btn" onClick={() => run((c) => c.addRowAfter())}>Add below</button>
+              <button type="button" className="btn" onClick={() => run((c) => c.deleteRow())}>Delete row</button>
             </span>
           </div>
           <div className="el-field">
             <span className="el-label">Columns</span>
             <span className="el-row">
-              <button type="button" className="btn small-btn" onClick={() => run((c) => c.addColumnBefore())}>Add left</button>
-              <button type="button" className="btn small-btn" onClick={() => run((c) => c.addColumnAfter())}>Add right</button>
-              <button type="button" className="btn small-btn" onClick={() => run((c) => c.deleteColumn())}>Delete column</button>
+              <button type="button" className="btn" onClick={() => run((c) => c.addColumnBefore())}>Add left</button>
+              <button type="button" className="btn" onClick={() => run((c) => c.addColumnAfter())}>Add right</button>
+              <button type="button" className="btn" onClick={() => run((c) => c.deleteColumn())}>Delete column</button>
             </span>
           </div>
           <span className="el-row">
-            <button type="button" className="btn small-btn" disabled={!editor.can().mergeCells()} onClick={() => run((c) => c.mergeCells())}>Merge cells</button>
-            <button type="button" className="btn small-btn" disabled={!editor.can().splitCell()} onClick={() => run((c) => c.splitCell())}>Split cell</button>
+            <button type="button" className="btn" disabled={!editor.can().mergeCells()} onClick={() => run((c) => c.mergeCells())}>Merge cells</button>
+            <button type="button" className="btn" disabled={!editor.can().splitCell()} onClick={() => run((c) => c.splitCell())}>Split cell</button>
           </span>
           {!editor.can().mergeCells() && !editor.can().splitCell() && <p className="el-hint">Drag across cells to merge them.</p>}
           <PSeg label="Lines" value={(node.attrs.lines ?? 'all') as string} options={[['all', 'All'], ['rows', 'Between rows'], ['none', 'None']]} set={(v) => update({ lines: v })} />

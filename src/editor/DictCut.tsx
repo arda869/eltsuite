@@ -1,13 +1,13 @@
 import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
 import { useState } from 'react';
-import { Grip } from './nodes';
 import { CORE, DefField, GROUPS, TransFields, type DefData } from './Definition';
 import { translationsFor, useMyLangs } from '../lib/langs';
 import { DefinitionImage } from './DefinitionImage';
 import { DefinitionAI } from './DefinitionAI';
 import '../lib/extras.css';
-import { deleteWithUndo } from './deleteWithUndo';
+import { registerElement } from './elementKinds';
+import { useWorking } from './keepSelected';
 
 // A dictionary entry that looks cut out of a printed dictionary page and stuck into the task.
 // The same fields as a definition; only the ones filled in are shown.
@@ -83,25 +83,16 @@ export function DictCutout({ word, d, tilt = true, space }: { word: string; d: D
   );
 }
 
-function EditView({ node, updateAttributes, deleteNode, editor, getPos, selected }: NodeViewProps) {
+function EditView({ node, updateAttributes, editor, getPos, selected }: NodeViewProps) {
   const word: string = node.attrs.word ?? '';
   const data: DefData = node.attrs.data ?? {};
-  const [open, setOpen] = useState(!word);
+  const [working, focusProps] = useWorking(selected, !word);
+  const open = working || !word;
   const [more, setMore] = useState(false);
   const setData = (fn: (d: DefData) => DefData) => updateAttributes({ data: fn(data) });
   const field = (f: (typeof CORE)[number]) => <DefField key={f.k} f={f} data={data} setData={setData} word={word} />;
   return (
-    <NodeViewWrapper className={'block-node dcut-node' + (selected ? ' is-selected' : '')} contentEditable={false}>
-      <div className="mcq-tools">
-        <Grip editor={editor} getPos={getPos} />
-        <span className="block-label">Definition card</span>
-        <button type="button" className="btn link small" style={{ marginLeft: 'auto' }} onClick={() => setOpen((o) => !o)}>
-          {open ? 'Done' : 'Edit'}
-        </button>
-        <button type="button" className="remove" onClick={() => deleteWithUndo(deleteNode, editor)}>
-          Delete
-        </button>
-      </div>
+    <NodeViewWrapper className={'block-node dcut-node' + (selected ? ' is-selected' : '')} contentEditable={false} {...focusProps}>
       {open && (
         <div className="dcut-edit">
           <label className="def-field">
@@ -124,7 +115,7 @@ function EditView({ node, updateAttributes, deleteNode, editor, getPos, selected
             ))}
         </div>
       )}
-      <div className="dcut-wrap" onClick={() => setOpen(true)}>
+      <div className="dcut-wrap">
         <DictCutout word={word} d={data} />
       </div>
     </NodeViewWrapper>
@@ -154,3 +145,5 @@ export const DictCut = Node.create({
   renderHTML: ({ HTMLAttributes }) => ['div', mergeAttributes(HTMLAttributes, { 'data-dict-cut': '' })],
   addNodeView: () => ReactNodeViewRenderer(EditView),
 });
+
+registerElement('dictCut', { name: 'Definition card' });

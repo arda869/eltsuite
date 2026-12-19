@@ -5,7 +5,6 @@ import { useEffect, useState } from 'react';
 import { collection, doc, getDoc, getDocs, serverTimestamp, setDoc } from 'firebase/firestore';
 import { ROLES, modesFor, noteClass, useMyDocs, type DocRole, type SharedDoc } from '../lib/sharedDocs';
 import { db } from '../lib/firebase';
-import { Grip } from './nodes';
 import { useEditorClass } from './context';
 import { newId } from '../lib/tasks';
 import { useGroupSets } from '../lib/groups';
@@ -16,6 +15,7 @@ import type { CollabMode } from '../collab/suggest';
 import { CollabTask } from '../collab/CollabTask';
 import { useAuth } from '../lib/auth';
 import { deleteWithUndo } from './deleteWithUndo';
+import { registerElement } from './elementKinds';
 
 // "Collaborate": a document the class writes together, live. The block holds the settings;
 // the writing lives in the shared document, kept with the class (and listed in the archive).
@@ -23,7 +23,7 @@ import { deleteWithUndo } from './deleteWithUndo';
 export type CollabEntry = { id: string; title: string; kind: string; scope: string; at?: unknown };
 export const registryCol = (classId: string) => collection(db, 'classes', classId, 'collabs');
 
-function CollabView({ node, updateAttributes, deleteNode, editor, getPos, selected }: NodeViewProps) {
+function CollabView({ node, updateAttributes, deleteNode, editor, selected }: NodeViewProps) {
   const { classId, classmates } = useEditorClass();
   const a = node.attrs as CollabAttrs;
   const sets = useGroupSets(classId);
@@ -62,13 +62,6 @@ function CollabView({ node, updateAttributes, deleteNode, editor, getPos, select
     );
   return (
     <NodeViewWrapper className={'block-node co-node' + (selected ? ' is-selected' : '')} contentEditable={false}>
-      <div className="mcq-tools">
-        <Grip editor={editor} getPos={getPos} />
-        <span className="block-label">{a.kind === 'slides' ? 'Shared slides' : 'Shared document'}</span>
-        <button type="button" className="remove" style={{ marginLeft: 'auto' }} onClick={() => deleteWithUndo(deleteNode, editor)}>
-          Delete
-        </button>
-      </div>
       <div className="co-settings">
         <label className="md-set co-title">
           <span>Name</span>
@@ -279,3 +272,5 @@ function FromFiles({ uid, onPick, onCancel }: { uid: string; onPick: (d: SharedD
     </div>
   );
 }
+
+registerElement('collab', { name: (n) => (n.attrs.kind === 'slides' ? 'Shared slides' : 'Shared document') });
