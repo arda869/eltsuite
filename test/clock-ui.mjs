@@ -99,7 +99,12 @@ try {
   await t.locator('.task-editor .ProseMirror > p').last().click();
   await t.locator('.task-editor .tb-add').click();
   const gallery = t.getByRole('dialog', { name: 'Add to the task', exact: true });
+  // Look-alikes are one card with kinds (SOW-016): Clock, with Show a time and Set the time on its own page.
   await gallery.getByRole('searchbox', { name: 'Search what you can add' }).fill('clock');
+  await gallery.getByRole('option', { name: 'Add clock', exact: true }).waitFor();
+  await gallery.getByRole('searchbox', { name: 'Search what you can add' }).fill('');
+  await gallery.getByRole('tab', { name: 'Pictures and diagrams', exact: true }).click();
+  await gallery.getByRole('button', { name: 'Clock: choose from 2 kinds', exact: true }).click();
   await gallery.locator('.gallery-card:has([data-preview="clock"])').waitFor();
   await gallery.locator('.gallery-card:has([data-preview="clock-show"])').waitFor();
   await t.waitForTimeout(300);

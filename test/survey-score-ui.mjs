@@ -130,7 +130,12 @@ try {
   await t.locator('.task-editor .ProseMirror > p').last().click();
   await t.locator('.task-editor .tb-add').click();
   const gallery = t.getByRole('dialog', { name: 'Add to the task', exact: true });
+  // Look-alikes are one card with kinds (SOW-016): Questionnaire, with the scored one on its own page.
   await gallery.getByRole('searchbox', { name: 'Search what you can add' }).fill('questionnaire');
+  await gallery.getByRole('option', { name: 'Add questionnaire', exact: true }).waitFor();
+  await gallery.getByRole('searchbox', { name: 'Search what you can add' }).fill('');
+  await gallery.getByRole('tab', { name: 'Speaking and writing', exact: true }).click();
+  await gallery.getByRole('button', { name: 'Questionnaire: choose from 2 kinds', exact: true }).click();
   await gallery.locator('.gallery-card:has([data-preview="survey-scored"])').waitFor();
   await t.waitForTimeout(300);
   await shot(t, '4.18-questionnaire-gallery');

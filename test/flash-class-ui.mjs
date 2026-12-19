@@ -570,7 +570,7 @@ const cases = {
     for (const n of names) assert.ok(!all2.includes(n), `the pair task names ${n}`);
     await s.p.getByRole('button', { name: 'Close', exact: true }).click();
   },
-  async '7 Add to the task has a Flashcards group, and Match pairs are saved as game answers'(s) {
+  async '7 Add to the task has Flashcards with its ways, and Match pairs are saved as game answers'(s) {
     const set = await seedSet(s.p, 'Inline words', TRAVEL);
     await s.p.goto(`${base}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
     const editor = s.p.locator('.task-editor .ProseMirror').first();
@@ -579,11 +579,14 @@ const cases = {
     await editor.click();
     await editor.press(await s.p.evaluate(() => navigator.platform.startsWith('Mac') ? 'Meta+ArrowDown' : 'Control+End'));
     await s.p.locator('.task-editor .tb-add').first().click();
-    await s.p.getByRole('navigation', { name: 'Groups' }).getByRole('button', { name: /^Flashcards/ }).click();
-    const titles = await s.p.locator('.gallery-card .gallery-title').allInnerTexts();
-    assert.deepEqual(titles, ['Flashcards', 'Turn the cards over', 'Match the cards', 'Choose, then write', 'Write the word', 'Listen and write', 'Flashcards test', 'Flashcards race']);
+    // The Add window (SOW-016): Flashcards is one card in Words and pronunciation, with its ways as kinds.
+    const add = s.p.getByRole('dialog', { name: 'Add to the task', exact: true });
+    await add.getByRole('tab', { name: 'Words and pronunciation', exact: true }).click();
+    await add.getByRole('button', { name: 'Flashcards: choose from 8 kinds', exact: true }).click();
+    const titles = await add.locator('.gallery-card').evaluateAll((cards) => cards.map((c) => c.getAttribute('aria-label')));
+    assert.deepEqual(titles, ['Add flashcards · choose a set', 'Add flashcards · flip', 'Add flashcards · learn', 'Add flashcards · write', 'Add flashcards · spell', 'Add flashcards · match', 'Add flashcards · test', 'Add flashcards · flashcards race']);
     await shot(s.p, '3.03-flashcards-group-in-add-to-the-task');
-    await s.p.locator('.gallery-card', { has: s.p.locator('.gallery-title', { hasText: /^Match the cards$/ }) }).click();
+    await add.getByRole('button', { name: 'Add flashcards · match', exact: true }).click();
     const node = s.p.locator('.deck-node').last();
     await node.locator('.block-label', { hasText: 'Match the cards' }).waitFor();
     await node.locator('.deck-pick-b', { hasText: 'Inline words' }).click();

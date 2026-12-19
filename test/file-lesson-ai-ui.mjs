@@ -135,9 +135,11 @@ try {
       localStorage.setItem('fileAi.statusChecks', '0');
     }, throwDraft);
     await reviewDialog.getByRole('button', { name: 'Generate draft' }).click();
-    await reviewDialog.getByRole('status').filter({ hasText: 'This draft did not finish.' }).waitFor();
-    assert.equal(await reviewDialog.getByText(/Your draft is being prepared/).count(), 0, 'a failed draft never says it is still being prepared');
-    assert.equal(await reviewDialog.getByRole('alert').innerText(), 'The model returned an incomplete draft.');
+    // One AI progress card (December): a failed draft turns the card into the alert, with the problem in it.
+    await reviewDialog.getByRole('alert').filter({ hasText: 'This draft didn’t finish' }).waitFor();
+    assert.equal(await reviewDialog.getByText(/Making your task…|It can take a few minutes/).count(), 0, 'a failed draft never says it is still being prepared');
+    assert.equal(await reviewDialog.getByRole('alert').count(), 1, 'the failure is shown once');
+    assert.equal(await reviewDialog.getByRole('alert').locator('.ai-steps-error').innerText(), 'The model returned an incomplete draft.');
     assert.equal(await reviewDialog.getByRole('button', { name: 'Add task to lesson' }).count(), 0, 'failed generation cannot be applied');
     const statusChecks = await page.evaluate(() => localStorage.getItem('fileAi.statusChecks'));
     await page.waitForTimeout(4200);

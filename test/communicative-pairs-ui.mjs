@@ -5,6 +5,8 @@
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
+// The Add window (SOW-016) lists search matches by the name of what they add; look-alikes are kinds of one card.
+const ADD_NAME = { 'Sealed bids': 'Add sealed bids', 'Compare two accounts': 'Add role cards · compare two accounts', 'Case conference': 'Add role cards · case conference', 'Find your partner': 'Add find your partner', 'Crossword': 'Add crossword', 'Back to the board': 'Add taboo · back to the board', 'Paired crossword': 'Add crossword · paired', 'Hangman': 'Add hangman' };
 
 const BASE = process.env.BASE_URL ?? 'http://localhost:5197';
 const SHOTS = process.env.SHOTS_DIR ?? 'outputs/communicative';
@@ -213,10 +215,10 @@ try {
   await trigger.click(); if (!await dialog.isVisible()) await trigger.click();
   for (const label of ['Sealed bids', 'Compare two accounts', 'Case conference', 'Find your partner']) {
     await dialog.getByRole('searchbox', { name: 'Search what you can add' }).fill(label);
-    await dialog.locator('.gallery-card').filter({ hasText: label }).first().waitFor();
+    await dialog.getByRole('option', { name: ADD_NAME[label], exact: true }).waitFor();
   }
   await shot(t, '4.10-find-partner-gallery');
-  await dialog.locator('.gallery-card').filter({ hasText: 'Find your partner' }).first().click();
+  await dialog.getByRole('option', { name: ADD_NAME['Find your partner'], exact: true }).click();
   const node = t.locator('.ca-editor-node').last(); await node.waitFor();
   if (await node.locator('.ca-rest').isVisible()) await node.locator('.ca-rest').dispatchEvent('mousedown');
   const note = node.getByRole('note').filter({ hasText: 'This may not work well online.' });

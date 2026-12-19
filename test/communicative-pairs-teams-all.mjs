@@ -9,6 +9,8 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { newImportElement } from '../functions/ai/import-types.js';
 import { nativeImportedElements } from '../functions/ai/import-elements.js';
 import { checkImportElements } from '../functions/ai/import-validation.js';
+// The Add window (SOW-016) lists search matches by the name of what they add; look-alikes are kinds of one card.
+const ADD_NAME = { 'Sealed bids': 'Add sealed bids', 'Compare two accounts': 'Add role cards · compare two accounts', 'Case conference': 'Add role cards · case conference', 'Find your partner': 'Add find your partner', 'Crossword': 'Add crossword', 'Back to the board': 'Add taboo · back to the board', 'Paired crossword': 'Add crossword · paired', 'Hangman': 'Add hangman' };
 
 const BASE = process.env.BASE_URL ?? 'http://localhost:5197';
 const SHOTS = process.env.SHOTS_DIR ?? 'outputs/communicative';
@@ -131,7 +133,7 @@ try {
     const trigger = t.locator('.task-editor .tb-add').first(), dialog = t.getByRole('dialog', { name: 'Add to the task' });
     await trigger.click(); if (!await dialog.isVisible()) await trigger.click();
     await dialog.getByRole('searchbox', { name: 'Search what you can add' }).fill(label);
-    await dialog.locator('.gallery-card').filter({ hasText: label }).first().click();
+    await dialog.getByRole('option', { name: ADD_NAME[label], exact: true }).click();
     await t.locator('.ca-editor-node').last().waitFor();
     // The cards a teacher would type are put in through the editor itself, so the lesson's own saving stores them.
     made[kind] = await t.evaluate(async kind => {
