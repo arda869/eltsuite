@@ -467,7 +467,7 @@ function splitKey(content, keepActivities = false) {
       } else if (n.type === "pq") {
         const { pub: pub2, key: k } = splitPack(a.kind, a.data ?? {}, id);
         if (k) key[id] = { kind: "pack", t: a.kind, k };
-        out.attrs = { id, kind: a.kind, data: pub2, ...a.kind === "odd" && a.data?.reason ? { reason: true } : {} };
+        out.attrs = { id, kind: a.kind, data: pub2, ...a.kind === "odd" && a.data?.reason ? { reason: true } : {}, ...a.richWords ? { richWords: a.richWords } : {} };
       } else if (n.type === "calendar" && (a.mode ?? "read") !== "read") {
         const slots = a.slots ?? [];
         key[id] = { kind: "calendar", slots: Object.fromEntries(slots.filter((x) => x.blank && !x.example).map((x) => [x.id, (x.answers ?? []).filter((v) => v.trim())])), expect: a.expect ?? [], review: !!a.review };
