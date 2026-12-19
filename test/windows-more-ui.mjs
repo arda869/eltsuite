@@ -6,6 +6,11 @@ import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
+const intoTask = async (p) => { // A task you left shows its answers with Edit task; that, or a click in the task, goes back to editing.
+  const edit = p.getByRole('button', { name: 'Edit task', exact: true });
+  if (await edit.isVisible()) await edit.click(); else await p.locator('.task-editor .ProseMirror').first().click();
+  await p.locator('.task-editor .ProseMirror').first().waitFor();
+};
 
 const port = process.env.WINDOWS_PORT || '5351', base = 'http://127.0.0.1:' + port;
 const shots = process.env.SHOTS;
@@ -92,15 +97,16 @@ try {
   assert.equal(await focused(copyOpener), true, 'Focus goes back to Copy task');
   pass('Copy task: destinations, Tab inside, Escape, focus back');
 
-  // 3. Add a PDF and Add pictures, from Add to the task.
-  await p.locator('.frame-inner .ProseMirror').first().click();
+  // 3. Add a PDF and Add pictures, from Add to the task. + Add belongs to the task text (the instructions have their own bar).
+  await intoTask(p);
   const gallery = p.getByRole('dialog', { name: /^Add to/ });
   const fromGallery = async (search, card) => {
     await p.locator('.task-editor .tb-add').first().click();
     await gallery.getByRole('searchbox', { name: 'Search what you can add' }).fill(search);
-    await gallery.getByRole('button', { name: card }).first().click();
+    // Search shows matches as a list (SOW-016).
+    await gallery.getByRole('option', { name: card, exact: true }).click();
   };
-  await fromGallery('PDF', /^PDF/);
+  await fromGallery('PDF', 'Add PDF');
   const pdf = p.getByRole('dialog', { name: 'Add a PDF' });
   await pdf.getByRole('tab').first().waitFor();
   await tabStaysInside(p, 10);
@@ -108,8 +114,8 @@ try {
   await p.keyboard.press('Escape');
   await pdf.waitFor({ state: 'detached' });
   pass('Add a PDF: the picker, Tab inside, Escape');
-  await p.locator('.frame-inner .ProseMirror').first().click();
-  await fromGallery('Image', /^Image/);
+  await intoTask(p);
+  await fromGallery('Image', 'Add picture');
   const pictures = p.getByRole('dialog', { name: 'Add pictures', exact: true });
   await pictures.getByRole('tab').first().waitFor();
   await shot(p, '5.03-add-pictures');

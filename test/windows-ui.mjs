@@ -8,6 +8,11 @@ import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { reviewAi } from './cohesion.mjs';
+const intoTask = async (p) => { // A task you left shows its answers with Edit task; that, or a click in the task, goes back to editing.
+  const edit = p.getByRole('button', { name: 'Edit task', exact: true });
+  if (await edit.isVisible()) await edit.click(); else await p.locator('.task-editor .ProseMirror').first().click();
+  await p.locator('.task-editor .ProseMirror').first().waitFor();
+};
 
 const port = process.env.WINDOWS_PORT || '5349', base = 'http://127.0.0.1:' + port;
 const shots = process.env.SHOTS;
@@ -339,7 +344,8 @@ try {
   await recap.waitFor({ state: 'detached' });
   pass('Lesson recap: learners and comment on the left, the recap as the learner sees it on the right');
 
-  await p.locator('.frame-inner .ProseMirror').first().click();
+  // The instructions now sit in the task's header with their own small bar; + Add belongs to the task text.
+  await intoTask(p);
   const galleryButton = p.locator('.task-editor .tb-add').first();
   await galleryButton.click();
   const gallery = p.getByRole('dialog', { name: /^Add to/ });
@@ -350,9 +356,12 @@ try {
   await gallery.getByText(/match(es)?$/).first().waitFor();
   galleryHeights.push(Math.round((await gallery.boundingBox()).height));
   assert.equal(new Set(galleryHeights).size, 1, 'Add to the task keeps one height while you search: ' + galleryHeights.join(', '));
+  // The Add window (SOW-016): Escape clears a search first, then closes.
+  await p.keyboard.press('Escape');
+  assert.equal(await gallery.getByRole('searchbox', { name: 'Search what you can add' }).inputValue(), '', 'Escape clears the search first');
   await p.keyboard.press('Escape');
   await gallery.waitFor({ state: 'detached' });
-  pass('Add to the task: search under the title, one height, Escape');
+  pass('Add to the task: search under the title, one height, Escape clears then closes');
 
   await p.locator('.task-insert').last().locator('summary').click();
   const addTask = p.getByRole('dialog', { name: 'Add a task' });

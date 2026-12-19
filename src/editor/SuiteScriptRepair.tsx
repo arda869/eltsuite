@@ -1,7 +1,8 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { app } from '../lib/firebase';
-import { AiButton, AiProgress } from '../components/AiMark';
+import { AiButton } from '../components/AiMark';
+import { AiProgress } from '../components/AiSteps';
 
 export type SuiteScriptRepairDestination = { kind: 'class'; classId: string } | { kind: 'file'; fileId: string } | { kind: 'resourceHub' };
 export const SuiteScriptRepairContext = createContext<SuiteScriptRepairDestination | null>(null);

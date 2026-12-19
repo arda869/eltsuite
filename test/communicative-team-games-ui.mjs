@@ -4,6 +4,8 @@
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
+// The Add window (SOW-016) lists search matches by the name of what they add; look-alikes are kinds of one card.
+const ADD_NAME = { 'Sealed bids': 'Add sealed bids', 'Compare two accounts': 'Add role cards · compare two accounts', 'Case conference': 'Add role cards · case conference', 'Find your partner': 'Add find your partner', 'Crossword': 'Add crossword', 'Back to the board': 'Add taboo · back to the board', 'Paired crossword': 'Add crossword · paired', 'Hangman': 'Add hangman' };
 
 const BASE = process.env.BASE_URL ?? 'http://localhost:5197';
 const SHOTS = process.env.SHOTS_DIR ?? 'outputs/communicative';
@@ -337,7 +339,7 @@ try {
   // 4.13 The Crossword element has the paired option: it adds a Paired crossword with the same words and clues.
   await trigger.click(); if (!await dialog.isVisible()) await trigger.click();
   await dialog.getByRole('searchbox', { name: 'Search what you can add' }).fill('Crossword');
-  await dialog.locator('.gallery-card').filter({ has: t.getByText('Crossword', { exact: true }) }).first().click();
+  await dialog.getByRole('option', { name: ADD_NAME.Crossword, exact: true }).click();
   const puzzle = t.locator('.pq-node[data-kind="crossword"]').last(); await puzzle.waitFor();
   const typed = [['airport', 'A place where planes land.'], ['train', 'It runs on rails.'], ['port', 'Ships stop here.']];
   for (const [n, [word, clue]] of typed.entries()) { await puzzle.getByLabel('Word', { exact: true }).nth(n).fill(word); await puzzle.getByLabel('Clue', { exact: true }).nth(n).fill(clue); }
@@ -351,10 +353,10 @@ try {
   await trigger.click(); if (!await dialog.isVisible()) await trigger.click();
   for (const label of ['Back to the board', 'Paired crossword', 'Hangman']) {
     await dialog.getByRole('searchbox', { name: 'Search what you can add' }).fill(label);
-    await dialog.locator('.gallery-card').filter({ hasText: label }).first().waitFor();
+    await dialog.getByRole('option', { name: ADD_NAME[label], exact: true }).waitFor();
   }
   await shot(t, '4.14-hangman-gallery');
-  await dialog.locator('.gallery-card').filter({ hasText: 'Hangman' }).first().click();
+  await dialog.getByRole('option', { name: ADD_NAME.Hangman, exact: true }).click();
   const node = t.locator('.ca-editor-node').last(); await node.waitFor();
   if (await node.locator('.ca-rest').isVisible()) await node.locator('.ca-rest').dispatchEvent('mousedown');
   await node.getByLabel('Wrong guesses allowed').waitFor();

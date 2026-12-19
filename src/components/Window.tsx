@@ -319,7 +319,8 @@ export function AssistWindow({ ask, see, seeLabel = 'Preview', credits, note, mi
       headActions={onMinimise && <button type="button" className="win-btn" onClick={onMinimise} aria-label="Minimise" data-tip="Minimise: keep it running in the corner while you work"><WinMinimiseIcon /></button>}
     >
       <div className="wn-ask">{ask}</div>
-      <section className="wn-see" aria-label={typeof seeLabel === 'string' ? seeLabel : 'Preview'} aria-live="polite">
+      {/* The preview scrolls on its own, so it takes keyboard focus for when it holds nothing to focus. */}
+      <section className="wn-see" tabIndex={0} aria-label={typeof seeLabel === 'string' ? seeLabel : 'Preview'} aria-live="polite">
         {seeLabel && <h3 className="wn-label">{seeLabel}</h3>}
         {see}
       </section>

@@ -161,12 +161,13 @@ export function AccountMenu() {
                 </button>
               </span>
             )}
-            <ThemeChoice />
+            <ThemeChoice inMenu />
             <button role="menuitem" onClick={async () => { await signOutNow(); navigate('/', { replace: true }); }}>
               Sign out
             </button>
-            <span className="menu-legal">
-              <Link to="/privacy">Privacy</Link> · <Link to="/terms">Terms</Link>
+            {/* Everything in a menu is a menu item, the legal links too. */}
+            <span className="menu-legal" role="group" aria-label="Privacy and terms">
+              <Link role="menuitem" to="/privacy">Privacy</Link> · <Link role="menuitem" to="/terms">Terms</Link>
             </span>
           </div>
         )}

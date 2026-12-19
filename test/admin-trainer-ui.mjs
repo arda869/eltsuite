@@ -34,7 +34,7 @@ try {
  await p.locator('.task-editor .tb-add').click();
  const gallery = p.getByRole('dialog',{name:'Add to the task',exact:true});
  await gallery.getByRole('searchbox', { name: 'Search what you can add' }).fill('Language analysis');
- await gallery.getByRole('button',{name:/^Language analysis/}).click();
+ await gallery.getByRole('option',{name:/^Add language analysis/}).click();
  const target = p.getByRole('textbox',{name:'Target language',exact:true});
  const sentence = 'She has visited London.';
  await target.fill(sentence);
