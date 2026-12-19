@@ -53,7 +53,7 @@ const meets = (a: Box, b: Box) => a.left < b.right && a.right > b.left && a.top 
 // is in (its paragraph), so the words around a gap stay readable.
 function clearOf(dom: HTMLElement | null, r: Box, inline: boolean): Box {
   // A picture in a line is a block of its own to the eye: keep clear of it, not of the whole line.
-  if (!inline || !dom || r.height > 64) return r;
+  if (!inline || !dom || r.bottom - r.top > 64) return r;
   const line = dom.parentElement?.closest('p, li, td, th, h1, h2, h3, h4, .ProseMirror > *');
   const lr = line?.getBoundingClientRect();
   if (!lr || lr.height > window.innerHeight / 3) return { left: r.left, top: r.top - 4, right: r.right, bottom: r.bottom + 4 };
@@ -158,12 +158,13 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
       if (transaction.docChanged && transaction.selectionSet && !transaction.getMeta('y-sync$') && sel instanceof NodeSelection && hasElementBar(sel.node.type.name, skip)) setAway(false);
       redraw();
     };
-    // A field with an editor of its own inside this one (a card of an activity, say) has its own bar:
-    // this one steps aside, so the two never show at once.
+    // A card of an activity has an editor of its own, with its bar over the card: this bar steps aside,
+    // so the two never show at once. An element's own field (an option, say) puts its bar in the task's
+    // bar row instead (InstrEditor), so this bar stays, with the element's settings.
     const nested = (t: Node) => {
       const el = t instanceof Element ? t : t.parentElement;
       const own = el?.closest('.instr-wrap, .ProseMirror');
-      return !!own && own !== view.dom && view.dom.contains(own);
+      return !!own && own !== view.dom && view.dom.contains(own) && !!own.closest('.ca-editor-node, .pick-node');
     };
     const down = (e: MouseEvent) => {
       const t = e.target as Node;

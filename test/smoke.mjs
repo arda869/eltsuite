@@ -269,11 +269,12 @@ const J = {
     await s.p.mouse.click(ob.x + ob.width - 2, ob.y + ob.height / 2);
     const chip = s.p.locator('.choice-chip.is-editing').first();
     await chip.waitFor();
-    await s.p.waitForFunction(() => document.activeElement?.classList.contains('c-opt-in'));
+    // Each option is a card-editor field (words with their marks): the caret is in the one clicked.
+    await s.p.waitForFunction(() => !!document.activeElement?.closest('.c-opt-in'));
     await s.p.keyboard.type(' soon');
-    const values = await chip.locator('input.c-opt-in').evaluateAll(es => es.map(e => e.value));
+    const values = await chip.locator('.c-opt-in').evaluateAll(es => es.map(e => ((e.querySelector('[role=textbox]') ?? e).textContent ?? '').replace(/\s+/g, ' ').trim()));
     if (values[2] !== 'I am going to Paris. soon' || values[0].endsWith('soon')) throw Error(`Typing should go into the option that was clicked: ${JSON.stringify(values)}.`);
-    if (await s.p.locator('.choice-pop input[aria-label^="Option"]').count()) throw Error('The choice panel should hold settings only, not the options.');
+    if (await s.p.locator('.choice-pop [aria-label^="Option"], .el-panel [aria-label^="Option"]').count()) throw Error('The choice panel should hold settings only, not the options.');
     await s.p.keyboard.press('Escape');
 
     // In a lesson, matching stays as its editing form while you work elsewhere in the task: nothing folds away.
