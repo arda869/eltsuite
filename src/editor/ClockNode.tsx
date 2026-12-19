@@ -7,6 +7,7 @@ import { newId } from '../lib/tasks';
 import { angleOf, clockAttrs, formatTime, handAngles, moveHourHand, moveMinuteHand, newClockAttrs, parseTime, scoreClock, stepTime, timeWords, clockKeyText, type ClockKey, type ClockMode, type ClockTime } from '../lib/clock';
 export * from '../lib/clock';
 import './clock.css';
+import { deleteWithUndo } from './deleteWithUndo';
 
 // The clock (4.16): an analogue clock that shows a time, or a "Set the time" question where
 // learners move the hands. The hour hand moves with the minutes, as on a real clock.
@@ -163,7 +164,7 @@ function ClockView({ node, updateAttributes, deleteNode, editor, getPos, selecte
             <button key={k} type="button" role="radio" aria-checked={a.mode === k} className={a.mode === k ? 'on' : ''} onClick={() => updateAttributes({ mode: k, ...(k === 'set' && !a.answer ? { answer: a.time !== '12:00' ? a.time : '' } : {}) })}>{l}</button>
           ))}
         </span>
-        <button type="button" className="remove" style={{ marginLeft: 'auto' }} onClick={deleteNode}>Remove</button>
+        <button type="button" className="remove" style={{ marginLeft: 'auto' }} onClick={() => deleteWithUndo(deleteNode, editor)}>Delete</button>
       </div>
       <input className="ck-prompt-in" value={a.prompt} aria-label="What learners do" placeholder={set ? 'What learners do, for example: Show half past three.' : 'Text above the clock (optional), for example: What time does Sam get up?'} onChange={(e) => updateAttributes({ prompt: e.target.value })} onKeyDown={stop} />
       <div className="ck-edit">

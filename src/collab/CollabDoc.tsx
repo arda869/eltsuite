@@ -35,12 +35,13 @@ import { HighlightTool } from '../editor/Highlight';
 import { docCommands, DOC_GROUPS, docSections, DOC_NODES, PRON_KEYS, PIC_EVENT, addPictures, pickPictures } from './docKit';
 import { PictureDialog } from '../editor/Picture';
 import { SlashMenu, useSlash, SUITE_TYPES } from '../editor/TaskEditor';
+import { leaveSelectedNode } from '../editor/insertAfter';
+import { clickOnPage } from './pageClick';
 import { isSuiteScript, parseSuiteScript, suiteScriptMessageSafe, toSuiteScript } from '../lib/suiteScript';
 import { suiteScriptCopyNodes } from '../lib/suiteScriptCopy';
 import { resolveSuiteScriptContent } from '../lib/suiteScriptResolve';
 import { SuiteScriptSourceEditor } from '../editor/SuiteScriptSourceEditor';
 import { InsertGallery } from '../editor/InsertGallery';
-import { LineAdder } from '../editor/LineAdder';
 import { BlockHandles } from '../editor/BlockMenu';
 import { TableHandles } from '../editor/TableHandles';
 import { TableInsert } from '../editor/TableInsert';
@@ -584,7 +585,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   );
   const writing = eff === 'edit' || eff === 'suggest';
   // Insert → Table and Table → Insert table: one list of sizes.
-  const tableSizes = [2, 3, 4, 5].map((cols) => ({ label: `${cols} columns × 3 rows`, icon: 'table', run: () => { editor.chain().focus().insertTable({ rows: 3, cols, withHeaderRow: true }).run(); } }));
+  const tableSizes = [2, 3, 4, 5].map((cols) => ({ label: `${cols} columns × 3 rows`, icon: 'table', run: () => { (leaveSelectedNode(editor), editor).chain().focus().insertTable({ rows: 3, cols, withHeaderRow: true }).run(); } }));
   // The table the cursor is in, for the Table menu.
   const table = (() => { const $f = editor.state.selection.$from; for (let d = $f.depth; d > 0; d--) if ($f.node(d).type.name === 'table') return $f.node(d); return null; })();
   const headingRow = !!table && table.childCount > 0 && table.child(0).childCount > 0 && Array.from({ length: table.child(0).childCount }, (_, i) => table.child(0).child(i)).every((c) => c.type.name === 'tableHeader');
@@ -640,7 +641,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
       <span className="pb-g">
         {B(<UiIcon name="link" size={15} />, editor.isActive('link'), () => setLinkOpen(true), `Link (${keyLabel('Mod+K')})`, editor.state.selection.empty && !editor.isActive('link'))}
         {B(<UiIcon name="picture" size={15} />, false, () => pickPictures(editor), 'Picture')}
-        {B(<SV d="M4 5h16v14H4zM4 10h16M10 10v9" />, editor.isActive('table'), () => editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(), 'Table')}
+        {B(<SV d="M4 5h16v14H4zM4 10h16M10 10v9" />, editor.isActive('table'), () => (leaveSelectedNode(editor), editor).chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(), 'Table')}
       </span>
       <span className="pb-g">
         {gate('definition') !== 'hide' && B(<span className="ne-def">Aa</span>, editor.isActive('definition'), () => setDefOpen(true), 'Definition: select a word, then add its meaning', editor.state.selection.empty && !editor.isActive('definition'))}
@@ -755,7 +756,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
       </div>}
       {page && writing && <span className="document-page-setup"><PageTools editor={editor} layout={layout} setLayout={setLayout} part="setup" openRequest={pageSetupRequest} onRunning={eff === 'edit' && !locked ? () => writeRunning('header') : undefined} /></span>}
       {page && writing && profileTeacher && <span className="document-citation"><CiteTool editor={editor} openRequest={citationRequest} /></span>}
-      {page && <DocumentMenuBar menus={[
+      {page && <DocumentMenuBar editor={editor} menus={[
         { label: 'File', items: [
           { label: 'Page setup…', icon: 'pageSetup', disabled: !writing, run: () => setPageSetupRequest((n) => n + 1) },
           ...(onCitationStyle ? [{ label: 'Citation style…', icon: 'cite', run: onCitationStyle }] : []),
@@ -966,7 +967,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
               { left: 'Align left', center: 'Centre', right: 'Align right', justify: 'Justify' }[a],
             ),
           )}
-          {gate('table') !== 'hide' && B(<UiIcon name="task" size={14} />, editor.isActive('table'), () => editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(), 'Insert a table')}
+          {gate('table') !== 'hide' && B(<UiIcon name="task" size={14} />, editor.isActive('table'), () => (leaveSelectedNode(editor), editor).chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(), 'Insert a table')}
           {B(<UiIcon name="picture" size={14} />, false, () => pickPictures(editor), 'Insert a picture')}
           {profileTeacher && <CiteTool editor={editor} />}
           <span className="ne-sep" aria-hidden="true" />
@@ -1042,7 +1043,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
       {saveStatus !== 'saved' && <div className={'cd-save-status ' + saveStatus} role="status">{saveStatus === 'error' ? <>Changes are still on this device. <button type="button" className="btn small-btn" onClick={() => session.provider.retrySave()}>Retry save</button></> : 'Saving changes…'}</div>}
       <div className={'cd-main' + (page && !showSide ? ' no-side' : '') + (page ? ' has-nav' + (navCollapsed ? ' nav-collapsed' : '') : '')}>
         {page && <DocNav doc={session.doc} tabs={tabs} current={tabId} onTab={openTab} heads={heads} onHeading={(i) => goHeading(heads[i], i)} bookmarks={bookmarksOf(editor.state.doc)} onBookmark={goBookmark} canEdit={eff === 'edit' && !locked} collapsed={navCollapsed} onCollapse={setNavCollapsed} />}
-        <div className={'cd-page' + (paged ? ' pg-on' : '')}>
+        <div className={'cd-page' + (paged ? ' pg-on' : '')} onMouseDown={writing && !viewing && !sourceOpen ? (e) => clickOnPage(editor, e) : undefined}>
           {!page && <DocTabStrip tabs={tabs} current={tabId} onTab={openTab} />}
           {!page && heads.length > 0 && (
             <div className={'cd-toc' + (toc ? ' open' : '')}>
@@ -1068,7 +1069,6 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
               const hostEl = (
                 <div className={'editor-host' + (page ? ' cd-host' : '') + (paged ? ' pg-host' : '')} ref={setHost} hidden={viewing || sourceOpen} data-doc-styles={docKey.replace(/[^\w-]/g, '')}>
                   <EditorContent editor={editor} className={page ? 'doc cd-doc' : undefined} />
-                  {writing && !sourceOpen && <LineAdder editor={editor} host={host} />}
                   {writing && !sourceOpen && <BlockHandles editor={editor} host={host} space={classId} />}
                   {writing && !sourceOpen && <TableHandles editor={editor} host={host} />}
                   {writing && !sourceOpen && <TableInsert editor={editor} host={host} />}

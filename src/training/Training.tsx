@@ -12,6 +12,7 @@ import { Grip } from '../editor/nodes';
 import { newId } from '../lib/tasks';
 import { fmtTime } from '../lib/sound';
 import { useAuth } from '../lib/auth';
+import { deleteWithUndo } from '../editor/deleteWithUndo';
 
 // Teacher training: a language analysis, a lesson plan and an observation form. The trainer
 // fills one in as a model, or leaves it for trainees to complete (their answers come back like
@@ -370,8 +371,8 @@ function TTView({ node, updateAttributes, deleteNode, editor, getPos, selected }
             </button>
           ))}
         </span>}
-        <button type="button" className="remove" style={{ marginLeft: 'auto' }} onClick={deleteNode}>
-          Remove
+        <button type="button" className="remove" style={{ marginLeft: 'auto' }} onClick={() => deleteWithUndo(deleteNode, editor)}>
+          Delete
         </button>
       </div>
       <input aria-label="Title (optional)" className="tt-title" value={a.title} placeholder="Title (optional)" onChange={(e) => updateAttributes({ title: e.target.value })} onKeyDown={(e) => e.stopPropagation()} />

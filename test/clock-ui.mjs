@@ -108,7 +108,7 @@ try {
   await gallery.waitFor({ state: 'detached' });
   await t.locator('.ck-node').nth(3).getByText('Set the time', { exact: true }).waitFor();
   await t.locator('.ck-node').nth(3).getByText('No answer yet. Learners’ times won’t be marked.').waitFor();
-  await t.locator('.ck-node').nth(3).getByRole('button', { name: 'Remove', exact: true }).click();
+  await t.locator('.ck-node').nth(3).getByRole('button', { name: 'Delete', exact: true }).click();
   await t.locator('.ck-node').nth(3).waitFor({ state: 'detached' });
   await t.waitForFunction(({ classId, itemId, taskId }) => JSON.stringify(JSON.parse(localStorage.getItem('mockfs'))[`classes/${classId}/items/${itemId}/tasks/${taskId}`].content).split('"type":"clock"').length === 4, d);
   pass('4.16 the Add window has the clock and Set the time, and adds one to the task');

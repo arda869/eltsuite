@@ -10,6 +10,7 @@ import { Grip } from './nodes';
 import { newId } from '../lib/tasks';
 import { panelsAttrs, type PanelLook } from '../lib/picturePanels';
 import './picture-panels.css';
+import { deleteWithUndo } from './deleteWithUndo';
 export * from '../lib/picturePanels';
 
 const stop = (e: React.KeyboardEvent) => e.stopPropagation();
@@ -61,7 +62,7 @@ function PanelsView({ node, updateAttributes, deleteNode, editor, getPos, select
         </span>
         <label className="inline-field">Across<NSelect value={String(a.cols)} onChange={(e) => updateAttributes({ cols: Number(e.target.value) })}>{[1, 2, 3, 4].map((n) => <option key={n} value={n}>{n}</option>)}</NSelect></label>
         <button type="button" className="btn small ghost" onClick={addPanel}>Add a panel</button>
-        <button type="button" className="remove" style={{ marginLeft: 'auto' }} onClick={deleteNode}>Remove</button>
+        <button type="button" className="remove" style={{ marginLeft: 'auto' }} onClick={() => deleteWithUndo(deleteNode, editor)}>Delete</button>
       </div>
       <NodeViewContent className={`pp pp-${a.look}`} style={{ ['--pp-cols' as string]: a.cols }} />
     </NodeViewWrapper>
@@ -88,7 +89,7 @@ function PanelView({ node, updateAttributes, editor, getPos, deleteNode }: NodeV
           <input className="pp-bubble-in" value={bubble} placeholder="Speech bubble (optional)" aria-label="Speech bubble" onChange={(e) => updateAttributes({ bubble: e.target.value })} onKeyDown={stop} />
           <label className="check-row"><input type="checkbox" checked={!!reply} onChange={(e) => updateAttributes({ reply: e.target.checked })} /> “You” reply</label>
           <button type="button" className="btn link small" onClick={addPicture}>Picture</button>
-          {count > 1 && <button type="button" className="pp-x" aria-label="Remove this panel" data-tip="Remove this panel" onClick={deleteNode}>×</button>}
+          {count > 1 && <button type="button" className="pp-x" aria-label="Remove this panel" data-tip="Remove this panel" onClick={() => deleteWithUndo(deleteNode, editor)}>×</button>}
         </div>
       )}
       {(badge || bubble) && <div className="pp-top" contentEditable={false}><TimeBadge text={badge} />{bubble && <span className="pp-bubble">{bubble}</span>}</div>}

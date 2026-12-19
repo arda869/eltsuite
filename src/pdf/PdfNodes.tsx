@@ -16,6 +16,7 @@ export type ShapeKind = 'arrow' | 'line' | 'rect' | 'ellipse' | 'tick' | 'cross'
 const STAMPS: ShapeKind[] = ['tick', 'cross', 'signA', 'signB'];
 import { MARK_COLORS, INK_COLORS, inkColor } from './colours';
 import { Chevron } from '../components/Chevron';
+import { deleteWithUndo } from '../editor/deleteWithUndo';
 export { MARK_COLORS, INK_COLORS, inkColor } from './colours';
 // Questions that can go on a page, given by the editor that holds the PDF.
 type QCmd = { key: string; label: string; run: (e: Editor) => void };
@@ -216,8 +217,8 @@ function BlockView({ node, editor, getPos, deleteNode }: NodeViewProps) {
         <span className="pdf-tools" contentEditable={false}>
           <b className="pdf-tools-t">{node.attrs.title || 'PDF'}</b>
           <ToolButtons editor={editor} />
-          <button type="button" className="pdf-tb" onClick={() => deleteNode()} title="Remove the PDF from the task">
-            Remove
+          <button type="button" className="pdf-tb" onClick={() => deleteWithUndo(deleteNode, editor)} title="Remove the PDF from the task">
+            Delete
           </button>
         </span>
       )}
@@ -370,7 +371,7 @@ function BoxView({ node, editor, getPos, updateAttributes, deleteNode, selected 
           <button type="button" className={'pdf-keybtn' + (a.key ? ' on' : '')} onMouseDown={(e) => e.preventDefault()} onClick={() => updateAttributes({ key: !a.key })} aria-pressed={!!a.key} data-tip={a.key ? 'Only teachers see this box. Press to show it to everyone' : 'Make it part of the answer key: only teachers see it'}>
             Answer key
           </button>
-          <button type="button" className="pdf-x" onMouseDown={(e) => e.preventDefault()} onClick={() => deleteNode()} aria-label="Delete the box" data-tip="Delete the box">
+          <button type="button" className="pdf-x" onMouseDown={(e) => e.preventDefault()} onClick={() => deleteWithUndo(deleteNode, editor)} aria-label="Delete the box" data-tip="Delete the box">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 7h14M10 7V4.5h4V7M6.5 7l1 12.5h9l1-12.5" /></svg>
           </button>
         </span>
@@ -390,7 +391,7 @@ function MarkView({ node, editor, getPos, deleteNode, selected }: NodeViewProps)
   return (
     <NodeViewWrapper className={'pdf-mark' + (selected ? ' on' : '')} style={{ left: `${at.left}%`, top: `${at.top}%`, width: `${a.w * at.pageW}%`, height: `${a.h * at.pageH}%`, background: markBg(a.color) }}>
       {selected && editor.isEditable && (
-        <button type="button" className="pdf-x" onClick={() => deleteNode()} aria-label="Remove the highlight">
+        <button type="button" className="pdf-x" onClick={() => deleteWithUndo(deleteNode, editor)} aria-label="Remove the highlight">
           ×
         </button>
       )}

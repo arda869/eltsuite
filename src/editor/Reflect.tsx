@@ -5,6 +5,7 @@ import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tip
 import { newId } from '../lib/tasks';
 import { Grip } from './nodes';
 import { useEditorClass } from './context';
+import { deleteWithUndo } from './deleteWithUndo';
 
 // Self-reflection or feedback for a classmate: a short set of rating questions.
 // Not marked; the teacher reads the answers.
@@ -89,8 +90,8 @@ function ReflectView({ node, updateAttributes, deleteNode, editor, getPos, selec
             About a classmate
           </button>
         </span>
-        <button type="button" className="remove" style={{ marginLeft: 'auto' }} onClick={deleteNode}>
-          Remove
+        <button type="button" className="remove" style={{ marginLeft: 'auto' }} onClick={() => deleteWithUndo(deleteNode, editor)}>
+          Delete
         </button>
       </div>
       <input aria-label={about === 'self' ? 'Title, for example: Look back at the role play' : 'Title, for example: Feedback on your partner’s presentation'} className="r-title" value={node.attrs.title ?? ''} placeholder={about === 'self' ? 'Title, for example: Look back at the role play' : 'Title, for example: Feedback on your partner’s presentation'} onChange={(e) => updateAttributes({ title: e.target.value })} />

@@ -1,6 +1,7 @@
 import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
 import { Grip } from './nodes';
+import { deleteWithUndo } from './deleteWithUndo';
 
 // A web link shown as a card: YouTube videos with their picture, audio files with a player,
 // anything else as a page card. Opens in a new tab.
@@ -57,8 +58,8 @@ function EditView({ node, updateAttributes, deleteNode, editor, getPos, selected
       <div className="mcq-tools">
         <Grip editor={editor} getPos={getPos} />
         <span className="block-label">Link card</span>
-        <button type="button" className="remove" style={{ marginLeft: 'auto' }} onClick={deleteNode}>
-          Remove
+        <button type="button" className="remove" style={{ marginLeft: 'auto' }} onClick={() => deleteWithUndo(deleteNode, editor)}>
+          Delete
         </button>
       </div>
       <div className="lc-fields">

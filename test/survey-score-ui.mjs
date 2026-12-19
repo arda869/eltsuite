@@ -139,7 +139,7 @@ try {
   const added = t.locator('.sv-node').nth(1);
   await added.locator('.block-label').getByText('Scored questionnaire', { exact: true }).waitFor();
   assert.equal(await added.locator('.sv-range').count(), 3, 'a new scored questionnaire starts with three ranges to name');
-  await added.getByRole('button', { name: 'Remove', exact: true }).click();
+  await added.getByRole('button', { name: 'Delete', exact: true }).click();
   await added.waitFor({ state: 'detached' });
   await t.waitForFunction(({ classId, itemId, taskId }) => JSON.stringify(JSON.parse(localStorage.getItem('mockfs'))[`classes/${classId}/items/${itemId}/tasks/${taskId}`].content).split('"type":"survey"').length === 2, d);
   pass('4.18 the Add window adds a scored questionnaire');

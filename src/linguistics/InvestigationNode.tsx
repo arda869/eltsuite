@@ -3,6 +3,7 @@ import {NodeViewWrapper,ReactNodeViewRenderer,type NodeViewProps} from '@tiptap/
 import {useState} from 'react';
 import {InlineInvestigation} from './InlineInvestigation';
 import {api,FAMILIES,type Embed} from './model';
+import { deleteWithUndo } from '../editor/deleteWithUndo';
 
 // The six language investigation elements (Corpus Explorer, Discourse Analysis, Language
 // Awareness, Pragmatics Lab, Learner Development, Research to Classroom) can no longer be added.
@@ -38,7 +39,7 @@ function View({node,deleteNode,editor,getPos}:NodeViewProps){
     {node.attrs.embedId?<InlineInvestigation embedId={node.attrs.embedId} retired/>:<p className="ling-state">This language investigation was never chosen.{editable?' You can remove it.':''}</p>}
     {editable&&<div className="ling-actions">
       {node.attrs.embedId&&<button type="button" className="btn" disabled={busy} onClick={()=>void toText()}>{busy?'One moment…':'Turn into text'}</button>}
-      <button type="button" className="btn" onClick={deleteNode}>Remove</button>
+      <button type="button" className="btn" onClick={() => deleteWithUndo(deleteNode, editor)}>Delete</button>
     </div>}
     {error&&<p role="alert">{error}</p>}
   </NodeViewWrapper>;

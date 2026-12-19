@@ -13,6 +13,7 @@ import type { El } from '../design/model';
 import type { Ctx } from '../design/Editor';
 import '../design/figures.css';
 import './figure-nodes.css';
+import { deleteWithUndo } from './deleteWithUndo';
 
 // Charts and maps as their own elements in a task, a lesson, a Collab document or a Resource Hub
 // resource. They use the same drawing as Designer, so they are sharp on screen and on paper.
@@ -99,7 +100,7 @@ function FigureView({ node, updateAttributes, deleteNode, editor, getPos, select
           {presets.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
         </NSelect>
         {editor.isEditable && <button type="button" className="btn small-btn fig-edit" onClick={() => setEditing(true)}>{kind === 'chart' ? 'Edit the data' : 'Edit the map'}</button>}
-        <button type="button" className="remove" style={{ marginLeft: 'auto' }} onClick={deleteNode}>Remove</button>
+        <button type="button" className="remove" style={{ marginLeft: 'auto' }} onClick={() => deleteWithUndo(deleteNode, editor)}>Delete</button>
       </div>
       <button type="button" className="fig-preview" onClick={() => editor.isEditable && setEditing(true)} aria-label={`Edit this ${kind}`}>
         <FigureCanvas figure={fig} />

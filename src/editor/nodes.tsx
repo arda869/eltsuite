@@ -10,6 +10,7 @@ import { newId } from '../lib/tasks';
 import { usePopPos } from './usePopPos';
 import { makePattern } from '../components/LetterGap';
 import { NoteFields } from './NoteFields';
+import { deleteWithUndo } from './deleteWithUndo';
 
 const LETTERS = 'abcdefghij';
 
@@ -261,7 +262,7 @@ export const Gap = Node.create({
 
 // Multiple choice ------------------------------------------------------------------
 
-function McqView({ node, updateAttributes, selected, deleteNode }: NodeViewProps) {
+function McqView({ node, updateAttributes, selected, deleteNode, editor }: NodeViewProps) {
   const options: string[] = node.attrs.options ?? [];
   const correct: number = node.attrs.correct ?? -1;
   const setOption = (i: number, v: string) => updateAttributes({ options: options.map((o, k) => (k === i ? v : o)) });
@@ -272,8 +273,8 @@ function McqView({ node, updateAttributes, selected, deleteNode }: NodeViewProps
         <span>Multiple choice</span>
         <ExampleToggle on={!!node.attrs.example} onChange={(v) => updateAttributes({ example: v })} />
         <NoCorrectAnswer on={!!node.attrs.noCorrectAnswer} onChange={v => updateAttributes({ noCorrectAnswer: v })} />
-        <button type="button" onClick={deleteNode}>
-          Remove
+        <button type="button" onClick={() => deleteWithUndo(deleteNode, editor)}>
+          Delete
         </button>
       </div>
       <input className="mcq-prompt" value={node.attrs.prompt} placeholder="Question" aria-label="Question" onChange={(e) => updateAttributes({ prompt: e.target.value })} />

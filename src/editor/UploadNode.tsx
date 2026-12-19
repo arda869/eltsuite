@@ -10,6 +10,7 @@ import { auth } from '../lib/firebase';
 import { formatBytes } from '../lib/archive';
 import { acceptFor, allowed, canPreview, FILE_KINDS, fileUrl, kindOf, removeFile, sendFile, shrinkPhoto, SIZES, type FileKind, type SentFile } from '../lib/uploads';
 import { UiIcon } from '../components/UiIcon';
+import { deleteWithUndo } from './deleteWithUndo';
 
 // "File upload": learners hand in files (a photo of their notes, a Word document, a recording,
 // a short video). The teacher chooses which kinds, how large and how many.
@@ -193,8 +194,8 @@ function UploadView({ node, updateAttributes, deleteNode, editor, getPos, select
       <div className="mcq-tools"><NoCorrectAnswer on={!!node.attrs.noCorrectAnswer} onChange={v => updateAttributes({ noCorrectAnswer: v })} />
         <Grip editor={editor} getPos={getPos} />
         <span className="block-label">File upload</span>
-        <button type="button" className="remove" style={{ marginLeft: 'auto' }} onClick={deleteNode}>
-          Remove
+        <button type="button" className="remove" style={{ marginLeft: 'auto' }} onClick={() => deleteWithUndo(deleteNode, editor)}>
+          Delete
         </button>
       </div>
       <div className="up-settings">

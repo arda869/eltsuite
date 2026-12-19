@@ -3,6 +3,7 @@ import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tip
 import { newId } from '../lib/tasks';
 import { Grip } from './nodes';
 import { Board, type BoardAttrs } from '../components/Board';
+import { deleteWithUndo } from './deleteWithUndo';
 
 // Message board or post-it wall: learners post live, the class sees it straight away.
 
@@ -28,8 +29,8 @@ function BoardView({ node, updateAttributes, deleteNode, editor, getPos, selecte
             Post-it wall
           </button>
         </span>
-        <button type="button" className="remove" style={{ marginLeft: 'auto' }} onClick={deleteNode}>
-          Remove
+        <button type="button" className="remove" style={{ marginLeft: 'auto' }} onClick={() => deleteWithUndo(deleteNode, editor)}>
+          Delete
         </button>
       </div>
       <input className="r-title" value={a.prompt ?? ''} placeholder="Question or instruction, for example: What would you take to a desert island?" onChange={(e) => updateAttributes({ prompt: e.target.value })} />

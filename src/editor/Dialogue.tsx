@@ -3,6 +3,7 @@ import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, type NodeViewP
 import { TextSelection } from '@tiptap/pm/state';
 import type { CSSProperties } from 'react';
 import { Grip } from './nodes';
+import { deleteWithUndo } from './deleteWithUndo';
 
 // A dialogue: lines said by A and B (or by named people). Each line can hold gaps, choices and
 // anything else that sits in a sentence. One line under the other, or the speakers side by side.
@@ -67,8 +68,8 @@ function DialogueView({ node, updateAttributes, deleteNode, editor, getPos }: No
               </button>
             ))}
           </span>
-          <button type="button" className="remove" onClick={deleteNode}>
-            Remove
+          <button type="button" className="remove" onClick={() => deleteWithUndo(deleteNode, editor)}>
+            Delete
           </button>
         </div>
       )}

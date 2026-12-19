@@ -15,6 +15,7 @@ import type { CollabAttrs } from '../collab/CollabTask';
 import type { CollabMode } from '../collab/suggest';
 import { CollabTask } from '../collab/CollabTask';
 import { useAuth } from '../lib/auth';
+import { deleteWithUndo } from './deleteWithUndo';
 
 // "Collaborate": a document the class writes together, live. The block holds the settings;
 // the writing lives in the shared document, kept with the class (and listed in the archive).
@@ -56,7 +57,7 @@ function CollabView({ node, updateAttributes, deleteNode, editor, getPos, select
   if (slides)
     return (
       <NodeViewWrapper className={'block-node co-node' + (selected ? ' is-selected' : '')} contentEditable={false}>
-        <p className="hint" style={{ display: 'flex', alignItems: 'center', gap: 10, margin: 0 }}>Slides are no longer part of ELT Suite, so learners don’t see this.<button type="button" className="btn small-btn" onClick={deleteNode}>Remove it</button></p>
+        <p className="hint" style={{ display: 'flex', alignItems: 'center', gap: 10, margin: 0 }}>Slides are no longer part of ELT Suite, so learners don’t see this.<button type="button" className="btn small-btn" onClick={() => deleteWithUndo(deleteNode, editor)}>Remove it</button></p>
       </NodeViewWrapper>
     );
   return (
@@ -64,8 +65,8 @@ function CollabView({ node, updateAttributes, deleteNode, editor, getPos, select
       <div className="mcq-tools">
         <Grip editor={editor} getPos={getPos} />
         <span className="block-label">{a.kind === 'slides' ? 'Shared slides' : 'Shared document'}</span>
-        <button type="button" className="remove" style={{ marginLeft: 'auto' }} onClick={deleteNode}>
-          Remove
+        <button type="button" className="remove" style={{ marginLeft: 'auto' }} onClick={() => deleteWithUndo(deleteNode, editor)}>
+          Delete
         </button>
       </div>
       <div className="co-settings">

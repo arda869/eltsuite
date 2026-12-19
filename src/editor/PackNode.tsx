@@ -21,6 +21,7 @@ import { Grip } from './nodes';
 import { ExampleToggle } from './ExampleToggle';
 import { PIC_QUALITY, shrinkPicture as shrink, type PicQuality } from '../lib/picturePrepare';
 import { pairedCrosswordFromWords } from '../communicative/TeamGameSettings';
+import { deleteWithUndo } from './deleteWithUndo';
 export { PIC_QUALITY, preparePicture } from '../lib/picturePrepare';
 export type { PicQuality } from '../lib/picturePrepare';
 
@@ -673,8 +674,8 @@ function PackView(props: NodeViewProps) {
         <Grip editor={editor} getPos={getPos} />
         <span className="block-label">{PACK_LABELS[kind]}</span>
         {kind !== 'speaking' && <ExampleToggle on={!!node.attrs.example} onChange={(v) => updateAttributes({ example: v })} />}
-        <button type="button" onClick={deleteNode}>
-          Remove
+        <button type="button" onClick={() => deleteWithUndo(deleteNode, editor)}>
+          Delete
         </button>
       </div>
       <div className="pq-edit">

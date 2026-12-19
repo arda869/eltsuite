@@ -1,6 +1,8 @@
 import { Children, Fragment, isValidElement, useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { SuiteScriptMark } from '../components/SuiteScriptMark';
 import type { JSONContent } from '@tiptap/react';
+import { TextSelection } from '@tiptap/pm/state';
+import type { EditorView } from '@tiptap/pm/view';
 import { TaskRenderer } from '../components/TaskRenderer';
 import { LocalActivityMode } from '../communicative/LocalActivity';
 import { splitKey } from '../lib/questions';
@@ -113,21 +115,44 @@ export function LessonTaskSurface({ children, after, content, classId = '', layo
       if (blankNow.current) return;
       // Menus, pickers and lists open in their own layer outside the page; picking from them keeps editing.
       if (!target || !document.getElementById('root')?.contains(target)) return;
-      if (host.current?.contains(target) || target.closest('[role="dialog"], [role="menu"], .scrim, .dialog, .tippy-box, .ss-source, .editor-pop, .context-menu')) return;
+      // Working on the task keeps it open: its title, instruction, its own frame and the settings pane beside it.
+      // Only leaving the task (another task, the task list, the top bar, another page) shows its answers.
+      const frame = host.current?.closest('.frame-inner') ?? host.current;
+      if (frame?.contains(target) || target.closest('.task-side, .sh-right')) return;
+      if (target.closest('[role="dialog"], [role="menu"], .scrim, .dialog, .tippy-box, .ss-source, .editor-pop, .context-menu')) return;
       void Promise.resolve(exit.current?.()).then(saved => { if (saved !== false) { setEditing(false); setError(''); } }).catch(cause => setError(cause instanceof Error ? cause.message : 'The task could not be saved. Keep editing and try again.'));
     };
     document.addEventListener('pointerdown', outside);
     return () => document.removeEventListener('pointerdown', outside);
   }, [editing]);
   const answerView = splitKey(content, true);
-  const start = () => { setEditing(true); requestAnimationFrame(() => (host.current?.querySelector('[contenteditable="true"]') as HTMLElement | null)?.focus()); };
+  // Back to editing: the caret goes where the teacher clicked, else into the task, without scrolling the page.
+  const start = (point?: { x: number; y: number }) => {
+    setEditing(true);
+    requestAnimationFrame(() => {
+      const dom = host.current?.querySelector<HTMLElement>('.ProseMirror[contenteditable="true"]') ?? host.current?.querySelector<HTMLElement>('[contenteditable="true"]');
+      const view = (dom as (HTMLElement & { editor?: { view?: EditorView } }) | null | undefined)?.editor?.view;
+      if (view && point) {
+        const box = view.dom.getBoundingClientRect();
+        const hit = view.posAtCoords({ left: Math.min(Math.max(point.x, box.left + 1), box.right - 1), top: Math.min(Math.max(point.y, box.top + 1), box.bottom - 1) });
+        if (hit) {
+          try {
+            view.dispatch(view.state.tr.setSelection(TextSelection.near(view.state.doc.resolve(hit.pos))));
+            view.dom.focus({ preventScroll: true });
+            return;
+          } catch { /* fall back to focusing the task */ }
+        }
+      }
+      dom?.focus({ preventScroll: true });
+    });
+  };
   return <div ref={host} className={'lesson-task-surface' + (editing ? ' is-editing' : '')}>
     {error && <p role="alert">{error}</p>}
     {/* The formatting bar stays where it is while the task shows its answers, so nothing on the page moves.
         Using the bar, or clicking the task, goes straight back to editing. */}
     <div className="lesson-task-surface__editor" onPointerDownCapture={editing ? undefined : () => setEditing(true)}>{children}</div>
-    {!editing && <div className="lesson-task-surface__preview" onClickCapture={event => { event.preventDefault(); event.stopPropagation(); start(); }}>
-      <button type="button" className="lesson-task-surface__edit" onClick={start}>Edit task</button>
+    {!editing && <div className="lesson-task-surface__preview" onClickCapture={event => { event.preventDefault(); event.stopPropagation(); start((event.target as Element).closest('.lesson-task-surface__edit') ? undefined : { x: event.clientX, y: event.clientY }); }}>
+      <button type="button" className="lesson-task-surface__edit" onClick={() => start()}>Edit task</button>
       <LocalActivityMode.Provider value={true}><TaskRenderer content={answerView.content} responses={{}} revealed={answerView.key} disabled teacher reviewAllParts layout={layout} colScroll={colScroll} classId={classId} /></LocalActivityMode.Provider>
     </div>}
     {after}

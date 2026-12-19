@@ -149,6 +149,18 @@ export function InstrEditor({ places = [], doc, text, classId: givenClass, lesso
     });
     return a ?? 'RP';
   };
+  // In a lesson task, the instruction's bar sits in the row of the task's own formatting bar while you
+  // write the instruction (that bar hides meanwhile), so the two never overlap.
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const overTaskBar = () => {
+    const wrap = wrapRef.current;
+    if (!wrap) return;
+    const bar = wrap.closest('.frame-head') ? wrap.closest('.frame-inner')?.querySelector<HTMLElement>('.frame-body .task-editor > .toolbar') : null;
+    const box = bar?.getBoundingClientRect();
+    if (!bar || !box?.height) { delete wrap.dataset.overToolbar; return; }
+    wrap.style.setProperty('--instr-bar-top', `${Math.round(box.top - wrap.getBoundingClientRect().top + (box.height - 34) / 2)}px`);
+    wrap.dataset.overToolbar = '';
+  };
   const openSourceMenu = (event: React.MouseEvent) => {
     const field = (event.target as HTMLElement).closest('.instr-editor') as HTMLElement | null;
     if (!suiteScriptEnabled || !teacherRef.current || !field) return;
@@ -164,7 +176,7 @@ export function InstrEditor({ places = [], doc, text, classId: givenClass, lesso
     ]);
   };
   return (
-    <EditorClassContext.Provider value={{...ctx,classId:givenClass || ctx.classId,lessonId:givenLesson || ctx.lessonId}}><div className="instr-wrap" onContextMenu={openSourceMenu}>
+    <EditorClassContext.Provider value={{...ctx,classId:givenClass || ctx.classId,lessonId:givenLesson || ctx.lessonId}}><div className="instr-wrap" ref={wrapRef} onFocus={overTaskBar} onContextMenu={openSourceMenu}>
       <EditorContent editor={editor} className="task-instr input" style={sourceMode ? { display: 'none' } : undefined} />
       <div className="ne-bar instr-bar" role="toolbar" aria-label={`${label} formatting`} style={sourceMode ? { display: 'none' } : undefined}>
         {B('B', editor.isActive('bold'), () => editor.chain().focus().toggleBold().run(), 'Bold')}

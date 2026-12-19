@@ -7,6 +7,7 @@ import { Grip } from './nodes';
 import { useEditorClass } from './context';
 import { BoardTask, type BoardAttrs2 } from '../components/BoardTask';
 import { useGroupSets } from '../lib/groups';
+import { deleteWithUndo } from './deleteWithUndo';
 
 // A drawing board in the task text. The teacher can draw, write and add pictures before class;
 // it is live during the lesson, and the teacher decides who may draw.
@@ -29,8 +30,8 @@ function DrawBoardView({ node, updateAttributes, deleteNode, editor, getPos, sel
       <div className="mcq-tools">
         <Grip editor={editor} getPos={getPos} />
         <span className="block-label">Board</span>
-        <button type="button" className="remove" style={{ marginLeft: 'auto' }} onClick={deleteNode}>
-          Remove
+        <button type="button" className="remove" style={{ marginLeft: 'auto' }} onClick={() => deleteWithUndo(deleteNode, editor)}>
+          Delete
         </button>
       </div>
       <input className="r-title" value={node.attrs.prompt ?? ''} placeholder="Title or instruction (optional)" onChange={(e) => updateAttributes({ prompt: e.target.value })} />

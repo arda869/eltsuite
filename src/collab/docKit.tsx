@@ -43,6 +43,7 @@ import { DictCut } from '../editor/DictCut';
 import { TTNode } from '../training/Training';
 import { LessonLink } from '../editor/LessonLink';
 import { COMMANDS, cellAttrs, type Cmd } from '../editor/TaskEditor';
+import { leaveSelectedNode } from '../editor/insertAfter';
 import { Choice, Gap, Mcq } from '../editor/nodes';
 import { DropGap, Match, Order, WordBank, Writing } from '../editor/blocks';
 import { PackNode } from '../editor/PackNode';
@@ -236,7 +237,8 @@ const DOC_ALL: (Cmd | null)[] = [
   from('tt-loop', 'Training'),
   from('tt-org', 'Training'),
 ];
-return cachedCommands=DOC_ALL.filter((c): c is Cmd => !!c);
+// Adding while a whole part is selected puts the new part after it, never in its place.
+return cachedCommands=DOC_ALL.filter((c): c is Cmd => !!c).map(c=>({...c,run:(e:Editor)=>{leaveSelectedNode(e);c.run(e);}}));
 }
 
 export const DOC_GROUPS: { k: Cmd['group']; label: string }[] = [

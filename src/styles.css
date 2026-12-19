@@ -633,6 +633,10 @@ a.btn.primary { color: #ffffff; }
 .tb-label { font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--soft); margin-right: 4px; }
 .table-bar .tool { font-size: 12px; height: 26px; }
 .table-bar .tool:hover { background: var(--paper); }
+/* It floats just under the table or list being edited, over what follows, so nothing moves. */
+.under-block { position: absolute; left: 0; right: 0; z-index: 5; }
+.under-block > .table-bar { margin: 0; background: var(--paper); box-shadow: 0 0 0 1px var(--hair), 0 6px 18px rgba(51, 48, 44, .12); }
+.under-block > .table-bar .tool:hover { background: var(--paper-soft); }
 .doc .ProseMirror table { table-layout: fixed; }
 .doc .ProseMirror td, .doc .ProseMirror th { position: relative; min-width: 80px; }
 .doc .ProseMirror td:focus-within, .doc .ProseMirror th:focus-within { outline: 1.5px solid var(--accent); outline-offset: -1.5px; }
@@ -653,8 +657,11 @@ a.btn.primary { color: #ffffff; }
 
 /* Reading texts, model answers and information boxes */
 .tbox-node { margin: 12px 0 16px; position: relative; }
-.tbox-tools { display: none; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin-bottom: 6px; font-family: var(--sans); font-size: 12px; }
-.tbox-node.is-selected .tbox-tools, .tbox-node:focus-within .tbox-tools, .tbox-node:hover .tbox-tools { display: flex; }
+/* The box's settings float just above it when it is selected or you are typing in it, so nothing on the page moves. */
+.tbox-tools { display: none; position: absolute; left: 0; bottom: 100%; z-index: 5; align-items: center; flex-wrap: wrap; gap: 6px 10px; width: max-content; max-width: max(100%, 520px); margin-bottom: 4px; padding: 4px 8px 4px 4px; border-radius: 12px; background: var(--paper); box-shadow: 0 0 0 1px var(--hair), 0 6px 18px rgba(51, 48, 44, .12); font-family: var(--sans); font-size: 12px; }
+.tbox-tools::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 8px; }
+.tbox-node.tools-below > .tbox-tools { bottom: auto; top: 100%; margin: 4px 0 0; }
+.tbox-node.is-selected .tbox-tools, .tbox-node.has-caret .tbox-tools, .tbox-node:focus-within .tbox-tools { display: flex; }
 .tbox-tools select { height: 26px; border-radius: 7px; border: 1px solid var(--hair-strong); background: var(--paper); font-size: 12px; padding: 0 6px; }
 .tbox-tools .tones { display: inline-flex; gap: 4px; }
 .tbox-tools .tones button { width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--hair-strong); cursor: pointer; padding: 0; }
@@ -3159,8 +3166,8 @@ body.resizing iframe { pointer-events: none; }
 .tb-start { width: 54px; height: 26px; padding: 0 8px; border: 1px solid var(--hair-strong); border-radius: 7px; background: var(--paper); font: 600 12px var(--sans); color: var(--ink); text-align: center; }
 .tb-start:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
 
-/* "+" beside the line under the pointer, for a new line below */
-.line-add { position: absolute; left: -24px; z-index: 3; width: 22px; height: 22px; margin-top: -11px; display: grid; place-items: center; padding: 0; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--soft); cursor: pointer; transition: color .12s, background .12s, border-color .12s; }
+/* "+" on the first line of the part under the pointer, just before its handle, for a new line below */
+.line-add { position: absolute; z-index: 3; width: 22px; height: 22px; margin-top: -11px; display: grid; place-items: center; padding: 0; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--soft); cursor: pointer; transition: color .12s, background .12s, border-color .12s, opacity var(--hover-fade, .12s); }
 .line-add:hover { color: var(--accent-text); background: var(--paper); border-color: var(--hair-strong); box-shadow: 0 1px 3px rgba(0,0,0,.06); }
 .line-add svg { width: 16px; height: 16px; }
 /* While the pointer is on the +, a line shows where the new line will go */
@@ -3286,9 +3293,13 @@ textarea.lesson-title { display: block; width: 100%; resize: none; overflow: hid
 .instr-wrap .instr-editor { outline: none; min-height: 1.5em; }
 .instr-wrap .instr-editor p { margin: 0; }
 .instr-wrap .instr-editor p.is-editor-empty:first-child::before { content: attr(data-placeholder); color: var(--faint, #b8b3ad); font-weight: 500; float: left; height: 0; pointer-events: none; }
-/* The instruction's formatting bar floats under the line while you write it, so nothing below moves. */
+/* The instruction's formatting bar floats under the line while you write it, so nothing below moves.
+   In a lesson task it takes the place of the task's own bar while you write the instruction, so there is
+   only ever one bar (InstrEditor sets --instr-bar-top to the task bar's row). */
 .instr-bar { position: absolute; left: -4px; top: 100%; z-index: 30; display: none; flex-wrap: wrap; align-items: center; gap: 2px; width: max-content; max-width: min(100%, 640px); margin-top: 4px; padding: 3px 4px; border: 1px solid var(--hair-strong); border-radius: 10px; background: var(--paper); box-shadow: 0 4px 16px rgba(30, 26, 20, .12); font-weight: 400; }
 .instr-wrap:focus-within .instr-bar { display: flex; }
+.instr-wrap[data-over-toolbar] .instr-bar { top: var(--instr-bar-top, 100%); margin-top: 0; }
+.frame-inner:has(.frame-head .instr-wrap[data-over-toolbar]:focus-within) .frame-body .task-editor > .toolbar { visibility: hidden; }
 .task-instr.rich .task-body, .task-instr.rich .para { padding: 0; margin: 0; font: inherit; color: inherit; }
 .task-instr.rich .task-body > p, .task-instr.rich p { margin: 0; font: inherit; color: inherit; line-height: inherit; }
 
@@ -4580,10 +4591,12 @@ button.up-name:hover { color: var(--accent-text); text-decoration: underline; }
 :root[data-theme='dark'] ::-webkit-scrollbar-thumb { background: #4a4743; }
 
 /* Drag handles (the six dots) beside paragraphs, and the block menu */
-.task-editor.with-handles .editor-host { margin-left: 30px; }
+.task-editor.with-handles .editor-host { margin-left: 40px; }
 @media (hover: none), (max-width: 760px) { .task-editor.with-handles .editor-host { margin-left: 0; } .block-handle { display: none !important; } }
-.task-editor.with-handles .line-add { left: -28px; }
-.block-handle { position: absolute; z-index: 3; width: 20px; height: 22px; margin-top: -11px; display: grid; place-items: center; border-radius: 6px; color: var(--soft); cursor: grab; }
+.block-handle { position: absolute; z-index: 3; width: 20px; height: 22px; margin-top: -11px; display: grid; place-items: center; border-radius: 6px; color: var(--soft); cursor: grab; transition: opacity var(--hover-fade, .12s); }
+/* Pointing away (or typing) fades the handle and the + out; they stay in place, so nothing jumps. */
+.block-handle.is-away, .line-add.is-away { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity var(--hover-fade, .12s), visibility 0s var(--hover-fade, .12s); }
+.line-add-guide.is-away { display: none; }
 .block-handle:hover { color: var(--ink); background: var(--surface); }
 .block-handle:active { cursor: grabbing; }
 .block-menu { position: fixed; z-index: 80; display: flex; flex-direction: column; min-width: 210px; padding: 6px; border-radius: 12px; background: var(--paper); box-shadow: 0 0 0 1px var(--hair), 0 12px 30px var(--shadow); font-family: var(--sans); }
@@ -4810,7 +4823,8 @@ li > .dialogue, li > .dialogue-node { margin: 0 0 6px; }
 .dialogue-node { position: relative; }
 .dlg-tools { position: absolute; left: auto; right: 0; bottom: 100%; z-index: 7; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: max-content; max-width: 100%; padding: 4px 8px 4px 4px; border-radius: 12px; background: var(--paper); box-shadow: 0 0 0 1px var(--hair), 0 6px 18px rgba(51, 48, 44, .12); font: 12px var(--sans); color: var(--muted); opacity: 0; pointer-events: none; transition: opacity .12s; }
 .dialogue-node:hover .dlg-tools, .dialogue-node:focus-within .dlg-tools, .dlg-tools:hover { opacity: 1; pointer-events: auto; transition-delay: 0s; }
-.dlg-tools { transition: opacity .15s .35s; }
+/* The shared hover timing (hoverTiming.ts): hide 300 ms after the pointer leaves, fade over 120 ms. */
+.dlg-tools { transition: opacity .12s .3s; }
 .dlg-tools::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 10px; }
 .dlg-tools .remove { margin-left: 4px; border: 0; background: none; font: 600 11px var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--soft); cursor: pointer; }
 .dlg-names { display: inline-flex; align-items: center; gap: 4px; }
@@ -6168,7 +6182,6 @@ input.fd-name:hover { box-shadow: 0 0 0 1px var(--hair); }
 .cd-doc .ProseMirror ul[data-type="taskList"] li > label input { width: 17px; height: 17px; accent-color: var(--dp, var(--accent)); }
 .cd-doc .ProseMirror ul[data-type="taskList"] li > div { flex: 1; }
 .cd-doc .ProseMirror ul[data-type="taskList"] li[data-checked="true"] > div { color: var(--muted); text-decoration: line-through; }
-.cd-host .line-add { left: -50px; }
 .cd-insert { font-weight: 600; }
 .cd-cmt { position: relative; width: auto; padding: 0 8px; gap: 4px; display: inline-flex; align-items: center; }
 .cd-cmt.on { border-color: var(--dp, var(--accent)); color: var(--dp, var(--accent)); }
@@ -7882,7 +7895,6 @@ html { touch-action: manipulation; }
 .pg-text .ProseMirror, .pg-text .cd-view { min-height: 0; font-family: var(--pg-font), Georgia, serif; font-size: var(--pg-pt); line-height: 1.5; }
 .pg-text .ProseMirror h1, .pg-text .ProseMirror h2, .pg-text .ProseMirror h3 { font-family: var(--pg-font), Georgia, serif; }
 .pg-text .ProseMirror h1 { font-size: 2em; } .pg-text .ProseMirror h2 { font-size: 1.5em; } .pg-text .ProseMirror h3 { font-size: 1.2em; }
-.pg-host .line-add { left: -40px; }
 .pg-break { position: absolute; left: 0; right: 0; height: 0; border-top: 1.5px dashed #cfc9c0; pointer-events: none; }
 .pg-break span { position: absolute; right: -78px; top: -9px; padding: 1px 7px; border-radius: 6px; background: var(--surface); color: var(--muted); font: 600 11px var(--sans); white-space: nowrap; }
 .pg-fonts { display: inline-flex; gap: 4px; }
@@ -8733,11 +8745,9 @@ html:has(.msg), body:has(.msg) { overflow: hidden; overscroll-behavior: none; he
 .task-insert-menu button{width:34px;height:34px;min-width:0;padding:7px;justify-content:center}
 .task-insert-label{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .tip-float{z-index:2147483647;max-width:min(280px,calc(100vw - 16px))}
-.cd-host .line-add,.pg-host .line-add{left:-28px}
 
 .gl-story-strip{display:flex;gap:6px;width:100%;justify-content:center}.gl-story-strip>span{display:grid;gap:5px;justify-items:center}.gl-story-strip .gl-photo{width:58px;height:48px}.gl-story-strip small{font:9px var(--sans)}
 .gl-video-preview{width:180px;height:90px;border-radius:8px;background:#344c50;display:grid;place-items:center;color:#fff}.gl-video-preview>span{font-size:26px}.gl-video-preview small{font:10px var(--sans)}.gl-sample-heading{font-family:var(--serif);line-height:1.2;color:var(--ink)}
-.tbl-delete{border:1px solid var(--hair);background:var(--paper);color:var(--muted);padding:0}.tbl-delete:hover{color:#b33;background:var(--paper)}
 /* Each task insertion guide owns its gap, so it never draws over a task row. */
 .task-insert{height:24px;min-height:24px;margin:0;z-index:1}
 .task-insert>summary{position:relative;inset:auto;height:24px;min-height:24px;border:0}

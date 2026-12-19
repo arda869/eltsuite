@@ -5,6 +5,7 @@ import type { Editor } from '@tiptap/react';
 import { Fragment, type Node as PMNode } from '@tiptap/pm/model';
 import { TextSelection } from '@tiptap/pm/state';
 import { UiIcon } from '../components/UiIcon';
+import { HOVER_HIDE_MS } from './hoverTiming';
 
 // Drag handles for the rows and columns of a table: drag one to move the row or column,
 // click it for more (add before or after, duplicate, move, delete).
@@ -52,7 +53,7 @@ export function TableHandles({ editor, host }: { editor: Editor; host: HTMLEleme
       const cell = t.closest('td, th') as HTMLElement | null;
       if (!cell || !editor.view.dom.contains(cell)) {
         window.clearTimeout(hide.current);
-        hide.current = window.setTimeout(() => setSpot(null), 250);
+        hide.current = window.setTimeout(() => setSpot(null), HOVER_HIDE_MS);
         return;
       }
       const info = tableAt(editor, cell);
@@ -66,7 +67,7 @@ export function TableHandles({ editor, host }: { editor: Editor; host: HTMLEleme
       const z = zoomOf(host);
       setSpot({ tablePos: info.tablePos, row: info.row, col: info.col, rowTop: (tr.top - h.top) / z, rowH: tr.height / z, colLeft: (c.left - h.left) / z, colW: c.width / z, top: (tb.top - h.top) / z, left: (tb.left - h.left) / z });
     };
-    const lv = () => (window.clearTimeout(hide.current), (hide.current = window.setTimeout(() => setSpot(null), 300)));
+    const lv = () => (window.clearTimeout(hide.current), (hide.current = window.setTimeout(() => setSpot(null), HOVER_HIDE_MS)));
     host.addEventListener('mousemove', mv);
     host.addEventListener('mouseleave', lv);
     return () => (host.removeEventListener('mousemove', mv), host.removeEventListener('mouseleave', lv));
@@ -175,7 +176,6 @@ export function TableHandles({ editor, host }: { editor: Editor; host: HTMLEleme
           <span className="tbl-handle row" style={{ top: spot.rowTop + spot.rowH / 2, left: spot.left - 26 }} onPointerDown={(e) => start(e, 'row')} role="button" aria-label="Row: drag to move, click for options" data-tip="Drag to move the row · click for options">
             {DOTS_V}
           </span>
-          <button type="button" className="tbl-handle tbl-delete" style={{top:spot.top-13,left:spot.left+2}} aria-label="Delete table" data-tip="Delete the whole table (Undo restores it)" onMouseDown={e=>e.preventDefault()} onClick={()=>{at(spot).deleteTable().run();setSpot(null);}}><UiIcon name="trash" size={13}/></button>
           <span className="tbl-handle col" style={{ top: spot.top - 13, left: spot.colLeft + spot.colW / 2 }} onPointerDown={(e) => start(e, 'col')} role="button" aria-label="Column: drag to move, click for options" data-tip="Drag to move the column · click for options">
             {DOTS_H}
           </span>

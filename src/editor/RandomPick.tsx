@@ -10,6 +10,7 @@ import { moveChild } from '../communicative/moveChild';
 import { plainText, type ActivityItem } from '../communicative/model';
 import '../communicative/pieces.css';
 import type { Node as PMNode } from '@tiptap/pm/model';
+import { deleteWithUndo } from './deleteWithUndo';
 
 // The cards as a table, the same one the communicative activities use: a name and the words on each card.
 // Pictures, formatting and questions go in the cards themselves (Pictures and formatting).
@@ -85,8 +86,8 @@ function RandomPickView(props: NodeViewProps) {
             </button>
           ))}
         </span>
-        <button type="button" className="remove" onClick={deleteNode}>
-          Remove
+        <button type="button" className="remove" onClick={() => deleteWithUndo(deleteNode, editor)}>
+          Delete
         </button>
       </div>
       <div className="pick-settings" contentEditable={false}>
@@ -165,7 +166,7 @@ function PickCardView({ node, updateAttributes, deleteNode, editor, getPos }: No
           onChange={(e) => updateAttributes({ title: e.target.value })}
         />
         {!only && (
-          <button type="button" className="icon-btn" aria-label="Delete card" title="Delete card" onClick={deleteNode}>
+          <button type="button" className="icon-btn" aria-label="Delete card" title="Delete card" onClick={() => deleteWithUndo(deleteNode, editor)}>
             ×
           </button>
         )}

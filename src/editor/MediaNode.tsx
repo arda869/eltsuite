@@ -12,6 +12,7 @@ import { MediaDialog, type MediaTab } from '../media/MediaDialog';
 import { recordingEditorUrl } from '../lib/recordingScript';
 import { useAuth } from '../lib/auth';
 import { UiIcon } from '../components/UiIcon';
+import { deleteWithUndo } from './deleteWithUndo';
 
 // A sound or a video in a task, with an optional karaoke script. The media itself lives with the
 // class ("media" is its id there); the script lives with it, and with the archive entry, so it is
@@ -64,8 +65,8 @@ function MediaView({ node, updateAttributes, deleteNode, editor, getPos, selecte
       <div className="mcq-tools">
         <Grip editor={editor} getPos={getPos} />
         <span className="block-label">{a.media ? label : 'Sound or video'}</span>
-        <button type="button" className="remove" style={{ marginLeft: 'auto' }} onClick={deleteNode}>
-          Remove
+        <button type="button" className="remove" style={{ marginLeft: 'auto' }} onClick={() => deleteWithUndo(deleteNode, editor)}>
+          Delete
         </button>
       </div>
       {!a.media ? (
