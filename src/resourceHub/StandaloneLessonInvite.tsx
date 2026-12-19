@@ -65,7 +65,7 @@ export function StandaloneLessonInvite({ code, runId, onClose, onViewRoom }: Pro
         <div className="rll-invite-link"><span>{lessonJoinLink(code)}</span><button type="button" onClick={() => void copyLink()}>{copied ? 'Copied' : 'Copy link'}</button></div>
         {copyError && <p role="alert" className="rll-invite-copy-error">Couldn’t copy the link. You can select it above.</p>}
         <div className="rll-invite-actions"><a className="rll-invite-primary" href={`/resource-hub/lesson/live/${encodeURIComponent(runId)}?project=1`} target="_blank" rel="noopener noreferrer"><span aria-hidden="true">▣</span> Show on classroom screen</a><button type="button" className="rll-invite-secondary" onClick={onViewRoom}>View room <span aria-hidden="true">→</span></button></div>
-        <div className="rll-invite-steps"><h3>What learners see</h3><p><b>1</b> Scan the QR code or open the lesson link.</p><p><b>2</b> Enter a name and join this live lesson.</p></div>
+        <div className="rll-invite-steps"><h3>What your learners need to do</h3><p><b>1</b> Scan the QR code or open the lesson link.</p><p><b>2</b> Enter a name and join this live lesson.</p></div>
       </div>
       <footer className="rll-invite-foot"><span><i aria-hidden="true" /> Ready for learners · No class required</span><small>Only people with the code can join</small></footer>
     </section>

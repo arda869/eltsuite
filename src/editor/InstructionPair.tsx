@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import type { JSONContent } from '@tiptap/react';
 import { InstrEditor } from './InstrEditor';
-import { UiIcon } from '../components/UiIcon';
 import { ask } from '../lib/ask';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { app } from '../lib/firebase';
@@ -80,7 +79,6 @@ export function InstructionPair({ screen, paperDoc, paperText, onPaper, editable
     <div className={'instr-pair' + (split ? ' is-split' : '')}>
       {split && <span className="instr-pair__label">Screen</span>}
       <div className="instr-pair__line">{screen}</div>
-      {!split && editable && <button type="button" className="instr-pair__toggle" onClick={() => setOpen(true)}><UiIcon name="print" size={14} /> Differentiate instruction</button>}
       {split && <span className="instr-pair__end" />}
       {split && (
         <>

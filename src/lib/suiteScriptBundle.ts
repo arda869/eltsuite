@@ -11,7 +11,7 @@ export type SuiteScriptTaskDraft = {
   title: string;
   kind: 'task' | 'section';
   layout?: 'single' | 'two' | 'two-wide' | 'media';
-  afterCheck?: 'reveal' | 'retry';
+  afterCheck?: 'reveal' | 'retry' | 'none';
   showScore?: boolean;
   hidden?: boolean;
   locked?: boolean;
@@ -165,7 +165,7 @@ export function parseSuiteScriptBundle(source: string, labels: SuiteScriptTypes 
       const layout = marker.named.layout;
       if (layout !== undefined && !['single', 'two', 'two-wide', 'media'].includes(String(layout))) throw new Error(`Line ${at + 1}: Unsupported task layout.`);
       const afterCheck = marker.named.afterCheck;
-      if (afterCheck !== undefined && !['reveal', 'retry'].includes(String(afterCheck))) throw new Error(`Line ${at + 1}: Unsupported answer-check mode.`);
+      if (afterCheck !== undefined && !['reveal', 'retry', 'none'].includes(String(afterCheck))) throw new Error(`Line ${at + 1}: Unsupported answer-check mode.`);
       const showScore = marker.named.showScore;
       if (showScore !== undefined && typeof showScore !== 'boolean') throw new Error(`Line ${at + 1}: showScore must be true or false.`);
       const hidden = marker.named.hidden, locked = marker.named.locked;

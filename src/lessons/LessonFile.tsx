@@ -21,6 +21,7 @@ import { StandaloneLessonInvite } from '../resourceHub/StandaloneLessonInvite';
 import { openMenuAt } from '../components/ContextMenu';
 import type { ActivityIdentity } from '../lib/identity';
 import { Chevron } from '../components/Chevron';
+import { Window } from '../components/Window';
 
 // A whole lesson kept in Files: sections and tasks, written here, then added to any class as a
 // new lesson. Answers stay with the tasks.
@@ -108,48 +109,51 @@ function AddToClass({ rows, title, type, mode, onClose }: { rows: LessonRow[]; t
   const chosen = rows.filter(row => selected.includes(row.id));
   const taskCount = chosen.filter(row => row.kind === 'task').length;
   useEffect(() => void (user && allTeacherClasses(user.uid).then((l) => setClasses(l.filter((c) => c.status === 'active')))), [user]);
-  const go = async (c: ClassDoc) => {
-    if (!taskCount) return;
-    setBusy(c.id);
+  const [target, setTarget] = useState('');
+  const picked = classes?.find(c => c.id === target);
+  useEffect(() => { if (classes?.length && !target) setTarget(classes[0].id); }, [classes, target]);
+  const go = async () => {
+    if (!taskCount || !picked) return;
+    setBusy(picked.id);
     try {
-      const itemId = await addToClass(chosen, c, title, type, mode);
-      window.open(`/class/${c.id}/lesson/${itemId}`, '_blank');
+      const itemId = await addToClass(chosen, picked, title, type, mode);
+      window.open(`/class/${picked.id}/lesson/${itemId}`, '_blank');
       onClose();
     } catch (e) {
       console.error(e);
-      void tell('We couldn’t add the lesson. Try again.');
+      void tell('We couldn’t add the lesson just now. Check your connection and try again. The lesson here hasn’t changed.');
       setBusy('');
     }
   };
+  // Two columns that each scroll on their own, so a long lesson or many classes never push the
+  // buttons off the screen.
   return (
-    <div className="scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="dialog" role="dialog" aria-label="Add to a class">
-        <h2>Add “{title}” to a class</h2>
-        <span className="hint">Choose the tasks to copy. They become a new lesson in the class, with their answers. The original stays here.</span>
-        <fieldset className="lf-copy-tasks"><legend>Tasks to copy</legend><div className="lf-copy-all"><button type="button" className="btn link small" onClick={() => setSelected(rows.map(row => row.id))}>Select all</button><button type="button" className="btn link small" onClick={() => setSelected([])}>Clear</button></div>{rows.map((row, index) => <label key={row.id}><input type="checkbox" checked={selected.includes(row.id)} onChange={event => setSelected(current => event.target.checked ? [...current, row.id] : current.filter(id => id !== row.id))} /><span>{row.kind === 'section' ? 'Section' : `Task ${rows.slice(0, index + 1).filter(item => item.kind === 'task').length}`}</span><strong>{row.title || (row.kind === 'section' ? 'Untitled section' : 'Untitled task')}</strong></label>)}</fieldset>
-        {!taskCount && <p className="lf-copy-error" role="alert">Select at least one task to copy.</p>}
-        <div className="lf-classes">
+    <Window size="lg" className="lf-add" bodyClassName="lf-add__body" kicker="Lesson" title={`Add “${title}” to a class`} sub="The tasks you choose become a new lesson in the class, with their answers. The original stays here." onClose={onClose} closeDisabled={!!busy}
+      note={!taskCount ? <span className="lf-copy-error" role="alert">Choose at least one task to copy.</span> : `${taskCount} ${taskCount === 1 ? 'task' : 'tasks'}${picked ? ` · a new lesson in ${picked.name}` : ''}`}
+      actions={<><button type="button" className="btn" onClick={onClose} disabled={!!busy}>Cancel</button><button type="button" className="btn primary" disabled={!!busy || !taskCount || !picked} onClick={() => void go()}>{busy ? 'Adding…' : picked ? `Add to ${picked.name}` : 'Add to the class'}</button></>}>
+      <section className="lf-add__col" aria-labelledby="lf-add-tasks">
+        <div className="lf-add__head"><h3 id="lf-add-tasks">Tasks to copy</h3><span className="lf-copy-all"><button type="button" className="btn link small" onClick={() => setSelected(rows.map(row => row.id))}>Select all</button><button type="button" className="btn link small" onClick={() => setSelected([])}>Clear</button></span></div>
+        <div className="lf-copy-tasks">{rows.map((row, index) => <label key={row.id}><input type="checkbox" checked={selected.includes(row.id)} onChange={event => setSelected(current => event.target.checked ? [...current, row.id] : current.filter(id => id !== row.id))} /><span>{row.kind === 'section' ? 'Section' : `Task ${rows.slice(0, index + 1).filter(item => item.kind === 'task').length}`}</span><strong>{row.title || (row.kind === 'section' ? 'Untitled section' : 'Untitled task')}</strong></label>)}</div>
+      </section>
+      <section className="lf-add__col" aria-labelledby="lf-add-class">
+        <div className="lf-add__head"><h3 id="lf-add-class">Class</h3></div>
+        <div className="lf-classes" role="radiogroup" aria-labelledby="lf-add-class">
           {classes === null ? (
             <span className="hint">Opening your classes…</span>
           ) : classes.length ? (
             classes.map((c) => (
-              <button key={c.id} type="button" className="lf-class" style={{ ['--cc' as string]: theme(c.themeColor).accent }} disabled={!!busy || !taskCount} onClick={() => void go(c)}>
+              <button key={c.id} type="button" role="radio" aria-checked={c.id === target} className={'lf-class' + (c.id === target ? ' on' : '')} style={{ ['--cc' as string]: theme(c.themeColor).accent }} disabled={!!busy} onClick={() => setTarget(c.id)}>
                 <i />
                 <b>{c.name}</b>
-                <span className="hint">{busy === c.id ? 'Adding…' : c.level}</span>
+                <span className="hint">{c.level}</span>
               </button>
             ))
           ) : (
-            <span className="hint">You have no classes yet.</span>
+            <span className="hint">No classes yet. Make a class in Classes, then add the lesson to it.</span>
           )}
         </div>
-        <div className="row-between" style={{ justifyContent: 'flex-end' }}>
-          <button type="button" className="btn" onClick={onClose}>
-            Cancel
-          </button>
-        </div>
-      </div>
-    </div>
+      </section>
+    </Window>
   );
 }
 
@@ -160,8 +164,7 @@ export function LessonFile({ d, canEdit, headerSlot, viewSlot }: { d: SharedDoc;
   return <Suspense fallback={<div className="dp-msg">Opening the lesson…</div>}><LessonEditor file={d} canEdit={canEdit} headerSlot={headerSlot} viewSlot={viewSlot} /></Suspense>;
 }
 
-// The lesson file's own menu: teaching it live with a code or QR code, adding it to a class, its look,
-// and what it becomes in a class. Only a lesson file has these; a class lesson is taught from its class.
+// The lesson file's own menu: teaching it live with a code or QR code, adding it to a class, and its look. Only a lesson file has these; a class lesson is taught from its class.
 export function FileLessonMenu({ d, canEdit, hasTasks, hasCommunicative, beforeLive }: { d: SharedDoc; canEdit: boolean; hasTasks: boolean; hasCommunicative: boolean; beforeLive: () => Promise<boolean> }) {
   const navigate = useNavigate();
   const [liveBusy, setLiveBusy] = useState(false);
@@ -198,8 +201,6 @@ export function FileLessonMenu({ d, canEdit, hasTasks, hasCommunicative, beforeL
       ...(standaloneLive && canTryAsLearner(modeOfItem(d)) ? [{ label: liveBusy ? 'Starting…' : 'Invite learners', icon: 'groups', hint: hasCommunicative && !liveInvite ? 'Teach communicative activities live from a Class lesson' : 'live, with a code or QR code', disabled: liveBusy || !hasTasks || (hasCommunicative && !liveInvite), onClick: () => void startLive() }, { label: 'Teaching history', icon: 'history', onClick: () => navigate(`/lesson-file/${encodeURIComponent(d.id)}/history`) }, 'sep' as const] : []),
       { label: 'Add to a class…', icon: 'classes', disabled: !hasTasks, onClick: () => setAdding(true) },
       { label: 'Visual style…', icon: 'design', hint: { adult: 'Adult', exam: 'Exam Prep', young: 'Young learner' }[style], disabled: !canEdit, onClick: () => setStyling(true) },
-      'sep' as const,
-      ...LESSON_TYPES.map(t => ({ label: `${(d.ltype ?? 'lesson') === t.v ? '✓ ' : ''}In a class, it becomes ${t.label.toLowerCase()}`, icon: 'task', disabled: !canEdit, onClick: () => void updateDoc(doc(db, 'sharedDocs', d.id), { ltype: t.v }) })),
     ])}>Lesson <Chevron /></button>
     {standaloneLive && hasCommunicative && !liveInvite && <span className="lf-live-limit" role="note">Live games: teach from a Class lesson</span>}
     {liveError && <span role="alert" className="rll-error">{liveError}</span>}

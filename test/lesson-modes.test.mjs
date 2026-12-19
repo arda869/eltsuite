@@ -59,7 +59,7 @@ test('labels, icons and the switched message follow the house style', () => {
   assert.deepEqual(m.MODE_ICON, { online: 'lessonOnline', f2f: 'lessonF2f' });
   for (const to of m.MODES) {
     const said = m.switchedMessage(to);
-    assert.match(said, /Nothing in it has changed\.$/);
+    assert.match(said, to === 'f2f' ? /^This lesson is face-to-face now\. You can print it as a worksheet\.$/ : /^This lesson is online now\. You can teach it live\.$/);
     assert.doesNotMatch(said, /!|student|user/i);
   }
 });

@@ -64,6 +64,7 @@ import { useLiveAudioSetup } from '../lib/liveAudio';
 import { isLive, liveRef, revealedCount, revealedSingles, revealedSubset, setLive, type LiveState } from '../lib/live';
 import { TEXT_SCALE } from '../lib/auth';
 import {questionSpellingOverride,withQuestionSpellingOverride} from '../lib/questions';
+import { resolveSpelling } from '../spelling/model';
 import { NoticeToasts } from '../components/NoticeToasts';
 import { PickedBanner, SpotlightCard, TimerChip, TimerMenu } from '../components/LiveExtras';
 import { ReactionBurst } from '../components/ReactionBurst';
@@ -89,7 +90,11 @@ import { NotesEditor, NotesView } from '../editor/NotesEditor';
 import { ModeMenu, type Mode } from '../components/ModeMenu';
 import { canPrint, canTryAsLearner, modeOfItem } from '../lib/lessonMode';
 import { switchLessonMode } from '../lib/lessonModeSwitch';
-import { LessonModeSwitch } from '../components/LessonModeSwitch';
+import { LessonModeLine } from '../components/LessonModeSwitch';
+import type { FoundTask } from '../components/TaskFinder';
+import { isMac as isMacKeys } from '../lib/keys';
+import { copyTask as copyTaskIn } from '../lib/copy';
+import { recordResourceMetric } from '../resourceHub/usageMetrics';
 import { LessonModeContext } from '../lib/lessonModeContext';
 import { ViewAsLearner } from '../components/ViewAsLearner';
 import { Avatar } from '../components/avatars';
@@ -184,6 +189,9 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
   const [rawTasks, setTasks] = useState<Task[]>([]);
   const [loadedTaskScope, setLoadedTaskScope] = useState('');
   const [groupsOpen, setGroupsOpen] = useState(false);
+  const [groupsStart, setGroupsStart] = useState<string | undefined>(undefined);
+  // The task's spelling exceptions, open under the spelling line (null: open when there are any).
+  const [spellOpen, setSpellOpen] = useState<boolean | null>(null);
   const [selected, setSelected] = useState<string>('');
   const [draft, setDraft] = useState<Draft | null>(null);
   const [editorKey, setEditorKey] = useState('');
@@ -674,16 +682,28 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
       return false;
     }
   });
+  const closedForPaper = useRef(false);
   const setSheet = (on: boolean) => {
     setSheetState(on);
     // Room for the page and the editor side by side: the task settings fold away (one click brings them back).
-    if (on && panels.right) panels.toggleRight();
+    if (on && panels.right) { panels.toggleRight(); closedForPaper.current = true; }
+    // Back on screen, the task settings the paper view folded away come back.
+    if (!on && closedForPaper.current && !panels.right) panels.toggleRight();
+    if (!on) closedForPaper.current = false;
     try {
       localStorage.setItem('ll.sheetView', on ? '1' : '');
     } catch {
       /* fine */
     }
   };
+  // The view follows how the lesson is taught: online on screen, face-to-face on paper. Homework, exams
+  // and practice have no mode and keep the view they had.
+  useEffect(() => {
+    if (!lessonMode) return;
+    const on = lessonMode === 'f2f';
+    setSheetState(on);
+    try { localStorage.setItem('ll.sheetView', on ? '1' : ''); } catch { /* fine */ }
+  }, [lessonMode]);
   const [recapOpen, setRecapOpen] = useState(false);
   const [cardDrafts, setCardDrafts] = useState<{ heading: string; drafts: CardDraft[] } | null>(null);
   const navigate = useNavigate();
@@ -1080,6 +1100,36 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
   async function newTask() {
     await insertAt(null, 'blank');
   }
+  // Ctrl+Alt+N (⌘⌥N on a Mac): an empty task straight after the one being edited, even while typing in it.
+  const addAfterRef = useRef<() => void>(() => {});
+  addAfterRef.current = () => {
+    if (viewer || preview || teachingHere || mode !== 'edit') return;
+    const fam = task ? familyOf(tasks, task) : [];
+    const last = fam.length ? Math.max(...fam.map(f => tasks.indexOf(f))) : tasks.length - 1;
+    const next = tasks.slice(last + 1).find(t => !isVariant(t));
+    void insertAt(next?.id ?? null, 'blank');
+  };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.code !== 'KeyN' || !e.altKey || e.shiftKey || !(isMacKeys ? e.metaKey : e.ctrlKey)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      addAfterRef.current();
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, []);
+  // A task found in Add a task (Search or From my classes): copied in at the place chosen.
+  async function addFound(found: FoundTask, before: string | null) {
+    if ((await flush()) === false) return;
+    insertBefore.current = before;
+    try {
+      if (found.kind === 'hub') { await addFromHub(found.tasks); recordResourceMetric(found.activity.id, 'copy'); return; }
+      const id = await copyTaskIn(found.classId, found.itemId, found.taskId, classId, itemId, found.classId === classId && found.itemId === itemId ? ' (copy)' : '', 'copy');
+      await finishInserted([id]);
+      setCopyMsg(`Copied “${found.title}” in.`);
+    } catch (e) { insertBefore.current = null; throw e; }
+  }
   async function newBlankTask() {
     if (!(await flush())) return;
     const id = await addTask(classId, itemId, tasks.length ? Math.max(...tasks.map((t) => t.order)) + 1 : 0);
@@ -1144,6 +1194,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
     if (!(await flush())) return;
     const id = await makeVariant(classId, itemId, tasks, task, label, draft.content);
     if (firstName) await setTaskFlags(classId, itemId, task.id, { variant: firstName });
+    // In a class, a second version goes to half the class, chosen at random, until the teacher changes it.
+    if (!isFile && fam.length === 1 && !levelNames.includes(label)) await setTaskFlags(classId, itemId, task.id, { dist: { mode: 'random' } });
     setSelected(id);
   }
 
@@ -1180,6 +1232,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
   // by clicking a task (here or in the list).
   const [sheetEdit, setSheetEdit] = useState(true);
   useEffect(() => setSheetEdit(true), [task?.id]);
+  useEffect(() => setSpellOpen(null), [task?.id]);
   const suitePreviewTask = suiteStructure === 'task' && suiteTaskPreview?.kind === 'task' ? suiteTaskPreview.task : null;
   // The page shows the version you select in the list: Learner B selected, Learner B on the page.
   const shownVariant = task && isVariant(task) ? task : null;
@@ -1593,7 +1646,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
           sets={groupSets}
           activeId={teachingHere ? live?.groupSetId ?? null : null}
           onActivate={teachingHere ? (id) => setLive(classId, { groupSetId: id, syncRoom: null, roomTask: null }) : undefined}
-          onClose={() => setGroupsOpen(false)}
+          start={groupsStart}
+          onClose={() => { setGroupsOpen(false); setGroupsStart(undefined); }}
         />
       )}
       {!isFile && <NoticeToasts classId={classId} to="teacher" link={(i, t) => (i === 'disc' ? `/class/${classId}?tab=discussion&thread=${t}` : `/class/${classId}/lesson/${i}?task=${t}`)} />}
@@ -1616,16 +1670,17 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
               onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), e.currentTarget.blur())}
               onBlur={(e) => { const title = e.target.value.replace(/\s+/g, ' ').trim(); if (!title || title === item.title) return; void (isFile ? updateDoc(doc(db, 'sharedDocs', itemId), { title }) : updateItem(classId, itemId, { title })); }}
             />
-            {/* How the lesson is taught: one switch, like paged and pageless. Nothing in the lesson changes. */}
+            {/* How the lesson is taught: one quiet line with Change. Nothing in the lesson changes, only the
+                view: online shows the screen, face-to-face the paper (worksheet) view. */}
             {lessonMode && !phone && (
-              <LessonModeSwitch
+              <LessonModeLine
                 mode={lessonMode}
                 disabled={viewer || preview || teachingHere}
-                onSwitch={(to) => void switchLessonMode(file ? { fileId: file.id } : { classId, itemId }, lessonMode, to).catch(() => tell('We couldn’t switch the lesson just now. Check your connection and try again. Nothing in it has changed.'))}
+                onSwitch={(to) => void switchLessonMode(file ? { fileId: file.id } : { classId, itemId }, lessonMode, to).then(() => { if (mode === 'edit') setSheet(to === 'f2f'); }).catch(() => tell('We couldn’t switch the lesson just now. Check your connection and try again. Nothing in it has changed.'))}
               />
             )}
             {tasks.map((t, i) => (<Fragment key={t.id}>
-              {!viewer&&!teachingHere&&!preview&&!isVariant(t)&&<TaskInsert label={'Insert before '+t.title} ai={aiPilot&&!isFile} hub open={openTaskInsert===t.id} onOpenChange={open=>setOpenTaskInsert(open?t.id:null)} onChoose={(kind, placement)=>void insertAt(placement === 'end' ? null : t.id,kind)}/>}
+              {!viewer&&!teachingHere&&!preview&&!isVariant(t)&&<TaskInsert label={'Insert before '+t.title} ai={aiPilot&&!isFile} hub classes={!isFile} here={{classId,itemId}} open={openTaskInsert===t.id} onOpenChange={open=>setOpenTaskInsert(open?t.id:null)} onChoose={(kind, placement)=>void insertAt(placement === 'end' ? null : t.id,kind)} onFound={(found, placement)=>addFound(found, placement === 'end' ? null : t.id)}/>}
               <div
                 className={'task-row' + (isVariant(t) ? ' variant-row' : '') + (t.id === selected ? ' on' : '') + (dragId === t.id ? ' dragging' : '') + (dropAt === i ? ' drop-before' : '') + (dropAt === tasks.length && i === tasks.length - 1 ? ' drop-after' : '')}
                 draggable={!isVariant(t)}
@@ -1717,7 +1772,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
                 )}
               </div>
             </Fragment>))}
-            {!viewer&&!teachingHere&&!preview&&<TaskInsert label="Add at the end" text="Add a task" ai={aiPilot&&!isFile} hub open={openTaskInsert==='end'} onOpenChange={open=>setOpenTaskInsert(open?'end':null)} onChoose={kind=>void insertAt(null,kind)}/>}
+            {!viewer&&!teachingHere&&!preview&&<TaskInsert label="Add at the end" text="Add a task" ai={aiPilot&&!isFile} hub classes={!isFile} here={{classId,itemId}} open={openTaskInsert==='end'} onOpenChange={open=>setOpenTaskInsert(open?'end':null)} onChoose={kind=>void insertAt(null,kind)} onFound={found=>addFound(found, null)}/>}
           </nav>} settings={<>{liveReady && (livePlace.page === 'window-note' ? <aside className="task-side live-panel live-popout-placeholder"><span className="live-popout-note"><b>Live answers are in their own window.</b> Move it to your other screen. Docking brings it back here, at the same place.</span><button type="button" className="btn small-btn" onClick={() => popout?.window.focus()}>Show the window</button><button type="button" className="btn small-btn" onClick={dock}>Dock back</button></aside> : livePlace.page === 'share-note' ? <aside className="task-side live-panel live-popout-placeholder" aria-label="Live answers"><span className="live-popout-note"><b>Live answers are hidden while you share your screen.</b> Learners can’t see them. Open them in their own window to keep watching.</span><button type="button" className="btn small-btn" onClick={() => void popOut()}>Open in a separate window</button></aside> : livePlace.page === 'panel' ? livePanel : null)}
 {task && draft && viewer && (
             <aside className="task-side" aria-label="Viewing">
@@ -1728,89 +1783,48 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
 {task && draft && suiteStructure !== 'task' && !viewer && !preview && !(teachingHere && !editWhileTeaching) && (
             <aside className="task-side folds" aria-label="Task settings"><LessonSettingsTabs>
               {panels.compact && <button className="btn small-btn compact-panel-close" onClick={panels.toggleRight}>Close task settings</button>}
-              {questionIds(draft.content).some(q=>questionAcceptsTypedAnswer(q.type))&&<Fold id="spelling" title="Question spelling" open={fold} setOpen={setFold}>
-                <p className="hint">The class spelling rule applies by default. Tick a question to reverse that rule for its answer.</p>
-                {questionIds(draft.content).map((q,i)=>questionAcceptsTypedAnswer(q.type)&&<label className="question-spelling-toggle" key={q.id}><input type="checkbox" aria-label={`Override class spelling for question ${i+1}`} checked={questionSpellingOverride(draft.content,q.id)} onChange={e=>{const content=withQuestionSpellingOverride(draft.content,q.id,e.target.checked);change({content});setEditorKey(task.id+':'+Date.now()+':spelling');}}/><span>Question {i+1} <small>{q.type.replace('pq:','')}</small></span></label>)}
-              </Fold>}
-              <Fold id="who" title="Who sees this" open={fold} setOpen={setFold}>
-              {<TaskAudience classId={classId} itemId={itemId} task={task} tasks={tasks} sets={groupSets} roster={classmates} choices={choices} onMakeVersion={newVersion} onOpen={select} onOpenGroups={() => setGroupsOpen(true)} file={isFile} />}
-              </Fold>
-              <Fold id="layout" title="Layout" open={fold} setOpen={setFold}>
-              {(() => {
-                const hasCols = JSON.stringify(draft.content).includes('"columnBreak"');
-                return (
-                  <div className="field" style={{ gap: 6 }}>
-                    <span>Columns</span>
-                    {!hasCols ? (
-                      <>
-                        <button
-                          type="button"
-                          className="btn small-btn"
-                          style={{ alignSelf: 'flex-start' }}
-                          onClick={() => {
-                            const c = draft.content;
-                            const n = Math.max(1, Math.floor((c.content?.length ?? 1) / 2));
-                            const next = { ...c, content: [...(c.content ?? []).slice(0, n), { type: 'columnBreak' }, ...(c.content ?? []).slice(n)] };
-                            change({ content: next });
-                            setEditorKey(task.id + ':' + Date.now());
-                          }}
-                        >
-                          Split into two columns
-                        </button>
-                        <span className="hint">Or type / and choose “Next column” where the second column should start.</span>
-                      </>
-                    ) : (
-                      <>
-                        <span className="seg" role="radiogroup" aria-label="Column widths">
-                          {([
-                            ['two', 'Equal'],
-                            ['two-wide', 'Wide left'],
-                            ['media', 'Media + questions'],
-                          ] as const).map(([k, label]) => (
-                            <button key={k} type="button" role="radio" aria-checked={(task.layout === 'two-wide' || task.layout === 'media' ? task.layout : 'two') === k} className={(task.layout === 'two-wide' || task.layout === 'media' ? task.layout : 'two') === k ? 'on' : ''} onClick={() => setTaskFlags(classId, itemId, task.id, { layout: k })}>
-                              {label}
-                            </button>
-                          ))}
-                        </span>
-                        <span className="seg" role="radiogroup" aria-label="Scrolling">
-                          {([
-                            ['separate', 'Scroll separately'],
-                            ['together', 'Scroll together'],
-                          ] as const).map(([k, label]) => (
-                            <button key={k} type="button" role="radio" aria-checked={(task.colScroll ?? 'separate') === k} className={(task.colScroll ?? 'separate') === k ? 'on' : ''} onClick={() => setTaskFlags(classId, itemId, task.id, { colScroll: k })}>
-                              {label}
-                            </button>
-                          ))}
-                        </span>
-                        <span className="hint">Remove the “Next column” line in the text to go back to one column.</span>
-                      </>
-                    )}
-                  </div>
-                );
-              })()}
+              <Fold id="who" title="Groupings" open={fold} setOpen={setFold}>
+              {<TaskAudience classId={classId} itemId={itemId} task={task} tasks={tasks} sets={groupSets} roster={classmates} choices={choices} onMakeVersion={newVersion} onOpen={select} onOpenGroups={(start) => { setGroupsStart(start); setGroupsOpen(true); }} file={isFile} />}
               </Fold>
               <Fold id="check" title="Checking" open={fold} setOpen={setFold}>
-              <div className="field" style={{ gap: 6 }}>
+              <div className="field" style={{ gap: 8 }}>
                 <span>After checking</span>
-                <span className="seg" role="radiogroup" aria-label="After checking">
-                  <button type="button" role="radio" aria-checked={task.afterCheck !== 'retry'} className={task.afterCheck !== 'retry' ? 'on' : ''} onClick={() => setTaskFlags(classId, itemId, task.id, { afterCheck: 'reveal' })}>
-                    Show answers
-                  </button>
-                  <button type="button" role="radio" aria-checked={task.afterCheck === 'retry'} className={task.afterCheck === 'retry' ? 'on' : ''} onClick={() => setTaskFlags(classId, itemId, task.id, { afterCheck: 'retry' })}>
-                    Try again
-                  </button>
+                <span className="check-choices" role="radiogroup" aria-label="After checking">
+                  {([['reveal', 'check', 'Show answers'], ['retry', 'tryAgain', 'Try again'], ['none', 'noCheck', 'No checking']] as const).map(([k, icon, label]) => {
+                    const on = (task.afterCheck ?? 'reveal') === k;
+                    return <button key={k} type="button" role="radio" aria-checked={on} className={'check-choice' + (on ? ' on' : '')} onClick={() => setTaskFlags(classId, itemId, task.id, { afterCheck: k })}><UiIcon name={icon} size={18} /><span>{label}</span></button>;
+                  })}
                 </span>
                 <span className="hint">
-                  {task.afterCheck === 'retry' ? tr('Learners only see which answers are right or wrong, then try the wrong ones again.') : tr('Learners see the correct answers after they check.')}
+                  {task.afterCheck === 'retry' ? tr('Learners only see which answers are right or wrong, then try the wrong ones again.') : task.afterCheck === 'none' ? tr('Learners don’t check this task. Their answers are saved for you to see.') : tr('Learners see the correct answers after they check.')}
                 </span>
               </div>
-              <label className="switch-row">
+              {task.afterCheck !== 'none' && <label className="switch-row">
                 <span>
                   Show the score after checking
                   <span className="hint">{tr('Learners see how many they got right')}</span>
                 </span>
                 <input type="checkbox" checked={task.showScore !== false} onChange={() => setTaskFlags(classId, itemId, task.id, { showScore: task.showScore === false })} />
-              </label>
+              </label>}
+              {(() => {
+                // Spelling help while learners type answers: the class setting, and this task's exceptions.
+                const typed = questionIds(draft.content).filter(q => questionAcceptsTypedAnswer(q.type));
+                if (!typed.length) return null;
+                const classChecks = resolveSpelling(c?.spelling, item?.spelling).enabled;
+                const changed = typed.filter(q => questionSpellingOverride(draft.content, q.id)).length;
+                const open = spellOpen ?? changed > 0;
+                return <div className="spell-line">
+                  <p>
+                    {classChecks ? 'Your class checks spelling.' : 'Your class doesn’t check spelling.'}
+                    {changed > 0 && ` ${changed === typed.length ? (typed.length === 1 ? 'This task’s question' : 'All the questions in this task') : `${changed} of ${typed.length} questions here`} ${classChecks ? (changed === 1 && typed.length === 1 ? 'doesn’t' : 'don’t') : (changed === 1 && typed.length === 1 ? 'does' : 'do')}.`}
+                    {' '}<button type="button" className="btn link small" aria-expanded={open} onClick={() => setSpellOpen(!open)}>Change it for this task</button>
+                  </p>
+                  {open && <div className="spell-line__list">
+                    <span className="hint">{classChecks ? 'Tick a question to turn spelling help off for its answer.' : 'Tick a question to turn spelling help on for its answer.'}</span>
+                    {questionIds(draft.content).map((q,i)=>questionAcceptsTypedAnswer(q.type)&&<label className="question-spelling-toggle" key={q.id}><input type="checkbox" aria-label={`Override class spelling for question ${i+1}`} checked={questionSpellingOverride(draft.content,q.id)} onChange={e=>{const content=withQuestionSpellingOverride(draft.content,q.id,e.target.checked);change({content});setEditorKey(task.id+':'+Date.now()+':spelling');}}/><span>Question {i+1} <small>{q.type.replace('pq:','')}</small></span></label>)}
+                  </div>}
+                </div>;
+              })()}
               </Fold>
               {/* Only in an exam. A task already in exam mode elsewhere keeps it, so it can be turned off. */}
               {item && (item.type === 'exam' || !!task.exam) && (
@@ -1821,14 +1835,10 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
               <Fold id="paper" title="On paper" open={fold} setOpen={setFold}>
                 <PaperBar key={task.id} look={task.print ?? {}} onChange={print => void setTaskFlags(classId, itemId, task.id, { print })} gaps={JSON.stringify(draft.content).includes('"type":"gap"') || JSON.stringify(draft.content).includes('"type":"dropgap"')} writing={JSON.stringify(draft.content).includes('"type":"writing"')} online={sheetData?.byId[task.id]?.online ?? []} young={lessonStyleOf(c) === 'young'} />
               </Fold>
-              <Fold id="more" title="History and tips" open={fold} setOpen={setFold}>
+              <Fold id="more" title="History" open={fold} setOpen={setFold}>
                 <button type="button" className="btn small-btn" style={{ alignSelf: 'flex-start' }} onClick={() => void flush().then(ok => { if (ok) setVersionsOpen(true); })}>
                   Version history
                 </button>
-                <p className="hint" style={{ margin: 0 }}>
-                  Type <strong>/</strong> in the text for a gap or a multiple-choice question. In a gap, separate other accepted answers with |, for example
-                  “have been | ’ve been”. Capitals, curly apostrophes and a final full stop are ignored when checking.
-                </p>
               </Fold>
             </LessonSettingsTabs></aside>
           )}</>}>

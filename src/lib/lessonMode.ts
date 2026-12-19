@@ -43,4 +43,4 @@ export const canTryAsLearner = (m: LessonMode | null) => m === null || m === 'on
 
 // What the teacher is told after switching, with Undo beside it.
 export const switchedMessage = (to: LessonMode) =>
-  to === 'f2f' ? 'This lesson is face-to-face now. You can print it. Nothing in it has changed.' : 'This lesson is online now. You can try it as a learner. Nothing in it has changed.';
+  to === 'f2f' ? 'This lesson is face-to-face now. You can print it as a worksheet.' : 'This lesson is online now. You can teach it live.';

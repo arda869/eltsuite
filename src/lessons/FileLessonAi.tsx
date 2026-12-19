@@ -128,7 +128,7 @@ export function FileLessonAi({ fileId, selectedTaskId, beforeOpen, onApplied, on
         {requestId && !result && <p role="status">{draftFailed ? 'This draft did not finish. Your lesson is unchanged. Start a new draft to revise your request or try again.' : error ? 'We could not confirm the draft status. Your lesson is unchanged. We will check again shortly.' : 'Your draft is being prepared. Full lessons with slower models can take up to 15 minutes. You can close this window and return to it.'}</p>}
         {result && <div className="lf-ai-review">
           {result.title && <h3>{result.title}</h3>}
-          {result.instructions && <p>{result.instructions}</p>}
+          {result.instructions && <p className="lf-ai-review__instr">{result.instructions}</p>}
           {result.summary && <p>{result.summary}</p>}
           {result.content && <TaskRenderer content={result.content} responses={{}} disabled teacher reviewAllParts revealed={result.key} classId={'user:' + fileId} />}
           {result.entries && <ul>{result.entries.map((entry, index) => <li key={index}>Task {entry.taskId}, question {entry.questionId}: {JSON.stringify(entry.key)}{entry.reason && ` — ${entry.reason}`}</li>)}</ul>}

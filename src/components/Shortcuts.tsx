@@ -35,6 +35,7 @@ const PLACES: Place[] = [
     title: 'Adding and tagging',
     rows: [
       [['/'], 'Add a question, list, picture or box, then type to find it'],
+      [['Mod+Alt+N'], 'Add an empty task after the one you’re in (lessons)'],
       [['@'], 'Tag someone'],
       [['Up', 'Down'], 'Move in the list'],
       [['Enter'], 'Choose'],

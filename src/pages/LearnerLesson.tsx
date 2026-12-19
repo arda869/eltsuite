@@ -792,7 +792,7 @@ export function LearnerLesson() {
                   checkedQuestionIds={!scope && groupedChecking && !checked ? checkedQuestionIds : undefined}
                   checkedSubTasks={!scope && groupedChecking ? (checked ? partIds : checkedParts) : undefined}
                   checkingSubTask={checkingPart}
-                  onCheckSubTask={!scope && groupedChecking && !checked ? checkPart : undefined}
+                  onCheckSubTask={!scope && groupedChecking && !checked && task.afterCheck !== 'none' ? checkPart : undefined}
                   disabled={task.locked || examLocked || !!checkingPart || !answerReady}
                   hideAnswers={task.afterCheck === 'retry'}
                   layout={task.layout ?? 'single'}
@@ -871,7 +871,7 @@ export function LearnerLesson() {
                         {submittingExam ? 'Saving answers…' : scope.kind === 'item' ? 'Hand in the exam' : 'Hand in'}
                       </button>
                     ) : null
-                  ) : !groupedChecking && qs.length > 0 && qs.every((q) => q.type === 'reflect') ? (
+                  ) : qs.length > 0 && (task.afterCheck === 'none' || (!groupedChecking && qs.every((q) => q.type === 'reflect'))) ? (
                     <span className="hint saved-auto">{Object.keys(responses).length ? tr('Saved. Your teacher can see your answers.') : ''}</span>
                   ) : qs.length > 0 &&
                     (checked ? (
