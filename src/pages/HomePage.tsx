@@ -19,7 +19,7 @@ import { useMyOrg } from '../lib/admin';
 import { APP_MARKS, AppGlyph, appLogoStroke } from '../components/AppGrid';
 import { FILE_MARKS } from '../components/FileMarks';
 import { GetStarted } from '../start/GetStarted';
-import { HUB_ACTIVITIES, collectionFor } from '../resourceHub/catalog';
+import { collectionFor } from '../resourceHub/catalog';
 import { usePublishedHubResources } from '../resourceHub/usePublishedHubResources';
 
 // The first screen of ELT Suite: today, the classes, what is new, and a way into everything.
@@ -118,7 +118,7 @@ export function HomePage() {
   const nextClass = next ? active.find((x) => x.id === next.s.classId) : undefined;
   const hubPicks = useMemo(() => {
     const seen = new Set<string>();
-    return [...(hub.items ?? []), ...HUB_ACTIVITIES.filter((a) => a.status === 'ready')].filter((a) => !seen.has(a.id) && seen.add(a.id)).sort((a, b) => (b.publishedAt ?? 0) - (a.publishedAt ?? 0)).slice(0, 3);
+    return (hub.items ?? []).filter((a) => a.status === 'ready' && !seen.has(a.id) && seen.add(a.id)).sort((a, b) => (b.publishedAt ?? 0) - (a.publishedAt ?? 0)).slice(0, 3);
   }, [hub.items]);
 
   return (

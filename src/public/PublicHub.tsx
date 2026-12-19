@@ -46,7 +46,7 @@ export function HubPagePreview({ card, big = false }: { card: PublicHubCard; big
 const sample = (title: string, lines: string[]): HubEditorSection => ({ id: title, title, audience: 'learner', kind: 'task', instructions: 'Read the task and answer.', content: { type: 'doc', content: lines.map((t) => ({ type: 'paragraph', content: [{ type: 'text', text: t }] })) } });
 // Shown only in development, until real activities are ticked (spec F: marked placeholders).
 export const PLACEHOLDER_CARDS: PublicHubCard[] = [1, 2, 3, 4].map((n) => ({
-  id: 'placeholder-' + n, resourceType: 'activity', collectionId: 'otp', number: String(n), title: 'Activity title', summary: 'A one-sentence summary of the activity.', focus: 'Language aim',
+  id: 'placeholder-' + n, resourceType: 'activity', collectionId: 'upr', number: String(n), title: 'Activity title', summary: 'A one-sentence summary of the activity.', focus: 'Language aim',
   level: ['A2', 'B1', 'B1', 'B2'][n - 1], minutes: [20, 30, 25, 40][n - 1], interaction: 'Pairs', prep: 'Print', mode: 'Face-to-face and online', publishedAt: 0,
   open: n < 3, homeAt: Date.UTC(2026, 11, 3), preview: sample('Learner task', ['First line of the learner page.', 'Second line of the learner page.', 'Third line.']),
 }));

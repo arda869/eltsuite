@@ -7,7 +7,6 @@ import { useMyDocs, KIND_LABEL, type SharedDoc } from '../lib/sharedDocs';
 import { useArchive } from '../lib/archive';
 import { msgsCol, useChats, type Chat } from '../lib/chat';
 import { SUITE_APPS } from '../components/AppGrid';
-import { HUB_ACTIVITIES } from '../resourceHub/catalog';
 import { useOrgs, useSuper, useTeachers } from '../lib/admin';
 import { useColleagues } from '../lib/sharing';
 import { usePublishedHubResources } from '../resourceHub/usePublishedHubResources';
@@ -239,7 +238,7 @@ export function useSearchIndex(active: boolean): { entries: Indexed[]; status: s
       }
       for (const d of allDocs) out.push({ key: 'doc:' + d.id, group: 'Files', title: d.title || 'Untitled', sub: [KIND_LABEL[d.kind] ?? 'File', d.owner !== uid ? `from ${d.ownerName}` : '', d.path || d.folder || ''].filter(Boolean).join(' · '), text: [textOf[d.id], d.file?.name].filter(Boolean).join('\n'), to: `/doc/${d.id}`, at: ms(d.updatedAt) || ms(d.createdAt), icon: d.kind === 'lesson' ? lessonIcon(d, DOC_ICON.lesson) : DOC_ICON[d.kind] ?? 'archive', keys: d.kind === 'lesson' ? modeKeys(lessonIcon(d, '')) : undefined });
       for (const a of archive ?? []) if (!a.deletedAt) out.push({ key: 'arc:' + a.id, group: 'Files', title: a.name, sub: ['My Files', a.kind === 'audio' ? 'Recording' : a.kind, a.folder].filter(Boolean).join(' · '), text: [a.tags.join(' '), (a.script ?? []).map((l) => l.text).join(' '), scriptOf[a.id]].filter(Boolean).join('\n'), to: a.kind === 'audio' && a.home && !a.link ? `/studio/sound/${a.id}` : `/my-files?q=${encodeURIComponent(a.name)}`, at: a.updatedAt || a.createdAt, icon: a.kind === 'audio' ? 'recordings' : 'archive' });
-      const hubList = [...HUB_ACTIVITIES.filter((a) => a.status === 'ready'), ...(hub.items ?? [])];
+      const hubList = (hub.items ?? []).filter((a) => a.status === 'ready');
       const seen = new Set<string>();
       for (const a of hubList) {
         if (seen.has(a.id)) continue;

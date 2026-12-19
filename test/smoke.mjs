@@ -555,6 +555,8 @@ const J = {
       fs[`classes/${c}/items/blank-hub`] = { ...fs[`classes/${c}/items/${item}`], title: 'From the Hub', type: 'lesson', order: 91, hidden: false, taskCount: 0 };
       localStorage.setItem('mockfs', JSON.stringify(fs));
     }, { c: s.demo.classId, item: s.demo.itemId });
+    // The Hub only holds published activities, so publish some first.
+    await s.p.evaluate(async () => (await import('/test/public-hub-seed.ts')).seedPublicHub());
     await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/blank-hub`);
     await see(s.p, '.lesson-start', 'the ways to start a blank lesson', 30000);
     await s.p.locator('.lesson-start__card').filter({ hasText: 'From the Resource Hub' }).click();
@@ -2918,7 +2920,7 @@ const J = {
     await p.getByRole('dialog').getByText('This is a preview. Nothing is saved. No answers are stored.').waitFor();
     await p.getByRole('button',{name:'Close the preview'}).click();
     await p.locator('.pub-header').getByRole('link',{name:'Sign in',exact:true}).click();
-    if(await p.evaluate(()=>sessionStorage.getItem('ll.afterSignIn'))!=='/resource-hub?activity=otp-051')throw Error('Signing in does not come back to the activity');
+    if(await p.evaluate(()=>sessionStorage.getItem('ll.afterSignIn'))!=='/resource-hub?activity=upr-051')throw Error('Signing in does not come back to the activity');
     // 2.14: a locked activity.
     await p.goto(BASE+'/resources/pub-debate');
     await p.getByText('This activity is part of the full Resource Hub. Make a free account to use up to 10 activities, and keep them.').waitFor();
@@ -2991,10 +2993,9 @@ const J = {
     await p.evaluate(()=>{const fs=JSON.parse(localStorage.getItem('mockfs'));fs['sharedDocs/hubl/tasks/t2'].title='Talk more';localStorage.setItem('mockfs',JSON.stringify(fs));});
     await p.getByRole('button',{name:'Check the lesson again',exact:true}).click();
     await p.getByText(/The lesson has changed since you published it/).waitFor();
-    // Teachers see the details under About this activity.
+    // Teachers see the lead in with the teacher's notes beside the page.
     await p.goto(`${BASE}/resource-hub?activity=lesson-${pub[0].id}`);
-    await p.getByText('About this activity').click();
-    await p.getByText('Ask about the weekend.').waitFor();
+    await p.locator('.hb-notes').getByText('Ask about the weekend.').first().waitFor();
     if(s.errors.length)throw Error(s.errors.join('; '));
     return s;
   },

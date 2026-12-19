@@ -247,7 +247,9 @@ lesson has changed since. Drafts without `sourceFile` came from the old Hub edit
 
 `recordResourceHubMetric` counts opens, PDFs, Class copies, saves, live teaching and AI adaptations,
 in total, by day and by organisation; `recordResourceHubSearch` keeps search words (no names) and
-searches with no results. The super admin dashboard (`ResourceActivityMetrics.tsx`) downloads the
+searches with no results. PDFs, Class copies and live teaching also add to `resourceHubUsage/{activityId}`
+(daily totals only, readable by teachers), which ranks “Most used this month” on the Hub's home; the
+super admin's Pick of the week is `resourceHubSettings/pick`, set in Publishing. The super admin dashboard (`ResourceActivityMetrics.tsx`) downloads the
 full report, the figures by day and the searches as CSV.
 
 ## Trust and privacy pages

@@ -45,7 +45,7 @@ const textLength = (doc: JSONContent): number => JSON.stringify(doc ?? {}).lengt
 const contentText = (node: JSONContent | null | undefined): string => node ? [typeof node.text === 'string' ? node.text : '', ...(node.content ?? []).map(contentText)].join(' ') : '';
 const hasAuthoredNode = (node: JSONContent): boolean => !!(node.attrs?.id && !['doc', 'paragraph'].includes(node.type ?? '')) || !!node.content?.some(hasAuthoredNode);
 
-export function blankResourceDraft(uid: string, collectionId: HubCollectionId = 'otp', resourceType: HubResourceType = 'activity'): HubResourceDraft {
+export function blankResourceDraft(uid: string, collectionId: HubCollectionId = 'upr', resourceType: HubResourceType = 'activity'): HubResourceDraft {
   const id = newId();
   return { id, resourceType, collectionId, number: '', title: '', summary: '', focus: '', level: 'A2', minutes: 35, interaction: 'Pairs', prep: 'Print', mode: 'Face-to-face and online', energy: 2,
     state: 'draft', revision: 1, publishedRevision: null, publishedAt: null, authorUid: uid, updatedAt: Date.now(), sections: [
@@ -103,7 +103,7 @@ export function validateResource(draft: HubResourceDraft): string[] {
   if (draft.sourceReview && !draft.sourceReview.rightsConfirmed) errors.push('Confirm source adaptation permission before review.');
   return errors;
 }
-export async function createResourceDraft(uid: string, collectionId: HubCollectionId = 'otp', initial?: Partial<Pick<HubResourceDraft, 'resourceType' | 'title' | 'summary' | 'focus' | 'level' | 'minutes' | 'interaction' | 'sections' | 'sourceReview' | 'sourceFile'>>) {
+export async function createResourceDraft(uid: string, collectionId: HubCollectionId = 'upr', initial?: Partial<Pick<HubResourceDraft, 'resourceType' | 'title' | 'summary' | 'focus' | 'level' | 'minutes' | 'interaction' | 'sections' | 'sourceReview' | 'sourceFile'>>) {
   const draft = { ...blankResourceDraft(uid, collectionId, initial?.resourceType), ...initial };
   if (JSON.stringify(draft).length > 850_000) throw new Error('This draft is too large. Import fewer pages or shorter sections.');
   await setDoc(draftRef(draft.id), draft);
@@ -137,7 +137,6 @@ export async function sendResourceForReview(id: string, expectedRevision: number
     const draft = current.data() as HubResourceDraft;
     const errors = validateResource(draft);
     if (errors.length) throw new Error(errors.join(' '));
-    if (draft.collectionId === 'otp' && draft.number.padStart(3, '0') === '002') throw new Error('Activity 002 is already published as a complete kit. Choose another number.');
     tx.update(ref, { state: 'in-review', revision: expectedRevision + 1, updatedAt: Date.now() });
   });
 }
@@ -161,7 +160,7 @@ export async function publishResource(id: string, expectedRevision: number, uid:
     if (claim?.exists() && claim.data().resourceId !== draft.id) throw new Error('That activity number already belongs to another published resource. Choose an unused number.');
     if (draft.publishedRevision != null) {
       const prior = await tx.get(publicRef(id));
-      if (prior.exists() && (prior.data().collectionId !== draft.collectionId || (prior.data().resourceType ?? 'activity') !== (draft.resourceType ?? 'activity') || (draft.resourceType !== 'lesson' && String(prior.data().number).padStart(3, '0') !== draft.number.padStart(3, '0')))) throw new Error('A published resource’s type, collection and number cannot change. Make a new resource instead.');
+      if (prior.exists() && ((draft.resourceType !== 'lesson' && prior.data().collectionId !== draft.collectionId) || (prior.data().resourceType ?? 'activity') !== (draft.resourceType ?? 'activity') || (draft.resourceType !== 'lesson' && String(prior.data().number).padStart(3, '0') !== draft.number.padStart(3, '0')))) throw new Error('A published activity’s type, collection and number can’t change. Make a new one instead.');
     }
     const publishedAt = Date.now();
     const edition: HubResourceEdition = { id: draft.id, resourceType: draft.resourceType ?? 'activity', collectionId: draft.collectionId, number: draft.number, title: draft.title, summary: draft.summary, focus: draft.focus, ...(draft.aim ? { aim: draft.aim } : {}), level: draft.level, minutes: draft.minutes, interaction: draft.interaction, prep: draft.prep, mode: draft.mode, energy: draft.energy, ...(draft.lessonStyle && draft.lessonStyle !== 'adult' ? { lessonStyle: draft.lessonStyle } : {}), ...(draft.description?.trim() ? { description: draft.description.trim() } : {}), ...(draft.leadIn?.trim() ? { leadIn: draft.leadIn.trim() } : {}), ...(draft.suits ? { suits: cleanSuits(draft.suits) } : {}), sections: draft.sourceFile ? draft.sections : withGeneratedAnswerKey(draft.sections), revision: draft.revision, edition: draft.revision, publishedAt, publishedBy: uid };

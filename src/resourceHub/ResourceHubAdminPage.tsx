@@ -12,7 +12,7 @@ import { useAuth } from '../lib/auth';
 import { useSuper } from '../lib/admin';
 import { db } from '../lib/firebase';
 import { useMyDocs } from '../lib/sharedDocs';
-import { HUB_ACTIVITIES, HUB_COLLECTIONS, type HubCollectionId } from './catalog';
+import { HUB_COLLECTIONS, type HubCollectionId } from './catalog';
 import { openMenuAt } from '../components/ContextMenu';
 import { UiIcon } from '../components/UiIcon';
 import { ask } from '../lib/ask';
@@ -20,7 +20,6 @@ import { createCollectionDraft, createResourceDraft, deleteResource, getCollecti
 import { isOldDraft, purgeOldDrafts, sectionsFromLesson, sectionsHash } from './hubLessonLink';
 import { ResourceActivityDirectory } from './ResourceActivityDirectory';
 import { ResourceActivityMetrics } from './ResourceActivityMetrics';
-import { prepareStaticPage, saveStaticKitOverride, subscribeStaticKitOverride, type HubStaticOverride } from './hubStaticOverride';
 import { prepareHubImage } from './hubImageUpload';
 import { makeResourceLessonPdf } from './ResourceLessonPdf';
 import { LessonStylePicker } from '../components/LessonStylePicker';
@@ -28,6 +27,7 @@ import { lessonStyleOf } from '../lib/lessonStyle';
 import { publishedResourceToActivity } from './usePublishedHubResources';
 import { usePublishedHubCollections } from './usePublishedHubCollections';
 import { syncVisitorFlags, visitorFlagsOf, type VisitorFlags } from './hubPublicShelf';
+import { PickOfTheWeekEditor } from './PickOfTheWeekEditor';
 import './hub-editor.css';
 
 const STATUS = { draft: 'Draft', 'in-review': 'In review' } as const;
@@ -42,7 +42,7 @@ export function ResourceHubAdminPage() {
   const [params] = useSearchParams();
   if (isSuper === null) return <Loader full label="Checking Resource Hub access" />;
   if (!user || !isSuper) return <div className="shell rhe-shell"><TopBar /><main className="rhe-denied"><h1>Resource Hub</h1><p>Only ELT Suite super admins can publish to the Resource Hub.</p><Link to="/resource-hub">Back to the Resource Hub</Link></main></div>;
-  return <div className="shell rhe-shell"><TopBar><nav className="rhe-top"><Link to="/resource-hub">Resource Hub</Link><span>/</span><Link to="/resource-hub/admin">Publishing</Link></nav></TopBar><main className="rhe-main">{id ? <LinkedResource key={id} id={id} uid={user.uid} /> : params.get('source') === 'otp-002' ? <StaticKitEditor /> : params.get('collection') ? <CollectionEditor id={params.get('collection') as HubCollectionId} uid={user.uid} /> : <EditorIndex uid={user.uid} />}</main></div>;
+  return <div className="shell rhe-shell"><TopBar><nav className="rhe-top"><Link to="/resource-hub">Resource Hub</Link><span>/</span><Link to="/resource-hub/admin">Publishing</Link></nav></TopBar><main className="rhe-main">{id ? <LinkedResource key={id} id={id} uid={user.uid} /> : params.get('collection') ? <CollectionEditor id={params.get('collection') as HubCollectionId} uid={user.uid} /> : <EditorIndex uid={user.uid} />}</main></div>;
 }
 
 /** Your standalone lessons in My Files, to publish one to the Resource Hub. */
@@ -80,7 +80,7 @@ function EditorIndex({ uid }: { uid: string }) {
   useEffect(() => subscribePublishedResources(setPublished, cause => setError(friendlyError(cause))), []);
   const old = (drafts ?? []).filter(isOldDraft);
   const link = async (file: { id: string; title: string }) => {
-    const draft = await createResourceDraft(uid, 'otp', { resourceType: 'lesson', sourceFile: file.id, title: file.title, sections: [] });
+    const draft = await createResourceDraft(uid, 'upr', { resourceType: 'lesson', sourceFile: file.id, title: file.title, sections: [] });
     navigate(`/resource-hub/admin/${draft.id}`);
   };
   const purge = async () => {
@@ -94,6 +94,7 @@ function EditorIndex({ uid }: { uid: string }) {
   return <div className="rhe-index"><header className="rhe-page-head"><div><span className="rh-kicker">SUPER ADMIN</span><h1>Publish to the Resource Hub</h1><p>Make the lesson in My Files, in the same lesson editor as Classes. Then link it here, add its Hub details and publish. Teachers see the copy you publish until you publish again.</p></div><div className="rhe-head-actions"><button type="button" className="rh-primary" onClick={() => setLinking(true)}>Link a lesson</button></div></header>
     {error && <p className="rhe-error" role="alert">{error}</p>}
     {old.length > 0 && <div className="rhe-old-drafts" role="status"><span><b>{old.length === 1 ? '1 draft' : `${old.length} drafts`} from the old Hub editor.</b> They aren’t linked to a lesson, so they can’t be published.</span><button type="button" className="btn small-btn" disabled={purging} onClick={() => void purge()}>{purging ? 'Deleting…' : 'Delete old drafts'}</button></div>}
+    <PickOfTheWeekEditor uid={uid} published={published} />
     <ResourceActivityDirectory drafts={drafts} published={published} />
     <ResourceActivityMetrics published={published} />
     <section className="rhe-index-section"><div className="rhe-section-head"><h2>Collection identity</h2></div><div className="rhe-collection-grid">{HUB_COLLECTIONS.map(collection => <Link key={collection.id} to={`/resource-hub/admin?collection=${collection.id}`} className="rhe-collection-card"><img src={collection.cover} alt="" /><span><strong>{collection.title}</strong><small>{publishedCollections.items?.find(item => item.id === collection.id)?.visible === false ? 'Hidden from teachers' : 'Visible to teachers'} · Manage cover and visibility</small></span><b aria-hidden="true">→</b></Link>)}</div></section>
@@ -243,7 +244,7 @@ function LinkedResource({ id, uid }: { id: string; uid: string }) {
         <label>Preparation<Select value={draft.prep} options={[{ v: 'No prep', label: 'No prep' }, { v: 'Print', label: 'Print' }, { v: 'Print and cut', label: 'Print and cut' }]} onChange={value => patch({ prep: value })} label="Preparation" /></label>
         <label>Works in<Select value={draft.mode} options={[{ v: 'Face-to-face and online', label: 'Face-to-face and online' }, { v: 'Face-to-face only', label: 'Face-to-face only' }, { v: 'Online only', label: 'Online only' }]} onChange={value => patch({ mode: value })} label="Delivery mode" /></label>
         <label>Energy<Select value={String(draft.energy)} options={[{ v: '1', label: 'Calm' }, { v: '2', label: 'Moving' }, { v: '3', label: 'Lively' }]} onChange={value => patch({ energy: Number(value) as 1 | 2 | 3 })} label="Energy" /></label>
-        <label>Collection<Select value={draft.collectionId} disabled={locked} options={HUB_COLLECTIONS.map(item => ({ v: item.id, label: item.title }))} onChange={value => patch({ collectionId: value })} label="Collection" /></label>
+        <label>Collection<Select value={draft.collectionId} disabled={locked && !isLesson} options={HUB_COLLECTIONS.map(item => ({ v: item.id, label: item.title }))} onChange={value => patch({ collectionId: value })} label="Collection" /></label>
       </div>
       <label className="rhe-wide-field">Short summary<textarea value={draft.summary} rows={2} onChange={event => patch({ summary: event.target.value })} placeholder={`What happens in this ${kind}?`} /></label>
       <label className="rhe-wide-field">Activity description<textarea value={draft.description ?? ''} rows={4} onChange={event => patch({ description: event.target.value })} placeholder="What the activity is and how it runs, for teachers" /></label>
@@ -251,42 +252,11 @@ function LinkedResource({ id, uid }: { id: string; uid: string }) {
       <HubSuitsField value={draft.suits} onChange={value => patch({ suits: value })} />
       <fieldset className="rhe-style-field"><LessonStylePicker value={lessonStyleOf(draft)} onChange={value => patch({ lessonStyle: value })} /></fieldset>
       <fieldset className="rhe-visitor-field"><legend>On the public site</legend><label className="rhe-tick"><input type="checkbox" checked={!!draft.openToVisitors} onChange={event => setVisitor({ openToVisitors: event.target.checked })} /><span><b>Open to visitors</b><small>Visitors can read every page and try it as a learner, without an account.</small></span></label><label className="rhe-tick"><input type="checkbox" checked={!!draft.onHomeAt} onChange={event => setVisitor({ onHomeAt: event.target.checked ? Date.now() : null })} /><span><b>Show on the homepage</b><small>{draft.onHomeAt ? `In “New in the Resource Hub” since ${new Date(draft.onHomeAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}. The newest four show.` : 'Shows in “New in the Resource Hub”. The newest four show, newest first.'}</small></span></label>{draft.publishedRevision == null && <p className="rhe-card-intro">These take effect when it’s published.</p>}{visitorError && <p className="rhe-error" role="alert">{visitorError}</p>}</fieldset>
-      {locked && <p className="rhe-card-intro">The kind, collection and number stay as they were first published.</p>}
+      {locked && <p className="rhe-card-intro">{isLesson ? 'The kind stays as it was first published. You can move a lesson to another collection.' : 'The kind, collection and number stay as they were first published.'}</p>}
     </section>
     <section className="rhe-edit-card"><span className="rh-kicker">VERSIONS</span><h2>History</h2><p className="rhe-card-intro">Each time you publish, the Resource Hub keeps that copy. Changing the lesson doesn’t change it.</p>{editions.length ? <ul className="rhe-history">{editions.map((edition, index) => <li key={edition.edition}><strong>Edition {edition.edition}</strong><span>{new Date(edition.publishedAt).toLocaleString('en-GB')}</span>{index === 0 && <em>Published now</em>}</li>)}</ul> : <p>Nothing published yet.</p>}</section>
     {choosing && <LessonPicker uid={uid} current={draft.sourceFile} title={draft.sourceFile ? 'Link another lesson' : 'Link a lesson'} action="Link lesson" onPick={relink} onClose={() => setChoosing(false)} />}
   </div>;
-}
-
-function StaticKitEditor() {
-  const builtIn = HUB_ACTIVITIES.find(activity => activity.id === 'otp-002')!;
-  const [saved, setSaved] = useState<HubStaticOverride | null>(null);
-  const [draft, setDraft] = useState<HubStaticOverride | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const [message, setMessage] = useState('');
-  useEffect(() => subscribeStaticKitOverride(value => {
-    const current: HubStaticOverride = { id: 'otp-002' as const, title: builtIn.title, summary: builtIn.summary, pages: builtIn.pages, focus: builtIn.focus, level: builtIn.level, minutes: builtIn.minutes, interaction: builtIn.interaction, prep: builtIn.prep, mode: builtIn.mode, energy: builtIn.energy, suits: builtIn.suits ?? null, updatedAt: 0, ...value };
-    setSaved(current); setDraft(current);
-  }, cause => setError(friendlyError(cause))), [builtIn]);
-  const dirty = !!draft && !!saved && JSON.stringify(draft) !== JSON.stringify(saved);
-  const patchPage = (id: string, values: Partial<HubStaticOverride['pages'][number]>) => setDraft(current => current ? { ...current, pages: current.pages.map(page => page.id === id ? { ...page, ...values } : page) } : current);
-  const uploadPage = async (id: string, file?: File) => {
-    if (!file) return;
-    setBusy(true); setError(''); setMessage('');
-    try { patchPage(id, { image: await prepareStaticPage(file) }); }
-    catch (cause) { setError(friendlyError(cause)); }
-    finally { setBusy(false); }
-  };
-  const save = async () => {
-    if (!draft || !dirty || busy) return;
-    setBusy(true); setError(''); setMessage('');
-    try { await saveStaticKitOverride(draft); setMessage('Source pages published. Teachers will see these images when they reopen Resource Hub.'); }
-    catch (cause) { setError(`Couldn’t save source pages. ${friendlyError(cause)}`); }
-    finally { setBusy(false); }
-  };
-  if (!draft) return <div className="rhe-loading"><Link to="/resource-hub/admin">← Editor</Link>{error ? <p className="rhe-error" role="alert">{error}</p> : <Loader label="Loading source pages" />}</div>;
-  return <div className="rhe-static-editor"><Link to="/resource-hub/admin" className="rh-back">← All activities</Link><Link className="rhe-published-link" to="/resource-hub?activity=otp-002" target="_blank" rel="noopener noreferrer">View published page ↗</Link><header className="rhe-page-head"><div><span className="rh-kicker">OFF THE PAGE · 002</span><h1>Edit source pages</h1><p>This activity uses four original page images. Replace or rename a page here; the artwork itself remains an image.</p></div><button type="button" className="rh-primary" disabled={!dirty || busy} onClick={() => void save()}>{busy ? 'Saving…' : 'Save and publish'}</button></header><div className="rhe-edit-card"><div className="rhe-form-grid"><label>Activity title<input value={draft.title} onChange={event => setDraft(current => current ? { ...current, title: event.target.value } : current)} /></label><label>Short summary<input value={draft.summary} onChange={event => setDraft(current => current ? { ...current, summary: event.target.value } : current)} /></label><label>Language focus<input value={draft.focus ?? ''} onChange={event => setDraft(current => current ? { ...current, focus: event.target.value } : current)} /></label><label>Level<input value={draft.level ?? ''} onChange={event => setDraft(current => current ? { ...current, level: event.target.value } : current)} /></label><label>Time in minutes<input type="number" min={1} max={240} value={draft.minutes ?? 35} onChange={event => setDraft(current => current ? { ...current, minutes: Number(event.target.value) } : current)} /></label><label>Interaction<MultiSelect label="Interaction" options={INTERACTION_PATTERNS} value={interactionList(draft.interaction ?? '')} onChange={list => setDraft(current => current ? { ...current, interaction: interactionText(list) } : current)} /></label><label>Preparation<Select value={draft.prep ?? 'Print'} label="Preparation" options={[{ v: 'No prep', label: 'No prep' }, { v: 'Print', label: 'Print' }, { v: 'Print and cut', label: 'Print and cut' }]} onChange={value => setDraft(current => current ? { ...current, prep: value } : current)} /></label><label>Works in<Select value={draft.mode ?? 'Face-to-face and online'} label="Works in" options={[{ v: 'Face-to-face and online', label: 'Face-to-face and online' }, { v: 'Face-to-face only', label: 'Face-to-face only' }, { v: 'Online only', label: 'Online only' }]} onChange={value => setDraft(current => current ? { ...current, mode: value } : current)} /></label></div><HubSuitsField value={draft.suits} onChange={value => setDraft(current => current ? { ...current, suits: value } : current)} /><div className="rhe-static-pages">{draft.pages.map((page, index) => <section className="rhe-static-page" key={page.id}><img src={page.image} alt={`Preview of ${page.title}`} /><div><span className="rh-kicker">PAGE {index + 1}</span><label>Page title<input value={page.title} onChange={event => patchPage(page.id, { title: event.target.value })} /></label><label className="rhe-upload-field"><span>Replace page image</span><input type="file" accept="image/png,image/jpeg,image/webp" disabled={busy} onChange={event => { void uploadPage(page.id, event.target.files?.[0]); event.target.value = ''; }} /><span className="rhe-upload-button">Choose image</span></label><small>JPG, PNG or WebP · at least 500 × 650 pixels</small></div></section>)}</div>{dirty && <p className="rhe-action-note">Changes are not published until you save.</p>}{message && <p role="status">{message}</p>}{error && <p className="rhe-error" role="alert">{error}</p>}</div></div>;
 }
 
 function CollectionEditor({ id, uid }: { id: HubCollectionId; uid: string }) {

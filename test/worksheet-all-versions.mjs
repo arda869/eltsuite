@@ -1,7 +1,7 @@
 // All versions in one PDF (SOW-002, 3.17): Worksheet A, then B, then C, each starting on a new page
-// with its letter, its own page numbers and its own answer key. Worksheet PDFs, and the Resource Hub
-// print packs made from them, carry the words as hidden text, so they can be searched and copied
-// (pdfText.ts). So do Resource Hub kits made of page pictures (read on the device) and Collab documents.
+// with its letter, its own page numbers and its own answer key. Worksheet PDFs (the Resource Hub prints
+// its activities the same way) carry the words as hidden text, so they can be searched and copied
+// (pdfText.ts). So do Collab documents.
 // Run: node test/worksheet-all-versions.mjs (STYLE_BASE=http://localhost:5302 to use a running Vite).
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -95,43 +95,6 @@ try {
     assert(first.includes('Only learner A reads the harbour story.') && first.includes('Travel plans'), 'A worksheet PDF has its words as text: ' + first.slice(0, 200));
     console.log('PASS: a single worksheet PDF has selectable, searchable text');
   } finally { await onePdf.destroy(); }
-
-  // A Resource Hub print pack redraws each page as a picture (black and white too): the words go along.
-  for (const mono of [false, true]) {
-    const merged = await page.evaluate(async ({ bytes, mono }) => {
-      const { mergePrintPdfs } = await import('/src/resourceHub/printDeskMerge.ts');
-      return Array.from((await mergePrintPdfs([{ bytes: new Uint8Array(bytes), repeat: 2 }], 'a4', mono)).bytes);
-    }, { bytes: one, mono });
-    const pack = await getDocument({ data: new Uint8Array(merged), useSystemFonts: true }).promise;
-    try {
-      const texts = [];
-      for (let n = 1; n <= pack.numPages; n++) texts.push(await textOf(pack, n));
-      const learner = texts.filter((t) => t.includes('Only learner A reads the harbour story.'));
-      assert(learner.length >= 2, `A ${mono ? 'black and white ' : ''}print pack keeps the words of every copy searchable: ` + texts.map((t) => t.slice(0, 80)).join(' | '));
-    } finally { await pack.destroy(); }
-  }
-  console.log('PASS: Resource Hub print packs, in colour and in black and white, keep searchable text');
-
-  // A Resource Hub kit is made of pictures of its pages. Their words are read on this computer as the
-  // pack is made (the same text recognition as scanned PDFs) and go along as hidden text.
-  const kit = await page.evaluate(async () => {
-    const { makeResourcePdf } = await import('/src/resourceHub/ResourcePrint.tsx');
-    const { readyActivities } = await import('/src/resourceHub/catalog.ts');
-    const activity = readyActivities.find((a) => a.pages.length);
-    const steps = [];
-    const bytes = await makeResourcePdf({ learnerPages: activity.pages.filter((p) => p.audience === 'learner'), teacherPages: [], copies: 2, paper: 'a4', colour: 'mono', twoUp: false, onReading: (k, n) => steps.push(`${k}/${n}`) });
-    return { bytes: Array.from(bytes), steps, learner: activity.pages.filter((p) => p.audience === 'learner').length };
-  });
-  const kitPdf = await getDocument({ data: new Uint8Array(kit.bytes), useSystemFonts: true }).promise;
-  try {
-    assert.equal(kitPdf.numPages, kit.learner * 2, 'the kit pack holds two copies of each learner page');
-    const texts = [];
-    for (let n = 1; n <= kitPdf.numPages; n++) texts.push(await textOf(kitPdf, n));
-    assert(texts.filter((t) => /Complete the questions with the past participle/.test(t)).length === 2, 'Each copy of a kit page drawn as a picture can be searched: ' + texts.map((t) => t.slice(0, 80)).join(' | '));
-    assert(texts.every((t) => /Have you ever/i.test(t)), 'Every page of the kit pack has its words as hidden text: ' + texts.map((t) => t.slice(0, 80)).join(' | '));
-    assert.deepEqual(kit.steps, Array.from({ length: kit.learner }, (_, i) => `${i + 1}/${kit.learner}`), 'each page is read once, however many copies, and the reading is reported as it goes');
-  } finally { await kitPdf.destroy(); }
-  console.log('PASS: a Resource Hub kit made of page pictures has its words read and kept as searchable text');
 
   // A Collab document's PDF is a picture of each page too: every page keeps its own words.
   const collab = await page.evaluate(async () => {

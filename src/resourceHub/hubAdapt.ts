@@ -10,10 +10,9 @@ import { levelsCovered } from './hubSearch';
 export type EditionAdaptation = { kind: 'edition'; title: string; changeSummary: string; changes: { path: string; before: string; after: string }[] };
 export type AdaptReviewValue = { title: string; changeSummary: string; changes: HubAdaptChange[] };
 
-/** Every Hub activity Adapt for my class can handle: the built-in kit, and every published activity
- *  with words for learners that isn't too long to adapt in one go. */
+/** Every Hub activity Adapt for my class can handle: every published activity with words for learners
+ *  that isn't too long to adapt in one go. */
 export function canAdaptActivity(activity: HubActivity): boolean {
-  if (activity.id === 'otp-002') return true;
   return !!activity.editionId && activity.status === 'ready' && canAdaptSections(activity.editorSections as HubAdaptSection[] | undefined);
 }
 

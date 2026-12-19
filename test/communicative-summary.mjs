@@ -61,6 +61,8 @@ try {
     const demo = JSON.parse(localStorage.mockdemo);
     const seed = await import('/test/hub-fit-seed.ts');
     demo.tasks = await seed.seedSummaryTasks(demo.classId, demo.itemId);
+    // The Hub holds only published activities: these include a Find someone who.
+    await seed.seedFitHub();
     return demo;
   });
   await t.goto(`${base}/class/${demo.classId}/lesson/${demo.itemId}?as=teacher`);
@@ -151,7 +153,7 @@ try {
   await fresh.getByRole('button', { name: 'Done', exact: true }).click();
   await fresh.locator('.ca-rest.ca-sum').waitFor();
   assert.equal(await fresh.locator('.ca-rest-stage').count(), 0);
-  // The built-in kit has a Find someone who, so the Hub's ideas are a way to start.
+  // The Hub has a Find someone who, so its ideas are a way to start.
   await fresh.locator('.ca-sum-empty', { hasText: 'Resource Hub' }).waitFor({ timeout: 20000 });
   assert.equal(await fresh.locator('.ca-sum-empty').innerText(), 'Nothing written yet. Choose Edit to add your prompts, or start from Ideas from the Resource Hub.');
   await fresh.scrollIntoViewIfNeeded();

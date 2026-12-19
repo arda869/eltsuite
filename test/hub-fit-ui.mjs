@@ -72,7 +72,6 @@ const promptRows = async node => {
 };
 // At rest the activity is a summary: its items, numbered.
 const summaryItems = async node => (await node.locator('.ca-sum-items > li').allTextContents()).map(text => text.replace(/^\d+\s*/, '').trim());
-const fitText = async (p, title) => (await p.locator('.rh-picked .rh-activity-card', { hasText: title }).locator('.rh-card-fit').innerText()).replace(/\s+/g, ' ').trim();
 
 try {
   if (server) {
@@ -81,53 +80,42 @@ try {
     assert(ready, 'The mock app must start');
   }
   browser = await chromium.launch({ executablePath: process.env.SMOKE_BROWSER_PATH || undefined });
-  // 3.06: the class picked in For your classes comes first on every card's fit line.
+  // 3.06: the home shows what is picked for one of the teacher's classes, and Change class picks another.
   const { p, demo, context } = await seeded();
   await p.goto(`${base}/resource-hub`);
-  await p.getByRole('heading', { name: 'For your classes' }).waitFor();
-  await p.getByRole('radio', { name: /^B1 Tuesday/ }).click();
-  await p.locator('.rh-picked .rh-activity-card', { hasText: 'Weekend stories' }).waitFor();
-  assert.equal(await fitText(p, 'Weekend stories'), 'Fits B1 Tuesday and A2 Teens');
-  assert.equal(await fitText(p, 'Class habits survey'), 'Fits B1 Tuesday');
-  assert.equal(await fitText(p, 'At the hotel desk'), 'Fits B1 Tuesday and Marta');
-  assert.match(await p.locator('.rh-picked p').first().innerText(), /B1 · 12 learners · Adults · General English/);
-  await p.locator('.rh-picked').scrollIntoViewIfNeeded();
-  await shot(p.locator('.rh-picked'), '3.06-hub-cards-b1-tuesday');
-  await axe(p, '.rh-picked', 'Hub cards with their fit lines');
-  // Another class changes the line: why not, then the classes it does fit.
-  await p.getByRole('radio', { name: /^Marta/ }).click();
-  await p.locator('.rh-picked .rh-activity-card', { hasText: 'Should cities ban cars?' }).waitFor();
-  assert.equal(await fitText(p, 'At the hotel desk'), 'Fits Marta and B1 Tuesday');
-  // An activity no editor has checked matches on the level only, and says so.
-  assert.equal(await fitText(p, 'Should cities ban cars?'), 'Fits Marta · Suitability not checked yet');
-  await shot(p.locator('.rh-picked'), '3.06-hub-cards-marta');
-  // Search results carry the same line: a one-to-one class can't do a mingle.
-  await p.getByLabel('Search activities').fill('weekend');
-  const weekend = p.locator('.rh-activity-card', { hasText: 'Weekend stories' }).first();
-  await weekend.waitFor();
-  assert.equal((await weekend.locator('.rh-card-fit').innerText()).replace(/\s+/g, ' ').trim(), 'Marta: not for one-to-one · Fits B1 Tuesday and A2 Teens');
-  await shot(weekend, '3.06-hub-card-not-fit');
-  await p.getByLabel('Search activities').fill('');
+  const pickedRow = name => p.locator('.hb-row', { has: p.getByRole('heading', { name: `Picked for ${name}` }) });
+  const rowTitles = async name => (await pickedRow(name).locator('.hb-card h3').allInnerTexts()).map(text => text.replace(/\s+/g, ' ').trim());
+  await pickedRow('B1 Tuesday').locator('.hb-card', { hasText: 'Weekend stories' }).waitFor();
+  const b1 = await rowTitles('B1 Tuesday');
+  for (const title of ['Weekend stories', 'Class habits survey', 'At the hotel desk']) assert.ok(b1.some(text => text.includes(title)), `${title} is picked for B1 Tuesday`);
+  assert.match(await pickedRow('B1 Tuesday').locator('.hb-row-sub').innerText(), /B1 · 12 learners · Adults · General English/);
+  await shot(pickedRow('B1 Tuesday'), '3.06-hub-picked-b1-tuesday');
+  await axe(p, '.hb-row', 'Picked for a class');
+  // Another class changes what is picked: a one-to-one class can't do a mingle.
+  await pickedRow('B1 Tuesday').getByRole('button', { name: 'Change class' }).click();
+  await p.getByRole('menuitem', { name: /^Marta/ }).click();
+  await pickedRow('Marta').locator('.hb-card', { hasText: 'At the hotel desk' }).waitFor();
+  const marta = await rowTitles('Marta');
+  assert.ok(marta.some(text => text.includes('Should cities ban cars?')), 'The B2 debate is picked for Marta');
+  assert.ok(!marta.some(text => text.includes('Weekend stories')), 'A mingle is not picked for a one-to-one class');
+  await shot(pickedRow('Marta'), '3.06-hub-picked-marta');
 
-  // The activity page lists each class, the picked one first.
-  await p.goto(`${base}/resource-hub?activity=otg-064`);
-  const panel = p.locator('.rh-fit-panel');
-  await panel.waitFor();
-  assert.equal(await panel.locator('h2').innerText(), 'Fits Marta');
-  assert.match(await panel.innerText(), /B1 Tuesday · Level a little high/);
-  assert.match(await panel.innerText(), /A2 Teens · Level too high/);
-  assert.match(await panel.innerText(), /Adapt for my class can make it B1/);
-  assert.match(await panel.innerText(), /Suitability not checked yet/);
-  await shot(p.locator('.rh-detail-aside'), '3.06-activity-fit-panel');
-  await axe(p, '.rh-fit-panel', 'The fit panel on an activity');
+  // The activity page says how it fits the chosen class, then the others it fits.
+  const fitOn = async id => { await p.goto(`${base}/resource-hub?activity=${id}`); const line = p.locator('.hb-act-fit'); await line.waitFor(); return (await line.innerText()).replace(/\s+/g, ' ').trim(); };
+  assert.equal(await fitOn('otg-063'), 'Fits Marta and B1 Tuesday');
+  assert.equal(await fitOn('otg-061'), 'Marta: not for one-to-one · Fits B1 Tuesday and A2 Teens');
+  // An activity no editor has checked matches on the level only, and says so.
+  assert.equal(await fitOn('otg-064'), 'Fits Marta · Suitability not checked yet');
+  await shot(p.locator('.hb-act-side'), '3.06-activity-fit-line');
+  await axe(p, '.hb-act-side', 'The fit line on an activity');
 
   // 3.07: Adapt for my class is on every Hub activity it can handle, not only the first kit.
-  for (const id of ['otp-002', 'otg-061', 'otg-062', 'otg-063', 'otg-064']) {
+  for (const id of ['otg-061', 'otg-062', 'otg-063', 'otg-064']) {
     await p.goto(`${base}/resource-hub?activity=${id}`);
-    await p.getByRole('button', { name: '✦ Adapt for my class' }).waitFor({ timeout: 20000 }).catch(() => { throw Error(`Adapt for my class is missing on ${id}`); });
+    await p.getByRole('button', { name: 'Adapt for my class' }).waitFor({ timeout: 20000 }).catch(() => { throw Error(`Adapt for my class is missing on ${id}`); });
   }
   await p.goto(`${base}/resource-hub?activity=otg-062`);
-  await p.getByRole('button', { name: '✦ Adapt for my class' }).click();
+  await p.getByRole('button', { name: 'Adapt for my class' }).click();
   const dialog = p.getByRole('dialog', { name: 'Class habits survey' });
   await dialog.waitFor();
   await dialog.getByRole('button', { name: /^A A2 Teens/ }).click();
@@ -177,7 +165,7 @@ try {
   const t = lesson.p;
   await t.goto(`${base}/class/${lesson.demo.classId}/lesson/${lesson.demo.itemId}?as=teacher`);
   // The button shows how many Hub activities of the same kind there are.
-  for (const [title, kind, count] of [['Class survey', 'survey', '1'], ['At the shop', 'cue', '1'], ['Talk about last weekend', 'findSomeone', '3']]) {
+  for (const [title, kind, count] of [['Class survey', 'survey', '1'], ['At the shop', 'cue', '1'], ['Talk about last weekend', 'findSomeone', '2']]) {
     const node = await openTask(t, title, kind);
     const button = node.getByRole('button', { name: /^Ideas from the Resource Hub/ });
     await button.waitFor({ timeout: 20000 });
@@ -193,11 +181,11 @@ try {
   // The class is B1, so the B1 ideas come first: the B2 one is a press away.
   const chip = drawer.getByRole('button', { name: 'B1', exact: true });
   assert.equal(await chip.getAttribute('aria-pressed'), 'true');
-  assert.equal(await drawer.locator('.hub-ideas-filters .hint').innerText(), '2 activities at B1');
-  assert.deepEqual(await drawer.locator('.hub-idea-top b').allInnerTexts(), ['Have You Ever…?', 'Weekend stories']);
+  assert.equal(await drawer.locator('.hub-ideas-filters .hint').innerText(), '1 activity at B1');
+  assert.deepEqual(await drawer.locator('.hub-idea-top b').allInnerTexts(), ['Weekend stories']);
   await chip.click();
   assert.equal(await chip.getAttribute('aria-pressed'), 'false');
-  assert.deepEqual(await drawer.locator('.hub-idea-top b').allInnerTexts(), ['Have You Ever…?', 'Weekend stories', 'Should cities ban cars?']);
+  assert.deepEqual(await drawer.locator('.hub-idea-top b').allInnerTexts(), ['Weekend stories', 'Should cities ban cars?']);
   await chip.click();
   // Pick one: Use this, Adapt for my class and Preview, with the items as learners will read them.
   const weekendIdea = drawer.locator('.hub-ideas-list > li', { hasText: 'Weekend stories' });
@@ -322,27 +310,25 @@ try {
   await t.waitForFunction(({ classId, itemId, taskId }) => Object.entries(JSON.parse(localStorage.mockfs)).some(([key, value]) => key.startsWith(`classes/${classId}/items/${itemId}/tasks/${taskId}`) && JSON.stringify(value).includes('went to a concert')), { classId: lesson.demo.classId, itemId: lesson.demo.itemId, taskId: lesson.demo.tasks.findSomeone }, { timeout: 15000 });
   await lesson.context.close();
 
-  // Phone: the fit line wraps under the card, nothing spills sideways.
+  // Phone: the picked activities fit the width, nothing spills sideways.
   const { p: pp, context: phone } = await seeded({ phone: true });
   await pp.goto(`${base}/resource-hub`);
-  await pp.getByRole('heading', { name: 'For your classes' }).waitFor();
-  await pp.getByRole('radio', { name: /^B1 Tuesday/ }).click();
-  const phoneCard = pp.locator('.rh-picked .rh-activity-card', { hasText: 'Weekend stories' });
+  const phoneCard = pp.locator('.hb-row', { has: pp.getByRole('heading', { name: 'Picked for B1 Tuesday' }) }).locator('.hb-card', { hasText: 'Weekend stories' });
   await phoneCard.waitFor();
   await phoneCard.scrollIntoViewIfNeeded();
   const spill = await pp.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   assert.ok(spill <= 1, `The Hub spills ${spill}px sideways on a phone`);
   await shot(phoneCard, '3.06-hub-card-phone');
-  // The activity page on a phone: the classes it fits, then Adapt for my class with its cost and the review.
+  // The activity page on a phone: how it fits, then Adapt for my class with its cost and the review.
   const noSpill = async what => { const over = await pp.evaluate(() => document.documentElement.scrollWidth - innerWidth); assert.ok(over <= 1, `${what} spills ${over}px sideways on a phone`); };
   await pp.goto(`${base}/resource-hub?activity=otg-062`);
-  const phonePanel = pp.locator('.rh-fit-panel');
-  await phonePanel.waitFor();
-  assert.equal(await phonePanel.locator('h2').innerText(), 'Fits B1 Tuesday');
-  await phonePanel.scrollIntoViewIfNeeded();
+  const phoneFit = pp.locator('.hb-act-fit');
+  await phoneFit.waitFor();
+  assert.equal((await phoneFit.innerText()).replace(/\s+/g, ' ').trim(), 'Fits B1 Tuesday');
+  await phoneFit.scrollIntoViewIfNeeded();
   await noSpill('The activity page');
-  await shot(phonePanel, '3.06-activity-fit-panel-phone');
-  await pp.getByRole('button', { name: '✦ Adapt for my class' }).click();
+  await shot(phoneFit, '3.06-activity-fit-line-phone');
+  await pp.getByRole('button', { name: 'Adapt for my class' }).click();
   const phoneDialog = pp.getByRole('dialog', { name: 'Class habits survey' });
   await phoneDialog.waitFor();
   await phoneDialog.getByRole('button', { name: /^A A2 Teens/ }).click();
@@ -405,17 +391,16 @@ try {
   const live = await editor.p.evaluate(() => JSON.parse(localStorage.getItem('mockfs'))['resourceHubPublished/fitd'].suits);
   assert.deepEqual(live, { learners: ['adults', 'teens'], sizes: ['small', 'large'] });
   await editor.p.goto(`${base}/resource-hub?activity=otg-070`);
-  const livePanel = editor.p.locator('.rh-fit-panel');
-  await livePanel.waitFor();
-  assert.match(await livePanel.innerText(), /Marta · Not for one-to-one/);
-  assert.doesNotMatch(await livePanel.innerText(), /Suitability not checked yet/);
+  const liveFit = editor.p.locator('.hb-act-fit');
+  await liveFit.waitFor();
+  assert.equal((await liveFit.innerText()).replace(/\s+/g, ' ').trim(), 'Fits B1 Tuesday and A2 Teens');
   await editor.context.close();
 
   // Without the AI pilot, the button stays away, as before.
   const plain = await seeded({ pilot: false, ideas: true });
   await plain.p.goto(`${base}/resource-hub?activity=otg-062`);
-  await plain.p.getByRole('button', { name: /Copy tasks to a Class/ }).waitFor();
-  assert.equal(await plain.p.getByRole('button', { name: '✦ Adapt for my class' }).count(), 0);
+  await plain.p.getByRole('button', { name: 'Add to a class', exact: true }).waitFor();
+  assert.equal(await plain.p.getByRole('button', { name: 'Adapt for my class' }).count(), 0);
   // In a task too: Use this and Preview, but no Adapt for my class.
   await plain.p.goto(`${base}/class/${plain.demo.classId}/lesson/${plain.demo.itemId}?as=teacher`);
   const plainNode = await openTask(plain.p, 'Class survey', 'survey');

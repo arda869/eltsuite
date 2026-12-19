@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { collection, onSnapshot } from 'firebase/firestore';
 import { useAuth } from '../lib/auth';
 import { db } from '../lib/firebase';
-import type { HubCollection, HubCollectionId } from './catalog';
+import { isHubCollection, type HubCollection } from './catalog';
 
 export type PublishedCollectionOverride = Pick<HubCollection, 'id' | 'title' | 'promise' | 'cover' | 'accent'> & {
   paperAccent: string;
@@ -20,9 +20,8 @@ export function usePublishedHubCollections(): { items: PublishedCollectionOverri
     setItems(null); setError(undefined);
     if (!user) { setItems([]); return; }
     return onSnapshot(collection(db, 'resourceHubCollectionsPublished'), snapshot => {
-      const known: HubCollectionId[] = ['otp', 'nop', 'wfc', 'igx', 'spg', 'pic', 'upr', 'otg'];
       setItems(snapshot.docs.map(item => item.data() as PublishedCollectionOverride).filter(item =>
-        known.includes(item.id) && !!item.title?.trim() && !!item.promise?.trim() && !!item.cover?.trim() && /^#[0-9a-fA-F]{6}$/.test(item.accent)
+        isHubCollection(item.id) && !!item.title?.trim() && !!item.promise?.trim() && !!item.cover?.trim() && /^#[0-9a-fA-F]{6}$/.test(item.accent)
       ));
       setError(undefined);
     }, cause => { setItems([]); setError(cause.message || 'Published collections could not be loaded.'); });

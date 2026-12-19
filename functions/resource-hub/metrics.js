@@ -4,6 +4,9 @@ import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 // What teachers did with a published resource. Each is counted in total, by day, by organisation
 // and once per teacher (unique…).
 const KINDS = { view: 'views', download: 'downloads', copy: 'copies', save: 'saves', live: 'lives', adapt: 'adapts' };
+// What counts as use for “Most used this month” on the Hub's home: a PDF made, a copy into a Class, teaching it live.
+// Teachers can read these daily totals (resourceHubUsage/{activityId}), and nothing else: no names, no organisations.
+export const USE_KINDS = ['download', 'copy', 'live'];
 const ID = /^[A-Za-z0-9_-]{1,100}$/;
 const REQUEST_ID = /^[A-Za-z0-9_-]{16,100}$/;
 
@@ -18,7 +21,6 @@ export function validateResourceMetric(data) {
 }
 
 export async function publishedResourceForMetric(db, activityId) {
-  if (activityId === 'otp-002') return true; // The complete built-in kit has no published-edition document.
   let resourceId = '';
   if (activityId.startsWith('lesson-')) resourceId = activityId.slice('lesson-'.length);
   else {
@@ -72,6 +74,7 @@ export const recordResourceHubMetric = onCall({ region: 'us-central1', maxInstan
       lastAt: FieldValue.serverTimestamp(),
       updatedAt: FieldValue.serverTimestamp(),
     }, { merge: true });
+    if (USE_KINDS.includes(kind)) transaction.set(db.doc(`resourceHubUsage/${activityId}`), { days: { [day]: FieldValue.increment(1) }, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
   });
   return { recorded: true };
 });
