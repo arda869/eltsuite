@@ -330,12 +330,6 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
     // under the bars at the top. It never covers the line after the element.
     const inline = !editor.state.doc.nodeAt(p)?.isBlock;
     const others = barsInView([bar, panelRef.current]);
-    const free = (t: number) => t >= top0 && t + h <= window.innerHeight - 8 && !others.some((o) => meets({ left, top: t, right: left + w, bottom: t + h }, o));
-    const above = r.top - h - 6, under = r.bottom + 6;
-    const after = textAfter(dom, r, inline);
-    const coversAfter = (t: number) => !!after && meets({ left, top: t, right: left + w, bottom: t + h }, after);
-    // Its top scrolled under the task's bar (or the app's): the bar is pinned, not left floating above.
-    const across = (o: Box) => o.left < r.right && o.right > r.left;
     // The page scrolls in a box (the lesson's frame): above the top edge of the boxes around it nothing shows.
     let clipTop = top0;
     let a = dom?.parentElement ?? null;
@@ -343,6 +337,13 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
       if (getComputedStyle(a).overflowY !== 'visible') clipTop = Math.max(clipTop, a.getBoundingClientRect().top);
       a = a.parentElement;
     }
+    // A place is free inside the scrolling box (not over the task's heading above it), clear of other bars.
+    const free = (t: number) => t >= clipTop && t + h <= window.innerHeight - 8 && !others.some((o) => meets({ left, top: t, right: left + w, bottom: t + h }, o));
+    const above = r.top - h - 6, under = r.bottom + 6;
+    const after = textAfter(dom, r, inline);
+    const coversAfter = (t: number) => !!after && meets({ left, top: t, right: left + w, bottom: t + h }, after);
+    // Its top scrolled under the task's bar (or the app's): the bar is pinned, not left floating above.
+    const across = (o: Box) => o.left < r.right && o.right > r.left;
     const topHidden = r.top < clipTop || others.some((o) => across(o) && r.top >= o.top - 1 && r.top < o.bottom);
     let top: number;
     if (!topHidden && free(above)) top = above;

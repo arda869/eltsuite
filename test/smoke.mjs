@@ -208,7 +208,7 @@ const J = {
     }
     const tasksAt = await s.p.evaluate(({ c, i }) => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).filter(([k]) => k.startsWith(`classes/${c}/items/${i}/tasks/`) && k.split('/').length === 6).map(([k, v]) => [v.title, k.split('/')[5]]), { c: classId, i: itemId });
 
-    // The element bar, with the element's top scrolled under the task's bar: pinned under it, never over the line after.
+    // The element bar, with the element's top scrolled above the task's top edge: pinned there, never over the line after or the heading.
     await s.p.evaluate(({ c, i }) => {
       const fs = JSON.parse(localStorage.getItem('mockfs'));
       const line = (t) => ({ type: 'paragraph', content: [{ type: 'text', text: t }] });
@@ -230,18 +230,19 @@ const J = {
       for (const hidden of [-20, 0, 8, 20, 40]) {
         const m = await s.p.evaluate(({ sel, after, hidden }) => {
           const pm = document.querySelector('.lesson-task-surface__editor .ProseMirror');
+          // The text toolbar sits at the foot of the task: the top edge is the task's scrolling box.
           const el = pm.querySelector(sel), bar = document.querySelector('.el-bar'), tb = document.querySelector('.task-editor > .toolbar').getBoundingClientRect();
-          const scroller = el.closest('.frame-body');
-          scroller.scrollTop += el.getBoundingClientRect().top - (tb.bottom - hidden);
+          const scroller = el.closest('.frame-body'), edge = scroller.getBoundingClientRect().top;
+          scroller.scrollTop += el.getBoundingClientRect().top - (edge - hidden);
           return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => {
             const next = [...pm.querySelectorAll('p')].find((p) => p.textContent === after).getBoundingClientRect();
             const r = bar.getBoundingClientRect(), e = el.getBoundingClientRect();
             const meets = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
-            done({ shown: getComputedStyle(bar).visibility !== 'hidden', overNext: meets(r, next), overBar: meets(r, tb), pinned: Math.abs(r.top - tb.bottom - 6) <= 1, topHidden: e.top < tb.bottom });
+            done({ shown: getComputedStyle(bar).visibility !== 'hidden', overNext: meets(r, next), overBar: meets(r, tb), pinned: r.top >= edge - 1 && r.top <= edge + 7, inBox: r.top >= edge - 1, topHidden: e.top < edge });
           })));
         }, { sel, after, hidden });
-        if (m.shown && (m.overNext || m.overBar)) throw Error(`The element bar (${sel}, top ${hidden} px under the task’s bar) covers ${m.overNext ? 'the line after it' : 'the task’s bar'}.`);
-        if (sel !== '.gap-node' && m.topHidden && !(m.shown && m.pinned)) throw Error(`With the top of the matching under the task’s bar (${hidden} px), its element bar should stay pinned under the task’s bar: ${JSON.stringify(m)}.`);
+        if (m.shown && (m.overNext || m.overBar || !m.inBox)) throw Error(`The element bar (${sel}, top ${hidden} px above the task’s top edge) covers ${m.overNext ? 'the line after it' : m.overBar ? 'the task’s bar' : 'the task’s heading above its scrolling box'}.`);
+        if (sel !== '.gap-node' && m.topHidden && !(m.shown && m.pinned)) throw Error(`With the top of the matching above the task’s top edge (${hidden} px), its element bar should stay pinned at the task’s top edge: ${JSON.stringify(m)}.`);
       }
       await s.p.keyboard.press('Escape');
     }
