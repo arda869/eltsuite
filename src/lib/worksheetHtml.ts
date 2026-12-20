@@ -9,6 +9,7 @@ import { youngSheetCss } from './youngWorksheet';
 import { examSheetCss } from './examWorksheet';
 import { numberingCss, themeWorksheetCss } from './themeWorksheet';
 import { YoungArt, youngIconLabel } from '../lessons/young';
+import { strongAccent } from './lessonStyle';
 import { credit } from './brand';
 import { BoxFrame, type BoxAttrs } from '../editor/TextBox';
 import { MARK } from '../components/Wordmark';
@@ -234,7 +235,7 @@ function block(b: Block): string {
     case 'note':
       return `<p class="note">${esc(b.text.replace(/^\[|\]$/g, ''))}</p>`;
     case 'box':
-      return `<div class="wordbox">${b.words.map((w, i) => `<span>${b.rich?.[i]?.length ? runs(b.rich[i]!) : esc(w)}</span>`).join('')}</div>`;
+      return `<div class="wordbox">${b.words.map((w, i) => `<span${b.used?.some((u) => u.trim().toLowerCase() === w.trim().toLowerCase()) ? ' class="w-used"' : ''}>${b.rich?.[i]?.length ? runs(b.rich[i]!) : esc(w)}</span>`).join('')}</div>`;
     case 'lines': {
       const hint = b.prompt ? `<span class="lines-hint">${esc(b.prompt)}</span>` : '';
       if (!b.text) return `<div class="lines">${hint}${'<span class="line"></span>'.repeat(b.count)}</div>`;
@@ -268,6 +269,8 @@ function block(b: Block): string {
   }
 }
 
+// The task number. Exam Prep calls each task a part, as on screen: “Part 2”, then its questions.
+const exNum = (num: number) => STYLE === 'exam' ? `<b class="ex-n"><span class="ex-part">Part </span>${num}</b>` : `<b class="ex-n">${num}</b>`;
 const markBox = (n: number) => `<span class="markbox"><span class="mb-blank"></span><span class="mb-max">${n}</span></span>`;
 
 function taskUnit(t: WsTask, num: number, marks: boolean) {
@@ -281,10 +284,10 @@ function taskUnit(t: WsTask, num: number, marks: boolean) {
   // on one line, as in a coursebook.
   if (!t.instructions?.trim() && !runsText && first?.kind === 'subtask') {
     const rest = t.blocks.slice(firstIndex+1);
-    return `<div class="unit task" data-component-id="${esc(componentId)}">${identityHtml(t.identity)}<div class="ex-head"><b class="ex-n">${num}</b><b class="subex-l">${esc(first.letter)}</b><span class="ex-text">${exIcons(t)}${esc(first.text)}</span></div><div class="ex-body">${t.blocks.slice(0,firstIndex).map(block).join('')}<div class="subex-b">${first.blocks.map(measuredBlock).join('')}</div>${rest.map(block).join('')}</div>${marks && t.marks ? `<div class="ex-mark">${markBox(t.marks)}</div>` : ''}</div>`;
+    return `<div class="unit task" data-component-id="${esc(componentId)}">${identityHtml(t.identity)}<div class="ex-head">${exNum(num)}<b class="subex-l">${esc(first.letter)}</b><span class="ex-text">${exIcons(t)}${esc(first.text)}</span></div><div class="ex-body">${t.blocks.slice(0,firstIndex).map(block).join('')}<div class="subex-b">${first.blocks.map(measuredBlock).join('')}</div>${rest.map(block).join('')}</div>${marks && t.marks ? `<div class="ex-mark">${markBox(t.marks)}</div>` : ''}</div>`;
   }
   const vl = versionLetter(t.variant);
-  return `<div class="unit task" data-component-id="${esc(componentId)}">${identityHtml(t.identity)}<div class="ex-head"><b class="ex-n">${num}</b>${STYLE === 'exam' ? examRange(t) : ''}<span class="ex-text">${t.variant && vl ? `<span class="ws-vsign">${versionSignHtml(vl)}</span> ` : ''}${exIcons(t)}${t.instrRuns ? runs(t.instrRuns) : esc(head)}${t.variant && !vl ? ' · '+esc(t.variant) : ''}</span></div><div class="ex-body">${t.blocks.map(measuredBlock).join('')}</div>${marks && t.marks ? `<div class="ex-mark">${markBox(t.marks)}</div>` : ''}</div>`;
+  return `<div class="unit task" data-component-id="${esc(componentId)}">${identityHtml(t.identity)}<div class="ex-head">${exNum(num)}${STYLE === 'exam' ? examRange(t) : ''}<span class="ex-text">${t.variant && vl ? `<span class="ws-vsign">${versionSignHtml(vl)}</span> ` : ''}${exIcons(t)}${t.instrRuns ? runs(t.instrRuns) : esc(head)}${t.variant && !vl ? ' · '+esc(t.variant) : ''}</span></div><div class="ex-body">${t.blocks.map(measuredBlock).join('')}</div>${marks && t.marks ? `<div class="ex-mark">${markBox(t.marks)}</div>` : ''}</div>`;
 }
 
 // Exam Prep: the questions an exercise covers, as on an exam paper (“Questions 1–6”).
@@ -317,7 +320,7 @@ const CARDS = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2.2" y="3.4"
 // Small square icons at the start of an exercise: a play sign with the recording's number, or cards
 // for an exercise with cards to cut out.
 function exIcons(t: WsTask) {
-  const taskIcon = t.icon ? `<span class="ex-task-icon" title="${esc(youngIconLabel(t.icon))}">${renderToStaticMarkup(createElement(YoungArt, { action: t.icon, size: 28 }))}</span>` : '';
+  const taskIcon = (t.icons ?? (t.icon ? [t.icon] : [])).map((a) => `<span class="ex-task-icon" title="${esc(youngIconLabel(a))}">${renderToStaticMarkup(createElement(YoungArt, { action: a, size: 28 }))}</span>`).join('');
   const ids = [...new Set(t.media ?? [])];
   const play = ids.map((id) => `<span class="ex-ic" title="Recording ${MEDIA_NO[id] ?? ''}"><i>${PLAY}</i><b>${MEDIA_NO[id] ?? ''}</b></span>`).join('');
   const cards = t.cutouts?.some((c) => c.cards.length) ? `<span class="ex-ic" title="Cards to cut out"><i>${CARDS}</i></span>` : '';
@@ -346,7 +349,7 @@ ${SCORE_PAPER_CSS}
 .tl-line { stroke: #2b2a28; stroke-width: 2.5; color: #2b2a28; } .tl-end { font: 600 11px sans-serif; letter-spacing: .1em; fill: #8a847d; } .tl-now line { stroke: #2b2a28; stroke-width: 3; } .tl-now text { font: 700 13px sans-serif; letter-spacing: .1em; fill: #2b2a28; } .tl-label { font: 15px Georgia, serif; } .tl-q { font: 700 34px Georgia, serif; } .tl-hit { display: none; }
 @font-face { font-family: Fraunces; src: url('${opts.origin ?? ''}/fonts/Fraunces.ttf') format('truetype'); font-weight: 100 900; font-display: block; }
 @font-face { font-family: Karla; src: url('${opts.origin ?? ''}/fonts/Karla.ttf') format('truetype'); font-weight: 200 800; font-display: block; }
-:root { --accent: ${accent}; --accent-ink: color-mix(in srgb, var(--accent) 72%, black); --accent-text: var(--accent-ink); --tint: color-mix(in srgb, var(--accent) 10%, white); --ink: #262420; --muted: #66615b; --band: #ecebe7; --tint-line: color-mix(in srgb, var(--accent) 35%, white); --pw: ${pw}mm; --ph: ${ph}mm; --side: ${small ? 10 : 13}mm; }
+:root { --accent: ${accent}; --accent-strong: ${strongAccent(accent)}; --accent-ink: color-mix(in srgb, var(--accent) 72%, black); --accent-text: var(--accent-ink); --tint: color-mix(in srgb, var(--accent) 10%, white); --ink: #262420; --muted: #66615b; --band: #ecebe7; --tint-line: color-mix(in srgb, var(--accent) 35%, white); --pw: ${pw}mm; --ph: ${ph}mm; --side: ${small ? 10 : 13}mm; }
 @page { size: ${opts.paper === 'Letter' ? 'letter' : opts.paper ?? 'A4'}; margin: 0; }
 * { box-sizing: border-box; }
 html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }

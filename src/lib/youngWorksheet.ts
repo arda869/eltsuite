@@ -57,5 +57,34 @@ export function youngSheetCss(origin = '') {
 .unit table { border-collapse: separate; border-spacing: 0; border: 1pt solid var(--accent); border-radius: 2.4mm; overflow: hidden; }
 .unit table th, .unit table tr:first-child > td { background: var(--tint); font-family: Karla, sans-serif; font-weight: 800; border-bottom: 1pt solid var(--accent); }
 .callout .c-label, .tbox.s-info .tbox-title { display: inline-block; padding: .4mm 3mm .6mm; border-radius: 99px; background: var(--accent); color: #fff !important; font: 800 9pt Karla, sans-serif; text-transform: none; letter-spacing: 0; }
+/* The approved Young learner look. Discs and labels with white words use the class colour's strong shade
+   (4.5:1). Instructions 13pt, text 12pt, writing lines 9mm apart, as in a young learners' book. */
+.ex-n, .section h2::before { background: var(--accent-strong); }
+.ex-n { box-shadow: 0 .6mm 0 color-mix(in srgb, var(--accent-strong) 60%, #000); }
+.callout .c-label, .tbox.s-info .tbox-title, .tbox.s-speech .speaker { background: var(--accent-strong); }
+.mb-max, .total .mb-max, .pn { background: var(--accent-strong) !important; }
+.ex-head { font-size: 13pt; line-height: 1.3; }
+.ex-text { font-size: 1em; }
+.ex-task-icon + .ex-task-icon { margin-left: -1mm; }
+.unit .ex-body { font-size: 12pt; }
+.line { height: 9mm; }
+/* A section starts a new part of the page: room above it, so it never sits under the task before. */
+.section { padding: 5mm 0 3mm; }
+/* The word box: one pill with a class-colour edge; the word the example used is crossed out. */
+.wordbox { display: inline-flex; flex-wrap: wrap; gap: 1mm 4mm; padding: 1.4mm 5mm; border: 1.2pt solid var(--accent) !important; border-radius: 99px; background: #fff; }
+.wordbox span { padding: 0 !important; border: 0 !important; border-radius: 0 !important; background: none; font-weight: 700; overflow: visible; }
+.wordbox span::before { content: none; }
+.wordbox span.w-used { text-decoration: line-through; text-decoration-thickness: 1.2pt; color: #8a857f; }
+/* The example's answer, written in by hand in the class colour. */
+.ex-ans { font: 400 1.12em Kalam, cursive; font-style: normal; color: var(--accent-strong); border-bottom-color: var(--ink); padding: 0 2mm; }
+/* A test: the score box on the right of each activity, “…… / 4”. */
+.unit.task:has(> .ex-mark) { position: relative; }
+.unit.task:has(> .ex-mark) > .ex-head { padding-right: 18mm; }
+.ex-mark { position: absolute; top: 1.6mm; right: 0; margin-top: 0; }
+.markbox { border: 0; height: auto; align-items: baseline; gap: 1mm; font: 700 11pt Karla, sans-serif; color: var(--muted); }
+.markbox .mb-blank { width: auto; background: none; }
+.markbox .mb-blank::before { content: '……'; }
+.markbox .mb-max { min-width: 0; background: none !important; color: var(--muted); font: 700 11pt Karla, sans-serif; }
+.markbox .mb-max::before { content: '/ '; }
 `;
 }

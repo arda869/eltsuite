@@ -38,7 +38,7 @@ function useShadowCss(css: string) {
         .replace(/:root/g, ':host')
         .replace(/@page[^}]*}/g, '')
         .replace(/\bFraunces\b/g, 'WsFraunces')
-        .replace(/\bKarla\b/g, 'WsKarla') + '\n:host { display: block; color: var(--ink); font: 10.2pt/1.5 WsFraunces, Georgia, serif; } .unit:last-child { padding-bottom: 0; }'
+        .replace(/\bKarla\b/g, 'WsKarla') + '\n:host { display: block; color: var(--ink); font: 10.2pt/1.5 WsFraunces, Georgia, serif; } .unit:last-child:not(.section) { padding-bottom: 0; }'
     );
   }, [css]);
 }

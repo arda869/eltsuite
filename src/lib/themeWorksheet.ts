@@ -8,7 +8,7 @@ export function themeWorksheetCss(style: LessonStyle | undefined) {
   if (style === 'exam') return `
     .unit { font-family: ${EXAM_FACE}; }
     .ex-head .ex-text { font-size: 10.2pt; line-height: 1.45; }
-    .qn, .ml { color: #111 !important; }
+    .ml { color: #111 !important; }
     .blank { border-bottom: .8pt dotted #111 !important; min-width: 22mm; }
     .ex-body p { line-height: 2; }
     .m-ans { display: inline-block; flex: none; width: 9mm; height: 6.5mm; border: .7pt solid #111; border-bottom-width: .7pt; vertical-align: middle; margin-left: 2.4mm; }
@@ -27,7 +27,7 @@ export function themeWorksheetCss(style: LessonStyle | undefined) {
 export function numberingCss(style: LessonStyle | undefined) {
   const exam = style === 'exam';
   const face = exam ? EXAM_FACE : 'Karla, sans-serif';
-  const ink = exam ? '#111' : 'var(--accent-ink)';
+  const ink = exam ? 'var(--accent-strong, #111)' : 'var(--accent-ink)';
   return `
     .qn { display: inline-block; min-width: 0; margin: 0 1.3mm 0 .3mm; padding: 0; background: none; border: 0; font: ${exam ? 800 : 700} ${exam ? '1em' : '.88em'} ${face}; color: ${ink}; vertical-align: baseline; }
     .qn::before, .qn::after { content: none; }
