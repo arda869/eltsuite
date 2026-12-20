@@ -109,13 +109,18 @@ import { PickCard, RandomPick, newRandomPick } from './RandomPick';
 import { TextBox, newTextBox } from './TextBox';
 import { ColumnBreak, DropGap, Match, Order, WordBank, Writing, newColumnBreak, newDropGap, newMatch, newOrder, newWordBank, newWriting } from './blocks';
 import { InsertGallery } from './InsertGallery';
-import { addLine, addName, cardOfKey, everyday, suggestFor, type AddGroupId, type AddHost } from './addCatalogue';
+import { addLine, addName, cardOfKey, everyday, isStartAs, suggestFor, type AddGroupId, type AddHost } from './addCatalogue';
 import { searchAdds } from './addSearch';
 import { PDF_NODES, setPdfQuestions } from '../pdf/PdfNodes';
 import { openMenu } from '../components/ContextMenu';
 import { currentOrg } from '../lib/admin';
 import { PdfPick } from '../pdf/PdfPick';
 import { leaveSelectedNode } from './insertAfter';
+import { presetMaker } from './startAs';
+import { upgradeOldChoices } from './oldChoice';
+
+// A way to start an element (src/editor/startAs.ts): the one builder for it.
+const preset = (key: string) => presetMaker(key)!();
 
 // Adds a drag-and-drop gap, and a word bank above the paragraph if the task has none yet.
 function insertDropGap(e: Editor) {
@@ -140,12 +145,12 @@ const BLOCK_CMDS: Cmd[] = BLOCKS.map((b) => ({ key: 'b-' + b.key, label: b.label
 const ALL_COMMANDS: Cmd[] = [
   ...COMMUNICATIVE_INSERTS,
   { key: 'gap', label: 'Gap fill', hint: 'A blank inside a sentence', group: 'Questions', run: (e) => e.chain().focus().insertContent(newGap()).run() },
-  { key: 'lettergap', label: 'Letter gaps', hint: 'One line per letter, for a word or a whole sentence', group: 'Questions', run: (e) => e.chain().focus().insertContent({ ...newGap(), attrs: { ...newGap().attrs, letters: true } }).run() },
-  { key: 'wordform', label: 'Word formation', hint: 'A gap with the stem word in capitals beside it', group: 'Questions', run: (e) => e.chain().focus().insertContent({ ...newGap(), attrs: { ...newGap().attrs, stem: 'WORD' } }).run() },
+  { key: 'lettergap', label: 'Letter gaps', hint: 'One line per letter, for a word or a whole sentence', group: 'Questions', run: (e) => e.chain().focus().insertContent(preset('lettergap')).run() },
+  { key: 'wordform', label: 'Word formation', hint: 'A gap with the stem word in capitals beside it', group: 'Questions', run: (e) => e.chain().focus().insertContent(preset('wordform')).run() },
   { key: 'radio', label: 'Multiple choice, as a list', hint: 'Options listed under the sentence', group: 'Questions', run: (e) => e.chain().focus().insertContent(newChoice('radio')).run() },
   { key: 'dropdown', label: 'Multiple choice in line', hint: 'go / goes / going · learners circle one', group: 'Questions', run: (e) => e.chain().focus().insertContent(newChoice('dropdown')).run() },
-  { key: 'truefalse', label: 'True or false', hint: 'True / False inside the sentence', group: 'Questions', run: (e) => e.chain().focus().insertContent(newChoice('radio', ['True', 'False'])).run() },
-  { key: 'notgiven', label: 'True, false or not given', hint: 'For reading tasks', group: 'Questions', run: (e) => e.chain().focus().insertContent(newChoice('radio', ['True', 'False', 'Not given'])).run() },
+  { key: 'truefalse', label: 'True or false', hint: 'True / False inside the sentence', group: 'Questions', run: (e) => e.chain().focus().insertContent(preset('truefalse')).run() },
+  { key: 'notgiven', label: 'True, false or not given', hint: 'For reading tasks', group: 'Questions', run: (e) => e.chain().focus().insertContent(preset('notgiven')).run() },
   { key: 'match', label: 'Matching', hint: 'Match items on the left to the right', group: 'Questions', run: (e) => e.chain().focus().insertContent([newMatch(), { type: 'paragraph' }]).run() },
   { key: 'drop', label: 'Drag-and-drop gap', hint: 'A gap filled from the word bank', group: 'Questions', run: (e) => insertDropGap(e) },
   {
@@ -187,8 +192,8 @@ const ALL_COMMANDS: Cmd[] = [
     { key: 'chart', label: 'Chart', hint: 'A bar chart, line graph, pie chart or table from your own figures', group: 'Text', run: (e) => e.chain().focus().insertContent([newChart(), { type: 'paragraph' }]).run() },
     { key: 'map', label: 'Map', hint: 'A plan of a town, a building or a room, with roads, places, symbols and labels', group: 'Text', run: (e) => e.chain().focus().insertContent([newMap(), { type: 'paragraph' }]).run() },
     { key: 'calendar', label: 'Calendar', hint: 'A day, a week or a month to read and talk about, with real dates or an undated week', group: 'Text', run: (e) => e.chain().focus().insertContent([newCalendar(), { type: 'paragraph' }]).run() },
-    { key: 'calendar-q', label: 'Calendar question', hint: 'Learners fill in times on a calendar, or add their own events: arrange a meeting, plan a week', group: 'Questions', run: (e) => e.chain().focus().insertContent([{ ...newCalendar(), attrs: { ...newCalendar().attrs, mode: 'slots' } }, { type: 'paragraph' }]).run() },
-    { key: 'calendar-pair', label: 'Find a time together', hint: 'Two learners each see only their own week, ask and answer, and agree the one time they are both free', group: 'Questions', run: (e) => e.chain().focus().insertContent([{ ...newCalendar(), attrs: { ...newCalendar().attrs, title: 'Find a time together', mode: 'slots', from: 14, to: 18, pair: { free: { A: ['0@14:00', '0@17:00', '1@15:00', '2@16:00', '3@14:00', '3@17:00', '4@15:00'], B: ['0@15:00', '1@14:00', '1@17:00', '2@14:00', '2@16:00', '3@15:00', '4@16:00'] } } } }, { type: 'paragraph' }]).run() },
+    { key: 'calendar-q', label: 'Calendar question', hint: 'Learners fill in times on a calendar, or add their own events: arrange a meeting, plan a week', group: 'Questions', run: (e) => e.chain().focus().insertContent([preset('calendar-q'), { type: 'paragraph' }]).run() },
+    { key: 'calendar-pair', label: 'Find a time together', hint: 'Two learners each see only their own week, ask and answer, and agree the one time they are both free', group: 'Questions', run: (e) => e.chain().focus().insertContent([preset('calendar-pair'), { type: 'paragraph' }]).run() },
     { key: 'clock', label: 'Set the time', hint: 'Learners move the hands of a clock to show a time. The hour hand moves with the minutes', group: 'Questions', run: (e) => e.chain().focus().insertContent([newClock('set'), { type: 'paragraph' }]).run() },
     { key: 'clock-show', label: 'Clock', hint: 'An analogue clock that shows a time, to read and talk about', group: 'Text', run: (e) => e.chain().focus().insertContent([newClock('show'), { type: 'paragraph' }]).run() },
   { key: 'drawboard', label: 'Board', hint: 'A drawing board: draw, write and add pictures, live in class', group: 'Blocks', run: (e) => e.chain().focus().insertContent([newDrawBoard(), { type: 'paragraph' }]).run() },
@@ -263,7 +268,17 @@ const ALL_COMMANDS: Cmd[] = [
       e.chain().focus().insertContent(newIpa(last ?? 'RP')).run();
     },
   },
-  { key: 'dictcut', label: 'Definition card', hint: 'A standalone word or phrase with a learner-level meaning and examples', group: 'Text', run: (e) => e.chain().focus().insertContent([{ type: 'dictCut', attrs: { word: '', data: {} } }, { type: 'paragraph' }]).run() },
+  { key: 'dictcut', label: 'Definition card', hint: 'A standalone word or phrase with a learner-level meaning and examples', group: 'Text', run: (e) => {
+      // Added and selected: its bar shows, and its Settings (the definition panel) open by themselves.
+      const from = e.state.selection.from;
+      e.chain().focus().insertContent([{ type: 'dictCut', attrs: { word: '', data: {} } }, { type: 'paragraph' }]).run();
+      let at = -1;
+      e.state.doc.nodesBetween(Math.max(0, from - 2), Math.min(e.state.doc.content.size, from + 4), (n, pos) => {
+        if (at < 0 && n.type.name === 'dictCut') at = pos;
+        return at < 0;
+      });
+      if (at >= 0) e.chain().setNodeSelection(at).run();
+    } },
   { key: 'tt-analysis', label: 'Language analysis', hint: 'Meaning, form, pronunciation, concept questions, problems and solutions', group: 'Text', run: (e) => e.chain().focus().insertContent([newTT('analysis'), { type: 'paragraph' }]).run() },
   { key:'tt-rehearsal',label:'Microteaching rehearsal',hint:'Rehearse, observe, give feedback and try again',group:'Text',run:e=>e.chain().focus().insertContent([newTT('rehearsal'),{type:'paragraph'}]).run() },
   { key:'tt-exam',label:'Exam practice debrief',hint:'Task demands, pacing, evidence and next practice',group:'Text',run:e=>e.chain().focus().insertContent([newTT('exam'),{type:'paragraph'}]).run() },
@@ -315,7 +330,7 @@ export const SUITE_TYPES: SuiteScriptTypes = Object.fromEntries([
 ].map(([nodeType, commandKey]) => [nodeType, suiteCommandLabel(commandKey)]).filter((entry): entry is [string, string] => !!entry[1]));
 // The questions that can sit on a PDF page, in a box of their own.
 export const PDF_Q_KEYS = ['gap', 'lettergap', 'wordform', 'radio', 'dropdown', 'truefalse', 'notgiven', 'match', 'drop', 'order', 'writing'];
-setPdfQuestions(PDF_Q_KEYS.map((k) => COMMANDS.find((c) => c.key === k)).filter((c): c is Cmd => !!c));
+setPdfQuestions(PDF_Q_KEYS.map((k) => COMMANDS.find((c) => c.key === k)).filter((c): c is Cmd => !!c).map((c) => ({ ...c, label: addName(c.key, c.label) })));
 
 // Writing that is not a task (an email): only text tools, no questions or task elements.
 const MORE: Cmd = { key: '__more', label: 'Everything you can add…', hint: 'Opens the Add window, with pictures and search', group: 'More', run: () => {} };
@@ -381,7 +396,8 @@ export function useSlash(editor: Editor | null, extra: Cmd[] = [], textOnly = fa
       // In the order the menu shows them (by group), so the arrow keys go down the list as seen.
       const shown = (l: Cmd[]) => l.map((c, i) => [c, i] as const).sort((a, b) => GROUP_RANK.indexOf(a[0].group) - GROUP_RANK.indexOf(b[0].group) || a[1] - b[1]).map(([c]) => c);
       const byKey = new Map(fit.map((c) => [c.key, c] as const));
-      if (all) return shown(fit).map(shownAs);
+      // Ways to start another entry (Gap: word formation) are found by search and offered in the element's bar.
+      if (all) return shown(fit.filter((c) => !isStartAs(c.key))).map(shownAs);
       if (q) {
         // The same search as the Add window: teachers' words, best first.
         const hits = searchAdds(q, { has: (k) => byKey.has(k) }).hits.flatMap((h) => (h.type === 'card' && byKey.has(h.key) ? [byKey.get(h.key)!] : []));
@@ -464,7 +480,9 @@ function addPlaceSuggest(editor: Editor, has: (k: string) => boolean) {
 function blockedHere(editor: Editor, key: string): string | null {
   const $from = editor.state.selection.$from;
   let inTable = false, inActivity = false, inBox = false;
-  for (let d = 1; d <= $from.depth; d++) {
+  // The paragraph the cursor is in is not a box: only what holds it counts.
+  const last = $from.parent.isTextblock ? $from.depth - 1 : $from.depth;
+  for (let d = 1; d <= last; d++) {
     const name = $from.node(d).type.name;
     if (name === 'table') inTable = true;
     else if (name === 'communicativeActivity') inActivity = true;
@@ -614,7 +632,7 @@ function toolbarKeys(e: React.KeyboardEvent<HTMLDivElement>, editor: Editor) {
   }
 }
 
-export function TaskEditor({ content, onChange, places = [], classmates = [], classId = '', lessonId = '', taskContext = '', taskTitle = '', onNotebook, onFlashcards, placeholder, handles = true, compact = false, textOnly = false, enterHint, label = 'Task', initialDesignId = '', designerReturnTo = '', onDesignHandoffDone, suiteScriptEnabled = false, suiteScriptAudience = 'private', suiteScriptLearnerSeat = 0, suiteScriptPreviewAudience = 'learner', onSchemaReady, onSuiteScriptTask }: { label?: string; enterHint?: 'send' | 'enter' | 'done'; textOnly?: boolean; compact?: boolean; handles?: boolean; placeholder?: string; content: JSONContent; onChange: (c: JSONContent) => void; places?: LinkPlace[]; classmates?: { id: string; name: string }[]; classId?: string; lessonId?: string; taskContext?: string; taskTitle?: string; onNotebook?: (word: string, sentence: string) => void; /** Make flashcards from the selection: its words, the selected part of the task and the paragraph it is in. */ onFlashcards?: (sel: { text: string; slice: JSONContent; block: JSONContent; near: number }) => void; initialDesignId?: string; designerReturnTo?: string; onDesignHandoffDone?: () => void; suiteScriptEnabled?: boolean; suiteScriptAudience?: 'private' | 'resourceHub'; suiteScriptLearnerSeat?: number; suiteScriptPreviewAudience?: 'learner' | 'teacher'; onSchemaReady?: (validate: (doc: JSONContent) => void) => void; /** Open the whole task (title, type, who sees it, both instructions) as SuiteScript. */ onSuiteScriptTask?: () => void }) {
+export function TaskEditor({ upgradeOld = false, content, onChange, places = [], classmates = [], classId = '', lessonId = '', taskContext = '', taskTitle = '', onNotebook, onFlashcards, placeholder, handles = true, compact = false, textOnly = false, enterHint, label = 'Task', initialDesignId = '', designerReturnTo = '', onDesignHandoffDone, suiteScriptEnabled = false, suiteScriptAudience = 'private', suiteScriptLearnerSeat = 0, suiteScriptPreviewAudience = 'learner', onSchemaReady, onSuiteScriptTask }: { /** A lesson opened for editing: older multiple-choice blocks become today's (oldChoice.ts). */ upgradeOld?: boolean; label?: string; enterHint?: 'send' | 'enter' | 'done'; textOnly?: boolean; compact?: boolean; handles?: boolean; placeholder?: string; content: JSONContent; onChange: (c: JSONContent) => void; places?: LinkPlace[]; classmates?: { id: string; name: string }[]; classId?: string; lessonId?: string; taskContext?: string; taskTitle?: string; onNotebook?: (word: string, sentence: string) => void; /** Make flashcards from the selection: its words, the selected part of the task and the paragraph it is in. */ onFlashcards?: (sel: { text: string; slice: JSONContent; block: JSONContent; near: number }) => void; initialDesignId?: string; designerReturnTo?: string; onDesignHandoffDone?: () => void; suiteScriptEnabled?: boolean; suiteScriptAudience?: 'private' | 'resourceHub'; suiteScriptLearnerSeat?: number; suiteScriptPreviewAudience?: 'learner' | 'teacher'; onSchemaReady?: (validate: (doc: JSONContent) => void) => void; /** Open the whole task (title, type, who sees it, both instructions) as SuiteScript. */ onSuiteScriptTask?: () => void }) {
   const [sourceMode, setSourceMode] = useState(false);
   // “Use your own AI” from the right-click menu: a lesson opens its own window; elsewhere it opens over this text’s SuiteScript.
   const [ownAiStart, setOwnAiStart] = useState(false);
@@ -723,7 +741,7 @@ export function TaskEditor({ content, onChange, places = [], classmates = [], cl
       FreshIds,
       Placeholder.configure({ placeholder: placeholder ?? 'Write the task. Type / for a question, list or image.' }),
     ],
-    content: withPictures(dropSourceNumbers(content)),
+    content: withPictures(dropSourceNumbers(upgradeOld ? upgradeOldChoices(content) : content)),
     onUpdate: ({ editor }) => changeRef.current(editor.getJSON()),
     editorProps: {
       attributes: { role: 'textbox', 'aria-multiline': 'true', 'aria-label': label, ...(enterHint ? { enterkeyhint: enterHint } : {}) },

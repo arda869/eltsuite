@@ -171,17 +171,36 @@ export function DefinitionPop({ editor, open, onClose }: { editor: Editor; open:
     onClose();
   }
 
-  const field = (f: FieldDef) => <DefField key={f.k} f={f} data={data} setData={setData} word={word} />;
   return (
     <div ref={ref} className="def-pop" style={{ position: 'fixed', top: pos.top, left: pos.left }} role="dialog" aria-label="Definition">
       <div className="def-pop-head">
         <span className="pop-type">Definition</span>
         <strong className="def-pop-word">{word}</strong>
       </div>
-      <DefinitionAI existingImage={data.image} word={word} context={editor.state.doc.textBetween(Math.max(0,editor.state.selection.from-1500),Math.min(editor.state.doc.content.size,editor.state.selection.to+1500),'\n')} onUse={fn=>{setData(fn);setMore(true);}} onBusyChange={setAiBusy}/>
+      <DefinitionFields word={word} data={data} setData={setData} more={more} setMore={setMore} onBusyChange={setAiBusy}
+        context={editor.state.doc.textBetween(Math.max(0, editor.state.selection.from - 1500), Math.min(editor.state.doc.content.size, editor.state.selection.to + 1500), '\n')} />
+      {existing && (
+        <div className="def-pop-foot">
+          <button type="button" className="btn link small" onClick={remove}>
+            Delete definition
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** The one definition panel's fields, for a defined word and for a definition card (DictCut): AI
+ * suggestions, the core fields, translations, then More details in four groups. */
+export function DefinitionFields({ word, data, setData, more, setMore, context, onBusyChange }: { word: string; data: DefData; setData: (fn: (d: DefData) => DefData) => void; more: boolean; setMore: (fn: (m: boolean) => boolean) => void; context: string; onBusyChange?: (busy: boolean) => void }) {
+  const field = (f: FieldDef) => <DefField key={f.k} f={f} data={data} setData={setData} word={word} />;
+  return (
+    <>
+      <DefinitionAI existingImage={data.image} word={word} context={context} onUse={(fn) => { setData(fn); setMore(() => true); }} onBusyChange={onBusyChange} />
       {CORE.map(field)}
+      <span className="hint">For more than one meaning, put each meaning and its example on a new line.</span>
       <TransFields data={data} setData={setData} />
-      <button type="button" className="btn link small def-more" onClick={() => setMore((m) => !m)}>
+      <button type="button" className="btn link small def-more" aria-expanded={more} onClick={() => setMore((m) => !m)}>
         {more ? 'Fewer details' : 'More details: form, pronunciation, use, learner help'}
       </button>
       {more &&
@@ -191,14 +210,7 @@ export function DefinitionPop({ editor, open, onClose }: { editor: Editor; open:
             {g.fields.map(field)}
           </div>
         ))}
-      {existing && (
-        <div className="def-pop-foot">
-          <button type="button" className="btn link small" onClick={remove}>
-            Delete definition
-          </button>
-        </div>
-      )}
-    </div>
+    </>
   );
 }
 

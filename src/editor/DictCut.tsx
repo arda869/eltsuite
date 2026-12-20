@@ -1,13 +1,11 @@
 import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
 import { useState } from 'react';
-import { CORE, DefField, GROUPS, TransFields, type DefData } from './Definition';
+import { DefinitionFields, type DefData } from './Definition';
 import { translationsFor, useMyLangs } from '../lib/langs';
 import { DefinitionImage } from './DefinitionImage';
-import { DefinitionAI } from './DefinitionAI';
 import '../lib/extras.css';
-import { registerElement } from './elementKinds';
-import { useWorking } from './keepSelected';
+import { registerElement, type ElementProps } from './elementKinds';
 
 // A dictionary entry that looks cut out of a printed dictionary page and stuck into the task.
 // The same fields as a definition; only the ones filled in are shown.
@@ -83,42 +81,37 @@ export function DictCutout({ word, d, tilt = true, space }: { word: string; d: D
   );
 }
 
-function EditView({ node, updateAttributes, editor, getPos, selected }: NodeViewProps) {
+// The card shows as learners see it. Click it to select it: its bar has Settings, which opens the same
+// definition panel as a defined word (DefinitionFields), with the headword at the top. A new card
+// opens its Settings by itself.
+function EditView({ node, selected }: NodeViewProps) {
   const word: string = node.attrs.word ?? '';
   const data: DefData = node.attrs.data ?? {};
-  const [working, focusProps] = useWorking(selected, !word);
-  const open = working || !word;
-  const [more, setMore] = useState(false);
-  const setData = (fn: (d: DefData) => DefData) => updateAttributes({ data: fn(data) });
-  const field = (f: (typeof CORE)[number]) => <DefField key={f.k} f={f} data={data} setData={setData} word={word} />;
   return (
-    <NodeViewWrapper className={'block-node dcut-node' + (selected ? ' is-selected' : '')} contentEditable={false} {...focusProps}>
-      {open && (
-        <div className="dcut-edit">
-          <label className="def-field">
-            <span>Headword</span>
-            <input value={word} placeholder="reluctant" onChange={(e) => updateAttributes({ word: e.target.value })} onKeyDown={(e) => e.stopPropagation()} autoFocus={!word} />
-          </label>
-          <DefinitionAI existingImage={data.image} word={word} context={editor.state.doc.textBetween(Math.max(0,(typeof getPos()==='number'?getPos()!:0)-1500),Math.min(editor.state.doc.content.size,(typeof getPos()==='number'?getPos()!:0)+1500),'\n')} onUse={fn=>{setData(fn);setMore(true);}}/>
-          {CORE.map(field)}
-          <span className="hint">For more than one meaning, put each meaning and its example on a new line.</span>
-          <TransFields data={data} setData={setData} />
-          <button type="button" className="btn link small def-more" onClick={() => setMore((m) => !m)}>
-            {more ? 'Fewer details' : 'More details: form, pronunciation, use, learner help'}
-          </button>
-          {more &&
-            GROUPS.map((g) => (
-              <div key={g.title} className="def-group">
-                <span className="def-group-title">{g.title}</span>
-                {g.fields.map(field)}
-              </div>
-            ))}
-        </div>
-      )}
+    <NodeViewWrapper className={'block-node dcut-node' + (selected ? ' is-selected' : '')} contentEditable={false}>
       <div className="dcut-wrap">
         <DictCutout word={word} d={data} />
       </div>
     </NodeViewWrapper>
+  );
+}
+
+function DictCutPanel({ editor, node, pos, update }: ElementProps) {
+  const word: string = node.attrs.word ?? '';
+  const data: DefData = node.attrs.data ?? {};
+  const has = (d: DefData) => Object.keys(d).some((k) => !['pos', 'meaning', 'example', 'translation', 'lang', 'trans'].includes(k) && d[k as keyof DefData]);
+  const [more, setMore] = useState(() => has(data));
+  // Every change is kept as it is made, like typing. Read the newest data, so quick typing loses nothing.
+  const setData = (fn: (d: DefData) => DefData) => update({ data: fn((editor.state.doc.nodeAt(pos)?.attrs.data ?? {}) as DefData) });
+  const around = editor.state.doc.textBetween(Math.max(0, pos - 1500), Math.min(editor.state.doc.content.size, pos + 1500), '\n');
+  return (
+    <div className="def-fields">
+      <label className="def-field">
+        <span>Headword</span>
+        <input value={word} placeholder="reluctant" aria-label="Headword" onChange={(e) => update({ word: e.target.value })} onKeyDown={(e) => e.stopPropagation()} autoFocus={!word} />
+      </label>
+      <DefinitionFields word={word} data={data} setData={setData} more={more} setMore={setMore} context={around} />
+    </div>
   );
 }
 
@@ -146,4 +139,4 @@ export const DictCut = Node.create({
   addNodeView: () => ReactNodeViewRenderer(EditView),
 });
 
-registerElement('dictCut', { name: 'Definition card' });
+registerElement('dictCut', { name: 'Definition card', Panel: DictCutPanel, empty: (n) => !n.attrs.word });

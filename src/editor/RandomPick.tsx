@@ -15,6 +15,7 @@ import type { ActivityItem } from '../communicative/model';
 import '../communicative/pieces.css';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { deleteWithUndo } from './deleteWithUndo';
+import { withRest } from './AtRest';
 
 // The cards as a table, the same one the communicative activities use: a name and the words on each card.
 // The card text uses the card editor (words and marks). Pictures and questions go in the cards themselves (Cards).
@@ -226,7 +227,7 @@ export const RandomPick = Node.create({
   }),
   parseHTML: () => [{ tag: 'div[data-random-pick]' }],
   renderHTML: ({ HTMLAttributes }) => ['div', mergeAttributes(HTMLAttributes, { 'data-random-pick': '' }), 0],
-  addNodeView: () => ReactNodeViewRenderer(RandomPickView),
+  addNodeView: () => ReactNodeViewRenderer(withRest(RandomPickView, 'Random pick', { holdsContent: true })),
 });
 
 export const newPickCard = (_i = 0) => ({ type: 'pickCard', attrs: { title: '' }, content: [{ type: 'paragraph' }] });

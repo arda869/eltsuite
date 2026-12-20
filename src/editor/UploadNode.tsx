@@ -11,6 +11,7 @@ import { registerElement, type ElementProps } from './elementKinds';
 import { ElementPanel, PCheck, PHint } from './ElementPanel';
 import { RichAttrField } from './RichAttrField';
 import { AttrWords } from '../communicative/richText';
+import { withRest } from './AtRest';
 
 // "File upload": learners hand in files (a photo of their notes, a Word document, a recording,
 // a short video). The teacher chooses which kinds, how large and how many.
@@ -211,7 +212,7 @@ export const UploadBlock = Node.create({
   }),
   parseHTML: () => [{ tag: 'div[data-upload]' }],
   renderHTML: ({ HTMLAttributes }) => ['div', mergeAttributes(HTMLAttributes, { 'data-upload': '' })],
-  addNodeView: () => ReactNodeViewRenderer(UploadView),
+  addNodeView: () => ReactNodeViewRenderer(withRest(UploadView, 'File upload')),
 });
 
 export const newUpload = () => ({ type: 'upload', attrs: { id: newId(), kinds: ['documents', 'pictures'], maxMB: 5, maxFiles: 1, shrink: true, note: '' } });

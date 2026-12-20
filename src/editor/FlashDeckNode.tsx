@@ -5,6 +5,7 @@ import { newId } from '../lib/tasks';
 import { DeckPlayer, DeckSetup } from '../flash/DeckPlayer';
 import { DEFAULT_USE, inlineKind, inlineLabel, type Deck, type DeckUse } from '../flash/deck';
 import { elementAct, registerElement, useElementAct, viewState } from './elementKinds';
+import { withRest } from './AtRest';
 
 // A flashcard set brought into a task. The teacher chooses the set, how learners use the cards
 // and who works together; learners get the player (see TaskRenderer).
@@ -33,7 +34,7 @@ export const FlashDeckNode = Node.create({
   addAttributes: () => ({ id: { default: null }, deck: { default: null }, use: { default: null } }),
   parseHTML: () => [{ tag: 'div[data-flash-deck]' }],
   renderHTML: ({ HTMLAttributes }) => ['div', mergeAttributes(HTMLAttributes, { 'data-flash-deck': '' })],
-  addNodeView: () => ReactNodeViewRenderer(FlashDeckView),
+  addNodeView: () => ReactNodeViewRenderer(withRest(FlashDeckView, 'Flashcards')),
 });
 
 // A new element: the plain one (every way the teacher picks), or one of the kinds in the Flashcards

@@ -1323,6 +1323,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
                     onSuiteScriptTask={task.kind !== 'section' ? () => openSuiteStructure('task') : undefined}
                     key={editorKey}
                     compact
+                    upgradeOld
                     suiteScriptEnabled
                     suiteScriptLearnerSeat={Math.max(0, fam.findIndex(version => version.id === task.id))}
                     onSchemaReady={validate => { suiteValidate.current = validate; }}

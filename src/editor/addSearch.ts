@@ -1,5 +1,5 @@
 import { norm, tokens } from '../search/engine';
-import { ADD_CARDS, ADD_GOTO, groupOf, liveKinds, realKinds, type AddCard, type AddGoTo, type AddGroupId, type AddKind } from './addCatalogue';
+import { ADD_CARDS, ADD_GOTO, groupOf, liveKinds, realKinds, startKinds, type AddCard, type AddGoTo, type AddGroupId, type AddKind } from './addCatalogue';
 
 // Search in the Add window and the "/" menu (SOW-016 item 7), with the words and rules of Search
 // everything (src/search/engine.ts): every word must be found, at the start of a word or inside a
@@ -38,7 +38,7 @@ const PINS: Record<string, string[]> = {
 
 type Fields = { name: string; kinds: string; words: string[]; line: string };
 const cardFields = new Map<string, Fields>();
-for (const c of ADD_CARDS) cardFields.set(c.id, { name: norm(c.name), kinds: norm(realKinds(c).map((k) => k.name).join(' · ')), words: [...c.words, ...c.old, c.who, c.paper].filter(Boolean).map(norm), line: norm(c.line) });
+for (const c of ADD_CARDS) cardFields.set(c.id, { name: norm(c.name), kinds: norm([...realKinds(c), ...startKinds(c)].map((k) => k.name).join(' · ')), words: [...c.words, ...c.old, c.who, c.paper].filter(Boolean).map(norm), line: norm(c.line) });
 
 /** Scores one set of words against the fields; -1 when a word isn't found. */
 function score(ws: string[], f: Fields, phrase: string): { s: number; also?: string } {
@@ -91,10 +91,11 @@ export function searchAdds(q: string, { has, goto = [], hide = [] }: { has: (key
       if (!live.length) { if (realKinds(c).length) notHere.push(c); continue; }
       const hidden = !ws.every((t) => wordAt(cardFields.get(c.id)!.name, t) >= 0 || cardFields.get(c.id)!.name.includes(t));
       hits.push({ type: 'card', card: c, key: live[0].key, score: r.s, also: hidden ? r.also : undefined, group: c.group });
-      // A kind your words name is its own row.
-      if (live.length > 1) {
+      // A kind your words name is its own row, and so is a way to start one (“word formation”).
+      const starts = startKinds(c).filter((k) => has(k.key));
+      if (live.length > 1 || starts.length) {
         const f = cardFields.get(c.id)!;
-        for (const k of live) {
+        for (const k of [...live, ...starts]) {
           const kn = norm(k.name);
           const kw = (k.words ?? []).map(norm);
           // Only when your words name the kind, not just the card.

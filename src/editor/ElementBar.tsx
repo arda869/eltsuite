@@ -9,6 +9,7 @@ import { BlockMenu, restoreSelection } from './BlockMenu';
 import { DOTS, dragInline } from './nodes';
 import { BAR_EDITORS, ELEMENT_STATE, elementKind, elementName, kindFlag, OPEN_SETTINGS, type ElementProps } from './elementKinds';
 export { openElementSettings } from './elementKinds';
+import { presetName, presetsHere, untouchedPreset } from './startAs';
 import './element-bar.css';
 
 // The name inside a sentence: “Move gap”, but “Move IPA”.
@@ -351,6 +352,17 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
     editor.view.dispatch(tr);
   };
   const props: ElementProps = { editor, node, pos, space, update };
+  // A new element that is still as it was made can start another way (Gap: word formation).
+  const started = untouchedPreset(node);
+  const restart = (key: string) => {
+    const made = presetsHere(node).find((p) => p.key === key)?.make();
+    const now = editor.state.doc.nodeAt(pos);
+    if (!made || !now) return;
+    const next = editor.schema.nodeFromJSON(made);
+    const tr = editor.state.tr.replaceWith(pos, pos + now.nodeSize, next);
+    tr.setSelection(NodeSelection.create(tr.doc, pos));
+    editor.view.dispatch(tr);
+  };
   const name = elementName(node);
   const choices = kind.choices?.(props) ?? [];
   const block = node.isBlock;
@@ -421,6 +433,12 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
         {DOTS}
       </span>
       <span className="el-name">{name}</span>
+      {started && (
+        <span className="el-start">
+          <span className="el-start-l" aria-hidden="true">Start as</span>
+          <Select className="el-bsel" label="Start as" value={started} options={presetsHere(node).map((p) => ({ v: p.key, label: presetName(p.key) }))} onChange={restart} />
+        </span>
+      )}
       {choices.map((c, i) =>
         c.type === 'seg' ? (
           <span key={i} className="el-bseg" role="radiogroup" aria-label={c.label}>

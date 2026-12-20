@@ -5,6 +5,7 @@ import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tip
 import { newId } from '../lib/tasks';
 import { useEditorClass } from './context';
 import { registerElement } from './elementKinds';
+import { withRest } from './AtRest';
 
 // Self-reflection or feedback for a classmate: a short set of rating questions.
 // Not marked; the teacher reads the answers.
@@ -224,7 +225,7 @@ export const Reflect = Node.create({
   }),
   parseHTML: () => [{ tag: 'div[data-reflect]' }],
   renderHTML: ({ HTMLAttributes }) => ['div', mergeAttributes(HTMLAttributes, { 'data-reflect': '' })],
-  addNodeView: () => ReactNodeViewRenderer(ReflectView),
+  addNodeView: () => ReactNodeViewRenderer(withRest(ReflectView, 'Reflection')),
 });
 
 export const newReflect = (about: 'self' | 'peer' = 'self') => ({ type: 'reflect', attrs: { id: newId(), about, title: '', items: [] } });

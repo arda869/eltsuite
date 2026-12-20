@@ -1386,7 +1386,7 @@
       "steps": [
         "Place the cursor where the new thing should go, then choose + Add in the toolbar, or type / in the text.",
         "Search with your own words, such as “cloze”, “listening” or “speaking in pairs”. Each match says why it matched. Or choose a group on the left: Questions, Texts, sound and video, Speaking and writing, and more.",
-        "Things that look alike are one card with kinds, such as Gap fill with a word bank. Choose the card for the usual kind, or its kinds to see them all. Star what you use most: it stays in Start here and comes first when you type /.",
+        "Things that look alike are one card with kinds, such as Gap with a word bank. Choose the card for the usual kind, or its kinds to see them all. A new element that can start another way, such as a gap as word formation, shows Start as in its bar until you change it. Star what you use most: it stays in Start here and comes first when you type /.",
         "Turn on As a learner to see how it looks on screen and on paper before you add it."
       ],
       "source": "src/editor/InsertGallery.tsx; src/editor/addCatalogue.ts; src/editor/addSearch.ts; src/editor/TaskEditor.tsx",
@@ -1405,17 +1405,18 @@
     {
       "id": "gaps",
       "category": "Questions and activities",
-      "title": "Make gap fills and word formation",
+      "title": "Make gaps and word formation",
       "questions": [
         "How do I make a gap fill?",
         "Can I create one-letter answer boxes?",
         "How do I create word formation questions?"
       ],
-      "keywords": "create gap fills and word formation how do i make a gap fill? can i create one-letter answer boxes? how do i create word formation questions?",
-      "summary": "Gap fill, Letter gaps and Word formation are available as separate question elements.",
+      "keywords": "gap fill gaps letter gaps word formation create gap fills and word formation how do i make a gap fill? can i create one-letter answer boxes? how do i create word formation questions?",
+      "summary": "A gap is one question element. It can start as a typed gap, one line per letter or word formation.",
       "steps": [
-        "Place the cursor where the blank should go and choose Gap fill, Letter gaps or Word formation from the element picker.",
-        "Set the correct answer and the available question options. For word formation, supply the stem word too.",
+        "Place the cursor where the blank should go and choose Gap from the element picker. Searching “letter gaps” or “word formation” finds it too.",
+        "While the new gap is still empty, choose Start as in its bar: Typed, One line per letter or Word formation.",
+        "Type the answer in the gap. For word formation, the stem word is under More in its Settings.",
         "Try the question in Learner view and Check answers. Include legitimate alternative answers using the question’s supported controls."
       ],
       "source": "src/editor/TaskEditor.tsx; src/editor/nodes.tsx",

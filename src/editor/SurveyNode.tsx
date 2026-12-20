@@ -9,6 +9,7 @@ import { cleanProfiles, isScored, isScoredType } from '../lib/surveyScore';
 import { PointsInput, ScoreRanges, StepPoints } from './SurveyScoring';
 import { registerElement } from './elementKinds';
 import { ElementPanel, PCheck, PHint } from './ElementPanel';
+import { withRest } from './AtRest';
 
 // A survey in a task: rating scales, faces, thumbs, choices, ranking and open answers.
 // With “Score the answers” on it is a scored questionnaire: answers carry points, and each score range has a
@@ -112,7 +113,7 @@ export const SurveyNode = Node.create({
   addAttributes: () => ({ id: { default: null }, title: { default: '' }, anonymous: { default: false }, questions: { default: [] }, mode: { default: 'survey' }, profiles: { default: [] } }),
   parseHTML: () => [{ tag: 'div[data-survey]' }],
   renderHTML: ({ HTMLAttributes }) => ['div', mergeAttributes(HTMLAttributes, { 'data-survey': '' })],
-  addNodeView: () => ReactNodeViewRenderer(SurveyView),
+  addNodeView: () => ReactNodeViewRenderer(withRest(SurveyView, 'Survey')),
 });
 
 export const newSurvey = () => ({ type: 'survey', attrs: { id: 's' + newId(), title: '', anonymous: true, questions: [newQ('scale', '')] } });

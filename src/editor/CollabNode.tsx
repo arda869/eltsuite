@@ -16,6 +16,7 @@ import { CollabTask } from '../collab/CollabTask';
 import { useAuth } from '../lib/auth';
 import { deleteWithUndo } from './deleteWithUndo';
 import { registerElement } from './elementKinds';
+import { withRest } from './AtRest';
 
 // "Collaborate": a document the class writes together, live. The block holds the settings;
 // the writing lives in the shared document, kept with the class (and listed in the archive).
@@ -222,7 +223,7 @@ export const CollabBlock = Node.create({
   }),
   parseHTML: () => [{ tag: 'div[data-collab]' }],
   renderHTML: ({ HTMLAttributes }) => ['div', mergeAttributes(HTMLAttributes, { 'data-collab': '' })],
-  addNodeView: () => ReactNodeViewRenderer(CollabView),
+  addNodeView: () => ReactNodeViewRenderer(withRest(CollabView, 'Shared document')),
 });
 
 export const newCollab = () => ({ type: 'collab', attrs: { id: newId(), docKey: newId(), kind: 'doc', title: '', scope: 'group', groupSet: '', modes: ['edit', 'suggest', 'comment'], display: 'expand', download: true, start: null } });

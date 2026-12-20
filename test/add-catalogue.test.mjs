@@ -10,7 +10,7 @@ const target = new URL('./.add-catalogue.mjs', import.meta.url);
 await writeFile(target, built.outputFiles[0].text);
 const cat = await import(target.href);
 await unlink(target);
-const { ADD_GROUPS, ADD_CARDS, ADD_GOTO, realKinds, searchAdds, addName, cardOfKey, everyday } = cat;
+const { ADD_GROUPS, ADD_CARDS, ADD_GOTO, realKinds, startKinds, isStartAs, searchAdds, addName, cardOfKey, everyday } = cat;
 
 test('eight groups, and Teacher development set apart', () => {
   assert.equal(ADD_GROUPS.length, 9);
@@ -60,7 +60,7 @@ test('every card has at least three search words', () => {
 });
 
 test('everyday cards are the eight from the design', () => {
-  assert.deepEqual(everyday('lesson').map((c) => c.name), ['Gap fill', 'Multiple choice', 'Matching', 'Reading text', 'Picture', 'Sound or video', 'Speaking prompt', 'Find someone who']);
+  assert.deepEqual(everyday('lesson').map((c) => c.name), ['Gap', 'Multiple choice', 'Matching', 'Reading text', 'Picture', 'Sound or video', 'Speaking prompt', 'Find someone who']);
 });
 
 const all = new Set(ADD_CARDS.flatMap((c) => realKinds(c).map((k) => k.key)));
@@ -71,9 +71,10 @@ const first = (q, o = {}) => {
 };
 
 test('search finds things by teachers’ words', () => {
-  assert.equal(first('cloze'), 'Gap fill');
+  assert.equal(first('cloze'), 'Gap');
+  assert.equal(first('gap fill'), 'Gap');
   assert.equal(first('listen'), 'Sound or video');
-  assert.equal(first('word bank'), 'Gap fill · with a word bank');
+  assert.equal(first('word bank'), 'Gap · with a word bank');
   assert.equal(first('speaking in pairs'), 'Speaking prompt');
   assert.equal(first('photo'), 'Picture');
   assert.equal(first('text box'), 'Reading text');
@@ -100,12 +101,30 @@ test('Go to rows come only where the host offers them', () => {
 });
 
 test('a kind’s name reads as the card, then the kind', () => {
-  assert.equal(addName('drop'), 'Gap fill · with a word bank');
-  assert.equal(addName('gap'), 'Gap fill');
-  assert.equal(cardOfKey('notgiven')?.name, 'True or false');
+  assert.equal(addName('drop'), 'Gap · with a word bank');
+  assert.equal(addName('gap'), 'Gap');
+  assert.equal(cardOfKey('notgiven')?.name, 'Multiple choice');
+  assert.equal(addName('wordform'), 'Gap · word formation');
+  assert.equal(addName('calendar-pair'), 'Calendar · find a time together');
 });
 
 test('the AI catalogue still lists every element', async () => {
   const src = await readFile(new URL('../src/editor/elementAbout.ts', import.meta.url), 'utf8');
   assert.match(src, /export const ABOUT: Record<string, string> = \{/);
+});
+
+// Look-alikes that make the same element are one entry: a new one offers “Start as” in its bar, and
+// search still finds each old name, going straight to that way of starting.
+test('ways to start an element are no entries of their own, and search finds every old name', () => {
+  const keys = new Set(ADD_CARDS.flatMap((c) => c.kinds.map((k) => k.key).filter(Boolean)));
+  const any = (q) => { const h = searchAdds(q, { has: (k) => keys.has(k) }).hits; return h.map((x) => x.key); };
+  for (const [key, start] of [['lettergap', 'gap'], ['wordform', 'gap'], ['truefalse', 'radio'], ['notgiven', 'radio'], ['calendar-q', 'calendar'], ['calendar-pair', 'calendar'], ['clock', 'clock-show'], ['panels-bubbles', 'panels'], ['b-aims', 'info'], ['b-rule', 'info'], ['b-tip', 'info'], ['flash-flip', 'flashdeck'], ['flash-test', 'flashdeck']]) {
+    assert.ok(isStartAs(key), `${key} starts ${start}`);
+    assert.equal(cardOfKey(key), cardOfKey(start), `${key} is on the card of ${start}`);
+    assert.ok(!realKinds(cardOfKey(key)).some((k) => k.key === key), `${key} is not an entry of its own`);
+    assert.ok(startKinds(cardOfKey(key)).some((k) => k.key === key));
+  }
+  for (const [q, key] of [['word formation', 'wordform'], ['letter gaps', 'lettergap'], ['true or false', 'truefalse'], ['not given', 'notgiven'], ['find a time together', 'calendar-pair'], ['set the time', 'clock'], ['speech bubbles', 'panels-bubbles'], ['lesson aims', 'b-aims'], ['grammar box', 'info'], ['remember', 'b-rule'], ['watch out', 'b-watch']])
+    assert.ok(any(q).slice(0, 3).includes(key), `“${q}” finds ${key}: ${any(q).slice(0, 4)}`);
+  assert.ok(!cardOfKey('flash-race').kinds.find((k) => k.key === 'flash-race').startAs, 'the race stays its own kind');
 });
