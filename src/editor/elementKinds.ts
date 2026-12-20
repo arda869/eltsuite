@@ -38,6 +38,11 @@ export type ElementKind = {
   hasPanel?: (node: PMNode) => boolean;
   /** The bar also shows while the cursor is anywhere inside the element (boxes, tables, lists). */
   within?: boolean;
+  /** Its own bar choices already cover the ways it can start (StartAs), so the bar shows no “Start as”.
+   * `true`: one of its choices covers every way. `{ choice, same }`: the ways go into the select called
+   * `choice`; `same` names the option each way already is, and the rest join that list while the element
+   * is untouched. Picking one of them while untouched starts it that way. */
+  ownStart?: true | { choice: string; same: Record<string, string> };
   /** Settings opens by itself when the element is new and still empty. */
   empty?: (node: PMNode) => boolean;
 };

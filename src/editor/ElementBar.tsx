@@ -7,7 +7,7 @@ import { Chevron } from '../components/Chevron';
 import { Select } from '../components/Select';
 import { BlockMenu, restoreSelection } from './BlockMenu';
 import { DOTS, dragInline } from './nodes';
-import { BAR_EDITORS, ELEMENT_STATE, elementKind, elementName, kindFlag, OPEN_SETTINGS, type ElementProps } from './elementKinds';
+import { BAR_EDITORS, ELEMENT_STATE, elementKind, elementName, kindFlag, OPEN_SETTINGS, type BarChoice, type ElementProps } from './elementKinds';
 export { openElementSettings } from './elementKinds';
 import { presetName, presetsHere, untouchedPreset } from './startAs';
 import './element-bar.css';
@@ -354,6 +354,20 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
   const props: ElementProps = { editor, node, pos, space, update };
   // A new element that is still as it was made can start another way (Gap: word formation).
   const started = untouchedPreset(node);
+  // One control per job: where its own choices cover the ways to start, there is no “Start as”.
+  const own = kind.ownStart;
+  const into = own && own !== true ? own : null;
+  const extra = into && started ? presetsHere(node).filter((p) => !(p.key in into.same)) : [];
+  const startIn = (c: Extract<BarChoice, { type: 'select' }>) => {
+    if (!into || c.label !== into.choice || !started) return c;
+    const way = (v: string) => extra.find((p) => p.key === v)?.key ?? Object.keys(into.same).find((k) => into.same[k] === v && presetsHere(node).some((p) => p.key === k));
+    return {
+      ...c,
+      value: extra.some((p) => p.key === started) ? started : c.value,
+      options: [...c.options, ...extra.map((p) => ({ value: p.key, label: presetName(p.key) }))],
+      set: (v: string) => { const k = way(v); if (k) { if (k !== started) restart(k); } else c.set(v); },
+    };
+  };
   const restart = (key: string) => {
     const made = presetsHere(node).find((p) => p.key === key)?.make();
     const now = editor.state.doc.nodeAt(pos);
@@ -433,7 +447,7 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
         {DOTS}
       </span>
       <span className="el-name">{name}</span>
-      {started && (
+      {started && !own && (
         <span className="el-start">
           <span className="el-start-l" aria-hidden="true">Start as</span>
           <Select className="el-bsel" label="Start as" value={started} options={presetsHere(node).map((p) => ({ v: p.key, label: presetName(p.key) }))} onChange={restart} />
@@ -449,7 +463,7 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
             ))}
           </span>
         ) : c.type === 'select' ? (
-          <Select key={i} className="el-bsel" label={c.label} value={c.value} options={c.options.map((o) => ({ v: o.value, label: o.label }))} onChange={(v) => c.set(v)} />
+          ((s) => <Select key={i} className="el-bsel" label={s.label} value={s.value} options={s.options.map((o) => ({ v: o.value, label: o.label }))} onChange={(v) => s.set(v)} />)(startIn(c))
         ) : (
           <button key={i} type="button" className={'ne-btn' + (c.pressed ? ' on' : '')} aria-pressed={c.pressed} disabled={c.disabled} data-tip={c.tip} onClick={c.run}>
             {c.label}

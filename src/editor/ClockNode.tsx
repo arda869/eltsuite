@@ -190,6 +190,7 @@ export const ClockNode = Node.create({
 export const newClock = (mode: ClockMode) => ({ type: 'clock', attrs: { ...newClockAttrs(mode), id: 'ck' + newId() } });
 
 registerElement('clock', {
+  ownStart: true,
   name: (n) => (clockAttrs(n.attrs).mode === 'set' ? 'Set the time' : 'Clock'),
   choices: ({ node, update }) => {
     const a = clockAttrs(node.attrs);

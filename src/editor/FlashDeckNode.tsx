@@ -42,6 +42,8 @@ export const FlashDeckNode = Node.create({
 export const newFlashDeck = (key = 'flashdeck') => ({ type: 'flashDeck', attrs: { id: 'd' + newId(), deck: null, use: inlineKind(key)?.use ?? DEFAULT_USE } });
 
 registerElement('flashDeck', {
+  // Its ways are chosen in the element itself.
+  ownStart: true,
   name: (n) => inlineLabel((n.attrs.use ?? null) as DeckUse | null),
   choices: ({ editor, node, pos }) => (node.attrs.deck ? [{ type: 'button', label: 'As a learner', pressed: viewState(editor, pos, 'preview') === '1', run: () => elementAct(pos, 'preview') }] : []),
 });

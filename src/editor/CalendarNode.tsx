@@ -229,6 +229,7 @@ export function calendarPaperHtml(attrs: Record<string, unknown>, n?: number): s
 }
 
 registerElement('calendar', {
+  ownStart: true,
   name: 'Calendar',
   choices: ({ node, update }) => {
     const a = calAttrs(node.attrs);
