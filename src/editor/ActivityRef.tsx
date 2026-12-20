@@ -1,4 +1,5 @@
 import { mergeAttributes, Node } from '@tiptap/core';
+import { Glyph } from '../components/CommandIcons';
 import { NodeViewWrapper, ReactNodeViewRenderer, type Editor, type NodeViewProps } from '@tiptap/react';
 import { useEffect, useState } from 'react';
 import { NodeSelection } from '@tiptap/pm/state';
@@ -132,9 +133,5 @@ export const ActivityRefNode = Node.create({
 
 export const insertActivityRef = (editor: Editor) => editor.chain().focus().insertContent({ type: 'activityRef', attrs: { fresh: true } }).run();
 
-export const REF_TOOL_FACE = (
-  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <rect x="3" y="7" width="8" height="10" rx="2" />
-    <path d="M14 12h7M18 8.5l3.5 3.5-3.5 3.5" />
-  </svg>
-);
+// A task number with an arrow: “go to task 2”.
+export const REF_TOOL_FACE = <Glyph icon="refTask" />;

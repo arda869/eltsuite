@@ -1,4 +1,5 @@
 import { Mark, mergeAttributes, Node } from '@tiptap/core';
+import { Glyph } from '../components/CommandIcons';
 import '../lib/extras.css';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps, type Editor } from '@tiptap/react';
 import { usePopPos } from './usePopPos';
@@ -307,10 +308,7 @@ export function SymbolTool({ editor }: { editor: Editor }) {
   return (
     <span className="hl-tool" ref={ref}>
       <button type="button" className={'tool' + (editor.isActive('glabel') ? ' on' : '')} title="Symbols and grammar labels" aria-label="Symbols and grammar labels" onMouseDown={(e) => e.preventDefault()} onClick={() => setOpen((o) => !o)}>
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" aria-hidden="true">
-          <rect x="2" y="2" width="12" height="12" rx="2.5" />
-          <path d="M8 5.2v5.6M5.2 8h5.6" />
-        </svg>
+        <Glyph icon="labels" />
       </button>
       {open && (
         <span className="hl-pop sym-pop" style={popStyle}>

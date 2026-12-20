@@ -6,6 +6,8 @@ import Underline from '@tiptap/extension-underline';
 import Link from '@tiptap/extension-link';
 import Placeholder from '@tiptap/extension-placeholder';
 import { Highlight, HighlightTool } from './Highlight';
+import { Glyph } from '../components/CommandIcons';
+import { FormatKeys } from './formatKeys';
 import { TextColor, TextColorTool } from './TextColor';
 
 // Rich text for teacher notes: bold, italic, underline, colour, highlight, headings, lists, links.
@@ -20,7 +22,7 @@ const B = (label: string, on: boolean, run: () => void, body: React.ReactNode) =
 
 export function NotesEditor({ doc, text, onChange, placeholder, className = '' }: { doc?: JSONContent | null; text: string; onChange: (doc: JSONContent, text: string) => void; placeholder: string; className?: string }) {
   const editor = useEditor({
-    extensions: [StarterKit.configure({ heading: { levels: [3, 4] }, codeBlock: false, code: false }), Underline, Highlight, TextColor, Link.configure({ openOnClick: true, autolink: true }), Placeholder.configure({ placeholder })],
+    extensions: [StarterKit.configure({ heading: { levels: [3, 4] }, codeBlock: false, code: false }), Underline, Highlight, TextColor, FormatKeys, Link.configure({ openOnClick: true, autolink: true }), Placeholder.configure({ placeholder })],
     content: doc ?? textToDoc(text),
     editorProps: { attributes: { role: 'textbox', 'aria-multiline': 'true', 'aria-label': 'Notes' } },
     onUpdate: ({ editor }) => onChange(editor.getJSON(), editor.getText({ blockSeparator: '\n' })),
@@ -35,14 +37,14 @@ export function NotesEditor({ doc, text, onChange, placeholder, className = '' }
   return (
     <div className={'notes-rich ' + className}>
       <div className="notes-tools" role="toolbar" aria-label="Notes formatting">
-        {B('Bold', editor.isActive('bold'), () => editor.chain().focus().toggleBold().run(), <b>B</b>)}
-        {B('Italic', editor.isActive('italic'), () => editor.chain().focus().toggleItalic().run(), <i>I</i>)}
-        {B('Underline', editor.isActive('underline'), () => editor.chain().focus().toggleUnderline().run(), <u>U</u>)}
+        {B('Bold', editor.isActive('bold'), () => editor.chain().focus().toggleBold().run(), <Glyph icon="bold" />)}
+        {B('Italic', editor.isActive('italic'), () => editor.chain().focus().toggleItalic().run(), <Glyph icon="italic" />)}
+        {B('Underline', editor.isActive('underline'), () => editor.chain().focus().toggleUnderline().run(), <Glyph icon="underline" />)}
         <TextColorTool editor={editor} />
         <HighlightTool editor={editor} />
-        {B('Heading', editor.isActive('heading'), () => editor.chain().focus().toggleHeading({ level: 3 }).run(), <span style={{ fontWeight: 600 }}>H</span>)}
-        {B('Bulleted list', editor.isActive('bulletList'), () => editor.chain().focus().toggleBulletList().run(), '•')}
-        {B('Numbered list', editor.isActive('orderedList'), () => editor.chain().focus().toggleOrderedList().run(), '1.')}
+        {B('Heading', editor.isActive('heading'), () => editor.chain().focus().toggleHeading({ level: 3 }).run(), <Glyph icon="heading" />)}
+        {B('Bulleted list', editor.isActive('bulletList'), () => editor.chain().focus().toggleBulletList().run(), <Glyph icon="bulletList" />)}
+        {B('Numbered list', editor.isActive('orderedList'), () => editor.chain().focus().toggleOrderedList().run(), <Glyph icon="numberedList" />)}
         {B(
           'Link',
           editor.isActive('link'),
@@ -51,7 +53,7 @@ export function NotesEditor({ doc, text, onChange, placeholder, className = '' }
             const href = await askText('Link address (https://…)', 'https://', { ok: 'Add link' });
             if (href && /^https?:\/\//.test(href)) editor.chain().focus().extendMarkRange('link').setLink({ href }).run();
           },
-          '↗',
+          <Glyph icon="link" />,
         )}
       </div>
       <EditorContent editor={editor} className="notes-body" />

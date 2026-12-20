@@ -39,7 +39,7 @@ export function useDocumentTools(editor: Editor | null, canFormat: boolean, canR
       e.preventDefault();
       setFindOpen(k === 'h' ? 'replace' : 'find');
     };
-    const root = editor.view.dom.closest('.cd');
+    const root = editor.view.dom.closest('.cd') ?? editor.view.dom.closest('.task-editor');
     root?.addEventListener('keydown', key as EventListener);
     return () => root?.removeEventListener('keydown', key as EventListener);
   }, [editor, canFind]);

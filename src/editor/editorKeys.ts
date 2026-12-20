@@ -23,29 +23,34 @@ export function useEditorKeys(editor: Editor | null, onLink?: () => boolean, mov
         return;
       }
       if (move && e.altKey && !e.metaKey && !e.ctrlKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
-        if (!editor.isEditable) return;
-        const { state } = editor;
-        const index = state.selection.$from.index(0);
-        const doc = state.doc;
-        const j = e.key === 'ArrowUp' ? index - 1 : index + 1;
-        if (j < 0 || j >= doc.childCount) return;
-        e.preventDefault();
-        const a = doc.child(Math.min(index, j));
-        const b = doc.child(Math.max(index, j));
-        let pos = 0;
-        for (let k = 0; k < Math.min(index, j); k++) pos += doc.child(k).nodeSize;
-        const tr = state.tr.replaceWith(pos, pos + a.nodeSize + b.nodeSize, [b, a]);
-        const offset = state.selection.from - (pos + (index < j ? 0 : a.nodeSize));
-        const newStart = index < j ? pos + b.nodeSize : pos;
-        try {
-          tr.setSelection(Selection.near(tr.doc.resolve(Math.max(0, Math.min(tr.doc.content.size, newStart + offset)))));
-        } catch {
-          /* keep the cursor where it lands */
-        }
-        editor.view.dispatch(tr.scrollIntoView());
+        if (moveBlock(editor, e.key === 'ArrowUp' ? -1 : 1)) e.preventDefault();
       }
     };
     dom.addEventListener('keydown', key);
     return () => dom.removeEventListener('keydown', key);
   }, [editor, move]);
+}
+
+// Move the paragraph or box the cursor is in up (-1) or down (1): Alt+↑/↓ and Edit › Move up/down.
+export function moveBlock(editor: Editor, dir: -1 | 1): boolean {
+  if (!editor.isEditable) return false;
+  const { state } = editor;
+  const index = state.selection.$from.index(0);
+  const doc = state.doc;
+  const j = index + dir;
+  if (j < 0 || j >= doc.childCount) return false;
+  const a = doc.child(Math.min(index, j));
+  const b = doc.child(Math.max(index, j));
+  let pos = 0;
+  for (let k = 0; k < Math.min(index, j); k++) pos += doc.child(k).nodeSize;
+  const tr = state.tr.replaceWith(pos, pos + a.nodeSize + b.nodeSize, [b, a]);
+  const offset = state.selection.from - (pos + (index < j ? 0 : a.nodeSize));
+  const newStart = index < j ? pos + b.nodeSize : pos;
+  try {
+    tr.setSelection(Selection.near(tr.doc.resolve(Math.max(0, Math.min(tr.doc.content.size, newStart + offset)))));
+  } catch {
+    /* keep the cursor where it lands */
+  }
+  editor.view.dispatch(tr.scrollIntoView());
+  return true;
 }

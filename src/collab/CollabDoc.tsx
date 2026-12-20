@@ -3,6 +3,10 @@ import '../editor/elementsText';
 import '../editor/elementsMore';
 import { Toast } from '../components/Window';
 import { DocumentMenuBar } from '../components/DocumentMenuBar';
+import { Glyph } from '../components/CommandIcons';
+import { command, commandTip } from '../lib/editorCommands';
+import { clearTextFormatting, textColourItems } from '../editor/formatKeys';
+import { moveBlock } from '../editor/editorKeys';
 import { useDocumentTools } from './DocumentEditingTools';
 import { useAccessibilityCheck } from './AccessibilityPanel';
 import { useLineFocus } from './LineFocus';
@@ -641,8 +645,8 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   const PageBar = () => (
     <OverflowToolbar>
       <span className="pb-g">
-        {B(<SV d="M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />, false, () => editor.chain().focus().undo().run(), `Undo (${keyLabel('Mod+Z')})`, !editor.can().undo())}
-        {B(<SV d="m15 14 5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13" />, false, () => editor.chain().focus().redo().run(), `Redo (${keyLabel('Mod+Shift+Z')})`, !editor.can().redo())}
+        {B(<Glyph icon="undo" size={16} />, false, () => editor.chain().focus().undo().run(), commandTip('undo'), !editor.can().undo())}
+        {B(<Glyph icon="redo" size={16} />, false, () => editor.chain().focus().redo().run(), commandTip('redo'), !editor.can().redo())}
       </span>
       {(
         <span className="pb-g">
@@ -653,27 +657,27 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
         <StyleMenu editor={editor} />
       </span>
       <span className="pb-g">
-        {B(<b>B</b>, editor.isActive('bold'), () => editor.chain().focus().toggleBold().run(), `Bold (${keyLabel('Mod+B')})`)}
-        {B(<i>I</i>, editor.isActive('italic'), () => editor.chain().focus().toggleItalic().run(), `Italic (${keyLabel('Mod+I')})`)}
-        {B(<u>U</u>, editor.isActive('underline'), () => editor.chain().focus().toggleUnderline().run(), `Underline (${keyLabel('Mod+U')})`)}
+        {B(<Glyph icon="bold" size={16} />, editor.isActive('bold'), () => editor.chain().focus().toggleBold().run(), commandTip('bold'))}
+        {B(<Glyph icon="italic" size={16} />, editor.isActive('italic'), () => editor.chain().focus().toggleItalic().run(), commandTip('italic'))}
+        {B(<Glyph icon="underline" size={16} />, editor.isActive('underline'), () => editor.chain().focus().toggleUnderline().run(), commandTip('underline'))}
         <TextColorTool editor={editor} />
         <HighlightTool editor={editor} />
       </span>
       <span className="pb-g">
-        {B(<SV d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01" />, editor.isActive('bulletList'), () => editor.chain().focus().toggleBulletList().run(), 'Bulleted list')}
-        {B(<SV d="M10 6h10M10 12h10M10 18h10M4 5.5h1.5V9M4 9h3M4 14.5a1.5 1.5 0 0 1 3 0c0 1.5-3 2-3 3.5h3" />, editor.isActive('orderedList'), () => editor.chain().focus().toggleOrderedList().run(), 'Numbered list')}
-        {B(<SV d="M4 6.5l1.5 1.5L8 5.5M4 12.5l1.5 1.5L8 11.5M11 7h9M11 13h9M11 19h9M4.5 18.5h3" />, editor.isActive('taskList'), () => editor.chain().focus().toggleTaskList().run(), 'Checklist')}
+        {B(<Glyph icon="bulletList" size={16} />, editor.isActive('bulletList'), () => editor.chain().focus().toggleBulletList().run(), commandTip('bulletList'))}
+        {B(<Glyph icon="numberedList" size={16} />, editor.isActive('orderedList'), () => editor.chain().focus().toggleOrderedList().run(), commandTip('numberedList'))}
+        {B(<Glyph icon="checklist" size={16} />, editor.isActive('taskList'), () => editor.chain().focus().toggleTaskList().run(), commandTip('checklist'))}
         <button type="button" className="ne-btn" data-tip="Alignment" aria-label="Alignment" onMouseDown={(e) => e.preventDefault()} onClick={(e) => openMenuAt(e.currentTarget, (['left', 'center', 'right', 'justify'] as const).map((a) => ({ label: { left: 'Left', center: 'Centre', right: 'Right', justify: 'Justify' }[a], icon: 'align' + a[0].toUpperCase() + a.slice(1), onClick: () => editor.chain().focus().setTextAlign(a).run() })))}>
           <SV d={ALIGN_D[alignNow]} />
         </button>
       </span>
       <span className="pb-g">
-        {B(<UiIcon name="link" size={15} />, editor.isActive('link'), () => setLinkOpen(true), `Link (${keyLabel('Mod+K')})`, editor.state.selection.empty && !editor.isActive('link'))}
-        {B(<UiIcon name="picture" size={15} />, false, () => pickPictures(editor), 'Picture')}
-        {B(<SV d="M4 5h16v14H4zM4 10h16M10 10v9" />, editor.isActive('table'), () => (leaveSelectedNode(editor), editor).chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(), 'Table')}
+        {B(<Glyph icon="link" size={16} />, editor.isActive('link'), () => setLinkOpen(true), commandTip('link', 'Link'), editor.state.selection.empty && !editor.isActive('link'))}
+        {B(<Glyph icon="picture" size={16} />, false, () => pickPictures(editor), 'Picture')}
+        {B(<Glyph icon="table" size={16} />, editor.isActive('table'), () => (leaveSelectedNode(editor), editor).chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(), 'Table')}
       </span>
       <span className="pb-g">
-        {gate('definition') !== 'hide' && B(<span className="ne-def">Aa</span>, editor.isActive('definition'), () => setDefOpen(true), 'Definition: select a word, then add its meaning', editor.state.selection.empty && !editor.isActive('definition'))}
+        {gate('definition') !== 'hide' && B(<Glyph icon="definition" size={16} />, editor.isActive('definition'), () => setDefOpen(true), 'Definition: select a word, then add its meaning', editor.state.selection.empty && !editor.isActive('definition'))}
         {gate('pron') !== 'hide' && <ProsodyTool editor={editor} />}
         {gate('symbols') !== 'hide' && <SymbolTool editor={editor} />}
         {gate('icons') !== 'hide' && <IconTool editor={editor} />}
@@ -797,21 +801,24 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
           { label: 'Document details…', icon: 'info', run: () => { const s = documentStats(editor.getJSON()); void tell(`${s.words} words, ${s.characters} characters (${s.charactersNoSpaces} without spaces), ${s.paragraphs} paragraphs. About ${s.readingMinutes} minutes to read. ${tabs.length} ${tabs.length === 1 ? 'tab' : 'tabs'}. Reference list excluded.`); } },
         ] },
         { label: 'Edit', items: [
-          { label: 'Undo', icon: 'undo', hint: keyLabel('Mod+Z'), disabled: !writing || !editor.can().undo(), run: () => { editor.chain().focus().undo().run(); } },
-          { label: 'Redo', icon: 'redo', hint: keyLabel('Mod+Shift+Z'), disabled: !writing || !editor.can().redo(), run: () => { editor.chain().focus().redo().run(); } },
+          command('undo', () => { editor.chain().focus().undo().run(); }, { disabled: !writing || !editor.can().undo() }),
+          command('redo', () => { editor.chain().focus().redo().run(); }, { disabled: !writing || !editor.can().redo() }),
           'sep',
-          { label: 'Cut', icon: 'cut', hint: keyLabel('Mod+X'), disabled: eff !== 'edit' || editor.state.selection.empty, run: () => void documentClipboard(editor, 'cut') },
-          { label: 'Copy', icon: 'copy', hint: keyLabel('Mod+C'), disabled: viewing || editor.state.selection.empty, run: () => void documentClipboard(editor, 'copy') },
-          { label: 'Paste', icon: 'paste', hint: keyLabel('Mod+V'), disabled: !writing, run: () => void documentClipboard(editor, 'paste') },
-          { label: 'Paste without formatting', icon: 'pastePlain', hint: keyLabel('Mod+Shift+V'), disabled: !writing, run: () => void documentClipboard(editor, 'plain') },
+          command('cut', () => void documentClipboard(editor, 'cut'), { disabled: eff !== 'edit' || editor.state.selection.empty }),
+          command('copy', () => void documentClipboard(editor, 'copy'), { disabled: viewing || editor.state.selection.empty }),
+          command('paste', () => void documentClipboard(editor, 'paste'), { disabled: !writing }),
+          command('pastePlain', () => void documentClipboard(editor, 'plain'), { disabled: !writing }),
           'sep',
-          { label: 'Select all', icon: 'selectAll', hint: keyLabel('Mod+A'), run: () => { editor.chain().focus().selectAll().run(); } },
-          { label: 'Find and replace…', icon: 'find', hint: keyLabel('Mod+F'), keys: ['search', 'whole words', 'wildcards', 'match case'], disabled: viewing, run: documentTools.openFind },
-          { label: 'Replace…', icon: 'find', hint: keyLabel('Mod+H'), keys: ['replace all', 'change every'], disabled: viewing, run: documentTools.openReplace },
+          command('selectAll', () => { editor.chain().focus().selectAll().run(); }),
+          command('find', documentTools.openFind, { disabled: viewing }),
+          command('replace', documentTools.openReplace, { disabled: viewing }),
+          'sep',
+          command('moveUp', () => { editor.commands.focus(); moveBlock(editor, -1); }, { disabled: eff !== 'edit' || locked }),
+          command('moveDown', () => { editor.commands.focus(); moveBlock(editor, 1); }, { disabled: eff !== 'edit' || locked }),
           ...(teacher ? ['sep' as const, { label: 'SuiteScript', icon: 'code', items: [
             { label: tabs.length > 1 ? 'Edit this tab as SuiteScript' : 'Edit the document as SuiteScript', icon: 'code', disabled: eff !== 'edit' || locked || sourceOpen, run: editDocumentAsSuiteScript },
             { label: 'Edit this block as SuiteScript', icon: 'code', disabled: eff !== 'edit' || locked || sourceOpen, run: editBlockAsSuiteScript },
-            { label: 'Copy as SuiteScript', icon: 'copy', hint: keyLabel(keyFor('copy-suite-script')), disabled: viewing, run: () => { editor.commands.focus(); window.dispatchEvent(new Event('ll:copy-suitescript')); } },
+            command('copySuiteScript', () => { editor.commands.focus(); window.dispatchEvent(new Event('ll:copy-suitescript')); }, { disabled: viewing }),
           ] }] : []),
         ] },
         { label: 'View', items: [
@@ -831,16 +838,16 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
           { label: 'Show comments and suggestions', checked: showSide, run: () => setSide(showSide ? 'none' : 'notes') },
           'sep',
           { label: 'Line focus', icon: 'lineFocus', items: ([[0, 'Off'], [1, 'One line'], [3, 'Three lines'], [5, 'Five lines']] as const).map(([n, label]) => ({ label, checked: lineFocus.size === n, keys: ['reading view', 'reading ruler', 'focus', 'read slowly'], run: () => lineFocus.set(n) })) },
-          { label: 'Full screen', icon: 'fullscreen', hint: 'F11', run: () => { const el = document.documentElement; if (document.fullscreenElement) void document.exitFullscreen(); else void el.requestFullscreen?.().catch(() => tell('Your browser didn’t allow full screen. Try F11.')); } },
+          { ...command('fullscreen', () => {}), run: () => { const el = document.documentElement; if (document.fullscreenElement) void document.exitFullscreen(); else void el.requestFullscreen?.().catch(() => tell('Your browser didn’t allow full screen. Try F11.')); } },
         ] },
         { label: 'Insert', items: [
-          { label: 'Picture…', icon: 'picture', disabled: !writing, run: () => pickPictures(editor) },
+          command('picture', () => pickPictures(editor), { disabled: !writing }),
           { label: 'Table', icon: 'table', disabled: !writing, items: tableSizes },
-          { label: 'Link…', icon: 'link', hint: keyLabel('Mod+K'), disabled: !writing || editor.state.selection.empty, run: () => setLinkOpen(true) },
+          command('link', () => setLinkOpen(true), { disabled: !writing || editor.state.selection.empty }),
           ...(canComment ? [{ label: 'Comment', icon: 'comment', disabled: !quote, run: startComment }] : []),
           'sep',
           { label: 'Break', icon: 'breaks', disabled: !writing, items: [
-            { label: 'Page break', icon: 'pageBreak', hint: keyLabel('Mod+Enter'), run: () => { editor.chain().focus().insertContent({ type: 'docPageBreak' }).run(); } },
+            command('pageBreak', () => { editor.chain().focus().insertContent({ type: 'docPageBreak' }).run(); }),
             { label: 'Section break', icon: 'section', run: () => { if (!insertDocumentSection(editor, layout.columns)) void tell('Place the cursor in a top-level paragraph to start a new section.'); } },
             { label: 'Landscape section from here', icon: 'landscape', run: () => { if (insertDocumentSection(editor, 1)) sectionOrientation(editor, 'landscape'); else void tell('Place the cursor in a top-level paragraph to start a landscape section.'); } },
           ] },
@@ -849,36 +856,39 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
             { label: 'Footer', icon: 'headerFooter', keys: ['bottom of every page'], run: () => writeRunning('footer') },
             { label: 'Page numbers', icon: 'pageNumbers', keys: ['number the pages'], run: () => writeRunning('footer') },
           ] },
-          { label: 'Footnote', icon: 'footnote', hint: keyLabel('Mod+Alt+F'), disabled: !writing, run: () => { editor.chain().focus().insertContent({ type: 'footnote', attrs: { text: '' } }).run(); } },
+          { ...command('footnote', () => {}), disabled: !writing, run: () => { editor.chain().focus().insertContent({ type: 'footnote', attrs: { text: '' } }).run(); } },
           { label: 'Table of contents', icon: 'toc', disabled: !writing, run: () => { editor.chain().focus().insertContent({ type: 'toc' }).run(); } },
           { label: 'Tab', icon: 'tab', disabled: eff !== 'edit' || locked, run: () => { openTab(addTab(session.doc, undefined, tabId)); setNavCollapsed(false); } },
           'sep',
           { label: 'Date', icon: 'date', disabled: !writing, run: () => { editor.chain().focus().insertContent({ type: 'dateChip', attrs: { date: today() } }).run(); } },
           { label: 'Person…', icon: 'person', disabled: !writing, run: () => { personTrigger.current = null; const at = editor.view.coordsAtPos(editor.state.selection.from); setPersonAnchor({ left: at.left, top: at.top, bottom: at.bottom }); setPersonOpen(true); } },
           { label: 'Bookmark', icon: 'bookmark', disabled: !writing, run: () => { editor.chain().focus().insertContent({ type: 'bookmark', attrs: { id: newBookmarkId(), label: editor.state.doc.textBetween(editor.state.selection.from, editor.state.selection.to).slice(0, 80) } }).run(); } },
-          { label: 'Special characters…', icon: 'special', disabled: !writing, run: () => setCharsOpen(true) },
+          command('special', () => setCharsOpen(true), { disabled: !writing }),
           { label: 'Horizontal line', icon: 'line', disabled: !writing, run: () => { editor.chain().focus().setHorizontalRule().run(); } },
           ...(profileTeacher ? [{ label: 'Cite a source…', icon: 'cite', disabled: !writing, run: () => setCitationRequest((n) => n + 1) }] : []),
           'sep',
           { label: 'Building blocks', icon: 'building', disabled: !writing, items: BUILDING_BLOCKS.map((b) => ({ label: b.label, icon: 'building', run: () => insertBlock(editor, b.key) })) },
-          { label: 'Everything you can add…', icon: 'elements', disabled: !writing, run: () => setGallery({}) },
+          command('elements', () => setGallery({}), { disabled: !writing }),
         ] },
         { label: 'Format', items: [
           { label: 'Text', icon: 'text', disabled: !writing, items: [
-            { label: 'Bold', icon: 'bold', hint: keyLabel('Mod+B'), run: () => { editor.chain().focus().toggleBold().run(); } },
-            { label: 'Italic', icon: 'italic', hint: keyLabel('Mod+I'), run: () => { editor.chain().focus().toggleItalic().run(); } },
-            { label: 'Underline', icon: 'underline', hint: keyLabel('Mod+U'), run: () => { editor.chain().focus().toggleUnderline().run(); } },
-            { label: 'Strikethrough', icon: 'strike', hint: keyLabel('Mod+Shift+S'), run: () => { editor.chain().focus().toggleStrike().run(); } },
-            { label: 'Superscript', icon: 'superscript', hint: keyLabel('Mod+.'), run: () => { editor.chain().focus().toggleMark('superscript').run(); } },
-            { label: 'Subscript', icon: 'subscript', hint: keyLabel('Mod+,'), run: () => { editor.chain().focus().toggleMark('subscript').run(); } },
+            command('bold', () => { editor.chain().focus().toggleBold().run(); }),
+            command('italic', () => { editor.chain().focus().toggleItalic().run(); }),
+            command('underline', () => { editor.chain().focus().toggleUnderline().run(); }),
+            command('strike', () => { editor.chain().focus().toggleStrike().run(); }),
+            command('superscript', () => { editor.chain().focus().toggleMark('superscript').run(); }),
+            command('subscript', () => { editor.chain().focus().toggleMark('subscript').run(); }),
+            'sep',
+            command('highlight', () => { if (editor.isActive('highlight')) editor.chain().focus().unsetMark('highlight').run(); else editor.chain().focus().setMark('highlight', { color: 'yellow' }).run(); }),
+            { label: 'Text colour', icon: 'textColour', items: textColourItems(editor) },
             'sep',
             { label: 'Bigger text', icon: 'text', run: () => { stepTextSize(editor, 1); } },
             { label: 'Smaller text', icon: 'text', run: () => { stepTextSize(editor, -1); } },
           ] },
           { label: 'Change case', icon: 'changeCase', disabled: !writing || editor.state.selection.empty, items: ([['sentence', 'Sentence case.'], ['lower', 'lowercase'], ['upper', 'UPPERCASE'], ['title', 'Capitalise Each Word']] as const).map(([k, l]) => ({ label: l, icon: 'changeCase', run: () => { changeCase(editor, k); } })) },
           { label: 'Paragraph styles', icon: 'styles', disabled: !writing, items: [
-            { label: 'Normal text', checked: editor.isActive('paragraph'), run: () => { editor.chain().focus().setParagraph().run(); } },
-            ...([1, 2, 3] as const).map((level) => ({ label: `Heading ${level}`, checked: editor.isActive('heading', { level }), hint: keyLabel(`Mod+Alt+${level}`), run: () => { editor.chain().focus().setHeading({ level }).run(); } })),
+            command('normalText', () => { editor.chain().focus().setParagraph().run(); }, { checked: editor.isActive('paragraph') }),
+            ...([1, 2, 3] as const).map((level) => command(`heading${level}`, () => { editor.chain().focus().setHeading({ level }).run(); }, { checked: editor.isActive('heading', { level }) })),
             'sep' as const,
             { label: `Update ${styleLabel()} to match`, icon: 'styles', run: () => updateStyle() },
             { label: 'Reset paragraph styles', icon: 'resetStyles', disabled: !layout.styles || !Object.keys(layout.styles).length, run: () => setLayout({ styles: {} }) },
@@ -898,16 +908,16 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
             { label: currentSpacing(editor).spaceAfter === 0 ? 'Add space after paragraph' : 'Remove space after paragraph', icon: 'lineSpacing', run: () => setSpacing(editor, { spaceAfter: currentSpacing(editor).spaceAfter === 0 ? null : 0 }) },
           ] },
           { label: 'Bullets and numbering', icon: 'bulletList', disabled: !writing, items: [
-            { label: 'Bulleted list', icon: 'bulletList', hint: keyLabel('Mod+Shift+8'), run: () => { editor.chain().focus().toggleBulletList().run(); } },
-            { label: 'Numbered list', icon: 'numberedList', hint: keyLabel('Mod+Shift+7'), run: () => { editor.chain().focus().toggleOrderedList().run(); } },
-            { label: 'Checklist', icon: 'checklist', hint: keyLabel('Mod+Shift+9'), run: () => { editor.chain().focus().toggleTaskList().run(); } },
+            command('bulletList', () => { editor.chain().focus().toggleBulletList().run(); }),
+            command('numberedList', () => { editor.chain().focus().toggleOrderedList().run(); }),
+            command('checklist', () => { editor.chain().focus().toggleTaskList().run(); }),
           ] },
           { label: 'Columns', icon: 'columns', disabled: !writing, items: [1, 2, 3].map((columns) => ({ label: `${columns} ${columns === 1 ? 'column' : 'columns'}`, checked: (Number(editor.getAttributes('docSection').columns) || layout.columns) === columns, run: () => { if (!sectionColumns(editor, columns)) setLayout({ columns }); } })) },
           ...(currentSectionOrientation(editor) !== undefined ? [{ label: 'This section', icon: 'portrait', disabled: !writing, items: (['landscape', 'portrait', null] as const).map((v) => ({ label: v === 'landscape' ? 'Landscape' : v === 'portrait' ? 'Portrait' : 'As the document', checked: currentSectionOrientation(editor) === v, run: () => void sectionOrientation(editor, v) })) }] : []),
           'sep',
-          { label: 'Copy text formatting', icon: 'paintCopy', disabled: !writing, run: documentTools.copyFormatting },
-          { label: 'Apply text formatting', icon: 'paintApply', disabled: !writing || !documentTools.hasFormatting, run: documentTools.applyFormatting },
-          { label: 'Clear text formatting', icon: 'clearFormat', disabled: !writing, run: () => { editor.chain().focus().unsetMark('bold').unsetMark('italic').unsetMark('underline').unsetMark('strike').unsetMark('superscript').unsetMark('subscript').unsetMark('textColor').unsetMark('highlight').unsetMark('fontStyle').run(); } },
+          command('copyFormat', documentTools.copyFormatting, { disabled: !writing }),
+          command('applyFormat', documentTools.applyFormatting, { disabled: !writing || !documentTools.hasFormatting }),
+          command('clearFormat', () => { clearTextFormatting(editor); }, { disabled: !writing }),
         ] },
         { label: 'Tools', items: [
           { label: 'Word count', icon: 'wordCount', run: () => { const s = documentStats(editor.getJSON()); void tell(`Document: ${s.words} words. Selection: ${selWords} words. ${s.characters} characters (${s.charactersNoSpaces} without spaces), ${s.paragraphs} paragraphs. About ${s.readingMinutes} minutes to read. Reference list excluded.`); } },
@@ -944,7 +954,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
         { label: 'Window', items: [
           { label: 'New window', icon: 'newWindow', keys: ['open again', 'side by side', 'second window'], run: () => { window.open(location.href, '_blank', 'noopener'); } },
         ] },
-      ]} help={['sep', { label: 'ELT Suite help', icon: 'help', keys: ['guide', 'how do i', 'support'], run: () => window.dispatchEvent(new Event('elt-open-help')) }]} />}
+      ]} help={['sep', command('help', () => window.dispatchEvent(new Event('elt-open-help')))]} />}
       {layout.styles && <style>{stylesCss(layout.styles, `[data-doc-styles="${docKey.replace(/[^\w-]/g, '')}"] .ProseMirror`, (c) => textColor(c) ?? c, true)}</style>}
       {charsOpen && <SpecialChars onPick={(c) => { editor.chain().focus().insertContent(c).run(); }} onClose={() => setCharsOpen(false)} />}
       {copyToast && <Toast message={copyToast} onDismiss={() => setCopyToast('')} />}
@@ -957,9 +967,9 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
       {writing && page && PageBar()}
       {writing && !page && (
         <div className="ne-bar cd-bar" role="toolbar" aria-label="Formatting">
-          {B('B', editor.isActive('bold'), () => editor.chain().focus().toggleBold().run(), 'Bold')}
-          {B(<i>I</i>, editor.isActive('italic'), () => editor.chain().focus().toggleItalic().run(), 'Italic')}
-          {B(<u>U</u>, editor.isActive('underline'), () => editor.chain().focus().toggleUnderline().run(), 'Underline')}
+          {B(<Glyph icon="bold" size={16} />, editor.isActive('bold'), () => editor.chain().focus().toggleBold().run(), 'Bold')}
+          {B(<Glyph icon="italic" size={16} />, editor.isActive('italic'), () => editor.chain().focus().toggleItalic().run(), 'Italic')}
+          {B(<Glyph icon="underline" size={16} />, editor.isActive('underline'), () => editor.chain().focus().toggleUnderline().run(), 'Underline')}
           <TextColorTool editor={editor} />
           <HighlightTool editor={editor} />
           {gate('heading') !== 'hide' && (

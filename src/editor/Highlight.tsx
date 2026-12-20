@@ -3,6 +3,8 @@ import type { Editor } from '@tiptap/react';
 import { usePopPos } from './usePopPos';
 import { useEffect, useRef, useState } from 'react';
 import { Chevron } from '../components/Chevron';
+import { Glyph } from '../components/CommandIcons';
+import { commandTip } from '../lib/editorCommands';
 
 // Marker-pen highlighting in a few soft colours.
 
@@ -33,14 +35,11 @@ export const Highlight = Mark.create({
   }),
   parseHTML: () => [{ tag: 'mark' }],
   renderHTML: ({ HTMLAttributes }) => ['mark', mergeAttributes(HTMLAttributes, { class: 'hl' }), 0],
+  // Ctrl+Shift+H (⌘⇧H): highlight in yellow, or take the highlight off (the same in every editor).
+  addKeyboardShortcuts() {
+    return { 'Mod-Shift-h': () => (this.editor.isActive('highlight') ? this.editor.commands.unsetMark('highlight') : this.editor.commands.setMark('highlight', { color: 'yellow' })) };
+  },
 });
-
-const PEN = (
-  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="M9.5 2.5l4 4-6 6H3.5v-4z" />
-    <path d="M2 14.5h12" />
-  </svg>
-);
 
 export function Swatches({ editor, onDone, compact }: { editor: Editor; onDone?: () => void; compact?: boolean }) {
   const cur = editor.isActive('highlight') ? (editor.getAttributes('highlight').color as string) : '';
@@ -97,15 +96,12 @@ export function HighlightTool({ editor }: { editor: Editor }) {
       <button
         type="button"
         className={'tool' + (active ? ' on' : '')}
-        title="Highlight"
+        title={commandTip('highlight')}
         aria-label="Highlight"
         onMouseDown={(e) => e.preventDefault()}
         onClick={() => (active ? editor.chain().focus().unsetMark('highlight').run() : editor.chain().focus().setMark('highlight', { color: last }).run())}
       >
-        <span className="ti-row">
-          {PEN}
-          <span className="hl-bar" style={{ background: highlightBg(last) }} />
-        </span>
+        <Glyph icon="highlight" bar={highlightBg(last)} />
       </button>
       <button type="button" className="tool hl-more" aria-label="Highlight colours" onMouseDown={(e) => e.preventDefault()} onClick={() => setOpen((o) => !o)}>
         <Chevron open={open} size={10} />

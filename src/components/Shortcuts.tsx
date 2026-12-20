@@ -19,6 +19,10 @@ const PLACES: Place[] = [
       [['Mod+I'], 'Italic'],
       [['Mod+U'], 'Underline'],
       [['Mod+Shift+S'], 'Strikethrough'],
+      [['Mod+Shift+H'], 'Highlight'],
+      [['Mod+\\'], 'Clear text formatting'],
+      [['Mod+Alt+0'], 'Normal text'],
+      [['Mod+Alt+1', 'Mod+Alt+2', 'Mod+Alt+3'], 'Heading 1, 2 or 3 (a lesson’s Heading is Heading 3)'],
       [['Mod+Shift+8'], 'Bulleted list'],
       [['Mod+Shift+7'], 'Numbered list'],
       [['Tab', 'Shift+Tab'], 'Indent or outdent a list item'],
@@ -27,6 +31,9 @@ const PLACES: Place[] = [
       [['Mod+Shift+Z', 'Mod+Y'], 'Redo'],
       [['Mod+Shift+V'], 'Paste as plain text'],
       [['Mod+K'], 'Link the selected words (lessons and documents)'],
+      [['Mod+F'], 'Find and replace (lessons and documents)'],
+      [['Mod+H'], 'Replace (lessons and documents)'],
+      [['Mod+Enter'], 'Page break (lessons and documents)'],
       [['Alt+Up', 'Alt+Down'], 'Move the paragraph or box up or down (lessons and documents)'],
     ],
   },
@@ -109,7 +116,6 @@ const PLACES: Place[] = [
       [['Mod+Alt+M'], 'Comment on the selected words'],
       [['Tab'], 'Go to the next tab stop (at the start of a line: indent the paragraph)'],
       [['Shift+Tab'], 'Back a tab stop'],
-      [['Mod+Enter'], 'Page break'],
       [['Mod+K'], 'Link the selected words'],
     ],
   },
@@ -178,6 +184,14 @@ function hereFirst(): string {
   return 'go';
 }
 
+// The menus of the editor that is open (a lesson or a Collab document), with their shortcuts as the
+// menus show them: the panel lists them first, so it shows the same entries as the menus.
+type MenuGroup = { title: string; rows: [hint: string, what: string][] };
+let menuGroups: (() => MenuGroup[]) | null = null;
+export function setMenuShortcuts(groups: (() => MenuGroup[]) | null) {
+  menuGroups = groups;
+}
+
 let opener: ((place?: string) => void) | null = null;
 export function openShortcuts(place?: string) {
   opener?.(place);
@@ -240,9 +254,10 @@ export function ShortcutsHost() {
     return () => document.removeEventListener('keydown', key, true);
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!open) return null;
+  const menus: Place[] = (menuGroups?.() ?? []).filter((g) => g.rows.length).map((g) => ({ id: 'menu-' + g.title, title: g.title, rows: g.rows.map(([hint, what]): Row => [[hint], what]) }));
   const all = [...changeable(keys), ...PLACES];
   const first = all.find((p) => p.id === open);
-  const order = first ? [first, ...all.filter((p) => p !== first)] : all;
+  const order = menus.length && (open === 'menus' || open === 'writing' || open === 'documents') ? [...menus, ...all] : first ? [first, ...all.filter((p) => p !== first)] : all;
   return (
     <div className="scrim sc-scrim" onMouseDown={(e) => e.target === e.currentTarget && close()}>
       <div ref={box} className="dialog sc-panel" role="dialog" aria-modal="true" aria-labelledby="sc-title">
