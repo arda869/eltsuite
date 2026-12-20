@@ -18,3 +18,26 @@ export function lessonFonts(origin = '') {
 @font-face { font-family: 'Exam Sans'; src: url('${origin}/fonts/liberation/LiberationSans-BoldItalic.ttf') format('truetype'); font-weight: 700 900; font-style: italic; font-display: block; }
 @font-face { font-family: Kalam; src: url('${origin}/fonts/kalam/kalam-latin-400-normal.woff2') format('woff2'); font-weight: 400; font-display: block; }`;
 }
+
+// White text on the class colour (number discs, page chips, the paper label, the timer) must reach 4.5:1.
+// A light class colour is made darker, step by step, until it does. Used on screen and on paper.
+const lum = (hex: string) => {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
+  if (!m) return 0;
+  const n = parseInt(m[1], 16);
+  const ch = (v: number) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+  return 0.2126 * ch((n >> 16) & 255) + 0.7152 * ch((n >> 8) & 255) + 0.0722 * ch(n & 255);
+};
+export const contrastWithWhite = (hex: string) => 1.05 / (lum(hex) + 0.05);
+export function strongAccent(hex: string | undefined | null): string {
+  const m = /^#?([0-9a-f]{6})$/i.exec(String(hex ?? '').trim());
+  if (!m) return '#975f40';
+  const n = parseInt(m[1], 16);
+  const rgb = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  for (let k = 0; k <= 100; k += 2) {
+    const out = '#' + rgb.map((v) => Math.round(v * (1 - k / 100)).toString(16).padStart(2, '0')).join('');
+    // A little more than 4.5, so rounding in print and on screen never takes it under.
+    if (contrastWithWhite(out) >= 4.6) return out;
+  }
+  return '#000000';
+}
