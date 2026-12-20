@@ -915,10 +915,12 @@ export function TaskEditor({ content, onChange, places = [], classmates = [], cl
       // A slot has no box of its own (display: contents): measure the tool in it.
       const box = (k: HTMLElement) => ((getComputedStyle(k).display === 'contents' ? k.firstElementChild : k) as HTMLElement | null)?.getBoundingClientRect();
       const rows = kids.map(box).filter((b): b is DOMRect => !!b && b.width > 0);
-      const top = rows.length ? Math.min(...rows.map((b) => b.top)) : r.top;
+      // A tool is on a second row when it starts below the bottom of the first row's shortest thing
+      // (a separator is shorter than a tool and sits lower, but is still on the first row).
+      const firstBottom = rows.length ? Math.min(...rows.map((b) => b.bottom)) : r.bottom;
       const over = kids.filter((k) => {
         const b = box(k);
-        return !!b && b.width > 0 && (b.right > r.right - 34 || b.top > top + 6);
+        return !!b && b.width > 0 && (b.right > r.right - 34 || b.top >= firstBottom);
       });
       setToolsOver(over.length > 0);
       // Closed: a tool that only partly fits is hidden, so the row ends cleanly at the arrow.

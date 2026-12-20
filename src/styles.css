@@ -3322,9 +3322,9 @@ textarea.lesson-title { display: block; width: 100%; resize: none; overflow: hid
 /* A field inside the task (an option, a note) takes its task's bar row the same way. */
 .task-editor .instr-wrap[data-over-toolbar] .instr-bar { left: var(--instr-bar-left, -4px); bottom: auto; margin: 0; }
 .task-editor:has(.instr-wrap[data-over-toolbar]:focus-within) > .toolbar { visibility: hidden; }
-/* One height: the bar is 36 px and every control in it 26 px (the colour, symbol and pronunciation tools too). */
+/* One height: the bar is 36 px and every control in it 30 px (the colour, symbol and pronunciation tools too). */
 .instr-bar { flex-wrap: nowrap; height: 36px; box-sizing: border-box; padding-block: 0; }
-.instr-bar .tool, .instr-bar .ne-btn { height: 26px; min-width: 26px; box-sizing: border-box; }
+.instr-bar .tool, .instr-bar .ne-btn { height: 30px; min-width: 30px; box-sizing: border-box; }
 /* Above the field, for cards and squares: no pointer, 8 px from the field. */
 .instr-bar.instr-bar-above { top: auto; bottom: 100%; left: 0; max-width: none; margin: 0 0 8px; }
 .task-instr.rich .task-body, .task-instr.rich .para { padding: 0; margin: 0; font: inherit; color: inherit; }
@@ -4762,8 +4762,12 @@ body.is-resizing-pic, body.is-resizing-pic * { cursor: ew-resize !important; use
 @keyframes ask-up { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
 
 /* The formatting bar stays at the top of the task while you scroll through it */
-.frame-body .task-editor > .toolbar { position: sticky; top: -16px; z-index: 6; margin: -16px -24px 6px; padding: 4px 24px 3px; /* one row: 4 + 28 + 3 + 1 = 36 px */ background: var(--paper); border-bottom: 1px solid var(--hair); }
+.frame-body .task-editor > .toolbar { position: sticky; top: -16px; z-index: 6; margin: -16px -24px 6px; padding: 3px 24px 2px; /* one row: 3 + 30 + 2 + 1 = 36 px */ background: var(--paper); border-bottom: 1px solid var(--hair); }
 @media (max-width: 640px) { .frame-body .task-editor > .toolbar { top: -14px; margin: -14px -16px 6px; padding: 10px 16px 6px; } }
+/* Every tool in a task's bar is 30 px tall (the colour, symbol and pronunciation tools and the arrow too), its icon centred. */
+.task-editor > .toolbar .tool { min-width: 30px; height: 30px; }
+.task-editor > .toolbar .tb-more-tools { width: 30px; height: 30px; }
+.frame-body .task-editor > .toolbar .tb-more-tools { top: 3px; }
 
 /* Opening another task: a soft veil with a loader over the old one */
 .task-frame.is-opening { position: relative; }

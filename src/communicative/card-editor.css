@@ -120,5 +120,5 @@
 .el-rich .cf .instr-bar.instr-bar-above { order: -1; flex-wrap: nowrap; height: 36px; position: static; width: auto; max-width: none; margin: -4px -6px 4px; padding: 0; border: 0; border-bottom: 1px solid var(--hair); border-radius: 0; box-shadow: none; overflow-x: auto; scrollbar-width: none; }
 .el-rich .cf .instr-bar.instr-bar-above::-webkit-scrollbar { display: none; }
 .el-rich .cf strong, .cf.el-field-box strong { font-weight: 700; }
-.el-rich .cf .instr-bar .ne-btn, .el-rich .cf .instr-bar .tool { width: 26px; min-width: 26px; padding: 0; }
+.el-rich .cf .instr-bar .ne-btn, .el-rich .cf .instr-bar .tool { width: 30px; min-width: 30px; padding: 0; }
 .el-rich .cf .instr-bar.instr-bar-above { gap: 0; }

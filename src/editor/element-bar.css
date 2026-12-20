@@ -1,18 +1,19 @@
 /* One bar and one Settings panel for every element in a task (src/editor/ElementBar.tsx).
-   The bar is built like the instruction's bar (.instr-bar): 36 px tall, 26 px buttons, no pointer. */
-.el-bar { width: max-content; max-width: calc(100vw - 16px); position: fixed; z-index: 61; box-sizing: border-box; display: flex; align-items: center; gap: 2px; height: 36px; padding: 4px; border: 1px solid var(--hair-strong); border-radius: 10px; background: var(--paper); box-shadow: 0 4px 16px rgba(30, 26, 20, .12); font: 400 12px var(--sans); color: var(--ink); white-space: nowrap; overflow-x: auto; scrollbar-width: none; }
+   The bar is built like the instruction's bar (.instr-bar): 36 px tall, 30 px buttons, no pointer
+   (1 px border + 2 px + 30 px + 2 px + 1 px = 36 px). */
+.el-bar { width: max-content; max-width: calc(100vw - 16px); position: fixed; z-index: 61; box-sizing: border-box; display: flex; align-items: center; gap: 2px; height: 36px; padding: 2px; border: 1px solid var(--hair-strong); border-radius: 10px; background: var(--paper); box-shadow: 0 4px 16px rgba(30, 26, 20, .12); font: 400 12px var(--sans); color: var(--ink); white-space: nowrap; overflow-x: auto; scrollbar-width: none; }
 .el-bar::-webkit-scrollbar { display: none; }
-.el-bar .ne-btn { height: 26px; min-width: 26px; padding: 0 8px; display: inline-flex; align-items: center; justify-content: center; gap: 4px; flex: none; border-radius: 6px; font: 600 12px var(--sans); color: var(--muted); }
+.el-bar .ne-btn { height: 30px; min-width: 30px; padding: 0 8px; display: inline-flex; align-items: center; justify-content: center; gap: 4px; flex: none; border-radius: 6px; font: 600 12px var(--sans); color: var(--muted); }
 .el-bar .ne-btn:hover:not(:disabled) { background: var(--surface); color: var(--ink); }
 .el-bar .ne-btn.on { background: var(--tint, var(--surface)); color: var(--accent-text, var(--ink)); }
 .el-bar .ne-btn:disabled { opacity: .4; cursor: default; }
-.el-grip { flex: none; display: inline-grid; place-items: center; width: 22px; height: 26px; border-radius: 6px; color: var(--soft); cursor: grab; touch-action: none; }
+.el-grip { flex: none; display: inline-grid; place-items: center; width: 22px; height: 30px; border-radius: 6px; color: var(--soft); cursor: grab; touch-action: none; }
 .el-grip:hover, .el-grip:focus-visible { background: var(--surface); color: var(--ink); }
 .el-name { flex: none; padding: 0 8px 0 4px; font-weight: 700; color: var(--ink); }
-.el-bseg { flex: none; display: inline-flex; align-items: center; gap: 1px; height: 26px; border-radius: 7px; background: var(--surface); }
+.el-bseg { flex: none; display: inline-flex; align-items: center; gap: 1px; height: 30px; border-radius: 7px; background: var(--surface); }
 .el-bseg .ne-btn { font-weight: 500; }
 .el-bseg .ne-btn.on { background: var(--paper); color: var(--ink); font-weight: 700; box-shadow: 0 1px 2px rgba(51, 48, 44, .14); }
-.el-bar .sel.el-bsel { flex: none; height: 26px; min-height: 26px; padding: 0 8px; border-radius: 6px; font-size: 12px; }
+.el-bar .sel.el-bsel { flex: none; height: 30px; min-height: 30px; padding: 0 8px; border-radius: 6px; font-size: 12px; }
 .el-settings .ui-chevron { margin-left: 2px; }
 .el-more { font-size: 16px !important; letter-spacing: .04em; }
 .el-bar .el-toggle.on { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent-text, var(--accent)); }
@@ -48,7 +49,7 @@
 .ipa-chip.is-editing .ipa-input input { box-sizing: content-box; height: 1.4em; min-width: 4ch; border: 0; padding: 0 2px; background: transparent; font: 1em var(--ipa-font, var(--serif)); color: var(--ink); outline: none; }
 .ipa-keys { box-sizing: border-box; width: 440px; max-width: calc(100vw - 16px); padding: 12px; border: 1px solid var(--hair-strong); border-radius: 12px; background: var(--paper); box-shadow: 0 10px 30px rgba(30, 26, 20, .16); font-family: var(--sans); line-height: 1.3; }
 .el-panel .el-swatches { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.el-panel .el-swatches .hl-sw, .el-panel .el-swatches .hl-none { width: 28px; height: 28px; }
+.el-panel .el-swatches .hl-sw, .el-panel .el-swatches .hl-none { width: 30px; height: 30px; }
 /* A phonemic chart is a block: on a line of its own, full width. */
 .ph-chart-node { display: block; }
 .stress-chip.is-editing { border-bottom: 1.5px solid var(--accent); background: var(--surface); }
