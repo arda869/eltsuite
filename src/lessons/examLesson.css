@@ -72,7 +72,8 @@
 .task-frame[data-lesson-style='exam'] .mcq-node::before,
 .task-frame[data-lesson-style='exam'] .gap-node::before,
 .task-frame[data-lesson-style='exam'] .choice-node::before,
-.task-frame[data-lesson-style='exam'] .drop-node::before {
+.task-frame[data-lesson-style='exam'] .drop-node::before,
+.task-frame[data-lesson-style='exam'] .ProseMirror p[data-qn-lead]::before {
   color: var(--exam-blue);
   font-family: var(--exam-face);
   font-weight: 800;

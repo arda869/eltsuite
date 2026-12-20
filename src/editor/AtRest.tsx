@@ -1,6 +1,7 @@
 import { NodeViewContent, NodeViewWrapper, type NodeViewProps } from '@tiptap/react';
 import { NodeSelection, TextSelection } from '@tiptap/pm/state';
 import { undoDepth } from '@tiptap/pm/history';
+import { numberFromDecorations, type NumberSpec } from './questionNumbering';
 import { useEffect, useLayoutEffect, useRef, useState, type ComponentType, type ReactElement } from 'react';
 
 // In a Collab document a question shows how it prints whenever you are not working on it. Click it
@@ -60,14 +61,17 @@ const inCollab = (p: NodeViewProps) => !!(p.editor.view.dom as HTMLElement).clos
 const inLesson = (p: NodeViewProps) => !!(p.editor.view.dom as HTMLElement).closest?.('.lesson-task-surface');
 
 // The learner's view of one question, with its answers, drawn by the same renderer learners use.
-type Screen = (content: NodeViewProps['node']) => ReactElement;
+// Its number is its number in the whole task (src/editor/questionNumbering.ts), not 1 on its own.
+type Screen = (content: NodeViewProps['node'], at: NumberSpec | null) => ReactElement;
 let screenCache: Promise<Screen> | null = null;
 function screenView() {
   // Shared parts (a board, a shared document, activities) show on their own, not live: nothing is made
   // or joined while the teacher is only looking.
-  screenCache ??= Promise.all([import('../components/TaskRenderer'), import('../lib/questions'), import('../communicative/LocalActivity')]).then(([{ TaskRenderer }, { splitKey }, { LocalActivityMode }]) => (node: NodeViewProps['node']) => {
+  screenCache ??= Promise.all([import('../components/TaskRenderer'), import('../lib/questions'), import('../communicative/LocalActivity')]).then(([{ TaskRenderer }, { splitKey }, { LocalActivityMode }]) => (node: NodeViewProps['node'], at: NumberSpec | null) => {
     const { content, key } = splitKey({ type: 'doc', content: [node.toJSON()] }, true);
-    return <LocalActivityMode.Provider value={true}><TaskRenderer content={content} responses={{}} revealed={key} disabled teacher reviewAllParts /></LocalActivityMode.Provider>;
+    const id = node.attrs?.id as string | undefined;
+    const numberAs = id && at ? { [id]: { n: at.qnN, listed: at.qnListed, sub: at.qnSub || undefined } } : undefined;
+    return <LocalActivityMode.Provider value={true}><TaskRenderer content={content} responses={{}} revealed={key} disabled teacher reviewAllParts numberAs={numberAs} /></LocalActivityMode.Provider>;
   });
   return screenCache;
 }
@@ -217,7 +221,7 @@ export function withRest(View: ComponentType<NodeViewProps>, label: string, { ho
               at.current = { x: e.clientX, y: e.clientY, text: words?.textContent?.trim() ?? '' }; open(); } }}
           onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } }}
         >
-          {lesson && screen ? <div className="ar-screen" aria-hidden="true">{screen(p.node)}</div> : sheet && <Paper sheet={sheet} />}
+          {lesson && screen ? <div className="ar-screen" aria-hidden="true">{screen(p.node, numberFromDecorations(p.decorations))}</div> : sheet && <Paper sheet={sheet} />}
         </div>
         {holdsContent && <NodeViewContent className="ar-held" hidden />}
       </NodeViewWrapper>

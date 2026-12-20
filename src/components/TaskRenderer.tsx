@@ -70,6 +70,7 @@ import { RichAnswer } from './RichAnswer';
 import { BoxFrame, type BoxAttrs } from '../editor/TextBox';
 import { drawnCards, isAnswered, normalise, pickState, questionIds, scoreQuestion, splitKey, splitWords, textOf, type AnswerKey, type PickState, type Response, type Responses } from '../lib/questions';
 import { PickStage, type PickLook } from './PickStage';
+import { NUMBERED_TYPES, numberQuestions, paragraphLead, questionLeads, readOnlyClock } from '../lib/questionNumbers';
 import type { SharedPick } from '../lib/picks';
 import type { SentFeedback } from '../lib/feedback';
 
@@ -110,6 +111,7 @@ type Props = {
   writingReview?: { anns: Annotation[]; corrections: Record<string, Correction>; codes: Code[]; onResubmit: (qid: string) => void };
   liveHere?: boolean; // learners: the teacher is teaching this lesson now
   asExample?: boolean; // an example question, shown answered and numbered 0
+  numberAs?: Record<string, { n: number; listed?: boolean; sub?: string }>; // a question's number in the whole task, when only part of it is drawn (the lesson editor)
   reviewAllParts?: boolean; // author review: inspect every part without changing learner progression
 };
 
@@ -211,10 +213,8 @@ function useNarrow() {
 }
 const questionsIn = (n: JSONContent): string[] => [...(n.attrs?.id && QTYPES.includes(n.type ?? '') && !readOnlyClock(n) ? [n.attrs.id as string] : []), ...(n.content ?? []).flatMap(questionsIn)];
 
-const QTYPES = ['gap', 'mcq', 'choice', 'match', 'dropgap', 'order', 'writing', 'pq', 'clock', 'calendar'];
-// A clock that only shows a time is something to read, not a question.
-// A clock to read, or a calendar to read, is not a question and takes no number (as on paper).
-const readOnlyClock = (n: JSONContent) => (n.type === 'clock' && n.attrs?.mode === 'show') || (n.type === 'calendar' && (n.attrs?.mode ?? 'read') === 'read');
+const QTYPES = NUMBERED_TYPES;
+// A clock to read, or a calendar to read, is not a question and takes no number (as on paper): readOnlyClock.
 /** How many numbered questions a task has, counted as the renderer numbers them (a matching counts each row). */
 export function questionCount(content: JSONContent | null | undefined): number {
   let n = 0;
@@ -230,7 +230,7 @@ export function questionCount(content: JSONContent | null | undefined): number {
 }
 // Reflection blocks are answered but not numbered.
 
-export function TaskRenderer({ content: contentIn, responses: responsesIn, onChange, results: resultsIn, checkedQuestionIds, checkedSubTasks, checkingSubTask, onCheckSubTask, disabled, hideAnswers, layout = 'single', colScroll = 'separate', revealed: revealedIn, flags, onToggleFlag, shared, onSharedDraw, onSharedReset, teacher, onOpenTask, onOpenNotebook, taskState, classmates, selfId, received, classId, itemId, taskId, boardMe, teacherMarks, writingReview, liveHere, asExample, reviewAllParts }: Props) {
+export function TaskRenderer({ content: contentIn, responses: responsesIn, onChange, results: resultsIn, checkedQuestionIds, checkedSubTasks, checkingSubTask, onCheckSubTask, disabled, hideAnswers, layout = 'single', colScroll = 'separate', revealed: revealedIn, flags, onToggleFlag, shared, onSharedDraw, onSharedReset, teacher, onOpenTask, onOpenNotebook, taskState, classmates, selfId, received, classId, itemId, taskId, boardMe, teacherMarks, writingReview, liveHere, asExample, numberAs, reviewAllParts }: Props) {
   const offlineActivity = useContext(LocalActivityMode);
   // A coursebook's own numbers before gaps are left out: we number the questions.
   const content = useMemo(() => intonRunsDeep(dropSourceNumbers(contentIn)), [contentIn]);
@@ -301,16 +301,8 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
   const inPen = (id: string) => !!penKey?.[id] && penKey[id].kind !== 'writing';
   const pf = (id: string) => (inPen(id) ? ' pen-fill' : '');
 
-  // Numbering: 1, 2… in reading order; matching uses one number per row. It is decided the same way
-  // as on paper (src/lib/worksheet.ts): a question alone in a numbered line takes the line's number,
-  // two or more in one numbered line are its a, b, c, and a task with one question needs no number.
-  let n = 0;
-  const numbers: Record<string, number> = {};
-  const listed = new Set<string>();
-  const subOf: Record<string, string> = {};
-  // Questions whose number is drawn at the start of their sentence (see 'paragraph').
-  const leadNum = new Set<string>();
-  let hasExample = false;
+  // Numbering: the same as on paper and in the editor (src/lib/questionNumbers.ts). Only the cards
+  // of a random pick that were drawn are numbered, in the order they were drawn.
   // A pick played together uses the class pile; otherwise this person's own draws.
   const sharedOn = (node: JSONContent) => node.attrs?.play === 'class' && !!shared;
   const pickOf = (node: JSONContent): PickState => {
@@ -318,60 +310,17 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
     if (sharedOn(node)) return { h: shared?.[id]?.h ?? [], b: shared?.[id]?.b ?? [] };
     return pickState(responses[id]);
   };
-  // line: the questions of the numbered line being read, if any.
-  const walk = (node: JSONContent, inOl: boolean, line?: string[]) => {
-    if (node.type === 'listItem' && inOl) {
-      const ids: string[] = [];
-      node.content?.forEach((c) => walk(c, false, ids));
-      if (ids.length === 1) listed.add(ids[0]);
-      else if (ids.length > 1) ids.forEach((qid, k) => (subOf[qid] = LETTERS[k % LETTERS.length]));
-      return;
-    }
-    const childOl = node.type === 'orderedList' ? true : node.type === 'bulletList' ? false : inOl;
-    if (node.type === 'randomPick') {
-      // Only drawn cards are numbered, in the order they were drawn.
-      for (const i of drawnCards(pickOf(node) as unknown as Response)) if (node.content?.[i]) walk(node.content[i], childOl, line);
-      return;
-    }
-    if (node.attrs?.example && QTYPES.includes(node.type ?? '')) hasExample = true;
-    if (node.attrs?.id && !node.attrs.example && QTYPES.includes(node.type ?? '') && !(node.type === 'pq' && node.attrs.kind === 'speaking') && !readOnlyClock(node)) {
-      numbers[node.attrs.id] = asExample ? 0 : n + 1;
-      if (!asExample) n += node.type === 'match' ? Math.max(1, (node.attrs.left ?? node.attrs.pairs ?? []).length) : node.type === 'pq' && node.attrs.kind === 'matching' ? Math.max(1, (node.attrs.data?.statements ?? []).length) : 1;
-      line?.push(node.attrs.id);
-    }
-    node.content?.forEach((c) => walk(c, childOl, line));
-  };
-  if (content) walk(content, false);
-  // A separate paragraph may hold only the stacked choices. Put its question number
-  // beside the preceding question sentence rather than on a line of its own.
-  const leadByParagraph = new WeakMap<JSONContent, string>();
-  const followingChoiceIds = new Set<string>();
-  const hasPrompt = (node: JSONContent) => node.type === 'paragraph'
-    && !!node.content?.some(child => child.type === 'text' && !!child.text?.trim())
-    && !node.content?.some(child => !!child.attrs?.id && QTYPES.includes(child.type ?? ''));
-  const loneStackedChoice = (node: JSONContent) => {
-    if (node.type !== 'paragraph') return null;
-    const meaningful = (node.content ?? []).filter(child => child.type !== 'text' || !!child.text?.trim());
-    return meaningful.length === 1 && meaningful[0].type === 'choice'
-      && meaningful[0].attrs?.display === 'radio' && !meaningful[0].attrs?.example
-      ? String(meaningful[0].attrs?.id ?? '') : null;
-  };
-  const pairQuestionParagraphs = (node: JSONContent) => {
-    const children = node.content ?? [];
-    children.forEach((child, index) => {
-      const id = loneStackedChoice(child);
-      const previous = children[index - 1];
-      if (id && previous && hasPrompt(previous)) {
-        leadByParagraph.set(previous, id);
-        followingChoiceIds.add(id);
-      }
-      pairQuestionParagraphs(child);
-    });
-  };
-  if (content) pairQuestionParagraphs(content);
-  // One question in the whole task: nothing to tell apart, so no number.
-  const numbered = Object.keys(numbers);
-  if (!asExample && !hasExample && numbered.length === 1 && n === 1 && !subOf[numbered[0]]) listed.add(numbered[0]);
+  const numbering = numberQuestions(content, { asExample, cards: (node) => drawnCards(pickOf(node) as unknown as Response) });
+  // The lesson editor draws one question at a time, with its number in the whole task.
+  if (numberAs) for (const [qid, at] of Object.entries(numberAs)) {
+    numbering.numbers[qid] = at.n;
+    if (at.listed) numbering.listed.add(qid); else numbering.listed.delete(qid);
+    if (at.sub) numbering.subOf[qid] = at.sub; else delete numbering.subOf[qid];
+  }
+  const { numbers, listed, subOf } = numbering;
+  // Questions whose number is drawn at the start of their sentence (see 'paragraph').
+  const leadNum = new Set<string>();
+  const leads = questionLeads(content);
 
   // Words already placed in drag-and-drop gaps.
   const placedWords: string[] = [];
@@ -1008,12 +957,10 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
       case 'paragraph': {
         // A question whose options are listed under it (multiple choice as a list, true or false…):
         // its number goes at the start of the question, as on paper, not beside the options.
-        const qs = (node.content ?? []).filter((c) => c.attrs?.id && QTYPES.includes(c.type ?? '') && !c.attrs.example);
-        const localLead = qs.length === 1 && qs[0].type === 'choice' && (qs[0].attrs?.display ?? 'dropdown') === 'radio' ? String(qs[0].attrs!.id) : '';
-        const lead = leadByParagraph.get(node) ?? (followingChoiceIds.has(localLead) ? '' : localLead);
+        const { lead, follows } = paragraphLead(node, leads);
         if (lead) leadNum.add(lead);
         return (
-          <div key={key} className={'para' + (lead ? ' q-lead' : '') + (followingChoiceIds.has(localLead) ? ' q-follow' : '')} data-bk={key}>
+          <div key={key} className={'para' + (lead ? ' q-lead' : '') + (follows ? ' q-follow' : '')} data-bk={key}>
             <p style={{ textAlign: node.attrs?.textAlign || undefined, marginInlineStart: node.attrs?.indent ? `${Math.max(0, Math.min(8, Number(node.attrs.indent))) * 12.7}mm` : undefined }}>{lead && num(lead)}{kids()}</p>
             {notesFor(node)}
           </div>

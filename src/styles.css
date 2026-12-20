@@ -560,9 +560,15 @@ a.btn.primary { color: #ffffff; }
 .doc .ProseMirror .gap-node.drop-node { counter-increment: q; }
 
 .doc .ProseMirror .q-block { counter-increment: q var(--rows, 1); }
+/* In a task editor each question has its number in the whole task (data-qn and --qn, src/editor/questionNumbering.ts),
+   the same as learners see: '' for none, a, b in a numbered line. The counter above is for other editors. */
+.doc .ProseMirror [data-qn] > :is(.gap-node, .choice-node, .drop-node, .mcq-node)::before { content: var(--qn); }
+.doc .ProseMirror [data-qn=''] > :is(.gap-node, .choice-node, .drop-node, .mcq-node)::before { content: none; }
+/* A question with its options listed under it: its number at the start of its sentence, as learners see it. */
+.doc .ProseMirror p[data-qn-lead]::before { content: attr(data-qn-lead); font-family: var(--sans); font-weight: 600; color: var(--accent-text); margin: 0 3px 0 1px; }
 
 /* Raised numbers that stay raised inside flex rows and when selected */
-.q-num, .doc .ProseMirror .gap-node::before, .doc .ProseMirror .choice-node::before, .doc .ProseMirror .drop-node::before {
+.q-num, .doc .ProseMirror .gap-node::before, .doc .ProseMirror .choice-node::before, .doc .ProseMirror .drop-node::before, .doc .ProseMirror p[data-qn-lead]::before {
   vertical-align: baseline !important; position: relative; top: -0.55em; line-height: 1 !important; font-size: 0.75em !important;
 }
 .inline-choice > .q-num { align-self: flex-start; top: -0.1em; }

@@ -389,7 +389,9 @@
    (src/lib/olNumbers.ts). A list the teacher started at a number keeps it. */
 .task-body ol > li::marker,
 .doc .ProseMirror ol > li::marker { font-family: Karla, var(--sans), sans-serif; font-weight: 700; font-size: .88em; color: var(--accent-text); }
-.doc .ProseMirror { counter-reset: tq; }
+/* Both counters start here: q for the questions (src/styles.css), tq for numbered lines. Naming only
+   one would drop the other, and every question would count from 1 again. */
+.doc .ProseMirror { counter-reset: q tq; }
 .doc .ProseMirror > ol:not([start]):not([type='a']):not([type='A']):not([type='i']):not([type='I']) { list-style: none; counter-reset: none; }
 .doc .ProseMirror > ol:not([start]):not([type='a']):not([type='A']):not([type='i']):not([type='I']) > li { counter-increment: tq; position: relative; }
 .doc .ProseMirror > ol:not([start]):not([type='a']):not([type='A']):not([type='i']):not([type='I']) > li::before { content: counter(tq) '.'; position: absolute; right: calc(100% + .5em); top: 0; font-family: Karla, var(--sans), sans-serif; font-weight: 700; font-size: .88em; line-height: inherit; padding-top: .12em; color: var(--accent-text); }
