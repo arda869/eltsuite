@@ -7648,6 +7648,8 @@ input.dg-cell-label:focus { outline: none; }
 .task-editor > .toolbar { padding-left: 10px; padding-right: 10px; margin-bottom: 10px; }
 .pd-note .task-editor .toolbar { padding: 8px 14px 10px; margin-bottom: 8px; }
 .chat-editor .task-editor > .toolbar { padding-left: 6px; margin-bottom: 4px; }
+/* The arrow for the rest of the tools sits in the tools' row: 30 px, level with them. */
+.chat-editor .task-editor > .toolbar .tb-more-tools { top: 0; }
 .tool .ti-h { font-weight: 700; }
 .pz-i.pz-class { background: var(--accent); }
 
