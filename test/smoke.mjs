@@ -2836,6 +2836,93 @@ const J = {
     if(s.errors.length)throw Error(s.errors.join('; '));
     return s;
   },
+  'Lesson editor: an instruction’s links use the task’s Link button and panel, learners follow them, and paper prints their words': async (b) => {
+    const s=await session(b);const p=s.p,demo=s.demo;
+    const ids=await p.evaluate(async(d)=>{
+      const fs=await import('/test/mock/firestore.ts'),{addTask}=await import('/src/lib/tasks.ts');
+      const prefix=`classes/${d.classId}/items/${d.itemId}/tasks/`,store=JSON.parse(localStorage.getItem('mockfs'));
+      for(const k of Object.keys(store))if(k.startsWith(prefix))await fs.deleteDoc(fs.doc({},k));
+      const P=(...c)=>({type:'paragraph',content:c}),T=t=>({type:'text',text:t});
+      const warm=await addTask(d.classId,d.itemId,0,'task',{title:'Warm-up',instructions:'Talk with a partner.',content:{type:'doc',content:[P(T('What did you do at the weekend?'))]}});
+      const read=await addTask(d.classId,d.itemId,1,'task',{title:'Reading',instructions:'Read the text. Then go back to the warm-up and see the BBC page.',content:{type:'doc',content:[P(T('Sam went to the '),{type:'text',text:'museum',marks:[{type:'link',attrs:{href:'https://example.org/museum'}}]},T(' on Saturday.'))]}});
+      return {warm,read};
+    },demo);
+    await p.goto(`${BASE}/class/${demo.classId}/lesson/${demo.itemId}`);
+    await p.locator('.task-list .task-row').nth(1).click();
+    const instr=p.locator('.frame-head .instr-wrap .ProseMirror').first();await instr.waitFor();await instr.click();
+    // The same Link button as the task's own bar: one control per job.
+    const NAME='Link the selected words to another task or a web page';
+    const faces=await p.evaluate((name)=>[`.frame-head .instr-bar [aria-label="${name}"]`,`.task-editor > .toolbar [aria-label="${name}"]`].map(s=>document.querySelector(s)?.querySelector('svg')?.outerHTML??null),NAME);
+    if(!faces[0])throw Error('The instruction bar has no Link button');
+    if(faces[1]&&faces[0]!==faces[1])throw Error('The instruction’s Link button is not the task’s Link button');
+    const pick=(w)=>instr.evaluate((el,w)=>{const ed=el.editor;let at=-1;ed.state.doc.descendants((n,pos)=>{if(at<0&&n.isText&&n.text.includes(w))at=pos+n.text.indexOf(w);});ed.chain().focus().setTextSelection({from:at,to:at+w.length}).run();},w);
+    const bar=p.locator('.frame-head .instr-bar').first(),pop=p.getByRole('dialog',{name:'Link'});
+    await pick('the warm-up');await bar.getByRole('button',{name:NAME}).click();await pop.waitFor();
+    await pop.locator('.link-item',{hasText:'Warm-up'}).click();
+    await pick('the BBC page');await bar.getByRole('button',{name:NAME}).click();await pop.waitFor();
+    await pop.getByRole('tab',{name:'A web page'}).click();
+    await pop.getByLabel('Web address').fill('https://www.bbc.co.uk/learningenglish');
+    await pop.getByRole('button',{name:'Add link'}).click();
+    const where={c:demo.classId,i:demo.itemId,t:ids.read};
+    await p.waitForFunction(({c,i,t})=>{const s=JSON.stringify(JSON.parse(localStorage.getItem('mockfs'))[`classes/${c}/items/${i}/tasks/${t}`]?.instrDoc??{});return s.includes('"lessonLink"')&&s.includes('bbc.co.uk');},where,{timeout:10000}).catch(()=>{throw Error('The instruction’s links were not saved');});
+    // On paper the links print as their words, as links in the task do.
+    const paper=await p.evaluate(async({c,i,t})=>{
+      const task=JSON.parse(localStorage.getItem('mockfs'))[`classes/${c}/items/${i}/tasks/${t}`];
+      const {flattenTask}=await import('/src/lib/worksheet.ts'),{worksheetHtml}=await import('/src/lib/worksheetHtml.ts');
+      const ws=flattenTask({...task,id:t});
+      const html=worksheetHtml('Lesson',[{kind:'task',task:ws}],{header:true,key:false,notes:false,paper:'A4',columns:1,accent:'#13579b',className:'Demo class',origin:location.origin});
+      const head=html.match(/<span class="ex-text">([\s\S]*?)<\/span><\/div><div class="ex-body">/)?.[1]??'';
+      return {words:head.replace(/<[^>]+>/g,''),anchors:(head.match(/<a\b/g)||[]).length,rich:!!ws.instrRuns};
+    },where);
+    if(!paper.rich||paper.words.trim()!=='Read the text. Then go back to the warm-up and see the BBC page.')throw Error('The instruction prints as: '+paper.words);
+    if(paper.anchors)throw Error('The instruction’s links print as links, not as their words');
+    // Learners follow a link to another task from the instruction, as from the task.
+    await p.goto(`${BASE}/dev.html?as=Mia`);
+    await p.waitForFunction(async()=>!!window.__mockReady&&(await window.__mockReady,sessionStorage.getItem('mockuid')!=='teacher1'));
+    await p.goto(`${BASE}/learn/${demo.itemId}`);
+    await p.locator('.task-row',{hasText:'Reading'}).first().click();
+    const link=p.locator('.frame-head .task-instr .lesson-link').first();await link.waitFor();
+    if(await link.isDisabled())throw Error('A learner can’t follow the link in the instruction');
+    if(await p.locator('.frame-head .task-instr a.web-link').getAttribute('href')!=='https://www.bbc.co.uk/learningenglish')throw Error('The instruction’s web link is not shown to learners');
+    await link.click();
+    await p.locator('.frame-head .task-title',{hasText:'Warm-up'}).waitFor({timeout:5000}).catch(()=>{throw Error('The instruction’s link did not open the Warm-up task');});
+    return s;
+  },
+  'Lesson editor: Backspace and Ctrl+Backspace around gaps, choices, pictures, symbols, lists, tables and selected parts, in the task and its instruction, raise no error': async (b) => {
+    const s=await session(b);const p=s.p,demo=s.demo;
+    await p.evaluate(async(d)=>{
+      const fs=await import('/test/mock/firestore.ts'),{addTask}=await import('/src/lib/tasks.ts');
+      const prefix=`classes/${d.classId}/items/${d.itemId}/tasks/`,store=JSON.parse(localStorage.getItem('mockfs'));
+      for(const k of Object.keys(store))if(k.startsWith(prefix))await fs.deleteDoc(fs.doc({},k));
+      const P=(...c)=>({type:'paragraph',content:c}),T=t=>({type:'text',text:t});
+      const pic='data:image/svg+xml;utf8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40" fill="#c9dbe8"/></svg>');
+      await addTask(d.classId,d.itemId,0,'task',{title:'Keys',instructions:'Read and choose the answer.',content:{type:'doc',content:[
+        P(T('I '),{type:'gap',attrs:{id:'g1',answers:['have']}},{type:'gap',attrs:{id:'g2',answers:['been']}},T(' to '),{type:'choice',attrs:{id:'c1',options:['Paris','Rome'],correct:0}},T(' x')),
+        P({type:'sym',attrs:{text:'★',shape:'box',tone:'ink'}},T('star '),{type:'picture',attrs:{src:pic,alt:'',size:'s'}},T(' end')),
+        {type:'mcq',attrs:{id:'q1',prompt:'Pick one.',options:['a','b'],correct:0}},
+        {type:'bulletList',content:[{type:'listItem',content:[P(T('one'))]},{type:'listItem',content:[{type:'paragraph'}]},{type:'listItem',content:[P(T('three'))]}]},
+        {type:'table',content:[{type:'tableRow',content:[{type:'tableHeader',content:[P(T('A'))]},{type:'tableHeader',content:[P(T('B'))]}]},{type:'tableRow',content:[{type:'tableCell',content:[P(T('x'))]},{type:'tableCell',content:[{type:'paragraph'}]}]}]},
+        P(T('after the table')),
+      ]}});
+    },demo);
+    await p.goto(`${BASE}/class/${demo.classId}/lesson/${demo.itemId}`);
+    await p.locator('.task-list .task-row').first().click();
+    await p.locator('.frame-head .instr-wrap .ProseMirror').first().waitFor();
+    // Every place the caret can be, and every part that can be selected: press the key for real, then put the words back.
+    for(const sel of ['.frame-body .task-editor .ProseMirror.has-el-bar','.frame-head .instr-wrap .ProseMirror']){
+      const orig=await p.evaluate(s=>JSON.stringify(document.querySelector(s).editor.getJSON()),sel);
+      const size=await p.evaluate(s=>document.querySelector(s).editor.state.doc.content.size,sel);
+      for(const key of ['Backspace','Control+Backspace'])for(const kind of ['caret','node'])for(let pos=0;pos<=size;pos++){
+        const ok=await p.evaluate(({s,pos,kind})=>{const ed=document.querySelector(s).editor,doc=ed.state.doc;try{if(kind==='caret'){if(!doc.resolve(pos).parent.inlineContent)return false;ed.chain().focus().setTextSelection(pos).run();}else{const n=doc.nodeAt(pos);if(!n||n.isText||n.type.name==='paragraph')return false;ed.chain().focus().setNodeSelection(pos).run();}return true;}catch{return false;}},{s:sel,pos,kind});
+        if(!ok)continue;
+        const before=s.errors.length;
+        await p.keyboard.press(key);await p.waitForTimeout(30);
+        if(s.errors.length>before)throw Error(`${key} with the ${kind} at ${pos} in ${sel}: ${s.errors.slice(before).join('; ')}`);
+        await p.evaluate(({s,orig})=>document.querySelector(s).editor.commands.setContent(JSON.parse(orig),false),{s:sel,orig});
+      }
+    }
+    return s;
+  },
   'Public home, Resource Hub, Tour and pricing: the connected day moves with scrolling, new activities and the workspace, filters win over keywords, open and locked activities, and the Hub’s tick boxes': async (b) => {
     const s=await session(b);const p=s.p;
     await p.evaluate(()=>{const fs=JSON.parse(localStorage.getItem('mockfs'));fs['superAdmins/teacher@example.com']={name:'Arda',by:'x',byName:'The owner',at:Date.now()};localStorage.setItem('mockfs',JSON.stringify(fs));});
