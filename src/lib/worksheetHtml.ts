@@ -46,6 +46,49 @@ const esc = (s: string) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&a
 const LET = 'abcdefghijklmnop';
 const SIZES: Record<string, [number, number]> = { A4: [210, 297], Letter: [215.9, 279.4], A5: [148, 210] };
 
+// Where things go on the page, in mm, for the print and for the Paper view in the lesson editor
+// (SheetView.tsx), so the two lay out the same. Cozy is the roomy one-column page; Dense is two
+// columns with tighter spacing (Exam Prep stays one column). Only positions and spacing change.
+export type SheetLayout = { dense: boolean; cols: 1 | 2; side: number; band: number; pad: number; foot: number; gap: number; unitGap: number; sectionGap: number };
+export const SHARE_OUT_MM = 30; // a column that ends early with this much space or less shares it out
+export const SHARE_GAP_MM = 8; // never more than this added to one gap
+export const isDense = (opts: Pick<Options, 'density' | 'paper'>) => opts.density === 'dense' && opts.paper !== 'A5';
+export function sheetLayout(opts: Pick<Options, 'density' | 'paper' | 'lessonStyle' | 'columns'>): SheetLayout {
+  const small = opts.paper === 'A5';
+  if (isDense(opts)) {
+    const cols = opts.lessonStyle === 'exam' ? 1 : 2;
+    return { dense: true, cols, side: 11, band: 20, pad: 5, foot: 14, gap: cols === 2 ? 7 : 0, unitGap: 4.5, sectionGap: 2 };
+  }
+  const cols = opts.lessonStyle === 'exam' ? 1 : opts.columns ?? 2;
+  return { dense: false, cols, side: small ? 10 : 13, band: 30, pad: small ? 5 : 7, foot: small ? 11 : 14, gap: cols === 2 ? (small ? 6 : 9) : 0, unitGap: small ? 3.5 : 5, sectionGap: small ? 2 : 3 };
+}
+
+// Dense: the same elements, placed closer. Body text 9.6pt with line spacing 1.3 (Young learner keeps
+// its own sizes; Exam Prep keeps its exam type), writing lines 6.8mm apart, smaller QR codes and a
+// lower header band with the same contents.
+function denseCss(opts: Options) {
+  const own = opts.lessonStyle === 'young' || opts.lessonStyle === 'exam';
+  return `
+/* Dense */
+.band { height: 20mm; }
+.band h1 { font-size: 13pt; }
+.band-title { margin-bottom: 2.4mm; }
+.namebox { height: 8mm; }
+.brand, .pchip { bottom: 2.4mm; }
+.org-logo { max-height: 28pt; }
+.cols { padding-top: 5mm; }
+.unit { padding-bottom: 4.5mm; }
+.section { padding-bottom: 2mm; }
+${own ? '' : 'body { font-size: 9.6pt; line-height: 1.3; }'}
+p { margin-bottom: 1.1mm; }
+.ex-head { margin-bottom: 1.2mm; }
+.line { height: 6.8mm; } .mine-text { line-height: 6.8mm; }
+.qr-code { width: 16mm; height: 16mm; }
+.col table.grid td, .col table.grid th { overflow-wrap: anywhere; }
+.col .pic img { max-width: 100%; }
+`;
+}
+
 const logo = (accent: string) => `<span class="logo"><span class="logo-mark">${MARK(accent)}</span>ELT Suite</span>`;
 
 // Safari (and iPhone printing) paints SVG colours given as var() or color-mix() black, so the cover
@@ -330,7 +373,8 @@ export function sheetCss(opts: Options) {
   const accent = (opts.lessonStyle === 'exam' || opts.lessonStyle === 'young' ? opts.accent || org?.brand?.color : org?.brand?.color || opts.accent) || '#d98f63';
   const [pw, ph] = SIZES[opts.paper ?? 'A4'] ?? SIZES.A4;
   const small = opts.paper === 'A5';
-  const cols = opts.lessonStyle === 'exam' ? 1 : opts.columns ?? 2;
+  const L = sheetLayout(opts);
+  const cols = L.cols;
   return `${BOX_CSS}
 ${extrasCss}
 ${identityCss}
@@ -346,7 +390,7 @@ ${SCORE_PAPER_CSS}
 .tl-line { stroke: #2b2a28; stroke-width: 2.5; color: #2b2a28; } .tl-end { font: 600 11px sans-serif; letter-spacing: .1em; fill: #8a847d; } .tl-now line { stroke: #2b2a28; stroke-width: 3; } .tl-now text { font: 700 13px sans-serif; letter-spacing: .1em; fill: #2b2a28; } .tl-label { font: 15px Georgia, serif; } .tl-q { font: 700 34px Georgia, serif; } .tl-hit { display: none; }
 @font-face { font-family: Fraunces; src: url('${opts.origin ?? ''}/fonts/Fraunces.ttf') format('truetype'); font-weight: 100 900; font-display: block; }
 @font-face { font-family: Karla; src: url('${opts.origin ?? ''}/fonts/Karla.ttf') format('truetype'); font-weight: 200 800; font-display: block; }
-:root { --accent: ${accent}; --accent-ink: color-mix(in srgb, var(--accent) 72%, black); --accent-text: var(--accent-ink); --tint: color-mix(in srgb, var(--accent) 10%, white); --ink: #262420; --muted: #66615b; --band: #ecebe7; --tint-line: color-mix(in srgb, var(--accent) 35%, white); --pw: ${pw}mm; --ph: ${ph}mm; --side: ${small ? 10 : 13}mm; }
+:root { --accent: ${accent}; --accent-ink: color-mix(in srgb, var(--accent) 72%, black); --accent-text: var(--accent-ink); --tint: color-mix(in srgb, var(--accent) 10%, white); --ink: #262420; --muted: #66615b; --band: #ecebe7; --tint-line: color-mix(in srgb, var(--accent) 35%, white); --pw: ${pw}mm; --ph: ${ph}mm; --side: ${L.side}mm; }
 @page { size: ${opts.paper === 'Letter' ? 'letter' : opts.paper ?? 'A4'}; margin: 0; }
 * { box-sizing: border-box; }
 html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -388,7 +432,7 @@ h1 { margin: 0 0 ${small ? 2.5 : 3.2}mm; font: 800 ${small ? 12.5 : 15.5}pt/1.12
 .kicker { font: 700 7.5pt Karla, sans-serif; letter-spacing: .04em; color: #3d3a36; }
 
 /* Body: one or two columns of fixed height, filled by the layout script */
-.cols { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(${cols}, 1fr); column-gap: ${cols === 2 ? (small ? 6 : 9) : 0}mm; padding: ${small ? 5 : 7}mm var(--side) 0; }
+.cols { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(${cols}, 1fr); column-gap: ${L.gap}mm; padding: ${L.pad}mm var(--side) 0; }
 .col { height: 100%; overflow: hidden; }
 .ws-credit { margin-top: 6mm; padding-top: 2.5mm; border-top: .5pt solid #d6d3cd; display: flex; flex-direction: column; gap: .6mm; font: 7.5pt/1.4 Karla, sans-serif; color: #6f6a64; break-inside: avoid; } .ws-credit b { font-weight: 700; color: #4b4843; }
 .foot { flex: none; display: flex; justify-content: space-between; align-items: center; height: ${small ? 11 : 14}mm; padding-left: var(--side); font: 500 6.8pt Karla, sans-serif; color: #4b4843; }
@@ -575,6 +619,7 @@ ${pairPrintCss}
 ${teamGamesPrintCss}
 ${opts.mono ? MONO_CSS : ''}
 ${opts.mono && opts.lessonStyle === 'young' ? YOUNG_MONO_CSS : ''}
+${L.dense ? denseCss(opts) : ''}
 `;
 }
 
@@ -666,7 +711,7 @@ export function sheetParts(title: string, items: WsItem[], opts: Options) {
   const pieces = items.map((it) => (it.kind === 'section' ? `<div class="unit section"><h2>${esc(it.title)}</h2></div>` : taskUnit(it.task, ++num, marks) + (it.task.activities ?? []).flatMap(c => printActivity(c, {mono: MONO, media: MEDIA, renderItem: item => (it.task.activityBlocks?.[item.id] ?? []).map(block).join(''), words: cardWords(it.task)})).map(p => p.html).join('')));
   const html = worksheetHtml(title, items, opts);
   const pick = (id: string) => html.match(new RegExp(`<template id="${id}">([\\s\\S]*?)</template>`))?.[1] ?? '';
-  return { css: sheetCss(opts), band: pick('band-main'), foot: pick('foot'), pieces, credit: '' };
+  return { css: sheetCss(opts), band: pick('band-main'), foot: pick('foot'), pieces, credit: '', layout: sheetLayout(opts) };
 }
 
 export function worksheetHtml(title: string, items: WsItem[], opts: Options) {
@@ -692,7 +737,7 @@ function sheetDocument(docTitle: string, parts: { title: string; items: WsItem[]
   const brandLogo = org?.brand?.wide || org?.brand?.logo || '';
   const accent = (opts.lessonStyle === 'exam' || opts.lessonStyle === 'young' ? opts.accent || org?.brand?.color : org?.brand?.color || opts.accent) || '#d98f63';
   const brandName = org?.name ?? '';
-  const cols = opts.lessonStyle === 'exam' ? 1 : opts.columns ?? 2;
+  const cols = sheetLayout(opts).cols;
   const marks = !!opts.marks;
   const collectionName = opts.collectionName || '';
   const level = collectionLevel(opts.level);
@@ -740,7 +785,16 @@ function sheetDocument(docTitle: string, parts: { title: string; items: WsItem[]
     } else {
       num++;
       secMarks += it.task.marks;
-      if (!paired.has(it.task) && (it.task.blocks.length || !it.task.activities?.length)) units.push(taskUnit(it.task, num, marks));
+      if (!paired.has(it.task) && (it.task.blocks.length || !it.task.activities?.length)) {
+        let unit = taskUnit(it.task, num, marks);
+        // A paper break: this task starts in the next column or on a new page. Its section heading
+        // goes with it.
+        const br = it.task.breakBefore;
+        const prev = units.length - 1;
+        if (br && prev >= 0 && units[prev].startsWith('<div class="unit section"')) units[prev] = units[prev].replace('<div class="unit section"', `<div class="unit section" data-break="${br}"`);
+        else if (br) unit = unit.replace('<div class="unit task"', `<div class="unit task" data-break="${br}"`);
+        units.push(unit);
+      }
     }
   }
   closeSection();
@@ -894,16 +948,42 @@ ${templates}
       return;
     }
   }
+  // A column that ends early (before a break, or because the next exercise didn't fit): up to
+  // SHARE mm left at the bottom is shared out between the exercises and headings in it, each gap
+  // growing by GROW mm at most, so the column ends level. More than that stays at the bottom.
+  // Nothing inside an exercise moves. The Paper view in the lesson editor does the same (SheetView.tsx).
+  var MM = 96 / 25.4, SHARE = ${SHARE_OUT_MM} * MM, GROW = ${SHARE_GAP_MM} * MM;
+  function shareOut(col) {
+    var kids = Array.prototype.slice.call(col.children).filter(function (k) { return k.classList.contains('unit'); });
+    if (kids.length < 2) return;
+    var blank = col.getBoundingClientRect().bottom - kids[kids.length - 1].getBoundingClientRect().bottom;
+    if (blank <= 0.5 || blank > SHARE) return;
+    var gaps = [];
+    for (var k = 1; k < kids.length; k++) if (!kids[k - 1].classList.contains('section')) gaps.push(kids[k]);
+    if (!gaps.length) return;
+    var each = Math.min(GROW, blank / gaps.length);
+    gaps.forEach(function (g) { g.style.marginTop = each + 'px'; });
+  }
   function flow(templateId, bandId) {
     var units = Array.prototype.slice.call(byId(templateId).content.children).map(function (n) { return n.cloneNode(true); });
     if (!units.length) return;
     var cols = newPage(bandId), ci = 0;
-    function nextCol() { ci++; if (ci >= cols.length) { cols = newPage(bandId); ci = 0; } }
+    function nextCol() { shareOut(cols[ci]); ci++; if (ci >= cols.length) { cols = newPage(bandId); ci = 0; } }
+    function nextPage() { shareOut(cols[ci]); cols = newPage(bandId); ci = 0; }
     function hasOther(col, u) { for (var k = 0; k < col.children.length; k++) { var c = col.children[k]; if (c !== u && !c.classList.contains('section')) return true; } return false; }
     for (var i = 0; i < units.length; i++) {
       var u = units[i], col = cols[ci];
+      // A paper break (set in the Paper view): this exercise, or the heading before it, starts in the
+      // next column or on a new page. With one column, a column break starts a new page.
+      var br = u.getAttribute('data-break');
+      if (br) {
+        u.removeAttribute('data-break');
+        if (br === 'page' || cols.length === 1) { if (cols.some(function (c) { return c.children.length; })) nextPage(); }
+        else if (col.children.length) nextCol();
+        col = cols[ci];
+      }
       // A page break in a task: what comes before it ends the page; the rest starts a new one.
-      if (u.classList.contains('ws-force')) { cols = newPage(bandId); ci = 0; continue; }
+      if (u.classList.contains('ws-force')) { nextPage(); continue; }
       var pbBody = u.querySelector('.ex-body'), pb = pbBody && pbBody.querySelector(':scope > .ws-pb');
       if (pb) {
         var kids = Array.prototype.slice.call(pbBody.children), at = kids.indexOf(pb);

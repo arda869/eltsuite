@@ -55,7 +55,8 @@ export type Task = {
 };
 // How a task prints: the length of its gaps, the space for writing, and its own instruction on paper.
 // show: on paper and on screen (the default), only on paper (learners don't see it online), or only on screen (not printed).
-export type PaperLook = { gap?: 'fit' | 'short' | 'medium' | 'long'; lines?: number | null; instr?: string; instrDoc?: JSONContent | null; show?: 'both' | 'paper' | 'screen'; icon?: import('../lessons/young').YoungAction | 'same' | 'none' };
+// breakBefore: on paper only, the task starts in the next column or on a new page (set in the Paper view).
+export type PaperLook = { gap?: 'fit' | 'short' | 'medium' | 'long'; lines?: number | null; instr?: string; instrDoc?: JSONContent | null; show?: 'both' | 'paper' | 'screen'; icon?: import('../lessons/young').YoungAction | 'same' | 'none'; breakBefore?: 'column' | 'page' | null };
 
 // One lesson editor for classes and lesson files. A lesson file (a standalone lesson in My Files) is
 // addressed as the class "file:<fileId>": its tasks are sharedDocs/<fileId>/tasks, each keeps its answers
