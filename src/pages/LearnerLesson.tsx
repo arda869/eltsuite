@@ -215,6 +215,15 @@ export function LearnerLesson() {
     const fam = t?.family ?? id;
     return tasks.find((x) => x.id === id || (x.family ?? x.id) === fam);
   };
+  // A link to another task, in the instruction or the task: open it, unless it is still locked.
+  const openLinkedTask = (id: string) => {
+    const t = entryFor(id);
+    if (t && !t.locked) setCurrent(t.id);
+  };
+  const linkedTaskState = (id: string): 'open' | 'locked' | 'missing' => {
+    const t = entryFor(id);
+    return !t ? 'missing' : t.locked ? 'locked' : 'open';
+  };
   useEffect(() => {
     setCurrent((cur) => (cur && tasks.some((t) => t.id === cur && !t.locked && t.kind !== 'section') ? cur : (entryFor(cur)?.id && !entryFor(cur)!.locked ? entryFor(cur)!.id : tasks.find((t) => !t.locked && t.kind !== 'section')?.id ?? '')));
   }, [tasks]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -688,10 +697,10 @@ export function LearnerLesson() {
                 <h1 className="task-title">{lessonStyleOf(c) === 'young' && <span className="yl-activity-number" aria-hidden="true">{tasks.filter(t => t.kind !== 'section').findIndex(t => t.id === task?.id) + 1}</span>}{task.title}</h1>
                 {lessonStyleOf(c) === 'young' && (task.instrDoc || task.instructions) ? (
                   <YoungInstr content={task.content} icon={task.ylIcon}>
-                    <InstrView classId={classId} doc={task.instrDoc} text={task.instructions} />
+                    <InstrView classId={classId} doc={task.instrDoc} text={task.instructions} onOpenTask={openLinkedTask} taskState={linkedTaskState} />
                   </YoungInstr>
                 ) : (
-                  <InstrView classId={classId} doc={task.instrDoc} text={task.instructions} />
+                  <InstrView classId={classId} doc={task.instrDoc} text={task.instructions} onOpenTask={openLinkedTask} taskState={linkedTaskState} />
                 )}
                 {discussions.filter((d) => d.link?.taskId === task.id || (!d.link?.taskId && d.link?.itemId === itemId)).map((d) => (
                   <Link key={d.id} className="disc-chip" to={`/discuss/${d.id}`}>
@@ -810,14 +819,8 @@ export function LearnerLesson() {
                   boardMe={user && profile?.role === 'learner' ? { classId, taskId: current, itemId, uid: user.uid, name: profile.displayName, selfId: learnerId, people: classmates } : undefined}
                   onSharedReset={(pickId) => drawShared(classId, current, pickId, [], [], (shared[pickId]?.seq ?? 0) + 1, '').catch((e) => console.error(e))}
                   onOpenNotebook={(id) => (setNbFocus(id), setNbOpen(true))}
-                  onOpenTask={(id) => {
-                    const t = entryFor(id);
-                    if (t && !t.locked) setCurrent(t.id);
-                  }}
-                  taskState={(id) => {
-                    const t = entryFor(id);
-                    return !t ? 'missing' : t.locked ? 'locked' : 'open';
-                  }}
+                  onOpenTask={openLinkedTask}
+                  taskState={linkedTaskState}
                   onSharedDraw={(pickId, next, seq) => drawShared(classId, current, pickId, next.h, next.b, seq, (profile?.role === 'learner' ? profile.displayName : '').split(' ')[0] || tr('A learner')).catch((e) => console.error(e))}
                   liveHere={liveHere}
                   onToggleFlag={task.locked ? undefined : toggleFlag}

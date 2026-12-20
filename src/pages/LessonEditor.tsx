@@ -1926,10 +1926,10 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
                   <h1 className="task-title">{lessonStyleOf(c) === 'young' && <span className="yl-activity-number" aria-hidden="true">{tasks.filter(t => t.kind !== 'section').findIndex(t => t.id === task?.id) + 1}</span>}{draft.title}</h1>
                   {lessonStyleOf(c) === 'young' && (draft.instrDoc || draft.instructions) ? (
                     <YoungInstr content={draft.content} icon={task.ylIcon}>
-                      <InstrView classId={media} doc={draft.instrDoc} text={draft.instructions} />
+                      <InstrView classId={media} doc={draft.instrDoc} text={draft.instructions} onOpenTask={(id) => select(id)} />
                     </YoungInstr>
                   ) : (
-                    <InstrView classId={media} doc={draft.instrDoc} text={draft.instructions} />
+                    <InstrView classId={media} doc={draft.instrDoc} text={draft.instructions} onOpenTask={(id) => select(id)} />
                   )}
                 </div>
                 {!preview && boardView && user && item && <div className="board-pane"><LessonBoard classId={classId} item={item} uid={user.uid} teacher page={boardPage} onPage={goBoardPage} people={inLesson.map((p) => ({ uid: p.id, name: p.name }))} /></div>}

@@ -361,13 +361,14 @@ export function InstrEditor({ places = [], doc, text, classId: givenClass, lesso
 }
 
 // The instruction as learners (and the teaching screen) see it.
-export function InstrView({ doc, text, classId: givenClass }: { doc?: JSONContent | null; text: string; classId?:string }) {
+// A link to another task works here as in the task itself: give it onOpenTask (and taskState for learners).
+export function InstrView({ doc, text, classId: givenClass, onOpenTask, taskState }: { doc?: JSONContent | null; text: string; classId?:string; onOpenTask?: (taskId: string) => void; taskState?: (taskId: string) => 'open' | 'locked' | 'missing' }) {
   const { classId } = useEditorClass();
   const teacher=useAuth().profile?.role === 'teacher';
   if (!doc) return text ? <p className="task-instr">{text}</p> : null;
   return (
     <div className="task-instr rich">
-      <TaskRenderer content={doc} responses={{}} classId={givenClass || classId} teacher={teacher} disabled />
+      <TaskRenderer content={doc} responses={{}} classId={givenClass || classId} teacher={teacher} disabled onOpenTask={onOpenTask} taskState={taskState} />
     </div>
   );
 }
