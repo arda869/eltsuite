@@ -283,9 +283,10 @@ const J = {
     if (await s.p.locator('.choice-pop').count()) throw Error('Clicking out of the choices should close their settings.');
     await s.p.waitForTimeout(300);
     if (await s.p.locator('.frame-body .ar-rest').count()) throw Error('A task part should stay as its editing form in the lesson editor.');
-    const never = s.p.locator('.frame-body input').and(s.p.locator('[value="never"]')).first();
+    // Each side is a card-editor field (words with their marks): the caret goes into the side clicked.
+    const never = s.p.locator('.frame-body .cf.match-in .instr-editor').filter({ hasText: /^\s*never\s*$/ }).first();
     await never.click();
-    await s.p.waitForFunction(() => document.activeElement?.value === 'never');
+    await s.p.waitForFunction(() => document.activeElement?.closest('.cf.match-in .instr-editor')?.textContent?.trim() === 'never');
     return s;
   },
   'One top bar: 36 px controls in one order, text size in your menu, the lesson file bar on one line': async b => {
@@ -3572,13 +3573,17 @@ const J = {
     await blankTask(s.p);
     await s.p.locator('.ProseMirror').nth(1).fill('At the airport, ask the airline representative to replace your damaged suitcase.');await s.p.keyboard.press('ControlOrMeta+End');await s.p.keyboard.press('Enter');await slash(s.p,'AI conversation');
     await see(s.p,'.speak-setup','the speaking task editor');
-    if(!(await s.p.getByLabel('The situation',{exact:true}).inputValue()).includes('damaged suitcase')) throw Error('AI conversation lost its activity context');
+    // The words are typed in the card editor (with their marks); the plain words are what the AI partner reads.
+    if(!((await s.p.getByRole('textbox',{name:'The situation',exact:true}).textContent())??'').includes('damaged suitcase')) throw Error('AI conversation lost its activity context');
     await s.p.locator('.save-state.saved').waitFor({state:'visible'});
     const focusSource=s.p.getByRole('button',{name:'Feedback focus source',exact:true});
     await focusSource.press('ArrowDown');await s.p.getByRole('listbox',{name:'Feedback focus source',exact:true}).waitFor({state:'visible'});await focusSource.press('End');await focusSource.press('Enter');
     if(!(await focusSource.innerText()).includes('Let the learner choose'))throw Error('Feedback focus choice was not applied');
     await s.p.getByRole('button',{name:'+ Feedback option',exact:true}).click();
-    await s.p.getByLabel('Feedback option 3',{exact:true}).fill('Giving reasons');
+    await s.p.getByRole('textbox',{name:'Feedback option 3',exact:true}).click();
+    await s.p.waitForFunction(()=>document.activeElement?.closest('.cf.speak-in')?.querySelector('[aria-label="Feedback option 3"]')===document.activeElement||document.activeElement?.getAttribute('aria-label')==='Feedback option 3');
+    await s.p.keyboard.type('Giving reasons');
+    await s.p.waitForFunction(()=>document.querySelector('[aria-label="Feedback option 3"]')?.textContent?.trim()==='Giving reasons');
     await s.p.getByRole('button',{name:'Save AI conversation',exact:true}).click();
     await see(s.p,'text=AI conversation saved and ready for learners.','saved speaking configuration');
     await axe(s.p,'Speaking teacher setup',A11Y_FOUND);
@@ -4213,13 +4218,17 @@ const J = {
     },{classId:s.demo.classId,native});
     await s.p.goto(BASE+'/class/'+s.demo.classId+'/lesson/ai-native-shapes');
     await s.p.getByText('Shall we visit the museum on Saturday?',{exact:true}).first().waitFor();
-    await s.p.getByLabel('Instruction for sub-task a',{exact:true}).fill('Compare your ideas.');
+    // The instruction is a card-editor field (words with their marks): click into it and type.
+    await s.p.getByLabel('Instruction for sub-task a',{exact:true}).click();
+    await s.p.waitForFunction(()=>!!document.activeElement?.closest('.st-instr-input'));
+    await s.p.keyboard.press(process.platform==='darwin'?'Meta+A':'Control+A');
+    await s.p.keyboard.type('Compare your ideas.');
     await s.p.locator('.subtask-node ol li').first().waitFor();
     if(await s.p.locator('.writing-node').count()) throw Error('Oral prompts became writing responses');
     await s.p.waitForTimeout(1000);
     await s.p.reload();
     await s.p.getByLabel('Instruction for sub-task a',{exact:true}).waitFor();
-    if(await s.p.getByLabel('Instruction for sub-task a',{exact:true}).inputValue()!=='Compare your ideas.') throw Error('Subtask edit did not survive reload');
+    if((await s.p.getByLabel('Instruction for sub-task a',{exact:true}).textContent())?.trim()!=='Compare your ideas.') throw Error('Subtask edit did not survive reload');
     await s.p.locator('.subtask-node ol li').nth(1).waitFor();
     await axe(s.p,'AI native reading and subtasks',A11Y_FOUND);
     return s;

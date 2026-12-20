@@ -3,6 +3,7 @@ import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, type NodeViewP
 import type { JSONContent } from '@tiptap/react';
 import { useSyncExternalStore } from 'react';
 import { registerElement } from './elementKinds';
+import { RichAttrField } from './RichAttrField';
 import { ElementPanel, PField, PHint } from './ElementPanel';
 
 // Sub-tasks inside a task: a, b, c. Each has its own instruction line and its own content. On screen,
@@ -31,7 +32,7 @@ function SubTaskView({ node, updateAttributes, editor, getPos, selected }: NodeV
         <b className="st-l" aria-label={`Sub-task ${letter}`}>
           {letter}
         </b>
-        <input aria-label={`Instruction for sub-task ${letter}`} className="st-instr-input" value={node.attrs.instr ?? ''} placeholder="The instruction for this part" onChange={(e) => updateAttributes({ instr: e.target.value })} />
+        <RichAttrField attrs={node.attrs} field="instr" update={updateAttributes} className="st-instr-input" label={`Instruction for sub-task ${letter}`} name={`sub-task ${letter} instruction`} placeholder="The instruction for this part" />
       </div>
       {!!node.attrs.paperInstr && (
         <div className="st-paper-row" contentEditable={false}>

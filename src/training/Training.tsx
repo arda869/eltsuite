@@ -4,13 +4,17 @@ import { NSelect } from '../components/Select';
 import { tr } from '../lib/terms';
 import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
-import { useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
+import type { JSONContent } from '@tiptap/react';
 import { addDoc, collection, deleteDoc, doc, onSnapshot, orderBy, query } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { newId } from '../lib/tasks';
 import { fmtTime } from '../lib/sound';
 import { useAuth } from '../lib/auth';
 import { registerElement } from '../editor/elementKinds';
+import { RichAttrField } from '../editor/RichAttrField';
+import { withRichWords } from '../editor/richWords';
+import { AttrWords } from '../communicative/richText';
 
 // Teacher training: a language analysis, a lesson plan and an observation form. The trainer
 // fills one in as a model, or leaves it for trainees to complete (their answers come back like
@@ -31,8 +35,17 @@ export const INTERACTION = ['T–Ss', 'S–S', 'Ss–Ss', 'S', 'Ss–T', 'Groups
 
 // ------------------------------------------------------------------ the forms
 
-function Area({ v, set, ph, ro, label }: { v: string; set: (v: string) => void; ph?: string; rows?: number; ro?: boolean; label?:string }) {
-  if (ro) return <span className="tt-ro">{v || <span className="hint">—</span>}</span>;
+// The trainer's own words keep their marks (bold, colour, stress…): in the lesson editor each field is the
+// card editor, keyed data.<field> in the element's richWords, and the model trainees read shows them.
+// A trainee completing a form writes plain words, as before.
+type TTRich = { attrs: Record<string, unknown>; set?: (k: string, words: string, richWords: Record<string, JSONContent> | null) => void };
+const RichForm = createContext<TTRich | null>(null);
+
+function Area({ k, v, set, ph, ro, label }: { k?: string; v: string; set: (v: string) => void; ph?: string; rows?: number; ro?: boolean; label?:string }) {
+  const rich = useContext(RichForm);
+  // A trainee's own answer is plain: the trainer's marks show only on the trainer's words.
+  if (ro) return <span className="tt-ro">{v ? (rich && k && (rich.attrs.data as Data | undefined)?.[k] === v ? <AttrWords attrs={rich.attrs} field={`data.${k}`} text={v} /> : v) : <span className="hint">—</span>}</span>;
+  if (rich?.set && k) { const put = rich.set; return <RichAttrField lines className="tt-in" attrs={rich.attrs} field={`data.${k}`} update={() => {}} text={v} set={(words, richWords) => put(k, words, richWords)} label={label || ph || 'Field'} placeholder={ph} />; }
   // Grows with what is written, so a long stage never needs dragging open.
   const fit = (el: HTMLTextAreaElement | null) => {
     if (!el) return;
@@ -49,25 +62,25 @@ export function Analysis({ v, set, ro }: { v: Data; set: (k: string, x: string) 
     <div className="tt-grid analysis">
       <label className="tt-f wide">
         <span>Target language</span>
-        <Area label="Target language" v={v.target ?? ''} set={(x) => set('target', x)} ph="I've been to Paris (present perfect for experience)" rows={1} ro={ro} />
+        <Area label="Target language" v={v.target ?? ''} k="target" set={(x) => set('target', x)} ph="I've been to Paris (present perfect for experience)" rows={1} ro={ro} />
       </label>
       <label className="tt-f wide">
         <span>Context and model sentence</span>
-        <Area label="Context and model sentence" v={v.context ?? ''} set={(x) => set('context', x)} ph="Two friends talk about holidays…" ro={ro} />
+        <Area label="Context and model sentence" v={v.context ?? ''} k="context" set={(x) => set('context', x)} ph="Two friends talk about holidays…" ro={ro} />
       </label>
       <label className="tt-f">
         <span className="tt-mfp m">Meaning</span>
-        <Area label="Meaning" v={v.meaning ?? ''} set={(x) => set('meaning', x)} ph="A past experience; the time is not important" rows={3} ro={ro} />
+        <Area label="Meaning" v={v.meaning ?? ''} k="meaning" set={(x) => set('meaning', x)} ph="A past experience; the time is not important" rows={3} ro={ro} />
       </label>
       <label className="tt-f">
         <span className="tt-mfp f">Form</span>
-        <Area label="Form" v={v.form ?? ''} set={(x) => set('form', x)} ph="subject + have/has + past participle" rows={3} ro={ro} />
+        <Area label="Form" v={v.form ?? ''} k="form" set={(x) => set('form', x)} ph="subject + have/has + past participle" rows={3} ro={ro} />
       </label>
       <label className="tt-f">
         <span className="tt-mfp p">Pronunciation</span>
-        <Area label="Pronunciation" v={v.pron ?? ''} set={(x) => set('pron', x)} ph="/aɪv bɪn tə/ weak form of been, linking I‿have" rows={3} ro={ro} />
+        <Area label="Pronunciation" v={v.pron ?? ''} k="pron" set={(x) => set('pron', x)} ph="/aɪv bɪn tə/ weak form of been, linking I‿have" rows={3} ro={ro} />
       </label>
-      <label className="tt-f wide"><span>Use, register and appropriacy</span><Area label="Use, register and appropriacy" v={v.appropriacy ?? ''} set={x=>set('appropriacy',x)} ph="Who uses this, with whom, and in which contexts? What changes with register?" ro={ro}/></label>
+      <label className="tt-f wide"><span>Use, register and appropriacy</span><Area label="Use, register and appropriacy" v={v.appropriacy ?? ''} k="appropriacy" set={x=>set('appropriacy',x)} ph="Who uses this, with whom, and in which contexts? What changes with register?" ro={ro}/></label>
       <div className="tt-f wide">
         <span>Concept-checking questions, with answers</span>
         {ro ? (
@@ -121,19 +134,19 @@ function Plan({ v, set, ro, stagesFrom }: { v: Data; set: (k: string, x: string)
       <div className="tt-grid">
         <label className="tt-f wide">
           <span>Main aim</span>
-          <Area v={v.aim ?? ''} set={(x) => set('aim', x)} ph="By the end of the lesson, learners will have…" ro={ro} />
+          <Area label="Main aim" v={v.aim ?? ''} k="aim" set={(x) => set('aim', x)} ph="By the end of the lesson, learners will have…" ro={ro} />
         </label>
         <label className="tt-f">
           <span>Subsidiary aims</span>
-          <Area v={v.subaims ?? ''} set={(x) => set('subaims', x)} ro={ro} />
+          <Area label="Subsidiary aims" v={v.subaims ?? ''} k="subaims" set={(x) => set('subaims', x)} ro={ro} />
         </label>
         <label className="tt-f">
           <span>Level and length</span>
-          <Area v={v.level ?? ''} set={(x) => set('level', x)} ph="B1, 45 minutes" rows={1} ro={ro} />
+          <Area label="Level and length" v={v.level ?? ''} k="level" set={(x) => set('level', x)} ph="B1, 45 minutes" rows={1} ro={ro} />
         </label>
         <label className="tt-f">
           <span>Assumptions</span>
-          <Area v={v.assume ?? ''} set={(x) => set('assume', x)} ph="Learners know the past simple" ro={ro} />
+          <Area label="Assumptions" v={v.assume ?? ''} k="assume" set={(x) => set('assume', x)} ph="Learners know the past simple" ro={ro} />
         </label>
       </div>
       {!ro && stagesFrom && (
@@ -168,7 +181,7 @@ function Plan({ v, set, ro, stagesFrom }: { v: Data; set: (k: string, x: string)
                         ))}
                       </NSelect>
                     ) : (
-                      <Area v={v[`s${i}.${k}`] ?? ''} set={(x) => set(`s${i}.${k}`, x)} rows={r} ro={ro} />
+                      <Area label={`${cols.find((c) => c[0] === k)?.[1]} for stage ${i + 1}`} k={`s${i}.${k}`} v={v[`s${i}.${k}`] ?? ''} set={(x) => set(`s${i}.${k}`, x)} rows={r} ro={ro} />
                     )}
                   </td>
                 ))}
@@ -202,15 +215,15 @@ function Observe({ v, set, ro }: { v: Data; set: (k: string, x: string) => void;
       <div className="tt-grid">
         <label className="tt-f">
           <span>{tr('Teacher')}</span>
-          <Area v={v.who ?? ''} set={(x) => set('who', x)} rows={1} ro={ro} />
+          <Area label={tr('Teacher')} v={v.who ?? ''} k="who" set={(x) => set('who', x)} rows={1} ro={ro} />
         </label>
         <label className="tt-f">
           <span>Observer</span>
-          <Area v={v.by ?? ''} set={(x) => set('by', x)} rows={1} ro={ro} />
+          <Area label="Observer" v={v.by ?? ''} k="by" set={(x) => set('by', x)} rows={1} ro={ro} />
         </label>
         <label className="tt-f">
           <span>Lesson and date</span>
-          <Area v={v.when ?? ''} set={(x) => set('when', x)} rows={1} ro={ro} />
+          <Area label="Lesson and date" v={v.when ?? ''} k="when" set={(x) => set('when', x)} rows={1} ro={ro} />
         </label>
       </div>
       {CRITERIA.map((g) => (
@@ -226,7 +239,7 @@ function Observe({ v, set, ro }: { v: Data; set: (k: string, x: string) => void;
                   </button>
                 ))}
               </span>
-              <Area v={v[`c.${c.id}`] ?? ''} set={(x) => set(`c.${c.id}`, x)} ph="Evidence from the lesson" rows={1} ro={ro} />
+              <Area label={`Evidence: ${c.t}`} k={`c.${c.id}`} v={v[`c.${c.id}`] ?? ''} set={(x) => set(`c.${c.id}`, x)} ph="Evidence from the lesson" rows={1} ro={ro} />
             </div>
           ))}
         </div>
@@ -234,11 +247,11 @@ function Observe({ v, set, ro }: { v: Data; set: (k: string, x: string) => void;
       <div className="tt-grid">
         <label className="tt-f">
           <span>Strengths</span>
-          <Area v={v.strengths ?? ''} set={(x) => set('strengths', x)} rows={3} ro={ro} />
+          <Area label="Strengths" v={v.strengths ?? ''} k="strengths" set={(x) => set('strengths', x)} rows={3} ro={ro} />
         </label>
         <label className="tt-f">
           <span>Action points for the next lesson</span>
-          <Area v={v.actions ?? ''} set={(x) => set('actions', x)} rows={3} ro={ro} />
+          <Area label="Action points for the next lesson" v={v.actions ?? ''} k="actions" set={(x) => set('actions', x)} rows={3} ro={ro} />
         </label>
       </div>
     </div>
@@ -269,7 +282,7 @@ function CustomForm({ def, v, set, ro }: { def: TTFormDef; v: Data; set: (k: str
         ) : (
           <label key={f.id} className="tt-f wide">
             <span>{f.label}</span>
-            <Area v={v[f.id] ?? ''} set={(x) => set(f.id, x)} ph={f.hint} rows={f.kind === 'long' ? 3 : 1} ro={ro} />
+            <Area label={f.label} v={v[f.id] ?? ''} k={f.id} set={(x) => set(f.id, x)} ph={f.hint} rows={f.kind === 'long' ? 3 : 1} ro={ro} />
           </label>
         ),
       )}
@@ -295,15 +308,15 @@ function Form({ kind, v, set, setMany, ro, def }: { kind: TTKind; v: Data; set: 
       <div className="tt-grid">
         <label className="tt-f wide">
           <span>The technique</span>
-          <Area v={v.tech ?? ''} set={(x) => set('tech', x)} ph="A jigsaw reading" rows={1} ro={ro} />
+          <Area label="The technique" v={v.tech ?? ''} k="tech" set={(x) => set('tech', x)} ph="A jigsaw reading" rows={1} ro={ro} />
         </label>
         <label className="tt-f wide">
           <span>What I did, and why</span>
-          <Area v={v.why ?? ''} set={(x) => set('why', x)} ph="You each read part of the text, so you had a real reason to talk…" rows={4} ro={ro} />
+          <Area label="What I did, and why" v={v.why ?? ''} k="why" set={(x) => set('why', x)} ph="You each read part of the text, so you had a real reason to talk…" rows={4} ro={ro} />
         </label>
         <label className="tt-f wide">
           <span>Questions for you</span>
-          <Area v={v.qs ?? ''} set={(x) => set('qs', x)} ph="How would you set this up with a large class?" rows={2} ro={ro} />
+          <Area label="Questions for you" v={v.qs ?? ''} k="qs" set={(x) => set('qs', x)} ph="How would you set this up with a large class?" rows={2} ro={ro} />
         </label>
       </div>
     );
@@ -311,20 +324,25 @@ function Form({ kind, v, set, setMany, ro, def }: { kind: TTKind; v: Data; set: 
 }
 
 // What trainees see: the trainer's model, or a form to complete.
-export function TTBlock({ kind, title, mode, data, value, onChange, disabled, def }: { kind: TTKind; title: string; mode: 'model' | 'complete'; data: Data; value?: Fields; onChange?: (v: Fields) => void; disabled?: boolean; def?: TTFormDef }) {
+export function TTBlock({ kind, title, mode, data, value, onChange, disabled, def, attrs }: { kind: TTKind; title: string; mode: 'model' | 'complete'; data: Data; value?: Fields; onChange?: (v: Fields) => void; disabled?: boolean; def?: TTFormDef; /** The element's attributes, for the marks on the trainer's words. */ attrs?: Record<string, unknown> }) {
   const [opened, setOpened] = useState(false);
+  if (attrs) return <RichForm.Provider value={{ attrs }}><TTBlock kind={kind} title={title} mode={mode} data={data} value={value} onChange={onChange} disabled={disabled} def={def} /></RichForm.Provider>;
   if (kind === 'loop')
     return (
       <div className={'tt k-loop' + (opened ? ' open' : '')}>
         <button type="button" className="tt-loop-btn" onClick={() => setOpened((o) => !o)} aria-expanded={opened}>
           <span className="tt-kind">Step back</span>
-          <b>{title || data.tech || 'What did your trainer just do?'}</b>
+          <b>{title ? <TitleWords title={title} /> : data.tech || 'What did your trainer just do?'}</b>
           <span className="tt-loop-chev" aria-hidden="true">{opened ? '−' : '+'}</span>
         </button>
         {opened && <Form kind="loop" v={data} set={() => {}} ro />}
       </div>
     );
   return <TTForm kind={kind} title={title} mode={mode} data={data} value={value} onChange={onChange} disabled={disabled} def={def} />;
+}
+function TitleWords({ title }: { title: string }) {
+  const rich = useContext(RichForm);
+  return rich ? <AttrWords attrs={rich.attrs} field="title" text={title} /> : <>{title}</>;
 }
 function TTForm({ kind, title, mode, data, value, onChange, disabled, def }: { kind: TTKind; title: string; mode: 'model' | 'complete'; data: Data; value?: Fields; onChange?: (v: Fields) => void; disabled?: boolean; def?: TTFormDef }) {
   const label = kind === 'custom' ? def?.name ?? 'Form' : TT_KINDS.find((k) => k.k === kind)?.label ?? '';
@@ -342,7 +360,7 @@ function TTForm({ kind, title, mode, data, value, onChange, disabled, def }: { k
     <div className={'tt k-' + kind}>
       <div className="tt-head">
         <span className="tt-kind">{label}</span>
-        {title && <b>{title}</b>}
+        {title && <b><TitleWords title={title} /></b>}
         {!model && <span className="hint">Complete it. Your trainer sees your answers.</span>}
       </div>
       <Form kind={kind} v={local} set={set} setMany={setMany} ro={model || disabled || !onChange} def={def} />
@@ -356,10 +374,19 @@ function TTView({ node, updateAttributes, editor, selected }: NodeViewProps) {
   const shared = editor.extensionManager.extensions.some((e) => e.name === 'collaboration');
   return (
     <NodeViewWrapper className={'block-node tt-node' + (selected ? ' is-selected' : '')} contentEditable={false}>
-      <input aria-label="Title (optional)" className="tt-title" value={a.title} placeholder="Title (optional)" onChange={(e) => updateAttributes({ title: e.target.value })} onKeyDown={(e) => e.stopPropagation()} />
+      <RichAttrField className="tt-title" attrs={node.attrs} field="title" update={updateAttributes} label="Title (optional)" placeholder="Title (optional)" />
       {!shared && <span className="hint">{a.kind === 'loop' ? 'Trainees see a closed box; they open it after you model the technique.' : a.mode === 'model' ? 'Fill it in: trainees read it.' : 'Fill in what trainees start with, or leave it empty: each trainee completes their own.'}</span>}
-      <div className={'tt k-' + a.kind}>
-        <Form kind={a.kind} def={a.def} v={a.data ?? {}} set={(k, x) => updateAttributes({ data: { ...(node.attrs.data ?? {}), [k]: x } })} setMany={(p) => updateAttributes({ data: { ...(node.attrs.data ?? {}), ...p } })} />
+      {/* A click on a field's name goes to its words, never to a button in the field's bar. */}
+      <div className={'tt k-' + a.kind} onClickCapture={(e) => {
+        const t = e.target as HTMLElement, name = t.closest('label.tt-f');
+        if (!name || t.closest('.cf') || t.closest('input, select, button, textarea')) return;
+        const words = name.querySelector<HTMLElement>('.cf [role="textbox"]');
+        if (words) { e.preventDefault(); words.focus(); }
+      }}>
+        <RichForm.Provider value={{ attrs: node.attrs, set: (k, words, richWords) => updateAttributes({ data: { ...(node.attrs.data ?? {}), [k]: words }, richWords }) }}>
+          <Form kind={a.kind} def={a.def} v={a.data ?? {}} set={(k, x) => updateAttributes({ data: { ...(node.attrs.data ?? {}), [k]: x } })}
+            setMany={(p) => updateAttributes({ data: { ...(node.attrs.data ?? {}), ...p }, richWords: Object.keys(p).reduce<Record<string, JSONContent> | null>((r, k) => withRichWords({ richWords: r }, `data.${k}`, null), (node.attrs.richWords ?? null) as Record<string, JSONContent> | null) })} />
+        </RichForm.Provider>
       </div>
     </NodeViewWrapper>
   );

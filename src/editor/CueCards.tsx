@@ -10,25 +10,30 @@ import './cue-cards.css';
 import { registerElement } from './elementKinds';
 import { useWorking } from './keepSelected';
 import { ElementPanel, PSeg } from './ElementPanel';
+import { RichAttrField } from './RichAttrField';
+import { AttrWords } from '../communicative/richText';
+import { cueField } from '../lib/cueCards';
 
 export * from '../lib/cueCards';
 
 // ---- What learners see --------------------------------------------------------------------------
 
-function Face({ c, n }: { c: CueCard; n: number }) {
+function Face({ c, n, attrs }: { c: CueCard; n: number; attrs: Record<string, unknown> }) {
   const lines = c.text.split('\n').filter((l) => l.trim());
+  // A field's words with their marks, when the teacher formatted them.
+  const w = (f: 'kicker' | 'title' | 'close' | 'note') => <AttrWords attrs={attrs} field={cueField(c.id, f)} text={c[f]} />;
   return (
     <>
       {(c.kicker || c.title) && (
         <header className="cue-top">
-          {c.kicker && <span className="cue-kicker">{c.kicker}</span>}
-          {c.title && <strong className="cue-title">{c.title}</strong>}
+          {c.kicker && <span className="cue-kicker">{w('kicker')}</span>}
+          {c.title && <strong className="cue-title">{w('title')}</strong>}
         </header>
       )}
       {lines.map((l, i) => <p key={i} className={i === 0 ? 'cue-lead' : ''}>{l}</p>)}
       {c.points.some((p) => p.trim()) && <ul className="cue-points">{c.points.filter((p) => p.trim()).map((p, i) => <li key={i}>{p}</li>)}</ul>}
-      {c.close && <p className="cue-close">{c.close}</p>}
-      {c.note && <p className="cue-note">{c.note}</p>}
+      {c.close && <p className="cue-close">{w('close')}</p>}
+      {c.note && <p className="cue-note">{w('note')}</p>}
       <span className="cue-n" aria-hidden="true">{n}</span>
     </>
   );
@@ -57,7 +62,7 @@ export function CueCardsView({ attrs }: { attrs: Record<string, unknown> }) {
         <div className="cue-pile" aria-live="polite">
           {[2, 1].map((k) => ids.length > k && <div key={k} className={'cue-card cue-under u' + k} aria-hidden="true" />)}
           <article key={card.id + top} className={'cue-card cue-face' + (leaving ? ' leaving' : '')} aria-label={`Card ${at + 1} of ${ids.length}`}>
-            <Face c={card} n={at + 1} />
+            <Face c={card} n={at + 1} attrs={attrs} />
           </article>
         </div>
         <div className="cue-deck-bar">
@@ -72,7 +77,7 @@ export function CueCardsView({ attrs }: { attrs: Record<string, unknown> }) {
     <div className={'cue-spread' + (a.cards.length === 1 ? ' one' : '')}>
       {a.cards.map((c, i) => (
         <article key={c.id} className="cue-card cue-face" style={{ ['--tilt' as string]: `${TILT[i % TILT.length]}deg` }}>
-          <Face c={c} n={i + 1} />
+          <Face c={c} n={i + 1} attrs={attrs} />
         </article>
       ))}
     </div>
@@ -88,6 +93,11 @@ function CueCardsEditor({ node, updateAttributes, selected }: NodeViewProps) {
   const set = (p: Partial<CueAttrs>) => updateAttributes(p);
   const patch = (i: number, p: Partial<CueCard>) => set({ cards: a.cards.map((c, k) => (k === i ? { ...c, ...p } : c)) });
   const stop = (e: React.KeyboardEvent) => e.stopPropagation();
+  // A short field of a card in the card editor: its words in the card, its marks in richWords.
+  const field = (i: number, c: CueCard, f: 'kicker' | 'title' | 'close' | 'note', label: string, placeholder: string) => (
+    <RichAttrField attrs={node.attrs} field={cueField(c.id, f)} text={c[f]} update={updateAttributes} className="el-field-box" label={label} name={`card ${i + 1} ${label.toLowerCase()}`} placeholder={placeholder}
+      set={(words, richWords) => updateAttributes({ cards: a.cards.map((x, k) => (k === i ? { ...x, [f]: words } : x)), richWords })} />
+  );
   const move = (i: number, d: number) => { const cards = [...a.cards]; const [c] = cards.splice(i, 1); cards.splice(i + d, 0, c); set({ cards }); };
   return (
     <NodeViewWrapper className={'block-node cue-node' + (selected ? ' is-selected' : '')} contentEditable={false} {...focusProps}>
@@ -97,13 +107,13 @@ function CueCardsEditor({ node, updateAttributes, selected }: NodeViewProps) {
             <fieldset key={c.id} className="cue-edit">
               <legend>Card {i + 1}</legend>
               <div className="cue-edit-row">
-                <label>Label<input value={c.kicker} placeholder="Card A" onChange={(e) => patch(i, { kicker: e.target.value })} onKeyDown={stop} /></label>
-                <label className="grow">Topic<input value={c.title} placeholder="A place you love" onChange={(e) => patch(i, { title: e.target.value })} onKeyDown={stop} /></label>
+                <div className="cue-edit-f">Label{field(i, c, 'kicker', 'Label', 'Card A')}</div>
+                <div className="cue-edit-f grow">Topic{field(i, c, 'title', 'Topic', 'A place you love')}</div>
               </div>
               <label>Prompt<textarea rows={2} value={c.text} placeholder={'Describe a place you love to visit.\nYou should say:'} onChange={(e) => patch(i, { text: e.target.value })} onKeyDown={stop} /></label>
               <label>Points, one on each line<textarea rows={3} value={c.points.join('\n')} placeholder={'where it is\nhow often you go there'} onChange={(e) => patch(i, { points: e.target.value.split('\n') })} onKeyDown={stop} /></label>
-              <label>Last line<input value={c.close} placeholder="and explain why you love it." onChange={(e) => patch(i, { close: e.target.value })} onKeyDown={stop} /></label>
-              <label>Small note<input value={c.note} placeholder="You have one minute to think." onChange={(e) => patch(i, { note: e.target.value })} onKeyDown={stop} /></label>
+              <div className="cue-edit-f">Last line{field(i, c, 'close', 'Last line', 'and explain why you love it.')}</div>
+              <div className="cue-edit-f">Small note{field(i, c, 'note', 'Small note', 'You have one minute to think.')}</div>
               <div className="cue-edit-tools">
                 <button type="button" className="btn link small" disabled={i === 0} onClick={() => move(i, -1)}>Move up</button>
                 <button type="button" className="btn link small" disabled={i === a.cards.length - 1} onClick={() => move(i, 1)}>Move down</button>

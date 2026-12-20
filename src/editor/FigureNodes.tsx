@@ -12,6 +12,8 @@ import type { Ctx } from '../design/Editor';
 import '../design/figures.css';
 import './figure-nodes.css';
 import { elementAct, registerElement, useElementAct } from './elementKinds';
+import { RichAttrField } from './RichAttrField';
+import { AttrWords } from '../communicative/richText';
 
 // Charts and maps as their own elements in a task, a lesson, a Collab document or a Resource Hub
 // resource. They use the same drawing as Designer, so they are sharp on screen and on paper.
@@ -57,12 +59,13 @@ export function figureDataUrl(figure: Figure): string {
 }
 
 /** What learners see: the figure and its caption. */
-export function FigureBlock({ figure, caption }: { figure?: Figure; caption?: string }) {
+// attrs: the element's own, for the caption with its marks (src/editor/richWords.ts).
+export function FigureBlock({ figure, caption, attrs }: { figure?: Figure; caption?: string; attrs?: Record<string, unknown> }) {
   if (!figure) return null;
   return (
     <figure className={'fig-block fig-block-' + figure.kind}>
       <FigureCanvas figure={figure} />
-      {caption && <figcaption>{caption}</figcaption>}
+      {caption && <figcaption><AttrWords attrs={attrs} field="caption" text={caption} /></figcaption>}
     </figure>
   );
 }
@@ -78,13 +81,12 @@ function FigureView({ node, updateAttributes, editor, getPos, selected }: NodeVi
   const [editing, setEditing] = useState(false);
   useElementAct(getPos, { edit: () => setEditing(true) });
   const set = (patch: Partial<El>) => { if (patch.figure) updateAttributes({ figure: cloneFigure(patch.figure as Figure) }); };
-  const stop = (e: React.KeyboardEvent) => e.stopPropagation();
   return (
     <NodeViewWrapper className={'block-node fig-node' + (selected ? ' is-selected' : '')} contentEditable={false}>
       <button type="button" className="fig-preview" onClick={() => editor.isEditable && setEditing(true)} aria-label={`Edit this ${kind}`}>
         <FigureCanvas figure={fig} />
       </button>
-      <input className="fig-caption-in" value={(node.attrs.caption as string) ?? ''} placeholder={kind === 'chart' ? 'Caption (optional), for example: Source: a class survey' : 'Caption (optional), for example: Our town centre'} aria-label="Caption" onChange={(e) => updateAttributes({ caption: e.target.value })} onKeyDown={stop} />
+      <RichAttrField attrs={node.attrs} field="caption" update={updateAttributes} className="fig-caption-in" label="Caption" placeholder={kind === 'chart' ? 'Caption (optional), for example: Source: a class survey' : 'Caption (optional), for example: Our town centre'} />
       {editing && createPortal(
         <div className="fig-modal-host">
           {kind === 'chart'

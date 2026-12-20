@@ -1,6 +1,7 @@
 import { Extension } from '@tiptap/core';
 import type { JSONContent } from '@tiptap/react';
-export { KEY_FIELDS, splitRichWords } from '../lib/richWordsKey';
+import { wordKey } from '../lib/richWordsKey';
+export { KEY_FIELDS, splitRichWords, wordKey } from '../lib/richWordsKey';
 
 // Words with their marks in an element's own fields (a hint, a model answer, a note for learners…),
 // typed in the one card editor (src/communicative/CardEditor.tsx). As in the activities' cards
@@ -9,7 +10,7 @@ export { KEY_FIELDS, splitRichWords } from '../lib/richWordsKey';
 // words with their marks also go in `richWords[field]`, a document of paragraphs.
 
 /** The elements with fields of their own that can hold formatting. */
-export const RICH_WORD_TYPES = ['gap', 'dropgap', 'choice', 'pq', 'match', 'order', 'mcq', 'writing', 'upload', 'reflect', 'board', 'linkCard', 'dictCut', 'survey'];
+export const RICH_WORD_TYPES = ['gap', 'dropgap', 'choice', 'pq', 'match', 'order', 'mcq', 'writing', 'upload', 'reflect', 'board', 'linkCard', 'dictCut', 'survey', 'wordbank', 'clock', 'calendar', 'subTask', 'reveal', 'cueCards', 'definition', 'tt', 'dialogue', 'dialogueLine', 'timeline', 'chart', 'map', 'diagram', 'diagramCell', 'picture', 'subst', 'flashDeck', 'speakingPractice'];
 const parse = (v: string | null) => {
   try {
     const d = JSON.parse(v || 'null');
@@ -59,5 +60,22 @@ export function shiftRichList(rich: unknown, prefix: string, at: number, delta: 
     if (delta < 0 && i === at) continue;
     out[`${prefix}.${i >= at && delta > 0 ? i + 1 : i > at && delta < 0 ? i - 1 : i}`] = v;
   }
+  return Object.keys(out).length ? out : null;
+}
+
+/** A list part's words with their marks (see wordKey), or null. */
+export const richWordOf = (attrs: Attrs, list: string, words: string) => richWordsOf(attrs, wordKey(list, words));
+/** The element's richWords after one list part changed from `was` to `now` (its marks in `doc`). The old
+ * words' marks go unless another part still has the same words. */
+export function withRichWord(attrs: Attrs, list: string, was: string, now: string, doc: JSONContent | null, others: string[] = []): Record<string, JSONContent> | null {
+  const old = wordKey(list, was), next = wordKey(list, now);
+  let rich = (attrs?.richWords as Record<string, JSONContent> | null | undefined) ?? null;
+  if (old !== next && !others.some((o) => wordKey(list, o) === old)) rich = withRichWords({ richWords: rich }, old, null);
+  return withRichWords({ richWords: rich }, next, doc);
+}
+/** The element's richWords keeping, of one list, only the parts still in it. */
+export function keepRichWords(attrs: Attrs, list: string, parts: string[]): Record<string, JSONContent> | null {
+  const keep = new Set(parts.map((p) => wordKey(list, p)));
+  const out = Object.fromEntries(Object.entries((attrs?.richWords as Record<string, JSONContent> | null | undefined) ?? {}).filter(([k]) => !k.startsWith(list + ':') || keep.has(k)));
   return Object.keys(out).length ? out : null;
 }

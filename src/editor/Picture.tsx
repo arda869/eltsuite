@@ -6,7 +6,10 @@ import { InlineAiImage } from '../design/InlineAiImage';
 import { DesignerImages, CommonsImages } from '../design/InlineImages';
 import { zoomOf } from '../lib/zoom';
 import { mergeAttributes, Node } from '@tiptap/core';
-import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, type Editor, type NodeViewProps } from '@tiptap/react';
+import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, type Editor, type JSONContent, type NodeViewProps } from '@tiptap/react';
+import { RichAttrField } from './RichAttrField';
+import { withRichWords } from './richWords';
+import { AttrWords } from '../communicative/richText';
 import { createPortal } from 'react-dom';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useEditorClass } from './context';
@@ -82,10 +85,11 @@ export const GRIDS = [
 
 // A word placed on (or just beside) a picture: a small label box, its centre at x, y (percent).
 export type PicTag = { id: string; x: number; y: number; text: string };
-type TagEdit = { onMove: (id: string, x: number, y: number) => void; onText: (id: string, text: string) => void; onDelete: (id: string) => void; focus?: string };
+// attrs: the picture's own, whose richWords keep each label's marks (tags.<id>).
+type TagEdit = { attrs: Record<string, unknown>; onMove: (id: string, x: number, y: number) => void; onText: (id: string, text: string, richWords: Record<string, JSONContent> | null) => void; onDelete: (id: string) => void; focus?: string };
 
-type FrameProps = { w?: number; h?: number; children?: React.ReactNode; src: string; alt?: string; size?: string; label?: string; classId: string; crop?: string; ar?: number; filter?: string; cover?: CoverProps; coverHint?: string; tags?: PicTag[]; tagEdit?: TagEdit; enlarge?: boolean };
-export function PicFrame({ src, alt, size, label, classId, crop, ar, filter, cover, coverHint, w, h, children, tags, tagEdit, enlarge }: FrameProps) {
+type FrameProps = { /** The picture's attributes, for the marks on its labels. */ tagAttrs?: Record<string, unknown>; w?: number; h?: number; children?: React.ReactNode; src: string; alt?: string; size?: string; label?: string; classId: string; crop?: string; ar?: number; filter?: string; cover?: CoverProps; coverHint?: string; tags?: PicTag[]; tagEdit?: TagEdit; enlarge?: boolean };
+export function PicFrame({ tagAttrs, src, alt, size, label, classId, crop, ar, filter, cover, coverHint, w, h, children, tags, tagEdit, enlarge }: FrameProps) {
   const url = useImageSrc(classId, src);
   const [viewerOpen, setViewerOpen] = useState(false);
   const opener = useRef<HTMLSpanElement>(null);
@@ -111,17 +115,17 @@ export function PicFrame({ src, alt, size, label, classId, crop, ar, filter, cov
   return (
     <span ref={opener} className={'pic pic-' + (w ? 'w' : size || 'm') + (h ? ' pic-fixed-h' : '') + (cover ? ' has-cover' : '') + (tagged ? ' has-tags' : '') + (canEnlarge ? ' can-enlarge' : '')} style={w || h ? { ...(w ? { width: w } : {}), ...(h ? { height: h } : {}) } : undefined} role={canEnlarge ? 'button' : undefined} tabIndex={canEnlarge ? 0 : undefined} aria-label={canEnlarge ? `View ${alt || 'picture'} larger` : undefined} title={canEnlarge ? 'View picture larger' : undefined} onClick={canEnlarge ? (e) => { if ((e.target as HTMLElement).closest('a, button, input')) return; setViewerOpen(true); } : undefined} onKeyDown={canEnlarge ? (e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); setViewerOpen(true); } } : undefined}>
       {tagged ? <span className="pic-clip">{inner}</span> : inner}
-      {(tags ?? []).map((t) => (tagEdit ? <EditTag key={t.id} t={t} edit={tagEdit} /> : <span key={t.id} className="pic-tag" style={{ left: `${t.x}%`, top: `${t.y}%` }}>{t.text}</span>))}
+      {(tags ?? []).map((t) => (tagEdit ? <EditTag key={t.id} t={t} edit={tagEdit} /> : <span key={t.id} className="pic-tag" style={{ left: `${t.x}%`, top: `${t.y}%` }}><AttrWords attrs={tagAttrs} field={`tags.${t.id}`} text={t.text} /></span>))}
       {canEnlarge && <span className="pic-enlarge-cue" aria-hidden="true"><UiIcon name="zoomIn" size={17} /><span>View larger</span></span>}
       {children}
-      {canEnlarge && viewerOpen && createPortal(<PictureViewer url={url} alt={alt || 'Picture'} crop={crop} ar={ar} filter={filter} tags={tags} label={label} onClose={() => { setViewerOpen(false); requestAnimationFrame(() => opener.current?.focus()); }} />, document.body)}
+      {canEnlarge && viewerOpen && createPortal(<PictureViewer url={url} alt={alt || 'Picture'} crop={crop} ar={ar} filter={filter} tags={tags} tagAttrs={tagAttrs} label={label} onClose={() => { setViewerOpen(false); requestAnimationFrame(() => opener.current?.focus()); }} />, document.body)}
     </span>
   );
 }
 
 const PICTURE_ZOOMS = [1, 1.5, 2, 2.5, 3, 4];
 
-function PictureViewer({ url, alt, crop, ar, filter, tags, label, onClose }: { url: string; alt: string; crop?: string; ar?: number; filter?: string; tags?: PicTag[]; label?: string; onClose: () => void }) {
+function PictureViewer({ url, alt, crop, ar, filter, tags, tagAttrs, label, onClose }: { url: string; alt: string; crop?: string; ar?: number; filter?: string; tags?: PicTag[]; tagAttrs?: Record<string, unknown>; label?: string; onClose: () => void }) {
   const [zoomIndex, setZoomIndex] = useState(() => window.innerWidth <= 640 ? 4 : 0);
   const [dragging, setDragging] = useState(false);
   const stage = useRef<HTMLDivElement>(null);
@@ -191,7 +195,7 @@ function PictureViewer({ url, alt, crop, ar, filter, tags, label, onClose }: { u
         <div className="picture-viewer-art" style={{ width: `${PICTURE_ZOOMS[zoomIndex] * 100}%` }}>
           {cs.box ? <span className="pic-crop" style={cs.box}>{image}</span> : image}
           {label && <span className="pic-label">{label}</span>}
-          {(tags ?? []).map((t) => <span key={t.id} className="pic-tag" style={{ left: `${t.x}%`, top: `${t.y}%` }}>{t.text}</span>)}
+          {(tags ?? []).map((t) => <span key={t.id} className="pic-tag" style={{ left: `${t.x}%`, top: `${t.y}%` }}><AttrWords attrs={tagAttrs} field={`tags.${t.id}`} text={t.text} /></span>)}
         </div>
       </div>
     </section>
@@ -202,8 +206,17 @@ function PictureViewer({ url, alt, crop, ar, filter, tags, label, onClose }: { u
 function EditTag({ t, edit }: { t: PicTag; edit: TagEdit }) {
   const ref = useRef<HTMLSpanElement>(null);
   const [at, setAt] = useState<{ x: number; y: number } | null>(null);
+  const words = useRef(t.text);
+  words.current = t.text;
+  // A new label takes the caret, as soon as its field is there.
+  useEffect(() => {
+    if (edit.focus !== t.id) return;
+    const take = () => ref.current?.querySelector<HTMLElement>('[role="textbox"]')?.focus();
+    const timers = [0, 60, 200].map((ms) => window.setTimeout(() => { if (!ref.current?.contains(document.activeElement)) take(); }, ms));
+    return () => timers.forEach(window.clearTimeout);
+  }, [edit.focus, t.id]);
   const drag = (e: React.PointerEvent) => {
-    if ((e.target as HTMLElement).tagName === 'INPUT' && !e.altKey) return;
+    if ((e.target as HTMLElement).closest('.cf') && !e.altKey) return;
     e.preventDefault();
     e.stopPropagation();
     const pic = ref.current?.closest('.pic') as HTMLElement | null;
@@ -228,20 +241,17 @@ function EditTag({ t, edit }: { t: PicTag; edit: TagEdit }) {
   return (
     <span ref={ref} className={'pic-tag editing' + (at ? ' moving' : '')} style={{ left: `${x}%`, top: `${y}%` }} onClick={(e) => e.stopPropagation()} onMouseDown={(e) => e.stopPropagation()}>
       <span className="pic-tag-grip" onPointerDown={drag} title="Drag to move" aria-hidden="true" />
-      <input
-        value={t.text}
-        size={Math.max(3, t.text.length + 1)}
-        placeholder="Label"
-        autoFocus={edit.focus === t.id}
-        aria-label="Label on the picture"
-        onChange={(e) => edit.onText(t.id, e.target.value)}
-        onKeyDown={(e) => {
-          e.stopPropagation();
-          if (e.key === 'Enter' || e.key === 'Escape') (e.target as HTMLInputElement).blur();
-          if (e.key === 'Backspace' && !t.text) edit.onDelete(t.id);
-        }}
-        onBlur={() => !t.text.trim() && edit.onDelete(t.id)}
-      />
+      {/* The label in the card editor: words with their marks. Enter or Esc leaves it; an empty label goes. */}
+      <span className="pic-tag-field" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Element | null) && !words.current.trim()) edit.onDelete(t.id); }}>
+        <RichAttrField className="pic-tag-in" attrs={edit.attrs} field={`tags.${t.id}`} update={() => {}} text={t.text} label="Label on the picture" placeholder="Label"
+          set={(w, richWords) => { words.current = w; edit.onText(t.id, w, richWords); }}
+          onKey={(e, ed) => {
+            e.stopPropagation();
+            if (e.key === 'Enter' || e.key === 'Escape') { ed.commands.blur(); (ed.view.dom as HTMLElement).blur(); return true; }
+            if (e.key === 'Backspace' && ed.isEmpty) { edit.onDelete(t.id); return true; }
+            return false;
+          }} />
+      </span>
       <button type="button" className="pic-tag-x" onClick={() => edit.onDelete(t.id)} aria-label="Remove this label">
         ×
       </button>
@@ -335,8 +345,9 @@ function PictureView({ node, updateAttributes, selected, editor, getPos }: NodeV
   const tagEdit: TagEdit | undefined = editor.isEditable
     ? {
         onMove: (id, x, y) => setTags(tags.map((t) => (t.id === id ? { ...t, x, y } : t))),
-        onText: (id, text) => setTags(tags.map((t) => (t.id === id ? { ...t, text } : t))),
-        onDelete: (id) => setTags(tags.filter((t) => t.id !== id)),
+        attrs: node.attrs,
+        onText: (id, text, richWords) => updateAttributes({ tags: tags.map((t) => (t.id === id ? { ...t, text } : t)), richWords }),
+        onDelete: (id) => updateAttributes({ tags: tags.filter((t) => t.id !== id), richWords: withRichWords(node.attrs, `tags.${id}`, null) }),
         focus: newTag,
       }
     : undefined;
@@ -397,7 +408,7 @@ function PictureView({ node, updateAttributes, selected, editor, getPos }: NodeV
   return (
     <NodeViewWrapper as="span" className={'pic-node' + (selected ? ' is-selected' : '') + (a.align ? ' pic-align-' + a.align : '')} ref={ref}>
       <span className={placing ? 'pic-placing' : ''} contentEditable={false} onClick={(e) => place(e) || select()} title={placing ? 'Click where the label goes' : undefined}>
-        <PicFrame src={a.src} alt={a.alt} size={a.size} w={dragW ?? a.w} h={a.h} label={label} classId={classId} crop={a.crop} ar={a.ar} filter={a.filter} coverHint={hint} tags={tags} tagEdit={tagEdit}>
+        <PicFrame src={a.src} alt={a.alt} size={a.size} w={dragW ?? a.w} h={a.h} label={label} classId={classId} crop={a.crop} ar={a.ar} filter={a.filter} coverHint={hint} tags={tags} tagEdit={tagEdit} tagAttrs={node.attrs}>
           {editor.isEditable && (['nw', 'ne', 'sw', 'se'] as const).map((c) => <i key={c} className={'pic-corner c-' + c} onPointerDown={(e) => resize(e, c)} onClick={(e) => e.stopPropagation()} aria-hidden="true" />)}
         </PicFrame>
       </span>

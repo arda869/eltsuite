@@ -30,7 +30,7 @@ import { SurveyBlock } from './Survey';
 import { criteriaOf, genreLabel } from '../lib/rubric';
 import { PackQuestion } from './PackRender';
 import { answerFromKey } from '../lib/pack';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { DefCard, type DefData } from '../editor/Definition';
 import { speakerVars } from '../editor/Dialogue';
 import { StressedWord } from '../editor/Stress';
@@ -64,7 +64,7 @@ import type { ReflectAnswer, RItem } from '../editor/Reflect';
 import { LINK_ICON } from '../editor/LessonLink';
 import { RefChip, useRefView } from './Identity';
 import type { JSONContent } from '@tiptap/react';
-import { AttrWords, RichInline } from '../communicative/richText';
+import { AttrWords, ListWords, RichInline } from '../communicative/richText';
 import { inlineOf } from '../communicative/richFields';
 import { RichAnswer } from './RichAnswer';
 import { BoxFrame, type BoxAttrs } from '../editor/TextBox';
@@ -679,7 +679,7 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
               <li key={i}>
                 {num(id, i)}
                 <button type="button" className={'match-item' + (active('l', i) ? ' active' : '')} data-pair={!checkedId(id) && c >= 0 ? i % 6 : undefined} disabled={!live} onClick={() => pickLeft(i)}>
-                  <span className="match-l">{l}</span>
+                  <span className="match-l"><ListWords attrs={a} list="left" text={l} classId={classId} /></span>
                   {checkedId(id) ? (
                     <span className="gap-result">
                       <span className={unkeyed ? 'ans' : ok ? 'ans right' : 'ans wrong'}>{c >= 0 ? LETTERS[c] : '—'}</span>
@@ -703,7 +703,7 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
                 <span className="letter" aria-hidden="true">
                   {LETTERS[k]}
                 </span>
-                <span>{r}</span>
+                <span><ListWords attrs={a} list="right" text={r} classId={classId} /></span>
               </button>
             </li>
           ))}
@@ -785,7 +785,7 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
               onDragEnd={() => setPicked(null)}
               onClick={() => setPicked(picked === w ? null : w)}
             >
-              {w}
+              <ListWords attrs={node.attrs} list="word" text={w} classId={classId} />
             </button>
           );
         })}
@@ -950,10 +950,14 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
         if (!e || scoreQuestion(e, responses[id]).got === scoreQuestion(e, responses[id]).max) return null;
         // Feedback written for the option the learner picked, otherwise the question's feedback.
         const r = responses[id];
-        const optText = !hideAnswers && (e.kind === 'mcq' || e.kind === 'multi') && e.optFb ? (Array.isArray(r) ? (r as number[]) : [Number(r)]).map((x) => e.optFb?.[x]).filter((x) => x?.trim()).join(' ') : '';
+        const optFb = e.kind === 'mcq' || e.kind === 'multi' ? e.optFb : undefined;
+        const picks = optFb ? (Array.isArray(r) ? (r as number[]) : [Number(r)]).filter((x) => optFb[x]?.trim()) : [];
+        const optText = !hideAnswers ? picks.map((x) => optFb?.[x]).join(' ') : '';
         const text = hideAnswers ? e.hint : optText || e.feedback;
-        // The hint or feedback with its marks, when the teacher formatted it (src/editor/richWords.ts).
-        const marked = optText ? undefined : e.richWords?.[hideAnswers ? 'hint' : 'feedback'];
+        // The hint or feedback with its marks, when the teacher formatted it (src/editor/richWords.ts); feedback
+        // for an option has its own (feedback.0, feedback.1…).
+        if (optText) return { id, text: picks.map((x, n) => { const d = e.richWords?.[`feedback.${x}`]; return <Fragment key={x}>{n ? ' ' : ''}{d?.content?.length ? <RichInline nodes={inlineOf(d)} classId={classId} /> : optFb?.[x]}</Fragment>; }) };
+        const marked = e.richWords?.[hideAnswers ? 'hint' : 'feedback'];
         return text ? { id, text: marked?.content?.length ? <RichInline nodes={inlineOf(marked)} classId={classId} /> : text } : null;
       })
       .filter(Boolean) as { id: string; text: ReactNode }[];
@@ -1100,7 +1104,7 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
           label = listLabel(picCount[mk], mk);
         }
         const pa = node.attrs ?? {};
-        return <span key={key} className={'pic-rendered' + (pa.align === 'center' || pa.align === 'right' ? ' pic-align-' + pa.align : '')}><PicFrame w={Number(pa.w) || 0} h={Number(pa.h) || 0} src={String(pa.src ?? '')} alt={pa.alt || node.content?.map(c => c.text ?? '').join(' ') || ''} size={pa.size} label={label} classId={classId ?? ''} crop={pa.crop} ar={Number(pa.ar) || 0} filter={pa.filter} cover={coverOf(pa)} tags={Array.isArray(pa.tags) ? pa.tags : undefined} enlarge />{node.content?.length ? <span className="pic-caption has-text">{kids()}</span> : null}{pa.credit&&<small className="pic-credit">{String(pa.credit)}</small>}</span>;
+        return <span key={key} className={'pic-rendered' + (pa.align === 'center' || pa.align === 'right' ? ' pic-align-' + pa.align : '')}><PicFrame w={Number(pa.w) || 0} h={Number(pa.h) || 0} src={String(pa.src ?? '')} alt={pa.alt || node.content?.map(c => c.text ?? '').join(' ') || ''} size={pa.size} label={label} classId={classId ?? ''} crop={pa.crop} ar={Number(pa.ar) || 0} filter={pa.filter} cover={coverOf(pa)} tags={Array.isArray(pa.tags) ? pa.tags : undefined} tagAttrs={pa} enlarge />{node.content?.length ? <span className="pic-caption has-text">{kids()}</span> : null}{pa.credit&&<small className="pic-credit">{String(pa.credit)}</small>}</span>;
       }
       case 'image':
         return node.attrs?.src ? <img key={key} data-bk={key} src={node.attrs.src} alt={node.attrs.alt ?? ''} className="task-img" /> : null;
@@ -1230,7 +1234,7 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
       }
       case 'reveal':
         return (
-          <RevealBlock key={key} label={node.attrs?.label ?? ''}>
+          <RevealBlock key={key} label={node.attrs?.label ? <AttrWords attrs={node.attrs} field="label" text={String(node.attrs.label)} classId={classId} /> : ''}>
             {kids()}
           </RevealBlock>
         );
@@ -1248,7 +1252,7 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
             {/* The same band as the task's own instruction, with the part's letter. */}
             <div className="st-band">
               <b className="st-l">{subLetter(i)}</b>
-              <p className="task-instr">{String(node.attrs?.instr ?? '')}</p>
+              <p className="task-instr"><AttrWords attrs={node.attrs} field="instr" text={String(node.attrs?.instr ?? '')} classId={classId} /></p>
             </div>
             <div className="st-body">{kids()}</div>
             {(onCheckSubTask || checkedSubTasks) && partQs.length > 0 && <div className="st-check-row">
@@ -1375,7 +1379,7 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
       }
       case 'chart':
       case 'map':
-        return <FigureBlock key={key} figure={node.attrs?.figure} caption={node.attrs?.caption} />;
+        return <FigureBlock key={key} figure={node.attrs?.figure} caption={node.attrs?.caption} attrs={node.attrs} />;
       case 'diagram': {
         const a = node.attrs as DgAttrs;
         const cells = node.content ?? [];
@@ -1387,7 +1391,7 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
               <div className="dg-cells">
                 {cells.map((c, i) => (
                   <div key={i} className={'dg-cell c' + i + (i === 0 && (a.kind === 'mind' || a.kind === 'tree') ? ' main' : '')} style={places[i]}>
-                    {c.attrs?.label ? <span className="dg-cell-label">{c.attrs.label}</span> : null}
+                    {c.attrs?.label ? <span className="dg-cell-label"><AttrWords attrs={c.attrs} field="label" text={String(c.attrs.label)} classId={classId} /></span> : null}
                     <div className="dg-cell-body">{(c.content ?? []).map((k, j) => render(k, `${key}-${i}-${j}`))}</div>
                   </div>
                 ))}
@@ -1430,7 +1434,7 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
         const id = node.attrs?.id as string;
         return (
           <div key={key} className="tt-wrap">
-            <TTBlock kind={(node.attrs?.kind ?? 'analysis') as TTKind} title={String(node.attrs?.title ?? '')} mode={node.attrs?.mode === 'complete' ? 'complete' : 'model'} data={(node.attrs?.data ?? {}) as Record<string, string>} value={responses[id] as unknown as Fields | undefined} onChange={onChange && node.attrs?.mode === 'complete' ? (v) => onChange(id, v as unknown as Response) : undefined} disabled={lockedId(id)}  def={node.attrs?.def ?? undefined} />
+            <TTBlock kind={(node.attrs?.kind ?? 'analysis') as TTKind} title={String(node.attrs?.title ?? '')} mode={node.attrs?.mode === 'complete' ? 'complete' : 'model'} data={(node.attrs?.data ?? {}) as Record<string, string>} value={responses[id] as unknown as Fields | undefined} onChange={onChange && node.attrs?.mode === 'complete' ? (v) => onChange(id, v as unknown as Response) : undefined} disabled={lockedId(id)}  def={node.attrs?.def ?? undefined} attrs={node.attrs} />
           </div>
         );
       }

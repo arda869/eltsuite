@@ -46,6 +46,7 @@
 .cue-edit-list { display: grid; gap: 12px; }
 .cue-edit { display: grid; gap: 8px; margin: 0; padding: 10px 12px 12px; border: 1px solid var(--hair); border-radius: 12px; background: var(--paper); }
 .cue-edit legend { padding: 0 6px; font: 700 12px var(--sans); color: var(--muted); }
-.cue-edit label { display: grid; gap: 4px; font: 600 12px var(--sans); color: var(--muted); }
+.cue-edit label, .cue-edit-f { display: grid; gap: 4px; font: 600 12px var(--sans); color: var(--muted); }
+.cue-edit-f > .cf { color: var(--ink); }
 .cue-edit-row { display: grid; grid-template-columns: 140px 1fr; gap: 8px; }
 .cue-edit-tools { display: flex; flex-wrap: wrap; gap: 4px 10px; }

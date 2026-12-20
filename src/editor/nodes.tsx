@@ -8,7 +8,7 @@ import { newId } from '../lib/tasks';
 import { makePattern } from '../components/LetterGap';
 import { updateKeep } from './keepSelected';
 import { BAR_EDITORS, elementKind, registerElement, type ElementProps } from './elementKinds';
-import { ElementPanel, PCheck, PField, PHint, PNotes } from './ElementPanel';
+import { ElementPanel, PCheck, PField, PHint, PNotes, PRich } from './ElementPanel';
 import { RichAttrField } from './RichAttrField';
 import { shiftRichList } from './richWords';
 import { AttrWords } from '../communicative/richText';
@@ -491,7 +491,8 @@ function ChoiceView(p: NodeViewProps) {
                       updateAttributes({
                         options: options.filter((_, k) => k !== i),
                         correct: multi ? correctList.filter((x) => x !== i).map((x) => (x > i ? x - 1 : x)) : correct === i ? -1 : correct > i ? correct - 1 : correct,
-                        richWords: shiftRichList(node.attrs.richWords, 'options', i, -1),
+                        optFeedback: ((node.attrs.optFeedback ?? []) as string[]).filter((_, k) => k !== i),
+                        richWords: shiftRichList(shiftRichList(node.attrs.richWords, 'options', i, -1), 'feedback', i, -1),
                       });
                       setFocusIndex(Math.max(0, i - 1));
                       return true;
@@ -531,17 +532,20 @@ export function ChoicePanel({ node, update }: ElementProps) {
         <>
           <PNotes attrs={node.attrs} update={update} />
           {options.map((o, i) => !correctList.includes(i) && o.trim() && (
-            <PField
+            <PRich
               key={i}
               label={`Feedback if they choose ${LETTERS[i]}: ${o}`}
-              aria={`Feedback for option ${LETTERS[i]}`}
-              value={(node.attrs.optFeedback ?? [])[i] ?? ''}
+              name={`feedback for option ${LETTERS[i]}`}
+              field={`feedback.${i}`}
+              attrs={node.attrs}
+              update={update}
+              text={(node.attrs.optFeedback ?? [])[i] ?? ''}
               placeholder="Feedback if a learner picks this"
-              set={(v) => {
+              set={(v, richWords) => {
                 const fb = [...(node.attrs.optFeedback ?? [])];
                 while (fb.length < options.length) fb.push('');
                 fb[i] = v;
-                update({ optFeedback: fb });
+                update({ optFeedback: fb, richWords });
               }}
             />
           ))}

@@ -1,4 +1,4 @@
-import { AttrWords } from '../communicative/richText';
+import { AttrWords, attrParts, ListWords, RichInline } from '../communicative/richText';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { diffWords, highlightGroups, packAnswerText, scorePack, type PackKey, type PackKind, type Placed } from '../lib/pack';
 import { speak } from '../lib/media';
@@ -89,8 +89,10 @@ export function PackQuestion(p: Props) {
 
 const arr = (v: any, n: number) => Array.from({ length: n }, (_, i) => (Array.isArray(v) && typeof v[i] === 'number' ? v[i] : -1));
 
-function Fix({ id, data, value, onChange, result, locked, num, hideAnswers }: Props) {
+function Fix({ id, data, value, onChange, result, locked, num, hideAnswers, attrs, classId }: Props) {
   const toks: string[] = data.toks ?? [];
+  // The sentence's words with their marks, when the teacher formatted it.
+  const marked = attrParts(attrs, 'sentence', /\s+/, toks.length);
   const pick: number[] = Array.isArray(value?.pick) ? value.pick : [];
   const fix: string = value?.fix ?? '';
   const k = result?.k;
@@ -109,7 +111,7 @@ function Fix({ id, data, value, onChange, result, locked, num, hideAnswers }: Pr
           const st = !k ? (on ? ' on' : '') : on ? (k.range.includes(i) ? ' right' : ' wrong') : !hideAnswers && k.range.includes(i) ? ' missed' : '';
           return (
             <button key={i} type="button" className={'pq-tok' + st} disabled={locked} aria-pressed={on} onClick={() => toggle(i)}>
-              {w}
+              {marked ? <RichInline nodes={marked[i]} classId={classId} /> : w}
             </button>
           );
         })}
@@ -132,7 +134,7 @@ function Fix({ id, data, value, onChange, result, locked, num, hideAnswers }: Pr
   );
 }
 
-function Categorise({ id, data, value, onChange, result, locked, num, hideAnswers }: Props) {
+function Categorise({ id, data, value, onChange, result, locked, num, hideAnswers, attrs, classId }: Props) {
   const cats: string[] = data.cats ?? [];
   const items: string[] = data.items ?? [];
   const a = arr(value, items.length);
@@ -154,8 +156,8 @@ function Categorise({ id, data, value, onChange, result, locked, num, hideAnswer
       onDragStart={(e) => (e.dataTransfer.setData('text/plain', String(i)), setPicked(i))}
       onClick={() => !locked && (a[i] >= 0 && picked === null ? put(i, -1) : setPicked(picked === i ? null : i))}
     >
-      {items[i]}
-      {result && a[i] !== result.k.map[i] && !hideAnswers && <span className="pq-belongs"> → {cats[result.k.map[i]]}</span>}
+      <ListWords attrs={attrs} list="item" text={items[i]} classId={classId} />
+      {result && a[i] !== result.k.map[i] && !hideAnswers && <span className="pq-belongs"> → <ListWords attrs={attrs} list="cat" text={cats[result.k.map[i]] ?? ''} classId={classId} /></span>}
     </button>
   );
   return (
@@ -171,7 +173,7 @@ function Categorise({ id, data, value, onChange, result, locked, num, hideAnswer
       <div className="pq-cols" style={{ ['--n' as string]: cats.length }}>
         {cats.map((c, ci) => (
           <div key={ci} className={'pq-col' + (picked !== null ? ' ready' : '')} onClick={() => picked !== null && put(picked, ci)} onDragOver={(e) => e.preventDefault()} onDrop={(e) => put(Number(e.dataTransfer.getData('text/plain')), ci)}>
-            <span className="pq-col-head">{c}</span>
+            <span className="pq-col-head"><ListWords attrs={attrs} list="cat" text={c} classId={classId} /></span>
             <span className="pq-col-items">{items.map((_, i) => (a[i] === ci ? chip(i) : null))}</span>
           </div>
         ))}
@@ -180,7 +182,7 @@ function Categorise({ id, data, value, onChange, result, locked, num, hideAnswer
   );
 }
 
-function Transform({ id, data, value, onChange, result, locked, num, hideAnswers }: Props) {
+function Transform({ id, data, value, onChange, result, locked, num, hideAnswers, attrs, classId }: Props) {
   const v = typeof value === 'string' ? value : '';
   const n = v.trim().split(/\s+/).filter(Boolean).length;
   const s = result ? scorePack(result, v) : null;
@@ -189,11 +191,11 @@ function Transform({ id, data, value, onChange, result, locked, num, hideAnswers
     <div className="pq-tr-q">
       <p className="pq-first">
         {num(id)}
-        {data.first}
+        <AttrWords attrs={attrs} field="first" text={String(data.first ?? '')} classId={classId} />
       </p>
       <span className="pq-key">{data.keyWord}</span>
       <p className="pq-second">
-        {data.before}{' '}
+        <AttrWords attrs={attrs} field="before" text={String(data.before ?? '')} classId={classId} />{' '}
         {result ? (
           <span className="gap-result">
             <span className={s?.max === 0 ? 'ans' : s?.got ? 'ans right' : 'ans wrong'}>{v || '—'}</span>
@@ -202,7 +204,7 @@ function Transform({ id, data, value, onChange, result, locked, num, hideAnswers
         ) : (
           <input className="gap-input pq-tr-input" aria-label="Your answer" value={v} disabled={locked} placeholder=" " size={Math.max(14, v.length + 1)} autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} onChange={(e) => onChange?.(e.target.value)} />
         )}{' '}
-        {data.after}
+        <AttrWords attrs={attrs} field="after" text={String(data.after ?? '')} classId={classId} />
       </p>
       {range && (
         <span className={'hint pq-count' + ((data.max && n > data.max) || (data.min && v && n < data.min) ? ' off' : '')}>
@@ -213,7 +215,7 @@ function Transform({ id, data, value, onChange, result, locked, num, hideAnswers
   );
 }
 
-function HighlightQ({ id, data, value, onChange, result, locked, num, hideAnswers }: Props) {
+function HighlightQ({ id, data, value, onChange, result, locked, num, hideAnswers, attrs, classId }: Props) {
   const toks: string[] = data.toks ?? [];
   const pick: number[] = Array.isArray(value) ? value : [];
   const groups = highlightGroups(result?.k.groups);
@@ -222,7 +224,7 @@ function HighlightQ({ id, data, value, onChange, result, locked, num, hideAnswer
     <div className="pq-hl-q">
       <p className="pq-instr">
         {num(id)}
-        {data.instruction}
+        <AttrWords attrs={attrs} field="instruction" text={String(data.instruction ?? '')} classId={classId} />
       </p>
       <div className="pq-hl-text">{(data.format==='dialogue'&&Array.isArray(data.turns)?data.turns:[{speaker:'',start:0,end:toks.length}]).map((turn:{speaker:string;start:number;end:number},row:number)=><p className={data.format==='dialogue'?'pq-hl-turn':''} key={row}>{turn.speaker&&<strong className="pq-hl-speaker">{turn.speaker}</strong>}<span>{toks.slice(turn.start,turn.end).map((w, offset) => {
           const i=turn.start+offset;
@@ -240,7 +242,7 @@ function HighlightQ({ id, data, value, onChange, result, locked, num, hideAnswer
   );
 }
 
-function Sentences({ id, data, value, onChange, result, locked, num }: Props) {
+function Sentences({ id, data, value, onChange, result, locked, num, attrs, classId }: Props) {
   const items: string[] = data.items ?? [];
   const order: number[] = Array.isArray(value) && value.length === items.length ? value : items.map((_, i) => i);
   const [drag, setDrag] = useState<number | null>(null);
@@ -271,7 +273,7 @@ function Sentences({ id, data, value, onChange, result, locked, num }: Props) {
               onDragEnd={() => setDrag(null)}
             >
               <span className="pq-sent-n">{pos + 1}</span>
-              <span className="pq-sent-text">{items[it]}</span>
+              <span className="pq-sent-text"><ListWords attrs={attrs} list="item" text={items[it] ?? ''} classId={classId} /></span>
               {!locked && (
                 <span className="pq-sent-move">
                   <button type="button" className="icon-btn" aria-label="Move up" disabled={pos === 0} onClick={() => move(pos, pos - 1)}>
@@ -292,7 +294,7 @@ function Sentences({ id, data, value, onChange, result, locked, num }: Props) {
   );
 }
 
-function LabelQ({ id, data, value, onChange, result, locked, num, classId = '', hideAnswers }: Props) {
+function LabelQ({ id, data, value, onChange, result, locked, num, classId = '', hideAnswers, attrs }: Props) {
   const url = useImageSrc(classId, data.image ?? '');
   const pts: { x: number; y: number }[] = data.points ?? [];
   const labels: string[] = data.labels ?? [];
@@ -326,8 +328,8 @@ function LabelQ({ id, data, value, onChange, result, locked, num, classId = '', 
               onDrop={(e) => place(i, Number(e.dataTransfer.getData('text/plain')))}
             >
               <span className="pq-pin-n">{i + 1}</span>
-              {a[i] >= 0 && <span className="pq-pin-label">{labels[a[i]]}</span>}
-              {result && a[i] !== result.k.map[i] && !hideAnswers && <span className="pq-pin-fix">{labels[result.k.map[i]]}</span>}
+              {a[i] >= 0 && <span className="pq-pin-label"><ListWords attrs={attrs} list="label" text={labels[a[i]] ?? ''} classId={classId} /></span>}
+              {result && a[i] !== result.k.map[i] && !hideAnswers && <span className="pq-pin-fix"><ListWords attrs={attrs} list="label" text={labels[result.k.map[i]] ?? ''} classId={classId} /></span>}
             </button>
           );
         })}
@@ -337,7 +339,7 @@ function LabelQ({ id, data, value, onChange, result, locked, num, classId = '', 
           {labels.map((l, i) =>
             a.includes(i) ? null : (
               <button key={i} type="button" className={'bank-word' + (picked === i ? ' picked' : '')} disabled={locked} draggable={!locked} onDragStart={(e) => (e.dataTransfer.setData('text/plain', String(i)), setPicked(i))} onClick={() => setPicked(picked === i ? null : i)}>
-                {l}
+                <ListWords attrs={attrs} list="label" text={l} classId={classId} />
               </button>
             ),
           )}
@@ -348,7 +350,7 @@ function LabelQ({ id, data, value, onChange, result, locked, num, classId = '', 
   );
 }
 
-function Odd({ id, data, value, onChange, result, locked, num, hideAnswers }: Props) {
+function Odd({ id, data, value, onChange, result, locked, num, hideAnswers, attrs, classId }: Props) {
   const ws: string[] = data.words ?? [];
   const v = value && typeof value === 'object' ? value : {};
   return (
@@ -360,7 +362,7 @@ function Odd({ id, data, value, onChange, result, locked, num, hideAnswers }: Pr
           const st = !result ? (on ? ' on' : '') : on ? (result.k.odd === i ? ' right' : ' wrong') : !hideAnswers && result.k.odd === i ? ' missed' : '';
           return (
             <button key={i} type="button" className={'pq-odd-chip' + st} disabled={locked} aria-pressed={on} onClick={() => onChange?.({ ...v, pick: on ? undefined : i })}>
-              {w}
+              <ListWords attrs={attrs} list="word" text={w} classId={classId} />
             </button>
           );
         })}
@@ -372,7 +374,7 @@ function Odd({ id, data, value, onChange, result, locked, num, hideAnswers }: Pr
   );
 }
 
-function Gapped({ id, data, value, onChange, result, locked, num, hideAnswers }: Props) {
+function Gapped({ id, data, value, onChange, result, locked, num, hideAnswers, attrs, classId }: Props) {
   const opts: string[] = data.options ?? [];
   const n: number = data.gaps ?? 0;
   const a = arr(value, n);
@@ -429,7 +431,7 @@ function Gapped({ id, data, value, onChange, result, locked, num, hideAnswers }:
               onClick={() => setPicked(picked === i ? null : i)}
             >
               <span className="letter">{L[i]}</span>
-              <span>{o}</span>
+              <span><ListWords attrs={attrs} list="sent" text={o} classId={classId} /></span>
             </button>
           </li>
         ))}
@@ -439,7 +441,7 @@ function Gapped({ id, data, value, onChange, result, locked, num, hideAnswers }:
   );
 }
 
-function Matching({ id, data, value, onChange, result, locked, num, hideAnswers }: Props) {
+function Matching({ id, data, value, onChange, result, locked, num, hideAnswers, attrs, classId }: Props) {
   const opts: string[] = data.options ?? [];
   const names: string[] = data.names ?? [];
   const st: string[] = data.statements ?? [];
@@ -450,7 +452,7 @@ function Matching({ id, data, value, onChange, result, locked, num, hideAnswers 
         <span className="pq-mm-legend">
           {opts.map((o, i) => (
             <span key={i}>
-              <strong>{o}</strong> {names[i]}
+              <strong>{o}</strong> <AttrWords attrs={attrs} field={`names.${i}`} text={names[i] ?? ''} classId={classId} />
             </span>
           ))}
         </span>
@@ -460,7 +462,7 @@ function Matching({ id, data, value, onChange, result, locked, num, hideAnswers 
           <li key={i} className="pq-mm-row">
             <span className="pq-mm-text">
               {num(id, i)}
-              {s}
+              <ListWords attrs={attrs} list="st" text={s} classId={classId} />
             </span>
             <span className="pq-mm-opts" role="radiogroup">
               {opts.map((o, k) => {
@@ -513,7 +515,7 @@ function Speaking({ data, classId = '', attrs }: Props) {
       {(data.questions ?? []).filter(Boolean).length > 0 && (
         <ul className="pq-speak-qs">
           {(data.questions ?? []).filter(Boolean).map((q: string, i: number) => (
-            <li key={i}>{q}</li>
+            <li key={i}><ListWords attrs={attrs} list="q" text={q} classId={classId} /></li>
           ))}
         </ul>
       )}

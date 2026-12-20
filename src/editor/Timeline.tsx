@@ -4,6 +4,9 @@ import { useRef, useState } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { newId } from '../lib/tasks';
 import { registerElement } from './elementKinds';
+import { RichAttrField } from './RichAttrField';
+import { withRichWords } from './richWords';
+import { AttrWords } from '../communicative/richText';
 
 // A timeline for teaching tenses: a line from the past to the future with NOW on it, and
 // marks on it: a single event (×), a point, an action in progress (a wavy line), a period
@@ -155,9 +158,9 @@ export const timelineSvgString = (a: TlAttrs, accent = '#d98f63') => renderToSta
 export function TimelineFigure({ a }: { a: TlAttrs }) {
   return (
     <figure className="tl">
-      {a.title && <figcaption className="tl-title">{a.title}</figcaption>}
+      {a.title && <figcaption className="tl-title"><AttrWords attrs={a} field="title" text={a.title} /></figcaption>}
       <TimelineSvg a={a} />
-      {a.sentence && <p className="tl-sentence">{a.sentence}</p>}
+      {a.sentence && <p className="tl-sentence"><AttrWords attrs={a} field="sentence" text={a.sentence} /></p>}
     </figure>
   );
 }
@@ -205,7 +208,7 @@ function TimelineView({ node, updateAttributes, selected }: NodeViewProps) {
   const stop = (e: React.KeyboardEvent) => e.stopPropagation();
   return (
     <NodeViewWrapper className={'block-node tl-node' + (selected ? ' is-selected' : '')} contentEditable={false}>
-      <input aria-label="Title, for example: Present perfect" className="tl-title-in" value={a.title} placeholder="Title, for example: Present perfect" onChange={(e) => updateAttributes({ title: e.target.value })} onKeyDown={stop} />
+      <RichAttrField attrs={node.attrs} field="title" update={updateAttributes} className="tl-title-in" label="Title" name="timeline title" placeholder="Title, for example: Present perfect" />
       <div className="tl-add" role="toolbar" aria-label="Add to the timeline">
         {KINDS.map((k) => (
           <button key={k.k} type="button" className="ap-chip" data-tip={k.tip} onClick={() => add(k.k)}>
@@ -250,7 +253,7 @@ function TimelineView({ node, updateAttributes, selected }: NodeViewProps) {
       ) : (
         <span className="hint tl-hint">{cur.items.length ? 'Click a mark to label it; drag it, or the ends of a line, along the timeline. Drag NOW to move it.' : 'Add marks above, or start from a tense.'}</span>
       )}
-      <input aria-label="Example sentence, for example: I have been to Japan." className="tl-sentence-in" value={a.sentence} placeholder="Example sentence, for example: I have been to Japan." onChange={(e) => updateAttributes({ sentence: e.target.value })} onKeyDown={stop} />
+      <RichAttrField attrs={node.attrs} field="sentence" update={updateAttributes} className="tl-sentence-in" label="Example sentence" placeholder="Example sentence, for example: I have been to Japan." />
     </NodeViewWrapper>
   );
 }
@@ -276,7 +279,7 @@ export const TimelineNode = Node.create({
 
 registerElement('timeline', {
   name: 'Timeline',
-  choices: ({ update }) => [
+  choices: ({ node, update }) => [
     {
       type: 'select',
       label: 'Start from a tense',
@@ -284,7 +287,7 @@ registerElement('timeline', {
       options: [{ value: '', label: 'Start from a tense…' }, ...PRESETS.map((p) => ({ value: p.k, label: p.label }))],
       set: (v) => {
         const p = PRESETS.find((x) => x.k === v);
-        if (p) update({ title: p.title, sentence: p.sentence, now: 600, items: p.items.map((x) => ({ ...x, id: newId(), side: x.side ?? 'above', color: x.color ?? 'accent' })) });
+        if (p) update({ title: p.title, sentence: p.sentence, richWords: withRichWords({ richWords: withRichWords(node.attrs, 'title', null) }, 'sentence', null), now: 600, items: p.items.map((x) => ({ ...x, id: newId(), side: x.side ?? 'above', color: x.color ?? 'accent' })) });
       },
     },
   ],

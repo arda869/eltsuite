@@ -41,3 +41,9 @@
 :root[data-theme='dark'] .speak-orb span{background:#5aa585;}
 :root[data-theme='dark'] .speak-review{border-color:var(--hair);}
 :root[data-theme='dark'] .speak-choices legend{color:var(--ink);}
+/* A setting's name above its field, and the words in the card editor (src/editor/SpeakingEditor.tsx), as the boxes before them. */
+.speak-setup .speak-field{display:flex;flex-direction:column;gap:7px;font-size:12px;font-weight:650;margin:15px 0;color:#355b46;}
+.speak-setup .cf.speak-in{min-height:40px;justify-content:center;border:1px solid #c3d5c8;border-radius:8px;padding:9px 12px;background:#fff;}
+.speak-setup .cf.speak-in:focus-within{border-color:#4e997c;}
+.speak-setup .cf.speak-in .cf-words.task-instr,.speak-setup .cf.speak-in .instr-editor{font-family:inherit;font-size:13px;font-weight:400;line-height:1.6;color:#213f2d;}
+.speak-setup .cf.speak-in .instr-editor p{margin:0;}

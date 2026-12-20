@@ -37,12 +37,14 @@ try {
  await gallery.getByRole('option',{name:/^Add language analysis/}).click();
  const target = p.getByRole('textbox',{name:'Target language',exact:true});
  const sentence = 'She has visited London.';
- await target.fill(sentence);
+ // The field is the card editor (words with their marks): type into it as a teacher does.
+ await target.click();await p.waitForFunction(()=>document.activeElement?.getAttribute('aria-label')==='Target language');
+ await p.keyboard.type(sentence);
  await p.waitForFunction(text=>JSON.stringify(JSON.parse(localStorage.getItem('mockfs')||'{}')).includes(text),sentence,{timeout:30000});
  await p.reload();
  await p.getByRole('navigation',{name:'Tasks',exact:true}).getByRole('button',{name:`2 ${taskTitle}`,exact:true}).click();
  await target.waitFor();
- assert.equal(await target.inputValue(),sentence);
+ assert.equal((await target.textContent()).trim(),sentence);
  console.log('Independent course and language-analysis activity reopened');
  await p.goto(base+'/admin');await p.getByText('Super Admin is only for the super admins of ELT Suite',{exact:true}).waitFor();
  await p.evaluate(()=>{const a=JSON.parse(localStorage.getItem('mockauth'));a.teacher1.email='ardanurioglu@gmail.com';localStorage.setItem('mockauth',JSON.stringify(a));});
