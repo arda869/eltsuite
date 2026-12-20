@@ -145,7 +145,8 @@
 @media (max-width: 900px) { .lesson-file-shell { height: auto; overflow: visible; } }
 
 /* The lesson's menus sit under the top bar, across the window, as in Collab: a 36 px bar, 30 px menu names. */
-.lesson-menubar { flex: none; height: 36px; margin: -18px -20px 0; padding: 2px 12px 3px; border-bottom: 1px solid var(--hair); }
+/* Under the top bar (z-index 40) so its menus (Actions, Make a task with AI) open over this bar. */
+.lesson-menubar { z-index: 35; flex: none; height: 36px; margin: -18px -20px 0; padding: 2px 12px 3px; border-bottom: 1px solid var(--hair); }
 .lesson-file-shell .lesson-menubar { margin: 0; }
 @media (max-width: 760px) { .lesson-menubar { margin-inline: -10px; padding-inline: 4px; } }
 
