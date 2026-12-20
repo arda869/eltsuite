@@ -118,6 +118,7 @@ import { PdfPick } from '../pdf/PdfPick';
 import { leaveSelectedNode } from './insertAfter';
 import { presetMaker } from './startAs';
 import { upgradeOldChoices } from './oldChoice';
+import { QuestionNumbering } from './questionNumbering';
 
 // A way to start an element (src/editor/startAs.ts): the one builder for it.
 const preset = (key: string) => presetMaker(key)!();
@@ -714,6 +715,7 @@ export function TaskEditor({ upgradeOld = false, content, onChange, places = [],
       DialogueLine,
       Mention,
       MarkClicks,
+      QuestionNumbering,
       ...(handles ? [TrailingLine] : []),
       RevealBox,
       SubTask,
