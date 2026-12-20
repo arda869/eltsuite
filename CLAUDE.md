@@ -74,7 +74,7 @@ house style of `src/lib/worksheetHtml.ts`. The worksheet view in the lesson edit
 version of a question type must keep to it. Change these rules only when the owner asks.
 
 - **Like a coursebook photocopiable:** calm, generous, precise. Measured in mm and pt, never screen px.
-  A4 (or Letter, A5), one column. Nothing is split: a task or card never breaks across pages, and a section
+  A4 (or Letter, A5), one column (two in Dense). Nothing is split: a task or card never breaks across pages, and a section
   heading always stays with the task after it.
 - **Two typefaces only:** Fraunces (serif) for everything learners read and write, 10.2pt/1.5 (9pt on
   A5); Karla (sans) for labels, headings, numbers in chips, kickers and the footer. Our own font files,
@@ -95,6 +95,13 @@ version of a question type must keep to it. Change these rules only when the own
   more in one line are its a, b; a task with one question has no number. A question with its options listed
   under it has its number at the start of its sentence. Paper (`src/lib/worksheet.ts`) and screen
   (`TaskRenderer`) decide this the same way.
+- **Cozy and Dense** (Density, one choice per lesson, in the Paper view and on the Print screen): Dense places
+  the same elements closer, in two columns (Exam Prep one); its numbers are `sheetLayout` in `worksheetHtml.ts`.
+  Nothing looks different and the numbering is the same.
+- **Paper breaks** (right-click a task in the Paper view, Ctrl+Shift+Enter, Ctrl+Enter) start a task in the next
+  column or on a new page: `print.breakBefore` on the task, never in its content. In Cozy a column break starts a page.
+- **Share-out:** a column that ends early with 30mm or less left shares it between its tasks and headings (8mm a
+  gap at most, never inside a task, never the last column). More stays at the bottom. The Paper view does the same.
 - **Answer space is drawn, not typed:** gaps are underlines, writing is ruled lines 7.4mm apart, matching
   is two lists with short answer lines (1 A), word boxes are pills, tables have hairline rows.
 - **Sound and video** print as a QR code (20mm, rounded white tile) with a small accent label, the title
