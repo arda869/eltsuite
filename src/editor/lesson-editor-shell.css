@@ -170,3 +170,8 @@
 /* The words in the bar (Questions, Add) are 14 px and bold, like their tools' names elsewhere. */
 .task-editor > .toolbar .tb-word { font: 700 14px var(--sans); gap: 4px; }
 .task-editor > .toolbar .tool svg { flex: none; }
+/* A blank lesson: the ways to start sit right under the task text, and the bar stays at the foot below them. */
+.lesson-editor-shell .frame-body > .lesson-task-surface.is-editing:has(> .lesson-start) > .lesson-task-surface__editor,
+.lesson-editor-shell .frame-body > .lesson-task-surface.is-editing:has(> .lesson-start) > .lesson-task-surface__editor > .task-editor { display: contents; }
+.lesson-editor-shell .frame-body > .lesson-task-surface.is-editing:has(> .lesson-start) .task-editor > .editor-host { flex: 0 0 auto; }
+.lesson-editor-shell .frame-body > .lesson-task-surface.is-editing:has(> .lesson-start) > .lesson-start { order: 5; flex: 1 0 auto; }
