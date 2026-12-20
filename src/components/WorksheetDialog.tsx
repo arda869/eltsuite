@@ -4,7 +4,9 @@ import { gatherLesson } from '../lib/transfer';
 import type { ExportTask } from '../lib/textformat';
 import { doc, getDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
-import { flattenWithSections, lessonDocx, saveBlob, type Paper, type WsItem } from '../lib/worksheet';
+import { flattenWithSections, lessonDocx, saveBlob, type Density, type Paper, type WsItem } from '../lib/worksheet';
+import { densityOf, saveDensity } from '../lib/density';
+import { DensityControl } from './DensityControl';
 import { sheetPictures, sheetSounds } from '../lib/sheetMedia';
 import { lessonStyleOf } from '../lib/lessonStyle';
 import { allVersionsHtml, worksheetHtml } from '../lib/worksheetHtml';
@@ -52,8 +54,15 @@ export function WorksheetDialog({ classId, itemId, letter: startLetter = 'A', le
   const setMono = (v: boolean) => { setMonoState(v); try { localStorage.setItem('print-colour', v ? 'mono' : 'colour'); } catch { /* the choice is a convenience */ } };
   const [cls, setCls] = useState<ClassDoc | null>(null);
   const [item, setItem] = useState<Item | null>(null);
-  // One column, like the worksheet view in the lesson editor.
-  const columns = 1 as const;
+  // Density, one choice for the lesson (also in the Paper view): Cozy is one column, Dense two
+  // columns placed closer together. A learner prints the lesson as their teacher set it.
+  const [density, setDensityState] = useState<Density>('cozy');
+  const setDensity = (d: Density) => {
+    setDensityState(d);
+    saveDensity(classId, itemId, d).catch(() => setExportError('We couldn’t save the density just now. It’s used for this print, so try again later to keep it.'));
+  };
+  const dense = density === 'dense';
+  const columns = dense ? (2 as const) : (1 as const);
   const [marks, setMarks] = useState(true);
   // Text size and a clearer (dyslexia-friendly) font for the print and Word file, remembered here.
   const keep = (k: string, v: string) => {
@@ -101,15 +110,15 @@ export function WorksheetDialog({ classId, itemId, letter: startLetter = 'A', le
   useEffect(() => {
     // A lesson file has no class: its own style, and the lesson type it becomes in a class.
     if (classId.startsWith('file:')) {
-      getDoc(doc(db, 'sharedDocs', classId.slice(5))).then((d) => d.exists() && (setMedia('user:' + String(d.get('owner') ?? '')), setCls({ id: classId, lessonStyle: d.get('lessonStyle') } as unknown as ClassDoc), setItem({ id: d.id, title: String(d.get('title') ?? ''), type: d.get('ltype') ?? 'lesson' } as Item)), () => {});
+      getDoc(doc(db, 'sharedDocs', classId.slice(5))).then((d) => d.exists() && (setMedia('user:' + String(d.get('owner') ?? '')), setDensityState(densityOf(d.data())), setCls({ id: classId, lessonStyle: d.get('lessonStyle') } as unknown as ClassDoc), setItem({ id: d.id, title: String(d.get('title') ?? ''), type: d.get('ltype') ?? 'lesson' } as Item)), () => {});
       return;
     }
     getDoc(doc(db, 'classes', classId)).then((d) => d.exists() && setCls({ id: d.id, ...(d.data() as Omit<ClassDoc, 'id'>) }), () => {});
-    getDoc(doc(db, 'classes', classId, 'items', itemId)).then((d) => d.exists() && setItem({ id: d.id, ...(d.data() as Omit<Item, 'id'>) }), () => {});
+    getDoc(doc(db, 'classes', classId, 'items', itemId)).then((d) => d.exists() && (setItem({ id: d.id, ...(d.data() as Omit<Item, 'id'>) }), setDensityState(densityOf(d.data()))), () => {});
   }, [classId, itemId]);
   const isExam = item?.type === 'exam' && !learner;
   const withKey = key && (!learner || learner.key);
-  const look = () => ({ lessonStyle: lessonStyleOf(cls), mono, header, key: withKey, notes: notes && !learner, qr, paper, columns, size, clear, exam: isExam, marks: isExam && marks, accent: theme(cls?.themeColor).accent, className: cls?.name ?? '', level: cls?.level ?? '', learner: !!learner });
+  const look = () => ({ lessonStyle: lessonStyleOf(cls), mono, header, key: withKey, notes: notes && !learner, qr, paper, columns, density, size, clear, exam: isExam, marks: isExam && marks, accent: theme(cls?.themeColor).accent, className: cls?.name ?? '', level: cls?.level ?? '', learner: !!learner });
   const visible = (lesson?.tasks ?? []).map((t, i) => ({ t, i })).filter(({ t }) => t.kind !== 'section' && !t.hidden && t.print?.show !== 'screen');
   // Learner versions make worksheets: Worksheet A holds every activity's A version, Worksheet B its B
   // version, and so on. An activity with no versions, or without that letter, prints its A version.
@@ -280,6 +289,7 @@ export function WorksheetDialog({ classId, itemId, letter: startLetter = 'A', le
                 ))}
               </div>
             </div>
+            {!learner && <DensityControl value={density} onChange={setDensity} />}
             <div className="ws-opts">
             <div className="field" style={{ gap: 6 }}>
               <span>Colour</span>

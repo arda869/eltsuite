@@ -114,6 +114,15 @@ const PLACES: Place[] = [
     ],
   },
   {
+    id: 'paper',
+    title: 'Lessons on paper',
+    note: 'In the Paper view of a lesson, with a task selected and not while typing in it.',
+    rows: [
+      [['Mod+Shift+Enter'], 'Start the task in the next column'],
+      [['Mod+Enter'], 'Start the task on a new page'],
+    ],
+  },
+  {
     id: 'video',
     title: 'Videos',
     note: 'With the video selected. Press ? on a video for the full list.',

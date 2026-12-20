@@ -8099,7 +8099,17 @@ html { touch-action: manipulation; }
 .sh-fit { margin: 0 auto; }
 .sh-paper { position: relative; transform-origin: 0 0; }
 .sh-sheet { position: absolute; left: 0; right: 0; display: flex; flex-direction: column; justify-content: space-between; background: #fff; box-shadow: 0 8px 26px rgba(0, 0, 0, .14); }
-.sh-flow { position: absolute; top: 0; display: flex; flex-direction: column; }
+.sh-flow { position: absolute; top: 0; left: 0; }
+/* Every block is placed by SheetView in its column and page (one or two columns, as it prints). */
+.sh-flow > .sh-block, .sh-flow > .sh-after { position: absolute; }
+.sh-ghosts { position: absolute; top: 0; left: 0; }
+.sh-ghost { position: absolute; cursor: pointer; }
+/* Paper breaks in the Paper view (not printed): a dashed line in the class colour across the column,
+   a chip naming the break, and the space after it shaded. */
+.sh-break { --c: calc(1 / var(--k, 1)); position: absolute; box-sizing: border-box; border-top: 2px dashed var(--accent); border-radius: 0 0 6px 6px; background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--accent) 10%, transparent) 0 6px, transparent 6px 12px); pointer-events: none; }
+.sh-break.rest { border-top: 0; border-radius: 6px; }
+.sh-break-chip { position: absolute; left: 50%; top: -1px; display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px; border: 1px solid var(--accent); border-radius: 12px; background: #fff; color: var(--accent-text, var(--accent)); font: 700 12px var(--sans); white-space: nowrap; transform: translate(-50%, -50%) scale(var(--c)); pointer-events: auto; cursor: default; }
+.sh-break-note { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%) scale(var(--c)); transform-origin: 50% 100%; font: 600 12px var(--sans); color: var(--accent-text, var(--accent)); white-space: nowrap; }
 .sh-block { position: relative; border-radius: 1.5mm; }
 .sh-block.pick { cursor: pointer; transition: box-shadow .15s; }
 .sh-block.pick:hover { box-shadow: 0 0 0 1.5mm color-mix(in srgb, var(--accent) 10%, transparent), 0 0 0 calc(1.5mm + 1px) color-mix(in srgb, var(--accent) 40%, transparent); }
@@ -8114,6 +8124,11 @@ html { touch-action: manipulation; }
 .sh-edit .ProseMirror, .sh-edit .instr-editor { font-family: 'WsFraunces', Georgia, serif; font-size: 10.2pt; line-height: 1.5; color: #262420; }
 .sh-hidden { padding: 2mm 3mm; border: 1px dashed #cfcac3; border-radius: 1.5mm; font: 9pt var(--sans); color: #66615b; }
 .sh-after { margin-top: 2mm; }
+/* Density (DensityControl.tsx): in the Paper view's bar and on the Print screen. */
+.density-ctl { display: inline-flex; align-items: center; gap: 8px; }
+.density-k { font: 600 12.5px var(--sans); color: var(--muted); }
+.sh-left-bar .sh-switch button, .density-switch button { height: 26px; }
+.sh-left-bar-l { display: inline-flex; align-items: center; gap: 16px; flex-wrap: wrap; }
 .sh-add { width: 100%; height: 11mm; border: 1px dashed #cfcac3; border-radius: 1.5mm; background: none; color: #66615b; font: 600 9pt var(--sans); cursor: pointer; }
 .sh-add:hover { border-color: var(--accent); color: var(--accent-text, var(--accent)); }
 .task-frame:has(.sh-desk) { background: none; }
