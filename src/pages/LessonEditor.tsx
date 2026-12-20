@@ -42,7 +42,10 @@ import { FileLessonAi, FILE_AI_NEXT } from '../lessons/FileLessonAi';
 import { loadFileSuiteScript, saveFileSuiteScript, type FileSuiteBaseline } from '../lessons/suiteScriptFile';
 import type { JSONContent } from '@tiptap/react';
 import { db } from '../lib/firebase';
-import { updateItem, type ClassDoc, type Item } from '../lib/classes';
+import { deleteItem, updateItem, type ClassDoc, type Item } from '../lib/classes';
+import { ShareDialog } from '../components/ShareDialog';
+import { useAccessibilityCheck } from '../collab/AccessibilityPanel';
+import { joinClassVideo } from '../components/VideoCall';
 import {
   addTask,
   deleteTask,
@@ -95,7 +98,7 @@ import { switchLessonMode } from '../lib/lessonModeSwitch';
 import { LessonModeLine } from '../components/LessonModeSwitch';
 import type { FoundTask } from '../components/TaskFinder';
 import { isMac as isMacKeys } from '../lib/keys';
-import { copyTask as copyTaskIn } from '../lib/copy';
+import { copyLesson, copyTask as copyTaskIn } from '../lib/copy';
 import { recordResourceMetric } from '../resourceHub/usageMetrics';
 import { LessonModeContext } from '../lib/lessonModeContext';
 import { ViewAsLearner } from '../components/ViewAsLearner';
@@ -768,6 +771,9 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
   const [taskApi, setTaskApi] = useState<TaskEditorApi | null>(null);
   const lessonTools = useDocumentTools(taskApi?.editor ?? null, canEdit && !viewer, canEdit && !viewer, true);
   const [charsOpen, setCharsOpen] = useState(false);
+  const lessonA11y = useAccessibilityCheck(taskApi?.editor ?? null, () => canEdit && !viewer, {});
+  const [copyingLesson, setCopyingLesson] = useState(false);
+  const [sharingLesson, setSharingLesson] = useState(false);
   const [present, setPresent] = useState(false);
   const [projectQr, setProjectQr] = useState(false);
   const { popout, popOut, dock, blocked: popoutBlocked, size: popoutSize, resize: resizePopout } = useLivePopout(`${classId}-${itemId}`, { sizes: LIVE_POPOUT_SIZES, sizeKey: 'live' });
@@ -1583,6 +1589,20 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
     groups={!isFile ? () => setGroupsOpen(true) : undefined}
     differentiate={() => openTool('differentiate')}
     insights={!isFile ? () => setInsightsOpen(true) : undefined}
+    rename={() => { if (!panels.left) panels.toggleLeft(); window.setTimeout(() => { const t = document.querySelector<HTMLTextAreaElement>('[aria-label="Lesson title"]'); t?.focus(); t?.select(); }, 50); }}
+    copyLesson={!isFile ? () => void copyLesson(classId, itemId, classId, { title: `${item.title} (copy)` }).then(() => setCopyMsg('Copied. The copy is in this class, hidden until you show it.')).catch(() => setCopyMsg('We couldn’t make the copy just now. Your lesson is unchanged. Try again.')) : undefined}
+    copyToClass={!isFile ? () => void flush().then(() => setCopyingLesson(true)) : undefined}
+    share={!isFile ? () => void flush().then(() => setSharingLesson(true)) : undefined}
+    versionHistory={task && draft ? () => void flush().then(ok => { if (ok !== false) setVersionsOpen(true); }) : undefined}
+    deleteLesson={!isFile ? () => void ask(`Delete “${item.title}”? Its tasks and your learners’ answers to it go too. You can’t undo this.`, { ok: 'Delete lesson' }).then(ok => { if (ok) void deleteItem(classId, itemId).then(() => navigate(`/class/${classId}`)).catch(() => tell('We couldn’t delete the lesson just now. Check your connection and try again.')); }) : undefined}
+    deleteTask={task && task.kind !== 'section' ? () => void remove(task) : undefined}
+    kind={!isFile ? { value: item.type, set: (type) => { if (type !== item.type) void updateItem(classId, itemId, { type }); } } : undefined}
+    versions={task && task.kind !== 'section' ? fam.map(t => ({ id: t.id, label: vLabel(t), on: t.id === task.id })) : undefined}
+    openVersion={(id) => void select(id)}
+    makeVersion={!isFile && task && task.kind !== 'section' ? { label: fam.length > 1 ? 'Make another version' : 'Make version B', run: () => void newVersion(String.fromCharCode(65 + fam.length)) } : undefined}
+    afterCheck={task && task.kind !== 'section' ? { value: task.afterCheck ?? 'reveal', set: (afterCheck) => void setTaskFlags(classId, itemId, task.id, { afterCheck }) } : undefined}
+    videoRoom={!isFile && c?.video?.url && !c.video.paused ? () => void joinClassVideo(c, true) : undefined}
+    accessibility={lessonA11y.open}
     lessonWords={() => tasks.reduce((n, t) => n + (t.id === task?.id && draft ? wordCount(draft.content) : t.content ? wordCount(t.content) : 0), 0)}
   /> : null;
   const saveState = <span className={'save-state ' + status} role="status">{status === 'saving' ? 'Saving…' : status === 'waiting' ? 'Waiting for connection' : status === 'error' ? 'Not saved' : status === 'unsaved' ? 'Unsaved changes' : 'Saved'}{(status === 'error' || status === 'waiting') && <button type="button" className="btn small-btn" onClick={() => void flush()}>Retry save</button>}</span>;
@@ -2158,6 +2178,9 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
         onUse={takeOwnAiAnswer}
         onClose={() => setOwnAi(false)}
       />}
+      {lessonA11y.panel}
+      {copyingLesson && item && <CopyDialog kind="lesson" fromClass={classId} itemId={itemId} title={item.title} onClose={() => setCopyingLesson(false)} onDone={setCopyMsg} />}
+      {sharingLesson && item && <ShareDialog what={{ kind: 'lesson', title: item.title, src: { classId, itemId }, item: Object.fromEntries(Object.entries(item).filter(([k, v]) => v !== undefined && !['id', 'createdAt', 'updatedAt', 'teachingAt'].includes(k))) }} onClose={() => setSharingLesson(false)} />}
       {copyTask && <CopyDialog kind="task" fromClass={classId} itemId={itemId} taskId={copyTask.id} title={copyTask.title || 'Untitled task'} onClose={() => setCopyTask(null)} onDone={setCopyMsg} />}
       {taskStart&&<LessonToolDialog classId={classId} itemId={itemId} mode="next" onClose={()=>{setTaskStart(false);insertBefore.current=null;}} onApplied={id=>{void finishInserted([id]);setTaskTry(n=>n+1);}} onBlank={()=>{setTaskStart(false);void newBlankTask();}} onImport={()=>{setTaskStart(false);setMaterialImport(true);}}/>}
       {materialImport&&<MaterialImport classId={classId} itemId={itemId} creationType={item?.type||'lesson'} onClose={()=>{setMaterialImport(false);insertBefore.current=null;}} onDone={(_,id)=>{setMaterialImport(false);void finishInserted([id]);setCopyMsg('Reviewed task added.');}}/>}

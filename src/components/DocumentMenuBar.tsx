@@ -45,7 +45,9 @@ export function comboMatches(e: KeyboardEvent, combo: string): boolean {
   return e.key.toLowerCase() === key || code === `key${key}` || code === `digit${key}`;
 }
 // A command's shortcut as people read it: its own hint, or the shortcut the menu bar runs.
-const withHints = (items: DocumentMenuItem[]): DocumentMenuItem[] => items.map((i) => (i === 'sep' ? i : isSubmenu(i) ? { ...i, items: withHints(i.items) } : i.shortcut && !i.hint ? { ...i, hint: keyLabel(i.shortcut) } : i));
+// Rows that come and go can leave a separator at an end or two together: one line, only between rows.
+const tidy = (items: DocumentMenuItem[]) => items.filter((i, n, all) => i !== 'sep' || (n > 0 && n < all.length - 1 && all[n - 1] !== 'sep' && all.slice(n + 1).some((x) => x !== 'sep')));
+const withHints = (items: DocumentMenuItem[]): DocumentMenuItem[] => tidy(items).map((i) => (i === 'sep' ? i : isSubmenu(i) ? { ...i, items: withHints(i.items) } : i.shortcut && !i.hint ? { ...i, hint: keyLabel(i.shortcut) } : i));
 export function DocumentMenuBar({ menus: raw, help = [], editor, className = '', label = 'Document menus' }: { menus: { label: string; items: DocumentMenuItem[] }[]; help?: DocumentMenuItem[]; editor?: Editor | null; className?: string; label?: string }) {
   // Help, as in Google Docs: search every command by name (Alt+/), and the keyboard shortcuts (Ctrl+/),
   // which list these menus' shortcuts first, the same entries as here.

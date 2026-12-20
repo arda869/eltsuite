@@ -1,13 +1,15 @@
 import { DocumentMenuBar, type DocumentMenuItem } from '../components/DocumentMenuBar';
 import { command } from '../lib/editorCommands';
 import { MODE_LABEL, type LessonMode } from '../lib/lessonMode';
-import { tell } from '../lib/ask';
+import { ask, tell } from '../lib/ask';
 import { documentClipboard } from '../collab/documentClipboard';
 import { wordCount } from '../collab/export';
 import { clearTextFormatting, textColourItems } from './formatKeys';
 import { moveBlock } from './editorKeys';
 import { insertActivityRef } from './ActivityRef';
 import type { TaskEditorApi } from './TaskEditor';
+import { BOX_STYLES, type BoxStyle } from './TextBox';
+import { recordInto } from './MediaNode';
 
 // The lesson editor's menus, under the top bar as in Collab: the same menu bar (DocumentMenuBar),
 // and for the text the same commands, names, icons and shortcuts (lib/editorCommands). Every row
@@ -48,7 +50,25 @@ export type LessonMenuContext = {
   differentiate?: () => void;
   insights?: () => void;
   lessonWords: () => number;
+  // The lesson as a whole, where it lives in a class: the same actions as its ••• menu in the class.
+  rename?: () => void;
+  copyLesson?: () => void;
+  copyToClass?: () => void;
+  share?: () => void;
+  versionHistory?: () => void;
+  deleteLesson?: () => void;
+  deleteTask?: () => void;
+  kind?: { value: KindKey; set: (k: KindKey) => void };
+  // The task's versions (the right pane's Versions), and how learners check it (its Checking).
+  versions?: { id: string; label: string; on: boolean }[];
+  openVersion?: (id: string) => void;
+  makeVersion?: { label: string; run: () => void };
+  afterCheck?: { value: 'reveal' | 'retry' | 'none'; set: (v: 'reveal' | 'retry' | 'none') => void };
+  videoRoom?: () => void;
+  accessibility?: () => void;
 };
+export type KindKey = 'lesson' | 'homework' | 'exam' | 'practice';
+const KINDS: [KindKey, string][] = [['lesson', 'Lesson'], ['homework', 'Homework'], ['exam', 'Exam'], ['practice', 'Practice']];
 
 const fullScreen = () => {
   if (document.fullscreenElement) void document.exitFullscreen();
@@ -61,19 +81,44 @@ export function LessonMenus(c: LessonMenuContext) {
   const noText = !write;
   const selEmpty = !ed || ed.state.selection.empty;
   const chain = () => ed!.chain().focus();
+  // An online lesson isn't printed (lib/lessonMode). Rather than a greyed row, say so, and offer the
+  // switch to face-to-face that File › Lesson mode makes: nothing in the lesson changes, only the view.
+  const printable = (run: () => void) => () => {
+    if (c.canPrint) { run(); return; }
+    if (!c.canEdit || !c.switchMode) { void tell('Online lessons aren’t printed. To print this one, make it face-to-face under its title.'); return; }
+    void ask('Online lessons aren’t printed. Make this lesson face-to-face to print it? Nothing in it changes, only how you see it.', { ok: 'Make it face-to-face' }).then((ok) => { if (ok) { c.switchMode!('f2f'); window.setTimeout(run, 300); } });
+  };
+  // A text box in a chosen style: added where the toolbar's Add puts one, then given the style.
+  const addBox = (style: BoxStyle) => {
+    if (!ed || !c.api) return;
+    c.api.add('textbox');
+    let at = -1;
+    ed.state.doc.descendants((n, p) => { if (n.type.name === 'textBox' && p < ed.state.selection.from) at = p; });
+    const n = at >= 0 ? ed.state.doc.nodeAt(at) : null;
+    if (n) ed.view.dispatch(ed.state.tr.setNodeMarkup(at, undefined, { ...n.attrs, style }));
+  };
+  const inBox = !!ed?.isActive('textBox');
+  const boxStyle = (ed?.getAttributes('textBox').style as BoxStyle | undefined) ?? 'box';
   const menus: { label: string; items: DocumentMenuItem[] }[] = [
     { label: 'File', items: [
       { label: 'New task', icon: 'add', disabled: !c.canEdit, run: c.newTask },
-      ...(c.lessonMode && c.switchMode ? ['sep' as const, { label: 'Lesson mode', icon: 'paper', disabled: !c.canEdit, items: (['online', 'f2f'] as const).map((m) => ({ label: MODE_LABEL[m], checked: c.lessonMode === m, run: () => c.switchMode!(m) })) }] : []),
+      ...(c.copyLesson ? [{ label: 'Make a copy of this lesson', icon: 'copy', keys: ['duplicate'], disabled: !c.canEdit, run: c.copyLesson }] : []),
       'sep',
-      { label: 'Download', icon: 'download', disabled: !c.canPrint, items: [
-        { label: 'Worksheet as PDF or Word…', icon: 'pdf', run: c.worksheet },
-        ...(c.offline ? [{ label: 'Offline lesson', icon: 'download', keys: ['html', 'without internet'], run: c.offline }] : []),
+      ...(c.rename ? [{ label: 'Rename lesson', icon: 'info', keys: ['title', 'lesson details'], disabled: !c.canEdit, run: c.rename }] : []),
+      ...(c.lessonMode && c.switchMode ? [{ label: 'Lesson mode', icon: 'paper', disabled: !c.canEdit, items: (['online', 'f2f'] as const).map((m) => ({ label: MODE_LABEL[m], checked: c.lessonMode === m, run: () => c.switchMode!(m) })) }] : []),
+      ...(c.copyToClass ? [{ label: 'Copy to another class…', icon: 'copy', keys: ['move to another class'], run: c.copyToClass }] : []),
+      ...(c.share ? [{ label: 'Share with colleagues…', icon: 'person', keys: ['share with a colleague', 'send'], run: c.share }] : []),
+      'sep',
+      { label: 'Download', icon: 'download', items: [
+        { label: 'Worksheet as PDF or Word…', icon: 'pdf', run: printable(c.worksheet) },
+        ...(c.offline ? [{ label: 'Offline lesson', icon: 'download', keys: ['html', 'without internet'], run: printable(c.offline) }] : []),
       ] },
-      { label: 'Print', icon: 'print', disabled: !c.canPrint, items: [
-        { label: 'Worksheet…', icon: 'print', keys: ['answer key', 'paper'], run: c.worksheet },
+      { label: 'Print', icon: 'print', items: [
+        { label: 'Worksheet…', icon: 'print', keys: ['answer key', 'paper'], run: printable(c.worksheet) },
         ...(c.recap ? [{ label: 'Lesson recap…', icon: 'print', keys: ['one page per learner'], run: c.recap }] : []),
       ] },
+      ...(c.versionHistory ? ['sep' as const, { label: 'Version history…', icon: 'history', keys: ['history', 'restore'], disabled: !c.hasTask, run: c.versionHistory }] : []),
+      ...(c.deleteLesson ? ['sep' as const, { label: 'Delete lesson…', icon: 'trash', danger: true, disabled: !c.canEdit, run: c.deleteLesson }] : []),
     ] },
     { label: 'Edit', items: [
       command('undo', () => { chain().undo().run(); }, { disabled: noText || !ed!.can().undo() }),
@@ -91,6 +136,7 @@ export function LessonMenus(c: LessonMenuContext) {
       command('moveUp', () => { ed!.commands.focus(); moveBlock(ed!, -1); }, { disabled: noText }),
       command('moveDown', () => { ed!.commands.focus(); moveBlock(ed!, 1); }, { disabled: noText }),
       { label: 'Duplicate task…', icon: 'copy', keys: ['copy to another lesson'], disabled: !c.canEdit || !c.hasTask, run: c.duplicateTask },
+      ...(c.deleteTask ? [{ label: 'Delete task…', icon: 'trash', danger: true, disabled: !c.canEdit || !c.hasTask, run: c.deleteTask }] : []),
       'sep',
       { label: 'SuiteScript', icon: 'code', disabled: !c.canEdit, items: [
         { label: 'Edit the lesson as SuiteScript', icon: 'code', run: c.suiteScriptLesson },
@@ -102,6 +148,7 @@ export function LessonMenus(c: LessonMenuContext) {
       { label: 'Editing', checked: c.view.editing && !c.view.learner, run: c.edit },
       ...(c.canTryAsLearner ? [{ label: 'As a learner', checked: c.view.learner, run: c.asLearner }] : []),
       ...(c.canPrint ? [{ label: 'On paper', checked: c.view.paper, disabled: c.view.learner, run: () => c.paper(!c.view.paper) }] : []),
+      ...(c.versions && c.versions.length > 1 && c.openVersion ? ['sep' as const, { label: 'Learner versions', icon: 'group', items: c.versions.map((v) => ({ label: v.label, checked: v.on, run: () => c.openVersion!(v.id) })) }] : []),
       'sep',
       { label: 'Task list', checked: c.view.taskList, run: c.toggleTaskList },
       { label: 'Task settings', checked: c.view.settings, run: c.toggleSettings },
@@ -113,9 +160,10 @@ export function LessonMenus(c: LessonMenuContext) {
       command('elements', () => c.api?.gallery(), { disabled: noText }),
       'sep',
       { label: 'Question…', icon: 'questions', keys: ['gap', 'choice', 'matching', 'true or false'], disabled: noText, run: () => c.api?.gallery('questions') },
-      { label: 'Text box', icon: 'box', disabled: noText, run: () => c.api?.add('textbox') },
+      { label: 'Text box', icon: 'reading', disabled: noText, items: BOX_STYLES.map((b) => ({ label: b.label, keys: ['text box', 'reading text'], run: () => addBox(b.key) })) },
       command('picture', () => c.api?.add('image'), { disabled: noText }),
       { label: 'Sound or video…', icon: 'sound', disabled: noText, run: () => c.api?.add('media') },
+      { label: 'Record your voice…', icon: 'mic', keys: ['recording', 'microphone'], disabled: noText, run: () => { c.api?.add('media'); recordInto(ed!); } },
       command('table', () => c.api?.add('table'), { disabled: noText }),
       'sep',
       command('link', () => c.api?.link(), { disabled: noText }),
@@ -145,6 +193,7 @@ export function LessonMenus(c: LessonMenuContext) {
         command('bulletList', () => { chain().toggleBulletList().run(); }),
         command('numberedList', () => { chain().toggleOrderedList().run(); }),
       ] },
+      { label: 'Text box style', icon: 'box', keys: ['reading text', 'email', 'web page'], disabled: noText || !inBox, items: BOX_STYLES.map((b) => ({ label: b.label, checked: inBox && boxStyle === b.key, run: () => { chain().updateAttributes('textBox', { style: b.key }).run(); } })) },
       'sep',
       command('copyFormat', c.copyFormatting, { disabled: noText }),
       command('applyFormat', c.applyFormatting, { disabled: noText || !c.hasFormatting }),
@@ -160,10 +209,16 @@ export function LessonMenus(c: LessonMenuContext) {
     ] },
     ...(c.teachLive || c.groups || c.differentiate ? [{ label: 'Teach', items: [
       ...(c.teachLive ? [{ label: 'Teach live', icon: 'play', run: c.teachLive }] : []),
-      ...(c.groups ? ['sep' as const, { label: 'Groups and breakout rooms…', icon: 'group', run: c.groups }] : []),
-      ...(c.differentiate ? ['sep' as const, { label: 'Differentiate the activity…', icon: 'group', disabled: !c.hasTask, run: c.differentiate }] : []),
+      ...(c.videoRoom ? [{ label: 'Open the video room', icon: 'video', keys: ['call', 'video'], run: c.videoRoom }] : []),
+      ...(c.kind ? ['sep' as const, { label: 'Kind', icon: 'date', keys: ['set as homework', 'exam', 'practice'], disabled: !c.canEdit, items: KINDS.map(([k, label]) => ({ label, checked: c.kind!.value === k, run: () => c.kind!.set(k) })) }] : []),
+      ...(c.groups ? [{ label: 'Groups and breakout rooms…', icon: 'group', keys: ['groupings'], run: c.groups }] : []),
+      'sep',
+      ...(c.makeVersion ? [{ label: c.makeVersion.label, icon: 'copy', keys: ['version b', 'learner versions'], disabled: !c.canEdit || !c.hasTask, run: c.makeVersion.run }] : []),
+      ...(c.differentiate ? [{ label: 'Differentiate the activity…', icon: 'group', disabled: !c.hasTask, run: c.differentiate }] : []),
+      ...(c.afterCheck ? ['sep' as const, { label: 'After checking', icon: 'answers', keys: ['show answers', 'try again'], disabled: !c.canEdit || !c.hasTask, items: ([['reveal', 'Show answers'], ['retry', 'Try again'], ['none', 'No checking']] as const).map(([k, label]) => ({ label, checked: c.afterCheck!.value === k, run: () => c.afterCheck!.set(k) })) }] : []),
     ] as DocumentMenuItem[] }] : []),
     { label: 'Tools', items: [
+      ...(c.accessibility ? [{ label: 'Check accessibility…', icon: 'accessibility', keys: ['alternative text', 'alt text', 'contrast', 'headings', 'screen reader'], disabled: !ed, run: c.accessibility }, 'sep' as const] : []),
       { label: 'Word count', icon: 'wordCount', run: () => void tell(`This task: ${ed ? wordCount(ed.getJSON()) : 0} words. The whole lesson: about ${c.lessonWords()} words.`) },
       ...(c.insights ? ['sep' as const, { label: 'How learners are doing…', icon: 'answers', keys: ['learner answers', 'insights'], run: c.insights }] : []),
     ] },

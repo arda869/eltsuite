@@ -1,5 +1,5 @@
 import { MediaBlockSchema, InlineMediaSchema } from './mediaSchema';
-import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
+import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps, type Editor } from '@tiptap/react';
 import { useEffect, useRef, useState } from 'react';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { registerElement, type BarChoice, type ElementProps } from './elementKinds';
@@ -34,6 +34,13 @@ export async function saveScript(uid: string | undefined, classId: string, media
 // The Settings panel and the bar ask the view for the windows it keeps (Replace) by this event.
 const MEDIA_ACT = 'll:media-act';
 const mediaAct = (pos: number) => window.dispatchEvent(new CustomEvent(MEDIA_ACT, { detail: { pos } }));
+// Insert › Record your voice: open Record on the empty sound block just added before the cursor.
+export function recordInto(editor: Editor) {
+  const at = editor.state.selection.from;
+  let pos = -1;
+  editor.state.doc.descendants((node, p) => { if (node.type.name === 'media' && !node.attrs.media && p < at) pos = p; });
+  if (pos >= 0) window.setTimeout(() => mediaAct(pos), 50);
+}
 const mediaSpace = (a: MediaAttrs, classId: string, uid?: string) => classId || a.space || (uid ? `user:${uid}` : '');
 const editMedia = (a: MediaAttrs, space: string) => window.open(a.kind === 'video' ? `/studio/video/new?archive=${encodeURIComponent(a.archiveId)}` : recordingEditorUrl(space, a.media, a.archiveId), '_blank');
 
