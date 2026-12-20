@@ -1,10 +1,12 @@
 import type { ReactNode } from 'react';
+import { DensityControl } from '../components/DensityControl';
+import type { Density, PaperBreak } from '../lib/worksheet';
 import { SheetView, type SheetBlock, type SheetParts, type Zoom } from './SheetView';
 
 // The printed page beside the task editor, in Classes and lesson files: one
 // component, so a change to one is a change to all. The page is drawn by the print engine itself, so
-// it is what prints; click a task on it to edit it.
-export function PaperPane({ parts, blocks, zoom, onZoom, focus, onMove, onBlank, after, end }: {
+// it is what prints; click a task on it to edit it, right-click it for a column or page break.
+export function PaperPane({ parts, blocks, zoom, onZoom, focus, onMove, onBlank, after, end, density, onDensity, onBreak }: {
   parts: SheetParts;
   blocks: SheetBlock[];
   zoom: Zoom;
@@ -15,21 +17,28 @@ export function PaperPane({ parts, blocks, zoom, onZoom, focus, onMove, onBlank,
   after?: ReactNode;
   // The end of the bar: by default a hint; Classes puts Expand page here while a task is open.
   end?: ReactNode;
+  // How tightly the lesson prints (the same control as on the Print screen).
+  density?: Density;
+  onDensity?: (d: Density) => void;
+  onBreak?: (id: string, kind: PaperBreak | null) => void;
 }) {
   return (
     <section className="sh-left" aria-label="The worksheet">
       <div className="sh-left-bar">
-        <span className="sh-switch" role="radiogroup" aria-label="Size of the page">
-          <button type="button" role="radio" aria-checked={zoom === 'width'} className={zoom === 'width' ? 'on' : ''} onClick={() => onZoom('width')}>
-            Fit width
-          </button>
-          <button type="button" role="radio" aria-checked={zoom === 'page'} className={zoom === 'page' ? 'on' : ''} onClick={() => onZoom('page')}>
-            Whole page
-          </button>
+        <span className="sh-left-bar-l">
+          <span className="sh-switch" role="radiogroup" aria-label="Size of the page">
+            <button type="button" role="radio" aria-checked={zoom === 'width'} className={zoom === 'width' ? 'on' : ''} onClick={() => onZoom('width')}>
+              Fit width
+            </button>
+            <button type="button" role="radio" aria-checked={zoom === 'page'} className={zoom === 'page' ? 'on' : ''} onClick={() => onZoom('page')}>
+              Whole page
+            </button>
+          </span>
+          {density && onDensity && <DensityControl value={density} onChange={onDensity} />}
         </span>
         {end ?? <span className="hint">Click a task to edit it</span>}
       </div>
-      <SheetView parts={parts} zoom={zoom} focus={focus} onBlank={onBlank} onMove={onMove} blocks={blocks} after={after} />
+      <SheetView parts={parts} zoom={zoom} focus={focus} onBlank={onBlank} onMove={onMove} onBreak={onBreak} blocks={blocks} after={after} />
     </section>
   );
 }

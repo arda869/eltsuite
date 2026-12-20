@@ -21,7 +21,7 @@ import { scoredForm, scorePaperLines, type FormScore } from './surveyPaper';
 import { listLabel } from './listLabel';
 import { dropSourceNumbers, olStarts } from './olNumbers';
 import type { JSONContent } from '@tiptap/react';
-import { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, WidthType, AlignmentType, HeadingLevel, BorderStyle, SectionType, ImageRun } from 'docx';
+import { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, WidthType, AlignmentType, HeadingLevel, BorderStyle, SectionType, ImageRun, ColumnBreak, PageBreak } from 'docx';
 import type { ExportTask } from './textformat';
 import { youngIcons, type YoungAction } from '../lessons/young';
 import { packAnswerText, scorePack, splitPack, type PackKind } from './pack';
@@ -110,14 +110,18 @@ export type Block =
 export type FormItem = { type: 'stars' | 'faces' | 'thumbs' | 'scale' | 'choice' | 'checklist' | 'rank' | 'text'; prompt: string; options?: string[]; points?: number; low?: string; high?: string; letters?: boolean };
 // titleRuns: the title with its language marks (a flashcard's front), printed in place of the plain title.
 export type CutCard = { title: string; blocks: Block[]; titleRuns?: Run[] };
-export type WsTask = { identity?: import('./identity').ActivityIdentity | null; family?: string | null; activityBlocks?: Record<string, Block[]>; activityRuns?: Record<string, Record<string, Run[]>>; activities?: ActivityConfig[]; id?: string; variant?: string; online?: string[]; icon?: YoungAction | null; icons?: YoungAction[]; title: string; instructions?: string; instrRuns?: Run[]; notes?: string; media?: string[]; blocks: Block[]; answers: { n: number; label?: string; text: string }[]; marks: number; cutouts?: { mode: string; symbol: string; cards: CutCard[] }[] };
+// breakBefore: where this task starts on paper (a paper break, set in the Paper view; never on screen).
+export type WsTask = { breakBefore?: PaperBreak; identity?: import('./identity').ActivityIdentity | null; family?: string | null; activityBlocks?: Record<string, Block[]>; activityRuns?: Record<string, Record<string, Run[]>>; activities?: ActivityConfig[]; id?: string; variant?: string; online?: string[]; icon?: YoungAction | null; icons?: YoungAction[]; title: string; instructions?: string; instrRuns?: Run[]; notes?: string; media?: string[]; blocks: Block[]; answers: { n: number; label?: string; text: string }[]; marks: number; cutouts?: { mode: string; symbol: string; cards: CutCard[] }[] };
 export type WsItem = { kind: 'section'; title: string } | { kind: 'task'; task: WsTask };
 export type Paper = 'A4' | 'Letter' | 'A5';
+// How tightly a lesson prints: Cozy (one column, roomy) or Dense (two columns, tighter spacing).
+export type Density = 'cozy' | 'dense';
+export type PaperBreak = 'column' | 'page';
 // Uploaded pictures, read before printing: "media:<id>" → the picture and its size.
 export type MediaMap = Record<string, { data: string; w: number; h: number }>;
 // Sounds and videos: a QR code that opens them, and their script for the answer key.
 export type MediaInfo = { url: string; svg: string; png: string; title: string; video: boolean; script: string[] };
-export type Options = { lessonStyle?: import('./lessonStyle').LessonStyle; header: boolean; collectionName?: string; fitReportId?: string; mono?: boolean; key: boolean; notes?: boolean; media?: MediaMap; sounds?: Record<string, MediaInfo>; qr?: boolean; taskIds?: string[]; paper?: Paper; accent?: string; className?: string; level?: string; columns?: 1 | 2; marks?: boolean; exam?: boolean; cover?: string; origin?: string; size?: 'standard' | 'large' | 'xl'; clear?: boolean; learner?: boolean }; // learner: a learner's own copy (its key pages are not "for the teacher")
+export type Options = { lessonStyle?: import('./lessonStyle').LessonStyle; header: boolean; collectionName?: string; fitReportId?: string; mono?: boolean; key: boolean; notes?: boolean; media?: MediaMap; sounds?: Record<string, MediaInfo>; qr?: boolean; taskIds?: string[]; paper?: Paper; accent?: string; className?: string; level?: string; columns?: 1 | 2; density?: Density; marks?: boolean; exam?: boolean; cover?: string; origin?: string; size?: 'standard' | 'large' | 'xl'; clear?: boolean; learner?: boolean }; // learner: a learner's own copy (its key pages are not "for the teacher")
 
 const abc = (x: string, y: string) => x.localeCompare(y, undefined, { sensitivity: 'base' });
 // The same order every time for the same words (a jumbled sentence stays jumbled the same way).
@@ -937,7 +941,8 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
   // Young learner: the pictures of what to do, from the instruction's verbs (the paper instruction if there is one).
   const icons = lessonStyle === 'young' ? youngIcons(t.print?.icon && t.print.icon !== 'same' ? t.print.icon : t.ylIcon, t.content, paperInstr || t.instructions) : [];
   const icon = icons[0] ?? null;
-  return { ...(t.identity ? { identity: t.identity } : {}), ...(t.id ? {id:t.id} : {}), ...(t.family ? {family:t.family} : {}), ...(online.length ? { online: [...new Set(online)] } : {}), ...(icon ? { icon, icons } : {}), title: t.title, variant: t.variant ?? undefined, instructions: paperInstr || t.instructions, ...(instrRuns?.length ? { instrRuns } : {}), ...(t.notes?.trim() ? { notes: t.notes.trim() } : {}), ...(mediaUsed.length ? { media: mediaUsed } : {}), blocks, answers, marks, ...(activities.length ? { activities, activityBlocks, ...(Object.keys(activityRuns).length ? { activityRuns } : {}) } : {}), ...(cutouts.length ? { cutouts } : {}) };
+  const breakBefore = t.print?.breakBefore === 'column' || t.print?.breakBefore === 'page' ? t.print.breakBefore : undefined;
+  return { ...(breakBefore ? { breakBefore } : {}), ...(t.identity ? { identity: t.identity } : {}), ...(t.id ? {id:t.id} : {}), ...(t.family ? {family:t.family} : {}), ...(online.length ? { online: [...new Set(online)] } : {}), ...(icon ? { icon, icons } : {}), title: t.title, variant: t.variant ?? undefined, instructions: paperInstr || t.instructions, ...(instrRuns?.length ? { instrRuns } : {}), ...(t.notes?.trim() ? { notes: t.notes.trim() } : {}), ...(mediaUsed.length ? { media: mediaUsed } : {}), blocks, answers, marks, ...(activities.length ? { activities, activityBlocks, ...(Object.keys(activityRuns).length ? { activityRuns } : {}) } : {}), ...(cutouts.length ? { cutouts } : {}) };
 }
 
 // The lesson as printed: section headings followed by their tasks. A section is kept only
@@ -1220,7 +1225,16 @@ export async function lessonDocx(title: string, items: WsItem[], opts: Options):
     if (opts.marks && sec && secMarks) body.push(new Paragraph({ alignment: AlignmentType.RIGHT, spacing: { before: 60, after: 200 }, children: [new TextRun({ text: `${sec} total`, font: SANS, size: S(16), bold: true }), markRun(secMarks)] }));
     secMarks = 0;
   };
-  for (const it of items) {
+  // Paper breaks: a task set to start in the next column or on a new page. A section heading goes with
+  // the task after it, so the break comes before the heading.
+  const breakAt = new Map<number, 'column' | 'page'>();
+  items.forEach((it, i) => { if (it.kind === 'task' && it.task.breakBefore) breakAt.set(items[i - 1]?.kind === 'section' ? i - 1 : i, it.task.breakBefore); });
+  const paperBreak = (i: number) => {
+    const b = breakAt.get(i);
+    if (b && body.length) body.push(new Paragraph({ spacing: { before: 0, after: 0 }, children: [b === 'column' && (opts.columns ?? 2) === 2 ? new ColumnBreak() : new PageBreak()] }));
+  };
+  for (const [i, it] of items.entries()) {
+    paperBreak(i);
     if (it.kind === 'section') {
       closeSec();
       sec = it.title;

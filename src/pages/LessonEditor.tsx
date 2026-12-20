@@ -126,6 +126,8 @@ import { IdentityDialog, IdentityMark, RefsContext, VersionSign } from '../compo
 import { anchorOf, lessonIdentities, refTargets, versionLetter, type ActivityIdentity } from '../lib/identity';
 import { PaperBar, SheetTaskPreview, type Zoom } from '../lessons/SheetView';
 import { PaperPane } from '../lessons/PaperPane';
+import { densityOf, saveDensity } from '../lib/density';
+import type { Density, PaperBreak } from '../lib/worksheet';
 import { useSheet } from '../lessons/useSheet';
 import { firstPage, LessonBoard } from '../components/LessonBoard';
 import { LivePanel } from '../components/LivePanel';
@@ -1282,7 +1284,43 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
   );
   // The task's number in the lesson, sections not counted: the same on screen and on paper.
   const taskNo = tasks.filter((t) => t.kind !== 'section').findIndex((t) => t.id === task?.id) + 1;
-  const sheetData = useSheet(item?.title ?? '', sheetTasks, { classId: media, itemId, accent: th.accent, className: c?.name, level: c?.level, cover: c?.cover, lessonStyle: lessonStyleOf(c) }, sheet && mode === 'edit');
+  // How tightly the lesson prints: one choice for the lesson, the same as on the Print screen. Shown at
+  // once, then saved with the lesson.
+  const storedDensity = densityOf(file ?? item);
+  const [densityPick, setDensityPick] = useState<Density | null>(null);
+  useEffect(() => setDensityPick(null), [storedDensity]);
+  const density = densityPick ?? storedDensity;
+  const chooseDensity = (d: Density) => {
+    setDensityPick(d);
+    saveDensity(classId, itemId, d).catch(() => (setDensityPick(null), setCopyMsg('We couldn’t save the density just now. Check your connection and try again.')));
+  };
+  // A paper break before a task (in the Paper view only, never on screen): it starts in the next
+  // column or on a new page. Kept with the task's paper settings, not in its content.
+  const setPaperBreak = (id: string, kind: PaperBreak | null) => {
+    const t = tasks.find((x) => x.id === id);
+    if (!t || t.kind === 'section') return;
+    const { breakBefore: _old, ...rest } = t.print ?? {};
+    void setTaskFlags(classId, itemId, id, { print: kind ? { ...rest, breakBefore: kind } : rest }).catch(() => setCopyMsg('We couldn’t save the break just now. Check your connection and try again.'));
+  };
+  const sheetData = useSheet(item?.title ?? '', sheetTasks, { classId: media, itemId, accent: th.accent, className: c?.name, level: c?.level, cover: c?.cover, lessonStyle: lessonStyleOf(c), density }, sheet && mode === 'edit');
+  // In the Paper view, with a task selected and not while typing: Ctrl+Shift+Enter starts it in the
+  // next column, Ctrl+Enter on a new page (again to take the break away). In a task's text the keys
+  // keep doing what they do there.
+  const paperKeys = useRef<(e: KeyboardEvent) => void>(() => {});
+  paperKeys.current = (e) => {
+    if (e.key !== 'Enter' || !(e.ctrlKey || e.metaKey) || e.altKey || e.defaultPrevented) return;
+    if (!sheet || mode !== 'edit' || !sheetData || !task || task.kind === 'section' || viewer) return;
+    const at = e.target as HTMLElement | null;
+    if (at?.closest?.('input, textarea, select, [contenteditable=""], [contenteditable="true"], .ProseMirror')) return;
+    e.preventDefault();
+    const kind: PaperBreak = e.shiftKey ? 'column' : 'page';
+    setPaperBreak(task.id, task.print?.breakBefore === kind ? null : kind);
+  };
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => paperKeys.current(e);
+    window.addEventListener('keydown', on);
+    return () => window.removeEventListener('keydown', on);
+  }, []);
 
   // The task being edited, in the digital view or on its worksheet page.
   const editFrame = task && draft && editorKey.startsWith(task.id + ':') ? suiteStructure === 'task' ? (
@@ -2027,13 +2065,16 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
                     focus={task.id}
                     onBlank={() => setSheetEdit(false)}
                     onMove={(id, before) => void reorder(id, before ? tasks.findIndex((x) => x.id === before) : tasks.length)}
+                    density={density}
+                    onDensity={viewer ? undefined : chooseDensity}
+                    onBreak={viewer ? undefined : setPaperBreak}
                     blocks={sheetTasks.map((t) => {
                       const p = sheetData.byId[t.id];
                       const on = t.id === task.id && sheetEdit;
                       const pick = () => (setSheetEdit(true), void select(t.id));
                       const del = t.kind === 'section' ? { onDelete: () => void deleteTask(classId, itemId, t.id), deleteLabel: 'Remove this heading (its tasks stay)' } : { onDelete: () => void remove(t), deleteLabel: `Delete the task “${t.title || 'Untitled task'}”` };
                       if (!p) return { id: t.id, title: t.title, ...del, on, onClick: pick, label: `Edit ${t.title}`, node: <div className="sh-hidden">{t.hidden ? `${t.title || 'Task'} · hidden from learners, so not printed` : t.print?.show === 'screen' ? `${t.title || 'Task'} · only on screen, so not printed` : 'One moment…'}</div> };
-                      return { id: t.id, title: t.title, ...del, on: on && t.kind !== 'section', html: p.html, heading: t.kind === 'section', onClick: t.kind === 'section' ? undefined : pick, label: `Edit ${t.title}`, note: p.online.length ? `Online only, not printed: ${p.online.join(', ')}` : undefined };
+                      return { id: t.id, title: t.title, ...del, breakBefore: t.kind === 'section' ? null : t.print?.breakBefore ?? null, on: on && t.kind !== 'section', html: p.html, heading: t.kind === 'section', onClick: t.kind === 'section' ? undefined : pick, label: `Edit ${t.title}`, note: p.online.length ? `Online only, not printed: ${p.online.join(', ')}` : undefined };
                     })}
                     after={
                       <button type="button" className="sh-add" onClick={() => void newTask()}>
