@@ -159,19 +159,29 @@ export function withRest(View: ComponentType<NodeViewProps>, label: string, { ho
       const point = at.current;
       if (resting || !point) return;
       at.current = null;
-      requestAnimationFrame(() => {
+      // A field may be a card-editor field (its own small editor), which can mount a frame or two later.
+      const place = (tries: number) => {
         const pos = p.getPos();
         const dom = typeof pos === 'number' ? p.editor.view.nodeDOM(pos) : null;
         // The field holding the words that were clicked, else the first field.
-        if (dom instanceof HTMLElement) {
-          const fields = [...dom.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('input:not([type=checkbox]):not([type=radio]), textarea')];
-          const field = (point.text && fields.find((f) => f.value.trim() === point.text)) || (point.text && fields.find((f) => f.value.includes(point.text)));
-          if (field) { field.focus(); field.setSelectionRange(field.value.length, field.value.length); return; }
+        if (dom instanceof HTMLElement && point.text) {
+          const fields = [...dom.querySelectorAll<HTMLElement>('input:not([type=checkbox]):not([type=radio]), textarea, [contenteditable=true][role=textbox]')];
+          const words = (f: HTMLElement) => (f instanceof HTMLInputElement || f instanceof HTMLTextAreaElement ? f.value : f.textContent ?? '');
+          const field = fields.find((f) => words(f).trim() === point.text) || fields.find((f) => words(f).includes(point.text));
+          if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) { field.focus(); field.setSelectionRange(field.value.length, field.value.length); return; }
+          if (field) {
+            const own = (field as HTMLElement & { editor?: { commands: { focus: (at: 'end') => unknown } } }).editor;
+            if (own) own.commands.focus('end');
+            else field.focus();
+            return;
+          }
+          if (tries > 0) { requestAnimationFrame(() => place(tries - 1)); return; }
         }
         const hit = p.editor.view.posAtCoords({ left: point.x, top: point.y });
         if (!hit || typeof pos !== 'number' || hit.pos <= pos || hit.pos >= pos + p.node.nodeSize) return;
         try { p.editor.view.dispatch(p.editor.state.tr.setSelection(TextSelection.create(p.editor.state.doc, hit.pos))); p.editor.view.focus(); } catch { /* keep the node selected */ }
-      });
+      };
+      requestAnimationFrame(() => place(5));
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [resting]);
     // Typing in one of its fields keeps the editor open even when the document's selection moves.
