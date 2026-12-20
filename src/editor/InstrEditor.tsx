@@ -22,7 +22,7 @@ import StarterKit from '@tiptap/starter-kit';
 import Underline from '@tiptap/extension-underline';
 import Link from '@tiptap/extension-link';
 import Placeholder from '@tiptap/extension-placeholder';
-import { Highlight } from './Highlight';
+import { Highlight, HighlightTool } from './Highlight';
 import { TextColor, TextColorTool } from './TextColor';
 import { Definition, DefinitionPop } from './Definition';
 import { Ipa, newIpa, type Accent } from './Ipa';
@@ -303,7 +303,7 @@ export function InstrEditor({ places = [], doc, text, classId: givenClass, lesso
         {B('U', editor.isActive('underline'), () => editor.chain().focus().toggleUnderline().run(), 'Underline')}
         <TextColorTool editor={editor} />
         {all && B(<UiIcon name="video" size={15} />, false, () => editor.chain().focus().insertContent(newInlineMedia()).run(), "Embed a video")}
-        {B('▮', editor.isActive('highlight'), () => editor.chain().focus().toggleMark('highlight', { color: 'yellow' }).run(), 'Highlight')}
+        <HighlightTool editor={editor} />
         <span className="ne-sep" aria-hidden="true" />
         {(all || wordTools) && B(
           <span className="ne-def">Aa</span>,

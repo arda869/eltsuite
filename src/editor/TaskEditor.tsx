@@ -920,7 +920,7 @@ export function TaskEditor({ content, onChange, places = [], classmates = [], cl
       const firstBottom = rows.length ? Math.min(...rows.map((b) => b.bottom)) : r.bottom;
       const over = kids.filter((k) => {
         const b = box(k);
-        return !!b && b.width > 0 && (b.right > r.right - 34 || b.top >= firstBottom);
+        return !!b && b.width > 0 && (b.right > r.right - 32 || b.top >= firstBottom);
       });
       setToolsOver(over.length > 0);
       // Closed: a tool that only partly fits is hidden, so the row ends cleanly at the arrow.
