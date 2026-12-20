@@ -5009,7 +5009,8 @@ const J = {
     const sortAll = async (page) => {
       for (let n = 0; n < 4; n++) {
         await page.getByRole('button', { name: n % 2 ? /Still learning/ : /I know it/ }).click();
-        await page.waitForTimeout(350);
+        // The card leaves, then the next one comes up: wait for it (or the end), not a fixed time.
+        await page.waitForFunction((n) => !document.querySelector('.st-sort') || document.querySelector('.st-sort .fs-pos')?.textContent?.startsWith(`${n + 2} /`), n);
       }
       await see(page, 'text=You went through every card', 'the end of the cards');
     };
@@ -5126,7 +5127,8 @@ const J = {
     await f.locator('.st-mode:has(strong:text-is("Flashcards"))').click();
     for (let n = 0; n < 4; n++) {
       await f.getByRole('button', { name: n % 2 ? /I know it/ : /Still learning/ }).click();
-      await f.waitForTimeout(350); // the card leaves before the next one comes up
+      // The card leaves before the next one comes up: wait for it (or the end), not a fixed time.
+      await f.waitForFunction((n) => !document.querySelector('.st-sort') || document.querySelector('.st-sort .fs-pos')?.textContent?.startsWith(`${n + 2} /`), n);
     }
     await see(f, 'text=You went through every card', 'the end of the flashcards');
     await f.getByRole('button', { name: /Keep going with 2 still learning/ }).waitFor();
