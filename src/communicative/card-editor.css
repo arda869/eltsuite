@@ -114,6 +114,18 @@
 .cf.el-field-box:focus-within { border-color: var(--accent); }
 .cf.el-field-box .cf-words.task-instr { font: 400 14px/1.45 var(--sans); }
 .cf.el-field-box .instr-editor p { margin: 0; }
+/* In a question's own lines (src/editor/PackNode.tsx): the box takes the line's room, as the box before it did. */
+.pq-line > .cf, .pq-tr > .cf, .pq-cat-head > .cf, .pq-cat > .cf, .inline-field > .cf { flex: 1; min-width: 0; }
+.pq-tr > .cf { min-width: 80px; }
+.pq-odd-word > .cf { width: 130px; }
+.pq-odd-word.on > .cf { border-color: var(--accent); }
+.cf.pq-cat-name .cf-words.task-instr { font-weight: 600; }
+/* A matching side: typed on its line in the task's serif, as learners see it. */
+.match-in-wrap { display: flex; flex: 1; min-width: 0; }
+.cf.match-in { flex: 1; min-width: 0; padding: 3px 0; border-bottom: 1px solid var(--hair); }
+.cf.match-in:focus-within { border-bottom-color: var(--accent); }
+.cf.match-in .cf-words.task-instr { font: 15px var(--serif); color: inherit; }
+.cf.match-in .instr-editor p { margin: 0; font: inherit; }
 /* In the Settings panel a field's bar opens inside its box, above the words, so it never covers the
    labels around it or runs past the panel. */
 .el-rich .cf .instr-wrap { display: flex; flex-direction: column; }
@@ -122,3 +134,25 @@
 .el-rich .cf strong, .cf.el-field-box strong { font-weight: 700; }
 .el-rich .cf .instr-bar .ne-btn, .el-rich .cf .instr-bar .tool { width: 26px; min-width: 26px; padding: 0; }
 .el-rich .cf .instr-bar.instr-bar-above { gap: 0; }
+/* A sub-task's instruction and a reveal box's button text: the same quiet line as before. */
+.cf.st-instr-input { flex: 1; min-width: 0; height: auto; min-height: 30px; padding: 4px 8px; display: flex; justify-content: center; }
+.cf.st-instr-input:hover, .cf.st-instr-input:focus-within { border-color: var(--hair-strong); background: var(--paper); }
+.cf.st-instr-input .cf-words.task-instr { font: 600 15px/1.4 var(--serif); }
+.cf.reveal-label-input { flex: 1; min-width: 0; padding: 2px 0; }
+.cf.reveal-label-input:focus-within { border-bottom-color: var(--accent); }
+.cf.reveal-label-input .cf-words.task-instr { font: 13px/1.45 var(--sans); }
+.cf.st-instr-input .instr-editor p, .cf.reveal-label-input .instr-editor p { margin: 0; font: inherit; }
+/* A timeline's title and sentence: the same dashed line as before. */
+.cf.tl-title-in, .cf.tl-sentence-in { padding: 4px 0; border-bottom: 1px dashed var(--hair-strong); }
+.cf.tl-title-in .cf-words.task-instr { font: 600 14px/1.4 var(--sans); }
+.cf.tl-sentence-in .cf-words.task-instr { font: italic 15px/1.4 var(--serif); text-align: center; }
+.cf.tl-title-in .instr-editor p, .cf.tl-sentence-in .instr-editor p { margin: 0; font: inherit; text-align: inherit; }
+/* A diagram's title, end labels and box labels: the words keep the look of the field they replaced. */
+.cf.dg-cell-label .cf-words.task-instr, .cf.dg-end-in .cf-words.task-instr, .cf.dg-title-in .cf-words.task-instr { font: inherit; line-height: 1.35; color: inherit; letter-spacing: inherit; text-transform: inherit; text-align: inherit; }
+.cf.dg-title-in { height: auto; min-height: 32px; padding: 5px 10px; justify-content: center; }
+.cf.dg-title-in:hover, .cf.dg-title-in:focus-within { border-color: var(--hair-strong); background: var(--paper); }
+.cf.dg-end-in { min-width: 4ch; }
+.cf.dg-end-in:focus-within { border-bottom-color: var(--dg-ink); }
+.cf.dg-cell-label .instr-editor p, .cf.dg-end-in .instr-editor p, .cf.dg-title-in .instr-editor p { margin: 0; font: inherit; text-align: inherit; }
+/* Fields that keep the look of the box they replaced: their words take the field's own type, not the task's. */
+.cf:is(.el-field-box, .ck-prompt-in, .cal-title-in, .fig-caption-in, .st-instr-input, .reveal-label-input, .tl-title-in, .tl-sentence-in, .dg-cell-label, .dg-end-in, .dg-title-in, .match-in) .instr-editor { font: inherit; line-height: inherit; text-align: inherit; }

@@ -8,6 +8,7 @@ import { StressedWord } from '../editor/Stress';
 import { IpaText } from '../editor/Ipa';
 import { fieldDoc, inlineOf, splitInline, wordsParagraph, hasMarks } from './richFields';
 import type { ActivityItem } from './model';
+import { wordKey } from '../lib/richWordsKey';
 
 // Words with their marks, as learners see them on a card, square or cell: the same marks as in a task
 // (bold, italic, underline, colour, highlight, a definition, IPA, word stress, symbols and the
@@ -67,4 +68,15 @@ export function AttrWords({ attrs, field, text, classId, map }: { attrs: Record<
   if (!d?.content?.length) return <>{map ? map(text) : text}</>;
   const swap = (nodes: JSONContent[]): JSONContent[] => nodes.map((n) => (n.type === 'text' && map ? { ...n, text: map(n.text ?? '') } : n.content ? { ...n, content: swap(n.content) } : n));
   return <RichInline nodes={swap(inlineOf(d))} classId={classId} />;
+}
+
+/** One part of a list learners may see in another order (src/lib/richWordsKey.ts wordKey), with its marks. */
+export function ListWords({ attrs, list, text, classId }: { attrs: Record<string, unknown> | undefined | null; list: string; text: string; classId?: string }) {
+  return <AttrWords attrs={attrs} field={wordKey(list, text)} text={text} classId={classId} />;
+}
+/** An element's field split as its plain words split (a sentence into the words learners tap), each part
+ * with its marks; null when it has none or the parts don't line up. */
+export function attrParts(attrs: Record<string, unknown> | undefined | null, field: string, sep: RegExp, count: number): JSONContent[][] | null {
+  const d = (attrs?.richWords as Record<string, JSONContent> | null | undefined)?.[field];
+  return d?.content?.length ? splitInline(d, sep, count) : null;
 }

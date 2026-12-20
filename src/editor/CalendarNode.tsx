@@ -9,6 +9,8 @@ export * from '../lib/calendar';
 import { addPost, boardKey, removePost, usePosts } from '../lib/boards';
 import type { BoardMe } from '../components/Board';
 import './calendar.css';
+import { RichAttrField } from './RichAttrField';
+import { AttrWords } from '../communicative/richText';
 
 // A calendar in a task: a day, a week or a month, with real dates or an undated practice week.
 // It can be a read-only prompt (a diary to talk about) or a question:
@@ -79,7 +81,7 @@ function CalendarSlots({ attrs, value, onChange, disabled, result, hideAnswers, 
   );
   return (
     <div className={'cal-q cal-mode-' + a.mode}>
-      {(a.title || num) && <div className="cal-title">{num}{a.title && <strong>{a.title}</strong>}</div>}
+      {(a.title || num) && <div className="cal-title">{num}{a.title && <strong><AttrWords attrs={attrs} field="title" text={a.title} /></strong>}</div>}
       {a.mode !== 'read' && <p className="cal-how">{a.mode === 'slots' ? 'Fill in the empty slots.' : shared ? 'Add the events you agree. Your group sees them too.' : 'Click a time to add an event.'}</p>}
       <Grid a={a} renderCell={cell} />
       {result && !hideAnswers && result.expect.length > 0 && !result.review && <p className="cal-keyline">Agreed: {result.expect.map(ex => ex.at.map(at => slotLabel(a, at.day, at.time)).join(' or ')).join('; ')}</p>}
@@ -118,7 +120,7 @@ function CalendarView({ node, updateAttributes, selected }: NodeViewProps) {
   );
   return (
     <NodeViewWrapper className={'block-node cal-node' + (selected ? ' is-selected' : '')} contentEditable={false}>
-      <input className="cal-title-in" value={a.title} placeholder="Title, for example: My week" aria-label="Calendar title" onChange={e => set({ title: e.target.value })} onKeyDown={stop} />
+      <RichAttrField attrs={node.attrs} field="title" text={a.title} update={updateAttributes} className="cal-title-in" label="Calendar title" placeholder="Title, for example: My week" />
       <div className="cal-settings">
         <label>View<NSelect value={a.view} onChange={e => set({ view: e.target.value as CalView })}><option value="day">Day</option><option value="week">Week</option>{!pair && <option value="month">Month</option>}</NSelect></label>
         <label>Dates<NSelect value={a.start ? 'dated' : 'undated'} onChange={e => set({ start: e.target.value === 'dated' ? new Date().toISOString().slice(0, 10) : '' })}><option value="undated">{a.view === 'month' ? 'Undated (five weeks)' : 'Undated practice week'}</option><option value="dated">Real dates</option></NSelect></label>
@@ -213,13 +215,14 @@ function pairPaperHtml(a: CalAttrs, title: string): string {
   return `<div class="cal-p cal-pp">${title}${card('A')}<div class="cal-pp-cut" aria-hidden="true">${SCISSORS}</div>${card('B')}</div>`;
 }
 
-export function calendarPaperHtml(attrs: Record<string, unknown>, n?: number): string {
+/** html: fields with their marks, already printed (the title), in place of the plain words. */
+export function calendarPaperHtml(attrs: Record<string, unknown>, n?: number, html: Record<string, string> = {}): string {
   const a = calAttrs(attrs);
   const days = calDays(a), times = calTimes(a);
   const cell = (day: number, time: string) => slotsAt(a.slots, { day, time }).map(s => s.blank && !s.example
     ? `<span class="cal-p-blank">${s.options?.length ? `<small>${esc(s.options.join(' / '))}</small>` : ''}</span>`
     : `<span class="cal-p-ev${s.example ? ' ex' : ''}">${esc(s.example ? s.answers?.[0] ?? s.text : s.text)}</span>`).join('');
-  const title = a.title || n ? `<p class="cal-p-title">${n ? `<b class="qn">${n}</b> ` : ''}${esc(a.title)}</p>` : '';
+  const title = a.title || n ? `<p class="cal-p-title">${n ? `<b class="qn">${n}</b> ` : ''}${html.title ?? esc(a.title)}</p>` : '';
   if (isPair(a) && a.view !== 'month') return pairPaperHtml(a, title);
   if (a.view === 'month') {
     return `<div class="cal-p">${title}<table class="cal-p-month"><thead><tr>${SHORT.map(d => `<th>${d}</th>`).join('')}</tr></thead><tbody>${Array.from({ length: days.length / 7 }, (_, w) => `<tr>${days.slice(w * 7, w * 7 + 7).map((d, i) => `<td class="${d.outside ? 'out' : ''}"><b>${esc(d.short)}</b>${cell(w * 7 + i, '')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;

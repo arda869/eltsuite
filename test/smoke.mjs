@@ -283,9 +283,10 @@ const J = {
     if (await s.p.locator('.choice-pop').count()) throw Error('Clicking out of the choices should close their settings.');
     await s.p.waitForTimeout(300);
     if (await s.p.locator('.frame-body .ar-rest').count()) throw Error('A task part should stay as its editing form in the lesson editor.');
-    const never = s.p.locator('.frame-body input').and(s.p.locator('[value="never"]')).first();
+    // Each side is a card-editor field (words with their marks): the caret goes into the side clicked.
+    const never = s.p.locator('.frame-body .cf.match-in .instr-editor').filter({ hasText: /^\s*never\s*$/ }).first();
     await never.click();
-    await s.p.waitForFunction(() => document.activeElement?.value === 'never');
+    await s.p.waitForFunction(() => document.activeElement?.closest('.cf.match-in .instr-editor')?.textContent?.trim() === 'never');
     return s;
   },
   'One top bar: 36 px controls in one order, text size in your menu, the lesson file bar on one line': async b => {
@@ -4126,13 +4127,17 @@ const J = {
     },{classId:s.demo.classId,native});
     await s.p.goto(BASE+'/class/'+s.demo.classId+'/lesson/ai-native-shapes');
     await s.p.getByText('Shall we visit the museum on Saturday?',{exact:true}).first().waitFor();
-    await s.p.getByLabel('Instruction for sub-task a',{exact:true}).fill('Compare your ideas.');
+    // The instruction is a card-editor field (words with their marks): click into it and type.
+    await s.p.getByLabel('Instruction for sub-task a',{exact:true}).click();
+    await s.p.waitForFunction(()=>!!document.activeElement?.closest('.st-instr-input'));
+    await s.p.keyboard.press(process.platform==='darwin'?'Meta+A':'Control+A');
+    await s.p.keyboard.type('Compare your ideas.');
     await s.p.locator('.subtask-node ol li').first().waitFor();
     if(await s.p.locator('.writing-node').count()) throw Error('Oral prompts became writing responses');
     await s.p.waitForTimeout(1000);
     await s.p.reload();
     await s.p.getByLabel('Instruction for sub-task a',{exact:true}).waitFor();
-    if(await s.p.getByLabel('Instruction for sub-task a',{exact:true}).inputValue()!=='Compare your ideas.') throw Error('Subtask edit did not survive reload');
+    if((await s.p.getByLabel('Instruction for sub-task a',{exact:true}).textContent())?.trim()!=='Compare your ideas.') throw Error('Subtask edit did not survive reload');
     await s.p.locator('.subtask-node ol li').nth(1).waitFor();
     await axe(s.p,'AI native reading and subtasks',A11Y_FOUND);
     return s;

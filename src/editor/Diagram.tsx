@@ -9,6 +9,8 @@ import type { Editor } from '@tiptap/core';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { BRANCHING, DEEP_MAX, endOfBranch, layoutOf, placeStyle, type DCell, type Layout } from './diagramTree';
 import { registerElement } from './elementKinds';
+import { RichAttrField } from './RichAttrField';
+import { AttrWords } from '../communicative/richText';
 
 // Diagrams teachers draw on the board: a mind map, a Venn diagram, a T-chart, a cline, a flow
 // chart, a cycle, a tree, four squares and a pyramid. Every box is ordinary text, so it can hold
@@ -245,11 +247,12 @@ export function DiagramFrame({ a, n, children, endLabel, head, cells }: { a: DgA
   const lay = cells && BRANCHING.has(kind) ? layoutOf(kind, cells) : undefined;
   const deep = !!lay?.deep;
   const ends = spec.ends ?? [];
-  const lab = (i: number) => endLabel?.(i) ?? (a.labels?.[i] ? <span>{a.labels[i]}</span> : null);
+  const own = a as unknown as Record<string, unknown>;
+  const lab = (i: number) => endLabel?.(i) ?? (a.labels?.[i] ? <span><AttrWords attrs={own} field={`labels.${i}`} text={a.labels[i]} /></span> : null);
   return (
     <figure className={'dg k-' + kind + (deep ? ' is-deep' : '')} data-n={n} style={{ ['--dg-n' as string]: Math.max(1, n - (kind === 'tree' ? 1 : 0)), ...(deep && lay ? { ['--dg-cols' as string]: lay.cols, ['--dg-rows' as string]: lay.rows } : {}) }}>
       {head}
-      {a.title && !head && <figcaption className="dg-title">{a.title}</figcaption>}
+      {a.title && !head && <figcaption className="dg-title"><AttrWords attrs={own} field="title" text={a.title} /></figcaption>}
       <div className={'dg-stage' + (kind === 'quad' ? ' has-axes' : '')} ref={stage}>
         <Lines kind={kind} id={a.id || 'x'} stage={stage} n={n} lay={lay} />
         {kind === 'cline' && ends.map((_, i) => (
@@ -351,11 +354,11 @@ function DiagramView({ node, updateAttributes, editor, getPos, selected }: NodeV
     for (let i = n; i < DG[k].min; i++) tr = tr.insert(end, editor.schema.nodeFromJSON(cell('')));
     editor.view.dispatch(tr);
   };
-  const setLabel = (i: number, v: string) => {
+  const labelsWith = (i: number, v: string) => {
     const labels = [...(a.labels ?? [])];
     while (labels.length <= i) labels.push('');
     labels[i] = v;
-    updateAttributes({ labels });
+    return labels;
   };
   // Every box in its place: the diagram redraws when any box changes; a box alone does not.
   const own = useRef<HTMLDivElement>(null);
@@ -376,7 +379,7 @@ function DiagramView({ node, updateAttributes, editor, getPos, selected }: NodeV
       if (side) el.dataset.side = side > 0 ? 'r' : 'l'; else delete el.dataset.side;
     });
   });
-  const endLabel = editable ? (i: number) => <input aria-label={`End label ${i + 1}`} className="dg-end-in" value={a.labels?.[i] ?? ''} placeholder={spec.ends?.[i] ?? ''} onChange={(e) => setLabel(i, e.target.value)} size={Math.max(4, (a.labels?.[i] ?? spec.ends?.[i] ?? '').length + 1)} /> : undefined;
+  const endLabel = editable ? (i: number) => <RichAttrField attrs={node.attrs} field={`labels.${i}`} text={a.labels?.[i] ?? ''} update={updateAttributes} className="dg-end-in" label={`End label ${i + 1}`} placeholder={spec.ends?.[i] ?? ''} set={(words, richWords) => updateAttributes({ labels: labelsWith(i, words), richWords })} /> : undefined;
   return (
     <NodeViewWrapper className={'dg-node' + (selected ? ' is-selected' : '')} data-diagram="">
       <DiagramFrame
@@ -387,7 +390,7 @@ function DiagramView({ node, updateAttributes, editor, getPos, selected }: NodeV
         head={
           <div className="dg-ed-head" contentEditable={false} ref={own}>
             <Select value={kind} options={DG_KINDS.filter((k) => DG[k].max >= n).map((k) => ({ v: k, label: DG[k].label, hint: DG[k].hint }))} onChange={(v) => change(v)} label="Kind of diagram" disabled={!editable} />
-            <input aria-label="Title (optional)" className="dg-title-in" value={a.title ?? ''} placeholder="Title (optional)" onChange={(e) => updateAttributes({ title: e.target.value })} readOnly={!editable} />
+            {editable ? <RichAttrField attrs={node.attrs} field="title" text={a.title ?? ''} update={updateAttributes} className="dg-title-in" label="Title (optional)" name="diagram title" placeholder="Title (optional)" /> : <span className="dg-title-in"><AttrWords attrs={node.attrs} field="title" text={a.title ?? ''} /></span>}
             <span style={{ flex: 1 }} />
             {editable && spec.add && n < spec.max && (
               <button type="button" className="btn small-btn" onClick={add}>
@@ -419,7 +422,9 @@ function CellView({ node, updateAttributes, editor, getPos, deleteNode }: NodeVi
   return (
     <NodeViewWrapper className={'dg-cell c' + i + (i === 0 && branching ? ' main' : '')}>
       {lab !== null && (
-        <input aria-label={lab} className="dg-cell-label" contentEditable={false} value={node.attrs.label ?? ''} placeholder={lab} onChange={(e) => updateAttributes({ label: e.target.value })} readOnly={!editable} />
+        <div contentEditable={false}>
+          {editable ? <RichAttrField attrs={node.attrs} field="label" update={updateAttributes} className="dg-cell-label" label={lab} placeholder={lab} /> : <span className="dg-cell-label"><AttrWords attrs={node.attrs} field="label" text={String(node.attrs.label ?? '')} /></span>}
+        </div>
       )}
       <NodeViewContent className="dg-cell-body" />
       {editable && spec.add && n > spec.min && !(i === 0 && branching) && (

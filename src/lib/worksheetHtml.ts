@@ -60,6 +60,8 @@ const plainColours = (svg: string, accent: string) =>
 
 // A card's words with their marks (bold, colour, IPA, word stress…), printed in place of its plain words.
 const cardWords = (t: WsTask) => (item: { id: string }, key: string) => { const r = t.activityRuns?.[item.id]?.[key]; return r?.length ? runs(r) : ''; };
+// Fields with their marks (src/editor/richWords.ts), printed, for drawings made elsewhere (a clock, a calendar).
+const richHtml = (rich?: Record<string, Run[]>): Record<string, string> => Object.fromEntries(Object.entries(rich ?? {}).map(([k, r]) => [k, runs(r)]));
 function runs(rs: Run[]): string {
   let stack = '';
   const inline = rs
@@ -148,10 +150,11 @@ function formItem(it: FormItem, i: number): string {
 const RINGP: Record<string, [number, number]> = { T: [1, 2], TR: [1, 3], R: [2, 3], BR: [3, 3], B: [3, 2], BL: [3, 1], L: [2, 1], TL: [1, 1] };
 const MINDP = ['L', 'R', 'T', 'B', 'TL', 'TR', 'BR', 'BL'];
 const CYCLEP: Record<number, string[]> = { 3: ['T', 'BR', 'BL'], 4: ['T', 'R', 'B', 'L'], 5: ['T', 'R', 'BR', 'BL', 'L'], 6: ['TL', 'TR', 'R', 'BR', 'BL', 'L'] };
+const endHtml = (b: Extract<Block, { kind: 'diagram' }>, i: number) => (b.labelRuns?.[i]?.length ? runs(b.labelRuns[i]!) : esc(b.labels[i] ?? ''));
 function diagramHtml(b: Extract<Block, { kind: 'diagram' }>): string {
   const k = b.dkind;
   const n = b.cells.length;
-  const inner = (c: { label: string; blocks: Block[] }) => `${c.label ? `<span class="dgw-l">${esc(c.label)}</span>` : ''}${c.blocks.map(block).join('')}`;
+  const inner = (c: { label: string; blocks: Block[]; labelRuns?: Run[] }) => `${c.label ? `<span class="dgw-l">${c.labelRuns?.length ? runs(c.labelRuns) : esc(c.label)}</span>` : ''}${c.blocks.map(block).join('')}`;
   const at = (i: number): [number, number] | null => (k === 'mind' ? (i ? RINGP[MINDP[(i - 1) % 8]] : [2, 2]) : k === 'cycle' ? RINGP[(CYCLEP[n] ?? CYCLEP[6])[i % 6]] : null);
   const cellsHtml = b.cells.map((c, i) => { const g = at(i); return `<div class="dgw-c c${i}${i === 0 && (k === 'mind' || k === 'tree') ? ' main' : ''}"${g ? ` style="grid-row:${g[0]};grid-column:${g[1]}"` : ''}>${inner(c)}</div>`; });
   let body = '';
@@ -162,7 +165,7 @@ function diagramHtml(b: Extract<Block, { kind: 'diagram' }>): string {
       const kids = lay.parent.map((p, j) => (p === i ? j : -1)).filter((j) => j >= 0);
       return `<li>${cellsHtml[i]}${kids.length ? `<ul>${kids.map(branch).join('')}</ul>` : ''}</li>`;
     };
-    return `<figure class="dgw dgw-deep k-${k}">${b.title ? `<figcaption class="dgw-t">${esc(b.title)}</figcaption>` : ''}<div class="dgw-s"><ul class="dgw-tree">${branch(0)}</ul></div></figure>`;
+    return `<figure class="dgw dgw-deep k-${k}">${b.title ? `<figcaption class="dgw-t">${b.titleRuns?.length ? runs(b.titleRuns) : esc(b.title)}</figcaption>` : ''}<div class="dgw-s"><ul class="dgw-tree">${branch(0)}</ul></div></figure>`;
   }
   if (k === 'mind' || k === 'cycle') {
     const pt = (g: [number, number]) => [(g[1] - 0.5) * 100, (g[0] - 0.5) * 100];
@@ -173,11 +176,11 @@ function diagramHtml(b: Extract<Block, { kind: 'diagram' }>): string {
   } else if (k === 'flow') body = `<div class="dgw-row">${cellsHtml.join('<span class="dgw-ar">→</span>')}</div>`;
   else if (k === 'steps') body = `<div class="dgw-steps">${cellsHtml.join('<svg class="dgw-down" viewBox="0 0 20 14" aria-hidden="true"><path d="M6.5 0H13.5V6H20L10 14L0 6H6.5Z"/></svg>')}</div>`;
   else if (k === 'tree') body = `<div class="dgw-root">${cellsHtml[0] ?? ''}</div><div class="dgw-kids" style="grid-template-columns:repeat(${Math.max(1, n - 1)},1fr)">${cellsHtml.slice(1).join('')}</div>`;
-  else if (k === 'cline') body = `<div class="dgw-scale"><span>${esc(b.labels[0] ?? '')}</span><i></i><span>${esc(b.labels[1] ?? '')}</span></div><div class="dgw-cols" style="grid-template-columns:repeat(${n},1fr)">${cellsHtml.join('')}</div>`;
-  else if (k === 'quad') body = `<span class="dgw-ax x0">${esc(b.labels[0] ?? '')}</span><span class="dgw-ax x2">${esc(b.labels[2] ?? '')}</span><div class="dgw-q">${cellsHtml.join('')}</div><span class="dgw-ax x3">${esc(b.labels[3] ?? '')}</span><span class="dgw-ax x1">${esc(b.labels[1] ?? '')}</span>`;
+  else if (k === 'cline') body = `<div class="dgw-scale"><span>${endHtml(b, 0)}</span><i></i><span>${endHtml(b, 1)}</span></div><div class="dgw-cols" style="grid-template-columns:repeat(${n},1fr)">${cellsHtml.join('')}</div>`;
+  else if (k === 'quad') body = `<span class="dgw-ax x0">${endHtml(b, 0)}</span><span class="dgw-ax x2">${endHtml(b, 2)}</span><div class="dgw-q">${cellsHtml.join('')}</div><span class="dgw-ax x3">${endHtml(b, 3)}</span><span class="dgw-ax x1">${endHtml(b, 1)}</span>`;
   else if (k === 'pyramid') body = `<div class="dgw-pyr">${b.cells.map((c, i) => { const w = ((i + 0.5) / n + 0.35) / 1.35; const t = ((i / n + 0.35) / 1.35) / w; return `<div class="dgw-c" style="width:${(w * 100).toFixed(1)}%;clip-path:polygon(${((1 - t) * 50).toFixed(1)}% 0,${(100 - (1 - t) * 50).toFixed(1)}% 0,100% 100%,0 100%)">${inner(c)}</div>`; }).join('')}</div>`;
   else body = `<div class="dgw-cols" style="grid-template-columns:${k === 'venn' ? '1fr .7fr 1fr' : `repeat(${n},1fr)`}">${cellsHtml.join('')}</div>`;
-  return `<figure class="dgw k-${k}">${b.title ? `<figcaption class="dgw-t">${esc(b.title)}</figcaption>` : ''}<div class="dgw-s">${body}</div></figure>`;
+  return `<figure class="dgw k-${k}">${b.title ? `<figcaption class="dgw-t">${b.titleRuns?.length ? runs(b.titleRuns) : esc(b.title)}</figcaption>` : ''}<div class="dgw-s">${body}</div></figure>`;
 }
 
 function block(b: Block): string {
@@ -212,26 +215,26 @@ function block(b: Block): string {
     case 'diagram':
       return diagramHtml(b);
     case 'calendar':
-      return calendarPaperHtml(b.attrs, b.n);
+      return calendarPaperHtml(b.attrs, b.n, richHtml(b.rich));
     case 'clock':
-      return clockPaperHtml(b.attrs, b.n);
+      return clockPaperHtml(b.attrs, b.n, richHtml(b.rich));
     case 'panels':
       return panelsPaperHtml(b.look, b.cols, b.panels.map((p) => ({ ...p, html: p.blocks.map(block).join('') })));
     case 'cue':
-      return cueCardsPaperHtml(b.attrs);
+      return cueCardsPaperHtml(b.attrs, richHtml(b.rich));
     case 'snake':
       return `<div class="ws-snk">${snakeSvg(b.letters)}</div>`;
     case 'figure': {
       // Charts and maps print as a sharp picture of the same drawing, with the caption under it.
       const src = figureDataUrl(b.figure);
-      return `<figure class="ws-fig ws-fig-${b.figure.kind}">${src ? `<img src="${src}" alt="${esc(b.figure.title || (b.figure.kind === 'chart' ? 'Chart' : 'Map'))}">` : ''}${b.caption ? `<figcaption>${esc(b.caption)}</figcaption>` : ''}</figure>`;
+      return `<figure class="ws-fig ws-fig-${b.figure.kind}">${src ? `<img src="${src}" alt="${esc(b.figure.title || (b.figure.kind === 'chart' ? 'Chart' : 'Map'))}">` : ''}${b.caption ? `<figcaption>${b.rich?.caption ? runs(b.rich.caption) : esc(b.caption)}</figcaption>` : ''}</figure>`;
     }
     case 'timeline':
-      return `<figure class="tl">${b.a.title ? `<figcaption class="tl-title">${esc(b.a.title)}</figcaption>` : ''}${timelineSvgString(b.a)}${b.a.sentence ? `<p class="tl-sentence">${esc(b.a.sentence)}</p>` : ''}</figure>`;
+      return `<figure class="tl">${b.a.title ? `<figcaption class="tl-title">${b.rich?.title ? runs(b.rich.title) : esc(b.a.title)}</figcaption>` : ''}${timelineSvgString(b.a)}${b.a.sentence ? `<p class="tl-sentence">${b.rich?.sentence ? runs(b.rich.sentence) : esc(b.a.sentence)}</p>` : ''}</figure>`;
     case 'note':
       return `<p class="note">${esc(b.text.replace(/^\[|\]$/g, ''))}</p>`;
     case 'box':
-      return `<div class="wordbox">${b.words.map((w) => `<span>${esc(w)}</span>`).join('')}</div>`;
+      return `<div class="wordbox">${b.words.map((w, i) => `<span>${b.rich?.[i]?.length ? runs(b.rich[i]!) : esc(w)}</span>`).join('')}</div>`;
     case 'lines': {
       const hint = b.prompt ? `<span class="lines-hint">${esc(b.prompt)}</span>` : '';
       if (!b.text) return `<div class="lines">${hint}${'<span class="line"></span>'.repeat(b.count)}</div>`;
@@ -242,25 +245,25 @@ function block(b: Block): string {
     }
     case 'match': {
       const n = Math.max(b.left.length, b.right.length);
-      return `<div class="match">${Array.from({ length: n }, (_, i) => `<span class="m-l">${b.left[i] ? `<b class="qn">${b.n ? b.n + i : i + 1}</b><span class="m-t">${esc(b.left[i])}</span><span class="m-ans">${b.mine?.[i] ? `<span class="m-mine">${esc(b.mine[i])}</span>` : ''}</span>` : ''}</span><span class="m-r">${b.right[i] ? `<b class="ml">${LET[i]}</b>${esc(b.right[i])}` : ''}</span>`).join('')}</div>`;
+      return `<div class="match">${Array.from({ length: n }, (_, i) => `<span class="m-l">${b.left[i] ? `<b class="qn">${b.n ? b.n + i : i + 1}</b><span class="m-t">${b.leftRuns?.[i]?.length ? runs(b.leftRuns[i]!) : esc(b.left[i])}</span><span class="m-ans">${b.mine?.[i] ? `<span class="m-mine">${esc(b.mine[i])}</span>` : ''}</span>` : ''}</span><span class="m-r">${b.right[i] ? `<b class="ml">${LET[i]}</b>${b.rightRuns?.[i]?.length ? runs(b.rightRuns[i]!) : esc(b.right[i])}` : ''}</span>`).join('')}</div>`;
     }
     case 'table': {
       // Sorting into columns: labelled columns with room to write, as on screen.
-      if (b.head) return `<div class="sortcols">${b.rows[0].map((c) => `<div class="sortcol"><span class="sortcol-h">${esc(c)}</span>${'<span class="line"></span>'.repeat(b.rows.length - 1)}</div>`).join('')}</div>`;
+      if (b.head) return `<div class="sortcols">${b.rows[0].map((c, ci) => `<div class="sortcol"><span class="sortcol-h">${b.cells?.[0]?.[ci]?.length ? runs(b.cells[0][ci]) : esc(c)}</span>${'<span class="line"></span>'.repeat(b.rows.length - 1)}</div>`).join('')}</div>`;
       const puzzle = !b.structure && b.rows.length > 1 && b.rows.slice(1).every((r) => r.every((c) => c.length <= 2));
       return `<table class="${puzzle ? 'puzzle' : 'grid'}"><tbody>${b.rows
         .map((r, ri) => (ri === 0 && puzzle ? '' : `<tr>${r.map((c, ci) => { const rich = b.cells?.[ri]?.[ci]; const inner = rich && !puzzle ? runs(rich) : esc(c); const cell = b.structure?.[ri]?.[ci]; if (cell) { const tag = cell.header ? 'th' : 'td'; return `<${tag} rowspan="${cell.rowspan}" colspan="${cell.colspan}">${inner}</${tag}>`; } return ri === 0 ? `<th>${inner}</th>` : c === '■' ? '<td class="blk"></td>' : `<td>${/^\d+$/.test(c) && puzzle ? `<i>${esc(c)}</i>` : inner}</td>`; }).join('')}</tr>`))
         .join('')}</tbody></table>`;
     }
     case 'subtask':
-      return `<div class="subex"><div class="subex-h"><b class="subex-l">${esc(b.letter)}</b><span>${esc(b.text)}</span></div><div class="subex-b">${b.blocks.map(block).join('')}</div></div>`;
+      return `<div class="subex"><div class="subex-h"><b class="subex-l">${esc(b.letter)}</b><span>${b.runs?.length ? runs(b.runs) : esc(b.text)}</span></div><div class="subex-b">${b.blocks.map(block).join('')}</div></div>`;
     case 'callout': {
       // Text boxes print exactly as they look on screen: the same drawing and the same styles.
       if (b.box) return boxHtml(b.box, b.blocks.map(block).join(''));
       // emails, web pages and notes become a framed text in a sans font, like a coursebook "realia" box;
       // rule and tip boxes get a light grey tint with their label
       const realia = ['paper', 'email', 'web', 'letter', 'message', 'note', 'sticky', 'box'].includes(b.style) && !b.label;
-      return `<div class="callout${realia ? ' realia' : ''}">${b.label ? `<div class="c-label">${esc(b.label)}</div>` : ''}${b.blocks.map(block).join('')}</div>`;
+      return `<div class="callout${realia ? ' realia' : ''}">${b.label ? `<div class="c-label">${b.labelRuns?.length ? runs(b.labelRuns) : esc(b.label)}</div>` : ''}${b.blocks.map(block).join('')}</div>`;
     }
   }
 }

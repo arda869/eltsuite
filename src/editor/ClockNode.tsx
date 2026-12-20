@@ -7,6 +7,8 @@ import { angleOf, clockAttrs, formatTime, handAngles, moveHourHand, moveMinuteHa
 export * from '../lib/clock';
 import './clock.css';
 import { registerElement } from './elementKinds';
+import { RichAttrField } from './RichAttrField';
+import { AttrWords } from '../communicative/richText';
 
 // The clock (4.16): an analogue clock that shows a time, or a "Set the time" question where
 // learners move the hands. The hour hand moves with the minutes, as on a real clock.
@@ -114,7 +116,7 @@ export function ClockQuestion({ attrs, value, onChange, disabled, result, reveal
   const canMove = set && !disabled && !!onChange;
   return (
     <div className={'ck-q ck-mode-' + a.mode + (state ? ' ' + state : '')} data-qid={set && a.id ? a.id : undefined}>
-      {(a.prompt || num) && <p className="ck-prompt">{num}{a.prompt && <span>{a.prompt}</span>}</p>}
+      {(a.prompt || num) && <p className="ck-prompt">{num}{a.prompt && <span><AttrWords attrs={attrs} field="prompt" text={a.prompt} /></span>}</p>}
       <div className="ck-wrap">
         <ClockFace time={shown} step={a.step} numbers={a.numbers} label={set ? 'Your clock' : 'Clock'} state={state} onChange={canMove ? (t) => onChange!(formatTime(t)) : undefined} />
         {a.digital && <span className="ck-digital" aria-live="polite">{set && !given && !answer ? '–:––' : formatTime(shown)}</span>}
@@ -152,10 +154,9 @@ function ClockView({ node, updateAttributes, selected }: NodeViewProps) {
   const shownText = set ? a.answer : a.time;
   const shown = parseTime(shownText) ?? { h: 0, m: 0 };
   const put = (v: string) => updateAttributes(set ? { answer: v } : { time: v || '12:00' });
-  const stop = (e: React.KeyboardEvent) => e.stopPropagation();
   return (
     <NodeViewWrapper className={'block-node ck-node' + (selected ? ' is-selected' : '')} contentEditable={false}>
-      <input className="ck-prompt-in" value={a.prompt} aria-label="What learners do" placeholder={set ? 'What learners do, for example: Show half past three.' : 'Text above the clock (optional), for example: What time does Sam get up?'} onChange={(e) => updateAttributes({ prompt: e.target.value })} onKeyDown={stop} />
+      <RichAttrField attrs={node.attrs} field="prompt" text={a.prompt} update={updateAttributes} className="ck-prompt-in" label="What learners do" placeholder={set ? 'What learners do, for example: Show half past three.' : 'Text above the clock (optional), for example: What time does Sam get up?'} />
       <div className="ck-edit">
         <div className="ck-wrap">
           <ClockFace time={shown} step={a.step} numbers={a.numbers} label={set ? 'Answer clock' : 'Clock'} onChange={(t) => put(formatTime(t))} />

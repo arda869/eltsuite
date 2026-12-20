@@ -45,3 +45,8 @@
 .ck-settings .btn.link { justify-self: start; }
 .ck-hint { color: var(--muted); }
 @media (max-width: 560px) { .ck-wrap { width: min(260px, 100%); } .ck-q { justify-items: center; } .ck-prompt { justify-self: stretch; } }
+/* The prompt in the card editor (src/editor/RichAttrField.tsx): the same box as before. */
+.cf.ck-prompt-in { height: auto; min-height: 36px; padding: 7px 12px; }
+.cf.ck-prompt-in:focus-within { border-color: var(--accent); }
+.cf.ck-prompt-in .cf-words.task-instr { font: 500 14px/1.45 var(--sans); }
+.cf.ck-prompt-in .instr-editor p { margin: 0; font: inherit; text-align: inherit; }

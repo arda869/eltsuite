@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Chevron } from '../components/Chevron';
-import { RichAttrField } from './RichAttrField';
+import { RichAttrField, RichListField } from './RichAttrField';
+import type { JSONContent } from '@tiptap/react';
 
 // The one Settings panel every element in a task uses (opened from its bar, src/editor/ElementBar.tsx).
 // Its sections always come in this order, and only when the element has something for them.
@@ -98,11 +99,22 @@ export function PField({ label, value, set, placeholder, area = false, rows = 3,
 // A field learners read, in the one card editor (src/communicative/CardEditor.tsx): words with their
 // marks. The plain words stay in the element's own attribute; the marks go in richWords
 // (src/editor/richWords.ts), so every older reader still has the words.
-export function PRich({ label, field, attrs, update, placeholder, name }: { label: string; field: string; attrs: Record<string, unknown>; update: (p: Record<string, unknown>) => void; placeholder?: string; name?: string }) {
+export function PRich({ label, field, attrs, update, placeholder, name, text, set }: { label: string; field: string; attrs: Record<string, unknown>; update: (p: Record<string, unknown>) => void; placeholder?: string; name?: string; text?: string; set?: (words: string, richWords: Record<string, JSONContent> | null) => void }) {
   return (
     <div className="el-field el-rich">
       <span className="el-label">{label}</span>
-      <RichAttrField attrs={attrs} field={field} update={update} label={label} name={name} placeholder={placeholder} />
+      <RichAttrField attrs={attrs} field={field} update={update} label={label} name={name} placeholder={placeholder} text={text} set={set} />
+    </div>
+  );
+}
+
+// A short list learners read, its parts separated by commas, in the same card editor: each part keeps its
+// own marks (RichListField).
+export function PRichList({ label, list, attrs, parts, others, set, placeholder }: { label: string; list: string; attrs: Record<string, unknown>; parts: string[]; others?: string[]; set: (parts: string[], richWords: Record<string, JSONContent> | null) => void; placeholder?: string }) {
+  return (
+    <div className="el-field el-rich">
+      <span className="el-label">{label}</span>
+      <RichListField attrs={attrs} list={list} parts={parts} others={others} set={set} label={label} placeholder={placeholder} />
     </div>
   );
 }

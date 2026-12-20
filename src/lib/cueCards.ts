@@ -41,21 +41,26 @@ export function newCueCards() {
 
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
-/** One card's face as HTML, for the worksheet and the cut-out sheet. */
-export function cueCardHtml(c: CueCard): string {
+/** The richWords key of a card's short field (src/editor/richWords.ts), kept by the card's id. */
+export const cueField = (id: string, field: 'kicker' | 'title' | 'close' | 'note') => `cue.${id}.${field}`;
+
+/** One card's face as HTML, for the worksheet and the cut-out sheet. html: its fields with their marks,
+ * already printed, by cueField. */
+export function cueCardHtml(c: CueCard, html: Record<string, string> = {}): string {
+  const w = (f: 'kicker' | 'title' | 'close' | 'note') => html[cueField(c.id, f)] ?? esc(c[f]);
   const lines = c.text.split('\n').filter((l) => l.trim());
   const pts = c.points.filter((p) => p.trim());
-  return (c.kicker || c.title ? `<div class="cuew-top">${c.kicker ? `<span class="cuew-k">${esc(c.kicker)}</span>` : ''}${c.title ? `<b class="cuew-t">${esc(c.title)}</b>` : ''}</div>` : '')
+  return (c.kicker || c.title ? `<div class="cuew-top">${c.kicker ? `<span class="cuew-k">${w('kicker')}</span>` : ''}${c.title ? `<b class="cuew-t">${w('title')}</b>` : ''}</div>` : '')
     + lines.map((l, i) => `<p${i === 0 ? ' class="cuew-lead"' : ''}>${esc(l)}</p>`).join('')
     + (pts.length ? `<ul>${pts.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>` : '')
-    + (c.close ? `<p>${esc(c.close)}</p>` : '')
-    + (c.note ? `<p class="cuew-note">${esc(c.note)}</p>` : '');
+    + (c.close ? `<p>${w('close')}</p>` : '')
+    + (c.note ? `<p class="cuew-note">${w('note')}</p>` : '');
 }
 
 /** The cards printed in place: calm boxes, two across when there are several. */
-export function cueCardsPaperHtml(attrs: Record<string, unknown>): string {
+export function cueCardsPaperHtml(attrs: Record<string, unknown>, html: Record<string, string> = {}): string {
   const a = cueAttrs(attrs);
-  return `<div class="cuew${a.cards.length > 1 ? ' two' : ''}">${a.cards.map((c) => `<div class="cuew-card">${cueCardHtml(c)}</div>`).join('')}</div>`;
+  return `<div class="cuew${a.cards.length > 1 ? ' two' : ''}">${a.cards.map((c) => `<div class="cuew-card">${cueCardHtml(c, html)}</div>`).join('')}</div>`;
 }
 
 /** Plain text of a card, for Word and plain exports. */

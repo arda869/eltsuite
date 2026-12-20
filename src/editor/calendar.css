@@ -112,3 +112,7 @@ button.cal-free { cursor: pointer; }
   .cal-pair .cal-free { padding: 4px; font-size: 12px; }
   .cal-pair .cal-free small { font-size: 9px; letter-spacing: 0; }
 }
+/* The title in the card editor (src/editor/RichAttrField.tsx): the same quiet box as before. */
+.cf.cal-title-in:hover, .cf.cal-title-in:focus-within { border-color: var(--hair); background: var(--card, #fff); }
+.cf.cal-title-in .cf-words.task-instr { font: 600 17px/1.35 var(--serif); }
+.cf.cal-title-in .instr-editor p { margin: 0; font: inherit; text-align: inherit; }

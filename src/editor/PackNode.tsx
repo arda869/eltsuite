@@ -1,4 +1,6 @@
-import { RichAttrField } from './RichAttrField';
+import { RichAttrField, RichListField, RichWordField } from './RichAttrField';
+import { keepRichWords, withRichWords } from './richWords';
+import type { JSONContent } from '@tiptap/react';
 import {isActivityPicture,resolveActivityPicture} from '../communicative/privatePictures';
 import { NSelect, Select } from '../components/Select';
 import { tell } from '../lib/ask';
@@ -166,13 +168,32 @@ export function PictureField({ value, onChange, label = 'Picture', size, onSize,
 }
 
 // A list of text lines with add and remove.
-function Lines({ items, onChange, placeholder, numbered, min = 1 }: { items: string[]; onChange: (v: string[]) => void; placeholder: string; numbered?: (i: number) => string; min?: number }) {
+type Rich = Record<string, JSONContent> | null;
+// rich: each line in the card editor, its marks kept by its own words (list: their richWords name; also:
+// the same list's lines typed elsewhere, such as a gapped text's extra sentences).
+type RichLines = { attrs: Record<string, unknown>; list: string; also?: string[]; set: (v: string[], richWords: Rich) => void };
+function Lines({ items, onChange, placeholder, numbered, min = 1, rich }: { items: string[]; onChange: (v: string[]) => void; placeholder: string; numbered?: (i: number) => string; min?: number; rich?: RichLines }) {
+  const also = rich?.also ?? [];
+  const remove = (i: number) => {
+    const next = items.filter((_, k) => k !== i);
+    if (rich) rich.set(next, keepRichWords(rich.attrs, rich.list, [...next, ...also]));
+    else onChange(next);
+  };
   return (
     <div className="pq-lines">
       {items.map((x, i) => (
         <span key={i} className="pq-line">
           {numbered && <span className="pq-n">{numbered(i)}</span>}
-          <input aria-label={placeholder}
+          {rich ? (
+            <RichWordField attrs={rich.attrs} list={rich.list} text={x} others={[...items.filter((_, k) => k !== i), ...also]} className="el-field-box pq-line-in" label={placeholder} placeholder={placeholder}
+              set={(words, richWords) => rich.set(items.map((y, k) => (k === i ? words : y)), richWords)}
+              onKey={(e) => {
+                if (e.key !== 'Enter' || e.shiftKey) return false;
+                e.preventDefault();
+                rich.set([...items.slice(0, i + 1), '', ...items.slice(i + 1)], (rich.attrs.richWords as Rich) ?? null);
+                return true;
+              }} />
+          ) : <input aria-label={placeholder}
             value={x}
             placeholder={placeholder}
             onChange={(e) => onChange(items.map((y, k) => (k === i ? e.target.value : y)))}
@@ -183,8 +204,8 @@ function Lines({ items, onChange, placeholder, numbered, min = 1 }: { items: str
                 onChange([...items.slice(0, i + 1), '', ...items.slice(i + 1)]);
               }
             }}
-          />
-          <button type="button" className="icon-btn" aria-label="Remove" disabled={items.length <= min} onClick={() => onChange(items.filter((_, k) => k !== i))}>
+          />}
+          <button type="button" className="icon-btn" aria-label="Remove" disabled={items.length <= min} onClick={() => remove(i)}>
             ×
           </button>
         </span>
@@ -196,21 +217,16 @@ function Lines({ items, onChange, placeholder, numbered, min = 1 }: { items: str
   );
 }
 
-const csv = (s: string) => s.split(',').map((x) => x.trim()).filter(Boolean);
-// Comma lists keep their own text while typing.
-function CommaField({ value, onChange, placeholder }: { value: string[]; onChange: (v: string[]) => void; placeholder: string }) {
-  const [t, setT] = useState(value.join(', '));
-  return <input aria-label={placeholder} value={t} placeholder={placeholder} onChange={(e) => setT(e.target.value)} onBlur={() => onChange(csv(t))} onKeyDown={(e) => e.stopPropagation()} />;
-}
 function PipeField({ value, onChange, placeholder }: { value: string[]; onChange: (v: string[]) => void; placeholder: string }) {
   const [t, setT] = useState(value.join(' | '));
   return <input aria-label={placeholder} value={t} placeholder={placeholder} onChange={(e) => setT(e.target.value)} onBlur={() => onChange(t.split('|').map((x) => x.trim()).filter(Boolean))} onKeyDown={(e) => e.stopPropagation()} />;
 }
 
-function LabelPoints({ d, set }: { d: Data; set: (p: Data) => void }) {
+function LabelPoints({ d, set, attrs, setR }: { d: Data; set: (p: Data) => void; attrs: Record<string, unknown>; setR: (p: Data, richWords: Rich) => void }) {
   const { classId } = useEditorClass();
   const url = useImageSrc(classId, d.image ?? '');
   const pts: { x: number; y: number; label: string }[] = d.points ?? [];
+  const extras: string[] = d.extras ?? [];
   return (
     <>
       <PictureField value={d.image ?? ''} onChange={(v) => set({ image: v })} size={d.imageSize} onSize={(k) => set({ imageSize: k })} />
@@ -239,36 +255,42 @@ function LabelPoints({ d, set }: { d: Data; set: (p: Data) => void }) {
           {pts.map((p, i) => (
             <span key={i} className="pq-line">
               <span className="pq-n">{i + 1}</span>
-              <input aria-label="Label for this point" value={p.label} placeholder="Label for this point" onKeyDown={(e) => e.stopPropagation()} onChange={(e) => set({ points: pts.map((q, k) => (k === i ? { ...q, label: e.target.value } : q)) })} />
-              <button type="button" className="icon-btn" aria-label="Remove point" onClick={() => set({ points: pts.filter((_, k) => k !== i) })}>
+              <RichWordField attrs={attrs} list="label" text={p.label} others={[...pts.filter((_, k) => k !== i).map((q) => q.label), ...extras]} className="el-field-box pq-line-in" label={`Label for point ${i + 1}`} placeholder="Label for this point"
+                set={(words, richWords) => setR({ points: pts.map((q, k) => (k === i ? { ...q, label: words } : q)) }, richWords)} />
+              <button type="button" className="icon-btn" aria-label="Remove point" onClick={() => { const next = pts.filter((_, k) => k !== i); setR({ points: next }, keepRichWords(attrs, 'label', [...next.map((q) => q.label), ...extras])); }}>
                 ×
               </button>
             </span>
           ))}
         </div>
       )}
-      <label className="inline-field">
+      <div className="inline-field">
         Extra labels
-        <CommaField value={d.extras ?? []} onChange={(v) => set({ extras: v })} placeholder="Labels that belong nowhere, separated by commas" />
-      </label>
+        <RichListField attrs={attrs} list="label" parts={extras} others={pts.map((q) => q.label)} className="el-field-box pq-line-in" label="Extra labels" placeholder="Labels that belong nowhere, separated by commas" set={(v, richWords) => setR({ extras: v }, richWords)} />
+      </div>
     </>
   );
 }
 
-function HighlightFields({d,set}:{d:Data;set:(p:Data)=>void}){
+function HighlightFields({d,set,attrs,update}:{d:Data;set:(p:Data)=>void;attrs:Record<string,unknown>;update:(p:Record<string,unknown>)=>void}){
  const input=useRef<HTMLTextAreaElement>(null),[selected,setSelected]=useState(false);const text=String(d.text??''),dialogue=d.format==='dialogue';const count=tokenise(text).groups.length;
  const selection=()=>{const el=input.current;setSelected(!!el&&el.selectionEnd>el.selectionStart&&!/[\r\n{}]/.test(el.value.slice(el.selectionStart,el.selectionEnd)));};
- return <><label className="inline-field">Format<Select label="Highlight format" value={dialogue?'dialogue':'text'} options={[{v:'text',label:'Text'},{v:'dialogue',label:'Dialogue script'}]} onChange={format=>set({format})}/></label><input aria-label="Instruction" className="mcq-prompt" value={d.instruction??''} placeholder="Highlight every past participle." onKeyDown={e=>e.stopPropagation()} onChange={e=>set({instruction:e.target.value})}/><textarea ref={input} aria-label="Text, with the answers in double curly brackets" className="pq-text" rows={dialogue?7:4} value={text} placeholder={dialogue?'Alex: Have you {{seen}} the film?\nSam: Yes, I have {{watched}} it twice.':'I have {{seen}} the film and she has {{read}} the book.'} onSelect={selection} onKeyDown={e=>e.stopPropagation()} onChange={e=>{set({text:e.target.value});setSelected(false);}}/><button type="button" className="btn small-btn" disabled={!selected} onMouseDown={e=>e.preventDefault()} onClick={()=>{const el=input.current;if(!el)return;const a=el.selectionStart,b=el.selectionEnd;set({text:text.slice(0,a)+'{{'+text.slice(a,b)+'}}'+text.slice(b)});setSelected(false);}}>Mark selected answer</button><span className="hint">Select a word or phrase above, then mark it as an answer. You can also put answers in {'{{ }}'}. {count} to find.{dialogue?' Write each speaker’s turn on a new line, starting with their name and a colon.':''}</span><label className="check-row"><input type="checkbox" checked={d.penalty!==false} onChange={()=>set({penalty:d.penalty===false})}/>Wrong selections cost a point</label></>;
+ return <><label className="inline-field">Format<Select label="Highlight format" value={dialogue?'dialogue':'text'} options={[{v:'text',label:'Text'},{v:'dialogue',label:'Dialogue script'}]} onChange={format=>set({format})}/></label><RichAttrField attrs={attrs} field="instruction" text={d.instruction??''} update={update} className="el-field-box pq-prompt-in" label="Instruction" placeholder="Highlight every past participle." set={(words,richWords)=>update({data:{...d,instruction:words},richWords})}/><textarea ref={input} aria-label="Text, with the answers in double curly brackets" className="pq-text" rows={dialogue?7:4} value={text} placeholder={dialogue?'Alex: Have you {{seen}} the film?\nSam: Yes, I have {{watched}} it twice.':'I have {{seen}} the film and she has {{read}} the book.'} onSelect={selection} onKeyDown={e=>e.stopPropagation()} onChange={e=>{set({text:e.target.value});setSelected(false);}}/><button type="button" className="btn small-btn" disabled={!selected} onMouseDown={e=>e.preventDefault()} onClick={()=>{const el=input.current;if(!el)return;const a=el.selectionStart,b=el.selectionEnd;set({text:text.slice(0,a)+'{{'+text.slice(a,b)+'}}'+text.slice(b)});setSelected(false);}}>Mark selected answer</button><span className="hint">Select a word or phrase above, then mark it as an answer. You can also put answers in {'{{ }}'}. {count} to find.{dialogue?' Write each speaker’s turn on a new line, starting with their name and a colon.':''}</span><label className="check-row"><input type="checkbox" checked={d.penalty!==false} onChange={()=>set({penalty:d.penalty===false})}/>Wrong selections cost a point</label></>;
 }
 
 function Editor({ kind, d, set, attrs, update }: { kind: PackKind; d: Data; set: (p: Data) => void; attrs: Record<string, unknown>; update: (p: Record<string, unknown>) => void }) {
   const { classId } = useEditorClass();
+  // A field learners read, in the card editor: its words in the data, its marks in richWords.
+  const setR = (p: Data, richWords: Rich) => update({ data: { ...d, ...p }, richWords });
+  const field = (key: string, label: string, placeholder: string, className = 'pq-prompt-in') => (
+    <RichAttrField attrs={attrs} field={key} text={String(d[key] ?? '')} update={update} className={'el-field-box ' + className} label={label} placeholder={placeholder} set={(words, richWords) => setR({ [key]: words }, richWords)} />
+  );
   switch (kind) {
     case 'fix': {
       const ok = !d.wrong?.trim() || ` ${String(d.sentence ?? '').toLowerCase()} `.includes(` ${String(d.wrong).toLowerCase().trim()} `);
       return (
         <>
-          <input aria-label="The sentence with a mistake, for example: She have been to Paris twice." className="mcq-prompt" value={d.sentence ?? ''} placeholder="The sentence with a mistake, for example: She have been to Paris twice." onKeyDown={(e) => e.stopPropagation()} onChange={(e) => set({ sentence: e.target.value })} />
+          {field('sentence', 'The sentence with a mistake', 'The sentence with a mistake, for example: She have been to Paris twice.')}
           <label className="inline-field">
             The mistake
             <input aria-label="The wrong word" value={d.wrong ?? ''} placeholder="have" onKeyDown={(e) => e.stopPropagation()} onChange={(e) => set({ wrong: e.target.value })} />
@@ -284,19 +306,21 @@ function Editor({ kind, d, set, attrs, update }: { kind: PackKind; d: Data; set:
     }
     case 'categorise': {
       const cats: { name: string; items: string[] }[] = d.cats ?? [];
-      const put = (i: number, p: Data) => set({ cats: cats.map((c, k) => (k === i ? { ...c, ...p } : c)) });
+      const put = (i: number, p: Data, richWords?: Rich) => (richWords === undefined ? set : (x: Data) => setR(x, richWords))({ cats: cats.map((c, k) => (k === i ? { ...c, ...p } : c)) });
+      const names = (i: number) => cats.filter((_, k) => k !== i).map((c) => c.name);
+      const words = (i: number) => cats.filter((_, k) => k !== i).flatMap((c) => c.items ?? []);
       return (
         <>
           <div className="pq-cats">
             {cats.map((c, i) => (
               <div key={i} className="pq-cat">
                 <span className="pq-cat-head">
-                  <input aria-label="Column name" value={c.name} placeholder="Column name" onKeyDown={(e) => e.stopPropagation()} onChange={(e) => put(i, { name: e.target.value })} />
-                  <button type="button" className="icon-btn" aria-label="Remove column" disabled={cats.length <= 2} onClick={() => set({ cats: cats.filter((_, k) => k !== i) })}>
+                  <RichWordField attrs={attrs} list="cat" text={c.name} others={names(i)} className="el-field-box pq-cat-name" label="Column name" placeholder="Column name" set={(words, richWords) => put(i, { name: words }, richWords)} />
+                  <button type="button" className="icon-btn" aria-label="Remove column" disabled={cats.length <= 2} onClick={() => { const next = cats.filter((_, k) => k !== i); setR({ cats: next }, keepRichWords({ richWords: keepRichWords(attrs, 'cat', next.map((x) => x.name)) }, 'item', next.flatMap((x) => x.items ?? []))); }}>
                     ×
                   </button>
                 </span>
-                <CommaField value={c.items} onChange={(v) => put(i, { items: v })} placeholder="apple, chair, idea" />
+                <RichListField attrs={attrs} list="item" parts={c.items ?? []} others={words(i)} className="el-field-box pq-cat-items" label="Words in this column" placeholder="apple, chair, idea" set={(v, richWords) => put(i, { items: v }, richWords)} />
               </div>
             ))}
             <button type="button" className="gd-add pq-cat-add" onClick={() => set({ cats: [...cats, { name: '', items: [] }] })}>
@@ -310,7 +334,7 @@ function Editor({ kind, d, set, attrs, update }: { kind: PackKind; d: Data; set:
     case 'transform':
       return (
         <>
-          <input aria-label="First sentence: This is my first time in Hong Kong." className="mcq-prompt" value={d.first ?? ''} placeholder="First sentence: This is my first time in Hong Kong." onKeyDown={(e) => e.stopPropagation()} onChange={(e) => set({ first: e.target.value })} />
+          {field('first', 'First sentence', 'First sentence: This is my first time in Hong Kong.')}
           <div className="pq-row">
             <label className="inline-field">
               Key word
@@ -324,9 +348,9 @@ function Editor({ kind, d, set, attrs, update }: { kind: PackKind; d: Data; set:
             </label>
           </div>
           <div className="pq-row pq-tr">
-            <input aria-label="Words before the gap" value={d.before ?? ''} placeholder="I" onKeyDown={(e) => e.stopPropagation()} onChange={(e) => set({ before: e.target.value })} />
+            {field('before', 'Words before the gap', 'I', 'pq-tr-in')}
             <span className="pq-gap-mark">gap</span>
-            <input aria-label="Words after the gap" value={d.after ?? ''} placeholder="to Hong Kong before." onKeyDown={(e) => e.stopPropagation()} onChange={(e) => set({ after: e.target.value })} />
+            {field('after', 'Words after the gap', 'to Hong Kong before.', 'pq-tr-in')}
           </div>
           <label className="inline-field">
             Answers
@@ -334,16 +358,16 @@ function Editor({ kind, d, set, attrs, update }: { kind: PackKind; d: Data; set:
           </label>
         </>
       );
-    case 'highlight': return <HighlightFields d={d} set={set}/>;
+    case 'highlight': return <HighlightFields d={d} set={set} attrs={attrs} update={update}/>;
     case 'sentences':
       return (
         <>
-          <Lines items={d.items ?? []} onChange={(v) => set({ items: v })} placeholder="A sentence or paragraph" numbered={(i) => String(i + 1)} min={2} />
+          <Lines items={d.items ?? []} onChange={(v) => set({ items: v })} placeholder="A sentence or paragraph" numbered={(i) => String(i + 1)} min={2} rich={{ attrs, list: 'item', set: (v, richWords) => setR({ items: v }, richWords) }} />
           <span className="hint">Write them in the right order. Learners see them shuffled. 1 point for each one in the right place.</span>
         </>
       );
     case 'label':
-      return <LabelPoints d={d} set={set} />;
+      return <LabelPoints d={d} set={set} attrs={attrs} setR={setR} />;
     case 'odd': {
       const ws: string[] = d.words ?? [];
       return (
@@ -351,7 +375,7 @@ function Editor({ kind, d, set, attrs, update }: { kind: PackKind; d: Data; set:
           <div className="pq-odd">
             {ws.map((w, i) => (
               <span key={i} className={'pq-odd-word' + (d.odd === i ? ' on' : '')}>
-                <input aria-label={`Word ${i + 1}`} value={w} placeholder={`Word ${i + 1}`} onKeyDown={(e) => e.stopPropagation()} onChange={(e) => set({ words: ws.map((x, k) => (k === i ? e.target.value : x)) })} />
+                <RichWordField attrs={attrs} list="word" text={w} others={ws.filter((_, k) => k !== i)} className="el-field-box pq-odd-in" label={`Word ${i + 1}`} placeholder={`Word ${i + 1}`} set={(words, richWords) => setR({ words: ws.map((x, k) => (k === i ? words : x)) }, richWords)} />
                 <button type="button" className="pq-odd-pick" title="This is the odd one out" aria-pressed={d.odd === i} onClick={() => set({ odd: i })}>
                   {d.odd === i ? 'Odd one' : 'Mark'}
                 </button>
@@ -376,9 +400,9 @@ function Editor({ kind, d, set, attrs, update }: { kind: PackKind; d: Data; set:
           <textarea className="pq-text" rows={6} value={d.text ?? ''} placeholder={'The text, with {{1}} and {{2}} where sentences were taken out.'} onKeyDown={(e) => e.stopPropagation()} onChange={(e) => set({ text: e.target.value })} />
           <span className="hint">Mark each gap with its number in {'{{ }}'}, for example {'{{1}}'}. {n} gaps in the text.</span>
           <span className="pq-lab">Sentences taken out</span>
-          <Lines items={removed} onChange={(v) => set({ removed: v })} placeholder="The sentence that goes in this gap" numbered={(i) => String(i + 1)} />
+          <Lines items={removed} onChange={(v) => set({ removed: v })} placeholder="The sentence that goes in this gap" numbered={(i) => String(i + 1)} rich={{ attrs, list: 'sent', also: d.extras ?? [], set: (v, richWords) => setR({ removed: v }, richWords) }} />
           <span className="pq-lab">Extra sentences that don’t fit</span>
-          <Lines items={d.extras ?? []} onChange={(v) => set({ extras: v })} placeholder="A distractor" min={0} />
+          <Lines items={d.extras ?? []} onChange={(v) => set({ extras: v })} placeholder="A distractor" min={0} rich={{ attrs, list: 'sent', also: removed, set: (v, richWords) => setR({ extras: v }, richWords) }} />
         </>
       );
     }
@@ -393,14 +417,15 @@ function Editor({ kind, d, set, attrs, update }: { kind: PackKind; d: Data; set:
             {opts.map((o, i) => (
               <span key={i} className="pq-line">
                 <span className="pq-n">{o}</span>
-                <input aria-label="Name (optional), for example: Anna" value={names[i] ?? ''} placeholder="Name (optional), for example: Anna" onKeyDown={(e) => e.stopPropagation()} onChange={(e) => set({ names: opts.map((_, k) => (k === i ? e.target.value : names[k] ?? '')) })} />
+                <RichAttrField attrs={attrs} field={`names.${i}`} text={names[i] ?? ''} update={update} className="el-field-box pq-line-in" label={`Name for ${o} (optional)`} placeholder="Name (optional), for example: Anna"
+                  set={(words, richWords) => setR({ names: opts.map((_, k) => (k === i ? words : names[k] ?? '')) }, richWords)} />
               </span>
             ))}
             <span className="pq-row">
               <button type="button" className="btn link small" disabled={opts.length >= 10} onClick={() => set({ options: [...opts, LETTERS[opts.length]], names: [...names, ''] })}>
                 + Option
               </button>
-              <button type="button" className="btn link small" disabled={opts.length <= 2} onClick={() => set({ options: opts.slice(0, -1), names: names.slice(0, opts.length - 1) })}>
+              <button type="button" className="btn link small" disabled={opts.length <= 2} onClick={() => setR({ options: opts.slice(0, -1), names: names.slice(0, opts.length - 1) }, withRichWords(attrs, `names.${opts.length - 1}`, null))}>
                 − Option
               </button>
             </span>
@@ -410,7 +435,8 @@ function Editor({ kind, d, set, attrs, update }: { kind: PackKind; d: Data; set:
             {st.map((s, i) => (
               <span key={i} className="pq-line">
                 <span className="pq-n">{i + 1}</span>
-                <input aria-label="Statement" value={s.text} placeholder="Which person mentions moving abroad?" onKeyDown={(e) => e.stopPropagation()} onChange={(e) => set({ statements: st.map((x, k) => (k === i ? { ...x, text: e.target.value } : x)) })} />
+                <RichWordField attrs={attrs} list="st" text={s.text} others={st.filter((_, k) => k !== i).map((x) => x.text)} className="el-field-box pq-line-in" label={`Statement ${i + 1}`} placeholder="Which person mentions moving abroad?"
+                  set={(words, richWords) => setR({ statements: st.map((x, k) => (k === i ? { ...x, text: words } : x)) }, richWords)} />
                 <NSelect value={s.answer} aria-label="Answer" onChange={(e) => set({ statements: st.map((x, k) => (k === i ? { ...x, answer: Number(e.target.value) } : x)) })}>
                   {opts.map((o, k) => (
                     <option key={k} value={k}>
@@ -418,7 +444,7 @@ function Editor({ kind, d, set, attrs, update }: { kind: PackKind; d: Data; set:
                     </option>
                   ))}
                 </NSelect>
-                <button type="button" className="icon-btn" aria-label="Remove" disabled={st.length <= 1} onClick={() => set({ statements: st.filter((_, k) => k !== i) })}>
+                <button type="button" className="icon-btn" aria-label="Remove" disabled={st.length <= 1} onClick={() => { const next = st.filter((_, k) => k !== i); setR({ statements: next }, keepRichWords(attrs, 'st', next.map((x) => x.text))); }}>
                   ×
                 </button>
               </span>
@@ -449,7 +475,7 @@ function Editor({ kind, d, set, attrs, update }: { kind: PackKind; d: Data; set:
             ))}
           </span>
           <span className="pq-lab">Questions on the card</span>
-          <Lines items={d.questions?.length ? d.questions : ['']} onChange={(v) => set({ questions: v })} placeholder="Which holiday would you prefer? Why?" min={0} />
+          <Lines items={d.questions?.length ? d.questions : ['']} onChange={(v) => set({ questions: v })} placeholder="Which holiday would you prefer? Why?" min={0} rich={{ attrs, list: 'q', set: (v, richWords) => setR({ questions: v }, richWords) }} />
           <div className="pq-row">
             <label className="inline-field small-field">
               Timer

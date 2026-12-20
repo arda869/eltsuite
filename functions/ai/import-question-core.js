@@ -383,7 +383,10 @@ function splitRichWords(attrs) {
   const learner = {};
   const key = {};
   for (const [k, v] of Object.entries(all)) (KEY_FIELDS.includes(k.split(".")[0]) ? key : learner)[k] = v;
-  return { learner: Object.keys(learner).length ? learner : null, key };
+  return { learner: sortedRich(Object.keys(learner).length ? learner : null), key };
+}
+function sortedRich(rich) {
+  return rich ? Object.fromEntries(Object.entries(rich).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)) : null;
 }
 
 // src/lib/questions.ts
@@ -455,7 +458,7 @@ function splitKey(content, keepActivities = false) {
           return i;
         });
         key[id] = { kind: "match", map };
-        out.attrs = { id, left: pairs.map((p) => p.left), right: rights };
+        out.attrs = { id, left: pairs.map((p) => p.left), right: rights, ...a.richWords ? { richWords: a.richWords } : {} };
       } else if (n.type === "dropgap") {
         key[id] = { kind: "drop", answer: (a.answer ?? "").trim() };
         if ((a.answer ?? "").trim()) dropAnswers.push(a.answer.trim());
@@ -563,11 +566,12 @@ function mergeKey(content, key) {
       if (n.type === "clock" && k.kind === "clock") out.attrs = { ...a, answer: k.answer };
       if (n.type === "pq" && k.kind === "pack") out.attrs = { id: a.id, kind: a.kind, data: mergePack(a.kind, a.data ?? {}, k.k) };
       out.attrs = { ...out.attrs, feedback: k.feedback ?? "", hint: k.hint ?? "" };
-      if (k.richWords && Object.keys(k.richWords).length) out.attrs.richWords = { ...a.richWords ?? {}, ...k.richWords };
+      const richWords = { ...a.richWords ?? {}, ...k.richWords ?? {} };
+      if (Object.keys(richWords).length) out.attrs.richWords = richWords;
       if (k.ungraded === true) out.attrs.noCorrectAnswer = true;
       if (a.spellingOverride === true) out.attrs.spellingOverride = true;
     }
-    if (n.type === "wordbank") out.attrs = { extras: a.extras ?? [] };
+    if (n.type === "wordbank") out.attrs = { extras: a.extras ?? [], ...a.richWords ? { richWords: a.richWords } : {} };
     if (n.type === "calendar" && a.id) {
       const p = key["cal-" + a.id];
       if (p?.kind === "activity" && p.node.attrs?.free) out.attrs = { ...out.attrs ?? a, pair: { free: structuredClone(p.node.attrs.free), ...p.node.attrs.off ? { off: true } : {} } };

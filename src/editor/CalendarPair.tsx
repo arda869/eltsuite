@@ -7,6 +7,7 @@ import { calAttrs, calResponse, type CalAttrs, type CalResponse } from '../lib/c
 import { pairFree, pairLength, pairShared, pairSlotLabel, pairState, slotId, type PairRole, type PairView } from '../lib/calendarPair';
 import { Grid } from './CalendarGrid';
 import { Chevron } from '../components/Chevron';
+import { AttrWords } from '../communicative/richText';
 
 // Find a time together (a Calendar question in slots mode). Each learner sees only their own
 // week, from their own view document, which the activity service writes. Suggestions and
@@ -24,7 +25,7 @@ export function CalendarPair({ attrs, value, onChange, disabled, ctx, num }: {
   const live = !!ctx?.classId && !!ctx.itemId && !!ctx.taskId;
   return (
     <div className="cal-q cal-pair">
-      {(a.title || num) && <div className="cal-title">{num}{a.title && <strong>{a.title}</strong>}</div>}
+      {(a.title || num) && <div className="cal-title">{num}{a.title && <strong><AttrWords attrs={attrs} field="title" text={a.title} /></strong>}</div>}
       {!live ? <PairPreview a={a} /> : ctx.teacher ? <PairTeacher a={a} ctx={ctx} /> : <PairLearner a={a} ctx={ctx} value={value} onChange={onChange} disabled={disabled} />}
     </div>
   );

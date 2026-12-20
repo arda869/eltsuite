@@ -6,8 +6,9 @@ import { useEffect, useRef, useState } from 'react';
 import { newId } from '../lib/tasks';
 import { updateKeep } from './keepSelected';
 import { registerElement, type ElementProps } from './elementKinds';
-import { RichAttrField } from './RichAttrField';
-import { ElementPanel, PField, PHint, PNotes } from './ElementPanel';
+import { RichAttrField, RichWordField } from './RichAttrField';
+import { keepRichWords } from './richWords';
+import { ElementPanel, PHint, PNotes, PRichList } from './ElementPanel';
 import { CAMBRIDGE, criteriaOf, GENRES, genreLabel, maxOf, type Criterion } from '../lib/rubric';
 
 const LETTERS = 'abcdefghijklmnop';
@@ -83,15 +84,17 @@ function ExtraWords({ editor }: { editor: ElementProps['editor'] }) {
     }
   });
   if (at < 0) return <PHint>This task has no word bank. Add one from the Add window, and its words will come from the gaps.</PHint>;
+  const bank = editor.state.doc.nodeAt(at);
   return (
-    <PField
+    <PRichList
       label="Extra words in the word bank"
-      aria="Words that don’t belong, separated by commas"
-      value={extras.join(', ')}
+      list="word"
+      attrs={bank?.attrs ?? {}}
+      parts={extras}
       placeholder="Words that don’t belong, separated by commas"
-      set={(v) => {
+      set={(v, richWords) => {
         const n = editor.state.doc.nodeAt(at);
-        if (n?.type.name === 'wordbank') editor.view.dispatch(editor.state.tr.setNodeMarkup(at, undefined, { ...n.attrs, extras: v.split(',').map((x) => x.trim()).filter(Boolean) }));
+        if (n?.type.name === 'wordbank') editor.view.dispatch(editor.state.tr.setNodeMarkup(at, undefined, { ...n.attrs, extras: v, richWords }));
       }}
     />
   );
@@ -189,39 +192,38 @@ function MatchView(props: NodeViewProps) {
   const { node, updateAttributes } = props;
   const pairs: Pair[] = node.attrs.pairs ?? [];
   const extras: string[] = node.attrs.extras ?? [];
-  const setPair = (i: number, patch: Partial<Pair>) => updateAttributes({ pairs: pairs.map((p, k) => (k === i ? { ...p, ...patch } : p)) });
+  const setPair = (i: number, patch: Partial<Pair>, richWords: unknown) => updateAttributes({ pairs: pairs.map((p, k) => (k === i ? { ...p, ...patch } : p)), richWords });
+  // A pair taken away takes its words' marks with it (unless other parts have the same words).
+  const removePair = (i: number) => {
+    const next = pairs.filter((_, k) => k !== i);
+    updateAttributes({ pairs: next, richWords: keepRichWords({ richWords: keepRichWords(node.attrs, 'left', next.map((p) => p.left)) }, 'right', [...next.map((p) => p.right), ...extras]) });
+  };
   return (
     <NodeViewWrapper className="block-node q-block" style={{ ['--rows' as string]: Math.max(1, pairs.length) }} contentEditable={false}>
       <div className="match-edit">
         {pairs.map((p, i) => (
           <div key={i} className="match-row">
             <span className="match-n">{i + 1}</span>
-            <input value={p.left} placeholder="Left side" aria-label={`Pair ${i + 1}, left side`} autoCapitalize="off" autoCorrect="off" autoComplete="off" spellCheck={false} onChange={(e) => setPair(i, { left: e.target.value })} />
+            <RichWordField attrs={node.attrs} list="left" text={p.left} others={pairs.filter((_, k) => k !== i).map((x) => x.left)} className="match-in" label={`Pair ${i + 1}, left side`} placeholder="Left side" set={(words, richWords) => setPair(i, { left: words }, richWords)} />
             <span className="match-arrow" aria-hidden="true">
               →
             </span>
-            <input
-              value={p.right}
-              placeholder="Its match"
-              aria-label={`Pair ${i + 1}, its match`}
-              enterKeyHint="next"
-              autoCapitalize="off" autoCorrect="off" autoComplete="off" spellCheck={false}
-              onChange={(e) => setPair(i, { right: e.target.value })}
-              onBlur={(e) => {
-                const match = e.currentTarget.value.trim();
-                const option = extras.findIndex((value) => value === match);
-                if (option < 0) return;
-                const remaining = extras.filter((_, index) => index !== option);
-                updateAttributes({ extras: remaining });
-              }}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
+            {/* A match typed that is also an extra option stops being an extra one when you leave it. */}
+            <span className="match-in-wrap" onBlur={(e) => {
+              if (e.currentTarget.contains(e.relatedTarget as globalThis.Node)) return;
+              const option = extras.findIndex((value) => value === p.right.trim());
+              if (option >= 0) updateAttributes({ extras: extras.filter((_, index) => index !== option) });
+            }}>
+              <RichWordField attrs={node.attrs} list="right" text={p.right} others={[...pairs.filter((_, k) => k !== i).map((x) => x.right), ...extras]} className="match-in" label={`Pair ${i + 1}, its match`} placeholder="Its match"
+                set={(words, richWords) => setPair(i, { right: words }, richWords)}
+                onKey={(e) => {
+                  if (e.key !== 'Enter' || e.shiftKey) return false;
                   e.preventDefault();
                   updateAttributes({ pairs: [...pairs.slice(0, i + 1), { left: '', right: '' }, ...pairs.slice(i + 1)] });
-                }
-              }}
-            />
-            <button type="button" className="icon-btn" aria-label="Remove pair" disabled={pairs.length <= 2} onClick={() => updateAttributes({ pairs: pairs.filter((_, k) => k !== i) })}>
+                  return true;
+                }} />
+            </span>
+            <button type="button" className="icon-btn" aria-label="Remove pair" disabled={pairs.length <= 2} onClick={() => removePair(i)}>
               ×
             </button>
           </div>
@@ -241,7 +243,7 @@ registerElement('match', {
   noAnswer: true,
   Panel: ({ node, update }) => (
     <ElementPanel
-      answer={<PField label="Extra right-side options" aria="Unpaired right-side options, separated by commas" value={((node.attrs.extras ?? []) as string[]).join(', ')} placeholder="Options or distractors, separated by commas" set={(v) => update({ extras: v.split(',').map((x) => x.trim()).filter(Boolean) })} />}
+      answer={<PRichList label="Extra right-side options" list="right" attrs={node.attrs} parts={(node.attrs.extras ?? []) as string[]} others={((node.attrs.pairs ?? []) as Pair[]).map((p) => p.right)} placeholder="Options or distractors, separated by commas" set={(v, richWords) => update({ extras: v, richWords })} />}
       help={<PNotes attrs={node.attrs} update={update} />}
     />
   ),

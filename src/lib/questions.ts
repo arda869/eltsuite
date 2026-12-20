@@ -122,7 +122,7 @@ export function splitKey(content: JSONContent, keepActivities = false): { conten
           return i;
         });
         key[id] = { kind: 'match', map };
-        out.attrs = { id, left: pairs.map((p) => p.left), right: rights };
+        out.attrs = { id, left: pairs.map((p) => p.left), right: rights, ...(a.richWords ? { richWords: a.richWords } : {}) };
       } else if (n.type === 'dropgap') {
         key[id] = { kind: 'drop', answer: (a.answer ?? '').trim() };
         if ((a.answer ?? '').trim()) dropAnswers.push(a.answer.trim());
@@ -168,7 +168,7 @@ export function splitKey(content: JSONContent, keepActivities = false): { conten
         if (a.feedback?.trim()) key[id].feedback = a.feedback.trim();
         if (a.hint?.trim()) key[id].hint = a.hint.trim();
         // Fields with their marks: the key's own (hint, feedback, model) stay with the key; the rest stay
-        // in the task, unless the task's copy is made afresh (matching, word order), when all stay in the key.
+        // in the task (matching keeps its sides' marks), unless the task's copy is made afresh (word order), when all stay in the key.
         if (a.richWords && typeof a.richWords === 'object') {
           const kept = !!out.attrs && 'richWords' in (out.attrs as Record<string, unknown>);
           const { learner, key: inKey } = splitRichWords(a);
@@ -241,11 +241,13 @@ export function mergeKey(content: JSONContent, key: AnswerKey): JSONContent {
       if (n.type === 'clock' && k.kind === 'clock') out.attrs = { ...a, answer: k.answer };
       if (n.type === 'pq' && k.kind === 'pack') out.attrs = { id: a.id, kind: a.kind, data: mergePack(a.kind as PackKind, a.data ?? {}, k.k) };
       out.attrs = { ...out.attrs, feedback: k.feedback ?? '', hint: k.hint ?? '' };
-      if (k.richWords && Object.keys(k.richWords).length) out.attrs.richWords = { ...((a.richWords as Record<string, JSONContent> | undefined) ?? {}), ...k.richWords };
+      // The task's own marks (a matching side, a word to sort) and the key's (hint, feedback, model).
+      const richWords = { ...((a.richWords as Record<string, JSONContent> | undefined) ?? {}), ...(k.richWords ?? {}) };
+      if (Object.keys(richWords).length) out.attrs.richWords = richWords;
       if (k.ungraded === true) out.attrs.noCorrectAnswer = true;
       if (a.spellingOverride === true) out.attrs.spellingOverride = true;
     }
-    if (n.type === 'wordbank') out.attrs = { extras: a.extras ?? [] };
+    if (n.type === 'wordbank') out.attrs = { extras: a.extras ?? [], ...(a.richWords ? { richWords: a.richWords } : {}) };
     if (n.type === 'calendar' && a.id) { const p = key['cal-' + a.id]; if (p?.kind === 'activity' && p.node.attrs?.free) out.attrs = { ...(out.attrs ?? a), pair: { free: structuredClone(p.node.attrs.free), ...(p.node.attrs.off ? { off: true } : {}) } }; }
     if (n.content) out.content = n.content.map(walk);
     return out;

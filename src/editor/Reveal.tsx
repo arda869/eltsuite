@@ -2,6 +2,7 @@ import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
 import { useState, type ReactNode } from 'react';
 import { registerElement } from './elementKinds';
+import { RichAttrField } from './RichAttrField';
 
 // A box that stays closed until a learner opens it: hints, model answers, "Notice" answers.
 
@@ -9,7 +10,7 @@ function RevealView({ node, updateAttributes, selected }: NodeViewProps) {
   return (
     <NodeViewWrapper className={'reveal-node' + (selected ? ' is-selected' : '')}>
       <div className="reveal-ed-head" contentEditable={false}>
-        <input aria-label="Button text, e.g. Show the answer" className="reveal-label-input" value={node.attrs.label ?? ''} placeholder="Button text, e.g. Show the answer" onChange={(e) => updateAttributes({ label: e.target.value })} />
+        <RichAttrField attrs={node.attrs} field="label" update={updateAttributes} className="reveal-label-input" label="Button text" placeholder="Button text, e.g. Show the answer" />
       </div>
       <NodeViewContent className="reveal-ed-body" />
       <span className="hint" contentEditable={false}>
@@ -34,7 +35,7 @@ export const RevealBox = Node.create({
 
 export const newReveal = (label = 'Show the answer', text = '') => ({ type: 'reveal', attrs: { label }, content: [{ type: 'paragraph', ...(text ? { content: [{ type: 'text', text }] } : {}) }] });
 
-export function RevealBlock({ label, children }: { label: string; children: ReactNode }) {
+export function RevealBlock({ label, children }: { label: ReactNode; children: ReactNode }) {
   const [open, setOpen] = useState(false);
   return (
     <div className={'reveal-box' + (open ? ' open' : '')}>
