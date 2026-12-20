@@ -215,6 +215,19 @@ const QTYPES = ['gap', 'mcq', 'choice', 'match', 'dropgap', 'order', 'writing', 
 // A clock that only shows a time is something to read, not a question.
 // A clock to read, or a calendar to read, is not a question and takes no number (as on paper).
 const readOnlyClock = (n: JSONContent) => (n.type === 'clock' && n.attrs?.mode === 'show') || (n.type === 'calendar' && (n.attrs?.mode ?? 'read') === 'read');
+/** How many numbered questions a task has, counted as the renderer numbers them (a matching counts each row). */
+export function questionCount(content: JSONContent | null | undefined): number {
+  let n = 0;
+  const walk = (node: JSONContent) => {
+    if (node.type === 'randomPick') return;
+    const a = node.attrs;
+    if (a?.id && !a.example && QTYPES.includes(node.type ?? '') && !(node.type === 'pq' && a.kind === 'speaking') && !readOnlyClock(node))
+      n += node.type === 'match' ? Math.max(1, (a.left ?? a.pairs ?? []).length) : node.type === 'pq' && a.kind === 'matching' ? Math.max(1, (a.data?.statements ?? []).length) : 1;
+    node.content?.forEach(walk);
+  };
+  if (content) walk(content);
+  return n;
+}
 // Reflection blocks are answered but not numbered.
 
 export function TaskRenderer({ content: contentIn, responses: responsesIn, onChange, results: resultsIn, checkedQuestionIds, checkedSubTasks, checkingSubTask, onCheckSubTask, disabled, hideAnswers, layout = 'single', colScroll = 'separate', revealed: revealedIn, flags, onToggleFlag, shared, onSharedDraw, onSharedReset, teacher, onOpenTask, onOpenNotebook, taskState, classmates, selfId, received, classId, itemId, taskId, boardMe, teacherMarks, writingReview, liveHere, asExample, reviewAllParts }: Props) {
@@ -362,7 +375,10 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
 
   // Words already placed in drag-and-drop gaps.
   const placedWords: string[] = [];
+  // Words an example has used: the word box shows them crossed out, as in a coursebook.
+  const exampleWords: string[] = [];
   const collectDrops = (node: JSONContent) => {
+    if (node.type === 'dropgap' && node.attrs?.example && node.attrs?.answer) exampleWords.push(String(node.attrs.answer));
     if (node.type === 'dropgap' && node.attrs?.id && isAnswered(responses[node.attrs.id])) placedWords.push(String(responses[node.attrs.id]));
     node.content?.forEach(collectDrops);
   };
@@ -767,7 +783,7 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
             <button
               type="button"
               key={i}
-              className={'bank-word' + (used ? ' used' : '') + (picked === w ? ' picked' : '')}
+              className={'bank-word' + (used ? ' used' : '') + (picked === w ? ' picked' : '') + (exampleWords.some((x) => normalise(x) === normalise(w)) ? ' in-example' : '')}
               disabled={locked || used}
               draggable={!locked && !used}
               onDragStart={(e) => {

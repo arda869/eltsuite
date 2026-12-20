@@ -17,7 +17,10 @@ import { lessonStyleOf } from '../lib/lessonStyle';
 import '../lessons/youngLesson.css';
 import '../lessons/examLesson.css';
 import '../lessons/themeLayers.css';
-import { YoungIconPicker, YoungInstr, YoungProgress, YoungScore } from '../lessons/young';
+import { YoungBanner, YoungIconPicker, YoungInstr, YoungProgress, YoungScore } from '../lessons/young';
+import { ExamPartLine } from '../lessons/examStyle';
+import { strongAccent } from '../lib/lessonStyle';
+import { questionCount } from '../components/TaskRenderer';
 import { isAnswered, scoreTask } from '../lib/questions';
 import { NSelect } from '../components/Select';
 import { TeacherLiveVideo } from '../components/LiveVideo';
@@ -1277,6 +1280,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
         }),
     [tasks, liveId, liveDraft, sheetKeys, suitePreviewTask, task?.id, task?.family, shownVariant, lessonLetter], // eslint-disable-line react-hooks/exhaustive-deps
   );
+  // The task's number in the lesson, sections not counted: the same on screen and on paper.
+  const taskNo = tasks.filter((t) => t.kind !== 'section').findIndex((t) => t.id === task?.id) + 1;
   const sheetData = useSheet(item?.title ?? '', sheetTasks, { classId: media, itemId, accent: th.accent, className: c?.name, level: c?.level, cover: c?.cover, lessonStyle: lessonStyleOf(c) }, sheet && mode === 'edit');
 
   // The task being edited, in the digital view or on its worksheet page.
@@ -1291,7 +1296,10 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
                     </button>
                   )}
                   {fam.length > 1 && vBadge(task)}
+                  {lessonStyleOf(c) === 'young' && taskNo === 1 && item?.title && <YoungBanner kicker={[c?.name, c?.level].filter(Boolean).join(' · ')} title={item.title} />}
+                  {lessonStyleOf(c) === 'exam' && <ExamPartLine n={taskNo} count={questionCount(draft.content)} />}
                   <div className="task-title-row">
+                    {lessonStyleOf(c) === 'young' && taskNo > 0 && <span className="yl-activity-number" aria-hidden="true">{taskNo}</span>}
                     <input className="task-title input" value={draft.title} placeholder="Task title" aria-label="Task title" onChange={(e) => change({ title: e.target.value })} />
                     <div className="aid-row">
                       {task.identity ? <IdentityMark identity={task.identity} onClick={viewer ? undefined : () => setIdOpen(true)} /> : !viewer && (
@@ -1529,7 +1537,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
     <ClassAvatarsContext.Provider value={classAvatars}>
     <RefsContext.Provider value={refsValue}>
     <LessonModeContext.Provider value={lessonMode ?? undefined}>
-    <div className={isFile ? 'classes-shell lesson-file-shell' : 'shell wide classes-shell'} data-lesson-style={lessonStyleOf(c)} data-coach-task-id={task?.id ?? ''} data-spelling={JSON.stringify([c?.spelling])} style={{ ['--accent' as string]: th.accent, ['--accent-text' as string]: th.text }}>
+    <div className={isFile ? 'classes-shell lesson-file-shell' : 'shell wide classes-shell'} data-lesson-style={lessonStyleOf(c)} data-coach-task-id={task?.id ?? ''} data-spelling={JSON.stringify([c?.spelling])} style={{ ['--accent' as string]: th.accent, ['--accent-text' as string]: th.text, ['--accent-strong' as string]: strongAccent(th.accent) }}>
       {isFile && file && headerSlot && createPortal(<div className="lf-header-controls">
         {saveState}
         {canEdit && <FileLessonAi fileId={file.id} onOwnAi={mode === 'edit' && !phone ? openOwnAi : undefined} selectedTaskId={task && task.kind !== 'section' ? task.id : undefined} beforeOpen={async () => { await flush(); }} onApplied={id => { if (id && id !== 'lesson') { const start = rawTasks.find(t => t.id === 'start'); if (start && id !== 'start' && isBlankTask(start)) void deleteTask(classId, itemId, 'start').catch(() => {}); setSelected(id); } setTaskTry(n => n + 1); }} />}
@@ -1924,9 +1932,11 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
                   )}
                   {task.identity && <div className="aid-row"><IdentityMark identity={task.identity} /></div>}
                   {fam.length > 1 && vBadge(task)}
-                  <h1 className="task-title">{lessonStyleOf(c) === 'young' && <span className="yl-activity-number" aria-hidden="true">{tasks.filter(t => t.kind !== 'section').findIndex(t => t.id === task?.id) + 1}</span>}{draft.title}</h1>
+                  {lessonStyleOf(c) === 'young' && taskNo === 1 && item?.title && <YoungBanner kicker={[c?.name, c?.level].filter(Boolean).join(' · ')} title={item.title} />}
+                  {lessonStyleOf(c) === 'exam' && <ExamPartLine n={taskNo} count={questionCount(draft.content)} />}
+                  <h1 className="task-title">{lessonStyleOf(c) === 'young' && <span className="yl-activity-number" aria-hidden="true">{taskNo}</span>}{draft.title}</h1>
                   {lessonStyleOf(c) === 'young' && (draft.instrDoc || draft.instructions) ? (
-                    <YoungInstr content={draft.content} icon={task.ylIcon}>
+                    <YoungInstr content={draft.content} icon={task.ylIcon} instructions={draft.instructions} outOf={item?.type === 'exam' || task.exam ? questionCount(draft.content) : undefined}>
                       <InstrView classId={media} doc={draft.instrDoc} text={draft.instructions} onOpenTask={(id) => select(id)} />
                     </YoungInstr>
                   ) : (

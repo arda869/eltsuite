@@ -35,6 +35,41 @@ export function youngIcon(setting: unknown, content: JSONContent | null | undefi
 }
 export const youngIconLabel = (a: YoungAction) => YOUNG_ICONS.find((i) => i.id === a)?.label ?? '';
 
+// The verbs of an instruction, as pictures: “Look, read and circle.” is read, then choose. At most two,
+// in the order they come. A teacher's own choice of icon wins; 'none' shows none.
+const VERBS: [RegExp, YoungAction][] = [
+  [/^(listen|hear)$/, 'listen'],
+  [/^(read|look)$/, 'read'],
+  [/^watch$/, 'watch'],
+  [/^(say|ask|answer|talk|speak|tell|repeat|act)$/, 'speak'],
+  [/^sing$/, 'sing'],
+  [/^(write|complete|fill|spell|copy|correct)$/, 'write'],
+  [/^(draw|colour|color|paint)$/, 'draw'],
+  [/^(circle|choose|tick|tap|underline|click|cross)$/, 'tap'],
+  [/^(drag|stick|label)$/, 'drag'],
+  [/^(match|join|connect)$/, 'match'],
+  [/^(order|number|sort)$/, 'order'],
+  [/^(find|point|spot)$/, 'find'],
+  [/^(think|guess|imagine)$/, 'think'],
+  [/^play$/, 'play'],
+];
+export function youngVerbActions(instructions: string | null | undefined): YoungAction[] {
+  const out: YoungAction[] = [];
+  for (const w of String(instructions ?? '').toLowerCase().split(/[^a-z]+/)) {
+    const hit = VERBS.find(([re]) => re.test(w))?.[1];
+    if (hit && !out.includes(hit)) out.push(hit);
+    if (out.length === 2) break;
+  }
+  return out;
+}
+/** The pictures for a task: the teacher's icon, or the instruction's verbs, or what the first question asks. */
+export function youngIcons(setting: unknown, content: JSONContent | null | undefined, instructions?: string | null): YoungAction[] {
+  if (setting === 'none') return [];
+  if (typeof setting === 'string' && YOUNG_ICONS.some((i) => i.id === setting)) return [setting as YoungAction];
+  const verbs = youngVerbActions(instructions);
+  return verbs.length ? verbs : [youngAction(content)];
+}
+
 const PACK_ACTION: Record<string, YoungAction> = { odd: 'tap', highlight: 'tap', label: 'drag', categorise: 'drag', sentences: 'order', pairs: 'listen', dictation: 'listen', speaking: 'speak', crossword: 'write', wordsearch: 'tap', fix: 'write', transform: 'write', gapped: 'drag', matching: 'match' };
 
 // The first thing a learner does in the task decides the picture.
@@ -203,22 +238,43 @@ export function YoungArt({ action, size = 34 }: { action: YoungAction; size?: nu
   );
 }
 
-export function YoungCue({ content, icon }: { content: JSONContent | null | undefined; icon?: unknown }) {
-  const action = youngIcon(icon, content);
-  if (!action) return null;
+export function YoungCue({ content, icon, instructions }: { content: JSONContent | null | undefined; icon?: unknown; instructions?: string | null }) {
+  const actions = youngIcons(icon, content, instructions);
+  if (!actions.length) return null;
   return (
-    <span className={'yl-cue yl-cue-' + action} title={youngIconLabel(action)} aria-hidden="true">
-      <YoungArt action={action} />
+    <span className={'yl-cues n' + actions.length} aria-hidden="true">
+      {actions.map((action) => (
+        <span key={action} className={'yl-cue yl-cue-' + action} title={youngIconLabel(action)}>
+          <YoungArt action={action} />
+        </span>
+      ))}
     </span>
   );
 }
 
-// The instruction with its picture, for the head of a young learners' task.
-export function YoungInstr({ content, icon, children }: { content: JSONContent | null | undefined; icon?: unknown; children: React.ReactNode }) {
+// The instruction with its pictures, for the head of a young learners' task. When the lesson is a
+// test, the task's score box (…… / 4) sits on the right, as in a test book.
+export function YoungInstr({ content, icon, instructions, outOf, children }: { content: JSONContent | null | undefined; icon?: unknown; instructions?: string | null; outOf?: number; children: React.ReactNode }) {
   return (
     <div className="yl-instr">
-      <YoungCue content={content} icon={icon} />
+      <YoungCue content={content} icon={icon} instructions={instructions} />
       <div className="yl-instr-text">{children}</div>
+      {!!outOf && <span className="yl-outof" aria-label={`Out of ${outOf}`}>…… / {outOf}</span>}
+    </div>
+  );
+}
+
+// The lesson's banner, over its first task, like the opening of a unit in a coursebook.
+export function YoungBanner({ kicker, title }: { kicker?: string; title: string }) {
+  return (
+    <div className="yl-banner">
+      <span className="yl-banner-disc" aria-hidden="true">
+        <YoungArt action="read" size={30} />
+      </span>
+      <span className="yl-banner-text">
+        {kicker && <span className="yl-banner-k">{kicker}</span>}
+        <span className="yl-banner-t">{title}</span>
+      </span>
     </div>
   );
 }
@@ -295,8 +351,9 @@ export function YoungIconPicker({ value, content, instructions, onChange }: { va
   const box = useRef<HTMLDivElement>(null);
   const tips = youngTips(content, instructions);
   const setting: YoungIconSetting = value ?? 'auto';
-  const shown = youngIcon(setting, content);
-  const auto = youngAction(content);
+  const shownAll = youngIcons(setting, content, instructions);
+  const shown = shownAll[0] ?? null;
+  const auto = youngIcons('auto', content, instructions)[0] ?? youngAction(content);
   useEffect(() => {
     if (!open) return;
     const away = (e: PointerEvent) => !box.current?.contains(e.target as Node) && setOpen(false);
@@ -314,8 +371,8 @@ export function YoungIconPicker({ value, content, instructions, onChange }: { va
   };
   return (
     <div className="yl-pick" ref={box}>
-      <button type="button" className={'yl-pick-btn' + (shown ? ' yl-cue yl-cue-' + shown : ' none')} aria-haspopup="dialog" aria-expanded={open} aria-label={`Task icon: ${shown ? youngIconLabel(shown) : 'none'}. Change it`} data-tip="Task icon: change it or turn it off" onClick={() => setOpen((o) => !o)}>
-        {shown ? <YoungArt action={shown} /> : <span className="yl-pick-off">No icon</span>}
+      <button type="button" className={'yl-pick-btn' + (shown ? ' yl-cue yl-cue-' + shown : ' none')} aria-haspopup="dialog" aria-expanded={open} aria-label={`Task icon: ${shown ? shownAll.map(youngIconLabel).join(' and ') : 'none'}. Change it`} data-tip="Task icon: change it or turn it off" onClick={() => setOpen((o) => !o)}>
+        {shown ? shownAll.map((a) => <YoungArt key={a} action={a} />) : <span className="yl-pick-off">No icon</span>}
         {tips.length > 0 && <span className="yl-pick-dot" aria-hidden="true" />}
       </button>
       {open && (

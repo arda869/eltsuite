@@ -4,7 +4,10 @@ import { FlashItemLearner } from '../flash/FlashItem';
 import { LearnerVersionComparison } from '../communicative/VersionComparison';
 import { useLearningTime } from '../lib/learningTime';
 import { lessonStyleOf } from '../lib/lessonStyle';
-import { YoungBuddy, YoungEffects, YoungInstr, YoungProgress, YoungScore, YoungSoundToggle } from '../lessons/young';
+import { YoungBanner, YoungBuddy, YoungEffects, YoungInstr, YoungProgress, YoungScore, YoungSoundToggle } from '../lessons/young';
+import { ExamClock, ExamPartLine, ExamQuestionList } from '../lessons/examStyle';
+import { strongAccent } from '../lib/lessonStyle';
+import { questionCount } from '../components/TaskRenderer';
 import '../lessons/youngLesson.css';
 import '../lessons/examLesson.css';
 import '../lessons/themeLayers.css';
@@ -594,11 +597,13 @@ export function LearnerLesson() {
     if (examState === 'released' && !checked && !busy && base && qs.length) check();
   }, [examState, checked, current]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // The task's number in the lesson, sections not counted: the same number on screen and on paper.
+  const taskNo = tasks.filter((t) => t.kind !== 'section').findIndex((t) => t.id === task?.id) + 1;
   if (item?.type === 'flashcards') return <FlashItemLearner c={c} item={item} />;
   return (
     <ClassAvatarsContext.Provider value={classAvatars}>
     <RefsContext.Provider value={refsValue}>
-    <div className="shell wide lesson-shell" data-lesson-style={lessonStyleOf(c)} data-spelling={JSON.stringify([c?.spelling])} style={{ ['--accent' as string]: th.accent, ['--accent-text' as string]: th.text }}>
+    <div className="shell wide lesson-shell" data-lesson-style={lessonStyleOf(c)} data-spelling={JSON.stringify([c?.spelling])} style={{ ['--accent' as string]: th.accent, ['--accent-text' as string]: th.text, ['--accent-strong' as string]: strongAccent(th.accent) }}>
       <header className="topbar">
         <Link to="/" style={{ textDecoration: 'none' }}>
           <Wordmark />
@@ -694,9 +699,12 @@ export function LearnerLesson() {
                   </span>
                 )}
                 {task.identity && <div className="aid-row"><IdentityMark identity={task.identity} /></div>}
-                <h1 className="task-title">{lessonStyleOf(c) === 'young' && <span className="yl-activity-number" aria-hidden="true">{tasks.filter(t => t.kind !== 'section').findIndex(t => t.id === task?.id) + 1}</span>}{task.title}</h1>
+                {lessonStyleOf(c) === 'young' && taskNo === 1 && item?.title && <YoungBanner kicker={[c?.name, c?.level].filter(Boolean).join(' · ')} title={item.title} />}
+                {lessonStyleOf(c) === 'exam' && <ExamPartLine n={taskNo} count={questionCount(task.content)} />}
+                {lessonStyleOf(c) === 'exam' && scope && examState === 'running' && <ExamClock left={left} />}
+                <h1 className="task-title">{lessonStyleOf(c) === 'young' && <span className="yl-activity-number" aria-hidden="true">{taskNo}</span>}{task.title}</h1>
                 {lessonStyleOf(c) === 'young' && (task.instrDoc || task.instructions) ? (
-                  <YoungInstr content={task.content} icon={task.ylIcon}>
+                  <YoungInstr content={task.content} icon={task.ylIcon} instructions={task.instructions} outOf={scope ? questionCount(task.content) : undefined}>
                     <InstrView classId={classId} doc={task.instrDoc} text={task.instructions} onOpenTask={openLinkedTask} taskState={linkedTaskState} />
                   </YoungInstr>
                 ) : (
@@ -762,13 +770,17 @@ export function LearnerLesson() {
                 )}
                 {scope && (examState === 'before' || examState === 'loading') ? (
                   <div className="exam-start">
-                    <span className="eyebrow">Exam</span>
+                    <span className="eyebrow exam-label">Exam</span>
                     <h2>{scope.title}</h2>
-                    <ul>
-                      <li>{scope.minutes ? `You have ${scope.minutes} minutes from when you start.` : 'There’s no time limit.'}</li>
-                      <li>{tr('You won’t see the answers until your teacher shares the results.')}</li>
-                      <li>When you hand it in{scope.minutes ? ' or the time is up' : ''}, your answers are locked.</li>
-                    </ul>
+                    <dl className="exam-facts">
+                      <dt>Time</dt>
+                      <dd>{scope.minutes ? `${scope.minutes} minutes, from when you start` : 'No time limit'}</dd>
+                      <dt>Parts</dt>
+                      <dd>{(() => { const parts = scope.kind === 'item' ? tasks.filter((t) => t.kind !== 'section').length : 1; return parts === 1 ? '1 part' : `${parts} parts`; })()}</dd>
+                      <dt>Results</dt>
+                      <dd>{tr('When your teacher shares them. You won’t see the answers before then.')}</dd>
+                    </dl>
+                    <p className="exam-note">When you hand it in{scope.minutes ? ' or the time is up' : ''}, your answers are locked.</p>
                     <button type="button" className="btn primary tall" disabled={examState === 'loading'} onClick={() => user && startExam(classId, scope.id, user.uid, learnerId, profile?.role === 'learner' ? profile.displayName : '', itemId)}>
                       Start the exam
                     </button>
@@ -829,7 +841,9 @@ export function LearnerLesson() {
               </div>
               {lessonStyleOf(c) === 'young' && !neutralResult && <YoungEffects taskId={task.id} answered={answered} checked={checked} got={score} total={result.total} />}
               <div className="frame-foot">
-                {scope && examState === 'running' ? (
+                {scope && examState === 'running' && lessonStyleOf(c) === 'exam' ? (
+                  <span className="foot-status x-foot"><ExamQuestionList qs={qs} answered={(id) => isAnswered(responses[id])} flags={flags} body={bodyRef} /><span className="x-count">{answered} of {qs.length} answered</span><span className={'save-dot' + (pendingSave || saves.status(current) !== 'saved' ? ' pending' : '')}>{saves.status(current) === 'error' || saves.status(current) === 'waiting' ? <button type="button" onClick={() => void saves.retry(current)}>{saves.status(current) === 'waiting' ? ' · Waiting for connection. Retry save' : ' · Not saved. Retry save'}</button> : pendingSave || saves.status(current) !== 'saved' ? ' · saving…' : ' · saved'}</span></span>
+                ) : scope && examState === 'running' ? (
                   <span className="foot-status"><span className={'exam-clock' + (left !== null && left < 60000 ? ' soon' : '')} role="timer">
                     {left !== null ? `${fmt(left)} left` : 'Exam'} · {answered} of {qs.length} answered
                   </span><span className={'save-dot' + (pendingSave || saves.status(current) !== 'saved' ? ' pending' : '')}>{saves.status(current) === 'error' || saves.status(current) === 'waiting' ? <button type="button" onClick={() => void saves.retry(current)}>{saves.status(current) === 'waiting' ? ' · Waiting for connection. Retry save' : ' · Not saved. Retry save'}</button> : pendingSave || saves.status(current) !== 'saved' ? ' · saving…' : ' · saved'}</span></span>
