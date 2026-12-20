@@ -173,6 +173,91 @@ const J = {
   'Wishes: live answers keep the teacher’s place across docking': async b => {
     const s = await session(b); await liveAnswerMemory(s, BASE); return s;
   },
+  'The lesson editor numbers questions as learners see them, and the element bar keeps the next line clear': async b => {
+    const s = await session(b);
+    const { classId, itemId } = s.demo;
+    const edit = async () => { if (await s.p.locator('.lesson-task-surface:not(.is-editing)').count()) await s.p.getByRole('button', { name: 'Edit task', exact: true }).click(); await s.p.locator('.lesson-task-surface.is-editing .lesson-task-surface__editor .ProseMirror').first().waitFor(); };
+    // The numbers the editor shows, in reading order: in the text, at the start of a sentence, and in questions drawn as learners see them.
+    const editorNumbers = () => s.p.evaluate(() => {
+      const out = [];
+      for (const el of document.querySelectorAll('.lesson-task-surface__editor .ProseMirror *')) {
+        if (el.matches('.ar-screen .q-num')) { if (el.offsetParent && el.textContent.trim()) out.push(el.textContent.trim()); }
+        else if (el.matches('.gap-node, .choice-node, .drop-node, .mcq-node, p[data-qn-lead]')) {
+          const b = getComputedStyle(el, '::before');
+          const label = el.matches('p') ? el.getAttribute('data-qn-lead') : b.content.replace(/"/g, '');
+          if (b.display !== 'none' && b.content !== 'none' && label) out.push(label);
+        }
+      }
+      return out;
+    });
+    const tasks = ['Notice the rule', 'Practice', 'Complete the email'];
+    const editor = {};
+    for (const style of ['adult', 'young', 'exam']) {
+      await s.p.evaluate(({ c, style }) => { const fs = JSON.parse(localStorage.getItem('mockfs')); fs[`classes/${c}`].lessonStyle = style; localStorage.setItem('mockfs', JSON.stringify(fs)); }, { c: classId, style });
+      await s.p.goto(`${BASE}/class/${classId}/lesson/${itemId}`);
+      for (const title of tasks) {
+        await s.p.locator('.task-row').filter({ hasText: title }).first().click();
+        await edit();
+        await s.p.locator('.lesson-task-surface__editor .ProseMirror :is(.gap-node, .choice-node, .ar-rest)').first().waitFor();
+        await s.p.waitForTimeout(400);
+        const got = await editorNumbers();
+        const want = got.map((_, i) => String(i + 1));
+        if (got.length < 3 || got.join() !== want.join()) throw Error(`In the ${style} style the editor should number “${title}” 1, 2, 3…, got ${JSON.stringify(got)}.`);
+        editor[title] = got;
+      }
+    }
+    const tasksAt = await s.p.evaluate(({ c, i }) => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).filter(([k]) => k.startsWith(`classes/${c}/items/${i}/tasks/`) && k.split('/').length === 6).map(([k, v]) => [v.title, k.split('/')[5]]), { c: classId, i: itemId });
+
+    // The element bar, with the element's top scrolled under the task's bar: pinned under it, never over the line after.
+    await s.p.evaluate(({ c, i }) => {
+      const fs = JSON.parse(localStorage.getItem('mockfs'));
+      const line = (t) => ({ type: 'paragraph', content: [{ type: 'text', text: t }] });
+      const filler = (n) => Array.from({ length: n }, (_, k) => line(`Line ${k + 1} of the reading text for this task.`));
+      fs[`classes/${c}/items/${i}/tasks/barcheck`] = { kind: 'task', title: 'Element bar check', instructions: 'Read and complete.', order: -1, hidden: false, locked: false, content: { type: 'doc', content: [...filler(12),
+        { type: 'paragraph', content: [{ type: 'text', text: 'She ' }, { type: 'gap', attrs: { id: 'bc1', answers: [] } }, { type: 'text', text: ' to Rome.' }] }, line('The line after the gap.'), ...filler(3),
+        { type: 'match', attrs: { id: 'bc2', pairs: [{ left: 'ever', right: 'at any time' }, { left: 'never', right: 'not at any time' }, { left: 'already', right: 'sooner than expected' }, { left: 'yet', right: 'until now' }] } },
+        line('The line after the matching.'), ...filler(14)] } };
+      localStorage.setItem('mockfs', JSON.stringify(fs));
+    }, { c: classId, i: itemId });
+    await s.p.goto(`${BASE}/class/${classId}/lesson/${itemId}`);
+    await s.p.locator('.task-row').filter({ hasText: 'Element bar check' }).first().click();
+    await edit();
+    for (const [sel, after] of [['.gap-node', 'The line after the gap.'], [':scope > .node-match', 'The line after the matching.']]) {
+      const pm = s.p.locator('.lesson-task-surface__editor .ProseMirror').first();
+      await pm.getByText(after, { exact: true }).scrollIntoViewIfNeeded();
+      await pm.locator(sel).first().click({ position: { x: 10, y: 8 } });
+      await s.p.locator('.el-bar').first().waitFor();
+      for (const hidden of [-20, 0, 8, 20, 40]) {
+        const m = await s.p.evaluate(({ sel, after, hidden }) => {
+          const pm = document.querySelector('.lesson-task-surface__editor .ProseMirror');
+          const el = pm.querySelector(sel), bar = document.querySelector('.el-bar'), tb = document.querySelector('.task-editor > .toolbar').getBoundingClientRect();
+          const scroller = el.closest('.frame-body');
+          scroller.scrollTop += el.getBoundingClientRect().top - (tb.bottom - hidden);
+          return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => {
+            const next = [...pm.querySelectorAll('p')].find((p) => p.textContent === after).getBoundingClientRect();
+            const r = bar.getBoundingClientRect(), e = el.getBoundingClientRect();
+            const meets = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+            done({ shown: getComputedStyle(bar).visibility !== 'hidden', overNext: meets(r, next), overBar: meets(r, tb), pinned: Math.abs(r.top - tb.bottom - 6) <= 1, topHidden: e.top < tb.bottom });
+          })));
+        }, { sel, after, hidden });
+        if (m.shown && (m.overNext || m.overBar)) throw Error(`The element bar (${sel}, top ${hidden} px under the task’s bar) covers ${m.overNext ? 'the line after it' : 'the task’s bar'}.`);
+        if (sel !== '.gap-node' && m.topHidden && !(m.shown && m.pinned)) throw Error(`With the top of the matching under the task’s bar (${hidden} px), its element bar should stay pinned under the task’s bar: ${JSON.stringify(m)}.`);
+      }
+      await s.p.keyboard.press('Escape');
+    }
+
+    // Learners see the same numbers.
+    await s.p.goto(`${BASE}/dev.html?as=Mia`);
+    await s.p.waitForFunction(async () => !!window.__mockReady && (await window.__mockReady, sessionStorage.getItem('mockuid') !== 'teacher1'));
+    for (const title of tasks) {
+      const id = tasksAt.find(([t]) => t === title)?.[1];
+      await s.p.goto(`${BASE}/learn/${itemId}?task=${id}`);
+      await s.p.locator('.task-body .q-num').first().waitFor();
+      const learner = (await s.p.locator('.task-body .q-num:visible').allInnerTexts()).map((t) => t.trim()).filter(Boolean);
+      if (learner.join() !== editor[title].join()) throw Error(`“${title}”: the editor shows ${JSON.stringify(editor[title])}, learners see ${JSON.stringify(learner)}.`);
+    }
+    return s;
+  },
   'Right-click keeps the selection, the menu opens 4 px from the pointer, and Young learners bubbles look the same while editing': async b => {
     const s = await session(b);
     const { classId, itemId } = s.demo;
