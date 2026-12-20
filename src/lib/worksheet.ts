@@ -70,7 +70,7 @@ export type Run = {
   stress?: { syl: string[]; on: number; style: string };
   icon?: { name: string; tone: string };
   sym?: { text: string; shape: string; tone: string };
-  pic?: { componentId?: string; placement?: PaperPlacement; bw?: string; caption?: Run[]; src: string; size: string; w?: number; mm?: number; hmm?: number; label: string; alt?: string; key?: string; crop?: string; filter?: string; pts?: { x: number; y: number }[]; tags?: { x: number; y: number; text: string }[] };
+  pic?: { componentId?: string; placement?: PaperPlacement; bw?: string; caption?: Run[]; src: string; size: string; w?: number; mm?: number; hmm?: number; label: string; alt?: string; key?: string; crop?: string; filter?: string; pts?: { x: number; y: number }[]; tags?: { x: number; y: number; text: string; runs?: Run[] }[] };
   kw?: boolean; // a key word in a frame, as on screen
   stem?: boolean; // the word to change, in a small grey tag // key: the picture as edited (crop, colour)
   ex?: boolean; // the answer of an example, written in
@@ -268,7 +268,7 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
         case 'picture': {
           const mk = String(a.mark ?? '');
           if (mk) picCount[mk] = (picCount[mk] ?? 0) + 1;
-          if (a.src) out.push({ pic: { componentId: a.paperComponentId || a.id || undefined, ...(a.placement ? { placement: paperPlacement(a.placement) } : {}), caption: runsOf(node.content), src: String(a.src), ...picPaperSize(a), label: mk ? listLabel(picCount[mk], mk) : '', alt: String(a.alt ?? ''), key: picKey(String(a.src), a.crop, a.filter), crop: a.crop || undefined, filter: a.filter || undefined, ...(a.bw ? { bw: String(a.bw) } : {}), tags: Array.isArray(a.tags) && a.tags.length ? a.tags.filter((t: { text?: string }) => t.text?.trim()) : undefined } });
+          if (a.src) out.push({ pic: { componentId: a.paperComponentId || a.id || undefined, ...(a.placement ? { placement: paperPlacement(a.placement) } : {}), caption: runsOf(node.content), src: String(a.src), ...picPaperSize(a), label: mk ? listLabel(picCount[mk], mk) : '', alt: String(a.alt ?? ''), key: picKey(String(a.src), a.crop, a.filter), crop: a.crop || undefined, filter: a.filter || undefined, ...(a.bw ? { bw: String(a.bw) } : {}), tags: Array.isArray(a.tags) && a.tags.length ? a.tags.filter((t: { text?: string }) => t.text?.trim()).map((t: { id?: string; x: number; y: number; text: string }) => { const d = t.id ? richWordsOf(a, `tags.${t.id}`) : null; return d ? { ...t, runs: runsOf(inlineOf(d)) } : t; }) : undefined } });
           if (a.credit) out.push({ t: ' ' + String(a.credit) + ' ' });
           break;
         }
@@ -448,9 +448,10 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
         const def = kind === 'custom' ? a.def : DEVELOPMENT_FORMS[kind];
         const data = a.data || {};
         const title = a.title || def?.name || TT_KINDS.find(entry => entry.k === kind)?.label || 'Training form';
-        cur.push({kind:'p',heading:true,runs:[{t:String(title)}]});
+        cur.push({kind:'p',heading:true,runs:a.title ? richOr(a,'title',String(title)) : [{t:String(title)}]});
+        // The trainer's words with their marks (data.<field> in richWords), as the form shows them.
         const field = (key:string,label:string,value = data[key]) => {
-          cur.push({kind:'p',runs:[{t:label,bold:true},{t:' '+String(value || '________________')}]});
+          cur.push({kind:'p',runs:[{t:label,bold:true},{t:' '},...(value && value === data[key] ? richOr(a,'data.'+key,String(value)) : [{t:String(value || '________________')}])]});
         };
         if (def) {
           for (const f of (def.fields || []) as TTField[]) field(f.id,f.label);
@@ -484,9 +485,10 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
         return;
       }
       case 'speakingPractice': {
-        cur.push({kind:'p',heading:true,runs:[{t:String(a.title || 'Speaking practice')}]});
-        for (const line of [a.scenario,a.focus,a.learnerRole && 'Your role: '+a.learnerRole,a.partnerRole && 'Partner: '+a.partnerRole]) {
-          if(line)cur.push({kind:'p',runs:[{t:String(line)}]});
+        cur.push({kind:'p',heading:true,runs:a.title ? richOr(a,'title',String(a.title)) : [{t:'Speaking practice'}]});
+        // The teacher's words with their marks, as learners see them.
+        for (const [field,lead] of [['scenario',''],['focus',''],['learnerRole','Your role: '],['partnerRole','Partner: ']] as const) {
+          if(a[field])cur.push({kind:'p',runs:[...(lead ? [{t:lead}] : []),...richOr(a,field,String(a[field]))]});
         }
         return;
       }

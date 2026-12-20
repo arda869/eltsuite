@@ -154,5 +154,19 @@
 .cf.dg-end-in { min-width: 4ch; }
 .cf.dg-end-in:focus-within { border-bottom-color: var(--dg-ink); }
 .cf.dg-cell-label .instr-editor p, .cf.dg-end-in .instr-editor p, .cf.dg-title-in .instr-editor p { margin: 0; font: inherit; text-align: inherit; }
+/* A training form's fields (src/training/Training.tsx): the same box as before, growing with its lines. */
+.cf.tt-in { overflow: visible; min-height: 38px; justify-content: center; }
+.cf.tt-in:focus-within { border-color: var(--accent); }
+.cf.tt-in .cf-words.task-instr { font: 14px/1.45 var(--sans); }
+.cf.tt-title { margin: 4px 0; padding: 4px 0; border-bottom: 1px solid var(--hair); }
+.cf.tt-title:focus-within { border-bottom-color: var(--accent); }
+.cf.tt-title .cf-words.task-instr { font: 500 17px/1.4 var(--serif); }
+.cf.tt-in .instr-editor p, .cf.tt-title .instr-editor p { margin: 0; }
+/* A label on a picture (src/editor/Picture.tsx): the words sit in the label, as wide as they are. */
+.pic-tag-field { display: inline-flex; min-width: 3ch; }
+.cf.pic-tag-in { min-width: 3ch; padding: 1px 2px; white-space: nowrap; }
+.cf.pic-tag-in .cf-words.task-instr { font: inherit; color: var(--ink); }
+.cf.pic-tag-in .instr-editor p { margin: 0; }
+.cf.pic-tag-in .instr-editor p.is-editor-empty:first-child::before { color: var(--faint); font-style: normal; font-weight: 500; }
 /* Fields that keep the look of the box they replaced: their words take the field's own type, not the task's. */
-.cf:is(.el-field-box, .ck-prompt-in, .cal-title-in, .fig-caption-in, .st-instr-input, .reveal-label-input, .tl-title-in, .tl-sentence-in, .dg-cell-label, .dg-end-in, .dg-title-in, .match-in) .instr-editor { font: inherit; line-height: inherit; text-align: inherit; }
+.cf:is(.el-field-box, .tt-in, .tt-title, .pic-tag-in, .ck-prompt-in, .cal-title-in, .fig-caption-in, .st-instr-input, .reveal-label-input, .tl-title-in, .tl-sentence-in, .dg-cell-label, .dg-end-in, .dg-title-in, .match-in) .instr-editor { font: inherit; line-height: inherit; text-align: inherit; }

@@ -19,7 +19,17 @@ export function CardField(props: ComponentProps<typeof CardFieldType>) {
 // One of an element's own fields (a note for learners, a question, an option), typed in the one card
 // editor (src/communicative/CardEditor.tsx): words with their marks. The plain words stay in the
 // element's attribute, as before; the marks go in richWords (src/editor/richWords.ts).
-export function RichAttrField({ attrs, field, update, label, placeholder, name, className, onKey, fieldAttrs, text, set }: {
+// A field written on several lines (a plan's procedure, an observer's notes): each line is a line break in
+// the card editor, and the plain words keep their lines (\n), so whatever reads them line by line still can.
+const linesDoc = (text: string): JSONContent | null => (text.includes('\n')
+  ? { type: 'doc', content: [{ type: 'paragraph', content: text.split('\n').flatMap((l, i) => [...(i ? [{ type: 'hardBreak' }] : []), ...(l ? [{ type: 'text', text: l }] : [])]) }] }
+  : null);
+const lineText = (n: JSONContent): string => n.type === 'hardBreak' ? '\n' : n.type === 'stress' ? ((n.attrs?.syllables as string[] | undefined) ?? []).join('') : n.type === 'ipa' ? `/${String(n.attrs?.text ?? '')}/` : (n.text ?? '') + (n.content ?? []).map(lineText).join('');
+const linesOf = (doc: JSONContent) => (doc.content ?? []).map(lineText).join('\n').replace(/[ \t]+/g, ' ').replace(/ ?\n ?/g, '\n').trim();
+// Line breaks alone are no formatting: they are kept in the plain words.
+const onlyBreaks = (doc: JSONContent) => !/"marks"|"type":"(?!doc"|paragraph"|text"|hardBreak")/.test(JSON.stringify(doc));
+
+export function RichAttrField({ attrs, field, update, label, placeholder, name, className, onKey, fieldAttrs, text, set, lines = false }: {
   attrs: Record<string, unknown>; field: string; update: (p: Record<string, unknown>) => void;
   label: string; placeholder?: string; name?: string; className?: string;
   onKey?: (e: KeyboardEvent, editor: Editor) => boolean; fieldAttrs?: Record<string, string>;
@@ -27,13 +37,19 @@ export function RichAttrField({ attrs, field, update, label, placeholder, name, 
   text?: string;
   /** …and where they go then, with the element's richWords. */
   set?: (words: string, richWords: Record<string, JSONContent> | null) => void;
+  /** Enter starts a new line, and the plain words keep their lines. */
+  lines?: boolean;
 }) {
   const latest = useRef(attrs);
   latest.current = attrs;
+  const plain = text ?? String(attrs[field] ?? '');
+  const keyed = lines ? (e: KeyboardEvent, editor: Editor) => (!!onKey?.(e, editor) || (e.key === 'Enter' && !e.shiftKey && editor.commands.setHardBreak())) : onKey;
   return (
-    <CardField tools="words" className={className} label={label} name={name ?? label.toLowerCase()} placeholder={placeholder} fieldAttrs={fieldAttrs} onKey={onKey}
-      doc={richWordsOf(attrs, field)} text={text ?? String(attrs[field] ?? '')}
-      onChange={(doc: JSONContent | null, words: string) => {
+    <CardField tools="words" className={className} label={label} name={name ?? label.toLowerCase()} placeholder={placeholder} fieldAttrs={fieldAttrs} onKey={keyed}
+      doc={richWordsOf(attrs, field) ?? (lines ? linesDoc(plain) : null)} text={lines ? plain.replace(/\s+/g, ' ').trim() : plain}
+      onChange={(given: JSONContent | null, flat: string) => {
+        const words = lines && given ? linesOf(given) : flat;
+        const doc = lines && given && onlyBreaks(given) ? null : given;
         const richWords = withRichWords(latest.current, field, doc);
         if (set) set(words, richWords);
         else update({ [field]: words, richWords });

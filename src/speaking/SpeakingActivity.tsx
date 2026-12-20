@@ -8,12 +8,21 @@ import { useAuth } from '../lib/auth';
 import { speakingCall } from './api';
 import type { SpeakingConfig, SpeakingFeedback, SpeakingSession, SpeakingTurn } from './types';
 import './speaking.css';
+import { AttrWords } from '../communicative/richText';
+
+// The teacher's words with their marks (richWords on the lesson's element). What learners are given comes
+// from the saved task, so the marks show only while its words are still the lesson's.
+function Marked({ attrs, f, t }: { attrs: Record<string, unknown>; f: string; t: string }) {
+  const own = f.startsWith('focusOptions.') ? (attrs.focusOptions as string[] | undefined)?.[Number(f.slice(13))] : attrs[f];
+  return own === t ? <AttrWords attrs={attrs} field={f} text={t} /> : <>{t}</>;
+}
 const clock = (n: number) => `${Math.floor(Math.max(0,n)/60)}:${String(Math.max(0,n)%60).padStart(2,'0')}`;
 export function SpeakingActivity({ config: initialConfig, classId, teacher = false, preview = false, disabled = false, classmates = [] }: { config: SpeakingConfig; classId: string; teacher?: boolean; preview?: boolean; disabled?: boolean; classmates?: { id: string; name: string }[] }) {
   const { user } = useAuth();
   const [previewReply,setPreviewReply]=useState(''),[partnerTalking,setPartnerTalking]=useState(false);
   const [published,setPublished]=useState<SpeakingConfig|null>(null);
   const config=teacher?initialConfig:published||initialConfig;
+  const own=initialConfig as unknown as Record<string,unknown>;
   const [focusChoice,setFocusChoice]=useState<number|null>(null),[chosenFocus,setChosenFocus]=useState(''),[lessonFocus,setLessonFocus]=useState(config.focus);
   const [sessions,setSessions]=useState<SpeakingSession[]>([]),[enabled,setEnabled]=useState(false);
   const [status,setStatus]=useState('ready'),[error,setError]=useState(''),[remaining,setRemaining]=useState(config.seconds),[help,setHelp]=useState(false),[muted,setMuted]=useState(false);
@@ -122,14 +131,14 @@ export function SpeakingActivity({ config: initialConfig, classId, teacher = fal
   return <section className="speak-card" aria-label="AI conversation">
     <div className="speak-heading"><span className="speak-kicker">SPEAKING PRACTICE</span><span className="speak-duration">{config.seconds/60} min · {config.level}</span></div>
     {preview&&<p className="speak-note"><strong>Teacher preview</strong> · Hear the partner and type a learner’s replies. Your microphone stays off. Save the task before trying it.</p>}
-    <h3>{config.title}</h3><p className="speak-scenario"><strong>Your task:</strong> {config.scenario}</p>
-    <div className="speak-focus"><span>{config.feedbackMode==='learner'?'Your development area':'Today’s focus'}</span><strong>{chosenFocus||(config.feedbackMode==='learner'?(focusChoice===null?'Choose what you want to work on':config.focusOptions?.[focusChoice]):config.feedbackMode==='lesson'?lessonFocus:config.focus)}</strong></div>
-    {config.feedbackMode==='learner'&&!teacher&&!active&&status!=='feedback'&&<fieldset className="speak-choices"><legend>What would you like feedback on?</legend><p>Pick the development area that matters to you today.</p>{config.focusOptions?.map((option,i)=><label key={i} className={focusChoice===i?'selected':''}><input type="radio" name={'speaking-focus-'+config.id} checked={focusChoice===i} onChange={()=>{setFocusChoice(i);setChosenFocus('');}}/><span>{option}</span></label>)}</fieldset>}
+    <h3><Marked attrs={own} f="title" t={config.title}/></h3><p className="speak-scenario"><strong>Your task:</strong> <Marked attrs={own} f="scenario" t={config.scenario}/></p>
+    <div className="speak-focus"><span>{config.feedbackMode==='learner'?'Your development area':'Today’s focus'}</span><strong>{chosenFocus||(config.feedbackMode==='learner'?(focusChoice===null?'Choose what you want to work on':<Marked attrs={own} f={`focusOptions.${focusChoice}`} t={config.focusOptions?.[focusChoice]??''}/>):config.feedbackMode==='lesson'?lessonFocus:<Marked attrs={own} f="focus" t={config.focus}/>)}</strong></div>
+    {config.feedbackMode==='learner'&&!teacher&&!active&&status!=='feedback'&&<fieldset className="speak-choices"><legend>What would you like feedback on?</legend><p>Pick the development area that matters to you today.</p>{config.focusOptions?.map((option,i)=><label key={i} className={focusChoice===i?'selected':''}><input type="radio" name={'speaking-focus-'+config.id} checked={focusChoice===i} onChange={()=>{setFocusChoice(i);setChosenFocus('');}}/><span><Marked attrs={own} f={`focusOptions.${i}`} t={option}/></span></label>)}</fieldset>}
     {teacher ? <div className="speak-monitor"><div className="speak-monitor-head"><h4>Live class view</h4><span>{latestByUser.length} started{classmates.length?` / ${classmates.length} learners`:''} · {latestByUser.filter(s=>s.status==='complete').length} finished</span></div>
       {!latestByUser.length?<p className="speak-note">Learners appear here when they start. Each conversation stays private to that learner and their teachers.</p>:<div className="speak-roster">{latestByUser.map(s=><button type="button" key={s.id} className={'speak-learner'+(s.help?' help':'')} onClick={()=>setSelected(s.id)}><span className="speak-avatar">{s.name.slice(0,1)}</span><span><strong>{s.name}</strong><small>{s.help?'Needs help':s.status==='complete'?'Feedback ready':Date.now()>s.deadline+15000?'Finished':s.status.replaceAll('-',' ')}</small></span><span>{s.turns.filter(t=>t.role==='learner').length} turns</span></button>)}</div>}
       {selectedSession&&<div className="speak-review"><h4>{selectedSession.name}’s conversation</h4><p className="speak-note">Feedback focus: {selectedSession.config?.focus||config.focus}</p><Transcript turns={selectedSession.turns}/>{selectedSession.feedback?<Feedback value={selectedSession.feedback}/>:<button type="button" className="btn" onClick={()=>void speakingCall({...base,action:'finish',sessionId:selectedSession.id}).catch(e=>setError(e.message))}>End attempt and get feedback</button>}</div>}
     </div> : <>
-      <div className="speak-roles"><span>Your role: <b>{config.learnerRole}</b></span><span>Your AI partner’s role: <b>{config.partnerRole}</b></span></div>
+      <div className="speak-roles"><span>Your role: <b><Marked attrs={own} f="learnerRole" t={config.learnerRole}/></b></span><span>Your AI partner’s role: <b><Marked attrs={own} f="partnerRole" t={config.partnerRole}/></b></span></div>
       <p className="speak-task-time">This will take approximately {config.seconds/60} {config.seconds===60?'minute':'minutes'}.</p>
       {active?<div className={'speak-live'+(wrapping.current?' wrapping':'')}><div className="speak-orb" aria-hidden="true"><span/><span/><span/><span/><span/></div><div><strong>{status==='connecting'?'Connecting your microphone…':status==='wrapping-up'?'Bringing the conversation to a close':status==='speaking'?'Your turn — I’m listening':'Talk naturally with your partner'}</strong><p>{status==='connecting'?'A moment to get ready.':'A short pause lets your partner respond.'}</p></div><output aria-label="Time remaining">{remaining>0?clock(remaining):'Closing…'}</output></div>:null}
       <div className="speak-controls">{!active&&status!=='feedback'?<AiButton type="button" className="speak-start" disabled={disabled||!enabled||(config.feedbackMode==='learner'&&focusChoice===null)} onClick={()=>void start()}>{sessions.length?'Practise again':'Start speaking'}</AiButton>:status==='feedback'?<AiProgress label="Preparing feedback for today’s focus…"/>:<>{!preview&&<button type="button" className="btn" disabled={status==='connecting'||closing.current} onClick={()=>{const next=!muted;stream.current?.getAudioTracks().forEach(t=>t.enabled=!next);setMuted(next);}}>{muted?'Unmute microphone':'Mute microphone'}</button>}<button type="button" className="btn" disabled={!sessionId.current} onClick={()=>{helpRef.current=!helpRef.current;setHelp(helpRef.current);progress();}}>{help?'Help requested':'Ask teacher for help'}</button><button type="button" className="btn" disabled={!sessionId.current} onClick={()=>void finish()}>Finish</button></>}

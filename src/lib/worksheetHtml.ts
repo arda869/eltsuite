@@ -86,7 +86,7 @@ function runs(rs: Run[]): string {
         const pk = useBw ? r.pic.bw! : r.pic.key ?? r.pic.src;
         const src = useBw ? MEDIA[pk]?.data ?? (/^(media:|private-activity:|activity-picture:|comparison-picture:)/.test(pk) ? '' : pk) : MEDIA[r.pic.key ?? r.pic.src]?.data ?? MEDIA[r.pic.src]?.data ?? (r.pic.src.startsWith('media:') ? '' : r.pic.src);
         const dots = (r.pic.pts ?? []).map((p, i) => `<span class="pic-pt" style="left:${p.x}%;top:${p.y}%">${i + 1}</span>`).join('');
-        const tags = (r.pic.tags ?? []).map((t) => `<span class="pic-tag" style="left:${t.x}%;top:${t.y}%">${esc(t.text)}</span>`).join('');
+        const tags = (r.pic.tags ?? []).map((t) => `<span class="pic-tag" style="left:${t.x}%;top:${t.y}%">${t.runs ? runs(t.runs) : esc(t.text)}</span>`).join('');
         // Match the existing screen/print presets: 300 screen px is 46 mm on paper.
         // A custom width still fits its paper column, including in two-column worksheets.
         const placement = r.pic.placement;

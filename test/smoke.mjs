@@ -3486,13 +3486,17 @@ const J = {
     await blankTask(s.p);
     await s.p.locator('.ProseMirror').nth(1).fill('At the airport, ask the airline representative to replace your damaged suitcase.');await s.p.keyboard.press('ControlOrMeta+End');await s.p.keyboard.press('Enter');await slash(s.p,'AI conversation');
     await see(s.p,'.speak-setup','the speaking task editor');
-    if(!(await s.p.getByLabel('The situation',{exact:true}).inputValue()).includes('damaged suitcase')) throw Error('AI conversation lost its activity context');
+    // The words are typed in the card editor (with their marks); the plain words are what the AI partner reads.
+    if(!((await s.p.getByRole('textbox',{name:'The situation',exact:true}).textContent())??'').includes('damaged suitcase')) throw Error('AI conversation lost its activity context');
     await s.p.locator('.save-state.saved').waitFor({state:'visible'});
     const focusSource=s.p.getByRole('button',{name:'Feedback focus source',exact:true});
     await focusSource.press('ArrowDown');await s.p.getByRole('listbox',{name:'Feedback focus source',exact:true}).waitFor({state:'visible'});await focusSource.press('End');await focusSource.press('Enter');
     if(!(await focusSource.innerText()).includes('Let the learner choose'))throw Error('Feedback focus choice was not applied');
     await s.p.getByRole('button',{name:'+ Feedback option',exact:true}).click();
-    await s.p.getByLabel('Feedback option 3',{exact:true}).fill('Giving reasons');
+    await s.p.getByRole('textbox',{name:'Feedback option 3',exact:true}).click();
+    await s.p.waitForFunction(()=>document.activeElement?.closest('.cf.speak-in')?.querySelector('[aria-label="Feedback option 3"]')===document.activeElement||document.activeElement?.getAttribute('aria-label')==='Feedback option 3');
+    await s.p.keyboard.type('Giving reasons');
+    await s.p.waitForFunction(()=>document.querySelector('[aria-label="Feedback option 3"]')?.textContent?.trim()==='Giving reasons');
     await s.p.getByRole('button',{name:'Save AI conversation',exact:true}).click();
     await see(s.p,'text=AI conversation saved and ready for learners.','saved speaking configuration');
     await axe(s.p,'Speaking teacher setup',A11Y_FOUND);

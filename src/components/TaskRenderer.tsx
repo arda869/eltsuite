@@ -1104,7 +1104,7 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
           label = listLabel(picCount[mk], mk);
         }
         const pa = node.attrs ?? {};
-        return <span key={key} className={'pic-rendered' + (pa.align === 'center' || pa.align === 'right' ? ' pic-align-' + pa.align : '')}><PicFrame w={Number(pa.w) || 0} h={Number(pa.h) || 0} src={String(pa.src ?? '')} alt={pa.alt || node.content?.map(c => c.text ?? '').join(' ') || ''} size={pa.size} label={label} classId={classId ?? ''} crop={pa.crop} ar={Number(pa.ar) || 0} filter={pa.filter} cover={coverOf(pa)} tags={Array.isArray(pa.tags) ? pa.tags : undefined} enlarge />{node.content?.length ? <span className="pic-caption has-text">{kids()}</span> : null}{pa.credit&&<small className="pic-credit">{String(pa.credit)}</small>}</span>;
+        return <span key={key} className={'pic-rendered' + (pa.align === 'center' || pa.align === 'right' ? ' pic-align-' + pa.align : '')}><PicFrame w={Number(pa.w) || 0} h={Number(pa.h) || 0} src={String(pa.src ?? '')} alt={pa.alt || node.content?.map(c => c.text ?? '').join(' ') || ''} size={pa.size} label={label} classId={classId ?? ''} crop={pa.crop} ar={Number(pa.ar) || 0} filter={pa.filter} cover={coverOf(pa)} tags={Array.isArray(pa.tags) ? pa.tags : undefined} tagAttrs={pa} enlarge />{node.content?.length ? <span className="pic-caption has-text">{kids()}</span> : null}{pa.credit&&<small className="pic-credit">{String(pa.credit)}</small>}</span>;
       }
       case 'image':
         return node.attrs?.src ? <img key={key} data-bk={key} src={node.attrs.src} alt={node.attrs.alt ?? ''} className="task-img" /> : null;
@@ -1434,7 +1434,7 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
         const id = node.attrs?.id as string;
         return (
           <div key={key} className="tt-wrap">
-            <TTBlock kind={(node.attrs?.kind ?? 'analysis') as TTKind} title={String(node.attrs?.title ?? '')} mode={node.attrs?.mode === 'complete' ? 'complete' : 'model'} data={(node.attrs?.data ?? {}) as Record<string, string>} value={responses[id] as unknown as Fields | undefined} onChange={onChange && node.attrs?.mode === 'complete' ? (v) => onChange(id, v as unknown as Response) : undefined} disabled={lockedId(id)}  def={node.attrs?.def ?? undefined} />
+            <TTBlock kind={(node.attrs?.kind ?? 'analysis') as TTKind} title={String(node.attrs?.title ?? '')} mode={node.attrs?.mode === 'complete' ? 'complete' : 'model'} data={(node.attrs?.data ?? {}) as Record<string, string>} value={responses[id] as unknown as Fields | undefined} onChange={onChange && node.attrs?.mode === 'complete' ? (v) => onChange(id, v as unknown as Response) : undefined} disabled={lockedId(id)}  def={node.attrs?.def ?? undefined} attrs={node.attrs} />
           </div>
         );
       }

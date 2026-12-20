@@ -13,6 +13,7 @@ const server = process.env.STYLE_BASE ? null : spawn(process.execPath, ['node_mo
 const b = (text) => ({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text, marks: [{ type: 'bold' }] }] }] });
 // Words with one bold word among them.
 const some = (before, bold, after = '') => ({ type: 'doc', content: [{ type: 'paragraph', content: [...(before ? [{ type: 'text', text: before }] : []), { type: 'text', text: bold, marks: [{ type: 'bold' }] }, ...(after ? [{ type: 'text', text: after }] : [])] }] });
+const PIXEL = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
 const pq = (id, kind, data, richWords) => ({ type: 'pq', attrs: { id, kind, data, richWords } });
 const doc = {
   type: 'doc',
@@ -36,6 +37,9 @@ const doc = {
     { type: 'timeline', attrs: { id: 'tl1', title: 'Past simple', sentence: 'I went home.', now: 600, showNow: true, ends: true, items: [], richWords: { title: some('', 'Past', ' simple'), sentence: some('I ', 'went', ' home.') } } },
     { type: 'diagram', attrs: { id: 'dg1', kind: 'flow', title: 'The steps', richWords: { title: some('The ', 'steps') } }, content: [{ type: 'diagramCell', attrs: { label: 'Start', richWords: { label: b('Start') } }, content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Go.' }] }] }, { type: 'diagramCell', attrs: { label: '' }, content: [{ type: 'paragraph' }] }] },
     { type: 'cueCards', attrs: { id: 'cue1', layout: 'cards', cards: [{ id: 'k1', kicker: 'Card A', title: 'A place you love', text: 'Describe it.', points: [], close: 'and say why.', note: '' }], richWords: { 'cue.k1.title': some('A place you ', 'love'), 'cue.k1.close': some('and say ', 'why', '.') } } },
+    { type: 'paragraph', content: [{ type: 'picture', attrs: { id: 'pic1', src: PIXEL, size: 'm', tags: [{ id: 't1', x: 50, y: 50, text: 'The roof' }], richWords: { 'tags.t1': some('The ', 'roof') } } }] },
+    { type: 'tt', attrs: { id: 'tt1', kind: 'analysis', title: 'Present perfect', mode: 'model', data: { target: 'I have been to Paris.', meaning: 'An experience.\nThe time is not important.' }, richWords: { title: some('Present ', 'perfect'), 'data.target': some('I ', 'have been', ' to Paris.'), 'data.meaning': { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'An ' }, { type: 'text', text: 'experience', marks: [{ type: 'bold' }] }, { type: 'text', text: '.' }, { type: 'hardBreak' }, { type: 'text', text: 'The time is not important.' }] }] } } } },
+    { type: 'speakingPractice', attrs: { id: 'sp1', title: 'Plan a day out', scenario: 'You and a friend plan a day out.', focus: 'Ask for clarification.', learnerRole: 'A friend', partnerRole: 'Another friend', level: 'B1', seconds: 120, richWords: { title: some('Plan a ', 'day out'), scenario: some('You and a ', 'friend', ' plan a day out.'), learnerRole: b('A friend') } } },
     { type: 'paragraph', content: [{ type: 'text', text: 'Pick: ' }, { type: 'choice', attrs: { id: 'c1', options: ['yes', 'no'], correct: 0, multi: false, display: 'letters', optFeedback: ['', 'Look again.'], richWords: { 'feedback.1': some('Look ', 'again', '.') } } }] },
   ],
 };
@@ -79,7 +83,7 @@ try {
   }
   // Gapped text: the right sentence and the distractor share one list name, so marks tell nothing.
   assert.ok(Object.keys(saved.pub.q5.richWords).every((k) => k.startsWith('sent:')), 'gapped text keys tell no answer apart');
-  for (const id of ['m1', 'q1', 'q2', 'q3', 'q4', 'q5', 'q6', 'q7', 'q8', 'ck1', 'bank']) {
+  for (const id of ['m1', 'q1', 'q2', 'q3', 'q4', 'q5', 'q6', 'q7', 'q8', 'ck1', 'bank', 'pic1', 'tt1', 'sp1']) {
     const before = id === 'bank' ? doc.content[3].attrs.richWords : (function find(n) { if (n.attrs?.id === id) return n.attrs.richWords; for (const c of n.content ?? []) { const r = find(c); if (r) return r; } return null; })(doc);
     assert.deepEqual(saved.again[id], before, `${id}: saving and opening again keeps the marks`);
   }
@@ -94,7 +98,7 @@ try {
       cat: bold('.pq-col-head'), items: bold('.pq-pool'), sent: bold('.pq-sent-text'), odd: bold('.pq-odd-chip'), gapped: bold('.pq-options'),
       names: bold('.pq-mm-legend').filter((w) => !/^[A-Z]$/.test(w)), st: bold('.pq-mm-text'), first: bold('.pq-first'), instr: bold('.pq-hl-q .pq-instr'),
       clock: bold('.ck-prompt'), sub: bold('.st-band'), reveal: bold('.reveal-btn'),
-      cal: bold('.cal-title strong'), tl: bold('.tl'), dg: bold('.dg'), cue: bold('.cue-face'),
+      tag: bold('.pic-tag'), cal: bold('.cal-title strong'), tl: bold('.tl'), dg: bold('.dg'), cue: bold('.cue-face'),
       plainLeft: [...document.querySelectorAll('.match-l')].map((e) => e.textContent.trim()),
     };
   });
@@ -114,6 +118,7 @@ try {
   assert.deepEqual(shown.clock, ['half past three']);
   assert.deepEqual(shown.sub, ['Read']);
   assert.deepEqual(shown.reveal, ['answer']);
+  assert.deepEqual(shown.tag, ['roof'], 'a label on a picture keeps its marks');
   assert.deepEqual(shown.cal, ['busy']);
   assert.deepEqual(shown.tl, ['Past', 'went']);
   assert.deepEqual(shown.dg, ['steps', 'Start']);
@@ -126,9 +131,11 @@ try {
 
   // On paper: the same words print in bold, in the worksheet's own way.
   const html = await page.evaluate((d) => window.worksheetHtml('Rich fields', [{ kind: 'task', task: window.flattenTask({ title: 'Rich fields', instructions: 'Do it.', content: d }) }], { header: true, key: true, paper: 'A4', columns: 1 }), doc);
-  for (const w of ['big', 'quick', 'slow', 'hate', 'have', 'Fruit', 'pear', 'Then', 'car', 'Four.', 'tea', 'first', 'verbs', 'half past three', 'Read', 'answer', 'busy', 'Past', 'went', 'steps', 'Start', 'love', 'why']) {
+  for (const w of ['big', 'quick', 'slow', 'hate', 'have', 'Fruit', 'pear', 'Then', 'car', 'Four.', 'tea', 'first', 'verbs', 'half past three', 'Read', 'answer', 'busy', 'Past', 'went', 'steps', 'Start', 'love', 'why', 'roof', 'perfect', 'have been', 'experience', 'day out', 'friend', 'A friend']) {
     assert.ok(html.includes(`<b>${w}</b>`), `paper prints “${w}” in bold`);
   }
+  // A training form's field on several lines keeps its line on paper as on screen.
+  assert.ok(/<b>experience<\/b>\.(<br\s*\/?>|\n)The time/.test(html), 'a field’s lines stay apart on paper');
   console.log('rich fields: saved, shown as a learner and printed with their marks');
 } finally {
   await browser?.close();

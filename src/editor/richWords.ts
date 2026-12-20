@@ -10,7 +10,7 @@ export { KEY_FIELDS, splitRichWords, wordKey } from '../lib/richWordsKey';
 // words with their marks also go in `richWords[field]`, a document of paragraphs.
 
 /** The elements with fields of their own that can hold formatting. */
-export const RICH_WORD_TYPES = ['gap', 'dropgap', 'choice', 'pq', 'match', 'order', 'mcq', 'writing', 'upload', 'reflect', 'board', 'linkCard', 'dictCut', 'survey', 'wordbank', 'clock', 'calendar', 'subTask', 'reveal', 'cueCards', 'definition', 'tt', 'dialogue', 'dialogueLine', 'timeline', 'chart', 'map', 'diagram', 'diagramCell', 'picture', 'subst', 'flashDeck'];
+export const RICH_WORD_TYPES = ['gap', 'dropgap', 'choice', 'pq', 'match', 'order', 'mcq', 'writing', 'upload', 'reflect', 'board', 'linkCard', 'dictCut', 'survey', 'wordbank', 'clock', 'calendar', 'subTask', 'reveal', 'cueCards', 'definition', 'tt', 'dialogue', 'dialogueLine', 'timeline', 'chart', 'map', 'diagram', 'diagramCell', 'picture', 'subst', 'flashDeck', 'speakingPractice'];
 const parse = (v: string | null) => {
   try {
     const d = JSON.parse(v || 'null');
