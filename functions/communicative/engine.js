@@ -1536,7 +1536,10 @@ function splitRichWords(attrs) {
   const learner = {};
   const key = {};
   for (const [k, v] of Object.entries(all)) (KEY_FIELDS.includes(k.split(".")[0]) ? key : learner)[k] = v;
-  return { learner: Object.keys(learner).length ? learner : null, key };
+  return { learner: sortedRich(Object.keys(learner).length ? learner : null), key };
+}
+function sortedRich(rich) {
+  return rich ? Object.fromEntries(Object.entries(rich).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)) : null;
 }
 
 // src/lib/questions.ts
@@ -1608,7 +1611,7 @@ function splitKey(content, keepActivities = false) {
           return i;
         });
         key[id] = { kind: "match", map };
-        out.attrs = { id, left: pairs.map((p) => p.left), right: rights };
+        out.attrs = { id, left: pairs.map((p) => p.left), right: rights, ...a.richWords ? { richWords: a.richWords } : {} };
       } else if (n.type === "dropgap") {
         key[id] = { kind: "drop", answer: (a.answer ?? "").trim() };
         if ((a.answer ?? "").trim()) dropAnswers.push(a.answer.trim());
