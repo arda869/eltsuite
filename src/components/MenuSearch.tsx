@@ -58,23 +58,3 @@ export function MenuSearch({ menus, onClose }: { menus: Menu[]; onClose: () => v
     </dialog>
   );
 }
-
-// Every command with a keyboard shortcut, by menu.
-export function ShortcutList({ menus, onClose }: { menus: Menu[]; onClose: () => void }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => { ref.current?.showModal?.(); }, []);
-  const groups = menus.map((m) => ({ label: m.label, items: flatCommands([m]).map((c) => c.item).filter((i) => !!i.hint) })).filter((g) => g.items.length);
-  return (
-    <dialog ref={ref} className="ms-dialog ms-keys" aria-labelledby="ms-keys-h" onCancel={(e) => (e.preventDefault(), onClose())} onClick={(e) => e.target === ref.current && onClose()}>
-      <div className="ms-keys-head"><h2 id="ms-keys-h">Keyboard shortcuts</h2><button type="button" className="btn small-btn" onClick={onClose}>Close</button></div>
-      <div className="ms-keys-grid">
-        {groups.map((g) => (
-          <section key={g.label}>
-            <h3>{g.label}</h3>
-            {g.items.map((i) => <p key={i.label} className="ms-row"><span>{i.label}</span><kbd className="ms-kbd">{i.hint}</kbd></p>)}
-          </section>
-        ))}
-      </div>
-    </dialog>
-  );
-}

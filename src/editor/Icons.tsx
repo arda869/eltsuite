@@ -1,4 +1,5 @@
 import { mergeAttributes, Node } from '@tiptap/core';
+import { Glyph } from '../components/CommandIcons';
 import { registerElement } from './elementKinds';
 import { ElementPanel } from './ElementPanel';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps, type Editor } from '@tiptap/react';
@@ -145,7 +146,7 @@ export function IconTool({ editor }: { editor: Editor }) {
   return (
     <span className="hl-tool" ref={ref}>
       <button type="button" className="tool" title="Add an icon" aria-label="Add an icon" onMouseDown={(e) => e.preventDefault()} onClick={() => setOpen((o) => !o)}>
-        <Icon name="smile" size="16" />
+        <Glyph icon="emoji" />
       </button>
       {open && (
         <span className="hl-pop emo-pop" style={popStyle}>

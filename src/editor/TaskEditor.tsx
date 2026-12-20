@@ -90,6 +90,10 @@ import { Picture, PictureDialog, insertPictures } from './Picture';
 import { preparePicture, uploadPicture } from './PackNode';
 import { EditorClassContext } from './context';
 import { Highlight, HighlightTool } from './Highlight';
+import { FormatKeys } from './formatKeys';
+import { Glyph } from '../components/CommandIcons';
+import { commandTip } from '../lib/editorCommands';
+import { Chevron } from '../components/Chevron';
 import { TextColor, TextColorTool } from './TextColor';
 import { IconNode, IconTool } from './Icons';
 import { SymNode, SymbolTool } from './Symbols';
@@ -446,10 +450,6 @@ const ICON = (d: React.ReactNode) => (
     {d}
   </svg>
 );
-const ICON_LIST = ICON(<><circle cx="2.5" cy="4" r="1" fill="currentColor" stroke="none" /><circle cx="2.5" cy="8" r="1" fill="currentColor" stroke="none" /><circle cx="2.5" cy="12" r="1" fill="currentColor" stroke="none" /><path d="M6 4h8M6 8h8M6 12h8" /></>);
-const ICON_OL = ICON(<><text x="0.5" y="5.5" fontSize="5" fill="currentColor" stroke="none" fontFamily="sans-serif">1</text><text x="0.5" y="9.5" fontSize="5" fill="currentColor" stroke="none" fontFamily="sans-serif">2</text><text x="0.5" y="13.5" fontSize="5" fill="currentColor" stroke="none" fontFamily="sans-serif">3</text><path d="M6 4h8M6 8h8M6 12h8" /></>);
-const ICON_LINK = ICON(<><path d="M6.5 9.5l3-3" /><path d="M7 4.5l1.2-1.2a2.6 2.6 0 0 1 3.7 3.7L10.7 8.2" /><path d="M9 11.5l-1.2 1.2a2.6 2.6 0 0 1-3.7-3.7L5.3 7.8" /></>);
-const ICON_TABLE = ICON(<><rect x="1.5" y="2.5" width="13" height="11" rx="1.5" /><path d="M1.5 6.5h13M6 6.5v7M10.5 6.5v7" /></>);
 
 export const cellAttrs = {
   bg: { default: '', parseHTML: (el: HTMLElement) => el.getAttribute('data-bg') || '', renderHTML: (a: { bg: string }) => (a.bg ? { 'data-bg': a.bg, style: `background-color: ${cellBg(a.bg)}` } : {}) },
@@ -466,7 +466,7 @@ function lessonGoTo(editor: Editor, close: () => void, definition: () => void) {
     { id: 'a-new-task', run: lesson('a-new-task') },
     { id: 'make-a-task-with-ai', run: lesson('make-a-task-with-ai') },
     { id: 'symbols-and-grammar-labels', run: tool('Symbols and grammar labels') },
-    { id: 'emoji', run: tool('Add an emoji') },
+    { id: 'emoji', run: tool('Add an icon') },
     { id: 'definition-for-a-word', run: () => { close(); if (editor.state.selection.empty) void tell('Select a word or phrase first, then add its definition.'); else definition(); } },
   ];
 }
@@ -519,28 +519,26 @@ export function placeForBlock(e: Editor, c: { key: string; group: string }) {
   e.chain().insertContentAt(after, { type: 'paragraph' }).setTextSelection(after + 1).run();
 }
 
+export type TaskEditorApi = { editor: Editor; gallery: (start?: AddGroupId) => void; add: (key: string) => void; link: () => void; definition: () => void; tool: (label: string) => void };
 // The face of each toolbar button, for the toolbar settings, which show the same bar.
 export const TOOL_FACE: Record<string, React.ReactNode> = {
-  bold: <b className="ti ti-b">B</b>,
-  italic: <i className="ti ti-i">I</i>,
-  underline: <u className="ti ti-u">U</u>,
-  strike: <s className="ti ti-s">S</s>,
-  heading: <span className="ti ti-h">H</span>,
-  bullets: ICON_LIST,
-  numbers: ICON_OL,
-  table: ICON_TABLE,
-  definition: <span className="ti-def">Aa</span>,
-  link: ICON_LINK,
-  questions: (
-    <span className="ti-row">
-      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.1-2.4 3.6M12 17h.01" /></svg>
-      <svg width="9" height="9" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5l3 3 3-3" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" /></svg>
-    </span>
-  ),
+  bold: <Glyph icon="bold" />,
+  italic: <Glyph icon="italic" />,
+  underline: <Glyph icon="underline" />,
+  strike: <Glyph icon="strike" />,
+  heading: <Glyph icon="heading" />,
+  bullets: <Glyph icon="bulletList" />,
+  numbers: <Glyph icon="numberedList" />,
+  table: <Glyph icon="table" />,
+  definition: <Glyph icon="definition" />,
+  link: <Glyph icon="link" />,
+  // Questions opens a list, as Add opens its window: a word and the drawn chevron.
+  questions: <span className="ti-row tb-word">Questions<Chevron size={12} /></span>,
   add: ICON(<><rect x="1.5" y="1.5" width="5" height="5" rx="1.2" /><rect x="9.5" y="1.5" width="5" height="5" rx="1.2" /><rect x="1.5" y="9.5" width="5" height="5" rx="1.2" /><path d="M12 9.5v5M9.5 12h5" /></>),
 };
-const BTN = (label: string, active: boolean, onClick: () => void, text: React.ReactNode) => (
-  <button key={label} type="button" className={'tool' + (active ? ' on' : '')} aria-label={label} title={label} onMouseDown={(e) => e.preventDefault()} onClick={onClick}>
+// A toolbar button: its name for screen readers, and a tip with its shortcut if it has one.
+const BTN = (label: string, active: boolean, onClick: () => void, text: React.ReactNode, tip = label) => (
+  <button key={label} type="button" className={'tool' + (active ? ' on' : '')} aria-label={label} title={tip} onMouseDown={(e) => e.preventDefault()} onClick={onClick}>
     {text}
   </button>
 );
@@ -632,7 +630,7 @@ function toolbarKeys(e: React.KeyboardEvent<HTMLDivElement>, editor: Editor) {
   }
 }
 
-export function TaskEditor({ upgradeOld = false, content, onChange, places = [], classmates = [], classId = '', lessonId = '', taskContext = '', taskTitle = '', onNotebook, onFlashcards, placeholder, handles = true, compact = false, textOnly = false, enterHint, label = 'Task', initialDesignId = '', designerReturnTo = '', onDesignHandoffDone, suiteScriptEnabled = false, suiteScriptAudience = 'private', suiteScriptLearnerSeat = 0, suiteScriptPreviewAudience = 'learner', onSchemaReady, onSuiteScriptTask }: { /** A lesson opened for editing: older multiple-choice blocks become today's (oldChoice.ts). */ upgradeOld?: boolean; label?: string; enterHint?: 'send' | 'enter' | 'done'; textOnly?: boolean; compact?: boolean; handles?: boolean; placeholder?: string; content: JSONContent; onChange: (c: JSONContent) => void; places?: LinkPlace[]; classmates?: { id: string; name: string }[]; classId?: string; lessonId?: string; taskContext?: string; taskTitle?: string; onNotebook?: (word: string, sentence: string) => void; /** Make flashcards from the selection: its words, the selected part of the task and the paragraph it is in. */ onFlashcards?: (sel: { text: string; slice: JSONContent; block: JSONContent; near: number }) => void; initialDesignId?: string; designerReturnTo?: string; onDesignHandoffDone?: () => void; suiteScriptEnabled?: boolean; suiteScriptAudience?: 'private' | 'resourceHub'; suiteScriptLearnerSeat?: number; suiteScriptPreviewAudience?: 'learner' | 'teacher'; onSchemaReady?: (validate: (doc: JSONContent) => void) => void; /** Open the whole task (title, type, who sees it, both instructions) as SuiteScript. */ onSuiteScriptTask?: () => void }) {
+export function TaskEditor({ upgradeOld = false, content, onChange, places = [], classmates = [], classId = '', lessonId = '', taskContext = '', taskTitle = '', onNotebook, onFlashcards, placeholder, handles = true, compact = false, textOnly = false, enterHint, label = 'Task', initialDesignId = '', designerReturnTo = '', onDesignHandoffDone, suiteScriptEnabled = false, suiteScriptAudience = 'private', suiteScriptLearnerSeat = 0, suiteScriptPreviewAudience = 'learner', onSchemaReady, onSuiteScriptTask, onApi, paperKeys = false }: { /** The lesson's menus use the open task's editor and its tools through this. */ onApi?: (api: TaskEditorApi | null) => void; /** A lesson task: Ctrl+Enter puts in a page break (paper). */ paperKeys?: boolean; /** A lesson opened for editing: older multiple-choice blocks become today's (oldChoice.ts). */ upgradeOld?: boolean; label?: string; enterHint?: 'send' | 'enter' | 'done'; textOnly?: boolean; compact?: boolean; handles?: boolean; placeholder?: string; content: JSONContent; onChange: (c: JSONContent) => void; places?: LinkPlace[]; classmates?: { id: string; name: string }[]; classId?: string; lessonId?: string; taskContext?: string; taskTitle?: string; onNotebook?: (word: string, sentence: string) => void; /** Make flashcards from the selection: its words, the selected part of the task and the paragraph it is in. */ onFlashcards?: (sel: { text: string; slice: JSONContent; block: JSONContent; near: number }) => void; initialDesignId?: string; designerReturnTo?: string; onDesignHandoffDone?: () => void; suiteScriptEnabled?: boolean; suiteScriptAudience?: 'private' | 'resourceHub'; suiteScriptLearnerSeat?: number; suiteScriptPreviewAudience?: 'learner' | 'teacher'; onSchemaReady?: (validate: (doc: JSONContent) => void) => void; /** Open the whole task (title, type, who sees it, both instructions) as SuiteScript. */ onSuiteScriptTask?: () => void }) {
   const [sourceMode, setSourceMode] = useState(false);
   // “Use your own AI” from the right-click menu: a lesson opens its own window; elsewhere it opens over this text’s SuiteScript.
   const [ownAiStart, setOwnAiStart] = useState(false);
@@ -695,6 +693,7 @@ export function TaskEditor({ upgradeOld = false, content, onChange, places = [],
       Definition,
       Highlight,
       TextColor,
+      FormatKeys,
       IconNode,
       SymNode,
       BoardNode,
@@ -718,7 +717,7 @@ export function TaskEditor({ upgradeOld = false, content, onChange, places = [],
       RevealBox,
       SubTask,
       RemovedStoryboard,
-      PageBreak,
+      paperKeys ? PageBreak.extend({ addKeyboardShortcuts() { return { 'Mod-Enter': () => this.editor.chain().focus().insertContent([{ type: 'docPageBreak' }, { type: 'paragraph' }]).run() }; } }) : PageBreak,
       ...PDF_NODES,
       LinkCard,
       MediaBlock,
@@ -919,6 +918,28 @@ export function TaskEditor({ upgradeOld = false, content, onChange, places = [],
   });
   const classCtx = useMemo(() => ({ classmates, classId, lessonId, taskContext, taskTitle }), [classmates, classId, lessonId, taskContext, taskTitle]);
 
+  // The lesson's menus reach this task's text and its toolbar's own windows (Add, link, definition, the tools' panels).
+  const apiRef = useRef<TaskEditorApi | null>(null);
+  apiRef.current = editor ? {
+    editor,
+    gallery: (start) => setGallery(start ? { start } : {}),
+    add: (key) => { const c = COMMANDS.find((x) => x.key === key); if (!c) return; placeForBlock(editor, c); c.run(editor); },
+    link: () => { if (editor.state.selection.empty && !editor.isActive('lessonLink') && !editor.isActive('link')) return void tell('Select the words to link first.'); setLinkOpen(true); },
+    definition: () => { if (editor.state.selection.empty && !editor.isActive('definition')) return void tell('Select a word or phrase first, then add its definition.'); setDefOpen(true); },
+    tool: (label) => {
+      const find = () => tbRef.current?.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
+      const hit = find();
+      if (hit) return hit.click();
+      // A tool kept behind the arrow: show the extra tools, then use it.
+      setMoreOpen(() => true);
+      window.setTimeout(() => find()?.click(), 30);
+    },
+  } : null;
+  useEffect(() => {
+    if (!onApi) return;
+    onApi(apiRef.current && { ...apiRef.current, gallery: (s) => apiRef.current?.gallery(s), add: (k) => apiRef.current?.add(k), link: () => apiRef.current?.link(), definition: () => apiRef.current?.definition(), tool: (l) => apiRef.current?.tool(l) });
+    return () => onApi(null);
+  }, [editor]); // eslint-disable-line react-hooks/exhaustive-deps
   // A narrow toolbar (in a chat): the tools that fit, and an arrow that opens the rest on new lines.
   const tbRef = useRef<HTMLDivElement>(null);
   const [toolsOpen, setToolsOpen] = useState(false);
@@ -969,16 +990,16 @@ export function TaskEditor({ upgradeOld = false, content, onChange, places = [],
       <div ref={tbRef} style={sourceMode ? { display: 'none' } : undefined} className={'toolbar' + (compact ? ' tb-compact' + (toolsOpen ? ' open' : '') : '')} role="toolbar" aria-label="Formatting" aria-orientation="horizontal" onKeyDown={(e) => toolbarKeys(e, editor)} onClickCapture={(e) => toolbarClick(e)} onFocus={(e) => toolbarFocus(e)}>
         {(() => {
           const tools: [string, React.ReactNode][] = [
-            ['bold', BTN('Bold', editor.isActive('bold'), () => editor.chain().focus().toggleBold().run(), <b className="ti ti-b">B</b>)],
-            ['italic', BTN('Italic', editor.isActive('italic'), () => editor.chain().focus().toggleItalic().run(), <i className="ti ti-i">I</i>)],
-            ['underline', BTN('Underline', editor.isActive('underline'), () => editor.chain().focus().toggleUnderline().run(), <u className="ti ti-u">U</u>)],
-            ['strike', BTN('Strikethrough', editor.isActive('strike'), () => editor.chain().focus().toggleStrike().run(), <s className="ti ti-s">S</s>)],
+            ['bold', BTN('Bold', editor.isActive('bold'), () => editor.chain().focus().toggleBold().run(), TOOL_FACE.bold, commandTip('bold'))],
+            ['italic', BTN('Italic', editor.isActive('italic'), () => editor.chain().focus().toggleItalic().run(), TOOL_FACE.italic, commandTip('italic'))],
+            ['underline', BTN('Underline', editor.isActive('underline'), () => editor.chain().focus().toggleUnderline().run(), TOOL_FACE.underline, commandTip('underline'))],
+            ['strike', BTN('Strikethrough', editor.isActive('strike'), () => editor.chain().focus().toggleStrike().run(), TOOL_FACE.strike, commandTip('strike'))],
             ['color', <TextColorTool key="c" editor={editor} />],
             ['highlight', <HighlightTool key="h" editor={editor} />],
-            ['heading', BTN('Heading', editor.isActive('heading'), () => editor.chain().focus().toggleHeading({ level: 3 }).run(), TOOL_FACE.heading)],
-            ['bullets', BTN('Bulleted list', editor.isActive('bulletList'), () => editor.chain().focus().toggleBulletList().run(), ICON_LIST)],
-            ['numbers', BTN('Numbered list', editor.isActive('orderedList'), () => editor.chain().focus().toggleOrderedList().run(), ICON_OL)],
-            ['table', BTN('Insert a table', editor.isActive('table'), () => (leaveSelectedNode(editor), editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()), TOOL_FACE.table)],
+            ['heading', BTN('Heading', editor.isActive('heading'), () => editor.chain().focus().toggleHeading({ level: 3 }).run(), TOOL_FACE.heading, commandTip('heading3', 'Heading'))],
+            ['bullets', BTN('Bulleted list', editor.isActive('bulletList'), () => editor.chain().focus().toggleBulletList().run(), TOOL_FACE.bullets, commandTip('bulletList'))],
+            ['numbers', BTN('Numbered list', editor.isActive('orderedList'), () => editor.chain().focus().toggleOrderedList().run(), TOOL_FACE.numbers, commandTip('numberedList'))],
+            ['table', BTN('Insert a table', editor.isActive('table'), () => (leaveSelectedNode(editor), editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()), TOOL_FACE.table, 'Table')],
             [
               'definition',
               BTN(
@@ -992,6 +1013,7 @@ export function TaskEditor({ upgradeOld = false, content, onChange, places = [],
                   setDefOpen(true);
                 },
                 TOOL_FACE.definition,
+                'Definition: select a word, then add its meaning',
               ),
             ],
             [
@@ -1007,9 +1029,10 @@ export function TaskEditor({ upgradeOld = false, content, onChange, places = [],
                   setLinkOpen(true);
                 },
                 TOOL_FACE.link,
+                commandTip('link', 'Link'),
               ),
             ],
-            ['ref', BTN('Refer to another activity or to Learner A or B, inside the sentence', editor.isActive('activityRef'), () => void insertActivityRef(editor), REF_TOOL_FACE)],
+            ['ref', BTN('Refer to another activity or to Learner A or B, inside the sentence', editor.isActive('activityRef'), () => void insertActivityRef(editor), REF_TOOL_FACE, 'Refer to a task: a task number learners can click')],
             ['sep', <span key="sep" className="tool-sep" />],
             ...(!textOnly
               ? ([
@@ -1035,8 +1058,8 @@ export function TaskEditor({ upgradeOld = false, content, onChange, places = [],
             ['symbols', <SymbolTool key="s" editor={editor} />],
             ['pron', <ProsodyTool key="p" editor={editor} />],
             ...(!textOnly ? ([['add', (
-              <button key="add" type="button" className="tool tb-add" aria-haspopup="dialog" aria-expanded={!!gallery && !gallery.start} data-tip="Everything you can add. You can also type / in the text." onMouseDown={(e) => e.preventDefault()} onClick={() => setGallery({})}>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+              <button key="add" type="button" className="tool tb-add" aria-haspopup="dialog" aria-expanded={!!gallery && !gallery.start} data-tip="Everything you can add (/). You can also type / in the text." onMouseDown={(e) => e.preventDefault()} onClick={() => setGallery({})}>
+                <Glyph icon="add" />
                 Add
               </button>
             )]] as [string, React.ReactNode][]) : []),

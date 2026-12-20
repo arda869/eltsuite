@@ -169,6 +169,14 @@ function hereFirst(): string {
   return 'go';
 }
 
+// The menus of the editor that is open (a lesson or a Collab document), with their shortcuts as the
+// menus show them: the panel lists them first, so it shows the same entries as the menus.
+type MenuGroup = { title: string; rows: [hint: string, what: string][] };
+let menuGroups: (() => MenuGroup[]) | null = null;
+export function setMenuShortcuts(groups: (() => MenuGroup[]) | null) {
+  menuGroups = groups;
+}
+
 let opener: ((place?: string) => void) | null = null;
 export function openShortcuts(place?: string) {
   opener?.(place);
@@ -231,9 +239,10 @@ export function ShortcutsHost() {
     return () => document.removeEventListener('keydown', key, true);
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!open) return null;
+  const menus: Place[] = (menuGroups?.() ?? []).filter((g) => g.rows.length).map((g) => ({ id: 'menu-' + g.title, title: g.title, note: g.title === 'File' ? 'From the menus, as they show them.' : undefined, rows: g.rows.map(([hint, what]): Row => [[hint], what]) }));
   const all = [...changeable(keys), ...PLACES];
   const first = all.find((p) => p.id === open);
-  const order = first ? [first, ...all.filter((p) => p !== first)] : all;
+  const order = menus.length && (open === 'menus' || open === 'writing' || open === 'documents') ? [...menus, ...all] : first ? [first, ...all.filter((p) => p !== first)] : all;
   return (
     <div className="scrim sc-scrim" onMouseDown={(e) => e.target === e.currentTarget && close()}>
       <div ref={box} className="dialog sc-panel" role="dialog" aria-modal="true" aria-labelledby="sc-title">

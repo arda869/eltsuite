@@ -52,7 +52,7 @@ const P: Record<string, string> = {
   subscript: 'M4 6l8 10M12 6l-8 10M16 15.5c0-1 .8-1.8 1.9-1.8 1 0 1.8.7 1.8 1.6 0 1.6-3.7 2.1-3.7 3.7h3.9',
   changeCase: 'M3.5 18 7.5 6l4 12M5 14h5M14.5 12.5a2.7 2.7 0 1 1 0 5.4 2.7 2.7 0 0 1 0-5.4zM17.2 11v7',
   text: 'M5 6V4.5h14V6M12 4.5v15M9 19.5h6',
-  heading: 'M5 5v14M14 5v14M5 12h9M17.5 10.5 19.5 9v10',
+  heading: 'M6 5v14M16 5v14M6 12h10M19.5 10.5V19',
   styles: 'M4 5h10M4 9.5h7M4 14h10M4 18.5h7M17.5 4.5v15M15.5 6.5h4M15.5 17.5h4',
   bulletList: 'M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01',
   numberedList: 'M10 6h10M10 12h10M10 18h10M4 5.5h1.5V9M4 9h3M4 14.5a1.5 1.5 0 0 1 3 0c0 1.5-3 2-3 3.5h3',
@@ -86,7 +86,7 @@ const P: Record<string, string> = {
   word: 'M7.5 3.5h7l4 4V19a1.5 1.5 0 0 1-1.5 1.5H7.5A1.5 1.5 0 0 1 6 19V5a1.5 1.5 0 0 1 1.5-1.5zM8.5 11l1.3 5 1.7-4 1.7 4 1.3-5',
   plainText: 'M7.5 3.5h7l4 4V19a1.5 1.5 0 0 1-1.5 1.5H7.5A1.5 1.5 0 0 1 6 19V5a1.5 1.5 0 0 1 1.5-1.5zM9 11h6M9 14h6M9 17h4',
   paragraph: 'M10 20V4.5M15 20V4.5M18.5 4.5H9a4.5 4.5 0 0 0 0 9h1',
-  accessibility: 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM12 7.2h.01M7.5 9.5 12 10.5l4.5-1M12 10.5v3.2M12 13.7l-2.2 3.8M12 13.7l2.2 3.8',
+  accessibility: 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM12 7.2h.01M7.5 9.5 12 10.5l4.5-1M12 10.5v3.2M12 13.7l-2 3.6M12 13.7l2 3.6',
   lineFocus: 'M4 5h16M4 19h16M3.5 9.5h17v5h-17zM7 12h10',
   newWindow: 'M8.5 8.5V5A1.5 1.5 0 0 1 10 3.5h9A1.5 1.5 0 0 1 20.5 5v7a1.5 1.5 0 0 1-1.5 1.5h-3.5M3.5 11A1.5 1.5 0 0 1 5 9.5h9a1.5 1.5 0 0 1 1.5 1.5v7.5A1.5 1.5 0 0 1 14 20H5a1.5 1.5 0 0 1-1.5-1.5zM3.5 12.5h12',
   help: 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM9.6 9.4a2.5 2.5 0 1 1 3.4 2.3c-.7.3-1 .8-1 1.5v.6M12 16.7h.01',
@@ -94,7 +94,37 @@ const P: Record<string, string> = {
   colAdd: 'M5.5 4h6v16h-6zM15 12h5M17.5 9.5v5',
   rowDelete: 'M4 5.5h16v6H4zM9.5 17.5h5',
   merge: 'M4 5h16v14H4zM12 5v3M12 16v3M8 12h8M10.5 9.5 8 12l2.5 2.5M13.5 9.5 16 12l-2.5 2.5',
-  keyboard: 'M3.5 7A1.5 1.5 0 0 1 5 5.5h14A1.5 1.5 0 0 1 20.5 7v10a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 17zM7 9.5h.01M10.5 9.5h.01M14 9.5h.01M17 9.5h.01M7 13h.01M17 13h.01M9.5 15.5h5',
+  keyboard: 'M3.5 7A1.5 1.5 0 0 1 5 5.5h14A1.5 1.5 0 0 1 20.5 7v10a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 17zM7 9.5h.01M10.5 9.5h.01M14 9.5h.01M17 9.5h.01M7 12.5h.01M17 12.5h.01M8.5 15.5h7',
+  // The rest of the one icon set the lesson editor and Collab share (toolbar and menus).
+  replace: 'M4 8.5h11.5M12.5 5.5l3 3-3 3M20 15.5H8.5M11.5 12.5l-3 3 3 3',
+  moveUp: 'M12 19.5V5M6.5 10.5 12 5l5.5 5.5',
+  moveDown: 'M12 4.5V19M6.5 13.5 12 19l5.5-5.5',
+  textColour: 'M6.5 16 12 3.5 17.5 16M8.6 11.5h6.8',
+  highlight: 'M9 14.5 16.2 4.8l3.5 3.5-9.7 7.2zM9 14.5l-1.3 2.3.7.7 2.3-1.3M7.4 17.4 5.6 19',
+  normalText: 'M5 6V4.5h14V6M12 4.5v15M9 19.5h6',
+  refTask: 'M4 7h8.5A1.5 1.5 0 0 1 14 8.5v7a1.5 1.5 0 0 1-1.5 1.5H4A1.5 1.5 0 0 1 2.5 15.5v-7A1.5 1.5 0 0 1 4 7zM6.6 10.3c.3-.6.9-1 1.6-1 .9 0 1.6.6 1.6 1.4 0 1.4-3.2 1.9-3.2 3.6h3.2M16.5 12h5M19 9.5l2.5 2.5-2.5 2.5',
+  questions: 'M6 4.5a2.2 2.2 0 1 0 0 4.4 2.2 2.2 0 0 0 0-4.4zM11 6.7h9M6 15.1a2.2 2.2 0 1 0 0 4.4 2.2 2.2 0 0 0 0-4.4zM11 17.3h9M5 6.7l.8.8 1.4-1.5',
+  ipa: 'M7 3.5 3.5 20.5M20.5 3.5 17 20.5M14.8 13H9.2a2.8 2.8 0 1 0 1-3.6',
+  add: 'M12 5v14M5 12h14',
+  labels: 'M3.5 12.2V5A1.5 1.5 0 0 1 5 3.5h7.2l8.3 8.3-8.7 8.7zM8 8h.01',
+  definition: 'M12 6.5C10 5 7 4.5 4 5v13c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5V5c-3-.5-6 0-8 1.5zM12 6.5v13',
+  emoji: 'M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17zM8.5 14s1.3 1.8 3.5 1.8 3.5-1.8 3.5-1.8M9.2 9.5h.01M14.8 9.5h.01',
+  box: 'M5 4.5h14A1.5 1.5 0 0 1 20.5 6v12a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 18V6A1.5 1.5 0 0 1 5 4.5zM7.5 8v8M11 9h6M11 12h6M11 15h4',
+  fewer: 'M15 6l-6 6 6 6',
+  chevron: 'M7 10l5 5 5-5',
+  sound: 'M4 9.5h3l4-3.5v12l-4-3.5H4zM15 9a4 4 0 0 1 0 6M17.5 6.5a7.5 7.5 0 0 1 0 11',
+  mic: 'M12 3.5a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0v-5a3 3 0 0 0-3-3zM6 11a6 6 0 0 0 12 0M12 17v3.5',
+  reading: 'M5.5 3.5h13v17h-13zM8.5 7.5h7M8.5 11h7M8.5 14.5h7M8.5 18h4',
+  eye: 'M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12zM12 14.8a2.8 2.8 0 1 0 0-5.6 2.8 2.8 0 0 0 0 5.6z',
+  paper: 'M7.5 3.5h7l4 4V19a1.5 1.5 0 0 1-1.5 1.5H7.5A1.5 1.5 0 0 1 6 19V5a1.5 1.5 0 0 1 1.5-1.5zM14 3.5v4h4.5',
+  trash: 'M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10 11v5M14 11v5',
+  play: 'M8 5.5v13l10-6.5z',
+  video: 'M4 7h11v10H4zM15 10.5l5-3v9l-5-3',
+  group: 'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3.5 19.5a5.5 5.5 0 0 1 11 0M16.5 11a2.5 2.5 0 1 0 0-5M17 14.2a4.6 4.6 0 0 1 3.5 5.3',
+  spell: 'M3.5 16 7 6l3.5 10M4.8 12.5h4.4M13 14l3 3 5-6',
+  stress: 'M5 18h3M10.5 18h3M16 18h3M12 6v8M9.5 8.5 12 6l2.5 2.5',
+  answers: 'M4 12.5l4 4 8.5-9',
+  timer: 'M12 21a7.5 7.5 0 1 0 0-15 7.5 7.5 0 0 0 0 15zM12 9.5v4l2.5 1.5M9.5 2.5h5',
 };
 // Commands by their label (without “…” and anything in brackets).
 const BY_LABEL: Record<string, keyof typeof P> = {
@@ -106,10 +136,21 @@ const BY_LABEL: Record<string, keyof typeof P> = {
   'Apply text formatting': 'paintApply', Bold: 'bold', Italic: 'italic', Underline: 'underline', 'Align left': 'alignLeft', 'Align centre': 'alignCentre', 'Align center': 'alignCentre',
   'Align right': 'alignRight', 'Align justified': 'alignJustify', Justify: 'alignJustify', Checklist: 'checklist', 'Reset paragraph styles': 'resetStyles', 'Clear text formatting': 'clearFormat',
   'Word count': 'wordCount', Contributions: 'contributions', 'Search the menus': 'search', 'Keyboard shortcuts': 'keyboard',
+  Replace: 'replace', 'Move up': 'moveUp', 'Move down': 'moveDown', Strikethrough: 'strike', Superscript: 'superscript', Subscript: 'subscript',
+  Highlight: 'highlight', 'Text colour': 'textColour', 'Normal text': 'normalText', Heading: 'heading', 'Bulleted list': 'bulletList', 'Numbered list': 'numberedList',
+  'Full screen': 'fullscreen', 'ELT Suite help': 'help', 'Refer to a task': 'refTask', 'Reference to another task': 'refTask', Definition: 'definition', Icon: 'emoji',
+  'Symbols and grammar labels': 'labels', Pronunciation: 'ipa', 'Phonemic symbols': 'ipa', 'Word stress': 'stress', Questions: 'questions', Question: 'questions',
 };
 export const commandKey = (label: string) => label.replace(/…/g, '').replace(/\s*\(.*\)\s*$/, '').trim();
 
 export const hasCommandIcon = (icon: string) => Object.hasOwn(P, icon);
+export type GlyphName = keyof typeof P;
+// One icon from the shared set, at any size: 16 px in menus, 18 px in a toolbar.
+// `bar` draws a colour bar under it (text colour, highlight): the colour the button will use.
+export function Glyph({ icon, size = 18, className, bar }: { icon: string; size?: number; className?: string; bar?: string }) {
+  if (!Object.hasOwn(P, icon)) return null;
+  return <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={P[icon]} />{bar && <path className="glyph-bar" d="M4 21.5h16" style={{ stroke: bar }} strokeWidth="3" />}</svg>;
+}
 export function CommandIcon({ label, checked, icon }: { label: string; checked?: boolean; icon?: string }) {
   // A setting: a tick when it's on, nothing when it's off (the label says what it is).
   if (checked !== undefined) return checked ? <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5 10 17.5 19 7" /></svg> : null;

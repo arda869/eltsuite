@@ -1,4 +1,5 @@
 import { newIpa, type Accent } from './Ipa';
+import { Glyph } from '../components/CommandIcons';
 import { registerElement } from './elementKinds';
 import { OPEN_MARK } from './markClicks';
 import { newStress } from './Stress';
@@ -313,17 +314,7 @@ export function ProsodyTool({ editor }: { editor: Editor }) {
   return (
     <span className="hl-tool pro-tool" ref={ref}>
       <button type="button" className={'tool' + (open || ss || it || sd ? ' on' : '')} data-tip="Pronunciation: stress, intonation, linking and sounds" aria-label="Pronunciation" aria-expanded={open} onMouseDown={keep} onClick={() => setOpen((o) => !o)}>
-        <span className="ti-row">
-          {/* A head speaking: pronunciation */}
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            {/* the stress pattern (o O o) under an intonation arrow, as teachers mark it on the board */}
-            <path d="M3 11c3-6 6-6 9-1.5S18 14 21 7" />
-            <path d="M21 7l-3.2.4M21 7l.2 3.2" />
-            <circle cx="5" cy="19" r="1.4" fill="currentColor" stroke="none" />
-            <circle cx="12" cy="18.5" r="2.6" fill="currentColor" stroke="none" />
-            <circle cx="19" cy="19" r="1.4" fill="currentColor" stroke="none" />
-          </svg>
-        </span>
+        <Glyph icon="ipa" />
       </button>
       {open && (
         <span className="hl-pop pro-pop" style={popStyle} role="dialog" aria-label="Pronunciation">

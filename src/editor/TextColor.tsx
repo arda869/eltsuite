@@ -2,6 +2,7 @@ import { Mark, mergeAttributes } from '@tiptap/core';
 import type { Editor } from '@tiptap/react';
 import { usePopPos } from './usePopPos';
 import { useEffect, useRef, useState } from 'react';
+import { Glyph } from '../components/CommandIcons';
 
 // Text colour, from a short palette that sits well with the rest of the page.
 export const TEXT_COLORS = [
@@ -76,9 +77,7 @@ export function TextColorTool({ editor }: { editor: Editor }) {
   return (
     <span className="hl-tool" ref={ref}>
       <button type="button" className={'tool' + (cur ? ' on' : '')} title="Text colour" aria-label="Text colour" onMouseDown={(e) => e.preventDefault()} onClick={() => setOpen((o) => !o)}>
-        <span className="tc-icon">
-          A<span style={{ background: cur ?? 'var(--accent)' }} />
-        </span>
+        <Glyph icon="textColour" bar={cur ?? 'var(--accent)'} />
       </button>
       {open && (
         <span className="hl-pop" style={popStyle}>

@@ -143,3 +143,30 @@
 .lesson-file-shell .task-frame { flex: 1; min-height: 0; }
 .lesson-file-shell .lf-header-controls { display: inline-flex; align-items: center; gap: 8px; }
 @media (max-width: 900px) { .lesson-file-shell { height: auto; overflow: visible; } }
+
+/* The lesson's menus sit under the top bar, across the window, as in Collab: a 36 px bar, 30 px menu names. */
+.lesson-menubar { flex: none; height: 36px; margin: -18px -20px 0; padding: 2px 12px 3px; border-bottom: 1px solid var(--hair); }
+.lesson-file-shell .lesson-menubar { margin: 0; }
+@media (max-width: 760px) { .lesson-menubar { margin-inline: -10px; padding-inline: 4px; } }
+
+/* The task's text tools sit at the bottom of the task, like a mail app's compose bar: every tool, in the
+   same order. The task fills the frame, so the bar stays at its foot while the text scrolls above it. */
+.lesson-editor-shell .frame-body { --tb-foot: 24px; }
+.lesson-editor-shell .task-frame .frame-inner:has(> .frame-foot) > .frame-body { --tb-foot: 48px; }
+.lesson-editor-shell .frame-body > .lesson-task-surface { display: flex; flex-direction: column; min-height: 100%; }
+.lesson-editor-shell .frame-body > .lesson-task-surface > .lesson-task-surface__editor { flex: 1 0 auto; display: flex; flex-direction: column; }
+.lesson-editor-shell .frame-body .lesson-task-surface__editor > .task-editor { flex: 1 0 auto; display: flex; flex-direction: column; }
+.lesson-editor-shell .frame-body .lesson-task-surface__editor > .task-editor > .editor-host { flex: 1 0 auto; }
+.lesson-editor-shell .frame-body .lesson-task-surface__editor > .task-editor > .toolbar {
+  order: 10; top: auto; bottom: calc(-1 * var(--tb-foot)); margin: 8px -24px calc(-1 * var(--tb-foot)); padding: 2px 24px 3px 16px;
+  border-bottom: 0; border-top: 1px solid var(--hair); box-shadow: 0 -6px 12px -8px rgba(51, 48, 44, .12);
+}
+.classes-shell .lesson-editor-shell .frame-body .lesson-task-surface__editor > .task-editor > .toolbar { margin-inline: -16px; padding-inline: 16px; }
+/* Away from the task, the answers view takes the space and the bar stays at the foot. */
+.lesson-editor-shell .frame-body > .lesson-task-surface:not(.is-editing) > .lesson-task-surface__editor { order: 2; flex: 0 0 auto; top: auto; bottom: calc(-1 * var(--tb-foot)); }
+.lesson-editor-shell .frame-body > .lesson-task-surface:not(.is-editing) > .lesson-task-surface__preview { flex: 1 0 auto; }
+.lesson-editor-shell .frame-body > .lesson-task-surface:not(.is-editing) .task-editor > .toolbar { margin-top: 0; }
+@media (max-width: 640px) { .lesson-editor-shell .frame-body .lesson-task-surface__editor > .task-editor > .toolbar { margin-inline: -16px; padding: 6px 16px 10px; } }
+/* The words in the bar (Questions, Add) are 14 px and bold, like their tools' names elsewhere. */
+.task-editor > .toolbar .tb-word { font: 700 14px var(--sans); gap: 4px; }
+.task-editor > .toolbar .tool svg { flex: none; }

@@ -3,7 +3,9 @@ import { CommandIcon, commandKey, hasCommandIcon } from './CommandIcons';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { useDismiss } from '../lib/useDismiss';
 import { useMenuKeys } from './menuKeys';
-import { MenuSearch, ShortcutList } from './MenuSearch';
+import { MenuSearch } from './MenuSearch';
+import { openShortcuts, setMenuShortcuts } from './Shortcuts';
+import { command } from '../lib/editorCommands';
 import { isMac, keyLabel, composing } from '../lib/keys';
 import type { Editor } from '@tiptap/core';
 import { holdSelection } from '../editor/holdSelection';
@@ -44,18 +46,22 @@ export function comboMatches(e: KeyboardEvent, combo: string): boolean {
 }
 // A command's shortcut as people read it: its own hint, or the shortcut the menu bar runs.
 const withHints = (items: DocumentMenuItem[]): DocumentMenuItem[] => items.map((i) => (i === 'sep' ? i : isSubmenu(i) ? { ...i, items: withHints(i.items) } : i.shortcut && !i.hint ? { ...i, hint: keyLabel(i.shortcut) } : i));
-export function DocumentMenuBar({ menus: raw, help = [], editor }: { menus: { label: string; items: DocumentMenuItem[] }[]; help?: DocumentMenuItem[]; editor?: Editor | null }) {
-  // Help, as in Google Docs: search every command by name (Alt+/), and the keyboard shortcuts.
+export function DocumentMenuBar({ menus: raw, help = [], editor, className = '', label = 'Document menus' }: { menus: { label: string; items: DocumentMenuItem[] }[]; help?: DocumentMenuItem[]; editor?: Editor | null; className?: string; label?: string }) {
+  // Help, as in Google Docs: search every command by name (Alt+/), and the keyboard shortcuts (Ctrl+/),
+  // which list these menus' shortcuts first, the same entries as here.
   const [search, setSearch] = useState(false);
-  const [keys, setKeys] = useState(false);
   const given = raw.map((m) => ({ ...m, items: withHints(m.items) }));
   const menus = [...given, { label: 'Help', items: [
-    { label: 'Search the menus', icon: 'search', hint: 'Alt+/', keys: ['find a command', 'command search'], run: () => setSearch(true) },
-    { label: 'Keyboard shortcuts', icon: 'settings', keys: ['keys'], run: () => setKeys(true) },
+    command('searchMenus', () => setSearch(true)),
+    command('keyboardShortcuts', () => openShortcuts('menus')),
     ...withHints(help),
   ] as DocumentMenuItem[] }];
   const live = useRef(menus);
   live.current = menus;
+  useEffect(() => {
+    setMenuShortcuts(() => live.current.map((m) => ({ title: m.label, rows: flatCommands([m]).filter(({ item }) => !!item.hint).map(({ item }) => [item.hint!, item.label.replace(/…$/, '')] as [string, string]) })));
+    return () => setMenuShortcuts(null);
+  }, []);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.defaultPrevented || composing(e)) return;
@@ -75,7 +81,7 @@ export function DocumentMenuBar({ menus: raw, help = [], editor }: { menus: { la
   const [sub, setSub] = useState<SubAt | null>(null);
   useEffect(() => setSub(null), [active]);
   const root = useDismiss<HTMLDivElement>(active !== null, () => setActive(null));
-  const [headerHeight,setHeaderHeight]=useState(64);
+  const [headerHeight,setHeaderHeight]=useState<number|null>(null);
   useLayoutEffect(()=>{
     const menuBar=root.current;
     const header=menuBar?.closest('.dp')?.querySelector('.dp-bar');
@@ -119,7 +125,7 @@ export function DocumentMenuBar({ menus: raw, help = [], editor }: { menus: { la
   const open = active !== null;
   useEffect(() => (open && editor ? holdSelection(editor) : undefined), [open, editor]);
   const next = (i: number) => (i + menus.length) % menus.length;
-  return <div className="document-menubar" style={{top:headerHeight}} role="menubar" aria-label="Document menus" ref={root} onKeyDown={(e) => {
+  return <div className={'document-menubar' + (className ? ' ' + className : '')} style={headerHeight === null ? undefined : { top: headerHeight }} role="menubar" aria-label={label} ref={root} onKeyDown={(e) => {
     if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
       e.preventDefault();
       const buttons = [...root.current!.querySelectorAll<HTMLButtonElement>('.document-menu-trigger')];
@@ -143,7 +149,6 @@ export function DocumentMenuBar({ menus: raw, help = [], editor }: { menus: { la
       {active === i && sub && <Flyout key={sub.key} at={sub} close={() => setActive(null)} back={() => { sub.from.focus({ preventScroll: true }); setSub(null); }} />}
     </span>)}
     {search && <MenuSearch menus={menus} onClose={() => setSearch(false)} />}
-    {keys && <ShortcutList menus={menus} onClose={() => setKeys(false)} />}
   </div>;
 }
 

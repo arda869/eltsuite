@@ -105,7 +105,11 @@ import { PanelToggle, usePanels } from '../components/PanelToggles';
 import { useAuth } from '../lib/auth';
 import { isOnline, usePresence } from '../lib/presence';
 import { TopBar } from '../components/TopBar';
-import { TaskEditor } from '../editor/TaskEditor';
+import { TaskEditor, type TaskEditorApi } from '../editor/TaskEditor';
+import { LessonMenus } from '../editor/LessonMenus';
+import { useDocumentTools } from '../collab/DocumentEditingTools';
+import { SpecialChars } from '../collab/docExtras';
+import { wordCount } from '../collab/export';
 import { INSTR_PICTURES } from '../editor/Picture';
 import { SuiteScriptStructureEditor } from '../editor/SuiteScriptStructureEditor';
 import { SUITE_TYPES, COMMANDS } from '../editor/TaskEditor';
@@ -760,6 +764,10 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
   const [taskStart,setTaskStart]=useState(false);
   const [openTaskInsert,setOpenTaskInsert]=useState<string|null>(null);
   const panels = usePanels('ll.teacherPanels', 1100);
+  // The open task's editor, for the menus; and Find and replace and the formatting painter on it, as in Collab.
+  const [taskApi, setTaskApi] = useState<TaskEditorApi | null>(null);
+  const lessonTools = useDocumentTools(taskApi?.editor ?? null, canEdit && !viewer, canEdit && !viewer, true);
+  const [charsOpen, setCharsOpen] = useState(false);
   const [present, setPresent] = useState(false);
   const [projectQr, setProjectQr] = useState(false);
   const { popout, popOut, dock, blocked: popoutBlocked, size: popoutSize, resize: resizePopout } = useLivePopout(`${classId}-${itemId}`, { sizes: LIVE_POPOUT_SIZES, sizeKey: 'live' });
@@ -1322,6 +1330,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
                   />}><TaskEditor
                     onSuiteScriptTask={task.kind !== 'section' ? () => openSuiteStructure('task') : undefined}
                     key={editorKey}
+                    onApi={setTaskApi}
+                    paperKeys
                     compact
                     upgradeOld
                     suiteScriptEnabled
@@ -1524,6 +1534,57 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
     { id: 'companion', icon: 'discuss', name: 'Discuss with Teacher’s Companion', what: 'Talk this lesson through in a small chat window.', onClick: () => dockOpen('teaching-coach', false, { lessonContext: { classId, itemId, taskId: task?.id || '' } }) },
     ...(mode === 'edit' && !viewer && !teachingHere && !phone ? [{ id: 'own-ai', icon: 'copyall', name: 'Use your own AI…', what: 'Copy this task for the AI chat you use, then bring its answer back.', onClick: openOwnAi }] : []),
   ];
+  // The offline lesson: from the bar's ••• menu and File › Download.
+  const downloadOffline = async () => {
+    if (offlineBusy) return;
+    setOfflineBusy(true);
+    try {
+      if (await flush() === false) throw Error('Save your changes before downloading.');
+      const {makeOfflineFile,saveOfflineFile}=await import('../offline/export');
+      const file=await makeOfflineFile({lesson:{classId,itemId,className:c?.name||'',title:item?.title||'Lesson',topic:'',at:0,editors:{}}});
+      saveOfflineFile(file);
+      if(file.warnings.length) void tell('Downloaded. Some activities need an internet connection; the offline lesson lists these beside the content.');
+    } catch(e) { void tell(e instanceof Error ? e.message : 'The offline lesson could not be downloaded. Please try again.'); }
+    finally { setOfflineBusy(false); }
+  };
+  // The menus under the top bar (File, Edit, View…): only while building the lesson.
+  const menuBar = item && !viewer && !phone && !teachScreen && !present && !boardView && suiteStructure !== 'activity' ? <LessonMenus
+    api={taskApi}
+    canEdit={canEdit && !viewer}
+    isFile={isFile}
+    lessonMode={lessonMode ?? null}
+    canPrint={canPrint(lessonMode)}
+    canTryAsLearner={canTryAsLearner(lessonMode)}
+    isLesson={item.type === 'lesson'}
+    view={{ editing: mode === 'edit', learner: mode === 'preview', paper: sheet, taskList: panels.left, settings: panels.right, notes: notesPane.open }}
+    hasTask={!!task && task.kind !== 'section'}
+    newTask={() => void insertAt(null, 'blank')}
+    switchMode={lessonMode ? (to) => void switchLessonMode(file ? { fileId: file.id } : { classId, itemId }, lessonMode, to).then(() => { if (mode === 'edit') setSheet(to === 'f2f'); }).catch(() => tell('We couldn’t switch the lesson just now. Check your connection and try again. Nothing in it has changed.')) : undefined}
+    worksheet={() => void flush().then(ok => { if (ok !== false) setWorksheet(true); })}
+    offline={!isFile ? () => void downloadOffline() : undefined}
+    recap={!isFile && item.type === 'lesson' && c ? () => setRecapOpen(true) : undefined}
+    duplicateTask={() => task && setCopyTask(task)}
+    suiteScriptLesson={() => openSuiteStructure('activity')}
+    suiteScriptTask={() => openSuiteStructure('task')}
+    edit={() => void changeMode('edit')}
+    asLearner={() => void changeMode('preview')}
+    paper={(on) => setSheet(on)}
+    toggleTaskList={panels.toggleLeft}
+    toggleSettings={panels.toggleRight}
+    toggleNotes={notesPane.toggle}
+    find={lessonTools.openFind}
+    replace={lessonTools.openReplace}
+    copyFormatting={lessonTools.copyFormatting}
+    applyFormatting={lessonTools.applyFormatting}
+    hasFormatting={lessonTools.hasFormatting}
+    specialCharacters={() => setCharsOpen(true)}
+    flashcards={!isFile ? () => void lessonCards() : undefined}
+    teachLive={!isFile && item.type === 'lesson' ? () => void changeMode('teach') : undefined}
+    groups={!isFile ? () => setGroupsOpen(true) : undefined}
+    differentiate={() => openTool('differentiate')}
+    insights={!isFile ? () => setInsightsOpen(true) : undefined}
+    lessonWords={() => tasks.reduce((n, t) => n + (t.id === task?.id && draft ? wordCount(draft.content) : t.content ? wordCount(t.content) : 0), 0)}
+  /> : null;
   const saveState = <span className={'save-state ' + status} role="status">{status === 'saving' ? 'Saving…' : status === 'waiting' ? 'Waiting for connection' : status === 'error' ? 'Not saved' : status === 'unsaved' ? 'Unsaved changes' : 'Saved'}{(status === 'error' || status === 'waiting') && <button type="button" className="btn small-btn" onClick={() => void flush()}>Retry save</button>}</span>;
   return (
     <ClassAvatarsContext.Provider value={classAvatars}>
@@ -1597,17 +1658,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
                   Print, PDF or Word, with an answer key
                 </span>
               </button>
-              <button role="menuitem" disabled={offlineBusy} onClick={async () => {
-                setExportOpen(false); setOfflineBusy(true);
-                try {
-                  if (await flush() === false) throw Error('Save your changes before downloading.');
-                  const {makeOfflineFile,saveOfflineFile}=await import('../offline/export');
-                  const file=await makeOfflineFile({lesson:{classId,itemId,className:c?.name||'',title:item?.title||'Lesson',topic:'',at:0,editors:{}}});
-                  saveOfflineFile(file);
-                  if(file.warnings.length) void tell('Downloaded. Some activities need an internet connection; the offline lesson lists these beside the content.');
-                } catch(e) { void tell(e instanceof Error ? e.message : 'The offline lesson could not be downloaded. Please try again.'); }
-                finally { setOfflineBusy(false); }
-              }}>Offline lesson<span className="hint" style={{display:'block'}}>Download an HTML lesson to present without internet</span></button></>}
+              <button role="menuitem" disabled={offlineBusy} onClick={() => { setExportOpen(false); void downloadOffline(); }}>Offline lesson<span className="hint" style={{display:'block'}}>Download an HTML lesson to present without internet</span></button></>}
               {/* An online lesson isn't printed: say how to print it, rather than leaving Worksheet… out unexplained. */}
               {lessonMode === 'online' && (
                 <button role="menuitem" disabled>
@@ -1646,6 +1697,9 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
         </span>
       </TopBar>}
 
+      {menuBar}
+      {lessonTools.panel}
+      {charsOpen && <SpecialChars onPick={(ch) => { taskApi?.editor.chain().focus().insertContent(ch).run(); }} onClose={() => setCharsOpen(false)} />}
       {projectQr && c && item && <JoinProjector className={c.name} classCode={c.classCode} classId={classId} lesson={{ id: itemId, title: item.title }} onClose={() => setProjectQr(false)} />}
       {popout && livePanel && createPortal(
         <div className="shell wide classes-shell live-popout-shell" style={{ ['--accent' as string]: th.accent, ['--accent-text' as string]: th.text }}>
