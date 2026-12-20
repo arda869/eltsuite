@@ -1,13 +1,14 @@
-import { NodeViewWrapper, type NodeViewProps } from '@tiptap/react';
+import { NodeViewContent, NodeViewWrapper, type NodeViewProps } from '@tiptap/react';
 import { NodeSelection, TextSelection } from '@tiptap/pm/state';
-import { useEffect, useLayoutEffect, useRef, useState, type ComponentType } from 'react';
+import { undoDepth } from '@tiptap/pm/history';
+import { useEffect, useLayoutEffect, useRef, useState, type ComponentType, type ReactElement } from 'react';
 
 // In a Collab document a question shows how it prints whenever you are not working on it. Click it
 // and its editor opens right there; click anywhere else in the document and it goes back to the
 // printed look. The printed look is drawn by the print engine itself, so it is what prints.
-// In a lesson (Classes, lesson files, the Resource Hub editor) a question always stays as its editing
-// form: the whole task shows its answers once you leave it (LessonTaskSurface), so nothing folds while
-// you work in it.
+// In a lesson (Classes, lesson files, the Resource Hub editor) the same thing happens on screen: away
+// from a question, it shows as learners see it, with its answers filled in for the teacher. Click it
+// and its form and its element bar come back. A question just added opens straight into its form.
 
 type Sheet = { css: string; html: string };
 let cssCache: Promise<string> | null = null;
@@ -56,14 +57,83 @@ if (typeof window !== 'undefined') {
 }
 
 const inCollab = (p: NodeViewProps) => !!(p.editor.view.dom as HTMLElement).closest?.('.cd-host');
+const inLesson = (p: NodeViewProps) => !!(p.editor.view.dom as HTMLElement).closest?.('.lesson-task-surface');
 
-export function withRest(View: ComponentType<NodeViewProps>, label: string) {
+// The learner's view of one question, with its answers, drawn by the same renderer learners use.
+type Screen = (content: NodeViewProps['node']) => ReactElement;
+let screenCache: Promise<Screen> | null = null;
+function screenView() {
+  // Shared parts (a board, a shared document, activities) show on their own, not live: nothing is made
+  // or joined while the teacher is only looking.
+  screenCache ??= Promise.all([import('../components/TaskRenderer'), import('../lib/questions'), import('../communicative/LocalActivity')]).then(([{ TaskRenderer }, { splitKey }, { LocalActivityMode }]) => (node: NodeViewProps['node']) => {
+    const { content, key } = splitKey({ type: 'doc', content: [node.toJSON()] }, true);
+    return <LocalActivityMode.Provider value={true}><TaskRenderer content={content} responses={{}} revealed={key} disabled teacher reviewAllParts /></LocalActivityMode.Provider>;
+  });
+  return screenCache;
+}
+
+// A part added while the teacher is working (not one that was there when the editor opened) stays
+// open until they click or type somewhere else, so it doesn't fold away as soon as it appears.
+const firstSeen = new WeakMap<object, number>();
+function useJustAdded(p: NodeViewProps, on: boolean) {
+  const [added] = useState(() => {
+    const now = Date.now();
+    const seen = firstSeen.get(p.editor) ?? (firstSeen.set(p.editor, now), now);
+    // Added by an edit: the editor's history has something in it, or the editor was open a while.
+    let edited = false;
+    try { edited = undoDepth(p.editor.state) > 0; } catch { /* no history here */ }
+    return on && (edited || now - seen > 800);
+  });
+  const [held, setHeld] = useState(added);
+  useEffect(() => {
+    if (!held) return;
+    const leave = (e: Event) => {
+      const pos = p.getPos();
+      const dom = typeof pos === 'number' ? p.editor.view.nodeDOM(pos) : null;
+      // Its element bar and settings belong to it: working there keeps it open.
+      if ((e.target as Element | null)?.closest?.('.el-bar, .el-panel')) return;
+      if (!(dom instanceof Element && dom.contains(e.target as Node))) setHeld(false);
+    };
+    const t = window.setTimeout(() => { document.addEventListener('mousedown', leave, true); document.addEventListener('keydown', leave, true); }, 0);
+    return () => { window.clearTimeout(t); document.removeEventListener('mousedown', leave, true); document.removeEventListener('keydown', leave, true); };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [held]);
+  return held;
+}
+
+// Is the editor's cursor or selection somewhere inside this node?
+function useInside(p: NodeViewProps, on: boolean) {
+  const [inside, setInside] = useState(true);
+  useEffect(() => {
+    if (!on) return;
+    const check = () => {
+      const pos = p.getPos();
+      if (typeof pos !== 'number') return;
+      const { from, to } = p.editor.state.selection;
+      setInside(from >= pos && to <= pos + p.node.nodeSize);
+    };
+    check();
+    p.editor.on('selectionUpdate', check);
+    p.editor.on('update', check);
+    return () => { p.editor.off('selectionUpdate', check); p.editor.off('update', check); };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [on, p.editor, p.node]);
+  return inside;
+}
+
+/** A question block that rests as learners see it. `holdsContent`: the block has text of its own
+ * (Random pick's cards), which stays in the page, hidden, while it rests. */
+export function withRest(View: ComponentType<NodeViewProps>, label: string, { holdsContent = false }: { holdsContent?: boolean } = {}) {
   return function Resting(p: NodeViewProps) {
     const [focus, setFocus] = useState(false);
     const [sheet, setSheet] = useState<Sheet | null>(null);
+    const [screen, setScreen] = useState<Screen | null>(null);
     const collab = inCollab(p);
-    const away = collab && !p.selected && !focus;
-    const at = useRef<{ x: number; y: number } | null>(null);
+    const lesson = !collab && p.editor.isEditable && inLesson(p);
+    const inside = useInside(p, lesson);
+    const justAdded = useJustAdded(p, lesson);
+    const away = (collab && !p.selected && !focus) || (lesson && !p.selected && !focus && !inside && !justAdded);
+    const at = useRef<{ x: number; y: number; text: string } | null>(null);
     // Wait for the mouse button to come up before the editor folds away, so the page doesn't move
     // under a click that is still going on.
     const [resting, setResting] = useState(away);
@@ -80,16 +150,24 @@ export function withRest(View: ComponentType<NodeViewProps>, label: string) {
     useEffect(() => {
       if (!resting) return;
       let live = true;
-      void paperOf(p.node).then((s) => live && setSheet(s)).catch(() => live && setSheet(null));
+      if (lesson) void screenView().then((v) => live && setScreen(() => v)).catch(() => live && setScreen(null));
+      else void paperOf(p.node).then((s) => live && setSheet(s)).catch(() => live && setSheet(null));
       return () => { live = false; };
-    }, [resting, p.node]);
-    // Back in its editor: put the cursor where the teacher clicked.
+    }, [resting, p.node, lesson]);
+    // Back in its editor: put the cursor (or the focus) where the teacher clicked.
     useEffect(() => {
       const point = at.current;
       if (resting || !point) return;
       at.current = null;
       requestAnimationFrame(() => {
         const pos = p.getPos();
+        const dom = typeof pos === 'number' ? p.editor.view.nodeDOM(pos) : null;
+        // The field holding the words that were clicked, else the first field.
+        if (dom instanceof HTMLElement) {
+          const fields = [...dom.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('input:not([type=checkbox]):not([type=radio]), textarea')];
+          const field = (point.text && fields.find((f) => f.value.trim() === point.text)) || (point.text && fields.find((f) => f.value.includes(point.text)));
+          if (field) { field.focus(); field.setSelectionRange(field.value.length, field.value.length); return; }
+        }
         const hit = p.editor.view.posAtCoords({ left: point.x, top: point.y });
         if (!hit || typeof pos !== 'number' || hit.pos <= pos || hit.pos >= pos + p.node.nodeSize) return;
         try { p.editor.view.dispatch(p.editor.state.tr.setSelection(TextSelection.create(p.editor.state.doc, hit.pos))); p.editor.view.focus(); } catch { /* keep the node selected */ }
@@ -98,7 +176,7 @@ export function withRest(View: ComponentType<NodeViewProps>, label: string) {
     }, [resting]);
     // Typing in one of its fields keeps the editor open even when the document's selection moves.
     useEffect(() => {
-      if (!collab) return;
+      if (!collab && !lesson) return;
       const on = () => {
         const pos = p.getPos();
         const dom = typeof pos === 'number' ? p.editor.view.nodeDOM(pos) : null;
@@ -109,8 +187,8 @@ export function withRest(View: ComponentType<NodeViewProps>, label: string) {
       document.addEventListener('focusout', off);
       return () => { document.removeEventListener('focusin', on); document.removeEventListener('focusout', off); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [collab]);
-    if (!resting || !sheet) {
+    }, [collab, lesson]);
+    if (!resting || (lesson ? !screen : !sheet)) {
       return <View {...p} />;
     }
     const open = () => {
@@ -119,17 +197,19 @@ export function withRest(View: ComponentType<NodeViewProps>, label: string) {
       p.editor.view.dispatch(p.editor.state.tr.setSelection(NodeSelection.create(p.editor.state.doc, pos)));
     };
     return (
-      <NodeViewWrapper className="ar-rest" contentEditable={false} data-drag-handle="">
+      <NodeViewWrapper className={'ar-rest' + (lesson ? ' ar-lesson' : '')} contentEditable={false} data-drag-handle="">
         <div
           role={p.editor.isEditable ? 'button' : undefined}
           tabIndex={p.editor.isEditable ? 0 : undefined}
           aria-label={p.editor.isEditable ? `${label}. Click to change it` : label}
           data-tip={p.editor.isEditable ? 'Click to change' : undefined}
-          onMouseDown={(e) => { if (p.editor.isEditable) { e.preventDefault(); at.current = { x: e.clientX, y: e.clientY }; open(); } }}
+          onMouseDown={(e) => { if (p.editor.isEditable) { e.preventDefault(); const words = [...e.currentTarget.querySelectorAll('.ar-screen *')].find((n) => { if (n.children.length || !n.textContent?.trim()) return false; const r = n.getBoundingClientRect(); return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; });
+              at.current = { x: e.clientX, y: e.clientY, text: words?.textContent?.trim() ?? '' }; open(); } }}
           onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } }}
         >
-          <Paper sheet={sheet} />
+          {lesson && screen ? <div className="ar-screen" aria-hidden="true">{screen(p.node)}</div> : sheet && <Paper sheet={sheet} />}
         </div>
+        {holdsContent && <NodeViewContent className="ar-held" hidden />}
       </NodeViewWrapper>
     );
   };

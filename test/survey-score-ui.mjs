@@ -88,6 +88,8 @@ try {
   await t.goto(`${BASE}/class/${d.classId}/lesson/${d.itemId}?as=teacher`);
   await t.getByRole('button', { name: new RegExp('Are you a planner\\?(?:$|\\s)') }).first().click();
   await t.getByRole('button', { name: 'Edit task', exact: true }).click();
+  // Away from the cursor it shows as learners see it; clicking it opens its form.
+  await t.getByRole('button', { name: 'Survey. Click to change it', exact: true }).first().click();
   const node = t.locator('.sv-node').first();
   await node.waitFor();
   // Its name is in its bar and “Score the answers” in its Settings.
@@ -145,7 +147,7 @@ try {
   await shot(t, '4.18-questionnaire-gallery');
   await gallery.locator('.gallery-card:has([data-preview="survey-scored"])').click();
   await gallery.waitFor({ state: 'detached' });
-  const added = t.locator('.sv-node').nth(1);
+  const added = t.locator('.sv-node').last();
   await added.getByRole('region', { name: 'What the score means' }).click({ position: { x: 4, y: 4 } });
   await t.locator('.el-bar .el-name').getByText('Scored questionnaire', { exact: true }).waitFor();
   assert.equal(await added.locator('.sv-range').count(), 3, 'a new scored questionnaire starts with three ranges to name');

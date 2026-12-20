@@ -223,7 +223,7 @@ const J = {
     if (!editing.length || editing.join() !== resting.join()) throw Error(`Dialogue lines changed size on click-out: ${editing} while editing, ${resting} after.`);
     return s;
   },
-  'Mind maps branch at any depth, choices are typed where they are, and task parts stay editable in a lesson': async b => {
+  'Mind maps branch at any depth, choices are typed where they are, and task parts show their answers until you click them': async b => {
     const s = await session(b);
     const { classId, itemId } = s.demo;
     await s.p.evaluate(({ c, item }) => {
@@ -277,15 +277,17 @@ const J = {
     if (await s.p.locator('.choice-pop [aria-label^="Option"], .el-panel [aria-label^="Option"]').count()) throw Error('The choice panel should hold settings only, not the options.');
     await s.p.keyboard.press('Escape');
 
-    // In a lesson, matching stays as its editing form while you work elsewhere in the task: nothing folds away.
+    // Matching rests as the learner sees it, with the answers, until you click into it.
     // The question and its options are one paragraph: click its first words, not its middle.
     await s.p.getByText('Which sentence talks about an experience?').click({ position: { x: 8, y: 8 } });
     if (await s.p.locator('.choice-pop').count()) throw Error('Clicking out of the choices should close their settings.');
-    await s.p.waitForTimeout(300);
-    if (await s.p.locator('.frame-body .ar-rest').count()) throw Error('A task part should stay as its editing form in the lesson editor.');
+    const resting = s.p.locator('.ar-lesson').first();
+    await resting.waitFor();
+    if (!await resting.locator('.ar-screen').count()) throw Error('A task part you are not working in should show as the learner sees it.');
+    const never = resting.getByText('never', { exact: true }).first();
+    const nb = await never.boundingBox();
+    await s.p.mouse.click(nb.x + nb.width / 2, nb.y + nb.height / 2);
     // Each side is a card-editor field (words with their marks): the caret goes into the side clicked.
-    const never = s.p.locator('.frame-body .cf.match-in .instr-editor').filter({ hasText: /^\s*never\s*$/ }).first();
-    await never.click();
     await s.p.waitForFunction(() => document.activeElement?.closest('.cf.match-in .instr-editor')?.textContent?.trim() === 'never');
     return s;
   },
@@ -526,7 +528,7 @@ const J = {
     if (await s.p.getByText('Add the first task', { exact: true }).count()) throw Error('The old empty lesson screen still shows.');
     if (await s.p.locator('.task-list .task-row').count() !== 1) throw Error('A blank lesson does not open with exactly one task.');
     for (const card of ['Paste from an AI chat', 'From another lesson', 'From the Resource Hub']) if (!await s.p.locator('.lesson-start__card').filter({ hasText: card }).count()) throw Error('Missing way to start: ' + card);
-    for (const pill of ['Gap fill', 'Multiple choice', 'Matching', 'Reading text', 'Speaking prompt', 'Find someone who']) if (!await s.p.locator('.lesson-start__pill').filter({ hasText: pill }).count()) throw Error('Missing quick element: ' + pill);
+    for (const pill of ['Gap', 'Multiple choice', 'Matching', 'Reading text', 'Speaking prompt', 'Find someone who']) if (!await s.p.locator('.lesson-start__pill').filter({ hasText: pill }).count()) throw Error('Missing quick element: ' + pill);
     // The options sit right under the task, in the place it will fill.
     const [editor, start] = await Promise.all([s.p.locator('.frame-body .ProseMirror').first().boundingBox(), s.p.locator('.lesson-start').boundingBox()]);
     if (!editor || !start || start.y > editor.y + editor.height + 48 || start.y + 120 > 900) throw Error('The ways to start are not under the task.');
@@ -607,7 +609,7 @@ const J = {
     const title = await s.p.getByRole('textbox', { name: 'Task title' }).boundingBox();
     if (!title || title.width < 60) throw Error('The empty task title cannot be seen.');
     if (!await s.p.locator('.lesson-start__card').filter({ hasText: 'Paste from an AI chat' }).count()) throw Error('The SuiteScript way to start is missing in lesson files.');
-    await s.p.locator('.lesson-start__pill').filter({ hasText: 'Gap fill' }).click();
+    await s.p.locator('.lesson-start__pill').filter({ hasText: /^Gap$/ }).click();
     await s.p.locator('.lesson-file-shell .frame-body .gap-node').first().waitFor();
     return s;
   },
@@ -1420,7 +1422,7 @@ const J = {
     const qOutline=await questionSearch.evaluate(el=>({width:getComputedStyle(el).outlineWidth,style:getComputedStyle(el).outlineStyle,focus:document.activeElement===el}));
     if(qOutline.style!=='none'||!qOutline.focus)throw Error('The search should have focus, with one focus ring: '+JSON.stringify(qOutline));
     await questionSearch.fill('Gap fill');
-    await questions.getByRole('option',{name:'Add gap fill',exact:true}).click();
+    await questions.getByRole('option',{name:'Add gap',exact:true}).click();
     await s.p.locator('.task-editor .gap-node').first().waitFor();
     await s.p.locator('.task-editor .tb-add').first().click();
     const gallery=s.p.getByRole('dialog',{name:'Add to the task',exact:true});
@@ -1444,7 +1446,7 @@ const J = {
     await s.p.getByRole('button',{name:'Questions',exact:true}).click();
     const inlineQuestions=s.p.getByRole('dialog',{name:'Add to the task',exact:true});
     await inlineQuestions.getByRole('searchbox',{name:'Search what you can add',exact:true}).fill('Gap fill');
-    await inlineQuestions.getByRole('option',{name:'Add gap fill',exact:true}).click();
+    await inlineQuestions.getByRole('option',{name:'Add gap',exact:true}).click();
     await caption.locator('.gap-node').waitFor();
     await s.p.locator('.task-editor .pic-node').last().screenshot({path:'outputs/picture-description-preview.png'});
     await s.p.waitForFunction(()=>JSON.stringify(localStorage.getItem('mockfs')).includes('The shapes are a red circle and'),null,{timeout:30000});

@@ -64,3 +64,6 @@
 /* Random pick keeps its own insides; its name, Show as and Delete move to the bar. */
 .ProseMirror.has-el-bar .pick-node > .pick-tools { display: none; }
 .el-panel .ap-chip { box-sizing: border-box; height: 36px; }
+/* A new element that can start another way: “Start as” and the ways, until it is changed. */
+.el-bar .el-start { flex: none; display: inline-flex; align-items: center; gap: 4px; }
+.el-bar .el-start-l { font-size: 12px; color: var(--muted); }

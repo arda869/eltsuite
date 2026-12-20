@@ -73,16 +73,19 @@ try {
   await t.getByRole('button', { name: new RegExp('What time is it\\?(?:$|\\s)') }).first().click();
   // The task opens as learners see it; “Edit task” opens it for editing.
   await t.getByRole('button', { name: 'Edit task', exact: true }).click();
-  await t.locator('.ck-node').nth(2).waitFor();
-  const answer = t.getByLabel('Answer time', { exact: true }).nth(1);
+  // Away from the cursor each clock shows as learners see it; clicking the third opens its form.
+  await t.getByRole('button', { name: 'Clock. Click to change it', exact: true }).nth(2).click();
+  const open = t.locator('.ck-node').first();
+  await open.waitFor();
+  const answer = open.getByLabel('Answer time', { exact: true });
   assert.equal(await answer.inputValue(), '', 'no answer yet');
-  await t.locator('.ck-node').nth(2).getByText('No answer yet. Learners’ times won’t be marked.').waitFor();
+  await open.getByText('No answer yet. Learners’ times won’t be marked.').waitFor();
   await answer.fill('8:40');
-  await t.locator('.ck-node').nth(2).getByText('twenty to nine', { exact: true }).waitFor();
+  await open.getByText('twenty to nine', { exact: true }).waitFor();
   // The answer clock's hands can be moved too: one step on with the keyboard makes quarter to nine.
-  await t.locator('.ck-node').nth(2).getByRole('slider', { name: 'Answer clock: minute hand' }).focus();
+  await open.getByRole('slider', { name: 'Answer clock: minute hand' }).focus();
   await t.keyboard.press('ArrowRight');
-  await t.locator('.ck-node').nth(2).getByText('quarter to nine', { exact: true }).waitFor();
+  await open.getByText('quarter to nine', { exact: true }).waitFor();
   // The typed time follows the hands (it updates just after the words, so wait for it).
   await answer.evaluate(el => new Promise((done, fail) => { const end = Date.now() + 10000; const poll = () => el.value === '8:45' ? done() : Date.now() > end ? fail(new Error(`The answer box shows ${el.value}`)) : setTimeout(poll, 50); poll(); }));
   assert.equal(await answer.inputValue(), '8:45');
@@ -90,34 +93,32 @@ try {
   const saved = await stored();
   assert.deepEqual(saved.key['ck-quarter'], { kind: 'clock', answer: '8:45' });
   assert.equal(/"answer":"\d/.test(JSON.stringify(saved.task.content)), false, 'the saved task carries no answer for learners');
-  await t.locator('.ck-node').nth(1).scrollIntoViewIfNeeded(); await t.waitForTimeout(300);
+  await open.scrollIntoViewIfNeeded(); await t.waitForTimeout(300);
   await shot(t, '4.16-clock-editor');
   pass('4.16 the teacher adds an answer key, by typing the time or moving the hands');
 
-  // The Add window offers both: a clock to read, and Set the time.
+  // The Add window has one Clock; Set the time is a way to start it, which search still finds.
   current = 'gallery';
   await t.locator('.task-editor .ProseMirror > p').last().click();
   await t.locator('.task-editor .tb-add').click();
   const gallery = t.getByRole('dialog', { name: 'Add to the task', exact: true });
-  // Look-alikes are one card with kinds (SOW-016): Clock, with Show a time and Set the time on its own page.
-  await gallery.getByRole('searchbox', { name: 'Search what you can add' }).fill('clock');
-  await gallery.getByRole('option', { name: 'Add clock', exact: true }).waitFor();
-  await gallery.getByRole('searchbox', { name: 'Search what you can add' }).fill('');
   await gallery.getByRole('tab', { name: 'Pictures and diagrams', exact: true }).click();
-  await gallery.getByRole('button', { name: 'Clock: choose from 2 kinds', exact: true }).click();
-  await gallery.locator('.gallery-card:has([data-preview="clock"])').waitFor();
   await gallery.locator('.gallery-card:has([data-preview="clock-show"])').waitFor();
+  if (await gallery.locator('.gallery-card:has([data-preview="clock"])').count()) throw Error('Set the time is still its own entry in the Add window.');
   await t.waitForTimeout(300);
   await shot(t, '4.16-clock-gallery');
-  await gallery.locator('.gallery-card:has([data-preview="clock"])').click();
+  await gallery.getByRole('searchbox', { name: 'Search what you can add' }).fill('clock');
+  await gallery.getByRole('option', { name: 'Add clock', exact: true }).waitFor();
+  await gallery.getByRole('searchbox', { name: 'Search what you can add' }).fill('set the time');
+  await gallery.getByRole('option', { name: /^Add clock · set the time/ }).first().click();
   await gallery.waitFor({ state: 'detached' });
   // Its name and Delete are in its element bar (the ⋯ menu).
-  await t.locator('.ck-node').nth(3).getByText('No answer yet. Learners’ times won’t be marked.').waitFor();
-  await t.locator('.ck-node').nth(3).click({ position: { x: 4, y: 4 } });
+  await t.locator('.ck-node').last().getByText('No answer yet. Learners’ times won’t be marked.').waitFor();
+  await t.locator('.ck-node').last().click({ position: { x: 4, y: 4 } });
   await t.locator('.el-bar .el-name').getByText('Set the time', { exact: true }).waitFor();
   await t.locator('.el-bar .el-more').click();
   await t.getByRole('menuitem', { name: 'Delete', exact: true }).click();
-  await t.locator('.ck-node').nth(3).waitFor({ state: 'detached' });
+  await t.locator('.task-editor .ck-node, .task-editor .ar-rest').nth(3).waitFor({ state: 'detached' });
   await t.waitForFunction(({ classId, itemId, taskId }) => JSON.stringify(JSON.parse(localStorage.getItem('mockfs'))[`classes/${classId}/items/${itemId}/tasks/${taskId}`].content).split('"type":"clock"').length === 4, d);
   pass('4.16 the Add window has the clock and Set the time, and adds one to the task');
 

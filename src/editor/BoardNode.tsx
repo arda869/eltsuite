@@ -4,6 +4,7 @@ import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tip
 import { newId } from '../lib/tasks';
 import { Board, type BoardAttrs } from '../components/Board';
 import { registerElement } from './elementKinds';
+import { withRest } from './AtRest';
 
 // Message board or post-it wall: learners post live, the class sees it straight away.
 
@@ -52,7 +53,7 @@ export const BoardNode = Node.create({
   }),
   parseHTML: () => [{ tag: 'div[data-board]' }],
   renderHTML: ({ HTMLAttributes }) => ['div', mergeAttributes(HTMLAttributes, { 'data-board': '' })],
-  addNodeView: () => ReactNodeViewRenderer(BoardView),
+  addNodeView: () => ReactNodeViewRenderer(withRest(BoardView, 'Message board')),
 });
 
 export const newBoard = (mode: 'board' | 'postits' = 'board') => ({ type: 'board', attrs: { id: newId(), mode, prompt: '', replies: true, reactions: true, anonymous: false } });

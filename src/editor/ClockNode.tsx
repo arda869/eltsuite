@@ -9,6 +9,7 @@ import './clock.css';
 import { registerElement } from './elementKinds';
 import { RichAttrField } from './RichAttrField';
 import { AttrWords } from '../communicative/richText';
+import { withRest } from './AtRest';
 
 // The clock (4.16): an analogue clock that shows a time, or a "Set the time" question where
 // learners move the hands. The hour hand moves with the minutes, as on a real clock.
@@ -183,13 +184,14 @@ export const ClockNode = Node.create({
   addAttributes: () => ({ ...Object.fromEntries(Object.entries(newClockAttrs('set')).map(([k, v]) => [k, { default: v }])), id: { default: null } }),
   parseHTML: () => [{ tag: 'div[data-clock]' }],
   renderHTML: ({ HTMLAttributes }) => ['div', mergeAttributes(HTMLAttributes, { 'data-clock': '' })],
-  addNodeView: () => ReactNodeViewRenderer(ClockView),
+  addNodeView: () => ReactNodeViewRenderer(withRest(ClockView, 'Clock')),
 });
 
 /** A new clock: "show" for a clock to read, "set" for a Set the time question. */
 export const newClock = (mode: ClockMode) => ({ type: 'clock', attrs: { ...newClockAttrs(mode), id: 'ck' + newId() } });
 
 registerElement('clock', {
+  ownStart: true,
   name: (n) => (clockAttrs(n.attrs).mode === 'set' ? 'Set the time' : 'Clock'),
   choices: ({ node, update }) => {
     const a = clockAttrs(node.attrs);

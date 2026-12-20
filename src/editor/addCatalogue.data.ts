@@ -99,7 +99,7 @@ export const CARD_DATA: AddCardData[] = [
  {
   "id": "gap-fill",
   "group": "questions",
-  "name": "Gap fill",
+  "name": "Gap",
   "line": "Learners fill the gaps, by typing or from a word bank.",
   "who": "",
   "paper": "",
@@ -114,9 +114,15 @@ export const CARD_DATA: AddCardData[] = [
    "letters",
    "spelling",
    "stem",
-   "Use of English"
+   "Use of English",
+   "gap fill",
+   "letter gaps",
+   "word formation"
   ],
-  "old": [],
+  "old": [
+   "Gap",
+   "Letter gaps"
+  ],
   "kinds": [
    {
     "key": "gap",
@@ -137,12 +143,14 @@ export const CARD_DATA: AddCardData[] = [
    {
     "key": "lettergap",
     "name": "One line per letter",
-    "line": "A short line for each letter shows how long the word is."
+    "line": "A short line for each letter shows how long the word is.",
+    "startAs": "gap"
    },
    {
     "key": "wordform",
     "name": "Word formation",
-    "line": "Learners change the word in capitals to fit the gap."
+    "line": "Learners change the word in capitals to fit the gap.",
+    "startAs": "gap"
    }
   ]
  },
@@ -160,9 +168,17 @@ export const CARD_DATA: AddCardData[] = [
    "choose",
    "circle",
    "drop-down",
-   "quiz"
+   "quiz",
+   "true or false",
+   "T/F",
+   "yes or no",
+   "not given",
+   "doesn’t say",
+   "statements"
   ],
-  "old": [],
+  "old": [
+   "True or false"
+  ],
   "kinds": [
    {
     "key": "radio",
@@ -173,35 +189,18 @@ export const CARD_DATA: AddCardData[] = [
     "key": "dropdown",
     "name": "In the sentence",
     "line": "Options inside the sentence: go, goes or going."
-   }
-  ]
- },
- {
-  "id": "true-or-false",
-  "group": "questions",
-  "name": "True or false",
-  "line": "Learners decide if each statement is true or false.",
-  "who": "",
-  "paper": "",
-  "onPaper": "As on screen.",
-  "words": [
-   "T/F",
-   "yes or no",
-   "not given",
-   "doesn’t say",
-   "statements"
-  ],
-  "old": [],
-  "kinds": [
+   },
    {
     "key": "truefalse",
     "name": "True or false",
-    "line": "A statement with True and False after it."
+    "line": "A statement with True and False after it.",
+    "startAs": "radio"
    },
    {
     "key": "notgiven",
     "name": "True, false or not given",
-    "line": "A third choice, for reading tasks."
+    "line": "A third choice, for reading tasks.",
+    "startAs": "radio"
    }
   ]
  },
@@ -1573,32 +1572,38 @@ export const CARD_DATA: AddCardData[] = [
    {
     "key": "flash-flip",
     "name": "Flip",
-    "line": "Learners turn each card and say if they know it."
+    "line": "Learners turn each card and say if they know it.",
+    "startAs": "flashdeck"
    },
    {
     "key": "flash-learn",
     "name": "Learn",
-    "line": "Choice first, then writing. Hard cards come back sooner."
+    "line": "Choice first, then writing. Hard cards come back sooner.",
+    "startAs": "flashdeck"
    },
    {
     "key": "flash-write",
     "name": "Write",
-    "line": "Learners type the answer for each card."
+    "line": "Learners type the answer for each card.",
+    "startAs": "flashdeck"
    },
    {
     "key": "flash-spell",
     "name": "Spell",
-    "line": "Learners hear the word and type it."
+    "line": "Learners hear the word and type it.",
+    "startAs": "flashdeck"
    },
    {
     "key": "flash-match",
     "name": "Match",
-    "line": "Learners pair the cards against the clock."
+    "line": "Learners pair the cards against the clock.",
+    "startAs": "flashdeck"
    },
    {
     "key": "flash-test",
     "name": "Test",
-    "line": "A short test made from the set."
+    "line": "A short test made from the set.",
+    "startAs": "flashdeck"
    },
    {
     "key": "",
@@ -1844,7 +1849,8 @@ export const CARD_DATA: AddCardData[] = [
    {
     "key": "panels-bubbles",
     "name": "With speech bubbles",
-    "line": "A speech bubble each, and a line for the learner’s reply."
+    "line": "A speech bubble each, and a line for the learner’s reply.",
+    "startAs": "panels"
    }
   ]
  },
@@ -1911,7 +1917,9 @@ export const CARD_DATA: AddCardData[] = [
    "week",
    "appointment",
    "arrange a meeting",
-   "dates"
+   "dates",
+   "calendar question",
+   "find a time together"
   ],
   "old": [
    "Calendar question"
@@ -1925,7 +1933,8 @@ export const CARD_DATA: AddCardData[] = [
    {
     "key": "calendar-q",
     "name": "Learners fill it in",
-    "line": "Learners add times or events. The app can check them."
+    "line": "Learners add times or events. The app can check them.",
+    "startAs": "calendar"
    },
    {
     "key": "calendar-pair",
@@ -1935,7 +1944,8 @@ export const CARD_DATA: AddCardData[] = [
      "find a time",
      "free time",
      "arrange a meeting"
-    ]
+    ],
+    "startAs": "calendar"
    }
   ]
  },
@@ -2124,7 +2134,8 @@ export const CARD_DATA: AddCardData[] = [
   "words": [
    "time",
    "telling the time",
-   "clock face"
+   "clock face",
+   "set the time"
   ],
   "old": [],
   "kinds": [
@@ -2136,69 +2147,8 @@ export const CARD_DATA: AddCardData[] = [
    {
     "key": "clock",
     "name": "Set the time",
-    "line": "Learners move the hands and send their time."
-   }
-  ]
- },
- {
-  "id": "lesson-aims",
-  "group": "boxes",
-  "name": "Lesson aims",
-  "line": "Learners see what they will do in this lesson.",
-  "who": "",
-  "paper": "",
-  "onPaper": "As on screen.",
-  "words": [
-   "objectives",
-   "aims",
-   "goals",
-   "can-do",
-   "in this lesson you will"
-  ],
-  "old": [],
-  "kinds": [
-   {
-    "key": "b-aims",
-    "name": "Lesson aims",
-    "line": "Learners see what they will do in this lesson."
-   }
-  ]
- },
- {
-  "id": "grammar-box",
-  "group": "boxes",
-  "name": "Grammar box",
-  "line": "Learners see a rule, a pattern or a mistake to avoid.",
-  "who": "",
-  "paper": "",
-  "onPaper": "As on screen.",
-  "words": [
-   "rule",
-   "grammar",
-   "form",
-   "guided discovery",
-   "common mistake",
-   "language focus",
-   "remember",
-   "notice",
-   "watch out"
-  ],
-  "old": [],
-  "kinds": [
-   {
-    "key": "b-rule",
-    "name": "Remember",
-    "line": "A short rule with its form."
-   },
-   {
-    "key": "b-notice",
-    "name": "Notice",
-    "line": "Examples and a question. The answer is behind a button."
-   },
-   {
-    "key": "b-watch",
-    "name": "Watch out",
-    "line": "A common mistake crossed out, with the right form."
+    "line": "Learners move the hands and send their time.",
+    "startAs": "clock-show"
    }
   ]
  },
@@ -2206,7 +2156,7 @@ export const CARD_DATA: AddCardData[] = [
   "id": "information-box",
   "group": "boxes",
   "name": "Information box",
-  "line": "Learners see useful language, a tip or a fact in a box.",
+  "line": "Learners see a rule, a tip or useful language in a box.",
   "who": "",
   "paper": "",
   "onPaper": "As on screen.",
@@ -2219,10 +2169,29 @@ export const CARD_DATA: AddCardData[] = [
    "functional language",
    "exam tip",
    "culture",
-   "fact"
+   "fact",
+   "objectives",
+   "aims",
+   "goals",
+   "can-do",
+   "in this lesson you will",
+   "rule",
+   "grammar",
+   "form",
+   "guided discovery",
+   "common mistake",
+   "language focus",
+   "remember",
+   "notice",
+   "watch out",
+   "lesson aims",
+   "grammar box",
+   "information box"
   ],
   "old": [
-   "Callout"
+   "Callout",
+   "Lesson aims",
+   "Grammar box"
   ],
   "kinds": [
    {
@@ -2233,22 +2202,50 @@ export const CARD_DATA: AddCardData[] = [
    {
     "key": "b-useful",
     "name": "Useful language",
-    "line": "Phrases grouped by what they do."
+    "line": "Phrases grouped by what they do.",
+    "startAs": "info"
    },
    {
     "key": "b-tip",
     "name": "Tip",
-    "line": "A study, exam or learning tip."
+    "line": "A study, exam or learning tip.",
+    "startAs": "info"
    },
    {
     "key": "b-didyouknow",
     "name": "Did you know?",
-    "line": "A fact or a note about culture."
+    "line": "A fact or a note about culture.",
+    "startAs": "info"
    },
    {
     "key": "b-note",
     "name": "Note paper",
-    "line": "A sticky note for examples or a list."
+    "line": "A sticky note for examples or a list.",
+    "startAs": "info"
+   },
+   {
+    "key": "b-aims",
+    "name": "Lesson aims",
+    "line": "Learners see what they will do in this lesson.",
+    "startAs": "info"
+   },
+   {
+    "key": "b-rule",
+    "name": "Remember",
+    "line": "A short rule with its form.",
+    "startAs": "info"
+   },
+   {
+    "key": "b-notice",
+    "name": "Notice",
+    "line": "Examples and a question. The answer is behind a button.",
+    "startAs": "info"
+   },
+   {
+    "key": "b-watch",
+    "name": "Watch out",
+    "line": "A common mistake crossed out, with the right form.",
+    "startAs": "info"
    }
   ]
  },
@@ -3129,7 +3126,7 @@ export const GOTO_DATA: AddGoToData[] = [
 
 export const EVERYDAY_DATA: Record<'lesson' | 'document', string[]> = {
  "lesson": [
-  "Gap fill",
+  "Gap",
   "Multiple choice",
   "Matching",
   "Reading text",
@@ -3146,6 +3143,6 @@ export const EVERYDAY_DATA: Record<'lesson' | 'document', string[]> = {
   "Information box",
   "Reading text",
   "Web link",
-  "Gap fill"
+  "Gap"
  ]
 };

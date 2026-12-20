@@ -22,6 +22,7 @@ import { PIC_QUALITY, shrinkPicture as shrink, type PicQuality } from '../lib/pi
 import { pairedCrosswordFromWords } from '../communicative/TeamGameSettings';
 import { registerElement } from './elementKinds';
 import { ElementPanel, PNotes } from './ElementPanel';
+import { withRest } from './AtRest';
 export { PIC_QUALITY, preparePicture } from '../lib/picturePrepare';
 export type { PicQuality } from '../lib/picturePrepare';
 
@@ -712,7 +713,7 @@ export const PackNode = Node.create({
   addAttributes: () => ({ id: { default: null }, kind: { default: 'fix' }, data: { default: null }, hint: { default: '' }, feedback: { default: '' }, example: { default: false } }),
   parseHTML: () => [{ tag: 'div[data-pq]' }],
   renderHTML: ({ HTMLAttributes }) => ['div', mergeAttributes(HTMLAttributes, { 'data-pq': '' })],
-  addNodeView: () => ReactNodeViewRenderer(PackView),
+  addNodeView: () => ReactNodeViewRenderer(withRest(PackView, 'Question')),
 });
 
 export const newPack = (kind: PackKind) => ({ type: 'pq', attrs: { id: newId(), kind, data: newPackData(kind) } });

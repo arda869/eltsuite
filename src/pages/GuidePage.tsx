@@ -636,7 +636,7 @@ function Lessons() {
 type El = { k: string; g: string; h: string; learners: string; mark: 'auto' | 'you' | 'show'; view: () => JSX.Element };
 const SLASH: El[] = [
   {
-    k: 'Gap fill', g: 'Questions', h: 'A blank inside a sentence', mark: 'auto',
+    k: 'Gap', g: 'Questions', h: 'A blank inside a sentence', mark: 'auto',
     learners: 'Type the missing word. A hint in brackets can say which verb or word to use.',
     view: () => (
       <p className="gu-el-p">1. She <span className="gu-el-gap">has lived</span> (live) here since 2019.<br />2. We <span className="gu-el-gap" /> (never / try) sushi.</p>
@@ -847,7 +847,7 @@ export function GapFill() {
   const key = [['has lived', "'s lived"], ['have never been']];
   const ok = a.map((v, i) => key[i].includes(norm(v)));
   return (
-    <Try title="Gap fill: put the verb in the present perfect">
+    <Try title="Gap: put the verb in the present perfect">
       <p className="gu-q">
         1. Maria <input className="gu-gap" value={a[0]} onChange={(e) => setA([e.target.value, a[1]])} aria-label="Gap 1" /> <Mark ok={ok[0]} show={shown} /> (live) in London since 2019.
       </p>

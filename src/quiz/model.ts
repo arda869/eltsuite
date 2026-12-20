@@ -26,7 +26,7 @@ export const KINDS: { id: SlideKind; name: string; about: string }[] = [
   { id: 'truefalse', name: 'True or false', about: 'A statement. Learners say if it’s true.' },
   { id: 'type', name: 'Type the answer', about: 'Learners type a word or phrase. Add every answer you accept.' },
   { id: 'poll', name: 'Poll', about: 'An opinion question. No right answer and no points.' },
-  { id: 'task', name: 'Any class question', about: 'Gap fill, matching, word order, drag and drop and every other marked question from your lessons.' },
+  { id: 'task', name: 'Any class question', about: 'Gaps, matching, word order, drag and drop and every other marked question from your lessons.' },
 ];
 export const MAX_SLIDES = 100;
 export const MAX_OPTIONS = 6;

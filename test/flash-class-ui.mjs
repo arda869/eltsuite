@@ -579,14 +579,17 @@ const cases = {
     await editor.click();
     await editor.press(await s.p.evaluate(() => navigator.platform.startsWith('Mac') ? 'Meta+ArrowDown' : 'Control+End'));
     await s.p.locator('.task-editor .tb-add').first().click();
-    // The Add window (SOW-016): Flashcards is one card in Words and pronunciation, with its ways as kinds.
+    // The Add window (SOW-016): Flashcards is one card in Words and pronunciation. Its ways are
+    // ways to start it (Start as in its bar), so only the race is a kind of its own.
     const add = s.p.getByRole('dialog', { name: 'Add to the task', exact: true });
     await add.getByRole('tab', { name: 'Words and pronunciation', exact: true }).click();
-    await add.getByRole('button', { name: 'Flashcards: choose from 8 kinds', exact: true }).click();
+    await add.getByRole('button', { name: 'Flashcards: choose from 2 kinds', exact: true }).click();
     const titles = await add.locator('.gallery-card').evaluateAll((cards) => cards.map((c) => c.getAttribute('aria-label')));
-    assert.deepEqual(titles, ['Add flashcards · choose a set', 'Add flashcards · flip', 'Add flashcards · learn', 'Add flashcards · write', 'Add flashcards · spell', 'Add flashcards · match', 'Add flashcards · test', 'Add flashcards · flashcards race']);
+    assert.deepEqual(titles, ['Add flashcards · choose a set', 'Add flashcards · flashcards race']);
     await shot(s.p, '3.03-flashcards-group-in-add-to-the-task');
-    await add.getByRole('button', { name: 'Add flashcards · match', exact: true }).click();
+    // Search still finds each way by its name.
+    await add.getByRole('searchbox', { name: 'Search what you can add' }).fill('flashcards match');
+    await add.getByRole('option', { name: 'Add flashcards · match', exact: true }).click();
     const node = s.p.locator('.deck-node').last();
     await node.evaluate((x) => x.scrollIntoView({ block: 'center' }));
     // One click selects it, and its name is in its bar.

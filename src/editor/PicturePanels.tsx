@@ -127,6 +127,7 @@ export const PicturePanelsNode = Node.create({
 });
 
 registerElement('picturePanels', {
+  ownStart: true,
   name: 'Picture panels',
   within: true,
   choices: ({ editor, node, pos, update }) => {

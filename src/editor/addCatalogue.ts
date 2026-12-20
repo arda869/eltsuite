@@ -13,7 +13,9 @@ export type Who = '' | 'Pairs' | 'Groups' | 'Pairs or groups' | 'Teams' | 'Whole
 /** Where the window opens: a task (lessons, homework, exams, standalone lessons), a Collab document or a message. */
 export type AddHost = 'lesson' | 'document' | 'message';
 
-export type AddKindData = { key: string; name: string; line: string; partOf?: string; coming?: string; paper?: string; words?: string[] };
+/** `startAs`: the kind is a way to start another kind of the card (the same element, filled in
+ * differently). It is no entry of its own: the element's bar offers it as “Start as”, and search finds it. */
+export type AddKindData = { key: string; name: string; line: string; partOf?: string; coming?: string; paper?: string; words?: string[]; startAs?: string };
 export type AddCardData = { id: string; group: string; name: string; line: string; who: string; paper: string; onPaper: string; words: string[]; old: string[]; kinds: AddKindData[] };
 export type AddGroupData = { id: string; name: string; rail: string; line: string; see: string; seeGroup: string; icon: string; only: string };
 export type AddGoToData = { id: string; host: string; name: string; line: string; words: string[]; tile: boolean };
@@ -36,15 +38,19 @@ export const cardOfKey = (key: string) => byKey.get(key)?.card;
 export const kindOfKey = (key: string) => byKey.get(key)?.kind;
 export const cardById = (id: string) => ADD_CARDS.find((c) => c.id === id);
 
-/** A card's kinds that can be added (built, and not part of another kind). */
-export const realKinds = (card: AddCard) => card.kinds.filter((k) => k.key && !k.partOf && !k.coming);
+/** A card's kinds that can be added (built, and not part of another kind or a way to start one). */
+export const realKinds = (card: AddCard) => card.kinds.filter((k) => k.key && !k.partOf && !k.coming && !k.startAs);
+/** A card's ways to start a kind (Gap: one line per letter, word formation). */
+export const startKinds = (card: AddCard) => card.kinds.filter((k) => k.key && !k.coming && !!k.startAs);
+/** Whether a key is only a way to start another (it has no entry of its own in the menus). */
+export const isStartAs = (key: string) => !!byKey.get(key)?.kind.startAs;
 /** The kinds that can be added here. */
 export const liveKinds = (card: AddCard, has: (key: string) => boolean) => realKinds(card).filter((k) => has(k.key));
 
 const lowerFirst = (s: string) => (/^[A-Z][a-z]/.test(s) && !/^(I|A|B)\b/.test(s) ? s[0].toLowerCase() + s.slice(1) : s);
 
 /** The name a key goes by everywhere: the card's name for its usual kind (or its only one), else
- * “Card · kind” (“Gap fill · with a word bank”). Unknown keys keep the name they came with. */
+ * “Card · kind” (“Gap · with a word bank”). Unknown keys keep the name they came with. */
 export function addName(key: string, fallback = ''): string {
   const hit = byKey.get(key);
   if (!hit) return fallback;
@@ -52,7 +58,7 @@ export function addName(key: string, fallback = ''): string {
   const real = realKinds(card);
   // “Heading 1”, not “Heading · heading 1”.
   if (real.length > 1 && real[0].key !== key && kind.name.toLowerCase().startsWith(card.name.toLowerCase())) return kind.name;
-  if (kind.partOf) return `${card.name} · ${lowerFirst(kind.name)}`;
+  if (kind.partOf || kind.startAs) return `${card.name} · ${lowerFirst(kind.name)}`;
   if (real.length < 2 || real[0].key === key) return card.name;
   return `${card.name} · ${lowerFirst(kind.name)}`;
 }
@@ -62,10 +68,10 @@ export function addLine(key: string, fallback = ''): string {
   const hit = byKey.get(key);
   if (!hit) return fallback;
   const real = realKinds(hit.card);
-  return real.length > 1 && real[0].key !== key ? hit.kind.line : hit.card.line;
+  return hit.kind.startAs || (real.length > 1 && real[0].key !== key) ? hit.kind.line : hit.card.line;
 }
 
-/** “Add gap fill”: the name of a card's button. */
+/** “Add gap”: the name of a card's button. */
 export const addLabel = (name: string) => 'Add ' + lowerFirst(name);
 
 /** The Screen and Paper words on a card, where paper differs (none when both are the same). */
@@ -82,7 +88,7 @@ export function everyday(host: AddHost): AddCard[] {
 }
 
 /** The words under the search bar. */
-export const TRY_WORDS: Record<AddHost, string[]> = { lesson: ['gap fill', 'listening', 'speaking in pairs'], document: ['table', 'heading', 'gap fill'], message: ['gap fill', 'picture', 'listening'] };
+export const TRY_WORDS: Record<AddHost, string[]> = { lesson: ['gap', 'listening', 'speaking in pairs'], document: ['table', 'heading', 'gap'], message: ['gap', 'picture', 'listening'] };
 
 export const ADD_TITLE: Record<AddHost, string> = { lesson: 'Add to the task', document: 'Add to the document', message: 'Add to the message' };
 

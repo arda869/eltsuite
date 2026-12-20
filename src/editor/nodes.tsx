@@ -369,8 +369,8 @@ export const Mcq = Node.create({
   },
 });
 
-// Older multiple choice blocks (they can't be added any more) keep their own look on screen and on
-// paper, so they aren't changed into today's multiple choice; they get the same bar as everything else.
+// Older multiple choice blocks can't be added any more. A lesson opened for editing makes them today's
+// multiple choice (oldChoice.ts); anywhere else they keep their look and get the same bar as everything else.
 registerElement('mcq', { name: 'Multiple choice (older kind)', example: true, noAnswer: true });
 
 export const newGap = () => ({ type: 'gap', attrs: { id: newId(), answers: [] } });

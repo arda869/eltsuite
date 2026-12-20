@@ -12,7 +12,7 @@ export type BoxTone = 'grey' | 'mist' | 'sand' | 'sage' | 'sky' | 'rose';
 export const BOX_STYLES: { key: BoxStyle; label: string }[] = [
   { key: 'info', label: 'Information box' },
   { key: 'box', label: 'Box' },
-  { key: 'paper', label: 'Page' },
+  { key: 'paper', label: 'Reading text' },
   { key: 'browser', label: 'Web page' },
   { key: 'email', label: 'Email' },
   { key: 'notebook', label: 'Notebook' },
@@ -267,6 +267,8 @@ function TextBoxPanel({ node, update }: ElementProps) {
 registerElement('textBox', {
   name: (n) => (n.attrs.style === 'info' ? 'Information box' : 'Text box'),
   within: true,
+  // The lesson boxes join its Style list while it is new; a reading text is the Reading text style.
+  ownStart: { choice: 'Style', same: { textbox: 'paper', info: 'info' } },
   choices: ({ node, update }) => [
     { type: 'select', label: 'Style', value: String(node.attrs.style ?? 'box'), options: BOX_STYLES.map((s) => ({ value: s.key, label: s.label })), set: (v) => update({ style: v }) },
   ],

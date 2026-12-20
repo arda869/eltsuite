@@ -5,6 +5,7 @@ import { newId } from '../lib/tasks';
 import { DeckPlayer, DeckSetup } from '../flash/DeckPlayer';
 import { DEFAULT_USE, inlineKind, inlineLabel, type Deck, type DeckUse } from '../flash/deck';
 import { elementAct, registerElement, useElementAct, viewState } from './elementKinds';
+import { withRest } from './AtRest';
 
 // A flashcard set brought into a task. The teacher chooses the set, how learners use the cards
 // and who works together; learners get the player (see TaskRenderer).
@@ -33,7 +34,7 @@ export const FlashDeckNode = Node.create({
   addAttributes: () => ({ id: { default: null }, deck: { default: null }, use: { default: null } }),
   parseHTML: () => [{ tag: 'div[data-flash-deck]' }],
   renderHTML: ({ HTMLAttributes }) => ['div', mergeAttributes(HTMLAttributes, { 'data-flash-deck': '' })],
-  addNodeView: () => ReactNodeViewRenderer(FlashDeckView),
+  addNodeView: () => ReactNodeViewRenderer(withRest(FlashDeckView, 'Flashcards')),
 });
 
 // A new element: the plain one (every way the teacher picks), or one of the kinds in the Flashcards
@@ -41,6 +42,8 @@ export const FlashDeckNode = Node.create({
 export const newFlashDeck = (key = 'flashdeck') => ({ type: 'flashDeck', attrs: { id: 'd' + newId(), deck: null, use: inlineKind(key)?.use ?? DEFAULT_USE } });
 
 registerElement('flashDeck', {
+  // Its ways are chosen in the element itself.
+  ownStart: true,
   name: (n) => inlineLabel((n.attrs.use ?? null) as DeckUse | null),
   choices: ({ editor, node, pos }) => (node.attrs.deck ? [{ type: 'button', label: 'As a learner', pressed: viewState(editor, pos, 'preview') === '1', run: () => elementAct(pos, 'preview') }] : []),
 });

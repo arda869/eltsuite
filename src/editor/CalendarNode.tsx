@@ -24,6 +24,7 @@ import { Grid, type CellProps } from './CalendarGrid';
 import { CalendarPair, PairWeeks, type PairContext } from './CalendarPair';
 import { isPair, pairFree, pairIssues, pairLength, pairShared, pairSlotLabel, slotId } from '../lib/calendarPair';
 import { registerElement } from './elementKinds';
+import { withRest } from './AtRest';
 const slotsAt = <T extends { day: number; time: string }>(slots: T[], c: CellProps): T[] => slots.filter(s => s.day === c.day && (s.time === c.time || (!c.time && !s.time)));
 
 // Learners ----------------------------------------------------------------------------
@@ -200,7 +201,7 @@ export const CalendarNode = Node.create({
   addAttributes: () => ({ ...Object.fromEntries(Object.entries(newCalendar().attrs).map(([k, v]) => [k, { default: v }])), pair: { default: null } }),
   parseHTML: () => [{ tag: 'div[data-calendar]' }],
   renderHTML: ({ HTMLAttributes }) => ['div', mergeAttributes(HTMLAttributes, { 'data-calendar': '' })],
-  addNodeView: () => ReactNodeViewRenderer(CalendarView),
+  addNodeView: () => ReactNodeViewRenderer(withRest(CalendarView, 'Calendar')),
 });
 
 // Paper --------------------------------------------------------------------------------
@@ -231,6 +232,7 @@ export function calendarPaperHtml(attrs: Record<string, unknown>, n?: number, ht
 }
 
 registerElement('calendar', {
+  ownStart: true,
   name: 'Calendar',
   choices: ({ node, update }) => {
     const a = calAttrs(node.attrs);
