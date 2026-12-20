@@ -61,6 +61,32 @@ function clearOf(dom: HTMLElement | null, r: Box, inline: boolean): Box {
   return { left: Math.min(lr.left, r.left), top: Math.min(lr.top, r.top), right: Math.max(lr.right, r.right), bottom: Math.max(lr.bottom, r.bottom) };
 }
 
+// The text just after an element: for one in a line, the rest of its sentence under it, else the
+// next block. The element bar never goes over it, so the teacher can still read on.
+function textAfter(dom: HTMLElement | null, r: Box, inline: boolean): Box | null {
+  if (!dom) return null;
+  let at: Element | null = dom;
+  if (inline) {
+    const line = dom.parentElement?.closest('p, li, td, th, h1, h2, h3, h4, .ProseMirror > *');
+    if (line) {
+      // The lines of its sentence that start below the element.
+      const range = document.createRange();
+      range.selectNodeContents(line);
+      const below = Array.from(range.getClientRects()).filter((b) => b.height && b.top >= r.bottom - 1);
+      if (below.length) return { left: Math.min(...below.map((b) => b.left)), top: Math.min(...below.map((b) => b.top)), right: Math.max(...below.map((b) => b.right)), bottom: Math.max(...below.map((b) => b.bottom)) };
+    }
+    at = line ?? dom;
+  }
+  // The next thing in the page, from the element or the nearest block around it that has one.
+  for (let el: Element | null = at; el && !el.classList.contains('ProseMirror'); el = el.parentElement) {
+    for (let next = el.nextElementSibling; next; next = next.nextElementSibling) {
+      const nr = next.getBoundingClientRect();
+      if (nr.width && nr.height) return nr;
+    }
+  }
+  return null;
+}
+
 type Desc = { node?: PMNode; posBefore?: number; dom?: Node };
 // The innermost element (one with a bar) around a place in the page.
 function elementAt(editor: Editor, el: Node | null, skip: readonly string[]): number | null {
@@ -298,26 +324,43 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
     const h = bar.offsetHeight || 36;
     const w = bar.offsetWidth || 200;
     const left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8));
-    // The bar goes above the element, or under it when that would cover the task's bar, the
-    // instruction's bar or the top of the window. It never covers the element itself.
+    // The bar goes above the element. When that would cover the task's bar, the instruction's bar or
+    // the top of the window, it goes under the element only where nothing is written there; otherwise
+    // (the element's top scrolled under the task's bar, or text right under it) it stays pinned just
+    // under the bars at the top. It never covers the line after the element.
+    const inline = !editor.state.doc.nodeAt(p)?.isBlock;
     const others = barsInView([bar, panelRef.current]);
     const free = (t: number) => t >= top0 && t + h <= window.innerHeight - 8 && !others.some((o) => meets({ left, top: t, right: left + w, bottom: t + h }, o));
     const above = r.top - h - 6, under = r.bottom + 6;
+    const after = textAfter(dom, r, inline);
+    const coversAfter = (t: number) => !!after && meets({ left, top: t, right: left + w, bottom: t + h }, after);
+    // Its top scrolled under the task's bar (or the app's): the bar is pinned, not left floating above.
+    const across = (o: Box) => o.left < r.right && o.right > r.left;
+    // The page scrolls in a box (the lesson's frame): above the top edge of the boxes around it nothing shows.
+    let clipTop = top0;
+    let a = dom?.parentElement ?? null;
+    while (a) {
+      if (getComputedStyle(a).overflowY !== 'visible') clipTop = Math.max(clipTop, a.getBoundingClientRect().top);
+      a = a.parentElement;
+    }
+    const topHidden = r.top < clipTop || others.some((o) => across(o) && r.top >= o.top - 1 && r.top < o.bottom);
     let top: number;
-    if (free(above)) top = above;
-    else if (free(under)) top = under;
+    if (!topHidden && free(above)) top = above;
+    else if (!topHidden && free(under) && !coversAfter(under)) top = under;
     else {
-      // A tall element filling the window: the bar keeps to its top edge, just under any bar there.
+      // Pinned: the bar keeps to the element's top edge, just under any bar there.
       // Start at the top and step under every bar in the way.
-      top = Math.max(top0, r.top - h - 6);
+      top = Math.max(top0, clipTop, r.top - h - 6);
       for (let n = 0; n < 8; n++) {
         const hit = others.find((o) => meets({ left, top, right: left + w, bottom: top + h }, o));
         if (!hit) break;
         top = hit.bottom + 6;
       }
     }
-    const hide = r.bottom < top0 || r.top > window.innerHeight;
-    clearRef.current = clearOf(dom, r, !editor.state.doc.nodeAt(p)?.isBlock);
+    // Out of sight, or all of it under the task's bar: no bar. Nor where the only place left would cover
+    // the line after it (a line of text scrolled under the task's bar).
+    const hide = r.bottom < clipTop || r.top > window.innerHeight || others.some((o) => across(o) && o.top <= r.top + 1 && o.bottom >= r.bottom - 1) || coversAfter(top);
+    clearRef.current = clearOf(dom, r, inline);
     setPlace({ top: Math.round(top), left: Math.round(left), hide });
   }, [editor]);
   useLayoutEffect(() => {
