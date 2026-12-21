@@ -1,6 +1,5 @@
 import { newIpa, type Accent } from './Ipa';
 import { Glyph } from '../components/CommandIcons';
-import { Chevron } from '../components/Chevron';
 import { registerElement } from './elementKinds';
 import { OPEN_MARK } from './markClicks';
 import { newStress } from './Stress';
@@ -242,8 +241,8 @@ const ToneIcon = ({ d }: { d: string }) => (
   </svg>
 );
 
-// named: the lesson's row shows it as a word with the drawn chevron (“Pronunciation”); IPA and word stress are in it.
-export function ProsodyTool({ editor, named = false }: { editor: Editor; named?: boolean }) {
+// One icon button, the same in a lesson's tools and in Collab's; IPA and word stress are in it.
+export function ProsodyTool({ editor }: { editor: Editor }) {
   const [open, setOpen] = useState(false);
   const [looks, setLooks] = useState<Looks>(DEFAULT_LOOKS);
   const [to, setTo] = useState('');
@@ -315,8 +314,8 @@ export function ProsodyTool({ editor, named = false }: { editor: Editor; named?:
 
   return (
     <span className="hl-tool pro-tool" ref={ref}>
-      <button type="button" className={'tool' + (named ? ' tb-named' : '') + (open || ss || it || sd ? ' on' : '')} data-tip={named ? 'Pronunciation: IPA, word stress, sentence stress, intonation, linking and sounds' : 'Pronunciation: stress, intonation, linking and sounds'} aria-label="Pronunciation" aria-haspopup={named ? 'dialog' : undefined} aria-expanded={open} onMouseDown={keep} onClick={() => setOpen((o) => !o)}>
-        {named ? <span className="ti-row tb-word">Pronunciation<Chevron open={open} size={12} /></span> : <Glyph icon="ipa" />}
+      <button type="button" className={'tool' + (open || ss || it || sd ? ' on' : '')} data-tip="Pronunciation: IPA, word stress, sentence stress, intonation, linking and sounds" aria-label="Pronunciation" aria-haspopup="dialog" aria-expanded={open} onMouseDown={keep} onClick={() => setOpen((o) => !o)}>
+        <Glyph icon="ipa" />
       </button>
       {open && (
         <span className="hl-pop pro-pop" style={popStyle} role="dialog" aria-label="Pronunciation">

@@ -87,12 +87,14 @@ export function DocumentMenuBar({ menus: raw, help = [], editor, className = '',
   useLayoutEffect(()=>{
     const menuBar=root.current;
     const header=menuBar?.closest('.dp')?.querySelector('.dp-bar');
-    const documentShell=menuBar?.closest<HTMLElement>('.cd');
+    const documentShell=menuBar?.closest<HTMLElement>('.cd')??menuBar?.closest('.dp')?.querySelector<HTMLElement>('.cd')??null;
     if(!menuBar||!header||!documentShell)return;
+    // In the top bar itself (under the document's name): the toolbar sits right under the bar.
+    const inBar=header.contains(menuBar);
     const measure=()=>{
       const height=header.getBoundingClientRect().height;
-      setHeaderHeight(height);
-      documentShell.style.setProperty('--cd-menu-bottom',`${height+menuBar.offsetHeight}px`);
+      if(!inBar)setHeaderHeight(height);
+      documentShell.style.setProperty('--cd-menu-bottom',`${inBar?height:height+menuBar.offsetHeight}px`);
     };
     measure();
     const observer=new ResizeObserver(measure);

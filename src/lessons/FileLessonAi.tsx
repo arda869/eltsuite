@@ -3,7 +3,7 @@ import { getFunctions, httpsCallable } from 'firebase/functions';
 import type { JSONContent } from '@tiptap/react';
 import { AiButton, AiMark } from '../components/AiMark';
 import { AiSteps } from '../components/AiSteps';
-import { ActionsPanel, placeActionsMenu } from '../ai/ActionsPanel';
+import { ActionsPanel, placeActionsMenu, type ActionTile } from '../ai/ActionsPanel';
 import { useAiPilot } from '../ai/pilot';
 import { TaskRenderer } from '../components/TaskRenderer';
 import type { AnswerKey } from '../lib/questions';
@@ -21,7 +21,9 @@ const tileWhat: Record<Mode, string> = { next: 'Describe a task and we’ll make
 const tileIcons: Record<Mode, string> = { next: 'plus', edit: 'edit', differentiate: 'groups', answers: 'answers' };
 
 export const FILE_AI_NEXT = 'elt:file-lesson-ai-next';
-export function FileLessonAi({ fileId, selectedTaskId, beforeOpen, onApplied, onOwnAi }: { fileId: string; selectedTaskId?: string; beforeOpen: () => Promise<void>; onApplied: (taskId: string) => void; onOwnAi?: () => void }) {
+// `onTiles`: the lesson's menus show the jobs (Tools), so there's no Actions button in the bar; the
+// windows still open from here.
+export function FileLessonAi({ fileId, selectedTaskId, beforeOpen, onApplied, onOwnAi, onTiles }: { fileId: string; selectedTaskId?: string; beforeOpen: () => Promise<void>; onApplied: (taskId: string) => void; onOwnAi?: () => void; onTiles?: (tiles: ActionTile[]) => void }) {
   const enabled = useAiPilot();
   const menu = useRef<HTMLDetailsElement>(null);
   const [mode, setMode] = useState<Mode | null>(null);
@@ -96,17 +98,21 @@ export function FileLessonAi({ fileId, selectedTaskId, beforeOpen, onApplied, on
     } catch (cause) { setError((cause as Error).message); }
     finally { setBusy(false); }
   };
-  return <>
-    <details ref={menu} className="lesson-support-tools lf-ai-tools" onToggle={e => placeActionsMenu(e.currentTarget)}><summary aria-label="Actions" data-tip="Actions"><AiMark /> <span className="tbar-label">Actions</span></summary>
-      <div className="lesson-support-actions">
-        <ActionsPanel onChosen={() => menu.current?.removeAttribute('open')} tiles={[
+  const tiles: ActionTile[] = [
           ...(Object.keys(labels) as Mode[]).map(key => ({ id: key, icon: tileIcons[key], name: labels[key], what: tileWhat[key], disabled: !enabled || busy || key !== 'next' && !selectedTaskId, why: !enabled ? 'AI needs to be switched on for your account.' : busy ? 'Wait for the draft you started to finish.' : key !== 'next' && !selectedTaskId ? 'Select a task first.' : undefined, onClick: () => open(key) })),
           ...(mode && requestId && !dialogOpen ? [{ id: 'resume', icon: 'history', name: 'Resume AI draft', what: 'Go back to the draft you started.', onClick: () => setDialogOpen(true) }] : []),
           { id: 'companion', icon: 'discuss', name: 'Discuss with Teacher’s Companion', what: 'Talk this lesson through in a small chat window.', onClick: () => dockOpen('teaching-coach') },
           ...(onOwnAi ? [{ id: 'own-ai', icon: 'copyall', name: 'Use your own AI…', what: 'Copy this task for the AI chat you use, then bring its answer back.', onClick: onOwnAi }] : []),
-        ]} footnote="How learners are doing is in Classes, where learners’ answers are." />
+        ];
+  const report = useRef(onTiles); report.current = onTiles;
+  const latest = useRef(tiles); latest.current = tiles;
+  useEffect(() => { report.current?.(latest.current.map(t => ({ ...t, onClick: () => latest.current.find(x => x.id === t.id)?.onClick() }))); }, [enabled, busy, selectedTaskId, mode, requestId, dialogOpen, !!onOwnAi]); // eslint-disable-line react-hooks/exhaustive-deps
+  return <>
+    {!onTiles && <details ref={menu} className="lesson-support-tools lf-ai-tools" onToggle={e => placeActionsMenu(e.currentTarget)}><summary aria-label="Actions" data-tip="Actions"><AiMark /> <span className="tbar-label">Actions</span></summary>
+      <div className="lesson-support-actions">
+        <ActionsPanel onChosen={() => menu.current?.removeAttribute('open')} tiles={tiles} footnote="How learners are doing is in Classes, where learners’ answers are." />
       </div>
-    </details>
+    </details>}
     {mode && dialogOpen && <AssistWindow kicker={<span className="ai-action-kicker"><AiMark size={14} />With AI</span>} title={labels[mode]} label={labels[mode]} onClose={close} outsideCloses={false}
       className="lesson-tool-dialog ai-action-window lf-ai-dialog"
       seeLabel={result ? 'Review before applying' : 'Preview'}

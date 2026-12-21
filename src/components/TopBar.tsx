@@ -41,6 +41,10 @@ export type Here = {
   file?: boolean; // inside a file or lesson: no Search button (Ctrl+K still opens it)
   app?: string; // the app whose icon shows, when the address doesn't say (a file in /doc/…)
   note?: ReactNode; // a few words after the path, such as whose file it is and what you can do
+  // Inside a lesson or a document, as in Google Slides: its menus (File, Edit…) under its title, in
+  // place of the path, and what sits beside the title (Saved). The icon still goes back up the path.
+  menus?: ReactNode;
+  beside?: ReactNode;
 };
 
 // The app a bar belongs to: its key, name, colour and start page. An app's own key (a file in /doc/…)
@@ -265,7 +269,7 @@ export function AccountMenu() {
 
 // Top left, one way everywhere: the app's icon, then a small line with the way here above this place's
 // name. The icon goes up one step, to the last place in the small line; Home shows ELT Suite's mark.
-export function AppMark({ title, path, file, app: appKey, note }: Here) {
+export function AppMark({ title, path, file, app: appKey, note, menus, beside }: Here) {
   const { pathname, state } = useLocation();
   // The tab shows the app's icon, as the page does.
   useEffect(() => {
@@ -291,12 +295,20 @@ export function AppMark({ title, path, file, app: appKey, note }: Here) {
   // main button and open items in the deep shade, which white text on it reads against at 4.5:1.
   useAppColour(learner ? null : app.color);
   return (
-    <div className={'suite-mark' + (home ? ' is-home' : '')} style={{ ['--app' as string]: app.color }}>
+    <div className={'suite-mark' + (home ? ' is-home' : '') + (menus !== undefined ? ' has-menus' : '')} style={{ ['--app' as string]: app.color }}>
       <Link to={learner ? '/' : up.to} className={'suite-icon' + (back ? ' can-back' : '')} aria-label={home || learner ? 'ELT Suite Home' : `Back to ${up.label}`} data-tip={home ? 'Home' : learner ? 'Home' : `Back to ${up.label}`}>
         {icon}
         {back && <span className="suite-back" aria-hidden="true"><UiIcon name="back" size={16} /></span>}
       </Link>
-      <span className="suite-names">
+      {menus !== undefined ? (
+        <span className="suite-names">
+          <span className="suite-line">
+            <b className="suite-title">{name}</b>
+            {beside}
+          </span>
+          <span className="suite-menus">{menus}</span>
+        </span>
+      ) : <span className="suite-names">
         <nav className="suite-path" aria-label="Breadcrumb">
           {trail.length ? trail.map((c, i) => (
             <Fragment key={c.to + i}>
@@ -307,7 +319,7 @@ export function AppMark({ title, path, file, app: appKey, note }: Here) {
           {note && <span className="suite-note">{note}</span>}
         </nav>
         <b className="suite-title">{name}</b>
-      </span>
+      </span>}
     </div>
   );
 }

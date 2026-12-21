@@ -93,7 +93,7 @@ export function useToolbarPrefs() {
   return (k: string): ToolPlace => (k === 'add' ? 'show' : p[k] ?? DEFAULT_PLACE[k] ?? 'show');
 }
 // Out of the box: the everyday tools on the bar, the rest behind the › arrow.
-// Grammar and Pronunciation are named buttons beside Questions, never behind the arrow by default.
+// Grammar and Pronunciation are icon buttons beside Questions (as in Collab), never behind the arrow by default.
 export const DEFAULT_PLACE: Record<string, ToolPlace> = { strike: 'more', table: 'more', definition: 'more', icons: 'more' };
 
 // Learners: the teacher chooses the text tools for each class in class settings. Writing tools

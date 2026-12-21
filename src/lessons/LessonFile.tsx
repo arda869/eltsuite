@@ -1,5 +1,6 @@
 import { canTryAsLearner, modeOfItem, type LessonMode } from '../lib/lessonMode';
-import { Suspense, lazy, useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import type { DocumentMenuItem } from '../components/DocumentMenuBar';
 import type { JSONContent } from '@tiptap/react';
 import { collection, doc, getDocs, onSnapshot, orderBy, query, setDoc, updateDoc, writeBatch } from 'firebase/firestore';
 import { db } from '../lib/firebase';
@@ -18,7 +19,7 @@ import { theme } from '../lib/themes';
 import { useNavigate } from 'react-router-dom';
 import { lessonLiveApi, type LessonTeacherState } from '../resourceHub/lessonLiveApi';
 import { StandaloneLessonInvite } from '../resourceHub/StandaloneLessonInvite';
-import { openMenuAt } from '../components/ContextMenu';
+import { openMenuAt, type MenuItem } from '../components/ContextMenu';
 import type { ActivityIdentity } from '../lib/identity';
 import { IconBtn, UiIcon } from '../components/UiIcon';
 import { Window } from '../components/Window';
@@ -160,13 +161,16 @@ function AddToClass({ rows, title, type, mode, onClose }: { rows: LessonRow[]; t
 // A lesson file opens in the same lesson editor as a class lesson (pages/LessonEditor). The file page
 // keeps its own top bar; the editor puts its controls into it.
 const LessonEditor = lazy(() => import('../pages/LessonEditor').then(m => ({ default: m.LessonEditor })));
-export function LessonFile({ d, canEdit, headerSlot, viewSlot }: { d: SharedDoc; canEdit: boolean; headerSlot?: HTMLElement | null; viewSlot?: HTMLElement | null }) {
-  return <Suspense fallback={<div className="dp-msg">Opening the lesson…</div>}><LessonEditor file={d} canEdit={canEdit} headerSlot={headerSlot} viewSlot={viewSlot} /></Suspense>;
+export function LessonFile({ d, canEdit, headerSlot, viewSlot, menuSlot, besideSlot }: { d: SharedDoc; canEdit: boolean; headerSlot?: HTMLElement | null; viewSlot?: HTMLElement | null; menuSlot?: HTMLElement | null; besideSlot?: HTMLElement | null }) {
+  return <Suspense fallback={<div className="dp-msg">Opening the lesson…</div>}><LessonEditor file={d} canEdit={canEdit} headerSlot={headerSlot} viewSlot={viewSlot} menuSlot={menuSlot} besideSlot={besideSlot} /></Suspense>;
 }
 
 // The lesson file's ••• menu: teaching it live with a code or QR code, its teaching history, the
 // worksheet, its look. Adding it to a class is its own button. Only a lesson file has these; a class lesson is taught from its class.
-export function FileLessonMenu({ d, canEdit, hasTasks, hasCommunicative, beforeLive, onWorksheet }: { d: SharedDoc; canEdit: boolean; hasTasks: boolean; hasCommunicative: boolean; beforeLive: () => Promise<boolean>; onWorksheet?: () => void }) {
+// `onItems`: the lesson's menus show these rows (Teach and Format), so there's no ••• button; the
+// windows still open from here.
+export type FileMenuRows = { teach: DocumentMenuItem[]; format: DocumentMenuItem[] };
+export function FileLessonMenu({ d, canEdit, hasTasks, hasCommunicative, beforeLive, onWorksheet, onItems }: { d: SharedDoc; canEdit: boolean; hasTasks: boolean; hasCommunicative: boolean; beforeLive: () => Promise<boolean>; onWorksheet?: () => void; onItems?: (rows: FileMenuRows) => void }) {
   const navigate = useNavigate();
   const [liveBusy, setLiveBusy] = useState(false);
   const [liveError, setLiveError] = useState('');
@@ -195,13 +199,22 @@ export function FileLessonMenu({ d, canEdit, hasTasks, hasCommunicative, beforeL
     catch (cause) { setLiveError((cause as Error).message); }
     finally { setLiveBusy(false); }
   };
-  return <>
-    <IconBtn icon="more" label="More" className="lf-lesson-menu" aria-haspopup="menu" onClick={event => openMenuAt(event.currentTarget, [
+  const rows: MenuItem[] = [
       // Online or face-to-face is switched under the lesson's title, in the editor (one control).
       ...(standaloneLive && canTryAsLearner(modeOfItem(d)) ? [{ label: liveBusy ? 'Starting…' : 'Invite learners', icon: 'groups', hint: hasCommunicative && !liveInvite ? 'Teach communicative activities live from a Class lesson' : 'live, with a code or QR code', disabled: liveBusy || !hasTasks || (hasCommunicative && !liveInvite), onClick: () => void startLive() }, { label: 'Teaching history', icon: 'history', onClick: () => navigate(`/lesson-file/${encodeURIComponent(d.id)}/history`) }, 'sep' as const] : []),
       ...(onWorksheet ? [{ label: 'Worksheet…', icon: 'print', hint: 'Print, PDF or Word, with an answer key', disabled: !hasTasks, onClick: onWorksheet }] : []),
       { label: 'Visual style…', icon: 'design', hint: { adult: 'Adult', exam: 'Exam Prep', young: 'Young learner' }[style], disabled: !canEdit, onClick: () => setStyling(true) },
-    ])} />
+  ];
+  // The same rows in the lesson's menus: going live and its history in Teach, the look in Format.
+  const report = useRef(onItems); report.current = onItems;
+  const latest = useRef(rows); latest.current = rows;
+  useEffect(() => {
+    const rowsNow = rows.filter((r): r is Exclude<MenuItem, 'sep'> => r !== 'sep');
+    const item = (r: Exclude<MenuItem, 'sep'>): DocumentMenuItem => ({ label: r.label, icon: r.icon, disabled: r.disabled, keys: r.hint ? [r.hint] : undefined, run: () => { const now = latest.current.find((x): x is Exclude<MenuItem, 'sep'> => x !== 'sep' && x.icon === r.icon); now?.onClick(); } });
+    report.current?.({ teach: rowsNow.filter(r => r.icon === 'groups' || r.icon === 'history').map(item), format: rowsNow.filter(r => r.icon === 'design').map(item) });
+  }, [liveBusy, hasTasks, hasCommunicative, !!liveInvite, standaloneLive, style, canEdit]); // eslint-disable-line react-hooks/exhaustive-deps
+  return <>
+    {!onItems && <IconBtn icon="more" label="More" className="lf-lesson-menu" aria-haspopup="menu" onClick={event => openMenuAt(event.currentTarget, rows)} />}
     {standaloneLive && hasCommunicative && !liveInvite && <span className="lf-live-limit" role="note">Live games: teach from a Class lesson</span>}
     {liveError && <span role="alert" className="rll-error">{liveError}</span>}
     {styling && <StyleDialog value={style} onClose={() => setStyling(false)} onSave={(v) => void updateDoc(doc(db, 'sharedDocs', d.id), { lessonStyle: v }).then(() => setStyling(false))} />}

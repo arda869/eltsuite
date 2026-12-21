@@ -1,6 +1,5 @@
 import { Mark, mergeAttributes, Node } from '@tiptap/core';
 import { Glyph } from '../components/CommandIcons';
-import { Chevron } from '../components/Chevron';
 import '../lib/extras.css';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps, type Editor } from '@tiptap/react';
 import { usePopPos } from './usePopPos';
@@ -274,8 +273,8 @@ registerElement('sym', {
   Panel: ({ update }) => <ElementPanel look={<SymbolPicker onPick={(a) => update(a)} onClose={() => {}} />} />,
 });
 
-// named: the lesson's row shows it as a word with the drawn chevron (“Grammar”), as Questions is shown.
-export function SymbolTool({ editor, named = false }: { editor: Editor; named?: boolean }) {
+// One icon button, the same in a lesson's tools and in Collab's (the tag icon), named “Grammar” for screen readers.
+export function SymbolTool({ editor }: { editor: Editor }) {
   const [open, setOpen] = useState(false);
   const [at, setAt] = useState<'above' | 'below' | 'inline'>(() => {
     try {
@@ -319,15 +318,9 @@ export function SymbolTool({ editor, named = false }: { editor: Editor; named?: 
   };
   return (
     <span className="hl-tool" ref={ref}>
-      {named ? (
-        <button type="button" className={'tool tb-named' + (editor.isActive('glabel') ? ' on' : '')} data-tip="Grammar: signs, word classes, verb forms and substitution slots" aria-label="Grammar" aria-haspopup="dialog" aria-expanded={open} onMouseDown={(e) => e.preventDefault()} onClick={() => setOpen((o) => !o)}>
-          <span className="ti-row tb-word">Grammar<Chevron open={open} size={12} /></span>
-        </button>
-      ) : (
-        <button type="button" className={'tool' + (editor.isActive('glabel') ? ' on' : '')} title="Symbols and grammar labels" aria-label="Symbols and grammar labels" onMouseDown={(e) => e.preventDefault()} onClick={() => setOpen((o) => !o)}>
-          <Glyph icon="labels" />
-        </button>
-      )}
+      <button type="button" className={'tool' + (editor.isActive('glabel') ? ' on' : '')} data-tip="Grammar: signs, word classes, verb forms and substitution slots" aria-label="Grammar" aria-haspopup="dialog" aria-expanded={open} onMouseDown={(e) => e.preventDefault()} onClick={() => setOpen((o) => !o)}>
+        <Glyph icon="labels" />
+      </button>
       {open && (
         <span className="hl-pop sym-pop" style={popStyle}>
           {labelling ? (

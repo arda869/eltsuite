@@ -95,7 +95,7 @@ export function PageTools({ editor, layout, setLayout, part = 'both', openReques
     <>
       {part !== 'setup' && (
         <span className="pg-fonts">
-          <NSelect className="pg-sel pg-font" aria-label="Font" value={cur.family ?? ''} onChange={(e) => apply({ family: e.target.value || null })} onMouseDown={(e) => e.stopPropagation()}>
+          <NSelect className="pg-sel pg-font tb-box" aria-label="Font" value={cur.family ?? ''} onChange={(e) => apply({ family: e.target.value || null })} onMouseDown={(e) => e.stopPropagation()}>
             <option value="">{layout.font}</option>
             {PAGE_FONTS.map((f) => (
               <option key={f} value={f} style={{ fontFamily: f }}>
@@ -103,7 +103,7 @@ export function PageTools({ editor, layout, setLayout, part = 'both', openReques
               </option>
             ))}
           </NSelect>
-          <span className="pg-size-controls">
+          <span className="pg-size-controls tb-box">
             <button type="button" aria-label="Decrease font size" onMouseDown={(e) => e.preventDefault()} onClick={() => changeSize(selectedSize - 1)}>−</button>
             <input aria-label="Font size" inputMode="decimal" value={sizeDraft} onChange={(e) => setSizeDraft(e.target.value)} onBlur={() => commitSize()} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); commitSize(); } if (e.key === 'Escape') { cancelSize.current = true; setSizeDraft(String(selectedSize)); editor.commands.focus(); } }} />
             <button type="button" aria-label="Increase font size" onMouseDown={(e) => e.preventDefault()} onClick={() => changeSize(selectedSize + 1)}>+</button>

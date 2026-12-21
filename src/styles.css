@@ -8694,19 +8694,8 @@ html:has(.msg), body:has(.msg) { overflow: hidden; overscroll-behavior: none; he
 
 /* Minimized message tabs must not sit on top of the floating chat launcher. */
 
-/* Account and app menus: restrained opening and closing transitions.
-   Reduced-motion users retain an immediate transition. */
-.account-anchor > .menu, .apps-pop {
-  transform-origin: top right;
-  animation: top-menu-enter 160ms cubic-bezier(.2,.75,.3,1) both;
-}
-@keyframes top-menu-enter {
-  from { opacity: 0; transform: translateY(-6px) scale(.98); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .account-anchor > .menu, .apps-pop { animation: none; }
-}
+/* Account and app menus open as every menu does (src/identity.css, suite-pop-in). */
+.account-anchor > .menu, .apps-pop { transform-origin: top right; }
 
 /* Keep the full Development Studio name readable in the app launcher. */
 .app-tile b.app-name-wrap { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.2; text-wrap: balance; }

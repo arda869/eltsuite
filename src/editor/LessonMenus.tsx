@@ -13,7 +13,9 @@ import { recordInto } from './MediaNode';
 
 // The lesson editor's menus, under the top bar as in Collab: the same menu bar (DocumentMenuBar),
 // and for the text the same commands, names, icons and shortcuts (lib/editorCommands). Every row
-// runs what the lesson already does somewhere else: the toolbar, the task list, the bar's ••• menu.
+// runs what the lesson already does somewhere else: the toolbar, the task list, the right pane. They sit
+// in the top bar, under the lesson's title (TopBar's `menus`), and hold what the bar's Actions, SuiteScript
+// and ••• menu held.
 export type LessonMenuContext = {
   api: TaskEditorApi | null;
   canEdit: boolean;
@@ -65,7 +67,13 @@ export type LessonMenuContext = {
   makeVersion?: { label: string; run: () => void };
   afterCheck?: { value: 'reveal' | 'retry' | 'none'; set: (v: 'reveal' | 'retry' | 'none') => void };
   videoRoom?: () => void;
+  // The class's video room isn't ready (or is paused): the note the top bar used to show.
+  videoNote?: string;
   accessibility?: () => void;
+  // The top bar's Actions (the AI jobs on this lesson), and a lesson file's own rows from its ••• menu.
+  ai?: DocumentMenuItem[];
+  teachExtra?: DocumentMenuItem[];
+  formatExtra?: DocumentMenuItem[];
 };
 export type KindKey = 'lesson' | 'homework' | 'exam' | 'practice';
 const KINDS: [KindKey, string][] = [['lesson', 'Lesson'], ['homework', 'Homework'], ['exam', 'Exam'], ['practice', 'Practice']];
@@ -198,18 +206,21 @@ export function LessonMenus(c: LessonMenuContext) {
       command('copyFormat', c.copyFormatting, { disabled: noText }),
       command('applyFormat', c.applyFormatting, { disabled: noText || !c.hasFormatting }),
       command('clearFormat', () => { clearTextFormatting(ed!); }, { disabled: noText }),
+      ...(c.formatExtra?.length ? ['sep' as const, ...c.formatExtra] : []),
     ] },
     { label: 'Language', items: [
       { label: 'Phonemic symbols (IPA)', icon: 'ipa', disabled: noText, run: () => c.api?.add('ipa') },
       { label: 'Word stress', icon: 'stress', disabled: noText, run: () => c.api?.add('stress') },
       { label: 'Pronunciation marks…', icon: 'ipa', keys: ['intonation', 'linking', 'sounds'], disabled: noText, run: () => c.api?.tool('Pronunciation') },
-      { label: 'Symbols and grammar labels…', icon: 'labels', disabled: noText, run: () => c.api?.tool('Symbols and grammar labels') },
+      { label: 'Symbols and grammar labels…', icon: 'labels', disabled: noText, run: () => c.api?.tool('Grammar') },
       { label: 'Definition…', icon: 'definition', disabled: noText, run: () => c.api?.definition() },
       ...(c.flashcards ? ['sep' as const, { label: 'Make flashcards from this lesson…', icon: 'copy', keys: ['word bank', 'glossary'], run: c.flashcards }] : []),
     ] },
-    ...(c.teachLive || c.groups || c.differentiate ? [{ label: 'Teach', items: [
+    ...(c.teachLive || c.groups || c.differentiate || c.teachExtra?.length ? [{ label: 'Teach', items: [
       ...(c.teachLive ? [{ label: 'Teach live', icon: 'play', run: c.teachLive }] : []),
+      ...(c.teachExtra ?? []),
       ...(c.videoRoom ? [{ label: 'Open the video room', icon: 'video', keys: ['call', 'video'], run: c.videoRoom }] : []),
+      ...(c.videoNote ? [{ label: c.videoNote, icon: 'video', keys: ['call', 'video room'], disabled: true, run: () => {} }] : []),
       ...(c.kind ? ['sep' as const, { label: 'Kind', icon: 'date', keys: ['set as homework', 'exam', 'practice'], disabled: !c.canEdit, items: KINDS.map(([k, label]) => ({ label, checked: c.kind!.value === k, run: () => c.kind!.set(k) })) }] : []),
       ...(c.groups ? [{ label: 'Groups and breakout rooms…', icon: 'group', keys: ['groupings'], run: c.groups }] : []),
       'sep',
@@ -218,6 +229,7 @@ export function LessonMenus(c: LessonMenuContext) {
       ...(c.afterCheck ? ['sep' as const, { label: 'After checking', icon: 'answers', keys: ['show answers', 'try again'], disabled: !c.canEdit || !c.hasTask, items: ([['reveal', 'Show answers'], ['retry', 'Try again'], ['none', 'No checking']] as const).map(([k, label]) => ({ label, checked: c.afterCheck!.value === k, run: () => c.afterCheck!.set(k) })) }] : []),
     ] as DocumentMenuItem[] }] : []),
     { label: 'Tools', items: [
+      ...(c.ai?.length ? [...c.ai, 'sep' as const] : []),
       ...(c.accessibility ? [{ label: 'Check accessibility…', icon: 'accessibility', keys: ['alternative text', 'alt text', 'contrast', 'headings', 'screen reader'], disabled: !ed, run: c.accessibility }, 'sep' as const] : []),
       { label: 'Word count', icon: 'wordCount', run: () => void tell(`This task: ${ed ? wordCount(ed.getJSON()) : 0} words. The whole lesson: about ${c.lessonWords()} words.`) },
       ...(c.insights ? ['sep' as const, { label: 'How learners are doing…', icon: 'answers', keys: ['learner answers', 'insights'], run: c.insights }] : []),

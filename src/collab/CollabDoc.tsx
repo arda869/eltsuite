@@ -4,6 +4,7 @@ import '../editor/elementsMore';
 import { Toast } from '../components/Window';
 import { DocumentMenuBar } from '../components/DocumentMenuBar';
 import { Glyph } from '../components/CommandIcons';
+import { Chevron } from '../components/Chevron';
 import { command, commandTip } from '../lib/editorCommands';
 import { clearTextFormatting, textColourItems } from '../editor/formatKeys';
 import { moveBlock } from '../editor/editorKeys';
@@ -160,6 +161,7 @@ export type CollabProps = {
   heading?: ReactNode; // the page title, at the top of the canvas
   onCitationStyle?: () => void;
   toolSlot?: HTMLElement | null; // on its own page: the tools go up into the page's top bar
+  menuSlot?: HTMLElement | null; // on its own page: the menus go up under the title in the top bar
 };
 
 // Characters each person has written that are still in the document.
@@ -182,13 +184,13 @@ function contributions(doc: Y.Doc, pud: Y.PermanentUserData): Map<string, number
   return out;
 }
 
-export function CollabDoc({ docKey, title, template, modes, teacher, me, classId, mediaSpace, display = 'inline', canDownload, head, page, heading, onCitationStyle, toolSlot }: CollabProps) {
+export function CollabDoc({ docKey, title, template, modes, teacher, me, classId, mediaSpace, display = 'inline', canDownload, head, page, heading, onCitationStyle, toolSlot, menuSlot }: CollabProps) {
   const session = useCollabSession(docKey, me.uid, !!teacher || modes.includes('edit') || modes.includes('suggest'));
   if (!session) return <div className="cd cd-wait" />;
-  return <CollabInner {...{ docKey, title, template, modes, teacher, me, classId, mediaSpace, display, canDownload, head, page, heading, onCitationStyle, toolSlot }} session={session} />;
+  return <CollabInner {...{ docKey, title, template, modes, teacher, me, classId, mediaSpace, display, canDownload, head, page, heading, onCitationStyle, toolSlot, menuSlot }} session={session} />;
 }
 
-function CollabInner({ docKey, title, template, modes, teacher, me, classId, mediaSpace, display = 'inline', canDownload, head, page, heading, onCitationStyle, toolSlot, session }: CollabProps & { session: CollabSession }) {
+function CollabInner({ docKey, title, template, modes, teacher, me, classId, mediaSpace, display = 'inline', canDownload, head, page, heading, onCitationStyle, toolSlot, menuSlot, session }: CollabProps & { session: CollabSession }) {
   const saveStatus = useCollabSaveStatus(session.provider);
   const author: Author = { by: me.uid, name: me.name || 'Someone', color: colorOf(me.uid) };
   const allowed = modeChoices(modes, teacher);
@@ -567,7 +569,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
       { id: 'date', run: go(() => { editor.chain().focus().insertContent({ type: 'dateChip', attrs: { date: today() } }).run(); }) },
       { id: 'person', run: go(() => { personTrigger.current = null; const at = editor.view.coordsAtPos(editor.state.selection.from); setPersonAnchor({ left: at.left, top: at.top, bottom: at.bottom }); setPersonOpen(true); }) },
       { id: 'special-characters', run: go(() => setCharsOpen(true)) },
-      { id: 'symbols-and-grammar-labels', run: tool('Symbols and grammar labels') },
+      { id: 'symbols-and-grammar-labels', run: tool('Grammar') },
       { id: 'emoji', run: tool('Add an emoji') },
     ];
     if (page && eff === 'edit' && !locked) rows.push({ id: 'header-and-footer', run: go(() => writeRunning('header')) }, { id: 'page-numbers', run: go(() => writeRunning('footer')) });
@@ -706,12 +708,14 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
       </span>
       <span className="pb-g pb-end">
         {canComment && B(<UiIcon name="discuss" size={15} />, false, startComment, quote ? 'Comment on the selection' : 'Select some text to comment on it', !quote)}
-        <button type="button" className="btn small-btn pb-insert" aria-haspopup="dialog" onMouseDown={(e) => e.preventDefault()} onClick={() => setGallery({})} data-tip="Everything you can add. You can also type / in the text.">
+        <button type="button" className="tb-box pb-insert" aria-haspopup="dialog" onMouseDown={(e) => e.preventDefault()} onClick={() => setGallery({})} data-tip="Everything you can add. You can also type / in the text.">
           <UiIcon name="plus" size={14} /> Add
         </button>
       </span>
     </OverflowToolbar>
   );
+  // The menus go into the top bar, under the document's name, as in Google Docs.
+  const inBar = (menus: ReactNode) => (menuSlot ? createPortal(menus, menuSlot) : menus);
   const pageTools0 = page && toolSlot
     ? createPortal(
         <>
@@ -784,7 +788,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
       </div>}
       {page && writing && <span className="document-page-setup"><PageTools editor={editor} layout={layout} setLayout={setLayout} part="setup" openRequest={pageSetupRequest} onRunning={eff === 'edit' && !locked ? () => writeRunning('header') : undefined} /></span>}
       {page && writing && profileTeacher && <span className="document-citation"><CiteTool editor={editor} openRequest={citationRequest} /></span>}
-      {page && <DocumentMenuBar editor={editor} menus={[
+      {page && inBar(<DocumentMenuBar editor={editor} menus={[
         { label: 'File', items: [
           { label: 'Page setup…', icon: 'pageSetup', disabled: !writing, run: () => setPageSetupRequest((n) => n + 1) },
           ...(onCitationStyle ? [{ label: 'Citation style…', icon: 'cite', run: onCitationStyle }] : []),
@@ -954,7 +958,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
         { label: 'Window', items: [
           { label: 'New window', icon: 'newWindow', keys: ['open again', 'side by side', 'second window'], run: () => { window.open(location.href, '_blank', 'noopener'); } },
         ] },
-      ]} help={['sep', command('help', () => window.dispatchEvent(new Event('elt-open-help')))]} />}
+      ]} help={['sep', command('help', () => window.dispatchEvent(new Event('elt-open-help')))]} />)}
       {layout.styles && <style>{stylesCss(layout.styles, `[data-doc-styles="${docKey.replace(/[^\w-]/g, '')}"] .ProseMirror`, (c) => textColor(c) ?? c, true)}</style>}
       {charsOpen && <SpecialChars onPick={(c) => { editor.chain().focus().insertContent(c).run(); }} onClose={() => setCharsOpen(false)} />}
       {copyToast && <Toast message={copyToast} onDismiss={() => setCopyToast('')} />}
@@ -1479,11 +1483,11 @@ function StyleMenu({ editor }: { editor: Editor }) {
   };
   return (
     <span className="sm" ref={ref}>
-      <button type="button" className="sm-btn" aria-haspopup="listbox" aria-expanded={open} aria-label="Paragraph style" onMouseDown={(e) => e.preventDefault()} onClick={() => setOpen((v) => !v)} onKeyDown={(e) => {
+      <button type="button" className="sm-btn tb-box" aria-haspopup="listbox" aria-expanded={open} aria-label="Paragraph style" onMouseDown={(e) => e.preventDefault()} onClick={() => setOpen((v) => !v)} onKeyDown={(e) => {
         if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); e.stopPropagation(); setOpen(true); focusOption(e.key === 'ArrowUp' ? STYLES.length - 1 : 0); }
       }}>
         <span>{STYLES.find((x) => x.k === cur)?.label}</span>
-        <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5l3 3 3-3" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" /></svg>
+        <Chevron open={open} size={12} />
       </button>
       {open && (
         <span className="sm-list" role="listbox" aria-label="Paragraph style" onKeyDown={(e) => {

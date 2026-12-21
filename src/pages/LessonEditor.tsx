@@ -42,6 +42,8 @@ import type { SharedDoc } from '../lib/sharedDocs';
 import { LESSON_VIEW_EVENT, type LessonView } from '../lessons/lessonView';
 import { AddToClassButton, FileLessonMenu, hasCommunicativeActivity } from '../lessons/LessonFile';
 import { FileLessonAi, FILE_AI_NEXT } from '../lessons/FileLessonAi';
+import type { FileMenuRows } from '../lessons/LessonFile';
+import { RowUndo } from '../editor/RowUndo';
 import { loadFileSuiteScript, saveFileSuiteScript, type FileSuiteBaseline } from '../lessons/suiteScriptFile';
 import type { JSONContent } from '@tiptap/react';
 import { db } from '../lib/firebase';
@@ -184,7 +186,7 @@ const DraftReview = lazy(() => import('../flash/DraftReview'));
 // in My Files (`file`) the file page keeps its own top bar and this editor's controls go into it. A lesson
 // file has no learners of its own: no live class, groups, exams or answers. It is taught with a code or a
 // QR code instead, and can be added to any class.
-export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { file?: SharedDoc; canEdit?: boolean; headerSlot?: HTMLElement | null; viewSlot?: HTMLElement | null } = {}) {
+export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuSlot, besideSlot }: { file?: SharedDoc; canEdit?: boolean; headerSlot?: HTMLElement | null; viewSlot?: HTMLElement | null; menuSlot?: HTMLElement | null; besideSlot?: HTMLElement | null } = {}) {
   const routeParams = useParams();
   const isFile = !!file;
   const classId = file ? FILE_LESSON + file.id : routeParams.classId ?? '';
@@ -777,6 +779,9 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
   const [taskApi, setTaskApi] = useState<TaskEditorApi | null>(null);
   // The lesson's one row of text tools, under its menus: the task's editor puts its bar there.
   const [rowHost, setRowHost] = useState<HTMLDivElement | null>(null);
+  // A lesson file's AI jobs and its own rows (going live, its look), shown in the lesson's menus.
+  const [fileAiTiles, setFileAiTiles] = useState<ActionTile[]>([]);
+  const [fileRows, setFileRows] = useState<FileMenuRows>({ teach: [], format: [] });
   const lessonTools = useDocumentTools(taskApi?.editor ?? null, canEdit && !viewer, canEdit && !viewer, true);
   const [charsOpen, setCharsOpen] = useState(false);
   const lessonA11y = useAccessibilityCheck(taskApi?.editor ?? null, () => canEdit && !viewer, {});
@@ -1639,7 +1644,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
     groups={!isFile ? () => setGroupsOpen(true) : undefined}
     differentiate={() => openTool('differentiate')}
     insights={!isFile ? () => setInsightsOpen(true) : undefined}
-    rename={() => { if (!panels.left) panels.toggleLeft(); window.setTimeout(() => { const t = document.querySelector<HTMLTextAreaElement>('[aria-label="Lesson title"]'); t?.focus(); t?.select(); }, 50); }}
+    rename={() => { const t = document.querySelector<HTMLInputElement>('.suite-topbar .suite-title input'); t?.focus(); t?.select(); }}
     copyLesson={!isFile ? () => void copyLesson(classId, itemId, classId, { title: `${item.title} (copy)` }).then(() => setCopyMsg('Copied. The copy is in this class, hidden until you show it.')).catch(() => setCopyMsg('We couldn’t make the copy just now. Your lesson is unchanged. Try again.')) : undefined}
     copyToClass={!isFile ? () => void flush().then(() => setCopyingLesson(true)) : undefined}
     share={!isFile ? () => void flush().then(() => setSharingLesson(true)) : undefined}
@@ -1652,6 +1657,10 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
     makeVersion={!isFile && task && task.kind !== 'section' ? { label: fam.length > 1 ? 'Make another version' : 'Make version B', run: () => void newVersion(String.fromCharCode(65 + fam.length)) } : undefined}
     afterCheck={task && task.kind !== 'section' ? { value: task.afterCheck ?? 'reveal', set: (afterCheck) => void setTaskFlags(classId, itemId, task.id, { afterCheck }) } : undefined}
     videoRoom={!isFile && c?.video?.url && !c.video.paused ? () => void joinClassVideo(c, true) : undefined}
+    videoNote={!isFile && c && !c.video?.url ? 'Video room on its way' : !isFile && c?.video?.paused ? 'Video paused until next month' : undefined}
+    ai={(isFile ? fileAiTiles : actionTiles.filter(t => t.id !== 'differentiate' && t.id !== 'insights')).map(t => ({ label: t.name, icon: typeof t.icon === 'string' ? t.icon : undefined, keys: [t.what, 'ai', 'actions'], disabled: t.disabled, run: t.onClick }))}
+    teachExtra={isFile ? fileRows.teach : undefined}
+    formatExtra={isFile ? fileRows.format : undefined}
     accessibility={lessonA11y.open}
     lessonWords={() => tasks.reduce((n, t) => n + (t.id === task?.id && draft ? wordCount(draft.content) : t.content ? wordCount(t.content) : 0), 0)}
   /> : null;
@@ -1659,10 +1668,17 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
   // With no task being edited it shows the same tools, disabled.
   const toolRow = menuBar && mode === 'edit' ? (
     <div className="lesson-tools-row">
+      <RowUndo editor={taskApi?.editor ?? null} />
       <div className="lesson-tools-row__host" ref={setRowHost} />
       <IdleToolRow />
     </div>
   ) : null;
+  // The lesson's title, once, in the top bar: renamed where it shows.
+  const titleEditable = !!item && canEdit && !viewer && !preview && !(teachingHere && !editWhileTeaching);
+  const titleField = !item ? '…' : titleEditable ? <input className="dp-title" key={item.title} size={Math.max(6, item.title.length + 2)} defaultValue={item.title} aria-label="Lesson title"
+    onInput={(e) => { e.currentTarget.size = Math.max(6, e.currentTarget.value.length + 2); }}
+    onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); else if (e.key === 'Escape') { e.currentTarget.value = item.title; e.currentTarget.blur(); } }}
+    onBlur={(e) => { const title = e.target.value.replace(/\s+/g, ' ').trim(); if (!title) { e.target.value = item.title; return; } if (title === item.title) return; void (isFile ? updateDoc(doc(db, 'sharedDocs', itemId), { title }) : updateItem(classId, itemId, { title })); }} /> : item.title;
   const saveState = <span className={'save-state ' + status} role="status">{status === 'saving' ? 'Saving…' : status === 'waiting' ? 'Waiting for connection' : status === 'error' ? 'Not saved' : status === 'unsaved' ? 'Unsaved changes' : 'Saved'}{(status === 'error' || status === 'waiting') && <button type="button" className="btn small-btn" onClick={() => void flush()}>Retry save</button>}</span>;
   return (
     <ClassAvatarsContext.Provider value={classAvatars}>
@@ -1670,26 +1686,30 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
     <RefsContext.Provider value={refsValue}>
     <LessonModeContext.Provider value={lessonMode ?? undefined}>
     <div className={isFile ? 'classes-shell lesson-file-shell' : 'shell wide classes-shell'} data-lesson-style={lessonStyleOf(c)} data-coach-task-id={task?.id ?? ''} data-spelling={JSON.stringify([c?.spelling])} style={{ ['--accent' as string]: th.accent, ['--accent-text' as string]: th.text, ['--accent-strong' as string]: strongAccent(th.accent) }}>
+      {isFile && menuBar && menuSlot && createPortal(menuBar, menuSlot)}
+      {isFile && menuBar && besideSlot && createPortal(saveState, besideSlot)}
       {isFile && file && headerSlot && createPortal(<div className="lf-header-controls">
-        {saveState}
-        {canEdit && <FileLessonAi fileId={file.id} onOwnAi={mode === 'edit' && !phone ? openOwnAi : undefined} selectedTaskId={task && task.kind !== 'section' ? task.id : undefined} beforeOpen={async () => { await flush(); }} onApplied={id => { if (id && id !== 'lesson') { const start = rawTasks.find(t => t.id === 'start'); if (start && id !== 'start' && isBlankTask(start)) void deleteTask(classId, itemId, 'start').catch(() => {}); setSelected(id); } setTaskTry(n => n + 1); }} />}
-        {canEdit && mode === 'edit' && <LessonSuiteScriptMenu onLesson={() => openSuiteStructure('activity')} disabled={!tasks.length} />}
-        <FileLessonMenu d={file} canEdit={canEdit} hasTasks={tasks.some(t => t.kind !== 'section')} hasCommunicative={tasks.some(t => hasCommunicativeActivity(t.content) || hasCommunicativeActivity(t.instrDoc))} beforeLive={flush} onWorksheet={canPrint(lessonMode) ? () => void flush().then(ok => { if (ok) setWorksheet(true); }) : undefined} />
+        {!(menuBar && besideSlot) && saveState}
+        {canEdit && <FileLessonAi onTiles={menuBar && menuSlot ? setFileAiTiles : undefined} fileId={file.id} onOwnAi={mode === 'edit' && !phone ? openOwnAi : undefined} selectedTaskId={task && task.kind !== 'section' ? task.id : undefined} beforeOpen={async () => { await flush(); }} onApplied={id => { if (id && id !== 'lesson') { const start = rawTasks.find(t => t.id === 'start'); if (start && id !== 'start' && isBlankTask(start)) void deleteTask(classId, itemId, 'start').catch(() => {}); setSelected(id); } setTaskTry(n => n + 1); }} />}
+        {canEdit && mode === 'edit' && !(menuBar && menuSlot) && <LessonSuiteScriptMenu onLesson={() => openSuiteStructure('activity')} disabled={!tasks.length} />}
+        <FileLessonMenu onItems={menuBar && menuSlot ? setFileRows : undefined} d={file} canEdit={canEdit} hasTasks={tasks.some(t => t.kind !== 'section')} hasCommunicative={tasks.some(t => hasCommunicativeActivity(t.content) || hasCommunicativeActivity(t.instrDoc))} beforeLive={flush} onWorksheet={canPrint(lessonMode) ? () => void flush().then(ok => { if (ok) setWorksheet(true); }) : undefined} />
       </div>, headerSlot)}
       {isFile && file && viewSlot && createPortal(<>
         {canTryAsLearner(lessonMode) && <IconBtn icon="revealAll" label="As a learner" className="as-learner-btn" active={mode === 'preview'} onClick={() => void changeMode(mode === 'preview' ? 'edit' : 'preview')} />}
         {profile?.role === 'teacher' && <AddToClassButton d={file} hasTasks={tasks.some(t => t.kind !== 'section')} />}
       </>, viewSlot)}
-      {!isFile && <TopBar file title={item?.title ?? '…'} path={[{ label: 'Classes', to: '/classes' }, { label: c?.name ?? 'Class', to: `/class/${classId}` }]}>
-          {teachScreen ? <>{!teachOverTask && teachStatus}{status !== 'saved' && saveState}</> : saveState}
+      {!isFile && <TopBar file title={titleField} path={[{ label: 'Classes', to: '/classes' }, { label: c?.name ?? 'Class', to: `/class/${classId}` }]} menus={menuBar ?? undefined} beside={menuBar ? saveState : undefined}>
+          {menuBar ? null : teachScreen ? <>{!teachOverTask && teachStatus}{status !== 'saved' && saveState}</> : saveState}
         <span className="icon-row tb-icons">
-        {c && !viewer && <TeacherLiveVideo c={c} live={live} teachingHere={teachingHere} groupSets={groupSets} itemId={itemId} />}
+        {/* Building the lesson, the video room's note and button are in Teach; teaching, they stay here. */}
+        {c && !viewer && (!menuBar || teachingHere) && <TeacherLiveVideo c={c} live={live} teachingHere={teachingHere} groupSets={groupSets} itemId={itemId} />}
         {!teachOverTask && teachTools}
-        {/* While teaching, AI tools move into ••• (board 09). */}
-        {!preview && !teachScreen && <details className="lesson-support-tools" ref={aiMenuRef} onToggle={e => placeActionsMenu(e.currentTarget)}><summary aria-label="Actions" data-tip="Actions"><AiMark /> <span className="tbar-label">Actions</span></summary><div className="lesson-support-actions"><ActionsPanel tiles={actionTiles} onChosen={() => { if (aiMenuRef.current) aiMenuRef.current.open = false; }} footnote={mode === 'edit' && !boardView && !task ? 'Select a task to edit it, differentiate it or check how learners did on it.' : undefined} /></div></details>}
-        {!viewer && mode === 'edit' && !teachingHere && item?.type === 'lesson' && <LessonSuiteScriptMenu onLesson={() => openSuiteStructure('activity')} disabled={!tasks.length} />}
+        {/* While teaching, AI tools move into ••• (board 09). Building the lesson, they are in Tools. */}
+        {!preview && !teachScreen && !menuBar && <details className="lesson-support-tools" ref={aiMenuRef} onToggle={e => placeActionsMenu(e.currentTarget)}><summary aria-label="Actions" data-tip="Actions"><AiMark /> <span className="tbar-label">Actions</span></summary><div className="lesson-support-actions"><ActionsPanel tiles={actionTiles} onChosen={() => { if (aiMenuRef.current) aiMenuRef.current.open = false; }} footnote={mode === 'edit' && !boardView && !task ? 'Select a task to edit it, differentiate it or check how learners did on it.' : undefined} /></div></details>}
+        {!viewer && mode === 'edit' && !teachingHere && item?.type === 'lesson' && !menuBar && <LessonSuiteScriptMenu onLesson={() => openSuiteStructure('activity')} disabled={!tasks.length} />}
         {NOTEBOOK && <IconBtn icon="notebook" label="Class notebook" active={nbOpen} onClick={() => setNbOpen(true)} />}
-        <div className="menu-anchor" ref={exportRef}>
+        {/* The ••• menu's rows are all in the lesson's menus (File, Teach, Language, Help) while building it. */}
+        {!menuBar && <div className="menu-anchor" ref={exportRef}>
           <IconBtn icon="more" label="More: groups, export, shortcuts" aria-expanded={exportOpen} aria-haspopup="menu" active={exportOpen} onClick={() => setExportOpen((v) => !v)} />
           {exportOpen && (
             <div className="menu" role="menu">
@@ -1749,7 +1769,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
               )}
             </div>
           )}
-        </div>
+        </div>}
         </span>
         <span className="topbar-right">
           {offlineBusy && <span role="status">Preparing offline lesson…</span>}
@@ -1776,7 +1796,6 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
         </span>
       </TopBar>}
 
-      {menuBar}
       {toolRow}
       {lessonTools.panel}
       {charsOpen && <SpecialChars onPick={(ch) => { taskApi?.editor.chain().focus().insertContent(ch).run(); }} onClose={() => setCharsOpen(false)} />}
@@ -1811,19 +1830,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
       {item && (
         <LessonEditorShell context={isFile ? 'lesson' : 'class'} fileId={file?.id} panels={panels} resizeLeft={!present} resizeRight={suiteStructure !== 'task' && !present && !preview && !!task && !!draft} className={'lesson-layout' + (teachScreen ? ' teaching' : '') + (present ? ' present' : '') + (fullscreen && present ? ' fullscreen' : '') + panels.cls + (suiteStructure === 'task' ? ' suite-task-mode no-right' : '')} outline={<nav className="task-list" aria-label="Tasks">
             {panels.compact && <button className="btn small-btn compact-panel-close" onClick={panels.toggleLeft}>Close task list</button>}
-            <textarea
-              className="lesson-title"
-              rows={1}
-              defaultValue={item.title}
-              aria-label="Lesson title"
-              readOnly={preview || (teachingHere && !editWhileTeaching)}
-              ref={(el) => {
-                if (el) (el.style.height = '0'), (el.style.height = el.scrollHeight + 'px');
-              }}
-              onInput={(e) => ((e.currentTarget.style.height = '0'), (e.currentTarget.style.height = e.currentTarget.scrollHeight + 'px'))}
-              onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), e.currentTarget.blur())}
-              onBlur={(e) => { const title = e.target.value.replace(/\s+/g, ' ').trim(); if (!title || title === item.title) return; void (isFile ? updateDoc(doc(db, 'sharedDocs', itemId), { title }) : updateItem(classId, itemId, { title })); }}
-            />
+            {/* The lesson's title is in the top bar only (renamed there). */}
             {/* How the lesson is taught: one quiet line with Change. Nothing in the lesson changes, only the
                 view: online shows the screen, face-to-face the paper (worksheet) view. */}
             {lessonMode && !phone && (

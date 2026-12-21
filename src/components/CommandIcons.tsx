@@ -140,22 +140,26 @@ const BY_LABEL: Record<string, keyof typeof P> = {
   Replace: 'replace', 'Move up': 'moveUp', 'Move down': 'moveDown', Strikethrough: 'strike', Superscript: 'superscript', Subscript: 'subscript',
   Highlight: 'highlight', 'Text colour': 'textColour', 'Normal text': 'normalText', Heading: 'heading', 'Bulleted list': 'bulletList', 'Numbered list': 'numberedList',
   'Full screen': 'fullscreen', 'ELT Suite help': 'help', 'Refer to a task': 'refTask', 'Reference to another task': 'refTask', Definition: 'definition', Icon: 'emoji',
-  'Symbols and grammar labels': 'labels', Pronunciation: 'ipa', 'Phonemic symbols': 'ipa', 'Word stress': 'stress', Questions: 'questions', Question: 'questions',
+  'Symbols and grammar labels': 'labels', Grammar: 'labels', Pronunciation: 'ipa', 'Phonemic symbols': 'ipa', 'Word stress': 'stress', Questions: 'questions', Question: 'questions',
 };
 export const commandKey = (label: string) => label.replace(/…/g, '').replace(/\s*\(.*\)\s*$/, '').trim();
 
 export const hasCommandIcon = (icon: string) => Object.hasOwn(P, icon);
+// IPA is typed, not drawn: /ə/ in our own Fraunces, in the same 24×24 box so it scales with the icon.
+const Shape = ({ k }: { k: string }) => k === 'ipa'
+  ? <text x="12" y="17" textAnchor="middle" fontFamily="Fraunces, serif" fontWeight="500" fontSize="15" fill="currentColor" stroke="none">/ə/</text>
+  : <path d={P[k]} />;
 export type GlyphName = keyof typeof P;
 // One icon from the shared set, at any size: 16 px in menus, 18 px in a toolbar.
 // `bar` draws a colour bar under it (text colour, highlight): the colour the button will use.
 export function Glyph({ icon, size = 18, className, bar }: { icon: string; size?: number; className?: string; bar?: string }) {
   if (!Object.hasOwn(P, icon)) return null;
-  return <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={P[icon]} />{bar && <path className="glyph-bar" d="M4 21.5h16" style={{ stroke: bar }} strokeWidth="3" />}</svg>;
+  return <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><Shape k={icon} />{bar && <path className="glyph-bar" d="M4 21.5h16" style={{ stroke: bar }} strokeWidth="3" />}</svg>;
 }
 export function CommandIcon({ label, checked, icon }: { label: string; checked?: boolean; icon?: string }) {
   // A setting: a tick when it's on, nothing when it's off (the label says what it is).
   if (checked !== undefined) return checked ? <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5 10 17.5 19 7" /></svg> : null;
   const k = icon && Object.hasOwn(P, icon) ? icon : BY_LABEL[commandKey(label)];
   if (!k) return null;
-  return <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={P[k]} /></svg>;
+  return <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><Shape k={k} /></svg>;
 }

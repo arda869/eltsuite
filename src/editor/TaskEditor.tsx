@@ -467,7 +467,7 @@ function lessonGoTo(editor: Editor, close: () => void, definition: () => void) {
     { id: 'teacher-s-notes', run: lesson('teacher-s-notes') },
     { id: 'a-new-task', run: lesson('a-new-task') },
     { id: 'make-a-task-with-ai', run: lesson('make-a-task-with-ai') },
-    { id: 'symbols-and-grammar-labels', run: tool('Symbols and grammar labels') },
+    { id: 'symbols-and-grammar-labels', run: tool('Grammar') },
     { id: 'emoji', run: tool('Add an icon') },
     { id: 'definition-for-a-word', run: () => { close(); if (editor.state.selection.empty) void tell('Select a word or phrase first, then add its definition.'); else definition(); } },
   ];
@@ -592,22 +592,22 @@ export function formatTools(editor: Editor, o: FormatOpts): [string, React.React
     ['heading', BTN('Heading', !f && editor.isActive('heading'), () => editor.chain().focus().toggleHeading({ level: 3 }).run(), TOOL_FACE.heading, commandTip('heading3', 'Heading')), f],
     ['bullets', BTN('Bulleted list', !f && editor.isActive('bulletList'), () => editor.chain().focus().toggleBulletList().run(), TOOL_FACE.bullets, commandTip('bulletList')), f],
     ['numbers', BTN('Numbered list', !f && editor.isActive('orderedList'), () => editor.chain().focus().toggleOrderedList().run(), TOOL_FACE.numbers, commandTip('numberedList')), f],
-    ['table', BTN('Insert a table', !f && editor.isActive('table'), () => (leaveSelectedNode(editor), editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()), TOOL_FACE.table, 'Table'), f],
-    ['definition', BTN(editor.isActive('definition') ? 'Edit the definition' : 'Add a definition to the selected word', editor.isActive('definition'), () => o.definition?.(), TOOL_FACE.definition, 'Definition: select a word, then add its meaning'), !words || !o.definition],
     ['link', BTN(linked ? 'Change the link' : 'Link the selected words to another task or a web page', linked, () => o.link?.(), TOOL_FACE.link, commandTip('link', 'Link')), !words || !o.link],
     ['ref', BTN('Refer to another activity or to Learner A or B, inside the sentence', editor.isActive('activityRef'), () => void insertActivityRef(editor), REF_TOOL_FACE, 'Refer to a task: a task number learners can click'), !hasRef],
+    ['table', BTN('Insert a table', !f && editor.isActive('table'), () => (leaveSelectedNode(editor), editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()), TOOL_FACE.table, 'Table'), f],
+    ['definition', BTN(editor.isActive('definition') ? 'Edit the definition' : 'Add a definition to the selected word', editor.isActive('definition'), () => o.definition?.(), TOOL_FACE.definition, 'Definition: select a word, then add its meaning'), !words || !o.definition],
     ['sep', <span key="sep" className="tool-sep" />, false],
     ...(!o.textOnly
       ? ([
-          // Every question type behind one button; the language tools beside it, each named.
+          // Every question type behind one button; the language tools beside it, as icons, in Collab's order.
           ['questions', <button key="q" type="button" className="tool tb-qs" aria-haspopup="dialog" aria-expanded={o.questions.open} aria-label="Questions" data-tip="Questions: gaps, choices, matching and more" onMouseDown={(e) => e.preventDefault()} onClick={o.questions.run}>{TOOL_FACE.questions}</button>, f],
         ] as [string, React.ReactNode, boolean][])
       : []),
-    ['symbols', <SymbolTool key="s" editor={editor} named />, false],
-    ['pron', <ProsodyTool key="p" editor={editor} named />, false],
+    ['pron', <ProsodyTool key="p" editor={editor} />, false],
+    ['symbols', <SymbolTool key="s" editor={editor} />, false],
     ['icons', <IconTool key="i" editor={editor} />, f],
     ...(!o.textOnly ? ([['add', (
-      <button key="add" type="button" className="tool tb-add" aria-haspopup="dialog" aria-expanded={o.add.open} data-tip="Everything you can add (/). You can also type / in the text." onMouseDown={(e) => e.preventDefault()} onClick={o.add.run}>
+      <button key="add" type="button" className="tool tb-add tb-box" aria-haspopup="dialog" aria-expanded={o.add.open} data-tip="Everything you can add (/). You can also type / in the text." onMouseDown={(e) => e.preventDefault()} onClick={o.add.run}>
         <Glyph icon="add" />
         Add
       </button>
@@ -641,13 +641,13 @@ function ToolSlots({ tools, place, moreOpen, setMoreOpen }: { tools: [string, Re
   );
 }
 
-// The extra tools are out by default; closing them is remembered on this device.
+// The extra tools are behind the arrow by default, as in Google Slides; opening them is remembered on this device.
 function useMoreOpen(): [boolean, (f: (v: boolean) => boolean) => void] {
   const [moreOpen, setMoreOpenState] = useState(() => {
     try {
-      return localStorage.getItem('ll.tb.more') !== '0';
+      return localStorage.getItem('ll.tb.more') === '1';
     } catch {
-      return true;
+      return false;
     }
   });
   const setMoreOpen = (f: (v: boolean) => boolean) =>
