@@ -6855,6 +6855,86 @@ const J = {
     if (await s.p.getByRole('link',{name:'Observations',exact:true}).count()) throw Error('Observation navigation is still visible');
     return s;
   },
+  'Lesson editor: every six-dot grip drags (element bar, line handle, task list, Paper view, activity rows)': async b => {
+    const s = await session(b);
+    const p = s.p;
+    // A real mouse drag in small steps, so the browser starts its own drag where a grip uses one.
+    const drag = async (grip, to) => {
+      const g = await grip.boundingBox();
+      await p.mouse.move(g.x + g.width / 2, g.y + g.height / 2);
+      await p.mouse.down();
+      for (let i = 1; i <= 12; i++) { await p.mouse.move(g.x + g.width / 2 + (to.x - g.x - g.width / 2) * i / 12, g.y + g.height / 2 + (to.y - g.y - g.height / 2) * i / 12); await p.waitForTimeout(30); }
+      await p.mouse.up();
+      await p.waitForTimeout(500);
+    };
+    await p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
+    const pm = p.locator('.frame-body .ProseMirror').first();
+    await pm.waitFor();
+    // The task list: drag a task below the next one.
+    const names = () => p.locator('.task-row .task-pick').allInnerTexts().then((l) => l.map((t) => t.replace(/^\d+\s*/, '')));
+    const before = await names();
+    const from = p.locator('.task-row', { has: p.locator('.task-pick', { hasText: 'Notice the rule' }) });
+    const past = await p.locator('.task-row', { has: p.locator('.task-pick', { hasText: 'Practice' }) }).boundingBox();
+    await from.hover();
+    await drag(from.locator('.drag-handle'), { x: past.x + 40, y: past.y + past.height - 3 });
+    const after = await names();
+    if (after.indexOf('Notice the rule') <= after.indexOf('Practice')) throw Error(`Dragging a task in the list did not move it: ${before.join(', ')} → ${after.join(', ')}`);
+    // The element bar's grip: drag matching above the first line.
+    await p.locator('.task-pick', { hasText: 'Practice' }).click();
+    await pm.locator('.node-match').waitFor();
+    const order = () => pm.evaluate((e) => [...e.children].map((c) => (c.classList.contains('node-match') ? 'match' : c.tagName === 'P' && c.textContent.includes('Which sentence') ? 'choice' : 'other')).filter((k) => k !== 'other').join(','));
+    if (await order() !== 'choice,match') throw Error('The practice task should start with its choice, then matching: ' + await order());
+    await pm.locator('.node-match').first().click({ position: { x: 60, y: 12 } });
+    const grip = p.locator('.el-bar .el-grip');
+    await grip.waitFor();
+    const top = await pm.locator('> *').first().boundingBox();
+    await drag(grip, { x: top.x + 40, y: top.y + 2 });
+    if (await order() !== 'match,choice') throw Error('Dragging matching by its grip in the element bar did not move it: ' + await order());
+    // A click on the same grip still opens its menu.
+    await pm.locator('.node-match').first().click({ position: { x: 60, y: 12 } });
+    await grip.click();
+    await p.locator('.block-menu').getByRole('menuitem', { name: /^Delete/ }).first().waitFor();
+    await p.keyboard.press('Escape');
+    // The handle beside a line: drag the choice's line back above matching.
+    const line = pm.locator('> p', { hasText: 'Which sentence' });
+    const lb = await line.boundingBox();
+    await p.mouse.move(lb.x + 120, lb.y + 8);
+    const handle = p.locator('.block-handle:not(.is-away)');
+    await handle.waitFor();
+    const first = await pm.locator('> *').first().boundingBox();
+    await drag(handle, { x: first.x + 40, y: first.y + 2 });
+    if (await order() !== 'choice,match') throw Error('Dragging a line by the handle beside it did not move it: ' + await order());
+    // The Paper view: a task's grip moves it down the sheet.
+    await p.evaluate(() => window.dispatchEvent(new CustomEvent('elt:lesson-view', { detail: 'paper' })));
+    const sheet = () => p.locator('.sh-block').evaluateAll((l) => l.map((e) => e.dataset.b));
+    await p.locator('.sh-block .sh-grip').first().waitFor();
+    const was = await sheet();
+    const moving = p.locator('.sh-block').nth(1);
+    await moving.hover();
+    const below = await p.locator('.sh-block').nth(3).boundingBox();
+    const mb = await moving.locator('.sh-grip').boundingBox();
+    await drag(moving.locator('.sh-grip'), { x: mb.x + mb.width / 2, y: below.y + below.height - 5 });
+    const now = await sheet();
+    if (now.indexOf(was[1]) <= now.indexOf(was[2])) throw Error('Dragging a task by its grip in the Paper view did not move it.');
+    await p.evaluate(() => window.dispatchEvent(new CustomEvent('elt:lesson-view', { detail: 'screen' })));
+    // An activity's table: drag a row by its grip.
+    await p.locator('.task-pick', { hasText: 'Your experiences' }).click();
+    await p.locator('.task-editor .ProseMirror').first().focus();
+    await p.locator('.task-editor .tb-add').first().click();
+    const add = p.getByRole('dialog', { name: 'Add to the task' });
+    await add.getByRole('searchbox', { name: 'Search what you can add' }).fill('find someone who');
+    await add.getByRole('option', { name: 'Add find someone who', exact: true }).click();
+    const ca = p.locator('.ca-editor-node').last();
+    await ca.locator('.ig').waitFor();
+    for (let i = 0; i < 3; i++) { await ca.locator(`.ig [data-cell="${i}:0"]`).click(); await p.keyboard.type('Row ' + (i + 1)); }
+    const rows = ca.locator('.ig-row:not(.ig-head):not(.ig-ghost)');
+    const cells = () => rows.evaluateAll((l) => l.slice(0, 3).map((r) => r.querySelector('[data-cell]')?.textContent || r.querySelector('[data-cell]')?.value));
+    const third = await rows.nth(2).boundingBox();
+    await drag(rows.nth(0).locator('.ig-n'), { x: third.x + 20, y: third.y + third.height - 4 });
+    const moved = await cells();
+    if (moved.join(',') !== 'Row 2,Row 3,Row 1') throw Error('Dragging a row by its grip in the activity table did not move it: ' + moved.join(', '));
+    return s;
+  },
   'An invitation that is gone': async (b) => {
     const s = await session(b);
     await s.p.goto(`${BASE}/invite/nothing-here`);

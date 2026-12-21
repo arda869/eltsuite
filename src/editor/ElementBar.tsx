@@ -425,8 +425,9 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
   const choices = kind.choices?.(props) ?? [];
   const block = node.isBlock;
   const keep = (e: React.MouseEvent) => {
-    // Clicks in the bar keep the cursor and the selection where they are.
-    if (!(e.target as HTMLElement).closest('input, textarea')) e.preventDefault();
+    // Clicks in the bar keep the cursor and the selection where they are. Not on a block's grip:
+    // a mousedown with its default prevented never starts the browser's drag, so the grip wouldn't move it.
+    if (!(e.target as HTMLElement).closest('input, textarea, .el-grip[draggable="true"]')) e.preventDefault();
   };
   const startDrag = (e: React.DragEvent) => {
     const view = editor.view;
