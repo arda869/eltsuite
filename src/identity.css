@@ -173,6 +173,7 @@ html:root .suite-line { display: flex; align-items: center; gap: 10px; min-width
 html:root .suite-mark.has-menus b.suite-title, html:root .suite-mark.has-menus b.suite-title[style] { flex: 0 1 auto; font: 500 18px/24px var(--serif); }
 html:root .suite-mark.has-menus .suite-title :is(input.dp-title, .dp-title) { height: 22px; min-height: 22px; line-height: 22px; color: inherit; }
 html:root .suite-line .save-state { flex: none; display: inline-flex; align-items: center; gap: 8px; font: 500 12px/24px var(--sans); color: var(--soft); white-space: nowrap; }
+html:root .suite-line .suite-note { flex: 0 1 auto; min-width: 0; font: 500 12px/24px var(--sans); color: var(--soft); white-space: nowrap; }
 html:root .suite-slot { display: contents; }
 html:root .suite-menus { display: flex; align-items: center; height: 24px; min-width: 0; margin-left: -6px; }
 html:root .suite-menus:has(> .suite-slot:empty) { display: none; }
@@ -218,6 +219,7 @@ html:root .tb-box.pg-size-controls > input { width: 28px; padding: 0; text-align
 html:root .tb-box.pg-size-controls > button:hover { background: var(--tools-pill-hover, #eee) !important; }
 /* + Add: the same box, its words and icon in the app's deeper shade. */
 html:root :is(.lesson-tools-row, .cd-pagebar, .toolbar, .ne-bar) :is(.tb-add, .pb-insert).tb-box.tb-box { color: var(--app-deep, var(--accent-strong, var(--accent-text))); }
+html:root[data-theme='dark'] :is(.lesson-tools-row, .cd-pagebar, .toolbar, .ne-bar) :is(.tb-add, .pb-insert).tb-box.tb-box { color: var(--ink); }
 html:root :is(.tb-add, .pb-insert).tb-box > svg { width: 14px; height: 14px; }
 
 /* ----------------------------------------------------------------------------------------------
@@ -231,8 +233,21 @@ html:root :is(.menu, .ctx-menu, .block-menu, .hl-pop, .el-panel, .lesson-support
 html:root :is(.sel-list.up, .ctx-menu.up) { --pop-from: 4px; }
 html:root :is(.menu, .ctx-menu, .block-menu, .hl-pop, .el-panel) :is(.menu, .ctx-menu, [role='menu']) { animation: none; }
 html:root .ctx-menu.document-submenu { animation: suite-pop-in 120ms ease-out backwards; --pop-from: 0px; }
+/* Menus move the focus with the pointer, so the focused row is the one under it. When the keys move on
+   while the pointer rests, only the focused row keeps the pill. */
+html:root :is([role='menu'], .ctx-menu):focus-within :is([role^='menuitem'], .ctx-item):hover:not(:focus, .ctx-sub.open) { background: transparent; }
+/* The same soft opening for every other pop-up: dialogs and windows (confirmations, Share, the Add window),
+   the definition, footnote and extras pop-ups, and tooltips. Dialogs rise into place; a tooltip above its
+   control comes up, one below comes down. Their backdrops only fade. */
+html:root :is(.wn, .dialog, .vx-share, .def-pop, .def-card, .dx-pop, .doc-fn-pop, .tip-float) { animation: suite-pop-in 120ms ease-out backwards; }
+html:root :is(.wn, .dialog, .vx-share, .tip-float) { --pop-from: 4px; }
+html:root .tip-float.below { --pop-from: -4px; }
+html:root :is(.wn-back, .scrim) { animation: suite-fade-in 120ms ease-out backwards; }
+@keyframes suite-fade-in { from { opacity: 0; } }
+/* A phone's action sheet keeps its own rise from the bottom edge. */
+html:root .ctx-menu.ctx-sheet { animation: ctx-rise .18s ease-out; }
 @media (prefers-reduced-motion: reduce) {
-  html:root :is(.menu, .ctx-menu, .block-menu, .hl-pop, .el-panel, .lesson-support-actions, .apps-pop, .sel-list, [role='menu']) { animation: none; }
+  html:root :is(.menu, .ctx-menu, .block-menu, .hl-pop, .el-panel, .lesson-support-actions, .apps-pop, .sel-list, [role='menu'], .wn, .dialog, .vx-share, .def-pop, .def-card, .dx-pop, .doc-fn-pop, .tip-float, .wn-back, .scrim), html:root .ctx-menu.ctx-sheet { animation: none; }
 }
 
 /* One highlight for "this one" in every menu and dropdown list: a faint ink pill, 8 px round, with the

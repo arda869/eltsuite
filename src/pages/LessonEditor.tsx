@@ -33,7 +33,7 @@ import { PresenterNotes, usePresenterNotes } from '../components/PresenterNotes'
 import { InstrEditor, InstrView } from '../editor/InstrEditor';
 import { InstructionPair } from '../editor/InstructionPair';
 import { Loader } from '../components/Loader';
-import { Fragment, lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { draftsFromLesson, draftsFromSelection, type CardDraft } from '../flash/drafts';
@@ -55,6 +55,8 @@ import {
   addTask,
   deleteTask,
   loadKey,
+  cachedKey,
+  prefetchKeys,
   mergeKey,
   saveTask,
   setTaskFlags,
@@ -975,9 +977,11 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   // Load the selected task (with its answer key) into the editor once per selection.
   const [taskErr, setTaskErr] = useState('');
   const [taskTry, setTaskTry] = useState(0);
-  // The task being opened: the editor shows a loading veil until its content is in.
+  // The task being opened: the editor shows a loading veil until its content is in. A task whose
+  // answer key this tab has already read (see prefetchKeys) opens before the screen is painted, with no
+  // veil; its key is read again behind it and replaces the copy only if it changed and nothing was typed.
   const [opening, setOpening] = useState('');
-  useEffect(() => {
+  useLayoutEffect(() => {
     setTaskErr('');
     if (!task) {
       setDraft(null);
@@ -985,10 +989,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     }
     if (task.restricted && task.content === null) return setDraft(null);
     let cancelled = false;
-    if (draftRef.current) setOpening(task.id);
-    loadKey(classId, itemId, task.id).then((key: AnswerKey) => {
-      if (cancelled) return;
-      setOpening('');
+    const open = (key: AnswerKey) => {
       const content = mergeKey(task.content ?? { type: 'doc', content: [{ type: 'paragraph' }] }, key);
       if(hasUnresolvedActivities(content)) throw new Error('The activity cards could not be loaded. Try opening the task again. Your saved cards have not changed.');
       const fromServer = { title: task.title, instructions: task.instructions ?? '', instrDoc: task.instrDoc ?? null, content };
@@ -1000,19 +1001,35 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
           if (value && typeof value.title === 'string' && typeof value.instructions === 'string' && value.content?.type === 'doc') recovered = value;
         }
       } catch { /* Keep the server version if local storage is unavailable. */ }
-      setDraft(recovered ?? fromServer);
+      const next = recovered ?? fromServer;
+      setDraft(next);
+      draftRef.current = next;
       if (recovered) {
         pending.current = { taskId: task.id, patch: recovered };
         setStatus('error');
       } else setStatus('saved');
       setEditorKey(task.id + ':' + Date.now());
-      setPreview(false);
-      setPreviewResponses({});
-      setPreviewChecked(false);
+    };
+    const cached = cachedKey(classId, itemId, task.id);
+    let shown = false;
+    if (cached) {
+      try { open(cached); shown = true; setOpening(''); } catch { /* Read it again below. */ }
+    }
+    if (!shown && draftRef.current) setOpening(task.id);
+    setPreview(false);
+    setPreviewResponses({});
+    setPreviewChecked(false);
+    loadKey(classId, itemId, task.id).then((key: AnswerKey) => {
+      if (cancelled) return;
+      setOpening('');
+      // Already open with the same key, or the teacher has started typing: keep what is on screen.
+      if (shown && (JSON.stringify(key) === JSON.stringify(cached) || pending.current?.taskId === task.id)) return;
+      open(key);
     }, (e) => {
+      if (cancelled || shown) return;
       console.error(e);
-      if (!cancelled) setOpening('');
-      if (!cancelled) setTaskErr((e as { code?: string }).code === 'permission-denied' ? tr('We couldn’t open this task. If a “view as a learner” tab is open, close it and try again.') : 'We couldn’t open this task. Check your connection and try again.');
+      setOpening('');
+      setTaskErr((e as { code?: string }).code === 'permission-denied' ? tr('We couldn’t open this task. If a “view as a learner” tab is open, close it and try again.') : 'We couldn’t open this task. Check your connection and try again.');
     });
     return () => {
       cancelled = true;
@@ -1021,6 +1038,29 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     // (A task whose content is kept apart waits until that content has arrived.)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected, !!task && (!task.restricted || task.content !== null), taskTry]);
+
+  // Once the open task is in, read the other tasks' keys quietly, so clicking one shows it at once.
+  const taskIds = tasks.filter((t) => t.kind !== 'section' && !(t.restricted && t.content === null)).map((t) => t.id).join(' ');
+  useEffect(() => {
+    if (!taskIds || !draft) return;
+    let stop = false;
+    const t = window.setTimeout(() => void prefetchKeys(classId, itemId, taskIds.split(' '), () => stop), 600);
+    return () => { stop = true; window.clearTimeout(t); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [classId, itemId, taskIds, !!draft]);
+
+  // A newly opened task settles in: a short fade from 0.6 and a 4 px rise. Not on the first task, and
+  // not for anyone who has asked for less motion.
+  const frameInner = useRef<HTMLDivElement>(null);
+  const shownTask = useRef('');
+  useLayoutEffect(() => {
+    const id = editorKey.split(':')[0];
+    if (!id || id === shownTask.current) return;
+    const first = !shownTask.current;
+    shownTask.current = id;
+    if (first || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    frameInner.current?.animate?.([{ opacity: 0.6, translate: '0 4px' }, { opacity: 1, translate: '0 0' }], { duration: 120, easing: 'ease-out' });
+  }, [editorKey]);
 
   const lastVersion = useRef<Record<string, number>>({});
   const draftRef = useRef<Draft | null>(null);
@@ -1348,7 +1388,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const editFrame = task && draft && editorKey.startsWith(task.id + ':') ? suiteStructure === 'task' ? (
     <SuiteScriptStructureEditor key={task.id} kind="task" syncKey={suiteSyncKey} title={task.title || 'Selected task'} rows={suiteRows.filter(row => row.id === selected)} {...(file ? { fileId: file.id } : { classId })} inline loadSource={ids => loadSuiteStructure('task', ids)} applyBundle={applySuiteStructure} onPreview={bundle => setSuiteTaskPreview(bundle)} preview={sheet && sheetData && sheetData.byId[task.id]?.html !== undefined ? <SheetTaskPreview parts={sheetData.parts} html={sheetData.byId[task.id].html} /> : undefined} proposal={suiteProposal} onClose={saved => { setSuiteStructure(null); setSuiteTaskPreview(null); setSuiteProposal(null); void dropUnusedOwnAiTask(saved); }} />
   ) : (
-              <div className="frame-inner" data-spelling-editor="true">
+              <div className="frame-inner" data-spelling-editor="true" ref={frameInner}>
                 <div className="frame-head">
                   {teachingHere && (
                     <button type="button" className="btn small-btn done-edit" onClick={() => void flush().then(ok => { if (ok) setEditWhileTeaching(false); })}>

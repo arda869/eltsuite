@@ -124,6 +124,7 @@ import { leaveSelectedNode } from './insertAfter';
 import { presetMaker } from './startAs';
 import { upgradeOldChoices } from './oldChoice';
 import { QuestionNumbering } from './questionNumbering';
+import { useQuickUnmount } from './quickUnmount';
 
 // A way to start an element (src/editor/startAs.ts): the one builder for it.
 const preset = (key: string) => presetMaker(key)!();
@@ -977,6 +978,7 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
     return () => window.removeEventListener('ll:copy-suitescript', copy);
   }, [editor]); // eslint-disable-line react-hooks/exhaustive-deps
   const [picOpen, setPicOpen] = useState(false);
+  useQuickUnmount(editor);
   useEffect(() => { if (initialDesignId) setPicOpen(true); }, [initialDesignId]);
   const [pdfOpen, setPdfOpen] = useState(false);
   useEffect(() => {

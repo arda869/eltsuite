@@ -14,11 +14,12 @@ export async function documentChrome(s,base,newFile,axe,out){
  await p.evaluate(()=>document.querySelector('.dp').scrollTo(0,900));
  await p.waitForFunction(()=>document.querySelector('.dp').scrollTop>500&&!document.querySelector('.document-menubar')?.classList.contains('is-hidden'));
  await p.getByRole('menubar',{name:'Document menus'}).waitFor({state:'visible'});
- assert.ok(await p.getByRole('menubar').evaluate(el=>el.getBoundingClientRect().top>=document.querySelector('.dp-bar').getBoundingClientRect().bottom-1),'Menu remains below the header while scrolling down');
+ // The menus sit in the header, under the document's name (Slides layout), so they stay in it while scrolling.
+ assert.ok(await p.getByRole('menubar').evaluate(el=>{const m=el.getBoundingClientRect(),h=document.querySelector('.dp-bar').getBoundingClientRect();return m.top>=h.top-1&&m.bottom<=h.bottom+1;}),'Menu remains in the header while scrolling down');
  const beforeUp=await p.evaluate(()=>document.querySelector('.dp').scrollTop);
  await p.evaluate(()=>document.querySelector('.dp').scrollBy(0,-1));
  await p.waitForFunction(before=>document.querySelector('.dp').scrollTop<before&&!document.querySelector('.document-menubar')?.classList.contains('is-hidden'),beforeUp);
- await p.getByRole('menubar',{name:'Document menus'}).waitFor({state:'visible'});await p.waitForTimeout(150);assert.ok(await p.getByRole('menubar').evaluate(el=>el.getBoundingClientRect().top>=document.querySelector('.dp-bar').getBoundingClientRect().bottom-1),'Menu remains below the header after scrolling upward');
+ await p.getByRole('menubar',{name:'Document menus'}).waitFor({state:'visible'});await p.waitForTimeout(150);assert.ok(await p.getByRole('menubar').evaluate(el=>{const m=el.getBoundingClientRect(),h=document.querySelector('.dp-bar').getBoundingClientRect();return m.top>=h.top-1&&m.bottom<=h.bottom+1;}),'Menu remains in the header after scrolling upward');
  await p.getByRole('menuitem',{name:'File',exact:true}).click();await p.getByRole('menuitem',{name:'Citation style…',exact:true}).click();const dialog=p.getByRole('dialog',{name:'Citation style',exact:true});await dialog.getByRole('button',{name:'Citation style',exact:true}).click();await p.getByRole('option',{name:/^Harvard/}).click();await dialog.getByRole('button',{name:'Done',exact:true}).click();await p.reload();await p.getByRole('menuitem',{name:'File',exact:true}).click();await p.getByRole('menuitem',{name:'Citation style…',exact:true}).click();assert.ok((await dialog.innerText()).includes('Harvard'),'Citation style survives reload');await axe(p,'Document File citation style and matching header controls',out);await dialog.getByRole('button',{name:'Done',exact:true}).click();
 }
 export async function highlightJourney(s,base,axe,out){

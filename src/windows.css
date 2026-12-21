@@ -92,9 +92,9 @@ html:root .cd-save-status.error { color: var(--wrong); background: color-mix(in 
    and a footer with a note on the left and the actions on the right. Controls are 36 px (30 px
    small). Spacing from 4, 8, 12, 16, 24, 32. On a phone the window is a sheet from the bottom.
    =================================================================================== */
-.wn-back { position: fixed; inset: 0; z-index: 1450; display: grid; place-items: center; padding: 24px; background: rgba(38, 36, 32, .34); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); animation: wn-fade .14s ease-out; }
+.wn-back { position: fixed; inset: 0; z-index: 1450; display: grid; place-items: center; padding: 24px; background: rgba(38, 36, 32, .34); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
 .wn-back.wn-hidden { display: none; }
-.wn { --control-h: 36px; position: relative; display: flex; flex-direction: column; width: min(var(--wn-w, 640px), 100%); max-height: calc(100dvh - 48px); margin: 0; border-radius: 20px; background: var(--paper); color: var(--ink); font-family: var(--sans); box-shadow: 0 0 0 1px var(--hair), 0 2px 6px rgba(38, 36, 32, .06), 0 28px 64px -12px rgba(38, 36, 32, .34); overflow: hidden; animation: wn-in .18s cubic-bezier(.2, .9, .3, 1.1); }
+.wn { --control-h: 36px; position: relative; display: flex; flex-direction: column; width: min(var(--wn-w, 640px), 100%); max-height: calc(100dvh - 48px); margin: 0; border-radius: 20px; background: var(--paper); color: var(--ink); font-family: var(--sans); box-shadow: 0 0 0 1px var(--hair), 0 2px 6px rgba(38, 36, 32, .06), 0 28px 64px -12px rgba(38, 36, 32, .34); overflow: hidden; }
 .wn:focus { outline: none; }
 .wn-sm { --wn-w: 480px; }
 .wn-md { --wn-w: 640px; }
@@ -115,9 +115,6 @@ html:root .cd-save-status.error { color: var(--wrong); background: color-mix(in 
 .wn-foot .btn.primary:disabled { opacity: .5; }
 .wn-label { margin: 0; font: 800 10.5px/1.3 var(--sans); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
 .wn-body .field > span:first-child, .wn-field-label { font: 800 10.5px/1.3 var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
-@keyframes wn-fade { from { opacity: 0; } }
-@keyframes wn-in { from { opacity: 0; transform: translateY(8px) scale(.985); } }
-@media (prefers-reduced-motion: reduce) { .wn-back, .wn { animation: none; } }
 
 /* What opens over a window (a list from a select, a confirmation) sits above it. */
 html:root body:has(.wn-back) :is(.sel-list, .ask-scrim) { z-index: 1470; }

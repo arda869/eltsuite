@@ -123,6 +123,7 @@ export async function saveTask(classId: string, itemId: string, taskId: string, 
   }
   batch.update(taskRef(classId, itemId, taskId), data);
   await batch.commit();
+  if (!file && patch.content) { const { key, activities } = splitKey(patch.content); keyCache.set(cacheId(classId, itemId, taskId), withActivities({ ...key }, activities)); }
   if (!file && patch.content && JSON.stringify(patch.content).includes('"text"')) noteFeature('lessons', classId + ':' + itemId);
 }
 
@@ -130,6 +131,7 @@ export const setTaskFlags = (classId: string, itemId: string, taskId: string, pa
   updateDoc(taskRef(classId, itemId, taskId), patch);
 
 export async function deleteTask(classId: string, itemId: string, taskId: string) {
+  keyCache.delete(cacheId(classId, itemId, taskId));
   if (fileLessonOf(classId)) {
     await deleteDoc(notesRef(classId, itemId, taskId)).catch(() => {});
     await deleteDoc(taskRef(classId, itemId, taskId));
@@ -141,14 +143,33 @@ export async function deleteTask(classId: string, itemId: string, taskId: string
   await deleteDoc(taskRef(classId, itemId, taskId));
 }
 
+// The last answer key read or saved for each task in this tab, so a task opens at once in the editor.
+// It is only a starting point: the editor always reads the key again and uses that copy.
+const keyCache = new Map<string, AnswerKey>();
+const cacheId = (classId: string, itemId: string, taskId: string) => `${classId}/${itemId}/${taskId}`;
+export const cachedKey = (classId: string, itemId: string, taskId: string): AnswerKey | undefined => fileLessonOf(classId) ? {} : keyCache.get(cacheId(classId, itemId, taskId));
+const withActivities = (key: AnswerKey, nodes: Record<string, unknown>) => {
+  for (const [id, node] of Object.entries(nodes)) key[id] = { kind: 'activity', node: node as JSONContent };
+  return key;
+};
+
 export async function loadKey(classId: string, itemId: string, taskId: string): Promise<AnswerKey> {
   if (fileLessonOf(classId)) return {}; // a lesson file's answers are in its content
   const [s, activities] = await Promise.all([getDoc(keyRef(classId, itemId, taskId)), getDoc(activityContentRef(classId, itemId, taskId)).catch(() => null)]);
-  const key = (s.exists() ? s.data() : {}) as AnswerKey;
   // Learners can read the normal key after checking; they cannot read this
   // document. Its contents are added only to the teacher's in-memory editor key.
-  for (const [id, node] of Object.entries(activities?.data()?.nodes ?? {})) key[id] = { kind: 'activity', node: node as JSONContent };
-  return key;
+  const key = withActivities({ ...(s.exists() ? s.data() : {}) } as AnswerKey, activities?.data()?.nodes ?? {});
+  keyCache.set(cacheId(classId, itemId, taskId), key);
+  return { ...key };
+}
+
+// Reads the keys of a lesson's other tasks while nothing else is happening, one at a time.
+export async function prefetchKeys(classId: string, itemId: string, taskIds: string[], stop: () => boolean) {
+  for (const id of taskIds) {
+    if (stop()) return;
+    if (keyCache.has(cacheId(classId, itemId, id))) continue;
+    await loadKey(classId, itemId, id).catch(() => {});
+  }
 }
 
 // Learner answers --------------------------------------------------------------

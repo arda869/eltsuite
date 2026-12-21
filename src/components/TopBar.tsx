@@ -305,6 +305,7 @@ export function AppMark({ title, path, file, app: appKey, note, menus, beside }:
           <span className="suite-line">
             <b className="suite-title">{name}</b>
             {beside}
+            {note && <span className="suite-note">{note}</span>}
           </span>
           <span className="suite-menus">{menus}</span>
         </span>

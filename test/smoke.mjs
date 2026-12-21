@@ -1,5 +1,7 @@
 import { deleteHubResource, liveAnswerMemory } from './wishes-live.mjs';
-async function openPlanning(p){const details=p.locator('.lesson-support-tools');if(await details.getAttribute('open')===null)await details.locator(':scope > summary').click();}
+// The lesson's AI jobs (once the bar's Actions) are in its Tools menu, under the title in the top bar.
+async function openPlanning(p){const menu=p.getByRole('menu',{name:'Tools',exact:true});if(await menu.isVisible().catch(()=>false))return;await p.getByRole('menubar',{name:'Lesson menus'}).getByRole('menuitem',{name:'Tools',exact:true}).click();await menu.waitFor();}
+const aiJob=(p,name)=>p.getByRole('menu',{name:'Tools',exact:true}).getByRole('menuitem',{name,exact:true});
 async function blankTask(p){const gap=p.locator('.task-insert').last();await gap.locator('summary').click();await p.getByRole('dialog',{name:'Add a task'}).getByRole('button',{name:'New task',exact:true}).click();}
 import {documentChrome,highlightJourney} from './tuesday-latest.mjs';
 import {documentSharing} from './document-sharing.mjs';
@@ -273,6 +275,8 @@ const J = {
     await s.p.mouse.click(at.x, at.y, { button: 'right' });
     const menu = s.p.locator('.ctx-menu').first();
     await menu.waitFor();
+    // Where it rests, once its short opening (a fade with a 4 px slide) has finished.
+    await menu.evaluate(e => Promise.all(e.getAnimations().map(a => a.finished)));
     const held = await s.p.locator('.pm-held-sel').allInnerTexts();
     if (held.join('') !== 'Tokyo') throw Error(`The selection should stay marked while the menu is open, got ${JSON.stringify(held)}.`);
     const box = await menu.boundingBox();
@@ -383,7 +387,9 @@ const J = {
     const bar = async where => s.p.evaluate(where => {
       const top = document.querySelector('.suite-topbar');
       const shown = [...top.querySelectorAll('button, summary, .sp-launch')].filter(e => e.getBoundingClientRect().width > 0 && !e.closest('.menu, [role="menu"], .lesson-support-actions, [role="radiogroup"]'));
-      const off = shown.filter(e => Math.round(e.getBoundingClientRect().height) !== 36).map(e => `${(e.getAttribute('aria-label') || e.textContent).trim().slice(0, 24)} ${Math.round(e.getBoundingClientRect().height)}`);
+      // The menus under a lesson's or document's title are text in one small line, 24 px (as in Slides).
+      const size = e => e.closest('.suite-menus') ? 24 : 36;
+      const off = shown.filter(e => Math.round(e.getBoundingClientRect().height) !== size(e)).map(e => `${(e.getAttribute('aria-label') || e.textContent).trim().slice(0, 24)} ${Math.round(e.getBoundingClientRect().height)}`);
       const right = [...top.querySelector('.right').children].filter(e => e.getBoundingClientRect().width > 0).map(e => e.className.split(' ')[0]);
       const spill = [...top.querySelectorAll('*')].some(e => e.getBoundingClientRect().width && e.getBoundingClientRect().right > innerWidth + 1);
       const pill = top.querySelector('.bar-search .sp-pill')?.getBoundingClientRect();
@@ -391,7 +397,7 @@ const J = {
       return { where, off, right, h: Math.round(top.getBoundingClientRect().height), spill, pill: pill && { w: Math.round(pill.width), h: Math.round(pill.height), mid: Math.round(pill.left + pill.width / 2 - (top.getBoundingClientRect().left + top.getBoundingClientRect().width / 2)) }, tint };
     }, where);
     const check = (r, oneLine = true, file = false) => {
-      if (r.off.length) throw Error(`${r.where}: every control in the top bar should be 36 px: ${r.off.join(', ')}`);
+      if (r.off.length) throw Error(`${r.where}: every control in the top bar should be 36 px (the menus under the title 24 px): ${r.off.join(', ')}`);
       // An app's start page: Search in the middle (560 px), then Messages, Help, the apps grid and you. Inside a file
       // or lesson, only Messages, Help and you (Ctrl+K still searches): never the apps grid.
       if (r.right.join(' ') !== (file ? 'pml help-menu account-anchor' : 'pml help-menu apps-grid-anchor account-anchor')) throw Error(`${r.where}: the right of the bar should be Messages, Help, ${file ? '' : 'the apps grid, '}you: ${r.right.join(' ')}`);
@@ -438,7 +444,8 @@ const J = {
     for (const width of [1440, 1024]) {
       await s.p.setViewportSize({ width, height: 900 });
       await s.p.goto(`${BASE}/doc/bar-file`);
-      await s.p.locator('.lf-header-controls').waitFor();
+      // The file's menus sit under its title in the bar (its old ⋯ and Actions are in them).
+      await s.p.getByRole('menubar', { name: 'Lesson menus' }).waitFor();
       check(await bar(`Lesson file at ${width}`), true, true);
     }
     return s;
@@ -1491,7 +1498,7 @@ const J = {
     await addTask.getByRole('button',{name:'Import a task',exact:true}).waitFor();
     await addTask.getByRole('button',{name:'Cancel',exact:true}).click();
     await openPlanning(s.p);
-    await s.p.getByRole('button',{name:'Make a task with AI',exact:true}).click();
+    await aiJob(s.p,'Make a task with AI').click();
     const dialog=s.p.getByRole('dialog',{name:'Make an activity'});
     await dialog.getByRole('button',{name:'Start blank',exact:true}).waitFor();
     if(!await dialog.getByRole('button',{name:'Start blank',exact:true}).isEnabled())throw Error('Blank task choice was hidden or disabled');
@@ -1511,6 +1518,39 @@ const J = {
     await s.p.locator('.task-row .task-pick').first().click();
     await s.p.waitForFunction(title=>document.querySelector('input[aria-label="Task title"]')?.value===title,originalTitle);
     await axe(s.p,'Blank task authoring after choosing how to start',A11Y_FOUND);
+    return s;
+  },
+  'Lesson editor: a clicked task shows at once, with no loading veil, and settles in softly':async b=>{
+    const s=await session(b);
+    await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
+    await s.p.getByRole('textbox',{name:'Task title',exact:true}).waitFor({timeout:60000});
+    if(!(await s.p.locator('.task-row .task-pick').first().isVisible()))await s.p.locator('.panel-toggle').first().click();
+    // Let the other tasks' keys be read in the background, as they are while a teacher looks at a task.
+    await s.p.waitForTimeout(2500);
+    // Click to the paint where the clicked task's title is on screen, three times between two tasks.
+    const times=[];
+    for(const name of ['Notice the rule','Practice','Notice the rule']){
+      const r=await s.p.evaluate(name=>new Promise(done=>{
+        const pick=[...document.querySelectorAll('.task-row .task-pick')].find(b=>b.textContent.includes(name));
+        const t0=performance.now();let veil=false;pick.click();
+        const tick=()=>{if(document.querySelector('main.task-frame.is-opening, main.task-frame .frame-veil'))veil=true;
+          const t=document.querySelector('main.task-frame input.task-title');
+          if(t&&t.value===name)return done({ms:performance.now()-t0,veil});
+          if(performance.now()-t0>3000)return done({ms:Infinity,veil});requestAnimationFrame(tick);};
+        requestAnimationFrame(tick);}),name);
+      if(r.veil)throw Error(`Opening “${name}” showed the loading veil`);
+      times.push(Math.round(r.ms));await s.p.waitForTimeout(400);
+    }
+    const median=[...times].sort((a,b)=>a-b)[1];
+    if(median>200)throw Error(`A clicked task took ${median} ms to show its title (${times.join(', ')} ms), not 200 ms or less`);
+    // The task's content comes in with one short animation, and none for less motion.
+    const anim=await s.p.evaluate(()=>new Promise(done=>{const pick=[...document.querySelectorAll('.task-row .task-pick')].find(b=>b.textContent.includes('Practice'));pick.click();
+      requestAnimationFrame(()=>done(document.querySelector('main.task-frame .frame-inner')?.getAnimations().map(a=>a.effect.getTiming().duration)??[]));}));
+    if(anim.length!==1||anim[0]!==120)throw Error('The opened task should settle in with one 120 ms animation, not '+JSON.stringify(anim));
+    await s.p.emulateMedia({reducedMotion:'reduce'});
+    const still=await s.p.evaluate(()=>new Promise(done=>{const pick=[...document.querySelectorAll('.task-row .task-pick')].find(b=>b.textContent.includes('Notice the rule'));pick.click();
+      requestAnimationFrame(()=>done(document.querySelector('main.task-frame .frame-inner')?.getAnimations().length??0));}));
+    if(still)throw Error('With reduced motion the opened task should not animate');
     return s;
   },
   'Lesson editor: visual questions, rich picture descriptions and precise add controls':async b=>{
@@ -1596,9 +1636,9 @@ const J = {
     await line.click();
     if(await s.p.locator('.task-editor .ProseMirror > p').count()<=before)throw Error('Line plus was not clickable');
     await openPlanning(s.p);
-    const widths=await s.p.locator('.lesson-support-actions > *, .lesson-support-actions .lesson-tool-toolbar > *').evaluateAll(els=>els.filter(el=>el.matches('.btn')).map(el=>Math.round(el.getBoundingClientRect().width)));
-    if(widths.some(w=>Math.abs(w-widths[0])>1))throw Error('Planning menu actions have different widths: '+widths.join(', '));
-    await s.p.locator('.lesson-support-tools > summary').click();
+    const widths=await s.p.getByRole('menu',{name:'Tools',exact:true}).locator('.ctx-item').evaluateAll(els=>els.map(el=>Math.round(el.getBoundingClientRect().width)));
+    if(widths.length<4||widths.some(w=>Math.abs(w-widths[0])>1))throw Error('Planning menu actions have different widths: '+widths.join(', '));
+    await s.p.keyboard.press('Escape');
     await s.p.locator('.mode-btn').click();
     await s.p.getByRole('menuitemradio',{name:/^As a learner/}).click();
     const learnerCaption=s.p.locator('.frame-body .pic-rendered .pic-caption').filter({hasText:'The shapes are a red circle and'});
@@ -1700,7 +1740,7 @@ const J = {
   'Discuss with Teacher’s Companion carries saved lesson evidence without optional profile fields': async b => {
     const s=await session(b,{owner:true});
     await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
-    await openPlanning(s.p);await s.p.getByRole('button',{name:'How learners are doing',exact:true}).click();
+    await openPlanning(s.p);await aiJob(s.p,'How learners are doing…').click();
     const dialog=s.p.getByRole('dialog',{name:'How your learners are doing'});
     await dialog.getByRole('radio',{name:'Activity',exact:true}).click();await dialog.getByRole('button',{name:'Check this activity',exact:true}).click();await reviewAi(s.p,'How your learners are doing');
     const discuss=dialog.getByRole('button',{name:'Discuss with Teacher’s Companion',exact:true});
@@ -1849,7 +1889,7 @@ const J = {
   'Learner readiness: cited evidence, insufficient history and saved reports': async(b)=>{
     const s=await session(b,{owner:true});
     await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
-    await openPlanning(s.p);await s.p.getByRole('button',{name:'How learners are doing',exact:true}).click();
+    await openPlanning(s.p);await aiJob(s.p,'How learners are doing…').click();
     let dialog=s.p.getByRole('dialog',{name:'How your learners are doing'});
     await dialog.getByRole('radio',{name:'Activity',exact:true}).click();await dialog.getByRole('button',{name:'Check this activity',exact:true}).click();await reviewAi(s.p,'How your learners are doing');
     await dialog.getByText('Alex answered two of three assessed items correctly.',{exact:true}).waitFor();
@@ -1860,7 +1900,7 @@ const J = {
     await s.p.waitForFunction(()=>Object.keys(JSON.parse(localStorage.getItem('mockfs'))).filter(k=>k.includes('/learningReports/')).length===2);
     await dialog.getByRole('button',{name:'Close',exact:true}).click();
     await s.p.reload();
-    await openPlanning(s.p);await s.p.getByRole('button',{name:'How learners are doing',exact:true}).click();
+    await openPlanning(s.p);await aiJob(s.p,'How learners are doing…').click();
     dialog=s.p.getByRole('dialog',{name:'How your learners are doing'});
     await dialog.getByText('Alex answered two of three assessed items correctly.',{exact:true}).waitFor();
     await axe(s.p,'Learner readiness',A11Y_FOUND);return s;
@@ -1961,10 +2001,10 @@ const J = {
     await s.p.getByRole('button',{name:'Change it for this task',exact:true}).click();
     if(await s.p.locator('.question-spelling-toggle').count()!==1)throw Error('Choice question has an irrelevant spelling setting');
     await openPlanning(s.p);
-    await s.p.getByRole('button',{name:'Discuss with Teacher’s Companion',exact:true}).click();
+    await aiJob(s.p,'Discuss with Teacher’s Companion').click();
     await s.p.locator('.dock-coach').waitFor();if(!s.p.url().includes('/lesson/'))throw Error('Companion navigated away from lesson');
     await s.p.locator('.dock-win[data-win="teaching-coach"]').getByRole('button',{name:/Close/}).click();
-    await openPlanning(s.p);await s.p.getByRole('button',{name:'Edit with AI',exact:true}).click();
+    await openPlanning(s.p);await aiJob(s.p,'Edit with AI').click();
     const dialog=s.p.getByRole('dialog',{name:'Edit with AI',exact:true});
     if(await dialog.getByRole('button',{name:'Preview changes',exact:true}).isEnabled())throw Error('Blank required direction should not submit');
     await dialog.getByText('Describe the changes you want to preview.',{exact:true}).waitFor();
@@ -1977,9 +2017,12 @@ const J = {
     await s.p.reload();await s.p.getByRole('textbox',{name:'Task title',exact:true}).waitFor();
     if(await s.p.getByRole('textbox',{name:'Task title',exact:true}).inputValue()!=='A memorable day')throw Error('AI edit did not persist');
     if(await s.p.locator('.task-row').count()!==1)throw Error('AI edit appended a task');
-    await s.p.getByRole('button',{name:'More: groups, export, shortcuts',exact:true}).click();
+    // The bar's ••• menu is now the lesson's File menu: File › Download.
+    await s.p.getByRole('menubar',{name:'Lesson menus'}).getByRole('menuitem',{name:'File',exact:true}).click();
+    await s.p.getByRole('menu',{name:'File',exact:true}).getByRole('menuitem',{name:'Download',exact:true}).click();
+    await s.p.getByRole('menu',{name:'Download',exact:true}).waitFor();
     if(await s.p.getByRole('menuitem',{name:/Lesson text|Full copy/}).count())throw Error('Legacy exports still in Classes menu');
-    const [download]=await Promise.all([s.p.waitForEvent('download'),s.p.getByRole('menuitem',{name:/^Offline lesson/}).click()]);
+    const [download]=await Promise.all([s.p.waitForEvent('download'),s.p.getByRole('menu',{name:'Download',exact:true}).getByRole('menuitem',{name:/^Offline lesson/}).click()]);
     if(!download.suggestedFilename().endsWith('.html')||await download.failure())throw Error('Offline lesson download failed');
     await axe(s.p,'Edited lesson',A11Y_FOUND);return s;
   },
@@ -1988,14 +2031,14 @@ const J = {
     const s=await session(b,{owner:true});
     await s.p.evaluate(({classId,itemId})=>{const fs=JSON.parse(localStorage.getItem('mockfs'));const root='classes/'+classId+'/items/'+itemId+'/tasks/';for(const k of Object.keys(fs))if(k.startsWith(root))delete fs[k];fs[root+'tool-source']={kind:'task',title:'Yesterday',instructions:'Complete the sentence.',content:{type:'doc',content:[{type:'paragraph',content:[{type:'text',text:'Yesterday I '},{type:'gap',attrs:{id:'missing',answers:[]}},{type:'text',text:' to the park.'}]}]},order:0,hidden:false,locked:false};fs[root+'tool-source/private/key']={missing:{kind:'gap',answers:[]}};localStorage.setItem('mockfs',JSON.stringify(fs));},s.demo);
     await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
-    await openPlanning(s.p);await s.p.getByRole('button',{name:'Fill in the answer key',exact:true}).click().catch(async e=>{throw Error(e.message+' '+s.errors.join(';')+' '+(await s.p.locator('body').innerText()).slice(0,2500));});
+    await openPlanning(s.p);await aiJob(s.p,'Fill in the answer key').click().catch(async e=>{throw Error(e.message+' '+s.errors.join(';')+' '+(await s.p.locator('body').innerText()).slice(0,2500));});
     let dialog=s.p.getByRole('dialog',{name:'Fill in the answer key'});
     await dialog.getByRole('button',{name:'Fill in missing answers'}).click();await reviewAi(s.p,'Fill in the answer key');
     await dialog.getByRole('button',{name:/^Add \d+ answers?$/}).waitFor();
     await axe(s.p,'Answer key review',A11Y_FOUND);
     await dialog.getByRole('button',{name:/^Add \d+ answers?$/}).click();
     await s.p.waitForFunction(({classId,itemId})=>JSON.parse(localStorage.getItem('mockfs'))['classes/'+classId+'/items/'+itemId+'/tasks/tool-source/private/key'].missing.answers[0]==='went',s.demo);
-    await openPlanning(s.p);await s.p.getByRole('button',{name:'Differentiate activity',exact:true}).click();await reviewAi(s.p,'Differentiate activity');
+    await s.p.getByRole('menubar',{name:'Lesson menus'}).getByRole('menuitem',{name:'Teach',exact:true}).click();await s.p.getByRole('menu',{name:'Teach',exact:true}).getByRole('menuitem',{name:'Differentiate the activity…',exact:true}).click();await reviewAi(s.p,'Differentiate activity');
     dialog=s.p.getByRole('dialog',{name:'Differentiate activity'});
     if(await s.p.getByRole('region',{name:'AI activity'}).getByText('AI is working').count())throw Error('Opening Differentiate started AI without a press');
     await dialog.getByRole('button',{name:'Suggest two options',exact:true}).click();
@@ -2005,7 +2048,7 @@ const J = {
     await axe(s.p,'Differentiated preview',A11Y_FOUND);
     await dialog.getByRole('button',{name:'Add differentiated version'}).click();
     await s.p.waitForFunction(({classId,itemId})=>Object.entries(JSON.parse(localStorage.getItem('mockfs'))).some(([k,v])=>k.startsWith('classes/'+classId+'/items/'+itemId+'/tasks/')&&v.family==='tool-source'&&v.variant==='Supported'),s.demo);
-    await openPlanning(s.p);await s.p.getByRole('button',{name:'Suggest next activity',exact:true}).click();await reviewAi(s.p,'Suggest next activity');
+    await openPlanning(s.p);await aiJob(s.p,'Suggest next activity').click();await reviewAi(s.p,'Suggest next activity');
     dialog=s.p.getByRole('dialog',{name:'Suggest next activity'});
     await dialog.getByRole('button',{name:'Suggest two options',exact:true}).click();
     await dialog.getByRole('button',{name:/Option 1 Plan a weekend/}).click();
@@ -2013,7 +2056,7 @@ const J = {
     await dialog.getByRole('button',{name:/^(Add activity to lesson|Add after this task)$/}).click();
     await dialog.waitFor({state:'hidden'});
     await s.p.waitForFunction(({classId,itemId})=>Object.entries(JSON.parse(localStorage.getItem('mockfs'))).some(([k,v])=>k.startsWith('classes/'+classId+'/items/'+itemId+'/tasks/')&&v.title==='Our next plan'&&v.order===1),s.demo);
-    await s.p.reload();await openPlanning(s.p);await s.p.getByRole('button',{name:'Suggest next activity',exact:true}).waitFor();
+    await s.p.reload();await openPlanning(s.p);await aiJob(s.p,'Suggest next activity').waitFor();await s.p.keyboard.press('Escape');
     const added=await s.p.evaluate(({classId,itemId})=>Object.entries(JSON.parse(localStorage.getItem('mockfs'))).filter(([k,v])=>k.startsWith('classes/'+classId+'/items/'+itemId+'/tasks/')&&v.title==='Our next plan').map(([,v])=>v),s.demo);
     if(added.length!==1||added[0].order!==1)throw Error('Next activity was not appended exactly once');
     await axe(s.p,'Lesson tools',A11Y_FOUND);return s;
@@ -2028,7 +2071,7 @@ const J = {
     },s.demo);
     await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
     await openPlanning(s.p);
-    await s.p.getByRole('button',{name:'Suggest next activity',exact:true}).click();
+    await aiJob(s.p,'Suggest next activity').click();
     const dialog=s.p.getByRole('dialog',{name:'Suggest next activity'});
     await dialog.getByRole('button',{name:'Check progress'}).click();
     await dialog.getByRole('alert').getByText(/voice service has run out of credit/).waitFor();
@@ -2548,7 +2591,7 @@ const J = {
     await s.p.waitForURL(new RegExp(`/class/${s.demo.classId}$`));
     await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
     await openPlanning(s.p);
-    const taskAi=s.p.getByRole('button',{name:'Make a task with AI',exact:true});
+    const taskAi=aiJob(s.p,'Make a task with AI');
     await taskAi.waitFor();
     if(await taskAi.isDisabled()) throw Error('Task-level AI was hidden with full-lesson creation.');
     await axe(s.p,'Task-level AI entry',A11Y_FOUND);
@@ -2926,8 +2969,10 @@ const J = {
     await p.getByRole('button',{name:'Show the task settings'}).click();await p.getByRole('button',{name:'Show the task list'}).click();
     await p.locator('.lesson-layout > .task-side').first().waitFor();
     // SuiteScript: the whole lesson opens without a problem, even with a board game in it.
-    // One SuiteScript button opens the whole lesson.
-    await p.getByRole('button',{name:'SuiteScript',exact:true}).click();
+    // Edit › SuiteScript › Edit the lesson as SuiteScript opens the whole lesson (the bar's SuiteScript button moved there).
+    await p.getByRole('menubar',{name:'Lesson menus'}).getByRole('menuitem',{name:'Edit',exact:true}).click();
+    await p.getByRole('menu',{name:'Edit',exact:true}).getByRole('menuitem',{name:'SuiteScript',exact:true}).click();
+    await p.getByRole('menu',{name:'SuiteScript',exact:true}).getByRole('menuitem',{name:'Edit the lesson as SuiteScript',exact:true}).click();
     const code=p.locator('textarea.ss-source__textarea');await code.waitFor();await p.waitForTimeout(800);
     // The problem window’s heading now says what went wrong (“We couldn’t read …”), so look for the window itself.
     if(await p.getByRole('dialog',{name:'SuiteScript needs a correction'}).count())throw Error('SuiteScript says the lesson’s own code is wrong: '+(await p.locator('.ss-recovery, [role=dialog]').last().innerText()).slice(0,200));
@@ -3209,7 +3254,7 @@ const J = {
     if(first!=='ws-vsign')throw Error('The B mark is not at the start of the instruction line: '+first);
     // Lesson-wide: with B chosen, the page shows every activity's B version, and printing starts on Worksheet B.
     await p.waitForFunction(()=>[...document.querySelectorAll('.sh-hit > div')].some(e=>e.shadowRoot?.textContent?.includes('The second B sentence.')),null,{timeout:10000}).catch(()=>{throw Error('Choosing B does not show the B version of every activity on the page')});
-    await p.getByRole('button',{name:'More: groups, export, shortcuts'}).click();await p.getByRole('menuitem',{name:/^Worksheet/}).click();
+    await p.getByRole('menubar',{name:'Lesson menus'}).getByRole('menuitem',{name:'File',exact:true}).click();await p.getByRole('menu',{name:'File',exact:true}).getByRole('menuitem',{name:'Print',exact:true}).click();await p.getByRole('menu',{name:'Print',exact:true}).getByRole('menuitem',{name:/^Worksheet/}).click();
     const ws=p.getByRole('dialog',{name:'Worksheet'});await ws.waitFor();
     if(await ws.getByRole('radio',{name:'Worksheet B',exact:true}).getAttribute('aria-checked')!=='true')throw Error('Printing should start on Worksheet B when B is chosen');
     await ws.getByRole('radio',{name:'Worksheet A',exact:true}).click();
@@ -3458,7 +3503,7 @@ const J = {
     await s.p.waitForURL(new RegExp(`/class/${s.demo.classId}$`));
     await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
     await openPlanning(s.p);
-    const taskAi=s.p.getByRole('button',{name:'Make a task with AI',exact:true});
+    const taskAi=aiJob(s.p,'Make a task with AI');
     await taskAi.waitFor();
     if(await taskAi.isDisabled())throw Error('Training-class task AI is unavailable.');
     return s;
@@ -3831,22 +3876,30 @@ const J = {
       await s.p.getByRole('button', { name: '+ New', exact: true }).click();
       const [tab] = await Promise.all([s.ctx.waitForEvent('page'), s.p.locator('.ctx-item').filter({ hasText: new RegExp('^' + label) }).click()]);
       await tab.waitForLoadState();
-      await see(tab, '.lf-header-controls', 'the lesson’s bar');
+      await see(tab, '[role="menubar"][aria-label="Lesson menus"]', 'the lesson’s menus in its bar');
       return tab;
     };
     const online = await open('Online lesson');
     await see(online, '.lf-topbar-actions button[aria-label="As a learner"]', 'As a learner in an online lesson');
-    // Paper is set by the lesson (no switch in the bar); the worksheet is in •••, only for lessons that are printed.
+    // Paper is set by the lesson (no switch in the bar); the worksheet is in File › Print, and only a lesson
+    // that is printed opens it: an online lesson says it isn't printed and offers to switch instead.
     await online.locator('.task-list').first().waitFor().then(()=>online.evaluate(() => (localStorage.setItem('ll.sheetView','1'),window.dispatchEvent(new CustomEvent('elt:lesson-view',{detail:'paper'})))));
-    await online.locator('.lf-lesson-menu').click();
-    if (await online.getByRole('menuitem', { name: /^Worksheet/ }).count()) throw new Error('An online lesson should not offer the worksheet.');
-    await online.keyboard.press('Escape');
+    const printWorksheet = async (tab) => {
+      await tab.getByRole('menubar', { name: 'Lesson menus' }).getByRole('menuitem', { name: 'File', exact: true }).click();
+      await tab.getByRole('menu', { name: 'File', exact: true }).getByRole('menuitem', { name: 'Print', exact: true }).click();
+      await tab.getByRole('menu', { name: 'Print', exact: true }).getByRole('menuitem', { name: /^Worksheet/ }).click();
+    };
+    await printWorksheet(online);
+    const notPrinted = online.getByRole('dialog').filter({ hasText: 'Online lessons aren’t printed' });
+    await notPrinted.waitFor();
+    if (await online.getByRole('dialog', { name: 'Worksheet' }).count()) throw new Error('An online lesson should not open the worksheet.');
+    await notPrinted.getByRole('button', { name: 'Cancel', exact: true }).click();
     await online.close();
     const f2f = await open('Face-to-face lesson');
     if (await f2f.locator('.lf-topbar-actions button[aria-label="As a learner"]').count()) throw new Error('A face-to-face lesson has no As a learner view.');
     await f2f.locator('.task-list').first().waitFor().then(()=>f2f.evaluate(() => (localStorage.setItem('ll.sheetView','1'),window.dispatchEvent(new CustomEvent('elt:lesson-view',{detail:'paper'})))));
-    await f2f.locator('.lf-lesson-menu').click();
-    await f2f.getByRole('menuitem', { name: /^Worksheet/ }).waitFor();
+    await printWorksheet(f2f);
+    await f2f.getByRole('dialog', { name: 'Worksheet' }).waitFor();
     await f2f.keyboard.press('Escape');
     // The mode is switched later with one control, under the lesson's title (SOW-002: no copy of it
     // in the Lesson menu any more).
@@ -3893,12 +3946,19 @@ const J = {
     const sw = ed.locator('.lesson-mode-line');
     await sw.waitFor();
     if ((await sw.getAttribute('data-mode')) !== 'online' || !(await sw.innerText()).includes('Online lesson')) throw new Error('An older lesson should open as online.');
-    // An online lesson is not printed, and ••• says how to print it rather than leaving Worksheet… out unexplained.
-    await ed.locator('.suite-topbar').getByRole('button', { name: /^More/ }).click();
-    const sheetItem = ed.getByRole('menuitem', { name: /^Worksheet…/ });
-    await sheetItem.waitFor();
-    if (!(await sheetItem.isDisabled()) || !/face-to-face/.test(await sheetItem.textContent())) throw new Error('In an online lesson Worksheet… should be greyed out and say to make the lesson face-to-face.');
-    const looks = await ed.evaluate(() => { const items = [...document.querySelectorAll('.menu [role="menuitem"]')]; const off = items.find((b) => b.disabled); const on = items.find((b) => !b.disabled); return { off: getComputedStyle(off).color, on: getComputedStyle(on).color, cursor: getComputedStyle(off).cursor }; });
+    // An online lesson is not printed. File › Print › Worksheet… (once in •••) says so and offers to switch,
+    // rather than leaving the worksheet out unexplained.
+    const bar = ed.getByRole('menubar', { name: 'Lesson menus' });
+    await bar.getByRole('menuitem', { name: 'File', exact: true }).click();
+    await ed.getByRole('menu', { name: 'File', exact: true }).getByRole('menuitem', { name: 'Print', exact: true }).click();
+    await ed.getByRole('menu', { name: 'Print', exact: true }).getByRole('menuitem', { name: /^Worksheet…/ }).click();
+    const notPrinted = ed.getByRole('dialog').filter({ hasText: 'Online lessons aren’t printed' });
+    await notPrinted.waitFor();
+    if (!/face-to-face/.test(await notPrinted.innerText())) throw new Error('In an online lesson Worksheet… should say to make the lesson face-to-face.');
+    await notPrinted.getByRole('button', { name: 'Cancel', exact: true }).click();
+    // A greyed-out menu item looks greyed out (Edit › Undo, with nothing to undo).
+    await bar.getByRole('menuitem', { name: 'Edit', exact: true }).click();
+    const looks = await ed.getByRole('menu', { name: 'Edit', exact: true }).evaluate((menu) => { const items = [...menu.querySelectorAll('[role="menuitem"]')]; const off = items.find((b) => b.disabled); const on = items.find((b) => !b.disabled); return { off: getComputedStyle(off).color, on: getComputedStyle(on).color, cursor: getComputedStyle(off).cursor }; });
     if (looks.off === looks.on || looks.cursor === 'pointer') throw new Error(`A greyed-out menu item should look greyed out, not like the others (${JSON.stringify(looks)}).`);
     await ed.keyboard.press('Escape');
     const tasksBefore = await ed.evaluate(({ classId, itemId }) => Object.keys(JSON.parse(localStorage.getItem('mockfs'))).filter((k) => k.startsWith(`classes/${classId}/items/${itemId}/tasks/`)).length, { classId, itemId });
@@ -4100,10 +4160,10 @@ const J = {
     await bar.getByRole('button', { name: 'Activities', exact: true }).click();
     for (const name of ['Pick a learner', 'Quick poll', 'Announcement']) await p.getByRole('menu', { name: 'Activities' }).getByRole('menuitem', { name: new RegExp('^' + name) }).waitFor();
     await p.keyboard.press('Escape');
-    // Back to editing: the class's tools leave, AI tools come back.
+    // Back to editing: the class's tools leave, the lesson's menus (AI tools in Tools) come back under its title.
     await p.locator('.mode-btn').click();
     await p.getByRole('menuitemradio', { name: /Editing/ }).click();
-    await bar.locator('.lesson-support-tools').waitFor();
+    await bar.getByRole('menubar', { name: 'Lesson menus' }).waitFor();
     if (await bar.getByRole('group', { name: 'Teaching tools' }).count()) throw Error('The teaching tools stay in the bar while editing');
     // A phone keeps one bar too, with icons.
     await p.setViewportSize({ width: 390, height: 844 });
@@ -4547,7 +4607,7 @@ const J = {
     const taskAi=async()=>{
       await s.p.goto(lessonUrl);
       await openPlanning(s.p);
-      const button=s.p.getByRole('button',{name:'Make a task with AI',exact:true});
+      const button=aiJob(s.p,'Make a task with AI');
       await button.waitFor();
       return button;
     };
@@ -4746,10 +4806,11 @@ const J = {
     await see(d, '.pg-paper', 'pages by default');
     await d.getByRole('menuitem', { name: 'Insert', exact: true }).click();
     await d.getByRole('menuitem', { name: 'Picture…', exact: true }).hover();
-    const highlight = await d.locator('.document-menu-popup .ctx-item').evaluateAll((rows) => rows.filter((el) => getComputedStyle(el).boxShadow !== 'none').map((el) => el.textContent));
+    // The highlight is the soft pill behind a row (no inset bar since the one menu highlight).
+    const highlight = await d.locator('.document-menu-popup .ctx-item').evaluateAll((rows) => rows.filter((el) => !/^(transparent|rgba\(0, 0, 0, 0\))$/.test(getComputedStyle(el).backgroundColor)).map((el) => el.textContent));
     if (highlight.length !== 1 || !highlight[0].includes('Picture')) throw new Error('The pointer and keyboard highlight different menu rows.');
     await d.keyboard.press('ArrowDown');
-    const keyboardHighlight = await d.locator('.document-menu-popup .ctx-item').evaluateAll((rows) => rows.filter((el) => getComputedStyle(el).boxShadow !== 'none').length);
+    const keyboardHighlight = await d.locator('.document-menu-popup .ctx-item').evaluateAll((rows) => rows.filter((el) => !/^(transparent|rgba\(0, 0, 0, 0\))$/.test(getComputedStyle(el).backgroundColor)).length);
     if (keyboardHighlight !== 1) throw new Error('The menu shows more than one selection highlight.');
     await d.keyboard.press('Escape');
     await d.setViewportSize({ width: 390, height: 600 });
@@ -6914,7 +6975,7 @@ const J = {
     await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
     await openPlanning(s.p);
     if (await s.p.getByRole('link',{name:'Observe this lesson'}).count()) throw Error('Lesson observation is still available');
-    await s.p.getByRole('button',{name:'Discuss with Teacher’s Companion'}).waitFor();
+    await aiJob(s.p,'Discuss with Teacher’s Companion').waitFor();await s.p.keyboard.press('Escape');
     await s.p.goto(BASE+'/observations');
     await s.p.waitForURL(/\/coach$/);
     if (await s.p.getByRole('link',{name:'Observations',exact:true}).count()) throw Error('Observation navigation is still visible');

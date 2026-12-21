@@ -37,6 +37,7 @@ import { ElementBar } from './ElementBar';
 import { MarkClicks, useMarkPanels } from './markClicks';
 import type { InstrPictures } from './instrPictures';
 import { showUndo } from '../components/UndoToast';
+import { useQuickUnmount } from './quickUnmount';
 
 // The task instruction as rich text: bold, colour, highlight, a definition on a word, IPA, word stress.
 // One line (Shift + Enter for a new line). The plain text is kept beside it for exports and search.
@@ -223,6 +224,7 @@ export function InstrEditor({ places = [], doc, text, classId: givenClass, lesso
   })();
   // The words changed elsewhere (undo in the task, a pasted table, another teacher): show them.
   const outside = signature(doc, text);
+  useQuickUnmount(editor);
   useEffect(() => {
     if (!editor || editor.isDestroyed || outside === sent.current) return;
     sent.current = outside;
