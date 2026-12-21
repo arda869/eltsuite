@@ -3,7 +3,7 @@ import { keyLabel } from '../lib/keys';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Editor, JSONContent } from '@tiptap/react';
-import { NodeSelection, type SelectionBookmark, type Transaction } from '@tiptap/pm/state';
+import { NodeSelection, TextSelection, type SelectionBookmark, type Transaction } from '@tiptap/pm/state';
 import { HOVER_HIDE_MS } from './hoverTiming';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { freshIds, writeClip } from '../lib/clip';
@@ -251,10 +251,11 @@ export function BlockMenu({ editor, pos: start, anchor, space, onClose, actionsO
 }
 
 // The Notion-style handle that appears beside every top-level part (paragraphs, headings, lists,
-// tables, activities, boxes): drag it to move the part, click it for the menu. New lines come from
-// Enter, and anything else from “/”. Activities keep their own grips inside as well.
+// tables, activities, boxes): drag it to move the part, click it for the menu. On the same line, just
+// before it, a + adds an empty line below the part. Both are placed from one position, so they never
+// overlap. Activities keep their own grips inside as well.
 export function BlockHandles({ editor, host, space, elements }: { editor: Editor; host: HTMLElement | null; space: string; /** Parts that have their own grip in an element bar (ElementBar). */ elements?: (type: string) => boolean }) {
-  const [hover, setHover] = useState<{ pos: number; top: number; left: number; own: boolean } | null>(null);
+  const [hover, setHover] = useState<{ pos: number; top: number; left: number; below: number; own: boolean } | null>(null);
   const [shown, setShown] = useState(false);
   const [menu, setMenu] = useState<{ pos: number; anchor: DOMRect } | null>(null);
   const hide = useRef(0);
@@ -374,7 +375,7 @@ export function BlockHandles({ editor, host, space, elements }: { editor: Editor
       if (document.body.classList.contains('is-dragging-inline')) return;
       let t = e.target as HTMLElement | null;
       if (!editor.isEditable) return setShown(false);
-      if (t?.closest('.block-handle, .block-menu')) return keep();
+      if (t?.closest('.block-handle, .block-menu, .line-add')) return keep();
       // A gap or choice shows its own drag handle at the start of the line; keep out of its way.
       if (t?.closest('.grip')) return;
       while (t && t.parentElement !== pm) t = t.parentElement;
@@ -395,10 +396,14 @@ export function BlockHandles({ editor, host, space, elements }: { editor: Editor
       const lh = parseFloat(getComputedStyle(t).lineHeight) || 24;
       // Screen distances, scaled back to the editor's own size when the task text is enlarged.
       const z = zoomOf(el);
+      // The + for a new line shows where that line goes: in the space under this block.
+      const next = t.nextElementSibling as HTMLElement | null;
+      const gap = next ? Math.max(0, next.getBoundingClientRect().top - r.bottom) / 2 : 4;
       // A table's handles sit above its top-left corner, clear of the row and column handles.
       const top = isTable ? (r.top - w.top) / z - 14 : (r.top - w.top) / z + Math.min(lh, 24, r.height / z) / 2;
       const left = (r.left - w.left) / z - HANDLE_GAP;
-      setHover((old) => (old && old.pos === pos && old.own === own && Math.abs(old.top - top) < 0.5 && Math.abs(old.left - left) < 0.5 ? old : { pos, top, left, own }));
+      const below = (r.bottom + gap - w.top) / z;
+      setHover((old) => (old && old.pos === pos && old.own === own && Math.abs(old.top - top) < 0.5 && Math.abs(old.left - left) < 0.5 && Math.abs(old.below - below) < 0.5 ? old : { pos, top, left, below, own }));
       setShown(true);
     };
     const leave = () => later();
@@ -446,11 +451,26 @@ export function BlockHandles({ editor, host, space, elements }: { editor: Editor
     (editor.view as unknown as { dragging: unknown }).dragging = null;
     restoreSelection(editor, saved.sel);
   };
+  // + adds an empty line under the part and puts the caret in it.
+  const addLine = () => {
+    if (!hover || !node) return;
+    const after = hover.pos + node.nodeSize;
+    if (after > editor.state.doc.content.size) return;
+    const tr = editor.state.tr.insert(after, editor.schema.nodes.paragraph.create());
+    tr.setSelection(TextSelection.create(tr.doc, after + 1));
+    editor.view.dispatch(tr.scrollIntoView());
+    editor.commands.focus();
+    setShown(false);
+  };
   const cls = visible ? '' : ' is-away';
   return (
     <>
       {hover && (
         <>
+          <button type="button" className={'line-add' + cls} style={{ top: hover.top, left: hover.left - PLUS_GAP }} aria-label="Add a line below" data-tip="Add a line below. Type / in it to add anything." tabIndex={visible ? 0 : -1} onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); addLine(); }} onClick={(e) => { if (e.detail === 0) addLine(); }} onMouseEnter={keep} onMouseLeave={later}>
+            <UiIcon name="plus" />
+          </button>
+          <span className={'line-add-guide' + cls} style={{ top: hover.below }} aria-hidden="true" />
           {!hover.own && <span
             className={'block-handle' + cls}
             style={{ top: hover.top, left: hover.left }}
@@ -477,7 +497,8 @@ export function BlockHandles({ editor, host, space, elements }: { editor: Editor
   );
 }
 
-// The handle sits just before the text (screen px at 100%).
+// The handle sits just before the text, and the + just before the handle (screen px at 100%).
 const HANDLE_GAP = 22;
 // How far the page can scroll before an open block menu closes (px).
 const SCROLL_SLACK = 40;
+const PLUS_GAP = 24;
