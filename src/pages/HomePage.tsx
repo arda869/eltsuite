@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { isNow, occurrences, saveMyZone, useTeacherSessions } from '../lib/sessions';
 import { startSession } from './TimetablePage';
@@ -21,8 +21,12 @@ import { FILE_MARKS } from '../components/FileMarks';
 import { GetStarted } from '../start/GetStarted';
 import { collectionFor } from '../resourceHub/catalog';
 import { usePublishedHubResources } from '../resourceHub/usePublishedHubResources';
+import { Avatar } from '../components/avatars';
+import { DEFAULT_TILES, TILE_NAMES, WIDTHS, resetHomeTiles, saveHomeTiles, useHomeTiles, widthName, type Tile, type TileKey } from '../lib/homeTiles';
+import './home-tiles.css';
 
-// The first screen of ELT Suite: today, the classes, what is new, and a way into everything.
+// The first screen of ELT Suite: a greeting, then tiles for today, the classes, what is new, and a way
+// into everything. Each teacher can change which tiles show and how wide they are (src/lib/homeTiles.ts).
 
 const greeting = () => {
   const h = new Date().getHours();
@@ -120,59 +124,221 @@ export function HomePage() {
     const seen = new Set<string>();
     return (hub.items ?? []).filter((a) => a.status === 'ready' && !seen.has(a.id) && seen.add(a.id)).sort((a, b) => (b.publishedAt ?? 0) - (a.publishedAt ?? 0)).slice(0, 3);
   }, [hub.items]);
+  const hubThisWeek = hubPicks.length > 0 && hubPicks.every((a) => (a.publishedAt ?? 0) > Date.now() - 7 * 864e5);
+  // The rest of today, after what is up next: times in the timetable and lessons with a time.
+  const endOfDay = new Date(); endOfDay.setHours(23, 59, 59, 999);
+  const today = [
+    ...upcoming.filter((o) => o !== next && o.start <= endOfDay.getTime()).map((o) => {
+      const c = active.find((x) => x.id === o.s.classId);
+      return { key: 's' + o.s.id + o.start, at: o.start, title: o.s.title, sub: o.s.kind === 'class' ? `${c?.name ?? 'Class'}${o.s.online ? ' · online' : ''}` : 'Meeting', to: c ? `/class/${c.id}` : '/timetable', cc: o.s.kind === 'class' ? theme(c?.themeColor).accent : 'var(--ink)' };
+    }),
+    ...coming.filter((x, i) => (next || i > 0) && x.at <= endOfDay.getTime()).map(({ c, i, at }) => ({ key: 'l' + c.id + i.id, at, title: i.title, sub: c.name, to: `/class/${c.id}/lesson/${i.id}`, cc: theme(c.themeColor).accent })),
+  ].sort((a, b) => a.at - b.at).slice(0, 5);
+  const recentChats = useMemo(() => [...(chats ?? [])].sort((a, b) => (b.lastAt ?? 0) - (a.lastAt ?? 0)).slice(0, 4), [chats]);
+  const status = liveNow.length
+    ? `${liveNow.map((c) => c.name).join(' and ')} ${liveNow.length === 1 ? 'is' : 'are'} live now.`
+    : needs.length
+      ? `${needs.length} ${needs.length === 1 ? 'thing needs' : 'things need'} you today.`
+      : classes === null || chats === null
+        ? 'One moment…'
+        : 'Everything is quiet. A good moment to plan.';
+
+  // Changing Home: tiles get dashed outlines, a size button and Remove; removed tiles wait in “Add a tile”.
+  const layout = useHomeTiles(uid);
+  const [editing, setEditing] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [draft, setDraft] = useState<Tile[] | null>(null);
+  const [saveError, setSaveError] = useState('');
+  const tiles = draft ?? layout.tiles;
+  const change = (list: Tile[]) => {
+    setDraft(list);
+    setSaveError('');
+    saveHomeTiles(uid, list).catch(() => setSaveError('We couldn’t save your Home just now. Check your connection and try again. Your tiles are still here.'));
+  };
+  const resize = (k: TileKey) => change(tiles.map((t) => (t.k === k ? { ...t, w: WIDTHS[(WIDTHS.indexOf(t.w) + 1) % WIDTHS.length] } : t)));
+  const remove = (k: TileKey) => change(tiles.filter((t) => t.k !== k));
+  const add = (k: TileKey) => change([...tiles, DEFAULT_TILES.find((t) => t.k === k)!]);
+  const putBack = () => {
+    setDraft(null);
+    setSaveError('');
+    resetHomeTiles(uid).catch(() => setSaveError('We couldn’t put Home back just now. Check your connection and try again.'));
+  };
+  const hidden = DEFAULT_TILES.filter((t) => !tiles.some((x) => x.k === t.k));
+  const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+  const tile = (k: TileKey, children: ReactNode, more?: ReactNode, count?: number) => (
+    <>
+      <header>
+        <h2 id={'ht-' + k}>{TILE_NAMES[k]}</h2>
+        {count ? <span className="hm-count">{count}</span> : null}
+        {more}
+      </header>
+      <div className="ht-body">{children}</div>
+    </>
+  );
+
+  const content: Record<TileKey, ReactNode> = {
+    next: tile('next', (
+      <>
+        <p className="ht-status">{status}</p>
+        {liveNow[0] ? (
+          <Link to={`/class/${liveNow[0].id}`} className="hm-next-card live" style={{ ['--cc' as string]: theme(liveNow[0].themeColor).accent }}>
+            <span className="hm-next-k"><span className="hm-pulse" aria-hidden="true" /> Live now</span>
+            <b>{liveNow[0].name}</b>
+            <span className="hint">Your learners are in the lesson.</span>
+            <span className="btn primary">Join</span>
+          </Link>
+        ) : next ? (
+          <div className="hm-next-card" style={{ ['--cc' as string]: next.s.kind === 'class' ? theme(nextClass?.themeColor).accent : 'var(--ink)' }}>
+            <span className="hm-next-k">{isNow(next) ? 'Now' : 'Next'}</span>
+            <b>{next.s.title}</b>
+            <span className="hint">{when(next.start)} · {next.s.kind === 'class' ? `${nextClass?.name ?? 'Class'}${next.s.online ? ' · online' : ''}` : 'Meeting'}</span>
+            {(next.s.online || next.s.kind === 'class') && <button type="button" className={'btn' + (isNow(next) ? ' primary' : '')} onClick={() => void startSession(next, nextClass, { uid, name: user?.displayName || 'Teacher' }, navigate)}>{isNow(next) ? 'Start' : 'Open'}</button>}
+          </div>
+        ) : coming[0] ? (
+          <Link to={`/class/${coming[0].c.id}/lesson/${coming[0].i.id}`} className="hm-next-card" style={{ ['--cc' as string]: theme(coming[0].c.themeColor).accent }}>
+            <span className="hm-next-k">Next</span>
+            <b>{coming[0].i.title}</b>
+            <span className="hint">{when(coming[0].at)} · {coming[0].c.name}</span>
+            <span className="btn">Open the lesson</span>
+          </Link>
+        ) : (
+          <div className="hm-next-card quiet">
+            <span className="hm-next-k">Nothing scheduled</span>
+            <b>Plan your next lesson</b>
+            <span className="hint">Set a time on a lesson, or add classes to your timetable, and the next one shows here.</span>
+            <button type="button" className="btn" onClick={() => void make('lesson')}>Make a lesson</button>
+          </div>
+        )}
+      </>
+    )),
+    today: tile('today', today.length ? (
+      <ul className="ht-list">
+        {today.map((x) => (
+          <li key={x.key}>
+            <Link to={x.to} style={{ ['--cc' as string]: x.cc }}>
+              <span className="ht-time">{new Date(x.at).toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit' })}</span>
+              <span><b>{x.title}</b><span className="hint">{x.sub}</span></span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    ) : (
+      <p className="hm-empty">Nothing else today. Lessons with a time and your timetable show here.</p>
+    ), <Link to="/timetable" className="hm-more">Timetable</Link>),
+    needs: tile('needs', chats === null ? <p className="hm-empty" role="status">One moment…</p> : needs.length ? (
+      <ul className="hm-needs">
+        {needs.map((x) => (
+          <li key={x.key}>
+            <Link to={x.to}>
+              <span className="hm-needs-ic" aria-hidden="true"><UiIcon name={x.icon} size={15} /></span>
+              <span><b>{x.title}</b><span className="hint">{x.sub}</span></span>
+              <span className="hm-ago">{x.at ? ago(x.at) : x.verb}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    ) : (
+      <p className="hm-empty hm-done"><UiIcon name="check" size={16} /> You’re up to date. New messages, work handed in and homework due soon show here.</p>
+    ), undefined, needs.length),
+    classes: tile('classes', classesError && classes === null ? (
+      <p className="hm-empty" role="alert">{classesError} <button type="button" className="btn link" onClick={retryClasses}>Try again</button></p>
+    ) : classes === null ? (
+      <p className="hm-empty" role="status">One moment…</p>
+    ) : active.length ? (
+      <div className="hm-classes">
+        {active.slice(0, 6).map((c) => {
+          const n = items[c.id]?.filter((item) => item.type === 'lesson').length;
+          return (
+            <Link key={c.id} to={`/class/${c.id}`} className="hm-class" style={{ ['--cc' as string]: theme(c.themeColor).accent }}>
+              <span className="hm-class-band" aria-hidden="true">{isLive(live[c.id] ?? null) && <span className="hm-live-pill">Live</span>}</span>
+              <b>{c.name}</b>
+              <span className="hint">{c.level} · {c.learnerCount ?? 0} {(c.learnerCount ?? 0) === 1 ? 'learner' : 'learners'} · {n === undefined ? '…' : `${n} ${n === 1 ? 'lesson' : 'lessons'}`}</span>
+              {classDates(c) && <span className={'hm-dates ph-' + classPhase(c)}>{classPhase(c) === 'soon' ? 'Starts soon · ' : classPhase(c) === 'done' ? 'Finished · ' : ''}{classDates(c)}</span>}
+            </Link>
+          );
+        })}
+      </div>
+    ) : (
+      <p className="hm-empty">No classes yet. <Link to="/classes">Make your first class</Link> and share its code. Your learners appear as they join.</p>
+    ), <Link to="/classes" className="hm-more">All classes</Link>),
+    files: tile('files', docs.mine === null || docs.withMe === null ? <p className="hm-empty" role="status">One moment…</p> : recent.length ? (
+      <div className="hm-files">
+        {recent.map((d) => (
+          <a key={d.id} href={`/doc/${d.id}`} target="_blank" rel="noopener" className="hm-file">
+            <FileIcon kind={d.kind as FileKind} sub={d.ltype} size={34} label={false} />
+            <span>
+              <b>{d.title}</b>
+              <span className="hint">{KIND_LABEL[d.kind]}{d.updatedAt?.toMillis ? ` · ${ago(d.updatedAt.toMillis())}` : ''}{d.owner !== uid ? ` · ${d.ownerName}` : ''}</span>
+            </span>
+          </a>
+        ))}
+      </div>
+    ) : (
+      <p className="hm-empty">Documents, slides, flashcards and lessons you make or open show here.</p>
+    ), <Link to="/my-files" className="hm-more">Open</Link>),
+    messages: tile('messages', chats === null ? <p className="hm-empty" role="status">One moment…</p> : recentChats.length ? (
+      <ul className="ht-list ht-chats">
+        {recentChats.map((c) => {
+          const who = c.title || c.members.filter((m) => m !== uid).map((m) => c.names[m]).join(', ') || 'Chat';
+          const unreadHere = unreadIn(c, uid);
+          return (
+            <li key={c.id}>
+              <Link to={`/messages?c=${c.id}`} className={unreadHere ? 'is-unread' : ''}>
+                <Avatar name={who} size={32} />
+                <span><b>{who}</b><span className="hint">{c.last ? `${c.last.name.split(' ')[0]}: ${c.last.text}` : 'No messages yet'}</span></span>
+                {unreadHere && <span className="ht-dot" aria-label="Unread" />}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    ) : (
+      <p className="hm-empty">No chats yet. Chats with your learners and colleagues show here.</p>
+    ), <Link to="/messages" className="hm-more">Open</Link>, unread.length),
+    hub: tile('hub', hub.items === null ? <p className="hm-empty" role="status">One moment…</p> : hubPicks.length ? (
+      <>
+        <span className="ht-kicker">{hubThisWeek ? 'New this week' : 'Newest'}</span>
+        <ul className="hm-hub">
+          {hubPicks.map((a) => (
+            <li key={a.id}>
+              <Link to={`/resource-hub?activity=${encodeURIComponent(a.id)}`}>
+                <img src={collectionFor(a.collectionId)?.cover} alt="" />
+                <span><b>{a.title}</b><span className="hint">{[a.level, `${a.minutes} min`, a.interaction].filter(Boolean).join(' · ')}</span></span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </>
+    ) : (
+      <p className="hm-empty">New lessons from the Resource Hub show here as they’re published.</p>
+    ), <Link to="/resource-hub" className="hm-more">Explore</Link>),
+    make: tile('make', (
+      <div className="hm-make">
+        {MAKE.map((m) => {
+          const inner = <><span className="app-logo" style={{ width: 34, height: 34, ['--app' as string]: m.colour }} aria-hidden="true"><AppGlyph glyph={m.glyph} size={19} strokeWidth={appLogoStroke(36)} /></span><b>{m.label}</b></>;
+          return m.make ? <button key={m.label} type="button" className="hm-make-it" onClick={() => void make(m.make!)}>{inner}</button> : <Link key={m.label} to={m.to!} className="hm-make-it">{inner}</Link>;
+        })}
+      </div>
+    )),
+  };
 
   return (
     <div className="shell hm-shell">
       <TopBar>
         <MainNav on="home" />
       </TopBar>
-      <main className="hm hm2 hm3">
-        <section className={'hm-hero' + (liveNow.length ? ' is-live' : '')} aria-label="Today">
-          <div className="hm-hero-art" aria-hidden="true"><i /><i /><i /></div>
-          <div className="hm-hero-text">
-            <span className="hm-date">{date}{org ? ` · ${org.name}` : ''}</span>
-            <h1>{greeting()}{name ? `, ${name}` : ''}</h1>
-            <p>
-              {liveNow.length
-                ? `${liveNow.map((c) => c.name).join(' and ')} ${liveNow.length === 1 ? 'is' : 'are'} live now.`
-                : needs.length
-                  ? `${needs.length} ${needs.length === 1 ? 'thing needs' : 'things need'} you today.`
-                  : classes === null || chats === null
-                    ? 'One moment…'
-                    : 'Everything is quiet. A good moment to plan.'}
-            </p>
-          </div>
-          <div className="hm-next">
-            {liveNow[0] ? (
-              <Link to={`/class/${liveNow[0].id}`} className="hm-next-card live" style={{ ['--cc' as string]: theme(liveNow[0].themeColor).accent }}>
-                <span className="hm-next-k"><span className="hm-pulse" aria-hidden="true" /> Live now</span>
-                <b>{liveNow[0].name}</b>
-                <span className="hint">Your learners are in the lesson.</span>
-                <span className="btn primary">Join</span>
-              </Link>
-            ) : next ? (
-              <div className="hm-next-card" style={{ ['--cc' as string]: next.s.kind === 'class' ? theme(nextClass?.themeColor).accent : 'var(--ink)' }}>
-                <span className="hm-next-k">{isNow(next) ? 'Now' : 'Next'}</span>
-                <b>{next.s.title}</b>
-                <span className="hint">{when(next.start)} · {next.s.kind === 'class' ? `${nextClass?.name ?? 'Class'}${next.s.online ? ' · online' : ''}` : 'Meeting'}</span>
-                {(next.s.online || next.s.kind === 'class') && <button type="button" className={'btn' + (isNow(next) ? ' primary' : '')} onClick={() => void startSession(next, nextClass, { uid, name: user?.displayName || 'Teacher' }, navigate)}>{isNow(next) ? 'Start' : 'Open'}</button>}
-              </div>
-            ) : coming[0] ? (
-              <Link to={`/class/${coming[0].c.id}/lesson/${coming[0].i.id}`} className="hm-next-card" style={{ ['--cc' as string]: theme(coming[0].c.themeColor).accent }}>
-                <span className="hm-next-k">Next</span>
-                <b>{coming[0].i.title}</b>
-                <span className="hint">{when(coming[0].at)} · {coming[0].c.name}</span>
-                <span className="btn">Open the lesson</span>
-              </Link>
-            ) : (
-              <div className="hm-next-card quiet">
-                <span className="hm-next-k">Nothing scheduled</span>
-                <b>Plan your next lesson</b>
-                <span className="hint">Set a time on a lesson, or add classes to your timetable, and the next one shows here.</span>
-                <button type="button" className="btn" onClick={() => void make('lesson')}>Make a lesson</button>
-              </div>
-            )}
-          </div>
+      <main className="hm hm2 hm-tiles">
+        <section className={'ht-hello' + (liveNow.length ? ' is-live' : '')} aria-label="Today">
+          <span className="ht-face">
+            {profile?.avatar ? <Avatar k={profile.avatar} name={name} size={56} /> : user?.photoURL ? <img src={user.photoURL} alt="" referrerPolicy="no-referrer" /> : <Avatar name={profile?.displayName || user?.displayName || ''} size={56} />}
+          </span>
+          <h1>{greeting()}{name ? `, ${name}` : ''}</h1>
+          <p className="ht-line">
+            {date}
+            {classes && active.length > 0 && ` · ${plural(active.length, 'class', 'classes')} · ${plural(learners, 'learner', 'learners')}`}
+            {org ? ` · ${org.name}` : ''}
+          </p>
         </section>
 
         <GetStarted auto={{
@@ -182,112 +348,41 @@ export function HomePage() {
           doc: (docs.mine ?? []).some((d) => d.kind === 'doc'),
           design: (docs.mine ?? []).some((d) => d.kind === 'design'),
         }} />
-        <div className="hm-grid2">
-          <div className="hm-col">
-            <section className="hm-card" aria-labelledby="hm-classes">
-              <header>
-                <h2 id="hm-classes">Your classes</h2>
-                <Link to="/classes" className="hm-more">All classes</Link>
-              </header>
-              {classesError && classes === null ? (
-                <p className="hm-empty" role="alert">{classesError} <button type="button" className="btn link" onClick={retryClasses}>Try again</button></p>
-              ) : classes === null ? (
-                <p className="hm-empty" role="status">One moment…</p>
-              ) : active.length ? (
-                <div className="hm-classes">
-                  {active.slice(0, 6).map((c) => {
-                    const n = items[c.id]?.filter((item) => item.type === 'lesson').length;
-                    return (
-                      <Link key={c.id} to={`/class/${c.id}`} className="hm-class" style={{ ['--cc' as string]: theme(c.themeColor).accent }}>
-                        <span className="hm-class-band" aria-hidden="true">{isLive(live[c.id] ?? null) && <span className="hm-live-pill">Live</span>}</span>
-                        <b>{c.name}</b>
-                        <span className="hint">{c.level} · {c.learnerCount ?? 0} {(c.learnerCount ?? 0) === 1 ? 'learner' : 'learners'} · {n === undefined ? '…' : `${n} ${n === 1 ? 'lesson' : 'lessons'}`}</span>
-                        {classDates(c) && <span className={'hm-dates ph-' + classPhase(c)}>{classPhase(c) === 'soon' ? 'Starts soon · ' : classPhase(c) === 'done' ? 'Finished · ' : ''}{classDates(c)}</span>}
-                      </Link>
-                    );
-                  })}
+
+        <div className={'ht-grid' + (editing ? ' is-editing' : '')}>
+          {tiles.map((t) => (
+            <section key={t.k} className={`ht-tile ht-${t.k} ht-w${t.w}`} aria-labelledby={'ht-' + t.k}>
+              {editing && (
+                <div className="ht-edit" role="group" aria-label={`${TILE_NAMES[t.k]} tile`}>
+                  <button type="button" className="btn small" onClick={() => resize(t.k)} aria-label={`Change the size of ${TILE_NAMES[t.k]} (now ${widthName(t.w).toLowerCase()})`}>Size: {widthName(t.w).toLowerCase()}</button>
+                  <button type="button" className="btn small" onClick={() => remove(t.k)} aria-label={`Remove ${TILE_NAMES[t.k]}`}>Remove</button>
                 </div>
-              ) : (
-                <p className="hm-empty">No classes yet. <Link to="/classes">Make your first class</Link> and share its code. Your learners appear as they join.</p>
               )}
+              {content[t.k]}
             </section>
-
-            <section className="hm-card" aria-labelledby="hm-files">
-              <header>
-                <h2 id="hm-files">Jump back in</h2>
-                <Link to="/my-files" className="hm-more">My Files</Link>
-              </header>
-              {docs.mine === null || docs.withMe === null ? <p className="hm-empty" role="status">One moment…</p> : recent.length ? (
-                <div className="hm-files">
-                  {recent.map((d) => (
-                    <a key={d.id} href={`/doc/${d.id}`} target="_blank" rel="noopener" className="hm-file">
-                      <FileIcon kind={d.kind as FileKind} sub={d.ltype} size={34} label={false} />
-                      <span>
-                        <b>{d.title}</b>
-                        <span className="hint">{KIND_LABEL[d.kind]}{d.updatedAt?.toMillis ? ` · ${ago(d.updatedAt.toMillis())}` : ''}{d.owner !== uid ? ` · ${d.ownerName}` : ''}</span>
-                      </span>
-                    </a>
-                  ))}
-                </div>
-              ) : (
-                <p className="hm-empty">Documents, slides, flashcards and lessons you make or open show here.</p>
-              )}
-            </section>
-          </div>
-
-          <aside className="hm-col">
-            <section className="hm-card" aria-labelledby="hm-needs">
-              <header>
-                <h2 id="hm-needs">Needs you</h2>
-                {needs.length > 0 && <span className="hm-count">{needs.length}</span>}
-              </header>
-              {chats === null ? <p className="hm-empty" role="status">One moment…</p> : needs.length ? (
-                <ul className="hm-needs">
-                  {needs.map((x) => (
-                    <li key={x.key}>
-                      <Link to={x.to}>
-                        <span className="hm-needs-ic" aria-hidden="true"><UiIcon name={x.icon} size={15} /></span>
-                        <span><b>{x.title}</b><span className="hint">{x.sub}</span></span>
-                        <span className="hm-ago">{x.at ? ago(x.at) : x.verb}</span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="hm-empty hm-done"><UiIcon name="check" size={16} /> You’re up to date. New messages, work handed in and homework due soon show here.</p>
-              )}
-            </section>
-
-            <section className="hm-card" aria-labelledby="hm-new">
-              <header><h2 id="hm-new">Make something</h2></header>
-              <div className="hm-make">
-                {MAKE.map((m) => {
-                  const inner = <><span className="app-logo" style={{ width: 34, height: 34, ['--app' as string]: m.colour }} aria-hidden="true"><AppGlyph glyph={m.glyph} size={19} strokeWidth={appLogoStroke(36)} /></span><b>{m.label}</b></>;
-                  return m.make ? <button key={m.label} type="button" className="hm-make-it" onClick={() => void make(m.make!)}>{inner}</button> : <Link key={m.label} to={m.to!} className="hm-make-it">{inner}</Link>;
-                })}
-              </div>
-            </section>
-
-            {hubPicks.length > 0 && (
-              <section className="hm-card" aria-labelledby="hm-hub">
-                <header>
-                  <h2 id="hm-hub">New in the Resource Hub</h2>
-                  <Link to="/resource-hub" className="hm-more">Explore</Link>
-                </header>
-                <ul className="hm-hub">
-                  {hubPicks.map((a) => (
-                    <li key={a.id}>
-                      <Link to={`/resource-hub?activity=${encodeURIComponent(a.id)}`}>
-                        <img src={collectionFor(a.collectionId)?.cover} alt="" />
-                        <span><b>{a.title}</b><span className="hint">{[a.level, `${a.minutes} min`, a.interaction].filter(Boolean).join(' · ')}</span></span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            )}
-          </aside>
+          ))}
+          {!tiles.length && <p className="hm-empty ht-none">No tiles on Home. Add a tile, or put Home back as it was.</p>}
         </div>
+
+        <footer className="ht-foot">
+          {saveError && <p className="error" role="alert">{saveError}</p>}
+          {editing ? (
+            <>
+              <button type="button" className="btn" aria-expanded={adding} onClick={() => setAdding((a) => !a)}><UiIcon name="plus" size={15} /> Add a tile</button>
+              {(layout.changed || draft) && <button type="button" className="btn ghost" onClick={putBack}>Put it back as it was</button>}
+              <button type="button" className="btn primary" onClick={() => { setEditing(false); setAdding(false); }}>Done</button>
+              {adding && (
+                <div className="ht-drawer" role="group" aria-label="Add a tile">
+                  {hidden.length ? hidden.map((t) => (
+                    <button key={t.k} type="button" className="btn" onClick={() => add(t.k)}><UiIcon name="plus" size={15} /> {TILE_NAMES[t.k]}</button>
+                  )) : <p className="hm-empty">Every tile is on Home. Remove one and it waits here.</p>}
+                </div>
+              )}
+            </>
+          ) : (
+            <button type="button" className="btn ghost" onClick={() => setEditing(true)}><UiIcon name="edit" size={15} /> Change Home</button>
+          )}
+        </footer>
       </main>
     </div>
   );

@@ -12,8 +12,8 @@ try {
   await page.goto(`${base}/dev.html?seed&as=teacher`);
   await page.waitForFunction(() => !!JSON.parse(localStorage.getItem('mockdemo') || '{}').packId);
   await page.goto(`${base}/`);
-  await page.getByRole('region', { name: 'Your classes' }).getByRole('link', { name: /Demo class/i }).waitFor();
-  assert(!(await page.getByRole('region', { name: 'Your classes' }).innerText()).includes('No classes yet'));
+  await page.getByRole('region', { name: 'Classes' }).getByRole('link', { name: /Demo class/i }).waitFor();
+  assert(!(await page.getByRole('region', { name: 'Classes' }).innerText()).includes('No classes yet'));
   console.log('PASS Home shows the teacher’s class');
 
   await page.goto(`${base}/messages`);

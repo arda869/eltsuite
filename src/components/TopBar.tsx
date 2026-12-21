@@ -1,5 +1,6 @@
 import { HelpMenu } from '../help/HelpMenu';
-import { SearchLauncher } from '../search/SearchLauncher';
+import { SearchLauncher, SearchPill } from '../search/SearchLauncher';
+import { strongAccent } from '../lib/lessonStyle';
 import { isLearnerEmail } from '../lib/learners';
 import { OrgLogo } from './OrgLook';
 import { AppLogo, SUITE_APPS, appAt, setAppFavicon, useSuiteApps } from './AppGrid';
@@ -8,7 +9,7 @@ const TILE_ICON: Record<string, string> = { settings: 'settings', notebook: 'not
 import { pathApp } from './routeApp';
 export { pathApp };
 import { ThemeChoice } from '../lib/theme';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Fragment } from 'react';
 import { useAuth } from '../lib/auth';
@@ -42,20 +43,116 @@ export type Here = {
   note?: ReactNode; // a few words after the path, such as whose file it is and what you can do
 };
 
+// The app a bar belongs to: its key, name, colour and start page. An app's own key (a file in /doc/…)
+// wins over the address.
+export function hereApp(pathname: string, appKey?: string): { k?: string; name: string; color: string; to: string } {
+  const own = appKey ? SUITE_APPS.find((a) => a.k === appKey) : undefined;
+  return own ? { k: own.k, name: own.name, color: own.color, to: own.to ?? '/' } : pathApp(pathname);
+}
+
+// An app's start page: its first page, with nothing after the app's name.
+const isStartPage = (pathname: string, app: { to: string }, here: Here) => !here.file && !here.path && here.title === undefined && (pathname === '/' || pathname === app.to.split('?')[0]);
+
 export function TopBar({ children, className, ...here }: { children?: ReactNode; className?: string } & Here) {
   const { user, profile } = useAuth();
+  const { pathname } = useLocation();
+  const app = hereApp(pathname, here.app);
+  const teacher = profile?.role === 'teacher';
+  // Start pages: Search in the middle, then Messages, Help, the apps and you. Places keep Search at the
+  // right; inside a file or lesson, Messages, Help and you (Ctrl+K still searches).
+  const start = !!user && !!profile && teacher && isStartPage(pathname, app, here);
   return (
-    <header className={'topbar suite-topbar' + (here.file ? ' is-file' : '') + (className ? ' ' + className : '')}>
-      <AppMark {...here} />
-      <OrgLogo />
-      {children}
+    <header className={'topbar suite-topbar' + (here.file ? ' is-file' : '') + (start ? ' is-start' : '') + (className ? ' ' + className : '')}>
+      {start ? (
+        <div className="bar-left">
+          <AppMark {...here} />
+          <OrgLogo />
+          {children}
+        </div>
+      ) : (
+        <>
+          <AppMark {...here} />
+          <OrgLogo />
+          {children}
+        </>
+      )}
+      {start && (
+        <div className="bar-search">
+          <SearchPill label={pathname === '/' ? 'Search ELT Suite' : `Search ${app.name}`} />
+        </div>
+      )}
       <div className="right">
-        {user && profile && !here.file && <SearchLauncher />}
+        {user && profile && !here.file && !start && <SearchLauncher />}
         <MessagesButton />
         <HelpMenu />
+        {start && <AppsGridButton current={app.k} />}
         <AccountMenu />
       </div>
     </header>
+  );
+}
+
+// Every app this person can open, as links: the same list in your menu and behind the apps grid.
+function AppsList({ onPick }: { onPick: () => void }) {
+  const apps = useSuiteApps();
+  if (apps.length < 2) return null;
+  return (
+    <div className="menu-apps-list" role="group" aria-label="Apps">
+      <span className="menu-label">Apps</span>
+      {apps.map((a) => (
+        <Link key={a.k} role="menuitem" className="menu-link menu-app" to={a.to!} onClick={onPick} onMouseEnter={a.warm} onFocus={a.warm} data-tip={a.about}>
+          <AppLogo k={a.k} size={20} />
+          {a.short ?? a.name}
+        </Link>
+      ))}
+    </div>
+  );
+}
+
+// One menu at the top is open at a time; a click outside or Escape closes it.
+function useTopMenu(me: string, open: boolean, setOpen: (v: boolean) => void, ref: RefObject<HTMLElement>, back?: RefObject<HTMLElement>) {
+  useEffect(() => {
+    if (!open) return;
+    window.dispatchEvent(new CustomEvent('top-menu', { detail: me }));
+    const other = (e: Event) => (e as CustomEvent).detail !== me && setOpen(false);
+    const close = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && setOpen(false);
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { setOpen(false); back?.current?.focus(); } };
+    window.addEventListener('top-menu', other);
+    document.addEventListener('mousedown', close);
+    document.addEventListener('keydown', esc);
+    return () => {
+      window.removeEventListener('top-menu', other);
+      document.removeEventListener('mousedown', close);
+      document.removeEventListener('keydown', esc);
+    };
+  }, [open, me, setOpen, ref, back]);
+}
+
+// The apps grid, on start pages only (never inside a file or lesson): nine small tiles in the apps'
+// colours, this app's full and the others lighter. It opens the same list of apps as your menu.
+export function AppsGridButton({ current }: { current?: string }) {
+  const apps = useSuiteApps();
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  useTopMenu('apps', open, setOpen, ref, button);
+  if (apps.length < 2) return null;
+  const nine = apps.slice(0, 9);
+  const here = apps.find((a) => a.k === current);
+  if (here && !nine.includes(here)) nine[nine.length - 1] = here;
+  return (
+    <div className="apps-grid-anchor" ref={ref}>
+      <button ref={button} type="button" className="apps-grid-btn" aria-label="All apps" aria-haspopup="menu" aria-expanded={open} data-tip="All apps" onClick={() => setOpen((o) => !o)}>
+        <span className="apps-grid" aria-hidden="true">
+          {nine.map((a) => <i key={a.k} className={a.k === current ? 'on' : ''} style={{ background: a.color }} />)}
+        </span>
+      </button>
+      {open && (
+        <div className="menu apps-grid-menu" role="menu" aria-label="All apps">
+          <AppsList onPick={() => setOpen(false)} />
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -79,7 +176,6 @@ export function AccountMenu() {
   const mine = useStatus(isTeacher && user ? [user.uid] : [])[user?.uid ?? ''];
   const set = useMySet();
   const dot = statusOf(mine ? { ...mine, set } : undefined).dot;
-  const apps = useSuiteApps();
   // Learners sign in with an address made for them: they see their name and class, not that address.
   const learnerAcct = isLearnerEmail(user?.email);
   const name = (learnerAcct ? (profile as { displayName?: string } | null)?.displayName : '') || user?.displayName || (learnerAcct ? 'Learner' : user?.email?.split('@')[0]) || '';
@@ -130,18 +226,8 @@ export function AccountMenu() {
                 ))}
               </div>
             )}
-            {/* Every app, one step away from any screen: there is no separate Apps button. */}
-            {apps.length > 1 && (
-              <div className="menu-apps-list" role="group" aria-label="Apps">
-                <span className="menu-label">Apps</span>
-                {apps.map((a) => (
-                  <Link key={a.k} role="menuitem" className="menu-link menu-app" to={a.to!} onClick={() => setOpen(false)} onMouseEnter={a.warm} onFocus={a.warm} data-tip={a.about}>
-                    <AppLogo k={a.k} size={20} />
-                    {a.short ?? a.name}
-                  </Link>
-                ))}
-              </div>
-            )}
+            {/* Every app, one step away from any screen: the same list as the apps grid on start pages. */}
+            <AppsList onPick={() => setOpen(false)} />
             <Link role="menuitem" className="menu-link" to="/settings" onClick={() => setOpen(false)}>
               <UiIcon name="settings" size={15} />
               Settings
@@ -187,8 +273,7 @@ export function AppMark({ title, path, file, app: appKey, note }: Here) {
     setAppFavicon(a ? { color: a.color, glyph: a.glyph } : null);
   }, [pathname]);
   const { profile } = useAuth();
-  const own = appKey ? SUITE_APPS.find((a) => a.k === appKey) : undefined;
-  const app = own ? { k: own.k, name: own.name, color: own.color, to: own.to ?? '/' } : pathApp(pathname);
+  const app = hereApp(pathname, appKey);
   // Learners, who have no apps, see ELT Suite's own mark and go home. Settings and the notebook are
   // not in the app list, so they get a tile in the same style.
   const learner = profile?.role === 'learner';
@@ -202,6 +287,9 @@ export function AppMark({ title, path, file, app: appKey, note }: Here) {
   const name = title ?? (home ? 'Home' : app.name);
   const icon = learner || !app.k || home ? <Mark size={28} /> : listed ? <AppLogo k={app.k} size={28} /> : <span className="app-logo" style={{ width: 28, height: 28 }} aria-hidden="true"><UiIcon name={TILE_ICON[app.k] ?? 'suite'} size={14} /></span>;
   const back = !home && !learner;
+  // The bar takes the app's colour (src/identity.css): a light tint, its lines a little deeper, and the
+  // main button and open items in the deep shade, which white text on it reads against at 4.5:1.
+  useAppColour(learner ? null : app.color);
   return (
     <div className={'suite-mark' + (home ? ' is-home' : '')} style={{ ['--app' as string]: app.color }}>
       <Link to={learner ? '/' : up.to} className={'suite-icon' + (back ? ' can-back' : '')} aria-label={home || learner ? 'ELT Suite Home' : `Back to ${up.label}`} data-tip={home ? 'Home' : learner ? 'Home' : `Back to ${up.label}`}>
@@ -222,4 +310,21 @@ export function AppMark({ title, path, file, app: appKey, note }: Here) {
       </span>
     </div>
   );
+}
+
+// The app's colour for the bar and the start page's side list, on the page root so both can use it.
+// Learners, who have no apps, keep the plain bar.
+export function useAppColour(color: string | null) {
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    if (!color) return;
+    root.style.setProperty('--app-c', color);
+    root.style.setProperty('--app-deep', strongAccent(color));
+    root.dataset.appBar = '';
+    return () => {
+      root.style.removeProperty('--app-c');
+      root.style.removeProperty('--app-deep');
+      delete root.dataset.appBar;
+    };
+  }, [color]);
 }

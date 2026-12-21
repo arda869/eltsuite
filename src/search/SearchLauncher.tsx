@@ -45,3 +45,17 @@ export function SearchLauncher() {
     </button>
   );
 }
+
+// On an app's start page, Search sits in the middle of the bar as a white pill with its shortcut. On a
+// phone it gives way to a round search button. It opens the same search as Ctrl+K.
+export function SearchPill({ label: words }: { label: string }) {
+  const keys = useKeys();
+  const combo = label(keys.search || 'Mod+K');
+  return (
+    <button type="button" className="sp-pill" onClick={() => openSearch()} aria-label={words} data-tip={`${words} (${combo})`}>
+      <UiIcon name="search" size={16} />
+      <span className="sp-pill-label">{words}</span>
+      <kbd>{combo}</kbd>
+    </button>
+  );
+}

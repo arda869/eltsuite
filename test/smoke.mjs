@@ -386,16 +386,38 @@ const J = {
       const off = shown.filter(e => Math.round(e.getBoundingClientRect().height) !== 36).map(e => `${(e.getAttribute('aria-label') || e.textContent).trim().slice(0, 24)} ${Math.round(e.getBoundingClientRect().height)}`);
       const right = [...top.querySelector('.right').children].filter(e => e.getBoundingClientRect().width > 0).map(e => e.className.split(' ')[0]);
       const spill = [...top.querySelectorAll('*')].some(e => e.getBoundingClientRect().width && e.getBoundingClientRect().right > innerWidth + 1);
-      return { where, off, right, h: Math.round(top.getBoundingClientRect().height), spill };
+      const pill = top.querySelector('.bar-search .sp-pill')?.getBoundingClientRect();
+      const tint = getComputedStyle(top).backgroundColor;
+      return { where, off, right, h: Math.round(top.getBoundingClientRect().height), spill, pill: pill && { w: Math.round(pill.width), h: Math.round(pill.height), mid: Math.round(pill.left + pill.width / 2 - (top.getBoundingClientRect().left + top.getBoundingClientRect().width / 2)) }, tint };
     }, where);
     const check = (r, oneLine = true, file = false) => {
       if (r.off.length) throw Error(`${r.where}: every control in the top bar should be 36 px: ${r.off.join(', ')}`);
-      // Places have Search; inside a file or lesson, only Messages, Help and you (Ctrl+K still searches). No Apps button anywhere.
-      if (r.right.join(' ') !== (file ? 'pml help-menu account-anchor' : 'sp-launch pml help-menu account-anchor')) throw Error(`${r.where}: the right of the bar should be ${file ? '' : 'Search, '}Messages, Help, you: ${r.right.join(' ')}`);
+      // An app's start page: Search in the middle (560 px), then Messages, Help, the apps grid and you. Inside a file
+      // or lesson, only Messages, Help and you (Ctrl+K still searches): never the apps grid.
+      if (r.right.join(' ') !== (file ? 'pml help-menu account-anchor' : 'pml help-menu apps-grid-anchor account-anchor')) throw Error(`${r.where}: the right of the bar should be Messages, Help, ${file ? '' : 'the apps grid, '}you: ${r.right.join(' ')}`);
+      if (!file && (!r.pill || r.pill.w !== 560 || r.pill.h !== 36 || Math.abs(r.pill.mid) > 1)) throw Error(`${r.where}: Search should be a 560 px pill in the middle of the bar: ${JSON.stringify(r.pill)}`);
+      if (file && r.pill) throw Error(`${r.where}: a file has no Search pill.`);
+      // Every app's bar is a light tint of its colour, never plain white or the page.
+      if (/^rgba?\(255, 255, 255|^rgba\(0, 0, 0, 0\)/.test(r.tint)) throw Error(`${r.where}: the bar should be tinted in the app's colour: ${r.tint}`);
       if (oneLine && r.h > 64) throw Error(`${r.where}: the top bar should be one line, 64 px (${r.h}).`);
       if (r.spill) throw Error(`${r.where}: something in the top bar runs off the screen.`);
     };
     await s.p.goto(`${BASE}/`); await s.p.locator('.suite-topbar .avatar').waitFor(); check(await bar('Home'));
+    for (const [path, name] of [['/classes', 'Classes'], ['/my-files', 'My Files'], ['/collab', 'Collab']]) {
+      await s.p.goto(BASE + path); await s.p.locator('.suite-topbar .sp-pill').waitFor(); check(await bar(name));
+      if (await s.p.locator('.sp-pill').getAttribute('aria-label') !== `Search ${name}`) throw Error(`${name}: the pill should say “Search ${name}”.`);
+    }
+    // The apps grid: this app's tile full, the others lighter; it opens the same apps as your menu.
+    const tiles = await s.p.locator('.apps-grid > i').evaluateAll(els => els.map(e => getComputedStyle(e).opacity));
+    if (tiles.length !== 9 || tiles.filter(o => o === '1').length !== 1 || tiles.filter(o => o === '0.55').length !== 8) throw Error('The apps grid should be nine tiles, this app full and the others at 55%: ' + tiles.join(' '));
+    await s.p.getByRole('button', { name: 'All apps', exact: true }).click();
+    await s.p.getByRole('menu', { name: 'All apps' }).getByRole('menuitem', { name: 'Timetable', exact: true }).waitFor();
+    await s.p.keyboard.press('Escape');
+    // At 390 px wide the pill becomes a search button, and nothing wraps or runs off the screen.
+    await s.p.setViewportSize({ width: 390, height: 844 });
+    const phone = await s.p.evaluate(() => { const top = document.querySelector('.suite-topbar'), r = top.getBoundingClientRect(), pill = top.querySelector('.sp-pill').getBoundingClientRect(); const shown = [...top.querySelectorAll('.suite-mark, .sp-pill, .right > *')].filter(e => e.getBoundingClientRect().width > 0).map(e => e.getBoundingClientRect()); return { h: Math.round(r.height), pill: [Math.round(pill.width), Math.round(pill.height)], spill: shown.some(b => b.right > innerWidth + 1 || b.bottom > r.bottom + 1), overlap: shown.some((a, i) => shown.some((b, j) => j > i && a.left < b.right - 1 && b.left < a.right - 1)) }; });
+    if (phone.h > 64 || phone.pill.join() !== '36,36' || phone.spill || phone.overlap) throw Error('At 390 px the bar should hold one line with a round search button: ' + JSON.stringify(phone));
+    await s.p.setViewportSize({ width: 1440, height: 900 });
     await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`); await s.p.locator('.frame-body').first().waitFor();
     const lesson = await bar('Classes lesson'); check(lesson, true, true);
     if (await s.p.locator('.suite-topbar .ts-ctl').count()) throw Error('Text size should be in your menu, not a button in the bar.');
@@ -4714,7 +4736,7 @@ const J = {
     await s.p.waitForFunction(() => !!window.__mockReady);
     await s.p.waitForFunction(async()=>{if(!window.__mockReady)return false;await window.__mockReady;return true;},null,{timeout:180000});await s.p.waitForLoadState('networkidle');
     await s.p.goto(BASE + '/');
-    await see(s.p, '.hm-hero', 'the fixture session');
+    await see(s.p, '.ht-hello', 'the fixture session');
     const d = await newFile(s, 'Collab document');
     await see(d, '.pg-paper', 'pages by default');
     await d.getByRole('menuitem', { name: 'Insert', exact: true }).click();
@@ -4785,7 +4807,7 @@ const J = {
     await s.p.waitForFunction(() => !!window.__mockReady);
     await s.p.waitForFunction(async()=>{if(!window.__mockReady)return false;await window.__mockReady;return true;},null,{timeout:180000});await s.p.waitForLoadState('networkidle');
     await s.p.goto(BASE + '/');
-    await see(s.p, '.hm-hero', 'the organisation-brand fixture');
+    await see(s.p, '.ht-hello', 'the organisation-brand fixture');
     await d.reload();
     await d.waitForFunction(() => document.documentElement.dataset.orgBrand === 'true');
     const brand = await d.locator('.dp').evaluate((el) => getComputedStyle(el).getPropertyValue('--dp').trim());
@@ -4796,12 +4818,51 @@ const J = {
   'Teacher home': async (b) => {
     const s = await session(b);
     await s.p.goto(BASE + '/');
-    await see(s.p, '.hm-hero', 'the home dashboard');
+    await see(s.p, '.ht-hello', 'the home dashboard');
     await see(s.p, 'text=Demo class', 'the demo class on the dashboard');
     await axe(s.p, 'Home', A11Y_FOUND);
     await s.p.goto(BASE + '/classes');
     await see(s.p, 'text=Demo class', 'the demo class in Classes');
     await axe(s.p, 'Classes', A11Y_FOUND);
+    return s;
+  },
+  'Home as tiles: every section a tile, Change Home is saved and put back, one column on a phone': async (b) => {
+    const s = await session(b);
+    await s.p.setViewportSize({ width: 1440, height: 900 });
+    await s.p.goto(BASE + '/');
+    await see(s.p, '.ht-hello', 'the greeting');
+    const order = ['Up next', 'Today', 'Needs you', 'Classes', 'My Files', 'Messages', 'Resource Hub', 'Make something'];
+    const tiles = async () => s.p.locator('.ht-tile h2').allInnerTexts();
+    await s.p.waitForFunction(() => document.querySelectorAll('.ht-tile').length === 8);
+    if ((await tiles()).join('|') !== order.join('|')) throw Error('Home tiles: ' + (await tiles()).join('|'));
+    const spans = await s.p.locator('.ht-tile').evaluateAll(els => els.map(e => Math.round(e.getBoundingClientRect().width)));
+    if (!(spans[0] > spans[1] * 1.9 && spans[7] > spans[1] * 3.8)) throw Error('Up next should be two columns wide and Make something four: ' + spans.join(' '));
+    // Change Home: dashed outlines, a size button and Remove on each tile, and it is kept on the profile.
+    await s.p.getByRole('button', { name: 'Change Home', exact: true }).click();
+    if (await s.p.locator('.ht-tile').first().evaluate(e => getComputedStyle(e).outlineStyle) !== 'dashed') throw Error('Tiles should have dashed outlines while changing Home.');
+    await s.p.getByRole('button', { name: 'Remove Messages', exact: true }).click();
+    await s.p.getByRole('button', { name: /^Change the size of Today/ }).click();
+    await s.p.getByRole('button', { name: 'Done', exact: true }).click();
+    await s.p.waitForFunction(() => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).some(([k, v]) => k === 'users/teacher1' && Array.isArray(v.homeTiles) && v.homeTiles.length === 7), null, { timeout: 8000 }).catch(() => { throw Error('The changed Home was not saved on the profile'); });
+    await s.p.reload();
+    await see(s.p, '.ht-hello', 'Home after a reload');
+    await s.p.waitForFunction(() => document.querySelectorAll('.ht-tile').length === 7).catch(() => { throw Error('Messages came back after a reload'); });
+    if (!await s.p.locator('.ht-today.ht-w2').count()) throw Error('Today should keep its new size after a reload.');
+    // Add a tile brings a removed one back; “Put it back as it was” restores the default.
+    await s.p.getByRole('button', { name: 'Change Home', exact: true }).click();
+    await s.p.getByRole('button', { name: 'Add a tile', exact: true }).click();
+    await s.p.getByRole('group', { name: 'Add a tile' }).getByRole('button', { name: 'Messages' }).click();
+    await s.p.waitForFunction(() => document.querySelectorAll('.ht-tile').length === 8);
+    await axe(s.p, 'Changing Home', A11Y_FOUND);
+    await s.p.getByRole('button', { name: 'Put it back as it was', exact: true }).click();
+    await s.p.getByRole('button', { name: 'Done', exact: true }).click();
+    await s.p.waitForFunction(() => !JSON.parse(localStorage.getItem('mockfs'))['users/teacher1'].homeTiles, null, { timeout: 8000 }).catch(() => { throw Error('Put it back as it was did not clear the saved layout'); });
+    if ((await tiles()).join('|') !== order.join('|')) throw Error('Home should be back as it was: ' + (await tiles()).join('|'));
+    // At 390 px the tiles stack in one column, in the same order.
+    await s.p.setViewportSize({ width: 390, height: 844 });
+    const lefts = await s.p.locator('.ht-tile').evaluateAll(els => els.map(e => Math.round(e.getBoundingClientRect().left)));
+    if (new Set(lefts).size !== 1) throw Error('On a phone the tiles should be one column: ' + lefts.join(' '));
+    if ((await tiles()).join('|') !== order.join('|')) throw Error('On a phone the tiles should keep their order.');
     return s;
   },
   'Class and learners': async (b) => {
@@ -5585,7 +5646,7 @@ const J = {
   'Shared menu stays usable in a short phone viewport': async (b) => {
     const s = await session(b);
     await s.p.goto(BASE + '/');
-    await see(s.p, '.hm-hero', 'the home page');
+    await see(s.p, '.ht-hello', 'the home page');
     await s.p.setViewportSize({ width: 390, height: 180 });
     await s.p.waitForTimeout(150); // The resize closes an open menu; wait for it to settle before right-clicking.
     await s.p.evaluate(() => document.body.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 380, clientY: 160 })));
