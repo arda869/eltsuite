@@ -230,8 +230,8 @@ const J = {
       for (const hidden of [-20, 0, 8, 20, 40]) {
         const m = await s.p.evaluate(({ sel, after, hidden }) => {
           const pm = document.querySelector('.lesson-task-surface__editor .ProseMirror');
-          // The text toolbar sits at the foot of the task: the top edge is the task's scrolling box.
-          const el = pm.querySelector(sel), bar = document.querySelector('.el-bar'), tb = document.querySelector('.task-editor > .toolbar').getBoundingClientRect();
+          // The text tools are the lesson's row above the task: the top edge is the task's scrolling box.
+          const el = pm.querySelector(sel), bar = document.querySelector('.el-bar'), tb = document.querySelector('.lesson-tools-row .toolbar').getBoundingClientRect();
           const scroller = el.closest('.frame-body'), edge = scroller.getBoundingClientRect().top;
           scroller.scrollTop += el.getBoundingClientRect().top - (edge - hidden);
           return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => {
@@ -510,8 +510,8 @@ const J = {
     await s.p.waitForTimeout(400);
     const [top, max] = await body.evaluate(el => [el.scrollTop, el.scrollHeight - el.clientHeight]);
     if (max > 0 && top < max - 2) throw Error(`The task stopped scrolling at ${top} of ${max}.`);
-    // Clicking away keeps the formatting bar in the same place, scrolled or not.
-    const bar = s.p.locator('.frame-body .task-editor > .toolbar').first();
+    // Clicking away keeps the formatting bar (the lesson's row of tools) in the same place, scrolled or not.
+    const bar = s.p.locator('.lesson-tools-row .toolbar').first();
     const at = async () => { const b2 = await bar.boundingBox(), f = await body.boundingBox(); return b2 && f ? Math.round(b2.y - f.y) : null; };
     await body.evaluate(el => { el.scrollTop = 0; });
     const editingTop = await at();
@@ -727,7 +727,7 @@ const J = {
     await panel.getByRole('button', { name: 'Version for everyone' }).waitFor();
     // Version B opens in a fresh editor that fades in: check once it has settled.
     await s.p.locator('.frame-veil').waitFor({ state: 'hidden' }).catch(() => {});
-    await s.p.waitForFunction(() => [...document.querySelectorAll('.task-editor .toolbar')].every((el) => { for (let e = el; e; e = e.parentElement) if (getComputedStyle(e).opacity !== '1') return false; return true; }));
+    await s.p.waitForFunction(() => [...document.querySelectorAll('.lesson-tools-row .toolbar')].every((el) => { for (let e = el; e; e = e.parentElement) if (getComputedStyle(e).opacity !== '1') return false; return true; }));
     await axe(s.p, 'Lesson file: versions', A11Y_FOUND);
     return s;
   },
@@ -1510,7 +1510,7 @@ const J = {
     await questionSearch.fill('Gap fill');
     await questions.getByRole('option',{name:'Add gap',exact:true}).click();
     await s.p.locator('.task-editor .gap-node').first().waitFor();
-    await s.p.locator('.task-editor .tb-add').first().click();
+    await s.p.locator('.lesson-tools-row .tb-add').first().click();
     const gallery=s.p.getByRole('dialog',{name:'Add to the task',exact:true});
     const gallerySearch=gallery.getByRole('searchbox',{name:'Search what you can add',exact:true});
     await gallerySearch.fill('Dialogue');
@@ -1898,22 +1898,23 @@ const J = {
       if(width===1280){await s.p.setViewportSize({width,height:900});await s.p.reload();await s.p.getByRole('textbox',{name:'Task title',exact:true}).waitFor();}
       await s.p.setViewportSize({width,height:900});
       await s.p.evaluate(t=>document.documentElement.dataset.theme=t,theme);
-      // The instruction's formatting bar floats over the page: opening it never moves the task down.
+      // The instruction has no bar of its own: the lesson's one row of tools acts on it, and writing it never moves the task down.
       const bodyTop=await s.p.evaluate(()=>document.querySelector('.frame-body')?.getBoundingClientRect().top);
       if(width>700){await s.p.getByRole('textbox',{name:'Instruction',exact:true}).click();
-      await s.p.getByRole('toolbar',{name:'Instruction formatting',exact:true}).waitFor({state:'visible'});}
-      const layout=await s.p.evaluate(before=>{
-        const bar=document.querySelector('.instr-bar[aria-label="Instruction formatting"]'),body=document.querySelector('.frame-body')?.getBoundingClientRect();
+      await s.p.locator('.lesson-tools-row .toolbar.tb-field').waitFor({state:'visible'});}
+      const layout=await s.p.evaluate(({before,editing})=>{
+        const bar=document.querySelector('.lesson-tools-row .toolbar'),body=document.querySelector('.frame-body')?.getBoundingClientRect();
         const headerOffenders=[...document.querySelector('.suite-topbar').children].flatMap(e=>{const r=e.getBoundingClientRect();return r.width&&r.right>innerWidth+1?[`${e.tagName.toLowerCase()}.${String(e.className).replace(/\s+/g,'.')} right=${Math.round(r.right)}`]:[]});
         const barRect=bar?.getBoundingClientRect();
-        const moved=!!bar&&!!body&&before!=null&&Math.abs(body.top-before)>1;
-        const notFloating=!!bar&&getComputedStyle(bar).position!=='absolute';
+        const moved=!!body&&before!=null&&Math.abs(body.top-before)>1;
+        const ownBar=!!document.querySelector('.frame-head .instr-bar');
         const offPage=!!barRect&&(barRect.right>innerWidth+1||barRect.left<-1);
-        return {overlap:moved||notFloating||offPage,moved,notFloating,offPage,overflow:document.documentElement.scrollWidth>innerWidth+1,headerOverflow:headerOffenders.length>0,headerOffenders};
-      },bodyTop);
+        const noRow=editing&&!bar;
+        return {overlap:moved||ownBar||offPage||noRow,moved,ownBar,offPage,noRow,overflow:document.documentElement.scrollWidth>innerWidth+1,headerOverflow:headerOffenders.length>0,headerOffenders};
+      },{before:bodyTop,editing:width>700});
       if(layout.overlap||layout.overflow||layout.headerOverflow)throw Error(`Editor layout ${theme} ${width}: ${JSON.stringify(layout)}`);
       if(width>700)await s.p.getByRole('textbox',{name:'Task title',exact:true}).click();
-      if(await s.p.getByRole('toolbar',{name:'Instruction formatting',exact:true}).isVisible())throw Error('Instruction toolbar stayed visible after focus left');
+      if(width>700&&!await s.p.locator('.lesson-tools-row .toolbar.tb-field').waitFor({state:'detached',timeout:3000}).then(()=>true,()=>false))throw Error('The row still acts on the instruction after focus left');
       if(width<=1100&&width>700){
         const clipped=await s.p.locator('.panel-toggle').evaluateAll(els=>els.some(el=>{const r=el.getBoundingClientRect();return r.left<0||r.right>innerWidth;}));
         if(clipped)throw Error('Panel handles are clipped by compact gutters');
@@ -2091,7 +2092,7 @@ const J = {
     await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
     await s.p.locator('.task-insert').last().waitFor();
     await blankTask(s.p);
-    await s.p.locator('.task-editor .tb-add').first().click();
+    await s.p.locator('.lesson-tools-row .tb-add').first().click();
     const gallery = s.p.getByRole('dialog', { name: 'Add to the task' });
     await gallery.getByRole('searchbox', { name: 'Search what you can add' }).fill('picture');
     await gallery.getByRole('option', { name: 'Add picture', exact: true }).first().click();
@@ -2878,10 +2879,11 @@ const J = {
     await p.locator('.task-list').first().waitFor().then(()=>p.evaluate(()=>(localStorage.setItem('ll.sheetView',''),window.dispatchEvent(new CustomEvent('elt:lesson-view',{detail:'screen'})))));
     await p.locator('.task-list .task-row').nth(1).click();
     await p.locator('.instr-wrap .ProseMirror').first().waitFor();
-    // A link in the instruction: select “Task 1” and link it to the first task.
-    const bar=p.locator('.instr-bar').first();
+    // A link in the instruction: select “Task 1” and link it to the first task. The lesson's row of tools acts on the instruction.
+    const bar=p.locator('.lesson-tools-row .toolbar').first();
     await p.locator('.instr-wrap .ProseMirror').first().click();
-    for(const [name,what] of [['Link the selected words to another task or a web page','Link'],['Refer to another activity or to Learner A or B','Refer to']])if(!await bar.getByRole('button',{name}).count())throw Error(`The instruction has no ${what} button`);
+    await p.locator('.lesson-tools-row .toolbar.tb-field').waitFor();
+    for(const [name,what] of [['Link the selected words to another task or a web page','Link'],[/^Refer to another activity or to Learner A or B/,'Refer to']])if(!await bar.getByRole('button',{name}).isEnabled())throw Error(`The instruction has no ${what} button`);
     await p.locator('.instr-wrap .ProseMirror').first().evaluate(el=>{const ed=el.editor;let at=-1;ed.state.doc.descendants((n,pos)=>{if(at<0&&n.isText&&n.text.includes('Task 1'))at=pos+n.text.indexOf('Task 1');});ed.chain().focus().setTextSelection({from:at,to:at+6}).run();});
     await bar.getByRole('button',{name:'Link the selected words to another task or a web page'}).click();
     const pop=p.getByRole('dialog',{name:'Link'});await pop.waitFor();
@@ -2938,13 +2940,13 @@ const J = {
     await p.goto(`${BASE}/class/${demo.classId}/lesson/${demo.itemId}`);
     await p.locator('.task-list .task-row').nth(1).click();
     const instr=p.locator('.frame-head .instr-wrap .ProseMirror').first();await instr.waitFor();await instr.click();
-    // The same Link button as the task's own bar: one control per job.
+    // The same Link button as the task's own: the lesson's one row of tools acts on the instruction. One control per job.
     const NAME='Link the selected words to another task or a web page';
-    const faces=await p.evaluate((name)=>[`.frame-head .instr-bar [aria-label="${name}"]`,`.task-editor > .toolbar [aria-label="${name}"]`].map(s=>document.querySelector(s)?.querySelector('svg')?.outerHTML??null),NAME);
-    if(!faces[0])throw Error('The instruction bar has no Link button');
-    if(faces[1]&&faces[0]!==faces[1])throw Error('The instruction’s Link button is not the task’s Link button');
+    await p.locator('.lesson-tools-row .toolbar.tb-field').waitFor();
+    if(await p.locator('.frame-head .instr-bar').count())throw Error('The instruction has a bar of its own besides the lesson’s row');
+    if(!await p.locator(`.lesson-tools-row [aria-label="${NAME}"]`).isEnabled())throw Error('The row’s Link button is not ready for the instruction');
     const pick=(w)=>instr.evaluate((el,w)=>{const ed=el.editor;let at=-1;ed.state.doc.descendants((n,pos)=>{if(at<0&&n.isText&&n.text.includes(w))at=pos+n.text.indexOf(w);});ed.chain().focus().setTextSelection({from:at,to:at+w.length}).run();},w);
-    const bar=p.locator('.frame-head .instr-bar').first(),pop=p.getByRole('dialog',{name:'Link'});
+    const bar=p.locator('.lesson-tools-row .toolbar').first(),pop=p.getByRole('dialog',{name:'Link'});
     await pick('the warm-up');await bar.getByRole('button',{name:NAME}).click();await pop.waitFor();
     await pop.locator('.link-item',{hasText:'Warm-up'}).click();
     await pick('the BBC page');await bar.getByRole('button',{name:NAME}).click();await pop.waitFor();
@@ -3219,7 +3221,8 @@ const J = {
     await p.locator('.task-list').first().waitFor().then(()=>p.evaluate(()=>(localStorage.setItem('ll.sheetView',''),window.dispatchEvent(new CustomEvent('elt:lesson-view',{detail:'screen'})))));
     await p.locator('.task-row').filter({hasText:'What do you think?'}).first().click();
     await p.locator('.instr-wrap .ProseMirror').first().click();await p.keyboard.press('End');
-    await p.locator('.instr-bar').first().getByRole('button',{name:'Refer to another activity or to Learner A or B'}).click();
+    await p.locator('.lesson-tools-row .toolbar.tb-field').waitFor();
+    await p.locator('.lesson-tools-row').getByRole('button',{name:/^Refer to another activity or to Learner A or B/}).click();
     // The new reference opens its Settings; what it refers to is chosen in its bar.
     const pop=p.getByRole('dialog',{name:'Reference settings'});await pop.waitFor();
     await p.locator('.el-bar').getByRole('radio',{name:'A learner version'}).click();
@@ -6930,7 +6933,7 @@ const J = {
     // An activity's table: drag a row by its grip.
     await p.locator('.task-pick', { hasText: 'Your experiences' }).click();
     await p.locator('.task-editor .ProseMirror').first().focus();
-    await p.locator('.task-editor .tb-add').first().click();
+    await p.locator('.lesson-tools-row .tb-add').first().click();
     const add = p.getByRole('dialog', { name: 'Add to the task' });
     await add.getByRole('searchbox', { name: 'Search what you can add' }).fill('find someone who');
     await add.getByRole('option', { name: 'Add find someone who', exact: true }).click();

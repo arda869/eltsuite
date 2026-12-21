@@ -176,3 +176,41 @@
 .lesson-editor-shell .frame-body > .lesson-task-surface.is-editing:has(> .lesson-start) > .lesson-task-surface__editor > .task-editor { display: contents; }
 .lesson-editor-shell .frame-body > .lesson-task-surface.is-editing:has(> .lesson-start) .task-editor > .editor-host { flex: 0 0 auto; }
 .lesson-editor-shell .frame-body > .lesson-task-surface.is-editing:has(> .lesson-start) > .lesson-start { order: 5; flex: 1 0 auto; }
+
+/* The lesson's one row of text tools (src/editor/toolRow.ts): right under the menus, across the task list,
+   the task and the settings, in the Classes colour. It stays put while you edit: the task's text, an
+   element's own text or the instruction all use it. 44 px high, 30 px tools. */
+.lesson-tools-row {
+  --row-bg: color-mix(in srgb, #c8764a 8%, var(--paper));
+  --row-line: color-mix(in srgb, #c8764a 22%, var(--paper));
+  position: relative; z-index: 34; flex: none; display: flex; align-items: center; box-sizing: border-box; height: 44px; min-width: 0;
+  margin: 0 -20px; padding: 0 20px; background: var(--row-bg); border-top: 1px solid var(--row-line); border-bottom: 1px solid var(--row-line);
+}
+.lesson-menubar + .lesson-tools-row { margin-top: -9px; } /* right under the menus: its line takes the place of theirs */
+.lesson-file-shell .lesson-tools-row, .lesson-file-shell .lesson-menubar + .lesson-tools-row { margin: 0; padding-inline: 12px; }
+@media (max-width: 760px) { .lesson-tools-row { margin-inline: -10px; padding-inline: 4px; } }
+.lesson-tools-row__host { display: contents; }
+.lesson-tools-row .toolbar { flex: 1 1 auto; min-width: 0; height: 42px; margin: 0; padding: 0 36px 0 0; border: 0; background: transparent; gap: 2px; }
+.lesson-tools-row .toolbar.tb-compact.open { position: absolute; left: 12px; right: 12px; top: 0; height: auto; min-height: 42px; padding: 6px 36px 6px 0; background: var(--row-bg); border-bottom: 1px solid var(--row-line); box-shadow: 0 8px 16px -10px rgba(51, 48, 44, .25); }
+.lesson-tools-row .toolbar .tool, .lesson-tools-row .toolbar .hl-tool > .tool { min-width: 30px; height: 30px; box-sizing: border-box; }
+.lesson-tools-row .toolbar .tool:hover:not(:disabled) { background: color-mix(in srgb, #c8764a 14%, var(--paper)); }
+.lesson-tools-row .toolbar .tool.on { background: color-mix(in srgb, #c8764a 20%, var(--paper)); }
+.lesson-tools-row .toolbar .tool-sep { align-self: center; height: 20px; background: var(--row-line); }
+.lesson-tools-row .toolbar .tb-word { font: 700 14px var(--sans); gap: 4px; }
+.lesson-tools-row .toolbar .tool svg { flex: none; }
+.lesson-tools-row .toolbar .tb-named { padding: 0 8px; white-space: nowrap; }
+.lesson-tools-row .tb-more-tools { top: 6px; right: 2px; width: 30px; height: 30px; background: var(--row-bg); box-shadow: -10px 0 10px -2px var(--row-bg); }
+/* A tool that can't apply where the cursor is (a list in an option, say) is there, but disabled. */
+.toolbar fieldset.tb-slot { display: contents; margin: 0; padding: 0; border: 0; min-width: 0; }
+.toolbar fieldset.tb-off .tool, .toolbar fieldset.tb-off button { opacity: .38; cursor: default; }
+.toolbar fieldset.tb-off .tool:hover { background: transparent; }
+.lesson-tools-row .toolbar.tb-idle { cursor: default; }
+/* A tool's panel (colours, Grammar, Pronunciation) opens over the task and its element bar. */
+.lesson-tools-row:has(.hl-pop) { z-index: 63; }
+/* With the task resting (its answers showing, nothing being edited) the row shows disabled: dimmed, no
+   tool lit. Using a tool still goes straight back to editing the task (LessonTaskSurface). */
+:is(.classes-shell, .lesson-file-shell):has(.lesson-task-surface:not(.is-editing)) .lesson-tools-row .toolbar > :is(.tb-slot, .tb-more-arrow, .tool-sep) { opacity: .42; }
+:is(.classes-shell, .lesson-file-shell):has(.lesson-task-surface:not(.is-editing)) .lesson-tools-row .toolbar .tool.on { background: transparent; }
+
+/* The row adds 44px above the editor: the buttons that hide the side panels keep their place mid-screen. */
+.classes-shell:has(> .lesson-tools-row) .panel-toggle { top: calc(min(50%, 50vh) - 22px); }

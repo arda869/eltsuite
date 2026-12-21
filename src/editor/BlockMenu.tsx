@@ -24,8 +24,8 @@ export function restoreSelection(editor: Editor, saved: SelectionBookmark) {
   } catch { /* the document changed too much: leave the selection as it is */ }
 }
 
-// actionsOnly: the ⋯ menu of an element's bar (src/editor/ElementBar.tsx): only Duplicate, Copy, Cut,
-// Move up, Move down and Delete, and Delete says so with Undo.
+// actionsOnly: the ⋯ menu of an element's bar (src/editor/ElementBar.tsx): only Duplicate, Copy, Cut
+// and Delete (the bar's grip moves it), and Delete says so with Undo.
 export function BlockMenu({ editor, pos: start, anchor, space, onClose, actionsOnly = false }: { editor: Editor; pos: number; anchor: DOMRect; space: string; onClose: () => void; actionsOnly?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState({ left: anchor.left, top: anchor.bottom + 6 });
@@ -234,10 +234,15 @@ export function BlockMenu({ editor, pos: start, anchor, space, onClose, actionsO
         }
       />
       <Item icon={<span className="bm-cut">✂</span>} label="Cut" keys={keyLabel('Mod+X')} onClick={() => void copy().then(() => (del(), onClose()))} />
-      <span className="bm-sep" />
-      <Item icon={<span className="bm-arrow">↑</span>} label="Move up" disabled={node.isInline ? lineMove(-1) === null : !prev} onClick={run(up)} />
-      <Item icon={<span className="bm-arrow">↓</span>} label="Move down" disabled={node.isInline ? lineMove(1) === null : !next} onClick={run(down)} />
-      {!actionsOnly && <Item icon={<span className="bm-sel" />} label="Select" onClick={run(() => (select(), editor.view.focus()))} />}
+      {/* An element's ⋯ menu has no Move up or Move down: its six-dot grip moves it (and Alt+↑ ↓). */}
+      {!actionsOnly && (
+        <>
+          <span className="bm-sep" />
+          <Item icon={<span className="bm-arrow">↑</span>} label="Move up" disabled={node.isInline ? lineMove(-1) === null : !prev} onClick={run(up)} />
+          <Item icon={<span className="bm-arrow">↓</span>} label="Move down" disabled={node.isInline ? lineMove(1) === null : !next} onClick={run(down)} />
+          <Item icon={<span className="bm-sel" />} label="Select" onClick={run(() => (select(), editor.view.focus()))} />
+        </>
+      )}
       <span className="bm-sep" />
       <Item icon={<UiIcon name="trash" size={15} />} label={node.type.name==='table' && !actionsOnly?'Delete table':'Delete'} keys="Del" onClick={run(del)} />
     </div>,

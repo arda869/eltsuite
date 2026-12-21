@@ -22,7 +22,7 @@ export const TOOLS: { k: string; label: string }[] = [
   { k: 'link', label: 'Link' },
   { k: 'questions', label: 'Questions' },
   { k: 'icons', label: 'Icons' },
-  { k: 'symbols', label: 'Symbols and grammar labels' },
+  { k: 'symbols', label: 'Grammar: signs, word classes and labels' },
   { k: 'pron', label: 'Pronunciation' },
 ];
 const KEY = 'll.toolbar';
@@ -93,7 +93,8 @@ export function useToolbarPrefs() {
   return (k: string): ToolPlace => (k === 'add' ? 'show' : p[k] ?? DEFAULT_PLACE[k] ?? 'show');
 }
 // Out of the box: the everyday tools on the bar, the rest behind the › arrow.
-export const DEFAULT_PLACE: Record<string, ToolPlace> = { strike: 'more', table: 'more', definition: 'more', icons: 'more', symbols: 'more' };
+// Grammar and Pronunciation are named buttons beside Questions, never behind the arrow by default.
+export const DEFAULT_PLACE: Record<string, ToolPlace> = { strike: 'more', table: 'more', definition: 'more', icons: 'more' };
 
 // Learners: the teacher chooses the text tools for each class in class settings. Writing tools
 // are on by default; language teaching tools (pronunciation, grammar labels, definitions) and
