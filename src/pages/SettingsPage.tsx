@@ -408,7 +408,7 @@ function ToolbarSettings() {
   const place = useToolbarPrefs();
   const ed = useEditor({ extensions: [StarterKit], content: '', editable: false });
   const face = (k: string) =>
-    !ed ? null : k === 'color' ? <TextColorTool editor={ed} /> : k === 'highlight' ? <HighlightTool editor={ed} /> : k === 'icons' ? <IconTool editor={ed} /> : k === 'symbols' ? <SymbolTool editor={ed} named /> : k === 'pron' ? <ProsodyTool editor={ed} named /> : <span className="tool">{TOOL_FACE[k]}</span>;
+    !ed ? null : k === 'color' ? <TextColorTool editor={ed} /> : k === 'highlight' ? <HighlightTool editor={ed} /> : k === 'icons' ? <IconTool editor={ed} /> : k === 'symbols' ? <SymbolTool editor={ed} /> : k === 'pron' ? <ProsodyTool editor={ed} /> : <span className="tool">{TOOL_FACE[k]}</span>;
   const [drag, setDrag] = useState<string | null>(null);
   const [over, setOver] = useState<ToolPlace | null>(null);
   const ORDER: ToolPlace[] = ['show', 'more', 'hide'];

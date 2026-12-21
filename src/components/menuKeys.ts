@@ -40,10 +40,21 @@ export function useMenuKeys(ref: RefObject<HTMLElement>, open: unknown, close: (
         if (hit) (e.preventDefault(), e.stopPropagation(), hit.focus());
       }
     };
+    // The pointer moves the focus too, so the item under it and the one the keys move are the same
+    // and only one is highlighted. Not while someone is typing in the menu's own field.
+    const over = (e: PointerEvent) => {
+      const item = (e.target as Element | null)?.closest?.<HTMLElement>('[role=menuitem], [role=menuitemradio], [role=menuitemcheckbox]');
+      const now = document.activeElement;
+      if (!item || !menu.contains(item) || item === now || item.matches(':disabled, [aria-disabled=true]')) return;
+      if (now instanceof HTMLElement && menu.contains(now) && now.matches('input, textarea, [contenteditable=true]')) return;
+      item.focus({ preventScroll: true });
+    };
     menu.addEventListener('keydown', key);
+    menu.addEventListener('pointerover', over);
     return () => {
       window.clearTimeout(t);
       menu.removeEventListener('keydown', key);
+      menu.removeEventListener('pointerover', over);
       // Back to where the cursor was, unless the click that closed the menu put it somewhere else.
       const el = back.current;
       back.current = null;

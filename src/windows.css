@@ -183,7 +183,6 @@ html:root body:has(.wn-back) :is(.sel-list, .ask-scrim) { z-index: 1470; }
 .wpp-opt { border-bottom: 1px solid var(--hair); cursor: pointer; }
 .wpp-pop .wpp-opt { border-bottom: 0; border-radius: 8px; }
 .wpp-opt:last-child { border-bottom: 0; }
-.wpp-opt.hi, .wpp-opt:hover { background: color-mix(in srgb, var(--accent) 12%, var(--paper)); }
 .wpp-opt.off { opacity: .5; cursor: default; }
 .wpp-row { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 12px; box-sizing: border-box; }
 .wpp-face { flex: none; display: grid; place-items: center; }
@@ -222,8 +221,6 @@ html:root body:has(.wn-back) :is(.sel-list, .ask-scrim) { z-index: 1470; }
 @keyframes wn-toast { 0% { opacity: 0; transform: translateY(6px); } 8% { opacity: 1; transform: none; } 88% { opacity: 1; } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .wn-toast { animation: none; } }
 
-/* Menus share one hover: a 12% accent tint with ink text, so the words stay readable (row 53). */
-html:root :is(.menu, .ctx-menu, .sx-menu, .document-menu-popup, .fm-menu, .lt-menu) :is([role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox'], button):is(:hover, :focus-visible):not(:disabled) { background: color-mix(in srgb, var(--accent) 12%, var(--paper)); color: var(--ink); }
 
 /* On a phone a window is a sheet from the bottom with the whole width; sections and sources run
    along the top. */

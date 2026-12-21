@@ -56,7 +56,7 @@
 .vs-menu.wide { min-width: 260px; }
 .vs-menu-h { padding: 6px 10px 4px; font: 700 11px var(--sans); letter-spacing: .08em; text-transform: uppercase; color: rgba(255, 255, 255, .55); }
 .vs-menu button { display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 10px; border: 0; border-radius: 8px; background: none; color: #fff; font: 13.5px var(--sans); text-align: left; cursor: pointer; white-space: nowrap; }
-.vs-menu button:hover:not(:disabled) { background: rgba(255, 255, 255, .12); }
+.vs-menu { --menu-hover: var(--menu-hover-dark); }
 .vs-menu button.on { color: #f5c97a; font-weight: 600; }
 .vs-menu button:disabled { opacity: .45; cursor: default; }
 .vs-menu kbd { margin-left: auto; padding: 1px 6px; border-radius: 5px; background: rgba(255, 255, 255, .14); font: 600 11px var(--sans); }

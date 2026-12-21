@@ -5,7 +5,6 @@
 ::highlight(elt-spelling){text-decoration:underline wavy #d23c2f;text-decoration-thickness:1.5px;text-underline-offset:3px}
 .spelling-menu{position:fixed;z-index:1200;display:flex;flex-direction:column;min-width:190px;max-width:240px;padding:5px;border:1px solid var(--hair,var(--line));border-radius:10px;background:var(--paper);color:var(--ink);box-shadow:0 12px 32px -8px rgba(0,0,0,.28);font:14px var(--sans);animation:spelling-in .12s ease-out}
 .spelling-menu button{display:block;width:100%;padding:7px 10px;border:0;border-radius:7px;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
-.spelling-menu button:hover,.spelling-menu button:focus-visible{background:var(--surface);outline:none}
 .spelling-menu .spelling-menu-word{font-weight:700}
 .spelling-menu hr{margin:4px 2px;border:0;border-top:1px solid var(--hair,var(--line))}
 .spelling-menu small,.spelling-menu-none{padding:4px 10px 2px;color:var(--muted);font-size:11px}

@@ -69,7 +69,6 @@
 @keyframes dz-pop { from { opacity: 0; transform: translateY(-6px) scale(0.98); } }
 .dz-dl-h { margin: 8px 10px 4px; font: 800 11px var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--dz-muted); }
 .dz-dl-pop button { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; width: 100%; padding: 8px 10px; border: 0; border-radius: 9px; background: none; text-align: left; color: var(--dz-ink); cursor: pointer; }
-.dz-dl-pop button:hover { background: var(--dz-soft); }
 .dz-dl-pop strong { font: 600 14px var(--sans); }
 .dz-dl-pop span { font: 13px var(--sans); color: var(--dz-muted); }
 
@@ -435,7 +434,6 @@
 .dz .sel:focus-visible, .dz .sel.open { border-color: var(--dz); box-shadow: 0 0 0 3px color-mix(in srgb, var(--dz) 18%, transparent); }
 .dz .sel-list { border: 1px solid var(--dz-line); background: var(--dz-panel); box-shadow: 0 18px 40px #0003; }
 .dz .sel-list .sel-o { color: var(--dz-ink); }
-.dz .sel-list .sel-o.hi, .dz .sel-list .sel-o:focus-visible { background: color-mix(in srgb, var(--dz) 14%, var(--dz-panel)); }
 .dz .sel-list .sel-tick, .dz .sel-list .sel-choice-check { color: var(--dz); }
 .dz .sel-list .sel-q { border-color: var(--dz-line); background: var(--dz-panel); color: var(--dz-ink); }
 .dz-float .sel.dz-float-sel { height: 30px; max-width: 150px; border: 1px solid var(--dz-line); background: var(--dz-panel); color: var(--dz-ink); }
