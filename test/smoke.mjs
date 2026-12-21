@@ -1422,7 +1422,8 @@ const J = {
       const { kvSet } = await import('/src/search/kv.ts');
       await kvSet('m:teacher1:' + c.id, { upTo: c.lastAt, rows: [{ id: 'old', at: c.at + 100, text: 'amaranth private note', name: 'Sofia' }] });
     }, chat);
-    await s.p.getByRole('button', { name: 'Search everything' }).click();
+    // Home is a start page: Search is the pill in the middle of the bar.
+    await s.p.getByRole('button', { name: 'Search ELT Suite' }).click();
     const q = s.p.getByRole('combobox', { name: 'Search everything' });
     const message = s.p.locator('.sp-group[aria-label="Messages"] .sp-row');
     await q.fill('amaranth');
@@ -6228,7 +6229,7 @@ const J = {
     await p.locator('.hq-toast[role="status"]', { hasText: 'The Pexels key is removed.' }).waitFor();
     if (await p.evaluate(() => JSON.parse(localStorage.getItem('mockfs'))['admin/stock'].services.pexels.set) !== false) throw Error('admin/stock should say Pexels has no key');
     // Found through Search everything.
-    await p.getByRole('button', { name: 'Search everything' }).click();
+    await p.getByRole('button', { name: 'Search Super Admin' }).click(); // the start page's Search pill
     const q = p.getByRole('combobox', { name: 'Search everything' });
     await q.fill('pexels key');
     const hit = p.locator('.sp-row', { hasText: 'Stock' }).filter({ hasText: 'Super Admin' });
