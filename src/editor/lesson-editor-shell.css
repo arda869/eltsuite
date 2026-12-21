@@ -181,8 +181,8 @@
    the task and the settings, in the Classes colour. It stays put while you edit: the task's text, an
    element's own text or the instruction all use it. 44 px high, 30 px tools. */
 .lesson-tools-row {
-  --row-bg: color-mix(in srgb, #c8764a 8%, var(--paper));
-  --row-line: color-mix(in srgb, #c8764a 22%, var(--paper));
+  --row-bg: color-mix(in srgb, #c8764a 4%, var(--paper));
+  --row-line: color-mix(in srgb, #c8764a 12%, var(--paper));
   position: relative; z-index: 34; flex: none; display: flex; align-items: center; box-sizing: border-box; height: 44px; min-width: 0;
   margin: 0 -20px; padding: 0 20px; background: var(--row-bg); border-top: 1px solid var(--row-line); border-bottom: 1px solid var(--row-line);
 }

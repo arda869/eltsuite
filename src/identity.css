@@ -97,11 +97,11 @@ html:root .studio-bar > .studio-where { margin-left: 4px; padding-left: 16px; bo
 
 /* ----------------------------------------------------------------------------------------------
    Each app's bar in the app's colour (useAppColour in TopBar.tsx sets --app-c and --app-deep on the
-   page root). The bar is the colour mixed with 92% white, its lines and rings with 78% white. The deep
+   page root). The bar is the colour mixed with 96% white, its lines and rings with 88% white. The deep
    shade (strongAccent, white on it reaches 4.5:1) is for the main button and the open item in a side
    list. Learners, the public site and sign-in keep the plain bar.
    ---------------------------------------------------------------------------------------------- */
-html:root[data-app-bar] { --bar-base: #fff; --page-hair: var(--hair); --app-tint: color-mix(in srgb, var(--app-c) 8%, var(--bar-base)); --app-line: color-mix(in srgb, var(--app-c) 22%, var(--bar-base)); }
+html:root[data-app-bar] { --bar-base: #fff; --page-hair: var(--hair); --app-tint: color-mix(in srgb, var(--app-c) 4%, var(--bar-base)); --app-line: color-mix(in srgb, var(--app-c) 12%, var(--bar-base)); }
 html:root[data-app-bar][data-theme='dark'] { --bar-base: var(--page); }
 html:root[data-app-bar] :is(.topbar.suite-topbar, .dp-bar) { --hair: var(--app-line); background: var(--app-tint); border-bottom: 1px solid var(--app-line); }
 html:root[data-app-bar] :is(.topbar.suite-topbar, .dp-bar) :is(.menu, [role='menu'], [role='dialog']) { --hair: var(--page-hair); }

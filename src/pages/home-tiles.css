@@ -2,7 +2,7 @@
    page, a centred greeting, then rounded white tiles in four columns. Change Home gives each tile a
    dashed outline, a size button and Remove. On a phone the tiles stack in one column, in the same order. */
 
-html:root .hm-shell { min-height: 100vh; background: linear-gradient(180deg, color-mix(in srgb, var(--app-c, #8b3d6b) 7%, var(--page)) 0, color-mix(in srgb, var(--app-c, #8b3d6b) 3%, var(--page)) 520px); }
+html:root .hm-shell { min-height: 100vh; background: linear-gradient(180deg, color-mix(in srgb, var(--app-c, #8b3d6b) 3%, var(--page)) 0, color-mix(in srgb, var(--app-c, #8b3d6b) 1%, var(--page)) 520px); }
 html:root .hm.hm-tiles { max-width: 1240px; width: 100%; margin-inline: auto; align-self: center; padding: 32px 24px 64px; gap: 24px; }
 
 /* The greeting: your picture, “Good morning, …” and one line about today */
