@@ -264,7 +264,7 @@ function blockHtml(n: JSONContent, o: ExportOpts, doc: JSONContent, live?: Eleme
 // A block as it is on screen, without the editing controls.
 function cleanLive(el: Element): string {
   const c = el.cloneNode(true) as HTMLElement;
-  c.querySelectorAll('button, .block-handle, .line-add, [data-no-print], .ProseMirror-widget, .collaboration-cursor__caret').forEach((x) => x.remove());
+  c.querySelectorAll('button, .block-handle, [data-no-print], .ProseMirror-widget, .collaboration-cursor__caret').forEach((x) => x.remove());
   c.querySelectorAll('[contenteditable]').forEach((x) => x.removeAttribute('contenteditable'));
   // The Pages view's own spacing (pages.tsx) is for the screen; print breaks its own pages.
   [c, ...c.querySelectorAll<HTMLElement>('.pg-push, .pg-row-push, .pg-split')].forEach((x) => { x.classList.remove('pg-push', 'pg-row-push', 'pg-split'); for (const k of ['--pg-margin', '--pg-pad', '--pg-split-h', '--pg-split-shape']) x.style.removeProperty(k); });

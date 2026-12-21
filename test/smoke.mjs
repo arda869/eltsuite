@@ -1564,14 +1564,13 @@ const J = {
     await s.p.getByRole('button',{name:'Edit task',exact:true}).click();
     const paragraph=s.p.locator('.task-editor .ProseMirror > p').last();
     await paragraph.hover();
-    const line=s.p.getByRole('button',{name:'Add a line below',exact:true});
-    await line.waitFor();
-    // The + sits on the line's first row, just before its six-dot handle, never on top of it.
-    const aligned=await line.evaluate(el=>{const h=el.parentElement.querySelector('.block-handle');if(!h)return false;const a=el.getBoundingClientRect(),b=h.getBoundingClientRect();return Math.abs(a.top+a.height/2-(b.top+b.height/2))<2&&a.right<=b.left+0.5;});
-    if(!aligned)throw Error('Line plus is not beside the block handle on the same line');
-    const before=await s.p.locator('.task-editor .ProseMirror > p').count();
-    await line.click();
-    if(await s.p.locator('.task-editor .ProseMirror > p').count()<=before)throw Error('Line plus was not clickable');
+    // Pointing at a line shows only its six-dot handle, on the line's first row: no + between lines.
+    const handle=s.p.locator('.task-editor .block-handle:not(.is-away)');
+    await handle.waitFor();
+    const aligned=await handle.evaluate((h,p)=>{const a=h.getBoundingClientRect(),r=p.getBoundingClientRect();return a.top<r.top+24&&a.bottom>r.top&&a.right<=r.left+0.5;},await paragraph.elementHandle());
+    if(!aligned)throw Error('The six-dot handle is not beside the first row of its line');
+    if(await s.p.getByRole('button',{name:'Add a line below',exact:true}).count()||await s.p.locator('.line-add, .line-add-guide').count())throw Error('The + between lines should be gone');
+    // New lines come from Enter and “/” offers everything to add: see the six-dot grip journey.
     await openPlanning(s.p);
     const widths=await s.p.locator('.lesson-support-actions > *, .lesson-support-actions .lesson-tool-toolbar > *').evaluateAll(els=>els.filter(el=>el.matches('.btn')).map(el=>Math.round(el.getBoundingClientRect().width)));
     if(widths.some(w=>Math.abs(w-widths[0])>1))throw Error('Planning menu actions have different widths: '+widths.join(', '));
@@ -6855,7 +6854,7 @@ const J = {
     if (await s.p.getByRole('link',{name:'Observations',exact:true}).count()) throw Error('Observation navigation is still visible');
     return s;
   },
-  'Lesson editor: every six-dot grip drags (element bar, line handle, task list, Paper view, activity rows)': async b => {
+  'Lesson editor: every six-dot grip drags (element bar, line handle, task list, Paper view, activity rows); Enter and / add lines': async b => {
     const s = await session(b);
     const p = s.p;
     // A real mouse drag in small steps, so the browser starts its own drag where a grip uses one.
@@ -6904,6 +6903,17 @@ const J = {
     const first = await pm.locator('> *').first().boundingBox();
     await drag(handle, { x: first.x + 40, y: first.y + 2 });
     if (await order() !== 'choice,match') throw Error('Dragging a line by the handle beside it did not move it: ' + await order());
+    // No + between lines: a new line comes from Enter, and “/” in it still offers everything to add.
+    if (await p.locator('.line-add, .line-add-guide').count()) throw Error('The + between lines should be gone.');
+    const lines = await pm.locator('> p').count();
+    await pm.locator('> p').last().click();
+    await p.keyboard.press('Enter');
+    if (await pm.locator('> p').count() <= lines) throw Error('Enter did not add a line.');
+    await p.keyboard.type('/');
+    await p.locator('.slash-float').first().waitFor();
+    await p.keyboard.press('Escape');
+    await p.keyboard.press('Backspace');
+    await p.keyboard.press('Backspace');
     // The Paper view: a task's grip moves it down the sheet.
     await p.evaluate(() => window.dispatchEvent(new CustomEvent('elt:lesson-view', { detail: 'paper' })));
     const sheet = () => p.locator('.sh-block').evaluateAll((l) => l.map((e) => e.dataset.b));

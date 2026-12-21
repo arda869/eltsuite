@@ -3197,17 +3197,6 @@ body.resizing iframe { pointer-events: none; }
 .tb-start { width: 54px; height: 26px; padding: 0 8px; border: 1px solid var(--hair-strong); border-radius: 7px; background: var(--paper); font: 600 12px var(--sans); color: var(--ink); text-align: center; }
 .tb-start:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
 
-/* "+" on the first line of the part under the pointer, just before its handle, for a new line below */
-.line-add { position: absolute; z-index: 3; width: 22px; height: 22px; margin-top: -11px; display: grid; place-items: center; padding: 0; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--soft); cursor: pointer; transition: color .12s, background .12s, border-color .12s, opacity var(--hover-fade, .12s); }
-.line-add:hover { color: var(--accent-text); background: var(--paper); border-color: var(--hair-strong); box-shadow: 0 1px 3px rgba(0,0,0,.06); }
-.line-add svg { width: 16px; height: 16px; }
-/* While the pointer is on the +, a line shows where the new line will go */
-.line-add-guide { position: absolute; left: 0; right: 0; z-index: 2; height: 2px; margin-top: -1px; border-radius: 2px; background: var(--accent); opacity: 0; pointer-events: none; transition: opacity .12s; }
-.line-add-guide::before { content: ''; position: absolute; left: -4px; top: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
-.line-add:hover + .line-add-guide { opacity: .85; }
-@media (hover: none), (max-width: 760px) { .line-add-guide { display: none; } }
-@media (hover: none), (max-width: 760px) { .line-add { display: none; } }
-
 /* View as a learner, inside the mode menu */
 .mode-list .va-list { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; padding: 2px 8px 8px 44px; max-height: 220px; overflow: auto; }
 .mode-list .va-list button { display: block; padding: 6px 8px; border-radius: 7px; font-size: 13px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -4633,9 +4622,8 @@ button.up-name:hover { color: var(--accent-text); text-decoration: underline; }
 .task-editor.with-handles .editor-host { margin-left: 40px; }
 @media (hover: none), (max-width: 760px) { .task-editor.with-handles .editor-host { margin-left: 0; } .block-handle { display: none !important; } }
 .block-handle { position: absolute; z-index: 3; width: 20px; height: 22px; margin-top: -11px; display: grid; place-items: center; border-radius: 6px; color: var(--soft); cursor: grab; transition: opacity var(--hover-fade, .12s); }
-/* Pointing away (or typing) fades the handle and the + out; they stay in place, so nothing jumps. */
-.block-handle.is-away, .line-add.is-away { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity var(--hover-fade, .12s), visibility 0s var(--hover-fade, .12s); }
-.line-add-guide.is-away { display: none; }
+/* Pointing away (or typing) fades the handle out; it stays in place, so nothing jumps. */
+.block-handle.is-away { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity var(--hover-fade, .12s), visibility 0s var(--hover-fade, .12s); }
 .block-handle:hover { color: var(--ink); background: var(--surface); }
 .block-handle:active { cursor: grabbing; }
 .block-menu { position: fixed; z-index: 80; display: flex; flex-direction: column; min-width: 210px; padding: 6px; border-radius: 12px; background: var(--paper); box-shadow: 0 0 0 1px var(--hair), 0 12px 30px var(--shadow); font-family: var(--sans); }
@@ -8764,7 +8752,6 @@ html:has(.msg), body:has(.msg) { overflow: hidden; overscroll-behavior: none; he
 .task-insert>summary span { width:24px; height:24px; line-height:21px; }
 .task-insert:hover>summary,.task-insert:focus-within>summary,.task-insert[open]>summary{opacity:1}
 @media(hover:none){.task-insert>summary{opacity:1}}
-.line-add::after { content:''; position:absolute; inset:-7px -6px; }
 
 .pic-node,.pic-rendered{display:inline-block;vertical-align:top;max-width:100%;}
 .pic-caption{box-sizing:border-box;display:block;max-width:100%;min-height:20px;padding:3px 10px 6px 0;font:14px/1.45 var(--sans);color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere;cursor:text;}
