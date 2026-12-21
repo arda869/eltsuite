@@ -1352,6 +1352,9 @@ mark.hl { color: inherit; padding: 0.05em 0.15em; margin: 0 -0.05em; border-radi
 .sym.tone-soft { color: #8f8f8c; }
 .sym-mont { display: inline-block; vertical-align: -0.15em; margin: 0 0.06em; }
 .sym-pop { width: 360px; padding: 10px; }
+/* In a task's text the picker has a fifth tab (Substitution slot): a little wider so every tab shows. */
+.sym-pop:has([role=tablist] > :nth-child(5)) { width: 470px; max-width: calc(100vw - 16px); }
+.sym-subst { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
 .sym-picker { display: flex; flex-direction: column; gap: 10px; font-family: var(--sans); }
 .sym-row { display: flex; flex-wrap: wrap; gap: 4px; }
 .sym-btn { min-width: 38px; height: 38px; border: 0; border-radius: 8px; background: var(--paper-soft); cursor: pointer; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 18px; padding: 0 6px; }
@@ -4993,7 +4996,8 @@ html[data-standalone], html[data-standalone] body { overflow-x: clip; }
 /* A part chosen with "Select" (six dots) shows that it is selected */
 .task-editor .ProseMirror > .ProseMirror-selectednode:is(p, h3, ul, ol, blockquote, hr, .tableWrapper, table),
 .task-editor .ProseMirror .ProseMirror-selectednode:is(p, h3, ul, ol, blockquote) { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; background: color-mix(in srgb, var(--accent) 9%, transparent); }
-.task-editor .ProseMirror > .ProseMirror-selectednode:not(p, h3, ul, ol, blockquote, hr, table, .tableWrapper) { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 12px; }
+/* An element with a bar is lifted instead (element-bar.css). */
+.task-editor .ProseMirror:not(.has-el-bar) > .ProseMirror-selectednode:not(p, h3, ul, ol, blockquote, hr, table, .tableWrapper) { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 12px; }
 
 /* Annotations: a marker look, a menu on hover, and the selection menu kept on screen */
 .ann-tools { z-index: 150; gap: 5px; padding: 6px; border-radius: 12px; max-width: 300px; }

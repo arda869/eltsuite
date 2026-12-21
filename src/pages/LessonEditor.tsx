@@ -111,7 +111,8 @@ import { PanelToggle, usePanels } from '../components/PanelToggles';
 import { useAuth } from '../lib/auth';
 import { isOnline, usePresence } from '../lib/presence';
 import { TopBar } from '../components/TopBar';
-import { TaskEditor, type TaskEditorApi } from '../editor/TaskEditor';
+import { IdleToolRow, TaskEditor, type TaskEditorApi } from '../editor/TaskEditor';
+import { ToolRowContext } from '../editor/toolRow';
 import { LessonMenus } from '../editor/LessonMenus';
 import { useDocumentTools } from '../collab/DocumentEditingTools';
 import { SpecialChars } from '../collab/docExtras';
@@ -774,6 +775,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
   const panels = usePanels('ll.teacherPanels', 1100);
   // The open task's editor, for the menus; and Find and replace and the formatting painter on it, as in Collab.
   const [taskApi, setTaskApi] = useState<TaskEditorApi | null>(null);
+  // The lesson's one row of text tools, under its menus: the task's editor puts its bar there.
+  const [rowHost, setRowHost] = useState<HTMLDivElement | null>(null);
   const lessonTools = useDocumentTools(taskApi?.editor ?? null, canEdit && !viewer, canEdit && !viewer, true);
   const [charsOpen, setCharsOpen] = useState(false);
   const lessonA11y = useAccessibilityCheck(taskApi?.editor ?? null, () => canEdit && !viewer, {});
@@ -1380,6 +1383,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
                     onLesson={isFile ? undefined : () => { replaceBlank.current = task.id; void insertAt(task.id, 'lesson'); }}
                     onHub={() => { replaceBlank.current = task.id; void insertAt(task.id, 'hub'); }}
                   />}><TaskEditor
+                    row
                     onSuiteScriptTask={task.kind !== 'section' ? () => openSuiteStructure('task') : undefined}
                     key={editorKey}
                     onApi={setTaskApi}
@@ -1651,9 +1655,18 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
     accessibility={lessonA11y.open}
     lessonWords={() => tasks.reduce((n, t) => n + (t.id === task?.id && draft ? wordCount(draft.content) : t.content ? wordCount(t.content) : 0), 0)}
   /> : null;
+  // One row of text tools for the whole lesson, under its menus: the same place whatever is being edited.
+  // With no task being edited it shows the same tools, disabled.
+  const toolRow = menuBar && mode === 'edit' ? (
+    <div className="lesson-tools-row">
+      <div className="lesson-tools-row__host" ref={setRowHost} />
+      <IdleToolRow />
+    </div>
+  ) : null;
   const saveState = <span className={'save-state ' + status} role="status">{status === 'saving' ? 'Saving…' : status === 'waiting' ? 'Waiting for connection' : status === 'error' ? 'Not saved' : status === 'unsaved' ? 'Unsaved changes' : 'Saved'}{(status === 'error' || status === 'waiting') && <button type="button" className="btn small-btn" onClick={() => void flush()}>Retry save</button>}</span>;
   return (
     <ClassAvatarsContext.Provider value={classAvatars}>
+    <ToolRowContext.Provider value={toolRow ? rowHost : null}>
     <RefsContext.Provider value={refsValue}>
     <LessonModeContext.Provider value={lessonMode ?? undefined}>
     <div className={isFile ? 'classes-shell lesson-file-shell' : 'shell wide classes-shell'} data-lesson-style={lessonStyleOf(c)} data-coach-task-id={task?.id ?? ''} data-spelling={JSON.stringify([c?.spelling])} style={{ ['--accent' as string]: th.accent, ['--accent-text' as string]: th.text, ['--accent-strong' as string]: strongAccent(th.accent) }}>
@@ -1764,6 +1777,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
       </TopBar>}
 
       {menuBar}
+      {toolRow}
       {lessonTools.panel}
       {charsOpen && <SpecialChars onPick={(ch) => { taskApi?.editor.chain().focus().insertContent(ch).run(); }} onClose={() => setCharsOpen(false)} />}
       {projectQr && c && item && <JoinProjector className={c.name} classCode={c.classCode} classId={classId} lesson={{ id: itemId, title: item.title }} onClose={() => setProjectQr(false)} />}
@@ -2263,6 +2277,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot }: { f
     </div>
     </LessonModeContext.Provider>
     </RefsContext.Provider>
+    </ToolRowContext.Provider>
     </ClassAvatarsContext.Provider>
   );
 }

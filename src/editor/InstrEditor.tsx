@@ -6,7 +6,8 @@ import { UiIcon } from '../components/UiIcon';
 import { useAuth } from '../lib/auth';
 import { tell } from '../lib/ask';
 import { Toast } from '../components/Window';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { dropRowField, fieldUsesRow, setRowField, useRowVersion, useToolRow } from './toolRow';
 import { EditorContent, useEditor, type Editor, type EditorOptions, type JSONContent } from '@tiptap/react';
 import { isSuiteScript, parseSuiteScript, toSuiteScript } from '../lib/suiteScript';
 import { SUITE_TYPES, TOOL_FACE } from './TaskEditor';
@@ -107,6 +108,9 @@ export function InstrEditor({ places = [], doc, text, classId: givenClass, lesso
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const picturesRef = useRef(pictures);
   picturesRef.current = pictures;
+  // In a lesson, an element's own text and the task's instruction have no bar of their own: the lesson's
+  // row of tools acts on the field while it has the cursor (src/editor/toolRow.ts).
+  const rowFocusRef = useRef<() => void>(() => {});
   const extensions = useMemo(() => [
       StarterKit.configure({ heading: false, bulletList: false, orderedList: false, listItem: false, blockquote: false, codeBlock: false, code: false, horizontalRule: false }),
       Underline,
@@ -168,8 +172,16 @@ export function InstrEditor({ places = [], doc, text, classId: givenClass, lesso
     extensions,
     content,
     autofocus: autoFocus === 'all' ? 'all' : autoFocus ? 'end' : false,
-    onBlur: () => onBlurRef.current?.(),
-    onFocus: () => onFocusRef.current?.(),
+    onBlur: () => {
+      onBlurRef.current?.();
+      // Away from the field (to the task title, say, not to the row's own tools): the row stops acting on it.
+      window.setTimeout(() => {
+        const ed = editorRef.current;
+        if (!ed || ed.isDestroyed || ed.isFocused || document.activeElement?.closest('.lesson-tools-row')) return;
+        dropRowField(ed);
+      }, 0);
+    },
+    onFocus: () => { onFocusRef.current?.(); rowFocusRef.current(); },
     editorProps,
     onUpdate: ({ editor: e }) => {
       const json = e.getJSON();
@@ -219,6 +231,31 @@ export function InstrEditor({ places = [], doc, text, classId: givenClass, lesso
     if (editor.isFocused) { const end = editor.state.doc.content.size; editor.commands.setTextSelection({ from: Math.min(from, end), to: Math.min(to, end) }); }
   }, [editor, outside]); // eslint-disable-line react-hooks/exhaustive-deps
   useMarkPanels(editor, setDefOpen, setLinkOpen);
+  // One ref function for the field's box, so React gives it the box once (not again at every redraw).
+  const setWrap = useCallback((el: HTMLDivElement | null) => { wrapRef.current = el; setWrapHost(el); }, []);
+  const rowHost = useToolRow();
+  const rowVersion = useRowVersion();
+  const [inRow, setInRow] = useState(false);
+  useLayoutEffect(() => setInRow(!!rowHost && fieldUsesRow(wrapHost)), [rowHost, wrapHost, rowVersion]);
+  const withWords = all || wordTools;
+  rowFocusRef.current = () => {
+    if (!editor || !rowHost || !fieldUsesRow(wrapRef.current)) return;
+    setRowField({
+      editor,
+      tools,
+      definition: withWords ? () => {
+        if (editor.state.selection.empty && !editor.isActive('definition')) return void tell('Select a word or phrase first, then add its definition.');
+        setDefOpen(true);
+      } : undefined,
+      link: withWords ? () => {
+        if (editor.state.selection.empty && !editor.isActive('lessonLink') && !editor.isActive('link')) return void tell('Select the words to link first.');
+        setLinkOpen(true);
+      } : undefined,
+    });
+  };
+  // Focused before the row knew of it (the task's editor came after): act on it now.
+  useEffect(() => { if (inRow && editor?.isFocused) rowFocusRef.current(); }, [inRow, editor]);
+  useEffect(() => () => { if (editor) dropRowField(editor); }, [editor]);
   useEffect(() => {
     if (!editor) return;
     const copy = () => {
@@ -260,6 +297,7 @@ export function InstrEditor({ places = [], doc, text, classId: givenClass, lesso
   const overTaskBar = () => {
     const wrap = wrapRef.current;
     if (!wrap) return;
+    if (inRow) { delete wrap.dataset.overToolbar; return; }
     // A field inside the task itself (an option of a question, say) does the same with its task's bar.
     // Cards of an activity keep their bar over the card.
     const inTask = wrap.closest('.ca-editor-node, .pick-node') ? null : wrap.parentElement?.closest<HTMLElement>('.task-editor');
@@ -289,15 +327,17 @@ export function InstrEditor({ places = [], doc, text, classId: givenClass, lesso
       { label: 'Copy', icon: 'copyall', hint: keyLabel('Mod+C'), disabled: !saved.text, onClick: () => void editFieldClipboard(field, 'copy', saved) },
       { label: 'Paste', icon: 'paste', hint: keyLabel('Mod+V'), onClick: () => { void navigator.clipboard.readText().then(value => { field.focus(); document.execCommand('insertText', false, value); }).catch(() => void tell('Use your normal Paste shortcut here.')); } },
       { label: 'Select all', icon: 'selectAll', hint: keyLabel('Mod+A'), onClick: () => editor.chain().focus().selectAll().run() },
+      // In a lesson the instruction's own bar is the lesson's row; a video in its line is added from here.
+      ...(inRow && all ? ['sep' as const, { label: 'Embed a video', icon: 'video', onClick: () => editor.chain().focus().insertContent(newInlineMedia()).run() }] : []),
       'sep',
       ...(onSuiteScriptTask ? [{ label: 'Edit whole task as SuiteScript', icon: 'suiteScript', onClick: () => { setDefOpen(false); onSuiteScriptTask(); } }] : []),
       { label: onSuiteScriptTask ? 'Edit this instruction as SuiteScript' : 'Edit as SuiteScript', icon: 'suiteScript', onClick: () => { setDefOpen(false); setSourceMode(true); } },
     ]);
   };
   return (
-    <EditorClassContext.Provider value={{...ctx,classId:givenClass || ctx.classId,lessonId:givenLesson || ctx.lessonId}}><div className="instr-wrap" ref={(el) => { wrapRef.current = el; if (el !== wrapHost) setWrapHost(el); }} onFocus={overTaskBar} onContextMenu={openSourceMenu}>
+    <EditorClassContext.Provider value={{...ctx,classId:givenClass || ctx.classId,lessonId:givenLesson || ctx.lessonId}}><div className={'instr-wrap' + (inRow ? ' in-row' : '')} ref={setWrap} onFocus={overTaskBar} onContextMenu={openSourceMenu}>
       <EditorContent editor={editor} className={'task-instr input' + (className ? ' ' + className : '')} style={sourceMode ? { display: 'none' } : undefined} />
-      <div className={'ne-bar instr-bar' + (bar === 'above' ? ' instr-bar-above' : '')} role="toolbar" aria-label={`${label} formatting`} style={sourceMode ? { display: 'none' } : undefined}>
+      {!inRow && <div className={'ne-bar instr-bar' + (bar === 'above' ? ' instr-bar-above' : '')} role="toolbar" aria-label={`${label} formatting`} style={sourceMode ? { display: 'none' } : undefined}>
         {B('B', editor.isActive('bold'), () => editor.chain().focus().toggleBold().run(), 'Bold')}
         {B('I', editor.isActive('italic'), () => editor.chain().focus().toggleItalic().run(), 'Italic')}
         {B('U', editor.isActive('underline'), () => editor.chain().focus().toggleUnderline().run(), 'Underline')}
@@ -325,7 +365,7 @@ export function InstrEditor({ places = [], doc, text, classId: givenClass, lesso
           setLinkOpen(true);
         }, editor.isActive('lessonLink') || editor.isActive('link') ? 'Change the link' : 'Link the selected words to another task or a web page')}
         {all && B(REF_TOOL_FACE, editor.isActive('activityRef'), () => void insertActivityRef(editor), 'Refer to another activity or to Learner A or B')}
-      </div>
+      </div>}
       <DefinitionPop editor={editor} open={defOpen} onClose={() => setDefOpen(false)} />
       {!sourceMode && <ElementBar editor={editor} host={wrapHost} space={givenClass || ctx.classId} />}
       {!sourceMode && <LinkPop editor={editor} open={linkOpen} onClose={() => setLinkOpen(false)} places={places} />}

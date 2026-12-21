@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Editor } from '@tiptap/react';
-import { NodeSelection, TextSelection, type Transaction } from '@tiptap/pm/state';
+import { NodeSelection, Plugin, PluginKey, TextSelection, type Transaction } from '@tiptap/pm/state';
+import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { Chevron } from '../components/Chevron';
 import { Select } from '../components/Select';
@@ -18,9 +19,10 @@ const inSentence = (name: string) => name.split(' ').map((w) => (w.length > 1 &&
 // One bar for every element in a task. Click an element (a gap, a picture, a table, a text box,
 // matching…) and this bar shows above it, built like the instruction's bar: the grip (drag it, or
 // click it for the menu), the element's name, its main choices, Example and No correct answer where
-// they apply, Settings (one panel, src/editor/ElementPanel.tsx) and ⋯ (Duplicate, Copy, Cut, Move
-// up, Move down, Delete). Changes are kept as they are made: a click away or Escape closes Settings,
-// a second Escape puts the element down.
+// they apply, Settings (one panel, src/editor/ElementPanel.tsx) and ⋯ (Duplicate, Copy, Cut, Delete;
+// the grip moves it). Changes are kept as they are made: a click away or Escape closes Settings,
+// a second Escape puts the element down. The element itself is lifted, like a card picked up: a soft
+// shadow, a thin warm ring and six dots on its left edge (the `el-lift` decoration below).
 
 
 // The room above the page that bars and panels keep clear of: under the app's top bar.
@@ -117,7 +119,31 @@ function fromSelection(editor: Editor, skip: readonly string[]): number | null {
 }
 
 const inside = (el: EventTarget | null, sel: string) => el instanceof Element && !!el.closest(sel);
-const OURS = '.el-bar, .el-panel, .block-menu, .menu, .sel-list, .nsel-pop, [role="listbox"], .modal, .win, .ask, [role="dialog"]';
+const OURS = '.el-bar, .el-panel, .block-menu, .menu, .sel-list, .nsel-pop, [role="listbox"], .modal, .win, .ask, [role="dialog"], .lesson-tools-row';
+
+// The element with the bar is lifted (element-bar.css): a node decoration, so ProseMirror draws the class
+// itself and nobody else's edits take it away.
+const LIFT = new PluginKey<number | null>('elementLift');
+const liftPlugin = () => new Plugin<number | null>({
+  key: LIFT,
+  state: {
+    init: () => null,
+    apply(tr, was) {
+      const set = tr.getMeta(LIFT) as number | null | undefined;
+      if (set !== undefined) return set;
+      if (was === null || !tr.docChanged) return was;
+      const r = tr.mapping.mapResult(was, 1);
+      return r.deleted ? null : r.pos;
+    },
+  },
+  props: {
+    decorations(state) {
+      const at = LIFT.getState(state);
+      const node = at === null || at === undefined ? null : state.doc.nodeAt(at);
+      return node && node.isBlock ? DecorationSet.create(state.doc, [Decoration.node(at!, at! + node.nodeSize, { class: 'el-lift' })]) : null;
+    },
+  },
+});
 
 /** Whether a part has its own bar here (`skip`: kinds this editor gives tools of its own). */
 export const hasElementBar = (type: string, skip: readonly string[] = []) => !!elementKind(type) && !skip.includes(type);
@@ -160,6 +186,18 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
   const pos = target();
   const node = pos === null ? null : editor.state.doc.nodeAt(pos);
   const kind = node ? elementKind(node.type.name) : undefined;
+
+  // Lift the element the bar is for (a block: a line's own gap or IPA stays as it is).
+  useLayoutEffect(() => {
+    if (editor.isDestroyed) return;
+    editor.registerPlugin(liftPlugin());
+    return () => { if (!editor.isDestroyed) editor.unregisterPlugin(LIFT); };
+  }, [editor]);
+  const lift = node && node.isBlock ? pos : null;
+  useEffect(() => {
+    if (editor.isDestroyed || LIFT.getState(editor.state) === undefined || LIFT.getState(editor.state) === lift) return;
+    editor.view.dispatch(editor.state.tr.setMeta(LIFT, lift).setMeta('addToHistory', false));
+  });
 
   // The panel belongs to one element: it closes when another is chosen.
   const shownPos = useRef<number | null>(null);

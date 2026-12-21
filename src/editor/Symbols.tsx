@@ -1,5 +1,6 @@
 import { Mark, mergeAttributes, Node } from '@tiptap/core';
 import { Glyph } from '../components/CommandIcons';
+import { Chevron } from '../components/Chevron';
 import '../lib/extras.css';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps, type Editor } from '@tiptap/react';
 import { usePopPos } from './usePopPos';
@@ -128,8 +129,9 @@ export function Sym({ text, shape, tone = 'ink' }: SymAttrs) {
   );
 }
 
-export function SymbolPicker({ onPick, onClose }: { onPick: (a: SymAttrs) => void; onClose?: () => void }) {
-  const [tab, setTab] = useState<'signs' | 'pos' | 'verbs' | 'own'>('signs');
+// onSubst: the Substitution slot tab (in a task's text): put a substitution slot in, or null where one can't go.
+export function SymbolPicker({ onPick, onClose, onSubst }: { onPick: (a: SymAttrs) => void; onClose?: () => void; onSubst?: (() => void) | null }) {
+  const [tab, setTab] = useState<'signs' | 'pos' | 'verbs' | 'own' | 'subst'>('signs');
   const [system, setSystem] = useState(POS_SYSTEMS[0].key);
   const [vsys, setVsys] = useState(VERB_FORMS[0].key);
   const vs = VERB_FORMS.find((s) => s.key === vsys)!;
@@ -143,9 +145,10 @@ export function SymbolPicker({ onPick, onClose }: { onPick: (a: SymAttrs) => voi
       <span className="seg small-seg" role="tablist">
         {([
           ['signs', 'Signs'],
-          ['pos', 'Parts of speech'],
+          ['pos', 'Word class'],
           ['verbs', 'Verb forms'],
           ['own', 'Your own'],
+          ...(onSubst !== undefined ? [['subst', 'Substitution slot'] as const] : []),
         ] as const).map(([k, l]) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>
             {l}
@@ -225,7 +228,15 @@ export function SymbolPicker({ onPick, onClose }: { onPick: (a: SymAttrs) => voi
           </button>
         </span>
       )}
-      {tab !== 'pos' || sys.shape !== 'mont' ? (
+      {tab === 'subst' && (
+        <span className="sym-subst">
+          <span className="hint">{onSubst ? 'Words that can go in one place, stacked between two lines: I go / went / will go.' : 'A substitution slot goes in the task’s text. Put the cursor there first.'}</span>
+          <button type="button" className="btn small-btn primary" disabled={!onSubst} onMouseDown={(e) => e.preventDefault()} onClick={() => (onSubst?.(), onClose?.())}>
+            Add a substitution slot
+          </button>
+        </span>
+      )}
+      {tab === 'subst' ? null : tab !== 'pos' || sys.shape !== 'mont' ? (
         <span className="seg small-seg" role="radiogroup" aria-label="Colour">
           {[
             ['ink', 'Text colour'],
@@ -263,7 +274,8 @@ registerElement('sym', {
   Panel: ({ update }) => <ElementPanel look={<SymbolPicker onPick={(a) => update(a)} onClose={() => {}} />} />,
 });
 
-export function SymbolTool({ editor }: { editor: Editor }) {
+// named: the lesson's row shows it as a word with the drawn chevron (“Grammar”), as Questions is shown.
+export function SymbolTool({ editor, named = false }: { editor: Editor; named?: boolean }) {
   const [open, setOpen] = useState(false);
   const [at, setAt] = useState<'above' | 'below' | 'inline'>(() => {
     try {
@@ -275,7 +287,7 @@ export function SymbolTool({ editor }: { editor: Editor }) {
   });
   const [, tick] = useState(0);
   const ref = useRef<HTMLSpanElement>(null);
-  const popStyle = usePopPos(ref, open, 370);
+  const popStyle = usePopPos(ref, open, 480);
   // Clicking labelled words opens this panel for their label (MarkClicks).
   useEffect(() => {
     const dom = editor.view.dom;
@@ -307,9 +319,15 @@ export function SymbolTool({ editor }: { editor: Editor }) {
   };
   return (
     <span className="hl-tool" ref={ref}>
-      <button type="button" className={'tool' + (editor.isActive('glabel') ? ' on' : '')} title="Symbols and grammar labels" aria-label="Symbols and grammar labels" onMouseDown={(e) => e.preventDefault()} onClick={() => setOpen((o) => !o)}>
-        <Glyph icon="labels" />
-      </button>
+      {named ? (
+        <button type="button" className={'tool tb-named' + (editor.isActive('glabel') ? ' on' : '')} data-tip="Grammar: signs, word classes, verb forms and substitution slots" aria-label="Grammar" aria-haspopup="dialog" aria-expanded={open} onMouseDown={(e) => e.preventDefault()} onClick={() => setOpen((o) => !o)}>
+          <span className="ti-row tb-word">Grammar<Chevron open={open} size={12} /></span>
+        </button>
+      ) : (
+        <button type="button" className={'tool' + (editor.isActive('glabel') ? ' on' : '')} title="Symbols and grammar labels" aria-label="Symbols and grammar labels" onMouseDown={(e) => e.preventDefault()} onClick={() => setOpen((o) => !o)}>
+          <Glyph icon="labels" />
+        </button>
+      )}
       {open && (
         <span className="hl-pop sym-pop" style={popStyle}>
           {labelling ? (
@@ -339,6 +357,7 @@ export function SymbolTool({ editor }: { editor: Editor }) {
                 : editor.chain().focus().insertContent({ type: 'sym', attrs: a }).run()
             }
             onClose={() => setOpen(false)}
+            onSubst={editor.schema.nodes.subst && editor.isEditable ? () => editor.chain().focus().insertContent({ type: 'subst', attrs: { options: [] } }).run() : null}
           />
         </span>
       )}

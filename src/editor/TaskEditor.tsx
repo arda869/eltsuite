@@ -43,7 +43,8 @@ import { clipHtml, freshIds, readClip, type Clip } from '../lib/clip';
 import { carryMedia, remap } from '../lib/fullcopy';
 import { getHTMLFromFragment } from '@tiptap/core';
 import type { EditorView } from '@tiptap/pm/view';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { rowOwner, setRowField, setRowOwner, useRowField, useRowVersion, useToolRow } from './toolRow';
 import { EditorContent, useEditor, type Editor, type JSONContent } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import Image from '@tiptap/extension-image';
@@ -572,6 +573,112 @@ export const TrailingLine = Extension.create({
   },
 });
 
+// The text tools, in their order: [key, tool, off]. `field`: the cursor is in an element's own text or
+// the instruction (the lesson's row acts on it), so the tools that can't apply there are off.
+type ToolAction = { open: boolean; run: () => void };
+type FormatOpts = { field: boolean; fieldTools?: 'all' | 'marks' | 'words' | 'card'; textOnly: boolean; idle?: boolean; definition?: () => void; link?: () => void; questions: ToolAction; add: ToolAction };
+export function formatTools(editor: Editor, o: FormatOpts): [string, React.ReactNode, boolean][] {
+  const f = o.field;
+  const words = !f || o.fieldTools === 'all' || o.fieldTools === 'words' || o.fieldTools === 'card';
+  const hasRef = !f || o.fieldTools === 'all';
+  const linked = editor.isActive('lessonLink') || editor.isActive('link');
+  const list: [string, React.ReactNode, boolean][] = [
+    ['bold', BTN('Bold', editor.isActive('bold'), () => editor.chain().focus().toggleBold().run(), TOOL_FACE.bold, commandTip('bold')), false],
+    ['italic', BTN('Italic', editor.isActive('italic'), () => editor.chain().focus().toggleItalic().run(), TOOL_FACE.italic, commandTip('italic')), false],
+    ['underline', BTN('Underline', editor.isActive('underline'), () => editor.chain().focus().toggleUnderline().run(), TOOL_FACE.underline, commandTip('underline')), false],
+    ['strike', BTN('Strikethrough', editor.isActive('strike'), () => editor.chain().focus().toggleStrike().run(), TOOL_FACE.strike, commandTip('strike')), false],
+    ['color', <TextColorTool key="c" editor={editor} />, false],
+    ['highlight', <HighlightTool key="h" editor={editor} />, false],
+    ['heading', BTN('Heading', !f && editor.isActive('heading'), () => editor.chain().focus().toggleHeading({ level: 3 }).run(), TOOL_FACE.heading, commandTip('heading3', 'Heading')), f],
+    ['bullets', BTN('Bulleted list', !f && editor.isActive('bulletList'), () => editor.chain().focus().toggleBulletList().run(), TOOL_FACE.bullets, commandTip('bulletList')), f],
+    ['numbers', BTN('Numbered list', !f && editor.isActive('orderedList'), () => editor.chain().focus().toggleOrderedList().run(), TOOL_FACE.numbers, commandTip('numberedList')), f],
+    ['table', BTN('Insert a table', !f && editor.isActive('table'), () => (leaveSelectedNode(editor), editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()), TOOL_FACE.table, 'Table'), f],
+    ['definition', BTN(editor.isActive('definition') ? 'Edit the definition' : 'Add a definition to the selected word', editor.isActive('definition'), () => o.definition?.(), TOOL_FACE.definition, 'Definition: select a word, then add its meaning'), !words || !o.definition],
+    ['link', BTN(linked ? 'Change the link' : 'Link the selected words to another task or a web page', linked, () => o.link?.(), TOOL_FACE.link, commandTip('link', 'Link')), !words || !o.link],
+    ['ref', BTN('Refer to another activity or to Learner A or B, inside the sentence', editor.isActive('activityRef'), () => void insertActivityRef(editor), REF_TOOL_FACE, 'Refer to a task: a task number learners can click'), !hasRef],
+    ['sep', <span key="sep" className="tool-sep" />, false],
+    ...(!o.textOnly
+      ? ([
+          // Every question type behind one button; the language tools beside it, each named.
+          ['questions', <button key="q" type="button" className="tool tb-qs" aria-haspopup="dialog" aria-expanded={o.questions.open} aria-label="Questions" data-tip="Questions: gaps, choices, matching and more" onMouseDown={(e) => e.preventDefault()} onClick={o.questions.run}>{TOOL_FACE.questions}</button>, f],
+        ] as [string, React.ReactNode, boolean][])
+      : []),
+    ['symbols', <SymbolTool key="s" editor={editor} named />, false],
+    ['pron', <ProsodyTool key="p" editor={editor} named />, false],
+    ['icons', <IconTool key="i" editor={editor} />, f],
+    ...(!o.textOnly ? ([['add', (
+      <button key="add" type="button" className="tool tb-add" aria-haspopup="dialog" aria-expanded={o.add.open} data-tip="Everything you can add (/). You can also type / in the text." onMouseDown={(e) => e.preventDefault()} onClick={o.add.run}>
+        <Glyph icon="add" />
+        Add
+      </button>
+    ), f]] as [string, React.ReactNode, boolean][]) : []),
+  ];
+  return o.idle ? list.map(([k, n]) => [k, n, true]) : list;
+}
+
+// The tools where the teacher keeps them: on the bar, or behind the › arrow. A tool that can't apply
+// here is disabled (a fieldset disables everything in it), never hidden.
+function ToolSlots({ tools, place, moreOpen, setMoreOpen }: { tools: [string, React.ReactNode, boolean][]; place: (k: string) => string; moreOpen: boolean; setMoreOpen: (f: (v: boolean) => boolean) => void }) {
+  const shown = tools.filter(([k]) => place(k) === 'show');
+  const more = tools.filter(([k]) => place(k) === 'more');
+  const slot = ([k, n, off]: [string, React.ReactNode, boolean], extra = false) => off
+    ? <fieldset key={k} className={'tb-slot tb-off' + (extra ? ' tb-extra' : '')} disabled>{n}</fieldset>
+    : <span key={k} className={'tb-slot' + (extra ? ' tb-extra' : '')}>{n}</span>;
+  return (
+    <>
+      {shown.map((t) => slot(t))}
+      {moreOpen && more.length > 0 && <span className="tool-sep tb-extra-sep" aria-hidden="true" />}
+      {moreOpen && more.map((t) => slot(t, true))}
+      {more.length > 0 && (
+        <button type="button" className={'tool tb-more-arrow' + (moreOpen ? ' on' : '')} onMouseDown={(e) => e.preventDefault()} onClick={() => setMoreOpen((v) => !v)} aria-expanded={moreOpen} aria-label={moreOpen ? 'Fewer tools' : 'More tools'} data-tip={moreOpen ? `Fewer tools: hide ${more.length === 1 ? 'the extra tool' : `the ${more.length} extra tools`}` : `More tools: ${more.length} more`}>
+          <svg width="14" height="14" viewBox="0 0 12 12" aria-hidden="true">
+            <path d={moreOpen ? 'M7.5 3l-3 3 3 3' : 'M4.5 3l3 3-3 3'} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+          {!moreOpen && <span className="tb-more-n">{more.length}</span>}
+        </button>
+      )}
+    </>
+  );
+}
+
+// The extra tools are out by default; closing them is remembered on this device.
+function useMoreOpen(): [boolean, (f: (v: boolean) => boolean) => void] {
+  const [moreOpen, setMoreOpenState] = useState(() => {
+    try {
+      return localStorage.getItem('ll.tb.more') !== '0';
+    } catch {
+      return true;
+    }
+  });
+  const setMoreOpen = (f: (v: boolean) => boolean) =>
+    setMoreOpenState((v) => {
+      const n = f(v);
+      try {
+        localStorage.setItem('ll.tb.more', n ? '1' : '0');
+      } catch {
+        /* fine */
+      }
+      return n;
+    });
+  return [moreOpen, setMoreOpen];
+}
+
+// The lesson's row with no task being edited: the same tools, in the same places, all disabled.
+export function IdleToolRow() {
+  const editor = useEditor({ extensions: [StarterKit, Underline, Highlight, TextColor], content: '', editable: false });
+  const place = useToolGate();
+  const [moreOpen, setMoreOpen] = useMoreOpen();
+  useRowVersion();
+  // A task editor's own bar is in the row: this stand-in goes.
+  if (!editor || rowOwner()) return null;
+  const none = { open: false, run: () => {} };
+  return (
+    <div className="toolbar tb-compact tb-idle" role="toolbar" aria-label="Formatting" aria-orientation="horizontal" aria-disabled="true" data-tip="Choose a task to edit, and its text tools work here">
+      <ToolSlots tools={formatTools(editor, { field: false, textOnly: false, idle: true, questions: none, add: none })} place={place} moreOpen={moreOpen} setMoreOpen={setMoreOpen} />
+    </div>
+  );
+}
+
 // The toolbar is one stop for Tab: ← → Home End move between its tools (as in Google Docs),
 // Enter or Space uses one, Escape goes back to the text. A tool's panel (colours, symbols,
 // pronunciation) gets the keys while it is open: arrows move in it, Escape closes it.
@@ -631,7 +738,7 @@ function toolbarKeys(e: React.KeyboardEvent<HTMLDivElement>, editor: Editor) {
   }
 }
 
-export function TaskEditor({ upgradeOld = false, content, onChange, places = [], classmates = [], classId = '', lessonId = '', taskContext = '', taskTitle = '', onNotebook, onFlashcards, placeholder, handles = true, compact = false, textOnly = false, enterHint, label = 'Task', initialDesignId = '', designerReturnTo = '', onDesignHandoffDone, suiteScriptEnabled = false, suiteScriptAudience = 'private', suiteScriptLearnerSeat = 0, suiteScriptPreviewAudience = 'learner', onSchemaReady, onSuiteScriptTask, onApi, paperKeys = false }: { /** The lesson's menus use the open task's editor and its tools through this. */ onApi?: (api: TaskEditorApi | null) => void; /** A lesson task: Ctrl+Enter puts in a page break (paper). */ paperKeys?: boolean; /** A lesson opened for editing: older multiple-choice blocks become today's (oldChoice.ts). */ upgradeOld?: boolean; label?: string; enterHint?: 'send' | 'enter' | 'done'; textOnly?: boolean; compact?: boolean; handles?: boolean; placeholder?: string; content: JSONContent; onChange: (c: JSONContent) => void; places?: LinkPlace[]; classmates?: { id: string; name: string }[]; classId?: string; lessonId?: string; taskContext?: string; taskTitle?: string; onNotebook?: (word: string, sentence: string) => void; /** Make flashcards from the selection: its words, the selected part of the task and the paragraph it is in. */ onFlashcards?: (sel: { text: string; slice: JSONContent; block: JSONContent; near: number }) => void; initialDesignId?: string; designerReturnTo?: string; onDesignHandoffDone?: () => void; suiteScriptEnabled?: boolean; suiteScriptAudience?: 'private' | 'resourceHub'; suiteScriptLearnerSeat?: number; suiteScriptPreviewAudience?: 'learner' | 'teacher'; onSchemaReady?: (validate: (doc: JSONContent) => void) => void; /** Open the whole task (title, type, who sees it, both instructions) as SuiteScript. */ onSuiteScriptTask?: () => void }) {
+export function TaskEditor({ row = false, upgradeOld = false, content, onChange, places = [], classmates = [], classId = '', lessonId = '', taskContext = '', taskTitle = '', onNotebook, onFlashcards, placeholder, handles = true, compact = false, textOnly = false, enterHint, label = 'Task', initialDesignId = '', designerReturnTo = '', onDesignHandoffDone, suiteScriptEnabled = false, suiteScriptAudience = 'private', suiteScriptLearnerSeat = 0, suiteScriptPreviewAudience = 'learner', onSchemaReady, onSuiteScriptTask, onApi, paperKeys = false }: { /** A lesson task: its bar is the lesson's one row of tools, under the menus. */ row?: boolean; /** The lesson's menus use the open task's editor and its tools through this. */ onApi?: (api: TaskEditorApi | null) => void; /** A lesson task: Ctrl+Enter puts in a page break (paper). */ paperKeys?: boolean; /** A lesson opened for editing: older multiple-choice blocks become today's (oldChoice.ts). */ upgradeOld?: boolean; label?: string; enterHint?: 'send' | 'enter' | 'done'; textOnly?: boolean; compact?: boolean; handles?: boolean; placeholder?: string; content: JSONContent; onChange: (c: JSONContent) => void; places?: LinkPlace[]; classmates?: { id: string; name: string }[]; classId?: string; lessonId?: string; taskContext?: string; taskTitle?: string; onNotebook?: (word: string, sentence: string) => void; /** Make flashcards from the selection: its words, the selected part of the task and the paragraph it is in. */ onFlashcards?: (sel: { text: string; slice: JSONContent; block: JSONContent; near: number }) => void; initialDesignId?: string; designerReturnTo?: string; onDesignHandoffDone?: () => void; suiteScriptEnabled?: boolean; suiteScriptAudience?: 'private' | 'resourceHub'; suiteScriptLearnerSeat?: number; suiteScriptPreviewAudience?: 'learner' | 'teacher'; onSchemaReady?: (validate: (doc: JSONContent) => void) => void; /** Open the whole task (title, type, who sees it, both instructions) as SuiteScript. */ onSuiteScriptTask?: () => void }) {
   const [sourceMode, setSourceMode] = useState(false);
   // “Use your own AI” from the right-click menu: a lesson opens its own window; elsewhere it opens over this text’s SuiteScript.
   const [ownAiStart, setOwnAiStart] = useState(false);
@@ -889,24 +996,25 @@ export function TaskEditor({ upgradeOld = false, content, onChange, places = [],
   const [gallery, setGallery] = useState<null | { start?: AddGroupId; query?: string }>(null);
   const slash = useSlash(editor, COMMANDS, textOnly, training, c=>!classId.startsWith('chat:')||!c.key.startsWith('activity-'), (query) => setGallery({ query }), addHost);
   const toolPlace = useToolGate();
-  // The extra tools are out by default; closing them is remembered on this device.
-  const [moreOpen, setMoreOpenState] = useState(() => {
-    try {
-      return localStorage.getItem('ll.tb.more') !== '0';
-    } catch {
-      return true;
-    }
-  });
-  const setMoreOpen = (f: (v: boolean) => boolean) =>
-    setMoreOpenState((v) => {
-      const n = f(v);
-      try {
-        localStorage.setItem('ll.tb.more', n ? '1' : '0');
-      } catch {
-        /* fine */
-      }
-      return n;
-    });
+  const [moreOpen, setMoreOpen] = useMoreOpen();
+  // A lesson task: its bar is the lesson's row of tools (src/editor/toolRow.ts).
+  const rowHost = useToolRow();
+  const inRow = row && !!rowHost;
+  const rowNow = useRowField();
+  const field = inRow ? rowNow : null;
+  const boxRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (!inRow || !editor) return;
+    const box = boxRef.current;
+    setRowOwner(box);
+    // Back in the task's own text, the row acts on the task again.
+    const mine = () => setRowField(null);
+    editor.on('focus', mine);
+    return () => {
+      editor.off('focus', mine);
+      if (rowOwner() === box) setRowOwner(null);
+    };
+  }, [inRow, editor]);
   const [host, setHost] = useState<HTMLDivElement | null>(null);
   const [defOpen, setDefOpen] = useState(false);
   const [linkOpen, setLinkOpen] = useState(false);
@@ -985,120 +1093,47 @@ export function TaskEditor({ upgradeOld = false, content, onChange, places = [],
     });
   });
   if (!editor) return null;
+  // In a lesson the bar is the lesson's one row of tools. While an element's own text or the
+  // instruction has the cursor, the row acts on it (src/editor/toolRow.ts).
+  const ed = field?.editor ?? editor;
+  const fieldDefinition = field ? field.definition : undefined;
+  const fieldLink = field ? field.link : undefined;
+  const tools = formatTools(ed, {
+    field: !!field,
+    textOnly,
+    fieldTools: field?.tools,
+    definition: field ? fieldDefinition : () => {
+      if (editor.state.selection.empty && !editor.isActive('definition')) {
+        void tell('Select a word or phrase first, then add its definition.');
+        return;
+      }
+      setDefOpen(true);
+    },
+    link: field ? fieldLink : () => {
+      if (editor.state.selection.empty && !editor.isActive('lessonLink') && !editor.isActive('link')) {
+        void tell('Select the words to link first.');
+        return;
+      }
+      setLinkOpen(true);
+    },
+    questions: { open: gallery?.start === 'questions', run: () => setGallery({ start: 'questions' }) },
+    add: { open: !!gallery && !gallery.start, run: () => setGallery({}) },
+  });
+  const toolbar = (
+    <div ref={tbRef} style={sourceMode ? { display: 'none' } : undefined} className={'toolbar' + (compact ? ' tb-compact' + (toolsOpen ? ' open' : '') : '') + (field ? ' tb-field' : '')} role="toolbar" aria-label="Formatting" aria-orientation="horizontal" onKeyDown={(e) => toolbarKeys(e, ed)} onClickCapture={(e) => toolbarClick(e)} onFocus={(e) => toolbarFocus(e)}>
+      <ToolSlots tools={tools} place={toolPlace} moreOpen={moreOpen} setMoreOpen={setMoreOpen} />
+      {compact && (toolsOver || toolsOpen) && (
+        <button type="button" className={'tb-more-tools' + (toolsOpen ? ' on' : '')} onMouseDown={(e) => e.preventDefault()} onClick={() => setToolsOpen((v) => !v)} aria-expanded={toolsOpen} aria-label={toolsOpen ? 'Fewer tools' : 'All the tools'} data-tip={toolsOpen ? 'Fewer tools' : 'All the tools'}>
+          <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+        </button>
+      )}
+    </div>
+  );
 
   return (
     <EditorClassContext.Provider value={classCtx}>
-    <div className={'task-editor' + (handles ? ' with-handles' : '') + (sourceMode ? ' is-source' : '')}>
-      <div ref={tbRef} style={sourceMode ? { display: 'none' } : undefined} className={'toolbar' + (compact ? ' tb-compact' + (toolsOpen ? ' open' : '') : '')} role="toolbar" aria-label="Formatting" aria-orientation="horizontal" onKeyDown={(e) => toolbarKeys(e, editor)} onClickCapture={(e) => toolbarClick(e)} onFocus={(e) => toolbarFocus(e)}>
-        {(() => {
-          const tools: [string, React.ReactNode][] = [
-            ['bold', BTN('Bold', editor.isActive('bold'), () => editor.chain().focus().toggleBold().run(), TOOL_FACE.bold, commandTip('bold'))],
-            ['italic', BTN('Italic', editor.isActive('italic'), () => editor.chain().focus().toggleItalic().run(), TOOL_FACE.italic, commandTip('italic'))],
-            ['underline', BTN('Underline', editor.isActive('underline'), () => editor.chain().focus().toggleUnderline().run(), TOOL_FACE.underline, commandTip('underline'))],
-            ['strike', BTN('Strikethrough', editor.isActive('strike'), () => editor.chain().focus().toggleStrike().run(), TOOL_FACE.strike, commandTip('strike'))],
-            ['color', <TextColorTool key="c" editor={editor} />],
-            ['highlight', <HighlightTool key="h" editor={editor} />],
-            ['heading', BTN('Heading', editor.isActive('heading'), () => editor.chain().focus().toggleHeading({ level: 3 }).run(), TOOL_FACE.heading, commandTip('heading3', 'Heading'))],
-            ['bullets', BTN('Bulleted list', editor.isActive('bulletList'), () => editor.chain().focus().toggleBulletList().run(), TOOL_FACE.bullets, commandTip('bulletList'))],
-            ['numbers', BTN('Numbered list', editor.isActive('orderedList'), () => editor.chain().focus().toggleOrderedList().run(), TOOL_FACE.numbers, commandTip('numberedList'))],
-            ['table', BTN('Insert a table', editor.isActive('table'), () => (leaveSelectedNode(editor), editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()), TOOL_FACE.table, 'Table')],
-            [
-              'definition',
-              BTN(
-                editor.isActive('definition') ? 'Edit the definition' : 'Add a definition to the selected word',
-                editor.isActive('definition'),
-                () => {
-                  if (editor.state.selection.empty && !editor.isActive('definition')) {
-                    void tell('Select a word or phrase first, then add its definition.');
-                    return;
-                  }
-                  setDefOpen(true);
-                },
-                TOOL_FACE.definition,
-                'Definition: select a word, then add its meaning',
-              ),
-            ],
-            [
-              'link',
-              BTN(
-                editor.isActive('lessonLink') || editor.isActive('link') ? 'Change the link' : 'Link the selected words to another task or a web page',
-                editor.isActive('lessonLink') || editor.isActive('link'),
-                () => {
-                  if (editor.state.selection.empty && !editor.isActive('lessonLink') && !editor.isActive('link')) {
-                    void tell('Select the words to link first.');
-                    return;
-                  }
-                  setLinkOpen(true);
-                },
-                TOOL_FACE.link,
-                commandTip('link', 'Link'),
-              ),
-            ],
-            ['ref', BTN('Refer to another activity or to Learner A or B, inside the sentence', editor.isActive('activityRef'), () => void insertActivityRef(editor), REF_TOOL_FACE, 'Refer to a task: a task number learners can click')],
-            ['sep', <span key="sep" className="tool-sep" />],
-            ...(!textOnly
-              ? ([
-                  // Every question type behind one button, as pronunciation is.
-                  [
-                    'questions',
-                    <button
-                      key="q"
-                      type="button"
-                      className="tool tb-qs"
-                      aria-haspopup="dialog"
-                      aria-expanded={gallery?.start === 'questions'}
-                      aria-label="Questions" data-tip="Questions: gaps, choices, matching and more"
-                      onMouseDown={(e) => e.preventDefault()}
-                      onClick={() => setGallery({ start: 'questions' })}
-                    >
-                      {TOOL_FACE.questions}
-                    </button>,
-                  ],
-                ] as [string, React.ReactNode][])
-              : []),
-            ['icons', <IconTool key="i" editor={editor} />],
-            ['symbols', <SymbolTool key="s" editor={editor} />],
-            ['pron', <ProsodyTool key="p" editor={editor} />],
-            ...(!textOnly ? ([['add', (
-              <button key="add" type="button" className="tool tb-add" aria-haspopup="dialog" aria-expanded={!!gallery && !gallery.start} data-tip="Everything you can add (/). You can also type / in the text." onMouseDown={(e) => e.preventDefault()} onClick={() => setGallery({})}>
-                <Glyph icon="add" />
-                Add
-              </button>
-            )]] as [string, React.ReactNode][]) : []),
-          ];
-          const shown = tools.filter(([k]) => toolPlace(k) === 'show');
-          const more = tools.filter(([k]) => toolPlace(k) === 'more');
-          return (
-            <>
-              {shown.map(([k, n]) => (
-                <span key={k} className="tb-slot">
-                  {n}
-                </span>
-              ))}
-              {moreOpen && more.length > 0 && <span className="tool-sep tb-extra-sep" aria-hidden="true" />}
-              {moreOpen &&
-                more.map(([k, n]) => (
-                  <span key={k} className="tb-slot tb-extra">
-                    {n}
-                  </span>
-                ))}
-              {more.length > 0 && (
-                <button type="button" className={'tool tb-more-arrow' + (moreOpen ? ' on' : '')} onMouseDown={(e) => e.preventDefault()} onClick={() => setMoreOpen((v) => !v)} aria-expanded={moreOpen} aria-label={moreOpen ? 'Fewer tools' : 'More tools'} data-tip={moreOpen ? `Fewer tools: hide ${more.length === 1 ? 'the extra tool' : `the ${more.length} extra tools`}` : `More tools: ${more.length} more`}>
-                  <svg width="14" height="14" viewBox="0 0 12 12" aria-hidden="true">
-                    <path d={moreOpen ? 'M7.5 3l-3 3 3 3' : 'M4.5 3l3 3-3 3'} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
-                  {!moreOpen && <span className="tb-more-n">{more.length}</span>}
-                </button>
-              )}
-            </>
-          );
-        })()}
-        {compact && (toolsOver || toolsOpen) && (
-          <button type="button" className={'tb-more-tools' + (toolsOpen ? ' on' : '')} onMouseDown={(e) => e.preventDefault()} onClick={() => setToolsOpen((v) => !v)} aria-expanded={toolsOpen} aria-label={toolsOpen ? 'Fewer tools' : 'All the tools'} data-tip={toolsOpen ? 'Fewer tools' : 'All the tools'}>
-            <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
-          </button>
-        )}
-      </div>
+    <div ref={boxRef} className={'task-editor' + (handles ? ' with-handles' : '') + (sourceMode ? ' is-source' : '')}>
+      {inRow && rowHost ? createPortal(toolbar, rowHost) : toolbar}
       {!sourceMode && picOpen && editor && <PictureDialog editor={editor} classId={classId} initialDesignId={initialDesignId} returnTo={designerReturnTo} onClose={() => { setPicOpen(false); if (initialDesignId) onDesignHandoffDone?.(); }} />}
       {!sourceMode && pdfOpen && editor && <PdfPick classId={classId} onClose={() => setPdfOpen(false)} onPick={(n) => (setPdfOpen(false), leaveSelectedNode(editor), editor.chain().focus().insertContent([n, { type: 'paragraph' }]).run())} />}
       {!sourceMode && gallery && (
