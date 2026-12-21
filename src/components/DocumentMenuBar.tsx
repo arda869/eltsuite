@@ -114,7 +114,7 @@ export function DocumentMenuBar({ menus: raw, help = [], editor, className = '',
     if (!popup || !anchor || !trigger || active === null) return;
     const button = trigger.getBoundingClientRect();
     const parent = anchor.getBoundingClientRect();
-    const width = popup.getBoundingClientRect().width;
+    const width = popup.offsetWidth;
     const below = window.innerHeight - button.bottom - 12;
     const above = button.top - 12;
     const up = below < 140 && above > below;

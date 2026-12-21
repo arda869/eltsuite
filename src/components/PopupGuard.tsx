@@ -38,6 +38,21 @@ const M = 8; // keep this far from the edges
 const applied = new WeakMap<Element, { dx: number; dy: number; mh: number }>();
 const fits = new WeakMap<Element, number>();
 
+// Measures a pop-up as it will be once its opening animation has finished (the soft opening
+// scales and slides it a little), then puts the animation back where it was.
+export function rectAtRest(el: Element): DOMRect {
+  const moving = el.getAnimations().filter((a) => a.playState === 'running' && a.currentTime !== null);
+  if (!moving.length) return el.getBoundingClientRect();
+  const was = moving.map((a) => a.currentTime);
+  moving.forEach((a) => {
+    const end = Number(a.effect?.getComputedTiming().endTime ?? 0);
+    if (end > 0 && Number.isFinite(end)) a.currentTime = end - 0.001;
+  });
+  const r = el.getBoundingClientRect();
+  moving.forEach((a, i) => { a.currentTime = was[i]; });
+  return r;
+}
+
 function fit(el: HTMLElement) {
   if (!el.isConnected) return;
   // The app launcher's menu is content inside a scrollable sheet, not a floating pop-up.
@@ -47,7 +62,7 @@ function fit(el: HTMLElement) {
   fits.set(el, n);
   if (n > 60) return;
   const prev = applied.get(el) ?? { dx: 0, dy: 0, mh: 0 };
-  const r0 = el.getBoundingClientRect();
+  const r0 = rectAtRest(el);
   if (!r0.width || !r0.height) return;
   // Where it would be without our nudge.
   const r = { left: r0.left - prev.dx, right: r0.right - prev.dx, top: r0.top - prev.dy, height: r0.height };

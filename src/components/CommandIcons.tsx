@@ -101,7 +101,7 @@ const P: Record<string, string> = {
   moveUp: 'M12 19.5V5M6.5 10.5 12 5l5.5 5.5',
   moveDown: 'M12 4.5V19M6.5 13.5 12 19l5.5-5.5',
   textColour: 'M6.5 16 12 3.5 17.5 16M8.6 11.5h6.8',
-  highlight: 'M9 14.5 16.2 4.8l3.5 3.5-9.7 7.2zM9 14.5l-1.3 2.3.7.7 2.3-1.3M7.4 17.4 5.6 19',
+  highlight: 'M15.8 3.4 7.9 11.3 12.9 16.3 20.8 8.4zM13.6 5.7 18.5 10.6M7.9 11.3 7.2 13.6 10.6 17.0 12.9 16.3zM7.2 13.6 5.1 15.7 9.2 18.4 10.6 17.0z',
   normalText: 'M5 6V4.5h14V6M12 4.5v15M9 19.5h6',
   refTask: 'M4 7h8.5A1.5 1.5 0 0 1 14 8.5v7a1.5 1.5 0 0 1-1.5 1.5H4A1.5 1.5 0 0 1 2.5 15.5v-7A1.5 1.5 0 0 1 4 7zM6.6 10.3c.3-.6.9-1 1.6-1 .9 0 1.6.6 1.6 1.4 0 1.4-3.2 1.9-3.2 3.6h3.2M16.5 12h5M19 9.5l2.5 2.5-2.5 2.5',
   questions: 'M6 4.5a2.2 2.2 0 1 0 0 4.4 2.2 2.2 0 0 0 0-4.4zM11 6.7h9M6 15.1a2.2 2.2 0 1 0 0 4.4 2.2 2.2 0 0 0 0-4.4zM11 17.3h9M5 6.7l.8.8 1.4-1.5',
@@ -147,7 +147,7 @@ export const commandKey = (label: string) => label.replace(/…/g, '').replace(/
 export const hasCommandIcon = (icon: string) => Object.hasOwn(P, icon);
 // IPA is typed, not drawn: /ə/ in our own Fraunces, in the same 24×24 box so it scales with the icon.
 const Shape = ({ k }: { k: string }) => k === 'ipa'
-  ? <text x="12" y="17" textAnchor="middle" fontFamily="Fraunces, serif" fontWeight="500" fontSize="15" fill="currentColor" stroke="none">/ə/</text>
+  ? <text x="11.6" y="17" textAnchor="middle" fontFamily="Fraunces, serif" fontWeight="650" fontSize="16" letterSpacing="-1" fill="currentColor" stroke="currentColor" strokeWidth=".3" strokeLinejoin="round">/ə/</text>
   : <path d={P[k]} />;
 export type GlyphName = keyof typeof P;
 // One icon from the shared set, at any size: 16 px in menus, 18 px in a toolbar.

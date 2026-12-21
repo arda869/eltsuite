@@ -1,3 +1,4 @@
+import { toolsMix } from '../lib/appTint';
 import { HelpMenu } from '../help/HelpMenu';
 import { SearchLauncher, SearchPill } from '../search/SearchLauncher';
 import { strongAccent } from '../lib/lessonStyle';
@@ -294,7 +295,7 @@ export function AppMark({ title, path, file, app: appKey, note, menus, beside }:
   // The bar takes the app's colour (src/identity.css): a light tint, its lines a little deeper, and the
   // main button and open items in the deep shade, which white text on it reads against at 4.5:1.
   useAppColour(learner ? null : app.color);
-  return (
+  return (<>
     <div className={'suite-mark' + (home ? ' is-home' : '') + (menus !== undefined ? ' has-menus' : '')} style={{ ['--app' as string]: app.color }}>
       <Link to={learner ? '/' : up.to} className={'suite-icon' + (back ? ' can-back' : '')} aria-label={home || learner ? 'ELT Suite Home' : `Back to ${up.label}`} data-tip={home ? 'Home' : learner ? 'Home' : `Back to ${up.label}`}>
         {icon}
@@ -307,7 +308,6 @@ export function AppMark({ title, path, file, app: appKey, note, menus, beside }:
             {beside}
             {note && <span className="suite-note">{note}</span>}
           </span>
-          <span className="suite-menus">{menus}</span>
         </span>
       ) : <span className="suite-names">
         <nav className="suite-path" aria-label="Breadcrumb">
@@ -322,7 +322,9 @@ export function AppMark({ title, path, file, app: appKey, note, menus, beside }:
         <b className="suite-title">{name}</b>
       </span>}
     </div>
-  );
+    {/* A file's menus (File, Edit, View…) are a row of their own under the title row, across the bar. */}
+    {menus !== undefined && <div className="suite-menu-row suite-menus">{menus}</div>}
+  </>);
 }
 
 // The app's colour for the bar and the start page's side list, on the page root so both can use it.
@@ -333,10 +335,13 @@ export function useAppColour(color: string | null) {
     if (!color) return;
     root.style.setProperty('--app-c', color);
     root.style.setProperty('--app-deep', strongAccent(color));
+    // Every app's tools bar at the same strength (src/lib/appTint.ts).
+    root.style.setProperty('--tools-mix', `${(toolsMix(color) * 100).toFixed(1)}%`);
     root.dataset.appBar = '';
     return () => {
       root.style.removeProperty('--app-c');
       root.style.removeProperty('--app-deep');
+      root.style.removeProperty('--tools-mix');
       delete root.dataset.appBar;
     };
   }, [color]);

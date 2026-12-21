@@ -387,17 +387,17 @@ const J = {
     const bar = async where => s.p.evaluate(where => {
       const top = document.querySelector('.suite-topbar');
       const shown = [...top.querySelectorAll('button, summary, .sp-launch')].filter(e => e.getBoundingClientRect().width > 0 && !e.closest('.menu, [role="menu"], .lesson-support-actions, [role="radiogroup"]'));
-      // The menus under a lesson's or document's title are text in one small line, 24 px (as in Slides).
-      const size = e => e.closest('.suite-menus') ? 24 : 36;
+      // A lesson's or document's menus have their own row under the title row, 30 px triggers (as in Slides).
+      const size = e => e.closest('.suite-menu-row') ? 30 : 36;
       const off = shown.filter(e => Math.round(e.getBoundingClientRect().height) !== size(e)).map(e => `${(e.getAttribute('aria-label') || e.textContent).trim().slice(0, 24)} ${Math.round(e.getBoundingClientRect().height)}`);
       const right = [...top.querySelector('.right').children].filter(e => e.getBoundingClientRect().width > 0).map(e => e.className.split(' ')[0]);
       const spill = [...top.querySelectorAll('*')].some(e => e.getBoundingClientRect().width && e.getBoundingClientRect().right > innerWidth + 1);
       const pill = top.querySelector('.bar-search .sp-pill')?.getBoundingClientRect();
       const tint = getComputedStyle(top).backgroundColor;
-      return { where, off, right, h: Math.round(top.getBoundingClientRect().height), spill, pill: pill && { w: Math.round(pill.width), h: Math.round(pill.height), mid: Math.round(pill.left + pill.width / 2 - (top.getBoundingClientRect().left + top.getBoundingClientRect().width / 2)) }, tint };
+      return { where, off, right, h: Math.round(top.getBoundingClientRect().height), menuRow: !!top.querySelector('.suite-menu-row'), spill, pill: pill && { w: Math.round(pill.width), h: Math.round(pill.height), mid: Math.round(pill.left + pill.width / 2 - (top.getBoundingClientRect().left + top.getBoundingClientRect().width / 2)) }, tint };
     }, where);
     const check = (r, oneLine = true, file = false) => {
-      if (r.off.length) throw Error(`${r.where}: every control in the top bar should be 36 px (the menus under the title 24 px): ${r.off.join(', ')}`);
+      if (r.off.length) throw Error(`${r.where}: every control in the top bar should be 36 px (the menus in their own row 30 px): ${r.off.join(', ')}`);
       // An app's start page: Search in the middle (560 px), then Messages, Help, the apps grid and you. Inside a file
       // or lesson, only Messages, Help and you (Ctrl+K still searches): never the apps grid.
       if (r.right.join(' ') !== (file ? 'pml help-menu account-anchor' : 'pml help-menu apps-grid-anchor account-anchor')) throw Error(`${r.where}: the right of the bar should be Messages, Help, ${file ? '' : 'the apps grid, '}you: ${r.right.join(' ')}`);
@@ -405,7 +405,8 @@ const J = {
       if (file && r.pill) throw Error(`${r.where}: a file has no Search pill.`);
       // Every app's bar is a light tint of its colour, never plain white or the page.
       if (/^rgba?\(255, 255, 255|^rgba\(0, 0, 0, 0\)/.test(r.tint)) throw Error(`${r.where}: the bar should be tinted in the app's colour: ${r.tint}`);
-      if (oneLine && r.h > 64) throw Error(`${r.where}: the top bar should be one line, 64 px (${r.h}).`);
+      // One line of controls; a file's menus add their own 36 px row under it (56 + 36).
+      if (oneLine && r.h > (r.menuRow ? 92 : 64)) throw Error(`${r.where}: the top bar should be one line, ${r.menuRow ? '56 px with the 36 px menu row' : '64 px'} (${r.h}).`);
       if (r.spill) throw Error(`${r.where}: something in the top bar runs off the screen.`);
     };
     await s.p.goto(`${BASE}/`); await s.p.locator('.suite-topbar .avatar').waitFor(); check(await bar('Home'));
@@ -427,7 +428,8 @@ const J = {
     await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`); await s.p.locator('.frame-body').first().waitFor();
     const lesson = await bar('Classes lesson'); check(lesson, true, true);
     if (await s.p.locator('.suite-topbar .ts-ctl').count()) throw Error('Text size should be in your menu, not a button in the bar.');
-    if (!await s.p.locator('.suite-topbar .suite-mark + .save-state').count()) throw Error('Saved should sit beside the lesson name.');
+    // Saved sits right after the lesson's name, in the title row (the menus have their own row below).
+    if (!await s.p.locator('.suite-topbar .suite-line .suite-title + .save-state').count()) throw Error('Saved should sit beside the lesson name.');
     // Text size and reading, from your menu.
     await s.p.locator('.suite-topbar .avatar').click();
     await s.p.getByRole('menuitem', { name: 'Text size and reading' }).click();
@@ -3958,7 +3960,8 @@ const J = {
     await notPrinted.getByRole('button', { name: 'Cancel', exact: true }).click();
     // A greyed-out menu item looks greyed out (Edit › Undo, with nothing to undo).
     await bar.getByRole('menuitem', { name: 'Edit', exact: true }).click();
-    const looks = await ed.getByRole('menu', { name: 'Edit', exact: true }).evaluate((menu) => { const items = [...menu.querySelectorAll('[role="menuitem"]')]; const off = items.find((b) => b.disabled); const on = items.find((b) => !b.disabled); return { off: getComputedStyle(off).color, on: getComputedStyle(on).color, cursor: getComputedStyle(off).cursor }; });
+    const looks = await ed.getByRole('menu', { name: 'Edit', exact: true }).evaluate((menu) => { const items = [...menu.querySelectorAll('[role="menuitem"]')]; const off = items.find((b) => b.disabled); const on = items.find((b) => !b.disabled); return { off: getComputedStyle(off).color + ' ' + getComputedStyle(off).opacity, on: getComputedStyle(on).color + ' ' + getComputedStyle(on).opacity, cursor: getComputedStyle(off).cursor }; });
+    // Greyed out by its colour or by fading the whole row (the menus fade it to 45%).
     if (looks.off === looks.on || looks.cursor === 'pointer') throw new Error(`A greyed-out menu item should look greyed out, not like the others (${JSON.stringify(looks)}).`);
     await ed.keyboard.press('Escape');
     const tasksBefore = await ed.evaluate(({ classId, itemId }) => Object.keys(JSON.parse(localStorage.getItem('mockfs'))).filter((k) => k.startsWith(`classes/${classId}/items/${itemId}/tasks/`)).length, { classId, itemId });
