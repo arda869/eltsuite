@@ -1404,13 +1404,16 @@ const J = {
     if (await s.p.locator('#slash-list').getByText('Case conference', { exact: true }).count()) throw Error('The “/” menu still offers a case conference.');
     for (let i = 0; i < 17; i++) await s.p.keyboard.press('Backspace');
     await s.p.waitForTimeout(2500);
-    // It prints.
+    // It is kept in the saved task, and it prints its evidence sheet and role cards.
     const sheet = await s.p.evaluate(async d => {
-      const fs = JSON.parse(localStorage.mockfs), task = fs[`classes/${d.classId}/items/${d.itemId}/tasks/${d.taskId}`];
-      const { printableActivities } = await import('/src/communicative/print.ts').catch(() => ({}));
-      return { saved: JSON.stringify(task?.content ?? '').includes('caseConference'), print: typeof printableActivities };
+      const fs = JSON.parse(localStorage.mockfs), prefix = `classes/${d.classId}/items/${d.itemId}/tasks/${d.taskId}`;
+      const saved = Object.entries(fs).filter(([k]) => k.startsWith(prefix)).some(([, v]) => JSON.stringify(v).includes('caseConference'));
+      const { flattenTask } = await import('/src/lib/worksheet.ts'), { worksheetHtml } = await import('/src/lib/worksheetHtml.ts'), { communicativeFixture } = await import('/test/communicative-fixtures.ts');
+      const html = worksheetHtml('Older case', [{ kind: 'task', task: flattenTask({ title: 'Older case', instructions: '', content: { type: 'doc', content: [communicativeFixture('caseConference')] } }) }], { media: {}, header: true, key: false, paper: 'A4', columns: 1, accent: '#5b8881', className: 'Demo class', level: 'B1' });
+      return { saved, paper: /pa-pair-evidence|pa-pair-record/.test(html) };
     }, demo);
     if (!sheet.saved) throw Error('The older case conference was not kept in the saved task.');
+    if (!sheet.paper) throw Error('The older case conference no longer prints its paper.');
     // It plays: live, it starts for its groups as before.
     await s.p.goto(`${BASE}/class/${demo.classId}/lesson/${demo.itemId}?as=teacher`);
     await s.p.getByRole('button', { name: 'Older case', exact: false }).first().click();
