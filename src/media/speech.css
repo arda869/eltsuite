@@ -188,6 +188,7 @@ html:root .sx > .sel-list { --menu-hover: var(--menu-hover-dark); border: 1px so
 html:root .sx > .sel-list :is(.sel-o, .sel-tick) { color: #ece8e1; }
 
 /* Where new speech or a new song goes: one control in both windows */
+.speech-footer .speech-actions { margin-left: auto; }
 .speech-dialog .add-where { padding: 0; border: 0; background: none; }
 .add-where { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 0; padding: 0; border: 0; min-width: 0; font-size: 13px; }
 .add-where legend { float: left; margin: 0 8px 0 0; padding: 0; font: 600 13px var(--sans); color: var(--ink); }
