@@ -100,7 +100,6 @@ import { ModeMenu, type Mode } from '../components/ModeMenu';
 import { canPrint, canSendPdf, canTeachLive, canTryAsLearner, checksAnswers, hasReports, hasVideoRoom, modeOfItem, plansOnPaper, type LessonMode } from '../lib/lessonMode';
 import { changeKind, switchLessonMode } from '../lib/lessonModeSwitch';
 import { kindOfItem } from '../lib/itemKind';
-import { LessonModeLine } from '../components/LessonModeSwitch';
 import type { FoundTask } from '../components/TaskFinder';
 import { isMac as isMacKeys } from '../lib/keys';
 import { copyLesson, copyTask as copyTaskIn } from '../lib/copy';
@@ -1768,11 +1767,11 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
         {canTryAsLearner(lessonMode) && <IconBtn icon="revealAll" label="As a learner" className="as-learner-btn" active={mode === 'preview'} onClick={() => void changeMode(mode === 'preview' ? 'edit' : 'preview')} />}
         {profile?.role === 'teacher' && <AddToClassButton d={file} hasTasks={tasks.some(t => t.kind !== 'section')} />}
       </>, viewSlot)}
-      {!isFile && <TopBar file title={titleField} path={[{ label: 'Classes', to: '/classes' }, { label: c?.name ?? 'Class', to: `/class/${classId}` }]} menus={menuBar ?? undefined} beside={menuBar ? saveState : undefined}>
+      {!isFile && <TopBar file noApps={teachScreen} title={titleField} path={[{ label: 'Classes', to: '/classes' }, { label: c?.name ?? 'Class', to: `/class/${classId}` }]} menus={menuBar ?? undefined} beside={menuBar ? saveState : undefined}>
           {menuBar ? null : teachScreen ? <>{!teachOverTask && teachStatus}{status !== 'saved' && saveState}</> : saveState}
         <span className="icon-row tb-icons">
         {/* Building the lesson, the video room's note and button are in Teach; teaching, they stay here. */}
-        {c && !viewer && (!menuBar || teachingHere) && (hasVideoRoom(lessonMode) || teachingHere) && <TeacherLiveVideo c={c} live={live} teachingHere={teachingHere} groupSets={groupSets} itemId={itemId} />}
+        {c && !viewer && (!menuBar || teachingHere) && hasVideoRoom(lessonMode) && <TeacherLiveVideo c={c} live={live} teachingHere={teachingHere} groupSets={groupSets} itemId={itemId} />}
         {!teachOverTask && teachTools}
         {/* While teaching, AI tools move into ••• (board 09). Building the lesson, they are in Tools. */}
         {!preview && !teachScreen && !menuBar && <details className="lesson-support-tools" ref={aiMenuRef} onToggle={e => placeActionsMenu(e.currentTarget)}><summary aria-label="Actions" data-tip="Actions"><AiMark /> <span className="tbar-label">Actions</span></summary><div className="lesson-support-actions"><ActionsPanel tiles={actionTiles} onChosen={() => { if (aiMenuRef.current) aiMenuRef.current.open = false; }} footnote={mode === 'edit' && !boardView && !task ? 'Select a task to edit it, differentiate it or check how learners did on it.' : undefined} /></div></details>}
@@ -1884,15 +1883,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
         <LessonEditorShell context={isFile ? 'lesson' : 'class'} fileId={file?.id} panels={panels} resizeLeft={!present} resizeRight={suiteStructure !== 'task' && !present && !preview && !!task && !!draft && !settingsEmpty} className={'lesson-layout' + (teachScreen ? ' teaching' : '') + (present ? ' present' : '') + (fullscreen && present ? ' fullscreen' : '') + panels.cls + (suiteStructure === 'task' ? ' suite-task-mode no-right' : settingsEmpty && panels.right ? ' no-right' : '')} outline={<nav className="task-list" aria-label="Tasks">
             {panels.compact && <button className="btn small-btn compact-panel-close" onClick={panels.toggleLeft}>Close task list</button>}
             {/* The lesson's title is in the top bar only (renamed there). */}
-            {/* How the lesson is taught: one quiet line with Change. Nothing in the lesson changes, only the
-                view: with printouts shows the paper (worksheet) view, the others the screen. */}
-            {lessonMode && !phone && (
-              <LessonModeLine
-                mode={lessonMode}
-                disabled={viewer || preview || teachingHere}
-                onSwitch={changeMyType}
-              />
-            )}
+            {/* How the lesson is taught is in File › Lesson type, not here. */}
             {tasks.map((t, i) => (<Fragment key={t.id}>
               {!viewer&&!teachingHere&&!preview&&!isVariant(t)&&<TaskInsert label={'Insert before '+t.title} ai={aiPilot&&!isFile} hub classes={!isFile} here={{classId,itemId}} open={openTaskInsert===t.id} onOpenChange={open=>setOpenTaskInsert(open?t.id:null)} onChoose={(kind, placement)=>void insertAt(placement === 'end' ? null : t.id,kind)} onFound={(found, placement)=>addFound(found, placement === 'end' ? null : t.id)}/>}
               <div

@@ -12,6 +12,7 @@ import { quietNow } from '../lib/status';
 import { tell } from '../lib/ask';
 import { UiIcon } from './UiIcon';
 import type { ClassDoc, Item } from '../lib/classes';
+import { hasVideoRoom, modeOfItem } from '../lib/lessonMode';
 import type { GroupSet } from '../lib/groups';
 
 // Video with live teaching. The teacher's video room is the class's; with a group set in use,
@@ -132,7 +133,7 @@ export function LiveStartWatch() {
   const loc = useLocation();
   const navigate = useNavigate();
   const [live, setLiveS] = useState<LiveState | null>(null);
-  const [item, setItem] = useState<Pick<Item, 'id' | 'title'> | null>(null);
+  const [item, setItem] = useState<(Pick<Item, 'id' | 'title'> & { video?: boolean }) | null>(null);
   const [c, setC] = useState<ClassDoc | null>(null);
   const [shown, setShown] = useState('');
   const seen = useRef<string | null>(null);
@@ -148,7 +149,7 @@ export function LiveStartWatch() {
     if (!key || key === seen.current) return void (seen.current = key);
     seen.current = key;
     if (loc.pathname.startsWith('/learn/' + live!.itemId)) return;
-    void getDoc(doc(db, 'classes', classId, 'items', live!.itemId)).then((s) => setItem({ id: s.id, title: String(s.data()?.title ?? 'The lesson') }), () => setItem({ id: live!.itemId, title: 'The lesson' }));
+    void getDoc(doc(db, 'classes', classId, 'items', live!.itemId)).then((s) => setItem({ id: s.id, title: String(s.data()?.title ?? 'The lesson'), video: s.exists() && hasVideoRoom(modeOfItem(s.data())) }), () => setItem({ id: live!.itemId, title: 'The lesson' }));
     setShown(key);
     if (!quietNow()) chimeOnce();
     if (document.hidden && 'Notification' in window && Notification.permission === 'granted') {
@@ -176,7 +177,7 @@ export function LiveStartWatch() {
         onClick={() => {
           setShown('');
           navigate(`/learn/${item.id}`);
-          if (c && live?.video) void joinClassVideo(c, false);
+          if (c && live?.video && item.video) void joinClassVideo(c, false);
         }}
       >
         Join
