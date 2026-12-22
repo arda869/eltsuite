@@ -1,8 +1,10 @@
+import { gameNewActivity } from './newActivity';
+export { gameNewActivity };
 import { NSelect } from '../components/Select';
 import { newId } from '../lib/tasks';
 import type { ActivityConfig, ActivitySettings } from './model';
 import { TEAMS_LABEL } from './wayWords';
-import { DEFAULT_LIVES, MAX_LIVES, MIN_LIVES, crosswordOf, isGameKind, livesOf, type GameKind } from './gameModel';
+import { MAX_LIVES, MIN_LIVES, crosswordOf, livesOf, type GameKind } from './gameModel';
 import type { GridColumn } from './ItemGrid';
 
 // The editor's part for back to the board, paired crossword and hangman: a new activity's first cards,
@@ -14,14 +16,6 @@ export const GAME_DEFAULTS: Record<GameKind, string> = {
   hangman: 'Guess the word one letter at a time. Read the clue first.',
 };
 
-/** A new game's first cards, ready to fill in. */
-export function gameNewActivity<T extends { attrs: Record<string, unknown> & { settings: Record<string, unknown> }; content: unknown[] }>(kind: string, node: T): T {
-  if (!isGameKind(kind)) return node;
-  const card = () => ({ type: 'pickCard', attrs: { title: '', activityItemId: newId(), clue: '' }, content: [{ type: 'paragraph' }] });
-  const count = kind === 'backToBoard' ? 8 : kind === 'pairedCrossword' ? 6 : 5;
-  const settings = { ...node.attrs.settings, noCorrectAnswer: false, ...(kind === 'hangman' ? { lives: DEFAULT_LIVES } : {}), ...(kind === 'backToBoard' ? { guesserChange: 'each' } : {}) };
-  return { ...node, attrs: { ...node.attrs, settings }, content: Array.from({ length: count }, card) };
-}
 
 /** A paired crossword with a Crossword element's words and clues: the way in from the Crossword's own editor. */
 export function pairedCrosswordFromWords(words: readonly { word?: string; clue?: string }[]) {

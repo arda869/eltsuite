@@ -22,7 +22,6 @@ import { ItemGrid, gridColumns, richColumns, type GridChange } from './ItemGrid'
 import { ItemCards } from './ItemCards';
 import { mainWords, ownTitle } from './richFields';
 import { ACTIVITY_LABELS, VERSIONED_KINDS, OFFERED_KINDS, RETIRED_KINDS, RETIRED_NOTE, versionLetter, BOARD_RULE, BOARD_SQUARES, boardSquares, boardMoverOf, configFromNode, isBlankMaze, plainText, sameActivityPictureFrame, validateActivity, type ActivityKind, type ActivitySettings, type ActivityItem, ACTIVITY_COLOURS, boardStyleOf } from './model';
-import { withExample } from './examples';
 import { MazeMaker, mazeDraftOf, mazeSummary, type MazeDraft } from './MazeMaker';
 import { MazePicture } from './MazeBoard';
 import { mazeSettingsOf } from './maze';
@@ -34,7 +33,9 @@ import { recordResourceMetric } from '../resourceHub/usageMetrics';
 import { SummaryBody, SummaryHeader } from './ActivitySummary';
 import { hasItemWords, isSummaryKind, itemNoun, readyLine } from './summary';
 import { PAIR_KINDS, isPairKind } from './pairModel';
-import { PAIR_DEFAULTS, PairActivitySettings, PairItemSettings, pairNewActivity } from './PairActivitySettings';
+import { PAIR_DEFAULTS, PairActivitySettings, PairItemSettings } from './PairActivitySettings';
+import { newCommunicativeActivity } from './newActivity';
+export { newCommunicativeActivity };
 import { deleteWithUndo } from '../editor/deleteWithUndo';
 import { BAR_EDITORS } from '../editor/elementKinds';
 import { BOARD_SHAPES, resizeBoardAt } from './BoardPanel';
@@ -70,22 +71,6 @@ const defaults: Record<ActivityKind, string> = {
   passWrite: 'Read the last line. Write the next one, then pass the story on.', tiles: 'Move and turn the tiles until every touching edge makes a pair.',
   snap: 'Watch the cards turn over. When two cards match, be the first to tap Snap.', counters: 'Choose a counter and a space. Use the language on the space. Your group decides if the counter moves.',
 };
-// A new board starts filled, so teachers see a game they can play and type over its squares.
-const BOARD_EXAMPLE: [string, Record<string, unknown>?][] = [
-  ['Your favourite food'], ['Something you did last weekend'], ['A place you’d like to visit'], ['Your best friend', { special: 'back', move: 2 }],
-  ['A film you liked'], ['Your morning routine'], ['Something you can’t do yet', { special: 'miss' }], ['A good day you remember'],
-  ['Your dream job'], ['Something new you’d like to learn', { special: 'again' }],
-];
-function boardExample(ids: string[]): JSONContent[] {
-  const square = (n: number, title: string, more: Record<string, unknown> = {}): JSONContent => ({ type: 'pickCard', attrs: { title, activityItemId: ids[n], ...more }, content: [title && !more.special?.toString().match(/start|finish/) ? { type: 'paragraph', content: [{ type: 'text', text: title }] } : { type: 'paragraph' }] });
-  return [square(0, 'Start', { special: 'start' }), ...BOARD_EXAMPLE.map(([t, more], n) => square(n + 1, t, more)), square(ids.length - 1, 'Finish', { special: 'finish' })];
-}
-export function newCommunicativeActivity(kind: ActivityKind) {
-  const count = kind === 'snap' ? 4 : kind === 'counters' ? 12 : kind === 'tiles' ? 12 : kind === 'passWrite' ? 1 : kind === 'languageMaze' ? 1 : kind === 'formFill' ? 4 : kind === 'spot' ? 2 : kind === 'board' ? 12 : kind === 'bingo' ? 18 : kind === 'findSomeone' || kind === 'guessChart' ? 6 : kind === 'ranking' ? 4 : ['opinion', 'speaking', 'cue'].includes(kind) ? 1 : 3;
-  // No ready-made instruction: teachers write their own. The suggestion shows as a placeholder.
-  const ids = Array.from({ length: count }, () => newId());
-  return withExample(kind, pairNewActivity(kind, { type: 'communicativeActivity', attrs: { id: newId(), kind, instruction: '', settings: { ...(kind === 'formFill' ? { formColumns: 2 } : {}), ...(kind === 'passWrite' ? { passLines: 6 } : {}), ...(kind === 'tiles' ? { tileRows: 3, tileCols: 3 } : {}), ...(kind === 'snap' ? { snapPenalty: 'card' } : {}), ...(kind === 'counters' ? { counterCols: 4, counterLinks: 'touching', counterOccupied: 'block', counterWin: 'finish', counterCount: 1, counterAccept: 'most' } : {}), gridSize: 4, boardStyle: 'snake', seconds: 60, scoring: true, showNames: true, showCalls: false, nameOnce: false, layout: 'list', noCorrectAnswer: ['ranking', 'opinion', 'cue', 'survey', 'findSomeone', 'speaking', 'passWrite'].includes(kind) } }, content: (kind as string) === 'board' ? boardExample(ids) : Array.from({ length: count }, (_, n) => ({ type: 'pickCard', attrs: { title: (kind === 'board' || kind === 'counters') && n === 0 ? 'Start' : (kind === 'board' || kind === 'counters') && n === count - 1 ? 'Finish' : '', activityItemId: ids[n], ...((kind === 'board' || kind === 'counters') && (n === 0 || n === count - 1) ? { special: n === 0 ? 'start' : 'finish' } : {}) }, content: [{ type: 'paragraph' }] })) }));
-}
 
 // A black-and-white version of a card's picture, used when the cards print in black and white.
 function ActivityBwPicture({ bw, onChange }: { bw: string; onChange: (bw: string) => void }) {
