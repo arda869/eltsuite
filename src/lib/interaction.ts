@@ -34,7 +34,13 @@ export const communicativeIn = (content: JSONContent | null | undefined) => acti
 export const OWN_VERSIONS: Record<string, string> = {
   cue: 'Each partner gets a different card, so they have to talk to finish.',
   spot: 'Each partner sees a different picture, so they have to talk to finish.',
+  compareAccounts: 'Each partner writes their own account, so they have to talk to compare.',
+  pairedCrossword: 'Each partner has half of the words, so they have to talk to finish.',
 };
+/** Activities made as learner A's and learner B's halves at once: one saved activity holds both, and the
+ *  task's version switcher chooses the half shown and edited. Never fewer than two. */
+export const HALVES_KINDS: readonly string[] = ['spot', 'compareAccounts', 'pairedCrossword'];
+export const hasHalves = (content: JSONContent | null | undefined) => communicativeIn(content).some(a => HALVES_KINDS.includes(a.kind));
 /** The sentence for a task whose activity always gives partners different versions, else nothing. */
 export const ownVersionsLine = (content: JSONContent | null | undefined): string | undefined => communicativeIn(content).map(a => OWN_VERSIONS[a.kind]).find(Boolean);
 
