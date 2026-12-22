@@ -1282,7 +1282,7 @@ export function SoundEditor({ source, classId, onSaved, onBack, backLabel, folde
         {transcribing && <span className="sx-transcribing" role="status"><AiMark active size={18} /> Drafting an editable script…</span>}
         {error && <span className="hint warn">{error}</span>}
         <span className="sx-fill" />
-        {/* What you can do here (board 09): Shortcuts, Script, Record ▾, Make with AI ▾, Save, then •••. */}
+        {/* What you can do here (board 09): Shortcuts, Script, Record, Make with AI, Save, then •••. */}
         <span className="sx-tools">
           <EditorTool iconOnly icon="keyboard" label="Shortcuts" tip="Shortcuts (?)" active={keysOpen} expanded={keysOpen} onClick={() => setKeysOpen((v) => !v)} />
           <EditorTool icon="script" label="Script" active={transcriptOpen} expanded={transcriptOpen} onClick={() => setTranscriptOpen(!transcriptOpen)} />

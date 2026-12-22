@@ -9,14 +9,13 @@ import './share.css';
 // “Share”, the title “Share ‘name’”, one search for the people and classes to add (chips for the
 // chosen), the people with access and what each can do, general access, then Copy link and Done.
 
-export function ShareShell({ name, onClose, link, linkNote, children, help }: {
+export function ShareShell({ name, onClose, link, linkNote, children }: {
   name: string;
   onClose: () => void;
   // The link to copy: a string, or a function that makes it (sharing first if it has to).
   link?: string | (() => Promise<string>);
   linkNote?: string;
   children: ReactNode;
-  help?: string;
 }) {
   const [copyError, setCopyError] = useState('');
   const copy = async () => {
@@ -39,7 +38,6 @@ export function ShareShell({ name, onClose, link, linkNote, children, help }: {
       size="md"
       className="s2"
       bodyClassName="s2-body"
-      headActions={help && <a className="win-btn" href={help} target="_blank" rel="noopener noreferrer" aria-label="Help with sharing" data-tip="Help"><UiIcon name="help" size={17} /></a>}
       note={copyError && <span className="s2-msg err" role="alert">{copyError}</span>}
       actions={<>
         {link && <button type="button" className="btn s2-copy" onClick={() => void copy()}><UiIcon name="link" size={16} /> Copy link</button>}

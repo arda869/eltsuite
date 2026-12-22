@@ -31,7 +31,6 @@ const modeKeys = (icon: string) => (icon === MODE_ICON.online ? 'online lesson' 
 // Names an app had before, or goes by elsewhere: searching for one still finds it.
 const OLD_NAMES: Record<string, string> = { design: 'Designer', collab: 'Document Documents Docs', files: 'Personal files Archive Resources library', resourcehub: 'Hub', video: 'Video studio', recordings: 'Recording Sound editor', orgadmin: 'Organisation' };
 const DOC_ICON: Record<string, string> = { doc: 'collab', flash: 'cards', pd: 'reading', lesson: 'classes', pdf: 'pdf', design: 'design', game: 'games', file: 'archive' };
-const GUIDE: [string, string][] = [['start', 'One place for all your teaching'], ['blend', 'Teach your way: choose your blend'], ['lessons', 'Lessons and tasks'], ['questions', 'Question types'], ['notation', 'Language notation'], ['live', 'Teaching live'], ['games', 'Games and activities'], ['progress', 'Marking and progress'], ['studio', 'Studio: record and edit sound'], ['print', 'PDFs, printing and worksheets'], ['files', 'My Files and their apps'], ['week', 'Timetable and Rooms'], ['share', 'Colleagues and Messages'], ['org', 'Running an organisation']];
 // Each setting, opening straight to its part of Settings.
 const SETTINGS: [string, string, string][] = [
   ['Settings', '/settings', 'Your name, picture, password, appearance, notifications and more'],
@@ -227,7 +226,6 @@ export function useSearchIndex(active: boolean): { entries: Indexed[]; status: s
     const out: Entry[] = [];
     for (const a of SUITE_APPS) if (a.to && (teacher || !a.teacher)) out.push({ key: 'app:' + a.k, group: 'Apps', title: a.name, text: a.about, to: a.to, icon: a.k, keys: OLD_NAMES[a.k] });
     if (teacher) {
-      for (const [id, t] of GUIDE) out.push({ key: 'guide:' + id, group: 'Help', title: t, sub: 'Guide', to: `/guide#${id}`, icon: 'help' });
       for (const [t, to, about] of SETTINGS) out.push({ key: 'set:' + t, group: 'Settings', title: t, sub: t === 'Settings' ? about : 'Settings', keys: about, to, icon: 'settings' });
       for (const c of colleagues ?? []) out.push({ key: 'col:' + c.id, group: 'Colleagues', title: c.name, sub: [c.title, c.orgName].filter(Boolean).join(' · ') || 'Colleague', keys: ['colleague teacher', c.email].filter(Boolean).join(' '), to: `/colleagues?p=${encodeURIComponent(c.id)}`, icon: 'person' });
       if (isSuper) {

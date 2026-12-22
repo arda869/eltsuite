@@ -25,12 +25,12 @@
 
 /* Search boxes, tag boxes and composers draw the box themselves: the text box inside is bare, so no
    second box shows inside the first. */
-:is(.set-search, .hq-search, .clg-search, .dock-find, .fb-search, .jh-search, .rh-search, .gu-slash-in, .dz-symbol-search,
+:is(.set-search, .hq-search, .clg-search, .dock-find, .fb-search, .jh-search, .rh-search, .dz-symbol-search,
     .ma-tag-edit, .bd-compose, .help-searchbox, .box-host, label:has(> svg + input), label:has(> .ui-icon + input))
   > :is(input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file]), textarea) {
   border: 0; background: none; box-shadow: none; outline: none; border-radius: 0; min-height: 0; height: 100%; padding-left: 0; padding-right: 0;
 }
-:is(.set-search, .hq-search, .clg-search, .fb-search, .jh-search, .gu-slash-in, .dz-symbol-search, .ma-tag-edit, .box-host, label:has(> svg + input), label:has(> .ui-icon + input)):focus-within {
+:is(.set-search, .hq-search, .clg-search, .fb-search, .jh-search, .dz-symbol-search, .ma-tag-edit, .box-host, label:has(> svg + input), label:has(> .ui-icon + input)):focus-within {
   border-color: color-mix(in srgb, var(--accent) 70%, var(--ink)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent);
 }
 .sel-multi .sel-v { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
